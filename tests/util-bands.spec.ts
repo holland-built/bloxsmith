@@ -48,7 +48,7 @@ test.beforeEach(async ({ page }) => {
 // The status badge in the row for one subnet, in the panel given.
 
 // Overview's headline counts the whole network; its chart shows the rows read.
-test('Status: the subnet cell counts by the same bands', async ({ page }) => {
+test('Status: the network cell counts by the same bands', async ({ page }) => {
   await page.goto('/#overview');
   const ipam = page.getByRole('region', { name: 'Key numbers' }).locator('[data-key="subnets"]');
   await expect(ipam).toContainText(/1\s*of 4/, { timeout: 20_000 });
@@ -70,7 +70,7 @@ test('Network: the tiles, the chart labels and the table agree with Status', asy
   }
 });
 
-test('Daily: the subnet count is the red band, and opens Network at it', async ({ page }) => {
+test('Daily: the network count is the red band, and opens Network at it', async ({ page }) => {
   await page.goto('/#daily');
   // The Networks tile holds the number.
   const row = page.locator('[data-daily-tile="subnets"]');

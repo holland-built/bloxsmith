@@ -38,7 +38,7 @@ import ScrollBox from '../components/ScrollBox.jsx'
 // them, each with what it means for someone visiting one of the sites.
 const ACTIONS = [
   { id: 'action_block', label: 'Block', says: 'People cannot reach these websites. Each attempt is logged.' },
-  { id: 'action_allow', label: 'Allow', says: 'These websites are always allowed, even if a threat feed lower down would block them.' },
+  { id: 'action_allow', label: 'Allow', says: 'These websites are always allowed, even if a threat list lower down would block them.' },
   { id: 'action_log', label: 'Log only', says: 'Nothing is blocked. Each visit is logged so you can see who goes there.' },
   { id: 'action_redirect', label: 'Redirect', says: 'People are sent to a block page instead. Each attempt is logged.' },
   { id: 'action_block_nolog', label: 'Block without logging', says: 'People cannot reach these websites, and nothing is logged.' },

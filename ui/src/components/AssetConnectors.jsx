@@ -64,7 +64,7 @@ export default function AssetConnectors({ panelId, read: res }) {
   const summary = ORDER.filter(([k]) => d?.counts?.[k]).map(([k, w]) => `${d.counts[k]} ${w}`).join(' · ')
 
   return (
-    <Card span={6} panelId={panelId} title="Discovery connections" note="view only">
+    <Card span={6} panelId={panelId} title="Discovery connections" note="look only">
       {res.loading && !d ? (
         <Skeleton h={110} />
       ) : unavailable ? (

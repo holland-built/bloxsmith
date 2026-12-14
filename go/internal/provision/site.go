@@ -281,7 +281,7 @@ func (p *SiteProvisioner) findExistingSite() ([]any, error) {
 	results, err := p.e.Rest.GetStrict("/api/ddi/v1/ipam/subnet", map[string]string{
 		"_filter": fmt.Sprintf(`space=="%s"`, space), "_tfilter": fmt.Sprintf(`Site=="%s"`, site)})
 	if err != nil {
-		return nil, perrWrap(err, "could not read existing subnets for site %s: %s", p.cfg.Site, upstreamPublic(err))
+		return nil, perrWrap(err, "could not read existing networks for site %s: %s", p.cfg.Site, upstreamPublic(err))
 	}
 	return results, nil
 }
@@ -390,7 +390,7 @@ func (p *SiteProvisioner) createSubnet(blockID string, sdef SubnetDef, result M)
 		}
 	}
 	mode := dryPrefix(p.cfg.DryRun)
-	p.emit(M{"step": fmt.Sprintf("%sCreating subnet /%d  name=%s  purpose=%s", mode, cidr, sdef.Name, sdef.Purpose)})
+	p.emit(M{"step": fmt.Sprintf("%sCreating network /%d  name=%s  purpose=%s", mode, cidr, sdef.Name, sdef.Purpose)})
 
 	if p.cfg.DryRun {
 		// GetStrict so a failed preview is DETECTABLE — but it must still
@@ -459,13 +459,13 @@ func (p *SiteProvisioner) createSubnet(blockID string, sdef SubnetDef, result M)
 	resp, status, _ := p.e.Rest.Write("POST", "/api/ddi/v1/"+blockID+"/nextavailablesubnet", nil,
 		map[string]string{"cidr": itoa(cidr), "count": "1"})
 	if (status != 200 && status != 201) || resp == nil {
-		return nil, failedWrite("create subnet", sdef.Name, status, resp)
+		return nil, failedWrite("create network", sdef.Name, status, resp)
 	}
 	subnet := firstRow(resp)
 	sid := pyStr(subnet["id"])
 	if pyStr(subnet["address"]) == "" || sid == "" {
 		// A 2xx that names no subnet says nothing about whether one was made.
-		return nil, failedWrite("create subnet", sdef.Name, status)
+		return nil, failedWrite("create network", sdef.Name, status)
 	}
 	// Recorded the moment the subnet EXISTS upstream, before the tagging PATCH —
 	// same rule as createDHCPRange and createSubnets' reverse zones, and the same
@@ -486,7 +486,7 @@ func (p *SiteProvisioner) createSubnet(blockID string, sdef SubnetDef, result M)
 	// a pick that clashes elsewhere is refused here and rollback removes it.
 	made, madeErr := netip.ParsePrefix(fmt.Sprintf("%s/%d", pyStr(subnet["address"]), scidr))
 	if madeErr != nil {
-		return nil, perr("Subnet %s was created at %s/%d, which cannot be checked; nothing more was created",
+		return nil, perr("Network %s was created at %s/%d, which cannot be checked; nothing more was created",
 			sdef.Name, pyStr(subnet["address"]), scidr)
 	}
 	r := p.free.CheckPrefix(p.spaceID, made, p.block)
@@ -523,7 +523,7 @@ func (p *SiteProvisioner) createSubnet(blockID string, sdef SubnetDef, result M)
 			}
 			if st != 200 && st != 201 && rest.UnclearFailure(st) {
 				e := perr("Infoblox picked %s for %s, which another IP space also uses, so it was removed. %s",
-					made, sdef.Name, failedWrite("create the clean subnet", clean.String(), st).Msg)
+					made, sdef.Name, failedWrite("create the clean network", clean.String(), st).Msg)
 				e.Unclear = true
 				return nil, e
 			}
@@ -556,16 +556,16 @@ func (p *SiteProvisioner) createSubnet(blockID string, sdef SubnetDef, result M)
 	stampRef(patchBody, p.cfg.ChangeRef)
 	presp, pstatus, _ := p.e.Rest.Write("PATCH", "/api/ddi/v1/"+sid, patchBody, nil)
 	if pstatus != 200 && pstatus != 201 && rest.UnclearFailure(pstatus) {
-		return nil, perr("Subnet %s was created, but the tagging needed for teardown got no clear answer (status %d) "+
+		return nil, perr("Network %s was created, but the tagging needed for teardown got no clear answer (status %d) "+
 			"and may or may not have worked. Check its tags under Create or edit an item", sdef.Name, pstatus)
 	}
 	if pstatus != 200 && pstatus != 201 {
-		return nil, perr("Subnet %s created but tagging failed (needed for teardown): status %d %v", sdef.Name, pstatus, presp)
+		return nil, perr("Network %s created but tagging failed (needed for teardown): status %d %v", sdef.Name, pstatus, presp)
 	}
 	if pr := asMap(asMap(presp)["result"]); pr != nil {
 		subnet = pr
 	}
-	p.emit(M{"step": fmt.Sprintf("  Created subnet id=%s", sid)})
+	p.emit(M{"step": fmt.Sprintf("  Created network id=%s", sid)})
 	return subnet, nil
 }
 
@@ -615,7 +615,7 @@ func (p *SiteProvisioner) createDHCPRange(subnet M, sdef SubnetDef, result M) er
 		// Recorded rather than merely emitted: this path also ends with no DHCP
 		// range and used to leave nothing behind in the result to say so.
 		return p.rangeSkipped(result, sdef, fmt.Sprintf("%s/%d", pyStr(subnet["address"]), scidr), "", "",
-			fmt.Sprintf("the subnet's address could not be parsed: %s", err.Error()))
+			fmt.Sprintf("the network's address could not be parsed: %s", err.Error()))
 	}
 	// A RANGE THAT DOES NOT FIT ITS SUBNET IS NOT WRITTEN.
 	//
@@ -641,7 +641,7 @@ func (p *SiteProvisioner) createDHCPRange(subnet M, sdef SubnetDef, result M) er
 		// to report. Recording startIP.String() here would write the literal
 		// "<nil>", which is the fabrication this guard exists to remove.
 		return p.rangeSkipped(result, sdef, cidrStr(n), "", "",
-			fmt.Sprintf("subnet %s is not IPv4, so an IPv4 DHCP range cannot be placed in it", cidrStr(n)))
+			fmt.Sprintf("network %s is not IPv4, so an IPv4 DHCP range cannot be placed in it", cidrStr(n)))
 	}
 	start, end := startIP.String(), endIP.String()
 	// Ordering is a separate failure from containment: both endpoints can be
@@ -653,7 +653,7 @@ func (p *SiteProvisioner) createDHCPRange(subnet M, sdef SubnetDef, result M) er
 	}
 	if !ipInNet(startIP, n) || !ipInNet(endIP, n) {
 		return p.rangeSkipped(result, sdef, cidrStr(n), start, end,
-			fmt.Sprintf("offsets %d-%d fall outside subnet %s", startOff, endOff, cidrStr(n)))
+			fmt.Sprintf("offsets %d-%d fall outside network %s", startOff, endOff, cidrStr(n)))
 	}
 	lo, _ := netip.ParseAddr(start)
 	hi, _ := netip.ParseAddr(end)
@@ -665,7 +665,7 @@ func (p *SiteProvisioner) createDHCPRange(subnet M, sdef SubnetDef, result M) er
 	p.warnings = append(p.warnings, r.Warnings...)
 	p.free.Add(freecheck.Span(freecheck.KindRange, p.spaceID, "", lo, hi))
 	mode := dryPrefix(p.cfg.DryRun)
-	p.emit(M{"step": fmt.Sprintf("%sCreating DHCP range %s-%s  subnet=%s", mode, start, end, sdef.Name)})
+	p.emit(M{"step": fmt.Sprintf("%sCreating DHCP range %s-%s  network=%s", mode, start, end, sdef.Name)})
 	if p.cfg.DryRun {
 		appendTo(result, "dhcp_ranges", M{"id": "(dry-run)", "start": start, "end": end, "name": sdef.Name + "-dhcp"})
 		return nil
@@ -912,7 +912,7 @@ func (p *SiteProvisioner) provisionHosts(subnets map[string]M) ([]M, error) {
 			continue
 		}
 		if !ipInNet(hostAddr, n) {
-			p.emit(M{"step": fmt.Sprintf("Host %s offset %d falls outside subnet %s — skipping", hdef.Hostname, offset, cidrStr(n))})
+			p.emit(M{"step": fmt.Sprintf("Host %s offset %d falls outside network %s — skipping", hdef.Hostname, offset, cidrStr(n))})
 			continue
 		}
 		// The first free address from here: never one in the site's own DHCP
@@ -927,7 +927,7 @@ func (p *SiteProvisioner) provisionHosts(subnets map[string]M) ([]M, error) {
 			p.skip(sk.Candidate, sk.Reason)
 		}
 		if !ok {
-			p.emit(M{"step": fmt.Sprintf("Host %s: no free address left in subnet %s — skipping", hdef.Hostname, cidrStr(n))})
+			p.emit(M{"step": fmt.Sprintf("Host %s: no free address left in network %s — skipping", hdef.Hostname, cidrStr(n))})
 			continue
 		}
 		p.warnings = append(p.warnings, warns...)
@@ -936,7 +936,7 @@ func (p *SiteProvisioner) provisionHosts(subnets map[string]M) ([]M, error) {
 		hostIP := pick.String()
 		fqdn := fmt.Sprintf("%s.%s", hdef.Hostname, p.cfg.DNSZone())
 		mode := dryPrefix(p.cfg.DryRun)
-		p.emit(M{"step": fmt.Sprintf("%sProvisioning host: %s -> %s  (subnet=%s)", mode, fqdn, hostIP, hdef.Subnet)})
+		p.emit(M{"step": fmt.Sprintf("%sMaking host: %s -> %s  (network=%s)", mode, fqdn, hostIP, hdef.Subnet)})
 		if p.cfg.DryRun {
 			results = append(results, M{"dry_run": true, "fqdn": fqdn, "ip": hostIP, "hostname": hdef.Hostname, "id": "(dry-run)"})
 			continue
@@ -1002,7 +1002,7 @@ func (p *SiteProvisioner) provisionHosts(subnets map[string]M) ([]M, error) {
 //	               idUnknown). `id` is "", `label` is all there is to go on, and
 //	               `reason` says so in words. Only a human can clear this one.
 func (p *SiteProvisioner) rollback(partial M) M {
-	p.emit(M{"step": "Rolling back partial site provisioning…"})
+	p.emit(M{"step": "Undoing the part of the site that was built…"})
 	residual := []any{}
 	attempted, deleted := 0, 0
 
@@ -1204,12 +1204,12 @@ func (p *SiteProvisioner) Provision() (M, error) {
 		}
 		if len(existing) > 0 {
 			first := asMap(existing[0])
-			msg := fmt.Sprintf("Site '%s' is already provisioned (%d subnet(s), e.g. %s/%s)",
+			msg := fmt.Sprintf("Site '%s' is already built (%d network(s), e.g. %s/%s)",
 				p.cfg.Site, len(existing), pyStr(first["address"]), pyStr(first["cidr"]))
 			if p.cfg.IfNotExists {
 				p.emit(M{"step": msg + " — skipping (if_not_exists)"})
 				result["skipped"] = true
-				result["skip_reason"] = "already provisioned"
+				result["skip_reason"] = "already built"
 			} else {
 				return perr("%s — pass if_not_exists to skip", msg)
 			}
@@ -1312,7 +1312,7 @@ func (p *SiteProvisioner) Provision() (M, error) {
 	if runErr != nil {
 		report := M{"outcome": "skipped_dry_run", "attempted": 0, "deleted": 0, "residual": []any{}}
 		if !p.cfg.DryRun {
-			p.emit(M{"step": fmt.Sprintf("Provisioning failed (%s) — initiating rollback", runErr.Error())})
+			p.emit(M{"step": fmt.Sprintf("The build failed (%s) — undoing what was made", runErr.Error())})
 			report = p.rollback(result)
 			noteCreateInDoubt(report, runErr)
 		}

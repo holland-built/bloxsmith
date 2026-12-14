@@ -13,7 +13,7 @@
 // short, false for nobody in the last day. An address is called free only on
 // false. null when there is no address to ask about.
 
-const USED_BY = { ipam: 'an IPAM record', dns: 'a DNS record', assets: 'an asset' }
+const USED_BY = { ipam: 'an IPAM record', dns: 'a DNS record', assets: 'a device' }
 
 export function subnetName(s) {
   const net = s?.address != null && s?.cidr != null ? `${s.address}/${s.cidr}` : null
@@ -38,8 +38,8 @@ function summaryCore(q, states, subnets, seen) {
   const unknown = keys.filter((k) => states[k] !== 'ok' && states[k] !== 'none')
   // The same address can sit in a subnet in each of several IP spaces.
   const named = (subnets ?? []).map(subnetName).filter(Boolean)
-  const where = named.length === 1 ? ` It's inside subnet ${named[0]}.`
-    : named.length > 1 ? ` It's inside ${named.length} subnets, one per IP space: ${named.slice(0, 3).join('; ')}${named.length > 3 ? '; and more' : ''}.`
+  const where = named.length === 1 ? ` It's inside network ${named[0]}.`
+    : named.length > 1 ? ` It's inside ${named.length} networks, one per IP space: ${named.slice(0, 3).join('; ')}${named.length > 3 ? '; and more' : ''}.`
       : ''
   if (found.length) {
     const what = found.map((k) => USED_BY[k]).join(', ')

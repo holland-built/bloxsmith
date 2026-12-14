@@ -13,11 +13,11 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
-// A DHCP range that does not fit its subnet is not written (#131), and neither
+// A DHCP range that does not fit its network is not written (#131), and neither
 // is one whose start is above its end (#132).
 //
 // The two are separate failures and each is proved separately: #131's endpoints
-// are outside the subnet, #132's are both legal addresses inside it and only
+// are outside the network, #132's are both legal addresses inside it and only
 // their ORDER is wrong, so a containment check cannot catch it.
 
 func dhcpProvisioner(t *testing.T, subnetSize int, dry bool) (*SiteProvisioner, M) {
@@ -56,7 +56,7 @@ func TestCreateDHCPRange_SkipsWhenItCannotBePlaced(t *testing.T) {
 			subnetSize: 25,
 			sdef:       SubnetDef{Name: "test-lan", Purpose: "user-lan", Dhcp: "true"},
 			subnet:     M{"address": "10.20.30.0", "cidr": 25},
-			wantReason: "fall outside subnet 10.20.30.0/25",
+			wantReason: "fall outside network 10.20.30.0/25",
 		},
 		{
 			// An explicit end that the old hardcoded 1-254 accepted.
@@ -64,7 +64,7 @@ func TestCreateDHCPRange_SkipsWhenItCannotBePlaced(t *testing.T) {
 			subnetSize: 26,
 			sdef:       SubnetDef{Name: "test-lan", Purpose: "user-lan", Dhcp: "true", DhcpStart: 5, DhcpEnd: 250},
 			subnet:     M{"address": "10.20.30.64", "cidr": 26},
-			wantReason: "fall outside subnet 10.20.30.64/26",
+			wantReason: "fall outside network 10.20.30.64/26",
 		},
 		{
 			// START outside, END inside, and NOT backwards (-5 < 100) so the
@@ -72,15 +72,15 @@ func TestCreateDHCPRange_SkipsWhenItCannotBePlaced(t *testing.T) {
 			// start half of the containment check on its own: with a backwards
 			// pair, deleting !ipInNet(startIP, n) would still be refused by the
 			// ordering guard and the mutation would look survived.
-			name:       "negative start offset wraps below the subnet",
+			name:       "negative start offset wraps below the network",
 			subnetSize: 25,
 			sdef:       SubnetDef{Name: "test-lan", Purpose: "user-lan", Dhcp: "true", DhcpStart: -5, DhcpEnd: 100},
 			subnet:     M{"address": "10.20.30.0", "cidr": 25},
-			wantReason: "fall outside subnet 10.20.30.0/25",
+			wantReason: "fall outside network 10.20.30.0/25",
 		},
 		{
 			// #132: both endpoints are legal addresses inside the /24.
-			name:       "backwards range, both endpoints inside the subnet",
+			name:       "backwards range, both endpoints inside the network",
 			subnetSize: 24,
 			sdef:       SubnetDef{Name: "test-lan", Purpose: "user-lan", Dhcp: "true", DhcpStart: 200, DhcpEnd: 100},
 			subnet:     M{"address": "10.20.30.0", "cidr": 24},
@@ -220,7 +220,7 @@ func TestCreateDHCPRange_LiveSkipIssuesNoRequest(t *testing.T) {
 	}
 }
 
-// --- Part B: validation bounds the offsets by the subnet, not by a constant --
+// --- Part B: validation bounds the offsets by the network, not by a constant --
 
 func validate(t *testing.T, src string) M {
 	t.Helper()
@@ -268,7 +268,7 @@ func TestValidateSite_DHCPOffsetsBoundedBySubnet(t *testing.T) {
 			name:      "explicit dhcp_end 250 on a /26 is an error",
 			yaml:      siteHead + "  subnets:\n    - name: hq-lan\n      cidr: 26\n      dhcp: true\n      dhcp_start: 5\n      dhcp_end: 250\n",
 			wantValid: false,
-			wantIn:    "outside 1-62 for a /26 subnet",
+			wantIn:    "outside 1-62 for a /26 network",
 		},
 		{
 			// OUR default on their subnet: warning, so the site's subnets, zone
@@ -276,7 +276,7 @@ func TestValidateSite_DHCPOffsetsBoundedBySubnet(t *testing.T) {
 			name:      "omitted offsets on a /26 are a warning",
 			yaml:      siteHead + "  subnets:\n    - name: hq-lan\n      cidr: 26\n      dhcp: true\n",
 			wantValid: true,
-			wantIn:    "outside 1-62 for a /26 subnet",
+			wantIn:    "outside 1-62 for a /26 network",
 		},
 		{
 			// The synthesized default plan — no subnets key at all. This is the
@@ -299,13 +299,13 @@ func TestValidateSite_DHCPOffsetsBoundedBySubnet(t *testing.T) {
 			name:      "dhcp_end 63 on a /26 is the broadcast address",
 			yaml:      siteHead + "  subnets:\n    - name: hq-lan\n      cidr: 26\n      dhcp: true\n      dhcp_start: 5\n      dhcp_end: 63\n",
 			wantValid: false,
-			wantIn:    "outside 1-62 for a /26 subnet",
+			wantIn:    "outside 1-62 for a /26 network",
 		},
 		{
 			name:      "dhcp_start 0 is the network address",
 			yaml:      siteHead + "  subnets:\n    - name: hq-lan\n      cidr: 24\n      dhcp: true\n      dhcp_start: 0\n      dhcp_end: 100\n",
 			wantValid: false,
-			wantIn:    "outside 1-254 for a /24 subnet",
+			wantIn:    "outside 1-254 for a /24 network",
 		},
 	}
 	for _, tc := range cases {

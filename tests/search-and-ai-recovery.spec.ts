@@ -1,7 +1,7 @@
 import { test, expect } from './fixtures';
 
 // The UX audit of 2026-10-26 found three dead ends: search only on Cmd+K, a
-// search page that never named the subnet a free address sits in, and an AI
+// search page that never named the network a free address sits in, and an AI
 // answer that failed with no way to ask again.
 
 const json = (body: unknown) => ({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
@@ -14,7 +14,7 @@ test('on a phone the Search button on the page bar opens the same search as Cmd+
   await expect(page.getByRole('dialog', { name: 'Command palette' })).toBeVisible();
 });
 
-test('a free IPv4 address is placed in the subnet that holds it', async ({ page }) => {
+test('a free IPv4 address is placed in the network that holds it', async ({ page }) => {
   const none = { availability: 'ok', rows: [], truncated: false, limit: 50 };
   await page.route('**/api/csp/assets?*', (r) => r.fulfill(json(none)));
   await page.route('**/api/search/dns?*', (r) => r.fulfill(json(none)));
@@ -28,7 +28,7 @@ test('a free IPv4 address is placed in the subnet that holds it', async ({ page 
   );
   await page.goto('/#dossier?q=10.80.0.5');
   await expect(page.locator('[data-dossier-summary]')).toHaveText(
-    "10.80.0.5 looks free. It's inside subnet 10.80.0.0/22 (dub-wired). No IPAM record, DNS record or asset uses it.",
+    "10.80.0.5 looks free. It's inside network 10.80.0.0/22 (dub-wired). No IPAM record, DNS record or device uses it.",
   );
 });
 

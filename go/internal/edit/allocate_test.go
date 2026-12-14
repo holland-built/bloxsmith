@@ -13,7 +13,7 @@ package edit
 //   - it deletes the WRONG address object — an address someone else owns, which
 //     no operator asked to release and no audit trail explains;
 //   - it releases only some of the reservations, so the rest leak until the
-//     subnet is exhausted and nothing can be allocated at all.
+//     network is exhausted and nothing can be allocated at all.
 //
 // Neither failure is visible with a single reservation ("released them all" and
 // "released the last one only" are the same run), so every release test here
@@ -54,7 +54,7 @@ type allocReq struct {
 type allocConfig struct {
 	allocStatus int // status for POST .../nextavailableip (0 => 200)
 	listStatus  int // status for GET .../nextavailableip, the preview (0 => 200)
-	// subnetStatus answers the preview's read of the subnet (0 => 200, 10.7.0.0/24)
+	// subnetStatus answers the preview's read of the network (0 => 200, 10.7.0.0/24)
 	subnetStatus int
 	allocBody    string // its JSON body
 	dnsStatus    int    // status for POST /api/ddi/v1/dns/record (0 => 201)
@@ -130,7 +130,7 @@ func newAllocFake(t *testing.T, cfg allocConfig) *allocFake {
 
 		switch r.Method {
 		case http.MethodGet:
-			// the preview's read of the subnet's own address, so what is in
+			// the preview's read of the network's own address, so what is in
 			// use is read only around it
 			if strings.HasPrefix(r.URL.Path, "/api/ddi/v1/ipam/subnet/") && r.URL.Query().Get("_fields") == "space,address,cidr" {
 				w.WriteHeader(allocStatusOr(cfg.subnetStatus, 200))
@@ -478,7 +478,7 @@ func TestAllocateDNSRecordDefaultsToTheFirstReservedAddress(t *testing.T) {
 //
 // count:2 is deliberate: with a single reservation "released both" and
 // "released the last one only" are indistinguishable, so a leak that exhausts
-// the subnet would pass unnoticed.
+// the network would pass unnoticed.
 func TestAllocateDNSFailureReleasesBothReservedAddresses(t *testing.T) {
 	f := newAllocFake(t, allocConfig{dnsStatus: 400, dnsBody: `{"error":"zone is frozen"}`})
 
@@ -499,7 +499,7 @@ func TestAllocateDNSFailureReleasesBothReservedAddresses(t *testing.T) {
 	// the order they were returned.
 	dels := f.byMethod(http.MethodDelete)
 	if len(dels) != 2 {
-		t.Fatalf("DELETEs = %d, want 2 — every reservation made must be released, or it leaks until the subnet is exhausted", len(dels))
+		t.Fatalf("DELETEs = %d, want 2 — every reservation made must be released, or it leaks until the network is exhausted", len(dels))
 	}
 	wantPaths := []string{"/api/ddi/v1/ipam/address/a-1111", "/api/ddi/v1/ipam/address/a-2222"}
 	for i, want := range wantPaths {
@@ -641,7 +641,7 @@ func TestAllocateReleaseUsesObjectPathSoFullFormIDsAreNotDoubled(t *testing.T) {
 		if dels[i].path != want {
 			t.Fatalf("DELETE[%d] path = %q, want %q — a doubled \"ipam/address/\" segment "+
 				"is answered 501 by CSP, so the reservation is never released and leaks "+
-				"until the subnet is exhausted", i, dels[i].path, want)
+				"until the network is exhausted", i, dels[i].path, want)
 		}
 	}
 
@@ -703,9 +703,9 @@ func TestAllocateInvalidDNSPayloadReservesNothing(t *testing.T) {
 		t.Fatalf("status = %d, want 400; res=%v", status, res)
 	}
 	if resultOK(res) {
-		t.Fatalf("ok = true on an invalid dns payload: %v", res)
+		t.Fatalf("ok = true on an the DNS details are not valid: %v", res)
 	}
-	if !strings.HasPrefix(pyStr(res["error"]), "invalid dns payload: ") {
+	if !strings.HasPrefix(pyStr(res["error"]), "the DNS details are not valid: ") {
 		t.Fatalf("error = %v, want the invalid-dns-payload prefix", res["error"])
 	}
 	if n := len(f.all()); n != 0 {
@@ -967,7 +967,7 @@ func TestAllocatePreviewListsTheNextFreeAddressesWithoutTakingThem(t *testing.T)
 	reqs := f.all()
 	if len(reqs) != 2 || reqs[0].path != "/api/ddi/v1/ipam/subnet/s-42" || reqs[1].method != http.MethodGet ||
 		!strings.HasSuffix(reqs[1].path, "/nextavailableip") || reqs[1].query.Get("count") != "2" {
-		t.Fatalf("want a GET of the subnet, then one GET with count=2, got %+v", reqs)
+		t.Fatalf("want a GET of the network, then one GET with count=2, got %+v", reqs)
 	}
 }
 
@@ -999,11 +999,11 @@ func TestAllocatePreviewReadsOnlyAroundTheSubnet(t *testing.T) {
 		}
 	}
 	if around := asMap(res["checked"])["around"]; around != "10.7.0.0 to 10.7.0.255" {
-		t.Errorf("checked.around = %v, want the subnet's span", around)
+		t.Errorf("checked.around = %v, want the network's span", around)
 	}
 }
 
-// When the subnet's own address cannot be read, the preview falls back to the
+// When the network's own address cannot be read, the preview falls back to the
 // full read rather than check against nothing, and still answers.
 func TestAllocatePreviewFallsBackToAFullReadWhenTheSubnetCannotBeRead(t *testing.T) {
 	f := newAllocFake(t, allocConfig{subnetStatus: 500, inventory: map[string]string{

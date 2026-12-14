@@ -38,15 +38,15 @@ const (
 	whyLog      = "it is a live log, not a chart"
 	whyResult   = "it reports what a change did, not a chart"
 	whyAPI      = "it comes from the ordinary Infoblox API, not the activity records Build a chart reads"
-	whyFullness = "how full each subnet is, and its colour band, is worked out in the app"
+	whyFullness = "how full each network is, and its colour band, is worked out in the app"
 	whySample   = "it reads a sample of the last hour's events, not a full count"
 	whyIncident = "the incidents are worked out in the app"
-	whyTotal    = "it counts a different set of asset records from the ones Build a chart reads"
+	whyTotal    = "it counts a different set of device records from the ones Build a chart reads"
 	whyTable    = "it is a searchable, paged table, not a chart"
 	whyTotals   = "it adds up 30 days into a few totals, worked out in the app"
 	whyFindings = "it counts the Visibility Assessment's findings, worked out in the app"
 
-	srcSubnets = "the subnet list"
+	srcSubnets = "the network list"
 	srcHosts   = "the host list"
 	srcZones   = "the DNS zone list"
 	srcEvents  = "a sample of the last hour's DNS security events"
@@ -68,11 +68,11 @@ func restPanel(id, page, name, source, why string) PanelSource {
 
 var panelSources = []PanelSource{
 	// ---- Overview ----
-	restPanel("overview-key-numbers", "Overview", "Five key numbers", "the service checks, the host and subnet lists, Infoblox's DNS server metrics and its security hit records", "the five numbers are worked out in the app"),
+	restPanel("overview-key-numbers", "Overview", "Five key numbers", "the service checks, the host and network lists, Infoblox's DNS server metrics and its security hit records", "the five numbers are worked out in the app"),
 	{ID: "dns-hero", Page: "Overview", Name: "DNS queries, last 24 hours", Kind: "cube", Source: srcQps, Builder: "copy",
 		Why: "the latest-hour figure and the comparison beside it are worked out in the app", Picks: picksQps},
 	restPanel("overview-hosts", "Overview", "Hosts", srcHosts, "the hosts are counted by status in the app"),
-	restPanel("overview-subnets", "Overview", "Subnets", srcSubnets, whyFullness),
+	restPanel("overview-subnets", "Overview", "Networks", srcSubnets, whyFullness),
 	{ID: "overview-threat-lookups", Page: "Overview", Name: "Threat lookups", Kind: "cube", Source: "Infoblox's security hit records",
 		Builder: "copy", Why: "the blocked and allowed totals above the bars are worked out in the app", Picks: picksThreats},
 	{ID: "overview-dns-days", Page: "Overview", Name: "DNS queries by day", Kind: "cube", Source: "Infoblox's DNS activity records",
@@ -83,7 +83,7 @@ var panelSources = []PanelSource{
 		Why: "it reads the newest value per group in each pool; purchased amounts are unavailable"},
 
 	// ---- Daily ----
-	restPanel("daily-open-issues", "Morning review", "Open Issues", "the subnet, host and zone lists", "the issues are worked out in the app"),
+	restPanel("daily-open-issues", "Morning review", "Open Issues", "the network, host and zone lists", "the issues are worked out in the app"),
 	restPanel("daily-security-today", "Morning review", "Security, Last Hour", srcEvents, whySample),
 	restPanel("daily-top-capacity-risks", "Morning review", "Networks With the Least Room", srcSubnets, whyFullness),
 	restPanel("daily-hosts-attention", "Morning review", "Hosts Needing Attention", srcHosts, whyList),
@@ -92,12 +92,12 @@ var panelSources = []PanelSource{
 	// ---- Network ----
 	restPanel("network-utilization-distribution", "Networks and DHCP", "Utilization Distribution", srcSubnets, whyFullness),
 	restPanel("network-ipam-spaces", "Networks and DHCP", "IPAM Spaces — Top Used", "the IP space tree", "it ranks spaces by addresses used, worked out in the app"),
-	restPanel("network-overlaps", "Networks and DHCP", "Overlapping ranges", "the address block list and the subnets not inside a block", "it groups ranges that touch across IP spaces, worked out in the app"),
-	restPanel("network-cloud-plan", "Networks and DHCP", "Cloud: planned vs built", "the subnet list and the IP space list", "it matches planned subnets to discovered cloud subnets, worked out in the app"),
+	restPanel("network-overlaps", "Networks and DHCP", "Overlapping ranges", "the address block list and the networks not inside a block", "it groups ranges that touch across IP spaces, worked out in the app"),
+	restPanel("network-cloud-plan", "Networks and DHCP", "Cloud: planned vs built", "the network list and the IP space list", "it matches planned networks to discovered cloud networks, worked out in the app"),
 	restPanel("network-dhcp-leases", "Networks and DHCP", "DHCP Leases", "the DHCP lease list", "it is a searchable list, not a chart"),
 	{ID: "network-dhcp-requests", Page: "Networks and DHCP", Name: "DHCP Requests", Kind: "cube", Source: "Infoblox's DHCP server metrics", Builder: "no",
 		Why: "it adds up two DHCP server measures for two windows, one read each"},
-	restPanel("network-exhaustion", "Networks and DHCP", "Which Subnets Run Out First?", srcSubnets, whyFullness),
+	restPanel("network-exhaustion", "Networks and DHCP", "Which Networks Run Out First?", srcSubnets, whyFullness),
 
 	// ---- DNS ----
 	{ID: "dns-query-rate", Page: "DNS", Name: "DNS Query Rate — 24h", Kind: "cube", Source: srcQps, Builder: "copy",
@@ -118,21 +118,21 @@ var panelSources = []PanelSource{
 	// ---- Security ----
 	restPanel("security-threat-events", "Security events", "Threat Events by hour", srcEvents, whySample),
 	restPanel("security-response-summary", "Security events", "Response Summary", srcEvents, whySample),
-	restPanel("security-triage-inbox", "Security events", "Triage Inbox", srcEvents, "it is a list to work through, not a chart"),
-	restPanel("security-inventory", "Security events", "Security Inventory", "the security policy, feed and service lists", "it counts several lists in the app"),
+	restPanel("security-triage-inbox", "Security events", "Events to check", srcEvents, "it is a list to work through, not a chart"),
+	restPanel("security-inventory", "Security events", "Security Inventory", "the security policy, threat list and service lists", "it counts several lists in the app"),
 	restPanel("security-lookalike-domains", "Security events", "Lookalike Domains", "Infoblox's lookalike domain service", whyList),
 	{ID: "security-axur-incidents", Page: "Security events", Name: "Axur Supplier Risk", Kind: "vendor", Source: "Axur's supplier risk service",
 		Builder: "no", Why: "it comes from Axur, not Infoblox"},
-	restPanel("security-ctem-exposure", "Security events", "CTEM Exposure", srcASM, whyAPI),
-	{ID: "security-threat-feed-activity", Page: "Security events", Name: "Threat Feed Activity", Kind: "cube", Source: "Infoblox's security hit records",
+	restPanel("security-ctem-exposure", "Security events", "Exposure by severity", srcASM, whyAPI),
+	{ID: "security-threat-feed-activity", Page: "Security events", Name: "Threat List Activity", Kind: "cube", Source: "Infoblox's security hit records",
 		Builder: "copy", Why: "the blocked and allowed totals above the bars are worked out in the app", Picks: picksThreats},
 	restPanel("security-soc-insights", "Security events", "Threat insights", "Infoblox IQ for Threat Defense insights", whyAPI),
-	{ID: "security-asset-insights", Page: "Security events", Name: "Asset Insights", Kind: "cube", Source: "Infoblox's asset insight records",
+	{ID: "security-asset-insights", Page: "Security events", Name: "Device Insights", Kind: "cube", Source: "Infoblox's device insight records",
 		Builder: "no", Why: whyTotal},
 	restPanel("security-exposures", "Security events", "Exposures", srcASM, whyAPI),
-	restPanel("security-asset-risk", "Security events", "Asset Risk", srcASM, whyAPI),
+	restPanel("security-asset-risk", "Security events", "Device Risk", srcASM, whyAPI),
 	restPanel("security-exposed-surface", "Security events", "Exposed Surface", srcASM, whyAPI),
-	restPanel("security-ctem-assets", "Security events", "CTEM Assets", srcASM, whyAPI),
+	restPanel("security-ctem-assets", "Security events", "Devices checked for exposure", srcASM, whyAPI),
 
 	// ---- Infra ----
 	restPanel("infra-host-inventory", "Servers and services", "Host Inventory", srcHosts, whyList),
@@ -144,14 +144,14 @@ var panelSources = []PanelSource{
 	restPanel("infra-dfp-services", "Servers and services", "DFP Services", "the DNS forwarding proxy list", whyList),
 
 	// ---- Assets ----
-	{ID: "assets-coverage", Page: "Devices and IP history", Name: "Coverage gaps", Kind: "cube", Source: "Infoblox's asset records", Builder: "no",
+	{ID: "assets-coverage", Page: "Devices and IP history", Name: "Coverage gaps", Kind: "cube", Source: "Infoblox's device records", Builder: "no",
 		Why: "the gaps are worked out in the app from which sources reported each device"},
 	restPanel("assets-connectors", "Devices and IP history", "Discovery connections", "the discovery connection list", whyList),
-	{ID: "assets-filter-bar", Page: "Devices and IP history", Name: "Asset Inventory", Kind: "cube", Source: "Infoblox's asset records", Builder: "no",
+	{ID: "assets-filter-bar", Page: "Devices and IP history", Name: "Device Inventory", Kind: "cube", Source: "Infoblox's device records", Builder: "no",
 		Why: "it is the search and filter controls, with a total and a count for each type"},
-	{ID: "assets-list", Page: "Devices and IP history", Name: "Assets", Kind: "cube", Source: "Infoblox's asset records", Builder: "no", Why: whyTable},
-	{ID: "assets-detail", Page: "Devices and IP history", Name: "Asset detail", Kind: "cube", Source: "Infoblox's asset records", Builder: "no",
-		Why: "it shows one asset's details, not a chart"},
+	{ID: "assets-list", Page: "Devices and IP history", Name: "Devices", Kind: "cube", Source: "Infoblox's device records", Builder: "no", Why: whyTable},
+	{ID: "assets-detail", Page: "Devices and IP history", Name: "Device detail", Kind: "cube", Source: "Infoblox's device records", Builder: "no",
+		Why: "it shows one device's details, not a chart"},
 
 	// ---- Incidents ----
 	restPanel("incidents-categories", "Incidents", "Categories", "the app's incident checks over the Infoblox API", whyIncident),
@@ -212,11 +212,11 @@ var panelSources = []PanelSource{
 	// The Visibility Assessment's finding groups (visibility_counts.go), in
 	// the Glean report's categories. Counts only, never a dollar figure.
 	{ID: "vis-dns-risk", Page: "Coverage gaps", Name: "High-risk DNS records", Kind: "cube", Source: "Infoblox's DNS record classifications and DNS zones", Builder: "no", Why: whyFindings},
-	{ID: "vis-noncompliant", Page: "Coverage gaps", Name: "Non-compliant assets", Kind: "cube", Source: "Infoblox's asset records", Builder: "no", Why: whyFindings},
-	{ID: "vis-zombie", Page: "Coverage gaps", Name: "Zombie cloud assets", Kind: "cube", Source: "Infoblox's asset records", Builder: "no", Why: whyFindings},
-	{ID: "vis-cmdb", Page: "Coverage gaps", Name: "CMDB gaps", Kind: "cube", Source: "Infoblox's asset records and discovery connections", Builder: "no", Why: whyFindings},
+	{ID: "vis-noncompliant", Page: "Coverage gaps", Name: "Non-compliant assets", Kind: "cube", Source: "Infoblox's device records", Builder: "no", Why: whyFindings},
+	{ID: "vis-zombie", Page: "Coverage gaps", Name: "Zombie cloud assets", Kind: "cube", Source: "Infoblox's device records", Builder: "no", Why: whyFindings},
+	{ID: "vis-cmdb", Page: "Coverage gaps", Name: "CMDB gaps", Kind: "cube", Source: "Infoblox's device records and discovery connections", Builder: "no", Why: whyFindings},
 	restPanel("vis-subnets", "Coverage gaps", "Subnet use", srcSubnets, whyFindings),
-	{ID: "vis-dns-missing", Page: "Coverage gaps", Name: "Missing DNS records", Kind: "cube", Source: "Infoblox's asset records", Builder: "no", Why: whyFindings},
+	{ID: "vis-dns-missing", Page: "Coverage gaps", Name: "Missing DNS records", Kind: "cube", Source: "Infoblox's device records", Builder: "no", Why: whyFindings},
 
 	// ---- Demo server ----
 	{ID: "demo-code", Page: "Demo server", Name: "The Infoblox code", Kind: "local", Source: "the app's own files", Builder: "no", Why: "it is code, not a chart"},

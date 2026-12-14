@@ -61,10 +61,10 @@ test('rows come biggest first, and opening one lists each space with its own ran
 
 test('a read that could not be shown whole shows the plain sentence, not a list', async ({ page }) => {
   await page.route('**/api/ipam/overlaps', (route) =>
-    route.fulfill({ json: { status: 'error', error: "Couldn't read every subnet, so the list could be wrong." } }),
+    route.fulfill({ json: { status: 'error', error: "Couldn't read every network, so the list could be wrong." } }),
   );
   await page.goto('/#network');
-  await expect(panel(page)).toContainText("Couldn't read every subnet, so the list could be wrong.", { timeout: 20_000 });
+  await expect(panel(page)).toContainText("Couldn't read every network, so the list could be wrong.", { timeout: 20_000 });
   await expect(panel(page).getByRole('button', { name: /spaces$/ })).toHaveCount(0);
   await expect(panel(page)).not.toContainText('No address range is used');
 });
@@ -99,7 +99,7 @@ test('an open row links each space to the Infoblox Portal and each range to the 
     'href',
     '#automate?job=edit&type=address_block&id=ipam%2Faddress_block%2Fa1&q=10.0.0.0',
   );
-  await expect(list.getByRole('link', { name: /^10\.3\.0\.0\/16 \(65,536 addresses\), open this subnet in Create or edit an item$/ })).toHaveAttribute(
+  await expect(list.getByRole('link', { name: /^10\.3\.0\.0\/16 \(65,536 addresses\), open this network in Create or edit an item$/ })).toHaveAttribute(
     'href',
     '#automate?job=edit&type=subnet&id=ipam%2Fsubnet%2Fc2&q=10.3.0.0',
   );
@@ -129,7 +129,7 @@ test('following a subnet link opens the Editor with that subnet picked', async (
   });
   await page.goto('/#network');
   await panel(page).getByRole('button', { name: /spaces$/ }).nth(0).click();
-  await panel(page).getByRole('link', { name: /^10\.3\.0\.0\/16 \(65,536 addresses\), open this subnet/ }).click();
+  await panel(page).getByRole('link', { name: /^10\.3\.0\.0\/16 \(65,536 addresses\), open this network/ }).click();
 
   await expect(page.getByRole('heading', { name: 'Find it by name', exact: true })).toBeVisible({ timeout: 20_000 });
   await expect(page.getByPlaceholder('Find by name, comment or full network address')).toHaveValue('10.3.0.0');
@@ -139,7 +139,7 @@ test('following a subnet link opens the Editor with that subnet picked', async (
   await expect(page.getByRole('textbox', { name: 'Name (optional)' })).toHaveValue('branch-lan');
   await expect(page.getByRole('textbox', { name: 'Comment (optional)' })).toHaveValue('floor 2');
   await expect(page.getByRole('combobox', { name: 'Address block' })).toHaveValue('ipam/address_block/9');
-  await expect(page.getByRole('button', { name: 'Delete Subnet' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Delete Network' })).toBeVisible();
   expect(finds).toEqual(['10.3.0.0']);
 });
 

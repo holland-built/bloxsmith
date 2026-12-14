@@ -132,11 +132,11 @@ func searchUnavailable(ue *rest.UpstreamError) map[string]any {
 		switch {
 		case searchUnsupportedStatuses[ue.Status]:
 			resp["availability"] = "unsupported"
-			resp["reason"] = "search across all zones/spaces is not supported by this tenant's API"
+			resp["reason"] = "search across all zones/spaces is not supported by this account's API"
 		case ue.Status == 401 || ue.Status == 403:
-			resp["reason"] = "the tenant API rejected these credentials — sign in again and retry"
+			resp["reason"] = "the account's API rejected these credentials — sign in again and retry"
 		case ue.Status == 429:
-			resp["reason"] = "the tenant API is rate-limiting these requests — wait and retry"
+			resp["reason"] = "the account's API is rate-limiting these requests — wait and retry"
 		}
 	}
 	if msg, found := extractUpstreamMessage(ue.Snippet); found {
@@ -317,7 +317,7 @@ func (d *Deps) searchSubnet(w http.ResponseWriter, r *http.Request) {
 	if err != nil || !ip.Is4() {
 		d.json(w, r, 200, map[string]any{
 			"availability": "empty",
-			"reason":       "only an IPv4 address can be placed in a subnet here",
+			"reason":       "only an IPv4 address can be placed in a network here",
 			"rows":         []any{},
 		})
 		return

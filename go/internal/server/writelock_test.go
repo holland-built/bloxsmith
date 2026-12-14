@@ -120,7 +120,7 @@ func bodyOf(t *testing.T, rr *httptest.ResponseRecorder) map[string]any {
 	return m
 }
 
-// TestWriteRefusedByDefault is the whole point: a brand-new tenant is read-only.
+// TestWriteRefusedByDefault is the whole point: a brand-new tenant is look only.
 // Nobody has to remember to lock it.
 func TestWriteRefusedByDefault(t *testing.T) {
 	h, _, hits := lockedTestServer(t)
@@ -452,7 +452,7 @@ func TestUnattributableSwitchRefuses(t *testing.T) {
 	// A read that failed and a read that succeeded and found nothing must never
 	// look the same: this must not claim the tenant is merely read-only.
 	if msg, _ := b["error"].(string); !strings.Contains(msg, "cannot determine") {
-		t.Errorf("the refusal must say the target is unknown, not that it is read-only; got %q", msg)
+		t.Errorf("the refusal must say the target is unknown, not that it is look only; got %q", msg)
 	}
 	if *hits != before {
 		t.Errorf("refused request still reached the upstream (%d -> %d)", before, *hits)

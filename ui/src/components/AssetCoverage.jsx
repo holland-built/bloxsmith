@@ -71,7 +71,7 @@ export default function AssetCoverage({ panelId, gap, read: cov }) {
         <p className="text-note text-muted">
           {(d?.network ?? []).length === 0
             ? 'Nothing to compare: no source here sees devices on the network (DHCP logs, your Infoblox servers or network discovery).'
-            : 'Nothing to compare: no Infoblox agent (Infoblox Endpoint), security agent, asset register or device management tool sends devices to this account.'}
+            : 'Nothing to compare: no Infoblox agent (Infoblox Endpoint), security agent, device register or device management tool sends devices to this account.'}
         </p>
       ) : (
         <>

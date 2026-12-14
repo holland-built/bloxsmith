@@ -276,7 +276,7 @@ func TestReplaceSharedPick_NoClearAnswerDoesNotSayNothingWasCreated(t *testing.T
 		if strings.Contains(body, "Nothing was created") != tc.nothing {
 			t.Fatalf("status %d: %s", tc.st, body)
 		}
-		if !tc.nothing && !strings.Contains(body, "No clear answer to create the clean subnet 172.16.129.0/24") {
+		if !tc.nothing && !strings.Contains(body, "No clear answer to create the clean network 172.16.129.0/24") {
 			t.Fatalf("status %d: want the shared wording, got %s", tc.st, body)
 		}
 	}

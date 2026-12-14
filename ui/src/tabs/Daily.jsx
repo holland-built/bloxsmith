@@ -144,7 +144,7 @@ function noZonesWords(zones, cut, status) {
 
 function reviewSections({ none, zonesCut, answer, since, counts, meta, totals, sec, subnets, hosts, zones, stale, at }) {
   const all = (status, rows, words, line) => [
-    ...(status === 'error' ? [rows.length ? 'Read only in part' : NOT_READ] : stale ? [OLD_READ] : []),
+    ...(status === 'error' ? [rows.length ? 'Partly read' : NOT_READ] : stale ? [OLD_READ] : []),
     ...(rows.length ? rows.map(line) : status === 'error' ? [] : [words]),
   ]
   const of = (n) => (typeof n === 'number' ? ` of ${n.toLocaleString()}` : '')

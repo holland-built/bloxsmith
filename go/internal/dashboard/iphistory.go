@@ -18,7 +18,7 @@ func (s *Service) FetchIPHistory(ctx context.Context, cqid, ip string) map[strin
 	}
 	cqid, ip = strings.TrimSpace(cqid), strings.TrimSpace(ip)
 	if (cqid == "") == (ip == "") {
-		out["reason"] = "Provide either an asset cqid or an IP address, but not both."
+		out["reason"] = "Provide either a device cqid or an IP address, but not both."
 		return out
 	}
 	member, value := "cqid", cqid

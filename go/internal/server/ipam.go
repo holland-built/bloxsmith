@@ -399,7 +399,7 @@ func (d *Deps) ipamAddressesGet(w http.ResponseWriter, r *http.Request) {
 	defer d.recover500(w, r, "/api/ipam/addresses")
 	subnet := strings.TrimSpace(r.URL.Query().Get("subnet"))
 	if subnet == "" {
-		d.json(w, r, 400, map[string]any{"error": "subnet is required"})
+		d.json(w, r, 400, map[string]any{"error": "network is required"})
 		return
 	}
 	limit, ok := d.parseListLimit(w, r)

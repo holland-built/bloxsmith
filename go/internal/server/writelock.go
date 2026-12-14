@@ -398,7 +398,7 @@ func (d *Deps) writeLockRefusal(id, unknown, path string) map[string]any {
 	if unknown != "" {
 		return map[string]any{
 			"ok":       false,
-			"error":    "refused: cannot determine which tenant this would change — " + unknown,
+			"error":    "refused: cannot determine which account this would change — " + unknown,
 			"writable": false,
 			"reason":   "tenant-unknown",
 		}
@@ -413,7 +413,7 @@ func (d *Deps) writeLockRefusal(id, unknown, path string) map[string]any {
 	}
 	return map[string]any{
 		"ok": false,
-		"error": "refused: " + who + " is read-only. Nothing was changed. " +
+		"error": "refused: " + who + " is look only. Nothing was changed. " +
 			"Turn on Allow changes for this account in Settings to allow " + path + ".",
 		"writable": false,
 		"reason":   "tenant-read-only",
@@ -508,7 +508,7 @@ func (d *Deps) registerWriteLockRoutes(mux router) {
 			// the identity itself.
 			resolved, unknown := d.writeIdentity()
 			if unknown != "" {
-				d.json(w, r, http.StatusConflict, map[string]any{"ok": false, "error": "cannot determine the current tenant — " + unknown})
+				d.json(w, r, http.StatusConflict, map[string]any{"ok": false, "error": "cannot determine the current account — " + unknown})
 				return
 			}
 			id = resolved

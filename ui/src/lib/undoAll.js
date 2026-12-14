@@ -140,7 +140,7 @@ export async function recordGone(rows, { del, canWrite, sameAccount }) {
   for (const i of idx) {
     // Write access and the account are read again right before each write, as
     // in runBatch, because either can change while an earlier call is pending.
-    if (!stop && !(await canWrite())) stop = 'This account is read-only, so the list cannot be updated.'
+    if (!stop && !(await canWrite())) stop = 'This account is look only, so the list cannot be updated.'
     if (!stop && !(await sameAccount())) stop = 'The account changed, so the list was not updated.'
     if (stop) { out[i].recordWhy = stop; failed++; continue }
     const r = await recordOne(out[i], out[i].code, del)

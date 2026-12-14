@@ -29,6 +29,12 @@ export function describeChartPoints(rows, unit = '') {
     + (missing.length ? ` No data for ${missing.map(row => row.name).join(', ')}.` : '')
     + (running.length ? ` ${running.map(row => row.name).join(', ')} so far.` : '')
 }
+// "1 host", not "1 hosts"; "1 query per second", not "1 queries per second".
+export function unitWord(value, unit = '') {
+  if (value !== 1) return unit
+  return unit.replace(/^(.*?)(?= per |$)/, (what) => what
+    .replace(/ies$/, 'y').replace(/(ss|x|ch|sh)es$/, '$1').replace(/([^su])s$/, '$1'))
+}
 export const cut = (text, max) => text.length <= max ? text : text.slice(0, max - 1 - ((max - 1) >> 1)) + '…' + text.slice(-((max - 1) >> 1))
 
 // Pass a text measurer so the rule works in the browser and in unit tests.

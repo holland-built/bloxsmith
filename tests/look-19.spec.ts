@@ -337,7 +337,7 @@ test('A: an address with no record is not called free when a device was just see
   await expect(reading(page, 'dns')).toContainText('No matches');
   await expect(answer(page)).toHaveCount(0);
   slow.release();
-  await expect(answer(page)).toContainText(`${IP} may still be in use: a device was last seen on it Jan 1, 2026, 11:00 AM UTC. It's inside subnet 10.1.2.0/24 (branch-lan).`);
+  await expect(answer(page)).toContainText(`${IP} may still be in use: a device was last seen on it Jan 1, 2026, 11:00 AM UTC. It's inside network 10.1.2.0/24 (branch-lan).`);
   await expect(answer(page)).not.toContainText('looks free');
 });
 
@@ -414,8 +414,8 @@ test('recheck 3: a list with a total above its limit is cut short, though the an
   });
   await open(page);
   const spaces = page.locator('[data-address-spaces]');
-  await expect(spaces).toContainText('This address is in at least 2 IP spaces. Only the first 2 address records could be read. Only the first subnets could be read.');
-  await expect(spaces.getByRole('listitem')).toHaveText([/branch-lan/, /^Subnet could not be read/]);
+  await expect(spaces).toContainText('This address is in at least 2 IP spaces. Only the first 2 address records could be read. Only the first networks could be read.');
+  await expect(spaces.getByRole('listitem')).toHaveText([/branch-lan/, /^Network could not be read/]);
 });
 
 test('finding 2: a holder only the history knows opens, not an earlier one from the device list', async ({ page }) => {
@@ -458,20 +458,20 @@ test('finding 3: a holder nobody came after is not an earlier holder', async ({ 
 });
 
 const TWO = ok([{ id: 'a', address: IP, state: 'used', space: SPACE_A }, { id: 'b', address: IP, state: 'free', space: SPACE_B }]);
-test('finding 4, 6: a subnet read that is under way or failed is never "No subnet on record", and the count is a floor', async ({ page }) => {
+test('finding 4, 6: a subnet read that is under way or failed is never "No network on record", and the count is a floor', async ({ page }) => {
   const slow = gate();
   let good = false;
   const { asked } = await world(page, { ipam: TWO, subnet: async () => { await slow.held; return good ? ok([{ id: 's1', address: '10.1.2.0', cidr: 24, name: 'branch-lan', space: SPACE_A }]) : { availability: 'error', reason: 'timed out', rows: [] }; } });
   await open(page);
   const spaces = page.locator('[data-address-spaces]');
-  await expect(spaces.getByRole('listitem')).toHaveText([/^Checking its subnet… · used/, /^Checking its subnet… · free/]);
+  await expect(spaces.getByRole('listitem')).toHaveText([/^Checking its network… · used/, /^Checking its network… · free/]);
   slow.release();
-  await expect(spaces.getByRole('listitem')).toHaveText([/^Subnet could not be read · used/, /^Subnet could not be read · free/]);
-  await expect(spaces).toContainText('This address is in at least 2 IP spaces. Subnets could not be read.');
+  await expect(spaces.getByRole('listitem')).toHaveText([/^Network could not be read · used/, /^Network could not be read · free/]);
+  await expect(spaces).toContainText('This address is in at least 2 IP spaces. Networks could not be read.');
   const before = asked.length;
   good = true;
   await spaces.getByRole('button', { name: 'Try again' }).click();
-  await expect(spaces.getByRole('listitem')).toHaveText([/branch-lan/, /^No subnet on record · free/]);
+  await expect(spaces.getByRole('listitem')).toHaveText([/branch-lan/, /^No network on record · free/]);
   await expect(spaces).toContainText('This address is in 2 IP spaces.');
   expect(asked.slice(before)).toEqual([`/api/search/subnet?q=${IP}`]);
 });
@@ -479,8 +479,8 @@ test('finding 4, 6: a subnet read that is under way or failed is never "No subne
 test('finding 4: an IPv6 address says its subnet was not looked up', async ({ page }) => {
   await world(page, { ipam: TWO });
   await open(page, '2001:db8::a1');
-  await expect(page.locator('[data-address-spaces]').getByRole('listitem')).toHaveText([/^Subnet not looked up for IPv6 · used/, /^Subnet not looked up for IPv6 · free/]);
-  await expect(page.locator('[data-address-spaces]')).not.toContainText('No subnet on record');
+  await expect(page.locator('[data-address-spaces]').getByRole('listitem')).toHaveText([/^Network not looked up for IPv6 · used/, /^Network not looked up for IPv6 · free/]);
+  await expect(page.locator('[data-address-spaces]')).not.toContainText('No network on record');
 });
 
 test('finding 6: one IP space known and a failed read says the others could not be checked', async ({ page }) => {

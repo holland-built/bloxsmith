@@ -35,7 +35,7 @@ export default function Unlock({ onDone }) {
     <GateScreen>
       <div className="text-copy font-semibold mb-5">Bloxsmith</div>
       <h1 className="text-copy font-semibold mb-2">Unlock vault</h1>
-      <p className="text-note leading-relaxed text-muted mb-4">Enter your passphrase to decrypt your saved tenant keys.</p>
+      <p className="text-note leading-relaxed text-muted mb-4">Enter your passphrase to decrypt your saved account keys.</p>
       <label className="block text-note text-dim mb-1" htmlFor="vu-pass">Passphrase</label>
       <TextInput
         id="vu-pass"

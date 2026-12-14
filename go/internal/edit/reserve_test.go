@@ -205,7 +205,7 @@ func TestReserveRefusesAnAddressOutsideTheSubnet(t *testing.T) {
 		t.Fatalf("want 400, got %d %v", status, res)
 	}
 	if n := len(f.writes()); n != 0 {
-		t.Fatalf("wrote %d time(s) for an address outside the subnet", n)
+		t.Fatalf("wrote %d time(s) for an address outside the network", n)
 	}
 }
 

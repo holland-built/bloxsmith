@@ -2,7 +2,7 @@
   - heading "Build a chart" [level=1]
   - switch "Show technical names"
   - text: Show technical names
-  - group: Make a chart from your Infoblox data. Read only About this page
+  - group: Make a chart from your Infoblox data. Look only About this page
   - region "Build a chart":
     - list "Steps":
       - listitem:
@@ -19,15 +19,15 @@
         - text: Start from a question
         - combobox "Start from a question":
           - option "Choose a question…" [selected]
-          - option "Which kinds of asset have no DNS name?"
-          - option "Which kinds of asset is IPAM not tracking?"
-          - option "Where are the zombie assets found?"
-          - option "Which kinds of asset are noncompliant?"
-          - option "Who found the assets nobody could identify?"
+          - option "Which kinds of device have no DNS name?"
+          - option "Which kinds of device is IPAM not tracking?"
+          - option "Where are the zombie devices found?"
+          - option "Which kinds of device are noncompliant?"
+          - option "Who found the devices nobody could identify?"
           - option "Who makes the IoT devices?"
-          - option "Which regions hold the cloud assets?"
-          - option "What problems do on-premises assets have?"
-          - option "What kinds of asset appeared this month?"
+          - option "Which regions hold the cloud devices?"
+          - option "What problems do on-premises devices have?"
+          - option "What kinds of device appeared this month?"
           - option "Which policies blocked the most this week?"
           - option "Which names were looked up but don't exist?"
         - text: What to count
@@ -36,8 +36,8 @@
           - option "Security hits"
           - option "DNS queries per second"
           - option "DHCP lease changes"
-          - option "Assets"
-          - option "New assets still held"
+          - option "Devices"
+          - option "New devices still held"
         - text: Split by
         - combobox "Split by":
           - option "Device" [selected]

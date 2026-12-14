@@ -27,7 +27,7 @@ import type { Page, Route } from '@playwright/test';
 // WHY EVERY FAILURE TEST HAS A HEALTHY TWIN. The cheapest wrong "fix" for a
 // failure test is to route every state through FeedUnavailable — the panel then
 // says the feed is down no matter what, and a file of failure-only tests goes
-// green on a build that can no longer show an asset at all. So each twin
+// green on a build that can no longer show a device at all. So each twin
 // asserts REAL POSITIVE CONTENT (50 rows, the Workstation chip, `1–50 of 2,375`,
 // the OS field) as well as the absence of any data-feed-unavailable attribute.
 // Both halves are load-bearing and neither may be dropped as redundant.
@@ -206,7 +206,7 @@ test.describe('Assets → filter bar (availability:"error")', () => {
     await page.goto('/#assets');
 
     const bar = panel(page, 'assets-filter-bar');
-    await expect(bar.locator('[data-feed-unavailable="Couldn\'t load Asset Inventory"]')).toBeVisible();
+    await expect(bar.locator('[data-feed-unavailable="Couldn\'t load Device Inventory"]')).toBeVisible();
 
     // THE ASSERTION WITH TEETH, and it is the line directly below, not the one
     // after it. FILTERS_ERROR carries `types: []` exactly as the server does, so
@@ -355,7 +355,7 @@ test.describe('Assets → detail (three states)', () => {
 
     await expect(detail.getByText(/This device no longer exists/)).toHaveCount(0);
     // No field grid either: a dl of "not recorded" rows is the third wrong
-    // answer here, and it reads as an asset nobody has ever written anything
+    // answer here, and it reads as a device nobody has ever written anything
     // down about rather than as a lookup that failed.
     await expect(detail.getByText('OS', { exact: true })).toHaveCount(0);
   });

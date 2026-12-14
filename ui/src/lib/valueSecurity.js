@@ -10,7 +10,7 @@ import { fmtShortDay } from './chartFormat.js'
 
 export const NOT_CHECKED = 'not checked'
 export const COULDNT_TELL = "couldn't tell"
-export const NOT_AVAILABLE = 'not available on this tenant'
+export const NOT_AVAILABLE = 'not available on this account'
 
 export const VALUE_SECURITY_ITEMS = [
   { key: 'blocked', label: 'Lookups blocked by your security rules' },

@@ -389,13 +389,13 @@ function FilterBar({ filters, type, onType, panelId }) {
     <Card
       span={2}
       panelId={panelId}
-      title="Asset Inventory"
+      title="Device Inventory"
       note="found by Infoblox"
     >
       {filters.loading && !d ? (
         <Skeleton h={72} />
       ) : unavailable ? (
-        <FeedUnavailable reason={d?.reason || filters.error?.message} label="Couldn't load Asset Inventory" onRetry={() => filters.refetch()} />
+        <FeedUnavailable reason={d?.reason || filters.error?.message} label="Couldn't load Device Inventory" onRetry={() => filters.refetch()} />
       ) : (
         <div className="as-look">
           {/* total === null is a real state: the type query worked and the
@@ -675,7 +675,7 @@ function AssetList({ list, allTotal, advanced, managed, onManaged, onShowAll, on
   return (
     // Full width: the box holds the list and the device beside it, so the table's
     // own width must not narrow it.
-    <Card panelId={panelId} span={6} fit={false} className={`net-list as-list${advanced ? ' as-wide' : ''}`} panelName="Asset list"
+    <Card panelId={panelId} span={6} fit={false} className={`net-list as-list${advanced ? ' as-wide' : ''}`} panelName="Device list"
       // The open device has no info button of its own; its words are in this one.
       aboutExtra={selected && <p>In a device&apos;s details, &ldquo;not recorded&rdquo; means nobody filled that field in, not that the device has none.</p>}>
       <div className="ev" data-open={selected ? '' : undefined}>
@@ -886,7 +886,7 @@ function AssetPanel({ cqid, row, searchedIP, onHolder, onManage, managing, gone,
           className="as-device"
           // The heading is whichever device is open, so it is a fine heading and a
           // useless NAME.
-          panelName="Asset detail"
+          panelName="Device detail"
           title={row.name || row.cqid}
           right={(
             <button ref={closeRef} type="button" className="as-close" onClick={() => { if (isPhone() && window.history.state?.deviceOpen) window.history.back(); else onClose() }}>

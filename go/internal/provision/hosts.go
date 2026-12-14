@@ -90,7 +90,7 @@ func (e *Engine) readAllHosts() ([]any, error) {
 
 	for page := 0; page < hostPageCap; page++ {
 		if time.Since(start) > hostReadCap {
-			return nil, perr("refusing: reading the tenant's hosts took longer than %s and did not "+
+			return nil, perr("refusing: reading the account's hosts took longer than %s and did not "+
 				"finish (%d read so far). Acting on a partial host list would leave hosts behind while "+
 				"reporting success.", hostReadCap, len(rows))
 		}
@@ -125,7 +125,7 @@ func (e *Engine) readAllHosts() ([]any, error) {
 		offset += len(batch)
 	}
 	if offset >= hostPageCap*hostPageSize {
-		return nil, perr("refusing: this tenant has more than %d hosts (%d pages of %d) and the walk "+
+		return nil, perr("refusing: this account has more than %d hosts (%d pages of %d) and the walk "+
 			"did not reach the end. Acting on a partial host list would leave hosts behind while "+
 			"reporting success.", hostPageCap*hostPageSize, hostPageCap, hostPageSize)
 	}
@@ -137,7 +137,7 @@ func (e *Engine) readAllHosts() ([]any, error) {
 	// were added while the walk ran, and finding more than expected cannot cause
 	// something to be left behind.
 	if totalOK && len(rows) < total {
-		return nil, perr("refusing: read %d unique hosts but the tenant reports %d. The list changed "+
+		return nil, perr("refusing: read %d unique hosts but the account reports %d. The list changed "+
 			"while it was being read, so some hosts may not be in it, and acting on it could leave "+
 			"them behind while reporting success.", len(rows), total)
 	}

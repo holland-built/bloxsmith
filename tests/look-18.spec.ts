@@ -147,7 +147,7 @@ test('H: another panel that fails asks again for its own reading only', async ({
   await panel(page, 'security-exposures').getByRole('button', { name: 'Try again' }).click();
   await expect(panel(page, 'security-exposures')).toContainText('No exposures found');
   expect(asked.filter((u) => u.startsWith('/api/csp/'))).toEqual(['/api/csp/exposures']);
-  await expect(panel(page, 'security-asset-risk')).toContainText("Couldn't load Asset risk information");
+  await expect(panel(page, 'security-asset-risk')).toContainText("Couldn't load Device risk information");
 });
 
 test('3 A: empty, unknown and capped each have their own words, never 0', async ({ page }) => {
@@ -393,10 +393,10 @@ test('6: the device and time are the event\'s own, and looking the device up say
   await expect(detail(page).getByRole('link', { name: 'Look up the device now' })).toHaveCount(0);
 });
 
-const PANELS = [['Response summary', 'security-response-summary'], ['Threat events by hour', 'security-threat-events'], ['Threat feed activity', 'security-threat-feed-activity'],
+const PANELS = [['Response summary', 'security-response-summary'], ['Threat events by hour', 'security-threat-events'], ['Threat list activity', 'security-threat-feed-activity'],
   ['Threat insights', 'security-soc-insights'], ['Lookalike domains', 'security-lookalike-domains'], ['Axur supplier risk', 'security-axur-incidents'], ['Exposures', 'security-exposures'],
-  ['Asset risk', 'security-asset-risk'], ['Exposure by severity', 'security-ctem-exposure'], ['Asset insights', 'security-asset-insights'], ['Exposed surface', 'security-exposed-surface'],
-  ['Assets checked for exposure', 'security-ctem-assets'], ['Security inventory', 'security-inventory']];
+  ['Device risk', 'security-asset-risk'], ['Exposure by severity', 'security-ctem-exposure'], ['Device insights', 'security-asset-insights'], ['Exposed surface', 'security-exposed-surface'],
+  ['Devices checked for exposure', 'security-ctem-assets'], ['Security inventory', 'security-inventory']];
 
 test('7: a missing Axur key says how to add it', async ({ page }) => {
   await world(page);
@@ -414,7 +414,7 @@ test.describe('Novice', () => {
     await page.route('**/api/csp/asset-risk*', (r) => r.fulfill({ json: { status: 'error' } }));
     await open(page);
     await expect(summary(page)).toHaveText('Last hour: 12 blocked · 8 logged · 3 critical or high');
-    await expect(page.locator('.net-fold > summary')).toHaveText(PANELS.map(([n]) => (n === 'Asset risk' ? `${n} Couldn't read it` : n)));
+    await expect(page.locator('.net-fold > summary')).toHaveText(PANELS.map(([n]) => (n === 'Device risk' ? `${n} Couldn't read it` : n)));
     await expect(panel(page).getByRole('group', { name: 'Show by severity' })).toHaveCount(0);
     for (const [name, id] of PANELS) {
       await expect(panel(page, id)).toHaveCount(0);

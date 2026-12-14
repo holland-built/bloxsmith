@@ -168,9 +168,9 @@ test('5: paper holds every folded section of the Grid health report, in light', 
   await world(page, 'health-report');
   await expect(page.locator('.hr-verdict')).toBeVisible(SLOW);
   const part = (name: string) => page.locator(`section[aria-label="${name}"]`);
-  await expect(part('Fullest subnets')).toBeHidden();
+  await expect(part('Fullest networks')).toBeHidden();
   await page.emulateMedia({ media: 'print' });
-  for (const name of ['Service rollup', 'Portal licenses', 'Fullest subnets']) await expect(part(name)).toBeVisible();
+  for (const name of ['Service summary', 'Portal licenses', 'Fullest networks']) await expect(part(name)).toBeVisible();
   const paper = await page.locator('[data-health-report]').innerText();
   for (const words of ['Your Grid', 'Grid Master', 'What this report could not see', 'Baseline Tenant']) expect(paper).toContain(words);
   expect(paper).not.toContain('switch to Advanced');
@@ -446,7 +446,7 @@ test('review 8: the Monthly results paper lists asset jobs beside the others', a
   await expect(page.locator('[data-value-work] [data-stat="jobs"] .vl-num')).toHaveText('5', SLOW);
   await page.emulateMedia({ media: 'print' });
   const work = page.locator('[data-value-report] [data-stat="work"]');
-  for (const line of ['Reserve an IP: 3 jobs, 6 items created', 'Assets managed: 1 job, 1 asset', 'Asset changes undone: 1 job, 2 assets']) await expect(work.getByText(line, { exact: true })).toBeVisible();
+  for (const line of ['Reserve an IP: 3 jobs, 6 items created', 'Devices managed: 1 job, 1 device', 'Device changes undone: 1 job, 2 devices']) await expect(work.getByText(line, { exact: true })).toBeVisible();
 });
 
 // This tab holds an open report; the other one shows the permission in two places.

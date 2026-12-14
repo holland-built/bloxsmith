@@ -41,15 +41,15 @@ test('A3: the inventory banner says Bloxsmith retries, and offers Try again', as
   await expect(banner).toHaveCount(0, SLOW);
 });
 
-test('A4: a subnet incident offers View subnets, and the strip labels what it counts', async ({ page }) => {
+test('A4: a subnet incident offers View networks, and the strip labels what it counts', async ({ page }) => {
   await installBaselineWorld(page);
   await page.goto('/#overview');
   const item = page.locator('[data-problem="capacity/subnet"]');
   await item.getByRole('button').click(SLOW);
   const action = page.locator('.ev-detail .br-btn');
-  await expect(action).toHaveText('View subnets');
+  await expect(action).toHaveText('View networks');
   await expect(action).toHaveAttribute('href', '#network?minUtil=70&links=1');
-  await expect(subnets(page)).toContainText('Subnets 90% full');
+  await expect(subnets(page)).toContainText('Networks 90% full');
   await expect(subnets(page)).not.toContainText('≥');
 });
 
@@ -180,8 +180,8 @@ test('A9: Print report is greyed when every figure failed inside a 200 reply', a
 test('A10: Check setup says it only reads and cannot fix findings in its introduction', async ({ page }) => {
   await installBaselineWorld(page);
   await page.goto('/#best-practices');
-  await expect(page.locator('[data-about-page="Check setup"]')).toContainText('Read only', SLOW);
-  await expect(page.locator('[data-about-page="Check setup"]').getByText('Read only', { exact: true })).toHaveCount(1);
+  await expect(page.locator('[data-about-page="Check setup"]')).toContainText('Look only', SLOW);
+  await expect(page.locator('[data-about-page="Check setup"]').getByText('Look only', { exact: true })).toHaveCount(1);
   await page.locator('[data-about-page="Check setup"]').getByText('About this page', { exact: true }).click();
   await expect(page.locator('[data-about-page="Check setup"]')).toContainText('It lists findings and does not fix them.');
 });

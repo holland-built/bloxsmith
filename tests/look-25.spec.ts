@@ -235,7 +235,7 @@ test('4: the risk, the two answers and not checked stay apart, in the shared lis
   await expect(row(page, 'wpad')).toHaveCSS('border-top-width', '0px');
   expect(await names(page).locator('.ev-rows').evaluate((el) => { const a = el.getBoundingClientRect(), b = el.querySelector('.ev-row')!.getBoundingClientRect(); return Math.abs(a.left - b.left) + Math.abs(a.right - b.right); })).toBeLessThan(1);
   const facts = async (name: string) => (await row(page, name).locator('.pn-facts').innerText()).replace(/\s+/g, ' ').trim();
-  expect(await facts('wpad')).toBe('Critical DNS records 2 records In DHCP Option 252 on 1 subnet');
+  expect(await facts('wpad')).toBe('Critical DNS records 2 records In DHCP Option 252 on 1 network');
   expect(await facts('ldap')).toBe('Medium DNS records Could not check In DHCP Not by DHCP');
   await expect(names(page)).toContainText('1 could not be checked');
   await expect(names(page)).toContainText('3 other names are hidden.');

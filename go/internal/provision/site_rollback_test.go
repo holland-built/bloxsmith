@@ -100,7 +100,7 @@ type siteRollbackFake struct {
 	// (comma-joined JSON objects); "" is none.
 	inventorySubnets string
 
-	// afterCreate is rows added to inventorySubnets once a subnet is created
+	// afterCreate is rows added to inventorySubnets once a network is created
 	// by its address: something made after the run's own read.
 	afterCreate string
 	// createStatus, when set, is the answer to a subnet created by its address.
@@ -340,7 +340,7 @@ func newSiteRollbackHarness(t *testing.T) (*Engine, *siteRollbackFake) {
 //
 // Two subnets, not one, so "reverse order" and "only the reused one is spared"
 // are distinguishable. Only the second takes DHCP, so the range list has a
-// different length from the subnet list and a rollback that confused the two
+// different length from the network list and a rollback that confused the two
 // could not pass by coincidence.
 func siteRollbackConfig(dry bool) *SiteConfig {
 	return &SiteConfig{
@@ -504,7 +504,7 @@ func TestSiteProvisionDryRunFailureNeverRollsBack(t *testing.T) {
 	// "no rollback" below is a decision and not an empty run.
 	previewed := 0
 	for _, s := range steps {
-		if strings.Contains(s, "[DRY-RUN] Creating subnet") {
+		if strings.Contains(s, "[DRY-RUN] Creating network") {
 			previewed++
 		}
 	}

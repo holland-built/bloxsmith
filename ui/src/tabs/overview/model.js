@@ -34,7 +34,7 @@ const ACTION = (key, entity) => {
   const k = String(key)
   if (k.startsWith('svc-')) return 'View services'
   if (k.startsWith('hosts')) return 'View hosts'
-  if (k.startsWith('subnet') || entity === 'subnet') return 'View subnets'
+  if (k.startsWith('subnet') || entity === 'subnet') return 'View networks'
   if (k.startsWith('security-sitelist')) return 'Review list'
   if (k.startsWith('security')) return 'View events'
   if (k.startsWith('dns')) return 'View DNS'
@@ -120,8 +120,8 @@ export function keyNumbers({ services = [], board = {}, dns = {}, threats = {} }
   const ipam = board.board?.find(row => row.name === 'IPAM')
   const subnetsTotal = board.inventory?.totals?.subnets
   let subnets = Number.isFinite(ipam?.n) && Number.isFinite(subnetsTotal)
-    ? shareNumber('subnets', 'Subnets 90% full', ipam.n, subnetsTotal, tone(ipam), ipam.href, 'subnets across the whole network are 90% full or more')
-    : unreadNumber('subnets', 'Subnets 90% full', ipam?.href ?? '#network?minUtil=90&links=1', board.inventory?.loading)
+    ? shareNumber('subnets', 'Networks 90% full', ipam.n, subnetsTotal, tone(ipam), ipam.href, 'networks across the whole network are 90% full or more')
+    : unreadNumber('subnets', 'Networks 90% full', ipam?.href ?? '#network?minUtil=90&links=1', board.inventory?.loading)
   if (subnets.value !== null && ipam.scope) subnets.tip += ` ${ipam.scope}.`
   const rounded = subnets.value === null ? 0 : roundedFullCount(board.inventory?.subnets)
   subnets = withNote(subnets, rounded ? `${number(rounded)} more ${rounded === 1 ? 'rounds' : 'round'} to 90%` : '')
@@ -221,8 +221,8 @@ function fullProblem(b) {
   if (b.name !== 'IPAM' || !(b.n > 0 || b.nearlyFull > 0) || b.issues.some((r) => r.sev === 'crit' || r.sev === 'warn')) return null
   // Infoblox counts 89.6% as under 90, while the page rounds it to 90%.
   const n = b.n > 0 ? b.n : b.nearlyFull
-  const title = `${n.toLocaleString()} ${n === 1 ? 'subnet is' : 'subnets are'} ${b.n > 0 ? '90% full or more' : 'nearly full'}`
-  return { key: 'subnet-full', sev: PROBLEM_SEV.subnetsFull, title, sub: '', href: b.href, ask: 'Which subnets are nearly full?', seen: null, health: true }
+  const title = `${n.toLocaleString()} ${n === 1 ? 'network is' : 'networks are'} ${b.n > 0 ? '90% full or more' : 'nearly full'}`
+  return { key: 'subnet-full', sev: PROBLEM_SEV.subnetsFull, title, sub: '', href: b.href, ask: 'Which networks are nearly full?', seen: null, health: true }
 }
 
 // At or above this share of lookups failing outright (SERVFAIL) the DNS row

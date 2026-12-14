@@ -307,9 +307,9 @@ test('subnets 90% full with no incident are an open IPAM problem, so the list ma
   const ipam = { name: 'IPAM', href: '#network?minUtil=90&links=1', n: 1, issues: [], state: null }
   const open = openProblems(ipam)
   assert.equal(open.length, 1)
-  assert.equal(open[0].title, '1 subnet is 90% full or more')
+  assert.equal(open[0].title, '1 network is 90% full or more')
   assert.equal(open[0].sev, 'crit')
-  assert.equal(rankProblems({ board: [ipam] }, NOW)[0].action, 'View subnets')
+  assert.equal(rankProblems({ board: [ipam] }, NOW)[0].action, 'View networks')
   // An incident already about it is enough; no second row.
   assert.equal(openProblems({ ...ipam, issues: [{ key: 'subnet-utilization', sev: 'warn' }] }).length, 1)
   assert.equal(openProblems({ ...ipam, n: 0 }).length, 0)
@@ -330,12 +330,12 @@ test('"New issues" says Not checked when the sources could not be read', () => {
   assert.equal(newIssuesWords({ problems: [], allRead: true, reading: false, nowS: NOW }), 'Not available. No dated issues on record.')
 })
 
-// A4: an incident about subnets offers "View subnets" and goes to the subnets,
+// A4: an incident about subnets offers "View networks" and goes to the subnets,
 // whatever its key, as the board's rowOf already places it on IPAM.
-test('a subnet incident is opened with View subnets, on the subnet list', () => {
+test('a subnet incident is opened with View networks, on the subnet list', () => {
   const board = { board: [{ name: 'IPAM', href: '#network?minUtil=90&links=1', n: 0, issues: [{ key: 'capacity', entity: 'subnet', sev: 'warn', title: '2 subnets close to full', href: '#incidents', seen: null }] }] }
   const [r] = rankProblems(board, NOW)
-  assert.equal(r.action, 'View subnets')
+  assert.equal(r.action, 'View networks')
   assert.equal(r.href, '#network?minUtil=70&links=1')
 })
 
@@ -415,7 +415,7 @@ test('each nearly full network has its own line, ranked with the networks and af
 
 test('past five, the rest stay on the line that counts them', () => {
   const board = boardOf(Array.from({ length: 8 }, (_, i) => net(i + 1, 240 + i)), [ipam([])])
-  const problems = [{ key: 'subnet-full', service: 'IPAM', sev: 'warn', title: '8 subnets are 90% full or more', href: '#network' }]
+  const problems = [{ key: 'subnet-full', service: 'IPAM', sev: 'warn', title: '8 networks are 90% full or more', href: '#network' }]
   const ranked = withNetworks(problems, board)
   assert.equal(ranked.filter(r => r.network).length, 5)
   assert.equal(ranked[0].key, 'network:8')
@@ -506,7 +506,7 @@ test('a healthy verdict is taken back while any reading behind it is missing', (
 })
 
 // ---------- round 2 ----------
-const FULL_LINE = { key: 'subnet-full', service: 'IPAM', sev: 'warn', title: '1 subnet is 90% full or more', href: '#network' }
+const FULL_LINE = { key: 'subnet-full', service: 'IPAM', sev: 'warn', title: '1 network is 90% full or more', href: '#network' }
 const nearly = net(1, 60, { cidr: 26, total: 67, util: 90 }) // 89.6%, drawn as 90%
 const tiny = net(2, 4, { cidr: 30, total: 4, util: 100 })
 
@@ -573,11 +573,11 @@ test('a service not checked is named even when something else is wrong', () => {
 
 test('a network rounded up to 90% is an open problem on its service too, and its own line says it once', () => {
   const b = { name: 'IPAM', href: '#network', n: 0, nearlyFull: 1, issues: [] }
-  assert.deepEqual(openProblems(b).map(r => [r.key, r.title]), [['subnet-full', '1 subnet is nearly full']])
+  assert.deepEqual(openProblems(b).map(r => [r.key, r.title]), [['subnet-full', '1 network is nearly full']])
   const board = boardOf([nearly], [b], { subnetsCrit: 0 })
   assert.deepEqual(withNetworks(rankProblems(board, NOW), board).map(r => r.key), ['network:1'])
   // Infoblox's own count, when it has one, is the one said.
-  assert.equal(openProblems({ ...b, n: 3, nearlyFull: 4 })[0].title, '3 subnets are 90% full or more')
+  assert.equal(openProblems({ ...b, n: 3, nearlyFull: 4 })[0].title, '3 networks are 90% full or more')
   assert.deepEqual(openProblems({ ...b, nearlyFull: 0 }), [])
 })
 

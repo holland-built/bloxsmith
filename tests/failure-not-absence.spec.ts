@@ -93,7 +93,7 @@ test.describe('Daily → Open Issues panel (hosts feed, one of three KPI rows)',
 
 test.describe('Incidents → IQ Actions panel (IQ Actions feed)', () => {
   const DEAD = { actions: [], unavailable: 'IQ Actions service unavailable.', availability: 'error' };
-  const EMPTY_OK = { actions: [], unavailable: 'No IQ Actions for this tenant.', availability: 'ok' };
+  const EMPTY_OK = { actions: [], unavailable: 'No IQ Actions for this account.', availability: 'ok' };
 
   test('dead feed shows unavailable wording, not "no pending actions"', async ({ page }) => {
     await page.route('**/api/actions*', (route) => fulfillJson(route, DEAD));

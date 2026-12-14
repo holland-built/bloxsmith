@@ -1,9 +1,9 @@
 // The items a site teardown names, read from its progress lines
-// (go/internal/provision/decommission.go and block.go): "Deleting subnet:
+// (go/internal/provision/decommission.go and block.go): "Deleting network:
 // 10.1.0.0/24  name=x  id=y", or "Keeping reverse DNS zone: ...". Regional runs
 // put the template's name in front, in square brackets.
 const LINE = /^(?:\[([^\]]+)\] )?(?:\[DRY-RUN\] )?(Deleting|Keeping) (.+)$/
-const WORDS = [['forward DNS zone: ', 'DNS zone '], ['reverse DNS zone: ', 'Reverse DNS zone '], ['DHCP range ', 'DHCP range '], ['subnet: ', 'Network '], ['host: ', 'Host '], ['block: ', 'Address block ']]
+const WORDS = [['forward DNS zone: ', 'DNS zone '], ['reverse DNS zone: ', 'Reverse DNS zone '], ['DHCP range ', 'DHCP range '], ['network: ', 'Network '], ['host: ', 'Host '], ['block: ', 'Address block ']]
 
 export function teardownItems(log = []) {
   return log.flatMap((l) => {
@@ -39,7 +39,7 @@ export function halfMade(rows, log = [], cut = false) {
 
 // Deletes Infoblox gave no clear answer to, on a site that then failed
 // (decommission.go noteUnconfirmed).
-const ASKED = { 'delete DNS zone': 'DNS zone', 'delete DHCP range': 'DHCP range', 'delete reverse zone': 'Reverse DNS zone', 'delete subnet': 'Network', 'delete host': 'Host', 'delete block': 'Address block' }
+const ASKED = { 'delete DNS zone': 'DNS zone', 'delete DHCP range': 'DHCP range', 'delete reverse zone': 'Reverse DNS zone', 'delete network': 'Network', 'delete host': 'Host', 'delete block': 'Address block' }
 export const unconfirmedItems = (partial) => (partial?.unconfirmed || []).map((u) => `${ASKED[u.action] || ''} ${u.label || u.id}`.trim())
 
 // What a site that stopped part way had already deleted (emitIncomplete).

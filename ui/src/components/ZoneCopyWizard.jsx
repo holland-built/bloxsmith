@@ -190,15 +190,15 @@ export default function ZoneCopyWizard({ zones, initialZone, switched = false, o
       </label>)}</fieldset>
       <p>A move copies and verifies first. Removing the original is a separate step.</p><p>Up to 5,000 records per zone.</p>
     </> },
-    { title: 'Where to', needs: [loading && 'Wait for the destinations to load.', !tenant && 'Choose a tenant.', !view && 'Choose a DNS view.', !fqdn.trim() && 'Enter the zone name there.'], onNext: check, body: <>
-      <label className="grid gap-1">Tenant<Select aria-label="Tenant" className={FIELD_CLS} value={tenant} onChange={e => { clearPlan(); setTenant(e.target.value) }}>
-        <option value="">Choose a tenant</option>{targets.tenants.map(t => <option key={t.id} value={t.id}>{t.current ? `This tenant (${t.label})` : t.label}{t.writable ? '' : ' (read only)'}</option>)}
+    { title: 'Where to', needs: [loading && 'Wait for the destinations to load.', !tenant && 'Choose an account.', !view && 'Choose a DNS view.', !fqdn.trim() && 'Enter the zone name there.'], onNext: check, body: <>
+      <label className="grid gap-1">Account<Select aria-label="Account" className={FIELD_CLS} value={tenant} onChange={e => { clearPlan(); setTenant(e.target.value) }}>
+        <option value="">Choose an account</option>{targets.tenants.map(t => <option key={t.id} value={t.id}>{t.current ? `This account (${t.label})` : t.label}{t.writable ? '' : ' (look only)'}</option>)}
       </Select></label>
       <label className="grid gap-1">DNS view<Select aria-label="DNS view" className={FIELD_CLS} value={view} disabled={loading} onChange={e => { clearPlan(); setView(e.target.value) }}>
         <option value="">{loading ? 'Loading views…' : 'Choose a DNS view'}</option>{targets.views.map(v => <option key={v.id} value={v.id}>{v.name}</option>)}
       </Select></label>
       <label className="grid gap-1">Zone name there<TextInput {...MACHINE_TEXT} className={FIELD_CLS} value={fqdn} onChange={e => { clearPlan(); setFqdn(e.target.value) }} /></label>
-      {target?.writable === false && <p>That tenant is read only. You can check the copy, but it must allow changes before copying.</p>}
+      {target?.writable === false && <p>That account is look only. You can check the copy, but it must allow changes before copying.</p>}
       {error && <p role="alert" style={{ color: COLORS.crit }}>{error}</p>}
     </> },
     { title: 'Check', body: plan ? <>
@@ -222,7 +222,7 @@ export default function ZoneCopyWizard({ zones, initialZone, switched = false, o
       {removePlan?.plan && <ScrollBox label="Scrollable list of what will be removed" className="max-h-[320px]"><ul>{removePlan.plan.map((r, i) => <li key={i}>{r.label || r.id}</li>)}</ul></ScrollBox>}
       {!removed && <label className="flex items-start gap-2"><input type="checkbox" className="ax-choice" checked={confirmed} onChange={e => setConfirmed(e.target.checked)} />I have checked the copy and want to remove the original zone and its records.</label>}
       {reference}
-      {source.data?.writable === false && <p>The source tenant is read only. It must allow changes before the original can be removed.</p>}
+      {source.data?.writable === false && <p>The source account is look only. It must allow changes before the original can be removed.</p>}
       <PreviewApply status={removeState} onPreview={() => remove(true)} onApply={() => remove(false)} destructive
         previewLabel="Check removal" applyLabel="Remove the original" error={error}
         applyDisabled={!confirmed || source.checking || source.error || source.data?.writable !== true || (forceRef && !cr.valid)}

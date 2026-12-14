@@ -157,7 +157,7 @@ test('3: a network whose held address is not certain lists it apart, and the hea
 });
 // A failed site is a 502 whose reply carries its own clean-up report (go/internal/server/desk_site.go, desk.go).
 const failed = (error: string, rollback: object, run: object = {}) => ({ status: 502, json: { ok: false, error, run: { id: 'r3', status: 'failed', objects: [], ...run }, result: { ok: false, error, rollback: { attempted: 0, deleted: 0, residual: [], ...rollback } } } });
-const REFUSED = 'Failed to create subnet dallas-voice: status 400 map[error:[map[message:The block is full.]]]';
+const REFUSED = 'Failed to create network dallas-voice: status 400 map[error:[map[message:The block is full.]]]';
 const NO_ANSWER = 'No clear answer to create host web (status 502), so it may or may not have happened. Check it under Create or edit an item before trying again';
 const NOTE = 'Cleanup removed 2 object(s) it had created. The last create got no clear answer, so it may exist. Check it under Create or edit an item before trying again.';
 const NOT_SAVED = (labels: string) => `The change was made (${labels}) but Bloxsmith could not save its record, so it cannot be removed from here: write runs.json: no space left on device`;

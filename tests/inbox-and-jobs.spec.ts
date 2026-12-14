@@ -43,13 +43,13 @@ test('with no page named, the app opens on Overview: the service board, with the
   await expect(hosts).toContainText('1 of 2 hosts is not online');
   await expect(hosts.getByRole('link', { name: 'Ask the AI: Which hosts are not online?' })).toHaveAttribute('href', '#ai?q=Which%20hosts%20are%20not%20online%3F');
   await expect(ipam).toContainText('Critical');
-  await expect(ipam).toContainText('1,746 subnets are 70% full or more');
+  await expect(ipam).toContainText('1,746 networks are 70% full or more');
   await expect(ipam).toContainText('3 are 90% full or more');
   await expect(dns).toContainText('Warning');
   await expect(dns).toContainText('64 zones have DNS timing problems');
   await expect(board).not.toContainText('×');
   // The sentence is the link; there is no column of buttons.
-  await expect(ipam.getByRole('link', { name: '1,746 subnets are 70% full or more' })).toHaveAttribute('href', '#network?minUtil=70&links=1');
+  await expect(ipam.getByRole('link', { name: '1,746 networks are 70% full or more' })).toHaveAttribute('href', '#network?minUtil=70&links=1');
   await expect(board.locator('a.bg-accent')).toHaveCount(0);
 });
 
@@ -83,7 +83,7 @@ test('unsigned public zones are a grey Note below warnings, "Ask AI" shows on ho
       { key: 'dnssec-unsigned', category: 'dnssec-unsigned', count: 1, severity: 'info', message: '1 dnssec unsigned' },
       { key: 'dns-ttl-anomaly', category: 'dns-ttl-anomaly', count: 64, severity: 'warn' },
     ],
-    signals: [{ category: 'dnssec-unsigned', message: '3 of 4 DNS zones with public names unsigned (DNSSEC)', severity: 'info' }],
+    signals: [{ category: 'dnssec-unsigned', message: '3 of 4 DNS zones with public names not signed (DNSSEC)', severity: 'info' }],
     hosts: [{ name: 'b', status: 'online' }],
   });
   await page.goto('/');
@@ -192,7 +192,7 @@ test('on a phone All pages holds the six groups without a duplicate bottom bar',
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 });
 
-test('See full subnets lands on the subnet table, not the charts above it', async ({ page }) => {
+test('See full subnets lands on the network table, not the charts above it', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 700 });
   await page.goto('/#network?minUtil=90&focus=subnets');
   await expect(page.locator('[data-panel-id="network-exhaustion"]')).toBeInViewport();

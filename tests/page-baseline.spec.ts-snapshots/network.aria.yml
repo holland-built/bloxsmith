@@ -1,23 +1,23 @@
 - main "Networks and DHCP page":
   - heading "Networks and DHCP" [level=1]
   - text: /Updated \d+:\d+ PM/
-  - group: See your networks, available addresses and DHCP leases. Read only About this page
+  - group: See your networks, available addresses and DHCP leases. Look only About this page
   - list "Headline numbers":
     - listitem:
-      - button "Subnets 3"
-      - text: Every subnet, all sizes.
+      - button "Networks 3"
+      - text: Every network, all sizes.
     - listitem:
       - button /≥\d+% 1/
-      - text: /Subnets \d+% full or more, tiny networks of 8 addresses or fewer included\./
+      - text: /Networks \d+% full or more, tiny networks of 8 addresses or fewer included\./
     - listitem:
       - button /\d+–\d+% 1/
-      - text: /Subnets \d+% to \d+% full, tiny networks of 8 addresses or fewer included\./
+      - text: /Networks \d+% to \d+% full, tiny networks of 8 addresses or fewer included\./
     - listitem:
       - button "Leases 2"
       - text: Leases on record from DHCP, in every state.
   - button "Arrange panels"
-  - button "About Which Subnets Run Out First?": ⓘ
-  - button "Options for Which Subnets Run Out First?": ⋯
+  - button "About Which Networks Run Out First?": ⓘ
+  - button "Options for Which Networks Run Out First?": ⋯
   - region "Address use":
     - heading "Address use" [level=2]
     - text: 3 of 3

@@ -11,8 +11,8 @@ const DOUBT = 'The last try may have worked. Check before you make it again.';
 const SITE = { site: 'amer-lab', subnets: [{ id: 'ipam/subnet/1', address: '10.1.0.0/24', name: 'users' }] };
 const SUBNET = { id: 'ipam/subnet/9', address: '10.10.1.0', cidr: 24 };
 const JOBS = {
-  network: { path: '/api/provision/stream', panel: 'provision-subnet-request', make: 'Provision', plan: { subnet: { ...SUBNET, id: null } }, end: { done: true, subnet: SUBNET }, record: null },
-  branch: { path: '/api/provision/site/stream', panel: 'provision-site-request', make: 'Provision site', plan: { result: { ...SITE, dry_run: true } }, end: { done: true, result: SITE }, record: { site: 'amer-lab' } },
+  network: { path: '/api/provision/stream', panel: 'provision-subnet-request', make: 'Create network', plan: { subnet: { ...SUBNET, id: null } }, end: { done: true, subnet: SUBNET }, record: null },
+  branch: { path: '/api/provision/site/stream', panel: 'provision-site-request', make: 'Build site', plan: { result: { ...SITE, dry_run: true } }, end: { done: true, result: SITE }, record: { site: 'amer-lab' } },
   demo: { path: '/api/provision/seed-demo/stream', panel: 'provision-seed-request', make: 'Make demo data', plan: { succeeded: 1, failed: 0, skipped: 0, total: 1 }, end: { done: true, succeeded: 1, failed: 0, skipped: 0, total: 1 }, record: { regions: ['amer', 'emea', 'apac'] } },
 } as const;
 type Id = keyof typeof JOBS;
@@ -76,7 +76,7 @@ for (const id of IDS) {
     const ends: Record<string, object[]> = {
       made: [STEP, JOBS[id].end],
       refused: [{ error: 'This was previewed on another Infoblox account, so nothing was made.', outcome: 'not-sent' }],
-      failed: [STEP, id === 'network' ? { error: 'the subnet allocation was refused: the block is full — nothing was created' } : { error: 'Infoblox refused the network.', rollback: { outcome: 'complete', attempted: 1, deleted: 1, residual: [] } }],
+      failed: [STEP, id === 'network' ? { error: 'the network allocation was refused: the block is full — nothing was created' } : { error: 'Infoblox refused the network.', rollback: { outcome: 'complete', attempted: 1, deleted: 1, residual: [] } }],
     };
     const frames: object[] = [];
     const w = await world(page, id, frames);
@@ -92,7 +92,7 @@ for (const id of IDS) {
     }
   });
   test(`1: ${id}: an end that is not clear keeps the mark`, async ({ page }) => {
-    const w = await world(page, id, [STEP, id === 'network' ? { error: 'the subnet allocation got no clear answer (status 502), so a subnet may or may not have been created.' }
+    const w = await world(page, id, [STEP, id === 'network' ? { error: 'the network allocation got no clear answer (status 502), so a network may or may not have been created.' }
       : { error: 'No clear answer to create host web.', rollback: { outcome: 'unknown', attempted: 1, deleted: 1, residual: [], note: 'The last create got no clear answer, so it may exist.' } }]);
     const { box, go } = await reviewed(page, id);
     await go.click();

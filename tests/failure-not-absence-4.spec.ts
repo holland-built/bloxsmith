@@ -109,7 +109,7 @@ test.describe('Network → Utilization Distribution + exhaustion table (/api/dat
     await expect(bands.getByText(/\b0 loaded\b/)).toHaveCount(0);
 
     const exhaustion = page.locator('[data-panel-id="network-exhaustion"]');
-    await expect(exhaustion.getByText("Couldn't load Subnets")).toBeVisible();
+    await expect(exhaustion.getByText("Couldn't load Networks")).toBeVisible();
     await expect(exhaustion.locator('[data-ev-row]')).toHaveCount(0);
   });
 

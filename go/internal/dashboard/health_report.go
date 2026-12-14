@@ -228,7 +228,7 @@ func (s *Service) HealthReport(ctx context.Context) HealthReportModel {
 		}
 	}
 	out.Summary = reportSummary(out.Checks, ng, nm, nn)
-	out.Services = reportSection("error", "Service rollup information is unavailable", hub)
+	out.Services = reportSection("error", "Service summary information is unavailable", hub)
 	if hub != nil {
 		out.Services = reportSection("ok", "", hub)
 		for _, row := range hub {
@@ -251,11 +251,11 @@ func (s *Service) HealthReport(ctx context.Context) HealthReportModel {
 	sort.SliceStable(subnets, func(i, j int) bool { return toInt(subnets[i]["util"]) > toInt(subnets[j]["util"]) })
 	subnetStatus, subnetReason := "ok", ""
 	if !subnetsOK {
-		subnetStatus, subnetReason = "error", "Fullest subnets could not be read."
+		subnetStatus, subnetReason = "error", "Fullest networks could not be read."
 	} else if !listComplete(subnetRows, subnetTotal, subnetTotalOK) {
-		subnetStatus, subnetReason = "partial", "Fullest subnets: a maximum of 200 rows is read; no consistent total was returned."
+		subnetStatus, subnetReason = "partial", "Fullest networks: a maximum of 200 rows is read; no consistent total was returned."
 		if subnetTotalOK && subnetTotal > len(subnetRows) {
-			subnetReason = fmt.Sprintf("Fullest subnets: %d of %d shown (200-row limit); %d subnets are not listed.", len(subnetRows), subnetTotal, subnetTotal-len(subnetRows))
+			subnetReason = fmt.Sprintf("Fullest networks: %d of %d shown (200-row limit); %d networks are not listed.", len(subnetRows), subnetTotal, subnetTotal-len(subnetRows))
 		}
 	}
 	out.FullestSubnets = reportSection(subnetStatus, subnetReason, subnets)
@@ -294,8 +294,8 @@ type reportPart struct {
 
 func (r HealthReportModel) sections() []reportPart {
 	return []reportPart{
-		{"Grid summary", r.Grids}, {"Members", r.Members}, {"Service rollup", r.Services}, {"Service inventory", r.ServiceInventory},
-		{"Portal licenses", r.PortalLicences}, {"Overlapping address space", r.Overlaps}, {"IP space utilization", r.IPSpaces}, {"Fullest subnets", r.FullestSubnets},
+		{"Grid summary", r.Grids}, {"Members", r.Members}, {"Service summary", r.Services}, {"Service inventory", r.ServiceInventory},
+		{"Portal licenses", r.PortalLicences}, {"Overlapping address space", r.Overlaps}, {"IP space utilization", r.IPSpaces}, {"Fullest networks", r.FullestSubnets},
 	}
 }
 

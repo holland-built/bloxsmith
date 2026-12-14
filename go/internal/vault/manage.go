@@ -31,7 +31,7 @@ import (
 	"time"
 )
 
-var tenantNRe = regexp.MustCompile(`^Tenant \d+$`)
+var tenantNRe = regexp.MustCompile(`^(?:Tenant|Account) \d+$`) // saved vaults still hold the old word
 
 func tokenHex(n int) string {
 	b := make([]byte, n)
@@ -240,7 +240,7 @@ func (v *Vault) addTenantLocked(label, key string, groq *string, portalLabel str
 		// the label RefreshNames re-resolves later. The placeholder is honest —
 		// it claims no portal name — so nothing invented is presented as real.
 		if portalLabel == "" {
-			label = "Tenant " + strconv.Itoa(len(v.tenants)+1)
+			label = "Account " + strconv.Itoa(len(v.tenants)+1)
 		} else {
 			label = portalLabel
 		}
@@ -398,7 +398,7 @@ func (v *Vault) updateTenantLocked(tid, key string, label *string, portalLabel s
 			case v.tenants[idx].Label != "":
 				lbl = v.tenants[idx].Label
 			default:
-				lbl = "Tenant " + strconv.Itoa(idx+1)
+				lbl = "Account " + strconv.Itoa(idx+1)
 			}
 		}
 	}
@@ -458,7 +458,7 @@ func (v *Vault) setActiveLocked(tid string) (map[string]any, bool) {
 		}
 	}
 	if !found {
-		return fail("unknown tenant"), false
+		return fail("unknown account"), false
 	}
 	snap := v.snapshot()
 	id := tid

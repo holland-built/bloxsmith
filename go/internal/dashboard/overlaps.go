@@ -190,7 +190,7 @@ func overlapFail(msg, format string, a ...any) error {
 }
 
 const (
-	msgSubnets = "Couldn't read every subnet, so the list could be wrong."
+	msgSubnets = "Couldn't read every network, so the list could be wrong."
 	msgBlocks  = "Couldn't read every address block, so the list could be wrong."
 	msgSpaces  = "Couldn't read the IP space names, so the list could be wrong."
 )
@@ -403,7 +403,7 @@ const overlapMeaning = "A group is address ranges that touch, not the same range
 	"10.0.0.0/8 in one space, 10.1.0.0/16 in a second and 10.2.0.0/16 in a third is one group of 3 spaces, " +
 	"although the second and third do not overlap each other. range is the widest range in the group. " +
 	"Each entry in spaces is a space name and that space's own ranges in the group. Counted from every " +
-	"address block and every subnet not inside one; ranges nested inside another range of the same space are not counted again."
+	"address block and every network not inside one; ranges nested inside another range of the same space are not counted again."
 
 type aiOverlapGroup struct {
 	Range      string   `json:"range"`

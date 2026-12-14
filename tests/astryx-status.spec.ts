@@ -55,7 +55,7 @@ for (const outcome of ['loaded', 'failed']) {
     expect(await sizes()).toEqual(before);
     await page.keyboard.press('Enter');
     await expect(page.getByLabel('Retry count')).toHaveText('1');
-    await expect(feed.getByRole('status').filter({ hasText: /Asset list/ })).toContainText('upstream timeout');
+    await expect(feed.getByRole('status').filter({ hasText: /Device list/ })).toContainText('upstream timeout');
     // Astryx mounts an empty assertive live region; read the one with words.
     await expect(page.getByRole('alert').filter({ hasText: /\S/ })).toHaveText('Could not load IP spaces. upstream timeout. The list below may be out of date.');
     await expect(page.locator('[data-case="denied"]').getByRole('button')).toHaveCount(0);

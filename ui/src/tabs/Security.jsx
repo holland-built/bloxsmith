@@ -128,16 +128,16 @@ export default function Security() {
   const hubFailed = hub.dead ? NOT_READ : hub.old ? 'Older reading' : null
   const surfaceDead = [exposedHostnames, exposedIps].filter((f) => !f.loading && ((f.error && !f.data) || f.data?.availability === 'error')).length
   const others = [
-    ['Threat feed activity', failedWord(threats, threats.data?.status === 'error'), <ThreatFeed key="security-threat-feed-activity" panelId="security-threat-feed-activity" threats={threats} />],
+    ['Threat list activity', failedWord(threats, threats.data?.status === 'error'), <ThreatFeed key="security-threat-feed-activity" panelId="security-threat-feed-activity" threats={threats} />],
     ['Threat insights', failedWord(insights, insights.data?.availability === 'error'), <InsightsPanel key="security-soc-insights" panelId="security-soc-insights" insights={insights} />],
     ['Lookalike domains', failedWord(lookalikes, !!lookalikes.data?.unavailable && !lookalikes.data.not_entitled), <LookalikeTable key="security-lookalike-domains" panelId="security-lookalike-domains" lookalikes={lookalikes} />],
     ['Axur supplier risk', failedWord(axur, !!axur.data?.unavailable), <AxurPanel key="security-axur-incidents" panelId="security-axur-incidents" axur={axur} />],
     ['Exposures', failedWord(exposures, exposures.data?.availability === 'error'), <ExposuresPanel key="security-exposures" panelId="security-exposures" exposures={exposures} />],
-    ['Asset risk', failedWord(assetRisk, assetRisk.data?.status === 'error'), <AssetRiskPanel key="security-asset-risk" panelId="security-asset-risk" assetRisk={assetRisk} />],
+    ['Device risk', failedWord(assetRisk, assetRisk.data?.status === 'error'), <AssetRiskPanel key="security-asset-risk" panelId="security-asset-risk" assetRisk={assetRisk} />],
     ['Exposure by severity', failedWord(ctem, ctem.data?.status === 'error'), <CtemPanel key="security-ctem-exposure" panelId="security-ctem-exposure" ctem={ctem} />],
-    ['Asset insights', failedWord(assetInsights, assetInsights.data?.status === 'error'), <AssetInsights key="security-asset-insights" panelId="security-asset-insights" assetInsights={assetInsights} />],
+    ['Device insights', failedWord(assetInsights, assetInsights.data?.status === 'error'), <AssetInsights key="security-asset-insights" panelId="security-asset-insights" assetInsights={assetInsights} />],
     ['Exposed surface', surfaceDead === 1 ? "Couldn't read all of it" : failedWord(exposedHostnames, surfaceDead === 2) ?? failedWord(exposedIps), <ExposedSurfacePanel key="security-exposed-surface" panelId="security-exposed-surface" hostnames={exposedHostnames} ips={exposedIps} />],
-    ['Assets checked for exposure', failedWord(ctemAssets, ctemAssets.data?.status === 'error'), <CtemAssetsPanel key="security-ctem-assets" panelId="security-ctem-assets" ctemAssets={ctemAssets} />],
+    ['Devices checked for exposure', failedWord(ctemAssets, ctemAssets.data?.status === 'error'), <CtemAssetsPanel key="security-ctem-assets" panelId="security-ctem-assets" ctemAssets={ctemAssets} />],
     ['Security inventory', failedWord(hubDomains, hubDomains.data?.availability === 'error'), <SecurityInventory key="security-inventory" panelId="security-inventory" hub={hubDomains} />],
   ]
   // All three read /api/hub/security -> dns_event, which the forwarding-proxy
@@ -566,7 +566,7 @@ function TriageInbox({ panelId, hub, events, ids, landing, advanced, acks, setAc
   return (
     // No title of its own: the list's name is the heading, as in the picked
     // design, and panelName is what Arrange panels calls it.
-    <Card innerRef={boxRef} panelId={panelId} span={6} className="net-list sec-list" panelName="Triage inbox">
+    <Card innerRef={boxRef} panelId={panelId} span={6} className="net-list sec-list" panelName="Events to check">
       {unavailable ? (
         <div className="ev" data-solo="">
           <section className="ev-list">
@@ -625,7 +625,7 @@ function EventDetail({ row, advanced, checked, onSeen, onOpen, ro }) {
         ['Device at that time', row.device ?? 'Not reported'],
         ...(advanced ? [
           ['Network', row.network ?? 'Not reported'],
-          ['Threat feed', row.feed ?? 'Not reported'],
+          ['Threat list', row.feed ?? 'Not reported'],
           ['Matched on', row.indicator ?? 'Not reported'],
           ['Other requests for this name in the list', row.others.toLocaleString()],
           ['Last checked', checked],
@@ -861,14 +861,14 @@ function ThreatFeed({ panelId, threats }) {
   const chartData = threatDays(rows, Date.now())
 
   return (
-    <Card panelId={panelId} span={3} title="Threat feed activity" right={<span className="text-note text-muted">Last 7 days</span>}>
+    <Card panelId={panelId} span={3} title="Threat list activity" right={<span className="text-note text-muted">Last 7 days</span>}>
       {threats.loading ? <ChartLoading type="upDownBars" /> : (threats.error && !threats.data) || status === 'error' ? (
-        <FeedUnavailable reason={threats.error?.message || threats.data?.reason || undefined} label="Couldn't load Threat feed activity" onRetry={again(threats)} />
-      ) : rows.length === 0 ? <Empty>No threat feed activity found</Empty> : (
+        <FeedUnavailable reason={threats.error?.message || threats.data?.reason || undefined} label="Couldn't load Threat list activity" onRetry={again(threats)} />
+      ) : rows.length === 0 ? <Empty>No threat list activity found</Empty> : (
         <>
           <Chart
             type="upDownBars"
-            label="Threat feed activity"
+            label="Threat list activity"
             data={chartData}
             series={[{ key: 'blocked', name: 'Blocked' }, { key: 'allowed', name: 'Allowed' }]}
             tickFormat={fmtShortDay}
@@ -923,8 +923,8 @@ function InsightsPanel({ panelId, insights }) {
     { key: 'severity', label: 'Severity', sortable: true, sortAccessor: (r) => sevRank(r.severity), render: (v) => sentenceCase(v) || '—' },
     { key: 'currentStatus', label: 'Status', sortable: true },
     { key: 'totalEvents', label: 'Events', align: 'right', mono: true, sortable: true },
-    { key: 'totalVerifiedAssets', label: 'Assets', align: 'right', mono: true, sortable: true, hideWhenConstant: true },
-    { key: 'feedSource', label: 'Threat feed', sortable: true, hideWhenConstant: true },
+    { key: 'totalVerifiedAssets', label: 'Devices', align: 'right', mono: true, sortable: true, hideWhenConstant: true },
+    { key: 'feedSource', label: 'Threat list', sortable: true, hideWhenConstant: true },
     { key: 'lastSeen', label: 'Last seen', sortable: true, sortAccessor: (r) => r.lastSeenAt },
   ]
 
@@ -947,11 +947,11 @@ function AssetInsights({ panelId, assetInsights }) {
   const hasTotal = typeof d.total === 'number' && d.total > 0
 
   return (
-    <Card panelId={panelId} span={3} title="Asset insights">
+    <Card panelId={panelId} span={3} title="Device insights">
       {assetInsights.loading ? <Skeleton h={220} /> : (assetInsights.error && !assetInsights.data) || status === 'error' ? (
-        <FeedUnavailable reason={assetInsights.error?.message || assetInsights.data?.reason || undefined} label="Couldn't load Asset insights" onRetry={again(assetInsights)} />
+        <FeedUnavailable reason={assetInsights.error?.message || assetInsights.data?.reason || undefined} label="Couldn't load Device insights" onRetry={again(assetInsights)} />
       ) : status === 'empty' || !hasTotal ? (
-        <Empty>No asset insights found</Empty>
+        <Empty>No device insights found</Empty>
       ) : (
         <div className="flex flex-col gap-2">
           <div>
@@ -1045,11 +1045,11 @@ function AssetRiskPanel({ panelId, assetRisk }) {
   ]
 
   return (
-    <Card panelId={panelId} span={4} title="Asset risk" right={count ? <span className="text-note text-muted">{count.toLocaleString()}{assetRisk.error && assetRisk.data && !assetRisk.loading && status !== 'error' ? ' · last check failed, showing data from before' : ''}</span> : null}>
+    <Card panelId={panelId} span={4} title="Device risk" right={count ? <span className="text-note text-muted">{count.toLocaleString()}{assetRisk.error && assetRisk.data && !assetRisk.loading && status !== 'error' ? ' · last check failed, showing data from before' : ''}</span> : null}>
       {assetRisk.loading ? <Skeleton h={260} /> : (assetRisk.error && !assetRisk.data) || status === 'error' ? (
-        <FeedUnavailable reason={assetRisk.error?.message || assetRisk.data?.reason || undefined} label="Couldn't load Asset risk information" onRetry={again(assetRisk)} />
+        <FeedUnavailable reason={assetRisk.error?.message || assetRisk.data?.reason || undefined} label="Couldn't load Device risk information" onRetry={again(assetRisk)} />
       ) : rows.length === 0 ? (
-        <Empty>No asset risk scores found</Empty>
+        <Empty>No device risk scores found</Empty>
       ) : (
         <DataTable rows={rows} columns={columns} maxHeight={360} rowCap={150} rowKey={(r, i) => `${r.domain_name}|${r.ip_address}|${i}`} />
       )}
@@ -1172,13 +1172,13 @@ function CtemAssetsPanel({ panelId, ctemAssets }) {
     <Card
       panelId={panelId}
       span={4}
-      title="Assets checked for exposure"
-      right={assetCount ? <span className="text-note text-muted">{assetCount.toLocaleString()} assets{ctemAssets.error && ctemAssets.data && !ctemAssets.loading && status !== 'error' ? ' · last check failed, showing data from before' : ''}</span> : null}
+      title="Devices checked for exposure"
+      right={assetCount ? <span className="text-note text-muted">{assetCount.toLocaleString()} devices{ctemAssets.error && ctemAssets.data && !ctemAssets.loading && status !== 'error' ? ' · last check failed, showing data from before' : ''}</span> : null}
     >
       {ctemAssets.loading ? <Skeleton h={260} /> : (ctemAssets.error && !ctemAssets.data) || status === 'error' ? (
-        <FeedUnavailable reason={ctemAssets.error?.message || ctemAssets.data?.reason || undefined} label="Couldn't load Asset exposure information" onRetry={again(ctemAssets)} />
+        <FeedUnavailable reason={ctemAssets.error?.message || ctemAssets.data?.reason || undefined} label="Couldn't load Device exposure information" onRetry={again(ctemAssets)} />
       ) : empty ? (
-        <Empty>No assets found</Empty>
+        <Empty>No devices found</Empty>
       ) : (
         <div className="flex flex-col gap-3">
           {groups.map((g) => (
@@ -1222,7 +1222,7 @@ function CtemAssetsPanel({ panelId, ctemAssets }) {
 // render as a row of zeros.
 const INVENTORY_SECTIONS = [
   { key: 'security_policies', label: 'Security policies' },
-  { key: 'threat_feeds', label: 'Threat feeds' },
+  { key: 'threat_feeds', label: 'Threat lists' },
   { key: 'named_lists', label: 'Named lists' },
   { key: 'roaming_endpoints', label: 'Devices with the Infoblox app' },
   { key: 'anycast_ha', label: 'Servers sharing one address' },

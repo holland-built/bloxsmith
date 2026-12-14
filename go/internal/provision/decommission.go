@@ -127,7 +127,7 @@ func (d *SiteDecommissioner) findSubnets() ([]any, error) {
 	subnets, err := d.e.Rest.GetStrict("/api/ddi/v1/ipam/subnet", map[string]string{
 		"_filter": fmt.Sprintf(`space=="%s"`, space), "_tfilter": fmt.Sprintf(`Site=="%s"`, site)})
 	if err != nil {
-		return nil, perrWrap(err, "failed to read subnets for site %s: %s", d.cfg.Site, upstreamPublic(err))
+		return nil, perrWrap(err, "failed to read networks for site %s: %s", d.cfg.Site, upstreamPublic(err))
 	}
 	return subnets, nil
 }
@@ -348,14 +348,14 @@ func (d *SiteDecommissioner) execDeleteSubnets(subnets []any) ([]any, error) {
 		sm := asMap(s)
 		subnetID := pyStr(sm["id"])
 		addr := fmt.Sprintf("%s/%s", pyStr(sm["address"]), pyStr(sm["cidr"]))
-		d.emit(M{"step": fmt.Sprintf("%sDeleting subnet: %s  name=%s  id=%s", mode, addr, pyStr(sm["name"]), subnetID)})
+		d.emit(M{"step": fmt.Sprintf("%sDeleting network: %s  name=%s  id=%s", mode, addr, pyStr(sm["name"]), subnetID)})
 		if !d.cfg.DryRun {
 			_, status, _ := d.e.Rest.Write("DELETE", "/api/ddi/v1/"+subnetID, nil, nil)
 			if !(status >= 200 && status < 300) {
-				return deleted, failedWrite("delete subnet", addr, status)
+				return deleted, failedWrite("delete network", addr, status)
 			}
 			if acceptedUnconfirmed(status) {
-				noteUnconfirmed(&d.unconfirmed, d.emit, "delete subnet", addr, subnetID, status)
+				noteUnconfirmed(&d.unconfirmed, d.emit, "delete network", addr, subnetID, status)
 				continue
 			}
 		}
@@ -537,7 +537,7 @@ func (d *SiteDecommissioner) Decommission() (M, error) {
 		return nil, err
 	}
 	if len(subnets) == 0 {
-		d.emit(M{"step": fmt.Sprintf("No subnets tagged Site=%s found — will still check zone/hosts", d.cfg.Site)})
+		d.emit(M{"step": fmt.Sprintf("No networks tagged Site=%s found — will still check zone/hosts", d.cfg.Site)})
 	}
 	zoneFQDN, zoneID, zoneBody, err := d.planDNSZone()
 	if err != nil {
@@ -601,7 +601,7 @@ func (d *SiteDecommissioner) Decommission() (M, error) {
 	subnetsDeleted, err := d.execDeleteSubnets(subnets)
 	result["subnets_deleted"] = subnetsDeleted
 	if err != nil {
-		d.emitIncomplete(result, "delete subnets", err)
+		d.emitIncomplete(result, "delete networks", err)
 		return nil, err
 	}
 

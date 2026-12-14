@@ -52,7 +52,7 @@ test('Overview counts are exactly the shared home-page counts, including unknown
   assert.equal(hosts.props.span,2)
   assert.equal(subnets.props.span,2)
   assert.match(JSON.stringify(hosts), /hosts read/)
-  assert.match(JSON.stringify(subnets), /subnets have no fullness reading/)
+  assert.match(JSON.stringify(subnets), /networks have no fullness reading/)
 })
 
 for (const [name, props, pending, failed] of [

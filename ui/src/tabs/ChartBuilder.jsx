@@ -195,7 +195,7 @@ function OpenInInfoblox({ opts, picks, rows, cube }) {
   const link = 'text-link underline'
   return (
     <div className="mt-3 text-note text-muted">
-      <a href={all} target="_blank" rel="noopener noreferrer" className={`${link} text-copy`}>Open these assets in Infoblox</a>
+      <a href={all} target="_blank" rel="noopener noreferrer" className={`${link} text-copy`}>Open these devices in Infoblox</a>
       {' '}· opens the Infoblox Portal in a new tab. Press Apply there, and check the portal is on {account ? <b className="text-txt">{account}</b> : 'the same account as this app'}, or the counts won't match.
       {bars.length > 0 && (
         <details className="mt-1">

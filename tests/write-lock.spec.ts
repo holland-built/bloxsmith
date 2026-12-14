@@ -2,7 +2,7 @@ import { test, expect } from './fixtures';
 
 // The per-tenant write lock through the real UI. The Go tests in
 // go/internal/server/writelock_test.go prove the server refuses; this proves the
-// operator can SEE that it is read-only and is told why when a write is refused,
+// operator can SEE that it is look only and is told why when a write is refused,
 // rather than watching a button do nothing.
 //
 // Nothing here grants write permission. Doing so would leave the dev server's

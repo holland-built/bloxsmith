@@ -99,9 +99,9 @@ func TestSiteProvision_LiveReplacesASharedPickWithTheCleanOne(t *testing.T) {
 	}
 }
 
-// Live: the clean subnet is checked again against a fresh read once it is
+// Live: the clean network is checked again against a fresh read once it is
 // made, not against the run's earlier read. Something in the site's own space
-// that appeared since (10.10.0.0/25 here) is a clash: the clean subnet is
+// that appeared since (10.10.0.0/25 here) is a clash: the clean network is
 // removed and the step fails, instead of building the site on it.
 func TestSiteProvision_LiveRemovesACleanPickThatClashesOnAFreshRead(t *testing.T) {
 	e, f := newSiteRollbackHarness(t)
@@ -131,12 +131,12 @@ func TestSiteProvision_LiveFailsWhenTheCleanCreateFails(t *testing.T) {
 		t.Fatalf("Provision error = %v, want the failed create of 10.10.0.0/24 reported", err)
 	}
 	if f.hostPosts != 0 {
-		t.Fatalf("%d hosts made after the subnet failed", f.hostPosts)
+		t.Fatalf("%d hosts made after the network failed", f.hostPosts)
 	}
 }
 
 // Live: when Infoblox's answer to the clean create is lost (a gateway error),
-// the subnet may exist, so the error must not say nothing was made.
+// the network may exist, so the error must not say nothing was made.
 func TestSiteProvision_LiveSaysACleanCreateWithNoAnswerMayExist(t *testing.T) {
 	e, f := newSiteRollbackHarness(t)
 	f.inventorySubnets = sharedSubnet

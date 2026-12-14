@@ -14,7 +14,7 @@ async function fail(page: Page, glob: string) {
   await page.route(glob, (r) => r.fulfill({ status: 503, body: '' }));
 }
 
-test('A4: the subnet line in the attention list says the 90% count beside its own', async ({ page }) => {
+test('A4: the network line in the attention list says the 90% count beside its own', async ({ page }) => {
   await page.goto('/#overview');
   const row = page.locator('[data-problem]', { hasText: /subnets?/ }).first();
   await expect(row).toBeVisible();

@@ -365,7 +365,7 @@ func TestFetchInsights_UpstreamErrorReportsLookupFailure(t *testing.T) {
 	if msg == "" {
 		t.Fatalf("expected a non-empty unavailable message, got %v", got["unavailable"])
 	}
-	if strings.Contains(msg, "last 30 days for this tenant") {
+	if strings.Contains(msg, "last 30 days for this account") {
 		t.Errorf("upstream failure must not read as a tenant fact, got %q", msg)
 	}
 }
@@ -385,7 +385,7 @@ func TestFetchInsights_GenuineEmptyKeepsTenantFactWording(t *testing.T) {
 		t.Errorf("availability = %v, want \"ok\" for a genuinely empty (not dead) feed", got["availability"])
 	}
 	msg, _ := got["unavailable"].(string)
-	if !strings.Contains(msg, "last 30 days for this tenant") {
+	if !strings.Contains(msg, "last 30 days for this account") {
 		t.Errorf("genuine empty result should keep the tenant-fact wording, got %q", msg)
 	}
 }

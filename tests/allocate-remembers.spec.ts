@@ -40,7 +40,7 @@ test('the form starts on the last space and subnet an address came from', async 
   await page.goto('/#selfservice');
   const panel = await openTask(page, 'address');
   await expect(panel.getByRole('combobox', { name: 'IP space' })).toHaveValue('ipam/ip_space/b');
-  await expect(panel.getByRole('combobox', { name: 'Subnet' })).toHaveValue('ipam/subnet/s2');
+  await expect(panel.getByRole('combobox', { name: 'Network' })).toHaveValue('ipam/subnet/s2');
   await expect(panel.getByRole('button', { name: 'Preview' })).toBeEnabled();
 });
 
@@ -52,7 +52,7 @@ test('a remembered subnet that no longer exists is not picked', async ({ page })
   const panel = await openTask(page, 'address');
   await expect(panel.getByRole('combobox', { name: 'IP space' })).toHaveValue('ipam/ip_space/b');
   await page.waitForTimeout(500);
-  await expect(panel.getByRole('combobox', { name: 'Subnet' })).toHaveValue('');
+  await expect(panel.getByRole('combobox', { name: 'Network' })).toHaveValue('');
 });
 
 test('another tenant\'s last pick is not used', async ({ page }) => {
@@ -68,7 +68,7 @@ test('a successful Allocate is what gets remembered, not a pick', async ({ page 
   await page.goto('/#selfservice');
   const panel = await openTask(page, 'address');
   await pickOption(panel.getByRole('combobox', { name: 'IP space' }), { label: 'Berlin Office' });
-  await pickOption(panel.getByRole('combobox', { name: 'Subnet' }), { label: '10.2.1.0/24 (256 addresses) — office-b' });
+  await pickOption(panel.getByRole('combobox', { name: 'Network' }), { label: '10.2.1.0/24 (256 addresses) — office-b' });
   expect(await page.evaluate(() => localStorage.getItem('bloxsmith.allocate.last'))).toBeNull();
   await panel.getByRole('button', { name: 'Preview' }).click();
   await panel.getByRole('button', { name: /^Make (this change|these \d+ changes)$/ }).click();

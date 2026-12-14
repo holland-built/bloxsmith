@@ -73,14 +73,14 @@ test('7: a preview is never taken for a change that was made', async () => {
   assert.equal(at.flow.status, 'idle')
 })
 test('7: a network that was made but not tagged, and not recorded, is checked by hand', () => {
-  const data = { ok: false, error: NOT_SAVED('network, lab'), result: { ok: false, tagging_failed: true, id: 'ipam/subnet/9', error: 'subnet created but tagging failed (needed for teardown): status 400' } }
+  const data = { ok: false, error: NOT_SAVED('network, lab'), result: { ok: false, tagging_failed: true, id: 'ipam/subnet/9', error: 'network created but tagging failed (needed for teardown): status 400' } }
   const { error, left } = deskFailure({ status: 500, data }, data, false)
   assert.equal(error, data.error)
   const { byHand, inUndo, cleaned } = leftParts(left)
   assert.deepEqual([byHand, inUndo, cleaned], [true, false, false])
 })
 test('7: a failed site whose clean-up was not recorded gives the real reason and what is left, to remove by hand', () => {
-  const result = { ok: false, error: 'Failed to create subnet dallas-voice: status 400', rollback: { outcome: 'incomplete', attempted: 1, deleted: 0, residual: [{ kind: 'subnet', id: 'ipam/subnet/1', label: '10.0.50.0/24' }] } }
+  const result = { ok: false, error: 'Failed to create network dallas-voice: status 400', rollback: { outcome: 'incomplete', attempted: 1, deleted: 0, residual: [{ kind: 'subnet', id: 'ipam/subnet/1', label: '10.0.50.0/24' }] } }
   const data = { ok: false, result, error: NOT_SAVED('10.0.50.0/24') }
   const { error, left } = deskFailure({ status: 500, data }, data, false)
   assert.equal(error, result.error)
@@ -103,7 +103,7 @@ test('7: with no mark saved, after an unclear answer the next try says to check 
 const rollback = (outcome, more = {}) => ({ outcome, attempted: 0, deleted: 0, residual: [], ...more })
 const failedSite = (error, report) => { const j = { ok: false, error, run: { objects: [] }, result: { ok: false, error, rollback: report } }; return deskFailure({ status: 502, data: j }, j, false) }
 test('1: a failed site is a 502 that says what happened, in the server’s words', () => {
-  const refused = 'Failed to create subnet dallas-voice: status 400 map[error:[map[message:HTTP 500 is not the reason]]]'
+  const refused = 'Failed to create network dallas-voice: status 400 map[error:[map[message:HTTP 500 is not the reason]]]'
   let { error, left } = failedSite(refused, rollback('complete', { attempted: 1, deleted: 1 }))
   assert.equal(error, refused)
   assert.deepEqual([left.unclear, leftParts(left).cleaned], [false, true]);

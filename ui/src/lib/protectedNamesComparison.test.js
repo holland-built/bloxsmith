@@ -103,7 +103,7 @@ test('found, not found, not checked and could not check stay apart and the count
   const views = entries.map(e => nameView(e, dhcp))
   assert.deepEqual(views.map(v => v.state), ['found', 'found', 'clear', 'not_checked', 'unchecked', 'clear'])
   assert.deepEqual(views.map(v => v.recordText), ['1 record', 'Not found', 'Not found', 'Not checked by this screen', 'Could not check', 'Not found'])
-  assert.equal(views[1].dhcpText, 'Option 252 on 1 subnet')
+  assert.equal(views[1].dhcpText, 'Option 252 on 1 network')
   assert.equal(views[2].dhcpText, 'Not by DHCP')
   assert.equal(views[5].dhcpText, 'Not checked by this screen')
   const total = summarize(views)

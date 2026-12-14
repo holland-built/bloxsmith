@@ -184,7 +184,7 @@ export function ReadOnlyNote({ ro, what }) {
   )
   return (
     <p data-read-only-note="" role="status" className="text-note text-warn mb-2">
-      {ro.name} is read-only. {what} An admin can allow changes in Settings.
+      {ro.name} is look only. {what} An admin can allow changes in Settings.
     </p>
   )
 }

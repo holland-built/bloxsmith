@@ -179,7 +179,7 @@ test('arrow keys, Home and End move through the tenant list', async ({ page }) =
 
 // The list is one stop in the tab order. On the old code Tab walked the rows
 // one by one, and from the chip it landed on the invisible full-screen
-// "Close tenant menu" button with the list still open.
+// "Close account menu" button with the list still open.
 for (const key of ['Tab', 'Shift+Tab']) {
   test(`${key} closes the tenant list and moves on from the chip`, async ({ page }) => {
     const chip = await openTenantList(page);
@@ -187,7 +187,7 @@ for (const key of ['Tab', 'Shift+Tab']) {
     await expect(page.getByRole('listbox')).toHaveCount(0);
     await expect(chip).not.toBeFocused();
     const landed = await page.evaluate(() => document.activeElement?.getAttribute('aria-label') ?? '');
-    expect(landed).not.toBe('Close tenant menu');
+    expect(landed).not.toBe('Close account menu');
   });
 }
 

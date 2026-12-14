@@ -807,10 +807,10 @@ func (c *Client) SelfserviceAllocate(body M) (M, int) {
 			if ue != nil {
 				msg = ue.Public()
 			}
-			return M{"ok": false, "error": fmt.Sprintf("subnet lookup failed: %s", msg)}, 502
+			return M{"ok": false, "error": fmt.Sprintf("network lookup failed: %s", msg)}, 502
 		}
 		if len(subnets) == 0 {
-			return M{"ok": false, "error": fmt.Sprintf("No subnet found with tag %s==%s", tagKey, tagValue)}, 404
+			return M{"ok": false, "error": fmt.Sprintf("No network found with tag %s==%s", tagKey, tagValue)}, 404
 		}
 		subnetID = pyStr(asMap(subnets[0])["id"])
 	}
@@ -838,7 +838,7 @@ func (c *Client) SelfserviceAllocate(body M) (M, int) {
 	// refuse is the preview/live divergence this package keeps closing.
 	objPath, err := ObjectPath("ipam/subnet", subnetID)
 	if err != nil {
-		return M{"ok": false, "error": "invalid subnet id"}, 400
+		return M{"ok": false, "error": "invalid network id"}, 400
 	}
 
 	// "Reserve for a device": one address locked to a MAC. A dhcp value that is
@@ -909,7 +909,7 @@ func (c *Client) SelfserviceAllocate(body M) (M, int) {
 	// Validate the DNS payload up front so a malformed type/value fails 400
 	// BEFORE any IP is reserved (else the reservation is orphaned).
 	if err := validateRecord(dns); err != nil {
-		return M{"ok": false, "error": fmt.Sprintf("invalid dns payload: %s", err.Error())}, 400
+		return M{"ok": false, "error": fmt.Sprintf("the DNS details are not valid: %s", err.Error())}, 400
 	}
 
 	// Infoblox refuses any body on this POST ("body is not allowed", seen live

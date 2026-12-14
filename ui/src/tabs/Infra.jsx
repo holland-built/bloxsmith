@@ -252,7 +252,7 @@ export default function Infra() {
       {advanced && <HeadlineStrip label="Headline numbers" items={items} />}
       {advanced && (staleText(data) || staleText(discovery)) && (
         <p role="status" data-headlines-stale="" className="text-copy mb-[var(--sp-grid-gap)]">
-          {[staleText(data) && `Hosts: ${staleText(data)}.`, staleText(discovery) && `Discovered assets: ${staleText(discovery)}.`].filter(Boolean).join(' ')}
+          {[staleText(data) && `Hosts: ${staleText(data)}.`, staleText(discovery) && `Discovered devices: ${staleText(discovery)}.`].filter(Boolean).join(' ')}
         </p>
       )}
       {downService && <ServicesDown key={downService} service={downService} feed={svcHealth} />}
@@ -542,7 +542,7 @@ function discoveryTile(feed) {
   const dead = !pending && (error || data?.availability === 'error')
   const ok = !pending && !dead && typeof data?.total === 'number'
   return {
-    label: 'Discovered assets',
+    label: 'Discovered devices',
     href: '#assets',
     value: ok ? data.total.toLocaleString() : null,
     loading: pending,

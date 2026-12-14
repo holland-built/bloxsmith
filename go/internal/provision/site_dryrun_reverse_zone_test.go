@@ -91,7 +91,7 @@ func TestCreateSubnets_DryRun_FailedPreviewDoesNotAbortTheRun(t *testing.T) {
 	if got := getList(result, "reverse_zones"); len(got) != 0 {
 		t.Fatalf("reverse_zones = %v, want empty — no address, so no zone was planned", got)
 	}
-	// And the subnet preview itself is still recorded, so the run really did
+	// And the network preview itself is still recorded, so the run really did
 	// carry on rather than skipping everything.
 	if got := getList(result, "subnets"); len(got) != 1 {
 		t.Fatalf("subnets = %v, want the one previewed subnet", got)

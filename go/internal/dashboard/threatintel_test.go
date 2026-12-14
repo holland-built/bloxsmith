@@ -137,7 +137,7 @@ func TestAssembleAssetsResult_NilCube_MarksUnavailableNotGenuineZero(t *testing.
 	if !ok || unavailable == "" {
 		t.Fatalf("unavailable = %v, want a failure reason when one cube query returned nil", result["unavailable"])
 	}
-	if strings.Contains(unavailable, "No security-action assets") {
+	if strings.Contains(unavailable, "No devices seen in security actions") {
 		t.Fatalf("unavailable = %q must not be the genuine-zero wording for a failed query", unavailable)
 	}
 	if _, present := result["note"]; present {
@@ -166,7 +166,7 @@ func TestAssembleAssetsResult_NonNilEmptyCube_GenuineZero(t *testing.T) {
 		t.Fatalf("unavailable = %v, want nil when all three cube queries succeeded with zero rows", result["unavailable"])
 	}
 	note, ok := result["note"].(string)
-	if !ok || !strings.Contains(note, "No security-action assets") {
+	if !ok || !strings.Contains(note, "No devices seen in security actions") {
 		t.Fatalf("note = %v, want the genuine-zero wording", result["note"])
 	}
 }

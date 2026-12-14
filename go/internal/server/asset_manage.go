@@ -53,7 +53,7 @@ func (d *Deps) assetManagePreview(w http.ResponseWriter, r *http.Request, b map[
 	var ids []string
 	raw, _ := json.Marshal(b["cqids"])
 	if json.Unmarshal(raw, &ids) != nil {
-		d.json(w, r, 400, map[string]any{"ok": false, "error": "cqids must be a list of asset IDs"})
+		d.json(w, r, 400, map[string]any{"ok": false, "error": "cqids must be a list of device IDs"})
 		return
 	}
 	p, err := d.dash(r).PreviewAssetChange(r.Context(), str(b, "action"), ids)

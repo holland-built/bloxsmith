@@ -518,14 +518,14 @@ function OverviewSubnets({ panelId, inventory }) {
   const { subnets, totals, subnetsStatus, loading, stale } = inventory
   const { counts, measured, unmeasured } = subnetBands(subnets)
   return (
-    <Card panelId={panelId} via={dataVia(inventory.via, 'subnets')} span={2} title="Subnets" right={!loading && subnetsStatus !== 'error' ? <span className="text-copy text-muted">{n0(subnets.length)} of {n0(totals.subnets)} read</span> : null}>
+    <Card panelId={panelId} via={dataVia(inventory.via, 'subnets')} span={2} title="Networks" right={!loading && subnetsStatus !== 'error' ? <span className="text-copy text-muted">{n0(subnets.length)} of {n0(totals.subnets)} read</span> : null}>
       {loading ? <ChartLoading type="stateRows" /> : subnetsStatus === 'error' && subnets.length === 0 ? (
         <FeedUnavailable label="Couldn't load Utilization Distribution" />
-      ) : measured === 0 ? <Empty>{subnets.length ? 'Infoblox has not reported how full these networks are.' : 'No subnets found'}</Empty> : (
+      ) : measured === 0 ? <Empty>{subnets.length ? 'Infoblox has not reported how full these networks are.' : 'No networks found'}</Empty> : (
         <>
-          <Chart type="stateRows" label="Subnets" data={counts.toReversed()} unit="subnets" />
-          {unmeasured > 0 && <p className="text-note text-muted mt-2">{n0(unmeasured)} subnets have no fullness reading</p>}
-          {subnetsStatus === 'error' && <p className="text-note text-muted mt-2">Partly read: {n0(subnets.length)} subnets</p>}
+          <Chart type="stateRows" label="Networks" data={counts.toReversed()} unit="networks" />
+          {unmeasured > 0 && <p className="text-note text-muted mt-2">{n0(unmeasured)} networks have no fullness reading</p>}
+          {subnetsStatus === 'error' && <p className="text-note text-muted mt-2">Partly read: {n0(subnets.length)} networks</p>}
           {stale && <p className="text-note text-muted mt-2">Last check failed, showing data from before</p>}
         </>
       )}
@@ -539,8 +539,8 @@ function ThreatLookups({ panelId, threats }) {
   return (
     <Card panelId={panelId} via={threats.via} span={2} title="Threat lookups" right={<span className="text-copy text-muted">Last 7 days</span>}>
       {threats.loading ? <ChartLoading type="upDownBars" /> : (threats.error && !threats.data) || threats.data?.status === 'error' ? (
-        <FeedUnavailable label="Couldn't load Threat feed activity" />
-      ) : rows.length === 0 ? <Empty>No threat feed activity found</Empty> : (
+        <FeedUnavailable label="Couldn't load Threat list activity" />
+      ) : rows.length === 0 ? <Empty>No threat list activity found</Empty> : (
         <>
           <Chart type="upDownBars" label="Threat lookups" data={data} series={[{ key: 'blocked', name: 'Blocked' }, { key: 'allowed', name: 'Allowed' }]} tickFormat={fmtShortDay} unit="lookups" />
           {threats.error && <p className="text-note text-muted mt-2">Last check failed, showing data from before</p>}

@@ -131,7 +131,7 @@ func rbOutcome(t *testing.T, rep M) string {
 // T1. THE DIAGNOSIS REPRO — objects genuinely left upstream must be named.
 //
 // The host create fails, so rollback runs over a fully-built site; upstream then
-// refuses both subnet DELETEs. Those two subnets are still live on the customer's
+// refuses both subnet DELETEs. Those two networks are still live on the customer's
 // tenant and nothing else in the system will ever mention them again. This is the
 // scenario the whole change exists for, so the assertion is the concrete
 // (kind, id, status) tuples, not a count and not a non-empty check.
@@ -160,7 +160,7 @@ func TestRBSiteProvisionFailureReportsIncompleteWithNamedResiduals(t *testing.T)
 
 	rep := rbReport(t, out)
 	if got := rbOutcome(t, rep); got != "incomplete" {
-		t.Fatalf("outcome = %q, want \"incomplete\" — two subnets are still live upstream", got)
+		t.Fatalf("outcome = %q, want \"incomplete\" — two networks are still live upstream", got)
 	}
 	attempted, deleted := rbInt(t, rep, "attempted"), rbInt(t, rep, "deleted")
 	if attempted <= deleted {

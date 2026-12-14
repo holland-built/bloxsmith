@@ -4,7 +4,7 @@ import { categoryWord, countOf, eventWord, issueWord, noun, plainMessage, subjec
 
 test('known categories read as words, unknown ones are de-dashed', () => {
   assert.equal(categoryWord('dns-ttl-anomaly'), 'DNS zone timing')
-  assert.equal(categoryWord('subnet-utilization'), 'Subnet filling up')
+  assert.equal(categoryWord('subnet-utilization'), 'Network filling up')
   assert.equal(categoryWord('some-new_thing'), 'Some new thing')
   assert.equal(categoryWord(''), '')
   assert.equal(categoryWord('dns'), 'DNS')
@@ -23,14 +23,14 @@ test('server sentences lose their engineering words', () => {
   assert.equal(plainMessage('1 dns ttl anomaly'), '1 zone has a DNS timing problem')
   assert.equal(plainMessage('Windows Wireless at 80% utilization'), 'Windows Wireless is 80% full')
   assert.equal(plainMessage('602 of 602 DNS zones unsigned (DNSSEC)'), '602 of 602 DNS zones not signed (DNSSEC)')
-  assert.equal(plainMessage('2 subnet utilization'), '2 subnets are 70% full or more')
+  assert.equal(plainMessage('2 subnet utilization'), '2 networks are 70% full or more')
   assert.equal(plainMessage(undefined), '')
 })
 
 test('audit event kinds read as words, failures say so', async () => {
   const { eventWord } = await import('./plainWords.js')
-  assert.equal(eventWord('write-refused-read-only'), 'Change blocked (read-only)')
-  assert.equal(eventWord('provision-subnet-error'), "Couldn't create a subnet")
+  assert.equal(eventWord('write-refused-read-only'), 'Change blocked (look only)')
+  assert.equal(eventWord('provision-subnet-error'), "Couldn't create a network")
   assert.equal(eventWord('selfservice-allocate-orphaned'), 'Address taken (left behind)')
   assert.equal(eventWord('dns-record-create-unreadable'), "DNS record added (couldn't read it back)")
   assert.equal(eventWord('brand-new-kind'), 'Brand new kind')
@@ -53,7 +53,7 @@ test('an incident names its subject, not its id', () => {
   // A zone with no name (the server sends ": TTL Too Low") falls back to its id, never a blank.
   assert.equal(subjectName({ entity_type: 'zone', entity_id: 'dns/auth_zone/abc', message: ': TTL Too Low' }), 'dns/auth_zone/abc')
   assert.equal(subjectName({ entity_type: 'lease', entity_id: 'dhcp/lease/abc', message: 'Lease 10.0.0.5 (printer) expired' }), '10.0.0.5')
-  assert.equal(subjectName({ entity_type: 'posture', entity_id: 'x', message: '2 of 3 DNS zones with public names unsigned (DNSSEC)' }), 'All DNS zones')
+  assert.equal(subjectName({ entity_type: 'posture', entity_id: 'x', message: '2 of 3 DNS zones with public names not signed (DNSSEC)' }), 'All DNS zones')
 })
 
 // GUI audit R3-B4: DNS cache times were bare seconds ("300").
@@ -71,7 +71,7 @@ test('cacheTime says seconds in plain words', async () => {
   assert.equal(cacheTime(''), '—')
 })
 test('asset audit events have plain action labels', () => {
-  assert.equal(eventWord('asset-manage'), 'Assets managed')
-  assert.equal(eventWord('asset-unmanage'), 'Assets unmanaged')
-  assert.equal(eventWord('asset-undo'), 'Asset changes undone')
+  assert.equal(eventWord('asset-manage'), 'Devices managed')
+  assert.equal(eventWord('asset-unmanage'), 'Devices unmanaged')
+  assert.equal(eventWord('asset-undo'), 'Device changes undone')
 })

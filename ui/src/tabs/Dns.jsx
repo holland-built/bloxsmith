@@ -159,7 +159,7 @@ function headlines({ qps, services, zones, zonesStatus, zonesFailed, zonesLoadin
       key: 'services', label: 'DNS services', panelId: 'dns-services',
       value: svcOk ? `${svc.length.toLocaleString()}${svcCapped ? '+' : ''}` : null, loading: services.loading, unit: '',
       sub: '',
-      tip: svcOk ? `DNS services on this tenant.${svcCapped ? ` The list stops at ${SERVICES_LIMIT}.` : ''} Infoblox gives no up or down state, so this is a count, not a health check.` : null,
+      tip: svcOk ? `DNS services on this account.${svcCapped ? ` The list stops at ${SERVICES_LIMIT}.` : ''} Infoblox gives no up or down state, so this is a count, not a health check.` : null,
     },
   ]
 }
@@ -1044,13 +1044,13 @@ function DnssecHealth({ panelId, dnssec, signed: last, failed: failedNow }) {
           {publicRows.length === 0 ? (
             <Empty>{cut !== null ? 'no zones with public names in the part read' : 'no zones with public names'}</Empty>
           ) : unsigned.length === 0 ? (
-            <Empty>{cut !== null ? 'no unsigned public zones in the part read' : 'all zones with public names are signed'}</Empty>
+            <Empty>{cut !== null ? 'no public zones without signing in the part read' : 'all zones with public names are signed'}</Empty>
           ) : (
             <DataTable rows={tableRows} columns={columns} maxHeight={260} rowCap={DNSSEC_CAP} rowKey={(r) => r._k} />
           )}
           {cut !== null && (
             <p data-signing-partial="" className="mt-1 text-note text-dim">
-              {readNote(data, 'zones')} An unsigned zone may be missing from this list.
+              {readNote(data, 'zones')} A zone that is not signed may be missing from this list.
             </p>
           )}
           {last.old && <OldLine at={last.at} />}
@@ -1069,8 +1069,8 @@ const sentence = (v) => (v ? String(v).charAt(0).toUpperCase() + String(v).slice
 // Where a blocklist comes from, as Infoblox names it in `type`.
 const RPZ_SOURCE = {
   local: 'Your own list',
-  feed: 'Threat feed',
-  fireeye: 'FireEye feed',
+  feed: 'Threat list',
+  fireeye: 'FireEye list',
 }
 
 const RPZ_OVERRIDE = {

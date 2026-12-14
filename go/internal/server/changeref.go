@@ -173,7 +173,7 @@ func (d *Deps) registerChangeRefRoutes(mux router) {
 		if id == "" {
 			resolved, unknown := d.writeIdentity()
 			if unknown != "" {
-				d.json(w, r, http.StatusConflict, map[string]any{"ok": false, "error": "cannot determine the current tenant — " + unknown})
+				d.json(w, r, http.StatusConflict, map[string]any{"ok": false, "error": "cannot determine the current account — " + unknown})
 				return
 			}
 			id = resolved

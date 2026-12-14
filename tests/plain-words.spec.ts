@@ -48,8 +48,8 @@ test('Audit names each kind of event in words', async ({ page }) => {
   await page.goto('/#audit');
   // In the log's own rows (the filter's <option>s carry the same words, hidden).
   const log = page.getByRole('table').first();
-  await expect(log.getByText('Change blocked (read-only)')).toBeVisible();
-  await expect(log.getByText("Couldn't create a subnet")).toBeVisible();
+  await expect(log.getByText('Change blocked (look only)')).toBeVisible();
+  await expect(log.getByText("Couldn't create a network")).toBeVisible();
   const options = page.getByRole('combobox').filter({ has: page.locator('option', { hasText: 'All events' }) }).locator('option');
   const texts = await options.allTextContents();
   expect(texts.some((t) => /^[a-z]+(-[a-z]+)+$/.test(t)), `a raw event id is still shown: ${texts.join(', ')}`).toBe(false);

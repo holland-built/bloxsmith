@@ -153,7 +153,7 @@ func TestFetchOverlaps_SubnetTotalMismatchIsAnError(t *testing.T) {
 	s, _ := newAIToolsTestService(t, overlapUpstream(
 		[]map[string]any{row("n1", "sA", "10.1.0.0", 16), row("n2", "sB", "10.1.0.0", 16)}, 3, nil))
 	res := s.FetchOverlaps()
-	if res["status"] != "error" || !strings.Contains(fmt.Sprint(res["error"]), "every subnet") {
+	if res["status"] != "error" || !strings.Contains(fmt.Sprint(res["error"]), "every network") {
 		t.Fatalf("got %v, want the every-subnet error", res)
 	}
 	if _, ok := res["groups"]; ok {

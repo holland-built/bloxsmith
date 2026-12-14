@@ -92,8 +92,8 @@ func TestAllocateRefusesIDsThatEscapeTheirPath(t *testing.T) {
 			if status != 400 {
 				t.Fatalf("status = %d, want 400 for %q", status, tc.subnetID)
 			}
-			if res["error"] != "invalid subnet id" {
-				t.Fatalf("error = %v, want \"invalid subnet id\"", res["error"])
+			if res["error"] != "invalid network id" {
+				t.Fatalf("error = %v, want \"invalid network id\"", res["error"])
 			}
 			if n := len(f.calls()); n != 0 {
 				t.Fatalf("%d upstream requests, want 0 — a refusal after the request is on the "+
@@ -138,8 +138,8 @@ func TestAllocateValidatesTheIDTheTagLookupReturned(t *testing.T) {
 	res, status := f.client().SelfserviceAllocate(M{
 		"tag_key": "Site", "tag_value": "hq", "dry": false,
 	})
-	if status != 400 || res["error"] != "invalid subnet id" {
-		t.Fatalf("= (%v, %d), want 400 \"invalid subnet id\"", res, status)
+	if status != 400 || res["error"] != "invalid network id" {
+		t.Fatalf("= (%v, %d), want 400 \"invalid network id\"", res, status)
 	}
 	if posts != 0 {
 		t.Fatalf("%d allocation POSTs, want 0 — the id came off the wire and was used unchecked", posts)

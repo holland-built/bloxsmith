@@ -96,7 +96,7 @@ test('any data set: search, pick, chart, and back to the common charts', async (
 
   await page.getByRole('button', { name: 'Back to common charts' }).click();
   await expect(heading(page)).toHaveText('Top 10 devices by DNS queries, last 7 days');
-  await expect(page.getByLabel('What to count').locator('option')).toHaveText(['DNS queries', 'Security hits', 'DNS queries per second', 'DHCP lease changes', 'Assets', 'New assets still held']);
+  await expect(page.getByLabel('What to count').locator('option')).toHaveText(['DNS queries', 'Security hits', 'DNS queries per second', 'DHCP lease changes', 'Devices', 'New devices still held']);
 });
 
 test('a failed catalog says it could not load, not that there is nothing', async ({ page }) => {

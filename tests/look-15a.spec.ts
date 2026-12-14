@@ -250,7 +250,7 @@ test('a failed inventory is one line above the problems still known, and one ret
   const line = failed(page, 'inventory');
   await expect(line).toHaveCount(1);
   await expect(line).toContainText('Inventory could not be read');
-  await expect(line).toContainText('Hosts, subnets and leases cannot be checked');
+  await expect(line).toContainText('Hosts, networks and leases cannot be checked');
   await expect(list(page).locator('[data-failed-source]')).toHaveCount(1);
   // What is known stays, under it.
   await expect(row(page, 'security')).toBeVisible();
@@ -293,7 +293,7 @@ test('a reading that fails later keeps its last good value and says how old it i
   await page.clock.runFor(31_000);
   const line = failed(page, 'inventory');
   await expect(line).toContainText('Inventory could not be refreshed', SLOW);
-  await expect(line).toContainText(/Last read today, 12:00 PM: 3 hosts and 3 subnets\./);
+  await expect(line).toContainText(/Last read today, 12:00 PM: 3 hosts and 3 networks\./);
   await expect(row(page, NETWORK)).toBeVisible();
 });
 
@@ -493,7 +493,7 @@ test('a nearly full network and a full link network: the count line stays', asyn
     Object.assign(d._totals, { subnets: 3, subnetsCrit: 1, subnetsWarn: 1 });
   });
   await open(page);
-  await expect(row(page, 'subnet-full')).toContainText('1 subnet is 90% full or more');
+  await expect(row(page, 'subnet-full')).toContainText('1 network is 90% full or more');
   await row(page, 'subnet-full').click();
   await expect(heading(page)).toHaveText('Needs action');
 });

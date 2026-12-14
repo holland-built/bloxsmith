@@ -21,7 +21,7 @@ test('a row that counts something bad names it as an issue, with its severity an
   await expect(row(page, 'Security')).toContainText('3 critical or high security events');
   await expect(page.locator('[data-problem="security"]')).toContainText('3 critical or high security events');
   await expect(key(page, 'subnets').locator('.ov-key-number')).toHaveText(/^1\s*of 3( read)?$/);
-  await expect(key(page, 'subnets')).toHaveAccessibleDescription(/0 more at 70–89% · all subnets/);
+  await expect(key(page, 'subnets')).toHaveAccessibleDescription(/0 more at 70–89% · all networks/);
 });
 
 test('a healthy network is a real 0 and "None open", not a missing number', async ({ page }) => {
@@ -62,7 +62,7 @@ test('each service row shows its state from the health feed, and a partial servi
   await expect(page.locator('main')).not.toContainText('Security not checked');
   // The coverage line is the Updated pill's tip, which describes the pill.
   await expect(page.locator('[data-coverage]')).toHaveAccessibleDescription(/services: partial list \(500-row limit\)/);
-  // An incident about subnets is on the IPAM row, matching the subnet cell.
+  // An incident about subnets is on the IPAM row, matching the network cell.
   await expect(row(page, 'IPAM')).toContainText('subnets close to full');
 });
 

@@ -58,6 +58,6 @@ export function fmtShortDay(s) {
 export function dnssecPanelLabel(unsignedCount, cap) {
   const n = toNum(unsignedCount)
   if (n === null || n <= 0) return ''
-  if (n > cap) return `first ${cap.toLocaleString()} of ${n.toLocaleString()} unsigned (A–Z)`
-  return `${n.toLocaleString()} unsigned`
+  if (n > cap) return `first ${cap.toLocaleString()} of ${n.toLocaleString()} not signed (A–Z)`
+  return `${n.toLocaleString()} not signed`
 }

@@ -27,7 +27,7 @@ function useAssetHistory() {
     const ctrl = new AbortController()
     readAssetHistory(audit.data, async (before) => {
       const res = await fetch(`/api/audit/log?before=${before}`, { cache: 'no-store', signal: AbortSignal.any([ctrl.signal, AbortSignal.timeout(12000)]) })
-      if (!res.ok) throw new Error('Asset change history could not be read.')
+      if (!res.ok) throw new Error('Device change history could not be read.')
       return res.json()
     }).then((data) => { if (!ctrl.signal.aborted) setRead({ source: audit.data, data }) })
     return () => ctrl.abort()

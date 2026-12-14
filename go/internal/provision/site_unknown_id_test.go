@@ -454,7 +454,7 @@ func TestSiteRollback_ResidualNeverReportsSuccess(t *testing.T) {
 	e, f := newUnknownIDHarness(t)
 	f.fwdZoneResultless = true
 	// A one-subnet, no-DHCP, no-reverse-zone plan: the forward zone is then the
-	// only object rollback has anything to say about, and the subnet delete is the
+	// only object rollback has anything to say about, and the network delete is the
 	// only successful one, so attempted stays low and the residual is what decides.
 	cfg := siteRollbackConfig(false)
 	cfg.CreateReverseZone = false

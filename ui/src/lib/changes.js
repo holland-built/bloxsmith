@@ -222,7 +222,7 @@ export const CAPTIONS = {
   deletions: 'Pulled out because a delete is the only operation with no later state left to inspect.',
   failures:
     'Anything that reported a result other than "success". A change with no recorded result is marked No result and not counted here.',
-  outOfHours: `Out of hours means at or after ${OOH_START_HOUR}:00, or before 0${OOH_END_HOUR}:00, on your own local clock — your browser's time zone, not the tenant's.`,
+  outOfHours: `Out of hours means at or after ${OOH_START_HOUR}:00, or before 0${OOH_END_HOUR}:00, on your own local clock — your browser's time zone, not the account's.`,
   newActors:
     'This window is split down the middle: an actor counts as new only if it acted in the recent half and never in the earlier half. There is no history before this window, so nothing older can be checked.',
 }

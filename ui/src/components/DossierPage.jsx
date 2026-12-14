@@ -149,17 +149,17 @@ function rowsOf(body) {
 const SOURCES = [
   {
     key: 'assets',
-    label: 'Assets',
+    label: 'Devices',
     tab: 'assets',
-    tabLabel: 'Assets',
+    tabLabel: 'Devices',
     url: (q) => `/api/csp/assets?q=${encodeURIComponent(q)}&managed=all`,
-    noneText: 'no asset in the inventory carries this — we asked, and the inventory holds none',
+    noneText: 'no device in the inventory carries this — we asked, and the inventory holds none',
     // An IP or MAC is answered by Infoblox's asset search, which only sees
     // devices synced in the last 7 days (go/internal/dashboard/assetsearch.go),
     // so an empty answer there says only that. Same words as the Assets tab.
     noneTextFor: (body) =>
       body?.mode === 'address' ? `No managed device with that address was seen in the last ${body.window_days} days` : null,
-    unknownText: 'whether any asset carries it',
+    unknownText: 'whether any device carries it',
     shape: (body) =>
       rowsOf(body).map((r, i) => ({
         id: r.cqid ?? `assets-${i}`,
@@ -844,7 +844,7 @@ function SourceSection({ src, q, run, onResult, onRetry, novice, open, onToggle 
         {state === 'none' && <MessageCell tone="muted">{src.noneTextFor?.(res.body) ?? src.noneText}</MessageCell>}
         {state === 'na' && <MessageCell tone="muted">{src.naText}</MessageCell>}
         {state === 'noquery' && <MessageCell tone="muted">No query yet.</MessageCell>}
-        {state === 'unsupported' && <MessageCell>{src.unsupportedText ?? <>This tenant&rsquo;s API can&rsquo;t be asked for this.</>}</MessageCell>}
+        {state === 'unsupported' && <MessageCell>{src.unsupportedText ?? <>This account&rsquo;s API can&rsquo;t be asked for this.</>}</MessageCell>}
         {state === 'error' && <MessageCell>This source could not be read.</MessageCell>}
       </div>
 

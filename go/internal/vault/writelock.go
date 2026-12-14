@@ -138,7 +138,7 @@ func (v *Vault) WriteAllowedList() []string {
 func (v *Vault) SetWritable(id string, on bool) map[string]any {
 	id = strings.TrimSpace(id)
 	if id == "" {
-		return fail("tenant id required")
+		return fail("account id required")
 	}
 	v.mu.Lock()
 	defer v.mu.Unlock()
@@ -230,7 +230,7 @@ func (v *Vault) RequireRef(id string) bool {
 func (v *Vault) SetRequireRef(id string, on bool) map[string]any {
 	id = strings.TrimSpace(id)
 	if id == "" {
-		return fail("tenant id required")
+		return fail("account id required")
 	}
 	v.mu.Lock()
 	defer v.mu.Unlock()

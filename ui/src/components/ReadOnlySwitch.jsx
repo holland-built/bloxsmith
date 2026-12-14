@@ -29,9 +29,9 @@ export default function ReadOnlySwitch({ wt, onClose }) {
   return (
     <div className="mt-2">
       <p className="text-note mb-2" style={{ color: 'var(--color-warn)' }}>
-        This lets Apply and teardown create and delete real DNS zones, subnets, address blocks, DHCP ranges and
+        This lets Bloxsmith create and delete real DNS zones, networks, address blocks, DHCP ranges and
         host records in {wt.name}.
-        Only do this on a tenant you own. You can switch it back in Settings.
+        Only do this on an account you own. You can switch it back in Settings.
       </p>
       <div className="flex gap-2">
         <Button variant="destructive" disabled={busy} onClick={allow} label={busy ? 'Saving…' : 'Yes, allow changes'} />

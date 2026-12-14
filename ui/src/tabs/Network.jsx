@@ -182,7 +182,7 @@ export default function Network() {
       <div className="ov-look">
         <div className="ov-head net-h1">
           <PageTitle>Networks and DHCP</PageTitle>
-          <UpdatedPill api={data} tip="When the subnet inventory last arrived. It refreshes every 30 seconds." />
+          <UpdatedPill api={data} tip="When the network inventory last arrived. It refreshes every 30 seconds." />
         </div>
       </div>
       <AboutPage page="Networks and DHCP" />
@@ -268,14 +268,14 @@ function headlines(subnets, totals, subnetsStatus, dhcp) {
   const fmt = (v) => (v == null ? null : v.toLocaleString())
   const over = band((u) => utilBand(u) === 'crit')
   const mid = band((u) => utilBand(u) === 'warn')
-  const loadedWord = scope ? ' Counted over the subnets loaded, not all of them.' : ''
+  const loadedWord = scope ? ' Counted over the networks loaded, not all of them.' : ''
   return [
-    { panelId: 'network-utilization-distribution', label: 'Subnets', value: fmt(subOk && Number.isFinite(t.subnets) ? t.subnets : null),
-      tip: 'Every subnet, all sizes.' },
+    { panelId: 'network-utilization-distribution', label: 'Networks', value: fmt(subOk && Number.isFinite(t.subnets) ? t.subnets : null),
+      tip: 'Every network, all sizes.' },
     { panelId: 'network-utilization-distribution', label: `≥${UTIL_CRIT}%${scope}`, value: fmt(over), tone: alarmTone(over, PROBLEM_SEV.subnetsFull),
-      tip: `Subnets ${UTIL_CRIT}% full or more, tiny networks of 8 addresses or fewer included.${loadedWord}` },
+      tip: `Networks ${UTIL_CRIT}% full or more, tiny networks of 8 addresses or fewer included.${loadedWord}` },
     { panelId: 'network-utilization-distribution', label: `${UTIL_WARN}–${UTIL_CRIT - 1}%${scope}`, value: fmt(mid), tone: alarmTone(mid, 'warn'),
-      tip: `Subnets ${UTIL_WARN}% to ${UTIL_CRIT - 1}% full, tiny networks of 8 addresses or fewer included.${loadedWord}` },
+      tip: `Networks ${UTIL_WARN}% to ${UTIL_CRIT - 1}% full, tiny networks of 8 addresses or fewer included.${loadedWord}` },
     { panelId: 'network-dhcp-leases', label: 'Leases', ...leasesHeadline(dhcp.data, leasesOk ? leases : null) },
   ]
 }
@@ -308,10 +308,10 @@ function UtilBands({ panelId, subnets, totals, subnetsStatus, loading }) {
         ) : subnets.length > 0 ? (
           <Empty>Infoblox has not reported how full these networks are.</Empty>
         ) : (
-          <Empty>No subnets found</Empty>
+          <Empty>No networks found</Empty>
         )
       ) : (
-        <Chart type="splitBar" label="Utilization Distribution" data={counts} unit="subnets" />
+        <Chart type="splitBar" label="Utilization Distribution" data={counts} unit="networks" />
       )}
     </Card>
   )
@@ -420,7 +420,7 @@ function spacePortalUrl(base, id) {
 // A range in Create or edit an item, with its block or subnet picked.
 const editorUrl = (r) =>
   `#automate?job=edit&type=${r.kind}&id=${encodeURIComponent(r.id)}&q=${encodeURIComponent(r.prefix.split('/')[0])}`
-const KIND_WORD = { address_block: 'address block', subnet: 'subnet' }
+const KIND_WORD = { address_block: 'address block', subnet: 'network' }
 
 // Does this space (by id or name) use a range in the group?
 const usesSpace = (g, want) => {
@@ -451,7 +451,7 @@ function Overlaps({ panelId, overlaps, only, hp, opened }) {
       ) : failed ? (
         // A request that failed outright has no list at all, so it gives the
         // request's own error; the "could be wrong" line is for a partial read (B6).
-        <FeedUnavailable label="Couldn't load Overlapping ranges" reason={overlaps.error ? overlaps.error.message : overlaps.data?.error || "Couldn't read every subnet, so the list could be wrong."} />
+        <FeedUnavailable label="Couldn't load Overlapping ranges" reason={overlaps.error ? overlaps.error.message : overlaps.data?.error || "Couldn't read every network, so the list could be wrong."} />
       ) : (
         <>
         {only && (
@@ -834,7 +834,7 @@ function ExhaustionTable({ panelId, via, subnets, totals, hp, subnetsStatus, loa
     jumpedFor.current = landing
     jumpToPanel(panelId)
   }, [landing, loading, panelId])
-  const landingWhat = `subnets ${minUtil}% full or more${links ? '' : ', not counting tiny networks'}`
+  const landingWhat = `networks ${minUtil}% full or more${links ? '' : ', not counting tiny networks'}`
   const listFailed = !!readFailed || subnetsStatus === 'error'
   // The rows hold every subnet at 70% or more only when the server's capped
   // pager finished and they reach its count (the same test as the headlines).
@@ -843,10 +843,10 @@ function ExhaustionTable({ panelId, via, subnets, totals, hp, subnetsStatus, loa
     ? Number.isFinite(totals?.subnetsWarn) && atRisk >= totals.subnetsWarn
     : Number.isFinite(totals?.subnets) && subnets.length >= totals.subnets)
   const landingLine = loading && !subnets.length ? `Checking ${landingWhat}…`
-    : rows.length === 0 && listFailed ? `Could not load subnets, so the ${landingWhat} are not known.`
+    : rows.length === 0 && listFailed ? `Could not load networks, so the ${landingWhat} are not known.`
     : rows.length === 0 ? (listComplete ? `No ${landingWhat}.`
-      : `None found in the subnets loaded. Not every subnet could be read, so some may be ${minUtil}% full or more.`)
-    : `${rows.length.toLocaleString()} ${rows.length === 1 ? landingWhat.replace('subnets', 'subnet is') : landingWhat.replace('subnets', 'subnets are')}.${listFailed ? ' The latest read failed, so this list may be out of date.' : ''}${listComplete ? '' : ' Not every subnet could be read, so there may be more.'}`
+      : `None found in the networks loaded. Not every network could be read, so some may be ${minUtil}% full or more.`)
+    : `${rows.length.toLocaleString()} ${rows.length === 1 ? landingWhat.replace('networks', 'network is') : landingWhat.replace('networks', 'networks are')}.${listFailed ? ' The latest read failed, so this list may be out of date.' : ''}${listComplete ? '' : ' Not every network could be read, so there may be more.'}`
 
   // Where the list starts is in the address (find, site, sort and the row that
   // is open), so a reload, Back or a shared link opens the same place. The hash
@@ -905,17 +905,17 @@ function ExhaustionTable({ panelId, via, subnets, totals, hp, subnetsStatus, loa
   ) : !unused && loading && subnets.length === 0 ? (
     <Skeleton />
   ) : base.length === 0 ? (
-    listFailed && !unused ? <FeedUnavailable label="Couldn't load Subnets" reason={COULD_NOT_READ} />
-      : <Empty>{unused ? (unusedPage > 0 ? 'No more on this page' : 'No unused networks found') : subnets.length > 0 ? 'No networks of /28 or larger' : 'No subnets found'}</Empty>
+    listFailed && !unused ? <FeedUnavailable label="Couldn't load Networks" reason={COULD_NOT_READ} />
+      : <Empty>{unused ? (unusedPage > 0 ? 'No more on this page' : 'No unused networks found') : subnets.length > 0 ? 'No networks of /28 or larger' : 'No networks found'}</Empty>
   ) : rows.length === 0 ? (
-    landing && listFailed ? <FeedUnavailable label="Couldn't load Subnets" reason={COULD_NOT_READ} />
-      : <Empty>{landing && !listComplete ? 'none in the subnets loaded' : 'no subnets match'}</Empty>
+    landing && listFailed ? <FeedUnavailable label="Couldn't load Networks" reason={COULD_NOT_READ} />
+      : <Empty>{landing && !listComplete ? 'none in the networks loaded' : 'no networks match'}</Empty>
   ) : null
 
   return (
     // No title of its own: the list's name is the heading, as in the picked
     // design, and panelName is what Arrange panels calls it.
-    <Card innerRef={innerRef} panelId={panelId} via={via} span={6} className="net-list" panelName="Which Subnets Run Out First?">
+    <Card innerRef={innerRef} panelId={panelId} via={via} span={6} className="net-list" panelName="Which Networks Run Out First?">
       {nothing ? (
         <div className="ev" data-solo="">
           <section className="ev-list">

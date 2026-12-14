@@ -152,7 +152,7 @@ test('3: after a 409 the record is read again, a field nobody touched here follo
 
 // ---- 1: permission ----
 
-for (const [what, target, why] of [['look-only', { writable: false }, 'This account is read-only'], ['unreadable', 'down', 'Could not check whether this account allows changes']] as const) {
+for (const [what, target, why] of [['look-only', { writable: false }, 'This account is look only'], ['unreadable', 'down', 'Could not check whether this account allows changes']] as const) {
   test(`1: on a ${what} account every check can be read, the last buttons are off with the reason, and nothing is sent`, async ({ page }) => {
     const w = await world(page, { target });
     const box = await review(page);
@@ -437,7 +437,7 @@ test('10: an item change with no clear answer cannot be sent again, also after a
 
 for (const [what, status, answer, said] of [
   ['made, but not read back', 201, { created_unreadable: true, accepted: true, resource: 'subnet', error: 'Infoblox made this subnet' }, 'The change was made, but Bloxsmith could not read it back.'],
-  ['answered without naming a network', 502, { created_unreadable: true, resource: 'subnet', error: 'Infoblox did not confirm this subnet (status 200): the subnet MAY EXIST. Look for it in this account' }, 'MAY EXIST'],
+  ['answered without naming a network', 502, { created_unreadable: true, resource: 'subnet', error: 'Infoblox did not confirm this subnet (status 200): the network MAY EXIST. Look for it in this account' }, 'MAY EXIST'],
 ] as const) test(`10: a network ${what} cannot be made a second time, also after a reload`, async ({ page }) => {
   await world(page);
   await page.unroute('**/api/ipam/spaces*');
@@ -507,7 +507,7 @@ test('1, 5: on a look-only account the removal can be read, and says why its but
   const job = made(page).locator('[data-job-line]');
   await button(job, 'Remove').click();
   await expect(button(job, 'Make this change')).toBeDisabled();
-  await expect(job.locator('[data-remove-off]')).toHaveText('This account is read-only, so nothing can be removed.');
+  await expect(job.locator('[data-remove-off]')).toHaveText('This account is look only, so nothing can be removed.');
 });
 
 test('5: a job removal with no clear answer still says so after the account was switched', async ({ page }) => {
@@ -692,7 +692,7 @@ async function moveZone(page: Page) {
   await expect(box.locator('.wizard-account')).toHaveText(NAME);
   await box.getByRole('radio', { name: 'Move', exact: true }).check();
   await button(box, 'Next').click();
-  await pickOption(box.getByLabel('Tenant', { exact: true }), 'b');
+  await pickOption(box.getByLabel('Account', { exact: true }), 'b');
   await expect(button(box, 'Next')).toBeEnabled();
   await button(box, 'Next').click();
   await expect(box.getByRole('columnheader', { name: 'Already there', exact: true })).toBeVisible();

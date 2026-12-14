@@ -178,7 +178,7 @@ export default function Drift() {
                 : '✓ Matches the template'}
             </span>
             {result.subnet_count != null && (
-              <span className="text-note text-muted">{countOf(result.subnet_count, 'subnet')}</span>
+              <span className="text-note text-muted">{countOf(result.subnet_count, 'network')}</span>
             )}
           </div>
           {result.summary && (

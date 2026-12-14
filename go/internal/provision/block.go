@@ -56,7 +56,7 @@ func parseBlocks(raw []any, path string) ([]any, error) {
 			if r == nil {
 				got = "an empty entry (YAML null)"
 			}
-			return nil, perr("%s must be a mapping, got %s — fix the template; nothing was provisioned", at, got)
+			return nil, perr("%s must be a mapping, got %s — fix the template; nothing was made", at, got)
 		}
 		tags := M{}
 		for k, v := range getMap(rm, "tags") {
@@ -426,7 +426,7 @@ func (p *BlockProvisioner) Provision(resilient bool) (M, error) {
 	if runErr != nil {
 		report := M{"outcome": "skipped_dry_run", "attempted": 0, "deleted": 0, "residual": []any{}}
 		if !p.cfg.DryRun {
-			p.emit(M{"step": fmt.Sprintf("Block provisioning failed (%s) — initiating rollback", runErr.Error())})
+			p.emit(M{"step": fmt.Sprintf("Making the block failed (%s) — undoing what was made", runErr.Error())})
 			report = p.rollback(result)
 			noteCreateInDoubt(report, runErr)
 		}

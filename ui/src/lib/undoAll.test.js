@@ -325,7 +325,7 @@ test('recordGone: a read-only account or a changed account records nothing and s
   ro.canWrite = async () => false
   const a = await recordGone([goneRow('a')], ro)
   assert.deepEqual(ro.calls, [])
-  assert.match(a.rows[0].recordWhy, /read-only/)
+  assert.match(a.rows[0].recordWhy, /look only/)
   const sw = recorder()
   sw.sameAccount = async () => false
   const b = await recordGone([goneRow('a')], sw)
@@ -382,7 +382,7 @@ test('recordGone: access lost after the first record stops the later ones', asyn
   const out = await recordGone([goneRow('a'), goneRow('b')], net)
   assert.deepEqual(net.calls.map((c) => c[0]), ['a'])
   assert.equal(out.rows[0].recorded, true)
-  assert.match(out.rows[1].recordWhy, /read-only/)
+  assert.match(out.rows[1].recordWhy, /look only/)
 })
 
 test('recordGone: an account switch after the first record stops the later ones', async () => {

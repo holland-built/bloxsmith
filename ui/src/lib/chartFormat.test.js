@@ -78,14 +78,14 @@ test('fmtShortDay says nothing rather than something wrong', () => {
 
 test('dnssecPanelLabel says how many it is showing and out of what', () => {
   // Capped: the panel shows the first `cap` of a longer list.
-  assert.equal(dnssecPanelLabel(1204, 150), 'first 150 of 1,204 unsigned (A–Z)')
-  assert.equal(dnssecPanelLabel(151, 150), 'first 150 of 151 unsigned (A–Z)')
+  assert.equal(dnssecPanelLabel(1204, 150), 'first 150 of 1,204 not signed (A–Z)')
+  assert.equal(dnssecPanelLabel(151, 150), 'first 150 of 151 not signed (A–Z)')
 })
 
 test('dnssecPanelLabel drops the "first N of" when nothing is cut', () => {
-  assert.equal(dnssecPanelLabel(150, 150), '150 unsigned')
-  assert.equal(dnssecPanelLabel(3, 150), '3 unsigned')
-  assert.equal(dnssecPanelLabel(1, 150), '1 unsigned')
+  assert.equal(dnssecPanelLabel(150, 150), '150 not signed')
+  assert.equal(dnssecPanelLabel(3, 150), '3 not signed')
+  assert.equal(dnssecPanelLabel(1, 150), '1 not signed')
 })
 
 test('dnssecPanelLabel says nothing when there is nothing to say', () => {

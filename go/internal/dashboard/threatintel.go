@@ -586,7 +586,7 @@ func (s *Service) FetchAssets(ctx context.Context) map[string]any {
 func assembleAssetsResult(mcpOK bool, invD, rollupD, trendD []map[string]any) map[string]any {
 	if !mcpOK || invD == nil || rollupD == nil || trendD == nil {
 		return map[string]any{"assets": []any{}, "rollup": []any{}, "trend": []any{},
-			"unavailable": "Security-action assets are unavailable: the query failed."}
+			"unavailable": "Devices seen in security actions are unavailable: the query failed."}
 	}
 	assets := normAssets(invD)
 	rollup := flattenCubeRows(rollupD)
@@ -594,7 +594,7 @@ func assembleAssetsResult(mcpOK bool, invD, rollupD, trendD []map[string]any) ma
 	if len(assets) == 0 && len(rollup) == 0 && len(trend) == 0 {
 		return map[string]any{"assets": []any{}, "rollup": []any{}, "trend": []any{},
 			"unavailable": nil, "period": assetPeriod,
-			"note": "No security-action assets detected in the last 400 days for this tenant."}
+			"note": "No devices seen in security actions in the last 400 days for this account."}
 	}
 	invFull, rollupFull := len(invD) >= assetInsightLimit, len(rollupD) >= assetRollupLimit
 	result := map[string]any{"assets": assets, "rollup": rollup, "trend": trend, "unavailable": nil,
@@ -605,7 +605,7 @@ func assembleAssetsResult(mcpOK bool, invD, rollupD, trendD []map[string]any) ma
 			"missing, and any device's security_actions total may be partial.", assetInsightLimit))
 	}
 	if rollupFull {
-		notes = append(notes, fmt.Sprintf("The OS rollup stopped at %d groups: some OS groups are missing.",
+		notes = append(notes, fmt.Sprintf("The list of operating systems stopped at %d groups: some OS groups are missing.",
 			assetRollupLimit))
 	}
 	if len(notes) > 0 {

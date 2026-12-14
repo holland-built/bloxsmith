@@ -425,7 +425,7 @@ async function startMove(page: Page) {
   await wizard.getByRole('radio', { name: 'Move', exact: true }).check();
   const next = wizard.getByRole('button', { name: 'Next', exact: true });
   await next.click();
-  await pickOption(wizard.getByLabel('Tenant', { exact: true }), 'b');
+  await pickOption(wizard.getByLabel('Account', { exact: true }), 'b');
   return { wizard, next };
 }
 async function runMove(page: Page) {

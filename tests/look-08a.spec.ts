@@ -202,7 +202,7 @@ test('3: a look-only review stays readable, names how to allow changes, and is m
 });
 
 for (const [what, status, error] of [
-  ['3: a permission taken away since', 403, 'This account is read-only. Nothing was changed.'],
+  ['3: a permission taken away since', 403, 'This account is look only. Nothing was changed.'],
   ['4: a change reference the server still wants', 428, 'needs a change reference. Nothing was changed.'],
 ] as const) test(`${what} shows the refusal, no result, and no second try`, async ({ page }) => {
   await world(page);

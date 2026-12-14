@@ -47,7 +47,7 @@ func (s *Service) FetchActions(ctx context.Context) map[string]any {
 	}
 	if !truthy(data["actions"]) {
 		if _, hasU := data["unavailable"]; !hasU {
-			data["unavailable"] = "No IQ Actions for this tenant."
+			data["unavailable"] = "No IQ Actions for this account."
 		}
 	}
 	data["availability"] = "ok"
@@ -391,7 +391,7 @@ func (s *Service) fetchInsights() map[string]any {
 		result = map[string]any{"data": normInsights(rows), "availability": "ok"}
 	} else {
 		result = map[string]any{"data": []any{},
-			"unavailable":  "No IQ for Threat Defense insights in the last 30 days for this tenant.",
+			"unavailable":  "No IQ for Threat Defense insights in the last 30 days for this account.",
 			"availability": "ok"}
 	}
 	s.Cache.SetGen(ck, result, g)

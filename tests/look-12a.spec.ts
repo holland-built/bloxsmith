@@ -373,17 +373,17 @@ test('3: one network and one site from a template are not made after a switch of
   await page.route('**/api/provision/stream?*', (r) => r.fulfill(sse({ done: true, account: ACCOUNT, subnet: { id: null, address: '10.10.1.0', cidr: 24 } })));
   await page.route('**/api/provision/site/stream?*', (r) => r.fulfill(sse({ done: true, account: ACCOUNT, result: { site: 'amer-lab', dry_run: true, subnets: [{ address: '10.1.0.0/24', name: 'users' }] } })));
   const back = { known: true, tenant: ACCOUNT, label: NAME, writable: true };
-  for (const [at, panel, make, sent] of [['/#automate?job=network&more=1', 'provision-subnet-request', 'Provision', '/api/provision/stream?'], ['/#automate?job=branch&more=1', 'provision-site-request', 'Provision site', '/api/provision/site/stream?']] as const) {
+  for (const [at, panel, make, sent] of [['/#automate?job=network&more=1', 'provision-subnet-request', 'Create network', '/api/provision/stream?'], ['/#automate?job=branch&more=1', 'provision-site-request', 'Build site', '/api/provision/site/stream?']] as const) {
     w.changes.length = 0;
     await page.goto('about:blank');
     await page.goto(at);
     const card = page.locator(`[data-panel-id="${panel}"]`);
-    if (make === 'Provision') {
+    if (make === 'Create network') {
       await pickOption(card.getByRole('combobox', { name: 'IP space', exact: true }), SPACE);
       await pickOption(card.getByRole('combobox', { name: 'Address block', exact: true }), 'ipam/address_block/look');
     } else await pickOption(card.locator('select').filter({ has: page.locator('option[value="amer/lab/look.yaml"]') }), 'amer/lab/look.yaml');
     await card.getByRole('button', { name: 'Preview', exact: true }).click();
-    const go = card.getByRole('button', { name: /^(Make|Provision|Build)/ }).last();
+    const go = card.getByRole('button', { name: make, exact: true }).last();
     await expect(go).toBeEnabled();
     await switchAccount(page, w, { known: true, tenant: 'other/-', label: 'Other account', writable: true });
     await expect(go).toBeDisabled();

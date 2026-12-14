@@ -26,7 +26,7 @@ test('Automate: Reserve an IP asks for a subnet, not a network', async ({ page }
   await expect(job.getByRole('combobox', { name: 'Network' })).toHaveCount(0);
   await expect(job.getByText('To preview, pick an IP space.')).toBeVisible();
   await pickOption(job.getByRole('combobox', { name: 'IP space' }), 'ipam/ip_space/a');
-  await expect(job.getByRole('combobox', { name: 'Subnet' })).toBeEnabled();
+  await expect(job.getByRole('combobox', { name: 'Network' })).toBeEnabled();
 });
 
 // R3-D2: the policies load error sits under the Policy box, above Preview.

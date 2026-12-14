@@ -105,7 +105,7 @@ func TestSiteCleanCreate_NoClearAnswerIsNotCalledFailed(t *testing.T) {
 		if got := strings.Contains(err.Error(), "instead failed"); got != tc.failed {
 			t.Fatalf("status %d: error = %q, want failed=%v", tc.st, err, tc.failed)
 		}
-		if !tc.failed && !strings.Contains(err.Error(), "No clear answer to create the clean subnet 10.10.0.0/24") {
+		if !tc.failed && !strings.Contains(err.Error(), "No clear answer to create the clean network 10.10.0.0/24") {
 			t.Fatalf("status %d: error = %q, want the shared message", tc.st, err)
 		}
 	}

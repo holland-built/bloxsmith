@@ -98,7 +98,7 @@ test('R2-B2 R2-B8: Assets names its types plainly when they fail', async ({ page
   await expect(strip(page)).not.toContainText('Asset types');
   await fail(page, '**/api/csp/asset-filters*');
   await page.reload();
-  await expect(page.getByText("Couldn't load Asset Inventory")).toBeVisible();
+  await expect(page.getByText("Couldn't load Device Inventory")).toBeVisible();
   expect(await page.locator('main').innerText()).not.toContain('Asset filter information');
 });
 

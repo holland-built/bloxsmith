@@ -2609,7 +2609,7 @@ function HiddenPanelsRow({ groupKey, label, n }) {
       className="col-span-2 md:col-span-4 xl:col-span-6 flex flex-wrap items-center gap-2 rounded-surface border border-dashed border-card-border px-3 py-2 text-note text-muted"
     >
       <span>
-        {n} panel{n === 1 ? '' : 's'} hidden — no {label} service detected on this tenant
+        {n} panel{n === 1 ? '' : 's'} hidden — no {label} service detected on this account
       </span>
       <button
         type="button"

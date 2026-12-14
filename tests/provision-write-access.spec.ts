@@ -3,7 +3,7 @@ import { installBaselineWorld, openMode } from './page-fixtures';
 
 // A read-only tenant refuses every Apply before it starts, and EventSource
 // cannot read why. The page used to show only "Stream connection error". It now
-// says the tenant is read-only up front, offers the switch (admin only, with a
+// says the tenant is look only up front, offers the switch (admin only, with a
 // confirm step), lets Preview run (it changes nothing), and never opens an
 // Apply stream it knows will be refused.
 
@@ -26,7 +26,7 @@ test('on a read-only tenant Preview runs, and Apply is off and says why', async 
     return route.fulfill({ status: 200, contentType: 'text/event-stream', body: `data: ${JSON.stringify({ done: true, succeeded: 1, failed: 0, skipped: 0 })}\n\n` });
   });
   await page.goto('/#provision');
-  await expect(page.getByText('Baseline Tenant is read-only.')).toBeVisible();
+  await expect(page.getByText('Baseline Tenant is look only.')).toBeVisible();
 
   await openMode(page, 'Demo data');
   await page.getByRole('button', { name: 'Preview', exact: true }).first().click();
@@ -36,7 +36,7 @@ test('on a read-only tenant Preview runs, and Apply is off and says why', async 
 
   const make = page.getByRole('button', { name: 'Make demo data', exact: true });
   await expect(make).toBeDisabled();
-  await expect(make).toHaveAccessibleDescription('This account is read-only.');
+  await expect(make).toHaveAccessibleDescription('This account is look only.');
   await make.dispatchEvent('click');
   await page.waitForTimeout(300);
   await expect(page.getByText('Stream connection error')).toHaveCount(0);
@@ -54,7 +54,7 @@ test('an admin switches the tenant to read-write after a confirm step, and the n
   });
   await page.goto('/#provision');
 
-  await page.getByRole('button', { name: 'Switch to read-write' }).click();
+  await page.getByRole('button', { name: 'Allow changes' }).click();
   // Nothing is sent until the operator confirms.
   expect(posted).toEqual([]);
   await expect(page.getByText(/create and delete real DNS zones, subnets, address blocks, DHCP ranges and\s+host records in Baseline Tenant/)).toBeVisible();
@@ -63,7 +63,7 @@ test('an admin switches the tenant to read-write after a confirm step, and the n
   // The tenant named on screen is the one sent, so a tenant switch in another
   // tab cannot turn this into a grant for a different tenant.
   expect(posted).toEqual([{ writable: true, id: 'baseline-tenant/-' }]);
-  await expect(page.getByText('Baseline Tenant is read-only.')).toHaveCount(0);
+  await expect(page.getByText('Baseline Tenant is look only.')).toHaveCount(0);
 });
 
 test('Cancel leaves the tenant read-only and sends nothing', async ({ page }) => {
@@ -72,10 +72,10 @@ test('Cancel leaves the tenant read-only and sends nothing', async ({ page }) =>
   await page.route('**/api/vault/tenant-writable', (route) => { posted.push(1); return json(route, { ok: true }); });
   await page.goto('/#provision');
 
-  await page.getByRole('button', { name: 'Switch to read-write' }).click();
+  await page.getByRole('button', { name: 'Allow changes' }).click();
   await page.getByRole('button', { name: 'Cancel' }).click();
   expect(posted).toEqual([]);
-  await expect(page.getByText('Baseline Tenant is read-only.')).toBeVisible();
+  await expect(page.getByText('Baseline Tenant is look only.')).toBeVisible();
 });
 
 test('a refused switch says why', async ({ page }) => {
@@ -83,10 +83,10 @@ test('a refused switch says why', async ({ page }) => {
   await page.route('**/api/vault/tenant-writable', (route) => json(route, { ok: false, error: 'admin required' }, 403));
   await page.goto('/#provision');
 
-  await page.getByRole('button', { name: 'Switch to read-write' }).click();
+  await page.getByRole('button', { name: 'Allow changes' }).click();
   await page.getByRole('button', { name: 'Yes, allow changes' }).click();
   await expect(page.getByText('admin required')).toBeVisible();
-  await expect(page.getByText('Baseline Tenant is read-only.')).toBeVisible();
+  await expect(page.getByText('Baseline Tenant is look only.')).toBeVisible();
 });
 
 test('a non-admin is told who can switch it, and gets no switch', async ({ page }) => {
@@ -94,14 +94,14 @@ test('a non-admin is told who can switch it, and gets no switch', async ({ page 
   await page.route('**/api/whoami*', (route) => json(route, { actor: 'baseline-viewer', role: 'viewer', tenant: 'baseline-tenant', token_auth: false }));
   await page.goto('/#provision');
 
-  await expect(page.getByText('Baseline Tenant is read-only.')).toBeVisible();
+  await expect(page.getByText('Baseline Tenant is look only.')).toBeVisible();
   await expect(page.getByText('An admin can allow changes in Settings.')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Switch to read-write' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Allow changes' })).toHaveCount(0);
 });
 
 test('a writable tenant shows no notice', async ({ page }) => {
   await page.goto('/#provision');
-  await expect(page.getByText(/is read-only/)).toHaveCount(0);
+  await expect(page.getByText(/is look only/)).toHaveCount(0);
 });
 
 test('on a DASHBOARD_TOKEN deployment the admin is read as admin, because whoami carries the token', async ({ page }) => {
@@ -117,7 +117,7 @@ test('on a DASHBOARD_TOKEN deployment the admin is read as admin, because whoami
   await page.goto('/#provision');
 
   await expect(page.getByText('Admin', { exact: true })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Switch to read-write' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Allow changes' })).toBeVisible();
 });
 
 test('typing the token in Settings turns the viewer badge into admin without a reload', async ({ page }) => {
@@ -135,7 +135,7 @@ test('typing the token in Settings turns the viewer badge into admin without a r
   await page.keyboard.press('Escape');
 
   await expect(page.getByText('Admin', { exact: true })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Switch to read-write' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Allow changes' })).toBeVisible();
 });
 
 test('a failed whoami read is retried instead of leaving an admin as viewer', async ({ page }) => {

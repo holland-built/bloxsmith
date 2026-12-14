@@ -63,7 +63,7 @@ func teardownOneSiteFailsUpstream(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// teardownDryPlanFailsUpstream fails amer-lab in the PLAN phase — the subnet
+// teardownDryPlanFailsUpstream fails amer-lab in the PLAN phase — the network
 // read is refused — so the failure arm is reached on a DRY run too. A dry run
 // issues no DELETEs, so a delete-refusal fake can never reach that arm and a
 // dry-run assertion built on one would be vacuous.
@@ -117,7 +117,7 @@ func TestTeardownSeedDemoStream_PartialFailureWritesPerTemplateAuditEntry(t *tes
 	if strings.TrimSpace(msg) == "" {
 		t.Fatalf("audit detail carries no error message: %v", detail)
 	}
-	if !strings.Contains(msg, "subnet") {
+	if !strings.Contains(msg, "delete network") {
 		t.Fatalf("audit detail error = %q, want the engine's own message (the refused subnet delete)", msg)
 	}
 }

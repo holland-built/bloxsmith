@@ -71,7 +71,7 @@ const WriteTarget = createContext(null)
 function useWriteAccess() {
   const ro = useReadOnly()
   const tenant = useMemo(() => sure(ro), [ro])
-  return { ...ro, loading: ro.read === 'checking', error: ro.read === 'failed' && !ro.data && 'Could not read whether this tenant allows changes.', tenant }
+  return { ...ro, loading: ro.read === 'checking', error: ro.read === 'failed' && !ro.data && 'Could not read whether this account allows changes.', tenant }
 }
 
 function WriteAccessBanner({ isAdmin }) {
@@ -82,7 +82,7 @@ function WriteAccessBanner({ isAdmin }) {
   if (wt.data && !wt.data.known) {
     return (
       <div className="mb-4 text-note" style={{ color: COLORS.warn }}>
-        Could not tell which tenant a change would land in, so Apply will be refused: {wt.data.reason}
+        Could not tell which account a change would land in, so Apply will be refused: {wt.data.reason}
       </div>
     )
   }
@@ -91,12 +91,12 @@ function WriteAccessBanner({ isAdmin }) {
   return (
     <div role="status" className="mb-4 rounded-surface border px-3 py-2.5 text-copy" style={{ borderColor: 'var(--color-warn)' }}>
       <p>
-        <strong>{wt.name} is read-only.</strong> Preview works, because it changes nothing. Apply is off until the tenant is switched to read-write.
+        <strong>{wt.name} is look only.</strong> Preview works, because it changes nothing. Apply is off until changes are allowed.
       </p>
       {!isAdmin ? (
         <p className="text-note text-muted mt-1">An admin can allow changes in Settings.</p>
       ) : !confirming ? (
-        <Button className="mt-2" onClick={() => setConfirming(true)} label="Switch to read-write" />
+        <Button className="mt-2" onClick={() => setConfirming(true)} label="Allow changes" />
       ) : (
         <Suspense><LazyReadOnly wt={wt} onClose={() => setConfirming(false)} /></Suspense>
       )}
@@ -263,7 +263,7 @@ function useStreamFlow(path, kept = false, job = '') {
     }
     es.onerror = () => {
       if (!store.es) return
-      store.set((s) => ({ cut: true, error: s.error || `${dry ? 'The server closed the connection before sending anything.' : WRITE_UNKNOWN} If this tenant was just made read-only, the notice at the top of this page says so.` }))
+      store.set((s) => ({ cut: true, error: s.error || `${dry ? 'The server closed the connection before sending anything.' : WRITE_UNKNOWN} If this account was just made look only, the notice at the top of this page says so.` }))
       end('idle')
       // The permission may have changed since the page loaded; re-read it so
       // the notice at the top reflects what the server just enforced.
@@ -434,12 +434,12 @@ function SubnetMode({ seed }) {
             applyNote={flow.stop}
             onPreview={() => flow.run(qs(true), true)}
             onApply={() => flow.run(qs(false), false)}
-            applyLabel="Provision"
+            applyLabel="Create network"
             busyLabel="Running…"
             error={flow.error}
             message={
-              flow.status === 'previewed' ? (subnet ? null : previewMsg('Provision'))
-                : flow.status === 'applied' ? `Provisioned — subnet ${subnet?.address || subnet?.id || ''}`
+              flow.status === 'previewed' ? (subnet ? null : previewMsg('Create network'))
+                : flow.status === 'applied' ? `Created network ${subnet?.address || subnet?.id || ''}`
                 : null
             }
           >
@@ -463,7 +463,7 @@ function SubnetMode({ seed }) {
       {flow.status === 'applied' && subnet && (
         <Card key="provision-subnet-result" title="Result" panelId="provision-subnet-result" span={6}>
           <div className="font-mono text-note">
-            Subnet id: {subnet.id ?? '—'} · {withSize((subnet.address || '') + (subnet.cidr ? `/${subnet.cidr}` : ''))}
+            Network id: {subnet.id ?? '—'} · {withSize((subnet.address || '') + (subnet.cidr ? `/${subnet.cidr}` : ''))}
           </div>
         </Card>
       )}
@@ -603,12 +603,12 @@ function SiteMode({ isAdmin, seed }) {
             applyNote={build.stop}
             onPreview={() => build.run(baseQs(true).toString(), true)}
             onApply={() => build.run(baseQs(false).toString(), false, null, built?.site)}
-            applyLabel="Provision site"
+            applyLabel="Build site"
             busyLabel="Running…"
             error={build.error}
             message={
-              build.status === 'previewed' ? (built ? null : previewMsg('Provision site'))
-                : build.status === 'applied' ? 'Site provisioned.'
+              build.status === 'previewed' ? (built ? null : previewMsg('Build site'))
+                : build.status === 'applied' ? 'Site built.'
                 : null
             }
           >
@@ -647,13 +647,13 @@ function SiteMode({ isAdmin, seed }) {
       {build.status === 'applied' && built && (
         <Card key="provision-site-result" title="Result" panelId="provision-site-result" span={6}>
           {built.skipped ? (
-            <div className="font-mono text-note text-muted">Skipped — {built.skip_reason || 'already provisioned'}.</div>
+            <div className="font-mono text-note text-muted">Skipped — {built.skip_reason || 'already built'}.</div>
           ) : (
             <div className="font-mono text-note flex flex-col gap-0.5">
               <div><span className="text-muted">Block: </span>{built.block_address || '—'}</div>
               <div><span className="text-muted">DNS zone: </span>{built.dns_zone_fqdn || '—'}</div>
               <div>
-                <span className="text-muted">Subnets: </span>{(built.subnets || []).length} ·{' '}
+                <span className="text-muted">Networks: </span>{(built.subnets || []).length} ·{' '}
                 <span className="text-muted">DHCP ranges: </span>{(built.dhcp_ranges || []).length} ·{' '}
                 <span className="text-muted">Hosts: </span>{(built.hosts || []).length}
               </div>
@@ -662,7 +662,7 @@ function SiteMode({ isAdmin, seed }) {
         </Card>
       )}
 
-      <Card key="provision-site-teardown" title="Tear down this site" note="permanently deletes its provisioned objects" panelId="provision-site-teardown" span={6}>
+      <Card key="provision-site-teardown" title="Tear down this site" note="permanently deletes everything built for it" panelId="provision-site-teardown" span={6}>
         <div data-form-cols="" className="flex flex-col gap-3">
           {isAdmin ? (
             <>
@@ -719,7 +719,7 @@ function SiteMode({ isAdmin, seed }) {
               {torn.dns_zone_deleted ? '(deleted)' : torn.dns_zone_unknown ? '(result unknown)' : '(kept)'}
             </div>
             <div>
-              <span className="text-muted">Subnets: </span>{(torn.subnets_deleted || []).length} ·{' '}
+              <span className="text-muted">Networks: </span>{(torn.subnets_deleted || []).length} ·{' '}
               <span className="text-muted">DHCP ranges: </span>{(torn.dhcp_ranges_deleted || []).length} ·{' '}
               <span className="text-muted">Hosts: </span>{(torn.hosts_deleted || []).length} deleted
             </div>
@@ -798,7 +798,7 @@ function SeedMode({ isAdmin }) {
     <CardGrid layoutKey="provision-seed">
       <Card key="provision-seed-request" title="Multi-region demo data" panelId="provision-seed-request" span={6}>
         <div className="text-note text-dim mb-3">
-          Provisions a full set of demo sites, subnets, and zones across the selected regions from the template
+          Makes a full set of demo sites, networks, and zones across the selected regions from the template
           library. Preview the plan before writing real objects — this creates a lot of them.
         </div>
         <Suspense><RealAccount tenant={tenant} note="Regional sites creates and deletes real items in Infoblox." />

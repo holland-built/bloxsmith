@@ -173,5 +173,5 @@ test('the page is named for the menu button, and its lists are pickers', async (
   await expect(get.getByRole('combobox', { name: 'Address block', exact: true })).toBeAttached();
   const manage = await openTask(page, 'addresses');
   await expect(manage.getByRole('combobox', { name: 'IP space', exact: true })).toBeAttached();
-  await expect(manage.getByRole('combobox', { name: 'Subnet', exact: true })).toBeAttached();
+  await expect(manage.getByRole('combobox', { name: 'Network', exact: true })).toBeAttached();
 });

@@ -467,7 +467,7 @@ test.describe('#changes — what changed in the last 24 hours', () => {
     const headings = feedTable(page).getByRole('heading', { level: 3 });
     await expect(headings).toHaveCount(4);
     // addressservice, subnetservice, dnsrecord and auth_zone, in plain words (GUI audit C8).
-    for (const resource of ['IP address', 'Subnet', 'DNS record', 'DNS zone']) {
+    for (const resource of ['IP address', 'Network', 'DNS record', 'DNS zone']) {
       await expect(feedTable(page).getByRole('heading', { level: 3, name: resource })).toBeVisible();
     }
 

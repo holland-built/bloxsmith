@@ -10,8 +10,8 @@
     - listitem:
       - button "Types 2"
   - button "Arrange panels"
-  - button "About Asset list": ⓘ
-  - button "Options for Asset list": ⋯
+  - button "About Device list": ⓘ
+  - button "Options for Device list": ⋯
   - region "Devices":
     - heading "Devices" [level=2]
     - text: 1 of 1
@@ -57,10 +57,10 @@
     - button "Previous" [disabled]
     - button "Next" [disabled]
   - region "Device details": Pick a device to see its details and the addresses it has had.
-  - heading "Asset Inventory" [level=2]
+  - heading "Device Inventory" [level=2]
   - text: found by Infoblox
-  - 'button "About: Asset Inventory"': "About: ⓘ"
-  - 'button "Options: Asset Inventory"'
+  - 'button "About: Device Inventory"': "About: ⓘ"
+  - 'button "Options: Device Inventory"'
   - list "Device types, largest first":
     - listitem:
       - button /Router 1 \d+%/
@@ -75,7 +75,7 @@
       - link "Seen on the network, not by the Infoblox agent 1 Infoblox Endpoint · seen by DHCP logs or your Infoblox servers":
         - /url: "#assets?gap=Infoblox%20Endpoint"
   - heading "Discovery connections" [level=2]
-  - text: view only
+  - text: look only
   - 'button "About: Discovery connections"': "About: ⓘ"
   - 'button "Options: Discovery connections"'
   - paragraph: 1 failing · 1 partly working · 1 working

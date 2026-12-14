@@ -383,14 +383,14 @@ func (c *Client) SubnetCreate(body M) (M, int) {
 		// tagging_failed marks the one failure shape that nonetheless left a
 		// live object behind, so the route layer can audit the id instead of
 		// writing nothing at all (an orphan with no record it was created).
-		out := M{"ok": false, "error": fmt.Sprintf("subnet created but tagging failed (needed for teardown): %s", statusPhrase(pstatus)),
+		out := M{"ok": false, "error": fmt.Sprintf("network created but tagging failed (needed for teardown): %s", statusPhrase(pstatus)),
 			"detail": presp, "id": sid, "tagging_failed": true}
 		code := statusOr(pstatus, 502)
 		holdReason := "the network's tags failed first"
 		if tagUnclear || rest.UnclearFailure(pstatus) {
 			holdReason = "the network's tags got no clear answer first"
 			code = unclearStatus(pstatus)
-			out["error"] = "subnet created, but the tagging needed for teardown got no clear answer and may or may not have worked. Check its tags in Infoblox"
+			out["error"] = "network created, but the tagging needed for teardown got no clear answer and may or may not have worked. Check its tags in Infoblox"
 		}
 		if held := CloudHeld(cloud, made.Masked()); perr == nil && held != nil {
 			notHeld := []any{}

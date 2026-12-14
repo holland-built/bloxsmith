@@ -3,7 +3,7 @@
 // These four helpers had NO unit tests before 2026-08-20, which is the quieter
 // half of why they were duplicated: nothing was attached to them, so there was
 // nothing to notice a second copy. `num` in particular is the rule that keeps
-// "nobody measured this subnet" from rendering as "this subnet is empty", and
+// "nobody measured this subnet" from rendering as "this network is empty", and
 // it was being re-typed rather than imported.
 
 import assert from 'node:assert/strict'

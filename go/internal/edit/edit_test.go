@@ -468,7 +468,7 @@ func TestDNSRecordUpdate_ExpectedNeverInOutgoingBody(t *testing.T) {
 // TestSelfserviceAllocate_TagLookupUpstreamError_Returns502NotFalse404 is the
 // regression test for the bug this migration fixes: Rest.Get swallowed a
 // failed subnet-by-tag read into an empty slice, which SelfserviceAllocate
-// then reported as "No subnet found with tag ..." — a wrong, misleading 404.
+// then reported as "No network found with tag ..." — a wrong, misleading 404.
 // A failed READ must 502, never masquerade as a genuine "no match" result.
 func TestSelfserviceAllocate_TagLookupUpstreamError_Returns502NotFalse404(t *testing.T) {
 	calls := 0
@@ -515,7 +515,7 @@ func TestSelfserviceAllocate_TagLookupGenuineEmpty_Returns404NotFound(t *testing
 	if status != 404 {
 		t.Fatalf("status = %d, want 404; res=%v", status, res)
 	}
-	if res["error"] != "No subnet found with tag Env==prod" {
+	if res["error"] != "No network found with tag Env==prod" {
 		t.Fatalf("error = %v, want original not-found message", res["error"])
 	}
 }

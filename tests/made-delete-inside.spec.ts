@@ -202,7 +202,7 @@ test('a read-only account sees the confirmation, with the final Delete off and t
   w.writable = false;
   const row = await toConfirm(page);
   const box = row.getByRole('group', { name: /and what is inside/ });
-  await expect(box).toContainText('This account is read-only, so nothing can be deleted.');
+  await expect(box).toContainText('This account is look only, so nothing can be deleted.');
   await expect(box.getByRole('button', { name: 'Delete 2 items' })).toBeDisabled();
   expect(w.deletes).toEqual([]);
 });

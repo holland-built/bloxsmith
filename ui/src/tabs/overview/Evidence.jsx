@@ -115,7 +115,7 @@ export function FailedSource({ source, aged, onRetried }) {
         <b>{title} {state === 'failed' ? 'could not be read' : state === 'stale' ? 'could not be refreshed' : 'was only partly read'}</b>
         {why && <span data-failure-reason=""> {why}{/[.!?]$/.test(why) ? '' : '.'}</span>}
         {state === 'failed' && <span> {without}</span>}
-        {state === 'partial' && <span> Not read: {partial.join(', ')}.</span>}
+        {state === 'partial' && <span> Not read: {partial.map((name) => (name === 'subnets' ? 'networks' : name)).join(', ')}.</span>}
         {older && <span> This is an earlier copy, so these numbers may be old.</span>}
         {state === 'stale' && aged ? <> {aged}</> : state === 'stale' && at && !older && <span> Last read {whenRead(at).replace('Today', 'today')}{kept ? `: ${kept}` : ''}.</span>}
       </p>

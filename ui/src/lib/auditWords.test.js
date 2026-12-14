@@ -16,7 +16,7 @@ test('Portal object names read as everyday names', () => {
   assert.equal(resourceWord('dnsrecord'), 'DNS record')
   assert.equal(resourceWord('auth_zone'), 'DNS zone')
   assert.equal(resourceWord('addressservice'), 'IP address')
-  assert.equal(resourceWord('subnetservice'), 'Subnet')
+  assert.equal(resourceWord('subnetservice'), 'Network')
   // Unknown names lose their underscores and are still shown.
   assert.equal(resourceWord('forward_zone'), 'Forward zone')
   // Anything that is not an API name is shown exactly as it came.
@@ -31,20 +31,20 @@ test('a refused request reads as a sentence about what was tried and why it stop
   )
   assert.equal(
     plainRequest({ method: 'DELETE', path: '/api/edit/subnet/abc', reason: 'tenant-unknown' }),
-    "Tried to delete a subnet; couldn't tell which account it would change",
+    "Tried to delete a network; couldn't tell which account it would change",
   )
 })
 
 test('an allowed request reads as what it did', () => {
-  assert.equal(plainRequest({ method: 'POST', path: '/api/provision/subnet' }), 'Create a subnet')
+  assert.equal(plainRequest({ method: 'POST', path: '/api/provision/subnet' }), 'Create a network')
 })
 
 // Codex review (a): the verb comes from what each server route does
 // (go/internal/server/edit.go, writelock.go), not from the method alone.
 test('POST to the editor creates, PATCH changes, DELETE deletes', () => {
-  assert.equal(plainRequest({ method: 'POST', path: '/api/edit/subnet' }), 'Create a subnet')
+  assert.equal(plainRequest({ method: 'POST', path: '/api/edit/subnet' }), 'Create a network')
   assert.equal(plainRequest({ method: 'POST', path: '/api/edit/dns_zone' }), 'Create a DNS zone')
-  assert.equal(plainRequest({ method: 'PATCH', path: '/api/edit/subnet/s-1' }), 'Change a subnet')
+  assert.equal(plainRequest({ method: 'PATCH', path: '/api/edit/subnet/s-1' }), 'Change a network')
   assert.equal(plainRequest({ method: 'DELETE', path: '/api/edit/host/h-1' }), 'Delete a host')
 })
 
@@ -74,7 +74,7 @@ test('an unknown object keeps its real name', () => {
 
 test('a refusal for lack of a role says which role it needed', () => {
   assert.equal(plainRequest({ required: 'admin', path: '/api/update/apply' }), 'Update the app · Needs the Admin role')
-  assert.equal(plainRequest({ required: 'operator', path: '/api/edit/subnet' }), 'Edit a subnet · Needs the Operator role')
+  assert.equal(plainRequest({ required: 'operator', path: '/api/edit/subnet' }), 'Edit a network · Needs the Operator role')
 })
 
 test('a detail with no request is left to the caller', () => {
@@ -82,12 +82,12 @@ test('a detail with no request is left to the caller', () => {
   assert.equal(plainRequest(null), null)
 })
 
-test('a refusal with no method recorded says edit, and the subnet stream names a subnet', () => {
+test('a refusal with no method recorded says edit, and the network stream names a subnet', () => {
   // A role refusal records no method, so the action is not known: "edit", not a guess.
   assert.equal(plainRequest({ path: '/api/dns/records' }).startsWith('Edit a DNS record'), true)
-  // /api/provision/stream is the subnet job, not an object called "stream".
+  // /api/provision/stream is the network job, not an object called "stream".
   const s = plainRequest({ method: 'GET', path: '/api/provision/stream' })
-  assert.equal(s.startsWith('Create a subnet'), true, s)
+  assert.equal(s.startsWith('Create a network'), true, s)
   assert.equal(/stream/i.test(s), false, s)
 })
 
