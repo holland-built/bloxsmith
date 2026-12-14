@@ -38,6 +38,7 @@
         - button "Busy 0"
         - button "Not reported 1"
     - searchbox "Find a host or IP"
+    - note: 3 of 4 hosts at Dallas are not online. Check the site's link first.
     - list:
       - listitem:
         - button /baseline-nios-x-dal-2 Dallas · \d+\.\d+\.\d+\.\d+ · Reason not known Not online/
@@ -62,6 +63,8 @@
     - paragraph: /Dallas · \d+\.\d+\.\d+\.\d+ · Reason not known/
     - text: Not online
     - note: 3 of 4 hosts at Dallas are not online. Check the site's link first.
+    - term: Location
+    - definition: Dallas
     - term: IP address
     - definition:
       - link /\d+\.\d+\.\d+\.\d+/:

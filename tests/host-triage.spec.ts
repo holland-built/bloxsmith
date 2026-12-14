@@ -50,7 +50,12 @@ test('normal: first panel, donut kept, reasons ranked, filters and location note
 
 test('empty has its own message', async ({ page }) => {
   await page.route('**/api/csp/host-triage*', (r) => json(r, { ...HOST_TRIAGE, rows: [], total: 0 }));
+  // Services are stopped and no host is listed to have them, so nothing is called clear.
   await page.goto('/#infra');
+  await expect(panel(page)).toContainText('2 stopped services could not be matched to a host: DNS, DHCP');
+  await expect(panel(page)).not.toContainText('No hosts need attention.');
+  await page.route('**/api/hub/health*', (r) => json(r, [{ name: 'DNS', availability: 'ok', not_running: [] }]));
+  await page.reload();
   await expect(panel(page)).toContainText('No hosts need attention.');
   await expect(panel(page).getByRole('alert')).toHaveCount(0);
 });

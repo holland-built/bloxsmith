@@ -171,7 +171,7 @@ for (const view of ['novice', 'advanced'] as const) {
       await lost.getByRole('button', { name: 'Try again' }).click();
       await expect(lost).toHaveCount(0);
       expect(sent.filter((s) => s.includes('host-triage') || s.includes('host-metrics'))).toEqual([]);
-      await expect(panel(page).locator('.ht-lost')).toContainText('Load not checked');
+      await expect(panel(page).locator('.ht-lost').filter({ hasText: 'Load not checked' })).toBeVisible();
     });
 
     test('4: a service list that was cut short is not called clear', async ({ page }) => {
