@@ -1,0 +1,1 @@
+var e=e=>e.toLowerCase().replace(/[^a-z0-9-]/g,`-`),t=[{value:``,label:`None`},{value:`aws`,label:`AWS`,name:`AWS`,maxPrefix:28,held:3},{value:`azure`,label:`Azure`,name:`Azure`,held:3},{value:`gcp`,label:`Google Cloud`,name:`Google Cloud`,held:2}];export{e as n,t};

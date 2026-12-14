@@ -1,0 +1,1 @@
+import{t as e}from"./vendor-react-Bss6qGM2.js";/* empty css               */var t=e();function n({state:e=``}){return(0,t.jsx)(`span`,{className:`ax-status-dot ov-live${e?` ${e}`:``}`,"aria-hidden":`true`})}export{n as t};
