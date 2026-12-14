@@ -44,14 +44,24 @@ test('Portal audit records the query with the successful result', async () => {
   const fn = source('../tabs/Audit.jsx').match(/  function runSearch\(query\) \{[^]*?\n  \}/)[0]
   let resultQuery, result
   const payload = { rows: [{ user: 'alice' }] }
-  const runSearch = new Function('q', 'setLoading', 'setError', 'setLastQuery', 'setResult', 'setResultQuery', 'fetch', `${fn}; return runSearch`)(
+  const held = {}
+  const runSearch = new Function('q', 'setLoading', 'setError', 'setLastQuery', 'setResult', 'setResultQuery', 'fetch', 'asked', `${fn}; return runSearch`)(
     '', () => {}, () => {}, () => {}, (v) => { result = v }, (v) => { resultQuery = v },
-    async () => ({ ok: true, json: async () => payload }),
+    async (url) => { await held[url]; return { ok: true, json: async () => ({ ...payload, url }) } }, { current: 0 },
   )
   runSearch('alice')
   await new Promise((resolve) => setImmediate(resolve))
-  assert.equal(result, payload)
+  assert.deepEqual(result.rows, payload.rows)
   assert.equal(resultQuery, 'alice')
+  // An older search that answers last never replaces the newer one.
+  let answer
+  held['/api/csp-audit?q=bob'] = new Promise((r) => { answer = r })
+  runSearch('bob')
+  runSearch('carol')
+  await new Promise((resolve) => setImmediate(resolve))
+  answer()
+  await new Promise((resolve) => setImmediate(resolve))
+  assert.deepEqual([result.url, resultQuery], ['/api/csp-audit?q=carol', 'carol'])
 })
 test('Portal audit only marks displayed results as from before', () => {
   const check = (result, resultQuery, lastQuery, loading = false) => expression('../tabs/Audit.jsx', /\{(error && result[^?]+) \? ' · last check failed, showing data from before'/, { result, resultQuery, lastQuery, loading, error })

@@ -150,6 +150,8 @@ function History({ params }) {
         <PageTitle className="mb-1">Undo a job</PageTitle>
         <AboutPage page="Undo a job" />
         <p className="text-copy text-txt">Not made with Bloxsmith? <a href={viewHref(params, true)} className={LINK}>Delete another item</a></p>
+        {/* A change that came back with no id cannot be listed here to delete. */}
+        <p className="text-copy text-txt">Not sure a change went through? It may be missing here. <a href="#audit" className={LINK}>Look in Activity</a> at the time you made it.</p>
       </div>
       <Note ro={ro} what="Delete and Restore still show their previews. Their final buttons are off." />
       <Card panelId="made-all" title="What Bloxsmith made and deleted" span={6} note="from every page that makes or changes items">

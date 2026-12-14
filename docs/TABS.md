@@ -281,15 +281,23 @@ Suggested actions lists Infoblox actions, open ones first. Resolve closes an act
 
 ## Changes by item
 
-What it is for: See changes made in the Infoblox Portal in the last 24 hours.
+What it is for: See who changed what, in the last 24 hours or yesterday.
 When to use it: Use it when you need to trace a recent change.
-What it can change: Read only. It reads the Infoblox activity log.
+What it can change: Changes your Infoblox. The latest job can be removed, after a check you confirm.
 
 ### How do I trace a recent change?
 
 1. Read the four questions under Worth a look.
 2. Find the item under Changed objects.
 3. Open its group to see the changes in order.
+
+### Who changed something yesterday?
+
+1. Press **Yesterday**. It covers midnight to midnight on your own clock.
+2. Changes by people and Bloxsmith jobs come first. Pick one to see who, when and the result.
+3. Use Find for a name, or the list beside it to see only people, automatic changes or Bloxsmith jobs.
+
+Infoblox names the kind of item, not the item itself. A line above the list says when part of the day could not be read. Review removal on the latest job checks what would be removed; nothing is deleted until you confirm.
 
 The questions cover deletions, failed changes, changes outside working hours and people newly making changes. Automated accounts are left out of these counts. They remain in the item list.
 
