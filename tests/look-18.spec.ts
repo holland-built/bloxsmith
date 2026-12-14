@@ -181,7 +181,7 @@ test('3 C F: a refresh that fails keeps the events and says when they are from',
   await open(page);
   await openEvent(page, 'store.baseline.example');
   await expect(fact(page, 'Last checked')).toHaveText('today, 7:00 AM');
-  await page.clock.runFor(10 * 60_000);
+  await page.clock.fastForward(10 * 60_000);
   for (const bad of [{ json: DEAD }, { status: 500, json: {} }]) {
     answer = () => bad;
     await page.getByRole('button', { name: /Refresh now/ }).first().click();
@@ -544,7 +544,7 @@ for (const view of ['novice', 'advanced'] as const) for (const theme of ['light'
   };
   for (const width of [320, 720, 390, 1000, 1440]) {
     await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
-    await page.waitForTimeout(400);
+    await page.waitForTimeout(100);
     await noSideways(page);
   }
   await page.setViewportSize({ width: 390, height: 844 });

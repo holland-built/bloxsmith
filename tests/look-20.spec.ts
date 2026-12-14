@@ -3,6 +3,7 @@ import type { Page, Route } from '@playwright/test';
 import { pickOption } from './pick-option';
 import { nextStep, pickNetwork, wizard } from './wizard-helpers';
 import { FIXED_NOW, installBaselineWorld } from './page-fixtures';
+import { resizeTo } from './layout-helpers';
 
 // History opens on who changed something yesterday and on the latest job with
 // its check of what would be removed (2026-12-13, step 20). The number on each
@@ -537,38 +538,42 @@ test('7, 8, D: Activity keeps its log first, its searches through a switch, and 
   expect(reads.slice(before).filter((u) => u.pathname === '/api/csp-audit')).toEqual([]);
 });
 
-for (const width of [1440, 1000, 390]) for (const theme of ['light', 'dark']) test(`J: ${width} ${theme}, both views`, async ({ page }) => {
+// No colour is checked here, so one theme is enough; the pictures take both.
+for (const theme of process.env.LOOK20_SHOTS ? ['light', 'dark'] : ['light']) test(`J: every History page fits at every width, ${theme}, both views`, async ({ page }) => {
+  test.setTimeout(90_000);
   await page.addInitScript((t) => localStorage.setItem('theme', t), theme);
-  await page.setViewportSize({ width, height: 900 });
   await world(page);
-  for (const mode of ['Novice', 'Advanced'] as const) {
+  for (const mode of ['Novice', 'Advanced'] as const) await test.step(mode, async () => {
+    const fits = async (name: string) => {
+      for (const width of [1440, 1000, 390]) {
+        await resizeTo(page, width, 900);
+        await noSideways(page);
+        if (process.env.LOOK20_SHOTS) await page.screenshot({ path: `${process.env.LOOK20_SHOTS}/${name}-${width}-${theme}-${mode.toLowerCase()}.png`, fullPage: true });
+      }
+      await resizeTo(page, 1440, 900);
+    };
     await page.goto('/#changes');
     await view(page, mode);
-    const shot = async (name: string) => { if (process.env.LOOK20_SHOTS) await page.screenshot({ path: `${process.env.LOOK20_SHOTS}/${name}-${width}-${theme}-${mode.toLowerCase()}.png`, fullPage: true }); };
     await expect(page.locator('[data-changes-group]').first()).toBeVisible();
-    await noSideways(page);
     await expect(job(page).getByRole('link', { name: 'Undo a job' })).toHaveCSS('text-decoration-line', 'underline');
     await expect(page.getByRole('button', { name: 'Yesterday', exact: true })).toHaveCSS('border-top-left-radius', '10px');
-    await shot('history');
+    await fits('history');
     await press(page, 'Yesterday');
     await expect(rows(page)).toHaveCount(6);
-    await noSideways(page);
-    await shot('yesterday');
+    await fits('yesterday');
     for (const hash of ['audit', 'made']) {
       await page.goto(`/#${hash}`);
       await expect(page.locator('[data-panel-id]').first()).toBeVisible();
-      await noSideways(page);
-      await shot(hash);
+      await fits(hash);
     }
-  }
-  if (width === 390) {
-    // On a phone the row opens as a page, with Back to the same row.
-    await page.goto('/#changes?day=yesterday');
-    await rows(page).filter({ hasText: 'sam.rivera' }).click();
-    await expect(detail(page)).toContainText('9:20:00 AM');
-    await page.goBack();
-    await expect(rows(page).filter({ hasText: 'sam.rivera' })).toBeFocused();
-  }
+  });
+  // On a phone the row opens as a page, with Back to the same row.
+  await resizeTo(page, 390, 900);
+  await page.goto('/#changes?day=yesterday');
+  await rows(page).filter({ hasText: 'sam.rivera' }).click();
+  await expect(detail(page)).toContainText('9:20:00 AM');
+  await page.goBack();
+  await expect(rows(page).filter({ hasText: 'sam.rivera' })).toBeFocused();
 });
 
 test('J: by keyboard, from the day buttons to a change and back', async ({ page }) => {

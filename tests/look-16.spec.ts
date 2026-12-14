@@ -371,7 +371,7 @@ test('R2: Last checked is when the list was read, through a view switch and an i
   // Ten minutes on with every read waiting: a switch is not a read.
   let held = true;
   await page.route('**/api/data*', (r) => (held ? undefined : r.fallback()));
-  await page.clock.runFor(10 * 60_000);
+  await page.clock.fastForward(10 * 60_000);
   await toView(page, 'Novice');
   await expect(checked).toHaveText('Today, 7:00 AM');
   // The same answer again, word for word, is a read.
@@ -379,7 +379,7 @@ test('R2: Last checked is when the list was read, through a view switch and an i
   await page.reload();
   await expect(rows(page).first()).toBeVisible({ timeout: 20_000 });
   const was = await checked.textContent();
-  await page.clock.runFor(5 * 60_000);
+  await page.clock.fastForward(5 * 60_000);
   await toView(page, 'Advanced');
   await expect(checked).not.toHaveText(was!);
 });
