@@ -14,6 +14,8 @@ import type { Page } from '@playwright/test';
 // can be present and still not reach the accessibility tree.
 test.beforeEach(async ({ page }) => {
   await installBaselineWorld(page);
+  // Other chart files save their own charts on the same test server meanwhile.
+  await page.route('**/api/views', (route) => route.fulfill({ json: { views: [] } }));
 });
 
 const CHART = 'svg.recharts-surface[role="application"]';
