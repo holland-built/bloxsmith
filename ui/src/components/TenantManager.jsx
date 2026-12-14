@@ -33,6 +33,16 @@ const SECTIONS = [
   { id: 'security', label: 'Security' },
 ]
 
+// What a section is called and what it is for.
+function SectionTitle({ children, says }) {
+  return (
+    <div className="mb-4">
+      <h3 className="text-[length:var(--text-title)] font-semibold leading-snug tracking-tight text-txt">{children}</h3>
+      <p className="text-copy text-muted mt-1">{says}</p>
+    </div>
+  )
+}
+
 // Test MCP: forget what Bloxsmith remembered about the Infoblox MCP for this
 // key (a refusal, timeouts), ask it once with a call that reads and writes
 // nothing, and say how that went. The panels then read again, MCP first.
@@ -460,18 +470,18 @@ export default function TenantManager({ onClose, onOpenHelp, onOpenSetup, initia
   return (
     <Drawer appearance="settings" panelRef={panelRef} onClose={closeIfIdle} aria-label="Settings" aria-labelledby="tm-title">
         <div className="shrink-0 flex items-center px-5 py-3 border-b border-line-2">
-          <h2 id="tm-title" className="text-copy font-semibold">Settings</h2>
+          <h2 id="tm-title" className="text-[length:var(--text-title)] font-semibold">Settings</h2>
           <span className="flex-1" />
           <button className="w-8 h-8 text-muted text-copy hover:text-txt disabled:opacity-50" disabled={saving} onClick={onClose} aria-label="Close">✕</button>
         </div>
 
-        <div className="flex-1 min-h-0 flex flex-col sm:flex-row">
-          {/* The section list. A column at `sm` and up, rows of tabs below it that
-              wrap, so all six sections are in view on a 320px phone. A row
-              that scrolled sideways hid four of them behind a cut-off word. */}
+        <div className="flex-1 min-h-0 flex flex-col">
+          {/* The section list: rows of tabs that wrap, so every section is in view
+              on a 320px phone. A row that scrolled sideways hid four of them
+              behind a cut-off word. */}
           <nav
             aria-label="Settings sections"
-            className="shrink-0 flex flex-wrap sm:flex-nowrap sm:flex-col gap-1 p-3 sm:overflow-y-auto sm:w-[200px] border-b sm:border-b-0 sm:border-r border-line-2"
+            className="shrink-0 flex flex-wrap gap-1 px-5 py-3 border-b border-line-2"
           >
             {SECTIONS.map((s) => (
               <button
@@ -480,7 +490,7 @@ export default function TenantManager({ onClose, onOpenHelp, onOpenSetup, initia
                 aria-current={section === s.id ? 'true' : undefined}
                 onClick={() => setSection(s.id)}
                 className={
-                  'shrink-0 h-8 px-3 rounded-control text-copy text-left whitespace-nowrap ' +
+                  'shrink-0 h-8 px-3 rounded-control text-copy text-left whitespace-nowrap aria-[current]:ring-1 aria-[current]:ring-inset aria-[current]:ring-accent-mark ' +
                   (section === s.id ? 'bg-pick-bg text-txt font-medium' : 'text-muted hover:bg-fill-row-hover hover:text-txt')
                 }
               >
@@ -497,7 +507,7 @@ export default function TenantManager({ onClose, onOpenHelp, onOpenSetup, initia
               displayed) and out of the accessibility tree. */}
           <div className="flex-1 min-w-0 overflow-y-auto p-5">
             <section className={section === 'connections' ? '' : 'hidden'} aria-label="Connections">
-            <h3 className="text-copy font-semibold mb-3">Connections</h3>
+            <SectionTitle says="Choose and test a saved connection.">Connections</SectionTitle>
             {onOpenSetup && (
               <p className="text-note text-muted mb-3">
                 AI answers, the demo server, your logo and templates are on one list:{' '}
@@ -591,10 +601,10 @@ export default function TenantManager({ onClose, onOpenHelp, onOpenSetup, initia
             </div>
               ) : (
                 <>
-                <div className="text-note text-dim mb-2">Tenants in this vault. The filled dot is the one the dashboard reads.</div>
+                <div className="text-note text-dim mb-2">Saved connections. The filled dot is the one Bloxsmith reads now.</div>
                 {statusError ? (
                   <div className="mb-3">
-                    <FeedUnavailable label="Tenant status unavailable" reason="Could not read saved tenants — retry." onRetry={load} />
+                    <FeedUnavailable label="Saved connections unavailable" reason="Could not read the saved connections. Try again." onRetry={load} />
                   </div>
                 ) : (
                 <div className="space-y-1 mb-3">
@@ -618,7 +628,7 @@ export default function TenantManager({ onClose, onOpenHelp, onOpenSetup, initia
                       )}
                     </div>
                   ))}
-                  {tenants.length === 0 && <div className="text-note text-dim px-1">No tenants saved.</div>}
+                  {tenants.length === 0 && <div className="text-note text-dim px-1">No connections saved.</div>}
                 </div>
                 )}
                 {tenantErr && <div role="alert" className="mb-3 text-note text-crit">{tenantErr}</div>}
@@ -703,11 +713,11 @@ export default function TenantManager({ onClose, onOpenHelp, onOpenSetup, initia
             </section>
 
             <section className={section === 'write' ? '' : 'hidden'} aria-label="Write access">
-            <h3 className="text-copy font-semibold mb-3">Write access</h3>
+            <SectionTitle says="Say whether Bloxsmith may change this account.">Write access</SectionTitle>
               {/* Per-tenant write lock. Tenants are read-only until opted in, so
                   this is the only place the dangerous routes can be turned on.
                   See go/internal/vault/writelock.go. */}
-              <div className="text-note text-dim mb-2">Changing this tenant</div>
+              <div className="text-note text-dim mb-2">Changing this account</div>
               {writeTargetError ? (
                 <div className="mb-4">
                   <FeedUnavailable label="Write permission unknown" reason={writeTargetError} />
@@ -717,7 +727,7 @@ export default function TenantManager({ onClose, onOpenHelp, onOpenSetup, initia
               ) : !writeTarget.known ? (
                 <div className="mb-4">
                   <FeedUnavailable
-                    label="Cannot tell which tenant a change would hit"
+                    label="Cannot tell which account a change would reach"
                     reason={(writeTarget.reason || '') + ' — changes are refused until this resolves.'}
                   />
                 </div>
@@ -734,8 +744,8 @@ export default function TenantManager({ onClose, onOpenHelp, onOpenSetup, initia
                   </div>
                   <div className="text-note text-dim mt-1.5">
                     {writeTarget.writable
-                      ? 'Provisioning, teardown and record edits will really change this tenant.'
-                      : 'Provisioning, teardown and record edits are refused. Nothing here can change this tenant.'}
+                      ? 'Jobs that build, edit or remove items will really change this account.'
+                      : 'Jobs that build, edit or remove items are refused. Nothing here can change this account.'}
                   </div>
                   {grantErr && <div role="alert" className="mt-2 text-note text-crit">{grantErr}</div>}
                   <fieldset disabled={reportBusy || !isAdmin} className="mt-3 pt-3 border-t border-card-border text-copy">
@@ -762,7 +772,7 @@ export default function TenantManager({ onClose, onOpenHelp, onOpenSetup, initia
                       />
                       <div className="text-note text-dim mt-1">
                         {writeTarget.require_ref
-                          ? 'Every change to this tenant needs a ticket number, such as CHG0012345. It is saved on what you make, and in the history. Previews never ask.'
+                          ? 'Every change to this account needs a ticket number, such as CHG0012345. It is saved on what you make, and in the history. Previews never ask.'
                           : 'Off. Changes can be made without a ticket number.'}
                       </div>
                       {writeTarget.require_ref && (
@@ -775,8 +785,8 @@ export default function TenantManager({ onClose, onOpenHelp, onOpenSetup, initia
                   ) : confirmGrant ? (
                     <div className="mt-2.5">
                       <div className="text-note mb-2" style={{ color: 'var(--color-warn)' }}>
-                        This lets teardown delete real DNS zones, subnets and address blocks in{' '}
-                        {writeTarget.label || writeTarget.tenant}. Only do this on a tenant you own.
+                        This lets Bloxsmith delete real DNS zones, networks and address blocks in{' '}
+                        {writeTarget.label || writeTarget.tenant}. Only do this on an account you own.
                       </div>
                       <div className="flex gap-2">
                         <Button variant="destructive" className="flex-1" disabled={grantBusy} onClick={() => setWritable(true)}
@@ -785,7 +795,7 @@ export default function TenantManager({ onClose, onOpenHelp, onOpenSetup, initia
                       </div>
                     </div>
                   ) : (
-                    <Button className="w-full mt-2.5" onClick={() => setConfirmGrant(true)} label="Allow changes to this tenant…" />
+                    <Button className="w-full mt-2.5" onClick={() => setConfirmGrant(true)} label="Allow changes to this account…" />
                   )}
                 </div>
               )}
@@ -793,7 +803,7 @@ export default function TenantManager({ onClose, onOpenHelp, onOpenSetup, initia
             </section>
 
             <section className={section === 'integrations' ? '' : 'hidden'} aria-label="Integrations">
-            <h3 className="text-copy font-semibold mb-3">Integrations</h3>
+            <SectionTitle says="Save the keys for the other services Bloxsmith can use.">Integrations</SectionTitle>
               {/* Axur, the brand-protection vendor. Its own section, deliberately
                   NOT a field on "Add connection" where the Groq key lives: this
                   credential belongs to the deployment, not to any one Infoblox
@@ -890,18 +900,18 @@ export default function TenantManager({ onClose, onOpenHelp, onOpenSetup, initia
             </section>
 
             <section className={section === 'pages' ? '' : 'hidden'} aria-label="Pages">
-            <h3 className="text-copy font-semibold mb-3">Pages</h3>
+            <SectionTitle says="Choose which parts of Bloxsmith the menu shows.">Pages</SectionTitle>
               <GroupSwitches />
             </section>
 
             <section className={section === 'purpose' ? '' : 'hidden'} aria-label="What it's for">
-            <h3 className="text-copy font-semibold mb-3">What it&apos;s for</h3>
+            <SectionTitle says="Say whether you are working on your network or practising.">What it&apos;s for</SectionTitle>
               {/* The same question as Finish setting up; here demo data can also be removed. */}
               <PurposeChoice idPrefix="tm" removable headingLevel={4} />
             </section>
 
             <section className={section === 'appearance' ? '' : 'hidden'} aria-label="Appearance">
-            <h3 className="text-copy font-semibold mb-3">Appearance</h3>
+            <SectionTitle says="Choose the colours and the spacing.">Appearance</SectionTitle>
               {/* Theme and spacing live only here: the top bar no longer carries
                   them. ONE link to the "What these controls do" dialog, where
                   explanation paragraphs under each switch used to be — a settings
@@ -932,7 +942,7 @@ export default function TenantManager({ onClose, onOpenHelp, onOpenSetup, initia
             </section>
 
             <section className={section === 'updates' ? '' : 'hidden'} aria-label="Updates">
-            <h3 className="text-copy font-semibold mb-3">Updates</h3>
+            <SectionTitle says="See which version is running and when it updates.">Updates</SectionTitle>
               {/* Same shape as Appearance above — section label, then controls.
                   The running version lives HERE and nowhere else in this sheet:
                   it used to sit alone in the footer, and printing it twice inside
@@ -946,7 +956,7 @@ export default function TenantManager({ onClose, onOpenHelp, onOpenSetup, initia
             </section>
 
             <section className={section === 'security' ? '' : 'hidden'} aria-label="Security">
-            <h3 className="text-copy font-semibold mb-3">Security</h3>
+            <SectionTitle says="Enter the token for admin actions, or lock your saved keys.">Security</SectionTitle>
               <label htmlFor="tm-dash-token" className="block text-copy font-medium mb-2">Dashboard token</label>
               <TextInput
                 id="tm-dash-token"

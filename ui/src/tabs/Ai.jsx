@@ -142,8 +142,8 @@ const SEE = {
   get_subnets: ['See the networks', '#network'],
   get_overlapping_ranges: ['See the overlaps', '#network?focus=overlaps'],
   get_dns: ['See the DNS zones', '#dns'],
-  get_audit_logs: ['See the audit log', '#audit'],
-  asset_insights: ['See the assets', '#assets'],
+  get_audit_logs: ['See Activity', '#audit'],
+  asset_insights: ['See the devices', '#assets'],
 }
 
 function Lookups({ trace }) {
@@ -584,7 +584,7 @@ function ChatCard({ panelId }) {
         // on outcome. Only ever set from a real "budget" object; never inferred.
         if (j && j.budget) setBudget(j.budget)
         if (r.status === 503 || (j && j.locked)) {
-          append(account, { role: 'assistant', error: 'Vault locked — unlock to query.' })
+          append(account, { role: 'assistant', error: 'Your saved keys are locked. Unlock Bloxsmith, then ask again.' })
           return
         }
         if (j && j.account_changed === true) {
@@ -626,7 +626,7 @@ function ChatCard({ panelId }) {
         }
         append(account, {
           role: 'assistant',
-          text: j && typeof j.answer === 'string' ? j.answer : 'Query returned an unexpected response.',
+          text: j && typeof j.answer === 'string' ? j.answer : 'The answer could not be read. Ask again.',
           suggestions: j && Array.isArray(j.suggestions) ? j.suggestions : [],
           trace: j && Array.isArray(j.trace) ? j.trace : null,
           question: q,
@@ -637,7 +637,7 @@ function ChatCard({ panelId }) {
       })
       .catch(() => {
         if (ctl.signal.aborted) return
-        append(account, { role: 'assistant', error: 'Query failed — server unreachable', question: q })
+        append(account, { role: 'assistant', error: 'Bloxsmith could not be reached, so there is no answer. Ask again in a moment.', question: q })
       })
       .finally(() => {
         // Answered: the box empties, unless the next question is being typed.
@@ -742,6 +742,7 @@ function ChatCard({ panelId }) {
       <div className="min-w-0 flex-1 flex rounded-control border border-field-border bg-field px-3 has-[textarea:focus-visible]:ring-2 has-[textarea:focus-visible]:ring-accent">
         <textarea
           ref={inRef}
+          id="ai-question"
           rows={1}
           className="min-w-0 flex-1 resize-none bg-transparent text-field-txt text-copy py-2 outline-none max-h-40"
           aria-label="Ask a question or describe a job"
@@ -773,15 +774,16 @@ function ChatCard({ panelId }) {
   return (
     <Card panelId={panelId} title="Ask AI" span={6}>
       {/* With a chat open, fills the window below the page title, so a long answer shows more of itself. */}
-      <div ref={chatBox} onKeyDownCapture={noHeldEnter} style={items.length ? undefined : { height: 'auto' }} className={`ai-chat mx-auto w-full max-w-[760px] flex flex-col ${items.length ? '' : 'pt-6 pb-3'}`}>
-        <p className="text-center text-figure font-semibold text-txt mb-5">What do you want to know or do?</p>
+      <div ref={chatBox} onKeyDownCapture={noHeldEnter} style={items.length ? undefined : { height: 'auto' }} className={`ai-chat w-full flex flex-col ${items.length ? '' : 'pb-3'}`}>
+        <h3 className="text-[length:var(--text-title)] font-semibold tracking-tight text-txt">What do you want to know or do?</h3>
+        <label htmlFor="ai-question" className="mt-3 mb-1.5 text-copy font-medium text-txt">Ask a question or describe a job</label>
         {composer}
         {/* Always here, so a screen reader hears it change. */}
-        <div role="status" className="text-copy text-muted text-center">
+        <div role="status" className="text-copy text-muted">
           {busy ? <Working /> : stopped ? <p className="py-1 mt-1">Stopped.</p> : null}
         </div>
         {egress.loaded && egress.hasKey === false && (
-          <p data-no-ai-key="" className="text-note text-muted mt-2 text-center">
+          <p data-no-ai-key="" className="text-copy text-muted mt-2">
             Typing your own ask, and the questions under Ask about your network, need an AI key. Add one in Settings, Integrations, AI provider. The Do a job examples work without one.
           </p>
         )}
@@ -789,7 +791,7 @@ function ChatCard({ panelId }) {
         {/* The examples stay under the box once a chat starts (mockup C 1); the conversation follows below them. */}
         <>
             <div role="group" aria-labelledby="ask-jobs">
-              <p id="ask-jobs" className="mt-4 font-semibold text-txt text-copy">Do a job</p>
+              <h4 id="ask-jobs" className="mt-5 font-semibold text-txt text-copy">Do a job</h4>
               <div className={EXAMPLE_GRID}>
                 {jobs.map((ex) => (
                   <button key={ex.ask} type="button" data-job-example={ex.job} onClick={() => showJob(ex)}
@@ -800,7 +802,7 @@ function ChatCard({ panelId }) {
               </div>
             </div>
             <div role="group" aria-labelledby="ask-questions">
-              <p id="ask-questions" className="mt-4 font-semibold text-txt text-copy">Ask about your network</p>
+              <h4 id="ask-questions" className="mt-5 font-semibold text-txt text-copy">Ask about your network</h4>
               <div className={EXAMPLE_GRID}>
                 {QUESTIONS.map((sg) => (
                   <button key={sg} type="button" onClick={() => ask(sg)}
@@ -898,7 +900,7 @@ function EgressNotice({ egress, accepted, onAccept }) {
   const { host, loaded } = egress
   if (accepted && !open) {
     return (
-      <p className="text-note text-muted mt-3 text-center">
+      <p className="text-copy text-muted mt-3">
         Questions send details from this account to {host ? aiCompany(host) : 'your AI provider'}.{' '}
         <button type="button" className="underline underline-offset-2" onClick={() => setOpen(true)}>Details</button>
       </p>
@@ -910,7 +912,7 @@ function EgressNotice({ egress, accepted, onAccept }) {
       ? `Asking a question sends live details from this account, such as hostnames, IP addresses, DNS names and audit entries, to ${AI_COMPANY[host] ? `${AI_COMPANY[host]} (${host})` : aiCompany(host)}. Nothing is sent until you ask.`
       : 'Asking a question sends live details from this account to your AI provider. Its address could not be read, so asking is off until it can be. Reload the page to try again.'
   return (
-    <div role="note" className="mt-3 text-note text-left rounded-control border px-3 py-2.5" style={{ borderColor: 'var(--color-warn)', color: 'var(--color-warn)' }}>
+    <div role="note" className="mt-3 text-copy text-left rounded-control border px-3 py-2.5" style={{ borderColor: 'var(--color-warn)', color: 'var(--color-warn)' }}>
       {text}
       <div className="mt-2 flex justify-end">
         {accepted ? (

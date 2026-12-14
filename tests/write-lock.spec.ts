@@ -15,7 +15,7 @@ test.describe('per-tenant write lock', () => {
     await page.getByRole('button', { name: 'Settings', exact: true }).click();
     await page.getByRole('dialog', { name: 'Settings', exact: true }).getByRole('button', { name: 'Write access', exact: true }).click();
 
-    const section = page.getByText('Changing this tenant');
+    const section = page.getByText('Changing this account');
     await expect(section).toBeVisible();
 
     // WAIT FOR THE READ TO FINISH FIRST.
@@ -38,7 +38,7 @@ test.describe('per-tenant write lock', () => {
     // verdict we never reached.
     const readOnly = page.getByText('● Read-only');
     const allowed = page.getByText('● Changes allowed');
-    const unknown = page.getByText(/Cannot tell which tenant|Write permission unknown/);
+    const unknown = page.getByText(/Cannot tell which account|Write permission unknown/);
 
     const states = await Promise.all([readOnly.count(), allowed.count(), unknown.count()]);
     expect(
@@ -50,18 +50,18 @@ test.describe('per-tenant write lock', () => {
     // state that must be showing. If a future run legitimately has permission
     // granted, that is a real difference worth failing on rather than skipping.
     await expect(readOnly).toBeVisible();
-    await expect(page.getByText(/Provisioning, teardown and record edits are refused/)).toBeVisible();
-    await expect(page.getByRole('button', { name: /Allow changes to this tenant/ })).toBeVisible();
+    await expect(page.getByText(/Jobs that build, edit or remove items are refused/)).toBeVisible();
+    await expect(page.getByRole('button', { name: /Allow changes to this account/ })).toBeVisible();
   });
 
   test('granting is behind an explicit confirmation that names the risk', async ({ page }) => {
     await page.goto('/#overview');
     await page.getByRole('button', { name: 'Settings', exact: true }).click();
     await page.getByRole('dialog', { name: 'Settings', exact: true }).getByRole('button', { name: 'Write access', exact: true }).click();
-    await page.getByRole('button', { name: /Allow changes to this tenant/ }).click();
+    await page.getByRole('button', { name: /Allow changes to this account/ }).click();
 
     // The confirmation has to say what it actually enables, in those words.
-    await expect(page.getByText(/teardown delete real DNS zones, subnets and address blocks/)).toBeVisible();
+    await expect(page.getByText(/lets Bloxsmith delete real DNS zones, networks and address blocks/)).toBeVisible();
     const confirm = page.getByRole('button', { name: 'Yes, allow changes' });
     await expect(confirm).toBeVisible();
 

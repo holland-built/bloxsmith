@@ -71,29 +71,29 @@ function Blocks({ blocks }) {
         // the panel to a single h2 and stops the document outline growing a
         // second top-level heading beside the page's own.
         const cls = b.level <= 2
-          ? 'text-copy font-semibold text-field-txt mt-4 mb-1.5 first:mt-0'
-          : 'text-note font-semibold text-field-txt mt-3 mb-1'
+          ? 'text-[length:var(--text-title)] font-semibold text-field-txt mt-5 mb-1.5 first:mt-0'
+          : 'text-copy font-semibold text-field-txt mt-4 mb-1'
         const Tag = b.level <= 2 ? 'h3' : 'h4'
         return <Tag key={i} className={cls}>{b.text}</Tag>
       }
       case 'para':
-        return <p key={i} className="text-note leading-relaxed text-muted mb-2"><Inline text={b.text} /></p>
+        return <p key={i} className="text-copy leading-relaxed text-muted mb-2"><Inline text={b.text} /></p>
       case 'ul':
         return (
           <ul key={i} className="list-disc pl-4 mb-2">
-            {b.items.map((it, n) => <li key={n} className="text-note leading-relaxed text-muted mb-0.5"><Inline text={it} /></li>)}
+            {b.items.map((it, n) => <li key={n} className="text-copy leading-relaxed text-muted mb-1"><Inline text={it} /></li>)}
           </ul>
         )
       case 'ol':
         return (
           <ol key={i} className="list-decimal pl-4 mb-2">
-            {b.items.map((it, n) => <li key={n} className="text-note leading-relaxed text-muted mb-0.5"><Inline text={it} /></li>)}
+            {b.items.map((it, n) => <li key={n} className="text-copy leading-relaxed text-muted mb-1"><Inline text={it} /></li>)}
           </ol>
         )
       case 'table':
         return (
           <div key={i} className="overflow-x-auto mb-2">
-            <table className="w-full border-collapse text-note">
+            <table className="w-full border-collapse text-copy">
               <thead>
                 <tr>
                   {b.head.map((h, n) => (
@@ -115,7 +115,7 @@ function Blocks({ blocks }) {
         )
       case 'quote':
         return (
-          <blockquote key={i} className="border-l border-card-border pl-2.5 my-2 text-note leading-relaxed text-dim">
+          <blockquote key={i} className="border-l border-card-border pl-2.5 my-2 text-copy leading-relaxed text-dim">
             <Inline text={b.text} />
           </blockquote>
         )
@@ -166,27 +166,27 @@ export default function DocsPanel({ anchor = '', document = 'tabs', onClose }) {
   return (
     <Drawer appearance="docs" panelRef={panelRef} onClose={onClose} aria-label={title ? `Help: ${title}` : 'Help'} aria-labelledby="docs-title">
         <div className="flex items-center mb-3">
-          <h2 id="docs-title" className="text-copy font-semibold">{title ? `Help: ${title}` : 'Help'}</h2>
+          <h2 id="docs-title" className="text-[length:var(--text-title)] font-semibold leading-snug">{title ? `Help: ${title}` : 'Help'}</h2>
           <span className="flex-1" />
           <button className="text-muted text-copy" onClick={onClose} aria-label="Close">✕</button>
         </div>
 
         {failed ? (
           // Says what is still available rather than only what broke.
-          <p className="text-note leading-relaxed text-muted">
-            The documentation could not be loaded.{' '}
+          <p className="text-copy leading-relaxed text-muted">
+            Help could not be loaded.{' '}
             <a href={docsRepoUrl} target="_blank" rel="noreferrer" className="text-link underline underline-offset-2">
               Read it on GitHub
             </a>
             .
           </p>
         ) : !doc ? (
-          <p className="text-note text-dim">Loading…</p>
+          <p role="status" className="text-copy text-dim">Loading Help…</p>
         ) : (
           <>
             {showingWholeDoc && (
-              <p className="text-note leading-relaxed text-dim mb-3">
-                This page has no section of its own yet, so the whole document is below.
+              <p className="text-copy leading-relaxed text-dim mb-3">
+                This page has no section of its own yet, so all of Help is below.
               </p>
             )}
             {/* The section heading is the panel's title above, so it is not
@@ -198,7 +198,7 @@ export default function DocsPanel({ anchor = '', document = 'tabs', onClose }) {
             }}>
               <Blocks blocks={heading?.type === 'heading' ? blocks.slice(1) : blocks} />
             </NavigateHelp.Provider>
-            <p className="mt-4 pt-3 border-t border-card-border text-note">
+            <p className="mt-4 pt-3 border-t border-card-border text-copy">
               <a href={docsRepoUrl} target="_blank" rel="noreferrer" className="text-link underline underline-offset-2">
                 Read on GitHub
               </a>

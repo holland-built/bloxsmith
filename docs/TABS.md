@@ -765,11 +765,13 @@ What it can change: Read only. The results do not prove a name is blocked.
 
 ### How do I check risky names?
 
-1. Read the result beside each name.
-2. Open a name to see the records and settings that use it.
+1. Read the risk and the result beside each name.
+2. Pick a name to see the records and settings that use it.
 3. Press Check again for fresh results.
 
-Found means a record or setting uses the name. Not found means it was checked and no use was found. Could not check means a read failed. A block rule alone does not prove a lookup is blocked. DHCP checks may take a minute on a large account.
+Only names found is on to begin with, so names nothing uses are hidden. Untick it to see them all. Search names looks in every name.
+
+Found means a record or setting uses the name. Not found means it was checked and no use was found. Could not check means a read failed. Not checked by this screen means Bloxsmith does not look for it. A block rule alone does not prove a lookup is blocked. DHCP checks may take a minute on a large account.
 
 <a id="demo-sandbox"></a>
 

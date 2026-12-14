@@ -102,7 +102,7 @@ test('each section holds what it should, and nothing from the others', async ({ 
   await expect(sheet.getByRole('heading', { name: 'What is this Bloxsmith for?' })).toBeVisible();
   await expect(sheet.getByRole('radio', { name: 'My real network' })).toBeChecked();
   await go('Write access');
-  await expect(sheet.getByText('Changing this tenant')).toBeVisible();
+  await expect(sheet.getByText('Changing this account')).toBeVisible();
   await go('Integrations');
   await expect(sheet.getByLabel('Axur API key')).toBeVisible();
   await go('Appearance');
@@ -184,7 +184,7 @@ test('what you typed is still there after you look at another section', async ({
   await sheet.getByLabel('Axur API key').fill('axur-half');
   // An unconfirmed grant.
   await go('Write access');
-  await sheet.getByRole('button', { name: /Allow changes to this tenant/ }).click();
+  await sheet.getByRole('button', { name: /Allow changes to this account/ }).click();
 
   await go('Updates');
   await go('Connections');

@@ -26,7 +26,7 @@ function PrintReport({ report, demo, result }) {
     <p>{demo ? 'Sample data' : 'Universal DDI'} · Checked {report?.checked_at || 'Could not check'}</p>
     <dl>{TILES.map(([key, title]) => <div key={key}><dt>{title}</dt><dd>{tileText(key, report, demo)}</dd></div>)}</dl>
     <section><h2>Found</h2><p>{summary.found.length} names checked.</p>
-      <ul>{summary.found.slice(0, 6).map((row, i) => <li key={i}>{row.name} ({row.view || row.zone || 'No view given'}): {row.holder || 'No holder reported'}; {row.stateText}.</li>)}</ul>
+      <ul>{summary.found.slice(0, 6).map((row, i) => <li key={i}>{row.name} ({row.view || row.zone || 'No DNS view given'}): {row.holder || 'No holder reported'}; {row.stateText}.</li>)}</ul>
       {summary.found.length > 6 && <p>{summary.found.length - 6} more names in Download list.</p>}
     </section>
     <section><h2>Changed</h2><p>{summary.changed.text}</p>
