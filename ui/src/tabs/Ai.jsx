@@ -53,7 +53,7 @@ function JobReply({ job }) {
         {cleared > 0 && <p role="status" className="text-warn mb-2">The Infoblox account changed, so this form was cleared. Fill it in again, or ask again.</p>}
         <ReadOnlyNote ro={ro} what="Preview works, because it changes nothing. Build, Apply, Delete and Remove are off." />
         <Suspense fallback={<p role="status" className="text-muted">Loading…</p>}>
-          <Form key={cleared} start={cleared ? {} : job.answers || {}} ro={ro.readOnly} onBuilt={() => {}} />
+          <Form key={cleared} start={cleared ? {} : job.answers || {}} ro={ro.off} onBuilt={() => {}} />
         </Suspense>
       </div>
     </div>

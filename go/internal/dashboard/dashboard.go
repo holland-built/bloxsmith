@@ -766,6 +766,12 @@ func (s *Service) buildAggregate(ss sliceSet) map[string]any {
 		}
 	}
 	result["_meta"] = meta
+	// The zone read asks for no extra row, so a full page says only that there
+	// may be more. Like `truncated` on the lists read with onePast, it is said
+	// only then; the screen must not call such a list the whole one.
+	if ss.has("zones") && len(zonesD) >= authZoneListLimit {
+		result["_cut"] = map[string]any{"zones": authZoneListLimit}
+	}
 
 	if !ss.all() {
 		log.Printf("  /api/data narrowed to [%s]: %v", ss.key(), meta)
@@ -857,6 +863,9 @@ func projectFull(full map[string]any, ss sliceSet) map[string]any {
 		meta[name] = st
 	}
 	out["_meta"] = meta
+	if cut, ok := full["_cut"]; ok && ss["zones"] {
+		out["_cut"] = cut
+	}
 	return out
 }
 

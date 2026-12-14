@@ -15,6 +15,7 @@ import { useWriteFlow } from '../lib/writeFlow.js'
 import { allocateLines } from '../lib/writeLines.js'
 import { cleanAnswers, plainJobError, readDraft, saveDraft } from '../lib/wizardState.js'
 import { writeAfter } from '../lib/via.js'
+import { pickedZone, zoneOptions as optionsOf } from '../lib/zoneOptions.js'
 import { FetchError, FieldError, FIELD_CLS, FOCUS_RING } from '../components/ui.jsx'
 import FilterSelect from '../components/FilterSelect.jsx'
 import PickCards, { CARDS_MAX } from '../components/PickCards.jsx'
@@ -160,7 +161,7 @@ export function ReserveForm({ start, account, ro, tenant, onBuilt, onRestart, se
   // Step 1 only needs a network to take one address from; step 2 says when
   // there is no room for more, so typing a number never jumps back a step.
   const anyNet = settled ? networkWithRoom(subnets || [], '', 1) : undefined
-  const zone = zones.find((z) => z.id === a.dnsZone)
+  const zone = pickedZone(zonesApi.data, a.dnsZone)
   const fqdn = String(zone?.fqdn || zone?.name || '').replace(/\.$/, '')
   const name = a.name.trim()
   const dnsName = a.dnsOn && single && name && zone ? `${name}.${fqdn}` : ''
@@ -238,7 +239,7 @@ export function ReserveForm({ start, account, ro, tenant, onBuilt, onRestart, se
     {free != null && count > free && <p className="text-warn">Only {free.toLocaleString()} {free === 1 ? 'was' : 'were'} free when Infoblox last counted. Preview checks again.</p>}
   </>
 
-  const zoneOptions = zones.filter((z) => !/(^|\.)(in-addr|ip6)\.arpa\.?$/i.test(z.fqdn || z.name || '')).map((z) => ({ value: z.id, label: z.fqdn || z.name || z.id }))
+  const zoneOptions = optionsOf(zonesApi.data, false)
   const deviceStep = <>
     <p>{forDevice && single ? 'This address is for one device, so its MAC address is needed.' : 'Optional. Leave it empty to just take the address.'}</p>
     <p className="ip-sum"><span>{single ? '1 address' : `${count} addresses`} from {cidrText(subnet)}</span>

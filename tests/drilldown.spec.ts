@@ -106,5 +106,5 @@ test('Daily zones-with-issues KPI drills to DNS issues-only view', async ({ page
   await page.goto('/#daily');
   await page.locator('[data-daily-tile="zones"]').getByRole('link', { name: 'DNS zones', exact: true }).click();
   await expect(page).toHaveURL(/#dns\?issues=1/);
-  await expect(page.getByText(/issues only/)).toBeVisible();
+  await expect(page.getByText(/^Showing \d+ zones? with /)).toBeVisible();
 });

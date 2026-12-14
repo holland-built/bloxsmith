@@ -18,6 +18,8 @@ import './Audit.css'
 import { formatDay, formatTime } from '../lib/dates.js'
 import { PageTitle } from '../components/kit.jsx'
 import UpdatedPill from './UpdatedPill.jsx'
+import { PanelFold, PanelFolds } from '../components/PanelFold.jsx'
+import { useView } from '../lib/view.js'
 import Select from '../components/ax/Select.jsx'
 
 // A refusal and an error are the two event kinds an operator scans for, so they
@@ -137,6 +139,12 @@ export default function Audit() {
     }
   }
   const more = { canLoadOlder, loadOlder, loadingOlder, olderError }
+  const advanced = useView() === 'advanced'
+  // Kept here, so switching between Novice and Advanced keeps the search and
+  // asks for nothing.
+  const portal = usePortalAudit()
+  const summary = <ActivitySummary key="audit-activity-summary" panelId="audit-activity-summary" raw={raw} entries={entries} chain={chain} />
+  const portalAudit = <CspAuditTable key="audit-csp-portal" panelId="audit-csp-portal" portal={portal} />
 
   return (
     <div data-layout="record" className="w-full px-6 py-5">
@@ -152,11 +160,17 @@ export default function Audit() {
           returns: CardGrid reads panelId off its OWN direct children to apply a
           saved order, and a wrapper that keeps the id inside is invisible to
           that read. Each wrapper forwards it to its Card unchanged. */}
-      <CardGrid layoutKey="audit">
-        <AuditTable panelId="audit-log" raw={raw} entries={entries} chain={chain} more={more} />
-        <ActivitySummary panelId="audit-activity-summary" raw={raw} entries={entries} chain={chain} />
-        <CspAuditTable panelId="audit-csp-portal" />
+      <CardGrid layoutKey="audit" plain={!advanced}>
+        <AuditTable key="audit-log" panelId="audit-log" raw={raw} entries={entries} chain={chain} more={more} />
+        {advanced && summary}
+        {advanced && portalAudit}
       </CardGrid>
+      {!advanced && (
+        <PanelFolds>
+          <PanelFold name="Activity summary">{summary}</PanelFold>
+          <PanelFold name="Infoblox Portal audit" note={portalNote(portal)}>{portalAudit}</PanelFold>
+        </PanelFolds>
+      )}
     </div>
   )
 }
@@ -683,8 +697,11 @@ function AuditTable({ raw, entries, chain, panelId, more }) {
 
 // ---------- CSP portal audit ----------
 
-function CspAuditTable({ panelId }) {
-  const { COLORS } = useChartTheme()
+// Said on the closed name in Novice.
+const portalNote = ({ loading, error, result }) => (loading ? null
+  : result?.permission_denied ? 'No permission' : error || result?.status === 'error' ? "Couldn't be read" : null)
+
+function usePortalAudit() {
   const [q, setQ] = useState('')
   const [result, setResult] = useState(null)
   const [resultQuery, setResultQuery] = useState(null)
@@ -697,9 +714,12 @@ function CspAuditTable({ panelId }) {
   // "nothing here yet" (mount-time load, no query typed) from "your search
   // matched nothing" (the user typed a filter that matched zero rows).
   const [lastQuery, setLastQuery] = useState('')
+  const asked = useRef(0) // the newest search; an older answer is dropped
 
   function runSearch(query) {
     const searched = query ?? q
+    const mine = ++asked.current
+    const newest = (fn) => (v) => { if (mine === asked.current) fn(v) }
     setLoading(true)
     setError(null)
     setLastQuery(searched)
@@ -707,9 +727,9 @@ function CspAuditTable({ panelId }) {
     if (searched) params.set('q', searched)
     fetch(`/api/csp-audit?${params.toString()}`, { cache: 'no-store' })
       .then((r) => (r.ok ? r.json() : Promise.reject(Object.assign(new Error(failureText(r.status, 'search the portal audit log', { retryShown: true })), { status: r.status }))))
-      .then((j) => { setResultQuery(searched); setResult(j) })
-      .catch((e) => setError(e))
-      .finally(() => setLoading(false))
+      .then(newest((j) => { setResultQuery(searched); setResult(j) }))
+      .catch(newest(setError))
+      .finally(newest(() => setLoading(false)))
   }
 
   // Every other panel in this tab auto-loads; this one used to sit on a
@@ -721,6 +741,13 @@ function CspAuditTable({ panelId }) {
     runSearch('')
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
+
+  return { q, setQ, result, resultQuery, loading, error, lastQuery, runSearch }
+}
+
+function CspAuditTable({ panelId, portal }) {
+  const { COLORS } = useChartTheme()
+  const { q, setQ, result, resultQuery, loading, error, lastQuery, runSearch } = portal
 
   // Newest first, like the Audit log above it (GUI audit R2-C11). A row with
   // no readable time keeps its place at the end.

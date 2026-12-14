@@ -590,6 +590,11 @@ export const IP_HISTORY = {
     { cqid: 'cq/scanner', name: 'scanner-12', ip: '10.1.2.77', resource_type: 'Handheld', from_time: '2025-11-01T12:00:00Z', to_time: '2025-11-01T12:00:00Z', last_discovered: '2025-11-01T12:00:00Z' },
   ],
 };
+// One device's own details (go/internal/dashboard/assets.go assembleAssetDetail).
+export const ASSET_DETAIL = {
+  availability: 'ok',
+  detail: { cqid: 'cq/baseline-1', os: 'Linux', ip_addresses: '10.1.2.3', mac_addresses: '00:00:5e:00:53:01', model: 'Baseline Printer 400', location: 'Baseline office' },
+};
 export const LICENCE_USE = {
   availability: 'ok', purchased: null, as_of: '2026-01-01T11:00:00Z', as_of_source: 'Management last_updated',
   pools: [
@@ -899,7 +904,11 @@ export const HEALTH_REPORT = {
 
 const PER_PAGE: Record<string, Handler[]> = {
   'health-report': [{ method: 'GET', path: '/api/health-report', body: HEALTH_REPORT, required: true }],
-  changes: [{ method: 'GET', path: '/api/csp-audit', body: CSP_AUDIT, required: true }],
+  changes: [
+    { method: 'GET', path: '/api/csp-audit', body: CSP_AUDIT, required: true },
+    // Bloxsmith's own record on this computer, for the latest job (step 20).
+    { method: 'GET', path: '/api/desk/runs', body: { tenant: '', runs: [] }, required: true },
+  ],
   drift: [
     { method: 'GET', path: '/api/ipam/spaces', body: SPACES, required: true },
     { method: 'GET', path: '/api/templates', body: TEMPLATES, required: true },
@@ -1008,6 +1017,7 @@ const PER_PAGE: Record<string, Handler[]> = {
   ],
   assets: [
     { method: 'GET', path: '/api/csp/ip-history', body: IP_HISTORY },
+    { method: 'GET', path: '/api/csp/asset-detail', body: ASSET_DETAIL },
     { method: 'GET', path: '/api/csp/asset-filters', body: ASSET_FILTERS, required: true },
     { method: 'GET', path: '/api/csp/assets', body: ASSETS, required: true },
     { method: 'GET', path: '/api/csp/asset-coverage', body: ASSET_COVERAGE, required: true },
@@ -1060,6 +1070,8 @@ const PER_PAGE: Record<string, Handler[]> = {
     { method: 'GET', path: '/api/item/site', body: ITEM_SITE },
     { method: 'GET', path: '/api/search/ipam', body: SEARCH_IPAM },
     { method: 'GET', path: '/api/search/subnet', body: SEARCH_SUBNET },
+    { method: 'GET', path: '/api/csp/ip-history', body: IP_HISTORY },
+    { method: 'GET', path: '/api/csp/asset-detail', body: ASSET_DETAIL },
     {
       method: 'GET',
       path: '/api/kentik/traffic',

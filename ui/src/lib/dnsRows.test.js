@@ -1,0 +1,104 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { failureRows, failureShare, recordsHref, restLine, sharedZones, zoneCounts, zoneRows } from './dnsRows.js'
+import { countLine, matchingRows } from './evidenceRows.js'
+
+// What the DNS page's two lists and the Zone problems panel say (step 17).
+
+const z = (id, fqdn, more = {}) => ({ id, fqdn, view: 'inside', records: 0, ttl: 3600, neg_ttl: 900, issues: [], anomaly: false, ...more })
+const never = (id, fqdn) => z(id, fqdn, { ttl: null, neg_ttl: null, issues: null, anomaly: null })
+const order = (zones, sort) => matchingRows(zoneRows(zones), { sort }).map((r) => r.title)
+
+test('zone counts: reverse, unusual and not checked are counted apart, and a kind once per zone', () => {
+  const c = zoneCounts([
+    z('1', 'a.example.'), never('2', 'b.example.'), z('3', '1.10.in-addr.arpa.'), z('4', '8.b.d.ip6.arpa'),
+    z('5', 'c.example.', { issues: ['TTL Too Low', 'TTL Too Low', 'High Neg-TTL'], anomaly: true }), z('6', 'd.example.', { issues: ['High Neg-TTL'], anomaly: true }),
+  ])
+  assert.deepEqual(c.kinds, [['High Neg-TTL', 2], ['TTL Too Low', 1]])
+  assert.deepEqual([c.forward, c.reverse, c.anomalies, c.unchecked], [4, 2, 2, 1])
+})
+
+test('zone counts: a zone that was not checked is never called fine', () => {
+  assert.equal(zoneCounts([z('1', 'a.')]).nothing, 'None found')
+  assert.equal(zoneCounts([z('1', 'a.'), never('2', 'b.')]).nothing, 'None found in the 1 zone checked')
+  assert.equal(zoneCounts([never('2', 'b.')]).nothing, 'None checked')
+  assert.equal(zoneCounts([]).nothing, 'No zones')
+})
+
+test('zone rows: issues first, then unusual, then not checked, then fine, A to Z within', () => {
+  const zones = [z('1', 'b-fine.'), z('2', 'a-fine.'), never('3', 'never.'), z('4', 'odd.', { anomaly: true }), z('5', 'one.', { issues: ['TTL Too Low'] }), z('6', 'two.', { issues: ['TTL Too Low', 'High Neg-TTL'] })]
+  assert.deepEqual(order(zones, { key: 'issues', dir: 'desc' }), ['two.', 'one.', 'odd.', 'never.', 'a-fine.', 'b-fine.'])
+  const [, , never3] = zoneRows(zones).sort((a, b) => a.raw.id - b.raw.id)
+  assert.equal(never3.note, 'Not checked · no cache time published')
+  assert.equal(never3.status.word, 'Not checked')
+  assert.equal(zoneRows([z('1', 'a.')])[0].note, 'No issues · 1 hour')
+})
+
+test('zone rows: a cache time nobody published sorts last both ways, never as 0', () => {
+  const zones = [z('1', 'short.', { ttl: 30 }), never('2', 'none.'), z('3', 'long.', { ttl: 86400 })]
+  assert.deepEqual(order(zones, { key: 'ttl', dir: 'asc' }), ['short.', 'long.', 'none.'])
+  assert.deepEqual(order(zones, { key: 'ttl', dir: 'desc' }), ['long.', 'short.', 'none.'])
+})
+
+test('zone rows: one name in two views is two rows, each saying its view and keeping its own id', () => {
+  const zones = [z('in', 'lab.example.'), z('out', 'lab.example.', { view: 'outside' }), z('solo', 'solo.example.')]
+  const rows = zoneRows(zones)
+  assert.deepEqual(rows.map((r) => [r.id, r.title, r.where]), [['in', 'lab.example.', 'inside'], ['out', 'lab.example.', 'outside'], ['solo', 'solo.example.', 'inside']])
+  assert.deepEqual([...sharedZones(zones)], ['in', 'out'])
+  assert.equal(recordsHref(zones[1]), '#automate?job=records&zone=lab.example&view=outside&zone_id=out')
+  // With one view in the account there is nothing to tell apart.
+  assert.equal(zoneRows([z('1', 'a.')])[0].where, null)
+  // Two zones with no id still make two rows.
+  assert.equal(new Set(zoneRows([z('', 'a.'), z('', 'a.')]).map((r) => r.id)).size, 2)
+})
+
+test('zone rows: the zone read sends 0 records for every zone, so no count is shown until one has one', () => {
+  assert.equal(zoneRows([z('1', 'a.')])[0].number, null)
+  assert.deepEqual(zoneRows([z('1', 'a.', { records: 12 }), z('2', 'b.')]).map((r) => r.number), ['12 records', '0 records'])
+})
+
+test('zone rows: the not signed list says so, and nothing about a cache time nobody read', () => {
+  assert.equal(zoneRows([{ id: '1', fqdn: 'a.com.', dnssec_status: 'UNSIGNED' }], { notSigned: true })[0].note, 'Not signed')
+})
+
+test('a share is only given when the count can be part of the total', () => {
+  assert.equal(failureShare(900, 1290), '70% of all failures')
+  assert.equal(failureShare(1, 1290), 'Under 1% of all failures')
+  for (const [count, total] of [[5, 4], [null, 10], [5, null], [0, 0], [-1, 5]]) assert.equal(failureShare(count, total), null, `${count} of ${total}`)
+})
+
+test('failed names: a count nobody could tell sorts last, and a repeated name is two rows', () => {
+  const names = [{ name: 'a.', count: null, text: "couldn't tell" }, { name: 'b.', count: 5, text: '5' }, { name: 'b.', count: 9, text: '9' }]
+  const rows = failureRows(names, 20)
+  assert.equal(new Set(rows.map((r) => r.id)).size, 3)
+  assert.deepEqual(matchingRows(rows, { sort: { key: 'count', dir: 'desc' } }).map((r) => r.number), ['9', '5', "couldn't tell"])
+  assert.deepEqual(failureRows(null, 20), [])
+})
+
+test('the list says how many failures its names leave out, and nothing when that is not known', () => {
+  const names = [{ count: 900 }, { count: 250 }]
+  assert.match(restLine(names, 1290), /^These 2 names had 1,150 of the 1,290 failures\./)
+  assert.equal(restLine(names, 1150), null)
+  assert.match(restLine(names, 100), /more than the total/)
+  assert.equal(restLine(names, null), null)
+  assert.equal(restLine([{ count: null }], 5), null)
+  assert.equal(restLine(null, 5), null)
+})
+
+test('only a list of 10 names says that it holds the 10 that failed most', () => {
+  const ten = Array.from({ length: 10 }, () => ({ count: 10 }))
+  assert.match(restLine(ten, 1290), /Only the 10 names that failed most are listed\.$/)
+  assert.equal(restLine([{ count: 900 }, { count: 250 }], 1290), 'These 2 names had 1,150 of the 1,290 failures. Infoblox listed no other names.')
+})
+
+test('zones cut at the limit: no problem found is never said of the whole list', () => {
+  const clean = [{ fqdn: 'a.', issues: [] }, { fqdn: 'b.', issues: [] }]
+  assert.equal(zoneCounts(clean).nothing, 'None found')
+  assert.equal(zoneCounts(clean, 5000).nothing, 'None found in the first 5,000 zones')
+  assert.equal(zoneCounts([...clean, { fqdn: 'c.', issues: null }], 5000).nothing, 'None found in the 2 zones checked')
+})
+
+test('a count that may not be the whole list says so', () => {
+  assert.equal(countLine({ shown: 25, matching: 5000, loaded: 5000, more: 'maybe' }), '25 of 5,000 loaded, may be more')
+  assert.equal(countLine({ shown: 2, matching: 2, loaded: 5000, more: 'maybe' }), '2 of 2 that match, may be more')
+})

@@ -19,6 +19,8 @@ test('a free IPv4 address is placed in the subnet that holds it', async ({ page 
   await page.route('**/api/csp/assets?*', (r) => r.fulfill(json(none)));
   await page.route('**/api/search/dns?*', (r) => r.fulfill(json(none)));
   await page.route('**/api/search/ipam?*', (r) => r.fulfill(json(none)));
+  // An address is called free only when its history says nobody is on it.
+  await page.route('**/api/csp/ip-history?*', (r) => r.fulfill(json(none)));
   await page.route('**/api/dossier?*', (r) => r.fulfill(json({ query: '10.80.0.5', type: 'ip', summary: {}, sources: [] })));
   await page.route('**/api/csp-audit?*', (r) => r.fulfill(json(none)));
   await page.route('**/api/search/subnet?*', (r) =>

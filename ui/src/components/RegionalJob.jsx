@@ -2,6 +2,8 @@ import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { FOCUS_RING } from './ui.jsx'
 import { authFetch } from '../lib/authFetch.js'
 import { foldRun, jobSays } from '../lib/regionalJob.js'
+import { useDraftAccount } from '../lib/draftAccount.js'
+import { useServerEnd } from '../lib/runMark.js'
 
 const RunOutcome = lazy(() => import('./RunOutcome.jsx'))
 const PRESS = { make: 'Make demo data', remove: 'Tear down demo' }
@@ -45,6 +47,8 @@ function useJob(here) {
 export default function RegionalJob({ at, here = false, mine = false, onGoing }) {
   const { data, failed, going } = useJob(here)
   const job = data?.job
+  // What is said here and the warning on the forms must agree.
+  useServerEnd(job, useDraftAccount())
   const says = !job ? '' : job.hidden ? 'A regional job is running on this account' : jobSays(job)
   useEffect(() => {
     onGoing?.(going ? `wait for this to finish: ${says}` : '')

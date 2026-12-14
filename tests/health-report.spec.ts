@@ -70,10 +70,19 @@ test('empty explains why the map is disabled', async ({ page }) => {
 });
 test('error shows the reason and Try again reads a new report', async ({ page }) => {
   await world(page); let fail = true;
-  await page.route('**/api/health-report', r => fail ? json(r, { error: '403 Forbidden: grids cannot be read' }, 403) : json(r, HEALTH_REPORT));
-  await page.goto('/#health-report'); await expect(report(page).getByRole('alert')).toContainText('403 Forbidden');
+  await page.route('**/api/health-report', r => fail ? json(r, { error: 'Infoblox did not answer: grids cannot be read' }, 502) : json(r, HEALTH_REPORT));
+  await page.goto('/#health-report'); await expect(report(page).getByRole('alert')).toContainText('grids cannot be read');
   await expect(print(page)).toBeDisabled(); fail = false;
   await report(page).getByRole('button', { name: 'Try again' }).click(); await expect(print(page)).toBeEnabled();
+});
+test('a refused report gives the reason and points to Settings, with no Try again', async ({ page }) => {
+  await world(page);
+  await page.route('**/api/health-report', r => json(r, { error: '403 Forbidden: grids cannot be read' }, 403));
+  await page.goto('/#health-report'); await expect(report(page).getByRole('alert')).toContainText('403 Forbidden');
+  await expect(print(page)).toBeDisabled();
+  await expect(report(page).getByRole('button', { name: 'Try again' })).toHaveCount(0);
+  await report(page).getByRole('button', { name: 'Open Settings' }).click();
+  await expect(page.getByRole('dialog', { name: 'Settings' })).toBeVisible();
 });
 test('one failed section gives its reason alone and preserves the rest', async ({ page }) => {
   await world(page); await page.route('**/api/health-report', r => json(r, { ...HEALTH_REPORT, services: { status: 'error', reason: 'Failed feed', data: [{ name: 'stale service' }] } }));

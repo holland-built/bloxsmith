@@ -199,14 +199,14 @@ test('4: a reload after switching brings back the same answers, and another acco
 
 for (const [name, w] of [['changes allowed', {}], ['look only', { writable: false }], ['unknown', { known: false }]] as const) {
   test(`1: with ${name}, both views give the same Apply, and neither switching nor cancelling grants anything`, async ({ page }) => {
-    const { sent, permissions, gate } = await jobWorld(page, w);
+    const { sent, permissions } = await jobWorld(page, w);
     const box = await printer(page);
     await nextStep(box, 4, 'Check what will be made');
     await expect(box.locator('[data-write-preview]')).toContainText('10.30.1.7');
     const state = async () => ({ on: await box.locator('button:enabled', { hasText: 'Reserve an IP' }).count(), words: (await box.innerText()).replace(/\s+/g, ' '), chip: await page.locator('header [data-write]').innerText() });
     const novice = await state();
-    // Unknown leaves the button on and the server decides (lib/writeTarget.js).
-    expect(novice.on).toBe(name === 'look only' ? 0 : 1);
+    // On only when the account is known to allow changes (lib/writeTarget.js).
+    expect(novice.on).toBe(name === 'changes allowed' ? 1 : 0);
     await pick(page, 'Advanced').click();
     await expectView(page, 'Advanced');
     expect(await state()).toEqual(novice);
@@ -218,19 +218,47 @@ for (const [name, w] of [['changes allowed', {}], ['look only', { writable: fals
       await box.getByRole('button', { name: 'Cancel', exact: true }).click();
       expect((await state()).on).toBe(0);
     }
-    expect(sent.map((s) => s.body.dry)).toEqual([true]);
     if (name === 'unknown') {
       expect(novice.chip).toBe("Can't tell");
-      gate.fail = { ok: false, error: 'Bloxsmith cannot tell whether this account takes changes. Nothing was changed.' };
-      await apply(box).click();
-      await expect(box).toContainText('Nothing was changed.');
+      expect(novice.words).not.toMatch(/look only|read-only/i);
+      await expect(box).toContainText('Could not check whether this account allows changes.');
+      await expect(box.getByRole('button', { name: 'Check again', exact: true })).toBeEnabled();
       await twice(page);
-      await expect(box).toContainText('Nothing was changed.');
-      expect(sent.map((s) => s.body.dry)).toEqual([true, false]);
+      await expect(apply(box)).toHaveCount(0);
     }
+    expect(sent.map((s) => s.body.dry)).toEqual([true]);
     expect(permissions).toEqual([]);
   });
 }
+
+for (const [way, first, then] of [
+  ['allowed, then the read fails', true, null],
+  ['allowed, then the server cannot tell', true, { known: false, reason: 'locked' }],
+  ['look only, then the server cannot tell', false, { known: false, reason: 'locked' }],
+] as const) test(`step 24 recheck: ${way}: the job's button goes off, the answers stay, and it comes back by itself`, async ({ page }) => {
+  const { sent } = await jobWorld(page);
+  const good = { known: true, tenant: `${ACCOUNT}/-`, label: 'Baseline Tenant', writable: first };
+  let reply: Record<string, unknown> | null = good;
+  await page.route('**/api/vault/write-target*', (r) => (reply ? json(r, reply) : r.fulfill({ status: 500, body: '' })));
+  const box = await printer(page);
+  await nextStep(box, 4, 'Check what will be made');
+  await expect(box.locator('[data-write-preview]')).toContainText('10.30.1.7');
+  const on = box.locator('button:enabled', { hasText: 'Reserve an IP' });
+  await expect(on).toHaveCount(first ? 1 : 0);
+  reply = then;
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await expect(box).toContainText('Could not check whether this account allows changes.');
+  await expect(on).toHaveCount(0);
+  await expect(box).not.toContainText(/look only/i);
+  await expect(box.locator('[data-write-preview]')).toContainText('10.30.1.7');
+  reply = { ...good, writable: true };
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  // A review made while changes were off is made again before anything is sent.
+  if (!first) await box.getByRole('button', { name: 'Preview', exact: true }).click();
+  await expect(on).toHaveCount(1);
+  await expect(box.locator('[data-write-preview]')).toContainText('10.30.1.7');
+  expect(sent.map((s) => s.body.dry)).toEqual(first ? [true] : [true, true]);
+});
 
 test('1: a change reference is asked for in both views, survives the switch and travels with the change', async ({ page }) => {
   const { sent } = await jobWorld(page, { require_ref: true });
@@ -701,6 +729,8 @@ test('13: the Novice phone menu marks the choice you are inside, and looks the s
     await expect(here).toHaveCount(1);
     await expect(here).toHaveAttribute('aria-current', 'true');
     await expect(here).toHaveAccessibleName('Investigate');
+    // Measured once it has finished opening: it grows to its size.
+    await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => {}))));
     return page.evaluate(() => {
       const host = document.querySelector('[data-novice-menu]')!;
       const rows = [...host.querySelectorAll('[role="menuitem"]')];

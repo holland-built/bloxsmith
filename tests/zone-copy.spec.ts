@@ -152,11 +152,11 @@ for (const theme of ['light', 'dark']) for (const width of [1440, 390]) {
   });
 }
 
-test('the row menu starts with that zone selected', async ({ page }) => {
+test('copying from an open zone starts with that zone selected', async ({ page }) => {
   await installBaselineWorld(page);
   await page.route('**/api/dns/zone-copy/targets*', r => json(r, { tenants, views: [{ id: 'dns/view/internal', name: 'internal' }] }));
   await page.goto('/#dns');
-  await page.getByLabel('Actions for baseline.example.', { exact: true }).click();
+  await page.locator('[data-panel-id="dns-zones"] [data-ev-row]', { hasText: 'baseline.example.' }).click();
   await page.getByRole('button', { name: 'Copy or move this zone', exact: true }).click();
   const wizard = page.getByRole('region', { name: 'Copy or move a DNS zone' });
   await expect(wizard.getByLabel('Zone', { exact: true })).toHaveValue('dns/auth_zone/baseline-1');

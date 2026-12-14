@@ -670,6 +670,8 @@ for (const width of [1440, 1000, 390]) test(`R7: ${width}px: Tab visits the head
   await page.setViewportSize({ width, height: 844 });
   await page.goto('/#reports');
   await expect(page.locator('header button.frame-conn')).toBeVisible();
+  // The page must be there for Tab to leave the header, or it goes round again.
+  await expect(page.locator('main').locator('a, button').first()).toBeVisible();
   await page.locator('.frame-skip').focus();
   const stops: { name: string; x: number; y: number }[] = [];
   for (let i = 0; i < 90; i++) {

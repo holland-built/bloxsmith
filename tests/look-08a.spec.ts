@@ -682,7 +682,8 @@ test('1: the second tap of a double-tap on Next does nothing', async ({ browser,
       const tap = () => document.querySelector('.wizard-next button')!.dispatchEvent(new PointerEvent('click', { bubbles: true, cancelable: true, detail: 1, pointerType: 'touch' }));
       tap(); setTimeout(tap, 150); void el;
     });
-    await page.waitForTimeout(500);
+    // Past the second tap and the 400 ms in which another one counts as its double.
+    await page.waitForTimeout(700);
     await expectStep(box, 3, 'Name the network');
     expect(posts).toEqual([]);
     await button(box, 'Preview').tap();

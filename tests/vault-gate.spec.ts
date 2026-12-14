@@ -69,3 +69,15 @@ test('a returning user unlocks with Enter, and a wrong passphrase keeps the same
   await expect(page.locator('[data-wizard]')).toHaveCount(0);
   expect(sent).toEqual([{ passphrase: 'wrong' }, { passphrase: 'returning sample passphrase' }]);
 });
+
+test('vault locked: an unlock page that cannot be fetched says so, and Reload brings it', async ({ page }) => {
+  await page.route('**/api/vault/status', (r) => r.fulfill({ json: { vaultMode: true, exists: true, unlocked: false, ready: false, tenants: [] } }));
+  let down = true;
+  await page.route('**/assets/Unlock-*.js', (r) => (down ? r.abort('failed') : r.continue()));
+  await page.goto('/');
+  await expect(page.getByRole('alert')).toHaveText('The unlock page could not load.');
+  await expect(page.locator('header button[data-menu]')).toHaveCount(0);
+  down = false;
+  await page.getByRole('button', { name: 'Reload', exact: true }).click();
+  await expect(page.getByLabel('Passphrase')).toBeVisible();
+});

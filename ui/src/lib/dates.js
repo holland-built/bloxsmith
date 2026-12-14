@@ -24,6 +24,17 @@ export function formatWhen(v) {
   return toDate(v)?.toLocaleString(undefined, { ...DAY, ...TIME }) ?? '—'
 }
 
+/** formatWhen with the short zone, "1:30 AM EDT", for when a device was seen: one night a year has that hour twice. */
+export function formatSighting(v) {
+  return toDate(v)?.toLocaleString(undefined, { ...DAY, ...TIME, timeZoneName: 'short' }) ?? '—'
+}
+
+/** "Eastern Time": the viewer's own time zone, which every time above is in. */
+export function zoneName() {
+  const name = new Intl.DateTimeFormat(undefined, { timeZoneName: 'longGeneric' }).formatToParts().find((p) => p.type === 'timeZoneName')?.value ?? 'your time zone'
+  return /^GMT([+-]00:00)?$/.test(name) ? 'UTC' : name
+}
+
 // Hourly Cube readings are UTC even when the upstream omits the zone.
 // Daily buckets must use fmtShortDay instead: they name a calendar day.
 export function parseHour(value) {

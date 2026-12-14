@@ -15,7 +15,6 @@ const SIZE_OK = /^(var\(--text-(page|title|num|figure|copy|label|hint|note)\)|in
 const FAMILY_OK = /^(var\(--font-(sans|mono)\)|inherit)$/
 // The Value page's one-off display figures: a report's headline, not a text role.
 const DISPLAY = new Set([
-  'tabs/value/Value.css|clamp(48px, 7vw, 96px)',
   'tabs/value/Value.css|clamp(40px, 6vw, 64px)',
   'tabs/value/Value.css|54px',
   // Picked Big columns mockup: headline, totals and the service date key.
@@ -38,6 +37,12 @@ const DISPLAY = new Set([
   'components/EvidenceList.css|15px',
   // The same look: the name each folded panel is behind on Networks and DHCP.
   'tabs/Network.css|16px',
+  // The same look: the name each folded panel is behind on DNS in Novice.
+  'tabs/Dns.css|16px',
+  // The same look on the reports: the headline number, and a folded section's name.
+  'tabs/value/Value.css|42px',
+  'components/report.css|42px',
+  'components/report.css|16px',
 ])
 
 const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) =>

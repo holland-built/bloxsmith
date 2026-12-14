@@ -89,7 +89,8 @@ test('R3-B4: DNS cache times say their unit in plain words', async ({ page }) =>
   await expect(zones).toContainText('5 minutes');
   await expect(panel(page, 'dns-dtc-lbdn')).toContainText('5 minutes');
   for (const id of ['dns-zones', 'dns-dtc-lbdn']) {
-    const cells = await panel(page, id).locator('td').allInnerTexts();
+    const cells = await panel(page, id).locator('td, dd, .ev-note').allInnerTexts();
+    expect(cells.length, id).toBeGreaterThan(0);
     expect(cells.map((c) => c.trim()), id).not.toContain('300');
   }
 });

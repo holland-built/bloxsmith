@@ -2,7 +2,7 @@
 // prepare a demo account. `t` is what useReadOnly (writeTarget.js) returned.
 
 // An account the server could not name counts as unread, so Apply stays off.
-export const sure = (t) => (t?.read === 'known' && !t.id ? { ...t, read: 'failed' } : t)
+export const sure = (t) => (t?.read === 'known' && !t.id ? { ...t, read: 'failed', blocked: true, off: 'Bloxsmith cannot tell which account this is' } : t)
 
 // The server's account id is "<connection>/<account>"; "-" is the key's own.
 export function accountWords(t) {
@@ -18,6 +18,11 @@ export function accountStop(t, previewed) {
   if (now.read === 'failed') return 'Bloxsmith cannot tell which account this is, so nothing can be changed.'
   if (previewed !== undefined && previewed !== now.id) return 'The account changed after this preview. Press Preview again.'
   return ''
+}
+
+// The same for a button with no look-only words of its own beside it.
+export function changeStop(t, previewed) {
+  return accountStop(t, previewed) || (t.blocked ? `${t.off}.` : '')
 }
 
 // "4 GB memory, 3 cores, 64 GB disk", or '' when any part was not given.

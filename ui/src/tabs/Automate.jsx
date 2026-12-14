@@ -33,6 +33,7 @@ import ViaLine from '../components/ViaLine.jsx'
 import JobStop from '../components/JobStop.jsx'
 import { writeAfter, WRITE_WHY } from '../lib/via.js'
 import { sure } from '../lib/realAccount.js'
+import { pickedZone, zoneOptions as optionsOf } from '../lib/zoneOptions.js'
 import Select from '../components/ax/Select.jsx'
 import '../components/ax/choices.css'
 const QuickWritePreview = lazy(() => import('../components/WritePreview.jsx'))
@@ -160,7 +161,7 @@ export function BranchJob({ onBuilt, ro, start = {}, more, account, onRestart })
         disabled={!template || site.length < 2 || !space.id}
         needs={[!template && 'pick a site template', site.length < 2 && 'type the site name (2 letters or more)', !space.id && 'pick an IP space']}
         applyDisabled={ro}
-        applyNote="This account is read-only, so Build is off."
+        applyNote={`${ro}, so Build is off.`}
         onPreview={() => flow.runPreview(input())}
         onApply={() => flow.runBuild(input(), () => `Done. Branch office ${site} is set up. Remove it any time from Undo a job.`)}
         applyLabel="Build it"
@@ -219,7 +220,7 @@ export function DemoJob({ onBuilt, ro, start = {}, more, tenant, account, onRest
         disabled={!space.id || customer.length < 2}
         needs={[!space.id && 'pick an IP space', customer.length < 2 && 'type the customer or call name (2 letters or more)']}
         applyDisabled={ro}
-        applyNote="This account is read-only, so Build is off."
+        applyNote={`${ro}, so Build is off.`}
         onPreview={() => flow.runPreview(input())}
         onApply={() => flow.runBuild(input(), () => server
           ? `The site and sample names for ${customer} are ready. The demo server is building now; its progress shows under Undo a job.`
@@ -309,7 +310,7 @@ export function NetworkJob({ onBuilt, ro, start = {}, more, account, onRestart }
         disabled={!blockId || !cidr}
         needs={[!blockId && 'pick an address block', !cidr && 'enter how many devices need an address']}
         applyDisabled={ro}
-        applyNote="This account is read-only, so Build is off."
+        applyNote={`${ro}, so Build is off.`}
         onPreview={() => flow.runPreview(input())}
         onApply={() => flow.runBuild(input(), (j) => {
           const got = j.run?.objects?.find((o) => o.kind === 'subnet')?.label
@@ -360,19 +361,22 @@ export function QuickJob({ job, start = {}, account, ro, tenant, onBuilt, allowe
   useEffect(() => { if (simple && direct.status === 'applied') onBuilt?.() }, [direct.status])
   const zonesApi = useApi(job === 'dns' ? '/api/dns/zones' : null)
   const zones = zonesApi.data?.zones || []
-  const zone = zones.find((z) => z.id === a.zone)
+  const zone = pickedZone(zonesApi.data, a.zone)
   const fqdn = String(zone?.fqdn || zone?.name || '').replace(/\.$/, '')
   const owner = a.name.trim() && a.name !== '@' ? `${a.name.trim()}.${fqdn}` : fqdn
   const reply = direct.status === 'previewed' && !direct.stale ? direct.previewReply : null
   const plan = recordLines({ reply, type: a.type, owner, value: a.value.trim(), zone, ticks })
   // Resolve old deep links by name as well as id once the lists arrive.
   const zoneNamed = useRef(start.zone_name || '')
+  const [shared, setShared] = useState('') // the link's zone name, when several zones have it
   useEffect(() => {
     // Once, so the link's zone wins over a remembered one and not over a later pick.
     if (job === 'dns' && !start.zone_id && zoneNamed.current && zones.length) {
-      const wanted = zones.find((z) => String(z.fqdn || z.name).replace(/\.$/, '') === zoneNamed.current.replace(/\.$/, ''))
+      const name = zoneNamed.current.replace(/\.$/, '')
+      const wanted = zones.filter((z) => String(z.fqdn || z.name).replace(/\.$/, '') === name)
       zoneNamed.current = ''
-      setA((v) => ({ ...v, zone: wanted?.id || '' }))
+      if (wanted.length > 1) setShared(name)
+      setA((v) => ({ ...v, zone: wanted.length === 1 ? wanted[0].id : '' }))
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [zonesApi.data])
@@ -382,9 +386,10 @@ export function QuickJob({ job, start = {}, account, ro, tenant, onBuilt, allowe
     value={a[key]} onChange={(e) => change({ [key]: e.target.value })} {...extra} /></label>
   const picker = (key, label, options, placeholder) => <Field label={label}><FilterSelect label={label} value={a[key]} options={options}
     onChange={(v) => change({ [key]: v })} placeholder={placeholder} /></Field>
-  const zoneOptions = zones.filter((z) => /(^|\.)(in-addr|ip6)\.arpa\.?$/i.test(z.fqdn || z.name || '') === (a.type === 'PTR'))
-    .map((z) => ({ value: z.id, label: z.fqdn || z.name || z.id }))
-  const whereNeeds = job === 'dns' ? [!zone && 'pick a DNS zone'] : [!a.space && 'pick an IP space']
+  const zoneOptions = optionsOf(zonesApi.data, a.type === 'PTR')
+  // The answers of a change on its way, or made, are not asked for again.
+  const kept = f.applying || f.status === 'applied'
+  const whereNeeds = kept ? [] : job === 'dns' ? [!zone && 'pick a DNS zone'] : [!a.space && 'pick an IP space']
   const detailsNeeds = quickDetailsNeeds(job, a)
   function input(apply = false) {
     if (job === 'dns') return { zone_id: a.zone, name_in_zone: a.name, type: a.type, value: a.value, ...(a.ttl !== '' ? { ttl: Number(a.ttl) } : {}), ...(apply && plan.ptrOn ? { create_ptr: true } : {}) }
@@ -393,6 +398,7 @@ export function QuickJob({ job, start = {}, account, ro, tenant, onBuilt, allowe
   const where = <>{job === 'demo' && <Suspense><DemoNote tenant={tenant} /></Suspense>}
     {job !== 'dns' && <SpacePicker value={a.space} onChange={pickSpace} want={start.space || undefined} />}
     {job === 'dns' && <>{picker('zone', 'Zone', zoneOptions, 'Pick a DNS zone')}
+      {shared && !a.zone && <p role="status">{shared} is in more than one DNS view. Pick the one you want.</p>}
       {!zonesApi.loading && !zonesApi.error && !zones.length && <p>You have no DNS zones yet. Create one in Infoblox first, then come back.</p>}</>}
     <FetchError error={zonesApi.error} stale={zones.length > 0} what="DNS zones" />
   </>

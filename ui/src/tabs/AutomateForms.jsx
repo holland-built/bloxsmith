@@ -1,13 +1,10 @@
 // Make a change, the part that is not step by step: the list of jobs, and the
 // jobs shown as one form, each kept while another is open (AutomatePage.jsx).
 // Its own file, so a step-by-step job does not download it.
-import { lazy, Suspense, useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { jobOn, offNames } from '../lib/groups.js'
 import { DESCRIBE, JOB_GROUPS, JOB_TITLES } from '../lib/automateJobs.js'
 import { FORMS } from '../components/jobForms.js'
-import { useDraftAccount } from '../lib/draftAccount.js'
-import JobStop from '../components/JobStop.jsx'
-import { DOUBT, useSentMark } from '../lib/sentMark.js'
 import { COLORS, FOCUS_RING } from '../components/ui.jsx'
 
 const fullForms = () => import('./Provision.jsx')
@@ -42,8 +39,6 @@ function ShortOrFull({ job, start, onShown, onFull, ...props }) {
   const [open, setOpen] = useState(!!start.more)
   const [seed, setSeed] = useState(open ? start : null)
   const [short, setShort] = useState(!open)
-  // A change of this job in doubt, from any form or tab, stops the full form too.
-  const sent = useSentMark(job, useDraftAccount(), true)
   const box = useRef(null)
   const moved = useRef(false)
   useEffect(() => {
@@ -51,7 +46,7 @@ function ShortOrFull({ job, start, onShown, onFull, ...props }) {
     moved.current = true
   }, [open])
   // The full form has its own read-only note, with the switch, so the page's steps aside.
-  useEffect(() => { onFull(job, open) }, [job, open, onFull])
+  useLayoutEffect(() => { onFull(job, open) }, [job, open, onFull]) // before it is drawn, or both notes show for a moment
   const toggle = (data, label, onClick, note) => (
     <div className="flex flex-wrap items-baseline gap-x-3">
       <button type="button" data-more={data} aria-expanded={open} onClick={onClick} className={`text-copy text-link underline underline-offset-2 ${FOCUS_RING}`}>{label}</button>
@@ -65,8 +60,7 @@ function ShortOrFull({ job, start, onShown, onFull, ...props }) {
       {seed && (
         <div hidden={!open}>
           {toggle('fewer', 'Fewer options', () => { setShort(true); setOpen(false) })}
-          {sent.stuck && <JobStop flow={{ doubt: DOUBT, forget: sent.forget }} />}
-          <div hidden={sent.stuck}><Suspense fallback={Wait}><FullForm mode={mode} seed={seed} /><Shown on={onShown} /></Suspense></div>
+          <Suspense fallback={Wait}><FullForm mode={mode} seed={seed} /><Shown on={onShown} /></Suspense>
         </div>
       )}
     </div>
@@ -124,7 +118,7 @@ export default function AutomateForms({ job, slots, isLong, hidden, moved, switc
       <div className="min-w-0">
         {Object.entries(slots).filter(isLong).map(([id, slot]) => {
           const Form = FORMS[id]
-          const props = { start: slot.answers, ro: ro.readOnly, tenant: ro, onBuilt }
+          const props = { start: slot.answers, ro: ro.off, tenant: ro, onBuilt }
           return (
             <section key={id} data-automate-job={id} hidden={hidden || id !== job} aria-labelledby={`automate-job-${id}`}>
               {/* The same heading as every form column (ColumnHeading), focusable so a pick moves there.

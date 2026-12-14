@@ -1,4 +1,4 @@
-import { confirmSite, siteReview, stubBlockCheck } from './block-helpers';
+import { openEvent, confirmSite, siteReview, stubBlockCheck } from './block-helpers';
 import { test, expect } from './fixtures';
 
 // Precondition (the Triage Inbox must have at least one row before the Block
@@ -52,12 +52,13 @@ test('block-domain 401 with no dashToken says where to enter the dashboard token
   const dashToken = await page.evaluate(() => localStorage.getItem('dashToken'));
   expect(dashToken).toBeNull();
 
-  const rows = page.locator('table tbody tr');
-  await expect(rows.first()).toBeVisible();
+  // The newest event is open beside the list, with its Block.
+  const event = page.locator('[data-panel-id="security-triage-inbox"]').getByRole('region', { name: / details$/ });
+  await expect(event).toBeVisible();
 
-  await rows.first().getByRole('button', { name: 'Block' }).click();
+  await event.getByRole('button', { name: /^Block / }).click();
   await confirmSite(page);
   await expect(siteReview(page).getByText('A dashboard token is required. Open Settings at the top right, then Security, and enter the dashboard token.', { exact: true })).toBeVisible();
-  await expect(rows.first().getByText('Not changed', { exact: true })).toBeVisible();
-  await expect(rows.first().getByText('On the list', { exact: true })).toHaveCount(0);
+  await expect(event.getByText('Not changed', { exact: true })).toBeVisible();
+  await expect(event.getByText('On the list', { exact: true })).toHaveCount(0);
 });

@@ -84,14 +84,15 @@ for (const theme of ['dark', 'light']) {
       for (const el of await folds.all()) expect(await el.evaluate((e) => getComputedStyle(e).color)).toBe(quietText);
     });
 
-    test('B4: a zone problem graded Review is amber on DNS, count and row alike', async ({ page }) => {
+    test('B4: a zone problem graded Review is amber on DNS, count and zone alike', async ({ page }) => {
       await page.goto('/#dns');
       const n = panel(page, 'dns-zone-kpis').locator('.dns-kind-n').first();
       await expect(n).toBeVisible({ timeout: 20_000 });
       expect(await n.evaluate((el) => getComputedStyle(el).color)).toBe(await computed(page, 'color', 'var(--color-warn)'));
-      const row = panel(page, 'dns-zones').locator('tbody tr').filter({ hasText: 'other.example.' });
-      const bg = await row.evaluate((el) => getComputedStyle(el).backgroundColor);
-      expect(bg).toBe(await computed(page, 'backgroundColor', 'color-mix(in srgb, var(--color-warn) 6%, transparent)'));
+      const row = panel(page, 'dns-zones').locator('[data-ev-row]').filter({ hasText: 'other.example.' });
+      await row.click();
+      const said = panel(page, 'dns-zones').getByRole('region', { name: 'other.example. details' }).getByText('cache time too short', { exact: true }).last();
+      expect(await said.evaluate((el) => getComputedStyle(el).color)).toBe(await computed(page, 'color', 'var(--color-warn)'));
     });
 
     test('B13: healthy marks reach 3:1 on their surfaces, and table marks stay quiet', async ({ page }) => {
