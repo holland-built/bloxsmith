@@ -53,7 +53,7 @@ function feedStatus(api, name) {
 // once, in its tile; what is behind it is in a tip that opens on hover,
 // keyboard focus or tap, never a sentence under every number.
 
-export default function Daily() {
+export default function Daily({ onOpenSettings }) {
   const data = useApi('/api/data', { poll: 30000 })
   const sec = useApi('/api/hub/security', { poll: 30000 })
 
@@ -98,7 +98,7 @@ export default function Daily() {
         <ShareButtons ready={ready} sections={sections} />
       </div>
       <AboutPage page="Morning review" />
-      <Answer answer={answer} since={since} />
+      <Answer answer={answer} since={since} onOpenSettings={onOpenSettings} />
       {/* The panelIds sit on the call sites, not only on the Card each wrapper
           returns: CardGrid reads panelId off its OWN direct children to apply a
           saved order, and a wrapper that keeps the id inside is invisible to

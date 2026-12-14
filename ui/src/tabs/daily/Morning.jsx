@@ -7,14 +7,15 @@ import { asText } from './morning.js'
 const NAMED = 5
 
 /** The answer first: what was found, what could not be read, and what is new. */
-export function Answer({ answer, since }) {
+export function Answer({ answer, since, onOpenSettings }) {
   return (
     <section className="dy-answer" aria-label="This morning">
-      <h2 data-morning-answer={answer.state} role="status">{answer.words}</h2>
+      <div role="status"><h2 data-morning-answer={answer.state}>{answer.words}</h2></div>
       {answer.problems.length > 0 && (
         <ul className="dy-found">{answer.problems.map((p) => <li key={p.key} data-morning-problem={p.key}><a href={p.href}>{p.title}</a></li>)}</ul>
       )}
       {answer.notes.map((n) => <p key={n} className="dy-note" data-morning-note="">{n}</p>)}
+      {answer.refused && <p><Button onClick={() => onOpenSettings?.('connections')} label="Open Settings" /></p>}
       {answer.state !== 'checking' && <p className="dy-muted">Services, incidents and licenses are checked on <a className="dy-act" href="#overview">Overview</a>.</p>}
       {since && (
         <div data-morning-new={since.state}>

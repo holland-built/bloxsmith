@@ -45,6 +45,17 @@ test('All clear in the morning follows Overview: only what was read, whole and f
   await expect(answer(page)).toHaveAttribute('data-morning-answer', 'unsure');
 });
 
+test('a refused reading says so and points to Settings, with no second try', async ({ page }) => {
+  await installBaselineWorld(page);
+  await page.route('**/api/data*', (r) => json(r, quiet()));
+  await page.route('**/api/hub/security*', (r) => json(r, { error: 'forbidden' }, 403));
+  await page.goto('/#daily');
+  await expect(page.locator('[data-morning-note]')).toContainText(['Security: this account is not allowed to read it.'], SLOW);
+  await expect(page.locator('.dy-answer').getByRole('button')).toHaveCount(1);
+  await page.locator('.dy-answer').getByRole('button', { name: 'Open Settings' }).click();
+  await expect(page.getByRole('dialog').first()).toBeVisible();
+});
+
 test('what was found is listed first, and each line opens its page', async ({ page }) => {
   await installBaselineWorld(page);
   await page.goto('/#daily');

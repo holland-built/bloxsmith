@@ -64,6 +64,7 @@ test('"Nothing found" needs every reading, whole and fresh', () => {
   ]) {
     assert.equal(answer.state, 'unsure', why)
     assert.match(answer.notes.join(' '), says, why)
+    assert.equal(answer.refused, why === 'refused', why)
   }
   assert.equal(state(null, null, { data: { loading: true }, sec: { loading: true } }).state, 'checking')
 })

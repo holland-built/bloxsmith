@@ -59,6 +59,8 @@ export function morningAnswer(board, nowS) {
   if (board.sources.some((s) => s.state === 'loading')) return { state: 'checking', words: 'Checking…', problems, notes: [] }
   const zonesRead = sliceState(board.data, 'zones').status !== 'error'
   const part = ['Hosts', 'IPAM', 'Security'].some((name) => row(board, name)?.partial)
+  // Asking again cannot help here: Settings can.
+  const refused = board.sources.some((s) => s.state === 'failed' && isRefused(s))
   const notes = board.sources.map((s) => SOURCE_WORDS[s.state]?.(s)).filter(Boolean)
   if (board.data && !zonesRead) notes.push('DNS zones could not all be read.')
   const hosts = row(board, 'Hosts')
@@ -68,9 +70,9 @@ export function morningAnswer(board, nowS) {
   const unsure = unsureHostWords(board.inventory.hosts)
   if (unsure) notes.push(unsure)
   const clear = zonesRead && allClear({ verdict: { tone: part ? 'none' : 'ok' }, problems, board })
-  if (problems.length) return { state: 'found', words: `${n0(problems.length)} ${noun(problems.length, 'thing')} to look at`, problems, notes }
+  if (problems.length) return { state: 'found', words: `${n0(problems.length)} ${noun(problems.length, 'thing')} to look at`, problems, notes, refused }
   if (clear) return { state: 'clear', words: 'Nothing found in hosts, networks, DNS zones and security events', problems, notes }
-  return { state: 'unsure', words: 'Nothing found so far, but not everything could be checked', problems, notes: notes.length ? notes : ['Infoblox did not say how many hosts or networks there are.'] }
+  return { state: 'unsure', words: 'Nothing found so far, but not everything could be checked', problems, refused, notes: notes.length ? notes : ['Infoblox did not say how many hosts or networks there are.'] }
 }
 
 // ---------- what is new since yesterday ----------
