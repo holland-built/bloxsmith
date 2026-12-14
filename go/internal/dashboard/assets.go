@@ -291,7 +291,7 @@ func (s *Service) FetchAssetInventory(ctx context.Context, q, typ, sort, dir str
 	// and paged from there.
 	if field, value, ok := addressQuery(aq.Q); ok {
 		if aq.Managed == "false" {
-			out := assetsUnavailable(aq, "Address search only covers managed assets seen in the last 7 days. Search by name to find unmanaged assets.")
+			out := assetsUnavailable(aq, "Address search only covers managed devices seen in the last 7 days. Search by name to find unmanaged devices.")
 			out["mode"] = "address"
 			out["managed_scope"] = "managed_only"
 			out["managed"] = aq.Managed
@@ -300,7 +300,7 @@ func (s *Service) FetchAssetInventory(ctx context.Context, q, typ, sort, dir str
 		out := s.fetchAssetsByAddress(ctx, aq, field, value)
 		out["managed"] = aq.Managed
 		out["managed_scope"] = "managed_only"
-		out["scope_reason"] = "Address search only covers managed assets seen in the last 7 days."
+		out["scope_reason"] = "Address search only covers managed devices seen in the last 7 days."
 		out["counts"] = map[string]any{"managed": out["total"], "unmanaged": nil, "all": nil}
 		return out
 	}

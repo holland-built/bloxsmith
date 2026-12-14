@@ -86,7 +86,7 @@ test('Settings: a greyed-out Add says a key is needed', async ({ page }) => {
 const HINTS: [string, string, number[]][] = [
   ['#automate?job=describe', 'Describe the job', [320, 390]],
   ['#network', 'Search address, hostname, MAC', [320, 390]],
-  ['#assets', 'Search assets by name, IP address or hardware (MAC) address', [390]],
+  ['#assets', 'Search devices by name, IP address or hardware (MAC) address', [390]],
 ];
 for (const [hash, label, widths] of HINTS) {
   for (const width of widths) {

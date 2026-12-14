@@ -75,7 +75,7 @@ test('R3-B2: a part-failed panel line is body size with the standard Try again',
 test('R3-B3: Infra "Discovered assets" counts the same assets as the Assets page', async ({ page }) => {
   await page.goto('/#assets');
   const strip = page.getByRole('list', { name: 'Headline numbers' });
-  const tile = strip.getByRole('button', { name: /^Assets [\d,]+$/ });
+  const tile = strip.getByRole('button', { name: /^Devices [\d,]+$/ });
   await expect(tile).toBeVisible();
   const n = (await tile.getAttribute('aria-label') ?? await tile.innerText()).match(/[\d,]+/)?.[0];
   expect(n).toBeTruthy();
@@ -112,12 +112,12 @@ test('B10: DNS and Assets drop the leftover jargon', async ({ page }) => {
   await expect(panel(page, 'assets-list')).toBeVisible();
   const assets = await page.locator('main').innerText();
   expect(assets).not.toMatch(/\bMAC\b/);
-  await expect(page.getByRole('textbox', { name: /Search assets/ })).toHaveAttribute('aria-label', /hardware \(MAC\) address/);
+  await expect(page.getByRole('textbox', { name: /Search devices/ })).toHaveAttribute('aria-label', /hardware \(MAC\) address/);
 });
 
 test('B12: the Assets search box sits in the same panel as the list it fills', async ({ page }) => {
   await page.goto('/#assets');
   const list = panel(page, 'assets-list');
-  await expect(list.getByRole('textbox', { name: /Search assets/ })).toBeVisible();
+  await expect(list.getByRole('textbox', { name: /Search devices/ })).toBeVisible();
   await expect(list.getByRole('button', { name: 'Search' })).toBeVisible();
 });

@@ -17,7 +17,7 @@ export default function AssetTable({ rows, columns, ticks, onTicks, disabled, ..
   const phone = useSyncExternalStore(subscribe, () => window.matchMedia(phoneQuery).matches, () => false)
   const eligible = rows.filter(row => row.managed != null || ticks.has(row.cqid))
   const selected = eligible.filter(row => ticks.has(row.cqid)).length
-  const all = <AssetCheckbox label="Select all assets on this page"
+  const all = <AssetCheckbox label="Select all shown"
     checked={selected && selected === eligible.length ? true : selected ? 'indeterminate' : false}
     disabled={disabled || !eligible.length}
     onChange={checked => onTicks(current => {
@@ -43,7 +43,7 @@ export default function AssetTable({ rows, columns, ticks, onTicks, disabled, ..
   return <div className="ax-asset-table">
     {phone && <div className="ax-asset-select-all">{all}
       {/* Tapping the words ticks the box too; the box keeps its own accessible name. */}
-      <span aria-hidden="true" onClick={event => event.currentTarget.parentElement.querySelector('input[type="checkbox"]')?.click()}>Select all assets on this page</span>
+      <span aria-hidden="true" onClick={event => event.currentTarget.parentElement.querySelector('input[type="checkbox"]')?.click()}>Select all shown</span>
     </div>}
     <DataTable {...props} rows={rows} columns={[selection, ...columns]} />
   </div>

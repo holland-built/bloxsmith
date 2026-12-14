@@ -1,8 +1,10 @@
 import { test, expect } from './fixtures';
 import { installFixtures } from './page-fixtures';
-import type { Page, Route } from '@playwright/test';
+import type { Locator, Page, Route } from '@playwright/test';
 
 const json = (r: Route, body: unknown, status = 200) => r.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
+// 25 of a page's 50 rows show at first, and Next waits until all 50 do.
+const showRest = (list: Locator) => list.getByRole('button', { name: 'Show 25 more', exact: true }).click();
 const inventory = () => Array.from({ length: 103 }, (_, i) => ({
   cqid: `cq-${i}`, name: i === 101 ? 'printer-4f' : i === 102 ? 'cam-lobby-2' : `edge-gw-${String(i + 1).padStart(2, '0')}`,
   type: i < 101 ? 'Gateway' : 'Device', provider: 'AWS', vendor: 'AWS', managed: i < 101, last_seen: '2026-12-10T12:00:00Z',
@@ -54,7 +56,7 @@ async function setup(page: Page, options: { requireRef?: boolean; unverified?: b
   return { calls, queries, rows };
 }
 
-test('A1 and B1: selection survives pages; managed switch has counts and clears ticks', async ({ page }) => {
+test('A1 and B1: selection survives pages and the managed switch, which has counts', async ({ page }) => {
   const { queries } = await setup(page);
   const list = page.locator('[data-panel-id="assets-list"]');
   await expect(list.getByRole('button', { name: 'Managed 101', exact: true })).toHaveAttribute('aria-pressed', 'true');
@@ -62,14 +64,14 @@ test('A1 and B1: selection survives pages; managed switch has counts and clears 
   await expect(list.getByRole('columnheader', { name: 'Managed', exact: true })).toBeVisible();
   await list.getByRole('checkbox', { name: 'Select edge-gw-01', exact: true }).check();
   await expect(list.getByText('1 selected', { exact: true })).toBeVisible();
-  await list.getByRole('button', { name: 'Next', exact: true }).click();
+  await showRest(list); await list.getByRole('button', { name: 'Next', exact: true }).click();
   await list.getByRole('checkbox', { name: 'Select edge-gw-51', exact: true }).check();
   await expect(list.getByRole('button', { name: 'Unmanage 2', exact: true })).toBeVisible();
   await list.getByRole('button', { name: 'Previous', exact: true }).click();
   await expect(list.getByRole('checkbox', { name: 'Select edge-gw-01', exact: true })).toBeChecked();
   await list.getByRole('button', { name: 'Unmanaged 2', exact: true }).click();
   await expect(list.getByRole('checkbox', { name: 'Select printer-4f' })).not.toBeChecked();
-  await expect(list.getByText('2 selected', { exact: true })).toHaveCount(0);
+  await expect(list.getByText('2 selected', { exact: true })).toBeVisible();
   await expect(list.getByRole('cell', { name: 'No', exact: true })).toHaveCount(2);
   expect(queries.some(u => u.searchParams.get('managed') === 'false')).toBe(true);
 });
@@ -106,9 +108,9 @@ test('mixed selection offers each action with its own count and Clear removes it
   const list = page.locator('[data-panel-id="assets-list"]');
   await list.getByRole('button', { name: 'All 103', exact: true }).click();
   await list.getByRole('checkbox', { name: 'Select edge-gw-01', exact: true }).check();
-  await list.getByRole('button', { name: 'Next', exact: true }).click();
+  await showRest(list); await list.getByRole('button', { name: 'Next', exact: true }).click();
   await expect(list.getByRole('checkbox', { name: 'Select edge-gw-51', exact: true })).toBeVisible();
-  await list.getByRole('button', { name: 'Next', exact: true }).click();
+  await showRest(list); await list.getByRole('button', { name: 'Next', exact: true }).click();
   await list.getByRole('checkbox', { name: 'Select printer-4f', exact: true }).check();
   await expect(list.getByRole('button', { name: 'Manage 1', exact: true })).toBeVisible();
   await expect(list.getByRole('button', { name: 'Unmanage 1', exact: true })).toBeVisible();
@@ -120,14 +122,17 @@ test('mixed selection offers each action with its own count and Clear removes it
 test('select all changes only this page and is locked during a change preview', async ({ page }) => {
   await setup(page);
   const list = page.locator('[data-panel-id="assets-list"]');
-  const all = list.getByRole('checkbox', { name: 'Select all assets on this page', exact: true });
+  const all = list.getByRole('checkbox', { name: 'Select all shown', exact: true });
+  await showRest(list);
   await all.check();
   await expect(list.getByText('50 selected', { exact: true })).toBeVisible();
   await list.getByRole('button', { name: 'Next', exact: true }).click();
   await expect(all).not.toBeChecked();
+  await showRest(list);
   await all.check();
   await expect(list.getByText('100 selected', { exact: true })).toBeVisible();
   await list.getByRole('button', { name: 'Previous', exact: true }).click();
+  await showRest(list);
   await all.uncheck();
   await expect(list.getByText('50 selected', { exact: true })).toBeVisible();
   await list.getByRole('button', { name: 'Unmanage 50', exact: true }).click();
@@ -148,7 +153,8 @@ test('select all can clear a selected asset whose managed state becomes unknown'
   Object.assign(rows[0], { managed: null });
   await list.getByRole('button', { name: 'Refresh', exact: true }).click();
   await expect(first).toHaveAccessibleDescription('Managed state could not be read');
-  const all = list.getByRole('checkbox', { name: 'Select all assets on this page', exact: true });
+  const all = list.getByRole('checkbox', { name: 'Select all shown', exact: true });
+  await showRest(list);
   await expect(all).toBeChecked({ indeterminate: true });
   await all.check();
   await expect(list.getByText('50 selected', { exact: true })).toBeVisible();
@@ -167,23 +173,23 @@ test('C1: preview names, token use, left-outs, required reference, apply checks 
   await list.getByRole('checkbox', { name: 'Select cam-lobby-2' }).check();
   await list.getByRole('button', { name: 'Manage 2', exact: true }).click();
   const panel = page.locator('[data-asset-manage-preview]');
-  await expect(panel.getByRole('heading', { name: 'Manage 1 asset' })).toBeVisible();
-  await expect(panel).toContainText('1 more managed asset counts toward your licence');
+  await expect(panel.getByRole('heading', { name: 'Manage 1 device' })).toBeVisible();
+  await expect(panel).toContainText('1 more managed device counts toward your licence');
   await expect(panel).toContainText('printer-4f');
   await expect(panel).toContainText('cam-lobby-2: No longer returned by the asset inventory');
   await expect(panel).toContainText('Through the Infoblox API: the MCP has no tool');
-  const apply = panel.getByRole('button', { name: 'Manage 1 asset' });
+  const apply = panel.getByRole('button', { name: 'Manage 1 device' });
   await expect(apply).toBeDisabled();
   await panel.getByLabel('Change reference', { exact: true }).fill('CHG0012345');
   await expect(apply).toBeEnabled();
   expect(calls.map(x => x.path)).toEqual(['/api/csp/assets/preview']);
   expect(calls[0].body).toEqual({ action: 'manage', cqids: ['cq-101', 'cq-102'] });
   await apply.click();
-  await expect(panel).toContainText('Verified: 1 asset changed.');
+  await expect(panel).toContainText('Verified: 1 device changed.');
   for (const n of [1, 2, 3]) await expect(panel.getByText(`Check ${n} ✓`, { exact: true })).toBeVisible();
   expect(calls[1]).toEqual({ path: '/api/csp/assets/apply', body: { plan_id: 'server-plan' }, ref: 'CHG0012345' });
   await panel.getByRole('button', { name: 'Undo', exact: true }).click();
-  await expect(panel).toContainText('Undo verified: 1 asset changed.');
+  await expect(panel).toContainText('Undo verified: 1 device changed.');
   expect(calls[2]).toEqual({ path: '/api/csp/assets/undo', body: { plan_id: 'server-plan' }, ref: 'CHG0012345' });
   await expect(panel.getByRole('button', { name: 'Undo', exact: true })).toHaveCount(0);
 });
@@ -194,7 +200,7 @@ test('optional reference is shown, and Cancel sends no apply', async ({ page }) 
   await list.getByRole('checkbox', { name: 'Select edge-gw-01', exact: true }).check();
   await list.getByRole('button', { name: 'Unmanage 1', exact: true }).click();
   const panel = page.locator('[data-asset-manage-preview]');
-  await expect(panel).toContainText('1 fewer managed asset counts toward your licence');
+  await expect(panel).toContainText('1 fewer managed device counts toward your licence');
   await expect(panel.getByLabel('Change reference', { exact: true })).toBeVisible();
   await panel.getByRole('button', { name: 'Cancel', exact: true }).click();
   await expect(panel).toHaveCount(0);
@@ -208,8 +214,8 @@ test('unconfirmed result never claims three checks or offers an unsafe Undo', as
   await list.getByRole('checkbox', { name: 'Select edge-gw-01', exact: true }).check();
   await list.getByRole('button', { name: 'Unmanage 1', exact: true }).click();
   const panel = page.locator('[data-asset-manage-preview]');
-  await panel.getByRole('button', { name: 'Unmanage 1 asset' }).click();
-  await expect(panel).toContainText('Not confirmed yet: 1 asset.');
+  await panel.getByRole('button', { name: 'Unmanage 1 device' }).click();
+  await expect(panel).toContainText('Not confirmed yet: 1 device.');
   await expect(panel.getByText('Check 1 ✓', { exact: true })).toBeVisible();
   await expect(panel.getByText('Check 2 …', { exact: true })).toBeVisible();
   await expect(panel.getByRole('button', { name: 'Undo', exact: true })).toHaveCount(0);
@@ -221,13 +227,14 @@ test('more than 100 selected is explained in the panel and cannot be sent', asyn
   const list = page.locator('[data-panel-id="assets-list"]');
   for (let p = 0; p < 3; p++) {
     await expect(list.locator('tbody').getByRole('checkbox').first()).toHaveAccessibleName(`Select edge-gw-${String(p * 50 + 1).padStart(2, '0')}`);
+    if (p < 2) { await showRest(list); await expect(list.locator('tbody tr')).toHaveCount(50); }
     for (const box of await list.locator('tbody').getByRole('checkbox').all()) await box.check();
     if (p < 2) await list.getByRole('button', { name: 'Next', exact: true }).click();
   }
   await list.getByRole('button', { name: 'Unmanage 101', exact: true }).click();
   const panel = page.locator('[data-asset-manage-preview]');
-  await expect(panel).toContainText('Select no more than 100 assets per change. 101 are selected.');
-  await expect(panel.getByRole('button', { name: 'Unmanage 101 assets' })).toHaveCount(0);
+  await expect(panel).toContainText('No more than 100 devices can be unmanaged in one go. 101 are selected.');
+  await expect(panel.getByRole('button', { name: 'Unmanage 101 devices' })).toHaveCount(0);
   expect(calls).toEqual([]);
 });
 
@@ -238,7 +245,7 @@ test('read-only tenant can preview but cannot apply', async ({ page }) => {
   await list.getByRole('button', { name: 'Unmanage 1', exact: true }).click();
   const panel = page.locator('[data-asset-manage-preview]');
   await expect(panel).toContainText('is read-only. Changes are off.');
-  await expect(panel.getByRole('button', { name: 'Unmanage 1 asset' })).toBeDisabled();
+  await expect(panel.getByRole('button', { name: 'Unmanage 1 device' })).toBeDisabled();
   expect(calls.map(x => x.path)).toEqual(['/api/csp/assets/preview']);
 });
 
@@ -285,11 +292,11 @@ test('optional reference validation preserves the entered reference', async ({ p
   await list.getByRole('button', { name: 'Unmanage 1', exact: true }).click();
   const panel = page.locator('[data-asset-manage-preview]');
   await panel.getByLabel('Change reference', { exact: true }).fill('CHG 0012');
-  await expect(panel.getByRole('button', { name: 'Unmanage 1 asset' })).toBeDisabled();
+  await expect(panel.getByRole('button', { name: 'Unmanage 1 device' })).toBeDisabled();
   await panel.getByLabel('Change reference', { exact: true }).fill('CHG0012');
-  await expect(panel).toContainText('Optional. Recorded in Audit with this asset change.');
-  await panel.getByRole('button', { name: 'Unmanage 1 asset' }).click();
-  await expect(panel).toContainText('Verified: 1 asset changed.');
+  await expect(panel).toContainText('Optional. Recorded in Audit with this device change.');
+  await panel.getByRole('button', { name: 'Unmanage 1 device' }).click();
+  await expect(panel).toContainText('Verified: 1 device changed.');
   expect(calls[1].ref).toBe('CHG0012');
   await panel.getByRole('button', { name: 'Close', exact: true }).click();
   await expect(list.getByRole('button', { name: 'Managed 100', exact: true })).toBeFocused();
@@ -314,8 +321,8 @@ test('apply explains assets left out after the preview', async ({ page }) => {
   await list.getByRole('checkbox', { name: 'Select cam-lobby-2' }).check();
   await list.getByRole('button', { name: 'Manage 2', exact: true }).click();
   const panel = page.locator('[data-asset-manage-preview]');
-  await panel.getByRole('button', { name: 'Manage 2 assets' }).click();
-  await expect(panel).toContainText('Verified: 1 asset changed.');
+  await panel.getByRole('button', { name: 'Manage 2 devices' }).click();
+  await expect(panel).toContainText('Verified: 1 device changed.');
   await expect(panel).toContainText('cam-lobby-2: already managed');
 });
 
@@ -326,11 +333,11 @@ for (const undo of [false, true]) {
     await list.getByRole('checkbox', { name: 'Select edge-gw-01', exact: true }).check();
     await list.getByRole('button', { name: 'Unmanage 1', exact: true }).click();
     const panel = page.locator('[data-asset-manage-preview]');
-    await panel.getByRole('button', { name: 'Unmanage 1 asset' }).click();
-    await expect(panel).toContainText('Verified: 1 asset changed.');
+    await panel.getByRole('button', { name: 'Unmanage 1 device' }).click();
+    await expect(panel).toContainText('Verified: 1 device changed.');
     if (undo) {
       await panel.getByRole('button', { name: 'Undo', exact: true }).click();
-      await expect(panel).toContainText('Undo verified: 1 asset changed.');
+      await expect(panel).toContainText('Undo verified: 1 device changed.');
     }
     await expect(panel.getByRole('status')).toBeFocused();
   });
@@ -342,9 +349,9 @@ for (const action of ['manage', 'unmanage']) {
     const list = page.locator('[data-panel-id="assets-list"]');
     await list.getByRole('button', { name: 'All 103', exact: true }).click();
     await list.getByRole('checkbox', { name: 'Select edge-gw-01', exact: true }).check();
-    await list.getByRole('button', { name: 'Next', exact: true }).click();
+    await showRest(list); await list.getByRole('button', { name: 'Next', exact: true }).click();
     await expect(list.locator('tbody').getByRole('checkbox').first()).toHaveAccessibleName('Select edge-gw-51');
-    await list.getByRole('button', { name: 'Next', exact: true }).click();
+    await showRest(list); await list.getByRole('button', { name: 'Next', exact: true }).click();
     await list.getByRole('checkbox', { name: 'Select printer-4f', exact: true }).check();
     const label = action === 'manage' ? 'Manage' : 'Unmanage';
     await list.getByRole('button', { name: `${label} 1`, exact: true }).click();
@@ -362,12 +369,13 @@ test('review: the 100 cap counts only the chosen action', async ({ page }) => {
   await list.getByRole('button', { name: 'All 103', exact: true }).click();
   for (let p = 0; p < 3; p++) {
     await expect(list.locator('tbody').getByRole('checkbox').first()).toHaveAccessibleName(`Select edge-gw-${String(p * 50 + 1).padStart(2, '0')}`);
+    if (p < 2) { await showRest(list); await expect(list.locator('tbody tr')).toHaveCount(50); }
     for (const box of await list.locator('tbody').getByRole('checkbox').all()) await box.check();
     if (p < 2) await list.getByRole('button', { name: 'Next', exact: true }).click();
   }
   await list.getByRole('button', { name: 'Manage 2', exact: true }).click();
   const panel = page.locator('[data-asset-manage-preview]');
-  await expect(panel.getByRole('button', { name: 'Manage 2 assets' })).toBeEnabled();
+  await expect(panel.getByRole('button', { name: 'Manage 2 devices' })).toBeEnabled();
   expect(calls[0].body).toEqual({ action: 'manage', cqids: ['cq-101', 'cq-102'] });
   await expect(panel).toContainText('Left outNone');
 });
@@ -380,10 +388,10 @@ for (const errorOn of ['apply', 'undo'] as const) {
     await list.getByRole('button', { name: 'Unmanage 1', exact: true }).click();
     const panel = page.locator('[data-asset-manage-preview]');
     const readsBeforeApply = queries.length;
-    await panel.getByRole('button', { name: 'Unmanage 1 asset' }).click();
+    await panel.getByRole('button', { name: 'Unmanage 1 device' }).click();
     let readsBeforeUndo = 0;
     if (errorOn === 'undo') {
-      await expect(panel).toContainText('Verified: 1 asset changed.');
+      await expect(panel).toContainText('Verified: 1 device changed.');
       await expect(list.getByRole('checkbox', { name: 'Select edge-gw-01', exact: true })).toHaveCount(0);
       readsBeforeUndo = queries.length;
       await panel.getByRole('button', { name: 'Undo', exact: true }).click();

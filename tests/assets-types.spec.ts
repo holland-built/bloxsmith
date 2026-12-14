@@ -64,7 +64,7 @@ test('types read largest first, top eight, with the rest behind "+29 more"', asy
   await setup(page);
   await page.goto('/#assets');
 
-  const list = page.getByRole('list', { name: 'Asset types, largest first' });
+  const list = page.getByRole('list', { name: 'Device types, largest first' });
   const rows = list.getByRole('button');
   await expect(rows).toHaveCount(8);
   await expect(rows.first()).toHaveAccessibleName('Unclassified 636 29%');

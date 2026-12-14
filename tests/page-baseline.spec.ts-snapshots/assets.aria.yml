@@ -4,12 +4,68 @@
   - group: Find the devices Infoblox knows about. Changes your Infoblox About this page
   - list "Headline numbers":
     - listitem:
-      - button "Assets 2"
+      - button "Devices 2"
     - listitem:
       - button "Unclassified 0 0.0% of all"
     - listitem:
       - button "Types 2"
   - button "Arrange panels"
+  - button "About Asset list": ⓘ
+  - button "Options for Asset list": ⋯
+  - region "Devices":
+    - heading "Devices" [level=2]
+    - text: 1 of 1
+    - textbox "Search devices by name, IP address or hardware (MAC) address":
+      - /placeholder: Find device or IP
+    - button "Search"
+    - button "Refresh"
+    - group "Managed devices filter":
+      - button "Managed —" [pressed]
+      - button "Unmanaged —"
+      - button "All —"
+    - paragraph: Managed devices, last seen first. Headline numbers include all devices.
+    - table:
+      - rowgroup:
+        - row "Select all shown Name Type Managed Provider Vendor Last seen":
+          - columnheader "Select all shown":
+            - checkbox "Select all shown" [disabled]
+            - text: Select all shown
+          - columnheader "Name":
+            - button "Name"
+          - columnheader "Type":
+            - button "Type"
+          - columnheader "Managed"
+          - columnheader "Provider":
+            - button "Provider"
+          - columnheader "Vendor":
+            - button "Vendor"
+          - columnheader "Last seen":
+            - button "Last seen"
+      - rowgroup:
+        - row /View details for baseline-asset-a Select baseline-asset-a Managed state could not be read baseline-asset-a Server Not checked baseline-provider baseline-vendor \d+[hmsp]+ ago/:
+          - cell "View details for baseline-asset-a Select baseline-asset-a Managed state could not be read":
+            - button "View details for baseline-asset-a"
+            - checkbox "Select baseline-asset-a" [disabled]
+            - text: Select baseline-asset-a Managed state could not be read
+          - cell "baseline-asset-a"
+          - cell "Server"
+          - cell "Not checked"
+          - cell "baseline-provider"
+          - cell "baseline-vendor"
+          - cell /\d+[hmsp]+ ago/
+    - text: Page 1 of 1
+    - button "Previous" [disabled]
+    - button "Next" [disabled]
+  - region "Device details": Pick a device to see its details and the addresses it has had.
+  - heading "Asset Inventory" [level=2]
+  - text: found by Infoblox
+  - 'button "About: Asset Inventory"': "About: ⓘ"
+  - 'button "Options: Asset Inventory"'
+  - list "Device types, largest first":
+    - listitem:
+      - button /Router 1 \d+%/
+    - listitem:
+      - button /Server 1 \d+%/
   - heading "Coverage gaps" [level=2]
   - text: devices a tool has not reported
   - 'button "About: Coverage gaps"': "About: ⓘ"
@@ -18,59 +74,6 @@
     - listitem:
       - link "Seen on the network, not by the Infoblox agent 1 Infoblox Endpoint · seen by DHCP logs or your Infoblox servers":
         - /url: "#assets?gap=Infoblox%20Endpoint"
-  - heading "Asset Inventory" [level=2]
-  - text: found by Infoblox
-  - 'button "About: Asset Inventory"': "About: ⓘ"
-  - 'button "Options: Asset Inventory"'
-  - list "Asset types, largest first":
-    - listitem:
-      - button /Router 1 \d+%/
-    - listitem:
-      - button /Server 1 \d+%/
-  - heading "Asset list" [level=2]
-  - group "Managed assets filter":
-    - button "Managed —" [pressed]
-    - button "Unmanaged —"
-    - button "All —"
-  - 'button "About: Asset list"': "About: ⓘ"
-  - 'button "Options: Asset list"'
-  - paragraph: Showing managed assets only. Headline numbers include all assets.
-  - textbox "Search assets by name, IP address or hardware (MAC) address":
-    - /placeholder: Name or address
-  - button "Search"
-  - button "Refresh"
-  - table:
-    - rowgroup:
-      - row "Select all assets on this page Name Type Managed Provider Vendor Last seen":
-        - columnheader "Select all assets on this page":
-          - checkbox "Select all assets on this page" [disabled]
-          - text: Select all assets on this page
-        - columnheader "Name":
-          - button "Name"
-        - columnheader "Type":
-          - button "Type"
-        - columnheader "Managed"
-        - columnheader "Provider":
-          - button "Provider"
-        - columnheader "Vendor":
-          - button "Vendor"
-        - columnheader "Last seen":
-          - button "Last seen"
-    - rowgroup:
-      - row /View details for baseline-asset-a Select baseline-asset-a Managed state could not be read baseline-asset-a Server Not checked baseline-provider baseline-vendor \d+[hmsp]+ ago/:
-        - cell "View details for baseline-asset-a Select baseline-asset-a Managed state could not be read":
-          - button "View details for baseline-asset-a"
-          - checkbox "Select baseline-asset-a" [disabled]
-          - text: Select baseline-asset-a Managed state could not be read
-        - cell "baseline-asset-a"
-        - cell "Server"
-        - cell "Not checked"
-        - cell "baseline-provider"
-        - cell "baseline-vendor"
-        - cell /\d+[hmsp]+ ago/
-  - text: 1–1 of 1 · Page 1 of 1
-  - button "Previous" [disabled]
-  - button "Next" [disabled]
   - heading "Discovery connections" [level=2]
   - text: view only
   - 'button "About: Discovery connections"': "About: ⓘ"

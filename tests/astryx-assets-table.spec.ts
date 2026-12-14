@@ -75,7 +75,7 @@ for (const fail of [false, true]) {
       expect(await tick.boundingBox()).toEqual(before);
       await tick.press('Space');
       await expect(tick).not.toBeChecked();
-      const all = list.getByRole('checkbox', { name: 'Select all assets on this page', exact: true });
+      const all = list.getByRole('checkbox', { name: 'Select all shown', exact: true });
       await all.check();
       await expect(list.getByText('2 selected', { exact: true })).toBeVisible();
       await expect(unknown).toBeDisabled();
@@ -87,7 +87,7 @@ for (const fail of [false, true]) {
       await expect(all).toBeChecked({ indeterminate: true });
       await all.check();
       await expect(list.getByText('2 selected', { exact: true })).toBeVisible();
-      await expect(list.getByText('Showing managed assets only.', { exact: false })).toBeVisible();
+      await expect(list.getByText('Managed devices, last seen first.', { exact: false })).toBeVisible();
       await list.getByRole('button', { name: 'Name', exact: true }).click();
       await expect(list.getByRole('columnheader', { name: 'Name', exact: true })).toHaveAttribute('aria-sort', 'descending');
       const row = list.getByRole('button', { name: 'View details for edge-gateway', exact: true });
@@ -105,7 +105,7 @@ for (const fail of [false, true]) {
 test('select all remains reachable on a phone and unknown states explain why', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 1000 });
   const list = await openAssets(page);
-  const all = list.getByRole('checkbox', { name: 'Select all assets on this page', exact: true });
+  const all = list.getByRole('checkbox', { name: 'Select all shown', exact: true });
   await all.focus();
   await all.press('Space');
   await expect(list.getByText('2 selected', { exact: true })).toBeVisible();

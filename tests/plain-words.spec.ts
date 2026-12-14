@@ -58,7 +58,7 @@ test('Audit names each kind of event in words', async ({ page }) => {
 test('on a phone the Assets search box stays inside its card', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/#assets');
-  const box = page.getByRole('textbox', { name: 'Search assets by name' });
+  const box = page.getByRole('textbox', { name: 'Search devices by name' });
   const card = page.locator('[data-panel-id]').filter({ has: box });
   const b = await box.boundingBox();
   const c = await card.boundingBox();

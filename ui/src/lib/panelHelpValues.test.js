@@ -463,9 +463,20 @@ const CLAIMS = [
     says: /One row per device, 50 to a page\./,
     file: ASSETS,
     proofs: [
-      { re: /const PAGE_SIZE = 50/, expect: 'PAGE_SIZE = 50' },
       { re: /rowCap=\{PAGE_SIZE\}/, expect: 'the table draws at most PAGE_SIZE rows' },
     ],
+  },
+  {
+    panel: 'assets-list',
+    says: /One row per device, 50 to a page\./,
+    file: 'ui/src/lib/assetList.js',
+    proofs: [{ re: /const PAGE_SIZE = 50/, expect: 'PAGE_SIZE = 50' }],
+  },
+  {
+    panel: 'assets-list',
+    says: /The first 25 show until you ask for more\./,
+    file: 'ui/src/lib/assetList.js',
+    proofs: [{ re: /const SHOWN_AT_FIRST = 25/, expect: 'SHOWN_AT_FIRST = 25' }],
   },
   {
     panel: 'security-exposed-surface',
