@@ -1,5 +1,5 @@
 import { test, expect, type Page } from './fixtures';
-import { installBaselineWorld } from './page-fixtures';
+import { dataPayload, installBaselineWorld } from './page-fixtures';
 
 // GUI audit round 3, job r3x: the Status pages (Overview, Daily, Best
 // practices, Value). Each test names the finding it pins.
@@ -103,6 +103,9 @@ const dnsVerdict = (page: Page) => page.locator('[data-panel-id="overview-servic
 
 for (const [servfail, nxdomain, word] of [[6, 10, 'Review'], [100, 0, 'Review'], [5, 0, 'Review'], [4.9, 60, 'Healthy']] as const) {
   test(`DNS verdict: ${servfail}% failed and ${nxdomain}% name not found is ${word}`, async ({ page }) => {
+    // No zone has anything wrong, so only the lookups decide.
+    const d = dataPayload();
+    await page.route('**/api/data*', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ ...d, zones: d.zones.map((z) => ({ ...z, issues: [] })) }) }));
     await page.route('**/api/csp/dns-health', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify(dnsHealth(servfail, nxdomain)) }));
     await page.goto('/#overview');
     await expect(page.locator('[data-panel-id="dns-hero"] [data-dns-health]').first()).toContainText(/Failed\s*\d/);

@@ -26,7 +26,7 @@ async function setup(page: Page, opts: { move?: boolean, verified?: boolean, cla
   await pickOption(wizard.getByLabel('Zone', { exact: true }), 'dns/auth_zone/baseline-1');
   if (opts.move) await wizard.getByRole('radio', { name: 'Move', exact: true }).check();
   await wizard.getByRole('button', { name: 'Next', exact: true }).click();
-  if (opts.move) await pickOption(wizard.getByLabel('Tenant', { exact: true }), 'target');
+  if (opts.move) await pickOption(wizard.getByLabel('Account', { exact: true }), 'target');
   await pickOption(wizard.getByLabel('DNS view', { exact: true }), 'dns/view/internal');
   await wizard.getByRole('button', { name: 'Next', exact: true }).click();
   await expect(wizard.getByRole('columnheader', { name: 'Already there', exact: true })).toBeVisible();

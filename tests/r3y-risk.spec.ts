@@ -92,7 +92,7 @@ test('C8: Audit Detail says what happened without internal ids or version tags',
   await expect(log.getByRole('row')).toHaveCount(6);
   const text = await log.locator('tbody').innerText();
   for (const raw of ['dns/record/', 'ipam/address_block', 'Prefix length', 'v0.0.0', 'From version']) expect(text, raw).not.toContain(raw);
-  await expect(log).toContainText('Subnet: 10.10.0.0/24');
+  await expect(log).toContainText('Network: 10.10.0.0/24');
   await expect(log).toContainText('Item: DNS record baseline-1');
 });
 

@@ -37,7 +37,7 @@ test('one row per name with its detail beside it, opened by keyboard, with searc
   const lines = screen.locator('.ev-row');
   const detail = screen.locator('.ev-detail');
   await expect(lines).toHaveCount(3);
-  await expect(lines.nth(0)).toContainText('Option 252 on 1 subnet');
+  await expect(lines.nth(0)).toContainText('Option 252 on 1 network');
   await expect(lines.nth(1)).toContainText('autodiscover');
   // One table at a time: the picked name's.
   await expect(screen.locator('table')).toHaveCount(1);

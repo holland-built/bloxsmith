@@ -31,7 +31,7 @@ test('the full band is coloured, healthy is not', async ({ page }) => {
   expect(await full.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe(cardColor);
   const num = full.locator('.kpi-num');
   const numColor = await num.evaluate((el) => getComputedStyle(el).color);
-  const subnetsColor = await strip.getByRole('button', { name: /^Subnets/ }).locator('.kpi-num').evaluate((el) => getComputedStyle(el).color);
+  const subnetsColor = await strip.getByRole('button', { name: /^Networks/ }).locator('.kpi-num').evaluate((el) => getComputedStyle(el).color);
   expect(numColor).not.toBe(subnetsColor);
   await expect(num.locator('svg')).toBeVisible();
   // The explanation is the tile's description, not part of its name.

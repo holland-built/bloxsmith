@@ -48,6 +48,10 @@
       - text: "1 host is not confirmed as working: baseline-host-b (Review)."
       - link "View hosts":
         - /url: "#infra"
+    - paragraph:
+      - text: /DNS lookups, last 24 hours: \d+\.\d+% failed, \d+% had no such name\./
+      - link "View DNS":
+        - /url: "#dns"
     - status: 6 of 6.
   - region "1 of 3 hosts is not online details":
     - button "Back to the list"
@@ -164,7 +168,7 @@
       - 'link "Critical: Hosts not online 1 of 3"':
         - /url: "#infra?status=offline"
         - text: ""
-      - 'link /Critical: Subnets \d+% full 1 of 3/':
+      - 'link /Critical: Networks \d+% full 1 of 3/':
         - /url: "#network?minUtil=90&links=1"
         - text: ""
       - link /DNS queries \d+ a second/:
