@@ -75,7 +75,7 @@ test('R3-B2: a part-failed panel line is body size with the standard Try again',
 test('R3-B3: Infra "Discovered assets" counts the same assets as the Assets page', async ({ page }) => {
   await page.goto('/#assets');
   const strip = page.getByRole('list', { name: 'Headline numbers' });
-  const tile = strip.getByRole('button', { name: /^Assets [\d,]+$/ });
+  const tile = strip.getByRole('button', { name: /^Devices [\d,]+$/ });
   await expect(tile).toBeVisible();
   const n = (await tile.getAttribute('aria-label') ?? await tile.innerText()).match(/[\d,]+/)?.[0];
   expect(n).toBeTruthy();

@@ -97,6 +97,8 @@ test('#network: the buttons stay on the title line when the panel is widened lat
 test('#assets on a touch phone: the search row never sits under the buttons', async ({ browser }) => {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
   const page = await ctx.newPage();
+  // A context of its own starts in Novice, which has no panel menu.
+  await page.addInitScript(() => localStorage.setItem('bloxsmith.view', 'advanced'));
   await installBaselineWorld(page);
   await page.goto('/#assets');
   const box = page.getByLabel('Search devices by name, IP address or hardware (MAC) address', { exact: true });

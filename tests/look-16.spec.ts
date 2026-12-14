@@ -279,7 +279,7 @@ test.describe('Novice', () => {
     await expect(panel(page).locator('[data-net-summary]')).toHaveText('16 networks · 1 at 90% or more · 5 at 70–89% · 2 DHCP leases');
     const PANELS = [['DHCP Leases', 'network-dhcp-leases'], ['DHCP Requests', 'network-dhcp-requests'], ['Utilization Distribution', 'network-utilization-distribution'],
       ['IP spaces — most used', 'network-ipam-spaces'], ['Overlapping ranges', 'network-overlaps'], ['Cloud: planned vs built', 'network-cloud-plan']];
-    await expect(page.locator('.net-fold > summary')).toHaveText(PANELS.map(([n]) => (n === 'DHCP Requests' ? `${n}Couldn't read all of it` : n))); // one of its made-up reads failed
+    await expect(page.locator('.net-fold > summary')).toHaveText(PANELS.map(([n]) => (n === 'DHCP Requests' ? `${n} Couldn't read all of it` : n))); // one of its made-up reads failed
     for (const [name, id] of PANELS) {
       await expect(page.locator(`[data-panel-id="${id}"]`)).toHaveCount(0);
       await fold(page, name).click();
@@ -526,7 +526,7 @@ test.describe('Novice, round 2', () => {
     await page.route('**/api/csp/dhcp-requests*', (r) => r.fulfill(json({ error: 'x' }, 503)));
     await page.route('**/api/ipam/overlaps*', (r) => r.fulfill(json({ status: 'error', error: 'x' })));
     await open(page);
-    for (const name of ['DHCP Requests', 'Overlapping ranges']) await expect(fold(page, name)).toHaveText(`${name}Couldn't read it`, { timeout: 30_000 });
+    for (const name of ['DHCP Requests', 'Overlapping ranges']) await expect(fold(page, name)).toHaveText(`${name} Couldn't read it`, { timeout: 30_000 });
     await expect(fold(page, 'DHCP Leases')).toHaveText('DHCP Leases');
   });
 });

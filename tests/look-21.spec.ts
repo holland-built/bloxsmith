@@ -602,7 +602,7 @@ test('Manage devices on a phone brings the list back, with its button focused', 
   await page.setViewportSize({ width: 390, height: 844 });
   await world(page);
   await open(page);
-  await list(page).getByRole('button', { name: 'View details for edge-gw-002', exact: true }).click();
+  await list(page).locator('tbody tr').nth(1).locator('td').nth(1).click();
   await detail(page).getByRole('button', { name: 'Manage devices' }).click();
   await expect(detail(page)).toHaveCount(0);
   await expect(bar(page).getByRole('button', { name: 'Unmanage 1' })).toBeFocused();
@@ -613,7 +613,7 @@ test('an account switch with a device open on a phone leaves no extra Back step'
   await page.setViewportSize({ width: 390, height: 844 });
   const { change } = await world(page);
   await open(page);
-  await list(page).getByRole('button', { name: 'View details for edge-gw-002', exact: true }).click();
+  await list(page).locator('tbody tr').nth(1).locator('td').nth(1).click();
   await expect.poll(() => page.evaluate(() => !!history.state?.deviceOpen)).toBe(true);
   change();
   await expect(tick(page, 'second-gw-001')).toBeVisible(SWITCH);
