@@ -200,3 +200,16 @@ func TestAssetManageViewerAndExpiredPlan(t *testing.T) {
 		t.Fatalf("expired=%d %s", w.Code, w.Body.String())
 	}
 }
+
+// The page shows this sentence as it is, so it says "account" like the page does.
+func TestAssetManageUnknownAccountIsSaidInThePagesWords(t *testing.T) {
+	t.Parallel()
+	_, d, _ := lockedTestServer(t)
+	r := refReq("POST", "/api/csp/assets/preview", `{}`, "")
+	r = r.WithContext(context.WithValue(r.Context(), pinnedIDKey, pinnedID{"", "not known"}))
+	w := httptest.NewRecorder()
+	d.assetManagePreview(w, r, map[string]any{})
+	if w.Code != 409 || !strings.Contains(w.Body.String(), "The active account could not be identified") {
+		t.Fatalf("unknown account = %d %s", w.Code, w.Body.String())
+	}
+}
