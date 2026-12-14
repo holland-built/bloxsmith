@@ -148,7 +148,7 @@ export function retryDelayMs(attempt, rng = Math.random) {
 // 75 render sites by hand, which is the per-call-site mistake this codebase has
 // already had to undo once.
 
-const feeds = new Set() // entries: { failed, retrying, retry(delayMs), url, coldMs, reload(request), dropOlder() }
+const feeds = new Set() // entries: { failed, retrying, retry(delayMs), url, coldMs, reload(request), dropOlder(), forget(active) }
 const feedListeners = new Set()
 let feedSnapshot = { failed: false, retrying: false }
 
@@ -418,6 +418,7 @@ export function __resetAdoptionForTests() {
   holding.clear()
   refreshRun += 1
   knownTenant = null
+  knownAccount = null
 }
 
 /**
@@ -583,8 +584,31 @@ export function noteTenant(active) {
   const was = knownTenant
   knownTenant = active
   if (was === null || was === active) return undefined
+  return startAfresh()
+}
+
+let knownAccount = null
+
+/**
+ * The same for `<tenant>/<account>`, which names the account a tenant is
+ * switched into (/api/vault/write-target). Only a move inside one tenant counts
+ * here: noteTenant answers for the tenant itself, so a switch is told once.
+ */
+export function noteAccount(id) {
+  if (!id) return undefined
+  const was = knownAccount
+  knownAccount = id
+  const tenant = (v) => v.split('/')[0]
+  if (was === null || was === id || tenant(was) !== tenant(id)) return undefined
+  return startAfresh()
+}
+
+function startAfresh() {
   // Forms kept from the account before (Automate's jobs and their previews)
   // start afresh, so nothing filled or previewed there runs on this one.
+  // What the feeds hold goes at once, not when the new answers come: a read that
+  // then fails would leave the old account's rows on screen as the new one's.
+  for (const feed of feeds) feed.forget(knownTenant)
   if (typeof window !== 'undefined') window.dispatchEvent(new Event('bx:tenant-changed'))
   return refreshFeeds({ bust: false })
 }
@@ -949,6 +973,23 @@ export function useApi(url, { poll, coldMs, adoptIfFresherThan, live: liveFeed =
     entry.dropOlder = () => {
       floorRef.current = requestRef.current + 1
       takeoversRef.current += 1
+    }
+    // Another Infoblox account: nothing held belongs to it, as with a new url.
+    // The one answer kept is the one that named the new account
+    // (/api/vault/status), because it already is the new account's. This only
+    // clears: refreshFeeds, right after it, drops what is on its way and reads.
+    entry.forget = (active) => {
+      if (!url || (active && data?.active === active)) return // no address: nothing would come to end the loading
+      clearTimeout(retryTimerRef.current)
+      retryTimerRef.current = null
+      failuresRef.current = 0
+      warmRef.current = false
+      answeredAtRef.current = null
+      readAtRef.current = null
+      setData(null)
+      setError(null)
+      setRetrying(false)
+      setLoading(true)
     }
     entry.reload = (request) => {
       clearTimeout(retryTimerRef.current)

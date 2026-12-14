@@ -33,7 +33,8 @@ test('normal: first panel, donut kept, reasons ranked, filters and location note
   await expect(rows(page).first()).toContainText('nios-x-dal-2');
   await expect(rows(page).last()).toContainText('nios-x-dal-4');
   await expect(detail(page).getByRole('heading', { name: 'nios-x-dal-2' })).toBeVisible();
-  await expect(p.getByRole('note')).toContainText("3 of 4 hosts at Dallas are not online. Check the site's link first.");
+  // Over the rows, and again in the details of a host at that site.
+  for (const where of [p.locator('.ev-list'), detail(page)]) await expect(where.getByRole('note')).toHaveText("3 of 4 hosts at Dallas are not online. Check the site's link first.");
   const filters = p.getByRole('group', { name: 'Filter hosts by reason' });
   await filters.getByRole('button', { name: /^Busy/ }).click();
   await expect(rows(page)).toHaveCount(1);
@@ -117,7 +118,7 @@ test('the details beside the list are read only and handle unchecked load; setti
   const beside = detail(page);
   await expect(beside.getByRole('heading', { name: 'nios-x-east', exact: true })).toBeFocused();
   await expect(beside.getByRole('region', { name: 'Services on this host' })).toBeVisible();
-  for (const fact of ['IP address', 'NAT IP', 'Version', 'Last checked']) await expect(beside.getByText(fact, { exact: true })).toBeVisible();
+  for (const fact of ['Location', 'IP address', 'NAT IP', 'Version', 'Last checked']) await expect(beside.getByText(fact, { exact: true })).toBeVisible();
   await beside.getByText('Load and settings', { exact: true }).click();
   await expect(beside.getByRole('region', { name: 'Load' })).toContainText('Not checked');
   await expect(beside.getByRole('region', { name: 'Load' })).not.toContainText(/\b0%/);
@@ -169,9 +170,8 @@ for (const width of [1440, 390]) for (const theme of ['light', 'dark']) {
         return (Math.max(bg, fg) + 0.05) / (Math.min(bg, fg) + 0.05);
       });
     });
-    // On a phone the site's note is on the host's own page, opened below.
-    expect(contrast.map((c) => c !== null)).toEqual([true, width === 1440, true]);
-    for (const ratio of contrast.filter((c) => c !== null)) expect(ratio).toBeGreaterThanOrEqual(4.5);
+    expect(contrast.map((c) => c !== null)).toEqual([true, true, true]);
+    for (const ratio of contrast) expect(ratio).toBeGreaterThanOrEqual(4.5);
     fs.mkdirSync('mockups', { recursive: true });
     await panel(page).scrollIntoViewIfNeeded();
     await panel(page).screenshot({ path: `mockups/host-triage-${width}-${theme}.png` });
@@ -189,7 +189,8 @@ for (const theme of ['light', 'dark']) {
     await page.goto('/#infra');
     const tip = panel(page).getByRole('button', { name: 'How hosts are ranked' });
     expect(await tip.evaluate(el => parseFloat(getComputedStyle(el).borderRadius) >= Math.max(el.clientWidth, el.clientHeight) / 2)).toBe(true);
-    await expect(panel(page).getByRole('note')).toHaveCSS('border-radius', '6px');
+    for (const note of await panel(page).getByRole('note').all()) await expect(note).toHaveCSS('border-radius', '6px');
+    await expect(panel(page).getByRole('note')).toHaveCount(2);
     await tip.hover();
     await expect(await tooltipFor(page, tip)).toBeVisible();
   });

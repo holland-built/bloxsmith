@@ -9,6 +9,7 @@
 .ht-lost { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 12px 19px; border-top: 1px solid var(--color-card-border); color: var(--color-txt); }
 .ht-skeleton { margin: 8px 0; }
 .ht-note { margin: 14px 0 2px; padding: 12px; border-radius: var(--radius-mark); background: var(--pill-warn-bg); color: var(--pill-warn-fg); }
+.ht-over { margin: 0 19px 14px; }
 .ht-detail > section { padding: 14px 0; }
 .ht-detail h3 { font-weight: 600; margin-bottom: 6px; }
 .ht-detail section > p { font-size: var(--text-hint); }
@@ -29,6 +30,7 @@
   .host-triage .ev-state { display: none; }
   .host-triage .ev-extra .ev-tag { display: inline-block; max-width: 92px; white-space: normal; }
   .ht-lost { padding: 12px 14px; }
+  .ht-over { margin: 0 14px 12px; }
 }
 @media (pointer: coarse) {
   .ht-button { min-height: 44px; }

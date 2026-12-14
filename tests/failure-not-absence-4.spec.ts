@@ -492,9 +492,9 @@ test.describe('Infra → host inventory (host with status "unknown")', () => {
     await expect(pendingRow.getByText(/unknown/i)).toHaveCount(0);
 
     // The bar breaks Unknown out into its own part rather than burying the
-    // unreported host inside the Other bucket alongside the pending one.
+    // unreported host in with the pending one, which has its own part too.
     const status = card(page, 'Host Status');
     await expect(status.locator('.chart-split-item', { hasText: 'Unknown' })).toHaveText('1Unknown50%');
-    await expect(status.locator('.chart-split-item', { hasText: 'Other' })).toHaveText('1Other50%');
+    await expect(status.locator('.chart-split-item', { hasText: 'Waiting to be set up' })).toHaveText('1Waiting to be set up50%');
   });
 });

@@ -30,7 +30,7 @@ const fold = (page: Page, name: string) => page.locator('.net-fold').filter({ ha
 const toView = (page: Page, view: 'Novice' | 'Advanced') => page.getByRole('button', { name: view, exact: true }).first().click();
 const noSideways = async (page: Page) => expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
 
-type World = { triage?: unknown; services?: unknown; metrics?: unknown; data?: unknown };
+type World = { triage?: unknown; services?: unknown; metrics?: unknown; data?: unknown; active?: string; account?: string };
 // Read on every request, so a test can change the next answer.
 let world: World = {};
 let sent: string[] = [];
@@ -47,6 +47,11 @@ async function install(page: Page, start: World = {}) {
   await page.route('**/api/data*', (r) => {
     if (typeof world.data === 'number') return json(r, { error: 'down' }, world.data);
     return json(r, { ...structuredClone(dataPayload()), hosts: HOSTS.map(({ id, ip, name, status, ophid }) => ({ id, ip, name, status, ophid, type: 'onprem' })), _totals: { ...dataPayload()._totals, hosts: HOSTS.length } });
+  });
+  await page.route('**/api/vault/write-target*', (r) => (world.account ? json(r, { known: true, tenant: `baseline-tenant/${world.account}`, label: 'Baseline Tenant', writable: false }) : r.fallback()));
+  await page.route('**/api/vault/status*', async (r) => {
+    if (!world.active) return r.fallback();
+    return json(r, { active: world.active, exists: true, ready: true, unlocked: true, vaultMode: false, tenants: [{ id: world.active, label: world.active }], writeAllowed: [], update: {}, llm: {} });
   });
   page.on('request', (r) => {
     const u = new URL(r.url());
@@ -244,6 +249,35 @@ for (const view of ['novice', 'advanced'] as const) {
       expect(page.url()).not.toMatch(/secret|bind-key|named/);
       expect(await page.evaluate(() => JSON.stringify(window.history.state) + JSON.stringify(localStorage))).not.toMatch(/bind-key/);
     });
+
+    test('fix 2: after a refresh that failed, every number says when it is from', async ({ page }) => {
+      await install(page);
+      await page.clock.install({ time: FIXED_NOW });
+      await open(page);
+      Object.assign(world, { data: 500, services: 500, metrics: 500 });
+      await page.clock.runFor(61_000);
+      const FROM = /Couldn't refresh, from \d+:\d\d [AP]M/;
+      if (view === 'advanced') {
+        await expect(page.locator('[data-headlines-stale]')).toContainText(FROM);
+        await expect(page.getByRole('list', { name: 'Headline numbers' })).toContainText('7');
+      }
+      for (const [name, id] of [['Service Health', 'infra-service-health'], ['Host Inventory', 'infra-host-inventory'], ['Host Status', 'infra-host-status']]) {
+        if (view === 'novice') {
+          await expect(fold(page, name).locator('summary')).toContainText(FROM);
+          await fold(page, name).locator('summary').click();
+        }
+        await expect(page.locator(`[data-panel-id="${id}"]`)).toContainText(FROM);
+      }
+      await expect(page.locator('[data-panel-id="infra-host-inventory"]').getByRole('row', { name: /dal-a/ })).toBeVisible();
+    });
+
+    test('fix 4: a filter that is on can always be turned off', async ({ page }) => {
+      await install(page, { triage: { ...HOST_TRIAGE, total: 1, rows: [HOSTS[6]] } });
+      await page.goto('/#infra?why=Busy');
+      await expect(panel(page)).toContainText('No hosts match this filter.');
+      await panel(page).getByRole('button', { name: /^All/ }).click();
+      await expect(rows(page).locator('.ev-name')).toHaveText(['den-a']);
+    });
   });
 }
 
@@ -259,6 +293,107 @@ test('3: in Advanced a link to a host shows it when its panel is off the page', 
   await expect(heading(page)).toHaveText('lon-a');
 });
 
+test('fix 1: another Infoblox account never shows the hosts of the one before, whatever fails or comes late', async ({ page }) => {
+  await install(page);
+  await page.clock.install({ time: FIXED_NOW });
+  await open(page);
+  await expect(panel(page)).toContainText('6 of 7');
+  // A refresh of the old account is still on its way when the account changes.
+  const held: Route[] = [];
+  let hold = true;
+  await page.route('**/api/csp/host-triage*', (r) => (hold ? void held.push(r) : r.fallback()));
+  Object.assign(world, { active: 'second-account', data: 500, services: 500, metrics: 500 });
+  sent = [];
+  await page.clock.runFor(30_500);
+  await expect.poll(() => held.length).toBeGreaterThan(0);
+  const main = page.getByRole('main');
+  await expect(main).not.toContainText('dal-a');
+  await expect(heading(page)).toHaveCount(0);
+  await expect(panel(page)).toContainText('Checking hosts...');
+  // The new account's own request: one per address, beside the poll before it.
+  await expect.poll(async () => { await page.clock.runFor(200); return held.length; }).toBe(2);
+  const asked = (path: string) => sent.filter((u) => u.endsWith(path)).length;
+  expect([asked('/api/csp/host-triage'), asked('/api/hub/health'), asked('/api/csp/onprem-hosts')]).toEqual([2, 2, 2]);
+  await json(held[1], { error: 'down' }, 500);
+  await expect(panel(page).getByRole('alert')).toContainText("Couldn't load Hosts to look at first");
+  await expect(page.locator('[data-panel-id="infra-host-inventory"]')).toContainText("Couldn't load Host Inventory");
+  await expect(main).not.toContainText('dal-a');
+  // The new account answers, then the old one does.
+  hold = false;
+  Object.assign(world, { services: SERVICES, metrics: METRICS, triage: { ...HOST_TRIAGE, total: 1, rows: [host(9, 'osl-a', 'online', 'Oslo')] } });
+  await panel(page).getByRole('alert').getByRole('button', { name: /again/i }).click();
+  await expect(rows(page).locator('.ev-name')).toHaveText(['osl-a']);
+  await json(held[0], { ...HOST_TRIAGE, total: HOSTS.length, rows: HOSTS }).catch(() => {});
+  await page.waitForTimeout(300);
+  await expect(rows(page).locator('.ev-name')).toHaveText(['osl-a']);
+  await expect(heading(page)).toHaveText('osl-a');
+});
+
+test('fix 1: switching the account inside the saved one clears the hosts and reads them again once', async ({ page }) => {
+  await install(page);
+  await page.clock.install({ time: FIXED_NOW });
+  await open(page);
+  await expect(panel(page)).toContainText('6 of 7');
+  await page.waitForLoadState('networkidle');
+  Object.assign(world, { account: 'second', triage: { ...HOST_TRIAGE, total: 1, rows: [host(9, 'osl-a', 'online', 'Oslo')] } });
+  sent = [];
+  // What Settings sends when it has changed the account: the header asks where a change would land.
+  await page.evaluate(() => window.dispatchEvent(new Event('bx:write-target')));
+  await expect(heading(page)).toHaveCount(0);
+  await expect(panel(page)).not.toContainText('dal-a');
+  await page.clock.runFor(600);
+  await expect(rows(page).locator('.ev-name')).toHaveText(['osl-a']);
+  await page.clock.runFor(2_000);
+  expect(sent.filter((u) => u.endsWith('/api/csp/host-triage'))).toHaveLength(1);
+});
+
+test('fix 3: a stopped service no host can be named for is said, and nothing is called clear', async ({ page }) => {
+  await install(page, { triage: { ...HOST_TRIAGE, total: 1, rows: [HOSTS[6]] }, services: [{ ...SERVICES[0], not_running: [{ name: 'DNS', state: 'stopped', host: 'ghost', ip: '10.99.0.9' }] }] });
+  await open(page);
+  await expect(panel(page)).toContainText('1 stopped service could not be matched to a host: DNS');
+  await expect(panel(page)).not.toContainText('No hosts need attention');
+});
+
+test('fix 5: the service-status link shows Service Health when a saved layout hid it', async ({ page }) => {
+  await install(page);
+  const name = '__layout_infra';
+  await page.route('**/api/views', (r) => json(r, { views: [{ name }] }));
+  await page.route(`**/api/views/${name}`, (r) => json(r, { name, order: ['infra-host-triage'], layout: { version: 1, spans: {}, hidden: ['infra-service-health'] } }));
+  await open(page, '#infra?focus=service-status');
+  await expect(page.locator('[data-panel-id="infra-service-health"]')).toHaveCount(0);
+  const landing = page.locator('[data-services-landing]');
+  await expect(landing).toContainText('DNS');
+  await expect(landing).toBeFocused();
+  await expect(landing).toBeInViewport();
+});
+
+test('fix 6: waiting to be set up is grey and counted by its own name', async ({ page }) => {
+  await install(page);
+  await open(page);
+  const badge = (name: string, word: string) => page.locator('[data-panel-id="infra-host-inventory"]').getByRole('row', { name: new RegExp(name) }).getByText(word, { exact: true }).evaluate((el) => getComputedStyle(el).backgroundColor);
+  expect(await badge('new-a', 'Waiting to be set up')).toBe(await badge('syd-a', 'Unknown'));
+  const parts = page.locator('[data-panel-id="infra-host-status"] .chart-split-item');
+  await expect(parts.filter({ hasText: 'Waiting to be set up' })).toHaveText('1Waiting to be set up14%');
+  await expect(parts.filter({ hasText: 'Other' })).toHaveCount(0);
+  await toView(page, 'Novice');
+  await expect(fold(page, 'Host Inventory').locator('summary')).toContainText('1 waiting to be set up');
+});
+
+test('fix 7: the site warning is over the rows, and the open host says what it has no report of', async ({ page }) => {
+  await install(page, { metrics: { availability: 'ok', metrics: [] }, triage: { ...HOST_TRIAGE, total: 3, rows: [...HOSTS.slice(0, 2), host(8, 'zed-a', 'online', '-')] } });
+  await page.route('**/api/csp/dns-health*', (r) => json(r, { status: 'error', metrics: {} }));
+  await open(page);
+  const note = panel(page).locator('.ev-list').getByRole('note');
+  await expect(note).toHaveText("2 of 2 hosts at Dallas are not online. Check the site's link first.");
+  expect((await note.boundingBox())!.y).toBeLessThan((await rows(page).first().boundingBox())!.y);
+  await expect(detail(page).getByRole('note')).toBeVisible();
+  await row(page, 'zed-a').click();
+  await expect(detail(page).getByRole('note')).toHaveCount(0);
+  await expect(detail(page).locator('[data-item-details] > div').filter({ hasText: 'Location' }).locator('dd')).toHaveText('Not reported');
+  await detail(page).getByText('Load and settings', { exact: true }).click();
+  await expect(detail(page).getByRole('region', { name: 'Load' })).toContainText('no recent report');
+});
+
 test('6: every panel is on the page in Advanced, and one click away in Novice', async ({ page }) => {
   await install(page);
   await open(page);
@@ -267,7 +402,7 @@ test('6: every panel is on the page in Advanced, and one click away in Novice', 
   await expect(page.getByRole('list', { name: 'Headline numbers' })).toBeVisible();
   await toView(page, 'Novice');
   await expect(page.getByRole('list', { name: 'Headline numbers' })).toHaveCount(0);
-  await expect(fold(page, 'Host Inventory').locator('summary')).toContainText('7 hosts · 2 not online · 1 Review · 1 unknown');
+  await expect(fold(page, 'Host Inventory').locator('summary')).toContainText('7 hosts · 2 not online · 1 Review · 1 waiting to be set up · 1 unknown');
   await expect(page.locator('.net-more').getByRole('link', { name: 'Discovered assets' })).toHaveAttribute('href', '#assets');
   for (const [name, id] of PANELS) {
     await expect(page.locator(`[data-panel-id="${id}"]`)).toHaveCount(0);

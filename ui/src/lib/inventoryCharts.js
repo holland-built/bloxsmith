@@ -1,13 +1,14 @@
-import { statusBucket } from './statusBucket.js'
+import { isWaiting, statusBucket } from './statusBucket.js'
 import { num } from './measured.js'
 import { UTIL_WARN, UTIL_CRIT, utilBand } from './utilBands.js'
 
 export function hostBuckets(hosts) {
-  const counts = { offline: 0, degraded: 0, active: 0, unknown: 0, other: 0 }
-  for (const host of hosts) counts[statusBucket(host.status)]++
+  const counts = { offline: 0, degraded: 0, active: 0, waiting: 0, unknown: 0, other: 0 }
+  // Waiting to be set up is a normal step, not a fault: grey, under its own name.
+  for (const host of hosts) counts[isWaiting(host.status) ? 'waiting' : statusBucket(host.status)]++
   return [
     ['offline', 'Not online', 'crit'], ['degraded', 'Review', 'warn'],
-    ['active', 'Active', 'ok'], ['unknown', 'Unknown', 'unknown'], ['other', 'Other', 'other'],
+    ['active', 'Active', 'ok'], ['waiting', 'Waiting to be set up', 'other'], ['unknown', 'Unknown', 'unknown'], ['other', 'Other', 'other'],
   ].map(([key, name, state]) => ({ name, value: counts[key], state }))
 }
 

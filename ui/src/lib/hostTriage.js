@@ -1,6 +1,6 @@
 // Pure models for the future Infra triage and troubleshoot views. Arguments
 // are useApi feeds ({ data, error, loading }); this module performs no reads.
-import { statusBucket } from './statusBucket.js'
+import { isWaiting, statusBucket } from './statusBucket.js'
 import { fmtAnswerTime, fmtPerSecond, NOT_CHECKED } from './dnsHealth.js'
 import { hostStatusWord } from './plainWords.js'
 
@@ -14,24 +14,43 @@ const loadChecked = (feed) => !feed?.error && feed?.data?.availability === 'ok' 
 const hostID = (value) => words(value).replace(/^\/?infra\/host\//, '')
 const unique = (hosts, key, value) => !!value && hosts.filter((h) => h[key] === value).length === 1
 
+function runsOn(host, service, hosts, complete) {
+  const ips = split(service.ip)
+  const names = split(service.host)
+  const named = names.includes(host.name)
+  // Names and IPs are independently joined by notRunningRow; their array
+  // positions do not establish pairs when one host has no IP.
+  return complete && named && unique(hosts, 'name', host.name)
+    || host.ip && ips.includes(host.ip) && unique(hosts, 'ip', host.ip) && (!names.length || named)
+}
+
 function hostServices(host, feed, hosts, complete = true) {
   const rows = []
   if (!servicesChecked(feed)) return rows
   for (const bucket of feed?.data ?? []) {
     for (const service of bucket.not_running ?? []) {
-      const ips = split(service.ip)
-      const names = split(service.host)
-      const named = names.includes(host.name)
-      // Names and IPs are independently joined by notRunningRow; their array
-      // positions do not establish pairs when one host has no IP.
-      const matched = complete && named && unique(hosts, 'name', host.name)
-        || host.ip && ips.includes(host.ip) && unique(hosts, 'ip', host.ip) && (!names.length || named)
-      if (matched) {
+      if (runsOn(host, service, hosts, complete)) {
         rows.push({ name: words(service.name) || bucket.name, state: words(service.state) || 'unknown' })
       }
     }
   }
   return rows
+}
+
+// The services not running that no host in the list can be named for. They are on
+// some host, so a list without them must not be called clear.
+function unmatchedServices(feed, hosts, complete) {
+  const lost = { stopped: [], unknown: [] }
+  for (const bucket of servicesChecked(feed) ? feed.data : []) {
+    for (const service of bucket.not_running ?? []) {
+      if (hosts.some((host) => runsOn(host, service, hosts, complete))) continue
+      lost[(words(service.state) || 'unknown') === 'unknown' ? 'unknown' : 'stopped'].push(words(service.name) || bucket.name)
+    }
+  }
+  const line = (names, one, many) => names.length
+    ? [`${names.length.toLocaleString('en-US')} ${names.length === 1 ? one : many} could not be matched to a host: ${[...new Set(names)].join(', ')}`] : []
+  return [...line(lost.stopped, 'stopped service', 'stopped services'),
+    ...line(lost.unknown, 'service with no reported status', 'services with no reported status')]
 }
 
 function matchesMetric(host, row, hosts) {
@@ -65,7 +84,7 @@ export function mergeHostTriage({ triage, services, metrics } = {}) {
   const thresholds = { ...DEFAULT_THRESHOLDS, ...data?.thresholds }
   if (triage?.error || !['ok', 'partial'].includes(data?.status) || !Array.isArray(data.rows)) {
     return { status: 'error', rows: [], total: null, truncated: false,
-      reason: words(data?.reason) || 'Hosts not checked', thresholds, notices: [], location_notes: [],
+      reason: words(data?.reason) || 'Hosts not checked', thresholds, notices: [], unmatched: [], location_notes: [], site_notes: {},
       groups: { by_reason: {}, by_location: {}, by_version: {} } }
   }
   const rows = (data?.rows ?? []).map((host) => {
@@ -73,7 +92,7 @@ export function mergeHostTriage({ triage, services, metrics } = {}) {
     const issues = hostServices(host, services, data.rows, !data.truncated)
     const load = hostLoad(host, metrics, data.rows)
     const reasons = []
-    if (words(host.status).toLowerCase() === 'pending') reasons.push('Waiting to be set up')
+    if (isWaiting(host.status)) reasons.push('Waiting to be set up')
     else if (bucket === 'offline' || bucket === 'other' && words(host.status)) reasons.push('Not online')
     const stopped = issues.filter((issue) => issue.state !== 'unknown')
     for (const issue of stopped) reasons.push(`A service on it is not running: ${issue.name}`)
@@ -90,6 +109,7 @@ export function mergeHostTriage({ triage, services, metrics } = {}) {
   if (!servicesChecked(services)) notices.push('Services not checked')
   else if (services.data.some((bucket) => bucket.availability === 'partial')) notices.push('Only part of the service list was checked')
   if (!loadChecked(metrics)) notices.push('Load not checked')
+  const unmatched = unmatchedServices(services, data.rows, !data.truncated)
   const groups = {
     by_reason: counts(rows.flatMap((row) => row.reasons)),
     by_location: counts(rows.map((row) => row.location)),
@@ -100,11 +120,10 @@ export function mergeHostTriage({ triage, services, metrics } = {}) {
   const noteFor = ([location, count]) => `${count} of ${groups.by_location[location]} ${data.truncated ? 'loaded ' : ''}hosts at ${location} are not online. Check the site's link first.`
   // The same sentence by site, for the open host's own details.
   const site_notes = Object.fromEntries(sites.map((site) => [site[0], noteFor(site)]))
-  return { ...data, rows, thresholds, notices, groups, location_notes: sites.map(noteFor), site_notes }
+  return { ...data, rows, thresholds, notices, unmatched, groups, location_notes: sites.map(noteFor), site_notes }
 }
 
 const WAITING = 'Waiting to be set up'
-const isWaiting = (status) => words(status).toLowerCase() === 'pending'
 
 /**
  * A host's state in the words Overview uses for it. Waiting is its own state,

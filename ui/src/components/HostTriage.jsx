@@ -7,9 +7,9 @@ import ItemLink from './ItemLink.jsx'
 import Tip from './Tip.jsx'
 import HostConfigViewer from './HostConfigViewer.jsx'
 import { isNoPermission, NO_PERMISSION } from '../lib/api.js'
-import { formatTime, formatWhen } from '../lib/dates.js'
 import { hostTone, hostWhy, hostWord, mergeHostTriage, troubleshootHost } from '../lib/hostTriage.js'
 import { COULD_NOT_READ } from '../lib/plainWords.js'
+import { readTime } from '../lib/staleRead.js'
 import { mergeVia } from '../lib/via.js'
 import './HostTriage.css'
 
@@ -34,7 +34,8 @@ const named = (why) => (FILTERS.some(([label]) => label === why) ? why : null)
 const number = (n) => n.toLocaleString('en-US')
 const blank = (v) => (v && v !== '-' ? v : null)
 const isLoading = (feed) => feed?.loading && !feed.data
-const whenRead = (at) => (at.toDateString() === new Date().toDateString() ? `today, ${formatTime(at)}` : formatWhen(at))
+const isToday = (at) => at.toDateString() === new Date().toDateString()
+const whenRead = (at) => `${isToday(at) ? 'today, ' : ''}${readTime(at)}`
 const capital = (s) => s[0].toUpperCase() + s.slice(1)
 
 const triageOk = (d) => ['ok', 'partial'].includes(d?.status) && Array.isArray(d.rows)
@@ -43,21 +44,17 @@ const metricsOk = (d) => d?.availability === 'ok' && Array.isArray(d.metrics)
 
 // One read, holding on to its last good answer: a refresh that fails must not
 // empty the list someone is reading, or take away the reason a host is in it.
-// `stale` then says those readings are from before. An answer of the Infoblox
-// account before this one is never held.
+// `stale` then says those readings are from before. useApi holds on through a
+// request that failed; this does it for an answer that says its own read failed.
+// A feed emptied without a failure is another Infoblox account's: nothing is kept.
 function useLastGood(feed, good) {
   const [kept, setKept] = useState(null)
-  const [before, setBefore] = useState(null)
   const data = feed?.data ?? null
   const failed = !!feed?.error || (data !== null && !good(data))
   const at = feed?.readAtRef?.current ?? null
   if (!failed && data !== null && (kept?.data !== data || kept.at?.getTime() !== at?.getTime())) setKept({ data, at })
-  useEffect(() => {
-    const changed = () => { setBefore(data); setKept(null) }
-    window.addEventListener('bx:tenant-changed', changed)
-    return () => window.removeEventListener('bx:tenant-changed', changed)
-  })
-  const held = failed && kept && kept.data !== before ? kept : null
+  if (!failed && data === null && kept) setKept(null)
+  const held = failed ? kept : null
   return { data: failed ? held?.data ?? null : data, at: held ? held.at : at, stale: !!held, lost: failed && !held, error: null }
 }
 
@@ -102,6 +99,7 @@ function HostDetail({ host, feeds, siteNote, checked, loadOpen, setLoadOpen, onS
     <div className="ht-detail">
       {siteNote && <p className="ht-note" role="note">{siteNote}</p>}
       <DetailList rows={[
+        ['Location', blank(model.about.location) ?? <span className="text-muted font-normal">Not reported</span>],
         ['IP address', blank(host.ip) && <ItemLink kind="address" value={host.ip} />],
         ['NAT IP', blank(model.about.nat_ip)],
         ['Version', blank(model.about.version)],
@@ -123,12 +121,12 @@ function HostDetail({ host, feeds, siteNote, checked, loadOpen, setLoadOpen, onS
       <details className="ht-fold" open={loadOpen} onToggle={(e) => setLoadOpen(e.currentTarget.open)}>
         <summary>Load and settings</summary>
         <section aria-label="Load">
-          <DetailList rows={[
+          {model.load.state === 'error' && !dnsLoading ? <p className="text-muted">Not checked. Could not read load for this host: no recent report.</p> : <DetailList rows={[
             ['CPU', reading(model.load.cpu)],
             ['Memory', reading(model.load.memory)],
             ['DNS answer time', reading(model.load.answer_time, dnsLoading)],
             ['DNS timeouts', reading(model.load.timeouts, dnsLoading)],
-          ]} />
+          ]} />}
         </section>
         <section aria-label="Settings" className="ht-settings">
           {model.settings
@@ -213,18 +211,18 @@ export default function HostTriage({ panelId, triage, services, metrics, dns, hp
   const offPage = !!useGridLayout()?.hidden?.includes(panelId) && !!hp.host && !elsewhere(hp)
 
   const stale = [t.stale && ['The hosts', t.at], s.stale && ['The services', s.at], m.stale && ['CPU and memory', m.at]].filter((x) => x && x[1])
-  const sure = !partial && !model.notices.length && !stale.length
+  const sure = !partial && !model.notices.length && !model.unmatched.length && !stale.length
   const calm = attention.length > 0 ? null : sure ? 'No hosts need attention.' : 'None found in the readings checked.'
   const summary = waiting || !t.data ? null : (
     <>
       <span className="net-line" data-host-summary="">
-        {calm ? <><b className="ht-calm">{calm}</b> {sure ? (model.rows.length ? 'No problems found in the readings available.' : 'Infoblox listed no hosts.') : 'Some readings were not checked, so this is not a clean bill of health.'}</>
+        {calm ? <><b className="ht-calm">{calm}</b> {sure ? (model.rows.length ? 'No problems found in the readings available.' : 'Infoblox listed no hosts.') : model.unmatched.length && !partial && !model.notices.length && !stale.length ? 'A service that is not running has no host, so this is not a clean bill of health.' : 'Some readings were not checked, so this is not a clean bill of health.'}</>
           : <><b className="ht-calm">{number(attention.length)} of {number(partial ? model.rows.length : total)} {partial ? 'checked ' : ''}hosts {attention.length === 1 ? 'needs' : 'need'} a look</b>{' '}
             <Tip as="button" type="button" data-tip-card="" aria-label="How hosts are ranked" className={`ht-tip-button ${FOCUS_RING}`} tip={<><b>How the list is ordered</b><br />Not online or waiting to be set up first, then a service not running, then Review, then busy, then not reported. Ties go by host name.<br /><br /><b>Busy</b> means CPU at or above {model.thresholds.cpu}% or memory at or above {model.thresholds.memory}%.</>}>i</Tip></>}
       </span>
       {model.truncated && <span className="net-line">Showing the first {number(model.rows.length)} of {model.total == null ? 'an unknown number of' : number(model.total)} hosts; others not checked.</span>}
       {!s.lost && model.notices.includes('Only part of the service list was checked') && <span className="net-line">Only part of the service list was checked.</span>}
-      {(advanced || why !== 'All') && attention.length > 0 && (
+      {(why !== 'All' || (advanced && attention.length > 0)) && (
         <span ref={filterRef} className="ht-filters" role="group" aria-label="Filter hosts by reason">
           {filters.map(([label, matches]) => (
             <button key={label} type="button" className={`ht-button ${FOCUS_RING}`} aria-pressed={why === label} onClick={() => pickWhy(label)}>
@@ -240,6 +238,8 @@ export default function HostTriage({ panelId, triage, services, metrics, dns, hp
       {stale.length > 0 && <p className="ht-lost" role="status" data-ev-stale="">Couldn&apos;t refresh. {stale.map(([what, at]) => `${what} are from ${whenRead(at)}.`).join(' ')}</p>}
       {!waiting && t.data && s.lost && <Lost what="Services not checked" feed={services} reason={services?.data?.[0]?.reason} />}
       {!waiting && t.data && m.lost && <Lost what="Load not checked" feed={metrics} reason={metrics?.data?.reason} />}
+      {!waiting && model.unmatched.map((line) => <p key={line} className="ht-lost" role="status"><b>{line}</b></p>)}
+      {!waiting && model.location_notes.map((note) => <p key={note} className="ht-note ht-over" role="note">{note}</p>)}
     </>
   )
 

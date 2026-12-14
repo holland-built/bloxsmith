@@ -241,3 +241,17 @@ test('the sentence about a site is there for each of its hosts', async () => {
   assert.deepEqual(Object.keys(site_notes), ['Dallas'])
   assert.equal(site_notes.Dallas, location_notes[0])
 })
+
+test('a service that is not running and matches no host is named, and nothing can call the list clear', async () => {
+  const { mergeHostTriage } = await implementation()
+  const merged = (rows, hosts = [host('a', 'online', { ip: '10.0.0.1' })]) => mergeHostTriage({ triage: triage(hosts), services: services(rows), metrics: metrics() })
+  const ghost = { name: 'DNS', state: 'stopped', host: 'ghost', ip: '10.9.9.9' }
+  const one = merged([ghost])
+  assert.deepEqual(one.rows[0].reasons, [])
+  assert.deepEqual(one.unmatched, ['1 stopped service could not be matched to a host: DNS'])
+  assert.deepEqual(merged([ghost, { ...ghost, name: 'DHCP' }]).unmatched, ['2 stopped services could not be matched to a host: DNS, DHCP'])
+  assert.deepEqual(merged([{ ...ghost, state: 'unknown' }]).unmatched, ['1 service with no reported status could not be matched to a host: DNS'])
+  // Two hosts share the name, so neither can be blamed.
+  assert.equal(merged([{ name: 'DNS', state: 'stopped', host: 'twin', ip: '' }], [host('twin'), host('twin')]).unmatched.length, 1)
+  assert.deepEqual(merged([{ name: 'DNS', state: 'stopped', host: 'a', ip: '10.0.0.1' }]).unmatched, [])
+})
