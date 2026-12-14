@@ -24,7 +24,7 @@ test('a gap tile shows its count and filters the list to those devices', async (
   const list = page.locator('[data-panel-id="assets-list"]');
   await expect(list).toContainText('All devices seen on the network but not in Infoblox Endpoint');
   await list.getByRole('button', { name: 'Show all devices' }).click();
-  await expect(page).toHaveURL(/#assets$/);
+  await expect(page).toHaveURL(/#assets\?managed=all$/);
   expect(fx.unmatched()).toEqual([]);
   expect(fx.neverCalled()).toEqual([]);
 });

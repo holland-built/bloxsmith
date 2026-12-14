@@ -1,18 +1,30 @@
 import { useState } from 'react'
+import { setView } from '../lib/view.js'
 import { CardGrid } from './ui.jsx'
+// The look is Networks and DHCP's, where the folds were first built.
+import '../tabs/Network.css'
 
-// One panel behind its name, for Novice. `asked` is an address that points at
-// this panel (a link to one lease, or to one coverage gap): it opens by itself,
-// and again for the next such address after somebody closed it. `failed` is said
-// on the closed name when its numbers could not be read. Once drawn, the panel
-// stays, so closing the name loses nothing typed in it. Styled in Network.css.
-export default function PanelFold({ name, asked, failed, children }) {
-  const [state, setState] = useState({ open: !!asked, drawn: !!asked, asked })
-  if (asked !== state.asked) setState({ open: !!asked || state.open, drawn: !!asked || state.drawn, asked })
+// Novice: every other panel of a page behind its name. `note` is said on the
+// closed name when the panel holds something that must not wait to be opened.
+// Once drawn, the panel stays, so closing the name loses nothing typed in it.
+export function PanelFold({ name, note, children }) {
+  const [drawn, setDrawn] = useState(false)
   return (
-    <details className="net-fold" open={state.open} onToggle={(e) => { const open = e.currentTarget.open; setState((s) => ({ ...s, open, drawn: s.drawn || open })) }}>
-      <summary>{name}{failed && <span className="net-fold-failed">{failed}</span>}</summary>
-      {state.drawn && <CardGrid>{children}</CardGrid>}
+    <details className="net-fold" onToggle={(e) => { if (e.currentTarget.open) setDrawn(true) }}>
+      <summary>{name}{note && <span className="net-fold-failed">{note}</span>}</summary>
+      {drawn && <CardGrid>{children}</CardGrid>}
     </details>
+  )
+}
+
+export function PanelFolds({ children }) {
+  return (
+    <div className="net-folds">
+      {children}
+      <p className="net-more">
+        To see every panel at once, or move, resize or hide one,{' '}
+        <button type="button" className="text-link underline underline-offset-2" onClick={() => setView('advanced')}>switch to Advanced</button>.
+      </p>
+    </div>
   )
 }

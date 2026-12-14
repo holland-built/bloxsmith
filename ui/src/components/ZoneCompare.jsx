@@ -20,7 +20,9 @@ const COMPARE_TIMEOUT_MS = 120000
 const TH = 'text-left font-medium text-muted px-2 py-1 border-b border-line'
 const TD = 'px-2 py-1 border-b border-line align-top'
 
-export default function ZoneCompare({ zones, onClose }) {
+// `start` is the id of the zone it was opened from: that zone's name, with its
+// own view first.
+export default function ZoneCompare({ zones, start, onClose }) {
   // Zone names found in two or more views, A to Z, each with its views.
   const shared = useMemo(() => {
     const byName = new Map()
@@ -32,10 +34,10 @@ export default function ZoneCompare({ zones, onClose }) {
     return [...byName.entries()].filter(([, zs]) => zs.length > 1).sort(([a], [b]) => a.localeCompare(b))
   }, [zones])
 
-  const [name, setName] = useState(shared[0]?.[0] ?? '')
+  const [name, setName] = useState(() => (shared.find(([, zs]) => zs.some((z) => z.id === start)) ?? shared[0])?.[0] ?? '')
   const inName = shared.find(([n]) => n === name)?.[1] ?? []
-  const [a, setA] = useState(inName[0]?.id ?? '')
-  const [b, setB] = useState(inName[1]?.id ?? '')
+  const [a, setA] = useState(inName.find((z) => z.id === start)?.id ?? inName[0]?.id ?? '')
+  const [b, setB] = useState(inName.find((z) => z.id !== a)?.id ?? '')
   const [state, setState] = useState({ busy: false, error: '', result: null, names: null })
 
   function pickName(n) {

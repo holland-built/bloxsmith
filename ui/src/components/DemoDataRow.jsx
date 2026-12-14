@@ -83,7 +83,7 @@ export default function DemoDataRow({ removable = false, missing = '' }) {
     api.refetch()
   }
 
-  const canWrite = !ro.readOnly && !busy
+  const canWrite = !ro.blocked && !busy
   let title
   let says
   let action = null
@@ -143,9 +143,9 @@ export default function DemoDataRow({ removable = false, missing = '' }) {
         </div>
         {!step && action}
       </div>
-      {ro.readOnly && action && (
+      {ro.off && action && (
         <p role="status" className="text-note text-warn mt-2">
-          {ro.name} is read-only, so demo data cannot be made or removed here. An admin can switch it to read-write in Settings.
+          {ro.readOnly ? `${ro.name} is read-only` : ro.off}, so demo data cannot be made or removed here.{ro.readOnly && ' An admin can switch it to read-write in Settings.'}
         </p>
       )}
       {busy && <p role="status" className="text-copy text-muted mt-2">Checking…</p>}

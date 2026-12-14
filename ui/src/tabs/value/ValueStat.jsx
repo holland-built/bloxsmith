@@ -9,6 +9,7 @@ export default function ValueStat({ s }) {
     <div className="vl-stat" data-stat={s.key} data-state={s.state}>
       <dt>{s.label}</dt>
       <dd className={s.state === 'ok' ? 'vl-num' : 'vl-num vl-word'}>{s.text}</dd>
+      {s.share != null && <dd className="vl-meter" aria-hidden="true"><i style={{ width: `${s.share * 100}%` }} /></dd>}
       {!alone && s.line && <dd className="vl-note">{s.line}</dd>}
       {!alone && s.note && <dd className="vl-note">{s.note}</dd>}
       {s.hosts?.length > 0 && (

@@ -177,7 +177,7 @@ test.describe('Assets → inventory list (availability:"error")', () => {
     // once L290's guard stops firing the same fixture falls through to L375-376
     // and the panel tells the operator this tenant owns no assets. That is the
     // regression, stated as the copy it produces.
-    await expect(list.getByText('no assets discovered for this tenant')).toHaveCount(0);
+    await expect(list.getByText('No devices found for this account')).toHaveCount(0);
     await expect(list.locator('tbody tr')).toHaveCount(0);
   });
 
@@ -194,7 +194,7 @@ test.describe('Assets → inventory list (availability:"error")', () => {
     await expect(list.getByText('host-0.example.internal', { exact: true })).toBeVisible();
 
     await expect(list.locator('[data-feed-unavailable]')).toHaveCount(0);
-    await expect(list.getByText('no assets discovered for this tenant')).toHaveCount(0);
+    await expect(list.getByText('No devices found for this account')).toHaveCount(0);
   });
 });
 
@@ -212,7 +212,7 @@ test.describe('Assets → filter bar (availability:"error")', () => {
     // after it. FILTERS_ERROR carries `types: []` exactly as the server does, so
     // once L180's guard stops firing this body falls through to the L249-250
     // branch and the panel states as fact that the tenant has no asset types.
-    await expect(bar.getByText('no asset types recorded for this tenant')).toHaveCount(0);
+    await expect(bar.getByText('No device types recorded for this account')).toHaveCount(0);
     // Belt and braces, and honestly labelled as such: with `types: []` on the
     // wire no chip can render on this path in EITHER the correct or the broken
     // build, so this line cannot fail and must not be mistaken for the guard.
@@ -235,7 +235,7 @@ test.describe('Assets → filter bar (availability:"error")', () => {
     await expect(bar.getByRole('button', { name: /Laptop/ })).toBeVisible();
 
     await expect(bar.locator('[data-feed-unavailable]')).toHaveCount(0);
-    await expect(bar.getByText('no asset types recorded for this tenant')).toHaveCount(0);
+    await expect(bar.getByText('No device types recorded for this account')).toHaveCount(0);
   });
 });
 
@@ -257,7 +257,7 @@ test.describe('Assets → filter bar total (unknown is not zero)', () => {
 
     await expect(bar.getByText('0', { exact: true })).toHaveCount(0);
     // The Assets tile is a dash, not a zero.
-    const tile = page.getByRole('list', { name: 'Headline numbers' }).getByRole('button', { name: /^Assets/ });
+    const tile = page.getByRole('list', { name: 'Headline numbers' }).getByRole('button', { name: /^Devices/ });
     await expect(tile).toContainText('—');
     await expect(tile).not.toContainText(/\b0\b/);
   });
@@ -267,7 +267,7 @@ test.describe('Assets → filter bar total (unknown is not zero)', () => {
     await page.goto('/#assets');
 
     const bar = panel(page, 'assets-filter-bar');
-    await expect(page.getByRole('list', { name: 'Headline numbers' }).getByRole('button', { name: /^Assets 2,375$/ })).toBeVisible();
+    await expect(page.getByRole('list', { name: 'Headline numbers' }).getByRole('button', { name: /^Devices 2,375$/ })).toBeVisible();
     // The review found the total printed three times on one page; the panel
     // no longer repeats the tile.
     await expect(bar.getByText('2,375', { exact: true })).toHaveCount(0);
@@ -351,9 +351,9 @@ test.describe('Assets → detail (three states)', () => {
     await routeAssets(page, { detail: DETAIL_ERROR });
     const detail = await openFirstRow(page);
 
-    await expect(detail.locator('[data-feed-unavailable="Couldn\'t load Asset detail"]')).toBeVisible();
+    await expect(detail.locator('[data-feed-unavailable="Couldn\'t load device details"]')).toBeVisible();
 
-    await expect(detail.getByText(/this asset no longer exists/)).toHaveCount(0);
+    await expect(detail.getByText(/This device no longer exists/)).toHaveCount(0);
     // No field grid either: a dl of "not recorded" rows is the third wrong
     // answer here, and it reads as an asset nobody has ever written anything
     // down about rather than as a lookup that failed.
@@ -365,9 +365,10 @@ test.describe('Assets → detail (three states)', () => {
     const detail = await openFirstRow(page);
 
     await expect(
-      detail.getByText('this asset no longer exists — it was removed since the list loaded'),
+      detail.getByText('This device no longer exists. It was removed since the list loaded.'),
     ).toBeVisible();
 
+    await detail.locator('summary', { hasText: 'Past addresses' }).click();
     await expect(detail.getByRole('region', { name: 'Past addresses' })).toContainText('No addresses on record');
     await expect(detail.locator('[data-feed-unavailable]')).toHaveCount(0);
     await expect(detail.getByText('not recorded')).toHaveCount(0);
@@ -384,8 +385,9 @@ test.describe('Assets → detail (three states)', () => {
       await expect(detail.getByText(value, { exact: true })).toBeVisible();
     }
 
+    await detail.locator('summary', { hasText: 'Past addresses' }).click();
     await expect(detail.getByRole('region', { name: 'Past addresses' })).toContainText('No addresses on record');
     await expect(detail.locator('[data-feed-unavailable]')).toHaveCount(0);
-    await expect(detail.getByText(/this asset no longer exists/)).toHaveCount(0);
+    await expect(detail.getByText(/This device no longer exists/)).toHaveCount(0);
   });
 });

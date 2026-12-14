@@ -2,11 +2,19 @@
   - heading "Changes by item" [level=1]
   - text: /Last 6 hours only Updated \d+:\d+ PM/
   - term: What it is for
-  - definition: /See changes made in the Infoblox Portal in the last \d+ hours\./
+  - definition: See who changed what, in the last 24 hours or yesterday.
   - term: When to use it
   - definition: Use it when you need to trace a recent change.
   - term: What it can change
-  - definition: Read only It reads the Infoblox activity log.
+  - definition: Changes your Infoblox The latest job can be removed, after a check you confirm.
+  - group "Which changes":
+    - button "Last 24 hours" [pressed]
+    - button "Yesterday"
+  - region "Latest job":
+    - paragraph:
+      - text: Cannot tell which account this is, so no job is offered to undo. Every job is on
+      - link "Undo a job"
+      - text: .
   - button "Arrange panels"
   - heading "Worth a look" [level=2]
   - 'button "About: Worth a look"': "About: ⓘ"
@@ -14,6 +22,7 @@
   - text: /Deletions by people Needs action 1\+ at least 1; older changes not checked Check it was meant Failed by people Needs action 1\+ at least 1; older changes not checked See why it failed Out of hours by people 2\+ \d+:\d+–\d+:\d+ local New people Unknown Not answered older changes not checked/
   - status: /Based on the newest 5 changes by people; older ones weren't checked \. Older changes by people from these \d+ hours may exist, but they aren't counted here\./
   - heading "Changed objects" [level=2]
+  - text: from the Infoblox Portal
   - 'button "About: Changed objects"': "About: ⓘ"
   - 'button "Options: Changed objects"'
   - status: /Based on the newest \d+ changes; older ones weren't checked \. Showing only the \d+ most recent changes in the last \d+ hours, newest first\. Older changes from these \d+ hours exist but aren't on this screen\./

@@ -40,15 +40,15 @@ export function listLine({ managed, type, gap, searched, sort }) {
 }
 
 /** Why a selection cannot be sent in one go, or null when it can. */
-export function tooManyLine(count) {
-  return count > MOST_AT_ONCE ? `At most ${MOST_AT_ONCE} devices in one go. Untick ${n(count - MOST_AT_ONCE)} to send this.` : null
+export function tooManyLine(count, action) {
+  return count > MOST_AT_ONCE ? `At most ${MOST_AT_ONCE} devices can be ${action}d in one go. Untick ${n(count - MOST_AT_ONCE)} of the ${n(count)} to ${action} them.` : null
 }
 
 /** The licence effect the server's preview supports, and nothing beyond it. */
 export function licenceLine(action, count) {
   if (!Number.isInteger(count)) return 'Not known'
   if (count === 0) return 'None'
-  return `${n(count)} ${action === 'manage' ? 'more' : 'fewer'} managed ${count === 1 ? 'asset counts' : 'assets count'} toward your licence`
+  return `${n(count)} ${action === 'manage' ? 'more' : 'fewer'} managed ${count === 1 ? 'device counts' : 'devices count'} toward your licence`
 }
 
 /**
@@ -69,9 +69,14 @@ export function resultGroups(sent = [], result) {
 /** "print-srv-02, scanner-12" for a line of names. */
 export const namesOf = (rows) => rows.map((r) => r.name || r.cqid).join(', ')
 
-export const emptyWords = ({ byAddress, days, managed, searched, type, gap }) => (
-  byAddress ? `No managed device with that address was seen in the last ${countOf(days, 'day')}`
-    : gap ? `every device seen on the network is in ${gap}`
-      : managed !== 'all' ? `no ${managed === 'true' ? 'managed' : 'unmanaged'} assets match`
-        : searched || type ? 'no assets match' : 'no assets discovered for this tenant'
-)
+/** Why a list is empty. "Every device is in X" is only true of the whole list. */
+export const emptyWords = ({ byAddress, days, managed, searched, type, gap }) => {
+  if (byAddress) return `No managed device with that address was seen in the last ${countOf(days, 'day')}`
+  if (gap && managed === 'all' && !searched && !type) return `Every device seen on the network is in ${gap}`
+  if (!gap && managed !== 'all') return `No ${managed === 'true' ? 'managed' : 'unmanaged'} devices match`
+  return searched || type || gap ? 'No devices match' : 'No devices found for this account'
+}
+
+/** Ticked devices neither button can send, or null when there are none. */
+export const unknownLine = (count) => (count
+  ? `${countOf(count, 'ticked device')} can't be sent: Infoblox did not say if ${count === 1 ? 'it is' : 'they are'} managed.` : null)

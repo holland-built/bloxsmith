@@ -33,7 +33,7 @@ func (d *Deps) assetManageReady(w http.ResponseWriter, r *http.Request) (string,
 	}
 	tenant, why := d.requestIdentity(r)
 	if why != "" || d.dash(r) == nil {
-		d.json(w, r, 409, map[string]any{"ok": false, "error": "The active tenant could not be identified. Refresh before trying again."})
+		d.json(w, r, 409, map[string]any{"ok": false, "error": "The active account could not be identified. Refresh before trying again."})
 		return "", false
 	}
 	return tenant, true
@@ -149,7 +149,7 @@ func (d *Deps) assetManageRun(w http.ResponseWriter, r *http.Request, b map[stri
 		}
 		for _, a := range current.Assets {
 			if original[a.Cqid] != a.DocumentID {
-				d.json(w, r, 409, map[string]any{"ok": false, "error": "An asset's document ID changed after preview. Preview again."})
+				d.json(w, r, 409, map[string]any{"ok": false, "error": "A device's document ID changed after preview. Preview again."})
 				return
 			}
 		}

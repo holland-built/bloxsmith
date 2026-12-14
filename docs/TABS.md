@@ -169,15 +169,17 @@ What it can change: Changes your Infoblox. Copy or move a zone and its records t
 
 ### How do I check a DNS problem?
 
-1. Read the failed lookup and answer-time panels.
-2. Pick the time period you need.
-3. Find the zone in DNS Zones.
+1. Read Failed lookups and DNS Answers.
+2. Pick the time period you need in Failed lookups.
+3. Find the zone in DNS zones and open it. Edit its records opens Edit DNS record on that zone.
+
+In Novice, every panel except Failed lookups opens when you press its name. On a phone, a name or zone you open fills the page, and Back to the list returns to where you were.
 
 Compare views appears when a zone exists in more than one view. Choose the zone and two views. Press Compare to see missing records and different values or cache times.
 
 ### Copy or move a zone
 
-1. Press Copy or move beside Compare views, or open a zone's Actions menu to start with that zone.
+1. Press Copy or move beside Compare views, or open a zone and press Copy or move this zone.
 2. Choose Copy or Move, then the destination account, DNS view and zone name.
 3. Check the counts by record type. Identical records are left alone. Records with different data are listed and never overwritten.
 4. Copy the zone and records. Bloxsmith reads the destination back to check it matches.
@@ -185,9 +187,11 @@ Compare views appears when a zone exists in more than one view. Choose the zone 
 
 A zone can contain up to 5,000 records. SOA, zone NS and zone settings are listed as not copied. Unsupported record types or different destination records prevent removal of the original. A failed or interrupted copy also keeps the original. Each account's write access and required change reference still apply.
 
-Failed Lookups groups failures by their reason. A note says which records were counted. No readings means Infoblox had no measurements for the period; it does not prove there were no failures.
+Failed lookups leads the page with the names that failed most. Open a name to see how often it failed, and the reasons. The reasons cover every name in the period, because Infoblox gives no reason for a single name. A note says which records were counted. No readings means Infoblox had no measurements for the period; it does not prove there were no failures.
 
-DNSSEC Health checks signing for public names. Internal and reverse zones are counted separately. DNS Services, RPZ Policy Zones and DTC Load-Balanced Names show the related services and settings.
+Zone problems counts each kind of problem, and pressing one lists its zones. Zone signing checks public names. Internal and reverse zones are counted separately. DNS Services, Blocklist zones and Load-balanced names show the related services and settings.
+
+Bloxsmith reads up to 5,000 zones at once. On a larger account the page says there may be more.
 
 <a id="devices"></a>
 
@@ -195,7 +199,7 @@ DNSSEC Health checks signing for public names. Internal and reverse zones are co
 
 What it is for: Find the devices Infoblox knows about.
 When to use it: Search when you need a device's addresses, type or last sighting.
-What it can change: Changes your Infoblox. Manage or unmanage up to 100 selected assets, after a preview. This changes how many managed assets count toward your licence.
+What it can change: Changes your Infoblox. Manage or unmanage up to 100 selected devices, after a preview. This changes how many managed devices count toward your licence.
 
 ### How do I find a device?
 
@@ -205,19 +209,19 @@ What it can change: Changes your Infoblox. Manage or unmanage up to 100 selected
 
 A name search checks every device on the server. An address search checks devices seen in the last seven days, so a device that has been offline longer may not appear. The type filter does not apply to an address search.
 
-Typing a complete IP address also shows Who has had this address above the result list. Open a device name for its detail and Past addresses. Both histories show the newest records first, distinguish a failed read from nothing on record, and offer Try again when a read fails. They list what Infoblox has seen; an old holder may be missing. A shortened history says it shows the newest 200 records.
+Typing a complete IP address also shows Who has had this address above the result list. Open a device name for its details, with Past addresses and Who had this address? behind their names. Both histories show the newest records first, distinguish a failed read from nothing on record, and offer Try again when a read fails. They list what Infoblox has seen; an old holder may be missing. A shortened history says it shows the newest 200 records.
 
 The Coverage gaps panel compares devices seen on your network with the tools that should know them. Open a count to see its devices. Discovery connections lists which connections are working, failing or turned off.
 
-### Manage or unmanage assets
+### Manage or unmanage devices
 
 1. In Asset list, choose Managed (the default), Unmanaged or All. The switch shows the counts, and each row says Yes or No under Managed.
-2. Tick the assets to change. Ticks stay when you move between pages; switching Managed, Unmanaged or All clears them. The bar offers Manage and Unmanage with their own counts.
+2. Tick the devices to change. Ticks stay when you search, sort, turn the page or switch Managed, Unmanaged or All. Manage devices, in an open device, ticks that one. The bar offers Manage and Unmanage with their own counts.
 3. Open the preview to see the names, the licence effect, and anything left out because it is no longer returned by inventory or already in the chosen state. More than 100 selected cannot be sent.
 4. Enter a change reference if needed, then press the blue button. Cancel leaves everything unchanged. Viewers cannot make changes, and the account must allow writes.
-5. Bloxsmith reads the inventory for up to 60 seconds. Three matching reads confirm the change; otherwise it says how many are not confirmed yet. Undo reverses only assets confirmed changed by this run.
+5. Bloxsmith reads the inventory for up to 60 seconds. Three matching reads confirm the change; otherwise it says how many are not confirmed yet. Undo reverses only devices confirmed changed by this run.
 
-These changes use the Infoblox API because the MCP has no manage or unmanage tool. Each manage, unmanage and undo has its own Activity entry with its asset count and change reference. Coverage gaps reports managed and unmanaged counts; Build a chart can split Assets by Managed; Monthly results counts confirmed asset changes under their own names.
+These changes use the Infoblox API because the MCP has no manage or unmanage tool. Each manage, unmanage and undo has its own Activity entry with its device count and change reference. Coverage gaps reports managed and unmanaged counts; Build a chart can split Assets by Managed; Monthly results counts confirmed asset changes under their own names.
 
 Address searches use a managed-only feed covering the last seven days. The page states that limit; choosing Unmanaged for an address search cannot provide an unmanaged inventory.
 
@@ -233,9 +237,9 @@ What it can change: Read only. It shows health, recent jobs and loaded settings.
 
 ### How do I check a server?
 
-1. Find it in Host Inventory.
-2. Open its row for details and loaded settings.
-3. Check Host Status and Service Health for related problems.
+1. Look at the first list. The hosts with trouble come first, each with the reason when Infoblox gave one.
+2. Open a host to see its services beside the list. Open Load and settings for its CPU, memory and loaded settings.
+3. Check Host Status and Service Health for related problems. In Novice, open them by name under the list.
 
 Host Status shows CPU and memory when Infoblox reports them. A missing reading says Not checked. Host Apps lists the apps on each server. Jobs lists recent work. DFP Services lists DNS forwarding services and their reported state.
 
@@ -245,13 +249,13 @@ Host Status shows CPU and memory when Infoblox reports them. A missing reading s
 
 What it is for: Review threats and devices exposed to risk.
 When to use it: Use it when a security event needs a closer look.
-What it can change: Changes your Infoblox. Write buttons can change security settings after you review them.
+What it can change: Changes your Infoblox. Block and Unblock change a website list, after you review the change.
 
 ### How do I review a threat?
 
-1. Start with the events waiting in the Triage Inbox.
+1. Start with Latest requests, newest first.
 2. Open an event to read what happened.
-3. Check the related device or domain before using a write button.
+3. Check the related device or domain before you press Block.
 
 An empty result does not prove you are safe. Read the note beside it. Panels load separately because they read different sources.
 
@@ -281,15 +285,23 @@ Suggested actions lists Infoblox actions, open ones first. Resolve closes an act
 
 ## Changes by item
 
-What it is for: See changes made in the Infoblox Portal in the last 24 hours.
+What it is for: See who changed what, in the last 24 hours or yesterday.
 When to use it: Use it when you need to trace a recent change.
-What it can change: Read only. It reads the Infoblox activity log.
+What it can change: Changes your Infoblox. The latest job can be removed, after a check you confirm.
 
 ### How do I trace a recent change?
 
 1. Read the four questions under Worth a look.
 2. Find the item under Changed objects.
 3. Open its group to see the changes in order.
+
+### Who changed something yesterday?
+
+1. Press **Yesterday**. It covers midnight to midnight on your own clock.
+2. Changes by people and Bloxsmith jobs come first. Pick one to see who, when and the result.
+3. Use Find for a name, or the list beside it to see only people, automatic changes or Bloxsmith jobs.
+
+Infoblox names the kind of item, not the item itself. A line above the list says when part of the day could not be read. Review removal on the latest job checks what would be removed; nothing is deleted until you confirm.
 
 The questions cover deletions, failed changes, changes outside working hours and people newly making changes. Automated accounts are left out of these counts. They remain in the item list.
 

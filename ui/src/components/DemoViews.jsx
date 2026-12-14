@@ -5,6 +5,7 @@ import RunRow, { OlderDemos } from './RunRow.jsx'
 import { Empty, FeedUnavailable, FetchError, FOCUS_RING } from './ui.jsx'
 import { PageTitle } from './kit.jsx'
 import { useApi } from '../lib/api.js'
+import { useHeld } from '../lib/useHold.js'
 import { sure } from '../lib/realAccount.js'
 import { useReadOnly } from '../lib/writeTarget.js'
 import './demo-views.css'
@@ -22,11 +23,12 @@ function Examples() {
 }
 
 function Runs({ tenant }) {
-  const api = useApi('/api/desk/runs')
+  const feed = useApi('/api/desk/runs')
+  const held = useHeld(feed)
+  const api = held.data ? { ...held, data: { ...held.data, tenant: feed.data?.tenant } } : held
   const runs = (api.data?.runs ?? []).filter((r) => r.job === 'demo')
   const demo = api.data?.demo ?? {}
   const older = api.data?.older_demos ?? []
-  const off = tenant?.read !== 'known' || tenant.readOnly
   // Looked at again while something is still going, so its end shows here.
   const going = [...runs, ...older, ...Object.values(demo)].some((r) => r.status === 'building' || r.status === 'removing')
   const { refetch } = api
@@ -41,8 +43,8 @@ function Runs({ tenant }) {
       {!api.data ? (api.error ? <FeedUnavailable label="Couldn't load the demos you built" reason={api.error.message} /> : <Empty>Loading…</Empty>) : <>
         <FetchError error={api.error} stale what="the demos you built" />
         {!runs.length && !older.length && <Empty>No demo has been built from this computer yet.</Empty>}
-        {runs.length > 0 && <ul>{runs.map((r) => <RunRow key={r.id} run={r} ro={off} tenant={api.data.tenant} target={tenant} demo={demo} onChanged={refetch} />)}</ul>}
-        <OlderDemos api={api} ro={off} target={tenant} />
+        {runs.length > 0 && <ul>{runs.map((r) => <RunRow key={r.id} run={r} ro={tenant.off} tenant={api.data.tenant} target={tenant} demo={demo} onChanged={refetch} />)}</ul>}
+        <OlderDemos api={api} ro={tenant.off} target={tenant} />
       </>}
     </section>
     <section className="demo-view-box" aria-labelledby="demo-regional-title">

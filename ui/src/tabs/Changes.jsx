@@ -2,7 +2,7 @@ import AboutPage from '../components/AboutPage.jsx'
 import StatusDot from '../components/ax/StatusDot.jsx'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Card, CardGrid, Empty, FeedUnavailable, FOCUS_RING, Skeleton, useChartTheme } from '../components/ui.jsx'
-import { NO_PERMISSION, useApi } from '../lib/api.js'
+import { NO_PERMISSION, SLOW_COLD_TIMEOUT_MS, useApi } from '../lib/api.js'
 import {
   NOT_ENOUGH_HISTORY,
   OOH_END_HOUR,
@@ -33,6 +33,11 @@ import './Overview.css'
 import './Changes.css'
 import { formatTime } from '../lib/dates.js'
 import { PageTitle } from '../components/kit.jsx'
+import { PanelFold, PanelFolds } from '../components/PanelFold.jsx'
+import { useHashParams } from '../lib/hash.js'
+import { useView } from '../lib/view.js'
+import { dropWaiting, whenFree } from '../lib/wizardState.js'
+import { DaySwitch, LatestJob, Yesterday } from './History.jsx'
 
 // WHAT CHANGED (#changes)
 //
@@ -82,7 +87,24 @@ const FEED_COLUMNS = [
 // Which column each cell sits in, 1-based, as aria-colindex wants it.
 const COL = Object.fromEntries(FEED_COLUMNS.map((c, i) => [c.key, i + 1]))
 
+// Another account is in use: what was read, and any open check, is the old one's.
+// A removal on its way, or how it ended, is read first.
 export default function Changes() {
+  const [account, setAccount] = useState(0)
+  useEffect(() => {
+    const fresh = () => setAccount((n) => n + 1)
+    const moved = () => whenFree(fresh)
+    window.addEventListener('bx:tenant-changed', moved)
+    return () => { window.removeEventListener('bx:tenant-changed', moved); dropWaiting(fresh) }
+  }, [])
+  return <History key={account} />
+}
+
+function History() {
+  const yesterday = useHashParams().day === 'yesterday'
+  const advanced = useView() === 'advanced'
+  // Bloxsmith's own record, on this computer: the latest job and yesterday's jobs.
+  const runs = useApi('/api/desk/runs')
   const [since] = useState(() => sinceIso(Date.now()))
   const [nowMs, setNowMs] = useState(() => Date.now())
 
@@ -93,7 +115,7 @@ export default function Changes() {
 
   const url = `/api/csp-audit?since=${encodeURIComponent(since)}`
   const { data, error, loading, via } = useApi(url, { poll: POLL_MS })
-  const people = useApi(`/api/csp-audit?kind=people&since=${encodeURIComponent(since)}`, { poll: POLL_MS })
+  const people = useApi(`/api/csp-audit?kind=people&since=${encodeURIComponent(since)}`, { poll: POLL_MS, coldMs: SLOW_COLD_TIMEOUT_MS })
 
   const rows = useMemo(() => withinWindow(data?.rows, nowMs), [data, nowMs])
   const truncated = data?.truncated === true
@@ -118,12 +140,57 @@ export default function Changes() {
   if (data && data !== goodAt.current.data && data.status !== 'error') goodAt.current = { data, at: new Date() }
   const fetchedAt = goodAt.current.at
 
+  // The same panels in both views: on the page in Advanced, and in Novice the
+  // list with the four tiles behind their name.
+  const worth = (
+    <Card key="changes-notability" panelId="changes-notability" via={people.via} span={6} title="Worth a look">
+      {peopleState === 'loading' ? (
+        <Skeleton h={96} />
+      ) : peopleState === 'unavailable' ? (
+        <FeedUnavailable label="Couldn't load Changes by people" reason={peopleRefused ? NO_PERMISSION : "These counts aren't known until they can be read."} />
+      ) : (
+        <NotabilityBand band={band} listed={peopleRows.length} />
+      )}
+      <div data-changes-people-cap-region="" role="status" aria-live="polite">
+        {peopleCap.capped && <CapNote data-changes-people-cap="" text={peopleCap.text}>{peopleCap.short}</CapNote>}
+      </div>
+    </Card>
+  )
+  const objects = (
+    <Card key="changes-changed-objects" panelId="changes-changed-objects" via={via} span={6} title="Changed objects" note="from the Infoblox Portal">
+      {/* The live region is rendered in every state, empty, and filled when
+          the answer lands. A role="status" that is inserted already carrying
+          its text is announced unreliably — and this particular text is the
+          one that tells the operator they are NOT seeing everything that
+          changed, so a missed announcement is a missed 500-row cap. The
+          wrapper carries no spacing of its own, so while it is empty it
+          occupies no height and the list below is unmoved. */}
+      <div data-changes-cap-region="" role="status" aria-live="polite">
+        {cap.capped && <CapNote data-changes-cap="" text={cap.text}>Based on the newest {ROW_CAP} changes; older ones weren&apos;t checked</CapNote>}
+      </div>
+      {state === 'loading' ? (
+        <Skeleton h={250} />
+      ) : state === 'unavailable' ? (
+        <FeedUnavailable label="Couldn't load The list of changes" reason={refused ? NO_PERMISSION : undefined} />
+      ) : state === 'empty' ? (
+        <Empty>Nothing changed in the last 24 hours</Empty>
+      ) : (
+        <>
+          <SpanBar summary={summary} />
+          {automated && <div data-changes-automated="" className="chg-span">{automated}</div>}
+          <DotLegend />
+          <Feed groups={groups} />
+        </>
+      )}
+    </Card>
+  )
+
   return (
     <div className="w-full px-6 py-5">
       <div className="ov-look chg">
         <div className="ov-head">
           <PageTitle>Changes by item</PageTitle>
-          <span className="chg-pills">
+          {!yesterday && <span className="chg-pills">
             {/* The window the page can honestly claim: "Last 24 hours" only
                 when the feed was not cut off at its row limit. */}
             {/* No claim at all until a read has established what it covers. */}
@@ -136,53 +203,40 @@ export default function Changes() {
               <StatusDot state={state === 'unavailable' || (error && state !== 'loading') ? 'down' : state === 'loading' ? 'wait' : ''} />
               {state === 'loading' ? 'Checking…' : state === 'unavailable' || error ? (fetchedAt ? `Couldn't refresh · ${formatTime(fetchedAt)}` : 'Information is unavailable') : `Updated ${fetchedAt ? formatTime(fetchedAt) : ''}`}
             </span>
-          </span>
+          </span>}
         </div>
         <AboutPage page="Changes by item" />
-        <CardGrid layoutKey="changes">
-          <Card panelId="changes-notability" via={people.via} span={6} title="Worth a look">
-            {peopleState === 'loading' ? (
-              <Skeleton h={96} />
-            ) : peopleState === 'unavailable' ? (
-              <FeedUnavailable label="Couldn't load Changes by people" reason={peopleRefused ? NO_PERMISSION : "These counts aren't known until they can be read."} />
-            ) : (
-              <NotabilityBand band={band} listed={peopleRows.length} />
+        <DaySwitch yesterday={yesterday} />
+        {/* Hidden, not taken away: a removal sent from here keeps its answer. */}
+        <LatestJob api={runs} hidden={yesterday} />
+        {yesterday ? <Yesterday nowMs={nowMs} runs={runs} /> : (
+          <>
+            <CardGrid layoutKey="changes" plain={!advanced}>
+              {advanced && worth}
+              {objects}
+            </CardGrid>
+            {!advanced && (
+              <PanelFolds>
+                <PanelFold name="Worth a look" note={worthNote(peopleState, peopleRefused, band, peopleCap.capped)}>{worth}</PanelFold>
+              </PanelFolds>
             )}
-            <div data-changes-people-cap-region="" role="status" aria-live="polite">
-              {peopleCap.capped && <CapNote data-changes-people-cap="" text={peopleCap.text}>{peopleCap.short}</CapNote>}
-            </div>
-          </Card>
-
-          <Card panelId="changes-changed-objects" via={via} span={6} title="Changed objects">
-            {/* The live region is rendered in every state, empty, and filled when
-                the answer lands. A role="status" that is inserted already carrying
-                its text is announced unreliably — and this particular text is the
-                one that tells the operator they are NOT seeing everything that
-                changed, so a missed announcement is a missed 500-row cap. The
-                wrapper carries no spacing of its own, so while it is empty it
-                occupies no height and the list below is unmoved. */}
-            <div data-changes-cap-region="" role="status" aria-live="polite">
-              {cap.capped && <CapNote data-changes-cap="" text={cap.text}>Based on the newest {ROW_CAP} changes; older ones weren&apos;t checked</CapNote>}
-            </div>
-            {state === 'loading' ? (
-              <Skeleton h={250} />
-            ) : state === 'unavailable' ? (
-              <FeedUnavailable label="Couldn't load The list of changes" reason={refused ? NO_PERMISSION : undefined} />
-            ) : state === 'empty' ? (
-              <Empty>Nothing changed in the last 24 hours</Empty>
-            ) : (
-              <>
-                <SpanBar summary={summary} />
-                {automated && <div data-changes-automated="" className="chg-span">{automated}</div>}
-                <DotLegend />
-                <Feed groups={groups} />
-              </>
-            )}
-          </Card>
-        </CardGrid>
+          </>
+        )}
       </div>
     </div>
   )
+}
+
+// What the closed name of Worth a look says, so a deletion or a failed read is
+// never hidden behind it.
+function worthNote(state, refused, band, capped) {
+  if (state === 'unavailable') return refused ? 'No permission' : "Couldn't be read"
+  if (state === 'loading') return null
+  const said = [['deletions', 'deleted'], ['failures', 'failed']].map(([key, word]) => {
+    const cell = band.find((c) => c.key === key)
+    return cell?.state === 'populated' ? `${cell.count}${cell.atLeast ? '+' : ''} ${word}` : null
+  }).filter(Boolean)
+  return [said.length > 0 && `${said.join(', ')} by people`, capped && 'Older changes not checked'].filter(Boolean).join(' · ') || null
 }
 
 // "Last 6 h only" -> "Last 6 hours only": the shared span words are short for

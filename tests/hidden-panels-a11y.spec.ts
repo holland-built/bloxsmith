@@ -34,7 +34,7 @@ const activeElement = (page: import('@playwright/test').Page) =>
     return {
       tag: el.tagName,
       tabindex: el.getAttribute('tabindex'),
-      text: (el.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 50),
+      text: (el.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 80),
     };
   });
 
@@ -42,8 +42,8 @@ test('the reveal button names its own group, says it is collapsed, and hands foc
   await inventory(page, OWNS_NO_DNS);
   await page.goto('/#dns');
 
-  // Two runs hide on this tab (DNS Query Rate with DNS Answers and Failed Lookups, and DNS
-  // Services, sit either side of a panel that is NOT hidden), so the name has
+  // Two runs hide on this tab (Failed Lookups, then DNS Query Rate with DNS
+  // Answers and DNS Services, either side of a panel that is NOT hidden), so the name has
   // to carry the group.
   await expect(page.getByTestId('hidden-panels')).toHaveCount(2);
   await expect(page.getByRole('button', { name: 'Show anyway: 3 hidden DNS panels', exact: true })).toHaveCount(1);
@@ -60,11 +60,11 @@ test('the reveal button names its own group, says it is collapsed, and hands foc
   await expect(page.getByRole('button', { name: 'show anyway' }).first()).toBeVisible();
 
   await reveal.first().click();
-  await expect(page.getByText('DNS Query Rate — 24h')).toBeVisible();
+  await expect(page.locator('[data-panel-id="dns-failed-lookups"]')).toBeVisible();
 
   // Focus landed on the panel that appeared, not on <body>.
   const focused = await activeElement(page);
   expect(focused?.tag, 'focus fell to the document body').not.toBe('BODY');
   expect(focused?.tabindex).toBe('-1');
-  expect(focused?.text).toContain('DNS Query Rate');
+  expect(focused?.text).toContain('Failed lookups');
 });

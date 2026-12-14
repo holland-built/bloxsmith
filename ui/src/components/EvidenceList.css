@@ -66,9 +66,14 @@
   .ev-number { font-size: var(--text-copy); min-width: 70px; }
   .ev-detail { display: none; position: static; padding: 14px; }
   .ev[data-open] .ev-detail { display: block; }
+  .ev-detail-head { flex-wrap: wrap; }
   .ev[data-open] .ev-list { display: none; }
 }
-@media (pointer: coarse) { .ev-back { min-height: 44px; } }
+@media (pointer: coarse) {
+  .ev-back { min-height: 44px; }
+  /* min-height does nothing on a link in the line. */
+  .ev-detail dd a { display: inline-flex; align-items: center; }
+}
 @media (forced-colors: active) { .ev-row[aria-current] { outline: 2px solid Highlight; outline-offset: -2px; } }
 
 /* ---------- one item's own page (ItemPage.jsx), in the same box ---------- */

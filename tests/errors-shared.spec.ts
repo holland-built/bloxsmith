@@ -92,7 +92,14 @@ test('the Try again button in a failed panel is 28px tall, the Astryx small butt
   await everyFeedFails(page);
   await page.goto('/#network');
   const again = page.locator('[data-feed-unavailable]').getByRole('button', { name: 'Try again' }).first();
-  await expect(again).toBeVisible({ timeout: 30_000 });
+  // On a slow machine the button shows for a moment before the page's last read
+  // has failed once, then goes until every retry has ended. This measures the
+  // one that stays.
+  await expect(async () => {
+    const s = await again.evaluate((el) => ({ font: getComputedStyle(el).fontSize, padTop: getComputedStyle(el).paddingTop, height: el.getBoundingClientRect().height, size: el.getAttribute('data-size') }), undefined, { timeout: 1000 });
+    expect(s).toEqual({ font: '14px', padTop: '8px', height: 28, size: 'sm' });
+  }).toPass({ timeout: 40_000 });
+});
   const s = await again.evaluate((el) => ({ font: getComputedStyle(el).fontSize, padTop: getComputedStyle(el).paddingTop, height: el.getBoundingClientRect().height }));
   await expect(again).toHaveAttribute('data-size', 'sm');
   expect(s).toEqual({ font: '14px', padTop: '8px', height: 28 });

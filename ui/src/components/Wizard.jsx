@@ -111,6 +111,9 @@ export default function Wizard({ id, title, steps, flow, applyLabel = 'Apply', r
   flowRef.current = flow
   const clear = () => flowRef.current?.reset?.()
   const preview = () => { setGranted(''); flowRef.current?.onPreview?.() }
+  // Apply is off (flow.readOnly) unless the last read said yes. Only a look-only
+  // account gets the look-only words and its switch; not being able to tell does not.
+  const lookOnly = !!flow?.readOnly && inUse?.readOnly !== false
   const stepsRef = useRef(steps)
   stepsRef.current = steps
   const move = (n) => {
@@ -149,14 +152,14 @@ export default function Wizard({ id, title, steps, flow, applyLabel = 'Apply', r
   // finished read counts: one that failed allows nothing.
   useEffect(() => {
     if (tenant?.read && tenant.read !== 'known') return
-    const was = reviewedFor.current, now = { id: tenant?.id, readOnly: !!flow?.readOnly }
+    const was = reviewedFor.current, now = { id: tenant?.id, readOnly: lookOnly }
     reviewedFor.current = now
     if (!active || !isWrite || !needsFreshPreview(was, now, flow?.status, sending)) return
     clear()
     setGranted(was.id === now.id && tenant?.writable ? 'Changes are allowed now.' : '')
     focusPageHeading(panel.current?.querySelector('h2'))
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [active, flow?.readOnly, tenant?.id, tenant?.read, isWrite])
+  }, [active, lookOnly, tenant?.id, tenant?.read, isWrite])
   // The server names the account each preview was made for. When that is not the
   // one named here, another tab has switched it: ask again whose name to show,
   // and make the review again. A failed change asks too, as it may be why.
@@ -177,9 +180,10 @@ export default function Wizard({ id, title, steps, flow, applyLabel = 'Apply', r
     setBusy(true)
     try { if (await current.onNext?.() !== false) move(step + 1) } finally { setBusy(false) }
   }
-  const action = wizardAction({ step, total: steps.length, isWrite, flow, finish: !!onFinish, read: tenant?.read })
+  const action = wizardAction({ step, total: steps.length, isWrite, flow: flow && { ...flow, readOnly: lookOnly }, finish: !!onFinish, read: tenant?.read })
   const done = action === 'finish'
   const again = /\banother\b/.test(finishLabel)
+  const stuck = action === 'stuck'
   const account = tenant?.name && tenant.name !== 'This tenant' ? tenant.name : ''
   // The second click of a double-click lands on whatever the first one put
   // there, so it does nothing. A phone counts no clicks, so there it is time.
@@ -212,17 +216,18 @@ export default function Wizard({ id, title, steps, flow, applyLabel = 'Apply', r
           {account && <p className="wizard-account">{account}{tenant.readOnly ? ' · Look only' : ''}</p>}
           {current.body}</div>
         {isWrite && flow && <div className="wizard-preview"><Suspense fallback={<p role="status">Loading the check…</p>}>
-          <WizardReview {...{ id, applyLabel, flow, foot, action, account, granted }} /></Suspense></div>}
+          <WizardReview {...{ id, applyLabel, flow, lookOnly, foot, action, account, granted }} /></Suspense></div>}
         {step < steps.length && footer && !sending && <div className="wizard-extra">{footer}</div>}
       </div>
       <div className="wizard-nav" ref={setFoot}>
         <div className="wizard-lines" />
-        {why && <p className="wizard-reason" id={`${id}-needs`}>{why}</p>}
+        {stuck ? <p className="wizard-reason" role="status">{flow.doubt}</p> : why && <p className="wizard-reason" id={`${id}-needs`}>{why}</p>}
         {done ? again && press('back', finishLabel, onFinish)
           : press('back', 'Back', () => back(), { 'data-wizard-back': '', disabled: step === 1 || busy || flowBusy || (isWrite && flow?.status === 'applied') })}
         <div className="wizard-next">
           {action === 'next' && current.skip && press('back', 'Skip for now', () => move(step + 1))}
           {action === 'next' && press('primary', busy ? 'Saving…' : current.next || 'Next', next, { disabled: !!why || busy, 'aria-describedby': why ? `${id}-needs` : undefined })}
+          {stuck && press('primary', 'Start another', () => { flow.forget(); onRestart() })}
           {action === 'preview' && press('primary', 'Preview', preview)}
           {action === 'unread' && press('primary', 'Check again', tenant.reload)}
           {action === 'busy' && press('primary', 'Working…', undefined, { disabled: true })}

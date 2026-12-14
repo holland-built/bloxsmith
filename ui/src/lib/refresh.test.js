@@ -163,7 +163,7 @@ test('held DNS headlines survive a failed refresh', async () => {
   const severity = await import('./severity.js')
   const headlines = pageReader('../tabs/Dns.jsx', 'headlines', {
     ...compare, ...severity, ...await import('./cappedLists.js'), signing: pageReader('../tabs/Dns.jsx', 'signing'),
-    ttlChecked: pageReader('../tabs/Dns.jsx', 'ttlChecked'),
+    ttlChecked: (await import('./dnsRows.js')).ttlChecked,
     hasIssues: () => false, clock: String, fmtQps: String, SERVICES_LIMIT: 200,
   })
   const error = new Error('refresh failed')

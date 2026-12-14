@@ -62,13 +62,14 @@ test.describe('a service the tenant does not own', () => {
     // Both dns|ndns panels are gone — not empty, not "unavailable": absent.
     await expect(page.getByText('DNS Query Rate — 24h')).toHaveCount(0);
     await expect(page.getByText('DNS Answers — 24h')).toHaveCount(0);
-    await expect(page.getByText('Failed Lookups', { exact: true })).toHaveCount(0);
+    await expect(page.getByText('Failed lookups', { exact: true })).toHaveCount(0);
     await expect(page.getByText('DNS Services', { exact: true })).toHaveCount(0);
 
     // ...and something on screen says so, naming the service, never a count.
     const rows = hiddenRow(page);
     await expect(rows).toHaveCount(2);
-    await expect(rows.first()).toContainText('3 panels hidden');
+    await expect(rows.first()).toContainText('1 panel hidden');
+    await expect(rows.last()).toContainText('3 panels hidden');
     await expect(rows.first()).toContainText('no DNS service detected');
 
     // Panels this tenant DOES own are untouched by its neighbour hiding.
@@ -92,7 +93,7 @@ test.describe('a service the tenant does not own', () => {
     await expect(row).toContainText('no threat-defense service detected');
     await expect(page.getByText('Threat events by hour')).toHaveCount(0);
     await expect(page.getByText('Response summary')).toHaveCount(0);
-    await expect(page.getByText('Triage inbox')).toHaveCount(0);
+    await expect(page.getByRole('heading', { name: 'Latest requests' })).toHaveCount(0);
 
     // Unmapped Security panels are not part of the group and must not move.
     //
@@ -114,7 +115,7 @@ test.describe('a service the tenant does not own', () => {
     await showAnyway(page).click();
     await expect(page.getByText('Threat events by hour')).toBeVisible();
     await expect(page.getByText('Response summary')).toBeVisible();
-    await expect(page.getByText('Triage inbox')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Latest requests' })).toBeVisible();
   });
 
   test('DHCP Leases hides on Network without disturbing the IPAM panels', async ({ page }) => {

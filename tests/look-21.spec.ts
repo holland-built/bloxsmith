@@ -64,15 +64,16 @@ const open = (page: Page, hash = '#assets') => page.goto(`/${hash}`);
 const list = (page: Page) => page.locator('[data-panel-id="assets-list"]');
 const detail = (page: Page) => page.locator('[data-panel-id="assets-detail"]');
 const tick = (page: Page, name: string) => list(page).getByRole('checkbox', { name: `Select ${name}`, exact: true });
-const bar = (page: Page) => list(page).getByRole('group', { name: 'Selected assets' });
+const bar = (page: Page) => list(page).getByRole('group', { name: 'Selected devices' });
 const count = (page: Page) => list(page).locator('[data-ev-count]');
 const review = (page: Page) => page.locator('[data-asset-manage-preview]');
 const more = (page: Page) => list(page).getByRole('button', { name: /^Show \d+ more$/ });
 const row = (page: Page, name: string) => list(page).locator('.ev-row').filter({ hasText: name });
 const fold = (page: Page, name: string) => page.locator('.net-fold').filter({ has: page.locator('summary', { hasText: name }) });
+const part = (page: Page, name: string) => detail(page).locator('.as-fold').filter({ has: page.locator('summary', { hasText: name }) });
 const cell = (page: Page, name: string) => list(page).getByRole('cell', { name, exact: true });
-const find = async (page: Page, what: string) => { await page.getByRole('textbox', { name: /^Search assets/ }).fill(what); await page.getByRole('button', { name: 'Search', exact: true }).click(); };
-const selectAll = (page: Page) => list(page).getByRole('checkbox', { name: 'Select all assets on this page', exact: true });
+const find = async (page: Page, what: string) => { await page.getByRole('textbox', { name: /^Search devices/ }).fill(what); await page.getByRole('button', { name: 'Search', exact: true }).click(); };
+const selectAll = (page: Page) => list(page).getByRole('checkbox', { name: 'Select all shown', exact: true });
 /** A real press where the thing is, because Playwright's own click scrolls the page. */
 async function press(page: Page, at: Locator) {
   const box = (await at.boundingBox())!;
@@ -106,7 +107,7 @@ test('1: ticks, their count and their names stay through Show more, paging, sort
   await kept(3);
   await list(page).getByRole('button', { name: /^Managed 130/ }).click();
   await page.locator('[data-panel-id="assets-filter-bar"]').getByRole('button', { name: /^Camera/ }).click();
-  await expect(list(page)).toContainText('no managed assets match');
+  await expect(list(page)).toContainText('No managed devices match');
   await kept(3);
   await list(page).getByRole('button', { name: 'Show all devices' }).click();
   await find(page, 'anything');
@@ -127,9 +128,9 @@ test('2: the 101st device cannot be sent, and the page says how many to untick',
   await expect(bar(page)).toContainText('100 selected');
   await expect(bar(page)).not.toContainText('At most 100');
   await tick(page, 'edge-gw-101').check();
-  await expect(bar(page)).toContainText('At most 100 devices in one go. Untick 1 to send this.');
+  await expect(bar(page)).toContainText('At most 100 devices can be unmanaged in one go. Untick 1 of the 101 to unmanage them.');
   await bar(page).getByRole('button', { name: 'Unmanage 101' }).click();
-  await expect(review(page)).toContainText('Select no more than 100 assets per change. 101 are selected.');
+  await expect(review(page)).toContainText('No more than 100 devices can be unmanaged in one go. 101 are selected.');
   await expect(review(page).getByRole('button', { name: /^Unmanage/ })).toHaveCount(0);
   expect(writes).toEqual([]);
   await review(page).getByRole('button', { name: 'Cancel' }).click();
@@ -145,7 +146,7 @@ test('3: the licence effect is shown before Apply, and is "Not known" when the p
   await open(page);
   await tick(page, 'edge-gw-001').check();
   await bar(page).getByRole('button', { name: 'Unmanage 1' }).click();
-  await expect(review(page)).toContainText('1 fewer managed asset counts toward your licence');
+  await expect(review(page)).toContainText('1 fewer managed device counts toward your licence');
   await review(page).getByRole('button', { name: 'Cancel' }).click();
   known = false;
   await bar(page).getByRole('button', { name: 'Unmanage 1' }).click();
@@ -162,15 +163,20 @@ test('4, 5: confirmed, unconfirmed and left-out devices are listed apart, Undo c
   for (const n of ['001', '002', '003']) await tick(page, `edge-gw-${n}`).check();
   await bar(page).getByRole('button', { name: 'Unmanage 3' }).click();
   await expect(review(page)).toContainText('edge-gw-003: already unmanaged');
-  await review(page).getByRole('button', { name: 'Unmanage 2 assets' }).dblclick();
+  await review(page).getByRole('button', { name: 'Unmanage 2 devices' }).dblclick();
   const covers = review(page).locator('[data-change-covers]');
   await expect(covers).toContainText('Confirmededge-gw-001');
   await expect(covers).toContainText('Not confirmededge-gw-002');
   await expect(review(page)).toContainText('edge-gw-003: already unmanaged');
   await expect(review(page)).toContainText('Undo covers only the confirmed ones.');
+  // Only the confirmed one loses its tick.
+  await expect(bar(page)).toContainText('2 selected');
+  await expect(bar(page).locator('[data-ticked-names]')).toHaveText('edge-gw-002, edge-gw-003');
   const before = reads.length;
   await review(page).getByRole('button', { name: 'Undo', exact: true }).dblclick();
   await expect(covers).toHaveText('Confirmededge-gw-001');
+  // What the first change left out is not the Undo's.
+  await expect(review(page)).not.toContainText('already unmanaged');
   expect(writes).toEqual([
     { path: '/api/csp/assets/preview', body: { action: 'unmanage', cqids: ['cq/edge-1', 'cq/edge-2', 'cq/edge-3'] }, ref: undefined },
     { path: '/api/csp/assets/apply', body: { plan_id: 'p' }, ref: undefined },
@@ -184,7 +190,7 @@ test('4: a refused change keeps the ticks and claims nothing', async ({ page }) 
   await open(page);
   await tick(page, 'edge-gw-001').check();
   await bar(page).getByRole('button', { name: 'Unmanage 1' }).click();
-  await review(page).getByRole('button', { name: 'Unmanage 1 asset' }).click();
+  await review(page).getByRole('button', { name: 'Unmanage 1 device' }).click();
   await expect(review(page)).toContainText('Infoblox refused the change.');
   await expect(review(page).locator('[data-change-covers]')).toHaveCount(0);
   await expect(bar(page)).toContainText('1 selected');
@@ -219,11 +225,11 @@ test('6: a change that was already sent keeps its result after an account switch
   await open(page);
   await tick(page, 'edge-gw-001').check();
   await bar(page).getByRole('button', { name: 'Unmanage 1' }).click();
-  await review(page).getByRole('button', { name: 'Unmanage 1 asset' }).click();
+  await review(page).getByRole('button', { name: 'Unmanage 1 device' }).click();
   change();
   await expect(cell(page, 'second-gw-001')).toBeVisible(SWITCH);
   release();
-  await expect(review(page)).toContainText('Verified: 1 asset changed.');
+  await expect(review(page)).toContainText('Verified: 1 device changed.');
   await expect(review(page)).toContainText('This change was made in Example Lab.');
   await expect(review(page).getByRole('button', { name: 'Undo', exact: true })).toHaveCount(0);
 });
@@ -234,17 +240,17 @@ test('6: look only shows the preview and sends no change; a needed reference hol
   await tick(page, 'edge-gw-001').check();
   await bar(page).getByRole('button', { name: 'Unmanage 1' }).click();
   await expect(review(page)).toContainText('Example Lab is read-only. Changes are off.');
-  await expect(review(page).getByRole('button', { name: 'Unmanage 1 asset' })).toBeDisabled();
+  await expect(review(page).getByRole('button', { name: 'Unmanage 1 device' })).toBeDisabled();
   expect(look.writes).toHaveLength(1);
   const ask = await world(page, { requireRef: true });
   await page.reload();
   await tick(page, 'edge-gw-001').check();
   await bar(page).getByRole('button', { name: 'Unmanage 1' }).click();
-  const send = review(page).getByRole('button', { name: 'Unmanage 1 asset' });
+  const send = review(page).getByRole('button', { name: 'Unmanage 1 device' });
   await expect(send).toBeDisabled();
   await review(page).getByLabel('Change reference', { exact: true }).fill('CHG0012345');
   await send.click();
-  await expect(review(page)).toContainText('Verified: 1 asset changed.');
+  await expect(review(page)).toContainText('Verified: 1 device changed.');
   expect(ask.writes.at(-1)).toEqual({ path: '/api/csp/assets/apply', body: { plan_id: 'plan-1' }, ref: 'CHG0012345' });
 });
 
@@ -263,7 +269,10 @@ test.describe('in Novice', () => {
     expect(reads.filter((r) => r.startsWith('detail'))).toEqual([]);
     await row(page, 'print-srv-02').click();
     await expect(detail(page)).toContainText('Model of cq/new');
+    await expect(detail(page).getByRole('region', { name: 'Past addresses' })).toBeHidden();
+    await part(page, 'Past addresses').locator('summary').click();
     await expect(detail(page).getByRole('region', { name: 'Past addresses' })).toBeVisible();
+    await expect(part(page, 'Who had')).toHaveCount(0); // the same holders are above already
     await who.getByRole('button', { name: 'scanner-12' }).click();
     await expect(list(page).getByRole('region', { name: 'Device details' })).toContainText('Earlier holder');
     await expect(detail(page)).toContainText(`Last seen on Nov 20, 2025, 9:00 AM UTC. First seen with ${IP} on Oct 1, 2025, 9:00 AM UTC.`);
@@ -290,7 +299,7 @@ test.describe('in Novice', () => {
     await gaps.locator('summary').click();
     await expect(gaps).not.toHaveAttribute('open', /.*/);
     await list(page).getByRole('button', { name: 'Show all devices' }).click();
-    await expect(list(page)).toContainText('Managed devices, last seen first.');
+    await expect(list(page)).toContainText('All devices, last seen first.');
     await page.goBack();
     await expect(gaps).toHaveAttribute('open', /.*/);
     await expect(list(page)).toContainText('not in Infoblox Endpoint');
@@ -400,7 +409,7 @@ test('A, F: a failed refresh keeps the rows with their age; a first read that fa
   bad = true;
   await page.reload();
   await expect(list(page).locator('[data-feed-unavailable]')).toContainText("Couldn't load Devices");
-  await expect(list(page)).not.toContainText(/no .*assets/);
+  await expect(list(page)).not.toContainText(/No .*devices/);
   await expect(count(page)).toHaveCount(0);
 });
 
@@ -506,6 +515,112 @@ test.describe('on a touch phone', () => {
   });
 });
 
+// ---------- the second look's findings ----------
+for (const [how, next] of [
+  ['a second search', (page: Page) => find(page, '10.9.9.9')],
+  ['Clear', (page: Page) => page.locator('.as-search').getByRole('button', { name: 'Clear', exact: true }).click()],
+] as const) {
+  test(`a holder keeps the address it was picked from after ${how}`, async ({ page }) => {
+    await world(page);
+    await open(page);
+    await find(page, IP);
+    await page.getByRole('region', { name: `Who has had ${IP}` }).getByRole('button', { name: 'scanner-12' }).click();
+    const line = `Last seen on Nov 20, 2025, 9:00 AM UTC. First seen with ${IP} on Oct 1, 2025, 9:00 AM UTC.`;
+    await expect(detail(page)).toContainText(line);
+    await next(page);
+    await expect(page.getByRole('region', { name: `Who has had ${IP}` })).toHaveCount(0);
+    await expect(detail(page)).toContainText(line);
+    await expect(detail(page).locator('.ev-note').first()).not.toContainText('10.9.9.9');
+  });
+}
+
+test('Show all devices shows all of them, and clears the search and the type', async ({ page }) => {
+  const { reads } = await world(page);
+  await open(page, '#assets?type=Gateway&managed=false');
+  await find(page, 'nothing-here');
+  await expect(list(page)).toContainText('No unmanaged devices match');
+  await list(page).getByRole('button', { name: 'Show all devices' }).click();
+  await expect(count(page)).toHaveText('25 of 132');
+  await expect(page.getByRole('textbox', { name: /^Search devices/ })).toHaveValue('');
+  await expect(list(page).getByRole('button', { name: /^All 132/ })).toHaveAttribute('aria-pressed', 'true');
+  expect(reads.at(-1)).toBe('list?managed=all&sort=last_seen&dir=desc&page=0');
+});
+
+test('a ticked device whose state is not known is named, and a counted but empty list is not "none"', async ({ page }) => {
+  const { rows } = await world(page, { list: (_r, u) => (u.searchParams.get('q') === 'gone' ? { availability: 'ok', rows: [], total: 7, has_more: false, counts: {} } : null) });
+  await open(page, '#assets?managed=all');
+  await tick(page, 'edge-gw-001').check();
+  rows.now = devices().map((d, i) => (i ? d : { ...d, managed: null }));
+  await list(page).getByRole('button', { name: 'Refresh', exact: true }).click();
+  await expect(bar(page)).toContainText("1 ticked device can't be sent: Infoblox did not say if it is managed.");
+  await find(page, 'gone');
+  await expect(list(page)).toContainText("Infoblox's list came back empty but its count says 7 devices.");
+  await expect(list(page)).not.toContainText('No devices match');
+});
+
+test('an open device: folded past addresses, who had its address without a search, one info button, and Manage devices', async ({ page }) => {
+  const { reads, writes } = await world(page);
+  await open(page);
+  await cell(page, 'edge-gw-002').click();
+  await expect(detail(page)).toContainText('Model of cq/edge-2');
+  await expect(part(page, 'Past addresses')).not.toHaveAttribute('open', /.*/);
+  expect(reads.filter((r) => r.startsWith('history'))).toEqual(['history?cqid=cq%2Fedge-2']);
+  await part(page, 'Who had this address?').locator('summary').click();
+  await expect(part(page, 'Who had this address?')).toContainText('scanner-12');
+  expect(reads.filter((r) => r.startsWith('history'))).toEqual(['history?cqid=cq%2Fedge-2', `history?ip=${IP}`]);
+  expect(await list(page).locator('[data-panel-help-toggle]').evaluateAll((all) => all.filter((b) => b.getBoundingClientRect().width > 0).length)).toBe(1);
+  await detail(page).getByRole('button', { name: 'Manage devices' }).click();
+  await expect(tick(page, 'edge-gw-002')).toBeChecked();
+  await expect(bar(page).getByRole('button', { name: 'Unmanage 1' })).toBeFocused();
+  expect(writes).toEqual([]);
+  await part(page, 'Who had this address?').getByRole('button', { name: 'scanner-12' }).click();
+  await expect(detail(page)).toContainText(`First seen with ${IP} on Oct 1, 2025`);
+});
+
+test('past addresses that could not be read, or were cut short, say so on the closed name', async ({ page }) => {
+  await world(page, { history: { availability: 'error', reason: 'timed out', rows: [] } });
+  await open(page);
+  await cell(page, 'edge-gw-002').click();
+  await expect(part(page, 'Past addresses').locator('summary')).toContainText("Couldn't read it");
+  await world(page, { history: { ...HOLDERS, truncated: true } });
+  await cell(page, 'edge-gw-003').click();
+  await expect(part(page, 'Past addresses').locator('summary')).toContainText('Some may be missing');
+});
+
+test('the list, a device and a change say device and account, never asset or tenant', async ({ page }) => {
+  await world(page, { requireRef: true });
+  await open(page);
+  await cell(page, 'edge-gw-002').click();
+  await tick(page, 'edge-gw-001').check();
+  await bar(page).getByRole('button', { name: 'Unmanage 1' }).click();
+  await expect(review(page).locator('dt').nth(1)).toHaveText('Licence');
+  await expect(review(page)).toContainText('Required for this account.');
+  expect(await list(page).evaluate((el) => el.innerText.match(/.*\b(assets?|tenants?|token)\b.*/gi))).toBeNull();
+});
+
+test('Manage devices on a phone brings the list back, with its button focused', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await world(page);
+  await open(page);
+  await list(page).getByRole('button', { name: 'View details for edge-gw-002', exact: true }).click();
+  await detail(page).getByRole('button', { name: 'Manage devices' }).click();
+  await expect(detail(page)).toHaveCount(0);
+  await expect(bar(page).getByRole('button', { name: 'Unmanage 1' })).toBeFocused();
+});
+
+test('an account switch with a device open on a phone leaves no extra Back step', async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.setViewportSize({ width: 390, height: 844 });
+  const { change } = await world(page);
+  await open(page);
+  await list(page).getByRole('button', { name: 'View details for edge-gw-002', exact: true }).click();
+  await expect.poll(() => page.evaluate(() => !!history.state?.deviceOpen)).toBe(true);
+  change();
+  await expect(tick(page, 'second-gw-001')).toBeVisible(SWITCH);
+  await expect(detail(page)).toHaveCount(0);
+  expect(await page.evaluate(() => !!history.state?.deviceOpen)).toBe(false);
+});
+
 // ---------- pictures, readable text, nothing sideways, room for a finger ----------
 const SHOTS = process.env.LOOK21_SHOTS;
 for (const view of ['novice', 'advanced'] as const) {
@@ -550,8 +665,10 @@ for (const view of ['novice', 'advanced'] as const) {
             await list(page).locator('tbody tr').first().locator('td').nth(1).click();
           }
           await expect(detail(page)).toContainText('Model of cq/edge-1');
-          await expect(detail(page).locator('table')).toBeVisible();
           await shot('device');
+          await measure();
+          for (const name of ['Who had this address?', 'Past addresses']) { await part(page, name).locator('summary').click(); await expect(part(page, name).locator('table')).toBeVisible(); }
+          await shot('device-open');
           await measure();
           expect((await detail(page).locator('.as-close').boundingBox())!.height).toBeGreaterThanOrEqual(await page.evaluate(() => matchMedia('(pointer: coarse)').matches) ? 44 : 32);
           if (view === 'advanced' && width !== 390) {

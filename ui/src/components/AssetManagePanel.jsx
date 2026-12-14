@@ -7,10 +7,10 @@ import ViaLine from './ViaLine.jsx'
 import { licenceLine, namesOf, resultGroups } from '../lib/assetList.js'
 
 // This write has no MCP tool. Like the other API fallbacks, say why beside it.
-// "1 asset", "2 assets".
-const countAssets = (n) => `${n} ${n === 1 ? 'asset' : 'assets'}`
+// "1 device", "2 devices".
+const countDevices = (n) => `${n} ${n === 1 ? 'device' : 'devices'}`
 
-const API_REASON = 'the MCP has no tool to manage or unmanage assets'
+const API_REASON = 'the MCP has no tool to manage or unmanage devices'
 
 export default function AssetManagePanel({ action, rows, onClose, onChanged }) {
   const id = useId()
@@ -31,7 +31,7 @@ export default function AssetManagePanel({ action, rows, onClose, onChanged }) {
   const gate = useRefGate()
   const reference = useChangeRef()
   const referenceBlocked = gate.blocked || (!!reference.ref.trim() && !reference.valid)
-  const { readOnly, name: tenantName } = useReadOnly()
+  const { readOnly, blocked, off, name: tenantName } = useReadOnly()
   const tooMany = rows.length > 100
   const label = action === 'manage' ? 'Manage' : 'Unmanage'
   const n = preview?.change_count ?? rows.filter(row => row.managed === (action === 'unmanage')).length
@@ -74,7 +74,7 @@ export default function AssetManagePanel({ action, rows, onClose, onChanged }) {
   }, [])
 
   async function send(undo = false) {
-    if (moved || pending.current || busy || readOnly || referenceBlocked || !preview?.plan_id || (attempted && !undo)) return
+    if (moved || pending.current || busy || blocked || referenceBlocked || !preview?.plan_id || (attempted && !undo)) return
     pending.current = true
     sentTo.current = tenantName
     setAttempted(true)
@@ -86,10 +86,11 @@ export default function AssetManagePanel({ action, rows, onClose, onChanged }) {
     pending.current = false
     setBusy('')
     if (response.data?.outcome) {
-      if (!undo) changedBefore.current = resultGroups(preview.assets, response.data).confirmed
+      const { confirmed } = resultGroups(undo ? changedBefore.current : preview.assets, response.data)
+      if (!undo) changedBefore.current = confirmed
       setResult({ ...response.data, undo })
       // After an account switch the page's list and ticks are the new account's.
-      if (!finished.current.moved) onChanged(response.data)
+      if (!finished.current.moved) onChanged(confirmed)
     } else {
       setError(response.data?.error || 'The result could not be read. Check the inventory before trying again.')
       // A lost response cannot prove nothing changed. Never offer to repeat it.
@@ -99,31 +100,32 @@ export default function AssetManagePanel({ action, rows, onClose, onChanged }) {
 
   const writing = busy === 'apply' || busy === 'undo'
   const refBox = <ChangeRefField value={reference.ref} onChange={reference.change} optional={!reference.on}
-    hint={`${reference.on ? 'Required for this tenant.' : 'Optional.'} Recorded in Audit with this asset change.`} />
+    hint={`${reference.on ? 'Required for this account.' : 'Optional.'} Recorded in Audit with this device change.`} />
   // An undo sends only what the change before it confirmed.
   const covered = resultGroups(result?.undo ? changedBefore.current : preview?.assets, result)
-  const leftOut = [...(preview?.left_out || []), ...(result?.left_out || [])]
+  // Undo is a job of its own, so it lists only what it left out itself.
+  const leftOut = [...((!result?.undo && preview?.left_out) || []), ...(result?.left_out || [])]
   return (
     <section ref={panel} tabIndex={-1} aria-labelledby={id} className="as-manage-panel" data-asset-manage-preview="">
-      <h3 id={id}>{result?.undo ? 'Undo asset change' : `${label} ${countAssets(n)}`}</h3>
-      {tooMany && <p role="alert" className="text-warn">Select no more than 100 assets per change. {rows.length} are selected.</p>}
-      {busy === 'preview' && !tooMany && <p role="status">Checking the selected assets…</p>}
+      <h3 id={id}>{result?.undo ? 'Undo device change' : `${label} ${countDevices(n)}`}</h3>
+      {tooMany && <p role="alert" className="text-warn">No more than 100 devices can be {action}d in one go. {rows.length} are selected.</p>}
+      {busy === 'preview' && !tooMany && <p role="status">Checking the selected devices…</p>}
       {error && <p ref={errorLine} tabIndex={-1} role="alert" className="text-crit">{error}</p>}
       {preview && !attempted && <>
         <dl className="as-manage-facts">
           <dt>Will change</dt><dd className="as-names">{namesOf(preview.assets || []) || 'None'}</dd>
-          <dt>Token use</dt><dd>{licenceLine(action, preview.change_count)}</dd>
+          <dt>Licence</dt><dd>{licenceLine(action, preview.change_count)}</dd>
           <dt>Left out</dt><dd>{preview.left_out?.length ? <ul>{preview.left_out.map(row => <li key={row.cqid} className="text-warn">{row.name || rows.find(selected => selected.cqid === row.cqid)?.name || row.cqid}: {row.reason}</li>)}</ul> : 'None'}</dd>
           <dt>Change reference</dt><dd className="as-manage-ref">{refBox}</dd>
         </dl>
       </>}
       {attempted && result?.undo_available && !moved && refBox}
       {moved && <p role="status" className="text-warn">This change was made in {movedFrom}. Bloxsmith is now on another account, so it cannot be undone from here.</p>}
-      {readOnly && <p className="text-note text-muted">{tenantName} is read-only. Changes are off.</p>}
+      {off && <p className="text-note text-muted">{readOnly ? `${tenantName} is read-only` : off}. Changes are off.</p>}
       {writing && <p role="status" className="mt-3">{busy === 'undo' ? 'Undoing the change' : 'Applying the change'} and checking the inventory. This can take up to 60 seconds.</p>}
       {result && !writing && <div ref={resultLine} tabIndex={-1} role="status" className="mt-3">
-        <p>{result.outcome === 'verified' ? `${result.undo ? 'Undo verified' : 'Verified'}: ${countAssets(result.changed_count)} changed.`
-          : result.outcome === 'unverified' ? `Not confirmed yet: ${countAssets(result.not_confirmed_count)}. ${result.changed_count} confirmed changed.`
+        <p>{result.outcome === 'verified' ? `${result.undo ? 'Undo verified' : 'Verified'}: ${countDevices(result.changed_count)} changed.`
+          : result.outcome === 'unverified' ? `Not confirmed yet: ${countDevices(result.not_confirmed_count)}. ${result.changed_count} confirmed changed.`
           : result.message || result.error || 'The change was refused.'}</p>
         {result.outcome !== 'rejected' && <ol className="as-manage-checks" aria-label="Inventory checks">
           {[1, 2, 3].map(check => <li key={check} className={check <= result.checks ? 'text-ok' : 'text-muted'}>Check {check} {check <= result.checks ? '✓' : '…'}</li>)}
@@ -138,8 +140,8 @@ export default function AssetManagePanel({ action, rows, onClose, onChanged }) {
       </div>}
       <div className="as-manage-actions">
         <button type="button" className="as-manage-button" disabled={writing} onClick={onClose}>{attempted ? 'Close' : 'Cancel'}</button>
-        {preview && !attempted && <button type="button" className="as-manage-button as-manage-primary" disabled={!!busy || readOnly || referenceBlocked || !n} onClick={() => send()}>{label} {countAssets(n)}</button>}
-        {result?.undo_available && !moved && <button type="button" className="as-manage-button" disabled={!!busy || readOnly || referenceBlocked} onClick={() => send(true)}>Undo</button>}
+        {preview && !attempted && <button type="button" className="as-manage-button as-manage-primary" disabled={!!busy || blocked || referenceBlocked || !n} onClick={() => send()}>{label} {countDevices(n)}</button>}
+        {result?.undo_available && !moved && <button type="button" className="as-manage-button" disabled={!!busy || blocked || referenceBlocked} onClick={() => send(true)}>Undo</button>}
       </div>
       <ViaLine text={`${attempted ? 'Used' : 'Through'} the Infoblox API: ${API_REASON}`} />
     </section>

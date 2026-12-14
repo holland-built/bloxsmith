@@ -21,6 +21,7 @@ import { checkedWords } from './checkedWords.js'
 import { networkLines, siteLines } from './writeLines.js'
 import { cidrText, findRange, findSpace } from './prefill.js'
 import { num } from './measured.js'
+import { pickedZone, zoneOptions } from './zoneOptions.js'
 
 const read = (file) => readFileSync(new URL(file, import.meta.url), 'utf8')
 
@@ -33,7 +34,9 @@ function mount(file, name, supplied = {}, initialProps = {}) {
     ...wizardState, ...quickJobs, sure, firstStep, JOB_GROUPS, JOB_TITLES, jobPageTitle, focusPageHeading, visibleJobHeading,
     TextInput: 'text-input', React: { Fragment: 'fragment' }, Suspense: 'suspense', lazy: () => 'lazy',
     ColumnHeading: 'h2', PreviewApply: 'preview', FetchError: 'fetch-error', FOCUS_RING: '',
-    Select: 'select', Button: 'button',
+    Select: 'select', Button: 'button', JobStop: 'job-stop', DOUBT: '', useDraftAccount: () => '',
+    useHold() {},
+    useSentMark: () => ({ stuck: false, check: () => false, begin() {}, end() {}, keep() {}, forget() {} }),
     CLOUDS, SIZE_MAX, SIZE_MIN, siteText, opensAt,
     needsSentence: (needs = []) => needs.filter(Boolean).join(', '),
     localStorage: { getItem: () => null, setItem() {} }, window: { location: { hash: '' } },
@@ -81,6 +84,9 @@ function mount(file, name, supplied = {}, initialProps = {}) {
 const previewNodes = tree => nodes(tree, () => true)
 const words = (tree) => Array.isArray(tree) ? tree.map(words).join(' ') : tree && typeof tree === 'object'
   ? words(tree.props?.children) : typeof tree === 'string' ? tree : ''
+// The first question of Build a site and Create a network, with its notes drawn (BuildSteps.jsx).
+const placeWords = (tree) => [words(tree), ...nodes(tree, (n) => n.props.gone || n.props.missed || n.props.none)
+  .map((n) => words(mount('../tabs/BuildSteps.jsx', 'PlaceNote', {}, n.props).current))].join(' ')
 const QUICK_APIS = {
   '/api/desk/spaces': { spaces: [{ id: 's', name: 'Example space' }] },
   '/api/ipam/blocks?space=s': { blocks: [{ id: 'b', address: '10.0.0.0', cidr: 16 }] },
@@ -99,7 +105,7 @@ function quickPage(job, reply = {}, apis = {}) {
   return mount('../tabs/Automate.jsx', 'QuickJob', { useDeskFlow: () => desk(),
     useWriteFlow: () => ({ status: 'previewed', previewReply: reply, markStale() {} }),
     useApi: (path) => apis[path] || { data: QUICK_APIS[path] || {}, loading: false },
-    quickDetailsNeeds, allocateLines, recordLines, sizeWords, withSize, MACHINE_TEXT: {}, FIELD_CLS: '',
+    quickDetailsNeeds, pickedZone, optionsOf: zoneOptions, allocateLines, recordLines, sizeWords, withSize, MACHINE_TEXT: {}, FIELD_CLS: '',
     DevicesInput: 'devices', FieldError: 'error', FetchError: 'fetch-error', FilterSelect: 'select', Wizard: 'wizard', MoreJobOptions: 'more',
     JobChoices: 'choices', ViaLine: 'via', writeAfter: () => '', WRITE_WHY: '',
   }, { job, account: 'a', start: { space: 's', block: 'b', subnet: 'n', zone: 'z', name: 'host', value: '10.0.0.5' } })
@@ -108,7 +114,7 @@ function quickPage(job, reply = {}, apis = {}) {
 const addressPage = (supplied = {}, props = {}, name = 'ReserveForm') => mount('../tabs/ReserveIp.jsx', name, {
   useWriteFlow: () => ({ status: 'idle', reset() {}, markStale() {} }), useApi: (path) => ({ data: { ...QUICK_APIS, '/api/ipam/subnets?space=s': QUICK_APIS['/api/ipam/subnets?space=s&block=b'] }[path] || null, loading: false }),
   useNetworkPrefill: (at) => ({ space: at.space || '', subnet: at.subnet || '', pending: false }),
-  reserveNeeds, allocateLines, withSize, cidrText, findRange, findSpace, num, MACHINE_TEXT: {}, FIELD_CLS: '', CARDS_MAX: 6,
+  reserveNeeds, pickedZone, optionsOf: zoneOptions, allocateLines, withSize, cidrText, findRange, findSpace, num, MACHINE_TEXT: {}, FIELD_CLS: '', CARDS_MAX: 6,
   PickCards: 'cards', FieldError: 'error', FilterSelect: 'select', Wizard: 'wizard', ViaLine: 'via', writeAfter: () => '', setHashParams() {},
   ...supplied,
 }, { account: 'a', start: {}, ...props })
@@ -171,7 +177,7 @@ for (const job of ['ip', 'network', 'branch', 'demo']) {
     const page = job === 'ip' ? addressPage({ useWriteFlow: () => ({ status: 'previewed', previewReply: reply, markStale() {} }) }, { start: { space: 's', subnet: 'n' } })
       : build ? buildPage(job, { flow: desk({ status: 'previewed', preview: reply }) })
       : mount('../tabs/Automate.jsx', 'QuickJob', { useDeskFlow: () => desk({ status: 'previewed', preview: reply }), useWriteFlow: () => ({ status: 'idle', markStale() {} }), useApi: (path) => ({ data: QUICK_APIS[path] || {}, loading: false }),
-        quickDetailsNeeds, recordLines, sizeWords, withSize, MACHINE_TEXT: {}, FIELD_CLS: '', FilterSelect: 'select', Wizard: 'wizard', MoreJobOptions: 'more', JobChoices: 'choices', ViaLine: 'via', writeAfter: () => '', WRITE_WHY: '' }, { job, account: 'a', start: { space: 's' } })
+        quickDetailsNeeds, pickedZone, optionsOf: zoneOptions, recordLines, sizeWords, withSize, MACHINE_TEXT: {}, FIELD_CLS: '', FilterSelect: 'select', Wizard: 'wizard', MoreJobOptions: 'more', JobChoices: 'choices', ViaLine: 'via', writeAfter: () => '', WRITE_WHY: '' }, { job, account: 'a', start: { space: 's' } })
     let preview = page.current.props.flow.renderPreview(() => 'apply')
     if (build) preview = nodes(reviewPage('Review', nodes(preview, (n) => n.props.flow)[0].props).current, (n) => n.type === 'desk-preview')[0]
     // Build a demo wraps the same preview with the account it changes.
@@ -203,10 +209,10 @@ for (const [job, path, noun] of [
       const where = page.current.props.steps[job === 'dns' ? 1 : 0].body
       const empty = new RegExp(`You have no ${noun}`)
       if (failed) {
-        assert.doesNotMatch(words(where), empty)
+        assert.doesNotMatch(placeWords(where), empty)
         assert.ok(previewNodes(where).some(n => n.props?.role === 'alert' || n.type === 'fetch-error' && n.props.error), 'the failed read must be visible')
       } else {
-        assert.match(words(where), empty)
+        assert.match(placeWords(where), empty)
         assert.ok(!previewNodes(where).some(n => n.props?.role === 'alert' || n.type === 'fetch-error' && n.props.error))
       }
     })
@@ -348,7 +354,7 @@ for (const job of ['dns']) {
     const direct = { status: 'applied', reset: () => resets++, markStale: () => stale++ }
     const page = mount('../tabs/Automate.jsx', 'QuickJob', { useDeskFlow: () => desk(),
       useWriteFlow: () => direct, useApi: () => ({ data: {}, loading: false }),
-      quickDetailsNeeds, allocateLines, recordLines, MACHINE_TEXT: {}, FIELD_CLS: '',
+      quickDetailsNeeds, pickedZone, optionsOf: zoneOptions, allocateLines, recordLines, MACHINE_TEXT: {}, FIELD_CLS: '',
       FieldError: 'error', FilterSelect: 'select', Wizard: 'wizard', MoreJobOptions: 'more',
       JobChoices: 'choices', ViaLine: 'via', writeAfter: () => '', WRITE_WHY: '',
     }, { job, account: 'a' })
@@ -682,7 +688,7 @@ test('Change the form returns from Check to editable Details', () => {
     setHashParams: (_route, params) => { hp = params },
     useWriteFlow: () => ({ status: 'previewed', previewReply: { record: { name: 'printer' } }, reset() {}, markStale() {} }),
     useApi: () => ({ data: {}, loading: false }),
-    quickDetailsNeeds, allocateLines, recordLines, MACHINE_TEXT: {}, FIELD_CLS: '',
+    quickDetailsNeeds, pickedZone, optionsOf: zoneOptions, allocateLines, recordLines, MACHINE_TEXT: {}, FIELD_CLS: '',
     FieldError: 'error', FilterSelect: 'select', Wizard: 'wizard', MoreJobOptions: 'more',
     JobChoices: 'choices', ViaLine: 'via', writeAfter: () => '', WRITE_WHY: '',
   }, { job: 'dns', account: 'a' })
@@ -850,7 +856,7 @@ test('9b: the request is the one the old step-by-step form sent', () => {
 })
 test('9b: only the usual or the only IP space is picked, with its reason, and the link wins', () => {
   const spaces = [{ id: 'a', name: 'Usual', yours: true, reason: 'You built here Dec 2' }, { id: 'b', name: 'Other' }]
-  const at = (list, start = {}) => { const { body } = buildPage('branch', { start, apis: { '/api/desk/spaces': { data: { spaces: list } } } }).current.props.steps[0]; return [picks(body, 'IP space')?.props.value, words(body)] }
+  const at = (list, start = {}) => { const { body } = buildPage('branch', { start, apis: { '/api/desk/spaces': { data: { spaces: list } } } }).current.props.steps[0]; return [picks(body, 'IP space')?.props.value, placeWords(body)] }
   assert.equal(at(spaces)[0], 'a'); assert.match(at(spaces)[1], /You built here Dec 2/)
   assert.equal(at([spaces[1]])[0], 'b'); assert.match(at([spaces[1]])[1], /only IP space/)
   assert.equal(at([{ id: 'a', name: 'A', reason: '900 addresses free' }, spaces[1]])[0], '')
@@ -858,7 +864,7 @@ test('9b: only the usual or the only IP space is picked, with its reason, and th
   assert.equal(at(spaces, { space: 'nowhere' })[0], ''); assert.match(at(spaces, { space: 'nowhere' })[1], /could not be found in this account/)
 })
 test('9b: a block in a link is found first, and a missing one is said', () => {
-  const body = (start, apis) => words(buildPage('network', { start, apis }).current.props.steps[0].body)
+  const body = (start, apis) => placeWords(buildPage('network', { start, apis }).current.props.steps[0].body)
   assert.match(body({ space: 's', block: '10.9.0.0/16' }), /address block in the link could not be found/)
   assert.match(body({ block: '10.0.0.0/16' }), /does not say which IP space/)
   assert.equal(needsOf(buildPage('network', { start: { space: 's', block: '10.0.0.0/16' } }))[0], '')
@@ -875,7 +881,7 @@ test('9b: a picked block that is no longer listed voids the review and is not sw
   assert.ok(resets > 0)
   assert.equal(hp.step, 1)
   assert.equal(picks(page.current.props.steps[0].body, 'Address block').props.value, '')
-  assert.match(words(page.current.props.steps[0].body), /is no longer in this account’s list/)
+  assert.match(placeWords(page.current.props.steps[0].body), /is no longer in this account’s list/)
   for (const over of [{ status: 'busy', applying: true }, { status: 'applied', reply: { run: { objects: [] } } }]) {
     Object.assign(flow, over); page.render()
     assert.equal(needsOf(page).join(''), '', 'a change on its way, or made, keeps its step')

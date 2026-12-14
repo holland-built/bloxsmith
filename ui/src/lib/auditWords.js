@@ -31,7 +31,9 @@ export function resultWord(result) {
 }
 
 // The server's account classes (auditClass in go/internal/dashboard/norm.go).
-const WHO_KIND = { service: 'automated account' }
+// `user` is a signed-in person whose name has no @, and `other` means Infoblox
+// recorded nothing to tell a person from a program.
+const WHO_KIND = { service: 'automated account', user: 'person', other: 'not known' }
 
 /** "service" -> "automated account"; person, device and the rest stay as they are. */
 export function whoKindWord(kind) {
@@ -107,7 +109,7 @@ const AN = /^[aeiou]/i
 const cap = (s) => s[0].toUpperCase() + s.slice(1)
 
 // "Subnet" -> "a subnet", but "DNS record" keeps its capitals.
-function withArticle(word) {
+export function withArticle(word) {
   const name = /^.[a-z]/.test(word) ? word[0].toLowerCase() + word.slice(1) : word
   return `${AN.test(name) ? 'an' : 'a'} ${name}`
 }

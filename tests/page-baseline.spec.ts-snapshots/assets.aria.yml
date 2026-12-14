@@ -6,10 +6,10 @@
   - term: When to use it
   - definition: Search when you need a device's addresses, type or last sighting.
   - term: What it can change
-  - definition: Changes your Infoblox Manage or unmanage up to 100 selected assets, after a preview. This changes how many managed assets count toward your licence.
+  - definition: Changes your Infoblox Manage or unmanage up to 100 selected devices, after a preview. This changes how many managed devices count toward your licence.
   - list "Headline numbers":
     - listitem:
-      - button "Assets 2"
+      - button "Devices 2"
     - listitem:
       - button "Unclassified 0 0.0% of all"
     - listitem:
@@ -20,21 +20,21 @@
   - region "Devices":
     - heading "Devices" [level=2]
     - text: 1 of 1
-    - textbox "Search assets by name, IP address or hardware (MAC) address":
+    - textbox "Search devices by name, IP address or hardware (MAC) address":
       - /placeholder: Find device or IP
     - button "Search"
     - button "Refresh"
-    - group "Managed assets filter":
+    - group "Managed devices filter":
       - button "Managed —" [pressed]
       - button "Unmanaged —"
       - button "All —"
-    - paragraph: Managed devices, last seen first. Headline numbers include all assets.
+    - paragraph: Managed devices, last seen first. Headline numbers include all devices.
     - table:
       - rowgroup:
-        - row "Select all assets on this page Name Type Managed Provider Vendor Last seen":
-          - columnheader "Select all assets on this page":
-            - checkbox "Select all assets on this page" [disabled]
-            - text: Select all assets on this page
+        - row "Select all shown Name Type Managed Provider Vendor Last seen":
+          - columnheader "Select all shown":
+            - checkbox "Select all shown" [disabled]
+            - text: Select all shown
           - columnheader "Name":
             - button "Name"
           - columnheader "Type":
@@ -66,7 +66,7 @@
   - text: found by Infoblox
   - 'button "About: Asset Inventory"': "About: ⓘ"
   - 'button "Options: Asset Inventory"'
-  - list "Asset types, largest first":
+  - list "Device types, largest first":
     - listitem:
       - button /Router 1 \d+%/
     - listitem:

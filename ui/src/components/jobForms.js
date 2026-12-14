@@ -2,18 +2,21 @@
 // show these same forms, so Preview and the job's button go through one code
 // path wherever the form is: the same confirm, the same read-only lock and the
 // same account.
-import { lazy } from 'react'
+import { createElement, lazy } from 'react'
+import JobForm from './JobForm.jsx'
 
 const form = (load, name) => lazy(() => load().then((m) => ({ default: m[name] })))
+// A form that makes something, and remembers what it sent (lib/sentMark.js).
+const making = (load, name) => lazy(() => load().then((m) => ({ default: (props) => createElement(JobForm, { Form: m[name], ...props }) })))
 const addressForms = () => import('../tabs/SelfService.jsx')
 const buildForms = () => import('../tabs/Automate.jsx')
 
 export const FORMS = {
-  ip: form(addressForms, 'AllocatePanel'),
-  dns: form(addressForms, 'DnsPanel'),
-  network: form(buildForms, 'NetworkJob'),
-  branch: form(buildForms, 'BranchJob'),
-  demo: form(buildForms, 'DemoJob'),
+  ip: making(addressForms, 'AllocatePanel'),
+  dns: making(addressForms, 'DnsPanel'),
+  network: making(buildForms, 'NetworkJob'),
+  branch: making(buildForms, 'BranchJob'),
+  demo: making(buildForms, 'DemoJob'),
   giveback: form(addressForms, 'ManageAddressesPanel'),
   records: form(addressForms, 'ManageRecordsPanel'),
   edit: lazy(() => import('../tabs/Editor.jsx')),

@@ -4,13 +4,15 @@ import Button from '../components/ax/Button.jsx'
 import '../components/ax/choices.css'
 import AboutPage from '../components/AboutPage.jsx'
 import Chart, { ChartLoading } from '../components/Chart.jsx'
-import { Component, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import ItemLink from '../components/ItemLink.jsx'
 import { itemCell } from '../components/itemCell.jsx'
 import { SLOW_COLD_TIMEOUT_MS, useApi } from '../lib/api.js'
 import { dataVia } from '../lib/via.js'
 import { Card, CardGrid, Empty, FeedUnavailable, FIELD_CLS, hiddenPanelGroup, Skeleton, utilStatus } from '../components/ui.jsx'
 import { DataTable } from '../components/DataTable.jsx'
+import { Fold, KeepPlace } from '../components/PageFolds.jsx'
+import { onScreen } from '../lib/onScreen.js'
 import { withSize } from '../lib/sizes.js'
 import { SERVICE_GROUPS, useOwnedServices } from '../lib/services.js'
 import { useHashParams, setHashParams } from '../lib/hash.js'
@@ -32,7 +34,6 @@ import { setView, useView } from '../lib/view.js'
 import EvidenceList from '../components/EvidenceList.jsx'
 import { Actions, AddressesLeft, DetailList } from '../components/ItemPage.jsx'
 import { HeadlineStrip, PageTitle } from '../components/kit.jsx'
-import PanelFold from '../components/PanelFold.jsx'
 import UpdatedPill from './UpdatedPill.jsx'
 import CloudPlan from './CloudPlan.jsx'
 import { useCloudPlan } from '../lib/cloudPlanReads.js'
@@ -80,7 +81,6 @@ function unusedNote(page, total) {
 // list, and a failed read takes the list away until the next good one. This
 // keeps what is being looked at where it is on the screen, which not every
 // browser does by itself. At the top of the page, the top stays in view.
-const onScreen = (el) => { const box = el.getBoundingClientRect(); return box.bottom > 0 && box.top < window.innerHeight }
 // After a view switch: the open row, or the first one on screen.
 function rowInView() {
   const on = [...document.querySelectorAll('.net-list [data-ev-row]')].filter(onScreen)
@@ -94,20 +94,8 @@ function besideList() {
   if (focused && focused !== document.body && !list?.contains(focused) && onScreen(focused)) return focused
   return list && list.getBoundingClientRect().top < 0 ? [...document.querySelectorAll('[data-panel-id]')].find((el) => !list.contains(el) && onScreen(el)) : null
 }
-class KeepPlace extends Component {
-  getSnapshotBeforeUpdate(was) {
-    const { view, listed } = this.props
-    if (window.scrollY === 0) return null
-    const el = was.view !== view ? rowInView() : was.listed !== listed ? besideList() : null
-    return el ? { el, top: el.getBoundingClientRect().top } : null
-  }
-
-  componentDidUpdate(_props, _state, place) {
-    if (place?.el.isConnected) window.scrollBy({ top: place.el.getBoundingClientRect().top - place.top, behavior: 'instant' })
-  }
-
-  render() { return this.props.children }
-}
+// `when` is the view and whether the list is there, as one word each.
+const lookedAt = (was, now) => (was.split(' ')[0] !== now.split(' ')[0] ? rowInView() : besideList())
 
 export default function Network() {
   // Charts added from Build a chart; they join the grid as ordinary panels.
@@ -189,7 +177,7 @@ export default function Network() {
   const requests = <DhcpRequests key="network-dhcp-requests" panelId="network-dhcp-requests" requests={dhcpRequests} />
 
   return (
-    <KeepPlace view={advanced} listed={subnets.length > 0}>
+    <KeepPlace when={`${advanced} ${subnets.length > 0}`} find={lookedAt}>
     <div className="w-full px-6 py-5">
       <div className="ov-look">
         <div className="ov-head net-h1">
@@ -234,15 +222,15 @@ export default function Network() {
             ...SERVICE_GROUPS.dhcp,
             state: owned,
             children: [
-              <PanelFold key="leases" name="DHCP Leases" asked={hp.lease || (hp.focus === 'leases' && 'leases')}>{leases}</PanelFold>,
-              <PanelFold key="requests" name="DHCP Requests" failed={requestsFailed(dhcpRequests)}>{requests}</PanelFold>,
+              <Fold key="leases" name="DHCP Leases" asked={hp.lease || (hp.focus === 'leases' && 'leases')}>{leases}</Fold>,
+              <Fold key="requests" name="DHCP Requests" failed={requestsFailed(dhcpRequests)}>{requests}</Fold>,
             ],
           })}
-          <PanelFold name="Utilization Distribution">{bands}</PanelFold>
-          <PanelFold name="IP spaces — most used">{spaces}</PanelFold>
-          <PanelFold name="Overlapping ranges" failed={overlapsFailed(overlaps)} asked={hp.overlaps || (hp.focus === 'overlaps' && 'overlaps')}>{overlapping}</PanelFold>
-          <PanelFold name="Cloud: planned vs built" asked={hp.plan}>{cloud}</PanelFold>
-          {savedCharts.map((c) => <PanelFold key={c.key} name={c.props.chart.title}>{c}</PanelFold>)}
+          <Fold name="Utilization Distribution">{bands}</Fold>
+          <Fold name="IP spaces — most used">{spaces}</Fold>
+          <Fold name="Overlapping ranges" failed={overlapsFailed(overlaps)} asked={hp.overlaps || (hp.focus === 'overlaps' && 'overlaps')}>{overlapping}</Fold>
+          <Fold name="Cloud: planned vs built" asked={hp.plan}>{cloud}</Fold>
+          {savedCharts.map((c) => <Fold key={c.key} name={c.props.chart.title}>{c}</Fold>)}
           <p className="net-more">
             To see every panel at once, move, resize or hide one, or sort the list,{' '}
             <button type="button" className="text-link underline underline-offset-2" onClick={() => setView('advanced')}>switch to Advanced</button>.

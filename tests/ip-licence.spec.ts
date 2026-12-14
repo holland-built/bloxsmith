@@ -7,7 +7,7 @@ import { expectBoundedScroll } from './scroll-box-helpers';
 const licence = (page: Page) => page.locator('[data-panel-id="licence-use"]');
 const who = (page: Page) => page.getByRole('region', { name: 'Who has had 10.1.2.3', exact: true });
 const past = (page: Page) => page.getByRole('region', { name: 'Past addresses', exact: true });
-const search = (page: Page) => page.getByRole('textbox', { name: 'Search assets by name, IP address or hardware (MAC) address' });
+const search = (page: Page) => page.getByRole('textbox', { name: 'Search devices by name, IP address or hardware (MAC) address' });
 
 async function setup(page: Page, tab: 'overview' | 'assets') {
   await page.clock.setFixedTime(FIXED_NOW);
@@ -23,6 +23,7 @@ async function openHistory(page: Page, kind: 'past' | 'who') {
   await page.goto('/#assets');
   if (kind === 'past') await page.locator('[data-panel-id="assets-list"]').getByRole('button', { name: /baseline-asset-a/ }).press('Enter');
   else { await search(page).fill('10.1.2.3'); await search(page).press('Enter'); }
+  if (kind === 'past') await page.locator('[data-panel-id="assets-detail"] summary', { hasText: 'Past addresses' }).click();
   return kind === 'past' ? past(page) : who(page);
 }
 
@@ -260,6 +261,7 @@ for (const width of [1440, 390]) for (const theme of ['light', 'dark']) {
     expect(await readable(who(page))).toBe(true);
     await who(page).screenshot({ path: `mockups/ip-history-search-${width}-${theme}.png` });
     await who(page).getByRole('button', { name: 'print-srv-02', exact: true }).click();
+    await page.locator('[data-panel-id="assets-detail"] summary', { hasText: 'Past addresses' }).click();
     await expect(past(page)).toContainText('still seen');
     await page.locator('[data-panel-id="assets-detail"]').screenshot({ path: `mockups/ip-history-detail-${width}-${theme}.png` });
     expect(await readable(past(page))).toBe(true);

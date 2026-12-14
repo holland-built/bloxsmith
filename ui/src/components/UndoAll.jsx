@@ -8,6 +8,7 @@ import Button from './ax/Button.jsx'
 import { authFetch } from '../lib/authFetch.js'
 import { checkDelete, confirmDelete } from '../lib/madeDelete.js'
 import { checkAll, collectItems, needsRetry, recordGone, rowFor, runBatch, shownName, tally } from '../lib/undoAll.js'
+import { useHold } from '../lib/useHold.js'
 import { InsideList } from './DeleteCheck.jsx'
 import ScrollBox from './ScrollBox.jsx'
 
@@ -35,6 +36,7 @@ const RESULT = {
 export default function UndoAll({ runs, tenant, ro, refetch, lead }) {
   const { items, demos } = collectItems(runs, tenant)
   const [phase, setPhase] = useState('idle') // idle, checking, summary, running, done
+  useHold(phase === 'running')
   const [rows, setRows] = useState([])
   const [note, setNote] = useState('')
   // Whether the list has been reloaded since the run finished.
@@ -249,7 +251,7 @@ export default function UndoAll({ runs, tenant, ro, refetch, lead }) {
             <>
               {gridNames.length > 0 && <p className="text-note text-muted">In the Grid: {gridNames.join('; ')}.</p>}
               {demos > 0 && <p className="text-note text-muted">{DEMO_LEFT}</p>}
-              {ro && <p className="text-note" style={{ color: COLORS.warn }}>This account is read-only, so the final Delete is off.</p>}
+              {ro && <p className="text-note" style={{ color: COLORS.warn }}>{ro}, so the final Delete is off.</p>}
               {note && <p role="alert" className="text-note" style={{ color: COLORS.warn }}>{note}</p>}
               <div className="flex gap-2">
                 {t.will > 0 && (
@@ -278,7 +280,7 @@ export default function UndoAll({ runs, tenant, ro, refetch, lead }) {
                 <Button variant="primary" disabled={refresh === 'busy'} onClick={refreshList}
                   label={refresh === 'busy' ? 'Refreshing…' : 'Refresh the list'} />
                 {retryRows.length > 0 && (
-                  <Button onClick={() => run(rows.map((r) => (needsRetry(r) ? r : { ...r, fate: 'done' })))}
+                  <Button disabled={ro} title={ro || undefined} onClick={() => run(rows.map((r) => (needsRetry(r) ? r : { ...r, fate: 'done' })))}
                     label={retryRows.length === 1 ? 'Try the failed one again' : 'Try the failed ones again'} />
                 )}
                 <Button onClick={close} label="Close" />

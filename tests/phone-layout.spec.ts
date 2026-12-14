@@ -1,3 +1,4 @@
+import { openEvent } from './block-helpers';
 import type { Page } from '@playwright/test';
 import { test, expect } from './fixtures';
 import { dataPayload, installBaselineWorld, installFixtures } from './page-fixtures';
@@ -61,7 +62,7 @@ for (const width of PHONES) {
     });
   }
 
-  test(`best practices at ${width}px: an opened row with long values stays on the page`, async ({ page }) => {
+  test(`best practices at ${width}px: an opened check with long values stays on the page`, async ({ page }) => {
     const long = 'a-very-long-host-name-with-no-spaces.datacentre.example.internal';
     const checks = Array.from({ length: 7 }, (_, i) => ({
       id: `check-${i}`, severity: 'high', status: 'problem', title: `Problem number ${i}`, why: 'Why it matters.',
@@ -70,11 +71,12 @@ for (const width of PHONES) {
     await page.route('**/api/best-practices', (r) => r.fulfill(json({ checks })));
     await page.setViewportSize({ width, height: 800 });
     await page.goto('/#best-practices');
-    const rows = page.getByRole('list', { name: 'Best practice checks' }).locator(':scope > li');
-    await expect(rows).toHaveCount(7);
-    for (let i = 0; i < 7; i++) await rows.nth(i).locator('summary').click();
+    const panel = page.locator('[data-panel-id="bp-checks"]');
+    await expect(panel.locator('[data-ev-row]')).toHaveCount(7);
+    await panel.locator('[data-ev-row]').first().click();
+    await expect(panel.locator('.bp-items li')).toContainText(long);
     expect(await sideways(page)).toBeLessThanOrEqual(0);
-    const off = await page.$$eval('.bp-items li > *', (els) =>
+    const off = await panel.locator('.bp-items li > *').evaluateAll((els) =>
       els.filter((el) => el.getBoundingClientRect().right > innerWidth + 0.5).length);
     expect(off).toBe(0);
   });
@@ -160,10 +162,12 @@ test.describe('on a touch screen', () => {
   test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 800 } });
 
   for (const tab of ['security', 'incidents']) {
-    test(`${tab}: row checkboxes are at least 24px`, async ({ page }) => {
+    test(`${tab}: what marks a row as seen or picked is at least 24px`, async ({ page }) => {
       await installBaselineWorld(page);
       await page.goto(`/#${tab}`);
-      const box = page.locator('main table input[type="checkbox"]').first();
+      // Security's is a button in the event's own page since 2026-12-13.
+      const box = tab === 'security' ? (await openEvent(page, 'watch.baseline.example')).getByRole('button', { name: 'Mark as seen' })
+        : page.locator('main table input[type="checkbox"]').first();
       await expect(box).toBeAttached({ timeout: 20_000 });
       const size = await box.evaluate((el) => ({ w: el.getBoundingClientRect().width, h: el.getBoundingClientRect().height }));
       expect(size.w).toBeGreaterThanOrEqual(24);

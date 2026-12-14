@@ -130,8 +130,7 @@ const zoneCard = (page: import('@playwright/test').Page) => page.locator('[data-
 
 test('zones show which cloud they came from', async ({ page }) => {
   await dns(page);
-  await expect(zoneCard(page).getByRole('columnheader', { name: /Cloud/ })).toBeVisible({ timeout: 20_000 });
-  const gcp = zoneCard(page).locator('tbody tr').filter({ hasText: 'inside' }).getByText('GCP', { exact: true });
+  const gcp = zoneCard(page).locator('[data-ev-row]').filter({ hasText: 'inside' }).getByText('GCP', { exact: true });
   await expect(gcp.first()).toHaveAttribute('title', 'Project gcp-sa-coreddi');
 });
 

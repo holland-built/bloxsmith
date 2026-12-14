@@ -89,7 +89,8 @@ test('R3-B4: DNS cache times say their unit in plain words', async ({ page }) =>
   await expect(zones).toContainText('5 minutes');
   await expect(panel(page, 'dns-dtc-lbdn')).toContainText('5 minutes');
   for (const id of ['dns-zones', 'dns-dtc-lbdn']) {
-    const cells = await panel(page, id).locator('td').allInnerTexts();
+    const cells = await panel(page, id).locator('td, dd, .ev-note').allInnerTexts();
+    expect(cells.length, id).toBeGreaterThan(0);
     expect(cells.map((c) => c.trim()), id).not.toContain('300');
   }
 });
@@ -111,12 +112,12 @@ test('B10: DNS and Assets drop the leftover jargon', async ({ page }) => {
   await expect(panel(page, 'assets-list')).toBeVisible();
   const assets = await page.locator('main').innerText();
   expect(assets).not.toMatch(/\bMAC\b/);
-  await expect(page.getByRole('textbox', { name: /Search assets/ })).toHaveAttribute('aria-label', /hardware \(MAC\) address/);
+  await expect(page.getByRole('textbox', { name: /Search devices/ })).toHaveAttribute('aria-label', /hardware \(MAC\) address/);
 });
 
 test('B12: the Assets search box sits in the same panel as the list it fills', async ({ page }) => {
   await page.goto('/#assets');
   const list = panel(page, 'assets-list');
-  await expect(list.getByRole('textbox', { name: /Search assets/ })).toBeVisible();
+  await expect(list.getByRole('textbox', { name: /Search devices/ })).toBeVisible();
   await expect(list.getByRole('button', { name: 'Search' })).toBeVisible();
 });

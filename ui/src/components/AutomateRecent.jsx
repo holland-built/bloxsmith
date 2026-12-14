@@ -3,6 +3,7 @@
 import { lazy, Suspense, useEffect } from 'react'
 import { needsAttention } from '../lib/madeRecent.js'
 import { useGroups } from '../lib/groups.js'
+import { useHeld } from '../lib/useHold.js'
 import { Card } from './ui.jsx'
 import { MadeRecentItems } from './MadeRecent.jsx'
 // Fetched only when a job needs attention.
@@ -11,7 +12,8 @@ const RunRow = lazy(() => import('./RunRow.jsx'))
 // Every job on the page: '' is a recorded Build, the rest are the forms.
 const SOURCES = ['', 'address', 'dns', 'editor']
 
-export default function AutomateRecent({ api, ro }) {
+export default function AutomateRecent({ api: feed, ro }) {
+  const api = useHeld(feed)
   const demo = api.data?.demo ?? {}
   const tenant = api.data?.tenant
   const { product } = useGroups()
@@ -35,11 +37,11 @@ export default function AutomateRecent({ api, ro }) {
       {open.length > 0 && (
         <Suspense>
           <ul data-recent-changes="">
-            {open.map((r) => <RunRow key={r.id} run={r} ro={ro} tenant={tenant} demo={demo} onChanged={refetch} />)}
+            {open.map((r) => <RunRow key={r.id} run={r} ro={ro} tenant={feed.data?.tenant} demo={demo} onChanged={refetch} />)}
           </ul>
         </Suspense>
       )}
-      {product && <MadeRecentItems api={api} sources={SOURCES} ro={ro} skip={open} />}
+      {product && <MadeRecentItems api={feed} sources={SOURCES} ro={ro} skip={open} />}
     </Card>
   )
 }

@@ -1,7 +1,7 @@
 import { mkdirSync, readFileSync } from 'node:fs';
 import { test, expect } from './fixtures';
 import { installBaselineWorld } from './page-fixtures';
-import { confirmSite, siteReview, stubBlockCheck, type BlockCheck } from './block-helpers';
+import { confirmSite, openEvent, siteReview, stubBlockCheck, type BlockCheck } from './block-helpers';
 import type { Page } from '@playwright/test';
 
 // New look, step 10a: Block this website in three clicks. The numbers in the
@@ -323,8 +323,17 @@ test('9: Security offers it on a logged website only: not on an IP, a nameless e
   await page.route('**/api/hub/security*', (r) => r.fulfill({ json: { availability: 'ok', complete: true, total: 4, counted: 4, counts: { high: 4 }, events } }));
   await page.goto('/#security');
   const inbox = page.locator('[data-panel-id="security-triage-inbox"]');
-  await expect(inbox.locator('tbody tr')).toHaveCount(4);
-  await expect(inbox.locator('[data-block-site]')).toHaveCount(1);
+  const listed = inbox.locator('[data-ev-row]');
+  await expect(listed).toHaveCount(4);
+  // Each event opened in turn: only the logged website has a Block.
+  const offered: string[] = [];
+  for (const row of await listed.all()) {
+    await row.click();
+    await expect(row).toHaveAttribute('aria-current', 'true');
+    offered.push(...await inbox.locator('[data-block-site]').evaluateAll((all) => all.map((b) => (b as HTMLElement).dataset.blockSite!)));
+  }
+  expect(offered).toEqual([SITE]);
+  await openEvent(page, SITE);
   const block = inbox.getByRole('button', { name: `Block ${SITE}` });
   await block.click();
   const side = page.getByRole('dialog', { name: `Block ${SITE}` });
@@ -354,7 +363,7 @@ test('9: a Security row keeps what it knows when Unblock or Check the list is ca
   const logged = { qname: SITE, policy_action: 'log', severity: 'high', event_time: '2026-12-10T10:00:00Z' };
   await page.route('**/api/hub/security*', (r) => r.fulfill({ json: { availability: 'ok', complete: true, total: 1, counted: 1, counts: { high: 1 }, events: [logged] } }));
   await page.goto('/#security');
-  const row = page.locator('[data-panel-id="security-triage-inbox"] tbody tr');
+  const row = await openEvent(page, SITE);
   const go = (label: string) => row.getByRole('button', { name: `${label} ${SITE}`, exact: true }).click();
   const cancelled = async (label: string, part: string) => {
     await go(label);
@@ -445,6 +454,7 @@ test('11: opening a search result or Security asks nothing about the list', asyn
   await expect(card(page).getByRole('button', { name: 'Block this website' })).toBeVisible();
   await expect(page.locator('[data-threat-lookup]')).toBeVisible();
   await page.goto('/#security');
+  await openEvent(page, SITE);
   await expect(page.locator('[data-block-site]').first()).toBeVisible();
   expect([checks, lists, writes]).toEqual([[], [], []]);
 });
@@ -485,6 +495,7 @@ test('12: at 390 wide every button is 44px tall, and nothing scrolls sideways at
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/#security');
   await page.reload();
+  await openEvent(page, SITE);
   await page.locator('[data-block-site]').first().click();
   await PART(page, 'ready');
   const inPanel = await siteReview(page).getByRole('button').all();

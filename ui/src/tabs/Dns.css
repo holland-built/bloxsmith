@@ -37,3 +37,89 @@
 .dns-stats dt { font-size: var(--text-label); color: var(--ov-muted) }
 .dns-stats dd { margin: 2px 0 0; font-size: var(--text-figure); font-weight: 500; letter-spacing: -.02em; line-height: 1.15 }
 .dns-stats dd small { font-size: var(--text-label); font-weight: 400; letter-spacing: 0; color: var(--ov-muted) }
+
+/* The two lists (EvidenceList.css), each as one panel's whole body, so the
+   panel is the frame and the list has none of its own. */
+.dns-list { container: dns-list / inline-size }
+.dns-list > .ev { margin: calc(-1 * var(--sp-card-pad)); border: 0; border-radius: calc(var(--radius-surface) - 1px) }
+.dns-list > [data-panel-help] { margin: 42px 0 calc(var(--sp-card-pad) + 8px) }
+/* Copy or move and Compare views sit above the list, clear of the corner buttons. */
+.dns-tool:has(> div > *) { margin: 42px 0 calc(var(--sp-card-pad) + 12px) }
+/* .ov-look makes every link plain text; these are links to press. */
+.dns-page .item-actions a:not(.bg-accent), .dns-page .dns-line a { color: var(--color-link); text-decoration: underline; text-underline-offset: 3px }
+.dns-page .item-actions a.bg-accent { color: var(--color-on-accent) }
+/* A long problem goes under a zone's name, which keeps its own line. */
+.dns-list .ev-detail-head { flex-wrap: wrap }
+.dns-list .ev-detail-head > :first-child { flex: 1 1 260px }
+/* The strip you drag to resize lies over the sticky details. */
+.dns-list > [data-layout-resize] { z-index: 1 }
+/* The About and menu buttons sit in the panel's right corner, on the title's line. */
+.dns-list > span.absolute { top: 19px }
+.dns-list .ev-detail-head { padding-right: 32px }
+.dns-list:has([data-panel-menu-toggle]) .ev-detail-head { padding-right: 60px }
+.dns-list > .ev[data-solo] .ev-title { padding-right: 28px }
+.dns-list:has([data-panel-menu-toggle]) > .ev[data-solo] .ev-title { padding-right: 60px }
+.dns-tools { display: block; margin: 12px 0 }
+.dns-tools select { min-width: 130px }
+.dns-sum { display: block; color: var(--color-txt); font-size: var(--text-copy) }
+.dns-landing { display: block; color: var(--color-txt) }
+.dns-links { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 8px }
+.dns-page .dns-links > * { display: inline-flex; align-items: center; min-height: 28px; color: var(--color-link); text-decoration: underline; text-underline-offset: 3px; cursor: pointer }
+.dns-page .dns-links > :disabled { opacity: .5; cursor: not-allowed }
+.dns-notice, .dns-rest { margin: 0; padding: 12px 19px; border-top: 1px solid var(--color-card-border); font-size: var(--text-copy) }
+.dns-rest { color: var(--color-muted); font-size: var(--text-hint) }
+.dns-one { margin: 14px 0 22px; padding: 14px 16px; border-radius: var(--radius-mark); background: var(--color-fill-quiet); font-size: var(--text-copy) }
+
+/* Why lookups failed: a reason, its count, and its share of the total. */
+.dns-reasons { color: var(--color-muted); font-size: var(--text-hint) }
+.dns-reasons h3 { margin: 0 0 4px; color: var(--color-txt); font-size: var(--text-title); font-weight: 600; letter-spacing: -.02em }
+.dns-reasons dl { margin: 0 0 14px }
+.dns-reasons dl > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 16px; padding: 12px 0 }
+.dns-reasons dl > div:first-child { border-bottom: 1px solid var(--color-card-border) }
+.dns-reasons dt { color: var(--color-muted) }
+.dns-reasons dd { margin: 0; color: var(--color-txt); font-size: var(--text-copy); font-weight: 600; font-variant-numeric: tabular-nums }
+.dns-reasons [data-state="unknown"] dd { color: var(--color-muted); font-weight: 400 }
+.dns-reasons i { flex: 0 0 100%; height: 8px; border-radius: 4px; background: linear-gradient(var(--color-series) 0 0) no-repeat 0 / max(3px, var(--w)) 100%, var(--color-fill-quiet) }
+.dns-reasons p { margin: 4px 0 0 }
+
+/* Made narrow by hand: the details go under the list. */
+@container dns-list (max-width: 700px) {
+  .dns-list > .ev:not([data-solo]) { grid-template-columns: minmax(0, 1fr) }
+  .dns-list .ev-list { border-right: 0 }
+  .dns-list .ev-detail-head.ev-detail-head { padding-right: 0 }
+  .dns-list .ev-detail { position: static; border-top: 1px solid var(--color-card-border) }
+  .dns-list .ev-title { padding-right: 28px }
+  .dns-list:has([data-panel-menu-toggle]) .ev-title { padding-right: 60px }
+}
+@media (max-width: 740px) {
+  .dns-list > span.absolute { top: 15px }
+  .dns-list .ev-detail { border-top: 0 }
+  .dns-list .ev[data-open] .ev-back { margin-right: 72px }
+  .dns-notice, .dns-rest { padding: 12px 14px }
+}
+@media (pointer: coarse) {
+  .dns-page .dns-links > * { min-height: 44px }
+  .dns-list .ev-title { padding-right: 48px }
+  .dns-list:has([data-panel-menu-toggle]) .ev-title { padding-right: 100px }
+  .dns-list > span.absolute { top: 9px }
+}
+@media (pointer: coarse) and (max-width: 740px) {
+  .dns-list > span.absolute { top: 5px }
+}
+@media (pointer: coarse) and (min-width: 741px) {
+  .dns-list .ev-detail-head { padding-right: 52px }
+  .dns-list:has([data-panel-menu-toggle]) .ev-detail-head { padding-right: 100px }
+}
+
+/* Novice: every other panel behind its name, in one ruled box. */
+.dns-folds { margin-top: 24px; border: 1px solid var(--color-card-border); border-radius: var(--radius-surface); background: var(--color-card); overflow: clip }
+.dns-folds > * + * { border-top: 1px solid var(--color-card-border) }
+.dns-folds > [data-testid="hidden-panels"] { border-width: 1px 0 0; border-radius: 0; padding: 14px 19px }
+.dns-line { margin: 0; padding: 14px 19px; color: var(--color-muted); font-size: var(--text-hint) }
+/* The panels themselves are .net-fold (Network.css). A list in one keeps its own frame. */
+.dns-folds .net-fold .dns-list { padding: 0 var(--sp-card-pad) var(--sp-card-pad) }
+.dns-folds .net-fold .dns-list > .ev { margin-top: 0; border-top: 1px solid var(--color-card-border); border-radius: 0 }
+.dns-folds .net-fold :is(.ev-title, .ev-detail-head) h2 { position: static; width: auto; height: auto; overflow: visible; clip-path: none }
+@media (max-width: 740px) {
+  .dns-line { padding: 14px }
+}

@@ -11,8 +11,7 @@ import WebsiteCheck from './WebsiteCheck.jsx'
 import { itemActions } from '../lib/itemActions.js'
 import { itemHref, parseItem } from '../lib/itemHref.js'
 import { Empty, FeedUnavailable, Skeleton, useChartTheme } from './ui.jsx'
-import { abortAfter, failureText, isNoPermission } from '../lib/api.js'
-import { useAccountApi } from '../lib/accountApi.js'
+import { abortAfter, failureText, isNoPermission, useApi } from '../lib/api.js'
 import { dossierSummary } from '../lib/dossierSummary.js'
 import { useHashParams } from '../lib/hash.js'
 import { dossierMoreLine } from '../lib/dossierMore.js'
@@ -1098,7 +1097,7 @@ function SearchPage({ params }) {
 
   // The subnet an IPv4 address sits in. A free address has no IPAM record, so
   // without this the page said "none" and never named where the address lives.
-  const subnetApi = useAccountApi(kind?.kind === 'ipv4' ? `/api/search/subnet?q=${encodeURIComponent(q)}` : null)
+  const subnetApi = useApi(kind?.kind === 'ipv4' ? `/api/search/subnet?q=${encodeURIComponent(q)}` : null)
   const placing = kind?.kind === 'ipv4' && (subnetApi.loading || (!subnetApi.data && !subnetApi.error))
   const subnets = subnetApi.data?.availability === 'ok' ? subnetApi.data.rows : null
   const subnet = {

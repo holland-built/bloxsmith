@@ -175,7 +175,13 @@ export function PageRail({ children, narrow = false }) {
 
 /** One line saying the tenant is read-only and what still works. */
 export function ReadOnlyNote({ ro, what }) {
-  if (!ro.readOnly) return null
+  if (!ro.readOnly && !ro.off) return null
+  // Checking, or could not check: the buttons are off, and it is not read-only.
+  if (!ro.readOnly) return (
+    <p data-read-only-note="" role="status" className="text-note text-warn mb-2">
+      {ro.off}. {what}{ro.read === 'failed' && <>{' '}<button type="button" className={`text-link underline ${FOCUS_RING}`} onClick={ro.reload}>Check again</button></>}
+    </p>
+  )
   return (
     <p data-read-only-note="" role="status" className="text-note text-warn mb-2">
       {ro.name} is read-only. {what} An admin can switch it to read-write in Settings.

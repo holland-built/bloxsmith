@@ -122,6 +122,18 @@ main .as-managed-switch button[aria-pressed="true"] { background: var(--as-choic
 .as-device .asset-facts dd { min-width: 0; text-align: right; font-weight: 600; font-variant-numeric: tabular-nums }
 /* Where the device has been, in the grey box of the picked design. */
 .as-device .ip-history { margin-top: 18px; padding: 14px 16px; border-radius: var(--radius-control); background: var(--color-fill-quiet) }
+.as-device .as-fold { margin-inline: 0; border-top: 1px solid var(--color-card-border) }
+.as-device .asset-facts + .as-fold { margin-top: 18px }
+.as-device .as-fold > summary { padding-inline: 0 }
+.as-device .as-fold > .ip-history { margin: 0 0 16px }
+/* The fold's own name says it. */
+.as-device .as-fold > .ip-history > h3 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
+.as-manage-link { min-height: 32px; margin-top: 8px; color: var(--color-link); font-size: var(--text-copy); font-weight: 600; background: transparent; cursor: pointer }
+.as-manage-link:disabled { opacity: .45; cursor: default }
+.as-manage-link:focus-visible { outline: 2px solid var(--focus-outline-color); outline-offset: 2px; border-radius: var(--radius-control) }
+@media (hover: hover) { .as-manage-link:not(:disabled):hover { text-decoration: underline } }
+/* One info button on an open device: the one in the corner of the list. */
+.as-device [data-panel-help-toggle] { display: none }
 @media (hover: hover) { .as-close:hover { background: var(--color-fill-row-hover) } }
 /* Advanced has a whole table, so the device goes under it until there is room. */
 @media (min-width: 741px) {
@@ -153,7 +165,7 @@ main .as-managed-switch button[aria-pressed="true"] { background: var(--as-choic
   .as-glyph { display: none }
 }
 @media (pointer: coarse) {
-  .as-close, .as-search > button, .as-search-box, .as-pager button, .as-quiet { min-height: 44px }
+  .as-close, .as-manage-link, .as-search > button, .as-search-box, .as-pager button, .as-quiet { min-height: 44px }
   .as-list .ev-summary a, .as-device .asset-facts a { display: inline-flex; align-items: center }
   .as-device .asset-facts > div { align-items: center }
   .as-list .ev-title, .as-list .ev-detail > .ip-history > h3 { padding-right: 100px }

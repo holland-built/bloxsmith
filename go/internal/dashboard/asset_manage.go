@@ -92,7 +92,7 @@ func (s *Service) assetRowsByIDs(ctx context.Context, ids []string, resolve bool
 			"filters": []map[string]any{{"member": assetsCube + ".cqid", "operator": "equals", "values": ids}},
 		})
 		if err != nil || page == nil {
-			return nil, fmt.Errorf("the selected assets could not be read: %s", failReason(err, "inventory read failed"))
+			return nil, fmt.Errorf("the selected devices could not be read: %s", failReason(err, "inventory read failed"))
 		}
 		rows = append(rows, page...)
 		if len(page) < pageSize {
@@ -106,13 +106,13 @@ func (s *Service) PreviewAssetChange(ctx context.Context, action string, ids []s
 		return nil, fmt.Errorf("action must be manage or unmanage")
 	}
 	if len(ids) == 0 || len(ids) > AssetChangeLimit {
-		return nil, fmt.Errorf("select between 1 and %d assets per change", AssetChangeLimit)
+		return nil, fmt.Errorf("select between 1 and %d devices per change", AssetChangeLimit)
 	}
 	unique := make([]string, 0, len(ids))
 	wanted := map[string]bool{}
 	for _, id := range ids {
 		if strings.TrimSpace(id) == "" || len(id) > assetCqidMax {
-			return nil, fmt.Errorf("each selected asset needs a valid cqid")
+			return nil, fmt.Errorf("each selected device needs a valid cqid")
 		}
 		if !wanted[id] {
 			unique = append(unique, id)
@@ -129,7 +129,7 @@ func (s *Service) PreviewAssetChange(ctx context.Context, action string, ids []s
 		r := flattenCubeRow(raw)
 		id := getStr(r["cqid"])
 		if !wanted[id] {
-			return nil, fmt.Errorf("the inventory returned an unexpected asset")
+			return nil, fmt.Errorf("the inventory returned an unexpected device")
 		}
 		if _, dup := found[id]; dup {
 			ambiguous[id] = true
@@ -148,7 +148,7 @@ func (s *Service) PreviewAssetChange(ctx context.Context, action string, ids []s
 		case !exists:
 			reason = "not found in the current inventory"
 		case ambiguous[id]:
-			reason = "the inventory returned more than one record for this asset"
+			reason = "the inventory returned more than one record for this device"
 		case !known:
 			reason = "managed status could not be read"
 		case managed == (action == "manage"):
@@ -164,7 +164,7 @@ func (s *Service) PreviewAssetChange(ctx context.Context, action string, ids []s
 		}
 		doc := "cloud_discovery/" + source + "/" + composite
 		if reason == "" && documents[doc] {
-			reason = "another selected asset resolves to this document"
+			reason = "another selected device resolves to this document"
 		}
 		if reason != "" {
 			p.LeftOut = append(p.LeftOut, AssetLeftOut{id, name, reason})
@@ -185,7 +185,7 @@ func (s *Service) ApplyAssetChange(ctx context.Context, p *AssetChangePlan) Asse
 func (s *Service) applyAssetChange(ctx context.Context, p *AssetChangePlan, budget, interval time.Duration) AssetChangeResult {
 	r := AssetChangeResult{Action: p.Action, Outcome: "rejected", Changed: []ManagedAsset{}}
 	if s.Rest == nil || len(p.Assets) == 0 || len(p.Assets) > AssetChangeLimit || (p.Action != "manage" && p.Action != "unmanage") {
-		r.Message = "There are no valid assets to change."
+		r.Message = "There are no valid devices to change."
 		return r
 	}
 	documents := make([]map[string]string, 0, len(p.Assets))
@@ -274,9 +274,9 @@ func (s *Service) applyAssetChange(ctx context.Context, p *AssetChangePlan, budg
 	if r.Checks == 3 {
 		r.OK = true
 		r.Outcome = "verified"
-		r.Message = fmt.Sprintf("%d assets confirmed across three consecutive inventory checks.", len(ids))
+		r.Message = fmt.Sprintf("%d devices confirmed across three consecutive inventory checks.", len(ids))
 	} else {
-		r.Message = fmt.Sprintf("%d assets confirmed; %d not confirmed within 60 seconds. Refresh before trying another change.", r.VerifiedCount, r.NotConfirmedCount)
+		r.Message = fmt.Sprintf("%d devices confirmed; %d not confirmed within 60 seconds. Refresh before trying another change.", r.VerifiedCount, r.NotConfirmedCount)
 	}
 	if s.Cache != nil {
 		for _, prefix := range []string{"assets|", "visibility-counts|", "chart|", "chartvalues|"} {

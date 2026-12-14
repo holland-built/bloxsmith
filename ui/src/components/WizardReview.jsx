@@ -8,7 +8,7 @@ import './wizard-review.css'
 // PreviewApply still owns Apply, its change reference and its MCP/API line.
 // They are only drawn in the wizard's footer (foot): what to read or fill in
 // first above Back, and Apply itself where Next was.
-export default function WizardReview({ id, flow, applyLabel, foot, action, account, granted }) {
+export default function WizardReview({ id, flow, lookOnly, applyLabel, foot, action, account, granted }) {
   const placeApply = (apply) => (label) => action === 'apply' && foot && apply(label, (lines, button) =>
     <>{createPortal(lines, foot.firstChild)}{createPortal(button, foot.lastChild)}</>)
   const line = (words, props) => foot && createPortal(<p className="wizard-reason" {...props}>{words}</p>, foot.firstChild)
@@ -17,10 +17,10 @@ export default function WizardReview({ id, flow, applyLabel, foot, action, accou
     {action === 'unread' && line('Could not check whether this account allows changes.', { role: 'alert' })}
     {action === 'off' && line(<>This account is look only.{' '}
       <button type="button" className={`text-link underline ${FOCUS_RING}`} onClick={showAccess}>Allow changes for {account || 'this account'}</button></>, { id: `${id}-off` })}
-    {flow.doubt && flow.status !== 'applied' && line(flow.doubt)}
-    {flow.readOnly && <WizardAccess again />}
-    {granted && flow.status === 'idle' && !flow.error && <p role="status">{granted} Preview again before you apply.</p>}
-    <PreviewApply {...flow} applyLabel={applyLabel} applyDisabled={flow.readOnly || flow.applyDisabled} part="outcome"
+    {flow.doubt && action !== 'stuck' && flow.status !== 'applied' && line(flow.doubt)}
+    {lookOnly && <WizardAccess again />}
+    {granted && action !== 'stuck' && flow.status === 'idle' && !flow.error && <p role="status">{granted} Preview again before you apply.</p>}
+    <PreviewApply {...flow} applyLabel={applyLabel} applyDisabled={!!(flow.readOnly || flow.applyDisabled)} part="outcome"
       error={flow.error} message={flow.status === 'applied' ? flow.message : null}>
       {(apply) => flow.renderPreview ? flow.renderPreview(placeApply(apply)) : placeApply(apply)()}
     </PreviewApply>

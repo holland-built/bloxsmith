@@ -549,6 +549,8 @@ test('time counts only while running, never moves on, and survives a reload', as
   await expect(used).toHaveText('1:10 used');
   await page.getByText('What to say').click();
   await expect(page.getByText('This branch has five addresses left')).toBeHidden();
+  // The browser tells the page a moment after the click that the notes are closed.
+  await expect.poll(() => page.evaluate(() => Object.values(sessionStorage).includes('hidden'))).toBe(true);
 
   await page.reload();
   await expect(bar(page)).toContainText('Stop 2 of 7');

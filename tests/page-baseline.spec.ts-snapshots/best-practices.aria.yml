@@ -7,21 +7,52 @@
   - definition: Use it before a review or when checking a new setup.
   - term: What it can change
   - definition: Read only It lists findings and does not fix them.
+  - term: What it reads
+  - definition: Servers, DHCP pairs, DNS settings and risky DNS records
+  - term: Account
+  - definition: Baseline Tenant
+  - term: Last read
+  - definition: Jan 1, 2026, 12:00 PM
+  - term: How long it takes
+  - definition: /^Took (\d+\.\d|less than 0\.1) seconds\. Each try stops after 12 seconds\.$/
   - region "Checks at a glance":
     - list:
       - listitem: To fix 1 of 3 1 high
       - listitem: Couldn't tell 1 of 3 not enough information to check
       - listitem: Passed 1 of 3 nothing to fix
     - text: "High: 1 on-prem host is offline or in error Couldn't tell: Grid Masters with no HA and no candidate Passed: No DHCP HA group uses Advanced Active/Passive"
-  - heading "Checks" [level=2]
-  - 'button "About: Checks"': "About: ⓘ"
-  - 'button "Options: Checks"'
-  - list "Best practice checks":
-    - listitem:
-      - group: 1 on-prem host is offline or in error High
+  - button "About Checks": ⓘ
+  - button "Options for Checks": ⋯
+  - region "Checks":
+    - heading "Checks" [level=2]
+    - text: 3 of 3
+    - paragraph: Problems first, then the checks that couldn't tell, then what passed.
+    - searchbox "Find a check or an affected item"
+    - combobox "All results":
+      - option "All results" [selected]
+      - option "Couldn't tell"
+      - option "Passed"
+      - option "To fix"
+    - list:
+      - listitem:
+        - button "On-prem host is offline or in error High 1 affected":
+          - text: ""
+          - strong: 1 affected
+      - listitem:
+        - 'button "Grid Masters with no HA and no candidate 1 grid couldn''t be checked: not all of its members are visible in the Portal. Couldn''t tell"'
+      - listitem:
+        - button "No DHCP HA group uses Advanced Active/Passive Passed"
+    - status: 3 of 3.
+  - region "On-prem host is offline or in error details":
+    - button "Back to the list"
+    - heading "On-prem host is offline or in error" [level=2]
+    - text: High
+    - paragraph: 1affected
+    - paragraph:
       - link "View servers":
         - /url: "#infra"
-    - listitem:
-      - text: Grid Masters with no HA and no candidate Couldn't tell
-      - paragraph: "1 grid couldn't be checked: not all of its members are visible in the Portal."
-    - listitem: No DHCP HA group uses Advanced Active/Passive Passed
+    - heading "Why it matters" [level=4]
+    - paragraph: A host that's down serves nothing.
+    - heading "What it affects" [level=4]
+    - list "1 on-prem host is offline or in error":
+      - listitem: baseline-host-c offline

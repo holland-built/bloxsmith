@@ -904,7 +904,11 @@ export const HEALTH_REPORT = {
 
 const PER_PAGE: Record<string, Handler[]> = {
   'health-report': [{ method: 'GET', path: '/api/health-report', body: HEALTH_REPORT, required: true }],
-  changes: [{ method: 'GET', path: '/api/csp-audit', body: CSP_AUDIT, required: true }],
+  changes: [
+    { method: 'GET', path: '/api/csp-audit', body: CSP_AUDIT, required: true },
+    // Bloxsmith's own record on this computer, for the latest job (step 20).
+    { method: 'GET', path: '/api/desk/runs', body: { tenant: '', runs: [] }, required: true },
+  ],
   drift: [
     { method: 'GET', path: '/api/ipam/spaces', body: SPACES, required: true },
     { method: 'GET', path: '/api/templates', body: TEMPLATES, required: true },

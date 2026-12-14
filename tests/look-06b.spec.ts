@@ -814,8 +814,8 @@ test('R4-3: at 1000px the Novice menu that cannot load still shows All pages in 
   await page.goto('/#network');
   const all = rail(page).getByRole('button', { name: 'All pages, reports and settings' });
   await expect(all).toBeVisible();
-  const b = (await all.boundingBox())!;
-  expect(b.width).toBeGreaterThan(150);
+  // Asked again until it stays: the button is drawn anew when its part fails to load.
+  await expect.poll(async () => (await all.boundingBox())?.width ?? 0).toBeGreaterThan(150);
   expect(await all.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
 });
 

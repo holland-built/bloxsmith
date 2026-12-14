@@ -1,4 +1,5 @@
 import { test, expect } from './fixtures';
+import type { Page } from '@playwright/test';
 import { expectBoundedScroll } from './scroll-box-helpers';
 
 // The Best practices page lists design problems first, then the checks it
@@ -20,29 +21,36 @@ const checks = [
   },
 ];
 
-test('problems come first and open to show what is affected; the rest say passed or couldn\'t tell', async ({ page }) => {
+const rowsOf = (page: Page) => page.locator('[data-panel-id="bp-checks"] [data-check-row]');
+const detail = (page: Page) => page.locator('[data-panel-id="bp-checks"] .ev-detail');
+
+test('problems come first and show what is affected beside the list; the rest say passed or couldn\'t tell', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 1000 });
   await page.route('**/api/best-practices', (r) => r.fulfill(json({ checks })));
   await page.goto('/#best-practices');
   await expect(page.getByRole('heading', { level: 1, name: 'Check setup' })).toBeVisible();
-  const list = page.getByRole('list', { name: 'Best practice checks' });
-  const rows = list.locator(':scope > li');
+  const rows = rowsOf(page);
   await expect(rows).toHaveCount(3);
-  await expect(rows.nth(0).locator('summary')).toHaveCSS('border-radius', '10px');
   expect(await rows.nth(1).locator('.bp-ring').evaluate(el => parseFloat(getComputedStyle(el).borderRadius) >= Math.max(el.clientWidth, el.clientHeight) / 2)).toBe(true);
-  // The count leads the row, ahead of the sentence, and is said once.
-  await expect(rows.nth(0)).toContainText('2 on-prem hosts are offline or in error');
-  await expect(rows.nth(0).locator('.bp-count')).toHaveText('2');
-  await expect(rows.nth(0).locator('.bp-title')).toHaveText('on-prem hosts are offline or in error');
+  // The count is the row's one number, and is said once.
+  await expect(rows.nth(0).locator('.ev-number')).toHaveText('2 affected');
+  await expect(rows.nth(0).locator('.ev-name')).toHaveText('On-prem hosts are offline or in error');
   await expect(rows.nth(0)).toContainText('High');
-  await expect(rows.nth(1)).toContainText("Grid Masters with no HA and no candidateCouldn't tell");
+  await expect(rows.nth(1).locator('.ev-name')).toHaveText('Grid Masters with no HA and no candidate');
+  await expect(rows.nth(1)).toContainText("Couldn't tell");
   await expect(rows.nth(1)).toContainText('not all of their members are visible');
-  await expect(rows.nth(2)).toContainText('No DHCP HA group uses Advanced Active/PassivePassed');
+  await expect(rows.nth(2).locator('.ev-name')).toHaveText('No DHCP HA group uses Advanced Active/Passive');
+  await expect(rows.nth(2)).toContainText('Passed');
 
-  const affected = page.getByRole('list', { name: '2 on-prem hosts are offline or in error' });
-  await expect(affected).toBeHidden();
-  await rows.nth(0).locator('summary').click();
+  // The first problem is open beside the list.
+  const affected = detail(page).getByRole('list', { name: '2 on-prem hosts are offline or in error' });
   await expect(affected.getByRole('listitem')).toHaveText(['nios-x-dal-3offline', 'nios-x-lon-2error']);
-  await expect(rows.nth(0).getByRole('link', { name: 'View servers' })).toHaveAttribute('href', '#infra');
+  await expect(detail(page).getByRole('link', { name: 'View servers' })).toHaveAttribute('href', '#infra');
+  // One that couldn't tell says why, and claims nothing.
+  await rows.nth(1).getByRole('button').click();
+  await expect(detail(page)).toContainText('not all of their members are visible');
+  await expect(detail(page)).not.toContainText('Passed');
+  await expect(affected).toHaveCount(0);
 });
 
 test('a long list of affected items stops at a set height and scrolls inside', async ({ page }) => {
@@ -50,7 +58,6 @@ test('a long list of affected items stops at a set height and scrolls inside', a
   const items = Array.from({ length: 50 }, (_, i) => ({ name: `test-host-${i}`, detail: 'offline' }));
   await page.route('**/api/best-practices', (r) => r.fulfill(json({ checks: [{ ...checks[2], title: '50 on-prem hosts are offline or in error', items }] })));
   await page.goto('/#best-practices');
-  await page.getByRole('list', { name: 'Best practice checks' }).locator(':scope > li summary').first().click();
   const affected = page.getByRole('list', { name: '50 on-prem hosts are offline or in error' });
   await expectBoundedScroll(affected, affected.getByRole('listitem').last(), 320);
 });
@@ -100,10 +107,10 @@ test('Help opens the section for this page', async ({ page }) => {
 test('with the backend unreachable, no check claims to have passed', async ({ page }) => {
   // The e2e server points at an address that never answers, so every read fails.
   await page.goto('/#best-practices');
-  const list = page.getByRole('list', { name: 'Best practice checks' });
-  await expect(list.locator(':scope > li')).toHaveCount(9);
-  await expect(list).not.toContainText('Passed');
-  await expect(list.getByText("Couldn't tell")).toHaveCount(9);
+  const rows = rowsOf(page);
+  await expect(rows).toHaveCount(9);
+  await expect(rows.filter({ hasText: 'Passed' })).toHaveCount(0);
+  await expect(rows.filter({ hasText: "Couldn't tell" })).toHaveCount(9);
   const glance = page.getByRole('region', { name: 'Checks at a glance' });
   await expect(glance.locator('[data-tile="passed"] .bp-num')).toHaveText('0 of 9');
   await expect(glance.locator('[data-tile="unknown"] .bp-num')).toHaveText('9 of 9');

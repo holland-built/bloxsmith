@@ -2,8 +2,7 @@ import TextInput from '../components/ax/TextInput.jsx'
 import AboutPage from '../components/AboutPage.jsx'
 import { Component, useEffect, useMemo, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
-import { SLOW_COLD_TIMEOUT_MS } from '../lib/api.js'
-import { useAccountApi } from '../lib/accountApi.js'
+import { SLOW_COLD_TIMEOUT_MS, useApi } from '../lib/api.js'
 import { mergeStateKey, nextMergeState } from '../lib/assetColumns.js'
 import { UNCLASSIFIED, parseSeen, rankTypes, seenAgo, shareText, typeTotal, unclassifiedCount } from '../lib/assetTypes.js'
 import { setHashParams, useHashParams } from '../lib/hash.js'
@@ -12,12 +11,12 @@ import AssetTable from '../components/ax/AssetTable.jsx'
 import AssetCoverage from '../components/AssetCoverage.jsx'
 import AssetConnectors from '../components/AssetConnectors.jsx'
 import AssetManagePanel from '../components/AssetManagePanel.jsx'
-import { emptyWords, listCount, listLine, namesOf, PAGE_SIZE, SHOWN_AT_FIRST, tooManyLine } from '../lib/assetList.js'
+import { emptyWords, listCount, listLine, namesOf, PAGE_SIZE, SHOWN_AT_FIRST, tooManyLine, unknownLine } from '../lib/assetList.js'
 import { selectionCounts } from '../lib/assetManage.js'
 import AssetDetail from '../components/AssetDetail.jsx'
 import { StatusTag } from '../components/EvidenceList.jsx'
 import IPHistory from '../components/IPHistory.jsx'
-import PanelFold from '../components/PanelFold.jsx'
+import { Fold } from '../components/PageFolds.jsx'
 import { historyAddress } from '../lib/historyAddress.js'
 import { periodLine } from '../lib/ipHistory.js'
 import { jumpToPanel } from '../lib/jumpToPanel.js'
@@ -151,16 +150,20 @@ export default function Assets() {
   // to 6.9s), but the inventory read is one dominant query and cannot be
   // parallelised below its own latency. The remaining gap is a wait, not a
   // fault, and a wait should be waited for rather than reported as a failure.
-  const list = useAccountApi(url, { coldMs: SLOW_COLD_TIMEOUT_MS })
-  const filters = useAccountApi('/api/csp/asset-filters', { coldMs: SLOW_COLD_TIMEOUT_MS })
+  const list = useApi(url, { coldMs: SLOW_COLD_TIMEOUT_MS })
+  const filters = useApi('/api/csp/asset-filters', { coldMs: SLOW_COLD_TIMEOUT_MS })
   // Read here, not in their panels, so opening one in Novice or switching the
   // view asks for nothing again.
-  const coverage = useAccountApi('/api/csp/asset-coverage', { coldMs: SLOW_COLD_TIMEOUT_MS })
-  const connections = useAccountApi('/api/csp/asset-connectors', { coldMs: SLOW_COLD_TIMEOUT_MS })
+  const coverage = useApi('/api/csp/asset-coverage', { coldMs: SLOW_COLD_TIMEOUT_MS })
+  const connections = useApi('/api/csp/asset-connectors', { coldMs: SLOW_COLD_TIMEOUT_MS })
 
   // Another Infoblox account: its devices are not these, so nothing open stays.
   useEffect(() => {
-    const changed = () => { setSelected(null); setPage(0); setShown(SHOWN_AT_FIRST) }
+    const changed = () => {
+      // An open device is a step of its own on a phone, so that step goes with it.
+      if (window.history.state?.deviceOpen) window.history.back()
+      setSelected(null); setPage(0); setShown(SHOWN_AT_FIRST)
+    }
     window.addEventListener('bx:tenant-changed', changed)
     return () => window.removeEventListener('bx:tenant-changed', changed)
   }, [])
@@ -202,6 +205,7 @@ export default function Assets() {
       list={list}
       managed={managed}
       onManaged={(value) => setHashParams('assets', { ...hp, managed: value })}
+      onShowAll={() => { setInput(''); setQ(''); setHashParams('assets', { managed: 'all' }) }}
       onChanged={refresh}
       allTotal={!filters.loading && !filters.error && filters.data?.availability !== 'error' && typeof filters.data?.total === 'number' ? filters.data.total : null}
       searched={q}
@@ -250,9 +254,9 @@ export default function Assets() {
       </CardGrid>
       {!advanced && (
         <div className="net-folds">
-          <PanelFold name="Device types" asked={type} failed={missing(filters)}>{types}</PanelFold>
-          <PanelFold name="Discovery connections" failed={missing(connections)}>{connectors}</PanelFold>
-          <PanelFold name="Coverage gaps" asked={gap} failed={missing(coverage)}>{gaps}</PanelFold>
+          <Fold name="Device types" asked={type} failed={missing(filters)}>{types}</Fold>
+          <Fold name="Discovery connections" failed={missing(connections)}>{connectors}</Fold>
+          <Fold name="Coverage gaps" asked={gap} failed={missing(coverage)}>{gaps}</Fold>
           <p className="net-more">
             To manage or unmanage devices, list the unmanaged ones, sort the list or arrange the panels,{' '}
             <button type="button" className="text-link underline underline-offset-2" onClick={() => setView('advanced')}>switch to Advanced</button>.
@@ -325,7 +329,7 @@ function headlines(filters, type) {
   const unc = ok ? unclassifiedCount(d) : null
   const share = unc != null ? shareText(unc, total) : ''
   return [
-    { panelId: 'assets-filter-bar', label: 'Assets', value: ok && typeof d?.total === 'number' ? d.total.toLocaleString() : null },
+    { panelId: 'assets-filter-bar', label: 'Devices', value: ok && typeof d?.total === 'number' ? d.total.toLocaleString() : null },
     {
       panelId: 'assets-filter-bar',
       label: 'Unclassified',
@@ -404,11 +408,11 @@ function FilterBar({ filters, type, onType, panelId }) {
             </div>
           )}
           {types.length === 0 ? (
-            <div className="text-note text-dim">no asset types recorded for this tenant</div>
+            <div className="text-note text-dim">No device types recorded for this account</div>
           ) : (
             <>
-              <div className="as-rank-head" aria-hidden="true"><span>Type</span><span>Assets</span></div>
-              <ul className="as-rank" aria-label="Asset types, largest first">
+              <div className="as-rank-head" aria-hidden="true"><span>Type</span><span>Devices</span></div>
+              <ul className="as-rank" aria-label="Device types, largest first">
                 {rows.map((t) => {
                   const active = t.label === type
                   const share = shareText(t.count, total)
@@ -463,7 +467,7 @@ function SearchRow({ input, onInput, onSearch, onClear, searched, onRefresh, bus
     <div className="as-search">
       <TextInput {...MACHINE_TEXT}
         placeholder="Find device or IP"
-        aria-label="Search assets by name, IP address or hardware (MAC) address"
+        aria-label="Search devices by name, IP address or hardware (MAC) address"
         value={input}
         onChange={(e) => onInput(e.target.value)}
         onKeyDown={(e) => e.key === 'Enter' && onSearch()}
@@ -495,7 +499,7 @@ function SearchRow({ input, onInput, onSearch, onClear, searched, onRefresh, bus
 const SEPARATE = 'The two numbers come from separate reads and can differ for a while.'
 const managedTag = (managed) => (managed === true ? { word: 'Managed', tone: 'ok' } : managed === false ? { word: 'Unmanaged', tone: 'warn' } : null)
 
-function AssetList({ list, allTotal, advanced, managed, onManaged, onChanged, searched, type, gap, sort, onSort, page, onPage, shown, onShown, selected, onSelect, panelId, search, headline, historyIP }) {
+function AssetList({ list, allTotal, advanced, managed, onManaged, onShowAll, onChanged, searched, type, gap, sort, onSort, page, onPage, shown, onShown, selected, onSelect, panelId, search, headline, historyIP }) {
   const [ticks, setTicks] = useState(new Map())
   const [change, setChange] = useState(null)
   const ticked = [...ticks.values()]
@@ -504,6 +508,7 @@ function AssetList({ list, allTotal, advanced, managed, onManaged, onChanged, se
   const switchRef = useRef(null)
   const heading = useRef(null)
   const rowsRef = useRef(null)
+  const selection = useRef(null)
   useEffect(() => {
     if (!change && actionFrom.current) {
       const target = actionFrom.current.isConnected ? actionFrom.current : switchRef.current?.querySelector('[aria-pressed="true"]') ?? heading.current
@@ -620,17 +625,33 @@ function AssetList({ list, allTotal, advanced, managed, onManaged, onChanged, se
   // an empty later page means the pages ran out, not that the list is empty.
   const listed = total ?? (page === 0 && rows.length === 0 && !hasMore ? 0 : null)
   const unfiltered = !searched && !type && !gap
+  const widest = unfiltered && managed === 'all'
   const expectedTotal = managed === 'all' ? allTotal : d?.counts?.[managed === 'true' ? 'managed' : 'unmanaged']
   const mismatch = unfiltered && expectedTotal != null && listed != null && listed !== expectedTotal
   const count = unavailable || !d ? '' : listCount({ page, shown: visible.length, total, more: hasMore })
   const elsewhere = ticked.filter((t) => !visible.some((r) => r.cqid === t.cqid)).length
-  const tooMany = [tooManyLine(actions.manage), tooManyLine(actions.unmanage)].find(Boolean)
+  const cannotSend = [tooManyLine(actions.manage, 'manage'), tooManyLine(actions.unmanage, 'unmanage'), unknownLine(actions.unknown)].filter(Boolean)
+  // Infoblox counted some and listed none: not an empty list.
+  const missingRows = total || (mismatch && expectedTotal) || 0
 
   const openDevice = (device) => {
     onSelect(device)
     // Its own step in the history, so the phone's Back returns to the list.
     if (isPhone() && !window.history.state?.deviceOpen) window.history.pushState({ ...window.history.state, deviceOpen: true }, '')
   }
+  // "Manage devices" ticks the open device and goes to the buttons for what is
+  // ticked. On a phone the list has to be back first.
+  const toButtons = useRef(false)
+  const manageThis = (device) => {
+    toButtons.current = true
+    setTicks((current) => new Map(current).set(device.cqid, rows.find((r) => r.cqid === device.cqid) ?? device))
+    if (isPhone() && window.history.state?.deviceOpen) window.history.back()
+  }
+  useEffect(() => {
+    if (!toButtons.current || (selected && isPhone())) return
+    toButtons.current = false
+    selection.current?.querySelector('button')?.focus()
+  }, [ticks, selected])
   useEffect(() => {
     const onPop = () => { if (isPhone() && !window.history.state?.deviceOpen) onSelect(null) }
     window.addEventListener('popstate', onPop)
@@ -654,7 +675,9 @@ function AssetList({ list, allTotal, advanced, managed, onManaged, onChanged, se
   return (
     // Full width: the box holds the list and the device beside it, so the table's
     // own width must not narrow it.
-    <Card panelId={panelId} span={6} fit={false} className={`net-list as-list${advanced ? ' as-wide' : ''}`} panelName="Asset list">
+    <Card panelId={panelId} span={6} fit={false} className={`net-list as-list${advanced ? ' as-wide' : ''}`} panelName="Asset list"
+      // The open device has no info button of its own; its words are in this one.
+      aboutExtra={selected && <p>In a device&apos;s details, &ldquo;not recorded&rdquo; means nobody filled that field in, not that the device has none.</p>}>
       <div className="ev" data-open={selected ? '' : undefined}>
         <section className="ev-list" aria-labelledby="as-devices">
           <div className="ev-head">
@@ -664,7 +687,7 @@ function AssetList({ list, allTotal, advanced, managed, onManaged, onChanged, se
             </div>
             <div className={change ? 'as-manage-open' : undefined}>{search}</div>
             {advanced && (
-              <div ref={switchRef} className="as-managed-switch" role="group" aria-label="Managed assets filter">
+              <div ref={switchRef} className="as-managed-switch" role="group" aria-label="Managed devices filter">
                 {[['true', 'Managed', 'managed'], ['false', 'Unmanaged', 'unmanaged'], ['all', 'All', 'all']].map(([value, label, key]) => (
                   <button key={value} type="button" aria-pressed={managed === value} disabled={!!change} onClick={() => onManaged(value)}>
                     {label} {typeof d?.counts?.[key] === 'number' ? d.counts[key].toLocaleString() : '—'}
@@ -674,8 +697,8 @@ function AssetList({ list, allTotal, advanced, managed, onManaged, onChanged, se
             )}
             {headline && <p className="ev-summary" data-asset-headline="">{headline}</p>}
             {!byAddress && <p className="ev-summary" data-asset-line="">
-              {listLine({ managed, type, gap, searched, sort })}{advanced && managed !== 'all' ? ' Headline numbers include all assets.' : ''}
-              {(type || gap || (!advanced && managed !== 'true')) && <>{' '}<button type="button" className="text-link underline underline-offset-2" onClick={() => setHashParams('assets', {})}>Show all devices</button></>}
+              {listLine({ managed, type, gap, searched, sort })}{advanced && managed !== 'all' ? ' Headline numbers include all devices.' : ''}
+              {(type || gap || (!advanced && managed !== 'true')) && <>{' '}<button type="button" className="text-link underline underline-offset-2" onClick={() => { heading.current?.focus({ preventScroll: true }); if (widest) onManaged('true'); else onShowAll() }}>{widest ? 'Show managed devices' : 'Show all devices'}</button></>}
             </p>}
             {byAddress && rows.length > 0 && <p className="ev-summary">
               Managed devices with {d.address} seen in the last {d.window_days} days.
@@ -690,17 +713,17 @@ function AssetList({ list, allTotal, advanced, managed, onManaged, onChanged, se
             )}
           </div>
           {(ticked.length > 0 || change) && <div className="as-work">
-            {ticked.length > 0 && <div className="as-selection" role="group" aria-label="Selected assets">
+            {ticked.length > 0 && <div ref={selection} className="as-selection" role="group" aria-label="Selected devices">
               <span aria-live="polite">{ticked.length} selected</span>
               {actions.manage > 0 && <button type="button" className="as-manage-button" disabled={!!change} onClick={event => preview('manage', event)}>Manage {actions.manage}</button>}
               {actions.unmanage > 0 && <button type="button" className="as-manage-button" disabled={!!change} onClick={event => preview('unmanage', event)}>Unmanage {actions.unmanage}</button>}
               <button type="button" className="as-manage-button" disabled={!!change} onClick={() => { setTicks(new Map()); heading.current?.focus({ preventScroll: true }) }}>Clear</button>
               <p className="as-ticked" data-ticked-names="">{namesOf(ticked)}</p>
               {elsewhere > 0 && <p className="as-note">{elsewhere === ticked.length ? (elsewhere === 1 ? 'It is' : 'They are') : `${elsewhere} of them ${elsewhere === 1 ? 'is' : 'are'}`} not in the rows shown below, and {elsewhere === 1 ? 'is' : 'are'} still selected.</p>}
-              {tooMany && <p className="as-note text-warn">{tooMany}</p>}
+              {cannotSend.map((line) => <p key={line} className="as-note text-warn">{line}</p>)}
             </div>}
             {change && <AssetManagePanel action={change.action} rows={change.rows} onClose={() => setChange(null)}
-              onChanged={(result) => { if (result.outcome !== 'rejected') setTicks(new Map()); onChanged() }} />}
+              onChanged={(confirmed) => { setTicks((current) => new Map([...current].filter(([id]) => !confirmed.some((r) => r.cqid === id)))); onChanged() }} />}
           </div>}
           <div ref={rowsRef}>
           {list.loading && !d ? (
@@ -715,9 +738,9 @@ function AssetList({ list, allTotal, advanced, managed, onManaged, onChanged, se
               <Empty>Nothing more to show.</Empty>
               <Pager page={page} onPage={onPage} hasMore={false} total={total} loading={list.loading} always />
             </>
-          ) : rows.length === 0 && mismatch && expectedTotal > 0 ? (
+          ) : rows.length === 0 && missingRows > 0 ? (
             <p className="ev-pad text-muted">
-              Infoblox&apos;s list came back empty but its count says {countOf(expectedTotal, 'asset')}. {SEPARATE}
+              Infoblox&apos;s list came back empty but its count says {countOf(missingRows, 'device')}. {SEPARATE}
             </p>
           ) : rows.length === 0 ? (
             <Empty>{emptyWords({ byAddress, days: d?.window_days, managed, searched, type, gap })}</Empty>
@@ -725,7 +748,7 @@ function AssetList({ list, allTotal, advanced, managed, onManaged, onChanged, se
             <>
               {mismatch && (
                 <p className="as-note as-beside">
-                  Infoblox listed {countOf(listed, 'asset')} but counted {expectedTotal.toLocaleString()}. {SEPARATE}
+                  Infoblox listed {countOf(listed, 'device')} but counted {expectedTotal.toLocaleString()}. {SEPARATE}
                 </p>
               )}
               {advanced ? (
@@ -758,12 +781,15 @@ function AssetList({ list, allTotal, advanced, managed, onManaged, onChanged, se
           </div>
         </section>
         <section className="ev-detail" aria-label="Device details" data-history={historyIP ? '' : undefined}>
-          {historyIP && <IPHistory key={historyIP} ip={historyIP} onSelect={openDevice} picked={selected?.cqid} />}
+          {historyIP && <IPHistory key={historyIP} ip={historyIP} onSelect={(device) => openDevice({ ...device, ip: historyIP })} picked={selected?.cqid} />}
           {selected ? (
             <AssetPanel
               cqid={selected.cqid}
               row={selected.period ? selected : rows.find((r) => r.cqid === selected.cqid) ?? selected}
-              ip={historyIP}
+              searchedIP={historyIP}
+              onHolder={openDevice}
+              onManage={advanced ? manageThis : null}
+              managing={!!change}
               gone={!selected.period && !!d && !list.loading && !visible.some((r) => r.cqid === selected.cqid)}
               onClose={() => onSelect(null)}
               fallback={heading}
@@ -823,7 +849,7 @@ function Pager({ page, onPage, hasMore, total, loading, rest, always }) {
 
 // What a device is and the addresses it has had are drawn by the shared
 // components/AssetDetail.jsx, as in the search result; this is its place here.
-function AssetPanel({ cqid, row, ip, gone, onClose, fallback }) {
+function AssetPanel({ cqid, row, searchedIP, onHolder, onManage, managing, gone, onClose, fallback }) {
   // Opening a row moves focus here, and Close gives it back to the row. Only a
   // keyboard user is scrolled, so a mouse click does not jump the page. On a
   // phone the device takes the list's place, so it starts at its top.
@@ -868,10 +894,11 @@ function AssetPanel({ cqid, row, ip, gone, onClose, fallback }) {
             </button>
           )}
         >
-          {row.period ? <p className="ev-note">{periodLine(row.period, ip)}</p>
+          {row.period ? <p className="ev-note">{periodLine(row.period, row.ip)}</p>
             : <p className="ev-note">{[row.type, row.last_seen && `last seen ${formatWhen(parseSeen(row.last_seen))}`].filter(Boolean).join(' · ')}</p>}
           {gone && <p className="as-note" role="status">No longer in this list as it is shown now.</p>}
-          <AssetDetail key={cqid} cqid={cqid} />
+          <AssetDetail key={cqid} cqid={cqid} folded searchedIP={searchedIP} onHolder={onHolder} />
+          {onManage && <button type="button" className="as-manage-link" disabled={managing} onClick={() => onManage(row)}>Manage devices</button>}
         </Card>
       </CardGrid>
     </>

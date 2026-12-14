@@ -93,3 +93,25 @@ export function buildModel(data) {
   })
   return { tiles, row, sum, assets }
 }
+
+// What each kind of count says in the list, most urgent first: something found,
+// then what nobody could read, then a count of 0.
+const KIND = {
+  found: { group: 'Found', status: { word: 'Found', tone: 'warn' } },
+  unread: { group: 'Not read', status: { word: 'Not read', tone: 'neutral' } },
+  zero: { group: 'None found', status: { word: 'None found', tone: 'ok' } },
+}
+const kindOf = (row) => ({ unread: 'unread', zero: 'zero' })[countKind(row)] ?? 'found'
+
+/** Every finding as one list, in the report's category order inside each kind. */
+export function findings(m) {
+  const all = CATS.flatMap((cat) => SECS.filter((s) => s.cat === cat).flatMap((sec) => sec.rows.map((n) => ({ ...m.row(n), sec }))))
+  return Object.keys(KIND).flatMap((kind) => all.filter((r) => kindOf(r) === kind).map((r) => ({ ...r, kind, ...KIND[kind] })))
+}
+
+/** The list in one sentence. Counts that were not read are said, never taken as clear. */
+export function findingsLine(list) {
+  const n = (kind) => list.filter((r) => r.kind === kind).length
+  if (n('unread') === list.length) return `None of the ${list.length} counts could be read.`
+  return [`${n('found')} of ${list.length} checks found something`, ...(n('unread') ? [`${n('unread')} not read`] : []), `${n('zero')} found none`].join(' · ')
+}

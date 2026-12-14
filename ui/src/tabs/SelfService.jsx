@@ -24,12 +24,15 @@ const CopyRecipe = lazy(() => import('../components/CopyRecipe.jsx'))
 import { COLORS, deletedMsg, Empty, FetchError, FieldError, FIELD_CLS, FormHint, PreviewApply } from '../components/ui.jsx'
 import { MACHINE_TEXT } from '../lib/machineText.js'
 import FilterSelect from '../components/FilterSelect.jsx'
+import { isReverseZone, pickedZone, zoneName, zoneOptions } from '../lib/zoneOptions.js'
 import { readLast, saveLast, stillThere } from '../lib/lastAllocate.js'
 import { tokenFetch } from '../lib/authFetch.js'
 import { useWriteFlow } from '../lib/writeFlow.js'
+import { useHeld, useHold } from '../lib/useHold.js'
 import { findRange, findSpace, useNetworkPrefill } from '../lib/prefill.js'
 import { ConfirmStep } from '../components/DeleteCheck.jsx'
 import WritePreview from '../components/WritePreview.jsx'
+import JobStop from '../components/JobStop.jsx'
 import { allocateLines, changesLabel, recordLines, tickedCount } from '../lib/writeLines.js'
 import { checkDelete, confirmDelete, whoMade } from '../lib/madeDelete.js'
 import Select from '../components/ax/Select.jsx'
@@ -77,11 +80,7 @@ function allocatedText(j, dnsName) {
 }
 
 // Forward and reverse zones together made one list too long to search
-// (owner, 2026-11-09). Reverse zones end in in-addr.arpa or ip6.arpa and hold
-// PTR records; every other record type lives in a forward zone.
-const zoneName = (z) => String(z.fqdn || z.name || z.id || '')
-const isReverseZone = (z) => /(^|\.)(in-addr|ip6)\.arpa\.?$/i.test(zoneName(z))
-const zoneOptions = (zones, reverse) => zones.filter((z) => isReverseZone(z) === reverse).map((z) => ({ value: z.id, label: zoneName(z) }))
+// (owner, 2026-11-09), so each picker lists one kind (lib/zoneOptions.js).
 
 const subnetLabel = (s) => withSize((s.address || '') + (s.cidr ? `/${s.cidr}` : '')) + (s.name ? ` — ${s.name}` : '')
 
@@ -99,7 +98,7 @@ function deleteFailure(status, data, what, notDone) {
 // mockup (2026-12-01).
 const ONE_COL = ''
 
-export function AllocatePanel({ start = {}, ro = false }) {
+export function AllocatePanel({ start = {}, ro = false, account, onRestart }) {
   const spacesApi = useApi('/api/ipam/spaces', SHARE_PICKER)
   const spaceOpts = useSpaceOptions(spacesApi)
   const [space, setSpace] = useState('')
@@ -132,7 +131,7 @@ export function AllocatePanel({ start = {}, ro = false }) {
     if (zones.some((z) => z.id === start.dns_zone)) setZoneId(start.dns_zone)
   }, [zones, start.dns_zone, zoneId])
 
-  const flow = useWriteFlow('/api/selfservice/allocate')
+  const flow = useWriteFlow('/api/selfservice/allocate', 'ip', account)
 
   const spaces = spacesApi.data?.spaces ?? []
   const blocks = blocksApi.data?.blocks ?? []
@@ -223,7 +222,7 @@ export function AllocatePanel({ start = {}, ro = false }) {
   const targetSubnet = subnets.find((s) => s.id === target)
   // One address gets one name; the server names only the first.
   const single = (Number(count) || 1) === 1
-  const zone = zones.find((z) => z.id === zoneId)
+  const zone = pickedZone(zonesApi.data, zoneId)
   const dnsName = dnsOn && single && zone && name.trim() ? `${name.trim()}.${String(zone.fqdn || zone.name || '').replace(/\.$/, '')}` : ''
   const dnsIncomplete = dnsOn && single && !dnsName
   const device = deviceOn && single
@@ -364,7 +363,7 @@ export function AllocatePanel({ start = {}, ro = false }) {
                 label="Zone"
                 value={zoneId}
                 onChange={(v) => { setZoneId(v); flow.markStale() }}
-                options={zoneOptions(zones, false)}
+                options={zoneOptions(zonesApi.data, false)}
                 placeholder="Pick a DNS zone"
               />
             </Field>
@@ -388,16 +387,16 @@ export function AllocatePanel({ start = {}, ro = false }) {
       </div>
       </details>
 
-      <PreviewApply {...applyProps} part="start" />
+      {flow.stuck ? <JobStop flow={flow} onRestart={onRestart} /> : <PreviewApply {...applyProps} part="start" />}
     </div>
     } result={
     <section aria-label="Preview" data-result-of="allocate">
-      <PreviewApply {...applyProps} part="outcome">
+      {!flow.stuck && <PreviewApply {...applyProps} error={flow.error || flow.doubt} part="outcome">
         {(apply) => (reply && plan.lines.length ? (
           <WritePreview lines={plan.lines} onToggle={(k, on) => setTicks((t) => ({ ...t, [k]: on }))}
             checkedRes={reply} about={plan.about} tech={plan.tech} apply={apply} />
         ) : !flow.message && <FormHint missing={spacesApi.error && spaces.length === 0 && 'IP spaces'}>Pick a space and press Preview to see which address you would get. Nothing is taken until you press the button that appears after Preview.</FormHint>)}
-      </PreviewApply>
+      </PreviewApply>}
       {/* The recipes take one address and nothing else, so they are offered only for that. */}
       {flow.status === 'previewed' && !flow.stale && single && !dnsOn && !device && (
         <div className="mt-3"><Suspense><CopyRecipe job="ip" input={{ space, subnet_id: target, name: name.trim() }} /></Suspense></div>
@@ -409,7 +408,7 @@ export function AllocatePanel({ start = {}, ro = false }) {
 
 // ---------- dns ----------
 
-export function DnsPanel({ start = {}, ro = false }) {
+export function DnsPanel({ start = {}, ro = false, account, onRestart }) {
   const zonesApi = useApi('/api/dns/zones', SHARE_PICKER)
   const [zoneId, setZoneId] = useState('')
   const [name, setName] = useState(start.name_in_zone || '')
@@ -419,7 +418,7 @@ export function DnsPanel({ start = {}, ro = false }) {
   // The preview's reverse record box (WritePreview.jsx); starts unticked.
   const [ticks, setTicks] = useState({ ptr: false })
 
-  const flow = useWriteFlow('/api/dns/records')
+  const flow = useWriteFlow('/api/dns/records', 'dns', account)
 
   const zones = useMemo(() => zonesApi.data?.zones ?? [], [zonesApi.data])
   // A zone from a zone's menu (#automate?job=dns&zone=…&zone_id=…) or from Plan
@@ -428,10 +427,14 @@ export function DnsPanel({ start = {}, ro = false }) {
   // another was picked since.
   const filledZone = useRef('')
   const wantZone = (start.zone_name || '').replace(/\.$/, '').toLowerCase()
+  // A name that several zones have picks none of them.
+  const namedZones = zones.filter((x) => wantZone && zoneName(x).replace(/\.$/, '').toLowerCase() === wantZone)
+  const shared = namedZones.length > 1 && !zones.some((x) => x.id === start.zone_id)
   useEffect(() => {
     if ((!wantZone && !start.zone_id) || zoneId) return
-    const z = zones.find((x) => start.zone_id && x.id === start.zone_id) || zones.find((x) => wantZone && zoneName(x).replace(/\.$/, '').toLowerCase() === wantZone)
+    const z = zones.find((x) => start.zone_id && x.id === start.zone_id) || (namedZones.length === 1 && namedZones[0])
     if (z) { filledZone.current = z.id; setZoneId(z.id) }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [zones, wantZone, zoneId, start.zone_id])
   useEffect(() => {
     if (!start.clear || !filledZone.current) return
@@ -443,7 +446,7 @@ export function DnsPanel({ start = {}, ro = false }) {
   // A reverse record exists only for an address, so the box is offered for A and AAAA.
   const canPtr = type === 'A' || type === 'AAAA'
 
-  const zone = zones.find((z) => z.id === zoneId)
+  const zone = pickedZone(zonesApi.data, zoneId)
   const fqdn = zone ? String(zone.fqdn || zone.name || '').replace(/\.$/, '') : ''
   const owner = !name.trim() || name.trim() === '@' ? fqdn : `${name.trim()}.${fqdn}`
   // The preview's lines (lib/writeLines.js): the record, and for an address its
@@ -488,10 +491,11 @@ export function DnsPanel({ start = {}, ro = false }) {
             label="Zone"
             value={zoneId}
             onChange={(v) => { setZoneId(v); flow.markStale() }}
-            options={zoneOptions(zones, type === 'PTR')}
+            options={zoneOptions(zonesApi.data, type === 'PTR')}
             placeholder="Pick a DNS zone"
           />
         </Field>
+        {shared && !zoneId && <p role="status" className="text-copy">{start.zone_name.replace(/\.$/, '')} is in more than one DNS view. Pick the one you want.</p>}
         <Field label="Type">
           <Select className={inputCls} value={type} onChange={(e) => {
             // PTR lives in reverse zones and everything else in forward ones, so
@@ -520,14 +524,14 @@ export function DnsPanel({ start = {}, ro = false }) {
           </Field>
         </div>
       </details>
-      <PreviewApply {...applyProps} part="start" />
+      {flow.stuck ? <JobStop flow={flow} onRestart={onRestart} /> : <PreviewApply {...applyProps} part="start" />}
 
       <FetchError error={zonesApi.error} stale={zones.length > 0} what="DNS zones" />
       {!zonesApi.loading && !zonesApi.error && zones.length === 0 && <Empty>no DNS zones</Empty>}
     </div>
     } result={
     <section aria-label="Preview" data-result-of="record">
-      <PreviewApply {...applyProps} part="outcome">
+      {!flow.stuck && <PreviewApply {...applyProps} error={flow.error || flow.doubt} part="outcome">
         {(apply) => (reply
           ? (
             <WritePreview lines={plan.lines} onToggle={(k, on) => setTicks((t) => ({ ...t, [k]: on }))} tech={plan.tech} apply={apply}
@@ -536,7 +540,7 @@ export function DnsPanel({ start = {}, ro = false }) {
             </WritePreview>
           )
           : !flow.message && <FormHint missing={zonesApi.error && zones.length === 0 && 'DNS zones'}>Fill in the record and press Preview. Infoblox checks it first, and nothing is created until you press the button that appears after Preview.</FormHint>)}
-      </PreviewApply>
+      </PreviewApply>}
       {/* The recipes set no TTL and make no reverse record, so they are offered only without them. */}
       {flow.status === 'previewed' && !flow.stale && ttl === '' && !ptr && (
         <div className="mt-3"><Suspense><CopyRecipe job="dns" input={{ zone_id: zoneId, name_in_zone: name.trim() || '@', type, value: value.trim() }} /></Suspense></div>
@@ -558,7 +562,8 @@ function truncNote(data, rows) {
 // A list that starts with the first 200 rows and can load the next 200 on
 // request, so nothing past the first page is out of reach.
 function usePagedList(url) {
-  const api = useApi(url)
+  // The rows of a change on its way stay through a switch of account (useHold.js).
+  const api = useHeld(useApi(url), url)
   const [more, setMore] = useState({ url: null, rows: [], data: null, busy: false, error: null })
   // Rows loaded by "Show more" belong to the list they were loaded for.
   const extra = more.url === url ? more : { rows: [], data: null, busy: false, error: null }
@@ -626,10 +631,10 @@ function useSearchTerm(initial = '') {
 }
 
 // start: a zone and a search, from a demo example (#automate job=records).
-export function ManageRecordsPanel({ start = {} }) {
+export function ManageRecordsPanel({ start = {}, ro = false }) {
   const zonesApi = useApi('/api/dns/zones', SHARE_PICKER)
   const [zoneId, setZoneId] = useState(start.zone_id || '')
-  const [reverse, setReverse] = useState(false)
+  const [reverse, setReverse] = useState(() => isReverseZone({ fqdn: start.zone_name }))
   const search = useSearchTerm(start.q || '')
   const listUrl = zoneId ? `/api/dns/records?zone=${encodeURIComponent(zoneId)}&_limit=200${search.term ? `&q=${encodeURIComponent(search.term)}` : ''}` : null
   const paged = usePagedList(listUrl)
@@ -647,6 +652,8 @@ export function ManageRecordsPanel({ start = {} }) {
   const [ttl, setTtl] = useState('')
   const [comment, setComment] = useState('')
   const [held, setHeld] = useState(null) // snapshot taken at Preview time
+  const [sending, setSending] = useState(false) // an update or a delete is on its way
+  useHold(sending)
   const previewedOn = useRef() // the account that Preview was made for; the server refuses Update on any other
   const [status, setStatus] = useState('idle')
   const [stale, setStale] = useState(false)
@@ -729,7 +736,7 @@ export function ManageRecordsPanel({ start = {} }) {
     if (!held) return
     const editing = records.find((r) => r.id === editingId)
     if (!editing) return
-    setStatus('busy'); setError(null)
+    setStatus('busy'); setError(null); setSending(true)
     fetch(rereadUrl(editing), { cache: 'no-store' })
       .then(async (r) => {
         if (!r.ok) throw new Error(failureText(r.status, 're-check the record'))
@@ -780,6 +787,7 @@ export function ManageRecordsPanel({ start = {} }) {
         setError('could not verify the record before applying — try again')
         setStatus('idle'); setPreview(null); setStale(false); setHeld(null)
       })
+      .finally(() => setSending(false))
   }
 
   // Delete opens a confirm box after re-reading the row, so the box shows the
@@ -834,6 +842,7 @@ export function ManageRecordsPanel({ start = {} }) {
   function confirmDeleteRow(row) {
     closeConfirm()
     setDeleteError(null)
+    setSending(true)
     confirmDelete('dns_record', row.id, confirmRef.current)
       .then(({ ok: rOk, status, data }) => {
         const r = { ok: rOk, status }
@@ -847,6 +856,7 @@ export function ManageRecordsPanel({ start = {} }) {
         recordsApi.refetch()
       })
       .catch(() => setDeleteError(WRITE_UNKNOWN))
+      .finally(() => setSending(false))
   }
 
   const note = truncNote(paged.extra.data ?? recordsApi.data, records)
@@ -869,7 +879,7 @@ export function ManageRecordsPanel({ start = {} }) {
             label="Zone"
             value={zoneId}
             onChange={(v) => { setZoneId(v); setEditingId(null); closeConfirm(); setDeleteError(null); setPanelMessage(null) }}
-            options={zoneOptions(zones, reverse)}
+            options={zoneOptions(zonesApi.data, reverse)}
             placeholder="Pick a DNS zone"
           />
         </Field>
@@ -916,8 +926,8 @@ export function ManageRecordsPanel({ start = {} }) {
                       <span className="text-note text-dim flex-1 min-w-0 truncate" title={row.comment}>{row.comment}</span>
                       {editable ? (
                         <div className="flex items-center gap-1.5">
-                          <Button onClick={() => (isEditing ? setEditingId(null) : startEdit(row))} label={isEditing ? 'Cancel' : 'Edit'} />
-                          <Button aria-expanded={isArmed} onClick={() => handleDeleteClick(row)} label="Delete" />
+                          <Button disabled={paged.api.kept} onClick={() => (isEditing ? setEditingId(null) : startEdit(row))} label={isEditing ? 'Cancel' : 'Edit'} />
+                          <Button disabled={paged.api.kept} aria-expanded={isArmed} onClick={() => handleDeleteClick(row)} label="Delete" />
                         </div>
                       ) : (
                         <span className="text-note text-dim">read-only type</span>
@@ -925,7 +935,7 @@ export function ManageRecordsPanel({ start = {} }) {
                     </div>
                     {isArmed && (
                       <div className="flex flex-col mt-2">
-                        <ConfirmStep warn takeFocus yesLabel="Confirm delete" onYes={() => confirmDeleteRow(row)} onCancel={() => closeConfirm()}>
+                        <ConfirmStep warn takeFocus yesLabel="Confirm delete" yesDisabled={!!ro} onYes={() => confirmDeleteRow(row)} onCancel={() => closeConfirm()}>
                           {armLabel}
                         </ConfirmStep>
                       </div>
@@ -950,6 +960,8 @@ export function ManageRecordsPanel({ start = {} }) {
                           onPreview={runPreview}
                           onApply={runApply}
                           applyLabel={changesLabel(1)}
+                          applyDisabled={ro}
+                          applyNote={`${ro}, so this change is off.`}
                           error={error}
                           message={status === 'previewed' ? null : message}
                         >
@@ -987,7 +999,7 @@ export function ManageRecordsPanel({ start = {} }) {
 // ---------- manage addresses ----------
 
 // start: a space, a subnet and a search, from a demo example (#automate job=giveback).
-export function ManageAddressesPanel({ start = {} }) {
+export function ManageAddressesPanel({ start = {}, ro = false }) {
   const spacesApi = useApi('/api/ipam/spaces', SHARE_PICKER)
   const [space, setSpace] = useState(start.space || '')
   const subnetsApi = useApi(space ? `/api/ipam/subnets?space=${encodeURIComponent(space)}` : null)
@@ -1007,6 +1019,8 @@ export function ManageAddressesPanel({ start = {} }) {
   const [armedId, setArmedId] = useState(null)
   const [armLabel, setArmLabel] = useState('')
   const [releaseError, setReleaseError] = useState(null)
+  const [sending, setSending] = useState(false) // a release is on its way
+  useHold(sending)
   const confirmRef = useRef(null)
   // Each check gets a number. Cancel, a new check or a new list retires the
   // running one, so its late answer cannot open a confirm box.
@@ -1051,6 +1065,7 @@ export function ManageAddressesPanel({ start = {} }) {
   function confirmRelease(row) {
     closeConfirm()
     setReleaseError(null)
+    setSending(true)
     confirmDelete('address', row.id, confirmRef.current)
       .then(({ ok: rOk, status, data }) => {
         const r = { ok: rOk, status }
@@ -1063,6 +1078,7 @@ export function ManageAddressesPanel({ start = {} }) {
         addressesApi.refetch()
       })
       .catch(() => setReleaseError(WRITE_UNKNOWN))
+      .finally(() => setSending(false))
   }
 
   const note = truncNote(paged.extra.data ?? addressesApi.data, addresses)
@@ -1127,11 +1143,11 @@ export function ManageAddressesPanel({ start = {} }) {
                       <span className="text-note text-muted w-[80px] shrink-0 truncate" title={row.state}>{row.state}</span>
                       <span className="text-note flex-1 basis-full sm:basis-0 min-w-0 truncate" title={row.name}>{row.name}</span>
                       <span className="text-note text-dim flex-1 min-w-0 truncate" title={row.comment}>{row.comment}</span>
-                      <Button aria-expanded={isArmed} onClick={() => handleRelease(row)} label="Release" />
+                      <Button disabled={paged.api.kept} aria-expanded={isArmed} onClick={() => handleRelease(row)} label="Release" />
                     </div>
                     {isArmed && (
                       <div className="flex flex-col mt-2">
-                        <ConfirmStep warn takeFocus refVerb="release" yesLabel="Confirm release" onYes={() => confirmRelease(row)} onCancel={() => closeConfirm()}>
+                        <ConfirmStep warn takeFocus refVerb="release" yesLabel="Confirm release" yesDisabled={!!ro} onYes={() => confirmRelease(row)} onCancel={() => closeConfirm()}>
                           {armLabel}
                         </ConfirmStep>
                       </div>

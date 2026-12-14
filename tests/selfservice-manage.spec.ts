@@ -58,6 +58,9 @@ async function selectSpaceAndSubnet(page: Page) {
   await pickOption(card.locator('select').nth(1), SUBNET.id);
 }
 
+// Change buttons are on only for an account known to allow changes.
+test.beforeEach(({ page }) => page.route('**/api/vault/write-target*', (r) => r.fulfill({ json: { known: true, tenant: 't/-', label: 'T', writable: true } })));
+
 test.describe('ManageRecordsPanel', () => {
   test('read-only record types get no Edit/Delete controls (D2)', async ({ page }) => {
     await stubZones(page);
@@ -285,6 +288,27 @@ test.describe('ManageAddressesPanel', () => {
     await expect.poll(() => deletes.length).toBe(1);
     expect(deletes[0]).toEqual({ kind: 'address', id: addr.id, dry: false, confirm: 'code-1' });
   });
+});
+
+test('a release is off while the permission cannot be read, and comes back by itself', async ({ page }) => {
+  let readable = true;
+  await page.route('**/api/vault/write-target*', (r) => (readable ? r.fallback() : r.fulfill({ status: 500, body: '' })));
+  await stubIpamPickers(page);
+  await page.route('**/api/ipam/addresses*', (r) => r.fulfill({ json: { addresses: [{ id: 'ipam/address/1', address: '10.0.0.5', state: 'used', name: 'host-1', comment: '' }] } }));
+  const deletes = await stubMadeDelete(page, true);
+  await page.goto('/#selfservice');
+  await selectSpaceAndSubnet(page);
+  const card = await openTask(page, 'addresses');
+  await card.getByRole('button', { name: 'Release', exact: true }).click();
+  const confirm = card.getByRole('button', { name: 'Confirm release' });
+  await expect(confirm).toBeEnabled();
+  readable = false;
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await expect(confirm).toBeDisabled();
+  readable = true;
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await expect(confirm).toBeEnabled();
+  expect(deletes).toHaveLength(0);
 });
 
 test.describe('long lists', () => {
