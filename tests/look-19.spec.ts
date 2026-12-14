@@ -8,8 +8,9 @@ import type { Page, Route } from '@playwright/test';
 // Made-up data only. The clock stands at 2026-01-01 12:00 UTC.
 const IP = '10.1.2.3';
 test.use({ timezoneId: 'UTC', locale: 'en-US' });
+// Infoblox fills in the end of every period with its last sighting, also for a holder seen minutes ago.
 const period = (cqid: string, name: string, from: string, to: string | null, last = to) => ({ cqid, name, ip: IP, resource_type: 'Server', from_time: from, to_time: to, last_discovered: last });
-const NOW = period('cq/new', 'print-srv-02', '2025-12-01T11:00:00Z', null, '2026-01-01T11:00:00Z');
+const NOW = period('cq/new', 'print-srv-02', '2025-12-01T11:00:00Z', '2026-01-01T11:00:00Z');
 const OLD = period('cq/old', 'scanner-12', '2025-10-01T09:00:00Z', '2025-11-20T09:00:00Z');
 const device = (cqid: string, name: string, last_seen: string) => ({ cqid, name, last_seen, type: 'Server', provider: 'DHCP Logs', vendor: 'baseline-vendor' });
 const DEVICES = { ...ASSETS_BY_ADDRESS, address: IP, rows: [device('cq/new', 'print-srv-02', '2026-01-01T11:00:00Z')] };
@@ -139,7 +140,7 @@ test('1: every holder is dated, and an older one opens with its own dates, never
   await who(page).getByRole('button', { name: 'scanner-12' }).click();
   await expect(holder(page).getByRole('heading', { name: 'scanner-12' })).toBeFocused();
   await expect(holder(page)).toContainText('Earlier holder');
-  await expect(holder(page)).toContainText(`Had ${IP} from Oct 1, 2025, 9:00 AM until Nov 20, 2025, 9:00 AM.`);
+  await expect(holder(page)).toContainText(`Last seen on Nov 20, 2025, 9:00 AM UTC. First seen with ${IP} on Oct 1, 2025, 9:00 AM UTC.`);
   await expect(holder(page)).toContainText('Model of cq/old');
   // The one seen now is a press away.
   await page.getByRole('group', { name: `Devices seen with ${IP}` }).getByRole('button', { name: /print-srv-02/ }).click();
@@ -336,7 +337,7 @@ test('A: an address with no record is not called free when a device was just see
   await expect(reading(page, 'dns')).toContainText('No matches');
   await expect(answer(page)).toHaveCount(0);
   slow.release();
-  await expect(answer(page)).toContainText(`A device was seen on ${IP} in the last 24 hours. It's inside subnet 10.1.2.0/24 (branch-lan).`);
+  await expect(answer(page)).toContainText(`${IP} may still be in use: a device was last seen on it Jan 1, 2026, 11:00 AM UTC. It's inside subnet 10.1.2.0/24 (branch-lan).`);
   await expect(answer(page)).not.toContainText('looks free');
 });
 
@@ -386,19 +387,42 @@ for (const [why, history] of [
   });
 }
 
-test('finding 1: a period that ended an hour ago is not "still seen", and the address is not called free', async ({ page }) => {
-  await world(page, { ...NOBODY, history: ok([period('cq/new', 'print-srv-02', '2025-12-01T11:00:00Z', '2026-01-01T11:00:00Z')]) });
+test('recheck 1: a period with no readable last sighting is never free, and one over a day old is', async ({ page }) => {
+  const rows = [{ ...OLD, to_time: null, last_discovered: null }];
+  await world(page, { ...NOBODY, history: () => ok(rows) });
   await open(page);
-  await expect(answer(page)).toContainText(`${IP} may still be in use: its history has a device on it until Jan 1, 2026, 11:00 AM.`);
-  await expect(who(page).getByRole('row', { name: /print-srv-02/ })).toContainText('Jan 1, 2026, 11:00 AM');
-  await expect(page.locator('.sr')).not.toContainText(/still seen|last 24 hours|looks free/);
+  await expect(answer(page)).toContainText(`${IP} may still be in use: its history has a device on it with no record of when it was last seen.`);
+  await expect(who(page).getByRole('row', { name: /scanner-12/ })).toContainText('Not recorded');
+  rows[0] = OLD as never;
+  await page.getByRole('button', { name: 'Look up again' }).click();
+  await expect(answer(page)).toContainText(`${IP} looks free.`);
+});
+
+test('recheck 2: a device that overlaps a later one is not an earlier holder', async ({ page }) => {
+  await world(page, { ...NOBODY, history: (_r, u) => ok(u.searchParams.has('cqid') ? PAST : [NOW, period('cq/both', 'badge-reader', '2025-11-20T09:00:00Z', '2025-12-20T09:00:00Z')]) });
+  await open(page);
+  await who(page).getByRole('button', { name: 'badge-reader' }).click();
+  await expect(holder(page)).toContainText('Last seen on Dec 20, 2025, 9:00 AM UTC.');
+  await expect(holder(page)).not.toContainText('Earlier holder');
+});
+
+test('recheck 3: a list with a total above its limit is cut short, though the answer does not say so', async ({ page }) => {
+  const some = { availability: 'ok', limit: 50, total: 73 };
+  await world(page, {
+    ipam: { ...some, rows: [{ id: 'a', address: IP, state: 'used', space: SPACE_A }, { id: 'b', address: IP, state: 'free', space: SPACE_B }] },
+    subnet: { ...some, rows: [{ id: 's1', address: '10.1.2.0', cidr: 24, name: 'branch-lan', space: SPACE_A }] },
+  });
+  await open(page);
+  const spaces = page.locator('[data-address-spaces]');
+  await expect(spaces).toContainText('This address is in at least 2 IP spaces. Only the first 2 address records could be read. Only the first subnets could be read.');
+  await expect(spaces.getByRole('listitem')).toHaveText([/branch-lan/, /^Subnet could not be read/]);
 });
 
 test('finding 2: a holder only the history knows opens, not an earlier one from the device list', async ({ page }) => {
   await world(page, { devices: { ...DEVICES, rows: [device('cq/old', 'scanner-12', '2026-01-01T10:00:00Z')] } });
   await open(page);
   await expect(holder(page).getByRole('heading', { name: 'print-srv-02' })).toBeVisible();
-  await expect(holder(page)).toContainText('was seen in the last 24 hours');
+  await expect(holder(page)).toContainText(`First seen with ${IP} on Dec 1, 2025, 11:00 AM UTC, and again in the last 24 hours.`);
   await expect(result(page).getByRole('heading', { name: 'Device from the address history' })).toBeVisible();
   await expect(result(page).getByRole('heading', { name: 'Device with this address' })).toHaveCount(0);
 });
@@ -412,7 +436,7 @@ test('finding 2: with no managed device, the holder still seen opens and the lis
 
 test('finding 2: a later holder found on looking again is named above the device that stays open', async ({ page }) => {
   let more = false;
-  await world(page, { history: (_r, u) => ok(u.searchParams.has('cqid') ? PAST : more ? [period('cq/late', 'late-laptop', '2026-01-01T11:30:00Z', null, '2026-01-01T11:50:00Z'), { ...NOW, to_time: '2026-01-01T11:20:00Z' }] : [NOW, OLD]) });
+  await world(page, { history: (_r, u) => ok(u.searchParams.has('cqid') ? PAST : more ? [period('cq/late', 'late-laptop', '2026-01-01T11:30:00Z', '2026-01-01T11:50:00Z'), { ...NOW, to_time: '2026-01-01T11:20:00Z', last_discovered: '2026-01-01T11:20:00Z' }] : [NOW, OLD]) });
   await open(page);
   await expect(holder(page)).toContainText('Model of cq/new');
   more = true;
@@ -427,7 +451,7 @@ test('finding 3: a holder nobody came after is not an earlier holder', async ({ 
   await world(page, { ...NOBODY, history: (_r, u) => ok(u.searchParams.has('cqid') ? PAST : [OLD]) });
   await open(page);
   await who(page).getByRole('button', { name: 'scanner-12' }).click();
-  await expect(holder(page)).toContainText(`Last seen on Nov 20, 2025, 9:00 AM. Had ${IP} from Oct 1, 2025, 9:00 AM.`);
+  await expect(holder(page)).toContainText(`Last seen on Nov 20, 2025, 9:00 AM UTC. First seen with ${IP} on Oct 1, 2025, 9:00 AM UTC.`);
   await expect(holder(page)).not.toContainText('Earlier holder');
   await expect(result(page).getByRole('heading', { name: 'Device from the address history' })).toBeVisible();
   await expect(result(page).getByRole('heading', { name: 'Device with this address' })).toHaveCount(0);
@@ -471,8 +495,8 @@ test.describe('in New York', () => {
     await world(page);
     await open(page);
     await expect(holder(page)).toContainText('Last seen Jan 1, 2026, 6:00 AM');
-    await expect(who(page).getByRole('row', { name: /print-srv-02/ })).toContainText('Dec 1, 2025, 6:00 AM');
-    await expect(past(page)).toContainText('Sep 1, 2025, 5:00 AM');
+    await expect(who(page).getByRole('row', { name: /print-srv-02/ })).toContainText('Dec 1, 2025, 6:00 AM EST');
+    await expect(past(page)).toContainText('Sep 1, 2025, 5:00 AM EDT');
     await expect(page.locator('[data-checked]')).toContainText('Checked 7:00 AM');
     await expect(page.locator('[data-checked]')).toContainText('Times on this page are in Eastern Time.');
     await expect(page.locator('.sr')).not.toContainText('UTC');

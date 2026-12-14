@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { checkedLine, noSubnetWords, readingOf, refused, spacesLine, spacesOf } from './searchReadings.js'
+import { checkedLine, cutShort, noSubnetWords, readingOf, refused, spacesLine, spacesOf } from './searchReadings.js'
 
 const word = (key, res) => readingOf(key, res).word
 
@@ -24,6 +24,16 @@ test('4: an answer cut short is never counted as all of it', () => {
   assert.equal(word('dns', { state: 'ok', body: { rows, total: 500 } }), '500 matches')
   // A total smaller than what arrived cannot be true.
   assert.equal(word('dns', { state: 'ok', body: { rows, total: 3 } }), '50 matches')
+})
+
+test('a total above the limit is a list cut short, though the answer does not say truncated', () => {
+  const rows = [{}]
+  assert.equal(cutShort({ rows, total: 73, limit: 50 }), true)
+  assert.equal(cutShort({ rows, total: 50, limit: 50 }), false, 'the limit counts, not the rows shown')
+  assert.equal(cutShort({ rows, total: 2, limit: 50 }), false)
+  assert.equal(cutShort({ rows, truncated: true, limit: 50 }), true)
+  assert.equal(cutShort({ rows, truncated: false, limit: 50 }), false)
+  assert.equal(cutShort(undefined), false)
 })
 
 test('A: threat information nobody graded is not called clean', () => {
@@ -62,6 +72,7 @@ test('finding 6: a count of IP spaces is a floor when a read behind it failed or
   for (const [a, b, why] of [
     [{ state: 'error' }, ok, 'IP address management could not be read.'],
     [{ state: 'ok', body: { rows: Array(50).fill({}), truncated: true } }, ok, 'Only the first 50 address records could be read.'],
+    [{ state: 'ok', body: { rows: Array(50).fill({}), total: 73, limit: 50 } }, ok, 'Only the first 50 address records could be read.'],
     [ipam, { state: 'failed' }, 'Subnets could not be read.'],
     [ipam, { state: 'refused' }, 'Subnets could not be read.'],
     [ipam, { state: 'ok', truncated: true }, 'Only the first subnets could be read.'],

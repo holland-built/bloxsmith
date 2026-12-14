@@ -30,7 +30,7 @@ export default function IPHistory({ cqid, ip, onSelect, onRead, run = 0, picked 
     ran.current = run
     refetch()
   }, [run, refetch])
-  const labels = cqid ? ['Address', 'From', 'Until', 'How long'] : ['Device', 'Type', 'From', 'Until', 'How long']
+  const labels = cqid ? ['Address', 'From', 'Last seen', 'How long'] : ['Device', 'Type', 'From', 'Last seen', 'How long']
 
   return (
     <section className="ip-history record-panel" aria-label={title}>
@@ -51,7 +51,7 @@ export default function IPHistory({ cqid, ip, onSelect, onRead, run = 0, picked 
               const cells = [
                 ...(cqid ? [row.ip] : [device, row.resource_type || 'Not recorded']),
                 row.heldFrom,
-                row.status === 'seen once' ? 'seen once' : row.stillSeen ? 'still seen' : row.until,
+                row.status === 'seen once' ? 'seen once' : row.stillSeen ? 'still seen' : row.lastSeen ?? 'Not recorded',
                 row.howLong,
               ]
               return <tr key={`${row.cqid}-${row.ip}-${row.from_time}-${i}`}>{cells.map((cell, index) => <td key={labels[index]} data-label={labels[index]}><span>{cell}</span></td>)}</tr>

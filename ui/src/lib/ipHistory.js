@@ -1,10 +1,13 @@
-import { formatWhen } from './dates.js'
+import { formatSighting } from './dates.js'
 
-// IpHistoryV1 starts a new period after a gap of a day. "Still seen" is
-// evidence from the last 24 hours, not a promise that an address is held now.
-// Only a period with no end can say it: whether last_discovered means "seen on
-// this address" or "seen anywhere" is not known, so an end date always wins.
+// Infoblox (IpHistoryV1) gives every period an end, and that end is its last
+// sighting on the address: to_time always equals last_discovered, for a device
+// seen minutes ago too (counted over 2,500 live periods, 2026-12-13). So an end
+// never means "gone", only "last seen here". "Still seen" is evidence from the
+// last 24 hours, not a promise that the device has the address now.
 const recentWindow = 24 * 60 * 60 * 1000
+// How far this computer's clock may be behind.
+const clockSlip = 5 * 60 * 1000
 
 function time(value) {
   if (typeof value !== 'string' || !value.trim()) return NaN
@@ -12,9 +15,7 @@ function time(value) {
   return Date.parse(/(?:Z|[+-]\d\d:\d\d)$/i.test(value) ? value : `${value}Z`)
 }
 
-function dateLabel(value) {
-  return Number.isFinite(value) ? formatWhen(value) : 'Unknown'
-}
+const dateLabel = (value) => (Number.isFinite(value) ? formatSighting(value) : null)
 
 function duration(from, to) {
   if (!Number.isFinite(from) || !Number.isFinite(to) || to < from) return 'Unknown'
@@ -32,35 +33,36 @@ function duration(from, to) {
 export function ipHistoryRows(rows = [], now = Date.now()) {
   const read = rows.map(row => {
     const from = time(row.from_time)
-    const end = time(row.to_time)
-    const lastSeen = time(row.last_discovered)
-    const seenOnce = Number.isFinite(from) && from === end
-    const seenLately = Number.isFinite(lastSeen) && lastSeen <= now && now - lastSeen <= recentWindow
-    const stillSeen = seenLately && !row.to_time
-    // How far into time this period reaches, to tell whose is the latest.
-    const reach = stillSeen ? Infinity : Number.isFinite(end) ? end : Math.max(...[from, lastSeen].filter(Number.isFinite))
-    const stillHeld = !seenOnce && stillSeen && Number.isFinite(from) && lastSeen > from
+    const sightings = [time(row.to_time), time(row.last_discovered)].filter(Number.isFinite)
+    const last = sightings.length ? Math.max(...sightings) : NaN
+    // A time still to come says nothing about today.
+    const known = last <= now + clockSlip
+    const stillSeen = known && now - last < recentWindow
+    const seenOnce = Number.isFinite(from) && from === last
     return {
       ...row,
-      status: seenOnce ? 'seen once' : stillHeld ? 'still held' : 'recorded period',
+      status: seenOnce ? 'seen once' : stillSeen ? 'still seen' : 'recorded period',
       stillSeen,
-      reach,
-      // It may still be on the address, whatever the end date says.
-      lately: seenLately || (reach <= now && now - reach <= recentWindow),
-      heldFrom: dateLabel(from),
-      until: stillSeen ? 'Still seen' : Number.isFinite(end) ? dateLabel(end) : 'End not recorded',
-      howLong: seenOnce ? 'Seen once' : duration(from, stillHeld ? lastSeen : end),
+      // Only a last sighting that can be read, and is a day old, lets an address be free.
+      over: known && !stillSeen,
+      last,
+      heldFrom: dateLabel(from) ?? 'Unknown',
+      lastSeen: dateLabel(last),
+      howLong: seenOnce ? 'Seen once' : duration(from, last),
     }
   }).sort((a, b) => (time(b.from_time) || 0) - (time(a.from_time) || 0))
-  // An earlier holder: its period ended, and another device has a later one.
-  return read.map((row) => ({ ...row, earlier: Number.isFinite(time(row.to_time)) && read.some((o) => who(o) !== who(row) && o.reach > row.reach) }))
+  // An earlier holder: last seen before another device first was. Two that
+  // overlap are neither: each can be in its own IP space.
+  return read.map((row) => ({ ...row, earlier: read.some((o) => who(o) !== who(row) && time(o.from_time) > row.last) }))
 }
 
 const who = (row) => row.cqid || row.name
 
+const latest = (rows) => rows.reduce((a, b) => (b.last > a.last || !Number.isFinite(a.last) ? b : a))
+
 /** What the page says about one period once its device is open. */
 export function periodOf(row) {
-  return { from: row.heldFrom, until: row.until, status: row.status, stillSeen: row.stillSeen, earlier: row.earlier }
+  return { from: row.heldFrom, lastSeen: row.lastSeen, status: row.status, stillSeen: row.stillSeen, earlier: row.earlier }
 }
 
 /**
@@ -72,28 +74,29 @@ export function periodOf(row) {
 export function firstHolder(devices = [], rows) {
   const past = rows ?? []
   const plain = (d) => ({ cqid: d.cqid, name: d.name })
-  const now = past.filter((r) => r.stillSeen)
+  const now = past.filter((r) => r.stillSeen && !r.earlier)
   const both = devices.find((d) => now.some((r) => r.cqid === d.cqid))
   if (both) return plain(both)
   if (now.length) { const r = now.find((x) => x.cqid) ?? now[0]; return { ...plain(r), period: periodOf(r) } }
   const current = devices.find((d) => { const own = past.filter((r) => r.cqid === d.cqid); return !own.length || own.some((r) => !r.earlier) })
   if (current) return plain(current)
   if (!devices.length) return null
-  const last = past.reduce((a, b) => (b.reach > a.reach ? b : a))
+  const last = latest(past)
   return { ...plain(last), period: periodOf(last) }
 }
 
 /**
  * What an address's history says about whether it is in use, for the summary.
  * `history` is { rows, truncated }, with rows null when it could not be read,
- * or nothing at all while it is being read.
+ * or nothing at all while it is being read. { last } is the newest sighting
+ * that may still count, with last null when that time is not known; false is
+ * said only when every last sighting is over a day old.
  */
 export function seenOn(history) {
   if (!history) return 'reading'
   if (!history.rows) return 'unread'
-  if (history.rows.some((r) => r.stillSeen)) return true
-  const lately = history.rows.find((r) => r.lately)
-  if (lately) return { until: lately.until }
+  const open = history.rows.filter((r) => !r.over)
+  if (open.length) return { last: open.some((r) => r.stillSeen) ? latest(open.filter((r) => r.stillSeen)).lastSeen : null }
   return history.truncated ? 'unread' : false
 }
 

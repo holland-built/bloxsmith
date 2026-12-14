@@ -21,8 +21,17 @@ export function readingOf(key, res) {
   if (key === 'lookup') return { word: lookupWord(res.body?.entities) }
   const held = Array.isArray(res.body?.rows) ? res.body.rows.length : 0
   if (Number.isFinite(res.body?.total) && res.body.total >= held) return { word: countOf(res.body.total, 'match', 'matches') }
-  if (res.body?.truncated === true || res.body?.has_more === true) return { word: `More than ${countOf(held, 'match', 'matches')}` }
+  if (cutShort(res.body)) return { word: `More than ${countOf(held, 'match', 'matches')}` }
   return { word: countOf(held, 'match', 'matches') }
+}
+
+/**
+ * Is this answer less than all there is? The server leaves `truncated` out when
+ * Infoblox gives a total, and then the total against the limit says it. Never
+ * against the rows, which may be fewer than were read.
+ */
+export function cutShort(body) {
+  return body?.truncated === true || body?.has_more === true || body?.total > (body?.limit ?? Infinity)
 }
 
 function lookupWord(entities) {
@@ -58,7 +67,7 @@ export function checkedLine(list) {
  */
 export function spacesLine(count, ipam, subnet) {
   const why = []
-  if (ipam?.body?.truncated === true) why.push(`Only the first ${countOf(ipam.body.rows?.length ?? 0, 'address record')} could be read.`)
+  if (cutShort(ipam?.body)) why.push(`Only the first ${countOf(ipam.body.rows?.length ?? 0, 'address record')} could be read.`)
   else if (ipam && !['ok', 'none', 'loading'].includes(ipam.state)) why.push('IP address management could not be read.')
   if (subnet.truncated) why.push('Only the first subnets could be read.')
   else if (subnet.state === 'failed' || subnet.state === 'refused') why.push('Subnets could not be read.')

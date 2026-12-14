@@ -23,7 +23,7 @@ import { formatTime, formatWhen, zoneName } from '../lib/dates.js'
 import { seenOn } from '../lib/ipHistory.js'
 import { searchAddress } from '../lib/historyAddress.js'
 import { countOf } from '../lib/plainWords.js'
-import { checkedLine, readingOf, refused } from '../lib/searchReadings.js'
+import { checkedLine, cutShort, readingOf, refused } from '../lib/searchReadings.js'
 import { setView, useView } from '../lib/view.js'
 import { isWebsite } from '../lib/websiteBlock.js'
 import './SearchResult.css'
@@ -1104,7 +1104,7 @@ function SearchPage({ params }) {
   const subnet = {
     state: kind?.kind !== 'ipv4' ? 'v6' : placing ? 'reading' : ['ok', 'empty'].includes(subnetApi.data?.availability) ? 'ok'
       : isNoPermission(subnetApi.error) || refused({ body: subnetApi.data, reason: subnetApi.data?.reason }) ? 'refused' : 'failed',
-    truncated: subnetApi.data?.truncated === true,
+    truncated: cutShort(subnetApi.data),
     rows: subnets,
     retry: () => subnetApi.refetch(),
   }

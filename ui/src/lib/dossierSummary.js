@@ -8,9 +8,9 @@
 // verdict (Malicious | Clean | Not assessed) once it has answered, else
 // undefined; it adds a sentence, and never holds the rest back.
 // seen, for a full address only, is what its history says (seenOn in
-// ipHistory.js): true for a device still seen on it, { until } for one whose
-// period has an end but may not be over, 'reading', 'unread' when it failed, was
-// refused or was cut short, false for nobody. An address is called free only on
+// ipHistory.js): { last } for a device last seen on it within a day (or with no
+// readable time), 'reading', 'unread' when it failed, was refused or was cut
+// short, false for nobody in the last day. An address is called free only on
 // false. null when there is no address to ask about.
 
 const USED_BY = { ipam: 'an IPAM record', dns: 'a DNS record', assets: 'an asset' }
@@ -50,8 +50,9 @@ function summaryCore(q, states, subnets, seen) {
   }
   if (seen === 'reading') return null
   if (seen === 'unread') return `Nothing found so far, but who has had it could not be checked, so it may still be in use.${where}`
-  if (seen?.until) return `${q} may still be in use: its history has a device on it until ${seen.until}.${where}`
-  const lead = seen ? `A device was seen on ${q} in the last 24 hours.` : subnets?.length ? `${q} looks free.` : `Nothing in Infoblox uses ${q}.`
+  const lead = seen?.last ? `${q} may still be in use: a device was last seen on it ${seen.last}.`
+    : seen ? `${q} may still be in use: its history has a device on it with no record of when it was last seen.`
+      : subnets?.length ? `${q} looks free.` : `Nothing in Infoblox uses ${q}.`
   const names = keys.map((k) => USED_BY[k].replace(/^an? /, ''))
   const list = names.length > 1 ? `${names.slice(0, -1).join(', ')} or ${names.at(-1)}` : names[0]
   return list ? `${lead}${where} No ${list} uses it.` : `${lead}${where}`

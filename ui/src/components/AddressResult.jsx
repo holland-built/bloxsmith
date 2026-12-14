@@ -99,7 +99,7 @@ export default function AddressResult({ ip, account, devices, onRetryDevices, hi
         )}
         {later && (
           <p role="status" className="sr-warn">
-            {later.period.stillSeen ? `The history shows ${later.name || later.cqid || 'a device with no name'} still seen on ${ip}.` : `The history shows ${later.name || later.cqid || 'a device with no name'} had ${ip} last, until ${later.period.until}.`}
+            {later.period.stillSeen ? `The history shows ${later.name || later.cqid || 'a device with no name'} still seen on ${ip}.` : `The history shows ${later.name || later.cqid || 'a device with no name'} was the last one seen on ${ip}${later.period.lastSeen ? `, on ${later.period.lastSeen}` : ''}.`}
             {later.cqid && <>{' '}<button type="button" className="text-link underline underline-offset-2" onClick={() => pick(later)}>Show it</button></>}
           </p>
         )}
@@ -127,9 +127,9 @@ export default function AddressResult({ ip, account, devices, onRetryDevices, hi
 function when({ period }, now, ip, count) {
   if (period) {
     if (period.status === 'seen once') return `Seen once with ${ip}, on ${period.from}.`
-    if (period.stillSeen) return `Has had ${ip} since ${period.from}, and was seen in the last 24 hours.`
-    if (period.until === 'End not recorded') return `Had ${ip} from ${period.from}. No end is on record.`
-    return period.earlier ? `Had ${ip} from ${period.from} until ${period.until}.` : `Last seen on ${period.until}. Had ${ip} from ${period.from}.`
+    const had = `First seen with ${ip} on ${period.from}`
+    if (period.stillSeen) return `${had}, and again in the last 24 hours.`
+    return period.lastSeen ? `Last seen on ${period.lastSeen}. ${had}.` : `${had}. When it was last seen is not recorded.`
   }
   if (!now) return count ? 'No longer in this list. Pick another device.' : 'No longer in this list.'
   const type = [now.type, now.provider && `seen by ${now.provider}`].filter(Boolean).join(', ')
