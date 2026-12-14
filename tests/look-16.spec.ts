@@ -526,7 +526,7 @@ test.describe('Novice, round 2', () => {
     await page.route('**/api/csp/dhcp-requests*', (r) => r.fulfill(json({ error: 'x' }, 503)));
     await page.route('**/api/ipam/overlaps*', (r) => r.fulfill(json({ status: 'error', error: 'x' })));
     await open(page);
-    for (const name of ['DHCP Requests', 'Overlapping ranges']) await expect(fold(page, name)).toHaveText(`${name}Couldn't read it`, { timeout: 30_000 });
+    for (const name of ['DHCP Requests', 'Overlapping ranges']) await expect(fold(page, name)).toHaveText(`${name} Couldn't read it`, { timeout: 30_000 });
     await expect(fold(page, 'DHCP Leases')).toHaveText('DHCP Leases');
   });
 });
@@ -843,9 +843,9 @@ test.describe('Novice, round 3', () => {
   test('11: from a fresh Overview, any nearly full network and its free count are two clicks away', async ({ page }) => {
     await world(page, SIXTEEN.map((s) => (s.id.endsWith('o40') ? { ...s, used: 240, util: 94 } : s)));
     await page.goto('/');
-    await page.getByRole('link', { name: /Subnets 90% full/ }).first().click(); // 1
-    await expect(rows(page)).toHaveCount(2);
-    await rows(page).filter({ hasText: '10.40.0.0' }).click(); // 2
+    // The key numbers are folded for a Novice (step 15b); the list's own line names the networks.
+    await page.getByRole('button', { name: /90% full or more/ }).first().click(); // 1
+    await page.getByRole('link', { name: '10.40.0.0/24', exact: true }).click(); // 2
     await expect(detail(page).getByRole('heading')).toHaveText('10.40.0.0/24');
     await expect(detail(page)).toContainText('14 addresses left');
   });
