@@ -1,5 +1,5 @@
 import TextInput from './ax/TextInput.jsx'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import Wizard from './Wizard.jsx'
 import { COLORS, FIELD_CLS, FOCUS_RING, PreviewApply } from './ui.jsx'
@@ -103,7 +103,8 @@ export default function ZoneCopyWizard({ zones, initialZone, switched = false, o
   }, [tenant])
   useEffect(() => () => stream.current?.abort(), [])
   const done = status === 'applied'
-  useEffect(() => { onRunChange?.({ busy, done }); return () => onRunChange?.({ busy: false, done: false }) }, [busy, done, onRunChange])
+  // Before the screen is drawn, so the page always knows a copy is running once it says so.
+  useLayoutEffect(() => { onRunChange?.({ busy, done }); return () => onRunChange?.({ busy: false, done: false }) }, [busy, done, onRunChange])
 
   function clearPlan() {
     setPlan(null); setResult(null); setError(''); setProgress(null); setStatus('idle')

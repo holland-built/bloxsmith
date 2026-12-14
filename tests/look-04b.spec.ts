@@ -405,7 +405,8 @@ for (const writable of [true, false]) test(`1, 2: Build a demo opened from Demos
     const apply = job.getByRole('button', { name: 'Build it', exact: true });
     if (writable) { await expect(apply).toBeEnabled(); } else { await expect(job.locator('button:enabled', { hasText: 'Build it' })).toHaveCount(0); }
     const preview = [...sent];
-    if (writable) { await apply.click(); await expect.poll(() => sent.length).toBe(preview.length + 1); }
+    // Leaving before the answer would make the next visit ask to check the last try first.
+    if (writable) { await apply.click(); await expect.poll(() => sent.length).toBe(preview.length + 1); await expectStep(wizard(page), 5, 'Built'); }
     return sent.splice(0);
   };
   await startJob(page, 'demo');
