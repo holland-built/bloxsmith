@@ -1,7 +1,7 @@
 // Make a change, the part that is not step by step: the list of jobs, and the
 // jobs shown as one form, each kept while another is open (AutomatePage.jsx).
 // Its own file, so a step-by-step job does not download it.
-import { lazy, Suspense, useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { jobOn, offNames } from '../lib/groups.js'
 import { DESCRIBE, JOB_GROUPS, JOB_TITLES } from '../lib/automateJobs.js'
 import { FORMS } from '../components/jobForms.js'
@@ -46,7 +46,7 @@ function ShortOrFull({ job, start, onShown, onFull, ...props }) {
     moved.current = true
   }, [open])
   // The full form has its own read-only note, with the switch, so the page's steps aside.
-  useEffect(() => { onFull(job, open) }, [job, open, onFull])
+  useLayoutEffect(() => { onFull(job, open) }, [job, open, onFull]) // before it is drawn, or both notes show for a moment
   const toggle = (data, label, onClick, note) => (
     <div className="flex flex-wrap items-baseline gap-x-3">
       <button type="button" data-more={data} aria-expanded={open} onClick={onClick} className={`text-copy text-link underline underline-offset-2 ${FOCUS_RING}`}>{label}</button>
