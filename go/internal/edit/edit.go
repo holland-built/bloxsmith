@@ -206,7 +206,7 @@ func statusOr(status, fallback int) int {
 // deliberately changes no status code and introduces no new status word.
 func statusPhrase(status int) string {
 	if status == 0 {
-		return "no answer from the tenant"
+		return "no answer from Infoblox"
 	}
 	return fmt.Sprintf("status %d", status)
 }
@@ -238,6 +238,11 @@ func statusPhrase(status int) string {
 // (server/edit.go), so the row exists even though the id does not.
 const CreatedUnreadableKey = "created_unreadable"
 
+// AcceptedKey is set when Infoblox said yes and only the reading back failed, so
+// the page can say the change was made. Without it, whether it was made is not
+// known (createdMaybe). ui/src/lib/writeFailure.js reads both keys.
+const AcceptedKey = "accepted"
+
 // writeUnreadable reports whether a write landed in that state: upstream said
 // 200/201, and what came back is not a JSON object we can pull the created
 // object out of (empty body, non-JSON body — both nil out of rest.Write — or a
@@ -261,8 +266,8 @@ func outcomeUnknown(status int) bool {
 
 // createdMaybe is createdUnreadable for a write that got no answer at all.
 func createdMaybe(what string, status int, alsoUnknown string) M {
-	msg := fmt.Sprintf("the tenant did not confirm this %s (%s): the %s MAY EXIST. "+
-		"Look for it in the tenant before retrying — a retry can create a duplicate",
+	msg := fmt.Sprintf("Infoblox did not confirm this %s (%s): the %s MAY EXIST. "+
+		"Look for it in this account before trying again, because that can make a second one",
 		what, statusPhrase(status), what)
 	if alsoUnknown != "" {
 		msg += ". " + alsoUnknown
@@ -280,8 +285,8 @@ func createdMaybe(what string, status int, alsoUnknown string) M {
 // consequence this particular call site carries (SubnetCreate cannot tag a
 // subnet whose id it never saw).
 func createdUnreadable(what string, status int, alsoUnknown string) M {
-	msg := fmt.Sprintf("the tenant ACCEPTED this %s (%s) but returned no readable body: the %s EXISTS "+
-		"and its id is unknown here. Find it in the tenant before retrying — a retry creates a duplicate",
+	msg := fmt.Sprintf("Infoblox made this %s (%s), but Bloxsmith could not read it back: the %s EXISTS "+
+		"and its id is unknown here. Find it in this account before trying again, because that makes a second one",
 		what, statusPhrase(status), what)
 	if alsoUnknown != "" {
 		msg += ". " + alsoUnknown
@@ -290,6 +295,7 @@ func createdUnreadable(what string, status int, alsoUnknown string) M {
 		CreatedUnreadableKey: true,
 		"resource":           what,
 		"status":             status,
+		AcceptedKey:          true,
 		"error":              msg,
 	}
 }
@@ -354,9 +360,9 @@ func updatedUnreadable(what, id, method string, status int) M {
 		"id":                 id,
 		"method":             method,
 		"status":             status,
-		"error": fmt.Sprintf("the tenant ACCEPTED this %s update (%s) but returned no readable object: "+
-			"the change is LIVE and cannot be confirmed here. Re-read %s from the tenant to see its "+
-			"current values — do not assume the update was lost", what, statusPhrase(status), id),
+		"error": fmt.Sprintf("Infoblox ACCEPTED this %s change (%s), but Bloxsmith could not read it back: "+
+			"the change is LIVE and cannot be confirmed here. Read %s again to see its current values", what, statusPhrase(status), id),
+		AcceptedKey: true,
 	}
 }
 

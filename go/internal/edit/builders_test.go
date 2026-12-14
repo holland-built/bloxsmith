@@ -1020,7 +1020,7 @@ func TestBuilders_TransportErrorNeverRendersStatusZero(t *testing.T) {
 		}, "Bloxsmith did not get an answer, so this may or may not have happened. Refresh and check before trying again."},
 		{"SubnetCreate", func(c *Client) (M, int) {
 			return c.SubnetCreate(M{"block_id": "ipam/address_block/b1", "cidr": 24.0, "dry": false})
-		}, "could not read the address block: no answer from the tenant"},
+		}, "could not read the address block: no answer from Infoblox"},
 		{"SubnetUpdate", func(c *Client) (M, int) {
 			return c.SubnetUpdate(M{"id": "ipam/subnet/s1", "name": "n", "dry": false})
 		}, "Bloxsmith did not get an answer, so this may or may not have happened. Refresh and check before trying again."},

@@ -589,7 +589,7 @@ Check that nothing still uses the address first.
 
 What it is for: Change or delete one DNS record.
 When to use it: Use it when a name points to the wrong place or is no longer needed.
-What it can change: Changes your Infoblox. Preview comes before a change. Delete has its own confirmation.
+What it can change: Changes your Infoblox. Preview comes first, then Make this change. Delete has its own confirmation.
 
 ### How do I edit a DNS record?
 
@@ -606,7 +606,7 @@ Only what you changed is sent. To remove a record, press Delete beside it and th
 
 What it is for: Find one item by name and change it in five steps.
 When to use it: Use it when another job does not cover the change you need.
-What it can change: Changes your Infoblox. Preview comes before Apply. Delete has its own confirmation.
+What it can change: Changes your Infoblox. Preview comes first, then Make this change. Delete has its own confirmation.
 
 ### How do I change one item?
 

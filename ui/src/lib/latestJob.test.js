@@ -72,8 +72,8 @@ test("recheck 1: every sentence the server uses for a write with no clear answer
   const one = (text, at) => { const m = text.match(at); assert.ok(m, String(at)); return m[0] }
   const said = [
     one(go('rest/rest.go'), /const OutcomeUnknown = "[^"]+"/),
-    one(go('edit/edit.go'), /the tenant did not confirm this[^]*?retrying/),
-    one(go('edit/edit.go'), /the tenant ACCEPTED this %s \(%s\) but returned no readable body[^]*?retrying/),
+    one(go('edit/edit.go'), /Infoblox did not confirm this[^]*?trying again/),
+    one(go('edit/edit.go'), /Infoblox made this %s \(%s\), but Bloxsmith could not read it back: the %s EXISTS [^]*?trying again/),
     one(go('provision/block.go'), /No clear answer to %s[^"]+"/),
     one(go('provision/site.go'), /"the clean %s may have been created[^"]+"/),
     one(go('runs/runs.go'), /Bloxsmith stopped while this was being built\.[^"]+"/),

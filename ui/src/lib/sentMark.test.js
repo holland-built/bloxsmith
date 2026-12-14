@@ -7,7 +7,7 @@ import vm from 'node:vm'
 import { transformSync } from 'rolldown/experimental'
 import * as wizardState from './wizardState.js'
 import { builtParts } from './buildResult.js'
-import { WRITE_UNKNOWN, writeFailureText } from './writeFailure.js'
+import { isUnclear, WRITE_UNKNOWN, writeFailureText } from './writeFailure.js'
 
 const ACCOUNT = 'acme/-', DOUBT = 'The last try may have worked. Check before you make it again.'
 const url = (file) => new URL(file, import.meta.url)
@@ -55,7 +55,7 @@ const settle = () => new Promise((done) => setTimeout(done, 5))
 const FLOWS = {
   network: (tab, answer, sent) => hook(['./sentMark.js', './deskFlow.js'], 'useDeskFlow', tab, { deskFailureFile: () => import('./deskFailure.js'),
     authFetch: (_u, o) => { const b = JSON.parse(o.body); sent.push(b); return b.dry ? Promise.resolve({ ok: true, status: 200, data: { ok: true, account: ACCOUNT } }) : answer() } }, ['network', () => {}, ACCOUNT]),
-  ip: (tab, answer, sent) => hook(['./sentMark.js', './writeFlow.js'], 'useWriteFlow', tab, { WRITE_UNKNOWN, writeFailureText, failureText: () => 'failed',
+  ip: (tab, answer, sent) => hook(['./sentMark.js', './writeFlow.js'], 'useWriteFlow', tab, { isUnclear, WRITE_UNKNOWN, writeFailureText, failureText: () => 'failed',
     tokenFetch: async (_u, o) => {
       const b = JSON.parse(o.body)
       sent.push(b)
@@ -159,4 +159,29 @@ test('3: only real addresses are compared with the preview', () => {
   assert.equal(builtParts({ run, previewed: at('10.0.51.0/24'), result: at('10.0.50.0/24') }).notes.length, 1)
   assert.equal(builtParts({ run, previewed: at('2001:db8::/64'), result: at('2001:db8:1::/64') }).notes.length, 1)
   assert.deepEqual(builtParts({ run, previewed: { would_create: { address: '(unavailable)', cidr: 28 } }, result: { subnet: { address: '10.0.60.0', cidr: 28 } } }).notes, [])
+})
+
+// ---- a change in one row of a list: its name, and what ends the doubt ----
+const listMark = (tab) => hook(['./sentMark.js'], 'useSentMark', tab, {}, ['records', ACCOUNT, true])
+test('2, 3: the name and list stay with the mark; only a read of the list after a clear wait ends it', () => {
+  const b = browser(), one = listMark(b.tab())
+  one.flow.begin('Change DNS record intranet A in corp.example', 'z-in')
+  const other = listMark(b.tab())
+  assert.equal(other.flow.saved().sentWhat, 'Change DNS record intranet A in corp.example')
+  assert.equal(other.flow.saved().sentList, 'z-in')
+  assert.equal(other.flow.settle(other.flow.saved()), false, 'still on its way in the first tab')
+  assert.equal(other.flow.stuck, true)
+  one.flow.keep()
+  const before = other.flow.saved()
+  assert.equal(other.flow.settle({ ...before, sent: 5 }), false, 'another change than the one read for')
+  assert.equal(other.flow.settle(before), true)
+  assert.deepEqual([one.flow.stuck, other.flow.stuck], [false, false])
+})
+test('3: a mark from before it had a name still blocks, and a read ends it', () => {
+  const b = browser(), tab = b.tab()
+  wizardState.saveDraft(tab.localStorage, 'sent-records', ACCOUNT, { sent: 1.5 })
+  const at = listMark(tab)
+  assert.equal(at.flow.stuck, true)
+  assert.equal(at.flow.settle(at.flow.saved()), true)
+  assert.equal(at.flow.stuck, false)
 })
