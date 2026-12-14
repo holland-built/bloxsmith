@@ -254,6 +254,91 @@ test('3: a chart still being drawn, or that failed, cannot be saved', async ({ p
   await expect(next(page, 'Add to a page')).toBeDisabled();
 });
 
+// ---------- A saved chart's link and another chart's form ----------
+const DOMAINS = { name: '__chart_k3x9q2m7ab12', chart: { v: 1, title: 'Top domains', tab: 'infra', picks: { count: 'dns', split: 'domain', window: '30d', over: 'none', top: 10 } } };
+const DOMAINS_LINK = 'chart?count=dns&split=domain&window=30d&over=none&top=10&saved=k3x9q2m7ab12';
+const follow = (page: Page, hash: string) => page.evaluate((h) => { location.hash = h; }, hash);
+
+test('back to a saved chart after Build a chart in the menu shows and saves that chart, not the default one', async ({ page }) => {
+  const posts = await charts(page, new Map([[DOMAINS.name, DOMAINS]]));
+  await page.goto(`/#${DOMAINS_LINK}`);
+  await next(page, 'Check and save').click();
+  await expect(next(page, 'Save changes to Top domains')).toBeEnabled();
+  const menu = page.locator('a[href="#chart"]:visible').first();
+  if (!(await menu.count())) await page.getByRole('button', { name: 'Reports', exact: true }).click();
+  await menu.click();
+  await expect(next(page, 'Add to a page')).toBeEnabled();
+  await expect(chartHeading(page)).toHaveText('Top 10 devices by DNS queries, last 7 days');
+  await page.goBack();
+  await step(page, '2 of 3');
+  await expect(page.locator('[data-chart-review] h3')).toContainText(/domains.*last 30 days/);
+  await next(page, 'Save changes to Top domains').click();
+  await expect(page.getByRole('status').filter({ hasText: 'Saved.' })).toBeVisible();
+  expect(posts).toEqual([DOMAINS]);
+});
+
+for (const ends of ['refused', 'saved'] as const)
+  test(`a saved chart's link followed during another save opens that chart once the save is ${ends}`, async ({ page }) => {
+    let held: Route | undefined;
+    const posts = await charts(page, new Map([[DOMAINS.name, DOMAINS]]), (r) => r.request().method() === 'POST' && !held && !!(held = r));
+    await page.goto('/#chart');
+    await next(page, 'Add to a page').click();
+    await page.getByLabel('Name on the page').fill('Busy devices');
+    await next(page, 'Add').click();
+    await expect.poll(() => posts.length).toBe(1);
+    await follow(page, DOMAINS_LINK);
+    await page.waitForTimeout(300);
+    await step(page, '2 of 3');
+    await (ends === 'refused' ? json(held!, { error: 'the disk is full' }, 400) : json(held!, { ok: true }));
+    // The chart that was linked to opens, and how the other save ended is said.
+    await expect(next(page, 'Check and save')).toBeEnabled();
+    await expect(page).toHaveURL(/saved=k3x9q2m7ab12/);
+    await expect(chartHeading(page)).toContainText(/domains.*last 30 days/);
+    if (ends === 'refused') await expect(page.getByRole('alert')).toContainText('Busy devices: the disk is full');
+    else await expect(page.getByRole('status').filter({ hasText: 'Busy devices: Added to Overview.' })).toBeVisible();
+    await next(page, 'Check and save').click();
+    await next(page, 'Save changes to Top domains').click();
+    await expect(page.getByRole('status').filter({ hasText: /^Saved\./ })).toBeVisible();
+    expect(posts).toHaveLength(2);
+    expect(posts[1]).toEqual(DOMAINS);
+  });
+
+test('a save that ends after its page was left does not bring the page back', async ({ page }) => {
+  let held: Route | undefined;
+  await charts(page, new Map(), (r) => r.request().method() === 'POST' && !held && !!(held = r));
+  await page.goto('/#chart');
+  await next(page, 'Add to a page').click();
+  await next(page, 'Add').click();
+  await expect.poll(() => !!held).toBe(true);
+  await follow(page, 'drift');
+  await expect(page.locator('main h1')).toHaveText('Compare a site');
+  await json(held!, { ok: true });
+  await page.waitForTimeout(500);
+  await expect(page).toHaveURL(/#drift/);
+});
+
+test('after a lost reply, the same choices under another page or name are a chart of their own', async ({ page }) => {
+  let lost = true;
+  const views: Views = new Map();
+  const posts = await charts(page, views, async (r) => {
+    if (r.request().method() !== 'POST' || !lost) return false;
+    lost = false;
+    const body = r.request().postDataJSON();
+    views.set(body.name, body);
+    await r.abort('connectionreset');
+    return true;
+  });
+  await page.goto('/#chart');
+  await next(page, 'Add to a page').click();
+  await next(page, 'Add').click();
+  await expect(page.getByRole('alert')).toContainText('this may or may not have happened');
+  await pickOption(page.locator('#chart-save-tab'), 'dns');
+  await next(page, 'Add').click();
+  await expect(page.getByRole('status').filter({ hasText: 'Added to DNS.' })).toBeVisible();
+  expect(posts.map((p) => p.chart.tab)).toEqual(['overview', 'dns']);
+  expect([...views.values()].map((v: any) => v.chart.tab)).toEqual(['overview', 'dns']);
+});
+
 // ---------- The setup checklist ----------
 const STATUS = { vaultMode: true, exists: true, unlocked: true, ready: true, active: 'baseline-tenant', tenants: [{ id: 'baseline-tenant', label: 'Baseline Tenant' }], llm: { base_url: '', hasKey: false, model: '' }, inContainer: false };
 async function checklist(page: Page) {
@@ -316,6 +401,64 @@ test('1: allowing changes goes to the account named, and a refusal says why', as
   await box.getByRole('button', { name: 'Yes, allow changes' }).click();
   await expect(box.getByRole('alert')).toContainText('Only an admin can allow changes.');
   expect(sent).toEqual([{ writable: true, id: A }]);
+});
+
+test('1: a permission still being read, or that could not be, is never called look only', async ({ page }) => {
+  await checklist(page);
+  let held: Route | undefined;
+  let stage = 'app';
+  await page.route('**/api/vault/write-target*', (r) => (stage === 'held' ? void (held = r) : json(r, { known: true, tenant: A, label: 'First account', writable: false })));
+  await page.goto('/#overview');
+  await expect(page.locator('main h1')).toHaveText('Overview', { timeout: 20_000 });
+  await page.waitForTimeout(500);
+  stage = 'held';
+  await page.evaluate(() => window.dispatchEvent(new Event('bx:open-setup')));
+  const access = page.locator('[data-setup-open="access"] .wizard-access');
+  await expect(access).toContainText('Checking…');
+  await expect(access).not.toContainText('Look only');
+  await expect.poll(() => !!held).toBe(true);
+  stage = 'ok';
+  await json(held!, { known: false });
+  await expect(access.getByRole('alert')).toContainText('Could not check this account’s permission.');
+  await expect(access).not.toContainText(/Look only|Checking/);
+  await expect(access.getByRole('switch')).toBeDisabled();
+  await access.getByRole('button', { name: 'Retry' }).click();
+  await expect(access).toContainText('Look only.');
+  await expect(access).not.toContainText('Preview');
+});
+
+for (const way of ['Escape', 'Finish'])
+  test(`13: ${way} gives focus back to the Settings button the checklist was opened from`, async ({ page }) => {
+    await checklist(page);
+    await page.goto('/#overview');
+    await expect(page.locator('main h1')).toHaveText('Overview', { timeout: 20_000 });
+    const opener = page.getByRole('button', { name: way === 'Escape' ? 'Settings' : 'Open Settings', exact: true });
+    const box = page.getByRole('dialog', { name: 'Finish setting up' });
+    // The second time, the checklist is already loaded and opens at once.
+    for (let i = 0; i < 2; i++) {
+      await opener.click();
+      await page.getByRole('button', { name: 'Setup checklist' }).click();
+      await expect(box).toBeFocused();
+      if (way === 'Escape') await page.keyboard.press('Escape');
+      else await box.getByRole('button', { name: 'Finish', exact: true }).click();
+      await expect(box).toHaveCount(0);
+      await expect(opener).toBeFocused();
+    }
+  });
+
+test('8: a setting read again after a save, without success, says Could not check', async ({ page }) => {
+  await checklist(page);
+  let down = false;
+  await page.route('**/api/brand', (r) => (down ? json(r, { error: 'x' }, 400) : json(r, { domain: '', name: '' })));
+  const box = await open(page);
+  const state = row(box, 'brand').locator('[data-setup-state]');
+  await expect(state).toHaveText('Not set up yet');
+  await row(box, 'brand').getByRole('button').click();
+  await box.getByRole('button', { name: 'Open logo and company name' }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(2);
+  down = true;
+  await page.keyboard.press('Escape');
+  await expect(state).toHaveText('Could not check');
 });
 
 // ---------- Size, themes and keyboard ----------

@@ -573,15 +573,16 @@ export default function App() {
   // Closing the settings sheet returns focus to the Settings button that opened it. Done
   // here rather than inside the sheet because the sheet is unmounted by the
   // time the focus has to land, and because every route out of it (✕, Escape,
-  // backdrop click, "Lock vault now") runs through this one state change.
+  // backdrop click, "Lock vault now") runs through this one state change. The
+  // setup checklist opens from that sheet, so focus waits until it has closed too.
   const sheetWasOpen = useRef(false)
   useEffect(() => {
-    if (showAccounts) sheetWasOpen.current = true
+    if (showAccounts || showSetup) sheetWasOpen.current = true
     else if (sheetWasOpen.current) {
       sheetWasOpen.current = false
       focusSettings()
     }
-  }, [showAccounts])
+  }, [showAccounts, showSetup])
 
   // Same contract for the control-help dialog, and deliberately a second copy
   // of five lines rather than a shared hook: the two sheets have different

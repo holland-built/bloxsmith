@@ -18,8 +18,9 @@ const AiProviderForm = lazy(() => import('./AiProviderForm.jsx'))
 
 const linkBtn = 'text-note font-medium text-link underline underline-offset-2'
 
-// What is known of one saved setting. A read that failed is not "Not set up yet".
-const readState = (api, done) => (api.data ? (done ? 'set' : 'not-set') : api.error ? 'failed' : 'checking')
+// What is known of one saved setting. A read that failed, also the one after a
+// save, is not "Not set up yet".
+const readState = (api, done) => (api.error ? 'failed' : !api.data ? 'checking' : done ? 'set' : 'not-set')
 const WORDS = { checking: 'Checking…', failed: 'Could not check', 'not-set': 'Not set up yet' }
 
 export default function SetupChecklist({ onClose, onOpenBrand, brandOpen }) {

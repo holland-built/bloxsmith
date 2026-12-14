@@ -433,8 +433,9 @@ const bare = (o) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, Str
 // params: the #chart?… link it was opened with. Its picks are settled, so a
 // link with picks that no longer fit opens on the nearest ones that do.
 // onAddress hears each address this form writes itself, sending is true while a
-// chart is being saved, and onRestart starts the next chart from these choices.
-function Builder({ opts, params, onAddress, sending, onRestart }) {
+// chart is being saved, onEnd hears how that ended and says whether the page has
+// moved on, and onRestart starts the next chart from these choices.
+function Builder({ opts, params, onAddress, sending, onEnd, onRestart }) {
   const cube = useCubeNames()
   const [menus, setMenus] = useState(opts)
   const [picks, setPicks] = useState(() => settlePicks(opts, picksFromParams(params) ?? DEFAULT_PICKS))
@@ -488,7 +489,8 @@ function Builder({ opts, params, onAddress, sending, onRestart }) {
     if (sending.current) return false
     sending.current = true
     setState({ busy: true, error: null, done: null })
-    const what = JSON.stringify([params.replace ?? '', picks])
+    const what = JSON.stringify([params.replace ?? '', picks, title, tab])
+    const name = into.chart?.title ?? title
     try {
       if (into.chart) await saveChart({ ...into.chart, picks, show: picks.show, colour: picks.colour })
       else {
@@ -499,12 +501,14 @@ function Builder({ opts, params, onAddress, sending, onRestart }) {
         spare.current = {}
         forgetChartId()
       }
-      setState({ busy: false, error: null, done: { tab, text: into.chart ? 'Saved.' : src ? `Replaced on ${pageName(tab)}.` : `Added to ${pageName(tab)}.` } })
-      return true
+      const text = into.chart ? 'Saved.' : src ? `Replaced on ${pageName(tab)}.` : `Added to ${pageName(tab)}.`
+      setState({ busy: false, error: null, done: { tab, text } })
+      return !onEnd(`${name}: ${text}`)
     } catch (err) {
       setState({ busy: false, error: err.message, done: null })
+      onEnd(`${name}: ${err.message}`, true)
       return false
-    } finally { sending.current = false }
+    }
   }
   // A change on its way, or made, is not asked for its answers again.
   const kept = state.busy || !!state.done
@@ -567,16 +571,36 @@ export default function ChartBuilder() {
   const shown = options.kept || (!options.loading && !options.error && !!options.data?.combos)
   if (shown) menus.current = options.data
   // Another #chart?… link starts afresh; the address this form writes for its
-  // own steps does not. A link followed while a chart is being saved waits.
+  // own steps does not. A form keeps the link it was opened with, so a later
+  // address can never point its save at another chart. A link followed while a
+  // chart is being saved waits (held) until that save has ended.
   const key = JSON.stringify(params)
   const own = useRef('')
   const sending = useRef(false)
   const anew = useRef(false)
-  const [form, setForm] = useState({ n: 0, key })
-  if (!sending.current && (form.key !== key || anew.current)) {
+  const held = useRef(null)
+  const here = useRef(true)
+  useEffect(() => { here.current = true; return () => { here.current = false } }, [])
+  const [form, setForm] = useState({ n: 0, key, params })
+  // How a save ended whose form gave way to a held link.
+  const [left, setLeft] = useState(null)
+  if (sending.current) {
+    if (key !== form.key && key !== own.current) held.current = params
+  } else if (form.key !== key || anew.current) {
     const fresh = anew.current || key !== own.current
     anew.current = false
-    setForm({ key, n: fresh ? form.n + 1 : form.n })
+    if (fresh) own.current = ''
+    setForm({ key, n: fresh ? form.n + 1 : form.n, params: fresh ? params : form.params })
+  }
+  const onEnd = (text, failed) => {
+    sending.current = false
+    const to = held.current
+    held.current = null
+    if (!here.current) return true
+    if (!to) return false
+    setLeft({ n: form.n + 1, text, failed })
+    setHashParams('chart', to)
+    return true
   }
   const restart = (p) => { anew.current = true; own.current = ''; setHashParams('chart', p) }
   return (
@@ -586,11 +610,12 @@ export default function ChartBuilder() {
         <Switch checked={cube} onChange={setCubeNames} label="Show technical names" />
       </div>
       <AboutPage page="Build a chart" />
+      {left?.n === form.n && <p role={left.failed ? 'alert' : 'status'} className={`mb-4 ${left.failed ? 'text-crit' : ''}`}>{left.text}</p>}
       {!shown && (options.loading ? <Skeleton h={220} /> : <FeedUnavailable label="The chart menus could not be loaded" />)}
       {menus.current && (
         // Out of sight, never gone, while the menus are read again: a half-built
         // chart keeps its choices.
-        <div hidden={!shown} className="chart-steps"><Builder key={form.n} opts={menus.current} params={params} sending={sending} onRestart={restart}
+        <div hidden={!shown} className="chart-steps"><Builder key={form.n} opts={menus.current} params={form.params} sending={sending} onEnd={onEnd} onRestart={restart}
           onAddress={(a) => { own.current = JSON.stringify(a) }} /></div>
       )}
     </div>
