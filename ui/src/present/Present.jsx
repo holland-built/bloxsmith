@@ -124,7 +124,7 @@ function Readiness({ tour, checks, act }) {
         <button type="button" className={resumes ? 'pv-outline' : 'pv-primary'} disabled={!ready} onClick={() => act('start')}>
           {!resumes && <Icon name="play" />}{resumes ? 'Start again' : ended ? 'Replay' : 'Start'}
         </button>
-        {ended && <a className="pv-outline" href="/#demos">Back to Demos</a>}
+        {ended && <a className="pv-text" href="/#demos">Back to Demos</a>}
       </div>
       {CHECKING && ready && (
         <div className="pv-below"><Fold title="Sample checks" open>{checks.map((c) => <Fact key={c.id} label={c.title}><Tag>Ready</Tag></Fact>)}</Fold></div>

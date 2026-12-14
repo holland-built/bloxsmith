@@ -54,7 +54,15 @@ test('the demo ends with a way back to Demos', async ({ page }) => {
   await page.goto('/present.html');
   await page.getByRole('button', { name: 'Start', exact: true }).click();
   await page.getByRole('button', { name: 'End', exact: true }).click();
-  await page.getByRole('link', { name: 'Back to Demos' }).click();
+  const back = page.getByRole('link', { name: 'Back to Demos' });
+  // The app's own link colour, not the browser's blue.
+  expect(await back.evaluate((el) => {
+    const probe = document.body.appendChild(Object.assign(document.createElement('i'), { style: 'color: var(--color-link)' }));
+    const [got, want] = [el, probe].map((n) => getComputedStyle(n).color);
+    probe.remove();
+    return got === want;
+  })).toBe(true);
+  await back.click();
   await expect(page).toHaveURL(/\/#demos$/);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Demos');
 });
