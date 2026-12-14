@@ -49,7 +49,7 @@
       - link "View hosts":
         - /url: "#infra"
     - paragraph:
-      - text: /DNS lookups, last 24 hours: \d+\.\d+% failed, \d+% had no such name\./
+      - text: '/DNS lookups, last 24 hours: \d+\.\d+% failed, \d+% had no such name\./'
       - link "View DNS":
         - /url: "#dns"
     - status: 6 of 6.
