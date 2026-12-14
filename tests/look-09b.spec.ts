@@ -269,7 +269,7 @@ for (const id of IDS) test(`13: ${id}: a reload during the send never offers it 
   await page.goto(`/#automate?job=${id}&more=1`);
   const form = page.locator(`[data-automate-job="${id}"]`);
   await expect(form.locator('[data-job-stop]:visible')).toContainText(DOUBT);
-  await expect(form.locator('[data-provision-page]')).toBeHidden();
+  await expect(form.locator('[data-panel-id$="-request"]').getByRole('button', { name: 'Preview', exact: true })).toHaveCount(0);
   await page.goto(`/#automate?job=${id}`);
   await foot(box, 'Start another').click();
   await expectStep(box, 1, JOB[id].first);

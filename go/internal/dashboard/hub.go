@@ -413,6 +413,7 @@ func (s *Service) fetchHubSecurity(windowSecs, limit int) map[string]any {
 			"qname":            getStr(e["qname"]),
 			"severity":         getStr(e["severity"]),
 			"policy_action":    getStr(e["policy_action"]),
+			"policy_name":      getStr(e["policy_name"]),
 			"feed_name":        getStr(e["feed_name"]),
 			"threat_indicator": getStr(e["threat_indicator"]),
 			"device":           orAny(e["device"], ""),

@@ -439,6 +439,25 @@ func TestFetchHubSecurity_CountsEventsBeyondTheDisplayedList(t *testing.T) {
 	}
 }
 
+// The policy name is passed on as sent. An event without one carries an empty
+// name, so the page can say Infoblox did not name it.
+func TestFetchHubSecurity_PolicyNamePassedThrough(t *testing.T) {
+	rows := hubEvents(2, "high")
+	rows[0]["policy_name"] = "All offices"
+	s := newDashboardTestService(t, func(w http.ResponseWriter, r *http.Request) {
+		writeResults(w, rows)
+	})
+	events, ok := s.FetchHubSecurity(3600, 50)["events"].([]map[string]any)
+	if !ok || len(events) != 2 {
+		t.Fatalf("events = %v, want 2 rows", events)
+	}
+	for i, want := range []string{"All offices", ""} {
+		if events[i]["policy_name"] != want {
+			t.Errorf("event %d policy_name = %#v, want %q", i, events[i]["policy_name"], want)
+		}
+	}
+}
+
 // The row past the cap is proof, not content. If it were counted, every capped
 // window would report one more event than was counted.
 func TestFetchHubSecurity_ProbeRowIsNotCounted(t *testing.T) {

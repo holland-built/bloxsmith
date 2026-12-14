@@ -18,3 +18,10 @@ export function historyAddress(input) {
     return ''
   }
 }
+
+// One spelling for a full address however it was typed, so every source is
+// asked about the same one: 2001:DB8:0:0::1 and 2001:db8::1, and an IPv4 address
+// written inside an IPv6 one as that IPv4 address. Empty for anything else.
+export function searchAddress(input) {
+  return historyAddress(input).replace(/^::ffff:(?=\d+\.)/, '')
+}

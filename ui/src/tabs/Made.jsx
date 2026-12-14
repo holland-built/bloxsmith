@@ -20,8 +20,8 @@ import DeleteCheck from '../components/DeleteCheck.jsx'
 import { useOneCheck } from '../lib/oneCheck.js'
 import { FIND_KINDS, KIND_WORDS, when } from '../lib/madeDelete.js'
 import { useOnAccountChange } from '../lib/useKept.js'
-import { dropWaiting, holdPage, whenFree } from '../lib/wizardState.js'
 import { failureText } from '../lib/api.js'
+import { dropWaiting, pageHeld, whenFree } from '../lib/wizardState.js'
 import Select from '../components/ax/Select.jsx'
 
 const HINTS = {
@@ -49,12 +49,10 @@ function FindOther({ ro }) {
   const last = useRef(null) // the newest search asked for, which a refresh runs again
   const [gone, setGone] = useState('')
   const [turns, pick] = useOneCheck()
-  // Still here after an account switch: a delete was on its way (DeleteCheck.jsx).
-  const [switched, setSwitched] = useState(false)
+  // A delete that ended after an account switch (DeleteCheck.jsx holds the page).
   const [left, setLeft] = useState(null)
   const moved = useRef(false)
-  useOnAccountChange(() => { moved.current = true; setSwitched(true) })
-  useEffect(() => (left ? holdPage() : undefined), [left])
+  useOnAccountChange(() => { moved.current = true })
 
   function pickKind(next) {
     asked.current++
@@ -132,7 +130,7 @@ function FindOther({ ro }) {
                   {f.label}
                   <span className="block text-muted">{f.made_on ? `Made by Bloxsmith, ${when(f.made_on)}` : 'Not made by Bloxsmith'}</span>
                 </span>
-                <DeleteCheck key={turns[f.id] ?? 0} kind={kind} id={f.id} what={f.label} ro={switched ? 'The Infoblox account was switched' : ro} onDone={(r) => deleted(r, f)} />
+                <DeleteCheck key={turns[f.id] ?? 0} kind={kind} id={f.id} what={f.label} ro={ro} onDone={(r) => deleted(r, f)} />
               </li>
             ))}
           </ul>
@@ -175,7 +173,7 @@ function History({ params }) {
 
 // onAccount: the Infoblox account changed under the same saved connection. The
 // page then starts this view afresh, which reads the permission again too.
-function DeleteAnother({ params, onAccount }) {
+function DeleteAnother({ params, onAccount, left }) {
   const { checking, data } = useWriteTarget()
   const account = useReadOnly()
   const tenant = data?.tenant || ''
@@ -195,7 +193,8 @@ function DeleteAnother({ params, onAccount }) {
         <a href={viewHref(params, false)} className={LINK}>Back to Undo a job</a>
       </div>
       <Note ro={ro} what="Delete still shows its check. Its final button is off." />
-      <FindOther ro={ro.off} />
+      {/* Off until the permission is known for this account. */}
+      <FindOther ro={left ? 'The Infoblox account was switched' : ro.off} />
     </>
   )
 }
@@ -205,13 +204,15 @@ export default function Made() {
   const other = params.other === '1'
   // Another account is in use: what was found, and any open check, is the old one's.
   const [account, setAccount] = useState(0)
-  const start = useCallback(() => setAccount((n) => n + 1), [])
-  // Not while a delete is on its way or its result is on screen.
-  const fresh = useCallback(() => whenFree(start), [start])
+  // A delete on its way, or how it ended, stays until the next press; meanwhile
+  // nothing else found on the old account can be deleted.
+  const [left, setLeft] = useState(false)
+  const fresh = useCallback(() => { setLeft(false); setAccount((n) => n + 1) }, [])
+  const moved = useCallback(() => { setLeft(pageHeld()); whenFree(fresh) }, [fresh])
   useEffect(() => {
-    window.addEventListener('bx:tenant-changed', fresh)
-    return () => { window.removeEventListener('bx:tenant-changed', fresh); dropWaiting(start) }
-  }, [fresh, start])
+    window.addEventListener('bx:tenant-changed', moved)
+    return () => { window.removeEventListener('bx:tenant-changed', moved); dropWaiting(fresh) }
+  }, [moved, fresh])
   // The app moves focus when the page changes; this does it between the two views.
   const page = useRef(null)
   const shown = useRef(other)
@@ -223,7 +224,7 @@ export default function Made() {
 
   return (
     <div ref={page} className="w-full px-6 py-5 flex flex-col gap-4">
-      {other ? <DeleteAnother key={account} params={params} onAccount={fresh} /> : <History params={params} />}
+      {other ? <DeleteAnother key={account} params={params} onAccount={moved} left={left} /> : <History params={params} />}
     </div>
   )
 }

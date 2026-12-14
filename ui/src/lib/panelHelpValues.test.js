@@ -277,6 +277,7 @@ const DNS = 'ui/src/tabs/Dns.jsx'
 const SECURITY = 'ui/src/tabs/Security.jsx'
 const INFRA = 'ui/src/tabs/Infra.jsx'
 const ASSETS = 'ui/src/tabs/Assets.jsx'
+const ASSET_DETAIL = 'ui/src/components/AssetDetail.jsx'
 const INCIDENTS = 'ui/src/tabs/Incidents.jsx'
 const AUDIT = 'ui/src/tabs/Audit.jsx'
 // Pages give the series order; the approved chart list gives their colours.
@@ -669,7 +670,7 @@ const CLAIMS = [
     file: SECURITY,
     proofs: [
       { re: /const scopeNote = sampleScopeNote\(hub\.data, 'events'\)/, expect: 'the severity panel computes a scope note' },
-      { re: /right=\{unavailable \? null : <span className="[^"]*">\{headCount\}<\/span>\}/, expect: 'its heading shows headCount' },
+      { re: /right=\{unavailable \|\| !eventsKnown\(hub\.data\) \? null : <span className="[^"]*">\{headCount\}<\/span>\}/, expect: 'its heading shows headCount' },
       { re: /const headCount = !hub\.data\?\.truncated && covered > countedOf\(hub\.data\)\n\s+\? `\$\{covered\.toLocaleString\(\)\} events`\n\s+: sampleCountLabel\(hub\.data, 'events'\)/, expect: 'and headCount is the sample-aware label, or the legend or whole-window total when that is larger' },
     ],
   },
@@ -702,7 +703,7 @@ const CLAIMS = [
     file: SECURITY,
     proofs: [
       { re: /const totalCell = totalEventsTile\(d, 'Total events', 'Events shown'\)/, expect: 'the tile label is chosen by totalEventsTile, not hardcoded' },
-      { re: /\{ label: sentenceCase\(totalCell\.label\), value: totalCell\.value \}/, expect: 'and both its label and value come from that decision' },
+      { re: /\{ label: sentenceCase\(totalCell\.label\), value: eventsKnown\(d\) \? totalCell\.value : undefined \}/, expect: 'and both its label and value come from that decision' },
     ],
   },
   {
@@ -828,9 +829,9 @@ const CLAIMS = [
   },
   {
     panel: 'security-response-summary',
-    says: /The first figure counts unticked critical events, red when there are any/,
+    says: /The first figure counts critical events not yet seen, red when there are any/,
     file: SECURITY,
-    proofs: [{ re: /label: 'Critical, not yet reviewed', value: unackedCrit, color: unackedCrit > 0 \? COLORS\.crit : undefined/, expect: 'the unacked-critical tile is COLORS.crit (red) only when above zero' }],
+    proofs: [{ re: /label: 'Critical, not yet reviewed', value: Array\.isArray\(d\.events\) \? unackedCrit : undefined, color: unackedCrit > 0 \? COLORS\.crit : undefined/, expect: 'the unacked-critical tile is COLORS.crit (red) only when above zero' }],
   },
   {
     panel: 'security-lookalike-domains',
@@ -1038,7 +1039,7 @@ const CLAIMS = [
   {
     panel: 'assets-detail',
     says: /The five fields kept out of the table/,
-    file: ASSETS,
+    file: ASSET_DETAIL,
     proofs: [
       {
         re: /const fields = \[\n\s*\['OS',[\s\S]{0,300}?\['Location', d\?\.detail\?\.location\],\n\s*\]/,

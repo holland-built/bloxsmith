@@ -29,7 +29,7 @@ import { formatWhen } from '../lib/dates.js'
 import './Overview.css'
 // Network.css: the list that fills its panel (net-list) and the folded panels (net-fold).
 import './Network.css'
-import { Fold, KeepPlace } from '../components/PanelFolds.jsx'
+import { Fold, KeepPlace } from '../components/PageFolds.jsx'
 import { staleText } from '../lib/staleRead.js'
 import { hostWord } from '../lib/hostTriage.js'
 import { setView, useView } from '../lib/view.js'
@@ -225,7 +225,7 @@ export default function Infra() {
   )
 
   return (
-    <KeepPlace view={advanced} list=".host-triage">
+    <KeepPlace when={advanced}>
     <div className="w-full px-6 py-5">
       <div className="ov-look mb-1">
         <div className="ov-head">

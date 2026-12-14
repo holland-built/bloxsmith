@@ -8,8 +8,8 @@ import { COLORS } from './ui.jsx'
 import Button from './ax/Button.jsx'
 import { checkDelete, confirmDelete } from '../lib/madeDelete.js'
 import { planInside, replanInside, runInsidePlan, summarize, writeState } from '../lib/deleteInside.js'
-import { holdPage } from '../lib/wizardState.js'
 import { useRefGate } from '../lib/refGate.js'
+import { useHold } from '../lib/useHold.js'
 
 const RESULT = {
   deleted: ['Deleted', COLORS.ok], gone: ['Already gone', COLORS.ok], working: ['Deleting…', undefined],
@@ -28,6 +28,7 @@ export default function DeleteInside({ container, what, ro, onClose, onRefresh }
   const gate = useRefGate()
   const { kind, id } = container
   const [phase, setPhase] = useState('planning') // planning, confirm, running, done
+  useHold(phase === 'running')
   const [plan, setPlan] = useState(null)
   const [rows, setRows] = useState([])
   const [error, setError] = useState('')
@@ -55,10 +56,6 @@ export default function DeleteInside({ container, what, ro, onClose, onRefresh }
     })()
     return () => { live = false }
   }, [kind, id])
-
-  // The run and its result outlive an account switch, which stops the run.
-  const keep = phase === 'running' || phase === 'done'
-  useEffect(() => (keep ? holdPage() : undefined), [keep])
 
   // The confirmation opens with focus on Cancel, as Delete's step does, so a
   // second Enter cannot delete.

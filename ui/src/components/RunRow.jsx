@@ -5,6 +5,7 @@ import { COLORS } from './ui.jsx'
 import Button from './ax/Button.jsx'
 import WritePreview from './WritePreview.jsx'
 import { useRefGate } from '../lib/refGate.js'
+import { useHold } from '../lib/useHold.js'
 import { changesLabel, tickedCount } from '../lib/writeLines.js'
 import { failureText } from '../lib/api.js'
 import { authFetch } from '../lib/authFetch.js'
@@ -101,15 +102,19 @@ function removeOff(run, tenant, olderDemo, demoLeft) {
 function useRemoval(body, onChanged) {
   const [plan, setPlan] = useState(null)
   const [busy, setBusy] = useState(false)
+  const [sending, setSending] = useState(false)
+  useHold(sending)
   const [error, setError] = useState(null)
 
   // ids is the preview's ticked list: the server deletes only those, so an
   // item the preview could not check or showed as gone is left alone.
   async function call(dry, ids) {
     setBusy(true)
+    setSending(!dry)
     setError(null)
     const r = await authFetch('/api/desk/remove', { method: 'POST', body: JSON.stringify({ ...body, dry, ...(ids ? { ids } : {}) }) })
     setBusy(false)
+    setSending(false)
     const j = r.data || {}
     if (dry) {
       if (!r.ok) setError(j.error || failureText(r.status, 'check what would be removed'))

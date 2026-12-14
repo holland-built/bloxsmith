@@ -136,7 +136,8 @@ test('the details beside the list are read only and handle unchecked load; setti
   // Tab goes round inside the window, both ways.
   for (const key of ['Shift+Tab', 'Shift+Tab', 'Tab', 'Tab', 'Tab', 'Tab', 'Tab', 'Tab']) {
     await page.keyboard.press(key);
-    expect(await dialog.evaluate((el) => el.contains(document.activeElement)), key).toBe(true);
+    // Polled: a button that arrives late redraws the window, and the focus follows it.
+    await expect.poll(() => dialog.evaluate((el) => el.contains(document.activeElement)), { message: key }).toBe(true);
   }
   await page.keyboard.press('Escape');
   await expect(dialog).toHaveCount(0);

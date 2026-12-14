@@ -23,9 +23,11 @@ import { canDelete, when } from '../lib/madeDelete.js'
 import { arrange, buildItems, counts, jobHasLine, kindsPresent, SORTS } from '../lib/madeItems.js'
 import { MACHINE_TEXT } from '../lib/machineText.js'
 import { reloadList } from '../lib/listChange.js'
+import { pageHeld } from '../lib/wizardState.js'
 import { deletedWhen, RESTORE_KINDS } from '../lib/madeRestore.js'
 import Select from './ax/Select.jsx'
 
+const LEFT = 'The Infoblox account was switched'
 const RestoreCheck = lazy(() => import('./RestoreCheck.jsx'))
 
 // The restore check loads when it is asked for. When its file cannot be had,
@@ -64,9 +66,16 @@ function Chip({ on, onClick, children }) {
 export default function MadeList({ ro, empty }) {
   // Every 10 seconds, so something just made on the page shows without a reload.
   const api = useApi('/api/desk/runs', { poll: 10000, live: true })
+  // Rows being checked, with their box open, or being deleted. Each stays, with
+  // what it says, even after the list says the item is Deleted, until it is closed.
+  const [held, setHeld] = useState({})
+  // A switch of account empties the list. The last one stays while a change is
+  // on its way or a row is held. Only the account in use now can be deleted on.
+  const last = useRef(null)
+  if (api.data || !(pageHeld() || Object.values(held).some(Boolean))) last.current = api.data
   const tenant = api.data?.tenant
-  const runs = api.data?.runs ?? []
-  const demo = api.data?.demo
+  const runs = last.current?.runs ?? []
+  const demo = last.current?.demo
   const here = (r) => !!tenant && r.tenant === tenant
   const elsewhere = (r) => {
     if (!tenant) return 'cannot tell which account this is'
@@ -78,11 +87,7 @@ export default function MadeList({ ro, empty }) {
   const [sort, setSort] = useState('new')
   // Groups the person opened or closed by hand. Untouched, the first one is open.
   const [toggled, setToggled] = useState({})
-  // Rows whose delete-what-is-inside box is open: the box (and its result) stays
-  // even after the list says the item is Deleted, until it is closed.
-  const [held, setHeld] = useState({})
   const [restore, setRestore] = useState(null)
-  const [restoring, setRestoring] = useState(false) // a restore is on its way, or its result is on screen
   const feed = useRef(api)
   feed.current = api
   const reload = () => reloadList(feed)
@@ -166,7 +171,7 @@ export default function MadeList({ ro, empty }) {
           <span className={it.status === 'there' ? '' : 'text-muted'}>{it.statusWord || (it.status === 'there' ? 'Still there' : 'Deleted')}</span>
         </div>
         <div className="flex-[0_0_auto] min-w-[5.5rem] max-w-full flex justify-end has-[[data-delete-open]]:basis-full">
-          {(canDel || held[it.key]) && <DeleteCheck kind={it.o.kind} id={it.o.id} what={it.name} ro={ro} onDone={reload} onActive={(on) => setHeld((h) => ({ ...h, [it.key]: on }))} />}
+          {(canDel || held[it.key]) && <DeleteCheck kind={it.o.kind} id={it.o.id} what={it.name} ro={ro || (!here(r) && LEFT)} onDone={reload} onActive={(on) => setHeld((h) => ({ ...h, [it.key]: on }))} />}
         </div>
         {it.o?.kind === 'demo_server' && (
           <ul className="basis-full text-note text-muted"><DemoServerLine o={it.o} info={demo?.[it.o.id]} /></ul>
@@ -253,8 +258,8 @@ export default function MadeList({ ro, empty }) {
             </p>
           </>
         )}
-      <OlderDemos api={api} ro={ro} />
-      {restore && (here(restore.run) || restoring) && <RestoreFile onClose={closeRestore}><Suspense fallback={<p role="status" className="text-copy text-muted py-2">Getting the restore check…</p>}><RestoreCheck key={`${restore.run.tenant}:${restore.key}`} item={restore} ro={ro} switched={!here(restore.run)} onActive={setRestoring} onClose={closeRestore} onShow={showRestored} /></Suspense></RestoreFile>}
+      <OlderDemos api={{ ...api, data: last.current && { ...last.current, tenant } }} ro={ro} />
+      {restore && (here(restore.run) || pageHeld()) && <RestoreFile onClose={closeRestore}><Suspense fallback={<p role="status" className="text-copy text-muted py-2">Getting the restore check…</p>}><RestoreCheck key={restore.key} item={restore} ro={ro} switched={!here(restore.run)} onClose={closeRestore} onShow={showRestored} /></Suspense></RestoreFile>}
       <FetchError error={api.error} stale={runs.length > 0} what="what was made here" />
     </>
   )

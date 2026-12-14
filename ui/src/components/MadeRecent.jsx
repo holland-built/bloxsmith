@@ -2,6 +2,7 @@
 // and a link to Made with Bloxsmith for the rest.
 import { lazy, Suspense } from 'react'
 import { useApi } from '../lib/api.js'
+import { useHeld } from '../lib/useHold.js'
 import { formatDay } from '../lib/dates.js'
 import { KIND_WORDS } from '../lib/kindWords.js'
 import { newestLive } from '../lib/madeRecent.js'
@@ -20,7 +21,9 @@ function nameOf({ run, o }, demo) {
   return `${kind[0].toUpperCase()}${kind.slice(1)}: ${o.label}`
 }
 
-export function MadeRecentItems({ api, sources, ro, skip }) {
+export function MadeRecentItems({ api: feed, sources, ro: off, skip }) {
+  const api = useHeld(feed)
+  const ro = off || api.kept
   const tenant = api.data?.tenant
   const demo = api.data?.demo ?? {}
   const items = newestLive(api.data?.runs ?? [], sources, tenant, 3, skip, demo)

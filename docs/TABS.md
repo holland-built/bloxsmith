@@ -249,13 +249,13 @@ Host Status shows CPU and memory when Infoblox reports them. A missing reading s
 
 What it is for: Review threats and devices exposed to risk.
 When to use it: Use it when a security event needs a closer look.
-What it can change: Changes your Infoblox. Write buttons can change security settings after you review them.
+What it can change: Changes your Infoblox. Block and Unblock change a website list, after you review the change.
 
 ### How do I review a threat?
 
-1. Start with the events waiting in the Triage Inbox.
+1. Start with Latest requests, newest first.
 2. Open an event to read what happened.
-3. Check the related device or domain before using a write button.
+3. Check the related device or domain before you press Block.
 
 An empty result does not prove you are safe. Read the note beside it. Panels load separately because they read different sources.
 

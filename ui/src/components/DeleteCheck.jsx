@@ -12,8 +12,8 @@ import { useOneCheck } from '../lib/oneCheck.js'
 import { checkDelete, confirmDelete, whoMade } from '../lib/madeDelete.js'
 import { failureText } from '../lib/api.js'
 import { writeFailureText } from '../lib/writeFailure.js'
-import { holdPage } from '../lib/wizardState.js'
 import { useRefGate } from '../lib/refGate.js'
+import { useHold } from '../lib/useHold.js'
 
 // The "are you sure" box: a separate red button, a Cancel, and no timer. With
 // takeFocus, keyboard focus lands on Cancel, so a second Enter cannot delete,
@@ -86,15 +86,12 @@ export function InsideList({ inside, more, moreAtLeast, ro, onDeleted, label }) 
 export default function DeleteCheck({ kind, id, what, ro, onDone, asLink, title, warnUndo, onActive }) {
   const [check, setCheck] = useState(null)
   const [busy, setBusy] = useState(false)
+  const [sending, setSending] = useState(false)
+  useHold(sending)
   const [error, setError] = useState(null)
   const [fail, setFail] = useState(null) // why the confirmed delete did not happen
   const [all, setAll] = useState(false) // the delete-what-is-inside box is open
   const wrapRef = useRef(null)
-  // While a delete is on its way, or the reason it failed is on screen, the page
-  // waits to start afresh for an account switched meanwhile.
-  const [deleting, setDeleting] = useState(false)
-  const keep = deleting || !!fail
-  useEffect(() => (keep ? holdPage() : undefined), [keep])
 
   async function ask() {
     setBusy(true)
@@ -115,10 +112,10 @@ export default function DeleteCheck({ kind, id, what, ro, onDone, asLink, title,
     setBusy(true)
     setError(null)
     setFail(null)
-    setDeleting(true)
+    setSending(true)
     const r = await confirmDelete(kind, id, check)
+    setSending(false)
     setBusy(false)
-    setDeleting(false)
     if (!r.ok || !r.data || r.data.ok === false) {
       setFail({ text: writeFailureText(r.status, r.data, 'delete this item'), status: r.status })
       return
@@ -138,9 +135,19 @@ export default function DeleteCheck({ kind, id, what, ro, onDone, asLink, title,
   // The one button: only for a container whose contents the check names in full.
   const oneGo = CONTAINERS.has(kind) && completeInside(check)
   const noGo = CONTAINERS.has(kind) ? whyNotComplete(check) : ''
-  function openAll(on) { setAll(on); onActive?.(on) }
+  // The list keeps this row while it is being checked or its box is open.
+  const open = busy || !!check
+  const told = useRef(false)
+  useEffect(() => {
+    if (told.current === open) return
+    told.current = open
+    onActive?.(open)
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open])
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => () => { if (told.current) { told.current = false; onActive?.(false) } }, [])
   async function closeAll(changed) {
-    openAll(false)
+    setAll(false)
     if (changed) { await ask(); onDone?.() }
     wrapRef.current?.focus()
   }
@@ -172,7 +179,7 @@ export default function DeleteCheck({ kind, id, what, ro, onDone, asLink, title,
           )}
           failure={fail?.text}
           yesLabel={oneGo && check.blocked ? `Delete what is inside, then this ${KIND_WORDS[kind] || 'item'}` : busy ? (fail?.status === 409 ? 'Checking…' : 'Deleting…') : fail ? (fail.status === 409 ? 'Check again' : 'Try again') : 'Delete it'}
-          yesDisabled={oneGo && check.blocked ? busy : busy || ro} onYes={oneGo && check.blocked ? () => openAll(true) : fail?.status === 409 ? ask : del} onCancel={() => { setCheck(null); setFail(null) }}>
+          yesDisabled={oneGo && check.blocked ? busy : busy || ro} onYes={oneGo && check.blocked ? () => setAll(true) : fail?.status === 409 ? ask : del} onCancel={() => { setCheck(null); setFail(null) }}>
           <span className="font-medium">{title || check.label}</span>
           <span className="block" style={{ color: safe || check.gone ? undefined : COLORS.warn }}>{whoMade(check)}{warnUndo && !check.gone && !check.blocked ? ' Deleting cannot be undone in Infoblox.' : ''}</span>
         </ConfirmStep>

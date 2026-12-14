@@ -27,3 +27,12 @@ export async function confirmSite(page: Page, action: keyof typeof CONFIRM = 'bl
   await expect(button).toBeEnabled();
   await button.click();
 }
+
+const inbox = (page: Page) => page.locator('[data-panel-id="security-triage-inbox"]');
+/** Opens one event in Latest requests and returns its details, where its Block is. */
+export async function openEvent(page: Page, name: string) {
+  await inbox(page).locator('[data-ev-row]').filter({ hasText: name }).first().click();
+  const detail = inbox(page).getByRole('region', { name: `${name} details`, exact: true });
+  await expect(detail).toBeVisible();
+  return detail;
+}

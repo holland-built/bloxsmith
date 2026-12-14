@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { COLORS, FOCUS_RING, GREYED } from './ui.jsx'
 import { useRefGate } from '../lib/refGate.js'
+import { useHold } from '../lib/useHold.js'
 import { failureText } from '../lib/api.js'
 import { dialogKeyDown } from '../lib/focusTrap.js'
 import { restoreFailureHeading, restoreItem, restoreOmissions, restoreSummary } from '../lib/madeRestore.js'
@@ -13,7 +14,7 @@ function StatusIcon({ tone }) {
 
 // `switched`: the page moved to another account while this ran or after it
 // ended. Its result stays, and nothing more can be started from it.
-export default function RestoreCheck({ item, ro, switched = false, onActive, onClose, onShow }) {
+export default function RestoreCheck({ item, ro, switched = false, onClose, onShow }) {
   const titleId = useId()
   const panel = useRef(null)
   const cancel = useRef(null)
@@ -30,9 +31,6 @@ export default function RestoreCheck({ item, ro, switched = false, onActive, onC
   useEffect(() => {
     if (result) (result.ok ? showResult.current : cancel.current)?.focus()
   }, [result])
-
-  const active = !!result || (busy && !!preview)
-  useEffect(() => { onActive?.(active); return () => onActive?.(false) }, [active, onActive])
 
   useEffect(() => {
     let live = true
@@ -80,6 +78,7 @@ export default function RestoreCheck({ item, ro, switched = false, onActive, onC
   const summary = restoreSummary(item.kind, preview?.would_create)
   const omissions = restoreOmissions(preview?.not_restored)
   const applying = busy && !!preview
+  useHold(applying)
   const sure = result?.heading === 'Nothing was restored.'
   const disabled = switched || busy || ro || gate.blocked
   return (

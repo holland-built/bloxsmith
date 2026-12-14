@@ -1,0 +1,122 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import * as events from './securityEvents.js'
+import { matchingRows } from './evidenceRows.js'
+import { eventRows, MOST_SERIOUS, NEWEST, nothingLine, responseOf, riskRank, sayList, seriousLeftOut, summaryLine } from './securityEvents.js'
+
+const ev = (qname, more = {}) => ({ qname, event_time: '2026-01-01T10:00:00Z', severity: 'high', policy_action: 'log', ...more })
+const NOW = new Date('2026-01-01T12:00:00Z')
+
+test('a logged or allowed request never reads as stopped, and an unknown answer claims nothing', () => {
+  assert.match(responseOf('BLOCK').said, /^The request was stopped/)
+  for (const a of ['log', 'ALLOW']) assert.match(responseOf(a).said, /through\. It was not stopped\.$/)
+  assert.equal(responseOf('').word, 'Not reported')
+  assert.match(responseOf('quarantine').said, /did not say whether/)
+  assert.notEqual(responseOf('log').tone, responseOf('block').tone)
+})
+
+test('summary: a count that was not sent is not known, and a capped read names what it covers', () => {
+  const d = { blocked: 12, logged: 8, counts: { critical: 1, high: 2 } }
+  assert.equal(summaryLine(d), 'Last hour: 12 blocked · 8 logged · 3 critical or high')
+  assert.equal(summaryLine({ events: [] }), 'Last hour: blocked not known · logged not known · critical or high not known')
+  assert.equal(summaryLine({ ...d, truncated: true, counted: 5000 }), 'Newest 5,000 events: 12 blocked · 8 logged · 3 critical or high')
+})
+
+test('"no events" is said only of a whole hour that held none', () => {
+  const none = { availability: 'ok', events: [], counts: { critical: 0 }, blocked: 0, logged: 0, total: 0 }
+  assert.equal(nothingLine(none), 'No threat events in the last hour.')
+  assert.equal(nothingLine({ ...none, truncated: true }), 'Not every event could be read, so this is not known.')
+  assert.equal(nothingLine({ ...none, complete: false }), 'Not every event could be read, so this is not known.')
+  assert.equal(nothingLine({ availability: 'ok' }), 'Not every event could be read, so this is not known.')
+  assert.equal(nothingLine({ ...none, counts: { critical: 2 } }), '2 events were counted, but Infoblox did not list them.')
+  assert.equal(nothingLine({ ...none, logged: 1 }), '1 event was counted, but Infoblox did not list it.')
+})
+
+test('the critical or high events the list leaves out are counted', () => {
+  const d = { events: [ev('a'), ev('b', { severity: 'low' })], counts: { critical: 1, high: 2 } }
+  assert.deepEqual(seriousLeftOut(d), { all: 3, here: 1 })
+  assert.equal(seriousLeftOut({ ...d, counts: { critical: 0, high: 1 } }), null)
+  assert.equal(seriousLeftOut({ events: [] }), null)
+})
+
+test('newest first, then by risk with an unknown one before info, and a missing time last', () => {
+  const rows = eventRows([ev('info', { severity: 'INFO', event_time: '2026-01-01T11:00:00Z' }), ev('odd', { severity: '', event_time: '' }),
+    ev('crit', { severity: 'CRITICAL', event_time: '2026-01-01T09:00:00Z' }), ev('low', { severity: 'low' })], { now: NOW })
+  assert.deepEqual(matchingRows(rows, { sort: NEWEST }).map((r) => r.title), ['info', 'low', 'crit', 'odd'])
+  assert.deepEqual(matchingRows(rows, { sort: MOST_SERIOUS }).map((r) => r.title), ['crit', 'low', 'odd', 'info'])
+  assert.ok(riskRank('Sev-9') > riskRank('low') && riskRank('Sev-9') < riskRank('info'))
+})
+
+test('a newer event on top never renames the rows under it, alike ones included', () => {
+  const name = events.eventNames()
+  const was = name('plain', [ev('a'), ev('a'), ev('b')])
+  assert.equal(new Set(was).size, 3)
+  assert.deepEqual(name('plain', [ev('new'), ev('a'), ev('a'), ev('b')]).slice(1), was)
+  // One more alike comes in on top of the two.
+  const three = name('plain', [ev('a'), ev('a'), ev('a'), ev('b')])
+  assert.deepEqual(three.slice(1), was)
+  assert.ok(!was.includes(three[0]))
+})
+
+test('when the oldest of two alike events leaves, the newer one keeps its id', () => {
+  const name = events.eventNames()
+  const [newer] = name('plain', [ev('a'), ev('a')])
+  assert.deepEqual(name('plain', [ev('a')]), [newer])
+})
+
+test('opened again with a new event on top, an event without a twin has the id it had', () => {
+  const was = events.eventNames()('plain', [ev('a'), ev('b')])
+  assert.deepEqual(events.eventNames()('plain', [ev('new'), ev('a'), ev('b')]).slice(1), was)
+  // So do two alike ones.
+  const twins = events.eventNames()('plain', [ev('a'), ev('a')])
+  assert.deepEqual(events.eventNames()('plain', [ev('a'), ev('a'), ev('a')]).slice(1), twins)
+})
+
+test('a number is never used twice for alike events, in either list', () => {
+  const name = events.eventNames()
+  const a = ev('a')
+  const all = new Set(name('plain', [a, a]))
+  name('plain', [a])
+  const [third] = name('plain', [a, a])
+  assert.ok(!all.has(third))
+  all.add(third)
+  const high = name('high', [a, a, a])
+  assert.equal(new Set(high).size, 3)
+  assert.ok(!name('plain', [a, a, a]).slice(0, 1).some((id) => all.has(id) || high.includes(id)))
+})
+
+test('the critical or high list gives an event the id it has in the plain list', () => {
+  const name = events.eventNames()
+  const plain = name('plain', [ev('a'), ev('a')])
+  // It also lists older ones the plain list left out.
+  assert.deepEqual(name('high', [ev('a'), ev('a'), ev('a')]).slice(0, 2), plain)
+})
+
+test('two events that differ only in their threat feed or policy are two events', () => {
+  const ids = (a, b) => events.eventNames()('plain', [ev('a', a), ev('a', b)]).map((id) => id.replace(/#\d+$/, ''))
+  for (const key of ['feed_name', 'policy_name']) assert.equal(new Set(ids({ [key]: 'x' }, { [key]: 'y' })).size, 2, key)
+})
+
+test('marking one of two alike events as seen leaves the other, also under a filter', () => {
+  const two = [ev('a'), ev('low', { severity: 'low' }), ev('a')]
+  const ids = ['one', 'two', 'three']
+  assert.deepEqual(eventRows(two, { ids, seen: { one: true }, now: NOW }).map((r) => r.seen), [true, false, false])
+  assert.deepEqual(eventRows(two, { ids, keep: (e) => e.severity === 'high', now: NOW }).map((r) => r.id), ['one', 'three'])
+})
+
+test('two rows that look the same show their device, and no other row does', () => {
+  const rows = eventRows([ev('a', { device: 'd1' }), ev('a', { device: '' }), ev('a', { device: 'd3', severity: 'low' })], { now: NOW })
+  assert.deepEqual(rows.map((r) => r.apart), ['d1', 'Device not reported', null])
+})
+
+test('the policy is the one the event names, or null', () => {
+  assert.deepEqual(eventRows([ev('a', { policy_name: 'Guests' }), ev('b', { policy_name: '' }), ev('c')], { now: NOW }).map((r) => r.policy), ['Guests', null, null])
+})
+
+test('device, network and time are the event\'s own, and missing ones are null', () => {
+  const [a, b] = eventRows([ev('a', { device: 'd1', network: 'n1' }), ev('', { event_time: 'soon', device: '' })], { now: NOW })
+  assert.deepEqual([a.device, a.network], ['d1', 'n1'])
+  assert.deepEqual([b.title, b.device, b.when, b.sort.time], ['No name in this event', null, 'soon', null])
+})
+
+test('sayList', () => assert.equal(sayList(['A', 'B', 'C']), 'A, B and C'))

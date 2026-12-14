@@ -1,5 +1,6 @@
 import { test, expect, type Page } from './fixtures';
 import { installBaselineWorld } from './page-fixtures';
+import { openEvent } from './block-helpers';
 
 // GUI audit round 2, job r2b: the Risk pages (Security, Incidents, Audit,
 // Changes). Each test names the finding it pins. Every page is served from the
@@ -20,15 +21,12 @@ const panel = (page: Page, id: string) => page.locator(`[data-panel-id="${id}"]`
 
 test('R2-C1: Block is offered on a row that was only logged, not on one already blocked', async ({ page }) => {
   await page.goto('/#security');
-  const triage = panel(page, 'security-triage-inbox');
-  const blocked = triage.getByRole('row').filter({ hasText: 'bad.baseline.example' });
-  const logged = triage.getByRole('row').filter({ hasText: 'watch.baseline.example' });
-  await expect(logged).toBeVisible();
-  // The blocked row says so, with nothing to press.
-  await expect(blocked.getByRole('button', { name: 'Block' })).toHaveCount(0);
-  await expect(blocked.getByRole('cell', { name: 'Blocked' }).last()).toBeVisible();
-  // The logged row still offers Block (a medium row shows it on hover).
-  await logged.hover();
+  // The blocked event says so, with nothing to press.
+  const blocked = await openEvent(page, 'bad.baseline.example');
+  await expect(blocked.getByRole('button', { name: /^Block/ })).toHaveCount(0);
+  await expect(blocked.getByText('Blocked', { exact: true })).toBeVisible();
+  // The logged one still offers Block.
+  const logged = await openEvent(page, 'watch.baseline.example');
   await expect(logged.getByRole('button', { name: 'Block' })).toHaveCSS('opacity', '1');
 });
 
@@ -42,8 +40,8 @@ test('R2-C4 C15: Security says its labels in plain words', async ({ page }) => {
   await page.goto('/#security');
   const triage = panel(page, 'security-triage-inbox');
   await expect(triage).toBeVisible();
-  await expect(triage.getByRole('columnheader', { name: 'Seen' })).toBeVisible();
-  await expect(triage.getByRole('cell', { name: 'Logged', exact: true })).toBeVisible();
+  await expect(triage.getByRole('button', { name: 'Mark as seen', exact: true })).toBeVisible();
+  await expect(triage.locator('[data-ev-row] .ev-tag').getByText('Logged', { exact: true })).toBeVisible();
   // The text itself, not as drawn: column headers are capitals by design.
   const text = (await page.locator('main').textContent()) ?? '';
   for (const word of ['ACK', 'BLOCK', 'LOG', 'HIGH', 'MEDIUM', 'Total Events', 'Total Findings', 'Last Seen']) {

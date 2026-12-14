@@ -28,6 +28,7 @@ import { isReverseZone, pickedZone, zoneName, zoneOptions } from '../lib/zoneOpt
 import { readLast, saveLast, stillThere } from '../lib/lastAllocate.js'
 import { tokenFetch } from '../lib/authFetch.js'
 import { useWriteFlow } from '../lib/writeFlow.js'
+import { useHeld } from '../lib/useHold.js'
 import { findRange, findSpace, useNetworkPrefill } from '../lib/prefill.js'
 import { ConfirmStep } from '../components/DeleteCheck.jsx'
 import WritePreview from '../components/WritePreview.jsx'
@@ -564,7 +565,8 @@ function truncNote(data, rows) {
 // A list that starts with the first 200 rows and can load the next 200 on
 // request, so nothing past the first page is out of reach.
 function usePagedList(url) {
-  const api = useApi(url)
+  // The rows of a change on its way stay through a switch of account (useHold.js).
+  const api = useHeld(useApi(url), url)
   const [more, setMore] = useState({ url: null, rows: [], data: null, busy: false, error: null })
   // Rows loaded by "Show more" belong to the list they were loaded for.
   const extra = more.url === url ? more : { rows: [], data: null, busy: false, error: null }
@@ -1016,8 +1018,8 @@ export function ManageRecordsPanel({ start = {}, ro = false }) {
                       <span className="text-note text-dim flex-1 min-w-0 truncate" title={row.comment}>{row.comment}</span>
                       {editable ? (
                         <div className="flex items-center gap-1.5">
-                          <Button disabled={change.sending} onClick={() => (isEditing ? closeEdit() : startEdit(row))} label={isEditing ? 'Cancel' : 'Edit'} />
-                          <Button disabled={change.sending} aria-expanded={isArmed} onClick={() => handleDeleteClick(row)} label="Delete" />
+                          <Button disabled={change.sending || paged.api.kept} onClick={() => (isEditing ? closeEdit() : startEdit(row))} label={isEditing ? 'Cancel' : 'Edit'} />
+                          <Button disabled={change.sending || paged.api.kept} aria-expanded={isArmed} onClick={() => handleDeleteClick(row)} label="Delete" />
                         </div>
                       ) : (
                         <span className="text-note text-dim">read-only type</span>
@@ -1294,7 +1296,7 @@ export function ManageAddressesPanel({ start = {}, ro = false }) {
                       <span className="text-note text-muted w-[80px] shrink-0 truncate" title={row.state}>{row.state}</span>
                       <span className="text-note flex-1 basis-full sm:basis-0 min-w-0 truncate" title={row.name}>{row.name}</span>
                       <span className="text-note text-dim flex-1 min-w-0 truncate" title={row.comment}>{row.comment}</span>
-                      <Button disabled={change.sending} aria-expanded={isArmed} onClick={() => handleRelease(row)} label="Release" />
+                      <Button disabled={change.sending || paged.api.kept} aria-expanded={isArmed} onClick={() => handleRelease(row)} label="Release" />
                     </div>
                     {isArmed && (
                       <div className="flex flex-col mt-2">

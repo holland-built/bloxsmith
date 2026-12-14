@@ -2,6 +2,7 @@ import { pickOption } from './pick-option';
 import type { Page } from '@playwright/test';
 import { test, expect } from './fixtures';
 import { installBaselineWorld } from './page-fixtures';
+import { openEvent } from './block-helpers';
 
 // GUI audit round 2, A1, B5, C3 (HIGH). On a phone a table drew its columns at
 // full width and swiped sideways, so the columns people need (a subnet's
@@ -38,7 +39,9 @@ async function cellOnScreen(page: Page, panelId: string, label: RegExp) {
 test('Security triage: the Block button is on screen and big enough to tap', async ({ page }) => {
   await installBaselineWorld(page);
   await page.goto('/#security');
-  const block = page.locator('[data-panel-id="security-triage-inbox"] tbody button', { hasText: /^Block$/ }).first();
+  const detail = await openEvent(page, 'watch.baseline.example');
+  for (const said of ['Medium', 'baseline-device-b', 'It was not stopped.']) await expect(detail).toContainText(said);
+  const block = detail.locator('button', { hasText: /^Block$/ }).first();
   await expect(block).toBeAttached({ timeout: 20_000 });
   await block.scrollIntoViewIfNeeded();
   const box = await block.boundingBox();
