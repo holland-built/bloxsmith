@@ -449,7 +449,7 @@ for (const width of [1440, 1000, 390]) {
     await open(page);
     await list(page).locator('tbody tr').first().locator('td').nth(1).click();
     await expect(detail(page)).toBeVisible();
-    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
     if (width === 390) return;
     const box = await list(page).locator('table').first().evaluate((t) => { const b = t.parentElement!; return { over: b.scrollWidth - b.clientWidth, tall: b.scrollHeight > b.clientHeight, inside: b.getBoundingClientRect().right <= document.querySelector('[data-panel-id="assets-list"]')!.getBoundingClientRect().right }; });
     expect(box).toEqual({ over: 0, tall: true, inside: true });
@@ -641,7 +641,7 @@ for (const view of ['novice', 'advanced'] as const) {
         const measureAt = async (name: string, width: number) => {
           await resizeTo(page, width, width === 390 ? 844 : 900);
           if (SHOTS) { mkdirSync(SHOTS, { recursive: true }); await page.screenshot({ path: `${SHOTS}/${name}-${width}-${theme}-${view}.png`, fullPage: true }); }
-          expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+          expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
           const bad = await page.locator('main').evaluate((root) => {
             const c = document.createElement('canvas').getContext('2d', { willReadFrequently: true })!;
             const rgb = (v: string) => { c.clearRect(0, 0, 1, 1); c.fillStyle = v; c.fillRect(0, 0, 1, 1); return [...c.getImageData(0, 0, 1, 1).data]; };

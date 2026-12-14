@@ -101,7 +101,7 @@ for (const [w, h] of [[1440, 900], [390, 844]]) {
   test(`the line fits at ${w}px`, async ({ page }) => {
     await page.setViewportSize({ width: w, height: h });
     await open(page, NEWEST);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
     expect(await line(page, 2).evaluate((e) => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(1);
   });
 }
@@ -129,7 +129,7 @@ for (const w of [390, 320]) {
         const box = await line(page, 2).evaluate((el) => ({ width: (el as HTMLElement).offsetWidth, height: (el as HTMLElement).offsetHeight }));
         expect(box.height).toBeGreaterThanOrEqual(44);
         expect(box.width).toBeGreaterThanOrEqual(44);
-        expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
         if (!open) await line(page, 2).tap();
       }
     });
