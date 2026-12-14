@@ -196,6 +196,24 @@ test('a second press while restoring sends one apply', async ({ page }) => {
   await expect(card(page).getByRole('status')).toContainText(`Brought back ${NAME} with a new ID.`);
 });
 
+test('Escape in the instant the result appears still returns the focus', async ({ page }) => {
+  const { release } = await setup(page, { delay: true });
+  await restore(page).click();
+  await card(page).getByRole('button', { name: 'Restore it', exact: true }).click();
+  // Pressed by the page itself, as soon as the result is in it.
+  await card(page).evaluate((box: HTMLElement) => {
+    box.focus();
+    new MutationObserver((_, seen) => {
+      if (!box.textContent!.includes('Brought back')) return;
+      seen.disconnect();
+      box.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    }).observe(box, { childList: true, subtree: true });
+  });
+  release();
+  await expect(card(page)).toHaveCount(0);
+  await expect(restore(page)).toBeFocused();
+});
+
 for (const fail of [undefined, 'That name is already in use.']) {
   test(`Cancel and Escape wait for the restore ${fail ? 'failure' : 'success'} result`, async ({ page }) => {
     const { release } = await setup(page, { delay: true, fail });
