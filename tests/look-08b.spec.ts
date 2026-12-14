@@ -53,6 +53,8 @@ test('4, 9: Compare sends one read per press and lists every difference with its
   await expect(answer(page)).toContainText("site-a, compared with the template's own IP space");
   await expect(answer(page)).toContainText('9 differences');
   await expect(answer(page).locator('[data-drift-count]')).toHaveText(['7 missing, 1 extra', '1 changed']);
+  // Compare again stays in sight above a long list.
+  await expect(answer(page).getByRole('button', { name: 'Compare again' })).toBeInViewport();
   await answer(page).getByRole('button', { name: '+2 more' }).click();
   for (const d of MIXED.drifts) await expect(answer(page).getByText(d.message, { exact: true })).toBeVisible();
   await back(page).click();

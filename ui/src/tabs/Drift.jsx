@@ -238,7 +238,11 @@ export default function Drift() {
 
   const answer = (
     <div data-drift-result="">
-      <p className="mb-4">{template}, compared with {ipSpace ? <>the IP space <strong>{ipSpace}</strong></> : "the template's own IP space"}.</p>
+      {/* First, so a long list of differences never hides it. */}
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <p>{template}, compared with {ipSpace ? <>the IP space <strong>{ipSpace}</strong></> : "the template's own IP space"}.</p>
+        <Button disabled={checking} onClick={check} label="Compare again" />
+      </div>
       {err ? (
         <div role="alert" className="text-copy" style={{ color: COLORS.crit }}>{err}</div>
       ) : checking ? (
@@ -246,7 +250,6 @@ export default function Drift() {
       ) : (
         <div role="status">{findings}</div>
       )}
-      <div className="mt-5"><Button disabled={checking} onClick={check} label="Compare again" /></div>
     </div>
   )
 

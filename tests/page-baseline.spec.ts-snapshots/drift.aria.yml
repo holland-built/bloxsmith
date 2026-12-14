@@ -6,22 +6,31 @@
   - definition: Use it when a site should match a known setup.
   - term: What it can change
   - definition: Read only It lists differences and does not fix them.
-  - region "Compare":
-    - heading "Compare" [level=2]
-    - group "Template":
+  - region "Compare a site":
+    - paragraph: Compare a site
+    - list "Steps":
+      - listitem:
+        - button "1. What to compare, current step" [disabled]
+      - listitem:
+        - button "2. Differences" [disabled]
+    - 'region "Step 1: What to compare"':
       - text: ""
-      - status
-      - combobox "Template":
-        - option "Pick a template" [selected]
-        - option "baseline-site — baseline-region/test"
-    - group "IP space (optional)":
-      - text: ""
-      - status
-      - combobox "IP space (optional)":
-        - option "The template's own IP space" [selected]
-        - option "Baseline Space"
+      - strong: 1 of 2
+      - heading "What to compare" [level=2]
+      - paragraph: Nothing in Infoblox changes.
+      - group "Template":
+        - text: ""
+        - status
+        - combobox "Template":
+          - option "Pick a template" [selected]
+          - option "baseline-site — baseline-region/test"
+      - group "IP space (optional)":
+        - text: ""
+        - status
+        - combobox "IP space (optional)":
+          - option "The template's own IP space" [selected]
+          - option "Baseline Space"
+      - paragraph: Pick a template and press Compare. The differences are listed next.
+    - paragraph: To compare, pick a template.
+    - button "Back" [disabled]
     - button "Compare" [disabled]
-    - text: To compare, pick a template.
-  - region "Result":
-    - heading "Result" [level=2]
-    - paragraph: Pick a template and press Compare. The differences are listed here.
