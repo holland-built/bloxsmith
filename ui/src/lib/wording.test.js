@@ -208,12 +208,13 @@ const KEPT = [
   ['tabs/Lab.jsx', /^ (?:network and subnet|subnets)$/, "the cloud's own name for its parts"],
   ['lib/askJobs.js', /^Give voip-desk-7 an address in my demo subnet$/, 'a question, worded as people ask it'],
   ['lib/inboxRows.js', /^Which subnets are nearly full\?$/, 'a question, worded as people ask it'],
+  ['tabs/overview/model.js', /^Which subnets are nearly full\?$/, 'a question, worded as people ask it'],
   ['tabs/Ai.jsx', /^Which subnets are over 80% full\?$/, 'a question, worded as people ask it'],
   ['lib/layout.js', /^unknown payload key/, 'an error for a developer'],
   ['lib/data.js', /thinner payload/, 'an error for a developer'],
 ]
-// Being changed in another branch on the day of the pass.
-const NOT_YET = /^(?:tabs\/(?:Daily|Incidents|ChartBuilder|Drift)\.jsx|tabs\/daily\/.*|tabs\/overview\/(?:model|board)\.js|tabs\/visibility\/.*|components\/(?:WizardAccess|SetupChecklist)\.jsx|lib\/savedCharts\.js)$/
+// Coverage gaps keeps Infoblox's own report words.
+const NOT_YET = /^tabs\/visibility\/.*$/
 const SHOWN_ATTRS = /^(?:title|label|tip|alt|aria-.+|placeholder|emptyText|panelName|unit|hint|what)$/
 const HIDDEN_ATTRS = /^(?:className|id|key|href|type|data-.+)$/
 
@@ -279,7 +280,6 @@ test('the in-app help and the server messages do not bring back an old word', ()
   const root = new URL('../../../', import.meta.url)
   const help = readFileSync(new URL('docs/TABS.md', root), 'utf8').split('\n')
     .filter((l) => oldWord(l) && !/older names such as/.test(l)) // the names that still open a page
-    .filter((l) => !/Open these assets in Infoblox/.test(l)) // the button in tabs/ChartBuilder.jsx
   assert.deepEqual(help, [])
   const KEEP = /^assets: upstream read failed|^Subnet use$|Read only \(MCP Server User group\)|define network\.subnets with/ // Infoblox's own role name, a field in a site file, a panel of Coverage gaps, and an error only the code reads
   // Coverage gaps keeps Infoblox's own words; the ai_ files write the figures given to the AI.

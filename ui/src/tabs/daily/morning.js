@@ -48,7 +48,7 @@ export const morningProblems = (board, nowS) => found(board, nowS).map((r) => ({
 const SOURCE_WORDS = {
   failed: (s) => (isRefused(s) ? `${s.title}: this account is not allowed to read it.` : `${s.title} could not be read.`),
   stale: (s) => `${s.title}: the last check failed, so this is an earlier copy.`,
-  partial: (s) => `${s.title} was read only in part.`,
+  partial: (s) => `${s.title} was only partly read.`,
 }
 
 /**

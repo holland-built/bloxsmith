@@ -191,4 +191,4 @@
   .ov-charts [data-panel-id="overview-key-numbers"][data-panel-id][class] { grid-column: span 2 / span 2 }
 }
 /* A finger gets the whole 44px: min-height does nothing on a link in the line. */
-@media (pointer: coarse) { [data-unsure-hosts] a { display: inline-flex; align-items: center } }
+@media (pointer: coarse) { :is([data-unsure-hosts], [data-dns-line]) a { display: inline-flex; align-items: center } }

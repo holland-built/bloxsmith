@@ -419,7 +419,7 @@ Start from a question fills the choices for a ready-made chart. Only show narrow
 
 Add to a page saves the chart on Overview, DNS, Security events, Networks and DHCP or Servers and services. Only its choices are saved, so it reads from the active Infoblox account whenever that page opens. Every account sees the same saved charts.
 
-Open these assets in Infoblox opens the Infoblox Portal with the chart's filter. Check the account there and press Apply. Some fields cannot be carried across, and those bars have no link.
+Open these devices in Infoblox opens the Infoblox Portal with the chart's filter. Check the account there and press Apply. Some fields cannot be carried across, and those bars have no link.
 
 ## Ask AI
 

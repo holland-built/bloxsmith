@@ -27,7 +27,7 @@
 .br a.br-btn { color: var(--color-on-accent); background: var(--color-accent) }
 .br a.br-morning { gap: 8px; color: var(--color-txt); background: var(--color-card); border-color: var(--color-card-border) }
 .br a.br-morning svg { flex: none }
-.br .item-actions a:not(.br-btn), .br [data-unsure-hosts] a { color: var(--color-link); text-decoration: underline; text-underline-offset: 3px }
+.br .item-actions a:not(.br-btn), .br :is([data-unsure-hosts], [data-dns-line]) a { color: var(--color-link); text-decoration: underline; text-underline-offset: 3px }
 .br a.br-btn:active, .br a.br-morning:active { scale: .96 }
 @media (hover: hover) {
   .br a.br-btn:hover, .br a.br-morning:hover { border-color: var(--color-border-hover); text-decoration: none }

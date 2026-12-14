@@ -222,7 +222,7 @@ function fullProblem(b) {
   // Infoblox counts 89.6% as under 90, while the page rounds it to 90%.
   const n = b.n > 0 ? b.n : b.nearlyFull
   const title = `${n.toLocaleString()} ${n === 1 ? 'network is' : 'networks are'} ${b.n > 0 ? '90% full or more' : 'nearly full'}`
-  return { key: 'subnet-full', sev: PROBLEM_SEV.subnetsFull, title, sub: '', href: b.href, ask: 'Which networks are nearly full?', seen: null, health: true }
+  return { key: 'subnet-full', sev: PROBLEM_SEV.subnetsFull, title, sub: '', href: b.href, ask: 'Which subnets are nearly full?', seen: null, health: true }
 }
 
 // At or above this share of lookups failing outright (SERVFAIL) the DNS row

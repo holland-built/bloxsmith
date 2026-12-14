@@ -198,7 +198,7 @@ export default function Drift() {
                 return (
                   <div key={cat}>
                     <h3 className="text-copy font-semibold mb-1.5">
-                      <span>{cat.charAt(0).toUpperCase() + cat.slice(1)}</span>{' '}
+                      <span>{cat === 'subnets' ? 'Networks' : cat.charAt(0).toUpperCase() + cat.slice(1)}</span>{' '}
                       <span className="font-normal text-muted" data-drift-count="">{groupCount(items)}</span>
                     </h3>
                     <div className="flex flex-col gap-1.5">
