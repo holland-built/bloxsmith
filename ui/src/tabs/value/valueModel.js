@@ -3,7 +3,7 @@
 // the APIs said: a number that could not be read stays a word, never a 0.
 import { valueSecurity } from '../../lib/valueSecurity.js'
 import { platformRows } from '../../lib/valuePlatform.js'
-import { addAssetWork, countWork, MINUTES_PER_JOB } from '../../lib/valueWork.js'
+import { addAssetWork, countWork, savedSum } from '../../lib/valueWork.js'
 
 export const NO_EARLIER = 'No prior 30-day period available for comparison'
 // PortunusAggThreat_ch action Block: threat feeds and policy or content rules together.
@@ -71,6 +71,24 @@ export function nothingToPrint(m) {
   return !figures.some((s) => s?.state === 'ok' || s?.state === 'none')
 }
 
+/** The figures whose read failed, by name: what a report has to say it lacks. */
+export function notRead(m) {
+  const figures = [m.blocked, m.zero_day, m.sus_to_mal, m.queries, m.cache_hit, m.roaming, m.uptime, m.dhcp_assigned]
+  return [
+    ...figures.filter((s) => s?.state === 'error').map((s) => s.label),
+    ...(m.daily?.state === 'error' ? ['Lookups blocked each day'] : []),
+    // With no period there is nothing to count the jobs in.
+    ...(m.work?.state === 'error' || m.workCount?.noPeriod ? [m.work.label] : []),
+    ...(m.workCount?.assetNote ? ['Some asset changes'] : []),
+  ]
+}
+
+/** When the oldest of these reads arrived. A reply that says its own read failed brought nothing back. */
+export function readingsFrom(feeds) {
+  const times = feeds.filter((f) => f.data && f.data.status !== 'error').map((f) => f.readAtRef?.current).filter(Boolean)
+  return times.length ? new Date(Math.min(...times.map(Number))) : null
+}
+
 const PLATFORM_KEYS = { queries: 1, cache_hit: 1, roaming: 1, uptime: 1, dhcp_assigned: 1 }
 
 function workStat(runs, w) {
@@ -78,10 +96,13 @@ function workStat(runs, w) {
   if (runs?.loading && !runs?.data) return { ...base, state: 'loading', text: 'Loading…', note: null }
   if (!w) return { ...base, state: 'error', text: 'Not checked', note: "Bloxsmith's job history could not be read." }
   if (w.noPeriod) return { ...base, state: 'unavailable', text: 'Not available', note: 'Job figures are not available for this report.' }
-  const left = w.older > 0 ? `Excludes ${w.older.toLocaleString('en-US')} older ${w.older === 1 ? 'job' : 'jobs'} with no account on record.` : null
+  const left = [
+    w.older > 0 ? `Excludes ${w.older.toLocaleString('en-US')} older ${w.older === 1 ? 'job' : 'jobs'} with no account on record.` : null,
+    w.other > 0 ? `Excludes ${w.other.toLocaleString('en-US')} ${w.other === 1 ? 'job' : 'jobs'} completed on another account.` : null,
+  ].filter(Boolean).join(' ')
   if (w.jobs === 0) return { ...base, state: 'none', text: 'No jobs recorded', note: ['No Bloxsmith jobs are recorded for this account in this period.', w.assetNote, left].filter(Boolean).join(' ') }
   const items = [`${w.objects.toLocaleString('en-US')} ${w.objects === 1 ? 'object' : 'objects'} created`, ...w.byAssetAction.map(([label, , n]) => `${label.toLowerCase()}: ${n.toLocaleString('en-US')}`)].join('; ')
-  const hours = `an estimated ${w.hours.toLocaleString('en-US')} ${w.hours === 1 ? 'hour' : 'hours'} saved at ${MINUTES_PER_JOB} minutes per job`
+  const hours = `an estimated ${w.hours.toLocaleString('en-US')} ${w.hours === 1 ? 'hour' : 'hours'} saved (${savedSum(w.jobs)})`
   return { ...base, state: 'ok', text: w.jobs.toLocaleString('en-US'), note: [`${items}, ${hours}.`, w.assetNote, left].filter(Boolean).join(' ') }
 }
 

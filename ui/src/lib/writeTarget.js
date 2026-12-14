@@ -1,11 +1,50 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { noteTenant, reloadFeed } from './api.js'
 import { authFetch } from './authFetch.js'
 import { getRef, setRef, setRefTenant, subscribeRef, validRef } from './changeRef.js'
 
-// Reads now, again when Settings or Provision changes the permission, and from
-// nothing when the account itself changes.
+// What this browser tab and the others tell each other: the account a tab found,
+// and that a permission was changed. One channel for the whole tab, because a
+// channel hears every other one, so two in one tab would answer each other.
+// What another tab says arrives here as `bx:other-tab`.
+let found = null // the account this tab last read
+let told = null // one another tab named, which needs no telling back
+let reads = 0 // useWriteTarget's reads are numbered over the whole tab,
+let heard = 0 // so one component's late answer never undoes another's newer one
+let channel = null
+if (typeof window !== 'undefined' && typeof BroadcastChannel !== 'undefined') {
+  channel = new BroadcastChannel('bloxsmith.write-target')
+  channel.onmessage = ({ data }) => {
+    if (!data?.changed && (!data?.account || data.account === found)) return
+    told = data.account ?? null
+    window.dispatchEvent(new Event('bx:other-tab'))
+  }
+  window.addEventListener('bx:write-target', () => channel.postMessage({ changed: true }))
+}
+
+// Every answer of useWriteTarget passes here; the first one to name another
+// account tells the other tabs and moves every page's reads to it.
+function accountRead(account, order) {
+  if (order < heard) return
+  heard = order
+  window.dispatchEvent(new Event('bx:account-read'))
+  if (account === found) return
+  const was = found
+  found = account
+  if (account !== told) channel?.postMessage({ account })
+  told = null
+  if (!was) return
+  // Switched under the same saved account, the header's own read follows; a
+  // different saved account moves every feed, that one too.
+  const tenant = account.split('/')[0]
+  if (isAccount(was, tenant)) reloadFeed('/api/vault/status')
+  else noteTenant(tenant)
+}
+
+// Reads now, again when Settings, Provision or another browser tab changes the
+// permission, and from nothing when the account itself changes.
 function follow(load, moved) {
-  const on = [['bx:write-target', load], ['bx:tenant-changed', moved]]
+  const on = [['bx:write-target', load], ['bx:other-tab', load], ['bx:tenant-changed', moved]]
   load()
   on.forEach((e) => window.addEventListener(...e))
   return () => on.forEach((e) => window.removeEventListener(...e))
@@ -29,8 +68,9 @@ export function useReadOnly() {
       const mine = ++seq
       const r = await authFetch('/api/vault/write-target', { cache: 'no-store' })
       const d = r.ok ? r.data : null
-      if (live && mine === seq) setState({ readOnly: !!(d && d.known && d.writable === false), name: d?.label || d?.tenant || 'This tenant',
-        id: d?.tenant, writable: !!(d?.known && d.writable), read: d ? 'known' : 'failed', reload: load })
+      // A failed read never switches changes back on.
+      if (live && mine === seq) setState((was) => ({ readOnly: d ? !!(d.known && d.writable === false) : was.readOnly, name: d?.label || d?.tenant || 'This tenant',
+        id: d?.tenant, writable: !!(d?.known && d.writable), read: d ? 'known' : 'failed', reload: load }))
     }
     // Another browser tab moved to another account: what was read is about the
     // old one, so it goes before the new answer is even asked for.
@@ -66,6 +106,9 @@ export function useChangeRef() {
   return { on, ref, change: setRef, valid: validRef(ref) }
 }
 
+// The write target's id is "<account>/<switched account or ->"; the event names the first part.
+export const isAccount = (target, tenant) => !!tenant && !!target && target.split('/')[0] === tenant
+
 // Which tenant a change would land in, and whether it may be changed.
 //
 // NOT useApi, deliberately. This is a permission verdict that sits beside a
@@ -80,18 +123,32 @@ export function useChangeRef() {
 //   - when Settings or Provision has just granted or revoked, `bx:write-target`
 //     hides the verdict until the re-read lands, so the old one is not shown
 //     for even the moment the new one is in flight.
+//
+// A third, for a change made in another browser tab: this one asks again at once
+// instead of at its next 30-second read. The message only says something may
+// have changed, so what is on screen stays until an answer differs. That answer,
+// a failed read or no answer in time replaces the verdict there and then.
+const OTHER_TAB_MS = 8000
 export function useWriteTarget() {
   const [state, setState] = useState({ checking: true, data: null, error: false })
   const asked = useRef(0)
-  const read = useCallback((hide) => {
+  const account = useRef(null)
+  const read = useCallback((hide, waitMs) => {
     const mine = ++asked.current
+    const order = ++reads
     if (hide) setState({ checking: true, data: null, error: false })
-    fetch('/api/vault/write-target', { cache: 'no-store' })
+    fetch('/api/vault/write-target', { cache: 'no-store', signal: waitMs ? AbortSignal.timeout(waitMs) : undefined })
       .then((r) => {
         if (!r.ok) throw new Error(`HTTP ${r.status}`)
         return r.json()
       })
-      .then((data) => { if (mine === asked.current) setState({ checking: false, data, error: false }) })
+      .then((data) => {
+        if (mine !== asked.current) return
+        setState({ checking: false, data, error: false })
+        if (!data?.known || !data.tenant) return
+        account.current = data.tenant
+        accountRead(data.tenant, order)
+      })
       .catch(() => { if (mine === asked.current) setState({ checking: false, data: null, error: true }) })
   }, [])
   useEffect(() => {
@@ -102,11 +159,17 @@ export function useWriteTarget() {
     const back = () => { if (!document.hidden) read(false) }
     document.addEventListener('visibilitychange', back)
     const on = () => read(true)
+    const elsewhere = () => read(false, OTHER_TAB_MS)
+    const moved = (e) => { if (!isAccount(account.current, e.tenant)) read(true) }
     window.addEventListener('bx:write-target', on)
+    window.addEventListener('bx:other-tab', elsewhere)
+    window.addEventListener('bx:tenant-changed', moved)
     return () => {
       clearInterval(id)
       document.removeEventListener('visibilitychange', back)
       window.removeEventListener('bx:write-target', on)
+      window.removeEventListener('bx:other-tab', elsewhere)
+      window.removeEventListener('bx:tenant-changed', moved)
     }
   }, [read])
   return state

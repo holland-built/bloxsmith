@@ -1558,6 +1558,33 @@ test('after a tenant change, an answer from the old tenant is dropped and feeds 
   hook.unmount()
 })
 
+test('a page drawn afresh for the new account shares the read that change asked for', async (t) => {
+  const calls = heldFetch(t)
+  noteTenant('tenant-a')
+  const header = mountHook(() => useApi('/api/feed', { poll: 30_000 }))
+  const page = mountHook(() => useApi('/api/feed'))
+  await settle()
+  calls.forEach((c) => c.answer({ tenant: 'a' }))
+  await settle()
+  const before = feedCalls(calls, '/api/feed').length
+
+  const done = noteTenant('tenant-b')
+  page.unmount()
+  const next = mountHook(() => useApi('/api/feed'))
+  await settle()
+  t.mock.timers.tick(500)
+  await settle()
+  const asked = feedCalls(calls, '/api/feed').slice(before)
+  assert.equal(asked.length, 1)
+  asked[0].answer({ tenant: 'b' })
+  await settle()
+  await done
+  assert.deepEqual(header.current.data, { tenant: 'b' })
+  assert.deepEqual(next.current.data, { tenant: 'b' })
+  header.unmount()
+  next.unmount()
+})
+
 test('a tenant change during Refresh now cancels the old run', async (t) => {
   const calls = heldFetch(t)
   noteTenant('tenant-a')
