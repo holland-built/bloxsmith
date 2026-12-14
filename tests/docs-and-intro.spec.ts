@@ -33,14 +33,21 @@ for (const [route, name] of PAGES) {
     const about = page.locator('main [data-about-page]');
     await expect(about).toHaveCount(1);
     await expect(about).toHaveAttribute('data-about-page', name);
-    await expect(about.locator('dt')).toHaveText(['What it is for', 'When to use it', 'What it can change']);
-    await expect(about.locator('dd').nth(0)).toHaveText(lead[0]);
-    await expect(about.locator('dd').nth(1)).toHaveText(lead[1]);
     const changes = lead[2].startsWith('Changes your Infoblox.');
-    const marker = changes ? 'Changes your Infoblox' : 'Read only';
-    await expect(about.locator('dd').nth(2)).toContainText(marker);
-    await expect(about.locator('dd svg')).toHaveCount(1);
-    await expect(about.locator('dd svg')).toHaveAttribute('aria-hidden', 'true');
+    // What it is for and whether it can change anything are always in view.
+    await expect(about.locator('.about-what')).toHaveText(lead[0]);
+    await expect(about.locator('.about-mark')).toHaveText(changes ? 'Changes your Infoblox' : 'Read only');
+    for (const part of ['.about-what', '.about-mark']) await expect(about.locator(part)).toBeVisible();
+    await expect(about.locator('svg')).toHaveCount(1);
+    await expect(about.locator('svg')).toHaveAttribute('aria-hidden', 'true');
+    // The rest is one press away, with the same words as Help.
+    await expect(about.locator('dl')).toBeHidden();
+    await about.getByText('About this page', { exact: true }).click();
+    await expect(about.locator('dt')).toHaveText(['When to use it', 'What it can change']);
+    await expect(about.locator('dd')).toHaveText([lead[1], lead[2]]);
+    await expect(about.locator('dl')).toBeVisible();
+    await about.getByText('About this page', { exact: true }).click();
+    await expect(about.locator('dl')).toBeHidden();
     // The block is introductory content, before any arrangeable panels. On
     // Overview what needs action leads, then the details and the charts (new
     // look, step 15a), so there it closes the page, after the last panel.
@@ -71,7 +78,7 @@ for (const [id, name] of [['security', 'Security events'], ['incidents', 'Incide
     await page.goto(`/#${id}`);
     const investigate = page.locator('[data-job-rail]').getByRole('group', { name: 'Investigate', exact: true });
     await expect(investigate.getByRole('link', { name, exact: true })).toHaveAttribute('aria-current', 'page');
-    await expect(page.locator(`[data-about-page="${name}"] dd`).nth(2)).toContainText('Changes your Infoblox');
+    await expect(page.locator(`[data-about-page="${name}"] .about-mark`)).toHaveText('Changes your Infoblox');
   });
 }
 

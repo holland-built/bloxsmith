@@ -1,33 +1,33 @@
 import pages from '../../../docs/TABS.md?about'
 import { pageAbout } from '../lib/pageAbout.js'
 import { PageTitle } from './kit.jsx'
+import './AboutPage.css'
 
+// What the page is for and whether it can change anything, on one line under the
+// title. When to use it and what exactly it can change are one press away.
 export default function AboutPage({ page, title = false }) {
   const lines = pageAbout(pages, page)
   if (!lines) return null
+  const [what, ...rest] = lines
   const changes = lines[2].text.startsWith('Changes your Infoblox.')
-  const marker = changes ? 'Changes your Infoblox' : 'Read only'
   return (
     <>
       {title && <PageTitle>{page}</PageTitle>}
-      <dl data-about-page={page} className="mt-3.5 mb-4 rounded-surface border border-card-border bg-card px-3.5 py-1.5 text-copy">
-        {lines.map(({ label, text }, i) => (
-          <div key={label} className="grid grid-cols-1 sm:grid-cols-[9.5em_minmax(0,1fr)] gap-x-4 gap-y-1 py-2 border-b border-card-border last:border-b-0">
-            <dt className="text-muted">{label}</dt>
-            <dd className="m-0 min-w-0">
-              {i === 2 ? <>
-                <span className={`inline-flex items-center whitespace-nowrap gap-1.5 rounded-mark px-2 py-0.5 mr-2 text-copy ${changes ? 'border-[1.5px] border-txt font-semibold' : 'border border-field-border'}`}>
-                  <svg aria-hidden="true" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
-                    {changes ? <path d="M8 2 14 13H2zM8 6v3M8 11h.01" /> : <><rect x="3" y="7" width="10" height="7" rx="1" /><path d="M5 7V5a3 3 0 0 1 6 0v2" /></>}
-                  </svg>
-                  {marker}
-                </span>
-                {text.slice(marker.length + 1).trim()}
-              </> : text}
-            </dd>
-          </div>
-        ))}
-      </dl>
+      <details data-about-page={page} className="about-page">
+        <summary>
+          <span className="about-what">{what.text}</span>
+          <span className="about-mark" data-changes={changes ? '' : undefined}>
+            <svg aria-hidden="true" viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+              {changes ? <path d="M8 2 14 13H2zM8 6v3M8 11h.01" /> : <><rect x="3" y="7" width="10" height="7" rx="1" /><path d="M5 7V5a3 3 0 0 1 6 0v2" /></>}
+            </svg>
+            {changes ? 'Changes your Infoblox' : 'Read only'}
+          </span>
+          <span className="about-more">About this page</span>
+        </summary>
+        <dl>
+          {rest.map(({ label, text }) => <div key={label}><dt>{label}</dt><dd>{text}</dd></div>)}
+        </dl>
+      </details>
     </>
   )
 }
