@@ -2,6 +2,8 @@ import AboutPage from '../components/AboutPage.jsx'
 import { useEffect, useRef, useState } from 'react'
 import { isNoPermission, noPermissionText, useApi } from '../lib/api.js'
 import { authFetch } from '../lib/authFetch.js'
+import { useHold } from '../lib/useHold.js'
+import { dropWaiting, whenFree } from '../lib/wizardState.js'
 import { writeFailureText } from '../lib/writeFailure.js'
 import { reportCsv, reportSummary, ruleText, stateText, tileText, rowNames, selectedNames, undoResult } from '../lib/protectedNames.js'
 import ProtectedNamesComparison from './ProtectedNamesComparison.jsx'
@@ -69,8 +71,9 @@ export function ProtectedNamesDemo() {
   const [account, setAccount] = useState(0)
   useEffect(() => {
     const reset = () => setAccount((n) => n + 1)
-    window.addEventListener('bx:tenant-changed', reset)
-    return () => window.removeEventListener('bx:tenant-changed', reset)
+    const moved = () => whenFree(reset)
+    window.addEventListener('bx:tenant-changed', moved)
+    return () => { window.removeEventListener('bx:tenant-changed', moved); dropWaiting(reset) }
   }, [])
   return <div className="pn-page"><div className="pn-screen">
     <header className="pn-head pn-row"><div><h1>Practise with a risky name</h1></div></header>
@@ -88,6 +91,8 @@ function ProtectedNamesDemoContent() {
   const [undo, setUndo] = useState(null)
   const [result, setResult] = useState(null)
   const [busy, setBusy] = useState('')
+  const [sending, setSending] = useState(false)
+  useHold(sending)
   const [reading, setReading] = useState(null)
   const busyRef = useRef(false)
   const alive = useRef(true)
@@ -121,11 +126,13 @@ function ProtectedNamesDemoContent() {
     if (busyRef.current) return null
     busyRef.current = true
     setBusy(path)
+    setSending(writes)
     setResult(null)
     const response = await authFetch(`/api/protected-names/${path}?demo=1`, { method: 'POST', body: JSON.stringify({ ...body, demo: true }) })
     busyRef.current = false
     if (!alive.current) return null
     setBusy('')
+    setSending(false)
     const data = response.data
     if (!response.ok || data?.ok !== true) {
       setResult({ outcome: data?.outcome, error: writes

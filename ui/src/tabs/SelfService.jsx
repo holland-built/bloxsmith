@@ -28,6 +28,7 @@ import { isReverseZone, pickedZone, zoneName, zoneOptions } from '../lib/zoneOpt
 import { readLast, saveLast, stillThere } from '../lib/lastAllocate.js'
 import { tokenFetch } from '../lib/authFetch.js'
 import { useWriteFlow } from '../lib/writeFlow.js'
+import { useHeld, useHold } from '../lib/useHold.js'
 import { findRange, findSpace, useNetworkPrefill } from '../lib/prefill.js'
 import { ConfirmStep } from '../components/DeleteCheck.jsx'
 import WritePreview from '../components/WritePreview.jsx'
@@ -561,7 +562,8 @@ function truncNote(data, rows) {
 // A list that starts with the first 200 rows and can load the next 200 on
 // request, so nothing past the first page is out of reach.
 function usePagedList(url) {
-  const api = useApi(url)
+  // The rows of a change on its way stay through a switch of account (useHold.js).
+  const api = useHeld(useApi(url), url)
   const [more, setMore] = useState({ url: null, rows: [], data: null, busy: false, error: null })
   // Rows loaded by "Show more" belong to the list they were loaded for.
   const extra = more.url === url ? more : { rows: [], data: null, busy: false, error: null }
@@ -650,6 +652,8 @@ export function ManageRecordsPanel({ start = {}, ro = false }) {
   const [ttl, setTtl] = useState('')
   const [comment, setComment] = useState('')
   const [held, setHeld] = useState(null) // snapshot taken at Preview time
+  const [sending, setSending] = useState(false) // an update or a delete is on its way
+  useHold(sending)
   const previewedOn = useRef() // the account that Preview was made for; the server refuses Update on any other
   const [status, setStatus] = useState('idle')
   const [stale, setStale] = useState(false)
@@ -732,7 +736,7 @@ export function ManageRecordsPanel({ start = {}, ro = false }) {
     if (!held) return
     const editing = records.find((r) => r.id === editingId)
     if (!editing) return
-    setStatus('busy'); setError(null)
+    setStatus('busy'); setError(null); setSending(true)
     fetch(rereadUrl(editing), { cache: 'no-store' })
       .then(async (r) => {
         if (!r.ok) throw new Error(failureText(r.status, 're-check the record'))
@@ -783,6 +787,7 @@ export function ManageRecordsPanel({ start = {}, ro = false }) {
         setError('could not verify the record before applying — try again')
         setStatus('idle'); setPreview(null); setStale(false); setHeld(null)
       })
+      .finally(() => setSending(false))
   }
 
   // Delete opens a confirm box after re-reading the row, so the box shows the
@@ -837,6 +842,7 @@ export function ManageRecordsPanel({ start = {}, ro = false }) {
   function confirmDeleteRow(row) {
     closeConfirm()
     setDeleteError(null)
+    setSending(true)
     confirmDelete('dns_record', row.id, confirmRef.current)
       .then(({ ok: rOk, status, data }) => {
         const r = { ok: rOk, status }
@@ -850,6 +856,7 @@ export function ManageRecordsPanel({ start = {}, ro = false }) {
         recordsApi.refetch()
       })
       .catch(() => setDeleteError(WRITE_UNKNOWN))
+      .finally(() => setSending(false))
   }
 
   const note = truncNote(paged.extra.data ?? recordsApi.data, records)
@@ -919,8 +926,8 @@ export function ManageRecordsPanel({ start = {}, ro = false }) {
                       <span className="text-note text-dim flex-1 min-w-0 truncate" title={row.comment}>{row.comment}</span>
                       {editable ? (
                         <div className="flex items-center gap-1.5">
-                          <Button onClick={() => (isEditing ? setEditingId(null) : startEdit(row))} label={isEditing ? 'Cancel' : 'Edit'} />
-                          <Button aria-expanded={isArmed} onClick={() => handleDeleteClick(row)} label="Delete" />
+                          <Button disabled={paged.api.kept} onClick={() => (isEditing ? setEditingId(null) : startEdit(row))} label={isEditing ? 'Cancel' : 'Edit'} />
+                          <Button disabled={paged.api.kept} aria-expanded={isArmed} onClick={() => handleDeleteClick(row)} label="Delete" />
                         </div>
                       ) : (
                         <span className="text-note text-dim">read-only type</span>
@@ -1012,6 +1019,8 @@ export function ManageAddressesPanel({ start = {}, ro = false }) {
   const [armedId, setArmedId] = useState(null)
   const [armLabel, setArmLabel] = useState('')
   const [releaseError, setReleaseError] = useState(null)
+  const [sending, setSending] = useState(false) // a release is on its way
+  useHold(sending)
   const confirmRef = useRef(null)
   // Each check gets a number. Cancel, a new check or a new list retires the
   // running one, so its late answer cannot open a confirm box.
@@ -1056,6 +1065,7 @@ export function ManageAddressesPanel({ start = {}, ro = false }) {
   function confirmRelease(row) {
     closeConfirm()
     setReleaseError(null)
+    setSending(true)
     confirmDelete('address', row.id, confirmRef.current)
       .then(({ ok: rOk, status, data }) => {
         const r = { ok: rOk, status }
@@ -1068,6 +1078,7 @@ export function ManageAddressesPanel({ start = {}, ro = false }) {
         addressesApi.refetch()
       })
       .catch(() => setReleaseError(WRITE_UNKNOWN))
+      .finally(() => setSending(false))
   }
 
   const note = truncNote(paged.extra.data ?? addressesApi.data, addresses)
@@ -1132,7 +1143,7 @@ export function ManageAddressesPanel({ start = {}, ro = false }) {
                       <span className="text-note text-muted w-[80px] shrink-0 truncate" title={row.state}>{row.state}</span>
                       <span className="text-note flex-1 basis-full sm:basis-0 min-w-0 truncate" title={row.name}>{row.name}</span>
                       <span className="text-note text-dim flex-1 min-w-0 truncate" title={row.comment}>{row.comment}</span>
-                      <Button aria-expanded={isArmed} onClick={() => handleRelease(row)} label="Release" />
+                      <Button disabled={paged.api.kept} aria-expanded={isArmed} onClick={() => handleRelease(row)} label="Release" />
                     </div>
                     {isArmed && (
                       <div className="flex flex-col mt-2">

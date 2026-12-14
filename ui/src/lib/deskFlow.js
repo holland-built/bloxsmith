@@ -1,6 +1,7 @@
 import { useCallback, useRef, useState } from 'react'
 import { authFetch } from './authFetch.js'
 import { DOUBT, useSentMark } from './sentMark.js'
+import { useHold } from './useHold.js'
 
 // The words for a failed run are fetched when one fails. If they cannot be, the
 // safe thing to say is that nobody knows.
@@ -15,6 +16,8 @@ export function useDeskFlow(job, onBuilt, account) {
   const sent = useSentMark(job, account)
   const [status, setStatus] = useState('idle')
   const [live, setLive] = useState(false) // the request under way is the change itself
+  const applying = live && status === 'busy'
+  useHold(applying)
   const [preview, setPreview] = useState(null)
   const [message, setMessage] = useState(null)
   const [via, setVia] = useState(null)
@@ -66,7 +69,7 @@ export function useDeskFlow(job, onBuilt, account) {
   }
 
   return {
-    status, applying: live && status === 'busy', preview, account: preview?.account, message, error, reset, via, reply, left, unsaved, stuck: sent.stuck, doubt: sent.stuck ? DOUBT : doubt,
+    status, applying, preview, account: preview?.account, message, error, reset, via, reply, left, unsaved, stuck: sent.stuck, doubt: sent.stuck ? DOUBT : doubt,
     // Start another: the change in doubt has been looked at.
     forget() { sent.forget(); setDoubt(null) },
     async runPreview(input) {

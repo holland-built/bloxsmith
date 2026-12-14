@@ -8,6 +8,7 @@ import Button from './ax/Button.jsx'
 import { authFetch } from '../lib/authFetch.js'
 import { checkDelete, confirmDelete } from '../lib/madeDelete.js'
 import { checkAll, collectItems, needsRetry, recordGone, rowFor, runBatch, shownName, tally } from '../lib/undoAll.js'
+import { useHold } from '../lib/useHold.js'
 import { InsideList } from './DeleteCheck.jsx'
 import ScrollBox from './ScrollBox.jsx'
 
@@ -35,6 +36,7 @@ const RESULT = {
 export default function UndoAll({ runs, tenant, ro, refetch, lead }) {
   const { items, demos } = collectItems(runs, tenant)
   const [phase, setPhase] = useState('idle') // idle, checking, summary, running, done
+  useHold(phase === 'running')
   const [rows, setRows] = useState([])
   const [note, setNote] = useState('')
   // Whether the list has been reloaded since the run finished.

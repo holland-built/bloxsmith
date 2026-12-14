@@ -9,6 +9,7 @@ import { canUndo, itemsLeft, JOB_STATE, latestJob, running, runningJobs, stillTh
 import { resourceWord, resultWord } from '../lib/auditWords.js'
 import { setHashParams } from '../lib/hash.js'
 import { useReadOnly } from '../lib/writeTarget.js'
+import { useHeld } from '../lib/useHold.js'
 import { countsLine, dayName, hoursIn, needsPeople, readOf, SORTS, yesterdayGaps, yesterdayRange, yesterdayRows, yesterdayUrl } from '../lib/yesterday.js'
 import DeleteCheck from '../components/DeleteCheck.jsx'
 import EvidenceList from '../components/EvidenceList.jsx'
@@ -69,8 +70,9 @@ function SingleChange({ run, ro, onChanged }) {
   )
 }
 
-export function LatestJob({ api, hidden }) {
+export function LatestJob({ api: feed, hidden }) {
   const ro = useReadOnly()
+  const api = useHeld(feed)
   const tenant = api.data?.tenant
   const runs = api.data?.runs
   // The job first shown stays, so a newer one never takes the place of a check
@@ -123,8 +125,8 @@ export function LatestJob({ api, hidden }) {
           <h2>{running(job) ? 'Job still running' : canUndo(job) ? 'Latest job you can undo' : 'Latest job'}</h2>
           <ul>
             {job.source
-              ? <SingleChange key={job.id} run={job} ro={ro.off} onChanged={refetch} />
-              : <JobLine key={job.id} run={job} ro={ro.off} tenant={tenant} demo={api.data.demo} page="made with Bloxsmith" removeLabel="Review removal" onChanged={refetch} />}
+              ? <SingleChange key={job.id} run={job} ro={ro.off || api.kept} onChanged={refetch} />
+              : <JobLine key={job.id} run={job} ro={ro.off} tenant={feed.data?.tenant} demo={api.data.demo} page="made with Bloxsmith" removeLabel="Review removal" onChanged={refetch} />}
           </ul>
           <p className="hist-job-foot">
             {newest && newest.id !== job.id && <>{Date.parse(newest.created) > Date.parse(job.created) ? 'There is a newer one' : 'The next one you can undo'}: {newest.title}. <button type="button" className={LINK} onClick={() => setHeldId(newest.id)}>Show it</button>. </>}Every other job is on <a className={LINK} href="#made">Undo a job</a>.
