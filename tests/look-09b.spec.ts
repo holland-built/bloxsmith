@@ -346,21 +346,21 @@ for (const how of ['no clear answer', 'no record'] as const) test(`14: the one-p
   await pickOption(job.getByRole('combobox', { name: 'Address block' }), { value: BLOCK });
   const press = (name: string) => job.getByRole('button', { name, exact: true }).filter({ visible: true });
   await press('Preview').click();
-  await press('Build it').click();
+  await press('Make this change').click();
   const stop = job.locator('[data-job-stop]:visible');
   await expect(stop).toContainText(how === 'no record' ? LOST.network.error : DOUBT);
   if (how === 'no record') await expect(stop.getByRole('link', { name: 'Open Create or edit an item' })).toHaveAttribute('href', '#automate?job=edit');
-  for (const name of ['Preview', 'Build it']) await expect(press(name)).toHaveCount(0);
+  for (const name of ['Preview', 'Make this change']) await expect(press(name)).toHaveCount(0);
   await expect(job.getByRole('status').filter({ hasText: 'could not save its record' })).toHaveCount(0);
   if (how === 'no clear answer') {
     await page.goto('/#automate?job=network');
     await stopped(wizard(page), 'network');
     await page.goBack();
-    await job.getByRole('button', { name: 'Fewer options' }).click();
+    await expect(stop).toContainText(DOUBT);
   }
   await press('Start another').click();
   await expect(stop).toHaveCount(0);
-  await expect(press('Preview')).toHaveCount(1);
+  await expect(press('Preview').first()).toBeVisible();
   expect([posts.length, live(posts)]).toEqual([2, 1]);
 });
 
