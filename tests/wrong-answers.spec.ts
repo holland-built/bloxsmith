@@ -65,7 +65,7 @@ test('a status that merely contains a healthy word is not painted green', async 
 
   expect(await bg('Setup failed'), '"Setup failed" is a failure').toBe(crit);
   expect(await bg('Inactive'), '"Inactive" is not a claim of health').toBe(neutral);
-  expect(await bg('online'), 'a plain healthy status keeps its colour').toBe(ok);
+  expect(await bg('Active'), 'a plain healthy status keeps its colour').toBe(ok);
 });
 
 test('Daily: a subnet nobody measured is Unknown and last, not 0% and first', async ({ page }) => {

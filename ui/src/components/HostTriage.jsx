@@ -1,124 +1,294 @@
-import { useEffect, useId, useRef, useState } from 'react'
-import { createPortal } from 'react-dom'
-import { Card, FeedUnavailable, FOCUS_RING, Skeleton } from './ui.jsx'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Card, FeedUnavailable, FOCUS_RING, plainReason, Skeleton, useGridLayout } from './ui.jsx'
+import Button from './ax/Button.jsx'
+import EvidenceList, { StatusTag } from './EvidenceList.jsx'
+import { DetailList } from './ItemPage.jsx'
+import ItemLink from './ItemLink.jsx'
 import Tip from './Tip.jsx'
 import HostConfigViewer from './HostConfigViewer.jsx'
-import { dialogKeyDown } from '../lib/focusTrap.js'
-import { mergeHostTriage, troubleshootHost } from '../lib/hostTriage.js'
+import { isNoPermission, NO_PERMISSION } from '../lib/api.js'
+import { formatTime, formatWhen } from '../lib/dates.js'
+import { hostTone, hostWhy, hostWord, mergeHostTriage, troubleshootHost } from '../lib/hostTriage.js'
+import { COULD_NOT_READ } from '../lib/plainWords.js'
 import { mergeVia } from '../lib/via.js'
-import { DataTable } from './DataTable.jsx'
 import './HostTriage.css'
 
+// The first panel on Servers and services: every host, the ones with trouble
+// first and why, beside the details of the one that is open. It sends nothing:
+// the page gives it the reads it already makes, and Settings reads one host's
+// settings when pressed. Nothing here changes a host.
+
+const WAITING = 'Waiting to be set up'
 const FILTERS = [
   ['All', () => true],
+  ['Needs a look', (h) => h.reasons.length > 0],
   ['Not online', (h) => h.reasons.includes('Not online')],
   ['Service not running', (h) => h.reasons.some((r) => r.startsWith('A service on it is not running:'))],
   ['Review', (h) => h.reasons.includes('Degraded')],
   ['Busy', (h) => h.reasons.some((r) => /^(CPU|Memory) /.test(r))],
   ['Not reported', (h) => h.reasons.some((r) => r.includes('not reported'))],
+  [WAITING, (h) => h.reasons.includes(WAITING)],
 ]
+const named = (why) => (FILTERS.some(([label]) => label === why) ? why : null)
+
+const number = (n) => n.toLocaleString('en-US')
+const blank = (v) => (v && v !== '-' ? v : null)
 const isLoading = (feed) => feed?.loading && !feed.data
-const number = (n) => n.toLocaleString()
-const buttonClass = `ht-button ${FOCUS_RING}`
-const linkClass = `ht-link ${FOCUS_RING}`
+const whenRead = (at) => (at.toDateString() === new Date().toDateString() ? `today, ${formatTime(at)}` : formatWhen(at))
+const capital = (s) => s[0].toUpperCase() + s.slice(1)
 
-function Mark({ kind = 'warn' }) {
-  return <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-    {kind === 'down' ? <><circle cx="8" cy="8" r="6" /><path d="m5.5 5.5 5 5m0-5-5 5" /></>
-      : kind === 'load' ? <path d="M2 12a6 6 0 1 1 12 0M8 12l3-4" />
-        : kind === 'unknown' ? <><circle cx="8" cy="8" r="6" /><path d="M6 6.2A2 2 0 0 1 9.8 7c0 1.2-1.8 1.4-1.8 2.6M8 11.6v.1" /></>
-          : kind === 'ok' ? <><circle cx="8" cy="8" r="6" /><path d="m5.3 8.3 2 2 3.5-4" /></>
-            : <><path d="M8 2 14.5 13.5h-13Z" /><path d="M8 6.5V10M8 12v.1" /></>}
-  </svg>
-}
+const triageOk = (d) => ['ok', 'partial'].includes(d?.status) && Array.isArray(d.rows)
+const servicesOk = (d) => Array.isArray(d) && d.length > 0 && d.every((b) => ['ok', 'partial'].includes(b.availability))
+const metricsOk = (d) => d?.availability === 'ok' && Array.isArray(d.metrics)
 
-function Reason({ text }) {
-  const down = text === 'Not online'
-  const kind = down ? 'down' : /^(CPU|Memory) /.test(text) ? 'load' : text.includes('not reported') ? 'unknown' : 'warn'
-  return <span className={`ht-reason ${down ? 'ht-down' : 'ht-warn'}`}><Mark kind={kind} /><span>{text === 'Degraded' ? 'Review' : text}</span></span>
-}
-
-function Troubleshoot({ host, feeds, onClose }) {
-  const id = useId()
-  const panel = useRef(null)
-  const settingsButton = useRef(null)
-  const [settingsOpen, setSettingsOpen] = useState(false)
-  const model = troubleshootHost(host, feeds)
+// One read, holding on to its last good answer: a refresh that fails must not
+// empty the list someone is reading, or take away the reason a host is in it.
+// `stale` then says those readings are from before. An answer of the Infoblox
+// account before this one is never held.
+function useLastGood(feed, good) {
+  const [kept, setKept] = useState(null)
+  const [before, setBefore] = useState(null)
+  const data = feed?.data ?? null
+  const failed = !!feed?.error || (data !== null && !good(data))
+  const at = feed?.readAtRef?.current ?? null
+  if (!failed && data !== null && (kept?.data !== data || kept.at?.getTime() !== at?.getTime())) setKept({ data, at })
   useEffect(() => {
-    const opener = document.activeElement
-    panel.current?.focus()
-    return () => { if (opener instanceof HTMLElement && opener.isConnected) opener.focus() }
-  }, [])
-  return createPortal(<>
-    <div className="ht-scrim" hidden={settingsOpen} onClick={onClose} onKeyDown={(e) => dialogKeyDown(e, panel.current, onClose)}>
-      <div ref={panel} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby={id} className="ht-dialog" onClick={(e) => e.stopPropagation()}>
-        <div className="ht-dialog-head">
-          <div><h2 id={id}>Troubleshoot {host.name}</h2><div className="ht-host-state">{host.reasons.map((r) => <Reason key={r} text={r} />)}<span className="text-muted">{host.ip || 'IP not reported'}</span></div></div>
-          <button type="button" className={buttonClass} onClick={onClose}>Close</button>
-        </div>
-        <section aria-label="About"><h3>About</h3>
-          {isLoading(feeds.triage) ? <p>Checking host...</p> : model.about.state === 'error' ? <p className="text-muted">Not checked. Could not read this host's details.</p> :
-            <dl className="ht-kv"><dt>Location</dt><dd>{model.about.location}</dd><dt>Version</dt><dd>{model.about.version}</dd><dt>NAT IP</dt><dd>{model.about.nat_ip}</dd></dl>}
-        </section>
-        <section aria-label="Services on this host"><h3>Services on this host</h3>
-          {isLoading(feeds.services) ? <p>Checking services...</p> : <>
-            <ul>{model.services.rows.map((s, i) => <li key={`${s.name}-${i}`}><Reason text={`${s.name}: ${s.state === 'unknown' ? 'status not reported' : 'not running'}`} /></li>)}</ul>
-            <p className="text-muted">{model.services.state === 'error' ? 'Not checked. Could not read services for this host.' : model.services.text}</p>
-          </>}
-        </section>
-        <section aria-label="Load"><h3>Load</h3>
-          {isLoading(feeds.metrics) ? <p>Checking load...</p> : model.load.state === 'error' && !isLoading(feeds.dns) ? <p className="text-muted">Not checked. Could not read load for this host: no recent report.</p> :
-            <dl className="ht-kv"><dt>CPU</dt><dd>{model.load.cpu.text}</dd><dt>Memory</dt><dd>{model.load.memory.text}</dd><dt>DNS answer time</dt><dd>{isLoading(feeds.dns) ? 'Checking...' : model.load.answer_time.text}</dd><dt>DNS timeouts</dt><dd>{isLoading(feeds.dns) ? 'Checking...' : model.load.timeouts.text}</dd></dl>}
-        </section>
-        <section aria-label="Settings"><h3>Settings</h3><p className="text-muted">DNS and DHCP settings, passwords hidden.</p>
-          {model.settings ? <button ref={settingsButton} type="button" className={linkClass} onClick={() => setSettingsOpen(true)}>View settings for this host</button> : <p className="text-muted">Not checked. This host has no settings ID.</p>}
-        </section>
-        <p className="ht-footer text-muted">This panel only reads. Nothing here changes the host.</p>
-      </div>
-    </div>
-    {settingsOpen && <HostConfigViewer host={model.settings.host} onClose={() => { setSettingsOpen(false); requestAnimationFrame(() => settingsButton.current?.focus()) }} />}
-  </>, document.body)
+    const changed = () => { setBefore(data); setKept(null) }
+    window.addEventListener('bx:tenant-changed', changed)
+    return () => window.removeEventListener('bx:tenant-changed', changed)
+  })
+  const held = failed && kept && kept.data !== before ? kept : null
+  return { data: failed ? held?.data ?? null : data, at: held ? held.at : at, stale: !!held, lost: failed && !held, error: null }
 }
 
-export default function HostTriage({ panelId, triage, services, metrics, dns }) {
-  const [filter, setFilter] = useState('All')
-  const [selected, setSelected] = useState(null)
-  const feeds = { triage, services, metrics, dns }
+const addressParams = () => Object.fromEntries(new URLSearchParams(window.location.hash.split('?')[1] ?? ''))
+const infraHash = (params) => `#infra?${new URLSearchParams(Object.entries(params).filter(([, v]) => v))}`.replace(/\?$/, '')
+// Takes the open host out of the address and out of this step in the history,
+// for a list that starts again at its top.
+function forgetHost() {
+  if (!/^#infra(\?|$)/.test(window.location.hash)) return
+  window.history.replaceState({ ...window.history.state, evidence: null, evidenceOpen: false, evidenceRow: null }, '', infraHash({ ...addressParams(), host: '' }))
+}
+// An address about something further down the page. The open host stays out of
+// it, or coming back to it would pull the page to two places.
+const elsewhere = (hp) => !!(hp.status || hp.service || hp.focus)
+
+const SERVER = (
+  <svg className="ht-lead" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M3 4h18v7H3zM3 13h18v7H3zM7 7.5h.01M7 16.5h.01M11 7.5h6M11 16.5h6" />
+  </svg>
+)
+
+function hostRow(h, repeated) {
+  const why = hostWhy(h)
+  return {
+    id: h.id || h.name || h.ip,
+    title: h.name || h.ip || 'No name',
+    note: [blank(h.location), blank(h.ip)].filter(Boolean).join(' · ') || (repeated ? h.id : null),
+    where: why,
+    status: { word: hostWord(h.status), tone: hostTone(h) },
+    extra: <StatusTag status={{ word: hostWord(h.status), tone: hostTone(h) }} />,
+    lead: SERVER,
+    find: [h.location, h.version, ...h.reasons],
+    raw: h,
+  }
+}
+
+function HostDetail({ host, feeds, siteNote, checked, loadOpen, setLoadOpen, onSettings }) {
+  const model = troubleshootHost(host, feeds)
+  const dnsLoading = isLoading(feeds.dns)
+  const reading = ({ text }, loading) => (loading ? 'Checking…' : text === 'not checked' ? <span className="text-muted font-normal">Not checked</span> : text)
+  return (
+    <div className="ht-detail">
+      {siteNote && <p className="ht-note" role="note">{siteNote}</p>}
+      <DetailList rows={[
+        ['IP address', blank(host.ip) && <ItemLink kind="address" value={host.ip} />],
+        ['NAT IP', blank(model.about.nat_ip)],
+        ['Version', blank(model.about.version)],
+        ['Last checked', checked],
+      ]} />
+      <section aria-label="Services on this host">
+        <h3>Services on this host</h3>
+        {model.services.state === 'error' ? <p className="text-muted">Not checked. Could not read services for this host.</p> : (
+          <>
+            {model.services.rows.length > 0 && (
+              <ul className="ht-services">{model.services.rows.map((s, i) => (
+                <li key={`${s.name}-${i}`}><span>{s.name}</span><StatusTag status={s.state === 'unknown' ? { word: 'Status not reported', tone: 'neutral' } : { word: 'Not running', tone: 'crit' }} /></li>
+              ))}</ul>
+            )}
+            <p className="text-muted">{model.services.text}</p>
+          </>
+        )}
+      </section>
+      <details className="ht-fold" open={loadOpen} onToggle={(e) => setLoadOpen(e.currentTarget.open)}>
+        <summary>Load and settings</summary>
+        <section aria-label="Load">
+          <DetailList rows={[
+            ['CPU', reading(model.load.cpu)],
+            ['Memory', reading(model.load.memory)],
+            ['DNS answer time', reading(model.load.answer_time, dnsLoading)],
+            ['DNS timeouts', reading(model.load.timeouts, dnsLoading)],
+          ]} />
+        </section>
+        <section aria-label="Settings" className="ht-settings">
+          {model.settings
+            ? <><Button onClick={() => onSettings(model.settings.host)} label="View settings for this host" /><p className="text-muted">DNS and DHCP settings, passwords hidden.</p></>
+            : <p className="text-muted">Not checked. This host has no settings ID.</p>}
+        </section>
+      </details>
+      <p className="ht-reads text-muted">This only reads. Nothing here changes the host.</p>
+    </div>
+  )
+}
+
+// A read that failed and left nothing to hold on to: what is missing, why, and
+// a way to ask only that read again, unless the key is not allowed to.
+function Lost({ what, feed, reason }) {
+  const refused = isNoPermission(feed.error) || isNoPermission(reason)
+  return (
+    <p className="ht-lost" role="status">
+      <span><b>{what}.</b>{` ${refused ? NO_PERMISSION : plainReason(feed.error || reason || COULD_NOT_READ)} A problem there would not show here.`}</span>
+      {!refused && <Button onClick={feed.refetch} label="Try again" />}
+    </p>
+  )
+}
+
+export default function HostTriage({ panelId, triage, services, metrics, dns, hp = {}, advanced = true }) {
+  const t = useLastGood(triage, triageOk)
+  const s = useLastGood(services, servicesOk)
+  const m = useLastGood(metrics, metricsOk)
+  const feeds = { triage: t, services: s, metrics: m, dns }
   const model = mergeHostTriage(feeds)
-  const waiting = [triage, services, metrics].some(isLoading)
+  const waiting = !t.data && isLoading(triage) || isLoading(services) || isLoading(metrics)
+
+  const [why, setWhy] = useState(() => named(hp.why) ?? 'All')
+  // Counts the addresses that named a host or a reason, so the same link
+  // pressed again opens its host again.
+  const [came, setCame] = useState({ hp, n: 0 })
+  if (came.hp !== hp) {
+    const names = !elsewhere(hp) && (hp.host || named(hp.why))
+    setCame({ hp, n: came.n + (names ? 1 : 0) })
+    if (names) setWhy(named(hp.why) ?? 'All')
+  }
+  const [loadOpen, setLoadOpen] = useState(false)
+  const [settings, setSettings] = useState(null)
+
+  const pressed = useRef(false)
+  const filterRef = useRef(null)
+  const pickWhy = (label) => { if (label === why) return; forgetHost(); pressed.current = true; setWhy(label) }
+  // The list starts again for a new reason; the button that was pressed keeps the focus.
+  useEffect(() => {
+    if (!pressed.current) return
+    pressed.current = false
+    filterRef.current?.querySelector('[aria-pressed="true"]')?.focus({ preventScroll: true })
+  }, [why])
+  useEffect(() => {
+    window.addEventListener('bx:tenant-changed', forgetHost)
+    return () => window.removeEventListener('bx:tenant-changed', forgetHost)
+  }, [])
+
   const attention = model.rows.filter((h) => h.reasons.length)
-  const filters = attention.some((h) => h.reasons.includes('Waiting to be set up'))
-    ? [...FILTERS, ['Waiting to be set up', (h) => h.reasons.includes('Waiting to be set up')]] : FILTERS
-  const match = filters.find(([label]) => label === filter)?.[1] ?? FILTERS[0][1]
-  const rows = attention.filter(match)
   const total = model.total ?? model.rows.length
   const partial = model.truncated || model.total == null
-  const notices = model.notices
-  const currentHost = model.rows.find((h) => h.id === selected?.id) ?? selected
-  return <Card panelId={panelId} span={4} title="Hosts to look at first" className="host-triage" via={mergeVia([triage.via, services.via, metrics.via])}>
-    <div className="ht-body" data-host-triage="">
-      {waiting ? <div role="status"><p className="font-semibold">Checking hosts...</p>{[1, 2, 3, 4, 5].map((n) => <div className="ht-skeleton" key={n}><Skeleton h={36} /></div>)}</div>
-        : model.status === 'error' ? <div role="alert"><FeedUnavailable label="Couldn't load Hosts to look at first" reason={triage.error || triage.data?.reason || "Couldn't read hosts from Infoblox."} onRetry={triage.refetch} /></div>
-          : <>
-            <div className="ht-summary"><span className="font-semibold">{number(attention.length)} of {number(partial ? model.rows.length : total)} {partial ? 'checked ' : ''}hosts need a look{' '}
-              <Tip as="button" type="button" data-tip-card="" aria-label="How hosts are ranked" className={`ht-tip-button ${FOCUS_RING}`} tip={<><b>How the list is ordered</b><br />Not online or waiting to be set up first, then a service not running, then Review, then busy, then not reported. Ties go by host name.<br /><br /><b>Busy</b> means CPU at or above {model.thresholds.cpu}% or memory at or above {model.thresholds.memory}%.</>}>i</Tip>
-            </span></div>
-            {model.truncated && <p className="ht-truncated"><Mark kind="unknown" /><span>Showing the first {number(model.rows.length)} of {model.total == null ? 'an unknown number of' : number(model.total)} hosts; others not checked.</span></p>}
-            {notices.map((notice) => <p key={notice} className="ht-truncated"><Mark kind="unknown" /><span>{notice}</span></p>)}
-            {attention.length === 0 ? <div className="ht-empty"><span className={partial || notices.length ? 'ht-warn' : 'text-ok'}><Mark kind={partial || notices.length ? 'unknown' : 'ok'} /></span><div><strong>{partial || notices.length ? 'None found in the readings checked.' : 'No hosts need attention.'}</strong><p className="text-muted">{partial || notices.length ? 'Some readings were not checked, so this is not a clean bill of health.' : 'No problems found in the readings available.'}</p></div></div> : <>
-              <div className="ht-filters" role="group" aria-label="Filter hosts by reason">{filters.map(([label, matches]) => <button key={label} type="button" className={buttonClass} aria-pressed={filter === label} onClick={() => setFilter(label)}>{label}<span className="text-muted"> {number(attention.filter(matches).length)}</span></button>)}</div>
-              {model.location_notes.map((note) => { const split = note.indexOf('. Check'); return <div className="ht-note" role="note" key={note}><span className="ht-warn"><Mark /></span><span><strong>{note.slice(0, split + 1)}</strong>{note.slice(split + 1)}</span></div> })}
-              {rows.length ? <DataTable key={filter} rows={rows} rowKey={(h) => h.id || h.name} rowCap={rows.length} maxHeight={420} columns={[
-                { key: 'rank', label: '#', render: (_v, h) => <span className="ht-rank">{attention.indexOf(h) + 1}</span> },
-                { key: 'name', label: 'Host', grow: true, render: (name) => <span className="ht-name">{name}</span> },
-                { key: 'reasons', label: 'Why', render: (reasons) => <div>{reasons.map((r) => <Reason key={r} text={r} />)}</div> },
-                { key: 'location', label: 'Location' },
-                { key: 'version', label: 'Version' },
-                { key: 'action', label: 'Action', render: (_v, h) => <button type="button" className={linkClass} aria-label={`Troubleshoot ${h.name}`} onClick={() => setSelected(h)}>Troubleshoot</button> },
-              ]} /> : <p className="ht-empty">No hosts match this filter.</p>}
-            </>}
-          </>}
-    </div>
-    {selected && <Troubleshoot host={currentHost} feeds={feeds} onClose={() => setSelected(null)} />}
-  </Card>
+  const filters = FILTERS.filter(([label]) => label !== WAITING || why === WAITING || model.rows.some((h) => h.reasons.includes(WAITING)))
+  const match = FILTERS.find(([label]) => label === why)[1]
+  const seen = new Set()
+  const repeated = new Set(model.rows.filter((h) => seen.size === seen.add(h.name).size).map((h) => h.name))
+  const rows = model.rows.filter(match).map((h) => hostRow(h, repeated.has(h.name)))
+
+  // Also while a filter matches nothing, so a refresh that empties it leaves the open host's side to say so.
+  const listed = !waiting && model.rows.length > 0
+  const place = `${why}|${came.n}|${listed}`
+  const start = useMemo(() => {
+    const { host, find = '' } = addressParams()
+    const found = host && model.rows.find((h) => [h.id, h.name, h.ip].includes(host))
+    return { find, group: '', sort: null, pickedId: found ? found.id || found.name || found.ip : host || null }
+    // What the address says when the list is first drawn, not each time it changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [place])
+  const address = useCallback(({ find, pickedId }) => infraHash({ ...hp, why: why === 'All' ? '' : why, find, host: elsewhere(hp) ? '' : pickedId }), [hp, why])
+
+  // A link to one host shows it also when a saved layout took this panel off the
+  // page. The hidden Card stays beside it, for the bring-it-back list.
+  const offPage = !!useGridLayout()?.hidden?.includes(panelId) && !!hp.host && !elsewhere(hp)
+
+  const stale = [t.stale && ['The hosts', t.at], s.stale && ['The services', s.at], m.stale && ['CPU and memory', m.at]].filter((x) => x && x[1])
+  const sure = !partial && !model.notices.length && !stale.length
+  const calm = attention.length > 0 ? null : sure ? 'No hosts need attention.' : 'None found in the readings checked.'
+  const summary = waiting || !t.data ? null : (
+    <>
+      <span className="net-line" data-host-summary="">
+        {calm ? <><b className="ht-calm">{calm}</b> {sure ? (model.rows.length ? 'No problems found in the readings available.' : 'Infoblox listed no hosts.') : 'Some readings were not checked, so this is not a clean bill of health.'}</>
+          : <><b className="ht-calm">{number(attention.length)} of {number(partial ? model.rows.length : total)} {partial ? 'checked ' : ''}hosts {attention.length === 1 ? 'needs' : 'need'} a look</b>{' '}
+            <Tip as="button" type="button" data-tip-card="" aria-label="How hosts are ranked" className={`ht-tip-button ${FOCUS_RING}`} tip={<><b>How the list is ordered</b><br />Not online or waiting to be set up first, then a service not running, then Review, then busy, then not reported. Ties go by host name.<br /><br /><b>Busy</b> means CPU at or above {model.thresholds.cpu}% or memory at or above {model.thresholds.memory}%.</>}>i</Tip></>}
+      </span>
+      {model.truncated && <span className="net-line">Showing the first {number(model.rows.length)} of {model.total == null ? 'an unknown number of' : number(model.total)} hosts; others not checked.</span>}
+      {!s.lost && model.notices.includes('Only part of the service list was checked') && <span className="net-line">Only part of the service list was checked.</span>}
+      {(advanced || why !== 'All') && attention.length > 0 && (
+        <span ref={filterRef} className="ht-filters" role="group" aria-label="Filter hosts by reason">
+          {filters.map(([label, matches]) => (
+            <button key={label} type="button" className={`ht-button ${FOCUS_RING}`} aria-pressed={why === label} onClick={() => pickWhy(label)}>
+              {label}<span className="text-muted"> {number(model.rows.filter(matches).length)}</span>
+            </button>
+          ))}
+        </span>
+      )}
+    </>
+  )
+  const notices = (
+    <>
+      {stale.length > 0 && <p className="ht-lost" role="status" data-ev-stale="">Couldn&apos;t refresh. {stale.map(([what, at]) => `${what} are from ${whenRead(at)}.`).join(' ')}</p>}
+      {!waiting && t.data && s.lost && <Lost what="Services not checked" feed={services} reason={services?.data?.[0]?.reason} />}
+      {!waiting && t.data && m.lost && <Lost what="Load not checked" feed={metrics} reason={metrics?.data?.reason} />}
+    </>
+  )
+
+  const title = 'Hosts to look at first'
+  const body = (
+    <>
+      {!listed ? (
+        <div className="ev" data-solo="" data-host-triage="">
+          <section className="ev-list">
+            <div className="ev-head"><div className="ev-title"><h2>{title}</h2></div>{summary && <div className="ev-summary">{summary}</div>}</div>
+            {notices}
+            <div className="ev-pad">
+              {waiting ? <div role="status"><p className="font-semibold">Checking hosts...</p>{[1, 2, 3, 4, 5].map((n) => <div className="ht-skeleton" key={n}><Skeleton h={36} /></div>)}</div>
+                : !t.data ? <div role="alert"><FeedUnavailable label={`Couldn't load ${title}`} reason={triage.error || triage.data?.reason || "Couldn't read hosts from Infoblox."} onRetry={triage.refetch} /></div>
+                  : null}
+            </div>
+          </section>
+        </div>
+      ) : (
+        <EvidenceList
+          key={place}
+          stateKey={`infra-hosts:${why}`}
+          label={title}
+          summary={summary}
+          notices={notices}
+          rows={rows}
+          emptyText="No hosts match this filter."
+          total={why === 'All' && model.total > model.rows.length ? model.total : null}
+          more={why !== 'All' && partial}
+          start={start}
+          address={address}
+          alwaysFind
+          findLabel="Find a host or IP"
+          hold
+          goneText="No longer in this list. Pick another host."
+          renderDetail={(row) => (
+            <HostDetail key={row.id} host={row.raw} feeds={feeds} siteNote={model.site_notes[row.raw.location]}
+              checked={t.at ? capital(whenRead(t.at)) : null} loadOpen={loadOpen} setLoadOpen={setLoadOpen} onSettings={setSettings} />
+          )}
+        />
+      )}
+    </>
+  )
+  return (
+    <>
+      {offPage && <section aria-label={title} data-host-landing="" className="net-list host-triage ht-landing col-span-full bg-card border border-card-border rounded-surface p-[var(--sp-card-pad)]">{body}</section>}
+      {/* No title of its own: the list's name is the heading, and panelName is what Arrange panels calls it. */}
+      <Card panelId={panelId} span={6} panelName="Hosts to look at first" className="net-list host-triage" via={mergeVia([triage.via, services.via, metrics.via])}>{body}</Card>
+      {settings && <HostConfigViewer host={settings} onClose={() => setSettings(null)} />}
+    </>
+  )
 }

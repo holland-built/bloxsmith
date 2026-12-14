@@ -240,8 +240,8 @@ export const PANEL_HELP = {
 
   // ---- Infra ----
   'infra-host-triage': {
-    what: 'Hosts needing a look, ordered by reported status, stopped services and CPU or memory readings. Nothing here changes a host.',
-    look: 'Filter by reason, then open Troubleshoot for details and saved settings. Missing readings say not checked. A cut-short list says how many hosts were read.',
+    what: 'Your hosts, those needing a look first, ordered by reported status, stopped services and CPU or memory readings. Nothing here changes a host.',
+    look: 'Open a host for its services, load and saved settings. Advanced can filter by reason. Missing readings say not checked. A cut-short list says how many hosts were read.',
   },
   'infra-service-health': {
     what: 'Whether the DNS, DHCP and Security services you have deployed are running, and how many of each are up.',

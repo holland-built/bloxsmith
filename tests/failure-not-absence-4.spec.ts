@@ -484,12 +484,12 @@ test.describe('Infra → host inventory (host with status "unknown")', () => {
     // tooltip is what separates "we were not told" from any lifecycle state.
     await expect(
       unknownRow.locator('[title="Infoblox reported no status for this host"]'),
-    ).toHaveText('unknown');
-    await expect(unknownRow.getByText('pending', { exact: true })).toHaveCount(0);
+    ).toHaveText('Unknown');
+    await expect(unknownRow.getByText(/pending|waiting/i)).toHaveCount(0);
 
     const pendingRow = inventory.locator('tbody tr', { hasText: 'pending-host' });
-    await expect(pendingRow.getByText('pending', { exact: true })).toBeVisible();
-    await expect(pendingRow.getByText('unknown', { exact: true })).toHaveCount(0);
+    await expect(pendingRow.getByText('Waiting to be set up', { exact: true })).toBeVisible();
+    await expect(pendingRow.getByText(/unknown/i)).toHaveCount(0);
 
     // The bar breaks Unknown out into its own part rather than burying the
     // unreported host inside the Other bucket alongside the pending one.

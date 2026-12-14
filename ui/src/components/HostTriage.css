@@ -1,41 +1,36 @@
-.host-triage { container-type: inline-size; }
-.ht-body, .ht-dialog { font-size: var(--text-copy); line-height: 1.45; }
-.ht-body { min-width: 0; }
-.ht-summary, .ht-dialog-head { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 4px 12px; margin-bottom: 8px; }
-.ht-button { border: 1px solid var(--color-border); border-radius: var(--radius-control); padding: 4px 10px; min-height: 32px; background: transparent; cursor: pointer; }
+/* The ranked hosts: the shared list (EvidenceList.css) framed by its panel (.net-list in Network.css). */
+.ht-button { border: 1px solid var(--color-border); border-radius: var(--radius-control); padding: 4px 10px; min-height: 32px; background: transparent; color: var(--color-txt); cursor: pointer; font-variant-numeric: tabular-nums; }
 .host-triage .ht-filters button.ht-button[aria-pressed] { border-radius: var(--radius-control); }
 .ht-button[aria-pressed="true"] { background: var(--color-pick-bg); border-color: var(--color-field-border); font-weight: 600; }
-.ht-filters { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+.ht-filters { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.ht-calm { color: var(--color-txt); font-weight: 600; }
 .ht-tip-button { border: 1px solid var(--color-field-border); @apply rounded-full; width: 24px; height: 24px; min-height: 24px; padding: 0; color: var(--color-muted); font-weight: 400; cursor: pointer; }
-.ht-note, .ht-empty, .ht-truncated { display: flex; align-items: flex-start; gap: 8px; }
-.ht-note { border: 1px solid var(--color-warn); border-radius: var(--radius-surface); padding: 8px 12px; margin: 8px 0; }
-.ht-note svg, .ht-empty svg, .ht-truncated svg { flex: none; margin-top: 2px; }
-.ht-truncated { margin: 8px 0; color: var(--color-muted); }
-.ht-down { color: var(--color-crit); font-weight: 700; }
-.ht-warn { color: var(--color-warn); }
-.ht-reason { display: flex; align-items: center; gap: 6px; }
-.ht-reason svg { flex: none; }
-.ht-empty { padding: 20px 8px; }
+.ht-lead { flex: none; color: var(--color-muted); }
+.ht-lost { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 12px 19px; border-top: 1px solid var(--color-card-border); color: var(--color-txt); }
 .ht-skeleton { margin: 8px 0; }
-.ht-link { color: var(--color-link); text-decoration: underline; background: transparent; border: 0; padding: 6px 4px; min-height: 32px; cursor: pointer; border-radius: var(--radius-control); }
-.ht-rank { color: var(--color-muted); font-variant-numeric: tabular-nums; }
-.ht-name { font-weight: 600; }
-.ht-scrim { position: fixed; inset: 0; z-index: 50; background: var(--color-scrim); display: flex; align-items: flex-start; justify-content: center; padding: 16px; overflow-y: auto; overscroll-behavior: contain; }
-.ht-scrim[hidden] { display: none; }
-.ht-dialog { width: min(520px, 100%); padding: 16px; background: var(--color-card); color: var(--color-txt); border: 1px solid var(--color-card-border); border-radius: var(--radius-surface); box-shadow: var(--shadow-overlay); outline: none; overflow-wrap: anywhere; }
-.ht-dialog-head { flex-wrap: nowrap; align-items: flex-start; }
-.ht-dialog-head > div { min-width: 0; }
-.ht-dialog-head > button { flex: none; }
-.ht-dialog h2 { font-size: var(--text-copy); font-weight: 600; }
-.ht-dialog h3 { font-size: var(--text-copy); font-weight: 600; margin-bottom: 6px; }
-.ht-dialog section { border-top: 1px solid var(--color-border); padding: 12px 0; }
-.ht-dialog li { padding: 3px 0; }
-.ht-host-state { display: flex; flex-wrap: wrap; gap: 4px 8px; }
-.ht-kv { display: grid; grid-template-columns: minmax(0, 130px) minmax(0, 1fr); gap: 4px 8px; }
-.ht-kv dt { color: var(--color-muted); }
-.ht-kv dd { margin: 0; }
-.ht-footer { border-top: 1px solid var(--color-border); padding-top: 12px; }
+.ht-note { margin: 14px 0 2px; padding: 12px; border-radius: var(--radius-mark); background: var(--pill-warn-bg); color: var(--pill-warn-fg); }
+.ht-detail > section { padding: 14px 0; }
+.ht-detail h3 { font-weight: 600; margin-bottom: 6px; }
+.ht-detail section > p { font-size: var(--text-hint); }
+.ht-services li { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 6px 0; font-weight: 600; }
+.ht-fold { border-top: 1px solid var(--color-card-border); border-bottom: 1px solid var(--color-card-border); }
+.ht-fold > summary { display: flex; align-items: center; justify-content: space-between; min-height: 52px; font-size: var(--text-copy); font-weight: 600; letter-spacing: -.02em; list-style: none; cursor: pointer; }
+.ht-fold > summary::-webkit-details-marker { display: none; }
+.ht-fold > summary::after { content: ""; flex: none; width: 7px; height: 7px; margin-right: 4px; border-right: 1.8px solid var(--color-muted); border-bottom: 1.8px solid var(--color-muted); transform: rotate(45deg); }
+.ht-fold[open] > summary::after { transform: rotate(225deg); }
+.ht-fold > summary:focus-visible { outline: 2px solid var(--focus-outline-color); outline-offset: -2px; }
+.ht-settings { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 14px 0; }
+.ht-reads { padding-top: 12px; font-size: var(--text-hint); }
+/* What a closed panel would say first, beside its name. */
+.fold-note { margin-left: auto; color: var(--color-muted); font-size: var(--text-hint); font-weight: 400; letter-spacing: 0; text-align: right; font-variant-numeric: tabular-nums; }
+@media (max-width: 740px) {
+  /* A host's state stays a tag on a phone too, and its address and reason stay under its name. */
+  .host-triage .ev-row:has(.ev-state) .ev-note, .host-triage .ev-extra { display: block; }
+  .host-triage .ev-state { display: none; }
+  .host-triage .ev-extra .ev-tag { display: inline-block; max-width: 92px; white-space: normal; }
+  .ht-lost { padding: 12px 14px; }
+}
 @media (pointer: coarse) {
-  .ht-button, .ht-link, .ht-tip-button { min-height: 44px; }
-  .ht-tip-button { width: 44px; height: 44px; }
+  .ht-button { min-height: 44px; }
+  .ht-tip-button { width: 44px; height: 44px; min-height: 44px; }
 }

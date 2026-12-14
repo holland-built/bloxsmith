@@ -207,3 +207,37 @@ test('a failed inventory refresh with cached truncated data does not hide indepe
   assert.deepEqual(model.services.rows, [{ name: 'DNS', state: 'stopped' }])
   assert.deepEqual(model.services, troubleshootHost(selected, { ...inputs, triage: { data: null, error: 'Refresh failed' } }).services)
 })
+
+test('each state has its own word, the same as on Overview, and waiting is never offline', async () => {
+  const { hostWord, hostTone } = await implementation()
+  assert.deepEqual(['pending', 'Pending ', 'degraded', 'unknown', '', undefined, 'offline', 'Offline', 'online', 'ok'].map(hostWord),
+    ['Waiting to be set up', 'Waiting to be set up', 'Review', 'Unknown', 'Unknown', 'Unknown', 'Not online', 'Not online', 'Active', 'Active'])
+  // A word with no everyday name is shown as sent, never as a plainer state that hides it.
+  assert.deepEqual(['Setup failed', 'Inactive', 'error', 'moved away'].map(hostWord), ['Setup failed', 'Inactive', 'Error', 'Moved away'])
+  assert.deepEqual(['pending', 'degraded', 'unknown', 'offline', 'online'].map((s) => hostTone(host('a', s))), ['neutral', 'warn', 'neutral', 'crit', 'ok'])
+  assert.equal(hostTone(host('a', 'online', { reasons: ['CPU 94%'] })), 'warn')
+
+  const { unsureHostWords } = await import('../tabs/overview/model.js')
+  const said = unsureHostWords([host('a', 'pending'), host('b', 'degraded'), host('c', 'unknown')])
+  assert.match(said, new RegExp(`b \\(${hostWord('degraded')}\\), c \\(${hostWord('unknown')}\\)`))
+  assert.match(said, new RegExp(`${hostWord('pending').toLowerCase()}: a`))
+})
+
+test('why a host needs a look comes from a read, and says so when no read gives one', async () => {
+  const { hostWhy, mergeHostTriage } = await implementation()
+  const merged = (status, svc = [], load = []) => hostWhy(mergeHostTriage({ triage: triage([host('a', status)]), services: services(svc), metrics: metrics(load) }).rows[0])
+  assert.equal(merged('offline'), 'Reason not known')
+  assert.equal(merged('degraded'), 'Reason not known')
+  assert.equal(merged('offline', [{ name: 'DNS', state: 'stopped', host: 'a', ip: '' }]), 'A service on it is not running: DNS')
+  assert.equal(merged('degraded', [], [metric('a', 'host_cpu', 94)]), 'CPU 94%')
+  assert.equal(merged('unknown'), 'Status not reported')
+  assert.equal(merged('pending'), null)
+  assert.equal(merged('online'), null)
+})
+
+test('the sentence about a site is there for each of its hosts', async () => {
+  const { mergeHostTriage } = await implementation()
+  const { site_notes, location_notes } = mergeHostTriage({ triage: triage([host('a', 'offline', { location: 'Dallas' }), host('b', 'offline', { location: 'Dallas' }), host('c', 'offline', { location: 'Austin' })]), services: services(), metrics: metrics() })
+  assert.deepEqual(Object.keys(site_notes), ['Dallas'])
+  assert.equal(site_notes.Dallas, location_notes[0])
+})

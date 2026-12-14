@@ -2,6 +2,7 @@
 // are useApi feeds ({ data, error, loading }); this module performs no reads.
 import { statusBucket } from './statusBucket.js'
 import { fmtAnswerTime, fmtPerSecond, NOT_CHECKED } from './dnsHealth.js'
+import { hostStatusWord } from './plainWords.js'
 
 const DEFAULT_THRESHOLDS = { cpu: 90, memory: 80 }
 const words = (value) => typeof value === 'string' ? value.trim() : ''
@@ -95,10 +96,50 @@ export function mergeHostTriage({ triage, services, metrics } = {}) {
     by_version: counts(rows.map((row) => row.version)),
   }
   const offline = counts(rows.filter((row) => row.reasons.includes('Not online')).map((row) => row.location))
-  const location_notes = Object.entries(offline).filter(([, count]) => count >= 2)
-    .sort(([a], [b]) => a.localeCompare(b))
-    .map(([location, count]) => `${count} of ${groups.by_location[location]} ${data.truncated ? 'loaded ' : ''}hosts at ${location} are not online. Check the site's link first.`)
-  return { ...data, rows, thresholds, notices, groups, location_notes }
+  const sites = Object.entries(offline).filter(([, count]) => count >= 2).sort(([a], [b]) => a.localeCompare(b))
+  const noteFor = ([location, count]) => `${count} of ${groups.by_location[location]} ${data.truncated ? 'loaded ' : ''}hosts at ${location} are not online. Check the site's link first.`
+  // The same sentence by site, for the open host's own details.
+  const site_notes = Object.fromEntries(sites.map((site) => [site[0], noteFor(site)]))
+  return { ...data, rows, thresholds, notices, groups, location_notes: sites.map(noteFor), site_notes }
+}
+
+const WAITING = 'Waiting to be set up'
+const isWaiting = (status) => words(status).toLowerCase() === 'pending'
+
+/**
+ * A host's state in the words Overview uses for it. Waiting is its own state,
+ * never offline. A word nobody has a name for, such as "Setup failed", is shown
+ * as Infoblox sent it: calling it "Not online" would hide what went wrong.
+ */
+export function hostWord(status) {
+  const said = words(status)
+  const bucket = statusBucket(said)
+  if (isWaiting(said)) return WAITING
+  if (!said || bucket === 'unknown') return 'Unknown'
+  return hostStatusWord(said) ?? (bucket === 'active' ? hostStatusWord('active') : said[0].toUpperCase() + said.slice(1))
+}
+
+/** Its colour. An online host with a reason to look at it is not painted as fine. */
+export function hostTone(host) {
+  const bucket = statusBucket(host.status)
+  if (bucket === 'offline') return 'crit'
+  if (bucket === 'degraded') return 'warn'
+  if (bucket !== 'active') return 'neutral'
+  return host.reasons.length ? 'warn' : 'ok'
+}
+
+// These say the state again, which the word beside the host already does.
+const STATE_REASONS = new Set(['Not online', 'Degraded', WAITING])
+
+/**
+ * Why a host needs a look, from what was read about it: a stopped service, a
+ * busy processor. A host that is down or degraded with none of those says the
+ * reason is not known. Nothing to say about a healthy host, or one being set up.
+ */
+export function hostWhy(host) {
+  const why = host.reasons.filter((reason) => !STATE_REASONS.has(reason))
+  if (why.length) return why.join(', ')
+  return host.reasons.some((reason) => reason === 'Not online' || reason === 'Degraded') ? 'Reason not known' : null
 }
 
 function hostDNS(host, feed, key, hosts) {
