@@ -1,28 +1,33 @@
 - main "Morning review page":
   - heading "Morning review" [level=1]
   - text: /Updated \d+:\d+ PM/
+  - button "Copy"
+  - button "Print"
   - term: What it is for
   - definition: See the issues to review today.
   - term: When to use it
   - definition: Use it for your morning check.
   - term: What it can change
   - definition: Read only It shows the latest network and security readings.
-  - heading "4 things to look at" [level=2]
-  - list:
-    - listitem:
-      - link "1 of 3 hosts is not online":
-        - /url: "#infra?status=offline"
-    - listitem:
-      - link "3 critical or high security events":
-        - /url: "#security?severity=high"
-    - listitem:
-      - link "10.30.0.0/24 is nearly full"
-    - listitem:
-      - link "1 DNS zone with issues":
-        - /url: "#dns?issues=1"
-  - paragraph: "1 host is not confirmed as working: baseline-host-b (Review)."
-  - heading "New since yesterday" [level=3]
-  - paragraph: Nothing to compare with yet
+  - region "This morning":
+    - status:
+      - heading "4 things to look at" [level=2]
+    - list:
+      - listitem:
+        - link "1 of 3 hosts is not online":
+          - /url: "#infra?status=offline"
+      - listitem:
+        - link "3 critical or high security events":
+          - /url: "#security?severity=high"
+      - listitem:
+        - link "10.30.0.0/24 is nearly full":
+          - /url: "#dossier?kind=network&q=10.30.0.0%2F24&id=ipam%2Fsubnet%2Fbaseline-3"
+      - listitem:
+        - link "1 DNS zone with issues":
+          - /url: "#dns?issues=1"
+    - paragraph: "1 host is not confirmed as working: baseline-host-b (Review)."
+    - heading "New since yesterday" [level=3]
+    - paragraph: Nothing to compare with yet
   - button "Arrange panels"
   - heading "Open issues" [level=2]
   - 'button "About: Open issues"': "About: ⓘ"
