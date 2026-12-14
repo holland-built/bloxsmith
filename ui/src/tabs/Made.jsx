@@ -21,7 +21,7 @@ import { useOneCheck } from '../lib/oneCheck.js'
 import { FIND_KINDS, KIND_WORDS, when } from '../lib/madeDelete.js'
 import { useOnAccountChange } from '../lib/useKept.js'
 import { failureText } from '../lib/api.js'
-import { dropWaiting, pageHeld, whenFree } from '../lib/wizardState.js'
+import { dropWaiting, holdPage, pageHeld, whenFree } from '../lib/wizardState.js'
 import Select from '../components/ax/Select.jsx'
 
 const HINTS = {
@@ -53,6 +53,8 @@ function FindOther({ ro }) {
   const [left, setLeft] = useState(null)
   const moved = useRef(false)
   useOnAccountChange(() => { moved.current = true })
+  // The row that held the page is gone by then, so its result holds it until Close.
+  useEffect(() => (left ? holdPage() : undefined), [left])
 
   function pickKind(next) {
     asked.current++

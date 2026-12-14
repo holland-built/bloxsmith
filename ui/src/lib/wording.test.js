@@ -100,7 +100,7 @@ test('a 5xx keeps its message only when the code knows what happened', () => {
     'could not record the change, so it was not made: disk full',
     'the reservation was made, but the DNS record may or may not exist. Check it in Infoblox.',
     'Infoblox answered yes, but a.com is still in the list',
-    'Infoblox did not confirm this subnet (no answer from the tenant): the subnet MAY EXIST.',
+    'Infoblox did not confirm this subnet (no answer from Infoblox): the subnet MAY EXIST.',
   ]) assert.equal(writeFailureText(502, { error }, 'save this'), error)
 })
 

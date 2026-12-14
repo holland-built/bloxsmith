@@ -888,7 +888,7 @@ export function ManageRecordsPanel({ start = {}, ro = false }) {
   function handleDeleteClick(row) {
     if (armedId === row.id) { closeConfirm(); return }
     {
-      closeConfirm()
+      // A box already open stays, with its Cancel, until this check has ended.
       setDeleteError(null)
       setPanelMessage(null)
       change.clear()
@@ -903,6 +903,7 @@ export function ManageRecordsPanel({ start = {}, ro = false }) {
           if (run !== checkRef.current) return
           const fresh = j && (j.records || []).find((x) => x.id === row.id)
           if (!fresh) {
+            closeConfirm()
             setDeleteError(j ? 'That record is no longer there. The list has been refreshed.' : isNoPermission({ status: checkStatus }) ? `${NO_PERMISSION} The record was not deleted.` : "Couldn't re-check that record, so it wasn't deleted. Try again.")
             if (j) { patchMore(paged, row.id); recordsApi.refetch() }
             return
@@ -912,6 +913,7 @@ export function ManageRecordsPanel({ start = {}, ro = false }) {
           return checkDelete('dns_record', row.id).then((c) => {
             if (run !== checkRef.current) return
             if (!c.ok || c.data?.blocked) {
+              closeConfirm()
               setDeleteError(c.data?.blocked || c.data?.error || "Couldn't check that record, so it wasn't deleted. Try again.")
               return
             }
@@ -1181,7 +1183,8 @@ export function ManageAddressesPanel({ start = {}, ro = false }) {
   function handleRelease(row) {
     if (armedId === row.id) { closeConfirm(); return }
     {
-      newList()
+      // A box already open stays, with its Cancel, until this check has ended.
+      setReleaseError(null); setPanelMessage(null); change.clear()
       const run = ++checkRef.current
       let checkStatus = 0
       fetch(rereadUrl(row), { cache: 'no-store' })
@@ -1191,6 +1194,7 @@ export function ManageAddressesPanel({ start = {}, ro = false }) {
           if (run !== checkRef.current) return
           const fresh = j && (j.addresses || []).find((x) => x.id === row.id)
           if (!fresh) {
+            closeConfirm()
             setReleaseError(j ? 'That address is no longer there. The list has been refreshed.' : isNoPermission({ status: checkStatus }) ? `${NO_PERMISSION} The address was not released.` : "Couldn't re-check that address, so it wasn't released. Try again.")
             if (j) { patchMore(paged, row.id); addressesApi.refetch() }
             return
@@ -1199,6 +1203,7 @@ export function ManageAddressesPanel({ start = {}, ro = false }) {
           return checkDelete('address', row.id).then((c) => {
             if (run !== checkRef.current) return
             if (!c.ok || c.data?.blocked) {
+              closeConfirm()
               setReleaseError(c.data?.blocked || c.data?.error || "Couldn't check that address, so it wasn't released. Try again.")
               return
             }

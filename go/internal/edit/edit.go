@@ -206,7 +206,7 @@ func statusOr(status, fallback int) int {
 // deliberately changes no status code and introduces no new status word.
 func statusPhrase(status int) string {
 	if status == 0 {
-		return "no answer from the tenant"
+		return "no answer from Infoblox"
 	}
 	return fmt.Sprintf("status %d", status)
 }

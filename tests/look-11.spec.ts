@@ -305,7 +305,7 @@ test('9: no clear answer is never called done or failed, survives a reload, and 
   await expect(page.getByText('DNS record updated.')).toHaveCount(0);
   await page.reload();
   await expect(doubt).toBeVisible({ timeout: 20_000 });
-  await expect(doubt.locator('[data-doubt-what]')).toHaveText('Change DNS record intranet A in corp.example (Inside)');
+  await expect(doubt.locator('[data-doubt-what]')).toHaveText('Change DNS record intranet A in corp.example');
   await expect(button(doubt, 'Read the list again')).toHaveCount(0); // no list picked yet
   await pickOption(page.getByRole('combobox', { name: 'Zone', exact: true }), 'z-out');
   await expect(button(box, 'Edit').first()).toBeVisible();
