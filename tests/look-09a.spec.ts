@@ -139,7 +139,7 @@ test('2: a change reference is asked for, checked, and sent with the address', a
 // ---------- 3: stale approval ----------
 const CHANGES: Record<string, (page: Page, box: Locator) => Promise<void>> = {
   'another IP space': (_, box) => pickIn(box, 'IP space', HQ),
-  // Picking a network opens the device step; wait for it, so the step read next is the settled one.
+  // The pick moves on by itself; the step is read once it has.
   'another network': async (_, box) => { await pickIn(box, 'Network', DESKS); await expectStep(box, 3, 'Name the device'); },
   'another address block': async (_, box) => { await box.getByText('Show one address block only').click(); await pickOption(box.getByRole('combobox', { name: 'Address block' }), 'ipam/address_block/b'); },
   'another count': async (page, box) => { await nextStep(box, 2, 'How many addresses?'); await box.getByRole('spinbutton').fill('2'); },

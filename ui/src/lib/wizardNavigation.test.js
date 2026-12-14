@@ -82,6 +82,9 @@ function mount(file, name, supplied = {}, initialProps = {}) {
 const previewNodes = tree => nodes(tree, () => true)
 const words = (tree) => Array.isArray(tree) ? tree.map(words).join(' ') : tree && typeof tree === 'object'
   ? words(tree.props?.children) : typeof tree === 'string' ? tree : ''
+// The first question of Build a site and Create a network, with its notes drawn (BuildSteps.jsx).
+const placeWords = (tree) => [words(tree), ...nodes(tree, (n) => n.props.gone || n.props.missed || n.props.none)
+  .map((n) => words(mount('../tabs/BuildSteps.jsx', 'PlaceNote', {}, n.props).current))].join(' ')
 const QUICK_APIS = {
   '/api/desk/spaces': { spaces: [{ id: 's', name: 'Example space' }] },
   '/api/ipam/blocks?space=s': { blocks: [{ id: 'b', address: '10.0.0.0', cidr: 16 }] },
@@ -204,10 +207,10 @@ for (const [job, path, noun] of [
       const where = page.current.props.steps[job === 'dns' ? 1 : 0].body
       const empty = new RegExp(`You have no ${noun}`)
       if (failed) {
-        assert.doesNotMatch(words(where), empty)
+        assert.doesNotMatch(placeWords(where), empty)
         assert.ok(previewNodes(where).some(n => n.props?.role === 'alert' || n.type === 'fetch-error' && n.props.error), 'the failed read must be visible')
       } else {
-        assert.match(words(where), empty)
+        assert.match(placeWords(where), empty)
         assert.ok(!previewNodes(where).some(n => n.props?.role === 'alert' || n.type === 'fetch-error' && n.props.error))
       }
     })
@@ -851,7 +854,7 @@ test('9b: the request is the one the old step-by-step form sent', () => {
 })
 test('9b: only the usual or the only IP space is picked, with its reason, and the link wins', () => {
   const spaces = [{ id: 'a', name: 'Usual', yours: true, reason: 'You built here Dec 2' }, { id: 'b', name: 'Other' }]
-  const at = (list, start = {}) => { const { body } = buildPage('branch', { start, apis: { '/api/desk/spaces': { data: { spaces: list } } } }).current.props.steps[0]; return [picks(body, 'IP space')?.props.value, words(body)] }
+  const at = (list, start = {}) => { const { body } = buildPage('branch', { start, apis: { '/api/desk/spaces': { data: { spaces: list } } } }).current.props.steps[0]; return [picks(body, 'IP space')?.props.value, placeWords(body)] }
   assert.equal(at(spaces)[0], 'a'); assert.match(at(spaces)[1], /You built here Dec 2/)
   assert.equal(at([spaces[1]])[0], 'b'); assert.match(at([spaces[1]])[1], /only IP space/)
   assert.equal(at([{ id: 'a', name: 'A', reason: '900 addresses free' }, spaces[1]])[0], '')
@@ -859,7 +862,7 @@ test('9b: only the usual or the only IP space is picked, with its reason, and th
   assert.equal(at(spaces, { space: 'nowhere' })[0], ''); assert.match(at(spaces, { space: 'nowhere' })[1], /could not be found in this account/)
 })
 test('9b: a block in a link is found first, and a missing one is said', () => {
-  const body = (start, apis) => words(buildPage('network', { start, apis }).current.props.steps[0].body)
+  const body = (start, apis) => placeWords(buildPage('network', { start, apis }).current.props.steps[0].body)
   assert.match(body({ space: 's', block: '10.9.0.0/16' }), /address block in the link could not be found/)
   assert.match(body({ block: '10.0.0.0/16' }), /does not say which IP space/)
   assert.equal(needsOf(buildPage('network', { start: { space: 's', block: '10.0.0.0/16' } }))[0], '')
@@ -876,7 +879,7 @@ test('9b: a picked block that is no longer listed voids the review and is not sw
   assert.ok(resets > 0)
   assert.equal(hp.step, 1)
   assert.equal(picks(page.current.props.steps[0].body, 'Address block').props.value, '')
-  assert.match(words(page.current.props.steps[0].body), /is no longer in this account’s list/)
+  assert.match(placeWords(page.current.props.steps[0].body), /is no longer in this account’s list/)
   for (const over of [{ status: 'busy', applying: true }, { status: 'applied', reply: { run: { objects: [] } } }]) {
     Object.assign(flow, over); page.render()
     assert.equal(needsOf(page).join(''), '', 'a change on its way, or made, keeps its step')
