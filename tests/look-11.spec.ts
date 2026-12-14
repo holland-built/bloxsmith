@@ -1,7 +1,7 @@
 import { test, expect } from './fixtures';
 import { installBaselineWorld } from './page-fixtures';
 import { pickOption } from './pick-option';
-import { expectStep, goToWizardStep, wizard } from './wizard-helpers';
+import { expectStep, goToWizardStep, newEditorItem, wizard } from './wizard-helpers';
 import type { Locator, Page, Route } from '@playwright/test';
 
 // New look, step 11: review edits, removal and restore. Every call is faked.
@@ -305,13 +305,24 @@ test('9: no clear answer is never called done or failed, survives a reload, and 
   await expect(page.getByText('DNS record updated.')).toHaveCount(0);
   await page.reload();
   await expect(doubt).toBeVisible({ timeout: 20_000 });
+  await expect(doubt.locator('[data-doubt-what]')).toHaveText('Change DNS record intranet A in corp.example (Inside)');
   await expect(button(doubt, 'Read the list again')).toHaveCount(0); // no list picked yet
+  await pickOption(page.getByRole('combobox', { name: 'Zone', exact: true }), 'z-out');
+  await expect(button(box, 'Edit').first()).toBeVisible();
+  await expect(button(doubt, 'Read the list again')).toHaveCount(0); // another zone than the one it was made in
+  await expect(doubt).toContainText('Pick its zone');
   await pickOption(page.getByRole('combobox', { name: 'Zone', exact: true }), 'z-in');
   await button(box, 'Edit').click();
   await box.getByLabel('Value', { exact: true }).fill('10.0.41.200');
   await button(box, 'Preview').click();
   await expect(button(box, 'Make this change')).toBeDisabled();
   const reads = w.reads.length;
+  let down = true;
+  await page.route('**/api/dns/records?*', (r) => (down ? r.fulfill(json({ error: 'offline' }, 500)) : r.fallback()));
+  await button(doubt, 'Read the list again').click();
+  await expect(doubt).toContainText('The list could not be read, so this stays until it is.', { timeout: 25_000 });
+  await expect(button(doubt, 'Read the list again')).toBeVisible();
+  down = false;
   await button(doubt, 'Read the list again').click();
   await expect(doubt).toHaveCount(0);
   await expect.poll(() => w.reads.length).toBeGreaterThan(reads);
@@ -424,6 +435,35 @@ test('10: an item change with no clear answer cannot be sent again, also after a
   expect(live(writes)).toHaveLength(1);
 });
 
+for (const [what, status, answer, said] of [
+  ['made, but not read back', 201, { created_unreadable: true, accepted: true, resource: 'subnet', error: 'Infoblox made this subnet' }, 'The change was made, but Bloxsmith could not read it back.'],
+  ['answered without naming a network', 502, { created_unreadable: true, resource: 'subnet', error: 'Infoblox did not confirm this subnet (status 200): the subnet MAY EXIST. Look for it in this account' }, 'MAY EXIST'],
+] as const) test(`10: a network ${what} cannot be made a second time, also after a reload`, async ({ page }) => {
+  await world(page);
+  await page.unroute('**/api/ipam/spaces*');
+  const posts: Record<string, unknown>[] = [];
+  await page.route('**/api/edit/subnet', (r) => {
+    const b = r.request().postDataJSON(); posts.push(b);
+    return r.fulfill(b.dry ? json({ ok: true, dry_run: true, account: HERE, would_create: {} }) : json(answer, status));
+  });
+  await page.goto('/#editor?type=subnet');
+  await newEditorItem(page);
+  await pickOption(page.getByRole('combobox', { name: 'IP space' }), { label: 'Baseline Space' });
+  await pickOption(page.locator('[data-editor-form]').getByRole('combobox', { name: 'Address block' }), 'ipam/address_block/baseline-1');
+  await page.getByRole('spinbutton', { name: 'How many devices need an address?' }).fill('50');
+  await goToWizardStep(page, 4);
+  const box = wizard(page);
+  await button(box, 'Make this change').click();
+  await expect(box.getByRole('alert').filter({ hasText: said })).toBeVisible();
+  await expect(box.getByText(/\btenant\b/)).toHaveCount(0);
+  for (let i = 0; i < 2; i += 1) {
+    await expect(button(box, 'Start another')).toBeVisible({ timeout: 20_000 });
+    await expect(box.getByRole('button', { name: /^(Preview|Make this change)$/ })).toHaveCount(0);
+    if (!i) await page.reload();
+  }
+  expect(live(posts)).toHaveLength(1);
+});
+
 // ---- 5, 7, 9: history ----
 
 const made = (page: Page) => page.locator('[data-panel-id="made-all"]');
@@ -468,6 +508,60 @@ test('1, 5: on a look-only account the removal can be read, and says why its but
   await button(job, 'Remove').click();
   await expect(button(job, 'Make this change')).toBeDisabled();
   await expect(job.locator('[data-remove-off]')).toHaveText('This account is read-only, so nothing can be removed.');
+});
+
+test('5: a job removal with no clear answer still says so after the account was switched', async ({ page }) => {
+  const w = await world(page);
+  const sent: Record<string, unknown>[] = [];
+  let go = () => {};
+  const held = new Promise<void>((done) => { go = done; });
+  await page.route('**/api/desk/remove', async (r) => {
+    const b = r.request().postDataJSON(); sent.push(b);
+    if (b.dry) return r.fulfill(json({ ok: true, would_remove: [{ id: 'ipam/subnet/1', label: '10.251.0.0/24', exists: true }] }));
+    await held; return r.abort('failed');
+  });
+  await history(page, w, () => [JOB()]);
+  const job = made(page).locator('[data-job-line]');
+  await button(job, 'Remove').click();
+  await button(job, 'Make this change').click();
+  await expect.poll(() => live(sent).length).toBe(1);
+  await w.switch();
+  await page.waitForTimeout(500);
+  go();
+  await expect(job.getByRole('alert')).toHaveText(UNSURE);
+  expect(live(sent)).toHaveLength(1);
+});
+
+test('9: a delete with no clear answer is looked at again, never sent again', async ({ page }) => {
+  const w = await world(page);
+  await page.route('**/api/made/find*', (r) => r.fulfill(json({ results: [{ id: REC.id, label: 'intranet.corp.example' }] })));
+  await page.goto('/#made?other=1');
+  await page.getByRole('textbox', { name: 'Name or address' }).fill('intranet');
+  await button(page, 'Find item').click();
+  await button(page, 'Delete intranet.corp.example').click();
+  w.end = 'drop';
+  await button(page, 'Delete it').click();
+  const why = page.locator('[data-delete-failure]');
+  await expect(why).toHaveText(UNSURE);
+  const warn = await page.evaluate(() => { const p = document.createElement('p'); p.style.color = 'var(--color-warn)'; document.body.append(p); const c = getComputedStyle(p).color; p.remove(); return c; });
+  await expect(why).toHaveCSS('color', warn);
+  await expect(button(page, 'Try again')).toHaveCount(0);
+  await button(page, 'Check again').click();
+  await expect(button(page, 'Delete it')).toBeEnabled();
+  expect(live(w.deletes)).toHaveLength(1);
+  expect(w.deletes).toHaveLength(3);
+});
+
+test('4: the buttons of a release are one size, its last one solid red, and a single change says its own way', async ({ page }) => {
+  await world(page);
+  const box = await checkRelease(page);
+  const heights = await Promise.all(['Check DNS records', 'Confirm release', 'Cancel'].map(async (n) => Math.round((await button(box, n).boundingBox())!.height)));
+  expect(new Set(heights).size, heights.join()).toBe(1);
+  const red = await page.evaluate(() => { const p = document.createElement('p'); p.style.backgroundColor = 'var(--color-crit)'; document.body.append(p); const c = getComputedStyle(p).backgroundColor; p.remove(); return c; });
+  await expect(button(box, 'Confirm release')).toHaveCSS('background-color', red);
+  await page.route('**/api/mcp/write-status', (r) => r.fulfill(json({ mcp: true })));
+  const rec = await review(page);
+  await expect(rec.locator('[data-write-preview] [data-via]')).toHaveText('Through the Infoblox MCP');
 });
 
 test('7: Refresh the list after Undo all says the list is out of date when it could not be read', async ({ page }) => {
@@ -581,7 +675,8 @@ for (const [end, said] of [['ok', 'It was deleted.'], ['drop', UNSURE]] as const
 
 // ---- zone copy: its last buttons in the bottom row, and the account line ----
 
-test('14: Copy or move a zone names the account, and its two last buttons stand in the bottom row', async ({ page }) => {
+// To the last step of a move, before anything is copied.
+async function moveZone(page: Page) {
   await world(page);
   await page.unroute('**/api/dns/zones*');
   const sent: unknown[] = [];
@@ -602,7 +697,11 @@ test('14: Copy or move a zone names the account, and its two last buttons stand 
   await button(box, 'Next').click();
   await expect(box.getByRole('columnheader', { name: 'Already there', exact: true })).toBeVisible();
   await button(box, 'Next').click();
-  const foot = box.locator('.wizard-nav');
+  return { box, foot: box.locator('.wizard-nav'), sent };
+}
+
+test('14: Copy or move a zone names the account, and its two last buttons stand in the bottom row', async ({ page }) => {
+  const { box, foot, sent } = await moveZone(page);
   await expect(button(box, 'Copy zone and records')).toHaveCount(1);
   await button(foot, 'Copy zone and records').click();
   await expect(box.getByText('Copy verified.')).toBeVisible();
@@ -670,4 +769,22 @@ if (process.env.SHOTS) for (const theme of ['light', 'dark']) for (const width o
   await expect(button(card, 'Restore it')).toBeVisible(); await shot('restore');
   await button(card, 'Restore it').click();
   await expect(card.locator('[data-new-id]')).toBeVisible(); await shot('restored');
+});
+if (process.env.SHOTS) for (const theme of ['light', 'dark']) for (const width of [1440, 390]) test(`pictures of review fixes ${theme} ${width}`, async ({ page }, info) => {
+  test.setTimeout(150_000);
+  await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+  await page.emulateMedia({ colorScheme: theme as 'light' | 'dark' });
+  await page.addInitScript((t) => { localStorage.setItem('theme', t); }, theme);
+  const shot = async (name: string) => { await page.waitForTimeout(400); await page.screenshot({ path: info.outputPath(`${name}-${width}-${theme}.png`), fullPage: true }); };
+  const { foot } = await moveZone(page);
+  await foot.scrollIntoViewIfNeeded(); await shot('zone-copy');
+  await page.unrouteAll({ behavior: 'ignoreErrors' });
+  const w = await world(page, { target: { writable: false } });
+  await review(page); await shot('look-only');
+  w.target = {};
+  await page.goto('about:blank');
+  const box = await review(page);
+  w.end = 'drop';
+  await button(box, 'Make this change').click();
+  await expect(page.locator('[data-change-doubt]')).toBeVisible(); await shot('unclear');
 });

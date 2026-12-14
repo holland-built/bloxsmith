@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import vm from 'node:vm'
 import { DOUBT } from './sentMark.js'
-import { WRITE_UNKNOWN, writeFailureText } from './writeFailure.js'
+import { isUnclear, writeFailureText } from './writeFailure.js'
 import { transformSync } from 'rolldown/experimental'
 import * as rules from './moreWizardRules.js'
 import { wizardStep } from './wizardState.js'
@@ -150,11 +150,11 @@ const editorBase = {
   editorLines, changesLabel, tickedCount, withSize: v => v, SHARE_PICKER: {},
   DevicesInput: 'devices', PrefixInput: 'prefix', FilterSelect: 'picker', FetchError: 'error',
   WritePreview: 'preview', ConfirmStep: 'confirm', setHashParams() {}, madeKind: () => false,
-  BeforeAfter: 'before-after', useDraftAccount: () => 'acct', DOUBT, WRITE_UNKNOWN, writeFailureText,
+  BeforeAfter: 'before-after', useDraftAccount: () => 'acct', DOUBT, isUnclear, writeFailureText,
   useSentMark: () => ({ stuck: false, check: () => false, begin() {}, end() {}, keep() {}, forget() {} }),
 }
 test('an Editor change with no clear answer is kept in doubt, and a refused one is not', async () => {
-  for (const [status, data, want] of [[500, {}, 'keep'], [200, null, 'keep'], [409, { error: 'changed since' }, 'end'], [200, { ok: true }, 'made']]) {
+  for (const [status, data, want] of [[500, {}, 'keep'], [200, null, 'keep'], [200, { created_unreadable: true, accepted: true, error: 'x' }, 'keep'], [502, { created_unreadable: true, error: 'the subnet MAY EXIST' }, 'keep'], [502, { tagging_failed: true, error: 'subnet created but tagging failed' }, 'keep'], [409, { error: 'changed since' }, 'end'], [200, { ok: true }, 'made']]) {
     const said = []
     const page = mount('../tabs/Editor.jsx', 'Editor', { ...editorBase,
       useSentMark: () => ({ stuck: false, check: () => false, begin: () => said.push('begin'), end: (made) => said.push(made ? 'made' : 'end'), keep: () => said.push('keep'), forget() {} }),

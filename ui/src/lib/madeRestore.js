@@ -1,5 +1,6 @@
 import { authFetch } from './authFetch.js'
 import { kindWord } from './madeItems.js'
+import { formatWhen } from './dates.js'
 
 export const RESTORE_KINDS = new Set(['dns_record', 'dns_zone', 'subnet', 'address_block', 'dhcp_range', 'host'])
 
@@ -12,9 +13,7 @@ export function restoreItem({ run, kind, id }, dry, confirm) {
 
 export function deletedWhen(iso) {
   const date = new Date(iso)
-  return Number.isNaN(date.getTime()) ? 'Date not recorded' : date.toLocaleString('en-GB', {
-    day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false,
-  })
+  return Number.isNaN(date.getTime()) ? 'Date not recorded' : formatWhen(date)
 }
 
 const valueText = (v) => typeof v === 'object' && v !== null ? Object.values(v).map(valueText).join(', ') : String(v ?? '')

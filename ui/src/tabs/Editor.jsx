@@ -14,7 +14,7 @@ import { changesLabel, editorLines, tickedCount } from '../lib/writeLines.js'
 import { useNetworkPrefill } from '../lib/prefill.js'
 import { canDelete as madeKind, checkDelete, confirmDelete, whoMade } from '../lib/madeDelete.js'
 import { failureText } from '../lib/api.js'
-import { WRITE_UNKNOWN, writeFailureText } from '../lib/writeFailure.js'
+import { isUnclear, writeFailureText } from '../lib/writeFailure.js'
 import BeforeAfter from '../components/BeforeAfter.jsx'
 import { useDraftAccount } from '../lib/draftAccount.js'
 import { DOUBT, useSentMark } from '../lib/sentMark.js'
@@ -328,7 +328,7 @@ export default function Editor({ start: params = {}, ro = false, tenant }) {
   // A change or delete with no clear answer is remembered, also after a reload
   // or in another tab, so it is never offered twice.
   const mark = useSentMark('edit', useDraftAccount(), true)
-  const ended = (msg) => { if (msg === WRITE_UNKNOWN) mark.keep(); else mark.end(false); return msg }
+  const ended = (data, msg) => { if (isUnclear(data, msg)) mark.keep(); else mark.end(false); return msg }
   const [missingTick, setMissingTick] = useState(0)
   useEffect(() => {
     // A picker's list, not its search box, is the field; a typed box is its input.
@@ -530,7 +530,7 @@ export default function Editor({ start: params = {}, ro = false, tenant }) {
       if (dry && generation !== previewGeneration.current) return
       const j = data || {}
       if (!ok || j.error || j.ok === false || (!dry && !data)) {
-        setResult({ ok: false, msg: dry ? j.error || 'request failed' : ended(writeFailureText(code, data, 'complete this change')) })
+        setResult({ ok: false, msg: dry ? j.error || 'request failed' : ended(data, writeFailureText(code, data, 'complete this change')) })
         setPreview(null)
         setStatus('idle')
         return
@@ -606,7 +606,7 @@ export default function Editor({ start: params = {}, ro = false, tenant }) {
       .then(({ ok, status: code, data }) => {
         const j = data || {}
         if (!ok || !data || j.error || j.ok === false) {
-          setResult({ ok: false, action: 'delete', msg: ended(writeFailureText(code, data, 'delete this item')) })
+          setResult({ ok: false, action: 'delete', msg: ended(data, writeFailureText(code, data, 'delete this item')) })
           setStatus('idle')
           return
         }

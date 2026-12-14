@@ -1,5 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { formatWhen } from './dates.js'
 import { deletedWhen, restoreFailureHeading, restoreItem, restoreOmissions, restoreSummary } from './madeRestore.js'
 
 test('restore sends identity only, then the server confirmation', async () => {
@@ -39,7 +40,7 @@ test('uncertain or completed restores never claim that nothing happened', () => 
 })
 
 test('deleted dates retain date and time, with an honest missing-date fallback', () => {
-  assert.match(deletedWhen('2026-12-09T14:02:00Z'), /9 Dec, \d\d:\d\d/)
+  assert.equal(deletedWhen('2026-12-09T14:02:00Z'), formatWhen('2026-12-09T14:02:00Z'), 'the one date style')
   assert.equal(deletedWhen('bad'), 'Date not recorded')
 })
 

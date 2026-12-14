@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { removeChart, saveChart } from './savedCharts.js'
 import { NO_PERMISSION, failureText } from './api.js'
-import { WRITE_NO_PERMISSION, WRITE_UNKNOWN, writeFailureText } from './writeFailure.js'
+import { isUnclear, MADE_UNREAD, WRITE_NO_PERMISSION, WRITE_UNKNOWN, writeFailureText } from './writeFailure.js'
 import { formatDay, formatTime, formatWhen } from './dates.js'
 import { SOURCES } from './valueWork.js'
 
@@ -100,7 +100,7 @@ test('a 5xx keeps its message only when the code knows what happened', () => {
     'could not record the change, so it was not made: disk full',
     'the reservation was made, but the DNS record may or may not exist. Check it in Infoblox.',
     'Infoblox answered yes, but a.com is still in the list',
-    'the tenant did not confirm this subnet (no answer from the tenant): the subnet MAY EXIST.',
+    'Infoblox did not confirm this subnet (no answer from the tenant): the subnet MAY EXIST.',
   ]) assert.equal(writeFailureText(502, { error }, 'save this'), error)
 })
 
@@ -161,4 +161,27 @@ test('a refusal after part of a list went in keeps the server message', () => {
 test('a failure shown beside a Try again button does not also say "try again in a moment" (GUI audit R3-C7)', () => {
   assert.equal(failureText(503, 'search the portal audit log', { retryShown: true }), 'Could not search the portal audit log.')
   assert.equal(failureText(403, 'search the portal audit log', { retryShown: true }), NO_PERMISSION)
+})
+
+// Each answer after which the change may be there (go/internal/edit, made.go).
+for (const [name, status, data, text] of [
+  ['made, not read back', 201, { created_unreadable: true, accepted: true, error: 'Infoblox made this subnet' }, MADE_UNREAD],
+  ['changed, not read back', 200, { updated_unreadable: true, accepted: true, error: 'Infoblox made this host change' }, MADE_UNREAD],
+  ['a yes that names no network', 502, { created_unreadable: true, error: 'Infoblox did not confirm this subnet (status 200): the subnet MAY EXIST.' }, null],
+  ['outcome unknown', 502, { ok: false, outcome: 'unknown', error: WRITE_UNKNOWN }, WRITE_UNKNOWN],
+  ['a delete whose result could not be saved', 500, { ok: false, outcome: 'unknown', error: 'The delete was sent, but its result could not be saved. Check Infoblox before trying again.' }, null],
+  ['made, its tags failed', 502, { ok: false, tagging_failed: true, error: 'subnet created but tagging failed' }, null],
+  ['a pick that may be removed', 502, { created_unreadable: true, pick_unknown: true, error: 'but it may or may not have been removed' }, null],
+  ['no answer at all', 0, null, WRITE_UNKNOWN],
+]) test(`an unclear answer is never clear: ${name}`, () => {
+  const said = writeFailureText(status, data, 'complete this change')
+  assert.equal(said, text ?? data.error)
+  assert.equal(isUnclear(data, said), true)
+})
+test('a refusal is clear, and what is still reserved keeps the server words', () => {
+  for (const [status, data] of [[409, { ok: false, error: 'It is in use.' }], [400, { error: 'bad name' }], [502, { outcome: 'refused', error: 'no' }]]) {
+    assert.equal(isUnclear(data, writeFailureText(status, data, 'x')), false)
+  }
+  const kept = { created_unreadable: true, accepted: true, addresses: [{}], error: 'The record was made. 10.0.0.5 stays reserved.' }
+  assert.equal(writeFailureText(201, kept, 'x'), kept.error)
 })

@@ -34,11 +34,24 @@ export function useListChange(job) {
   keepRef.current = keep
   const moved = useRef(false)
   const pending = useRef(false)
+  const [note, setNote] = useState('')
+  const doubt = sent.stuck ? sent.saved() : {}
   useEffect(() => (keep ? holdPage() : undefined), [keep])
   useOnAccountChange(() => { if (keepRef.current) { moved.current = true; setSwitched(true) } })
   const clear = useCallback(() => { if (!pending.current) setResult(null) }, [])
   return {
-    sending, result, switched, stuck: sent.stuck, clear, forget: sent.forget,
+    sending, result, switched, stuck: sent.stuck, clear,
+    /** The change in doubt: its name, the id of its list, and why it is still in doubt. */
+    doubt: { what: doubt.sentWhat, list: doubt.sentList, note },
+    /** Reads the list again. Only a list that was really read ends the doubt. */
+    async reread(feed) {
+      const seen = sent.saved()
+      setNote('Reading the list…')
+      const read = await reloadList(feed)
+      const done = read && sent.settle(seen)
+      setNote(done ? '' : read ? 'This change may still be on its way. Read the list again in two minutes.' : 'The list could not be read, so this stays until it is.')
+      return done
+    },
     /** Whether the account was switched since this change was pressed. */
     moved: () => moved.current,
     /** At the press: false when nothing may go out. */

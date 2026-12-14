@@ -11,14 +11,15 @@ import DeleteInside from './DeleteInside.jsx'
 import { useOneCheck } from '../lib/oneCheck.js'
 import { checkDelete, confirmDelete, whoMade } from '../lib/madeDelete.js'
 import { failureText } from '../lib/api.js'
-import { writeFailureText } from '../lib/writeFailure.js'
+import { isUnclear, writeFailureText } from '../lib/writeFailure.js'
 import { useRefGate } from '../lib/refGate.js'
+import './ax/Button.css'
 import { useHold } from '../lib/useHold.js'
 
 // The "are you sure" box: a separate red button, a Cancel, and no timer. With
 // takeFocus, keyboard focus lands on Cancel, so a second Enter cannot delete,
 // and Cancel hands focus back to the button that opened the box.
-export function ConfirmStep({ warn, note, failure, yesLabel, showYes = true, cancelLabel = 'Cancel', yesDisabled, onYes, onCancel, takeFocus, extra, off, refVerb = 'delete', children }) {
+export function ConfirmStep({ warn, note, failure, unclear, yesLabel, showYes = true, cancelLabel = 'Cancel', yesDisabled, onYes, onCancel, takeFocus, extra, off, refVerb = 'delete', children }) {
   const gate = useRefGate()
   const needsRef = showYes && !!refVerb
   const sayId = useId()
@@ -37,19 +38,18 @@ export function ConfirmStep({ warn, note, failure, yesLabel, showYes = true, can
       {note && <p className="text-note" style={{ color: COLORS.warn }}>{note}</p>}
       {extra}
       {off && <p className="text-note" style={{ color: COLORS.warn }}>{off}</p>}
-      {failure && <p role="alert" className="text-note" data-delete-failure="" style={{ color: COLORS.crit }}>{failure}</p>}
+      {failure && <p role="alert" className="text-note" data-delete-failure="" style={{ color: unclear ? COLORS.warn : COLORS.crit }}>{failure}</p>}
       {needsRef && gate.box}
       {needsRef && gate.blocked && <p className="text-note text-muted">Add a change reference to {refVerb}.</p>}
       <div className="flex gap-2">
         {showYes && (
           <button type="button" disabled={yesDisabled || (needsRef && gate.blocked)} onClick={() => { if (!yesDisabled && !(needsRef && gate.blocked)) onYes() }}
-            className="text-note font-medium px-3 py-1 rounded-control"
-            style={{ background: COLORS.crit, color: COLORS.onCrit }}>
+            className="ax-button ax-button-plain" data-variant="destructive">
             {yesLabel}
           </button>
         )}
         <button ref={cancelRef} type="button" onClick={() => { onCancel(); backRef.current?.focus?.() }}
-          className="text-note px-3 py-1 rounded-control border border-border text-txt">{cancelLabel}</button>
+          className="ax-button ax-button-plain">{cancelLabel}</button>
       </div>
     </div>
   )
@@ -117,7 +117,10 @@ export default function DeleteCheck({ kind, id, what, ro, onDone, asLink, title,
     setSending(false)
     setBusy(false)
     if (!r.ok || !r.data || r.data.ok === false) {
-      setFail({ text: writeFailureText(r.status, r.data, 'delete this item'), status: r.status })
+      const text = writeFailureText(r.status, r.data, 'delete this item')
+      const unclear = isUnclear(r.data, text)
+      // It changed, or it may be gone: look again before it is sent again.
+      setFail({ text, unclear, again: unclear || r.status === 409 })
       return
     }
     setCheck(null)
@@ -170,16 +173,16 @@ export default function DeleteCheck({ kind, id, what, ro, onDone, asLink, title,
       )}
       {check && !all && (
         <ConfirmStep warn={!safe} note={check.blocked} showYes={!check.gone && (!check.blocked || oneGo)} off={!check.gone && !check.blocked && ro ? `${ro}, so the final Delete is off.` : ''} cancelLabel={listed ? 'Close' : 'Cancel'}
-          refVerb={(oneGo && check.blocked) || fail?.status === 409 ? null : 'delete'}
+          refVerb={(oneGo && check.blocked) || fail?.again ? null : 'delete'}
           extra={listed && (
             <>
               <InsideList inside={check.inside} more={check.more} moreAtLeast={check.more_at_least} ro={ro} onDeleted={insideDeleted} label={`What is inside ${what || check.label}`} />
               {noGo && <p className="text-note text-muted" data-inside-why="">{noGo}</p>}
             </>
           )}
-          failure={fail?.text}
-          yesLabel={oneGo && check.blocked ? `Delete what is inside, then this ${KIND_WORDS[kind] || 'item'}` : busy ? (fail?.status === 409 ? 'Checking…' : 'Deleting…') : fail ? (fail.status === 409 ? 'Check again' : 'Try again') : 'Delete it'}
-          yesDisabled={oneGo && check.blocked ? busy : busy || ro} onYes={oneGo && check.blocked ? () => setAll(true) : fail?.status === 409 ? ask : del} onCancel={() => { setCheck(null); setFail(null) }}>
+          failure={fail?.text} unclear={fail?.unclear}
+          yesLabel={oneGo && check.blocked ? `Delete what is inside, then this ${KIND_WORDS[kind] || 'item'}` : busy ? (fail?.again ? 'Checking…' : 'Deleting…') : fail ? (fail.again ? 'Check again' : 'Try again') : 'Delete it'}
+          yesDisabled={oneGo && check.blocked ? busy : busy || ro} onYes={oneGo && check.blocked ? () => setAll(true) : fail?.again ? ask : del} onCancel={() => { setCheck(null); setFail(null) }}>
           <span className="font-medium">{title || check.label}</span>
           <span className="block" style={{ color: safe || check.gone ? undefined : COLORS.warn }}>{whoMade(check)}{warnUndo && !check.gone && !check.blocked ? ' Deleting cannot be undone in Infoblox.' : ''}</span>
         </ConfirmStep>

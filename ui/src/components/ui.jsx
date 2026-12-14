@@ -2758,6 +2758,7 @@ export function PreviewApply({
   applyLabel = 'Apply',
   busyLabel = 'Working…',
   destructive = false,
+  unclear = false, // no clear answer: a warning, not a failure
   error,
   message,
   part = 'all',
@@ -2835,7 +2836,7 @@ export function PreviewApply({
         <div
           role="alert"
           className="text-copy rounded-control px-3 py-2"
-          style={{ background: 'var(--pill-crit-bg)', color: 'var(--pill-crit-fg)', border: `1px solid ${COLORS.crit}` }}
+          style={{ background: `var(--pill-${unclear ? 'warn' : 'crit'}-bg)`, color: `var(--pill-${unclear ? 'warn' : 'crit'}-fg)`, border: `1px solid ${unclear ? COLORS.warn : COLORS.crit}` }}
         >
           {error}
         </div>
