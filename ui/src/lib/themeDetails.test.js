@@ -45,7 +45,7 @@ function classesAfter(marker) {
 
 const secondary = [
   ['Arrange panels', () => classesAfter('data-layout-arrange=""')],
-  ['Arrange row actions', () => ui.match(/const rowBtn =\s*'([^']+)'/)?.[1]],
+  ['Arrange row actions', () => read('components/ArrangeDialog.jsx').match(/const rowBtn =\s*'([^']+)'/)?.[1]],
   ['Show anyway', () => classesAfter('aria-label={`Show anyway:')],
 ]
 for (const [name, getClasses] of secondary) {

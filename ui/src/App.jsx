@@ -36,13 +36,15 @@ const Lab = lazy(() => import('./tabs/Lab.jsx'))
 const Automate = lazy(() => import('./tabs/AutomatePage.jsx'))
 const PageIndex = lazy(() => import('./components/PageIndex.jsx'))
 const DossierPage = lazy(() => import('./components/DossierPage.jsx'))
-import { FOCUS_RING, PageHelp, Skeleton } from './components/ui.jsx'
+import { PageHelp, Skeleton } from './components/ui.jsx'
 import { MACHINE_TEXT } from './lib/machineText.js'
 import { closeSearch, leaveSearch, openSearch, useSearch } from './lib/openSearch.js'
 import UpdateButton from './components/UpdateButton.jsx'
 import { updateReady, useUpdate } from './lib/updateState.js'
 import ConnStatus, { LastRead, RefreshControl } from './components/ConnStatus.jsx'
 import VaultGate from './components/VaultGate.jsx'
+import LoadBoundary from './components/LoadBoundary.jsx'
+import { sheetBtn } from './lib/sheetBtn.js'
 // The Settings sheet is fetched when it is first opened. It is 19 KB that no
 // first paint needs, and with it in the entry file #provision went over the
 // budget tests/bundle-budget.spec.ts holds it to.
@@ -64,7 +66,7 @@ const Palette = lazy(() => import('./components/Palette.jsx'))
 function Search(props) {
   const search = useSearch()
   return search && (
-    <SettingsBoundary what="Search" onClose={leaveSearch}>
+    <LoadBoundary what="Search" onClose={leaveSearch}>
       <Suspense fallback={<>
         <button type="button" tabIndex={-1} aria-label="Close search" className="fixed inset-0 z-[200] cursor-default bg-[var(--color-scrim)]" onClick={leaveSearch} />
         <div role="dialog" aria-label="Command palette" className="search-wait">
@@ -72,7 +74,7 @@ function Search(props) {
             onChange={(e) => { search.text = e.target.value; search.enter = false }} onKeyDown={(e) => { if (e.key === 'Enter') search.enter = true; else if (e.key === 'Tab') e.preventDefault() }} />
         </div>
       </>}><Palette {...props} search={search} onClose={closeSearch} /></Suspense>
-    </SettingsBoundary>
+    </LoadBoundary>
   )
 }
 const ViewOffer = lazy(() => import('./components/ViewOffer.jsx'))
@@ -258,31 +260,6 @@ const TabLoading = () => (
 // The wording is aimed at whoever is actually looking at it, who is an operator
 // and not an engineer: it says what happened and the one thing that fixes it.
 // No error code, no stack, no "unexpected error occurred".
-// The Settings sheet loads on demand, so its file can fail to arrive (the app
-// updated under an open page and the old file is gone). The page behind is
-// inert while the sheet is open, so the message is pinned where it is seen and
-// carries its own two ways out: reload, or close and carry on without Settings.
-const SHEET_BTN = `px-2.5 py-1 rounded-control border border-border text-copy text-txt cursor-pointer hover:border-border-hover ${FOCUS_RING}`
-
-class SettingsBoundary extends Component {
-  state = { failed: false }
-
-  static getDerivedStateFromError() {
-    return { failed: true }
-  }
-
-  render() {
-    if (!this.state.failed) return this.props.children
-    return (
-      <div data-load-failed="" className="fixed top-4 inset-x-4 z-[200] flex flex-wrap items-center gap-3 border border-border bg-card p-4 text-copy text-txt">
-        <span role="alert" className="flex-1">{this.props.what || 'Settings'} could not load.</span>
-        <button type="button" ref={(el) => el?.focus()} onClick={() => location.reload()} className={SHEET_BTN}>Reload the page</button>
-        <button type="button" onClick={this.props.onClose} className={SHEET_BTN}>Close</button>
-      </div>
-    )
-  }
-}
-
 class TabErrorBoundary extends Component {
   state = { failed: false, tab: null }
 
@@ -323,7 +300,7 @@ class TabErrorBoundary extends Component {
       <div className="p-5">
         <div className="flex flex-wrap items-center gap-3 border border-border bg-card p-4 text-copy text-txt">
           <span role="alert" className="flex-1">This page could not load. The app may have just been updated.</span>
-          <button type="button" onClick={() => location.reload()} className={SHEET_BTN}>Reload the page</button>
+          <button type="button" onClick={() => location.reload()} className={sheetBtn()}>Reload the page</button>
         </div>
       </div>
     )
@@ -684,7 +661,7 @@ export default function App() {
                         <span className="sr-only">All pages</span>
                       </button>
                       {openGroup === 'menu' && (
-                        <SettingsBoundary what="The menu" onClose={() => setOpenGroup(null)}><Suspense fallback={null}>
+                        <LoadBoundary what="The menu" onClose={() => setOpenGroup(null)}><Suspense fallback={null}>
                           <PhoneMenu menuRef={menuRef} groups={shownGroups} tabs={shownTabs} tab={navTab} view={view} onAllPages={showAllPages} anchor={btnRefs.current.menu}
                             brand={<BrandLogoImg domain={brandDomain} bust={logoBust} className="h-7 w-7 rounded-mark" />}
                             onHelp={groupOf(tab) ? () => { setOpenGroup(null); setShowPhoneHelp(true) } : undefined}
@@ -693,7 +670,7 @@ export default function App() {
                             // The chosen row goes with the menu. Choosing the page already open
                             // changes no tab, so nothing else would give focus a place to land.
                             onPick={() => { setOpenGroup(null); mainRef.current?.focus() }} />
-                        </Suspense></SettingsBoundary>
+                        </Suspense></LoadBoundary>
                       )}
                     </div>
                   </nav>
@@ -775,7 +752,7 @@ export default function App() {
           {`${activeLabel} page`}
         </div>
         {showAccounts && (
-          <SettingsBoundary onClose={() => setShowAccounts(false)}>
+          <LoadBoundary onClose={() => setShowAccounts(false)}>
             {/* The page behind is already inert, so the wait is said out loud,
                 dimmed like the sheet it is about to become, and can be left: a
                 fetch that never answers must not hold the page. */}
@@ -784,21 +761,21 @@ export default function App() {
                 <div className="fixed inset-0 z-[200] grid place-items-center bg-[var(--color-scrim)] text-copy text-txt">
                   <div className="flex items-center gap-3 border border-border bg-card p-4">
                     <span role="status">Loading settings…</span>
-                    <button type="button" onClick={() => setShowAccounts(false)} className={SHEET_BTN}>Cancel</button>
+                    <button type="button" onClick={() => setShowAccounts(false)} className={sheetBtn()}>Cancel</button>
                   </div>
                 </div>
               }
             >
               <TenantManager initialSection={typeof showAccounts === 'string' ? showAccounts : 'connections'} onClose={() => setShowAccounts(false)} onOpenHelp={openHelpFromSettings} onOpenSetup={() => { setShowAccounts(false); setShowSetup(true) }} />
             </Suspense>
-          </SettingsBoundary>
+          </LoadBoundary>
         )}
         {/* Outside the inert wrapper, like the settings sheet above it and for
             the same reason: inert content is not exposed at all, so a dialog
             rendered inside it would be unreachable by the pointer, the Tab key
             and a screen reader alike. */}
         {/* Help from the phone menu, which has closed by now. */}
-        {showPhoneHelp && <SettingsBoundary what="Help" onClose={closePhoneHelp}><Suspense fallback={null}><DocsPanel anchor={activeLabel} onClose={closePhoneHelp} /></Suspense></SettingsBoundary>}
+        {showPhoneHelp && <LoadBoundary what="Help" onClose={closePhoneHelp}><Suspense fallback={null}><DocsPanel anchor={activeLabel} onClose={closePhoneHelp} /></Suspense></LoadBoundary>}
         {showHeaderHelp && <Suspense fallback={<p role="status">Loading Help…</p>}><HeaderHelp onClose={() => setShowHeaderHelp(false)} /></Suspense>}
         {showSetup && (
           <Suspense fallback={null}>
@@ -806,7 +783,7 @@ export default function App() {
           </Suspense>
         )}
         {showBrand && (
-          <SettingsBoundary onClose={() => setShowBrand(false)}>
+          <LoadBoundary onClose={() => setShowBrand(false)}>
             <Suspense fallback={null}>
               <BrandEdit
                 onClose={() => setShowBrand(false)}
@@ -816,7 +793,7 @@ export default function App() {
                 }}
               />
             </Suspense>
-          </SettingsBoundary>
+          </LoadBoundary>
         )}
       </div>
     </VaultGate>

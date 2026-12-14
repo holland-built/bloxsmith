@@ -62,7 +62,7 @@ for (const width of PHONES) {
     });
   }
 
-  test(`best practices at ${width}px: an opened row with long values stays on the page`, async ({ page }) => {
+  test(`best practices at ${width}px: an opened check with long values stays on the page`, async ({ page }) => {
     const long = 'a-very-long-host-name-with-no-spaces.datacentre.example.internal';
     const checks = Array.from({ length: 7 }, (_, i) => ({
       id: `check-${i}`, severity: 'high', status: 'problem', title: `Problem number ${i}`, why: 'Why it matters.',
@@ -71,11 +71,12 @@ for (const width of PHONES) {
     await page.route('**/api/best-practices', (r) => r.fulfill(json({ checks })));
     await page.setViewportSize({ width, height: 800 });
     await page.goto('/#best-practices');
-    const rows = page.getByRole('list', { name: 'Best practice checks' }).locator(':scope > li');
-    await expect(rows).toHaveCount(7);
-    for (let i = 0; i < 7; i++) await rows.nth(i).locator('summary').click();
+    const panel = page.locator('[data-panel-id="bp-checks"]');
+    await expect(panel.locator('[data-ev-row]')).toHaveCount(7);
+    await panel.locator('[data-ev-row]').first().click();
+    await expect(panel.locator('.bp-items li')).toContainText(long);
     expect(await sideways(page)).toBeLessThanOrEqual(0);
-    const off = await page.$$eval('.bp-items li > *', (els) =>
+    const off = await panel.locator('.bp-items li > *').evaluateAll((els) =>
       els.filter((el) => el.getBoundingClientRect().right > innerWidth + 0.5).length);
     expect(off).toBe(0);
   });

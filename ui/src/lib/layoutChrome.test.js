@@ -41,6 +41,8 @@ import { fileURLToPath } from 'node:url'
 const here = path.dirname(fileURLToPath(import.meta.url))
 const UI_PATH = path.join(here, '..', 'components', 'ui.jsx')
 const src = fs.readFileSync(UI_PATH, 'utf8')
+// The "Arrange this page" window has its own file, fetched when it is opened.
+const arrange = fs.readFileSync(path.join(here, '..', 'components', 'ArrangeDialog.jsx'), 'utf8')
 
 // The line each attribute is rendered on, ignoring the places it appears
 // inside a string (CardGrid's focus-restore effect builds a querySelector out
@@ -164,12 +166,12 @@ test('the generated help sentence about moving rides the same switch as the rows
   // from (arrangeItems is the saved order minus the hidden tiles) and the same
   // one that decides whether the rows above it are draggable at all.
   assert.match(
-    src,
+    arrange,
     /\{items\.length > 1 \? `\$\{LAYOUT_HELP_MOVE\} \$\{LAYOUT_HELP_REST\}` : LAYOUT_HELP_REST\}/,
     'the window footer no longer picks its sentences with `items.length > 1` — a one-panel page would ' +
       'promise a reorder it cannot do',
   )
-  const rest = /const LAYOUT_HELP_REST =\n([\s\S]*?)\n\n/.exec(src)
+  const rest = /const LAYOUT_HELP_REST =\n([\s\S]*?)\n\n/.exec(arrange)
   assert.ok(rest, 'LAYOUT_HELP_REST has been renamed or removed')
   // The half that is rendered unconditionally may not mention the grip or the
   // gesture — those belong to LAYOUT_HELP_MOVE, which is gated.
@@ -184,7 +186,8 @@ test('the layout sentences are said in ONE place, and it is not the per-panel he
   //
   // (a) Each string is declared once and read once. A second read site is how a
   //     "just this one panel too" exception gets in.
-  const reads = src
+  assert.doesNotMatch(src, /LAYOUT_HELP_/, 'the layout sentences are back in ui.jsx, beside every panel')
+  const reads = arrange
     .split('\n')
     .map((line, i) => ({ line: i + 1, text: line.trim() }))
     .filter((l) => /LAYOUT_HELP_(MOVE|REST)/.test(l.text) && !l.text.startsWith('//'))
@@ -207,10 +210,10 @@ test('the layout sentences are said in ONE place, and it is not the per-panel he
   // (b) That one render site is inside ArrangeDialog, not inside Card. Bounded
   //     the same way the popup test below bounds it: from the function keyword
   //     to the first `}` back at column 0.
-  const dialog = /^function ArrangeDialog\(/m.exec(src)
-  assert.ok(dialog, 'ArrangeDialog has been renamed or removed from components/ui.jsx')
-  const dialogStart = src.slice(0, dialog.index).split('\n').length
-  const dialogEnd = dialogStart + src.slice(dialog.index).slice(0, src.slice(dialog.index).indexOf('\n}\n')).split('\n').length
+  const dialog = /^export default function ArrangeDialog\(/m.exec(arrange)
+  assert.ok(dialog, 'ArrangeDialog has been renamed or removed from components/ArrangeDialog.jsx')
+  const dialogStart = arrange.slice(0, dialog.index).split('\n').length
+  const dialogEnd = dialogStart + arrange.slice(dialog.index).slice(0, arrange.slice(dialog.index).indexOf('\n}\n')).split('\n').length
   assert.ok(
     renders[0].line > dialogStart && renders[0].line < dialogEnd,
     `the layout sentences are rendered at line ${renders[0].line}, outside ArrangeDialog ` +
@@ -322,11 +325,11 @@ test('the popup edits the ONE layout state, through the ONE commit path', () => 
   // So: every action in the popup is one of the three helpers below, each of
   // which snapshots, calls ctx.apply(next, true), and announces. Read as source
   // because `npm test` cannot mount JSX (see this file's header).
-  const dialog = /^function ArrangeDialog\(/m.exec(src)
-  assert.ok(dialog, 'ArrangeDialog has been renamed or removed from components/ui.jsx')
+  const dialog = /^export default function ArrangeDialog\(/m.exec(arrange)
+  assert.ok(dialog, 'ArrangeDialog has been renamed or removed from components/ArrangeDialog.jsx')
   // Just this component, not the rest of the file: its closing brace is the
   // first `}` back at column 0, because everything inside it is indented.
-  const after = src.slice(dialog.index)
+  const after = arrange.slice(dialog.index)
   const close = after.indexOf('\n}\n')
   assert.ok(close > 0, 'ArrangeDialog has no closing brace at column 0 — this reader cannot bound it')
   const body = after.slice(0, close)
