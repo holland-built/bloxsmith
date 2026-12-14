@@ -251,7 +251,7 @@ test('D14: Drift results use plain sentence-case words', async ({ page }) => {
   await pickOption(tpl, 'baseline-site');
   await page.getByRole('button', { name: 'Compare', exact: true }).click();
   await expect(page.getByText('7 differences')).toBeVisible();
-  await expect(page.getByText('Subnets', { exact: true })).toBeVisible();
+  await expect(page.getByText('Networks', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: '+1 more' }).click();
   await expect(page.getByRole('button', { name: 'Show less' })).toBeVisible();
   reply = { found: true, site: 'baseline-site', drifted: false, drifts: [] };
