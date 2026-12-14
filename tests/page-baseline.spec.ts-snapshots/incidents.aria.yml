@@ -1,12 +1,7 @@
 - main "Incidents page":
   - heading "Incidents" [level=1]
   - text: /Updated \d+:\d+ PM/
-  - term: What it is for
-  - definition: Review incidents and suggested actions.
-  - term: When to use it
-  - definition: Use it to decide what needs attention next.
-  - term: What it can change
-  - definition: Changes your Infoblox Resolve and Reopen change an action in Infoblox.
+  - group: Review incidents and suggested actions. Changes your Infoblox About this page
   - button "Arrange panels"
   - button "About Severity Counts": ⓘ
   - button "Options for Severity Counts": ⋯

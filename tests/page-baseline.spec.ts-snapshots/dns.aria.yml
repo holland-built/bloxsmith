@@ -1,12 +1,7 @@
 - main "DNS page":
   - heading "DNS" [level=1]
   - text: /Updated \d+:\d+ PM/
-  - term: What it is for
-  - definition: See how DNS is answering and check your zones.
-  - term: When to use it
-  - definition: Use it when a name does not work or lookups are slow.
-  - term: What it can change
-  - definition: Changes your Infoblox Copy or move a zone and its records to another DNS view or saved account. Comparing DNS views changes nothing.
+  - group: See how DNS is answering and check your zones. Changes your Infoblox About this page
   - list "Headline numbers":
     - listitem:
       - button /DNS queries \d+ a second/

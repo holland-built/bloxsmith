@@ -1,12 +1,7 @@
 - main "Check setup page":
   - heading "Check setup" [level=1]
   - text: /Updated \d+:\d+ PM/
-  - term: What it is for
-  - definition: Find problems in your Infoblox setup.
-  - term: When to use it
-  - definition: Use it before a review or when checking a new setup.
-  - term: What it can change
-  - definition: Read only It lists findings and does not fix them.
+  - group: Find problems in your Infoblox setup. Read only About this page
   - term: What it reads
   - definition: Servers, DHCP pairs, DNS settings and risky DNS records
   - term: Account

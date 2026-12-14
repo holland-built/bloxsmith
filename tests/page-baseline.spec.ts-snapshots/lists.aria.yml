@@ -1,11 +1,6 @@
 - main "Block or allow websites page":
   - heading "Block or allow websites" [level=1]
-  - term: What it is for
-  - definition: Add websites to a policy in five steps.
-  - term: When to use it
-  - definition: Use it to block, allow or record visits to a list of websites.
-  - term: What it can change
-  - definition: Changes your Infoblox Preview comes before Apply. Added websites affect every policy that uses the list.
+  - group: Add websites to a policy in five steps. Changes your Infoblox About this page
   - region "Add websites to a policy":
     - paragraph: Add websites to a policy
     - paragraph:

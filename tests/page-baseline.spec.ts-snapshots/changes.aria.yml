@@ -1,12 +1,7 @@
 - main "Changes by item page":
   - heading "Changes by item" [level=1]
   - text: /Last 6 hours only Updated \d+:\d+ PM/
-  - term: What it is for
-  - definition: See who changed what, in the last 24 hours or yesterday.
-  - term: When to use it
-  - definition: Use it when you need to trace a recent change.
-  - term: What it can change
-  - definition: Changes your Infoblox The latest job can be removed, after a check you confirm.
+  - group: See who changed what, in the last 24 hours or yesterday. Changes your Infoblox About this page
   - group "Which changes":
     - button "Last 24 hours" [pressed]
     - button "Yesterday"

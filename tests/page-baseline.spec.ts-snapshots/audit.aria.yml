@@ -1,12 +1,7 @@
 - main "Activity page":
   - heading "Activity" [level=1]
   - text: /Updated \d+:\d+ PM/
-  - term: What it is for
-  - definition: See who did what in Bloxsmith and the Infoblox Portal.
-  - term: When to use it
-  - definition: Use it to trace an action or check the Bloxsmith log.
-  - term: What it can change
-  - definition: Read only Searching or loading older entries changes nothing.
+  - group: See who did what in Bloxsmith and the Infoblox Portal. Read only About this page
   - region "Can you trust this log": /Audit log Intact 5 entries checked; none changed or removed How to check it yourself Last entry \d+:\d+ AM Jan 1, \d+ Couldn't delete a DNS record Couldn't be saved 0 log entries, since the app started/
   - button "Arrange panels"
   - heading "Audit log" [level=2]

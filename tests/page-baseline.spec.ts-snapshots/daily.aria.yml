@@ -3,12 +3,7 @@
   - text: /Updated \d+:\d+ PM/
   - button "Copy"
   - button "Print"
-  - term: What it is for
-  - definition: See the issues to review today.
-  - term: When to use it
-  - definition: Use it for your morning check.
-  - term: What it can change
-  - definition: Read only It shows the latest network and security readings.
+  - group: See the issues to review today. Read only About this page
   - region "This morning":
     - status:
       - heading "4 things to look at" [level=2]

@@ -1,11 +1,6 @@
 - main "Ask AI page":
   - heading "Ask AI" [level=1]
-  - term: What it is for
-  - definition: Ask questions about your network in plain words.
-  - term: When to use it
-  - definition: Use it when you need help finding or understanding something.
-  - term: What it can change
-  - definition: Changes your Infoblox Questions only read; job forms can make changes after Preview.
+  - group: Ask questions about your network in plain words. Changes your Infoblox About this page
   - heading "Ask AI" [level=2]
   - 'button "About: Ask AI"': "About: ⓘ"
   - heading "What do you want to know or do?" [level=3]
