@@ -1,5 +1,5 @@
 import { test, expect } from './fixtures';
-import { installBaselineWorld } from './page-fixtures';
+import { FIXED_NOW, installBaselineWorld } from './page-fixtures';
 import { pickOption } from './pick-option';
 import { expectStep, goToWizardStep, newEditorItem, wizard } from './wizard-helpers';
 import type { Locator, Page, Route } from '@playwright/test';
@@ -38,7 +38,7 @@ async function world(page: Page, opts: { target?: Record<string, unknown> | 'dow
     hold: undefined as undefined | Promise<void>, release: () => {},
     wait() { w.hold = new Promise((go) => { w.release = () => { w.hold = undefined; go(); }; }); },
     // Another account is picked, in this page or another browser tab.
-    switch() { w.tenant = OTHER; return page.evaluate(() => window.dispatchEvent(new Event('bx:tenant-changed'))); },
+    switch(to = OTHER) { w.tenant = to; return page.evaluate(() => window.dispatchEvent(new Event('bx:tenant-changed'))); },
   };
   await page.route('**/api/vault/write-target*', (r) => (w.target === 'down' ? r.fulfill(json({ error: 'unreachable' }, 502))
     : r.fulfill(json({ known: true, tenant: w.tenant, label: w.tenant === HERE ? NAME : 'Other Account', writable: true, ...(w.target as object) }))));
@@ -241,9 +241,11 @@ test('2: pressing twice while the answer is on its way sends one change, one del
 
 // ---- the two known faults ----
 
-for (const [end, said, role] of [['ok', 'DNS record updated.', 'status'], ['drop', UNSURE, 'alert'], ['refused', 'Infoblox refused it: the range is locked.', 'alert']] as const) {
-  test(`2, 9: an edit that ends (${end}) after the account was switched still shows its result, and only Close`, async ({ page }) => {
-    const w = await world(page);
+test('2, 9: an edit that ends after the account was switched still shows its result, and only Close', async ({ page }) => {
+  const w = await world(page);
+  // The one with no clear answer comes last, because it holds the next change.
+  for (const [end, said, role] of [['ok', 'DNS record updated.', 'status'], ['refused', 'Infoblox refused it: the range is locked.', 'alert'], ['drop', UNSURE, 'alert']] as const) await test.step(end, async () => {
+    w.patches.length = 0; w.records = [{ ...REC }];
     const box = await review(page);
     w.end = end; w.wait();
     await button(box, 'Make this change').click();
@@ -260,12 +262,14 @@ for (const [end, said, role] of [['ok', 'DNS record updated.', 'status'], ['drop
     await expect(page.getByRole('combobox', { name: 'Zone', exact: true })).toBeVisible();
     await expect(button(page, 'Make this change')).toHaveCount(0);
     expect(live(w.patches)).toHaveLength(1);
+    await w.switch(HERE);
   });
-}
+});
 
-for (const [end, said] of [['ok', '10.0.41.7 was released.'], ['server', UNSURE]] as const) {
-  test(`4: a release that ends (${end}) after the account was switched still shows its result`, async ({ page }) => {
-    const w = await world(page);
+test('4: a release that ends after the account was switched still shows its result', async ({ page }) => {
+  const w = await world(page);
+  for (const [end, said] of [['ok', '10.0.41.7 was released.'], ['server', UNSURE]] as const) await test.step(end, async () => {
+    w.deletes.length = 0; w.addresses = [{ ...ADDR }];
     const box = await checkRelease(page);
     w.end = end; w.wait();
     await button(box, 'Confirm release').click();
@@ -278,8 +282,9 @@ for (const [end, said] of [['ok', '10.0.41.7 was released.'], ['server', UNSURE]
     await button(left(page), 'Close').click();
     await expect(left(page)).toHaveCount(0);
     expect(live(w.deletes)).toHaveLength(1);
+    await w.switch(HERE);
   });
-}
+});
 
 test('2: an account switched between the check and the change stops it before it is sent', async ({ page }) => {
   const w = await world(page);
@@ -635,6 +640,7 @@ test('12: a restore check that is slow to download says so, and one that cannot 
 
 test('2, 9: a restore that ends after the account was switched still shows its result', async ({ page }) => {
   const w = await world(page);
+  await page.clock.install({ time: FIXED_NOW });
   let go = () => {};
   const held = new Promise<void>((done) => { go = done; });
   const { sent, card } = await restore(page, w, async (r) => { await held; await r.fulfill(json({ ok: true, new_id: 'dns/record/new' })); });
@@ -642,6 +648,8 @@ test('2, 9: a restore that ends after the account was switched still shows its r
   await expect.poll(() => live(sent).length).toBe(1);
   const read = page.waitForResponse('**/api/desk/runs');
   await w.switch();
+  // History reads its list again every 10 seconds; those pass at once here.
+  await page.clock.runFor(10_000);
   await read;
   await page.waitForTimeout(300);
   await expect(card).toContainText('still on its way');
@@ -730,23 +738,34 @@ test('13: the review keeps its words when the view is switched, and a later edit
 });
 
 const LONG = 'a-very-long-service-name-for-the-second-floor-meeting-rooms.and-their-screens';
-for (const width of [1440, 1000, 390]) test(`14: the new value is on screen as soon as the preview is, at ${width}px`, async ({ page }) => {
-  await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+const SCREENS = [[1440, 900], [1000, 900], [390, 844]] as const;
+test('14: the new value is on screen as soon as the preview is, at every width', async ({ page }) => {
   await world(page);
-  const box = await review(page);
-  await expect(box.locator('[data-change-of="value"]')).toBeInViewport({ ratio: 1 });
+  const box = await openRecords(page);
+  for (const [width, height] of SCREENS) await test.step(`${width}px`, async () => {
+    await page.setViewportSize({ width, height });
+    await page.evaluate(() => scrollTo(0, 0));
+    await button(box, 'Edit').first().click();
+    await box.getByLabel('Value', { exact: true }).fill('10.0.41.200');
+    await button(box, 'Preview').click();
+    await expect(box.locator('[data-write-preview]')).toBeVisible();
+    await expect(box.locator('[data-change-of="value"]')).toBeInViewport({ ratio: 1 });
+    await button(box, 'Cancel').click();
+  });
 });
 
-for (const width of [1440, 1000, 390]) test(`14: the edit and release reviews fit a ${width}px screen, with every button in reach`, async ({ page }) => {
-  await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+test('14: the edit and release reviews fit every screen, with every button in reach', async ({ page }) => {
   await world(page, { records: [{ ...REC, name_in_zone: LONG, comment: LONG }], addresses: [{ ...ADDR, name: LONG }], target: { require_ref: true } });
   for (const [open, last] of [[() => review(page, `${LONG}.example`), 'Make this change'], [() => checkRelease(page), 'Confirm release']] as const) {
     const box = await open();
-    await button(box, last).scrollIntoViewIfNeeded();
-    const b = (await button(box, last).boundingBox())!;
-    expect(b.x).toBeGreaterThanOrEqual(0);
-    expect(b.x + b.width).toBeLessThanOrEqual(width);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+    for (const [width, height] of SCREENS) {
+      await page.setViewportSize({ width, height });
+      await button(box, last).scrollIntoViewIfNeeded();
+      await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `${width}px`).toBeLessThanOrEqual(0);
+      const b = (await button(box, last).boundingBox())!;
+      expect(b.x, `${width}px`).toBeGreaterThanOrEqual(0);
+      expect(b.x + b.width, `${width}px`).toBeLessThanOrEqual(width);
+    }
   }
 });
 

@@ -66,14 +66,19 @@ test('4, 9: Compare sends one read per press and lists every difference with its
   await expect.poll(() => sent).toEqual([{ template: 'site-a' }, { template: 'site-a', ip_space: 'Default' }, { template: 'site-a', ip_space: 'Default' }]);
 });
 
-for (const [what, status, body] of [['an empty answer', 200, {}], ['a list', 200, []], ['no list of differences', 200, { found: true, drifted: true }], ['a refusal', 502, { error: 'the IP space could not be read' }]] as const)
-  test(`4: ${what} is never read as a match or as no site`, async ({ page }) => {
-    await compare(page, (r) => json(r, body, status));
-    await pickOption(template(page), 'site-a');
+test('4: an empty answer, a list, no differences or a refusal is never read as a match or as no site', async ({ page }) => {
+  let reply: [unknown, number] = [{}, 200];
+  await compare(page, (r) => json(r, ...reply));
+  await pickOption(template(page), 'site-a');
+  for (const [what, status, body] of [['an empty answer', 200, {}], ['a refusal', 502, { error: 'the IP space could not be read' }], ['a list', 200, []], ['no list of differences', 200, { found: true, drifted: true }]] as const) await test.step(what, async () => {
+    reply = [body, status];
     await go(page).click();
     await expect(answer(page).getByRole('alert')).toContainText(status === 200 ? 'The answer could not be read' : 'the IP space could not be read');
     await expect(answer(page)).not.toContainText(/Matches the template|No site in Infoblox|No differences/);
+    await back(page).click();
+    await step(page, '1 of 2');
   });
+});
 
 test('3: Back, and the browser\'s Back, drop a comparison still on its way', async ({ page }) => {
   const late: Route[] = [];
@@ -462,31 +467,34 @@ test('8: a setting read again after a save, without success, says Could not chec
 });
 
 // ---------- Size, themes and keyboard ----------
-for (const [width, height] of [[1440, 900], [1000, 900], [390, 844], [720, 450]] as const)
-  test(`14: the three screens fit ${width} by ${height} with no sideways scrolling`, async ({ page }) => {
-    await page.setViewportSize({ width, height });
+for (const [on, sizes] of [['on a computer', [[1440, 900], [1000, 900]]], ['on a phone and zoomed in', [[390, 844], [720, 450]]]] as [string, [number, number][]][])
+  test(`14: the three screens fit ${on} with no sideways scrolling`, async ({ page }) => {
+    const each = async (look: (width: number, height: number) => Promise<void>) => { for (const [width, height] of sizes) { await page.setViewportSize({ width, height }); await look(width, height); } };
+    await page.setViewportSize({ width: sizes[0][0], height: sizes[0][1] });
     await charts(page);
     await page.goto('/#chart');
     await expect(chartHeading(page)).toBeVisible({ timeout: 20_000 });
-    await noSideways(page);
+    await each(() => noSideways(page));
     await next(page, 'Add to a page').click();
     await step(page, '2 of 3');
-    await noSideways(page);
+    await each(() => noSideways(page));
     await compare(page);
     await pickOption(template(page), 'site-a');
     await go(page).click();
     await expect(answer(page)).toContainText('9 differences');
-    await noSideways(page);
+    await each(() => noSideways(page));
     await checklist(page);
     const box = await open(page);
-    await noSideways(page);
-    for (const name of ['Close', 'Finish']) {
-      const b = box.getByRole('button', { name, exact: true });
-      await b.scrollIntoViewIfNeeded();
-      const at = (await b.boundingBox())!;
-      expect(at.x >= 0 && at.x + at.width <= width && at.y + at.height <= height).toBe(true);
-      expect(at.height).toBeGreaterThanOrEqual(40);
-    }
+    await each(async (width, height) => {
+      await noSideways(page);
+      for (const name of ['Close', 'Finish']) {
+        const b = box.getByRole('button', { name, exact: true });
+        await b.scrollIntoViewIfNeeded();
+        const at = (await b.boundingBox())!;
+        expect(at.x >= 0 && at.x + at.width <= width && at.y + at.height <= height, `${name} at ${width}px`).toBe(true);
+        expect(at.height).toBeGreaterThanOrEqual(40);
+      }
+    });
   });
 
 test('13: Compare works by keyboard alone, and focus follows the steps', async ({ page }) => {

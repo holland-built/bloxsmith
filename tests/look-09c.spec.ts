@@ -26,7 +26,8 @@ async function world(page: Page, id: Id, frames: object[], onLive = (_w: World) 
   await page.route(`**${JOBS[id].path}?*`, (r) => {
     if (r.request().url().includes('dry=1')) return r.fulfill(sse({ done: true, account: ACCOUNT, ...JOBS[id].plan }));
     onLive(w);
-    return r.fulfill(sse(...frames));
+    const live = sse(...frames);
+    return r.fulfill({ ...live, body: `retry: 100\n\n${live.body}` });
   });
   return w;
 }
@@ -54,15 +55,16 @@ async function steps(page: Page, id: Id, offered: boolean) {
 }
 
 for (const id of IDS) {
-  test(`1: ${id}: a live stream that breaks off is sent once, and no form offers it again until Start another`, async ({ page }) => {
-    const w = await world(page, id, [STEP]);
+  test(`1: ${id}: a live stream that breaks off or ends without a clear word is sent once, and no form offers it again until Start another`, async ({ page }) => {
+    const frames: object[] = [STEP];
+    const w = await world(page, id, frames);
     const { box, go } = await reviewed(page, id);
     await go.dblclick();
     await expect(box.locator('[data-job-stop]')).toContainText(DOUBT);
     await expect(box.getByRole('alert').filter({ hasText: 'may or may not have happened' })).toHaveCount(1);
     await expect(box.getByRole('button', { name: 'Preview', exact: true })).toHaveCount(0);
-    // A browser opens a broken stream again by itself after about 3 seconds, unless the page has closed it.
-    await page.waitForTimeout(4500);
+    // A browser opens a broken stream again by itself, unless the page has closed it: after 3 seconds, or the 0.1 this stream asks for.
+    await page.waitForTimeout(1000);
     expect(w.changes).toHaveLength(1);
     await steps(page, id, false);
     await fresh(page, `/#automate?job=${id}&more=1`);
@@ -70,6 +72,15 @@ for (const id of IDS) {
     await box.getByRole('button', { name: 'Start another', exact: true }).click();
     await expect(box.getByRole('button', { name: 'Preview', exact: true })).toHaveCount(1);
     await steps(page, id, true);
+    expect(w.changes).toHaveLength(1);
+
+    // An end that is not clear keeps the mark the same way.
+    frames.push(id === 'network' ? { error: 'the network allocation got no clear answer (status 502), so a network may or may not have been created.' }
+      : { error: 'No clear answer to create host web.', rollback: { outcome: 'unknown', attempted: 1, deleted: 1, residual: [], note: 'The last create got no clear answer, so it may exist.' } });
+    w.changes.length = 0;
+    await (await reviewed(page, id)).go.click();
+    await expect(box.locator('[data-job-stop]')).toContainText(DOUBT);
+    await steps(page, id, false);
     expect(w.changes).toHaveLength(1);
   });
   test(`1: ${id}: a clear end leaves no mark`, async ({ page }) => {
@@ -90,15 +101,6 @@ for (const id of IDS) {
       await steps(page, id, true);
       expect(w.changes, how).toHaveLength(1);
     }
-  });
-  test(`1: ${id}: an end that is not clear keeps the mark`, async ({ page }) => {
-    const w = await world(page, id, [STEP, id === 'network' ? { error: 'the network allocation got no clear answer (status 502), so a network may or may not have been created.' }
-      : { error: 'No clear answer to create host web.', rollback: { outcome: 'unknown', attempted: 1, deleted: 1, residual: [], note: 'The last create got no clear answer, so it may exist.' } }]);
-    const { box, go } = await reviewed(page, id);
-    await go.click();
-    await expect(box.locator('[data-job-stop]')).toContainText(DOUBT);
-    await steps(page, id, false);
-    expect(w.changes).toHaveLength(1);
   });
 }
 test('1: a second tab that had already previewed the same network cannot send it too', async ({ page, context }) => {

@@ -1,7 +1,7 @@
 import { mkdirSync, readFileSync } from 'node:fs';
 import { pickOption } from './pick-option';
 import { test, expect } from './fixtures';
-import { expectStep, goToWizardStep, nextStep, startJob, wizard } from './wizard-helpers';
+import { eachLook, expectStep, goToWizardStep, nextStep, startJob, wizard } from './wizard-helpers';
 import { ACCOUNT, demoWorld, EXAMPLES, faults, json, KIT, NAME, SPACE, sse, STEPS, switchAccount } from './demo-world';
 import type { Page } from '@playwright/test';
 
@@ -32,17 +32,27 @@ async function details(page: Page) {
 const check = (box: ReturnType<typeof wizard>) => nextStep(box, 4, 'Check what will be made');
 const INPUT = { space: SPACE, space_name: 'Baseline Space', customer: 'lakeside', region: 'amer' };
 
-test('1, 2: opening, reloading, old links and switching the view build nothing', async ({ page }) => {
+// The pages that prepare an account say it makes real changes, and point to the samples.
+const PREPARES = ['#demo', '#demo-data', '#demos?show=examples', '#demos?show=runs'];
+test('1, 2, 10: opening, reloading, old links and switching the view build nothing, and every page that prepares an account says it makes real changes', async ({ page }) => {
   test.setTimeout(120_000);
   const w = await demoWorld(page, { runs: [KIT], examples: EXAMPLES });
   for (const hash of [...PAGES, '#provision', '#provision?mode=seed', '#automate?job=demo&include_server=true']) {
-    await page.goto('about:blank');
+    // Opened from the page before it, then cold.
     await page.goto(`/${hash}`);
     await expect(page.locator('main h1').first()).toBeVisible();
     for (const to of ['Advanced', 'Novice'] as const) { await view(page, to).click(); await expect(view(page, to)).toHaveAttribute('aria-pressed', 'true'); }
+    await page.goto(`/${hash}`);
     await page.reload();
     await expect(page.locator('main h1').first()).toBeVisible();
+    if (PREPARES.includes(hash)) {
+      await expect(note(page).first(), hash).toContainText('Real changes.');
+      await expect(note(page).first(), hash).toContainText('never a customer’s');
+      await expect(note(page).first().getByRole('link', { name: 'Present a demo' }), hash).toHaveAttribute('href', 'present.html');
+    }
+    if (hash === '#automate?job=demo') for (const words of ['Real changes.', 'It uses samples only.']) await expect(wizard(page).locator('[data-real-account]')).toContainText(words);
   }
+  for (const hash of PREPARES) expect(PAGES).toContain(hash);
   for (const purpose of ['demo', 'network']) {
     await page.evaluate((p) => localStorage.setItem('purpose', p), purpose);
     await page.goto('/#demos');
@@ -460,36 +470,21 @@ test('11: on a look-only account nothing can be built, and a needed change refer
   expect(w.changes).toEqual([]);
 });
 
-test('10: every page that prepares an account says it makes real changes and points to the samples', async ({ page }) => {
-  await demoWorld(page);
-  for (const hash of ['#demo', '#demo-data', '#demos?show=examples', '#demos?show=runs']) {
-    await page.goto('about:blank');
-    await page.goto(`/${hash}`);
-    await expect(note(page).first(), hash).toContainText('Real changes.');
-    await expect(note(page).first(), hash).toContainText('never a customer’s');
-    await expect(note(page).first().getByRole('link', { name: 'Present a demo' }), hash).toHaveAttribute('href', 'present.html');
-  }
-  const box = await startJob(page, 'demo');
-  await expect(box.locator('[data-real-account]')).toContainText('Real changes.');
-  await expect(box.locator('[data-real-account]')).toContainText('It uses samples only.');
-});
-
 // Pictures: LOOK_12A_PICTURES=<folder>, LOOK_12_MOCKUP=<direction-1.html>.
 const PICTURES = process.env.LOOK_12A_PICTURES;
 const MOCKUP = process.env.LOOK_12_MOCKUP;
 if (PICTURES) mkdirSync(PICTURES, { recursive: true });
-for (const theme of ['light', 'dark']) for (const [width, height] of [[1440, 900], [1000, 900], [390, 844]] as const) {
-  test(`12: the pages read and fit at ${width}px in ${theme}, by keyboard too`, async ({ page, context }) => {
+for (const [on, sizes] of [['on a computer', [[1440, 900], [1000, 900]]], ['on a phone', [[390, 844]]]] as [string, [number, number][]][]) {
+  test(`12: the pages read and fit ${on}, in light and dark, by keyboard too`, async ({ page, context }) => {
     test.setTimeout(150_000);
-    await page.addInitScript((t) => localStorage.setItem('theme', t), theme);
     await page.emulateMedia({ reducedMotion: 'reduce' });
-    await page.setViewportSize({ width, height });
+    await page.setViewportSize({ width: sizes[0][0], height: sizes[0][1] });
     await demoWorld(page, { examples: EXAMPLES });
     await kit(page);
     await page.route('**/api/provision/demo/stream?*', (r) => r.fulfill(sse(READY)));
     await page.route('**/api/provision/seed-demo/stream?*', (r) => r.fulfill(sse(seedPreview)));
-    const look = async (name: string, within = 'main') => {
-      expect(await faults(page, within), name).toEqual([]);
+    const look = (name: string, within = 'main') => eachLook(page, sizes, async (width, _height, theme) => {
+      expect(await faults(page, within), `${name} at ${width}px in ${theme}`).toEqual([]);
       if (!PICTURES) return;
       await page.evaluate(() => { (document.activeElement as HTMLElement)?.blur(); window.scrollTo(0, 0); });
       for (const to of ['Advanced', 'Novice'] as const) {
@@ -497,7 +492,7 @@ for (const theme of ['light', 'dark']) for (const [width, height] of [[1440, 900
         await expect(view(page, to)).toHaveAttribute('aria-pressed', 'true');
         await page.screenshot({ path: `${PICTURES}/${name}-${width}-${theme}-${to.toLowerCase()}-app.png`, fullPage: true });
       }
-    };
+    });
     await page.goto('/#demos');
     await expect(page.getByRole('link', { name: /^Runs and teardown/ })).toBeVisible();
     await look('demos');
@@ -505,8 +500,11 @@ for (const theme of ['light', 'dark']) for (const [width, height] of [[1440, 900
     await expect(page.locator('[data-demo-state="ready"]')).toBeVisible();
     await expect(note(page).first()).toContainText('Account2001');
     const links = [page.getByRole('link', { name: 'Back to Demos' }), page.getByRole('link', { name: 'Present a demo' }).last(), page.getByRole('button', { name: 'Remove demo data' })];
-    await links[0].focus();
-    for (const next of links.slice(1)) { await page.keyboard.press('Tab'); await expect(next).toBeFocused(); expect(await next.evaluate((el) => { const s = getComputedStyle(el); return (s.outlineStyle !== 'none' && parseFloat(s.outlineWidth) >= 1) || s.boxShadow !== 'none'; })).toBe(true); }
+    for (const [width, height] of sizes) {
+      await page.setViewportSize({ width, height });
+      await links[0].focus();
+      for (const next of links.slice(1)) { await page.keyboard.press('Tab'); await expect(next).toBeFocused(); expect(await next.evaluate((el) => { const s = getComputedStyle(el); return (s.outlineStyle !== 'none' && parseFloat(s.outlineWidth) >= 1) || s.boxShadow !== 'none'; })).toBe(true); }
+    }
     await look('examples');
     await page.goto('/#demo');
     await goToWizardStep(page, 4);
@@ -524,9 +522,9 @@ for (const theme of ['light', 'dark']) for (const [width, height] of [[1440, 900
     await look('build-check', '[data-wizard]:not([hidden])');
     if (PICTURES && MOCKUP) {
       const mock = await context.newPage();
-      await mock.setViewportSize({ width, height });
       await mock.route('http://mockup.test/**', (r) => r.fulfill({ contentType: 'text/html', body: readFileSync(MOCKUP, 'utf8') }));
-      for (const mode of ['novice', 'advanced']) {
+      for (const [width, height] of sizes) for (const theme of ['light', 'dark']) for (const mode of ['novice', 'advanced']) {
+        await mock.setViewportSize({ width, height });
         await mock.goto(`http://mockup.test/?screen=demos&mode=${mode}&theme=${theme}`);
         await mock.screenshot({ path: `${PICTURES}/demos-${width}-${theme}-${mode}-mockup.png`, fullPage: true });
       }
