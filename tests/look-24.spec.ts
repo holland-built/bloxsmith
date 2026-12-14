@@ -500,9 +500,8 @@ test('review 9: a permission taken away in another tab, or one that cannot be re
 });
 
 // Pictures go where LOOK24_SHOTS says; the fit is checked either way.
-// No colour is checked here, so one theme is enough; the pictures take both.
 // 720x450 is a 1440x900 window at 200% zoom.
-for (const theme of process.env.LOOK24_SHOTS ? ['light', 'dark'] : ['light']) for (const view of ['novice', 'advanced']) {
+for (const theme of ['light', 'dark']) for (const view of ['novice', 'advanced']) {
   test(`J: the four reports fit at every width and at 200% zoom, ${theme}, ${view}`, async ({ page }) => {
     test.setTimeout(90_000);
     await page.setViewportSize({ width: 1440, height: 900 });

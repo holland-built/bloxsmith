@@ -538,8 +538,7 @@ test('7, 8, D: Activity keeps its log first, its searches through a switch, and 
   expect(reads.slice(before).filter((u) => u.pathname === '/api/csp-audit')).toEqual([]);
 });
 
-// No colour is checked here, so one theme is enough; the pictures take both.
-for (const theme of process.env.LOOK20_SHOTS ? ['light', 'dark'] : ['light']) test(`J: every History page fits at every width, ${theme}, both views`, async ({ page }) => {
+for (const theme of ['light', 'dark']) test(`J: every History page fits at every width, ${theme}, both views`, async ({ page }) => {
   test.setTimeout(90_000);
   await page.addInitScript((t) => localStorage.setItem('theme', t), theme);
   await world(page);

@@ -299,8 +299,7 @@ test('the menu warns where a change can happen', async ({ page }) => {
 
 // Pictures for the reviewer: LOOK_04A_PICTURES=<folder>.
 const PICTURES = process.env.LOOK_04A_PICTURES;
-// Colours play no part in whether a name fits, so dark is drawn only for the pictures.
-for (const theme of PICTURES ? ['light', 'dark'] : ['light']) for (const [width, height] of [[1440, 900], [1000, 900], [390, 844]]) {
+for (const theme of ['light', 'dark']) for (const [width, height] of [[1440, 900], [1000, 900], [390, 844]]) {
   test(`names fit at ${width}px in ${theme}`, async ({ page }) => {
     await world(page);
     await page.setViewportSize({ width, height });

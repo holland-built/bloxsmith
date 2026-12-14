@@ -136,9 +136,7 @@ test('13: the theme on Auto still follows the computer, in the header too', asyn
 
 // ---------- 4: purpose and view ----------
 
-// At 1000px the header and Settings hold the same controls as at 1440.
-const [WIDE, , PHONE] = SIZES;
-for (const [width, height] of [WIDE, PHONE]) test(`4: ${width}px: switching purpose and view on a filled form keeps it, sends no change, and agrees with Settings`, async ({ page }) => {
+for (const [width, height] of SIZES) test(`4: ${width}px: switching purpose and view on a filled form keeps it, sends no change, and agrees with Settings`, async ({ page }) => {
   const { writes } = await world(page);
   await page.route('**/api/demo-data', (r) => json(r, { known: true, exists: false }));
   await page.setViewportSize({ width, height });
@@ -329,7 +327,7 @@ test('8: Tab goes Skip, the menu, its foot, then the header, and a page change s
 
 // ---------- 9: Settings ----------
 
-for (const [width, height] of [WIDE, PHONE]) test(`9: ${width}px: the keyboard opens Settings from the frame and reaches all eight sections, and focus comes back`, async ({ page }) => {
+for (const [width, height] of SIZES) test(`9: ${width}px: the keyboard opens Settings from the frame and reaches all eight sections, and focus comes back`, async ({ page }) => {
   await world(page);
   await page.setViewportSize({ width, height });
   await page.goto('/#network');

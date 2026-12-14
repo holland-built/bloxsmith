@@ -367,9 +367,8 @@ test('on a look-only account the check runs and only the final Delete is off', a
 });
 
 // Pictures, only when asked: LOOK_SHOTS=<folder>/before or /after. The sizes
-// are checked for sideways scroll on every run. Colours play no part in that, so
-// dark is drawn only for the pictures.
-for (const width of [1440, 1000, 390]) for (const theme of process.env.LOOK_SHOTS ? ['light', 'dark'] : ['light']) {
+// are checked for sideways scroll on every run.
+for (const width of [1440, 1000, 390]) for (const theme of ['light', 'dark']) {
   test(`${width}px ${theme}: both views fit with no sideways scroll`, async ({ page }) => {
     await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
     await page.addInitScript((t) => localStorage.setItem('theme', t), theme);

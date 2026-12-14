@@ -227,7 +227,8 @@ test('a late report or map from the account before is ignored', async ({ page })
   await expect(report(page)).not.toContainText('Verdict for account A.');
 });
 
-for (const width of [1440, 1000, 390]) test(`${width}px pages fit`, async ({ page }) => {
+for (const mode of ['light', 'dark'] as const) for (const width of [1440, 1000, 390]) test(`${mode} ${width}px pages fit`, async ({ page }) => {
+  await page.emulateMedia({ colorScheme: mode });
   await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
   await openReport(page);
   expect(await noSidewaysScroll(page)).toBe(true);

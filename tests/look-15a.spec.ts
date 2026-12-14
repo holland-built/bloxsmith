@@ -446,8 +446,7 @@ for (const theme of ['light', 'dark'] as const) for (const view of ['novice', 'a
   });
 }
 
-// Only the fit is checked here, so one theme is enough; the pictures take both.
-for (const theme of process.env.LOOK15_SHOTS ? ['light', 'dark'] as const : ['light'] as const) {
+for (const theme of ['light', 'dark'] as const) {
   test(`the healthy and the failed page fit, ${theme}`, async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.addInitScript((t) => { localStorage.setItem('theme', t); localStorage.setItem('bloxsmith.view', 'novice'); }, theme);

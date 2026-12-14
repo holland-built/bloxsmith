@@ -367,9 +367,8 @@ test('switching Novice and Advanced changes nothing on either page and reads not
   }
 });
 
-// No colour is checked here, so one theme is enough; the pictures take both. A
-// phone has a window of its own, because touch cannot be turned on later.
-for (const phone of [false, true]) for (const theme of process.env.LOOK23_SHOTS ? ['light', 'dark'] as const : ['light'] as const) {
+// A phone has a window of its own, because touch cannot be turned on later.
+for (const phone of [false, true]) for (const theme of ['light', 'dark'] as const) {
   test.describe(`${phone ? 'phone' : 'window'} ${theme}`, () => {
     const WIDTHS = phone ? [390] : [1440, 1000, 720];
     const height = phone ? 844 : 900;

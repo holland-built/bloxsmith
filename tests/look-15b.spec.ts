@@ -365,10 +365,9 @@ test.describe('from Novice', () => {
   });
 });
 
-// Only sizes are checked here, so one theme is enough; the pictures take both. A
-// phone has a window of its own, because touch cannot be turned on later.
+// A phone has a window of its own, because touch cannot be turned on later.
 const WIDE = [[1440, 900], [1000, 900], [720, 450]] as const;
-for (const sizes of [WIDE, [[390, 844]]] as const) for (const theme of process.env.LOOK15_SHOTS ? ['light', 'dark'] : ['light']) for (const view of ['novice', 'advanced'] as const) {
+for (const sizes of [WIDE, [[390, 844]]] as const) for (const theme of ['light', 'dark']) for (const view of ['novice', 'advanced'] as const) {
   const phone = sizes[0][0] === 390;
   test.describe(`${phone ? 'phone' : 'window'} ${theme} ${view}`, () => {
   test.use({ view, viewport: { width: sizes[0][0], height: sizes[0][1] }, hasTouch: phone, isMobile: phone });

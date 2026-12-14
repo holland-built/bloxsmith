@@ -17,6 +17,8 @@ shift 3
 cd "$COPY"
 
 if [ "$MODE" = pack ]; then
+  # A release is tested from a saved commit, so say so when this is not one.
+  [ -z "$(git status --porcelain)" ] || echo "pack: holds edits that are not committed"
   (cd ui && npm run build >/dev/null)
   (cd go && GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go build -ldflags "-X main.version=e2e" -o ../ui/dist/.e2e-server .)
   # Only files git tracks, plus new test files, the build and the test runner.
