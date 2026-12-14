@@ -1,16 +1,14 @@
 import { threatDays } from '../lib/trafficCharts.js'
-import Button from '../components/ax/Button.jsx'
 import '../components/ax/choices.css'
 import AboutPage from '../components/AboutPage.jsx'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { itemCell } from '../components/itemCell.jsx'
 import { useApi } from '../lib/api.js'
-import { writeFailureText } from '../lib/writeFailure.js'
 import { useReadOnly } from '../lib/writeTarget.js'
-import { useRefGate } from '../lib/refGate.js'
+import { isWebsite, siteOf, useBlock } from '../lib/websiteBlock.js'
 import { PageTitle, ReadOnlyNote } from '../components/kit.jsx'
 import UpdatedPill from './UpdatedPill.jsx'
-import { authFetch } from '../lib/authFetch.js'
+import { Drawer } from '../components/ax/Dialog.jsx'
 import { useChartTheme, Card, CardGrid, Empty, hiddenPanelGroup, Skeleton, FeedUnavailable } from '../components/ui.jsx'
 import { fmtShortDay } from '../lib/chartFormat.js'
 import Chart, { ChartLoading } from '../components/Chart.jsx'
@@ -290,6 +288,8 @@ function KpiStack({ panelId, hub, events, acks }) {
   )
 }
 
+const WebsiteReview = lazy(() => import('../components/WebsiteReview.jsx'))
+
 // ---------- block action ----------
 
 // Infoblox sends severities and policy actions in capitals ("HIGH", "BLOCK").
@@ -305,98 +305,28 @@ function policyActionWord(v) {
   return ACTION_WORD[String(v).toLowerCase()] ?? sentenceCase(v)
 }
 
-function BlockCell({ domain, readOnly, policyBlocked, blocked }) {
+// The row's way into the review (WebsiteReview.jsx), and where its change stands.
+// It sends nothing itself. An event without a website, or with an IP, has none.
+function BlockCell({ domain, policyBlocked, account, onOpen }) {
   const { COLORS } = useChartTheme()
-  // idle | busy | verified | rejected | unverified | tokenRequired.
-  // "verified" is the ONLY state that may show a green tick — it means a
-  // read-back of the block list actually confirmed the desired state, not
-  // just that the HTTP call returned ok. See dashboard/security.go's
-  // outcome contract: verified / rejected / unverified.
-  const [state, setState] = useState('idle')
-  const [msg, setMsg] = useState('')
-  const lastActionRef = useRef('block')
-  const aliveRef = useRef(true)
-  useEffect(() => {
-    return () => { aliveRef.current = false }
-  }, [])
-
-  async function run(action) {
-    if (!domain || blocked) return
-    lastActionRef.current = action
-    setState('busy')
-    const res = await authFetch(`/api/${action}-domain`, {
-      method: 'POST',
-      body: JSON.stringify({ domain }),
-    })
-    if (!aliveRef.current) return
-    if (res.tokenRequired) {
-      setState('tokenRequired')
-      return
-    }
-    const body = res.data || {}
-    if (body.outcome === 'verified') {
-      // A read-back proved the list's actual state — safe to show success.
-      setState(action === 'block' ? 'verified' : 'idle')
-      setMsg('')
-      return
-    }
-    if (body.outcome === 'unverified') {
-      // Write was submitted but read-back didn't converge in budget — the
-      // mutation MAY have landed. Never imply success or failure here.
-      setState('unverified')
-      setMsg(body.error || 'change may have already applied — refresh and re-check before retrying')
-      return
-    }
-    // "rejected" (upstream refused, or a local guard like missing
-    // BLOCK_LIST_ID) — nothing was applied, safe to retry.
-    setState('rejected')
-    setMsg(writeFailureText(res.status, res.data, 'apply this change'))
-  }
-
-  function withRef(buttons, verb) {
-    return blocked ? <div className="flex flex-col gap-1 min-w-0">
-      {buttons}
-      <span className="text-note text-muted">Add a change reference to {verb}.</span>
-    </div> : buttons
-  }
-
-  if (!domain) return <span className="text-dim text-note">—</span>
-  // Already blocked by policy: there is nothing to press (GUI audit R2-C1).
-  if (policyBlocked && state === 'idle') return <span className="text-note text-muted">Blocked</span>
-  if (state === 'busy') return <span className="text-note text-muted">…</span>
-  if (state === 'verified') {
-    return withRef(
-      <div className="flex items-center gap-1.5">
-        <span className="text-note" style={{ color: COLORS.ok }}>blocked ✓</span>
-        <Button disabled={blocked} onClick={() => run('unblock')} label="Unblock" />
-      </div>, 'unblock'
-    )
-  }
-  if (state === 'tokenRequired') return <span className="text-note" style={{ color: COLORS.warn }}>Enter the dashboard token in Settings at the top right, under Security.</span>
-  if (state === 'unverified') {
-    return withRef(
-      <div className="flex items-center gap-1.5">
-        <span className="text-note" style={{ color: COLORS.warn }} title={msg}>
-          unconfirmed — {msg}
-        </span>
-        <Button disabled={blocked} onClick={() => run(lastActionRef.current)} label={`Send the ${lastActionRef.current} again`} />
-      </div>, lastActionRef.current
-    )
-  }
-  if (state === 'rejected') {
-    return withRef(
-      <div className="flex items-center gap-1.5">
-        <span className="text-note" style={{ color: COLORS.crit }} title={msg}>{msg}</span>
-        <Button disabled={blocked} onClick={() => run(lastActionRef.current)} label="Retry" />
-      </div>, lastActionRef.current
-    )
-  }
-  return withRef(
+  const entry = useBlock(domain)
+  if (!isWebsite(domain)) return <span className="text-dim text-note">—</span>
+  // A change made on an account no longer in use says nothing about this one.
+  const here = entry && (!account.id || entry.account === account.id) ? entry : null
+  const open = (label, action) => (
     // Quiet on purpose: a plain text action at the end of the row, not a
     // boxed button. Shown at rest, with or without a mouse (GUI audit R2-C1).
-    <button onClick={() => run('block')} disabled={readOnly || blocked} title={readOnly ? 'Off: this tenant is read-only' : undefined}
-      className="sec-block">Block</button>, 'block'
+    <button type="button" className="sec-block" aria-label={`${label} ${domain}`} data-block-site={domain} onClick={() => onOpen(domain, action)}>{label}</button>
   )
+  const said = (words, color, button) => (
+    <div className="flex items-center gap-1.5"><span className="text-note" style={{ color }}>{words}</span>{button}</div>
+  )
+  if (here?.state === 'sending') return said('Sending…', undefined, open('Look', here.action))
+  if (here?.state === 'done' && here.action === 'block') return said('On the list', COLORS.ok, open('Unblock', 'unblock'))
+  if (here?.state === 'unsure') return said('Not confirmed', COLORS.warn, open('Check the list', here.action))
+  if (here?.state === 'refused') return said('Not changed', COLORS.crit, open('Try again', here.action))
+  // Already blocked by policy: there is nothing to press (GUI audit R2-C1).
+  return policyBlocked ? <span className="text-note text-muted">Blocked</span> : open('Block', 'block')
 }
 
 // ---------- triage inbox ----------
@@ -410,7 +340,16 @@ function shownOfCount(listed, count) {
 
 function TriageInbox({ panelId, hub, landing, events, acks, setAcks }) {
   const ro = useReadOnly()
-  const gate = useRefGate()
+  const [review, setReview] = useState(null) // { site, action }: the open side panel
+  // The row may hold another button by the time the panel closes.
+  const closeReview = () => {
+    const site = review?.site
+    setReview(null)
+    setTimeout(() => {
+      if (document.activeElement !== document.body) return
+      [...document.querySelectorAll('[data-block-site]')].find((b) => b.dataset.blockSite === site)?.focus()
+    })
+  }
   const { COLORS } = useChartTheme()
   const SEV_COLOR = sevColorMap(COLORS)
   const [sevFilter, setSevFilter] = useState('all')
@@ -528,7 +467,8 @@ function TriageInbox({ panelId, hub, landing, events, acks, setAcks }) {
       keep: true,
       // Block is offered where the policy only logged or allowed the lookup,
       // never on a row the policy already blocked (GUI audit R2-C1).
-      render: (_v, r) => <BlockCell domain={r.qname} readOnly={ro.readOnly} policyBlocked={isBlockedAction(r.policy_action)} blocked={gate.blocked} />,
+      render: (_v, r) => <BlockCell domain={r.qname} policyBlocked={isBlockedAction(r.policy_action)} account={ro}
+        onOpen={(site, action) => setReview({ site, action })} />,
     },
   ]
 
@@ -561,7 +501,7 @@ function TriageInbox({ panelId, hub, landing, events, acks, setAcks }) {
         </div>
       }
     >
-      <ReadOnlyNote ro={ro} what="Block is off, so nothing is added to the block list." />
+      <ReadOnlyNote ro={ro} what="You can preview a block, but nothing is added to the list." />
       {landing && (
         <div role="status" data-landing-filter className="mt-2 flex flex-wrap items-center gap-x-3 text-copy">
           <span>{landingLine}</span>
@@ -574,7 +514,6 @@ function TriageInbox({ panelId, hub, landing, events, acks, setAcks }) {
         <Empty>No events match</Empty>
       ) : (
         <>
-          {gate.box}
           <DataTable
             rows={rows}
             columns={columns}
@@ -589,6 +528,13 @@ function TriageInbox({ panelId, hub, landing, events, acks, setAcks }) {
           {!landing && shownNote(hub.data, 'events', eventsCovered(hub.data)) && <div className="text-note text-dim mt-2">{shownNote(hub.data, 'events', eventsCovered(hub.data))}</div>}
           {!landing && scopeNote && <div className="text-note text-dim mt-2">{scopeNote}</div>}
         </>
+      )}
+      {review && (
+        <Drawer appearance="action" onClose={closeReview} aria-label={`${review.action === 'block' ? 'Block' : 'Unblock'} ${review.site}`}>
+          <Suspense fallback={<p role="status" className="text-copy">Loading the check…</p>}>
+            <WebsiteReview key={review.site} site={siteOf(review.site)} start={review.action} onClose={closeReview} />
+          </Suspense>
+        </Drawer>
       )}
     </Card>
   )

@@ -1,7 +1,7 @@
 import { pickOption } from './pick-option';
 import { test, expect } from './fixtures';
 import { openTask, installBaselineWorld } from './page-fixtures';
-import { startJob } from './wizard-helpers';
+import { pickIn, startJob } from './wizard-helpers';
 import type { Page, Route } from '@playwright/test';
 
 // These checks need every page available and a writable, synthetic account.
@@ -94,7 +94,7 @@ test.describe('Make a change / Network — failed read vs genuine empty', () => 
     await stub(page, TEMPLATES, []);
 
     const request = await startJob(page, 'network');
-    await pickOption(request.getByRole('combobox', { name: 'IP space', exact: true }), SPACE.id);
+    await pickIn(request, 'IP space', SPACE.id);
 
     await expect(request.getByText(FETCH_ERROR)).toBeVisible();
     await expect(request.getByText('Could not load address blocks. upstream failed.')).toBeVisible();
@@ -108,7 +108,7 @@ test.describe('Make a change / Network — failed read vs genuine empty', () => 
     await stub(page, TEMPLATES, []);
 
     const request = await startJob(page, 'network');
-    await pickOption(request.getByRole('combobox', { name: 'IP space', exact: true }), SPACE.id);
+    await pickIn(request, 'IP space', SPACE.id);
 
     await expect(request.getByText(noBlocks, { exact: true })).toBeVisible();
     await expect(request.getByText(FETCH_ERROR)).toHaveCount(0);

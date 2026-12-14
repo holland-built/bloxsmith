@@ -26,8 +26,8 @@ test('Overview: a complete hour reads as the last hour', async ({ page }) => {
   await page.goto('/#overview');
   await expect(issue(page)).toContainText('21 critical or high security events', { timeout: 20_000 });
   // Keep the hour-scope guard when the old number moves into the issue list.
-  await expect(issue(page).locator('.br-title')).toHaveAccessibleDescription(/last hour/);
-  await expect(issue(page).locator('.br-title')).not.toHaveAccessibleDescription(/latest/);
+  await expect(issue(page).locator('.ev-note')).toContainText(/last hour/);
+  await expect(issue(page).locator('.ev-note')).not.toContainText(/latest/);
 });
 
 test('Overview: a capped read names the number counted', async ({ page }) => {

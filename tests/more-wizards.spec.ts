@@ -42,19 +42,21 @@ test('demo validates each step, keeps the code out of browser storage, and check
   expect(saves[0].joinToken).toBe('SECRET-JOIN-ONLY-IN-MEMORY');
   const browserState = await page.evaluate(() => JSON.stringify({ local: { ...localStorage }, session: { ...sessionStorage }, address: location.href }));
   expect(browserState).not.toContain('SECRET-JOIN-ONLY-IN-MEMORY');
-  await box.getByRole('button', { name: 'Preview', exact: true }).click();
+  // Like every other job, opening the check previews, and the footer holds the one button.
+  await expectStep(box, 4, 'Check what will be made');
   await expect(box.getByText('Check the saved sign-in key.')).toBeVisible();
-  await expect(box.getByRole('button', { name: 'Next', exact: true })).toBeDisabled();
+  await expect(box.getByRole('button', { name: 'Next', exact: true })).toHaveCount(0);
+  await expect(box.getByRole('button', { name: 'Build it', exact: true })).toHaveCount(0);
   expect(runs).toEqual(['1']);
   ready = true;
   await box.getByRole('button', { name: 'Preview', exact: true }).click();
-  await goToWizardStep(page, 5);
-  await expectStep(box, 5, 'Build');
+  await expect(box.getByRole('button', { name: 'Build it', exact: true })).toBeEnabled();
+  await expectStep(box, 4, 'Check what will be made');
   expect(runs).toEqual(['1', '1']);
   await box.getByRole('button', { name: 'Build it', exact: true }).click();
   await expect(box.getByText('The demo server is built. See Runs below for its address.')).toBeVisible();
   expect(runs).toEqual(['1', '1', '0']);
-  await expectStep(box, 5, 'Build');
+  await expectStep(box, 5, 'Built');
 });
 
 test('a failed demo build keeps its progress and log while fresh checks lead to a retry', async ({ page }) => {
@@ -82,20 +84,18 @@ test('a failed demo build keeps its progress and log while fresh checks lead to 
     await page.goto('/#demo');
     const box = wizard(page);
     await goToWizardStep(page, 4);
-    await box.getByRole('button', { name: 'Preview', exact: true }).click();
-    await goToWizardStep(page, 5);
     await box.getByRole('button', { name: 'Build it', exact: true }).click();
     await expect(box.getByRole('status')).toHaveText('Building the demo server…');
     await expect(box.getByText('Checking what will be made…', { exact: true })).toHaveCount(0);
     finishFirstBuild();
     await expect(box.getByRole('alert')).toHaveText('The host stopped answering.');
-    await expectStep(box, 5, 'Build');
+    await expectStep(box, 4, 'Check what will be made');
     await expect(box.getByText('Failed', { exact: true })).toBeVisible();
     await expect(box.getByText('network: The network did not finish.', { exact: true })).toBeVisible();
     await expect(box.getByRole('button', { name: 'Build it', exact: true })).toHaveCount(0);
     await box.getByRole('button', { name: 'Preview', exact: true }).click();
     await expect(box.getByText('Check the saved sign-in key.', { exact: true })).toBeVisible();
-    await expectStep(box, 5, 'Build');
+    await expectStep(box, 4, 'Check what will be made');
     await expect(box.getByText('network: The network did not finish.', { exact: true })).toBeVisible();
     await box.getByRole('button', { name: 'Preview', exact: true }).click();
     await box.getByRole('button', { name: 'Build it', exact: true }).click();

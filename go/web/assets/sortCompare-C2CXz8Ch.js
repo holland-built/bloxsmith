@@ -1,0 +1,1 @@
+var e=new Intl.Collator(void 0,{numeric:!0});function t(t,n){return t==null&&n==null?0:t==null?-1:n==null?1:typeof t==`number`&&typeof n==`number`?t-n:e.compare(String(t),String(n))}export{t};

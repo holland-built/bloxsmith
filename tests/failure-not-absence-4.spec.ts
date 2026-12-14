@@ -108,9 +108,9 @@ test.describe('Network → Utilization Distribution + exhaustion table (/api/dat
     await expect(bands.getByText(/loaded/)).toHaveCount(0);
     await expect(bands.getByText(/\b0 loaded\b/)).toHaveCount(0);
 
-    const exhaustion = card(page, 'Which Subnets Run Out First?');
+    const exhaustion = page.locator('[data-panel-id="network-exhaustion"]');
     await expect(exhaustion.getByText("Couldn't load Subnets")).toBeVisible();
-    await expect(exhaustion.locator('tbody tr')).toHaveCount(0);
+    await expect(exhaustion.locator('[data-ev-row]')).toHaveCount(0);
   });
 
   test('a genuinely empty tenant still shows "0 loaded of 0 total"', async ({ page }) => {
@@ -398,25 +398,30 @@ test.describe('Network → exhaustion table (subnet with util:null)', () => {
     { id: 'b', name: 'measured', addr: '10.9.1.0', cidr: 24, total: 256, used: 128, util: 50, site: 'lab' },
   ];
 
-  test('an unreported utilisation renders "—" and an Unknown pill, never 0% / Healthy', async ({ page }) => {
+  test('an unreported utilisation says Not known, never 0% or Room available', async ({ page }) => {
     await page.route('**/api/data*', (route) =>
       fulfillJson(route, dataPayload({ subnets: SUBNETS, totals: { subnets: 2 } })),
     );
     await page.goto('/#network');
 
-    const table = card(page, 'Which Subnets Run Out First?');
-    const unmeasured = table.locator('tbody tr', { hasText: '10.9.0.0' });
-    await expect(unmeasured.getByText('—', { exact: true })).toHaveCount(3); // util, used, free
-    await expect(unmeasured.getByText('Unknown', { exact: true })).toBeVisible();
-    await expect(unmeasured.getByText('Healthy', { exact: true })).toHaveCount(0);
-    await expect(unmeasured.getByText('0%', { exact: true })).toHaveCount(0);
+    const list = page.locator('[data-panel-id="network-exhaustion"]');
+    const unmeasured = list.locator('[data-ev-row]', { hasText: '10.9.0.0' });
+    await expect(unmeasured.locator('.ev-number')).toHaveText('Not known');
+    await expect(unmeasured.locator('.ev-extra')).toHaveText('—');
+    await expect(unmeasured.locator('.h-full')).toHaveCount(0);
+    await unmeasured.click();
+    const detail = list.locator('.ev-detail');
+    await expect(list.locator('.ev-tag')).toHaveText('Not known');
+    await expect(detail.locator('[data-addresses="unknown"]')).toBeVisible();
+    await expect(detail).not.toContainText(/0%|Room available|0 addresses left/);
 
-    // The measured row proves the Unknown pill is not simply painted on every
-    // row: a subnet that WAS measured still gets its real number and grade.
-    const measured = table.locator('tbody tr', { hasText: '10.9.1.0' });
-    await expect(measured.getByText('50%', { exact: true })).toBeVisible();
-    await expect(measured.getByText('Healthy', { exact: true })).toBeVisible();
-    await expect(measured.getByText('Unknown', { exact: true })).toHaveCount(0);
+    // The measured row proves the words are not simply painted on every row: a
+    // subnet that WAS measured still gets its real number and grade.
+    const measured = list.locator('[data-ev-row]', { hasText: '10.9.1.0' });
+    await expect(measured).toContainText('50%');
+    await expect(measured.locator('.ev-number')).toHaveText('128 free');
+    await measured.click();
+    await expect(list.locator('.ev-tag')).toHaveText('Room available');
   });
 });
 

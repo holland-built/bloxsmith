@@ -68,7 +68,7 @@ func (d *Demo) Teardown(ctx context.Context, change string, emit func(Event)) (*
 
 	// 3. The Portal host, only if it is still at this run's IP. A VM can join
 	// after a build gave up waiting, so look for it by IP and MAC as well.
-	if r.HostID == "" && r.IP != "" && reMAC.MatchString(r.MAC) {
+	if mayHaveHost(r) {
 		id, created, mac, n, err := d.hostAt(r.IP)
 		if err != nil {
 			return stop(fmt.Errorf("could not check the Portal for this run's host: %w", err))
@@ -221,6 +221,9 @@ func (d *Demo) leftovers(change string) []string {
 
 func exists(p string) bool { _, err := os.Stat(p); return err == nil }
 
+// mayHaveHost is a run with no recorded host whose VM may still have joined.
+func mayHaveHost(r *Run) bool { return r.HostID == "" && r.IP != "" && reMAC.MatchString(r.MAC) }
+
 // WouldRemove lists, in plain words, what Teardown would take away for a run.
 func WouldRemove(r *Run) []string {
 	var out []string
@@ -232,6 +235,8 @@ func WouldRemove(r *Run) []string {
 	}
 	if r.HostID != "" {
 		out = append(out, "Portal host "+r.HostID)
+	} else if mayHaveHost(r) {
+		out = append(out, "Its Portal host, if it joined")
 	}
 	if r.IP != "" {
 		out = append(out, "Reserved address "+r.IP)

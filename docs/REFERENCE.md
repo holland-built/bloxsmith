@@ -17,7 +17,7 @@ Bloxsmith reads through Infoblox's AI connection, called MCP, first. It uses Inf
 
 A panel that reads several lists, some each way, says **Partly from the Infoblox MCP** and gives the reason for the rest. Nothing is switched off when the MCP is refused: the same data comes from the API.
 
-A single change (one network or address in Make a change, a DNS record or an object in Create or edit an item or Reserve an IP, Block domain) goes to the MCP first, after Bloxsmith's own preview and your press of the button. The MCP answers with an approval form. Bloxsmith checks the form says exactly what the preview showed, approves it, and then reads the item back; only then is the change called done. If the form says anything else, Bloxsmith turns it down and changes nothing.
+A single change (one network or address in Make a change, a DNS record or an object in Create or edit an item or Reserve an IP, Block this website) goes to the MCP first, after Bloxsmith's own preview and your press of the button. The MCP answers with an approval form. Bloxsmith checks the form says exactly what the preview showed, approves it, and then reads the item back; only then is the change called done. If the form says anything else, Bloxsmith turns it down and changes nothing.
 
 - **Through the Infoblox MCP** beside the button: the change will go to the MCP. Afterwards the line says **Made through the Infoblox MCP**.
 - **Used the Infoblox API: Infoblox refused MCP writes for this key. MCP writes may not be switched on yet, or the key lacks MCP Server Write.**: Infoblox refused the approval, so nothing was written through the MCP, and the API made the change instead. Bloxsmith remembers this for an hour, so the line beside the button says **Through the Infoblox API** before you press it.
@@ -48,7 +48,7 @@ Infoblox offers 32 actions through the MCP; the table below lists the ones Bloxs
 | Look up a domain, IP or host in threat records | The search box at the top of any page. **Ask AI** uses the same search | `infoblox-portal_entity_search` |
 | Make one change: a network, an address, a DNS record, an object | **Make a change**, **Reserve an IP**, **Create or edit an item**. The MCP first, the API if Infoblox refuses the approval | `infoblox-portal_make_post_request`, `infoblox-portal_make_patch_request`, `infoblox-portal_make_put_request` or `infoblox-portal_make_delete_request`, then `infoblox-portal_submit_approval` |
 | Check an approval went through, or turn down a form that does not match the preview | After each change above | `infoblox-portal_get_approval_form`, `infoblox-portal_deny_approval` |
-| Block a bad domain, or unblock it | **Block domain** or **Unblock** on that search result. This changes your block list, the same way as one change above | `infoblox-portal_make_patch_request`, then `infoblox-portal_submit_approval` |
+| Block a bad domain, or unblock it | **Block this website** or **Unblock this website** on that search result. This changes your block list, the same way as one change above | `infoblox-portal_make_patch_request`, then `infoblox-portal_submit_approval` |
 | Ask a question in plain words | **Ask AI** page, which uses this to pick which Infoblox data to read | `infoblox-portal_search_available_services` |
 | Test the connection | **Test MCP** in **Settings**. It reads the key's groups through the API (`/v2/current_user/groups`) | `infoblox-portal_app_ping` |
 

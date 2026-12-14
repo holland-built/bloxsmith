@@ -83,7 +83,7 @@ var routeGroups = map[group][]string{
 	},
 	grpDemo: {
 		"/api/demo/status", "/api/demo/preflight", "/api/vault/demo", "/api/provision/demo/stream",
-		"/api/teardown/demo/stream", "/api/provision/seed-demo/stream", "/api/teardown/seed-demo/stream",
+		"/api/teardown/demo/stream", "/api/provision/seed-demo/stream", "/api/teardown/seed-demo/stream", "/api/demo/regional-job",
 		"/api/demo-data", "/api/demo-data/remove", "/api/protected-names/demo",
 		"/api/lab/state", "/api/lab/grid", "/api/lab/preflight", "/api/lab/check",
 		"/api/lab/preview", "/api/lab/build", "/api/lab/resume", "/api/lab/teardown",

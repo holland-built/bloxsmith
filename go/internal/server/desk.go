@@ -11,6 +11,7 @@ import (
 	"bloxsmith/internal/httpx"
 	"bloxsmith/internal/rest"
 	"bloxsmith/internal/runs"
+	"bloxsmith/internal/sse"
 )
 
 // The job desk (ui/src/tabs/Automate.jsx): a Build that records the exact IDs
@@ -412,6 +413,22 @@ func (d *Deps) refusePreviewed(w http.ResponseWriter, r *http.Request, b map[str
 		d.json(w, r, 409, map[string]any{"ok": false, "outcome": "not-sent", "error": why})
 	}
 	return why != ""
+}
+
+// refuseStream is refusePreviewed for the jobs that stream: the account goes
+// in the address, and a refusal is an error frame sent before anything else.
+// done is what did not happen, "made" or "removed".
+func (d *Deps) refuseStream(r *http.Request, qp map[string]any, dry bool, done string, emit sse.Emit) bool {
+	previewed, sent := qp["account"]
+	if !sent || dry {
+		return false
+	}
+	why := d.previewRefusal(r, anyStr(previewed))
+	if why == "" {
+		return false
+	}
+	emit(map[string]any{"error": strings.Replace(why, "nothing was made", "nothing was "+done, 1), "outcome": "not-sent"})
+	return true
 }
 
 // accountRefusal says why something recorded on one account must not be removed

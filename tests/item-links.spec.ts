@@ -27,11 +27,11 @@ function itemRequests(page: import('@playwright/test').Page) {
 test('a network name opens the network page, read by its id', async ({ page }) => {
   const seen = itemRequests(page);
   await page.goto('/#network');
-  const link = page.locator('a[data-item-link="network"]', { hasText: '10.30.0.0' }).first();
-  await expect(link).toBeVisible();
-  await link.click();
+  const list = page.locator('[data-panel-id="network-exhaustion"]');
+  await list.getByRole('button', { name: /^10\.30\.0\.0\/24/ }).click();
+  await list.getByRole('link', { name: 'Open network' }).click();
 
-  await expect(page).toHaveURL(/#dossier\?kind=network&q=10\.30\.0\.0%2F24&id=ipam%2Fsubnet%2Fbaseline-3/);
+  await expect(page).toHaveURL(/#dossier\?kind=network&q=10\.30\.0\.0%2F24(?:&space=Baseline\+Space)?&id=ipam%2Fsubnet%2Fbaseline-3/);
   const item = page.locator('[data-item-page="network"]');
   await expect(item.locator('[data-item-details]')).toContainText('baseline-net-c');
   await expect(item.locator('[data-item-details]')).toContainText('Baseline Space');
@@ -89,7 +89,9 @@ test('an address opens its search page with what IPAM holds for it', async ({ pa
 
 test('a site name opens the site page listing its networks, each with its link', async ({ page }) => {
   await page.goto('/#network');
-  const link = page.locator('a[data-item-link="site"]', { hasText: 'baseline-site' }).first();
+  // The site is a fact of the network opened beside the list.
+  await page.getByRole('button', { name: /^10\.10\.0\.0\/24/ }).click();
+  const link = page.getByRole('region', { name: '10.10.0.0/24 details' }).getByRole('link', { name: 'baseline-site', exact: true });
   await expect(link).toBeVisible();
   await link.click();
 

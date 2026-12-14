@@ -1209,3 +1209,18 @@ func TestBuildRecordsTheAccountAndOldRecordsLoad(t *testing.T) {
 		t.Fatalf("old record = %+v (%v)", got, err)
 	}
 }
+
+// Teardown looks for a host that joined after the build gave up waiting, so
+// the list says so when, and only when, it would look.
+func TestWouldRemoveNamesAHostThatMayHaveJoined(t *testing.T) {
+	const may = "Its Portal host, if it joined"
+	has := func(r Run) bool { return strings.Contains(strings.Join(WouldRemove(&r), "\n"), may) }
+	if !has(Run{IP: "10.99.0.4", MAC: "bc:24:11:00:00:01"}) {
+		t.Error("the host Teardown would look for is not listed")
+	}
+	for _, r := range []Run{{IP: "10.99.0.4", MAC: "bc:24:11:00:00:01", HostID: "h-1"}, {IP: "10.99.0.4"}, {MAC: "bc:24:11:00:00:01"}, {IP: "10.99.0.4", MAC: "nonsense"}} {
+		if has(r) {
+			t.Errorf("listed a host Teardown would not look for: %+v", r)
+		}
+	}
+}

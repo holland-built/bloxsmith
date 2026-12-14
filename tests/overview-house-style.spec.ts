@@ -8,10 +8,11 @@ for (const theme of ['light', 'dark'] as const) {
     await page.addInitScript(t => localStorage.setItem('theme', t), theme);
     await installBaselineWorld(page);
     await page.goto('/#overview');
-    const card = page.locator('.br-read > section').first();
+    for (const box of ['.br > .ev', '.br-below']) {
+    const card = page.locator(box);
     await expect(card).toHaveCSS('border-radius', '12px');
     await expect(card).toHaveCSS('box-shadow', 'none');
-    await expect(page.locator('.ov-card').first()).toHaveCSS('border-radius', '12px');
+    }
     await expect(page.getByRole('region', { name: 'Key numbers' })).toHaveCSS('border-radius', '12px');
     const wrap = page.locator('.br-updated .ov-tipwrap').first();
     const tip = await tooltipFor(page, wrap);

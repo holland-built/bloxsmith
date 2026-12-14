@@ -1,9 +1,12 @@
+import { lazy, Suspense } from 'react'
+import { useHashParams } from '../lib/hash.js'
 import { PAGE_INDEXES, PAGE_LINES } from '../lib/pageIndexes.js'
 import { PAGE_NAMES } from '../lib/pageNames.js'
 import { ALL_PAGES } from '../lib/navPages.js'
 import { PageTitle } from './kit.jsx'
 import { NavIcon } from './JobNav.jsx'
 import './PageIndex.css'
+const DemoViews = lazy(() => import('./DemoViews.jsx'))
 
 // Drawn on the menu icons' 16 by 16 grid. The other signs are menu icons.
 const PATHS = {
@@ -32,6 +35,8 @@ const Row = ({ href, sign, name, line }) => (
 // App's list of pages that are switched on, so a page that is off is not here.
 // `onAllPages` is there in Novice only, where the menu does not list every page.
 export default function PageIndex({ page, pages, title, onAllPages }) {
+  const { show } = useHashParams()
+  if (page === 'demos' && ['examples', 'runs'].includes(show)) return <Suspense fallback={<p role="status" className="px-6 py-5">Loading…</p>}><DemoViews key={show} show={show} /></Suspense>
   const columns = PAGE_INDEXES[page]
     .map((c) => ({ ...c, pages: c.pages.map((id) => pages.find((p) => p.id === id)).filter(Boolean) }))
     .filter((c) => c.pages.length)
@@ -44,9 +49,9 @@ export default function PageIndex({ page, pages, title, onAllPages }) {
             <h2 id={`index-${c.pages[0].id}`}>{c.heading}</h2>
             {c.real && <p className="page-index-real"><strong>Real changes.</strong> These jobs create and delete real items in the connected account. Use a separate demo account, never a customer’s.</p>}
             <ul>
-              {c.links?.slice(0, 1).map((l) => <Row key={l.id} href={l.url} name={l.label} line={l.line} />)}
+              {[...(c.before || []), ...(c.links || []).slice(0, 1)].map((l) => <Row key={l.id} href={l.url} name={l.label} line={l.line} />)}
               {c.pages.map((p) => <Row key={p.id} href={p.href || `#${p.id}`} sign={SIGNS[p.id]} name={PAGE_NAMES[p.id]} line={PAGE_LINES[p.id]} />)}
-              {c.links?.slice(1).map((l) => <Row key={l.id} href={l.url} name={l.label} line={l.line} />)}
+              {[...(c.links || []).slice(1), ...(c.after || [])].map((l) => <Row key={l.id} href={l.url} name={l.label} line={l.line} />)}
             </ul>
           </section>
         ))}

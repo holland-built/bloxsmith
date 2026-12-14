@@ -2,7 +2,7 @@ import Button from '../components/ax/Button.jsx'
 import '../components/ax/choices.css'
 import TextInput from '../components/ax/TextInput.jsx'
 import ItemLink from '../components/ItemLink.jsx'
-import { createContext, lazy, Suspense, useCallback, useContext, useEffect, useId, useRef, useState } from 'react'
+import { createContext, lazy, Suspense, useCallback, useContext, useEffect, useId, useMemo, useState, useSyncExternalStore } from 'react'
 // FetchError is the same shared component SelfService.jsx uses. /api/ipam/spaces
 // and /api/ipam/blocks answer 502 on an upstream failure and /api/templates
 // answers 500 — and `data?.spaces ?? []` collapses every one of those into the
@@ -23,6 +23,16 @@ import Select from '../components/ax/Select.jsx'
 // Lazy: #provision has almost no room left under tests/bundle-budget.spec.ts,
 // and this line is only needed once a preview has finished.
 const LazyChecked = lazy(() => import('../components/CheckedAgainst.jsx'))
+import { accountStop, accountWords, sure } from '../lib/realAccount.js'
+import { applyFrame, FRESH_RUN, holdStream, leaveStream, SEED_CLOUDS, SEED_REGIONS, streamStore } from '../lib/streamStore.js'
+const RealAccount = lazy(() => import('../components/RealAccount.jsx'))
+const TeardownItems = lazy(() => import('../components/TeardownItems.jsx'))
+const RunOutcome = lazy(() => import('../components/RunOutcome.jsx'))
+// Not lazy, and given to Runs and teardown from here (DemoViews.jsx): on its own
+// it would split streamStore.js into one more file that the start page lists.
+import RegionalJob from '../components/RegionalJob.jsx'
+export { RegionalJob }
+const LazyRollback = lazy(() => import('../components/RollbackReport.jsx'))
 // Lazy for the same reason: only pressing Switch to read-write needs it.
 const LazyReadOnly = lazy(() => import('../components/ReadOnlySwitch.jsx'))
 // f is a stream flow; res is what to word, its done frame unless given.
@@ -59,11 +69,22 @@ function useWriteTarget() {
     if (r.ok && r.data) setState({ loading: false, data: r.data, error: null })
     else setState((prev) => ({ loading: false, data: prev.data, error: 'Could not read whether this tenant allows changes.' }))
   }, [])
-  useEffect(() => { load() }, [load])
+  useEffect(() => {
+    // Read again when the permission or the account changes anywhere in the app.
+    const moved = () => { setState({ loading: true, data: null, error: null }); load() }
+    load()
+    window.addEventListener('bx:write-target', load)
+    window.addEventListener('bx:tenant-changed', moved)
+    return () => { window.removeEventListener('bx:write-target', load); window.removeEventListener('bx:tenant-changed', moved) }
+  }, [load])
   const d = state.data
   const readOnly = !!(d && d.known && d.writable === false)
   const name = d?.label || d?.tenant || 'This tenant'
-  return { ...state, readOnly, name, reload: load }
+  // The same shape useReadOnly gives, for the account line and its checks.
+  const failed = !!state.error
+  const tenant = useMemo(() => sure({ read: state.loading ? 'checking' : failed ? 'failed' : 'known', name, id: d?.tenant, readOnly, reload: load }),
+    [state.loading, failed, name, d?.tenant, readOnly, load])
+  return { ...state, readOnly, name, tenant, reload: load }
 }
 
 function WriteAccessBanner({ isAdmin }) {
@@ -178,148 +199,78 @@ export default function Provision({ mode, seed }) {
 // Apply the moment any field moves — so the plan is regenerated from the same
 // request, not a silently different one.
 
-function useStreamFlow(path) {
-  const [status, setStatus] = useState('idle') // idle | busy | previewed | applied
-  const [stale, setStale] = useState(false)
-  const [log, setLog] = useState([])
-  const [rows, setRows] = useState({})
-  const [result, setResult] = useState(null)
-  const [error, setError] = useState(null)
+// kept: a run that changes things stays in streamStore.js while this page is
+// closed, so coming back shows it and it cannot be started a second time.
+function useStreamFlow(path, kept = false) {
+  const key = kept ? path : ''
+  const [store] = useState(() => streamStore(key))
+  const state = useSyncExternalStore(store.subscribe, store.get)
+  const writeTarget = useContext(WriteTarget)
+  const { status, stale, log, rows, result, error, live } = state
   // The failure frame carries a rollback report alongside the error string.
   // Keeping only the string threw away the one fact the operator needs most —
   // what cleanup could NOT delete, i.e. what is still live on their network —
   // and sent them to the audit log to find it.
-  const [rollback, setRollback] = useState(null)
-  const esRef = useRef(null)
-  const dryRef = useRef(true)
-  const writeTarget = useContext(WriteTarget)
+  const { rollback } = state
 
-  useEffect(() => () => esRef.current?.close(), [])
+  useEffect(() => { holdStream(key, store); return () => leaveStream(key, store) }, [key, store])
 
   // Inputs changed while a preview is running: its plan is for the old inputs.
-  const changedRef = useRef(false)
   function markStale() {
-    if (esRef.current) changedRef.current = true
-    else if (status === 'previewed') setStale(true)
+    if (store.es) store.changed = true
+    else if (status === 'previewed') store.set({ stale: true })
   }
 
-  function run(qs, dry) {
-    if (status === 'busy' || esRef.current) return
+  // The account the preview named goes back with the change, and the server
+  // refuses it on any other (desk.go refuseStream).
+  const previewed = status === 'previewed' ? result?.account : undefined
+  const stop = status === 'previewed' ? accountStop(writeTarget?.tenant, previewed) : ''
+
+  function run(qs, dry, about = null) {
+    if (store.get().status === 'busy' || store.es) return
     // A read-only tenant refuses an Apply before it starts, and the browser
     // hides the reason. Say it instead of opening a stream. A Preview (dry run)
     // is let through by the server, so it is not stopped here.
     if (!dry && writeTarget?.readOnly) {
-      setError(`${writeTarget.name} is read-only, so nothing was sent. Switch it to read-write at the top of this page.`)
+      store.set({ error: `${writeTarget.name} is read-only, so nothing was sent. Switch it to read-write at the top of this page.` })
       return
     }
-    setLog([]); setRows({}); setResult(null); setError(null); setRollback(null); setStatus('busy')
-    dryRef.current = dry
-    changedRef.current = false
+    if (!dry && stop) { store.set({ error: stop }); return }
+    const account = !dry && previewed !== undefined ? `&account=${encodeURIComponent(previewed)}` : ''
+    store.set({ ...FRESH_RUN, status: 'busy', live: !dry, about })
+    store.changed = false
     // withToken: EventSource can't send X-Auth-Token, so a token deployment
     // needs the ?token= query fallback or the stream 403s.
-    const es = new EventSource(withToken(withChangeRef(`${path}?${qs}`)))
-    esRef.current = es
-    const stop = (next) => { esRef.current?.close(); esRef.current = null; setStatus(next) }
+    const es = new EventSource(withToken(withChangeRef(`${path}?${qs}${account}`)))
+    store.es = es
+    const end = (next) => { store.es?.close(); store.es = null; store.set({ status: next }) }
     es.onmessage = (e) => {
       let j = null
       try { j = JSON.parse(e.data) } catch { return }
-      setLog((prev) => [...prev, j])
-      if (j?.template) setRows((prev) => ({ ...prev, [j.template]: { phase: j.phase, error: j.error } }))
-      // `rollback` is absent on frames from an older server — that is an
-      // unknown answer, held as null so it renders as nothing at all rather
-      // than as a confident all-clear.
-      if (j?.error && !j.template) { setError(j.error); setRollback(j.rollback ?? null); stop('idle') }
-      // A done frame with check_failed is a preview that could not check what
-      // is free: a failed preview, so its message shows and Apply stays off.
-      else if (j?.done && j.check_failed) {
-        setError(j.message || "Couldn't check which addresses are free, so nothing is offered.")
-        stop('idle')
-      }
+      store.set((s) => applyFrame(s, j))
+      if (j?.incomplete || (j?.template && !j.done)) return
+      if (j?.error || j?.check_failed) end('idle')
       else if (j?.done) {
-        setResult(j)
-        setStale(dryRef.current && changedRef.current)
-        stop(dryRef.current ? 'previewed' : 'applied')
+        store.set({ stale: dry && store.changed })
+        end(dry ? 'previewed' : 'applied')
       }
     }
     es.onerror = () => {
-      if (!esRef.current) return
-      setError((p) => p || `${dryRef.current ? 'The server closed the connection before sending anything.' : WRITE_UNKNOWN} If this tenant was just made read-only, the notice at the top of this page says so.`)
-      stop('idle')
+      if (!store.es) return
+      store.set((s) => ({ cut: true, error: s.error || `${dry ? 'The server closed the connection before sending anything.' : WRITE_UNKNOWN} If this tenant was just made read-only, the notice at the top of this page says so.` }))
+      end('idle')
       // The permission may have changed since the page loaded; re-read it so
       // the notice at the top reflects what the server just enforced.
       writeTarget?.reload()
     }
   }
 
-  return { status, stale, log, rows, result, error, rollback, markStale, run }
+  return { status, stale, log, rows, result, error, rollback, live, about: state.about, cut: !!state.cut, refused: !!state.refused, partials: state.partials, stop, running: live && status === 'busy', markStale, run }
 }
 
-// ---------- rollback report ----------
-//
-// What the server attempted to undo after a provision failed, and — the part
-// that matters — what it could not. A residual object is still live on the
-// customer's network: it was created by the run that failed and cleanup could
-// not delete it, so someone has to go remove it by hand.
-//
-// Only 'incomplete' is critical. 'complete' and 'not_needed' are calm one-
-// liners, because they are the answer "nothing is left behind". Both silent
-// cases are silent on purpose: 'skipped_dry_run' means no cleanup was ever
-// attempted (a preview writes nothing, so there is nothing to report), and an
-// absent/unrecognised outcome means the server did not tell us — and an
-// unknown answer must never be painted as a reassuring one.
-// The server marks a cleanup delete with no clear answer: it may have worked.
-const cleanupUnknown = (o) => o?.unknown
+// What cleanup could not undo (RollbackReport.jsx), fetched only for a run that failed.
+const Rollback = ({ report }) => report && <Suspense><LazyRollback report={report} /></Suspense>
 const Warn = (p) => <div {...p} className="text-copy font-semibold" style={{ color: COLORS.warn }} />
-
-function RollbackReport({ report }) {
-  if (!report) return null
-  const residual = Array.isArray(report.residual) ? report.residual : []
-  const deleted = report.deleted ?? 0
-  const attempted = report.attempted ?? 0
-  // The create that stopped the run got no clear answer, so it may exist.
-  const doubt = report.note && <Warn>{report.note}</Warn>
-
-  if (report.outcome === 'unknown') return <div role="alert">{doubt}</div>
-  if (report.outcome === 'incomplete') {
-    const unknown = residual.filter(cleanupUnknown).length
-    const stuck = (residual.length || attempted - deleted) - unknown
-    return (
-      <div role="alert" className="flex flex-col gap-0.5">
-        {doubt}
-        {stuck > 0 && (
-          <div className="text-copy font-semibold" style={{ color: COLORS.crit }}>
-            Cleanup could not remove {stuck} object{stuck === 1 ? '' : 's'} — {stuck === 1 ? 'it is' : 'they are'} still live on the customer&rsquo;s
-            network
-          </div>
-        )}
-        {unknown > 0 && (
-          <Warn>Cleanup result unknown for {unknown} object{unknown === 1 ? '' : 's'}. Bloxsmith did not get an answer.</Warn>
-        )}
-        <div className="text-note text-dim mb-1">{deleted} of {attempted} removed</div>
-        {residual.map((o, i) => (
-          <div key={o?.id || i} className="font-mono text-note" style={{ color: COLORS.crit }}>
-            ✕ {o?.kind || 'object'}{' '}
-            <code className="font-mono text-note px-1 py-0.5 rounded-mark bg-field">{o?.label || o?.id || '—'}</code>
-            {cleanupUnknown(o)
-              ? <span className="text-dim"> (result unknown: check whether it still exists)</span>
-              : o?.status ? <span className="text-dim"> (could not remove it)</span> : null}
-          </div>
-        ))}
-      </div>
-    )
-  }
-  if (report.outcome === 'complete') {
-    return (
-      <div className="text-note text-dim">
-        Cleanup removed all {deleted} object{deleted === 1 ? '' : 's'} it had created — nothing was left behind.
-      </div>
-    )
-  }
-  if (report.outcome === 'not_needed') {
-    return <div className="text-note text-dim">Nothing had been created, so nothing needed removing.</div>
-  }
-  return null
-}
 
 // ---------- log rendering ----------
 
@@ -378,6 +329,10 @@ function runOutcome(result) {
   if (failed > 0) return { kind: 'partial', succeeded, failed, skipped, total }
   return { kind: 'success', succeeded, failed, skipped, total }
 }
+
+// What a run that changes things is for, kept with it while its page is closed.
+const aboutRun = (what, space, tenant) => `${what}, in ${space || "the template's own IP space"}, on ${accountWords(tenant).connection}`
+const RunLine = ({ f, says }) => f.about && (f.running || f.status === 'applied' || f.error) && <p role="status" data-run-about="" className="text-copy">{f.running ? `${says} ${f.about}. You can leave this page; it keeps going.` : `Last run: ${f.about}.`}</p>
 
 // ---------- subnet mode ----------
 
@@ -461,6 +416,8 @@ function SubnetMode({ seed }) {
             stale={flow.stale}
             disabled={!space || !cidr}
             needs={[!space && 'pick an IP space', !cidr && 'enter how many devices need an address']}
+            applyDisabled={!!flow.stop}
+            applyNote={flow.stop}
             onPreview={() => flow.run(qs(true), true)}
             onApply={() => flow.run(qs(false), false)}
             applyLabel="Provision"
@@ -477,7 +434,7 @@ function SubnetMode({ seed }) {
                 {flow.status === 'previewed' && (subnet?.address
                   ? <Suspense><SubnetPreview res={flow.result} cidr={cidr} name={name.trim()} makeZone={makeZone} apply={apply} /></Suspense>
                   : <CheckedAgainst f={flow} />)}
-                <RollbackReport report={flow.rollback} />
+                <Rollback report={flow.rollback} />
               </>
             )}
           </PreviewApply>
@@ -539,8 +496,11 @@ function SiteMode({ isAdmin, seed }) {
   const [tdConfirm, setTdConfirm] = useState('')
 
   const build = useStreamFlow('/api/provision/site/stream')
-  const teardown = useStreamFlow('/api/teardown/site/stream')
+  const teardown = useStreamFlow('/api/teardown/site/stream', true)
   const torn = teardown.result?.result
+  // Set while the server says a run is still going after this page lost touch.
+  const [elsewhere, setElsewhere] = useState('')
+  const siteTenant = useContext(WriteTarget).tenant
 
   function baseQs(dry) {
     const q = new URLSearchParams({ template: siteTemplate, dry: dry ? '1' : '0' })
@@ -621,6 +581,8 @@ function SiteMode({ isAdmin, seed }) {
             stale={build.stale}
             disabled={!siteTemplate}
             needs={[!siteTemplate && 'pick a site template']}
+            applyDisabled={!!build.stop}
+            applyNote={build.stop}
             onPreview={() => build.run(baseQs(true).toString(), true)}
             onApply={() => build.run(baseQs(false).toString(), false)}
             applyLabel="Provision site"
@@ -637,7 +599,7 @@ function SiteMode({ isAdmin, seed }) {
                 {build.status === 'previewed' && (built
                   ? <Suspense><LazyDeskPreview kind="site" res={built} apply={apply} /></Suspense>
                   : <CheckedAgainst f={build} res={built} />)}
-                <RollbackReport report={build.rollback} />
+                <Rollback report={build.rollback} />
               </>
             )}
           </PreviewApply>
@@ -702,10 +664,10 @@ function SiteMode({ isAdmin, seed }) {
             stale={teardown.stale}
             disabled={!siteTemplate}
             needs={[!siteTemplate && 'pick a site template']}
-            applyDisabled={!isAdmin || !tdSite || tdConfirm.trim() !== tdSite}
-            applyNote={!isAdmin ? 'admin required' : tdSite ? `type ${tdSite} to confirm` : 'the preview did not name the site'}
+            applyDisabled={!isAdmin || !tdSite || tdConfirm.trim() !== tdSite || !!teardown.stop}
+            applyNote={teardown.stop ? teardown.stop : !isAdmin ? 'admin required' : tdSite ? `type ${tdSite} to confirm` : 'the preview did not name the site'}
             onPreview={() => teardown.run(tdQs(true), true)}
-            onApply={() => teardown.run(tdQs(false), false)}
+            onApply={() => teardown.run(tdQs(false), false, aboutRun(tdSite, siteSpace, siteTenant))}
             applyLabel="Tear down this site"
             busyLabel="Running…"
             destructive
@@ -715,7 +677,13 @@ function SiteMode({ isAdmin, seed }) {
                 : teardown.status === 'applied' ? 'Teardown complete.'
                 : null
             }
-          />
+          >
+            {teardown.status === 'previewed' && <Suspense><RealAccount tenant={siteTenant} /><TeardownItems log={teardown.log} /></Suspense>}
+            <RunLine f={teardown} says="Deleting" />
+            {teardown.cut && teardown.live && <RegionalJob at="site" onGoing={setElsewhere} />}
+            {teardown.live && !teardown.running && !teardown.refused && teardown.error && <Suspense>
+              <RunOutcome kind="remove" rows={{}} cut={teardown.cut} failed log={teardown.log} partials={teardown.partials} going={!!elsewhere} press="Tear down this site" /></Suspense>}
+          </PreviewApply>
         </div>
       </Card>
 
@@ -754,9 +722,6 @@ function SiteMode({ isAdmin, seed }) {
 
 // ---------- seed demo mode ----------
 
-const SEED_REGIONS = { amer: 'Americas', emea: 'Europe', apac: 'Asia Pacific' }
-// The clouds are off by default, so a run nobody changed seeds what it always did.
-const SEED_CLOUDS = { aws: 'AWS', azure: 'Azure', gcp: 'Google Cloud' }
 // "Americas (AMER): sites amer-hq, amer-lab", from the templates the seed runs.
 // A cloud is named by its own word only: "AWS: sites aws-us-east".
 function seedRegionLabel(r, templates) {
@@ -775,8 +740,13 @@ function SeedMode({ isAdmin }) {
   const [seedSpace, setSeedSpace] = useState('')
   const [tdConfirm, setTdConfirm] = useState('')
 
-  const seed = useStreamFlow('/api/provision/seed-demo/stream')
-  const teardown = useStreamFlow('/api/teardown/seed-demo/stream')
+  const seed = useStreamFlow('/api/provision/seed-demo/stream', true)
+  const teardown = useStreamFlow('/api/teardown/seed-demo/stream', true)
+
+  // A job this page did not start itself: after a reload, or in another tab.
+  const [elsewhere, setElsewhere] = useState('')
+  const here = seed.running || teardown.running
+  const shown = (f) => f.live && !f.cut && !f.refused
 
   const regionList = Object.keys(regions).filter((r) => regions[r])
 
@@ -798,6 +768,13 @@ function SeedMode({ isAdmin }) {
   const seedEnd = seed.status === 'applied' && seedOutcome?.kind
   const tdEnd = teardown.status === 'applied' && teardownOutcome?.kind
 
+  const tenant = useContext(WriteTarget).tenant
+  const picked = regionList.map((r) => SEED_CLOUDS[r] || SEED_REGIONS[r]).join(', ')
+  const about = () => aboutRun(picked, seedSpace, tenant)
+  // One at a time: a run still going is never started again or torn down.
+  const wait = (f) => f.running && `wait until the demo data for ${f.about} is ${f === seed ? 'made' : 'deleted'}`
+  const outcome = (f, kind) => f.live && !f.running && !f.refused && (f.status === 'applied' || f.cut) && <Suspense><RunOutcome kind={kind} rows={f.rows} cut={f.cut} log={f.log} partials={f.partials} going={!!elsewhere} press={kind === 'make' ? 'Make demo data' : 'Tear down demo'} /></Suspense>
+
   return (
     // Its own key, for the reason spelled out on the subnet grid above.
     <CardGrid layoutKey="provision-seed">
@@ -806,6 +783,8 @@ function SeedMode({ isAdmin }) {
           Provisions a full set of demo sites, subnets, and zones across the selected regions from the template
           library. Preview the plan before writing real objects — this creates a lot of them.
         </div>
+        <Suspense><RealAccount tenant={tenant} note="Regional sites creates and deletes real items in Infoblox." />
+          <RegionalJob at="regional" here={here} mine={shown(seed) || shown(teardown)} onGoing={setElsewhere} /></Suspense>
         <div data-form-cols="" className="flex flex-col gap-3">
           {['amer', 'emea', 'apac', 'aws', 'azure', 'gcp'].map((r) => (
             <CheckRow
@@ -833,10 +812,12 @@ function SeedMode({ isAdmin }) {
           <PreviewApply
             status={seed.status}
             stale={seed.stale}
-            disabled={!regionList.length}
-            needs={[!regionList.length && 'pick at least one region']}
+            disabled={!regionList.length || teardown.running || !!elsewhere}
+            needs={[!regionList.length && 'pick at least one region', wait(teardown), elsewhere]}
+            applyDisabled={!!seed.stop}
+            applyNote={seed.stop}
             onPreview={() => seed.run(baseQs(true).toString(), true)}
-            onApply={() => seed.run(baseQs(false).toString(), false)}
+            onApply={() => seed.run(baseQs(false).toString(), false, about())}
             applyLabel="Make demo data"
             busyLabel="Running…"
             error={
@@ -853,8 +834,11 @@ function SeedMode({ isAdmin }) {
                 : null
             }
           >
+            {seed.status === 'previewed' && <Suspense><RealAccount tenant={tenant} /></Suspense>}
             <CheckedAgainst f={seed} />
-            <RollbackReport report={seed.rollback} />
+            <Rollback report={seed.rollback} />
+            <RunLine f={seed} says="Making demo data for" />
+            {outcome(seed, 'make')}
           </PreviewApply>
         </div>
       </Card>
@@ -892,12 +876,12 @@ function SeedMode({ isAdmin }) {
           <PreviewApply
             status={teardown.status}
             stale={teardown.stale}
-            disabled={!regionList.length}
-            needs={[!regionList.length && 'pick at least one region']}
-            applyDisabled={!isAdmin || tdConfirm.trim() !== 'DELETE'}
-            applyNote={isAdmin ? 'type DELETE to confirm' : 'admin required'}
+            disabled={!regionList.length || seed.running || !!elsewhere}
+            needs={[!regionList.length && 'pick at least one region', wait(seed), elsewhere]}
+            applyDisabled={!isAdmin || tdConfirm.trim() !== 'DELETE' || !!teardown.stop}
+            applyNote={teardown.stop || (isAdmin ? 'type DELETE to confirm' : 'admin required')}
             onPreview={() => teardown.run(tdQs(true), true)}
-            onApply={() => teardown.run(tdQs(false), false)}
+            onApply={() => teardown.run(tdQs(false), false, about())}
             applyLabel="Tear down demo"
             busyLabel="Running…"
             destructive
@@ -915,7 +899,11 @@ function SeedMode({ isAdmin }) {
                 : tdEnd === 'success' ? 'Teardown complete.'
                 : null
             }
-          />
+          >
+            {teardown.status === 'previewed' && <Suspense><RealAccount tenant={tenant} /><TeardownItems log={teardown.log} /></Suspense>}
+            <RunLine f={teardown} says="Deleting the demo sites for" />
+            {outcome(teardown, 'remove')}
+          </PreviewApply>
           {tdNote && <Warn role="status">{tdNote}</Warn>}
         </div>
       </Card>

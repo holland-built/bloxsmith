@@ -5,9 +5,11 @@
 import { useMemo } from 'react'
 import { SHARE_PICKER, useApi } from './api.js'
 
-export function useSpaceOptions() {
+// `read`: the plain list, from a page that has already asked for it.
+export function useSpaceOptions(read) {
   const ranked = useApi('/api/desk/spaces')
-  const plain = useApi('/api/ipam/spaces', SHARE_PICKER)
+  const own = useApi(read ? null : '/api/ipam/spaces', SHARE_PICKER)
+  const plain = read || own
   const list = ranked.data?.spaces?.length ? ranked.data.spaces : null
   const options = useMemo(() => (list
     ? list.map((s) => ({ value: s.id, label: s.name || s.id, note: s.reason, name: s.name, yours: s.yours }))

@@ -2,11 +2,12 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import vm from 'node:vm'
-import { quickDetailsNeeds } from './quickJobDetails.js'
+import { quickDetailsNeeds, siteNameNeeds, sizeNeeds } from './quickJobDetails.js'
+import { reserveNeeds } from './reserveNeeds.js'
 import { readDraft, saveDraft } from './wizardState.js'
 
 const answers = { count: 1, name: '', mac: '', device: false, dnsOn: false, dnsZone: '', value: '', ttl: '' }
-const needs = (a, zone) => quickDetailsNeeds('ip', a, zone).filter(Boolean)
+const needs = (a, zone) => reserveNeeds(a, zone).filter(Boolean)
 
 for (const option of ['device', 'dnsOn']) {
   test(`A: ${option} with a blank hidden field cannot block two addresses, including after reload`, () => {
@@ -35,8 +36,11 @@ test('A: visible requirements still reject a bad MAC, missing DNS zone and inval
 test('DNS, network, branch and demo keep their existing Details requirements', () => {
   assert.deepEqual(quickDetailsNeeds('dns', { ...answers, value: '10.0.0.8', ttl: '0' }).filter(Boolean), [])
   assert.equal(quickDetailsNeeds('dns', { ...answers, ttl: '-1' }).filter(Boolean).length, 2)
-  assert.equal(quickDetailsNeeds('network', { ...answers, cidr: '' }).filter(Boolean).length, 1)
-  assert.equal(quickDetailsNeeds('branch', { ...answers, template: '', site: '' }).filter(Boolean).length, 2)
+  assert.deepEqual(sizeNeeds({ cidr: '' }).filter(Boolean), ['enter how many devices need an address'])
+  assert.deepEqual(sizeNeeds({ cidr: '28' }).filter(Boolean), [])
+  // The template is a step of its own now; wizardNavigation.test.js holds it.
+  for (const site of ['', 'a']) assert.deepEqual(siteNameNeeds({ site }).filter(Boolean), ['type the site name (2 letters or more)'])
+  assert.deepEqual(siteNameNeeds({ site: 'ab' }).filter(Boolean), [])
   assert.equal(quickDetailsNeeds('demo', { ...answers, customer: '' }).filter(Boolean).length, 1)
 })
 
@@ -46,6 +50,8 @@ const read = (file) => readFileSync(new URL(file, import.meta.url), 'utf8')
 const quick = read('../tabs/Automate.jsx').split('export function QuickJob(')[1]
 const old = read('../tabs/SelfService.jsx')
 const input = quick.slice(quick.indexOf('function input('), quick.indexOf('  const where ='))
+const address = read('../tabs/ReserveIp.jsx')
+const newIP = address.slice(address.indexOf('  const body = (live = false) => ({'), address.indexOf('\n\n  const netNeeds ='))
 const oldIP = old.slice(old.indexOf('  const body = (apply) => ({'), old.indexOf('\n\n  // One set of props'))
 const oldDNS = old.slice(old.indexOf('  function body(apply) {'), old.indexOf('\n  const unchecked ='))
 const plain = (value) => JSON.parse(JSON.stringify(value))
@@ -57,7 +63,7 @@ for (const apply of [false, true]) {
       const dnsName = count === 1 ? 'printer.example' : ''
       const reply = { fixed_address: { address: '10.0.0.8' } }
       const plan = { dnsOn, ptrOn }
-      const actual = vm.runInNewContext(`${input}\ninput(${apply})`, { job: 'ip', a, subnet: { id: 'n' }, dnsName, plan, reply, rtype: 'A' })
+      const actual = vm.runInNewContext(`${newIP}\nbody(${apply})`, { a, subnet: { id: 'n' }, count, single: count === 1, name: a.name.trim(), mac: a.mac.trim(), dnsName, plan, reply, rtype: 'A' })
       const expected = vm.runInNewContext(`${oldIP}\nbody(${apply})`, {
         target: 'n', count, name: a.name, zoneId: 'z', rtype: 'A', plan, device: count === 1, mac: a.mac,
         previewed: reply.fixed_address.address, wantDns: (applying) => !!dnsName && (!applying || plan.dnsOn),

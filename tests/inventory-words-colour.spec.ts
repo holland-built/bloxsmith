@@ -70,16 +70,18 @@ for (const theme of ['dark', 'light']) {
       for (const el of await page.locator('.br a.br-btn').all()) expect(await el.evaluate((e) => getComputedStyle(e).color)).toBe(primaryText);
       const primaryFill = await computed(page, 'backgroundColor', 'var(--color-accent)');
       expect(await page.locator('.br a.br-btn').evaluate((e) => getComputedStyle(e).backgroundColor)).toBe(primaryFill);
-      const quietActions = page.locator('.br a.br-secondary');
-      expect(await quietActions.count()).toBeGreaterThan(0);
+      const quietActions = page.locator('.br a.br-morning');
+      await expect(quietActions).toHaveCount(1);
       const quietText = await computed(page, 'color', 'var(--color-txt)');
-      const quietFill = await computed(page, 'backgroundColor', 'var(--color-accent-muted)');
+      const quietFill = await computed(page, 'backgroundColor', 'var(--color-card)');
       for (const el of await quietActions.all()) {
         expect(await el.evaluate((e) => getComputedStyle(e).color)).toBe(quietText);
         expect(await el.evaluate((e) => getComputedStyle(e).backgroundColor)).toBe(quietFill);
       }
-      const field = await computed(page, 'color', 'var(--color-field-txt)');
-      for (const el of await page.locator('.ov-btn').all()) expect(await el.evaluate((e) => getComputedStyle(e).color)).toBe(field);
+      // The folds' own headings are plain text too.
+      const folds = page.locator('.br-fold h2 button');
+      await expect(folds).toHaveCount(2);
+      for (const el of await folds.all()) expect(await el.evaluate((e) => getComputedStyle(e).color)).toBe(quietText);
     });
 
     test('B4: a zone problem graded Review is amber on DNS, count and row alike', async ({ page }) => {
@@ -105,7 +107,7 @@ for (const theme of ['dark', 'light']) {
       expect(barContrast, `bar fill ${barFill}`).toBeGreaterThanOrEqual(3);
       const tracks = [
         ['IP space', panel(page, 'network-ipam-spaces').locator('.bg-fill-quiet > .h-full').first()],
-        ['Subnet', panel(page, 'network-exhaustion').locator('tbody tr').filter({ hasText: '10.10.0.0' }).locator('.h-full')],
+        ['Subnet', panel(page, 'network-exhaustion').locator('[data-ev-row]').filter({ hasText: '10.10.0.0' }).locator('.h-full')],
       ] as const;
       for (const [name, mark] of tracks) {
         await expect(mark).toBeVisible();

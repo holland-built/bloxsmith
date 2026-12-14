@@ -148,7 +148,7 @@ test('R2-E5: with policies failed, Site lists says to wait for them, not to pick
   await page.route('**/api/lists/targets', (r) => r.fulfill(json({ error: 'x' }, 502)));
   await page.goto('/#lists');
   await page.getByRole('radio', { name: 'Paste them in' }).check();
-  await page.getByRole('textbox', { name: 'One site per line, or separated by commas' }).fill('example.com');
+  await page.getByRole('textbox', { name: 'One website per line, or separated by commas' }).fill('example.com');
   await goToWizardStep(page, 2);
   await page.getByRole('textbox', { name: 'New list name' }).fill('test-sites');
   await goToWizardStep(page, 3);

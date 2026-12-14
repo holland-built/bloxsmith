@@ -48,11 +48,21 @@ test('Security triage: the Block button is on screen and big enough to tap', asy
   await expect(block).toBeVisible();
 });
 
-test('Network subnets: fullness and status are on screen', async ({ page }) => {
+test('Network subnets: the count and status are on the short row, and the rest fills the page when it is opened', async ({ page }) => {
   await installBaselineWorld(page);
   await page.goto('/#network');
-  expect(await cellOnScreen(page, 'network-exhaustion', /^Utilization/)).toBe('ok');
-  expect(await cellOnScreen(page, 'network-exhaustion', /^Status/)).toBe('ok');
+  const row = page.locator('[data-panel-id="network-exhaustion"] [data-ev-row]').filter({ hasText: '10.30.0.0' });
+  await expect(row.getByText('5 free')).toBeVisible();
+  await expect(row.getByText('Nearly full')).toBeVisible();
+  for (const part of [row.getByText('5 free'), row.getByText('Nearly full')]) {
+    const box = (await part.boundingBox())!;
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(page.viewportSize()!.width);
+  }
+  await row.click();
+  const detail = page.getByRole('region', { name: '10.30.0.0/24 details' });
+  for (const said of ['98% full', '249 of 254 used', 'other-site', 'baseline-net-c']) await expect(detail).toContainText(said);
+  await expect(row).toBeHidden();
 });
 
 test('Audit: an entry\'s Event and a Portal entry\'s Result are on screen', async ({ page }) => {
@@ -71,7 +81,7 @@ test('DNS zones: Issues are on screen', async ({ page }) => {
 test('a phone table shows each row as a block headed by its name, and swipes nowhere', async ({ page }) => {
   await installBaselineWorld(page);
   await page.goto('/#network');
-  const table = page.locator('[data-panel-id="network-exhaustion"] table').first();
+  const table = page.locator('[data-panel-id="network-dhcp-leases"] table').first();
   await expect(table).toBeAttached({ timeout: 20_000 });
   await page.waitForTimeout(300);
   const shape = await table.evaluate((t) => {
@@ -84,25 +94,25 @@ test('a phone table shows each row as a block headed by its name, and swipes now
       stacked: cells.length > 1 && cells[1].getBoundingClientRect().top > cells[0].getBoundingClientRect().top - 1
         && new Set(cells.map((c) => Math.round(c.getBoundingClientRect().left))).size < cells.length,
       heading: (top.textContent || '').trim(),
-      labelled: cells.some((c) => /^Status:?/i.test((c.textContent || '').trim())),
+      labelled: cells.some((c) => /^State:?/i.test((c.textContent || '').trim())),
     };
   });
   expect(shape.swipes, 'the table still swipes sideways').toBe(false);
   expect(shape.stacked, 'the cells still sit side by side').toBe(true);
-  expect(shape.heading, 'the block should start with the subnet').toMatch(/^\d+\.\d+\.\d+\.\d+/);
+  expect(shape.heading, 'the block should start with the address').toMatch(/^\d+\.\d+\.\d+\.\d+/);
   expect(shape.labelled, 'a value should carry its column name').toBe(true);
 });
 
 test('a phone table with sortable columns offers a Sort by picker that sorts', async ({ page }) => {
   await installBaselineWorld(page);
   await page.goto('/#network');
-  const panel = page.locator('[data-panel-id="network-exhaustion"]');
+  const panel = page.locator('[data-panel-id="network-dhcp-leases"]');
   const picker = panel.getByLabel('Sort by');
   await expect(picker).toBeVisible({ timeout: 20_000 });
   const first = () => panel.locator('tbody tr').first().locator('td').first().innerText();
-  await pickOption(picker, { label: 'Network, lowest first' });
+  await pickOption(picker, { label: 'Address, lowest first' });
   const asc = await first();
-  await pickOption(picker, { label: 'Network, highest first' });
+  await pickOption(picker, { label: 'Address, highest first' });
   await expect.poll(first).not.toBe(asc);
 });
 

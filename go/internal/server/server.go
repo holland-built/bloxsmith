@@ -85,6 +85,10 @@ type Deps struct {
 	// demoDataMu lets one Set up or Remove demo data run at a time, so two
 	// presses cannot make the same space twice.
 	demoDataMu sync.Mutex
+	// One regional-sites job at a time, making or deleting: it goes on after its
+	// page is closed, so a second must not start beside it.
+	regionalMu sync.Mutex
+	regional   regionalJobs // what the last one did (regional_job.go)
 
 	protectedWrites sync.Map // account ID → *sync.Mutex
 	assetPlans      sync.Map // plan ID → *assetSavedPlan; IDs and tenant remain on the server

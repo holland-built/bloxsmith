@@ -62,7 +62,7 @@ test('a service failing its health check never says "None open" on its row', asy
   await expect(today(page, 'DHCP')).toHaveClass(/\bcrit\b/, { timeout: 20_000 });
   await expect(row(page, 'DHCP')).toContainText('DHCP services: 10 of 18 up');
   await expect(row(page, 'DHCP')).not.toContainText('No open issues');
-  await page.getByRole('button', { name: 'Hide' }).click();
+  await page.getByRole('button', { name: 'Service details', exact: true, expanded: true }).click();
   await expect(page.locator('[data-board-summary]')).toContainText('DHCP 1 critical');
 });
 

@@ -54,6 +54,9 @@ export function sizeLine(prefix) {
   return `${count(total)}, ${usableCount(prefix).toLocaleString('en-US')} usable by devices`
 }
 
+// blockLabel names an address block from /api/ipam/blocks in a list.
+export const blockLabel = (b) => withSize((b.address || '') + (b.cidr ? `/${b.cidr}` : '')) + (b.name ? `, ${b.name}` : '')
+
 // withSize adds the address count to a network written as address/prefix:
 // "10.0.0.0/24" -> "10.0.0.0/24 (256 addresses)". Anything else comes back as is.
 export function withSize(network) {

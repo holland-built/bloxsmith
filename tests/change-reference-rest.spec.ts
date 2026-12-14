@@ -2,6 +2,7 @@ import { pickOption } from './pick-option';
 import { test, expect } from './fixtures';
 import { installBaselineWorld, openTask } from './page-fixtures';
 import { checkWizard } from './wizard-helpers';
+import { siteReview, stubBlockCheck } from './block-helpers';
 import type { Locator, Page, Route } from '@playwright/test';
 
 const TENANT = 'reference-rest/-';
@@ -65,22 +66,17 @@ async function made(page: Page, container = false) {
   return row;
 }
 
-for (const tab of ['security', 'incidents']) test(`one reference box gates every ${tab} row`, async ({ page }) => {
+test('one reference box gates every incidents row', async ({ page }) => {
   await setup(page, true);
   const names = [NAME, 'second.example.com'];
-  await page.route('**/api/hub/security*', (r) => json(r, {
-    availability: 'ok', complete: true, total: 2, counted: 2,
-    events: names.map((qname) => ({ qname, policy_action: 'log', severity: 'high', event_time: '2026-12-10T10:00:00Z' })),
-    counts: { high: 2 },
-  }));
   await page.route(/\/api\/actions(\?.*)?$/, (r) => json(r, { availability: 'ok', actions:
     names.map((title, i) => ({ id: `ticket-${i}`, title, status: i ? 'resolved' : 'active', priority: 'high', type: 'investigation' })),
   }));
-  await page.goto(`/#${tab}`);
-  const panel = page.locator(`[data-panel-id="${tab === 'security' ? 'security-triage-inbox' : 'incidents-soc-queue'}"]`);
+  await page.goto('/#incidents');
+  const panel = page.locator('[data-panel-id="incidents-soc-queue"]');
   const rows = panel.locator('tbody tr');
   await expect(rows).toHaveCount(2);
-  const buttons = rows.getByRole('button', { name: /^(Block|Resolve|Reopen)$/ });
+  const buttons = rows.getByRole('button', { name: /^(Resolve|Reopen)$/ });
   await expect(buttons).toHaveCount(2);
   for (const button of await buttons.all()) await expect(button).toBeDisabled();
   const box = page.getByLabel('Change reference', { exact: true });
@@ -158,21 +154,27 @@ for (const otherRow of [false, true]) test(`one reference box when Self-Service 
 for (const required of [true, false]) {
   const setting = required ? 'required' : 'off';
 
-  test(`A Security Block, Retry, Send again and Unblock: reference ${setting}`, async ({ page }) => {
+  test(`A Security Block, again after a refusal, again after no clear answer, and Unblock: reference ${setting}`, async ({ page }) => {
     const { writes, write } = await setup(page, required);
     await page.route('**/api/hub/security*', (r) => json(r, {
       availability: 'ok', complete: true, total: 1, counted: 1,
       events: [{ qname: NAME, policy_action: 'log', severity: 'high', event_time: '2026-12-10T10:00:00Z' }],
       counts: { high: 1 },
     }));
+    let listed = false;
+    await stubBlockCheck(page, () => ({ account: TENANT, listed }));
     await page.route('**/api/*block-domain', (r) => {
       const outcome = writes.length === 0 ? 'rejected' : writes.length === 1 ? 'unverified' : 'verified';
-      return write(r, { outcome, ...(outcome === 'verified' ? {} : { error: 'Test refusal or pending check.' }) });
+      listed = outcome === 'verified';
+      return write(r, { outcome, ...(outcome === 'verified' ? {} : { error: outcome === 'rejected' ? 'Test refusal. Nothing was changed.' : 'Test pending check.' }) });
     });
     await page.goto('/#security');
     const row = page.locator('[data-panel-id="security-triage-inbox"] tbody tr').filter({ hasText: NAME });
-    for (const [label, verb] of [['Block', 'block'], ['Retry', 'block'], ['Send the block again', 'block'], ['Unblock', 'unblock']]) {
-      await gate(row, label, required, verb, page.locator('[data-panel-id="security-triage-inbox"]'));
+    // The row opens the review; the reference is asked for there, beside the button that sends.
+    for (const [label, verb] of [['Block', 'block'], ['Try again', 'block'], ['Check the list', 'block'], ['Unblock', 'unblock']]) {
+      await row.getByRole('button', { name: `${label} ${NAME}`, exact: true }).click();
+      await gate(siteReview(page), verb === 'block' ? 'Add it to the list' : 'Take it off the list', required, verb);
+      await siteReview(page).getByRole('button', { name: 'Close', exact: true }).click();
     }
     await expect.poll(() => writes.length).toBe(4);
     expect(writes.map((w) => w.path)).toEqual(['/api/block-domain', '/api/block-domain', '/api/block-domain', '/api/unblock-domain']);

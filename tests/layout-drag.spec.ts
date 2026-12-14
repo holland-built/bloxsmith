@@ -867,16 +867,16 @@ const TAB_CASES: TabCase[] = [
   {
     id: 'network',
     declared: [
+      'network-exhaustion', // the fullest networks lead the page (2026-12-13)
       'network-utilization-distribution',
       'network-ipam-spaces',
       'network-overlaps',
       'network-cloud-plan',
-      'network-exhaustion',
       'network-dhcp-leases', // inside hiddenPanelGroup({...SERVICE_GROUPS.dhcp})
       'network-dhcp-requests', // same hiddenPanelGroup run
     ],
     resizeSubject: 'network-ipam-spaces',
-    firstDeclaredSpan: 3,
+    firstDeclaredSpan: 6,
   },
   {
     id: 'dns',

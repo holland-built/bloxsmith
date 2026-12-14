@@ -25,7 +25,7 @@ const nodes = (tree, type) => Array.isArray(tree) ? tree.flatMap(n => nodes(n,ty
 const plain = value => JSON.parse(JSON.stringify(value))
 const inventory = {hosts:[],subnets:[],totals:{},hostsStatus:'ok',subnetsStatus:'ok'}
 
-test('Overview puts the six charts before About and service details, keeping one arrangeable grid', () => {
+test('Overview puts the briefing with its service details before the six charts, then About, keeping one arrangeable grid', () => {
   const body = source.slice(source.indexOf('export default function Overview'), source.indexOf('function useBoard'))
   const ids = [...body.matchAll(/panelId="([^"]+)"/g)].map(m => m[1])
   assert.deepEqual(ids, ['dns-hero','overview-hosts','overview-subnets','overview-threat-lookups','overview-dns-days','overview-services','license-inventory','licence-use'])
@@ -37,7 +37,8 @@ test('Overview puts the six charts before About and service details, keeping one
   const board = source.slice(source.indexOf('function ServiceBoard'), source.indexOf('function appVersionLabel'))
   assert.doesNotMatch(board, /<Strip/)
   assert.match(board, /<IssueList/)
-  assert.match(board, /'Show' : 'Hide'/)
+  assert.match(body, /<Briefing[^\n]*details=\{<ServiceBoard board=\{board\} services=\{tiles\(board\)\} \/>\} \/>/)
+  assert.match(board, /<button[^\n]*aria-expanded=\{!hidden\}[^\n]*Service details/)
 })
 
 test('Overview counts are exactly the shared home-page counts, including unknown and unmeasured', () => {

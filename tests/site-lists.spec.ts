@@ -5,7 +5,7 @@ import { expectBoundedScroll } from './scroll-box-helpers';
 
 // Site lists (owner, 2026-11-12): sites from the top sites, a CSV or pasted
 // text go into a custom list, and the list into a policy with any action, at
-// any place. Top sites compares InfoRank with this network's busiest sites,
+// any place. Top sites compares InfoRank with this network's busiest websites,
 // and a never-add list is left out (owner, 2026-11-13).
 
 const json = (body: unknown, status = 200) => ({ status, contentType: 'application/json', body: JSON.stringify(body) });
@@ -52,26 +52,26 @@ test('pasted sites go into a new list, placed where asked, with the action asked
   const sent: Record<string, any>[] = [];
   await open(page, sent);
   await page.getByRole('radio', { name: 'Paste them in' }).check();
-  await page.getByRole('textbox', { name: 'One site per line, or separated by commas' }).fill('Google.com\nzoom.us, not-a-site');
-  await expect(page.getByText('1 line is not a site and will be left out: not-a-site')).toBeVisible();
+  await page.getByRole('textbox', { name: 'One website per line, or separated by commas' }).fill('Google.com\nzoom.us, not-a-site');
+  await expect(page.getByText('1 line is not a website and will be left out: not-a-site')).toBeVisible();
   await goToWizardStep(page, 2);
   await page.getByRole('textbox', { name: 'New list name' }).fill('top-sites');
   await goToWizardStep(page, 3);
   await pickOption(page.getByRole('combobox', { name: 'Policy', exact: true }), '7');
-  const action = page.getByRole('combobox', { name: 'What the policy does with these sites' });
+  const action = page.getByRole('combobox', { name: 'What the policy does with these websites' });
   await expect(action.locator('option')).toHaveText(['Block', 'Allow', 'Log only', 'Redirect', 'Block without logging', 'Redirect without logging']);
   await pickOption(action, 'action_allow');
   await pickOption(page.getByRole('combobox', { name: /Where the rule goes/ }), { label: 'After rule 1: Base (named feed), Block' });
 
   await checkWizard(page);
-  await expect(page.locator('[data-write-line="list"]')).toHaveText('Make the list top-sites with 2 sites');
+  await expect(page.locator('[data-write-line="list"]')).toHaveText('Make the list top-sites with 2 websites');
   await expect(page.locator('[data-write-line="rule"]')).toHaveText('Add a rule to Office: Allow for top-sitesRule 2 of 3.');
   await expect(page.getByRole('listitem').filter({ hasText: 'top-sites, Allow (new)' })).toBeVisible();
   expect(sent.at(-1)).toMatchObject({ dry: true, domains: ['google.com', 'zoom.us'], list: { name: 'top-sites' }, policy_id: 7, action: 'action_allow', position: 1 });
 
   await page.getByRole('button', { name: 'Make these 2 changes' }).click();
   await expectStep(wizard(page), 5, 'Done');
-  await expect(page.getByText('Done. top-sites gained 2 sites, and Office now uses it (rule 2).')).toBeVisible();
+  await expect(page.getByText('Done. top-sites gained 2 websites, and Office now uses it (rule 2).')).toBeVisible();
   expect(sent.at(-1)).toMatchObject({ dry: false, fingerprint: 'fp-1', domains: ['google.com', 'zoom.us'], list: { name: 'top-sites' }, policy_id: 7, action: 'action_allow', position: 1 });
 });
 
@@ -87,17 +87,21 @@ test('the top sites compare InfoRank with this network, and the owner picks whic
   });
   const sent: Record<string, any>[] = [];
   await open(page, sent);
+  await page.getByRole('radio', { name: /^Top websites/ }).check();
   await page.getByRole('spinbutton', { name: 'How many, from the top' }).fill('3');
   await page.getByRole('button', { name: 'Get both lists' }).click();
   const cmp = page.locator('[data-top-compare]');
-  await expect(cmp).toContainText('InfoRank: the 3 most popular sites on the internet, list of 2026-11-12.');
-  await expect(cmp).toContainText('Your network: the 3 sites looked up most in the last 7 days.');
+  await expect(cmp).toContainText('InfoRank: the 3 most popular websites on the internet, list of 2026-11-12.');
+  await expect(cmp).toContainText('Your network: the 3 websites looked up most in the last 7 days.');
   await expect(cmp.getByText('On both lists: 2')).toBeVisible();
   await expect(cmp.getByText('Only on InfoRank: 1')).toBeVisible();
   await expect(cmp.getByText('Only on your network: 1')).toBeVisible();
   expect(asked.some((u) => u.includes('inforank?top=3'))).toBe(true);
   expect(asked.some((u) => u.includes('busiest?top=3'))).toBe(true);
 
+  // None is preset: the page waits for the pick.
+  await expect(page.getByRole('combobox', { name: 'Which of the top 3 go in' })).toHaveValue('');
+  await expect(page.getByText(/websites? ready\./)).toHaveCount(0);
   await pickOption(page.getByRole('combobox', { name: 'Which of the top 3 go in' }), 'both');
   await goToWizardStep(page, 2);
   await page.getByRole('textbox', { name: 'New list name' }).fill('top-sites');
@@ -112,12 +116,14 @@ test('when one list cannot be read, the other still works', async ({ page }) => 
   await page.route('**/api/lists/inforank*', (r) => r.fulfill(json({ ok: false, error: 'InfoRank list: http 403' }, 502)));
   await page.route('**/api/lists/busiest*', (r) => r.fulfill(json({ ok: true, domains: ['apple.com'], queries: [9], total: 1, names: 10000, estimate: true, days: 7 })));
   await open(page, []);
+  await page.getByRole('radio', { name: /^Top websites/ }).check();
   await page.getByRole('button', { name: 'Get both lists' }).click();
   const cmp = page.locator('[data-top-compare]');
   await expect(cmp).toContainText('Could not get the InfoRank list: InfoRank list: http 403');
   await expect(cmp).toContainText('an estimate because Infoblox sent only the 10,000 busiest names');
-  await expect(page.getByRole('combobox', { name: /Which of the top/ }).locator('option')).toHaveText(["Your network's busiest sites"]);
-  await expect(page.getByText('1 site ready.')).toBeVisible();
+  await expect(page.getByRole('combobox', { name: /Which of the top/ }).locator('option')).toHaveText(['Pick which go in…', "Your network's busiest websites"]);
+  await pickOption(page.getByRole('combobox', { name: /Which of the top/ }), 'network');
+  await expect(page.getByText('1 website ready.')).toBeVisible();
 });
 
 test('sites on the never-add list are left out, and saving it sends the cleaned list', async ({ page }) => {
@@ -131,9 +137,9 @@ test('sites on the never-add list are left out, and saving it sends the cleaned 
   });
   await page.reload();
   await page.getByRole('radio', { name: 'Paste them in' }).check();
-  await page.getByRole('textbox', { name: 'One site per line, or separated by commas' }).fill('www.google.com zoom.us');
-  await expect(page.getByText('1 site on the never-add list will be left out: www.google.com')).toBeVisible();
-  await expect(page.getByText('1 site ready.')).toBeVisible();
+  await page.getByRole('textbox', { name: 'One website per line, or separated by commas' }).fill('www.google.com zoom.us');
+  await expect(page.getByText('1 website on the never-add list will be left out: www.google.com')).toBeVisible();
+  await expect(page.getByText('1 website ready.')).toBeVisible();
   await goToWizardStep(page, 2);
   await page.getByRole('textbox', { name: 'New list name' }).fill('top-sites');
   await goToWizardStep(page, 3);
@@ -143,11 +149,11 @@ test('sites on the never-add list are left out, and saving it sends the cleaned 
   expect(sent[0].domains).toEqual(['www.google.com', 'zoom.us']);
 
   await goToWizardStep(page, 1);
-  const box = page.getByRole('textbox', { name: /Sites never to add/ });
+  const box = page.getByRole('textbox', { name: /Websites never to add/ });
   await expect(box).toHaveValue('google.com');
   await box.fill('Google.com\nexample.org');
   await page.getByRole('button', { name: 'Save never-add list' }).click();
-  await expect(page.getByText('Saved: 2 sites never to add.')).toBeVisible();
+  await expect(page.getByText('Saved: 2 websites never to add.')).toBeVisible();
   expect(saved).toEqual({ sites: ['google.com', 'example.org'] });
 });
 
@@ -160,7 +166,7 @@ async function neverRoute(page: import('@playwright/test').Page, get: () => Retu
   });
   await page.reload();
   return {
-    box: page.getByRole('textbox', { name: /Sites never to add/ }),
+    box: page.getByRole('textbox', { name: /Websites never to add/ }),
     save: page.getByRole('button', { name: 'Save never-add list' }),
   };
 }
@@ -203,7 +209,7 @@ test('a refresh that fails after Save keeps what was typed while it was saving',
   await save.click();
   await box.fill('google.com\nexample.org\nexample.net');
   release();
-  await expect(page.getByText('Saved: 2 sites never to add.')).toBeVisible();
+  await expect(page.getByText('Saved: 2 websites never to add.')).toBeVisible();
   await expect(page.getByText('Could not load the never-add list.')).toBeVisible();
   await expect(box).toBeEnabled();
   await expect(box).toHaveValue('google.com\nexample.org\nexample.net');
@@ -233,12 +239,12 @@ test('Save sends the account the sites were typed for, and a refusal is shown', 
   });
   await page.reload();
   await goToWizardStep(page, 1);
-  const box = page.getByRole('textbox', { name: /Sites never to add/ });
+  const box = page.getByRole('textbox', { name: /Websites never to add/ });
   const save = page.getByRole('button', { name: 'Save never-add list' });
   await expect(box).toHaveValue('acct-a.example.com');
   await box.fill('acct-a.example.com\nexample.org');
   await save.click();
-  await expect(page.getByText('Saved: 2 sites never to add.')).toBeVisible();
+  await expect(page.getByText('Saved: 2 websites never to add.')).toBeVisible();
   expect(sent.at(-1)).toEqual({ sites: ['acct-a.example.com', 'example.org'], tenant: 'acct-a' });
 
   // Typed for A, then another browser tab switches to B and this page reads B.
@@ -256,22 +262,22 @@ test('Save sends the account the sites were typed for, and a refusal is shown', 
 test('a CSV file is read from its first column', async ({ page }) => {
   await open(page, []);
   await page.getByRole('radio', { name: 'A CSV file' }).check();
-  await page.getByLabel('CSV file: one site per row, in the first column').setInputFiles({
+  await page.getByLabel('CSV file: one website per row, in the first column').setInputFiles({
     name: 'sites.csv', mimeType: 'text/csv', buffer: Buffer.from('domain,rank\nexample.com,1\nexample.org,2\nbad row,3\n'),
   });
-  await expect(page.getByText('2 sites from sites.csv.')).toBeVisible();
-  await expect(page.getByText('1 line is not a site and will be left out: bad row')).toBeVisible();
+  await expect(page.getByText('2 websites from sites.csv.')).toBeVisible();
+  await expect(page.getByText('1 line is not a website and will be left out: bad row')).toBeVisible();
 });
 
 test('Redirect asks which block page', async ({ page }) => {
   await open(page, []);
   await page.getByRole('radio', { name: 'Paste them in' }).check();
-  await page.getByRole('textbox', { name: 'One site per line, or separated by commas' }).fill('example.com');
+  await page.getByRole('textbox', { name: 'One website per line, or separated by commas' }).fill('example.com');
   await goToWizardStep(page, 2);
   await page.getByRole('textbox', { name: 'New list name' }).fill('test-sites');
   await goToWizardStep(page, 3);
   await expect(page.getByRole('combobox', { name: 'Block page' })).toHaveCount(0);
-  await pickOption(page.getByRole('combobox', { name: 'What the policy does with these sites' }), 'action_redirect');
+  await pickOption(page.getByRole('combobox', { name: 'What the policy does with these websites' }), 'action_redirect');
   await expect(page.getByRole('combobox', { name: 'Block page' }).locator('option')).toHaveText(['Infoblox block page', 'company-page']);
 });
 
@@ -279,21 +285,21 @@ test('the preview warns when other policies use the list', async ({ page }) => {
   await page.route('**/api/lists/targets', (r) => r.fulfill(json(TARGETS)));
   await page.route('**/api/lists/never-add', (r) => r.fulfill(json({ ok: true, sites: [] })));
   await page.route('**/api/lists/apply', (r) => r.fulfill(json({ ...PLAN,
-    list: { name: 'vip', new: false, will_add: 1, already_there: 1, also_used_by: ['Lab'] },
+    list: { name: 'vip', new: false, will_add: 1, already_there: 1, already_sites: ['a.com'], used_by: ['Office', 'Lab'], also_used_by: ['Lab'] },
     policy: { ...PLAN.policy, adds_rule: false, existing_rule: 2, after: TARGETS.policies[0].rules } })));
   await page.goto('/#lists');
   await page.getByRole('radio', { name: 'Paste them in' }).check();
-  await page.getByRole('textbox', { name: 'One site per line, or separated by commas' }).fill('a.com b.com');
+  await page.getByRole('textbox', { name: 'One website per line, or separated by commas' }).fill('a.com b.com');
   await goToWizardStep(page, 2);
   await page.getByRole('radio', { name: 'Add to a list I have' }).check();
   await pickOption(page.getByRole('combobox', { name: 'List', exact: true }), '5');
   await goToWizardStep(page, 3);
   await pickOption(page.getByRole('combobox', { name: 'Policy', exact: true }), '7');
   await checkWizard(page);
-  await expect(page.locator('[data-write-line="list"]')).toHaveText('Add 1 site to vip1 site already there is left as it is.');
+  await expect(page.locator('[data-write-line="list"]')).toHaveText('Add 1 website to vip1 website already there is left as it is.');
   await expect(page.getByText('Office already uses vip (rule 2), so the policy does not change.')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Make this change' })).toBeVisible();
-  await expect(page.getByText('vip is also used by Lab. The new sites take effect there too.')).toBeVisible();
+  await expect(page.getByText('vip is also used by Lab. The new websites take effect there too.')).toBeVisible();
 });
 
 test('a site on a threat list is shown, left out, and goes in only when ticked and previewed again', async ({ page }) => {
@@ -310,7 +316,7 @@ test('a site on a threat list is shown, left out, and goes in only when ticked a
   });
   await page.goto('/#lists');
   await page.getByRole('radio', { name: 'Paste them in' }).check();
-  await page.getByRole('textbox', { name: 'One site per line, or separated by commas' }).fill('zoom.us bad.example other.example');
+  await page.getByRole('textbox', { name: 'One website per line, or separated by commas' }).fill('zoom.us bad.example other.example');
   await goToWizardStep(page, 2);
   await page.getByRole('textbox', { name: 'New list name' }).fill('top-sites');
   await goToWizardStep(page, 3);
@@ -318,9 +324,9 @@ test('a site on a threat list is shown, left out, and goes in only when ticked a
   await checkWizard(page);
 
   const threats = page.getByRole('group', { name: 'Threat check' });
-  await expect(threats).toContainText("1 site is on Infoblox's threat lists, so it is left out unless you tick it:");
+  await expect(threats).toContainText("1 website is on Infoblox's threat lists, so it is left out unless you tick it:");
   await expect(threats).toContainText('bad.example: MalwareC2, threat level 100. Add anyway');
-  await expect(threats).toContainText('1 site could not be checked (Infoblox did not answer the threat lookup (http 503)), so it is left out.');
+  await expect(threats).toContainText('1 website could not be checked (Infoblox did not answer the threat lookup (http 503)), so it is left out.');
   expect(sent[0]).toMatchObject({ risky_ok: [], unchecked_ok: false });
 
   await threats.getByRole('checkbox', { name: /bad\.example/ }).check();
@@ -345,7 +351,7 @@ test('long site, threat and rule lists stop at a set height and scroll inside', 
     threats: { checked: 40, risky: many(40, (i) => ({ domain: `bad-${i}.example`, class: 'MalwareC2', level: 100 })), unchecked: 0 } })));
   await page.goto('/#lists');
   await page.getByRole('radio', { name: 'Paste them in' }).check();
-  await page.getByRole('textbox', { name: 'One site per line, or separated by commas' }).fill('a.com');
+  await page.getByRole('textbox', { name: 'One website per line, or separated by commas' }).fill('a.com');
   await goToWizardStep(page, 2);
   await page.getByRole('radio', { name: 'Add to a list I have' }).check();
   await page.getByRole('combobox', { name: 'List', exact: true }).selectOption('5');
@@ -379,14 +385,14 @@ test('a single site can be taken out of a list, after one check', async ({ page 
   });
   await page.goto('/#lists');
   await page.getByRole('radio', { name: 'Paste them in' }).check();
-  await page.getByRole('textbox', { name: 'One site per line, or separated by commas' }).fill('example.com');
+  await page.getByRole('textbox', { name: 'One website per line, or separated by commas' }).fill('example.com');
   await goToWizardStep(page, 2);
   await page.getByRole('radio', { name: 'Add to a list I have' }).check();
   await pickOption(page.getByRole('combobox', { name: 'List', exact: true }), '5');
 
   const sites = page.locator('[data-list-sites]');
-  await expect(sites.getByRole('heading', { name: 'Sites in vip' })).toBeVisible();
-  await expect(sites).toContainText('2 sites. Delete takes one site out of the list; it asks first. The change takes effect in Office.');
+  await expect(sites.getByRole('heading', { name: 'Websites in vip' })).toBeVisible();
+  await expect(sites).toContainText('2 websites. Delete takes one website out of the list; it asks first. The change takes effect in Office.');
   const row = sites.locator('[data-delete-check="5/a.com"]');
   await row.getByRole('button', { name: 'Delete a.com' }).click();
   await expect(row).toContainText(/In a list Bloxsmith made on .+\. Safe to delete\./);
@@ -422,27 +428,32 @@ test('a daily proposal is turned on from the form, then previewed and approved',
 
   const daily = page.locator('[data-daily]');
   await expect(daily.getByRole('button', { name: 'Propose changes every day' })).toBeDisabled();
+  await expect(daily).toContainText('To turn this on, pick Top websites, pick a list under Add to a list I have (make a new list first), pick a policy.');
+
+  await page.getByRole('radio', { name: /^Top websites/ }).check();
   await expect(daily).toContainText('To turn this on, press Get both lists, pick a list under Add to a list I have (make a new list first), pick a policy.');
 
   await page.getByRole('spinbutton', { name: 'How many, from the top' }).fill('2');
   await page.getByRole('button', { name: 'Get both lists' }).click();
+  await expect(daily).toContainText('To turn this on, pick which of the top websites go in,');
+  await pickOption(page.getByRole('combobox', { name: 'Which of the top 2 go in' }), 'inforank');
   await goToWizardStep(page, 2);
   await page.getByRole('radio', { name: 'Add to a list I have' }).check();
   await pickOption(page.getByRole('combobox', { name: 'List', exact: true }), '5');
   await goToWizardStep(page, 3);
   await pickOption(page.getByRole('combobox', { name: 'Policy', exact: true }), '7');
-  await pickOption(page.getByRole('combobox', { name: 'What the policy does with these sites' }), 'action_allow');
+  await pickOption(page.getByRole('combobox', { name: 'What the policy does with these websites' }), 'action_allow');
   await daily.getByRole('button', { name: 'Propose changes to vip every day' }).click();
   await expect.poll(() => watched.length).toBe(1);
   expect(watched[0]).toEqual({ list_id: 5, list_name: 'vip', use: 'inforank', top: 2, policy_id: 7, action: 'action_allow' });
 
-  await expect(daily).toContainText('vip: the top 2 of the most popular sites, every day');
+  await expect(daily).toContainText('vip: the top 2 of the most popular websites, every day');
   const prop = daily.locator('[data-proposal="5"]');
-  await expect(prop).toContainText('vip: 2 sites to add, 1 site to drop');
-  await expect(prop).toContainText('1 site left out by the threat check: bad.com (Scam)');
+  await expect(prop).toContainText('vip: 2 websites to add, 1 website to drop');
+  await expect(prop).toContainText('1 website left out by the threat check: bad.com (Scam)');
   await prop.getByRole('button', { name: 'Preview' }).click();
-  await expect(prop.locator('[data-write-line]')).toHaveText(['Add 2 sites to vip', /^Drop 1 site from vip/]);
+  await expect(prop.locator('[data-write-line]')).toHaveText(['Add 2 websites to vip', /^Drop 1 website from vip/]);
   await prop.getByRole('button', { name: 'Make these 2 changes' }).click();
-  await expect(prop).toContainText('Done. vip: 2 sites added, 1 site dropped.');
+  await expect(prop).toContainText('Done. vip: 2 websites added, 1 website dropped.');
   expect(applied).toEqual([{ list_id: 5, at: 't-1', dry: true }, { list_id: 5, at: 't-1', fingerprint: 'fp-9', dry: false }]);
 });

@@ -1,13 +1,12 @@
-import Button from './ax/Button.jsx'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { dossierHasVerdict, dossierVerdict } from '../lib/dossierVerdict.js'
 import DossierPanel from './DossierPanel.jsx'
 import ItemLink from './ItemLink.jsx'
 import ItemPage from './ItemPage.jsx'
+import WebsiteCheck from './WebsiteCheck.jsx'
 import { itemActions } from '../lib/itemActions.js'
 import { itemHref, parseItem } from '../lib/itemHref.js'
-import { Empty, FeedUnavailable, Skeleton, useChartTheme, PreviewApply, FOCUS_RING } from './ui.jsx'
-import { blockAction } from '../lib/wizardState.js'
+import { Empty, FeedUnavailable, Skeleton, useChartTheme } from './ui.jsx'
 import { abortAfter, failureText, useApi } from '../lib/api.js'
 import { dossierSummary } from '../lib/dossierSummary.js'
 import { useHashParams } from '../lib/hash.js'
@@ -16,9 +15,6 @@ import { announceResolved, canAuditAnswer, classifyIndicator, isCIDR, isIPQuery 
 import { DASH } from '../lib/measured.js'
 import { MACHINE_TEXT } from '../lib/machineText.js'
 import { formatWhen } from '../lib/dates.js'
-import { authFetch } from '../lib/authFetch.js'
-import { writeFailureText } from '../lib/writeFailure.js'
-import { useReadOnly } from '../lib/writeTarget.js'
 
 // Everything about one thing — the page a palette search lands on.
 //
@@ -461,7 +457,7 @@ function useSource(src, q, run) {
 }
 
 // ---------------------------------------------------------------------------
-// threat lookup: the matches, and Block
+// threat lookup: the matches
 // ---------------------------------------------------------------------------
 //
 // Moved here from the AI page (2026-12-01). It asks one thing of its own, the
@@ -514,101 +510,6 @@ function EntitiesTable({ entities }) {
   )
 }
 
-function BlockDomainButton({ domain, disabled }) {
-  const { readOnly } = useReadOnly()
-  const { COLORS } = useChartTheme()
-  const [state, setState] = useState('idle') // idle | busy | blocked | tokenRequired | error
-  const [msg, setMsg] = useState('')
-  const [unconfirmed, setUnconfirmed] = useState(false)
-  const [preview, setPreview] = useState(null)
-  const currentDomain = useRef(domain)
-  currentDomain.current = domain
-  useEffect(() => { setPreview(null); setState('idle') }, [domain])
-  const lastActionRef = useRef('block')
-  const aliveRef = useRef(true)
-  useEffect(() => {
-    return () => { aliveRef.current = false }
-  }, [])
-
-  const looksLikeDomain = !!domain && domain.includes('.') && !domain.includes(' ')
-  if (!looksLikeDomain) return null
-  // Showing a kept result from an earlier lookup: no write to the tenant, not
-  // even Unblock, on evidence this lookup did not return.
-  if (disabled) {
-    return (
-      <div className="flex items-center gap-1.5 mt-2">
-        <Button disabled label="Block domain" />
-        <span className="text-note text-muted">off while an earlier result is shown</span>
-      </div>
-    )
-  }
-
-  async function run() {
-    const confirmed = blockAction(domain, preview)
-    if (!confirmed || readOnly || disabled) return
-    const { action } = confirmed
-    setPreview(null)
-    lastActionRef.current = action
-    setState('busy')
-    const res = await authFetch(`/api/${action}-domain`, {
-      method: 'POST',
-      body: JSON.stringify({ domain }),
-    })
-    if (!aliveRef.current || currentDomain.current !== confirmed.domain) return
-    if (res.ok) {
-      setState(action === 'block' ? 'blocked' : 'idle')
-    } else if (res.tokenRequired) {
-      setState('tokenRequired')
-    } else {
-      setState('error')
-      setUnconfirmed(res.data?.outcome === 'unverified')
-      setMsg(writeFailureText(res.status, res.data, 'apply this action'))
-    }
-  }
-
-  // The server refuses every write to a read-only account, so the buttons say so first.
-  const off = { disabled: readOnly, title: readOnly ? 'Off: this account is read-only' : undefined }
-  const readOnlyNote = readOnly ? <span className="text-note text-muted">off: this account is read-only</span> : null
-
-  if (preview?.domain === domain) return <div className="mt-3 rounded-control border border-border p-3" role="group" aria-label="Check domain change">
-    <PreviewApply status="previewed" part="outcome" applyDisabled={readOnly} applyLabel="Apply" onApply={run}>
-      <p className="text-copy">{preview.action === 'block' ? 'Block' : 'Unblock'} <strong>{domain}</strong>.</p>
-      <p className="text-note text-muted">{preview.action === 'block' ? 'Add this domain to the blocked domains list for this account. DNS requests covered by that list will be blocked.' : 'Remove this domain from the blocked domains list for this account.'} Nothing changes until you press Apply.</p>
-    </PreviewApply>
-    <button type="button" className={`mt-2 text-copy underline ${FOCUS_RING}`} onClick={() => setPreview(null)}>Cancel</button>
-    {readOnlyNote}
-  </div>
-  if (state === 'busy') return <span className="text-note text-muted">…</span>
-  if (state === 'blocked') {
-    return (
-      <div className="flex items-center gap-1.5 mt-2">
-        <span className="text-note" style={{ color: COLORS.ok }}>blocked ✓</span>
-        <Button {...off} onClick={() => setPreview({ domain, action: 'unblock' })} label="Unblock" />
-        {readOnlyNote}
-      </div>
-    )
-  }
-  if (state === 'tokenRequired') return <div className="mt-2 text-note" style={{ color: COLORS.warn }}>A dashboard token is required. Open Settings at the top right, then Security, and enter the dashboard token.</div>
-  if (state === 'error') {
-    // Only a click runs it again, never a timer: an unconfirmed change may
-    // already have applied, so its button says it sends the change again.
-    return (
-      <div className="mt-2 flex items-center gap-1.5">
-        <span className="text-note" style={{ color: COLORS.crit }}>{msg}</span>
-        <Button {...off} onClick={() => setPreview({ domain, action: lastActionRef.current })}
-          label={unconfirmed ? `Send the ${lastActionRef.current} again` : 'Retry'} />
-        {readOnlyNote}
-      </div>
-    )
-  }
-  return (
-    <div className="flex items-center gap-1.5 mt-2">
-      <Button {...off} onClick={() => setPreview({ domain, action: 'block' })} label="Block domain" />
-      {readOnlyNote}
-    </div>
-  )
-}
-
 // "from your earlier lookup of X, at HH:MM": a result kept from the last good
 // lookup of the same search, shown under that part's failure.
 function KeptResult({ kept, children }) {
@@ -629,7 +530,7 @@ const ENTITIES = {
   shape: () => [],
 }
 
-function ThreatLookup({ q, run, threat, onResult, onAgain }) {
+function ThreatLookup({ q, run, threat, onResult, onAgain, onKept }) {
   const { COLORS } = useChartTheme()
   const res = useSource(ENTITIES, q, run)
   useEffect(() => { onResult('entities', res) }, [onResult, res])
@@ -650,6 +551,10 @@ function ThreatLookup({ q, run, threat, onResult, onAgain }) {
   const failed = entities.state === 'error'
   const keptEntities = failed && kept.entities?.q === q ? kept.entities : null
   const keptDossier = dossier.state === 'error' && kept.dossier?.q === q ? kept.dossier : null
+  // Blocking is off while any part of the page is an earlier answer (the website
+  // card): no change to the account on evidence this lookup did not return.
+  const anyKept = !!(keptEntities || keptDossier)
+  useEffect(() => { onKept(anyKept) }, [onKept, anyKept])
   // The search answered, and said it could not be done.
   const unavailable = failed && entities.body?.availability === 'error'
 
@@ -670,9 +575,6 @@ function ThreatLookup({ q, run, threat, onResult, onAgain }) {
       {entities.state === 'ok' && <EntitiesTable entities={entities.body.entities} />}
       {keptEntities && (
         <KeptResult kept={keptEntities}><EntitiesTable entities={keptEntities.data.entities} /></KeptResult>
-      )}
-      {entities.state !== 'loading' && (
-        <BlockDomainButton key={`${run}:${q}`} domain={q} disabled={!!(keptEntities || keptDossier)} />
       )}
     </div>
     <div data-dossier-panel className="ledger-cell px-[var(--sp-ledger-inset)] py-3 border-b border-line bg-card">
@@ -1146,6 +1048,8 @@ function SearchPage({ params }) {
   const [run, setRun] = useState(0)
   const again = () => { if (results.entities?.state !== 'loading') setRun((n) => n + 1) }
 
+  const [kept, setKept] = useState(false)
+
   const announcement = useAnnouncer(q, run, results)
   // The subnet an IPv4 address sits in. A free address has no IPAM record, so
   // without this the page said "none" and never named where the address lives.
@@ -1194,6 +1098,7 @@ function SearchPage({ params }) {
       </div>
 
       {q && <SearchActions q={q} />}
+      {q && <WebsiteCheck q={q} off={kept ? 'Off while an earlier result is shown. Look it up again first.' : ''} />}
 
       {summary && (kind?.kind !== 'ipv4' || !subnetApi.loading) && (
         <p data-dossier-summary className="ledger-cell px-[var(--sp-ledger-inset)] py-4 border-b border-line bg-card text-copy font-semibold text-txt">
@@ -1232,7 +1137,7 @@ function SearchPage({ params }) {
           sits BELOW the whole ledger rather than inside it: a 300px panel
           between rows 4 and 5 breaks the single vertical scan of five jacks
           that is the point of the ledger. */}
-      {q && <ThreatLookup q={q} run={run} threat={results.threat} onResult={report} onAgain={again} />}
+      {q && <ThreatLookup q={q} run={run} threat={results.threat} onResult={report} onAgain={again} onKept={setKept} />}
 
       {!q && (
         <Empty>Type an IP or a hostname above and press Enter to search everything.</Empty>

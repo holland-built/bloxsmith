@@ -421,7 +421,7 @@ Add an AI key through Settings > Integrations > AI provider. Questions and the r
 
 A request to do a job can open a filled form. Check the answers and press Preview before using its write button. The AI does not run the job on its own.
 
-Use Search at the top to look up a domain, address or device. Block domain and Unblock on a search result change your Infoblox blocking policy.
+Use Search at the top to look up a domain, address or device. **Block this website** on a search result checks your block list first: it names the list, the policies that use it and the account, and nothing changes until you press **Add it to the list**. **Unblock this website** works the same way.
 
 If Infoblox refuses access, ask your Infoblox account administrator to check your permissions. Settings > Connections > Test MCP checks the connection. An administrator may need to add the Portal user behind your key to the ib-mcp-server-user group for reading, or the ib-mcp-server-admin group for changes.
 
@@ -445,10 +445,10 @@ If a change reaches the server without a valid number, the server refuses it and
 
 ### How do I run a job?
 
-1. **What do you want to do:** choose a job and press Next.
-2. **Where:** choose the IP space, network, address block or DNS zone.
+1. **What do you want to do:** choose a job and press Next. Reserve an IP, Create a network and Build a site skip this step when you open them by name, and have steps of their own.
+2. **Where:** choose the IP space or DNS zone.
 3. **Details:** fill in the name and other answers, then press Next.
-4. **Check what will be made:** the preview opens automatically. Read every proposed change before pressing Get the address, Create or Build it.
+4. **Check what will be made:** the preview opens automatically. Read every proposed change before pressing the last button, which is named after the job.
 5. **Built:** read what was made and any notes about parts that could not be finished. Press Start another to begin a new job.
 
 Numbered steps stand beside the question on a wide screen and above it on a narrow one. Back and the next button stay at the foot of the question. Back takes you to an earlier step. Changing an answer clears the old preview. After Built, Back starts a new job at the first step, with no live write button.
@@ -492,11 +492,11 @@ What it can change: Changes your Infoblox. It can reserve addresses and add DNS 
 
 ### How do I take an address?
 
-1. Choose Reserve an IP on the first step and press Next.
-2. In Where, pick an IP space. Filter by address block if needed, then pick a network or leave Any network with room selected.
-3. In Details, enter how many addresses you need and a name. For one address, you can add a DNS name or lock it to one device.
-4. Press Next to open the preview. Read the proposed addresses and press Get the address.
-5. In Built, read the result and any warning. Start another opens a fresh job.
+1. **Choose a network:** pick an IP space, then a network. Your only or usual IP space is already picked, and the page says why. Any network with room lets Bloxsmith choose one.
+2. **How many addresses?** This starts at 1 and is skipped when you pick a network. Press Change how many to ask for up to 64.
+3. **Name the device:** everything here is optional. Type a name, the device's MAC address to keep the address for that device only, or add a DNS name.
+4. **Check what will be made:** read the network, IP space, device and number of addresses, then the proposed address, and press Reserve an IP. If the network has too few free addresses, the page says so and reserves nothing.
+5. **Address reserved:** read the address you got, what to do next and how to undo it. Start another opens a fresh job.
 
 A reverse DNS record is offered only when a reverse zone covers the address. If someone takes an address after your preview, the job stops and asks you to preview again. A reservation stays in place if its DNS record fails.
 
@@ -528,11 +528,11 @@ What it can change: Changes your Infoblox. It makes one network, and a DNS zone 
 
 ### How do I create a network?
 
-1. Choose Create a network on the first step.
-2. In Where, pick the IP space and the address block.
-3. In Details, choose the network size and name.
-4. Press Next to see the plan before pressing Build it.
-5. Read the Built result. Press Start another to begin again.
+1. **Choose an address block:** pick an IP space, then the block to take the network from. Your only or usual IP space is already picked, and the page says why.
+2. **How big should it be?** Say how many devices need an address, and whether the network is for AWS, Azure or Google Cloud. Those keep a few addresses for themselves, so Bloxsmith holds them back.
+3. **Name the network:** a name is optional. Press Preview.
+4. **Check what will be made:** read the network you would get, then press Create network. If the block has no free network of that size, pick another block or a smaller size.
+5. **Network created:** read what was made and how to undo it. Start another opens a fresh job.
 
 More options opens the full form, with any size, a comment or a matching DNS zone. The full form checks the plan again when you apply it. To set up a whole office, use Build a site.
 
@@ -544,11 +544,13 @@ What it can change: Changes your Infoblox. It can make networks, DNS zones, DHCP
 
 ### How do I build a site?
 
-1. Choose Build a site on the first step.
-2. In Where, pick the IP space.
-3. In Details, choose the site template and the site name.
-4. Press Next to see the plan before pressing Build it.
-5. Read the Built result. Press Start another to begin again.
+1. **Choose an IP space:** your only or usual one is already picked, and the page says why.
+2. **Choose a template:** pick the saved site template to follow.
+3. **Name your site:** use small letters, numbers and hyphens. Press Preview.
+4. **Check what will be made:** read every network, zone, DHCP range and host, then press Build site and networks.
+5. **Site built:** the page lists what was created, what was skipped and why, and anything that may be left behind. It also says how to undo the job. Start another opens a fresh job.
+
+If a build stops part way, Bloxsmith takes out what it had made. Anything it could not take out is listed on the same step, with a link to Undo a job.
 
 Existing items are skipped where the template allows it. More options opens the full form, which can build a template as it is. The full form checks the plan again when you apply it.
 
@@ -616,13 +618,13 @@ What it can change: Changes your Infoblox. Preview comes before Apply. Added web
 
 ### How do I add websites to a policy?
 
-1. Choose Top sites, a CSV file or Paste them in.
+1. Paste the websites in, or choose a CSV file or Top websites.
 2. Choose an existing list or name a new one.
 3. Choose the policy, action and rule position.
 4. In Check, review the Preview and any threat choices, then press the button under the preview.
 5. Read the result in Done.
 
-Top sites compares Infoblox's popular-site list with websites used by your network. Sites never to add excludes names from every source. Save never-add list saves it for this account.
+Top websites compares Infoblox's popular-website list with websites used by your network; you pick which go in. Repeats, lines that are not a website and names left out are counted, and each count opens to the names. Websites never to add excludes names from every source. Save never-add list saves it for this account.
 
 Threat checks leave out dangerous websites and websites they could not check. The preview explains the choices for including them. Adding websites affects every policy that uses the list. A changed policy stops the write and requires another preview.
 
@@ -674,6 +676,7 @@ What it can change: Read only. The list changes nothing, but every page under Pr
 2. Use Practise with a risky name to practise. Nothing in your Infoblox account changes.
 3. Use Prepare a demo account to create real items for a demo.
 4. Check the account name at the top of the page before you create anything, and never use a customer's account.
+5. Use Runs and teardown to open, undo or delete what you made earlier.
 
 ## Demo server
 
@@ -686,14 +689,16 @@ What it can change: Changes your Infoblox. It also builds a server on Proxmox af
 1. Enter your Proxmox host.
 2. Enter the demo network.
 3. Choose the image, sign-up code and size; Next saves these settings securely.
-4. Press Preview in Check and follow any fix shown beside a failed check.
-5. Press Next to reach Build, then press Build it.
+4. Press Next to check what will be made. Follow any fix shown beside a failed check, then press Preview again.
+5. Read the account, the items and the server size, then press Build it. Built shows the result.
 
 Show all settings opens the full form, including the start of each demo server name. The sign-up code is never saved in your browser or the page address. Proxmox uses this computer’s saved sign-in key.
 
 It builds a server on Proxmox, waits for it to join the Infoblox Portal, starts DNS and checks that a name answers. Use a demo account. The Docker version cannot run this job.
 
-Tear down lists the items first. It removes only items that still belong to the run. The shared demo network stays for another run. See [Demo server setup](DEMO_SERVER.md) for the one-time setup.
+A build goes on if you leave the page. The page shows it when you come back, and a second build cannot start until it ends.
+
+Tear down lists the items and the account first. It removes only items that still belong to the run. If it stops part way, the result lists what was removed and what still has to be checked. The shared demo network stays for another run. See [Demo server setup](DEMO_SERVER.md) for the one-time setup.
 
 <a id="demo-data"></a>
 
@@ -710,29 +715,29 @@ What it can change: Changes your Infoblox. It makes real items in the account yo
 3. Press Preview.
 4. Read the sites to be made before pressing Make demo data.
 
-The Seed demo form uses the template library and makes real networks, DNS zones, ranges and hosts. Keep it on a demo account. Progress names failed templates as well as successful ones.
+The Seed demo form uses the template library and makes real networks, DNS zones, ranges and hosts. Keep it on a demo account. Progress names failed templates as well as successful ones. The result lists what was made, what was already there and what did not finish. Press Preview and Make demo data again to make only the rest. If the result says a site may be half made, tear that site down first, because a site with anything left in it is skipped. You can leave or reload the page while it runs; a second run cannot start until it ends. The page shows the job that is running, or the last one on this account, until Bloxsmith restarts. Runs and teardown shows it too. Only someone who can run the job sees what it did; anyone else sees that one is running or has ended.
 
-Tear down demo removes the selected regions' demo sites. It needs an administrator token and DELETE typed in. Preview the removal before applying it.
+Tear down demo removes the selected regions' demo sites. It needs an administrator token and DELETE typed in. Preview the removal before applying it. The preview names the account, and a change of account after it blocks the removal. A reverse DNS zone listed as kept in the preview is deleted if only the demo sites you are removing use it.
 
 <a id="get-a-demo-ready"></a>
 
 ## Build a demo
 
-What it is for: Build a customer demo with a network and demo server.
+What it is for: Build a customer demo with a network, sample names and, if you want one, a demo server.
 When to use it: Use it when you want one job to prepare a demo.
-What it can change: Changes your Infoblox. It creates a network, DNS names and a Proxmox server.
+What it can change: Changes your Infoblox. It creates a network and DNS names, and a Proxmox server only if you tick it.
 
 ### How do I prepare a customer demo?
 
-1. Choose Build a demo on the first step and press Next.
+1. Open Build a demo. It opens on Where.
 2. In Where, choose the IP space for the demo.
-3. In Details, enter the customer name and region. Choose whether to include a demo server.
-4. Press Next to read the proposed work, then press Build it.
+3. In Details, enter the customer name and region. The demo server is off until you tick it.
+4. Press Next to read the account and the proposed work, then press Build it.
 5. Read the Built result. Start another opens a fresh job.
 
 More options opens the longer form for several regions or clouds, or for tearing demo data down. The demo server uses the settings saved on Demo server.
 
-The job can take about 15 minutes. It keeps going if you close the page. The recent-work list shows its progress. If the server does not join the Infoblox Portal, check the join token on Demo server. Remove the failed demo before building it again.
+With a demo server the job takes about 15 minutes, and the server runs on your own Proxmox computer until you remove it. The job keeps going if you close the page. The recent-work list shows its progress. If the server does not join the Infoblox Portal, check the join token on Demo server. Remove the failed demo before building it again.
 
 <a id="visibility"></a>
 
@@ -798,7 +803,11 @@ What it can change: Changes your Infoblox. It also creates or removes items in t
 
 The computer running Bloxsmith needs OpenTofu and the selected cloud's signed-in command line tool: `aws`, `az` or `gcloud`. Bloxsmith does not save cloud keys. It remembers the cloud and its profile, subscription or project after a successful preview. The size choices show usable addresses for that cloud: AWS and Azure reserve five addresses per network; Google Cloud reserves four. The Infoblox Portal may take about 12 minutes to catch up with the Grid.
 
-Tear down lists its items first. It keeps a network, zone or cloud network that now holds something else. It refuses a different Infoblox account or cloud account, subscription or project. Checking that DNS names answer is not done by this page.
+The page names the Infoblox connection and account before you build or delete. If it cannot tell, or the account changed after Preview, the button stays off.
+
+A build or tear down goes on if you leave the page. The page shows it when you come back, and nothing else can start until it ends.
+
+Tear down lists its items first. The result then lists what was deleted, kept on purpose, left in place with the reason, and not deleted yet. Press Tear down again to delete only what is still there. It keeps a network, zone or cloud network that now holds something else. It refuses a different Infoblox account or cloud account, subscription or project. Checking that DNS names answer is not done by this page.
 
 <a id="health-check-report"></a>
 

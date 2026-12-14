@@ -49,7 +49,6 @@ test('Preview shows the checks and the code, and a failed check hides Build', as
   await page.goto('/#demo');
   await expect(page.locator('h1').first()).toHaveText(/^Demo server/);
   await goToWizardStep(page, 4);
-  await page.getByRole('button', { name: 'Preview', exact: true }).click();
   await expect(page.getByText('SSH to Proxmox works')).toBeVisible();
   await expect(page.getByText("Add this computer's key to the host")).toBeVisible();
   await page.getByRole('tab', { name: 'Next free IP' }).click();

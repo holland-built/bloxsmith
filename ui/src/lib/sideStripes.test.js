@@ -39,7 +39,7 @@ const THICK = /\bborder-[lrse]-(?:[2-9]|\d\d|\[)|\bborder(?:Left|Right|InlineSta
 // Empty since 2026-11-18: the Dossier "why" block's 2px warn rail became a
 // warn-tinted background, the way SiteLists.jsx marks its warning.
 const EXCEPTIONS = [
-  ['tabs/AutomatePage.jsx', 'borderLeftWidth: 3', 'the picked job in Automate\'s list, as drawn in the owner\'s picked mockup A 1 (2026-12-01)'],
+  ['tabs/AutomateForms.jsx', 'borderLeftWidth: 3', 'the picked job in Automate\'s list, as drawn in the owner\'s picked mockup A 1 (2026-12-01)'],
 ]
 
 const hits = files(SRC).flatMap((f) => {

@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { canTellNew, changeSummary, changeWords, dnsTrend, emptyListWords, keyNumbers, licenseSummary, listHeading, newIssuesWords, openProblems, pageVerdict, rankProblems, securityWords, upCount, vsWords } from './model.js'
+import * as model from './model.js'
+import { allClear, canTellNew, changeSummary, changeWords, checkedAt, dnsTrend, emptyListWords, evidenceFor, fullestNetwork, isRefused, keyNumbers, licenseSummary, listHeading, newIssuesWords, openProblems, pageVerdict, problemNumber, problemRow, provenVerdict, rankProblems, securityWords, sourceState, upCount, vsWords, withNetworks } from './model.js'
 
 const svc = (word, sev) => ({ v: { word, sev } })
 const NOW = 1_800_000_000
@@ -389,4 +390,192 @@ test('a missing latest DNS reading never becomes zero or an older current value'
       {hour:'2026-12-12T12:00:00.000',avg_value},
     ]}}).state, 'error')
   }
+})
+
+// ---------- the list and the evidence beside it (new look, step 15a) ----------
+const net = (id, used, extra = {}) => ({ id, addr: `10.0.${id}.0`, cidr: 24, name: `net-${id}`, site: 'Dallas', total: 254, used, util: Math.round(used / 2.54), ...extra })
+const boardOf = (subnets, rows = [], totals = {}) => ({ board: rows, inventory: { subnets, hosts: [], zones: [], totals: { subnets: subnets.length, subnetsCrit: subnets.filter(n => n.util >= 90).length, subnetsWarn: 0, ...totals } } })
+const ipam = (issues) => ({ name: 'IPAM', href: '#network', n: 1, issues })
+
+test('each nearly full network has its own line, ranked with the networks and after an outage', () => {
+  const board = boardOf([net(1, 25), net(2, 249), net(3, 240)], [
+    { name: 'Hosts', href: '#infra', issues: [{ key: 'hosts-offline', sev: 'crit', title: '2 hosts not online', href: '#infra' }] },
+    ipam([{ key: 'capacity', entity: 'subnet', sev: 'crit', title: '2 subnets close to full', href: '#incidents' }]),
+    { name: 'DNS', href: '#dns', issues: [{ key: 'dns-ttl-anomaly', sev: 'warn', title: 'one zone', href: '#dns' }] },
+  ])
+  const ranked = withNetworks(rankProblems(board, NOW), board)
+  assert.deepEqual(ranked.map(r => r.key), ['hosts-offline', 'network:2', 'network:3', 'capacity', 'dns-ttl-anomaly'])
+  // As severe as the line that counts them: the two never disagree.
+  assert.equal(ranked[1].sev, 'crit')
+  assert.deepEqual([problemNumber(ranked[0]), problemNumber(ranked[1])], ['2', '98%'])
+  const row = problemRow(ranked[1])
+  assert.deepEqual([row.title, row.note, row.extra, row.status], ['10.0.2.0/24', 'Dallas', '5 free', { word: 'Nearly full', tone: 'crit' }])
+})
+
+test('past five, the rest stay on the line that counts them', () => {
+  const board = boardOf(Array.from({ length: 8 }, (_, i) => net(i + 1, 240 + i)), [ipam([])])
+  const problems = [{ key: 'subnet-full', service: 'IPAM', sev: 'warn', title: '8 subnets are 90% full or more', href: '#network' }]
+  const ranked = withNetworks(problems, board)
+  assert.equal(ranked.filter(r => r.network).length, 5)
+  assert.equal(ranked[0].key, 'network:8')
+  assert.equal(ranked.at(-1).key, 'subnet-full')
+  const few = boardOf([net(1, 249)])
+  assert.deepEqual(withNetworks(problems, few).map(r => r.key), ['network:1'])
+  // One loaded of three counted: the count still says something the line does not.
+  const partly = boardOf([net(1, 249)], [], { subnetsCrit: 3 })
+  assert.deepEqual(withNetworks(problems, partly).map(r => r.key), ['network:1', 'subnet-full'])
+})
+
+test('a network with no reading, and a link network, are never called full or fullest', () => {
+  const odd = [net(1, 0, { util: null, used: null, total: null }), net(2, 4, { cidr: 30, total: 4, util: 100 })]
+  assert.equal(fullestNetwork(odd), null)
+  assert.deepEqual(withNetworks([], boardOf(odd)), [])
+  assert.equal(fullestNetwork([...odd, net(3, 145), net(4, 20)]).id, 3)
+})
+
+test('an office is named only when there is one, and equal addresses are told apart', () => {
+  const twins = [net(1, 249, { addr: '10.9.0.0' }), net(2, 240, { addr: '10.9.0.0', site: '\u2013', name: 'twin' })]
+  const [a, b] = withNetworks([], boardOf(twins)).map(problemRow)
+  assert.deepEqual([a.title, a.note, a.where], ['10.9.0.0/24', 'Dallas', 'net-1'])
+  assert.deepEqual([b.title, b.note, b.where], ['10.9.0.0/24', null, 'twin'])
+  assert.notEqual(a.raw.href, b.raw.href)
+})
+
+test('five percent of lookups failing is a problem that leads to the DNS page; less is not', () => {
+  const at = (failShare) => openProblems({ name: 'DNS', href: '#dns', issues: [], failShare }).map(r => r.key)
+  assert.deepEqual([at(5), at(4.9), at(null)], [['dns-lookups-failed'], [], []])
+})
+
+test('evidence leaves out what was not read instead of calling it zero', () => {
+  const out = evidenceFor({ key: 'security', title: '3 events', sev: 'crit' }, { board: [], events: { counts: {} } })
+  assert.deepEqual(out.facts, [['First seen', 'Not tracked']])
+  assert.deepEqual(out.items, [])
+  const full = { key: 'subnet-full', service: 'IPAM', title: '3 subnets', sev: 'warn' }
+  const between = (totals) => Object.fromEntries(evidenceFor(full, boardOf([], [], { subnetsCrit: 3, ...totals })).facts)['70 to 89% full']
+  assert.deepEqual([between({ subnetsWarn: 5 }), between({ subnetsWarn: 3 }), between({ subnetsWarn: 1 }), between({ subnetsWarn: undefined })], ['2', '0', undefined, undefined])
+})
+
+test('what a reading came back as, in one word', () => {
+  const error = new Error('boom')
+  assert.equal(sourceState({ feed: { loading: true, data: null } }), 'loading')
+  assert.equal(sourceState({ feed: { data: null, error } }), 'failed')
+  assert.equal(sourceState({ feed: { data: {} }, bad: true }), 'failed')
+  assert.equal(sourceState({ feed: { data: {}, error } }), 'stale')
+  assert.equal(sourceState({ feed: { data: {} }, partial: ['hosts'] }), 'partial')
+  assert.equal(sourceState({ feed: { data: {} } }), 'ok')
+  assert.equal(isRefused({ feed: { error: Object.assign(new Error('x'), { status: 403 }) } }), true)
+  assert.equal(isRefused({ feed: { error } }), false)
+})
+
+const clearBoard = () => ({
+  data: { hosts: [{ status: 'online' }], subnets: [], leases: [], _meta: { hosts: 'ok', subnets: 'empty', leases: 'empty' }, _totals: { hosts: 1, subnets: 0, subnetsCrit: 0, degraded: false } },
+  inventory: { hosts: [{ status: 'online' }] }, sources: [{ state: 'ok' }, { state: 'ok' }],
+})
+test('all is clear only when everything was read, in full, with nothing open', () => {
+  const ok = { tone: 'ok' }
+  const clear = (change = () => {}, verdict = ok, problems = []) => { const board = clearBoard(); change(board); return allClear({ verdict, problems, board }) }
+  assert.equal(clear(), true)
+  assert.equal(clear(() => {}, { tone: 'none' }), false)
+  assert.equal(clear(() => {}, ok, [{ sev: 'note' }]), false)
+  for (const state of ['loading', 'failed', 'stale', 'partial']) assert.equal(clear(b => { b.sources[1].state = state }), false, state)
+  assert.equal(clear(b => { b.sources = [] }), false)
+  for (const name of ['hosts', 'subnets', 'leases']) {
+    assert.equal(clear(b => { delete b.data[name] }), false, `${name} missing`)
+    assert.equal(clear(b => { b.data._meta[name] = 'error' }), false, `${name} failed`)
+  }
+  assert.equal(clear(b => { b.data._totals.hosts = 9 }), false)
+  assert.equal(clear(b => { delete b.data._totals.subnetsCrit }), false)
+  assert.equal(clear(b => { b.data._totals.degraded = true }), false)
+})
+
+test('the check time is the oldest reading behind it, or none', () => {
+  const at = (ms) => ({ feed: { readAtRef: { current: ms === null ? null : new Date(ms) } } })
+  assert.equal(checkedAt([at(5000), at(3000), at(9000)]).getTime(), 3000)
+  assert.equal(checkedAt([at(5000), at(null)]), null)
+  assert.equal(checkedAt([]), null)
+})
+
+test('a healthy verdict is taken back while any reading behind it is missing', () => {
+  const ok = { tone: 'ok', word: 'All services healthy' }
+  assert.equal(provenVerdict(ok, { calm: true }).word, 'All services healthy')
+  assert.equal(provenVerdict(ok, { calm: false, sources: [{ state: 'failed' }] }).word, 'Status unconfirmed')
+  assert.equal(provenVerdict(ok, { calm: false, sources: [{ state: 'loading' }, { state: 'ok' }] }).word, 'Checking')
+  const bad = { tone: 'crit', word: 'Needs action' }
+  assert.equal(provenVerdict(bad, { calm: false, sources: [{ state: 'failed' }] }), bad)
+})
+
+// ---------- round 2 ----------
+const FULL_LINE = { key: 'subnet-full', service: 'IPAM', sev: 'warn', title: '1 subnet is 90% full or more', href: '#network' }
+const nearly = net(1, 60, { cidr: 26, total: 67, util: 90 }) // 89.6%, drawn as 90%
+const tiny = net(2, 4, { cidr: 30, total: 4, util: 100 })
+
+test('a full link network keeps the count line, though as many networks are listed as counted', () => {
+  assert.deepEqual(withNetworks([FULL_LINE], boardOf([nearly, tiny], [], { subnetsCrit: 1 })).map(r => r.key).sort(), ['network:1', 'subnet-full'])
+  // The exact case: the one counted is the one listed, and the line goes.
+  assert.deepEqual(withNetworks([FULL_LINE], boardOf([net(3, 249), net(4, 20)])).map(r => r.key), ['network:3'])
+})
+
+test('never a healthy heading over a network listed as nearly full', () => {
+  const services = ['DNS', 'DHCP', 'IPAM', 'Hosts', 'Security'].map(name => ({ name, v: { word: 'Healthy', sev: 'ok' } }))
+  const problems = withNetworks([], boardOf([nearly], [], { subnetsCrit: 0 }))
+  const heading = listHeading(provenVerdict(pageVerdict(services), { calm: false, sources: [{ state: 'ok' }], problems }), problems, services)
+  assert.deepEqual([heading.tone, heading.word, heading.detail], ['warn', 'Review recommended', '1 item across 1 of 5 services'])
+})
+
+test('a degraded or unknown host and an earlier copy each stop the all-clear; a host waiting to be set up does not', () => {
+  const ok = { tone: 'ok', word: 'All services healthy' }
+  const clear = (change, more = {}) => { const board = clearBoard(); change(board); return allClear({ verdict: ok, problems: [], board, ...more }) }
+  for (const status of ['degraded', 'unknown', '', undefined, 'brand-new-word']) assert.equal(clear(b => { b.inventory.hosts = [{ status }] }), false, String(status))
+  for (const status of ['online', 'ok', 'active', 'pending', 'Pending']) assert.equal(clear(b => { b.inventory.hosts = [{ status }] }), true, status)
+  assert.equal(clear(b => { b.data._totals.stale = true }), false)
+  assert.equal(provenVerdict(ok, { calm: false, sources: [{ state: 'ok' }], hosts: [{ status: 'degraded' }] }).word, 'Status unconfirmed')
+})
+
+test('hosts in no good state are named, three at most', () => {
+  const host = (name, status) => ({ name, status })
+  assert.equal(model.unsureHostWords([host('a', 'online'), host('b', 'offline')]), '')
+  assert.equal(model.unsureHostWords([host('a', 'degraded')]), '1 host is not confirmed as working: a (Review).')
+  assert.equal(model.unsureHostWords([host('a', 'degraded'), host('b', 'pending'), host('c', ''), host('d', 'unknown')]),
+    '3 hosts are not confirmed as working: a (Review), c (Unknown), d (Unknown). 1 host is waiting to be set up: b.')
+})
+
+test('each nearly full network counts once, listed or not, and the line that sums them does not', () => {
+  const services = ['IPAM', 'Hosts'].map(name => ({ name }))
+  const verdict = { tone: 'warn', word: 'Review recommended', line: '' }
+  const networks = withNetworks([], boardOf([net(1, 249), net(2, 240)]))
+  assert.equal(listHeading(verdict, [...networks, FULL_LINE], services, 2).detail, '2 items across 1 of 2 services')
+  assert.equal(listHeading(verdict, [...networks, { key: 'capacity', entity: 'subnet', service: 'IPAM', sev: 'warn' }], services, 2).detail, '2 items across 1 of 2 services')
+  // Six counted, five listed: it never reads better as it gets worse.
+  const six = withNetworks([FULL_LINE], boardOf(Array.from({ length: 6 }, (_, i) => net(i + 1, 249 - i))))
+  assert.equal(listHeading(verdict, six, services, 6).detail, '6 items across 1 of 2 services')
+  // One counted and not listed, beside one listed that Infoblox does not count.
+  assert.equal(listHeading(verdict, withNetworks([FULL_LINE], boardOf([nearly, tiny], [], { subnetsCrit: 1 })), services, 1).detail, '2 items across 1 of 2 services')
+  // A line about networks from 70% up is an item of its own while none is nearly full.
+  assert.equal(listHeading(verdict, [{ key: 'subnet-utilization', service: 'IPAM', sev: 'warn' }], services, 0).detail, '1 item across 1 of 2 services')
+  // No such line: the networks are the items.
+  assert.equal(listHeading(verdict, networks, services).detail, '2 items across 1 of 2 services')
+})
+
+test('the network being read stays listed as the sixth, until it is no longer nearly full', () => {
+  const six = Array.from({ length: 6 }, (_, i) => net(i + 1, 249 - i))
+  const keys = (subnets, keep) => withNetworks([], boardOf(subnets), keep).map(r => r.key)
+  assert.equal(keys(six).length, 5)
+  assert.deepEqual(keys(six, 'network:6').at(-1), 'network:6')
+  six[5] = net(6, 200)
+  assert.equal(keys(six, 'network:6').includes('network:6'), false)
+})
+
+test('a service not checked is named even when something else is wrong', () => {
+  const s = (name, sev, word, partial) => ({ name, v: { sev, word }, b: { partial } })
+  assert.deepEqual(model.uncheckedServices([s('DNS', 'ok', 'Healthy'), s('DHCP', 'crit', 'Needs action'), s('IPAM', 'none', 'Not checked'), s('Hosts', 'none', 'Checking'), s('Security', 'crit', 'Needs action', true)]), ['IPAM', 'Security'])
+})
+
+test('a network rounded up to 90% is an open problem on its service too, and its own line says it once', () => {
+  const b = { name: 'IPAM', href: '#network', n: 0, nearlyFull: 1, issues: [] }
+  assert.deepEqual(openProblems(b).map(r => [r.key, r.title]), [['subnet-full', '1 subnet is nearly full']])
+  const board = boardOf([nearly], [b], { subnetsCrit: 0 })
+  assert.deepEqual(withNetworks(rankProblems(board, NOW), board).map(r => r.key), ['network:1'])
+  // Infoblox's own count, when it has one, is the one said.
+  assert.equal(openProblems({ ...b, n: 3, nearlyFull: 4 })[0].title, '3 subnets are 90% full or more')
+  assert.deepEqual(openProblems({ ...b, nearlyFull: 0 }), [])
 })

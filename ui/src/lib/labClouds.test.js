@@ -2,8 +2,11 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import vm from 'node:vm'
+import { accountStop } from './realAccount.js'
+import { labDoing, labGoing, labRemoval } from './labResult.js'
 import { transformSync } from 'rolldown/experimental'
 
+const ACCOUNT = { read: 'known', id: 'made-up/-', name: 'Made-up', readOnly: false }
 const defaults = { customer: 'Acme', space: 's1', networkView: 'default', dnsView: 'default', parent: '10.20.0.0/16', region: '', profile: '', subscription: '', project: '', size: 24, reserve: [1, 2, 3, 50] }
 function mount(settings = {}, builds = []) {
   let cursor = 0, dirty = false, current
@@ -25,6 +28,8 @@ function mount(settings = {}, builds = []) {
     TextInput: 'text-input', React: { Fragment: 'fragment' }, AboutPage: 'about', PageTitle: 'h1', COLORS: {}, FIELD_CLS: '', FOCUS_RING: '', GREYED: {}, MACHINE_TEXT: {}, URLSearchParams,
     useRefGate: () => ({ blocked: false }), authFetch: request, vpost: request,
     Select: 'select', Button: 'button',
+    lazy: () => 'lazy', Suspense: 'suspense', useReadOnly: () => ACCOUNT, accountStop, labDoing, labGoing, labRemoval,
+    setInterval: () => 0, clearInterval() {},
     setTimeout(fn) { const id = ++nextTimer; timers.set(id, fn); return id }, clearTimeout(id) { timers.delete(id) },
     element: (type, props, ...children) => ({ type: type === 'text-input' ? (props.multiline ? 'textarea' : 'input') : type, props: { ...props, children } }),
     useState(initial) {

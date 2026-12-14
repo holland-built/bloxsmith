@@ -1,5 +1,7 @@
 // An explicit list keeps secrets out of both saved drafts and addresses.
-const SAFE = new Set(['space', 'spaceName', 'subnet', 'block', 'zone', 'template', 'site', 'customer', 'region', 'server', 'cidr', 'cloud', 'name', 'count', 'type', 'value', 'ttl', 'label', 'setupStep', 'mac', 'device', 'dnsOn', 'dnsZone', 'completed'])
+const SAFE = new Set(['space', 'spaceName', 'subnet', 'block', 'zone', 'template', 'site', 'customer', 'region', 'addServer', 'cidr', 'cloud', 'name', 'count', 'type', 'value', 'ttl', 'label', 'setupStep', 'mac', 'device', 'dnsOn', 'dnsZone', 'completed', 'sent',
+  // Block or allow websites (SiteLists.jsx).
+  'pasted', 'listMode', 'listName', 'listId', 'policyId', 'action', 'redirect', 'position'])
 export function cleanAnswers(answers = {}) {
   return Object.fromEntries(Object.entries(answers).filter(([k, v]) => SAFE.has(k) && ['string', 'number', 'boolean'].includes(typeof v)))
 }
@@ -11,6 +13,10 @@ export function readDraft(storage, id, account) {
 export function saveDraft(storage, id, account, answers) {
   if (!account) return
   try { storage.setItem(draftKey(id, account), JSON.stringify(cleanAnswers(answers))) } catch { /* Private browsing may refuse storage. */ }
+}
+// A finished job's answers are not the next one's.
+export function dropFinished(storage, job, account) {
+  if (readDraft(storage, `job-${job}`, account).completed) saveDraft(storage, `job-${job}`, account, {})
 }
 // Account data can arrive before the tenant-change event. Drop the old forms
 // before rendering a new account, so their answers cannot enter its drafts.
@@ -33,6 +39,8 @@ export const stepName = ({ title, short }) => short || (Object.hasOwn(STEP_NAMES
 // `read` is how far the account beside Apply is known: until it is, there is
 // nothing to apply to ('unread' offers to ask again).
 export function wizardAction({ step, total, isWrite, flow, finish, read }) {
+  // An earlier change may have been made (sentMark.js), so no step leads to another one.
+  if (flow?.stuck && !['busy', 'applied'].includes(flow.status)) return 'stuck'
   if (isWrite && flow && flow.status !== 'applied') {
     if (flow.status === 'busy') return 'busy'
     if (flow.status === 'idle' || flow.stale) return 'preview'
@@ -94,6 +102,12 @@ export function plainJobError(error) {
   if (/HTTP\s*5\d\d|request failed|network error|failed to fetch/i.test(text)) return 'Bloxsmith could not reach the service. Check your connection. Try again.'
   return text
 }
-export function blockAction(domain, preview) {
-  return preview?.domain === domain && ['block', 'unblock'].includes(preview.action) ? { action: preview.action, domain } : null
+export function moreOptionsHref(job) {
+  return ['network', 'branch', 'demo'].includes(job) ? `#automate?job=${job}&more=1` : ''
+}
+
+// Wait for vault status before falling back to the runs account. Otherwise a
+// faster runs reply can mount a draft that the vault reply immediately replaces.
+export function quickJobAccount(vault, runs) {
+  return vault ? vault.active || runs?.tenant || '' : ''
 }

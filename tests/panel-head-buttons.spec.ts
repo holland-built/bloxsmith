@@ -79,7 +79,7 @@ test('#network: the buttons stay on the title line when the panel is widened lat
   await installBaselineWorld(page);
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/#network');
-  const card = page.locator('[data-panel-id="network-exhaustion"]');
+  const card = page.locator('[data-panel-id="network-dhcp-leases"]');
   await expect(card.locator('h2')).toBeVisible();
   await page.waitForLoadState('networkidle');
   for (const width of ['700px', '1300px', '700px', '1300px']) {

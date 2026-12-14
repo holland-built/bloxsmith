@@ -4,18 +4,18 @@ import Button from '../components/ax/Button.jsx'
 import '../components/ax/choices.css'
 import AboutPage from '../components/AboutPage.jsx'
 import Chart, { ChartLoading } from '../components/Chart.jsx'
-import { useEffect, useId, useMemo, useRef, useState } from 'react'
+import { Component, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import ItemLink from '../components/ItemLink.jsx'
 import { itemCell } from '../components/itemCell.jsx'
 import { SLOW_COLD_TIMEOUT_MS, useApi } from '../lib/api.js'
 import { dataVia } from '../lib/via.js'
 import { Card, CardGrid, Empty, FeedUnavailable, FIELD_CLS, hiddenPanelGroup, Skeleton, utilStatus } from '../components/ui.jsx'
 import { DataTable } from '../components/DataTable.jsx'
-import { sortRows } from '../lib/sortCompare.js'
 import { withSize } from '../lib/sizes.js'
 import { SERVICE_GROUPS, useOwnedServices } from '../lib/services.js'
 import { useHashParams, setHashParams } from '../lib/hash.js'
-import { alarmTone, DASH, freeOf, num } from '../lib/measured.js'
+import { alarmTone, DASH, num } from '../lib/measured.js'
+import { FULLEST, headlineLine, listParams, listStart, networkRows, readLine, sharedRanges, sortsFor, spacesFromOverlaps, tinyFullLine } from '../lib/networkRows.js'
 import { UTIL_CRIT, UTIL_WARN, utilBand } from '../lib/utilBands.js'
 import { PROBLEM_SEV } from '../lib/severity.js'
 import { MACHINE_TEXT } from '../lib/machineText.js'
@@ -27,10 +27,14 @@ import { DHCP_REQUEST_ROWS, DHCP_REQUEST_WINDOWS, dhcpTotal, HA_NOTE } from '../
 // this page's own few rules.
 import './Overview.css'
 import './Network.css'
-import { formatWhen } from '../lib/dates.js'
+import { formatTime, formatWhen } from '../lib/dates.js'
+import { setView, useView } from '../lib/view.js'
+import EvidenceList from '../components/EvidenceList.jsx'
+import { Actions, AddressesLeft, DetailList } from '../components/ItemPage.jsx'
 import { HeadlineStrip, PageTitle } from '../components/kit.jsx'
 import UpdatedPill from './UpdatedPill.jsx'
 import CloudPlan from './CloudPlan.jsx'
+import { useCloudPlan } from '../lib/cloudPlanReads.js'
 import { COULD_NOT_READ, failReason } from '../lib/plainWords.js'
 import { leaseNoMatch, leasesHeadline, leasesShown, readNote } from '../lib/cappedLists.js'
 import Select from '../components/ax/Select.jsx'
@@ -58,24 +62,51 @@ function ipCompare(a, b) {
 // "Show unused networks" pages through every unused network in the tenant,
 // UNUSED_PAGE at a time, from GET /api/ipam/subnets/unused (server order:
 // address). The server cannot search inside an address or name (CSP answers
-// 500 to address~"..."), so the search box, site list and column sorting,
-// which only work on loaded rows, are switched off and the note says so.
+// 500 to address~"..."), so there is no sorting, and the find box and the note
+// say they cover one page.
 const UNUSED_PAGE = 50
 
 // The line under the table heading while "Show unused networks" is on.
 function unusedNote(page, total) {
   const all = total == null ? '' : ` ${total.toLocaleString()} unused across all networks.`
-  return `Only the first and last address in use. Page ${page + 1}, ${UNUSED_PAGE} a page, in address order.${all} Search, site and column sorting are off while this is on. /31, /32 and IPv6 networks were not checked.`
-}
-
-// A Cloud cell: AWS, Azure or GCP, with the account as its hover. Blank for
-// networks that did not come from a cloud.
-function cloudCell(v, r) {
-  return v ? <span title={r.cloud_detail || undefined}>{v}</span> : ''
+  return `Only the first and last address in use. Page ${page + 1}, ${UNUSED_PAGE} a page, in address order.${all} Find looks at this page only. /31, /32 and IPv6 networks were not checked.`
 }
 
 // ---------- main ----------
 
+
+// Switching between Novice and Advanced adds and takes away what is above the
+// list, and a failed read takes the list away until the next good one. This
+// keeps what is being looked at where it is on the screen, which not every
+// browser does by itself. At the top of the page, the top stays in view.
+const onScreen = (el) => { const box = el.getBoundingClientRect(); return box.bottom > 0 && box.top < window.innerHeight }
+// After a view switch: the open row, or the first one on screen.
+function rowInView() {
+  const on = [...document.querySelectorAll('.net-list [data-ev-row]')].filter(onScreen)
+  return on.find((r) => r.hasAttribute('aria-current')) ?? on[0]
+}
+// When the list goes or comes back: what has the focus, or when the list starts
+// above the screen, the first panel after it.
+function besideList() {
+  const list = document.querySelector('.net-list')
+  const focused = document.activeElement
+  if (focused && focused !== document.body && !list?.contains(focused) && onScreen(focused)) return focused
+  return list && list.getBoundingClientRect().top < 0 ? [...document.querySelectorAll('[data-panel-id]')].find((el) => !list.contains(el) && onScreen(el)) : null
+}
+class KeepPlace extends Component {
+  getSnapshotBeforeUpdate(was) {
+    const { view, listed } = this.props
+    if (window.scrollY === 0) return null
+    const el = was.view !== view ? rowInView() : was.listed !== listed ? besideList() : null
+    return el ? { el, top: el.getBoundingClientRect().top } : null
+  }
+
+  componentDidUpdate(_props, _state, place) {
+    if (place?.el.isConnected) window.scrollBy({ top: place.el.getBoundingClientRect().top - place.top, behavior: 'instant' })
+  }
+
+  render() { return this.props.children }
+}
 
 export default function Network() {
   // Charts added from Build a chart; they join the grid as ordinary panels.
@@ -88,7 +119,21 @@ export default function Network() {
   // Read once per page load, no poll: it reads every address block and every
   // top-level subnet (about 7 s on an 11,000-subnet tenant), hence the slow budget.
   const overlaps = useApi('/api/ipam/overlaps', { coldMs: SLOW_COLD_TIMEOUT_MS })
-  const hp = useHashParams()
+  const asked = useHashParams()
+  // Which page of the unused networks, counted from 0. The address starts it and
+  // each new address sets it; turning the page is written back to the address.
+  const unusedPaging = useState(() => pageAsked(asked))
+  const [unusedPage, setUnusedPage] = unusedPaging
+  const [pagedFor, setPagedFor] = useState(asked)
+  if (pagedFor !== asked) { setPagedFor(asked); setUnusedPage(pageAsked(asked)) }
+  const hp = useMemo(() => ({ ...asked, page: asked.unused === '1' && unusedPage > 0 ? String(unusedPage + 1) : undefined }), [asked, unusedPage])
+  const advanced = useView() === 'advanced'
+  const plan = useCloudPlan(hp.plan || '')
+  // Kept here, so switching between Novice and Advanced keeps them.
+  const leaseFind = useState(hp.lease || '')
+  const leaseState = useState('')
+  const openOverlap = useState(null)
+  const cloudFilter = useState({})
   // One shared read of /api/service-inventory per page load — see Security.jsx.
   const owned = useOwnedServices()
 
@@ -112,13 +157,38 @@ export default function Network() {
   const leasesRef = useRef(null)
   // Needs a look's "See full subnets" lands on the table, not two charts above it.
   const subnetsRef = useRef(null)
+  // Once for each address, when the list above has its rows: before that, they
+  // would push the panel away again.
+  const places = [hp.focus, hp.lease, hp.overlaps, hp.plan].join('|')
+  const wentTo = useRef(null)
   useEffect(() => {
+    if (data.loading || wentTo.current === places) return
+    wentTo.current = places
+    const panel = (id) => document.querySelector(`[data-panel-id="${id}"]`)
+    // An address that only names a lease, a space or a plan goes to its panel
+    // when that is off the screen; picking a plan in the panel moves nothing.
+    const named = panel(hp.lease ? 'network-dhcp-leases' : hp.overlaps ? 'network-overlaps' : hp.plan ? 'network-cloud-plan' : '')
+    const box = named?.getBoundingClientRect()
     const el = hp.focus === 'leases' ? leasesRef.current : hp.focus === 'subnets' ? subnetsRef.current
-      : hp.focus === 'overlaps' ? document.querySelector('[data-panel-id="network-overlaps"]') : null
+      : hp.focus === 'overlaps' ? panel('network-overlaps') : box && (box.top >= window.innerHeight || box.bottom <= 0) ? named : null
     el?.scrollIntoView({ behavior: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
-  }, [hp.focus])
+  }, [data.loading, places, hp.focus, hp.lease, hp.overlaps, hp.plan])
+
+  const items = headlines(subnets, totals, subnetsStatus, dhcp)
+  const list = (
+    <ExhaustionTable key="network-exhaustion" panelId="network-exhaustion" via={dataVia(data.via, 'subnets')} subnets={subnets} totals={totals} hp={hp} subnetsStatus={subnetsStatus} loading={data.loading} readFailed={!!data.error} readAtRef={data.readAtRef} overlaps={overlaps.data} items={advanced ? null : items} advanced={advanced} unusedPaging={unusedPaging} innerRef={subnetsRef} />
+  )
+  // Every other panel, in the order each view shows them. The same elements in
+  // both: on the page in Advanced, behind their names in Novice.
+  const bands = <UtilBands key="network-utilization-distribution" panelId="network-utilization-distribution" via={dataVia(data.via, 'subnets')} subnets={subnets} totals={totals} subnetsStatus={subnetsStatus} loading={data.loading} />
+  const spaces = <IpamSpaces key="network-ipam-spaces" panelId="network-ipam-spaces" ipam={ipam} />
+  const overlapping = <Overlaps key="network-overlaps" panelId="network-overlaps" overlaps={overlaps} only={hp.overlaps} hp={hp} opened={openOverlap} />
+  const cloud = <CloudPlan key="network-cloud-plan" panelId="network-cloud-plan" hp={hp} spaces={plan.spaces} report={plan.report} onRefresh={plan.refresh} filtering={cloudFilter} />
+  const leases = <DhcpLeases key="network-dhcp-leases" panelId="network-dhcp-leases" dhcp={dhcp} find={leaseFind} only={leaseState} innerRef={leasesRef} />
+  const requests = <DhcpRequests key="network-dhcp-requests" panelId="network-dhcp-requests" requests={dhcpRequests} />
 
   return (
+    <KeepPlace view={advanced} listed={subnets.length > 0}>
     <div className="w-full px-6 py-5">
       <div className="ov-look">
         <div className="ov-head net-h1">
@@ -127,8 +197,11 @@ export default function Network() {
         </div>
       </div>
       <AboutPage page="Networks and DHCP" />
-      {/* The shared strip, as on Infra and Assets (GUI audit B9). */}
-      <HeadlineStrip label="Headline numbers" items={headlines(subnets, totals, subnetsStatus, dhcp)} />
+      {/* The shared strip, as on Infra and Assets (GUI audit B9). In Novice the
+          same four numbers are the line under the list's name. */}
+      {advanced && <HeadlineStrip label="Headline numbers" items={items} />}
+      {/* One grid in both views, so the list is the same list after a switch: the
+          same row open, the same place, and nothing read again. */}
       {/* Every direct child of a grid with a layoutKey carries its own panelId,
           because CardGrid reads the saved order off `props.panelId` of its own
           children while it reads the live order off the DOM. A wrapper whose id
@@ -136,33 +209,63 @@ export default function Network() {
           visible to the second, which is exactly the mismatch the guard in
           components/ui.jsx logs. Each wrapper below forwards the id to its
           Card, which is what registers the saved span. */}
-      <CardGrid layoutKey="network">
-        <UtilBands panelId="network-utilization-distribution" via={dataVia(data.via, 'subnets')} subnets={subnets} totals={totals} subnetsStatus={subnetsStatus} loading={data.loading} />
-        <IpamSpaces panelId="network-ipam-spaces" ipam={ipam} />
-        <Overlaps panelId="network-overlaps" overlaps={overlaps} only={hp.overlaps} hp={hp} />
-        <CloudPlan panelId="network-cloud-plan" hp={hp} />
-        {/* Leases are issued by a deployed DHCP service. The IPAM panels above
-            and the subnet table below read address-space config, which exists
-            with no DHCP service at all — so neither is mapped.
+      <CardGrid layoutKey="network" plain={!advanced}>
+        {list}
+        {advanced && bands}
+        {advanced && spaces}
+        {advanced && overlapping}
+        {advanced && cloud}
+        {/* Leases are issued by a deployed DHCP service. The panels above read
+            address-space config, which exists with no DHCP service at all, so
+            none of them is mapped.
 
             hiddenPanelGroup is a function, not a component, so each panel in
             the run stays a direct child of the grid and keeps its own panelId —
             see its comment in components/ui.jsx for why that matters to a saved
-            layout. The id lives here rather than on the <Card> inside
-            DhcpLeases for the same reason it does on Overview: the grid reads
-            it off this element. */}
-        <ExhaustionTable panelId="network-exhaustion" via={dataVia(data.via, 'subnets')} subnets={subnets} totals={totals} hp={hp} subnetsStatus={subnetsStatus} loading={data.loading} readFailed={!!data.error} innerRef={subnetsRef} />
-        {hiddenPanelGroup({
-          ...SERVICE_GROUPS.dhcp,
-          state: owned,
-          children: [
-            <DhcpLeases key="network-dhcp-leases" panelId="network-dhcp-leases" dhcp={dhcp} innerRef={leasesRef} />,
-            <DhcpRequests key="network-dhcp-requests" panelId="network-dhcp-requests" requests={dhcpRequests} />,
-          ],
-        })}
-        {savedCharts}
+            layout. */}
+        {advanced && hiddenPanelGroup({ ...SERVICE_GROUPS.dhcp, state: owned, children: [leases, requests] })}
+        {advanced && savedCharts}
       </CardGrid>
+      {!advanced && (
+        <div className="net-folds">
+          {/* A name per panel. The panel is drawn, and its own reads start, when its name is opened. */}
+          {hiddenPanelGroup({
+            ...SERVICE_GROUPS.dhcp,
+            state: owned,
+            children: [
+              <Fold key="leases" name="DHCP Leases" asked={hp.lease || (hp.focus === 'leases' && 'leases')}>{leases}</Fold>,
+              <Fold key="requests" name="DHCP Requests" failed={requestsFailed(dhcpRequests)}>{requests}</Fold>,
+            ],
+          })}
+          <Fold name="Utilization Distribution">{bands}</Fold>
+          <Fold name="IP spaces — most used">{spaces}</Fold>
+          <Fold name="Overlapping ranges" failed={overlapsFailed(overlaps)} asked={hp.overlaps || (hp.focus === 'overlaps' && 'overlaps')}>{overlapping}</Fold>
+          <Fold name="Cloud: planned vs built" asked={hp.plan}>{cloud}</Fold>
+          {savedCharts.map((c) => <Fold key={c.key} name={c.props.chart.title}>{c}</Fold>)}
+          <p className="net-more">
+            To see every panel at once, move, resize or hide one, or sort the list,{' '}
+            <button type="button" className="text-link underline underline-offset-2" onClick={() => setView('advanced')}>switch to Advanced</button>.
+          </p>
+        </div>
+      )}
     </div>
+    </KeepPlace>
+  )
+}
+
+// One panel behind its name. `asked` is an address that points at this panel
+// (an old link to the leases, or to one space's overlaps): it opens by itself,
+// and again for the next such address after somebody closed it. `failed` is said
+// on the closed name when its numbers could not be read. Once drawn, the
+// panel stays, so closing the name loses nothing typed in it.
+function Fold({ name, asked, failed, children }) {
+  const [state, setState] = useState({ open: !!asked, drawn: !!asked, asked })
+  if (asked !== state.asked) setState({ open: !!asked || state.open, drawn: !!asked || state.drawn, asked })
+  return (
+    <details className="net-fold" open={state.open} onToggle={(e) => { const open = e.currentTarget.open; setState((s) => ({ ...s, open, drawn: s.drawn || open })) }}>
+      <summary>{name}{failed && <span className="net-fold-failed">{failed}</span>}</summary>
+      {state.drawn && <CardGrid>{children}</CardGrid>}
+    </details>
   )
 }
 
@@ -202,16 +305,6 @@ function headlines(subnets, totals, subnetsStatus, dhcp) {
       tip: `Subnets ${UTIL_WARN}% to ${UTIL_CRIT - 1}% full, tiny networks of 8 addresses or fewer included.${loadedWord}` },
     { panelId: 'network-dhcp-leases', label: 'Leases', ...leasesHeadline(dhcp.data, leasesOk ? leases : null) },
   ]
-}
-
-// A subnet's size as the count Infoblox reports, which is what Used plus Free
-// add up to. It used to be worked out from the prefix ("(256 addresses)"),
-// which disagreed with Used and Free when Infoblox counted 254 (2026-11-24).
-// A live tenant reports 256 for a /24, so the prefix cannot be trusted either
-// way. With no count from the server, withSize's words stay.
-function subnetSize(network, total) {
-  const t = num(total)
-  return Number.isFinite(t) && t > 0 ? `${network} (${t.toLocaleString('en-US')} addresses)` : withSize(network)
 }
 
 // ---------- utilization distribution ----------
@@ -362,8 +455,11 @@ const usesSpace = (g, want) => {
   return g.members.some((m) => m.id === want || String(m.name || '').toLowerCase() === w)
 }
 
-function Overlaps({ panelId, overlaps, only, hp }) {
-  const [open, setOpen] = useState(null)
+const NOT_READ = "Couldn't read it"
+const overlapsFailed = (o) => ((!!o.error && !o.data) || (!o.loading && o.data?.status !== 'ok') ? NOT_READ : null)
+
+function Overlaps({ panelId, overlaps, only, hp, opened }) {
+  const [open, setOpen] = opened
   const listId = useId()
   // The server already sends the most spaces first; sorted here too so the
   // order on screen never depends on that.
@@ -372,7 +468,7 @@ function Overlaps({ panelId, overlaps, only, hp }) {
   // ranges that space shares with another.
   const groups = useMemo(() => (only ? all.filter((g) => usesSpace(g, only)) : all), [all, only])
   const onlyName = only ? (all.flatMap((g) => g.members).find((m) => m.id === only)?.name || only) : ''
-  const failed = (!!overlaps.error && !overlaps.data) || (!overlaps.loading && overlaps.data?.status !== 'ok')
+  const failed = !!overlapsFailed(overlaps)
   const maxSpaces = Math.max(1, ...groups.map((g) => g.spaces))
 
   return (
@@ -469,19 +565,19 @@ function endsWord(ms, raw) {
 // are not part of the name.
 const unquote = (v) => (typeof v === 'string' ? v.replace(/^"(.*)"$/, '$1') : v)
 
-function DhcpLeases({ panelId, dhcp, innerRef }) {
+function DhcpLeases({ panelId, dhcp, find, only, innerRef }) {
   const hp = useHashParams()
   const rows = dhcp.data?.rows ?? NO_ROWS
   // CSPDHCPLeases returns status:"error" at HTTP 200 on an upstream failure —
   // the fetch itself never errors, so `dhcp.error` alone never catches this.
   const status = dhcp.data?.status
   const leasesNote = readNote(dhcp.data, 'leases')
-  const [q, setQ] = useState(hp.lease || '')
-  const [state, setState] = useState('')
+  const [q, setQ] = find
+  const [state, setState] = only
 
   useEffect(() => {
     if (hp.lease) setQ(hp.lease)
-  }, [hp.lease])
+  }, [hp.lease, setQ])
 
   const states = useMemo(() => [...new Set(rows.map((r) => r.state).filter(Boolean))].sort(), [rows])
 
@@ -588,11 +684,17 @@ function DhcpLeases({ panelId, dhcp, innerRef }) {
 // How many devices asked DHCP for an address, and how many requests got none,
 // as totals for today and the last 30 days (lib/dhcpRequests.js). Each number
 // stands alone: one that could not be read says "not checked".
+const requestStates = (requests) => DHCP_REQUEST_WINDOWS.flatMap((w) => DHCP_REQUEST_ROWS.map((r) => dhcpTotal(requests, r.key, w.key).state))
+const requestsFailed = (requests) => {
+  const states = requests.loading && !requests.data ? [] : requestStates(requests)
+  return !states.includes('error') ? null : states.every((st) => st === 'error') ? NOT_READ : "Couldn't read all of it"
+}
+
 function DhcpRequests({ panelId, requests }) {
   // Any number that failed is said once, with a way to ask again. When only
   // some failed each of those says "not checked"; when all did, no numbers
   // are shown under the error (GUI audit B2).
-  const states = DHCP_REQUEST_WINDOWS.flatMap((w) => DHCP_REQUEST_ROWS.map((r) => dhcpTotal(requests, r.key, w.key).state))
+  const states = requestStates(requests)
   const allFailed = states.every((st) => st === 'error')
   const someFailed = states.some((st) => st === 'error')
   return (
@@ -631,52 +733,81 @@ function DhcpRequests({ panelId, requests }) {
   )
 }
 
-// ---------- exhaustion table ----------
-
-// Where an unknown (null) number sorts: always the BOTTOM of whichever
-// direction is on screen. Ordering it as 0 would present an unmeasured subnet
-// as the emptiest one; putting it at the top of the default worst-first sort
-// would present it as the most exhausted. Neither is known.
-//
-// MAX_SAFE_INTEGER rather than Infinity because sortRows subtracts the two
-// accessor values, and Infinity - Infinity is NaN — a NaN comparator makes
-// Array#sort's result implementation-defined.
-const UNKNOWN_RANK = Number.MAX_SAFE_INTEGER
-
-// Per-key accessors for the controlled sort; sortRows does the string/number
-// branch. Direction-dependent, so it is built per sort rather than frozen.
-function exhaustionSort(dir) {
-  const unknown = dir === 'asc' ? UNKNOWN_RANK : -UNKNOWN_RANK
-  return {
-    network: (r) => r.addr || r.cidr || '',
-    site: (r) => r.site || '',
-    cloud: (r) => r.cloud || '',
-    used: (r) => num(r.used) ?? unknown,
-    free: (r) => freeOf(r) ?? unknown,
-    util: (r) => num(r.util) ?? unknown,
-  }
-}
-
-// The cap this table is actually drawn at, named so panelHelpValues.test.js can
-// bind the help sentence to it — the same arrangement as DNSSEC_CAP in Dns.jsx.
-// It is handed to DataTable rather than applied here on purpose: DataTable can
-// only print "showing N of M" over the rows it is given, so a slice upstream of
-// it is a cap nothing can label.
-const EXHAUSTION_CAP = 150
+// ---------- fullest networks ----------
 
 const isPercent = (n) => Number.isFinite(n) && n >= 0 && n <= 100
+const addressParams = () => Object.fromEntries(new URLSearchParams(window.location.hash.split('?')[1] ?? ''))
+// `page=2` is the second page of unused networks; anything else is the first.
+const pageAsked = (params) => (params.unused === '1' && /^[1-9]\d{0,5}$/.test(params.page ?? '') ? Number(params.page) - 1 : 0)
+// Changes the address with no new step in the history, and takes the open row
+// out: it is not on another page of unused networks, nor in another Infoblox
+// account. What the list had marked in this step goes too, so nothing moves the
+// focus back to that row.
+function forgetRow(change) {
+  if (!/^#network(\?|$)/.test(window.location.hash)) return
+  const rest = Object.entries({ ...addressParams(), ...change, row: undefined }).filter(([, v]) => v !== undefined)
+  window.history.replaceState({ ...window.history.state, evidence: undefined, evidenceRow: undefined, evidenceOpen: undefined }, '', `#network?${new URLSearchParams(rest)}`.replace(/\?$/, ''))
+}
+const whenRead = (at) => (at.toDateString() === new Date().toDateString() ? `Today, ${formatTime(at)}` : formatWhen(at))
 
-function ExhaustionTable({ panelId, subnets, totals, hp, subnetsStatus, loading, readFailed, innerRef }) {
-  const [filter, setFilter] = useState(hp.subnet || '')
-  const [site, setSite] = useState('')
-  const [sort, setSort] = useState({ key: 'util', dir: 'desc' })
+// How full a network is, beside its name: Advanced only, the detail says the
+// same in both views. No bar for a network nobody measured: a bar of no length
+// and a bar at 0% look the same, and one of them is a lie.
+function UseBar({ use }) {
+  if (use.pct === null) return <span className="net-use">{DASH}</span>
+  return (
+    <span className="net-use">
+      <b>{use.pct}%</b>
+      <span className="block h-[5px] rounded-full bg-fill-quiet overflow-hidden"><span className="block h-full" style={{ width: `${use.pct}%`, background: barColor(utilStatus(use.pct)) }} /></span>
+      {use.known && <span>{use.used.toLocaleString()} used</span>}
+    </span>
+  )
+}
+
+// The space comes with the network's own read (GET /api/item/network), which is
+// sent only when somebody presses Show. The list's read does not name it.
+function SpaceFact({ space, asked, api, onAsk }) {
+  if (space) return <ItemLink kind="space" value={space.name || space.id} id={space.id}>{space.name || space.id}</ItemLink>
+  if (!asked) return <button type="button" className="text-link underline underline-offset-2" onClick={onAsk}>Show</button>
+  if (api.loading) return <span role="status">Checking…</span>
+  if (api.error || api.data?.availability !== 'ok') {
+    return <span role="status">Couldn&apos;t read it. <button type="button" className="text-link underline underline-offset-2" onClick={api.refetch}>Try again</button></span>
+  }
+  return <span>Not known</span>
+}
+
+function NetworkDetail({ row, checked, onSpace }) {
+  const { raw, title, use } = row
+  const [asked, setAsked] = useState(false)
+  const want = !row.space && !!raw.id && asked
+  const api = useApi(want ? `/api/item/network?${new URLSearchParams({ q: title, id: raw.id })}` : null)
+  // Only this very network's answer counts, never another with the same address.
+  const found = want ? api.data?.rows?.find((n) => n.id === raw.id && n.space) : null
+  const space = row.space ?? (found ? { id: found.space, name: found.space_name } : null)
+  const [spaceId, spaceName] = [found?.space, found?.space_name]
+  useEffect(() => { if (spaceId) onSpace(raw.id, { id: spaceId, name: spaceName }) }, [spaceId, spaceName, raw.id, onSpace])
+  return (
+    <>
+      <AddressesLeft name={title} use={use} />
+      <DetailList rows={[
+        ['Network use', use.pct === null ? null : `${use.pct}% full`],
+        ...(row.name && row.name !== row.group ? [['Name', row.name]] : []),
+        ...(row.group ? [['Site', <ItemLink key="site" kind="site" value={row.group}>{row.group}</ItemLink>]] : []),
+        ['IP space', raw.id ? <SpaceFact key="space" space={space} asked={want} api={api} onAsk={() => setAsked(true)} /> : null],
+        ...(raw.cloud ? [['Cloud', <span key="cloud" title={raw.cloud_detail || undefined}>{raw.cloud}</span>]] : []),
+        ['Last checked', checked],
+      ]} />
+      <Actions kind="network" q={title} id={raw.id} space={space?.id}>
+        <ItemLink kind="network" value={title} id={raw.id} space={space?.name || space?.id} className="text-copy underline">Open network</ItemLink>
+      </Actions>
+    </>
+  )
+}
+
+function ExhaustionTable({ panelId, via, subnets, totals, hp, subnetsStatus, loading, readFailed, readAtRef, overlaps, items, advanced, unusedPaging, innerRef }) {
   // Only a real percentage is a filter. Anything else in the address is ignored.
   const askedUtil = hp.minUtil?.trim() ? Number(hp.minUtil) : NaN
   const minUtil = isPercent(askedUtil) ? askedUtil : null
-
-  useEffect(() => {
-    if (hp.subnet) setFilter(hp.subnet)
-  }, [hp.subnet])
 
   // /29-/32 are infra links (point-to-point/loopback), always ~100%, so they
   // are left out by default or they'd bury real exhaustion (old app: 67db14e).
@@ -689,38 +820,41 @@ function ExhaustionTable({ panelId, subnets, totals, hp, subnetsStatus, loading,
   // tiny-networks switch and the util filter do not apply to it. The count in
   // its label is the tenant-wide one (_totals.subnetsUnused).
   const unused = hp.unused === '1'
-  const [unusedPage, setUnusedPage] = useState(0)
-  useEffect(() => { if (!unused) setUnusedPage(0) }, [unused])
+  const [unusedPage, setUnusedPage] = unusedPaging
+  const turnPage = (to) => { forgetRow({ page: to > 0 ? String(to + 1) : undefined }); setUnusedPage(to) }
+  // Another Infoblox account starts with nothing of the last one: not its row,
+  // its search or its site, and on the first page.
+  useEffect(() => {
+    const changed = () => { forgetRow({ subnet: undefined, site: undefined, page: undefined }); setUnusedPage(0) }
+    window.addEventListener('bx:tenant-changed', changed)
+    return () => window.removeEventListener('bx:tenant-changed', changed)
+  }, [setUnusedPage])
+  useEffect(() => { if (!unused) setUnusedPage(0) }, [unused, setUnusedPage])
   const unusedApi = useApi(unused ? `/api/ipam/subnets/unused?offset=${unusedPage * UNUSED_PAGE}&limit=${UNUSED_PAGE}` : null)
   const unusedTotal = Number.isFinite(totals?.subnetsUnused) ? totals.subnetsUnused : null
   const base = useMemo(() => (unused ? unusedApi.data?.subnets ?? NO_ROWS : links ? subnets : subnets.filter((s) => (Number(s.cidr) || 0) <= 28)),
     [subnets, links, unused, unusedApi.data])
-  const sites = useMemo(() => [...new Set(base.map((s) => s.site).filter(Boolean))].sort(), [base])
 
-  const filtered = useMemo(() => {
-    if (unused) return base
-    const q = filter.trim().toLowerCase()
-    return base.filter((s) => {
-      if (site && s.site !== site) return false
-      // An unknown utilisation cannot satisfy "util >= N", so it is excluded
-      // explicitly. Counted as 0 it would pass a minUtil of 0 as if measured
-      // at zero, and fail every other threshold for the wrong reason.
-      if (minUtil !== null) {
-        const u = num(s.util)
-        if (u === null || u < minUtil) return false
-      }
-      if (!q) return true
-      return [s.addr, s.cidr, s.site, s.name].filter(Boolean).some((v) => String(v).toLowerCase().includes(q))
-    })
-  }, [base, filter, site, minUtil, unused])
+  // An unknown utilisation cannot satisfy "util >= N", so it is excluded
+  // explicitly. Counted as 0 it would pass a minUtil of 0 as if measured at
+  // zero, and fail every other threshold for the wrong reason.
+  const filtered = useMemo(() => (unused || minUtil === null ? base : base.filter((s) => { const u = num(s.util); return u !== null && u >= minUtil })), [base, minUtil, unused])
 
-  const sorted = useMemo(() => (unused ? filtered : sortRows(filtered, sort, exhaustionSort(sort.dir))), [filtered, sort, unused])
+  // Spaces the page already knows: from the overlaps read, and from each
+  // network somebody asked about since.
+  const [learned, setLearned] = useState(NO_ROWS)
+  const onSpace = useCallback((id, space) => setLearned((l) => (l.some(([k]) => k === id) ? l : [...l, [id, space]])), [])
+  const spaces = useMemo(() => new Map([...spacesFromOverlaps(overlaps?.groups), ...learned]), [overlaps, learned])
+  const shared = useMemo(() => sharedRanges(overlaps?.groups), [overlaps])
+  // Every matching row goes to the list, which shows 25 and says how many there
+  // are: a cut made here is one nothing on screen could admit to.
+  const rows = useMemo(() => networkRows(filtered, { all: unused ? filtered : subnets, spaces, shared })
+    .map((r) => (advanced ? { ...r, extra: <UseBar use={r.use} /> } : r)), [filtered, unused, subnets, spaces, shared, advanced])
 
-  // Arriving on a "N% full or more" address: fullest first, and the list in
-  // view once it has loaded. Once per address, so a 30s poll never moves the page.
+  // Arriving on a "N% full or more" address: the list in view once it has
+  // loaded. Once per address, so a 30s poll never moves the page.
   const landing = minUtil !== null && !unused ? `${minUtil}|${links}` : null
   const jumpedFor = useRef(null)
-  useEffect(() => { if (landing) setSort({ key: 'util', dir: 'desc' }) }, [landing])
   useEffect(() => {
     if (!landing) { jumpedFor.current = null; return }
     if (loading || jumpedFor.current === landing) return
@@ -736,203 +870,114 @@ function ExhaustionTable({ panelId, subnets, totals, hp, subnetsStatus, loading,
     ? Number.isFinite(totals?.subnetsWarn) && atRisk >= totals.subnetsWarn
     : Number.isFinite(totals?.subnets) && subnets.length >= totals.subnets)
   const landingLine = loading && !subnets.length ? `Checking ${landingWhat}…`
-    : sorted.length === 0 && listFailed ? `Could not load subnets, so the ${landingWhat} are not known.`
-    : sorted.length === 0 ? (filter.trim() || site ? `None of the ${landingWhat} match your search.`
-      : listComplete ? `No ${landingWhat}.`
+    : rows.length === 0 && listFailed ? `Could not load subnets, so the ${landingWhat} are not known.`
+    : rows.length === 0 ? (listComplete ? `No ${landingWhat}.`
       : `None found in the subnets loaded. Not every subnet could be read, so some may be ${minUtil}% full or more.`)
-    : `Showing ${sorted.length > EXHAUSTION_CAP ? `the fullest ${EXHAUSTION_CAP} of ${sorted.length.toLocaleString()}` : sorted.length.toLocaleString()} ${sorted.length === 1 ? landingWhat.replace('subnets', 'subnet') : landingWhat}, fullest first.${listFailed ? ' The latest read failed, so this list may be out of date.' : ''}${listComplete ? '' : ' Not every subnet could be read, so there may be more.'}`
+    : `${rows.length.toLocaleString()} ${rows.length === 1 ? landingWhat.replace('subnets', 'subnet is') : landingWhat.replace('subnets', 'subnets are')}.${listFailed ? ' The latest read failed, so this list may be out of date.' : ''}${listComplete ? '' : ' Not every subnet could be read, so there may be more.'}`
 
-  // NO cap is applied here, deliberately. This used to be `sorted.slice(0, 20)`,
-  // and the 20 was invisible: DataTable only prints its "showing N of M" footer
-  // over the rows it is HANDED, so slicing upstream meant it was handed 20,
-  // 20 < its rowCap of 150, and it correctly reported no truncation. Against the
-  // live tenant that hid 467 of the 487 loaded subnets behind a panel whose whole
-  // job is to say which ones run out first, with the filter and site controls
-  // right there implying the rest could be reached. Measured 2026-08-19.
-  //
-  // The full sorted set goes to DataTable instead, which caps at rowCap={150}
-  // below and labels that cap itself — the same arrangement the leases table
-  // twenty lines up already uses, and the repo's standard everywhere else.
+  // Where the list starts is in the address (find, site, sort and the row that
+  // is open), so a reload, Back or a shared link opens the same place. The hash
+  // params change only when somebody goes somewhere; what is typed here is
+  // written straight to the address bar and does not come back through them.
+  const place = JSON.stringify([unused, unusedPage, minUtil, hp.subnet, hp.site, hp.sort, hp.row])
+  const listed = rows.length > 0
+  // Read again on a view switch: Novice then knows of a sort made in Advanced.
+  // And when the list comes back after a failed read: the address has what was
+  // typed and picked since.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const start = useMemo(() => listStart(addressParams()), [place, advanced, listed])
+  // Only an arrival brings the open row back on screen: the first list of this
+  // visit, or an address that names another row. A list that comes back after a
+  // failed read moves neither the page nor the focus.
+  const arrivedAt = useRef(null)
+  const arriving = arrivedAt.current !== (hp.row ?? '')
+  useEffect(() => { if (listed) arrivedAt.current = hp.row ?? '' }, [listed, hp.row])
+  const address = useCallback((state) => `#network?${new URLSearchParams(listParams(hp, state))}`.replace(/\?$/, ''), [hp])
 
-  // Normalize numerics + derive network/free so column keys match sort keys.
-  // util/used/free stay null when unmeasured — every cell below renders that
-  // as —, and utilStatus() is never asked to grade it.
-  const tableRows = useMemo(
-    () =>
-      sorted.map((s) => ({
-        ...s,
-        util: num(s.util),
-        used: num(s.used),
-        free: freeOf(s),
-        network: (s.addr ? subnetSize(s.cidr ? `${s.addr}/${s.cidr}` : s.addr, s.total) : s.cidr) || '—',
-      })),
-    [sorted],
+  const at = (unused ? unusedApi.readAtRef : readAtRef).current
+  const failedNow = unused ? !!unusedApi.error : listFailed
+  // Novice has one order, fullest first, unless a shared link asks for another.
+  const sortable = !unused && (advanced || !!start.sort)
+  const title = unused ? 'Unused networks' : sortable ? 'Address use' : 'Fullest networks first'
+  const tinyFull = items && !unused && !links ? tinyFullLine(subnets, base) : null
+  const partial = unused || !subnets.length ? null : readLine(subnets, totals)
+  const summary = (
+    <>
+      {items && <span className="net-line" data-net-summary="">{headlineLine(items)}</span>}
+      {tinyFull && <span className="net-line" data-net-tiny="">{tinyFull}</span>}
+      {partial && <span className="net-line" data-net-partial="">{partial}</span>}
+      {unused && <span className="net-line">{unusedNote(unusedPage, unusedTotal)}</span>}
+      {landing && (
+        <span role="status" data-landing-filter className="net-line net-landing">
+          <span>{landingLine}</span>{' '}
+          <button type="button" className="text-link underline whitespace-nowrap px-1 py-1.5" onClick={() => setHashParams('network', {})}>Show all</button>
+        </span>
+      )}
+      <span className="net-switches">
+        <label title="Networks where nothing but the first and last address is taken">
+          <input type="checkbox" className="ax-choice" checked={unused}
+            onChange={(e) => setHashParams('network', { ...hp, row: undefined, site: undefined, sort: undefined, subnet: undefined, page: undefined, unused: e.target.checked ? '1' : undefined })} />
+          Show unused networks{unusedTotal == null ? '' : ` (${unusedTotal.toLocaleString()})`}
+        </label>
+        {!unused && <label title="Networks of 8 addresses or fewer">
+          <input type="checkbox" className="ax-choice" checked={links}
+            onChange={(e) => setHashParams('network', { ...hp, links: e.target.checked ? '1' : undefined })} />
+          Tiny networks (8 addresses or fewer)
+        </label>}
+      </span>
+    </>
   )
-
-  // Controlled sort: DataTable renders header arrows + reports clicks; the
-  // component still owns sorting.
-  function onSort(next) {
-    setSort((s) => (s.key === next.key ? { key: next.key, dir: s.dir === 'asc' ? 'desc' : 'asc' } : { key: next.key, dir: 'desc' }))
-  }
-
-  const columns = [
-    { key: 'network', label: 'Network', mono: true, sortable: true, render: itemCell('network', (r) => ({ id: r.id, value: r.addr && r.cidr != null && r.cidr !== '' ? `${r.addr}/${r.cidr}` : undefined }), { mono: true }) },
-    { key: 'site', label: 'Site', sortable: true, render: itemCell('site') },
-    // Which public cloud the network was found in; the hover names the
-    // account where Infoblox has one (go/internal/dashboard/cloud.go). Only
-    // when some network has one: a column with its own render is never
-    // auto-hidden, so it would otherwise sit empty on tenants with no cloud.
-    ...(tableRows.some((r) => r.cloud) ? [{ key: 'cloud', label: 'Cloud', sortable: true, render: cloudCell }] : []),
-    {
-      key: 'util',
-      label: 'Utilization',
-      sortable: true,
-      grow: true,
-      render: (_v, r) => {
-        const status = r.util === null ? null : utilStatus(r.util)
-        return (
-          <div className="flex items-center gap-2">
-            <div className="h-[5px] rounded-full bg-fill-quiet overflow-hidden flex-1 min-w-[70px]">
-              {/* no bar at all for an unknown util — a zero-width bar and a 0%
-                  bar are indistinguishable, and one of them is a lie */}
-              {status && <div className="h-full" style={{ width: `${Math.min(100, r.util)}%`, background: barColor(status) }} />}
-            </div>
-            <span className="text-muted w-9 text-right">{r.util === null ? DASH : `${r.util}%`}</span>
-          </div>
-        )
-      },
-    },
-    {
-      key: 'status',
-      label: 'Status',
-      render: (_v, r) => {
-        // utilStatus(null) answers "Healthy" (null >= 92 and null >= 75 are
-        // both false) — a green badge on a subnet nobody measured. Unknown
-        // gets its own neutral badge instead.
-        if (r.util === null) {
-          return <span className="inline-block rounded-full px-2.5 py-0.5 text-note font-medium bg-fill-quiet text-muted">Unknown</span>
-        }
-        const status = utilStatus(r.util)
-        // Healthy is a quiet word with no fill, so the red and amber chips
-        // are the only coloured ones in the column.
-        if (status.label === 'Healthy') {
-          return <span className="inline-block rounded-full px-2.5 py-0.5 text-note text-muted">{status.label}</span>
-        }
-        return (
-          <span className="inline-block rounded-full px-2.5 py-0.5 text-note font-medium" style={{ background: status.bg, color: status.fg }}>
-            {status.label}
-          </span>
-        )
-      },
-    },
-    { key: 'used', label: 'Used', align: 'right', sortable: true, render: (v) => <span className="text-muted tabular-nums">{v === null ? DASH : v.toLocaleString()}</span> },
-    { key: 'free', label: 'Free', align: 'right', sortable: true, render: (v) => <span className="text-muted tabular-nums">{v === null ? DASH : `${v.toLocaleString()} free`}</span> },
-  ]
+  const nothing = unused && !unusedApi.data ? (
+    unusedApi.error ? <FeedUnavailable label="Couldn't load Unused networks" reason={failReason(unusedApi)} onRetry={unusedApi.refetch} /> : <Skeleton />
+  ) : !unused && loading && subnets.length === 0 ? (
+    <Skeleton />
+  ) : base.length === 0 ? (
+    listFailed && !unused ? <FeedUnavailable label="Couldn't load Subnets" reason={COULD_NOT_READ} />
+      : <Empty>{unused ? (unusedPage > 0 ? 'No more on this page' : 'No unused networks found') : subnets.length > 0 ? 'No networks of /28 or larger' : 'No subnets found'}</Empty>
+  ) : rows.length === 0 ? (
+    landing && listFailed ? <FeedUnavailable label="Couldn't load Subnets" reason={COULD_NOT_READ} />
+      : <Empty>{landing && !listComplete ? 'none in the subnets loaded' : 'no subnets match'}</Empty>
+  ) : null
 
   return (
-    <Card
-      innerRef={innerRef}
-      panelId={panelId}
-      // 4, not 6 (GUI audit, Codex B): a table sizes its own panel, so the
-      // declared span shows only while it cannot, as when the read failed.
-      // At 6 a failed read moved this panel onto a row of its own.
-      span={4}
-      // The heading is a fragment — it carries a clear-filter chip when the tab
-      // has been drilled into — and a fragment is not a name, so "Arrange this
-      // page" listed this panel as "network-exhaustion". The words are the
-      // heading's own, minus the chip.
-      panelName="Which Subnets Run Out First?"
-      title={
-        <>
-          Which Subnets Run Out First?
-          {minUtil !== null && !unused && (
-            <button
-              type="button"
-              aria-label="Clear filter"
-              className="ml-2 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-note font-normal bg-field border border-border text-muted cursor-pointer"
-              onClick={() => setHashParams('network', {})}
-              title="clear filter"
-            >
-              util ≥ {minUtil}% ✕
-            </button>
-          )}
-        </>
-      }
-      note={unused ? unusedNote(unusedPage, unusedTotal)
-        : links ? 'tiny networks (8 addresses or fewer) included' : 'tiny networks (8 addresses or fewer) left out'}
-      right={
-        <div className="flex flex-wrap items-center justify-end gap-2 max-w-full">
-          <label className="flex items-center gap-1.5 text-note text-muted whitespace-nowrap"
-            title="Networks where nothing but the first and last address is taken">
-            <input
-              type="checkbox"
-              className="ax-choice"
-              checked={unused}
-              onChange={(e) => setHashParams('network', { ...hp, unused: e.target.checked ? '1' : undefined })}
-            />
-            Show unused networks{unusedTotal == null ? '' : ` (${unusedTotal.toLocaleString()})`}
-          </label>
-          {!unused && <label className="flex items-center gap-1.5 text-note text-muted whitespace-nowrap">
-            <input
-              type="checkbox"
-              className="ax-choice"
-              checked={links}
-              onChange={(e) => setHashParams('network', { ...hp, links: e.target.checked ? '1' : undefined })}
-            />
-            Tiny networks
-          </label>}
-          <TextInput {...MACHINE_TEXT}
-            aria-label="Filter networks"
-            placeholder="Filter…"
-            value={filter}
-            onChange={(e) => setFilter(e.target.value)}
-            disabled={unused}
-            className={`${FIELD_CLS} w-[170px] max-w-full disabled:opacity-40`}
-          />
-          <Select
-            aria-label="Filter by site"
-            value={site}
-            onChange={(e) => setSite(e.target.value)}
-            disabled={unused}
-            className={`${FIELD_CLS} disabled:opacity-40`}
-          >
-            <option value="">All sites</option>
-            {sites.map((s) => (
-              <option key={s} value={s}>{s}</option>
-            ))}
-          </Select>
+    // No title of its own: the list's name is the heading, as in the picked
+    // design, and panelName is what Arrange panels calls it.
+    <Card innerRef={innerRef} panelId={panelId} via={via} span={6} className="net-list" panelName="Which Subnets Run Out First?">
+      {nothing ? (
+        <div className="ev" data-solo="">
+          <section className="ev-list">
+            <div className="ev-head"><div className="ev-title"><h2>{title}</h2></div><div className="ev-summary">{summary}</div></div>
+            <div className="ev-pad">{nothing}</div>
+          </section>
         </div>
-      }
-    >
-      {landing && (
-        <div role="status" data-landing-filter className="mt-2 flex flex-wrap items-center gap-x-3 text-copy">
-          <span>{landingLine}</span>
-          <button type="button" className="text-link underline whitespace-nowrap px-1 py-1.5" onClick={() => setHashParams('network', {})}>Show all</button>
-        </div>
-      )}
-      {unused && !unusedApi.data ? (
-        unusedApi.error ? <FeedUnavailable label="Couldn't load Unused networks" reason={failReason(unusedApi)} onRetry={unusedApi.refetch} /> : <Skeleton />
-      ) : !unused && loading && subnets.length === 0 ? (
-        <Skeleton />
-      ) : base.length === 0 ? (
-        listFailed && !unused ? <FeedUnavailable label="Couldn't load Subnets" reason={COULD_NOT_READ} />
-          : <Empty>{unused ? 'No unused networks found' : subnets.length > 0 ? 'No networks of /28 or larger' : 'No subnets found'}</Empty>
-      ) : tableRows.length === 0 ? (
-        landing && listFailed ? <FeedUnavailable label="Couldn't load Subnets" reason={COULD_NOT_READ} />
-          : <Empty>{landing && !listComplete ? 'none in the subnets loaded' : 'no subnets match'}</Empty>
       ) : (
-        <div className="mt-2.5">
-          <DataTable rows={tableRows} columns={unused ? columns.map((c) => ({ ...c, sortable: false })) : columns}
-            sort={unused ? undefined : sort} onSort={unused ? undefined : onSort} maxHeight={420} rowCap={EXHAUSTION_CAP} />
-        </div>
+        <EvidenceList
+          key={place}
+          stateKey={`network:${unused ? `unused${unusedPage}` : minUtil ?? ''}`}
+          label={title}
+          summary={summary}
+          rows={unused ? rows.map((r) => ({ ...r, group: null })) : rows}
+          sorts={sortable ? sortsFor(rows) : []}
+          firstSort={unused ? null : FULLEST}
+          start={start}
+          arriving={arriving}
+          address={address}
+          groupLabel="All sites"
+          alwaysFind={advanced}
+          findLabel={unused ? 'Find on this page' : 'Find a network'}
+          stale={failedNow && at ? `Couldn't refresh. These numbers are from ${whenRead(at).replace('Today', 'today')}.` : null}
+          hold
+          goneText="No longer in this list. Pick another network."
+          renderDetail={(row) => <NetworkDetail key={row.id} row={row} checked={at ? whenRead(at) : null} onSpace={onSpace} />}
+        />
       )}
       {unused && (
-        <div className="mt-2 flex items-center justify-end gap-3 text-note">
+        <div className="net-pages">
           <button type="button" className="text-link disabled:opacity-40 disabled:cursor-not-allowed"
-            disabled={unusedPage === 0} onClick={() => setUnusedPage((p) => p - 1)}>Previous</button>
+            disabled={unusedPage === 0} onClick={() => turnPage(unusedPage - 1)}>Previous</button>
           <span className="text-muted">Page {unusedPage + 1}</span>
           <button type="button" className="text-link disabled:opacity-40 disabled:cursor-not-allowed"
-            disabled={!unusedApi.data?.more} onClick={() => setUnusedPage((p) => p + 1)}>Next</button>
+            disabled={!unusedApi.data?.more} onClick={() => turnPage(unusedPage + 1)}>Next</button>
         </div>
       )}
     </Card>

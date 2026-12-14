@@ -1,10 +1,11 @@
 import { test, expect } from './fixtures';
+import { confirmSite, stubBlockCheck } from './block-helpers';
 import { installBaselineWorld } from './page-fixtures';
 
 // Header search result, threat lookup: when a retry of the SAME search fails, the last good
 // answer of the part that failed stays on screen under its failure, labelled
 // "from your earlier lookup of X, at HH:MM". A different search shows only its
-// own answer or error. Block domain (and Unblock) are off while a kept answer
+// own answer or error. Block this website (and Unblock) are off while a kept answer
 // is shown, because they write to the tenant.
 //
 // Every check below takes ONE reading after the lookup has settled. A retrying
@@ -117,8 +118,9 @@ test('a different search that fails shows only its own error, never the earlier 
   expect(text).not.toContain('from your earlier lookup');
 });
 
-test('Block domain and Unblock are off while a kept answer is shown, and back on for a fresh one', async ({ page }) => {
-  await page.route('**/api/block-domain', (route) => route.fulfill(json({ ok: true })));
+test('Block this website and Unblock are off while a kept answer is shown, and back on for a fresh one', async ({ page }) => {
+  await stubBlockCheck(page, () => ({ account: 'baseline-tenant/-' }));
+  await page.route('**/api/block-domain', (route) => route.fulfill(json({ ok: true, outcome: 'verified' })));
   await sequence(page, '**/api/threat-lookup*', [
     { body: goodEntities('first-answer.example') },
     { status: 500, body: { error: 'upstream exploded' } },
@@ -128,15 +130,15 @@ test('Block domain and Unblock are off while a kept answer is shown, and back on
   await page.goto('/#dossier');
   await lookUp(page, Q);
   // Blocked on the fresh answer, so the next state to guard is Unblock.
-  await page.getByRole('button', { name: 'Block domain' }).click();
-  await page.getByRole('group', { name: 'Check domain change' }).getByRole('button', { name: 'Apply', exact: true }).click();
-  await expect(page.getByRole('button', { name: 'Unblock' })).toBeVisible();
+  await page.getByRole('button', { name: 'Block this website' }).click();
+  await confirmSite(page);
+  await expect(page.getByRole('button', { name: 'Unblock this website' })).toBeVisible();
 
   await lookUp(page, Q);
   await expect(page.locator(KEPT)).toHaveCount(1);
-  await expect(page.getByRole('button', { name: 'Block domain' })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Block this website' })).toBeDisabled();
   expect(await page.getByRole('button', { name: 'Unblock' }).count()).toBe(0);
-  await expect(page.locator(LOOKUP).getByText('off while an earlier result is shown')).toBeVisible();
+  await expect(page.locator('[data-website-check]').getByText('off while an earlier result is shown')).toBeVisible();
 
   await lookUp(page, Q);
   await expect(page.locator(LOOKUP).getByText('third-answer.example')).toBeVisible();

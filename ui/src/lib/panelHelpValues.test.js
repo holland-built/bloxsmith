@@ -436,11 +436,11 @@ const CLAIMS = [
   },
   {
     panel: 'network-exhaustion',
-    says: /It draws 150 at most and says how many matched/,
-    file: NETWORK,
+    says: /It shows 25 at a time, and Show 25 more brings the rest/,
+    file: 'ui/src/lib/evidenceRows.js',
     proofs: [
-      { re: /const EXHAUSTION_CAP = 150/, expect: 'EXHAUSTION_CAP = 150' },
-      { re: /rowCap=\{EXHAUSTION_CAP\}/, expect: 'the cap is applied by DataTable, which is what prints the "showing N of M" line' },
+      { re: /export const FIRST_ROWS = 25/, expect: 'the list starts at 25 rows' },
+      { re: /export const MORE_ROWS = 25/, expect: 'each press adds 25' },
     ],
   },
   {
@@ -634,9 +634,9 @@ const CLAIMS = [
   },
   {
     panel: 'network-exhaustion',
-    says: /A subnet nobody measured gets a grey Unknown badge/,
+    says: /A subnet nobody measured says Not known, gets no bar/,
     file: NETWORK,
-    proofs: [{ re: /font-medium bg-fill-quiet text-muted">Unknown<\/span>/, expect: 'an unmeasured subnet gets a neutral Unknown badge, not a graded one' }],
+    proofs: [{ re: /if \(use\.pct === null\) return <span className="net-use">\{DASH\}<\/span>/, expect: 'an unmeasured subnet gets a dash and no bar; its word is pinned in networkRows.test.js' }],
   },
 
   // ---- time windows (Go) ----
@@ -1114,8 +1114,8 @@ const CLAIMS = [
     says: /The red button needs an admin token and the site name typed in exactly/,
     file: PROVISION,
     proofs: [
-      { re: /panelId="provision-site-teardown"[\s\S]{0,1400}?destructive\n/, expect: 'this panel declares its Apply destructive, which is what paints it red' },
-      { re: /applyDisabled=\{!isAdmin \|\| !tdSite \|\| tdConfirm\.trim\(\) !== tdSite\}/, expect: 'Apply is refused without the admin role and unless the typed name exactly matches the site in the preview' },
+      { re: /panelId="provision-site-teardown"[\s\S]{0,1500}?destructive\n/, expect: 'this panel declares its Apply destructive, which is what paints it red' },
+      { re: /applyDisabled=\{!isAdmin \|\| !tdSite \|\| tdConfirm\.trim\(\) !== tdSite \|\| !!teardown\.stop\}/, expect: 'Apply is refused without the admin role and unless the typed name exactly matches the site in the preview' },
     ],
   },
   {
@@ -1158,8 +1158,8 @@ const CLAIMS = [
     says: /The red button needs an admin token and the word DELETE typed in/,
     file: PROVISION,
     proofs: [
-      { re: /panelId="provision-seed-teardown"[\s\S]{0,1400}?destructive\n/, expect: 'this panel declares its Apply destructive, which is what paints it red' },
-      { re: /applyDisabled=\{!isAdmin \|\| tdConfirm\.trim\(\) !== 'DELETE'\}/, expect: 'Apply is refused without the admin role and without the exact word DELETE' },
+      { re: /panelId="provision-seed-teardown"[\s\S]{0,1600}?destructive\n/, expect: 'this panel declares its Apply destructive, which is what paints it red' },
+      { re: /applyDisabled=\{!isAdmin \|\| tdConfirm\.trim\(\) !== 'DELETE' \|\| !!teardown\.stop\}/, expect: 'Apply is refused without the admin role and without the exact word DELETE' },
     ],
   },
   {

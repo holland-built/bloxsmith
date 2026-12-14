@@ -78,7 +78,7 @@ func (d *Deps) listsWatchSet(w http.ResponseWriter, r *http.Request, b map[strin
 		_, okAction := dashboard.ListActions[next.Action]
 		switch {
 		case !syncUses[next.Use]:
-			d.json(w, r, 400, map[string]any{"ok": false, "error": "pick which top sites fill the list"})
+			d.json(w, r, 400, map[string]any{"ok": false, "error": "pick which top websites fill the list"})
 			return
 		case next.Top < 1 || next.Top > dashboard.MaxListDomains:
 			d.json(w, r, 400, map[string]any{"ok": false, "error": fmt.Sprintf("how many must be from 1 to %d", dashboard.MaxListDomains)})
@@ -179,7 +179,7 @@ func (d *Deps) workOutProposal(r *http.Request, wt sitelists.Watch, never []stri
 	if wt.Use != "inforank" {
 		res, err := svc.BusiestSites(wt.Top)
 		if err != nil {
-			p.Error = "could not get your network's busiest sites: " + err.Error()
+			p.Error = "could not get your network's busiest websites: " + err.Error()
 			return p
 		}
 		nw, _ = res["domains"].([]string)
@@ -403,7 +403,7 @@ func (d *Deps) finishSync(r *http.Request, tenant string, wt sitelists.Watch, ad
 		return cur, true, nil
 	})
 	if err != nil {
-		out["warning"] = "the list was changed, but Bloxsmith could not note which sites it added, so a later proposal may not offer to drop them"
+		out["warning"] = "the list was changed, but Bloxsmith could not note which websites it added, so a later proposal may not offer to drop them"
 	}
 	objs := make([]runs.Object, 0, len(added))
 	for _, s := range added {

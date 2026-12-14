@@ -35,14 +35,14 @@ test('Site lists: "Could not load security policies" sits under the Policy box',
   await page.route('**/api/lists/never-add', (r) => r.fulfill(json({ ok: true, sites: [] })));
   await page.goto('/#lists');
   await page.getByRole('radio', { name: 'Paste them in' }).check();
-  await page.getByRole('textbox', { name: 'One site per line, or separated by commas' }).fill('example.com');
+  await page.getByRole('textbox', { name: 'One website per line, or separated by commas' }).fill('example.com');
   await goToWizardStep(page, 2);
   await page.getByRole('textbox', { name: 'New list name' }).fill('test-sites');
   await goToWizardStep(page, 3);
   const err = page.getByText('Could not load security policies.');
   await expect(err).toBeVisible({ timeout: 30_000 });
   const policy = await page.getByRole('combobox', { name: 'Policy', exact: true }).boundingBox();
-  const action = await page.getByRole('combobox', { name: 'What the policy does with these sites' }).boundingBox();
+  const action = await page.getByRole('combobox', { name: 'What the policy does with these websites' }).boundingBox();
   const at = await err.boundingBox();
   expect(at!.y).toBeGreaterThan(policy!.y);
   expect(at!.y).toBeLessThan(action!.y);

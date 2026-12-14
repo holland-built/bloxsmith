@@ -11,6 +11,7 @@ import { authFetch } from '../lib/authFetch.js'
 import { formatWhen } from '../lib/dates.js'
 import { KIND_WORDS } from '../lib/madeDelete.js'
 import { WRITE_UNKNOWN, writeFailureText } from '../lib/writeFailure.js'
+import RealAccount from './RealAccount.jsx'
 
 const STATUS_WORDS = {
   building: 'Building',
@@ -126,7 +127,8 @@ function useRemoval(body, onChanged) {
 // What a removal would delete, in the one preview look (WritePreview.jsx,
 // mockup A 1): a line per item, its own red Delete counting them, and Cancel.
 // An item that is already gone, or will be kept, is shown greyed and unticked.
-function RemovePlan({ plan, created, busy, off, onYes, onCancel }) {
+// target, when the page has it, is the connection and account it would happen on.
+function RemovePlan({ plan, created, busy, off, onYes, onCancel, target }) {
   const refGate = useRefGate()
   if (plan.length === 0) {
     return (
@@ -149,6 +151,7 @@ function RemovePlan({ plan, created, busy, off, onYes, onCancel }) {
   const n = tickedCount(lines)
   return (
     <div data-remove-plan="">
+      {target && <RealAccount tenant={target} />}
       <WritePreview lines={lines} back={{ label: 'Cancel', onClick: onCancel }}
         checked={`Made by Bloxsmith${created ? ` on ${when(created)}` : ''}. Safe to delete.`}
         tech={plan.filter((o) => o.exists && !o.blocked).map((o) => `Delete ${o.label} (${o.id})`)}
@@ -184,7 +187,7 @@ export function DemoDelete({ id, what, created, ro, onChanged }) {
 // One Automate job, with its own Remove: first a list of what is still there,
 // then a second click to delete it. itemAction adds a button to each item, and
 // page says where the job was run.
-export default function RunRow({ run, onChanged, ro, tenant, demo = {}, removeBody, itemAction, page }) {
+export default function RunRow({ run, onChanged, ro, tenant, demo = {}, removeBody, itemAction, page, target }) {
   const { plan, setPlan, busy, error, call } = useRemoval(removeBody || { run: run.id }, onChanged)
   const left = run.objects.filter((o) => o.state === 'created' || o.state === 'failed')
   const canRemove = left.length > 0 && run.status !== 'building' && run.status !== 'removing'
@@ -223,7 +226,7 @@ export default function RunRow({ run, onChanged, ro, tenant, demo = {}, removeBo
             ))}
         </ul>
       )}
-      {plan && <RemovePlan plan={plan} created={run.created} busy={busy} off={ro || !!off} onYes={(ids) => call(false, ids)} onCancel={() => setPlan(null)} />}
+      {plan && <RemovePlan plan={plan} created={run.created} busy={busy} off={ro || !!off} onYes={(ids) => call(false, ids)} onCancel={() => setPlan(null)} target={target} />}
       {error && <p className="text-note" style={{ color: COLORS.crit }}>{error}</p>}
     </li>
   )
@@ -270,7 +273,7 @@ const olderDemoRun = (d) => ({
 })
 
 // The demo servers made on the Demo server page that are still there.
-export function OlderDemos({ api, ro }) {
+export function OlderDemos({ api, ro, target }) {
   const older = api.data?.older_demos ?? []
   if (older.length === 0) return null
   return (
@@ -280,7 +283,7 @@ export function OlderDemos({ api, ro }) {
       <ul>
         {older.map((d) => (
           <RunRow key={d.change} run={olderDemoRun(d)} ro={ro} tenant={api.data?.tenant} demo={{ [d.change]: d }}
-            removeBody={{ demo_change: d.change }} onChanged={api.refetch} />
+            target={target} removeBody={{ demo_change: d.change }} onChanged={api.refetch} />
         ))}
       </ul>
     </div>

@@ -70,7 +70,10 @@ test('Threat Events by hour says its bars come from fewer rows than its legend c
 test('a subnet is labelled with the count Infoblox reports, which Used plus Free add up to', async ({ page }) => {
   await page.goto('/#network');
   // The fixture reports 254 for this /24; a live tenant reports 256. Either way
-  // the label is the server's count, never one worked out from the prefix.
-  await expect(page.getByText('10.30.0.0/24 (254 addresses)')).toBeVisible();
-  await expect(page.getByText('(256 addresses)')).toHaveCount(0);
+  // the details give the server's count, never one worked out from the prefix.
+  await page.locator('.net-list [data-ev-row]').filter({ hasText: '10.30.0.0/24' }).click();
+  const detail = page.locator('.net-list .ev-detail');
+  await expect(detail).toContainText('249 of 254 used');
+  await expect(detail).toContainText('5 free');
+  await expect(page.getByText(/\b256\b/)).toHaveCount(0);
 });

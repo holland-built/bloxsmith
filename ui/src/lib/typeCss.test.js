@@ -36,6 +36,8 @@ const DISPLAY = new Set([
   'components/EvidenceList.css|42px',
   'components/EvidenceList.css|16px',
   'components/EvidenceList.css|15px',
+  // The same look: the name each folded panel is behind on Networks and DHCP.
+  'tabs/Network.css|16px',
 ])
 
 const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) =>

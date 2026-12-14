@@ -7,6 +7,8 @@ import { useReadOnly } from '../lib/writeTarget.js'
 import { changesLabel, tickedCount } from '../lib/writeLines.js'
 import WritePreview from './WritePreview.jsx'
 import { useRefGate } from '../lib/refGate.js'
+import RealAccount from './RealAccount.jsx'
+import { accountStop } from '../lib/realAccount.js'
 
 // "Your demo data": the one IP space, DNS view, zone and network named after
 // the person (mockup demo.html, C 1). Set up previews first, then makes it, and
@@ -128,7 +130,7 @@ export default function DemoDataRow({ removable = false, missing = '' }) {
     return (
       <>
         {refGate.box}
-        <button type="button" className={cls} disabled={!canWrite || refGate.blocked} onClick={confirm}>{changesLabel(count)}</button>
+        <button type="button" className={cls} disabled={!canWrite || !!accountStop(ro) || refGate.blocked} onClick={confirm}>{changesLabel(count)}</button>
       </>
     )
   }
@@ -151,6 +153,7 @@ export default function DemoDataRow({ removable = false, missing = '' }) {
       {done && <p role="status" className="text-copy text-ok mt-2">{done}</p>}
       {step && (
         <div className="mt-3 pt-3 border-t border-card-border">
+          <RealAccount tenant={ro} />
           <WritePreview
             lines={shown.length ? shown : [{ key: 'all', fixed: true, title: `${step.kind === 'make' ? 'Make' : 'Delete'} everything named ${name}` }]}
             back={{ label: 'Cancel', onClick: () => setStep(null) }}

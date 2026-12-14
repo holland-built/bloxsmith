@@ -112,6 +112,11 @@ func (d *Deps) provisionSubnetStream(w http.ResponseWriter, r *http.Request) {
 		var errDetail map[string]any
 
 		err := func() error {
+			if d.refuseStream(r, qp, dry, "made", emit) {
+				return nil
+			}
+			// Read first, so a switch during the check is refused later.
+			account, _ := d.requestIdentity(r)
 			if block == "" {
 				emit(map[string]any{"error": "block is required"})
 				return nil
@@ -177,7 +182,7 @@ func (d *Deps) provisionSubnetStream(w http.ResponseWriter, r *http.Request) {
 						return nil
 					}
 				}
-				emit(map[string]any{"done": true, "subnet": map[string]any{"id": nil, "address": addr, "cidr": cidrN},
+				emit(map[string]any{"done": true, "account": account, "subnet": map[string]any{"id": nil, "address": addr, "cidr": cidrN},
 					"checked": checked.MapWith(warns), "skipped": freecheck.SkipList(skipped), "warnings": freecheck.WarnList(warns)})
 				return nil
 			}
@@ -564,6 +569,19 @@ func (d *Deps) provisionSiteStream(w http.ResponseWriter, r *http.Request) {
 			emit(map[string]any{"error": err.Error()})
 			return
 		}
+		if d.refuseStream(r, qp, cfg.DryRun, "made", emit) {
+			return
+		}
+		if !cfg.DryRun {
+			kept, end, ok := d.startRegional(r, &regionalJob{Kind: "make", Site: cfg.Site, Space: ipSpaceName(qp["ip_space"])}, emit)
+			if !ok {
+				return
+			}
+			defer end()
+			emit = kept
+		}
+		// Read first, so a switch during the check is refused later.
+		account, _ := d.requestIdentity(r)
 		emit(map[string]any{"step": fmt.Sprintf("Provisioning site: %s", cfg.Site)})
 		result, err := d.prov(r).NewSiteProvisioner(cfg, emitter(emit)).Provision()
 		if err != nil {
@@ -606,7 +624,11 @@ func (d *Deps) provisionSiteStream(w http.ResponseWriter, r *http.Request) {
 			emit(frame)
 			return
 		}
-		emit(map[string]any{"done": true, "result": result})
+		frame := map[string]any{"done": true, "result": result}
+		if cfg.DryRun {
+			frame["account"] = account
+		}
+		emit(frame)
 		if !cfg.DryRun {
 			d.auditAppend("provision-site", httpx.Actor(r),
 				map[string]any{"template": name, "site": cfg.Site})
@@ -616,6 +638,8 @@ func (d *Deps) provisionSiteStream(w http.ResponseWriter, r *http.Request) {
 
 // --- GET /api/provision/seed-demo/stream (server.py:5545) --------------------
 
+const regionalGoing = "Regional sites are already being made or deleted, so nothing was started. Wait for that to finish, then press Preview again."
+
 func (d *Deps) provisionSeedDemoStream(w http.ResponseWriter, r *http.Request) {
 	qp := queryM(r)
 	dry := provision.TruthyDry(qp["dry"])
@@ -623,6 +647,17 @@ func (d *Deps) provisionSeedDemoStream(w http.ResponseWriter, r *http.Request) {
 	override := ipSpaceOverride(qp)
 
 	d.stream(w, r, "operator", func(emit sse.Emit) {
+		if d.refuseStream(r, qp, dry, "made", emit) {
+			return
+		}
+		if !dry {
+			kept, end, ok := d.startRegional(r, &regionalJob{Kind: "make", Regions: regions, Space: ipSpaceName(override)}, emit)
+			if !ok {
+				return
+			}
+			defer end()
+			emit = kept
+		}
 		run := d.newSeedRun(r, emit, dry)
 
 		// A bool would fold "cannot be read" into "not there",
@@ -734,6 +769,19 @@ func (d *Deps) teardownSiteStream(w http.ResponseWriter, r *http.Request) {
 			emit(map[string]any{"error": "confirmation required"})
 			return
 		}
+		if d.refuseStream(r, qp, cfg.DryRun, "removed", emit) {
+			return
+		}
+		if !cfg.DryRun {
+			kept, end, ok := d.startRegional(r, &regionalJob{Kind: "remove", Site: cfg.Site, Space: ipSpaceName(qp["ip_space"])}, emit)
+			if !ok {
+				return
+			}
+			defer end()
+			emit = kept
+		}
+		// Read first, so a switch during the check is refused later.
+		account, _ := d.requestIdentity(r)
 		emit(map[string]any{"step": fmt.Sprintf("Decommissioning site: %s", cfg.Site)})
 		dec := d.prov(r).NewSiteDecommissioner(cfg, emitter(emit))
 		result, err := dec.Decommission()
@@ -748,7 +796,11 @@ func (d *Deps) teardownSiteStream(w http.ResponseWriter, r *http.Request) {
 			emit(map[string]any{"error": err.Error()})
 			return
 		}
-		emit(map[string]any{"done": true, "result": result})
+		frame := map[string]any{"done": true, "result": result}
+		if cfg.DryRun {
+			frame["account"] = account
+		}
+		emit(frame)
 		if !cfg.DryRun {
 			d.auditAppend("teardown-site", httpx.Actor(r),
 				withUnconfirmed(map[string]any{"template": name, "site": cfg.Site}, result["unconfirmed"]))
@@ -772,6 +824,17 @@ func (d *Deps) teardownSeedDemoStream(w http.ResponseWriter, r *http.Request) {
 		if !dry && confirm != "DELETE" {
 			emit(map[string]any{"error": "confirmation required"})
 			return
+		}
+		if d.refuseStream(r, qp, dry, "removed", emit) {
+			return
+		}
+		if !dry {
+			kept, end, ok := d.startRegional(r, &regionalJob{Kind: "remove", Regions: regions, Space: ipSpaceName(override)}, emit)
+			if !ok {
+				return
+			}
+			defer end()
+			emit = kept
 		}
 		run := d.newSeedRun(r, emit, dry)
 		if dry {
@@ -954,6 +1017,8 @@ type seedRun struct {
 	picks   []any
 	// unconfirmed is every delete Infoblox accepted without saying it finished.
 	unconfirmed []any
+	// account is the one a preview was made for, read before its first check.
+	account string
 }
 
 // saw adds one block or site result's checked counts and skipped picks to the
@@ -998,7 +1063,11 @@ func (d *Deps) newSeedRun(r *http.Request, emit sse.Emit, dry bool) *seedRun {
 	if dry {
 		dryParam = "1"
 	}
-	return &seedRun{d: d, r: r, emit: emit, dry: dry, dryParam: dryParam,
+	account := ""
+	if dry {
+		account, _ = d.requestIdentity(r)
+	}
+	return &seedRun{d: d, r: r, emit: emit, dry: dry, dryParam: dryParam, account: account,
 		summary: map[string]any{"succeeded": []any{}, "failed": []any{}, "skipped": []any{}}}
 }
 
@@ -1070,6 +1139,9 @@ func (s *seedRun) finish(event string, regions []string) {
 			picks = []any{}
 		}
 		frame["skipped_picks"] = picks
+	}
+	if s.dry {
+		frame["account"] = s.account
 	}
 	s.emit(frame)
 	if !s.dry {

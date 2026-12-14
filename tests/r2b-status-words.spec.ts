@@ -16,9 +16,9 @@ async function fail(page: Page, glob: string) {
 
 test('A4: the subnet line in the attention list says the 90% count beside its own', async ({ page }) => {
   await page.goto('/#overview');
-  const row = page.locator('.br-list li', { hasText: /subnets?/ }).first();
+  const row = page.locator('[data-problem]', { hasText: /subnets?/ }).first();
   await expect(row).toBeVisible();
-  await expect(row.locator('.br-title')).toContainText('90% full or more');
+  await expect(row.locator('.ev-name')).toContainText('90% full or more');
 });
 
 test('A8 R2-A5: a failed inventory read says "Information is unavailable" and "Not checked" in one way', async ({ page }) => {
@@ -52,7 +52,7 @@ test('R2-A7: on a phone each Overview key number has its own row', async ({ page
 
 test('R2-A8 A15: Overview action buttons use the plain secondary look, not the picked tint', async ({ page }) => {
   await page.goto('/#overview');
-  const btn = page.locator('.br-list a.br-btn').first();
+  const btn = page.locator('.br a.br-morning');
   await expect(btn).toBeVisible();
   const style = await btn.evaluate((el) => {
     const s = getComputedStyle(el);

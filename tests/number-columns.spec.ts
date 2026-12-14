@@ -41,7 +41,6 @@ const LICENSES = {
 // quietly dropping out of the check.
 const EXPECTED: Record<string, Array<[string, string]>> = {
   overview: [['license-inventory', 'Time left'], ['license-inventory', 'Qty']],
-  network: [['network-exhaustion', 'Used'], ['network-exhaustion', 'Free']],
   dns: [['dns-failed-lookups', 'Failed'], ['dns-zones', 'Records'], ['dns-dtc-lbdn', 'Priority'], ['dns-dtc-lbdn', 'Cache time']],
 };
 

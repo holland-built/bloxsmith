@@ -19,16 +19,18 @@ import { statusBucket } from '../lib/statusBucket.js'
 import { useSavedChartPanels } from '../components/useSavedChartPanels.jsx'
 import Tip from '../components/Tip.jsx'
 import Briefing from './overview/Briefing.jsx'
+import { FoldMark } from './overview/Evidence.jsx'
 import LicenceUse from './overview/LicenceUse.jsx'
-import { dnsTrend, openProblems, vsWords, worst } from './overview/model.js'
+import { DNS_FAILED_REVIEW, dnsTrend, nearlyFullCount, openProblems, sourceState, uncheckedServices, vsWords, worst } from './overview/model.js'
 import './Overview.css'
 import { formatDay, formatTime } from '../lib/dates.js'
 import { noun } from '../lib/plainWords.js'
 import { SEV_WORD } from '../lib/severity.js'
 import { useUpdate } from '../lib/updateState.js'
+import { useView } from '../lib/view.js'
 
-// The picked Big columns layout leads with the charts after the briefing.
-// The service board, licences and saved charts keep their existing controls.
+// What needs action leads, beside the evidence for the picked line; the day's
+// facts, the services and the key numbers follow, then the panels.
 
 // Draws its children once the box is within 400px of the screen, or once the
 // browser is idle after the first draw, whichever comes first, with ChartLoading
@@ -77,7 +79,7 @@ export default function Overview() {
   const dns = useApi('/api/csp/dns-qps', { poll: 30000 })
   // Answer time and success share over the last 24 hours, shown under the DNS
   // chart. Read once a minute: a day's average barely moves in 30 seconds.
-  const health = useApi('/api/csp/dns-health', { poll: 60000 })
+  const health = useApi('/api/csp/dns-health', { poll: 60000, waitForRefetch: true })
   // The whole last 24 hours counted on the server, not the newest 500 rows.
   const audit = useApi('/api/csp-audit-count', { poll: 60000, coldMs: SLOW_COLD_TIMEOUT_MS })
   const board = useBoard(dns, health, licenses, audit)
@@ -86,7 +88,7 @@ export default function Overview() {
 
   return (
     <div className="w-full px-6 py-5">
-      <Briefing board={board} services={tiles(board)} dns={dns} threats={threats} licenses={licenses} audit={audit} updated={<Updated board={board} />} />
+      <Briefing board={board} services={tiles(board)} dns={dns} threats={threats} licenses={licenses} audit={audit} updated={<Updated board={board} />} details={<ServiceBoard board={board} services={tiles(board)} />} />
       <section className="ov-charts" aria-labelledby="ov-charts-title">
         <h2 id="ov-charts-title" className="text-copy font-semibold mt-8 mb-2">Charts</h2>
         <CardGrid layoutKey="overview">
@@ -102,10 +104,6 @@ export default function Overview() {
         </CardGrid>
       </section>
       <AboutPage page="Overview" />
-      <h2 className="text-copy font-semibold mb-2">Service details</h2>
-      <div className="ov-look">
-        <ServiceBoard board={board} />
-      </div>
     </div>
   )
 }
@@ -133,11 +131,12 @@ function useBoard(dns, dnsHealth, licenses, audit) {
   // The other half of the pair described in ConnStatus.jsx: the header's
   // status dot polls this same url, and whichever asks second adopts the
   // first's result instead of fetching 294KB again.
-  const data = useApi('/api/data', { poll: 30000, adoptIfFresherThan: 2000 })
-  const sec = useApi('/api/hub/security', { poll: 30000 })
-  const inc = useApi('/api/incidents', { poll: 60000 })
-  const health = useApi('/api/hub/health', { poll: 30000 })
-  const sitelists = useApi('/api/lists/proposals', { poll: 3600000 })
+  const data = useApi('/api/data', { poll: 30000, adoptIfFresherThan: 2000, waitForRefetch: true })
+  // Each is retried from its own line in the list, which waits for the answer.
+  const sec = useApi('/api/hub/security', { poll: 30000, waitForRefetch: true })
+  const inc = useApi('/api/incidents', { poll: 60000, waitForRefetch: true })
+  const health = useApi('/api/hub/health', { poll: 30000, waitForRefetch: true })
+  const sitelists = useApi('/api/lists/proposals', { poll: 3600000, waitForRefetch: true })
 
   const totals = data.data?._totals ?? {}
   const meta = data.data?._meta ?? {}
@@ -199,7 +198,7 @@ function useBoard(dns, dnsHealth, licenses, audit) {
       measure: m(dnsOk, dns.loading, `${qps === null ? '—' : qps >= 100 ? Math.round(qps).toLocaleString() : qps.toFixed(1)} queries/s`), scope: dnsOk ? 'hourly average, last hour' : '' },
     { name: 'DHCP', href: '#network?focus=leases', state: svcState('DHCP'), partial: notFull(svcState('DHCP')), n: activeLeases, of: sliceOk('leases') ? leases.length : null,
       measure: m(sliceOk('leases'), data.loading, `${n0(activeLeases)} active ${noun(activeLeases, 'lease')}`), scope: sliceOk('leases') ? `of ${n0(leases.length)} ${noun(leases.length, 'lease')} loaded` : '' },
-    { name: 'IPAM', href: '#network?minUtil=90&links=1', state: null, partial: totals.degraded === true, n: crit, of: typeof totals.subnets === 'number' ? totals.subnets : null,
+    { name: 'IPAM', href: '#network?minUtil=90&links=1', state: null, partial: totals.degraded === true, n: crit, nearlyFull: nearlyFullCount(subnets), of: typeof totals.subnets === 'number' ? totals.subnets : null,
       measure: m(crit !== null, data.loading, `${n0(crit)} of ${n0(totals.subnets)} ${noun(totals.subnets, 'subnet')} 90% full or more`),
       scope: crit !== null && typeof totals.subnetsWarn === 'number' ? `${n0(totals.subnetsWarn - crit)} more at 70–89% · all subnets` : '' },
     { name: 'Hosts', href: '#infra?status=offline', state: null, partial: hostsShort, n: offline, of: sliceOk('hosts') ? hosts.length : null,
@@ -218,10 +217,12 @@ function useBoard(dns, dnsHealth, licenses, audit) {
   // The same for the threat events, which can be read while the Security service check is not.
   // A live time, because an identical reply draws nothing new but was still a read.
   const security = { readAtRef: secOk ? sec.readAtRef : null, failed: !sec.loading && !secOk, stale: secOk && (!!sec.error || events !== sec.data), retry: () => sec.refetch() }
+  // The server's own mark: it answered with an earlier copy, however new the reply is.
+  const older = totals.stale === true
   const coverage = [
     data.loading && !data.data && 'Checking inventory…',
     feedDown && 'The inventory could not be read',
-    fetchedAt && `Inventory fetched ${formatTime(fetchedAt)}`,
+    fetchedAt && (older ? 'Inventory is an earlier copy' : `Inventory fetched ${formatTime(fetchedAt)}`),
     typeof totals.subnets === 'number' && `subnets: ${n0(subnets.length)} of ${n0(totals.subnets)} loaded`,
     typeof totals.hosts === 'number' && `hosts: ${n0(hosts.length)} of ${n0(totals.hosts)} loaded`,
     svcRows.some((s) => s.availability === 'partial') && 'services: partial list (500-row limit)',
@@ -248,16 +249,42 @@ function useBoard(dns, dnsHealth, licenses, audit) {
   // Whether the briefing may say no issue is new: every source answered, in
   // full. A partial service list or a sampled feed could be hiding one.
   const reading = health.loading || sitelists.loading || Object.values(issuesChecked).includes('loading')
-  const stale = [data, sec, inc, health, sitelists, dns, dnsHealth, licenses, audit].some((feed) => !!feed.error && !!feed.data && !feed.loading)
+  const stale = older || [data, sec, inc, health, sitelists, dns, dnsHealth, licenses, audit].some((feed) => !!feed.error && !!feed.data && !feed.loading)
   // The pill's time is when the inventory arrived, so it can only date a failure of the inventory itself.
-  const inventoryStale = !!data.error && !!data.data && !data.loading
+  const inventoryStale = older || (!!data.error && !!data.data && !data.loading)
+  // Every read the list of problems is worked out from, by the name a person
+  // would give it, and what is missing without it.
+  const slices = ['hosts', 'subnets', 'leases'].filter((name) => data.data && sliceState(data.data, name).status === 'error')
+  const badHealth = !Array.isArray(health.data) || (health.data.length > 0 && health.data.every((s) => s.availability === 'error'))
+  const servfail = healthMetric(dnsHealth, 'servfail')
+  // No failure share is fine where no lookups are made. Beside arriving
+  // queries, or when those could not be read, something is missing.
+  const noShare = servfail.state === 'empty'
+  const quietDns = dnsOk && !rows.some((r) => dnsReading(r.avg_value) > 0)
+  const sources = [
+    { id: 'inventory', title: 'Inventory', feed: data, bad: slices.length === 3, stale: older, older,
+      without: 'Hosts, subnets and leases cannot be checked. Bloxsmith tries again every 30 seconds.',
+      partial: slices.length > 0 && slices, kept: data.data ? `${n0(hosts.length)} ${noun(hosts.length, 'host')} and ${n0(subnets.length)} ${noun(subnets.length, 'subnet')}` : '' },
+    { id: 'security', title: 'Security', feed: sec, bad: !secOk, reason: sec.data?.availability === 'error' ? sec.data.reason : '', stale: security.stale, partial: secOk && events.complete === false,
+      without: 'Security events are not checked.' },
+    { id: 'health', title: 'Service health', feed: health, bad: badHealth, reason: badHealth ? health.data?.[0]?.reason : '',
+      without: 'Whether the DNS, DHCP and Security services are running is not known.', kept: svcRows.map((s) => `${s.name} ${s.statusLabel || s.status || 'unknown'}`).join(', ') },
+    { id: 'incidents', title: 'Incidents', feed: inc, bad: !Array.isArray(inc.data?.incidents), without: 'DNS, DHCP and network problems may be missing from this list.',
+      partial: (inc.data?.signals_degraded === true || inc.data?.signals_truncated === true) && ['some of its readings'], kept: `${n0(incidents.length)} ${noun(incidents.length, 'incident')}` },
+    { id: 'lists', title: 'Website list changes', feed: sitelists, bad: !Array.isArray(sitelists.data?.proposals), without: 'A change waiting for your approval may be missing.',
+      kept: `${n0(sitelists.data?.proposals?.length)} waiting` },
+    { id: 'lookups', title: 'DNS answers', feed: dnsHealth, bad: servfail.state === 'error', without: 'The share of failed lookups is not known.',
+      kept: servfail.state === 'ok' ? `${servfail.text} failed` : '', none: noShare,
+      partial: noShare && !dns.loading && !quietDns && ['the share of failed lookups'] },
+  ].map((s) => ({ ...s, state: s.none && dns.loading ? 'loading' : sourceState(s) }))
   const allRead = (!health.error || !!health.data) && (!sitelists.error || !!sitelists.data) && [...HAS_HEALTH].every((name) => svc[name]?.availability === 'ok')
     && Object.values(issuesChecked).every((c) => c === true) && !board.some((b) => b.partial)
-  return { board, coverage, issuesChecked, noneLabel, feedDown, fetchedAt, security, allRead, reading, stale: stale || security.stale, inventoryStale,
+  return { board, older, coverage, issuesChecked, sources, data: data.data, events, proposals: sitelists.data?.proposals,
+    lookups: HEALTH_LINE.map(([key, label]) => [label, shown(healthMetric(dnsHealth, key))]), noneLabel, feedDown, fetchedAt, security, allRead, reading, stale: stale || security.stale, inventoryStale,
     // Every read the service states and issues are worked out from.
     via: mergeVia([health.via, inc.via, sec.via, dnsHealth.via, dataVia(data.via, 'hosts', 'subnets')]),
     healthStale: !!health.error && !!health.data && !health.loading,
-    inventory: { via: data.via, hosts, subnets, totals, loading: data.loading, stale: inventoryStale,
+    inventory: { via: data.via, hosts, subnets, zones: sliceState(data.data, 'zones').rows, totals, readAtRef: data.readAtRef, loading: data.loading, stale: inventoryStale, older,
       hostsStatus: sliceState(data.data, 'hosts').status, subnetsStatus: sliceState(data.data, 'subnets').status },
   }
 }
@@ -271,7 +298,6 @@ const fmt = (v, d = 0) => (typeof v === 'number' ? v.toLocaleString(undefined, {
 // The share of DNS lookups that failed outright (SERVFAIL) over 24 hours,
 // from /api/csp/dns-health, or null when it was not read. At or above
 // DNS_FAILED_REVIEW percent the DNS tile says Review.
-const DNS_FAILED_REVIEW = 5
 function failedShare(feed) {
   const m = healthMetric(feed, 'servfail')
   return m.state === 'ok' ? m.value : null
@@ -289,12 +315,13 @@ function verdict(b, checked) {
   if (w === 'warn' || st === 'warn') return { word: SEV_WORD.warn, sev: 'warn' }
   // Subnets 90% full are worth a look even before an incident is raised, so
   // the tile never says Healthy beside a count of them.
-  if (b.name === 'IPAM' && b.n > 0) return { word: SEV_WORD.warn, sev: 'warn' }
+  if (b.name === 'IPAM' && (b.n > 0 || b.nearlyFull)) return { word: SEV_WORD.warn, sev: 'warn' }
   // Likewise DNS when a real share of lookups failed outright, whatever the
   // service check says (Codex review of GUI audit R3-A1: 100% failed still
   // read Healthy). "Name not found" is left out: it is normal.
   if (b.name === 'DNS' && b.failShare >= DNS_FAILED_REVIEW) return { word: SEV_WORD.warn, sev: 'warn' }
-  if (b.measure === 'unavailable') return { word: 'Unavailable', sev: 'none' }
+  // IPAM and Hosts have only the inventory to go by.
+  if (b.measure === 'Not checked' && !HAS_HEALTH.has(b.name)) return { word: 'Not checked', sev: 'none' }
   if (checked !== true || b.state?.failed) return { word: 'Not checked', sev: 'none' }
   if (HAS_HEALTH.has(b.name) && st !== 'ok') return { word: 'Not checked', sev: 'none' }
   if (b.partial) return { word: 'Partly checked', sev: 'none' }
@@ -376,18 +403,20 @@ function IssueList({ b, checked, none }) {
 // to the top (owner, 2026-11-09). The choice is kept in this browser only.
 const BOARD_KEY = 'bloxsmith.overview.boardHidden'
 
+/** True or false once somebody has chosen; null until then. */
 function readHidden() {
   try {
-    return localStorage.getItem(BOARD_KEY) === '1'
+    const saved = localStorage.getItem(BOARD_KEY)
+    return saved === null ? null : saved === '1'
   } catch {
-    return false
+    return null
   }
 }
 
 // "DNS 1 warning, 1 note · IPAM 1 critical", or "no open issues". It never
 // claims "no open issues" while a feed is still loading or failed to load,
 // the same rule the open board follows.
-function boardSummary(rows, checked) {
+function boardSummary(rows, checked, unchecked) {
   const parts = rows
     .map((b) => {
       const n = (sev) => openProblems(b).filter((r) => r.sev === sev).length
@@ -398,13 +427,15 @@ function boardSummary(rows, checked) {
     })
     .filter(Boolean)
   const states = rows.map((b) => checked[b.name])
-  const tail = states.some((c) => !c) ? 'some items not checked' : states.includes('loading') ? 'still checking' : null
+  const tail = states.some((c) => !c) || unchecked.length ? 'some items not checked' : states.includes('loading') ? 'still checking' : null
   if (!parts.length) return tail ? `none found yet, ${tail}` : 'no open issues'
   return tail ? `${parts.join(' · ')} · ${tail}` : parts.join(' · ')
 }
 
-function ServiceBoard({ board }) {
-  const [hidden, setHidden] = useState(readHidden)
+function ServiceBoard({ board, services }) {
+  const view = useView()
+  // Set when the page opens: switching view never changes a page already open.
+  const [hidden, setHidden] = useState(() => readHidden() ?? view === 'novice')
   const toggle = () => {
     const next = !hidden
     setHidden(next)
@@ -415,14 +446,9 @@ function ServiceBoard({ board }) {
     }
   }
   return (
-    <section className="ov-card" aria-labelledby="ov-board">
-      <div className="ov-card-head">
-        <h2 id="ov-board">Services</h2>
-        <span className="ov-head-right">
-          {hidden && <span className="ov-muted" data-board-summary="">{boardSummary(board.board, board.issuesChecked)}</span>}
-          <button type="button" onClick={toggle} aria-expanded={!hidden} aria-controls="ov-board-table" className="ov-btn">{hidden ? 'Show' : 'Hide'}</button>
-        </span>
-      </div>
+    <section className="br-fold" aria-labelledby="ov-board">
+      <h2 id="ov-board"><button type="button" onClick={toggle} aria-expanded={!hidden} aria-controls="ov-board-table">Service details<FoldMark /></button></h2>
+      {hidden && <p className="br-fold-line" data-board-summary="">{boardSummary(board.board, board.issuesChecked, uncheckedServices(services))}</p>}
       <div id="ov-board-table" hidden={hidden} role="region" aria-label="Service board" tabIndex={0} className="ov-board-box">
         <table role="table" className="ov-board" data-board="">
           <thead role="rowgroup" className="ov-board-head">
@@ -462,7 +488,7 @@ function appVersionLabel(info, installedVersion, checkError) {
 function Updated({ board }) {
   const { info, checkError, checkPending } = useUpdate()
   const { data: appStatus } = useApi('/api/vault/status', { poll: 30000, adoptIfFresherThan: 2000, live: true })
-  const label = board.feedDown ? 'Information is unavailable' : board.stale ? (board.inventoryStale && board.fetchedAt ? `Couldn't refresh · ${formatTime(board.fetchedAt)}` : "Couldn't refresh") : board.fetchedAt ? `Updated ${formatTime(board.fetchedAt)}` : 'Checking…'
+  const label = board.feedDown ? 'Information is unavailable' : board.older ? 'Showing an earlier copy' : board.stale ? (board.inventoryStale && board.fetchedAt ? `Couldn't refresh · ${formatTime(board.fetchedAt)}` : "Couldn't refresh") : board.fetchedAt ? `Updated ${formatTime(board.fetchedAt)}` : 'Checking…'
   const versionLabel = appVersionLabel(info, appStatus?.version, checkError || !navigator.onLine || checkPending)
   return (
     <Tip tip={board.coverage || null} className="ov-pill" data-coverage="" data-updated="">

@@ -37,13 +37,21 @@ test('the full band is coloured, healthy is not', async ({ page }) => {
   // The explanation is the tile's description, not part of its name.
   await expect(full).toHaveAccessibleDescription(/90% full or more/);
 
-  // In the table, Healthy is a plain word; Critical keeps its fill.
-  const rows = page.locator('[data-panel-id="network-exhaustion"] tbody tr');
-  const healthy = rows.filter({ hasText: '10.10.0.0' }).locator('span.rounded-full');
-  await expect(healthy).toHaveText('Healthy');
-  expect(await healthy.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe('rgba(0, 0, 0, 0)');
-  const crit = rows.filter({ hasText: '10.30.0.0' }).locator('span.rounded-full');
-  expect(await crit.evaluate((el) => getComputedStyle(el).backgroundColor)).not.toBe('rgba(0, 0, 0, 0)');
+  // In the list, a healthy bar is the quiet mark and a full one is the critical colour.
+  const rows = page.locator('[data-panel-id="network-exhaustion"] [data-ev-row]');
+  const bar = (addr: string) => rows.filter({ hasText: addr }).locator('.h-full').evaluate((el) => getComputedStyle(el).backgroundColor);
+  const token = (value: string) => page.evaluate((v) => {
+    const el = document.createElement('span'); el.style.backgroundColor = v; document.body.appendChild(el);
+    const c = getComputedStyle(el).backgroundColor; el.remove(); return c;
+  }, value);
+  expect(await bar('10.10.0.0')).toBe(await token('var(--color-status-success-quiet)'));
+  expect(await bar('10.30.0.0')).toBe(await token('var(--color-crit)'));
+  // The short row says the count; the status word is beside the open one.
+  await expect(rows.filter({ hasText: '10.30.0.0' })).toContainText('5 free');
+  const tag = page.locator('[data-panel-id="network-exhaustion"] .ev-tag');
+  await expect(tag).toHaveText('Nearly full');
+  await rows.filter({ hasText: '10.10.0.0' }).click();
+  await expect(tag).toHaveText('Room available');
 });
 
 test('a lease that never ends says never, and names lose their quote marks', async ({ page }) => {

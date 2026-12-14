@@ -1255,12 +1255,17 @@ const QUICK_JOB: Record<string, string> = {
   'Build a site': 'branch', 'Build a demo': 'demo',
 };
 
-/** Picks a quick job and opens Where, or opens one of the existing full forms. */
+/** Picks a quick job and opens its first question, or opens one of the existing full forms. */
 export async function openJob(page: Page, title: string) {
   const quick = QUICK_JOB[title];
   if (quick) {
     await page.evaluate((job) => { window.location.hash = `automate?job=${job}&step=1`; }, quick);
     const box = page.locator(`[data-wizard="job-${quick}"]:visible`);
+    const first = { ip: 'Choose a network', network: 'Choose an address block', branch: 'Choose an IP space' }[quick];
+    if (first) {
+      await box.getByRole('heading', { name: first, exact: true }).waitFor();
+      return page.locator(`[data-automate-job="${quick}"]:visible`);
+    }
     await box.getByRole('heading', { name: 'What do you want to do', exact: true }).waitFor();
     await box.getByRole('radio', { name: title, exact: true }).check();
     await box.getByRole('button', { name: 'Next', exact: true }).click();

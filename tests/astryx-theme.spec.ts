@@ -28,9 +28,13 @@ for (const hasTouch of [false, true]) {
         await expect(wrapper).toHaveCSS('font-size', body.fontSize);
         await expect(wrapper).toHaveCSS('line-height', body.lineHeight);
         await expect(wrapper.locator('main p').first()).toHaveCSS('line-height', body.lineHeight);
-        const heading = await wrapper.locator('main h2').first().evaluate(el => {
+        // A heading with no look of its own: Overview's own headings set a tighter line.
+        const heading = await wrapper.locator('main').evaluate(main => {
+          const el = main.appendChild(document.createElement('h2'));
           const style = getComputedStyle(el);
-          return parseFloat(style.lineHeight) / parseFloat(style.fontSize);
+          const leading = parseFloat(style.lineHeight) / parseFloat(style.fontSize);
+          el.remove();
+          return leading;
         });
         const bodyLeading = parseFloat(body.lineHeight) / parseFloat(body.fontSize);
         expect(Number.isFinite(bodyLeading)).toBe(true);

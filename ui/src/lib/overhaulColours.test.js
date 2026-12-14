@@ -25,35 +25,39 @@ test('the selected search row and its hover fill are emitted by Tailwind', async
   }
 })
 
-test('the briefing renders one primary action and keeps the other actions readable', () => {
-  // Exercise the production list markup with several problems, not a copy of it.
-  const fragment = read('../tabs/overview/Briefing.jsx').match(/<ol className="br-list">[\s\S]*?<\/ol>/)[0]
-  const { code, errors } = transformSync('briefing.jsx', `const render = () => (${fragment})`, {
-    jsx: { runtime: 'classic', pragma: 'element' },
-  })
+test('the picked problem renders one primary action and keeps the other actions readable', () => {
+  // Exercise the production markup, not a copy of it.
+  const source = read('../tabs/overview/Evidence.jsx').match(/export function ProblemActions[\s\S]*?\n}\n/)[0].replace('export ', '')
+  const { code, errors } = transformSync('evidence.jsx', source, { jsx: { runtime: 'classic', pragma: 'element' } })
   assert.deepEqual(errors, [])
-  const problems = [1, 2, 3].map(n => ({ key: String(n), title: `Problem ${n}`, action: 'Review', href: `#item-${n}`, sev: 'warn' }))
-  const tree = vm.runInNewContext(`${code}\nrender()`, {
-    problems, Mark: 'mark', Tip: 'tip', tipFor: () => '',
+  const draw = vm.runInNewContext(`${code}\nProblemActions`, {
+    encodeURIComponent,
     element: (type, props, ...children) => ({ type, props: { ...props, children } }),
   })
-  const links = tree.props.children[0].map(row => row.props.children.find(node => node.type === 'a'))
-  assert.equal(links.filter(link => link.props.className === 'br-btn').length, 1, 'only the first problem gets a filled primary action')
-  assert.equal(links.length, problems.length, 'every problem keeps its action')
   const css = postcss.parse(read('../tabs/overview/Briefing.css'))
-  for (const [i, link] of links.entries()) {
-    assert.equal(link.props.href, problems[i].href)
+  const styleOf = (wanted) => {
     const style = {}
     css.walkRules(rule => {
       if (rule.parent.type !== 'root') return // Desktop rules; phone links are covered in Playwright.
-      if (rule.selector.split(',').some(selector => selector.trim() === `.br a.${link.props.className}`)) {
-        rule.walkDecls(decl => { style[decl.prop] = decl.value })
-      }
-      if (i > 0 && rule.selector === `.br-list li + li a.${link.props.className}`) {
-        rule.walkDecls(decl => { style[decl.prop] = decl.value })
-      }
+      if (rule.selector.split(',').some(selector => selector.trim() === wanted)) rule.walkDecls(decl => { style[decl.prop] = decl.value })
     })
-    assert.equal(style.color, i === 0 ? 'var(--color-on-accent)' : 'var(--color-txt)')
-    assert.equal(style.background, i === 0 ? 'var(--color-accent)' : 'var(--color-accent-muted)')
+    return style
   }
+  const problem = { key: 'a', title: 'Problem', action: 'Review', href: '#item', ask: 'Why?' }
+  for (const r of [problem, { ...problem, ask: '', network: { id: 'n' } }]) {
+    const links = draw({ r }).props.children.filter(Boolean)
+    assert.ok(links.every(link => link.type === 'a'))
+    assert.equal(links.length, 2, 'the problem keeps its own action and its second link')
+    assert.deepEqual(links.map(link => link.props.className === 'br-btn'), [true, false], 'only the first is filled')
+    assert.equal(links[0].props.href, r.href)
+  }
+  const filled = styleOf('.br a.br-btn')
+  assert.equal(filled.color, 'var(--color-on-accent)')
+  assert.equal(filled.background, 'var(--color-accent)')
+  const quiet = styleOf('.br .item-actions a:not(.br-btn)')
+  assert.equal(quiet.color, 'var(--color-link)')
+  assert.equal(quiet['text-decoration'], 'underline')
+  const morning = styleOf('.br a.br-morning')
+  assert.equal(morning.color, 'var(--color-txt)')
+  assert.equal(morning.background, 'var(--color-card)')
 })

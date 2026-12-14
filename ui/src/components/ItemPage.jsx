@@ -69,7 +69,7 @@ function details(kind, r) {
 
 // The same list the right-click menu offers (lib/itemActions.js), less Open:
 // this is the page Open goes to. `children` is a link shown after the first.
-function Actions({ kind, q, id, space, children }) {
+export function Actions({ kind, q, id, space, children }) {
   const [copied, setCopied] = useState('')
   const actions = itemActions({ kind, q, id, space }).filter((a) => a.key !== 'open')
   if (!actions.length) return null
@@ -103,7 +103,7 @@ function Actions({ kind, q, id, space, children }) {
   )
 }
 
-function DetailList({ rows }) {
+export function DetailList({ rows }) {
   return (
     <dl data-item-details className="item-facts text-copy">
       {rows.map(([k, v]) => (
@@ -118,7 +118,7 @@ function DetailList({ rows }) {
 
 // How many addresses one network has left, and the picture of it. With no
 // counts to draw from it says so, and shows neither a picture nor a zero.
-function AddressesLeft({ name, use }) {
+export function AddressesLeft({ name, use }) {
   if (!use.known) {
     return (
       <p data-addresses="unknown" className="item-unknown">

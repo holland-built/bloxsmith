@@ -41,7 +41,10 @@ test('subnets 90% full with no incident yet are on the list and the IPAM row, ma
   await expect(today(page, 'IPAM')).toHaveClass(/\bwarn\b/, { timeout: 20_000 });
   await expect(key(page, 'subnets')).toContainText(/1\s*of 3/);
   await expect(key(page, 'subnets').locator('.br-mark')).toHaveClass(/\bwarn\b/);
-  await expect(page.locator('[data-problem="subnet-full"]')).toContainText('1 subnet is 90% full or more');
+  // The one full subnet has a line of its own, so the line that would count it is not repeated.
+  await expect(page.locator('[data-problem="network:ipam/subnet/baseline-3"]')).toContainText('10.30.0.0/24');
+  await expect(page.locator('[data-problem="network:ipam/subnet/baseline-3"]')).toContainText('98%');
+  await expect(page.locator('[data-problem^="network:"], [data-problem="subnet-full"]')).toHaveCount(1);
   await expect(row(page, 'IPAM')).toContainText('1 subnet is 90% full or more');
   await expect(row(page, 'IPAM')).not.toContainText('No open issues');
 });

@@ -21,6 +21,85 @@
       - button "Leases 2"
       - text: Leases on record from DHCP, in every state.
   - button "Arrange panels"
+  - button "About Which Subnets Run Out First?": ⓘ
+  - button "Options for Which Subnets Run Out First?": ⋯
+  - region "Address use":
+    - heading "Address use" [level=2]
+    - text: 3 of 3
+    - paragraph:
+      - checkbox "Show unused networks"
+      - text: Show unused networks
+      - checkbox "Tiny networks (8 addresses or fewer)"
+      - text: Tiny networks (8 addresses or fewer)
+    - searchbox "Find a network"
+    - combobox "Sort by":
+      - 'option "Network use: fullest first" [selected]'
+      - 'option "Network use: emptiest first"'
+      - 'option "Status: most urgent first"'
+      - 'option "Status: least urgent first"'
+      - 'option "Network: lowest first"'
+      - 'option "Network: highest first"'
+      - 'option "Name: A to Z"'
+      - 'option "Name: Z to A"'
+      - 'option "Site: A to Z"'
+      - 'option "Site: Z to A"'
+      - 'option "Used addresses: most first"'
+      - 'option "Used addresses: fewest first"'
+      - 'option "Free addresses: fewest first"'
+      - 'option "Free addresses: most first"'
+    - combobox "All sites":
+      - option "All sites" [selected]
+      - option "baseline-site"
+      - option "other-site"
+    - list:
+      - listitem:
+        - button /\d+\.\d+\.0\.0\/\d+ baseline-net-c · other-site \d+% \d+ used 5 free/:
+          - text: ""
+          - strong: 5 free
+      - listitem:
+        - button /\d+\.\d+\.0\.0\/\d+ baseline-net-b · baseline-site \d+% \d+ used \d+ free/:
+          - text: ""
+          - strong: /\d+ free/
+      - listitem:
+        - button /\d+\.\d+\.0\.0\/\d+ baseline-net-a · baseline-site \d+% \d+ used \d+ free/:
+          - text: ""
+          - strong: /\d+ free/
+    - status: 3 of 3, sorted by Network use, fullest first.
+  - region /\d+\.\d+\.0\.0\/\d+ details/:
+    - button "Back to the list"
+    - heading /\d+\.\d+\.0\.0\/\d+/ [level=2]
+    - paragraph: baseline-net-c · other-site
+    - text: Nearly full
+    - paragraph:
+      - strong: "5"
+      - text: addresses left
+    - img /Addresses in \d+\.\d+\.0\.0\/\d+ chart/
+    - text: /\d+ of \d+ used 5 free/
+    - term: Network use
+    - definition: /\d+% full/
+    - term: Name
+    - definition: baseline-net-c
+    - term: Site
+    - definition:
+      - link "other-site":
+        - /url: "#dossier?kind=site&q=other-site"
+    - term: IP space
+    - definition:
+      - button "Show"
+    - term: Last checked
+    - definition: /Today, \d+:\d+ PM/
+    - link "Reserve an IP":
+      - /url: "#automate?job=ip&subnet=ipam%2Fsubnet%2Fbaseline-3&network=10.30.0.0%2F24"
+    - link "Open network":
+      - /url: "#dossier?kind=network&q=10.30.0.0%2F24&id=ipam%2Fsubnet%2Fbaseline-3"
+    - link "Reserve an IP for one device":
+      - /url: "#automate?job=ip&subnet=ipam%2Fsubnet%2Fbaseline-3&network=10.30.0.0%2F24&reserve=1"
+    - link "Add a DHCP range":
+      - /url: "#automate?job=edit&type=dhcp_range&subnet=ipam%2Fsubnet%2Fbaseline-3&network=10.30.0.0%2F24"
+    - link "Edit":
+      - /url: "#automate?job=edit&type=subnet&id=ipam%2Fsubnet%2Fbaseline-3&q=10.30.0.0"
+    - button "Copy"
+    - status
   - heading "Utilization Distribution" [level=2]
   - text: 3 loaded of 3 total
   - 'button "About: Utilization Distribution"': "About: ⓘ"
@@ -59,68 +138,6 @@
     - option "Choose…" [selected]
     - option "Plan"
   - text: Pick the IP space that holds your plan.
-  - heading "Which Subnets Run Out First?" [level=2]
-  - text: tiny networks (8 addresses or fewer) left out
-  - checkbox "Show unused networks"
-  - text: Show unused networks
-  - checkbox "Tiny networks"
-  - text: Tiny networks
-  - textbox "Filter networks":
-    - /placeholder: Filter…
-  - combobox "Filter by site":
-    - option "All sites" [selected]
-    - option "baseline-site"
-    - option "other-site"
-  - 'button "About: Which Subnets Run Out First?"': "About: ⓘ"
-  - 'button "Options: Which Subnets Run Out First?"'
-  - table:
-    - rowgroup:
-      - row "Network Site Utilization Status Used Free":
-        - columnheader "Network":
-          - button "Network"
-        - columnheader "Site":
-          - button "Site"
-        - columnheader "Utilization":
-          - button "Utilization"
-        - columnheader "Status"
-        - columnheader "Used":
-          - button "Used"
-        - columnheader "Free":
-          - button "Free"
-    - rowgroup:
-      - row /\d+\.\d+\.0\.0\/\d+ \(\d+ addresses\) other-site \d+% Needs action \d+ 5 free/:
-        - cell /\d+\.\d+\.0\.0\/\d+ \(\d+ addresses\)/:
-          - link /\d+\.\d+\.0\.0\/\d+ \(\d+ addresses\)/:
-            - /url: "#dossier?kind=network&q=10.30.0.0%2F24&id=ipam%2Fsubnet%2Fbaseline-3"
-        - cell "other-site":
-          - link "other-site":
-            - /url: "#dossier?kind=site&q=other-site"
-        - cell /\d+%/
-        - cell "Needs action"
-        - cell /\d+/
-        - cell "5 free"
-      - row /\d+\.\d+\.0\.0\/\d+ \(\d+ addresses\) baseline-site \d+% Review \d+ \d+ free/:
-        - cell /\d+\.\d+\.0\.0\/\d+ \(\d+ addresses\)/:
-          - link /\d+\.\d+\.0\.0\/\d+ \(\d+ addresses\)/:
-            - /url: "#dossier?kind=network&q=10.20.0.0%2F24&id=ipam%2Fsubnet%2Fbaseline-2"
-        - cell "baseline-site":
-          - link "baseline-site":
-            - /url: "#dossier?kind=site&q=baseline-site"
-        - cell /\d+%/
-        - cell "Review"
-        - cell /\d+/
-        - cell /\d+ free/
-      - row /\d+\.\d+\.0\.0\/\d+ \(\d+ addresses\) baseline-site \d+% Healthy \d+ \d+ free/:
-        - cell /\d+\.\d+\.0\.0\/\d+ \(\d+ addresses\)/:
-          - link /\d+\.\d+\.0\.0\/\d+ \(\d+ addresses\)/:
-            - /url: "#dossier?kind=network&q=10.10.0.0%2F24&id=ipam%2Fsubnet%2Fbaseline-1"
-        - cell "baseline-site":
-          - link "baseline-site":
-            - /url: "#dossier?kind=site&q=baseline-site"
-        - cell /\d+%/
-        - cell "Healthy"
-        - cell /\d+/
-        - cell /\d+ free/
   - heading "DHCP Leases" [level=2]
   - text: 2 of 2
   - textbox "Search address, hostname, MAC":

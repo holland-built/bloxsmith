@@ -46,10 +46,13 @@ for (const [width, height] of [[1440, 900], [390, 844]]) {
       // 41.25px since 2026-12-13: the page titles grew to 33px (look step 6b).
       expect(railBox!.height).toBeLessThanOrEqual(42);
     } else {
-      // A phone may wrap Updated under the name, in the same order.
-      expect(date!.x).toBeGreaterThan(h1!.x);
-      expect(upd!.y).toBeGreaterThanOrEqual(h1!.y);
-      expect(railBox!.height).toBeLessThanOrEqual(64);
+      // On a phone Morning review shares the name's line (new look, step 15a);
+      // the date and Updated follow under it, in the same order.
+      const morning = await rail.getByRole('link', { name: 'Morning review' }).boundingBox();
+      expect(Math.abs(morning!.y + morning!.height / 2 - (h1!.y + h1!.height / 2))).toBeLessThanOrEqual(8);
+      expect(date!.y).toBeGreaterThanOrEqual(h1!.y + h1!.height);
+      expect(upd!.y).toBeGreaterThanOrEqual(date!.y + date!.height);
+      expect(railBox!.height).toBeLessThanOrEqual(96);
     }
 
     await expect(page.getByRole('link', { name: /^Start with/ })).toHaveCount(0);

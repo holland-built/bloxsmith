@@ -7,10 +7,9 @@ import TextInput from '../components/ax/TextInput.jsx'
 // Nothing old is ever left on screen: the space and a refresh count are in the
 // url, so useApi drops the last answer as soon as either changes, and a failed
 // request shows as incomplete even when an earlier one worked.
-import { useId, useState } from 'react'
+import { useId } from 'react'
 import { Card, Empty, FeedUnavailable, FIELD_CLS, FOCUS_RING, Skeleton } from '../components/ui.jsx'
 import { DataTable } from '../components/DataTable.jsx'
-import { SLOW_COLD_TIMEOUT_MS, useApi } from '../lib/api.js'
 import { setHashParams } from '../lib/hash.js'
 import { DASH } from '../lib/measured.js'
 import { MACHINE_TEXT } from '../lib/machineText.js'
@@ -51,10 +50,12 @@ const COLUMNS = [
   { key: 'check', label: 'Check', render: (v) => (v ? <span className="text-warn whitespace-nowrap" title="This planned range was found in more than one place, so the plan cannot say which one it meant.">{v}</span> : DASH) },
 ]
 
-function Report({ report }) {
-  const [filter, setFilter] = useState('all')
-  const [q, setQ] = useState('')
-  const [page, setPage] = useState(0)
+// `filtering` is the page's, so switching between Novice and Advanced keeps the
+// filter, the search and the page. Each space starts with none.
+function Report({ space, report, filtering }) {
+  const [kept, setKept] = filtering
+  const { filter, q, page } = kept.space === space ? kept : { filter: 'all', q: '', page: 0 }
+  const change = (next) => setKept({ space, filter, q, page, ...next })
   const d = report.data
   if (report.loading) return <Skeleton h={220} />
   if (report.error || d?.status !== 'ok') {
@@ -84,7 +85,7 @@ function Report({ report }) {
                   key={f.id}
                   type="button"
                   aria-pressed={filter === f.id}
-                  onClick={() => { setFilter(f.id); setPage(0) }}
+                  onClick={() => change({ filter: f.id, page: 0 })}
                   className={`px-3 py-1 rounded-control border cursor-pointer text-copy ${filter === f.id ? 'border-accent bg-accent/15' : 'border-transparent hover:bg-fill-row-hover'} ${FOCUS_RING}`}
                 >
                   <b className={`text-figure tabular-nums ${f.warn && n ? 'text-warn' : ''}`}>{n.toLocaleString()}</b> {f.word}
@@ -97,15 +98,15 @@ function Report({ report }) {
             aria-label="Search subnets"
             placeholder="Address, name, account or VPC"
             value={q}
-            onChange={(e) => { setQ(e.target.value); setPage(0) }}
+            onChange={(e) => change({ q: e.target.value, page: 0 })}
             className={`${FIELD_CLS} w-[260px] max-w-full mb-2`}
           />
           <DataTable rows={pageRows} columns={COLUMNS} rowKey={(r) => r.id} rowCap={PAGE} maxHeight={420} emptyText="No subnets match" />
           {pages > 1 && (
             <div className="mt-2 flex items-center justify-end gap-3 text-note">
-              <button type="button" className="text-link disabled:opacity-40 disabled:cursor-not-allowed" disabled={at === 0} onClick={() => setPage(at - 1)}>Previous</button>
+              <button type="button" className="text-link disabled:opacity-40 disabled:cursor-not-allowed" disabled={at === 0} onClick={() => change({ page: at - 1 })}>Previous</button>
               <span className="text-muted">Page {at + 1} of {pages} · {shown.length.toLocaleString()} subnets</span>
-              <button type="button" className="text-link disabled:opacity-40 disabled:cursor-not-allowed" disabled={at === pages - 1} onClick={() => setPage(at + 1)}>Next</button>
+              <button type="button" className="text-link disabled:opacity-40 disabled:cursor-not-allowed" disabled={at === pages - 1} onClick={() => change({ page: at + 1 })}>Next</button>
             </div>
           )}
         </>
@@ -115,12 +116,11 @@ function Report({ report }) {
   )
 }
 
-export default function CloudPlan({ panelId, hp }) {
+// The two reads come from the page (lib/cloudPlanReads.js), each its own prop,
+// so the line under the panel can say where it came from (CardGrid looks for them).
+export default function CloudPlan({ panelId, hp, spaces, report, onRefresh, filtering }) {
   const id = useId()
   const space = hp.plan || ''
-  const [round, setRound] = useState(0)
-  const spaces = useApi('/api/ipam/cloud-plan/spaces', { coldMs: SLOW_COLD_TIMEOUT_MS })
-  const report = useApi(space ? `/api/ipam/cloud-plan?space=${encodeURIComponent(space)}&round=${round}` : null, { coldMs: SLOW_COLD_TIMEOUT_MS })
   const list = spaces.data?.spaces ?? NO_ROWS
   const spacesFailed = !spaces.loading && (spaces.error || spaces.data?.status !== 'ok')
 
@@ -143,9 +143,9 @@ export default function CloudPlan({ panelId, hp }) {
               {space && !list.some((s) => s.id === space) && <option value={space}>{space}</option>}
               {list.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
             </Select>
-            {space && <Button onClick={() => setRound((n) => n + 1)} className="ax-button-field" label="Refresh" />}
+            {space && <Button onClick={onRefresh} className="ax-button-field" label="Refresh" />}
           </div>
-          {space ? <Report key={space} report={report} /> : <Empty>Pick the IP space that holds your plan.</Empty>}
+          {space ? <Report key={space} space={space} report={report} filtering={filtering} /> : <Empty>Pick the IP space that holds your plan.</Empty>}
         </>
       )}
     </Card>

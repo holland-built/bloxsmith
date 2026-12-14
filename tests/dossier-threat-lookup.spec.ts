@@ -1,5 +1,6 @@
 import { test, expect } from './fixtures';
 import { installBaselineWorld } from './page-fixtures';
+import { confirmSite, siteReview, stubBlockCheck } from './block-helpers';
 
 // What the AI page's Threat lookup panel did, on the header search result:
 // entity matches, Block and Unblock, with every guard it had.
@@ -15,19 +16,23 @@ const DOSSIER = {
 test.beforeEach(async ({ page }) => {
   await installBaselineWorld(page);
   await page.route('**/api/vault/write-target*', (r) => r.fulfill(json({ known: true, tenant: 't/-', label: 'T', writable: true })));
+  await stubBlockCheck(page);
   await page.route('**/api/threat-lookup*', (r) => r.fulfill(json({ entities: [{ name: 'match.example', threat_level: 'high' }], availability: 'ok' })));
 });
 
 test('a domain searched from the header shows its match and Block and Unblock, with one dossier request', async ({ page }) => {
   let dossiers = 0;
   let lookups = 0;
+  let listed = false;
   const writes: string[] = [];
   await page.route('**/api/dossier*', (r) => { dossiers += 1; return r.fulfill(json(DOSSIER)); });
   page.on('request', (r) => { if (r.url().includes('/api/threat-lookup')) lookups += 1; });
   await page.route('**/api/*block-domain', (r) => {
     writes.push(`${new URL(r.request().url()).pathname} ${r.request().postDataJSON().domain}`);
-    return r.fulfill(json({ ok: true }));
+    listed = r.request().url().includes('/api/block');
+    return r.fulfill(json({ ok: true, outcome: 'verified' }));
   });
+  await stubBlockCheck(page, () => ({ listed }));
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/#overview');
   const box = page.locator('header [data-onebox]');
@@ -37,19 +42,19 @@ test('a domain searched from the header shows its match and Block and Unblock, w
   const lookup = page.locator('[data-threat-lookup]');
   await expect(lookup.getByText('match.example')).toBeVisible();
   await expect(page.locator('[data-dossier-panel]').getByText('MALICIOUS', { exact: true })).toBeVisible();
-  await lookup.getByRole('button', { name: 'Block domain' }).click();
-  const preview = lookup.getByRole('group', { name: 'Check domain change' });
-  await expect(preview).toContainText(Q);
-  await expect(preview).toContainText('DNS requests covered by that list will be blocked.');
-  await expect(preview).toContainText('Nothing changes until you press Apply.');
+  const website = page.locator('[data-website-check]');
+  await website.getByRole('button', { name: 'Block this website' }).click();
+  const preview = siteReview(page);
+  await expect(preview).toContainText(`This adds ${Q} to the list Blocked websites. Nothing has changed yet.`);
+  await expect(preview).toContainText('Each policy’s own rule for this list decides what happens to the website.');
   expect(writes).toEqual([]);
-  await preview.getByRole('button', { name: 'Apply', exact: true }).click();
-  await expect(lookup.getByText('blocked ✓')).toBeVisible();
-  await lookup.getByRole('button', { name: 'Unblock' }).click();
-  await expect(preview).toContainText(`Unblock ${Q}.`);
+  await confirmSite(page);
+  await expect(preview).toContainText(`${Q} is on Blocked websites now.`);
+  await preview.getByRole('button', { name: 'Unblock this website' }).click();
+  await expect(preview).toContainText(`This takes ${Q} off the list Blocked websites.`);
   expect(writes).toEqual([`/api/block-domain ${Q}`]);
-  await preview.getByRole('button', { name: 'Apply', exact: true }).click();
-  await expect(lookup.getByRole('button', { name: 'Block domain' })).toBeVisible();
+  await confirmSite(page, 'unblock');
+  await expect(preview.getByRole('button', { name: 'Block this website' })).toBeVisible();
   expect(writes).toEqual([`/api/block-domain ${Q}`, `/api/unblock-domain ${Q}`]);
   expect(dossiers).toBe(1);
   expect(lookups).toBe(1);
@@ -80,45 +85,45 @@ test('Look up again asks for both parts again', async ({ page }) => {
   await expect.poll(() => [dossiers, lookups]).toEqual([2, 2]);
 });
 
-test('on a read-only account Block is off and says why, and nothing is sent', async ({ page }) => {
+test('on a read-only account the check says changes are off and why, and nothing is sent', async ({ page }) => {
   await page.route('**/api/vault/write-target*', (r) => r.fulfill(json({ known: true, tenant: 't/-', label: 'T', writable: false })));
   let writes = 0;
   await page.route('**/api/block-domain', (r) => { writes += 1; return r.fulfill(json({ ok: true })); });
   await page.goto(`/#dossier?q=${Q}`);
-  const lookup = page.locator('[data-threat-lookup]');
-  // Exact: the Astryx button's tooltip holds the same words, capitalised, hidden.
-  await expect(lookup.getByText('off: this account is read-only', { exact: true })).toBeVisible();
-  await expect(lookup.getByRole('button', { name: 'Block domain' })).toBeDisabled();
-  await lookup.getByRole('button', { name: 'Block domain' }).click({ force: true });
+  await page.getByRole('button', { name: 'Block this website' }).click();
+  const off = siteReview(page).getByRole('button', { name: 'Preview only, changes are off' });
+  await expect(off).toBeDisabled();
+  await expect(siteReview(page)).toContainText('Look only. To continue, allow changes for T and preview again.');
+  await expect(siteReview(page).getByRole('button', { name: 'Add it to the list' })).toHaveCount(0);
+  await off.click({ force: true });
   expect(writes).toBe(0);
 });
 
 test('Block without the dashboard token says to set it', async ({ page }) => {
   await page.route('**/api/block-domain', (r) => r.fulfill(json({ ok: false, error: 'unauthorized' }, 401)));
   await page.goto(`/#dossier?q=${Q}`);
-  const lookup = page.locator('[data-threat-lookup]');
-  await lookup.getByRole('button', { name: 'Block domain' }).click();
-  await lookup.getByRole('button', { name: 'Apply', exact: true }).click();
-  await expect(lookup.getByText('A dashboard token is required. Open Settings at the top right, then Security, and enter the dashboard token.')).toBeVisible();
+  await page.getByRole('button', { name: 'Block this website' }).click();
+  await confirmSite(page);
+  await expect(siteReview(page).getByText('A dashboard token is required. Open Settings at the top right, then Security, and enter the dashboard token.')).toBeVisible();
 });
 
 test('a name with no dot has matches but no Block', async ({ page }) => {
   await page.goto('/#dossier?q=printer02');
   const lookup = page.locator('[data-threat-lookup]');
   await expect(lookup.getByText('match.example')).toBeVisible();
-  await expect(lookup.getByRole('button', { name: 'Block domain' })).toHaveCount(0);
+  await expect(page.locator('[data-website-check]')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /^Block/ })).toHaveCount(0);
 });
 
 test('blocked for one domain does not carry to the next search', async ({ page }) => {
-  await page.route('**/api/block-domain', (r) => r.fulfill(json({ ok: true })));
+  await page.route('**/api/block-domain', (r) => r.fulfill(json({ ok: true, outcome: 'verified' })));
   await page.goto(`/#dossier?q=${Q}`);
-  const lookup = page.locator('[data-threat-lookup]');
-  await lookup.getByRole('button', { name: 'Block domain' }).click();
-  await lookup.getByRole('button', { name: 'Apply', exact: true }).click();
-  await expect(lookup.getByRole('button', { name: 'Unblock' })).toBeVisible();
+  await page.getByRole('button', { name: 'Block this website' }).click();
+  await confirmSite(page);
+  await expect(page.getByRole('button', { name: 'Unblock this website' })).toBeVisible();
   await page.goto('/#dossier?q=other.example.com');
-  await expect(lookup.getByRole('button', { name: 'Block domain' })).toBeVisible();
-  await expect(lookup.getByRole('button', { name: 'Unblock' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Block this website', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Unblock' })).toHaveCount(0);
 });
 
 test('cancelling a domain preview or searching another domain sends nothing', async ({ page }) => {
@@ -128,15 +133,19 @@ test('cancelling a domain preview or searching another domain sends nothing', as
     return r.fulfill(json({ ok: true }));
   });
   await page.goto(`/#dossier?q=${Q}`);
-  const lookup = page.locator('[data-threat-lookup]');
-  await lookup.getByRole('button', { name: 'Block domain' }).click();
-  await lookup.getByRole('group', { name: 'Check domain change' }).getByRole('button', { name: 'Cancel' }).click();
-  await expect(lookup.getByRole('button', { name: 'Apply', exact: true })).toHaveCount(0);
+  const start = page.getByRole('button', { name: 'Block this website', exact: true });
+  const add = page.getByRole('button', { name: 'Add it to the list' });
+  await start.click();
+  await expect(add).toBeEnabled();
+  await siteReview(page).getByRole('button', { name: 'Cancel' }).click();
+  await expect(add).toHaveCount(0);
   expect(writes).toEqual([]);
-  await lookup.getByRole('button', { name: 'Block domain' }).click();
+  await start.click();
+  await expect(add).toBeEnabled();
   await page.goto('/#dossier?q=other.example.com');
-  await expect(lookup.getByRole('button', { name: 'Block domain' })).toBeVisible();
-  await expect(lookup.getByRole('button', { name: 'Apply', exact: true })).toHaveCount(0);
+  await expect(page.locator('[data-website-check]').getByRole('heading', { name: 'other.example.com' })).toBeVisible();
+  await expect(start).toBeVisible();
+  await expect(add).toHaveCount(0);
   expect(writes).toEqual([]);
 });
 

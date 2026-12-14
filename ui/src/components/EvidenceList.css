@@ -33,7 +33,7 @@
 .ev-more { display: block; width: 100%; min-height: 48px; padding: 12px 18px; border-top: 1px solid var(--color-card-border); color: var(--color-link); font-weight: 600; text-align: left; background: transparent; cursor: pointer; }
 .ev-load { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 12px 18px; border-top: 1px solid var(--color-card-border); color: var(--color-muted); font-size: var(--text-hint); }
 .ev-warn { color: var(--pill-warn-fg); }
-.ev-detail { position: sticky; top: 72px; min-width: 0; padding: 24px 28px; }
+.ev-detail { position: sticky; top: calc(var(--header-height, var(--frame-top)) + 16px); min-width: 0; padding: 24px 28px; }
 .ev-detail-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
 .ev-detail-head > div { min-width: 0; }
 .ev-tag { flex: none; padding: 4px 8px; border-radius: 5px; font-size: var(--text-hint); font-weight: 600; white-space: nowrap; background: var(--pill-neutral-bg); color: var(--pill-neutral-fg); }
@@ -68,7 +68,11 @@
   .ev[data-open] .ev-detail { display: block; }
   .ev[data-open] .ev-list { display: none; }
 }
-@media (pointer: coarse) { .ev-back { min-height: 44px; } }
+@media (pointer: coarse) {
+  .ev-back { min-height: 44px; }
+  /* min-height does nothing on a link in the line. */
+  .ev-detail dd a { display: inline-flex; align-items: center; }
+}
 @media (forced-colors: active) { .ev-row[aria-current] { outline: 2px solid Highlight; outline-offset: -2px; } }
 
 /* ---------- one item's own page (ItemPage.jsx), in the same box ---------- */

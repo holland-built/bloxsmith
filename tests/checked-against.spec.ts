@@ -1,5 +1,5 @@
 import { pickOption } from './pick-option';
-import { newEditorItem, checkWizard, nextStep, startJob, wizard } from './wizard-helpers';
+import { checkWizard, newEditorItem, nextStep, pickNetwork, startJob, wizard } from './wizard-helpers';
 import { test, expect } from './fixtures';
 import { installBaselineWorld, openTask } from './page-fixtures';
 
@@ -64,9 +64,7 @@ test('Automate: Reserve an IP preview says what it checked and what it skipped',
   await page.route('**/api/selfservice/allocate', (route) =>
     json(route, { ok: true, dry_run: true, addresses: [{ address: '10.16.8.201' }], checked: CHECKED, skipped: [SKIP] }));
   const job = await startJob(page, 'ip');
-  await pickOption(job.getByRole('combobox', { name: 'IP space' }), 'ipam/ip_space/a');
-  await pickOption(job.getByRole('combobox', { name: 'Network' }), 'ipam/subnet/s2');
-  await nextStep(job, 3, 'Details');
+  await pickNetwork(job, 'ipam/ip_space/a', 'ipam/subnet/s2');
   await nextStep(job, 4, 'Check what will be made');
   await expectChecked(job.locator('[data-write-preview]'));
 });

@@ -58,7 +58,8 @@ async function world(page: Page) {
 }
 
 const line = (page: Page, panel: string) => page.locator(`[data-panel-id="${panel}"] [data-landing-filter]`);
-const rowsOf = (page: Page, panel: string) => page.locator(`[data-panel-id="${panel}"] tbody tr`);
+// Networks is the shared list (EvidenceList); the others are tables.
+const rowsOf = (page: Page, panel: string) => page.locator(`[data-panel-id="${panel}"] ${panel === 'network-exhaustion' ? '[data-ev-row]' : 'tbody tr'}`);
 
 // In view, not under the sticky header, and holding keyboard focus.
 async function expectLanded(page: Page, panel: string) {
@@ -78,7 +79,7 @@ async function expectLanded(page: Page, panel: string) {
 }
 
 const CASES = [
-  { name: 'subnets', hash: '#network?minUtil=70&links=1', panel: 'network-exhaustion', text: 'Showing 3 subnets 70% full or more, fullest first.', rows: ['10.3.0.0', '10.2.0.0', '10.1.0.0'], cleared: /#network$/ },
+  { name: 'subnets', hash: '#network?minUtil=70&links=1', panel: 'network-exhaustion', text: '3 subnets are 70% full or more.', rows: ['10.3.0.0', '10.2.0.0', '10.1.0.0'], cleared: /#network$/ },
   { name: 'security', hash: '#security?severity=high', panel: 'security-triage-inbox', text: 'Showing 3 critical or high events, critical first.', rows: ['old-crit.example', 'new-high.example', 'old-high.example'], cleared: /#security$/ },
   { name: 'timing kind', hash: '#dns?issues=TTL%20Too%20Low', panel: 'dns-zones', text: /Showing 1 zone with this problem/, rows: ['low.example.'], cleared: /#dns$/ },
   { name: 'all timing', hash: '#dns?issues=1', panel: 'dns-zones', text: 'Showing 2 zones with DNS timing problems.', rows: ['low.example.', 'neg.example.'], cleared: /#dns$/ },
@@ -219,7 +220,7 @@ for (const c of [
     await world(page);
     await page.route('**/api/data*', (r) => json(r, { ...structuredClone(dataPayload()), subnets: [SUBNETS[0], SUBNETS[3]], _totals: { ...dataPayload()._totals, ...c.totals } }));
     await page.goto('/#network?minUtil=70&links=1');
-    await expect(line(page, 'network-exhaustion')).toContainText('Showing 1 subnet 70% full or more, fullest first. Not every subnet could be read, so there may be more.', { timeout: 20_000 });
+    await expect(line(page, 'network-exhaustion')).toContainText('1 subnet is 70% full or more. Not every subnet could be read, so there may be more.', { timeout: 20_000 });
   });
 }
 
@@ -231,6 +232,6 @@ for (const bad of ['abc', '150', '-5', '%20']) {
     await expect(rowsOf(page, 'network-exhaustion')).toHaveCount(SUBNETS.length);
     await expect(line(page, 'network-exhaustion')).toHaveCount(0);
     await expect(card).not.toContainText('NaN');
-    await expect(card.getByRole('button', { name: 'Clear filter' })).toHaveCount(0);
+    await expect(card.getByRole('button', { name: 'Show all' })).toHaveCount(0);
   });
 }

@@ -5,6 +5,14 @@
   - textbox "Search everything": baseline.example
   - text: Recognised as Hostname
   - button "Copy"
+  - region "Website baseline.example":
+    - text: Website
+    - heading "baseline.example" [level=2]
+    - paragraph: Baseline Tenant
+    - button "Block this website":
+      - text: Block this website
+      - status
+    - paragraph: You see the list and the policies that use it first. Nothing changes until you confirm.
   - paragraph: "baseline.example is in use: a DNS record, an asset mention it. No threat intel flags it."
   - heading "Where this came from" [level=2]
   - img "Loaded"
@@ -34,7 +42,6 @@
   - heading "Threat record matches" [level=2]
   - button "Look up again"
   - text: No matches
-  - button "Block domain"
   - heading "Threat intel — full detail" [level=2]
   - heading "External intel (Dossier)" [level=3]
   - text: CLEAN threat 0 host

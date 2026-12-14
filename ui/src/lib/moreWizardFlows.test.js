@@ -8,7 +8,8 @@ import { wizardStep } from './wizardState.js'
 import * as wizardState from './wizardState.js'
 import { focusPageHeading } from './focusTrap.js'
 import { editorLines, changesLabel, tickedCount } from './writeLines.js'
-import { compareTop, neverAdd, parseCsv, parsePasted } from './siteList.js'
+import { accountStop, serverCost, sure } from './realAccount.js'
+import { compareTop, neverAdd, parseCsv, parsePasted, partialRun } from './siteList.js'
 import * as siteList from './siteList.js'
 import { JOB_TITLES } from './automateJobs.js'
 const read = (file) => readFileSync(new URL(file, import.meta.url), 'utf8')
@@ -73,7 +74,7 @@ const settle = async (page) => { await new Promise(resolve => setImmediate(resol
 
 test('failed policies keep both the wizard and daily proposals waiting for policies', () => {
   const page = mount('../tabs/SiteLists.jsx', 'SiteLists', {
-    ...base, compareTop, neverAdd, parseCsv, parsePasted, changesLabel, tickedCount,
+    ...base, compareTop, neverAdd, parseCsv, parsePasted, partialRun, readDraft: wizardState.readDraft, saveDraft: wizardState.saveDraft, changesLabel, tickedCount,
     useReadOnly: () => ({ readOnly: false }), useWriteFlow: () => ({ status: 'idle' }),
     useApi: path => path.endsWith('targets') ? { error: { message: 'offline' } } : { data: { sites: [] } },
     PageTitle: 'h1', AboutPage: 'about', ReadOnlyNote: 'readonly', FilterSelect: 'picker', FetchError: 'error', MadeRecent: 'recent',
@@ -224,7 +225,7 @@ test('sites require every step before Preview, keep threat choices stale, and re
   const flow = { status: 'idle', stale: false, reset() { this.status = 'idle' }, markStale() { this.stale = true },
     runPreview: (body) => calls.push({ dry: true, body }), runApply: (body) => calls.push({ dry: false, body }) }
   const page = mount('../tabs/SiteLists.jsx', 'SiteLists', {
-    ...base, compareTop, neverAdd, parseCsv, parsePasted, changesLabel, tickedCount,
+    ...base, compareTop, neverAdd, parseCsv, parsePasted, partialRun, readDraft: wizardState.readDraft, saveDraft: wizardState.saveDraft, changesLabel, tickedCount,
     useReadOnly: () => ({ readOnly: false }), useWriteFlow: () => flow,
     useApi: (path) => ({ data: path.endsWith('targets') ? { lists: [], policies: [{ id: 7, name: 'Office', rules: [] }] } : { sites: [] } }),
     PageTitle: 'h1', AboutPage: 'about', ReadOnlyNote: 'readonly', FilterSelect: 'picker', FetchError: 'error', MadeRecent: 'recent',
@@ -233,8 +234,8 @@ test('sites require every step before Preview, keep threat choices stale, and re
   const getWizard = () => nodes(page.current, n => n.type === 'wizard')[0]
   let w = getWizard()
   w.props.flow.onPreview(); assert.equal(calls.length, 0)
-  nodes(w.props.steps[0].body, n => n.props.value === 'paste')[0].props.onChange('paste'); page.render()
-  w = getWizard()
+  // It starts with paste: the box is there without a choice.
+  assert.equal(nodes(w.props.steps[0].body, n => n.props.value === 'paste')[0].props.checked, true)
   nodes(w.props.steps[0].body, n => n.type === 'textarea' && n.props.rows === 6)[0].props.onChange({ target: { value: 'example.com' } }); page.render()
   w = getWizard()
   nodes(w.props.steps[1].body, n => n.type === 'input')[0].props.onChange({ target: { value: 'test-sites' } }); page.render()
@@ -344,13 +345,14 @@ test('Tags preview keeps the server default IP space for a site-only link', asyn
   assert.deepEqual(sent, [{ site: 'branch', dry: true }])
 })
 
-function demoPage() {
+function demoPage(who = { read: 'known', id: 'a/-', name: 'Lab' }, runs = []) {
   const streams = []
   const page = mount('../tabs/DemoServer.jsx', 'DemoServer', { ...base,
     PageRail: 'rail', PageTitle: 'h1', AboutPage: 'about', CardGrid: 'grid', Card: 'card', Empty: 'empty',
     FeedUnavailable: 'failure', FetchError: 'error', ItemLink: 'link', DemoSettingsForm: 'settings',
-    useApi: () => ({ data: { settings: demo, steps: [{ ID: 'network', Says: 'Make the network' }], runs: [] }, refetch() {} }),
+    useApi: () => ({ data: { settings: demo, steps: [{ ID: 'network', Says: 'Make the network' }], runs }, refetch() {} }),
     useRefGate: () => ({}), withToken: url => url, withChangeRef: url => url,
+    RealAccount: 'account', accountStop, serverCost, sure, ScrollBox: 'scroll', useReadOnly: () => who, window: { dispatchEvent() {} }, setInterval: () => 0, clearInterval() {},
     EventSource: class {
       constructor(url) { this.url = url; streams.push(this) }
       close() { this.closed = true }
@@ -363,35 +365,39 @@ function demoPage() {
   }
 }
 
-test('a failed demo build keeps step five, marks and log, and rechecks before retrying', async () => {
+test('a failed demo build stays on the check, with marks and log, and rechecks before retrying', async () => {
   const demo = demoPage()
   demo.settings().flow.onPreview(); demo.page.render()
-  await demo.frame({ done: true, ready: true })
+  await demo.frame({ done: true, ready: true, account: 'a/-' })
   const form = mount('../components/DemoSettingsForm.jsx', 'DemoSettingsForm', base, demo.settings())
-  const wizard = mount('../components/Wizard.jsx', 'Wizard', { ...wizardState, useHashParams: () => ({ step: 5 }) }, form.current.props)
+  const wizard = mount('../components/Wizard.jsx', 'Wizard', { ...wizardState, window: { dispatchEvent() {} }, Event: class {}, useHashParams: () => ({ step: 4 }) }, form.current.props)
   demo.settings().flow.onApply(); demo.page.render()
+  assert.equal(demo.settings().flow.applying, true)
+  demo.settings().flow.onApply(); assert.equal(demo.streams.length, 2, 'a second press sends nothing')
   await demo.frame({ event: { step: 'network', state: 'fail', note: 'Could not make the network' } })
   await demo.frame({ error: 'The host stopped answering.' })
   assert.equal(demo.streams.every(s => s.closed), true)
   form.render(demo.settings())
   wizard.render(form.current.props)
-  assert.equal(wizardStep(5, form.current.props.steps, form.current.props.maxStep, form.current.props.flow.status), 5)
-  assert.match(textOf(form.current.props.steps[4].body), /Could not make the network/)
-  assert.equal(nodes(form.current.props.steps[4].body, n => n.type?.name === 'Mark')[0].props.state, 'fail')
+  assert.equal(wizardStep(5, form.current.props.steps, form.current.props.maxStep, form.current.props.flow.status), 4, 'a failed build never reaches Built')
+  assert.match(textOf(form.current.props.steps[3].body), /Could not make the network/)
+  assert.equal(nodes(form.current.props.steps[3].body, n => n.type?.name === 'Mark')[0].props.state, 'fail')
   assert.equal(form.current.props.flow.error, 'The host stopped answering.')
   assert.equal(nodes(wizard.current, n => n.type === 'button' && String(n.props.label ?? n.props.children).includes('Preview')).length, 1)
   assert.equal(demo.streams.length, 2, 'showing the failure must not restart a run')
   demo.settings().flow.onApply(); assert.equal(demo.streams.length, 2, 'a failed build needs new checks')
   demo.settings().flow.onPreview(); demo.page.render()
   form.render(demo.settings())
-  assert.equal(wizardStep(5, form.current.props.steps), 5, 'retry checks must keep the log in view')
-  await demo.frame({ done: true, ready: true })
+  assert.match(textOf(form.current.props.steps[3].body), /Could not make the network/, 'retry checks must keep the log in view')
+  await demo.frame({ done: true, ready: true, account: 'a/-' })
   demo.settings().flow.onApply(); demo.page.render()
   await demo.frame({ done: true })
   assert.equal(demo.settings().flow.status, 'applied')
+  form.render(demo.settings())
+  assert.equal(wizardStep(5, form.current.props.steps, form.current.props.maxStep, 'applied'), 5)
   assert.deepEqual(demo.streams.map(s => s.url), [
-    '/api/provision/demo/stream?dry=1', '/api/provision/demo/stream?dry=0',
-    '/api/provision/demo/stream?dry=1', '/api/provision/demo/stream?dry=0',
+    '/api/provision/demo/stream?dry=1', '/api/provision/demo/stream?dry=0&account=a%2F-',
+    '/api/provision/demo/stream?dry=1', '/api/provision/demo/stream?dry=0&account=a%2F-',
   ])
   assert.equal(demo.streams.every(s => s.closed), true)
 })
@@ -402,14 +408,14 @@ test('demo and Wizard announce building while a build is running', async () => {
   await demo.frame({ done: true, ready: true })
   demo.settings().flow.onApply(); demo.page.render()
   const form = mount('../components/DemoSettingsForm.jsx', 'DemoSettingsForm', base, demo.settings())
-  const wizard = mount('../components/Wizard.jsx', 'Wizard', { ...wizardState, useHashParams: () => ({ step: 5 }) }, form.current.props)
+  const wizard = mount('../components/Wizard.jsx', 'Wizard', { ...wizardState, window: { dispatchEvent() {} }, Event: class {}, useHashParams: () => ({ step: 4 }), setHashParams() {} }, form.current.props)
   const review = mount('../components/WizardReview.jsx', 'WizardReview', {}, nodes(wizard.current, n => n.type === 'lazy' && n.props.flow)[0].props)
   assert.match(textOf(review.current), /Building the demo server…/)
   assert.doesNotMatch(textOf(review.current), /Checking what will be made/)
   await demo.frame({ done: true })
 })
 
-test('failed checks during a demo build retry stay visible with another Preview', async () => {
+test('failed checks during a demo build retry stay visible and offer Preview, never Build it', async () => {
   const demo = demoPage()
   demo.settings().flow.onPreview(); demo.page.render()
   await demo.frame({ done: true, ready: true })
@@ -417,13 +423,37 @@ test('failed checks during a demo build retry stay visible with another Preview'
   await demo.frame({ error: 'The host stopped answering.' })
   demo.settings().flow.onPreview(); demo.page.render()
   await demo.frame({ done: true, ready: false, checks: [{ ok: false, says: 'The host answers', fix: 'Check the saved sign-in key.' }] })
-  const preview = demo.settings().flow.renderPreview(() => 'Build it')
-  assert.match(textOf(preview), /Not ready/)
-  assert.match(textOf(preview), /Check the saved sign-in key/)
-  assert.equal(nodes(preview, n => n.type === 'button' && String(n.props.label ?? n.props.children).includes('Preview')).length, 1)
-  assert.equal(demo.settings().flow.applyDisabled, true)
+  const { flow, checkBody } = demo.settings()
+  assert.match(textOf(checkBody), /Not ready/)
+  assert.match(textOf(checkBody), /Check the saved sign-in key/)
+  assert.equal(flow.status, 'idle', 'the wizard offers Preview')
+  assert.ok(!flow.renderPreview(() => 'Build it'))
+  assert.equal(flow.applyDisabled, true)
+  flow.onApply(); assert.equal(demo.streams.length, 3)
 })
 
+test('the demo server is never built beside another run, or for an unknown or different account', async () => {
+  const going = [{ change: 'c-1', status: 'building', ip: '10.99.0.4' }]
+  for (const [why, who, runs] of [
+    ['another run', undefined, going],
+    ['no account', { read: 'known', name: 'This tenant' }, []],
+    ['a failed read', { read: 'failed' }, []],
+    ['another account', { read: 'known', id: 'b/-', name: 'Other' }, []],
+  ]) {
+    const demo = demoPage(who, runs)
+    demo.settings().flow.onPreview(); demo.page.render()
+    await demo.frame({ done: true, ready: true, account: 'a/-', size: { ram: 4096, cores: 3, disk: '64G' } })
+    assert.doesNotMatch(textOf(demo.settings().flow.renderPreview(() => 'PRESS')), /PRESS/, why)
+    demo.settings().flow.onApply(); assert.equal(demo.streams.length, 1, why)
+  }
+  const demo = demoPage()
+  demo.settings().flow.onPreview(); demo.page.render()
+  await demo.frame({ done: true, ready: true, account: 'a/-', size: { ram: 4096, cores: 3, disk: '64G' } })
+  const review = textOf(demo.settings().flow.renderPreview(() => 'PRESS'))
+  assert.match(review, /PRESS/)
+  assert.match(review, /4 GB memory, 3 cores, 64 GB disk/)
+  assert.match(review, /does not know what that costs/)
+})
 async function lookupReply(reply) {
   const picked = []
   const page = mount('../tabs/Editor.jsx', 'FindExisting', { ...editorBase,
@@ -494,5 +524,5 @@ test('site-list entry and wizard use one shared 50,000-site limit', () => {
   }
   const options = { source: 'paste', listMode: 'new', listName: 'sites', policyId: '1', policy: { rules: [] }, position: '0' }
   assert.equal(rules.siteListNeeds({ ...options, domains: Array(siteList.MAX_SITES).fill('example.com') })[0].length, 0)
-  assert.deepEqual(rules.siteListNeeds({ ...options, domains: Array(siteList.MAX_SITES + 1).fill('example.com') })[0], ['use at most 50,000 sites'])
+  assert.deepEqual(rules.siteListNeeds({ ...options, domains: Array(siteList.MAX_SITES + 1).fill('example.com') })[0], ['use at most 50,000 websites'])
 })

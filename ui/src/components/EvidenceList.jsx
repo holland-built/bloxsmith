@@ -23,9 +23,29 @@ import './EvidenceList.css'
 //   find    more words the find box looks in
 //   sort    { [key]: number | string | null }, one per entry in `sorts`
 //   href    set when the row leaves the page instead of opening a detail
+//   lead    a small drawing before the name
+//   attrs   attributes for the row's list item, such as a data- mark
+//
+// Around the rows the caller may also give `heading` (drawn in place of
+// `label`), `aside` (said in place of the count while every row is shown),
+// `notices` (above the rows) and `footer` (under them).
+//
+// `hold` says the readings have settled: from then on the row being shown stays
+// shown when new readings move it, even if nobody clicked it. `onShown(id)`
+// tells the caller which row that is, so it can keep the row in its list.
 //
 // Nothing here asks the server for anything: finding, sorting and Show 25 more
 // work on the rows given. `onLoadMore` is the caller's own next read.
+//
+// A list that should survive a reload or a shared link passes two more:
+//   start    { find, group, sort, pickedId } read from the address; the address
+//            then says how the list opens, not what was remembered
+//   address  (those four) => the "#page?…" that says them, kept in the address bar
+// arriving={false} says the list was already on screen in this visit: it then
+// takes neither the page nor the focus back to its row.
+// alwaysFind keeps the find box on a list short enough to read without it.
+// goneText is said in the detail when the row being shown leaves the list, so
+// the detail never turns into another row by itself.
 
 // What each list looked like when it was left, for as long as the page stays
 // open. Coming back with the browser's Back puts it all back.
@@ -40,6 +60,14 @@ const isPhone = () => window.matchMedia(PHONE).matches
 const mark = (more) => window.history.replaceState({ ...window.history.state, ...more }, '')
 const marked = (stateKey) => (stateKey && window.history.state?.evidence === stateKey ? window.history.state : null)
 const openedRow = (stateKey) => { const at = marked(stateKey); return at?.evidenceOpen ? at.evidenceRow ?? null : null }
+const pageOf = (hash) => hash.split('?')[0]
+const sameAddress = (a, b) => pageOf(a) === pageOf(b) && `${new URLSearchParams(a.split('?')[1])}` === `${new URLSearchParams(b.split('?')[1])}`
+// Writes the address without a new step in the history. Safari refuses after
+// 100 of these in 30 seconds; the next one puts it right.
+const writeAddress = (hash) => {
+  if (pageOf(hash) !== pageOf(window.location.hash) || sameAddress(hash, window.location.hash)) return
+  try { window.history.replaceState(window.history.state, '', hash) } catch { /* too many at once */ }
+}
 const under = (row) => [row.note, row.where].filter(Boolean).join(' · ')
 
 function Name({ text, width }) {
@@ -82,6 +110,7 @@ export function StatusTag({ status }) {
 function Row({ row, picked, width, onPick }) {
   const inside = (
     <>
+      {row.lead}
       <span className="ev-row-name">
         <Name text={row.title} width={width} />
         {under(row) && <small className="ev-note">{under(row)}</small>}
@@ -92,25 +121,28 @@ function Row({ row, picked, width, onPick }) {
       <svg className="ev-go" viewBox="0 0 16 16" aria-hidden="true"><path d="m6 3.5 4.5 4.5L6 12.5" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" /></svg>
     </>
   )
-  if (row.href) return <a className="ev-row" data-ev-row={row.id} href={row.href}>{inside}</a>
+  if (row.href) return <a className="ev-row" data-ev-row={row.id} aria-current={picked || undefined} href={row.href}>{inside}</a>
   // A click the keyboard made has no press count.
   return <button type="button" className="ev-row" data-ev-row={row.id} aria-current={picked || undefined} onClick={(e) => onPick(row, e.detail === 0)}>{inside}</button>
 }
 
 export default function EvidenceList({
   label, summary, rows, sorts = [], firstSort = null, groupLabel = 'All', findLabel = 'Find', renderDetail, detailNote,
-  stateKey, loading = false, failed = null, onRetry, stale, emptyText = 'Nothing to show', total = null, more = false, loadingMore = false, moreError = null, onLoadMore, headingLevel = 2,
+  stateKey, loading = false, failed = null, onRetry, stale, emptyText = 'Nothing to show', total = null, more = false, loadingMore = false, moreError = null, onLoadMore, headingLevel = 2, start, arriving = true, address: addressFor, alwaysFind = false, hold = false, onShown, goneText,
+  heading, aside, notices, footer,
 }) {
   const [was] = useState(() => (stateKey ? remembered.get(stateKey) : null) ?? null)
-  const [find, setFind] = useState(was?.find ?? '')
-  const [group, setGroup] = useState(was?.group ?? '')
-  const [sort, setSort] = useState(was?.sort ?? firstSort)
-  const [shown, setShown] = useState(was?.shown ?? FIRST_ROWS)
-  const [pickedId, setPickedId] = useState(() => was?.pickedId ?? marked(stateKey)?.evidenceRow ?? null)
+  const [find, setFind] = useState((start ? start.find : was?.find) ?? '')
+  const [group, setGroup] = useState((start ? start.group : was?.group) ?? '')
+  const [sort, setSort] = useState((start ? start.sort : was?.sort) ?? firstSort)
+  const [shown, setShown] = useState((start && !marked(stateKey) ? null : was?.shown) ?? FIRST_ROWS)
+  const [pickedId, setPickedId] = useState(() => (start ? start.pickedId : was?.pickedId) ?? marked(stateKey)?.evidenceRow ?? null)
   // On a phone the detail takes the page only once a row is opened, and only
   // for that row: if it is gone, the list is the page.
   const [openId, setOpenId] = useState(() => openedRow(stateKey))
   const open = openId !== null && rows.some((r) => r.id === openId)
+  // The row nobody picked but somebody may be reading.
+  const [heldId, setHeldId] = useState(null)
   // Where the focus goes next. A new object each time, so asking twice for the
   // same place moves it twice.
   const [move, setMove] = useState(null)
@@ -130,7 +162,39 @@ export default function EvidenceList({
   const visible = matching.slice(0, shown)
   // The picked row stays picked while a search hides it; the first row is
   // picked until somebody picks another.
-  const picked = renderDetail ? rows.find((r) => r.id === (open ? openId : pickedId)) ?? matching[0] ?? null : null
+  const has = (id) => rows.some((r) => r.id === id)
+  const keptId = pickedId ?? heldId
+  // With goneText, the row being shown has left the list and the detail says so.
+  const left = !!goneText && !open && keptId !== null && !has(keptId)
+  const picked = renderDetail && !left ? rows.find((r) => r.id === (open ? openId : pickedId)) ?? rows.find((r) => r.id === heldId) ?? matching[0] ?? null : null
+  const pickedRowId = picked?.id ?? null
+  // Also after a search or filter let go of it, though the same row is first again.
+  useEffect(() => { if (hold && !left && heldId !== pickedRowId) setHeldId(pickedRowId) }, [hold, left, heldId, pickedRowId])
+  useEffect(() => { onShown?.(keptId) }, [onShown, keptId])
+  // Without goneText, a clicked row that has gone is forgotten, so it cannot take
+  // the details back later. Only after a second look: onShown may make the caller
+  // list it again.
+  const [missingId, setMissingId] = useState(null)
+  const missing = hold && !goneText && pickedId !== null && !has(pickedId)
+  useEffect(() => {
+    if (!missing) setMissingId(null)
+    else if (missingId === pickedId) setPickedId(null)
+    else setMissingId(pickedId)
+  }, [missing, missingId, pickedId])
+  // What was read or clicked for one Infoblox account is not the next one's. The
+  // old account's rows stay until the new ones arrive: a list with goneText lets
+  // go then, or it would say that a network of the old account has left the list.
+  const [oldIds, setOldIds] = useState(null)
+  const rowIds = () => rows.map((r) => r.id).join('\n')
+  if (oldIds !== null && oldIds !== rowIds()) { setOldIds(null); setPickedId(null); setHeldId(null); setFind(''); setGroup('') }
+  useEffect(() => {
+    const changed = () => {
+      if (goneText) setOldIds(rowIds())
+      else { setPickedId(null); setHeldId(null) }
+    }
+    window.addEventListener('bx:tenant-changed', changed)
+    return () => window.removeEventListener('bx:tenant-changed', changed)
+  })
 
   useEffect(() => {
     if (stateKey) remembered.set(stateKey, { ...remembered.get(stateKey), find, group, sort, shown, pickedId })
@@ -143,6 +207,12 @@ export default function EvidenceList({
     watch.observe(el)
     return () => watch.disconnect()
   }, [])
+
+  useEffect(() => {
+    if (!addressFor) return
+    writeAddress(addressFor({ find, group, sort, pickedId }))
+    address.current = window.location.href
+  }, [addressFor, find, group, sort, pickedId])
 
   const rowEl = (id) => [...(listRef.current?.querySelectorAll('[data-ev-row]') ?? [])].find((el) => el.dataset.evRow === String(id))
   // The row asked for; when it is not on screen, the find box, or whatever the list still has.
@@ -162,7 +232,17 @@ export default function EvidenceList({
   useEffect(() => {
     if (!ready || returned.current) return
     returned.current = true
-    if (!was || !marked(stateKey)) return
+    if (!arriving) {
+      if (start?.pickedId) reveal(start.pickedId)
+      return
+    }
+    if (!was || !marked(stateKey)) {
+      // A reload or a shared link: the row it names, back on screen.
+      if (!start?.pickedId || open) return
+      reveal(start.pickedId)
+      const id = setTimeout(() => rowEl(start.pickedId)?.scrollIntoView({ block: 'center' }), 50)
+      return () => clearTimeout(id)
+    }
     // After the app's own move of focus to the new page.
     const id = setTimeout(() => {
       if (open && isPhone()) detailRef.current?.focus({ preventScroll: true })
@@ -235,6 +315,7 @@ export default function EvidenceList({
     setSaid(`Showing ${row.title}`)
     if (isPhone()) {
       // Its own step in the history, so the phone's Back returns to the list.
+      if (addressFor) writeAddress(addressFor({ find, group, sort, pickedId: row.id }))
       window.history.pushState({ ...window.history.state, evidence: stateKey, evidenceOpen: true, evidenceRow: row.id }, '')
       address.current = window.location.href
       setOpenId(row.id)
@@ -266,19 +347,19 @@ export default function EvidenceList({
     keepPlace(link.dataset.evRow ?? picked?.id ?? null)
   }
 
-  const change = (set) => (value) => { set(value); setShown(FIRST_ROWS) }
+  const change = (set) => (value) => { set(value); setShown(FIRST_ROWS); setHeldId(null); if (left) setPickedId(null) }
   const sortBy = sorts.find((s) => s.key === sort?.key)
   const way = sortBy ? (sort.dir === 'desc' ? sortBy.desc : sortBy.asc) : ''
   const count = countLine({ shown: visible.length, matching: matching.length, loaded: rows.length, total, more })
-  const searchable = rows.length > FIRST_ROWS || more || !!find || !!group
+  const searchable = alwaysFind || rows.length > FIRST_ROWS || more || !!find || !!group
 
   return (
     <div className="ev" data-evidence={stateKey || ''} data-open={open || undefined} data-solo={!renderDetail || undefined}>
       <section className="ev-list" ref={listRef} aria-labelledby={`${ids}-h`} onClickCapture={onLinkClick}>
         <div className="ev-head">
           <div className="ev-title">
-            <H id={`${ids}-h`}>{label}</H>
-            {ready && <span className="ev-count" data-ev-count="">{count}</span>}
+            <H id={`${ids}-h`}>{heading ?? label}</H>
+            {ready && (aside && !searchable ? <span className="ev-count">{aside}</span> : <span className="ev-count" data-ev-count="">{count}</span>)}
           </div>
           {summary && <p className="ev-summary">{summary}</p>}
           {stale && <p className="ev-summary" role="status" data-ev-stale="">{stale}</p>}
@@ -300,6 +381,7 @@ export default function EvidenceList({
             </div>
           )}
         </div>
+        {notices}
         {loading && !ready ? <div className="ev-pad" role="status" aria-label={`Checking ${label}`}><Skeleton h={160} /></div>
           : failed && !ready ? <FeedUnavailable label={`Couldn't read ${label}`} reason={failed} onRetry={onRetry} />
           : !ready ? <Empty>{emptyText}</Empty>
@@ -309,7 +391,7 @@ export default function EvidenceList({
             </Empty>
           ) : (
             <ul className="ev-rows">
-              {visible.map((row) => <li key={row.id}><Row row={row} width={width} picked={row.id === picked?.id} onPick={onPick} /></li>)}
+              {visible.map((row) => <li key={row.id} {...row.attrs}><Row row={row} width={width} picked={row.id === picked?.id} onPick={onPick} /></li>)}
             </ul>
           )}
         {matching.length > shown && (
@@ -322,6 +404,7 @@ export default function EvidenceList({
             {moreError && <span role="status" className="ev-warn">{moreError}</span>}
           </div>
         )}
+        {footer}
         <span role="status" className="sr-only" data-ev-said="">{ready ? `${count}${way ? `, sorted by ${sortBy.label}, ${way}` : ''}. ${said}` : ''}</span>
       </section>
       {renderDetail && (
@@ -343,7 +426,7 @@ export default function EvidenceList({
               {renderDetail(picked)}
               {detailNote}
             </>
-          ) : <Empty>Pick a row to see its details.</Empty>}
+          ) : <Empty>{left ? goneText : 'Pick a row to see its details.'}</Empty>}
         </section>
       )}
     </div>

@@ -44,30 +44,14 @@ import { fileURLToPath } from 'node:url'
 const HERE = path.dirname(fileURLToPath(import.meta.url))
 const NETWORK = fs.readFileSync(path.join(HERE, '..', 'tabs', 'Network.jsx'), 'utf8')
 
-test('the exhaustion table hands DataTable every matching row, so its cap is DataTable\'s to print', () => {
-  // The rows prop is built from `sorted` itself. Pre-fix this read
-  // `top20.map(`, and `top20` was `sorted.slice(0, 20)`.
-  assert.match(
-    NETWORK,
-    /const tableRows = useMemo\(\s*\(\) =>\s*sorted\.map\(/,
-    'the exhaustion table must map over the full sorted set — a slice here is a cap DataTable cannot see, let alone label',
-  )
-  // Anchored to an ASSIGNMENT (`= sorted.slice(`) rather than to the bare call.
-  // The first version of this line banned the substring outright and failed on
-  // the comment three lines above the code, which quotes the old expression to
-  // record what was wrong. A guard that cannot tell code from prose about code
-  // teaches people to delete the prose.
-  assert.doesNotMatch(
-    NETWORK,
-    /=\s*sorted\.slice\(/,
-    'nothing may slice `sorted` before it reaches DataTable; raise or lower EXHAUSTION_CAP instead',
-  )
-  assert.match(NETWORK, /const EXHAUSTION_CAP = 150/, 'the cap is a named constant so panelHelpValues.test.js can bind the help sentence to it')
-  assert.match(
-    NETWORK,
-    /rowCap=\{EXHAUSTION_CAP\}/,
-    'the cap must be applied BY DataTable — that is the only place that prints "showing N of M"',
-  )
+test('the fullest-networks list is handed every matching row, so its count line is the true one', () => {
+  // The shared list (EvidenceList.jsx) shows 25 and says "25 of N" over the
+  // rows it is GIVEN, so a cut on the way to it is one nothing can label.
+  assert.match(NETWORK, /const rows = useMemo\(\(\) => networkRows\(filtered, /, 'the rows are every filtered network')
+  assert.match(NETWORK, /\n {10}rows=\{unused \? rows\.map\([^\n]*\) : rows\}/, 'and the list gets all of them')
+  // An assignment or a call, not the bare word: prose about the old code may quote it.
+  assert.doesNotMatch(NETWORK, /=\s*(?:filtered|base|subnets)\.slice\(/, 'nothing may cut the rows before the list counts them')
+  assert.doesNotMatch(NETWORK, /EXHAUSTION_CAP/, 'the old 150-row cut is gone')
 })
 
 test('the IPAM spaces panel states the denominator its top-12 was taken from', () => {

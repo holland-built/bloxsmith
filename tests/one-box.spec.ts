@@ -24,7 +24,7 @@ async function world(page: Page, n = 848) {
 }
 async function automate(page: Page, n?: number) {
   await world(page, n);
-  await startJob(page, 'network');
+  await startJob(page, 'demo');
   const box = page.locator('[data-automate-job]:not([hidden])').getByRole('combobox', { name: 'IP space', exact: true });
   await expect(box).toHaveValue('lab-IP-Space');
   return box;
@@ -275,7 +275,7 @@ test('disabled: the box looks off and does not open', async ({ page }) => {
 
 test('a list of eight stays a dropdown, with the reason in brackets', async ({ page }) => {
   await world(page, 8);
-  await startJob(page, 'network');
+  await startJob(page, 'demo');
   const sel = page.locator('[data-automate-job]:not([hidden])').getByRole('combobox', { name: 'IP space', exact: true });
   await expect(sel).toHaveValue('ipam/ip_space/0');
   expect(await sel.evaluate((el) => el.tagName)).toBe('SELECT');
@@ -287,7 +287,7 @@ test('a list that loads while its short dropdown has focus keeps the focus', asy
   let send = () => {};
   const held = new Promise<void>((ok) => { send = ok; });
   await page.route('**/api/desk/spaces*', async (r) => { await held; await r.fulfill(json({ spaces: spaces(848) })); });
-  await startJob(page, 'network');
+  await startJob(page, 'demo');
   const box = page.locator('[data-automate-job]:not([hidden])').getByRole('combobox', { name: 'IP space', exact: true });
   await box.focus();
   send();
@@ -296,7 +296,7 @@ test('a list that loads while its short dropdown has focus keeps the focus', asy
 });
 
 test('the list is not cut off by its card, and opens upward near the bottom of the screen', async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.setViewportSize({ width: 1440, height: 1200 });
   const box = await automate(page);
   await box.click();
   const whole = async () => {

@@ -93,6 +93,10 @@ test('unsigned public zones are a grey Note below warnings, "Ask AI" shows on ho
   await expect(dns.nth(0)).toContainText('Warning');
   await expect(dns.nth(1)).toContainText('Note: 3 of 4 DNS zones with public names not signed (DNSSEC)');
 
+  // The list above the board grows as its readings answer, so let the last one land first.
+  await expect(page.locator('[data-failed-source="lookups"]')).toBeVisible({ timeout: 20_000 });
+  await page.waitForLoadState('networkidle');
+
   // "Ask AI" is not printed on every line: hidden until the line is hovered.
   const ask = dns.nth(1).getByRole('link', { name: /^Ask the AI:/ });
   await expect(ask).toHaveCSS('opacity', '0');
@@ -104,15 +108,15 @@ test('unsigned public zones are a grey Note below warnings, "Ask AI" shows on ho
   await expect(dns.nth(0).getByRole('link', { name: /^Ask the AI:/ })).toHaveCSS('opacity', '1');
 
   // The board folds to a one-line count, and stays folded after a reload.
-  const toggle = page.getByRole('button', { name: 'Hide' });
+  const toggle = page.getByRole('button', { name: 'Service details', exact: true });
   await expect(toggle).toHaveAttribute('aria-expanded', 'true');
   await toggle.click();
   await expect(page.locator('[data-board]')).toBeHidden();
   // IPAM's warning is the 3 subnets 90% full in the fake inventory.
-  await expect(page.locator('[data-board-summary]')).toHaveText('DNS 1 warning, 1 note · IPAM 1 warning');
+  await expect(page.locator('[data-board-summary]')).toHaveText('DNS 1 warning, 1 note · IPAM 1 warning · some items not checked');
   await page.reload();
-  await expect(page.locator('[data-board-summary]')).toHaveText('DNS 1 warning, 1 note · IPAM 1 warning', { timeout: 20_000 });
-  await page.getByRole('button', { name: 'Show' }).click();
+  await expect(page.locator('[data-board-summary]')).toHaveText('DNS 1 warning, 1 note · IPAM 1 warning · some items not checked', { timeout: 20_000 });
+  await toggle.click();
   await expect(page.locator('[data-board]')).toBeVisible();
 });
 
