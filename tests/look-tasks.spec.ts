@@ -34,8 +34,8 @@ test('the preview names the website it will add', async ({ page }) => {
   await main.getByRole('combobox', { name: /Policy/ }).first().selectOption('7');
   await next();
   await expect(main.locator('[data-adding]')).toHaveText('Website to add: games.example.com');
-  // Read before the button, in a short window too, and not scrolled away inside the box.
-  for (const height of [720, 900]) {
+  // A short window used to cover the whole preview with the button bar.
+  for (const height of [650, 720, 800]) {
     await page.setViewportSize({ width: 1280, height });
     const apply = main.getByRole('button', { name: 'Make these 2 changes' });
     const [name, button] = [(await main.locator('[data-adding]').boundingBox())!, (await apply.boundingBox())!];

@@ -67,10 +67,12 @@
   /* The steps stand above, so the question gives up their height. */
   .wizard-main { --wizard-tall:clamp(410px, 100dvh - var(--header-height, var(--frame-top)) - 372px, 640px); padding:14px 18px 18px; }
 }
-/* A preview with its Apply button is shown whole: the box grows, so every change
-   is passed before the button, at every size. */
-.wizard-main:has(.wizard-apply:not(:empty)) { height:auto; min-height:var(--wizard-tall); }
-.wizard-main:has(.wizard-apply:not(:empty)) .wizard-question { overflow:visible; }
+/* In a short window the footer would cover a preview, so there the box grows
+   and every change is passed before its button, as on a phone. */
+@media (max-height:800px) {
+  .wizard-main:has(.wizard-apply:not(:empty)) { height:auto; min-height:var(--wizard-tall); }
+  .wizard-main:has(.wizard-apply:not(:empty)) .wizard-question { overflow:visible; }
+}
 @container (max-width:559px) {
   .wizard-side { padding:16px 18px 0; }
   .wizard-bar { gap:4px; }
