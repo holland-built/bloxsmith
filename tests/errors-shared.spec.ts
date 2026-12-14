@@ -100,10 +100,6 @@ test('the Try again button in a failed panel is 28px tall, the Astryx small butt
     expect(s).toEqual({ font: '14px', padTop: '8px', height: 28, size: 'sm' });
   }).toPass({ timeout: 40_000 });
 });
-  const s = await again.evaluate((el) => ({ font: getComputedStyle(el).fontSize, padTop: getComputedStyle(el).paddingTop, height: el.getBoundingClientRect().height }));
-  await expect(again).toHaveAttribute('data-size', 'sm');
-  expect(s).toEqual({ font: '14px', padTop: '8px', height: 28 });
-});
 
 // Error states are often the first place a button appears, which is when the
 // app may not answer. A button file that cannot download must leave a plain

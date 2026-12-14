@@ -89,7 +89,7 @@ func TestAssetManageReviewDuplicateRecordsLeaveOutOnlyAmbiguousAsset(t *testing.
 	if err != nil {
 		t.Fatalf("one ambiguous asset failed the entire preview: %v", err)
 	}
-	if len(p.Assets) != 1 || p.Assets[0].Cqid != "two" || len(p.LeftOut) != 1 || p.LeftOut[0].Cqid != "one" || p.LeftOut[0].Reason != "the inventory returned more than one record for this asset" {
+	if len(p.Assets) != 1 || p.Assets[0].Cqid != "two" || len(p.LeftOut) != 1 || p.LeftOut[0].Cqid != "one" || p.LeftOut[0].Reason != "the inventory returned more than one record for this device" {
 		t.Fatalf("duplicate records hid another asset or lacked a reason: %+v", p)
 	}
 }

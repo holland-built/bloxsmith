@@ -197,7 +197,7 @@ func TestAssetManageRejectsMalformedResolution(t *testing.T) {
 			if err == nil {
 				t.Fatal("unrequested resolver response accepted")
 			}
-		} else if err != nil || len(p.Assets) != 0 || len(p.LeftOut) != 1 || p.LeftOut[0].Reason != "the inventory returned more than one record for this asset" {
+		} else if err != nil || len(p.Assets) != 0 || len(p.LeftOut) != 1 || p.LeftOut[0].Reason != "the inventory returned more than one record for this device" {
 			t.Fatalf("ambiguous asset must be left out with a reason: plan=%+v err=%v", p, err)
 		}
 	}
