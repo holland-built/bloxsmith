@@ -1,0 +1,24 @@
+/* The top of History: which day, the latest job, and yesterday's list. */
+.hist-days { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 16px; }
+.hist-days button { min-height: 38px; padding: 8px 12px; border: 1px solid var(--color-border); border-radius: var(--radius-control); background: transparent; color: var(--color-txt); font-size: var(--text-copy); font-weight: 600; cursor: pointer; }
+.hist-days button:focus-visible { outline: 2px solid var(--focus-outline-color); outline-offset: 2px; }
+/* The mockup's corners, over the round ones every other filter button gets. */
+main .chg .hist-days[role="group"] > button[aria-pressed] { border-radius: var(--radius-control); }
+@media (hover: hover) { .hist-days button:not([aria-pressed="true"]):hover { border-color: var(--color-border-hover); } }
+@media (pointer: coarse) { .hist-days button { min-height: 44px; } }
+
+.hist-job { margin-bottom: 20px; }
+.hist-job > h2 { margin-bottom: 8px; font-size: var(--text-copy); font-weight: 600; }
+.hist-job > ul > li { padding: 16px; border: 0; border-radius: var(--radius-surface); background: var(--color-fill-quiet); }
+.hist-job > ul + h2 { margin-top: 16px; }
+.hist-job > ul > li + li { margin-top: 8px; }
+.hist-job-foot { margin-top: 8px; color: var(--color-muted); font-size: var(--text-hint); }
+
+.hist-note { padding: 12px 19px; border-top: 1px solid var(--color-card-border); color: var(--color-muted); font-size: var(--text-hint); }
+.hist-gaps { display: flex; flex-direction: column; gap: 6px; padding: 12px 19px; border-top: 1px solid var(--color-card-border); background: var(--pill-warn-bg); color: var(--pill-warn-fg); font-size: var(--text-hint); }
+.hist-gaps button { color: inherit; text-decoration: underline; text-underline-offset: 2px; font-weight: 600; cursor: pointer; }
+@media (max-width: 740px) { .hist-gaps, .hist-note { padding: 12px 14px; } }
+@media (pointer: coarse) { .hist-gaps button { min-height: 44px; } }
+
+/* Links in these two parts look like links; .ov-look draws its own plain. */
+.ov-look :is(.hist-job, [data-yesterday]) a:not(.ev-row) { color: var(--color-link); text-decoration: underline; text-underline-offset: 2px; }

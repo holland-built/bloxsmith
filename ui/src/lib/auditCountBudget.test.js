@@ -16,3 +16,14 @@ test('Overview lets the audit count finish its server budget on a cold read', ()
   assert.equal(poll, 60000)
   assert.match(page, /import \{[^}]*SLOW_COLD_TIMEOUT_MS[^}]*\} from '..\/lib\/api.js'/)
 })
+
+test("review 3: yesterday's changes by people may use the server's whole budget on a cold read", () => {
+  const page = read('../tabs/History.jsx')
+  const csp = read('../../../go/internal/dashboard/csp.go')
+  assert.match(csp, /func \(s \*Service\) auditPeople[^]*?WithTimeout\(context\.Background\(\), auditCountBudget\)/)
+  const serverMs = Number(read('../../../go/internal/dashboard/audit_count.go').match(/auditCountBudgetDefault\s*=\s*(\d+) \* time.Second/)[1]) * 1000
+  const constants = Object.fromEntries([...read('./api.js').matchAll(/export const (\w*TIMEOUT_MS) = (\d+)/g)].map((m) => [m[1], Number(m[2])]))
+  const options = page.match(/const people = useApi\(wanted \? yesterdayUrl\(range, 'people'\) : null(?:, (\{[^}]+\}))?\)/)[1] ?? '{}'
+  const { coldMs } = new Function(...Object.keys(constants), `return (${options})`)(...Object.values(constants))
+  assert.ok((coldMs ?? constants.COLD_TIMEOUT_MS) > serverMs, `browser ${coldMs ?? constants.COLD_TIMEOUT_MS} ms must exceed server ${serverMs} ms`)
+})
