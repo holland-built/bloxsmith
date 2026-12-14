@@ -11,7 +11,9 @@ function StatusIcon({ tone }) {
   </svg>
 }
 
-export default function RestoreCheck({ item, ro, onClose, onShow }) {
+// `switched`: the page moved to another account while this ran or after it
+// ended. Its result stays, and nothing more can be started from it.
+export default function RestoreCheck({ item, ro, switched = false, onActive, onClose, onShow }) {
   const titleId = useId()
   const panel = useRef(null)
   const cancel = useRef(null)
@@ -28,6 +30,9 @@ export default function RestoreCheck({ item, ro, onClose, onShow }) {
   useEffect(() => {
     if (result) (result.ok ? showResult.current : cancel.current)?.focus()
   }, [result])
+
+  const active = !!result || (busy && !!preview)
+  useEffect(() => { onActive?.(active); return () => onActive?.(false) }, [active, onActive])
 
   useEffect(() => {
     let live = true
@@ -57,13 +62,15 @@ export default function RestoreCheck({ item, ro, onClose, onShow }) {
   }
 
   async function apply() {
-    if (pending.current || busy || ro || gate.blocked || !preview?.confirm || result) return
+    if (pending.current || busy || ro || switched || gate.blocked || !preview?.confirm || result) return
     pending.current = true
     setBusy(true)
     const r = await restoreItem(identity, false, preview.confirm)
     setBusy(false)
     pending.current = false
-    if (r.ok && r.data?.ok === true && r.data?.new_id) setResult({ ok: true, id: r.data.new_id })
+    // Only another ID than the deleted one proves that the item came back.
+    const newId = typeof r.data?.new_id === 'string' ? r.data.new_id.trim() : ''
+    if (r.ok && r.data?.ok === true && newId && newId !== identity.id) setResult({ ok: true, id: newId })
     else {
       const reason = r.data?.error || 'Bloxsmith could not read the restore result. Check Infoblox before trying again.'
       setResult({ ok: false, reason, serverReason: !!(r.status && r.data?.error), heading: restoreFailureHeading(r.status, reason) })
@@ -73,12 +80,14 @@ export default function RestoreCheck({ item, ro, onClose, onShow }) {
   const summary = restoreSummary(item.kind, preview?.would_create)
   const omissions = restoreOmissions(preview?.not_restored)
   const applying = busy && !!preview
-  const disabled = busy || ro || gate.blocked
+  const sure = result?.heading === 'Nothing was restored.'
+  const disabled = switched || busy || ro || gate.blocked
   return (
     <div ref={panel} role="dialog" aria-labelledby={titleId} tabIndex={-1} data-restore-card=""
       onKeyDown={(e) => dialogKeyDown(e, panel.current, close)}
       className={`mt-4 max-w-xl min-w-0 rounded-surface border border-card-border bg-card shadow-[var(--shadow-overlay)] p-4 flex flex-col gap-3 text-copy break-words [overflow-wrap:anywhere] ${FOCUS_RING}`}>
       <h2 id={titleId} className={result ? 'sr-only' : 'font-semibold text-copy'}>Bring back {item.name}?</h2>
+      {switched && <p>The Infoblox account was switched. {result ? 'This is how the restore ended in the account it was made in.' : 'The restore in the account before is still on its way.'}</p>}
       {busy && !preview && <p role="status">Checking what can come back…</p>}
       {error && <div role="alert" className="flex items-start gap-2"><StatusIcon tone="crit" /><p><b>Cannot bring this back:</b> {error}</p></div>}
       {preview && !result && <>
@@ -95,16 +104,18 @@ export default function RestoreCheck({ item, ro, onClose, onShow }) {
         {ro && <p className="text-muted">{ro}, so Restore is off. You can still see what would come back.</p>}
       </>}
       {result && <div role={result.ok ? 'status' : 'alert'} className="flex items-start gap-2">
-        <StatusIcon tone={result.ok ? 'ok' : 'crit'} />
-        {result.ok ? <p><b>Done.</b> Brought back {item.name} with a new ID.</p> : <div><p className="font-semibold">{result.heading}</p><p className="mt-2 text-muted">{result.serverReason ? 'Infoblox said: ' : ''}{result.reason}</p>{result.heading !== 'Nothing was restored.' && <p className="mt-2">Check Infoblox before trying again.</p>}</div>}
+        <StatusIcon tone={result.ok ? 'ok' : sure ? 'crit' : 'warn'} />
+        {result.ok ? <div><p><b>Done.</b> Brought back {item.name} with a new ID.</p>
+          <p className="mt-2"><span className="text-muted">New ID:</span> <span data-new-id="">{result.id}</span></p>
+          <p className="mt-2 text-muted">Anything that pointed at the old item still points at the deleted ID. Change those links by hand.</p></div> : <div><p className="font-semibold">{result.heading}</p><p className="mt-2 text-muted">{result.serverReason ? 'Infoblox said: ' : ''}{result.reason}</p>{!sure && <p className="mt-2">Check Infoblox before trying again.</p>}</div>}
       </div>}
       <div className="flex flex-wrap items-center gap-2">
         {preview && !result && <button type="button" disabled={disabled} onClick={apply}
           className={`rounded-control px-3 py-2 font-medium disabled:cursor-not-allowed ${FOCUS_RING}`}
           style={disabled ? GREYED : { background: 'var(--color-action-solid)', color: 'var(--color-on-action)' }}>{busy ? 'Restoring…' : 'Restore it'}</button>}
-        {result?.ok && <button ref={showResult} type="button" onClick={() => onShow(result.id)} className={`underline underline-offset-2 py-2 ${FOCUS_RING}`} style={{ color: COLORS.link }}>Show it in the list</button>}
-        {result && !result.ok && result.heading === 'Nothing was restored.' && <button type="button" onClick={checkAgain} className={`rounded-control px-3 py-2 font-medium ${FOCUS_RING}`} style={{ background: 'var(--color-action-solid)', color: 'var(--color-on-action)' }}>Try again</button>}
-        {!result?.ok && <button ref={cancel} type="button" disabled={applying} onClick={close} className={`rounded-control px-3 py-2 disabled:cursor-not-allowed disabled:text-muted ${FOCUS_RING}`}>{result || error ? 'Close' : 'Cancel'}</button>}
+        {result?.ok && !switched && <button ref={showResult} type="button" onClick={() => onShow(result.id)} className={`underline underline-offset-2 py-2 ${FOCUS_RING}`} style={{ color: COLORS.link }}>Show it in the list</button>}
+        {result && !result.ok && sure && !switched && <button type="button" onClick={checkAgain} className={`rounded-control px-3 py-2 font-medium ${FOCUS_RING}`} style={{ background: 'var(--color-action-solid)', color: 'var(--color-on-action)' }}>Try again</button>}
+        {(!result?.ok || switched) && <button ref={cancel} type="button" disabled={applying} onClick={close} className={`rounded-control px-3 py-2 disabled:cursor-not-allowed disabled:text-muted ${FOCUS_RING}`}>{result || error ? 'Close' : 'Cancel'}</button>}
       </div>
     </div>
   )

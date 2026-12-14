@@ -12,12 +12,13 @@ import { useOneCheck } from '../lib/oneCheck.js'
 import { checkDelete, confirmDelete, whoMade } from '../lib/madeDelete.js'
 import { failureText } from '../lib/api.js'
 import { writeFailureText } from '../lib/writeFailure.js'
+import { holdPage } from '../lib/wizardState.js'
 import { useRefGate } from '../lib/refGate.js'
 
 // The "are you sure" box: a separate red button, a Cancel, and no timer. With
 // takeFocus, keyboard focus lands on Cancel, so a second Enter cannot delete,
 // and Cancel hands focus back to the button that opened the box.
-export function ConfirmStep({ warn, note, failure, yesLabel, showYes = true, cancelLabel = 'Cancel', yesDisabled, onYes, onCancel, takeFocus, extra, refVerb = 'delete', children }) {
+export function ConfirmStep({ warn, note, failure, yesLabel, showYes = true, cancelLabel = 'Cancel', yesDisabled, onYes, onCancel, takeFocus, extra, off, refVerb = 'delete', children }) {
   const gate = useRefGate()
   const needsRef = showYes && !!refVerb
   const sayId = useId()
@@ -35,6 +36,7 @@ export function ConfirmStep({ warn, note, failure, yesLabel, showYes = true, can
       <p id={sayId} className="text-note text-txt">{children}</p>
       {note && <p className="text-note" style={{ color: COLORS.warn }}>{note}</p>}
       {extra}
+      {off && <p className="text-note" style={{ color: COLORS.warn }}>{off}</p>}
       {failure && <p role="alert" className="text-note" data-delete-failure="" style={{ color: COLORS.crit }}>{failure}</p>}
       {needsRef && gate.box}
       {needsRef && gate.blocked && <p className="text-note text-muted">Add a change reference to {refVerb}.</p>}
@@ -88,6 +90,11 @@ export default function DeleteCheck({ kind, id, what, ro, onDone, asLink, title,
   const [fail, setFail] = useState(null) // why the confirmed delete did not happen
   const [all, setAll] = useState(false) // the delete-what-is-inside box is open
   const wrapRef = useRef(null)
+  // While a delete is on its way, or the reason it failed is on screen, the page
+  // waits to start afresh for an account switched meanwhile.
+  const [deleting, setDeleting] = useState(false)
+  const keep = deleting || !!fail
+  useEffect(() => (keep ? holdPage() : undefined), [keep])
 
   async function ask() {
     setBusy(true)
@@ -108,8 +115,10 @@ export default function DeleteCheck({ kind, id, what, ro, onDone, asLink, title,
     setBusy(true)
     setError(null)
     setFail(null)
+    setDeleting(true)
     const r = await confirmDelete(kind, id, check)
     setBusy(false)
+    setDeleting(false)
     if (!r.ok || !r.data || r.data.ok === false) {
       setFail({ text: writeFailureText(r.status, r.data, 'delete this item'), status: r.status })
       return
@@ -153,7 +162,7 @@ export default function DeleteCheck({ kind, id, what, ro, onDone, asLink, title,
         <DeleteInside container={{ kind, id }} what={title || what || check.label} ro={ro} onClose={closeAll} onRefresh={() => onDone?.()} />
       )}
       {check && !all && (
-        <ConfirmStep warn={!safe} note={check.blocked} showYes={!check.gone && (!check.blocked || oneGo)} cancelLabel={listed ? 'Close' : 'Cancel'}
+        <ConfirmStep warn={!safe} note={check.blocked} showYes={!check.gone && (!check.blocked || oneGo)} off={!check.gone && !check.blocked && ro ? `${ro}, so the final Delete is off.` : ''} cancelLabel={listed ? 'Close' : 'Cancel'}
           refVerb={(oneGo && check.blocked) || fail?.status === 409 ? null : 'delete'}
           extra={listed && (
             <>

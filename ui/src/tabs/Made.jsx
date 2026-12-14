@@ -15,9 +15,12 @@ import { PageTitle, ReadOnlyNote } from '../components/kit.jsx'
 import { Card, COLORS, FIELD_CLS, FOCUS_RING } from '../components/ui.jsx'
 import { MACHINE_TEXT } from '../lib/machineText.js'
 import MadeList from '../components/MadeList.jsx'
+import { ChangeLeft } from '../components/ListChange.jsx'
 import DeleteCheck from '../components/DeleteCheck.jsx'
 import { useOneCheck } from '../lib/oneCheck.js'
 import { FIND_KINDS, KIND_WORDS, when } from '../lib/madeDelete.js'
+import { useOnAccountChange } from '../lib/useKept.js'
+import { dropWaiting, holdPage, whenFree } from '../lib/wizardState.js'
 import { failureText } from '../lib/api.js'
 import Select from '../components/ax/Select.jsx'
 
@@ -46,6 +49,12 @@ function FindOther({ ro }) {
   const last = useRef(null) // the newest search asked for, which a refresh runs again
   const [gone, setGone] = useState('')
   const [turns, pick] = useOneCheck()
+  // Still here after an account switch: a delete was on its way (DeleteCheck.jsx).
+  const [switched, setSwitched] = useState(false)
+  const [left, setLeft] = useState(null)
+  const moved = useRef(false)
+  useOnAccountChange(() => { moved.current = true; setSwitched(true) })
+  useEffect(() => (left ? holdPage() : undefined), [left])
 
   function pickKind(next) {
     asked.current++
@@ -84,12 +93,15 @@ function FindOther({ ro }) {
     if (!r.ok || !r.data || r.data.ok === false) return
     const own = !r.data.id || String(r.data.id).toLowerCase() === String(id).toLowerCase()
     const name = own ? label : r.data.label
+    if (moved.current) setLeft({ what: `Delete ${name || 'an item'}`, tone: 'ok', text: r.data.already_gone ? 'It was already gone.' : 'It was deleted.' })
     setGone(r.data.already_gone ? `${name || 'That item'} was already gone.` : '')
     if (own) setFound((xs) => xs?.filter((x) => x.id !== id))
   }
 
   const count = !found || error ? '' : found.length === 0 ? (gone ? 'Nothing else is listed.' : 'Nothing found. Up to 25 matches are shown.')
     : `${found.length} ${found.length === 1 ? 'item' : 'items'} listed. Up to 25 matches are shown.`
+
+  if (left) return <ChangeLeft change={{ sending: false, result: left }} onClose={() => setLeft(null)} />
 
   return (
     <Card panelId="made-find" title="Find an item" span={6}
@@ -120,7 +132,7 @@ function FindOther({ ro }) {
                   {f.label}
                   <span className="block text-muted">{f.made_on ? `Made by Bloxsmith, ${when(f.made_on)}` : 'Not made by Bloxsmith'}</span>
                 </span>
-                <DeleteCheck key={turns[f.id] ?? 0} kind={kind} id={f.id} what={f.label} ro={ro} onDone={(r) => deleted(r, f)} />
+                <DeleteCheck key={turns[f.id] ?? 0} kind={kind} id={f.id} what={f.label} ro={switched ? 'The Infoblox account was switched' : ro} onDone={(r) => deleted(r, f)} />
               </li>
             ))}
           </ul>
@@ -193,11 +205,13 @@ export default function Made() {
   const other = params.other === '1'
   // Another account is in use: what was found, and any open check, is the old one's.
   const [account, setAccount] = useState(0)
-  const fresh = useCallback(() => setAccount((n) => n + 1), [])
+  const start = useCallback(() => setAccount((n) => n + 1), [])
+  // Not while a delete is on its way or its result is on screen.
+  const fresh = useCallback(() => whenFree(start), [start])
   useEffect(() => {
     window.addEventListener('bx:tenant-changed', fresh)
-    return () => window.removeEventListener('bx:tenant-changed', fresh)
-  }, [fresh])
+    return () => { window.removeEventListener('bx:tenant-changed', fresh); dropWaiting(start) }
+  }, [fresh, start])
   // The app moves focus when the page changes; this does it between the two views.
   const page = useRef(null)
   const shown = useRef(other)

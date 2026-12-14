@@ -12,7 +12,7 @@ import TextInput from './ax/TextInput.jsx'
 // Delete is offered only on items recorded on the tenant in use now: a list id
 // from another tenant could name a different list here, and a run with no
 // tenant recorded (before 2026-11-13) could be from any of them.
-import { Fragment, lazy, Suspense, useEffect, useRef, useState } from 'react'
+import { Component, Fragment, lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { useApi } from '../lib/api.js'
 import { COLORS, Empty, FetchError, FIELD_CLS } from './ui.jsx'
 import DeleteCheck from './DeleteCheck.jsx'
@@ -22,10 +22,31 @@ import { DemoServerLine, JobLine, OlderDemos } from './RunRow.jsx'
 import { canDelete, when } from '../lib/madeDelete.js'
 import { arrange, buildItems, counts, jobHasLine, kindsPresent, SORTS } from '../lib/madeItems.js'
 import { MACHINE_TEXT } from '../lib/machineText.js'
+import { reloadList } from '../lib/listChange.js'
 import { deletedWhen, RESTORE_KINDS } from '../lib/madeRestore.js'
 import Select from './ax/Select.jsx'
 
 const RestoreCheck = lazy(() => import('./RestoreCheck.jsx'))
+
+// The restore check loads when it is asked for. When its file cannot be had,
+// the list stays and says so, instead of the whole page reloading by itself.
+class RestoreFile extends Component {
+  state = { error: null }
+  static getDerivedStateFromError(error) { return { error } }
+  render() {
+    const { error } = this.state
+    if (!error) return this.props.children
+    // Any other fault may come after a restore was sent, so it is not called harmless here.
+    if (!/dynamically imported module|Importing a module script failed/i.test(String(error.message))) throw error
+    return (
+      <p className="flex flex-wrap items-center gap-3 py-2 text-copy text-txt">
+        <span role="alert">The restore check could not load. Nothing was restored.</span>
+        <button type="button" className="text-link underline" onClick={() => location.reload()}>Reload the page</button>
+        <button type="button" className="text-link underline" onClick={this.props.onClose}>Close</button>
+      </p>
+    )
+  }
+}
 
 const PAGE_WORDS = { address: 'Reserve an IP', dns: 'Add a DNS record', lists: 'Block or allow websites', editor: 'Create or edit an item', delete: 'Delete', restore: 'Restore' }
 const CHIPS = [['there', 'Still there'], ['gone', 'Deleted'], ['all', 'All']]
@@ -61,6 +82,10 @@ export default function MadeList({ ro, empty }) {
   // even after the list says the item is Deleted, until it is closed.
   const [held, setHeld] = useState({})
   const [restore, setRestore] = useState(null)
+  const [restoring, setRestoring] = useState(false) // a restore is on its way, or its result is on screen
+  const feed = useRef(api)
+  feed.current = api
+  const reload = () => reloadList(feed)
   const restoreButton = useRef(null)
   const listRef = useRef(null)
   const [reveal, setReveal] = useState(null)
@@ -141,7 +166,7 @@ export default function MadeList({ ro, empty }) {
           <span className={it.status === 'there' ? '' : 'text-muted'}>{it.statusWord || (it.status === 'there' ? 'Still there' : 'Deleted')}</span>
         </div>
         <div className="flex-[0_0_auto] min-w-[5.5rem] max-w-full flex justify-end has-[[data-delete-open]]:basis-full">
-          {(canDel || held[it.key]) && <DeleteCheck kind={it.o.kind} id={it.o.id} what={it.name} ro={ro} onDone={api.refetch} onActive={(on) => setHeld((h) => ({ ...h, [it.key]: on }))} />}
+          {(canDel || held[it.key]) && <DeleteCheck kind={it.o.kind} id={it.o.id} what={it.name} ro={ro} onDone={reload} onActive={(on) => setHeld((h) => ({ ...h, [it.key]: on }))} />}
         </div>
         {it.o?.kind === 'demo_server' && (
           <ul className="basis-full text-note text-muted"><DemoServerLine o={it.o} info={demo?.[it.o.id]} /></ul>
@@ -172,7 +197,7 @@ export default function MadeList({ ro, empty }) {
     <>
       {runs.length > 0 && (
         <>
-          <UndoAll runs={runs} tenant={tenant} ro={ro} refetch={api.refetch} lead={lead} />
+          <UndoAll runs={runs} tenant={tenant} ro={ro} refetch={reload} lead={lead} />
           <div className="flex flex-wrap items-center gap-2 pb-3" role="group" aria-label="Find in this list">
             <TextInput {...MACHINE_TEXT} type="search" aria-label="Search" placeholder="Search, e.g. 10.250 or db01"
               className={`${FIELD_CLS} min-w-[11rem] flex-1 max-w-xs`} value={q} onChange={(e) => setQ(e.target.value)} />
@@ -229,7 +254,7 @@ export default function MadeList({ ro, empty }) {
           </>
         )}
       <OlderDemos api={api} ro={ro} />
-      {restore && here(restore.run) && <Suspense fallback={null}><RestoreCheck key={`${tenant}:${restore.key}`} item={restore} ro={ro} onClose={closeRestore} onShow={showRestored} /></Suspense>}
+      {restore && (here(restore.run) || restoring) && <RestoreFile onClose={closeRestore}><Suspense fallback={<p role="status" className="text-copy text-muted py-2">Getting the restore check…</p>}><RestoreCheck key={`${restore.run.tenant}:${restore.key}`} item={restore} ro={ro} switched={!here(restore.run)} onActive={setRestoring} onClose={closeRestore} onShow={showRestored} /></Suspense></RestoreFile>}
       <FetchError error={api.error} stale={runs.length > 0} what="what was made here" />
     </>
   )

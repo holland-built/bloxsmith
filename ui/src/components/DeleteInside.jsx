@@ -8,6 +8,7 @@ import { COLORS } from './ui.jsx'
 import Button from './ax/Button.jsx'
 import { checkDelete, confirmDelete } from '../lib/madeDelete.js'
 import { planInside, replanInside, runInsidePlan, summarize, writeState } from '../lib/deleteInside.js'
+import { holdPage } from '../lib/wizardState.js'
 import { useRefGate } from '../lib/refGate.js'
 
 const RESULT = {
@@ -31,7 +32,7 @@ export default function DeleteInside({ container, what, ro, onClose, onRefresh }
   const [rows, setRows] = useState([])
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
-  const [refreshed, setRefreshed] = useState(false)
+  const [refreshed, setRefreshed] = useState('no') // no, yes, failed
   const tenant = useRef('')
   const going = useRef(false)
   const cancelRef = useRef(null)
@@ -54,6 +55,10 @@ export default function DeleteInside({ container, what, ro, onClose, onRefresh }
     })()
     return () => { live = false }
   }, [kind, id])
+
+  // The run and its result outlive an account switch, which stops the run.
+  const keep = phase === 'running' || phase === 'done'
+  useEffect(() => (keep ? holdPage() : undefined), [keep])
 
   // The confirmation opens with focus on Cancel, as Delete's step does, so a
   // second Enter cannot delete.
@@ -119,7 +124,7 @@ export default function DeleteInside({ container, what, ro, onClose, onRefresh }
       setPhase('confirm')
     }
   }
-  async function refresh() { await onRefresh?.(); setRefreshed(true) }
+  async function refresh() { setRefreshed(await onRefresh?.() === false ? 'failed' : 'yes') }
 
   const willN = rows.filter((r) => r.fate === 'will').length
   const stays = rows.filter((r) => r.fate === 'stays')
@@ -169,7 +174,7 @@ export default function DeleteInside({ container, what, ro, onClose, onRefresh }
       {phase === 'done' && failed.length > 0 && (
         <p className="text-note text-muted">Nothing else was changed. Trying again checks each remaining item first.</p>
       )}
-      {phase === 'done' && <p className="text-note text-muted" data-inside-refresh="">{refreshed ? 'The list is refreshed.' : 'The list has not been refreshed yet, so it may still show the old state.'}</p>}
+      {phase === 'done' && <p className="text-note text-muted" data-inside-refresh="">{refreshed === 'yes' ? 'The list is refreshed.' : refreshed === 'failed' ? 'The list could not be refreshed, so it is out of date.' : 'The list has not been refreshed yet, so it may still show the old state.'}</p>}
       {((phase === 'confirm' && !error && stays.length === 0 && plan) || (phase === 'done' && failed.length > 0)) && <>
         {gate.box}
         {gate.blocked && <p className="text-note text-muted">Add a change reference to delete.</p>}
