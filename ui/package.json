@@ -23,7 +23,7 @@
     "tailwindcss": "^4.3.5"
   },
   "devDependencies": {
-    "@astryxdesign/cli": "0.7.22",
+    "@astryxdesign/cli": "0.7.24",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.0",
