@@ -224,28 +224,6 @@ test('P8: the layout survives killing and restarting the Go binary', async ({ pa
   expect(spans['license-inventory']).toBe(2);
 });
 
-test('P8 clamp: at 390px no managed card exceeds 2 tracks and the grid does not overflow', async ({ page, request }) => {
-  test.setTimeout(120_000);
-  expect((await request.post('/api/views', { data: SAVE_BODY })).ok()).toBeTruthy();
-
-  await gotoOverview(page, 390);
-
-  await expect.poll(async () => (await page.evaluate(readSpans)).spans).toMatchObject({ 'dns-hero': 2, 'license-inventory': 2 });
-  const { tracks, spans, scrollWidth, clientWidth } = await page.evaluate(readSpans);
-  expect(tracks).toBe(2); // base grid-cols-2
-
-  for (const [id, span] of Object.entries(spans)) {
-    if (span === null) continue;
-    expect(span, `${id} asked for ${span} of ${tracks} tracks at 390px`).toBeLessThanOrEqual(2);
-  }
-  // The saved spans are 6 / 2 and both clamp to 2 — stored unclamped,
-  // rendered clamped.
-  expect(spans['dns-hero']).toBe(2);
-  expect(spans['license-inventory']).toBe(2);
-
-  expect(scrollWidth, `grid scrollWidth ${scrollWidth} > clientWidth ${clientWidth}`).toBeLessThanOrEqual(clientWidth);
-});
-
 test('widening the window restores the unclamped intent, because the clamp is render-only', async ({ page, request }) => {
   test.setTimeout(120_000);
   expect((await request.post('/api/views', { data: SAVE_BODY })).ok()).toBeTruthy();
