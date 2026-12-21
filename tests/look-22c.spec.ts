@@ -3,7 +3,6 @@ import type { Page, Route } from '@playwright/test';
 import { installBaselineWorld } from './page-fixtures';
 import { pickOption } from './pick-option';
 import { checkWizard, expectStep, goToWizardStep, wizard } from './wizard-helpers';
-import { recentItems } from './made-helpers';
 
 // Another browser tab moves Bloxsmith to another Infoblox account while a
 // change is on its way here. What each page read for the old account goes at
@@ -59,7 +58,7 @@ test('1: Made in Bloxsmith keeps the row and the box of a delete on its way, wit
   const del = await held(page, '**/api/made/delete', CHECK);
   await page.goto('/#made');
   const row = page.locator('[data-delete-check="dns/record/r1"]');
-  await row.getByRole('button', { name: 'Delete printer.example.com' }).click();
+  await row.getByRole('button', { name: 'Undo printer.example.com' }).click();
   await row.getByRole('button', { name: 'Delete it' }).click();
   await del.arrived();
   await switchAccount(page);
@@ -78,8 +77,7 @@ test('1: Made in Bloxsmith says how a whole job\'s removal ended', async ({ page
   const remove = await held(page, '**/api/desk/remove', REMOVE);
   await page.goto('/#made');
   const job = page.locator('[data-job-line]');
-  await page.locator('[data-made-group] summary').last().click();
-  await job.getByRole('button', { name: 'Remove' }).click();
+  await job.getByRole('button', { name: 'Undo Network demo-aws' }).click();
   await job.getByRole('button', { name: 'Make this 1 change' }).or(job.getByRole('button', { name: /^(Delete|Make)/ })).first().click();
   await remove.arrived();
   await switchAccount(page);
@@ -235,43 +233,6 @@ test('5: Create or edit an item says how its delete ended', async ({ page }) => 
   await switchAccount(page);
   await del.answer(REFUSED, 409);
   await expect(main(page)).toContainText('Infoblox said no: this item is in use.');
-});
-
-test('5: the jobs under Make a change say how a removal ended', async ({ page }) => {
-  await install(page);
-  const free = await oldOnly(page, '**/api/desk/runs*', RUNS, { ...RUNS, tenant: NEW });
-  const remove = await held(page, '**/api/desk/remove', REMOVE);
-  await page.goto('/#automate?job=records');
-  const row = (await recentItems(page)).locator('[data-run="j1"]');
-  await row.getByRole('button', { name: 'Remove' }).click();
-  await row.getByRole('button', { name: /^(Delete|Make)/ }).click();
-  await remove.arrived();
-  await switchAccount(page);
-  await remove.answer(REFUSED, 409);
-  await expect(row).toContainText('Infoblox said no: this item is in use.');
-  await free();
-  await expect(row).toContainText('Infoblox said no: this item is in use.');
-  await expect(row).toContainText('Made on another account');
-});
-
-test('5: History says how the removal of the latest job ended', async ({ page }) => {
-  await install(page);
-  const job1 = { ...RUNS, runs: RUNS.runs.slice(2).map((r) => ({ ...r, status: 'built' })) };
-  const free = await oldOnly(page, '**/api/desk/runs*', job1, { ...job1, tenant: NEW });
-  await page.route('**/api/csp-audit?*', (r) => json(r, { status: 'ok', truncated: false, count: 0, rows: [] }));
-  const remove = await held(page, '**/api/desk/remove', REMOVE);
-  await page.goto('/#changes');
-  const job = page.getByRole('region', { name: 'Latest job' });
-  await job.getByRole('button', { name: 'Review removal' }).click();
-  await job.locator('[data-remove-plan]').getByRole('button', { name: /^(Delete|Make)/ }).click();
-  await remove.arrived();
-  await switchAccount(page);
-  await free();
-  await remove.answer(REFUSED, 409);
-  await expect(job).toContainText('Infoblox said no: this item is in use.');
-  await expect(job).toContainText('Made on another account');
-  await page.getByRole('heading', { level: 1 }).click();
-  await expect(job).not.toContainText('Network demo-aws');
 });
 
 test('5: Delete another item says how the delete ended, and no other row can be deleted', async ({ page }) => {

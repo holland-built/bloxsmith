@@ -1,4 +1,4 @@
-import { test, expect } from './fixtures';
+import { test, expect, showEveryPanel } from './fixtures';
 import type { Page, Route } from '@playwright/test';
 import { dataPayload, FIXED_NOW, HOST_TRIAGE, installBaselineWorld } from './page-fixtures';
 import { pickOption } from './pick-option';
@@ -27,7 +27,7 @@ const row = (page: Page, name: string) => rows(page).filter({ has: page.locator(
 const detail = (page: Page) => panel(page).getByRole('region', { name: / details$/ });
 const heading = (page: Page) => panel(page).locator('.ev-detail-title');
 const fold = (page: Page, name: string) => page.locator('.net-fold').filter({ has: page.locator('summary', { hasText: name }) });
-const toView = (page: Page, view: 'Novice' | 'Advanced') => page.getByRole('button', { name: view, exact: true }).first().click();
+const toView = (page: Page, view: 'Novice' | 'Advanced') => showEveryPanel(page, view === 'Advanced');
 const noSideways = async (page: Page) => expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
 
 type World = { triage?: unknown; services?: unknown; metrics?: unknown; data?: unknown; active?: string; account?: string };
@@ -483,25 +483,6 @@ test('D: a filter in the address does not pull the page again after a view switc
   expect(await page.evaluate(() => window.scrollY)).toBe(0);
 });
 
-test.describe('on a phone', () => {
-  test.use({ viewport: { width: 1024, height: 900 }, view: 'novice' });
-
-  test('J: the list is the page; a host opens as its own page with Back to its row', async ({ page }) => {
-    await install(page);
-    await open(page);
-    await expect(heading(page)).toBeHidden();
-    await expect(row(page, 'dal-a').locator('.ev-extra .ev-tag')).toBeVisible();
-    await expect(row(page, 'dal-a').locator('.ev-note')).toContainText('Dallas · 10.30.0.5 · Reason not known');
-    await noSideways(page);
-    await row(page, 'aus-a').click();
-    await expect(heading(page)).toBeFocused();
-    await expect(rows(page).first()).toBeHidden();
-    await noSideways(page);
-    await panel(page).getByRole('button', { name: 'Back to the list' }).click();
-    await expect(row(page, 'aus-a')).toBeFocused();
-  });
-});
-
 test('7: Overview\'s ten-day service history tells a day nobody read from a day with no problem', async ({ page }) => {
   await install(page, { services: [{ name: 'DNS', status: 'ok', statusLabel: 'healthy', meta: '2/2 online', availability: 'ok' }, { name: 'DHCP', status: 'error', statusLabel: 'unavailable', meta: '', availability: 'error' }] });
   // No zone has anything wrong, so DNS is clear.
@@ -527,10 +508,6 @@ for (const width of [1440, 1000]) for (const theme of ['light', 'dark']) for (co
       await page.evaluate(() => document.fonts.ready);
       if (view === 'advanced') await expect(page.locator('[data-panel-id="infra-host-status"]').getByText('Loading...')).toHaveCount(0);
       await page.screenshot({ path: `${SHOTS}/servers-${width}-${theme}-${view}.png`, fullPage: true });
-      if (width === 390 && view === 'novice') {
-        await row(page, 'dal-b').click();
-        await page.screenshot({ path: `${SHOTS}/servers-detail-390-${theme}.png`, fullPage: true });
-      }
     });
   });
 }

@@ -1,5 +1,5 @@
 import { mkdirSync } from 'node:fs';
-import { test, expect } from './fixtures';
+import { test, expect, showEveryPanel } from './fixtures';
 import { ASSET_DETAIL, ASSETS_BY_ADDRESS, ASSETS_BY_ADDRESS_NONE, FIXED_NOW, installBaselineWorld } from './page-fixtures';
 import type { Page, Route } from '@playwright/test';
 import { resizeTo } from './layout-helpers';
@@ -73,13 +73,13 @@ function gate() {
 test.describe('in Novice', () => {
   test.use({ view: 'novice' });
 
-  test('2, T5: an address typed on Overview shows the device, its model and both timelines in two presses', async ({ page }) => {
+  test('2, T5: an address typed in the search on Overview shows the device, its model and both timelines', async ({ page }) => {
     await world(page);
     await page.goto('/#overview');
-    const box = page.locator('[data-onebox]');
-    await box.click();
-    await box.fill(IP); // press 1: typing
-    await box.press('Enter'); // press 2
+    await page.getByRole('banner').getByRole('button', { name: 'Search', exact: true }).click();
+    const box = page.getByRole('dialog', { name: 'Command palette' }).getByRole('combobox');
+    await box.fill(IP);
+    await box.press('Enter');
     await expect(page).toHaveURL(/#dossier\?q=10\.1\.2\.3$/);
     await expect(holder(page).getByRole('heading', { name: 'print-srv-02' })).toBeVisible();
     await expect(holder(page)).toContainText('Model of cq/new');
@@ -121,7 +121,7 @@ test.describe('in Novice', () => {
     await expect(reading(page, 'threat')).not.toContainText('Loading');
     const before = asked.length;
     for (const view of ['Advanced', 'Novice']) {
-      await page.getByRole('button', { name: view, exact: true }).first().click();
+      await showEveryPanel(page, view === 'Advanced');
       await expect(page.locator('.sr')).toHaveAttribute('data-view', view.toLowerCase());
       await expect(holder(page).getByRole('heading', { name: 'scanner-12' })).toBeVisible();
       await expect(source(page, 'dns')).toBeVisible();
