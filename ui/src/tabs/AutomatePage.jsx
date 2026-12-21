@@ -7,7 +7,6 @@ import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { useApi } from '../lib/api.js'
 import { useReadOnly } from '../lib/writeTarget.js'
 import { setHashParams, useHashParams } from '../lib/hash.js'
-import { usePurpose } from '../lib/purpose.js'
 import { jobOn, useGroups } from '../lib/groups.js'
 import { firstStep, JOB_TITLES, jobPageTitle } from '../lib/automateJobs.js'
 import { dropWaiting, pageHeld, quickJobAccount, saveDraft, scopeWizardAccount, whenFree } from '../lib/wizardState.js'
@@ -20,7 +19,7 @@ const AutomateForms = lazy(() => import('./AutomateForms.jsx'))
 const JobWizardStart = lazy(() => import('../components/Wizard.jsx').then((m) => ({ default: m.JobWizardStart })))
 const QUICK = new Set(['ip', 'dns', 'network', 'branch', 'demo'])
 
-// Demo mode's examples above each form; never fetched on My real network.
+// The ready-made examples above each form, while the Demos part is on.
 const DemoExamples = lazy(() => import('../components/DemoExamples.jsx'))
 
 const isJob = (id) => Object.hasOwn(JOB_TITLES, id ?? '')
@@ -72,7 +71,7 @@ export default function AutomatePage() {
   const fullOpen = useCallback((id, on) => setFull((f) => (f[id] === on ? f : { ...f, [id]: on })), [])
   const automation = useReadOnly(), demos = useReadOnly('demos')
   const roOf = (id) => (id === 'demo' ? demos : automation)
-  const demo = usePurpose() === 'demo'
+  const demo = useGroups().demos
   const switches = useGroups()
   const hp = useHashParams()
   const runsApi = useApi('/api/desk/runs', { poll: 10000, live: true })

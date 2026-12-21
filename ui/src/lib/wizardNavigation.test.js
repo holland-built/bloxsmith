@@ -399,7 +399,7 @@ function automatePage(hp, extra = {}) {
   const events = {}
   const context = {
     DESCRIBE: ['describe', 'Describe a job'], JOB_TITLES: Object.fromEntries(JOB_GROUPS.flatMap(([, jobs]) => jobs)),
-    FORMS: { edit: 'editor-form' }, useReadOnly: () => ({ readOnly: false }), usePurpose: () => 'network',
+    FORMS: { edit: 'editor-form' }, useReadOnly: () => ({ readOnly: false }),
     useGroups: () => ({ dashboard: true, automation: true, reports: true, demos: true }), jobOn: () => true,
     useHashParams: () => hp, useApi: () => ({ data: { active: 'account-a', runs: [] }, refetch() {} }),
     PageTitle: 'h1', ReadOnlyNote: 'access', COLORS: {}, URLSearchParams,
@@ -447,7 +447,7 @@ for (const order of ['account first', 'reset event first']) {
     const values = new Map()
     const storage = { getItem: (k) => values.get(k), setItem: (k, v) => values.set(k, v) }
     const { page, events } = automatePage(hp, {
-      usePurpose: () => 'demo', localStorage: storage,
+      localStorage: storage,
       useApi: () => ({ data: { active: account, runs: [] }, refetch() {} }),
     })
     nodes(page.current, n => n.props.job === 'ip' && n.props.onPick)[0].props.onPick({ name: 'printer-02', space: 'old-space' })
