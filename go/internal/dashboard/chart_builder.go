@@ -12,7 +12,7 @@ import (
 	"bloxsmith/internal/cache"
 )
 
-// The "Build a chart" tab. The person picks from plain menus; this file turns
+// The "Charts" tab. The person picks from plain menus; this file turns
 // the picks into one Cube.js query from a fixed allow-list and runs it. No
 // model is involved anywhere, so every number on the chart came from the
 // tenant.

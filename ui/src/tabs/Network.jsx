@@ -2,7 +2,6 @@ import { subnetBands } from '../lib/inventoryCharts.js'
 import TextInput from '../components/ax/TextInput.jsx'
 import Button from '../components/ax/Button.jsx'
 import '../components/ax/choices.css'
-import AboutPage from '../components/AboutPage.jsx'
 import Chart, { ChartLoading } from '../components/Chart.jsx'
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import ItemLink from '../components/ItemLink.jsx'
@@ -22,6 +21,7 @@ import { UTIL_CRIT, UTIL_WARN, utilBand } from '../lib/utilBands.js'
 import { PROBLEM_SEV } from '../lib/severity.js'
 import { MACHINE_TEXT } from '../lib/machineText.js'
 import { jumpToPanel } from '../lib/jumpToPanel.js'
+import { useGroups } from '../lib/groups.js'
 import { useSavedChartPanels } from '../components/useSavedChartPanels.jsx'
 import Tip from '../components/Tip.jsx'
 import { DHCP_REQUEST_ROWS, DHCP_REQUEST_WINDOWS, dhcpTotal, HA_NOTE } from '../lib/dhcpRequests.js'
@@ -179,13 +179,7 @@ export default function Network() {
   return (
     <KeepPlace when={`${advanced} ${subnets.length > 0}`} find={lookedAt}>
     <div className="w-full px-6 py-5">
-      <div className="ov-look">
-        <div className="ov-head net-h1">
-          <PageTitle>Networks and DHCP</PageTitle>
-          <UpdatedPill api={data} tip="When the network inventory last arrived. It refreshes every 30 seconds." />
-        </div>
-      </div>
-      <AboutPage page="Networks and DHCP" />
+      <PageTitle className="mb-4" end={<UpdatedPill api={data} />}>Networks</PageTitle>
       {/* The shared strip, as on Infra and Assets (GUI audit B9). In Novice the
           same four numbers are the line under the list's name. */}
       {advanced && <HeadlineStrip label="Headline numbers" items={items} />}
@@ -227,13 +221,13 @@ export default function Network() {
             ],
           })}
           <Fold name="Utilization Distribution">{bands}</Fold>
-          <Fold name="IP spaces — most used">{spaces}</Fold>
+          <Fold name="IP spaces, most used">{spaces}</Fold>
           <Fold name="Overlapping ranges" failed={overlapsFailed(overlaps)} asked={hp.overlaps || (hp.focus === 'overlaps' && 'overlaps')}>{overlapping}</Fold>
           <Fold name="Cloud: planned vs built" asked={hp.plan}>{cloud}</Fold>
           {savedCharts.map((c) => <Fold key={c.key} name={c.props.chart.title}>{c}</Fold>)}
           <p className="net-more">
             To see every panel at once, move, resize or hide one, or sort the list,{' '}
-            <button type="button" className="text-link underline underline-offset-2" onClick={() => setView('advanced')}>switch to Advanced</button>.
+            <button type="button" className="text-link underline underline-offset-2" onClick={() => setView('advanced')}>show every panel</button>.
           </p>
         </div>
       )}
@@ -356,7 +350,7 @@ function IpamSpaces({ panelId, ipam }) {
   const status = ipam.data?.status
 
   return (
-    <Card panelId={panelId} span={2} title="IP spaces — most used" right={<span className="text-note text-muted">addresses used{capLabel ? ` · ${capLabel}` : ''}{ipam.error && ipam.data && !ipam.loading && status !== 'error' ? ' · last check failed, showing data from before' : ''}</span>}>
+    <Card panelId={panelId} span={2} title="IP spaces, most used" right={<span className="text-note text-muted">addresses used{capLabel ? ` · ${capLabel}` : ''}{ipam.error && ipam.data && !ipam.loading && status !== 'error' ? ' · last check failed, showing data from before' : ''}</span>}>
       {ipam.loading ? (
         <Skeleton h={220} />
       ) : (ipam.error && !ipam.data) || status === 'error' ? (
@@ -434,6 +428,7 @@ const overlapsFailed = (o) => ((!!o.error && !o.data) || (!o.loading && o.data?.
 function Overlaps({ panelId, overlaps, only, hp, opened }) {
   const [open, setOpen] = opened
   const listId = useId()
+  const canEdit = useGroups().automation
   // The server already sends the most spaces first; sorted here too so the
   // order on screen never depends on that.
   const all = useMemo(() => [...(overlaps.data?.groups ?? NO_ROWS)].sort((a, b) => b.spaces - a.spaces), [overlaps.data])
@@ -505,7 +500,7 @@ function Overlaps({ panelId, overlaps, only, hp, opened }) {
                                 // An address block has its own menu (right-click or Shift+F10).
                                 <ItemLink kind="block" value={r.prefix} id={r.id} space={m.id} label={`${withSize(r.prefix)}, open this address block in Create or edit an item`} className="underline">{withSize(r.prefix)}</ItemLink>
                               ) : (
-                                <a href={editorUrl(r)} aria-label={`${withSize(r.prefix)}, open this ${KIND_WORD[r.kind] || 'range'} in Create or edit an item`} className="text-link underline">{withSize(r.prefix)}</a>
+                                canEdit ? <a href={editorUrl(r)} aria-label={`${withSize(r.prefix)}, open this ${KIND_WORD[r.kind] || 'range'} in Create or edit an item`} className="text-link underline">{withSize(r.prefix)}</a> : withSize(r.prefix)
                               )}
                             </span>
                           ))}

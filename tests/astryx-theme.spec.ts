@@ -1,4 +1,4 @@
-import { test, expect } from './fixtures';
+import { test, expect, openSettings } from './fixtures';
 import { installBaselineWorld } from './page-fixtures';
 
 test.beforeEach(async ({ page }) => {
@@ -7,7 +7,7 @@ test.beforeEach(async ({ page }) => {
 
 for (const hasTouch of [false, true]) {
   test.describe(hasTouch ? 'touch' : 'mouse', () => {
-    test.use({ hasTouch, viewport: { width: 390, height: 844 } });
+    test.use({ hasTouch, viewport: { width: 1024, height: 900 } });
     for (const colorScheme of ['light', 'dark'] as const) {
       test(`Inter is the computed font inside the ${colorScheme} Astryx Theme wrapper`, async ({ page }) => {
         await page.emulateMedia({ colorScheme });
@@ -40,7 +40,7 @@ for (const hasTouch of [false, true]) {
         expect(Number.isFinite(bodyLeading)).toBe(true);
         expect(Number.isFinite(heading)).toBe(true);
         expect(heading).toBe(bodyLeading);
-        await page.getByRole('button', { name: 'Settings', exact: true }).click();
+        await openSettings(page);
         await expect(page.getByRole('dialog', { name: 'Settings' })).toHaveCSS('font-family', /^Inter,/);
       });
     }
@@ -52,7 +52,11 @@ test('html and Astryx keep the effective theme through Auto, light and dark', as
   await page.goto('/#overview');
   const html = page.locator('html');
   const wrapper = page.locator('#root > [data-astryx-theme="bloxsmith-house"]');
-  const toggle = page.locator('header [data-theme-toggle]');
+  const look = async (name: string) => {
+    await page.getByRole('button', { name: 'Parts and settings' }).click();
+    await page.getByRole('radio', { name: `${name} theme`, exact: true }).click();
+    await page.keyboard.press('Escape');
+  };
   async function effective(mode: 'light' | 'dark') {
     await expect(html).toHaveAttribute('data-theme', mode);
     await expect(wrapper).toHaveAttribute('data-theme', mode);
@@ -61,17 +65,17 @@ test('html and Astryx keep the effective theme through Auto, light and dark', as
   await effective('light');
   await page.emulateMedia({ colorScheme: 'dark' });
   await effective('dark');
-  await toggle.click(); // Auto -> Light, independent of the dark computer.
+  await look('Light'); // Independent of the dark computer.
   await effective('light');
   await page.reload();
   await effective('light');
-  await toggle.click(); // Light -> Dark.
+  await look('Dark');
   await effective('dark');
   await page.reload();
   await effective('dark');
   await page.emulateMedia({ colorScheme: 'light' });
   await effective('dark');
-  await toggle.click(); // Dark -> Auto.
+  await look('Auto');
   await effective('light');
   await page.reload();
   await effective('light');

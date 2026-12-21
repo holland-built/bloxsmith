@@ -65,8 +65,8 @@ func TestIPLicenceRoutesGETOnlyAndReadOnly(t *testing.T) {
 		t.Errorf("got %d queries, want 2 history + 7 licence", queries)
 	}
 	for _, path := range []string{"/api/csp/ip-history", "/api/csp/licence-use"} {
-		if got, ok := groupByPath[path]; !ok || got != grpProduct {
-			t.Errorf("%s not explicitly classified Product: %v %v", path, got, ok)
+		if got, ok := groupByPath[path]; !ok || (got != grpDashboard && path != "/api/csp/ip-history") || (path == "/api/csp/ip-history" && got != grpAlways) {
+			t.Errorf("%s is in the wrong part: %v %v", path, got, ok)
 		}
 	}
 }

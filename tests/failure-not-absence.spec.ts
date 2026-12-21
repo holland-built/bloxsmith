@@ -2,7 +2,7 @@ import { test, expect } from './fixtures';
 
 // Seven panels across five tabs used to render a backend-reported FAILURE
 // (an explicit availability/status/signals_degraded flag) identically to a
-// genuine empty read — "0 events", "no pending actions", "no issues
+// genuine empty read — "0 events", "No suggested actions", "no issues
 // detected", "No matches", "not entitled", "no DNSSEC data" all looked the
 // same whether the feed was dead or just quiet. Each block below stubs the
 // same endpoint twice — once as a hard failure, once as a genuine empty/ok
@@ -95,19 +95,19 @@ test.describe('Incidents → IQ Actions panel (IQ Actions feed)', () => {
   const DEAD = { actions: [], unavailable: 'IQ Actions service unavailable.', availability: 'error' };
   const EMPTY_OK = { actions: [], unavailable: 'No IQ Actions for this account.', availability: 'ok' };
 
-  test('dead feed shows unavailable wording, not "no pending actions"', async ({ page }) => {
+  test('dead feed shows unavailable wording, not "No suggested actions"', async ({ page }) => {
     await page.route('**/api/actions*', (route) => fulfillJson(route, DEAD));
     await page.goto('/#incidents');
     const card = page.locator('[data-panel-id="incidents-soc-queue"]');
     await expect(card.getByText(/Couldn't load suggested actions/i)).toBeVisible();
-    await expect(card.getByText(/no pending actions/i)).toHaveCount(0);
+    await expect(card.getByText(/no suggested actions/i)).toHaveCount(0);
   });
 
-  test('genuinely empty tenant still renders "no pending actions"', async ({ page }) => {
+  test('genuinely empty tenant still renders "No suggested actions"', async ({ page }) => {
     await page.route('**/api/actions*', (route) => fulfillJson(route, EMPTY_OK));
     await page.goto('/#incidents');
     const card = page.locator('[data-panel-id="incidents-soc-queue"]');
-    await expect(card.getByText(/no pending actions/i)).toBeVisible();
+    await expect(card.getByText(/no suggested actions/i)).toBeVisible();
     await expect(card.getByText(/Couldn't load suggested actions/i)).toHaveCount(0);
   });
 });

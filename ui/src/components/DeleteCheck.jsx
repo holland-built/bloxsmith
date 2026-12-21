@@ -15,6 +15,7 @@ import { isUnclear, writeFailureText } from '../lib/writeFailure.js'
 import { useRefGate } from '../lib/refGate.js'
 import './ax/Button.css'
 import { useHold } from '../lib/useHold.js'
+import { useOnPartOff } from '../lib/groups.js'
 
 // The "are you sure" box: a separate red button, a Cancel, and no timer. With
 // takeFocus, keyboard focus lands on Cancel, so a second Enter cannot delete,
@@ -83,7 +84,9 @@ export function InsideList({ inside, more, moreAtLeast, ro, onDeleted, label }) 
 // `title` names the item in its confirmation (with its kind word) when the
 // caller knows it; a nested item says Deleting cannot be undone, as the
 // mockup shows, since it is deleted on its own.
-export default function DeleteCheck({ kind, id, what, ro, onDone, asLink, title, warnUndo, onActive }) {
+// `word` names the button (Undo, on Made in Bloxsmith); `onShown` says when the
+// box opens and closes, so a table can give it the room.
+export default function DeleteCheck({ kind, id, what, ro, onDone, asLink, title, warnUndo, onActive, onShown, word = 'Delete' }) {
   const [check, setCheck] = useState(null)
   const [busy, setBusy] = useState(false)
   const [sending, setSending] = useState(false)
@@ -92,12 +95,16 @@ export default function DeleteCheck({ kind, id, what, ro, onDone, asLink, title,
   const [fail, setFail] = useState(null) // why the confirmed delete did not happen
   const [all, setAll] = useState(false) // the delete-what-is-inside box is open
   const wrapRef = useRef(null)
+  const asked = useRef(0) // a check's late answer is dropped once Automation is switched off
+  useOnPartOff('automation', () => { if (!sending && !fail && !all) { asked.current++; setBusy(false); setCheck(null) } })
 
   async function ask() {
+    const mine = ++asked.current
     setBusy(true)
     setError(null)
     setFail(null)
     const r = await checkDelete(kind, id)
+    if (mine !== asked.current) return
     setBusy(false)
     if (!r.ok) setError(r.data?.error || failureText(r.status, 'check this delete'))
     else setCheck(r.data)
@@ -155,6 +162,16 @@ export default function DeleteCheck({ kind, id, what, ro, onDone, asLink, title,
     wrapRef.current?.focus()
   }
 
+  const boxed = !!check
+  const wasBoxed = useRef(false)
+  useEffect(() => {
+    onShown?.(boxed)
+    // The button pressed is gone by now, so the keyboard would start at the top of the page.
+    if (wasBoxed.current !== boxed && document.activeElement === document.body) wrapRef.current?.focus()
+    wasBoxed.current = boxed
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [boxed])
+
   const safe = check?.made && !check?.blocked
   const listed = !!check?.blocked && Array.isArray(check?.inside) && check.inside.length > 0
   return (
@@ -162,10 +179,10 @@ export default function DeleteCheck({ kind, id, what, ro, onDone, asLink, title,
       {/* Always here, so a screen reader hears why this cannot be deleted. */}
       <span aria-live="polite" className="sr-only">{check?.blocked || ''}</span>
       {!check && (
-        <button type="button" disabled={busy} onClick={ask} aria-label={what ? `Delete ${what}` : undefined}
+        <button type="button" disabled={busy} onClick={ask} aria-label={what ? `${word} ${what}` : undefined}
           className={asLink ? 'text-copy underline underline-offset-2' : 'text-note px-2 py-1 rounded-control border border-border text-txt hover:border-border-hover'}
           style={asLink ? { color: COLORS.link } : undefined}>
-          {busy ? 'Checking…' : 'Delete'}
+          {busy ? 'Checking…' : word}
         </button>
       )}
       {check && all && (

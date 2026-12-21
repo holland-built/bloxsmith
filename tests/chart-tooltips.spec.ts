@@ -66,7 +66,7 @@ const CHARTS: Chart[] = [
   { tab: 'overview', panel: 'overview-threat-lookups', what: 'Threat lookups up and down bars' },
   { tab: 'overview', panel: 'overview-dns-days', what: 'DNS queries by day columns' },
   { tab: 'dns', panel: 'dns-query-rate', what: 'Query Rate area' },
-  { tab: 'dns', panel: 'dns-query-volume-7d', what: 'Query Volume — 7d bars' },
+  { tab: 'dns', panel: 'dns-query-volume-7d', what: 'Query Volume, 7d bars' },
   { tab: 'security', panel: 'security-threat-events', what: 'Threat Events by severity' },
   { tab: 'security', panel: 'security-threat-feed-activity', what: 'Threat List Activity bars' },
   { tab: 'incidents', panel: 'incidents-action-volume', what: 'Action Volume bars' },

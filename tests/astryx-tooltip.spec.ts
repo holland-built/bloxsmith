@@ -28,7 +28,7 @@ for (const failure of [false, true]) {
       else await route.continue();
     });
     try {
-      await page.setViewportSize({ width: 390, height: 900 });
+      await page.setViewportSize({ width: 1024, height: 900 });
       await page.goto('/#infra');
       const trigger = page.getByRole('button', { name: 'How hosts are ranked' });
       await expect(trigger).toBeVisible();
@@ -69,7 +69,7 @@ for (const failure of [false, true]) {
 }
 
 for (const theme of ['light', 'dark']) {
-  for (const width of [1440, 390]) {
+  for (const width of [1440]) {
     for (const tab of ['daily', 'infra']) {
       test(`Tip picture ${tab} ${theme} ${width}`, async ({ page }) => {
         await page.setViewportSize({ width, height: 1000 });

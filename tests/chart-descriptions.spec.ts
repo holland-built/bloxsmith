@@ -45,7 +45,7 @@ async function chartsInAccessibilityTree(page: Page) {
 // The charts the fixture world draws, page by page, by name.
 const PAGES: [string, string[]][] = [
   ['overview', ['DNS queries, last 24 hours chart', 'Threat lookups chart', 'DNS queries by day chart']],
-  ['dns', ['DNS Query Rate — 24h chart', 'Query Volume — 7d chart']],
+  ['dns', ['DNS Query Rate, 24h chart', 'Query Volume, 7d chart']],
   ['security', ['Threat events by hour chart', 'Threat list activity chart']],
   ['incidents', ['Action volume chart']],
 ];
@@ -102,7 +102,7 @@ test('a long run gives its ends, its lowest and its highest: a week of queries',
   await page.goto('/#dns');
   await expect(page.locator(CHART)).toHaveCount(2, { timeout: 20_000 });
   // Polled: one look right after the charts arrive can be too early.
-  await expect.poll(() => descriptionOf(page, 'Query Volume — 7d chart'), { timeout: 20_000 }).toBe(
+  await expect.poll(() => descriptionOf(page, 'Query Volume, 7d chart'), { timeout: 20_000 }).toBe(
     'Queries: 7 values, Dec 26 to Jan 1. Lowest 1,000 at Dec 26, highest 2,500 at Jan 1.',
   );
 });

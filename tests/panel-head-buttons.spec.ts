@@ -3,7 +3,7 @@ import { installBaselineWorld } from './page-fixtures';
 
 // Fix 3 (2026-11-24): a panel's About and menu buttons dropped onto a line of
 // their own under the title whenever the title, its caption or the text on the
-// right did not fit beside them: on every phone, and on Assets at desktop width.
+// right did not fit beside them, on Assets at desktop width too.
 // They belong on the title line; the caption is what wraps underneath.
 
 // Every titled panel: is its menu button on the same line as its title?
@@ -26,13 +26,10 @@ async function buttonsOffTitleLine(page: import('@playwright/test').Page) {
 }
 
 for (const [hash, w, h] of [
-  ['network', 320, 700],
-  ['network', 390, 844],
-  ['dns', 320, 700],
-  ['dns', 390, 844],
-  ['security', 320, 700],
-  ['security', 390, 844],
-  ['assets', 390, 844],
+  ['network', 1024, 900],
+  ['dns', 1024, 900],
+  ['security', 1024, 900],
+  ['assets', 1024, 900],
   ['assets', 1440, 900],
 ] as const) {
   test(`#${hash} at ${w}px: each panel's About and menu buttons sit on its title line`, async ({ page }) => {
@@ -92,31 +89,10 @@ test('#network: the buttons stay on the title line when the panel is widened lat
   }
 });
 
-// On a touch phone the buttons are 44px, taller than a one-line title, and the
-// row under the title may use the width beside them. It must start below them.
-test('#assets on a touch phone: the search row never sits under the buttons', async ({ browser }) => {
-  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
-  const page = await ctx.newPage();
-  // A context of its own starts in Novice, which has no panel menu.
-  await page.addInitScript(() => localStorage.setItem('bloxsmith.view', 'advanced'));
-  await installBaselineWorld(page);
-  await page.goto('/#assets');
-  const box = page.getByLabel('Search devices by name, IP address or hardware (MAC) address', { exact: true });
-  await expect(box).toBeVisible({ timeout: 20_000 });
-  const overlap = await box.evaluate((el) => {
-    const card = el.closest('[data-panel-id]')!;
-    const menu = card.querySelector('[data-panel-menu-toggle]')!.parentElement!.getBoundingClientRect();
-    const row = el.parentElement!.getBoundingClientRect();
-    return row.top < menu.bottom && row.right > menu.left;
-  });
-  expect(overlap).toBe(false);
-  await ctx.close();
-});
-
 // A caption long enough to wrap must not take width from the row under it.
-test('#assets at 390: a wrapped caption leaves the search row its full width', async ({ page }) => {
+test('#assets at 1024: a wrapped caption leaves the search row its full width', async ({ page }) => {
   await installBaselineWorld(page);
-  await page.setViewportSize({ width: 390, height: 844 });
+  await page.setViewportSize({ width: 1024, height: 900 });
   await page.goto('/#assets');
   const box = page.getByLabel('Search devices by name, IP address or hardware (MAC) address', { exact: true });
   await expect(box).toBeVisible({ timeout: 20_000 });

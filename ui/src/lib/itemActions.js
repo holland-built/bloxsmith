@@ -7,6 +7,7 @@
 // on the clipboard). Nothing here writes to Infoblox: every job still shows
 // Preview and waits for the person to press Apply or Build.
 import { classifyIndicator } from './indicator.js'
+import { getGroups, linkOn } from './groups.js'
 import { blockHref, itemHref, MENU_KINDS } from './itemHref.js'
 
 export { MENU_KINDS }
@@ -31,7 +32,10 @@ const bareZone = (q) => q.replace(/\.$/, '')
 const isSpaceId = (s) => clean(s).startsWith('ipam/ip_space/')
 const isIP = (q) => ['ipv4', 'ipv6'].includes(classifyIndicator(q)?.kind)
 
-export function itemActions({ kind, q, id, space } = {}) {
+/** The actions for one item, less those into a part that is switched off. */
+export const itemActions = (item) => allActions(item).filter((a) => linkOn(getGroups(), a.href))
+
+function allActions({ kind, q, id, space } = {}) {
   const value = clean(q)
   if (BLANKS.has(value)) return []
   const copy = { key: 'copy', label: 'Copy', copy: value }

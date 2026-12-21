@@ -1,4 +1,4 @@
-import { test, expect } from './fixtures';
+import { test, expect, openSettings } from './fixtures';
 import { installBaselineWorld } from './page-fixtures';
 
 // Every /api/ response is faked from tests/page-fixtures.ts.
@@ -26,7 +26,7 @@ test('default theme is Auto; Settings can switch to light and it persists', asyn
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
 
   // The switch lives in Settings now, not the top bar.
-  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await openSettings(page);
   await page.getByRole('dialog', { name: 'Settings' }).getByRole('button', { name: 'Appearance', exact: true }).click();
   await expect(page.getByRole('dialog', { name: 'Settings' }).getByRole('radio', { name: 'Auto theme' })).toHaveAttribute('aria-checked', 'true');
   await page.getByRole('dialog', { name: 'Settings' }).getByRole('radio', { name: 'Light theme' }).click();
@@ -48,38 +48,33 @@ test('Auto follows the computer, including changes while the page is open', asyn
   await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(255, 255, 255)');
   await page.emulateMedia({ colorScheme: 'dark' });
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
-  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(16, 24, 21)');
+  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(5, 6, 7)');
   await page.emulateMedia({ colorScheme: 'light' });
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
   await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(255, 255, 255)');
   expect(await page.evaluate(() => localStorage.getItem('theme'))).toBeNull();
 });
 
-for (const width of [390, 1280]) {
-  test(`header cycles Light, Dark, Auto and remembers Auto at ${width}px`, async ({ page }) => {
-    await page.setViewportSize({ width, height: 844 });
-    await page.emulateMedia({ colorScheme: 'light' });
-    await page.goto('/');
-    const toggle = page.locator('header [data-theme-toggle]');
-    const html = page.locator('html');
-    await expect(toggle).toHaveAccessibleName('Switch to light mode');
-    await toggle.click();
-    expect(await page.evaluate(() => localStorage.getItem('theme'))).toBe('light');
-    await expect(toggle).toHaveAccessibleName('Switch to dark mode');
-    await toggle.click();
-    await expect(html).toHaveAttribute('data-theme', 'dark');
-    expect(await page.evaluate(() => localStorage.getItem('theme'))).toBe('dark');
-    await expect(toggle).toHaveAccessibleName('Switch to Auto mode');
-    await toggle.click();
-    await expect(html).toHaveAttribute('data-theme', 'light');
-    expect(await page.evaluate(() => localStorage.getItem('theme'))).toBe('system');
-    await page.reload();
-    await expect(toggle).toHaveAccessibleName('Switch to light mode');
-    await page.emulateMedia({ colorScheme: 'dark' });
-    await expect(html).toHaveAttribute('data-theme', 'dark');
-    expect(await page.evaluate(() => localStorage.getItem('theme'))).toBe('system');
-  });
-}
+test('Parts and settings offers Light, Dark and Auto, and remembers the pick', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'light' });
+  await page.goto('/');
+  const html = page.locator('html');
+  const pick = async (name: string) => {
+    if (!await page.getByRole('dialog', { name: 'Parts and settings' }).isVisible()) await page.getByRole('button', { name: 'Parts and settings' }).click();
+    await page.getByRole('radio', { name, exact: true }).click();
+    await expect(page.getByRole('radio', { name, exact: true })).toHaveAttribute('aria-checked', 'true');
+    return page.evaluate(() => localStorage.getItem('theme'));
+  };
+  expect(await pick('Light theme')).toBe('light');
+  expect(await pick('Dark theme')).toBe('dark');
+  await expect(html).toHaveAttribute('data-theme', 'dark');
+  expect(await pick('Auto theme')).toBe('system');
+  await expect(html).toHaveAttribute('data-theme', 'light');
+  await page.reload();
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await expect(html).toHaveAttribute('data-theme', 'dark');
+  expect(await page.evaluate(() => localStorage.getItem('theme'))).toBe('system');
+});
 
 test('charts recolor under light theme', async ({ page }) => {
   // The columns on Overview: each theme paints its own colour, from the theme.
@@ -114,12 +109,12 @@ for (const theme of ['dark', 'light'] as const) {
           .replace(/^#([a-f0-9])([a-f0-9])([a-f0-9])$/, '#$1$1$2$2$3$3')));
     }, names);
     expect(actual).toEqual(theme === 'dark' ? [
-      '#5fed83', '#f0883e', '#d9e8ff', '#1e8a96', '#ffb86b', '#5e6ad2', '#f472b6', '#2cc5c5',
-      '#12301f', '#1b5233', '#2b7a4b', '#5fed83', '#c4f9d2',
+      '#a8e7cb', '#f0883e', '#d9e8ff', '#1e8a96', '#ffb86b', '#5e6ad2', '#f472b6', '#2cc5c5',
+      '#21312f', '#3a564c', '#55796a', '#a8e7cb', '#ddf7eb',
       '#ffc79a', '#f0883e', '#8a4e22', '#3a3d44', '#1c5fa8', '#2997ff', '#a9d4ff',
     ] : [
-      '#168550', '#c2570c', '#12305f', '#0a7e8c', '#7a5230', '#c2338b', '#8250df', '#5b6b7f',
-      '#ddf2e7', '#a5d8be', '#4fa57a', '#168550', '#08462b',
+      '#10583e', '#c2570c', '#12305f', '#0a7e8c', '#7a5230', '#c2338b', '#8250df', '#5b6b7f',
+      '#e1f3eb', '#b9d6c9', '#8fb5a5', '#10583e', '#08301f',
       '#8a3c06', '#c2570c', '#ebb088', '#d2d2d7', '#a9cef5', '#0071e3', '#00458f',
     ]);
     await page.evaluate(() => document.fonts.ready);

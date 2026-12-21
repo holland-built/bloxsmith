@@ -16,7 +16,7 @@
 // live tenant on the day this test was written: 487 subnets loaded, 460 after
 // the panel's own /29-/32 exclusion, 20 drawn, nothing on screen saying so —
 // under a filter box and a site selector whose whole purpose is to narrow a set
-// the user cannot see the size of. "IPAM Spaces — Top Used" had the same shape:
+// the user cannot see the size of. "IP spaces, most used" had the same shape:
 // 31 ranked, 12 drawn, and a right-hand label reading only "addresses used".
 //
 // ---------------------------------------------------------------------------

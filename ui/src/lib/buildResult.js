@@ -59,7 +59,7 @@ export function builtParts(reply) {
 
 /**
  * A Build that failed: what may still be there, and what is known about the rest.
- * inUndo: Undo a job lists it. byHand: some of it only Create or edit an item can find.
+ * inUndo: Made in Bloxsmith lists it. byHand: some of it only Create or edit an item can find.
  */
 export function leftParts(left) {
   if (!left) return null

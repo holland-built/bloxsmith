@@ -1,7 +1,4 @@
-/* Overview's top half in the look the owner picked on 2026-11-09 (the
-   dashboard-design skill): soft cards, a pill for the update time, soft-fill
-   selection, numbers with their words in tips. Both themes
-   follow the shared app tokens. Meaning colours match the app's ok, warn and crit. */
+/* The closed section of Overview, and the ov-* look other pages borrow. */
 .ov-look {
   --ov-card: var(--color-card); --ov-soft: var(--color-fill-quiet);
   --ov-ink: var(--color-txt); --ov-ink2: var(--color-muted); --ov-muted: var(--color-muted);
@@ -16,35 +13,19 @@
 .ov-look :focus-visible { outline: 2px solid var(--ov-accent); outline-offset: 2px; border-radius: var(--radius-mark) }
 .ov-muted { color: var(--ov-muted) } .ov-small { font-size: var(--text-hint) }
 
-.ov-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px }
-.ov-head h1 { margin: 0 }
 .ov-pill { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--ov-line2); background: var(--ov-card); @apply rounded-full; padding: 4px 12px; font-size: var(--text-hint); color: var(--ov-ink2) }
 .ov-live { width: 7px; height: 7px; @apply rounded-full; background: var(--ov-ok) }
 .ov-live.down { background: var(--ov-crit) } .ov-live.wait { background: var(--ov-muted) }
 
 .ov-card { background: var(--ov-card); border: 1px solid var(--ov-line); border-radius: var(--radius-surface); box-shadow: none }
-.ov-card-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; padding: 14px 18px 8px }
-.ov-card-head h2 { font-size: var(--text-copy); font-weight: 600; margin: 0 }
-.ov-head-right { display: inline-flex; gap: 12px; align-items: baseline; min-width: 0; text-align: right }
-/* A button that looks like one, not like a link (screen audit A13). The soft
-   accent tint is the one the briefing's item buttons use. */
-/* A quiet filled secondary button. */
-.ov-btn { border: 1px solid var(--color-border); min-height: 28px; padding: 0 12px; border-radius: var(--radius-control); font: inherit; font-size: var(--text-copy); color: var(--color-field-txt); background: var(--color-card); cursor: pointer }
-.ov-btn:focus-visible { outline: 2px solid var(--color-accent-mark); outline-offset: 2px }
-@media (hover: hover) { .ov-btn:hover { border-color: var(--color-border-hover) } }
-@media (pointer: coarse) { .ov-btn { min-height: 44px } }
 
 .ov-num { font-size: var(--text-num); font-weight: 500; letter-spacing: -.03em; line-height: 1.1 }
 .ov-num small { font-size: var(--text-label); letter-spacing: 0; color: var(--ov-muted); font-weight: 400 }
 .ov-verdict { font-size: var(--text-hint); font-weight: 600 }
 .ov-verdict.ok, .ov-verdict.none { color: var(--ov-ink2) } .ov-verdict.warn { color: var(--ov-warn) } .ov-verdict.crit { color: var(--ov-crit) }
-.ov-act { color: var(--color-link) !important; font-size: var(--text-label); white-space: nowrap }
 
 /* tiles: one card with hairlines; the selected tile gets the soft fill */
 .ov-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); overflow: hidden }
-/* One service tile per row on a phone: two columns left one tile alone and
-   wrapped IPAM's unit onto three lines (GUI audit R2-A7). */
-@media (max-width: 420px) { .ov-kpis:not(.sec-kpis) { grid-template-columns: 1fr } }
 .ov-kpi { all: unset; box-sizing: border-box; padding: 8px; border-right: 1px solid var(--ov-line); cursor: pointer; display: block }
 .ov-kpi:last-child { border-right: 0 }
 .ov-kpi-in { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border-radius: var(--radius-control); color: var(--ov-ink2) }
@@ -57,63 +38,22 @@
 .ov-kpi:focus-visible { outline: none } .ov-kpi:focus-visible .ov-kpi-in { outline: 2px solid var(--ov-accent) }
 .ov-kpi-top { display: flex; justify-content: space-between; gap: 8px; font-size: var(--text-label) }
 
-/* The key numbers use their panel's own width, not the window. */
-.ov-keys-box { container: ov-keys / inline-size }
-/* A loading cell is as tall as a read one, so the page below does not jump. */
-.ov-keys { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); grid-auto-rows: minmax(148px, auto); overflow: hidden }
-.ov-look .ov-key { cursor: pointer }
-.ov-key { display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 14px 16px; border-inline-start: 1px solid var(--ov-line); font-size: var(--text-copy) }
-.ov-key:first-child { border-inline-start: 0 }
-.ov-key-label { display: flex; gap: 6px; align-items: center; font-weight: 500; line-height: 20px }
-.ov-key-label .br-mark { width: 11px; height: 11px }
-.ov-key-number { --text-figure: var(--chart-number-size); font-size: var(--text-figure); line-height: 32px; font-weight: 600; letter-spacing: -.02em }
-.ov-key-number small { font-size: var(--text-copy); line-height: 1; font-weight: 400; letter-spacing: 0; color: var(--ov-muted) }
-.ov-key-unread { font-size: var(--text-title); letter-spacing: 0 }
-.ov-key-line { color: var(--ov-muted); line-height: 20px; overflow-wrap: anywhere }
-.ov-key-drawing { margin-top: auto; padding-top: 6px }
-.ov-look .ov-key:focus-visible { outline-offset: -3px; border-radius: 0 }
-@media (hover: hover) {
-  .ov-look a.ov-key:hover { text-decoration: none; background: var(--ov-soft) }
-}
-@container ov-keys (width < 900px) {
-  .ov-keys { grid-template-columns: repeat(2, minmax(0, 1fr)) }
-  .ov-key { border-inline-start: 0; border-top: 1px solid var(--ov-line) }
-  /* By type: Tip puts its words for screen readers between the links. */
-  .ov-key:nth-of-type(-n + 2) { border-top: 0 }
-  .ov-key:nth-of-type(even) { border-inline-start: 1px solid var(--ov-line) }
-  .ov-key:last-of-type { grid-column: 1 / -1 }
-}
-@container ov-keys (width < 560px) {
-  .ov-keys { grid-template-columns: minmax(0, 1fr); grid-auto-rows: auto }
-  .ov-key, .ov-key:nth-of-type(even) { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 12px; align-items: baseline; padding: 8px 12px; border-inline-start: 0; border-top: 1px solid var(--ov-line) }
-  .ov-key:first-child { border-top: 0 }
-  .ov-key-number { font-size: var(--text-title); line-height: 26px; white-space: nowrap }
-  .ov-key-unread { font-size: var(--text-copy) }
-  .ov-key-line, .ov-key-drawing { display: none }
-  .ov-key-warning { display: block; grid-column: 1 / -1; margin-top: 2px }
-}
-
-/* the board: one row per service */
-.ov-board-box { padding-bottom: 4px }
-.ov-board .ov-board-head th { padding-top: 0; padding-bottom: 6px; border-top: 0; font-size: var(--text-note); color: var(--ov-muted) }
-.ov-board { width: 100%; border-collapse: collapse }
-.ov-board th, .ov-board td { text-align: left; padding: 12px 18px; border-top: 1px solid var(--ov-line); font-weight: 400; vertical-align: middle }
-.ov-board tbody th { font-weight: 600; white-space: nowrap; width: 90px }
-.ov-board .ov-mid { min-width: 0 }
-.ov-issues { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px }
-.ov-issue { display: inline-flex; align-items: center; gap: 8px; max-width: 100% }
-.ov-flag { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--ov-line2); @apply rounded-full; padding: 3px 10px; font-size: var(--text-hint); max-width: 100% }
-.ov-flag.crit { border-color: color-mix(in srgb, var(--ov-crit) 45%, transparent) }
-.ov-flag.warn { border-color: color-mix(in srgb, var(--ov-warn) 45%, transparent) }
-.ov-flag.standing { color: var(--ov-ink2) }
-.ov-flag.standing .ov-dot { background: transparent; box-shadow: inset 0 0 0 2px var(--ov-muted) }
-.ov-flag.standing.crit .ov-dot { box-shadow: inset 0 0 0 2px var(--ov-crit) }
-.ov-flag.standing.warn .ov-dot { box-shadow: inset 0 0 0 2px var(--ov-warn) }
-/* "Ask why" on every line read as clutter (owner): it shows on the issue
-   under the pointer or with focus, and always on touch screens. */
-.ov-ask { opacity: 0 }
-.ov-issue:hover .ov-ask, .ov-issue:focus-within .ov-ask { opacity: 1 }
-@media (hover: none) { .ov-ask { opacity: 1 } }
+/* Also today and Service details, beside each other. */
+.ov-pair { padding-top: 14px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px 48px; margin-bottom: 24px }
+.ov-pair h3 { font-size: var(--text-body); font-weight: 600; padding-bottom: 8px; border-bottom: 1px solid var(--color-border) }
+.ov-pair a { color: var(--color-link); text-decoration: none }
+.ov-pair a:hover { text-decoration: underline }
+.ov-pair :focus-visible { outline: 2px solid var(--color-accent-mark); outline-offset: 2px; border-radius: var(--radius-mark) }
+.ov-facts { margin: 0; font-size: var(--text-body) }
+.ov-fact { display: grid; grid-template-columns: 140px minmax(0, 1fr); gap: 16px; padding-block: 9px; border-bottom: 1px solid var(--color-border) }
+.ov-fact dt { color: var(--color-muted) } .ov-fact dd { margin: 0; overflow-wrap: anywhere }
+.ov-board { width: 100%; border-collapse: collapse; font-size: var(--text-body) }
+.ov-board :is(th, td) { padding: 9px 16px 9px 0; border-bottom: 1px solid var(--color-border); font-weight: 400; text-align: start; vertical-align: top }
+.ov-board tbody th { width: 100px; font-weight: 500 }
+.ov-issues { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px }
+.ov-issue { display: flex; align-items: baseline; gap: 14px }
+.ov-issue a { flex: none }
+.ov-flag { display: inline-flex; align-items: baseline; gap: 8px; min-width: 0; overflow-wrap: anywhere }
 
 /* Service history: solid days, outlined when not on record. */
 .ov-strip { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 4px; min-width: 0 }
@@ -123,51 +63,40 @@
 .ov-day.warn { background: linear-gradient(to top, var(--color-status-warning-foot) 0 6px, transparent 6px) var(--color-status-warning-fill); box-shadow: inset 0 0 0 1.5px var(--color-status-warning-edge) } .ov-day.crit { background: var(--color-status-error) }
 .ov-day.none { background: var(--color-chart-no-data); outline: 1px solid var(--color-chart-no-data-edge); outline-offset: -1px }
 
-.ov-dot { display: inline-block; width: 8px; height: 8px; @apply rounded-full; flex: none; background: var(--ov-muted) }
-.ov-dot.warn { background: var(--ov-warn) } .ov-dot.crit { background: var(--ov-crit) }
+.ov-dot { display: inline-block; width: 8px; height: 8px; @apply rounded-full; flex: none; background: var(--color-muted) }
+.ov-dot.warn { background: var(--color-warn) } .ov-dot.crit { background: var(--color-crit) }
 .ov-chip { display: inline-block; @apply rounded-full; padding: 2px 10px; font-size: var(--text-hint); font-weight: 600; text-transform: capitalize }
 .ov-chip.none { background: var(--ov-soft); color: var(--ov-muted) }
 .ov-chip.ok { background: var(--pill-ok-bg); color: var(--pill-ok-fg) }
 .ov-chip.warn { background: var(--pill-warn-bg); color: var(--pill-warn-fg) }
 .ov-chip.crit { background: var(--pill-crit-bg); color: var(--pill-crit-fg) }
 
-/* Keep the narrower, two-column service board inside its own box. */
-@media (max-width: 900px) {
-  .ov-board-box { overflow-x: auto }
-  .ov-board th, .ov-board td { padding: 12px 10px }
-}
-
 /* one tip system: hover, focus, or tap */
 .ov-tipwrap { position: relative; cursor: help }
 .ov-tip-sub { display: block; color: var(--color-muted); font-size: var(--text-note) }
 
-/* The picked Big columns layout; CardGrid still owns saved order and sizes. */
-.ov-charts { --sp-grid-gap: 12px; margin: 12px 0 32px }
-/* The heading is as tall in both views, so a switch moves no panel. */
-.ov-charts > h2 { display: flex; align-items: center; min-height: 54px; font-size: var(--text-copy); font-weight: 600 }
-.ov-charts > h2 button { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 54px; font: inherit; color: inherit; text-align: left; background: transparent; cursor: pointer }
-.ov-charts > h2 button .br-fold-mark { color: var(--color-muted) }
+/* Everything else, in one closed section. CardGrid still owns saved order and sizes. */
+.ov-charts, .ov-flat { --sp-grid-gap: 12px 32px }
+.ov-charts { margin-top: 10px; border-top: 1px solid var(--color-border) }
+.ov-charts > h2 button { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 50px; padding: 0 6px; font-size: var(--text-body); font-weight: 500; text-align: start; cursor: pointer }
+.ov-charts > h2 svg { flex: none; color: var(--color-muted) }
+.ov-charts > h2 button[aria-expanded="true"] svg { transform: rotate(90deg) }
 .ov-charts > h2 button:focus-visible { outline: 2px solid var(--color-accent-mark); outline-offset: -3px; border-radius: var(--radius-control) }
-.ov-charts > h2 button[aria-expanded="true"] .br-fold-mark { transform: rotate(180deg) }
-.ov-charts > h2 button[aria-expanded="false"] { width: 100%; padding: 14px 18px; border: 1px solid var(--color-card-border); border-radius: var(--radius-surface); background: var(--color-card) }
-@media (hover: hover) { .ov-charts > h2 button[aria-expanded="false"]:hover { background: var(--color-fill-row-hover) } }
-/* Arrange panels sits at the end of the heading's line; with its note about panels off the page, only where both fit. */
-.ov-charts > h2 button[aria-expanded="true"] { max-width: calc(100% - 130px) }
-#ov-panels > [data-testid="hidden-tiles"] { position: relative; width: max-content; margin: -44px 0 10px auto; min-height: 34px }
-@media (pointer: coarse) { #ov-panels > [data-testid="hidden-tiles"] { margin: -49px 0 5px auto } }
-@media (max-width: 700px) { #ov-panels > [data-testid="hidden-tiles"]:has(> span) { width: auto; margin: 0 0 12px } }
+@media (hover: hover) { .ov-charts > h2 button:hover { background: var(--color-fill-hover) } }
 
 .ov-charts [data-card-grid] { --grid-tracks: 6; grid-template-columns: repeat(6, minmax(0, 1fr)) }
-.ov-charts [data-panel-id] { padding: 12px 14px; border-radius: 12px; min-width: 0 }
+/* Panels without a box: a hairline over each, on Overview, Morning review and Incidents. */
+:is(.ov-charts, .ov-flat) [data-panel-id] { padding: 14px 0; border-width: 1px 0 0; border-radius: 0; background: none; box-shadow: none; min-width: 0 }
+/* A flat panel has no side padding, so its content would lie over the strip that resizes it. */
+:is(.ov-charts, .ov-flat) [data-layout-resize] { right: -5px; z-index: 1 }
+/* Arrange panels is there, and quiet. */
+:is(#ov-panels, .ov-flat) > [data-testid="hidden-tiles"] { justify-content: flex-end; margin: 0 }
+:is(#ov-panels, .ov-flat) > [data-testid="hidden-tiles"] [data-layout-arrange] { border-color: transparent; background: none; color: var(--color-link); font-weight: 500 }
 .ov-charts [data-panel-id][class~="xl:col-span-2"] { grid-column: span 2 / span 2 }
 .ov-charts [data-panel-id][class~="xl:col-span-3"] { grid-column: span 3 / span 3 }
 .ov-charts [data-panel-id][class~="xl:col-span-4"] { grid-column: span 4 / span 4 }
 .ov-charts [data-panel-id][class~="xl:col-span-5"] { grid-column: span 5 / span 5 }
 .ov-charts [data-panel-id][class~="xl:col-span-6"] { grid-column: span 6 / span 6 }
-/* These four headers carry short scope text, so keep it beside the title
-   on phones as in the mockup; Card's ordinary controls still own their room. */
-.ov-charts :is([data-panel-id="dns-hero"], [data-panel-id^="overview-"]) > div:has(> h2) > span[class~="shrink-0"] { order: 0; flex: 0 1 auto; max-width: 100%; margin: 0; font-size: var(--text-copy) }
-.ov-charts :is([data-panel-id="dns-hero"], [data-panel-id^="overview-"]) > div:has(> h2) > span[class~="flex-1"] { display: block }
 .ov-chart-row { display: flex; flex-wrap: wrap; gap: 2px 16px; align-items: baseline; margin: 0 0 6px }
 .ov-chart-row > span { display: inline-flex; flex-wrap: wrap; gap: 8px; align-items: baseline; min-width: 0 }
 .ov-chart-mid { --text-figure: var(--chart-total-size); font-size: var(--text-figure); line-height: 20px; font-weight: 600; letter-spacing: -.02em; font-variant-numeric: tabular-nums }
@@ -179,16 +108,9 @@
 .ov-service-key .ov-day { width: 12px; height: 12px; border-radius: 3px }
 /* An empty list takes only the room it needs, however tall the panel beside it. */
 .ov-charts [data-panel-id].ov-short { align-self: start }
-/* The menu takes about 250px, so three cards across need a window this wide. */
 @media (max-width: 1180px) {
   .ov-charts [data-card-grid] { --grid-tracks: 2; grid-template-columns: repeat(2, minmax(0, 1fr)) }
   .ov-charts [data-panel-id][class] { grid-column: span 2 / span 2 }
-}
-/* Between a phone and that width the six charts go two to a row, so a chart
-   keeps its shape instead of stretching. */
-@media (min-width: 700px) and (max-width: 1180px) {
+  /* The charts go two to a row, so a chart keeps its shape. */
   .ov-charts :is([data-panel-id="dns-hero"], [data-panel-id^="overview-"])[class] { grid-column: span 1 / span 1 }
-  .ov-charts [data-panel-id="overview-key-numbers"][data-panel-id][class] { grid-column: span 2 / span 2 }
 }
-/* A finger gets the whole 44px: min-height does nothing on a link in the line. */
-@media (pointer: coarse) { :is([data-unsure-hosts], [data-dns-line]) a { display: inline-flex; align-items: center } }

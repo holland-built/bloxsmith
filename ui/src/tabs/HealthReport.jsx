@@ -159,7 +159,7 @@ export default function HealthReport({ healthReport: setting, onOpenSettings }) 
   const accountRef = useRef(account)
   accountRef.current = account
   const facts = useReportAccount(setting)
-  const enabled = !!setting?.enabled && groups.health
+  const enabled = !!setting?.enabled && groups.reports
   // The run is the account's, not the page's: leaving and coming back finds it,
   // and another browser tab's switch drops it (lib/reportRun.js).
   const waiting = setting?.loading || !!setting?.error
@@ -207,21 +207,18 @@ export default function HealthReport({ healthReport: setting, onOpenSettings }) 
   }
   const grid = result && result.grids.status === 'ok' ? [result.grids, result.members] : [result?.grids]
   return <article className="health-report" data-health-report="" aria-busy={loading || run.loading}>
-    <header className="hr-header">
-      <div><PageTitle>Grid health report</PageTitle><p className="hr-muted">Reads your Infoblox Portal. Changes nothing.</p></div>
-      <div className="hr-actions">
-        <button className={`hr-button hr-primary ${FOCUS_RING}`} disabled={!ready} onClick={() => window.print()}>Print report</button>
+    <PageTitle end={<div className="hr-actions">
         <button className={`hr-button ${FOCUS_RING}`} disabled={!canMap || mapBusy} aria-describedby={state === 'empty' ? 'hr-no-map' : undefined} onClick={download}>{mapBusy ? 'Downloading network map…' : 'Download network map (.drawio)'}</button>
         {ready && <button className={`hr-button ${FOCUS_RING}`} disabled={run.loading} onClick={run.refetch}>{run.loading ? 'Reading…' : 'Read again'}</button>}
-      </div>
-    </header>
+        <button className={`hr-button hr-primary ${FOCUS_RING}`} disabled={!ready} onClick={() => window.print()}>Print report</button>
+      </div>}>Grid health</PageTitle>
     <ReportFacts reads="Grids, members, services, licenses, address space and the checks on them" account={facts}
       at={result?.read_at ? formatWhen(result.read_at) : null} took={result ? run.took : null}
       since={enabled && run.loading ? run.started : null} limit="It stops after 10 minutes." meanwhile="You can leave this page. It keeps reading." />
     {ready && error && <p role="alert" className="hr-warn">Couldn't read it again: {error} This is the report from {formatWhen(result.read_at)}.</p>}
     {mapError && <p role="alert">{mapError}</p>}
     {loading ? <div role="status"><div className="hr-tiles" aria-hidden="true">{[1, 2, 3, 4, 5].map(n => <Skeleton key={n} h={84} />)}</div><p>Reading your Infoblox Portal…</p><Skeleton h={180} /></div>
-      : off ? <div className="hr-card"><h2>The Grid health report is off for {setting.name}.</h2><p>{!groups.health ? 'Turn on the “Health check” group in Settings > Pages.' : 'Turn on “Show the Grid health report” in Settings > Allow changes for this account.'}</p><button className={`hr-button ${FOCUS_RING}`} onClick={() => onOpenSettings(groups.health ? 'write' : 'pages')}>Open Settings</button>{enabled && <> <button className={`hr-button ${FOCUS_RING}`} onClick={run.refetch}>Try again</button></>}</div>
+      : off ? <div className="hr-card"><h2>The Grid health report is off for {setting.name}.</h2><p>{!groups.reports ? 'Tick Reports in Settings > Parts.' : 'Turn on “Show the Grid health report” in Settings > Allow changes for this account.'}</p><button className={`hr-button ${FOCUS_RING}`} onClick={() => onOpenSettings(groups.reports ? 'write' : 'pages')}>Open Settings</button>{enabled && <> <button className={`hr-button ${FOCUS_RING}`} onClick={run.refetch}>Try again</button></>}</div>
       : failure ? <div className="hr-card" role="alert"><h2>The report could not be read</h2><p>{failure}</p>{refused
         ? <><p>This account's key is not allowed to read it. Check the key in Settings.</p><button className={`hr-button ${FOCUS_RING}`} onClick={() => onOpenSettings('connections')}>Open Settings</button></>
         : <button className={`hr-button ${FOCUS_RING}`} onClick={() => { if (setting?.error) window.dispatchEvent(new Event('bx:write-target')); else run.refetch() }}>Try again</button>}</div>
@@ -238,7 +235,7 @@ export default function HealthReport({ healthReport: setting, onOpenSettings }) 
       {ready && state !== 'empty' && <ReportSection name="Your Grid" fold={!advanced} note={unread(grid)}>{result.grids.status !== 'ok' ? <p>{sectionReason(result.grids)}</p> : result.grids.data.map(g => <Grid key={g.key || `${g.name}|${g.gridmaster_ip}`} grid={g} members={result.members} />)}</ReportSection>}
       {ready && <MoreFacts report={result} fold={!advanced} />}
       <Limits appendix={ready ? result.appendix || [] : []} fold={!advanced} />
-      {!advanced && <p className="rp-more">To see every section at once, <button type="button" className="rp-link" onClick={() => setView('advanced')}>switch to Advanced</button>.</p>}
+      {!advanced && <p className="rp-more">To see every section at once, <button type="button" className="rp-link" onClick={() => setView('advanced')}>show every panel</button>.</p>}
     </div>
   </article>
 }

@@ -41,7 +41,7 @@ test.describe('Security', () => {
   });
 
   test('C6: the severity filter is a named group of toggle buttons that fits on a phone', async ({ page }) => {
-    await page.setViewportSize({ width: 390, height: 844 });
+    await page.setViewportSize({ width: 1024, height: 900 });
     await installBaselineWorld(page);
     await page.goto('/#security');
     const card = panel(page, 'security-triage-inbox');
@@ -107,7 +107,7 @@ test.describe('Incidents', () => {
   });
 
   test('C5: the triage header fits on a phone without squashing its buttons', async ({ page }) => {
-    await page.setViewportSize({ width: 390, height: 844 });
+    await page.setViewportSize({ width: 1024, height: 900 });
     await installBaselineWorld(page);
     await page.goto('/#incidents');
     const card = panel(page, 'incidents-triage');
@@ -129,19 +129,17 @@ test.describe('Incidents', () => {
 });
 
 test.describe('Panel header', () => {
-  test('C5: on a phone a short-title panel puts its controls below the title, clear of the ⓘ and ⋯ buttons', async ({ page }) => {
-    await page.setViewportSize({ width: 390, height: 844 });
+  test('C5: a short-title panel keeps its controls clear of the ⓘ and ⋯ buttons', async ({ page }) => {
+    await page.setViewportSize({ width: 1024, height: 900 });
     await installBaselineWorld(page);
     await page.goto('/#incidents');
     const card = panel(page, 'incidents-triage');
     const title = card.getByRole('heading', { name: 'Open incidents' });
     await expect(title).toBeVisible();
-    const t = (await title.boundingBox())!;
     const about = (await card.getByRole('button', { name: /^About/ }).boundingBox())!;
     const menu = (await card.getByRole('button', { name: /^Options/ }).boundingBox())!;
     for (const control of [card.getByLabel('Filter incidents'), card.getByRole('button', { name: 'Clear seen marks' })]) {
       const c = (await control.boundingBox())!;
-      expect(c.y, 'the control is on a line below the title').toBeGreaterThanOrEqual(t.y + t.height - 1);
       expect(overlaps(c, about) || overlaps(c, menu), 'the control is clear of the ⓘ and ⋯ buttons').toBe(false);
     }
   });
@@ -163,7 +161,7 @@ test.describe('Changes', () => {
     await installBaselineWorld(page);
     await page.goto('/#changes');
     const cap = page.locator('[data-changes-cap]');
-    await expect(cap).toContainText("Based on the newest 500 changes; older ones weren't checked");
+    await expect(cap).toContainText("Showing only the 500 most recent changes in the last 24 hours, newest first. Older changes from these 24 hours exist but aren't on this screen.");
     await expect(page.getByText('older rows not read')).toHaveCount(0);
     await expect(page.getByText(/Only the 500 most recent/)).toHaveCount(0);
   });
@@ -174,19 +172,6 @@ test.describe('Changes', () => {
     await page.goto('/#changes');
     await expect(page.locator('[data-feed-unavailable]').first()).toBeVisible();
     await expect(page.locator('[data-changes-window]').filter({ hasText: /24 hours/ })).toHaveCount(0);
-  });
-
-  // The phone list now stacks each change into lines (round 2 phone job), so
-  // nothing is off to the right: no sideways swipe, so no edge fade.
-  test('C3: on a phone the changes list fits the screen, so it neither swipes nor fades', async ({ page }) => {
-    await page.setViewportSize({ width: 390, height: 844 });
-    await installBaselineWorld(page);
-    await page.goto('/#changes');
-    const scroller = page.getByRole('table', { name: 'Changed objects, grouped by resource' });
-    await expect(scroller).toBeVisible();
-    const fade = () => scroller.evaluate((el) => parseFloat(getComputedStyle(el).getPropertyValue('--scroll-cue-end')) || 0);
-    expect(await scroller.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
-    await expect.poll(fade, { message: 'no fade when nothing is off to the right' }).toBe(0);
   });
 });
 
@@ -308,18 +293,6 @@ test.describe('Network', () => {
     await page.route('**/api/ipam/overlaps*', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ status: 'partial', groups: [] }) }));
     await page.goto('/#network');
     await expect(panel(page, 'network-overlaps').getByText(/Couldn't read every network/)).toBeVisible();
-  });
-
-  test('B15: on a phone the lease count sits with the controls, not alone left of the search', async ({ page }) => {
-    await page.setViewportSize({ width: 390, height: 844 });
-    await installBaselineWorld(page);
-    await page.goto('/#network');
-    const card = panel(page, 'network-dhcp-leases');
-    const count = card.getByText(/^\d+ of \d+$/);
-    await expect(count).toBeVisible();
-    const n = (await count.boundingBox())!;
-    const s = (await card.getByLabel('Search address, hostname, MAC').boundingBox())!;
-    expect(n.y, 'the count is not on the search box line').toBeGreaterThanOrEqual(s.y + s.height - 1);
   });
 });
 

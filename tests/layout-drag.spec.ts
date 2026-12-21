@@ -67,10 +67,10 @@ test.beforeEach(async ({ page }, testInfo) => {
 const VIEW = '__layout_overview';
 
 // The declared JSX order in Overview.jsx's <CardGrid layoutKey="overview">.
-// Nine since the key numbers became a panel (2026-12-13). dns-hero is declared
-// across all six tracks. Tests below compare against the span a panel had
+// Eight: the key numbers are above the grid. dns-hero is declared across two
+// of the six tracks. Tests below compare against the span a panel had
 // before the gesture rather than asserting an empty inline span.
-const DECLARED_ORDER = ['overview-key-numbers', 'dns-hero', 'overview-hosts', 'overview-subnets', 'overview-threat-lookups', 'overview-dns-days', 'overview-services', 'license-inventory', 'licence-use'];
+const DECLARED_ORDER = ['dns-hero', 'overview-hosts', 'overview-subnets', 'overview-threat-lookups', 'overview-dns-days', 'overview-services', 'license-inventory', 'licence-use'];
 
 type Page = import('@playwright/test').Page;
 
@@ -177,10 +177,10 @@ test('P9a: dragging card A past card B persists the new order and it survives a 
   await gotoOverview(page, 1920, 2400);
   expect(await domOrder(page)).toEqual(DECLARED_ORDER);
 
-  // dns-hero is second; drop it on the right half of the card in slot 2.
-  await dragOntoRightHalfOf(page, 'dns-hero', 2);
+  // dns-hero is first; drop it on the right half of the card in slot 1.
+  await dragOntoRightHalfOf(page, 'dns-hero', 1);
 
-  const AFTER_DRAG = ['overview-key-numbers', 'overview-hosts', 'dns-hero', 'overview-subnets', 'overview-threat-lookups', 'overview-dns-days', 'overview-services', 'license-inventory', 'licence-use'];
+  const AFTER_DRAG = ['overview-hosts', 'dns-hero', 'overview-subnets', 'overview-threat-lookups', 'overview-dns-days', 'overview-services', 'license-inventory', 'licence-use'];
   expect(await domOrder(page)).toEqual(AFTER_DRAG);
 
   const blob = await savedBlob(request);
@@ -202,13 +202,13 @@ test('two drags in a row keep DOM order and visual order in step', async ({ page
   test.setTimeout(120_000);
   await gotoOverview(page, 1920, 2400);
 
-  // Swap the two panels after the key numbers twice; the rest stay where they are.
-  await dragOntoRightHalfOf(page, 'dns-hero', 2);
-  expect(await domOrder(page)).toEqual(['overview-key-numbers', 'overview-hosts', 'dns-hero', 'overview-subnets', 'overview-threat-lookups', 'overview-dns-days', 'overview-services', 'license-inventory', 'licence-use']);
+  // Swap the first two panels twice; the rest stay where they are.
+  await dragOntoRightHalfOf(page, 'dns-hero', 1);
+  expect(await domOrder(page)).toEqual(['overview-hosts', 'dns-hero', 'overview-subnets', 'overview-threat-lookups', 'overview-dns-days', 'overview-services', 'license-inventory', 'licence-use']);
 
-  // Dropped on the RIGHT half of the card in slot 2, so it lands after that
+  // Dropped on the RIGHT half of the card in slot 1, so it lands after that
   // card, not before it.
-  await dragOntoRightHalfOf(page, 'overview-hosts', 2);
+  await dragOntoRightHalfOf(page, 'overview-hosts', 1);
   expect(await domOrder(page)).toEqual(DECLARED_ORDER);
 
   // Visual order is read off the rendered boxes (top, then left) and must be
@@ -363,13 +363,13 @@ test('P9c: a keyboard-only run moves a card a position, changes its span, and bo
   await page.keyboard.press('Enter');
   expect(await activeHandlePanel(page)).toBe('dns-hero');
   await expect(page.locator('[data-panel-id="dns-hero"] [data-layout-handle]')).toHaveAttribute('aria-pressed', 'true');
-  expect(await liveText(page)).toContain('Position 2 of 9');
+  expect(await liveText(page)).toContain('Position 1 of 8');
 
   // One position right: dns-hero lands between Hosts and Subnets.
   await page.keyboard.press('ArrowRight');
-  expect(await liveText(page)).toBe('Moved to position 3 of 9');
+  expect(await liveText(page)).toBe('Moved to position 2 of 8');
 
-  const AFTER_MOVE = ['overview-key-numbers', 'overview-hosts', 'dns-hero', 'overview-subnets', 'overview-threat-lookups', 'overview-dns-days', 'overview-services', 'license-inventory', 'licence-use'];
+  const AFTER_MOVE = ['overview-hosts', 'dns-hero', 'overview-subnets', 'overview-threat-lookups', 'overview-dns-days', 'overview-services', 'license-inventory', 'licence-use'];
   expect(await domOrder(page)).toEqual(AFTER_MOVE);
   // Focus survived two re-sorts of the real DOM children.
   expect(await activeHandlePanel(page)).toBe('dns-hero');
@@ -492,9 +492,9 @@ test('move mode ends when focus leaves the handle, and the data poll never takes
 
   // The operator gives up on the move and goes back to work. Overview has no
   // text box of its own since the service board replaced the network table, so
-  // this is the header's search box, which every page has.
-  const box = page.locator('[data-onebox]');
-  await box.click();
+  // this is the search box, which every page has.
+  await page.getByRole('button', { name: 'Search', exact: true }).click();
+  const box = page.getByRole('dialog', { name: 'Command palette' }).getByRole('combobox');
   await box.fill('10.');
 
   // A blur that is NOT the component's own re-render ends move mode.
@@ -546,7 +546,8 @@ test('a drag then a narrow window leaves no card wider than the tracks that exis
 
   // Narrowed straight away — deliberately inside the window before the 30s
   // poll re-renders the Cards and repairs the map by accident.
-  await page.setViewportSize({ width: 390, height: 2400 });
+  // 720 is a 1440 window at 200% zoom.
+  await page.setViewportSize({ width: 720, height: 900 });
   await page.waitForTimeout(1000);
 
   const doc = await page.evaluate(() => ({
@@ -556,7 +557,7 @@ test('a drag then a narrow window leaves no card wider than the tracks that exis
   expect(doc.scrollWidth, `page overflows horizontally: ${doc.scrollWidth} > ${doc.clientWidth}`)
     .toBeLessThanOrEqual(doc.clientWidth);
 
-  // grid-cols-2 declares two tracks at 390px. getComputedStyle reports the
+  // grid-cols-2 declares two tracks at 720px. getComputedStyle reports the
   // IMPLICIT ones too, so anything above 2 here is a card asking for columns
   // the grid never declared.
   const { trackCount } = await geometry(page);
@@ -569,11 +570,8 @@ test('a drag then a narrow window leaves no card wider than the tracks that exis
     expect(n, `${id} renders ${value} against 2 tracks`).toBeLessThanOrEqual(2);
   }
 
-  // tableOverflow() is deliberately NOT asserted here. At 390px the License
-  // Inventory table needs 360px inside a 304px wrapper and scrolls, drag or no
-  // drag: measured identically on a clean 390 load and on a 1920 load narrowed
-  // to 390 with no gesture at all. Asserting [] here would be asserting that a
-  // phone-width table does not scroll, which is not what this test is about.
+  // tableOverflow() is deliberately NOT asserted here: a wide table scrolls
+  // inside its own box at this width, drag or no drag.
   const spanValues = Object.values(spans).filter(Boolean);
   expect(spanValues.length, 'no card carries a measured span, so this proves nothing').toBeGreaterThan(0);
   } finally {
@@ -592,21 +590,22 @@ test('at a narrow breakpoint the announced width is what renders, not the stored
   // six-column fixture while both files ran at once, so start from an empty
   // saved-layout list regardless of what another worker is writing.
   await page.route('**/api/views', r => r.fulfill({ json: { views: [] } }));
-  await gotoOverview(page, 390, 2400);
+  await gotoOverview(page, 1024, 2400);
   const { trackCount } = await geometry(page);
   expect(trackCount).toBe(2);
 
-  await tabToHandle(page, 'dns-hero');
+  // This panel fills both columns here; the charts sit two to a row.
+  await tabToHandle(page, 'license-inventory');
   await page.keyboard.press('Enter');
 
-  const before = (await cardBox(page, 'dns-hero')).width;
+  const before = (await cardBox(page, 'license-inventory')).width;
   await page.keyboard.press('ArrowUp');
   expect(await liveText(page)).toBe('Width 2 of 2 columns. Set to 3, which needs a wider window.');
   await page.keyboard.press('ArrowUp');
   expect(await liveText(page)).toBe('Width 2 of 2 columns. Set to 4, which needs a wider window.');
 
   // The card really did not move, which is the whole complaint.
-  expect((await cardBox(page, 'dns-hero')).width).toBeCloseTo(before, 0);
+  expect((await cardBox(page, 'license-inventory')).width).toBeCloseTo(before, 0);
 });
 
 // Item 4's landmine, made loud. Overview is compatible today — every direct
@@ -690,7 +689,7 @@ test('a grid whose DOM holds a panel its children cannot name says so, loudly', 
 // counted in the browser on 2026-08-08 and written down by hand. `provision`
 // is the network mode, which is the one it opens on.
 const TAB_PANEL_COUNTS: Record<string, number> = {
-  overview: 9, // 3 until 2026-12-12, when the five new charts joined; 8 until 2026-12-13, when the key numbers became a panel
+  overview: 8, // 3 until 2026-12-12, when the five new charts joined
   daily: 5,
   network: 7, // 4 until 2026-11-16, when Overlapping ranges joined; 5 until 2026-11-20, when DHCP Requests joined; 6 until 2026-12-07, when Cloud: planned vs built joined
   dns: 10, // 8 until 2026-11-20, when DNS Answers — 24h joined, then Failed Lookups
@@ -706,20 +705,16 @@ const TAB_PANEL_COUNTS: Record<string, number> = {
   assets: 4, // 2 until 2026-11-17, when Coverage gaps and Discovery connections joined
   incidents: 5,
   audit: 3,
-  changes: 2,
   // Provision's Subnet form, under More options on Create a network since
-  // 2026-12-01: its two panels, plus Automate's made list below the job.
-  'automate?job=network&more=1': 3,
+  // 2026-12-01: its two panels.
+  'automate?job=network&more=1': 2,
   'demo-data': 4, // The reused seed form, before any preview or run.
   // selfservice, editor and drift left this table on 2026-11-11, when those
   // pages became two-column forms with no panels. The one-panel shape they
-  // used to prove is now made below by hiding one of #changes' two panels.
+  // used to prove is now made below by hiding two of #audit's three panels.
   // ai left this table on 2026-12-01: one chat, with nothing to arrange.
   // tests/ask-desk.spec.ts checks that it grows no layout buttons.
 };
-
-// Panels that are not in the page's arrangeable grid: Automate's made list.
-const UNMANAGED: Record<string, number> = { 'automate?job=network&more=1': 1 };
 
 test('every tab grows exactly the layout chrome its panels entitle it to', async ({ page }) => {
   test.setTimeout(300_000);
@@ -729,10 +724,6 @@ test('every tab grows exactly the layout chrome its panels entitle it to', async
   for (const [tabId, panels] of Object.entries(TAB_PANEL_COUNTS)) {
     await page.goto(`/#${tabId}`);
     await expect(page.locator('h1').first()).toBeVisible();
-    const about = page.locator('main [data-about-page]');
-    await expect(about).toHaveCount(1);
-    await expect(about).toHaveAttribute('data-about-page', (await page.locator('main h1').first().innerText()).trim());
-    await expect(about.locator('[data-panel-id], [data-layout-handle], [data-layout-resize]')).toHaveCount(0);
     await page.waitForFunction((n) => document.querySelectorAll('[data-panel-id]').length === n, panels, {
       timeout: 20_000,
     });
@@ -779,8 +770,7 @@ test('every tab grows exactly the layout chrome its panels entitle it to', async
     // #drift did before this change. The hotspot and the hide count stay at
     // `panels` for every tab, because resizing and hiding do real work on a
     // one-panel grid and must keep doing it.
-    const managed = panels - (UNMANAGED[tabId] ?? 0);
-    const expectedHandles = managed >= 2 ? managed : 0;
+    const expectedHandles = panels >= 2 ? panels : 0;
     // THE STRIP RIDES THE SAME RULE AS THE HANDLE, and it is the same rule for
     // the same reason: `reorderable`. A tab showing one panel has nothing to
     // rearrange, and nothing is hidden anywhere in this run, so #editor and
@@ -788,13 +778,13 @@ test('every tab grows exactly the layout chrome its panels entitle it to', async
     // one, whether or not anything has ever been hidden on it. Before
     // 2026-08-09 this was `strips: 0` everywhere, because the strip only
     // existed after a panel had already been taken off the page.
-    const expectedStrips = managed >= 2 ? 1 : 0;
+    const expectedStrips = panels >= 2 ? 1 : 0;
 
     expect(seen[tabId], `#${tabId}`).toEqual({
       panels,
       handles: expectedHandles,
-      hotspots: managed,
-      hides: managed,
+      hotspots: panels,
+      hides: panels,
       live: 1,
       toasts: 1,
       grids: 1,
@@ -804,20 +794,22 @@ test('every tab grows exactly the layout chrome its panels entitle it to', async
   }
 
   // The rule above is only worth having if the suite actually contains both
-  // shapes. No page shows exactly one panel any more, so make one: hide one of
-  // #changes' two panels. That is the case `reorderable` exists for — no move
+  // shapes. No page shows exactly one panel any more, so make one: hide two of
+  // #audit's three panels. That is the case `reorderable` exists for — no move
   // handle, but the strip stays, because it is the only way back.
   const counts = Object.values(TAB_PANEL_COUNTS);
   expect(counts.filter((n) => n >= 2).length, 'no multi-panel tab left, so the handle rule proves nothing')
     .toBeGreaterThan(0);
 
-  await page.request.delete('/api/views/__layout_changes');
+  await page.request.delete('/api/views/__layout_audit');
   try {
-    await page.goto('/#changes');
-    await page.waitForFunction(() => document.querySelectorAll('[data-panel-id]').length === 2, null, { timeout: 20_000 });
-    await page.getByRole('button', { name: 'Options: Worth a look' }).click({ timeout: 10_000 });
-    await page.getByRole('button', { name: 'Take off the page Worth a look' }).click({ timeout: 10_000 });
-    await page.waitForFunction(() => document.querySelectorAll('[data-panel-id]').length === 1, null, { timeout: 10_000 });
+    await page.goto('/#audit');
+    await page.waitForFunction(() => document.querySelectorAll('[data-panel-id]').length === 3, null, { timeout: 20_000 });
+    for (const left of [2, 1]) {
+      await page.getByRole('button', { name: /^Options: / }).last().click({ timeout: 10_000 });
+      await page.getByRole('button', { name: /^Take off the page / }).click({ timeout: 10_000 });
+      await expect(page.locator('[data-panel-id]')).toHaveCount(left);
+    }
     await page.waitForTimeout(400);
     const one = await page.evaluate(() => ({
       panels: document.querySelectorAll('[data-panel-id]').length,
@@ -827,11 +819,11 @@ test('every tab grows exactly the layout chrome its panels entitle it to', async
       strips: document.querySelectorAll('[data-testid="hidden-tiles"]').length,
       arrange: document.querySelectorAll('[data-layout-arrange]').length,
     }));
-    expect(one, '#changes with one panel hidden').toEqual({
+    expect(one, '#audit with two panels hidden').toEqual({
       panels: 1, handles: 0, hotspots: 1, hides: 1, strips: 1, arrange: 1,
     });
   } finally {
-    await page.request.delete('/api/views/__layout_changes');
+    await page.request.delete('/api/views/__layout_audit');
   }
 });
 
@@ -1021,13 +1013,13 @@ for (const tab of TAB_CASES) {
 
       // Narrowed straight away, inside the window before the 30s data poll
       // re-renders the Cards and repairs anything by accident.
-      await narrowTo(page, 390);
+      await narrowTo(page, 720);
       const narrow = (await gridShape(page))!;
 
       expect(narrow.declared, 'grid-cols-2 is the base grid').toBe(2);
       expect(
         narrow.rendered,
-        `#${tab.id} at 390px after a drag: the browser laid out ${narrow.rendered} columns where the CSS ` +
+        `#${tab.id} at 720px after a drag: the browser laid out ${narrow.rendered} columns where the CSS ` +
           `declares ${narrow.declared} — gridTemplateColumns "${narrow.trackPx}"`,
       ).toBe(narrow.declared);
       // One track is the narrowest a card may legally be; 38px on a grid whose

@@ -1,19 +1,24 @@
 import { test, expect } from './fixtures';
 import { installBaselineWorld } from './page-fixtures';
 
-// The header box, the phone's Search button and Cmd+K answer the same input
-// the same way (lib/oneBox.js). The palette still puts page names first.
+// The header's Search button and Cmd+K open one search, which sends each input
+// to one place (lib/oneBox.js) and puts page names first.
 
 test.beforeEach(async ({ page }) => { await installBaselineWorld(page); });
 
+const palette = (page: import('@playwright/test').Page) => page.getByRole('dialog', { name: 'Command palette' });
 async function openPalette(page: import('@playwright/test').Page) {
-  await page.locator('nav[aria-label="Pages"]').waitFor();
-  const dialog = page.getByRole('dialog', { name: 'Command palette' });
+  await page.getByRole('navigation', { name: 'Parts' }).waitFor();
   await expect(async () => {
     await page.keyboard.press('ControlOrMeta+k');
-    await expect(dialog).toBeVisible({ timeout: 1000 });
+    await expect(palette(page)).toBeVisible({ timeout: 1000 });
   }).toPass({ timeout: 15_000 });
-  return dialog;
+  return palette(page);
+}
+async function openByButton(page: import('@playwright/test').Page) {
+  await page.getByRole('button', { name: 'Search', exact: true }).click();
+  await expect(palette(page)).toBeVisible();
+  return palette(page);
 }
 
 const SAME: [string, string, RegExp][] = [
@@ -23,11 +28,15 @@ const SAME: [string, string, RegExp][] = [
 ];
 
 for (const [typed, says, url] of SAME) {
-  test(`the header box and Cmd+K agree on "${typed}"`, async ({ page }) => {
+  test(`the Search button and Cmd+K agree on "${typed}"`, async ({ page }) => {
     await page.route('**/api/query', (r) => r.fulfill({ json: { answer: 'x' } }));
     await page.goto('/#overview');
-    await page.locator('[data-onebox]').fill(typed);
-    await expect(page.getByText(`Enter: ${says}`)).toBeVisible();
+    const first = await openByButton(page);
+    await first.locator('input').fill(typed);
+    await expect(first.getByRole('option')).toHaveCount(1);
+    await expect(first.getByRole('option')).toContainText(says);
+    await page.keyboard.press('Escape');
+    await expect(first).toHaveCount(0);
     const dialog = await openPalette(page);
     const input = dialog.locator('input');
     await input.fill(typed);
@@ -48,30 +57,19 @@ test('the palette lists page names first, then the question', async ({ page }) =
   await expect(dialog.getByRole('option').last()).toContainText('Ask the AI');
 });
 
-test('a network that is not valid says so in both, and goes nowhere', async ({ page }) => {
-  await page.goto('/#overview');
-  const box = page.locator('[data-onebox]');
-  await box.fill('10.0.0.0/33');
-  await expect(page.getByText('Not a valid network')).toBeVisible();
-  await box.press('Enter');
-  await expect(page).toHaveURL(/#overview$/);
-  const dialog = await openPalette(page);
-  await dialog.locator('input').fill('10.0.0.0/33');
-  await expect(dialog.getByText('Not a valid network')).toBeVisible();
-  await expect(dialog.getByRole('option')).toHaveCount(0);
-  await dialog.locator('input').press('Enter');
-  await expect(page).toHaveURL(/#overview$/);
-});
-
-test("the phone's search asks the AI and refuses a network that is not valid", async ({ page }) => {
-  await page.route('**/api/query', (r) => r.fulfill({ json: { answer: 'x' } }));
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto('/#overview');
-  await page.getByRole('button', { name: /^Search/ }).click();
-  const dialog = page.getByRole('dialog', { name: 'Command palette' });
-  await dialog.locator('input').fill('10.0.0.0/33');
-  await expect(dialog.getByText('Not a valid network')).toBeVisible();
-  await dialog.locator('input').fill('Which hosts are offline?');
-  await dialog.getByRole('option', { name: /Ask the AI/i }).click();
-  await expect(page).toHaveURL(/#ai/);
-});
+for (const [how, open] of [['the button', openByButton], ['Cmd+K', openPalette]] as const) {
+  test(`by ${how}, a network that is not valid says so and goes nowhere, and a question asks the AI`, async ({ page }) => {
+    await page.route('**/api/query', (r) => r.fulfill({ json: { answer: 'x' } }));
+    await page.goto('/#overview');
+    const dialog = await open(page);
+    const input = dialog.locator('input');
+    await input.fill('10.0.0.0/33');
+    await expect(dialog.getByText('Not a valid network')).toBeVisible();
+    await expect(dialog.getByRole('option')).toHaveCount(0);
+    await input.press('Enter');
+    await expect(page).toHaveURL(/#overview$/);
+    await input.fill('Which hosts are offline?');
+    await dialog.getByRole('option', { name: /Ask the AI/i }).click();
+    await expect(page).toHaveURL(/#ai/);
+  });
+}

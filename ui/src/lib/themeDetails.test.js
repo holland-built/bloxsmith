@@ -14,7 +14,7 @@ const dark = css.match(/@theme\s*\{([^}]+)\}/)?.[1] ?? ''
 const light = css.match(/:root\[data-theme="light"\]\s*\{([^}]+)\}/)?.[1] ?? ''
 
 test('light row hovers use the picked solid fill', () => {
-  assert.match(light, /--color-fill-row-hover:\s*#F5F8F7;/i)
+  assert.match(light, /--color-fill-row-hover:\s*#F4F2F4;/i)
 })
 
 test('dark row hovers retain the quiet fill colour', () => {
@@ -25,7 +25,7 @@ test('dark row hovers retain the quiet fill colour', () => {
 })
 
 test('quiet and other hover fill roles use the picked colours', () => {
-  for (const [block, quiet, hover] of [[dark, '#18231E', '#34473D'], [light, '#F5F8F7', '#D8E1DD']]) {
+  for (const [block, quiet, hover] of [[dark, '#141516', '#24262A'], [light, '#F4F2F4', '#EEEDEF']]) {
     assert.ok(block.includes(`--color-fill-quiet: ${quiet};`))
     assert.ok(block.includes(`--color-fill-hover: ${hover};`))
   }
@@ -114,7 +114,7 @@ test('retired blue fills do not remain in UI source', () => {
 })
 
 test('Visibility uses the neutral selected fill', () => {
-  assert.match(read('tabs/visibility/Visibility.css'), /\.vis-tile\.on\s*\{\s*background: var\(--color-pick-bg\)/)
+  assert.match(read('tabs/visibility/Visibility.css'), /\.vis-tile\.on\s*\{\s*background: var\(--color-fill-quiet\)/)
 })
 
 test('tab styles no longer hard-code 8px or 9px corners', () => {

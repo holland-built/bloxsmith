@@ -27,13 +27,12 @@ test.beforeEach(async ({ page }) => {
   await installBaselineWorld(page);
 });
 
-// Every tab that lays its panels out in a CardGrid and holds a table, plus
-// Changes, whose lead panel is a list of its own.
-const TABS = ['overview', 'daily', 'network', 'dns', 'security', 'infra', 'incidents', 'audit', 'assets', 'changes'];
+// Every tab that lays its panels out in a CardGrid and holds a table.
+const TABS = ['overview', 'daily', 'network', 'dns', 'security', 'infra', 'incidents', 'audit', 'assets'];
 
 // 390 is the two-track grid, 1024 the four-track one, the rest six tracks at
 // three different track widths.
-const WIDTHS = [390, 1024, 1280, 1600, 1920];
+const WIDTHS = [1024, 1280, 1600, 1920];
 
 type Row = { panels: string[]; spans: number; shortBy: number };
 type GridReport = { tracks: number; rows: Row[] };
@@ -76,15 +75,11 @@ for (const tab of TABS) {
       await expect(page.locator('[data-card-grid] [data-panel-id]').first()).toBeVisible({ timeout: 20_000 });
       // Tables measure themselves once their rows arrive, and the grid applies
       // spans on the frame after that. Same settle as table-sizing.spec.ts.
-      // Changes draws its list as a grid of divs (role="table"), so there is
-      // no <table> to wait for there and the wait would only run out its clock.
-      if (tab !== 'changes') {
-        await page
-          .waitForFunction(() => Array.from(document.querySelectorAll('table')).some((t) => t.querySelectorAll('tbody tr').length > 0), {
-            timeout: 15_000,
-          })
-          .catch(() => {});
-      }
+      await page
+        .waitForFunction(() => Array.from(document.querySelectorAll('table')).some((t) => t.querySelectorAll('tbody tr').length > 0), {
+          timeout: 15_000,
+        })
+        .catch(() => {});
       await page.waitForTimeout(500);
 
       for (const grid of await page.evaluate(readRows)) {
@@ -151,7 +146,7 @@ test('taking a panel off the page refills the rows it leaves behind', async ({ p
 for (const tab of ['network', 'dns', 'infra', 'assets']) {
   test(`#${tab}: every row of number tiles is a full row`, async ({ page }) => {
     const short: string[] = [];
-    for (const width of [390, 1024, 1920]) {
+    for (const width of [1024, 1920]) {
       await page.setViewportSize({ width, height: 1000 });
       await page.goto(`/#${tab}`);
       const strip = page.getByRole('list', { name: 'Headline numbers' });

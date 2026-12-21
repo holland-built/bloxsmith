@@ -79,7 +79,7 @@ test('a /24 as the live server counts it, 256 sent as text, draws 256 squares at
     [{ total: '256', used: '2', free: '254', utilization: 1 }, '254 addresses left', '2 of 256 used', 254],
     [{ total: 256, used: 251, free: 5, utilization: 98 }, '5 addresses left', '251 of 256 used', 5],
   ] as const;
-  for (const width of [1440, 1000, 390]) {
+  for (const width of [1440, 1024]) {
     await page.setViewportSize({ width, height: 900 });
     for (const [i, [u, left, key, free]] of cases.entries()) {
       use = u;
@@ -206,8 +206,8 @@ test('the keyboard opens row 43, and both ways back return to it with the list a
   expect(Math.abs((await page.evaluate(() => scrollY)) - y)).toBeLessThanOrEqual(4);
 });
 
-test('on a phone the detail is a full page, and Back and the browser\'s Back return to the row', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
+test('zoomed in, the detail is a full page, and Back and the browser\'s Back return to the row', async ({ page }) => {
+  await page.setViewportSize({ width: 720, height: 900 });
   await openSite(page);
   await expect(detail(page)).toBeHidden();
   await expect(site(page).getByRole('combobox', { name: 'Sort by' })).toBeVisible();
@@ -358,8 +358,8 @@ test('a site name has its own menu, by pointer and by keyboard: Open and Copy', 
 
 // ---------- the nine findings of the review of 275c8c49 ----------
 
-test('a reload on a phone opens the same network again, and the list when that network is gone', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
+test('zoomed in, a reload opens the same network again, and the list when that network is gone', async ({ page }) => {
+  await page.setViewportSize({ width: 720, height: 900 });
   let list = MANY;
   await answer(page, 'site', () => ok(list));
   await page.goto('/#dossier?kind=site&q=big-site');
@@ -415,14 +415,14 @@ test('when the Infoblox account changes, nothing of the old one stays, and a pag
   await expect(rows(page).locator('.ev-name')).toHaveText(['10.77.0.0/24']);
 });
 
-test('on a phone the same network in two IP spaces shows which is which, and one space is not repeated', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
+test('zoomed in, the same network in two IP spaces shows which is which, and one space is not repeated', async ({ page }) => {
+  await page.setViewportSize({ width: 720, height: 900 });
   let list = [DALLAS, { ...DALLAS, id: 'ipam/subnet/lab', space: 'ipam/ip_space/lab', space_name: 'Lab' }];
   await answer(page, 'site', () => ok(list));
   await page.goto('/#dossier?kind=site&q=big-site');
   await expect(rows(page).getByText('Nearly full · Baseline Space')).toBeVisible();
   await expect(rows(page).getByText('Nearly full · Lab')).toBeVisible();
-  if (process.env.LOOK07_SHOTS) await page.screenshot({ path: `${process.env.LOOK07_SHOTS}/two-spaces-390-light.png`, fullPage: true });
+  if (process.env.LOOK07_SHOTS) await page.screenshot({ path: `${process.env.LOOK07_SHOTS}/two-spaces-720-light.png`, fullPage: true });
   await noSideways(page);
   list = [DALLAS];
   await page.reload();
@@ -582,8 +582,8 @@ test('Back from another page with no row picked returns to the row whose detail 
   await expect(rows(page).first()).toBeFocused();
 });
 
-test('on a phone, following a link out of a detail never shows the list again on the way', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
+test('zoomed in, following a link out of a detail never shows the list again on the way', async ({ page }) => {
+  await page.setViewportSize({ width: 720, height: 900 });
   await openSite(page);
   await rows(page).nth(12).click();
   await expect(detail(page).getByRole('heading', { level: 2 })).toBeFocused();
@@ -606,7 +606,7 @@ test('on a phone, following a link out of a detail never shows the list again on
 });
 
 const LONG = 'fd00:aaaa:bbbb:cccc:dddd:eeee:ffff:'.repeat(5) + 'the-end';
-for (const width of [1440, 1000, 390]) test(`long names at ${width}: two lines, the middle cut, all of it on focus, and the numbers stay in line`, async ({ page }) => {
+for (const width of [1440, 1024]) test(`long names at ${width}: two lines, the middle cut, all of it on focus, and the numbers stay in line`, async ({ page }) => {
   await page.setViewportSize({ width, height: 900 });
   await openSite(page, [net('long', LONG, { total: 254, used: 250 }), DALLAS, net('b', '10.40.0.0', { total: 254, used: 25 })]);
   const long = rows(page).filter({ hasText: 'the-end' });
@@ -641,9 +641,9 @@ const CONTRAST = `(() => {
 const SIX = [DALLAS, ...[['10.40.0.0', 225, 'Seattle'], ['10.20.0.0', 215, 'Boston'], ['10.50.0.0', 204, 'Austin'], ['10.80.0.0', 175, 'Chicago'], ['10.10.0.0', 25, 'Phoenix']]
   .map(([address, used, name]) => net(String(name), String(address), { total: 254, used }, { name: String(name) }))];
 
-for (const width of [1440, 1000, 720, 390]) test(`${width}px in light and dark: the list, its detail and a network's page fit and stay readable`, async ({ page }) => {
+for (const width of [1440, 1024, 720]) test(`${width}px in light and dark: the list, its detail and a network's page fit and stay readable`, async ({ page }) => {
   // 720 is a 1440 screen at 200% zoom.
-  await page.setViewportSize({ width, height: width === 390 ? 844 : width === 720 ? 450 : 900 });
+  await page.setViewportSize({ width, height: 900 });
   await answer(page, 'network', () => ok([DALLAS]));
   await openSite(page, SIX);
   const check = (name: string) => inBothThemes(page, async (theme) => {

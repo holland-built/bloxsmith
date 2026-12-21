@@ -54,27 +54,23 @@ test('Incidents uses neutral selection, role pills, and one drawer shadow', () =
   assert.doesNotMatch(jsx, /bg-crit\/10/)
 })
 
-test('Audit tiles keep hairline edges and a readable neutral status surface', () => {
+test('Audit facts have no box of their own and a readable status colour', () => {
   const css = read('tabs/Audit.css')
   assert.doesNotMatch(css, /border-radius:\s*\d|box-shadow:|color-mix\(/)
-  for (const tone of ['crit', 'warn']) {
-    assert.ok(css.includes(`.au-tile.${tone} .au-in { background: var(--color-fill-quiet); outline: 1px solid var(--color-border); outline-offset: -1px }`))
+  for (const tone of ['crit']) {
+    assert.ok(css.includes(`.au-tile.${tone} .ov-num { color: var(--ov-${tone}) }`))
   }
   assert.match(read('tabs/Audit.jsx'), /hover:bg-pick-bg/)
 })
 
-test('What changed inherits surface corners and keeps hover status text readable', () => {
+test('All changes draws no corners or shadows of its own', () => {
   const css = read('tabs/Changes.css')
   assert.doesNotMatch(css, /--radius-surface:\s*\d|border-radius:\s*\d|box-shadow:\s*inset/)
   assert.doesNotMatch(css, /--ov-shadow/)
-  assert.match(css, /\.chg-tile:hover\s*\{ background: var\(--color-pick-bg\)/)
-  assert.match(css, /\.chg-tile:hover \.ov-verdict\.crit[^}]+var\(--color-crit-on-pick\)/)
-  assert.match(css, /outline: 1px solid var\(--color-chart-other\)/)
 })
 
-test('Undo and history uses a neutral selected chip and the restore overlay shadow', () => {
+test('Made in Bloxsmith colours no edge blue and restore keeps the overlay shadow', () => {
   const list = read('components/MadeList.jsx')
-  assert.match(list, /on \? 'bg-pick-bg border-border font-medium text-txt'/)
   assert.doesNotMatch(list, /borderColor: COLORS\.link/)
   assert.match(read('components/RestoreCheck.jsx'), /shadow-\[var\(--shadow-overlay\)\]/)
 })

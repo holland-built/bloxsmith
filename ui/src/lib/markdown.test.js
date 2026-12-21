@@ -122,24 +122,23 @@ test('markup in a doc arrives as data, never as HTML to be trusted', () => {
   assert.ok(!keys.has('html') && !keys.has('raw'), 'the parser handed back raw markup')
 })
 
-test('the docs explain the six groups and use the page names shown in the menu', () => {
-  const line = TABS.split('\n').find((l) => l.startsWith('The menu has six groups.'))
-  for (const group of ['Overview holds', 'Investigate holds', 'Make a change holds', 'History shows', 'Demos holds', 'Reports holds']) assert.ok(line.includes(group), group)
+test('the docs explain the four parts and use the page names shown in the app', () => {
+  assert.ok(TABS.includes('four parts, side by side at the top: Dashboard, Automation, Reports and Demos.'))
   assert.ok(sectionFor(TABS, 'morning-review'))
   assert.ok(sectionFor(TABS, 'build-a-chart'))
 })
 
 test('an old Help link opens the renamed section, and its anchor is never shown', () => {
   const OLD = {
-    'daily-report': 'Morning review', network: 'Networks and DHCP', devices: 'Devices and IP history',
-    servers: 'Servers and services', security: 'Security events', 'what-changed': 'Changes by item',
-    'activity-log': 'Activity', 'health-check': 'Check setup', 'health-check-report': 'Grid health report',
-    results: 'Monthly results', 'compare-to-template': 'Compare a site', charts: 'Build a chart',
+    'daily-report': 'Morning review', network: 'Networks', devices: 'Devices',
+    servers: 'Servers', security: 'Security', 'what-changed': 'All changes',
+    'activity-log': 'Activity', 'health-check': 'Setup check', 'health-check-report': 'Grid health',
+    results: 'Results', 'compare-to-template': 'Compare a site', charts: 'Charts',
     'quick-jobs': 'Make a change', 'get-an-address': 'Reserve an IP', 'build-a-network-or-site': 'Create a network',
     'edit-one-item': 'Create or edit an item', 'block-or-allow-sites': 'Block or allow websites',
-    'undo-and-history': 'Undo a job', 'demo-server': 'Demo server', 'demo-data': 'Regional sites',
-    'get-a-demo-ready': 'Build a demo', visibility: 'Coverage gaps', 'protected-names': 'Check risky names',
-    'demo-sandbox': 'Practise with a risky name',
+    'undo-and-history': 'Made in Bloxsmith', 'demo-server': 'DNS server', 'demo-data': 'Demo network',
+    'get-a-demo-ready': 'Build a demo', visibility: 'Coverage gaps', 'protected-names': 'Risky names',
+    'demo-sandbox': 'Practice with a risky name',
   }
   for (const [old, name] of Object.entries(OLD)) {
     const section = sectionFor(TABS, old)

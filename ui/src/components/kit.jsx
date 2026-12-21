@@ -6,6 +6,7 @@ import TextInput from './ax/TextInput.jsx'
 // tests cover them. Red means critical, amber means warning and green means
 // healthy, the same meaning the charts already use.
 import { useEffect, useId, useRef, useState } from 'react'
+import SubTabs from './SubTabs.jsx'
 import { FieldError, FIELD_CLS, FOCUS_RING } from './ui.jsx'
 import { jumpToPanel } from '../lib/jumpToPanel.js'
 import { MACHINE_TEXT } from '../lib/machineText.js'
@@ -95,82 +96,10 @@ export function HeadlineStrip({ items, label }) {
 // Every page's title, one size on every page (owner, 2026-11-24: titles had
 // drifted to 26px, 20px and 14px). The size is .page-title in index.css, marked
 // important so no page's own stylesheet can move it again; spacing stays the
-// page's (className).
-export function PageTitle({ children, className = '', id }) {
-  return <h1 id={id} className={`page-title ${className}`}>{children}</h1>
-}
-
-// The Change tabs' task rail: a list of the panels on the page, beside them,
-// each jumping to its panel. It reads the panels off the page itself, so it
-// follows Provision's mode switch, a Drift result appearing, and a panel taken
-// off with Arrange panels, with nothing to keep in step by hand. The panel in
-// view is marked. Below lg there is no room beside the forms, so it is not
-// shown and the page is exactly what it was.
-// narrow: the page already has a list beside the form (Automate), so this one
-// waits for a much wider screen.
-export function PageRail({ children, narrow = false }) {
-  const ref = useRef(null)
-  const [items, setItems] = useState([])
-  const [active, setActive] = useState(null)
-
-  useEffect(() => {
-    const root = ref.current
-    if (!root) return
-    const read = () => {
-      const next = [...root.querySelectorAll('[data-card-grid] [data-panel-id]')].map((el) => ({
-        id: el.getAttribute('data-panel-id'),
-        title: el.querySelector('h2')?.textContent.trim() || el.getAttribute('data-panel-id'),
-      }))
-      setItems((prev) => (JSON.stringify(prev) === JSON.stringify(next) ? prev : next))
-    }
-    // Only a panel arriving or leaving, or a panel title changing, can change
-    // the list. Provision streams every log line into the page, so re-reading
-    // on each one would rescan an ever-longer log once per line.
-    const isPanel = (n) => n.nodeType === 1 && (n.matches('[data-panel-id], [data-card-grid]') || n.querySelector('[data-panel-id]'))
-    const inTitle = (n) => !!(n.nodeType === 1 ? n : n.parentElement)?.closest('[data-panel-id] h2')
-    const relevant = (r) => inTitle(r.target) || [...r.addedNodes, ...r.removedNodes].some(isPanel)
-    read()
-    const mo = new MutationObserver((records) => { if (records.some(relevant)) read() })
-    mo.observe(root, { childList: true, subtree: true, characterData: true })
-    return () => mo.disconnect()
-  }, [])
-
-  useEffect(() => {
-    if (!items.length || typeof IntersectionObserver === 'undefined') return
-    const seen = new Map()
-    const io = new IntersectionObserver((entries) => {
-      for (const e of entries) seen.set(e.target.getAttribute('data-panel-id'), e.isIntersecting)
-      setActive(items.find((it) => seen.get(it.id))?.id ?? null)
-    })
-    for (const it of items) {
-      const el = document.querySelector(`[data-panel-id="${it.id}"]`)
-      if (el) io.observe(el)
-    }
-    return () => io.disconnect()
-  }, [items])
-
-  return (
-    <div ref={ref} className={narrow ? '2xl:flex 2xl:items-start 2xl:gap-6' : 'lg:flex lg:items-start lg:gap-6'}>
-      <nav aria-label="On this page" className={`hidden sticky top-16 w-[200px] flex-none pt-5 ${narrow ? '2xl:block' : 'lg:block pl-6'}`}>
-        <p className="text-copy font-semibold text-txt mb-2">On this page</p>
-        <ul>
-          {items.map((it) => (
-            <li key={it.id}>
-              <button
-                type="button"
-                onClick={() => jumpToPanel(it.id)}
-                aria-current={active === it.id ? 'location' : undefined}
-                className={`block w-full text-left text-copy py-1 pl-3 border-l ${active === it.id ? 'border-txt text-txt' : 'border-border text-muted hover:text-txt'} ${FOCUS_RING}`}
-              >
-                {it.title}
-              </button>
-            </li>
-          ))}
-        </ul>
-      </nav>
-      <div className="min-w-0 flex-1">{children}</div>
-    </div>
-  )
+// page's (className). The other pages of the same part are links beside it.
+// `end` goes at the right end of the line: a search box, one button, one status.
+export function PageTitle({ children, className = '', id, end }) {
+  return <div className={`page-head ${className}`}><h1 id={id} className="page-title">{children}</h1><SubTabs />{end && <div className="page-end">{end}</div>}</div>
 }
 
 /** One line saying the tenant is read-only and what still works. */

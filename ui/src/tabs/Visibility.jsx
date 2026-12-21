@@ -1,4 +1,3 @@
-import AboutPage from '../components/AboutPage.jsx'
 // Visibility: the Glean "Visibility Assessment Tech Debt" findings, read live
 // from this tenant, with no dollar values (owner's pick A1 + B2 in
 // mockups/visibility.html). Four category tiles, then one panel per finding
@@ -202,20 +201,12 @@ export default function Visibility({ healthReport, onOpenSettings }) {
   }
   return (
     <div className="ov-look vis-page">
-      <div className="vis-bar">
-        <PageTitle>Coverage gaps</PageTitle>
-        <span className="vis-who">
-          {customer ? <strong>{customer}</strong> : null}
-          {customer && data?.reportDate ? ' · ' : ''}
-          {data?.reportDate ? `Report ${reportDay(data.reportDate)}` : ''}
-        </span>
-        <span className="vis-sp" />
-        <UpdatedPill api={api} tip="When this assessment was last read from Infoblox. Refresh now, in the top bar, reads it again." />
+      <PageTitle className="mb-4" end={<>
+        <span className="vis-who">{[customer, data?.reportDate && `Report ${reportDay(data.reportDate)}`].filter(Boolean).join(' · ')}</span>
+        <UpdatedPill api={api} />
         <a className="vis-btn" href={JSON_URL} download title="The file the Glean Visibility Assessment agent builds its report from, charts included">{Icon.dl}<span>Glean report file</span></a>
         <a className="vis-btn" href={CSV_URL} download title="The same counts as a spreadsheet; the Glean agent reads this too">{Icon.dl}<span>Counts (CSV)</span></a>
-      </div>
-
-      <AboutPage page="Coverage gaps" />
+      </>}>Coverage gaps</PageTitle>
       <ReportFacts reads="19 counts of assets, subnets and DNS records" account={account} at={api.at ? formatWhen(api.at) : null}
         took={data ? api.took : null} since={loading ? api.started : null} limit="It can take up to 25 seconds." />
       {error ? (
@@ -284,7 +275,7 @@ export default function Visibility({ healthReport, onOpenSettings }) {
               </div>
             )
           })}
-          {!advanced && <p className="rp-more">To see every group at once, <button type="button" className="rp-link" onClick={() => setView('advanced')}>switch to Advanced</button>.</p>}
+          {!advanced && <p className="rp-more">To see every group at once, <button type="button" className="rp-link" onClick={() => setView('advanced')}>show every panel</button>.</p>}
           </div>
         </div>
       ) : null}

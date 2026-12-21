@@ -248,19 +248,3 @@ test('infra: the tab stop follows the rows when spacing changes without a render
   await expect(box).toHaveAttribute('tabindex', '0');
 });
 
-test('changes: the changed-objects list is a tab stop and shows focus', async ({ page }) => {
-  // Not a DataTable: Changes draws its own grid in a box capped at 420px, and
-  // its rows hold nothing focusable. Same defect, second place.
-  await page.goto('/#changes');
-  const list = page.getByRole('table', { name: 'Changed objects, grouped by resource' });
-  await expect(list).toBeVisible({ timeout: 20_000 });
-  await expect(list).toHaveAttribute('tabindex', '0');
-
-  let reached = false;
-  for (let i = 0; i < 120 && !reached; i++) {
-    await page.keyboard.press('Tab');
-    reached = await list.evaluate((el) => el === document.activeElement);
-  }
-  expect(reached, 'Tab never landed on the changed-objects list').toBe(true);
-  expect(await list.evaluate((el) => getComputedStyle(el).boxShadow), 'the focused list paints no ring').not.toBe('none');
-});

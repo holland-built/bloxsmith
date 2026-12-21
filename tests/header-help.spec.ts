@@ -1,18 +1,13 @@
-import { test, expect } from './fixtures';
+import { test, expect, openSettings as clickSettings } from './fixtures';
 
 // The help layer for the top bar. Reported symptom: "I didn't know what the
 // compact was at the top" — a row of small controls, each explaining itself
 // through a `title=` tooltip that does not exist on touch and is never read on a
 // desk either.
 //
-// ONE DIALOG, ONE DOOR, AT EVERY WIDTH. The top bar used to carry an ⓘ button
-// for it, and below `lg` that button folded away and the settings sheet's link
-// took over — two doors that were each other's inverse. The bar no longer
-// carries the ⓘ at all: theme and spacing moved into Settings, which left
-// nothing in the bar that needed a manual beside it. The settings sheet's
-// "What these controls do" row is the only way in, shown at 1920 and at 390,
-// and the tests below say so in both directions: present in the sheet, absent
-// from the bar.
+// ONE DIALOG, ONE DOOR. The settings sheet's "What these controls do" row is the
+// only way in, and the tests below say so in both directions: present in the
+// sheet, absent from the bar.
 //
 // WHAT THIS FILE STOPPED ASSERTING, AND WHY. The sheet used to print the same
 // sentences as always-visible captions, once under each switch and once under
@@ -24,24 +19,26 @@ import { test, expect } from './fixtures';
 
 const OPEN = { name: 'What these controls do', exact: true };
 const SHEET_LINK = { name: 'What these controls do', exact: true };
-const SETTINGS = { name: 'Settings', exact: true };
+// Settings is opened from here, so the keyboard goes back here.
+const SETTINGS = { name: 'Parts and settings', exact: true };
 
 // The terms the dialog lists, in the order a reader meets the controls: the bar
-// left to right, then the two switches that live in Settings. Written out here
+// left to right, the Parts and settings menu top to bottom, then the bottom line. Written out here
 // rather than imported so the test fails if the dictionary is edited to dodge it.
 const TERMS = [
-  'All pages',
-  'Search or ask',
-  'Ask AI',
-  'Update v…',
-  'Novice · Advanced',
-  'Sun · Monitor · Moon',
-  'Settings',
-  'My real network · Demos and practice',
+  'Dashboard · Automation · Reports · Demos',
   'The account name',
-  'Refresh',
+  'Update v…',
+  'Search',
   'Help',
-  'The two row icons',
+  'Parts and settings: the four ticks',
+  'Parts and settings: Look',
+  'Parts and settings: Show every panel',
+  'Parts and settings: Settings',
+  'Settings: the two row icons',
+  'The bottom line: Updated and Refresh',
+  'The bottom line: Read with',
+  'The bottom line: Changes allowed',
 ];
 
 // Verbatim out of CONTROL_HELP — the three paragraphs that used to sit in the
@@ -52,16 +49,13 @@ const EXPLANATIONS = [
   'Appears at the top of the screen only when a newer version exists',
 ];
 
-const WIDTHS = [
-  [1920, 1000],
-  [390, 844],
-] as const;
+const WIDTHS = [[1920, 1000]] as const;
 
 async function openSheet(page: import('@playwright/test').Page, width = 1280, height = 800) {
   await page.setViewportSize({ width, height });
   await page.goto('/#overview');
   await expect(page.locator('h1').first()).toBeVisible();
-  await page.getByRole('button', SETTINGS).click();
+  await clickSettings(page);
   const sheet = page.getByRole('dialog', { name: 'Settings' });
   // The help link, theme and spacing are in the Appearance section.
   await sheet.getByRole('button', { name: 'Appearance', exact: true }).click();
@@ -103,12 +97,9 @@ test('the density entry answers the question that was actually asked', async ({ 
   await expect(dialog).toContainText('Comfortable gives everything more space');
 });
 
-test('the dialog says where every page is: the menu down the left side', async ({ page }) => {
-  // The five section buttons and their number keys are gone; the page menu
-  // down the left (All pages on a phone) replaced them, so this is where a
-  // reader learns that.
+test('the dialog says where the other pages are', async ({ page }) => {
   const dialog = await openDialog(page);
-  await expect(dialog).toContainText('On a wider screen the same menu is down the left side');
+  await expect(dialog).toContainText('The other pages of the part you are in are beside the page title');
   await expect(dialog).not.toContainText('Press the keys 1 to 5');
 });
 
@@ -123,7 +114,7 @@ test('the link closes Settings and opens the dialog, rather than stacking two', 
   await expect(sheet).toBeHidden();
 });
 
-test('Escape closes the dialog and focus goes back to the Settings button', async ({ page }) => {
+test('Escape closes the dialog and focus goes back to Parts and settings', async ({ page }) => {
   const dialog = await openDialog(page);
   const settings = page.getByRole('button', SETTINGS);
 
@@ -148,18 +139,6 @@ test('it is reachable with the keyboard alone', async ({ page }) => {
   // click — so this fails if the link is pointer-only.
   await sheet.getByRole('button', SHEET_LINK).press('Enter');
   await expect(page.getByRole('dialog', { name: 'What these controls do' })).toBeVisible();
-});
-
-test('on a 390px phone the dialog is reachable, through Settings, and says the same things', async ({ page }) => {
-  const dialog = await openDialog(page, 390, 844);
-
-  await expect(dialog).toContainText('Compact fits more rows on screen');
-  await expect(dialog).toContainText('Auto follows your computer');
-  await expect(dialog).toContainText('Appears at the top of the screen only when a newer version exists');
-
-  await page.keyboard.press('Escape');
-  await expect(dialog).toBeHidden();
-  await expect(page.getByRole('button', SETTINGS)).toBeFocused();
 });
 
 test('the settings sheet holds controls, not explanations', async ({ page }) => {

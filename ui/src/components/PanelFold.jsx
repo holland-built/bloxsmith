@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { setView } from '../lib/view.js'
 import { CardGrid } from './ui.jsx'
-// The look is Networks and DHCP's, where the folds were first built.
+// The look is Networks's, where the folds were first built.
 import '../tabs/Network.css'
 
 // Novice: every other panel of a page behind its name. `note` is said on the
@@ -23,7 +23,7 @@ export function PanelFolds({ children }) {
       {children}
       <p className="net-more">
         To see every panel at once, or move, resize or hide one,{' '}
-        <button type="button" className="text-link underline underline-offset-2" onClick={() => setView('advanced')}>switch to Advanced</button>.
+        <button type="button" className="text-link underline underline-offset-2" onClick={() => setView('advanced')}>show every panel</button>.
       </p>
     </div>
   )

@@ -1,5 +1,6 @@
 import { lazy, Suspense, useCallback, useRef, useState } from 'react'
 import { blockHref, itemHref, MENU_KINDS } from '../lib/itemHref.js'
+import { linkOn, useGroups } from '../lib/groups.js'
 
 // Loaded on the first right-click, so pages that never open one do not pay for it.
 const ItemMenu = lazy(() => import('./ItemMenu.jsx'))
@@ -16,7 +17,10 @@ const LONG_PRESS_MS = 550
 // or a long press on a touch screen. Shift+right-click keeps the browser's own
 // menu, for "open in new tab" and the like.
 export default function ItemLink({ kind, value, id, space, view, className = '', title, label, children }) {
-  const href = itemHref({ kind, value, id, space, view }) ?? (kind === 'block' ? blockHref({ value, id }) : null)
+  // An address block opens in Make a change, so it is plain text with that switched off.
+  const block = kind === 'block' ? blockHref({ value, id }) : null
+  const groups = useGroups()
+  const href = itemHref({ kind, value, id, space, view }) ?? (block && linkOn(groups, block) ? block : null)
   const text = children ?? (value == null || value === '' ? '—' : value)
   const [menuAt, setMenuAt] = useState(null)
   const linkRef = useRef(null)

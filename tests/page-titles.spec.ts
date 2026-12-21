@@ -1,12 +1,9 @@
 import { test, expect } from './fixtures';
 import { installFixtures, installBaselineWorld, ALL_PAGES, FIXED_NOW } from './page-fixtures';
 
-// The owner's pick 3 (2026-11-24): every page title is one middle size, and
-// every page that shows live data says when that data last arrived, at its top
-// right. Pages with no live data (forms and tools) carry no Updated label.
-//
-// Titles had drifted to three sizes (26px Overview, 20px some, 14px the rest),
-// and Updated sat on only five of the twelve data pages.
+// Every page title is one size, and the bottom line of every page says when the
+// account's data was last read. A page says "Couldn't refresh" beside its title
+// only when its own read failed, with the time of the last good one.
 test.use({ timezoneId: 'UTC', locale: 'en-US' });
 
 const DATA_PAGES = [
@@ -32,45 +29,23 @@ async function open(page, id: string) {
 }
 
 for (const id of [...DATA_PAGES, ...NO_DATA_PAGES]) {
-  test(`"${id}": the title is the one page-title size`, async ({ page }) => {
-    await installBaselineWorld(page);
-    const h1 = await open(page, id);
-    for (const [width, size] of [[1440, '33px'], [1000, '32px'], [390, '26px']] as const) {
-      await page.setViewportSize({ width, height: 900 });
-      await expect(h1, `${width}px`).toHaveCSS('font-size', size);
-    }
-  });
-}
-
-for (const id of DATA_PAGES) {
-  test(`"${id}": Updated sits at the top right with the time its data arrived`, async ({ page }) => {
-    await page.setViewportSize({ width: 1440, height: 1000 });
+  test(`"${id}": the one page-title size, and the bottom line says when it was read`, async ({ page }) => {
     await installBaselineWorld(page);
     await feedsWithoutFixtures(page);
     const h1 = await open(page, id);
-    const pill = page.locator('main [data-updated]');
-    await expect(pill).toHaveCount(1);
+    for (const width of [1440, 1024]) {
+      await page.setViewportSize({ width, height: 900 });
+      await expect(h1, `${width}px`).toHaveCSS('font-size', '20px');
+    }
     // FIXED_NOW is 12:00 UTC; the fixtures answer at once, so the read lands then.
-    await expect(pill).toHaveText(/Updated 12:00/, { timeout: 15000 });
-    const p = (await pill.boundingBox())!;
-    const t = (await h1.boundingBox())!;
-    const main = (await page.locator('main').boundingBox())!;
-    // Top: level with the title. Right: in the right-hand part of the page.
-    expect(Math.abs(p.y + p.height / 2 - (t.y + t.height / 2))).toBeLessThan(Math.max(t.height, 40));
-    expect(p.x + p.width).toBeGreaterThan(main.x + main.width * 0.6);
-  });
-}
-
-for (const id of NO_DATA_PAGES) {
-  test(`"${id}": no Updated label on a page without live data`, async ({ page }) => {
-    await installBaselineWorld(page);
-    await open(page, id);
-    await page.waitForTimeout(500);
+    const read = page.locator('.frame-foot [data-last-read]');
+    await expect(read).toHaveText(/Updated 12:00/, { timeout: 15000 });
+    await expect(read).toBeVisible();
     await expect(page.locator('main [data-updated]')).toHaveCount(0);
   });
 }
 
-// The time is when the page's own read arrived, never the clock on the wall:
+// The time is when the read arrived, never the clock on the wall:
 // with every later read refused, ten minutes passing must not move it.
 for (const id of DATA_PAGES) {
   test(`"${id}": Updated does not move with the clock when no read arrives`, async ({ page }) => {
@@ -78,7 +53,7 @@ for (const id of DATA_PAGES) {
     await installFixtures(page, ALL_PAGES);
     await feedsWithoutFixtures(page);
     await open(page, id);
-    const pill = page.locator('main [data-updated]');
+    const pill = page.locator('.frame-foot [data-last-read]');
     await expect(pill).toHaveText(/Updated 12:00/, { timeout: 15000 });
     await page.route('**/api/**', (r) => r.abort('failed'));
     await page.clock.runFor(10 * 60 * 1000);
@@ -94,7 +69,8 @@ test('"changes": an error reply keeps the last good time', async ({ page }) => {
   await installFixtures(page, ALL_PAGES);
   await open(page, 'changes');
   const pill = page.locator('main [data-updated]');
-  await expect(pill).toHaveText(/Updated 12:00/, { timeout: 15000 });
+  await expect(page.locator('.frame-foot [data-last-read]')).toHaveText(/Updated 12:00/, { timeout: 15000 });
+  await expect(pill).toHaveCount(0);
   await page.route('**/api/csp-audit**', (r) => r.fulfill({ json: { status: 'error', error: 'upstream' } }));
   await page.clock.runFor(10 * 60 * 1000);
   await expect(pill).toContainText("Couldn't refresh");

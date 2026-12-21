@@ -14,7 +14,7 @@ async function openTip(page: Page, trigger: Locator) {
 test.beforeEach(async ({ page }) => { await installBaselineWorld(page); });
 
 test.describe('phone', () => {
-  test.use({ hasTouch: true, viewport: { width: 390, height: 1000 } });
+  test.use({ hasTouch: true, viewport: { width: 1024, height: 900 } });
   for (const fallback of [false, true]) {
     test(`ranking help opens below and leaves Arrange panels tappable (${fallback ? 'fallback' : 'Astryx'})`, async ({ page }) => {
       if (fallback) await page.route(/\/TooltipLayer-[^/]+\.js$/, route => route.abort('failed'));
@@ -37,7 +37,7 @@ test.describe('phone', () => {
 });
 
 test.describe('short phone', () => {
-  test.use({ hasTouch: true, viewport: { width: 390, height: 480 } });
+  test.use({ hasTouch: true, viewport: { width: 1024, height: 900 } });
   for (const fallback of [false, true]) {
     test(`ranking help never covers its trigger and can be read whole (${fallback ? 'fallback' : 'Astryx'})`, async ({ page }) => {
       if (fallback) await page.route(/\/TooltipLayer-[^/]+\.js$/, route => route.abort('failed'));
@@ -75,8 +75,8 @@ test.describe('open and closed by hand', () => {
     const name = fallback ? 'fallback' : 'Astryx';
     const setUp = async (page: Page) => {
       if (fallback) await page.route(/\/TooltipLayer-[^/]+\.js$/, route => route.abort('failed'));
-      await page.goto('/#overview');
-      const trigger = page.locator('.br-label').filter({ hasText: 'New issues' });
+      await page.goto('/#changes');
+      const trigger = page.locator('[data-changes-cell="deletions"]');
       await trigger.waitFor();
       await page.waitForTimeout(400);
       return { trigger, tip: page.getByRole('tooltip').filter({ visible: true }) };
@@ -140,10 +140,9 @@ for (const target of ['edge', 'gap']) {
     test(`pointer can rest on the ${target} (${fallback ? 'fallback' : 'Astryx'})`, async ({ page }) => {
       if (fallback) await page.route(/\/TooltipLayer-[^/]+\.js$/, route => route.abort('failed'));
       await page.setViewportSize({ width: 1440, height: 1000 });
-      await page.goto('/#overview');
-      const trigger = page.locator('.br-label').filter({ hasText: 'New issues' });
-      // The section slides up 12px as it arrives, and the row is only 20px
-      // tall: hovering before it lands leaves the pointer under the row.
+      await page.goto('/#changes');
+      const trigger = page.locator('[data-changes-cell="deletions"]');
+      // Hovering before the page's own motion ends can leave the pointer beside it.
       await trigger.evaluate((el) => Promise.all(document.getAnimations()
         .filter((a) => (a.effect as KeyframeEffect | null)?.target?.contains(el)).map((a) => a.finished)));
       const tip = await openTip(page, trigger);
@@ -166,7 +165,7 @@ for (const target of ['edge', 'gap']) {
 }
 
 for (const theme of ['light', 'dark']) {
-  for (const width of [1440, 390]) {
+  for (const width of [1440]) {
     test(`ranking help keeps card colours and copy size ${theme} ${width}`, async ({ page }) => {
       await page.setViewportSize({ width, height: 1000 });
       await page.addInitScript(t => localStorage.setItem('theme', t), theme);
@@ -185,14 +184,13 @@ for (const theme of ['light', 'dark']) {
       expect(actual.actual).toEqual(actual.expected);
     });
 
-    for (const place of ['audit', 'briefing', 'updated', 'daily']) {
+    for (const place of ['audit', 'numbers', 'daily']) {
       test(`placement picture ${place} ${theme} ${width}`, async ({ page }) => {
         await page.setViewportSize({ width, height: 1000 });
         await page.addInitScript(t => localStorage.setItem('theme', t), theme);
         await page.goto(`/#${place === 'audit' ? 'audit' : place === 'daily' ? 'daily' : 'overview'}`);
         const trigger = place === 'audit' ? page.locator('.au-cmd .ov-tipwrap')
-          : place === 'briefing' ? page.locator('.br-label').filter({ hasText: 'New issues' })
-          : place === 'updated' ? page.locator('.br-updated .ov-tipwrap')
+          : place === 'numbers' ? page.locator('.ov-key').nth(1)
           : page.locator('.dy-tipwrap').filter({ hasText: 'top 10' });
         await trigger.waitFor();
         await page.evaluate(() => document.fonts.ready);
@@ -206,14 +204,14 @@ for (const theme of ['light', 'dark']) {
         const a = (await trigger.boundingBox())!;
         const t = (await tip.boundingBox())!;
         const clientWidth = await page.evaluate(() => document.documentElement.clientWidth);
-        const right = place === 'updated' || place === 'daily';
+        const right = place === 'daily';
         const expectedLeft = Math.max(8, Math.min(right ? a.x + a.width - t.width : a.x, clientWidth - t.width - 8));
         const directory = '/private/tmp/astryx-tooltip-shots';
         mkdirSync(directory, { recursive: true });
         await page.screenshot({ path: `${directory}/${process.env.TIP_SHOTS_PHASE || 'fixed'}-${place}-${theme}-${width}.png`, animations: 'disabled' });
         expect(t.x).toBeCloseTo(expectedLeft, 0);
         if (place === 'audit') expect(t.y).toBeCloseTo(a.y + a.height + 8, 0);
-        if (place === 'briefing' || place === 'updated') expect(t.width).toBeLessThanOrEqual(Math.min(280, width - 64));
+        if (place === 'numbers') expect(t.width).toBeLessThanOrEqual(Math.min(280, width - 64));
       });
     }
   }

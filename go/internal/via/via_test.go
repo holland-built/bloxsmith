@@ -35,6 +35,7 @@ func TestPlainNames(t *testing.T) {
 	for path, want := range map[string]string{
 		"/api/ddi/v1/ipam/subnet/abc123":             "subnets",
 		"/api/ddi/v1/dns/acl":                        "access lists",
+		"/api/cubejs-security/v1/meta":               "the list of security counts",
 		"/api/attack-surface/v1/exposures/hostnames": "hostnames",
 		"/api/infra/v1/detail_services":              "services",
 		"/api/tdlad/v1/lookalike_domains":            "lookalike domains",

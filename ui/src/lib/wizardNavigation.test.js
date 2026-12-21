@@ -9,7 +9,6 @@ import { accountStop, sure } from './realAccount.js'
 import * as quickJobs from './quickJobs.js'
 import { firstStep, JOB_GROUPS, JOB_TITLES, jobPageTitle, opensAt } from './automateJobs.js'
 import { CLOUDS, SIZE_MAX, SIZE_MIN, siteText } from './buildChoices.js'
-import { groupPage, navPages, pagesUnder } from './navPages.js'
 import { focusPageHeading, visibleJobHeading } from './focusTrap.js'
 import { quickDetailsNeeds, siteNameNeeds, sizeNeeds } from './quickJobDetails.js'
 import { builtParts, leftParts, skippedRanges } from './buildResult.js'
@@ -35,7 +34,7 @@ function mount(file, name, supplied = {}, initialProps = {}) {
     TextInput: 'text-input', React: { Fragment: 'fragment' }, Suspense: 'suspense', lazy: () => 'lazy',
     ColumnHeading: 'h2', PreviewApply: 'preview', FetchError: 'fetch-error', FOCUS_RING: '',
     Select: 'select', Button: 'button', JobStop: 'job-stop', DOUBT: '', useDraftAccount: () => '',
-    useHold() {},
+    useHold() {}, useOnPartOff() {},
     useSentMark: () => ({ stuck: false, check: () => false, begin() {}, end() {}, keep() {}, forget() {} }),
     CLOUDS, SIZE_MAX, SIZE_MIN, siteText, opensAt,
     needsSentence: (needs = []) => needs.filter(Boolean).join(', '),
@@ -380,33 +379,6 @@ test('a new job keeps its draft when returning through the chooser', () => {
   assert.equal(wizardState.readDraft(storage, 'job-dns', 'a').name, 'new record')
 })
 
-test('D: every demo page stays under its own heading with a sibling missing', () => {
-  const app = read('../App.jsx')
-  const group = vm.runInNewContext(`(${app.match(/id: 'demos'[\s\S]*?subheadings: (\{[^\n]+\})/)[1]})`)
-  for (const id of ['demo-ready', 'demo', 'demo-data', 'lab']) assert.equal(group[id], 'Prepare a demo account', id)
-  assert.equal(group['protected-demo'], 'Samples only')
-})
-
-for (const missing of [[], ['demo-ready'], ['protected-demo'], ['demo-ready', 'demo', 'demo-data', 'lab']]) {
-  test(`D: visible headings survive without ${missing.join(', ') || 'nothing'}`, () => {
-    const app = read('../App.jsx')
-    const group = JSON.parse(JSON.stringify(vm.runInNewContext(`({${app.match(/id: 'demos',[\s\S]*?subheadings: \{[^\n]+\}/)[0]}})`)))
-    group.tabIds = group.tabIds.filter(id => !missing.includes(id))
-    const pages = navPages(group, group.tabIds.map(id => ({ id })))
-    assert.deepEqual(pages.filter(p => p.heading).map(p => p.heading), ['Prepare a demo account', 'Samples only'].filter((_, i) => i === 0 ? missing.length < 4 : !missing.includes('protected-demo')))
-    const rail = mount('../components/JobNav.jsx', 'JobRail', { groupPage, pagesUnder }, { tab: group.tabIds[0], groups: [group], tabs: group.tabIds.map(id => ({ id, label: id })) })
-    const headings = []
-    function walk(node) {
-      if (Array.isArray(node)) return node.forEach(walk)
-      if (!node?.props) return
-      if (node.props.className === 'menu-subheading') headings.push(node.props.children[0])
-      walk(node.props.children)
-    }
-    walk(rail.current)
-    assert.deepEqual(headings, pages.filter(p => p.heading).map(p => p.heading))
-  })
-}
-
 test('the wizard key stays stable when the runs account arrives before or after vault status', () => {
   const expression = read('../tabs/AutomatePage.jsx').match(/<JobWizardStart key=\{(`[^`]+`)\}/)[1]
   const key = (vault, runs) => vm.runInNewContext(expression, {
@@ -427,10 +399,10 @@ function automatePage(hp, extra = {}) {
   const events = {}
   const context = {
     DESCRIBE: ['describe', 'Describe a job'], JOB_TITLES: Object.fromEntries(JOB_GROUPS.flatMap(([, jobs]) => jobs)),
-    FORMS: { edit: 'editor-form' }, useReadOnly: () => ({ readOnly: false }), usePurpose: () => 'network',
-    useGroups: () => ({ product: true, health: true, demo: true }), jobOn: () => true,
+    FORMS: { edit: 'editor-form' }, useReadOnly: () => ({ readOnly: false }),
+    useGroups: () => ({ dashboard: true, automation: true, reports: true, demos: true }), jobOn: () => true,
     useHashParams: () => hp, useApi: () => ({ data: { active: 'account-a', runs: [] }, refetch() {} }),
-    PageTitle: 'h1', AboutPage: 'about', ReadOnlyNote: 'access', COLORS: {}, URLSearchParams,
+    PageTitle: 'h1', ReadOnlyNote: 'access', COLORS: {}, URLSearchParams,
     Event, window: { location: {}, addEventListener: (name, fn) => { events[name] = fn }, removeEventListener() {}, dispatchEvent() {} },
     document: { getElementById: () => null },
     setHashParams: (_route, params) => { Object.keys(hp).forEach(k => delete hp[k]); Object.assign(hp, params) },
@@ -475,7 +447,7 @@ for (const order of ['account first', 'reset event first']) {
     const values = new Map()
     const storage = { getItem: (k) => values.get(k), setItem: (k, v) => values.set(k, v) }
     const { page, events } = automatePage(hp, {
-      usePurpose: () => 'demo', localStorage: storage,
+      localStorage: storage,
       useApi: () => ({ data: { active: account, runs: [] }, refetch() {} }),
     })
     nodes(page.current, n => n.props.job === 'ip' && n.props.onPick)[0].props.onPick({ name: 'printer-02', space: 'old-space' })

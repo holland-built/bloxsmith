@@ -157,6 +157,9 @@ test('Undo all: rows show names, never ids, when a name is saved', async ({ page
   await expect(box).not.toContainText('9c1d0e22');
 });
 
+// What the open list holds: single items and whole jobs in it, by name.
+const line = (page: import('@playwright/test').Page, name: string) => page.locator('[data-made-list] tr').filter({ hasText: name });
+
 // The same runs after the two deletes: the server marks those items removed.
 function runsAfter(after: boolean) {
   const r = RUNS();
@@ -171,20 +174,20 @@ test('Undo all: Refresh the list reloads it, and the deleted items then show as 
   let after = false;
   await stub(page, { runs: () => runsAfter(after) });
   await page.goto('/#made');
-  await expect(page.locator('[data-made-counts]')).toHaveText('5 still there · 0 deleted · 5 made in all');
+  await expect(page.locator('[data-made-item]')).toHaveCount(5);
   await page.getByRole('button', { name: 'Undo all (5)' }).click();
   await page.getByRole('button', { name: 'Delete 2 items' }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Done: 2 deleted' })).toBeVisible();
   const box = page.getByRole('group', { name: 'Undo all' });
   await expect(box).toContainText('The list has not been refreshed yet');
-  await expect(page.locator('[data-made-counts]')).toHaveText('5 still there · 0 deleted · 5 made in all');
+  await expect(page.locator('[data-made-item]')).toHaveCount(5);
   after = true;
   await box.getByRole('button', { name: 'Refresh the list' }).click();
   await expect(box).toContainText('The list is refreshed.');
-  await expect(page.locator('[data-made-counts]')).toHaveText('3 still there · 2 deleted · 5 made in all');
-  await page.getByRole('group', { name: 'Show' }).getByRole('button', { name: 'Deleted', exact: true }).click();
+  await expect(page.locator('[data-made-item]')).toHaveCount(3);
+  await page.locator('.frame-sub').getByRole('link', { name: 'Deleted', exact: true }).click();
   await expect(page.locator('[data-made-item][data-status="gone"]')).toHaveCount(2);
-  await expect(page.locator('[data-made-item][data-status="gone"]').first()).toContainText('Deleted');
+  for (const name of ['db01.example-lab.test. A', 'lab-list, log, in policy 7']) await expect(line(page, name)).toHaveCount(1);
 });
 
 test('Undo all: Close reloads the list too', async ({ page }) => {
@@ -196,7 +199,7 @@ test('Undo all: Close reloads the list too', async ({ page }) => {
   await expect(page.getByRole('status').filter({ hasText: 'Done: 2 deleted' })).toBeVisible();
   after = true;
   await page.getByRole('button', { name: 'Close' }).click();
-  await expect(page.locator('[data-made-counts]')).toHaveText('3 still there · 2 deleted · 5 made in all');
+  await expect(page.locator('[data-made-item]')).toHaveCount(3);
 });
 
 // What the check finds gone is recorded, so the list says Deleted without anyone pressing Delete.
@@ -209,12 +212,12 @@ function runsRecorded() {
 test('Undo all: an item found gone is recorded, and the list then shows it as Deleted', async ({ page }) => {
   const live = await stub(page, { runs: runsRecorded });
   await page.goto('/#made');
-  await expect(page.locator('[data-made-counts]')).toHaveText('5 still there · 0 deleted · 5 made in all');
+  await expect(page.locator('[data-made-item]')).toHaveCount(5);
   await page.getByRole('button', { name: 'Undo all (5)' }).click();
   const box = page.getByRole('group', { name: 'Undo all' });
   await expect(box.locator('[data-undo-record]')).toContainText('1 item was already gone from Infoblox. The list is updated.');
   // The list matches without Refresh or a reload; nothing was deleted by recording.
-  await expect(page.locator('[data-made-counts]')).toHaveText('4 still there · 1 deleted · 5 made in all');
+  await expect(page.locator('[data-made-item]')).toHaveCount(4);
   expect(recorded).toEqual(['ipam/subnet/s1']);
   expect(live).toHaveLength(0);
   await box.getByText('1 already gone').click();
@@ -246,7 +249,7 @@ test('Undo all: when recording is refused, the item says why and the list is cal
   const box = page.getByRole('group', { name: 'Undo all' });
   await expect(box.locator('[data-undo-record]')).toContainText('could not be updated: Made on another account');
   await expect(box.locator('[data-undo-record]')).toContainText('The list is out of date.');
-  await expect(page.locator('[data-made-counts]')).toHaveText('5 still there · 0 deleted · 5 made in all');
+  await expect(page.locator('[data-made-item]')).toHaveCount(5);
   await box.getByText('1 already gone').click();
   await expect(box.getByRole('row', { name: /10\.250\.1\.0\/24.*list was not updated: Made on another account/ })).toBeVisible();
 });
@@ -305,6 +308,7 @@ test('Undo all: an IP space and a DNS view that still hold things stay, with wha
 test('Undo all: hidden when nothing is left', async ({ page }) => {
   await stub(page, { empty: true });
   await page.goto('/#made');
-  await expect(page.getByRole('heading', { level: 1, name: 'Undo a job' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Automation' })).toBeVisible();
+  await expect(page.getByText('Nothing made in Bloxsmith is still there.')).toBeVisible();
   await expect(page.getByRole('button', { name: /Undo all/ })).toHaveCount(0);
 });

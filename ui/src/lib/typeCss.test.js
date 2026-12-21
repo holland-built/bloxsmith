@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url'
 
 const SRC = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 
-const SIZE_OK = /^(var\(--text-(page|title|num|figure|copy|label|hint|note)\)|inherit)$/
+const SIZE_OK = /^(var\(--text-(page|title|num|figure|body|copy|label|hint|note)\)|inherit)$/
 const FAMILY_OK = /^(var\(--font-(sans|mono)\)|inherit)$/
 // The Value page's one-off display figures: a report's headline, not a text role.
 const DISPLAY = new Set([
@@ -21,28 +21,8 @@ const DISPLAY = new Set([
   'tabs/Overview.css|clamp(34px, 5vw, 60px)',
   'tabs/Overview.css|30px',
   'tabs/Overview.css|12px',
-  // Picked new look: the menu's name, in the side rail and the phone drawer.
-  'components/frame.css|21px',
-  'components/drawer.css|21px',
-  // Picked new look, on the customer presentation's own page: the menu's name,
-  // a section heading, a fold's title and marker, and a row's name.
-  'present/present.css|21px',
-  'present/present.css|20px',
-  'present/present.css|18px',
-  'present/present.css|16px',
-  'present/present.css|15px',
-  // Picked new look, the shared list and item pages: addresses left, a row's number and its name.
-  'components/EvidenceList.css|42px',
-  'components/EvidenceList.css|16px',
-  'components/EvidenceList.css|15px',
-  // The same look: the name each folded panel is behind on Networks and DHCP.
-  'tabs/Network.css|16px',
-  // The same look: the name each folded panel is behind on DNS in Novice.
-  'tabs/Dns.css|16px',
-  // The same look on the reports: the headline number, and a folded section's name.
-  'tabs/value/Value.css|42px',
-  'components/report.css|42px',
-  'components/report.css|16px',
+  // Picked new look: the name in the header.
+  'components/frame.css|18px',
 ])
 
 const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) =>

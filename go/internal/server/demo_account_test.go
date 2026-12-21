@@ -295,6 +295,25 @@ func TestRegionalJob_FreedByAPanic(t *testing.T) {
 	}
 }
 
+// With Demos off, a job over several regions keeps its details; one site's build
+// is Automation's own and is still found again after a cut.
+func TestRegionalJob_DemosOffKeepsARegionalJobToItself(t *testing.T) {
+	for name, want := range map[string]bool{"make regional sites": false, "delete regional sites": false, "tear down a site": true, "build one site": true} {
+		s, p := demoStreams[name], demoStreamRun(t)
+		lastFrame(t, s.handler(p.d), s.path+"dry=0")
+		if err := p.d.saveGroups(groupSwitches{Automation: true}); err != nil {
+			t.Fatal(err)
+		}
+		rr := httptest.NewRecorder()
+		r := httptest.NewRequest("GET", "/api/demo/regional-job", nil)
+		r.RemoteAddr = "127.0.0.1:12345"
+		p.d.regionalJobState(rr, r)
+		if got := strings.Contains(rr.Body.String(), `"frames"`); got != want {
+			t.Errorf("%s: details sent %v, want %v: %.200s", name, got, want, rr.Body.String())
+		}
+	}
+}
+
 // What a job did, and the file a teardown wrote, are for someone who may run
 // that job. A viewer is told that one runs or has ended, and nothing more.
 func TestRegionalJob_AViewerGetsNoDetail(t *testing.T) {

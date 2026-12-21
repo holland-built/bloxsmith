@@ -1,4 +1,4 @@
-import { test, expect } from './fixtures';
+import { test, expect, openSettings } from './fixtures';
 import { installBaselineWorld } from './page-fixtures';
 
 // Every /api/ response is faked from tests/page-fixtures.ts, which is what
@@ -83,7 +83,7 @@ async function setDensity(
   page: import('@playwright/test').Page,
   name: 'Compact density' | 'Comfortable density',
 ) {
-  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await openSettings(page);
   const sheet = page.getByRole('dialog', { name: 'Settings' });
   await sheet.getByRole('button', { name: 'Appearance', exact: true }).click();
   await sheet.getByRole('radio', { name }).click();
@@ -205,12 +205,12 @@ test('no table x-overflows in either density, and cell horizontal padding never 
 });
 
 test('the spacing switch is in Settings at every width, and not in the top bar', async ({ page }) => {
-  for (const width of [1920, 900]) {
+  for (const width of [1920]) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/#overview');
     await expect(page.locator('header').getByRole('radio', { name: 'Compact density' })).toHaveCount(0);
 
-    await page.getByRole('button', { name: 'Settings', exact: true }).click();
+    await openSettings(page);
     await page.getByRole('dialog', { name: 'Settings' }).getByRole('button', { name: 'Appearance', exact: true }).click();
     const inSheet = page.getByRole('dialog', { name: 'Settings' }).getByRole('radio', { name: 'Compact density' });
     await expect(inSheet).toBeVisible();

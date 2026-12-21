@@ -144,7 +144,7 @@ const row = (page: import('@playwright/test').Page, s: string) => page.locator(`
 async function openPalette(page: import('@playwright/test').Page) {
   // The nav is rendered by the same component tree that owns the listener, so
   // its presence is the closest available proxy for "the effect has run".
-  await page.locator('nav[aria-label="Pages"]').waitFor();
+  await page.locator('nav[aria-label="Parts"]').waitFor();
   const dialog = page.getByRole('dialog', { name: 'Command palette' });
   await expect(async () => {
     await page.keyboard.press('ControlOrMeta+k');
@@ -187,7 +187,7 @@ test.describe('palette: indicator search', () => {
     // The 28 named pages include full-form shortcuts and hidden tools.
     // Search result itself stays outside the page list.
     await expect(dialog.getByRole('option')).toHaveCount(28);
-    await expect(dialog.getByRole('option', { name: 'Check risky names', exact: true })).toBeVisible();
+    await expect(dialog.getByRole('option', { name: 'Risky names', exact: true })).toBeVisible();
     await expect(dialog.getByText(/Search everything for/)).toHaveCount(0);
     await expect(dialog.getByRole('option', { name: /^Dossier$/ })).toHaveCount(0);
   });

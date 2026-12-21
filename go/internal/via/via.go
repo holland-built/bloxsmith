@@ -269,6 +269,8 @@ var plainNames = map[string]string{
 	"/api/auditlog/v1/logs":           "the audit log",
 	"/api/cubejs/v1/query":            "activity counts",
 	"/api/cubejs-security/v1/query":   "security activity",
+	"/api/cubejs/v1/meta":             "the list of activity counts",
+	"/api/cubejs-security/v1/meta":    "the list of security counts",
 	"/api/ddi/v1/ipam/ip_space":       "IP spaces",
 	"/api/ddi/v1/ipam/address_block":  "address blocks",
 	"/api/ddi/v1/dhcp/fixed_address":  "reservations",

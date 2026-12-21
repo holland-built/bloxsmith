@@ -1,7 +1,18 @@
 - main "DNS page":
   - heading "DNS" [level=1]
-  - text: /Updated \d+:\d+ PM/
-  - group: See how DNS is answering and check your zones. Changes your Infoblox About this page
+  - navigation "Dashboard pages":
+    - link "Overview":
+      - /url: "#overview"
+    - link "Networks":
+      - /url: "#network"
+    - link "DNS":
+      - /url: "#dns"
+    - link "Devices":
+      - /url: "#assets"
+    - link "Servers":
+      - /url: "#infra"
+    - link "Security":
+      - /url: "#security"
   - list "Headline numbers":
     - listitem:
       - button /DNS queries \d+ a second/
@@ -71,7 +82,7 @@
     - text: 2 of 2
     - paragraph:
       - button "Copy or move"
-      - link "Check risky names":
+      - link "Risky names":
         - /url: "#protected-names"
     - searchbox "Filter zones"
     - combobox "Sort by":
@@ -123,15 +134,15 @@
     - button "Copy"
     - status
     - button "Copy or move this zone"
-  - heading /DNS Query Rate — \d+[hmsp]+/ [level=2]
+  - heading /DNS Query Rate, \d+[hmsp]+/ [level=2]
   - text: queries per second
-  - 'button /About: DNS Query Rate — \d+[hmsp]+/': "About: ⓘ"
-  - 'button /Options: DNS Query Rate — \d+[hmsp]+/'
+  - 'button /About: DNS Query Rate, \d+[hmsp]+/': "About: ⓘ"
+  - 'button /Options: DNS Query Rate, \d+[hmsp]+/'
   - text: /\d+/
-  - application /DNS Query Rate — \d+[hmsp]+ chart/: /9 AM \d+ AM \d+ AM \d+ \d+ \d+/
-  - heading /DNS Answers — \d+[hmsp]+/ [level=2]
-  - 'button /About: DNS Answers — \d+[hmsp]+/': "About: ⓘ"
-  - 'button /Options: DNS Answers — \d+[hmsp]+/'
+  - application /DNS Query Rate, \d+[hmsp]+ chart/: /9 AM \d+ AM \d+ AM \d+ \d+ \d+/
+  - heading /DNS Answers, \d+[hmsp]+/ [level=2]
+  - 'button /About: DNS Answers, \d+[hmsp]+/': "About: ⓘ"
+  - 'button /Options: DNS Answers, \d+[hmsp]+/'
   - text: Average time to answer
   - term: All answers
   - definition: /\d+ ms/
@@ -199,10 +210,10 @@
           - link "other.example.":
             - /url: "#dossier?kind=zone&q=other.example.&id=dns%2Fauth_zone%2Fbaseline-2"
         - cell "baseline-view"
-  - heading "Query Volume — 7d" [level=2]
-  - 'button "About: Query Volume — 7d"': "About: ⓘ"
-  - 'button "Options: Query Volume — 7d"'
-  - application "Query Volume — 7d chart": /Dec \d+ Dec \d+ Dec \d+ Dec \d+ Dec \d+ Dec \d+ Jan 1 \d+,\d+ \d+,\d+ \d+,\d+ \d+,\d+ \d+,\d+ \d+,\d+ \d+,\d+/
+  - heading "Query Volume, 7d" [level=2]
+  - 'button "About: Query Volume, 7d"': "About: ⓘ"
+  - 'button "Options: Query Volume, 7d"'
+  - application "Query Volume, 7d chart": /Dec \d+ Dec \d+ Dec \d+ Dec \d+ Dec \d+ Dec \d+ Jan 1 \d+,\d+ \d+,\d+ \d+,\d+ \d+,\d+ \d+,\d+ \d+,\d+ \d+,\d+/
   - heading "Blocklist zones" [level=2]
   - text: 1 zone
   - 'button "About: Blocklist zones"': "About: ⓘ"

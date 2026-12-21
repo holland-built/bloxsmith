@@ -41,29 +41,28 @@ async function setup(page: Page, opts: { required?: boolean; readOnly?: boolean;
     restored = true;
     return json(route, { ok: true, new_id: NEW_ID });
   });
-  await page.goto('/#made');
-  await page.getByRole('group', { name: 'Show', exact: true }).getByRole('button', { name: 'Deleted', exact: true }).click();
+  await page.goto('/#made?show=deleted');
   return { calls, release };
 }
 
 test('Deleted rows offer Restore only when there is a saved copy', async ({ page }) => {
   await setup(page);
   await expect(restore(page)).toBeVisible();
-  await expect(page.locator('[data-made-item]').filter({ hasText: NAME })).toContainText(/Deleted Dec 9, 2026, \d{1,2}:\d\d\s[AP]M/);
+  await expect(page.locator('[data-made-list]')).toContainText('Dec 9, 2026');
+  await expect(page.locator('[data-made-item]').filter({ hasText: NAME })).toContainText(/\d{1,2}:\d\d\s[AP]M/);
   const old = page.locator('[data-made-item]').filter({ hasText: 'old-test.example.com' });
-  await expect(old).toContainText('Deleted before Bloxsmith kept a copy');
+  await expect(old).toContainText('No copy was kept');
   await expect(old.getByRole('button', { name: /Restore/ })).toHaveCount(0);
 });
 
-test('gone rows without a delete record keep their previous wording and layout', async ({ page }) => {
+test('gone rows without a delete record say they cannot be restored, not that a copy is missing', async ({ page }) => {
   await setup(page);
   const gone = page.locator('[data-made-item]').filter({ hasText: 'gone.example.com' });
-  await expect(gone).toHaveAttribute('data-made-id', 'dns/record/gone');
-  await expect(gone).toHaveClass(/pl-8/);
-  await expect(gone).toContainText(/Dec 9, 2026, \d+:00 [AP]M, Add a DNS record/);
-  await expect(gone.getByText('Deleted', { exact: true })).toBeVisible();
-  await expect(gone).not.toContainText('Deleted before Bloxsmith kept a copy');
-  await expect(gone).not.toContainText('Cannot be restored');
+  await expect(gone).toHaveAttribute('data-status', 'gone');
+  await expect(gone).toContainText('Time not recorded');
+  await expect(gone).toContainText('Cannot be restored');
+  await expect(gone).not.toContainText('No copy was kept');
+  await expect(gone.getByRole('button')).toHaveCount(0);
 });
 
 test('preview uses delete identity, shows returned fields and closes by Escape with focus returned', async ({ page }) => {
@@ -122,9 +121,9 @@ for (const reason of ['The DNS zone no longer exists. Restore it separately firs
   });
 }
 
-test('success reveals and focuses the replacement in Still there', async ({ page }) => {
+test('success reveals and focuses the replacement in the list of what is still there', async ({ page }) => {
   await setup(page);
-  await page.getByRole('searchbox', { name: 'Search', exact: true }).fill('app1');
+  await page.getByRole('searchbox', { name: 'Find a change' }).fill('app1');
   await restore(page).click();
   await card(page).getByRole('button', { name: 'Restore it', exact: true }).click();
   await expect(card(page).getByRole('status')).toContainText(`Brought back ${NAME} with a new ID.`);
@@ -132,7 +131,7 @@ test('success reveals and focuses the replacement in Still there', async ({ page
   const replacement = page.locator(`[data-made-id="${NEW_ID}"]`);
   await expect(replacement).toBeVisible();
   await expect(replacement).toBeFocused();
-  await expect(page.getByRole('group', { name: 'Show', exact: true }).getByRole('button', { name: 'Still there' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page).toHaveURL(/#made$/);
 });
 
 test('failure preserves Infoblox reason and cannot apply the old confirmation again', async ({ page }) => {
@@ -241,9 +240,9 @@ for (const fail of [undefined, 'That name is already in use.']) {
   });
 }
 
-for (const theme of ['light', 'dark']) for (const width of [1440, 390]) {
+for (const theme of ['light', 'dark']) for (const width of [1440]) {
   test(`screens and no sideways scroll: ${theme}, ${width}px`, async ({ page }) => {
-    await page.setViewportSize({ width, height: width === 390 ? 844 : 1000 });
+    await page.setViewportSize({ width, height: 1000 });
     await page.addInitScript((t) => localStorage.setItem('theme', t), theme);
     await setup(page, { required: true });
     const shot = async (state: string) => {

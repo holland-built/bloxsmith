@@ -104,13 +104,14 @@ export const samples = {
   activity: { changes: 3412, changesByPeople: 41, activeLeases: 124, dnsPerSecond: 125, dhcpServices: 2, dhcpOnline: 1 },
 
   // What Overview lists, most urgent first. Each points at the rows above.
+  // The offline servers have no `since` here: the outage says when.
   problems: [
-    { id: 'dallas-full', kind: 'network', urgent: true, networkId: 'net-dallas' },
+    { id: 'dallas-full', kind: 'network', urgent: true, networkId: 'net-dallas', since: 'Dec 30' },
     { id: 'servers-offline', kind: 'servers', urgent: true, networkId: 'net-dallas' },
-    { id: 'security-events', kind: 'security', urgent: true },
-    { id: 'dns-failed', kind: 'dns', urgent: false },
-    { id: 'seattle-filling', kind: 'network', urgent: false, networkId: 'net-seattle' },
-    { id: 'zone-review', kind: 'zone', urgent: false, zoneId: 'other.example' },
+    { id: 'security-events', kind: 'security', urgent: true, since: 'Jan 1' },
+    { id: 'dns-failed', kind: 'dns', urgent: false, since: 'Jan 1' },
+    { id: 'seattle-filling', kind: 'network', urgent: false, networkId: 'net-seattle', since: 'Dec 31' },
+    { id: 'zone-review', kind: 'zone', urgent: false, zoneId: 'other.example', since: 'Dec 29' },
   ],
 }
 
@@ -125,8 +126,8 @@ const STORY = {
 // list and not against whatever the page happens to hold, so a lost stop shows.
 // Adding a stop means adding it here too.
 const PLAN = [
-  ['overview', 'Overview'], ['network', 'Networks and DHCP'], ['servers', 'Servers and services'],
-  ['dns', 'DNS'], ['security', 'Security events'], ['site', 'Build a site'], ['results', 'Monthly results'],
+  ['overview', 'Overview'], ['network', 'Networks'], ['servers', 'Servers'],
+  ['dns', 'DNS'], ['security', 'Security'], ['site', 'Build a site'], ['results', 'Results'],
 ]
 
 const sum = (rows, pick) => rows.reduce((total, r) => total + pick(r), 0)
@@ -281,6 +282,7 @@ function checkOverview(data, out) {
     if (p.kind === 'servers') is(out, p.networkId === data.outage.networkId, `The problem ${p.id} is not about ${STORY.network}`)
     if (p.kind === 'zone') is(out, data.zones.some((z) => z.id === p.zoneId), `The problem ${p.id} points at a zone that is not there`)
   }
+  is(out, data.problems.every((p) => p.since || p.kind === 'servers'), 'A problem does not say since when')
   for (const z of data.zones) is(out, whole(z.keepMinutes), `${z.id} does not say how long answers are kept`)
   const a = data.activity
   is(out, ['changes', 'changesByPeople', 'activeLeases', 'dnsPerSecond', 'dhcpServices', 'dhcpOnline'].every((k) => whole(a[k])),

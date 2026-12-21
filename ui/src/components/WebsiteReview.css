@@ -11,7 +11,5 @@
 .site-note[data-tone='ok'] { background: var(--color-accent-muted); color: var(--color-txt); }
 .site-buttons { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .site-buttons a { display: inline-flex; align-items: center; min-height: 36px; padding-inline: 4px; }
-@media (pointer: coarse), (max-width: 767px) { .site-buttons a { min-height: 44px; } }
 .site-box .wizard-access { display: grid; gap: 10px; }
 .site-box .ax-button { min-height: 36px; }
-@media (pointer: coarse), (max-width: 767px) { .site-box .ax-button { min-height: 44px; } }

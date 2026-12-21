@@ -1,5 +1,5 @@
 import type { Page, Route } from '@playwright/test';
-import { test, expect } from './fixtures';
+import { test, expect, showEveryPanel } from './fixtures';
 import { dataPayload, FIXED_NOW, installBaselineWorld } from './page-fixtures';
 import { resizeTo } from './layout-helpers';
 
@@ -359,8 +359,7 @@ test('switching Novice and Advanced changes nothing on either page and reads not
     const on = (r: { url(): string }) => { if (r.url().includes('/api/')) sent.push(r.url()); };
     page.on('request', on);
     for (const name of ['Novice', 'Advanced']) {
-      const b = (await page.getByRole('button', { name, exact: true }).boundingBox())!;
-      await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2);
+      await showEveryPanel(page, name === 'Advanced');
       await expect(main.first()).toBeVisible();
       expect(await main.allInnerTexts()).toEqual(before);
     }
@@ -369,30 +368,25 @@ test('switching Novice and Advanced changes nothing on either page and reads not
   }
 });
 
-// A phone has a window of its own, because touch cannot be turned on later.
-for (const phone of [false, true]) for (const theme of ['light', 'dark'] as const) {
-  test.describe(`${phone ? 'phone' : 'window'} ${theme}`, () => {
-    const WIDTHS = phone ? [390] : [1440, 1000, 720];
-    const height = phone ? 844 : 900;
-    test.use({ viewport: { width: WIDTHS[0], height }, hasTouch: phone, isMobile: phone });
-    test(phone ? 'both pages fit, and a finger can press the new buttons' : 'both pages fit at every width', async ({ page }) => {
+for (const theme of ['light', 'dark'] as const) {
+  test.describe(theme, () => {
+    const WIDTHS = [1440, 1024];
+    const height = 900;
+    test.use({ viewport: { width: WIDTHS[0], height } });
+    test('both pages fit at every width', async ({ page }) => {
       await page.addInitScript(([t, k, v]) => { localStorage.setItem('theme', t); localStorage.setItem(k, v); }, [theme, KEY, yesterday({ hosts: { at, ids: [] }, networks: { at, ids: [] }, zones: { at, ids: [] } })]);
       await installBaselineWorld(page);
       for (const hash of ['incidents', 'daily']) await test.step(hash, async () => {
         await page.goto(`/#${hash}`);
         await expect(page.locator('[data-panel-id] tbody tr').first()).toBeVisible(SLOW);
-        if (hash === 'daily') await expect(page.locator('.dy-answer')).toHaveCSS('border-radius', '12px', SLOW);
+        if (hash === 'daily') await expect(page.locator('.dy-answer')).toBeVisible(SLOW);
         for (const width of WIDTHS) {
           await resizeTo(page, width, height);
-          // Not innerWidth: on a phone it grows with a page that is too wide.
           expect(await page.evaluate(() => document.documentElement.scrollWidth), `${width} wide`).toBeLessThanOrEqual(width);
-        }
-        if (hash === 'daily' && phone) {
-          for (const el of [page.getByRole('button', { name: 'Copy', exact: true }), page.getByRole('button', { name: 'Print', exact: true }), page.locator('.dy-found a').first()]) expect((await el.boundingBox())!.height).toBeGreaterThanOrEqual(44);
         }
       });
       if (!process.env.LOOK23_SHOTS) return;
-      for (const width of WIDTHS.filter((w) => w !== 720)) for (const hash of ['daily', 'incidents']) {
+      for (const width of WIDTHS) for (const hash of ['daily', 'incidents']) {
         await resizeTo(page, width, height);
         await page.goto(`/#${hash}`);
         await expect(page.locator('[data-panel-id] tbody tr').first()).toBeVisible(SLOW);

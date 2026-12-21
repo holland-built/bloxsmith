@@ -1,7 +1,8 @@
 import { lazy, useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { createPortal } from 'react-dom'
 import { tokenFetch } from '../lib/authFetch.js'
 import { noteTenant, refreshFeeds, useApi, useWatcherCount } from '../lib/api.js'
-import { setGroups } from '../lib/groups.js'
+import { setGroups, useGroups } from '../lib/groups.js'
 import { REFRESH_CHOICES, setRefresh, useRefreshChoice } from '../lib/refresh.js'
 import { formatDay, formatTime } from '../lib/dates.js'
 import Select from './ax/Select.jsx'
@@ -91,7 +92,9 @@ const subscribeHash = (cb) => {
   return () => window.removeEventListener('hashchange', cb)
 }
 
-export default function ConnStatus({ write }) {
+/** The account in the header. What a change to it would do goes to `foot`, the bottom bar. */
+export default function ConnStatus({ write, foot }) {
+  const parts = useGroups()
   const [locked, setLocked] = useState(false)
   const [open, setOpen] = useState(false)
   const chipRef = useRef(null)
@@ -287,8 +290,10 @@ export default function ConnStatus({ write }) {
       // a false statement. Settings names the account.
       const switched = typeof writeTarget.tenant === 'string' && !writeTarget.tenant.endsWith('/-')
       const elsewhere = switched ? ' in another account' : ''
-      writeWords = (writeTarget.writable ? 'Changes allowed' : 'Look only') + elsewhere
-      writeIcon = writeTarget.writable ? 'check' : 'lock'
+      // With Automation and Demos both off nothing here can change the account.
+      const can = writeTarget.writable && (parts.automation || parts.demos)
+      writeWords = writeTarget.writable && !can ? 'Automation is off' : (can ? 'Changes allowed' : 'Look only') + elsewhere
+      writeIcon = can ? 'check' : 'lock'
       // A permission is not a status (DESIGN.md), so neither verdict takes
       // the warning colour; only "Can't tell", above, is a problem.
     }
@@ -333,10 +338,10 @@ export default function ConnStatus({ write }) {
   const chipCls = 'frame-conn'
   // What a change would do stands on its own at the other end of the row, so a
   // long account name cannot push it out of sight. It wraps, and is never cut.
-  const permission = writeWords && (
+  const permission = writeWords && foot && createPortal(
     <span data-permission={writeIcon === 'check' ? 'allowed' : ''} className={`frame-permission ${writeTone}`}>
       {writeIcon && <NavIcon name={writeIcon} size={14} />}<span data-write="">{writeWords}</span>
-    </span>
+    </span>, foot,
   )
 
   if (!canSwitch) {
@@ -360,7 +365,7 @@ export default function ConnStatus({ write }) {
     if (!open || (e.key !== 'Escape' && e.key !== 'Tab')) return
     if (e.key === 'Escape') e.stopPropagation()
     setOpen(false)
-    chipRef.current?.focus()
+    chipRef.current?.focus({ preventScroll: true })
   }
 
   return (

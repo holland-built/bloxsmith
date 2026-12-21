@@ -1,5 +1,4 @@
 import TextInput from '../components/ax/TextInput.jsx'
-import AboutPage from '../components/AboutPage.jsx'
 import { Component, useEffect, useMemo, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { SLOW_COLD_TIMEOUT_MS, useApi } from '../lib/api.js'
@@ -26,6 +25,7 @@ import { MACHINE_TEXT } from '../lib/machineText.js'
 import { formatTime, formatWhen } from '../lib/dates.js'
 import { countOf } from '../lib/plainWords.js'
 import { setView, useView } from '../lib/view.js'
+import { useReadOnly } from '../lib/writeTarget.js'
 // Overview.css: the pill the Updated label wears (ov-pill, ov-live).
 // Network.css: the list as a whole panel, and Novice's folds.
 import './Overview.css'
@@ -229,17 +229,9 @@ export default function Assets() {
   return (
     <KeepRow view={advanced}>
     <div className="w-full px-6 py-5">
-      <div className="ov-look mb-1">
-        <div className="ov-head">
-          <PageTitle>Devices and IP history</PageTitle>
-          {/* An answer that says it failed is not an update. */}
-          <UpdatedPill
-            api={list.data?.availability === 'error' ? { ...list, data: null, error: list.error ?? new Error(list.data.reason) } : list}
-            tip="When this list of devices last arrived. It is read again when the search or type changes."
-          />
-        </div>
-      </div>
-      <AboutPage page="Devices and IP history" />
+      {/* An answer that says it failed is not an update. */}
+      <PageTitle className="mb-4" end={<UpdatedPill
+        api={list.data?.availability === 'error' ? { ...list, data: null, error: list.error ?? new Error(list.data.reason) } : list} />}>Devices</PageTitle>
       {advanced && <HeadlineStrip label="Headline numbers" items={headlines(filters, type)} />}
       {/* The panelIds sit on the call sites, not only on the Card each wrapper
           returns: CardGrid reads panelId off its OWN direct children to apply a
@@ -259,7 +251,7 @@ export default function Assets() {
           <Fold name="Coverage gaps" asked={gap} failed={missing(coverage)}>{gaps}</Fold>
           <p className="net-more">
             To manage or unmanage devices, list the unmanaged ones, sort the list or arrange the panels,{' '}
-            <button type="button" className="text-link underline underline-offset-2" onClick={() => setView('advanced')}>switch to Advanced</button>.
+            <button type="button" className="text-link underline underline-offset-2" onClick={() => setView('advanced')}>show every panel</button>.
           </p>
         </div>
       )}
@@ -404,7 +396,7 @@ function FilterBar({ filters, type, onType, panelId }) {
               sum of the type counts. */}
           {typeof d?.total !== 'number' && (
             <div className="text-note mb-2" style={{ color: COLORS.warn }}>
-              total unavailable — the count query failed, the list below did not
+              total unavailable: the count query failed, the list below did not
             </div>
           )}
           {types.length === 0 ? (
@@ -631,6 +623,7 @@ function AssetList({ list, allTotal, advanced, managed, onManaged, onShowAll, on
   const count = unavailable || !d ? '' : listCount({ page, shown: visible.length, total, more: hasMore })
   const elsewhere = ticked.filter((t) => !visible.some((r) => r.cqid === t.cqid)).length
   const cannotSend = [tooManyLine(actions.manage, 'manage'), tooManyLine(actions.unmanage, 'unmanage'), unknownLine(actions.unknown)].filter(Boolean)
+  const { partOff, off } = useReadOnly()
   // Infoblox counted some and listed none: not an empty list.
   const missingRows = total || (mismatch && expectedTotal) || 0
 
@@ -715,9 +708,10 @@ function AssetList({ list, allTotal, advanced, managed, onManaged, onShowAll, on
           {(ticked.length > 0 || change) && <div className="as-work">
             {ticked.length > 0 && <div ref={selection} className="as-selection" role="group" aria-label="Selected devices">
               <span aria-live="polite">{ticked.length} selected</span>
-              {actions.manage > 0 && <button type="button" className="as-manage-button" disabled={!!change} onClick={event => preview('manage', event)}>Manage {actions.manage}</button>}
-              {actions.unmanage > 0 && <button type="button" className="as-manage-button" disabled={!!change} onClick={event => preview('unmanage', event)}>Unmanage {actions.unmanage}</button>}
+              {actions.manage > 0 && <button type="button" className="as-manage-button" disabled={!!change || partOff} onClick={event => preview('manage', event)}>Manage {actions.manage}</button>}
+              {actions.unmanage > 0 && <button type="button" className="as-manage-button" disabled={!!change || partOff} onClick={event => preview('unmanage', event)}>Unmanage {actions.unmanage}</button>}
               <button type="button" className="as-manage-button" disabled={!!change} onClick={() => { setTicks(new Map()); heading.current?.focus({ preventScroll: true }) }}>Clear</button>
+              {partOff && <p className="as-note text-warn">{off}, so devices cannot be changed from here.</p>}
               <p className="as-ticked" data-ticked-names="">{namesOf(ticked)}</p>
               {elsewhere > 0 && <p className="as-note">{elsewhere === ticked.length ? (elsewhere === 1 ? 'It is' : 'They are') : `${elsewhere} of them ${elsewhere === 1 ? 'is' : 'are'}`} not in the rows shown below, and {elsewhere === 1 ? 'is' : 'are'} still selected.</p>}
               {cannotSend.map((line) => <p key={line} className="as-note text-warn">{line}</p>)}
@@ -767,7 +761,7 @@ function AssetList({ list, allTotal, advanced, managed, onManaged, onShowAll, on
                     onSort={handleSort}
                     rowKey={(r) => r.cqid}
                     onRowClick={openDevice}
-                    rowStyle={(r) => (selected && r.cqid === selected.cqid ? { background: 'var(--color-pick-bg)' } : undefined)}
+                    rowStyle={(r) => (selected && r.cqid === selected.cqid ? { background: 'var(--color-pick-bg)', '--color-ok': 'var(--color-ok-on-pick)' } : undefined)}
                   />
                 </div>
               ) : (
@@ -788,8 +782,9 @@ function AssetList({ list, allTotal, advanced, managed, onManaged, onShowAll, on
               row={selected.period ? selected : rows.find((r) => r.cqid === selected.cqid) ?? selected}
               searchedIP={historyIP}
               onHolder={openDevice}
-              onManage={advanced ? manageThis : null}
-              managing={!!change}
+              onManage={manageThis}
+              managing={!!change || partOff}
+              off={partOff ? off : undefined}
               gone={!selected.period && !!d && !list.loading && !visible.some((r) => r.cqid === selected.cqid)}
               onClose={() => onSelect(null)}
               fallback={heading}
@@ -849,7 +844,7 @@ function Pager({ page, onPage, hasMore, total, loading, rest, always }) {
 
 // What a device is and the addresses it has had are drawn by the shared
 // components/AssetDetail.jsx, as in the search result; this is its place here.
-function AssetPanel({ cqid, row, searchedIP, onHolder, onManage, managing, gone, onClose, fallback }) {
+function AssetPanel({ cqid, row, searchedIP, onHolder, onManage, managing, off, gone, onClose, fallback }) {
   // Opening a row moves focus here, and Close gives it back to the row. Only a
   // keyboard user is scrolled, so a mouse click does not jump the page. On a
   // phone the device takes the list's place, so it starts at its top.
@@ -898,7 +893,7 @@ function AssetPanel({ cqid, row, searchedIP, onHolder, onManage, managing, gone,
             : <p className="ev-note">{[row.type, row.last_seen && `last seen ${formatWhen(parseSeen(row.last_seen))}`].filter(Boolean).join(' · ')}</p>}
           {gone && <p className="as-note" role="status">No longer in this list as it is shown now.</p>}
           <AssetDetail key={cqid} cqid={cqid} folded searchedIP={searchedIP} onHolder={onHolder} />
-          {onManage && <button type="button" className="as-manage-link" disabled={managing} onClick={() => onManage(row)}>Manage devices</button>}
+          {onManage && <button type="button" className="as-manage-link" disabled={managing} title={off} onClick={() => onManage(row)}>Manage devices</button>}
         </Card>
       </CardGrid>
     </>

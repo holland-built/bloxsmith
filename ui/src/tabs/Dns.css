@@ -6,7 +6,6 @@
    canvas that knows nothing of font features, and tabular figures made every
    measured column a little too narrow, so names were cut short. */
 .dns-page.ov-look { display: block; font-variant-numeric: normal; color: inherit }
-.dns-page > .ov-head { margin-bottom: 16px }
 .dns-kinds, .dns-stats, .dns-split { font-variant-numeric: tabular-nums }
 
 /* The headline strip is index.css's .kpi-strip. The page carries .ov-look,
@@ -41,7 +40,7 @@
 /* The two lists (EvidenceList.css), each as one panel's whole body, so the
    panel is the frame and the list has none of its own. */
 .dns-list { container: dns-list / inline-size }
-.dns-list > .ev { margin: calc(-1 * var(--sp-card-pad)); border: 0; border-radius: calc(var(--radius-surface) - 1px) }
+.dns-list > .ev { margin: calc(-1 * var(--sp-card-pad)); }
 .dns-list > [data-panel-help] { margin: 42px 0 calc(var(--sp-card-pad) + 8px) }
 /* Copy or move and Compare views sit above the list, clear of the corner buttons. */
 .dns-tool:has(> div > *) { margin: 42px 0 calc(var(--sp-card-pad) + 12px) }
@@ -54,7 +53,7 @@
 /* The strip you drag to resize lies over the sticky details. */
 .dns-list > [data-layout-resize] { z-index: 1 }
 /* The About and menu buttons sit in the panel's right corner, on the title's line. */
-.dns-list > span.absolute { top: 19px }
+.dns-list > span.absolute { top: 10px }
 .dns-list .ev-detail-head { padding-right: 32px }
 .dns-list:has([data-panel-menu-toggle]) .ev-detail-head { padding-right: 60px }
 .dns-list > .ev[data-solo] .ev-title { padding-right: 28px }
@@ -66,7 +65,7 @@
 .dns-links { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 8px }
 .dns-page .dns-links > * { display: inline-flex; align-items: center; min-height: 28px; color: var(--color-link); text-decoration: underline; text-underline-offset: 3px; cursor: pointer }
 .dns-page .dns-links > :disabled { opacity: .5; cursor: not-allowed }
-.dns-notice, .dns-rest { margin: 0; padding: 12px 19px; border-top: 1px solid var(--color-card-border); font-size: var(--text-copy) }
+.dns-notice, .dns-rest { margin: 0; padding: 12px; border-top: 1px solid var(--color-card-border); font-size: var(--text-copy) }
 .dns-rest { color: var(--color-muted); font-size: var(--text-hint) }
 .dns-one { margin: 14px 0 22px; padding: 14px 16px; border-radius: var(--radius-mark); background: var(--color-fill-quiet); font-size: var(--text-copy) }
 
@@ -91,35 +90,13 @@
   .dns-list .ev-title { padding-right: 28px }
   .dns-list:has([data-panel-menu-toggle]) .ev-title { padding-right: 60px }
 }
-@media (max-width: 740px) {
-  .dns-list > span.absolute { top: 15px }
-  .dns-list .ev-detail { border-top: 0 }
-  .dns-list .ev[data-open] .ev-back { margin-right: 72px }
-  .dns-notice, .dns-rest { padding: 12px 14px }
-}
-@media (pointer: coarse) {
-  .dns-page .dns-links > * { min-height: 44px }
-  .dns-list .ev-title { padding-right: 48px }
-  .dns-list:has([data-panel-menu-toggle]) .ev-title { padding-right: 100px }
-  .dns-list > span.absolute { top: 9px }
-}
-@media (pointer: coarse) and (max-width: 740px) {
-  .dns-list > span.absolute { top: 5px }
-}
-@media (pointer: coarse) and (min-width: 741px) {
-  .dns-list .ev-detail-head { padding-right: 52px }
-  .dns-list:has([data-panel-menu-toggle]) .ev-detail-head { padding-right: 100px }
-}
 
-/* Novice: every other panel behind its name, in one ruled box. */
-.dns-folds { margin-top: 24px; border: 1px solid var(--color-card-border); border-radius: var(--radius-surface); background: var(--color-card); overflow: clip }
+/* The short view: every other panel behind its name, one ruled line each. */
+.dns-folds { margin-top: 24px; border-block: 1px solid var(--color-card-border) }
 .dns-folds > * + * { border-top: 1px solid var(--color-card-border) }
-.dns-folds > [data-testid="hidden-panels"] { border-width: 1px 0 0; border-radius: 0; padding: 14px 19px }
-.dns-line { margin: 0; padding: 14px 19px; color: var(--color-muted); font-size: var(--text-hint) }
-/* The panels themselves are .net-fold (Network.css). A list in one keeps its own frame. */
+.dns-folds > [data-testid="hidden-panels"] { border-width: 1px 0 0; border-radius: 0; padding: 8px 12px }
+.dns-line { margin: 0; padding: 14px 12px; color: var(--color-muted); font-size: var(--text-hint) }
+/* The panels themselves are .net-fold (Network.css). */
 .dns-folds .net-fold .dns-list { padding: 0 var(--sp-card-pad) var(--sp-card-pad) }
-.dns-folds .net-fold .dns-list > .ev { margin-top: 0; border-top: 1px solid var(--color-card-border); border-radius: 0 }
+.dns-folds .net-fold .dns-list > .ev { margin-top: 0; border-top: 1px solid var(--color-card-border) }
 .dns-folds .net-fold :is(.ev-title, .ev-detail-head) h2 { position: static; width: auto; height: auto; overflow: visible; clip-path: none }
-@media (max-width: 740px) {
-  .dns-line { padding: 14px }
-}

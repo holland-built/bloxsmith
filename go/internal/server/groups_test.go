@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -27,10 +28,10 @@ func groupDeps(t *testing.T) *Deps {
 
 func TestGroupDefaultsAndSaved(t *testing.T) {
 	d := groupDeps(t)
-	if got := d.groups(); got != (groupSwitches{Product: true, Health: true}) {
+	if got := d.groups(); got != (groupSwitches{Dashboard: true, Automation: true, Reports: true}) {
 		t.Fatalf("defaults = %+v", got)
 	}
-	want := groupSwitches{Health: true, Demo: true}
+	want := groupSwitches{Reports: true, Demos: true}
 	if err := d.saveGroups(want); err != nil {
 		t.Fatal(err)
 	}
@@ -54,7 +55,7 @@ func TestGroupDemoStartsOnWhereDemoWasUsed(t *testing.T) {
 		if err := os.WriteFile(p, []byte(file[1]), 0o600); err != nil {
 			t.Fatal(err)
 		}
-		if !d.groups().Demo {
+		if !d.groups().Demos {
 			t.Errorf("%s: Demo started off", name)
 		}
 	}
@@ -63,7 +64,7 @@ func TestGroupDemoStartsOnWhereDemoWasUsed(t *testing.T) {
 func TestEveryRouteHasAGroup(t *testing.T) {
 	for _, p := range allRoutes(t) {
 		_, path := splitPattern(p)
-		// The /api/csp/ reads are Product by prefix, except those listed.
+		// The /api/csp/ reads are Dashboard by prefix, except those listed.
 		if _, ok := groupByPath[path]; !ok && !strings.HasPrefix(path, "/api/csp/") {
 			t.Errorf("%s has no group in routeGroups", p)
 		}
@@ -85,46 +86,66 @@ func TestGroupOffRefuses(t *testing.T) {
 		}
 		return reached
 	}
-	product := groupSwitches{Product: true}
-	health := groupSwitches{Health: true}
-	demo := groupSwitches{Demo: true}
+	automation := groupSwitches{Automation: true}
+	dashboard := groupSwitches{Dashboard: true}
+	reports := groupSwitches{Reports: true}
+	demo := groupSwitches{Demos: true}
 	none := groupSwitches{}
 	for _, c := range []struct {
 		sw                   groupSwitches
 		method, target, body string
 		want                 bool
 	}{
-		{product, "GET", "/api/provision/demo/stream?dry=0", "", false},
-		{product, "GET", "/api/teardown/seed-demo/stream", "", false},
-		{product, "POST", "/api/demo-data", "{}", false},
-		{product, "POST", "/api/vault/demo", "{}", false},
-		{product, "POST", "/api/lab/build", "{}", false},
+		{automation, "GET", "/api/provision/demo/stream?dry=0", "", false},
+		{automation, "GET", "/api/demo/regional-job", "", true},
+		{demo, "GET", "/api/demo/regional-job", "", true},
+		{reports, "GET", "/api/demo/regional-job", "", false},
+		{automation, "GET", "/api/csp/asset-detail?cqid=x", "", true},
+		{demo, "GET", "/api/csp/asset-detail?cqid=x", "", true},
+		{automation, "GET", "/api/teardown/seed-demo/stream", "", false},
+		{automation, "POST", "/api/demo-data", "{}", false},
+		{automation, "POST", "/api/vault/demo", "{}", false},
+		{automation, "POST", "/api/lab/build", "{}", false},
 		{demo, "POST", "/api/lab/build", "{}", true},
-		{product, "POST", "/api/desk/run", `{"job":"demo"}`, false},
-		{product, "POST", "/api/desk/run", `{"job":"branch"}`, true},
+		{automation, "POST", "/api/desk/run", `{"job":"demo"}`, false},
+		{automation, "POST", "/api/desk/run", `{"job":"branch"}`, true},
 		{demo, "POST", "/api/desk/run", `{"job":"demo"}`, true},
 		{demo, "POST", "/api/desk/run", `{"job":"network"}`, false},
-		{product, "POST", "/api/desk/remove", `{"demo_change":"CHG1"}`, false},
-		{health, "POST", "/api/edit/subnet", "{}", false},
-		{health, "DELETE", "/api/dns/records/abc", "", false},
-		{health, "GET", "/api/csp/threats", "", false},
-		{product, "GET", "/api/best-practices", "", false},
-		{product, "POST", "/api/drift/check", "{}", false},
-		{health, "GET", "/api/protected-names", "", true},
-		{health, "GET", "/api/protected-names?demo=1", "", false},
+		{automation, "POST", "/api/desk/remove", `{"demo_change":"CHG1"}`, false},
+		{reports, "POST", "/api/edit/subnet", "{}", false},
+		{reports, "DELETE", "/api/dns/records/abc", "", false},
+		{reports, "GET", "/api/csp/threats", "", false},
+		{automation, "GET", "/api/best-practices", "", false},
+		{automation, "POST", "/api/drift/check", "{}", false},
+		{reports, "GET", "/api/protected-names", "", true},
+		{reports, "GET", "/api/protected-names?demo=1", "", false},
 		{demo, "GET", "/api/protected-names", "", false},
 		{demo, "GET", "/api/protected-names?demo=1", "", true},
-		{health, "POST", "/api/protected-names/apply", `{"demo":true}`, false},
+		{reports, "POST", "/api/protected-names/apply", `{"demo":true}`, false},
 		{demo, "POST", "/api/protected-names/apply?demo=1", `{"demo":false}`, false},
 		{demo, "POST", "/api/protected-names/apply", `{"demo":true}`, true},
-		// Health check only reads: a real apply or undo is Product.
-		{health, "POST", "/api/protected-names/apply", `{"demo":false}`, false},
-		{health, "POST", "/api/protected-names/undo", `{}`, false},
-		{health, "POST", "/api/protected-names/preview", `{}`, true},
-		{product, "POST", "/api/protected-names/apply", `{}`, true},
-		{product, "POST", "/api/protected-names/undo", `{}`, true},
-		{health, "GET", "/api/ipam/spaces", "", true},
-		{health, "GET", "/api/hub/security", "", true},
+		// Reports only reads: a real apply or undo is Automation.
+		{reports, "POST", "/api/protected-names/apply", `{"demo":false}`, false},
+		{reports, "POST", "/api/protected-names/undo", `{}`, false},
+		{reports, "POST", "/api/protected-names/preview", `{}`, true},
+		{automation, "POST", "/api/protected-names/apply", `{}`, true},
+		{automation, "POST", "/api/protected-names/undo", `{}`, true},
+		{reports, "GET", "/api/ipam/spaces", "", true},
+		{reports, "GET", "/api/hub/security", "", false},
+		{dashboard, "GET", "/api/hub/security", "", true},
+		{dashboard, "GET", "/api/actions/a1", "", true},
+		// A Dashboard page's own changes are Automation's.
+		{dashboard, "POST", "/api/actions/a1/status", "{}", false},
+		{dashboard, "POST", "/api/csp/assets/apply", "{}", false},
+		{dashboard, "GET", "/api/dns/zone-copy/stream", "", false},
+		{dashboard, "POST", "/api/block-domain", "{}", false},
+		{dashboard, "POST", "/api/edit/subnet", "{}", false},
+		{automation, "POST", "/api/actions/a1/status", "{}", true},
+		{automation, "GET", "/api/csp/threats", "", false},
+		{reports, "GET", "/api/csp/value-daily", "", true},
+		{reports, "GET", "/api/audit/log", "", true},
+		{reports, "GET", "/api/desk/runs", "", true},
+		{reports, "POST", "/api/desk/run", `{"job":"dns"}`, false},
 		{none, "GET", "/api/vault/status", "", true},
 		{none, "POST", "/api/groups", "{}", true},
 		{none, "GET", "/api/data", "", true},
@@ -142,17 +163,17 @@ func TestGroupSaveNeedsAdmin(t *testing.T) {
 	mux := http.NewServeMux()
 	d.registerGroupRoutes(mux)
 	post := func(token string) int {
-		req := httptest.NewRequest("POST", "/api/groups", strings.NewReader(`{"demo":true}`))
+		req := httptest.NewRequest("POST", "/api/groups", strings.NewReader(`{"demos":true}`))
 		req.Header.Set("X-Auth-Token", token)
 		rr := httptest.NewRecorder()
 		mux.ServeHTTP(rr, req)
 		return rr.Code
 	}
-	if c := post(""); c != 403 || d.groups().Demo {
-		t.Fatalf("no token: %d, demo=%v", c, d.groups().Demo)
+	if c := post(""); c != 403 || d.groups().Demos {
+		t.Fatalf("no token: %d, demo=%v", c, d.groups().Demos)
 	}
-	if c := post("tok"); c != 200 || !d.groups().Demo {
-		t.Fatalf("admin: %d, demo=%v", c, d.groups().Demo)
+	if c := post("tok"); c != 200 || !d.groups().Demos {
+		t.Fatalf("admin: %d, demo=%v", c, d.groups().Demos)
 	}
 }
 
@@ -162,7 +183,7 @@ func TestGroupRevisionRisesOnlyOnChange(t *testing.T) {
 	if again := d.groupsAnswer(); again.Rev != first.Rev {
 		t.Fatalf("rev moved with nothing changed: %d then %d", first.Rev, again.Rev)
 	}
-	if err := d.saveGroups(groupSwitches{Demo: true}); err != nil {
+	if err := d.saveGroups(groupSwitches{Demos: true}); err != nil {
 		t.Fatal(err)
 	}
 	if after := d.groupsAnswer(); after.Rev <= first.Rev {
@@ -199,11 +220,11 @@ func TestGroupDamagedFileRefusesAndCanBeSavedAgain(t *testing.T) {
 		}
 		mux := http.NewServeMux()
 		d.registerGroupRoutes(mux)
-		req := httptest.NewRequest("POST", "/api/groups", strings.NewReader(`{"health":true}`))
+		req := httptest.NewRequest("POST", "/api/groups", strings.NewReader(`{"reports":true}`))
 		req.Header.Set("X-Auth-Token", "tok")
 		rr := httptest.NewRecorder()
 		mux.ServeHTTP(rr, req)
-		if got := d.groups(); rr.Code != 200 || got != (groupSwitches{Health: true}) {
+		if got := d.groups(); rr.Code != 200 || got != (groupSwitches{Reports: true}) {
 			t.Errorf("%s: repair %d, then %+v", name, rr.Code, got)
 		}
 	}
@@ -217,12 +238,12 @@ func TestGroupSavesAtOnceKeepBoth(t *testing.T) {
 	groupsMidSave = func() { time.Sleep(5 * time.Millisecond) }
 	t.Cleanup(func() { groupsMidSave = func() {} })
 	for round := 0; round < 5; round++ {
-		if err := d.saveGroups(groupSwitches{}); err != nil {
+		if err := d.saveGroups(groupSwitches{Damaged: true}); err != nil {
 			t.Fatal(err)
 		}
 		var wg sync.WaitGroup
 		start := make(chan struct{})
-		for _, name := range []string{"product", "health", "demo"} {
+		for _, name := range []string{"dashboard", "automation", "reports", "demos"} {
 			wg.Add(1)
 			go func() {
 				defer wg.Done()
@@ -234,7 +255,7 @@ func TestGroupSavesAtOnceKeepBoth(t *testing.T) {
 		}
 		close(start)
 		wg.Wait()
-		if got := d.groups(); got != (groupSwitches{Product: true, Health: true, Demo: true}) {
+		if got := d.groups(); got != (groupSwitches{Dashboard: true, Automation: true, Reports: true, Demos: true}) {
 			t.Fatalf("round %d: a save was undone: %+v", round, got)
 		}
 	}
@@ -262,7 +283,7 @@ func TestGroupDemoOnlyCanTearDownDemoItemsAndNothingElse(t *testing.T) {
 		h.ServeHTTP(httptest.NewRecorder(), req)
 		return ok
 	}
-	demo, product := groupSwitches{Demo: true}, groupSwitches{Product: true}
+	demo, automation := groupSwitches{Demos: true}, groupSwitches{Automation: true}
 	for _, c := range []struct {
 		sw         groupSwitches
 		path, body string
@@ -270,12 +291,12 @@ func TestGroupDemoOnlyCanTearDownDemoItemsAndNothingElse(t *testing.T) {
 	}{
 		{demo, "/api/desk/remove", `{"run":"r-demo"}`, true},
 		{demo, "/api/desk/remove", `{"run":"r-real"}`, false},
-		{product, "/api/desk/remove", `{"run":"r-demo"}`, false},
-		{product, "/api/desk/remove", `{"run":"r-real"}`, true},
+		{automation, "/api/desk/remove", `{"run":"r-demo"}`, false},
+		{automation, "/api/desk/remove", `{"run":"r-real"}`, true},
 		{demo, "/api/made/delete", `{"kind":"dns_record","id":"dns/record/d1"}`, true},
 		{demo, "/api/made/delete", `{"kind":"dns_record","id":"dns/record/p1"}`, false},
 		{demo, "/api/made/delete", `{"kind":"dns_record","id":"dns/record/unknown"}`, false},
-		{product, "/api/made/delete", `{"kind":"dns_record","id":"dns/record/p1"}`, true},
+		{automation, "/api/made/delete", `{"kind":"dns_record","id":"dns/record/p1"}`, true},
 	} {
 		if got := reached(c.sw, c.path, c.body); got != c.want {
 			t.Errorf("%+v %s %s: reached=%v, want %v", c.sw, c.path, c.body, got, c.want)
@@ -286,15 +307,89 @@ func TestGroupDemoOnlyCanTearDownDemoItemsAndNothingElse(t *testing.T) {
 func TestGroupPartialSaveKeepsTheOthers(t *testing.T) {
 	d := groupDeps(t)
 	d.Guard = &httpx.Guard{Port: "8080", Token: "tok"}
-	if err := d.saveGroups(groupSwitches{Health: true, Demo: true}); err != nil {
+	if err := d.saveGroups(groupSwitches{Reports: true, Demos: true}); err != nil {
 		t.Fatal(err)
 	}
 	mux := http.NewServeMux()
 	d.registerGroupRoutes(mux)
-	req := httptest.NewRequest("POST", "/api/groups", strings.NewReader(`{"product":true}`))
+	req := httptest.NewRequest("POST", "/api/groups", strings.NewReader(`{"dashboard":true,"automation":true}`))
 	req.Header.Set("X-Auth-Token", "tok")
 	mux.ServeHTTP(httptest.NewRecorder(), req)
-	if got := d.groups(); got != (groupSwitches{Product: true, Health: true, Demo: true}) {
-		t.Fatalf("after saving only product: %+v", got)
+	if got := d.groups(); got != (groupSwitches{Dashboard: true, Automation: true, Reports: true, Demos: true}) {
+		t.Fatalf("after saving two: %+v", got)
+	}
+}
+
+func TestGroupOldFilesCarryOver(t *testing.T) {
+	yes := map[bool]string{true: "true", false: "false"}
+	for i := 0; i < 8; i++ {
+		product, health, demo := i&1 != 0, i&2 != 0, i&4 != 0
+		d := groupDeps(t)
+		old := `{"product":` + yes[product] + `,"health":` + yes[health] + `,"demo":` + yes[demo] + `}`
+		if err := os.WriteFile(filepath.Join(d.StateDir, "groups.json"), []byte(old), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if got, want := d.groups(), (groupSwitches{Dashboard: product, Automation: product, Reports: health, Demos: demo}); got != want {
+			t.Errorf("%s: %+v, want %+v", old, got, want)
+		}
+	}
+}
+
+// What an older Bloxsmith, put back in this one's place, makes of the new file.
+func TestGroupOlderVersionNeverGainsAChange(t *testing.T) {
+	for i := 0; i < 16; i++ {
+		s := groupSwitches{Dashboard: i&1 != 0, Automation: i&2 != 0, Reports: i&4 != 0, Demos: i&8 != 0}
+		d := groupDeps(t)
+		if err := d.saveGroups(s); err != nil {
+			t.Fatal(err)
+		}
+		raw, _ := os.ReadFile(filepath.Join(d.StateDir, "groups.json"))
+		var old struct{ Product, Health, Demo *bool }
+		if err := json.Unmarshal(raw, &old); err != nil || old.Product == nil || old.Health == nil || old.Demo == nil {
+			t.Fatalf("%+v: the older version calls %s damaged", s, raw)
+		}
+		if *old.Product != (s.Dashboard && s.Automation) || *old.Health != s.Reports || *old.Demo != s.Demos {
+			t.Errorf("%+v reads as %v %v %v", s, *old.Product, *old.Health, *old.Demo)
+		}
+		if got := d.groups(); got != s {
+			t.Errorf("read back %+v, want %+v", got, s)
+		}
+	}
+}
+
+func TestGroupNewFileWithAPieceMissingIsDamaged(t *testing.T) {
+	for _, content := range []string{
+		`{"version":2,"dashboard":true,"automation":true,"reports":true,"product":true,"health":true,"demo":true}`,
+		`{"version":3,"dashboard":true,"automation":true,"reports":true,"demos":true,"product":true,"health":true,"demo":true}`,
+		`{"dashboard":false,"product":true,"health":true,"demo":true}`,
+		`{"version":null,"dashboard":null,"automation":null,"reports":null,"demos":null,"product":true,"health":true,"demo":true}`,
+		`{"Version":0,"product":true,"health":true,"demo":true}`,
+		`{"automation":null,"product":true,"health":true,"demo":true}`,
+		`null`,
+	} {
+		d := groupDeps(t)
+		if err := os.WriteFile(filepath.Join(d.StateDir, "groups.json"), []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if got := d.groups(); got != (groupSwitches{Damaged: true}) {
+			t.Errorf("%s: %+v", content, got)
+		}
+	}
+}
+
+func TestGroupLastPartStaysOn(t *testing.T) {
+	d := groupDeps(t)
+	d.Guard = &httpx.Guard{Port: "8080", Token: "tok"}
+	if err := d.saveGroups(groupSwitches{Reports: true}); err != nil {
+		t.Fatal(err)
+	}
+	mux := http.NewServeMux()
+	d.registerGroupRoutes(mux)
+	req := httptest.NewRequest("POST", "/api/groups", strings.NewReader(`{"reports":false}`))
+	req.Header.Set("X-Auth-Token", "tok")
+	rr := httptest.NewRecorder()
+	mux.ServeHTTP(rr, req)
+	if got := d.groups(); rr.Code != 400 || got != (groupSwitches{Reports: true}) {
+		t.Fatalf("%d, then %+v", rr.Code, got)
 	}
 }

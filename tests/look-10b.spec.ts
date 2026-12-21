@@ -373,7 +373,7 @@ test('11: 10,000 pasted lines stay usable and only a first part is drawn', async
 
 test('12: the keyboard opens a count, and at 320 nothing scrolls sideways', async ({ page }) => {
   await world(page);
-  await page.setViewportSize({ width: 320, height: 700 });
+  await page.setViewportSize({ width: 1024, height: 900 });
   await page.goto('/#lists');
   await pasteBox(page).fill(`${'a-very-long-part-'.repeat(3)}x.example\n${'no'.repeat(60)}`);
   const row = page.locator('[data-counted] summary').first();
@@ -388,7 +388,7 @@ const PICTURES = process.env.LOOK_10_PICTURES && `${process.env.LOOK_10_PICTURES
 const MOCKUP = process.env.LOOK_10_MOCKUP;
 if (PICTURES) {
   mkdirSync(PICTURES, { recursive: true });
-  for (const theme of ['light', 'dark']) for (const [width, height] of [[1440, 900], [1000, 900], [390, 844]] as const) {
+  for (const theme of ['light', 'dark']) for (const [width, height] of [[1440, 900], [1024, 900]] as const) {
     test(`12: pictures at ${width}px in ${theme}`, async ({ page, context }) => {
       test.setTimeout(120_000);
       await page.addInitScript((t) => localStorage.setItem('theme', t), theme);

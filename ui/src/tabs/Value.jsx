@@ -1,4 +1,3 @@
-import AboutPage from '../components/AboutPage.jsx'
 // Value: what Infoblox and Bloxsmith gave this customer in the last 30 days,
 // on one screen for a manager, with a one-page report to print. It only reads.
 import { useEffect, useMemo, useState } from 'react'
@@ -67,23 +66,13 @@ function MonthlyResults({ account }) {
   ]
   return (
     <div className="vl-page">
-      <header className="vl-head">
-        <PageTitle>Monthly results</PageTitle>
-        {/* display: contents keeps the pill in this row while .ov-look
-            lends it Overview's pill colours. */}
-        <span className="ov-look" style={{ display: 'contents' }}>
-          <UpdatedPill api={security} tip="When the 30-day security totals last arrived. They refresh every five minutes." />
-        </span>
-      </header>
-      <AboutPage page="Monthly results" />
+      <PageTitle className="mb-4" end={<>
+        <UpdatedPill api={security} />
+        <button type="button" className="vl-print" disabled={stillLoading || empty} onClick={() => window.print()}>Print report</button>
+      </>}>Results</PageTitle>
       <ReportFacts reads="30 days of security, DNS and DHCP totals from Infoblox, and the jobs Bloxsmith recorded" account={account}
         at={at ? formatWhen(at) : null} took={took} since={stillLoading ? since : null} limit="Each try stops after 12 seconds." />
-      <div className="rp-bar">
-        {!stillLoading || m.range ? <p className="rp-chip vl-range">{m.range ?? 'Period not known'}</p> : null}
-        <div className="rp-actions">
-          <button type="button" className="vl-print" disabled={stillLoading || empty} onClick={() => window.print()}>Print report</button>
-        </div>
-      </div>
+      {!stillLoading || m.range ? <p className="vl-range">{m.range ?? 'Period not known'}</p> : null}
       {notes.length > 0 && <div role="status" className="vl-missed" data-report-missing="">{notes.map((n) => <p key={n}>{n}</p>)}</div>}
       <CardGrid layoutKey="value">
         {/* refetch, not the page-wide retry: a 200 reply with an error inside

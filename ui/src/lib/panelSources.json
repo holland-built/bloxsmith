@@ -1,14 +1,5 @@
 [
   {
-    "id": "overview-key-numbers",
-    "page": "Overview",
-    "name": "Five key numbers",
-    "kind": "rest",
-    "source": "the service checks, the host and network lists, Infoblox's DNS server metrics and its security hit records",
-    "builder": "no",
-    "why": "the five numbers are worked out in the app"
-  },
-  {
     "id": "dns-hero",
     "page": "Overview",
     "name": "DNS queries, last 24 hours",
@@ -148,7 +139,7 @@
   },
   {
     "id": "network-utilization-distribution",
-    "page": "Networks and DHCP",
+    "page": "Networks",
     "name": "Utilization Distribution",
     "kind": "rest",
     "source": "the network list",
@@ -157,8 +148,8 @@
   },
   {
     "id": "network-ipam-spaces",
-    "page": "Networks and DHCP",
-    "name": "IPAM Spaces — Top Used",
+    "page": "Networks",
+    "name": "IP spaces, most used",
     "kind": "rest",
     "source": "the IP space tree",
     "builder": "no",
@@ -166,7 +157,7 @@
   },
   {
     "id": "network-overlaps",
-    "page": "Networks and DHCP",
+    "page": "Networks",
     "name": "Overlapping ranges",
     "kind": "rest",
     "source": "the address block list and the networks not inside a block",
@@ -175,7 +166,7 @@
   },
   {
     "id": "network-cloud-plan",
-    "page": "Networks and DHCP",
+    "page": "Networks",
     "name": "Cloud: planned vs built",
     "kind": "rest",
     "source": "the network list and the IP space list",
@@ -184,7 +175,7 @@
   },
   {
     "id": "network-dhcp-leases",
-    "page": "Networks and DHCP",
+    "page": "Networks",
     "name": "DHCP Leases",
     "kind": "rest",
     "source": "the DHCP lease list",
@@ -193,7 +184,7 @@
   },
   {
     "id": "network-dhcp-requests",
-    "page": "Networks and DHCP",
+    "page": "Networks",
     "name": "DHCP Requests",
     "kind": "cube",
     "source": "Infoblox's DHCP server metrics",
@@ -202,7 +193,7 @@
   },
   {
     "id": "network-exhaustion",
-    "page": "Networks and DHCP",
+    "page": "Networks",
     "name": "Which Networks Run Out First?",
     "kind": "rest",
     "source": "the network list",
@@ -212,7 +203,7 @@
   {
     "id": "dns-query-rate",
     "page": "DNS",
-    "name": "DNS Query Rate — 24h",
+    "name": "DNS Query Rate, 24h",
     "kind": "cube",
     "source": "Infoblox's DNS server metrics",
     "builder": "copy",
@@ -228,7 +219,7 @@
   {
     "id": "dns-answers",
     "page": "DNS",
-    "name": "DNS Answers — 24h",
+    "name": "DNS Answers, 24h",
     "kind": "cube",
     "source": "Infoblox's DNS server metrics",
     "builder": "no",
@@ -264,7 +255,7 @@
   {
     "id": "dns-query-volume-7d",
     "page": "DNS",
-    "name": "Query Volume — 7d",
+    "name": "Query Volume, 7d",
     "kind": "cube",
     "source": "Infoblox's DNS activity records",
     "builder": "exact",
@@ -314,7 +305,7 @@
   },
   {
     "id": "security-threat-events",
-    "page": "Security events",
+    "page": "Security",
     "name": "Threat Events by hour",
     "kind": "rest",
     "source": "a sample of the last hour's DNS security events",
@@ -323,7 +314,7 @@
   },
   {
     "id": "security-response-summary",
-    "page": "Security events",
+    "page": "Security",
     "name": "Response Summary",
     "kind": "rest",
     "source": "a sample of the last hour's DNS security events",
@@ -332,7 +323,7 @@
   },
   {
     "id": "security-triage-inbox",
-    "page": "Security events",
+    "page": "Security",
     "name": "Events to check",
     "kind": "rest",
     "source": "a sample of the last hour's DNS security events",
@@ -341,7 +332,7 @@
   },
   {
     "id": "security-inventory",
-    "page": "Security events",
+    "page": "Security",
     "name": "Security Inventory",
     "kind": "rest",
     "source": "the security policy, threat list and service lists",
@@ -350,7 +341,7 @@
   },
   {
     "id": "security-lookalike-domains",
-    "page": "Security events",
+    "page": "Security",
     "name": "Lookalike Domains",
     "kind": "rest",
     "source": "Infoblox's lookalike domain service",
@@ -359,7 +350,7 @@
   },
   {
     "id": "security-axur-incidents",
-    "page": "Security events",
+    "page": "Security",
     "name": "Axur Supplier Risk",
     "kind": "vendor",
     "source": "Axur's supplier risk service",
@@ -368,7 +359,7 @@
   },
   {
     "id": "security-ctem-exposure",
-    "page": "Security events",
+    "page": "Security",
     "name": "Exposure by severity",
     "kind": "rest",
     "source": "Infoblox's attack surface service",
@@ -377,7 +368,7 @@
   },
   {
     "id": "security-threat-feed-activity",
-    "page": "Security events",
+    "page": "Security",
     "name": "Threat List Activity",
     "kind": "cube",
     "source": "Infoblox's security hit records",
@@ -393,7 +384,7 @@
   },
   {
     "id": "security-soc-insights",
-    "page": "Security events",
+    "page": "Security",
     "name": "Threat insights",
     "kind": "rest",
     "source": "Infoblox IQ for Threat Defense insights",
@@ -402,7 +393,7 @@
   },
   {
     "id": "security-asset-insights",
-    "page": "Security events",
+    "page": "Security",
     "name": "Device Insights",
     "kind": "cube",
     "source": "Infoblox's device insight records",
@@ -411,7 +402,7 @@
   },
   {
     "id": "security-exposures",
-    "page": "Security events",
+    "page": "Security",
     "name": "Exposures",
     "kind": "rest",
     "source": "Infoblox's attack surface service",
@@ -420,7 +411,7 @@
   },
   {
     "id": "security-asset-risk",
-    "page": "Security events",
+    "page": "Security",
     "name": "Device Risk",
     "kind": "rest",
     "source": "Infoblox's attack surface service",
@@ -429,7 +420,7 @@
   },
   {
     "id": "security-exposed-surface",
-    "page": "Security events",
+    "page": "Security",
     "name": "Exposed Surface",
     "kind": "rest",
     "source": "Infoblox's attack surface service",
@@ -438,7 +429,7 @@
   },
   {
     "id": "security-ctem-assets",
-    "page": "Security events",
+    "page": "Security",
     "name": "Devices checked for exposure",
     "kind": "rest",
     "source": "Infoblox's attack surface service",
@@ -447,7 +438,7 @@
   },
   {
     "id": "infra-host-inventory",
-    "page": "Servers and services",
+    "page": "Servers",
     "name": "Host Inventory",
     "kind": "rest",
     "source": "the host list",
@@ -456,7 +447,7 @@
   },
   {
     "id": "infra-host-status",
-    "page": "Servers and services",
+    "page": "Servers",
     "name": "Host Status",
     "kind": "rest",
     "source": "the host list",
@@ -465,7 +456,7 @@
   },
   {
     "id": "infra-host-triage",
-    "page": "Servers and services",
+    "page": "Servers",
     "name": "Hosts to look at first",
     "kind": "rest",
     "source": "the host list, service list and host metrics",
@@ -474,7 +465,7 @@
   },
   {
     "id": "infra-service-health",
-    "page": "Servers and services",
+    "page": "Servers",
     "name": "Service Health",
     "kind": "rest",
     "source": "the service list",
@@ -483,7 +474,7 @@
   },
   {
     "id": "infra-onprem-hosts",
-    "page": "Servers and services",
+    "page": "Servers",
     "name": "Host Apps",
     "kind": "rest",
     "source": "the on-prem host list",
@@ -492,7 +483,7 @@
   },
   {
     "id": "infra-jobs",
-    "page": "Servers and services",
+    "page": "Servers",
     "name": "Jobs",
     "kind": "rest",
     "source": "the job list",
@@ -501,7 +492,7 @@
   },
   {
     "id": "infra-dfp-services",
-    "page": "Servers and services",
+    "page": "Servers",
     "name": "DFP Services",
     "kind": "rest",
     "source": "the DNS forwarding proxy list",
@@ -510,7 +501,7 @@
   },
   {
     "id": "assets-coverage",
-    "page": "Devices and IP history",
+    "page": "Devices",
     "name": "Coverage gaps",
     "kind": "cube",
     "source": "Infoblox's device records",
@@ -519,7 +510,7 @@
   },
   {
     "id": "assets-connectors",
-    "page": "Devices and IP history",
+    "page": "Devices",
     "name": "Discovery connections",
     "kind": "rest",
     "source": "the discovery connection list",
@@ -528,7 +519,7 @@
   },
   {
     "id": "assets-filter-bar",
-    "page": "Devices and IP history",
+    "page": "Devices",
     "name": "Device Inventory",
     "kind": "cube",
     "source": "Infoblox's device records",
@@ -537,7 +528,7 @@
   },
   {
     "id": "assets-list",
-    "page": "Devices and IP history",
+    "page": "Devices",
     "name": "Devices",
     "kind": "cube",
     "source": "Infoblox's device records",
@@ -546,7 +537,7 @@
   },
   {
     "id": "assets-detail",
-    "page": "Devices and IP history",
+    "page": "Devices",
     "name": "Device detail",
     "kind": "cube",
     "source": "Infoblox's device records",
@@ -620,24 +611,6 @@
     "id": "audit-csp-portal",
     "page": "Activity",
     "name": "Infoblox Portal Audit",
-    "kind": "rest",
-    "source": "the Infoblox audit log",
-    "builder": "no",
-    "why": "it is a list, not a chart"
-  },
-  {
-    "id": "changes-notability",
-    "page": "Changes by item",
-    "name": "Worth a look",
-    "kind": "rest",
-    "source": "the Infoblox audit log",
-    "builder": "no",
-    "why": "how notable each change is, is worked out in the app"
-  },
-  {
-    "id": "changes-changed-objects",
-    "page": "Changes by item",
-    "name": "Changed objects",
     "kind": "rest",
     "source": "the Infoblox audit log",
     "builder": "no",
@@ -806,35 +779,8 @@
     "why": "it reports what a change did, not a chart"
   },
   {
-    "id": "automate-recent",
-    "page": "Make a change",
-    "name": "Made with Bloxsmith on this page",
-    "kind": "local",
-    "source": "the app's own run records",
-    "builder": "no",
-    "why": "it is a list, not a chart"
-  },
-  {
-    "id": "made-all",
-    "page": "Undo a job",
-    "name": "What Bloxsmith made and deleted",
-    "kind": "local",
-    "source": "the app's own run records",
-    "builder": "no",
-    "why": "it is a list, not a chart"
-  },
-  {
-    "id": "made-find",
-    "page": "Undo a job",
-    "name": "Delete another item",
-    "kind": "rest",
-    "source": "the Infoblox API",
-    "builder": "no",
-    "why": "it is a form, not a chart"
-  },
-  {
     "id": "bp-checks",
-    "page": "Check setup",
+    "page": "Setup check",
     "name": "Checks",
     "kind": "rest",
     "source": "the Infoblox API",
@@ -843,8 +789,8 @@
   },
   {
     "id": "value-security",
-    "page": "Monthly results",
-    "name": "Security results — 30 days",
+    "page": "Results",
+    "name": "Security results, last 30 days",
     "kind": "cube",
     "source": "Infoblox security activity: blocked lookups, zero-day DNS and suspicious-to-malicious records",
     "builder": "no",
@@ -852,8 +798,8 @@
   },
   {
     "id": "value-platform",
-    "page": "Monthly results",
-    "name": "Platform performance — 30 days",
+    "page": "Results",
+    "name": "Platform performance, last 30 days",
     "kind": "cube",
     "source": "Infoblox host metrics and endpoint records",
     "builder": "no",
@@ -861,8 +807,8 @@
   },
   {
     "id": "value-work",
-    "page": "Monthly results",
-    "name": "Bloxsmith activity — 30 days",
+    "page": "Results",
+    "name": "Bloxsmith activity, last 30 days",
     "kind": "local",
     "source": "Bloxsmith's own record of what it made",
     "builder": "no",
@@ -924,7 +870,7 @@
   },
   {
     "id": "demo-code",
-    "page": "Demo server",
+    "page": "DNS server",
     "name": "The Infoblox code",
     "kind": "local",
     "source": "the app's own files",
@@ -933,7 +879,7 @@
   },
   {
     "id": "demo-runs",
-    "page": "Demo server",
+    "page": "DNS server",
     "name": "Runs",
     "kind": "local",
     "source": "the app's own run records",

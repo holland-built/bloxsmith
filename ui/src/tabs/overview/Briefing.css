@@ -1,137 +1,53 @@
-/* The morning briefing at the top of Overview. It borrows the colour tokens of
-   .ov-look in Overview.css, so ok, warn and crit stay the app's own. */
-.ov-look.br { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; align-items: start; min-width: 0; margin-bottom: 24px; container: overview / inline-size }
-.br *, .br *::before { box-sizing: border-box }
-.br h1, .br h2, .br p, .br ol, .br ul { margin: 0; padding: 0 }
-.br ol, .br ul { list-style: none }
+/* The top of Overview: the answer at the end of the title line, five numbers in
+   one row, and the one table (.calm in frame.css). */
+.ov-need { display: inline-flex; align-items: center; gap: 6px; padding: 3px 8px; border-radius: var(--radius-mark); background: var(--pill-warn-bg); color: var(--pill-warn-fg); font-size: var(--text-body); font-weight: 500; }
+.ov-beside, .ov-fine { color: var(--color-muted); font-size: var(--text-body); }
+.ov-mark { flex: none; }
 
-.br-mark { flex: none; color: var(--ov-muted) }
-.br-mark.crit { color: var(--ov-crit) } .br-mark.warn { color: var(--ov-warn) } .br-mark.ok { color: var(--ov-ok) }
-.br-new { font-style: normal; font-size: var(--text-note); font-weight: 600; margin-inline-start: 8px; padding: 1px 7px; border-radius: var(--radius-mark); background: var(--color-accent-muted); color: var(--color-txt) }
-/* When the threat events were read, and whether the service check was. Quiet,
-   under the rows; a reading that failed gets its own line above them. */
-.br .br-reading { display: flex; align-items: center; gap: 10px; padding: 14px 18px; border-top: 1px solid var(--ov-line); color: var(--ov-muted); font-size: var(--text-hint); line-height: 1.4 }
-.br-unread { display: flex; align-items: center; gap: 12px; padding: 12px 18px; border-top: 1px solid var(--ov-line); font-size: var(--text-hint); line-height: 1.5; color: var(--ov-muted) }
-.br-unread > p, .br-reading > p { flex: 1; min-width: 0; overflow-wrap: anywhere }
-.br-unread b { display: block; font-size: var(--text-copy); font-weight: 600; color: var(--pill-warn-fg) }
-.br-unread.br-down b { color: var(--pill-crit-fg) }
-/* The same Try again as an unavailable panel's (FeedUnavailable in ui.jsx). */
-.br-down-retry { flex: none; padding: 4px 10px; border-radius: var(--radius-control); border: 1px solid var(--color-border); background: var(--color-field); color: var(--color-field-txt); font-size: var(--text-hint); cursor: pointer }
-.br-down-retry:focus-visible { outline: 2px solid var(--color-accent-mark); outline-offset: 2px }
-@media (pointer: coarse) { .br-down-retry { min-height: 44px } }
-.br-down-retry[aria-disabled] { border-color: transparent; background: none; color: var(--color-dim); cursor: default }
+.ov-keys { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); margin-top: 16px; padding-bottom: 14px; border-bottom: 1px solid var(--color-border); }
+.ov-key { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: 4px 16px 4px 27px; border-inline-start: 1px solid var(--color-border); color: var(--color-txt); text-decoration: none; cursor: pointer; }
+.ov-key:first-child { padding-inline-start: 0; border-inline-start: 0; }
+.ov-key-number { font-size: var(--text-num); font-weight: 600; line-height: 1.2; letter-spacing: -.02em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ov-key-label { display: flex; align-items: center; gap: 6px; color: var(--color-muted); font-size: var(--text-body); }
+.ov-key[data-state='zero'] .ov-key-number { color: var(--color-muted); font-weight: 400; }
+.ov-key[data-state='unread'] .ov-key-number { color: var(--color-muted); font-size: var(--text-title); font-weight: 400; line-height: 34px; letter-spacing: 0; }
+.ov-key:is([data-state='crit'], [data-state='warn']) :is(.ov-key-number, .ov-mark) { color: var(--color-warn); }
+.ov-key-note { color: var(--color-muted); font-size: var(--text-hint); overflow-wrap: anywhere; }
+.ov-key:focus-visible { outline: 2px solid var(--color-accent-mark); outline-offset: 2px; border-radius: var(--radius-mark); }
+@media (hover: hover) { .ov-key:hover .ov-key-label { color: var(--color-link); text-decoration: underline; } }
+@media (max-width: 1240px) { .ov-key { padding-inline: 14px 8px; } .ov-key-number { font-size: var(--text-figure); } }
 
-.br a.br-btn, .br a.br-morning { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; font-weight: 600; white-space: nowrap; transition-property: scale, background-color; transition-duration: 150ms; transition-timing-function: ease-out }
-/* The picked problem's one action uses the shared primary button pair. */
-.br a.br-btn, .br a.br-morning { min-height: 36px; padding: 0 12px; border-radius: var(--radius-control); border: 1px solid transparent; font-size: var(--text-copy) }
-.br a.br-btn { color: var(--color-on-accent); background: var(--color-accent) }
-.br a.br-morning { gap: 8px; color: var(--color-txt); background: var(--color-card); border-color: var(--color-card-border) }
-.br a.br-morning svg { flex: none }
-.br .item-actions a:not(.br-btn), .br :is([data-unsure-hosts], [data-dns-line]) a { color: var(--color-link); text-decoration: underline; text-underline-offset: 3px }
-.br a.br-btn:active, .br a.br-morning:active { scale: .96 }
+/* A reading that failed, above the table it leaves short. */
+.ov-unread { display: flex; align-items: center; gap: 16px; padding: 12px 12px 12px 0; border-bottom: 1px solid var(--color-border); color: var(--color-muted); font-size: var(--text-body); }
+.ov-unread p { flex: 1; min-width: 0; margin: 0; overflow-wrap: anywhere; }
+.ov-unread b { color: var(--color-warn); font-weight: 500; }
+.ov-unread button { flex: none; color: var(--color-link); font-weight: 500; cursor: pointer; }
+.ov-unread button[aria-disabled] { color: var(--color-dim); cursor: default; }
+
+.ov-table { margin-top: 14px; table-layout: fixed; }
+.ov-table col:nth-child(1) { width: 32%; } .ov-table col:nth-child(2) { width: 26%; } .ov-table col:nth-child(3) { width: 12%; } .ov-table col:nth-child(4) { width: 20%; }
+.ov-table tr[data-problem] > th { position: relative; }
+.ov-sign { position: absolute; inset-inline-start: 8px; top: 50%; translate: 0 -50%; display: inline-flex; color: var(--color-warn); }
+.ov-table tr[data-open] > :is(th, td) { border-bottom: 0; }
+.ov-none { padding: 24px 0; color: var(--color-muted); font-size: var(--text-body); }
+
+/* The open row: its facts, and what was found beside them. */
+.calm .ov-more-row td { height: auto; padding: 0 12px 20px 26px; }
+.ov-more { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 48px; color: var(--color-muted); }
+.ov-more-said { margin: 0 0 6px; color: var(--color-txt); }
+.ov-more :is(dl, ul) { margin: 0; padding: 0; list-style: none; }
+.ov-more dl > div { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 16px; padding: 4px 0; }
+.ov-more dd { margin: 0; color: var(--color-txt); overflow-wrap: anywhere; }
+.ov-more ul { max-width: 520px; }
+.ov-more li { display: flex; justify-content: space-between; gap: 16px; padding: 4px 0; }
+.ov-more li > :first-child { min-width: 0; color: var(--color-txt); overflow-wrap: anywhere; }
+.ov-more li > :last-child:not(:first-child) { flex: none; max-width: 60%; text-align: end; }
+.ov-more :is(a, button), .ov-more li > a:first-child { color: var(--color-link); font-weight: 500; text-decoration: none; cursor: pointer; }
+.ov-more-links { display: flex; gap: 20px; margin: 10px 0 0; }
 @media (hover: hover) {
-  .br a.br-btn:hover, .br a.br-morning:hover { border-color: var(--color-border-hover); text-decoration: none }
-  .br a.br-morning:hover { background: var(--color-fill-row-hover) }
+  .calm tbody tr.ov-more-row:hover { background: none; }
+  .ov-more :is(a, button):hover, .ov-unread button:hover, .ov-foot a:hover { text-decoration: underline; }
 }
-
-/* One slim row: the page name and date on the left, Updated and Morning review on the right.
-   The verdict is the heading of the attention list (picked 2026-11-25). */
-.br-rail { display: flex; flex-wrap: wrap; align-items: center; column-gap: 14px; row-gap: 4px; min-width: 0 }
-.br-date { font-size: var(--text-copy); color: var(--ov-muted) }
-.br-updated { margin-inline-start: auto; font-size: var(--text-hint) }
-/* Plain text with its dot, as in the picked mockup, not the outlined pill. */
-.br-updated .ov-pill { border: 0; background: none; padding: 0; font-size: var(--text-hint); color: var(--ov-muted) }
-.br-updated [data-app-version] { margin-inline-start: 4px; color: var(--ov-ink); font-weight: 600 }
-.br-verdict > [data-verdict] { margin-inline-end: 4px }
-.br-verdict.crit > [data-verdict] { color: var(--ov-crit) } .br-verdict.warn > [data-verdict] { color: var(--ov-warn) } .br-verdict.ok > [data-verdict] { color: var(--ov-ok) }
-.br-verdict .br-line { display: inline-block; font-size: var(--text-hint); font-weight: 500; letter-spacing: 0; color: var(--ov-ink2) }
-
-/* The service's drawing on a tile tinted by how bad it is; the row's words say it too. */
-.br-sign { flex: none; display: grid; place-items: center; width: 35px; height: 35px; border-radius: var(--radius-control); background: var(--pill-neutral-bg) }
-.br-sign[data-sev="crit"] { background: var(--pill-crit-bg) } .br-sign[data-sev="warn"] { background: var(--pill-warn-bg) }
-.br-sign[data-sev="crit"] .br-mark { color: var(--pill-crit-fg) } .br-sign[data-sev="warn"] .br-mark { color: var(--pill-warn-fg) } .br-sign[data-sev="note"] .br-mark { color: var(--pill-neutral-fg) }
-
-/* The filter, or in Novice the way to it: one height, so switching moves nothing. */
-.br-control { display: inline-flex; align-items: center; min-height: 36px }
-.br-control > .ax-select { max-width: 100% }
-.br-more-tools { min-height: 36px; padding: 0; font: inherit; color: var(--color-link); text-align: right; text-decoration: underline; text-underline-offset: 3px; background: none; cursor: pointer }
-.br .ev-title { align-items: center }
-/* When a problem was first seen and today, over 10 days, in the colours of the Services panel. */
-.br-trend { display: inline-flex; gap: 2px; vertical-align: middle; margin-inline-start: 8px }
-.br-trend > i { width: 6px; height: 14px; border-radius: 2px }
-@container overview (width < 820px) { .br-trend { gap: 1px; margin-inline-start: 4px } .br-trend > i { width: 4px } }
-@media (pointer: coarse) { .br-control, .br-more-tools { min-height: 44px } }
-
-/* What is known about the picked line. */
-.br .ev-detail .item-facts { margin-top: 12px }
-.br .item-left, .br .item-unknown { margin-top: 18px }
-.br .ev-detail .ev-note, .br .ev-summary { margin-top: 4px }
-.br .br-items-title { margin: 18px 0 4px; font-size: var(--text-copy); font-weight: 600 }
-.br-items li { display: flex; justify-content: space-between; gap: 16px; padding-block: 9px; border-bottom: 1px solid var(--ov-line); font-size: var(--text-copy) }
-.br-items li > :first-child { min-width: 0; overflow-wrap: anywhere }
-.br-items li > :last-child { flex: none; max-width: 55%; text-align: right; color: var(--ov-muted) }
-.br-items a { color: var(--color-link); text-decoration: underline; text-underline-offset: 3px }
-.br .br-more { margin-top: 8px; color: var(--ov-muted); font-size: var(--text-hint) }
-
-/* Also today and Service details: two folds in one box, open in Advanced. */
-.br-below { min-width: 0; border: 1px solid var(--color-card-border); border-radius: var(--radius-surface); background: var(--ov-card); overflow: clip }
-.br-fold + .br-fold { border-top: 1px solid var(--color-card-border) }
-.br-fold h2 { font-size: var(--text-copy); font-weight: 600 }
-.br-fold h2 button { display: flex; justify-content: space-between; align-items: center; gap: 12px; width: 100%; min-height: 52px; padding: 14px 18px; font: inherit; color: inherit; text-align: left; background: transparent; cursor: pointer }
-.br-fold h2 button:focus-visible { outline-offset: -3px }
-@media (hover: hover) { .br-fold h2 button:hover { background: var(--color-fill-row-hover) } }
-.br-fold-mark { flex: none; color: var(--ov-muted) }
-.br-fold button[aria-expanded="true"] .br-fold-mark { transform: rotate(180deg) }
-.br .br-fold-line { padding: 0 18px 14px; color: var(--ov-muted); font-size: var(--text-hint) }
-.br ul.br-facts { padding: 0 18px 8px }
-.br-fact { display: grid; grid-template-columns: 90px minmax(0, 1fr); gap: 4px 16px; padding-block: 11px; border-bottom: 1px solid var(--ov-line); font-size: var(--text-copy); line-height: 1.4 }
-.br-label { color: var(--ov-muted); justify-self: start }
-.br-fact > span:last-child { display: inline-flex; align-items: center; gap: 6px; min-width: 0 }
-.br-facts li:last-child { border-bottom: 0 }
-@media (pointer: coarse) { .br a.br-btn, .br a.br-morning { min-height: 44px } }
-@media (max-width: 740px) {
-  .br-unread, .br .br-reading { padding-inline: 12px }
-  /* The numbers here are short; the room goes to the name. */
-  .br .ev-number { min-width: 40px }
-  /* An opened line is the page until Back. */
-  .br:has(> .ev[data-open]) > :not(.ev), .br:has(> .ev[data-open]) ~ * { display: none }
-}
-
-/* Where the one row does not fit, Morning review stays beside the page name
-   and Updated moves under it. */
-@container overview (width < 820px) {
-  .br-rail .br-morning { margin-inline-start: auto }
-  .br-updated { order: 1; flex-basis: 100%; margin-inline-start: 0 }
-}
-@container overview (width < 560px) { .br-date { order: 1; flex-basis: 100% } }
-
-/* The tiles and Services board below the briefing, kept readable on a phone:
-   the longer status words wrap under the name, and each board row stacks
-   instead of scrolling sideways. */
-.ov-look .ov-kpi-top { flex-wrap: wrap }
-.ov-look .ov-verdict { white-space: nowrap }
-@media (max-width: 640px) {
-  .ov-look .ov-kpi:last-child:nth-child(odd) { grid-column: 1 / -1 }
-  .ov-look .ov-board-box { overflow-x: visible }
-  .ov-look .ov-board { display: block; min-width: 0 }
-  .ov-look .ov-board tbody, .ov-look .ov-board tbody tr { display: block }
-  .ov-look .ov-board tbody tr { padding: 12px 16px; border-top: 1px solid var(--ov-line) }
-  .ov-look .ov-board tbody th, .ov-look .ov-board tbody td { display: block; width: auto; padding: 0; border: 0 }
-  .ov-look .ov-board tbody td { margin-top: 8px }
-  .ov-look .ov-issue { flex-wrap: wrap }
-  .ov-look .ov-flag { border-radius: var(--radius-mark); overflow-wrap: anywhere }
-  .ov-look .ov-strip { min-width: 0 }
-}
-
-/* One entrance when the page opens. Polling never replays it. */
-@media (prefers-reduced-motion: no-preference) {
-  .br-rail, .br > .ev, .br-below { animation: br-in 300ms ease-out both }
-  .br > .ev { animation-delay: 100ms }
-  .br-below { animation-delay: 200ms }
-}
-@media (prefers-reduced-motion: reduce) {
-  .br-rail, .br > .ev, .br-below { animation: br-fade 200ms linear both }
-  .br a.br-btn:active, .br a.br-morning:active { scale: 1 }
-}
-@keyframes br-in { from { opacity: 0; filter: blur(4px); transform: translateY(12px) } }
-@keyframes br-fade { from { opacity: 0 } }
+.ov-foot { display: flex; gap: 24px; padding: 14px 0 14px 26px; font-size: var(--text-body); }
+.ov-foot a { color: var(--color-link); text-decoration: none; }
+:is(.ov-more, .ov-unread, .ov-foot) :is(a, button):focus-visible { outline: 2px solid var(--color-accent-mark); outline-offset: 2px; border-radius: var(--radius-mark); }

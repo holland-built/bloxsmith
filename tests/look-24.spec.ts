@@ -1,6 +1,6 @@
 import type { BrowserContext, Page, Route } from '@playwright/test';
 import fs from 'node:fs';
-import { test, expect } from './fixtures';
+import { test, expect, showEveryPanel } from './fixtures';
 import { FIXED_NOW, HEALTH_REPORT, installFixtures, VISIBILITY } from './page-fixtures';
 import { resizeTo } from './layout-helpers';
 
@@ -11,7 +11,7 @@ test.use({ timezoneId: 'UTC', locale: 'en-US' });
 const SLOW = { timeout: 20_000 };
 const json = (r: Route, data: unknown, status = 200) => r.fulfill({ status, contentType: 'application/json', body: JSON.stringify(data) });
 const facts = (p: Page) => p.locator('[data-report-facts]');
-const novice = (p: Page) => p.addInitScript(() => localStorage.setItem('bloxsmith.view', 'novice'));
+const novice = (p: Page) => p.addInitScript(() => localStorage.setItem('bloxsmith.panels', 'novice'));
 const go = (p: Page, hash: string) => p.evaluate((h) => { location.hash = h; }, hash);
 const target = (account: string, more = {}) => ({ known: true, tenant: `${account}/-`, label: account === 'baseline-tenant' ? 'Baseline Tenant' : `Account ${account}`, writable: false, health_report: true, ...more });
 
@@ -28,9 +28,9 @@ async function world(p: Page, page: string, route: (p: Page) => Promise<unknown>
   return state;
 }
 const PAGES = [
-  ['best-practices', 'Check setup', 'Servers, DHCP pairs'],
-  ['health-report', 'Grid health report', 'Grids, members'],
-  ['value', 'Monthly results', '30 days of security'],
+  ['best-practices', 'Setup check', 'Servers, DHCP pairs'],
+  ['health-report', 'Grid health', 'Grids, members'],
+  ['value', 'Results', '30 days of security'],
   ['visibility', 'Coverage gaps', '19 counts'],
 ] as const;
 
@@ -55,13 +55,13 @@ for (const [id, path, held, shown] of [
   await expect(page.getByRole('main')).toContainText('You can leave this page. It keeps reading.');
   // The seconds count while it reads.
   await expect(facts(page)).toContainText(/· [2-9] s/, SLOW);
-  await go(page, '#reports');
-  await expect(page.locator('[data-page-index]')).toBeVisible();
+  await go(page, '#drift');
+  await expect(page.getByRole('heading', { level: 1, name: 'Compare a site' })).toBeVisible();
   await expect(facts(page)).toHaveCount(0);
   await go(page, `#${id}`);
   // Still the same run: its seconds went on.
   await expect(facts(page)).toContainText(/Reading now · ([2-9]|\d\d) s/, { timeout: 900 });
-  await go(page, '#reports');
+  await go(page, '#drift');
   await expect(facts(page)).toHaveCount(0);
   release();
   await page.waitForTimeout(400);
@@ -72,14 +72,18 @@ for (const [id, path, held, shown] of [
   expect(w.calls[path]).toBe(1);
 });
 
-test('2: the Reports page starts no report', async ({ page }) => {
-  const w = await world(page, 'reports');
-  await expect(page.locator('[data-page-index]')).toBeVisible(SLOW);
-  await page.waitForTimeout(500);
-  for (const path of ['/api/health-report', '/api/visibility-counts', '/api/best-practices', '/api/csp/value-security']) expect(w.calls[path], path).toBeUndefined();
+test('2: the Reports tab opens Setup check, also from the old address, and starts none of the other reports', async ({ page }) => {
+  const w = await world(page, 'overview');
+  await page.getByRole('navigation', { name: 'Parts' }).getByRole('link', { name: 'Reports', exact: true }).click();
+  for (const again of [false, true]) {
+    if (again) await go(page, '#reports');
+    await expect(page.getByRole('heading', { level: 1, name: 'Setup check', exact: true })).toBeVisible(SLOW);
+    await page.waitForTimeout(500);
+  }
+  for (const path of ['/api/health-report', '/api/visibility-counts', '/api/csp/value-security']) expect(w.calls[path], path).toBeUndefined();
 });
 
-test('3: Monthly results names the figures it could not read, on screen and on paper', async ({ page }) => {
+test('3: Results names the figures it could not read, on screen and on paper', async ({ page }) => {
   await world(page, 'value', async (p) => {
     await p.route('**/api/csp/value-platform', (r) => json(r, { status: 'ok', metrics: { queries: { status: 'ok', unit: 'queries', value: 1250000 }, cache_hit: { status: 'error', value: null }, uptime: { status: 'error', value: null } } }));
     await p.route('**/api/csp/value-daily', (r) => json(r, { status: 'error' }));
@@ -133,7 +137,7 @@ for (const [id, path, body, mark] of [
   await page.clock.setFixedTime(FIXED_NOW);
   await installFixtures(page, '*');
   await page.route('**/api/vault/write-target', (r) => json(r, target(account)));
-  await page.route('**/api/vault/status*', (r) => json(r, { exists: true, ready: true, unlocked: true, vaultMode: false, active: account, tenants: ['A', 'B'].map((t) => ({ id: t, label: `Account ${t}` })), groups: { product: true, health: true, demo: true } }));
+  await page.route('**/api/vault/status*', (r) => json(r, { exists: true, ready: true, unlocked: true, vaultMode: false, active: account, tenants: ['A', 'B'].map((t) => ({ id: t, label: `Account ${t}` })), groups: { dashboard: true, automation: true, reports: true, demos: true } }));
   await page.route(`**${path}*`, (r) => (account === 'A' ? void held.push(r) : json(r, body('B'))));
   await page.goto(`/#${id}`);
   await expect.poll(() => held.length, SLOW).toBe(1);
@@ -174,12 +178,12 @@ test('5: paper holds every folded section of the Grid health report, in light', 
   for (const name of ['Service summary', 'Portal licenses', 'Fullest networks']) await expect(part(name)).toBeVisible();
   const paper = await page.locator('[data-health-report]').innerText();
   for (const words of ['Your Grid', 'Grid Master', 'What this report could not see', 'Baseline Tenant']) expect(paper).toContain(words);
-  expect(paper).not.toContain('switch to Advanced');
+  expect(paper).not.toContain('show every panel');
   await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(255, 255, 255)');
 });
 
 const JOBS = [1, 2, 3].map(() => ({ source: 'address', status: 'built', tenant: 't', created: '2025-12-15T12:00:00Z', objects: [{}, {}] }));
-test('5: the Monthly results paper holds each server, the sum behind the hours and when it was read', async ({ page }) => {
+test('5: the Results paper holds each server, the sum behind the hours and when it was read', async ({ page }) => {
   await world(page, 'value', (p) => p.route('**/api/desk/runs', (r) => json(r, { tenant: 't', runs: JOBS })));
   await expect(page.locator('[data-value-work] [data-stat="jobs"] .vl-num')).toHaveText('3', SLOW);
   await page.emulateMedia({ media: 'print' });
@@ -210,8 +214,8 @@ test('6: turning the report off or switching account in another tab is right her
   const state = await world(page, 'health-report');
   await expect(page.locator('.hr-verdict')).toBeVisible(SLOW);
   const other = await secondTab(context, state);
-  await other.goto(`${baseURL}/#reports`);
-  await expect(other.locator('[data-page-index]')).toBeVisible(SLOW);
+  await other.goto(`${baseURL}/#drift`);
+  await expect(other.locator('main h1')).toBeVisible(SLOW);
   // Settings in the other tab turns the report off.
   state.gate = false;
   await other.evaluate(() => window.dispatchEvent(new Event('bx:write-target')));
@@ -239,7 +243,7 @@ test('B, D and E: picking, folding and switching view send nothing and keep the 
   const before = { ...w.calls };
   await row.click();
   await expect(page.locator('[data-finding-detail="5"]')).toBeVisible();
-  await page.getByRole('button', { name: 'Novice', exact: true }).or(page.getByRole('radio', { name: 'Novice', exact: true })).first().click();
+  await showEveryPanel(page, false);
   await expect(page.locator('.vis-catrow')).toHaveCount(0);
   await expect(page.locator('[data-finding-detail="5"]')).toBeVisible();
   const fold = page.locator('.rp-section').getByRole('button', { name: /^Security risk/ });
@@ -251,7 +255,7 @@ test('B, D and E: picking, folding and switching view send nothing and keep the 
   await expect(page.locator('[data-panel-id="vis-zombie"]')).toBeHidden();
   await page.locator('[data-tile="Cost"]').click();
   await expect(page.locator('[data-panel-id="vis-zombie"]')).toBeInViewport();
-  await page.getByRole('button', { name: 'switch to Advanced' }).click();
+  await page.getByRole('button', { name: 'show every panel' }).click();
   await expect(page.locator('.vis-catrow')).toHaveCount(4);
   await expect(page.locator('[data-panel-id]')).toHaveCount(6);
   await expect(page.locator('[data-finding-detail="5"]')).toBeVisible();
@@ -302,16 +306,12 @@ test('F: coming back shows the time it was read, not the time it was drawn', asy
   await world(page, 'visibility');
   await expect(page.locator('[data-finding]')).toHaveCount(19, SLOW);
   const at = await facts(page).textContent();
-  const pill = page.locator('[data-updated]');
-  const said = await pill.textContent();
-  expect(said).toContain('Updated');
-  await go(page, '#reports');
+  await go(page, '#drift');
   await expect(facts(page)).toHaveCount(0);
   await page.clock.setFixedTime(new Date(FIXED_NOW.getTime() + 3 * 60_000));
   await page.goBack();
   await expect(page.locator('[data-finding]')).toHaveCount(19);
   expect(await facts(page).textContent()).toBe(at);
-  expect(await pill.textContent()).toBe(said);
 });
 
 // ---------- what the review of this step found ----------
@@ -327,7 +327,7 @@ async function accounts(page: Page) {
   await page.clock.setFixedTime(FIXED_NOW);
   await installFixtures(page, '*');
   await page.route('**/api/vault/write-target', (r) => json(r, target(state.account)));
-  await page.route('**/api/vault/status*', (r) => json(r, { exists: true, ready: true, unlocked: true, vaultMode: false, active: state.account, tenants: ['A', 'B'].map((t) => ({ id: t, label: `Account ${t}` })), groups: { product: true, health: true, demo: true } }));
+  await page.route('**/api/vault/status*', (r) => json(r, { exists: true, ready: true, unlocked: true, vaultMode: false, active: state.account, tenants: ['A', 'B'].map((t) => ({ id: t, label: `Account ${t}` })), groups: { dashboard: true, automation: true, reports: true, demos: true } }));
   page.on('request', (r) => { const path = new URL(r.url()).pathname; if (path.startsWith('/api/')) state.calls[path] = (state.calls[path] ?? 0) + 1; });
   const to = async (account: string) => { state.account = account; await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))); };
   return { state, to };
@@ -341,7 +341,7 @@ for (const [id, path, body, mark] of [
   await page.route(`**${path}*`, (r) => json(r, body(state.account)));
   await page.goto(`/#${id}`);
   await expect(page.getByRole('main')).toContainText(mark('A'), SLOW);
-  await go(page, '#reports');
+  await go(page, '#drift');
   await expect(facts(page)).toHaveCount(0);
   const header = page.locator('.frame-conn-body').first();
   await to('B'); await expect(header).toContainText('Account B', SLOW);
@@ -382,12 +382,12 @@ for (const [id, path, body, mark] of [
 
 test("review 2: the server's own \"off\" answer shows that the report is off, not that the key is refused", async ({ page }) => {
   let gate = true;
-  await world(page, 'reports', async (p) => {
+  await world(page, 'drift', async (p) => {
     await p.route('**/api/vault/write-target', (r) => json(r, target('baseline-tenant', { health_report: gate })));
     // healthReportGate in go/internal/server/health_report.go.
     await p.route('**/api/health-report', (r) => { gate = false; return json(r, { ok: false, error: 'off' }, 403); });
   });
-  await expect(page.locator('[data-page-index]')).toBeVisible(SLOW);
+  await expect(page.getByRole('heading', { level: 1, name: 'Compare a site' })).toBeVisible(SLOW);
   await go(page, '#health-report');
   const report = page.locator('[data-health-report]');
   await expect(report).toContainText('The Grid health report is off for Baseline Tenant.', SLOW);
@@ -403,7 +403,7 @@ test('review 4: the reason and the note stay on the row, on screen and on paper,
   await world(page, 'best-practices', (p) => p.route('**/api/best-practices', (r) => json(r, { checks: SAID })));
   const rows = page.locator('[data-panel-id="bp-checks"] [data-check-row]');
   await expect(rows).toHaveCount(2, SLOW);
-  for (const [width, media] of [[1440, 'screen'], [390, 'screen'], [1000, 'print'], [700, 'print']] as const) await test.step(`${width} on ${media}`, async () => {
+  for (const [width, media] of [[1440, 'screen'], [1024, 'screen'], [1000, 'print'], [700, 'print']] as const) await test.step(`${width} on ${media}`, async () => {
     await page.emulateMedia({ media });
     await resizeTo(page, width, 900);
     await expect(rows.nth(0).getByText('2 grids could not be checked.')).toBeVisible();
@@ -441,7 +441,7 @@ test('review 7: a failed reply gives no time of reading, and jobs with no period
   await expect(facts(page)).not.toContainText('2026');
 });
 
-test('review 8: the Monthly results paper lists asset jobs beside the others', async ({ page }) => {
+test('review 8: the Results paper lists asset jobs beside the others', async ({ page }) => {
   await world(page, 'value', async (p) => {
     await p.route('**/api/desk/runs', (r) => json(r, { tenant: 't', runs: JOBS }));
     await p.route('**/api/audit/log*', (r) => json(r, { entries: ['asset-manage', 'asset-undo'].map((event, i) => ({ event, ts: '2025-12-15T12:00:00Z', detail: { tenant: 't', plan_id: `plan-${i}`, count: i + 1, outcome: 'verified' } })), truncated: false }));
@@ -462,7 +462,7 @@ async function twoTabs(page: Page, context: BrowserContext, baseURL: string | un
   await installFixtures(other, '*');
   await other.route('**/api/vault/write-target', (r) => { state.there += 1; return answer(r); });
   await other.goto(`${baseURL}/#made?other=1`);
-  await expect(other.getByRole('heading', { level: 1, name: 'Delete another item' })).toBeVisible(SLOW);
+  await expect(other.getByRole('heading', { level: 1, name: 'Delete any item' })).toBeVisible(SLOW);
   await other.waitForTimeout(600);
   Object.assign(state, { here: 0, there: 0 });
   return { state, other, change: () => other.evaluate(() => window.dispatchEvent(new Event('bx:write-target'))) };
@@ -505,13 +505,13 @@ for (const theme of ['light', 'dark']) for (const view of ['novice', 'advanced']
   test(`J: the four reports fit at every width and at 200% zoom, ${theme}, ${view}`, async ({ page }) => {
     test.setTimeout(90_000);
     await page.setViewportSize({ width: 1440, height: 900 });
-    await page.addInitScript(([t, v]) => { localStorage.setItem('theme', t); localStorage.setItem('bloxsmith.view', v); }, [theme, view]);
-    await world(page, 'reports');
+    await page.addInitScript(([t, v]) => { localStorage.setItem('theme', t); localStorage.setItem('bloxsmith.panels', v); }, [theme, view]);
+    await world(page, 'drift');
     for (const [id] of PAGES) await test.step(id, async () => {
       await go(page, `#${id}`);
       await expect(facts(page)).toContainText('Took', SLOW);
       await page.waitForTimeout(1500); // the chart has finished growing
-      for (const [width, height] of [[1440, 900], [1000, 900], [720, 450], [390, 900]]) {
+      for (const [width, height] of [[1440, 900], [1000, 900]]) {
         await resizeTo(page, width, height);
         await page.waitForTimeout(150); // and has followed the new width
         expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${id} at ${width}`).toBe(true);
@@ -521,14 +521,14 @@ for (const theme of ['light', 'dark']) for (const view of ['novice', 'advanced']
   });
 }
 
-// The mockup beside the built pages: Monthly results and the health report have
+// The mockup beside the built pages: Results and the health report have
 // a screen of their own; Networks is the nearest one for a list with its detail.
 test('J: the mockup screens are photographed beside the pages', async ({ page }) => {
   const file = process.env.LOOK24_MOCKUP ?? '';
   test.skip(!process.env.LOOK24_SHOTS || !fs.existsSync(file), 'The approved mockup is not shipped.');
   test.setTimeout(90_000);
   await page.route('http://mockup.test/**', (r) => r.fulfill({ contentType: 'text/html', body: fs.readFileSync(file, 'utf8') }));
-  for (const width of [1440, 1000, 390]) for (const [screen, name] of [['results', 'value'], ['Grid health report', 'health-report'], ['network', 'lists']]) {
+  for (const width of [1440, 1000]) for (const [screen, name] of [['results', 'value'], ['Grid health', 'health-report'], ['network', 'lists']]) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto(`http://mockup.test/?screen=${encodeURIComponent(screen)}&mode=novice&theme=light`);
     await page.screenshot({ path: `${process.env.LOOK24_SHOTS}/${name}-${width}-light-mockup.png`, fullPage: true });

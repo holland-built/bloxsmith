@@ -1,11 +1,13 @@
 - main "Block or allow websites page":
   - heading "Block or allow websites" [level=1]
-  - group: Add websites to a policy in five steps. Changes your Infoblox About this page
+  - navigation "Automation pages":
+    - link "Made in Bloxsmith":
+      - /url: "#made"
+    - link "All changes":
+      - /url: "#changes"
+    - link "Deleted":
+      - /url: "#made?show=deleted"
   - region "Add websites to a policy":
-    - paragraph: Add websites to a policy
-    - paragraph:
-      - text: Account
-      - strong: Baseline Tenant
     - list "Steps":
       - listitem:
         - button "1. Websites, current step" [disabled]
@@ -18,7 +20,7 @@
       - listitem:
         - button "5. Result" [disabled]
     - 'region "Step 1: Where the websites come from"':
-      - text: Step
+      - text: ""
       - strong: 1 of 5
       - heading "Where the websites come from" [level=2]
       - paragraph: Baseline Tenant
@@ -47,9 +49,3 @@
       - text: ""
       - status
     - text: To turn this on, pick Top websites, pick a list under Add to a list I have (make a new list first), pick a policy.
-  - region "Made with Bloxsmith on this page":
-    - heading "Made with Bloxsmith on this page" [level=2]
-    - paragraph: Cannot tell which account this is, so nothing is listed.
-    - paragraph:
-      - link "See everything made":
-        - /url: "#made"

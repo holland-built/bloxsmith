@@ -28,10 +28,10 @@ export default function SetupChecklist({ onClose, onOpenBrand, brandOpen }) {
   const headingRef = useRef(null)
   const [openId, setOpenId] = useState('access')
   const vault = useApi('/api/vault/status')
-  const demoOn = useGroups().demo
+  const { demos: demoOn, automation } = useGroups()
   const demo = useApi(demoOn ? '/api/demo/status' : null)
   const brand = useApi('/api/brand')
-  const templates = useApi('/api/templates')
+  const templates = useApi(automation ? '/api/templates' : null)
 
   useEffect(() => { panelRef.current?.focus() }, [])
   // The logo dialog is App's; read the brand again once it closes.
@@ -52,7 +52,7 @@ export default function SetupChecklist({ onClose, onOpenBrand, brandOpen }) {
     { id: 'ai', title: 'AI answers', why: 'Ask questions in plain words. Everything else works without it.',
       api: vault, done: !!vault.data?.llm?.hasKey, doneText: 'AI connection saved',
       body: () => <Suspense fallback={<p>Loading…</p>}><AiProviderForm llm={vault.data?.llm} inContainer={inContainer} idPrefix="setup-ai" onSaved={vault.refetch} /></Suspense> },
-    demoOn && { id: 'demo', title: 'Demo server', why: 'Prepare a DNS server for customer demos.',
+    demoOn && { id: 'demo', title: 'DNS server', why: 'Prepare a DNS server for customer demos.',
       api: demo, done: demoReady, doneText: 'Saved and ready',
       body: () => (!vault.data ? <p>{vault.error ? 'Could not check how Bloxsmith is installed.' : 'Checking…'}</p> : inContainer ? (
         <p data-setup-docker="">
@@ -63,11 +63,11 @@ export default function SetupChecklist({ onClose, onOpenBrand, brandOpen }) {
     { id: 'brand', title: 'Logo and company name', why: 'Shown at the top of every page and on reports.',
       api: brand, done: !!brandName, doneText: brandName,
       body: () => <div><Button onClick={onOpenBrand} label="Open logo and company name" /></div> },
-    { id: 'templates', title: 'Site templates', why: 'Choose a saved plan for a branch office.',
+    automation && { id: 'templates', title: 'Site templates', why: 'Choose a saved plan for a branch office.',
       api: templates, done: Array.isArray(templates.data) && templates.data.some((t) => t.type === 'site' && t.valid), doneText: 'Site templates are ready',
       body: () => <a className={linkBtn} href="#automate?job=branch" onClick={onClose}>Open Build a site</a> },
   ].filter(Boolean)
-  // Demo can be switched off while its item is open.
+  // A part can be switched off while its item is open.
   const at = Math.max(0, items.findIndex((i) => i.id === openId))
   const item = items[at]
   const last = at === items.length - 1

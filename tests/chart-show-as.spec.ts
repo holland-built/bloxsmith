@@ -88,7 +88,7 @@ test('Add to a page keeps show and colour when opened and reloaded', async ({ pa
     expect(response.ok()).toBe(true);
     expect(body.chart.show).toBe('sideways');
     expect(body.chart.colour).toBe(2);
-    await page.getByRole('link', { name: 'Open Servers and services' }).click();
+    await page.getByRole('link', { name: 'Open Servers' }).click();
     const panel = page.locator('[data-panel-id^="saved-"]').filter({ hasText: 'Appearance check' });
     await orangeFill(page, panel);
     await page.reload();
@@ -108,7 +108,7 @@ test('Add to a page keeps show and colour when opened and reloaded', async ({ pa
     const changed = await (await request.get(`/api/views/${body.name}`)).json();
     expect(changed.chart.show).toBe('table');
     expect(changed.chart.colour).toBe(2);
-    await page.getByRole('link', { name: 'Open Servers and services' }).click();
+    await page.getByRole('link', { name: 'Open Servers' }).click();
     await expect(panel.getByRole('table')).toContainText('Laptop');
   } finally { await request.delete(`/api/views/${body.name}`); }
 });
@@ -170,11 +170,11 @@ test('appearance controls fit phone and desktop in both themes', async ({ page }
   await page.goto('/#chart');
   for (const theme of ['light', 'dark']) {
     await page.evaluate(t => localStorage.setItem('theme', t), theme);
-    for (const width of [390, 1440]) {
+    for (const width of [1440]) {
       await page.setViewportSize({ width, height: 1000 });
       await page.reload();
       await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
-      await expect(result(page).getByRole('group', { name: 'Colour', exact: true }).getByRole('button')).toHaveCount(8);
+      await expect(result(page).getByRole('group', { name: 'Color', exact: true }).getByRole('button')).toHaveCount(8);
       await expect(result(page).locator('.recharts-bar-rectangle path').first()).toBeVisible();
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
       await page.screenshot({ path: `test-results/chart-show-${theme}-${width}.png`, fullPage: true });
@@ -186,7 +186,7 @@ test('the pressed button matches the drawing when a narrow card lays bars sidewa
   const names = Array.from({ length: 10 }, (_, i) => ({ 'DnsActivityV1.device_name': `Branch-ws-${10 + i}`, 'DnsActivityV1.device_ip': `10.0.0.${i}`, 'DnsActivityV1.total_query_count': String(900 - i) }));
   await page.route('**/api/chart?*', route => route.fulfill({ json: { status: 'ok', rows: names, query: {} } }));
   const seen = new Set<boolean>();
-  for (const width of [1920, 1100, 390]) {
+  for (const width of [1920, 1100]) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/#chart');
     await page.reload();

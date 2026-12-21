@@ -12,12 +12,10 @@ import (
 func TestPanelSources_PlainPageNames(t *testing.T) {
 	want := map[string]string{
 		"daily-open-issues": "Morning review",
-		"assets-list":       "Devices and IP history",
+		"assets-list":       "Devices",
 		"audit-log":         "Activity",
-		"automate-recent":   "Make a change",
-		"made-all":          "Undo a job",
-		"value-security":    "Monthly results",
-		"demo-runs":         "Demo server",
+		"value-security":    "Results",
+		"demo-runs":         "DNS server",
 	}
 	for _, p := range PanelSources() {
 		if name, ok := want[p.ID]; ok && p.Page != name {
@@ -69,18 +67,15 @@ func TestPanelSources_FactsHoldTogether(t *testing.T) {
 			t.Errorf("%s: a | would break the docs table", p.ID)
 		}
 	}
-	if !seen["overview-key-numbers"] {
-		t.Error("overview-key-numbers is missing")
-	}
-	if len(seen) != 101 {
-		t.Errorf("%d panels, want 101: the 85 in panel-inventory.md (Overview dropped 5 on 2026-11-09, Infra merged 2 away on 2026-11-10, and Get an address, Editor, Drift and Build a chart dropped their 11 on 2026-11-11 for plain two-column forms), the 4 on Demo server, the 2 on Automate, the 1 on Best practices, the 2 on Made with Bloxsmith (2026-11-13), and Network's Overlapping ranges (2026-11-16), and Assets' Coverage gaps and Discovery connections (2026-11-17), and DNS Answers on DNS (2026-11-20), and the 3 on Value (2026-11-20), and Failed Lookups on DNS and DHCP Requests on Network (2026-11-20), less AI's Threat lookup and Automate's job panel, which became a plain form (2026-12-01), and the 6 finding groups on Visibility (2026-12-02), and Cloud: planned vs built on Network (2026-12-07), and the Demo server's Settings and Build, which became one wizard (2026-12-10), plus Hosts to look at first on Infra and Licence use on Overview (2026-12-10), plus five Big columns Overview panels (2026-12-12), plus Overview's Five key numbers, which became a panel (2026-12-13)", len(seen))
+	if len(seen) != 95 {
+		t.Errorf("%d panels, want 95: the 85 in panel-inventory.md (Overview dropped 5 on 2026-11-09, Infra merged 2 away on 2026-11-10, and Get an address, Editor, Drift and Build a chart dropped their 11 on 2026-11-11 for plain two-column forms), the 4 on Demo server, the 2 on Automate, the 1 on Best practices, the 2 on Made with Bloxsmith (2026-11-13), and Network's Overlapping ranges (2026-11-16), and Assets' Coverage gaps and Discovery connections (2026-11-17), and DNS Answers on DNS (2026-11-20), and the 3 on Value (2026-11-20), and Failed Lookups on DNS and DHCP Requests on Network (2026-11-20), less AI's Threat lookup and Automate's job panel, which became a plain form (2026-12-01), and the 6 finding groups on Visibility (2026-12-02), and Cloud: planned vs built on Network (2026-12-07), and the Demo server's Settings and Build, which became one wizard (2026-12-10), plus Hosts to look at first on Infra and Licence use on Overview (2026-12-10), plus five Big columns Overview panels (2026-12-12), plus Overview's Five key numbers, which became a panel (2026-12-13), less the 6 that went on 2026-12-21: Five key numbers, the 2 on All changes, the 2 on Made in Bloxsmith, and Make a change's list of what was just made", len(seen))
 	}
 }
 
 func TestPanelSources_HostTriage(t *testing.T) {
 	for _, p := range PanelSources() {
 		if p.ID == "infra-host-triage" {
-			if p.Page != "Servers and services" || p.Name != "Hosts to look at first" || p.Builder != "no" {
+			if p.Page != "Servers" || p.Name != "Hosts to look at first" || p.Builder != "no" {
 				t.Fatalf("host triage source = %+v", p)
 			}
 			return

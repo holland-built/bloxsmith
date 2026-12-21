@@ -1,6 +1,6 @@
 import { pickOption } from './pick-option';
 import { NETWORK, nextStep, pickBlock, startJob } from './wizard-helpers';
-import { test, expect } from './fixtures';
+import { test, expect, openSettings } from './fixtures';
 import { dataPayload, FIXED_NOW, HAS_FIXTURES, installBaselineWorld, installFixtures } from './page-fixtures';
 import SOURCES from '../ui/src/lib/panelSources.json';
 
@@ -152,7 +152,7 @@ test('Test MCP in Settings asks the MCP again and says how it went', async ({ pa
       access: 'Read and write (MCP Server Admin group)' });
   });
   await page.goto('/#overview');
-  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await openSettings(page);
   await page.getByRole('button', { name: 'Test MCP' }).click();
   const result = page.getByRole('status').filter({ hasText: 'The Infoblox MCP answered.' });
   await expect(result).toBeVisible();

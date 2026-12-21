@@ -902,12 +902,15 @@ export const HEALTH_REPORT = {
   appendix: ['DDNS settings: completeness is not established.'],
 };
 
+// The practice examples, not set up yet on this account.
+const DEMO_DATA: Handler = { method: 'GET', path: '/api/demo-data', body: { ok: true, who: 'jsmith', name: 'bloxsmith-demo-jsmith', ready: false, partial: false, space: null, block: null, view: null, zone: null, subnet: null } };
+
 const PER_PAGE: Record<string, Handler[]> = {
   'health-report': [{ method: 'GET', path: '/api/health-report', body: HEALTH_REPORT, required: true }],
   changes: [
     { method: 'GET', path: '/api/csp-audit', body: CSP_AUDIT, required: true },
-    // Bloxsmith's own record on this computer, for the latest job (step 20).
-    { method: 'GET', path: '/api/desk/runs', body: { tenant: '', runs: [] }, required: true },
+    // Bloxsmith's own record on this computer, read only for Yesterday.
+    { method: 'GET', path: '/api/desk/runs', body: { tenant: '', runs: [] } },
   ],
   drift: [
     { method: 'GET', path: '/api/ipam/spaces', body: SPACES, required: true },
@@ -927,6 +930,7 @@ const PER_PAGE: Record<string, Handler[]> = {
     { method: 'GET', path: '/api/ipam/blocks', body: { blocks: [{ id: 'ipam/address_block/baseline-1', address: '10.10.0.0', cidr: 16, name: 'baseline-block' }] } },
     { method: 'GET', path: '/api/whoami', body: WHOAMI },
     { method: 'GET', path: '/api/templates', body: TEMPLATES },
+    DEMO_DATA,
   ],
   overview: [
     { method: 'GET', path: '/api/csp-audit-count', body: CSP_AUDIT_COUNT, required: true },
@@ -963,8 +967,6 @@ const PER_PAGE: Record<string, Handler[]> = {
     { method: 'GET', path: '/api/lists/never-add', body: { ok: true, sites: [] }, required: true },
     { method: 'GET', path: '/api/lists/watches', body: { ok: true, watches: {} }, required: true },
     { method: 'GET', path: '/api/lists/proposals', body: { ok: true, proposals: [] }, required: true },
-    // The "Made here" list under the form, as on Reserve an IP.
-    { method: 'GET', path: '/api/desk/runs', body: { tenant: '', runs: [] }, required: true },
   ],
   demo: [{ method: 'GET', path: '/api/demo/status', body: DEMO_STATUS, required: true }],
   network: [
@@ -1046,7 +1048,7 @@ const PER_PAGE: Record<string, Handler[]> = {
   ],
   // The AI tab calls nothing of its own on load: /api/query is on submit. Measured by probe, and the opposite of
   // what a grep of Ai.jsx suggests.
-  ai: [],
+  ai: [DEMO_DATA],
   // Build a chart: the menus on load, then one /api/chart per set of picks.
   // The body is the server's own options payload, kept in step by a Go test
   // (dashboard/chart_builder_test.go TestChartOptions_MatchesTheUIFixture).
@@ -1090,6 +1092,8 @@ const SHELL_EXEMPT: Record<string, string[]> = {
   dossier: ['GET /api/views'],
   // Automate's panel grid is only its made list, fetched once it scrolls into view.
   automate: ['GET /api/views'],
+  // One table of changes: no grid to arrange.
+  changes: ['GET /api/views'],
   drift: ['GET /api/views'],
   chart: ['GET /api/views'],
   // One chat, no panel grid to arrange.
@@ -1303,17 +1307,6 @@ export async function openJob(page: Page, title: string) {
   // Until the picked job shows, the job shown before it is still the visible one.
   await page.getByRole('heading', { level: 2, name: title, exact: true }).waitFor();
   return page.locator('[data-automate-job]:not([hidden])');
-}
-
-// Provision's three modes are the full forms under More options on three of
-// Automate's jobs (2026-12-01).
-// Opens a group of the side menu, and leaves one that is already open alone.
-// On a first visit only the group you are in is open (2026-12-13).
-export async function openMenuGroup(page: Page, name: string) {
-  const button = page.locator('[data-job-rail]').getByRole('button', { name: `${name} pages`, exact: true });
-  await expect(button).toBeVisible();
-  if (await button.getAttribute('aria-expanded') === 'false') await button.click();
-  await expect(button).toHaveAttribute('aria-expanded', 'true');
 }
 
 const MODE_JOB = { Subnet: 'network', 'Full site': 'branch', 'Demo data': 'demo' } as const;

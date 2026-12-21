@@ -106,7 +106,6 @@ test('connection and job progress feeds are marked live', () => {
   assert.match(conn, /useApi\('\/api\/data', \{[^}]*live: true/)
   assert.match(read('../tabs/Infra.jsx'), /useApi\('\/api\/csp\/jobs', \{[^}]*live: true/)
   assert.match(read('../components/MadeList.jsx'), /useApi\('\/api\/desk\/runs', \{[^}]*live: true/)
-  assert.match(read('../components/MadeRecent.jsx'), /useApi\('\/api\/desk\/runs', \{[^}]*live: true/)
 })
 
 // Exercise the page-local pure readers without loading React or a browser.
@@ -197,7 +196,7 @@ for (const [page, feed, scope, good, bad] of [
   ['Dns', 'rpz', 'status', 'ok', 'error'],
   ['Dns', 'dtcLbdn', 'status', 'ok', 'error'],
   ['Network', 'overlaps', 'failed', false, true],
-  ['overview/Briefing', 'audit', 'changes', { state: 'ok' }, { state: 'unavailable' }],
+  ['overview/AlsoToday', 'audit', 'changes', { state: 'ok' }, { state: 'unavailable' }],
 ]) {
   test(`${page} ${feed} only labels displayed data as held`, () => {
     const src = readFileSync(new URL(`../tabs/${page}.jsx`, import.meta.url), 'utf8')
@@ -217,7 +216,7 @@ test('Overview DNS key only labels displayed data as held', async () => {
   const { keyNumbers } = await import('../tabs/overview/model.js')
   const data = { status: 'ok', rows: [{ hour: '2026-12-12T12:00:00Z', avg_value: 12 }] }
   const held = { error: new Error('refresh failed'), data, loading: false }
-  const shown = dns => /showing data from before/.test(keyNumbers({ dns }).find(item => item.key === 'dns').line)
+  const shown = dns => /showing data from before/.test(keyNumbers({ dns }).find(item => item.key === 'dns').note)
   assert.equal(shown(held), true)
   assert.equal(shown({ ...held, data: { ...data, status: 'error' } }), false)
   assert.equal(shown({ ...held, data: null }), false)
@@ -274,38 +273,31 @@ test('Audit summary count, summary body and log retain held entries', async () =
   }
 })
 
-test('Overview Updated pill marks held results as a failed refresh', () => {
-  const src = readFileSync(new URL('../tabs/Overview.jsx', import.meta.url), 'utf8')
-  const expression = src.match(/function Updated[^]*?const label = ([^\n]+)/)?.[1]
-  const label = new Function('board', 'formatTime', `return ${expression}`)
-  assert.equal(label({ stale: true, inventoryStale: true, fetchedAt: 123 }, () => '12:00 PM'), "Couldn't refresh · 12:00 PM")
-  // Another feed failed while the inventory kept refreshing: its time is not when anything stopped.
-  assert.equal(label({ stale: true, inventoryStale: false, fetchedAt: 123 }, () => '12:00 PM'), "Couldn't refresh")
-  assert.equal(label({ stale: false, fetchedAt: 123 }, () => '12:00 PM'), 'Updated 12:00 PM')
-  // An earlier copy arrived just now, so its arrival says nothing about its age.
-  assert.equal(label({ older: true, stale: true, inventoryStale: true, fetchedAt: 123 }, () => '12:00 PM'), 'Showing an earlier copy')
-  assert.equal(label({ feedDown: true }, String), 'Information is unavailable')
-})
-
-test('each Overview source can mark the page stale', () => {
-  const names = ['data', 'sec', 'inc', 'health', 'sitelists', 'dns', 'dnsHealth', 'licenses', 'audit']
-  const fresh = { older: false, ...Object.fromEntries(names.map((name) => [name, { data: {}, error: null, loading: false }])) }
-  const pattern = /const stale = ([^\n]+)/
-  for (const name of names) {
-    assert.equal(pageExpression('overview/board', pattern, { ...fresh, [name]: { data: {}, error: new Error('refresh failed'), loading: false } }), true, name)
+test('each Overview source says so when its last refresh failed', async () => {
+  const { boardFrom } = await import('../tabs/overview/board.js')
+  const good = {
+    data: { hosts: [], subnets: [], leases: [], _totals: { hosts: 0, subnets: 0 }, _meta: { hosts: 'empty', subnets: 'empty', leases: 'empty' } },
+    sec: { availability: 'ok', complete: true, counts: { critical: 0, high: 0 }, events: [] },
+    inc: { incidents: [], signals: [] }, health: [], sitelists: { proposals: [] },
+    dnsHealth: { metrics: { servfail: { status: 'ok', value: 1, unit: 'percent' } } }, dns: { status: 'ok', rows: [] },
   }
-  assert.equal(pageExpression('overview/board', pattern, { ...fresh, older: true }), true)
-  assert.equal(pageExpression('overview/board', pattern, fresh), false)
-  assert.equal(pageExpression('overview/board', pattern, { ...fresh, data: { data: null, error: new Error('first read failed') } }), false)
+  const feeds = (broken) => Object.fromEntries(Object.entries(good).map(([name, data]) => [name, { data, loading: false, error: name === broken ? new Error('refresh failed') : null }]))
+  const states = (broken, change = {}) => {
+    const all = { ...feeds(broken), ...change }
+    return Object.fromEntries(boardFrom({ ...all, events: all.sec.data, fetchedAt: new Date() }).sources.map((s) => [s.id, s.state]))
+  }
+  assert.ok(Object.values(states()).every((s) => s !== 'stale' && s !== 'failed'), JSON.stringify(states()))
+  for (const [feed, id] of [['data', 'inventory'], ['sec', 'security'], ['inc', 'incidents'], ['health', 'health'], ['sitelists', 'lists'], ['dnsHealth', 'lookups']]) assert.equal(states(feed)[id], 'stale', feed)
+  assert.equal(states(null, { data: { data: { ...good.data, _totals: { ...good.data._totals, stale: true } } } }).inventory, 'stale')
+  assert.equal(states(null, { data: { data: null, error: new Error('first read failed') } }).inventory, 'failed')
 })
 
-test('the Overview pill dates a failure only when the inventory itself failed', () => {
+test('Overview calls the inventory old only when the inventory itself failed', () => {
   const fresh = { data: {}, error: null, loading: false }
   const failed = { data: {}, error: new Error('refresh failed'), loading: false }
   const pattern = /const inventoryStale = ([^\n]+)/
   assert.equal(pageExpression('overview/board', pattern, { older: false, data: failed }), true)
   assert.equal(pageExpression('overview/board', pattern, { older: true, data: fresh }), true)
-  // The inventory recovered while another feed stays down: still stale, but no time to show.
   assert.equal(pageExpression('overview/board', pattern, { older: false, data: fresh }), false)
   assert.equal(pageExpression('overview/board', pattern, { older: false, data: { data: null, error: new Error('first read failed') } }), false)
 })

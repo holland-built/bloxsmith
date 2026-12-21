@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useSyncExternalStore } from 'react'
 import { noteAccount, noteTenant, reloadFeed } from './api.js'
 import { authFetch } from './authFetch.js'
+import { useGroups } from './groups.js'
 import { getRef, setRef, setRefTenant, subscribeRef, validRef } from './changeRef.js'
 
 // What this browser tab and the others tell each other: the account a tab found,
@@ -142,21 +143,26 @@ export const useWriteTarget = () => useSyncExternalStore(watch, () => now, () =>
 //
 //   blocked   every change button uses this. On only when the last read said yes.
 //   off       why, as the start of a sentence, or ''. True whenever blocked is.
+//   partOff   the part this change belongs to is ticked off, so not even a preview is offered.
 //   readOnly  only for the words "is read-only": the server said so.
 //   read      'checking', 'known' or 'failed'. "Cannot tell" is failed too.
-export function useReadOnly() {
+//
+// `part` is whose change it is: a Dashboard page's own buttons are Automation's,
+// so with Automation ticked off they say so and the server refuses them too.
+export function useReadOnly(part = 'automation') {
   const t = useWriteTarget()
+  const partOff = !useGroups()[part]
   return useMemo(() => {
     const data = t.data ?? t.was
     const known = !!data?.known
     const readOnly = known && data.writable === false
     const writable = known && !!data.writable
     const checking = !data && !t.error
-    const off = writable ? '' : readOnly ? 'This account is look only'
+    const off = partOff ? `${part === 'demos' ? 'Demos' : 'Automation'} is switched off` : writable ? '' : readOnly ? 'This account is look only'
       : checking ? 'Checking whether this account allows changes' : 'Could not check whether this account allows changes'
-    return { blocked: !writable, off, readOnly, writable, data, id: data?.tenant, name: data?.label || data?.tenant || 'This account',
+    return { blocked: partOff || !writable, off, partOff, readOnly, writable: writable && !partOff, data, id: data?.tenant, name: data?.label || data?.tenant || 'This account',
       read: known ? 'known' : checking ? 'checking' : 'failed', reload }
-  }, [t])
+  }, [t, partOff, part])
 }
 
 // Whether the account asks for a change reference on every live change, and the

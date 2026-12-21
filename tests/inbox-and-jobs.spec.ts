@@ -4,9 +4,10 @@ import { installBaselineWorld } from './page-fixtures';
 
 // The flow redesign of 2026-10-29, corrected on 2026-10-30, and Overview made a
 // service board on 2026-11-09: the app opens on the board, every open issue on
-// its service's row with the charts below, the everyday jobs sit in a rail (a bottom bar on a phone), and one box
-// takes both lookups and questions. Measured before: 2 clicks and 1,814 rows to
-// see what was wrong; the main button opened the admin subnet builder.
+// its service's row, and one box takes both lookups and questions. Measured
+// before: 2 clicks and 1,814 rows to see what was wrong; the main button opened
+// the admin subnet builder. Since the calm look (2026-12) the board sits under
+// the page's one table, in "Charts, licenses and saved panels".
 
 const json = (body: unknown) => ({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
 
@@ -20,7 +21,15 @@ async function feeds(page: Page, { incidents, hosts, sec, signals, crit = 3 }: {
   );
 }
 
-test('with no page named, the app opens on Overview: the service board, with the charts below it', async ({ page }) => {
+/** The search in the bar: opens it, types, and gives back its box. */
+async function searchFor(page: Page, q: string) {
+  await page.locator('header').getByRole('button', { name: 'Search', exact: true }).click();
+  const box = page.getByRole('dialog', { name: 'Command palette' }).locator('input');
+  await box.fill(q);
+  return box;
+}
+
+test('with no page named, the app opens on Overview: the service board, with the charts beside it', async ({ page }) => {
   await feeds(page, {
     incidents: [
       { key: 'dns-ttl-anomaly', category: 'dns-ttl-anomaly', count: 64, severity: 'warn' },
@@ -32,7 +41,7 @@ test('with no page named, the app opens on Overview: the service board, with the
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(/^Overview/);
   const board = page.locator('[data-board]');
   await expect(board).toBeVisible();
-  // The graphs are on the first screen, not behind a click.
+  // The graphs are on the page, not behind a click.
   await expect(page.locator('[data-panel-id]').first()).toBeVisible();
   // Each issue sits open on its own service's row; nothing is folded.
   await expect(page.locator('[data-inbox-row]')).toHaveCount(3);
@@ -41,15 +50,14 @@ test('with no page named, the app opens on Overview: the service board, with the
   const dns = board.locator('[data-board-row="DNS"] [data-inbox-row="dns-ttl-anomaly"]');
   await expect(hosts).toContainText('Critical');
   await expect(hosts).toContainText('1 of 2 hosts is not online');
-  await expect(hosts.getByRole('link', { name: 'Ask the AI: Which hosts are not online?' })).toHaveAttribute('href', '#ai?q=Which%20hosts%20are%20not%20online%3F');
+  await expect(hosts.getByRole('link', { name: 'Ask AI: Which hosts are not online?' })).toHaveAttribute('href', '#ai?q=Which%20hosts%20are%20not%20online%3F');
   await expect(ipam).toContainText('Critical');
   await expect(ipam).toContainText('1,746 networks are 70% full or more');
   await expect(ipam).toContainText('3 are 90% full or more');
   await expect(dns).toContainText('Warning');
   await expect(dns).toContainText('64 zones have DNS timing problems');
   await expect(board).not.toContainText('×');
-  // The sentence is the link; there is no column of buttons.
-  await expect(ipam.getByRole('link', { name: '1,746 networks are 70% full or more' })).toHaveAttribute('href', '#network?minUtil=70&links=1');
+  await expect(ipam.getByRole('link', { name: 'Open: 1,746 networks are 70% full or more' })).toHaveAttribute('href', '#network?minUtil=70&links=1');
   await expect(board.locator('a.bg-accent')).toHaveCount(0);
 });
 
@@ -77,7 +85,7 @@ test('an incident made of one finding says the finding itself, not "1 ×"', asyn
   await expect(full).not.toContainText('0 are 90% full');
 });
 
-test('unsigned public zones are a grey Note below warnings, "Ask AI" shows on hover, and the board folds to one line', async ({ page }) => {
+test('unsigned public zones are a grey Note below warnings, and each issue has "Ask AI"', async ({ page }) => {
   await feeds(page, {
     incidents: [
       { key: 'dnssec-unsigned', category: 'dnssec-unsigned', count: 1, severity: 'info', message: '1 dnssec unsigned' },
@@ -93,31 +101,16 @@ test('unsigned public zones are a grey Note below warnings, "Ask AI" shows on ho
   await expect(dns.nth(0)).toContainText('Warning');
   await expect(dns.nth(1)).toContainText('Note: 3 of 4 DNS zones with public names not signed (DNSSEC)');
 
-  // The list above the board grows as its readings answer, so let the last one land first.
-  await expect(page.locator('[data-failed-source="lookups"]')).toBeVisible({ timeout: 20_000 });
-  await page.waitForLoadState('networkidle');
+  // In the page's own table the note is under "Good to know", never "Needs a look".
+  const table = page.getByRole('table', { name: 'What was found' });
+  const rows = await table.locator('tbody tr').evaluateAll((all) => all.map((tr) => tr.getAttribute('data-problem') ?? tr.textContent ?? ''));
+  const at = (what: string) => rows.findIndex((r) => r.startsWith(what));
+  expect(at('dns-ttl-anomaly')).toBeGreaterThan(at('Needs a look'));
+  expect(at('Good to know')).toBeGreaterThan(at('dns-ttl-anomaly'));
+  expect(at('dnssec-unsigned')).toBeGreaterThan(at('Good to know'));
 
-  // "Ask AI" is not printed on every line: hidden until the line is hovered.
-  const ask = dns.nth(1).getByRole('link', { name: /^Ask the AI:/ });
-  await expect(ask).toHaveCSS('opacity', '0');
-  await dns.nth(1).hover();
-  await expect(ask).toHaveCSS('opacity', '1');
-  // Keyboard: focusing the issue's own link shows its "Ask AI" too.
-  await page.mouse.move(0, 0);
-  await dns.nth(0).getByRole('link').first().focus();
-  await expect(dns.nth(0).getByRole('link', { name: /^Ask the AI:/ })).toHaveCSS('opacity', '1');
-
-  // The board folds to a one-line count, and stays folded after a reload.
-  const toggle = page.getByRole('button', { name: 'Service details', exact: true });
-  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
-  await toggle.click();
-  await expect(page.locator('[data-board]')).toBeHidden();
-  // IPAM needs action for the 3 subnets 90% full in the fake inventory.
-  await expect(page.locator('[data-board-summary]')).toHaveText('DNS 1 warning, 1 note · IPAM 1 critical · some items not checked');
-  await page.reload();
-  await expect(page.locator('[data-board-summary]')).toHaveText('DNS 1 warning, 1 note · IPAM 1 critical · some items not checked', { timeout: 20_000 });
-  await toggle.click();
-  await expect(page.locator('[data-board]')).toBeVisible();
+  // Said on both, with no hover needed, so the keyboard finds it too.
+  for (const i of [0, 1]) await expect(dns.nth(i).getByRole('link', { name: /^Ask AI:/ })).toBeVisible();
 });
 
 test('a quiet day says "None open" on every service row', async ({ page }) => {
@@ -136,15 +129,13 @@ test('the box looks up an address, and a question waits in the chat until it is 
   let asked = 0;
   await page.route('**/api/query', (r) => { asked++; return r.fulfill(json({ answer: 'x' })); });
   await page.goto('/');
-  const box = page.locator('[data-onebox]');
-  await box.fill('10.80.0.5');
-  await expect(page.getByText('Enter: Look it up')).toBeVisible();
+  const box = await searchFor(page, '10.80.0.5');
+  await expect(page.getByRole('dialog', { name: 'Command palette' }).getByRole('option').first()).toContainText('Look it up');
   await box.press('Enter');
   await expect(page).toHaveURL(/#dossier\?q=10\.80\.0\.5$/);
 
   await page.goto('/#overview');
-  await page.locator('[data-onebox]').fill('Which hosts are offline?');
-  await page.locator('[data-onebox]').press('Enter');
+  await (await searchFor(page, 'Which hosts are offline?')).press('Enter');
   // The question is in the box and nothing is sent until Enter. The q leaves
   // the address, so a reload doesn't put it back or ask it again.
   const chat = page.getByRole('textbox', { name: 'Ask a question or describe a job' });
@@ -159,37 +150,6 @@ test('the box looks up an address, and a question waits in the chat until it is 
   await page.reload();
   await page.waitForTimeout(500);
   expect(asked).toBe(1);
-});
-
-test('the side menu lists jobs once and marks a bookmarked address job', async ({ page }) => {
-  await feeds(page, {});
-  await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto('/#selfservice');
-  const rail = page.locator('[data-job-rail]');
-  await expect(rail.getByRole('button', { name: 'Make a change pages' })).toHaveAttribute('aria-expanded', 'true');
-  await expect(rail.getByRole('group', { name: 'Make a change', exact: true }).getByRole('link')).toHaveText([
-    'Reserve an IP', 'Create a network', 'Create or edit an item', 'Block or allow websites',
-  ]);
-  await expect(rail.getByRole('link', { name: 'Make a change', exact: true })).toHaveAttribute('href', '#automate');
-  await expect(rail.getByRole('link', { name: 'Reserve an IP', exact: true })).toHaveAttribute('aria-current', 'page');
-  await expect(rail.locator(':scope > a')).toHaveCount(0);
-  await expect(page.locator('main h1')).toHaveText('Reserve an IP');
-});
-
-test('on a phone All pages holds the six groups without a duplicate bottom bar', async ({ page }) => {
-  await installBaselineWorld(page);
-  await feeds(page, {});
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto('/');
-  await expect(page.locator('[data-job-bar]')).toHaveCount(0);
-  await expect(page.locator('[data-job-rail]')).toBeHidden();
-  await page.getByRole('button', { name: 'All pages', exact: true }).click();
-  const menu = page.getByRole('menu', { name: 'All pages' });
-  await expect(menu.getByRole('group')).toHaveCount(6);
-  await expect(menu.getByRole('menuitem')).toHaveCount(31);
-  await expect(menu.getByRole('menuitem', { name: 'Regional sites', exact: true })).toBeVisible();
-  await expect(menu.getByRole('menuitem', { name: 'Check risky names', exact: true })).toHaveCount(1);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 });
 
 test('See full subnets lands on the network table, not the charts above it', async ({ page }) => {
@@ -216,7 +176,7 @@ test('while security events are still loading, the Security row does not say "No
   await expect(sec).toContainText('No open issues');
 });
 
-test('a second question from the header box while on the AI page waits in the box too', async ({ page }) => {
+test('a second question from the search while on the AI page waits in the box too', async ({ page }) => {
   await feeds(page, {});
   const asked: string[] = [];
   await page.route('**/api/query', (r) => { asked.push(r.request().postDataJSON().question); return r.fulfill(json({ answer: 'x' })); });
@@ -226,9 +186,7 @@ test('a second question from the header box while on the AI page waits in the bo
   await expect(chat).toHaveValue('Which hosts are offline?');
   await chat.press('Enter');
   await expect.poll(() => asked).toEqual(['Which hosts are offline?']);
-  const box = page.locator('header [data-onebox]');
-  await box.fill('why are my subnets full?');
-  await box.press('Enter');
+  await (await searchFor(page, 'why are my subnets full?')).press('Enter');
   await expect(chat).toHaveValue('why are my subnets full?');
   await page.waitForTimeout(300);
   expect(asked).toEqual(['Which hosts are offline?']);

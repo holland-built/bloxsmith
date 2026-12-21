@@ -29,7 +29,7 @@ function Left({ left }) {
   return <>
     {cleaned && <p>Everything it had made was taken out again.</p>}
     {(still.length > 0 || notes.length > 0) && <Items title="May be left behind" items={still}>{notes.map((n) => <p key={n}>{n}</p>)}</Items>}
-    {inUndo && <p><a className={LINK} href="#made">Check it under Undo a job</a></p>}
+    {inUndo && <p><a className={LINK} href="#made">Check it under Made in Bloxsmith</a></p>}
     {byHand && <p><a className={LINK} href={EDIT}>Check it under Create or edit an item</a></p>}
   </>
 }
@@ -67,7 +67,7 @@ export function Result({ site, a, spaceName, block, template, flow }) {
     {/* Before what was made, which can be a long list, so undo is on screen without a scroll. */}
     <div className="ip-nexts"><div className="ip-next"><h3>What to do next</h3>
       <p>{site ? 'See its networks and reserve addresses for the office’s devices.' : 'Reserve addresses in it for your devices.'}</p>
-      <a className={LINK} href="#network">Open Networks and DHCP</a></div>
+      <a className={LINK} href="#network">Open Networks</a></div>
     <div className="ip-next"><h3>How to undo this job</h3>
       {unsaved ? <><p>History has no record of it. Remove it by hand under Create or edit an item.</p>
         <a className={LINK} href={EDIT}>Open Create or edit an item</a></>

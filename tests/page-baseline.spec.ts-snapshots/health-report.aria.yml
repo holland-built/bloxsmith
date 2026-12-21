@@ -1,10 +1,24 @@
-- main "Grid health report page":
+- main "Grid health page":
   - article:
-    - heading "Grid health report" [level=1]
-    - paragraph: Reads your Infoblox Portal. Changes nothing.
-    - button "Print report"
+    - heading "Grid health" [level=1]
+    - navigation "Reports pages":
+      - link "Setup check":
+        - /url: "#best-practices"
+      - link "Results":
+        - /url: "#value"
+      - link "Compare a site":
+        - /url: "#drift"
+      - link "Coverage gaps":
+        - /url: "#visibility"
+      - link "Risky names":
+        - /url: "#protected-names"
+      - link "Charts":
+        - /url: "#chart"
+      - link "Grid health":
+        - /url: "#health-report"
     - button "Download network map (.drawio)"
     - button "Read again"
+    - button "Print report"
     - term: What it reads
     - definition: Grids, members, services, licenses, address space and the checks on them
     - term: Account

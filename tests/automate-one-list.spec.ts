@@ -46,10 +46,9 @@ for (const [from, job, title] of OLD) {
       await expect(shownJob(page).getByRole('radio', { name: title, exact: true })).toBeChecked();
     } else if (job === 'edit') {
       await expectStep(wizard(page), 1, 'What kind of thing');
-      await expect(page.getByRole('navigation', { name: 'Jobs' })).toBeHidden();
     } else {
       await expect(shownJob(page).getByRole('heading', { level: 2, name: title, exact: true })).toBeVisible();
-      await expect(page.getByRole('navigation', { name: 'Jobs' }).getByRole('link', { name: title, exact: true })).toHaveAttribute('aria-current', 'page');
+      await expect(page.locator('main h1')).toHaveText(title);
     }
   });
 }
@@ -82,14 +81,17 @@ test('an old link followed while the app is open opens its job too', async ({ pa
   await expect(page).toHaveURL(/#overview$/);
 });
 
-test('the page menu names each full form once and links to it', async ({ page }) => {
+test('the New menu names each job once and links to it', async ({ page }) => {
   await fakeLists(page);
-  await page.goto('/#automate');
-  await expect(shownJob(page)).toHaveAttribute('data-automate-job', 'ip');
-  for (const [name, href] of [['Reserve an IP', '#automate?job=ip'], ['Create a network', '#automate?job=network&more=1'], ['Create or edit an item', '#automate?job=edit']]) {
-    await expect(page.getByRole('link', { name, exact: true })).toHaveCount(1);
-    await expect(page.getByRole('link', { name, exact: true })).toHaveAttribute('href', href);
-  }
+  await page.goto('/#made');
+  await page.getByRole('button', { name: 'New', exact: true }).click();
+  const items = page.getByRole('menu', { name: 'New' }).getByRole('menuitem');
+  expect(await items.evaluateAll((els) => els.map((el) => [el.textContent, el.getAttribute('href')]))).toEqual([
+    ['IP address', '#automate?job=ip'], ['DNS record', '#automate?job=dns&step=2'], ['Network', '#automate?job=network'],
+    ['Site', '#automate?job=branch'], ['Blocked website', '#lists'], ['Describe it to AI', '#automate?job=describe'],
+    ['Return an IP', '#automate?job=giveback'], ['Edit a DNS record', '#automate?job=records'],
+    ['Create or edit any item', '#automate?job=edit'], ['Delete any item', '#made?other=1'],
+  ]);
   for (const name of ['Provision', 'Editor']) {
     await expect(page.getByRole('link', { name, exact: true })).toHaveCount(0);
     await expect(page.getByRole('button', { name, exact: true })).toHaveCount(0);
@@ -114,13 +116,12 @@ test('five plain choices share one steps bar and a pick moves to Where', async (
   await expect(wizard(page).getByRole('heading', { name: 'Where', exact: true })).toBeFocused();
 });
 
-test('on a phone the choices and steps stay in one column without sideways scroll', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
+test('at 1024 wide the choices and steps stay in one column without sideways scroll', async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 900 });
   await fakeLists(page);
   await page.goto('/#automate?job=dns');
   const box = wizard(page);
   await expectStep(box, 1, 'What do you want to do');
-  await expect(page.getByRole('navigation', { name: 'Jobs' })).toHaveCount(0);
   await nextStep(box, 2, 'Where');
   await box.getByRole('button', { name: 'Back', exact: true }).click();
   await expectStep(box, 1, 'What do you want to do');
@@ -206,15 +207,16 @@ test('a DNS record with its own TTL previews the same from the list and from an 
   expect(fromLink[0]).toEqual(fromList[0]);
 });
 
-// ---- the header box looks up a device name ----
+// ---- the search looks up a device name ----
 
-test('printer-02 in the header box is looked up, never asked', async ({ page }) => {
+test('printer-02 in the search is looked up, never asked', async ({ page }) => {
   let asked = 0;
   await page.route('**/api/query', (r) => { asked += 1; return r.fulfill(json({ answer: 'x' })); });
   await page.goto('/#overview');
-  const box = page.locator('[data-onebox]');
+  await page.getByRole('button', { name: 'Search', exact: true }).click();
+  const box = page.getByRole('combobox', { name: 'Search tabs, IP or hostname' });
   await box.fill('printer-02');
-  await expect(page.getByText('Enter: Look it up')).toBeVisible();
+  await expect(page.getByRole('listbox', { name: 'Results' }).getByRole('option')).toHaveText([/^Search everything for printer-02/]);
   await box.press('Enter');
   await expect(page).toHaveURL(/#dossier\?q=printer-02$/);
   expect(asked).toBe(0);

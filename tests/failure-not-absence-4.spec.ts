@@ -83,7 +83,7 @@ test.describe('Overview → service board (/api/data empty)', () => {
     await page.goto('/#overview');
     const row = (name: string) => page.locator(`[data-board] [data-board-row="${name}"]`);
     const key = (name: string) => page.getByRole('region', { name: 'Key numbers' }).locator(`[data-key="${name}"]`);
-    const leases = page.getByRole('region', { name: 'Also today' }).locator('.br-fact', { hasText: 'DHCP leases' });
+    const leases = page.getByRole('region', { name: 'Also today' }).locator('.ov-fact', { hasText: 'DHCP leases' });
     await expect(leases).toContainText('0 active', { timeout: 20_000 });
     await expect(key('subnets')).toContainText(/0\s*of 0/);
     await expect(key('hosts')).toContainText(/0\s*of 0/);
@@ -207,7 +207,7 @@ test.describe('Daily → Hosts Needing Attention / capacity / zones (/api/data d
 });
 
 test.describe('Daily → loading, stale rows, and the Hosts drill-down', () => {
-  test('a first read still in flight shows no count and "Checking…", never a 0 or "Healthy"', async ({ page }) => {
+  test('a first read still in flight shows no count and "Not read yet", never a 0 or "Healthy"', async ({ page }) => {
     // Never answered: both feeds stay on their first read for the whole test.
     await page.route('**/api/data*', () => {});
     await page.route('**/api/hub/security*', () => {});
@@ -215,7 +215,7 @@ test.describe('Daily → loading, stale rows, and the Hosts drill-down', () => {
 
     await expect(card(page, 'Security, last hour').getByText(/events/)).toHaveCount(0);
     await expect(card(page, 'Hosts needing attention').getByText(/listed$/)).toHaveCount(0);
-    await expect(page.locator('[data-updated]')).toContainText('Checking…');
+    await expect(page.locator('[data-last-read]')).toHaveText('Not read yet');
     await expect(page.getByText('0 events', { exact: true })).toHaveCount(0);
     await expect(page.getByText('0 listed', { exact: true })).toHaveCount(0);
     await expect(page.locator('[data-daily-tile]')).toHaveCount(0);
@@ -300,10 +300,10 @@ test.describe('Incidents → severity tiles + categories (/api/incidents down)',
 
     const cats = card(page, 'Categories');
     await expect(cats.getByText("Couldn't load Categories")).toBeVisible();
-    await expect(cats.getByText('no active categories')).toHaveCount(0);
+    await expect(cats.getByText('No open incidents')).toHaveCount(0);
   });
 
-  test('a genuinely clean read still shows real zeros and "no active categories"', async ({ page }) => {
+  test('a genuinely clean read still shows real zeros and "No open incidents"', async ({ page }) => {
     await page.route('**/api/incidents*', (route) => fulfillJson(route, CLEAN));
     await page.goto('/#incidents');
 
@@ -314,7 +314,7 @@ test.describe('Incidents → severity tiles + categories (/api/incidents down)',
     await expect(page.getByText("Couldn't load Severity counts")).toHaveCount(0);
 
     const cats = card(page, 'Categories');
-    await expect(cats.getByText('no active categories')).toBeVisible();
+    await expect(cats.getByText('No open incidents')).toBeVisible();
     await expect(cats.getByText("Couldn't load Categories")).toHaveCount(0);
   });
 });

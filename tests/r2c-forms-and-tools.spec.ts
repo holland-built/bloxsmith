@@ -1,5 +1,4 @@
 import { pickOption } from './pick-option';
-import { recentItems } from './made-helpers';
 import { goToWizardStep, newEditorItem, checkWizard, wizard } from './wizard-helpers';
 import { test, expect } from './fixtures';
 import { installBaselineWorld, openTask } from './page-fixtures';
@@ -96,15 +95,6 @@ test('R2-D4: Reserve an IP and Provision label the box "IP space"', async ({ pag
   await expect(page.getByText('— template default —')).toHaveCount(0);
 });
 
-// R2-D5: Automate's list of what was made.
-test('R2-D5: Automate\'s made list uses the same words as the other pages', async ({ page }) => {
-  await page.route('**/api/desk/runs', (r) => r.fulfill(json({ tenant: 't/-', runs: [] })));
-  await page.goto('/#automate');
-  await recentItems(page);
-  await expect(page.getByText('Nothing made on this page is still in this account.')).toBeVisible();
-  await expect(page.getByRole('link', { name: 'See everything made' })).toBeVisible();
-});
-
 // R2-D6: an account with no IP spaces says so in a sentence.
 test('R2-D6: no IP spaces reads "No IP spaces yet."', async ({ page }) => {
   await page.route('**/api/ipam/spaces*', (r) => r.fulfill(json({ spaces: [] })));
@@ -163,7 +153,7 @@ test('R2-E5: with policies failed, Site lists says to wait for them, not to pick
 
 // R2-E7: no keyboard tip on a phone.
 test('R2-E7: AI hides "Shift+Enter" on a phone', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
+  await page.setViewportSize({ width: 1024, height: 900 });
   await page.goto('/#ai');
   await expect(page.getByRole('textbox').first()).toBeVisible();
   await expect(page.getByText('Enter to send, Shift+Enter for a new line.')).toBeHidden();

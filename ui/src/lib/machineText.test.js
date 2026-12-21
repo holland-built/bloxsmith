@@ -67,7 +67,6 @@ const PROSE = [
   ['components/GetStarted.jsx', 'vat-name', 'a name the operator gives a tenant'],
   ['components/TenantManager.jsx', 'tm-add-label', 'a name the operator gives a tenant'],
   ['tabs/ChartBuilder.jsx', 'chart-save-title', 'a name the operator gives a saved or replacing chart'],
-  ['components/OneBox.jsx', 'data-onebox', 'a lookup or a question to the assistant, in sentences'],
   ['tabs/Lab.jsx', 'lab-customer', 'a customer\'s name, as people write it'],
   ['components/PlanBox.jsx', 'id="automate-describe"', 'a request to Plan it, in a sentence'],
 ]

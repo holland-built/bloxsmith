@@ -13,7 +13,7 @@ import { readTime } from '../lib/staleRead.js'
 import { mergeVia } from '../lib/via.js'
 import './HostTriage.css'
 
-// The first panel on Servers and services: every host, the ones with trouble
+// The first panel on Servers: every host, the ones with trouble
 // first and why, beside the details of the one that is open. It sends nothing:
 // the page gives it the reads it already makes, and Settings reads one host's
 // settings when pressed. Nothing here changes a host.

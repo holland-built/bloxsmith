@@ -1,6 +1,6 @@
 import { pickOption } from './pick-option';
 import { goToWizardStep, newEditorItem, wizard } from './wizard-helpers';
-import { test, expect } from './fixtures';
+import { test, expect, openSettings } from './fixtures';
 import { installBaselineWorld } from './page-fixtures';
 
 // Every /api/ response is faked from tests/page-fixtures.ts.
@@ -67,7 +67,7 @@ test('Unlock: an empty passphrase says so under the box', async ({ page }) => {
 
 test('Settings: a greyed-out Add says a key is needed', async ({ page }) => {
   await page.goto('/#overview');
-  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await openSettings(page);
   const sheet = page.getByRole('dialog', { name: 'Settings' });
   await sheet.getByRole('button', { name: '+ Add connection' }).click();
   const add = sheet.getByRole('button', { name: 'Add', exact: true });
@@ -86,7 +86,7 @@ test('Settings: a greyed-out Add says a key is needed', async ({ page }) => {
 const HINTS: [string, string, number[]][] = [
   ['#automate?job=describe', 'Describe the job', [320, 390]],
   ['#network', 'Search address, hostname, MAC', [320, 390]],
-  ['#assets', 'Search devices by name, IP address or hardware (MAC) address', [390]],
+  ['#assets', 'Search devices by name, IP address or hardware (MAC) address', [1024]],
 ];
 for (const [hash, label, widths] of HINTS) {
   for (const width of widths) {

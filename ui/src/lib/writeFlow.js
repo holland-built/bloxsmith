@@ -4,6 +4,7 @@ import { failureText } from './api.js'
 import { isUnclear, WRITE_UNKNOWN, writeFailureText } from './writeFailure.js'
 import { DOUBT, useSentMark } from './sentMark.js'
 import { useHold } from './useHold.js'
+import { useOnPartOff } from './groups.js'
 
 // Shared Preview -> Apply driver for both cards. Preview posts with dry:true so
 // the server does the validating; apply re-posts the same body with dry:false
@@ -48,6 +49,8 @@ export function useWriteFlow(url, job = '', draftAccount = '') {
     setFailed(null)
     setVia(null)
   }
+
+  useOnPartOff('automation', () => { if (status === 'previewed' || (status === 'busy' && !live)) reset() })
 
   function markStale() {
     if (status === 'previewed') setStale(true)

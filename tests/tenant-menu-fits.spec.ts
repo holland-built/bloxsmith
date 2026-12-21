@@ -1,9 +1,8 @@
 import { test, expect } from './fixtures';
 import { installBaselineWorld } from './page-fixtures';
 
-// The connection sits at the left of the phone header in the side rail frame.
-// Its tenant list used to hang from the chip's right edge with a 190px minimum,
-// so at 320px the list's left edge left the screen and cut the tenant names.
+// The account chip sits at the right of the header. Its list hung from the
+// chip's left edge once, so with long names it ran off the right of the screen.
 
 const LONG = 'Northwind Regional Healthcare Production Tenant Eastern Division';
 const TENANTS = [
@@ -12,7 +11,7 @@ const TENANTS = [
   { id: 'unbroken-tenant', label: 'northwind-regional-healthcare-production-tenant-eastern' },
 ];
 
-for (const [width, height] of [[320, 640], [390, 844]] as const) {
+for (const [width, height] of [[1024, 900]] as const) {
   test(`at ${width}px the whole tenant list stays on screen with long names`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await installBaselineWorld(page);

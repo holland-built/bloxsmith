@@ -69,7 +69,7 @@ const (
 	roamingMeasure = roamingCube + ".payload_protection_count"
 )
 
-// CSPValuePlatform is the Value page's "Platform performance — 30 days"
+// CSPValuePlatform is the Value page's "Platform performance, last 30 days"
 // feed: how much work the DNS and DHCP platform did, and how well.
 //
 // Each number stands alone. A read that failed, or came back 200 with no

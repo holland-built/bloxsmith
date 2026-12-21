@@ -1,4 +1,4 @@
-import { test, expect } from './fixtures';
+import { test, expect, openSettings } from './fixtures';
 import { installBaselineWorld } from './page-fixtures';
 import { expectStep, nextStep, wizard } from './wizard-helpers';
 import type { Page } from '@playwright/test';
@@ -26,7 +26,7 @@ async function openAI(page: Page, inContainer = false) {
 
 test('Get started has five steps; a tested key and optional AI lead to Overview', async ({ page }) => {
   await installBaselineWorld(page);
-  await page.setViewportSize({ width: 390, height: 844 });
+  await page.setViewportSize({ width: 1024, height: 900 });
   let exists = false;
   let ready = false;
   const writes: { path: string; body: unknown }[] = [];
@@ -65,7 +65,7 @@ test('Get started has five steps; a tested key and optional AI lead to Overview'
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
     const bounds = (await box.boundingBox())!;
     expect(bounds.x).toBeGreaterThanOrEqual(0);
-    expect(bounds.x + bounds.width).toBeLessThanOrEqual(390);
+    expect(bounds.x + bounds.width).toBeLessThanOrEqual(1024);
   };
   await expectStep(box, 1, 'Choose a passphrase');
   await fits();
@@ -165,7 +165,7 @@ for (const setupStep of [3, 4, 5]) {
     await page.goto(`/#overview?step=${setupStep}`);
     await expect(page.locator('main h1')).toHaveText('Overview');
     await expect(wizard(page)).toHaveCount(0);
-    await page.getByRole('button', { name: 'Settings', exact: true }).click();
+    await openSettings(page);
     await page.getByRole('dialog', { name: 'Settings', exact: true }).getByRole('button', { name: 'Connections', exact: true }).click();
     await page.getByRole('button', { name: 'Setup checklist', exact: true }).click();
     const checklist = page.getByRole('dialog', { name: 'Finish setting up' });

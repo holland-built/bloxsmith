@@ -1,7 +1,6 @@
 import Button from '../components/ax/Button.jsx'
 import '../components/ax/choices.css'
 import TextInput from '../components/ax/TextInput.jsx'
-import AboutPage from '../components/AboutPage.jsx'
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { PageTitle } from '../components/kit.jsx'
 import { COLORS, FIELD_CLS, FOCUS_RING } from '../components/ui.jsx'
@@ -11,6 +10,7 @@ import { MACHINE_TEXT } from '../lib/machineText.js'
 import Select from '../components/ax/Select.jsx'
 import { useReadOnly } from '../lib/writeTarget.js'
 import { changeStop } from '../lib/realAccount.js'
+import '../components/automation.css'
 import { labDoing, labGoing, labRemoval } from '../lib/labResult.js'
 
 const RealAccount = lazy(() => import('../components/RealAccount.jsx'))
@@ -93,13 +93,13 @@ function Removed({ build, label }) {
 
 function Step({ title, help, children }) {
   return (
-    <section className="grid md:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] bg-card border border-card-border rounded-surface overflow-hidden">
-      <div className="p-5 min-w-0">
-        <h2 className="text-figure font-semibold mb-3">{title}</h2>
+    <section className="grid grid-cols-[minmax(0,3fr)_minmax(0,2fr)] gap-8 border-t border-border pt-4">
+      <div className="min-w-0">
+        <h2 className="font-semibold mb-3" style={{ fontSize: 'var(--text-title)' }}>{title}</h2>
         {children}
       </div>
-      <div className="p-5 min-w-0 bg-fill-quiet">
-        <ul className="list-disc pl-5 flex flex-col gap-2 text-copy">{help}</ul>
+      <div className="min-w-0 pt-1">
+        <ul className="list-disc pl-5 flex flex-col gap-2 text-copy text-muted">{help}</ul>
       </div>
     </section>
   )
@@ -120,7 +120,7 @@ export default function Lab() {
   const [seen, setSeen] = useState(null)
   const [removal, setRemoval] = useState(null)
   const filled = useRef(false)
-  const tenant = useReadOnly()
+  const tenant = useReadOnly('demos')
   const turn = useRef(0) // only the newest read of the list counts
   const opened = useRef('') // the lab on screen, for an answer that comes late
 
@@ -262,8 +262,8 @@ export default function Lab() {
 
   return (
       <div className="w-full px-6 py-5">
-        <PageTitle className="mb-3">Build a lab</PageTitle>
-        <AboutPage page="Build a lab" />
+        <PageTitle className="mb-4">Lab</PageTitle>
+        <div className="job-page">
         {state?.why && <Problem text={state.why} />}
         <Problem text={state?.error || state?.spacesError} />
         <Suspense><RealAccount tenant={tenant} note="This page creates and deletes real items in Infoblox and in your cloud account." /></Suspense>
@@ -274,7 +274,7 @@ export default function Lab() {
           {STEPS.map((label, i) => (
             <button key={label} type="button" aria-current={step === i ? 'step' : undefined} disabled={!reachable[i] || !!busy}
               onClick={() => setStep(i)}
-              className={`px-4 py-2 text-copy border rounded-control ${step === i ? 'border-accent font-bold bg-pick-bg' : 'border-card-border bg-card'} ${FOCUS_RING} disabled:text-dim`}>{label}</button>
+              className={`px-3 py-1.5 text-copy rounded-control ${step === i ? 'font-semibold bg-pick-bg' : 'text-link'} ${FOCUS_RING} disabled:text-dim`}>{label}</button>
           ))}
         </nav>
 
@@ -404,7 +404,7 @@ export default function Lab() {
             <li>DNS names answering queries is not checked in this version.</li>
           </>}>
             <table className="w-full text-copy mb-3 text-left">
-              <thead className="max-md:hidden"><tr className="border-b border-card-border"><th className="py-2 pr-3">#</th><th className="py-2 pr-3">Item</th><th className="py-2">See it here</th></tr></thead>
+              <thead><tr className="border-b border-card-border"><th className="py-2 pr-3">#</th><th className="py-2 pr-3">Item</th><th className="py-2">See it here</th></tr></thead>
               <tbody>
                 {[
                   ...(p.newParent ? [[<>Parent block <code className="font-mono">{p.parent}</code> (new, stays after tear down)</>, <Out key="p" href={L.networks}>Portal: {p.spaceName} networks</Out>]] : []),
@@ -414,10 +414,10 @@ export default function Lab() {
                   [`${shown.label} network and subnet`, <Out key="s" href={L.subnets}>{shown.label} subnets</Out>],
                   [`${shown.label} DNS zone and records`, <Out key="r" href={L.route53}>{shown.dns}</Out>],
                 ].map(([item, where], i) => (
-                  <tr key={i} className="border-b border-card-border align-top max-md:block max-md:py-2">
-                    <td className="py-2 pr-3 max-md:hidden">{i + 1}</td>
-                    <td className="py-2 pr-3 max-md:block max-md:py-0.5">{item}</td>
-                    <td className="py-2 max-md:block max-md:py-0.5">{where}</td>
+                  <tr key={i} className="border-b border-card-border align-top">
+                    <td className="py-2 pr-3">{i + 1}</td>
+                    <td className="py-2 pr-3">{item}</td>
+                    <td className="py-2">{where}</td>
                   </tr>
                 ))}
               </tbody>
@@ -484,6 +484,7 @@ export default function Lab() {
             )}
           </Step>
         )}
+        </div>
       </div>
   )
 }

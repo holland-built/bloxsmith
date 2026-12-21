@@ -1,27 +1,21 @@
-/* Daily report in the dashboard look the owner picked on 2026-11-09 (the
-   dashboard-design skill, as on Overview): a short title with an "Updated"
-   pill, the three counts as tiles in one card divided by hairlines, and the
-   words behind each number in a tip. Built on the app's own tokens, so light
-   and dark follow data-theme like every other card. */
-
-.dy-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 16px }
-.dy-head h1 { margin: 0 }
+/* Morning review: what was found, then flat panels (.ov-flat in Overview.css). */
 
 .dy-muted { color: var(--color-muted) } .dy-small { font-size: var(--text-hint) }
 .dy-act { color: var(--color-link); font-size: var(--text-label); white-space: nowrap }
 .dy-act:hover { text-decoration: underline }
 
-/* Three tiles side by side, hairlines between; stacked when the card is narrow. */
+/* Three numbers side by side, hairlines between; stacked when the panel is narrow. */
 .dy-tiles-box { container-type: inline-size }
 .dy-tiles { display: grid; grid-template-columns: 1fr }
 .dy-tile { display: flex; flex-direction: column; gap: 6px; padding: 12px 14px; cursor: pointer; min-width: 0 }
-.dy-tile + .dy-tile { border-top: 1px solid var(--color-card-border) }
+.dy-tile:first-child, .dy-sec > div:nth-child(3n + 1) { padding-left: 0 }
+.dy-tile + .dy-tile { border-top: 1px solid var(--color-border) }
 @media (hover: hover) {
   .dy-tile:hover { background: var(--color-pick-bg); --color-crit: var(--color-crit-on-pick); --color-warn: var(--color-warn-on-pick) }
 }
 @container (min-width: 520px) {
   .dy-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)) }
-  .dy-tile + .dy-tile { border-top: 0; border-left: 1px solid var(--color-card-border) }
+  .dy-tile + .dy-tile { border-top: 0; border-left: 1px solid var(--color-border) }
 }
 .dy-tile-top { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-size: var(--text-label) }
 .dy-name { color: var(--color-txt); font-weight: 500 }
@@ -35,33 +29,28 @@
 /* Security Today: six small figures, three to a row, hairlines between. */
 .dy-sec { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 0 }
 .dy-sec > div { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; min-width: 0 }
-.dy-sec > div:nth-child(n+4) { border-top: 1px solid var(--color-card-border) }
-.dy-sec > div:not(:nth-child(3n+1)) { border-left: 1px solid var(--color-card-border) }
+.dy-sec > div:nth-child(n+4) { border-top: 1px solid var(--color-border) }
+.dy-sec > div:not(:nth-child(3n+1)) { border-left: 1px solid var(--color-border) }
 .dy-sec dt { color: var(--color-muted); font-size: var(--text-label) }
 .dy-sec dd { margin: 0; font-size: var(--text-figure); font-weight: 500; letter-spacing: -.02em; font-variant-numeric: tabular-nums }
 
-/* One tip system, the same as Overview's: hover, focus, or tap. */
+/* One tip system, the same as Overview's: hover, focus, or a click. */
 .dy-tipwrap { position: relative; cursor: help }
 .dy-tipwrap:focus-visible { outline: 2px solid var(--color-accent-mark); outline-offset: 2px; border-radius: var(--radius-mark) }
 
 /* The answer, above the panels: what was found, what was not read, what is new. */
-.dy-head-end { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px }
 .dy-share { display: flex; flex-wrap: wrap; align-items: center; gap: 8px }
-.dy-answer { display: flex; flex-direction: column; gap: 10px; margin-bottom: 16px; padding: 16px; background: var(--color-card); border: 1px solid var(--color-card-border); border-radius: var(--radius-surface) }
-.dy-answer h2 { margin: 0; font-size: var(--text-figure); font-weight: 600; text-wrap: balance }
+.dy-answer { display: flex; flex-direction: column; gap: 10px; margin: 14px 0 20px }
+.dy-answer h2 { margin: 0; font-size: var(--text-title); font-weight: 600; text-wrap: balance }
 .dy-answer h3 { margin: 4px 0 0; font-size: var(--text-copy); font-weight: 600 }
-.dy-answer p { margin: 0; font-size: var(--text-label); text-wrap: pretty }
+.dy-answer p { margin: 0; font-size: var(--text-body); text-wrap: pretty }
 .dy-found { margin: 0; padding: 0; list-style: none; font-size: var(--text-copy) }
 .dy-found a { display: inline-block; padding: 4px 0; color: var(--color-link); overflow-wrap: anywhere }
 .dy-found a:hover { text-decoration: underline }
 .dy-note { color: var(--color-warn) }
-.dy-new { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 12px 24px; margin: 10px 0 0; font-size: var(--text-label) }
+.dy-new { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 12px 24px; margin: 10px 0 0; font-size: var(--text-body) }
 .dy-new dt { color: var(--color-muted) }
 .dy-new dd { margin: 0; font-weight: 500; overflow-wrap: anywhere } .dy-new dd span { display: block; font-weight: 400 }
-@media (pointer: coarse) {
-  .dy-found a, .dy-answer .dy-act { display: inline-flex; align-items: center; min-height: 44px }
-  .dy-share button { min-height: 44px }
-}
 
 /* On paper: every line as plain text, and nothing of the app around it. */
 .dy-paper { display: none }

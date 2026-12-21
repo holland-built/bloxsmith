@@ -60,8 +60,8 @@ test.describe('a service the tenant does not own', () => {
     await page.goto('/#dns');
 
     // Both dns|ndns panels are gone — not empty, not "unavailable": absent.
-    await expect(page.getByText('DNS Query Rate — 24h')).toHaveCount(0);
-    await expect(page.getByText('DNS Answers — 24h')).toHaveCount(0);
+    await expect(page.getByText('DNS Query Rate, 24h')).toHaveCount(0);
+    await expect(page.getByText('DNS Answers, 24h')).toHaveCount(0);
     await expect(page.getByText('Failed lookups', { exact: true })).toHaveCount(0);
     await expect(page.getByText('DNS Services', { exact: true })).toHaveCount(0);
 
@@ -77,8 +77,8 @@ test.describe('a service the tenant does not own', () => {
 
     // The escape hatch mounts them, and they then render exactly as normal.
     await showAnyway(page).first().click();
-    await expect(page.getByText('DNS Query Rate — 24h')).toBeVisible();
-    await expect(page.getByText('DNS Answers — 24h')).toBeVisible();
+    await expect(page.getByText('DNS Query Rate, 24h')).toBeVisible();
+    await expect(page.getByText('DNS Answers, 24h')).toBeVisible();
     await expect(page.getByText('DNS Services', { exact: true })).toBeVisible();
     await expect(hiddenRow(page)).toHaveCount(0);
   });
@@ -125,18 +125,18 @@ test.describe('a service the tenant does not own', () => {
     await expect(hiddenRow(page)).toContainText('no DHCP service detected');
     await expect(page.getByRole('heading', { name: 'DHCP Leases', exact: true })).toHaveCount(0);
     await expect(page.getByText('Utilization Distribution')).toBeVisible();
-    await expect(page.getByText('IP spaces — most used')).toBeVisible();
+    await expect(page.getByText('IP spaces, most used')).toBeVisible();
   });
 
   test('"show anyway" is sticky for the session — navigating away and back keeps them shown', async ({ page }) => {
     await inventory(page, OWNS_NO_DNS);
     await page.goto('/#dns');
     await showAnyway(page).first().click();
-    await expect(page.getByText('DNS Query Rate — 24h')).toBeVisible();
+    await expect(page.getByText('DNS Query Rate, 24h')).toBeVisible();
 
     await page.goto('/#network');
     await page.goto('/#dns');
-    await expect(page.getByText('DNS Query Rate — 24h')).toBeVisible();
+    await expect(page.getByText('DNS Query Rate, 24h')).toBeVisible();
     await expect(hiddenRow(page)).toHaveCount(0);
   });
 });
@@ -146,7 +146,7 @@ test.describe('fail open — every non-authoritative answer hides nothing', () =
     await inventory(page, READ_FAILED);
 
     await page.goto('/#dns');
-    await expect(page.getByText('DNS Query Rate — 24h')).toBeVisible();
+    await expect(page.getByText('DNS Query Rate, 24h')).toBeVisible();
     await expect(page.getByText('DNS Services', { exact: true })).toBeVisible();
     await expect(hiddenRow(page)).toHaveCount(0);
 
@@ -164,7 +164,7 @@ test.describe('fail open — every non-authoritative answer hides nothing', () =
     // DNS panels. At the row limit their absence proves nothing.
     await inventory(page, TRUNCATED);
     await page.goto('/#dns');
-    await expect(page.getByText('DNS Query Rate — 24h')).toBeVisible();
+    await expect(page.getByText('DNS Query Rate, 24h')).toBeVisible();
     await expect(page.getByText('DNS Services', { exact: true })).toBeVisible();
     await expect(hiddenRow(page)).toHaveCount(0);
   });
@@ -172,7 +172,7 @@ test.describe('fail open — every non-authoritative answer hides nothing', () =
   test('service_types: null hides nothing', async ({ page }) => {
     await inventory(page, NULL_TYPES);
     await page.goto('/#dns');
-    await expect(page.getByText('DNS Query Rate — 24h')).toBeVisible();
+    await expect(page.getByText('DNS Query Rate, 24h')).toBeVisible();
     await expect(hiddenRow(page)).toHaveCount(0);
   });
 
@@ -184,7 +184,7 @@ test.describe('fail open — every non-authoritative answer hides nothing', () =
       return fulfillJson(route, OWNS_NO_DNS);
     });
     await page.goto('/#dns');
-    await expect(page.getByText('DNS Query Rate — 24h')).toBeVisible({ timeout: 3000 });
+    await expect(page.getByText('DNS Query Rate, 24h')).toBeVisible({ timeout: 3000 });
     await expect(hiddenRow(page)).toHaveCount(0);
     // And once it lands, the panels do hide — proving the wait above was the
     // in-flight state and not a broken route.
@@ -194,7 +194,7 @@ test.describe('fail open — every non-authoritative answer hides nothing', () =
   test('a 500 from the inventory route hides nothing', async ({ page }) => {
     await page.route('**/api/service-inventory', (route) => route.fulfill({ status: 500, body: 'boom' }));
     await page.goto('/#dns');
-    await expect(page.getByText('DNS Query Rate — 24h')).toBeVisible();
+    await expect(page.getByText('DNS Query Rate, 24h')).toBeVisible();
     await expect(hiddenRow(page)).toHaveCount(0);
   });
 });

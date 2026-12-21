@@ -1,4 +1,5 @@
 import { test, expect } from './fixtures';
+import { themeColour } from './theme-helpers';
 import { installBaselineWorld } from './page-fixtures';
 import { expectBoundedScroll } from './scroll-box-helpers';
 
@@ -195,17 +196,18 @@ for (const theme of ['light', 'dark']) test(`house print colours stay light from
   await expect(report.locator('h3').first()).toHaveCSS('border-bottom-color', 'rgb(134, 134, 139)');
   await expect(report.locator('tr + tr').first()).toHaveCSS('border-top-color', 'rgb(134, 134, 139)');
   await expect(report.locator('header')).toHaveCSS('border-bottom-color', 'rgb(134, 134, 139)');
-  await expect(report.locator('.vl-bar:not(.is-missing)').first()).toHaveCSS('background-color', 'rgb(22, 133, 80)');
+  await expect(report.locator('.vl-bar:not(.is-missing)').first()).toHaveCSS('background-color', 'rgb(16, 88, 62)');
   await expect(report.locator('.vl-bar.is-missing').first()).toHaveCSS('border-color', 'rgb(134, 134, 139)');
 });
 
 for (const theme of ['light', 'dark']) test(`Print button has house hover and pressed colours in ${theme}`, async ({ page }) => {
-  await page.evaluate(t => document.documentElement.dataset.theme = t, theme);
+  await page.evaluate(t => localStorage.setItem('theme', t), theme);
+  await page.reload();
   const button = page.locator('.vl-print');
   await button.hover();
-  await expect(button).toHaveCSS('background-color', 'rgb(5, 73, 44)');
+  await expect(button).toHaveCSS('background-color', await themeColour(page, '--color-accent-hover'));
   await page.mouse.down();
-  await expect(button).toHaveCSS('background-color', 'rgb(4, 58, 35)');
+  await expect(button).toHaveCSS('background-color', await themeColour(page, '--color-accent-pressed'));
   await page.mouse.move(0, 0);
   await page.mouse.up();
 });
@@ -219,10 +221,10 @@ for (const theme of ['light', 'dark']) test(`shared primary utilities have house
   }, theme);
   const button = page.locator('#primary-proof');
   await button.hover();
-  await expect(button).toHaveCSS('background-color', 'rgb(5, 73, 44)');
+  await expect(button).toHaveCSS('background-color', await themeColour(page, '--color-accent-hover'));
   await page.mouse.down();
-  await expect(button).toHaveCSS('background-color', 'rgb(4, 58, 35)');
+  await expect(button).toHaveCSS('background-color', await themeColour(page, '--color-accent-pressed'));
   await page.mouse.up();
   await button.evaluate(el => el.classList.add('hover:bg-fill-row-hover'));
-  await expect(button).toHaveCSS('background-color', theme === 'light' ? 'rgb(245, 248, 247)' : 'rgb(24, 35, 30)');
+  await expect(button).toHaveCSS('background-color', await themeColour(page, '--color-fill-row-hover'));
 });

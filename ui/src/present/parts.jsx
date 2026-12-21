@@ -4,49 +4,51 @@ import { freeAddresses, number, usedPercent } from '../lib/samples.js'
 
 // Display pieces only: no data reading and nothing that sends anything. The
 // app's own kit.jsx and ui.jsx cannot be used here, because they bring the live
-// request code with them.
+// request code with them. Their class names can, so what is drawn here looks the same.
 
 const PATHS = {
   sun: 'M16 12a4 4 0 1 1-8 0 4 4 0 1 1 8 0M12 2v2M2 12h2M12 20v2M20 12h2M5 5l1 1M18 18l1 1M5 19l1-1M18 6l1-1',
   moon: 'M21 14a9 9 0 1 1-11-11A9 9 0 0 0 21 14Z',
-  logo: 'M12 2 22 7 12 12 2 7Z M2 12l10 5 10-5 M2 17l10 5 10-5',
-  overview: 'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z',
-  investigate: 'M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0M15 15l6 6',
-  change: 'M5 12h14M12 5v14',
-  demos: 'M3 4h18v13H3zM12 17v4M8 21h8M10 8l5 3-5 3z',
   next: 'M9 6l6 6-6 6',
   back: 'M15 6l-6 6 6 6',
-  network: 'M9 3h6v5H9zM12 8v4M5 16v-4h14v4M2 16h6v5H2zM16 16h6v5h-6z',
-  dns: 'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M3 12h18M12 3q-8 9 0 18 8-9 0-18',
-  security: 'M12 2l8 3v7q0 6-8 10-8-4-8-10V5zM9 11l2 2 4-4',
   servers: 'M3 4h18v6H3zM3 14h18v6H3zM6 7h1M6 17h1',
   play: 'M6 4l13 8-13 8Z',
   lock: 'M5 10h14v11H5zM8 10V7a4 4 0 1 1 8 0v3',
-  menu: 'M3 6h18M3 12h18M3 18h18',
-  close: 'M6 6l12 12M18 6 6 18',
 }
 
-export const Icon = ({ name }) => (
-  <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+export const Icon = ({ name, className }) => (
+  <svg aria-hidden="true" className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
     <path d={PATHS[name]} />
   </svg>
 )
-export const Tag = ({ tone = 'ok', children }) => <span className={`pv-tag pv-${tone}`}>{children}</span>
+/** The app's own sign for "needs a look": a shape as well as the amber. */
+export const Mark = () => <svg className="ov-mark" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2 15 14H1z" fill="currentColor" /></svg>
+export const Tag = ({ tone = 'ok', children }) => <span className="ev-tag" data-tone={tone}>{children}</span>
 export const Fact = ({ label, children }) => <div className="pv-fact"><span>{label}</span><b>{children}</b></div>
 export const Meter = ({ value }) => <div className="pv-meter"><i style={{ width: `${value}%` }} /></div>
-export const Fold = ({ title, open, children }) => <details className="pv-fold" open={open}><summary>{title}</summary><div>{children}</div></details>
+export const Fold = ({ title, open, children }) => <details className="pv-fold" open={open}><summary><Icon name="next" />{title}</summary><div>{children}</div></details>
 
-/** A list on the left and the picked row's detail on the right. On a phone the
+/** The top of a list: its name, how many rows, and the lines under it. */
+export const ListHead = ({ title, count, children }) => (
+  <div className="ev-head"><div className="ev-title"><h2>{title}</h2><span className="ev-count">{count}</span></div>{children}</div>
+)
+/** The top of a detail: what it is, one line under it, and its state. */
+export const DetailHead = ({ title, note, children }) => (
+  <div className="ev-detail-head"><div><h2 className="ev-detail-title">{title}</h2>{note && <p className="ev-summary">{note}</p>}</div>{children}</div>
+)
+
+/** A list on the left and the picked row's detail on the right, drawn by the
+ *  app's own components/EvidenceList.css. In a window zoomed in so far that only one fits, the
  *  detail is its own page, with Back to list. */
-export function Split({ heading, rows, pick: wanted, open, onPick, onClose, foot, children }) {
+export function Split({ heading, rows, pick: wanted, open, onPick, onClose, children }) {
   const pick = rowAt(rows, wanted)
   const list = useRef(null)
   const back = useRef(null)
   const moved = useRef(false)
-  const buttons = () => [...list.current.querySelectorAll('.pv-row')]
+  const buttons = () => [...list.current.querySelectorAll('.ev-row')]
 
-  // Focus follows the phone's change of page. On a wide screen nothing is
-  // hidden, so it stays on the row.
+  // Focus follows that change of page. On a wide screen nothing is hidden, so it
+  // stays on the row.
   useEffect(() => {
     if (!moved.current) return
     moved.current = false
@@ -54,7 +56,11 @@ export function Split({ heading, rows, pick: wanted, open, onPick, onClose, foot
     else buttons()[pick]?.focus()
   }, [open, pick])
 
-  const close = () => { moved.current = true; onClose() }
+  const close = () => {
+    if (!open) { buttons()[pick]?.focus(); return }
+    moved.current = true
+    onClose()
+  }
   const onKeyDown = (e) => {
     const all = buttons()
     const from = all.indexOf(document.activeElement)
@@ -65,52 +71,64 @@ export function Split({ heading, rows, pick: wanted, open, onPick, onClose, foot
   }
 
   return (
-    <section className={`pv-split${open ? ' pv-open' : ''}`} onKeyDown={(e) => { if (e.key === 'Escape' && open) close() }}>
-      <div className="pv-list" ref={list} onKeyDown={onKeyDown}>
+    <section className="ev" data-open={open || undefined} onKeyDown={(e) => { if (e.key === 'Escape' && open) close() }}>
+      <div className="ev-list" ref={list} onKeyDown={onKeyDown}>
         {heading}
-        {rows.map((r, i) => (
-          <button
-            key={r.id} type="button" className="pv-row" aria-pressed={i === pick}
-            onClick={() => { moved.current = !!back.current && getComputedStyle(back.current.parentElement).display === 'none'; onPick(i) }}
-          >
-            {r.icon && <span className={`pv-sign pv-${r.tone ?? 'plain'}`}><Icon name={r.icon} /></span>}
-            <span className="pv-fill">
-              <b>{r.title}</b>
-              <small className="pv-wide">{r.hint}</small>
-              <small className="pv-phone">{r.phoneHint}</small>
-            </span>
-            <span className="pv-count">{r.value}</span>
-            <Icon name="next" />
-          </button>
-        ))}
-        {foot && <p className="pv-foot">{foot}</p>}
+        <ul className="ev-rows">
+          {rows.map((r, i) => (
+            <li key={r.id}>
+              <button
+                type="button" className="ev-row" aria-current={i === pick || undefined}
+                onClick={() => { moved.current = getComputedStyle(back.current.parentElement).display === 'none'; onPick(i) }}
+              >
+                {r.icon && <Icon name={r.icon} className="pv-lead" />}
+                <span className="ev-row-name">
+                  <b className="ev-name">{r.title}</b>
+                  <small className="ev-note">{r.hint}</small>
+                  <small className="ev-state">{r.state}</small>
+                </span>
+                {r.tag && <span className="ev-extra">{r.tag}</span>}
+                {r.number && <strong className="ev-number">{r.number}</strong>}
+                <Icon name="next" className="ev-go" />
+              </button>
+            </li>
+          ))}
+        </ul>
       </div>
-      <div className="pv-detail" aria-live="polite">
-        <button type="button" className="pv-text pv-phone" ref={back} onClick={close}><Icon name="back" />Back to list</button>
+      <div className="ev-detail" aria-live="polite">
+        <button type="button" className="ev-back" ref={back} onClick={close}><Icon name="back" />Back to list</button>
         {children}
       </div>
     </section>
   )
 }
 
-/** One network: how many addresses are left, and a square for each address. */
-export function Capacity({ network: n, space, checked }) {
-  const percent = usedPercent(n)
-  const tone = percent >= 90 ? 'crit' : percent >= 70 ? 'warn' : 'ok'
+const toneOf = (n) => { const percent = usedPercent(n); return percent >= 90 ? 'crit' : percent >= 70 ? 'warn' : 'ok' }
+
+/** A square for each address of a network. */
+export function Addresses({ network: n }) {
+  const roomy = toneOf(n) === 'ok' ? ' pv-roomy' : ''
   return (
     <>
-      <div className="pv-city">
-        <div><h2>{n.address}</h2><span>{n.site}</span></div>
-        <Tag tone={tone}>{{ crit: 'Nearly full', warn: 'Watch closely', ok: 'Room available' }[tone]}</Tag>
-      </div>
-      <p className="pv-left"><span className="pv-big">{freeAddresses(n)}</span> addresses left</p>
-      <div className={`pv-matrix${tone === 'ok' ? ' pv-roomy' : ''}`} aria-hidden="true">
+      <div className={`pv-matrix${roomy}`} aria-hidden="true">
         {Array.from({ length: n.size }, (_, i) => <i key={i} className={i < n.used ? '' : 'pv-free'} />)}
       </div>
-      <div className={`pv-legend${tone === 'ok' ? ' pv-roomy' : ''}`}>
+      <div className={`pv-legend${roomy}`}>
         <span><i />{n.used} of {n.size} used</span><span><i />{freeAddresses(n)} free</span>
       </div>
-      <Fact label="Network use">{percent}% full</Fact>
+    </>
+  )
+}
+
+/** One network: how many addresses are left, and a square for each address. */
+export function Capacity({ network: n, space, checked }) {
+  const tone = toneOf(n)
+  return (
+    <>
+      <DetailHead title={n.address} note={n.site}><Tag tone={tone}>{{ crit: 'Nearly full', warn: 'Watch closely', ok: 'Room available' }[tone]}</Tag></DetailHead>
+      <p className="item-left"><strong>{freeAddresses(n)}</strong> addresses left</p>
+      <Addresses network={n} />
+      <Fact label="Network use">{usedPercent(n)}% full</Fact>
       <Fact label="IP space">{space}</Fact>
       <Fact label="Last checked">{checked}</Fact>
     </>

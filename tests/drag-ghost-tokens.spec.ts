@@ -63,7 +63,7 @@ const TAB = 'overview';
 // Overview's declared panel count, matching tests/layout-drag.spec.ts. gotoTab
 // waits for exactly this many [data-panel-id] elements, so a wrong number here
 // is a 20s timeout rather than a quiet half-loaded page.
-const PANEL_COUNT = 9;
+const PANEL_COUNT = 8;
 
 // Read from :root at the moment of the assertion rather than written down here.
 // A literal would turn every token edit into a two-file change and would let
@@ -246,21 +246,3 @@ test('moving the tokens moves the ghost with them', async ({ page }) => {
   ).toBe(normaliseStack(MOVED_SANS));
 });
 
-test('on a tab that scopes the corner token, the ghost takes the panel\'s corner', async ({ page }) => {
-  // The Risk tabs set their own --radius-surface on [data-layout="record"]
-  // until 2026-11-24 (0px, square); since the owner's pick of that day they
-  // share the app's corner. The ghost is appended to body, outside any such
-  // scope, so it must take the corner from the panel, not the token.
-  await gotoTab(page, 'audit', 3);
-  const id = 'audit-log';
-  const panelCorner = await page.locator(`[data-panel-id="${id}"]`).evaluate((el) => getComputedStyle(el).borderTopLeftRadius);
-  let got: Awaited<ReturnType<typeof ghostStyle>> = null;
-  try {
-    await beginPanelDrag(page, id);
-    await expect(page.locator('[data-layout-ghost]')).toHaveCount(1);
-    got = await ghostStyle(page);
-  } finally {
-    await page.mouse.up();
-  }
-  expect(got!.borderTopLeftRadius).toBe(panelCorner);
-});

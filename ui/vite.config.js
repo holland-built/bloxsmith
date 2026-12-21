@@ -1,33 +1,11 @@
-import { readFileSync } from 'node:fs'
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
-import { pageAbout } from './src/lib/pageAbout.js'
 import { missingClasses, trimAstryx, usedClasses } from './trimAstryx.js'
 
 // Dev: proxy API to the running Go server (:8090 launchd dev copy)
 export default defineConfig({
   plugins: [react(), tailwindcss(), {
-    name: 'page-introductions',
-    // Keep the full guide behind DocsPanel's lazy import. A page needs only its
-    // three opening lines, still taken from the same source: ?about is the line
-    // that is always in view, ?about-more all three, fetched on the first press.
-    load(id) {
-      const [, file, more] = id.match(/^(.*\/docs\/TABS\.md)\?about(-more)?$/) ?? []
-      if (!file) return null
-      this.addWatchFile(file)
-      const pages = readFileSync(file, 'utf8').split('\n## ').slice(1).map(section => {
-        const [heading, ...body] = section.split('\n')
-        return [heading, body.join('\n').trimStart().split('\n').slice(0, 3).join('\n')]
-      })
-      const markdown = pages.map(([heading, lines]) => `\n## ${heading}\n${lines}`).join('\n')
-      if (more) return `export default ${JSON.stringify(markdown)}`
-      return `export default ${JSON.stringify(Object.fromEntries(pages.flatMap(([heading]) => {
-        const about = pageAbout(markdown, heading)
-        return about ? [[heading, [about[0].text, about[2].text.startsWith('Changes your Infoblox.') ? 1 : 0]]] : []
-      })))}`
-    },
-  }, {
     name: 'present-page-alone',
     // Vite adds its preload helper to every page. Shared by two pages it would
     // move out of the app's entry into a file every app chunk then imports, and

@@ -1,7 +1,12 @@
 - main "Activity page":
   - heading "Activity" [level=1]
-  - text: /Updated \d+:\d+ PM/
-  - group: See who did what in Bloxsmith and the Infoblox Portal. Look only About this page
+  - navigation "Automation pages":
+    - link "Made in Bloxsmith":
+      - /url: "#made"
+    - link "All changes":
+      - /url: "#changes"
+    - link "Deleted":
+      - /url: "#made?show=deleted"
   - region "Can you trust this log": /Audit log Intact 5 entries checked; none changed or removed How to check it yourself Last entry \d+:\d+ AM Jan 1, \d+ Couldn't delete a DNS record Couldn't be saved 0 log entries, since the app started/
   - button "Arrange panels"
   - heading "Audit log" [level=2]
@@ -64,7 +69,9 @@
   - text: From the Infoblox Portal
   - textbox "Search user or resource":
     - /placeholder: Search user or resource…
-  - button "Search"
+  - button "Search":
+    - text: ""
+    - status
   - text: 5 shown, more not listed
   - 'button "About: Infoblox Portal audit"': "About: ⓘ"
   - 'button "Options: Infoblox Portal audit"'

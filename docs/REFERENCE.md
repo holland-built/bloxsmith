@@ -40,7 +40,7 @@ Infoblox offers 32 actions through the MCP; the table below lists the ones Bloxs
 | You want to | Go to | Infoblox action it uses |
 |---|---|---|
 | Read lists such as subnets, zones and hosts | Every page, first, for lists on the checked list | `infoblox-portal_make_get_request`, then `infoblox-portal_query_stored_data` for the rows |
-| Count and chart activity and assets | **Devices and IP history**, **Security events**, **Build a chart** and other charts, for the last 30 days | `infoblox-portal_query_cube` |
+| Count and chart activity and assets | **Devices**, **Security**, **Charts** and other charts, for the last 30 days | `infoblox-portal_query_cube` |
 | See Infoblox IQ's suggested actions | **Incidents** > **Suggested actions** | `iq-actions_list_actions` |
 | Read one action in full | Click its row in **Suggested actions** | `iq-actions_get_action` |
 | Close an action, or open it again | **Resolve** or **Reopen** in **Suggested actions**. This changes it in Infoblox | `iq-actions_update_action` |
@@ -71,7 +71,6 @@ Every panel's About (ⓘ) ends with a line saying where its numbers come from an
 <!-- panel-sources:start -->
 | Page | Panel | Built from | Can Build a chart redraw it? | Why not |
 |---|---|---|---|---|
-| Overview | Five key numbers | the service checks, the host and network lists, Infoblox's DNS server metrics and its security hit records | No | the five numbers are worked out in the app |
 | Overview | DNS queries, last 24 hours | Infoblox's DNS server metrics | As a copy | the latest-hour figure and the comparison beside it are worked out in the app |
 | Overview | Hosts | the host list | No | the hosts are counted by status in the app |
 | Overview | Networks | the network list | No | how full each network is, and its colour band, is worked out in the app |
@@ -85,49 +84,49 @@ Every panel's About (ⓘ) ends with a line saying where its numbers come from an
 | Morning review | Networks With the Least Room | the network list | No | how full each network is, and its colour band, is worked out in the app |
 | Morning review | Hosts Needing Attention | the host list | No | it is a list, not a chart |
 | Morning review | DNS Zone Issues | the DNS zone list | No | the zone problems are worked out in the app |
-| Networks and DHCP | Utilization Distribution | the network list | No | how full each network is, and its colour band, is worked out in the app |
-| Networks and DHCP | IPAM Spaces — Top Used | the IP space tree | No | it ranks spaces by addresses used, worked out in the app |
-| Networks and DHCP | Overlapping ranges | the address block list and the networks not inside a block | No | it groups ranges that touch across IP spaces, worked out in the app |
-| Networks and DHCP | Cloud: planned vs built | the network list and the IP space list | No | it matches planned networks to discovered cloud networks, worked out in the app |
-| Networks and DHCP | DHCP Leases | the DHCP lease list | No | it is a searchable list, not a chart |
-| Networks and DHCP | DHCP Requests | Infoblox's DHCP server metrics | No | it adds up two DHCP server measures for two windows, one read each |
-| Networks and DHCP | Which Networks Run Out First? | the network list | No | how full each network is, and its colour band, is worked out in the app |
-| DNS | DNS Query Rate — 24h | Infoblox's DNS server metrics | As a copy | the latest-hour figure and the comparison beside it are worked out in the app |
-| DNS | DNS Answers — 24h | Infoblox's DNS server metrics | No | it puts eight separate DNS server measures side by side, one read each |
+| Networks | Utilization Distribution | the network list | No | how full each network is, and its colour band, is worked out in the app |
+| Networks | IP spaces, most used | the IP space tree | No | it ranks spaces by addresses used, worked out in the app |
+| Networks | Overlapping ranges | the address block list and the networks not inside a block | No | it groups ranges that touch across IP spaces, worked out in the app |
+| Networks | Cloud: planned vs built | the network list and the IP space list | No | it matches planned networks to discovered cloud networks, worked out in the app |
+| Networks | DHCP Leases | the DHCP lease list | No | it is a searchable list, not a chart |
+| Networks | DHCP Requests | Infoblox's DHCP server metrics | No | it adds up two DHCP server measures for two windows, one read each |
+| Networks | Which Networks Run Out First? | the network list | No | how full each network is, and its colour band, is worked out in the app |
+| DNS | DNS Query Rate, 24h | Infoblox's DNS server metrics | As a copy | the latest-hour figure and the comparison beside it are worked out in the app |
+| DNS | DNS Answers, 24h | Infoblox's DNS server metrics | No | it puts eight separate DNS server measures side by side, one read each |
 | DNS | Failed Lookups | Infoblox's DNS failure records, or the DNS query logs for windows older than 3 days | No | it chooses which records to read by how far back the window goes, and groups failures by response code |
 | DNS | Zone Counts | the DNS zone list | No | the counts and zone checks are worked out in the app |
 | DNS | DNS Services | the DNS service list | No | it is a list, not a chart |
-| DNS | Query Volume — 7d | Infoblox's DNS activity records | Yes |  |
+| DNS | Query Volume, 7d | Infoblox's DNS activity records | Yes |  |
 | DNS | DNS Zones | the DNS zone list | No | it is a list, not a chart |
 | DNS | DNSSEC Health | the DNS zone list | No | the signing checks are worked out in the app |
 | DNS | RPZ Policy Zones | the response policy zone list | No | it is a list, not a chart |
 | DNS | DTC Load-Balanced Names | the load-balanced name list | No | it is a list, not a chart |
-| Security events | Threat Events by hour | a sample of the last hour's DNS security events | No | it reads a sample of the last hour's events, not a full count |
-| Security events | Response Summary | a sample of the last hour's DNS security events | No | it reads a sample of the last hour's events, not a full count |
-| Security events | Events to check | a sample of the last hour's DNS security events | No | it is a list to work through, not a chart |
-| Security events | Security Inventory | the security policy, threat list and service lists | No | it counts several lists in the app |
-| Security events | Lookalike Domains | Infoblox's lookalike domain service | No | it is a list, not a chart |
-| Security events | Axur Supplier Risk | Axur's supplier risk service | No | it comes from Axur, not Infoblox |
-| Security events | Exposure by severity | Infoblox's attack surface service | No | it comes from the ordinary Infoblox API, not the activity records Build a chart reads |
-| Security events | Threat List Activity | Infoblox's security hit records | As a copy | the blocked and allowed totals above the bars are worked out in the app |
-| Security events | Threat insights | Infoblox IQ for Threat Defense insights | No | it comes from the ordinary Infoblox API, not the activity records Build a chart reads |
-| Security events | Device Insights | Infoblox's device insight records | No | it counts a different set of device records from the ones Build a chart reads |
-| Security events | Exposures | Infoblox's attack surface service | No | it comes from the ordinary Infoblox API, not the activity records Build a chart reads |
-| Security events | Device Risk | Infoblox's attack surface service | No | it comes from the ordinary Infoblox API, not the activity records Build a chart reads |
-| Security events | Exposed Surface | Infoblox's attack surface service | No | it comes from the ordinary Infoblox API, not the activity records Build a chart reads |
-| Security events | Devices checked for exposure | Infoblox's attack surface service | No | it comes from the ordinary Infoblox API, not the activity records Build a chart reads |
-| Servers and services | Host Inventory | the host list | No | it is a list, not a chart |
-| Servers and services | Host Status | the host list | No | the hosts are counted by status in the app |
-| Servers and services | Hosts to look at first | the host list, service list and host metrics | No | fixed rules rank hosts by status, stopped services and CPU or memory thresholds |
-| Servers and services | Service Health | the service list | No | each group's health is rolled up in the app |
-| Servers and services | Host Apps | the on-prem host list | No | it is a list, not a chart |
-| Servers and services | Jobs | the job list | No | it is a list, not a chart |
-| Servers and services | DFP Services | the DNS forwarding proxy list | No | it is a list, not a chart |
-| Devices and IP history | Coverage gaps | Infoblox's device records | No | the gaps are worked out in the app from which sources reported each device |
-| Devices and IP history | Discovery connections | the discovery connection list | No | it is a list, not a chart |
-| Devices and IP history | Device Inventory | Infoblox's device records | No | it is the search and filter controls, with a total and a count for each type |
-| Devices and IP history | Devices | Infoblox's device records | No | it is a searchable, paged table, not a chart |
-| Devices and IP history | Device detail | Infoblox's device records | No | it shows one device's details, not a chart |
+| Security | Threat Events by hour | a sample of the last hour's DNS security events | No | it reads a sample of the last hour's events, not a full count |
+| Security | Response Summary | a sample of the last hour's DNS security events | No | it reads a sample of the last hour's events, not a full count |
+| Security | Events to check | a sample of the last hour's DNS security events | No | it is a list to work through, not a chart |
+| Security | Security Inventory | the security policy, threat list and service lists | No | it counts several lists in the app |
+| Security | Lookalike Domains | Infoblox's lookalike domain service | No | it is a list, not a chart |
+| Security | Axur Supplier Risk | Axur's supplier risk service | No | it comes from Axur, not Infoblox |
+| Security | Exposure by severity | Infoblox's attack surface service | No | it comes from the ordinary Infoblox API, not the activity records Build a chart reads |
+| Security | Threat List Activity | Infoblox's security hit records | As a copy | the blocked and allowed totals above the bars are worked out in the app |
+| Security | Threat insights | Infoblox IQ for Threat Defense insights | No | it comes from the ordinary Infoblox API, not the activity records Build a chart reads |
+| Security | Device Insights | Infoblox's device insight records | No | it counts a different set of device records from the ones Build a chart reads |
+| Security | Exposures | Infoblox's attack surface service | No | it comes from the ordinary Infoblox API, not the activity records Build a chart reads |
+| Security | Device Risk | Infoblox's attack surface service | No | it comes from the ordinary Infoblox API, not the activity records Build a chart reads |
+| Security | Exposed Surface | Infoblox's attack surface service | No | it comes from the ordinary Infoblox API, not the activity records Build a chart reads |
+| Security | Devices checked for exposure | Infoblox's attack surface service | No | it comes from the ordinary Infoblox API, not the activity records Build a chart reads |
+| Servers | Host Inventory | the host list | No | it is a list, not a chart |
+| Servers | Host Status | the host list | No | the hosts are counted by status in the app |
+| Servers | Hosts to look at first | the host list, service list and host metrics | No | fixed rules rank hosts by status, stopped services and CPU or memory thresholds |
+| Servers | Service Health | the service list | No | each group's health is rolled up in the app |
+| Servers | Host Apps | the on-prem host list | No | it is a list, not a chart |
+| Servers | Jobs | the job list | No | it is a list, not a chart |
+| Servers | DFP Services | the DNS forwarding proxy list | No | it is a list, not a chart |
+| Devices | Coverage gaps | Infoblox's device records | No | the gaps are worked out in the app from which sources reported each device |
+| Devices | Discovery connections | the discovery connection list | No | it is a list, not a chart |
+| Devices | Device Inventory | Infoblox's device records | No | it is the search and filter controls, with a total and a count for each type |
+| Devices | Devices | Infoblox's device records | No | it is a searchable, paged table, not a chart |
+| Devices | Device detail | Infoblox's device records | No | it shows one device's details, not a chart |
 | Incidents | Categories | the app's incident checks over the Infoblox API | No | the incidents are worked out in the app |
 | Incidents | Severity Counts | the app's incident checks over the Infoblox API | No | the incidents are worked out in the app |
 | Incidents | Open Incidents | the app's incident checks over the Infoblox API | No | the incidents are worked out in the app |
@@ -136,8 +135,6 @@ Every panel's About (ⓘ) ends with a line saying where its numbers come from an
 | Activity | Activity Summary | this app's own audit log | No | it is this app's own record, not Infoblox's |
 | Activity | Audit Log | this app's own audit log | No | it is a list, not a chart |
 | Activity | Infoblox Portal Audit | the Infoblox audit log | No | it is a list, not a chart |
-| Changes by item | Worth a look | the Infoblox audit log | No | how notable each change is, is worked out in the app |
-| Changes by item | Changed objects | the Infoblox audit log | No | it is a list, not a chart |
 | Make a change | Create a network: Request | the Infoblox API | No | it is a form, not a chart |
 | Make a change | Create a network: Live log | the Infoblox API | No | it is a live log, not a chart |
 | Make a change | Create a network: Result | the Infoblox API | No | it reports what a change did, not a chart |
@@ -156,21 +153,18 @@ Every panel's About (ⓘ) ends with a line saying where its numbers come from an
 | Make a change | Build a demo: Teardown progress | the Infoblox API | No | it is a live log, not a chart |
 | Make a change | Build a demo: Teardown log | the Infoblox API | No | it is a live log, not a chart |
 | Make a change | Build a demo: Teardown summary | the Infoblox API | No | it reports what a change did, not a chart |
-| Make a change | Made with Bloxsmith on this page | the app's own run records | No | it is a list, not a chart |
-| Undo a job | What Bloxsmith made and deleted | the app's own run records | No | it is a list, not a chart |
-| Undo a job | Delete another item | the Infoblox API | No | it is a form, not a chart |
-| Check setup | Checks | the Infoblox API | No | it checks design rules against what is there, worked out in the app |
-| Monthly results | Security results — 30 days | Infoblox security activity: blocked lookups, zero-day DNS and suspicious-to-malicious records | No | it adds up 30 days into a few totals, worked out in the app |
-| Monthly results | Platform performance — 30 days | Infoblox host metrics and endpoint records | No | it adds up 30 days into a few totals, worked out in the app |
-| Monthly results | Bloxsmith activity — 30 days | Bloxsmith's own record of what it made | No | it counts the app's own records, not a chart |
+| Setup check | Checks | the Infoblox API | No | it checks design rules against what is there, worked out in the app |
+| Results | Security results, last 30 days | Infoblox security activity: blocked lookups, zero-day DNS and suspicious-to-malicious records | No | it adds up 30 days into a few totals, worked out in the app |
+| Results | Platform performance, last 30 days | Infoblox host metrics and endpoint records | No | it adds up 30 days into a few totals, worked out in the app |
+| Results | Bloxsmith activity, last 30 days | Bloxsmith's own record of what it made | No | it counts the app's own records, not a chart |
 | Coverage gaps | High-risk DNS records | Infoblox's DNS record classifications and DNS zones | No | it counts the Visibility Assessment's findings, worked out in the app |
 | Coverage gaps | Non-compliant assets | Infoblox's device records | No | it counts the Visibility Assessment's findings, worked out in the app |
 | Coverage gaps | Zombie cloud assets | Infoblox's device records | No | it counts the Visibility Assessment's findings, worked out in the app |
 | Coverage gaps | CMDB gaps | Infoblox's device records and discovery connections | No | it counts the Visibility Assessment's findings, worked out in the app |
 | Coverage gaps | Subnet use | the network list | No | it counts the Visibility Assessment's findings, worked out in the app |
 | Coverage gaps | Missing DNS records | Infoblox's device records | No | it counts the Visibility Assessment's findings, worked out in the app |
-| Demo server | The Infoblox code | the app's own files | No | it is code, not a chart |
-| Demo server | Runs | the app's own run records | No | it is a list, not a chart |
+| DNS server | The Infoblox code | the app's own files | No | it is code, not a chart |
+| DNS server | Runs | the app's own run records | No | it is a list, not a chart |
 | Ask AI | Ask AI | the AI model, reading the Infoblox API | No | the AI writes the answer, and Build a chart uses no AI |
 <!-- panel-sources:end -->
 

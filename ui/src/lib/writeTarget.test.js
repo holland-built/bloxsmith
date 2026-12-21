@@ -8,7 +8,7 @@ import vm from 'node:vm'
 const SOURCE = readFileSync(new URL('./writeTarget.js', import.meta.url), 'utf8').replace(/^import .*\n/gm, '').replace(/^export /gm, '')
 const A = { known: true, tenant: 'a/-', label: 'Account A', writable: true }
 
-function tab() {
+function tab(groups = { dashboard: true, automation: true, reports: true, demos: true }) {
   let now = 0, nextId = 0
   const timers = new Map()
   const later = (fn, ms, every) => { timers.set(++nextId, { fn, at: now + ms, every }); return nextId }
@@ -38,13 +38,13 @@ function tab() {
     setTimeout: later, clearTimeout: stop, setInterval: (fn, ms) => later(fn, ms, ms), clearInterval: stop,
     fetch: ask, authFetch: (...a) => ask(...a).catch(() => ({ ok: false, data: null })),
     noteTenant() {}, noteAccount: (id) => named.push(id), reloadFeed: (url) => reloaded.push(url), validRef: (v) => !!v, getRef: () => 'CHG1', setRef() {}, subscribeRef: () => () => {},
-    setRefTenant: (id) => { ref = id },
+    setRefTenant: (id) => { ref = id }, useGroups: () => groups,
   })
   return {
     reads, named, reloaded, get ref() { return ref },
     mount(name) {
       const mine = []
-      const look = () => { slots = mine; cursor = 0; effects = []; const v = hooks[name](); effects.forEach((f) => f()); return v }
+      const look = (...args) => { slots = mine; cursor = 0; effects = []; const v = hooks[name](...args); effects.forEach((f) => f()); return v }
       look()
       return look
     },
@@ -76,6 +76,19 @@ test('change buttons are off until the permission is known, with a short reason'
   await answerAll(t, A)
   assert.equal(ro().blocked, false)
   assert.equal(ro().off, '')
+})
+
+test('a part that is switched off keeps its change buttons off on every page, and says so first', async () => {
+  const groups = { dashboard: true, automation: false, reports: true, demos: true }
+  const t = tab(groups), ro = t.mount('useReadOnly')
+  assert.deepEqual([ro().off, ro().blocked, ro().partOff], ['Automation is switched off', true, true])
+  await answerAll(t, A)
+  // The account allows changes. The part still does not.
+  assert.deepEqual([ro().off, ro().blocked, ro().writable, ro().readOnly], ['Automation is switched off', true, false, false])
+  assert.deepEqual([ro('demos').off, ro('demos').blocked], ['', false])
+  Object.assign(groups, { automation: true, demos: false })
+  assert.deepEqual([ro().off, ro().blocked, ro().writable], ['', false, true])
+  assert.equal(ro('demos').off, 'Demos is switched off')
 })
 
 test('allowed, then the read fails: off at once, not called read-only, and back by itself', async () => {

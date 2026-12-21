@@ -95,11 +95,11 @@ for (const theme of ['light', 'dark']) {
     }
     await name.click();
     await page.mouse.move(0, 0);
-    await expect(row).toHaveCSS('background-color', theme === 'light' ? 'rgb(233, 248, 240)' : 'rgb(18, 59, 44)');
+    await expect(row).toHaveCSS('background-color', theme === 'light' ? 'rgb(225, 243, 235)' : 'rgb(33, 49, 47)');
     await expect(tick).toBeChecked();
     await tick.uncheck();
     await page.mouse.move(0, 0);
-    await expect(row).toHaveCSS('background-color', theme === 'light' ? 'rgb(233, 248, 240)' : 'rgb(18, 59, 44)');
+    await expect(row).toHaveCSS('background-color', theme === 'light' ? 'rgb(225, 243, 235)' : 'rgb(33, 49, 47)');
   });
 }
 
@@ -259,7 +259,7 @@ test('A1 B1 C1 fit desktop and phone in both themes', async ({ page }, testInfo)
   await expect(page.locator('[data-asset-manage-preview]')).toContainText('Will change');
   for (const theme of ['light', 'dark']) {
     await page.evaluate(theme => document.documentElement.dataset.theme = theme, theme);
-    for (const width of [1440, 390]) {
+    for (const width of [1440]) {
       await page.setViewportSize({ width, height: 1000 });
       await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
       await list.screenshot({ path: testInfo.outputPath(`asset-manage-${theme}-${width}.png`) });

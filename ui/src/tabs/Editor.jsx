@@ -1,3 +1,4 @@
+import { useOnPartOff } from '../lib/groups.js'
 import TextInput from '../components/ax/TextInput.jsx'
 import { useEffect, useRef, useState } from 'react'
 import { DevicesInput } from '../components/kit.jsx'
@@ -399,7 +400,7 @@ export default function Editor({ start: params = {}, ro = false, tenant }) {
     view: (viewsApi.data?.views ?? []).map((v) => ({ value: v.id, label: v.name || v.id })),
     block: (blocksApi.data?.blocks ?? []).map((b) => ({
       value: b.id,
-      label: b.address ? `${withSize(`${b.address}${b.cidr ? `/${b.cidr}` : ''}`)}${b.name ? ` — ${b.name}` : ''}` : b.name || b.id,
+      label: b.address ? `${withSize(`${b.address}${b.cidr ? `/${b.cidr}` : ''}`)}${b.name ? `, ${b.name}` : ''}` : b.name || b.id,
     })),
     space: (spacesApi.data?.spaces ?? []).map((sp) => ({ value: sp.id, label: sp.name || sp.id })),
     space_name: (spacesApi.data?.spaces ?? []).filter((sp) => sp.name).map((sp) => ({ value: sp.name, label: sp.name })),
@@ -409,7 +410,7 @@ export default function Editor({ start: params = {}, ro = false, tenant }) {
       .map((v) => ({ value: v, label: v })),
     block_addr: allBlocks.filter((b) => b.address && b.cidr).map((b) => ({
       value: `${b.address}/${b.cidr}`,
-      label: `${withSize(`${b.address}/${b.cidr}`)}${b.name ? ` — ${b.name}` : ''}`,
+      label: `${withSize(`${b.address}/${b.cidr}`)}${b.name ? `, ${b.name}` : ''}`,
     })),
   }
   const pickApi = { view: viewsApi, block: blocksApi, space: spacesApi, space_name: spacesApi, template: templatesApi, site: allBlocksApi, block_addr: allBlocksApi }
@@ -634,6 +635,7 @@ export default function Editor({ start: params = {}, ro = false, tenant }) {
     label: nounOf(f.label.replace(/\s*\(.*\)$/, '')), now: String(loaded[f.key] ?? '') || 'None', after: String(previewFields.current[f.key] ?? '') || 'None',
   })) : []
 
+  useOnPartOff('automation', () => { if (!writing && (status === 'previewed' || status === 'busy')) reset() })
   const reset = () => { previewGeneration.current++; editedWhileBusy.current = true; setPreview(null); setStale(false); setStatus('idle'); setResult(null); disarmDelete() }
   const restart = () => {
     reset(); setEditId(''); setFields({}); setLoaded(null); setCreating(false); setDeep(null)

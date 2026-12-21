@@ -1,6 +1,7 @@
 import { test, expect } from './fixtures';
 import type { Page, Route } from '@playwright/test';
 import { installFixtures, FIXED_NOW, VISIBILITY } from './page-fixtures';
+import { themeColour } from './theme-helpers';
 
 // The Visibility page (owner's pick A1 + B2, mockups/visibility.html): the
 // Glean "Visibility Assessment Tech Debt" findings, live, with no dollar
@@ -37,7 +38,7 @@ test('managed and unmanaged counts sit beside the asset total', async ({ page })
   await expect(page.locator('[data-visibility-assets]')).toContainText('Unmanaged: 201');
 });
 
-for (const [name, width] of [['desktop', 1440], ['phone', 390]] as const) {
+for (const [name, width] of [['desktop', 1440], ['narrowest', 1024]] as const) {
   test(`${name}: four tiles, every panel, a Not read row, both downloads, the via lines, and no dollar sign`, async ({ page }) => {
     const session = await open(page, width);
     await expect(page.locator('.vis-tile')).toHaveCount(4);
@@ -242,14 +243,15 @@ for (const theme of ['light', 'dark']) test(`house surfaces and tooltip text in 
   await open(page);
   await page.evaluate(t => document.documentElement.dataset.theme = t, theme);
   const first = page.locator('.vis-tile').first();
-  await expect(first).toHaveCSS('box-shadow', 'none');
-  await expect(first).toHaveCSS('border-radius', '12px');
+  // The picked tile carries the mark, and only it.
   await first.click();
-  await expect(first).toHaveCSS('background-color', theme === 'light' ? 'rgb(233, 248, 240)' : 'rgb(18, 59, 44)');
+  await expect(first).not.toHaveCSS('box-shadow', 'none');
+  await expect(first).toHaveCSS('background-color', await themeColour(page, '--color-pick-bg'));
+  await expect(page.locator('.vis-tile').nth(1)).toHaveCSS('box-shadow', 'none');
   const how = page.locator('.vis-links').first().locator('.ov-tipwrap').nth(1);
   await page.keyboard.press('Tab');
   await how.focus();
   const tip = page.getByRole('tooltip').filter({ hasText: 'Portal:' });
   await expect(tip).toBeVisible();
-  await expect(tip.locator('.vis-muted')).toHaveCSS('color', theme === 'light' ? 'rgb(82, 100, 93)' : 'rgb(180, 197, 189)');
+  await expect(tip.locator('.vis-muted')).toHaveCSS('color', await themeColour(page, '--color-muted'));
 });

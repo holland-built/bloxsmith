@@ -1,5 +1,4 @@
 import TextInput from '../components/ax/TextInput.jsx'
-import AboutPage from '../components/AboutPage.jsx'
 import { useEffect, useRef, useState, useId } from 'react'
 import { SHARE_PICKER, useApi } from '../lib/api.js'
 import { Empty, FeedUnavailable, FIELD_CLS, Skeleton } from '../components/ui.jsx'
@@ -241,7 +240,7 @@ function ChartAppearance({ opts, picks, rows, cube, lying, onChange }) {
         ))}
       </div>
       <p id={reasonId} className="text-note text-muted" aria-live="polite">{reason}</p>
-      <span id={`${reasonId}-colour`} className="text-copy font-medium">Colour</span>
+      <span id={`${reasonId}-colour`} className="text-copy font-medium">Color</span>
       <div role="group" aria-labelledby={`${reasonId}-colour`} className="flex flex-wrap items-center gap-2">
         {names.map((name, i) => (
           <button key={i} type="button" aria-label={name} aria-pressed={(picks.colour ?? 1) === i + 1}
@@ -250,7 +249,7 @@ function ChartAppearance({ opts, picks, rows, cube, lying, onChange }) {
             style={{ background: `var(--color-series-${i + 1})` }} />
         ))}
       </div>
-      <p className="text-note text-muted">A doughnut or split chart starts its colours from the one you pick.</p>
+      <p className="text-note text-muted">A doughnut or split chart starts its colors from the one you pick.</p>
     </div>
   )
 }
@@ -514,7 +513,7 @@ function Builder({ opts, params, onAddress, sending, onEnd, onRestart }) {
   const kept = state.busy || !!state.done
   const { done } = state
   return (
-    <Wizard id="chart" title="Build a chart" route="chart" openAt={1} params={address} maxStep={done ? 3 : 2}
+    <Wizard id="chart" title="Charts" route="chart" openAt={1} params={address} maxStep={done ? 3 : 2}
       flow={{ applying: state.busy, status: state.busy ? 'busy' : done ? 'applied' : 'idle', reset: () => setState({ busy: false, error: null, done: null }) }}
       onRestart={() => onRestart({ ...address, saved: undefined, replace: undefined })}
       footer={src && <button type="button" onClick={() => { window.location.hash = tab }} className="text-copy text-link underline">Cancel</button>}
@@ -605,11 +604,7 @@ export default function ChartBuilder() {
   const restart = (p) => { anew.current = true; own.current = ''; setHashParams('chart', p) }
   return (
     <div className="w-full px-6 py-5">
-      <div className="flex flex-wrap items-baseline justify-between gap-3 mb-1">
-        <PageTitle>Build a chart</PageTitle>
-        <Switch checked={cube} onChange={setCubeNames} label="Show technical names" />
-      </div>
-      <AboutPage page="Build a chart" />
+      <PageTitle className="mb-4" end={<Switch checked={cube} onChange={setCubeNames} label="Show technical names" />}>Charts</PageTitle>
       {left?.n === form.n && <p role={left.failed ? 'alert' : 'status'} className={`mb-4 ${left.failed ? 'text-crit' : ''}`}>{left.text}</p>}
       {!shown && (options.loading ? <Skeleton h={220} /> : <FeedUnavailable label="The chart menus could not be loaded" />)}
       {menus.current && (

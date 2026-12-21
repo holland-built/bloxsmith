@@ -1,7 +1,18 @@
-- main "Servers and services page":
-  - heading "Servers and services" [level=1]
-  - text: /Updated \d+:\d+ PM/
-  - group: Check the servers and services running Infoblox. Look only About this page
+- main "Servers page":
+  - heading "Servers" [level=1]
+  - navigation "Dashboard pages":
+    - link "Overview":
+      - /url: "#overview"
+    - link "Networks":
+      - /url: "#network"
+    - link "DNS":
+      - /url: "#dns"
+    - link "Devices":
+      - /url: "#assets"
+    - link "Servers":
+      - /url: "#infra"
+    - link "Security":
+      - /url: "#security"
   - list "Headline numbers":
     - listitem:
       - button "Hosts 3"

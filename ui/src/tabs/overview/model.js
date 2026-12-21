@@ -1,19 +1,20 @@
-// What Overview's morning briefing and Services board say, worked out once so
+// What Overview's table and Services board say, worked out once so
 // they can never disagree. Everything here reads the feeds Overview already
 // fetches. Nothing is estimated, and a feed that did not answer stays
 // "not checked" rather than becoming a 0 or a green mark.
 
 import { isNoPermission } from '../../lib/api.js'
 import { sliceState } from '../../lib/data.js'
-import { formatTime, formatWhen, parseHour } from '../../lib/dates.js'
+import { formatDay, formatTime, formatWhen, parseHour } from '../../lib/dates.js'
 import { reading } from '../../lib/dnsCompare.js'
 import { fmtShare } from '../../lib/dnsHealth.js'
 import { itemHref } from '../../lib/itemHref.js'
-import { fullWord, networkUse } from '../../lib/networkUse.js'
-import { hostStatusWord } from '../../lib/plainWords.js'
+import { zonesWithIssues } from '../../lib/inboxRows.js'
+import { networkUse } from '../../lib/networkUse.js'
+import { categoryWord, hostStatusWord, issueWord } from '../../lib/plainWords.js'
 import { PROBLEM_SEV, SEV_WORD } from '../../lib/severity.js'
 import { statusBucket } from '../../lib/statusBucket.js'
-import { dnsQueryRows, threatDays } from '../../lib/trafficCharts.js'
+import { threatDays } from '../../lib/trafficCharts.js'
 
 const DAY_S = 86400
 const SEV_RANK = { crit: 0, warn: 1, note: 2 }
@@ -53,18 +54,17 @@ const share = (value, total) => value > 0 && Math.round(value / total * 100) ===
 export const worst = issues => issues.reduce((sev, row) => (SEV_RANK[row.sev] ?? 3) < (SEV_RANK[sev] ?? 3) ? row.sev : sev, null)
 
 function shareNumber(key, label, value, total, sev, href, scope) {
-  const state = value > 0 && ['crit', 'warn'].includes(sev) ? sev : 'none'
-  return { key, label, value, display: number(value), unit: `of ${number(total)}`, line: share(value, total), sev: state, href,
-    tip: `${number(value)} of ${number(total)} ${scope}.`, type: 'shareBar', data: [{ name: label, value, total, state }] }
+  return { key, label, value, display: number(value), unit: `of ${number(total)}`, note: '', sev: value > 0 && ['crit', 'warn'].includes(sev) ? sev : 'none', href,
+    tip: `${number(value)} of ${number(total)} ${scope}, ${share(value, total)}.` }
 }
 
 function unreadNumber(key, label, href, loading = false) {
   const display = loading ? 'Loading…' : 'Not checked'
-  return { key, label, href, value: null, display, unit: '', line: '', sev: 'none', warning: true, tip: `${label}: ${display}`, data: [] }
+  return { key, label, href, value: null, display, unit: '', note: '', sev: 'none', tip: `${label}: ${display}` }
 }
 
 function withNote(item, note) {
-  return note ? { ...item, warning: true, line: [item.line, note].filter(Boolean).join(' · '), tip: `${item.tip} ${note}.` } : item
+  return note ? { ...item, note: [item.note, note].filter(Boolean).join(' · '), tip: `${item.tip} ${note}.` } : item
 }
 
 /** What a service's own check counted, or null when the check could not be read. */
@@ -92,7 +92,7 @@ export function securityWords({ services = [], security = {}, now = new Date() }
   ].filter(Boolean).join(' ')
 }
 
-/** The five headline readings, including their scope and whether they were read. */
+/** The five headline readings. `tip` says what was counted; `note` is what must not be missed about it, such as a check that failed. */
 export function keyNumbers({ services = [], board = {}, dns = {}, threats = {} } = {}) {
   const tone = b => worst([services.find(s => s.name === b?.name)?.v ?? {}, ...(b ? openProblems(b) : [])])
   const checks = ['DNS', 'DHCP', 'Security'].map(name => {
@@ -114,22 +114,21 @@ export function keyNumbers({ services = [], board = {}, dns = {}, threats = {} }
   }
   const host = board.board?.find(row => row.name === 'Hosts')
   const hosts = Number.isFinite(host?.n) && Number.isFinite(host?.of)
-    ? shareNumber('hosts', 'Hosts not online', host.n, host.of, tone(host), host.href, 'hosts read are not online')
-    : unreadNumber('hosts', 'Hosts not online', host?.href ?? '#infra?status=offline', board.inventory?.loading)
+    ? shareNumber('hosts', 'Hosts offline', host.n, host.of, tone(host), host.href, 'hosts read are not online')
+    : unreadNumber('hosts', 'Hosts offline', host?.href ?? '#infra?status=offline', board.inventory?.loading)
   if (hosts.value !== null && host.partial) hosts.unit += ' read'
   const ipam = board.board?.find(row => row.name === 'IPAM')
   const subnetsTotal = board.inventory?.totals?.subnets
   let subnets = Number.isFinite(ipam?.n) && Number.isFinite(subnetsTotal)
-    ? shareNumber('subnets', 'Networks 90% full', ipam.n, subnetsTotal, tone(ipam), ipam.href, 'networks across the whole network are 90% full or more')
-    : unreadNumber('subnets', 'Networks 90% full', ipam?.href ?? '#network?minUtil=90&links=1', board.inventory?.loading)
+    ? shareNumber('subnets', 'Networks over 90% full', ipam.n, subnetsTotal, tone(ipam), ipam.href, 'networks across the whole network are 90% full or more')
+    : unreadNumber('subnets', 'Networks over 90% full', ipam?.href ?? '#network?minUtil=90&links=1', board.inventory?.loading)
   if (subnets.value !== null && ipam.scope) subnets.tip += ` ${ipam.scope}.`
   const rounded = subnets.value === null ? 0 : roundedFullCount(board.inventory?.subnets)
   subnets = withNote(subnets, rounded ? `${number(rounded)} more ${rounded === 1 ? 'rounds' : 'round'} to 90%` : '')
   const trend = dnsTrend(dns)
   const queries = trend.state === 'ok'
-    ? { key: 'dns', label: 'DNS queries', href: '#dns', value: trend.now, display: rate(trend.now), unit: 'a second', sev: 'none',
-      line: trend.pct == null ? trend.was === 0 ? 'was 0' : 'No earlier reading' : `${trend.pct === 0 ? '±0%' : `${trend.pct > 0 ? '▲' : '▼'} ${Math.abs(trend.pct)}%`} ${vsWords(trend.hours)}`,
-      tip: `Latest hourly average: ${rate(trend.now)} DNS queries a second. Hourly readings over the last 24 hours.`, type: 'trendLine', data: dnsQueryRows(dns.data.rows) }
+    ? { key: 'dns', label: 'DNS queries', href: '#dns', value: trend.now, display: `${rate(trend.now)}/s`, unit: '', note: '', sev: 'none',
+      tip: `Latest hourly average: ${rate(trend.now)} DNS queries a second, ${trend.pct == null ? (trend.was === 0 ? 'was 0' : 'no earlier reading') : `${trend.pct === 0 ? 'no change' : `${trend.pct > 0 ? 'up' : 'down'} ${Math.abs(trend.pct)}%`} ${vsWords(trend.hours)}`}.` }
     : unreadNumber('dns', 'DNS queries', '#dns', trend.state === 'loading')
   const days = threatDays(threats.data?.rows ?? [], 0).sort((a, b) => a.name.localeCompare(b.name))
   // The feed's latest day anchors its seven-day window, including days it omitted.
@@ -142,13 +141,12 @@ export function keyNumbers({ services = [], board = {}, dns = {}, threats = {} }
   const blocked = measured.reduce((sum, day) => sum + day.value, 0)
   const missing = week.filter(day => day.value === null).map(day => day.name)
   const threat = measured.length && threats.data?.status !== 'error'
-    ? { key: 'threats', label: 'Threats blocked', href: '#security', value: blocked, display: number(blocked), unit: '', sev: 'none',
-      line: missing.length ? `${measured.length} of 7 days read` : 'Last 7 days', warning: missing.length > 0,
-      tip: `${number(blocked)} threat lookups blocked over ${week[0].name} to ${week.at(-1).name}.${missing.length ? ` No reading for ${missing.join(', ')}.` : ''}`,
-      type: 'trendLine', data: week }
-    : unreadNumber('threats', 'Threats blocked', '#security', threats.loading && !threats.data)
+    ? { key: 'threats', label: 'Threats blocked, 7 days', href: '#security', value: blocked, display: number(blocked), unit: '', sev: 'none',
+      note: missing.length ? `${measured.length} of 7 days read` : '',
+      tip: `${number(blocked)} threat lookups blocked over ${week[0].name} to ${week.at(-1).name}.${missing.length ? ` No reading for ${missing.join(', ')}.` : ''}` }
+    : unreadNumber('threats', 'Threats blocked, 7 days', '#security', threats.loading && !threats.data)
   if (!measured.length && missing.length && threats.data?.status !== 'error') {
-    threat.line = '0 of 7 days read'
+    threat.note = '0 of 7 days read'
     threat.tip += `. No reading for ${missing.join(', ')}.`
   }
   const stale = [board.healthStale, board.inventory?.stale, board.inventory?.stale, dns.error && !dns.loading, threats.error && !threats.loading]
@@ -234,12 +232,12 @@ function lookupsProblem(b) {
   return { key: 'dns-lookups-failed', sev: 'warn', title: `${fmtShare(b.failShare)} of DNS lookups failed`, sub: 'last 24 hours', href: '#dns', ask: 'Why are DNS lookups failing?', seen: null, health: true }
 }
 
-/** The quiet DNS line under the list: the same shares the DNS row shows when it is a problem. */
+/** The same shares the DNS row shows when it is a problem. */
 export function dnsLineWords(lookups) {
   const of = (label) => lookups.find(([name]) => name === label)?.[1]
   const known = [['Failed', 'failed'], ['Name not found', 'had no such name']]
     .map(([label, words]) => [of(label), words]).filter(([share]) => /\d/.test(share ?? ''))
-  return known.length ? `DNS lookups, last 24 hours: ${known.map(([share, words]) => `${share} ${words}`).join(', ')}.` : 'DNS lookups: no failure numbers to show.'
+  return known.length ? `Last 24 hours: ${known.map(([share, words]) => `${share} ${words}`).join(', ')}.` : 'No failure numbers to show.'
 }
 
 /** Everything open on one service: its failing health check, then its incidents. */
@@ -253,7 +251,7 @@ export function openProblems(b) {
  * service checked; when none could be checked at all, the list proves nothing.
  */
 export function emptyListWords(services, verdict) {
-  if (verdict.tone === 'ok') return 'No items require attention.'
+  if (verdict.tone === 'ok') return 'Nothing needs a look.'
   const none = services.length > 0 && services.every((s) => s.v.word === 'Not checked' || s.v.word === 'Unavailable')
   return none ? 'No services could be checked, so issues may be missing from this list.' : 'No issues found so far.'
 }
@@ -356,18 +354,8 @@ export function changeWords(c) {
   return `${c.total.toLocaleString()} in the last 24 hours, ${people}${failed}${noResult}`
 }
 
-/**
- * The attention list's heading, which carries the page's verdict: "Needs
- * action" and "8 items across 4 of 5 services". A state with nothing listed
- * keeps the verdict's own line.
- */
-// A line that only adds up subnets: the heading counts those subnets, not the line.
+// A line that only adds up networks: a count takes those networks, not the line.
 const addsUp = (r) => !r.network && r.service === 'IPAM' && (r.key.startsWith('subnet') || r.entity === 'subnet')
-/** Why a filter shows more lines than the heading has items, or ''. */
-export function addsUpWords(rows, ranked, nearlyFull = 0) {
-  const n = ranked.some((r) => r.network) || nearlyFull > 0 ? rows.filter(addsUp).length : 0
-  return !n ? '' : n === 1 ? ' One line is a total.' : ` ${n} lines are totals.`
-}
 
 /**
  * How many things a list of problems holds. Each nearly full network counts
@@ -379,16 +367,6 @@ export function itemCount(problems, nearlyFull = 0) {
   const known = problems.some(addsUp) && nearlyFull > 0 ? nearlyFull + rows.length - countedFull(rows.map((r) => r.network)).length : 0
   const networks = Math.max(rows.length, known)
   return networks ? problems.filter((r) => !r.network && !addsUp(r)).length + networks : problems.length
-}
-
-export function listHeading(verdict, problems, services, nearlyFull = 0) {
-  const base = { tone: verdict.tone, word: verdict.word, detail: verdict.line }
-  if (!problems.length || (verdict.tone !== 'crit' && verdict.tone !== 'warn')) return base
-  const names = new Set(services.map((s) => s.name))
-  const total = itemCount(problems, nearlyFull)
-  const hit = new Set(problems.map((r) => r.service).filter((n) => names.has(n))).size
-  const items = `${total} ${total === 1 ? 'item' : 'items'}`
-  return { ...base, detail: hit ? `${items} across ${hit} of ${services.length} services` : items }
 }
 
 /** Licenses that run out within 90 days. An unreadable date is not "fine". */
@@ -492,53 +470,90 @@ export function withNetworks(problems, board, keep = null) {
   return at < 0 ? [...rest, ...rows] : [...rest.slice(0, at), ...rows, ...rest.slice(at)]
 }
 
-/** "Critical" or "DNS", for a filter value such as "sev:crit" or "svc:DNS". */
-export const filterWord = (filter) => { const [by, v] = filter.split(':'); return by === 'sev' ? SEV_WORD[v] ?? 'Note' : v }
-
-/** Whether a problem's line passes the list's filter. */
-export function inFilter(r, filter) {
-  const [by, v] = filter.split(':')
-  return !filter || (by === 'sev' ? r.sev : r.service) === v
+/** "Dec 17", "Today", or "Not recorded": the day a problem was first seen, from Unix seconds. */
+export function sinceWords(seen, now = new Date()) {
+  if (typeof seen !== 'number' || !(seen > 0)) return 'Not recorded'
+  const day = new Date(Math.min(seen * 1000, now.getTime()))
+  if (day.toDateString() === now.toDateString()) return 'Today'
+  return day.toLocaleDateString('en-US', { month: 'short', day: 'numeric', ...(day.getFullYear() !== now.getFullYear() && { year: 'numeric' }) })
 }
 
-/**
- * The filter's choices, each with how many lines it leaves, in the list's own
- * order. The one in use stays when its last line has gone.
- */
-export function filterOptions(ranked, inUse = '') {
-  const group = (label, by, read) => {
-    const values = [...new Set([...ranked.map(read), ...(inUse.startsWith(`${by}:`) ? [inUse.slice(by.length + 1)] : [])])]
-    if (by === 'sev') values.sort((a, b) => SEV_RANK[a] - SEV_RANK[b])
-    return { label, options: values.map((v) => ({ value: `${by}:${v}`, word: filterWord(`${by}:${v}`), count: ranked.filter((r) => read(r) === v).length })) }
+const UNCOUNTED = 'Not known'
+const nameOf = (n) => (n.name && n.name !== n.addr ? n.name : cidrOf(n))
+const withoutDot = (v) => String(v ?? '').replace(/\.$/, '')
+const one = (n, single, many) => (n === 1 ? single : many)
+
+// Each kind of problem in short words, read from what it was counted from. The
+// whole sentence is its `title`, shown when the row is opened; no words here
+// are cut out of it.
+function shortWords(r, board) {
+  const row = (name) => board.board.find((b) => b.name === name)
+  const { hosts, subnets, zones } = board.inventory ?? {}
+  const counted = r.found?.count
+  if (r.network) return [`Network ${usageOf(r.network).pct}% full`, r.where && r.where !== nameOf(r.network) ? `${nameOf(r.network)}, ${r.where}` : nameOf(r.network), 1]
+  if (r.key.startsWith('svc-')) {
+    const up = upCount(r.sub)
+    const down = up ? up.total - up.up : 0
+    return down ? [one(down, 'Service down', 'Services down'), r.service, down] : ['Service check not healthy', r.service, null]
   }
-  return [group('How urgent', 'sev', (r) => r.sev), group('Service', 'svc', (r) => r.service)]
+  if (r.key === 'hosts-offline') {
+    const off = listed(hosts).filter((h) => statusBucket(h.status) === 'offline')
+    return [one(off.length, 'Host offline', 'Hosts offline'), off.length === 1 ? off[0].name || off[0].ip || 'Servers' : 'Servers', off.length]
+  }
+  if (r.key === 'security') return ['Serious security events', 'DNS security', row('Security')?.n]
+  if (r.key === 'subnet-full') {
+    const b = row('IPAM')
+    const n = b?.n > 0 ? b.n : b?.nearlyFull
+    return b?.n > 0 ? [one(n, 'Network over 90% full', 'Networks over 90% full'), 'Networks', n] : [one(n, 'Network nearly full', 'Networks nearly full'), 'Networks', n]
+  }
+  if (r.key === 'dns-lookups-failed') return ['DNS lookups failing', 'DNS', fmtShare(row('DNS')?.failShare)]
+  if (r.key.startsWith('security-sitelist-')) {
+    const p = listed(board.proposals).find((x) => r.key === `security-sitelist-${x.list_id}`)
+    return p?.proposal?.error ? ['Website list not checked', p.list_name, null]
+      : ['Website list change waiting', p?.list_name ?? 'Website lists', p ? listed(p.proposal?.add).length + listed(p.proposal?.drop).length : null]
+  }
+  const kind = r.found?.category ?? r.key
+  if (kind === 'subnet-utilization') {
+    const n = counted === 1 && listed(subnets).find((s) => s.id === r.found.ids[0])
+    return n ? [`Network ${usageOf(n).pct}% full`, nameOf(n), 1] : [one(counted, 'Network over 70% full', 'Networks over 70% full'), 'Networks', counted]
+  }
+  if (kind === 'dns-ttl-anomaly') {
+    const bad = zonesWithIssues(zones)
+    const n = bad.length || counted
+    return [one(n, 'Zone with issues', 'Zones with issues'), bad.length === 1 ? withoutDot(bad[0].fqdn) || 'DNS' : 'DNS', n]
+  }
+  // One finding covers every zone, and only its sentence carries how many.
+  if (kind === 'dnssec-unsigned') return ['Zones not signed', 'DNS', /^[\d,]+(?= )/.exec(r.title)?.[0]]
+  if (kind === 'dhcp-expired-lease') return [one(counted, 'Expired lease', 'Expired leases'), 'DHCP', counted]
+  return [categoryWord(kind), r.service === 'IPAM' ? 'Networks' : r.service === 'Hosts' ? 'Servers' : r.service === 'Other' || !r.service ? 'Incidents' : r.service, counted]
 }
+
+/** One problem as the table draws it: { what, where, count, since }. A count nobody read says so. */
+export function problemCells(r, board, now) {
+  const [what, where, count] = r.cells ?? shortWords(r, board)
+  return { what, where, count: Number.isFinite(count) ? number(count) : count || UNCOUNTED, since: sinceWords(seenOf(r, board), now) }
+}
+
+// A full network has a line of its own, and its date is the one its finding carries.
+export const seenOf = (r, board) => r.seen ?? (r.network ? board.firstSeen?.[r.network.id] : null) ?? null
 
 /**
- * What is recorded about when a problem began, or null when nothing is: the day
- * it was first seen and that it is open now. Nobody recorded the days before or
- * between, so those marks stay empty and the words say so.
+ * What is worth knowing and is not a problem found: hosts in no known good
+ * state, and licenses that have run out. Rows for the same table.
  */
-export function firstSeen(seen, now = new Date(), days = 10) {
-  if (typeof seen !== 'number' || !(seen > 0)) return null
-  const midnight = (back) => new Date(now.getFullYear(), now.getMonth(), now.getDate() - back).getTime()
-  const at = Math.min(seen * 1000, now.getTime())
-  const marks = Array.from({ length: days }, (_, i) => {
-    const back = days - 1 - i
-    return back === 0 || (at >= midnight(back) && at < midnight(back - 1))
-  })
-  if (at >= midnight(0)) return { marks, words: 'First seen today. Earlier days: no record.' }
-  const day = new Date(at)
-  const date = day.toLocaleDateString('en-US', { month: 'short', day: 'numeric', ...(day.getFullYear() !== now.getFullYear() && { year: 'numeric' }) })
-  return { marks, words: `First seen ${date}, still open. Other days: no record.` }
-}
-
-/** The one number on a problem's line, or '' when it has none. */
-export function problemNumber(r) {
-  if (r.network) { const { pct } = usageOf(r.network); return pct === null ? 'Not known' : `${pct}%` }
-  const up = r.key.startsWith('svc-') && upCount(r.sub)
-  if (up) return `${number(up.total - up.up)} down`
-  return /^(?:under )?[\d.,]+%?(?= )/.exec(r.title)?.[0] ?? ''
+export function quietRows(board, licenses, nowMs) {
+  const rows = []
+  const add = (r) => rows.push({ sev: 'note', sub: '', ask: '', seen: null, ...r })
+  const hosts = listed(board.inventory?.hosts)
+  const unsure = unsureHosts(hosts)
+  const waiting = hosts.filter(isWaiting)
+  if (unsure.length || waiting.length) add({ key: 'hosts-unsure', service: 'Hosts', title: unsureHostWords(hosts), href: '#infra', action: 'View hosts',
+    cells: [unsure.length ? one(unsure.length, 'Host not confirmed as working', 'Hosts not confirmed as working') : one(waiting.length, 'Host waiting to be set up', 'Hosts waiting to be set up'), 'Servers', unsure.length || waiting.length] })
+  const ended = listed(licenses.data?.licenses).map((l) => ({ name: l.name || 'No name', at: l.expiry ? Date.parse(l.expiry) : NaN })).filter((l) => l.at < nowMs).sort((a, b) => a.at - b.at)
+  if (ended.length && licenses.data.status !== 'error') add({ key: 'licenses-expired', service: 'Licenses', title: `${number(ended.length)} ${one(ended.length, 'license has', 'licenses have')} expired`, action: 'View licenses',
+    facts: [['First expired', formatDay(ended[0].at)]], cells: [one(ended.length, 'License expired', 'Licenses expired'), 'Licenses', ended.length], seen: ended[0].at / 1000,
+    list: { heading: 'Expired', ...cutTo(ended, (l) => ({ name: l.name, value: formatDay(l.at) })) } })
+  return rows
 }
 
 const EVIDENCE_ROWS = 5
@@ -556,6 +571,8 @@ export function evidenceFor(r, board) {
   const { hosts, subnets, zones, totals = {} } = board.inventory ?? {}
   let list = { items: [], more: 0 }
   let heading = ''
+  if (r.list) return { facts: r.facts, ...r.list }
+  if (r.key === 'hosts-unsure') return { facts, heading, ...list }
   if (r.key === 'hosts-offline') {
     const off = listed(hosts).filter((h) => statusBucket(h.status) === 'offline')
     add('Not online', `${number(off.length)} of ${number(listed(hosts).length)}`)
@@ -585,13 +602,13 @@ export function evidenceFor(r, board) {
     list = cutTo(measuredNetworks(listed(subnets)).filter(({ use }) => use.state !== 'ok'), ({ n, use }) => ({ name: cidrOf(n), value: `${use.pct}% full`, href: networkHref(n) }))
   } else if (r.key === 'dns-ttl-anomaly') {
     heading = 'Zones to look at'
-    list = cutTo(listed(zones).filter((z) => listed(z.issues).length), (z) => ({ name: String(z.fqdn ?? '').replace(/\.$/, ''), value: z.issues.join(', ') }))
+    list = cutTo(listed(zones).filter((z) => listed(z.issues).length), (z) => ({ name: withoutDot(z.fqdn), value: z.issues.map(issueWord).join(', ') }))
   } else if (r.key.startsWith('security-sitelist-')) {
     const p = listed(board.proposals).find((x) => r.key === `security-sitelist-${x.list_id}`)?.proposal
     if (p && !p.error) { add('To add', number(listed(p.add).length)); add('To drop', number(listed(p.drop).length)) }
     add('Status', r.sub)
   } else add('Details', r.sub)
-  add('First seen', typeof r.seen === 'number' ? formatWhen(r.seen * 1000) : r.network ? null : 'Not tracked')
+  add('First seen', typeof r.seen === 'number' ? formatWhen(r.seen * 1000) : 'Not recorded')
   return { facts, heading: list.items.length ? heading : '', ...list }
 }
 
@@ -665,43 +682,4 @@ export function provenVerdict(verdict, { calm, sources = [], problems = [], host
   if (sources.some((s) => s.state === 'loading')) return { ...verdict, tone: 'none', word: 'Checking', line: 'Some readings are still on their way' }
   if (sources.every((s) => s.state === 'ok')) return unsureHosts(hosts).length ? { ...verdict, tone: 'none', word: 'Status unconfirmed', line: 'Some hosts are not confirmed as working' } : verdict
   return { ...verdict, tone: 'none', word: 'Status unconfirmed', line: 'Some readings could not be checked' }
-}
-
-const ROW_WORD = { ...SEV_WORD, note: 'Note' }
-
-/**
- * One problem as a row of EvidenceList, less its drawing. Rank order is the
- * caller's and nothing is re-sorted. `raw` is the problem itself.
- */
-export function problemRow(r) {
-  const use = r.network && usageOf(r.network)
-  return {
-    id: r.key,
-    title: r.title,
-    note: r.network ? siteOf(r.network) : r.sub || null,
-    where: r.where,
-    number: problemNumber(r),
-    status: { word: r.network ? fullWord(use.state).word : ROW_WORD[r.sev], tone: r.sev === 'note' ? 'neutral' : r.sev },
-    extra: use?.known ? `${number(use.free)} free` : null,
-    group: r.service,
-    find: [r.service, r.network?.name],
-    // Failed lookups has its own panel, with the names and reasons Overview does not read.
-    href: r.key === 'dns-lookups-failed' ? r.href : undefined,
-    attrs: { 'data-problem': r.key },
-    raw: r,
-  }
-}
-
-/** The fullest network, shown when nothing needs action. */
-export function fullestRow(n, { loaded, total }) {
-  const use = usageOf(n)
-  return {
-    id: `fullest:${n.id}`,
-    title: cidrOf(n),
-    note: total > loaded ? `Fullest of the ${number(loaded)} networks read` : 'Fullest network',
-    number: use.known ? `${number(use.free)} free` : `${use.pct}% full`,
-    status: fullWord(use.state),
-    attrs: { 'data-fullest': '' },
-    raw: { calm: true, network: n, title: cidrOf(n), sub: '', key: `fullest:${n.id}`, href: networkHref(n), action: 'Open network' },
-  }
 }

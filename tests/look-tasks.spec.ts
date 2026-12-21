@@ -10,9 +10,8 @@ test.beforeEach(async ({ page }) => {
 
 test('a DNS problem is one click from Overview, also when no line above is about lookups', async ({ page }) => {
   await page.goto('/#overview');
-  const line = page.locator('[data-evidence="overview"] [data-dns-line]');
-  await expect(line).toContainText('had no such name');
-  await line.getByRole('link', { name: 'View DNS' }).click();
+  await expect(page.locator('main [data-dns-line]')).toContainText('had no such name');
+  await page.locator('.frame-sub').getByRole('link', { name: 'DNS', exact: true }).click();
   await expect(page).toHaveURL(/#dns/);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('DNS');
 });
@@ -44,7 +43,7 @@ test('the preview names the website it will add', async ({ page }) => {
   }
 });
 
-test('a search result has Help in the menu like every other page', async ({ page }) => {
+test('a search result has Help in the header like every other page', async ({ page }) => {
   await page.goto('/#dossier?q=10.1.2.3');
   await page.getByRole('button', { name: 'Help for this page' }).click();
   await expect(page.getByRole('dialog', { name: /^Help/ })).toContainText('Moving around');

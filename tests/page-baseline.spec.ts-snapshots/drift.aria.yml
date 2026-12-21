@@ -1,8 +1,19 @@
 - main "Compare a site page":
   - heading "Compare a site" [level=1]
-  - group: Compare a saved template with what exists in Infoblox. Look only About this page
+  - navigation "Reports pages":
+    - link "Setup check":
+      - /url: "#best-practices"
+    - link "Results":
+      - /url: "#value"
+    - link "Compare a site":
+      - /url: "#drift"
+    - link "Coverage gaps":
+      - /url: "#visibility"
+    - link "Risky names":
+      - /url: "#protected-names"
+    - link "Charts":
+      - /url: "#chart"
   - region "Compare a site":
-    - paragraph: Compare a site
     - list "Steps":
       - listitem:
         - button "1. What to compare, current step" [disabled]

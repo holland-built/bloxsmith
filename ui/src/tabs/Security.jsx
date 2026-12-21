@@ -1,5 +1,4 @@
 import { threatDays } from '../lib/trafficCharts.js'
-import AboutPage from '../components/AboutPage.jsx'
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { itemCell } from '../components/itemCell.jsx'
 import { isNoPermission, noPermissionText, useApi } from '../lib/api.js'
@@ -163,11 +162,7 @@ export default function Security() {
           a jump to the panel it came from. Same look as Overview's tiles. In
           Novice the events' own numbers are the line under the list's name. */}
       <div className="ov-look sec-top">
-        <div className="ov-head">
-          <PageTitle>Security events</PageTitle>
-          <UpdatedPill api={{ ...hub, data: hub.dead ? null : hub.data }} tip="When the security summary last arrived. It is read again when the page opens." />
-        </div>
-        <AboutPage page="Security events" />
+        <PageTitle className="mb-2" end={<UpdatedPill api={{ ...hub, data: hub.dead ? null : hub.data }} />}>Security</PageTitle>
         {advanced && <SecurityHeadline hub={hub} lookalikes={lookalikes} exposures={exposures} axur={axur} />}
       </div>
       {trouble}
@@ -191,7 +186,7 @@ export default function Security() {
           {savedCharts.map((c) => <Fold key={c.key} name={c.props.chart.title}>{c}</Fold>)}
           <p className="net-more">
             To see every panel at once, move, resize or hide one, or sort and filter the list,{' '}
-            <button type="button" className="text-link underline underline-offset-2" onClick={() => setView('advanced')}>switch to Advanced</button>.
+            <button type="button" className="text-link underline underline-offset-2" onClick={() => setView('advanced')}>show every panel</button>.
           </p>
         </div>
       )}
@@ -418,7 +413,7 @@ function BlockCell({ domain, policyBlocked, account, onOpen }) {
   if (!isWebsite(domain)) return null
   // A change made on an account no longer in use says nothing about this one.
   const here = entry && (!account.id || entry.account === account.id) ? entry : null
-  const open = (label, action) => (
+  const open = (label, action) => account.partOff && label !== 'Look' ? null : (
     // Quiet on purpose: a plain text action in the event's details, not a
     // boxed button. Shown at rest, with or without a mouse (GUI audit R2-C1).
     <button type="button" className="sec-block" aria-label={`${label} ${domain}`} data-block-site={domain} onClick={() => onOpen(domain, action)}>{label}</button>
@@ -640,7 +635,9 @@ function EventDetail({ row, advanced, checked, onSeen, onOpen, ro }) {
       <p className="sec-small">Seen is for this visit only. It changes nothing in Infoblox and does not block anything.</p>
       {!website && <p className="sec-small">This event has no website name, so there is nothing to block.</p>}
       {row.device && <p className="sec-small">The device is the one named in the event. “Now” opens what has that name or address today, which may be another device.</p>}
-      {website && !stopped && <ReadOnlyNote ro={ro} what="You can preview a block, but nothing is added to the list." />}
+      {website && !stopped && (ro.partOff
+        ? <p data-read-only-note="" role="status" className="text-note text-warn mb-2">{ro.off}, so a website cannot be blocked from here.</p>
+        : <ReadOnlyNote ro={ro} what="You can preview a block, but nothing is added to the list." />)}
     </>
   )
 }

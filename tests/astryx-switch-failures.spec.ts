@@ -1,9 +1,24 @@
-import { test, expect } from './fixtures';
+import { test, expect, openSettings } from './fixtures';
+import type { Locator, Page } from '@playwright/test';
 import { installBaselineWorld } from './page-fixtures';
 import path from 'node:path';
 import { build } from '../ui/node_modules/vite/dist/node/index.js';
 
 test.beforeEach(async ({ page }) => { await installBaselineWorld(page); });
+
+// The change-reference switch, kept by a server that answers.
+async function serveRef(page: Page, on: boolean) {
+  const seen = { posts: 0 };
+  await page.route('**/api/vault/write-target', route => route.fulfill({ json: { known: true, tenant: 'baseline-tenant/-', label: 'Baseline Tenant', writable: true, require_ref: on } }));
+  await page.route('**/api/vault/tenant-require-ref', route => {
+    seen.posts++;
+    on = route.request().postDataJSON().require_ref;
+    return route.fulfill({ json: { ok: true } });
+  });
+  return seen;
+}
+const refSwitch = (sheet: Locator) => sheet.getByRole('switch', { name: 'Ask for a change reference', exact: true });
+const fieldOf = (input: Locator) => input.locator('xpath=ancestor::div[contains(concat(" ", normalize-space(@class), " "), " ax-switch ")][1]');
 
 test('disabled reason stays a tooltip through loading and failed downloads', async ({ page }) => {
   // Exercise the public prop even though no current app caller supplies it.
@@ -66,7 +81,7 @@ for (const fail of [false, true]) {
       else await route.continue();
     });
     await page.goto('/#overview');
-    await page.getByRole('button', { name: 'Settings', exact: true }).click();
+    await openSettings(page);
     const sheet = page.getByRole('dialog', { name: 'Settings' });
     await sheet.getByRole('button', { name: 'Allow changes', exact: true }).click();
     for (const name of ['Show the Grid health report', 'Ask for a change reference']) {
@@ -89,24 +104,24 @@ for (const fail of [false, true]) {
       if (fail) await route.abort('failed');
       else await route.continue();
     });
-    await page.route('**/api/groups', route => route.fulfill({ json: { ok: true, groups: route.request().postDataJSON() } }));
+    await serveRef(page, true);
     await page.goto('/#overview');
-    await page.getByRole('button', { name: 'Settings', exact: true }).click();
+    await openSettings(page);
     const sheet = page.getByRole('dialog', { name: 'Settings' });
-    await sheet.getByRole('button', { name: 'Pages', exact: true }).click();
-    const product = sheet.getByRole('switch', { name: 'Product', exact: true });
-    await product.focus();
-    await product.press('Space');
-    await expect(product).not.toBeChecked();
-    await expect(product).toBeEnabled();
+    await sheet.getByRole('button', { name: 'Allow changes', exact: true }).click();
+    const ref = refSwitch(sheet);
+    await ref.focus();
+    await ref.press('Space');
+    await expect(ref).not.toBeChecked();
+    await expect(ref).toBeEnabled();
     release();
-    if (fail) await expect(sheet.locator('[data-group-switches] [data-ax-failed] .ax-switch-fallback')).toHaveCount(3);
-    else await expect(sheet.locator('[data-group-switches] .astryx-switch')).toHaveCount(3);
-    await expect(product).toBeFocused();
-    await expect(product).not.toBeChecked();
+    if (fail) await expect(sheet.locator('[data-ax-failed] .ax-switch-fallback:visible')).toHaveCount(2);
+    else await expect(sheet.locator('.astryx-switch:visible')).toHaveCount(2);
+    await expect(ref).toBeFocused();
+    await expect(ref).not.toBeChecked();
     await page.keyboard.press('Space');
-    await expect(product).toBeChecked();
-    await expect(product).toBeFocused();
+    await expect(ref).toBeChecked();
+    await expect(ref).toBeFocused();
   });
 }
 
@@ -116,7 +131,7 @@ test('stand-in and Astryx segments share horizontal and Home/End keys', async ({
   const gate = new Promise<void>(resolve => { release = resolve; });
   await page.route(/\/SegmentedControlControl-[^/]+\.js$/, async route => { await gate; await route.continue(); });
   await page.goto('/#overview');
-  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await openSettings(page);
   const sheet = page.getByRole('dialog', { name: 'Settings' });
   await sheet.getByRole('button', { name: 'Appearance', exact: true }).click();
   for (const phase of ['stand-in', 'loaded']) {
@@ -150,30 +165,30 @@ test('stand-in and Astryx segments share horizontal and Home/End keys', async ({
 
 for (const theme of ['light', 'dark']) {
   test(`switch colours and title alignment survive loading in ${theme}`, async ({ page }) => {
-    await page.setViewportSize({ width: 390, height: 900 });
+    await page.setViewportSize({ width: 1024, height: 900 });
     await page.addInitScript(t => localStorage.setItem('theme', t), theme);
     let release!: () => void;
     const gate = new Promise<void>(resolve => { release = resolve; });
     await page.route(/\/SwitchControl-[^/]+\.js$/, async route => { await gate; await route.continue(); });
-    await page.route('**/api/groups', route => route.fulfill({ json: { ok: true, groups: route.request().postDataJSON() } }));
+    await serveRef(page, true);
     await page.goto('/#overview');
-    await page.getByRole('button', { name: 'Settings', exact: true }).click();
+    await openSettings(page);
     const sheet = page.getByRole('dialog', { name: 'Settings' });
-    await sheet.getByRole('button', { name: 'Pages', exact: true }).click();
-    const demo = sheet.getByRole('switch', { name: 'Demo', exact: true });
-    const expectedTrack = theme === 'light' ? 'rgb(115, 134, 125)' : 'rgb(111, 134, 123)';
-    const expectedKnob = theme === 'light' ? 'rgb(255, 255, 255)' : 'rgb(16, 24, 21)';
+    await sheet.getByRole('button', { name: 'Allow changes', exact: true }).click();
+    const ref = refSwitch(sheet);
+    const expectedTrack = theme === 'light' ? 'rgb(121, 121, 131)' : 'rgb(131, 136, 145)';
+    const expectedKnob = theme === 'light' ? 'rgb(255, 255, 255)' : 'rgb(5, 6, 7)';
     for (const phase of ['stand-in', 'loaded']) {
       if (phase === 'loaded') {
         release();
-        await expect(sheet.locator('[data-group-switches] .astryx-switch')).toHaveCount(3);
+        await expect(sheet.locator('.astryx-switch:visible')).toHaveCount(2);
       }
-      await expect(demo).toBeChecked();
-      await demo.click();
-      await expect(demo).not.toBeChecked();
-      await expect(demo).toBeEnabled();
-      await sheet.getByRole('heading', { name: 'Pages', exact: true }).hover();
-      const field = demo.locator('xpath=ancestor::div[contains(concat(" ", normalize-space(@class), " "), " ax-switch ")][1]');
+      await expect(ref).toBeChecked();
+      await ref.click();
+      await expect(ref).not.toBeChecked();
+      await expect(ref).toBeEnabled();
+      await sheet.getByRole('heading', { name: 'Allow changes', exact: true }).hover();
+      const field = fieldOf(ref);
       const track = field.locator('.ax-switch-track, .astryx-switch').first();
       await expect.soft(track, `${phase} off track`).toHaveCSS('background-color', expectedTrack);
       const offset = await field.evaluate(el => {
@@ -182,10 +197,10 @@ for (const theme of ['light', 'dark']) {
         return Math.abs(track.getBoundingClientRect().top + 10 - label.getBoundingClientRect().top - parseFloat(getComputedStyle(label).lineHeight) / 2);
       });
       expect.soft(offset, `${phase} track is centred on the title line`).toBeLessThanOrEqual(1);
-      await demo.click();
-      await expect(demo).toBeChecked();
-      await expect(demo).toBeEnabled();
-      await sheet.getByRole('heading', { name: 'Pages', exact: true }).hover();
+      await ref.click();
+      await expect(ref).toBeChecked();
+      await expect(ref).toBeEnabled();
+      await sheet.getByRole('heading', { name: 'Allow changes', exact: true }).hover();
       await expect.soft(track.locator(':scope > span, :scope > .astryx-switch-thumb').first(), `${phase} on knob`).toHaveCSS('background-color', expectedKnob);
     }
   });
@@ -202,23 +217,17 @@ for (const fail of [false, true]) {
       if (fail) await route.abort('failed');
       else await route.continue();
     });
-    let posts = 0;
-    const groups = { product: true, health: true, demo: true };
-    await page.route('**/api/groups', async route => {
-      posts++;
-      Object.assign(groups, route.request().postDataJSON());
-      await route.fulfill({ json: { ok: true, groups } });
-    });
+    const seen = await serveRef(page, true);
     await page.goto('/#overview');
-    await page.getByRole('button', { name: 'Settings', exact: true }).click();
+    await openSettings(page);
     const sheet = page.getByRole('dialog', { name: 'Settings' });
-    await sheet.getByRole('button', { name: 'Pages', exact: true }).click();
-    const product = sheet.getByRole('switch', { name: 'Product', exact: true });
-    await expect(product).toBeChecked();
-    await product.focus();
+    await sheet.getByRole('button', { name: 'Allow changes', exact: true }).click();
+    const ref = refSwitch(sheet);
+    await expect(ref).toBeChecked();
+    await ref.focus();
     await page.keyboard.press('Space');
-    await expect(product).not.toBeChecked();
-    const switchBox = await sheet.locator('[data-group-switches] .ax-switch').first().boundingBox();
+    await expect(ref).not.toBeChecked();
+    const switchBox = await fieldOf(ref).boundingBox();
     await sheet.getByRole('button', { name: 'Appearance', exact: true }).click();
     const light = sheet.getByRole('radio', { name: 'Light theme' });
     await light.click();
@@ -243,13 +252,13 @@ for (const fail of [false, true]) {
     await expect(sheet.getByRole('radio', { name: 'Auto theme' })).toBeChecked();
     await sheet.getByRole('radio', { name: 'Compact density' }).click();
     expect(await page.evaluate(() => localStorage.getItem('density'))).toBe('compact');
-    await sheet.getByRole('button', { name: 'Pages', exact: true }).click();
-    const loaded = await sheet.locator('[data-group-switches] .ax-switch').first().boundingBox();
+    await sheet.getByRole('button', { name: 'Allow changes', exact: true }).click();
+    const loaded = await fieldOf(ref).boundingBox();
     expect([loaded?.width, loaded?.height]).toEqual([switchBox?.width, switchBox?.height]);
-    await product.focus();
+    await ref.focus();
     await page.keyboard.press('Enter');
-    await expect(product).toBeChecked();
-    expect(posts).toBe(2);
+    await expect(ref).toBeChecked();
+    expect(seen.posts).toBe(2);
     await expect(page.getByText('This tab could not load')).toHaveCount(0);
     expect(await page.evaluate(() => sessionStorage.getItem('bx:chunk-reload'))).toBeNull();
   });
@@ -264,27 +273,25 @@ test('a pending or failed group save preserves its value and can be retried', as
     if (posts === 1) {
       await gate;
       await route.fulfill({ status: 500, json: { error: 'Test save refused', refused: true } });
-    } else await route.fulfill({ json: { ok: true, groups: { product: false, health: true, demo: true } } });
+    } else await route.fulfill({ json: { ok: true, groups: { dashboard: false, automation: true, reports: true, demos: true } } });
   });
   await page.goto('/#overview');
-  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await openSettings(page);
   const sheet = page.getByRole('dialog', { name: 'Settings' });
-  await sheet.getByRole('button', { name: 'Pages', exact: true }).click();
-  const product = sheet.getByRole('switch', { name: 'Product', exact: true });
-  await expect(sheet.locator('[data-group-switches] .astryx-switch')).toHaveCount(3);
-  await expect(product).toHaveAccessibleDescription('Everyday pages and jobs. Leave on for customers.');
-  await product.click();
-  await expect(product).toBeDisabled();
-  await expect(product).toBeChecked();
-  await product.focus();
+  await sheet.getByRole('button', { name: 'Parts', exact: true }).click();
+  const part = sheet.getByRole('checkbox', { name: 'Dashboard', exact: true });
+  await part.click();
+  await expect(part).toHaveAttribute('aria-disabled', 'true');
+  await expect(part).toBeChecked();
+  await part.focus();
   await page.keyboard.press('Space');
   expect(posts).toBe(1);
   release();
   await expect(sheet.getByRole('alert')).toContainText('Test save refused');
-  await expect(product).toBeEnabled();
-  await expect(product).toBeChecked();
-  await product.press('Enter');
-  await expect(product).not.toBeChecked();
+  await expect(part).not.toHaveAttribute('aria-disabled', 'true');
+  await expect(part).toBeChecked();
+  await part.press('Space');
+  await expect(part).not.toBeChecked();
   await expect(sheet.getByRole('alert')).toHaveCount(0);
   expect(posts).toBe(2);
 });

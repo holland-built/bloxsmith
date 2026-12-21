@@ -94,9 +94,9 @@ test('9: Help describes the five steps and no longer links to the moved section'
   assert.doesNotMatch(read('../../../docs/REFERENCE.md'), /\]\(DEPLOYMENT\.md#security-notes\)/)
   assert.doesNotMatch(read('../../../docs/DEMO_SERVER.md'), /\]\(\.\.\/README\.md#quick-start\)/)
 })
-test('10: job headings and their three-line introduction follow the selected job', () => {
+test('10: job headings follow the selected job', () => {
   for (const [id, title] of [['describe', 'Describe a job'], ['ip', 'Reserve an IP'], ['dns', 'Add a DNS record'], ['network', 'Create a network'], ['branch', 'Build a site'], ['demo', 'Build a demo'], ['giveback', 'Return an IP'], ['records', 'Edit DNS record'], ['edit', 'Create or edit an item'], [undefined, 'Make a change'], ['toString', 'Make a change']]) assert.equal(jobPageTitle(id), title)
-  assert.match(read('../tabs/AutomatePage.jsx'), /const pageTitle = jobPageTitle\(hp\.job\)[\s\S]*<PageTitle[^>]*>\{pageTitle\}[\s\S]*<AboutPage page=\{pageTitle\}/)
+  assert.match(read('../tabs/AutomatePage.jsx'), /const pageTitle = jobPageTitle\(hp\.job\)[\s\S]*<PageTitle[^>]*>\{pageTitle\}/)
 })
 
 test('the draft account waits for vault status and is independent of the runs reply order', () => {

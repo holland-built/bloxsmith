@@ -1,4 +1,4 @@
-// "Bloxsmith activity — 30 days": jobs Bloxsmith finished on this tenant,
+// "Bloxsmith activity, last 30 days": jobs Bloxsmith finished on this tenant,
 // the objects they made, and a time-saved estimate. The count comes from the
 // page's model, so it is the same one the printed report shows.
 import { Card, FetchError, Skeleton } from '../../components/ui.jsx'
@@ -18,7 +18,7 @@ export default function ValueWork({ panelId, runs: api, w: counted, loading }) {
     { key: 'hours', label: 'Estimated time saved', state: 'ok', text: countOf(w.hours, 'hour', 'hours'), note: `${savedSum(w.jobs)}, if done by hand in the Infoblox Portal.` },
   ]
   return (
-    <Card panelId={panelId} title="Bloxsmith activity — 30 days" span={3}>
+    <Card panelId={panelId} title="Bloxsmith activity, last 30 days" span={3}>
       <div className="vl-panel" data-value-work="">
         <FetchError error={api.error} what="Bloxsmith jobs" />
         {loading && !api.error ? <Skeleton h={100} /> : null}

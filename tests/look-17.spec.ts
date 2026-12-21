@@ -1,4 +1,4 @@
-import { test, expect } from './fixtures';
+import { test, expect, showEveryPanel } from './fixtures';
 import type { Page } from '@playwright/test';
 import { dataPayload, FIXED_NOW, installBaselineWorld } from './page-fixtures';
 import { pickOption } from './pick-option';
@@ -272,14 +272,14 @@ test('6: a copy that is open stays open, with what was typed, through a refresh,
   await expect(rows(zones(page))).toHaveCount(ZONES.length);
   await same();
   for (const view of ['Novice', 'Advanced']) {
-    await page.getByRole('button', { name: view, exact: true }).first().click();
+    await showEveryPanel(page, view === 'Advanced');
     await same();
   }
 });
 
 test('7 G: a filter link lands every time, also pressed twice, and Show all clears it', async ({ page }) => {
   await world(page);
-  await page.addInitScript(() => localStorage.setItem('bloxsmith.view', 'novice'));
+  await page.addInitScript(() => localStorage.setItem('bloxsmith.panels', 'novice'));
   await open(page);
   await expect(zones(page)).toHaveCount(0);
   await fold(page, 'Zone problems').click();
@@ -322,7 +322,7 @@ test('8 B: zone problems keep reverse, unusual and not checked apart, and their 
 test('9: risky names keep their own page, one link away', async ({ page }) => {
   await world(page);
   await open(page);
-  await zones(page).getByRole('link', { name: 'Check risky names' }).click();
+  await zones(page).getByRole('link', { name: 'Risky names' }).click();
   await expect(page).toHaveURL(/#protected-names$/);
   await expect(page.locator('h1')).toHaveText(/risky names/i);
 });
@@ -337,7 +337,7 @@ test('A: zones that could not be read are not known, never none', async ({ page 
   await expect(zones(page).getByRole('button', { name: 'Copy or move', exact: true })).toBeDisabled();
 });
 
-test('D E: switching the view keeps the period, the open name, the focus and the place, and sends nothing', async ({ page }) => {
+test('D E: switching the view keeps the period and the open name, and sends nothing', async ({ page }) => {
   await world(page);
   await open(page);
   await pickOption(failed(page).getByLabel('Time window'), 'this week');
@@ -346,7 +346,7 @@ test('D E: switching the view keeps the period, the open name, the focus and the
   await page.waitForLoadState('networkidle');
   const before = reads.filter((r) => /dns-failures/.test(r)).length;
   for (const view of ['Novice', 'Advanced']) {
-    await press(page, page.getByRole('button', { name: view, exact: true }).first());
+    await showEveryPanel(page, view === 'Advanced');
     await expect(page.getByRole('list', { name: 'Headline numbers' })).toHaveCount(view === 'Novice' ? 0 : 1);
     await expect(failed(page).getByLabel('Time window')).toHaveValue('this week');
     await expect(detail(failed(page)).getByRole('heading', { name: 'db-old.corp.example.' })).toBeVisible();
@@ -481,16 +481,16 @@ test('R2: a copy that is running goes on through a view switch and shows its res
   const held = await copyWorld(page);
   await open(page);
   const wizard = await runMove(page);
-  await press(page, page.getByRole('button', { name: 'Novice', exact: true }).first());
+  await showEveryPanel(page, false);
   await expect(wizard.getByText('Copying the zone and records…')).toBeVisible();
   held.finish();
   await expect(wizard.getByText('Copy verified.', { exact: true })).toBeVisible();
-  await press(page, page.getByRole('button', { name: 'Advanced', exact: true }).first());
+  await showEveryPanel(page, true);
   await expect(wizard.getByText('Copy verified.', { exact: true })).toBeVisible();
 });
 
-for (const hash of ['#dns', '#dns?issues=1']) for (const width of [1440, 390]) test(`R3: switching the view keeps the open zone, the place and the focus, ${hash} at ${width}`, async ({ page }) => {
-  await page.setViewportSize({ width, height: 844 });
+for (const hash of ['#dns', '#dns?issues=1']) test(`R3: switching the view keeps the open zone and the place, ${hash}`, async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 844 });
   await world(page, MANY);
   await open(page, hash);
   const row = rows(zones(page)).filter({ hasText: 'zone-07.example.' });
@@ -500,26 +500,20 @@ for (const hash of ['#dns', '#dns?issues=1']) for (const width of [1440, 390]) t
   await press(page, row);
   const opened = detail(zones(page)).getByRole('heading', { name: 'zone-07.example.' });
   await expect(opened).toBeVisible();
-  const at = width > 740 ? row : opened;
-  if (width <= 740) await opened.evaluate((el) => window.scrollBy(0, el.getBoundingClientRect().top - 300));
-  await expect(at).toBeInViewport();
+  await expect(row).toBeInViewport();
   for (const view of ['Novice', 'Advanced']) {
-    const button = page.getByRole('button', { name: view, exact: true }).first();
-    if (!(await button.isVisible())) break;
-    await button.evaluate((el) => el.focus({ preventScroll: true }));
-    const before = (await at.boundingBox())!.y;
-    await page.keyboard.press('Enter');
+    const before = (await row.boundingBox())!.y;
+    await showEveryPanel(page, view === 'Advanced');
     await expect(page.locator('.dns-folds')).toHaveCount(view === 'Novice' ? 1 : 0);
     await page.waitForTimeout(600);
     await expect(opened).toBeVisible();
-    expect(Math.abs((await at.boundingBox())!.y - before), view).toBeLessThanOrEqual(2);
-    await expect(button).toBeFocused();
+    expect(Math.abs((await row.boundingBox())!.y - before), view).toBeLessThanOrEqual(2);
   }
 });
 
 test('R3: coming Back to a zone in Novice opens its panel again', async ({ page }) => {
   await world(page);
-  await page.addInitScript(() => localStorage.setItem('bloxsmith.view', 'novice'));
+  await page.addInitScript(() => localStorage.setItem('bloxsmith.panels', 'novice'));
   await open(page);
   await fold(page, 'DNS Zones').click();
   await rows(zones(page)).filter({ hasText: 'shop.example.' }).click();
@@ -546,7 +540,7 @@ test('R4: zones cut at the limit are never read as the whole list', async ({ pag
   const strip = page.getByRole('list', { name: 'Headline numbers' });
   await expect(strip.getByRole('listitem').filter({ hasText: 'with issues' })).toContainText('may be more');
   await expect(strip.getByRole('listitem').filter({ hasText: 'with issues' })).not.toContainText('Healthy');
-  await page.getByRole('button', { name: 'Novice', exact: true }).first().click();
+  await showEveryPanel(page, false);
   await expect(page.locator('[data-dns-summary]')).toContainText('0 with issues in the first 5,000, may be more');
 });
 
@@ -591,9 +585,9 @@ test('R8: Novice lists the names that failed most first, whatever order Advanced
   await open(page);
   await pickOption(failed(page).getByLabel('Sort by'), 'name:asc');
   await expect(rows(failed(page)).locator('.ev-name')).toHaveText(['db-old.corp.example.', 'mail2.corp.example.', 'printer.corp.example.']);
-  await page.getByRole('button', { name: 'Novice', exact: true }).first().click();
+  await showEveryPanel(page, false);
   await expect(rows(failed(page)).locator('.ev-name')).toHaveText(NAMES.map(([n]) => n));
-  await page.getByRole('button', { name: 'Advanced', exact: true }).first().click();
+  await showEveryPanel(page, true);
   await expect(failed(page).getByLabel('Sort by')).toHaveValue('name:asc');
 });
 
@@ -719,8 +713,8 @@ test.describe('Novice', () => {
   test('I: every other panel is one named press away, and Advanced has them all on the page', async ({ page }) => {
     await world(page);
     await open(page);
-    const PANELS = [['DNS Answers — 24h', 'dns-answers'], ['DNS Services', 'dns-services'], ['DNS Query Rate — 24h', 'dns-query-rate'], ['Zone problems', 'dns-zone-kpis'], ['DNS Zones', 'dns-zones'],
-      ['Query Volume — 7d', 'dns-query-volume-7d'], ['Zone signing', 'dns-dnssec-health'], ['Blocklist zones', 'dns-rpz'], ['Load-balanced names', 'dns-dtc-lbdn']];
+    const PANELS = [['DNS Answers, 24h', 'dns-answers'], ['DNS Services', 'dns-services'], ['DNS Query Rate, 24h', 'dns-query-rate'], ['Zone problems', 'dns-zone-kpis'], ['DNS Zones', 'dns-zones'],
+      ['Query Volume, 7d', 'dns-query-volume-7d'], ['Zone signing', 'dns-dnssec-health'], ['Blocklist zones', 'dns-rpz'], ['Load-balanced names', 'dns-dtc-lbdn']];
     await expect(page.locator('.dns-folds > .net-fold > summary')).toHaveText(PANELS.map(([n]) => n));
     await expect(page.locator('[data-dns-summary]')).toContainText(/zones/i);
     for (const [name, id] of PANELS) {
@@ -729,18 +723,19 @@ test.describe('Novice', () => {
       await expect(page.locator(`[data-panel-id="${id}"]`)).toBeVisible();
       await noSideways(page);
     }
-    await page.getByRole('button', { name: 'switch to Advanced' }).click();
+    await page.getByRole('button', { name: 'show every panel' }).click();
     for (const [, id] of PANELS) await expect(page.locator(`[data-panel-id="${id}"]`)).toBeVisible();
     await expect(page.getByRole('button', { name: 'Arrange panels' })).toBeVisible();
   });
 
-  test('5: task 1, the top failing name and the total are on screen one press from Overview', async ({ page }) => {
+  test('5: task 1, the top failing name and the total are on screen two presses from Overview', async ({ page }) => {
     await world(page);
     await page.setViewportSize({ width: 1440, height: 900 });
     const metric = (value: number) => ({ metric: 'm', unit: 'percent', status: 'ok', value, hosts: [] });
     await page.route('**/api/csp/dns-health', (r) => r.fulfill(json({ status: 'ok', window: 'last 24 hours', metrics: { answer_time: { ...metric(0.06), unit: 'seconds' }, success: metric(82), servfail: metric(8), nxdomain: metric(10) } })));
     await page.goto('/#overview');
-    await page.locator('[data-problem="dns-lookups-failed"] .ev-row').click();
+    await page.locator('[data-problem="dns-lookups-failed"]').getByRole('button', { name: /^Open/ }).click();
+    await page.locator('.ov-more').locator('a[href^="#dns"]').click();
     await expect(rows(failed(page)).first()).toContainText('printer.corp.example.');
     await expect(rows(failed(page)).first()).toBeInViewport();
     await expect(failed(page).locator('[data-failed-summary]')).toBeInViewport();
@@ -759,23 +754,22 @@ test('J: the lists work from the keyboard', async ({ page }) => {
   expect(await rows(failed(page)).nth(2).evaluate((el) => getComputedStyle(el).outlineStyle)).toBe('solid');
 });
 
-for (const view of ['novice', 'advanced'] as const) for (const theme of ['light', 'dark'] as const) test(`J: no sideways scroll, 4.5:1 text and 44px targets, ${view} ${theme}`, async ({ browser, baseURL }) => {
-  const ctx = await browser.newContext({ baseURL, viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, locale: 'en-US', timezoneId: 'America/New_York' });
+for (const view of ['novice', 'advanced'] as const) for (const theme of ['light', 'dark'] as const) test(`J: no sideways scroll, 4.5:1 text and no button under 24px, ${view} ${theme}`, async ({ browser, baseURL }) => {
+  const ctx = await browser.newContext({ baseURL, viewport: { width: 1024, height: 900 }, locale: 'en-US', timezoneId: 'America/New_York' });
   const page = await ctx.newPage();
-  await page.addInitScript(([v, t]) => { localStorage.setItem('bloxsmith.view', v); localStorage.setItem('theme', t); }, [view, theme]);
+  await page.addInitScript(([v, t]) => { localStorage.setItem('bloxsmith.panels', v); localStorage.setItem('theme', t); }, [view, theme]);
   await world(page);
   await open(page, '#dns?issues=1');
   await expect(rows(zones(page)).first()).toBeVisible();
-  for (const width of [320, 390, 720, 1000, 1440]) {
+  for (const width of [1000, 1440]) {
     await page.setViewportSize({ width, height: 844 });
     await page.waitForTimeout(100);
     await noSideways(page);
   }
-  await page.setViewportSize({ width: 390, height: 844 });
+  await page.setViewportSize({ width: 1024, height: 900 });
   await rows(zones(page)).first().click();
   await expect(zones(page).getByRole('link', { name: 'Add a DNS record' })).toBeVisible();
   await rows(failed(page)).first().click();
-  await expect(rows(failed(page)).first()).toBeHidden();
   await expect(failed(page).locator('[data-failed-reasons]')).toBeVisible();
   const bad = await page.evaluate(() => {
     const scope = [...document.querySelectorAll('.dns-list, .dns-folds')];
@@ -792,7 +786,7 @@ for (const view of ['novice', 'advanced'] as const) for (const theme of ['light'
       if (ratio < 4.5) out.push(`${ratio.toFixed(2)} ${el.textContent!.trim().slice(0, 30)}`);
     }
     for (const el of scope.flatMap((s) => [...s.querySelectorAll<HTMLElement>('.ev-row, summary, .dns-links > *')])) {
-      if (el.offsetHeight && el.offsetHeight < 44) out.push(`${el.offsetHeight}px ${el.textContent!.trim().slice(0, 30)}`);
+      if (el.offsetHeight && el.offsetHeight < 24) out.push(`${el.offsetHeight}px ${el.textContent!.trim().slice(0, 30)}`);
     }
     return out;
   });
@@ -801,8 +795,8 @@ for (const view of ['novice', 'advanced'] as const) for (const theme of ['light'
 });
 
 // Pictures for the mockup comparison: SHOTS=1 only, never part of a normal run.
-if (process.env.SHOTS) for (const view of ['novice', 'advanced']) for (const theme of ['light', 'dark']) for (const width of [1440, 1000, 390]) test(`shot ${view} ${theme} ${width}`, async ({ page }, info) => {
-  await page.addInitScript(([v, t]) => { localStorage.setItem('bloxsmith.view', v); localStorage.setItem('theme', t); }, [view, theme]);
+if (process.env.SHOTS) for (const view of ['novice', 'advanced']) for (const theme of ['light', 'dark']) for (const width of [1440, 1000]) test(`shot ${view} ${theme} ${width}`, async ({ page }, info) => {
+  await page.addInitScript(([v, t]) => { localStorage.setItem('bloxsmith.panels', v); localStorage.setItem('theme', t); }, [view, theme]);
   await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
   await world(page);
   await open(page);

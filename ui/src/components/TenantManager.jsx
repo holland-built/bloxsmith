@@ -7,7 +7,6 @@ import ThemeSwitch from './ThemeSwitch.jsx'
 import DensitySwitch from './DensitySwitch.jsx'
 import { UpdateCheck } from './UpdateCheck.jsx'
 import AiProviderForm from './AiProviderForm.jsx'
-import PurposeChoice from './PurposeChoice.jsx'
 import GroupSwitches from './GroupSwitches.jsx'
 import Switch from './Switch.jsx'
 import { Drawer } from './ax/Dialog.jsx'
@@ -24,8 +23,7 @@ const rowBtn = 'flex-1 min-w-0 flex items-center gap-2 px-2.5 py-1.5 rounded-con
 // The seven sections of the drawer, in the order they are listed.
 const SECTIONS = [
   { id: 'connections', label: 'Connections' },
-  { id: 'pages', label: 'Pages' },
-  { id: 'purpose', label: "What it's for" },
+  { id: 'pages', label: 'Parts' },
   { id: 'write', label: 'Allow changes' },
   { id: 'integrations', label: 'Integrations' },
   { id: 'appearance', label: 'Appearance' },
@@ -900,15 +898,9 @@ export default function TenantManager({ onClose, onOpenHelp, onOpenSetup, initia
 
             </section>
 
-            <section className={section === 'pages' ? '' : 'hidden'} aria-label="Pages">
-            <SectionTitle says="Choose which parts of Bloxsmith the menu shows.">Pages</SectionTitle>
+            <section className={section === 'pages' ? '' : 'hidden'} aria-label="Parts">
+            <SectionTitle says="Choose which parts of Bloxsmith show.">Parts</SectionTitle>
               <GroupSwitches />
-            </section>
-
-            <section className={section === 'purpose' ? '' : 'hidden'} aria-label="What it's for">
-            <SectionTitle says="Say whether you are working on your network or practising.">What it&apos;s for</SectionTitle>
-              {/* The same question as Finish setting up; here demo data can also be removed. */}
-              <PurposeChoice idPrefix="tm" removable headingLevel={4} />
             </section>
 
             <section className={section === 'appearance' ? '' : 'hidden'} aria-label="Appearance">

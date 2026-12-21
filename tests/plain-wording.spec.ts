@@ -423,7 +423,8 @@ test('a block that was never sent says so instead of unknown', async ({ page }) 
 test('an Automate remove with no answer says the outcome is unknown', async ({ page }) => {
   await installBaselineWorld(page);
   const run = { id: 'r-1', tenant: 't/-', job: 'ip', title: 'IP address', created: '2026-11-05T12:00:00Z', status: 'built',
-    objects: [{ id: 'ipam/address/a1', kind: 'address', label: '10.2.1.7', state: 'created' }] };
+    objects: [{ id: 'ipam/address/a1', kind: 'address', label: '10.2.1.7', state: 'created' },
+      { id: 'ipam/address/a2', kind: 'address', label: '10.2.1.8', state: 'created' }] };
   await page.route('**/api/desk/spaces', (r) => r.fulfill({ json: { spaces: [] } }));
   await page.route('**/api/desk/runs', (r) => r.fulfill({ json: { tenant: 't/-', runs: [run] } }));
   await page.route('**/api/desk/remove', (r) => (r.request().postDataJSON().dry
@@ -431,7 +432,7 @@ test('an Automate remove with no answer says the outcome is unknown', async ({ p
     : r.fulfill({ status: 504, json: {} })));
   await page.goto('/#made');
   const row = page.locator('[data-run="r-1"]');
-  await row.getByRole('button', { name: 'Remove' }).click();
+  await row.getByRole('button', { name: 'Undo IP address' }).click();
   await row.locator('[data-remove-plan]').getByRole('button').first().click();
   await expect(row).toContainText(UNKNOWN);
 });
@@ -441,8 +442,9 @@ test('a made item with an unknown delete is not called undeletable', async ({ pa
   await page.route('**/api/desk/runs', (r) => r.fulfill({ json: { tenant: 't/-', runs: [{ id: 'r-1', title: 'IP address', created: '2026-11-05T12:00:00Z', tenant: 't/-', status: 'remove-failed',
     objects: [{ id: 'ipam/address/a1', kind: 'address', label: '10.2.1.7', state: 'failed', error: UNKNOWN }] }] } }));
   await page.goto('/#made');
-  // The item is one line; a failed delete is still "there", so the first view shows it.
+  // A failed delete is still "there", so the first view shows it, inside its job.
+  await page.locator('[data-run="r-1"] .calm-more').click();
   const row = page.locator('[data-made-item]').filter({ hasText: '10.2.1.7' });
-  await expect(row).toContainText('result unknown');
-  await expect(row).not.toContainText('could not be deleted');
+  await expect(row).toContainText('Result unknown');
+  await expect(row).not.toContainText(/could not be deleted/i);
 });

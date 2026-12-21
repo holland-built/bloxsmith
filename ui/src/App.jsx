@@ -1,5 +1,4 @@
 import { Component, Suspense, lazy, useEffect, useRef, useState } from 'react'
-import { flushSync } from 'react-dom'
 // Every tab is fetched on demand. Before this, all 15 were static imports and
 // the app shipped as one ~903 KB file, so opening #provision — a tab with no
 // charts on it at all — still downloaded recharts and the other 14 tabs.
@@ -34,7 +33,7 @@ const ChartBuilder = lazy(() => import('./tabs/ChartBuilder.jsx'))
 const DemoServer = lazy(() => import('./tabs/DemoServer.jsx'))
 const Lab = lazy(() => import('./tabs/Lab.jsx'))
 const Automate = lazy(() => import('./tabs/AutomatePage.jsx'))
-const PageIndex = lazy(() => import('./components/PageIndex.jsx'))
+const Demos = lazy(() => import('./tabs/Demos.jsx'))
 const DossierPage = lazy(() => import('./components/DossierPage.jsx'))
 import { PageHelp, Skeleton } from './components/ui.jsx'
 import { MACHINE_TEXT } from './lib/machineText.js'
@@ -50,17 +49,6 @@ import { sheetBtn } from './lib/sheetBtn.js'
 // budget tests/bundle-budget.spec.ts holds it to.
 const TenantManager = lazy(() => import('./components/TenantManager.jsx'))
 const SetupChecklist = lazy(() => import('./components/SetupChecklist.jsx'))
-// The phone's All pages menu. A computer never shows it, so only a phone fetches
-// it at the start; anywhere else it comes when a narrowed window opens it.
-const loadPhoneMenu = () => import('./components/PhoneMenu.jsx')
-let phoneMenu = lazy(loadPhoneMenu)
-if (window.matchMedia('(max-width: 767px)').matches) loadPhoneMenu().then((m) => { phoneMenu = m.default }, () => { /* Opening it says so. */ })
-// Once fetched it is drawn in the same step as the press, so the next key lands
-// in it. The state keeps one copy for as long as the menu is open.
-function PhoneMenu(props) {
-  const [Panel] = useState(() => phoneMenu)
-  return <Panel {...props} />
-}
 // The Cmd+K search. Until its file arrives its box is already there to type in.
 const Palette = lazy(() => import('./components/Palette.jsx'))
 function Search(props) {
@@ -77,7 +65,6 @@ function Search(props) {
     </LoadBoundary>
   )
 }
-const ViewOffer = lazy(() => import('./components/ViewOffer.jsx'))
 const BrandEdit = lazy(() => import('./components/BrandEdit.jsx'))
 // Puts the saved spacing on <html> before the first paint. This module used to
 // arrive through the Settings sheet's own imports; now that the sheet loads
@@ -86,31 +73,28 @@ const BrandEdit = lazy(() => import('./components/BrandEdit.jsx'))
 import './lib/density.js'
 import { JOB_TITLES, jobPageTitle } from './lib/automateJobs.js'
 import { PRESENT } from './lib/presentLink.js'
-import { INDEX_IDS, JOB_WORDS, PAGE_NAMES, PAGE_WORDS } from './lib/pageNames.js'
-const DocsPanel = lazy(() => import('./components/DocsPanel.jsx'))
+import { JOB_WORDS, PAGE_NAMES, PAGE_WORDS } from './lib/pageNames.js'
 const HeaderHelp = lazy(() => import('./components/HeaderHelp.jsx'))
-import AboutPage from './components/AboutPage.jsx'
+import { PageTitle } from './components/kit.jsx'
 import { useHashParams } from './lib/hash.js'
-import HeaderOrder from './components/HeaderOrder.jsx'
 import { followHeader } from './lib/headerHeight.js'
-import OneBox from './components/OneBox.jsx'
-import { JobRail, NavIcon } from './components/JobNav.jsx'
-import { navPages } from './lib/navPages.js'
-import { setView, useOffer, useView } from './lib/view.js'
-import ViewSwitch from './components/ViewSwitch.jsx'
-import PurposeSwitch from './components/PurposeSwitch.jsx'
-import ControlBoundary from './components/ax/ControlBoundary.jsx'
+import { NavIcon } from './components/JobNav.jsx'
+import PartsMenu from './components/PartsMenu.jsx'
+import { FrameTabs } from './lib/frame.js'
+import { litPage, movedPart, pagesIn, PARTS, partOf } from './lib/parts.js'
+import { usePageVias } from './lib/api.js'
+import { mergeVia, viaSentence } from './lib/via.js'
 import './components/frame.css'
-import { ThemeToggle } from './components/ThemeSwitch.jsx'
 import { BrandLogoImg } from './components/BrandLogo.jsx'
 import { useWriteTarget } from './lib/writeTarget.js'
-import { offNames, PAGE_GROUPS, pageOn, jobOn, useGroups } from './lib/groups.js'
+import { dropWaiting, pageHeld, whenFree } from './lib/wizardState.js'
+import { offNames, partsFor, pageOn, jobOn, useGroups } from './lib/groups.js'
 
 const Provision = lazy(() => import('./tabs/Provision.jsx'))
 const DemoData = () => (
   <div className="px-6 py-5">
-    <AboutPage page="Regional sites" title />
-    <Provision mode="seed" />
+    <PageTitle>Demo network</PageTitle>
+    <div className="job-page"><Provision mode="seed" /></div>
   </div>
 )
 
@@ -137,11 +121,11 @@ const TABS = [
   // with the write-capable tabs whose name it shares.
   { id: 'changes', label: PAGE_NAMES.changes, el: Changes },
   { id: 'automate', label: PAGE_NAMES.automate, el: Automate },
-  { id: 'selfservice', label: PAGE_NAMES.selfservice, el: Automate, href: '#automate?job=ip', gate: 'network' },
-  { id: 'provision', label: PAGE_NAMES.provision, el: Automate, href: '#automate?job=network&more=1', gate: 'network' },
-  { id: 'editor', label: PAGE_NAMES.editor, el: Automate, href: '#automate?job=edit', gate: 'network' },
-  { id: 'demo-data', label: PAGE_NAMES['demo-data'], el: DemoData, gate: 'demo' },
-  { id: 'demo-ready', label: PAGE_NAMES['demo-ready'], el: Automate, href: '#automate?job=demo', gate: 'demo' },
+  { id: 'selfservice', label: PAGE_NAMES.selfservice, el: Automate, href: '#automate?job=ip', gate: 'made' },
+  { id: 'provision', label: PAGE_NAMES.provision, el: Automate, href: '#automate?job=network&more=1', gate: 'made' },
+  { id: 'editor', label: PAGE_NAMES.editor, el: Automate, href: '#automate?job=edit', gate: 'made' },
+  { id: 'demo-data', label: PAGE_NAMES['demo-data'], el: DemoData, gate: 'demos' },
+  { id: 'demo-ready', label: PAGE_NAMES['demo-ready'], el: Automate, href: '#automate?job=demo', gate: 'demos' },
   { id: 'drift', label: PAGE_NAMES.drift, el: Drift },
   { id: 'lists', label: PAGE_NAMES.lists, el: SiteLists },
   { id: 'protected-names', label: PAGE_NAMES['protected-names'], el: ProtectedNames },
@@ -172,54 +156,23 @@ function hashTab() {
   return PAGES.some((t) => t.id === h) ? h : 'overview'
 }
 
-// ---------- group nav ----------
-//
-// 14 tabs used to render as one flat strip fitted by ~165 lines of
-// measure-then-render machinery (hidden probes, a ResizeObserver, a
-// callback-ref mount detector) whose entire job was squeezing 14 items into
-// one row. From md up the groups now fold open in the page menu on the left
-// (components/JobNav.jsx), under the everyday jobs; on a phone they are in the
-// header's "All pages" menu. Nothing is measured at all.
-//
-// This is a presentation layer OVER `TABS`. Tab ids, their order in `TABS`,
-// `hashTab()` and the Palette are all untouched — every `#id` URL keeps
-// behaving exactly as before, it is only the way a tab is *reached by mouse*
-// that changed.
-const GROUPS = [
-  { id: 'overview', label: 'Overview', tabIds: ['overview', 'daily', 'ai'] },
-  { id: 'investigate', label: 'Investigate', tabIds: ['network', 'dns', 'assets', 'infra', 'security', 'incidents', 'protected-names'] },
-  {
-    id: 'make-a-change', label: 'Make a change', note: 'Changes your Infoblox',
-    tabIds: ['automate', 'selfservice', 'provision', 'editor', 'lists'],
-  },
-  { id: 'history', label: 'History', note: 'Undo changes your Infoblox', tabIds: ['changes', 'audit', 'made'] },
-  {
-    id: 'demos', label: 'Demos',
-    tabIds: ['demo-ready', 'demo', 'demo-data', 'lab', 'protected-demo'],
-    subheadings: { 'demo-ready': 'Prepare a demo account', demo: 'Prepare a demo account', 'demo-data': 'Prepare a demo account', lab: 'Prepare a demo account', 'protected-demo': 'Samples only' },
-  },
-  { id: 'reports', label: 'Reports', tabIds: ['best-practices', 'health-report', 'value', 'drift', 'chart', 'visibility'] },
-]
+// Demos is one page that lists every demo.
+const DEMOS_PAGE = { id: 'demos', label: 'Demos', el: Demos }
+const PAGES = [...TABS, ...HIDDEN_PAGES, DEMOS_PAGE]
 
-// Investigate, Demos and Reports each have a page that lists what is in them
-// (components/PageIndex.jsx), at the group's own id and under its own name.
-const INDEX_PAGES = GROUPS.filter((g) => INDEX_IDS.includes(g.id)).map((g) => ({ id: g.id, label: g.label, el: PageIndex }))
-const PAGES = [...TABS, ...HIDDEN_PAGES, ...INDEX_PAGES]
-
-// Dev-only completeness check. A tab missing from every group is unreachable
-// by mouse (its hash still works, so nothing throws and nothing looks broken —
-// which is exactly why this needs to shout at the developer who adds tab 15).
+// Dev-only completeness check: a page in no part (lib/parts.js) has no tab lit
+// and no tick box, and its hash still works, so nothing else would say so.
 if (import.meta.env?.DEV) {
-  const seen = GROUPS.flatMap((g) => g.tabIds)
-  const dupes = seen.filter((id, i) => seen.indexOf(id) !== i)
-  const missing = TABS.map((t) => t.id).filter((id) => !seen.includes(id))
-  const unknown = seen.filter((id) => !TABS.some((t) => t.id === id))
-  if (missing.length || unknown.length || dupes.length) {
-    throw new Error(
-      `GROUPS must cover every TABS id exactly once — ` +
-        `missing: [${missing}], unknown: [${unknown}], duplicated: [${dupes}]`,
-    )
-  }
+  const lost = TABS.map((t) => t.id).filter((id) => !partOf(id))
+  if (lost.length) throw new Error(`lib/parts.js must hold every page. Missing: ${lost}`)
+}
+
+// The bottom line's last words: which way the page was read, and why not the MCP.
+function ReadBy() {
+  const via = mergeVia(usePageVias())
+  if (!via) return null
+  const line = !via.api ? 'Read with the Infoblox MCP' : via.mcp ? 'Read with the Infoblox MCP, some with the API' : 'Read with the Infoblox API'
+  return via.api ? <details className="frame-via"><summary>{line}</summary><p>{viaSentence(via)}</p></details> : <span>{line}</span>
 }
 
 // Cmd+K finds pages and jobs by today's name and by the names they used to have.
@@ -312,12 +265,7 @@ const savedDomain = () => {
 
 export default function App() {
   const [tab, setTab] = useState(hashTab)
-  const view = useView()
-  const offer = useOffer()
   const params = useHashParams()
-  const navTab = tab === 'automate'
-    ? ({ ip: 'selfservice', network: 'provision', edit: 'editor', demo: 'demo-ready' }[params.job] || tab)
-    : tab
   // The header and report use the same ordered answer for this account.
   const write = useWriteTarget()
   const target = write.data
@@ -332,7 +280,6 @@ export default function App() {
   const allowed = (id) => (id !== 'health-report' || healthReport.enabled) && pageOn(switches, TABS.find((t) => t.id === id)?.gate || id)
   const [showAccounts, setShowAccounts] = useState(false)
   const [showHeaderHelp, setShowHeaderHelp] = useState(false)
-  const [showPhoneHelp, setShowPhoneHelp] = useState(false)
   const [showBrand, setShowBrand] = useState(false)
   // The setup checklist: VaultGate sends bx:open-setup once, right after the
   // first key is saved; Settings opens it after that.
@@ -400,7 +347,13 @@ export default function App() {
   // by tab. That destroys the old tab immediately and the heading vanishes for
   // 37 of 97 frames — tests/tab-switch-no-flash.spec.ts is what caught that.
   useEffect(() => {
-    const on = () => setTab(hashTab())
+    // An old list of pages has a tab in its place now.
+    const on = () => {
+      const moved = movedPart(location.hash)
+      if (moved) location.replace(moved)
+      else setTab(hashTab())
+    }
+    on()
     window.addEventListener('hashchange', on)
     return () => window.removeEventListener('hashchange', on)
   }, [])
@@ -409,65 +362,42 @@ export default function App() {
   // search, and its address says so instead of drawing the page.
   const switches = useGroups()
   const shownTabs = TABS.filter((t) => allowed(t.id)).map((t) => ({ ...t, words: PAGE_WORDS[t.id] || '' }))
-  const shownGroups = GROUPS.map((g) => ({ ...g, href: INDEX_IDS.includes(g.id) && `#${g.id}`, tabIds: g.tabIds.filter((id) => allowed(id)) })).filter((g) => g.tabIds.length)
   const shownJobs = JOB_PICKS.filter((j) => jobOn(switches, j.id.split('=')[1]))
   // Whether an address the search would open is switched on.
   const opens = (hash) => {
     const [id, query] = hash.split('?')
     return id === 'automate' ? jobOn(switches, new URLSearchParams(query).get('job')) : allowed(id)
   }
-  const shownIndexes = INDEX_PAGES.filter((p) => allowed(p.id)).map((p) => ({ ...p, words: '' }))
-  const historyPages = navPages(GROUPS.find((g) => g.id === 'history'), shownTabs)
-  // With Product off, a plain address lands on the first page there is.
-  const landing = !pageOn(switches, 'overview') && shownTabs[0]?.id
+  const shownParts = PARTS.filter((p) => switches[p.id]).map((p) => ({ ...p, links: pagesIn(p, allowed) }))
+  const part = tab === 'automate' && params.job === 'demo' ? PARTS.find((p) => p.id === 'demos') : partOf(tab)
+  const frame = { part: part?.label ?? '', pages: shownParts.find((p) => p.id === part?.id)?.links ?? [], lit: litPage(tab, params) }
+  const foot = useState(null)
+  // With Dashboard off, a plain address opens the first part there is.
+  const landing = !switches.dashboard && shownParts[0]?.links[0]?.href
   useEffect(() => {
-    if (landing && !location.hash) location.replace(`#${landing}`)
+    if (landing && !location.hash) location.replace(landing)
   }, [landing])
-  const searchable = [...shownIndexes, ...shownJobs, ...(allowed('demos') ? [PRESENT] : [])]
+  const searchable = [...(allowed('demos') ? [{ ...DEMOS_PAGE, words: '' }] : []), ...shownJobs, ...(allowed('demos') ? [PRESENT] : [])]
   const Active = PAGES.find((t) => t.id === tab)?.el ?? Overview
 
-  // Exactly one group menu is open at a time: `openGroup` holds its id, or
-  // null. (The flat nav's boolean `menuOpen` could not express that, because
-  // it only ever had one menu to describe.)
-  const [openGroup, setOpenGroup] = useState(null)
-  const btnRefs = useRef({})
-  const menuRef = useRef(null)
-  const mainRef = useRef(null)
-  // All pages exists below md only. Widening the window past md while it is
-  // open would hide the menu with focus still inside it, so close it then and
-  // hand focus to the page.
+  // A part switched off while one of its changes is on its way, or its result is
+  // on screen, keeps that page until it is done, so the outcome is never lost.
+  const opened = useRef('')
+  const [, redraw] = useState(0)
+  const waits = !allowed(tab) && opened.current === tab && pageHeld()
+  const shown = allowed(tab) || waits
+  useEffect(() => { opened.current = shown ? tab : '' }, [shown, tab])
   useEffect(() => {
-    const mq = window.matchMedia('(min-width: 768px)')
-    const onChange = (e) => {
-      if (!e.matches) return
-      // The whole All pages area hides from md up: its button as well as its
-      // open menu. Chrome drops focus from a hidden button to <body> before
-      // this event arrives, so focus that was just dropped counts too.
-      const a = document.activeElement
-      if (!a || a === document.body || a.closest('nav[aria-label="All pages"]')) mainRef.current?.focus({ preventScroll: true })
-      setOpenGroup((g) => (g === 'menu' ? null : g))
-    }
-    mq.addEventListener('change', onChange)
-    return () => mq.removeEventListener('change', onChange)
-  }, [])
+    if (!waits) return undefined
+    const free = () => redraw((n) => n + 1)
+    whenFree(free)
+    return () => dropWaiting(free)
+  }, [waits])
+
+  const mainRef = useRef(null)
   const settingsBtnRef = useRef(null)
-  // Help from the phone menu is about one page, so a new page puts it away and
-  // keeps the focus that goes with it. Closing it by hand gives focus back to the
-  // menu button, once Help is gone.
-  useEffect(() => setShowPhoneHelp(false), [tab])
-  const closePhoneHelp = () => {
-    setShowPhoneHelp(false)
-    setTimeout(() => btnRefs.current.menu?.focus())
-  }
-  // Settings opens from the header and from the foot of the side menu, and gives
-  // focus back to the one that was used while it is still on screen.
-  const settingsFrom = useRef(null)
-  const openSettings = (e) => { settingsFrom.current = e.currentTarget; setShowAccounts(true) }
-  const focusSettings = () => {
-    const from = settingsFrom.current
-    settingsFrom.current = null
-    ;(from?.getClientRects().length ? from : settingsBtnRef.current)?.focus()
-  }
+  const openSettings = () => setShowAccounts(true)
+  const focusSettings = () => settingsBtnRef.current?.focus({ preventScroll: true })
   // A job is a destination of its own: Build a site has no menu line, but it
   // has its own title and Help.
   const activeLabel = tab === 'automate' ? jobPageTitle(params.job) : PAGES.find((t) => t.id === tab)?.label ?? ''
@@ -476,82 +406,6 @@ export default function App() {
   useEffect(() => {
     document.title = activeLabel ? `${activeLabel} — Bloxsmith` : 'Bloxsmith'
   }, [activeLabel])
-
-  // Any tab change dismisses the open menu — including a hash change that
-  // came from somewhere else entirely (a card drill-down, the palette).
-  useEffect(() => {
-    setOpenGroup(null)
-  }, [tab])
-
-  // Outside-click + Escape: same behaviour as the More menu this replaces,
-  // with the boolean swapped for "which group".
-  useEffect(() => {
-    if (!openGroup) return undefined
-    const onDocClick = (e) => {
-      if (menuRef.current?.contains(e.target)) return
-      if (btnRefs.current[openGroup]?.contains(e.target)) return
-      // The "could not load" message stands in for the menu. Closing it on the
-      // press would take its buttons away before the click reached them.
-      if (e.target.closest?.('[data-load-failed]')) return
-      setOpenGroup(null)
-    }
-    const onKey = (e) => {
-      if (e.key === 'Escape') {
-        btnRefs.current[openGroup]?.focus()
-        setOpenGroup(null)
-      }
-    }
-    document.addEventListener('mousedown', onDocClick)
-    document.addEventListener('keydown', onKey)
-    return () => {
-      document.removeEventListener('mousedown', onDocClick)
-      document.removeEventListener('keydown', onKey)
-    }
-  }, [openGroup])
-
-  // A `role="menu"` promises menu keyboard behaviour to anyone driving this
-  // from the keyboard or from a screen reader's menu mode. It shipped with the
-  // role and none of the behaviour: focus stayed on the trigger, so ArrowDown
-  // scrolled the document instead of moving between items. These two pieces —
-  // focus enters the menu on open, arrows move inside it — are what makes the
-  // role true. Escape and outside-click are handled above; this deliberately
-  // does not grow a second copy of them.
-  const menuItems = () => [...(menuRef.current?.querySelectorAll('[role="menuitem"]') ?? [])]
-
-  // "All pages, reports and settings · Advanced": the full menu in one press,
-  // with the keyboard at its first page. The rail has it from 768px up, the All
-  // pages menu below that.
-  const showAllPages = () => {
-    const phone = !window.matchMedia('(min-width: 768px)').matches
-    flushSync(() => {
-      setView('advanced')
-      if (phone) setOpenGroup('menu')
-    })
-    if (!phone) document.querySelector('[data-job-rail] a')?.focus()
-  }
-
-  const onMenuKey = (e) => {
-    const items = menuItems()
-    if (!items.length) return
-    const at = items.indexOf(document.activeElement)
-    const go = (i) => {
-      e.preventDefault() // Arrow keys must move focus, never scroll the page.
-      items[(i + items.length) % items.length].focus()
-    }
-    if (e.key === 'ArrowDown') go(at + 1)
-    else if (e.key === 'ArrowUp') go(at - 1)
-    else if (e.key === 'Home') go(0)
-    else if (e.key === 'End') go(items.length - 1)
-  }
-
-  // ArrowDown/ArrowUp on a closed trigger opens its menu, which is both the
-  // standard binding and the reason those two keys cannot scroll the page from
-  // the nav bar either.
-  const onTriggerKey = (id) => (e) => {
-    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return
-    e.preventDefault()
-    setOpenGroup(id)
-  }
 
   // Focus after a tab change. Activating a menu item unmounts the item it was
   // on, which drops focus to BODY: the keyboard user restarts at the top of the
@@ -631,113 +485,37 @@ export default function App() {
           <div className="frame-root">
             {/* A button, not a link: the address hash is the router. */}
             <button type="button" className="frame-skip" onClick={() => mainRef.current?.focus()}>Skip to content</button>
-            <JobRail tab={navTab} groups={shownGroups} tabs={shownTabs} logo={logo} view={view} onAllPages={showAllPages} foot={<>
-              {/* Every tab's label is a "## " heading in docs/TABS.md. */}
-              <PageHelp key={tab} anchor={activeLabel} />
-              <button type="button" className="frame-foot-row" aria-label="Open Settings" aria-haspopup="dialog" aria-expanded={!!showAccounts} onClick={openSettings}><NavIcon name="settings" size={18} />Settings</button>
-            </>} />
             <div className="frame-col">
               <header ref={followHeader} className="frame-top">
-                <div className="frame-bar">
-                <HeaderOrder>
-                <div key="lead" className="frame-lead">
-                  <span className="frame-phone-logo">{logo}</span>
-                  {/* The "All pages" menu, on a phone only: from md up every page
-                      is in the side rail. */}
-                  <nav aria-label="All pages" className="shrink-0 flex items-center md:hidden">
-                    <div className="relative flex shrink-0">
-                      <button
-                        ref={(el) => { btnRefs.current.menu = el }}
-                        type="button"
-                        data-menu="all"
-                        aria-haspopup="menu"
-                        aria-expanded={openGroup === 'menu'}
-                        onClick={() => setOpenGroup(openGroup === 'menu' ? null : 'menu')}
-                        onKeyDown={onTriggerKey('menu')}
-                        className="frame-menu-btn"
-                      >
-                        <NavIcon name="menu" />
-                        <span className="sr-only">All pages</span>
-                      </button>
-                      {openGroup === 'menu' && (
-                        <LoadBoundary what="The menu" onClose={() => setOpenGroup(null)}><Suspense fallback={null}>
-                          <PhoneMenu menuRef={menuRef} groups={shownGroups} tabs={shownTabs} tab={navTab} view={view} onAllPages={showAllPages} anchor={btnRefs.current.menu}
-                            brand={<BrandLogoImg domain={brandDomain} bust={logoBust} className="h-7 w-7 rounded-mark" />}
-                            onHelp={() => { setOpenGroup(null); setShowPhoneHelp(true) }}
-                            onSettings={() => { setOpenGroup(null); setShowAccounts(true) }} settingsNote={settingsNote}
-                            onClose={() => setOpenGroup(null)} onKeyDown={onMenuKey}
-                            // The chosen row goes with the menu. Choosing the page already open
-                            // changes no tab, so nothing else would give focus a place to land.
-                            onPick={() => { setOpenGroup(null); mainRef.current?.focus() }} />
-                        </Suspense></LoadBoundary>
-                      )}
-                    </div>
-                  </nav>
-                </div>
-                <div key="search" className="frame-search"><NavIcon name="search" /><OneBox tabs={shownTabs} jobs={searchable} opens={opens} /></div>
-                {/* The header's box is hidden on a phone; this opens the same search. */}
-                <button
-                  key="find"
-                  type="button"
-                  className="frame-icon frame-phone-search"
-                  aria-label="Search"
-                  aria-keyshortcuts="Meta+K Control+K"
-                  onClick={openSearch}
-                >
-                  <NavIcon name="search" />
-                </button>
-                {/* Opens the chat only: what is typed in Search stays there, and nothing is sent. */}
-                {allowed('ai') && (
-                  <a key="ask" href="#ai" className="frame-ask" aria-current={tab === 'ai' ? 'page' : undefined}>
-                    {PAGE_NAMES.ai}
-                  </a>
-                )}
-                <ViewSwitch key="view" />
-                <UpdateButton key="updates" />
-                <ThemeToggle key="theme" />
-                  <button
-                    key="settings"
-                    ref={settingsBtnRef}
-                    type="button"
-                    onClick={openSettings}
-                    title={settingsNote ? `Settings — ${settingsNote.toLowerCase()}` : 'Settings'}
-                    aria-label="Settings"
-                    aria-description={settingsNote || undefined}
-                    aria-haspopup="dialog"
-                    aria-expanded={!!showAccounts}
-                    className="frame-icon"
-                  >
-                    {settingsNote && <span aria-hidden="true" className="frame-dot" />}
-                    <NavIcon name="settings" />
-                  </button>
-                </HeaderOrder>
-                </div>
-                <div className="frame-context">
-                  <PurposeSwitch />
-                  <ConnStatus write={write} />
-                  <div className="frame-read"><LastRead /><RefreshControl /></div>
+                <div className="frame-brand">{logo}<span>Bloxsmith</span></div>
+                <nav aria-label="Parts" className="frame-parts">
+                  {shownParts.map((p) => <a key={p.id} href={p.links[0]?.href} aria-current={p.id === part?.id ? 'page' : undefined}>{p.label}</a>)}
+                </nav>
+                <div className="frame-tools">
+                  <ConnStatus write={write} foot={foot[0]} />
+                  <UpdateButton />
+                  <button type="button" className="frame-icon" aria-label="Search" title="Search" aria-keyshortcuts="Meta+K Control+K" onClick={openSearch}><NavIcon name="search" size={18} /></button>
+                  {/* Every page's label is a "## " heading in docs/TABS.md. */}
+                  <PageHelp key={tab} anchor={activeLabel} />
+                  <PartsMenu buttonRef={settingsBtnRef} note={settingsNote} onSettings={openSettings} />
                 </div>
               </header>
-              {offer && <ControlBoundary fallback={null}><ViewOffer /></ControlBoundary>}
-              {/* Novice has one History choice, so its pages are named here.
-                  Advanced names them in the menu. */}
-              {view === 'novice' && historyPages.some((t) => t.id === tab) && (
-                <nav aria-label="History pages" className="frame-tabs">
-                  {historyPages.map((t) => <a key={t.id} href={`#${t.id}`} aria-current={t.id === tab ? 'page' : undefined}>{t.label}</a>)}
-                </nav>
-              )}
               {/* The landing place for focus after a tab change, and the only
                   named region on the page: its name is the tab, so a screen
                   reader that lands here is told which tab it landed on. */}
-              <main ref={mainRef} tabIndex={-1} aria-label={`${activeLabel} page`} className="frame-main">
+              <FrameTabs.Provider value={frame}><main ref={mainRef} tabIndex={-1} aria-label={`${activeLabel} page`} className="frame-main">
                 <TabErrorBoundary tab={tab}>
                   <Suspense fallback={<TabLoading />}>
-                    {allowed(tab) || tab === 'health-report' ? <Active page={tab} title={activeLabel} pages={shownTabs} onAllPages={view === 'novice' ? showAllPages : undefined} healthReport={healthReport} onOpenSettings={section => setShowAccounts(section)} /> : (
-                      <p className="p-5 text-copy text-txt" data-group-off="">This page is switched off. Turn on {offNames(PAGE_GROUPS[TABS.find((t) => t.id === tab)?.gate || tab])} in Settings.</p>
+                    {shown || tab === 'health-report' ? <Active page={tab} title={activeLabel} pages={shownTabs} healthReport={healthReport} onOpenSettings={section => setShowAccounts(section)} /> : (
+                      <p className="p-5 text-copy text-txt" data-group-off="">This page is switched off. Turn on {offNames(partsFor(TABS.find((t) => t.id === tab)?.gate || tab))} in Parts and settings.</p>
                     )}
                   </Suspense>
                 </TabErrorBoundary>
-              </main>
+              </main></FrameTabs.Provider>
+              <footer className="frame-foot">
+                <div className="frame-read"><LastRead /><RefreshControl /></div>
+                <div className="frame-foot-end"><ReadBy /><span ref={foot[1]} className="frame-may" /></div>
+              </footer>
             </div>
           </div>
           <Search tabs={shownTabs} jobs={searchable} opens={opens} onPick={(id) => { location.hash = id }} />
@@ -773,8 +551,6 @@ export default function App() {
             the same reason: inert content is not exposed at all, so a dialog
             rendered inside it would be unreachable by the pointer, the Tab key
             and a screen reader alike. */}
-        {/* Help from the phone menu, which has closed by now. */}
-        {showPhoneHelp && <LoadBoundary what="Help" onClose={closePhoneHelp}><Suspense fallback={null}><DocsPanel anchor={activeLabel} onClose={closePhoneHelp} /></Suspense></LoadBoundary>}
         {showHeaderHelp && <Suspense fallback={<p role="status">Loading Help…</p>}><HeaderHelp onClose={() => setShowHeaderHelp(false)} /></Suspense>}
         {showSetup && (
           <Suspense fallback={null}>

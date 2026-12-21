@@ -90,7 +90,7 @@ mkdir -p "$STATE" "$TRUST"
 # Every Settings group on, so the suite reaches every page: a fresh install has
 # Demo off. The defaults and the off states have their own tests
 # (go/internal/server/groups_test.go, tests/group-switches.spec.ts).
-echo '{"product":true,"health":true,"demo":true}' > "$STATE/groups.json"
+echo '{"version":2,"dashboard":true,"automation":true,"reports":true,"demos":true,"product":true,"health":true,"demo":true}' > "$STATE/groups.json"
 
 SRV=""
 cleanup() {

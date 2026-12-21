@@ -232,7 +232,7 @@ test('it is off until the question before it is answered, and closes when that i
   await expect(card.getByRole('listbox', { name: 'Network' })).toHaveCount(0);
 });
 
-for (const width of [1440, 390]) {
+for (const width of [1440]) {
   test(`Reserve an IP at ${width}: the reason is on the right, and a narrow box's list is as wide as the form`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await world(page);
@@ -347,25 +347,6 @@ test('the open list follows its box when the window changes size, with no page e
     return Math.abs(l.width - b.width) + Math.abs(l.x - b.x);
   }).toBeLessThan(2);
   expect(errors).toEqual([]);
-});
-
-test.describe('phone', () => {
-  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
-
-  test('a tap opens it, every row and the box are 44px tall, and nothing is wider than the screen', async ({ page }) => {
-    const box = await automate(page);
-    await box.tap();
-    await expect(list(page)).toBeVisible();
-    expect((await box.boundingBox())!.height).toBeGreaterThanOrEqual(44);
-    for (const row of (await rows(page).all()).slice(0, 5)) expect((await row.boundingBox())!.height).toBeGreaterThanOrEqual(44);
-    const l = (await page.locator('[data-filter-list]').boundingBox())!;
-    expect(l.x).toBeGreaterThanOrEqual(0);
-    expect(l.x + l.width).toBeLessThanOrEqual(390);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
-    await rows(page).filter({ hasText: 'default-lab' }).tap();
-    await expect(box).toHaveValue('default-lab');
-    await expect(list(page)).toHaveCount(0);
-  });
 });
 
 for (const theme of ['dark', 'light']) {

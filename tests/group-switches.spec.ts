@@ -1,16 +1,18 @@
 import type { Page, Route } from '@playwright/test';
-import { test, expect } from './fixtures';
+import { test, expect, openSettings } from './fixtures';
 import { installBaselineWorld } from './page-fixtures';
+import { nextStep, startJob } from './wizard-helpers';
+import { pickOption } from './pick-option';
 
-const json = (route: Route, body: unknown) =>
-  route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
+// The four ticks under Parts and settings: a part that is off is gone everywhere.
+const json = (route: Route, body: unknown, status = 200) =>
+  route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
+type Parts = { dashboard: boolean; automation: boolean; reports: boolean; demos: boolean };
+const NAMES = ['dashboard', 'automation', 'reports', 'demos'] as const;
+const only = (...on: string[]) => Object.fromEntries(NAMES.map((n) => [n, on.includes(n)])) as Parts;
 
-async function world(page: Page, groups: Record<string, boolean>) {
+async function world(page: Page, groups: Parts) {
   await installBaselineWorld(page);
-  await page.addInitScript(() => {
-    localStorage.setItem('bloxsmith.nav.full', '1');
-    localStorage.setItem('bloxsmith.nav.open', '["overview","investigate","make-a-change","history","demos","reports"]');
-  });
   await page.route('**/api/vault/status*', (route) =>
     json(route, { exists: true, ready: true, unlocked: true, vaultMode: true, active: 'a', tenants: [{ id: 'a', label: 'Example' }], groups }));
   await page.route('**/api/groups', (route) => {
@@ -18,114 +20,136 @@ async function world(page: Page, groups: Record<string, boolean>) {
     return json(route, { ok: true, groups });
   });
 }
+const tabs = (page: Page) => page.getByRole('navigation', { name: 'Parts' }).getByRole('link');
+const menu = (page: Page) => page.getByRole('dialog', { name: 'Parts and settings' });
+const tick = (page: Page, name: string) => menu(page).getByRole('checkbox', { name: new RegExp(`^${name}`) });
 
-const link = (page: Page, id: string) => page.locator(`a[href="#${id}"]`);
-
-test('a group that is off leaves the menu, search and its address', async ({ page }) => {
-  await world(page, { product: true, health: true, demo: false });
-  await page.goto('/#demo');
-  await expect(page.locator('main [data-group-off]')).toContainText('Turn on Demo in Settings');
-  await expect(link(page, 'drift').first()).toBeVisible();
-  await expect(link(page, 'demo')).toHaveCount(0);
-  await expect(link(page, 'protected-demo')).toHaveCount(0);
-  await page.keyboard.press('ControlOrMeta+k');
-  const search = page.getByRole('dialog');
-  await search.getByLabel('Search tabs, IP or hostname').fill('demo');
-  await expect(search).not.toContainText('Regional sites');
-  await expect(search).not.toContainText('Build a demo');
-});
-
-test('with Product off a plain address lands on a page that is on', async ({ page }) => {
-  await world(page, { product: false, health: true, demo: false });
-  await page.goto('/');
-  await expect(page).toHaveURL(/#daily$/);
-  await expect(link(page, 'network')).toHaveCount(0);
-});
-
-const MENU: Record<string, string[]> = {
-  Overview: ['ai'], Investigate: ['network', 'dns', 'assets', 'infra', 'security', 'incidents'],
-  'Make a change': ['automate?job=ip', 'automate?job=network&more=1', 'automate?job=edit', 'lists'],
-  History: ['audit', 'made'], Reports: ['value', 'chart'],
-};
-// The page each group's name opens. With Overview off, that is the first page left.
-const HOME: Record<string, string> = { Overview: 'overview', Investigate: 'investigate', 'Make a change': 'automate', History: 'changes', Demos: 'demos', Reports: 'reports' };
-const HEALTH: Record<string, string[]> = { Overview: ['daily'], Investigate: ['protected-names'], Reports: ['best-practices', 'drift', 'visibility'] };
-// Make a change keeps its job list for Build a demo, which is a Demo job.
-const DEMOS: Record<string, string[]> = { 'Make a change': [], Demos: ['automate?job=demo', 'demo', 'demo-data', 'lab', 'protected-demo'] };
-
-for (const width of [390, 1440]) for (const [on, expected] of [['product', MENU], ['health', HEALTH], ['demo', DEMOS]] as const) {
-  test(`${width}px: with only ${on} on, each group holds just its own pages and empty groups go`, async ({ page }) => {
-    await page.setViewportSize({ width, height: 900 });
-    await world(page, { product: on === 'product', health: on === 'health', demo: on === 'demo' });
-    const home = (name: string) => name === 'Overview' && on === 'health' ? 'daily' : HOME[name];
-    await page.goto(`/#${home(Object.keys(expected)[0])}`);
-    if (width === 390) await page.locator('header button[data-menu]').click();
-    const groups = page.locator(width === 390 ? 'header [role="menu"] [role="group"]' : 'nav[aria-label="Pages"] [role="group"]');
-    // On a phone the group's name is a link inside the group. In the side menu it
-    // stands above the list, and a group with nothing else in it has no list.
-    const links = Object.fromEntries(Object.entries(expected).filter(([, ids]) => width === 390 || ids.length).map(([name, ids]) => [name, width === 390 ? [home(name), ...ids] : ids]));
-    await expect(groups).toHaveCount(Object.keys(links).length);
-    if (width === 1440) {
-      const names = page.locator('nav[aria-label="Pages"] .menu-group-link');
-      await expect(names).toHaveText(Object.keys(expected));
-      expect(await names.evaluateAll((els) => els.map((a) => a.getAttribute('href')!.slice(1)))).toEqual(Object.keys(expected).map(home));
-    }
-    const shown = await groups.evaluateAll((els) => Object.fromEntries(els.map((el) =>
-      [el.getAttribute('aria-label'), [...el.querySelectorAll('a')].map((a) => a.getAttribute('href')!.slice(1))])));
-    expect(shown).toEqual(links);
-    if (on === 'demo') await expect(groups.locator('.menu-subheading')).toHaveText(['Prepare a demo account', 'Samples only']);
+const FIRST: Record<string, string> = { dashboard: '', automation: '#made', reports: '#best-practices', demos: '#demos' };
+for (let i = 1; i < 16; i++) {
+  const on = NAMES.filter((_, n) => i & (1 << n));
+  test(`with ${on.join(', ')} on, those tabs show and a plain address opens the first`, async ({ page }) => {
+    await world(page, only(...on));
+    await page.goto('/');
+    await expect(tabs(page)).toHaveText(on.map((n) => n[0].toUpperCase() + n.slice(1)));
+    await expect(tabs(page).first()).toHaveAttribute('aria-current', 'page');
+    await expect.poll(() => new URL(page.url()).hash).toBe(FIRST[on[0]]);
+    await expect(page.locator('main [data-group-off]')).toHaveCount(0);
   });
 }
 
-test('Build a demo is not offered while Demo is off', async ({ page }) => {
-  await world(page, { product: true, health: true, demo: false });
+test('a part that is off leaves the tabs, the search and its addresses', async ({ page }) => {
+  await world(page, only('dashboard', 'automation', 'reports'));
+  await page.goto('/#lab');
+  await expect(page.locator('main [data-group-off]')).toContainText('This page is switched off. Turn on Demos in Parts and settings.');
   await page.goto('/#automate?job=demo');
-  await expect(page.locator('main [data-group-off]')).toContainText('This job is switched off');
-  const jobs = page.getByRole('navigation', { name: 'Jobs' });
-  await expect(jobs).toContainText('Build a site');
-  await expect(jobs).not.toContainText('Build a demo');
+  await expect(page.locator('main [data-group-off]')).toContainText('switched off');
+  await page.keyboard.press('ControlOrMeta+k');
+  const search = page.getByRole('dialog');
+  await search.getByLabel('Search tabs, IP or hostname').fill('demo');
+  await expect(search).not.toContainText('Demos');
+  await expect(search).not.toContainText('Build a demo');
 });
 
-test('the switches in Settings change the open page at once', async ({ page }) => {
-  const groups = { product: true, health: true, demo: false };
-  await world(page, groups);
+test('a tick changes the open page at once, and comes back', async ({ page }) => {
+  await world(page, only(...NAMES));
   await page.goto('/#drift');
-  await page.getByRole('button', { name: 'Settings', exact: true }).click();
-  const sheet = page.getByRole('dialog');
-  await sheet.getByRole('button', { name: 'Pages', exact: true }).click();
-  const box = (name: string) => sheet.getByRole('switch', { name, exact: true });
-  await expect(box('Product')).toBeChecked();
-  await expect(box('Health check')).toBeChecked();
-  await expect(box('Demo')).not.toBeChecked();
-  await expect(sheet).toContainText('Switched off, a group leaves the menu and the server refuses it.');
-  await page.screenshot({ path: 'test-results/group-switches.png' });
-  await box('Health check').click();
-  await expect(box('Health check')).not.toBeChecked();
-  await expect(page.locator('main [data-group-off]')).toContainText('Turn on Health check');
-  await expect(link(page, 'drift')).toHaveCount(0);
-  await box('Demo').click();
-  await expect(page.getByRole('button', { name: 'Demos pages', includeHidden: true })).toBeAttached();
-  await sheet.getByRole('button', { name: 'Close', exact: true }).click();
-  const demoGroup = page.getByRole('button', { name: 'Demos pages' });
-  if (await demoGroup.getAttribute('aria-expanded') === 'false') await demoGroup.click();
-  await expect(link(page, 'demo').first()).toBeAttached();
+  await page.getByRole('button', { name: 'Parts and settings' }).click();
+  await tick(page, 'Reports').click();
+  await expect(tick(page, 'Reports')).not.toBeChecked();
+  await expect(page.locator('main [data-group-off]')).toContainText('Turn on Reports');
+  await expect(tabs(page)).toHaveText(['Dashboard', 'Automation', 'Demos']);
+  await tick(page, 'Reports').click();
+  await expect(tabs(page)).toHaveText(['Dashboard', 'Automation', 'Reports', 'Demos']);
+  await expect(page.locator('main [data-group-off]')).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(menu(page)).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Parts and settings' })).toBeFocused();
 });
 
-test('with only Demo on, a built demo can still be removed from Automate', async ({ page }) => {
-  await world(page, { product: false, health: false, demo: true });
-  const item = { id: 'dns/record/d1', kind: 'dns_record', label: 'app.acme.test', state: 'created' };
-  await page.route('**/api/desk/runs*', (route) => json(route, {
-    tenant: 'a/-', demo: {}, older_demos: [],
-    runs: [{ id: 'r-1', job: 'demo', title: 'Demo for Acme', tenant: 'a/-', created: '2026-12-01T00:00:00Z', status: 'built', objects: [item] },
-      { id: 'r-2', job: 'demo', title: 'Demo in another account', tenant: 'b/-', created: '2026-12-01T00:00:00Z', status: 'built', objects: [item] }],
-  }));
-  await page.goto('/#automate');
-  const made = page.locator('[data-recent-changes]');
-  // The list loads once the form is there and it is scrolled into view.
-  await expect(page.locator('[data-wizard]')).toBeVisible();
-  await page.mouse.move(600, 400);
-  await page.mouse.wheel(0, 4000);
-  await expect(made).toContainText('Demo for Acme');
-  await expect(made).not.toContainText('Demo in another account');
-  await expect(made.getByRole('button', { name: /Remove/ }).first()).toBeVisible();
+test('the last part on stays on and says why', async ({ page }) => {
+  await world(page, only('reports'));
+  let sent = 0;
+  page.on('request', (r) => { if (r.url().endsWith('/api/groups') && r.method() === 'POST') sent++; });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Parts and settings' }).click();
+  await expect(menu(page)).toContainText('Keep one on');
+  await tick(page, 'Reports').click({ force: true }); // aria-disabled, so it stays reachable and says why
+  await expect(tick(page, 'Reports')).toBeChecked();
+  expect(sent).toBe(0);
+});
+
+test('a choice that is not saved says so and keeps the tick', async ({ page }) => {
+  await world(page, only(...NAMES));
+  await page.route('**/api/groups', (route) => json(route, { ok: false, error: 'disk full' }, 500));
+  await page.goto('/#network');
+  await page.getByRole('button', { name: 'Parts and settings' }).click();
+  await tick(page, 'Demos').click();
+  await expect(menu(page).getByRole('alert')).toBeVisible();
+  await expect(tick(page, 'Demos')).toBeChecked();
+});
+
+test('Settings holds the same four ticks', async ({ page }) => {
+  await world(page, only(...NAMES));
+  await page.goto('/#network');
+  await openSettings(page);
+  const sheet = page.getByRole('dialog', { name: 'Settings' });
+  await sheet.getByRole('button', { name: 'Parts', exact: true }).click();
+  await expect(sheet.locator('[data-group-switches]').getByRole('checkbox')).toHaveCount(4);
+});
+
+test('a preview made before Automation was switched off cannot be sent once it is back on', async ({ page }) => {
+  await world(page, only(...NAMES));
+  const sent: { dry?: boolean }[] = [];
+  await page.route('**/api/dns/zones*', (r) => json(r, { zones: [{ id: 'dns/auth_zone/z1', fqdn: 'example.com.', view: 'dns/view/v1' }] }));
+  await page.route('**/api/dns/records', (r) => {
+    if (r.request().method() !== 'POST') return json(r, { records: [] });
+    sent.push(r.request().postDataJSON());
+    return json(r, { ok: true, dry_run: true, record: { name_in_zone: 'host1', type: 'A' } });
+  });
+  const box = await startJob(page, 'dns');
+  await pickOption(box.getByRole('combobox', { name: 'Zone' }), 'dns/auth_zone/z1');
+  await nextStep(box, 3, 'Details');
+  await box.getByPlaceholder('host or @').fill('host1');
+  await box.getByRole('textbox', { name: 'Value', exact: true }).fill('10.0.0.5');
+  await nextStep(box, 4, 'Check what will be made');
+  await expect(box.locator('[data-write-preview]')).toBeVisible();
+  const checks = sent.length;
+  await page.getByRole('button', { name: 'Parts and settings' }).click();
+  await tick(page, 'Automation').click();
+  await expect(tick(page, 'Automation')).not.toBeChecked();
+  await expect(box.locator('[data-write-preview]')).toHaveCount(0);
+  await tick(page, 'Automation').click();
+  await expect(tick(page, 'Automation')).toBeChecked();
+  await page.keyboard.press('Escape');
+  await expect(box.locator('[data-write-preview]')).toHaveCount(0);
+  await box.locator('.wizard-next').getByRole('button', { name: 'Preview', exact: true }).click();
+  await expect(box.locator('[data-write-preview]')).toBeVisible();
+  expect(sent).toHaveLength(checks + 1);
+  expect(sent.every((b) => b.dry === true)).toBe(true);
+});
+
+test('with Demos off, a demo job says what to turn on instead of offering Undo', async ({ page }) => {
+  await world(page, only('automation'));
+  const items = ['1', '2'].map((n) => ({ id: `ipam/subnet/${n}`, kind: 'subnet', label: `Subnet 10.1.${n}.0/24`, state: 'created' }));
+  const run = (id: string, job: string) => ({ id, job, title: `The ${job} job`, tenant: 'a', created: new Date().toISOString(), status: 'built', objects: items.map((o) => ({ ...o, id: o.id + id })) });
+  await page.route('**/api/desk/runs*', (r) => json(r, { tenant: 'a', demo: {}, runs: [run('r1', 'demo'), run('r2', 'branch')],
+    older_demos: [{ change: 'd1', tenant: 'a', ip: '10.9.9.9', status: 'ready', created: new Date().toISOString() }] }));
+  await page.goto('/#made');
+  await expect(page.locator('[data-run="r1"]')).toContainText('Turn on Demos in Parts and settings to undo this.');
+  await expect(page.locator('[data-run="r1"]').getByRole('button', { name: /^Undo/ })).toHaveCount(0);
+  await expect(page.locator('[data-run="r2"]').getByRole('button', { name: /^Undo/ })).toBeEnabled();
+  await expect(page.locator('[data-older-demos]')).toContainText('Turn on Demos in Parts and settings to undo this.');
+  await expect(page.locator('[data-older-demos]').getByRole('button', { name: 'Remove' })).toBeDisabled();
+});
+
+test('Yesterday reads neither of the last 24 hours feeds', async ({ page }) => {
+  await world(page, only(...NAMES));
+  const asked: string[] = [];
+  page.on('request', (r) => { if (/\/api\/csp-audit\?/.test(r.url())) asked.push(r.url()); });
+  await page.goto('/#changes?day=yesterday');
+  await expect(page.getByRole('link', { name: 'Activity in Bloxsmith' })).toBeVisible();
+  await page.waitForTimeout(1000);
+  // Yesterday reads its own day, which has an end; the last 24 hours do not.
+  expect(asked.length).toBeGreaterThan(0);
+  expect(asked.filter((u) => !u.includes('until='))).toEqual([]);
 });

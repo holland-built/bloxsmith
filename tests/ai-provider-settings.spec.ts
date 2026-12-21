@@ -1,5 +1,5 @@
 import { pickOption } from './pick-option';
-import { test, expect } from './fixtures';
+import { test, expect, openSettings } from './fixtures';
 import type { Route } from '@playwright/test';
 import { installBaselineWorld } from './page-fixtures';
 
@@ -27,7 +27,7 @@ test('the Claude button, Test, then Save send the typed provider, model and key'
   await page.route('**/api/vault/llm', async (route) => { sent.save = route.request().postDataJSON(); return json(route, { ok: true }); });
 
   await page.goto('/#overview');
-  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await openSettings(page);
   const sheet = page.getByRole('dialog', { name: 'Settings' });
   await sheet.getByRole('button', { name: 'Integrations', exact: true }).click();
 
@@ -57,7 +57,7 @@ test('the Claude button, Test, then Save send the typed provider, model and key'
 test('a failed test says what to check', async ({ page }) => {
   await page.route('**/api/vault/llm-test', (route) => json(route, { ok: false, error: 'LLM test failed' }));
   await page.goto('/#overview');
-  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await openSettings(page);
   const sheet = page.getByRole('dialog', { name: 'Settings' });
   await sheet.getByRole('button', { name: 'Integrations', exact: true }).click();
   await sheet.getByLabel('API key', { exact: true }).fill('bad');
@@ -72,7 +72,7 @@ test('Find models lists the models the provider offers, and the chosen effort is
   await page.route('**/api/vault/llm', async (route) => { sent.save = route.request().postDataJSON(); return json(route, { ok: true }); });
 
   await page.goto('/#overview');
-  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await openSettings(page);
   const sheet = page.getByRole('dialog', { name: 'Settings' });
   await sheet.getByRole('button', { name: 'Integrations', exact: true }).click();
 
@@ -99,7 +99,7 @@ test('Find models lists the models the provider offers, and the chosen effort is
 test('a failed model list says to type the name instead', async ({ page }) => {
   await page.route('**/api/vault/llm-models', (route) => json(route, { ok: false, error: 'could not list models' }));
   await page.goto('/#overview');
-  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await openSettings(page);
   const sheet = page.getByRole('dialog', { name: 'Settings' });
   await sheet.getByRole('button', { name: 'Integrations', exact: true }).click();
   await sheet.getByLabel('API key', { exact: true }).fill('bad');
@@ -114,7 +114,7 @@ test('with no key saved or typed, Find models stays off', async ({ page }) => {
     tenants: [{ id: 'sales', label: 'Example Sales' }], version: 'v3.104.0', writeAllowed: [],
   }));
   await page.goto('/#overview');
-  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await openSettings(page);
   const sheet = page.getByRole('dialog', { name: 'Settings' });
   await sheet.getByRole('button', { name: 'Integrations', exact: true }).click();
   await expect(sheet.getByRole('button', { name: 'Find models' })).toBeDisabled();
@@ -128,7 +128,7 @@ test('with a key saved, changing the effort saves without typing the key again',
   let saved: any = null;
   await page.route('**/api/vault/llm', async (route) => { saved = route.request().postDataJSON(); return json(route, { ok: true }); });
   await page.goto('/#overview');
-  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await openSettings(page);
   const sheet = page.getByRole('dialog', { name: 'Settings' });
   await sheet.getByRole('button', { name: 'Integrations', exact: true }).click();
   await pickOption(sheet.getByLabel('Effort'), 'medium');
@@ -140,7 +140,7 @@ test('with a key saved, changing the effort saves without typing the key again',
 test('switching provider with the key box empty asks for that provider key', async ({ page }) => {
   await page.route('**/api/vault/llm', (route) => json(route, { ok: false, error: 'new address needs its key' }));
   await page.goto('/#overview');
-  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await openSettings(page);
   const sheet = page.getByRole('dialog', { name: 'Settings' });
   await sheet.getByRole('button', { name: 'Integrations', exact: true }).click();
   await sheet.getByRole('button', { name: 'Claude', exact: true }).click();
@@ -154,7 +154,7 @@ async function openProvider(page: import('@playwright/test').Page, llm: Record<s
     tenants: [{ id: 'sales', label: 'Example Sales' }], version: 'v3.104.0', writeAllowed: [],
   }));
   await page.goto('/#overview');
-  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await openSettings(page);
   const sheet = page.getByRole('dialog', { name: 'Settings' });
   await sheet.getByRole('button', { name: 'Integrations', exact: true }).click();
   return sheet;

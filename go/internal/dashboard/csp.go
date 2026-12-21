@@ -892,7 +892,7 @@ func (s *Service) CSPDNSServices() map[string]any {
 // ipamSpacesLimit is the row limit of the one read CSPIpamUtil makes.
 const ipamSpacesLimit = 500
 
-// CSPIpamUtil is the Network tab's "IPAM Spaces — Top Used" feed: one read of
+// CSPIpamUtil is the Network tab's "IP spaces, most used" feed: one read of
 // the IP-space tree, which the page then ranks by addresses used.
 //
 // ONE READ IS A SLICE ON A BIG TENANT, AND THIS SAYS SO. Seen live on

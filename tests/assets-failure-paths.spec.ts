@@ -248,7 +248,7 @@ test.describe('Assets → filter bar total (unknown is not zero)', () => {
 
     const bar = panel(page, 'assets-filter-bar');
     await expect(
-      bar.getByText('total unavailable — the count query failed, the list below did not'),
+      bar.getByText('total unavailable: the count query failed, the list below did not'),
     ).toBeVisible();
     // The chips still render, and that IS the state being described: the count
     // query died and the type query did not. A test that only checked the

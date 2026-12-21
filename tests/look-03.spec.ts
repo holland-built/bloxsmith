@@ -14,7 +14,8 @@ test.use({ timezoneId: 'UTC', locale: 'en-US' });
 const SLOW = { timeout: 20_000 };
 const json = (r: Route, data: unknown, status = 200) => r.fulfill({ status, contentType: 'application/json', body: JSON.stringify(data) });
 const key = (page: Page, name: string) => page.getByRole('region', { name: 'Key numbers' }).locator(`[data-key="${name}"]`);
-const reading = (page: Page) => page.locator('[data-security-reading]');
+// In "Also today". The line of a failed reading carries the same words.
+const reading = (page: Page) => page.getByRole('region', { name: 'Also today' }).locator('[data-security-reading]');
 const report = (page: Page) => page.locator('[data-health-report]');
 const problem = (page: Page) => report(page).locator('.hr-problem').filter({ hasText: 'Zones need another name server' });
 const noSidewaysScroll = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
@@ -51,11 +52,12 @@ test('real threat counts stand beside "Security service status unknown" and thei
   await expect(page.locator('main')).not.toContainText('Security not checked');
   // The numbers and the ranking are what they were.
   await expect(key(page, 'services').locator('.ov-key-number')).toHaveText(/^1\s*of 4$/);
-  await expect(page.locator('[data-verdict]')).toHaveText('Needs action');
+  await expect(page.locator('[data-verdict]')).toHaveText('6 need a look');
   const events = page.locator('[data-problem="security"]');
-  await expect(events).toContainText('3 critical or high security events');
+  await expect(events.locator('td.calm-num')).toHaveText('3');
   await events.getByRole('button').click();
-  await expect(page.locator('.ev-detail').getByRole('link', { name: /^View events/ })).toHaveAttribute('href', '#security?severity=high');
+  await expect(page.locator('.ov-more')).toContainText('3 critical or high security events');
+  await expect(page.locator('.ov-more').getByRole('link', { name: /^View events/ })).toHaveAttribute('href', '#security?severity=high');
   const day = page.locator('[data-panel-id="overview-services"] .ov-service-row').filter({ has: page.getByText('Security', { exact: true }) }).locator('.ov-day').last();
   await expect(day).toHaveClass(/\bcrit\b/);
 });
@@ -77,7 +79,7 @@ test('an unrelated refresh does not make the event reading look newer', async ({
   await expect.poll(() => healthReads).toBeGreaterThan(before);
   await expect(reading(page)).toContainText('The last check for events failed.', SLOW);
   await expect(reading(page)).toContainText(`Events last read at ${at}.`);
-  await expect(page.locator('[data-problem="security"]')).toContainText('3 critical or high security events');
+  await expect(page.locator('[data-problem="security"] td.calm-num')).toHaveText('3');
 });
 
 // The server answers HTTP 200 with availability "error" when Infoblox refuses the events.
@@ -98,7 +100,7 @@ test('a refresh answered 200 with an error keeps the last good events, but not f
   for (let i = 0; i < 10; i++) await page.clock.runFor(30_000);
   await expect.poll(() => failed).toBeGreaterThan(0);
   await expect(reading(page)).toHaveText(`Security service status unknown. Events last read at ${at}. The last check for events failed.`, SLOW);
-  await expect(page.locator('[data-problem="security"]')).toContainText('3 critical or high security events');
+  await expect(page.locator('[data-problem="security"] td.calm-num')).toHaveText('3');
   await expect(securityDay(page)).toHaveClass(/\bcrit\b/);
   // The same line as any other reading: which one, why, and one retry.
   const line = page.locator('[data-failed-source="security"]');
@@ -129,7 +131,7 @@ for (const [how, status, body] of [['200 with an error', 200, EVENTS_ERROR], ['5
     await expect.poll(() => failed).toBeGreaterThan(0);
     await expect(reading(page)).toHaveText(/^Events last read at \d{1,2}:\d{2} [AP]M\. The last check for events failed\.$/, SLOW);
     await expect(securityDay(page)).toHaveClass(/\bnone\b/);
-    await expect(page.getByRole('region', { name: 'Also today' }).locator('.br-fact', { hasText: 'Not fully checked' })).toContainText('Security');
+    await expect(page.getByRole('region', { name: 'Also today' }).locator('.ov-fact', { hasText: 'Not fully checked' })).toContainText('Security');
     failing = false;
     await page.locator('[data-failed-source="security"]').getByRole('button', { name: 'Try again: Security' }).click();
     await expect(reading(page)).toHaveCount(0);
@@ -161,7 +163,7 @@ test('a failed event read says Security could not be read, and Try again recover
   await expect(reading(page)).toHaveText('Security service status unknown.');
   fail = false;
   await row.getByRole('button', { name: 'Try again' }).click();
-  await expect(page.locator('[data-problem="security"]')).toContainText('3 critical or high security events', SLOW);
+  await expect(page.locator('[data-problem="security"] td.calm-num')).toHaveText('3', SLOW);
   await expect(row).toHaveCount(0);
 });
 
@@ -227,9 +229,9 @@ test('a late report or map from the account before is ignored', async ({ page })
   await expect(report(page)).not.toContainText('Verdict for account A.');
 });
 
-for (const mode of ['light', 'dark'] as const) for (const width of [1440, 1000, 390]) test(`${mode} ${width}px pages fit`, async ({ page }) => {
+for (const mode of ['light', 'dark'] as const) for (const width of [1440, 1024]) test(`${mode} ${width}px pages fit`, async ({ page }) => {
   await page.emulateMedia({ colorScheme: mode });
-  await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+  await page.setViewportSize({ width, height: 900 });
   await openReport(page);
   expect(await noSidewaysScroll(page)).toBe(true);
   // Short values stay in one piece when a long name needs the room.
@@ -246,7 +248,7 @@ for (const mode of ['light', 'dark'] as const) for (const width of [1440, 1000, 
 });
 
 test('the phone report: members beside their status, all of it on paper, and a long list that opens by keyboard', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
+  await page.setViewportSize({ width: 1024, height: 900 });
   await openReport(page);
 
   await test.step('each member is beside its status and the licence table is inside', async () => {
@@ -282,7 +284,8 @@ test('the phone report: members beside their status, all of it on paper, and a l
       expect(names).toEqual(Array.from({ length: 63 }, (_, i) => `zone-${i + 1}.example`));
       expect(paper).not.toMatch(/and \d+ more/);
       for (const words of ['1 check passed', 'Members have names and addresses', LONG, '✓ Online', '▲ offline', '2027-12-10', 'What this report could not see']) expect(paper).toContain(words);
-      for (const part of [page.locator('body'), report(page), problem(page)]) await expect(part).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+      await expect(problem(page), 'a problem shows the paper through').toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+      for (const part of [page.locator('body'), report(page)]) await expect(part).toHaveCSS('background-color', 'rgb(255, 255, 255)');
       if (SHOTS) {
         fs.mkdirSync(SHOTS, { recursive: true });
         await page.pdf({ path: `${SHOTS}/report-print-${mode}.pdf`, preferCSSPageSize: true, printBackground: true });

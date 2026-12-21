@@ -20,7 +20,8 @@ export default function WizardReview({ id, flow, lookOnly, applyLabel, foot, act
     {flow.doubt && action !== 'stuck' && flow.status !== 'applied' && line(flow.doubt)}
     {lookOnly && <WizardAccess again />}
     {granted && action !== 'stuck' && flow.status === 'idle' && !flow.error && <p role="status">{granted} Preview again before you apply.</p>}
-    <PreviewApply {...flow} applyLabel={applyLabel} applyDisabled={!!(flow.readOnly || flow.applyDisabled)} part="outcome"
+    <PreviewApply {...flow} applyLabel={applyLabel} applyDisabled={!!(flow.readOnly || flow.applyDisabled)}
+      applyNote={typeof flow.readOnly === 'string' ? `${flow.readOnly}, so nothing can be applied.` : undefined} part="outcome"
       error={flow.error} unclear={!!flow.doubt} message={flow.status === 'applied' ? flow.message : null}>
       {(apply) => flow.renderPreview ? flow.renderPreview(placeApply(apply)) : placeApply(apply)()}
     </PreviewApply>

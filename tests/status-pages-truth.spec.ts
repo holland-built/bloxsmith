@@ -8,7 +8,7 @@ import { dataPayload, installBaselineWorld } from './page-fixtures';
 
 const down = (route: Route) => route.fulfill({ status: 500, contentType: 'application/json', body: '{"error":"down"}' });
 const json = (route: Route, body: unknown) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
-const fact = (page: Page, label: string) => page.locator('.br-fact', { hasText: label });
+const fact = (page: Page, label: string) => page.locator('.ov-fact', { hasText: label });
 const subnets = (page: Page) => page.getByRole('region', { name: 'Key numbers' }).locator('[data-key="subnets"]');
 const SLOW = { timeout: 30_000 };
 
@@ -17,7 +17,7 @@ for (const [id, ready] of [
   ['best-practices', 'Grid Masters with no HA'],
   ['value', 'DNS lookups blocked'],
   ['lists', 'Block or allow websites'],
-  ['demo', 'Demo server'],
+  ['demo', 'DNS server'],
 ] as const) {
   test(`the test data answers every request "${id}" makes on load`, async ({ page }) => {
     const fx = await installBaselineWorld(page);
@@ -34,10 +34,10 @@ test('A3: the inventory banner says Bloxsmith retries, and offers Try again', as
   let dead = true;
   await page.route('**/api/data*', (r) => (dead ? down(r) : r.fallback()));
   await page.goto('/#overview');
-  const banner = page.locator('.br-down');
+  const banner = page.locator('[data-failed-source="inventory"]');
   await expect(banner).toContainText('Bloxsmith tries again every 30 seconds', SLOW);
   dead = false;
-  await banner.getByRole('button', { name: 'Try again' }).click(SLOW);
+  await banner.getByRole('button', { name: /^Try again/ }).click(SLOW);
   await expect(banner).toHaveCount(0, SLOW);
 });
 
@@ -46,10 +46,10 @@ test('A4: a subnet incident offers View networks, and the strip labels what it c
   await page.goto('/#overview');
   const item = page.locator('[data-problem="capacity/subnet"]');
   await item.getByRole('button').click(SLOW);
-  const action = page.locator('.ev-detail .br-btn');
+  const action = page.locator('.ov-more-links a').first();
   await expect(action).toHaveText('View networks');
   await expect(action).toHaveAttribute('href', '#network?minUtil=70&links=1');
-  await expect(subnets(page)).toContainText('Networks 90% full');
+  await expect(subnets(page)).toContainText('Networks over 90% full');
   await expect(subnets(page)).not.toContainText('≥');
 });
 
@@ -61,13 +61,11 @@ test('A14: with the feeds down, New issues says Not checked', async ({ page }) =
   await expect(fact(page, 'New issues')).not.toContainText('No dated issues');
 });
 
-test('A13: Hide is a button, the words are whole, and the squares say they are days', async ({ page }) => {
+test('A13: the words are whole, and the squares say they are days', async ({ page }) => {
   await installBaselineWorld(page);
   await page.route('**/api/data*', (r) => { const d = dataPayload(); return json(r, { ...d, zones: d.zones.map((z) => ({ ...z, issues: [] })) }); });
   await page.goto('/#overview');
-  const hide = page.getByRole('button', { name: 'Service details', exact: true, expanded: true });
-  await expect(hide).toHaveCSS('text-decoration-line', 'none', SLOW);
-  await expect(page.locator('[data-board-row="DNS"]')).toContainText('No open issues');
+  await expect(page.locator('[data-board-row="DNS"]')).toContainText('No open issues', SLOW);
   await expect(page.locator('[data-board]')).not.toContainText('None open');
   await expect(fact(page, 'Changes')).toContainText(/in the last \d+ hours?/);
   const services = page.locator('[data-panel-id="overview-services"]');
@@ -125,11 +123,11 @@ test('A5: with the server\'s counted, the title is that count', async ({ page })
   await expect(panel).not.toContainText('Showing the newest');
 });
 
-test('A8: Daily uses the shared Updated pill', async ({ page }) => {
+test('A8: Daily says its read failed in the shared words', async ({ page }) => {
   await installBaselineWorld(page);
   await page.route('**/api/data*', down);
   await page.goto('/#daily');
-  const pill = page.locator('.ov-look .ov-pill[data-updated]');
+  const pill = page.locator('main [data-updated]');
   await expect(pill).toContainText('Information is unavailable', SLOW);
   await expect(page.getByText('Refresh failed')).toHaveCount(0);
 });
@@ -177,13 +175,11 @@ test('A9: Print report is greyed when every figure failed inside a 200 reply', a
   await expect(page.getByRole('button', { name: 'Print report' })).toBeDisabled();
 });
 
-test('A10: Check setup says it only reads and cannot fix findings in its introduction', async ({ page }) => {
+test('A10: Setup check says it only reads and cannot fix findings in its Help', async ({ page }) => {
   await installBaselineWorld(page);
   await page.goto('/#best-practices');
-  await expect(page.locator('[data-about-page="Check setup"]')).toContainText('Look only', SLOW);
-  await expect(page.locator('[data-about-page="Check setup"]').getByText('Look only', { exact: true })).toHaveCount(1);
-  await page.locator('[data-about-page="Check setup"]').getByText('About this page', { exact: true }).click();
-  await expect(page.locator('[data-about-page="Check setup"]')).toContainText('It lists findings and does not fix them.');
+  await page.getByRole('button', { name: 'Help for this page' }).click();
+  await expect(page.getByRole('dialog')).toContainText('Look only. It lists findings and does not fix them.', SLOW);
 });
 
 test('step 12: Passed shows no tick until the checks have answered', async ({ page }) => {

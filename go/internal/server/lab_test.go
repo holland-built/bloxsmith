@@ -14,7 +14,7 @@ func labDeps(t *testing.T) (*Deps, http.Handler) {
 	d.Auth = rest.NewAuth("Token fake-key", d.Vault.ActiveKey)
 	d.Rest = rest.New("http://127.0.0.1:1", d.Auth)
 	// The wizard is a Demo page, so that switch has to be on.
-	if err := d.saveGroups(groupSwitches{Demo: true}); err != nil {
+	if err := d.saveGroups(groupSwitches{Demos: true}); err != nil {
 		t.Fatal(err)
 	}
 	return d, New(d)
@@ -70,7 +70,7 @@ func TestLabIsRefusedWithDemoOff(t *testing.T) {
 	if res := d.Vault.SetWritable(id, true); res["ok"] != true {
 		t.Fatal(res)
 	}
-	if err := d.saveGroups(groupSwitches{Product: true, Health: true}); err != nil {
+	if err := d.saveGroups(groupSwitches{Dashboard: true, Automation: true, Reports: true}); err != nil {
 		t.Fatal(err)
 	}
 	h := New(d)

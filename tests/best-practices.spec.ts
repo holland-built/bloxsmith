@@ -28,7 +28,7 @@ test('problems come first and show what is affected beside the list; the rest sa
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.route('**/api/best-practices', (r) => r.fulfill(json({ checks })));
   await page.goto('/#best-practices');
-  await expect(page.getByRole('heading', { level: 1, name: 'Check setup' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Setup check' })).toBeVisible();
   const rows = rowsOf(page);
   await expect(rows).toHaveCount(3);
   expect(await rows.nth(1).locator('.bp-ring').evaluate(el => parseFloat(getComputedStyle(el).borderRadius) >= Math.max(el.clientWidth, el.clientHeight) / 2)).toBe(true);
@@ -99,7 +99,7 @@ test('Help opens the section for this page', async ({ page }) => {
   await page.route('**/api/best-practices', (r) => r.fulfill(json({ checks })));
   await page.goto('/#best-practices');
   await page.getByRole('button', { name: 'Help for this page' }).click();
-  await expect(page.getByRole('dialog')).toContainText('Help: Check setup');
+  await expect(page.getByRole('dialog')).toContainText('Help: Setup check');
   await expect(page.getByRole('dialog')).toContainText('What it is for: Find problems in your Infoblox setup.');
   await expect(page.getByRole('dialog')).toContainText("Passed means the whole list was checked and no problem was found. Couldn't tell means the data was missing, incomplete or unable to prove the answer.");
 });

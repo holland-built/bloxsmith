@@ -131,7 +131,7 @@ for (const theme of ['light', 'dark']) {
     // Panels above can still be loading and push the row from under the mouse.
     await expect(async () => {
       await row.hover();
-      await expect(row).toHaveCSS('background-color', theme === 'light' ? 'rgb(233, 248, 240)' : 'rgb(18, 59, 44)', { timeout: 1_000 });
+      await expect(row).toHaveCSS('background-color', theme === 'light' ? 'rgb(225, 243, 235)' : 'rgb(33, 49, 47)', { timeout: 1_000 });
     }).toPass({ timeout: 20_000 });
     await expect(row.locator('.dns-kind-n')).toHaveCSS('color', theme === 'light' ? 'rgb(133, 67, 9)' : 'rgb(255, 203, 130)');
     await row.click();

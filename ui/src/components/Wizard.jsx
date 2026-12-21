@@ -154,14 +154,14 @@ export default function Wizard({ id, title, steps, flow, applyLabel = 'Apply', r
   // finished read counts: one that failed allows nothing.
   useEffect(() => {
     if (tenant?.read && tenant.read !== 'known') return
-    const was = reviewedFor.current, now = { id: tenant?.id, readOnly: lookOnly }
+    const was = reviewedFor.current, now = { id: tenant?.id, readOnly: lookOnly || !!inUse?.partOff }
     reviewedFor.current = now
     if (!active || !isWrite || !needsFreshPreview(was, now, flow?.status, sending)) return
     clear()
     setGranted(was.id === now.id && tenant?.writable ? 'Changes are allowed now.' : '')
     focusPageHeading(panel.current?.querySelector('h2'))
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [active, lookOnly, tenant?.id, tenant?.read, isWrite])
+  }, [active, lookOnly, inUse?.partOff, tenant?.id, tenant?.read, isWrite])
   // The server names the account each preview was made for. When that is not the
   // one named here, another tab has switched it: ask again whose name to show,
   // and make the review again. A failed change asks too, as it may be why.

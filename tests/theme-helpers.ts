@@ -17,3 +17,12 @@ export async function inBothThemes(page: Page, check: (theme: 'light' | 'dark') 
     await check(theme);
   }
 }
+
+/** A theme colour, such as '--color-pick-bg', as the browser reports it. */
+export const themeColour = (page: Page, name: string) => page.evaluate((n) => {
+  const probe = document.body.appendChild(document.createElement('i'));
+  probe.style.color = `var(${n})`;
+  const colour = getComputedStyle(probe).color;
+  probe.remove();
+  return colour;
+}, name);

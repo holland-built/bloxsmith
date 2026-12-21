@@ -1,4 +1,5 @@
 import { test, expect } from './fixtures';
+import { themeColour } from './theme-helpers';
 import { installFixtures, FIXED_NOW } from './page-fixtures';
 import { openEvent } from './block-helpers';
 
@@ -76,7 +77,7 @@ for (const theme of ['light', 'dark']) {
     await page.addInitScript(t => localStorage.setItem('theme', t), theme);
     await page.goto('/#security');
     const head = page.getByRole('region', { name: 'Headline numbers' });
-    await expect(head).toHaveCSS('border-radius', '12px');
+    await expect(head).toHaveCSS('border-radius', '0px');
     for (const [key, light, dark] of [
       ['attacks', 'rgb(175, 40, 31)', 'rgb(255, 155, 146)'],
       ['lookalikes', 'rgb(133, 67, 9)', 'rgb(255, 203, 130)'],
@@ -84,7 +85,7 @@ for (const theme of ['light', 'dark']) {
       const tile = head.locator(`[data-key="${key}"]`);
       await expect(tile.locator('.sec-num')).toHaveCSS('color', theme === 'light' ? light : dark);
       await tile.hover();
-      await expect(tile.locator('.ov-kpi-in')).toHaveCSS('background-color', theme === 'light' ? 'rgb(233, 248, 240)' : 'rgb(18, 59, 44)');
+      await expect(tile.locator('.ov-kpi-in')).toHaveCSS('background-color', await themeColour(page, '--color-pick-bg'));
     }
   });
 }

@@ -1,7 +1,18 @@
 - main "Incidents page":
   - heading "Incidents" [level=1]
-  - text: /Updated \d+:\d+ PM/
-  - group: Review incidents and suggested actions. Changes your Infoblox About this page
+  - navigation "Dashboard pages":
+    - link "Overview":
+      - /url: "#overview"
+    - link "Networks":
+      - /url: "#network"
+    - link "DNS":
+      - /url: "#dns"
+    - link "Devices":
+      - /url: "#assets"
+    - link "Servers":
+      - /url: "#infra"
+    - link "Security":
+      - /url: "#security"
   - button "Arrange panels"
   - button "About Severity Counts": ⓘ
   - button "Options for Severity Counts": ⋯
@@ -44,7 +55,9 @@
   - heading "Open incidents" [level=2]
   - textbox "Filter incidents":
     - /placeholder: Filter…
-  - button "Clear seen marks"
+  - button "Clear seen marks":
+    - text: ""
+    - status
   - text: "2"
   - 'button "About: Open incidents"': "About: ⓘ"
   - 'button "Options: Open incidents"'
@@ -86,5 +99,5 @@
   - text: by day
   - 'button "About: Action volume"': "About: ⓘ"
   - 'button "Options: Action volume"'
-  - application "Action volume chart": /Dec \d+ Jan 1/
+  - application "Action volume chart": /Dec \d+ Jan 1 1 1/
   - text: High 1 Medium 0 Low 1

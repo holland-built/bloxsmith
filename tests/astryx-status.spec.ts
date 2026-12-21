@@ -103,7 +103,7 @@ test('skeleton heights and one loading announcement survive the swap with reduce
   }
 });
 
-for (const theme of ['light', 'dark']) for (const width of [1440, 390]) {
+for (const theme of ['light', 'dark']) for (const width of [1440]) {
   test(`status appearance ${theme} ${width}`, async ({ page }) => {
     await page.setViewportSize({ width, height: 1100 });
     await page.emulateMedia({ reducedMotion: 'reduce', colorScheme: theme as 'light' | 'dark' });

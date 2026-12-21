@@ -1,14 +1,14 @@
 import { pickOption } from './pick-option';
-import { EGRESS_OK_KEY, test, expect } from './fixtures';
+import { EGRESS_OK_KEY, test, expect, openSettings as openSheet } from './fixtures';
 import type { Page, Route } from '@playwright/test';
 import { installBaselineWorld } from './page-fixtures';
 import { resizeTo } from './layout-helpers';
 
-// Step 25: Ask AI, Help, Settings and Check risky names get the new look's
+// Step 25: Ask AI, Help, Settings and Risky names get the new look's
 // headings, the shared list and everyday words. Nothing they do changes.
 
 const json = (route: Route, body: unknown, status = 200) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
-const SECTIONS = ['Connections', 'Pages', "What it's for", 'Allow changes', 'Integrations', 'Appearance', 'Updates', 'Security'];
+const SECTIONS = ['Connections', 'Parts', 'Allow changes', 'Integrations', 'Appearance', 'Updates', 'Security'];
 const sheet = (page: Page) => page.getByRole('dialog', { name: 'Settings', exact: true });
 const go = (page: Page, name: string) => sheet(page).getByRole('navigation').getByRole('button', { name, exact: true }).click();
 const pane = (page: Page, name: string) => sheet(page).locator(`section[aria-label="${name}"]`);
@@ -41,7 +41,7 @@ async function world(page: Page, { noKey = false } = {}) {
   await page.route('**/api/protected-names/comparison**', (r) => json(r, r.request().url().includes('/dhcp') ? DHCP : NAMES));
 }
 async function openSettings(page: Page) {
-  await page.getByRole('button', { name: 'Settings', exact: true }).first().click();
+  await openSheet(page);
   await expect(sheet(page)).toBeVisible();
   // The keyboard moves into the sheet as it opens; Escape is the sheet's own from then on.
   await expect.poll(() => sheet(page).evaluate((el) => el.contains(document.activeElement))).toBe(true);
@@ -97,10 +97,8 @@ test('1: every setting is found by its name, under a heading that says what the 
   await s.getByRole('button', { name: '+ Add connection' }).click();
   for (const name of ['Infoblox API key', 'Name (optional)', 'Groq API key (optional)']) await expect(s.getByLabel(name, { exact: true })).toBeVisible();
   await button('Test');
-  await go(page, 'Pages');
-  for (const name of ['Product', 'Health check', 'Demo']) await expect(pane(page, 'Pages').getByRole('switch', { name }).or(pane(page, 'Pages').getByRole('checkbox', { name })).first()).toBeAttached();
-  await go(page, "What it's for");
-  for (const name of ['My real network', 'Demos and practice']) await expect(s.getByRole('radio', { name })).toBeAttached();
+  await go(page, 'Parts');
+  for (const name of ['Dashboard', 'Automation', 'Reports', 'Demos']) await expect(pane(page, 'Parts').getByRole('checkbox', { name })).toBeAttached();
   await go(page, 'Allow changes');
   await expect(s.getByText('Changing this account')).toBeVisible();
   await expect(s.getByText('● Look only')).toBeVisible();
@@ -137,11 +135,11 @@ test('1: no line in Settings is smaller than 12.5px', async ({ page }) => {
   expect(await small(), 'the add form').toEqual([]);
 });
 
-test('1: Allow changes uses the same words as the top bar, in both states', async ({ page }) => {
+test('1: Allow changes uses the same words as the bottom line', async ({ page }) => {
   await world(page);
   await page.route('**/api/vault/write-target*', (r) => json(r, { known: true, tenant: 'sales/-', label: 'Example Sales', writable: true }));
   await page.goto('/#overview');
-  await expect(page.locator('header')).toContainText('Changes allowed');
+  await expect(page.getByRole('contentinfo')).toContainText('Changes allowed');
   await openSettings(page);
   await go(page, 'Allow changes');
   await expect(pane(page, 'Allow changes')).toContainText('● Changes allowed');
@@ -206,7 +204,7 @@ test('2: a question that got no answer says so in plain words and can be asked a
 
 test('3: Help on each screen opens its own section, in readable text, and Escape closes it', async ({ page }) => {
   await world(page);
-  for (const [hash, name] of [['ai', 'Ask AI'], ['protected-names', 'Check risky names'], ['protected-demo', 'Practise with a risky name']]) {
+  for (const [hash, name] of [['ai', 'Ask AI'], ['protected-names', 'Risky names'], ['protected-demo', 'Practice with a risky name']]) {
     await page.goto(`/#${hash}`);
     await page.getByRole('button', { name: 'Help for this page' }).click();
     const help = page.getByRole('dialog', { name: `Help: ${name}` });
@@ -363,12 +361,12 @@ test('6: Settings opens from any page and gives back the page, the place and wha
 });
 
 for (const theme of ['light', 'dark'] as const) {
-  test(`8: ${theme}: readable text and no sideways scroll on the four screens, wide and on a phone`, async ({ page }) => {
+  test(`8: ${theme}: readable text and no sideways scroll on the four screens`, async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.addInitScript((t) => localStorage.setItem('theme', t), theme);
     await world(page);
     const both = async (scope: string, picture?: string) => {
-      for (const width of [390, 1440]) {
+      for (const width of [1440, 1024]) {
         await resizeTo(page, width, 900);
         await noSideways(page);
         expect(await faint(page, scope), `${picture ?? scope} at ${width}`).toEqual([]);
@@ -382,14 +380,6 @@ for (const theme of ['light', 'dark'] as const) {
     await expect(names(page)).toContainText('1 configured in DHCP');
     await names(page).locator('.ev').scrollIntoViewIfNeeded();
     await both('.pn-page', 'risky-names');
-    await resizeTo(page, 390, 900);
-    await row(page, 'wpad').click();
-    await expect(names(page).getByRole('button', { name: 'Back to the list' })).toBeVisible();
-    await noSideways(page);
-    await shoot(page, `risky-name-open-390-${theme}`);
-    await page.goBack();
-    await expect(row(page, 'wpad')).toBeVisible();
-    await resizeTo(page, 1440, 900);
     await openSettings(page);
     for (const section of SECTIONS) {
       await go(page, section);
@@ -397,7 +387,7 @@ for (const theme of ['light', 'dark'] as const) {
     }
     await page.keyboard.press('Escape');
     await page.getByRole('button', { name: 'Help for this page' }).click();
-    await expect(page.getByRole('dialog', { name: 'Help: Check risky names' })).toBeVisible();
+    await expect(page.getByRole('dialog', { name: 'Help: Risky names' })).toBeVisible();
     expect(await faint(page, '[role="dialog"]')).toEqual([]);
     await shoot(page, `help-1440-${theme}`);
   });

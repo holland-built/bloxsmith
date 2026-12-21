@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { boardFrom, tiles } from '../overview/board.js'
-import { keyNumbers, listHeading, nearlyFullCount, pageVerdict, rankProblems, withNetworks } from '../overview/model.js'
+import { itemCount, keyNumbers, nearlyFullCount, pageVerdict, rankProblems, withNetworks } from '../overview/model.js'
 import { asText, dayOf, earlierDay, keepToday, morningAnswer, morningBoard, morningCounts, newSince, wrongNow } from './morning.js'
 
 const feed = (data, over = {}) => ({ loading: false, error: null, data, readAtRef: { current: null }, refetch() {}, ...over })
@@ -19,7 +19,7 @@ const morning = (data, sec = SEC, over = {}) => morningBoard({ data: feed(data, 
 const overview = (data, sec = SEC, inc = { incidents: [], signals: [] }) => boardFrom({
   data: feed(data), sec: feed(sec), events: sec, fetchedAt: new Date(), inc: feed(inc),
   health: feed(['DNS', 'DHCP', 'Security'].map((name) => ({ name, status: 'ok', availability: 'ok' }))),
-  sitelists: feed({ proposals: [] }), dns: feed({ status: 'ok', rows: [] }), dnsHealth: feed(null), licenses: feed(null), audit: feed(null),
+  sitelists: feed({ proposals: [] }), dns: feed({ status: 'ok', rows: [] }), dnsHealth: feed(null),
 })
 
 test('the same hosts, networks and events give the same counts and words as Overview', () => {
@@ -34,7 +34,7 @@ test('the same hosts, networks and events give the same counts and words as Over
   assert.equal(counts.subnets.n, numbers.subnets.value)
   // 89.6% rounds to 90: the count leaves it out on both pages, and both say so.
   assert.equal(counts.subnets.note, '1 more rounds to 90%')
-  assert.match(numbers.subnets.line + numbers.subnets.tip + (numbers.subnets.note ?? ''), /1 more rounds to 90%/)
+  assert.match(numbers.subnets.note, /1 more rounds to 90%/)
   assert.equal(nearlyFullCount(data.subnets), 2)
   // The same lines, in the same order and words.
   const titles = (b) => withNetworks(rankProblems(b, 0), b).map((r) => r.title)
@@ -126,9 +126,8 @@ test('Morning review and Overview count the same number of things', () => {
   const many = payload({ subnets: Array.from({ length: 14 }, (_, i) => net(i + 1, 950, 95)), totals: { subnetsCrit: 14, subnetsWarn: 14 } })
   for (const data of [many, payload()]) {
     const ov = overview(data)
-    const services = tiles(ov)
-    const heading = listHeading(pageVerdict(services), withNetworks(rankProblems(ov, 0), ov), services, data._totals.subnetsCrit)
-    assert.equal(morningAnswer(morning(data), 0).words.split(' ')[0], heading.detail.split(' ')[0])
+    const found = itemCount(withNetworks(rankProblems(ov, 0), ov), data._totals.subnetsCrit)
+    assert.equal(morningAnswer(morning(data), 0).words.split(' ')[0], String(found))
   }
   assert.equal(morningAnswer(morning(many), 0).words, '17 things to look at')
 })

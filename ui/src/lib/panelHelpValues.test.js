@@ -282,9 +282,7 @@ const INCIDENTS = 'ui/src/tabs/Incidents.jsx'
 const AUDIT = 'ui/src/tabs/Audit.jsx'
 // Pages give the series order; the approved chart list gives their colours.
 const CHART_LIST = 'ui/src/charts/chartList.js'
-const CHANGES_TAB = 'ui/src/tabs/Changes.jsx'
 const PROVISION = 'ui/src/tabs/Provision.jsx'
-const CHANGES_LIB = 'ui/src/lib/changes.js'
 const GO_DATA = 'go/internal/server/data.go'
 const GO_PROVISION = 'go/internal/server/provision.go'
 const GO_CSP = 'go/internal/dashboard/csp.go'
@@ -355,12 +353,8 @@ const SEV_COLOUR_PROOFS = [
 // THE CLAIM TABLE.
 // ---------------------------------------------------------------------------
 const CLAIMS = [
-  { panel: 'overview-key-numbers', says: /networks 90% full or more, DNS queries a second and threats blocked over the last 7 days/, file: 'ui/src/tabs/overview/model.js',
-    proofs: [{ re: /'Services down'[\s\S]*'Hosts not online'[\s\S]*'Networks 90% full'[\s\S]*unit: 'a second'[\s\S]*'Threats blocked'/, expect: 'the five numbers, in that order' }, { re: /Array\.from\(\{ length: 7 \}/, expect: 'threats cover seven days' }] },
-  { panel: 'overview-key-numbers', says: /A reading that failed says Not checked, never zero/, file: 'ui/src/tabs/overview/model.js',
-    proofs: [{ re: /const display = loading \? 'Loading…' : 'Not checked'\n\s*return \{ key, label, href, value: null/, expect: 'an unread number has no value and says Not checked' }] },
   { panel: 'overview-subnets', says: /Five key numbers counts networks 90% full across the whole network/, file: 'ui/src/tabs/overview/model.js',
-    proofs: [{ re: /const subnetsTotal = board.inventory\?\.totals\?\.subnets/, expect: 'the share uses the whole-network total' }, { re: /shareNumber\('subnets', 'Networks 90% full', ipam.n, subnetsTotal/, expect: 'the strip uses the board count and whole-network total' }] },
+    proofs: [{ re: /const subnetsTotal = board.inventory\?\.totals\?\.subnets/, expect: 'the share uses the whole-network total' }, { re: /shareNumber\('subnets', 'Networks over 90% full', ipam.n, subnetsTotal/, expect: 'the strip uses the board count and whole-network total' }] },
   { panel: 'overview-subnets', says: /Five key numbers counts networks 90% full across the whole network/, file: 'ui/src/tabs/overview/board.js',
     proofs: [{ re: /const crit = sliceOk\('subnets'\) && typeof totals.subnetsCrit === 'number' \? totals.subnetsCrit : null/, expect: 'the board uses the whole-network critical count only when read' }, { re: /name: 'IPAM'[^\n]+n: crit/, expect: 'IPAM carries that count' }] },
   { panel: 'overview-threat-lookups', says: /Blocked and allowed threat lookups each day over the last 7 days/, file: GO_CSP,
@@ -503,28 +497,6 @@ const CLAIMS = [
         re: /\.filter\(\(s\) => \(s\.addr \|\| s\.cidr\) && \(Number\(s\.cidr\) \|\| 0\) <= 28\)/,
         expect: 'prefixes longer than /28 (fewer than 16 addresses) are filtered out',
       },
-    ],
-  },
-  {
-    panel: 'changes-changed-objects',
-    says: /Portal actions from the last 24 hours, 500 at most/,
-    file: CHANGES_LIB,
-    proofs: [{ re: /export const ROW_CAP = 500/, expect: 'ROW_CAP = 500' }],
-  },
-  {
-    panel: 'changes-notability',
-    says: /when older changes by people were not checked/,
-    file: CHANGES_LIB,
-    proofs: [{ re: /const capped = payload\?\.truncated === true/, expect: 'the note follows the people read\'s own truncated flag' }],
-  },
-  {
-    panel: 'changes-notability',
-    says: /what happened between 20:00 and 08:00/,
-    file: CHANGES_LIB,
-    proofs: [
-      { re: /export const OOH_START_HOUR = 20/, expect: 'OOH_START_HOUR = 20' },
-      { re: /export const OOH_END_HOUR = 8/, expect: 'OOH_END_HOUR = 8' },
-      { re: /return hour >= OOH_START_HOUR \|\| hour < OOH_END_HOUR/, expect: 'out-of-hours is at-or-after start, or before end' },
     ],
   },
 
@@ -856,17 +828,6 @@ const CLAIMS = [
     proofs: [{ re: /className=\{r\.suspicious \? undefined : 'text-muted'\} style=\{r\.suspicious \? \{ color: COLORS\.crit \} : undefined\}/, expect: 'suspicious rows are COLORS.crit (red), the rest the muted text colour (grey)' }],
   },
   {
-    panel: 'changes-changed-objects',
-    says: /red for a deletion or a failure, amber for out of hours, grey for routine/,
-    file: CHANGES_TAB,
-    proofs: [
-      {
-        re: /const rail = del \|\| failed \? COLORS\.crit : ooh \? COLORS\.warn : COLORS\.other/,
-        expect: 'the row rail is crit (red) for delete/fail, warn (amber) out of hours, other (grey) otherwise',
-      },
-    ],
-  },
-  {
     panel: 'daily-open-issues',
     says: /A count reading "unavailable" in red means that one source failed/,
     file: DAILY,
@@ -921,7 +882,7 @@ const CLAIMS = [
     panel: 'provision-site-teardown-result',
     says: /an amber line at the bottom says nothing was actually deleted/,
     file: PROVISION,
-    proofs: [{ re: /color: COLORS\.warn \}\}>Preview — nothing was deleted\./, expect: 'the preview line is COLORS.warn (amber)' }],
+    proofs: [{ re: /color: COLORS\.warn \}\}>Preview\. Nothing was deleted\./, expect: 'the preview line is COLORS.warn (amber)' }],
   },
   {
     panel: 'incidents-severity',
@@ -1183,16 +1144,6 @@ const CLAIMS = [
     file: PROVISION,
     proofs: [LOG_ERROR_RED_PROOF],
   },
-  // ---- Automate: the short made list ----
-  {
-    panel: 'automate-recent',
-    says: /the newest three items made on this page that are still in this account/,
-    file: 'ui/src/components/MadeRecent.jsx',
-    proofs: [
-      { re: /newestLive\(api\.data\?\.runs \?\? \[\], sources, tenant, 3, skip, demo\)/, expect: 'at most 3 items, on this page and account' },
-    ],
-  },
-
   {
     panel: 'incidents-triage',
     says: /Seen marks stay in this browser for 14 days\./,

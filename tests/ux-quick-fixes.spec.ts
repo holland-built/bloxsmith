@@ -57,7 +57,7 @@ test('a network is found by typing, and the preview lists the change in words', 
   const panel = await openTask(page, 'address');
   await pickOption(panel.getByRole('combobox', { name: 'IP space' }), 'ipam/ip_space/1');
   await panel.getByRole('combobox', { name: 'Network', exact: true }).fill('site-42');
-  await panel.getByRole('option', { name: '10.0.42.0/24 (256 addresses) — site-42', exact: true }).click();
+  await panel.getByRole('option', { name: '10.0.42.0/24 (256 addresses), site-42', exact: true }).click();
   await panel.getByPlaceholder('host-01').fill('printer-3');
   await panel.getByRole('button', { name: 'Preview' }).click();
   const line = panel.locator('[data-write-line="take"]');

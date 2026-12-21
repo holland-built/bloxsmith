@@ -60,7 +60,7 @@ const status = (page: Page) => page.getByRole('status').filter({ hasText: /Done|
 async function toConfirm(page: Page) {
   await page.goto('/#made');
   const row = spaceRow(page);
-  await row.getByRole('button', { name: `Delete ${LABEL[SPACE]}` }).click();
+  await row.getByRole('button', { name: `Undo ${LABEL[SPACE]}` }).click();
   await row.getByRole('button', { name: 'Delete what is inside, then this IP space' }).click();
   return row;
 }
@@ -69,7 +69,7 @@ test('a space with an empty block not made by Bloxsmith: one button, one confirm
   const w = await world(page);
   await page.goto('/#made');
   const row = spaceRow(page);
-  await row.getByRole('button', { name: `Delete ${LABEL[SPACE]}` }).click();
+  await row.getByRole('button', { name: `Undo ${LABEL[SPACE]}` }).click();
   // The refused box: the inside list and the one main button, plus Close.
   await expect(row.getByRole('list', { name: /What is inside/ })).toContainText('Not made by Bloxsmith');
   await expect(row.getByRole('button', { name: 'Close' })).toBeVisible();
@@ -90,7 +90,8 @@ test('a space with an empty block not made by Bloxsmith: one button, one confirm
   expect(w.deletes).toEqual([BLOCK, SPACE]);
   // The result stays until it is closed, even though the list now says Deleted.
   await page.getByRole('button', { name: 'Refresh the list' }).click();
-  await expect(page.locator('[data-made-counts]')).toContainText('0 still there');
+  await expect(page.locator('[data-inside-refresh]')).toHaveText('The list is refreshed.');
+  await expect(row.locator('th')).toContainText('Deleted');
   await expect(page.getByRole('status').filter({ hasText: 'Done: 2 deleted' })).toBeVisible();
   await page.getByRole('button', { name: 'Close' }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Done: 2 deleted' })).toHaveCount(0);
@@ -158,7 +159,7 @@ test('a list that is not complete hides the button and says why', async ({ page 
   await world(page, { more: 2 });
   await page.goto('/#made');
   const row = spaceRow(page);
-  await row.getByRole('button', { name: `Delete ${LABEL[SPACE]}` }).click();
+  await row.getByRole('button', { name: `Undo ${LABEL[SPACE]}` }).click();
   await expect(row.getByRole('list', { name: /What is inside/ })).toBeVisible();
   await expect(row.getByRole('button', { name: /Delete what is inside/ })).toHaveCount(0);
   await expect(row.locator('[data-inside-why]')).toContainText('more than this list shows');
@@ -167,7 +168,7 @@ test('a list that is not complete hides the button and says why', async ({ page 
   await world(p2, { unlisted: 1 });
   await p2.goto('/#made');
   const row2 = spaceRow(p2);
-  await row2.getByRole('button', { name: `Delete ${LABEL[SPACE]}` }).click();
+  await row2.getByRole('button', { name: `Undo ${LABEL[SPACE]}` }).click();
   await expect(row2.getByRole('button', { name: /Delete what is inside/ })).toHaveCount(0);
   await expect(row2.locator('[data-inside-why]')).toContainText('cannot delete');
 });
@@ -232,7 +233,7 @@ test('a failed delete of one inside item keeps its box open with the reason, and
   const w = await world(page, { failBlockDelete: { status: 409, body: { ok: false, error: 'It changed since the check, or it was not checked first. Nothing was deleted. Check again to see it as it is now.' } } });
   await page.goto('/#made');
   const row = spaceRow(page);
-  await row.getByRole('button', { name: `Delete ${LABEL[SPACE]}` }).click();
+  await row.getByRole('button', { name: `Undo ${LABEL[SPACE]}` }).click();
   const list = row.getByRole('list', { name: /What is inside/ });
   await list.getByRole('button', { name: 'Delete Address block 10.241.0.0/16' }).click();
   await expect(list).toContainText('Not made by Bloxsmith. Are you sure?');
@@ -256,7 +257,7 @@ test('a failed delete of one inside item with a 500 or no answer keeps the reaso
     await world(p, { failBlockDelete: fail });
     await p.goto('/#made');
     const row = spaceRow(p);
-    await row.getByRole('button', { name: `Delete ${LABEL[SPACE]}` }).click();
+    await row.getByRole('button', { name: `Undo ${LABEL[SPACE]}` }).click();
     const list = row.getByRole('list', { name: /What is inside/ });
     await list.getByRole('button', { name: 'Delete Address block 10.241.0.0/16' }).click();
     await list.getByRole('button', { name: 'Delete it' }).click();

@@ -18,7 +18,7 @@
 .wizard-bar li:last-child { border-bottom:1px solid var(--color-card-border); }
 .wizard-bar button { display:flex; align-items:center; gap:13px; width:100%; min-height:69px; padding:8px 19px; text-align:left; font-size:var(--text-copy); }
 .wizard-bar button:disabled { cursor:default; color:var(--color-muted); }
-.wizard-bar [aria-current=step] button { background:var(--color-accent-muted); color:var(--color-txt); font-weight:600; box-shadow:inset 3px 0 0 var(--color-accent-mark); }
+.wizard-bar [aria-current=step] button { background:var(--color-fill-quiet); color:var(--color-txt); font-weight:600; box-shadow:inset 3px 0 0 var(--color-accent-mark); }
 .wizard-num { flex:none; display:grid; place-items:center; width:35px; height:35px; border:1px solid var(--color-chart-other); border-radius:50%; background:var(--color-card); color:var(--color-txt); font-variant-numeric:tabular-nums; }
 .wizard-bar [aria-current=step] .wizard-num { background:var(--color-accent); border-color:var(--color-accent); color:var(--color-on-accent); }
 
@@ -54,6 +54,15 @@
 .wizard :focus-visible { outline:2px solid var(--color-accent-mark); outline-offset:2px; }
 .wizard-bar button:focus-visible, .wizard-question:focus-visible { outline-offset:-2px; }
 
+/* The page's title already names the job and the header its account, so the
+   steps start at the top and the box around them goes. */
+.wizard-split { grid-template-columns: 240px minmax(0, 1fr); background: none; border: 0; border-block-start: 1px solid var(--color-border); border-radius: 0; }
+.wizard-about { display: none; }
+.wizard-bar li:first-child { border-top: 0; }
+.wizard-bar button { min-height: 54px; padding-inline: 12px; }
+.wizard-num { width: 28px; height: 28px; }
+.wizard-count { padding: 0; background: none; color: var(--color-muted); }
+
 /* A short window: the steps close up, so the box ends with its footer. */
 @media (max-height:800px) { .wizard-about { padding-block:14px; } .wizard-bar button { min-height:49px; padding-block:5px; } }
 @container (max-width:839px) {
@@ -68,10 +77,11 @@
   .wizard-main { --wizard-tall:clamp(410px, 100dvh - var(--header-height, var(--frame-top)) - 372px, 640px); padding:14px 18px 18px; }
 }
 /* In a short window the footer would cover a preview, so there the box grows
-   and every change is passed before its button, as on a phone. */
+   and every change is passed before its button, as on a phone. The same with
+   changes off, where the preview is all there is to read. */
 @media (max-height:800px) {
-  .wizard-main:has(.wizard-apply:not(:empty)) { height:auto; min-height:var(--wizard-tall); }
-  .wizard-main:has(.wizard-apply:not(:empty)) .wizard-question { overflow:visible; }
+  .wizard-main:has(.wizard-apply:not(:empty), .wizard-preview) { height:auto; min-height:var(--wizard-tall); }
+  .wizard-main:has(.wizard-apply:not(:empty), .wizard-preview) .wizard-question { overflow:visible; }
 }
 @container (max-width:559px) {
   .wizard-side { padding:16px 18px 0; }
@@ -93,5 +103,5 @@
 }
 @media (pointer: coarse) {
   .wizard-primary, .wizard-back { min-height:44px; }
-  .wizard a, [data-panel-id="automate-recent"] a { display:inline-flex; align-items:center; min-height:44px; }
+  .wizard a { display:inline-flex; align-items:center; min-height:44px; }
 }

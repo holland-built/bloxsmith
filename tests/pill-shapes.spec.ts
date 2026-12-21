@@ -12,7 +12,7 @@ const PAGES = [...TABS_SRC.matchAll(/\{ id: '([^']+)'/g)].map((m) => m[1]);
 // is for a one-line button: on anything taller (a two-line choice, the list
 // that holds them) the same rounding draws an oval. Automate's job list came
 // out as a large circle with curved lines between the jobs.
-for (const width of [1440, 390]) {
+for (const width of [1440]) {
   for (const id of PAGES) {
     test(`#${id} at ${width}: nothing taller than a button is drawn as a pill`, async ({ page }) => {
       await page.setViewportSize({ width, height: 900 });
@@ -38,11 +38,11 @@ for (const width of [1440, 390]) {
   }
 }
 
-test('Do a job: choices use 10px corners inside one 12px wizard card', async ({ page }) => {
+test('Do a job: choices use 9px corners inside a wizard with no card of its own', async ({ page }) => {
   await installFixtures(page, 'automate');
   await page.goto('/#automate');
   const box = page.locator('[data-wizard]');
   await expect(box.getByRole('radio')).toHaveCount(5);
-  expect(await box.locator('.wizard-split').evaluate((e) => getComputedStyle(e).borderTopLeftRadius)).toBe('12px');
-  for (const r of await box.locator('.wizard-choice').evaluateAll((els) => els.map((e) => getComputedStyle(e).borderTopLeftRadius))) expect(r).toBe('10px');
+  expect(await box.locator('.wizard-split').evaluate((e) => getComputedStyle(e).borderTopLeftRadius)).toBe('0px');
+  for (const r of await box.locator('.wizard-choice').evaluateAll((els) => els.map((e) => getComputedStyle(e).borderTopLeftRadius))) expect(r).toBe('9px');
 });

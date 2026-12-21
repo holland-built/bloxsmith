@@ -1,8 +1,7 @@
-import AboutPage from '../components/AboutPage.jsx'
 import ItemLink from '../components/ItemLink.jsx'
 import ScrollBox from '../components/ScrollBox.jsx'
 import { useEffect, useRef, useState } from 'react'
-import { PageRail, PageTitle } from '../components/kit.jsx'
+import { PageTitle } from '../components/kit.jsx'
 import { Card, CardGrid, COLORS, Empty, FeedUnavailable, FetchError } from '../components/ui.jsx'
 import { useApi } from '../lib/api.js'
 import { withChangeRef, withToken } from '../lib/authFetch.js'
@@ -13,6 +12,7 @@ import { accountStop, changeStop, serverCost, sure } from '../lib/realAccount.js
 import RealAccount from '../components/RealAccount.jsx'
 import DemoSettingsForm from '../components/DemoSettingsForm.jsx'
 import Button from '../components/ax/Button.jsx'
+import '../components/automation.css'
 
 // The Demo server page: build a NIOS-X VM on Proxmox with the next free IP,
 // give it DNS, prove it answers, then tear down exactly what the run made.
@@ -76,7 +76,7 @@ export default function DemoServer() {
   const feed = useApi('/api/demo/status')
   const status = useHeld(feed)
   const refGate = useRefGate()
-  const tenant = sure(useReadOnly())
+  const tenant = sure(useReadOnly('demos'))
   const st = status.data
   // A run that is still going, started here, in another tab or before this page
   // was opened. It is read again until it ends, and nothing starts beside it.
@@ -198,10 +198,9 @@ export default function DemoServer() {
   </div>
 
   return (
-    <PageRail>
       <div className="w-full px-6 py-5">
-        <PageTitle className="mb-1">Demo server</PageTitle>
-        <AboutPage page="Demo server" />
+        <PageTitle className="mb-4">DNS server</PageTitle>
+        <div className="job-page">
 
         <div className="mb-6">
           {status.loading && !st ? <Empty>Loading…</Empty> : !st ? (
@@ -213,7 +212,7 @@ export default function DemoServer() {
               checkBody={check} buildBody={buildProgress} flow={{
                 // Checks that did not pass leave nothing to build, so Preview is offered again.
                 status: busy ? 'busy' : built ? 'applied' : plan?.ready ? 'previewed' : 'idle',
-                applying: busy && !!plan?.ready, account: plan?.account, readOnly: tenant.blocked,
+                applying: busy && !!plan?.ready, account: plan?.account, readOnly: tenant.off,
                 busyLabel: plan?.ready ? 'Building the demo server…' : 'Checking what will be made…',
                 error: buildErr, reset, onPreview: () => { if (!plan?.ready) preview() }, onApply: build,
                 applyDisabled: !plan?.ready,
@@ -306,7 +305,7 @@ export default function DemoServer() {
             )}
           </Card>
         </CardGrid>
+        </div>
       </div>
-    </PageRail>
   )
 }

@@ -22,7 +22,7 @@ function mount(file, name, supplied = {}, initialProps = {}) {
     ...rules, focusPageHeading, JOB_TITLES, MAX_SITES: siteList.MAX_SITES,
     TextInput: 'text-input', React: { Fragment: 'fragment' }, Suspense: 'suspense', lazy: () => 'lazy',
     ColumnHeading: 'h2', PreviewApply: 'preview', FOCUS_RING: '',
-    Select: 'select', Button: 'button', useHold() {}, useHeld: (api) => ({ ...api, kept: false }),
+    Select: 'select', Button: 'button', useHold() {}, useOnPartOff() {}, useHeld: (api) => ({ ...api, kept: false }),
     needsSentence: (needs = []) => needs.filter(Boolean).join(', '),
     localStorage: { getItem: () => null, setItem() {} },
     element: (type, props, ...children) => ({ type: type === 'text-input' ? (props.multiline ? 'textarea' : 'input') : type, props: { ...props, children } }),
@@ -79,7 +79,7 @@ test('failed policies keep both the wizard and daily proposals waiting for polic
     ...base, compareTop, neverAdd, parseCsv, parsePasted, partialRun, readDraft: wizardState.readDraft, saveDraft: wizardState.saveDraft, changesLabel, tickedCount,
     useReadOnly: () => ({ readOnly: false }), useWriteFlow: () => ({ status: 'idle' }),
     useApi: path => path.endsWith('targets') ? { error: { message: 'offline' } } : { data: { sites: [] } },
-    PageTitle: 'h1', AboutPage: 'about', ReadOnlyNote: 'readonly', FilterSelect: 'picker', FetchError: 'error', MadeRecent: 'recent',
+    PageTitle: 'h1', ReadOnlyNote: 'readonly', FilterSelect: 'picker', FetchError: 'error',
   })
   const wizard = nodes(page.current, n => n.type === 'wizard')[0]
   assert.ok(wizard.props.steps[2].needs.includes('wait for the security policies to load'))
@@ -256,7 +256,7 @@ test('sites require every step before Preview, keep threat choices stale, and re
     ...base, compareTop, neverAdd, parseCsv, parsePasted, partialRun, readDraft: wizardState.readDraft, saveDraft: wizardState.saveDraft, changesLabel, tickedCount,
     useReadOnly: () => ({ readOnly: false }), useWriteFlow: () => flow,
     useApi: (path) => ({ data: path.endsWith('targets') ? { lists: [], policies: [{ id: 7, name: 'Office', rules: [] }] } : { sites: [] } }),
-    PageTitle: 'h1', AboutPage: 'about', ReadOnlyNote: 'readonly', FilterSelect: 'picker', FetchError: 'error', MadeRecent: 'recent',
+    PageTitle: 'h1', ReadOnlyNote: 'readonly', FilterSelect: 'picker', FetchError: 'error',
     setHashParams: (route, params) => calls.push({ route, params }),
   })
   const getWizard = () => nodes(page.current, n => n.type === 'wizard')[0]
@@ -376,7 +376,7 @@ test('Tags preview keeps the server default IP space for a site-only link', asyn
 function demoPage(who = { read: 'known', id: 'a/-', name: 'Lab' }, runs = []) {
   const streams = []
   const page = mount('../tabs/DemoServer.jsx', 'DemoServer', { ...base,
-    PageRail: 'rail', PageTitle: 'h1', AboutPage: 'about', CardGrid: 'grid', Card: 'card', Empty: 'empty',
+    PageTitle: 'h1', CardGrid: 'grid', Card: 'card', Empty: 'empty',
     FeedUnavailable: 'failure', FetchError: 'error', ItemLink: 'link', DemoSettingsForm: 'settings',
     useApi: () => ({ data: { settings: demo, steps: [{ ID: 'network', Says: 'Make the network' }], runs }, refetch() {} }),
     useRefGate: () => ({}), withToken: url => url, withChangeRef: url => url,

@@ -1,4 +1,6 @@
 import { Component, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { IB_LOGO } from '../lib/ibLogo.js'
+import { litPage, pagesIn, partOf, PARTS } from '../lib/parts.js'
 import { checkSamples, samples } from '../lib/samples.js'
 import { Fact, Fold, Icon, Tag } from './parts.jsx'
 import { STOPS } from './stops.js'
@@ -9,11 +11,6 @@ const SEEN = 'bloxsmith.present.seen'
 const NOTES = 'bloxsmith.present.notes'
 const THEME = 'bloxsmith.present.theme'
 const WORDS = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven']
-const MENU = [
-  { id: 'overview', title: 'Overview', hint: 'Find urgent problems' },
-  { id: 'investigate', title: 'Investigate', hint: 'Check names and IPs' },
-  { id: 'change', title: 'Make a change', hint: 'Preview a job first' },
-]
 
 // Storage can be switched off in a browser; the page then works without memory.
 const read = (store, key) => { try { return window[store].getItem(key) } catch { return null } }
@@ -33,9 +30,9 @@ function useDark() {
   return [dark, flip]
 }
 
-function ThemeButton({ dark, onFlip, className }) {
+function ThemeButton({ dark, onFlip }) {
   const label = dark ? 'Light mode' : 'Dark mode'
-  return <button type="button" className={`pv-icon ${className}`} title={label} aria-label={label} onClick={onFlip}><Icon name={dark ? 'sun' : 'moon'} /></button>
+  return <button type="button" className="frame-icon" title={label} aria-label={label} onClick={onFlip}><Icon name={dark ? 'sun' : 'moon'} /></button>
 }
 
 function Clock({ tour }) {
@@ -48,35 +45,33 @@ function Clock({ tour }) {
   return <span data-testid="time-used">{clock(usedTime(tour, now))} used</span>
 }
 
-/** The menu shows only places that exist here: stops, and this demo's start page. */
-function Menu({ ready, onGo, onDemos }) {
-  const places = ready ? MENU.map((m) => ({ ...m, stop: STOPS.findIndex((s) => s.nav === m.id) })).filter((m) => m.stop >= 0) : []
-  return (
-    <>
-      <div className="pv-brand"><Icon name="logo" />Bloxsmith</div>
-      <nav aria-label="Main menu">
-        {places.map((m) => (
-          <button key={m.id} type="button" onClick={() => onGo(m.stop)}><Icon name={m.id} /><span>{m.title}<small>{m.hint}</small></span></button>
-        ))}
-        <button type="button" className="pv-here" aria-current="page" onClick={onDemos}><Icon name="demos" /><span>Demos<small>Practise with samples</small></span></button>
-      </nav>
-    </>
-  )
+/** One tab of the app's frame. It is a link to a place in this demo. A page the
+ *  demo has no stop for is only its name, so nothing here leads nowhere. */
+function Tab({ id, label, lit, onOpen }) {
+  if (!onOpen) return <a title="Not part of this demo">{label}</a>
+  return <a href={`#${id}`} aria-current={lit ? 'page' : undefined} onClick={(e) => { e.preventDefault(); onOpen() }}>{label}</a>
 }
 
-function MenuSheet({ onClose, ...menu }) {
-  const sheet = useRef(null)
-  useEffect(() => { sheet.current.showModal() }, [])
-  // Close first, so the browser gives focus back to the Menu button.
-  const then = (act) => (...args) => { sheet.current.close(); act(...args) }
-  return (
-    <dialog className="pv-sheet" aria-label="Menu" ref={sheet} onClose={onClose} onClick={(e) => { if (e.target === sheet.current) sheet.current.close() }}>
-      <div>
-        <button type="button" className="pv-icon" aria-label="Close menu" onClick={() => sheet.current.close()}><Icon name="close" /></button>
-        <Menu {...menu} onGo={then(menu.onGo)} onDemos={then(menu.onDemos)} />
-      </div>
-    </dialog>
-  )
+/** The four parts across the top, as the app has them. */
+function Parts({ part, ready, onGo, onDemos }) {
+  const open = (p) => {
+    if (p.id === 'demos') return onDemos
+    const stop = STOPS.findIndex((s) => partOf(s.page) === p)
+    return ready && stop >= 0 ? () => onGo(stop) : null
+  }
+  return <nav aria-label="Parts" className="frame-parts">{PARTS.map((p) => <Tab key={p.id} id={p.id} label={p.label} lit={p === part} onOpen={open(p)} />)}</nav>
+}
+
+/** The pages of that part, beside the title. Grid health is off, as it is in a new app. */
+function Pages({ part, page, ready, onGo }) {
+  const pages = pagesIn(part, (id) => id !== 'health-report')
+  if (pages.length < 2) return null
+  const lit = litPage(page)
+  const open = (id) => {
+    const stop = STOPS.findIndex((s) => s.page === id)
+    return ready && stop >= 0 ? () => onGo(stop) : null
+  }
+  return <nav aria-label={`${part.label} pages`} className="frame-sub">{pages.map((p) => <Tab key={p.id} id={p.id} label={p.label} lit={p.id === lit} onOpen={open(p.id)} />)}</nav>
 }
 
 function Trouble({ title, problems }) {
@@ -85,7 +80,7 @@ function Trouble({ title, problems }) {
       <h2>{title}</h2>
       <p>No real network will be used.</p>
       <ul>{problems.map((p) => <li key={p}>{p}</li>)}</ul>
-      <button type="button" className="pv-outline" onClick={() => window.location.reload()}>Check again</button>
+      <button type="button" className="pv-btn pv-outline" onClick={() => window.location.reload()}>Check again</button>
     </div>
   )
 }
@@ -106,39 +101,50 @@ class StopGuard extends Component {
 const CHECKING = window.location.hash === '#readiness'
 
 function Readiness({ tour, checks, act }) {
-  const good = checks.filter((c) => c.ok).length
-  const ready = good === checks.length
+  const ready = checks.every((c) => c.ok)
   const minutes = Math.ceil((STOPS.at(-1)?.to ?? 0) / 60)
   const ended = tour.screen === 'ended'
   const resumes = tour.begun && !ended
   const problems = checks.flatMap((c) => c.problems.map((p) => `${c.title}: ${p}`))
   return (
-    <div className="pv-ready">
-      <h2>{ended ? (tour.complete ? 'Presentation complete' : 'Presentation ended') : `A ${minutes}-minute customer demo`}</h2>
-      <p>{WORDS[STOPS.length]} stops · Sample data only · No changes to your network</p>
-      {ended && <p>Ended at stop {tour.stop + 1} of {STOPS.length} · {clock(tour.used)} used</p>}
-      <div className="pv-box"><Tag tone={ready ? 'ok' : 'crit'}>{good} of {checks.length} samples ready</Tag> Dallas · {samples.dateLong}</div>
-      {!ready && <Trouble title="Some samples are broken, so Start is off" problems={problems} />}
-      <div className="pv-tools">
-        {resumes && <button type="button" className="pv-primary" disabled={!ready} onClick={() => act('resume')}><Icon name="play" />Resume · Stop {tour.stop + 1}</button>}
-        <button type="button" className={resumes ? 'pv-outline' : 'pv-primary'} disabled={!ready} onClick={() => act('start')}>
-          {!resumes && <Icon name="play" />}{resumes ? 'Start again' : ended ? 'Replay' : 'Start'}
-        </button>
-        {ended && <a className="pv-text" href="/#demos">Back to Demos</a>}
-      </div>
-      {CHECKING && ready && (
-        <div className="pv-below"><Fold title="Sample checks" open>{checks.map((c) => <Fact key={c.id} label={c.title}><Tag>Ready</Tag></Fact>)}</Fold></div>
-      )}
-      <div className="pv-below">
-        {STOPS.map((s, i) => (
-          <button key={s.id} type="button" className="pv-row" disabled={!ready} onClick={() => act('go', { stop: i })}>
-            <span className="pv-fill">{i + 1}. {s.title}</span>
-            <small>{ready ? planned(s) : checks.find((c) => c.id === s.id).ok ? 'Ready' : 'Not ready'}</small>
+    <>
+      <div className="pv-start">
+        <div>
+          <h2>{ended ? (tour.complete ? 'Presentation complete' : 'Presentation ended') : `A ${minutes}-minute customer demo`}</h2>
+          <p>{WORDS[STOPS.length]} stops · Sample data only · No changes to your network</p>
+          {ended && <p>Ended at stop {tour.stop + 1} of {STOPS.length} · {clock(tour.used)} used</p>}
+        </div>
+        <div className="pv-tools">
+          {resumes && <button type="button" className="pv-btn pv-primary" disabled={!ready} onClick={() => act('resume')}><Icon name="play" />Resume · Stop {tour.stop + 1}</button>}
+          <button type="button" className={`pv-btn ${resumes ? 'pv-outline' : 'pv-primary'}`} disabled={!ready} onClick={() => act('start')}>
+            {!resumes && <Icon name="play" />}{resumes ? 'Start again' : ended ? 'Replay' : 'Start'}
           </button>
-        ))}
+        </div>
       </div>
-    </div>
+      {!ready && <Trouble title="Some samples are broken, so Start is off" problems={problems} />}
+      {CHECKING && ready && (
+        <div className="pv-folds"><Fold title="Sample checks" open>{checks.map((c) => <Fact key={c.id} label={c.title}><Tag>Ready</Tag></Fact>)}</Fold></div>
+      )}
+      <table className="calm pv-stops" aria-label="The stops">
+        <thead><tr><th scope="col">Stop</th><th scope="col">Part</th><th scope="col">What it shows</th><th scope="col">{ready ? 'Time' : 'Samples'}</th><th><span className="pv-said">Open</span></th></tr></thead>
+        <tbody>
+          {STOPS.map((s, i) => (
+            <tr key={s.id}>
+              <th scope="row">{i + 1}. {s.title}</th><td>{partOf(s.page).label}</td><td>{s.sample}</td>
+              <td>{ready ? planned(s) : checks.find((c) => c.id === s.id).ok ? 'Ready' : 'Not ready'}</td>
+              <td className="calm-act"><button type="button" disabled={!ready} onClick={() => act('go', { stop: i })}>Open<span className="pv-said">: {s.title}</span></button></td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </>
   )
+}
+
+/** At the end of the start page's title line: are the samples good, and the way back. */
+function ReadyAnswer({ checks }) {
+  const good = checks.filter((c) => c.ok).length
+  return <><Tag tone={good === checks.length ? 'ok' : 'crit'}>{good} of {checks.length} samples ready</Tag><span className="ov-beside">Dallas · {samples.dateLong}</span><a className="pv-text" href="/#demos">Back to Demos</a></>
 }
 
 function PresenterBar({ tour, ok, act, label, bar }) {
@@ -157,14 +163,14 @@ function PresenterBar({ tour, ok, act, label, bar }) {
         <b tabIndex={-1} ref={label}>Stop {tour.stop + 1} of {STOPS.length} · {planned(stop)}</b>
         <Clock tour={tour} />
         <div>
-          <button type="button" onClick={() => act('back')}>Back</button>
-          <button type="button" onClick={() => act('pause')}>{tour.paused ? 'Resume' : 'Pause'}</button>
-          <button type="button" onClick={() => act('leave')}>Leave</button>
-          <button type="button" onClick={() => act('end', { ok })}>End</button>
-          <button type="button" className="pv-next" onClick={() => act('next', { ok })}>{tour.stop === STOPS.length - 1 ? 'Finish' : 'Next'}</button>
+          <button type="button" className="pv-btn" onClick={() => act('back')}>Back</button>
+          <button type="button" className="pv-btn" onClick={() => act('pause')}>{tour.paused ? 'Resume' : 'Pause'}</button>
+          <button type="button" className="pv-btn" onClick={() => act('leave')}>Leave</button>
+          <button type="button" className="pv-btn" onClick={() => act('end', { ok })}>End</button>
+          <button type="button" className="pv-btn pv-primary pv-next" onClick={() => act('next', { ok })}>{tour.stop === STOPS.length - 1 ? 'Finish' : 'Next'}</button>
         </div>
       </div>
-      <details open={notes} onToggle={onToggle}><summary>What to say</summary><p>“{stop.say}”</p></details>
+      <details open={notes} onToggle={onToggle}><summary><Icon name="next" />What to say</summary><p>“{stop.say}”</p></details>
       <div className="pv-progress" aria-hidden="true">{STOPS.map((s, i) => <i key={s.id} className={i <= tour.stop ? 'pv-reached' : ''} />)}</div>
     </section>
   )
@@ -173,10 +179,8 @@ function PresenterBar({ tour, ok, act, label, bar }) {
 export default function Present() {
   const [tour, setTour] = useState(() => reopen(restore(read('sessionStorage', SAVED), STOPS),
     performance.getEntriesByType('navigation')[0]?.type ?? 'reload', Number(read('sessionStorage', SEEN)), Date.now(), STOPS))
-  const [menu, setMenu] = useState(false)
   const [dark, flip] = useDark()
   const checks = useMemo(() => checkSamples(STOPS.map((s) => s.id)), [])
-  const header = useRef(null)
   const bar = useRef(null)
   const label = useRef(null)
   const title = useRef(null)
@@ -215,55 +219,55 @@ export default function Present() {
   }, [tour.screen, tour.stop, presenting])
   useEffect(() => { document.title = `${heading} · Bloxsmith` }, [heading])
 
-  // The header and the bar stay in view, so anything that scrolls into view or
-  // sticks below them needs their real heights.
+  // The header and the bar stay in view, so what scrolls into view or sticks
+  // below them needs the height of both. The header's own is --frame-top.
   useLayoutEffect(() => {
     const root = document.documentElement
-    const measure = () => {
-      root.style.setProperty('--pv-header', `${header.current?.offsetHeight ?? 0}px`)
-      root.style.setProperty('--pv-presenter', `${bar.current?.offsetHeight ?? 0}px`)
-    }
+    const measure = () => root.style.setProperty('--pv-bar', `${bar.current?.offsetHeight ?? 0}px`)
     const sizes = new ResizeObserver(measure)
-    for (const el of [header.current, bar.current]) if (el) sizes.observe(el)
+    if (bar.current) sizes.observe(bar.current)
     measure()
     return () => sizes.disconnect()
   }, [presenting])
 
-  const menuProps = { ready, onGo: (i) => act('go', { stop: i }), onDemos: () => { if (presenting) act('leave') } }
+  const page = presenting ? stop.page : 'demos'
+  const part = partOf(page)
+  const onGo = (i) => act('go', { stop: i })
   return (
-    <div className={presenting ? 'pv-presenting' : undefined}>
-      <aside><Menu {...menuProps} /></aside>
-      {menu && <MenuSheet {...menuProps} onClose={() => setMenu(false)} />}
-      <header ref={header}>
-        {/* The theme button is drawn twice and shown once: in this top row on a
-            small screen, after the other links on a wide one. That keeps the
-            Tab order the same as the order on screen. */}
-        <div className="pv-top">
-          <span className="pv-mark"><Icon name="logo" /></span>
-          <button type="button" className="pv-icon" aria-label="Menu" title="Menu" onClick={() => setMenu(true)}><Icon name="menu" /></button>
-          <ThemeButton dark={dark} onFlip={flip} className="pv-theme" />
-        </div>
-        <div className="pv-context">
-          <a href="/"><Icon name="network" />My real network</a>
-          <span className="pv-chosen"><Icon name="demos" />Demos and practice</span>
-          <span className="pv-tag pv-warn"><Icon name="lock" />Samples · Look only</span>
-          <span className="pv-date">{samples.dateShort}<span className="pv-wide"> · {samples.checkedAt}</span></span>
-        </div>
-        <ThemeButton dark={dark} onFlip={flip} className="pv-theme-wide" />
-      </header>
-      <main>
+    <div className="frame-root">
+      <div className="frame-col">
+        <header className="frame-top">
+          <div className="frame-brand"><span className="frame-logo"><img src={IB_LOGO} alt="" /></span><span>Bloxsmith</span></div>
+          <Parts part={part} ready={ready} onGo={onGo} onDemos={() => { if (presenting) act('leave') }} />
+          <div className="frame-tools">
+            <span className="ov-need">Samples</span>
+            <ThemeButton dark={dark} onFlip={flip} />
+          </div>
+        </header>
         {presenting && <PresenterBar tour={tour} ok={check.ok} act={act} label={label} bar={bar} />}
-        <p role="status" className="pv-said">{presenting ? `Stop ${tour.stop + 1} of ${STOPS.length}, ${stop.title}` : ''}</p>
-        <h1 tabIndex={-1} ref={title}>{heading}</h1>
-        <p className="pv-paper">Sample data only. These are made-up figures, not readings from a real network.</p>
-        {!presenting && <Readiness tour={tour} checks={checks} act={act} />}
-        {presenting && !check.ok && <Trouble title="This sample could not be checked" problems={check.problems} />}
-        {presenting && check.ok && (
-          <StopGuard key={stop.id} onFail={() => act('fail')}>
-            <stop.Body data={samples} view={{ pick: tour.pick, open: tour.open, onPick: (row) => act('pick', { row }), onClose: () => act('close') }} />
-          </StopGuard>
-        )}
-      </main>
+        <main className="frame-main">
+          <div className="pv-page">
+            <p role="status" className="pv-said">{presenting ? `Stop ${tour.stop + 1} of ${STOPS.length}, ${stop.title}` : ''}</p>
+            <div className="page-head">
+              <h1 className="page-title" tabIndex={-1} ref={title}>{heading}</h1>
+              <Pages part={part} page={page} ready={ready} onGo={onGo} />
+              <div className="page-end">{!presenting ? <ReadyAnswer checks={checks} /> : check.ok && stop.End && <stop.End data={samples} />}</div>
+            </div>
+            <p className="pv-paper">Sample data only. These are made-up figures, not readings from a real network.</p>
+            {!presenting && <Readiness tour={tour} checks={checks} act={act} />}
+            {presenting && !check.ok && <Trouble title="This sample could not be checked" problems={check.problems} />}
+            {presenting && check.ok && (
+              <StopGuard key={stop.id} onFail={() => act('fail')}>
+                <stop.Body data={samples} view={{ pick: tour.pick, open: tour.open, onPick: (row) => act('pick', { row }), onClose: () => act('close') }} />
+              </StopGuard>
+            )}
+          </div>
+        </main>
+        <footer className="frame-foot">
+          <span className="frame-updated">{samples.dateShort} · Updated {samples.checkedAt}</span>
+          <div className="frame-foot-end"><span>Made-up data. Nothing is read from or sent to Infoblox</span><span className="frame-permission"><Icon name="lock" />Look only</span></div>
+        </footer>
+      </div>
     </div>
   )
 }

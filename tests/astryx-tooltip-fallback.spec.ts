@@ -3,7 +3,7 @@ import path from 'node:path';
 import { build } from '../ui/node_modules/vite/dist/node/index.js';
 
 test.describe('touch', () => {
-  test.use({ hasTouch: true, viewport: { width: 390, height: 900 } });
+  test.use({ hasTouch: true, viewport: { width: 1024, height: 900 } });
 
   for (const failure of [false, true]) {
     test(`Tip touch, hoverable text and nested Escape survive a ${failure ? 'failed' : 'delayed'} download`, async ({ page }) => {

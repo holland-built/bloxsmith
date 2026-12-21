@@ -1,7 +1,7 @@
 // Run with: npm test  (node --test)
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { buildItems, counts, arrange, kindsPresent } from './madeItems.js'
+import { buildItems, counts, arrange, dayWord, jobOf, kindsPresent, listLines } from './madeItems.js'
 
 const T = 't/-'
 const obj = (kind, id, label, state = 'created') => ({ kind, id, label, state })
@@ -122,4 +122,35 @@ test('arrange: a row whose box is open stays listed even when the filter would d
   const names = (o) => arrange(items, o).groups.flatMap((g) => g.items.filter((i) => !i.jobOnly).map((i) => i.name))
   assert.ok(!names({ status: 'there' }).includes('custom-list'))
   assert.ok(names({ status: 'there', keep: { [gone.key]: true } }).includes('custom-list'))
+})
+
+test('search finds an item by its job and its kind, not only its name', () => {
+  const items = buildItems(RUNS)
+  const names = (q) => arrange(items, { status: 'all', q }).groups.flatMap((g) => g.items.map((i) => i.name))
+  assert.deepEqual(names('job r3').sort(), ['10.250.1.1', '10.251.0.0/24'])
+  assert.deepEqual(names('custom list'), ['custom-list'])
+})
+
+test('only a whole job is undone as one', () => {
+  const items = buildItems(RUNS)
+  assert.equal(jobOf(items.find((i) => i.name === '10.251.0.0/24')).id, 'r3')
+  assert.equal(jobOf(items.find((i) => i.name === '10.250.0.1')), null)
+})
+
+test('days read Today and Yesterday, and any other day keeps its date', () => {
+  const now = new Date(2026, 11, 9, 1).getTime()
+  const label = (d) => arrange(buildItems([run('x', new Date(2026, 11, d, 12).toISOString(), [obj('address', 'a', '10.1.1.1')])]), { status: 'all' }).groups[0].label
+  assert.equal(dayWord(label(9), now), 'Today')
+  assert.equal(dayWord(label(8), now), 'Yesterday')
+  assert.equal(dayWord(label(7), now), label(7))
+})
+
+test('Deleted dates an item by its delete, and a change that ended unclear stays with what is made', () => {
+  const unclear = run('u', '2026-12-08T10:00:00Z', [], { source: 'address' })
+  const running = run('b', '2026-12-08T10:00:00Z', [], { source: 'address', status: 'building' })
+  const items = buildItems([...RUNS, unclear, running])
+  assert.equal(listLines(items, 'gone').find((i) => i.name === '10.250.0.1').created, '2026-12-08T10:00:00Z')
+  assert.equal(listLines(items, 'there').find((i) => i.name === '10.250.0.1').created, items.find((i) => i.name === '10.250.0.1').created)
+  const empty = listLines(items, 'there', [unclear]).filter((i) => i.empty)
+  assert.deepEqual(empty.map((i) => [i.run.id, i.status]).sort(), [['b', 'there'], ['r0', 'gone'], ['u', 'there']])
 })

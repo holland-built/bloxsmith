@@ -258,7 +258,7 @@ func TestRestoreOldDeleteHasNoCopy(t *testing.T) {
 	}
 }
 func TestRestoreRouteClassified(t *testing.T) {
-	if !tenantWritePaths["/api/made/restore"] || !dryPreviewPosts["/api/made/restore"] || pathGroup("/api/made/restore") != grpProduct {
+	if !tenantWritePaths["/api/made/restore"] || !dryPreviewPosts["/api/made/restore"] || pathGroup("/api/made/restore") != grpAutomation {
 		t.Fatal("restore route is not classified")
 	}
 	found := false

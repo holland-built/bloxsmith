@@ -201,6 +201,11 @@ function noteVia(url, via) {
   viaVersion += 1
   notifyWatchers()
 }
+/** Every way the page on screen was read, for the frame's bottom line. */
+export function usePageVias() {
+  const key = useSyncExternalStore(subscribeFeeds, () => viaVersion, () => 0)
+  return useMemo(() => { void key; return [...viaByUrl.values()] }, [key])
+}
 export const ViaScope = createContext(null)
 /** A panel's scope, and the `_via` summaries of the feeds read inside it. */
 // A panel's scope comes from the grid when the panel is a grid item

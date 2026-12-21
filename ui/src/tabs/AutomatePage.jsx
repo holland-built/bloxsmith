@@ -1,31 +1,26 @@
-import AboutPage from '../components/AboutPage.jsx'
-// Automate: one page and one list of jobs (owner's pick, mockup A 1,
-// 2026-12-01). Self-Service, Provision and the Editor used to be pages of
-// their own; their forms are jobs here. Each job's form is fetched when its job
+// One job, alone on its page. The New menu on Automation (NewMenu.jsx) lists the
+// jobs; Self-Service, Provision and the Editor used to be pages of their own, and
+// their forms are jobs here. Each job's form is fetched when its job
 // is first opened, and stays, hidden, while another is open, so nothing typed
 // is lost by looking at another job.
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { useApi } from '../lib/api.js'
 import { useReadOnly } from '../lib/writeTarget.js'
 import { setHashParams, useHashParams } from '../lib/hash.js'
-import { usePurpose } from '../lib/purpose.js'
 import { jobOn, useGroups } from '../lib/groups.js'
 import { firstStep, JOB_TITLES, jobPageTitle } from '../lib/automateJobs.js'
 import { dropWaiting, pageHeld, quickJobAccount, saveDraft, scopeWizardAccount, whenFree } from '../lib/wizardState.js'
 import { PageTitle, ReadOnlyNote } from '../components/kit.jsx'
 import { focusPageHeading, visibleJobHeading } from '../lib/focusTrap.js'
 import { FOCUS_RING } from '../components/ui.jsx'
+import '../components/automation.css'
 
 const AutomateForms = lazy(() => import('./AutomateForms.jsx'))
 const JobWizardStart = lazy(() => import('../components/Wizard.jsx').then((m) => ({ default: m.JobWizardStart })))
 const QUICK = new Set(['ip', 'dns', 'network', 'branch', 'demo'])
 
-const Recent = lazy(() => import('../components/AutomateRecent.jsx'))
-// Demo mode's examples above each form; never fetched on My real network.
+// The ready-made examples above each form, while the Demos part is on.
 const DemoExamples = lazy(() => import('../components/DemoExamples.jsx'))
-
-// Deleting an item Bloxsmith did not make has its own view (Made.jsx).
-const DELETE_OTHER = '#made?other=1'
 
 const isJob = (id) => Object.hasOwn(JOB_TITLES, id ?? '')
 const Wait = <p role="status" className="text-copy text-muted">Loading…</p>
@@ -71,19 +66,12 @@ const hrefOf = (id, given = {}) => `#automate?${new URLSearchParams({ job: id, .
 
 // ---------- the page ----------
 
-// Says once that a job's form is on screen, so the made list waits for it.
-function Shown({ on }) {
-  useEffect(() => { on() }, [on])
-  return null
-}
-
 export default function AutomatePage() {
-  const [ready, setReady] = useState(false)
-  const formShown = useCallback(() => setReady(true), [])
   const [full, setFull] = useState({})
   const fullOpen = useCallback((id, on) => setFull((f) => (f[id] === on ? f : { ...f, [id]: on })), [])
-  const ro = useReadOnly()
-  const demo = usePurpose() === 'demo'
+  const automation = useReadOnly(), demos = useReadOnly('demos')
+  const roOf = (id) => (id === 'demo' ? demos : automation)
+  const demo = useGroups().demos
   const switches = useGroups()
   const hp = useHashParams()
   const runsApi = useApi('/api/desk/runs', { poll: 10000, live: true })
@@ -94,7 +82,7 @@ export default function AutomatePage() {
   const kept = useRef(inUse)
   if (!pageHeld()) kept.current = inUse
   const account = kept.current
-  const [savedState, setState] = useState(() => follow({ account, job: switches.product ? 'ip' : 'demo', slots: {} }, hp))
+  const [savedState, setState] = useState(() => follow({ account, job: switches.automation ? 'ip' : 'demo', slots: {} }, hp))
   const state = scopeWizardAccount(savedState, account)
   if (state !== savedState) setState(state)
   // The made list can name a new account before the switch itself is noticed.
@@ -121,9 +109,17 @@ export default function AutomatePage() {
     return () => { window.removeEventListener('bx:tenant-changed', moved); dropWaiting(fresh) }
   }, [])
 
+  // Switching a part off while its job is open leaves the form and what it says
+  // on screen: its last button goes off (roOf), and a change on its way still
+  // shows how it ended. A job first opened while its part is off is not drawn.
+  const wasOn = useRef(new Set())
+  if (jobOn(switches, job)) wasOn.current.add(job)
+  const drawn = (id) => jobOn(switches, id) || wasOn.current.has(id)
+  const ro = roOf(job)
+
   const opened = useRef(job) // the job the page came up with
   // The jobs that are not answered step by step here are in AutomateForms.jsx.
-  const isLong = ([id, slot]) => !QUICK.has(id) || !!slot?.given.more || !jobOn(switches, id)
+  const isLong = ([id, slot]) => !QUICK.has(id) || !!slot?.given.more || !drawn(id)
   const focusJob = (id) => focusPageHeading(visibleJobHeading(document.getElementById(`automate-job-${id}`), document.getElementById('automate-page-title')))
   // The heading of a newly picked job takes focus, so it is read out.
   const shown = useRef(job)
@@ -146,7 +142,7 @@ export default function AutomatePage() {
     [job]: { n: (s.slots[job]?.n || 0) + 1, given: { more: '1' }, answers: { ...answers, more: '1' } },
   } }))
   let quickForm = null
-  if (quick && jobOn(switches, job)) quickForm = (
+  if (quick && drawn(job)) quickForm = (
       <section data-automate-job={job} aria-label={JOB_TITLES[job]}>
         {demo && <div><Suspense fallback={null}><DemoExamples key={job} job={job} onPick={(answers) => openPlanned({ job, answers })} /></Suspense></div>}
         {!account ? vaultApi.error || runsApi.error
@@ -154,45 +150,23 @@ export default function AutomatePage() {
           : Wait
           : <Suspense fallback={Wait}><JobWizardStart key={`${job}:${slots[job]?.n}:${account}`}
             job={job} start={slots[job]?.answers || {}} link={hrefOf(job, slots[job]?.given)} account={account}
-            ro={ro.off} tenant={ro} onBuilt={runsApi.refetch} onMore={openMore} allowed={(id) => jobOn(switches, id)} /><Shown on={formShown} /></Suspense>}
+            ro={ro.off} tenant={ro} onBuilt={runsApi.refetch} onMore={openMore} allowed={(id) => jobOn(switches, id)} /></Suspense>}
       </section>
   )
 
   const pageTitle = jobPageTitle(hp.job)
 
   return (
-    <div className={`w-full ${quickForm ? 'px-4 sm:px-6' : 'px-6'} py-5 flex flex-col gap-4`}>
-      <div>
-        <PageTitle id="automate-page-title" className="mb-1">{pageTitle}</PageTitle>
-        <AboutPage page={pageTitle} />
+    <div className="w-full px-6 py-5 flex flex-col gap-4">
+      <PageTitle id="automate-page-title">{pageTitle}</PageTitle>
+      <div className="job-page flex flex-col gap-4">
+        {quickForm}
+        {!quickForm && !full[job] && <ReadOnlyNote ro={ro} what="Preview works, because it changes nothing. Build, Apply, Delete and Remove are off." />}
+        {/* The longer forms: not fetched while only step-by-step jobs were open. */}
+        {(!quickForm || Object.entries(slots).some(isLong)) && <div hidden={!!quickForm}>
+          <Suspense fallback={Wait}><AutomateForms {...{ job, slots, isLong, hidden: !!quickForm, moved: opened.current !== job, drawn, demo, roOf, pageTitle, fullOpen, openPlanned, focusJob }} onBuilt={runsApi.refetch} /></Suspense>
+        </div>}
       </div>
-      {quickForm}
-      {!quickForm && !full[job] && <ReadOnlyNote ro={ro} what="Preview works, because it changes nothing. Build, Apply, Delete and Remove are off." />}
-      {/* The list and the longer forms: not fetched while only step-by-step jobs were open. */}
-      {(!quickForm || Object.entries(slots).some(isLong)) && <div hidden={!!quickForm}>
-        <Suspense fallback={Wait}><AutomateForms {...{ job, slots, isLong, hidden: !!quickForm, moved: opened.current !== job, switches, demo, ro, pageTitle, formShown, fullOpen, openPlanned, focusJob, hrefOf }} onBuilt={runsApi.refetch} /></Suspense>
-      </div>}
-      {/* The quick forms and Edit hide the job list, so its link is here too. */}
-      {switches.product && (quickForm || job === 'edit') && (
-        // A box of its own, so a finger gets the 44px every control has on touch.
-        <p><a href={DELETE_OTHER} className={`inline-flex items-center text-copy text-link underline underline-offset-2 ${FOCUS_RING}`}>Delete another item</a></p>
-      )}
-      <RecentWhenSeen ready={ready} api={runsApi} ro={ro.off} />
     </div>
   )
-}
-
-// The made list is fetched when it scrolls into view once the job's form is on
-// screen, so the form never waits on it (and a form still loading does not
-// leave the list in view). Its records are already being read (runsApi).
-function RecentWhenSeen({ ready, ...props }) {
-  const ref = useRef(null)
-  const [seen, setSeen] = useState(false)
-  useEffect(() => {
-    if (seen || !ready || !ref.current) return undefined
-    const io = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) setSeen(true) })
-    io.observe(ref.current)
-    return () => io.disconnect()
-  }, [seen, ready])
-  return seen ? <Suspense><Recent {...props} /></Suspense> : <div ref={ref} className="h-px" />
 }

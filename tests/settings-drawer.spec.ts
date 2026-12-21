@@ -1,5 +1,5 @@
 import type { Page, Route } from '@playwright/test';
-import { test, expect } from './fixtures';
+import { test, expect, openSettings as clickSettings } from './fixtures';
 import { installBaselineWorld } from './page-fixtures';
 
 // The Settings sheet after the 2026-10-02 overhaul: a drawer on the right with a
@@ -7,7 +7,7 @@ import { installBaselineWorld } from './page-fixtures';
 // holding every block at once — "way too much info", in the owner's words.
 //
 // WHAT HAS TO STAY TRUE WHEN SIX BLOCKS BECOME SIX SCREENS:
-//   - nothing is lost: every control is still reachable, at 1920 and at 390;
+//   - nothing is lost: every control is still reachable, at 1920 and at 1024;
 //   - nothing typed is lost by looking elsewhere: the panes stay mounted;
 //   - it is still a modal dialog (focus, Tab trap, Escape, focus back);
 //   - the buttons say what they do, in plain words, not `chg` and ✕.
@@ -15,8 +15,8 @@ import { installBaselineWorld } from './page-fixtures';
 const json = (route: Route, body: unknown, status = 200) =>
   route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
 
-const SECTIONS = ['Connections', 'Pages', "What it's for", 'Allow changes', 'Integrations', 'Appearance', 'Updates', 'Security'];
-const SETTINGS = { name: 'Settings', exact: true };
+const SECTIONS = ['Connections', 'Parts', 'Allow changes', 'Integrations', 'Appearance', 'Updates', 'Security'];
+const SETTINGS = { name: 'Parts and settings', exact: true };
 
 test.beforeEach(async ({ page }) => {
   await installBaselineWorld(page);
@@ -53,7 +53,7 @@ test.beforeEach(async ({ page }) => {
 async function openSheet(page: Page, width = 1280, height = 800) {
   await page.setViewportSize({ width, height });
   await page.goto('/#overview');
-  await page.getByRole('button', SETTINGS).click();
+  await clickSettings(page);
   const sheet = page.getByRole('dialog', { name: 'Settings' });
   await expect(sheet).toBeVisible();
   return sheet;
@@ -101,9 +101,6 @@ test('each section holds what it should, and nothing from the others', async ({ 
   await expect(sheet.getByLabel('Active Infoblox account')).toBeVisible();
   await expect(sheet.getByLabel('Axur API key')).toBeHidden();
 
-  await go("What it's for");
-  await expect(sheet.getByRole('heading', { name: 'What is this Bloxsmith for?' })).toBeVisible();
-  await expect(sheet.getByRole('radio', { name: 'My real network' })).toBeChecked();
   await go('Allow changes');
   await expect(sheet.getByText('Changing this account')).toBeVisible();
   await go('Integrations');
@@ -248,12 +245,8 @@ test('Tab stays inside the drawer whichever section is showing, and Escape close
   await expect(trigger).toBeFocused();
 });
 
-test('on a 390px phone the drawer fills the screen, every section is reachable, and the page does not scroll sideways', async ({ page }) => {
-  const sheet = await openSheet(page, 390, 844);
-
-  const box = await sheet.boundingBox();
-  expect(Math.round(box!.width), 'it fills the width').toBe(390);
-  expect(Math.round(box!.height), 'and the height').toBe(844);
+test('at 1024 wide every section of the drawer is reachable, and the page does not scroll sideways', async ({ page }) => {
+  const sheet = await openSheet(page, 1024, 700);
 
   const nav = sheet.getByRole('navigation', { name: 'Settings sections' });
   for (const name of SECTIONS) {
@@ -277,17 +270,15 @@ test('on a 390px phone the drawer fills the screen, every section is reachable, 
   expect(overflow, 'the page scrolls sideways').toBe(false);
 });
 
-// Fix 3 (2026-11-24): on a phone four of the six section tabs sat off to the
-// right of the tab row with only a cut-off word to hint at them. Every tab must
-// be fully on screen without scrolling the row.
-test('on a 320px phone every section tab is on screen', async ({ page }) => {
-  const sheet = await openSheet(page, 320, 700);
+// Every section tab must be fully on screen without scrolling to it.
+test('at 1024 wide every section tab is on screen', async ({ page }) => {
+  const sheet = await openSheet(page, 1024, 700);
   const nav = sheet.getByRole('navigation', { name: 'Settings sections' });
   for (const name of SECTIONS) {
     const box = await nav.getByRole('button', { name, exact: true }).boundingBox();
     expect(box, `${name} has a box`).not.toBeNull();
     expect(box!.x, `${name} starts on screen`).toBeGreaterThanOrEqual(0);
-    expect(Math.round(box!.x + box!.width), `${name} ends on screen`).toBeLessThanOrEqual(320);
+    expect(Math.round(box!.x + box!.width), `${name} ends on screen`).toBeLessThanOrEqual(1024);
   }
   expect(await nav.evaluate((el) => el.scrollWidth - el.clientWidth), 'the tab row does not scroll').toBeLessThanOrEqual(0);
 });

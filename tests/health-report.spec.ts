@@ -1,5 +1,5 @@
 import type { Page, Route } from '@playwright/test';
-import { test, expect } from './fixtures';
+import { test, expect, openSettings } from './fixtures';
 import { HEALTH_REPORT, installFixtures } from './page-fixtures';
 import fs from 'node:fs';
 test.use({ timezoneId: 'UTC', locale: 'en-US' });
@@ -8,11 +8,7 @@ async function world(page: Page, { on = true, health = true } = {}) {
   await installFixtures(page, 'health-report');
   let enabled = on, calls = 0;
   const writes: unknown[] = [];
-  await page.addInitScript(() => {
-    localStorage.setItem('bloxsmith.nav.full', '1');
-    localStorage.setItem('bloxsmith.nav.open', '["reports"]');
-  });
-  await page.route('**/api/vault/status*', r => json(r, { exists: true, ready: true, unlocked: true, vaultMode: false, active: 'baseline-tenant', tenants: [{ id: 'baseline-tenant', label: 'Baseline Tenant' }], groups: { product: true, health, demo: true } }));
+  await page.route('**/api/vault/status*', r => json(r, { exists: true, ready: true, unlocked: true, vaultMode: false, active: 'baseline-tenant', tenants: [{ id: 'baseline-tenant', label: 'Baseline Tenant' }], groups: { dashboard: true, automation: true, reports: health, demos: true } }));
   await page.route('**/api/vault/write-target', r => json(r, { known: true, tenant: 'baseline-tenant/-', label: 'Baseline Tenant', writable: false, health_report: enabled }));
   await page.route('**/api/vault/tenant-health-report', r => {
     const body = r.request().postDataJSON(); writes.push(body); enabled = body.health_report;
@@ -29,16 +25,15 @@ const map = (p: Page) => report(p).getByRole('button', { name: 'Download network
 for (const groupOff of [false, true]) test(`off (${groupOff ? 'group' : 'account'}) hides menu and names its switch without a data call`, async ({ page }) => {
   const w = await world(page, { on: groupOff, health: !groupOff });
   await page.goto('/#health-report');
-  await expect(report(page)).toContainText(groupOff ? 'Turn on the “Health check” group' : 'Turn on “Show the Grid health report”');
+  await expect(report(page)).toContainText(groupOff ? 'Tick Reports in Settings > Parts.' : 'Turn on “Show the Grid health report”');
   await expect(page.locator('a[href="#health-report"]')).toHaveCount(0);
   await expect(print(page)).toBeDisabled(); await expect(map(page)).toBeDisabled(); expect(w.calls()).toBe(0);
 });
-test('ready follows Best practices in the existing status menu, with problems highest first and first 50 items', async ({ page }) => {
+test('ready is listed with the other reports, with problems highest first and first 50 items', async ({ page }) => {
   await world(page); await page.goto('/#health-report'); await expect(print(page)).toBeEnabled();
-  const nav = page.getByRole('navigation', { name: 'Pages', exact: true });
+  const nav = page.getByRole('navigation', { name: 'Reports pages', exact: true });
   await expect(nav.locator('a[href="#health-report"]')).toBeVisible();
-  const ids = await nav.locator('a').evaluateAll(links => links.map(a => a.getAttribute('href')));
-  expect(ids.indexOf('#health-report')).toBe(ids.indexOf('#best-practices') + 1);
+  await expect(nav.locator('a[href="#best-practices"]')).toBeVisible();
   await expect(report(page).locator('.hr-problem').first()).toContainText('The Grid has no standby');
   // A long list starts folded under its count, then shows the same first 50.
   const long = report(page).locator('.hr-problem').nth(1).locator('.hr-affected');
@@ -94,7 +89,7 @@ test('one failed section gives its reason alone and preserves the rest', async (
 test('read-only account can flip the setting using the keyboard', async ({ page }) => {
   const w = await world(page, { on: false }); await page.goto('/#health-report');
   await expect(report(page)).toContainText('Turn on “Show');
-  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await openSettings(page);
   const dialog = page.getByRole('dialog', { name: 'Settings' });
   await dialog.getByRole('button', { name: 'Allow changes', exact: true }).click();
   const toggle = dialog.getByRole('switch', { name: 'Show the Grid health report' });
@@ -112,7 +107,7 @@ test('network map downloads the drawio export', async ({ page }) => {
   expect((await downloaded).suggestedFilename()).toBe('network-map.drawio');
 });
 for (const theme of ['light', 'dark']) {
-  for (const width of [1440, 390]) test(`${theme} ${width}px has no sideways page scroll and readable text`, async ({ page }) => {
+  for (const width of [1440]) test(`${theme} ${width}px has no sideways page scroll and readable text`, async ({ page }) => {
     // Set the app's mode so the root and Astryx wrapper agree.
     await page.addInitScript(t => localStorage.setItem('theme', t), theme);
     await page.setViewportSize({ width, height: 1000 }); await world(page); await page.goto('/#health-report');
@@ -140,9 +135,10 @@ for (const theme of ['light', 'dark']) {
     await expect(page.locator('#root > [data-astryx-theme]')).toHaveAttribute('data-theme', theme);
     await page.emulateMedia({ media: 'print' });
     await expect(report(page)).toBeVisible(); await expect(print(page)).not.toBeVisible();
-    await expect(page.getByRole('button', { name: 'Settings', exact: true })).not.toBeVisible();
+    await expect(page.getByRole('button', { name: 'Parts and settings', exact: true })).not.toBeVisible();
     await expect(page.locator('.frame-top')).not.toBeVisible();
-    await expect(page.getByRole('navigation', { name: 'Pages', exact: true })).not.toBeVisible();
+    await expect(page.locator('.frame-sub')).not.toBeVisible();
+    await expect(page.locator('.frame-foot')).not.toBeVisible();
     await expect(page.locator('[data-tab-live]')).not.toBeVisible();
     await expect(report(page)).toHaveCSS('color', 'rgb(29, 29, 31)');
     await expect(report(page).locator('.hr-muted').first()).toHaveCSS('color', 'rgb(102, 102, 107)');
@@ -155,8 +151,9 @@ for (const theme of ['light', 'dark']) {
     await expect(report(page).locator('.hr-affected-print li')).toHaveCount(63);
     await expect(report(page).locator('.hr-affected-print li').last()).toBeVisible();
     await expect(report(page)).toHaveCSS('background-color', 'rgb(255, 255, 255)');
-    await expect(report(page).locator('.hr-card').first()).toHaveCSS('background-color', 'rgb(255, 255, 255)');
-    await expect(report(page).locator('.hr-card').first()).toHaveCSS('border-color', 'rgb(134, 134, 139)');
+    // The parts of the report have no fill of their own, so they print on that white.
+    await expect(report(page).locator('.hr-card').first()).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+    await expect(report(page).locator('.hr-card').first()).toHaveCSS('border-top-color', 'rgb(134, 134, 139)');
     await expect(report(page).locator('.hr-table th').first()).toHaveCSS('border-bottom-color', 'rgb(134, 134, 139)');
     await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(255, 255, 255)');
     fs.mkdirSync('mockups', { recursive: true }); await page.screenshot({ path: `mockups/health-report-print-${theme}.png`, fullPage: true });
@@ -195,7 +192,7 @@ test('capture the approved mockup beside the built page', async ({ page }) => {
 test('an enabled report becomes available after unlocking the vault', async ({ page }) => {
   await world(page);
   let unlocked = false;
-  await page.route('**/api/vault/status*', r => json(r, { exists: true, ready: true, unlocked, vaultMode: true, active: 'baseline-tenant', tenants: [{ id: 'baseline-tenant', label: 'Baseline Tenant' }], groups: { product: true, health: true, demo: false } }));
+  await page.route('**/api/vault/status*', r => json(r, { exists: true, ready: true, unlocked, vaultMode: true, active: 'baseline-tenant', tenants: [{ id: 'baseline-tenant', label: 'Baseline Tenant' }], groups: { dashboard: true, automation: true, reports: true, demos: false } }));
   await page.route('**/api/vault/write-target', r => json(r, { known: unlocked, tenant: 'baseline-tenant/-', label: 'Baseline Tenant', writable: false, health_report: unlocked }));
   await page.route('**/api/vault/unlock', r => { unlocked = true; return json(r, { ok: true }); });
   await page.goto('/#health-report');
@@ -238,7 +235,7 @@ for (const role of ['viewer', 'operator']) test(`${role} cannot change the repor
   const w = await world(page, { on: false });
   await page.route('**/api/whoami', r => json(r, { role }));
   await page.goto('/#health-report');
-  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await openSettings(page);
   const dialog = page.getByRole('dialog', { name: 'Settings' });
   await dialog.getByRole('button', { name: 'Allow changes', exact: true }).click();
   await expect(dialog.getByRole('switch', { name: 'Show the Grid health report' })).toBeDisabled();

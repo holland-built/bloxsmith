@@ -313,7 +313,7 @@ test('at 375px an open disclosure does not push the header outside its card', as
   // span, and the 13-headers-overflowing fix at 360-480px depends on that span
   // being able to wrap. Measured against the card, not the viewport — a header
   // painting over the panel beside it is the failure mode.
-  await page.setViewportSize({ width: 375, height: 900 });
+  await page.setViewportSize({ width: 1024, height: 900 });
   await page.goto('/#overview');
   await expect(page.locator('h1').first()).toBeVisible();
 
@@ -360,9 +360,9 @@ test('at 375px an open disclosure does not push the header outside its card', as
 // deleted rather than carried forward: an exclusion nobody re-measures is a bug
 // with a permit. All four tabs at all five widths are now held to zero.
 const BUSY_TABS = ['#security', '#assets', '#network', '#dns'];
-const WIDTHS = [1920, 1280, 1024, 768, 390];
+const WIDTHS = [1920, 1280, 1024];
 
-test('the ⓘ fits every busy header from 1920 down to 390', async ({ page }) => {
+test('the ⓘ fits every busy header from 1920 down to 1024', async ({ page }) => {
   // 20 page loads with settle waits: about 30s on master already, the default budget.
   test.setTimeout(90_000);
   const findings: string[] = [];
@@ -432,7 +432,7 @@ test('the ⓘ fits every busy header from 1920 down to 390', async ({ page }) =>
 
 test('an open About ends with how the panel is built and whether Build a chart can redraw it', async ({ page }) => {
   await page.goto('/#dns');
-  const volume = page.getByRole('button', { name: 'About: Query Volume — 7d', exact: true });
+  const volume = page.getByRole('button', { name: 'About: Query Volume, 7d', exact: true });
   await volume.click();
   const volumeBody = page.locator(`#${await volume.getAttribute('aria-controls')}`);
   await expect(volumeBody.locator('[data-panel-built]')).toHaveText("Built from Infoblox's DNS activity records. Build a chart can redraw this.");

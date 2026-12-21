@@ -1,4 +1,4 @@
-import { test, expect } from './fixtures';
+import { test, expect, openSettings } from './fixtures';
 import type { Locator, Page, Route } from '@playwright/test';
 import { installBaselineWorld } from './page-fixtures';
 import { pickOption } from './pick-option';
@@ -433,15 +433,15 @@ test('1: a permission still being read, or that could not be, is never called lo
 });
 
 for (const way of ['Escape', 'Finish'])
-  test(`13: ${way} gives focus back to the Settings button the checklist was opened from`, async ({ page }) => {
+  test(`13: ${way} gives focus back to the button the checklist was opened from`, async ({ page }) => {
     await checklist(page);
     await page.goto('/#overview');
     await expect(page.locator('main h1')).toHaveText('Overview', { timeout: 20_000 });
-    const opener = page.getByRole('button', { name: way === 'Escape' ? 'Settings' : 'Open Settings', exact: true });
+    const opener = page.getByRole('button', { name: 'Parts and settings' });
     const box = page.getByRole('dialog', { name: 'Finish setting up' });
     // The second time, the checklist is already loaded and opens at once.
     for (let i = 0; i < 2; i++) {
-      await opener.click();
+      await openSettings(page);
       await page.getByRole('button', { name: 'Setup checklist' }).click();
       await expect(box).toBeFocused();
       if (way === 'Escape') await page.keyboard.press('Escape');
@@ -467,7 +467,7 @@ test('8: a setting read again after a save, without success, says Could not chec
 });
 
 // ---------- Size, themes and keyboard ----------
-for (const [on, sizes] of [['on a computer', [[1440, 900], [1000, 900]]], ['on a phone and zoomed in', [[390, 844], [720, 450]]]] as [string, [number, number][]][])
+for (const [on, sizes] of [['on a computer', [[1440, 900], [1024, 900]]], ['zoomed in', [[720, 450]]]] as [string, [number, number][]][])
   test(`14: the three screens fit ${on} with no sideways scrolling`, async ({ page }) => {
     const each = async (look: (width: number, height: number) => Promise<void>) => { for (const [width, height] of sizes) { await page.setViewportSize({ width, height }); await look(width, height); } };
     await page.setViewportSize({ width: sizes[0][0], height: sizes[0][1] });

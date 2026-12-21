@@ -78,7 +78,7 @@ test('setting on: a refusal from the server is shown as its sentence', async ({ 
 
 // Pictures of the built page for the mockup comparison: mockups/ (not committed).
 for (const on of [false, true]) {
-  for (const [w, h] of [[1440, 900], [390, 844]]) {
+  for (const [w, h] of [[1440, 900]]) {
     test(`picture: setting ${on ? 'on' : 'off'} at ${w}`, async ({ page }) => {
       await page.setViewportSize({ width: w, height: h });
       const panel = await setUp(page, on);

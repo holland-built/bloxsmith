@@ -2,17 +2,37 @@
 
 ### Moving around
 
-Novice and Advanced at the top change how much the menu shows. Novice has five choices: Overview, Investigate, Make a change, History and Demos. All pages, reports and settings at its end opens the full menu. Advanced is the full menu, described below. Switching keeps the page you are on and what you typed, and changes nothing about what you are allowed to do.
+Bloxsmith has four parts, side by side at the top: Dashboard, Automation, Reports and Demos. Click a part to open it. Its other pages stand in one row beside the page title.
 
-The menu has six groups. Overview holds the current picture, Morning review and Ask AI. Investigate holds the pages for finding out what is wrong. Make a change holds the jobs that change Infoblox. History shows what changed and lets you undo a job. Demos holds everything for preparing and practising a demo. Reports holds checks, results and charts. Click the arrow beside a group to open or close it. Click a group's name to open its page. Investigate, Demos and Reports open a page that lists what is in the group, with one line about each page. History opens Changes by item. Bloxsmith remembers the open groups and opens the group for the page you visit. On a phone, All pages opens the same list.
+| Part | Pages in the row | Also in this part |
+|---|---|---|
+| Dashboard | Overview, Networks, DNS, Devices, Servers, Security | Morning review, Incidents and Ask AI |
+| Automation | Made in Bloxsmith, All changes, Deleted | Activity, and every job under New |
+| Reports | Setup check, Results, Compare a site, Coverage gaps, Risky names, Charts, Grid health | Nothing else |
+| Demos | Demos | Build a demo, DNS server, Demo network, Lab and Practice with a risky name |
 
-Ask AI is beside Search at the top of every page. It opens the chat and sends nothing. Type the name of a page or job in Search and press Enter to open it; older names such as Provision and Editor work too.
+New, on Automation, starts a job: an IP address, a DNS record, a network, a site, a blocked website, or one you describe to the AI. Under the line are the jobs that change or remove one thing.
 
-Settings stays on the button at the top, and at the foot of the menu. Settings > Pages controls which parts of the app are available. The page Help button explains the page you are reading. Settings > Appearance > What these controls do links to Your first 10 minutes and Words used in Bloxsmith.
+Search, the magnifying glass at the top, finds pages, jobs, addresses, networks and names. It also takes a question for the AI. Type the name of a page or job and press Enter to open it; older names such as Provision and Editor work too.
 
-Security events and Incidents are in Investigate, but their write buttons can change Infoblox. Their about blocks say Changes your Infoblox. Reading either page changes nothing.
+### Parts and settings
 
-A failed load says what could not be read and offers a next step. It never looks like a successful search with no results. An empty list means the request worked and returned no matching rows.
+The last button at the top opens Parts and settings.
+
+1. Tick or untick Dashboard, Automation, Reports and Demos. Unticked, a part goes from the top, and the server refuses its reads and changes. Nothing is deleted. The last one left cannot be unticked.
+2. Look picks light, dark, or Auto, which follows your computer.
+3. Show every panel opens every panel of a page. Without it, a page starts with its first answer and the other panels are behind their names.
+4. Settings holds everything else. Settings > Parts has the same four ticks.
+
+With Automation unticked, the buttons that change Infoblox on the other pages are off too, and say so.
+
+### The line at the bottom
+
+On the left is when data last arrived, with the choice of how often a page reloads and a round arrow that reloads it now. On the right is how the page was read, with the Infoblox MCP or the normal API and why, and whether this account takes changes: Changes allowed, Look only, or Can't tell.
+
+The question mark at the top explains the page you are reading. Settings > Appearance > What these controls do names every control and links to Your first 10 minutes and Words used in Bloxsmith.
+
+Bloxsmith is made for a computer screen, not a phone.
 
 ### Preview and changes
 
@@ -33,14 +53,13 @@ Arrange panels opens the list of panels. Move up and Move down change their orde
 | Overview | Look only |
 | Morning review | Look only |
 | Ask AI | Changes your Infoblox |
-| Investigate | Look only |
-| Networks and DHCP | Look only |
+| Networks | Look only |
 | DNS | Copy or move zones and their records |
-| Devices and IP history | Manage or unmanage devices |
-| Servers and services | Look only |
-| Security events | Changes your Infoblox |
+| Devices | Manage or unmanage devices |
+| Servers | Look only |
+| Security | Changes your Infoblox |
 | Incidents | Changes your Infoblox |
-| Check risky names | Look only |
+| Risky names | Look only |
 | Make a change | Changes your Infoblox |
 | Reserve an IP | Changes your Infoblox |
 | Add a DNS record | Changes your Infoblox |
@@ -50,21 +69,20 @@ Arrange panels opens the list of panels. Move up and Move down change their orde
 | Edit DNS record | Changes your Infoblox |
 | Create or edit an item | Changes your Infoblox |
 | Block or allow websites | Changes your Infoblox |
-| Changes by item | Look only |
+| All changes | Look only |
 | Activity | Look only |
-| Undo a job | Changes your Infoblox |
+| Made in Bloxsmith | Changes your Infoblox |
 | Demos | Look only |
 | Build a demo | Changes your Infoblox |
-| Demo server | Changes your Infoblox |
-| Regional sites | Changes your Infoblox |
-| Build a lab | Changes your Infoblox |
-| Practise with a risky name | Look only |
-| Reports | Look only |
-| Check setup | Look only |
-| Grid health report | Look only |
-| Monthly results | Look only |
+| DNS server | Changes your Infoblox |
+| Demo network | Changes your Infoblox |
+| Lab | Changes your Infoblox |
+| Practice with a risky name | Look only |
+| Setup check | Look only |
+| Grid health | Look only |
+| Results | Look only |
 | Compare a site | Look only |
-| Build a chart | Look only |
+| Charts | Look only |
 | Coverage gaps | Look only |
 
 ## Overview
@@ -75,23 +93,21 @@ What it can change: Look only. The links open the page with more detail.
 
 ### How do I find what needs attention?
 
-1. Read the Needs action list at the top. Its most urgent line is already open beside it.
-2. Open an issue to see its detail.
-3. Follow the service name to its page.
+1. Read the count beside the title, then the five key numbers.
+2. Look down the list. Needs a look comes first, most urgent on top, then Good to know.
+3. Press a line to open its detail under it, and follow its link to the page.
 
-The buttons under the page name start the jobs people use most. Present a demo opens the customer demo, which uses sample data only. It is hidden when the Demo switch in Settings is off.
+Morning review and Incidents are linked under the list.
 
 The five services are DNS, DHCP, IPAM, Hosts and Security. Their states are Needs action, Review, Healthy or Not checked. A partial reading cannot prove a service is healthy.
 
-In Advanced, the list has a filter by urgency or service. A line with ten small marks covers the last ten days, newest on the right: the filled marks are the day the problem was first seen and today. An empty mark means no record, not a day without the problem. A problem nobody dated has no marks. In Novice, Filter and trends in Advanced above the list opens both.
-
-Five key numbers, the first panel, shows services down, hosts not online, networks 90% full, the latest hourly DNS query rate, and threats blocked over the last 7 days. The share for Networks uses the whole network count; a partial host count says how many hosts were read. Missing checks and days are named, and a failed refresh keeps the previous number with a warning. Each number links to its detail page.
+Five key numbers shows services down, hosts not online, networks 90% full, the latest hourly DNS query rate, and threats blocked over the last 7 days. The share for Networks uses the whole network count; a partial host count says how many hosts were read. Missing checks and days are named, and a failed refresh keeps the previous number with a warning. Each number links to its detail page.
 
 Also today lists changes, new issues, active DHCP leases and licenses, followed by healthy services and services not fully checked when there are any.
 
-Updated shows when the inventory arrived. Point at it to see how much was read. Last 10 days shows whether an issue still open now was already open that day. An empty day means there is no record for that day.
+Last 10 days shows whether an issue still open now was already open that day. An empty day means there is no record for that day.
 
-In Novice, the panels are under Charts, licenses and saved panels. The other panels are:
+The panels are under Charts, licenses and saved panels, which opens when you press it. They are:
 
 - DNS queries, last 24 hours shows the average number of lookups each second, hour by hour. The bright column is the latest hour.
 - Hosts and Networks give each state a bar scaled to the total read, with its count and percentage beside it. Only warnings and problems get color. The fullest group of networks comes first.
@@ -129,23 +145,11 @@ The counts follow the same rules as Overview. Services, incidents and licenses a
 
 Security, last hour shows the last hour of threat events. A count may cover a sample; the note says how many events were read. Small, nearly full network links are left out of Networks with the least room. The page normally refreshes every 30 seconds.
 
-## Investigate
-
-What it is for: Pick where to look when you want to find out what is wrong.
-When to use it: Use it when you have a question but do not know which page answers it.
-What it can change: Look only. Some of the pages it opens, such as Security events and Incidents, can change your Infoblox.
-
-### How do I find the right page?
-
-1. Read the question under each page name.
-2. Click the one closest to yours.
-3. Press Back to return to the list.
-
-A page that is switched off in Settings > Pages is not listed.
-
 <a id="network"></a>
 
-## Networks and DHCP
+<a id="networks-and-dhcp"></a>
+
+## Networks
 
 What it is for: See your networks, available addresses and DHCP leases.
 When to use it: Use it when a network is filling up or a device needs an address.
@@ -179,7 +183,7 @@ What it can change: Changes your Infoblox. Copy or move a zone and its records t
 2. Pick the time period you need in Failed lookups.
 3. Find the zone in DNS zones and open it. Edit its records opens Edit DNS record on that zone.
 
-In Novice, every panel except Failed lookups opens when you press its name. On a phone, a name or zone you open fills the page, and Back to the list returns to where you were.
+Every panel except Failed lookups opens when you press its name, unless Show every panel is on.
 
 Compare views appears when a zone exists in more than one view. Choose the zone and two views. Press Compare to see missing records and different values or cache times.
 
@@ -199,9 +203,9 @@ Zone problems counts each kind of problem, and pressing one lists its zones. Zon
 
 Bloxsmith reads up to 5,000 zones at once. On a larger account the page says there may be more.
 
-<a id="devices"></a>
+<a id="devices-and-ip-history"></a>
 
-## Devices and IP history
+## Devices
 
 What it is for: Find the devices Infoblox knows about.
 When to use it: Search when you need a device's addresses, type or last sighting.
@@ -224,18 +228,18 @@ The Coverage gaps panel compares devices seen on your network with the tools tha
 1. In Device list, choose Managed (the default), Unmanaged or All. The switch shows the counts, and each row says Yes or No under Managed.
 2. Tick the devices to change. Ticks stay when you search, sort, turn the page or switch Managed, Unmanaged or All. Manage devices, in an open device, ticks that one. The bar offers Manage and Unmanage with their own counts.
 3. Open the preview to see the names, the license effect, and anything left out because it is no longer returned by inventory or already in the chosen state. More than 100 selected cannot be sent.
-4. Enter a change reference if needed, then press the blue button. Cancel leaves everything unchanged. Viewers cannot make changes, and the account must allow writes.
+4. Enter a change reference if needed, then press the button under the preview. Cancel leaves everything unchanged. Viewers cannot make changes, and the account must allow writes.
 5. Bloxsmith reads the inventory for up to 60 seconds. Three matching reads confirm the change; otherwise it says how many are not confirmed yet. Undo reverses only devices confirmed changed by this run.
 
-These changes use the Infoblox API because the MCP has no manage or unmanage tool. Each manage, unmanage and undo has its own Activity entry with its device count and change reference. Coverage gaps reports managed and unmanaged counts; Build a chart can split devices by Managed; Monthly results counts confirmed device changes under their own names.
+These changes use the Infoblox API because the MCP has no manage or unmanage tool. Each manage, unmanage and undo has its own Activity entry with its device count and change reference. Coverage gaps reports managed and unmanaged counts; Build a chart can split devices by Managed; Results counts confirmed device changes under their own names.
 
 Address searches use a managed-only list covering the last seven days. The page states that limit; choosing Unmanaged for an address search cannot provide an unmanaged inventory.
 
-This page refreshes when you ask, so the table stays still while you read it. Use Refresh at the top for a new reading.
+This page refreshes when you ask, so the table stays still while you read it. Use the round arrow at the bottom for a new reading.
 
-<a id="servers"></a>
+<a id="servers-and-services"></a>
 
-## Servers and services
+## Servers
 
 What it is for: Check the servers and services running Infoblox.
 When to use it: Use it when a server is offline or a service needs attention.
@@ -245,13 +249,13 @@ What it can change: Look only. It shows health, recent jobs and loaded settings.
 
 1. Look at the first list. The hosts with trouble come first, each with the reason when Infoblox gave one.
 2. Open a host to see its services beside the list. Open Load and settings for its CPU, memory and loaded settings.
-3. Check Host Status and Service Health for related problems. In Novice, open them by name under the list.
+3. Check Host Status and Service Health for related problems. Open them by name under the list.
 
 Host Status shows CPU and memory when Infoblox reports them. A missing reading says Not checked. Host Apps lists the apps on each server. Jobs lists recent work. DFP Services lists DNS forwarding services and their reported state.
 
-<a id="security"></a>
+<a id="security-events"></a>
 
-## Security events
+## Security
 
 What it is for: Review threats and devices exposed to risk.
 When to use it: Use it when a security event needs a closer look.
@@ -291,27 +295,29 @@ Suggested actions lists Infoblox actions, open ones first. Resolve closes an act
 
 <a id="what-changed"></a>
 
-## Changes by item
+<a id="changes-by-item"></a>
+
+## All changes
 
 What it is for: See who changed what, in the last 24 hours or yesterday.
 When to use it: Use it when you need to trace a recent change.
-What it can change: Changes your Infoblox. The latest job can be removed, after a check you confirm.
+What it can change: Look only. To undo a job, open Made in Bloxsmith.
 
 ### How do I trace a recent change?
 
-1. Read the four questions under Worth a look.
-2. Find the item under Changed objects.
-3. Open its group to see the changes in order.
+1. Read the line above the list. It says how much of the day is covered and what people deleted.
+2. Find the kind of item, such as DNS zone. Changes stand under it, newest first.
+3. Press Show all to see the rest, or type a name in Find a change.
 
 ### Who changed something yesterday?
 
 1. Press **Yesterday**. It covers midnight to midnight on your own clock.
-2. Changes by people and Bloxsmith jobs come first. Pick one to see who, when and the result.
-3. Use Find for a name, or the list beside it to see only people, automatic changes or Bloxsmith jobs.
+2. Read who, what and when, and the result.
+3. Use Find a change for a name.
 
-Infoblox names the kind of item, not the item itself. A line above the list says when part of the day could not be read. Review removal on the latest job checks what would be removed; nothing is deleted until you confirm.
+Infoblox names the kind of item, not the item itself. A line above the list says when part of the day could not be read. Activity in Bloxsmith opens the log of what was done here.
 
-The questions cover deletions, failed changes, changes outside working hours and people newly making changes. Automated accounts are left out of these counts. They remain in the item list.
+With Show every panel on, four counts stand above the list. They cover deletions, failed changes, changes outside working hours (20:00 to 08:00) and people newly making changes. Automated accounts are left out of these counts. They remain in the item list.
 
 The list shows at most 500 recent changes. If it does not reach the start of the day, the page shows the time it actually covers. A count with a plus sign may be incomplete. Unknown means the readings cannot prove an answer.
 
@@ -333,23 +339,11 @@ Bloxsmith locks each entry so it can tell if anyone changed or removed one later
 
 Search only covers loaded entries. Routine nightly checks with no update share one row; open it to see each check. Failed checks and installed updates keep their own rows.
 
-## Reports
-
-What it is for: Pick a check, a result or a chart.
-When to use it: Use it when you need something to review or share.
-What it can change: Look only.
-
-### How do I open a report?
-
-1. Read the line under each report name.
-2. Click the report you need.
-3. Press Back to return to the list.
-
-Grid health report is listed only when it is turned on for the account, in Settings > Allow changes.
-
 <a id="health-check"></a>
 
-## Check setup
+<a id="check-setup"></a>
+
+## Setup check
 
 What it is for: Find problems in your Infoblox setup.
 When to use it: Use it before a review or when checking a new setup.
@@ -365,9 +359,9 @@ Passed means the whole list was checked and no problem was found. Couldn't tell 
 
 Checks include offline servers, Grid Masters without a backup, older DHCP pair settings, DNS update settings and risky DNS records. A record may appear under several findings. A finding can show the first 50 records with a count of the rest.
 
-<a id="results"></a>
+<a id="monthly-results"></a>
 
-## Monthly results
+## Results
 
 What it is for: See security results and completed work over the last 30 days.
 When to use it: Use it for a monthly review or a printed report.
@@ -398,9 +392,9 @@ What it can change: Look only. It lists differences and does not fix them.
 
 Missing means the template has an item that Infoblox does not. Changed means a value differs. Extra means an item exists only in Infoblox. Changing the template or space clears the result. Use Build a site for missing items or Create or edit an item for a specific change.
 
-<a id="charts"></a>
+<a id="build-a-chart"></a>
 
-## Build a chart
+## Charts
 
 What it is for: Make a chart from your Infoblox data.
 When to use it: Use it when you want to compare counts or see a trend.
@@ -417,7 +411,7 @@ Show as changes the chart to bars, sideways bars, a line, an area, a doughnut or
 
 Start from a question fills the choices for a ready-made chart. Only show narrows the result to one value. How this chart was made lists the choices. Download as CSV saves the returned rows.
 
-Add to a page saves the chart on Overview, DNS, Security events, Networks and DHCP or Servers and services. Only its choices are saved, so it reads from the active Infoblox account whenever that page opens. Every account sees the same saved charts.
+Add to a page saves the chart on Overview, DNS, Security events, Networks or Servers. Only its choices are saved, so it reads from the active Infoblox account whenever that page opens. Every account sees the same saved charts.
 
 Open these devices in Infoblox opens the Infoblox Portal with the chart's filter. Check the account there and press Apply. Some fields cannot be carried across, and those bars have no link.
 
@@ -441,7 +435,7 @@ Add an AI key through Settings > Integrations > AI provider. Questions and the r
 
 A request to do a job can open a filled form. Check the answers and press Preview before using its write button. The AI does not run the job on its own.
 
-Use Search at the top to look up a domain, address or device. **Block this website** on a search result checks your block list first: it names the list, the policies that use it and the account, and nothing changes until you press **Add it to the list**. **Unblock this website** works the same way.
+Use Search to look up a domain, address or device. **Block this website** on a search result checks your block list first: it names the list, the policies that use it and the account, and nothing changes until you press **Add it to the list**. **Unblock this website** works the same way.
 
 If Infoblox refuses access, ask your Infoblox account administrator to check your permissions. Settings > Connections > Test MCP checks the connection. An administrator may need to add the Portal user behind your key to the ib-mcp-server-user group for reading, or the ib-mcp-server-admin group for changes.
 
@@ -471,7 +465,7 @@ If a change reaches the server without a valid number, the server refuses it and
 4. **Check what will be made:** the preview opens automatically. Read every proposed change before pressing the last button, which is named after the job.
 5. **Built:** read what was made and any notes about parts that could not be finished. Press Start another to begin a new job.
 
-Numbered steps stand beside the question on a wide screen and above it on a narrow one. Back and the next button stay at the foot of the question. Back takes you to an earlier step. Changing an answer clears the old preview. After Built, Back starts a new job at the first step, with no live write button.
+Numbered steps stand beside the question. Back and the next button stay at the foot of the question. Back takes you to an earlier step. Changing an answer clears the old preview. After Built, Back starts a new job at the first step, with no live write button.
 
 Preview works on a look only account. The last button then reads "Preview only, changes are off". Allow changes appears at the check step; it names the account before you confirm, and you preview again before applying. The line beside the write button says whether the change will go through the Infoblox MCP or API. The result says which route was used.
 
@@ -481,11 +475,11 @@ More options opens the longer network, site or demo form. The site form can buil
 
 Safe answers are remembered for the same account. Passwords, keys and previews are never saved. Start another clears the finished job's answers.
 
-In Demos and practice mode, examples appear above the address, DNS name and network questions. Choosing one fills answers and changes nothing. Examples use your demo space, or your real records when the account is look only and demo data is not ready. Switching to My real network hides examples but does not delete demo data.
+While Demos is ticked, examples stand above the address, DNS name and network questions, behind their name. Choosing one fills answers and changes nothing. Examples use your demo space, or your real records when the account is look only and demo data is not ready.
 
 The check step offers Ansible and Terraform recipes for one address, one DNS name or one network when the recipe can make every requested change. Extra DNS names, device reservations, a custom lifetime, reverse records and cloud reservations may make a recipe unavailable.
 
-Undo a job lists completed work and items left by failed jobs. A full form's Tear down control removes work made by that form.
+Made in Bloxsmith lists completed work and items left by failed jobs. A full form's Tear down control removes work made by that form.
 
 ## Describe a job
 
@@ -570,7 +564,7 @@ What it can change: Changes your Infoblox. It can make networks, DNS zones, DHCP
 4. **Check what will be made:** read every network, zone, DHCP range and host, then press Build site and networks.
 5. **Site built:** the page lists what was created, what was skipped and why, and anything that may be left behind. It also says how to undo the job. Start another opens a fresh job.
 
-If a build stops part way, Bloxsmith takes out what it had made. Anything it could not take out is listed on the same step, with a link to Undo a job.
+If a build stops part way, Bloxsmith takes out what it had made. Anything it could not take out is listed on the same step, with a link to Made in Bloxsmith.
 
 Existing items are skipped where the template allows it. More options opens the full form, which can build a template as it is. The full form checks the plan again when you apply it.
 
@@ -652,7 +646,9 @@ Daily proposals checks for changes once a day while Bloxsmith runs. It proposes 
 
 <a id="undo-and-history"></a>
 
-## Undo a job
+<a id="undo-a-job"></a>
+
+## Made in Bloxsmith
 
 What it is for: See what Bloxsmith made and remove items you no longer need. Restore deleted items that have a saved copy.
 When to use it: Use it to clean up a job or check what it changed.
@@ -660,8 +656,8 @@ What it can change: Changes your Infoblox. Delete and Remove permanently delete 
 
 ### How do I remove something Bloxsmith made?
 
-1. Find it by name or use Still there, Deleted or All.
-2. Press Delete for one item, or Remove for a whole job.
+1. Open Made in Bloxsmith and use Find a change to find it by name.
+2. Press Undo beside it.
 3. Read what will be removed and what must stay.
 4. Confirm only the items you intend to delete.
 
@@ -669,16 +665,16 @@ Undo all checks the remaining items and shows one summary. Each item is checked 
 
 A network or zone that now holds items the job did not make stays. An address block must be empty before it can be deleted. Remove those contents first, then try again. An existing zone reused by a job is never removed with the job.
 
-To delete an item that is not in the history, press Delete another item. It opens its own page, where you find the item by name or address. The same link is on Make a change. Policies cannot be deleted here. Use the Infoblox Portal for those.
+To delete an item that is not in the list, press New, then Delete any item. It opens its own page, where you find the item by name or address. Policies cannot be deleted here. Use the Infoblox Portal for those.
 
 Whole-job Remove and demo servers are separate from Undo all. Full forms have their own Tear down controls. Old jobs with no recorded account may not be removable here; the row says why.
 
 ### Restore a deleted item
 
-1. Choose Deleted and press Restore beside the item.
+1. Open Deleted, beside the page title, and press Restore beside the item.
 2. Read What comes back and Where. The preview checks the saved location and whether the name or address is free.
 3. Enter a Change reference if this account requires one, then press Restore it.
-4. Read the result. Show it in the list opens the replacement under Still there.
+4. Read the result. Show it in the list opens the replacement under Made in Bloxsmith.
 
 It gets a new ID. Anything that pointed at the old one will not point at this one. Restore uses the saved copy and the fields shown in the preview; it does not recreate missing parents or restore old links to the item. An old row marked Deleted before Bloxsmith kept a copy cannot be restored. Unsupported kinds, deletes from another account and items already restored have no Restore link.
 
@@ -688,17 +684,19 @@ A look only account can preview, but Restore it stays off. If the preview is ref
 
 What it is for: Pick a way to practise, or prepare an account for a demo.
 When to use it: Use it before a customer call, or to try a job with sample items.
-What it can change: Look only. The list changes nothing, but every page under Prepare a demo account makes real changes.
+What it can change: Look only. The list changes nothing, but everything under Real account makes real changes.
 
 ### How do I choose between samples and a demo account?
 
-1. Use Present a demo to show a customer Bloxsmith on sample data. Check readiness first to see that every sample is ready.
-2. Use Practise with a risky name to practise. Nothing in your Infoblox account changes.
-3. Use Prepare a demo account to create real items for a demo.
-4. Check the account name at the top of the page before you create anything, and never use a customer's account.
-5. Use Runs and teardown to open, undo or delete what you made earlier.
+1. Press Present beside Customer demo to show a customer Bloxsmith on sample data. Check readiness first to see that every sample is ready.
+2. Press Start beside Risky names to practise. Nothing in your Infoblox account changes.
+3. Use the lines under Real account to create real items for a demo.
+4. Check the account name at the top before you create anything, and never use a customer's account.
+5. Use Demos built and removed to open, undo or delete what you made earlier.
 
-## Demo server
+<a id="demo-server"></a>
+
+## DNS server
 
 What it is for: Set up and build a demo DNS server in five steps.
 When to use it: Use it to show a Proxmox server being built and answering a DNS lookup.
@@ -722,7 +720,9 @@ Tear down lists the items and the account first. It removes only items that stil
 
 <a id="demo-data"></a>
 
-## Regional sites
+<a id="regional-sites"></a>
+
+## Demo network
 
 What it is for: Build sample networks and sites for selected regions or clouds.
 When to use it: Use it to fill a demo account before a presentation.
@@ -735,7 +735,7 @@ What it can change: Changes your Infoblox. It makes real items in the account yo
 3. Press Preview.
 4. Read the sites to be made before pressing Make demo data.
 
-The Seed demo form uses the template library and makes real networks, DNS zones, ranges and hosts. Keep it on a demo account. Progress names failed templates as well as successful ones. The result lists what was made, what was already there and what did not finish. Press Preview and Make demo data again to make only the rest. If the result says a site may be half made, tear that site down first, because a site with anything left in it is skipped. You can leave or reload the page while it runs; a second run cannot start until it ends. The page shows the job that is running, or the last one on this account, until Bloxsmith restarts. Runs and teardown shows it too. Only someone who can run the job sees what it did; anyone else sees that one is running or has ended.
+The Seed demo form uses the template library and makes real networks, DNS zones, ranges and hosts. Keep it on a demo account. Progress names failed templates as well as successful ones. The result lists what was made, what was already there and what did not finish. Press Preview and Make demo data again to make only the rest. If the result says a site may be half made, tear that site down first, because a site with anything left in it is skipped. You can leave or reload the page while it runs; a second run cannot start until it ends. The page shows the job that is running, or the last one on this account, until Bloxsmith restarts. Demos built and removed shows it too. Only someone who can run the job sees what it did; anyone else sees that one is running or has ended.
 
 Tear down demo removes the selected regions' demo sites. It needs an administrator token and DELETE typed in. Preview the removal before applying it. The preview names the account, and a change of account after it blocks the removal. A reverse DNS zone listed as kept in the preview is deleted if only the demo sites you are removing use it.
 
@@ -777,7 +777,9 @@ Counts are findings, not unique devices. One device can appear more than once. N
 
 <a id="protected-names"></a>
 
-## Check risky names
+<a id="check-risky-names"></a>
+
+## Risky names
 
 What it is for: Check DNS names that can cause problems on a network.
 When to use it: Use it to find risky names and the settings that refer to them.
@@ -795,7 +797,9 @@ Found means a record or setting uses the name. Not found means it was checked an
 
 <a id="demo-sandbox"></a>
 
-## Practise with a risky name
+<a id="practise-with-a-risky-name"></a>
+
+## Practice with a risky name
 
 What it is for: Try the risky-name checks with sample items.
 When to use it: Use it to practise the steps before reviewing real findings.
@@ -810,7 +814,9 @@ What it can change: Look only. The buttons change sample items only, not your In
 
 Preview and Apply demonstrate a policy change inside the sandbox. They do not change a customer account.
 
-## Build a lab
+<a id="build-a-lab"></a>
+
+## Lab
 
 What it is for: Build one lab in a NIOS Grid and one cloud: AWS, Azure or Google Cloud.
 When to use it: Use it to show the same network and names in both places.
@@ -833,7 +839,9 @@ Tear down lists its items first. The result then lists what was deleted, kept on
 
 <a id="health-check-report"></a>
 
-## Grid health report
+<a id="grid-health-report"></a>
+
+## Grid health
 
 What it is for: Read a printable report of connected NIOS grids and the problems the Infoblox Portal can show.
 When to use it: Review a grid before a health discussion or download its network map.
@@ -842,9 +850,9 @@ What it can change: Look only. It reads your Infoblox Portal and changes nothing
 ### How do I read a report?
 
 1. Open Settings > Allow changes and turn on Show the Grid health report for the current account. This switch works for look only accounts too.
-2. Leave Settings > Pages > Health check on, then open Grid health report in Reports.
+2. Leave Reports ticked in Settings > Parts, then open Grid health in the Reports row.
 3. Read the five counts, the verdict and the problems, highest first. Each problem lists the first 50 affected items and says how many more there are.
 4. Open the passed checks and read What this report could not see. Not read means that section failed, not that it passed.
 5. Use Print report for a light, letter-sized copy, or Download network map (.drawio) to open the map in diagrams.net.
 
-The account name and time read identify this report. The map button is off when no NIOS grids are connected. Loading disables both buttons. A failed report shows the reason and Try again. Turning either report switch off hides the page from the menu and stops report reads; a saved page address explains which switch is off.
+The account name and time read identify this report. The map button is off when no NIOS grids are connected. Loading disables both buttons. A failed report shows the reason and Try again. Turning the report off for the account, or Reports off, hides the page and stops its reads; a saved page address explains which one is off.

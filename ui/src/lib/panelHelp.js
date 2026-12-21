@@ -43,20 +43,14 @@
 // step with which grids are managed.
 // ---------------------------------------------------------------------------
 
-export { pageAbout } from './pageAbout.js'
-
 export const PANEL_HELP = {
   // ---- Overview ----
-  'overview-key-numbers': {
-    what: 'Services down, hosts not online, networks 90% full or more, DNS queries a second and threats blocked over the last 7 days.',
-    look: 'Click a number to open its page. A reading that failed says Not checked, never zero.',
-  },
   'dns-hero': {
     what: 'The average number of DNS lookups a second your servers answered, hour by hour across the last 24 hours.',
     look: 'Over 24 hours: average answer time and the shares answered without an error, not found, and failed. The latest hourly rate is with the key numbers.',
   },
   'overview-hosts': {
-    what: 'Hosts grouped by their reported state, using the same counts as Host Status on Servers and services.',
+    what: 'Hosts grouped by their reported state, using the same counts as Host Status on Servers.',
     look: 'Each state has a bar scaled to all hosts read, with its count and percentage beside it. Only warnings and problems get color. An incomplete read is named below.',
   },
   'overview-subnets': {
@@ -95,11 +89,11 @@ export const PANEL_HELP = {
   },
   'daily-top-capacity-risks': {
     what: 'A big network with only 40 addresses spare is a worse problem than a tiny one sitting at 99% full, so this ranks by addresses left, not by fullness.',
-    look: 'Click a row to open that network on Networks and DHCP. The small always-full links, anything under 16 addresses, are left out on purpose.',
+    look: 'Click a row to open that network on Networks. The small always-full links, anything under 16 addresses, are left out on purpose.',
   },
   'daily-hosts-attention': {
     what: 'Machines whose state is anything other than online or active, including the ones that never reported a state at all.',
-    look: 'Click a row to open Servers and services already narrowed to these. Offline or in error comes first with a red dot, then Review in amber, then the rest in grey.',
+    look: 'Click a row to open Servers already narrowed to these. Offline or in error comes first with a red dot, then Review in amber, then the rest in grey.',
   },
   'daily-dns-zone-issues': {
     what: 'DNS zones with at least one configuration problem recorded against them, and what each of those problems is.',
@@ -245,7 +239,7 @@ export const PANEL_HELP = {
   // ---- Infra ----
   'infra-host-triage': {
     what: 'Your hosts, those needing a look first, ordered by reported status, stopped services and CPU or memory readings. Nothing here changes a host.',
-    look: 'Open a host for its services, load and saved settings. Advanced can filter by reason. Missing readings say not checked. A cut-short list says how many hosts were read.',
+    look: 'Open a host for its services, load and saved settings. With every panel shown, you can filter by reason. Missing readings say not checked. A cut-short list says how many hosts were read.',
   },
   'infra-service-health': {
     what: 'Whether the DNS, DHCP and Security services you have deployed are running, and how many of each are up.',
@@ -330,16 +324,6 @@ export const PANEL_HELP = {
     look: 'Recent activity loads by itself; typing a user or resource and pressing Search narrows that same list. Failed results are red, successful ones green. Nothing here downloads.',
   },
 
-  // ---- Changes ----
-  'changes-notability': {
-    what: 'What people, not automated accounts, deleted in the last 24 hours, what failed, what happened between 20:00 and 08:00, and who acted for the first time.',
-    look: 'A dash instead of a count means the question could not be answered; it does not mean zero. A grey note appears here when older changes by people were not checked.',
-  },
-  'changes-changed-objects': {
-    what: 'Portal actions from the last 24 hours, 500 at most: the local time, what was done, whether it succeeded, and which account did it.',
-    look: 'The dot at the start of a row is red for a deletion or a failure, amber for out of hours, grey for routine. Each group heading counts its own rows, not the whole day.',
-  },
-
   // ---- Automate, under More options ----
   'provision-subnet-request': {
     what: 'The details for one new network: which space and address block it is carved out of, how big it is, and what to call it.',
@@ -408,22 +392,6 @@ export const PANEL_HELP = {
   },
   'provision-seed-teardown-summary': {
     what: 'The count of templates the teardown got through and failed on. Skipped stays at zero — a teardown never skips one.',
-  },
-
-  // ---- Automate ----
-  'automate-recent': {
-    what: 'Jobs still going or that failed, then the newest three items made on this page that are still in this account.',
-    look: 'Delete removes one item and asks first. See everything made has every item, and Remove for a whole job.',
-  },
-
-  // ---- Made with Bloxsmith ----
-  'made-all': {
-    what: 'Everything Bloxsmith made and deleted on any page, newest first, and the demo servers still there.',
-    look: '"Safe to delete" means Bloxsmith made the item and it has not changed since. Remove, on a Make a change run or a demo server, lists what is still there, then deletes exactly that.',
-  },
-  'made-find': {
-    what: 'Find any item of these kinds by name or address, whoever made it.',
-    look: 'Each result says whether Bloxsmith made it. Delete asks once first; for items Bloxsmith did not make, it asks "Are you sure?".',
   },
 
   // ---- Best practices ----

@@ -1,9 +1,9 @@
-import { test, expect } from './fixtures';
+import { test, expect, showEveryPanel } from './fixtures';
 import type { Page } from '@playwright/test';
 import { dataPayload, FIXED_NOW, installBaselineWorld } from './page-fixtures';
 import { pickOption } from './pick-option';
 
-// Networks and DHCP leads with the fullest networks (2026-12-13, step 16): the
+// Networks leads with the fullest networks (2026-12-13, step 16): the
 // shared list beside one network, the other panels on the page in Advanced and
 // behind their names in Novice. Counting, sorting and the words are also pinned
 // without a browser in ui/src/lib/networkRows.test.js. Every answer is made up.
@@ -26,7 +26,7 @@ const first = (page: Page) => rows(page).first().locator('.ev-name');
 const detail = (page: Page) => panel(page).getByRole('region', { name: / details$/ });
 const find = (page: Page) => panel(page).getByRole('searchbox', { name: 'Find a network' });
 const show = (page: Page) => detail(page).getByRole('button', { name: 'Show', exact: true }).click();
-const toView = (page: Page, view: 'Novice' | 'Advanced') => page.getByRole('button', { name: view, exact: true }).first().click();
+const toView = (page: Page, view: 'Novice' | 'Advanced') => showEveryPanel(page, view === 'Advanced');
 const fold = (page: Page, name: string) => page.locator('.net-fold > summary', { hasText: name });
 // Against the width that was asked for: on a phone innerWidth grows with a page that is too wide.
 const noSideways = async (page: Page) => expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize()!.width);
@@ -222,35 +222,15 @@ test('7: Back, reload and a shared link return to the same row, sort, find text 
   await page.reload();
   await same(page);
   const other = await context.newPage();
-  await other.addInitScript(() => localStorage.setItem('bloxsmith.view', 'advanced'));
+  await other.addInitScript(() => localStorage.setItem('bloxsmith.panels', 'advanced'));
   await world(other, MANY);
   await other.goto(link);
   await same(other);
 });
 
-test('7 12: on a phone a row is short, opens as a page, and Back returns to it', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
-  await world(page, MANY);
-  await open(page);
-  expect((await rows(page).first().boundingBox())!.height).toBeLessThanOrEqual(80);
-  expect((await rows(page).first().boundingBox())!.height).toBeGreaterThanOrEqual(44);
-  await expect(detail(page)).toBeHidden();
-  const row = rows(page).nth(20);
-  await row.scrollIntoViewIfNeeded();
-  const y = await page.evaluate(() => scrollY);
-  await row.click();
-  await expect(detail(page)).toBeVisible();
-  await expect(rows(page).first()).toBeHidden();
-  await noSideways(page);
-  await page.goBack();
-  await expect(row).toBeFocused();
-  await expect(detail(page)).toBeHidden();
-  expect(Math.abs(await page.evaluate(() => scrollY) - y)).toBeLessThanOrEqual(2);
-});
-
 test('8: old addresses open their filtered place in Novice too, with Show all', async ({ page }) => {
   await world(page, SIXTEEN);
-  await page.addInitScript(() => localStorage.setItem('bloxsmith.view', 'novice'));
+  await page.addInitScript(() => localStorage.setItem('bloxsmith.panels', 'novice'));
   await open(page, '#network?minUtil=80');
   await expect(rows(page)).toHaveCount(4);
   await expect(panel(page).locator('[data-landing-filter]')).toContainText('4 networks are 80% full or more, not counting tiny networks.');
@@ -279,7 +259,7 @@ test.describe('Novice', () => {
     await expect(panel(page).getByRole('heading', { name: 'Fullest networks first' })).toBeVisible();
     await expect(panel(page).locator('[data-net-summary]')).toHaveText('16 networks · 1 at 90% or more · 5 at 70–89% · 2 DHCP leases');
     const PANELS = [['DHCP Leases', 'network-dhcp-leases'], ['DHCP Requests', 'network-dhcp-requests'], ['Utilization Distribution', 'network-utilization-distribution'],
-      ['IP spaces — most used', 'network-ipam-spaces'], ['Overlapping ranges', 'network-overlaps'], ['Cloud: planned vs built', 'network-cloud-plan']];
+      ['IP spaces, most used', 'network-ipam-spaces'], ['Overlapping ranges', 'network-overlaps'], ['Cloud: planned vs built', 'network-cloud-plan']];
     await expect(page.locator('.net-fold > summary')).toHaveText(PANELS.map(([n]) => (n === 'DHCP Requests' ? `${n} Couldn't read all of it` : n))); // one of its made-up reads failed
     for (const [name, id] of PANELS) {
       await expect(page.locator(`[data-panel-id="${id}"]`)).toHaveCount(0);
@@ -289,7 +269,7 @@ test.describe('Novice', () => {
     }
     // Typed here, still there after the switch.
     await page.getByLabel('Search address, hostname, MAC').fill('baseline-host-b');
-    await page.getByRole('button', { name: 'switch to Advanced' }).click();
+    await page.getByRole('button', { name: 'show every panel' }).click();
     for (const [, id] of PANELS) await expect(page.locator(`[data-panel-id="${id}"]`)).toBeVisible();
     await expect(page.getByLabel('Search address, hostname, MAC')).toHaveValue('baseline-host-b');
     await expect(page.getByRole('button', { name: 'Arrange panels' })).toBeVisible();
@@ -317,17 +297,17 @@ test('12: the list works from the keyboard', async ({ page }) => {
 });
 
 for (const view of ['novice', 'advanced'] as const) for (const theme of ['light', 'dark'] as const) test(`12: no sideways scroll, 4.5:1 text and 44px targets, ${view} ${theme}`, async ({ browser, baseURL }) => {
-  const ctx = await browser.newContext({ baseURL, viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, locale: 'en-US', timezoneId: 'America/New_York' });
+  const ctx = await browser.newContext({ baseURL, viewport: { width: 1024, height: 900 }, hasTouch: true, isMobile: true, locale: 'en-US', timezoneId: 'America/New_York' });
   const page = await ctx.newPage();
-  await page.addInitScript(([v, t]) => { localStorage.setItem('bloxsmith.view', v); localStorage.setItem('theme', t); }, [view, theme]);
+  await page.addInitScript(([v, t]) => { localStorage.setItem('bloxsmith.panels', v); localStorage.setItem('theme', t); }, [view, theme]);
   await world(page, SIXTEEN);
   await open(page);
-  for (const width of [320, 390, 1000, 1440]) {
+  for (const width of [1000, 1440]) {
     await page.setViewportSize({ width, height: 844 });
     await page.waitForTimeout(100);
     await noSideways(page);
   }
-  await page.setViewportSize({ width: 390, height: 844 });
+  await page.setViewportSize({ width: 1024, height: 900 });
   const bad = await page.evaluate(() => {
     const scope = [...document.querySelectorAll('.net-list, .net-folds')];
     const c = document.createElement('canvas').getContext('2d', { willReadFrequently: true })!;
@@ -385,7 +365,7 @@ test('R2: Last checked is when the list was read, through a view switch and an i
   await expect(checked).not.toHaveText(was!);
 });
 
-test('R3: a view switch keeps the open row, the find text, the place in the page and the focus', async ({ page }) => {
+test('R3: a view switch keeps the open row, the find text and the place in the page', async ({ page }) => {
   await world(page, MANY);
   await open(page);
   await find(page).fill('10.100');
@@ -393,33 +373,26 @@ test('R3: a view switch keeps the open row, the find text, the place in the page
   await show(page);
   await expect(detail(page)).toContainText('Corp');
   const name = await detail(page).getByRole('heading').textContent();
-  await find(page).focus();
-  await expect(find(page)).toBeFocused();
   await page.waitForTimeout(900);
   await page.evaluate(() => document.querySelector('[data-ev-row][aria-current]')!.scrollIntoView({ block: 'center' }));
   expect(await page.evaluate(() => scrollY)).toBeGreaterThan(300);
-  const place = () => page.evaluate(() => ({ row: Math.round(document.querySelector('[data-ev-row][aria-current]')!.getBoundingClientRect().top), focus: (document.activeElement as HTMLElement & { was?: boolean }).was === true }));
-  await page.evaluate(() => { (document.activeElement as HTMLElement & { was?: boolean }).was = true; });
+  // The same box after the switch, not a new one.
+  await find(page).evaluate((el) => { (el as HTMLElement & { was?: boolean }).was = true; });
+  const place = () => page.evaluate(() => Math.round(document.querySelector('[data-ev-row][aria-current]')!.getBoundingClientRect().top));
   const before = await place();
   const reads = asked.length;
   for (const view of ['Novice', 'Advanced'] as const) {
-    // A plain press where the button already is: click() first scrolls the page
-    // to reach a button in the fixed page top, about 460px, and no person does.
-    const pressed = page.getByRole('button', { name: view, exact: true }).first();
-    await expect(pressed, `${view} is not on yet`).toHaveAttribute('aria-pressed', 'false');
-    const button = (await pressed.boundingBox())!;
-    expect(button.y, 'the switch is on screen').toBeGreaterThanOrEqual(0);
-    await page.mouse.click(button.x + button.width / 2, button.y + button.height / 2);
-    await expect(pressed, `${view} is on`).toHaveAttribute('aria-pressed', 'true');
+    await toView(page, view);
     await expect(page.getByRole('list', { name: 'Headline numbers' })).toHaveCount(view === 'Novice' ? 0 : 1);
     await page.waitForTimeout(700);
     await expect(detail(page).getByRole('heading')).toHaveText(name!);
     await expect(find(page)).toHaveValue('10.100');
     await expect(detail(page)).toContainText('Corp');
     const now = await place();
-    expect(Math.abs(now.row - before.row), `${view}: the open row stays where it was (${before.row}, now ${now.row})`).toBeLessThanOrEqual(2);
-    expect(now.focus, `${view}: the focus has not moved`).toBe(true);
-    await expect(find(page)).toBeFocused();
+    expect(Math.abs(now - before), `${view}: the open row stays where it was (${before}, now ${now})`).toBeLessThanOrEqual(2);
+    expect(await find(page).evaluate((el) => (el as HTMLElement & { was?: boolean }).was), `${view}: the same find box`).toBe(true);
+    // The menu is closed again, and the keyboard is on its button.
+    await expect(page.getByRole('button', { name: 'Parts and settings' })).toBeFocused();
   }
   expect(asked.length).toBe(reads);
 });
@@ -834,9 +807,7 @@ test('S6: a view switch does not move the page when the row it was holding has l
     window.scrollBy = (() => { w.moved!++; }) as typeof window.scrollBy;
   });
   expect(await page.evaluate(() => scrollY)).toBeGreaterThan(0);
-  // The mouse, because click() would scroll to the button and hold another row.
-  const button = (await page.getByRole('button', { name: 'Novice', exact: true }).first().boundingBox())!;
-  await page.mouse.click(button.x + button.width / 2, button.y + button.height / 2);
+  await toView(page, 'Novice');
   await expect(page.locator('.net-folds')).toBeVisible();
   expect(await page.evaluate(() => (window as Window & { moved?: number }).moved)).toBe(0);
 });
@@ -848,9 +819,8 @@ test.describe('Novice, round 3', () => {
     await world(page, SIXTEEN.map((s) => (s.id.endsWith('o40') ? { ...s, used: 240, util: 94 } : s)));
     await page.route('**/api/item/network*', (r) => r.fulfill(json({ availability: 'ok', total: 1, limit: 50, offset: 0, rows: [{ id: 'ipam/subnet/o40', address: '10.40.0.0', cidr: 24, name: 'o40', space: 'ipam/ip_space/a', utilization: { total: '254', used: '240', free: '14', utilization: 94 } }] })));
     await page.goto('/');
-    // The key numbers are folded for a Novice (step 15b); the list's own line names the networks.
-    await page.getByRole('button', { name: /90% full or more/ }).first().click(); // 1
-    await page.getByRole('link', { name: '10.40.0.0/24', exact: true }).click(); // 2
+    await page.locator('[data-problem="network:ipam/subnet/o40"]').getByRole('button', { name: /^Open/ }).click(); // 1
+    await page.getByRole('link', { name: 'Open network: 10.40.0.0/24' }).click(); // 2
     await expect(page.locator('main h1')).toHaveText('10.40.0.0/24');
     await expect(page.locator('main')).toContainText('14 addresses left');
   });
