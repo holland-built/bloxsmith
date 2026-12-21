@@ -73,7 +73,7 @@ test('the last part on stays on and says why', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('button', { name: 'Parts and settings' }).click();
   await expect(menu(page)).toContainText('Keep one on');
-  await tick(page, 'Reports').click();
+  await tick(page, 'Reports').click({ force: true }); // aria-disabled, so it stays reachable and says why
   await expect(tick(page, 'Reports')).toBeChecked();
   expect(sent).toBe(0);
 });
@@ -104,7 +104,7 @@ test('a preview made before Automation was switched off cannot be sent once it i
   await page.route('**/api/dns/records', (r) => {
     if (r.request().method() !== 'POST') return json(r, { records: [] });
     sent.push(r.request().postDataJSON());
-    return json(r, { ok: true, account: 'a', record: { type: 'A', name: 'host1.example.com.', value: '10.0.0.5' } });
+    return json(r, { ok: true, dry_run: true, account: 'a', record: { name_in_zone: 'host1', type: 'A' } });
   });
   const box = await startJob(page, 'dns');
   await pickOption(box.getByRole('combobox', { name: 'Zone' }), 'dns/auth_zone/z1');
@@ -131,7 +131,7 @@ test('a preview made before Automation was switched off cannot be sent once it i
 test('with Demos off, a demo job says what to turn on instead of offering Undo', async ({ page }) => {
   await world(page, only('automation'));
   const items = ['1', '2'].map((n) => ({ id: `ipam/subnet/${n}`, kind: 'subnet', label: `Subnet 10.1.${n}.0/24`, state: 'created' }));
-  const run = (id: string, job: string) => ({ id, job, source: job, title: `The ${job} job`, tenant: 'a', created: new Date().toISOString(), status: 'built', objects: items.map((o) => ({ ...o, id: o.id + id })) });
+  const run = (id: string, job: string) => ({ id, job, title: `The ${job} job`, tenant: 'a', created: new Date().toISOString(), status: 'built', objects: items.map((o) => ({ ...o, id: o.id + id })) });
   await page.route('**/api/desk/runs*', (r) => json(r, { tenant: 'a', demo: {}, runs: [run('r1', 'demo'), run('r2', 'branch')],
     older_demos: [{ change: 'd1', tenant: 'a', ip: '10.9.9.9', status: 'ready', created: new Date().toISOString() }] }));
   await page.goto('/#made');
@@ -149,6 +149,7 @@ test('Yesterday reads neither of the last 24 hours feeds', async ({ page }) => {
   await page.goto('/#changes?day=yesterday');
   await expect(page.getByRole('link', { name: 'Activity in Bloxsmith' })).toBeVisible();
   await page.waitForTimeout(1000);
-  // Yesterday may read its own day; nothing asks for people's counts.
-  expect(asked.filter((u) => u.includes('kind=people'))).toEqual([]);
+  // Yesterday reads its own day, which has an end; the last 24 hours do not.
+  expect(asked.length).toBeGreaterThan(0);
+  expect(asked.filter((u) => !u.includes('until='))).toEqual([]);
 });

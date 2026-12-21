@@ -35,7 +35,9 @@ for (const [hash, title, part, lit] of PAGES) {
     const sub = page.locator('.frame-sub [aria-current="page"]');
     if (lit) await expect(sub).toHaveText(lit);
     else await expect(sub).toHaveCount(0);
-    expect(new URL(page.url()).hash.split('?')[0]).toBe(`#${hash.split('?')[0]}`);
+    // Two old addresses open the same job on Make a change.
+    const stays = { selfservice: 'automate', provision: 'automate' }[hash] ?? hash.split('?')[0];
+    expect(new URL(page.url()).hash.split('?')[0]).toBe(`#${stays}`);
     const twice = await page.evaluate(() => [...document.querySelectorAll('[id]')].map((e) => e.id).filter((id, i, all) => all.indexOf(id) !== i));
     expect(twice).toEqual([]);
   });
