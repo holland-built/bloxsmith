@@ -272,7 +272,8 @@ export { expect };
 /** Settings is the last line of the header's "Parts and settings" menu. */
 export async function openSettings(page: Page) {
   await page.getByRole('button', { name: 'Parts and settings' }).click();
-  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  // With an update waiting the line says so after its name.
+  await page.getByRole('dialog', { name: 'Parts and settings' }).getByRole('button', { name: /^Settings/ }).click();
 }
 
 /**
