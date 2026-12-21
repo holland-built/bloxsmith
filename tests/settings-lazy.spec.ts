@@ -1,4 +1,4 @@
-import { test, expect } from './fixtures';
+import { test, expect, openSettings as openSheet } from './fixtures';
 import { installBaselineWorld } from './page-fixtures';
 
 // The Settings sheet is fetched the first time it is opened (App.jsx), which is
@@ -23,7 +23,7 @@ test('the Settings sheet is not fetched until Settings is opened', async ({ page
   await page.goto('/#overview');
   await expect(page.getByRole('button', SETTINGS)).toBeVisible();
   expect(fetched).toEqual([]);
-  await page.getByRole('button', SETTINGS).click();
+  await openSheet(page);
   await expect(page.getByRole('dialog', { name: 'Settings' })).toBeVisible();
   expect(fetched).toHaveLength(1);
 });
@@ -38,7 +38,7 @@ test('a slow Settings file says it is loading', async ({ page }) => {
     await route.continue();
   });
   await page.goto('/#overview');
-  await page.getByRole('button', SETTINGS).click();
+  await openSheet(page);
   await expect(page.getByRole('status').filter({ hasText: 'Loading settings…' })).toBeVisible();
   release();
   await expect(page.getByRole('dialog', { name: 'Settings' })).toBeVisible();
@@ -48,7 +48,7 @@ test('a slow Settings file says it is loading', async ({ page }) => {
 test('a Settings file that cannot be fetched leaves a way out', async ({ page }) => {
   await page.route(SHEET_FILE, (route) => route.abort());
   await page.goto('/#overview');
-  await page.getByRole('button', SETTINGS).click();
+  await openSheet(page);
   await expect(page.getByRole('alert').filter({ hasText: 'Settings could not load.' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Reload the page' })).toBeFocused();
   await page.getByRole('button', { name: 'Close', exact: true }).click();
@@ -64,7 +64,7 @@ test('a Settings file that never arrives can be cancelled', async ({ page }) => 
   // Never answered. Playwright drops the held request when the page closes.
   await page.route(SHEET_FILE, () => new Promise(() => {}));
   await page.goto('/#overview');
-  await page.getByRole('button', SETTINGS).click();
+  await openSheet(page);
   await expect(page.getByRole('status').filter({ hasText: 'Loading settings…' })).toBeVisible();
   await page.getByRole('button', { name: 'Cancel', exact: true }).click();
   await expect(page.getByText('Loading settings…')).toHaveCount(0);

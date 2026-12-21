@@ -1,5 +1,5 @@
 import type { Page, Route } from '@playwright/test';
-import { test, expect } from './fixtures';
+import { test, expect, openSettings as clickSettings } from './fixtures';
 import { installBaselineWorld } from './page-fixtures';
 
 // The Settings sheet after the 2026-10-02 overhaul: a drawer on the right with a
@@ -53,7 +53,7 @@ test.beforeEach(async ({ page }) => {
 async function openSheet(page: Page, width = 1280, height = 800) {
   await page.setViewportSize({ width, height });
   await page.goto('/#overview');
-  await page.getByRole('button', SETTINGS).click();
+  await clickSettings(page);
   const sheet = page.getByRole('dialog', { name: 'Settings' });
   await expect(sheet).toBeVisible();
   return sheet;

@@ -1,4 +1,4 @@
-import { test, expect } from './fixtures';
+import { test, expect, openSettings as clickSettings } from './fixtures';
 
 // The help layer for the top bar. Reported symptom: "I didn't know what the
 // compact was at the top" — a row of small controls, each explaining itself
@@ -58,7 +58,7 @@ async function openSheet(page: import('@playwright/test').Page, width = 1280, he
   await page.setViewportSize({ width, height });
   await page.goto('/#overview');
   await expect(page.locator('h1').first()).toBeVisible();
-  await page.getByRole('button', SETTINGS).click();
+  await clickSettings(page);
   const sheet = page.getByRole('dialog', { name: 'Settings' });
   // The help link, theme and spacing are in the Appearance section.
   await sheet.getByRole('button', { name: 'Appearance', exact: true }).click();

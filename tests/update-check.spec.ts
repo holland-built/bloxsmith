@@ -1,5 +1,5 @@
 import type { Page, Route } from '@playwright/test';
-import { test, expect } from './fixtures';
+import { test, expect, openSettings as openSheet } from './fixtures';
 
 // The settings sheet's "Check for updates" control.
 //
@@ -54,7 +54,7 @@ async function stubCheck(page: Page, answer: (forced: boolean) => unknown) {
 async function openSettings(page: Page) {
   await page.goto('/#overview');
   await expect(page.locator('h1').first()).toBeVisible();
-  await page.getByRole('button', OPEN_SETTINGS).click();
+  await openSheet(page);
   const sheet = page.getByRole('dialog', { name: 'Settings' });
   await expect(sheet).toBeVisible();
   // The sheet is a drawer with a section list now; updates are one of the six.

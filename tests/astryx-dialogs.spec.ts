@@ -1,4 +1,4 @@
-import { test, expect } from './fixtures';
+import { test, expect, openSettings as openSheet } from './fixtures';
 import { installBaselineWorld } from './page-fixtures';
 import { writeFile } from 'node:fs/promises';
 import type { Page } from '@playwright/test';
@@ -35,7 +35,7 @@ for (const width of [1440]) for (const theme of ['light', 'dark']) {
       if (phase) await page.screenshot({ path: `/private/tmp/astryx-dialogs-shots/${phase}-${theme}-${width}-${name}.png` });
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     };
-    await settings(page).click();
+    await openSheet(page);
     const sheet = page.getByRole('dialog', { name: 'Settings' });
     await sheet.getByRole('button', { name: 'Appearance', exact: true }).click();
     await expect(sheet.getByRole('radio', { name: 'Light theme' })).toBeVisible();
@@ -168,7 +168,7 @@ test('Settings cannot close during a save, then backdrop dismissal works', async
     await route.fulfill({ json: { ok: true, stored: true } });
   });
   await page.goto('/#overview');
-  await settings(page).click();
+  await openSheet(page);
   const dialog = page.getByRole('dialog', { name: 'Settings' });
   await expect(dialog).toHaveAttribute('data-ax-overlay', 'ready');
   await dialog.getByRole('button', { name: 'Integrations', exact: true }).click();
