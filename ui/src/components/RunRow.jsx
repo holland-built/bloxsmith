@@ -194,26 +194,6 @@ function RemovePlan({ plan, created, busy, off, onYes, onCancel, target }) {
   )
 }
 
-// Delete for one demo server, shown as one item of a list.
-export function DemoDelete({ id, what, created, ro, onChanged }) {
-  const demoOff = useDemoOff(true)
-  const { plan, setPlan, busy, error, call } = useRemoval({ demo_change: id }, onChanged, demoOff)
-  if (demoOff) return <p className="text-note text-muted">{demoOff}</p>
-  return (
-    <div className="flex flex-col items-start gap-1">
-      {!plan && (
-        <button type="button" data-open-removal="" disabled={busy} onClick={() => call(true)} aria-label={`Delete ${what}`}
-          className="text-copy underline underline-offset-2" style={{ color: COLORS.link }}>
-          {busy ? 'Checking…' : 'Delete'}
-        </button>
-      )}
-      {/* One demo server is one item, and the server checks it again before it goes. */}
-      {plan && <RemovePlan plan={plan} created={created} busy={busy} off={ro} onYes={() => call(false)} onCancel={() => setPlan(null)} />}
-      {error && <p role="alert" className="text-note" style={{ color: COLORS.crit }}>{error}</p>}
-    </div>
-  )
-}
-
 // One Automate job, with its own Remove: first a list of what is still there,
 // then a second click to delete it. itemAction adds a button to each item, and
 // page says where the job was run.

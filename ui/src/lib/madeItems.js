@@ -8,13 +8,6 @@ import { KIND_WORDS } from './kindWords.js'
 import { formatDay } from './dates.js'
 import { WRITE_UNKNOWN } from './writeFailure.js'
 
-export const SORTS = [
-  ['new', 'Newest first'],
-  ['old', 'Oldest first'],
-  ['name', 'Name'],
-  ['kind', 'Kind'],
-]
-
 const cap = (s) => (s ? s[0].toUpperCase() + s.slice(1) : s)
 // A kind with no plain word of its own (address_block) is its name with the
 // underscores taken out, never the raw name.
