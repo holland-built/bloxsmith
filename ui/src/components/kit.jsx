@@ -97,8 +97,9 @@ export function HeadlineStrip({ items, label }) {
 // drifted to 26px, 20px and 14px). The size is .page-title in index.css, marked
 // important so no page's own stylesheet can move it again; spacing stays the
 // page's (className). The other pages of the same part are links beside it.
-export function PageTitle({ children, className = '', id }) {
-  return <div className={`page-head ${className}`}><h1 id={id} className="page-title">{children}</h1><SubTabs /></div>
+// `end` goes at the right end of the line: a search box, one button, one status.
+export function PageTitle({ children, className = '', id, end }) {
+  return <div className={`page-head ${className}`}><h1 id={id} className="page-title">{children}</h1><SubTabs />{end && <div className="page-end">{end}</div>}</div>
 }
 
 // The Change tabs' task rail: a list of the panels on the page, beside them,

@@ -58,6 +58,28 @@
 }
 .frame-sub a[aria-current='page'] { background: var(--color-fill-quiet); color: var(--color-accent-mark); border-bottom-color: var(--color-accent-mark); font-weight: 500; }
 
+/* What sits at the right end of the title line: a search box, one button, one status. */
+.page-end { margin-inline-start: auto; display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+
+/* ---------- the one table every list page uses: hairlines, grey group rows, no card ---------- */
+.calm { width: 100%; border-collapse: collapse; font-size: var(--text-body); font-variant-numeric: tabular-nums; }
+.calm th, .calm td { padding: 0 16px 0 0; text-align: start; font-weight: 400; vertical-align: middle; }
+.calm tr > :first-child { padding-inline-start: 26px; }
+.calm tr > :last-child { padding-inline-end: 12px; }
+.calm thead th { height: 38px; color: var(--color-muted); border-bottom: 1px solid var(--color-border); }
+.calm tbody :is(th, td) { height: 50px; padding-block: 8px; border-bottom: 1px solid var(--color-border); overflow-wrap: anywhere; }
+.calm tbody th[scope='row'] { font-weight: 500; color: var(--color-txt); }
+.calm tbody td { color: var(--color-muted); }
+/* The words are one string to the eye and to a screen reader: name, then count or note. */
+.calm .calm-group th { height: 36px; padding-block: 0; padding-inline-start: 8px; background: var(--color-fill-quiet); color: var(--color-txt); font-weight: 500; }
+.calm .calm-group th span { margin-inline-start: 10px; font-weight: 400; }
+.calm .calm-num { text-align: end; padding-inline-end: 38px; }
+.calm .calm-act { text-align: end; white-space: nowrap; }
+.calm .calm-act :is(a, button) { color: var(--color-link); font-weight: 500; text-decoration: none; cursor: pointer; }
+.calm .calm-act :is(a, button):disabled { color: var(--color-dim); cursor: default; }
+.calm .calm-warn { color: var(--color-warn); }
+@media (hover: hover) { .calm tbody tr:not(.calm-group):hover { background: var(--frame-hover); } .calm .calm-act :is(a, button):hover { text-decoration: underline; } }
+
 /* ---------- parts and settings ---------- */
 .parts { position: relative; flex: none; }
 .parts-menu {
