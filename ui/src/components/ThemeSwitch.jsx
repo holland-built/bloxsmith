@@ -23,29 +23,6 @@ const MonitorIcon = () => (
   </svg>
 )
 
-// Cycle the saved choice, so Auto stays a choice even when it resolves to dark.
-// The icon shows the saved choice; the label names the next choice.
-//
-// Hidden under 380px: with a long tenant name and an update ready the bar is
-// already 14px too wide at 360 and 320, and Settings still has the switch.
-export function ThemeToggle() {
-  const { mode, setMode } = useTheme()
-  const next = mode === 'light' ? 'dark' : mode === 'dark' ? 'system' : 'light'
-  const label = next === 'system' ? 'Switch to Auto mode' : `Switch to ${next} mode`
-  return (
-    <button
-      type="button"
-      data-theme-toggle
-      onClick={() => setMode(next)}
-      title={label}
-      aria-label={label}
-      className="frame-icon"
-    >
-      {mode === 'light' ? <SunIcon /> : mode === 'dark' ? <MoonIcon /> : <MonitorIcon />}
-    </button>
-  )
-}
-
 export default function ThemeSwitch({ className = 'flex' }) {
   const { mode, setMode } = useTheme()
   const opts = [

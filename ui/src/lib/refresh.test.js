@@ -106,7 +106,6 @@ test('connection and job progress feeds are marked live', () => {
   assert.match(conn, /useApi\('\/api\/data', \{[^}]*live: true/)
   assert.match(read('../tabs/Infra.jsx'), /useApi\('\/api\/csp\/jobs', \{[^}]*live: true/)
   assert.match(read('../components/MadeList.jsx'), /useApi\('\/api\/desk\/runs', \{[^}]*live: true/)
-  assert.match(read('../components/MadeRecent.jsx'), /useApi\('\/api\/desk\/runs', \{[^}]*live: true/)
 })
 
 // Exercise the page-local pure readers without loading React or a browser.

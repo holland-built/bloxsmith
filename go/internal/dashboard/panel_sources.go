@@ -186,7 +186,6 @@ var panelSources = []PanelSource{
 	restPanel("provision-seed-teardown-summary", "Make a change", "Build a demo: Teardown summary", srcAPI, whyResult),
 
 	// ---- Automate ----
-	{ID: "automate-recent", Page: "Make a change", Name: "Made with Bloxsmith on this page", Kind: "local", Source: "the app's own run records", Builder: "no", Why: whyList},
 
 	// ---- Best practices ----
 	restPanel("bp-checks", "Setup check", "Checks", "the Infoblox API", "it checks design rules against what is there, worked out in the app"),

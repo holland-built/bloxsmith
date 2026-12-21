@@ -47,7 +47,7 @@ export function writeAfter(via) {
 // Panels whose data is not Infoblox's (panel_sources.go kind local or vendor):
 // no line under them. via.test.js keeps this in step with panelSources.json.
 export const NOT_INFOBLOX = new Set([
-  'security-axur-incidents', 'audit-activity-summary', 'audit-log', 'automate-recent',
+  'security-axur-incidents', 'audit-activity-summary', 'audit-log',
   'value-work', 'demo-code', 'demo-runs', 'ai-ask',
 ])
 

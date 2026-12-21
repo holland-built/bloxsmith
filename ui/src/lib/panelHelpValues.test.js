@@ -1144,16 +1144,6 @@ const CLAIMS = [
     file: PROVISION,
     proofs: [LOG_ERROR_RED_PROOF],
   },
-  // ---- Automate: the short made list ----
-  {
-    panel: 'automate-recent',
-    says: /the newest three items made on this page that are still in this account/,
-    file: 'ui/src/components/MadeRecent.jsx',
-    proofs: [
-      { re: /newestLive\(api\.data\?\.runs \?\? \[\], sources, tenant, 3, skip, demo\)/, expect: 'at most 3 items, on this page and account' },
-    ],
-  },
-
   {
     panel: 'incidents-triage',
     says: /Seen marks stay in this browser for 14 days\./,

@@ -394,14 +394,6 @@ export const PANEL_HELP = {
     what: 'The count of templates the teardown got through and failed on. Skipped stays at zero — a teardown never skips one.',
   },
 
-  // ---- Automate ----
-  'automate-recent': {
-    what: 'Jobs still going or that failed, then the newest three items made on this page that are still in this account.',
-    look: 'Delete removes one item and asks first. See everything made has every item, and Remove for a whole job.',
-  },
-
-  // ---- Made with Bloxsmith ----
-
   // ---- Best practices ----
   'bp-checks': {
     what: 'Design rules checked against this account: hosts down, Grid Masters with no backup, DHCP HA groups in an old mode, and risky DNS records Infoblox flagged.',

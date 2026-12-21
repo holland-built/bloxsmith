@@ -102,5 +102,5 @@
 }
 @media (pointer: coarse) {
   .wizard-primary, .wizard-back { min-height:44px; }
-  .wizard a, [data-panel-id="automate-recent"] a { display:inline-flex; align-items:center; min-height:44px; }
+  .wizard a { display:inline-flex; align-items:center; min-height:44px; }
 }

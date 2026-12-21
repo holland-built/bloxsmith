@@ -779,15 +779,6 @@
     "why": "it reports what a change did, not a chart"
   },
   {
-    "id": "automate-recent",
-    "page": "Make a change",
-    "name": "Made with Bloxsmith on this page",
-    "kind": "local",
-    "source": "the app's own run records",
-    "builder": "no",
-    "why": "it is a list, not a chart"
-  },
-  {
     "id": "bp-checks",
     "page": "Setup check",
     "name": "Checks",
