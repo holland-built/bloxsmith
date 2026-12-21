@@ -1309,17 +1309,6 @@ export async function openJob(page: Page, title: string) {
   return page.locator('[data-automate-job]:not([hidden])');
 }
 
-// Provision's three modes are the full forms under More options on three of
-// Automate's jobs (2026-12-01).
-// Opens a group of the side menu, and leaves one that is already open alone.
-// On a first visit only the group you are in is open (2026-12-13).
-export async function openMenuGroup(page: Page, name: string) {
-  const button = page.locator('[data-job-rail]').getByRole('button', { name: `${name} pages`, exact: true });
-  await expect(button).toBeVisible();
-  if (await button.getAttribute('aria-expanded') === 'false') await button.click();
-  await expect(button).toHaveAttribute('aria-expanded', 'true');
-}
-
 const MODE_JOB = { Subnet: 'network', 'Full site': 'branch', 'Demo data': 'demo' } as const;
 /** Opens the full form a Provision mode became, as a link would. */
 export async function openMode(page: Page, mode: keyof typeof MODE_JOB) {
