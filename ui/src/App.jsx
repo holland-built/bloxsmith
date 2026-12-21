@@ -397,7 +397,7 @@ export default function App() {
   const mainRef = useRef(null)
   const settingsBtnRef = useRef(null)
   const openSettings = () => setShowAccounts(true)
-  const focusSettings = () => settingsBtnRef.current?.focus()
+  const focusSettings = () => settingsBtnRef.current?.focus({ preventScroll: true })
   // A job is a destination of its own: Build a site has no menu line, but it
   // has its own title and Help.
   const activeLabel = tab === 'automate' ? jobPageTitle(params.job) : PAGES.find((t) => t.id === tab)?.label ?? ''

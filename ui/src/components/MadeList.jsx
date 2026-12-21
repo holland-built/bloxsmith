@@ -15,7 +15,7 @@ import UndoAll from './UndoAll.jsx'
 import { DemoServerLine, JobRow, OlderDemos } from './RunRow.jsx'
 import { canDelete } from '../lib/madeDelete.js'
 import { formatTime, formatWhen } from '../lib/dates.js'
-import { unclearJobs } from '../lib/latestJob.js'
+import { running, unclearJobs } from '../lib/latestJob.js'
 import { arrange, buildItems, dayWord, jobHasLine, jobOf, jobWord, kindsPresent, listLines } from '../lib/madeItems.js'
 import { reloadList } from '../lib/listChange.js'
 import { pageHeld } from '../lib/wizardState.js'
@@ -162,6 +162,7 @@ export default function MadeList({ ro, view, find, onClear, onShowMade }) {
   function whyNot(it) {
     if (it.empty) return it.run.status === 'building' ? 'Undo comes when it ends' : 'Nothing recorded to undo'
     if (!here(it.run)) return elsewhere(it.run, it.deleteRecord ? 'Deleted' : 'Made')
+    if (running(it.run)) return it.run.status === 'building' ? 'Undo comes when it ends' : 'Being removed'
     if (it.o.kind === 'demo_server') return jobOf(it) ? 'Undo the whole job' : 'Remove it on Demos'
     if (it.o.state !== 'created') return jobOf(it) ? 'Undo the whole job' : 'Check it in Infoblox'
     return 'Remove it in Infoblox'
@@ -169,7 +170,8 @@ export default function MadeList({ ro, view, find, onClear, onShowMade }) {
 
   function thereRow(it, inside) {
     const r = it.run
-    const canDel = it.o && it.o.state === 'created' && canDelete(it.o.kind) && here(r) && it.status === 'there'
+    // Nothing is offered while a change is still running: what it makes is not all recorded yet.
+    const canDel = it.o && !running(r) && it.o.state === 'created' && canDelete(it.o.kind) && here(r) && it.status === 'there'
     const undo = canDel || held[it.key]
     const wide = !!boxed[it.key]
     return (
@@ -253,7 +255,7 @@ export default function MadeList({ ro, view, find, onClear, onShowMade }) {
       )}
       {more && <p className="calm-foot"><button type="button" className="text-link" onClick={() => setAll(true)}>Show all</button></p>}
       {inView.length === 0 && api.loading && !api.data && <p role="status" className="calm-none">Reading what was {word}…</p>}
-      {inView.length === 0 && api.data && <p className="calm-none">Nothing {word} in Bloxsmith {view === 'gone' || runs.length === 0 ? 'yet' : 'is still there'}.</p>}
+      {inView.length === 0 && api.data && !(view === 'there' && api.data.older_demos?.length) && <p className="calm-none">Nothing {word} in Bloxsmith {view === 'gone' || runs.length === 0 ? 'yet' : 'is still there'}.</p>}
       {view === 'there' && <UndoAll runs={runs} tenant={tenant} ro={ro} refetch={reload} />}
       {view === 'there' && <OlderDemos api={{ ...api, data: last.current && { ...last.current, tenant } }} ro={ro} />}
       {restore && (here(restore.run) || pageHeld()) && <RestoreFile onClose={closeRestore}><Suspense fallback={<p role="status" className="text-copy text-muted py-2">Getting the restore check…</p>}><RestoreCheck key={restore.key} item={restore} ro={ro} switched={!here(restore.run)} onClose={closeRestore} onShow={showRestored} /></Suspense></RestoreFile>}

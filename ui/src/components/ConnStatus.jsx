@@ -365,7 +365,7 @@ export default function ConnStatus({ write, foot }) {
     if (!open || (e.key !== 'Escape' && e.key !== 'Tab')) return
     if (e.key === 'Escape') e.stopPropagation()
     setOpen(false)
-    chipRef.current?.focus()
+    chipRef.current?.focus({ preventScroll: true })
   }
 
   return (

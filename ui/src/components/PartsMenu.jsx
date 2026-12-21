@@ -48,7 +48,7 @@ export default function PartsMenu({ note, onSettings, buttonRef }) {
   const all = useView() === 'advanced'
   useEffect(() => {
     if (!open) return undefined
-    panel.current?.querySelector(FOCUSABLE)?.focus()
+    panel.current?.querySelector(FOCUSABLE)?.focus({ preventScroll: true })
     const away = (e) => { if (!box.current?.contains(e.target)) setOpen(false) }
     document.addEventListener('mousedown', away)
     window.addEventListener('hashchange', close)
@@ -59,7 +59,8 @@ export default function PartsMenu({ note, onSettings, buttonRef }) {
     if (e.key !== 'Escape' || !open) return
     e.stopPropagation()
     setOpen(false)
-    buttonRef.current?.focus()
+    // The header sticks to the top, so a plain focus here scrolls the page away from what was being read.
+    buttonRef.current?.focus({ preventScroll: true })
   }
   // Tabbing out of the menu closes it, so nothing is left open behind the keyboard.
   const onBlur = (e) => { if (open && e.relatedTarget && !box.current?.contains(e.relatedTarget)) setOpen(false) }
