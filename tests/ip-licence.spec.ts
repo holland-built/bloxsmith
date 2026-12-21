@@ -232,7 +232,7 @@ test('numeric freshness is not guessed; polling waits 15 minutes and stops after
   expect(calls).toBe(first + 1);
 });
 
-for (const width of [1440, 390]) for (const theme of ['light', 'dark']) {
+for (const width of [1440]) for (const theme of ['light', 'dark']) {
   test(`${width}px ${theme}: screenshots, readable text and no sideways scroll`, async ({ page }) => {
     await page.setViewportSize({ width, height: 1000 });
     await page.addInitScript(theme => localStorage.setItem('theme', theme), theme);

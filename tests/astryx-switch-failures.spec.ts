@@ -1,4 +1,4 @@
-import { test, expect } from './fixtures';
+import { test, expect, openSettings } from './fixtures';
 import { installBaselineWorld } from './page-fixtures';
 import path from 'node:path';
 import { build } from '../ui/node_modules/vite/dist/node/index.js';
@@ -66,7 +66,7 @@ for (const fail of [false, true]) {
       else await route.continue();
     });
     await page.goto('/#overview');
-    await page.getByRole('button', { name: 'Settings', exact: true }).click();
+    await openSettings(page);
     const sheet = page.getByRole('dialog', { name: 'Settings' });
     await sheet.getByRole('button', { name: 'Allow changes', exact: true }).click();
     for (const name of ['Show the Grid health report', 'Ask for a change reference']) {
@@ -91,7 +91,7 @@ for (const fail of [false, true]) {
     });
     await page.route('**/api/groups', route => route.fulfill({ json: { ok: true, groups: route.request().postDataJSON() } }));
     await page.goto('/#overview');
-    await page.getByRole('button', { name: 'Settings', exact: true }).click();
+    await openSettings(page);
     const sheet = page.getByRole('dialog', { name: 'Settings' });
     await sheet.getByRole('button', { name: 'Pages', exact: true }).click();
     const product = sheet.getByRole('switch', { name: 'Product', exact: true });
@@ -116,7 +116,7 @@ test('stand-in and Astryx segments share horizontal and Home/End keys', async ({
   const gate = new Promise<void>(resolve => { release = resolve; });
   await page.route(/\/SegmentedControlControl-[^/]+\.js$/, async route => { await gate; await route.continue(); });
   await page.goto('/#overview');
-  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await openSettings(page);
   const sheet = page.getByRole('dialog', { name: 'Settings' });
   await sheet.getByRole('button', { name: 'Appearance', exact: true }).click();
   for (const phase of ['stand-in', 'loaded']) {
@@ -150,14 +150,14 @@ test('stand-in and Astryx segments share horizontal and Home/End keys', async ({
 
 for (const theme of ['light', 'dark']) {
   test(`switch colours and title alignment survive loading in ${theme}`, async ({ page }) => {
-    await page.setViewportSize({ width: 390, height: 900 });
+    await page.setViewportSize({ width: 1024, height: 900 });
     await page.addInitScript(t => localStorage.setItem('theme', t), theme);
     let release!: () => void;
     const gate = new Promise<void>(resolve => { release = resolve; });
     await page.route(/\/SwitchControl-[^/]+\.js$/, async route => { await gate; await route.continue(); });
     await page.route('**/api/groups', route => route.fulfill({ json: { ok: true, groups: route.request().postDataJSON() } }));
     await page.goto('/#overview');
-    await page.getByRole('button', { name: 'Settings', exact: true }).click();
+    await openSettings(page);
     const sheet = page.getByRole('dialog', { name: 'Settings' });
     await sheet.getByRole('button', { name: 'Pages', exact: true }).click();
     const demo = sheet.getByRole('switch', { name: 'Demo', exact: true });
@@ -203,14 +203,14 @@ for (const fail of [false, true]) {
       else await route.continue();
     });
     let posts = 0;
-    const groups = { product: true, health: true, demo: true };
+    const groups = { dashboard: true, automation: true, reports: true, demos: true };
     await page.route('**/api/groups', async route => {
       posts++;
       Object.assign(groups, route.request().postDataJSON());
       await route.fulfill({ json: { ok: true, groups } });
     });
     await page.goto('/#overview');
-    await page.getByRole('button', { name: 'Settings', exact: true }).click();
+    await openSettings(page);
     const sheet = page.getByRole('dialog', { name: 'Settings' });
     await sheet.getByRole('button', { name: 'Pages', exact: true }).click();
     const product = sheet.getByRole('switch', { name: 'Product', exact: true });
@@ -264,10 +264,10 @@ test('a pending or failed group save preserves its value and can be retried', as
     if (posts === 1) {
       await gate;
       await route.fulfill({ status: 500, json: { error: 'Test save refused', refused: true } });
-    } else await route.fulfill({ json: { ok: true, groups: { product: false, health: true, demo: true } } });
+    } else await route.fulfill({ json: { ok: true, groups: { dashboard: false, automation: false, reports: true, demos: true } } });
   });
   await page.goto('/#overview');
-  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await openSettings(page);
   const sheet = page.getByRole('dialog', { name: 'Settings' });
   await sheet.getByRole('button', { name: 'Pages', exact: true }).click();
   const product = sheet.getByRole('switch', { name: 'Product', exact: true });

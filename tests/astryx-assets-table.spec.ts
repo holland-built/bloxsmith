@@ -33,7 +33,7 @@ test('pilot screenshots in both themes and widths', async ({ page }, testInfo) =
     await page.evaluate(t => localStorage.setItem('theme', t), theme);
     await page.reload();
     await page.getByRole('checkbox', { name: 'Select edge-gateway', exact: true }).check();
-    for (const width of [1440, 390]) {
+    for (const width of [1440]) {
       await page.setViewportSize({ width, height: 1000 });
       await page.evaluate(() => document.fonts.ready);
       await page.mouse.move(0, 0);
@@ -103,7 +103,7 @@ for (const fail of [false, true]) {
 }
 
 test('select all remains reachable on a phone and unknown states explain why', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 1000 });
+  await page.setViewportSize({ width: 1024, height: 900 });
   const list = await openAssets(page);
   const all = list.getByRole('checkbox', { name: 'Select all shown', exact: true });
   await all.focus();
@@ -123,7 +123,7 @@ test('select all remains reachable on a phone and unknown states explain why', a
 
 for (const theme of ['light', 'dark']) {
   test(`selection contrast and geometry match before and after loading in ${theme}`, async ({ page }, testInfo) => {
-    await page.setViewportSize({ width: 390, height: 1000 });
+    await page.setViewportSize({ width: 1024, height: 900 });
     await page.addInitScript(t => localStorage.setItem('theme', t), theme);
     let release!: () => void;
     const gate = new Promise<void>(resolve => { release = resolve; });

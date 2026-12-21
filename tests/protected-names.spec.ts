@@ -143,7 +143,7 @@ test('the separate demo sandbox only sends sample actions to its demo endpoint',
   }
 });
 
-for (const width of [1440, 390]) {
+for (const width of [1440]) {
   test(`production comparison fits ${width}px without sideways page scrolling`, async ({ page }) => {
     await page.setViewportSize({ width, height: width > 400 ? 900 : 844 });
     await prepare(page);

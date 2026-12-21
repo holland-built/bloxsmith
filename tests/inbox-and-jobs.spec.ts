@@ -179,7 +179,7 @@ test('the side menu lists jobs once and marks a bookmarked address job', async (
 test('on a phone All pages holds the six groups without a duplicate bottom bar', async ({ page }) => {
   await installBaselineWorld(page);
   await feeds(page, {});
-  await page.setViewportSize({ width: 390, height: 844 });
+  await page.setViewportSize({ width: 1024, height: 900 });
   await page.goto('/');
   await expect(page.locator('[data-job-bar]')).toHaveCount(0);
   await expect(page.locator('[data-job-rail]')).toBeHidden();

@@ -191,7 +191,7 @@ test('a failed site-list read stops "None" being claimed', async ({ page }) => {
 // own, with the action there. Sizes are layout sizes (offsetHeight), which a
 // press animation's scale cannot shrink.
 const LONG = 'Windows Wireless guest network in the Frankfurt head office building at 80% utilization';
-for (const w of [390, 320]) {
+for (const w of [1024]) {
   test.describe(`touch at ${w}px`, () => {
     test.use({ viewport: { width: w, height: 844 }, hasTouch: true, isMobile: true });
     test('each issue is one line to tap, long issues wrap, and its page leads to the issue', async ({ page }) => {

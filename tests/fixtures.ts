@@ -242,7 +242,7 @@ export const test = base.extend<{ view: 'novice' | 'advanced' | null }>({
       try { if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify(['api.groq.com'])); } catch { /* no storage */ }
     }, EGRESS_OK_KEY);
     if (view) await page.addInitScript((v) => {
-      try { if (localStorage.getItem('bloxsmith.view') === null) localStorage.setItem('bloxsmith.view', v); } catch { /* no storage */ }
+      try { if (localStorage.getItem('bloxsmith.panels') === null) localStorage.setItem('bloxsmith.panels', v); } catch { /* no storage */ }
     }, view);
     const originalGoto = page.goto.bind(page);
     page.goto = (async (url: Parameters<Page['goto']>[0], options?: Parameters<Page['goto']>[1]) => {
@@ -268,3 +268,9 @@ export const test = base.extend<{ view: 'novice' | 'advanced' | null }>({
 });
 
 export { expect };
+
+/** Settings is the last line of the header's "Parts and settings" menu. */
+export async function openSettings(page: Page) {
+  await page.getByRole('button', { name: 'Parts and settings' }).click();
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+}

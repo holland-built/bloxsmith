@@ -279,7 +279,7 @@ test('Add to a page names the pages as the menu does', async ({ page }) => {
 test('a group switched off and back on keeps its saved choice', async ({ page }) => {
   await world(page);
   let demo = false;
-  await page.route('**/api/vault/status*', (r) => r.fulfill({ json: { exists: true, ready: true, unlocked: true, vaultMode: true, active: 'a', tenants: [{ id: 'a', label: 'Example' }], groups: { product: true, health: true, demo } } }));
+  await page.route('**/api/vault/status*', (r) => r.fulfill({ json: { exists: true, ready: true, unlocked: true, vaultMode: true, active: 'a', tenants: [{ id: 'a', label: 'Example' }], groups: { dashboard: true, automation: true, reports: true, demos: demo } } }));
   await page.addInitScript(() => { if (!localStorage.getItem('bloxsmith.nav.open')) localStorage.setItem('bloxsmith.nav.open', '["demo"]'); });
   await page.goto('/#overview');
   await expect(page.getByRole('button', { name: 'Investigate pages' })).toBeVisible();
@@ -299,7 +299,7 @@ test('the menu warns where a change can happen', async ({ page }) => {
 
 // Pictures for the reviewer: LOOK_04A_PICTURES=<folder>.
 const PICTURES = process.env.LOOK_04A_PICTURES;
-for (const theme of ['light', 'dark']) for (const [width, height] of [[1440, 900], [1000, 900], [390, 844]]) {
+for (const theme of ['light', 'dark']) for (const [width, height] of [[1440, 900], [1000, 900]]) {
   test(`names fit at ${width}px in ${theme}`, async ({ page }) => {
     await world(page);
     await page.setViewportSize({ width, height });

@@ -1,4 +1,4 @@
-import { test, expect } from './fixtures';
+import { test, expect, openSettings } from './fixtures';
 
 // The per-tenant write lock through the real UI. The Go tests in
 // go/internal/server/writelock_test.go prove the server refuses; this proves the
@@ -12,7 +12,7 @@ import { test, expect } from './fixtures';
 test.describe('per-tenant write lock', () => {
   test('Settings states plainly whether this tenant can be changed', async ({ page }) => {
     await page.goto('/#overview');
-    await page.getByRole('button', { name: 'Settings', exact: true }).click();
+    await openSettings(page);
     await page.getByRole('dialog', { name: 'Settings', exact: true }).getByRole('button', { name: 'Allow changes', exact: true }).click();
 
     const section = page.getByText('Changing this account');
@@ -56,7 +56,7 @@ test.describe('per-tenant write lock', () => {
 
   test('granting is behind an explicit confirmation that names the risk', async ({ page }) => {
     await page.goto('/#overview');
-    await page.getByRole('button', { name: 'Settings', exact: true }).click();
+    await openSettings(page);
     await page.getByRole('dialog', { name: 'Settings', exact: true }).getByRole('button', { name: 'Allow changes', exact: true }).click();
     await page.getByRole('button', { name: /Allow changes to this account/ }).click();
 

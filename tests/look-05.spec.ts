@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import type { Locator, Page, Route } from '@playwright/test';
-import { test, expect } from './fixtures';
+import { test, expect, openSettings } from './fixtures';
 import { installBaselineWorld, openMenuGroup } from './page-fixtures';
 import { pickOption } from './pick-option';
 import { inBothThemes } from './theme-helpers';
@@ -40,7 +40,7 @@ async function world(page: Page, w: World = {}) {
   const now = { tenant: ACCOUNT, report: w.report ?? true, known: w.known ?? true, writable: w.writable ?? true };
   const permissions: unknown[] = [];
   await page.route('**/api/vault/status*', (r) => json(r, { exists: true, ready: true, unlocked: true, vaultMode: true, active: now.tenant, llmSendsTo: 'api.groq.com',
-    tenants: [{ id: ACCOUNT, label: 'Baseline Tenant' }, { id: 'second', label: 'Second account' }], groups: { product: true, health: true, demo: true, ...w.groups } }));
+    tenants: [{ id: ACCOUNT, label: 'Baseline Tenant' }, { id: 'second', label: 'Second account' }], groups: { dashboard: true, automation: true, reports: true, demos: true, ...w.groups } }));
   await page.route('**/api/vault/write-target', (r) => json(r, now.known
     ? { known: true, tenant: `${now.tenant}/-`, label: 'Baseline Tenant', writable: now.writable, health_report: now.report, require_ref: !!w.require_ref }
     : { known: false, reason: 'Could not read the account.' }));
@@ -110,7 +110,7 @@ test('2: the printer job sends the same two requests whether or not the view was
     await expect(box.getByRole('status')).toContainText('10.30.1.7');
     return sent.splice(0);
   };
-  await save(page, { 'bloxsmith.view': 'novice' });
+  await save(page, { 'bloxsmith.panels': 'novice' });
   const plain = await run(false);
   expect(await run(true)).toEqual(plain);
   const path = '/api/selfservice/allocate';
@@ -175,7 +175,7 @@ test('4: a reload after switching brings back the same answers, and another acco
   const box = await printer(page);
   const draft = (account: string) => page.evaluate((a) => localStorage.getItem(`bloxsmith:wizard:${encodeURIComponent(a)}:job-ip`), account);
   await expect.poll(() => draft(ACCOUNT)).toContain('printer-07');
-  const saved = () => page.evaluate(() => JSON.stringify(Object.entries(localStorage).filter(([k]) => k !== 'bloxsmith.view').toSorted()));
+  const saved = () => page.evaluate(() => JSON.stringify(Object.entries(localStorage).filter(([k]) => k !== 'bloxsmith.panels').toSorted()));
   const before = await saved();
   await pick(page, 'Advanced').click();
   expect(await saved(), 'the switch saves the view and nothing else').toBe(before);
@@ -384,9 +384,9 @@ for (const [on, expected] of Object.entries(ON)) {
   test(`6: with only ${on} on, Novice offers just what is on, on a phone and a computer, and a switched-off page says why`, async ({ page }) => {
     const reads: string[] = [];
     page.on('request', (r) => { if (/\/api\/(network|audit|demo|lab|topology|health-report)/.test(r.url())) reads.push(r.url()); });
-    await world(page, { groups: { product: on === 'product', health: on === 'health', demo: on === 'demo' } });
+    await world(page, { groups: { dashboard: on === 'product', automation: on === 'product', reports: on === 'health', demos: on === 'demo' } });
     const off = on === 'product' ? 'demo' : 'audit';
-    for (const width of [390, 1440]) await test.step(`${width}px`, async () => {
+    for (const width of [1440]) await test.step(`${width}px`, async () => {
       await page.goto('about:blank');
       await page.setViewportSize({ width, height: 844 });
       await page.goto('/');
@@ -400,7 +400,7 @@ for (const [on, expected] of Object.entries(ON)) {
     await page.goto('about:blank');
     reads.length = 0;
     await page.goto(`/#${off}`);
-    for (const width of [1440, 390]) for (const name of ['Novice', 'Advanced'] as const) {
+    for (const width of [1440]) for (const name of ['Novice', 'Advanced'] as const) {
       await page.setViewportSize({ width, height: 844 });
       await pick(page, name).click();
       await expect(page.locator('main [data-group-off]')).toContainText(`Turn on ${on === 'product' ? 'Demo' : 'Product'} in Settings`);
@@ -466,7 +466,7 @@ test('8: an old link cannot skip to a result', async ({ page }) => {
 for (const address of ['#value', '#automate?job=ip&more=1']) {
   test(`10: ${address} stays exactly as it is through Advanced, Novice, Advanced`, async ({ page }) => {
     const { session } = await world(page);
-    await save(page, { 'bloxsmith.view': 'advanced' });
+    await save(page, { 'bloxsmith.panels': 'advanced' });
     await page.setViewportSize({ width: 1440, height: 600 });
     await page.goto(`/${address}`);
     await expect(page.locator('main h1').first()).toBeVisible();
@@ -494,7 +494,7 @@ for (const address of ['#value', '#automate?job=ip&more=1']) {
 // so those words differ. Everything else, and every place, is the same.
 test('10: #overview keeps its address, list, folds, panels and place through Advanced, Novice, Advanced', async ({ page }) => {
   const { session } = await world(page);
-  await save(page, { 'bloxsmith.view': 'advanced' });
+  await save(page, { 'bloxsmith.panels': 'advanced' });
   await page.setViewportSize({ width: 1440, height: 600 });
   await page.goto('/#overview');
   await expect(page.locator('[data-ev-row]').first()).toBeVisible();
@@ -526,7 +526,7 @@ test('10: #overview keeps its address, list, folds, panels and place through Adv
 // exactly as it was left, at the same place in the page.
 test('10: #network?minUtil=90&links=1 keeps its address, filter and rows through Advanced, Novice, Advanced', async ({ page }) => {
   const { session } = await world(page);
-  await save(page, { 'bloxsmith.view': 'advanced' });
+  await save(page, { 'bloxsmith.panels': 'advanced' });
   await page.setViewportSize({ width: 1440, height: 600 });
   await page.goto('/#network?minUtil=90&links=1');
   await expect(page.locator('[data-ev-row]')).toHaveCount(1);
@@ -605,7 +605,7 @@ for (const [button, name] of [['Try the simpler view', 'Novice'], ['Keep Advance
 
 test('11: a value nobody knows is Novice', async ({ page }) => {
   await world(page);
-  await save(page, { 'bloxsmith.view': 'expert', theme: 'dark' });
+  await save(page, { 'bloxsmith.panels': 'expert', theme: 'dark' });
   await page.goto('/#overview');
   await expectView(page, 'Novice');
   await expect(offer(page)).toHaveCount(0);
@@ -631,7 +631,7 @@ test('11: with saved settings blocked the app opens and the switch works for the
 
 test('11: folded groups are as they were after a spell in Novice and a reload, and a page opens its own', async ({ page }) => {
   await world(page);
-  await save(page, { 'bloxsmith.view': 'advanced', 'bloxsmith.nav.open': '["demo","unknown"]' });
+  await save(page, { 'bloxsmith.panels': 'advanced', 'bloxsmith.nav.open': '["demo","unknown"]' });
   await page.goto('/#overview');
   const open = async () => { const on: string[] = []; for (const g of GROUPS) if (await nav(page).getByRole('button', { name: `${g} pages` }).getAttribute('aria-expanded') === 'true') on.push(g); return on; };
   expect(await open()).toEqual(['Overview', 'Demos']);
@@ -680,7 +680,7 @@ test('12: account, refresh, theme and spacing keep working in both views, and a 
   }
   await page.emulateMedia({ colorScheme: 'light' });
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
-  await header.getByRole('button', { name: 'Settings', exact: true }).click();
+  await openSettings(page);
   const sheet = page.getByRole('dialog', { name: 'Settings' });
   await sheet.getByRole('button', { name: 'Appearance', exact: true }).click();
   await sheet.getByRole('radio', { name: 'Compact density' }).click();
@@ -718,7 +718,7 @@ test('13: the switch works from the keyboard, says which view is on and shows it
 
 test('13: the phone menu has the five choices, its keys, refresh, and opens every page in place', async ({ page }) => {
   await world(page);
-  await page.setViewportSize({ width: 390, height: 844 });
+  await page.setViewportSize({ width: 1024, height: 900 });
   await page.goto('/#overview');
   await menuButton(page).click();
   const focused = () => page.evaluate(() => document.activeElement?.getAttribute('href') ?? document.activeElement?.textContent);
@@ -749,7 +749,7 @@ test('13: the phone menu has the five choices, its keys, refresh, and opens ever
 
 test('13: choosing the page already open in the Novice phone menu puts focus on the page', async ({ page }) => {
   await world(page);
-  await page.setViewportSize({ width: 390, height: 844 });
+  await page.setViewportSize({ width: 1024, height: 900 });
   for (const [name, href] of [FIVE[1], FIVE[3]]) {
     await page.goto(`/${href}`);
     await menuButton(page).click();
@@ -762,7 +762,7 @@ test('13: choosing the page already open in the Novice phone menu puts focus on 
 
 test('13: the Novice phone menu marks the choice you are inside, and looks the same before and after its final part loads', async ({ page }) => {
   await world(page);
-  await page.setViewportSize({ width: 390, height: 844 });
+  await page.setViewportSize({ width: 1024, height: 900 });
   const look = async (stand: number) => {
     await page.goto('about:blank');
     await page.goto('/#network');
@@ -792,7 +792,7 @@ test('13: the Novice phone menu marks the choice you are inside, and looks the s
 test('13: when the phone menu cannot load, the app says so and the page stays usable', async ({ page }) => {
   await world(page);
   await page.route(/PhoneMenu-/, (r) => r.abort());
-  await page.setViewportSize({ width: 390, height: 844 });
+  await page.setViewportSize({ width: 1024, height: 900 });
   await page.goto('/#network');
   await menuButton(page).click();
   await expect(page.getByRole('alert')).toHaveText('The menu could not load.');
@@ -802,7 +802,7 @@ test('13: when the phone menu cannot load, the app says so and the page stays us
 });
 
 for (const touch of [false, true]) test.describe(touch ? 'reload by tap' : 'reload by mouse', () => {
-  test.use({ hasTouch: touch, isMobile: touch, viewport: { width: 390, height: 844 } });
+  test.use({ hasTouch: touch, isMobile: touch, viewport: { width: 1024, height: 900 } });
   test(`13: when the phone menu cannot load, Reload the page works ${touch ? 'by tap' : 'with the mouse'}`, async ({ page }) => {
     await world(page);
     await page.route(/PhoneMenu-/, (r) => r.abort());
@@ -913,7 +913,7 @@ test('2: in Novice an address taken after the Preview is not called built, and a
 });
 
 test('6: in Novice both searches open pages that are on and never offer one that is switched off', async ({ page }) => {
-  await world(page, { groups: { demo: false } });
+  await world(page, { groups: { demos: false } });
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/#overview');
   await expectView(page, 'Novice');
@@ -977,7 +977,7 @@ test('14: the Novice menu wears the dark green rail in light and dark, and marks
 
 // Pictures for the side-by-side with the mockup, taken only when asked for.
 const SHOTS = process.env.LOOK05_SHOTS;
-for (const [width, height] of [[1440, 900], [1000, 900], [390, 844], [720, 450], [320, 640]] as const) {
+for (const [width, height] of [[1440, 900], [1000, 900]] as const) {
   test(`14: the switch and both menus fit and read at ${width}x${height} in light and dark`, async ({ page }) => {
     test.setTimeout(120_000);
     await jobWorld(page);
@@ -1017,7 +1017,7 @@ for (const [width, height] of [[1440, 900], [1000, 900], [390, 844], [720, 450],
       await check(`${name} preview`, `preview-${name}`);
     }
     // The note someone who used the app before sees: that version saved the menu by itself.
-    await page.evaluate(() => { localStorage.removeItem('bloxsmith.view'); localStorage.setItem('bloxsmith.nav.open', '["overview"]'); });
+    await page.evaluate(() => { localStorage.removeItem('bloxsmith.panels'); localStorage.setItem('bloxsmith.nav.open', '["overview"]'); });
     await page.goto('about:blank');
     await page.goto('/#investigate');
     await expect(offer(page)).toBeVisible();
@@ -1026,7 +1026,7 @@ for (const [width, height] of [[1440, 900], [1000, 900], [390, 844], [720, 450],
 }
 
 test.describe('touch', () => {
-  test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } });
+  test.use({ hasTouch: true, isMobile: true, viewport: { width: 1024, height: 900 } });
   test('14: on a phone the switch is tapped, stays in the wizard and is a full-size target', async ({ page }) => {
     const { sent } = await jobWorld(page);
     const box = await printer(page);

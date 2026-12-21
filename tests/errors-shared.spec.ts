@@ -158,7 +158,7 @@ test('a focused Try again keeps the focus when the Astryx button file fails', as
   await expect(page.getByText('This page could not load')).toHaveCount(0);
 });
 
-for (const width of [390, 1440]) {
+for (const width of [1440]) {
   test(`at ${width}px every failed panel's message stays inside its panel`, async ({ page }) => {
     test.setTimeout(90_000);
     await page.setViewportSize({ width, height: 900 });

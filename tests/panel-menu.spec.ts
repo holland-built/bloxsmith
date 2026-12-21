@@ -104,7 +104,7 @@ test('the menu opens on a click and shuts on Escape, on a press elsewhere, and w
 });
 
 test('both rows are 24px targets, and the open menu stays inside the window at desktop and phone width', async ({ page }) => {
-  for (const [width, height] of [[1920, 2400], [390, 2400]] as const) {
+  for (const [width, height] of [[1920, 2400]] as const) {
     await gotoTab(page, 'overview', PANELS, width, height);
     // The last column is where a box hung from the right edge could leave the
     // window; on a phone every panel is full width.

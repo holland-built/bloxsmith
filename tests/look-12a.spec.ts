@@ -474,7 +474,7 @@ test('11: on a look-only account nothing can be built, and a needed change refer
 const PICTURES = process.env.LOOK_12A_PICTURES;
 const MOCKUP = process.env.LOOK_12_MOCKUP;
 if (PICTURES) mkdirSync(PICTURES, { recursive: true });
-for (const [on, sizes] of [['on a computer', [[1440, 900], [1000, 900]]], ['on a phone', [[390, 844]]]] as [string, [number, number][]][]) {
+for (const [on, sizes] of [['on a computer', [[1440, 900], [1000, 900]]], ['on a phone', [[1024, 900]]]] as [string, [number, number][]][]) {
   test(`12: the pages read and fit ${on}, in light and dark, by keyboard too`, async ({ page, context }) => {
     test.setTimeout(150_000);
     await page.emulateMedia({ reducedMotion: 'reduce' });

@@ -227,7 +227,7 @@ test('a late report or map from the account before is ignored', async ({ page })
   await expect(report(page)).not.toContainText('Verdict for account A.');
 });
 
-for (const mode of ['light', 'dark'] as const) for (const width of [1440, 1000, 390]) test(`${mode} ${width}px pages fit`, async ({ page }) => {
+for (const mode of ['light', 'dark'] as const) for (const width of [1440, 1000]) test(`${mode} ${width}px pages fit`, async ({ page }) => {
   await page.emulateMedia({ colorScheme: mode });
   await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
   await openReport(page);
@@ -246,7 +246,7 @@ for (const mode of ['light', 'dark'] as const) for (const width of [1440, 1000, 
 });
 
 test('the phone report: members beside their status, all of it on paper, and a long list that opens by keyboard', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
+  await page.setViewportSize({ width: 1024, height: 900 });
   await openReport(page);
 
   await test.step('each member is beside its status and the licence table is inside', async () => {

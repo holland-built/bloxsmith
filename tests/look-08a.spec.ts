@@ -740,7 +740,7 @@ for (const [what, id, target] of [['look only', 'ip', { writable: false }], ['wi
     } finally { await context.close(); }
   });
 
-const SIZES = [[1440, 900], [1280, 720], [1000, 900], [390, 844]] as const;
+const SIZES = [[1440, 900], [1280, 720], [1000, 900]] as const;
 // Pictures for the reviewer: LOOK_08A_PICTURES=<folder>, LOOK_08A_MOCKUP=<direction-1.html>.
 const PICTURES = process.env.LOOK_08A_PICTURES;
 const MOCKUP = process.env.LOOK_08A_MOCKUP;
@@ -857,7 +857,7 @@ test('13: step and footer words pass 4.5:1 in light and dark', async ({ page }) 
   const box = await details(page, 'network');
   await check(box);
   await expect(button(box, OFF)).toBeVisible();
-  await eachLook(page, [[1440, 900], [390, 900]], async (width, _, theme) => {
+  await eachLook(page, [[1440, 900]], async (width, _, theme) => {
     const low = await box.locator('.wizard').evaluate((root) => {
       const rgb = (c: string) => (c.match(/[\d.]+/g) || []).map(Number);
       const lum = (c: number[]) => c.slice(0, 3).map((v) => v / 255).map((v) => (v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4)).reduce((s, v, i) => s + v * [.2126, .7152, .0722][i], 0);

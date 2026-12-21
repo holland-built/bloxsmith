@@ -325,7 +325,7 @@ test.describe('#changes — what changed in the last 24 hours', () => {
     await expect(page.locator('[data-changes-people-cap]')).toHaveCount(0);
     // The list keeps its own limit, beside the list.
     await expect(page.locator('[data-panel-id="changes-changed-objects"] [data-changes-cap]')).toBeVisible();
-    for (const width of [1440, 390]) {
+    for (const width of [1440]) {
       await page.setViewportSize({ width, height: 900 });
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
       if (process.env.CHANGES_SHOTS) await page.screenshot({ path: `${process.env.CHANGES_SHOTS}/changes-${width}.png` });

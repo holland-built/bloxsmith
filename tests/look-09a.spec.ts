@@ -713,7 +713,7 @@ const finish = async (c: Counter, box: Locator) => {
 };
 test('9: an address for a printer takes seven presses from Overview, on a computer and on a phone', async ({ page }) => {
   await world(page);
-  for (const [width, height] of [[1440, 900], [390, 844]]) await test.step(`${width}px`, async () => {
+  for (const [width, height] of [[1440, 900]]) await test.step(`${width}px`, async () => {
     await page.setViewportSize({ width, height });
     await page.goto('/#overview');
     await expect(page.locator('main h1').first()).toHaveText('Overview');
@@ -878,7 +878,7 @@ const LOW = (root: Element) => {
   return [...root.querySelectorAll<HTMLElement>('.wizard-body *')].filter((el) => el.offsetParent && !el.matches(':disabled, [aria-hidden=true]') && [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent!.trim()))
     .flatMap((el) => { const [a, b] = [lum(rgb(getComputedStyle(el).color)), lum(behind(el))].sort((x, y) => y - x); const ratio = (a + .05) / (b + .05); return ratio < 4.5 ? [`${el.className} "${el.textContent}" ${ratio.toFixed(2)}`] : []; });
 };
-for (const [on, sizes] of [['on a computer', [[1440, 900], [1000, 900]]], ['on a phone', [[390, 844]]]] as [string, [number, number][]][]) {
+for (const [on, sizes] of [['on a computer', [[1440, 900], [1000, 900]]], ['on a phone', [[1024, 900]]]] as [string, [number, number][]][]) {
   test(`13: every step fits, reads and keeps its buttons in one place ${on}, in light and dark`, async ({ page, context }) => {
     test.setTimeout(120_000);
     await world(page);

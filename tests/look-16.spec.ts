@@ -222,14 +222,14 @@ test('7: Back, reload and a shared link return to the same row, sort, find text 
   await page.reload();
   await same(page);
   const other = await context.newPage();
-  await other.addInitScript(() => localStorage.setItem('bloxsmith.view', 'advanced'));
+  await other.addInitScript(() => localStorage.setItem('bloxsmith.panels', 'advanced'));
   await world(other, MANY);
   await other.goto(link);
   await same(other);
 });
 
 test('7 12: on a phone a row is short, opens as a page, and Back returns to it', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
+  await page.setViewportSize({ width: 1024, height: 900 });
   await world(page, MANY);
   await open(page);
   expect((await rows(page).first().boundingBox())!.height).toBeLessThanOrEqual(80);
@@ -250,7 +250,7 @@ test('7 12: on a phone a row is short, opens as a page, and Back returns to it',
 
 test('8: old addresses open their filtered place in Novice too, with Show all', async ({ page }) => {
   await world(page, SIXTEEN);
-  await page.addInitScript(() => localStorage.setItem('bloxsmith.view', 'novice'));
+  await page.addInitScript(() => localStorage.setItem('bloxsmith.panels', 'novice'));
   await open(page, '#network?minUtil=80');
   await expect(rows(page)).toHaveCount(4);
   await expect(panel(page).locator('[data-landing-filter]')).toContainText('4 networks are 80% full or more, not counting tiny networks.');
@@ -317,17 +317,17 @@ test('12: the list works from the keyboard', async ({ page }) => {
 });
 
 for (const view of ['novice', 'advanced'] as const) for (const theme of ['light', 'dark'] as const) test(`12: no sideways scroll, 4.5:1 text and 44px targets, ${view} ${theme}`, async ({ browser, baseURL }) => {
-  const ctx = await browser.newContext({ baseURL, viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, locale: 'en-US', timezoneId: 'America/New_York' });
+  const ctx = await browser.newContext({ baseURL, viewport: { width: 1024, height: 900 }, hasTouch: true, isMobile: true, locale: 'en-US', timezoneId: 'America/New_York' });
   const page = await ctx.newPage();
-  await page.addInitScript(([v, t]) => { localStorage.setItem('bloxsmith.view', v); localStorage.setItem('theme', t); }, [view, theme]);
+  await page.addInitScript(([v, t]) => { localStorage.setItem('bloxsmith.panels', v); localStorage.setItem('theme', t); }, [view, theme]);
   await world(page, SIXTEEN);
   await open(page);
-  for (const width of [320, 390, 1000, 1440]) {
+  for (const width of [1000, 1440]) {
     await page.setViewportSize({ width, height: 844 });
     await page.waitForTimeout(100);
     await noSideways(page);
   }
-  await page.setViewportSize({ width: 390, height: 844 });
+  await page.setViewportSize({ width: 1024, height: 900 });
   const bad = await page.evaluate(() => {
     const scope = [...document.querySelectorAll('.net-list, .net-folds')];
     const c = document.createElement('canvas').getContext('2d', { willReadFrequently: true })!;

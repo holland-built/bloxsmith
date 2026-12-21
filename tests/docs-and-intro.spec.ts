@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { test, expect } from './fixtures';
+import { test, expect, openSettings } from './fixtures';
 import { installBaselineWorld } from './page-fixtures';
 
 const docs = readFileSync('docs/TABS.md', 'utf8');
@@ -95,7 +95,7 @@ test('the page guide opens in the app and stops at the next page', async ({ page
 
 test('controls Help opens both guides in the Help panel and restores focus', async ({ page }) => {
   await page.goto('/#overview');
-  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await openSettings(page);
   const settings = page.getByRole('dialog', { name: 'Settings', exact: true });
   await settings.getByRole('button', { name: 'Appearance', exact: true }).click();
   await settings.getByRole('button', { name: /^What these controls do/ }).click();

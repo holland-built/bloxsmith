@@ -10,7 +10,7 @@ import { dataPayload, installBaselineWorld } from './page-fixtures';
 const json = (route: Route, body: unknown, status = 200) =>
   route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
 
-const SIZES = [{ name: 'phone', width: 390, height: 844 }, { name: 'desktop', width: 1440, height: 900 }];
+const SIZES = [{ name: 'phone', width: 1024, height: 900 }, { name: 'desktop', width: 1440, height: 900 }];
 
 const SUBNETS = [
   { id: 's1', addr: '10.1.0.0', cidr: 24, name: 'a', site: 'x', total: 254, used: 180, util: 71 },
@@ -152,7 +152,7 @@ test('a filter that matches nothing says so', async ({ page }) => {
 // be in view once they have.
 for (const c of CASES) {
   test(`${c.name} stays in view when panels above it load late, at phone width`, async ({ page }) => {
-    await page.setViewportSize({ width: 390, height: 844 });
+    await page.setViewportSize({ width: 1024, height: 900 });
     await world(page);
     const late = (glob: string) => page.route(glob, async (r) => {
       await new Promise((f) => setTimeout(f, 1200));

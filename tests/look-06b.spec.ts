@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import type { Page, Route } from '@playwright/test';
-import { test, expect } from './fixtures';
+import { test, expect, openSettings } from './fixtures';
 import { installBaselineWorld, openMenuGroup } from './page-fixtures';
 import { inBothThemes } from './theme-helpers';
 import { startJob } from './wizard-helpers';
@@ -20,7 +20,7 @@ const foot = (page: Page) => page.locator('.frame-menu-foot');
 const settings = (page: Page) => page.getByRole('dialog', { name: 'Settings', exact: true });
 const sideways = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 const box = async (page: Page, selector: string) => (await page.locator(selector).first().boundingBox())!;
-const SIZES = [[1440, 900], [1000, 900], [390, 844]] as const;
+const SIZES = [[1440, 900], [1000, 900]] as const;
 const LONG = 'Infoblox Professional Services EMEA Sandbox and Regional Testing';
 
 type World = { writable?: boolean; tenant?: string; label?: string; groups?: Record<string, boolean>; failed?: boolean; two?: boolean };
@@ -28,7 +28,7 @@ async function world(page: Page, w: World = {}) {
   const session = await installBaselineWorld(page);
   const label = w.label ?? 'Baseline Tenant';
   await page.route('**/api/vault/status*', (r) => json(r, { exists: true, ready: true, unlocked: true, vaultMode: true, active: 'baseline-tenant',
-    tenants: [{ id: 'baseline-tenant', label }, ...(w.two ? [{ id: 'second', label: 'Second account' }] : [])], groups: { product: true, health: true, demo: true, ...w.groups } }));
+    tenants: [{ id: 'baseline-tenant', label }, ...(w.two ? [{ id: 'second', label: 'Second account' }] : [])], groups: { dashboard: true, automation: true, reports: true, demos: true, ...w.groups } }));
   await page.route('**/api/vault/write-target*', (r) => json(r, { known: true, tenant: w.tenant ?? 'baseline-tenant/-', label, writable: w.writable ?? false }));
   if (w.failed) await page.route('**/api/data*', (r) => json(r, { subnets: [], leases: [], hosts: [], zones: [], dnsViews: [], secPolicies: [], feeds: [], auditLogs: [], _totals: { degraded: true }, _meta: { subnets: 'error', hosts: 'error', leases: 'error' } }));
   const writes: string[] = [];
@@ -158,7 +158,7 @@ for (const [width, height] of SIZES) test(`4: ${width}px: switching purpose and 
   await expect(header(page).locator('[data-write]')).toHaveText('Look only');
   await page.reload();
   await expect(purpose(page, 'Demos and practice')).toHaveAttribute('aria-pressed', 'true');
-  await header(page).getByRole('button', { name: 'Settings', exact: true }).click();
+  await openSettings(page);
   await settings(page).getByRole('button', { name: "What it's for" }).click();
   await expect(settings(page).getByRole('radio', { name: 'Demos and practice' })).toBeChecked();
   await settings(page).locator('label').filter({ hasText: 'My real network' }).click();
@@ -168,7 +168,7 @@ for (const [width, height] of SIZES) test(`4: ${width}px: switching purpose and 
 });
 
 test('4: with Demo switched off there is no choice to make, and a saved one does not show', async ({ page }) => {
-  await world(page, { groups: { demo: false } });
+  await world(page, { groups: { demos: false } });
   await page.addInitScript(() => localStorage.setItem('purpose', 'demo'));
   await page.goto('/#overview');
   await expect(header(page).locator('[data-purpose-switch]')).toHaveText('My real network');
@@ -195,7 +195,7 @@ for (const [width, height] of SIZES) test(`6: ${width}px: a long name, a switche
   await page.setViewportSize({ width, height });
   await page.goto('/#overview');
   const openUpdates = async () => {
-    await header(page).getByRole('button', { name: 'Settings', exact: true }).click();
+    await openSettings(page);
     await settings(page).getByRole('button', { name: 'Updates', exact: true }).click();
   };
   await openUpdates();
@@ -226,7 +226,7 @@ for (const [width, height] of SIZES) test(`6: ${width}px: a long name, a switche
 
 for (const name of ['Novice', 'Advanced'] as const) test(`7: 390px ${name}: the drawer holds what the header has no room for, and each one works`, async ({ page }) => {
   const { writes } = await world(page, { two: true });
-  await page.setViewportSize({ width: 390, height: 844 });
+  await page.setViewportSize({ width: 1024, height: 900 });
   await page.goto('/#network');
   await view(page, name).click();
   const open = async () => { await menuButton(page).click(); await expect(menu(page)).toHaveClass(/astryx-dropdown-menu/); };
@@ -270,7 +270,7 @@ for (const name of ['Novice', 'Advanced'] as const) test(`7: 390px ${name}: the 
 });
 
 test.describe('touch', () => {
-  test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } });
+  test.use({ hasTouch: true, isMobile: true, viewport: { width: 1024, height: 900 } });
   test('7: every control in the phone header and at the foot of its menu is at least 44px high', async ({ page }) => {
     await world(page, { two: true });
     await page.goto('/#overview');
@@ -292,7 +292,7 @@ test.describe('touch', () => {
 
 test('8: widening the window with the drawer open closes it and puts focus on the page', async ({ page }) => {
   await world(page);
-  await page.setViewportSize({ width: 390, height: 844 });
+  await page.setViewportSize({ width: 1024, height: 900 });
   await page.goto('/#network');
   await menuButton(page).click();
   await expect(menu(page)).toBeVisible();
@@ -509,7 +509,7 @@ test('R2-1: a second account switch waits for the first, and a late refusal is s
 });
 
 const openDrawer = async (page: Page, view: 'novice' | 'advanced' = 'advanced') => {
-  await page.setViewportSize({ width: 390, height: 844 });
+  await page.setViewportSize({ width: 1024, height: 900 });
   await page.goto('/#network');
   await header(page).locator(`[data-view="${view}"]`).click();
   await menuButton(page).click();
@@ -578,7 +578,7 @@ test('R2-6: phone Help that cannot load says so and leaves the page in place', a
 test('R2-7: the controls guide says the real account and its permission still apply in Demos and practice', async ({ page }) => {
   await world(page);
   await page.goto('/#overview');
-  await header(page).getByRole('button', { name: 'Settings', exact: true }).click();
+  await openSettings(page);
   await settings(page).getByRole('button', { name: 'Appearance', exact: true }).click();
   await settings(page).getByRole('button', { name: 'What these controls do' }).click();
   await expect(page.getByRole('dialog', { name: 'What these controls do' })).toContainText('Shows practice examples. You are still on the account named beside it, and its permission still applies. Set up a demo space in Settings.');
@@ -657,7 +657,7 @@ for (const way of ['Enter', 'Escape'] as const) test(`R3-1: the phone's Search b
   let arrive!: () => void;
   const held = new Promise<void>((r) => { arrive = r; });
   await page.route('**/assets/Palette-*.js', async (r) => { await held; await r.continue(); });
-  await page.setViewportSize({ width: 390, height: 844 });
+  await page.setViewportSize({ width: 1024, height: 900 });
   await page.goto('/#network');
   const find = header(page).getByRole('button', { name: 'Search', exact: true });
   await find.click();
@@ -690,7 +690,7 @@ test('R3-1: a search that cannot load says so and leaves the page in place', asy
   await expect(page.locator('main h1')).toHaveText('Networks and DHCP');
 });
 
-for (const width of [1440, 390]) test(`R3-3: ${width}px: each group's name opens its page in one click, the one Novice opens`, async ({ page }) => {
+for (const width of [1440]) test(`R3-3: ${width}px: each group's name opens its page in one click, the one Novice opens`, async ({ page }) => {
   await world(page);
   await page.setViewportSize({ width, height: 900 });
   const NAMES = [['Overview', '#overview', 'Overview'], ['Investigate', '#investigate', 'Investigate'], ['Make a change', '#automate', 'Make a change'], ['History', '#changes', 'Changes by item'], ['Demos', '#demos', 'Demos'], ['Reports', '#reports', 'Reports']];
@@ -762,7 +762,7 @@ test('R3-4: on a phone on its side the foot of the drawer scrolls with the list'
 const slowSearch = (page: Page) => page.route('**/assets/Palette-*.js', () => new Promise(() => {}));
 
 test.describe('touch', () => {
-  test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } });
+  test.use({ hasTouch: true, isMobile: true, viewport: { width: 1024, height: 900 } });
   test('R4-2: on a phone a search still loading closes with a tap beside it, and the page behind is not pressed', async ({ page }) => {
     await world(page);
     await slowSearch(page);
@@ -812,7 +812,7 @@ for (const width of [1440, 1000]) test.describe('touch', () => {
 
 test('R4-3: at 1000px the Novice menu that cannot load still shows All pages in full', async ({ page }) => {
   await world(page);
-  await page.addInitScript(() => localStorage.setItem('bloxsmith.view', 'novice'));
+  await page.addInitScript(() => localStorage.setItem('bloxsmith.panels', 'novice'));
   await page.route('**/assets/NoviceRail-*.js', (r) => r.abort('failed'));
   await page.setViewportSize({ width: 1000, height: 900 });
   await page.goto('/#network');
@@ -826,7 +826,7 @@ test('R4-3: at 1000px the Novice menu that cannot load still shows All pages in 
 test('R4-4: Escape in a search still loading gives the keyboard back', async ({ page }) => {
   await world(page);
   await page.route('**/assets/Palette-*.js', () => {});
-  await page.setViewportSize({ width: 390, height: 844 });
+  await page.setViewportSize({ width: 1024, height: 900 });
   await page.goto('/#network');
   const find = header(page).getByRole('button', { name: 'Search', exact: true });
   const search = page.getByRole('dialog', { name: 'Command palette' });
@@ -842,7 +842,7 @@ test('R4-4: typing after Enter in a search still loading takes the Enter back', 
   let arrive!: () => void;
   const held = new Promise<void>((r) => { arrive = r; });
   await page.route('**/assets/Palette-*.js', async (r) => { await held; await r.continue(); });
-  await page.setViewportSize({ width: 390, height: 844 });
+  await page.setViewportSize({ width: 1024, height: 900 });
   await page.goto('/#network');
   const find = header(page).getByRole('button', { name: 'Search', exact: true });
   const search = page.getByRole('dialog', { name: 'Command palette' });

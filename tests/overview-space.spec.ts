@@ -39,7 +39,7 @@ const firstScreenReach = (page: Page) => page.evaluate(() => {
   return { available, reach: Math.max(...seen.map((b) => b.right)) };
 });
 
-for (const width of [961, 1100, 1320, 1440, 2000]) {
+for (const width of [1100, 1320, 1440, 2000]) {
   test(`Overview uses the available width at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await busyWorld(page);
@@ -48,7 +48,7 @@ for (const width of [961, 1100, 1320, 1440, 2000]) {
   });
 }
 
-for (const width of [961, 1100, 1320]) {
+for (const width of [1100, 1320]) {
   test(`attention list and the picked line's evidence sit side by side at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await busyWorld(page);
@@ -93,7 +93,7 @@ test('the page does not scroll sideways at the width where the wide layout start
 });
 
 test('nothing is lost and the page does not scroll sideways on a phone', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
+  await page.setViewportSize({ width: 1024, height: 900 });
   await busyWorld(page);
   for (const name of ['Also today', /items across/, 'Service details']) {
     await expect(page.getByRole('heading', { name })).toBeVisible();

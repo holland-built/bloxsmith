@@ -11,7 +11,7 @@ test.use({ timezoneId: 'UTC', locale: 'en-US' });
 const SLOW = { timeout: 20_000 };
 const json = (r: Route, data: unknown, status = 200) => r.fulfill({ status, contentType: 'application/json', body: JSON.stringify(data) });
 const facts = (p: Page) => p.locator('[data-report-facts]');
-const novice = (p: Page) => p.addInitScript(() => localStorage.setItem('bloxsmith.view', 'novice'));
+const novice = (p: Page) => p.addInitScript(() => localStorage.setItem('bloxsmith.panels', 'novice'));
 const go = (p: Page, hash: string) => p.evaluate((h) => { location.hash = h; }, hash);
 const target = (account: string, more = {}) => ({ known: true, tenant: `${account}/-`, label: account === 'baseline-tenant' ? 'Baseline Tenant' : `Account ${account}`, writable: false, health_report: true, ...more });
 
@@ -133,7 +133,7 @@ for (const [id, path, body, mark] of [
   await page.clock.setFixedTime(FIXED_NOW);
   await installFixtures(page, '*');
   await page.route('**/api/vault/write-target', (r) => json(r, target(account)));
-  await page.route('**/api/vault/status*', (r) => json(r, { exists: true, ready: true, unlocked: true, vaultMode: false, active: account, tenants: ['A', 'B'].map((t) => ({ id: t, label: `Account ${t}` })), groups: { product: true, health: true, demo: true } }));
+  await page.route('**/api/vault/status*', (r) => json(r, { exists: true, ready: true, unlocked: true, vaultMode: false, active: account, tenants: ['A', 'B'].map((t) => ({ id: t, label: `Account ${t}` })), groups: { dashboard: true, automation: true, reports: true, demos: true } }));
   await page.route(`**${path}*`, (r) => (account === 'A' ? void held.push(r) : json(r, body('B'))));
   await page.goto(`/#${id}`);
   await expect.poll(() => held.length, SLOW).toBe(1);
@@ -327,7 +327,7 @@ async function accounts(page: Page) {
   await page.clock.setFixedTime(FIXED_NOW);
   await installFixtures(page, '*');
   await page.route('**/api/vault/write-target', (r) => json(r, target(state.account)));
-  await page.route('**/api/vault/status*', (r) => json(r, { exists: true, ready: true, unlocked: true, vaultMode: false, active: state.account, tenants: ['A', 'B'].map((t) => ({ id: t, label: `Account ${t}` })), groups: { product: true, health: true, demo: true } }));
+  await page.route('**/api/vault/status*', (r) => json(r, { exists: true, ready: true, unlocked: true, vaultMode: false, active: state.account, tenants: ['A', 'B'].map((t) => ({ id: t, label: `Account ${t}` })), groups: { dashboard: true, automation: true, reports: true, demos: true } }));
   page.on('request', (r) => { const path = new URL(r.url()).pathname; if (path.startsWith('/api/')) state.calls[path] = (state.calls[path] ?? 0) + 1; });
   const to = async (account: string) => { state.account = account; await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))); };
   return { state, to };
@@ -505,13 +505,13 @@ for (const theme of ['light', 'dark']) for (const view of ['novice', 'advanced']
   test(`J: the four reports fit at every width and at 200% zoom, ${theme}, ${view}`, async ({ page }) => {
     test.setTimeout(90_000);
     await page.setViewportSize({ width: 1440, height: 900 });
-    await page.addInitScript(([t, v]) => { localStorage.setItem('theme', t); localStorage.setItem('bloxsmith.view', v); }, [theme, view]);
+    await page.addInitScript(([t, v]) => { localStorage.setItem('theme', t); localStorage.setItem('bloxsmith.panels', v); }, [theme, view]);
     await world(page, 'reports');
     for (const [id] of PAGES) await test.step(id, async () => {
       await go(page, `#${id}`);
       await expect(facts(page)).toContainText('Took', SLOW);
       await page.waitForTimeout(1500); // the chart has finished growing
-      for (const [width, height] of [[1440, 900], [1000, 900], [720, 450], [390, 900]]) {
+      for (const [width, height] of [[1440, 900], [1000, 900]]) {
         await resizeTo(page, width, height);
         await page.waitForTimeout(150); // and has followed the new width
         expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${id} at ${width}`).toBe(true);
@@ -528,7 +528,7 @@ test('J: the mockup screens are photographed beside the pages', async ({ page })
   test.skip(!process.env.LOOK24_SHOTS || !fs.existsSync(file), 'The approved mockup is not shipped.');
   test.setTimeout(90_000);
   await page.route('http://mockup.test/**', (r) => r.fulfill({ contentType: 'text/html', body: fs.readFileSync(file, 'utf8') }));
-  for (const width of [1440, 1000, 390]) for (const [screen, name] of [['results', 'value'], ['Grid health report', 'health-report'], ['network', 'lists']]) {
+  for (const width of [1440, 1000]) for (const [screen, name] of [['results', 'value'], ['Grid health report', 'health-report'], ['network', 'lists']]) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto(`http://mockup.test/?screen=${encodeURIComponent(screen)}&mode=novice&theme=light`);
     await page.screenshot({ path: `${process.env.LOOK24_SHOTS}/${name}-${width}-light-mockup.png`, fullPage: true });

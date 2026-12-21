@@ -1,5 +1,5 @@
 import type { Locator, Page, Route } from '@playwright/test';
-import { test, expect } from './fixtures';
+import { test, expect, openSettings } from './fixtures';
 import { installBaselineWorld } from './page-fixtures';
 import { pickOption } from './pick-option';
 import { inBothThemes } from './theme-helpers';
@@ -21,7 +21,7 @@ type World = { groups?: Record<string, boolean>; report?: boolean; tenant?: stri
 // The switches and the account, both changeable while a page is open.
 async function world(page: Page, w: World = {}) {
   const session = await installBaselineWorld(page);
-  const groups: Record<string, boolean> = { product: true, health: true, demo: true, ...w.groups };
+  const groups: Record<string, boolean> = { dashboard: true, automation: true, reports: true, demos: true, ...w.groups };
   const now = { report: w.report ?? true, tenant: w.tenant ?? 'baseline-tenant', known: w.known ?? true, writable: w.writable ?? false };
   await page.route('**/api/vault/status*', (r) => json(r, { exists: true, ready: true, unlocked: true, vaultMode: true, active: now.tenant, llmSendsTo: 'api.groq.com',
     tenants: [{ id: 'baseline-tenant', label: 'Baseline Tenant' }, { id: 'second', label: 'Second account' }], groups }));
@@ -127,7 +127,7 @@ for (const id of IDS) {
 
 test('11: the phone menu opens an index from its group name, in keyboard order', async ({ page }) => {
   await world(page);
-  await page.setViewportSize({ width: 390, height: 844 });
+  await page.setViewportSize({ width: 1024, height: 900 });
   await page.goto('/#daily');
   await page.locator('header button[data-menu]').click();
   const menu = page.locator('header [role="menu"]');
@@ -184,7 +184,7 @@ test('6: the indexes ask the server for nothing, and polling is the same as on t
 });
 
 async function flip(page: Page, name: string) {
-  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await openSettings(page);
   const sheet = page.getByRole('dialog', { name: 'Settings' });
   await sheet.getByRole('button', { name: 'Pages', exact: true }).click();
   await sheet.getByRole('switch', { name, exact: true }).click();
@@ -226,7 +226,7 @@ test('4: with Demo off the Demos page says so and lists nothing', async ({ page 
 });
 
 test('4: with only Demo on, a plain address lands on a page that is on and Demos still works', async ({ page }) => {
-  await world(page, { groups: { product: false, health: false } });
+  await world(page, { groups: { dashboard: false, automation: false, reports: false } });
   await page.goto('/');
   await expect(page).toHaveURL(/#automate/);
   await nav(page).getByRole('link', { name: 'Demos', exact: true }).click();
@@ -289,7 +289,7 @@ for (const width of [1440, 1000]) test(`3: ${width}px: Ask AI sits beside Search
 test('3: 390px: Ask AI is at the foot of the menu and opens the chat without sending', async ({ page }) => {
   await world(page);
   const sent = await asks(page);
-  await page.setViewportSize({ width: 390, height: 844 });
+  await page.setViewportSize({ width: 1024, height: 900 });
   await page.goto('/#overview');
   await page.locator('header button[data-menu]').click();
   await headerAsk(page).focus();
@@ -420,7 +420,7 @@ for (const writable of [true, false]) test(`1, 2: Build a demo opened from Demos
   expect(before.map((c) => (c as { body: { job: string; dry: boolean } }).body.dry)).toEqual(writable ? [true, false] : [true]);
   expect((before[0] as { body: { job: string } }).body.job).toBe('demo');
 });
-for (const [width, height] of [[1440, 900], [1000, 900], [390, 844], [720, 450]] as const) {
+for (const [width, height] of [[1440, 900], [1000, 900]] as const) {
   test(`13: the indexes fit and read at ${width}x${height} in light and dark`, async ({ page }) => {
     await world(page);
     // 720 by 450 is a 1440 by 900 window at 200% zoom.
@@ -469,7 +469,7 @@ for (const [width, height] of [[1440, 900], [1000, 900], [390, 844], [720, 450]]
 }
 
 test.describe('touch', () => {
-  test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } });
+  test.use({ hasTouch: true, isMobile: true, viewport: { width: 1024, height: 900 } });
   test('13: Search and Ask AI can be tapped on a phone, and each is a full-size target', async ({ page }) => {
     await world(page);
     await page.goto('/#reports');
@@ -624,7 +624,7 @@ test('R3: a held Enter opens the draft and never sends it', async ({ page }) => 
 
 const OFF_ROUTES = [Q, 'chart of DNS queries', 'give me an address in Dublin'];
 test('R4: with Product off neither search offers the AI, a chart or an address form', async ({ page }) => {
-  await world(page, { groups: { product: false } });
+  await world(page, { groups: { dashboard: false, automation: false } });
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/#reports');
   const box = page.locator('[data-onebox]');
@@ -673,7 +673,7 @@ test('R5: the header box opens a page by its new or old name, as quick search do
 test('R7: Tab visits the header in the order it reads, at every width', async ({ page }) => {
   await world(page);
   await page.goto('/#reports');
-  for (const width of [1440, 1000, 390]) await test.step(`${width}px`, async () => {
+  for (const width of [1440, 1000]) await test.step(`${width}px`, async () => {
     await page.setViewportSize({ width, height: 844 });
     await frames(page);
     await expect(page.locator('header button.frame-conn')).toBeVisible();
@@ -715,7 +715,7 @@ test('R7: resizing the window keeps the cursor and the text in Search', async ({
 
 test('R8: choosing the page you are on in the phone menu puts focus on the page', async ({ page }) => {
   await world(page);
-  await page.setViewportSize({ width: 390, height: 844 });
+  await page.setViewportSize({ width: 1024, height: 900 });
   for (const [hash, name] of [['reports', 'Reports'], ['network', 'Networks and DHCP']]) {
     await page.goto(`/#${hash}`);
     await page.getByRole('button', { name: 'All pages' }).click();

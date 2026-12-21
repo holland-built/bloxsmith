@@ -268,7 +268,7 @@ test('phone rows hide their drawings while a not-checked warning stays visible',
   await page.goto('/#overview');
   await expect(key(page, 'services')).toContainText(/6\s*of 61/, SLOW);
   await expect(key(page, 'dns').locator('.chart-drawing')).toBeVisible();
-  await page.setViewportSize({ width: 390, height: 844 });
+  await page.setViewportSize({ width: 1024, height: 900 });
   await expect(strip(page).locator('.chart-drawing:visible')).toHaveCount(0);
   await expect(key(page, 'services').getByText(/DHCP not checked|not checked: DHCP/i)).toBeVisible();
 });

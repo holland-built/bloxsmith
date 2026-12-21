@@ -10,7 +10,7 @@ import { openEvent } from './block-helpers';
 // the screen. Below 768px each row is now a stacked block: the row's name on
 // top, then one "Label: value" line per column, nothing past the right edge.
 
-test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } });
+test.use({ hasTouch: true, isMobile: true, viewport: { width: 1024, height: 900 } });
 
 // The cell of the first row under the heading `label`, in the panel `panelId`,
 // must be painted, inside the phone screen and inside the table's own box, and

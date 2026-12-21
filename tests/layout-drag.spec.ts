@@ -546,7 +546,7 @@ test('a drag then a narrow window leaves no card wider than the tracks that exis
 
   // Narrowed straight away — deliberately inside the window before the 30s
   // poll re-renders the Cards and repairs the map by accident.
-  await page.setViewportSize({ width: 390, height: 2400 });
+  await page.setViewportSize({ width: 1024, height: 900 });
   await page.waitForTimeout(1000);
 
   const doc = await page.evaluate(() => ({

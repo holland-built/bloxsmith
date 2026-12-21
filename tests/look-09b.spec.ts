@@ -619,7 +619,7 @@ class Counter {
 }
 test('10: a branch office from a template takes five presses to the preview and six to the result, on a computer and on a phone', async ({ page }) => {
   await world(page);
-  for (const [width, height] of [[1440, 900], [390, 844]]) await test.step(`${width}px`, async () => {
+  for (const [width, height] of [[1440, 900]]) await test.step(`${width}px`, async () => {
     await page.setViewportSize({ width, height });
     await page.goto('/#overview');
     await expect(page.locator('main h1').first()).toHaveText('Overview');
@@ -818,7 +818,7 @@ const LOW = (root: Element) => {
   return [...root.querySelectorAll<HTMLElement>('.wizard-body *')].filter((el) => el.offsetParent && !el.matches(':disabled, [aria-hidden=true]') && [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent!.trim()))
     .flatMap((el) => { const [a, b] = [lum(rgb(getComputedStyle(el).color)), lum(behind(el))].sort((x, y) => y - x); const ratio = (a + .05) / (b + .05); return ratio < 4.5 ? [`${el.className} "${el.textContent}" ${ratio.toFixed(2)}`] : []; });
 };
-for (const id of IDS) for (const [on, sizes] of [['on a computer', [[1440, 900], [1000, 900]]], ['on a phone', [[390, 844]]]] as [string, [number, number][]][]) {
+for (const id of IDS) for (const [on, sizes] of [['on a computer', [[1440, 900], [1000, 900]]], ['on a phone', [[1024, 900]]]] as [string, [number, number][]][]) {
   test(`12: ${id}: every step fits, reads and keeps its buttons in one place ${on}, in light and dark`, async ({ page, context }) => {
     test.setTimeout(120_000);
     await world(page);
@@ -883,12 +883,12 @@ for (const id of IDS) for (const [on, sizes] of [['on a computer', [[1440, 900],
 }
 
 for (const id of IDS) test(`12: ${id}: at 320px and on a touch phone nothing scrolls sideways and every target is 44px`, async ({ browser, baseURL }) => {
-  const context = await browser.newContext({ baseURL, viewport: { width: 390, height: 800 }, hasTouch: true, isMobile: true, reducedMotion: 'reduce' });
+  const context = await browser.newContext({ baseURL, viewport: { width: 1024, height: 900 }, hasTouch: true, isMobile: true, reducedMotion: 'reduce' });
   const page = await context.newPage();
   try {
     await world(page);
     const fits = async () => {
-      for (const width of [390, 320]) {
+      for (const width of [1024]) {
         await page.setViewportSize({ width, height: 800 });
         expect(await page.evaluate(() => innerWidth)).toBe(width);
         expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);

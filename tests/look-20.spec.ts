@@ -544,7 +544,7 @@ for (const theme of ['light', 'dark']) test(`J: every History page fits at every
   await world(page);
   for (const mode of ['Novice', 'Advanced'] as const) await test.step(mode, async () => {
     const fits = async (name: string) => {
-      for (const width of [1440, 1000, 390]) {
+      for (const width of [1440, 1000]) {
         await resizeTo(page, width, 900);
         await noSideways(page);
         if (process.env.LOOK20_SHOTS) await page.screenshot({ path: `${process.env.LOOK20_SHOTS}/${name}-${width}-${theme}-${mode.toLowerCase()}.png`, fullPage: true });

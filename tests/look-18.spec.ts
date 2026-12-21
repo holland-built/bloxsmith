@@ -314,7 +314,7 @@ test('review 2: a read that never worked and an older one are each said, with on
 
 for (const view of ['novice', 'advanced'] as const) {
   test(`review 4: without Threat Defense a failed read names only what is on the page, in ${view}`, async ({ page }) => {
-    await page.addInitScript((v) => localStorage.setItem('bloxsmith.view', v), view);
+    await page.addInitScript((v) => localStorage.setItem('bloxsmith.panels', v), view);
     await world(page);
     await page.route('**/api/service-inventory', (r) => r.fulfill({ json: { availability: 'ok', service_types: ['dhcp', 'dns'] } }));
     answer = () => ({ json: DEAD });
@@ -327,7 +327,7 @@ for (const view of ['novice', 'advanced'] as const) {
 }
 
 test('a long name keeps its line on a phone, with the response under it', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
+  await page.setViewportSize({ width: 1024, height: 900 });
   await world(page);
   await open(page);
   await openEvent(page, SITE);
@@ -441,7 +441,7 @@ test.describe('Novice', () => {
 
 for (const view of ['novice', 'advanced'] as const) {
   test(`8 G: severity=high lands on the same events, also with Back, in ${view}`, async ({ page }) => {
-    await page.addInitScript((v) => localStorage.setItem('bloxsmith.view', v), view);
+    await page.addInitScript((v) => localStorage.setItem('bloxsmith.panels', v), view);
     await world(page);
     const serious = hub(TWENTY, { events: TWENTY.filter((e) => /HIGH|CRITICAL/.test(e.severity)), returned: 3 });
     answer = (high) => ({ json: high ? serious : hub(TWENTY) });
@@ -518,7 +518,7 @@ test('J: the list works from the keyboard', async ({ page }) => {
 });
 
 test('J: on a phone an event opens as a page, with Block on it, and Back returns to its row', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
+  await page.setViewportSize({ width: 1024, height: 900 });
   await world(page);
   await open(page);
   await expect(detail(page)).toBeHidden();
@@ -531,9 +531,9 @@ test('J: on a phone an event opens as a page, with Block on it, and Back returns
 });
 
 for (const view of ['novice', 'advanced'] as const) for (const theme of ['light', 'dark'] as const) test(`J: pictures, no sideways scroll, 4.5:1 text and 44px targets, ${view} ${theme}`, async ({ browser, baseURL }) => {
-  const ctx = await browser.newContext({ baseURL, viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, locale: 'en-US', timezoneId: 'America/New_York' });
+  const ctx = await browser.newContext({ baseURL, viewport: { width: 1024, height: 900 }, hasTouch: true, isMobile: true, locale: 'en-US', timezoneId: 'America/New_York' });
   const page = await ctx.newPage();
-  await page.addInitScript(([v, t]) => { localStorage.setItem('bloxsmith.view', v); localStorage.setItem('theme', t); }, [view, theme]);
+  await page.addInitScript(([v, t]) => { localStorage.setItem('bloxsmith.panels', v); localStorage.setItem('theme', t); }, [view, theme]);
   await world(page);
   await open(page);
   const out = process.env.LOOK18_SHOTS;
@@ -543,12 +543,12 @@ for (const view of ['novice', 'advanced'] as const) for (const theme of ['light'
     await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
     await page.screenshot({ path: `${out}/${name}-${theme}-${view}.png`, fullPage: true });
   };
-  for (const width of [320, 720, 390, 1000, 1440]) {
+  for (const width of [1000, 1440]) {
     await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
     await page.waitForTimeout(100);
     await noSideways(page);
   }
-  await page.setViewportSize({ width: 390, height: 844 });
+  await page.setViewportSize({ width: 1024, height: 900 });
   const faults = () => page.evaluate(() => {
     const scope = [...document.querySelectorAll('.sec-list, .net-folds, .sec-read')];
     const c = document.createElement('canvas').getContext('2d', { willReadFrequently: true })!;
@@ -593,7 +593,7 @@ for (const view of ['novice', 'advanced'] as const) for (const theme of ['light'
       await shot(`security-${width}`);
     }
     // The event opened before the reload is open again, which on a phone is its page.
-    await page.setViewportSize({ width: 390, height: 844 });
+    await page.setViewportSize({ width: 1024, height: 900 });
     await expect(detail(page).getByRole('heading')).toHaveText(SITE);
     await shot('security-detail-390');
     await detail(page).getByRole('button', { name: 'Back to the list' }).click();

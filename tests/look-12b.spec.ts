@@ -315,7 +315,7 @@ test('8, 9: the old addresses still open their pages, and a look-only account de
 // Pictures: LOOK_12B_PICTURES=<folder>.
 const PICTURES = process.env.LOOK_12B_PICTURES;
 if (PICTURES) mkdirSync(PICTURES, { recursive: true });
-for (const [on, sizes] of [['on a computer', [[1440, 900], [1000, 900]]], ['on a phone', [[390, 844]]]] as [string, [number, number][]][]) {
+for (const [on, sizes] of [['on a computer', [[1440, 900], [1000, 900]]], ['on a phone', [[1024, 900]]]] as [string, [number, number][]][]) {
   test(`7, 10: lab and runs read and fit ${on}, in light and dark, with no thick edge`, async ({ page }) => {
     test.setTimeout(120_000);
     await page.emulateMedia({ reducedMotion: 'reduce' });

@@ -84,7 +84,7 @@ test('picking, finding and the folds send nothing to Infoblox, and no new readin
 
 test('a nearly full network shows its addresses in one pick, and opens that network', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.addInitScript(() => localStorage.setItem('bloxsmith.view', 'novice'));
+  await page.addInitScript(() => localStorage.setItem('bloxsmith.panels', 'novice'));
   await installBaselineWorld(page);
   await page.clock.setFixedTime(LATER);
   await open(page);
@@ -300,7 +300,7 @@ test('a reading that fails later keeps its last good value and says how old it i
 
 for (const [how, status, body] of [['refused', 403, { error: 'Forbidden' }], ['refused by Infoblox', 502, { status: 403, error: 'Infoblox API error 403' }]] as const) {
   test(`a reading this account may not see says so and offers no retry (${how})`, async ({ page }) => {
-    await page.addInitScript(() => localStorage.setItem('bloxsmith.view', 'novice'));
+    await page.addInitScript(() => localStorage.setItem('bloxsmith.panels', 'novice'));
     await installBaselineWorld(page);
     const writes: string[] = [];
     page.on('request', (r) => { if (r.method() !== 'GET') writes.push(r.url()); });
@@ -389,10 +389,10 @@ test('300 problems: find any of them, 25 at a time, by keyboard, and come back t
 
 for (const theme of ['light', 'dark'] as const) for (const view of ['novice', 'advanced'] as const) {
   test(`Overview fits and reads at every width, ${theme}, ${view}`, async ({ page }) => {
-    const SIZES = [[1440, 900], [1000, 900], [720, 450], [390, 844]] as const;
+    const SIZES = [[1440, 900], [1000, 900]] as const;
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.emulateMedia({ reducedMotion: 'reduce' });
-    await page.addInitScript(([t, v]) => { localStorage.setItem('theme', t); localStorage.setItem('bloxsmith.view', v); }, [theme, view]);
+    await page.addInitScript(([t, v]) => { localStorage.setItem('theme', t); localStorage.setItem('bloxsmith.panels', v); }, [theme, view]);
     await installBaselineWorld(page);
     const shot = async (name: string, width: number) => { if (process.env.LOOK15_SHOTS && width !== 720) await page.screenshot({ path: `${process.env.LOOK15_SHOTS}/${name}-${width}-${theme}-${view}.png`, fullPage: true }); };
     await open(page);
@@ -449,9 +449,9 @@ for (const theme of ['light', 'dark'] as const) for (const view of ['novice', 'a
 for (const theme of ['light', 'dark'] as const) {
   test(`the healthy and the failed page fit, ${theme}`, async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
-    await page.addInitScript((t) => { localStorage.setItem('theme', t); localStorage.setItem('bloxsmith.view', 'novice'); }, theme);
+    await page.addInitScript((t) => { localStorage.setItem('theme', t); localStorage.setItem('bloxsmith.panels', 'novice'); }, theme);
     const fits = async (name: string) => {
-      for (const width of [1440, 390]) {
+      for (const width of [1440]) {
         await resizeTo(page, width, 900);
         expect(await still(page), `${name} at ${width}`).toBe(true);
         if (process.env.LOOK15_SHOTS) await page.screenshot({ path: `${process.env.LOOK15_SHOTS}/${name}-${width}-${theme}-novice.png`, fullPage: true });

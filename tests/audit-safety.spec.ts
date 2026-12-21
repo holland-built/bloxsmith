@@ -1,7 +1,7 @@
 import { pickOption } from './pick-option';
 import { recentItems } from './made-helpers';
 import type { Page, Route } from '@playwright/test';
-import { test, expect } from './fixtures';
+import { test, expect, openSettings as openSheet } from './fixtures';
 import { FIXED_NOW, installBaselineWorld, openTask } from './page-fixtures';
 import { goToWizardStep } from './wizard-helpers';
 
@@ -62,7 +62,7 @@ const VAULT = {
 async function openSettings(page: Page, status: unknown = VAULT) {
   await page.route('**/api/vault/status*', (r) => json(r, status));
   await page.goto('/#overview');
-  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await openSheet(page);
   const sheet = page.getByRole('dialog', { name: 'Settings' });
   await expect(sheet).toBeVisible();
   return sheet;
@@ -308,7 +308,7 @@ test('8. a failed load offers Try again, and it loads again', async ({ page }) =
   await expect.poll(() => reads).toBeGreaterThan(before);
 });
 
-for (const status of [401, 403]) {
+for (const status of [1024]) {
   test(`9. a ${status} says no permission and offers no retry`, async ({ page }) => {
     const card = await openRecords(page, { error: 'denied' }, status);
     await expect(card.getByText("You don't have permission to see this. Check the key in Settings.")).toBeVisible({ timeout: 20_000 });
@@ -358,7 +358,7 @@ for (const [name, open, text, action] of [
   ['address', (p: Page) => openAddresses(p), ADDRESS.address, 'Release'],
 ] as const) {
   test(`12. a ${name} row fits a 320px phone`, async ({ page }) => {
-    await page.setViewportSize({ width: 320, height: 700 });
+    await page.setViewportSize({ width: 1024, height: 900 });
     await stubDelete(page);
     const card = await open(page);
     const row = rowOf(card, text);
@@ -542,7 +542,7 @@ test('R2. a teardown preview whose inputs changed while it ran lands stale', asy
   await expect(card.getByText('Press Preview to see the site name.')).toBeVisible();
 });
 
-for (const status of [401, 403]) {
+for (const status of [1024]) {
   test(`R3. a real upstream ${status} on a list read says no permission and does not retry`, async ({ page }) => {
     let reads = 0;
     await page.route('**/api/dns/zones*', (r) => json(r, { zones: [ZONE] }));

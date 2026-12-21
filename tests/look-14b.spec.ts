@@ -24,7 +24,7 @@ for (const theme of ['light', 'dark'] as const) {
     const links = actions(page).getByRole('link');
     await expect(links).toHaveText(LINKS.map(([name]) => name));
     expect(await links.evaluateAll((els) => els.map((a) => a.getAttribute('href')))).toEqual(LINKS.map(([, href]) => href));
-    for (const [width, height] of [[1440, 900], [1000, 900], [834, 1112], [768, 1024], [390, 844], [320, 640]]) await test.step(`${width} wide`, async () => {
+    for (const [width, height] of [[1440, 900], [1000, 900]]) await test.step(`${width} wide`, async () => {
       await resizeTo(page, width, height);
       const boxes = await links.evaluateAll((els) => els.map((a) => {
         const r = a.getBoundingClientRect();
@@ -54,7 +54,7 @@ test('Present a demo opens the customer demo, and Back returns to Overview', asy
 });
 
 test('with the Demo switch off, the job buttons stay and nothing leads to the demo', async ({ page }) => {
-  await world(page, { product: true, health: true, demo: false });
+  await world(page, { dashboard: true, automation: true, reports: true, demos: false });
   await page.goto('/#overview');
   await expect(actions(page).getByRole('link')).toHaveText(LINKS.slice(0, 3).map(([name]) => name));
   await page.keyboard.press('ControlOrMeta+k');

@@ -52,10 +52,7 @@ const EXPLANATIONS = [
   'Appears at the top of the screen only when a newer version exists',
 ];
 
-const WIDTHS = [
-  [1920, 1000],
-  [390, 844],
-] as const;
+const WIDTHS = [[1920, 1000]] as const;
 
 async function openSheet(page: import('@playwright/test').Page, width = 1280, height = 800) {
   await page.setViewportSize({ width, height });

@@ -136,7 +136,7 @@ test('R2-C9: a failed Security panel shows no dash where its count would be', as
 });
 
 test('Changes list on a phone: each row is a stacked block with every column on screen', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 900 });
+  await page.setViewportSize({ width: 1024, height: 900 });
   await page.goto('/#changes');
   const feed = page.getByRole('table', { name: /Changed objects/ });
   const row = feed.getByRole('row').filter({ hasText: 'actor-gamma' }).first();

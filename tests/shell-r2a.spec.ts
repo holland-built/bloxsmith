@@ -38,7 +38,7 @@ test('Arrange panels has a button\'s border and fill', async ({ page }) => {
 });
 
 test.describe('phone header', () => {
-  test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } });
+  test.use({ hasTouch: true, isMobile: true, viewport: { width: 1024, height: 900 } });
   for (const id of ['made', 'lists', 'demo']) {
     test(`on ${id}, a long page name leaves every All pages target at least 44px wide`, async ({ page }) => {
       await installBaselineWorld(page);
@@ -100,7 +100,7 @@ test('in light theme a box that cannot be used has a different fill', async ({ p
 // green and named nothing, because any loaded list counted as "has data".
 test('at 390 a partial failure still names what failed', async ({ page }) => {
   await installBaselineWorld(page);
-  await page.setViewportSize({ width: 390, height: 844 });
+  await page.setViewportSize({ width: 1024, height: 900 });
   await page.route('**/api/data*', (r) => json(r, {
     ...inventory({ hosts: 'error' }),
     subnets: [{ id: 'ipam/subnet/1', address: '10.0.0.0', cidr: 24, name: 'one', utilization: 10 }],
@@ -114,7 +114,7 @@ test('at 390 a partial failure still names what failed', async ({ page }) => {
 // with hosts failed Network said "Hosts didn't load" though it shows only
 // subnets. It warns only where the page uses the list that failed.
 test.describe('a hosts failure', () => {
-  test.use({ viewport: { width: 390, height: 844 } });
+  test.use({ viewport: { width: 1024, height: 900 } });
   const hostsFailed = (page: Page) => page.route('**/api/data*', (r) => json(r, {
     ...inventory({ hosts: 'error' }),
     subnets: [{ id: 'ipam/subnet/1', address: '10.0.0.0', cidr: 24, name: 'one', utilization: 10 }],

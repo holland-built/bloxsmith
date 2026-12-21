@@ -10,7 +10,7 @@ import { installFixtures } from './page-fixtures';
 // nothing off to the right: no swipe and no fade.
 test('on a phone a wide table stacks its rows, so it neither swipes nor fades', async ({ page }) => {
   await installFixtures(page, 'network');
-  await page.setViewportSize({ width: 390, height: 844 });
+  await page.setViewportSize({ width: 1024, height: 900 });
   await page.goto('/#network');
   const scroller = page.locator('[data-panel-id="network-dhcp-leases"] table').first().locator('xpath=..');
   await expect(scroller).toBeVisible();
@@ -36,7 +36,7 @@ test('on a wide screen a table that fits has no fade', async ({ page }) => {
 // page is named in words and is the only menu entry marked current.
 for (const [id, name] of [['value', 'Monthly results'], ['provision', 'Create a network'], ['lists', 'Block or allow websites'], ['made', 'Undo a job']] as const) {
   test(`on a phone All pages names the current page on ${name}`, async ({ page }) => {
-    await page.setViewportSize({ width: 390, height: 844 });
+    await page.setViewportSize({ width: 1024, height: 900 });
     await page.goto(`/#${id}`);
     await page.getByRole('button', { name: 'All pages', exact: true }).click();
     const bar = page.getByRole('menu', { name: 'All pages' });
@@ -59,7 +59,7 @@ for (const [id, name] of [['value', 'Monthly results'], ['provision', 'Create a 
 }
 
 test('on a phone a page is marked once in All pages', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
+  await page.setViewportSize({ width: 1024, height: 900 });
   await page.goto('/#daily');
   await page.getByRole('button', { name: 'All pages', exact: true }).click();
   const bar = page.getByRole('menu', { name: 'All pages' });
@@ -91,7 +91,7 @@ test('the side menu items stay in place when the current item turns bold', async
 
 // B7. A strip with one tile fell back to the six-column default, so the tile
 // filled a sixth of the row and the rest was an empty grey slab.
-for (const width of [390, 1440]) {
+for (const width of [1440]) {
   test(`a strip with one tile fills its row at ${width}`, async ({ page }) => {
     await installFixtures(page, 'assets');
     await page.setViewportSize({ width, height: 900 });
@@ -106,7 +106,7 @@ for (const width of [390, 1440]) {
 // Search result is outside the page menu. Opening and dismissing that menu
 // must preserve both the current query and the page that names it.
 test('on a phone All pages keeps the current search intact', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
+  await page.setViewportSize({ width: 1024, height: 900 });
   await page.goto('/#dossier?q=app-dc1-prod.acme.corp');
   await expect(page.getByRole('heading', { level: 1, name: 'Search result — everything about app-dc1-prod.acme.corp' })).toBeAttached();
   await expect(page.getByRole('textbox', { name: 'Search everything', exact: true })).toHaveValue('app-dc1-prod.acme.corp');
@@ -117,7 +117,7 @@ test('on a phone All pages keeps the current search intact', async ({ page }) =>
 });
 
 test('the Search result heading and search box follow a new search', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
+  await page.setViewportSize({ width: 1024, height: 900 });
   await page.goto('/#dossier?q=alpha.example');
   const search = page.getByRole('textbox', { name: 'Search everything', exact: true });
   await expect(search).toHaveValue('alpha.example');
@@ -132,7 +132,7 @@ test('the Search result heading and search box follow a new search', async ({ pa
 // that button, laid over the row, must cover the whole stacked block.
 test('on a phone the button that opens a row covers the whole stacked row', async ({ page }) => {
   await installFixtures(page, 'daily');
-  await page.setViewportSize({ width: 390, height: 844 });
+  await page.setViewportSize({ width: 1024, height: 900 });
   await page.goto('/#daily');
   const row = page.locator('[data-panel-id="daily-top-capacity-risks"] tbody tr').first();
   const open = row.locator('[data-row-open]');

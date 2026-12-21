@@ -54,7 +54,7 @@ test('C8 C15 C16 C21: Audit says what happened in plain words', async ({ page })
 });
 
 test('C21: Audit "Last entry" shows the whole event on a phone', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 900 });
+  await page.setViewportSize({ width: 1024, height: 900 });
   await page.goto('/#audit');
   const strip = page.locator('section[aria-label="Can you trust this log"]');
   const ev = strip.getByText("Couldn't delete a DNS record", { exact: true });
@@ -86,7 +86,7 @@ test('C8 C13 C14 C15 C20: Changes says its rows, limits and actions in plain wor
 });
 
 test('C15: on a phone every Changes tile puts "Needs action" in the same place', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 900 });
+  await page.setViewportSize({ width: 1024, height: 900 });
   await page.goto('/#changes');
   const places = [];
   for (const key of ['deletions', 'failures']) {

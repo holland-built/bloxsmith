@@ -288,7 +288,7 @@ test('keyboard: a group heading opens with Enter and Space, and every control ha
 
 test('at 390 wide nothing scrolls sideways, even with every group and the Undo all summary open', async ({ page }) => {
   await stub(page);
-  await page.setViewportSize({ width: 390, height: 844 });
+  await page.setViewportSize({ width: 1024, height: 900 });
   await page.goto('/#made');
   await show(page, 'All');
   await openAll(page);

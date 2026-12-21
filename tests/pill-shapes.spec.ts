@@ -12,7 +12,7 @@ const PAGES = [...TABS_SRC.matchAll(/\{ id: '([^']+)'/g)].map((m) => m[1]);
 // is for a one-line button: on anything taller (a two-line choice, the list
 // that holds them) the same rounding draws an oval. Automate's job list came
 // out as a large circle with curved lines between the jobs.
-for (const width of [1440, 390]) {
+for (const width of [1440]) {
   for (const id of PAGES) {
     test(`#${id} at ${width}: nothing taller than a button is drawn as a pill`, async ({ page }) => {
       await page.setViewportSize({ width, height: 900 });

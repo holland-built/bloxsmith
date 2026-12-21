@@ -1,4 +1,4 @@
-import { test, expect } from './fixtures';
+import { test, expect, openSettings } from './fixtures';
 import { installBaselineWorld, openMode } from './page-fixtures';
 
 // A read-only tenant refuses every Apply before it starts, and EventSource
@@ -129,7 +129,7 @@ test('typing the token in Settings turns the viewer badge into admin without a r
   await page.goto('/#provision');
   await expect(page.getByText('Viewer', { exact: true })).toBeVisible();
 
-  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await openSettings(page);
   await page.getByRole('dialog', { name: 'Settings' }).getByRole('button', { name: 'Security', exact: true }).click();
   await page.getByLabel('Dashboard token').fill('s3cret');
   await page.keyboard.press('Escape');

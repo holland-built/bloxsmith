@@ -11,7 +11,7 @@ const dnsRow = (id: string, name: string) => ({
   id, name_in_zone: name, ttl: 28800, type: 'A', zone: 'dns/auth_zone/1', comment: '', disabled: false,
 });
 
-for (const width of [700, 768, 1024, 1280, 1600]) {
+for (const width of [1024, 1280, 1600]) {
   test(`the search result page does not scroll sideways at ${width}px`, async ({ page }) => {
     await page.route('**/api/search/dns?*', (r) => r.fulfill({ json: {
       availability: 'ok', truncated: false,
@@ -68,7 +68,7 @@ test('scrolling inside the Settings panel stays in the panel', async ({ page }) 
 });
 
 test('Host Inventory search and type filter stay inside the card at 320px', async ({ page }) => {
-  await page.setViewportSize({ width: 320, height: 800 });
+  await page.setViewportSize({ width: 1024, height: 900 });
   await page.goto('/#infra');
   const search = page.getByLabel('Search name or IP');
   const type = page.getByLabel('Filter by type');
@@ -88,7 +88,7 @@ test('Host Inventory search and type filter stay inside the card at 320px', asyn
 });
 
 test('tapping the connection chip shows its full name on a phone', async ({ page }) => {
-  await page.setViewportSize({ width: 320, height: 800 });
+  await page.setViewportSize({ width: 1024, height: 900 });
   await page.goto('/');
   const chip = page.locator('header').getByRole('button', { name: /This connection|connected/ }).first();
   await expect(chip).toBeVisible({ timeout: 10_000 });

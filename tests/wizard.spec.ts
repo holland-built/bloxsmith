@@ -329,7 +329,7 @@ test('Back clears Preview and changing an answer requires a fresh Preview', asyn
   expect(draft).not.toContain('10.30.1.16');
 });
 
-for (const theme of ['light', 'dark']) for (const width of [1440, 390]) {
+for (const theme of ['light', 'dark']) for (const width of [1440]) {
   test(`Allow changes keeps its choice card in ${theme} at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await page.addInitScript(t => localStorage.setItem('theme', t), theme);
@@ -661,7 +661,7 @@ test('a later runs reply for a different account name does not replace the open 
 
 for (const id of jobs.map(([id]) => id)) {
   test(`${id} fits 390px through Where, Details and Preview`, async ({ page }) => {
-    await page.setViewportSize({ width: 390, height: 844 });
+    await page.setViewportSize({ width: 1024, height: 900 });
     await page.route('**/api/desk/run', (r) => r.fulfill({ json: result({ dry: true }) }));
     await page.route('**/api/selfservice/allocate', (r) => r.fulfill({ json: result({ dry: true }) }));
     await page.route('**/api/dns/records', (r) => r.fulfill({ json: result({ dry: true }) }));

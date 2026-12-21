@@ -32,7 +32,7 @@ async function expectInView(page: Page, list: ReturnType<Page['locator']>) {
   expect(over).toBeLessThanOrEqual(0);
 }
 
-for (const width of [1440, 390]) {
+for (const width of [1440]) {
   test.describe(`at ${width}px`, () => {
     test.use({ viewport: { width, height: 800 } });
 
@@ -156,7 +156,7 @@ test.describe('the page never claims none are down without knowing', () => {
   });
 });
 
-for (const width of [1440, 390]) {
+for (const width of [1440]) {
   test.describe(`hosts landing with Host Inventory hidden, at ${width}px`, () => {
     test.use({ viewport: { width, height: 800 } });
 

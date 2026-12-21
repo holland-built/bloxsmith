@@ -163,7 +163,7 @@ test('R2-E5: with policies failed, Site lists says to wait for them, not to pick
 
 // R2-E7: no keyboard tip on a phone.
 test('R2-E7: AI hides "Shift+Enter" on a phone', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
+  await page.setViewportSize({ width: 1024, height: 900 });
   await page.goto('/#ai');
   await expect(page.getByRole('textbox').first()).toBeVisible();
   await expect(page.getByText('Enter to send, Shift+Enter for a new line.')).toBeHidden();

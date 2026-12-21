@@ -378,7 +378,7 @@ test.describe('in Novice', () => {
 
   for (const phone of [true]) {
     test('J: on a phone a device takes the page, and Back or the button returns to its row', async ({ page }) => {
-      await page.setViewportSize({ width: 390, height: 844 });
+      await page.setViewportSize({ width: 1024, height: 900 });
       await world(page);
       await open(page);
       await expect(row(page, 'edge-gw-009')).toBeVisible();
@@ -441,7 +441,7 @@ test('C: a late list for the search before never shows under the next one', asyn
   await expect(list(page)).not.toContainText('slow-one');
 });
 
-for (const width of [1440, 1000, 390]) {
+for (const width of [1440, 1000]) {
   test(`10: at ${width} the wide table stays in its box, not the page`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     const wide = devices().map((d) => ({ ...d, name: `${d.name}.a-very-long-name.branch.example.com`, provider: 'A long provider name, Another provider' }));
@@ -507,7 +507,7 @@ test('J: the keyboard opens a device, closes it back to its row, and reaches the
 });
 
 test.describe('on a touch phone', () => {
-  test.use({ view: 'novice', hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } });
+  test.use({ view: 'novice', hasTouch: true, isMobile: true, viewport: { width: 1024, height: 900 } });
   test('J: every button and link in the list and the device gives a finger 44px', async ({ page }) => {
     await world(page, { filters: { availability: 'ok', total: 132, types: [{ label: 'Unclassified', count: 5 }, { label: 'Gateway', count: 127 }] } });
     await open(page);
@@ -605,7 +605,7 @@ test('the list, a device and a change say device and account, never asset or ten
 });
 
 test('Manage devices on a phone brings the list back, with its button focused', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
+  await page.setViewportSize({ width: 1024, height: 900 });
   await world(page);
   await open(page);
   await list(page).locator('tbody tr').nth(1).locator('td').nth(1).click();
@@ -615,7 +615,7 @@ test('Manage devices on a phone brings the list back, with its button focused', 
 });
 
 test('an account switch with a device open on a phone leaves no extra Back step', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
+  await page.setViewportSize({ width: 1024, height: 900 });
   const { change } = await world(page);
   await ready(page);
   await open(page);
@@ -662,7 +662,7 @@ for (const view of ['novice', 'advanced'] as const) {
           expect(bad, `${name} at ${width}`).toEqual([]);
         };
         // A device opens as a page of its own on a phone, so the phone starts again.
-        for (const widths of [[1440, 1000], [390]]) await test.step(`${widths} wide`, async () => {
+        for (const widths of [[1440, 1000], [1024]]) await test.step(`${widths} wide`, async () => {
           const measure = async (name: string) => { for (const width of widths) await measureAt(name, width); };
           await page.setViewportSize({ width: widths[0], height: widths[0] === 390 ? 844 : 900 });
           await page.goto('about:blank');

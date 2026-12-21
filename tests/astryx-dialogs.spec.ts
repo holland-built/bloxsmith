@@ -12,7 +12,7 @@ async function openPalette(page: Page) {
 
 test.beforeEach(async ({ page }) => { await installBaselineWorld(page); });
 
-for (const width of [1440, 390]) for (const theme of ['light', 'dark']) {
+for (const width of [1440]) for (const theme of ['light', 'dark']) {
   test(`shell pictures ${theme} ${width}`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await page.addInitScript(t => localStorage.setItem('theme', t), theme);

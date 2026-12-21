@@ -1,4 +1,4 @@
-import { test, expect } from './fixtures';
+import { test, expect, openSettings } from './fixtures';
 import { HEALTH_REPORT, installBaselineWorld } from './page-fixtures';
 import type { Locator, Page, Route } from '@playwright/test';
 import { stubBlockCheck } from './block-helpers';
@@ -228,7 +228,7 @@ test('a switch that is on shows against the page, and its knob against the track
   await installBaselineWorld(page);
   await open(page, 'overview');
   await page.evaluate(MEASURE);
-  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await openSettings(page);
   const sheet = page.getByRole('dialog', { name: 'Settings' });
   await sheet.getByRole('button', { name: 'Pages', exact: true }).click();
   await expect(sheet.getByRole('switch', { name: 'Demo', exact: true })).toBeChecked();

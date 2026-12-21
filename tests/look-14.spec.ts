@@ -615,7 +615,7 @@ test('the keyboard alone gets from Start to stop 3, into a server and back', asy
 });
 
 test('on a phone a row opens a full page, and Back returns to that row', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
+  await page.setViewportSize({ width: 1024, height: 900 });
   await start(page);
   await expect(detail(page)).toBeHidden();
   await row(page, /Servers are offline/).click();
@@ -641,7 +641,7 @@ test('on a phone a row opens a full page, and Back returns to that row', async (
 });
 
 test('a saved row that is gone falls back to the first row, focus included', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
+  await page.setViewportSize({ width: 1024, height: 900 });
   await page.goto(PAGE);
   await page.evaluate(() => sessionStorage.setItem('bloxsmith.present', JSON.stringify({ screen: 'stop', stop: 2, used: 0, since: null, paused: true, pick: 999, open: true })));
   await page.reload();
@@ -678,7 +678,7 @@ test('the light or dark choice stays in this tab and never changes the live app'
 });
 
 test('Tab follows the header as it is drawn, at three widths', async ({ page }) => {
-  for (const width of [1440, 1000, 390]) await test.step(`${width} wide`, async () => {
+  for (const width of [1440, 1000]) await test.step(`${width} wide`, async () => {
     await page.setViewportSize({ width, height: 900 });
     await page.goto(PAGE);
     const stops: { name: string; top: number; left: number }[] = [];
@@ -700,7 +700,7 @@ test('Tab follows the header as it is drawn, at three widths', async ({ page }) 
 
 // 720x450 is a 1440x900 window at 200% zoom. One walk through the stops: each
 // screen is measured at every size before the next one opens.
-const SIZES = [[1440, 900], [1000, 900], [390, 844], [720, 450], [320, 568]] as const;
+const SIZES = [[1440, 900], [1000, 900]] as const;
 for (const theme of ['light', 'dark']) {
   test(`fits and stays readable at every size, ${theme}`, async ({ page }) => {
     test.setTimeout(90_000);

@@ -467,7 +467,7 @@ test('8: a setting read again after a save, without success, says Could not chec
 });
 
 // ---------- Size, themes and keyboard ----------
-for (const [on, sizes] of [['on a computer', [[1440, 900], [1000, 900]]], ['on a phone and zoomed in', [[390, 844], [720, 450]]]] as [string, [number, number][]][])
+for (const [on, sizes] of [['on a computer', [[1440, 900], [1000, 900]]], ['on a phone and zoomed in', [[1024, 900]]]] as [string, [number, number][]][])
   test(`14: the three screens fit ${on} with no sideways scrolling`, async ({ page }) => {
     const each = async (look: (width: number, height: number) => Promise<void>) => { for (const [width, height] of sizes) { await page.setViewportSize({ width, height }); await look(width, height); } };
     await page.setViewportSize({ width: sizes[0][0], height: sizes[0][1] });

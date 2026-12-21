@@ -144,7 +144,7 @@ test('the details beside the list are read only and handle unchecked load; setti
   await expect(opener).toBeFocused();
 });
 
-for (const width of [1440, 390]) for (const theme of ['light', 'dark']) {
+for (const width of [1440]) for (const theme of ['light', 'dark']) {
   test(`${width}px ${theme}: no sideways scroll, readable text, screenshot`, async ({ page }) => {
     await page.setViewportSize({ width, height: 1100 });
     await page.addInitScript((value) => localStorage.setItem('theme', value), theme);

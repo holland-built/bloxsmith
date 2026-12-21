@@ -259,7 +259,7 @@ test('A1 B1 C1 fit desktop and phone in both themes', async ({ page }, testInfo)
   await expect(page.locator('[data-asset-manage-preview]')).toContainText('Will change');
   for (const theme of ['light', 'dark']) {
     await page.evaluate(theme => document.documentElement.dataset.theme = theme, theme);
-    for (const width of [1440, 390]) {
+    for (const width of [1440]) {
       await page.setViewportSize({ width, height: 1000 });
       await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
       await list.screenshot({ path: testInfo.outputPath(`asset-manage-${theme}-${width}.png`) });

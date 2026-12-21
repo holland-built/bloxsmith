@@ -17,7 +17,7 @@ test.beforeEach(async ({ page }) => {
 const panel = (page: Page, id: string) => page.locator(`[data-panel-id="${id}"]`);
 
 test('R3-C1: on a phone the Changes list flows with the page, so the deleted record is reachable', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
+  await page.setViewportSize({ width: 1024, height: 900 });
   await page.goto('/#changes');
   const feed = page.getByRole('table', { name: /Changed objects/ });
   const deleted = feed.locator('[data-flag="deleted"]');
@@ -54,7 +54,7 @@ test('R3-C2: Security numbers agree, and the unreviewed figure says it counts th
 });
 
 test('R3-C3: on a phone each suggested action starts with its name, then its state and Resolve', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
+  await page.setViewportSize({ width: 1024, height: 900 });
   await page.goto('/#incidents');
   const queue = panel(page, 'incidents-soc-queue');
   const row = queue.getByRole('row').filter({ hasText: 'Baseline suspicious domain' });
@@ -97,7 +97,7 @@ test('C8: Audit Detail says what happened without internal ids or version tags',
 });
 
 test('R3-B1 R3-C4: the phone Sort by picker names the direction in words', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
+  await page.setViewportSize({ width: 1024, height: 900 });
   await page.goto('/#audit');
   const picker = panel(page, 'audit-log').getByRole('combobox', { name: 'Sort by' });
   await expect(picker).toBeVisible();
@@ -110,7 +110,7 @@ test('R3-B1 R3-C4: the phone Sort by picker names the direction in words', async
 });
 
 test('Codex review of r3y: picking "A to Z" on the phone Audit log sorts A to Z', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
+  await page.setViewportSize({ width: 1024, height: 900 });
   await page.goto('/#audit');
   const log = panel(page, 'audit-log');
   const picker = log.getByRole('combobox', { name: 'Sort by' });

@@ -232,7 +232,7 @@ test('it is off until the question before it is answered, and closes when that i
   await expect(card.getByRole('listbox', { name: 'Network' })).toHaveCount(0);
 });
 
-for (const width of [1440, 390]) {
+for (const width of [1440]) {
   test(`Reserve an IP at ${width}: the reason is on the right, and a narrow box's list is as wide as the form`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await world(page);
@@ -350,7 +350,7 @@ test('the open list follows its box when the window changes size, with no page e
 });
 
 test.describe('phone', () => {
-  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  test.use({ viewport: { width: 1024, height: 900 }, hasTouch: true, isMobile: true });
 
   test('a tap opens it, every row and the box are 44px tall, and nothing is wider than the screen', async ({ page }) => {
     const box = await automate(page);

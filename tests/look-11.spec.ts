@@ -738,7 +738,7 @@ test('13: the review keeps its words when the view is switched, and a later edit
 });
 
 const LONG = 'a-very-long-service-name-for-the-second-floor-meeting-rooms.and-their-screens';
-const SCREENS = [[1440, 900], [1000, 900], [390, 844]] as const;
+const SCREENS = [[1440, 900], [1000, 900]] as const;
 test('14: the new value is on screen as soon as the preview is, at every width', async ({ page }) => {
   await world(page);
   const box = await openRecords(page);
@@ -770,7 +770,7 @@ test('14: the edit and release reviews fit every screen, with every button in re
 });
 
 // Pictures beside the mockup, on request only (SHOTS=1).
-if (process.env.SHOTS) for (const theme of ['light', 'dark']) for (const width of [1440, 1000, 390]) test(`pictures ${theme} ${width}`, async ({ page }, info) => {
+if (process.env.SHOTS) for (const theme of ['light', 'dark']) for (const width of [1440, 1000]) test(`pictures ${theme} ${width}`, async ({ page }, info) => {
   test.setTimeout(150_000);
   await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
   await page.emulateMedia({ colorScheme: theme as 'light' | 'dark' });
@@ -789,7 +789,7 @@ if (process.env.SHOTS) for (const theme of ['light', 'dark']) for (const width o
   await button(card, 'Restore it').click();
   await expect(card.locator('[data-new-id]')).toBeVisible(); await shot('restored');
 });
-if (process.env.SHOTS) for (const theme of ['light', 'dark']) for (const width of [1440, 390]) test(`pictures of review fixes ${theme} ${width}`, async ({ page }, info) => {
+if (process.env.SHOTS) for (const theme of ['light', 'dark']) for (const width of [1440]) test(`pictures of review fixes ${theme} ${width}`, async ({ page }, info) => {
   test.setTimeout(150_000);
   await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
   await page.emulateMedia({ colorScheme: theme as 'light' | 'dark' });

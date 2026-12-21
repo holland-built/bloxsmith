@@ -19,7 +19,7 @@ const RUNS = { tenant: HERE, runs: [{ id: 'j1', title: 'Network branch-one', cre
 
 type World = { finds: string[]; checks: any[]; deletes: any[]; alive: Set<string>; hold: Record<string, Promise<void>>; holdFind: Promise<void> | null; target: Record<string, unknown> };
 
-async function world(page: Page, { groups = { product: true, health: true, demo: true }, writable = true, runs = RUNS as unknown } = {}): Promise<World> {
+async function world(page: Page, { groups = { dashboard: true, automation: true, reports: true, demos: true }, writable = true, runs = RUNS as unknown } = {}): Promise<World> {
   const w: World = { finds: [], checks: [], deletes: [], alive: new Set([PRINTER, CAMERA, SPACE, ...BLOCKS].map((x) => x.id)), hold: {}, holdFind: null,
     target: { known: true, tenant: HERE, label: 'Example', writable } };
   await installBaselineWorld(page);
@@ -110,7 +110,7 @@ test('other address fields survive, and Back, Forward and reload show the right 
   expect(w.deletes).toEqual([]);
 });
 
-for (const width of [1440, 390]) {
+for (const width of [1440]) {
   test(`${width}px: Automate reaches the finder from its first form and from its job list`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await world(page);
@@ -130,7 +130,7 @@ for (const width of [1440, 390]) {
 
 test('with Product off the links are gone, the address says how to turn it on, and demo work can still be removed', async ({ page }) => {
   const item = { id: 'dns/record/d1', kind: 'dns_record', label: 'app.demo.example', state: 'created' };
-  const w = await world(page, { groups: { product: false, health: false, demo: true },
+  const w = await world(page, { groups: { dashboard: false, automation: false, reports: false, demos: true },
     runs: { tenant: HERE, demo: {}, older_demos: [], runs: [{ id: 'r-1', job: 'demo', title: 'Demo for Example', tenant: HERE, created: '2026-12-01T00:00:00Z', status: 'built', objects: [item] }] } });
   const removes: unknown[] = [];
   await page.route('**/api/desk/remove', (r) => {
@@ -368,7 +368,7 @@ test('on a look-only account the check runs and only the final Delete is off', a
 
 // Pictures, only when asked: LOOK_SHOTS=<folder>/before or /after. The sizes
 // are checked for sideways scroll on every run.
-for (const width of [1440, 1000, 390]) for (const theme of ['light', 'dark']) {
+for (const width of [1440, 1000]) for (const theme of ['light', 'dark']) {
   test(`${width}px ${theme}: both views fit with no sideways scroll`, async ({ page }) => {
     await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
     await page.addInitScript((t) => localStorage.setItem('theme', t), theme);

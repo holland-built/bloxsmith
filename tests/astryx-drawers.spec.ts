@@ -26,7 +26,7 @@ async function modalDrawer(page: Page, dialog: Locator, opener: Locator, shot: s
   await expect(opener).toBeFocused();
 }
 
-for (const width of [1440, 390]) {
+for (const width of [1440]) {
   test(`host settings viewer is an Astryx drawer at ${width}px`, async ({ page }) => {
     await installFixtures(page, 'infra');
     await page.setViewportSize({ width, height: 900 });

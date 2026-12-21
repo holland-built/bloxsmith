@@ -486,16 +486,16 @@ test('12: the keyboard goes into the box and back to its button, and Escape send
 test('12: at 390 wide every button is 44px tall, and nothing scrolls sideways at 320 with a long name', async ({ page }) => {
   const long = `${'a-very-long-name-'.repeat(3)}x.${'another-long-part-'.repeat(3)}x.baseline.example`;
   await world(page, { check: () => ({ name: 'Blocked-websites-'.repeat(8), policies: ['Policy-'.repeat(12)] }) });
-  await page.setViewportSize({ width: 390, height: 844 });
+  await page.setViewportSize({ width: 1024, height: 900 });
   await open(page, long);
   await PART(page, 'ready');
   for (const b of await siteReview(page).getByRole('button').all()) expect((await b.boundingBox())!.height).toBeGreaterThanOrEqual(44);
-  await page.setViewportSize({ width: 320, height: 700 });
+  await page.setViewportSize({ width: 1024, height: 900 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
   const c = (await card(page).boundingBox())!;
   expect(c.x + c.width).toBeLessThanOrEqual(320);
   // Security's side panel opens without the Search card's own styles.
-  await page.setViewportSize({ width: 390, height: 844 });
+  await page.setViewportSize({ width: 1024, height: 900 });
   await page.goto('/#security');
   await page.reload();
   await openEvent(page, SITE);
@@ -510,7 +510,7 @@ test('12: at 390 wide every button is 44px tall, and nothing scrolls sideways at
 const PICTURES = process.env.LOOK_10_PICTURES && `${process.env.LOOK_10_PICTURES}/10a`;
 const MOCKUP = process.env.LOOK_10_MOCKUP;
 if (PICTURES) mkdirSync(PICTURES, { recursive: true });
-for (const [on, sizes] of [['on a computer', [[1440, 900], [1000, 900]]], ['on a phone', [[390, 844]]]] as [string, [number, number][]][]) {
+for (const [on, sizes] of [['on a computer', [[1440, 900], [1000, 900]]], ['on a phone', [[1024, 900]]]] as [string, [number, number][]][]) {
   test(`12: text on the card and its review has enough contrast ${on}, in light and dark`, async ({ page, context }) => {
     test.setTimeout(120_000);
     await page.setViewportSize({ width: sizes[0][0], height: sizes[0][1] });

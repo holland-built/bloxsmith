@@ -42,7 +42,7 @@ test('R2-A6: the briefing\'s middle section and its changes label fit what they 
 });
 
 test('R2-A7: on a phone each Overview key number has its own row', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 900 });
+  await page.setViewportSize({ width: 1024, height: 900 });
   await page.goto('/#overview');
   const tiles = page.getByRole('region', { name: 'Key numbers' }).locator('[data-key]');
   await expect(tiles.first()).toBeVisible();

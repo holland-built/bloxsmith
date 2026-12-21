@@ -8,7 +8,7 @@ const json = (body: unknown) => ({ status: 200, contentType: 'application/json',
 
 test('on a phone the Search button on the page bar opens the same search as Cmd+K', async ({ page }) => {
   // From md up the header's search box does this job and the button is hidden.
-  await page.setViewportSize({ width: 390, height: 844 });
+  await page.setViewportSize({ width: 1024, height: 900 });
   await page.goto('/#overview');
   await page.getByRole('button', { name: /^Search/ }).click();
   await expect(page.getByRole('dialog', { name: 'Command palette' })).toBeVisible();

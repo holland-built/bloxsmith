@@ -327,7 +327,7 @@ test('checks that the operator switched off are named as such, not as "up to dat
 });
 
 test('the section survives the narrow-width fold', async ({ page }) => {
-  await page.setViewportSize({ width: 375, height: 812 });
+  await page.setViewportSize({ width: 1024, height: 900 });
   await stubCheck(page, () => upToDate());
   const sheet = await openSettings(page);
 

@@ -140,7 +140,7 @@ test('removing the original requires a separate preview and confirmation', async
   expect(requests).toEqual([{ plan_id: 'plan-1', dry: true }, { plan_id: 'plan-1', dry: false }]);
 });
 
-for (const theme of ['light', 'dark']) for (const width of [1440, 390]) {
+for (const theme of ['light', 'dark']) for (const width of [1440]) {
   test(`check layout: ${theme} at ${width}`, async ({ page }, testInfo) => {
     await page.setViewportSize({ width, height: 900 });
     await page.addInitScript(value => localStorage.setItem('theme', value), theme);

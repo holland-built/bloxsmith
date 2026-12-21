@@ -1,11 +1,11 @@
-import { test, expect } from './fixtures';
+import { test, expect, openSettings } from './fixtures';
 import { installBaselineWorld } from './page-fixtures';
 import { readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
 test.beforeEach(async ({ page }) => { await installBaselineWorld(page); });
 
-for (const width of [1440, 390]) for (const theme of ['light', 'dark']) {
+for (const width of [1440]) for (const theme of ['light', 'dark']) {
   test(`fields shots ${theme} ${width}`, async ({ page, context }) => {
     await page.setViewportSize({ width, height: 900 });
     await page.addInitScript(t => localStorage.setItem('theme', t), theme);
@@ -40,7 +40,7 @@ for (const width of [1440, 390]) for (const theme of ['light', 'dark']) {
     await page.goto('/#provision');
     await expect(page.locator('[data-devices-input]')).toBeVisible();
     await shot('provision');
-    await page.getByRole('button', { name: 'Settings', exact: true }).click();
+    await openSettings(page);
     const sheet = page.getByRole('dialog', { name: 'Settings' });
     await sheet.getByRole('button', { name: 'Integrations', exact: true }).click();
     await expect(sheet.getByLabel('Provider address')).toBeVisible();

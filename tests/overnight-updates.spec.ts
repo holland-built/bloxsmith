@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { test, expect } from './fixtures';
+import { test, expect, openSettings } from './fixtures';
 
 // The Overnight updates part of Settings. The answers are stubbed because the
 // test server runs with update checks off, where this section only says it is
@@ -28,7 +28,7 @@ async function open(page: Page, answer: Record<string, unknown>) {
   });
   await page.goto('/#overview');
   await expect(page.locator('h1').first()).toBeVisible();
-  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await openSettings(page);
   const sheet = page.getByRole('dialog', { name: 'Settings' });
   await sheet.getByRole('button', { name: 'Updates' }).click();
   await expect(sheet.getByRole('heading', { name: 'Overnight updates' })).toBeVisible();

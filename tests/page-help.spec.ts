@@ -46,7 +46,7 @@ test('Refresh now pauses every refresh button, not only the one pressed', async 
   await page.goto('/#overview');
   await page.locator('.frame-read').getByRole('button', { name: 'Refresh now' }).click();
   await expect(page.locator('.frame-read').getByRole('button', { name: 'Refresh now' })).toBeDisabled();
-  await page.setViewportSize({ width: 390, height: 844 });
+  await page.setViewportSize({ width: 1024, height: 900 });
   await page.locator('.frame-menu-btn').click();
   await expect(page.locator('.frame-menu-foot').getByRole('button', { name: 'Refresh now' })).toBeDisabled();
 });

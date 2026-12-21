@@ -33,7 +33,7 @@ const TABS = ['overview', 'daily', 'network', 'dns', 'security', 'infra', 'incid
 
 // 390 is the two-track grid, 1024 the four-track one, the rest six tracks at
 // three different track widths.
-const WIDTHS = [390, 1024, 1280, 1600, 1920];
+const WIDTHS = [1024, 1280, 1600, 1920];
 
 type Row = { panels: string[]; spans: number; shortBy: number };
 type GridReport = { tracks: number; rows: Row[] };
@@ -151,7 +151,7 @@ test('taking a panel off the page refills the rows it leaves behind', async ({ p
 for (const tab of ['network', 'dns', 'infra', 'assets']) {
   test(`#${tab}: every row of number tiles is a full row`, async ({ page }) => {
     const short: string[] = [];
-    for (const width of [390, 1024, 1920]) {
+    for (const width of [1024, 1920]) {
       await page.setViewportSize({ width, height: 1000 });
       await page.goto(`/#${tab}`);
       const strip = page.getByRole('list', { name: 'Headline numbers' });

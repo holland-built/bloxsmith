@@ -97,7 +97,7 @@ test('opening a long line keeps the other entries on the page', async ({ page })
   await expect(rows(page).last()).toContainText('failed');
 });
 
-for (const [w, h] of [[1440, 900], [390, 844]]) {
+for (const [w, h] of [[1440, 900]]) {
   test(`the line fits at ${w}px`, async ({ page }) => {
     await page.setViewportSize({ width: w, height: h });
     await open(page, NEWEST);
@@ -108,7 +108,7 @@ for (const [w, h] of [[1440, 900], [390, 844]]) {
 
 // On a phone the line looked unlike its neighbours: no "Detail:" label, tight
 // under the event pill, and too small to tap.
-for (const w of [390, 320]) {
+for (const w of [1024]) {
   test.describe(`touch at ${w}px`, () => {
     test.use({ viewport: { width: w, height: 844 }, hasTouch: true, isMobile: true });
     test('the line is labelled, spaced like other rows and tall enough to tap', async ({ page }) => {

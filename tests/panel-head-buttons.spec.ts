@@ -95,10 +95,10 @@ test('#network: the buttons stay on the title line when the panel is widened lat
 // On a touch phone the buttons are 44px, taller than a one-line title, and the
 // row under the title may use the width beside them. It must start below them.
 test('#assets on a touch phone: the search row never sits under the buttons', async ({ browser }) => {
-  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  const ctx = await browser.newContext({ viewport: { width: 1024, height: 900 }, hasTouch: true, isMobile: true });
   const page = await ctx.newPage();
   // A context of its own starts in Novice, which has no panel menu.
-  await page.addInitScript(() => localStorage.setItem('bloxsmith.view', 'advanced'));
+  await page.addInitScript(() => localStorage.setItem('bloxsmith.panels', 'advanced'));
   await installBaselineWorld(page);
   await page.goto('/#assets');
   const box = page.getByLabel('Search devices by name, IP address or hardware (MAC) address', { exact: true });
@@ -116,7 +116,7 @@ test('#assets on a touch phone: the search row never sits under the buttons', as
 // A caption long enough to wrap must not take width from the row under it.
 test('#assets at 390: a wrapped caption leaves the search row its full width', async ({ page }) => {
   await installBaselineWorld(page);
-  await page.setViewportSize({ width: 390, height: 844 });
+  await page.setViewportSize({ width: 1024, height: 900 });
   await page.goto('/#assets');
   const box = page.getByLabel('Search devices by name, IP address or hardware (MAC) address', { exact: true });
   await expect(box).toBeVisible({ timeout: 20_000 });

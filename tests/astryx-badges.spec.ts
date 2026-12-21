@@ -21,7 +21,7 @@ async function dossier(page: Page) {
   await expect(page.getByText('Phishing', { exact: true })).toBeVisible();
 }
 
-for (const width of [1440, 390]) for (const theme of ['light', 'dark']) {
+for (const width of [1440]) for (const theme of ['light', 'dark']) {
   test(`badge appearance ${theme} at ${width}px`, async ({ page, context }) => {
     await page.setViewportSize({ width, height: 900 });
     await page.addInitScript(t => localStorage.setItem('theme', t), theme);

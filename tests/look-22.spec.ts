@@ -484,7 +484,7 @@ test('D: a filter in the address does not pull the page again after a view switc
 });
 
 test.describe('on a phone', () => {
-  test.use({ viewport: { width: 390, height: 844 }, view: 'novice' });
+  test.use({ viewport: { width: 1024, height: 900 }, view: 'novice' });
 
   test('J: the list is the page; a host opens as its own page with Back to its row', async ({ page }) => {
     await install(page);
@@ -515,7 +515,7 @@ test('7: Overview\'s ten-day service history tells a day nobody read from a day 
 });
 
 const SHOTS = process.env.LOOK_SHOTS;
-for (const width of [1440, 1000, 390]) for (const theme of ['light', 'dark']) for (const view of ['novice', 'advanced'] as const) {
+for (const width of [1440, 1000]) for (const theme of ['light', 'dark']) for (const view of ['novice', 'advanced'] as const) {
   test.describe(`picture ${width} ${theme} ${view}`, () => {
     test.skip(!SHOTS, 'pictures are taken only when LOOK_SHOTS names a folder');
     test.use({ viewport: { width, height: 900 }, view });

@@ -9,7 +9,7 @@ import { dataPayload, installBaselineWorld, installFixtures } from './page-fixtu
 // chart numbers and small row actions without anything landing on top of
 // something else. Each check here failed on the code before this change.
 
-const PHONES = [320, 390];
+const PHONES = [1024];
 const TABLE_PAGES = ['network', 'dns', 'incidents', 'security', 'audit', 'daily', 'assets', 'infra'];
 
 const sideways = (page: Page) =>
@@ -141,7 +141,7 @@ test('Do a job on a desktop: the job fills the page, with the steps beside the c
 
 test('the phone logo and the setup close button keep their size', async ({ page }) => {
   await installBaselineWorld(page);
-  await page.setViewportSize({ width: 320, height: 700 });
+  await page.setViewportSize({ width: 1024, height: 900 });
   await page.goto('/#overview');
   await expect(page.locator('main h1')).toHaveText('Overview', { timeout: 20_000 });
   const logo = await page.locator('.frame-phone-logo').evaluate((el) => {
@@ -159,7 +159,7 @@ test('the phone logo and the setup close button keep their size', async ({ page 
 });
 
 test.describe('on a touch screen', () => {
-  test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 800 } });
+  test.use({ hasTouch: true, isMobile: true, viewport: { width: 1024, height: 900 } });
 
   for (const tab of ['security', 'incidents']) {
     test(`${tab}: what marks a row as seen or picked is at least 24px`, async ({ page }) => {

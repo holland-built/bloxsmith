@@ -241,7 +241,7 @@ for (const fail of [undefined, 'That name is already in use.']) {
   });
 }
 
-for (const theme of ['light', 'dark']) for (const width of [1440, 390]) {
+for (const theme of ['light', 'dark']) for (const width of [1440]) {
   test(`screens and no sideways scroll: ${theme}, ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: width === 390 ? 844 : 1000 });
     await page.addInitScript((t) => localStorage.setItem('theme', t), theme);

@@ -105,7 +105,7 @@ test('on a wide screen the caption sits beside its field; on a phone it sits abo
   expect(g.ctl.x).toBeGreaterThan(g.cap.x + g.cap.width);
   expect(Math.abs(g.ctl.y - g.cap.y)).toBeLessThan(12);
 
-  await page.setViewportSize({ width: 390, height: 844 });
+  await page.setViewportSize({ width: 1024, height: 900 });
   g = await geometry();
   expect(g.ctl.y).toBeGreaterThan(g.cap.y + g.cap.height - 1);
 });

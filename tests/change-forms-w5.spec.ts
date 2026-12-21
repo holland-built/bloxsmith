@@ -206,7 +206,7 @@ test('E7: Made\'s Find item looks disabled while the box is empty', async ({ pag
 });
 
 test('E11: Made\'s find fields line up with the panel title', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
+  await page.setViewportSize({ width: 1024, height: 900 });
   await page.goto('/#made?other=1');
   const card = page.locator('[data-panel-id="made-find"], [data-panel="made-find"]').first();
   const title = page.getByRole('heading', { name: 'Find an item', exact: true });

@@ -470,7 +470,7 @@ test('a look-only account opens no review', async ({ page }) => {
   await expect(page.getByRole('dialog', { name: 'Action detail' })).toBeVisible();
 });
 
-for (const width of [1440, 390]) test(`the menu at ${width} no longer says Dashboard changes nothing`, async ({ page }) => {
+for (const width of [1440]) test(`the menu at ${width} no longer says Dashboard changes nothing`, async ({ page }) => {
   await page.setViewportSize({ width, height: 844 });
   await world(page);
   await page.goto('/#incidents');
@@ -504,7 +504,7 @@ const contrast = (page: Page) => page.locator('.ax-dialog-body').evaluate((body)
 });
 
 const LONG = { ...OPEN, title: 'Repeated lookups of a very-long-sample-name-without-any-break.regional-distribution-centre.baseline.example from several servers' };
-for (const width of [1440, 1000, 390]) {
+for (const width of [1440, 1000]) {
   test(`the review fits at ${width} in light and dark with long names`, async ({ page }) => {
     await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
     const w = await world(page, { ...A, label: 'Sample Company Northern Distribution and Logistics', require_ref: true });

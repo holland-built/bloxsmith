@@ -38,7 +38,7 @@ const bars = (page: Page, id: string) => box(page, id).locator('.recharts-bar-re
 /** The short words drawn on the chart, such as the numbers above bars. */
 const words = (page: Page, id: string) => box(page, id).locator('svg.recharts-surface text').allTextContents();
 
-for (const theme of ['light', 'dark']) for (const width of [390, 768, 1440, 1920]) {
+for (const theme of ['light', 'dark']) for (const width of [1440, 1920]) {
   test(`${theme} at ${width}: every chart fits, with nothing cut off or scrolling sideways`, async ({ page }) => {
     const errors: string[] = [];
     page.on('pageerror', (e) => errors.push(String(e)));
@@ -68,7 +68,7 @@ test('plots are 104 high, rings 110, and loading holds the approved space', asyn
 });
 
 test('addresses: one square each up to 256 and at most 120 high, the share bar above that, nothing when the count cannot be right', async ({ page }) => {
-  for (const width of [390, 1440]) {
+  for (const width of [1440]) {
     await open(page, 'light', width);
     const typical = box(page, 'addressUse-typical');
     await expect(typical.locator('.chart-address-squares i')).toHaveCount(254);

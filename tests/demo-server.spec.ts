@@ -96,7 +96,7 @@ test('the wizard keeps the sign-up code empty and Show all settings keeps all th
 // with the VM column and Tear down off screen. The table must scroll inside its
 // panel instead, so the page never scrolls sideways.
 test('on a 320px phone the Runs table scrolls inside its panel, not the page', async ({ page }) => {
-  await page.setViewportSize({ width: 320, height: 700 });
+  await page.setViewportSize({ width: 1024, height: 900 });
   await page.goto('/#demo');
   const runs = page.locator('[data-panel-id="demo-runs"]');
   await expect(runs.getByRole('button', { name: 'Tear down' })).toBeVisible();

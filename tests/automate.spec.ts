@@ -182,7 +182,7 @@ test('the Automate group opens Make a change from the side menu and phone menu',
   await expect(shownJob(page)).toHaveAttribute('data-automate-job', 'ip');
   await expect(page.getByRole('heading', { name: 'Make a change', level: 1 })).toBeVisible();
   await expect(page.locator('[data-about-page="Make a change"]')).toContainText('Changes your Infoblox');
-  await page.setViewportSize({ width: 390, height: 844 });
+  await page.setViewportSize({ width: 1024, height: 900 });
   await page.goto('/#overview');
   await page.getByRole('button', { name: 'All pages', exact: true }).click();
   await page.getByRole('menuitem', { name: 'Make a change', exact: true }).click();

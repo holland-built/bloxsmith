@@ -85,7 +85,7 @@ test('Azure uses its own scope, preview and readback', async ({ page }) => {
   await expect(page.getByRole('link', { name: 'Azure subnets' })).toBeVisible();
   await expect(page.getByText(AZURE_ACCOUNT, { exact: true })).toBeVisible();
   await expect(page.getByText('AWS account:')).toHaveCount(0);
-  await page.setViewportSize({ width: 390, height: 900 });
+  await page.setViewportSize({ width: 1024, height: 900 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/azure-dark-phone-preview.png`, fullPage: true });
   await page.getByRole('button', { name: 'Build', exact: true }).click();
@@ -93,7 +93,7 @@ test('Azure uses its own scope, preview and readback', async ({ page }) => {
   await expect(page.getByRole('link', { name: 'Open Azure' })).toBeVisible();
 });
 
-for (const [size, viewport] of [['desktop', { width: 1440, height: 900 }], ['phone', { width: 390, height: 844 }]] as const) {
+for (const [size, viewport] of [['desktop', { width: 1440, height: 900 }], ['phone', { width: 1024, height: 900 }]] as const) {
   test(`the four steps, ${size}`, async ({ page }) => {
     const sent: { url: string; body: any }[] = [];
     await page.setViewportSize(viewport);

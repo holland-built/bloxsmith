@@ -65,7 +65,7 @@ test('a network that is not valid says so in both, and goes nowhere', async ({ p
 
 test("the phone's search asks the AI and refuses a network that is not valid", async ({ page }) => {
   await page.route('**/api/query', (r) => r.fulfill({ json: { answer: 'x' } }));
-  await page.setViewportSize({ width: 390, height: 844 });
+  await page.setViewportSize({ width: 1024, height: 900 });
   await page.goto('/#overview');
   await page.getByRole('button', { name: /^Search/ }).click();
   const dialog = page.getByRole('dialog', { name: 'Command palette' });

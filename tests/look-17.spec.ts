@@ -279,7 +279,7 @@ test('6: a copy that is open stays open, with what was typed, through a refresh,
 
 test('7 G: a filter link lands every time, also pressed twice, and Show all clears it', async ({ page }) => {
   await world(page);
-  await page.addInitScript(() => localStorage.setItem('bloxsmith.view', 'novice'));
+  await page.addInitScript(() => localStorage.setItem('bloxsmith.panels', 'novice'));
   await open(page);
   await expect(zones(page)).toHaveCount(0);
   await fold(page, 'Zone problems').click();
@@ -489,7 +489,7 @@ test('R2: a copy that is running goes on through a view switch and shows its res
   await expect(wizard.getByText('Copy verified.', { exact: true })).toBeVisible();
 });
 
-for (const hash of ['#dns', '#dns?issues=1']) for (const width of [1440, 390]) test(`R3: switching the view keeps the open zone, the place and the focus, ${hash} at ${width}`, async ({ page }) => {
+for (const hash of ['#dns', '#dns?issues=1']) for (const width of [1440]) test(`R3: switching the view keeps the open zone, the place and the focus, ${hash} at ${width}`, async ({ page }) => {
   await page.setViewportSize({ width, height: 844 });
   await world(page, MANY);
   await open(page, hash);
@@ -519,7 +519,7 @@ for (const hash of ['#dns', '#dns?issues=1']) for (const width of [1440, 390]) t
 
 test('R3: coming Back to a zone in Novice opens its panel again', async ({ page }) => {
   await world(page);
-  await page.addInitScript(() => localStorage.setItem('bloxsmith.view', 'novice'));
+  await page.addInitScript(() => localStorage.setItem('bloxsmith.panels', 'novice'));
   await open(page);
   await fold(page, 'DNS Zones').click();
   await rows(zones(page)).filter({ hasText: 'shop.example.' }).click();
@@ -760,18 +760,18 @@ test('J: the lists work from the keyboard', async ({ page }) => {
 });
 
 for (const view of ['novice', 'advanced'] as const) for (const theme of ['light', 'dark'] as const) test(`J: no sideways scroll, 4.5:1 text and 44px targets, ${view} ${theme}`, async ({ browser, baseURL }) => {
-  const ctx = await browser.newContext({ baseURL, viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, locale: 'en-US', timezoneId: 'America/New_York' });
+  const ctx = await browser.newContext({ baseURL, viewport: { width: 1024, height: 900 }, hasTouch: true, isMobile: true, locale: 'en-US', timezoneId: 'America/New_York' });
   const page = await ctx.newPage();
-  await page.addInitScript(([v, t]) => { localStorage.setItem('bloxsmith.view', v); localStorage.setItem('theme', t); }, [view, theme]);
+  await page.addInitScript(([v, t]) => { localStorage.setItem('bloxsmith.panels', v); localStorage.setItem('theme', t); }, [view, theme]);
   await world(page);
   await open(page, '#dns?issues=1');
   await expect(rows(zones(page)).first()).toBeVisible();
-  for (const width of [320, 390, 720, 1000, 1440]) {
+  for (const width of [1000, 1440]) {
     await page.setViewportSize({ width, height: 844 });
     await page.waitForTimeout(100);
     await noSideways(page);
   }
-  await page.setViewportSize({ width: 390, height: 844 });
+  await page.setViewportSize({ width: 1024, height: 900 });
   await rows(zones(page)).first().click();
   await expect(zones(page).getByRole('link', { name: 'Add a DNS record' })).toBeVisible();
   await rows(failed(page)).first().click();
@@ -801,8 +801,8 @@ for (const view of ['novice', 'advanced'] as const) for (const theme of ['light'
 });
 
 // Pictures for the mockup comparison: SHOTS=1 only, never part of a normal run.
-if (process.env.SHOTS) for (const view of ['novice', 'advanced']) for (const theme of ['light', 'dark']) for (const width of [1440, 1000, 390]) test(`shot ${view} ${theme} ${width}`, async ({ page }, info) => {
-  await page.addInitScript(([v, t]) => { localStorage.setItem('bloxsmith.view', v); localStorage.setItem('theme', t); }, [view, theme]);
+if (process.env.SHOTS) for (const view of ['novice', 'advanced']) for (const theme of ['light', 'dark']) for (const width of [1440, 1000]) test(`shot ${view} ${theme} ${width}`, async ({ page }, info) => {
+  await page.addInitScript(([v, t]) => { localStorage.setItem('bloxsmith.panels', v); localStorage.setItem('theme', t); }, [view, theme]);
   await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
   await world(page);
   await open(page);

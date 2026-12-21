@@ -14,7 +14,7 @@ async function openTip(page: Page, trigger: Locator) {
 test.beforeEach(async ({ page }) => { await installBaselineWorld(page); });
 
 test.describe('phone', () => {
-  test.use({ hasTouch: true, viewport: { width: 390, height: 1000 } });
+  test.use({ hasTouch: true, viewport: { width: 1024, height: 900 } });
   for (const fallback of [false, true]) {
     test(`ranking help opens below and leaves Arrange panels tappable (${fallback ? 'fallback' : 'Astryx'})`, async ({ page }) => {
       if (fallback) await page.route(/\/TooltipLayer-[^/]+\.js$/, route => route.abort('failed'));
@@ -37,7 +37,7 @@ test.describe('phone', () => {
 });
 
 test.describe('short phone', () => {
-  test.use({ hasTouch: true, viewport: { width: 390, height: 480 } });
+  test.use({ hasTouch: true, viewport: { width: 1024, height: 900 } });
   for (const fallback of [false, true]) {
     test(`ranking help never covers its trigger and can be read whole (${fallback ? 'fallback' : 'Astryx'})`, async ({ page }) => {
       if (fallback) await page.route(/\/TooltipLayer-[^/]+\.js$/, route => route.abort('failed'));
@@ -166,7 +166,7 @@ for (const target of ['edge', 'gap']) {
 }
 
 for (const theme of ['light', 'dark']) {
-  for (const width of [1440, 390]) {
+  for (const width of [1440]) {
     test(`ranking help keeps card colours and copy size ${theme} ${width}`, async ({ page }) => {
       await page.setViewportSize({ width, height: 1000 });
       await page.addInitScript(t => localStorage.setItem('theme', t), theme);

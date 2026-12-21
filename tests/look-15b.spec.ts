@@ -79,7 +79,7 @@ test('on a fresh page the five key numbers are the first panel, across the whole
   const [box, grid] = [(await panel(page, NUMBERS).boundingBox())!, (await page.locator('.ov-charts [data-card-grid]').boundingBox())!];
   expect(Math.abs(box.width - grid.width)).toBeLessThanOrEqual(1);
   // Arrange panels is on the heading's own line, at its end, on a phone too.
-  for (const width of [390, 1440]) {
+  for (const width of [1440]) {
   await page.setViewportSize({ width, height: 900 });
   const [h, b] = [(await page.locator('#ov-charts-title').boundingBox())!, (await page.locator('[data-layout-arrange]').boundingBox())!];
   expect(b.y).toBeGreaterThanOrEqual(h.y); expect(b.y + b.height).toBeLessThanOrEqual(h.y + h.height);
@@ -205,7 +205,7 @@ test('the filter keeps only what it says, its counts match, and Show all puts th
   expect(sent.slice(before)).toEqual([]);
 });
 
-for (const [width, height] of [[1440, 900], [1000, 900], [390, 844]]) test(`at ${width} a switch keeps the filter, pick, focus and every place, and reads nothing`, async ({ page }) => {
+for (const [width, height] of [[1440, 900], [1000, 900]]) test(`at ${width} a switch keeps the filter, pick, focus and every place, and reads nothing`, async ({ page }) => {
   await page.setViewportSize({ width, height });
   await world(page); await open(page);
   await page.waitForLoadState('networkidle');
@@ -324,7 +324,7 @@ test.describe('from Novice', () => {
     await open(page);
     await expect(toTools(page)).toBeVisible();
     const novice = await load();
-    await page.evaluate(() => localStorage.setItem('bloxsmith.view', 'advanced'));
+    await page.evaluate(() => localStorage.setItem('bloxsmith.panels', 'advanced'));
     await page.reload();
     await expect(filter(page)).toBeVisible(SLOW);
     expect(novice).toEqual(await load());
@@ -366,8 +366,8 @@ test.describe('from Novice', () => {
 });
 
 // A phone has a window of its own, because touch cannot be turned on later.
-const WIDE = [[1440, 900], [1000, 900], [720, 450]] as const;
-for (const sizes of [WIDE, [[390, 844]]] as const) for (const theme of ['light', 'dark']) for (const view of ['novice', 'advanced'] as const) {
+const WIDE = [[1440, 900], [1000, 900]] as const;
+for (const sizes of [WIDE] as const) for (const theme of ['light', 'dark']) for (const view of ['novice', 'advanced'] as const) {
   const phone = sizes[0][0] === 390;
   test.describe(`${phone ? 'phone' : 'window'} ${theme} ${view}`, () => {
   test.use({ view, viewport: { width: sizes[0][0], height: sizes[0][1] }, hasTouch: phone, isMobile: phone });

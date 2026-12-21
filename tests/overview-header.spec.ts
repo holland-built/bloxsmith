@@ -9,7 +9,7 @@ import { installBaselineWorld } from './page-fixtures';
 
 const fact = (page: Page, label: string) => page.locator('.br-fact', { hasText: label });
 
-for (const [width, height] of [[1440, 900], [390, 844]]) {
+for (const [width, height] of [[1440, 900]]) {
   test(`the header is one slim row and the list carries the verdict at ${width}px`, async ({ page }, testInfo) => {
     await page.setViewportSize({ width, height });
     await installBaselineWorld(page);

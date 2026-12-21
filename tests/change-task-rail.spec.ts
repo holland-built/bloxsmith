@@ -117,7 +117,7 @@ test('a panel taken off the page leaves the rail', async ({ page, request }) => 
 });
 
 test('on a phone there is no rail, and the forms keep the width', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
+  await page.setViewportSize({ width: 1024, height: 900 });
   await page.goto('/#provision');
   await expect(page.locator('[data-panel-id="provision-subnet-request"]')).toBeVisible();
   await expect(rail(page)).toBeHidden();

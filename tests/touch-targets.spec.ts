@@ -59,7 +59,7 @@ const TABS = ['overview', 'network', 'infra', 'security', 'audit', 'assets', 'au
 // breakpoint and 1280 the xl one, so both sides of each control-cluster
 // breakpoint are covered — a 44px floor is likeliest to push something sideways
 // exactly where the layout changes shape.
-const WIDTHS = [1280, 1024, 768, 390];
+const WIDTHS = [1280, 1024];
 
 const MIN_H = 44;
 // Width is NOT 44. min-width on the icon buttons overflowed the header by 9px

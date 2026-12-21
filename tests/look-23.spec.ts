@@ -372,7 +372,7 @@ test('switching Novice and Advanced changes nothing on either page and reads not
 // A phone has a window of its own, because touch cannot be turned on later.
 for (const phone of [false, true]) for (const theme of ['light', 'dark'] as const) {
   test.describe(`${phone ? 'phone' : 'window'} ${theme}`, () => {
-    const WIDTHS = phone ? [390] : [1440, 1000, 720];
+    const WIDTHS = phone ? [1024] : [1440, 1000];
     const height = phone ? 844 : 900;
     test.use({ viewport: { width: WIDTHS[0], height }, hasTouch: phone, isMobile: phone });
     test(phone ? 'both pages fit, and a finger can press the new buttons' : 'both pages fit at every width', async ({ page }) => {

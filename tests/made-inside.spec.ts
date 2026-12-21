@@ -145,7 +145,7 @@ test('Undo all: a Stays row lists what is inside, each with its own Delete, and 
 });
 
 test('at phone width the refused panel stays inside the page, with no sideways scroll', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 900 });
+  await page.setViewportSize({ width: 1024, height: 900 });
   await world(page);
   await page.goto('/#made');
   const row = spaceRow(page);

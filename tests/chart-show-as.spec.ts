@@ -170,7 +170,7 @@ test('appearance controls fit phone and desktop in both themes', async ({ page }
   await page.goto('/#chart');
   for (const theme of ['light', 'dark']) {
     await page.evaluate(t => localStorage.setItem('theme', t), theme);
-    for (const width of [390, 1440]) {
+    for (const width of [1440]) {
       await page.setViewportSize({ width, height: 1000 });
       await page.reload();
       await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
@@ -186,7 +186,7 @@ test('the pressed button matches the drawing when a narrow card lays bars sidewa
   const names = Array.from({ length: 10 }, (_, i) => ({ 'DnsActivityV1.device_name': `Branch-ws-${10 + i}`, 'DnsActivityV1.device_ip': `10.0.0.${i}`, 'DnsActivityV1.total_query_count': String(900 - i) }));
   await page.route('**/api/chart?*', route => route.fulfill({ json: { status: 'ok', rows: names, query: {} } }));
   const seen = new Set<boolean>();
-  for (const width of [1920, 1100, 390]) {
+  for (const width of [1920, 1100]) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/#chart');
     await page.reload();

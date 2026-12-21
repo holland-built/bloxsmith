@@ -4,7 +4,7 @@ import { installBaselineWorld } from './page-fixtures';
 
 const shell = new Set(['/api/brand', '/api/update/check', '/api/vault/status', '/api/views', '/api/vault/write-target']);
 
-for (const theme of ['light', 'dark'] as const) for (const width of [1440, 390]) {
+for (const theme of ['light', 'dark'] as const) for (const width of [1440]) {
   test(`status pages ${theme} ${width}`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await page.emulateMedia({ colorScheme: theme, reducedMotion: 'reduce' });

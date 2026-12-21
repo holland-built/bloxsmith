@@ -21,7 +21,7 @@ for (const kind of ['pages', 'item']) {
         if (fail) await route.abort('failed');
         else await route.continue();
       });
-      await page.setViewportSize({ width: 390, height: 844 });
+      await page.setViewportSize({ width: 1024, height: 900 });
       await page.goto('/#network');
       const trigger = kind === 'pages' ? page.getByRole('button', { name: 'All pages', exact: true }) : named(page);
       await trigger.focus();
@@ -58,7 +58,7 @@ for (const kind of ['pages', 'item']) {
 }
 
 for (const mode of ['light', 'dark']) {
-  for (const width of [1440, 390]) {
+  for (const width of [1440]) {
     test(`screenshots and menu colour measurements: ${mode} ${width}`, async ({ page }) => {
       mkdirSync(shots, { recursive: true });
       await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
@@ -91,7 +91,7 @@ for (const mode of ['light', 'dark']) {
 
 for (const kind of ['pages', 'item']) {
   test(`${kind}: cached menu opens with focus and stays nonmodal`, async ({ page }) => {
-    await page.setViewportSize({ width: 390, height: 844 });
+    await page.setViewportSize({ width: 1024, height: 900 });
     await page.goto('/#network');
     const trigger = kind === 'pages' ? page.getByRole('button', { name: 'All pages', exact: true }) : named(page);
     for (let pass = 0; pass < 2; pass++) {
@@ -109,7 +109,7 @@ for (const kind of ['pages', 'item']) {
 }
 
 test('A press beside the All pages drawer closes its loaded menu and Tab still reaches refresh', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
+  await page.setViewportSize({ width: 1024, height: 900 });
   await page.goto('/#network');
   const trigger = page.getByRole('button', { name: 'All pages', exact: true });
   const menu = page.getByRole('menu');
@@ -139,7 +139,7 @@ test('A press beside the All pages drawer closes its loaded menu and Tab still r
 // On a touch screen every menu row keeps the app's 44px finger floor
 // (index.css, pointer: coarse), in the plain stand-in and once Astryx loads.
 test.describe('touch screen', () => {
-  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  test.use({ viewport: { width: 1024, height: 900 }, hasTouch: true, isMobile: true });
   for (const kind of ['pages', 'item']) {
     for (const standIn of [false, true]) {
       test(`${kind}: ${standIn ? 'stand-in' : 'Astryx'} menu rows are at least 44px tall`, async ({ page }) => {

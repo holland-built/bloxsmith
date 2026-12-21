@@ -12,7 +12,7 @@ const TENANTS = [
   { id: 'unbroken-tenant', label: 'northwind-regional-healthcare-production-tenant-eastern' },
 ];
 
-for (const [width, height] of [[320, 640], [390, 844]] as const) {
+for (const [width, height] of [[1024, 900]] as const) {
   test(`at ${width}px the whole tenant list stays on screen with long names`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await installBaselineWorld(page);

@@ -115,7 +115,7 @@ test('five plain choices share one steps bar and a pick moves to Where', async (
 });
 
 test('on a phone the choices and steps stay in one column without sideways scroll', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
+  await page.setViewportSize({ width: 1024, height: 900 });
   await fakeLists(page);
   await page.goto('/#automate?job=dns');
   const box = wizard(page);

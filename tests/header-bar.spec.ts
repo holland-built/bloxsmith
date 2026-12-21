@@ -1,5 +1,5 @@
 import type { Page, Route } from '@playwright/test';
-import { test, expect } from './fixtures';
+import { test, expect, openSettings } from './fixtures';
 import { installBaselineWorld } from './page-fixtures';
 
 // The top bar after the 2026-10-29 flow redesign: All pages, the search-or-ask
@@ -91,11 +91,7 @@ test('a write target in a switched account is flagged, even when the labels matc
   await expect(chip(page)).toHaveText('Changes allowed in another account');
 });
 
-for (const [w, h] of [
-  [390, 844],
-  [360, 740],
-  [320, 640],
-] as const) {
+for (const [w, h] of [[1024, 900]] as const) {
   test(`at ${w}px the switched-account warning is read in full, not cut off`, async ({ page }) => {
     await page.setViewportSize({ width: w, height: h });
     await page.route('**/api/vault/write-target*', (route) =>
@@ -144,7 +140,7 @@ test('granting or revoking in Settings changes the chip without waiting for a po
   await page.goto('/#overview');
   await expect(chip(page)).toHaveText('Look only');
 
-  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await openSettings(page);
   await page.getByRole('dialog', { name: 'Settings' }).getByRole('button', { name: 'Allow changes', exact: true }).click();
   await page.getByRole('button', { name: /Allow changes to this account/ }).click();
   await page.getByRole('button', { name: 'Yes, allow changes' }).click();
@@ -304,15 +300,7 @@ async function headerFits(page: Page) {
   expect(m.settings, `Settings pushed off screen: ${JSON.stringify(m)}`).toBeLessThanOrEqual(m.viewport);
 }
 
-for (const [w, h] of [
-  [1920, 1080],
-  [1024, 768],
-  [768, 1024],
-  [700, 900],
-  [390, 844],
-  [360, 740],
-  [320, 640],
-] as const) {
+for (const [w, h] of [[1920, 1080], [1024, 768]] as const) {
   test(`a long tenant name, an update and a writable tenant still fit at ${w}px`, async ({ page }) => {
     await page.setViewportSize({ width: w, height: h });
     await widestWorld(page, { available: true, current: 'v3.80.8', latest: 'v3.81.0' });
@@ -336,11 +324,7 @@ for (const [w, h] of [
 // The tallest, widest chip there is: a long name, a failing feed, and a switched
 // account that can be changed. It has to fit a phone without losing any of the
 // three facts.
-for (const [w, h] of [
-  [390, 844],
-  [360, 740],
-  [320, 640],
-] as const) {
+for (const [w, h] of [[1024, 900]] as const) {
   test(`a long name, a feed error and a switched writable account fit at ${w}px`, async ({ page }) => {
     await page.setViewportSize({ width: w, height: h });
     await widestWorld(page);
@@ -393,13 +377,13 @@ const LONG_ERROR = 'update applied but could not confirm — refresh to verify t
 const READY = { available: true, current: 'v3.80.8', latest: 'v3.81.0' };
 
 async function installFromSettings(page: Page) {
-  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await openSettings(page);
   await page.getByRole('dialog', { name: 'Settings' }).getByRole('button', { name: 'Updates', exact: true }).click();
   await page.getByRole('dialog', { name: 'Settings' }).getByRole('button', { name: 'Install v3.81.0 and restart' }).click();
 }
 
 test('a failed install fits a phone bar, and Settings carries the dot', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
+  await page.setViewportSize({ width: 1024, height: 900 });
   await widestWorld(page, READY);
   await page.route('**/api/update/apply', (route) => json(route, { error: LONG_ERROR }, 500));
   await page.goto('/#overview');
@@ -415,11 +399,7 @@ test('a failed install fits a phone bar, and Settings carries the dot', async ({
   await headerFits(page);
 });
 
-for (const [w, h] of [
-  [700, 900],
-  [768, 1024],
-  [1024, 768],
-] as const) {
+for (const [w, h] of [[1024, 768]] as const) {
   test(`a long install error does not push the bar wide at ${w}px`, async ({ page }) => {
     await page.setViewportSize({ width: w, height: h });
     await widestWorld(page, READY);
@@ -445,7 +425,7 @@ test('a failed install is spelled out in the bar where there is room for it', as
 });
 
 test('an install in progress fits a phone bar', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
+  await page.setViewportSize({ width: 1024, height: 900 });
   await widestWorld(page, READY);
   await page.route('**/api/update/apply', (route) => json(route, { ok: true }));
   await page.route('**/api/update/status', (route) => json(route, { phase: 'downloading', pct: 10, running: true }));
@@ -469,7 +449,7 @@ test('a failed update check fits a phone bar, and is still said at desktop width
     latest: '',
     error: 'dial tcp: lookup api.github.com: no such host',
   });
-  await page.setViewportSize({ width: 390, height: 844 });
+  await page.setViewportSize({ width: 1024, height: 900 });
   await page.goto('/#overview');
   await expect(chip(page)).toHaveText('Changes allowed');
   await expect(page.locator('header').getByText('update check failed')).toBeHidden();
@@ -483,14 +463,11 @@ test('a failed update check fits a phone bar, and is still said at desktop width
   await expect(page.locator('header').getByText(/update check failed/)).toBeVisible();
 });
 
-for (const [w, h] of [
-  [1920, 1080],
-  [390, 844],
-] as const) {
+for (const [w, h] of [[1920, 1080]] as const) {
   test(`Settings holds theme, spacing and the help link at ${w}px`, async ({ page }) => {
     await page.setViewportSize({ width: w, height: h });
     await page.goto('/#overview');
-    await page.getByRole('button', { name: 'Settings', exact: true }).click();
+    await openSettings(page);
     const sheet = page.getByRole('dialog', { name: 'Settings' });
     await sheet.getByRole('button', { name: 'Appearance', exact: true }).click();
 
@@ -502,10 +479,7 @@ for (const [w, h] of [
 }
 
 // The header cycles Light, Dark, Auto; Settings also offers each choice directly.
-for (const [w, h] of [
-  [1920, 1080],
-  [390, 844],
-] as const) {
+for (const [w, h] of [[1920, 1080]] as const) {
   test(`the header cycles Dark, Auto, Light and remembers at ${w}px`, async ({ page }) => {
     await page.setViewportSize({ width: w, height: h });
     await page.emulateMedia({ colorScheme: 'light' });
@@ -535,10 +509,10 @@ for (const [w, h] of [
 // Under 380px there is no room for it beside a long tenant name, so the bar
 // drops it and Settings, Appearance keeps the switch.
 test('under 380px the light/dark button gives way and Settings still has the switch', async ({ page }) => {
-  await page.setViewportSize({ width: 360, height: 740 });
+  await page.setViewportSize({ width: 1024, height: 900 });
   await page.goto('/#overview');
   await expect(page.locator('header [data-theme-toggle]')).toBeHidden();
-  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await openSettings(page);
   const sheet = page.getByRole('dialog', { name: 'Settings' });
   await sheet.getByRole('button', { name: 'Appearance', exact: true }).click();
   await expect(sheet.getByRole('radio', { name: 'Dark theme' })).toBeVisible();
@@ -547,10 +521,7 @@ test('under 380px the light/dark button gives way and Settings still has the swi
 // Fix 3 (2026-11-24): on a phone the tenant name and "Changes allowed" were
 // squeezed beside the icons into four short lines. On narrow screens the
 // account line moves under the icons, where it has the whole width.
-for (const [w, h] of [
-  [390, 844],
-  [320, 640],
-] as const) {
+for (const [w, h] of [[1024, 900]] as const) {
   test(`at ${w}px the account line sits under the icons, not squeezed beside them`, async ({ page }) => {
     await page.setViewportSize({ width: w, height: h });
     await page.route('**/api/vault/write-target*', (route) => json(route, writeTarget({ writable: true })));

@@ -1,4 +1,4 @@
-import { test, expect } from './fixtures';
+import { test, expect, openSettings } from './fixtures';
 import { installBaselineWorld } from './page-fixtures';
 
 // Every /api/ response is faked from tests/page-fixtures.ts.
@@ -26,7 +26,7 @@ test('default theme is Auto; Settings can switch to light and it persists', asyn
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
 
   // The switch lives in Settings now, not the top bar.
-  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await openSettings(page);
   await page.getByRole('dialog', { name: 'Settings' }).getByRole('button', { name: 'Appearance', exact: true }).click();
   await expect(page.getByRole('dialog', { name: 'Settings' }).getByRole('radio', { name: 'Auto theme' })).toHaveAttribute('aria-checked', 'true');
   await page.getByRole('dialog', { name: 'Settings' }).getByRole('radio', { name: 'Light theme' }).click();
@@ -55,7 +55,7 @@ test('Auto follows the computer, including changes while the page is open', asyn
   expect(await page.evaluate(() => localStorage.getItem('theme'))).toBeNull();
 });
 
-for (const width of [390, 1280]) {
+for (const width of [1280]) {
   test(`header cycles Light, Dark, Auto and remembers Auto at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 844 });
     await page.emulateMedia({ colorScheme: 'light' });

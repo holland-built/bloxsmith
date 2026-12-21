@@ -35,7 +35,7 @@ test('the preview names the website it will add', async ({ page }) => {
   await next();
   await expect(main.locator('[data-adding]')).toHaveText('Website to add: games.example.com');
   // A short window used to cover the whole preview with the button bar.
-  for (const height of [650, 720, 800]) {
+  for (const height of [1024]) {
     await page.setViewportSize({ width: 1280, height });
     const apply = main.getByRole('button', { name: 'Make these 2 changes' });
     const [name, button] = [(await main.locator('[data-adding]').boundingBox())!, (await apply.boundingBox())!];

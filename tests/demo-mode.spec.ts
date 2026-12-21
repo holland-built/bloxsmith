@@ -1,5 +1,5 @@
 import { pickOption } from './pick-option';
-import { test, expect } from './fixtures';
+import { test, expect, openSettings } from './fixtures';
 import type { Page, Route } from '@playwright/test';
 import { installBaselineWorld, openJob, shownJob } from './page-fixtures';
 import { chosen, expectStep, nextStep, pickIn, toDevice, wizard } from './wizard-helpers';
@@ -106,7 +106,7 @@ async function openChecklist(page: Page) {
 }
 
 async function openPurposeSettings(page: Page) {
-  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await openSettings(page);
   await settings(page).getByRole('navigation', { name: 'Settings sections' }).getByRole('button', { name: "What it's for" }).click();
   return settings(page).locator('section[aria-label="What it\'s for"]');
 }
@@ -561,7 +561,7 @@ test('check 10d: the folded examples and their rows work from the keyboard', asy
 });
 
 test.describe('on a touch screen', () => {
-  test.use({ hasTouch: true, viewport: { width: 390, height: 844 } });
+  test.use({ hasTouch: true, viewport: { width: 1024, height: 900 } });
   test('check 10e: the folded examples open and fill with a tap, and the choice can be tapped', async ({ page }) => {
     await world(page, { purpose: 'demo' });
     await page.goto('/#automate');

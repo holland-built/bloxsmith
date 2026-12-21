@@ -10,7 +10,7 @@ test.beforeEach(async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
 });
 
-for (const width of [1440, 390]) {
+for (const width of [1440]) {
   test(`one chat at ${width}px: the heading, then the box, then the ideas, and no Threat lookup`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/#ai');

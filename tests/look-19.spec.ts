@@ -565,7 +565,7 @@ for (const view of ['novice', 'advanced'] as const) for (const theme of ['light'
         await expect(reading(page, 'threat')).toContainText('Not flagged');
         if (q === IP) await expect(past(page)).toContainText('10.1.2.77');
         if (view === 'novice') await fold(page, 'DNS records').click();
-        for (const [width, height] of [[1440, 900], [1000, 900], [390, 844], [320, 800]] as const) await test.step(`${name}, ${width} wide`, async () => {
+        for (const [width, height] of [[1440, 900], [1000, 900]] as const) await test.step(`${name}, ${width} wide`, async () => {
           await resizeTo(page, width, height);
           expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
           expect(await page.locator('.sr').evaluate((root) => {

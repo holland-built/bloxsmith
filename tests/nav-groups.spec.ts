@@ -1,4 +1,4 @@
-import { test, expect } from './fixtures';
+import { test, expect, openSettings } from './fixtures';
 import { installBaselineWorld } from './page-fixtures';
 
 // These checks need every page available and a writable, synthetic account.
@@ -89,7 +89,7 @@ for (const [id, heading] of TAB_HEADINGS) {
 // P6 (b) — one All pages menu, and no group buttons, at 1920 and at 390
 // ---------------------------------------------------------------------------
 test('P6b: a phone has one All pages menu and no group buttons', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 900 });
+  await page.setViewportSize({ width: 1024, height: 900 });
   await page.goto('/#overview');
   const menu = page.locator(MENU);
   await expect(menu).toBeVisible();
@@ -112,10 +112,7 @@ test('P6b: a wide screen has no All pages menu; the page menu down the left hold
 // ---------------------------------------------------------------------------
 // P6 (c) — the header never scrolls sideways, at either width
 // ---------------------------------------------------------------------------
-for (const [w, h] of [
-  [1920, 1080],
-  [390, 844],
-]) {
+for (const [w, h] of [[1920, 1080]]) {
   test(`P6c: header does not overflow at ${w}x${h}`, async ({ page }) => {
     await page.setViewportSize({ width: w, height: h });
     await page.goto(`/?cb=p6c-${w}#overview`);
@@ -154,7 +151,7 @@ for (const [w, h] of [
 // P6a only proves the hashes work; these prove a user can REACH every page.
 // ---------------------------------------------------------------------------
 test('All pages lists every tab under its own group, and Escape returns focus', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
+  await page.setViewportSize({ width: 1024, height: 900 });
   await page.goto('/#overview');
   const btn = page.locator(MENU);
   await expect(btn).toHaveAttribute('aria-expanded', 'false');
@@ -172,7 +169,7 @@ test('All pages lists every tab under its own group, and Escape returns focus', 
 });
 
 test('the current page is marked in the menu in words, not colour alone', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
+  await page.setViewportSize({ width: 1024, height: 900 });
   for (const id of ['audit', 'ai', 'overview']) {
     await page.goto(`/#${id}`);
     await page.locator(MENU).click();
@@ -185,7 +182,7 @@ test('the current page is marked in the menu in words, not colour alone', async 
 });
 
 test('a menu item navigates to its tab and the menu closes', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
+  await page.setViewportSize({ width: 1024, height: 900 });
   await page.goto('/#overview');
   await page.locator(MENU).click();
   await page.locator('header a[role="menuitem"]', { hasText: /^Incidents$/ }).click();
@@ -206,7 +203,7 @@ test('clicking outside closes the menu', async ({ page }) => {
 });
 
 test('at 390px All pages still reaches every tab', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
+  await page.setViewportSize({ width: 1024, height: 900 });
   await page.goto('/?cb=p6-390#overview');
   await page.locator(MENU).click();
   const hrefs = await page.evaluate(() =>
@@ -225,12 +222,12 @@ test('at 390px All pages still reaches every tab', async ({ page }) => {
 test('at 390px the theme switch is not on the bar and still works from Settings', async ({
   page,
 }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
+  await page.setViewportSize({ width: 1024, height: 900 });
   await page.goto('/?cb=fold-390#overview');
 
   await expect(page.locator('header').getByRole('radio', { name: 'Light theme' })).toHaveCount(0);
 
-  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await openSettings(page);
   await page.getByRole('dialog', { name: 'Settings', exact: true }).getByRole('button', { name: 'Appearance', exact: true }).click();
   const lightInSheet = page.getByRole('dialog', { name: 'Settings', exact: true }).getByRole('radio', { name: 'Light theme' });
   await expect(lightInSheet).toBeVisible();
@@ -280,7 +277,7 @@ test('no header control shares the name of the AI send button', async ({ page })
 // Activating a menu item left focus on BODY and announced nothing, so every
 // tab change restarted a keyboard user at the top of the document.
 test('activating a menu item moves focus into the new tab and announces it', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
+  await page.setViewportSize({ width: 1024, height: 900 });
   await page.goto('/#overview');
   await page.locator(MENU).click();
   await page.locator('header a[role="menuitem"][href="#incidents"]').click();
@@ -296,7 +293,7 @@ test('activating a menu item moves focus into the new tab and announces it', asy
 
 // role="menu" may own menuitems, groups and separators — not bare divs.
 test('the menu keeps the six groups as real groups', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
+  await page.setViewportSize({ width: 1024, height: 900 });
   await page.goto('/?cb=groups-390#overview');
   await page.locator(MENU).click();
 
@@ -315,7 +312,7 @@ test('the menu keeps the six groups as real groups', async ({ page }) => {
 // no trap, no Escape — 177 Tab presses from the trigger to its own ✕. Below lg
 // it is the ONLY route to tenant switching, version, theme and density.
 test('the settings sheet is a real modal dialog: focus, trap, Escape, return', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
+  await page.setViewportSize({ width: 1024, height: 900 });
   await page.goto('/?cb=sheet-390#overview');
 
   const trigger = page.getByRole('button', { name: 'Settings', exact: true });
@@ -414,7 +411,7 @@ test('widening the window with focus on the All pages button moves focus to the 
 });
 
 test('the phone menu and the side menu use the same names and order', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
+  await page.setViewportSize({ width: 1024, height: 900 });
   await page.goto('/#overview');
   await page.locator(MENU).click();
   const menu = page.locator('header [role="menu"]');

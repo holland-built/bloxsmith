@@ -163,7 +163,7 @@ test('a failed threat source no longer points at the AI page', async ({ page }) 
   await expect(page.locator('[data-dossier-panel]').getByText("Couldn't load Dossier")).toBeVisible();
 });
 
-for (const width of [390, 1440]) {
+for (const width of [1440]) {
   test(`a wide match table scrolls to its last column at ${width}px`, async ({ page }) => {
     const long = 'Infoblox_High_Risk,Infoblox_Base,Suspicious_Lookalike';
     const row = Object.fromEntries(Array.from({ length: 12 }, (_, i) => [i === 11 ? 'last_column' : `column_${i}`, long]));

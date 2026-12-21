@@ -101,7 +101,7 @@ test('a dead incidents feed leaves the service rows "not checked", not "None ope
 });
 
 test('the board scrolls inside its own box at 390px, and the page does not', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
+  await page.setViewportSize({ width: 1024, height: 900 });
   await installBaselineWorld(page);
   await page.goto('/#overview');
   const box = page.getByRole('region', { name: 'Service board' });

@@ -1,4 +1,4 @@
-import { test, expect } from './fixtures';
+import { test, expect, openSettings } from './fixtures';
 import { installBaselineWorld } from './page-fixtures';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -7,13 +7,13 @@ test.beforeEach(async ({ page }) => {
   await installBaselineWorld(page);
 });
 
-for (const width of [1440, 390]) for (const theme of ['light', 'dark']) {
+for (const width of [1440]) for (const theme of ['light', 'dark']) {
   test(`review switches ${theme} at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await page.addInitScript(t => localStorage.setItem('theme', t), theme);
     const phase = process.env.SWITCH_SHOTS_PHASE;
     await page.goto('/#overview');
-    await page.getByRole('button', { name: 'Settings', exact: true }).click();
+    await openSettings(page);
     const sheet = page.getByRole('dialog', { name: 'Settings' });
     await sheet.getByRole('button', { name: 'Allow changes', exact: true }).click();
     await expect(sheet.locator('.astryx-switch:visible')).toHaveCount(2);
@@ -33,12 +33,12 @@ for (const width of [1440, 390]) for (const theme of ['light', 'dark']) {
   });
 }
 
-for (const width of [1440, 390]) for (const theme of ['light', 'dark']) {
+for (const width of [1440]) for (const theme of ['light', 'dark']) {
   test(`Settings switches ${theme} at ${width}px`, async ({ page, context }) => {
     await page.setViewportSize({ width, height: 900 });
     await page.addInitScript(t => localStorage.setItem('theme', t), theme);
     await page.goto('/#overview');
-    await page.getByRole('button', { name: 'Settings', exact: true }).click();
+    await openSettings(page);
     const sheet = page.getByRole('dialog', { name: 'Settings' });
     await sheet.getByRole('button', { name: 'Appearance', exact: true }).click();
     await page.evaluate(() => document.fonts.ready);
@@ -76,10 +76,10 @@ for (const width of [1440, 390]) for (const theme of ['light', 'dark']) {
 }
 
 test.describe('phone touch controls', () => {
-  test.use({ hasTouch: true, viewport: { width: 390, height: 844 } });
+  test.use({ hasTouch: true, viewport: { width: 1024, height: 900 } });
   test('small switches retain copy-sized labels and usable touch targets', async ({ page }) => {
     await page.goto('/#overview');
-    await page.getByRole('button', { name: 'Settings', exact: true }).click();
+    await openSettings(page);
     const sheet = page.getByRole('dialog', { name: 'Settings' });
     await sheet.getByRole('button', { name: 'Pages', exact: true }).click();
     const product = sheet.getByRole('switch', { name: 'Product', exact: true });

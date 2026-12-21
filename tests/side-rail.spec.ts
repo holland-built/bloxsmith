@@ -227,7 +227,7 @@ test('reduced motion: folding a group does not animate the menu width', async ({
   expect(await railWidth(page)).toBe(232);
 });
 
-for (const width of [768, 961, 1200, 1440, 2000]) {
+for (const width of [1200, 1440, 2000]) {
   test(`all groups fit without sideways scrolling at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/#overview');

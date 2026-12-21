@@ -1,5 +1,5 @@
 import { pickOption } from './pick-option';
-import { EGRESS_OK_KEY, test, expect } from './fixtures';
+import { EGRESS_OK_KEY, test, expect, openSettings as openSheet } from './fixtures';
 import type { Page, Route } from '@playwright/test';
 import { installBaselineWorld } from './page-fixtures';
 import { resizeTo } from './layout-helpers';
@@ -41,7 +41,7 @@ async function world(page: Page, { noKey = false } = {}) {
   await page.route('**/api/protected-names/comparison**', (r) => json(r, r.request().url().includes('/dhcp') ? DHCP : NAMES));
 }
 async function openSettings(page: Page) {
-  await page.getByRole('button', { name: 'Settings', exact: true }).first().click();
+  await openSheet(page);
   await expect(sheet(page)).toBeVisible();
   // The keyboard moves into the sheet as it opens; Escape is the sheet's own from then on.
   await expect.poll(() => sheet(page).evaluate((el) => el.contains(document.activeElement))).toBe(true);
@@ -368,7 +368,7 @@ for (const theme of ['light', 'dark'] as const) {
     await page.addInitScript((t) => localStorage.setItem('theme', t), theme);
     await world(page);
     const both = async (scope: string, picture?: string) => {
-      for (const width of [390, 1440]) {
+      for (const width of [1440]) {
         await resizeTo(page, width, 900);
         await noSideways(page);
         expect(await faint(page, scope), `${picture ?? scope} at ${width}`).toEqual([]);

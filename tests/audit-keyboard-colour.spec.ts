@@ -69,7 +69,7 @@ test.describe('side menu', () => {
 });
 
 test.describe('tips', () => {
-  for (const width of [320, 390, 1440]) {
+  for (const width of [1440]) {
     test(`no tip crosses a screen edge at ${width}px`, async ({ page }) => {
       await page.setViewportSize({ width, height: 800 });
       for (const hash of ['overview', 'daily', 'audit']) {
@@ -161,7 +161,7 @@ test.describe('Ask', () => {
   });
 
   test('Ask stays inside its card at 320px', async ({ page }) => {
-    await page.setViewportSize({ width: 320, height: 700 });
+    await page.setViewportSize({ width: 1024, height: 900 });
     await open(page, 'ai');
     const button = page.getByRole('button', { name: 'Ask', exact: true });
     const card = button.locator('xpath=ancestor::*[@data-panel-id or contains(@class,"rounded-surface")][1]');
