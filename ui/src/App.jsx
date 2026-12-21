@@ -87,6 +87,7 @@ import { mergeVia, viaSentence } from './lib/via.js'
 import './components/frame.css'
 import { BrandLogoImg } from './components/BrandLogo.jsx'
 import { useWriteTarget } from './lib/writeTarget.js'
+import { dropWaiting, pageHeld, whenFree } from './lib/wizardState.js'
 import { offNames, partsFor, pageOn, jobOn, useGroups } from './lib/groups.js'
 
 const Provision = lazy(() => import('./tabs/Provision.jsx'))
@@ -379,6 +380,20 @@ export default function App() {
   const searchable = [...(allowed('demos') ? [{ ...DEMOS_PAGE, words: '' }] : []), ...shownJobs, ...(allowed('demos') ? [PRESENT] : [])]
   const Active = PAGES.find((t) => t.id === tab)?.el ?? Overview
 
+  // A part switched off while one of its changes is on its way, or its result is
+  // on screen, keeps that page until it is done, so the outcome is never lost.
+  const opened = useRef('')
+  const [, redraw] = useState(0)
+  const waits = !allowed(tab) && opened.current === tab && pageHeld()
+  const shown = allowed(tab) || waits
+  useEffect(() => { opened.current = shown ? tab : '' }, [shown, tab])
+  useEffect(() => {
+    if (!waits) return undefined
+    const free = () => redraw((n) => n + 1)
+    whenFree(free)
+    return () => dropWaiting(free)
+  }, [waits])
+
   const mainRef = useRef(null)
   const settingsBtnRef = useRef(null)
   const openSettings = () => setShowAccounts(true)
@@ -491,7 +506,7 @@ export default function App() {
               <FrameTabs.Provider value={frame}><main ref={mainRef} tabIndex={-1} aria-label={`${activeLabel} page`} className="frame-main">
                 <TabErrorBoundary tab={tab}>
                   <Suspense fallback={<TabLoading />}>
-                    {allowed(tab) || tab === 'health-report' ? <Active page={tab} title={activeLabel} pages={shownTabs} healthReport={healthReport} onOpenSettings={section => setShowAccounts(section)} /> : (
+                    {shown || tab === 'health-report' ? <Active page={tab} title={activeLabel} pages={shownTabs} healthReport={healthReport} onOpenSettings={section => setShowAccounts(section)} /> : (
                       <p className="p-5 text-copy text-txt" data-group-off="">This page is switched off. Turn on {offNames(partsFor(TABS.find((t) => t.id === tab)?.gate || tab))} in Parts and settings.</p>
                     )}
                   </Suspense>
