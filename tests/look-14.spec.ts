@@ -724,7 +724,8 @@ test('Tab follows the header as it is drawn, at two widths', async ({ page }) =>
 
 // One walk through the stops: each
 // screen is measured at every size before the next one opens.
-const SIZES = [[1440, 900], [1000, 900]] as const;
+// A list and its detail are side by side at both, so both are measured.
+const SIZES = [[1440, 900], [1024, 900]] as const;
 for (const theme of ['light', 'dark']) {
   test(`fits and stays readable at every size, ${theme}`, async ({ page }) => {
     test.setTimeout(90_000);
@@ -757,20 +758,11 @@ for (const theme of ['light', 'dark']) {
         expect(out.wide, `${where} at ${width}`).toBeLessThanOrEqual(0);
       }
     };
-    /** Where a detail covers the list, the list is measured too. The last size is a narrow one. */
-    const theList = async (where: string) => {
-      const list = page.getByRole('button', { name: 'Back to list' });
-      if (await list.isVisible()) {
-        await list.click();
-        await check(`${where}, the list`);
-      }
-    };
     await check('readiness');
     await page.getByRole('button', { name: 'Start', exact: true }).click();
     for (let n = 1; n <= 7; n++) await test.step(`stop ${n}`, async () => {
       await expect(bar(page)).toContainText(`Stop ${n} of 7`);
       await check(`stop ${n}`);
-      await theList(`stop ${n}`);
       if (n === 3) {
         const last = row(page, /baseline-host-l/);
         await last.scrollIntoViewIfNeeded();

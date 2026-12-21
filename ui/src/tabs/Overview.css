@@ -87,6 +87,8 @@
 .ov-charts [data-card-grid] { --grid-tracks: 6; grid-template-columns: repeat(6, minmax(0, 1fr)) }
 /* Panels without a box: a hairline over each, on Overview, Morning review and Incidents. */
 :is(.ov-charts, .ov-flat) [data-panel-id] { padding: 14px 0; border-width: 1px 0 0; border-radius: 0; background: none; box-shadow: none; min-width: 0 }
+/* A flat panel has no side padding, so its content would lie over the strip that resizes it. */
+:is(.ov-charts, .ov-flat) [data-layout-resize] { right: -5px; z-index: 1 }
 /* Arrange panels is there, and quiet. */
 :is(#ov-panels, .ov-flat) > [data-testid="hidden-tiles"] { justify-content: flex-end; margin: 0 }
 :is(#ov-panels, .ov-flat) > [data-testid="hidden-tiles"] [data-layout-arrange] { border-color: transparent; background: none; color: var(--color-link); font-weight: 500 }
