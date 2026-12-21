@@ -24,7 +24,7 @@ const rowBtn = 'flex-1 min-w-0 flex items-center gap-2 px-2.5 py-1.5 rounded-con
 // The seven sections of the drawer, in the order they are listed.
 const SECTIONS = [
   { id: 'connections', label: 'Connections' },
-  { id: 'pages', label: 'Pages' },
+  { id: 'pages', label: 'Parts' },
   { id: 'purpose', label: "What it's for" },
   { id: 'write', label: 'Allow changes' },
   { id: 'integrations', label: 'Integrations' },
@@ -900,8 +900,8 @@ export default function TenantManager({ onClose, onOpenHelp, onOpenSetup, initia
 
             </section>
 
-            <section className={section === 'pages' ? '' : 'hidden'} aria-label="Pages">
-            <SectionTitle says="Choose which parts of Bloxsmith the menu shows.">Pages</SectionTitle>
+            <section className={section === 'pages' ? '' : 'hidden'} aria-label="Parts">
+            <SectionTitle says="Choose which parts of Bloxsmith show.">Parts</SectionTitle>
               <GroupSwitches />
             </section>
 

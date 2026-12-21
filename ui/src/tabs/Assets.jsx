@@ -259,7 +259,7 @@ export default function Assets() {
           <Fold name="Coverage gaps" asked={gap} failed={missing(coverage)}>{gaps}</Fold>
           <p className="net-more">
             To manage or unmanage devices, list the unmanaged ones, sort the list or arrange the panels,{' '}
-            <button type="button" className="text-link underline underline-offset-2" onClick={() => setView('advanced')}>switch to Advanced</button>.
+            <button type="button" className="text-link underline underline-offset-2" onClick={() => setView('advanced')}>show every panel</button>.
           </p>
         </div>
       )}

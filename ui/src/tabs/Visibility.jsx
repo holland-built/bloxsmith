@@ -284,7 +284,7 @@ export default function Visibility({ healthReport, onOpenSettings }) {
               </div>
             )
           })}
-          {!advanced && <p className="rp-more">To see every group at once, <button type="button" className="rp-link" onClick={() => setView('advanced')}>switch to Advanced</button>.</p>}
+          {!advanced && <p className="rp-more">To see every group at once, <button type="button" className="rp-link" onClick={() => setView('advanced')}>show every panel</button>.</p>}
           </div>
         </div>
       ) : null}

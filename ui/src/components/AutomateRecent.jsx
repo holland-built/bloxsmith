@@ -16,7 +16,7 @@ export default function AutomateRecent({ api: feed, ro }) {
   const api = useHeld(feed)
   const demo = api.data?.demo ?? {}
   const tenant = api.data?.tenant
-  const { product } = useGroups()
+  const { automation: product } = useGroups()
   // Another account's jobs, and ones with nothing to remove, are on Made with
   // Bloxsmith. With Product off that page is gone, so every demo still there in
   // this account is listed here with its Remove.

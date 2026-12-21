@@ -52,7 +52,7 @@ func TestStreamPanicDoesNotKillTheServer(t *testing.T) {
 	}
 	// A Demo route, so that switch has to be on.
 	d.StateDir = dir
-	if err := d.saveGroups(groupSwitches{Demo: true}); err != nil {
+	if err := d.saveGroups(groupSwitches{Demos: true}); err != nil {
 		t.Fatal(err)
 	}
 	h := New(d)

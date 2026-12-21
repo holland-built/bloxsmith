@@ -1240,7 +1240,7 @@ function SearchPage({ params }) {
       {novice && q && (
         <p className="sr-more">
           To see every source at once,{' '}
-          <button type="button" className="text-link underline underline-offset-2" onClick={() => setView('advanced')}>switch to Advanced</button>.
+          <button type="button" className="text-link underline underline-offset-2" onClick={() => setView('advanced')}>show every panel</button>.
         </p>
       )}
       </div>

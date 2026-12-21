@@ -120,7 +120,7 @@ export default function Lab() {
   const [seen, setSeen] = useState(null)
   const [removal, setRemoval] = useState(null)
   const filled = useRef(false)
-  const tenant = useReadOnly()
+  const tenant = useReadOnly('demos')
   const turn = useRef(0) // only the newest read of the list counts
   const opened = useRef('') // the lab on screen, for an answer that comes late
 

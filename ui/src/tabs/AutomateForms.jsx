@@ -91,7 +91,7 @@ export default function AutomateForms({ job, slots, isLong, hidden, moved, switc
       </div>
       <nav id="automate-jobs" aria-label="Jobs" className={`${job === 'edit' ? 'hidden' : `${listOpen ? '' : 'hidden'} md:block`} self-start md:border-r md:border-border md:pr-3`}>
         <ul>
-          <li hidden={!switches.product}>
+          <li hidden={!switches.automation}>
             <JobLink href={hrefOf(DESCRIBE[0])} current={job === DESCRIBE[0]}
               onClick={() => { setListOpen(false); if (job === DESCRIBE[0]) focusJob(job) }}>{DESCRIBE[1]}</JobLink>
           </li>
@@ -110,7 +110,7 @@ export default function AutomateForms({ job, slots, isLong, hidden, moved, switc
             </ul>
           </div>
         ))}
-        {switches.product && <div role="group" aria-label="What was made">
+        {switches.automation && <div role="group" aria-label="What was made">
           <p aria-hidden="true" className="text-copy text-muted mt-4 mb-1">What was made</p>
           <ul><li><JobLink href="#made">Undo a job</JobLink></li></ul>
         </div>}
@@ -128,7 +128,7 @@ export default function AutomateForms({ job, slots, isLong, hidden, moved, switc
               {/* An example fills the form the way Plan it does: a fresh form with its answers. */}
               {demo && <Suspense fallback={null}><DemoExamples job={id} onPick={(answers) => openPlanned({ job: id, answers })} /></Suspense>}
               {!jobOn(switches, id)
-                ? <><p className="text-copy text-txt" data-group-off="">This job is switched off. Turn on {offNames([id === 'demo' ? 'demo' : 'product'])} in Settings.</p><Shown on={formShown} /></>
+                ? <><p className="text-copy text-txt" data-group-off="">This job is switched off. Turn on {offNames([id === 'demo' ? 'demos' : 'automation'])} in Parts and settings.</p><Shown on={formShown} /></>
                 : id === DESCRIBE[0]
                 ? <Suspense fallback={Wait}><PlanBox onOpen={openPlanned} /><Shown on={formShown} /></Suspense>
                 : FULL[id]

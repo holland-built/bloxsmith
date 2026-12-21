@@ -150,7 +150,7 @@ function NeedsAction({ board, services, problems, license, nowMs }) {
             </optgroup>
           ))}
         </Select>
-      ) : <button type="button" className="br-more-tools" onClick={() => { setView('advanced'); setGoOn(true) }}>Filter and trends in Advanced</button>}
+      ) : <button type="button" className="br-more-tools" onClick={() => { setView('advanced'); setGoOn(true) }}>Filter</button>}
     </span>
   )
   const showAll = () => { setFilter(''); setGoOn(true) }

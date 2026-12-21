@@ -56,5 +56,5 @@ export function subscribePurpose(listener) {
 export function usePurpose() {
   const picked = useSyncExternalStore(subscribePurpose, getPurpose, getPurpose)
   // Demo data and examples are part of the Demo switch.
-  return useGroups().demo ? picked : DEFAULT_PURPOSE
+  return useGroups().demos ? picked : DEFAULT_PURPOSE
 }

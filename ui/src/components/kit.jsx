@@ -6,6 +6,7 @@ import TextInput from './ax/TextInput.jsx'
 // tests cover them. Red means critical, amber means warning and green means
 // healthy, the same meaning the charts already use.
 import { useEffect, useId, useRef, useState } from 'react'
+import SubTabs from './SubTabs.jsx'
 import { FieldError, FIELD_CLS, FOCUS_RING } from './ui.jsx'
 import { jumpToPanel } from '../lib/jumpToPanel.js'
 import { MACHINE_TEXT } from '../lib/machineText.js'
@@ -95,9 +96,9 @@ export function HeadlineStrip({ items, label }) {
 // Every page's title, one size on every page (owner, 2026-11-24: titles had
 // drifted to 26px, 20px and 14px). The size is .page-title in index.css, marked
 // important so no page's own stylesheet can move it again; spacing stays the
-// page's (className).
+// page's (className). The other pages of the same part are links beside it.
 export function PageTitle({ children, className = '', id }) {
-  return <h1 id={id} className={`page-title ${className}`}>{children}</h1>
+  return <div className={`page-head ${className}`}><h1 id={id} className="page-title">{children}</h1><SubTabs /></div>
 }
 
 // The Change tabs' task rail: a list of the panels on the page, beside them,

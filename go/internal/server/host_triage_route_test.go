@@ -13,7 +13,7 @@ func TestHostTriageRoute_GetOnlyRegisteredAndGrouped(t *testing.T) {
 	if !slices.Contains(allRoutes(t), "GET /api/csp/host-triage") {
 		t.Fatal("GET /api/csp/host-triage is not registered")
 	}
-	if groupByPath["/api/csp/host-triage"] != grpProduct {
+	if groupByPath["/api/csp/host-triage"] != grpDashboard {
 		t.Fatal("host triage must be classified as Product")
 	}
 	// The same route registration as production, without unrelated auth/write

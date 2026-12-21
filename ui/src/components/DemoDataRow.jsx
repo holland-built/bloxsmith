@@ -51,7 +51,7 @@ const madeOn = (run) => {
 // (the demo zone absent from the zone list); the row then reads as partial.
 export default function DemoDataRow({ removable = false, missing = '' }) {
   const api = useDemoData()
-  const ro = useReadOnly()
+  const ro = useReadOnly('demos')
   const refGate = useRefGate()
   const d = api.data
   const read = demoState(d)

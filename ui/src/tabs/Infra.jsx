@@ -284,7 +284,7 @@ export default function Infra() {
           <p className="net-more">
             <Discovered tile={items.at(-1)} stale={staleText(discovery)} />{' '}
             To see every panel at once, filter the hosts by reason, or move, resize or hide a panel,{' '}
-            <button type="button" className="text-link underline underline-offset-2" onClick={() => setView('advanced')}>switch to Advanced</button>.
+            <button type="button" className="text-link underline underline-offset-2" onClick={() => setView('advanced')}>show every panel</button>.
           </p>
         </div>
       )}

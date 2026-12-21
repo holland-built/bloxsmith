@@ -68,7 +68,7 @@ const VIEWS = {
 }
 
 export default function DemoViews({ show }) {
-  const tenant = sure(useReadOnly())
+  const tenant = sure(useReadOnly('demos'))
   const { title, note, Body } = VIEWS[show]
   return (
     <div className="px-6 py-5" data-demo-view={show}>

@@ -14,7 +14,7 @@ import DemoDataRow from './DemoDataRow.jsx'
 
 export default function DemoExamples({ job, onPick }) {
   const demo = useDemoData()
-  const { readOnly } = useReadOnly()
+  const { readOnly } = useReadOnly('demos')
   const real = readOnly && demoState(demo.data).state !== 'ready'
   const realJob = real && ['ip', 'dns', 'network', 'edit'].includes(job)
   const spacesApi = useApi(realJob ? '/api/desk/spaces' : null, SHARE_PICKER)

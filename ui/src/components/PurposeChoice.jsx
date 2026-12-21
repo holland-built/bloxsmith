@@ -18,7 +18,7 @@ const CHOICES = [
 export default function PurposeChoice({ idPrefix, removable = false, headingLevel = 3 }) {
   const purpose = usePurpose()
   const H = `h${headingLevel}`
-  const { demo } = useGroups()
+  const { demos: demo } = useGroups()
   if (!demo) return <p className="text-copy text-muted">Demo space and examples are switched off. Turn on Demo in Settings, under Pages.</p>
   return (
     <div className="flex flex-col gap-3" data-purpose-choice="">

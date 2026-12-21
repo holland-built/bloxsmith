@@ -69,7 +69,7 @@ const inputCls = `${FIELD_CLS} w-full`
 const WriteTarget = createContext(null)
 
 function useWriteAccess() {
-  const ro = useReadOnly()
+  const ro = useReadOnly(mode === 'seed' ? 'demos' : 'automation')
   const tenant = useMemo(() => sure(ro), [ro])
   return { ...ro, loading: ro.read === 'checking', error: ro.read === 'failed' && !ro.data && 'Could not read whether this account allows changes.', tenant }
 }

@@ -63,23 +63,23 @@
    A measured series is the same green as the page's marks. */
 @theme {
   --container-ledger: 1118px;
-  --color-background-body: #101815;
-  --color-background-card: #101815;
-  --color-text-primary: #F3FAF6;
-  --color-text-secondary: #B4C5BD;
-  --color-border: #34473D;
-  --color-accent: #09663E;
-  --color-accent-hover: #05492C;
-  --color-accent-pressed: #043A23;
+  --color-background-body: #050607;
+  --color-background-card: #050607;
+  --color-text-primary: #FCFCFD;
+  --color-text-secondary: #AEB6C2;
+  --color-border: #414347;
+  --color-accent: #E2E3E5;
+  --color-accent-hover: #C9CBCF;
+  --color-accent-pressed: #B4B7BC;
   /* The restore preview uses the same green action as the rest of the app. */
   --color-action-solid: var(--color-accent);
   --color-on-action: var(--color-on-accent);
-  --color-accent-muted: #123B2C;
+  --color-accent-muted: #21312F;
   --color-pick-bg: var(--color-accent-muted);
   /* The mark that says "this one": focus rings, picked edges, drop lines. The
      button fill is the same green in both themes and too dark for a thin line
      on the dark page, so border, ring and outline utilities take the mark. */
-  --color-accent-mark: #5FED83;
+  --color-accent-mark: #A8E7CB;
   --border-color-accent: var(--color-accent-mark);
   --ring-color-accent: var(--color-accent-mark);
   --outline-color-accent: var(--color-accent-mark);
@@ -90,38 +90,38 @@
   --color-line: var(--color-border);
   --color-line-2: var(--color-border);
   /* Text-bearing fills are separate from decorative border greys. */
-  --color-fill-quiet: #18231E;
-  --color-fill-row-hover: #18231E;
-  --color-fill-hover: #34473D;
-  --color-other-text: #B4C5BD;
+  --color-fill-quiet: #141516;
+  --color-fill-row-hover: #141516;
+  --color-fill-hover: #24262A;
+  --color-other-text: #AEB6C2;
   --color-field: var(--color-background-body);
   --color-border-hover: var(--color-field-border);
   /* Fields need a stronger edge than the decorative card border. */
-  --color-field-border: #6F867B;
+  --color-field-border: #838891;
   --color-txt: var(--color-text-primary);
   --color-field-txt: var(--color-text-primary);
   --color-muted: var(--color-text-secondary);
   --color-dim: var(--color-text-secondary);
   --color-grid: var(--color-border);
   --color-tick: var(--color-text-secondary);
-  --color-link: #81EFAF;
+  --color-link: #9EBEEA;
   /* A measured series and a healthy state remain separate roles. */
-  --color-series: #5FED83;
+  --color-series: #A8E7CB;
   --color-purple: #1E8A96;
   --color-ok: #64AF4C;
-  --color-warn: #FFCB82;
+  --color-warn: #E9B798;
   --color-crit: #FF9B92;
   --color-other: #62666D;
   --color-sev-high: #FF9B92;
   /* Astryx: small marks, controls, and cards/menus. Dashboard pills stay pills. */
   --radius-surface: 12px;
-  --radius-control: 10px;
+  --radius-control: 9px;
   --radius-mark: 6px;
 
-  --color-on-accent: #FFFFFF;
-  --color-on-crit: #101815;
-  --color-on-ok: #101815;
-  --color-on-warn: #101815;
+  --color-on-accent: #131416;
+  --color-on-crit: #050607;
+  --color-on-ok: #050607;
+  --color-on-warn: #050607;
   --font-sans: "Inter", system-ui, -apple-system, sans-serif;
 
   /* ---------- type: three sizes, and weight carries the rest ----------
@@ -173,17 +173,17 @@
 /* Keep app root reads as hex: the generated Astryx theme layer overrides
    Tailwind's @theme defaults on html[data-astryx-theme]. */
 :root {
-  --color-background-body: #101815;
-  --color-background-card: #101815;
-  --color-text-primary: #F3FAF6;
-  --color-text-secondary: #B4C5BD;
-  --color-border: #34473D;
-  --color-accent: #09663E;
-  --color-accent-hover: #05492C;
-  --color-accent-pressed: #043A23;
-  --color-accent-muted: #123B2C;
-  --color-link: #81EFAF;
-  --color-on-accent: #FFFFFF;
+  --color-background-body: #050607;
+  --color-background-card: #050607;
+  --color-text-primary: #FCFCFD;
+  --color-text-secondary: #AEB6C2;
+  --color-border: #414347;
+  --color-accent: #E2E3E5;
+  --color-accent-hover: #C9CBCF;
+  --color-accent-pressed: #B4B7BC;
+  --color-accent-muted: #21312F;
+  --color-link: #9EBEEA;
+  --color-on-accent: #131416;
 }
 
 :root {
@@ -203,8 +203,8 @@
   /* Slot 4 adjusted in HSL lightness only for small text (marks stay exact). */
   --color-purple-text: #4FB3BE;
   /* Chart roles for step 2. Series labels use text colours, not mark colours. */
-  --color-series-1: #5FED83;
-  --color-chart-time-quiet: #2B7A4B;
+  --color-series-1: #A8E7CB;
+  --color-chart-time-quiet: #55796A;
   --chart-label-size: 12px;
   --chart-number-size: 26px;
   --chart-ring-number-size: 20px;
@@ -230,11 +230,11 @@
   --color-chart-no-data: #1C1D21;
   --color-chart-no-data-edge: var(--color-other);
   /* Low ramp steps need gaps and a value tooltip; they are not standalone marks. */
-  --color-sequential-1: #12301F;
-  --color-sequential-2: #1B5233;
-  --color-sequential-3: #2B7A4B;
-  --color-sequential-4: #5FED83;
-  --color-sequential-5: #C4F9D2;
+  --color-sequential-1: #21312F;
+  --color-sequential-2: #3A564C;
+  --color-sequential-3: #55796A;
+  --color-sequential-4: #A8E7CB;
+  --color-sequential-5: #DDF7EB;
   --color-diverging-1: #FFC79A;
   --color-diverging-2: #F0883E;
   --color-diverging-3: #8A4E22;
@@ -253,7 +253,7 @@
 
   --pill-crit-bg: #48221F;
   --pill-crit-fg: var(--color-crit);
-  --pill-warn-bg: #402C14;
+  --pill-warn-bg: #2B2626;
   --pill-warn-fg: var(--color-warn);
   --pill-ok-bg: #1e3324;
   --pill-ok-fg: var(--color-ok);
@@ -273,31 +273,31 @@
   --color-crit-on-pick: #AF281F;
   --color-warn-on-pick: #854309;
   /* Measured quiet fill: all house status text clears 4.5:1 here. */
-  --color-fill-quiet: #F5F8F7;
-  --color-fill-row-hover: #F5F8F7;
-  --color-fill-hover: #D8E1DD;
+  --color-fill-quiet: #F4F2F4;
+  --color-fill-row-hover: #F4F2F4;
+  --color-fill-hover: #EEEDEF;
   --color-purple-text: #097480;
   --color-other: #86868B;
-  --color-other-text: #52645D;
+  --color-other-text: #61616B;
   --color-sev-high: #AF281F;
   --pill-neutral-bg: var(--color-fill-quiet);
   --pill-neutral-fg: var(--color-text-secondary);
   --color-background-body: #FFFFFF;
   --color-background-card: #FFFFFF;
-  --color-text-primary: #14221E;
-  --color-text-secondary: #52645D;
-  --color-border: #D8E1DD;
-  --color-accent: #09663E;
-  --color-accent-hover: #05492C;
-  --color-accent-pressed: #043A23;
-  --color-accent-muted: #E9F8F0;
-  --color-accent-mark: #168550;
-  --color-field-border: #73867D;
-  --color-link: #08643A;
-  --color-series: #168550;
+  --color-text-primary: #282A30;
+  --color-text-secondary: #61616B;
+  --color-border: #E4E2E4;
+  --color-accent: #181D26;
+  --color-accent-hover: #333A47;
+  --color-accent-pressed: #0B0E13;
+  --color-accent-muted: #E1F3EB;
+  --color-accent-mark: #10583E;
+  --color-field-border: #797983;
+  --color-link: #1756AD;
+  --color-series: #10583E;
   --color-purple: #0A7E8C;
   --color-ok: #198100;
-  --color-warn: #854309;
+  --color-warn: #952B05;
   --color-crit: #AF281F;
   --color-on-accent: #FFFFFF;
   --color-on-ok: #FFFFFF;
@@ -305,13 +305,13 @@
   --color-on-warn: #FFFFFF;
   --pill-ok-bg: #f1f8ee;
   --pill-crit-bg: #FFEDEA;
-  --pill-warn-bg: #FFF1D9;
+  --pill-warn-bg: #FFF1E4;
   --shadow-surface: none;
   --shadow-overlay: 0 8px 24px rgb(0 0 0 / .12);
 
   /* Chart roles for step 2. Series labels use text colours, not mark colours. */
-  --color-series-1: #168550;
-  --color-chart-time-quiet: #4FA57A;
+  --color-series-1: #10583E;
+  --color-chart-time-quiet: #8FB5A5;
   --color-series-2: #C2570C;
   --color-series-3: #12305F;
   --color-series-4: #0A7E8C;
@@ -330,11 +330,11 @@
   --color-chart-no-data: #E8E8ED;
   --color-chart-no-data-edge: var(--color-other);
   /* Low ramp steps need gaps and a value tooltip; they are not standalone marks. */
-  --color-sequential-1: #DDF2E7;
-  --color-sequential-2: #A5D8BE;
-  --color-sequential-3: #4FA57A;
-  --color-sequential-4: #168550;
-  --color-sequential-5: #08462B;
+  --color-sequential-1: #E1F3EB;
+  --color-sequential-2: #B9D6C9;
+  --color-sequential-3: #8FB5A5;
+  --color-sequential-4: #10583E;
+  --color-sequential-5: #08301F;
   --color-diverging-1: #8A3C06;
   --color-diverging-2: #C2570C;
   --color-diverging-3: #EBB088;
@@ -388,13 +388,11 @@
    size written any other way. */
 :root {
   --text-title: 20px;
-  --text-page: 33px;
+  --text-page: 24px;
   --text-num: 28px;
   --text-label: 13.5px;
   --text-hint: 12.5px;
 }
-@media (max-width: 1160px) { :root { --text-page: 32px; } }
-@media (max-width: 767px) { :root { --text-page: 26px; } }
 
 :root {
   --sp-card-pad: 12px;

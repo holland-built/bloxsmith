@@ -76,7 +76,7 @@ export default function DemoServer() {
   const feed = useApi('/api/demo/status')
   const status = useHeld(feed)
   const refGate = useRefGate()
-  const tenant = sure(useReadOnly())
+  const tenant = sure(useReadOnly('demos'))
   const st = status.data
   // A run that is still going, started here, in another tab or before this page
   // was opened. It is read again until it ends, and nothing starts beside it.

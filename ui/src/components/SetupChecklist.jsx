@@ -28,7 +28,7 @@ export default function SetupChecklist({ onClose, onOpenBrand, brandOpen }) {
   const headingRef = useRef(null)
   const [openId, setOpenId] = useState('access')
   const vault = useApi('/api/vault/status')
-  const demoOn = useGroups().demo
+  const demoOn = useGroups().demos
   const demo = useApi(demoOn ? '/api/demo/status' : null)
   const brand = useApi('/api/brand')
   const templates = useApi('/api/templates')

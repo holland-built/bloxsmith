@@ -1,4 +1,5 @@
 import { lazy, useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { createPortal } from 'react-dom'
 import { tokenFetch } from '../lib/authFetch.js'
 import { noteTenant, refreshFeeds, useApi, useWatcherCount } from '../lib/api.js'
 import { setGroups } from '../lib/groups.js'
@@ -91,7 +92,8 @@ const subscribeHash = (cb) => {
   return () => window.removeEventListener('hashchange', cb)
 }
 
-export default function ConnStatus({ write }) {
+/** The account in the header. What a change to it would do goes to `foot`, the bottom bar. */
+export default function ConnStatus({ write, foot }) {
   const [locked, setLocked] = useState(false)
   const [open, setOpen] = useState(false)
   const chipRef = useRef(null)
@@ -333,10 +335,10 @@ export default function ConnStatus({ write }) {
   const chipCls = 'frame-conn'
   // What a change would do stands on its own at the other end of the row, so a
   // long account name cannot push it out of sight. It wraps, and is never cut.
-  const permission = writeWords && (
+  const permission = writeWords && foot && createPortal(
     <span data-permission={writeIcon === 'check' ? 'allowed' : ''} className={`frame-permission ${writeTone}`}>
       {writeIcon && <NavIcon name={writeIcon} size={14} />}<span data-write="">{writeWords}</span>
-    </span>
+    </span>, foot,
   )
 
   if (!canSwitch) {

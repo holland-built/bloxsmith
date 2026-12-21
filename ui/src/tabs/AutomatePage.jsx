@@ -94,7 +94,7 @@ export default function AutomatePage() {
   const kept = useRef(inUse)
   if (!pageHeld()) kept.current = inUse
   const account = kept.current
-  const [savedState, setState] = useState(() => follow({ account, job: switches.product ? 'ip' : 'demo', slots: {} }, hp))
+  const [savedState, setState] = useState(() => follow({ account, job: switches.automation ? 'ip' : 'demo', slots: {} }, hp))
   const state = scopeWizardAccount(savedState, account)
   if (state !== savedState) setState(state)
   // The made list can name a new account before the switch itself is noticed.
@@ -173,7 +173,7 @@ export default function AutomatePage() {
         <Suspense fallback={Wait}><AutomateForms {...{ job, slots, isLong, hidden: !!quickForm, moved: opened.current !== job, switches, demo, ro, pageTitle, formShown, fullOpen, openPlanned, focusJob, hrefOf }} onBuilt={runsApi.refetch} /></Suspense>
       </div>}
       {/* The quick forms and Edit hide the job list, so its link is here too. */}
-      {switches.product && (quickForm || job === 'edit') && (
+      {switches.automation && (quickForm || job === 'edit') && (
         // A box of its own, so a finger gets the 44px every control has on touch.
         <p><a href={DELETE_OTHER} className={`inline-flex items-center text-copy text-link underline underline-offset-2 ${FOCUS_RING}`}>Delete another item</a></p>
       )}

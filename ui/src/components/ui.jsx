@@ -2675,10 +2675,10 @@ export function PageHelp({ anchor }) {
         aria-haspopup="dialog"
         aria-expanded={open}
         aria-label="Help for this page"
-        className="frame-foot-row"
+        title="Help for this page"
+        className="frame-icon"
       >
         <NavIcon name="help" size={18} />
-        Help
       </button>
       {open && createPortal(
         // No fallback element: the panel is the only thing on screen that would

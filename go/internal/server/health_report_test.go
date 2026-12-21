@@ -89,8 +89,8 @@ func TestHealthReportRoutesRegisteredInCorrectGroups(t *testing.T) {
 		registered[pattern] = true
 	}
 	for pattern, want := range map[string]group{
-		"GET /api/health-report":               grpHealth,
-		"GET /api/topology":                    grpHealth,
+		"GET /api/health-report":               grpReports,
+		"GET /api/topology":                    grpReports,
 		"POST /api/vault/tenant-health-report": grpAlways,
 	} {
 		_, path := splitPattern(pattern)
@@ -108,7 +108,7 @@ func TestHealthReportHealthGroupOffBlocksReports(t *testing.T) {
 	if res := d.Vault.SetHealthReport(id, true); res["ok"] != true {
 		t.Fatal(res)
 	}
-	if err := d.saveGroups(groupSwitches{Product: true, Demo: true}); err != nil {
+	if err := d.saveGroups(groupSwitches{Dashboard: true, Automation: true, Demos: true}); err != nil {
 		t.Fatal(err)
 	}
 	for _, path := range []string{"/api/health-report", "/api/health-report?format=md", "/api/topology?format=json", "/api/topology?format=drawio"} {
