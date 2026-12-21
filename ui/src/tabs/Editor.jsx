@@ -1,3 +1,4 @@
+import { useOnPartOff } from '../lib/groups.js'
 import TextInput from '../components/ax/TextInput.jsx'
 import { useEffect, useRef, useState } from 'react'
 import { DevicesInput } from '../components/kit.jsx'
@@ -634,6 +635,7 @@ export default function Editor({ start: params = {}, ro = false, tenant }) {
     label: nounOf(f.label.replace(/\s*\(.*\)$/, '')), now: String(loaded[f.key] ?? '') || 'None', after: String(previewFields.current[f.key] ?? '') || 'None',
   })) : []
 
+  useOnPartOff('automation', () => { if (!writing && (status === 'previewed' || status === 'busy')) reset() })
   const reset = () => { previewGeneration.current++; editedWhileBusy.current = true; setPreview(null); setStale(false); setStatus('idle'); setResult(null); disarmDelete() }
   const restart = () => {
     reset(); setEditId(''); setFields({}); setLoaded(null); setCreating(false); setDeep(null)

@@ -7,7 +7,7 @@ const CHECKING = { word: 'Checking…' }
 const UNREAD = { word: "Couldn't check", tone: 'warn' }
 export const NOT_CHECKED = { word: 'Not checked' }
 
-const read = (api, has) => (has(api.data) ? null : api.error ? UNREAD : api.data ? UNREAD : CHECKING)
+const read = (api, has) => (api.error ? UNREAD : has(api.data) ? null : api.data ? UNREAD : CHECKING)
 
 // `runs` are the ones still there; `ready` is the word their record uses for done.
 function of(runs, ready, none) {
@@ -16,7 +16,7 @@ function of(runs, ready, none) {
   if (is('building')) return { word: 'Building', built: true }
   if (is('removing')) return { word: 'Being removed', built: true }
   if (is('failed', 'remove-failed')) return { word: 'Did not finish', tone: 'warn', built: true }
-  if (is(ready)) return { word: runs.length === 1 ? 'Built' : `${runs.length} built`, built: true }
+  if (runs.every((r) => r.status === ready)) return { word: runs.length === 1 ? 'Built' : `${runs.length} built`, built: true }
   return { word: 'Not known', tone: 'warn', built: true }
 }
 const mine = (runs, tenant) => runs.filter((r) => r.status !== 'removed' && (!r.tenant || r.tenant === tenant))

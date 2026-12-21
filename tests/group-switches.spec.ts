@@ -1,6 +1,8 @@
 import type { Page, Route } from '@playwright/test';
 import { test, expect, openSettings } from './fixtures';
 import { installBaselineWorld } from './page-fixtures';
+import { nextStep, startJob } from './wizard-helpers';
+import { pickOption } from './pick-option';
 
 // The four ticks under Parts and settings: a part that is off is gone everywhere.
 const json = (route: Route, body: unknown, status = 200) =>
@@ -93,4 +95,60 @@ test('Settings holds the same four ticks', async ({ page }) => {
   const sheet = page.getByRole('dialog', { name: 'Settings' });
   await sheet.getByRole('button', { name: 'Parts', exact: true }).click();
   await expect(sheet.locator('[data-group-switches]').getByRole('checkbox')).toHaveCount(4);
+});
+
+test('a preview made before Automation was switched off cannot be sent once it is back on', async ({ page }) => {
+  await world(page, only(...NAMES));
+  const sent: { dry?: boolean }[] = [];
+  await page.route('**/api/dns/zones*', (r) => json(r, { zones: [{ id: 'dns/auth_zone/z1', fqdn: 'example.com.', view: 'dns/view/v1' }] }));
+  await page.route('**/api/dns/records', (r) => {
+    if (r.request().method() !== 'POST') return json(r, { records: [] });
+    sent.push(r.request().postDataJSON());
+    return json(r, { ok: true, account: 'a', record: { type: 'A', name: 'host1.example.com.', value: '10.0.0.5' } });
+  });
+  const box = await startJob(page, 'dns');
+  await pickOption(box.getByRole('combobox', { name: 'Zone' }), 'dns/auth_zone/z1');
+  await nextStep(box, 3, 'Details');
+  await box.getByPlaceholder('host or @').fill('host1');
+  await box.getByRole('textbox', { name: 'Value', exact: true }).fill('10.0.0.5');
+  await nextStep(box, 4, 'Check what will be made');
+  await expect(box.locator('[data-write-preview]')).toBeVisible();
+  const checks = sent.length;
+  await page.getByRole('button', { name: 'Parts and settings' }).click();
+  await tick(page, 'Automation').click();
+  await expect(tick(page, 'Automation')).not.toBeChecked();
+  await expect(box.locator('[data-write-preview]')).toHaveCount(0);
+  await tick(page, 'Automation').click();
+  await expect(tick(page, 'Automation')).toBeChecked();
+  await page.keyboard.press('Escape');
+  await expect(box.locator('[data-write-preview]')).toHaveCount(0);
+  await box.locator('.wizard-next').getByRole('button', { name: 'Preview', exact: true }).click();
+  await expect(box.locator('[data-write-preview]')).toBeVisible();
+  expect(sent).toHaveLength(checks + 1);
+  expect(sent.every((b) => b.dry === true)).toBe(true);
+});
+
+test('with Demos off, a demo job says what to turn on instead of offering Undo', async ({ page }) => {
+  await world(page, only('automation'));
+  const items = ['1', '2'].map((n) => ({ id: `ipam/subnet/${n}`, kind: 'subnet', label: `Subnet 10.1.${n}.0/24`, state: 'created' }));
+  const run = (id: string, job: string) => ({ id, job, source: job, title: `The ${job} job`, tenant: 'a', created: new Date().toISOString(), status: 'built', objects: items.map((o) => ({ ...o, id: o.id + id })) });
+  await page.route('**/api/desk/runs*', (r) => json(r, { tenant: 'a', demo: {}, runs: [run('r1', 'demo'), run('r2', 'branch')],
+    older_demos: [{ change: 'd1', tenant: 'a', ip: '10.9.9.9', status: 'ready', created: new Date().toISOString() }] }));
+  await page.goto('/#made');
+  await expect(page.locator('[data-run="r1"]')).toContainText('Turn on Demos in Parts and settings to undo this.');
+  await expect(page.locator('[data-run="r1"]').getByRole('button', { name: /^Undo/ })).toHaveCount(0);
+  await expect(page.locator('[data-run="r2"]').getByRole('button', { name: /^Undo/ })).toBeEnabled();
+  await expect(page.locator('[data-older-demos]')).toContainText('Turn on Demos in Parts and settings to undo this.');
+  await expect(page.locator('[data-older-demos]').getByRole('button', { name: 'Remove' })).toBeDisabled();
+});
+
+test('Yesterday reads neither of the last 24 hours feeds', async ({ page }) => {
+  await world(page, only(...NAMES));
+  const asked: string[] = [];
+  page.on('request', (r) => { if (/\/api\/csp-audit\?/.test(r.url())) asked.push(r.url()); });
+  await page.goto('/#changes?day=yesterday');
+  await expect(page.getByRole('link', { name: 'Activity in Bloxsmith' })).toBeVisible();
+  await page.waitForTimeout(1000);
+  // Yesterday may read its own day; nothing asks for people's counts.
+  expect(asked.filter((u) => u.includes('kind=people'))).toEqual([]);
 });

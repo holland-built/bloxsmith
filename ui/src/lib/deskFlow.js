@@ -2,6 +2,7 @@ import { useCallback, useRef, useState } from 'react'
 import { authFetch } from './authFetch.js'
 import { DOUBT, useSentMark } from './sentMark.js'
 import { useHold } from './useHold.js'
+import { useOnPartOff } from './groups.js'
 
 // The words for a failed run are fetched when one fails. If they cannot be, the
 // safe thing to say is that nobody knows.
@@ -39,6 +40,8 @@ export function useDeskFlow(job, onBuilt, account) {
     setPreview(null)
     setMessage(null)
   }, [])
+
+  useOnPartOff(job === 'demo' ? 'demos' : 'automation', () => { if (status === 'previewed' || (status === 'busy' && !live)) reset() })
 
   async function post(input, dry, madeFor) {
     const mine = ++gen.current

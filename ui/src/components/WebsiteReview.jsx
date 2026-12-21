@@ -53,13 +53,14 @@ export default function WebsiteReview({ site, start = 'block', onClose, onCheck,
   useEffect(() => {
     if (account.read !== 'known') return
     const before = was.current
-    was.current = { id: account.id, readOnly: account.readOnly }
+    const held = account.readOnly || account.partOff
+    was.current = { id: account.id, readOnly: held }
     if (!ready) return
     if (account.id && reading.account !== account.id) {
       drop('The account was switched.')
       window.dispatchEvent(new Event('bx:write-target'))
-    } else if (before?.readOnly && !account.readOnly) drop('Changes are allowed now.')
-  }, [account.read, account.id, account.readOnly, ready, reading.account])
+    } else if (before?.readOnly && !held) drop('Changes are allowed now.')
+  }, [account.read, account.id, account.readOnly, account.partOff, ready, reading.account])
 
   // The pressed button is gone in the next part: keep the keyboard in the box,
   // but never take it from somewhere else on the page.

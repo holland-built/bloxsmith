@@ -23,6 +23,9 @@ test('only what is still there on this account counts', () => {
 })
 
 test('a run that failed is never called built', () => {
+  // The last answer is old news once a refresh fails, and one good run does not vouch for another.
+  assert.equal(word(serverStatus({ data: { tenant: 'a', runs: [{ status: 'ready' }] }, error: new Error('off') })), "Couldn't check")
+  assert.equal(word(serverStatus({ data: { tenant: 'a', runs: [{ status: 'ready' }, { status: 'new word' }] } })), 'Not known')
   assert.equal(word(serverStatus({ data: { tenant: 'a', runs: [{ status: 'ready' }, { status: 'failed' }] } })), 'Did not finish')
   assert.equal(word(labStatus({ data: { tenant: 'a', builds: [{ status: 'remove-failed', tenant: 'a' }] } })), 'Did not finish')
   assert.equal(word(labStatus({ data: { tenant: 'a', builds: [{ status: 'new word', tenant: 'a' }] } })), 'Not known')

@@ -15,6 +15,7 @@ import { isUnclear, writeFailureText } from '../lib/writeFailure.js'
 import { useRefGate } from '../lib/refGate.js'
 import './ax/Button.css'
 import { useHold } from '../lib/useHold.js'
+import { useOnPartOff } from '../lib/groups.js'
 
 // The "are you sure" box: a separate red button, a Cancel, and no timer. With
 // takeFocus, keyboard focus lands on Cancel, so a second Enter cannot delete,
@@ -94,12 +95,16 @@ export default function DeleteCheck({ kind, id, what, ro, onDone, asLink, title,
   const [fail, setFail] = useState(null) // why the confirmed delete did not happen
   const [all, setAll] = useState(false) // the delete-what-is-inside box is open
   const wrapRef = useRef(null)
+  const asked = useRef(0) // a check's late answer is dropped once Automation is switched off
+  useOnPartOff('automation', () => { if (!sending && !fail && !all) { asked.current++; setBusy(false); setCheck(null) } })
 
   async function ask() {
+    const mine = ++asked.current
     setBusy(true)
     setError(null)
     setFail(null)
     const r = await checkDelete(kind, id)
+    if (mine !== asked.current) return
     setBusy(false)
     if (!r.ok) setError(r.data?.error || failureText(r.status, 'check this delete'))
     else setCheck(r.data)

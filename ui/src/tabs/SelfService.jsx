@@ -1,3 +1,4 @@
+import { useOnPartOff } from '../lib/groups.js'
 import Button from '../components/ax/Button.jsx'
 import '../components/ax/choices.css'
 import TextInput from '../components/ax/TextInput.jsx'
@@ -699,6 +700,12 @@ export function ManageRecordsPanel({ start = {}, ro = false }) {
   // Each preview gets a number: closing the form, another row or another zone
   // retires the one on its way, so its late answer cannot arm what is open now.
   const previewRef = useRef(0)
+  useOnPartOff('automation', () => {
+    if (change.sending || !['previewed', 'busy'].includes(status)) return
+    previewRef.current++
+    setStatus('idle'); setPreview(null); setStale(false); setHeld(null); setMessage(null)
+  })
+
   function closeEdit() {
     previewRef.current += 1
     setEditingId(null)

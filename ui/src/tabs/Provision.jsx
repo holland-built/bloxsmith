@@ -1,3 +1,4 @@
+import { useOnPartOff } from '../lib/groups.js'
 import Button from '../components/ax/Button.jsx'
 import '../components/ax/choices.css'
 import '../components/automation.css'
@@ -210,6 +211,12 @@ function useStreamFlow(path, kept = false, job = '') {
     if (store.es) store.changed = true
     else if (status === 'previewed') store.set({ stale: true })
   }
+
+  useOnPartOff(path.includes('demo') ? 'demos' : 'automation', () => {
+    if (live) return
+    if (store.es) { store.es.close(); store.es = null }
+    if (status === 'previewed' || status === 'busy') store.set({ status: 'idle' })
+  })
 
   // The account the preview named goes back with the change, and the server
   // refuses it on any other (desk.go refuseStream).

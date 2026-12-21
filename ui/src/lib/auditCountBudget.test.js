@@ -19,7 +19,7 @@ test('Overview lets the audit count finish its server budget on a cold read', ()
 
 for (const [what, file, read24] of [
   ["review 3: yesterday's", '../tabs/History.jsx', /const people = useApi\(wanted \? yesterdayUrl\(range, 'people'\) : null(?:, (\{[^}]+\}))?\)/],
-  ['recheck 2: the last 24 hours of', '../tabs/Changes.jsx', /const people = useApi\(`[^]*?kind=people[^`]*`(?:, (\{[^}]+\}))?\)/],
+  ['recheck 2: the last 24 hours of', '../tabs/Changes.jsx', /const people = useApi\((?:yesterday \? null : )?`[^]*?kind=people[^`]*`(?:, (\{[^}]+\}))?\)/],
 ]) test(`${what} changes by people may use the server's whole budget on a cold read`, () => {
   const page = read(file)
   const csp = read('../../../go/internal/dashboard/csp.go')

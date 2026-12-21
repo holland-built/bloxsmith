@@ -1,3 +1,4 @@
+import { useOnPartOff } from '../lib/groups.js'
 import TextInput from './ax/TextInput.jsx'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
@@ -110,6 +111,12 @@ export default function ZoneCopyWizard({ zones, initialZone, switched = false, o
     setPlan(null); setResult(null); setError(''); setProgress(null); setStatus('idle')
     setRemovePlan(null); setRemoveState('idle'); setRemoved(null); setConfirmed(false); setForceRef(false)
   }
+
+  useOnPartOff('automation', () => {
+    if (busy) return
+    if (status === 'previewed') clearPlan()
+    else { setRemovePlan(null); setRemoveState((s) => (s === 'previewed' ? 'idle' : s)); setConfirmed(false) }
+  })
 
   async function check() {
     setError(''); setPlan(null); setResult(null)

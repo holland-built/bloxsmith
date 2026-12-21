@@ -2,7 +2,7 @@
 // (go/internal/server/groups.go); this hides what is off. The answer rides on
 // GET /api/vault/status, which the app already reads. A server that says
 // nothing is treated as everything on.
-import { useSyncExternalStore } from 'react'
+import { useEffect, useRef, useSyncExternalStore } from 'react'
 import { PARTS, partOf } from './parts.js'
 
 export const GROUP_SWITCHES = PARTS.map(({ id, label }) => [id, label])
@@ -30,6 +30,17 @@ const subscribe = (l) => {
 }
 export const getGroups = () => current
 export const useGroups = () => useSyncExternalStore(subscribe, getGroups, getGroups)
+
+/** Runs `fn` when a part is switched off, so nothing previewed before that can be applied once it is back on. */
+export function useOnPartOff(part, fn) {
+  const on = !!useGroups()[part]
+  const was = useRef(on), latest = useRef(fn)
+  latest.current = fn
+  useEffect(() => {
+    if (was.current && !on) latest.current()
+    was.current = on
+  }, [on])
+}
 
 /** The parts that bring a page back. Make a change also holds Build a demo. */
 export const partsFor = (id) => (id === 'automate' ? ['automation', 'demos'] : partOf(id) ? [partOf(id).id] : [])

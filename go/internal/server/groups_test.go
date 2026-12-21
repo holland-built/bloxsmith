@@ -97,6 +97,11 @@ func TestGroupOffRefuses(t *testing.T) {
 		want                 bool
 	}{
 		{automation, "GET", "/api/provision/demo/stream?dry=0", "", false},
+		{automation, "GET", "/api/demo/regional-job", "", true},
+		{demo, "GET", "/api/demo/regional-job", "", true},
+		{reports, "GET", "/api/demo/regional-job", "", false},
+		{automation, "GET", "/api/csp/asset-detail?cqid=x", "", true},
+		{demo, "GET", "/api/csp/asset-detail?cqid=x", "", true},
 		{automation, "GET", "/api/teardown/seed-demo/stream", "", false},
 		{automation, "POST", "/api/demo-data", "{}", false},
 		{automation, "POST", "/api/vault/demo", "{}", false},
@@ -357,6 +362,10 @@ func TestGroupNewFileWithAPieceMissingIsDamaged(t *testing.T) {
 		`{"version":2,"dashboard":true,"automation":true,"reports":true,"product":true,"health":true,"demo":true}`,
 		`{"version":3,"dashboard":true,"automation":true,"reports":true,"demos":true,"product":true,"health":true,"demo":true}`,
 		`{"dashboard":false,"product":true,"health":true,"demo":true}`,
+		`{"version":null,"dashboard":null,"automation":null,"reports":null,"demos":null,"product":true,"health":true,"demo":true}`,
+		`{"Version":0,"product":true,"health":true,"demo":true}`,
+		`{"automation":null,"product":true,"health":true,"demo":true}`,
+		`null`,
 	} {
 		d := groupDeps(t)
 		if err := os.WriteFile(filepath.Join(d.StateDir, "groups.json"), []byte(content), 0o600); err != nil {

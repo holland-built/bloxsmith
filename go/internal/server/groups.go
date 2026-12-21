@@ -63,7 +63,7 @@ var routeGroups = map[group][]string{
 		"/api/whoami", "/api/accounts", "/api/switch-account", "/api/mcp/test", "/api/mcp/write-status",
 		// The connection dot and Search, on every page. Reads only.
 		"/api/data", "/api/item/{kind}", "/api/search/ipam", "/api/search/dns", "/api/search/subnet",
-		"/api/dossier", "/api/threat-lookup", "/api/kentik/traffic", "/api/csp/assets", "/api/csp/ip-history",
+		"/api/dossier", "/api/threat-lookup", "/api/kentik/traffic", "/api/csp/assets", "/api/csp/ip-history", "/api/csp/asset-detail",
 	},
 	grpDashboard: {
 		"/api/csp/licence-use", "/api/csp/host-triage", "/api/csp-audit-count", "/api/alerts/snooze",
@@ -92,7 +92,7 @@ var routeGroups = map[group][]string{
 	},
 	grpDemos: {
 		"/api/demo/status", "/api/demo/preflight", "/api/vault/demo", "/api/provision/demo/stream",
-		"/api/teardown/demo/stream", "/api/provision/seed-demo/stream", "/api/teardown/seed-demo/stream", "/api/demo/regional-job",
+		"/api/teardown/demo/stream", "/api/provision/seed-demo/stream", "/api/teardown/seed-demo/stream",
 		"/api/demo-data", "/api/demo-data/remove", "/api/protected-names/demo",
 		"/api/lab/state", "/api/lab/grid", "/api/lab/preflight", "/api/lab/check",
 		"/api/lab/preview", "/api/lab/build", "/api/lab/resume", "/api/lab/teardown",
@@ -103,7 +103,7 @@ var routeGroups = map[group][]string{
 	grpDashboard | grpAutomation | grpReports: {"/api/chart", "/api/chart/options"},
 	grpAutomation | grpReports:                {"/api/audit/log"},
 	grpAutomation | grpReports | grpDemos:     {"/api/desk/runs"},
-	grpAutomation | grpDemos:                  {"/api/desk/plan", "/api/desk/run", "/api/desk/remove"},
+	grpAutomation | grpDemos:                  {"/api/desk/plan", "/api/desk/run", "/api/desk/remove", "/api/demo/regional-job"}, // regional-job is also how one site's build is found again after a cut
 	// Sample data (Demos) and real data share these; groupFor reads the request
 	// to tell which. Real data: the check is Reports, apply and undo (which
 	// change things) are Automation, so Reports only reads.
@@ -264,9 +264,17 @@ type groupsFile struct {
 }
 
 // switches reads a file of either version. One that names a version, or any of
-// the four ticks, is never read as an old one: what is missing from it is damage.
-func (f groupsFile) switches() (groupSwitches, bool) {
-	if f.Version != 0 || f.Dashboard != nil || f.Automation != nil || f.Reports != nil || f.Demos != nil {
+// the four ticks, even with nothing in them, is never read as an old one: what is
+// missing from it is damage.
+func (f groupsFile) switches(has map[string]json.RawMessage) (groupSwitches, bool) {
+	newer := false
+	for k := range has { // names match in any case, as they do when read into f
+		switch strings.ToLower(k) {
+		case "version", "dashboard", "automation", "reports", "demos":
+			newer = true
+		}
+	}
+	if newer {
 		if f.Version != 2 || f.Dashboard == nil || f.Automation == nil || f.Reports == nil || f.Demos == nil {
 			return groupSwitches{}, false
 		}
@@ -295,10 +303,11 @@ func (d *Deps) groupsLocked() groupSwitches {
 		return s
 	}
 	var f groupsFile
-	if err != nil || json.Unmarshal(raw, &f) != nil {
+	var has map[string]json.RawMessage
+	if err != nil || json.Unmarshal(raw, &f) != nil || json.Unmarshal(raw, &has) != nil {
 		return groupSwitches{Damaged: true}
 	}
-	s, ok := f.switches()
+	s, ok := f.switches(has)
 	if !ok {
 		return groupSwitches{Damaged: true}
 	}

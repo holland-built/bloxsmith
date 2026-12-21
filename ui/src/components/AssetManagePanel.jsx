@@ -1,3 +1,4 @@
+import { useOnPartOff } from '../lib/groups.js'
 import { useEffect, useId, useRef, useState } from 'react'
 import { authFetch } from '../lib/authFetch.js'
 import { useRefGate } from '../lib/refGate.js'
@@ -72,6 +73,8 @@ export default function AssetManagePanel({ action, rows, onClose, onChanged }) {
     window.addEventListener('bx:tenant-changed', changed)
     return () => window.removeEventListener('bx:tenant-changed', changed)
   }, [])
+
+  useOnPartOff('automation', () => { if (!attempted) onClose() })
 
   async function send(undo = false) {
     if (moved || pending.current || busy || blocked || referenceBlocked || !preview?.plan_id || (attempted && !undo)) return

@@ -99,8 +99,8 @@ function History() {
   }, [])
 
   const url = `/api/csp-audit?since=${encodeURIComponent(since)}`
-  const { data, error, loading } = useApi(url, { poll: POLL_MS })
-  const people = useApi(`/api/csp-audit?kind=people&since=${encodeURIComponent(since)}`, { poll: POLL_MS, coldMs: SLOW_COLD_TIMEOUT_MS })
+  const { data, error, loading } = useApi(yesterday ? null : url, { poll: POLL_MS })
+  const people = useApi(yesterday ? null : `/api/csp-audit?kind=people&since=${encodeURIComponent(since)}`, { poll: POLL_MS, coldMs: SLOW_COLD_TIMEOUT_MS })
 
   const rows = useMemo(() => withinWindow(data?.rows, nowMs), [data, nowMs])
   const truncated = data?.truncated === true
@@ -110,6 +110,7 @@ function History() {
   const peopleCut = people.data?.truncated === true
   const band = useMemo(() => notability(peopleRows, { truncated: peopleCut }), [peopleRows, peopleCut])
   const peopleState = feedState({ payload: people.data, loading: people.loading, rowsInWindow: peopleRows })
+  const peopleOld = !!people.error && (peopleState === 'ok' || peopleState === 'empty')
   const peopleRefused = !people.error && people.data?.permission_denied === true
   const peopleCap = peopleCapNotice(people.data, peopleRows.length)
   const groups = useMemo(() => groupByResource(matching(rows, find)), [rows, find])
@@ -145,6 +146,7 @@ function History() {
           </span>
           {automated && <span data-changes-automated="">{automated}</span>}
           {worth && !advanced && <span data-changes-worth="">{worth}</span>}
+          {peopleOld && <span data-changes-people-old="" className="text-warn">Counts by people couldn't refresh and may be old</span>}
           {(error || state === 'loading' || state === 'unavailable') && <span data-updated="">
             <StatusDot state={state === 'loading' ? 'wait' : 'down'} />
             {state === 'loading' ? 'Checking…' : fetchedAt ? `Couldn't refresh · ${formatTime(fetchedAt)}` : 'Information is unavailable'}
