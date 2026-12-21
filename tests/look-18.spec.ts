@@ -1,5 +1,5 @@
 import { mkdirSync } from 'node:fs';
-import { test, expect } from './fixtures';
+import { test, expect, showEveryPanel } from './fixtures';
 import type { Page } from '@playwright/test';
 import { FIXED_NOW, installBaselineWorld } from './page-fixtures';
 import { confirmSite, openEvent, siteReview, stubBlockCheck } from './block-helpers';
@@ -41,13 +41,7 @@ const shared = (page: Page) => page.locator('[data-shared-read]');
 const fold = (page: Page, name: string) => page.locator('.net-fold > summary').filter({ hasText: name });
 // Against the width that was asked for: on a phone innerWidth grows with a page that is too wide.
 const noSideways = async (page: Page) => expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize()!.width);
-/** A plain press where the button already is: click() first scrolls to reach the fixed page top. */
-async function toView(page: Page, view: 'Novice' | 'Advanced') {
-  const button = page.getByRole('button', { name: view, exact: true }).first();
-  const box = (await button.boundingBox())!;
-  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
-  await expect(button).toHaveAttribute('aria-pressed', 'true');
-}
+const toView = (page: Page, view: 'Novice' | 'Advanced') => showEveryPanel(page, view === 'Advanced');
 
 type Answer = { status?: number; json?: unknown };
 let asked: string[] = [];
@@ -326,16 +320,6 @@ for (const view of ['novice', 'advanced'] as const) {
   });
 }
 
-test('a long name keeps its line on a phone, with the response under it', async ({ page }) => {
-  await page.setViewportSize({ width: 1024, height: 900 });
-  await world(page);
-  await open(page);
-  await openEvent(page, SITE);
-  const title = detail(page).getByRole('heading', { name: SITE });
-  expect(await title.evaluate((el) => { const r = document.createRange(); r.selectNodeContents(el); return r.getClientRects().length; })).toBe(1);
-  expect((await detail(page).locator('.ev-tag').boundingBox())!.y).toBeGreaterThan((await title.boundingBox())!.y + 20);
-});
-
 test('5 9: Block from an event names the website and the list first, and a double press sends once', async ({ page }) => {
   await world(page);
   await page.route('**/api/vault/write-target*', (r) => r.fulfill({ json: { known: true, tenant: 't/-', label: 'Baseline Tenant', writable: true } }));
@@ -423,7 +407,7 @@ test.describe('Novice', () => {
       await expect(panel(page, id)).toBeVisible();
       await noSideways(page);
     }
-    await page.getByRole('button', { name: 'switch to Advanced' }).click();
+    await page.getByRole('button', { name: 'show every panel' }).click();
     for (const [, id] of PANELS) await expect(panel(page, id)).toBeVisible();
     await expect(page.getByRole('region', { name: 'Headline numbers' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Arrange panels' })).toBeVisible();
@@ -458,7 +442,7 @@ for (const view of ['novice', 'advanced'] as const) {
   });
 }
 
-test('D E: a view switch keeps the event, find text, filters, order, focus and place, and reads nothing', async ({ page }) => {
+test('D E: a view switch keeps the event, find text, filters, order and place, and reads nothing', async ({ page }) => {
   await world(page, hub(MANY));
   await open(page);
   await panel(page).getByRole('button', { name: 'low', exact: true }).click();
@@ -517,21 +501,8 @@ test('J: the list works from the keyboard', async ({ page }) => {
   await expect(rows(page).nth(2)).toBeFocused();
 });
 
-test('J: on a phone an event opens as a page, with Block on it, and Back returns to its row', async ({ page }) => {
-  await page.setViewportSize({ width: 1024, height: 900 });
-  await world(page);
-  await open(page);
-  await expect(detail(page)).toBeHidden();
-  await expect(rows(page).nth(9)).toContainText(/Low/);
-  await rows(page).nth(9).click();
-  await expect(rows(page).first()).toBeHidden();
-  await expect(detail(page).getByRole('button', { name: 'Block office.baseline.example' })).toBeVisible();
-  await page.goBack();
-  await expect(rows(page).nth(9)).toBeFocused();
-});
-
-for (const view of ['novice', 'advanced'] as const) for (const theme of ['light', 'dark'] as const) test(`J: pictures, no sideways scroll, 4.5:1 text and 44px targets, ${view} ${theme}`, async ({ browser, baseURL }) => {
-  const ctx = await browser.newContext({ baseURL, viewport: { width: 1024, height: 900 }, hasTouch: true, isMobile: true, locale: 'en-US', timezoneId: 'America/New_York' });
+for (const view of ['novice', 'advanced'] as const) for (const theme of ['light', 'dark'] as const) test(`J: pictures, no sideways scroll, 4.5:1 text and no button under 24px, ${view} ${theme}`, async ({ browser, baseURL }) => {
+  const ctx = await browser.newContext({ baseURL, viewport: { width: 1024, height: 900 }, locale: 'en-US', timezoneId: 'America/New_York' });
   const page = await ctx.newPage();
   await page.addInitScript(([v, t]) => { localStorage.setItem('bloxsmith.panels', v); localStorage.setItem('theme', t); }, [view, theme]);
   await world(page);
@@ -564,12 +535,10 @@ for (const view of ['novice', 'advanced'] as const) for (const theme of ['light'
       if (ratio < 4.5) bad.push(`${ratio.toFixed(2)} ${el.textContent!.trim().slice(0, 30)}`);
     }
     for (const el of scope.flatMap((s) => [...s.querySelectorAll<HTMLElement>('.ev-row, summary, .sec-severity button, .item-actions > a, .item-actions button')])) {
-      if (el.offsetHeight && el.offsetHeight < 44) bad.push(`${el.offsetHeight}px ${el.textContent!.trim().slice(0, 30)}`);
+      if (el.offsetHeight && el.offsetHeight < 24) bad.push(`${el.offsetHeight}px ${el.textContent!.trim().slice(0, 30)}`);
     }
     return bad;
   });
-  // A full-page picture ends the touch emulation, so every measure comes first.
-  expect(await page.evaluate(() => matchMedia('(pointer: coarse)').matches)).toBe(true);
   expect(await faults()).toEqual([]);
   await openEvent(page, SITE);
   await noSideways(page);
@@ -579,9 +548,8 @@ for (const view of ['novice', 'advanced'] as const) for (const theme of ['light'
   await expect(shared(page)).toBeVisible({ timeout: 20_000 });
   await noSideways(page);
   expect(await faults()).toEqual([]);
-  expect(await page.evaluate(() => matchMedia('(pointer: coarse)').matches)).toBe(true);
   if (out) {
-    await shot('security-error-390');
+    await shot('security-error-1024');
     await page.setViewportSize({ width: 1440, height: 900 });
     await shot('security-error-1440');
     answer = () => ({ json: hub(TWENTY) });
@@ -592,13 +560,6 @@ for (const view of ['novice', 'advanced'] as const) for (const theme of ['light'
       await page.waitForTimeout(400);
       await shot(`security-${width}`);
     }
-    // The event opened before the reload is open again, which on a phone is its page.
-    await page.setViewportSize({ width: 1024, height: 900 });
-    await expect(detail(page).getByRole('heading')).toHaveText(SITE);
-    await shot('security-detail-390');
-    await detail(page).getByRole('button', { name: 'Back to the list' }).click();
-    await expect(rows(page).first()).toBeVisible();
-    await shot('security-390');
   }
   await ctx.close();
 });

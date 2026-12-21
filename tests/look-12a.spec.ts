@@ -1,6 +1,6 @@
-import { mkdirSync, readFileSync } from 'node:fs';
+import { mkdirSync } from 'node:fs';
 import { pickOption } from './pick-option';
-import { test, expect } from './fixtures';
+import { test, expect, showEveryPanel } from './fixtures';
 import { eachLook, expectStep, goToWizardStep, nextStep, startJob, wizard } from './wizard-helpers';
 import { ACCOUNT, demoWorld, EXAMPLES, faults, json, KIT, NAME, SPACE, sse, STEPS, switchAccount } from './demo-world';
 import type { Page } from '@playwright/test';
@@ -11,7 +11,6 @@ import type { Page } from '@playwright/test';
 // Numbers in the names are the checks in mockups/new-look/checks-12a.md.
 const SERVER = /Include a demo DNS server/;
 const note = (page: Page) => page.locator('[data-real-account]:visible');
-const view = (page: Page, name: 'Novice' | 'Advanced') => page.getByRole('banner').getByRole('group', { name: 'View', exact: true }).getByRole('button', { name, exact: true });
 const READY = { done: true, dry: true, ready: true, account: ACCOUNT, size: { ram: 4096, cores: 3, disk: '64G' }, checks: [{ ok: true, says: 'The host answers' }], steps: STEPS };
 const PAGES = ['#demos', '#automate?job=demo', '#automate?job=demo&more=1', '#demo', '#demo-data', '#demos?show=examples', '#demos?show=runs', '#lab'];
 
@@ -32,7 +31,7 @@ async function details(page: Page) {
 const check = (box: ReturnType<typeof wizard>) => nextStep(box, 4, 'Check what will be made');
 const INPUT = { space: SPACE, space_name: 'Baseline Space', customer: 'lakeside', region: 'amer' };
 
-// The pages that prepare an account say it makes real changes, and point to the samples.
+// The pages that prepare an account say they make real changes, and to keep customers' accounts out of it.
 const PREPARES = ['#demo', '#demo-data', '#demos?show=examples', '#demos?show=runs'];
 test('1, 2, 10: opening, reloading, old links and switching the view build nothing, and every page that prepares an account says it makes real changes', async ({ page }) => {
   test.setTimeout(120_000);
@@ -41,16 +40,15 @@ test('1, 2, 10: opening, reloading, old links and switching the view build nothi
     // Opened from the page before it, then cold.
     await page.goto(`/${hash}`);
     await expect(page.locator('main h1').first()).toBeVisible();
-    for (const to of ['Advanced', 'Novice'] as const) { await view(page, to).click(); await expect(view(page, to)).toHaveAttribute('aria-pressed', 'true'); }
+    for (const every of [true, false]) await showEveryPanel(page, every);
     await page.goto(`/${hash}`);
     await page.reload();
     await expect(page.locator('main h1').first()).toBeVisible();
     if (PREPARES.includes(hash)) {
       await expect(note(page).first(), hash).toContainText('Real changes.');
       await expect(note(page).first(), hash).toContainText('never a customer’s');
-      await expect(note(page).first().getByRole('link', { name: 'Present a demo' }), hash).toHaveAttribute('href', 'present.html');
     }
-    if (hash === '#automate?job=demo') for (const words of ['Real changes.', 'It uses samples only.']) await expect(wizard(page).locator('[data-real-account]')).toContainText(words);
+    if (hash === '#automate?job=demo') for (const words of ['Real changes.', 'never a customer’s']) await expect(wizard(page).locator('[data-real-account]')).toContainText(words);
   }
   for (const hash of PREPARES) expect(PAGES).toContain(hash);
   for (const purpose of ['demo', 'network']) {
@@ -193,10 +191,13 @@ test('3, 4: regional sites send the same choices, name the account, and stop whe
 test('5: Personal examples has its own row, and adding, using again and removing still work', async ({ page }) => {
   const w = await demoWorld(page);
   await page.goto('/#demos');
-  const real = page.getByRole('region', { name: 'Prepare a demo account' });
-  await expect(real.getByRole('link', { name: /^Runs and teardown/ })).toBeVisible();
-  expect(await real.locator('a strong').allTextContents()).toEqual(['Personal examples', 'Demo network', 'DNS server', 'Build a demo', 'Lab', 'Runs and teardown']);
-  await real.getByRole('link', { name: /^Personal examples/ }).click();
+  const real = page.locator('[data-page-index="demos"] tbody').last();
+  await expect(real).toContainText(`Adds items to ${NAME}`);
+  await expect(real).toContainText('never a customer’s');
+  expect(await real.getByRole('link').evaluateAll((els) => els.map((a) => a.getAttribute('aria-label') ?? a.textContent))).toEqual(['For one customer', 'Build Demo network', 'Build DNS server', 'Build Lab', 'Open Personal examples']);
+  const status = real.locator('tr', { hasText: 'Personal examples' }).locator('[data-demo-status]');
+  await expect(status).toHaveText('Not set up');
+  await real.getByRole('link', { name: 'Open Personal examples' }).click();
   await expect(page.locator('main h1')).toHaveText('Personal examples');
   await expect(note(page).first()).toContainText(`Connection${NAME}`);
   const row = page.locator('[data-demo-data]');
@@ -206,14 +207,17 @@ test('5: Personal examples has its own row, and adding, using again and removing
   expect(w.changes).toEqual([]);
   await row.getByRole('button', { name: 'Make this change' }).click();
   await expect(row).toContainText('Your demo data is ready.');
+  await page.getByRole('link', { name: 'All demos' }).click();
+  await expect(status).toHaveText('Set up');
+  await page.goBack();
   await page.reload();
   await expect(row).toContainText('jsmith.bloxsmith-demo.test');
   await row.getByRole('button', { name: 'Remove demo data' }).click();
   await row.getByRole('button', { name: 'Make this change' }).click();
   await expect(row).toContainText('Your demo data is deleted.');
   expect(w.changes).toEqual(['POST /api/demo-data {"dry":false,"confirm":"make-code"}', 'POST /api/demo-data/remove {"dry":false,"confirm":"remove-code"}']);
-  await page.getByRole('link', { name: 'Back to Demos' }).click();
-  await expect(page.locator('[data-page-index="demos"]')).toBeVisible();
+  await page.getByRole('link', { name: 'All demos' }).click();
+  await expect(status).toHaveText('Not set up');
 });
 
 test('7: a regional run stays on screen after leaving and coming back, and cannot start twice', async ({ page }) => {
@@ -470,65 +474,49 @@ test('11: on a look-only account nothing can be built, and a needed change refer
   expect(w.changes).toEqual([]);
 });
 
-// Pictures: LOOK_12A_PICTURES=<folder>, LOOK_12_MOCKUP=<direction-1.html>.
+// Pictures: LOOK_12A_PICTURES=<folder>.
 const PICTURES = process.env.LOOK_12A_PICTURES;
-const MOCKUP = process.env.LOOK_12_MOCKUP;
 if (PICTURES) mkdirSync(PICTURES, { recursive: true });
-for (const [on, sizes] of [['on a computer', [[1440, 900], [1000, 900]]], ['on a phone', [[1024, 900]]]] as [string, [number, number][]][]) {
-  test(`12: the pages read and fit ${on}, in light and dark, by keyboard too`, async ({ page, context }) => {
-    test.setTimeout(150_000);
-    await page.emulateMedia({ reducedMotion: 'reduce' });
-    await page.setViewportSize({ width: sizes[0][0], height: sizes[0][1] });
-    await demoWorld(page, { examples: EXAMPLES });
-    await kit(page);
-    await page.route('**/api/provision/demo/stream?*', (r) => r.fulfill(sse(READY)));
-    await page.route('**/api/provision/seed-demo/stream?*', (r) => r.fulfill(sse(seedPreview)));
-    const look = (name: string, within = 'main') => eachLook(page, sizes, async (width, _height, theme) => {
-      expect(await faults(page, within), `${name} at ${width}px in ${theme}`).toEqual([]);
-      if (!PICTURES) return;
-      await page.evaluate(() => { (document.activeElement as HTMLElement)?.blur(); window.scrollTo(0, 0); });
-      for (const to of ['Advanced', 'Novice'] as const) {
-        await view(page, to).evaluate((el: HTMLElement) => el.click());
-        await expect(view(page, to)).toHaveAttribute('aria-pressed', 'true');
-        await page.screenshot({ path: `${PICTURES}/${name}-${width}-${theme}-${to.toLowerCase()}-app.png`, fullPage: true });
-      }
-    });
-    await page.goto('/#demos');
-    await expect(page.getByRole('link', { name: /^Runs and teardown/ })).toBeVisible();
-    await look('demos');
-    await page.goto('/#demos?show=examples');
-    await expect(page.locator('[data-demo-state="ready"]')).toBeVisible();
-    await expect(note(page).first()).toContainText('Account2001');
-    const links = [page.getByRole('link', { name: 'Back to Demos' }), page.getByRole('link', { name: 'Present a demo' }).last(), page.getByRole('button', { name: 'Remove demo data' })];
-    for (const [width, height] of sizes) {
-      await page.setViewportSize({ width, height });
-      await links[0].focus();
-      for (const next of links.slice(1)) { await page.keyboard.press('Tab'); await expect(next).toBeFocused(); expect(await next.evaluate((el) => { const s = getComputedStyle(el); return (s.outlineStyle !== 'none' && parseFloat(s.outlineWidth) >= 1) || s.boxShadow !== 'none'; })).toBe(true); }
-    }
-    await look('examples');
-    await page.goto('/#demo');
-    await goToWizardStep(page, 4);
-    await expect(wizard(page).getByRole('button', { name: 'Build it', exact: true })).toBeEnabled();
-    await look('server-check', '[data-wizard]');
-    await page.goto('/#demo-data');
-    await seedCard(page).getByRole('button', { name: 'Preview', exact: true }).click();
-    await expect(seedCard(page).getByRole('button', { name: 'Make demo data', exact: true })).toBeEnabled();
-    await look('regional-check', '[data-panel-id="provision-seed-request"]');
-    const box = await details(page);
-    await box.getByRole('checkbox', { name: SERVER }).check();
-    await look('build-details', '[data-wizard]:not([hidden])');
-    await check(box);
-    await expect(box.getByRole('button', { name: 'Build it', exact: true })).toBeEnabled();
-    await look('build-check', '[data-wizard]:not([hidden])');
-    if (PICTURES && MOCKUP) {
-      const mock = await context.newPage();
-      await mock.route('http://mockup.test/**', (r) => r.fulfill({ contentType: 'text/html', body: readFileSync(MOCKUP, 'utf8') }));
-      for (const [width, height] of sizes) for (const theme of ['light', 'dark']) for (const mode of ['novice', 'advanced']) {
-        await mock.setViewportSize({ width, height });
-        await mock.goto(`http://mockup.test/?screen=demos&mode=${mode}&theme=${theme}`);
-        await mock.screenshot({ path: `${PICTURES}/demos-${width}-${theme}-${mode}-mockup.png`, fullPage: true });
-      }
-      await mock.close();
-    }
+const SIZES = [[1440, 900], [1024, 900]] as const;
+test('12: the pages read and fit, in light and dark, by keyboard too', async ({ page }) => {
+  test.setTimeout(150_000);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.setViewportSize({ width: SIZES[0][0], height: SIZES[0][1] });
+  await demoWorld(page, { examples: EXAMPLES });
+  await kit(page);
+  await page.route('**/api/provision/demo/stream?*', (r) => r.fulfill(sse(READY)));
+  await page.route('**/api/provision/seed-demo/stream?*', (r) => r.fulfill(sse(seedPreview)));
+  const look = (name: string, within = 'main') => eachLook(page, SIZES, async (width, _height, theme) => {
+    expect(await faults(page, within), `${name} at ${width}px in ${theme}`).toEqual([]);
+    if (!PICTURES) return;
+    await page.evaluate(() => { (document.activeElement as HTMLElement)?.blur(); window.scrollTo(0, 0); });
+    await page.screenshot({ path: `${PICTURES}/${name}-${width}-${theme}-app.png`, fullPage: true });
   });
-}
+  await page.goto('/#demos');
+  await expect(page.locator('[data-page-index="demos"] tr', { hasText: 'Personal examples' })).toContainText('Set up');
+  await look('demos');
+  await page.goto('/#demos?show=examples');
+  await expect(page.locator('[data-demo-state="ready"]')).toBeVisible();
+  await expect(note(page).first()).toContainText('Account2001');
+  const links = [page.getByRole('link', { name: 'All demos' }), page.getByRole('button', { name: 'Remove demo data' })];
+  for (const [width, height] of SIZES) {
+    await page.setViewportSize({ width, height });
+    await links[0].focus();
+    for (const next of links.slice(1)) { await page.keyboard.press('Tab'); await expect(next).toBeFocused(); expect(await next.evaluate((el) => { const s = getComputedStyle(el); return (s.outlineStyle !== 'none' && parseFloat(s.outlineWidth) >= 1) || s.boxShadow !== 'none'; })).toBe(true); }
+  }
+  await look('examples');
+  await page.goto('/#demo');
+  await goToWizardStep(page, 4);
+  await expect(wizard(page).getByRole('button', { name: 'Build it', exact: true })).toBeEnabled();
+  await look('server-check', '[data-wizard]');
+  await page.goto('/#demo-data');
+  await seedCard(page).getByRole('button', { name: 'Preview', exact: true }).click();
+  await expect(seedCard(page).getByRole('button', { name: 'Make demo data', exact: true })).toBeEnabled();
+  await look('regional-check', '[data-panel-id="provision-seed-request"]');
+  const box = await details(page);
+  await box.getByRole('checkbox', { name: SERVER }).check();
+  await look('build-details', '[data-wizard]:not([hidden])');
+  await check(box);
+  await expect(box.getByRole('button', { name: 'Build it', exact: true })).toBeEnabled();
+  await look('build-check', '[data-wizard]:not([hidden])');
+});
