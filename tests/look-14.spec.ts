@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { test, expect } from './fixtures';
 import { installBaselineWorld, FIXED_NOW } from './page-fixtures';
 import { resizeTo } from './layout-helpers';
@@ -57,8 +57,12 @@ const start = async (page: Page) => {
   await page.getByRole('button', { name: 'Start', exact: true }).click();
   await expect(bar(page)).toContainText('Stop 1 of 7');
 };
-const row = (page: Page, name: string | RegExp) => page.locator('.pv-list').getByRole('button', { name });
-const detail = (page: Page) => page.locator('.pv-detail');
+const row = (page: Page, name: string | RegExp) => page.locator('.ev-rows').getByRole('button', { name });
+const detail = (page: Page) => page.locator('.ev-detail');
+// Overview is a table, as in the app: a row opens under itself.
+const problem = (page: Page, name: string | RegExp) => page.locator('.ov-table').getByRole('button', { name });
+const evidence = (page: Page) => page.locator('.ov-more');
+const openStop = (page: Page, name: string) => page.locator('.pv-stops').getByRole('button', { name: `Open: ${name}`, exact: true }).click();
 
 test('the whole presentation asks for nothing but its own files', async ({ page, context }) => {
   test.setTimeout(90_000); // every repeat in 90 minutes of the page's clock really runs
@@ -72,7 +76,7 @@ test('the whole presentation asks for nothing but its own files', async ({ page,
   await page.clock.install({ time: FIXED_NOW });
   const { other, origins } = watch(page);
   await start(page);
-  await row(page, /Servers are offline/).click();
+  await problem(page, /Servers are offline/).click();
   await press(page, 'Next');
   await row(page, /10\.40\.0\.0\/24/).click();
   await press(page, 'Next');
@@ -155,7 +159,7 @@ test('the built page cannot send a request, and the live app does not load the s
   expect(inline(OWN.get('present.html')!)).toEqual(inline(fs.readFileSync(path.join(DIST, 'index.html'), 'utf8')));
   // Exactly these, by name: a live file joining the page fails here.
   const stems = [...OWN.keys()].map((f) => f.replace(/^assets\//, '').replace(/-[\w-]{8}(\.\w+)$/, '$1')).sort();
-  expect(stems).toEqual(['Inter-latin.woff2', 'Inter-other.woff2', 'favicon.svg', 'present.css', 'present.html', 'present.js', 'rolldown-runtime.js', 'vendor-react.js']);
+  expect(stems).toEqual(['Inter-latin.woff2', 'Inter-other.woff2', 'favicon.svg', 'ibLogo.js', 'present.css', 'present.html', 'present.js', 'rolldown-runtime.js', 'vendor-react.js']);
   const all = [...OWN.values()].join('\n');
   expect(all).toContain('This branch has five addresses left');
   expect(all).not.toContain('/api/');
@@ -194,39 +198,55 @@ test('runs beside a live tab, and a live address opens nothing live', async ({ p
 
   await expect(live.locator('h1').first()).toBeVisible();
   expect(await kept()).toEqual(before);
-  const link = page.getByRole('link', { name: 'My real network' });
-  await expect(link).toHaveAttribute('href', '/');
+  const link = page.getByRole('link', { name: 'Back to Demos' });
+  await expect(link).toHaveAttribute('href', '/#demos');
   await installBaselineWorld(page);
   await link.click();
-  await expect(page).toHaveURL(/\/(#.*)?$/);
-  await expect(page.getByText('Samples · Look only')).toHaveCount(0);
+  await expect(page).toHaveURL(/\/#demos$/);
+  await expect(page.getByText('Samples', { exact: true })).toHaveCount(0);
 });
 
 test('only working controls, and the samples label, on every screen', async ({ page }) => {
   await page.goto(PAGE);
   const same = async () => {
-    await expect(page.getByText('Samples · Look only')).toBeVisible();
-    await expect(page.locator('header').getByText('Jan 1, 2026')).toBeVisible();
+    await expect(page.locator('header').getByText('Samples', { exact: true })).toBeVisible();
+    await expect(page.locator('footer')).toContainText('Jan 1, 2026 · Updated 12:00 PM');
+    await expect(page.locator('footer')).toContainText('Nothing is read from or sent to Infoblox');
+    await expect(page.locator('footer')).toContainText('Look only');
     for (const gone of ['Search', 'Ask AI', 'Novice', 'Advanced', 'Refresh', 'Help', 'Settings', 'History', 'Make a change', 'Apply']) {
       await expect(page.getByRole('button', { name: gone, exact: true })).toHaveCount(0);
       await expect(page.getByRole('link', { name: gone, exact: true })).toHaveCount(0);
     }
   };
   await same();
-  const menu = page.getByRole('navigation', { name: 'Main menu' });
-  await expect(menu.getByRole('button')).toHaveCount(4);
-  await menu.getByRole('button', { name: /Investigate/ }).click();
+  const parts = page.getByRole('navigation', { name: 'Parts' });
+  const lit = (nav: Locator) => nav.locator('[aria-current="page"]');
+  await expect(parts.getByRole('link')).toHaveText(['Dashboard', 'Automation', 'Reports', 'Demos']);
+  await expect(lit(parts)).toHaveText('Demos');
+  await parts.getByRole('link', { name: 'Dashboard' }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Overview');
+  // A page with no stop is its name only, not a link that leads nowhere.
+  const pages = page.getByRole('navigation', { name: 'Dashboard pages' });
+  await expect(pages.locator('a')).toHaveText(['Overview', 'Networks', 'DNS', 'Devices', 'Servers', 'Security']);
+  await expect(pages.getByRole('link')).toHaveText(['Overview', 'Networks', 'DNS', 'Servers', 'Security']);
+  await pages.getByRole('link', { name: 'Networks' }).click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Networks');
   await same();
-  await menu.getByRole('button', { name: /Demos/ }).click();
+  await parts.getByRole('link', { name: 'Demos' }).click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Present a demo');
   await page.getByRole('button', { name: /Resume/ }).click();
   await expect(bar(page)).toContainText('Stop 2 of 7');
+  const LIT = [['Dashboard', 'Networks'], ['Dashboard', 'Servers'], ['Dashboard', 'DNS'], ['Dashboard', 'Security'], ['Automation', ''], ['Reports', 'Results']];
   // No stop has a way to a live page, or anything to fill in and send.
   for (let n = 2; n <= 7; n++) {
     await expect(bar(page)).toContainText(`Stop ${n} of 7`);
     await same();
-    await expect(page.getByRole('link')).toHaveCount(1);
+    const [part, one] = LIT[n - 2];
+    await expect(lit(parts)).toHaveText(part);
+    const beside = lit(page.getByRole('navigation', { name: `${part} pages` }));
+    if (one) await expect(beside).toHaveText(one);
+    else await expect(beside).toHaveCount(0);
+    for (const link of await page.getByRole('link').all()) expect(await link.getAttribute('href')).toMatch(/^#[a-z]+$/);
     await expect(page.locator('form, input, select, textarea')).toHaveCount(0);
     if (n < 7) await press(page, 'Next');
   }
@@ -259,7 +279,8 @@ test('a broken sample is named and Start stays off', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Start', exact: true })).toBeDisabled();
   await expect(page.getByRole('alert')).toContainText(/baseline-host-a.*network/);
   await expect(page.getByRole('alert')).toContainText('48,211 blocked lookups, not 48,210');
-  await expect(page.getByRole('navigation', { name: 'Main menu' }).getByRole('button')).toHaveCount(1);
+  await expect(page.getByRole('navigation', { name: 'Parts' }).getByRole('link')).toHaveText(['Demos']);
+  await expect(page.locator('.pv-stops').getByRole('button', { disabled: false })).toHaveCount(0);
 });
 
 for (const [stop, title, fault] of [
@@ -273,7 +294,7 @@ for (const [stop, title, fault] of [
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(title);
     await expect(page.getByRole('alert')).toContainText('could not be checked');
     await expect(page.getByRole('alert')).toContainText(fault);
-    await expect(page.locator('.pv-list, .pv-detail, .pv-frame, .pv-fact')).toHaveCount(0);
+    await expect(page.locator('.ev, .ov-keys, .pv-frame, .pv-fact')).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Check again' })).toBeVisible();
     await press(page, 'End');
     await expect(page.getByText(`Ended at stop ${stop} of 7 · 0:05 used`)).toBeVisible();
@@ -284,20 +305,27 @@ for (const [stop, title, fault] of [
 
 test('the seven stops agree with each other', async ({ page }) => {
   await start(page);
-  await expect(page.locator('.pv-list .pv-row')).toHaveCount(6);
-  await expect(detail(page)).toContainText('249 of 254 used');
-  await row(page, /Servers are offline/).click();
-  for (const h of ['a', 'b', 'c']) await expect(detail(page)).toContainText(`baseline-host-${h}`);
-  await row(page, /DNS lookups failed/).click();
-  await expect(detail(page)).toContainText('1,290 failed lookups');
-  await expect(detail(page)).toContainText('1,200');
-  await row(page, /Serious security events/).click();
-  await expect(detail(page)).toContainText(/Blocked\s*12/);
-  await expect(detail(page)).toContainText(/Logged\s*8/);
-  await row(page, /10\.40\.0\.0\/24/).click();
-  await expect(detail(page)).toContainText('225 of 254 used');
-  await row(page, /One zone/).click();
-  await expect(detail(page)).toContainText('other.example');
+  await expect(page.locator('.ov-key')).toHaveText(['1 of 2DHCP services down', '3 of 12Hosts offline', '1 of 16Networks over 90% full', '125/sDNS queries', '12Threats blocked today']);
+  await expect(page.locator('.ov-table tr[data-problem]')).toHaveCount(6);
+  await expect(page.locator('.page-end')).toContainText('6 need a look');
+  await expect(evidence(page)).toHaveCount(0);
+  await problem(page, /10\.30\.0\.0\/24/).click();
+  await expect(evidence(page)).toContainText('249 of 254 used');
+  await problem(page, /Servers are offline/).click();
+  await expect(evidence(page)).toHaveCount(1);
+  for (const h of ['a', 'b', 'c']) await expect(evidence(page)).toContainText(`baseline-host-${h}`);
+  await problem(page, /DNS lookups failed/).click();
+  await expect(evidence(page)).toContainText('1,290 failed lookups');
+  await expect(evidence(page)).toContainText('1,200');
+  await problem(page, /Serious security events/).click();
+  await expect(evidence(page)).toContainText(/Blocked\s*12/);
+  await expect(evidence(page)).toContainText(/Logged\s*8/);
+  await problem(page, /10\.40\.0\.0\/24/).click();
+  await expect(evidence(page)).toContainText('225 of 254 used');
+  await problem(page, /One zone/).click();
+  await expect(evidence(page)).toContainText('other.example');
+  await problem(page, /One zone/).click();
+  await expect(evidence(page)).toHaveCount(0);
 
   await press(page, 'Next');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Networks');
@@ -306,7 +334,7 @@ test('the seven stops agree with each other', async ({ page }) => {
   await expect(detail(page)).toContainText('5 free');
   await press(page, 'Next');
   await expect(page.getByRole('heading', { name: 'Dallas · 3 offline' })).toBeVisible();
-  await expect(page.locator('.pv-list .pv-row').filter({ hasText: 'Offline' })).toHaveCount(3);
+  await expect(page.locator('.ev-row').filter({ hasText: 'Offline' })).toHaveCount(3);
   await row(page, /baseline-host-c/).click();
   await expect(detail(page)).toContainText('10.30.0.7');
   await expect(detail(page)).toContainText('No response');
@@ -314,9 +342,9 @@ test('the seven stops agree with each other', async ({ page }) => {
   // The same totals Overview gave, then the names and requests behind them.
   await press(page, 'Next');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('DNS');
-  await expect(page.locator('.pv-list')).toContainText('1,290 failed · 1,200 said “Name not found”');
+  await expect(page.locator('.ev-list')).toContainText('1,290 failed · 1,200 said “Name not found”');
   await expect(detail(page)).toContainText('1,290 failed lookups');
-  const counts = await page.locator('.pv-list .pv-count').allInnerTexts();
+  const counts = await page.locator('.ev-number').allInnerTexts();
   expect(counts).toHaveLength(10);
   expect(counts.reduce((sum, n) => sum + Number(n.replace(',', '')), 0)).toBe(1290);
   await row(page, /old-printer/).click();
@@ -325,10 +353,10 @@ test('the seven stops agree with each other', async ({ page }) => {
 
   await press(page, 'Next');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Security');
-  await expect(page.locator('.pv-list')).toContainText('12 blocked · 8 logged · 3 critical or high');
-  await expect(page.locator('.pv-list .pv-row').filter({ hasText: 'Blocked' })).toHaveCount(12);
-  await expect(page.locator('.pv-list .pv-row').filter({ hasText: 'Logged' })).toHaveCount(8);
-  await expect(page.locator('.pv-list .pv-row').filter({ hasText: /Critical|High/ })).toHaveCount(3);
+  await expect(page.locator('.ev-list')).toContainText('12 blocked · 8 logged · 3 critical or high');
+  await expect(page.locator('.ev-row').filter({ hasText: 'Blocked' })).toHaveCount(12);
+  await expect(page.locator('.ev-row').filter({ hasText: 'Logged' })).toHaveCount(8);
+  await expect(page.locator('.ev-row').filter({ hasText: /Critical|High/ })).toHaveCount(3);
   await expect(detail(page)).toContainText('The request was stopped before the website could open.');
   await row(page, /watch\.baseline/).click();
   await expect(detail(page)).toContainText('The request was recorded and allowed through.');
@@ -360,7 +388,7 @@ test('eight actions: open the page, Start and six Next presses reach the printab
   await act(page.goto(PAGE));
   await expect(page.getByRole('heading', { name: 'A 10-minute customer demo' })).toBeVisible();
   await expect(page.getByText('Seven stops · Sample data only · No changes to your network')).toBeVisible();
-  expect(await page.locator('.pv-below .pv-row small').allInnerTexts()).toEqual(TIMES);
+  expect(await page.locator('.pv-stops tbody td:nth-child(4)').allInnerTexts()).toEqual(TIMES);
   await act(page.getByRole('button', { name: 'Start', exact: true }).click());
   for (const [i, time] of TIMES.entries()) {
     await expect(bar(page)).toContainText(`Stop ${i + 1} of 7 · ${time}`);
@@ -382,7 +410,7 @@ test('the preview fits one screen, says nothing is sent, and how to undo it in t
   for (let n = 1; n < 6; n++) await press(page, 'Next');
   const preview = page.locator('.pv-ready');
   await expect(preview.getByRole('heading')).toHaveText(['Lakeside']);
-  await expect(preview.locator('.pv-tag')).toHaveText('Sample preview only');
+  await expect(preview.locator('.ev-tag')).toHaveText('Sample preview only');
   await expect(preview.locator('.pv-fact')).toHaveText([
     'Office network10.170.0.0/24', 'DHCP addresses10.170.0.20 – 10.170.0.220',
     'Guests network10.170.1.0/24', 'DHCP addresses10.170.1.20 – 10.170.1.220', 'DNS namelakeside.baseline.example',
@@ -391,7 +419,7 @@ test('the preview fits one screen, says nothing is sent, and how to undo it in t
     'Branch office · Baseline Space',
     'No existing networks will change.',
     'Nothing is sent from this demo. On a real network, the job would finish with 2 networks, 2 DHCP ranges and 1 DNS zone.',
-    'To undo it there, open History, then Made in Bloxsmith, and choose Remove on the whole job.',
+    'To undo it there, open Automation, then Made in Bloxsmith, and choose Remove on the whole job.',
   ]);
   await expect(preview.locator('button, a, input')).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollHeight - innerHeight)).toBeLessThanOrEqual(0);
@@ -439,7 +467,7 @@ test('Back, Pause, Leave, End, reload and hidden notes work on each new stop', a
   await expect(page.getByText('Ended at stop 7 of 7 · 40:00 used')).toBeVisible();
   // End part-way, on each of the other new stops.
   for (const n of [4, 5, 6]) {
-    await page.locator('.pv-below .pv-row').nth(n - 1).click();
+    await openStop(page, titles[n - 4]);
     await expect(notes).toBeHidden();
     await press(page, 'End');
     await expect(page.getByText(`Ended at stop ${n} of 7 · 0:00 used`)).toBeVisible();
@@ -471,7 +499,7 @@ for (const theme of ['light', 'dark']) {
       ['DNS queries', '324 million'], ['Answered from cache', '63%'], ['Average server uptime', '99.9%'], ['DHCP addresses assigned', '3,400'],
       ['Jobs completed', '45'], ['Items created', '126'], ['Devices updated', '71'], ['Estimated time saved', '7.5 hours'],
     ]);
-    for (const gone of [page.locator('header'), page.locator('aside'), bar(page), page.getByRole('button', { name: 'Print report' })]) await expect(gone).toBeHidden();
+    for (const gone of [page.locator('header'), page.locator('footer'), bar(page), page.getByRole('button', { name: 'Print report' })]) await expect(gone).toBeHidden();
     const look = await page.evaluate(() => ({
       ink: getComputedStyle(document.querySelector('h1')!).color, paper: getComputedStyle(document.body).backgroundColor,
       wide: document.documentElement.scrollWidth - innerWidth,
@@ -571,7 +599,7 @@ test('time counts only while running, never moves on, and survives a reload', as
   await expect(used).toHaveText('1:15 used');
   await press(page, 'End');
   await expect(page.getByText('Ended at stop 3 of 7 · 1:15 used')).toBeVisible();
-  await expect(page.getByText('Samples · Look only')).toBeVisible();
+  await expect(page.locator('header').getByText('Samples', { exact: true })).toBeVisible();
 
   const fresh = await context.newPage();
   await fresh.goto(PAGE);
@@ -614,41 +642,33 @@ test('the keyboard alone gets from Start to stop 3, into a server and back', asy
   expect((await focused()).text).toMatch(/^baseline-host-b/);
 });
 
-test('on a phone a row opens a full page, and Back returns to that row', async ({ page }) => {
-  await page.setViewportSize({ width: 1024, height: 900 });
+// 720x450 is a 1440x900 window at 200% zoom.
+test('zoomed in to 200%, a row opens a full page, and Back returns to that row', async ({ page }) => {
+  await page.setViewportSize({ width: 720, height: 450 });
   await start(page);
+  await press(page, 'Next');
+  await press(page, 'Next');
   await expect(detail(page)).toBeHidden();
-  await row(page, /Servers are offline/).click();
+  await row(page, /baseline-host-b/).click();
   await expect(detail(page)).toBeVisible();
-  await expect(page.locator('.pv-list')).toBeHidden();
+  await expect(page.locator('.ev-list')).toBeHidden();
   await expect(page.getByRole('button', { name: 'Back to list' })).toBeFocused();
   await page.getByRole('button', { name: 'Back to list' }).click();
-  await expect(row(page, /Servers are offline/)).toBeFocused();
-  await row(page, /DNS lookups failed/).click();
+  await expect(row(page, /baseline-host-b/)).toBeFocused();
+  await row(page, /baseline-host-c/).click();
   await page.keyboard.press('Escape');
-  await expect(row(page, /DNS lookups failed/)).toBeFocused();
-
-  const menu = page.getByRole('button', { name: 'Menu' });
-  await menu.click();
-  await expect(page.getByRole('dialog')).toBeVisible();
-  await page.keyboard.press('Escape');
-  await expect(page.getByRole('dialog')).toHaveCount(0);
-  await expect(menu).toBeFocused();
-  await menu.click();
-  await page.getByRole('dialog').getByRole('button', { name: /Investigate/ }).click();
-  await expect(page.getByRole('dialog')).toHaveCount(0);
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Networks');
+  await expect(row(page, /baseline-host-c/)).toBeFocused();
 });
 
 test('a saved row that is gone falls back to the first row, focus included', async ({ page }) => {
-  await page.setViewportSize({ width: 1024, height: 900 });
+  await page.setViewportSize({ width: 720, height: 450 });
   await page.goto(PAGE);
   await page.evaluate(() => sessionStorage.setItem('bloxsmith.present', JSON.stringify({ screen: 'stop', stop: 2, used: 0, since: null, paused: true, pick: 999, open: true })));
   await page.reload();
   await expect(detail(page).getByRole('heading')).toHaveText('baseline-host-a');
   await page.getByRole('button', { name: 'Back to list' }).click();
   await expect(row(page, /baseline-host-a/)).toBeFocused();
-  await expect(row(page, /baseline-host-a/)).toHaveAttribute('aria-pressed', 'true');
+  await expect(row(page, /baseline-host-a/)).toHaveAttribute('aria-current', 'true');
 });
 
 test('the light or dark choice stays in this tab and never changes the live app', async ({ page, context }) => {
@@ -677,7 +697,7 @@ test('the light or dark choice stays in this tab and never changes the live app'
   expect(await saved(fresh)).toBe('dark');
 });
 
-test('Tab follows the header as it is drawn, at three widths', async ({ page }) => {
+test('Tab follows the header as it is drawn, at two widths', async ({ page }) => {
   for (const width of [1440, 1000]) await test.step(`${width} wide`, async () => {
     await page.setViewportSize({ width, height: 900 });
     await page.goto(PAGE);
@@ -693,12 +713,12 @@ test('Tab follows the header as it is drawn, at three widths', async ({ page }) 
       else if (stops.length) break;
     }
     const names = stops.map((s) => s.name);
-    expect(names).toEqual(width > 940 ? ['My real network', 'Dark mode'] : ['Menu', 'Dark mode', 'My real network']);
+    expect(names).toEqual(['Dashboard', 'Automation', 'Reports', 'Demos', 'Dark mode']);
     expect(names).toEqual([...stops].sort((a, b) => a.top - b.top || a.left - b.left).map((s) => s.name));
   });
 });
 
-// 720x450 is a 1440x900 window at 200% zoom. One walk through the stops: each
+// One walk through the stops: each
 // screen is measured at every size before the next one opens.
 const SIZES = [[1440, 900], [1000, 900]] as const;
 for (const theme of ['light', 'dark']) {

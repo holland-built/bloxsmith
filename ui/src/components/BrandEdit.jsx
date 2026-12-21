@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import TextInput from './ax/TextInput.jsx'
-import { BrandLogoImg, IB_LOGO } from './BrandLogo.jsx'
+import { BrandLogoImg } from './BrandLogo.jsx'
+import { IB_LOGO } from '../lib/ibLogo.js'
 import { FIELD_CLS } from './ui.jsx'
 import { MACHINE_TEXT } from '../lib/machineText.js'
 import { trapTab } from '../lib/focusTrap.js'

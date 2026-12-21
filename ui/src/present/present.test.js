@@ -5,6 +5,8 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import * as tour from './tour.js'
+import { litPage, partOf } from '../lib/parts.js'
+import { checkSamples } from '../lib/samples.js'
 
 const { FRESH, clock, move, reopen, restore, usedTime } = tour
 const SRC = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
@@ -39,7 +41,7 @@ test('the presentation reaches no live code and nothing that can send a request'
   const { files, problems } = walk('present/main.jsx')
   assert.deepEqual(problems, [])
   assert.deepEqual(files.sort(), [
-    'lib/samples.js', 'present/Present.jsx', 'present/bodies.jsx', 'present/main.jsx', 'present/parts.jsx', 'present/present.css', 'present/stops.js', 'present/tour.js',
+    'lib/ibLogo.js', 'lib/parts.js', 'lib/samples.js', 'present/Present.jsx', 'present/bodies.jsx', 'present/main.jsx', 'present/parts.jsx', 'present/present.css', 'present/stops.js', 'present/tour.js',
   ])
 })
 
@@ -57,6 +59,54 @@ test('present.html runs only its own entry and the same theme script as index.ht
   const inline = (html) => [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1])
   assert.deepEqual(inline(present), inline(index))
   assert.deepEqual([...present.matchAll(/<script[^>]*src="([^"]+)"/g)].map((m) => m[1]), ['/src/present/main.jsx'])
+})
+
+// The page takes in the app's own frame, list and table styles, but not
+// index.css. So the values those styles read are kept here by hand, and this is
+// what keeps them the app's.
+test('its colours and sizes are the app’s, and every one its styles ask for is there', () => {
+  const read = (file) => fs.readFileSync(path.join(SRC, file), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
+  const vars = (css) => Object.fromEntries([...css.matchAll(/(--[\w-]+):\s*([^;{}]+);/g)].map(([, name, value]) => [name, value.trim().toLowerCase()]))
+  const follow = (all, value) => { let v = value; while (/^var\(--[\w-]+\)$/.test(v)) v = all[v.slice(4, -1)]; return v }
+  const [mine, app] = [read('present/present.css'), read('index.css')]
+  const cut = app.indexOf(':root[data-theme="light"] {')
+  const appDark = vars(app.slice(0, cut)) // what follows the light block is for one part of a page
+  const appLight = { ...appDark, ...vars(app.slice(cut, app.indexOf('\n}', cut))) }
+  const at = mine.indexOf(':root[data-theme="dark"] {')
+  const light = vars(mine.slice(0, at))
+  const dark = { ...light, ...vars(mine.slice(at, mine.indexOf('}', at))) }
+  let same = 0
+  for (const [name, ours, theirs] of [['light', light, appLight], ['dark', dark, appDark]]) {
+    for (const key of Object.keys(ours)) {
+      if (!(key in theirs)) continue
+      same++
+      assert.equal(follow(ours, ours[key]), follow(theirs, theirs[key]), `${key}, ${name}`)
+    }
+  }
+  assert.ok(same > 60, 'the comparison found the values')
+
+  const taken = [...mine.matchAll(/@import "([^"]+)"/g)].map((m) => read(path.join('present', m[1])))
+  assert.equal(taken.length, 3)
+  // The search box's floating name and the panels are not drawn here.
+  const notDrawn = /^--(color-chart-tooltip|color-card$)/
+  const asked = new Set([mine, ...taken].join('\n').match(/(?<=var\()--[\w-]+(?=\))/g))
+  const known = vars([mine, ...taken].join('\n'))
+  assert.deepEqual([...asked].filter((name) => !(name in known) && !notDrawn.test(name)), [])
+})
+
+test('each stop is a page of the app and has that page’s name', () => {
+  // Read as text: the stops bring their drawings along, which Node cannot load.
+  const code = fs.readFileSync(path.join(SRC, 'present/stops.js'), 'utf8')
+  const stops = [...code.matchAll(/id: '(\w+)', page: '(\w+)', title: (?:named\('(\w+)'\)|'([^']+)')/g)].map(([, id, page, named, own]) => {
+    if (named) assert.equal(named, page)
+    const part = partOf(page)
+    return [id, part.label, litPage(page), own ?? part.pages.find(([p]) => p === page)[1]]
+  })
+  assert.deepEqual(stops, [
+    ['overview', 'Dashboard', 'overview', 'Overview'], ['network', 'Dashboard', 'network', 'Networks'], ['servers', 'Dashboard', 'infra', 'Servers'],
+    ['dns', 'Dashboard', 'dns', 'DNS'], ['security', 'Dashboard', 'security', 'Security'], ['site', 'Automation', '', 'Build a site'], ['results', 'Reports', 'value', 'Results'],
+  ])
+  assert.deepEqual(checkSamples(stops.map(([id]) => id)).map((c) => c.title), stops.map(([, , , title]) => title))
 })
 
 const STOPS = [{}, { opens: true }, {}]
