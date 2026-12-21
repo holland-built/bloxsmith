@@ -135,7 +135,7 @@ async function openRecords(page: Page) {
   return card;
 }
 
-for (const status of [1024]) {
+for (const status of [401, 403]) {
   test(`Show more reads a ${status} as no permission`, async ({ page }) => {
     const card = await openRecords(page);
     await page.route('**/api/dns/records*_offset=*', (r) => r.fulfill({ status, json: {} }));

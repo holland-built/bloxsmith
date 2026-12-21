@@ -145,7 +145,7 @@ test('Enter an ID is an explicit lookup, not permission to change an unchecked i
   await expect(page.getByRole('button', { name: 'Delete Host', exact: true })).toHaveCount(0);
 });
 
-for (const status of [1024]) {
+for (const status of [401, 502]) {
   test(`ID lookup failure ${status} explains the failed read instead of claiming the item is missing`, async ({ page }) => {
     await page.route('**/api/edit/host/find*', r => r.fulfill({ status, json: { error: 'Service refused the read' } }));
     await page.goto('/#automate?job=edit&type=host');
