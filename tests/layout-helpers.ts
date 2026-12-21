@@ -196,14 +196,15 @@ export function clampY(page: Page, y: number) {
 
 // Grabs a card's right-edge hotspot and presses, without committing.
 //
-// The grab point is 20px below the card's TOP, not its vertical middle: a card
+// The grab point is 60px below the card's TOP (under the panel's own menu
+// button, which covers the corner), not its vertical middle: a card
 // resized down to one track grows past 500px tall, and its midpoint then falls
 // outside a 1080px viewport where the mouse cannot reach it. That is not a
 // hypothetical — it is what made the first run of layout-drag.spec.ts fail.
 export async function grabRightEdge(page: Page, id: string) {
   await page.locator(`[data-panel-id="${id}"]`).scrollIntoViewIfNeeded();
   const box = await cardBox(page, id);
-  const y = clampY(page, box.top + 20);
+  const y = clampY(page, box.top + Math.min(60, box.height - 10));
   await page.mouse.move(box.right - 2, y);
   await page.mouse.down();
   return { box, y };
