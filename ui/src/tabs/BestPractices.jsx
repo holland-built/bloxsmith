@@ -160,7 +160,7 @@ function CheckSetup({ account }) {
   return (
     <div className="w-full px-6 py-5">
       <div className="ov-look">
-        <PageTitle end={<UpdatedPill api={api} />}>Check setup</PageTitle>
+        <PageTitle end={<UpdatedPill api={api} />}>Setup check</PageTitle>
         <ReportFacts reads="Servers, DHCP pairs, DNS settings and risky DNS records" account={account}
           at={api.data ? formatWhen(api.readAtRef.current) : null} took={api.data ? took : null}
           since={api.loading && !api.data ? since : null} limit="Each try stops after 12 seconds." />

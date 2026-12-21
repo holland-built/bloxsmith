@@ -1,4 +1,4 @@
-// Package demo runs the "Demo server" walkthrough: take the next free IP from
+// Package demo runs the "DNS server" walkthrough: take the next free IP from
 // Infoblox, build a NIOS-X VM on Proxmox with it, give it DNS, prove it answers,
 // and tear down exactly what the run made. Infoblox objects are created by
 // OpenTofu or Terraform from the files under files/terraform; the VM is built

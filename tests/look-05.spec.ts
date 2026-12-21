@@ -344,8 +344,8 @@ test('9: History in Novice reaches its three pages, and Undo still leads to Dele
   await page.goto('/#overview');
   await nav(page).getByRole('link', { name: 'History', exact: true }).click();
   const tabs = page.getByRole('navigation', { name: 'History pages' });
-  await expect(tabs.getByRole('link')).toHaveText(['Changes by item', 'Activity', 'Undo a job']);
-  for (const [name, id] of [['Activity', 'audit'], ['Undo a job', 'made'], ['Changes by item', 'changes']]) {
+  await expect(tabs.getByRole('link')).toHaveText(['All changes', 'Activity', 'Made in Bloxsmith']);
+  for (const [name, id] of [['Activity', 'audit'], ['Made in Bloxsmith', 'made'], ['All changes', 'changes']]) {
     await tabs.getByRole('link', { name, exact: true }).click();
     await expect(page).toHaveURL(new RegExp(`#${id}$`));
     await expect(page.locator('main h1')).toHaveText(name);
@@ -355,7 +355,7 @@ test('9: History in Novice reaches its three pages, and Undo still leads to Dele
   await pick(page, 'Advanced').click();
   await expect(tabs).toHaveCount(0); // the menu names them there
   await pick(page, 'Novice').click();
-  await tabs.getByRole('link', { name: 'Undo a job', exact: true }).click();
+  await tabs.getByRole('link', { name: 'Made in Bloxsmith', exact: true }).click();
   await expect(page.locator('main a[href="#made?other=1"]').first()).toBeVisible();
   await page.goto('/#made?other=1');
   await expect(page).toHaveURL(/#made\?other=1$/);
@@ -424,7 +424,7 @@ test('6: the Grid health report stays behind its own account setting in both vie
 
 const OLD: [string, string, string][] = [
   ['#home', '#home', 'Overview'], ['#no-such-page', '#no-such-page', 'Overview'], ['#daily', '#daily', 'Morning review'],
-  ['#network?minUtil=90&links=1', '#network?minUtil=90&links=1', 'Networks and DHCP'], ['#value', '#value', 'Monthly results'],
+  ['#network?minUtil=90&links=1', '#network?minUtil=90&links=1', 'Networks'], ['#value', '#value', 'Results'],
   ['#selfservice', '#automate?job=ip', 'Reserve an IP'], ['#selfservice?task=record', '#automate?job=dns', 'Add a DNS record'],
   ['#selfservice?task=records', '#automate?job=records', 'Edit DNS record'], ['#selfservice?task=addresses', '#automate?job=giveback', 'Return an IP'],
   ['#provision', '#automate?job=network&more=1', 'Create a network'], ['#editor', '#automate?job=edit', 'Create or edit an item'],
@@ -623,8 +623,8 @@ test('11: with saved settings blocked the app opens and the switch works for the
   await pick(page, 'Advanced').click();
   await expect(nav(page).getByRole('button', { name: 'Reports pages' })).toBeVisible();
   await openMenuGroup(page, 'Reports');
-  await nav(page).getByRole('link', { name: 'Monthly results', exact: true }).click();
-  await expect(page.locator('main h1')).toHaveText('Monthly results');
+  await nav(page).getByRole('link', { name: 'Results', exact: true }).click();
+  await expect(page.locator('main h1')).toHaveText('Results');
   await expectView(page, 'Advanced');
   expect(errors).toEqual([]);
 });
@@ -798,7 +798,7 @@ test('13: when the phone menu cannot load, the app says so and the page stays us
   await expect(page.getByRole('alert')).toHaveText('The menu could not load.');
   await page.getByRole('button', { name: 'Close', exact: true }).click();
   await expect(page.getByRole('alert')).toHaveCount(0);
-  await expect(page.locator('main h1')).toHaveText('Networks and DHCP');
+  await expect(page.locator('main h1')).toHaveText('Networks');
 });
 
 for (const touch of [false, true]) test.describe(touch ? 'reload by tap' : 'reload by mouse', () => {
@@ -919,19 +919,19 @@ test('6: in Novice both searches open pages that are on and never offer one that
   await expectView(page, 'Novice');
   const palette = page.getByRole('dialog', { name: 'Command palette' });
   const box = page.locator('[data-onebox]');
-  await box.fill('Demo server');
+  await box.fill('DNS server');
   await expect(page.getByRole('search')).not.toContainText('Enter: Demo server');
   await page.keyboard.press('ControlOrMeta+k');
-  await palette.locator('input').fill('Demo server');
+  await palette.locator('input').fill('DNS server');
   // The one row left offers the typed words to the AI.
   await expect(palette.getByRole('option')).toHaveCount(1);
   await expect(palette.getByRole('option')).toContainText('Ask the AI');
   // A page Novice leaves out of its menu is still found.
-  await palette.locator('input').fill('Monthly results');
-  await expect(palette.getByRole('option').first()).toContainText('Monthly results');
+  await palette.locator('input').fill('Results');
+  await expect(palette.getByRole('option').first()).toContainText('Results');
   await page.keyboard.press('Escape');
-  await box.fill('Monthly results');
-  await expect(page.getByRole('search')).toContainText('Enter: Monthly results');
+  await box.fill('Results');
+  await expect(page.getByRole('search')).toContainText('Enter: Results');
   await box.press('Enter');
   await expect(page).toHaveURL(/#value$/);
   await expectView(page, 'Novice');

@@ -17,7 +17,7 @@ for (const [id, ready] of [
   ['best-practices', 'Grid Masters with no HA'],
   ['value', 'DNS lookups blocked'],
   ['lists', 'Block or allow websites'],
-  ['demo', 'Demo server'],
+  ['demo', 'DNS server'],
 ] as const) {
   test(`the test data answers every request "${id}" makes on load`, async ({ page }) => {
     const fx = await installBaselineWorld(page);
@@ -177,13 +177,13 @@ test('A9: Print report is greyed when every figure failed inside a 200 reply', a
   await expect(page.getByRole('button', { name: 'Print report' })).toBeDisabled();
 });
 
-test('A10: Check setup says it only reads and cannot fix findings in its introduction', async ({ page }) => {
+test('A10: Setup check says it only reads and cannot fix findings in its introduction', async ({ page }) => {
   await installBaselineWorld(page);
   await page.goto('/#best-practices');
-  await expect(page.locator('[data-about-page="Check setup"]')).toContainText('Look only', SLOW);
-  await expect(page.locator('[data-about-page="Check setup"]').getByText('Look only', { exact: true })).toHaveCount(1);
-  await page.locator('[data-about-page="Check setup"]').getByText('About this page', { exact: true }).click();
-  await expect(page.locator('[data-about-page="Check setup"]')).toContainText('It lists findings and does not fix them.');
+  await expect(page.locator('[data-about-page="Setup check"]')).toContainText('Look only', SLOW);
+  await expect(page.locator('[data-about-page="Setup check"]').getByText('Look only', { exact: true })).toHaveCount(1);
+  await page.locator('[data-about-page="Setup check"]').getByText('About this page', { exact: true }).click();
+  await expect(page.locator('[data-about-page="Setup check"]')).toContainText('It lists findings and does not fix them.');
 });
 
 test('step 12: Passed shows no tick until the checks have answered', async ({ page }) => {

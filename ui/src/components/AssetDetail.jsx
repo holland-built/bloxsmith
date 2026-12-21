@@ -6,7 +6,7 @@ import ItemLink from './ItemLink.jsx'
 import IPHistory from './IPHistory.jsx'
 
 // One device: what Infoblox has on it, and the addresses it has had. Shared by
-// Devices and IP history and by the search result for an address. The caller
+// Devices and by the search result for an address. The caller
 // draws the name and gives this a `key` of the device's id.
 //
 // The fields are the second budget of six cube dimensions (the cube blocks a

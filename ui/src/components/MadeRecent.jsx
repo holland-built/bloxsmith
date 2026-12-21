@@ -15,7 +15,7 @@ const DemoDelete = lazy(() => import('./RunRow.jsx').then((m) => ({ default: m.D
 // A job that made one thing is known by its title; one that made several needs
 // each item named.
 function nameOf({ run, o }, demo) {
-  if (o.kind === 'demo_server') return demo[o.id]?.ip ? `Demo server ${demo[o.id].ip}` : 'Demo server'
+  if (o.kind === 'demo_server') return demo[o.id]?.ip ? `Demo server ${demo[o.id].ip}` : 'DNS server'
   if (run.objects.length === 1 && run.title) return run.title
   const kind = KIND_WORDS[o.kind]
   return `${kind[0].toUpperCase()}${kind.slice(1)}: ${o.label}`

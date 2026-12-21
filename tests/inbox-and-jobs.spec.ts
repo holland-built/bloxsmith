@@ -187,8 +187,8 @@ test('on a phone All pages holds the six groups without a duplicate bottom bar',
   const menu = page.getByRole('menu', { name: 'All pages' });
   await expect(menu.getByRole('group')).toHaveCount(6);
   await expect(menu.getByRole('menuitem')).toHaveCount(31);
-  await expect(menu.getByRole('menuitem', { name: 'Regional sites', exact: true })).toBeVisible();
-  await expect(menu.getByRole('menuitem', { name: 'Check risky names', exact: true })).toHaveCount(1);
+  await expect(menu.getByRole('menuitem', { name: 'Demo network', exact: true })).toBeVisible();
+  await expect(menu.getByRole('menuitem', { name: 'Risky names', exact: true })).toHaveCount(1);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 });
 

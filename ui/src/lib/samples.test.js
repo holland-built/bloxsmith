@@ -130,9 +130,9 @@ test('any one reading that is missing, null or of the wrong kind turns Start off
 
 test('the list of stops is fixed: a missing, moved or extra stop is not ready', () => {
   const bad = (ids) => checkSamples(ids).filter((c) => !c.ok).map((c) => [c.title, c.problems])
-  assert.deepEqual(bad(ALL.slice(0, -1)), [['Monthly results', ['This stop is missing']]])
+  assert.deepEqual(bad(ALL.slice(0, -1)), [['Results', ['This stop is missing']]])
   assert.deepEqual(checkSamples(ALL.slice(0, 2)).length, 7)
   assert.deepEqual(bad([]).length, 7)
-  assert.deepEqual(bad(['network', 'overview', ...ALL.slice(2)]), [['Overview', ['This stop is out of order']], ['Networks and DHCP', ['This stop is out of order']]])
+  assert.deepEqual(bad(['network', 'overview', ...ALL.slice(2)]), [['Overview', ['This stop is out of order']], ['Networks', ['This stop is out of order']]])
   assert.deepEqual(bad([...ALL, 'weather']), [['weather', ['There are no samples for this stop']]])
 })

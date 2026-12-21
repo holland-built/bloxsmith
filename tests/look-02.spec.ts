@@ -68,7 +68,7 @@ for (const [name, runs] of [['recorded work', RUNS], ['nothing recorded', { tena
   test(`Undo with ${name} has no finder, asks for nothing to find, and links to it`, async ({ page }) => {
     const w = await world(page, { runs });
     await page.goto('/#made');
-    await expect(title(page, 'Undo a job')).toBeVisible();
+    await expect(title(page, 'Made in Bloxsmith')).toBeVisible();
     await expect(history(page)).toContainText(runs.runs.length ? '10.251.0.0/24' : 'Nothing made with Bloxsmith yet.');
     await expect(finder(page)).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Find item' })).toHaveCount(0);
@@ -90,7 +90,7 @@ test('other address fields survive, and Back, Forward and reload show the right 
   await find(page);
   await row(page, PRINTER.id).getByRole('button', { name: /^Delete/ }).click();
   await expect(row(page, PRINTER.id)).toContainText('Not made by Bloxsmith. Are you sure?');
-  await page.getByRole('link', { name: 'Back to Undo a job' }).click();
+  await page.getByRole('link', { name: 'Back to Made in Bloxsmith' }).click();
   await expect(page).toHaveURL(/#made\?from=mail$/);
   await expect(history(page)).toBeVisible();
   await expect(finder(page)).toHaveCount(0);
@@ -120,7 +120,7 @@ for (const width of [1440]) {
     await page.goto('/#automate?job=records');
     const jobs = page.getByRole('navigation', { name: 'Jobs' });
     if (width === 390) await page.getByRole('button', { name: 'Pick another job' }).click();
-    await expect(jobs.getByRole('link', { name: 'Undo a job', exact: true })).toBeVisible();
+    await expect(jobs.getByRole('link', { name: 'Made in Bloxsmith', exact: true })).toBeVisible();
     await expect(other(page)).toHaveCount(1);
     await jobs.getByRole('link', { name: 'Delete another item', exact: true }).click();
     await expect(page).toHaveURL(/#made\?other=1$/);

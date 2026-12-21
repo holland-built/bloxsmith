@@ -3,7 +3,7 @@ import type { Page } from '@playwright/test';
 import { dataPayload, FIXED_NOW, installBaselineWorld } from './page-fixtures';
 import { pickOption } from './pick-option';
 
-// Networks and DHCP leads with the fullest networks (2026-12-13, step 16): the
+// Networks leads with the fullest networks (2026-12-13, step 16): the
 // shared list beside one network, the other panels on the page in Advanced and
 // behind their names in Novice. Counting, sorting and the words are also pinned
 // without a browser in ui/src/lib/networkRows.test.js. Every answer is made up.

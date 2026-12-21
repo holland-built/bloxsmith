@@ -50,7 +50,7 @@ export const PANEL_HELP = {
     look: 'Over 24 hours: average answer time and the shares answered without an error, not found, and failed. The latest hourly rate is with the key numbers.',
   },
   'overview-hosts': {
-    what: 'Hosts grouped by their reported state, using the same counts as Host Status on Servers and services.',
+    what: 'Hosts grouped by their reported state, using the same counts as Host Status on Servers.',
     look: 'Each state has a bar scaled to all hosts read, with its count and percentage beside it. Only warnings and problems get color. An incomplete read is named below.',
   },
   'overview-subnets': {
@@ -89,11 +89,11 @@ export const PANEL_HELP = {
   },
   'daily-top-capacity-risks': {
     what: 'A big network with only 40 addresses spare is a worse problem than a tiny one sitting at 99% full, so this ranks by addresses left, not by fullness.',
-    look: 'Click a row to open that network on Networks and DHCP. The small always-full links, anything under 16 addresses, are left out on purpose.',
+    look: 'Click a row to open that network on Networks. The small always-full links, anything under 16 addresses, are left out on purpose.',
   },
   'daily-hosts-attention': {
     what: 'Machines whose state is anything other than online or active, including the ones that never reported a state at all.',
-    look: 'Click a row to open Servers and services already narrowed to these. Offline or in error comes first with a red dot, then Review in amber, then the rest in grey.',
+    look: 'Click a row to open Servers already narrowed to these. Offline or in error comes first with a red dot, then Review in amber, then the rest in grey.',
   },
   'daily-dns-zone-issues': {
     what: 'DNS zones with at least one configuration problem recorded against them, and what each of those problems is.',

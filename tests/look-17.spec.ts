@@ -322,7 +322,7 @@ test('8 B: zone problems keep reverse, unusual and not checked apart, and their 
 test('9: risky names keep their own page, one link away', async ({ page }) => {
   await world(page);
   await open(page);
-  await zones(page).getByRole('link', { name: 'Check risky names' }).click();
+  await zones(page).getByRole('link', { name: 'Risky names' }).click();
   await expect(page).toHaveURL(/#protected-names$/);
   await expect(page.locator('h1')).toHaveText(/risky names/i);
 });

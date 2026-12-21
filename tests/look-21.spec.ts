@@ -4,7 +4,7 @@ import { ASSET_CONNECTORS, ASSET_COVERAGE, ASSET_DETAIL, ASSETS_BY_ADDRESS, ASSE
 import type { Locator, Page, Route } from '@playwright/test';
 import { resizeTo } from './layout-helpers';
 
-// New look, step 21: Devices and IP history. The numbers and letters in the
+// New look, step 21: Devices. The numbers and letters in the
 // names are the checks in mockups/new-look/checks-21.md and
 // checks-list-pages.md, and the ids after KEEP are rows of KEEP.md.
 // Made-up data only. The clock stands at 2026-01-01 12:00 UTC.

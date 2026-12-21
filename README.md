@@ -50,14 +50,14 @@ Jobs that change Infoblox show you a preview first and change nothing until you 
 | You want to | Open | Then |
 |---|---|---|
 | Check the network first thing in the morning | **Overview**, then **Morning review** | Look for subnets running out of addresses, DNS errors and new security hits |
-| Find a device | **Devices and IP history** | Type part of its name, address or MAC, or pick a type |
-| Reserve an IP, add a DNS record, create a network, build a site or a demo, and undo it later | **Make a change** | Pick a job, press **Next** to see the plan, then **Build it**. **Undo a job** removes exactly what was built |
+| Find a device | **Devices** | Type part of its name, address or MAC, or pick a type |
+| Reserve an IP, add a DNS record, create a network, build a site or a demo, and undo it later | **Make a change** | Pick a job, press **Next** to see the plan, then **Build it**. **Made in Bloxsmith** removes exactly what was built |
 | Give someone an address or a DNS record | **Make a change** (choose Reserve an IP or Add a DNS record) | Fill in the form, press **Next**, read what it will take, then press **Get the address** or **Create** |
-| See who changed what today | **Changes by item** | Recent changes, grouped by what was touched. **Activity** goes further back |
+| See who changed what today | **All changes** | Recent changes, grouped by what was touched. **Activity** goes further back |
 | Keep a block or allow list filled with the most popular sites | **Block or allow websites** | Pick the top sites, press **Preview**, then **Add to policy**. **Daily proposals** suggests changes each day and changes nothing until you approve |
-| See what Bloxsmith made, and delete it | **Undo a job** | Press **Delete** on an item. It asks once, and says whether Bloxsmith made it |
-| Make your own chart | **Build a chart** | Pick DNS, security or DHCP data from the menus, then add the chart to Overview, Networks and DHCP, DNS, Security events or Servers and services |
-| Show a customer what automation looks like | **Demo server** | Builds a NIOS-X server on Proxmox, then removes it. See [Demo server](#demo-server) below |
+| See what Bloxsmith made, and delete it | **Made in Bloxsmith** | Press **Delete** on an item. It asks once, and says whether Bloxsmith made it |
+| Make your own chart | **Charts** | Pick DNS, security or DHCP data from the menus, then add the chart to Overview, Networks, DNS, Security events or Servers |
+| Show a customer what automation looks like | **DNS server** | Builds a NIOS-X server on Proxmox, then removes it. See [Demo server](#demo-server) below |
 
 [What each page does](docs/TABS.md) lists every page and says which ones change things in Infoblox. [Infoblox AI connection](docs/REFERENCE.md#infoblox-ai-connection-mcp) lists the Infoblox AI actions Bloxsmith uses, what for, and the user group they need.
 
@@ -110,7 +110,7 @@ See **Code signing** below.
 |---|---|
 | Your computer | macOS, Windows or Linux |
 | Infoblox | A Portal login that can create a User API key |
-| Infoblox user group (optional) | Your Portal user in the `ib-mcp-server-user` group, for IQ actions on **Incidents** and host settings on **Servers and services**. Your Infoblox account admin adds it. Everything else works without it |
+| Infoblox user group (optional) | Your Portal user in the `ib-mcp-server-user` group, for IQ actions on **Incidents** and host settings on **Servers**. Your Infoblox account admin adds it. Everything else works without it |
 | Network | Outbound HTTPS to csp.infoblox.com, and to github.com for updates |
 | Port | 8080 free on your computer, or start it with `bloxsmith --port 9090` |
 
@@ -216,9 +216,9 @@ Limits differ by model and account and change often. Your provider's console sho
 
 </details>
 
-## Demo server
+## DNS server
 
-The **Demo server** page builds a NIOS-X server on Proxmox while a customer watches, and shows the Terraform code behind each Infoblox step. It takes the next free address from Infoblox, starts DNS on the new server with a demo zone, and proves the Proxmox host can look names up through it. **Tear down** removes it again.
+The **DNS server** page builds a NIOS-X server on Proxmox while a customer watches, and shows the Terraform code behind each Infoblox step. It takes the next free address from Infoblox, starts DNS on the new server with a demo zone, and proves the Proxmox host can look names up through it. **Tear down** removes it again.
 
 > [!WARNING]
 > **Build it** makes real things: a VM on your Proxmox host, and an IP space, subnet, address, host and DNS zone in your Infoblox tenant. Use a lab or demo tenant. **Tear down** deletes what the run made, after showing you the list.

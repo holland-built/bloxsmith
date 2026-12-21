@@ -28,9 +28,9 @@ async function world(p: Page, page: string, route: (p: Page) => Promise<unknown>
   return state;
 }
 const PAGES = [
-  ['best-practices', 'Check setup', 'Servers, DHCP pairs'],
-  ['health-report', 'Grid health report', 'Grids, members'],
-  ['value', 'Monthly results', '30 days of security'],
+  ['best-practices', 'Setup check', 'Servers, DHCP pairs'],
+  ['health-report', 'Grid health', 'Grids, members'],
+  ['value', 'Results', '30 days of security'],
   ['visibility', 'Coverage gaps', '19 counts'],
 ] as const;
 
@@ -79,7 +79,7 @@ test('2: the Reports page starts no report', async ({ page }) => {
   for (const path of ['/api/health-report', '/api/visibility-counts', '/api/best-practices', '/api/csp/value-security']) expect(w.calls[path], path).toBeUndefined();
 });
 
-test('3: Monthly results names the figures it could not read, on screen and on paper', async ({ page }) => {
+test('3: Results names the figures it could not read, on screen and on paper', async ({ page }) => {
   await world(page, 'value', async (p) => {
     await p.route('**/api/csp/value-platform', (r) => json(r, { status: 'ok', metrics: { queries: { status: 'ok', unit: 'queries', value: 1250000 }, cache_hit: { status: 'error', value: null }, uptime: { status: 'error', value: null } } }));
     await p.route('**/api/csp/value-daily', (r) => json(r, { status: 'error' }));
@@ -179,7 +179,7 @@ test('5: paper holds every folded section of the Grid health report, in light', 
 });
 
 const JOBS = [1, 2, 3].map(() => ({ source: 'address', status: 'built', tenant: 't', created: '2025-12-15T12:00:00Z', objects: [{}, {}] }));
-test('5: the Monthly results paper holds each server, the sum behind the hours and when it was read', async ({ page }) => {
+test('5: the Results paper holds each server, the sum behind the hours and when it was read', async ({ page }) => {
   await world(page, 'value', (p) => p.route('**/api/desk/runs', (r) => json(r, { tenant: 't', runs: JOBS })));
   await expect(page.locator('[data-value-work] [data-stat="jobs"] .vl-num')).toHaveText('3', SLOW);
   await page.emulateMedia({ media: 'print' });
@@ -441,7 +441,7 @@ test('review 7: a failed reply gives no time of reading, and jobs with no period
   await expect(facts(page)).not.toContainText('2026');
 });
 
-test('review 8: the Monthly results paper lists asset jobs beside the others', async ({ page }) => {
+test('review 8: the Results paper lists asset jobs beside the others', async ({ page }) => {
   await world(page, 'value', async (p) => {
     await p.route('**/api/desk/runs', (r) => json(r, { tenant: 't', runs: JOBS }));
     await p.route('**/api/audit/log*', (r) => json(r, { entries: ['asset-manage', 'asset-undo'].map((event, i) => ({ event, ts: '2025-12-15T12:00:00Z', detail: { tenant: 't', plan_id: `plan-${i}`, count: i + 1, outcome: 'verified' } })), truncated: false }));
@@ -521,14 +521,14 @@ for (const theme of ['light', 'dark']) for (const view of ['novice', 'advanced']
   });
 }
 
-// The mockup beside the built pages: Monthly results and the health report have
+// The mockup beside the built pages: Results and the health report have
 // a screen of their own; Networks is the nearest one for a list with its detail.
 test('J: the mockup screens are photographed beside the pages', async ({ page }) => {
   const file = process.env.LOOK24_MOCKUP ?? '';
   test.skip(!process.env.LOOK24_SHOTS || !fs.existsSync(file), 'The approved mockup is not shipped.');
   test.setTimeout(90_000);
   await page.route('http://mockup.test/**', (r) => r.fulfill({ contentType: 'text/html', body: fs.readFileSync(file, 'utf8') }));
-  for (const width of [1440, 1000]) for (const [screen, name] of [['results', 'value'], ['Grid health report', 'health-report'], ['network', 'lists']]) {
+  for (const width of [1440, 1000]) for (const [screen, name] of [['results', 'value'], ['Grid health', 'health-report'], ['network', 'lists']]) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto(`http://mockup.test/?screen=${encodeURIComponent(screen)}&mode=novice&theme=light`);
     await page.screenshot({ path: `${process.env.LOOK24_SHOTS}/${name}-${width}-light-mockup.png`, fullPage: true });

@@ -541,7 +541,7 @@ test('an older demo server is removed only on its own account, and an unrecorded
   await expect(remove('c-old')).toBeEnabled();
   await expect(remove('c-other')).toBeDisabled();
   await expect(remove('c-other')).toHaveAccessibleDescription('Made on another account');
-  await expect(remove('r-kit')).toHaveAccessibleDescription('Account not recorded. Tear down its demo server on Demos > Demo server.');
+  await expect(remove('r-kit')).toHaveAccessibleDescription('Account not recorded. Tear down its demo server on Demos > DNS server.');
   // Once that server is gone, what is left is in the Portal.
   status = 'removed';
   await page.reload();
@@ -586,13 +586,13 @@ test('Regional sites reuses the seed form and Build a demo selects the existing 
   await page.goto('/#overview');
   const rail = page.locator('[data-job-rail]');
   await openMenuGroup(page, 'Demos');
-  await rail.getByRole('link', { name: 'Regional sites', exact: true }).click();
+  await rail.getByRole('link', { name: 'Demo network', exact: true }).click();
   await expect(page).toHaveURL(/#demo-data$/);
-  await expect(page.getByRole('heading', { name: 'Regional sites', level: 1 })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Demo network', level: 1 })).toBeVisible();
   await expect(page.locator('[data-provision-page] [data-card-grid]')).toBeVisible();
   await expect(page.locator('[data-panel-id="provision-seed-request"]')).toContainText('Multi-region demo data');
   await expect(page.locator('[data-panel-id="provision-subnet-request"]')).toHaveCount(0);
-  await expect(page.locator('[data-about-page="Regional sites"]')).toContainText('Changes your Infoblox');
+  await expect(page.locator('[data-about-page="Demo network"]')).toContainText('Changes your Infoblox');
   await rail.getByRole('link', { name: 'Build a demo', exact: true }).click();
   await expect(page).toHaveURL(/#automate\?job=demo$/);
   await expect(shownJob(page)).toHaveAttribute('data-automate-job', 'demo');

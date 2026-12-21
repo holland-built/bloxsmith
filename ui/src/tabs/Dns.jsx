@@ -911,7 +911,7 @@ function ZoneTable({ panelId, held, failed, issuesOnly, landing, jumpedFor, redr
           disabled={copyBusy || (!copying && (partOff || listLoading || listFailed || !zones.length))} title={partOff ? off : undefined}>
           Copy or move
         </button>
-        {reports && <a href="#protected-names">Check risky names</a>}
+        {reports && <a href="#protected-names">Risky names</a>}
       </span>
     </>
   )

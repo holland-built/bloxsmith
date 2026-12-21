@@ -221,7 +221,7 @@ const REFUSED = 'Failed to create network dallas-voice: status 400 map[error:[ma
 const NO_ANSWER = 'No clear answer to create host web (status 502), so it may or may not have happened. Check it under Create or edit an item before trying again';
 const NOTE = 'Cleanup removed 2 object(s) it had created. The last create got no clear answer, so it may exist. Check it under Create or edit an item before trying again.';
 const NOT_SAVED = (labels: string) => `The change was made (${labels}) but Bloxsmith could not save its record, so it cannot be removed from here: write runs.json: no space left on device`;
-const CLEANED = 'Everything it had made was taken out again.', UNDO = 'Check it under Undo a job', BY_HAND = 'Check it under Create or edit an item', NOBODY = /did not get an answer/;
+const CLEANED = 'Everything it had made was taken out again.', UNDO = 'Check it under Made in Bloxsmith', BY_HAND = 'Check it under Create or edit an item', NOBODY = /did not get an answer/;
 const DOUBT = 'The last try may have worked. Check before you make it again.';
 /** A change in doubt: the warning, and Start another in place of Next, Preview and Build. */
 async function stopped(box: Locator, id: Id) {

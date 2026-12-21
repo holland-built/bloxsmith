@@ -179,7 +179,7 @@ test('9: the real Open history link, after a finished job, shows that job first'
   await box.locator('.wizard-nav').getByRole('button', { name: 'Reserve an IP', exact: true }).click();
   await expect(box.locator('.ip-got')).toHaveText('10.0.42.7');
   await box.getByRole('link', { name: 'Open history' }).click();
-  await expect(page.locator('main h1').first()).toHaveText('Undo a job');
+  await expect(page.locator('main h1').first()).toHaveText('Made in Bloxsmith');
   const first = page.locator('[data-made-item]').first();
   await expect(first).toContainText('10.0.42.7');
   await expect(first).toBeInViewport();
@@ -283,7 +283,7 @@ test('review 2: demo data or a demo server still there is not called nothing lef
   await page.route('**/api/desk/runs*', (r) => json(r, { tenant: HERE, runs: [], older_demos: [] }));
   await page.reload();
   await expect(job(page)).toContainText('Nothing Bloxsmith made on this account is left to undo.');
-  await expect(job(page).getByRole('link', { name: 'Undo a job' })).toHaveAttribute('href', '#made');
+  await expect(job(page).getByRole('link', { name: 'Made in Bloxsmith' })).toHaveAttribute('href', '#made');
 });
 
 test('review 7: a Portal change says it may have been made through Bloxsmith', async ({ page }) => {
@@ -492,7 +492,7 @@ test('G: a link to yesterday works, again after leaving it, and with Back', asyn
   await expect(page.locator('[data-changes-group]').first()).toBeVisible();
   await page.goBack();
   await expect(rows(page).first()).toBeVisible();
-  await page.getByRole('navigation', { name: 'History pages' }).getByRole('link', { name: 'Changes by item' }).click();
+  await page.getByRole('navigation', { name: 'History pages' }).getByRole('link', { name: 'All changes' }).click();
   await expect(day(page)).toHaveCount(0);
   await page.evaluate(() => { location.hash = '#changes?day=yesterday'; });
   await expect(rows(page).first()).toBeVisible();
@@ -554,7 +554,7 @@ for (const theme of ['light', 'dark']) test(`J: every History page fits at every
     await page.goto('/#changes');
     await view(page, mode);
     await expect(page.locator('[data-changes-group]').first()).toBeVisible();
-    await expect(job(page).getByRole('link', { name: 'Undo a job' })).toHaveCSS('text-decoration-line', 'underline');
+    await expect(job(page).getByRole('link', { name: 'Made in Bloxsmith' })).toHaveCSS('text-decoration-line', 'underline');
     await expect(page.getByRole('button', { name: 'Yesterday', exact: true })).toHaveCSS('border-top-left-radius', '10px');
     await fits('history');
     await press(page, 'Yesterday');

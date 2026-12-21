@@ -18,31 +18,31 @@ test.beforeEach(async ({ page }) => { await installBaselineWorld(page); });
 const TAB_HEADINGS: [string, string][] = [
   ['overview', 'Overview'],
   ['daily', 'Morning review'],
-  ['best-practices', 'Check setup'],
-  ['value', 'Monthly results'],
+  ['best-practices', 'Setup check'],
+  ['value', 'Results'],
   ['visibility', 'Coverage gaps'],
-  ['network', 'Networks and DHCP'],
+  ['network', 'Networks'],
   ['dns', 'DNS'],
-  ['security', 'Security events'],
-  ['infra', 'Servers and services'],
-  ['assets', 'Devices and IP history'],
+  ['security', 'Security'],
+  ['infra', 'Servers'],
+  ['assets', 'Devices'],
   ['incidents', 'Incidents'],
   ['audit', 'Activity'],
-  ['changes', 'Changes by item'],
+  ['changes', 'All changes'],
   ['automate', 'Make a change'],
   ['drift', 'Compare a site'],
   ['lists', 'Block or allow websites'],
-  ['protected-names', 'Check risky names'],
-  ['protected-demo', 'Practise with a risky name'],
-  ['made', 'Undo a job'],
-  ['demo', 'Demo server'],
-  ['lab', 'Build a lab'],
+  ['protected-names', 'Risky names'],
+  ['protected-demo', 'Practice with a risky name'],
+  ['made', 'Made in Bloxsmith'],
+  ['demo', 'DNS server'],
+  ['lab', 'Lab'],
   ['ai', 'Ask AI'],
-  ['chart', 'Build a chart'],
+  ['chart', 'Charts'],
   ['selfservice', 'Reserve an IP'],
   ['provision', 'Create a network'],
   ['editor', 'Create or edit an item'],
-  ['demo-data', 'Regional sites'],
+  ['demo-data', 'Demo network'],
   ['automate?job=demo', 'Build a demo'],
   ['investigate', 'Investigate'],
   ['demos', 'Demos'],
@@ -54,11 +54,11 @@ const GROUP_LABELS = ['Overview', 'Investigate', 'Make a change', 'History', 'De
 // These are the visible menu choices. Search result is the only hidden page.
 const GROUP_TABS: Record<string, string[]> = {
   Overview: ['Morning review', 'Ask AI'],
-  Investigate: ['Networks and DHCP', 'DNS', 'Devices and IP history', 'Servers and services', 'Security events', 'Incidents', 'Check risky names'],
+  Investigate: ['Networks', 'DNS', 'Devices', 'Servers', 'Security', 'Incidents', 'Risky names'],
   'Make a change': ['Reserve an IP', 'Create a network', 'Create or edit an item', 'Block or allow websites'],
-  History: ['Activity', 'Undo a job'],
-  Demos: ['Build a demo', 'Demo server', 'Regional sites', 'Build a lab', 'Practise with a risky name'],
-  Reports: ['Check setup', 'Monthly results', 'Compare a site', 'Build a chart', 'Coverage gaps'],
+  History: ['Activity', 'Made in Bloxsmith'],
+  Demos: ['Build a demo', 'DNS server', 'Demo network', 'Lab', 'Practice with a risky name'],
+  Reports: ['Setup check', 'Results', 'Compare a site', 'Charts', 'Coverage gaps'],
 };
 // Every group's name opens a page, which is not listed again under it.
 const withIndex = (label: string) => [label, ...GROUP_TABS[label]];
@@ -381,14 +381,14 @@ test('a group folds, stays as you left it after a reload, and opens for its curr
   // Left open, it is open after a reload.
   await page.reload();
   await expect(demo).toHaveAttribute('aria-expanded', 'true');
-  await expect(nav.getByRole('link', { name: 'Regional sites', exact: true })).toBeVisible();
+  await expect(nav.getByRole('link', { name: 'Demo network', exact: true })).toBeVisible();
   await demo.click();
   await page.reload();
   await expect(demo).toHaveAttribute('aria-expanded', 'false');
-  await expect(nav.getByRole('link', { name: 'Regional sites', exact: true })).toHaveCount(0);
+  await expect(nav.getByRole('link', { name: 'Demo network', exact: true })).toHaveCount(0);
   await page.goto('/#demo-data');
   await expect(demo).toHaveAttribute('aria-expanded', 'true');
-  await expect(nav.getByRole('link', { name: 'Regional sites', exact: true })).toHaveAttribute('aria-current', 'page');
+  await expect(nav.getByRole('link', { name: 'Demo network', exact: true })).toHaveAttribute('aria-current', 'page');
 });
 
 test('widening the window past phone size closes an open All pages menu and keeps focus visible', async ({ page }) => {

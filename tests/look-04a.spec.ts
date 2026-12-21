@@ -16,21 +16,21 @@ const ROWS: Row[] = [
   ['#home', '#home', 'Overview', 'Overview', 'Overview'],
   ['#no-such-page', '#no-such-page', 'Overview', 'Overview', 'Overview'],
   ['#daily', '#daily', 'Morning review', 'Overview', 'Morning review'],
-  ['#network', '#network', 'Networks and DHCP', 'Investigate', 'Networks and DHCP'],
-  ['#network?minUtil=90&links=1', '#network?minUtil=90&links=1', 'Networks and DHCP', 'Investigate', 'Networks and DHCP'],
+  ['#network', '#network', 'Networks', 'Investigate', 'Networks'],
+  ['#network?minUtil=90&links=1', '#network?minUtil=90&links=1', 'Networks', 'Investigate', 'Networks'],
   ['#dns', '#dns', 'DNS', 'Investigate', 'DNS'],
-  ['#assets', '#assets', 'Devices and IP history', 'Investigate', 'Devices and IP history'],
-  ['#infra', '#infra', 'Servers and services', 'Investigate', 'Servers and services'],
-  ['#security', '#security', 'Security events', 'Investigate', 'Security events'],
+  ['#assets', '#assets', 'Devices', 'Investigate', 'Devices'],
+  ['#infra', '#infra', 'Servers', 'Investigate', 'Servers'],
+  ['#security', '#security', 'Security', 'Investigate', 'Security'],
   ['#incidents', '#incidents', 'Incidents', 'Investigate', 'Incidents'],
-  ['#changes', '#changes', 'Changes by item', 'History', 'History'],
+  ['#changes', '#changes', 'All changes', 'History', 'History'],
   ['#audit', '#audit', 'Activity', 'History', 'Activity'],
-  ['#made', '#made', 'Undo a job', 'History', 'Undo a job'],
-  ['#best-practices', '#best-practices', 'Check setup', 'Reports', 'Check setup'],
-  ['#health-report', '#health-report', 'Grid health report', 'Reports', 'Grid health report'],
-  ['#value', '#value', 'Monthly results', 'Reports', 'Monthly results'],
+  ['#made', '#made', 'Made in Bloxsmith', 'History', 'Made in Bloxsmith'],
+  ['#best-practices', '#best-practices', 'Setup check', 'Reports', 'Setup check'],
+  ['#health-report', '#health-report', 'Grid health', 'Reports', 'Grid health'],
+  ['#value', '#value', 'Results', 'Reports', 'Results'],
   ['#drift', '#drift', 'Compare a site', 'Reports', 'Compare a site'],
-  ['#chart', '#chart', 'Build a chart', 'Reports', 'Build a chart'],
+  ['#chart', '#chart', 'Charts', 'Reports', 'Charts'],
   ['#visibility', '#visibility', 'Coverage gaps', 'Reports', 'Coverage gaps'],
   ['#ai', '#ai', 'Ask AI', 'Overview', 'Ask AI'],
   ['#automate', '#automate', 'Make a change', 'Make a change', 'Make a change'],
@@ -52,11 +52,11 @@ const ROWS: Row[] = [
   ['#editor', '#automate?job=edit', 'Create or edit an item', 'Make a change', 'Create or edit an item'],
   ['#demo-ready', '#automate?job=demo', 'Build a demo', 'Demos', 'Build a demo'],
   ['#lists', '#lists', 'Block or allow websites', 'Make a change', 'Block or allow websites'],
-  ['#protected-names', '#protected-names', 'Check risky names', 'Investigate', 'Check risky names'],
-  ['#protected-demo', '#protected-demo', 'Practise with a risky name', 'Demos', 'Practise with a risky name'],
-  ['#demo', '#demo', 'Demo server', 'Demos', 'Demo server'],
-  ['#demo-data', '#demo-data', 'Regional sites', 'Demos', 'Regional sites'],
-  ['#lab', '#lab', 'Build a lab', 'Demos', 'Build a lab'],
+  ['#protected-names', '#protected-names', 'Risky names', 'Investigate', 'Risky names'],
+  ['#protected-demo', '#protected-demo', 'Practice with a risky name', 'Demos', 'Practice with a risky name'],
+  ['#demo', '#demo', 'DNS server', 'Demos', 'DNS server'],
+  ['#demo-data', '#demo-data', 'Demo network', 'Demos', 'Demo network'],
+  ['#lab', '#lab', 'Lab', 'Demos', 'Lab'],
 ];
 
 async function world(page: Page) {
@@ -115,13 +115,13 @@ for (const { name: part, rows } of PARTS) {
   });
 }
 
-test('#made?other=1 keeps its own view under Undo a job', async ({ page }) => {
+test('#made?other=1 keeps its own view under Made in Bloxsmith', async ({ page }) => {
   await world(page);
   await page.goto('/#made?other=1');
   await expect(page.locator('main h1')).toHaveText('Delete another item');
-  await expect(page.locator('nav[data-job-rail] [aria-current="page"]')).toHaveText('Undo a job');
-  await page.getByRole('link', { name: 'Back to Undo a job' }).click();
-  await expect(page.locator('main h1')).toHaveText('Undo a job');
+  await expect(page.locator('nav[data-job-rail] [aria-current="page"]')).toHaveText('Made in Bloxsmith');
+  await page.getByRole('link', { name: 'Back to Made in Bloxsmith' }).click();
+  await expect(page.locator('main h1')).toHaveText('Made in Bloxsmith');
 });
 
 test('a search result stays off the menu and keeps its address', async ({ page }) => {
@@ -166,10 +166,10 @@ test('Create a network and Build a site have different titles, Help and forms', 
 
 const TYPED = [
   ['daily report', 'Morning review', /#daily$/], ['get an address', 'Reserve an IP', /#automate\?job=ip$/],
-  ['get an ip address', 'Reserve an IP', /#automate\?job=ip$/], ['what changed', 'Changes by item', /#changes$/],
-  ['editor', 'Create or edit an item', /#automate\?job=edit$/], ['demo server', 'Demo server', /#demo$/],
-  ['branch office', 'Build a site', /#automate\?job=branch$/], ['protected names', 'Check risky names', /#protected-names$/],
-  ['health check report', 'Grid health report', null], ['compare a site', 'Compare a site', /#drift$/],
+  ['get an ip address', 'Reserve an IP', /#automate\?job=ip$/], ['what changed', 'All changes', /#changes$/],
+  ['editor', 'Create or edit an item', /#automate\?job=edit$/], ['demo server', 'DNS server', /#demo$/],
+  ['branch office', 'Build a site', /#automate\?job=branch$/], ['protected names', 'Risky names', /#protected-names$/],
+  ['health check report', 'Grid health', null], ['compare a site', 'Compare a site', /#drift$/],
 ] as const;
 test('search finds a page by its everyday and its old words, and "provision" offers both jobs', async ({ page }) => {
   test.setTimeout(60_000);
@@ -273,7 +273,7 @@ test('Add to a page names the pages as the menu does', async ({ page }) => {
   await world(page);
   await page.goto('/#chart');
   await page.getByRole('button', { name: 'Add to a page', exact: true }).click();
-  await expect(page.locator('#chart-save-tab option')).toHaveText(['Overview', 'DNS', 'Security events', 'Networks and DHCP', 'Servers and services']);
+  await expect(page.locator('#chart-save-tab option')).toHaveText(['Overview', 'DNS', 'Security', 'Networks', 'Servers']);
 });
 
 test('a group switched off and back on keeps its saved choice', async ({ page }) => {
@@ -308,7 +308,7 @@ for (const theme of ['light', 'dark']) for (const [width, height] of [[1440, 900
       localStorage.setItem('bloxsmith.nav.open', '["overview","investigate","make-a-change","history","demos","reports"]');
     }, theme);
     const shot = async (name: string) => { if (PICTURES) await page.screenshot({ path: `${PICTURES}/${name}-${width}-${theme}.png` }); };
-    for (const [hash, name] of [['overview', 'Overview'], ['network', 'Networks and DHCP'], ['automate?job=branch', 'Build a site'], ['made', 'Undo a job'], ['demo-data', 'Regional sites']]) {
+    for (const [hash, name] of [['overview', 'Overview'], ['network', 'Networks'], ['automate?job=branch', 'Build a site'], ['made', 'Made in Bloxsmith'], ['demo-data', 'Demo network']]) {
       await page.goto(`/#${hash}`);
       await expect(page.locator('main h1').first()).toHaveText(name);
       await page.waitForTimeout(PICTURES ? 1200 : 0);

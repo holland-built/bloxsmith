@@ -22,9 +22,9 @@ function Rules({ title, rules }) {
 
 function PrintReport({ report, demo, result }) {
   const summary = reportSummary(report)
-  if (!report) return <article className="pn-print" aria-label="Check risky names report"><h1>Check risky names</h1><p>Could not check. No current findings are available. Run check again.</p></article>
-  return <article className="pn-print" aria-label="Check risky names report">
-    <h1>Check risky names</h1>
+  if (!report) return <article className="pn-print" aria-label="Risky names report"><h1>Risky names</h1><p>Could not check. No current findings are available. Run check again.</p></article>
+  return <article className="pn-print" aria-label="Risky names report">
+    <h1>Risky names</h1>
     <p>{demo ? 'Sample data' : 'Universal DDI'} · Checked {report?.checked_at || 'Could not check'}</p>
     <dl>{TILES.map(([key, title]) => <div key={key}><dt>{title}</dt><dd>{tileText(key, report, demo)}</dd></div>)}</dl>
     <section><h2>Found</h2><p>{summary.found.length} names checked.</p>
@@ -61,7 +61,7 @@ function ProtectedNamesProduction() {
     return () => window.removeEventListener('bx:tenant-changed', reset)
   }, [])
   return <div className="pn-page"><div className="pn-screen">
-    <PageTitle>Check risky names</PageTitle>
+    <PageTitle>Risky names</PageTitle>
     <ProtectedNamesComparison key={account} />
   </div></div>
 }
@@ -75,7 +75,7 @@ export function ProtectedNamesDemo() {
     return () => { window.removeEventListener('bx:tenant-changed', moved); dropWaiting(reset) }
   }, [])
   return <div className="pn-page"><div className="pn-screen">
-    <PageTitle>Practise with a risky name</PageTitle>
+    <PageTitle>Practice with a risky name</PageTitle>
     <ProtectedNamesDemoContent key={account} />
   </div></div>
 }

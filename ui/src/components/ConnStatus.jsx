@@ -2,7 +2,7 @@ import { lazy, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { createPortal } from 'react-dom'
 import { tokenFetch } from '../lib/authFetch.js'
 import { noteTenant, refreshFeeds, useApi, useWatcherCount } from '../lib/api.js'
-import { setGroups } from '../lib/groups.js'
+import { setGroups, useGroups } from '../lib/groups.js'
 import { REFRESH_CHOICES, setRefresh, useRefreshChoice } from '../lib/refresh.js'
 import { formatDay, formatTime } from '../lib/dates.js'
 import Select from './ax/Select.jsx'
@@ -94,6 +94,7 @@ const subscribeHash = (cb) => {
 
 /** The account in the header. What a change to it would do goes to `foot`, the bottom bar. */
 export default function ConnStatus({ write, foot }) {
+  const parts = useGroups()
   const [locked, setLocked] = useState(false)
   const [open, setOpen] = useState(false)
   const chipRef = useRef(null)
@@ -289,8 +290,10 @@ export default function ConnStatus({ write, foot }) {
       // a false statement. Settings names the account.
       const switched = typeof writeTarget.tenant === 'string' && !writeTarget.tenant.endsWith('/-')
       const elsewhere = switched ? ' in another account' : ''
-      writeWords = (writeTarget.writable ? 'Changes allowed' : 'Look only') + elsewhere
-      writeIcon = writeTarget.writable ? 'check' : 'lock'
+      // With Automation and Demos both off nothing here can change the account.
+      const can = writeTarget.writable && (parts.automation || parts.demos)
+      writeWords = writeTarget.writable && !can ? 'Automation is off' : (can ? 'Changes allowed' : 'Look only') + elsewhere
+      writeIcon = can ? 'check' : 'lock'
       // A permission is not a status (DESIGN.md), so neither verdict takes
       // the warning colour; only "Can't tell", above, is a problem.
     }

@@ -61,7 +61,7 @@ export default function RegionalJob({ at, here = false, mine = false, onGoing })
   if (job.hidden) return <p role="status" data-regional-job={going ? 'running' : 'ended'} className="mb-4 text-copy">{going ? `${says}.` : 'The last regional job on this account has ended.'} Only someone who can run it sees the details.</p>
   const run = foldRun(job)
   const ended = Object.values(run.rows).length
-  const [page, href, name] = job.site ? ['site', '#automate?job=branch&more=1', 'Build a site'] : ['regional', '#demo-data', 'Regional sites']
+  const [page, href, name] = job.site ? ['site', '#automate?job=branch&more=1', 'Build a site'] : ['regional', '#demo-data', 'Demo network']
   return (
     <div data-regional-job={going ? 'running' : 'ended'} className="flex flex-col gap-3 mb-4 text-copy">
       {going ? <p role="status">{says}. It is still running{ended ? `, with ${ended} finished so far` : ''}.</p> : <>

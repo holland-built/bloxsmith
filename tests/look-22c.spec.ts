@@ -53,7 +53,7 @@ const RUNS = { tenant: OLD, runs: [
 const REMOVE = { ok: true, would_remove: [{ kind: 'subnet', id: 's/1', label: '10.251.0.0/24', exists: true }] };
 const main = (page: Page) => page.getByRole('main');
 
-test('1: Undo a job keeps the row and the box of a delete on its way, with the old rows\' Delete off', async ({ page }) => {
+test('1: Made in Bloxsmith keeps the row and the box of a delete on its way, with the old rows\' Delete off', async ({ page }) => {
   await install(page);
   const free = await oldOnly(page, '**/api/desk/runs*', RUNS, { ...RUNS, tenant: NEW });
   const del = await held(page, '**/api/made/delete', CHECK);
@@ -72,7 +72,7 @@ test('1: Undo a job keeps the row and the box of a delete on its way, with the o
   await expect(row).toContainText('Infoblox said no: this item is in use.');
 });
 
-test('1: Undo a job says how a whole job\'s removal ended', async ({ page }) => {
+test('1: Made in Bloxsmith says how a whole job\'s removal ended', async ({ page }) => {
   await install(page);
   const free = await oldOnly(page, '**/api/desk/runs*', RUNS, { ...RUNS, tenant: NEW });
   const remove = await held(page, '**/api/desk/remove', REMOVE);

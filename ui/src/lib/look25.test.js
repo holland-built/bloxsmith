@@ -21,7 +21,7 @@ export function wordsOnScreen(source) {
 }
 const JARGON = /\btenants?\b|\bCSP\b|\bestate\b|\bworkbook\b|\bpayload\b|\bendpoint\b|\bprovisioning\b/i
 
-test('look 25: Ask AI, Help, Settings and Check risky names use everyday words', () => {
+test('look 25: Ask AI, Help, Settings and Risky names use everyday words', () => {
   const files = ['../tabs/Ai.jsx', '../tabs/ProtectedNames.jsx', '../tabs/ProtectedNamesComparison.jsx', './protectedNamesComparison.js', './protectedNames.js',
     '../components/TenantManager.jsx', '../components/AiProviderForm.jsx', '../components/PartsMenu.jsx', '../components/GroupSwitches.jsx', '../components/UpdateCheck.jsx',
     '../components/OvernightUpdates.jsx', '../components/ThemeSwitch.jsx', '../components/DensitySwitch.jsx', '../components/DocsPanel.jsx', '../components/HeaderHelp.jsx', './controlHelp.js']
@@ -78,8 +78,8 @@ test('look 25: the buttons Help names on these four screens are there', () => {
     }
   }
   says('Ask AI', ['../tabs/Ai.jsx', '../components/WebsiteCheck.jsx', '../components/TenantManager.jsx', '../components/WebsiteReview.jsx', '../components/DossierPage.jsx', './websiteBlock.js'], ['How I got this', 'Stop', 'New chat', 'AI provider', 'Test MCP'])
-  says('Check risky names', ['../tabs/ProtectedNamesComparison.jsx', './protectedNamesComparison.js'], ['Check again', 'Not found', 'Could not check', 'Only names found', 'Not checked by this screen'])
-  says('Practise with a risky name', ['../tabs/ProtectedNames.jsx'], ['Create sample conflict', 'Run demo check', 'Reset demo data'])
+  says('Risky names', ['../tabs/ProtectedNamesComparison.jsx', './protectedNamesComparison.js'], ['Check again', 'Not found', 'Could not check', 'Only names found', 'Not checked by this screen'])
+  says('Practice with a risky name', ['../tabs/ProtectedNames.jsx'], ['Create sample conflict', 'Run demo check', 'Reset demo data'])
   for (const word of ['Your first 10 minutes', 'Words used in Bloxsmith']) assert.ok(read('../components/HeaderHelp.jsx').includes(word), word)
 })
 

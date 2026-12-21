@@ -162,7 +162,7 @@ export default function Security() {
           a jump to the panel it came from. Same look as Overview's tiles. In
           Novice the events' own numbers are the line under the list's name. */}
       <div className="ov-look sec-top">
-        <PageTitle className="mb-2" end={<UpdatedPill api={{ ...hub, data: hub.dead ? null : hub.data }} />}>Security events</PageTitle>
+        <PageTitle className="mb-2" end={<UpdatedPill api={{ ...hub, data: hub.dead ? null : hub.data }} />}>Security</PageTitle>
         {advanced && <SecurityHeadline hub={hub} lookalikes={lookalikes} exposures={exposures} axur={axur} />}
       </div>
       {trouble}

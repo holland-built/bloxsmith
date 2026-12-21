@@ -231,7 +231,7 @@ export default function Assets() {
     <div className="w-full px-6 py-5">
       {/* An answer that says it failed is not an update. */}
       <PageTitle className="mb-4" end={<UpdatedPill
-        api={list.data?.availability === 'error' ? { ...list, data: null, error: list.error ?? new Error(list.data.reason) } : list} />}>Devices and IP history</PageTitle>
+        api={list.data?.availability === 'error' ? { ...list, data: null, error: list.error ?? new Error(list.data.reason) } : list} />}>Devices</PageTitle>
       {advanced && <HeadlineStrip label="Headline numbers" items={headlines(filters, type)} />}
       {/* The panelIds sit on the call sites, not only on the Card each wrapper
           returns: CardGrid reads panelId off its OWN direct children to apply a

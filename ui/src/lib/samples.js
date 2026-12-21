@@ -125,8 +125,8 @@ const STORY = {
 // list and not against whatever the page happens to hold, so a lost stop shows.
 // Adding a stop means adding it here too.
 const PLAN = [
-  ['overview', 'Overview'], ['network', 'Networks and DHCP'], ['servers', 'Servers and services'],
-  ['dns', 'DNS'], ['security', 'Security events'], ['site', 'Build a site'], ['results', 'Monthly results'],
+  ['overview', 'Overview'], ['network', 'Networks'], ['servers', 'Servers'],
+  ['dns', 'DNS'], ['security', 'Security'], ['site', 'Build a site'], ['results', 'Results'],
 ]
 
 const sum = (rows, pick) => rows.reduce((total, r) => total + pick(r), 0)

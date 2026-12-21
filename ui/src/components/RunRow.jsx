@@ -92,7 +92,7 @@ function removeOff(run, tenant, olderDemo, demoLeft) {
   if (!run.tenant) {
     // A demo server with no recorded account stays removable, never stranded.
     if (olderDemo) return ''
-    return demoLeft ? 'Account not recorded. Tear down its demo server on Demos > Demo server.' : 'Account not recorded. Remove it in the Infoblox Portal.'
+    return demoLeft ? 'Account not recorded. Tear down its demo server on Demos > DNS server.' : 'Account not recorded. Remove it in the Infoblox Portal.'
   }
   return run.tenant === tenant ? '' : 'Made on another account'
 }
@@ -281,7 +281,7 @@ export function JobRow({ run, onChanged, ro, tenant, demo = {}, kind, time, more
 
 // A demo server made on the Demo server page, shown as a change of its own.
 const olderDemoRun = (d) => ({
-  id: d.change, tenant: d.tenant, title: d.ip ? `Demo server ${d.ip}` : 'Demo server', created: d.created, status: d.status, error: d.error,
+  id: d.change, tenant: d.tenant, title: d.ip ? `Demo server ${d.ip}` : 'DNS server', created: d.created, status: d.status, error: d.error,
   objects: [{ id: d.change, kind: 'demo_server', label: 'demo server', state: d.status === 'removed' ? 'removed' : 'created' }],
 })
 

@@ -195,7 +195,7 @@ test('5: Personal examples has its own row, and adding, using again and removing
   await page.goto('/#demos');
   const real = page.getByRole('region', { name: 'Prepare a demo account' });
   await expect(real.getByRole('link', { name: /^Runs and teardown/ })).toBeVisible();
-  expect(await real.locator('a strong').allTextContents()).toEqual(['Personal examples', 'Regional sites', 'Demo server', 'Build a demo', 'Build a lab', 'Runs and teardown']);
+  expect(await real.locator('a strong').allTextContents()).toEqual(['Personal examples', 'Demo network', 'DNS server', 'Build a demo', 'Lab', 'Runs and teardown']);
   await real.getByRole('link', { name: /^Personal examples/ }).click();
   await expect(page.locator('main h1')).toHaveText('Personal examples');
   await expect(note(page).first()).toContainText(`Connection${NAME}`);
@@ -315,7 +315,7 @@ test('7: after a reload the running regional job is shown, nothing starts beside
     // Told in the past, and never as made when part of it was not.
     await expect(said).toContainText("Tried to make regional sites for Americas, Europe, in the template's own IP space. It ended at");
     // The buttons it names are on Regional sites.
-    await expect(said.getByRole('link', { name: 'Regional sites', exact: true })).toHaveCount(at === '/#demo-data' ? 0 : 1);
+    await expect(said.getByRole('link', { name: 'Demo network', exact: true })).toHaveCount(at === '/#demo-data' ? 0 : 1);
     expect(await faults(page, '[data-regional-job]'), at).toEqual([]);
   }
   w.job = null; // another account: the server says nothing about it

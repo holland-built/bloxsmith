@@ -163,7 +163,7 @@ export function BranchJob({ onBuilt, ro, start = {}, more, account, onRestart })
         applyDisabled={ro}
         applyNote={`${ro}, so Build is off.`}
         onPreview={() => flow.runPreview(input())}
-        onApply={() => flow.runBuild(input(), () => `Done. Branch office ${site} is set up. Remove it any time from Undo a job.`)}
+        onApply={() => flow.runBuild(input(), () => `Done. Branch office ${site} is set up. Remove it any time from Made in Bloxsmith.`)}
         applyLabel="Build it"
         error={flow.error || flow.doubt}
         message={flow.message}
@@ -223,8 +223,8 @@ export function DemoJob({ onBuilt, ro, start = {}, more, tenant, account, onRest
         applyNote={`${ro}, so Build is off.`}
         onPreview={() => flow.runPreview(input())}
         onApply={() => flow.runBuild(input(), () => server
-          ? `The site and sample names for ${customer} are ready. The demo server is building now; its progress shows under Undo a job.`
-          : `Done. The demo for ${customer} is ready. Remove it any time from Undo a job.`)}
+          ? `The site and sample names for ${customer} are ready. The demo server is building now; its progress shows under Made in Bloxsmith.`
+          : `Done. The demo for ${customer} is ready. Remove it any time from Made in Bloxsmith.`)}
         applyLabel="Build it"
         error={flow.error || flow.doubt}
         message={flow.message}
@@ -315,7 +315,7 @@ export function NetworkJob({ onBuilt, ro, start = {}, more, account, onRestart }
         onApply={() => flow.runBuild(input(), (j) => {
           const got = j.run?.objects?.find((o) => o.kind === 'subnet')?.label
           const kept = (j.run?.objects ?? []).filter((o) => o.kind === 'address').length
-          const done = got ? `Done. ${got} is made${kept ? `, with ${kept} address${kept === 1 ? '' : 'es'} held back for ${cloudDef.name}` : ''}. Remove it any time from Undo a job.` : 'Done.'
+          const done = got ? `Done. ${got} is made${kept ? `, with ${kept} address${kept === 1 ? '' : 'es'} held back for ${cloudDef.name}` : ''}. Remove it any time from Made in Bloxsmith.` : 'Done.'
           return j.run?.note ? `${done} ${j.run.note}` : done
         })}
         applyLabel="Build it"
@@ -424,7 +424,7 @@ export function QuickJob({ job, start = {}, account, ro, tenant, onBuilt, allowe
   const onApply = () => {
     if (ro || f.status !== 'previewed' || f.stale || [...whereNeeds, ...detailsNeeds].some(Boolean)) return
     if (simple) direct.runApply(input(true), (j) => quickJobMessage(job, j, { owner, value: a.value, ptr: plan.ptrOn }))
-    else desk.runBuild(input(), (j) => j.run?.note || (a.addServer ? 'The site is ready. The demo server is building; follow its progress under Undo a job.' : `Done. The demo for ${a.customer} is ready.`))
+    else desk.runBuild(input(), (j) => j.run?.note || (a.addServer ? 'The site is ready. The demo server is building; follow its progress under Made in Bloxsmith.' : `Done. The demo for ${a.customer} is ready.`))
   }
   const applyLabel = job === 'dns' ? 'Create' : 'Build it'
   const recipe = quickRecipe(job, a, plan)

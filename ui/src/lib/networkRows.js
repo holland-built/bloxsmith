@@ -3,7 +3,7 @@ import { num } from './measured.js'
 import { fullWord, networkUse } from './networkUse.js'
 import { UTIL_CRIT, UTIL_WARN, utilBand } from './utilBands.js'
 
-// What the list on Networks and DHCP shows, worked out without a browser.
+// What the list on Networks shows, worked out without a browser.
 
 const n = (v) => v.toLocaleString('en-US')
 const said = (v) => (v && v !== '–' && v !== '—' ? v : null)

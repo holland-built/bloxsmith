@@ -179,7 +179,7 @@ export default function Network() {
   return (
     <KeepPlace when={`${advanced} ${subnets.length > 0}`} find={lookedAt}>
     <div className="w-full px-6 py-5">
-      <PageTitle className="mb-4" end={<UpdatedPill api={data} />}>Networks and DHCP</PageTitle>
+      <PageTitle className="mb-4" end={<UpdatedPill api={data} />}>Networks</PageTitle>
       {/* The shared strip, as on Infra and Assets (GUI audit B9). In Novice the
           same four numbers are the line under the list's name. */}
       {advanced && <HeadlineStrip label="Headline numbers" items={items} />}

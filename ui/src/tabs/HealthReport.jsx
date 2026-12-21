@@ -211,7 +211,7 @@ export default function HealthReport({ healthReport: setting, onOpenSettings }) 
         <button className={`hr-button ${FOCUS_RING}`} disabled={!canMap || mapBusy} aria-describedby={state === 'empty' ? 'hr-no-map' : undefined} onClick={download}>{mapBusy ? 'Downloading network map…' : 'Download network map (.drawio)'}</button>
         {ready && <button className={`hr-button ${FOCUS_RING}`} disabled={run.loading} onClick={run.refetch}>{run.loading ? 'Reading…' : 'Read again'}</button>}
         <button className={`hr-button hr-primary ${FOCUS_RING}`} disabled={!ready} onClick={() => window.print()}>Print report</button>
-      </div>}>Grid health report</PageTitle>
+      </div>}>Grid health</PageTitle>
     <ReportFacts reads="Grids, members, services, licenses, address space and the checks on them" account={facts}
       at={result?.read_at ? formatWhen(result.read_at) : null} took={result ? run.took : null}
       since={enabled && run.loading ? run.started : null} limit="It stops after 10 minutes." meanwhile="You can leave this page. It keeps reading." />

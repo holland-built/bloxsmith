@@ -9,9 +9,7 @@ Bloxsmith has four parts, side by side at the top: Dashboard, Automation, Report
 | Dashboard | Overview, Networks, DNS, Devices, Servers, Security | Morning review, Incidents and Ask AI |
 | Automation | Made in Bloxsmith, All changes, Deleted | Activity, and every job under New |
 | Reports | Setup check, Results, Compare a site, Coverage gaps, Risky names, Charts, Grid health | Nothing else |
-| Demos | Demos | Build a demo, Demo server, Regional sites, Build a lab and Practise with a risky name |
-
-The names in the row are short. In this Help a page keeps its full name: Networks is Networks and DHCP, Devices is Devices and IP history, Servers is Servers and services, and Security is Security events. Made in Bloxsmith and Deleted are Undo a job, and All changes is Changes by item. Setup check is Check setup, Results is Monthly results, Risky names is Check risky names, Charts is Build a chart, and Grid health is Grid health report.
+| Demos | Demos | Build a demo, DNS server, Demo network, Lab and Practice with a risky name |
 
 New, on Automation, starts a job: an IP address, a DNS record, a network, a site, a blocked website, or one you describe to the AI. Under the line are the jobs that change or remove one thing.
 
@@ -55,13 +53,13 @@ Arrange panels opens the list of panels. Move up and Move down change their orde
 | Overview | Look only |
 | Morning review | Look only |
 | Ask AI | Changes your Infoblox |
-| Networks and DHCP | Look only |
+| Networks | Look only |
 | DNS | Copy or move zones and their records |
-| Devices and IP history | Manage or unmanage devices |
-| Servers and services | Look only |
-| Security events | Changes your Infoblox |
+| Devices | Manage or unmanage devices |
+| Servers | Look only |
+| Security | Changes your Infoblox |
 | Incidents | Changes your Infoblox |
-| Check risky names | Look only |
+| Risky names | Look only |
 | Make a change | Changes your Infoblox |
 | Reserve an IP | Changes your Infoblox |
 | Add a DNS record | Changes your Infoblox |
@@ -71,20 +69,20 @@ Arrange panels opens the list of panels. Move up and Move down change their orde
 | Edit DNS record | Changes your Infoblox |
 | Create or edit an item | Changes your Infoblox |
 | Block or allow websites | Changes your Infoblox |
-| Changes by item | Look only |
+| All changes | Look only |
 | Activity | Look only |
-| Undo a job | Changes your Infoblox |
+| Made in Bloxsmith | Changes your Infoblox |
 | Demos | Look only |
 | Build a demo | Changes your Infoblox |
-| Demo server | Changes your Infoblox |
-| Regional sites | Changes your Infoblox |
-| Build a lab | Changes your Infoblox |
-| Practise with a risky name | Look only |
-| Check setup | Look only |
-| Grid health report | Look only |
-| Monthly results | Look only |
+| DNS server | Changes your Infoblox |
+| Demo network | Changes your Infoblox |
+| Lab | Changes your Infoblox |
+| Practice with a risky name | Look only |
+| Setup check | Look only |
+| Grid health | Look only |
+| Results | Look only |
 | Compare a site | Look only |
-| Build a chart | Look only |
+| Charts | Look only |
 | Coverage gaps | Look only |
 
 ## Overview
@@ -149,7 +147,9 @@ Security, last hour shows the last hour of threat events. A count may cover a sa
 
 <a id="network"></a>
 
-## Networks and DHCP
+<a id="networks-and-dhcp"></a>
+
+## Networks
 
 What it is for: See your networks, available addresses and DHCP leases.
 When to use it: Use it when a network is filling up or a device needs an address.
@@ -203,9 +203,9 @@ Zone problems counts each kind of problem, and pressing one lists its zones. Zon
 
 Bloxsmith reads up to 5,000 zones at once. On a larger account the page says there may be more.
 
-<a id="devices"></a>
+<a id="devices-and-ip-history"></a>
 
-## Devices and IP history
+## Devices
 
 What it is for: Find the devices Infoblox knows about.
 When to use it: Search when you need a device's addresses, type or last sighting.
@@ -231,15 +231,15 @@ The Coverage gaps panel compares devices seen on your network with the tools tha
 4. Enter a change reference if needed, then press the button under the preview. Cancel leaves everything unchanged. Viewers cannot make changes, and the account must allow writes.
 5. Bloxsmith reads the inventory for up to 60 seconds. Three matching reads confirm the change; otherwise it says how many are not confirmed yet. Undo reverses only devices confirmed changed by this run.
 
-These changes use the Infoblox API because the MCP has no manage or unmanage tool. Each manage, unmanage and undo has its own Activity entry with its device count and change reference. Coverage gaps reports managed and unmanaged counts; Build a chart can split devices by Managed; Monthly results counts confirmed device changes under their own names.
+These changes use the Infoblox API because the MCP has no manage or unmanage tool. Each manage, unmanage and undo has its own Activity entry with its device count and change reference. Coverage gaps reports managed and unmanaged counts; Build a chart can split devices by Managed; Results counts confirmed device changes under their own names.
 
 Address searches use a managed-only list covering the last seven days. The page states that limit; choosing Unmanaged for an address search cannot provide an unmanaged inventory.
 
 This page refreshes when you ask, so the table stays still while you read it. Use the round arrow at the bottom for a new reading.
 
-<a id="servers"></a>
+<a id="servers-and-services"></a>
 
-## Servers and services
+## Servers
 
 What it is for: Check the servers and services running Infoblox.
 When to use it: Use it when a server is offline or a service needs attention.
@@ -253,9 +253,9 @@ What it can change: Look only. It shows health, recent jobs and loaded settings.
 
 Host Status shows CPU and memory when Infoblox reports them. A missing reading says Not checked. Host Apps lists the apps on each server. Jobs lists recent work. DFP Services lists DNS forwarding services and their reported state.
 
-<a id="security"></a>
+<a id="security-events"></a>
 
-## Security events
+## Security
 
 What it is for: Review threats and devices exposed to risk.
 When to use it: Use it when a security event needs a closer look.
@@ -295,7 +295,9 @@ Suggested actions lists Infoblox actions, open ones first. Resolve closes an act
 
 <a id="what-changed"></a>
 
-## Changes by item
+<a id="changes-by-item"></a>
+
+## All changes
 
 What it is for: See who changed what, in the last 24 hours or yesterday.
 When to use it: Use it when you need to trace a recent change.
@@ -339,7 +341,9 @@ Search only covers loaded entries. Routine nightly checks with no update share o
 
 <a id="health-check"></a>
 
-## Check setup
+<a id="check-setup"></a>
+
+## Setup check
 
 What it is for: Find problems in your Infoblox setup.
 When to use it: Use it before a review or when checking a new setup.
@@ -355,9 +359,9 @@ Passed means the whole list was checked and no problem was found. Couldn't tell 
 
 Checks include offline servers, Grid Masters without a backup, older DHCP pair settings, DNS update settings and risky DNS records. A record may appear under several findings. A finding can show the first 50 records with a count of the rest.
 
-<a id="results"></a>
+<a id="monthly-results"></a>
 
-## Monthly results
+## Results
 
 What it is for: See security results and completed work over the last 30 days.
 When to use it: Use it for a monthly review or a printed report.
@@ -388,9 +392,9 @@ What it can change: Look only. It lists differences and does not fix them.
 
 Missing means the template has an item that Infoblox does not. Changed means a value differs. Extra means an item exists only in Infoblox. Changing the template or space clears the result. Use Build a site for missing items or Create or edit an item for a specific change.
 
-<a id="charts"></a>
+<a id="build-a-chart"></a>
 
-## Build a chart
+## Charts
 
 What it is for: Make a chart from your Infoblox data.
 When to use it: Use it when you want to compare counts or see a trend.
@@ -407,7 +411,7 @@ Show as changes the chart to bars, sideways bars, a line, an area, a doughnut or
 
 Start from a question fills the choices for a ready-made chart. Only show narrows the result to one value. How this chart was made lists the choices. Download as CSV saves the returned rows.
 
-Add to a page saves the chart on Overview, DNS, Security events, Networks and DHCP or Servers and services. Only its choices are saved, so it reads from the active Infoblox account whenever that page opens. Every account sees the same saved charts.
+Add to a page saves the chart on Overview, DNS, Security events, Networks or Servers. Only its choices are saved, so it reads from the active Infoblox account whenever that page opens. Every account sees the same saved charts.
 
 Open these devices in Infoblox opens the Infoblox Portal with the chart's filter. Check the account there and press Apply. Some fields cannot be carried across, and those bars have no link.
 
@@ -475,7 +479,7 @@ While Demos is ticked, examples stand above the address, DNS name and network qu
 
 The check step offers Ansible and Terraform recipes for one address, one DNS name or one network when the recipe can make every requested change. Extra DNS names, device reservations, a custom lifetime, reverse records and cloud reservations may make a recipe unavailable.
 
-Undo a job lists completed work and items left by failed jobs. A full form's Tear down control removes work made by that form.
+Made in Bloxsmith lists completed work and items left by failed jobs. A full form's Tear down control removes work made by that form.
 
 ## Describe a job
 
@@ -560,7 +564,7 @@ What it can change: Changes your Infoblox. It can make networks, DNS zones, DHCP
 4. **Check what will be made:** read every network, zone, DHCP range and host, then press Build site and networks.
 5. **Site built:** the page lists what was created, what was skipped and why, and anything that may be left behind. It also says how to undo the job. Start another opens a fresh job.
 
-If a build stops part way, Bloxsmith takes out what it had made. Anything it could not take out is listed on the same step, with a link to Undo a job.
+If a build stops part way, Bloxsmith takes out what it had made. Anything it could not take out is listed on the same step, with a link to Made in Bloxsmith.
 
 Existing items are skipped where the template allows it. More options opens the full form, which can build a template as it is. The full form checks the plan again when you apply it.
 
@@ -642,7 +646,9 @@ Daily proposals checks for changes once a day while Bloxsmith runs. It proposes 
 
 <a id="undo-and-history"></a>
 
-## Undo a job
+<a id="undo-a-job"></a>
+
+## Made in Bloxsmith
 
 What it is for: See what Bloxsmith made and remove items you no longer need. Restore deleted items that have a saved copy.
 When to use it: Use it to clean up a job or check what it changed.
@@ -688,7 +694,9 @@ What it can change: Look only. The list changes nothing, but everything under Re
 4. Check the account name at the top before you create anything, and never use a customer's account.
 5. Use Demos built and removed to open, undo or delete what you made earlier.
 
-## Demo server
+<a id="demo-server"></a>
+
+## DNS server
 
 What it is for: Set up and build a demo DNS server in five steps.
 When to use it: Use it to show a Proxmox server being built and answering a DNS lookup.
@@ -712,7 +720,9 @@ Tear down lists the items and the account first. It removes only items that stil
 
 <a id="demo-data"></a>
 
-## Regional sites
+<a id="regional-sites"></a>
+
+## Demo network
 
 What it is for: Build sample networks and sites for selected regions or clouds.
 When to use it: Use it to fill a demo account before a presentation.
@@ -767,7 +777,9 @@ Counts are findings, not unique devices. One device can appear more than once. N
 
 <a id="protected-names"></a>
 
-## Check risky names
+<a id="check-risky-names"></a>
+
+## Risky names
 
 What it is for: Check DNS names that can cause problems on a network.
 When to use it: Use it to find risky names and the settings that refer to them.
@@ -785,7 +797,9 @@ Found means a record or setting uses the name. Not found means it was checked an
 
 <a id="demo-sandbox"></a>
 
-## Practise with a risky name
+<a id="practise-with-a-risky-name"></a>
+
+## Practice with a risky name
 
 What it is for: Try the risky-name checks with sample items.
 When to use it: Use it to practise the steps before reviewing real findings.
@@ -800,7 +814,9 @@ What it can change: Look only. The buttons change sample items only, not your In
 
 Preview and Apply demonstrate a policy change inside the sandbox. They do not change a customer account.
 
-## Build a lab
+<a id="build-a-lab"></a>
+
+## Lab
 
 What it is for: Build one lab in a NIOS Grid and one cloud: AWS, Azure or Google Cloud.
 When to use it: Use it to show the same network and names in both places.
@@ -823,7 +839,9 @@ Tear down lists its items first. The result then lists what was deleted, kept on
 
 <a id="health-check-report"></a>
 
-## Grid health report
+<a id="grid-health-report"></a>
+
+## Grid health
 
 What it is for: Read a printable report of connected NIOS grids and the problems the Infoblox Portal can show.
 When to use it: Review a grid before a health discussion or download its network map.

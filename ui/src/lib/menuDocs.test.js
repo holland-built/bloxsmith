@@ -56,7 +56,7 @@ test('every page section starts with the three about lines and includes steps', 
 })
 
 test('Security and Incidents warn that their buttons can change Infoblox', () => {
-  for (const name of ['Security events', 'Incidents']) {
+  for (const name of ['Security', 'Incidents']) {
     assert.match(sections.find((s) => s[1] === name)?.[2] || '', /What it can change: Changes your Infoblox\./)
   }
 })
@@ -166,7 +166,7 @@ test('every page name in the app comes from the one list', () => {
 
 // Bold page names the menu no longer has. The demo guide also has a code tab
 // called Network, so these are looked for in the README only.
-const OLD_BOLD = /\*\*(Assets|Audit|Changes|Infra|Network|Security|Server|Demo)\*\*/
+const OLD_BOLD = /\*\*(Assets|Audit|Changes|Infra|Network|Server|Demo)\*\*/
 const OLD_NAMES = /Daily report|Quick jobs|Automate\b|Site lists|Made with Bloxsmith|Undo and history|Edit anything else|Edit one item|Get an IP address|Add a DNS name|Demos? (?:>|&gt;|→) Server|Infra page/
 
 test('the README and the Help directions name pages as the menu does', () => {
@@ -179,9 +179,9 @@ test('the README and the Help directions name pages as the menu does', () => {
     assert.doesNotMatch(row, OLD_NAMES)
     assert.doesNotMatch(row, OLD_BOLD)
   }
-  assert.match(readme, /host settings on \*\*Servers and services\*\*/)
+  assert.match(readme, /host settings on \*\*Servers\*\*/)
   for (const file of ['DEMO_SERVER', 'TABS', 'GETTING_STARTED', 'TROUBLESHOOTING']) assert.doesNotMatch(read(`../../../docs/${file}.md`), OLD_NAMES, file)
-  assert.match(read('../../../docs/DEMO_SERVER.md'), /open \*\*Demos\*\* and click \*\*Demo server\*\*/)
+  assert.match(read('../../../docs/DEMO_SERVER.md'), /open \*\*Demos\*\* and click \*\*DNS server\*\*/)
 })
 
 test('a finished job says where to undo it in the menu\'s own words', () => {
@@ -191,5 +191,5 @@ test('a finished job says where to undo it in the menu\'s own words', () => {
   }
   // The step-by-step result has a box for it, the one-page form a sentence.
   assert.match(read('../tabs/BuildReview.jsx'), /How to undo this job[\s\S]*?href="#made">Open history/)
-  assert.match(read('../tabs/Automate.jsx'), /is made\$\{[^\n]*\. Remove it any time from Undo a job\./)
+  assert.match(read('../tabs/Automate.jsx'), /is made\$\{[^\n]*\. Remove it any time from Made in Bloxsmith\./)
 })

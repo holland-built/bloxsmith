@@ -299,7 +299,7 @@ test('4: Runs and teardown has its own row, opens each run, and tells unread fro
 
 test('8, 9: the old addresses still open their pages, and a look-only account deletes nothing', async ({ page }) => {
   const { w, lab } = await labs(page, [LAB], { target: { known: true, tenant: ACCOUNT, label: NAME, writable: false }, runs: [KIT] });
-  for (const [hash, title] of [['#lab', 'Build a lab'], ['#demo', 'Demo server'], ['#demo-data', 'Regional sites'], ['#provision?mode=site', ''], [`#automate?run=${KIT.id}`, '']] as const) {
+  for (const [hash, title] of [['#lab', 'Lab'], ['#demo', 'DNS server'], ['#demo-data', 'Demo network'], ['#provision?mode=site', ''], [`#automate?run=${KIT.id}`, '']] as const) {
     await page.goto('about:blank');
     await page.goto(`/${hash}`);
     await expect(page.locator('main h1').first(), hash).toBeVisible();

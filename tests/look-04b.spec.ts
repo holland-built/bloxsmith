@@ -33,16 +33,16 @@ async function world(page: Page, w: World = {}) {
 
 const INDEX = {
   investigate: ['Investigate', [
-    ['Network and names', [['Networks and DHCP', '#network', 'Which networks are almost full?'], ['DNS', '#dns', 'Why is a name failing?'], ['Devices and IP history', '#assets', 'Who had this address?']]],
-    ['Health and security', [['Servers and services', '#infra', 'Which servers are offline?'], ['Security events', '#security', 'Which requests were blocked?'], ['Incidents', '#incidents', 'What needs a decision?'], ['Check risky names', '#protected-names', 'Which names could cause problems?']]],
+    ['Network and names', [['Networks', '#network', 'Which networks are almost full?'], ['DNS', '#dns', 'Why is a name failing?'], ['Devices', '#assets', 'Who had this address?']]],
+    ['Health and security', [['Servers', '#infra', 'Which servers are offline?'], ['Security', '#security', 'Which requests were blocked?'], ['Incidents', '#incidents', 'What needs a decision?'], ['Risky names', '#protected-names', 'Which names could cause problems?']]],
   ]],
   demos: ['Demos', [
-    ['Samples only', [['Present a demo', 'present.html', 'Lead a 10-minute customer demo.'], ['Practise with a risky name', '#protected-demo', 'Practise fixing a name conflict with samples only.'], ['Check readiness', 'present.html#readiness', 'Check the sample data before a call.']]],
-    ['Prepare a demo account', [['Personal examples', '#demos?show=examples', 'Prepare your own practice examples.'], ['Regional sites', '#demo-data', 'Prepare example sites across several regions.'], ['Demo server', '#demo', 'Set up and test a DNS server in a separate demo account.'], ['Build a demo', '#automate?job=demo', 'Prepare one scenario for a later presentation.'], ['Build a lab', '#lab', 'Build a matching practice network on site and in the cloud.'], ['Runs and teardown', '#demos?show=runs', 'Review a past demo and check what can be removed.']]],
+    ['Samples only', [['Present a demo', 'present.html', 'Lead a 10-minute customer demo.'], ['Practice with a risky name', '#protected-demo', 'Practise fixing a name conflict with samples only.'], ['Check readiness', 'present.html#readiness', 'Check the sample data before a call.']]],
+    ['Prepare a demo account', [['Personal examples', '#demos?show=examples', 'Prepare your own practice examples.'], ['Demo network', '#demo-data', 'Prepare example sites across several regions.'], ['DNS server', '#demo', 'Set up and test a DNS server in a separate demo account.'], ['Build a demo', '#automate?job=demo', 'Prepare one scenario for a later presentation.'], ['Lab', '#lab', 'Build a matching practice network on site and in the cloud.'], ['Runs and teardown', '#demos?show=runs', 'Review a past demo and check what can be removed.']]],
   ]],
   reports: ['Reports', [
-    ['Check your setup', [['Check setup', '#best-practices', 'Find setup problems and see how to fix them.'], ['Grid health report', '#health-report', 'Document the health of a group of servers.']]],
-    ['Results and comparisons', [['Monthly results', '#value', 'Show the results for the last 30 days.'], ['Compare a site', '#drift', 'Find differences between a site and its original plan.'], ['Coverage gaps', '#visibility', 'Find missing records and devices that need attention.'], ['Build a chart', '#chart', 'Turn a question into a chart and save it to a page.']]],
+    ['Check your setup', [['Setup check', '#best-practices', 'Find setup problems and see how to fix them.'], ['Grid health', '#health-report', 'Document the health of a group of servers.']]],
+    ['Results and comparisons', [['Results', '#value', 'Show the results for the last 30 days.'], ['Compare a site', '#drift', 'Find differences between a site and its original plan.'], ['Coverage gaps', '#visibility', 'Find missing records and devices that need attention.'], ['Charts', '#chart', 'Turn a question into a chart and save it to a page.']]],
   ]],
 } as const;
 const IDS = Object.keys(INDEX) as (keyof typeof INDEX)[];
@@ -198,7 +198,7 @@ test('4: turning a switch off empties the open index, the menu, Search and Ask A
   await page.goto('/#investigate');
   await expect(headerAsk(page)).toBeVisible();
   await flip(page, 'Product');
-  await expect(index(page).locator('a strong')).toHaveText(['Check risky names']);
+  await expect(index(page).locator('a strong')).toHaveText(['Risky names']);
   await expect(index(page).getByRole('heading', { level: 2 })).toHaveText(['Health and security']);
   await expect(headerAsk(page)).toHaveCount(0);
   await expect(page.locator('a[href="#ai"], a[href="#network"]')).toHaveCount(0);
@@ -367,7 +367,7 @@ test('7: Demos keeps samples apart from real work and starts nothing itself', as
   expect(calls).toEqual([]);
   await page.route('**/api/protected-names**', (r) => json(r, { ok: true, groups: [], policies: [], errors: [], tiles: {} }));
   await index(page).locator('a[href="#protected-demo"]').click();
-  await expect(page.locator('main h1').first()).toHaveText('Practise with a risky name');
+  await expect(page.locator('main h1').first()).toHaveText('Practice with a risky name');
   await expect.poll(() => calls.length).toBeGreaterThan(0);
   expect(calls.filter((c) => !/^GET \/api\/protected-names\?demo=1$/.test(c))).toEqual([]);
 });
@@ -378,7 +378,7 @@ test('8: the practice page still opens its samples when the address carries a qu
   page.on('request', (r) => { if (r.url().includes('/api/protected-names')) calls.push(r.url()); });
   await page.route('**/api/protected-names**', (r) => json(r, { ok: true, groups: [], policies: [], errors: [], tiles: {} }));
   await page.goto('/#protected-demo?x=1');
-  await expect(page.locator('main h1').first()).toHaveText('Practise with a risky name');
+  await expect(page.locator('main h1').first()).toHaveText('Practice with a risky name');
   await expect.poll(() => calls.length).toBeGreaterThan(0);
   expect(calls.every((u) => u.includes('demo=1'))).toBe(true);
 });
@@ -716,7 +716,7 @@ test('R7: resizing the window keeps the cursor and the text in Search', async ({
 test('R8: choosing the page you are on in the phone menu puts focus on the page', async ({ page }) => {
   await world(page);
   await page.setViewportSize({ width: 1024, height: 900 });
-  for (const [hash, name] of [['reports', 'Reports'], ['network', 'Networks and DHCP']]) {
+  for (const [hash, name] of [['reports', 'Reports'], ['network', 'Networks']]) {
     await page.goto(`/#${hash}`);
     await page.getByRole('button', { name: 'All pages' }).click();
     const item = page.getByRole('menuitem', { name, exact: true });

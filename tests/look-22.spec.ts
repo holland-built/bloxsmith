@@ -3,7 +3,7 @@ import type { Page, Route } from '@playwright/test';
 import { dataPayload, FIXED_NOW, HOST_TRIAGE, installBaselineWorld } from './page-fixtures';
 import { pickOption } from './pick-option';
 
-// Servers and services leads with the hosts that have trouble (2026-12-13, step
+// Servers leads with the hosts that have trouble (2026-12-13, step
 // 22): every host in the shared list beside one host's details, the other panels
 // on the page in Advanced and behind their names in Novice. The words, colours
 // and reasons are also pinned without a browser in ui/src/lib/hostTriage.test.js.

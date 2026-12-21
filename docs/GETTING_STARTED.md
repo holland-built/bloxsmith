@@ -53,4 +53,4 @@ The first three lines of each page's Help say what it is for, when to use it and
 
 Allowing changes does not grant missing Infoblox permissions. An administrator may need to check your API key or dashboard token. Make look only turns changes off again.
 
-Use a demo account for Build a demo, Demo server and Regional sites. They make real items.
+Use a demo account for Build a demo, DNS server and Demo network. They make real items.

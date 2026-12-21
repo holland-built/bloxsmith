@@ -34,7 +34,7 @@ test('on a wide screen a table that fits has no fade', async ({ page }) => {
 
 // A12, D13, E3. All pages replaces the phone bottom bar. The current
 // page is named in words and is the only menu entry marked current.
-for (const [id, name] of [['value', 'Monthly results'], ['provision', 'Create a network'], ['lists', 'Block or allow websites'], ['made', 'Undo a job']] as const) {
+for (const [id, name] of [['value', 'Results'], ['provision', 'Create a network'], ['lists', 'Block or allow websites'], ['made', 'Made in Bloxsmith']] as const) {
   test(`on a phone All pages names the current page on ${name}`, async ({ page }) => {
     await page.setViewportSize({ width: 1024, height: 900 });
     await page.goto(`/#${id}`);

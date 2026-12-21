@@ -235,7 +235,7 @@ export default function Infra() {
         {maintOk && maintEnabled && (
           <span className="text-copy font-medium px-2 py-0.5 rounded-mark" style={{ background: theme.pillWarnBg, color: theme.pillWarnFg }}>Maintenance ON</span>
         )}
-      </>}>Servers and services</PageTitle>
+      </>}>Servers</PageTitle>
       {/* In Novice the host counts are beside Host Inventory's name, on the list they count. */}
       {advanced && <HeadlineStrip label="Headline numbers" items={items} />}
       {advanced && (staleText(data) || staleText(discovery)) && (

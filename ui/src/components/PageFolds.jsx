@@ -1,11 +1,11 @@
 import { Component, useState } from 'react'
 import { CardGrid } from './ui.jsx'
 import { onScreen } from '../lib/onScreen.js'
-// The rules for .net-list and .net-fold, first written for Networks and DHCP.
+// The rules for .net-list and .net-fold, first written for Networks.
 import '../tabs/Network.css'
 
 // What a page with one list on top and its other panels under it needs, as on
-// Networks and DHCP, DNS, Servers and services, and Security events.
+// Networks, DNS, Servers, and Security events.
 
 /**
  * One panel behind its name, for Novice. `asked` changes when an address points

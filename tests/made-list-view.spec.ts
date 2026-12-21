@@ -190,7 +190,7 @@ test('the kind filter lists only kinds in the data, and the search matches names
   await page.goto('/#made');
   await show(page, 'All');
   const kind = page.getByRole('combobox', { name: 'Kind' });
-  expect(await kind.locator('option').allTextContents()).toEqual(['All kinds', 'Custom list', 'Demo server', 'DNS name', 'DNS zone', 'IP address', 'Network']);
+  expect(await kind.locator('option').allTextContents()).toEqual(['All kinds', 'Custom list', 'DNS server', 'DNS name', 'DNS zone', 'IP address', 'Network']);
   await pickOption(kind, 'IP address');
   await openAll(page);
   await expect(rows(page)).toHaveCount(2);
@@ -223,7 +223,7 @@ test('sorting: oldest first reverses the days, name is one group, kind groups by
   const first = await rows(page).first().innerText();
   expect(first.startsWith('10.250.0.1')).toBe(true);
   await pickOption(sort, 'kind');
-  expect(await labels()).toEqual(['Custom list', 'Demo server', 'DNS name', 'DNS zone', 'IP address', 'Network']);
+  expect(await labels()).toEqual(['Custom list', 'DNS server', 'DNS name', 'DNS zone', 'IP address', 'Network']);
 });
 
 test('a long list stops at a set height and scrolls inside, A to Z included', async ({ page }) => {

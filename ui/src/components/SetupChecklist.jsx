@@ -52,7 +52,7 @@ export default function SetupChecklist({ onClose, onOpenBrand, brandOpen }) {
     { id: 'ai', title: 'AI answers', why: 'Ask questions in plain words. Everything else works without it.',
       api: vault, done: !!vault.data?.llm?.hasKey, doneText: 'AI connection saved',
       body: () => <Suspense fallback={<p>Loading…</p>}><AiProviderForm llm={vault.data?.llm} inContainer={inContainer} idPrefix="setup-ai" onSaved={vault.refetch} /></Suspense> },
-    demoOn && { id: 'demo', title: 'Demo server', why: 'Prepare a DNS server for customer demos.',
+    demoOn && { id: 'demo', title: 'DNS server', why: 'Prepare a DNS server for customer demos.',
       api: demo, done: demoReady, doneText: 'Saved and ready',
       body: () => (!vault.data ? <p>{vault.error ? 'Could not check how Bloxsmith is installed.' : 'Checking…'}</p> : inContainer ? (
         <p data-setup-docker="">

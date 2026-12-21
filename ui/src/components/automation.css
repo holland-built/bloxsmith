@@ -55,11 +55,3 @@
 
 /* A job's form stands alone at the width it reads best. */
 .job-page { width: 100%; max-width: 980px; }
-/* The page's title already names the job and the header its account, so the
-   steps start at the top and the box around them goes. */
-.job-page .wizard-split { grid-template-columns: 240px minmax(0, 1fr); background: none; border: 0; border-block-start: 1px solid var(--color-border); border-radius: 0; }
-.job-page .wizard-about { display: none; }
-.job-page .wizard-bar li:first-child { border-top: 0; }
-.job-page .wizard-bar button { min-height: 54px; padding-inline: 12px; }
-.job-page .wizard-num { width: 28px; height: 28px; }
-.job-page .wizard-count { padding: 0; background: none; color: var(--color-muted); }

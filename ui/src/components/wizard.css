@@ -18,7 +18,7 @@
 .wizard-bar li:last-child { border-bottom:1px solid var(--color-card-border); }
 .wizard-bar button { display:flex; align-items:center; gap:13px; width:100%; min-height:69px; padding:8px 19px; text-align:left; font-size:var(--text-copy); }
 .wizard-bar button:disabled { cursor:default; color:var(--color-muted); }
-.wizard-bar [aria-current=step] button { background:var(--color-accent-muted); color:var(--color-txt); font-weight:600; box-shadow:inset 3px 0 0 var(--color-accent-mark); }
+.wizard-bar [aria-current=step] button { background:var(--color-fill-quiet); color:var(--color-txt); font-weight:600; box-shadow:inset 3px 0 0 var(--color-accent-mark); }
 .wizard-num { flex:none; display:grid; place-items:center; width:35px; height:35px; border:1px solid var(--color-chart-other); border-radius:50%; background:var(--color-card); color:var(--color-txt); font-variant-numeric:tabular-nums; }
 .wizard-bar [aria-current=step] .wizard-num { background:var(--color-accent); border-color:var(--color-accent); color:var(--color-on-accent); }
 
@@ -53,6 +53,15 @@
 .wizard-choice input { margin-top:4px; }
 .wizard :focus-visible { outline:2px solid var(--color-accent-mark); outline-offset:2px; }
 .wizard-bar button:focus-visible, .wizard-question:focus-visible { outline-offset:-2px; }
+
+/* The page's title already names the job and the header its account, so the
+   steps start at the top and the box around them goes. */
+.wizard-split { grid-template-columns: 240px minmax(0, 1fr); background: none; border: 0; border-block-start: 1px solid var(--color-border); border-radius: 0; }
+.wizard-about { display: none; }
+.wizard-bar li:first-child { border-top: 0; }
+.wizard-bar button { min-height: 54px; padding-inline: 12px; }
+.wizard-num { width: 28px; height: 28px; }
+.wizard-count { padding: 0; background: none; color: var(--color-muted); }
 
 /* A short window: the steps close up, so the box ends with its footer. */
 @media (max-height:800px) { .wizard-about { padding-block:14px; } .wizard-bar button { min-height:49px; padding-block:5px; } }

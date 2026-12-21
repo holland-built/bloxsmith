@@ -243,7 +243,7 @@ for (const name of ['Novice', 'Advanced'] as const) test(`7: 390px ${name}: the 
   // Help opens over the page, not under the drawer, and gives focus back.
   await foot(page).getByRole('button', { name: 'Help for this page' }).click();
   await expect(menu(page)).toHaveCount(0);
-  await expect(page.getByRole('dialog').getByRole('heading', { level: 2, name: 'Help: Networks and DHCP' })).toBeVisible();
+  await expect(page.getByRole('dialog').getByRole('heading', { level: 2, name: 'Help: Networks' })).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(menuButton(page)).toBeFocused();
@@ -520,7 +520,7 @@ test('R2-2: phone Help closes when the page changes, and focus goes to the new p
   await world(page);
   await openDrawer(page);
   await foot(page).getByRole('button', { name: 'Help for this page' }).click();
-  await expect(page.getByRole('dialog', { name: 'Help: Networks and DHCP' })).toBeVisible();
+  await expect(page.getByRole('dialog', { name: 'Help: Networks' })).toBeVisible();
   await page.evaluate(() => { location.hash = '#dns'; });
   await expect(page.locator('main h1')).toHaveText('DNS');
   await expect(page.getByRole('dialog')).toHaveCount(0);
@@ -570,7 +570,7 @@ test('R2-6: phone Help that cannot load says so and leaves the page in place', a
   await foot(page).getByRole('button', { name: 'Help for this page' }).click();
   await expect(page.getByRole('alert').filter({ hasText: 'Help could not load.' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Reload the page' })).toBeVisible();
-  await expect(page.locator('main h1')).toHaveText('Networks and DHCP');
+  await expect(page.locator('main h1')).toHaveText('Networks');
   await page.getByRole('button', { name: 'Close', exact: true }).click();
   await expect(menuButton(page)).toBeFocused();
 });
@@ -642,13 +642,13 @@ test('R3-1: what is typed while the search file is arriving is all there', async
   const held = new Promise<void>((r) => { arrive = r; });
   await page.route('**/assets/Palette-*.js', async (r) => { await held; await r.continue(); });
   await page.goto('/#network');
-  await expect(page.locator('main h1')).toHaveText('Networks and DHCP');
+  await expect(page.locator('main h1')).toHaveText('Networks');
   await page.keyboard.press('ControlOrMeta+k');
   const search = page.getByRole('dialog', { name: 'Command palette' });
   await expect(search.locator('input')).toBeFocused();
   arrive();
   await page.keyboard.type('servers and services', { delay: 40 });
-  await expect(search.getByRole('option').first()).toHaveText('Servers and services');
+  await expect(search.getByRole('option').first()).toHaveText('Servers');
   await expect(search.locator('input')).toHaveValue('servers and services');
 });
 
@@ -683,17 +683,17 @@ test('R3-1: a search that cannot load says so and leaves the page in place', asy
   await world(page);
   await page.route('**/assets/Palette-*.js', (r) => r.abort('failed'));
   await page.goto('/#network');
-  await expect(page.locator('main h1')).toHaveText('Networks and DHCP');
+  await expect(page.locator('main h1')).toHaveText('Networks');
   await page.keyboard.press('ControlOrMeta+k');
   await expect(page.getByRole('alert').filter({ hasText: 'Search could not load.' })).toBeVisible();
   await page.getByRole('button', { name: 'Close', exact: true }).click();
-  await expect(page.locator('main h1')).toHaveText('Networks and DHCP');
+  await expect(page.locator('main h1')).toHaveText('Networks');
 });
 
 for (const width of [1440]) test(`R3-3: ${width}px: each group's name opens its page in one click, the one Novice opens`, async ({ page }) => {
   await world(page);
   await page.setViewportSize({ width, height: 900 });
-  const NAMES = [['Overview', '#overview', 'Overview'], ['Investigate', '#investigate', 'Investigate'], ['Make a change', '#automate', 'Make a change'], ['History', '#changes', 'Changes by item'], ['Demos', '#demos', 'Demos'], ['Reports', '#reports', 'Reports']];
+  const NAMES = [['Overview', '#overview', 'Overview'], ['Investigate', '#investigate', 'Investigate'], ['Make a change', '#automate', 'Make a change'], ['History', '#changes', 'All changes'], ['Demos', '#demos', 'Demos'], ['Reports', '#reports', 'Reports']];
   for (const [name, href, title] of NAMES) {
     await page.goto('/#dns');
     await expect(page.locator('main h1')).toHaveText('DNS');

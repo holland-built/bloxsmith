@@ -3,7 +3,7 @@
 // Plain data in, data out (latestJob.test.js).
 import { canDelete } from './kindWords.js'
 
-// Whole jobs have no source. The others are single changes that Undo a job lists
+// Whole jobs have no source. The others are single changes that Made in Bloxsmith lists
 // with a Delete of their own. Somebody's demo data and the risky-name trials are
 // not offered here, because each has its own page that checks more first.
 const SINGLE = ['address', 'dns', 'lists', 'editor', 'restore']

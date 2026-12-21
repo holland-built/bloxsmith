@@ -216,7 +216,7 @@ test('only working controls, and the samples label, on every screen', async ({ p
   const menu = page.getByRole('navigation', { name: 'Main menu' });
   await expect(menu.getByRole('button')).toHaveCount(4);
   await menu.getByRole('button', { name: /Investigate/ }).click();
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Networks and DHCP');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Networks');
   await same();
   await menu.getByRole('button', { name: /Demos/ }).click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Present a demo');
@@ -263,8 +263,8 @@ test('a broken sample is named and Start stays off', async ({ page }) => {
 });
 
 for (const [stop, title, fault] of [
-  [3, 'Servers and services', /baseline-host-a points at a network that is not there/],
-  [7, 'Monthly results', /48,211 blocked lookups, not 48,210/],
+  [3, 'Servers', /baseline-host-a points at a network that is not there/],
+  [7, 'Results', /48,211 blocked lookups, not 48,210/],
 ] as const) {
   test(`${title}, broken part-way through, names the fault, hides its figures and can be ended`, async ({ page }) => {
     await openBroken(page);
@@ -300,7 +300,7 @@ test('the seven stops agree with each other', async ({ page }) => {
   await expect(detail(page)).toContainText('other.example');
 
   await press(page, 'Next');
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Networks and DHCP');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Networks');
   await expect(detail(page)).toContainText('10.30.0.0/24');
   await expect(detail(page)).toContainText('249 of 254 used');
   await expect(detail(page)).toContainText('5 free');
@@ -324,7 +324,7 @@ test('the seven stops agree with each other', async ({ page }) => {
   await expect(detail(page)).toContainText('250 failures. No reason reported for this name.');
 
   await press(page, 'Next');
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Security events');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Security');
   await expect(page.locator('.pv-list')).toContainText('12 blocked · 8 logged · 3 critical or high');
   await expect(page.locator('.pv-list .pv-row').filter({ hasText: 'Blocked' })).toHaveCount(12);
   await expect(page.locator('.pv-list .pv-row').filter({ hasText: 'Logged' })).toHaveCount(8);
@@ -342,12 +342,12 @@ test('the seven stops agree with each other', async ({ page }) => {
   // The last stop has no Next to a stop that does not exist: the button finishes.
   await expect(bar(page).getByRole('button', { name: 'Next' })).toHaveCount(0);
   await expect(bar(page).getByRole('button', { name: 'Finish' })).toBeVisible();
-  for (const title of ['Build a site', 'Security events', 'DNS', 'Servers and services']) {
+  for (const title of ['Build a site', 'Security', 'DNS', 'Servers']) {
     await press(page, 'Back');
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(title);
   }
   await press(page, 'Back');
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Networks and DHCP');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Networks');
   await press(page, 'Back');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Overview');
 });
@@ -391,7 +391,7 @@ test('the preview fits one screen, says nothing is sent, and how to undo it in t
     'Branch office · Baseline Space',
     'No existing networks will change.',
     'Nothing is sent from this demo. On a real network, the job would finish with 2 networks, 2 DHCP ranges and 1 DNS zone.',
-    'To undo it there, open History, then Undo a job, and choose Remove on the whole job.',
+    'To undo it there, open History, then Made in Bloxsmith, and choose Remove on the whole job.',
   ]);
   await expect(preview.locator('button, a, input')).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollHeight - innerHeight)).toBeLessThanOrEqual(0);
@@ -406,7 +406,7 @@ test('Back, Pause, Leave, End, reload and hidden notes work on each new stop', a
   await page.getByText('What to say').click();
   await expect(notes).toBeHidden();
   for (let n = 1; n < 4; n++) await press(page, 'Next');
-  const titles = ['DNS', 'Security events', 'Build a site', 'Monthly results'];
+  const titles = ['DNS', 'Security', 'Build a site', 'Results'];
   for (const [i, title] of titles.entries()) {
     const at = `Stop ${i + 4} of 7`;
     const h1 = page.getByRole('heading', { level: 1 });
@@ -601,10 +601,10 @@ test('the keyboard alone gets from Start to stop 3, into a server and back', asy
   await expect(bar(page)).toContainText('Stop 1 of 7');
   await tabTo(/^Next$/);
   await page.keyboard.press('Enter');
-  await expect(page.getByRole('status')).toHaveText(/Stop 2 of 7.*Networks and DHCP/);
+  await expect(page.getByRole('status')).toHaveText(/Stop 2 of 7.*Networks/);
   expect((await focused()).text).toBe('Next');
   await page.keyboard.press('Enter');
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Servers and services');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Servers');
   await tabTo(/^baseline-host-a/);
   await page.keyboard.press('ArrowDown');
   expect((await focused()).text).toMatch(/^baseline-host-b/);
@@ -637,7 +637,7 @@ test('on a phone a row opens a full page, and Back returns to that row', async (
   await menu.click();
   await page.getByRole('dialog').getByRole('button', { name: /Investigate/ }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Networks and DHCP');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Networks');
 });
 
 test('a saved row that is gone falls back to the first row, focus included', async ({ page }) => {

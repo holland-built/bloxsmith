@@ -4,7 +4,7 @@ import type { Page, Route } from '@playwright/test';
 import { installBaselineWorld } from './page-fixtures';
 import { resizeTo } from './layout-helpers';
 
-// Step 25: Ask AI, Help, Settings and Check risky names get the new look's
+// Step 25: Ask AI, Help, Settings and Risky names get the new look's
 // headings, the shared list and everyday words. Nothing they do changes.
 
 const json = (route: Route, body: unknown, status = 200) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
@@ -206,7 +206,7 @@ test('2: a question that got no answer says so in plain words and can be asked a
 
 test('3: Help on each screen opens its own section, in readable text, and Escape closes it', async ({ page }) => {
   await world(page);
-  for (const [hash, name] of [['ai', 'Ask AI'], ['protected-names', 'Check risky names'], ['protected-demo', 'Practise with a risky name']]) {
+  for (const [hash, name] of [['ai', 'Ask AI'], ['protected-names', 'Risky names'], ['protected-demo', 'Practice with a risky name']]) {
     await page.goto(`/#${hash}`);
     await page.getByRole('button', { name: 'Help for this page' }).click();
     const help = page.getByRole('dialog', { name: `Help: ${name}` });
@@ -397,7 +397,7 @@ for (const theme of ['light', 'dark'] as const) {
     }
     await page.keyboard.press('Escape');
     await page.getByRole('button', { name: 'Help for this page' }).click();
-    await expect(page.getByRole('dialog', { name: 'Help: Check risky names' })).toBeVisible();
+    await expect(page.getByRole('dialog', { name: 'Help: Risky names' })).toBeVisible();
     expect(await faint(page, '[role="dialog"]')).toEqual([]);
     await shoot(page, `help-1440-${theme}`);
   });
