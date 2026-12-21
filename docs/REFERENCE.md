@@ -153,7 +153,6 @@ Every panel's About (ⓘ) ends with a line saying where its numbers come from an
 | Make a change | Build a demo: Teardown progress | the Infoblox API | No | it is a live log, not a chart |
 | Make a change | Build a demo: Teardown log | the Infoblox API | No | it is a live log, not a chart |
 | Make a change | Build a demo: Teardown summary | the Infoblox API | No | it reports what a change did, not a chart |
-| Make a change | Made with Bloxsmith on this page | the app's own run records | No | it is a list, not a chart |
 | Setup check | Checks | the Infoblox API | No | it checks design rules against what is there, worked out in the app |
 | Results | Security results, last 30 days | Infoblox security activity: blocked lookups, zero-day DNS and suspicious-to-malicious records | No | it adds up 30 days into a few totals, worked out in the app |
 | Results | Platform performance, last 30 days | Infoblox host metrics and endpoint records | No | it adds up 30 days into a few totals, worked out in the app |
