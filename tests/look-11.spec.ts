@@ -1,4 +1,4 @@
-import { test, expect } from './fixtures';
+import { test, expect, showEveryPanel } from './fixtures';
 import { FIXED_NOW, installBaselineWorld } from './page-fixtures';
 import { pickOption } from './pick-option';
 import { expectStep, goToWizardStep, newEditorItem, wizard } from './wizard-helpers';
@@ -471,14 +471,14 @@ for (const [what, status, answer, said] of [
 
 // ---- 5, 7, 9: history ----
 
-const made = (page: Page) => page.locator('[data-panel-id="made-all"]');
+const made = (page: Page) => page.getByRole('table', { name: 'Made in Bloxsmith' });
 const JOB = (state = 'created') => ({ id: 'j1', title: 'Build a site: Hillcrest', tenant: HERE, status: 'built', created: '2025-12-31T09:00:00Z', objects: [
   { kind: 'subnet', id: 'ipam/subnet/1', label: '10.251.0.0/24', state }, { kind: 'address', id: 'ipam/address/5', label: '10.251.0.5', state }] });
 
 async function history(page: Page, w: Awaited<ReturnType<typeof world>>, runs: () => unknown[]) {
   await page.route('**/api/desk/runs', (r) => r.fulfill(json({ tenant: w.tenant, runs: runs() })));
   await page.goto('/#made');
-  await expect(made(page)).toContainText('still there', { timeout: 20_000 });
+  await expect(made(page)).toContainText(/Build a site: Hillcrest|10\.251\.0\.5/, { timeout: 20_000 });
 }
 
 test('5, 13: a job removal opens on Cancel, sends only the reviewed items, and names what it kept', async ({ page }) => {
@@ -492,15 +492,15 @@ test('5, 13: a job removal opens on Cancel, sends only the reviewed items, and n
   });
   await history(page, w, () => [JOB()]);
   const job = made(page).locator('[data-job-line]');
-  await button(job, 'Remove').focus();
+  await button(job, 'Undo Build a site: Hillcrest').focus();
   await page.keyboard.press('Enter');
   await expect(button(job, 'Cancel')).toBeFocused();
   await expect(job).toContainText('Will be kept: another job uses it');
   await expect(job).toContainText('Already gone.');
   await page.keyboard.press('Enter'); // a second Enter cancels, it never deletes
-  await expect(button(job, 'Remove')).toBeFocused();
+  await expect(button(job, 'Undo Build a site: Hillcrest')).toBeFocused();
   expect(sent).toEqual([{ run: 'j1', dry: true }]);
-  await button(job, 'Remove').click();
+  await button(job, 'Undo Build a site: Hillcrest').click();
   await button(job, 'Make these 2 changes').click();
   await expect.poll(() => sent.at(-1)).toEqual({ run: 'j1', dry: false, ids: ['ipam/subnet/1', 'ipam/address/5'] });
 });
@@ -510,7 +510,7 @@ test('1, 5: on a look-only account the removal can be read, and says why its but
   await page.route('**/api/desk/remove', (r) => r.fulfill(json({ ok: true, would_remove: [{ id: 'ipam/subnet/1', label: '10.251.0.0/24', exists: true }] })));
   await history(page, w, () => [JOB()]);
   const job = made(page).locator('[data-job-line]');
-  await button(job, 'Remove').click();
+  await button(job, 'Undo Build a site: Hillcrest').click();
   await expect(button(job, 'Make this change')).toBeDisabled();
   await expect(job.locator('[data-remove-off]')).toHaveText('This account is look only, so nothing can be removed.');
 });
@@ -527,7 +527,7 @@ test('5: a job removal with no clear answer still says so after the account was 
   });
   await history(page, w, () => [JOB()]);
   const job = made(page).locator('[data-job-line]');
-  await button(job, 'Remove').click();
+  await button(job, 'Undo Build a site: Hillcrest').click();
   await button(job, 'Make this change').click();
   await expect.poll(() => live(sent).length).toBe(1);
   await w.switch();
@@ -572,7 +572,7 @@ test('4: the buttons of a release are one size, its last one solid red, and a si
 test('7: Refresh the list after Undo all says the list is out of date when it could not be read', async ({ page }) => {
   const w = await world(page);
   await history(page, w, () => [{ ...JOB(), source: 'address' }]);
-  await button(made(page), 'Undo all (2)').click();
+  await button(page, 'Undo all (2)').click();
   const box = page.getByRole('group', { name: 'Undo all' });
   await button(box, 'Delete 2 items').click();
   await expect(box).toContainText('Done: 2 deleted');
@@ -592,8 +592,7 @@ async function restore(page: Page, w: Awaited<ReturnType<typeof world>>, reply: 
     return b.dry ? r.fulfill(json({ ok: true, confirm: 'c', would_create: { type: 'A', rdata: { address: '10.0.41.51' }, ttl: 0, zone: 'corp.example', disabled: true } })) : reply(r);
   });
   await page.route('**/api/desk/runs', (r) => r.fulfill(json({ tenant: w.tenant, runs: [{ id: 'd1', source: 'delete', tenant: HERE, status: 'built', created: '2025-12-31T09:00:00Z', objects: [{ kind: 'dns_record', id: OLD, label: 'intranet.corp.example', state: 'removed', has_copy: true }] }] })));
-  await page.goto('/#made');
-  await page.getByRole('group', { name: 'Show', exact: true }).getByRole('button', { name: 'Deleted', exact: true }).click();
+  await page.goto('/#made?show=deleted');
   await button(page, 'Restore intranet.corp.example').click();
   return { sent, card: page.getByRole('dialog', { name: 'Bring back intranet.corp.example?' }) };
 }
@@ -631,7 +630,7 @@ test('12: a restore check that is slow to download says so, and one that cannot 
   fail();
   await expect(page.getByRole('alert').filter({ hasText: 'The restore check could not load. Nothing was restored.' })).toBeVisible();
   await expect(button(page, 'Reload the page')).toBeVisible();
-  await expect(page.locator('nav[data-job-rail]').getByRole('link', { name: 'Overview', exact: true })).toBeVisible();
+  await expect(page.locator('.frame-parts').getByRole('link', { name: 'Dashboard', exact: true })).toBeVisible();
   await button(page, 'Close').click();
   await expect(page.getByText('The restore check could not load')).toHaveCount(0);
   await expect(button(page, 'Restore intranet.corp.example')).toBeVisible();
@@ -725,11 +724,11 @@ test('14: Copy or move a zone names the account, and its two last buttons stand 
 
 // ---- 13, 14 ----
 
-test('13: the review keeps its words when the view is switched, and a later edit takes it away', async ({ page }) => {
+test('13: the review keeps its words when every panel is hidden and shown, and a later edit takes it away', async ({ page }) => {
   await world(page);
   const box = await review(page);
-  for (const v of ['Novice', 'Advanced']) {
-    await page.getByRole('banner').getByRole('group', { name: 'View', exact: true }).getByRole('button', { name: v, exact: true }).click();
+  for (const on of [false, true]) {
+    await showEveryPanel(page, on);
     await expect(box.locator('[data-change-of="value"]')).toBeVisible();
     await expect(box.getByLabel('Value', { exact: true })).toHaveValue('10.0.41.200');
   }
@@ -738,7 +737,7 @@ test('13: the review keeps its words when the view is switched, and a later edit
 });
 
 const LONG = 'a-very-long-service-name-for-the-second-floor-meeting-rooms.and-their-screens';
-const SCREENS = [[1440, 900], [1000, 900]] as const;
+const SCREENS = [[1440, 900], [1024, 900]] as const;
 test('14: the new value is on screen as soon as the preview is, at every width', async ({ page }) => {
   await world(page);
   const box = await openRecords(page);
@@ -770,9 +769,9 @@ test('14: the edit and release reviews fit every screen, with every button in re
 });
 
 // Pictures beside the mockup, on request only (SHOTS=1).
-if (process.env.SHOTS) for (const theme of ['light', 'dark']) for (const width of [1440, 1000]) test(`pictures ${theme} ${width}`, async ({ page }, info) => {
+if (process.env.SHOTS) for (const theme of ['light', 'dark']) for (const width of [1440, 1024]) test(`pictures ${theme} ${width}`, async ({ page }, info) => {
   test.setTimeout(150_000);
-  await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+  await page.setViewportSize({ width, height: 900 });
   await page.emulateMedia({ colorScheme: theme as 'light' | 'dark' });
   await page.addInitScript((t) => { localStorage.setItem('theme', t); }, theme);
   const w = await world(page);
@@ -791,7 +790,7 @@ if (process.env.SHOTS) for (const theme of ['light', 'dark']) for (const width o
 });
 if (process.env.SHOTS) for (const theme of ['light', 'dark']) for (const width of [1440]) test(`pictures of review fixes ${theme} ${width}`, async ({ page }, info) => {
   test.setTimeout(150_000);
-  await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+  await page.setViewportSize({ width, height: 900 });
   await page.emulateMedia({ colorScheme: theme as 'light' | 'dark' });
   await page.addInitScript((t) => { localStorage.setItem('theme', t); }, theme);
   const shot = async (name: string) => { await page.waitForTimeout(400); await page.screenshot({ path: info.outputPath(`${name}-${width}-${theme}.png`), fullPage: true }); };

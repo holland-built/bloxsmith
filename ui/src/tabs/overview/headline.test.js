@@ -14,7 +14,7 @@ const read = name => {
 const world = () => ({ ...model, React: { Fragment: 'fragment' }, Fragment: 'fragment', Tip: 'tip', PageTitle: 'h1',
   KeyNumbers: 'key-numbers', Evidence: 'evidence', FailedSource: 'failed-source',
   PAGE_NAMES: { daily: 'Morning review', incidents: 'Incidents' }, formatTime: String, formatWhen: String,
-  useEffect() {}, useRef: current => ({ current }), useState: init => [typeof init === 'function' ? init() : init, () => {}],
+  useTick() {}, useEffect() {}, useRef: current => ({ current }), useState: init => [typeof init === 'function' ? init() : init, () => {}],
   element: (type, props, ...children) => typeof type === 'function' ? type({ ...props, children }) : ({ type, props: { ...props, children } }),
 })
 const load = (file, name) => vm.runInNewContext(`${read(file)}\n${name}`, { ...world(), ...(name === 'Briefing' && { Mark: 'mark' }) })

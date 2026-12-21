@@ -4,6 +4,7 @@ import { PAGE_NAMES } from '../../lib/pageNames.js'
 import { allClear, emptyListWords, pageVerdict, problemCells, provenVerdict, quietRows, rankProblems, securityWords, uncheckedServices, withNetworks } from './model.js'
 import { Evidence, FailedSource } from './Evidence.jsx'
 import KeyNumbers, { Mark } from './KeyNumbers.jsx'
+import { useTick } from './useTick.js'
 import './Briefing.css'
 
 // The row that is open, kept while the app is open, so Back finds it as it was.
@@ -66,6 +67,7 @@ function Group({ name, rows, need, board, open, onOpen, now, onLicenses }) {
 
 /** The top of Overview: the answer, five numbers, and the one table of what was found. */
 export default function Briefing({ board, services, licenses, dns, threats, onLicenses }) {
+  useTick()
   const now = new Date()
   const [open, setKept] = useState(keptOpen)
   const setOpen = (key) => { keptOpen = key; setKept(key) }

@@ -66,6 +66,8 @@ export default function Tooltip({ tip, children, className = '', as: Tag = 'span
     if (!open) return
     const escape = event => {
       if (event.key !== 'Escape') return
+      // A dialog that opened over the page covers this tip, so Escape is the dialog's.
+      if (document.querySelector('[aria-modal="true"]') && !anchor.current?.closest('[aria-modal="true"]')) return
       event.preventDefault()
       event.stopPropagation()
       setPinned(false)

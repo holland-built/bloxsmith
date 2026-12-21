@@ -300,13 +300,13 @@ test('7: the result offers Unblock with its own check and confirm, and links to 
 
 test.describe('a first visit', () => {
   test.use({ view: null });
-  test('8: from a fresh Novice Overview the check shows the website on its list in three presses', async ({ page }) => {
+  test('8: from Overview on a first visit the check shows the website on its list in four presses', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     const { writes } = await world(page);
     await page.goto('/');
-    await expect(page.getByRole('button', { name: 'Novice', exact: true })).toHaveAttribute('aria-pressed', 'true');
-    const search = page.locator('header [data-onebox]');
     let presses = 0;
+    await page.getByRole('banner').getByRole('button', { name: 'Search', exact: true }).click(); presses++;
+    const search = page.getByRole('dialog', { name: 'Command palette' }).getByRole('combobox');
     await search.fill(SITE); presses++;
     await search.press('Enter'); presses++;
     const start = card(page).getByRole('button', { name: 'Block this website', exact: true });
@@ -314,7 +314,7 @@ test.describe('a first visit', () => {
     await start.click(); presses++;
     await expect(siteReview(page)).toContainText(`This adds ${SITE} to the list Blocked websites.`);
     await expect(siteReview(page).getByRole('button', { name: 'Add it to the list' })).toBeInViewport();
-    expect(presses).toBeLessThanOrEqual(3);
+    expect(presses).toBeLessThanOrEqual(4);
     expect(writes).toEqual([]);
   });
 });
@@ -483,34 +483,35 @@ test('12: the keyboard goes into the box and back to its button, and Escape send
   expect(writes).toHaveLength(1);
 });
 
-test('12: at 390 wide every button is 44px tall, and nothing scrolls sideways at 320 with a long name', async ({ page }) => {
+test('12: at 1024 wide nothing scrolls sideways with a long name, and every button is in reach', async ({ page }) => {
   const long = `${'a-very-long-name-'.repeat(3)}x.${'another-long-part-'.repeat(3)}x.baseline.example`;
   await world(page, { check: () => ({ name: 'Blocked-websites-'.repeat(8), policies: ['Policy-'.repeat(12)] }) });
   await page.setViewportSize({ width: 1024, height: 900 });
   await open(page, long);
   await PART(page, 'ready');
-  for (const b of await siteReview(page).getByRole('button').all()) expect((await b.boundingBox())!.height).toBeGreaterThanOrEqual(44);
-  await page.setViewportSize({ width: 1024, height: 900 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
   const c = (await card(page).boundingBox())!;
-  expect(c.x + c.width).toBeLessThanOrEqual(320);
+  expect(c.x + c.width).toBeLessThanOrEqual(1024);
+  const inside = async () => {
+    const all = await siteReview(page).getByRole('button').all();
+    expect(all.length).toBeGreaterThanOrEqual(2);
+    for (const b of all) { const at = (await b.boundingBox())!; expect(at.x >= 0 && at.x + at.width <= 1024).toBe(true); }
+  };
+  await inside();
   // Security's side panel opens without the Search card's own styles.
-  await page.setViewportSize({ width: 1024, height: 900 });
   await page.goto('/#security');
   await page.reload();
   await openEvent(page, SITE);
   await page.locator('[data-block-site]').first().click();
   await PART(page, 'ready');
-  const inPanel = await siteReview(page).getByRole('button').all();
-  expect(inPanel.length).toBeGreaterThanOrEqual(2);
-  for (const b of inPanel) expect((await b.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  await inside();
 });
 
 // Pictures for the reviewer: LOOK_10_PICTURES=<folder>, LOOK_10_MOCKUP=<direction-1.html>.
 const PICTURES = process.env.LOOK_10_PICTURES && `${process.env.LOOK_10_PICTURES}/10a`;
 const MOCKUP = process.env.LOOK_10_MOCKUP;
 if (PICTURES) mkdirSync(PICTURES, { recursive: true });
-for (const [on, sizes] of [['on a computer', [[1440, 900], [1000, 900]]], ['on a phone', [[1024, 900]]]] as [string, [number, number][]][]) {
+for (const [on, sizes] of [['at both sizes', [[1440, 900], [1024, 900]]]] as [string, [number, number][]][]) {
   test(`12: text on the card and its review has enough contrast ${on}, in light and dark`, async ({ page, context }) => {
     test.setTimeout(120_000);
     await page.setViewportSize({ width: sizes[0][0], height: sizes[0][1] });

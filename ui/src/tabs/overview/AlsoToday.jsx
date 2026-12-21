@@ -1,4 +1,5 @@
 import Tip from '../../components/Tip.jsx'
+import { useTick } from './useTick.js'
 import { changeSummary, changeWords, dnsLineWords, fullestNetwork, licenseSummary, networkHref, cidrOf, newIssuesWords, rankProblems, securityWords, uncheckedServices, unsureHosts, usageOf } from './model.js'
 
 function Fact({ label, children, tip }) {
@@ -27,6 +28,7 @@ function Fullest({ inventory = {} }) {
 
 /** The day's facts that are not problems. */
 export default function AlsoToday({ board, services, licenses, audit }) {
+  useTick()
   const nowMs = Date.now()
   const changes = changeSummary(audit)
   const unsure = unsureHosts(board.inventory?.hosts).length > 0

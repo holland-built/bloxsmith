@@ -52,11 +52,15 @@ async function world(page: Page, { groups = { dashboard: true, automation: true,
   return w;
 }
 
-const finder = (page: Page) => page.locator('[data-panel-id="made-find"]');
-const history = (page: Page) => page.locator('[data-panel-id="made-all"]');
+const finder = (page: Page) => page.getByRole('region', { name: 'Find an item' });
+const history = (page: Page) => page.getByRole('table', { name: 'Made in Bloxsmith' });
 const row = (page: Page, id: string) => page.locator(`[data-delete-check="${id}"]`);
 const title = (page: Page, name: string) => page.getByRole('heading', { level: 1, name, exact: true });
-const other = (page: Page) => page.getByRole('link', { name: 'Delete another item', exact: true });
+// The last line of the New menu.
+async function openOther(page: Page) {
+  await page.getByRole('button', { name: 'New', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Delete any item', exact: true }).click();
+}
 
 async function find(page: Page, text = 'example') {
   await page.getByRole('textbox', { name: 'Name or address' }).fill(text);
@@ -68,13 +72,14 @@ for (const [name, runs] of [['recorded work', RUNS], ['nothing recorded', { tena
   test(`Undo with ${name} has no finder, asks for nothing to find, and links to it`, async ({ page }) => {
     const w = await world(page, { runs });
     await page.goto('/#made');
-    await expect(title(page, 'Made in Bloxsmith')).toBeVisible();
-    await expect(history(page)).toContainText(runs.runs.length ? '10.251.0.0/24' : 'Nothing made with Bloxsmith yet.');
+    await expect(title(page, 'Automation')).toBeVisible();
+    if (runs.runs.length) await expect(history(page)).toContainText('10.251.0.0/24');
+    else await expect(page.locator('main')).toContainText('Nothing made in Bloxsmith yet.');
     await expect(finder(page)).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Find item' })).toHaveCount(0);
-    await other(page).click();
+    await openOther(page);
     await expect(page).toHaveURL(/#made\?other=1$/);
-    await expect(title(page, 'Delete another item')).toBeFocused();
+    await expect(title(page, 'Delete any item')).toBeFocused();
     await expect(finder(page)).toBeVisible();
     await expect(history(page)).toHaveCount(0);
     expect(w.finds).toEqual([]);
@@ -84,14 +89,13 @@ for (const [name, runs] of [['recorded work', RUNS], ['nothing recorded', { tena
 test('other address fields survive, and Back, Forward and reload show the right view with no old confirmation', async ({ page }) => {
   const w = await world(page);
   await page.goto('/#made?from=mail');
-  await history(page).getByRole('button', { name: 'Remove', exact: true }).first().waitFor();
-  await other(page).click();
-  await expect(page).toHaveURL(/#made\?from=mail&other=1$/);
+  await expect(history(page)).toBeVisible();
+  await page.evaluate(() => { location.hash = '#made?from=mail&other=1'; });
   await find(page);
   await row(page, PRINTER.id).getByRole('button', { name: /^Delete/ }).click();
   await expect(row(page, PRINTER.id)).toContainText('Not made by Bloxsmith. Are you sure?');
-  await page.getByRole('link', { name: 'Back to Made in Bloxsmith' }).click();
-  await expect(page).toHaveURL(/#made\?from=mail$/);
+  await page.locator('.frame-sub').getByRole('link', { name: 'Made in Bloxsmith' }).click();
+  await expect(page).toHaveURL(/#made$/);
   await expect(history(page)).toBeVisible();
   await expect(finder(page)).toHaveCount(0);
   await page.goBack();
@@ -103,32 +107,24 @@ test('other address fields survive, and Back, Forward and reload show the right 
   await expect(finder(page)).toHaveCount(0);
   await page.goBack();
   await page.reload();
-  await expect(title(page, 'Delete another item')).toBeVisible();
+  await expect(title(page, 'Delete any item')).toBeVisible();
   await expect(finder(page)).toBeVisible();
   await expect(page.getByRole('button', { name: 'Delete it' })).toHaveCount(0);
   expect(w.finds).toHaveLength(1);
   expect(w.deletes).toEqual([]);
 });
 
-for (const width of [1440]) {
-  test(`${width}px: Automate reaches the finder from its first form and from its job list`, async ({ page }) => {
-    await page.setViewportSize({ width, height: 900 });
-    await world(page);
-    await page.goto('/#automate');
-    await other(page).click();
-    await expect(finder(page)).toBeVisible();
-    await page.goto('/#automate?job=records');
-    const jobs = page.getByRole('navigation', { name: 'Jobs' });
-    if (width === 390) await page.getByRole('button', { name: 'Pick another job' }).click();
-    await expect(jobs.getByRole('link', { name: 'Made in Bloxsmith', exact: true })).toBeVisible();
-    await expect(other(page)).toHaveCount(1);
-    await jobs.getByRole('link', { name: 'Delete another item', exact: true }).click();
+test('Automation reaches the finder from its New menu on every one of its lists', async ({ page }) => {
+  await world(page);
+  for (const list of ['made', 'made?show=deleted', 'changes']) {
+    await page.goto(`/#${list}`);
+    await openOther(page);
     await expect(page).toHaveURL(/#made\?other=1$/);
     await expect(finder(page)).toBeVisible();
-  });
-}
+  }
+});
 
-test('with Product off the links are gone, the address says how to turn it on, and demo work can still be removed', async ({ page }) => {
+test('with Automation off the finder is gone, the address says how to turn it on, and demo work can still be removed', async ({ page }) => {
   const item = { id: 'dns/record/d1', kind: 'dns_record', label: 'app.demo.example', state: 'created' };
   const w = await world(page, { groups: { dashboard: false, automation: false, reports: false, demos: true },
     runs: { tenant: HERE, demo: {}, older_demos: [], runs: [{ id: 'r-1', job: 'demo', title: 'Demo for Example', tenant: HERE, created: '2026-12-01T00:00:00Z', status: 'built', objects: [item] }] } });
@@ -139,18 +135,15 @@ test('with Product off the links are gone, the address says how to turn it on, a
     return r.fulfill(json(b.dry ? { dry_run: true, would_remove: [{ id: item.id, label: item.label, exists: true }] } : { ok: true }));
   });
   await page.goto('/#made?other=1');
-  await expect(page.locator('main [data-group-off]')).toHaveText('This page is switched off. Turn on Product in Settings.');
+  await expect(page.locator('main [data-group-off]')).toHaveText('This page is switched off. Turn on Automation in Parts and settings.');
   await expect(finder(page)).toHaveCount(0);
-  await page.goto('/#automate');
-  const made = page.locator('[data-recent-changes]');
-  // The list loads once the job is there and it is scrolled into view.
-  await expect(page.locator('[data-wizard]')).toBeVisible({ timeout: 20_000 });
-  await page.mouse.wheel(0, 4000);
+  await page.goto('/#demos?show=runs');
+  const made = page.locator('[data-run="r-1"]');
   await expect(made).toContainText('Demo for Example');
-  await expect(other(page)).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'New', exact: true })).toHaveCount(0);
   await made.getByRole('button', { name: 'Remove', exact: true }).click();
   await expect(made.locator('[data-remove-plan]')).toContainText(item.label);
-  await made.locator('[data-remove-plan]').getByRole('button').first().click();
+  await made.locator('[data-remove-plan]').getByRole('button', { name: /^(Make|Apply|Delete|Remove)/ }).click();
   await expect.poll(() => removes).toEqual([{ run: 'r-1', dry: true }, expect.objectContaining({ run: 'r-1', dry: false })]);
   expect(w.finds).toEqual([]);
 });
@@ -249,14 +242,15 @@ test('another Infoblox account under the same connection clears the finder and r
   // Coming back to this browser tab reads the write target again.
   await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
   await expect(page.locator('[data-found]')).toHaveCount(0);
-  await expect(page.locator('[data-read-only-note]')).toContainText('Example two is look only.');
+  await expect(page.locator('.frame-foot [data-write]')).toContainText('Look only');
   await find(page);
   await printer.getByRole('button', { name: /^Delete/ }).click();
   await expect(printer.getByRole('button', { name: 'Delete it' })).toBeDisabled();
+  await expect(printer).toContainText('This account is look only, so the final Delete is off.');
   // Another saved connection: the event alone must bring its permission too.
   w.target = { ...w.target, tenant: 'tenant-b/-', label: 'Example three', writable: true };
   await page.evaluate(() => window.dispatchEvent(new Event('bx:tenant-changed')));
-  await expect(page.locator('[data-read-only-note]')).toHaveCount(0);
+  await expect(page.locator('.frame-foot [data-write]')).toHaveText('Changes allowed');
   await find(page);
   await printer.getByRole('button', { name: /^Delete/ }).click();
   await expect(printer.getByRole('button', { name: 'Delete it' })).toBeEnabled();
@@ -360,17 +354,18 @@ test('a screen reader hears the count, an empty result and what blocks a delete'
 test('on a look-only account the check runs and only the final Delete is off', async ({ page }) => {
   await world(page, { writable: false });
   await page.goto('/#made?other=1');
-  await expect(page.locator('[data-read-only-note]')).toContainText('Example is look only.');
+  await expect(page.locator('.frame-foot [data-write]')).toHaveText('Look only');
   await find(page);
   await row(page, PRINTER.id).getByRole('button', { name: /^Delete/ }).click();
   await expect(row(page, PRINTER.id).getByRole('button', { name: 'Delete it' })).toBeDisabled();
+  await expect(row(page, PRINTER.id)).toContainText('This account is look only, so the final Delete is off.');
 });
 
 // Pictures, only when asked: LOOK_SHOTS=<folder>/before or /after. The sizes
 // are checked for sideways scroll on every run.
-for (const width of [1440, 1000]) for (const theme of ['light', 'dark']) {
+for (const width of [1440, 1024]) for (const theme of ['light', 'dark']) {
   test(`${width}px ${theme}: both views fit with no sideways scroll`, async ({ page }) => {
-    await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+    await page.setViewportSize({ width, height: 900 });
     await page.addInitScript((t) => localStorage.setItem('theme', t), theme);
     await world(page);
     const shoot = async (name: string) => {
@@ -382,7 +377,6 @@ for (const width of [1440, 1000]) for (const theme of ['light', 'dark']) {
     await shoot('undo');
     await page.goto('/#automate?job=records');
     await expect(page.locator('[data-automate-job="records"]')).toBeVisible();
-    if (width === 390) await page.getByRole('button', { name: 'Pick another job' }).click();
     await shoot('automate-list');
     await page.goto('/#automate?job=ip');
     await expect(page.locator('[data-automate-job="ip"]').first()).toBeVisible();

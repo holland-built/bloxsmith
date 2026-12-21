@@ -388,7 +388,7 @@ const PICTURES = process.env.LOOK_10_PICTURES && `${process.env.LOOK_10_PICTURES
 const MOCKUP = process.env.LOOK_10_MOCKUP;
 if (PICTURES) {
   mkdirSync(PICTURES, { recursive: true });
-  for (const theme of ['light', 'dark']) for (const [width, height] of [[1440, 900], [1000, 900]] as const) {
+  for (const theme of ['light', 'dark']) for (const [width, height] of [[1440, 900], [1024, 900]] as const) {
     test(`12: pictures at ${width}px in ${theme}`, async ({ page, context }) => {
       test.setTimeout(120_000);
       await page.addInitScript((t) => localStorage.setItem('theme', t), theme);

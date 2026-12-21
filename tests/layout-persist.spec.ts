@@ -49,7 +49,7 @@ test.beforeEach(async ({ page }) => {
 });
 
 // The declared JSX order in Overview.jsx's <CardGrid layoutKey="overview">.
-const DECLARED_ORDER = ['overview-key-numbers', 'dns-hero', 'overview-hosts', 'overview-subnets', 'overview-threat-lookups', 'overview-dns-days', 'overview-services', 'license-inventory', 'licence-use'];
+const DECLARED_ORDER = ['dns-hero', 'overview-hosts', 'overview-subnets', 'overview-threat-lookups', 'overview-dns-days', 'overview-services', 'license-inventory', 'licence-use'];
 
 // A saved order naming only license-inventory. dns-hero, declared FIRST, is
 // deliberately OMITTED — an omitted panel must go to the end rather than vanish
@@ -62,7 +62,7 @@ const SAVED_SPANS = { 'dns-hero': 6, 'license-inventory': 2 };
 
 const EXPECTED_ORDER = [
   'license-inventory',
-  'overview-key-numbers', // omitted panels follow the saved order, in their declared order
+  // omitted panels follow the saved order, in their declared order
   'dns-hero',
   'overview-hosts',
   'overview-subnets',

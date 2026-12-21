@@ -1,7 +1,7 @@
 import { mkdirSync, readFileSync } from 'node:fs';
 import type { Locator, Page } from '@playwright/test';
 import { test, expect } from './fixtures';
-import { installBaselineWorld, openMenuGroup } from './page-fixtures';
+import { installBaselineWorld } from './page-fixtures';
 import { pickOption } from './pick-option';
 import { chosen, eachLook, expectStep, NETWORK, nextStep, pickBlock, pickIn, pickTemplate, SITE, wizard } from './wizard-helpers';
 
@@ -617,14 +617,16 @@ class Counter {
   async click(target: Locator) { await target.click(); this.presses++; }
   async type(target: Locator, text: string) { await target.fill(text); this.presses++; }
 }
-test('10: a branch office from a template takes five presses to the preview and six to the result, on a computer and on a phone', async ({ page }) => {
+test('10: a branch office from a template takes seven presses to the preview and eight to the result', async ({ page }) => {
   await world(page);
   for (const [width, height] of [[1440, 900]]) await test.step(`${width}px`, async () => {
     await page.setViewportSize({ width, height });
     await page.goto('/#overview');
     await expect(page.locator('main h1').first()).toHaveText('Overview');
     const c = new Counter();
-    await c.click(page.getByRole('navigation', { name: 'Start a job' }).getByRole('link', { name: 'Build a site', exact: true }));
+    await c.click(page.locator('.frame-parts').getByRole('link', { name: 'Automation', exact: true }));
+    await c.click(page.getByRole('button', { name: 'New', exact: true }));
+    await c.click(page.getByRole('menuitem', { name: 'Site', exact: true }));
     const box = wizard(page);
     await expectStep(box, 1, 'Choose an IP space');
     await c.click(box.getByRole('button', { name: /Branch offices/ }));
@@ -632,10 +634,10 @@ test('10: a branch office from a template takes five presses to the preview and 
     await c.type(box.getByRole('textbox', { name: 'Site name' }), 'dallas');
     await c.click(foot(box, 'Preview'));
     await expect(box.locator('[data-write-preview]')).toContainText('Make network 10.0.50.0/24 named dallas-users');
-    expect(c.presses).toBe(5);
+    expect(c.presses).toBe(7);
     await c.click(foot(box, SITE));
     await expect(part(box, 'Created')).toContainText('10.0.50.0/24');
-    expect(c.presses).toBe(6);
+    expect(c.presses).toBe(8);
   });
 });
 
@@ -772,7 +774,7 @@ for (const [name, at] of [['BuildJob', 1], ['BuildSteps', 2], ['BuildReview', 4]
   await expect(page.getByText(/could not load/i).first()).toBeVisible({ timeout: 20_000 });
   const reload = page.getByRole('button', { name: /Reload/ });
   await expect(reload).toBeVisible();
-  await expect(page.locator('nav[data-job-rail]').getByRole('link', { name: 'Overview', exact: true })).toBeVisible();
+  await expect(page.locator('.frame-parts').getByRole('link', { name: 'Dashboard', exact: true })).toBeVisible();
   expect(posts.filter((p) => !p.dry)).toEqual([]);
   blocked = false;
   await reload.click();
@@ -818,12 +820,11 @@ const LOW = (root: Element) => {
   return [...root.querySelectorAll<HTMLElement>('.wizard-body *')].filter((el) => el.offsetParent && !el.matches(':disabled, [aria-hidden=true]') && [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent!.trim()))
     .flatMap((el) => { const [a, b] = [lum(rgb(getComputedStyle(el).color)), lum(behind(el))].sort((x, y) => y - x); const ratio = (a + .05) / (b + .05); return ratio < 4.5 ? [`${el.className} "${el.textContent}" ${ratio.toFixed(2)}`] : []; });
 };
-for (const id of IDS) for (const [on, sizes] of [['on a computer', [[1440, 900], [1000, 900]]], ['on a phone', [[1024, 900]]]] as [string, [number, number][]][]) {
+for (const id of IDS) for (const [on, sizes] of [['at both sizes', [[1440, 900], [1024, 900]]]] as [string, [number, number][]][]) {
   test(`12: ${id}: every step fits, reads and keeps its buttons in one place ${on}, in light and dark`, async ({ page, context }) => {
     test.setTimeout(120_000);
     await world(page);
     await page.setViewportSize({ width: sizes[0][0], height: sizes[0][1] });
-    const view = (name: string) => page.getByRole('banner').getByRole('group', { name: 'View', exact: true }).getByRole('button', { name, exact: true });
     const spots: Record<string, number[][]> = {};
     const look = (step: number, next: string) => eachLook(page, sizes, async (width, _height, theme) => {
       const box = wizard(page);
@@ -833,15 +834,11 @@ for (const id of IDS) for (const [on, sizes] of [['on a computer', [[1440, 900],
       (spots[width] ??= []).push([Math.round(b.x + b.width), Math.round(b.y + await page.evaluate(() => scrollY))]);
       expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
       expect(await box.evaluate(LOW), `${width}px in ${theme}`).toEqual([]);
-      for (const card of await box.locator('.pick-cards button').all()) await expect(card).toHaveCSS('border-radius', '10px');
+      for (const card of await box.locator('.pick-cards button').all()) await expect(card).toHaveCSS('border-radius', '9px');
       expect(await box.locator('.wizard-body').evaluate((el) => [...el.querySelectorAll<HTMLElement>('button, dd, strong, p, li')].filter((n) => n.scrollWidth > n.clientWidth + 1 && getComputedStyle(n).display !== 'inline').map((n) => n.textContent))).toEqual([]);
       if (PICTURES) {
         await page.evaluate(() => { (document.activeElement as HTMLElement)?.blur(); scrollTo(0, 0); });
-        for (const to of ['Advanced', 'Novice']) {
-          await view(to).evaluate((el: HTMLElement) => el.click());
-          await expect(view(to)).toHaveAttribute('aria-pressed', 'true');
-          await page.screenshot({ path: `${PICTURES}/${id}-${step}-${width}-${theme}${to === 'Novice' ? '' : '-advanced'}-app.png`, fullPage: true });
-        }
+        await page.screenshot({ path: `${PICTURES}/${id}-${step}-${width}-${theme}-app.png`, fullPage: true });
       }
       // What to do next and how to undo it are on screen without a scroll inside the question.
       if (step === 5 && width === 1440) expect(await box.locator('.wizard-question').evaluate((el) => el.querySelector('a[href="#made"]')!.closest('.ip-next')!.getBoundingClientRect().bottom - el.getBoundingClientRect().bottom)).toBeLessThanOrEqual(0);
@@ -866,7 +863,7 @@ for (const id of IDS) for (const [on, sizes] of [['on a computer', [[1440, 900],
     await look(5, 'Overview');
     for (const [width] of sizes) {
       expect(spots[width]).toHaveLength(10);
-      if (width > 390) for (const spot of spots[width]) expect(spot, `${width}px`).toEqual(spots[width][0]);
+      for (const spot of spots[width]) expect(spot, `${width}px`).toEqual(spots[width][0]);
     }
     // The mockup draws Build a site only.
     if (PICTURES && MOCKUP && id === 'branch') {
@@ -882,7 +879,7 @@ for (const id of IDS) for (const [on, sizes] of [['on a computer', [[1440, 900],
   });
 }
 
-for (const id of IDS) test(`12: ${id}: at 320px and on a touch phone nothing scrolls sideways and every target is 44px`, async ({ browser, baseURL }) => {
+for (const id of IDS) test(`12: ${id}: at 1024px and on a touch screen nothing scrolls sideways and every target is 44px`, async ({ browser, baseURL }) => {
   const context = await browser.newContext({ baseURL, viewport: { width: 1024, height: 900 }, hasTouch: true, isMobile: true, reducedMotion: 'reduce' });
   const page = await context.newPage();
   try {
@@ -914,18 +911,12 @@ for (const id of IDS) test(`12: ${id}: at 320px and on a touch phone nothing scr
   } finally { await context.close(); }
 });
 
-test('15: Build a demo opens on its own first question from the Demos page, the menu and search, and only Make a change asks which job', async ({ page }) => {
+test('15: Build a demo opens on its own first question from the Demos page and search, and only Make a change asks which job', async ({ page }) => {
   const posts = await world(page);
-  const rail = page.locator('[data-job-rail]');
   const ways: Record<string, () => Promise<void>> = {
     'the Demos page': async () => {
       await page.goto('/#demos');
-      await page.locator('main [data-page-index] a[href="#automate?job=demo"]').click();
-    },
-    'the menu': async () => {
-      await page.goto('/#overview');
-      await openMenuGroup(page, 'Demos');
-      await rail.getByRole('link', { name: 'Build a demo', exact: true }).click();
+      await page.getByRole('link', { name: 'For one customer', exact: true }).click();
     },
     search: async () => {
       await page.goto('/#overview');
@@ -951,7 +942,7 @@ test('15: Build a demo opens on its own first question from the Demos page, the 
   await expectStep(wizard(page), 1, 'What do you want to do');
   expect(posts).toEqual([]);
 });
-test('15: the menu link after a finished demo starts a new one, with nothing left from the last', async ({ page }) => {
+test('15: the Demos link after a finished demo starts a new one, with nothing left from the last', async ({ page }) => {
   const posts = await world(page);
   await page.goto('/#automate?job=demo');
   const box = wizard(page), name = () => wizard(page).getByRole('textbox', { name: 'Customer or call name' });
@@ -962,8 +953,8 @@ test('15: the menu link after a finished demo starts a new one, with nothing lef
   await foot(box, 'Build it').click();
   await expectStep(box, 5, 'Built');
   expect(posts.map((p) => [p.job, p.dry])).toEqual([['demo', true], ['demo', false]]);
-  await openMenuGroup(page, 'Demos');
-  await page.locator('[data-job-rail]').getByRole('link', { name: 'Build a demo', exact: true }).click();
+  await page.locator('.frame-parts').getByRole('link', { name: 'Demos', exact: true }).click();
+  await page.getByRole('link', { name: 'For one customer', exact: true }).click();
   await expectStep(wizard(page), 2, 'Where');
   await pickOption(wizard(page).getByRole('combobox', { name: 'IP space', exact: true }), BRANCH);
   await nextStep(wizard(page), 3, 'Details');

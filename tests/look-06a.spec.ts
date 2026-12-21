@@ -4,15 +4,14 @@ import type { Locator, Page, Route } from '@playwright/test';
 import { stubBlockCheck } from './block-helpers';
 import { inBothThemes } from './theme-helpers';
 
-// The picked new look's colours, read back from the running app: the page, the
-// dark side menu, the one green button, focus, and every word on the main pages.
+// The picked look's colours, read back from the running app: the page, the marked
+// tab, the one near-black button, focus, and every word on the main pages.
 // The source tokens are pinned in ui/src/lib/colourRoles.test.js; this file
 // proves what a person sees, on the app's own parts and on Astryx's.
 const LOOK = {
-  light: { page: 'rgb(255, 255, 255)', ink: 'rgb(20, 34, 30)', link: 'rgb(8, 100, 58)', picked: 'rgb(233, 248, 240)', mark: 'rgb(22, 133, 80)' },
-  dark: { page: 'rgb(16, 24, 21)', ink: 'rgb(243, 250, 246)', link: 'rgb(129, 239, 175)', picked: 'rgb(18, 59, 44)', mark: 'rgb(95, 237, 131)' },
+  light: { page: 'rgb(255, 255, 255)', ink: 'rgb(40, 42, 48)', link: 'rgb(23, 86, 173)', picked: 'rgb(225, 243, 235)', mark: 'rgb(16, 88, 62)', fill: 'rgb(24, 29, 38)', words: 'rgb(255, 255, 255)', hover: 'rgb(51, 58, 71)', press: 'rgb(11, 14, 19)' },
+  dark: { page: 'rgb(5, 6, 7)', ink: 'rgb(252, 252, 253)', link: 'rgb(158, 190, 234)', picked: 'rgb(33, 49, 47)', mark: 'rgb(168, 231, 203)', fill: 'rgb(226, 227, 229)', words: 'rgb(19, 20, 22)', hover: 'rgb(201, 203, 207)', press: 'rgb(180, 183, 188)' },
 } as const;
-const FILL = 'rgb(9, 102, 62)';
 const THEMES = ['light', 'dark'] as const;
 type Theme = (typeof THEMES)[number];
 
@@ -57,7 +56,7 @@ window.__look = (() => {
 
 const json = (route: Route, body: unknown) => route.fulfill({ contentType: 'application/json', body: JSON.stringify(body) });
 
-// The app's own filled green buttons, each opened the way a person reaches it.
+// The app's own filled buttons, each opened the way a person reaches it.
 const FILLED: Record<string, (page: Page) => Promise<Locator>> = {
   'Restore it': async (page) => {
     const tenant = 'look-test/-';
@@ -67,8 +66,7 @@ const FILLED: Record<string, (page: Page) => Promise<Locator>> = {
       objects: [{ kind: 'dns_record', id: 'dns/record/old', label: 'app1.example.com', state: 'removed', has_copy: true }] }] }));
     await page.route('**/api/made/restore', (r) => json(r, { ok: true, dry_run: true, confirm: 'code', label: 'app1.example.com', not_restored: [],
       would_create: { type: 'A', rdata: { address: '10.1.2.3' }, ttl: 300, zone: 'dns/auth_zone/example.com' } }));
-    await open(page, 'made');
-    await page.getByRole('group', { name: 'Show', exact: true }).getByRole('button', { name: 'Deleted', exact: true }).click();
+    await open(page, 'made?show=deleted');
     await page.getByRole('button', { name: 'Restore app1.example.com', exact: true }).click();
     return page.getByRole('dialog').getByRole('button', { name: 'Restore it', exact: true });
   },
@@ -79,7 +77,7 @@ const FILLED: Record<string, (page: Page) => Promise<Locator>> = {
     return page.locator('[data-health-report]').getByRole('button', { name: 'Print report', exact: true });
   },
   'asset Search': async (page) => { await open(page, 'assets'); return page.locator('[data-asset-search]'); },
-  'Overview first action': async (page) => { await open(page, 'overview'); return page.locator('a.br-btn'); },
+  'Automation New': async (page) => { await open(page, 'made'); return page.locator('.new-button'); },
   'Value print': async (page) => { await open(page, 'value'); return page.locator('.vl-print'); },
   'Astryx Block this website': async (page) => { await stubBlockCheck(page); await open(page, 'dossier?q=games.example.com'); return page.locator('.astryx-button', { hasText: 'Block this website' }); },
   'stand-in Block this website': async (page) => {
@@ -94,15 +92,15 @@ const FILLED: Record<string, (page: Page) => Promise<Locator>> = {
 };
 
 for (const [name, reach] of Object.entries(FILLED)) {
-  test(`${name} has a clear keyboard ring and the shared hover and pressed greens, in light and dark`, async ({ page }) => {
+  test(`${name} has a clear keyboard ring and the shared hover and pressed fills, in light and dark`, async ({ page }) => {
     await installBaselineWorld(page);
     const button = await reach(page);
     await expect(button).toBeVisible();
     await expect(button).toBeEnabled();
     await page.evaluate(MEASURE);
-    await inBothThemes(page, async () => {
+    await inBothThemes(page, async (theme) => {
       await page.mouse.move(0, 0);
-      await expect(button).toHaveCSS('background-color', FILL);
+      await expect(button).toHaveCSS('background-color', LOOK[theme].fill);
       await page.keyboard.press('Tab');
       await button.focus();
       // Each ring drawn, against every colour it touches: the fill when it sits
@@ -133,10 +131,10 @@ for (const [name, reach] of Object.entries(FILLED)) {
         return (getComputedStyle(el).backgroundImage.match(/(?:rgba?|color|oklab)\([^)]*\)/g) ?? []).filter((c) => { ctx.clearRect(0, 0, 1, 1); ctx.fillStyle = c; ctx.fillRect(0, 0, 1, 1); return ctx.getImageData(0, 0, 1, 1).data[3] > 0; });
       });
       await button.hover();
-      await expect(button).toHaveCSS('background-color', 'rgb(5, 73, 44)');
+      await expect(button).toHaveCSS('background-color', LOOK[theme].hover);
       expect(await overlay()).toEqual([]);
       await page.mouse.down();
-      await expect(button).toHaveCSS('background-color', 'rgb(4, 58, 35)');
+      await expect(button).toHaveCSS('background-color', LOOK[theme].press);
       expect(await overlay()).toEqual([]);
       await page.mouse.move(0, 0);
       await page.mouse.up();
@@ -164,42 +162,37 @@ for (const theme of THEMES) {
       probe.remove();
       return colours;
     }));
-    expect(painted[0]).toEqual([look.page, look.ink, FILL, look.link, look.picked, look.mark]);
+    expect(painted[0]).toEqual([look.page, look.ink, look.fill, look.link, look.picked, look.mark]);
     expect(painted[1]).toEqual(painted[0]);
   });
 }
 
-test('the side menu is dark, its words readable and the current page marked, in light and dark', async ({ page }) => {
+test('the tabs can be read and the open part and page are marked, in light and dark', async ({ page }) => {
   await installBaselineWorld(page);
   await page.setViewportSize({ width: 1440, height: 900 });
   await open(page, 'network');
   await page.evaluate(MEASURE);
-  const rail = page.locator('.frame-rail');
-  const closed = rail.locator('.menu-group-heading[aria-expanded="false"]');
-  while (await closed.count()) await closed.first().click();
-  const current = rail.locator('.menu-page[aria-current="page"]');
-  const other = rail.locator('.menu-page:not([aria-current])').first();
+  const look = (el: Locator) => el.evaluate((n) => { const css = getComputedStyle(n); return [css.color, css.backgroundColor, css.fontWeight, css.boxShadow, css.borderBottomColor, getComputedStyle(n, '::after').backgroundColor].join(' '); });
   await inBothThemes(page, async () => {
-    await expect(rail).toHaveCSS('background-color', 'rgb(11, 25, 21)');
-    await expect(current).toHaveCSS('background-color', 'rgb(26, 48, 39)');
-    await expect(current).toHaveCSS('color', 'rgb(255, 255, 255)');
-    expect(await current.evaluate((el) => getComputedStyle(el, '::after').backgroundColor)).toBe('rgb(95, 237, 131)');
-    const words = await rail.evaluate((el) => (window as any).__look.words(el));
-    expect(words.length).toBeGreaterThan(2);
-    expect(words.filter((w: any) => w.ratio < 4.5)).toEqual([]);
-    await other.hover();
-    await expect(other).toHaveCSS('background-color', 'rgb(26, 48, 39)');
-    await page.keyboard.press('Tab');
-    for (const el of [other, current, rail.locator('.menu-group-heading').first()]) {
-      await el.focus();
-      await expect(el).toHaveCSS('outline-style', 'solid');
-      expect(await el.evaluate((n) => (window as any).__look.pair(getComputedStyle(n).outlineColor, n))).toBeGreaterThanOrEqual(3);
+    for (const row of ['.frame-parts', '.frame-sub']) {
+      const current = page.locator(`${row} a[aria-current="page"]`);
+      const other = page.locator(`${row} a:not([aria-current])`).first();
+      await expect(current).toHaveCount(1);
+      expect(await look(current), row).not.toBe(await look(other));
+      const words = await page.locator(row).evaluate((el) => (window as any).__look.words(el));
+      expect(words.length).toBeGreaterThan(0);
+      expect(words.filter((w: any) => w.ratio < 4.5)).toEqual([]);
+      await page.keyboard.press('Tab');
+      for (const el of [other, current]) {
+        await el.focus();
+        await expect(el).toHaveCSS('outline-style', 'solid');
+        expect(await el.evaluate((n) => (window as any).__look.pair(getComputedStyle(n).outlineColor, n))).toBeGreaterThanOrEqual(3);
+      }
     }
-    await page.mouse.move(700, 600);
   });
 });
 
-test('the main button is the green fill, and focus shows on and off it, in light and dark', async ({ page }) => {
+test('the main button is the near-black fill, and focus shows on and off it, in light and dark', async ({ page }) => {
   await installBaselineWorld(page);
   await open(page, 'automate?job=ip&step=1');
   await page.evaluate(MEASURE);
@@ -210,39 +203,41 @@ test('the main button is the green fill, and focus shows on and off it, in light
     make('focus-proof', 'bg-accent border border-accent text-on-accent focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-inset');
   });
   const field = page.locator('.wizard input:visible, .wizard select:visible, .wizard button:visible').first();
-  await inBothThemes(page, async () => {
+  await inBothThemes(page, async (theme) => {
+    const { fill, words } = LOOK[theme];
     const colours = await page.evaluate(() => ['main-proof', 'focus-proof'].map((id) => { const css = getComputedStyle(document.getElementById(id)!); return [css.backgroundColor, css.color, css.borderTopColor]; }));
-    for (const [bg, fg] of colours) expect([bg, fg]).toEqual([FILL, 'rgb(255, 255, 255)']);
-    expect(colours[1][2]).toBe(FILL);
+    for (const [bg, fg] of colours) expect([bg, fg]).toEqual([fill, words]);
+    expect(colours[1][2]).toBe(fill);
     await page.keyboard.press('Tab');
     await page.locator('#focus-proof').focus();
-    // The ring sits inside the green button, so it is the button's own word colour.
-    await expect(page.locator('#focus-proof')).toHaveCSS('outline', 'rgb(255, 255, 255) solid 2px');
+    // The ring sits inside the filled button, so it is the button's own word colour.
+    await expect(page.locator('#focus-proof')).toHaveCSS('outline', `${words} solid 2px`);
     await field.focus();
     const ring = await field.evaluate((el) => (window as any).__look.pair(getComputedStyle(el).outlineColor, el.parentElement!));
     expect(ring).toBeGreaterThanOrEqual(3);
   });
 });
 
-test('a switch that is on shows against the page, and its knob against the track, in light and dark', async ({ page }) => {
+test('a tick that is on shows against the page, and its mark against the box, in light and dark', async ({ page }) => {
   await installBaselineWorld(page);
   await open(page, 'overview');
   await page.evaluate(MEASURE);
   await openSettings(page);
   const sheet = page.getByRole('dialog', { name: 'Settings' });
-  await sheet.getByRole('button', { name: 'Pages', exact: true }).click();
-  await expect(sheet.getByRole('switch', { name: 'Demo', exact: true })).toBeChecked();
-  await expect(sheet.locator('[data-group-switches] .astryx-switch')).toHaveCount(3);
-  const track = sheet.locator('[data-group-switches] .astryx-switch').last();
-  await inBothThemes(page, async (theme) => {
-    await expect(track).toHaveCSS('background-color', LOOK[theme].mark);
-    const seen = await track.evaluate((el) => {
+  await sheet.getByRole('button', { name: 'Parts', exact: true }).click();
+  const ticks = sheet.locator('[data-group-switches]').getByRole('checkbox');
+  await expect(ticks).toHaveCount(4);
+  await expect(ticks.last()).toBeChecked();
+  await inBothThemes(page, async () => {
+    // Every colour the box and its mark are drawn in, against what is behind the box.
+    const seen = await ticks.last().evaluate((el) => {
       const { pair } = (window as any).__look;
-      const knob = [...el.querySelectorAll('*')].map((n) => getComputedStyle(n).backgroundColor).find((c) => c !== 'rgba(0, 0, 0, 0)')!;
-      return { track: pair(getComputedStyle(el).backgroundColor, el.parentElement), knob: pair(knob, el) };
+      const css = getComputedStyle(el);
+      const native = css.appearance !== 'none' && css.accentColor !== 'auto';
+      const box = native ? css.accentColor : [el, ...(el.nextElementSibling ? [el.nextElementSibling] : [])].map((n) => getComputedStyle(n).backgroundColor).find((c) => c !== 'rgba(0, 0, 0, 0)');
+      return { box, ratio: box ? pair(box, el.parentElement) : 0 };
     });
-    expect(seen.track).toBeGreaterThanOrEqual(3);
-    expect(seen.knob).toBeGreaterThanOrEqual(3);
+    expect(seen.ratio, JSON.stringify(seen)).toBeGreaterThanOrEqual(3);
   });
 });
 

@@ -77,10 +77,11 @@
   .wizard-main { --wizard-tall:clamp(410px, 100dvh - var(--header-height, var(--frame-top)) - 372px, 640px); padding:14px 18px 18px; }
 }
 /* In a short window the footer would cover a preview, so there the box grows
-   and every change is passed before its button, as on a phone. */
+   and every change is passed before its button, as on a phone. The same with
+   changes off, where the preview is all there is to read. */
 @media (max-height:800px) {
-  .wizard-main:has(.wizard-apply:not(:empty)) { height:auto; min-height:var(--wizard-tall); }
-  .wizard-main:has(.wizard-apply:not(:empty)) .wizard-question { overflow:visible; }
+  .wizard-main:has(.wizard-apply:not(:empty), .wizard-preview) { height:auto; min-height:var(--wizard-tall); }
+  .wizard-main:has(.wizard-apply:not(:empty), .wizard-preview) .wizard-question { overflow:visible; }
 }
 @container (max-width:559px) {
   .wizard-side { padding:16px 18px 0; }

@@ -1,5 +1,5 @@
 import { test, expect } from './fixtures';
-import { FIXED_NOW, installBaselineWorld, openMenuGroup } from './page-fixtures';
+import { FIXED_NOW, installBaselineWorld } from './page-fixtures';
 import { inBothThemes } from './theme-helpers';
 import type { Locator, Page, Route } from '@playwright/test';
 
@@ -453,7 +453,7 @@ test('step 24 recheck: a permission read that is never answered turns the button
   await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
   await page.clock.runFor(4500);
   await expect(on).toHaveCount(0, { timeout: 2000 }); // 8 seconds from the first ask, not from the return
-  await expect(page.locator('header [data-write]')).toContainText("Can't tell");
+  await expect(page.locator('.frame-foot [data-write]')).toContainText("Can't tell");
 });
 
 test('a look-only account opens no review', async ({ page }) => {
@@ -468,19 +468,6 @@ test('a look-only account opens no review', async ({ page }) => {
   expect(w.writes).toEqual([]);
   await row(page, OPEN).getByRole('button', { name: OPEN.title }).click();
   await expect(page.getByRole('dialog', { name: 'Action detail' })).toBeVisible();
-});
-
-for (const width of [1440]) test(`the menu at ${width} no longer says Dashboard changes nothing`, async ({ page }) => {
-  await page.setViewportSize({ width, height: 844 });
-  await world(page);
-  await page.goto('/#incidents');
-  if (width === 390) await page.getByRole('button', { name: 'All pages', exact: true }).click();
-  else await openMenuGroup(page, 'Make a change');
-  // The side menu is hidden at 390, so look inside the menu a person sees, at
-  // the group that changes things.
-  const menu = width === 390 ? page.getByRole('menu', { name: 'All pages' }) : page.locator('[data-job-rail]');
-  await expect(menu.getByRole('group', { name: 'Make a change', exact: true }).getByText('Changes your Infoblox', { exact: true })).toBeVisible();
-  await expect(page.getByText('Look, nothing changes')).toHaveCount(0);
 });
 
 // Lowest text contrast in the open drawer, measured on what is drawn.
@@ -504,9 +491,9 @@ const contrast = (page: Page) => page.locator('.ax-dialog-body').evaluate((body)
 });
 
 const LONG = { ...OPEN, title: 'Repeated lookups of a very-long-sample-name-without-any-break.regional-distribution-centre.baseline.example from several servers' };
-for (const width of [1440, 1000]) {
+for (const width of [1440, 1024]) {
   test(`the review fits at ${width} in light and dark with long names`, async ({ page }) => {
-    await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+    await page.setViewportSize({ width, height: 900 });
     const w = await world(page, { ...A, label: 'Sample Company Northern Distribution and Logistics', require_ref: true });
     w.rows = [LONG, DONE];
     await page.goto('/#incidents');

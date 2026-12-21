@@ -2688,9 +2688,12 @@ export function PageHelp({ anchor }) {
         // and out is more movement than the wait it covers. The chunk is ~14 KB.
         // On document.body because this button sits in the page bar, whose
         // stacking level is below the side rail and the phone navigation.
-        <Suspense fallback={null}>
-          <DocsPanel anchor={anchor} onClose={close} />
-        </Suspense>,
+        // Help that cannot load says so and leaves the page as it is.
+        <LoadBoundary what="Help" onClose={close}>
+          <Suspense fallback={null}>
+            <DocsPanel anchor={anchor} onClose={close} />
+          </Suspense>
+        </LoadBoundary>,
         document.body,
       )}
     </>

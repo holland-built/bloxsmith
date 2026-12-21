@@ -1,62 +1,61 @@
 import type { Page } from '@playwright/test';
 import { test, expect } from './fixtures';
-import { installBaselineWorld, openMenuGroup } from './page-fixtures';
-import { pickOption } from './pick-option';
+import { installBaselineWorld } from './page-fixtures';
 import { expectStep, nextStep, pickBlock, wizard } from './wizard-helpers';
 
-// New look, step 4a: every destination has one everyday name, in six groups.
-// Each row of the plan's old-address table opens cold, from an open page and by
-// Back, and lands on its page, heading, browser title and place in the menu.
+// Every destination has one everyday name, under one of the four parts. Each row
+// of this table of addresses, old ones included, opens cold, from an open page and
+// by Back, and lands on its page, heading, browser title and place in the header.
 
-// [address, address it settles on, name, menu group, the menu line that is marked]
+// [address, address it settles on, heading, part, the lit page beside the title]
 type Row = [string, string, string, string, string];
 const ROWS: Row[] = [
-  ['', '', 'Overview', 'Overview', 'Overview'],
-  ['#overview', '#overview', 'Overview', 'Overview', 'Overview'],
-  ['#home', '#home', 'Overview', 'Overview', 'Overview'],
-  ['#no-such-page', '#no-such-page', 'Overview', 'Overview', 'Overview'],
-  ['#daily', '#daily', 'Morning review', 'Overview', 'Morning review'],
-  ['#network', '#network', 'Networks', 'Investigate', 'Networks'],
-  ['#network?minUtil=90&links=1', '#network?minUtil=90&links=1', 'Networks', 'Investigate', 'Networks'],
-  ['#dns', '#dns', 'DNS', 'Investigate', 'DNS'],
-  ['#assets', '#assets', 'Devices', 'Investigate', 'Devices'],
-  ['#infra', '#infra', 'Servers', 'Investigate', 'Servers'],
-  ['#security', '#security', 'Security', 'Investigate', 'Security'],
-  ['#incidents', '#incidents', 'Incidents', 'Investigate', 'Incidents'],
-  ['#changes', '#changes', 'All changes', 'History', 'History'],
-  ['#audit', '#audit', 'Activity', 'History', 'Activity'],
-  ['#made', '#made', 'Made in Bloxsmith', 'History', 'Made in Bloxsmith'],
+  ['', '', 'Overview', 'Dashboard', 'Overview'],
+  ['#overview', '#overview', 'Overview', 'Dashboard', 'Overview'],
+  ['#home', '#home', 'Overview', 'Dashboard', 'Overview'],
+  ['#no-such-page', '#no-such-page', 'Overview', 'Dashboard', 'Overview'],
+  ['#daily', '#daily', 'Morning review', 'Dashboard', 'Overview'],
+  ['#network', '#network', 'Networks', 'Dashboard', 'Networks'],
+  ['#network?minUtil=90&links=1', '#network?minUtil=90&links=1', 'Networks', 'Dashboard', 'Networks'],
+  ['#dns', '#dns', 'DNS', 'Dashboard', 'DNS'],
+  ['#assets', '#assets', 'Devices', 'Dashboard', 'Devices'],
+  ['#infra', '#infra', 'Servers', 'Dashboard', 'Servers'],
+  ['#security', '#security', 'Security', 'Dashboard', 'Security'],
+  ['#incidents', '#incidents', 'Incidents', 'Dashboard', 'Overview'],
+  ['#ai', '#ai', 'Ask AI', 'Dashboard', ''],
+  ['#changes', '#changes', 'Automation', 'Automation', 'All changes'],
+  ['#audit', '#audit', 'Activity', 'Automation', 'All changes'],
+  ['#made', '#made', 'Automation', 'Automation', 'Made in Bloxsmith'],
+  ['#automate', '#automate', 'Make a change', 'Automation', ''],
+  ['#automate?job=describe', '#automate?job=describe', 'Describe a job', 'Automation', ''],
+  ['#automate?job=ip', '#automate?job=ip', 'Reserve an IP', 'Automation', ''],
+  ['#automate?job=dns', '#automate?job=dns', 'Add a DNS record', 'Automation', ''],
+  ['#automate?job=network', '#automate?job=network', 'Create a network', 'Automation', ''],
+  ['#automate?job=branch', '#automate?job=branch', 'Build a site', 'Automation', ''],
+  ['#automate?job=giveback', '#automate?job=giveback', 'Return an IP', 'Automation', ''],
+  ['#automate?job=records', '#automate?job=records', 'Edit DNS record', 'Automation', ''],
+  ['#automate?job=edit', '#automate?job=edit', 'Create or edit an item', 'Automation', ''],
+  ['#automate?job=edit&type=address_block', '#automate?job=edit&type=address_block', 'Create or edit an item', 'Automation', ''],
+  ['#selfservice', '#automate?job=ip', 'Reserve an IP', 'Automation', ''],
+  ['#selfservice?task=record', '#automate?job=dns', 'Add a DNS record', 'Automation', ''],
+  ['#selfservice?task=records', '#automate?job=records', 'Edit DNS record', 'Automation', ''],
+  ['#selfservice?task=addresses', '#automate?job=giveback', 'Return an IP', 'Automation', ''],
+  ['#provision', '#automate?job=network&more=1', 'Create a network', 'Automation', ''],
+  ['#editor', '#automate?job=edit', 'Create or edit an item', 'Automation', ''],
+  ['#lists', '#lists', 'Block or allow websites', 'Automation', ''],
   ['#best-practices', '#best-practices', 'Setup check', 'Reports', 'Setup check'],
   ['#health-report', '#health-report', 'Grid health', 'Reports', 'Grid health'],
   ['#value', '#value', 'Results', 'Reports', 'Results'],
   ['#drift', '#drift', 'Compare a site', 'Reports', 'Compare a site'],
   ['#chart', '#chart', 'Charts', 'Reports', 'Charts'],
   ['#visibility', '#visibility', 'Coverage gaps', 'Reports', 'Coverage gaps'],
-  ['#ai', '#ai', 'Ask AI', 'Overview', 'Ask AI'],
-  ['#automate', '#automate', 'Make a change', 'Make a change', 'Make a change'],
-  ['#automate?job=describe', '#automate?job=describe', 'Describe a job', 'Make a change', 'Make a change'],
-  ['#automate?job=ip', '#automate?job=ip', 'Reserve an IP', 'Make a change', 'Reserve an IP'],
-  ['#automate?job=dns', '#automate?job=dns', 'Add a DNS record', 'Make a change', 'Make a change'],
-  ['#automate?job=network', '#automate?job=network', 'Create a network', 'Make a change', 'Create a network'],
-  ['#automate?job=branch', '#automate?job=branch', 'Build a site', 'Make a change', 'Make a change'],
-  ['#automate?job=demo', '#automate?job=demo', 'Build a demo', 'Demos', 'Build a demo'],
-  ['#automate?job=giveback', '#automate?job=giveback', 'Return an IP', 'Make a change', 'Make a change'],
-  ['#automate?job=records', '#automate?job=records', 'Edit DNS record', 'Make a change', 'Make a change'],
-  ['#automate?job=edit', '#automate?job=edit', 'Create or edit an item', 'Make a change', 'Create or edit an item'],
-  ['#automate?job=edit&type=address_block', '#automate?job=edit&type=address_block', 'Create or edit an item', 'Make a change', 'Create or edit an item'],
-  ['#selfservice', '#automate?job=ip', 'Reserve an IP', 'Make a change', 'Reserve an IP'],
-  ['#selfservice?task=record', '#automate?job=dns', 'Add a DNS record', 'Make a change', 'Make a change'],
-  ['#selfservice?task=records', '#automate?job=records', 'Edit DNS record', 'Make a change', 'Make a change'],
-  ['#selfservice?task=addresses', '#automate?job=giveback', 'Return an IP', 'Make a change', 'Make a change'],
-  ['#provision', '#automate?job=network&more=1', 'Create a network', 'Make a change', 'Create a network'],
-  ['#editor', '#automate?job=edit', 'Create or edit an item', 'Make a change', 'Create or edit an item'],
-  ['#demo-ready', '#automate?job=demo', 'Build a demo', 'Demos', 'Build a demo'],
-  ['#lists', '#lists', 'Block or allow websites', 'Make a change', 'Block or allow websites'],
-  ['#protected-names', '#protected-names', 'Risky names', 'Investigate', 'Risky names'],
-  ['#protected-demo', '#protected-demo', 'Practice with a risky name', 'Demos', 'Practice with a risky name'],
-  ['#demo', '#demo', 'DNS server', 'Demos', 'DNS server'],
-  ['#demo-data', '#demo-data', 'Demo network', 'Demos', 'Demo network'],
-  ['#lab', '#lab', 'Lab', 'Demos', 'Lab'],
+  ['#protected-names', '#protected-names', 'Risky names', 'Reports', 'Risky names'],
+  ['#automate?job=demo', '#automate?job=demo', 'Build a demo', 'Demos', ''],
+  ['#demo-ready', '#automate?job=demo', 'Build a demo', 'Demos', ''],
+  ['#protected-demo', '#protected-demo', 'Practice with a risky name', 'Demos', ''],
+  ['#demo', '#demo', 'DNS server', 'Demos', ''],
+  ['#demo-data', '#demo-data', 'Demo network', 'Demos', ''],
+  ['#lab', '#lab', 'Lab', 'Demos', ''],
 ];
 
 async function world(page: Page) {
@@ -70,17 +69,19 @@ async function firstVisit(page: Page) {
   await page.goto('about:blank');
 }
 
-async function expectPlace(page: Page, [, to, name, group, line]: Row) {
+// The two lists on Automation share its heading; the browser title names the list.
+const TITLE: Record<string, string> = { '#changes': 'All changes', '#made': 'Made in Bloxsmith' };
+async function expectPlace(page: Page, [, to, name, part, lit]: Row) {
+  const own = TITLE[to] ?? name;
   await expect.poll(() => page.evaluate(() => location.hash)).toBe(to);
   await expect(page.locator('main h1:visible').first()).toHaveText(name);
-  await expect(page).toHaveTitle(`${name} — Bloxsmith`);
-  await expect(page.locator('main')).toHaveAccessibleName(`${name} page`);
-  const current = page.locator('nav[data-job-rail] [aria-current="page"]');
-  await expect(current).toHaveText([line]);
-  await expect(page.locator('nav[data-job-rail] .menu-group').filter({ has: page.locator('[aria-current="page"]') }).locator('.menu-group-link')).toHaveText(group);
+  await expect(page).toHaveTitle(`${own} — Bloxsmith`);
+  await expect(page.locator('main')).toHaveAccessibleName(`${own} page`);
+  await expect(page.locator('.frame-parts [aria-current="page"]')).toHaveText([part]);
+  await expect(page.locator('.frame-sub [aria-current="page"]')).toHaveText(lit ? [lit] : []);
 }
 
-// One test opens up to eight addresses of one menu group, each in its own step.
+// One test opens up to eight addresses of one part, each in its own step.
 const PARTS = [...new Set(ROWS.map((row) => row[3]))].flatMap((group) => {
   const rows = ROWS.filter((row) => row[3] === group);
   return Array.from({ length: Math.ceil(rows.length / 8) }, (_, i) => ({ name: i ? `${group}, part ${i + 1}` : group, rows: rows.slice(i * 8, i * 8 + 8) }));
@@ -99,14 +100,15 @@ for (const { name: part, rows } of PARTS) {
       await page.goto(`/${row[0]}`);
       await expectPlace(page, row);
       // From a page that is already open, then away and Back in one press. Both are
-      // index pages: they read nothing, and no row of the table lands on them.
-      await page.goto('/#investigate');
-      await expect(page.locator('main h1').first()).toHaveText('Investigate');
+      // pages no row of the table lands on.
+      await page.goto('/#demos');
+      await expect(page.locator('main h1').first()).toHaveText('Demos');
       await page.evaluate((hash) => { location.hash = hash || '#overview'; }, row[0]);
       const here: Row = row[0] ? row : ['', '#overview', row[2], row[3], row[4]];
       await expectPlace(page, here);
-      await page.evaluate(() => { location.hash = '#reports'; });
-      await expect(page.locator('main h1').first()).toHaveText('Reports');
+      await page.evaluate(() => { location.hash = '#dossier'; });
+      await expect(page).toHaveTitle('Search result — Bloxsmith');
+      await expect(page.locator('main h1:visible').first()).toContainText('Search result');
       await page.goBack();
       await expectPlace(page, here);
       expect(writes, 'opening a page changes nothing').toEqual([]);
@@ -115,22 +117,25 @@ for (const { name: part, rows } of PARTS) {
   });
 }
 
-test('#made?other=1 keeps its own view under Made in Bloxsmith', async ({ page }) => {
+test('#made?other=1 keeps its own view under Automation', async ({ page }) => {
   await world(page);
   await page.goto('/#made?other=1');
-  await expect(page.locator('main h1')).toHaveText('Delete another item');
-  await expect(page.locator('nav[data-job-rail] [aria-current="page"]')).toHaveText('Made in Bloxsmith');
-  await page.getByRole('link', { name: 'Back to Made in Bloxsmith' }).click();
-  await expect(page.locator('main h1')).toHaveText('Made in Bloxsmith');
+  await expect(page.locator('main h1')).toHaveText('Delete any item');
+  await expect(page.locator('.frame-parts [aria-current="page"]')).toHaveText('Automation');
+  await expect(page.locator('.frame-sub [aria-current="page"]')).toHaveCount(0);
+  await page.locator('.frame-sub').getByRole('link', { name: 'Made in Bloxsmith' }).click();
+  await expect(page.locator('main h1')).toHaveText('Automation');
+  await expect(page.locator('.frame-sub [aria-current="page"]')).toHaveText('Made in Bloxsmith');
 });
 
-test('a search result stays off the menu and keeps its address', async ({ page }) => {
+test('a search result is under no part and keeps its address', async ({ page }) => {
   await world(page);
   for (const hash of ['#dossier?q=printer-02', '#dossier?q=10.0.42.0%2F24', '#dossier?q=corp.example&kind=zone&id=dns%2Fauth_zone%2F1&view=v1']) {
     await page.goto(`/${hash}`);
     await expect(page).toHaveTitle('Search result — Bloxsmith');
     expect(await page.evaluate(() => location.hash)).toBe(hash);
-    await expect(page.locator('nav[data-job-rail] [aria-current="page"]')).toHaveCount(0);
+    await expect(page.locator('.frame-parts a')).toHaveCount(4);
+    await expect(page.locator('.frame-top [aria-current], .frame-sub [aria-current]')).toHaveCount(0);
   }
 });
 
@@ -153,8 +158,6 @@ test('Create a network and Build a site have different titles, Help and forms', 
   for (const [job, name, text] of [['network', 'Create a network', 'Make one new network from free space.'], ['branch', 'Build a site', 'Set up an office from a saved site template.']]) {
     await page.goto(`/#automate?job=${job}&step=2`);
     await expect(page.locator('main h1')).toHaveText(name);
-    await expect(page.locator('main [data-about-page]')).toHaveAttribute('data-about-page', name);
-    await expect(page.locator('main [data-about-page]')).toContainText(text);
     await expect(page.locator(`[data-automate-job="${job}"]`)).toBeVisible();
     await page.getByRole('button', { name: 'Help for this page' }).click();
     const help = page.getByRole('dialog', { name: `Help: ${name}`, exact: true });
@@ -194,7 +197,7 @@ test('search finds a page by its everyday and its old words, and "provision" off
     await expect(hit).toHaveCount(1);
     await hit.click();
     await expect(page).toHaveURL(to);
-    await expect(page.locator('main h1').first()).toHaveText(name);
+    await expect(page).toHaveTitle(`${name} — Bloxsmith`);
     await page.evaluate(() => { location.hash = '#overview'; });
   });
   await test.step('"provision" offers the long form, Create a network and Build a site', async () => {
@@ -251,22 +254,14 @@ test('a job opened by its address has focus on its title, with no box round it u
 
 test('opening Describe a job with the keyboard puts a visible focus ring on the page title', async ({ page }) => {
   await world(page);
-  await page.goto('/#automate');
-  await page.getByRole('link', { name: 'Describe a job', exact: true }).focus();
-  await page.keyboard.press('Enter');
+  await page.goto('/#automate?job=records');
+  await page.locator('[data-automate-job="records"]:visible').waitFor();
+  await page.keyboard.press('Tab');
+  await page.evaluate(() => { location.hash = '#automate?job=describe'; });
   const title = page.locator('main h1');
   await expect(title).toHaveText('Describe a job');
   await expect(title).toBeFocused();
   expect(await title.evaluate((el) => { const css = getComputedStyle(el); return css.outlineStyle !== 'none' && parseFloat(css.outlineWidth) >= 1; })).toBe(true);
-});
-
-test('a first visit opens the group you are in, and the others open with a press', async ({ page }) => {
-  await world(page);
-  await page.goto('/#overview');
-  for (const name of ['Overview', 'Investigate', 'Make a change', 'History', 'Demos', 'Reports']) {
-    await expect(page.getByRole('button', { name: `${name} pages` })).toHaveAttribute('aria-expanded', String(name === 'Overview'));
-    await openMenuGroup(page, name);
-  }
 });
 
 test('Add to a page names the pages as the menu does', async ({ page }) => {
@@ -276,54 +271,23 @@ test('Add to a page names the pages as the menu does', async ({ page }) => {
   await expect(page.locator('#chart-save-tab option')).toHaveText(['Overview', 'DNS', 'Security', 'Networks', 'Servers']);
 });
 
-test('a group switched off and back on keeps its saved choice', async ({ page }) => {
-  await world(page);
-  let demo = false;
-  await page.route('**/api/vault/status*', (r) => r.fulfill({ json: { exists: true, ready: true, unlocked: true, vaultMode: true, active: 'a', tenants: [{ id: 'a', label: 'Example' }], groups: { dashboard: true, automation: true, reports: true, demos: demo } } }));
-  await page.addInitScript(() => { if (!localStorage.getItem('bloxsmith.nav.open')) localStorage.setItem('bloxsmith.nav.open', '["demo"]'); });
-  await page.goto('/#overview');
-  await expect(page.getByRole('button', { name: 'Investigate pages' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Demos pages' })).toHaveCount(0);
-  demo = true;
-  await page.reload();
-  await expect(page.getByRole('button', { name: 'Demos pages' })).toHaveAttribute('aria-expanded', 'true');
-});
-
-test('the menu warns where a change can happen', async ({ page }) => {
-  await world(page);
-  await page.goto('/#made');
-  await expect(page.locator('#nav-history')).toContainText('Undo changes your Infoblox');
-  await page.goto('/#automate');
-  await expect(page.locator('#nav-make-a-change')).toContainText('Changes your Infoblox');
-});
-
 // Pictures for the reviewer: LOOK_04A_PICTURES=<folder>.
 const PICTURES = process.env.LOOK_04A_PICTURES;
-for (const theme of ['light', 'dark']) for (const [width, height] of [[1440, 900], [1000, 900]]) {
+for (const theme of ['light', 'dark']) for (const [width, height] of [[1440, 900], [1024, 900]]) {
   test(`names fit at ${width}px in ${theme}`, async ({ page }) => {
     await world(page);
     await page.setViewportSize({ width, height });
-    await page.addInitScript((mode) => {
-      localStorage.setItem('theme', mode);
-      localStorage.setItem('bloxsmith.nav.open', '["overview","investigate","make-a-change","history","demos","reports"]');
-    }, theme);
+    await page.addInitScript((mode) => localStorage.setItem('theme', mode), theme);
     const shot = async (name: string) => { if (PICTURES) await page.screenshot({ path: `${PICTURES}/${name}-${width}-${theme}.png` }); };
-    for (const [hash, name] of [['overview', 'Overview'], ['network', 'Networks'], ['automate?job=branch', 'Build a site'], ['made', 'Made in Bloxsmith'], ['demo-data', 'Demo network']]) {
+    for (const [hash, name] of [['overview', 'Overview'], ['network', 'Networks'], ['automate?job=branch', 'Build a site'], ['made', 'Automation'], ['value', 'Results'], ['demo-data', 'Demo network']]) {
       await page.goto(`/#${hash}`);
       await expect(page.locator('main h1').first()).toHaveText(name);
       await page.waitForTimeout(PICTURES ? 1200 : 0);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+      for (const line of await page.locator('.frame-parts a, .frame-sub a').all()) {
+        expect(await line.evaluate((el) => el.scrollWidth <= el.clientWidth && el.getClientRects().length === 1), await line.innerText()).toBe(true);
+      }
       await shot(hash.replace(/\W+/g, '-'));
-    }
-    if (width === 390) await page.locator('header button[data-menu]').click();
-    const menu = page.locator(width === 390 ? 'header [role="menu"]' : 'nav[data-job-rail]');
-    for (const line of await menu.locator('a').all()) {
-      expect(await line.evaluate((el) => el.scrollWidth <= el.clientWidth), await line.innerText()).toBe(true);
-    }
-    await shot('menu');
-    if (PICTURES) {
-      await menu.locator('a').last().scrollIntoViewIfNeeded();
-      await shot('menu-end');
     }
   });
 }

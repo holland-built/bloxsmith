@@ -1,6 +1,6 @@
-import { expect, test } from './fixtures';
+import { expect, openSettings, test } from './fixtures';
 
-// The full menu.
+// Every panel.
 test.use({ view: 'advanced' });
 
 const sideways = (page) =>
@@ -55,8 +55,8 @@ test('a pressed button dips to 0.96, and a disabled one does not', async ({ page
 
 test('scrolling inside the Settings panel stays in the panel', async ({ page }) => {
   await page.goto('/');
-  await page.getByRole('button', { name: /settings/i }).first().click();
-  const dialog = page.getByRole('dialog').first();
+  await openSettings(page);
+  const dialog = page.getByRole('dialog', { name: 'Settings', exact: true });
   await expect(dialog).toBeVisible();
   // The panel's contents load after its frame, so wait for them.
   await expect.poll(() => dialog.evaluate((root) =>
@@ -67,7 +67,7 @@ test('scrolling inside the Settings panel stays in the panel', async ({ page }) 
   )).toBe(true);
 });
 
-test('Host Inventory search and type filter stay inside the card at 320px', async ({ page }) => {
+test('Host Inventory search and type filter stay inside the card at 1024px', async ({ page }) => {
   await page.setViewportSize({ width: 1024, height: 900 });
   await page.goto('/#infra');
   const search = page.getByLabel('Search name or IP');
@@ -87,7 +87,7 @@ test('Host Inventory search and type filter stay inside the card at 320px', asyn
   }
 });
 
-test('tapping the connection chip shows its full name on a phone', async ({ page }) => {
+test('tapping the connection chip shows its full name inside the window', async ({ page }) => {
   await page.setViewportSize({ width: 1024, height: 900 });
   await page.goto('/');
   const chip = page.locator('header').getByRole('button', { name: /This connection|connected/ }).first();
@@ -98,7 +98,7 @@ test('tapping the connection chip shows its full name on a phone', async ({ page
   await expect(details).toContainText(/This connection|connected/);
   const box = await details.boundingBox();
   expect(box!.x).toBeGreaterThanOrEqual(0);
-  expect(box!.x + box!.width).toBeLessThanOrEqual(320);
+  expect(box!.x + box!.width).toBeLessThanOrEqual(1024);
   await page.keyboard.press('Escape');
   await expect(details).toBeHidden();
 });

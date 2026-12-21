@@ -1,6 +1,6 @@
 import { mkdirSync, readFileSync } from 'node:fs';
 import { pickOption } from './pick-option';
-import { test, expect } from './fixtures';
+import { test, expect, showEveryPanel } from './fixtures';
 import { FIXED_NOW, installBaselineWorld } from './page-fixtures';
 import { detailsTitle, eachLook, expectStep, FIRST, goToWizardStep, NETWORK, nextStep, pickBlock, pickIn, pickNetwork, pickTemplate, resultTitle, SITE, startJob, wizard } from './wizard-helpers';
 import type { Locator, Page } from '@playwright/test';
@@ -578,19 +578,15 @@ test('1, 2: Edit DNS record and its Delete send the account they were checked on
   await expect.poll(() => deletes.map((p) => [p.dry, p.account, p.confirm])).toEqual([[true, undefined, undefined], [false, OTHER.tenant, 'checked-code']]);
 });
 
-// Step 5: the Novice / Advanced switch changes the menu and nothing in a job.
-const view = (page: Page, name: 'Novice' | 'Advanced') => page.getByRole('banner').getByRole('group', { name: 'View', exact: true }).getByRole('button', { name, exact: true });
-test('3, 9: the Novice / Advanced switch keeps the form, step, review, focus and scroll, and asks nothing again', async ({ page }) => {
-  await page.setViewportSize({ width: 1000, height: 560 });
+// "Show every panel" changes the pages and nothing in a job.
+test('3, 9: Show every panel keeps the form, step, review and scroll, and asks nothing again', async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 560 });
   await world(page);
   const posts = await record(page, 'branch');
   const box = await details(page, 'branch');
   const name = box.getByRole('textbox', { name: 'Site name' });
-  // Pressed by script, so the keyboard stays in the box, as it does for a mouse.
-  const both = async () => { for (const to of ['Novice', 'Advanced'] as const) { await view(page, to).evaluate((el: HTMLElement) => el.click()); await expect(view(page, to)).toHaveAttribute('aria-pressed', 'true'); } };
-  await name.focus();
+  const both = async () => { for (const on of [false, true]) await showEveryPanel(page, on); };
   await both();
-  await expect(name).toBeFocused();
   await expect(name).toHaveValue('lakeside');
   await expectStep(box, 3, 'Name your site');
   await check(box);
@@ -646,7 +642,7 @@ test('3: a permission that cannot be read is never called allowed, and asks to c
 });
 
 test('1: the second tap of a double-tap on Next does nothing', async ({ browser, baseURL }) => {
-  const context = await browser.newContext({ baseURL, viewport: { width: 393, height: 659 }, hasTouch: true, isMobile: true });
+  const context = await browser.newContext({ baseURL, viewport: { width: 1024, height: 659 }, hasTouch: true, isMobile: true });
   const page = await context.newPage();
   try {
     await world(page);
@@ -707,8 +703,8 @@ for (const [id, line, on, reply, sent] of [
 });
 
 for (const [what, id, target] of [['look only', 'ip', { writable: false }], ['with a change reference', 'network', { writable: true, require_ref: true }]] as const)
-  test(`13: on a phone with the browser's bars showing, every change is above Apply, ${what}`, async ({ browser, baseURL }) => {
-    const context = await browser.newContext({ baseURL, viewport: { width: 393, height: 659 }, hasTouch: true, isMobile: true });
+  test(`13: on a tablet with the browser's bars showing, every change is above Apply, ${what}`, async ({ browser, baseURL }) => {
+    const context = await browser.newContext({ baseURL, viewport: { width: 1024, height: 659 }, hasTouch: true, isMobile: true });
     const page = await context.newPage();
     try {
       await world(page, target);
@@ -740,13 +736,14 @@ for (const [what, id, target] of [['look only', 'ip', { writable: false }], ['wi
     } finally { await context.close(); }
   });
 
-const SIZES = [[1440, 900], [1280, 720], [1000, 900]] as const;
+const SIZES = [[1440, 900], [1280, 720], [1024, 900]] as const;
 // Pictures for the reviewer: LOOK_08A_PICTURES=<folder>, LOOK_08A_MOCKUP=<direction-1.html>.
 const PICTURES = process.env.LOOK_08A_PICTURES;
 const MOCKUP = process.env.LOOK_08A_MOCKUP;
 if (PICTURES) mkdirSync(PICTURES, { recursive: true });
-for (const [on, sizes] of [['on a computer', SIZES.slice(0, 3)], ['on a phone', SIZES.slice(3)]] as const) for (const [id, writable] of [['ip', false], ['branch', true]] as const) {
-  test(`13: ${id} keeps Back and the next button in one place ${on}, in light and dark`, async ({ page, context }) => {
+const sizes = SIZES;
+for (const [id, writable] of [['ip', false], ['branch', true]] as const) {
+  test(`13: ${id} keeps Back and the next button in one place, in light and dark`, async ({ page, context }) => {
     test.setTimeout(120_000);
     await world(page, { writable });
     await page.setViewportSize({ width: sizes[0][0], height: sizes[0][1] });
@@ -755,31 +752,25 @@ for (const [on, sizes] of [['on a computer', SIZES.slice(0, 3)], ['on a phone', 
     const look = (step: number, last: string) => eachLook(page, sizes, async (width, height, theme) => {
       const box = wizard(page);
       expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
-      // All three in one look: a phone's box still grows while the review draws.
+      // All three in one look, while the review draws.
       const parts = [box.locator('.wizard-split'), button(footer(box), step === 5 ? 'Start another' : 'Back'),
         footer(box).getByRole(step === 5 ? 'link' : 'button', { name: last, exact: true })];
       const [frame, back, next] = await page.evaluate((els) => els.map((el) => { const { x, y, width, height } = el!.getBoundingClientRect(); return { x, y, width, height }; }),
         await Promise.all(parts.map((part) => part.elementHandle())));
-      // Measured inside the box, because the page itself may be scrolled. A
-      // phone's box grows with a long step, so there it is from the box's foot.
-      const from = width === 390 ? frame.y + frame.height : frame.y;
+      // Measured inside the box, because the page itself may be scrolled.
+      const from = frame.y;
       // In a short window the preview is shown whole, so its buttons stand under it.
-      const grows = step === 4 && width > 390 && height <= 800;
+      const grows = step === 4 && height <= 800;
       if (!grows) (spots[width] ??= []).push({ back: [back.x - frame.x, back.y - from].map(Math.round), next: [next.x + next.width - frame.x, next.y - from].map(Math.round) });
       const steps = (await box.locator('.wizard-bar').boundingBox())!, question = (await box.locator('.wizard-question').boundingBox())!;
-      if (width > 1000) expect(steps.x + steps.width).toBeLessThanOrEqual(question.x);
-      else expect(steps.y + steps.height).toBeLessThanOrEqual(question.y);
+      expect(steps.x + steps.width).toBeLessThanOrEqual(question.x);
       expect(question.y + question.height).toBeLessThanOrEqual(back.y);
       // On a computer the footer is on screen without scrolling the page.
-      if (width > 390 && !grows) expect(frame.y + frame.height + await page.evaluate(() => scrollY)).toBeLessThanOrEqual(height);
+      if (!grows) expect(frame.y + frame.height + await page.evaluate(() => scrollY)).toBeLessThanOrEqual(height);
       for (const n of await box.locator('.wizard-num').all()) await expect(n).toBeVisible();
       if (PICTURES) {
         await page.evaluate(() => { (document.activeElement as HTMLElement)?.blur(); window.scrollTo(0, 0); });
-        for (const to of ['Advanced', 'Novice'] as const) {
-          await view(page, to).evaluate((el: HTMLElement) => el.click());
-          await expect(view(page, to)).toHaveAttribute('aria-pressed', 'true');
-          await page.screenshot({ path: `${PICTURES}/${id}-${step}-${width}-${theme}${to === 'Novice' ? '' : '-advanced'}-app.png`, fullPage: true });
-        }
+        await page.screenshot({ path: `${PICTURES}/${id}-${step}-${width}-${theme}-app.png`, fullPage: true });
       }
     });
     await page.goto(`/#automate?job=${id}`);

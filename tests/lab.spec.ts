@@ -69,7 +69,7 @@ test('Azure uses its own scope, preview and readback', async ({ page }) => {
   for (const theme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme: theme });
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
-    for (const [size, width] of [['desktop', 1440], ['phone', 390]] as const) {
+    for (const [size, width] of [['desktop', 1440], ['narrow', 1024]] as const) {
       await page.setViewportSize({ width, height: 900 });
       await expect(page.getByRole('radio', { name: 'Google Cloud', exact: true })).toBeVisible();
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
@@ -93,12 +93,12 @@ test('Azure uses its own scope, preview and readback', async ({ page }) => {
   await expect(page.getByRole('link', { name: 'Open Azure' })).toBeVisible();
 });
 
-for (const [size, viewport] of [['desktop', { width: 1440, height: 900 }], ['phone', { width: 1024, height: 900 }]] as const) {
+for (const [size, viewport] of [['desktop', { width: 1440, height: 900 }], ['narrow', { width: 1024, height: 900 }]] as const) {
   test(`the four steps, ${size}`, async ({ page }) => {
     const sent: { url: string; body: any }[] = [];
     await page.setViewportSize(viewport);
     await world(page, sent);
-    const shot = async (n: string) => { if (SHOTS) await page.screenshot({ path: `${SHOTS}/${size}-${n}.png`, fullPage: size === 'phone' }); };
+    const shot = async (n: string) => { if (SHOTS) await page.screenshot({ path: `${SHOTS}/${size}-${n}.png`, fullPage: size === 'narrow' }); };
     await page.goto('/#lab');
 
     await expect(page.getByRole('heading', { name: 'Who is it for, and where does it go?' })).toBeVisible();

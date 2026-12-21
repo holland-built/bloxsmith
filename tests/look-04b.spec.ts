@@ -1,21 +1,18 @@
-import type { Locator, Page, Route } from '@playwright/test';
-import { test, expect, openSettings } from './fixtures';
+import type { Page, Route } from '@playwright/test';
+import { test, expect } from './fixtures';
 import { installBaselineWorld } from './page-fixtures';
 import { pickOption } from './pick-option';
-import { inBothThemes } from './theme-helpers';
 import { expectStep, nextStep, startJob, wizard } from './wizard-helpers';
 
-// Step 4b of the new look: the index pages Investigate, Demos and Reports, and
-// Ask AI beside Search. The number on each test is its check in checks-4b.md.
+// The table of demos, the questions that wait in Ask AI, and what a search or a
+// job does while the account changes.
 
 const json = (route: Route, body: unknown) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
-const nav = (page: Page) => page.locator('nav[data-job-rail]');
-const index = (page: Page) => page.locator('main [data-page-index]');
-const headerAsk = (page: Page) => page.getByRole('banner').getByRole('link', { name: 'Ask AI', exact: true });
+const demos = (page: Page) => page.locator('main [data-page-index="demos"]');
+const palette = (page: Page) => page.getByRole('dialog', { name: 'Command palette' });
 const chat = (page: Page) => page.getByRole('textbox', { name: 'Ask a question or describe a job' });
 const send = (page: Page) => page.getByRole('button', { name: 'Ask', exact: true });
 const frames = (page: Page) => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
-const sideways = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 
 type World = { groups?: Record<string, boolean>; report?: boolean; tenant?: string; known?: boolean; writable?: boolean };
 // The switches and the account, both changeable while a page is open.
@@ -31,222 +28,61 @@ async function world(page: Page, w: World = {}) {
   return { session, now };
 }
 
-const INDEX = {
-  investigate: ['Investigate', [
-    ['Network and names', [['Networks', '#network', 'Which networks are almost full?'], ['DNS', '#dns', 'Why is a name failing?'], ['Devices', '#assets', 'Who had this address?']]],
-    ['Health and security', [['Servers', '#infra', 'Which servers are offline?'], ['Security', '#security', 'Which requests were blocked?'], ['Incidents', '#incidents', 'What needs a decision?'], ['Risky names', '#protected-names', 'Which names could cause problems?']]],
-  ]],
-  demos: ['Demos', [
-    ['Samples only', [['Present a demo', 'present.html', 'Lead a 10-minute customer demo.'], ['Practice with a risky name', '#protected-demo', 'Practise fixing a name conflict with samples only.'], ['Check readiness', 'present.html#readiness', 'Check the sample data before a call.']]],
-    ['Prepare a demo account', [['Personal examples', '#demos?show=examples', 'Prepare your own practice examples.'], ['Demo network', '#demo-data', 'Prepare example sites across several regions.'], ['DNS server', '#demo', 'Set up and test a DNS server in a separate demo account.'], ['Build a demo', '#automate?job=demo', 'Prepare one scenario for a later presentation.'], ['Lab', '#lab', 'Build a matching practice network on site and in the cloud.'], ['Runs and teardown', '#demos?show=runs', 'Review a past demo and check what can be removed.']]],
-  ]],
-  reports: ['Reports', [
-    ['Check your setup', [['Setup check', '#best-practices', 'Find setup problems and see how to fix them.'], ['Grid health', '#health-report', 'Document the health of a group of servers.']]],
-    ['Results and comparisons', [['Results', '#value', 'Show the results for the last 30 days.'], ['Compare a site', '#drift', 'Find differences between a site and its original plan.'], ['Coverage gaps', '#visibility', 'Find missing records and devices that need attention.'], ['Charts', '#chart', 'Turn a question into a chart and save it to a page.']]],
-  ]],
-} as const;
-const IDS = Object.keys(INDEX) as (keyof typeof INDEX)[];
-// Something only the real page draws below its heading.
-const BODY: Record<string, string> = {
-  '#network': '[data-panel-id="network-exhaustion"]', '#dns': '[data-panel-id]', '#assets': '[data-panel-id]', '#infra': '[data-panel-id]', '#security': '[data-panel-id]',
-  '#incidents': '[data-panel-id]', '#protected-names': '[aria-label="Risky names on this account"]', '#protected-demo': '.pn-note', '#demo-data': 'button', '#demo': 'button',
-  '#demos?show=examples': '[data-demo-data]', '#demos?show=runs': '[data-demo-view="runs"] section',
-  '#automate?job=demo': '[data-automate-job="demo"]', '#lab': 'button', '#best-practices': '[data-panel-id]', '#health-report': '[data-health-report]', '#value': 'section, [data-panel-id]',
-  'present.html': '.pv-ready', 'present.html#readiness': '.pv-fold',
-  '#drift': 'button', '#visibility': 'section, [data-panel-id]', '#chart': 'button',
-};
-
-for (const id of IDS) {
-  const [title, columns] = INDEX[id];
-  test(`9 and 12: ${title} lists its pages in two groups, every link opens the real page and comes back, and Help opens its own section`, async ({ page }) => {
-    await world(page);
-    await page.setViewportSize({ width: 1440, height: 900 });
-    await page.goto(`/#${id}`);
-    await expect(page.locator('main h1')).toHaveText(title);
-    await expect(index(page).getByRole('heading', { level: 2 })).toHaveText(columns.map(([h]) => h));
-    for (const [heading, links] of columns) {
-      const group = index(page).getByRole('region', { name: heading, exact: true });
-      await expect(group.locator('a strong')).toHaveText(links.map(([name]) => name));
-      expect(await group.locator('a').evaluateAll((els) => els.map((a) => a.getAttribute('href')))).toEqual(links.map(([, href]) => href));
-      for (const [i, [, , line]] of links.entries()) await expect(group.locator('a').nth(i)).toContainText(line);
-    }
-    for (const [, links] of columns) for (const [name, href] of links) {
-      await index(page).locator(`a[href="${href}"]`).click();
-      // Readiness is the customer demo's own first screen, so it has that name.
-      await expect(page.locator('main h1:visible').first()).toHaveText(name === 'Check readiness' ? 'Present a demo' : name);
-      await expect(page.locator('main').locator(BODY[href]).filter({ visible: true }).first()).toBeVisible();
-      await expect(page.locator('main [data-group-off]')).toHaveCount(0);
-      await page.goBack();
-      await expect(page.locator('main h1')).toHaveText(title);
-    }
-
-    await test.step('12: Help opens its own section and gives focus back', async () => {
-      const help = page.getByRole('button', { name: 'Help for this page' });
-      await help.click();
-      const panel = page.getByRole('dialog');
-      await expect(panel.getByRole('heading', { level: 2, name: `Help: ${title}`, exact: true })).toBeVisible();
-      for (const text of ['What it is for:', 'When to use it:', 'What it can change:', 'How do I']) await expect(panel).toContainText(text);
-      if (id === 'demos') await expect(panel).toContainText('every page under Prepare a demo account makes real changes');
-      if (id === 'investigate') await expect(panel).toContainText('can change your Infoblox');
-      await page.keyboard.press('Escape');
-      await expect(panel).toHaveCount(0);
-      await expect(help).toBeFocused();
-    });
-  });
-
-  test(`11: opening ${title} from its name in the menu lands, announces, marks and still folds`, async ({ page }) => {
-    await world(page);
-    await page.setViewportSize({ width: 1440, height: 900 });
-    // Every group folded, as someone left them.
-    await page.addInitScript(() => { if (!localStorage.getItem('bloxsmith.nav.open')) localStorage.setItem('bloxsmith.nav.open', '[]'); });
-    await page.goto('/#overview');
-    const name = nav(page).getByRole('link', { name: title, exact: true });
-    const fold = nav(page).getByRole('button', { name: `${title} pages` });
-    await expect(fold).toHaveAttribute('aria-expanded', 'false');
-    // Tab goes name, then its fold button.
-    await name.focus();
-    await page.keyboard.press('Tab');
-    await expect(fold).toBeFocused();
-    await page.keyboard.press('Shift+Tab');
-    await page.keyboard.press('Enter');
-    await expect(page).toHaveURL(new RegExp(`#${id}$`));
-    await expect(page.locator('main')).toBeFocused();
-    await expect(page.locator('main')).toHaveAccessibleName(`${title} page`);
-    await expect(page).toHaveTitle(`${title} — Bloxsmith`);
-    await expect(page.locator('[data-tab-live]')).toHaveText(`${title} page`);
-    await expect(nav(page).locator('[aria-current="page"]')).toHaveText([title]);
-    await expect(fold).toHaveAttribute('aria-expanded', 'true');
-    await fold.click();
-    await expect(fold).toHaveAttribute('aria-expanded', 'false');
-    await expect(page).toHaveURL(new RegExp(`#${id}$`));
-    // Saved folded, but the group of the page you are on opens again.
-    await page.reload();
-    await expect(fold).toHaveAttribute('aria-expanded', 'true');
-  });
-}
-
-test('11: the phone menu opens an index from its group name, in keyboard order', async ({ page }) => {
-  await world(page);
-  await page.setViewportSize({ width: 1024, height: 900 });
-  await page.goto('/#daily');
-  await page.locator('header button[data-menu]').click();
-  const menu = page.locator('header [role="menu"]');
-  const focused = () => page.evaluate(() => document.activeElement?.getAttribute('href'));
-  for (const href of ['#daily', '#ai', '#investigate', '#network']) { await page.keyboard.press('ArrowDown'); expect(await focused()).toBe(href); }
-  await page.keyboard.press('ArrowUp');
-  await page.keyboard.press('Enter');
-  await expect(page.locator('main h1')).toHaveText('Investigate');
-  await expect(menu).toHaveCount(0);
-  await expect(page.locator('main')).toBeFocused();
-  await page.locator('header button[data-menu]').click();
-  await expect(menu.locator('[aria-current="page"]')).toHaveAttribute('href', '#investigate');
-  await page.keyboard.press('Escape');
-  await expect(page.locator('header button[data-menu]')).toBeFocused();
-});
-
-test('6: the indexes ask the server for nothing, and polling is the same as on the 4a shell', async ({ page }) => {
-  const { session } = await world(page);
-  await page.clock.install();
-  const calls: string[] = [];
-  page.on('request', (r) => { const u = new URL(r.url()); if (u.pathname.startsWith('/api/')) calls.push(`${r.method()} ${u.pathname}`); });
-  const minutes = async (n: number) => { for (let t = 0; t < n * 60; t += 15) { await page.clock.runFor(15_000); await page.waitForTimeout(30); } };
-  // Only the shell's own reads: the account, the switches, the status dot, the logo and the update check.
-  const SHELL = ['GET /api/brand', 'GET /api/data', 'GET /api/update/check', 'GET /api/vault/status', 'GET /api/vault/write-target'];
-  // Search result with nothing searched for is the shell and nothing else, on 4a and here.
-  await page.goto('/#dossier');
-  await expect(page.locator('main h1')).toBeVisible();
-  await page.waitForTimeout(500);
-  const start = [...calls].sort();
-  calls.length = 0;
-  await minutes(2);
-  const steady = [...calls].sort();
-  for (const id of IDS) {
-    await page.goto('about:blank');
-    calls.length = 0;
-    await page.goto(`/#${id}`);
-    await expect(page.locator('main h1')).toHaveText(INDEX[id][0]);
-    await page.waitForTimeout(500);
-    expect([...new Set(calls)].filter((c) => !SHELL.includes(c)), id).toEqual([]);
-    expect([...calls].sort(), `${id} at start`).toEqual(start);
-    calls.length = 0;
-    await minutes(2);
-    expect([...calls].sort(), `${id} over two minutes`).toEqual(steady);
-  }
-  // Moving between them, and back to one already seen, reads nothing at all.
-  calls.length = 0;
-  for (const id of [...IDS, ...IDS]) {
-    await page.evaluate((h) => { location.hash = h; }, id);
-    await expect(page.locator('main h1')).toHaveText(INDEX[id][0]);
-  }
-  await page.waitForTimeout(300);
-  expect(calls).toEqual([]);
-  expect(session.unmatched()).toEqual([]);
-});
-
-async function flip(page: Page, name: string) {
-  await openSettings(page);
-  const sheet = page.getByRole('dialog', { name: 'Settings' });
-  await sheet.getByRole('button', { name: 'Pages', exact: true }).click();
-  await sheet.getByRole('switch', { name, exact: true }).click();
-  await expect(sheet.getByRole('switch', { name, exact: true })).not.toBeChecked();
-  await sheet.getByRole('button', { name: 'Close', exact: true }).click();
-}
-
-test('4: turning a switch off empties the open index, the menu, Search and Ask AI at once', async ({ page }) => {
+// Each link of the table: its name, its address, the page's own heading, and
+// something only the real page draws below it.
+const LINKS: [string, string, string, string][] = [
+  ['Present Customer demo', 'present.html', 'Present a demo', '.pv-stops'],
+  // Readiness is the customer demo's own first screen, so it has that name.
+  ['Check readiness', 'present.html#readiness', 'Present a demo', '.pv-fold'],
+  ['Start Risky names', '#protected-demo', 'Practice with a risky name', '.pn-note'],
+  ['Build Demo network', '#demo-data', 'Demo network', 'button'],
+  ['Build DNS server', '#demo', 'DNS server', 'button'],
+  ['Build Lab', '#lab', 'Lab', 'button'],
+  ['Open Personal examples', '#demos?show=examples', 'Personal examples', '[data-demo-data]'],
+  ['Demos built and removed', '#demos?show=runs', 'Demos built and removed', '[data-demo-view="runs"] section'],
+  ['For one customer', '#demo-ready', 'Build a demo', '[data-automate-job="demo"]'],
+];
+test('9 and 12: every link of the Demos table opens the real page and comes back, and Help opens its own section', async ({ page }) => {
   await world(page);
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto('/#investigate');
-  await expect(headerAsk(page)).toBeVisible();
-  await flip(page, 'Product');
-  await expect(index(page).locator('a strong')).toHaveText(['Risky names']);
-  await expect(index(page).getByRole('heading', { level: 2 })).toHaveText(['Health and security']);
-  await expect(headerAsk(page)).toHaveCount(0);
-  await expect(page.locator('a[href="#ai"], a[href="#network"]')).toHaveCount(0);
-  await flip(page, 'Health check');
-  await expect(page.locator('main [data-group-off]')).toHaveText('This page is switched off. Turn on Product or Health check in Settings.');
-  await expect(nav(page).getByRole('link', { name: 'Investigate', exact: true })).toHaveCount(0);
-  await page.keyboard.press('ControlOrMeta+k');
-  const palette = page.getByRole('dialog', { name: 'Command palette' });
-  await palette.locator('input').fill('investigate');
-  await expect(palette.getByRole('option')).toHaveCount(0); // the page and Ask AI are both off
-  await expect(palette).toContainText('No match');
-  await palette.locator('input').fill('demos');
-  await expect(palette.getByRole('option').first()).toHaveText('Demos');
-});
-
-test('4: with Demo off the Demos page says so and lists nothing', async ({ page }) => {
-  await world(page);
   await page.goto('/#demos');
-  await flip(page, 'Demo');
-  await expect(page.locator('main [data-group-off]')).toContainText('Turn on Demo in Settings');
-  await expect(page.locator('main a')).toHaveCount(0);
-  await expect(nav(page).getByRole('link', { name: 'Demos', exact: true })).toHaveCount(0);
-  await page.goto('/#reports');
-  await expect(index(page).locator('a')).toHaveCount(6);
+  await expect(page.locator('main h1')).toHaveText('Demos');
+  for (const [name, href, title, body] of LINKS) await test.step(name, async () => {
+    const link = page.locator('main').getByRole('link', { name, exact: true });
+    await expect(link).toHaveAttribute('href', href);
+    await link.click();
+    await expect(page.locator('main h1:visible').first()).toHaveText(title);
+    await expect(page.locator('main').locator(body).filter({ visible: true }).first()).toBeVisible();
+    await expect(page.locator('main [data-group-off]')).toHaveCount(0);
+    await page.goBack();
+    await expect(page.locator('main h1')).toHaveText('Demos');
+  });
+  await test.step('12: Help opens its own section and gives focus back', async () => {
+    const help = page.getByRole('button', { name: 'Help for this page' });
+    await help.click();
+    const panel = page.getByRole('dialog');
+    await expect(panel.getByRole('heading', { level: 2, name: 'Help: Demos', exact: true })).toBeVisible();
+    for (const text of ['What it is for:', 'When to use it:', 'What it can change:', 'How do I']) await expect(panel).toContainText(text);
+    await expect(panel).toContainText(/real (changes|items)/);
+    await page.keyboard.press('Escape');
+    await expect(panel).toHaveCount(0);
+    await expect(help).toBeFocused();
+  });
 });
 
-test('4: with only Demo on, a plain address lands on a page that is on and Demos still works', async ({ page }) => {
-  await world(page, { groups: { dashboard: false, automation: false, reports: false } });
-  await page.goto('/');
-  await expect(page).toHaveURL(/#automate/);
-  await nav(page).getByRole('link', { name: 'Demos', exact: true }).click();
-  await index(page).locator('a[href="#automate?job=demo"]').click();
-  await expect(page.locator('[data-automate-job="demo"]')).toBeVisible();
-  await expect(headerAsk(page)).toHaveCount(0);
-});
-
-test('5: Grid health report leaves the open Reports page when the account does not allow it', async ({ page }) => {
+test('5: Grid health leaves the Reports pages when the account does not allow it', async ({ page }) => {
   const { now } = await world(page);
   const reads: string[] = [];
   page.on('request', (r) => { if (/\/api\/(health-report|topology)/.test(r.url())) reads.push(r.url()); });
-  await page.goto('/#reports');
-  const link = index(page).locator('a[href="#health-report"]');
+  await page.goto('/#value');
+  const pages = page.locator('.frame-sub');
+  const link = pages.getByRole('link', { name: 'Grid health', exact: true });
   await expect(link).toBeVisible(); // a look-only account still has it
   for (const next of [{ report: false, known: true }, { report: true, known: true }, { report: true, known: false }]) {
     Object.assign(now, next, { tenant: now.tenant === 'second' ? 'baseline-tenant' : 'second' });
     await page.evaluate(() => window.dispatchEvent(new Event('bx:write-target')));
     await expect(link).toHaveCount(next.report && next.known ? 1 : 0);
-    await expect(index(page).locator('a[href="#best-practices"]')).toBeVisible();
+    await expect(pages.getByRole('link', { name: 'Setup check', exact: true })).toBeVisible();
   }
   Object.assign(now, { known: true, report: false });
   await page.goto('about:blank');
@@ -262,53 +98,14 @@ async function asks(page: Page) {
   return sent;
 }
 
-for (const width of [1440, 1000]) test(`3: ${width}px: Ask AI sits beside Search and opens the chat without sending what Search holds`, async ({ page }) => {
-  await world(page);
-  const sent = await asks(page);
-  await page.setViewportSize({ width, height: 844 });
-  await page.goto('/#overview');
-  const search = page.locator('[data-onebox]');
-  await search.fill(Q);
-  const [s, a] = [(await search.boundingBox())!, (await headerAsk(page).boundingBox())!];
-  expect(a.x - (s.x + s.width), 'just right of Search').toBeGreaterThanOrEqual(0);
-  expect(a.x - (s.x + s.width)).toBeLessThanOrEqual(24);
-  expect(Math.abs(a.y + a.height / 2 - (s.y + s.height / 2)), 'on the same row').toBeLessThanOrEqual(4);
-  await search.focus();
-  await page.keyboard.press('Tab');
-  await expect(headerAsk(page)).toBeFocused();
-  await page.keyboard.press('Enter');
-  await expect(page).toHaveURL(/#ai$/);
-  await expect(headerAsk(page)).toHaveAttribute('aria-current', 'page');
-  await expect(chat(page)).toHaveValue('');
-  await expect(search).toHaveValue(Q);
-  await page.waitForTimeout(400);
-  expect(sent).toEqual([]);
-});
-
-// The phone header has no room for it, so it is at the foot of the menu.
-test('3: 390px: Ask AI is at the foot of the menu and opens the chat without sending', async ({ page }) => {
-  await world(page);
-  const sent = await asks(page);
-  await page.setViewportSize({ width: 1024, height: 900 });
-  await page.goto('/#overview');
-  await page.locator('header button[data-menu]').click();
-  await headerAsk(page).focus();
-  await page.keyboard.press('Enter');
-  await expect(page).toHaveURL(/#ai$/);
-  await expect(page.locator('header [role="menu"]')).toHaveCount(0);
-  await expect(page.locator('main')).toBeFocused();
-  await expect(chat(page)).toHaveValue('');
-  await page.locator('header button[data-menu]').click();
-  await expect(headerAsk(page)).toHaveAttribute('aria-current', 'page');
-  await page.waitForTimeout(400);
-  expect(sent).toEqual([]);
-});
-
 const ROUTES: [string, (page: Page) => Promise<void>][] = [
-  ['Search', async (page) => { await page.goto('/#overview'); await page.locator('[data-onebox]').fill(Q); await page.locator('[data-onebox]').press('Enter'); }],
+  ['the Search button', async (page) => {
+    await page.goto('/#overview'); await page.getByRole('banner').getByRole('button', { name: 'Search', exact: true }).click();
+    await palette(page).getByRole('combobox').fill(Q); await page.keyboard.press('Enter');
+  }],
   ['quick search', async (page) => {
-    await page.goto('/#overview'); await nav(page).waitFor(); await page.keyboard.press('ControlOrMeta+k');
-    await page.getByRole('dialog').locator('input').fill(Q); await page.keyboard.press('Enter');
+    await page.goto('/#overview'); await page.locator('.frame-parts').waitFor(); await page.keyboard.press('ControlOrMeta+k');
+    await palette(page).getByRole('combobox').fill(Q); await page.keyboard.press('Enter');
   }],
   ['a cold link', async (page) => { await page.goto(`/#ai?q=${encodeURIComponent(Q)}`); }],
 ];
@@ -352,23 +149,26 @@ test('3: a drafted question is not sent after the account changes', async ({ pag
   expect(sent).toEqual([]);
 });
 
-test('7: Demos keeps samples apart from real work and starts nothing itself', async ({ page }) => {
+test('7: Demos keeps samples apart from real work and changes nothing itself', async ({ page }) => {
   await world(page);
   const calls: string[] = [];
   page.on('request', (r) => { const u = new URL(r.url()); if (/\/api\/(demo|desk|lab|provision|protected-names)/.test(u.pathname)) calls.push(`${r.method()} ${u.pathname}${u.search}`); });
   await page.goto('/#demos');
-  const real = index(page).getByRole('region', { name: 'Prepare a demo account' });
-  await expect(real).toContainText('Real changes. These jobs create and delete real items in the connected account.');
-  await expect(index(page).getByRole('region', { name: 'Samples only' })).not.toContainText('Real changes');
+  const [samples, real] = [demos(page).locator('tbody').nth(0), demos(page).locator('tbody').nth(1)];
+  await expect(samples.locator('.calm-group')).toHaveText('Sample dataChanges nothing');
+  await expect(real.locator('.calm-group')).toContainText('Real account');
+  await expect(real.locator('.calm-group')).toContainText('Adds items to');
+  await expect(real.locator('.calm-group')).toContainText('Use a separate demo account');
   // The customer demo is made-up data, so it never sits with the real work.
-  await expect(index(page).locator('a[href^="present.html"]')).toHaveCount(2);
+  await expect(samples.locator('a[href^="present.html"]')).toHaveCount(2);
   await expect(real.locator('a[href^="present.html"]')).toHaveCount(0);
   await page.waitForTimeout(500);
-  expect(calls).toEqual([]);
+  expect(calls.filter((c) => !c.startsWith('GET ')), 'the table only reads how far each demo is').toEqual([]);
   await page.route('**/api/protected-names**', (r) => json(r, { ok: true, groups: [], policies: [], errors: [], tiles: {} }));
-  await index(page).locator('a[href="#protected-demo"]').click();
+  calls.length = 0;
+  await samples.locator('a[href="#protected-demo"]').click();
   await expect(page.locator('main h1').first()).toHaveText('Practice with a risky name');
-  await expect.poll(() => calls.length).toBeGreaterThan(0);
+  await expect.poll(() => calls.filter((c) => c.includes('protected-names')).length).toBeGreaterThan(0);
   expect(calls.filter((c) => !/^GET \/api\/protected-names\?demo=1$/.test(c))).toEqual([]);
 });
 
@@ -383,7 +183,7 @@ test('8: the practice page still opens its samples when the address carries a qu
   expect(calls.every((u) => u.includes('demo=1'))).toBe(true);
 });
 
-for (const writable of [true, false]) test(`1, 2: Build a demo opened from Demos sends what the 4a entry sends (${writable ? 'changes allowed' : 'look only'})`, async ({ page }) => {
+for (const writable of [true, false]) test(`1, 2: Build a demo opened from Demos sends what its own address sends (${writable ? 'changes allowed' : 'look only'})`, async ({ page }) => {
   await world(page, { writable });
   await page.setViewportSize({ width: 1440, height: 900 });
   const sent: unknown[] = [];
@@ -412,7 +212,7 @@ for (const writable of [true, false]) test(`1, 2: Build a demo opened from Demos
   const before = await build();
   await page.goto('about:blank');
   await page.goto('/#demos');
-  await index(page).locator('a[href="#automate?job=demo"]').click();
+  await demos(page).getByRole('link', { name: 'For one customer', exact: true }).click();
   await expect(wizard(page)).toBeVisible();
   expect(sent, 'opening the link sends nothing').toEqual([]);
   await expectStep(wizard(page), 2, 'Where');
@@ -420,91 +220,6 @@ for (const writable of [true, false]) test(`1, 2: Build a demo opened from Demos
   expect(before.map((c) => (c as { body: { job: string; dry: boolean } }).body.dry)).toEqual(writable ? [true, false] : [true]);
   expect((before[0] as { body: { job: string } }).body.job).toBe('demo');
 });
-for (const [width, height] of [[1440, 900], [1000, 900]] as const) {
-  test(`13: the indexes fit and read at ${width}x${height} in light and dark`, async ({ page }) => {
-    await world(page);
-    // 720 by 450 is a 1440 by 900 window at 200% zoom.
-    await page.setViewportSize({ width, height });
-    for (const id of IDS) {
-      await page.goto(`/#${id}`);
-      await expect(page.locator('main h1')).toHaveText(INDEX[id][0]);
-      const first = index(page).locator('a').first();
-      await inBothThemes(page, async (theme) => {
-        expect(await sideways(page), id).toBeLessThanOrEqual(0);
-        const lefts = await index(page).locator('section').evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().left)));
-        expect(new Set(lefts).size, `${id} columns`).toBe(width >= 768 ? 2 : 1);
-        const bad = await index(page).evaluate((el) => {
-          const ctx = document.createElement('canvas').getContext('2d', { willReadFrequently: true })!;
-          const rgb = (c: string) => { ctx.clearRect(0, 0, 1, 1); ctx.fillStyle = c; ctx.fillRect(0, 0, 1, 1); return [...ctx.getImageData(0, 0, 1, 1).data]; };
-          const lum = (c: string) => rgb(c).slice(0, 3).map((x) => x / 255).map((x) => (x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4)).reduce((n, x, i) => n + x * [0.2126, 0.7152, 0.0722][i], 0);
-          return [...el.querySelectorAll('h2, a strong, .page-index-text span, .page-index-real, .page-index-real strong')].map((node) => {
-            let back: Element | null = node;
-            while (back && rgb(getComputedStyle(back).backgroundColor)[3] < 255) back = back.parentElement;
-            const [lo, hi] = [lum(getComputedStyle(node).color), lum(back ? getComputedStyle(back).backgroundColor : '#fff')].sort((a, b) => a - b);
-            return { text: node.textContent, ratio: (hi + 0.05) / (lo + 0.05), cut: node.scrollWidth - node.clientWidth > 1 };
-          }).filter((x) => x.ratio < 4.5 || x.cut);
-        });
-        expect(bad, `${id} in ${theme}`).toEqual([]);
-        await first.focus();
-        await page.keyboard.press('Tab');
-        await page.keyboard.press('Shift+Tab');
-        await expect(first).toBeFocused();
-        expect(await first.evaluate((el) => { const s = getComputedStyle(el); return s.outlineStyle !== 'none' && parseFloat(s.outlineWidth) >= 2; })).toBe(true);
-        await first.evaluate((el) => (el as HTMLElement).blur());
-      });
-    }
-    if (width < 768) await page.locator('header button[data-menu]').click();
-    // In a window under 480px high the drawer's foot scrolls with its list. Tried
-    // again, because the plain menu is swapped for the Astryx one once that loads.
-    const reached = (target: Locator) => expect(async () => {
-      if (height < 480) await target.scrollIntoViewIfNeeded({ timeout: 1000 });
-      await expect(target).toBeInViewport({ timeout: 1000 });
-    }).toPass({ timeout: 10_000 });
-    for (const name of ['Help for this page', 'Open Settings', 'Refresh now']) {
-      await reached(page.getByRole('button', { name, exact: true }));
-    }
-    await reached(headerAsk(page));
-    await expect(page.getByRole('banner')).toContainText(/Baseline Tenant\s*Look only/);
-  });
-}
-
-test.describe('touch', () => {
-  test.use({ hasTouch: true, isMobile: true, viewport: { width: 1024, height: 900 } });
-  test('13: Search and Ask AI can be tapped on a phone, and each is a full-size target', async ({ page }) => {
-    await world(page);
-    await page.goto('/#reports');
-    await page.locator('header button[data-menu]').tap();
-    for (const target of [page.getByRole('button', { name: 'Search', exact: true }), headerAsk(page)]) {
-      await expect(target).toBeVisible();
-      // Polled: the plain menu is swapped for the Astryx one once that has loaded.
-      await expect.poll(async () => { const box = await target.boundingBox(); return box && Math.min(box.width, box.height); }).toBeGreaterThanOrEqual(36);
-    }
-    expect(await sideways(page)).toBeLessThanOrEqual(0);
-    await page.keyboard.press('Escape');
-    await page.getByRole('button', { name: 'Search', exact: true }).tap();
-    await expect(page.getByRole('dialog', { name: 'Command palette' })).toBeVisible();
-    await page.keyboard.press('Escape');
-    await page.locator('header button[data-menu]').tap();
-    await headerAsk(page).tap();
-    await expect(page.locator('main h1')).toHaveText('Ask AI');
-  });
-});
-
-test('10: the new pages are found in quick search, first', async ({ page }) => {
-  await world(page);
-  await page.setViewportSize({ width: 1440, height: 900 });
-  for (const id of IDS) {
-    await page.goto('/#overview');
-    await nav(page).waitFor();
-    await page.keyboard.press('ControlOrMeta+k');
-    const palette = page.getByRole('dialog', { name: 'Command palette' });
-    await palette.locator('input').fill(id);
-    await expect(palette.getByRole('option').first()).toHaveText(INDEX[id][0]);
-    await page.keyboard.press('Enter');
-    await expect(page.locator('main h1')).toHaveText(INDEX[id][0]);
-  }
-});
-
 // The eight findings of the step 4b review. "R" is the finding's number.
 
 // The account answers are held, each with the account in use when it was asked
@@ -608,7 +323,9 @@ test('R3: a held Enter opens the draft and never sends it', async ({ page }) => 
   const sent = await asks(page);
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/#overview');
-  await page.locator('[data-onebox]').fill(Q);
+  await page.locator('.frame-parts').waitFor();
+  await page.keyboard.press('ControlOrMeta+k');
+  await palette(page).getByRole('combobox').fill(Q);
   await page.keyboard.down('Enter');
   await page.keyboard.down('Enter');
   await expect(chat(page)).toBeFocused();
@@ -623,48 +340,38 @@ test('R3: a held Enter opens the draft and never sends it', async ({ page }) => 
 });
 
 const OFF_ROUTES = [Q, 'chart of DNS queries', 'give me an address in Dublin'];
-test('R4: with Product off neither search offers the AI, a chart or an address form', async ({ page }) => {
-  await world(page, { groups: { dashboard: false, automation: false } });
+test('R4: with Dashboard and Automation off, search offers no AI, chart of theirs or address form', async ({ page }) => {
+  await world(page, { groups: { dashboard: false, automation: false, reports: false } });
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto('/#reports');
-  const box = page.locator('[data-onebox]');
-  const palette = page.getByRole('dialog', { name: 'Command palette' });
+  await page.goto('/#demos');
+  await expect(page.locator('main h1')).toHaveText('Demos');
+  await page.keyboard.press('ControlOrMeta+k');
+  const box = palette(page).getByRole('combobox');
   for (const typed of OFF_ROUTES) {
     await box.fill(typed);
-    await expect(page.getByRole('search')).toContainText('No match');
-    await expect(page.getByRole('search')).not.toContainText('Enter:');
+    await expect(palette(page).getByRole('option')).toHaveCount(0);
+    await expect(palette(page)).toContainText('No match');
     await box.press('Enter');
-    await expect(page).toHaveURL(/#reports$/);
-    await page.keyboard.press('ControlOrMeta+k');
-    await palette.locator('input').fill(typed);
-    await expect(palette.getByRole('option')).toHaveCount(0);
-    await expect(palette).toContainText('No match');
-    await page.keyboard.press('Escape');
-    await expect(palette).toHaveCount(0);
+    await expect(page).toHaveURL(/#demos$/);
+    await expect(palette(page)).toBeVisible();
   }
   // Looking something up has no switch, so it stays.
   await box.fill('10.80.0.5');
-  await expect(page.getByRole('search')).toContainText('Enter: Look it up');
+  await expect(palette(page).getByRole('option').first()).toContainText('Look it up');
 });
 
-test('R5: the header box opens a page by its new or old name, as quick search does', async ({ page }) => {
+test('R5: search opens a page by its new or old name', async ({ page }) => {
   await world(page);
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/#overview');
-  const box = page.locator('[data-onebox]');
   for (const [typed, says, url] of [
-    ['Reports', 'Reports', /#reports$/], ['Investigate', 'Investigate', /#investigate$/],
-    ['Provision', 'Create a network', /#automate\?job=network&more=1$/], ['Editor', 'Create or edit an item', /#automate\?job=edit$/],
+    ['Demos', 'Demos', /#demos$/], ['Provision', 'Create a network', /#automate\?job=network&more=1$/], ['Editor', 'Create or edit an item', /#automate\?job=edit$/],
   ] as const) await test.step(typed, async () => {
     await expect(page.locator('main h1').first()).toHaveText('Overview');
-    await box.fill(typed);
-    await expect(page.getByRole('search')).toContainText(`Enter: ${says}`);
     await page.keyboard.press('ControlOrMeta+k');
-    const palette = page.getByRole('dialog', { name: 'Command palette' });
-    await palette.locator('input').fill(typed);
-    await expect(palette.getByRole('option').first()).toContainText(says);
-    await page.keyboard.press('Escape');
-    await box.press('Enter');
+    await palette(page).getByRole('combobox').fill(typed);
+    await expect(palette(page).getByRole('option').first()).toContainText(says);
+    await page.keyboard.press('Enter');
     await expect(page).toHaveURL(url);
     await page.evaluate(() => { location.hash = '#overview'; });
   });
@@ -672,8 +379,8 @@ test('R5: the header box opens a page by its new or old name, as quick search do
 
 test('R7: Tab visits the header in the order it reads, at every width', async ({ page }) => {
   await world(page);
-  await page.goto('/#reports');
-  for (const width of [1440, 1000]) await test.step(`${width}px`, async () => {
+  await page.goto('/#value');
+  for (const width of [1440, 1024]) await test.step(`${width}px`, async () => {
     await page.setViewportSize({ width, height: 844 });
     await frames(page);
     await expect(page.locator('header button.frame-conn')).toBeVisible();
@@ -697,32 +404,4 @@ test('R7: Tab visits the header in the order it reads, at every width', async ({
       expect(Math.abs(a.y - b.y) < 12 ? b.x > a.x : b.y > a.y, `${a.name} then ${b.name}: ${JSON.stringify(stops)}`).toBe(true);
     }
   });
-});
-
-test('R7: resizing the window keeps the cursor and the text in Search', async ({ page }) => {
-  await world(page);
-  await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto('/#reports');
-  const box = page.locator('[data-onebox]');
-  await box.fill('printer');
-  for (const width of [1000, 1440]) {
-    await page.setViewportSize({ width, height: 900 });
-    await frames(page);
-    await expect(box).toBeFocused();
-    await expect(box).toHaveValue('printer');
-  }
-});
-
-test('R8: choosing the page you are on in the phone menu puts focus on the page', async ({ page }) => {
-  await world(page);
-  await page.setViewportSize({ width: 1024, height: 900 });
-  for (const [hash, name] of [['reports', 'Reports'], ['network', 'Networks']]) {
-    await page.goto(`/#${hash}`);
-    await page.getByRole('button', { name: 'All pages' }).click();
-    const item = page.getByRole('menuitem', { name, exact: true });
-    await item.focus();
-    await page.keyboard.press('Enter');
-    await expect(page.getByRole('menu')).toHaveCount(0);
-    await expect(page.locator('main')).toBeFocused();
-  }
 });

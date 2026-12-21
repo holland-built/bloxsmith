@@ -711,14 +711,16 @@ const finish = async (c: Counter, box: Locator) => {
   await c.click(reserve(box));
   await expect(box.locator('.ip-got')).toBeVisible();
 };
-test('9: an address for a printer takes seven presses from Overview, on a computer and on a phone', async ({ page }) => {
+test('9: an address for a printer takes nine presses from Overview', async ({ page }) => {
   await world(page);
   for (const [width, height] of [[1440, 900]]) await test.step(`${width}px`, async () => {
     await page.setViewportSize({ width, height });
     await page.goto('/#overview');
     await expect(page.locator('main h1').first()).toHaveText('Overview');
     const c = new Counter();
-    await c.click(page.getByRole('navigation', { name: 'Start a job' }).getByRole('link', { name: 'Reserve an IP', exact: true }));
+    await c.click(page.locator('.frame-parts').getByRole('link', { name: 'Automation', exact: true }));
+    await c.click(page.getByRole('button', { name: 'New', exact: true }));
+    await c.click(page.getByRole('menuitem', { name: 'IP address', exact: true }));
     const box = wizard(page);
     await expectStep(box, 1, 'Choose a network');
     await c.click(box.getByRole('button', { name: /Branch offices/ }));
@@ -731,18 +733,16 @@ test('9: an address for a printer takes seven presses from Overview, on a comput
     await expect(box.locator('.ip-got')).toHaveText('10.0.42.7');
     await expect(box.getByRole('heading', { name: 'What to do next' })).toBeVisible();
     await expect(box.getByRole('link', { name: 'Open history' })).toHaveAttribute('href', '#made');
-    expect(c.presses).toBe(7);
+    expect(c.presses).toBe(9);
   });
 });
 
-test('9: the shortcut on a network opens the job with that network picked, in ten presses from Overview', async ({ page }) => {
+test('9: the shortcut on a network opens the job with that network picked, in nine presses from Overview', async ({ page }) => {
   await world(page, { spaces: [SPACES[0], { id: 'ipam/ip_space/baseline-1', name: 'Baseline Space', yours: false }],
     networks: [{ id: 'ipam/subnet/baseline-3', address: '10.30.0.0', cidr: 24, name: 'baseline-net-c', utilization: { free: 5 } }] });
   await page.goto('/#overview');
   const c = new Counter();
-  // The menu's groups start closed, so opening Investigate is a press of its own.
-  await c.click(page.locator('nav[data-job-rail]').getByRole('button', { name: 'Investigate pages', exact: true }));
-  await c.click(page.locator('nav[data-job-rail]').getByRole('link', { name: 'Networks', exact: true }));
+  await c.click(page.locator('.frame-sub').getByRole('link', { name: 'Networks', exact: true }));
   await c.click(page.locator('.net-list [data-ev-row]', { hasText: '10.30.0.0' }));
   await c.click(page.locator('.net-list .ev-detail').getByRole('link', { name: 'Reserve an IP', exact: true }));
   const box = wizard(page);
@@ -753,7 +753,7 @@ test('9: the shortcut on a network opens the job with that network picked, in te
   await expectStep(box, 3, 'Name the device');
   await finish(c, box);
   // It was 12 before the new look.
-  expect(c.presses).toBe(10);
+  expect(c.presses).toBe(9);
 });
 
 // ---------- 10: keyboard ----------
@@ -878,12 +878,11 @@ const LOW = (root: Element) => {
   return [...root.querySelectorAll<HTMLElement>('.wizard-body *')].filter((el) => el.offsetParent && !el.matches(':disabled, [aria-hidden=true]') && [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent!.trim()))
     .flatMap((el) => { const [a, b] = [lum(rgb(getComputedStyle(el).color)), lum(behind(el))].sort((x, y) => y - x); const ratio = (a + .05) / (b + .05); return ratio < 4.5 ? [`${el.className} "${el.textContent}" ${ratio.toFixed(2)}`] : []; });
 };
-for (const [on, sizes] of [['on a computer', [[1440, 900], [1000, 900]]], ['on a phone', [[1024, 900]]]] as [string, [number, number][]][]) {
+for (const [on, sizes] of [['at both sizes', [[1440, 900], [1024, 900]]]] as [string, [number, number][]][]) {
   test(`13: every step fits, reads and keeps its buttons in one place ${on}, in light and dark`, async ({ page, context }) => {
     test.setTimeout(120_000);
     await world(page);
     await page.setViewportSize({ width: sizes[0][0], height: sizes[0][1] });
-    const view = (name: string) => page.getByRole('banner').getByRole('group', { name: 'View', exact: true }).getByRole('button', { name, exact: true });
     const spots: Record<string, number[][]> = {};
     const look = (step: number, next: string) => eachLook(page, sizes, async (width, _height, theme) => {
       const box = wizard(page);
@@ -892,22 +891,18 @@ for (const [on, sizes] of [['on a computer', [[1440, 900], [1000, 900]]], ['on a
       await expect(right).toBeVisible();
       for (const n of await box.locator('.wizard-num').all()) await expect(n).toBeVisible();
       const list = (await box.getByRole('list', { name: 'Steps', exact: true }).boundingBox())!, q = (await box.locator('.wizard-question').boundingBox())!;
-      if (width < 1440) expect(list.y + list.height).toBeLessThanOrEqual(q.y);
+      expect(list.x + list.width).toBeLessThanOrEqual(q.x);
       const b = (await right.boundingBox())!;
       (spots[width] ??= []).push([Math.round(b.x + b.width), Math.round(b.y + await page.evaluate(() => scrollY))]);
       expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
       expect(await box.evaluate(LOW), `${width}px in ${theme}`).toEqual([]);
       // A choice is a card with the house corners, not a pill.
-      for (const card of await box.locator('.pick-cards button').all()) await expect(card).toHaveCSS('border-radius', '10px');
+      for (const card of await box.locator('.pick-cards button').all()) await expect(card).toHaveCSS('border-radius', '9px');
       // No word is cut off by its own box.
       expect(await box.locator('.wizard-body').evaluate((el) => [...el.querySelectorAll<HTMLElement>('button, dd, strong, p')].filter((n) => n.scrollWidth > n.clientWidth + 1 && getComputedStyle(n).display !== 'inline').map((n) => n.textContent))).toEqual([]);
       if (PICTURES) {
         await page.evaluate(() => { (document.activeElement as HTMLElement)?.blur(); scrollTo(0, 0); });
-        for (const to of ['Advanced', 'Novice']) {
-          await view(to).evaluate((el: HTMLElement) => el.click());
-          await expect(view(to)).toHaveAttribute('aria-pressed', 'true');
-          await page.screenshot({ path: `${PICTURES}/ip-${step}-${width}-${theme}${to === 'Novice' ? '' : '-advanced'}-app.png`, fullPage: true });
-        }
+        await page.screenshot({ path: `${PICTURES}/ip-${step}-${width}-${theme}-app.png`, fullPage: true });
       }
       // The address about to be reserved is in view beside its button, unscrolled.
       if (step === 4) expect(await box.locator('.ip-offer').evaluate((el) => el.closest('.wizard-question')!.getBoundingClientRect().bottom - el.getBoundingClientRect().bottom)).toBeGreaterThan(0);
@@ -935,7 +930,7 @@ for (const [on, sizes] of [['on a computer', [[1440, 900], [1000, 900]]], ['on a
     await look(5, 'Overview');
     for (const [width] of sizes) {
       expect(spots[width]).toHaveLength(10);
-      if (width > 390) for (const spot of spots[width]) expect(spot, `${width}px`).toEqual(spots[width][0]);
+      for (const spot of spots[width]) expect(spot, `${width}px`).toEqual(spots[width][0]);
     }
     if (PICTURES && MOCKUP) {
       const mock = await context.newPage();
