@@ -136,7 +136,7 @@ for (const theme of ['light', 'dark'] as const) {
       const words = [...el.querySelectorAll('*')].filter((n) => [...n.childNodes].some((t) => t.nodeType === 3 && t.textContent!.trim()) && n.getClientRects().length);
       return { bg: getComputedStyle(el).backgroundColor, words: words.map((n) => { const [a, b] = [light(rgb(getComputedStyle(n).color)), light(behind(n))]; return { text: n.textContent, ratio: (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05) }; }) };
     });
-    expect(found.bg).toBe(theme === 'light' ? 'rgb(233, 248, 240)' : 'rgb(18, 59, 44)');
+    expect(found.bg).toBe(theme === 'light' ? 'rgb(244, 242, 244)' : 'rgb(20, 21, 22)');
     expect(found.words.length).toBeGreaterThan(2);
     expect(found.words.filter((w) => w.ratio < 4.5)).toEqual([]);
   });

@@ -86,7 +86,7 @@ test('addresses: one square each up to 256 and at most 120 high, the share bar a
   }
   await expect(box(page, 'addressUse-typical').getByRole('img')).toHaveAttribute('aria-description', '10.30.0.0/24: 249 of 254 used, 5 free.');
   await expect(box(page, 'addressUse-typical').locator('.chart-address-squares i').first()).toHaveCSS('background-color', 'rgb(226, 114, 68)');
-  await expect(box(page, 'addressUse-many').locator('.chart-address-squares i').first()).toHaveCSS('background-color', 'rgb(22, 133, 80)');
+  await expect(box(page, 'addressUse-many').locator('.chart-address-squares i').first()).toHaveCSS('background-color', 'rgb(16, 88, 62)');
   await expect(box(page, 'addressUse-long').locator('.chart-address-squares')).toHaveCount(0);
   await expect(box(page, 'addressUse-long').locator('.chart-share-track')).toBeVisible();
   await expect(box(page, 'addressUse-long')).toContainText('300 of 510 used');
@@ -212,12 +212,12 @@ for (const theme of ['light', 'dark']) test(`${theme}: state rings use the split
 
 test('time uses quiet green except for the latest, including saved colours', async ({ page }) => {
   await open(page, 'dark', 1440);
-  await expect(bars(page, 'timeBars-typical').first()).toHaveCSS('fill', 'rgb(43, 122, 75)');
-  await expect(bars(page, 'timeBars-typical').last()).toHaveCSS('fill', 'rgb(95, 237, 131)');
-  await expect(bars(page, 'timeBars-quiet').nth(8)).toHaveCSS('fill', 'rgb(43, 122, 75)');
-  await expect(bars(page, 'timeBars-quiet').nth(9)).toHaveCSS('fill', 'rgb(95, 237, 131)');
+  await expect(bars(page, 'timeBars-typical').first()).toHaveCSS('fill', 'rgb(85, 121, 106)');
+  await expect(bars(page, 'timeBars-typical').last()).toHaveCSS('fill', 'rgb(168, 231, 203)');
+  await expect(bars(page, 'timeBars-quiet').nth(8)).toHaveCSS('fill', 'rgb(85, 121, 106)');
+  await expect(bars(page, 'timeBars-quiet').nth(9)).toHaveCSS('fill', 'rgb(168, 231, 203)');
   await expect(bars(page, 'timeBars-saved').last()).toHaveCSS('fill', 'rgb(217, 232, 255)');
-  expect(await bars(page, 'timeBars-saved').first().evaluate(el => getComputedStyle(el).fill)).not.toBe('rgb(43, 122, 75)');
+  expect(await bars(page, 'timeBars-saved').first().evaluate(el => getComputedStyle(el).fill)).not.toBe('rgb(85, 121, 106)');
 });
 
 test('lines are 4px and mark high, low and latest; the single number uses the large figure size', async ({ page }) => {

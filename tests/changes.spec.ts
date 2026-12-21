@@ -9,12 +9,6 @@ import { test, expect } from './fixtures';
 // `truncated` is true, and that all four band cells are on screen with a state
 // of their own.
 //
-// NOT YET RUN. `#changes` is registered in ui/src/App.jsx by the item-4 stitch,
-// which is a different agent's change; until that lands every goto('/#changes')
-// falls through App.jsx's unknown-hash rule to the Overview tab and these specs
-// fail for a reason that has nothing to do with Changes.jsx. Run them with the
-// rest of the suite once the tab is registered.
-//
 // Every payload below is faked with page.route, so nothing here depends on what
 // the live tenant happened to be doing.
 
@@ -84,7 +78,7 @@ const band = (page: import('@playwright/test').Page, key: string) =>
   page.locator(`[data-changes-cell="${key}"]`);
 
 const feedTable = (page: import('@playwright/test').Page) =>
-  page.getByRole('table', { name: /changed objects/i });
+  page.getByRole('table', { name: 'All changes, by kind of item' });
 
 test.describe('#changes — what changed in the last 24 hours', () => {
   test.use({ timezoneId: BROWSER_TZ });
@@ -102,14 +96,12 @@ test.describe('#changes — what changed in the last 24 hours', () => {
     await expect(page.locator('[data-changes-group]').first()).toBeVisible();
     await expect(page.getByText('resource-from-last-week')).toHaveCount(0);
     await expect(page.getByText('resource-from-the-future')).toHaveCount(0);
-    // The span bar counts only what is listed, so it must not count the two.
-    await expect(page.locator('[data-changes-span]')).toContainText('6');
+    // The six inside the window are listed, and nothing else.
+    await expect(feedTable(page).locator('th[scope="row"]')).toHaveCount(6);
   });
 
-  test('a long feed scrolls inside its box and does not stretch the page', async ({ page }) => {
-    // Each row carries an sr-only label (position:absolute). If the scroll box
-    // is not positioned, those labels escape it and add ~28px of blank page per
-    // row: 500 rows made the tab ~14,000px tall on 2026-10-30.
+  test('a long feed does not stretch the page: each kind of item starts at five changes', async ({ page }) => {
+    // 500 rows made the tab ~14,000px tall on 2026-10-30.
     const rows = Array.from({ length: 400 }, (_, i) =>
       row({ id: `long-${i}`, ts: agoIso((i + 1) * 60 * 1000), resource: `res-${i % 7}` }));
     await page.route('**/api/csp-audit*', (route) =>
@@ -118,7 +110,8 @@ test.describe('#changes — what changed in the last 24 hours', () => {
     await page.goto('/#changes');
     await expect(page.locator('[data-changes-group]').first()).toBeVisible();
     const height = await page.evaluate(() => document.documentElement.scrollHeight);
-    expect(height).toBeLessThan(2500);
+    expect(height).toBeLessThan(3200);
+    await expect(feedTable(page).locator('th[scope="row"]')).toHaveCount(7 * 5);
   });
 
   test('(b) rows are grouped by resource, one header per resource', async ({ page }) => {
@@ -127,8 +120,8 @@ test.describe('#changes — what changed in the last 24 hours', () => {
 
     const groups = page.locator('[data-changes-group]');
     await expect(groups).toHaveCount(4); // addressservice, subnetservice, dnsrecord, auth_zone
-    await expect(page.locator('[data-changes-group="addressservice"]')).toContainText('3 changes');
-    await expect(page.locator('[data-changes-group="dnsrecord"]')).toContainText('1 change');
+    await expect(page.locator('[data-changes-group="addressservice"]')).toContainText('3 · 1 failed');
+    await expect(page.locator('[data-changes-group="dnsrecord"]')).toContainText('1 · 1 deleted');
   });
 
   test('(c) the cap banner is in the DOM exactly when truncated is true', async ({ page }) => {
@@ -323,8 +316,8 @@ test.describe('#changes — what changed in the last 24 hours', () => {
     await expect(band(page, 'failures').locator('.ov-num')).toHaveText('0');
     await expect(page.locator('[data-changes-automated]')).toHaveText('434 of these 500 are automated');
     await expect(page.locator('[data-changes-people-cap]')).toHaveCount(0);
-    // The list keeps its own limit, beside the list.
-    await expect(page.locator('[data-panel-id="changes-changed-objects"] [data-changes-cap]')).toBeVisible();
+    // The list keeps its own limit, on the line above it.
+    await expect(page.locator('[data-changes-cap]')).toBeVisible();
     for (const width of [1440]) {
       await page.setViewportSize({ width, height: 900 });
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
@@ -373,9 +366,10 @@ test.describe('#changes — what changed in the last 24 hours', () => {
   test('an uncapped feed says "Last 24 hours"', async ({ page }) => {
     await page.route('**/api/csp-audit*', (route) => fulfillJson(route, liveWindow({ truncated: false })));
     await page.goto('/#changes');
-    const pill = page.locator('[data-changes-window]');
-    await expect(pill).toBeVisible();
-    expect(await pill.evaluate((el) => (el.firstChild?.textContent ?? '').trim())).toBe('Last 24 hours');
+    await expect(page.locator('[data-changes-group]').first()).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Last 24 hours', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    // Nothing on the page says the list covers less.
+    await expect(page.locator('[data-changes-window]')).toHaveCount(0);
   });
 
   test('the out-of-hours count is never drawn in a warning colour, even at the row limit', async ({ page }) => {
@@ -400,7 +394,7 @@ test.describe('#changes — what changed in the last 24 hours', () => {
     await page.route('**/api/csp-audit*', (route) => fulfillJson(route, payload));
     await page.goto('/#changes');
 
-    const cell = feedTable(page).locator(`[aria-colindex="5"][title^="${long}"]`);
+    const cell = feedTable(page).locator(`th[scope="row"][title^="${long}"]`);
     await expect(cell).toHaveText('federation.host.jb…qcaiba');
   });
 
@@ -415,60 +409,43 @@ test.describe('#changes — what changed in the last 24 hours', () => {
     await page.route('**/api/csp-audit*', (route) => fulfillJson(route, liveWindow()));
     await page.goto('/#changes');
 
-    const feed = page.getByRole('table', { name: /changed objects/i });
-    await expect(feed).toBeVisible();
-
-    // Seven headers, in the locked order from the design. The first lane is the
-    // colour rail, which has no visible label, so it carries a screen-reader-only
-    // one — a nameless column would leave its cells announced against nothing.
-    const headers = feed.getByRole('columnheader');
-    await expect(headers).toHaveCount(7);
-    await expect(headers.nth(0)).toHaveText('Severity');
-    await expect(headers.nth(1)).toHaveText('Local time');
-    await expect(headers.nth(2)).toHaveText('Action');
-    await expect(headers.nth(3)).toHaveText('Result');
-    await expect(headers.nth(4)).toHaveText('Who');
-    await expect(headers.nth(5)).toHaveText('Type');
-    await expect(headers.nth(6)).toHaveText('Flags');
+    await expect(feedTable(page)).toBeVisible();
+    await expect(feedTable(page).getByRole('columnheader')).toHaveText(['Who', 'Account', 'Change', 'Result', 'When']);
   });
 
-  test('(e) each value in a row sits at the column index its header sits at', async ({ page }) => {
+  test('(e) each value in a row sits under its own column header', async ({ page }) => {
     await page.route('**/api/csp-audit*', (route) => fulfillJson(route, liveWindow()));
     await page.goto('/#changes');
 
     // r3 — the only DELETE in the payload, shown as "Deleted" (GUI audit C8),
     // so this locator cannot drift onto another row. Its fields are
     // hand-written from liveWindow() above, never read back out of the page.
-    // Matched on the Action cell alone: "Deleted" also appears in the Flags
-    // chip, in the group header's "1 deleted" and in the failed row's dot
-    // label "Deleted or failed".
-    const deleted = page.getByRole('row').filter({ has: page.locator('[aria-colindex="3"]', { hasText: /^Deleted$/ }) });
+    // Matched on the Change cell alone: the group header says "1 deleted" too.
+    const deleted = feedTable(page).getByRole('row').filter({ has: page.locator('td', { hasText: /^Deleted$/ }) });
     await expect(deleted).toHaveCount(1);
-    const cells = deleted.getByRole('cell');
-    await expect(cells.nth(2)).toHaveText('Deleted');
-    await expect(cells.nth(3)).toHaveText('Worked');
-    await expect(cells.nth(4)).toHaveText('actor-old');
-    await expect(cells.nth(5)).toHaveText('automated account');
-
-    // aria-colindex is what makes that alignment a promise rather than a
-    // coincidence of source order, and it is 1-based.
-    await expect(cells.nth(2)).toHaveAttribute('aria-colindex', '3');
-    await expect(cells.nth(4)).toHaveAttribute('aria-colindex', '5');
-    await expect(feedTable(page)).toHaveAttribute('aria-colcount', '7');
+    const under = async (header: string) => {
+      const at = await feedTable(page).locator('thead th').evaluateAll((all, name) => all.findIndex((th) => th.textContent === name), header);
+      return deleted.locator('th, td').nth(at);
+    };
+    await expect(await under('Who')).toHaveText('actor-old');
+    await expect(await under('Account')).toHaveText('Automated account');
+    await expect(await under('Change')).toHaveText('Deleted');
+    await expect(await under('Result')).toHaveText('Worked');
+    await expect(await under('When')).toHaveText(/\d{1,2}:\d\d/);
   });
 
   test('(e) every resource group is a heading a screen reader can jump to', async ({ page }) => {
     await page.route('**/api/csp-audit*', (route) => fulfillJson(route, liveWindow()));
     await page.goto('/#changes');
 
-    // The four resources in liveWindow(), each named once at level 3 under the
-    // "Changed objects" card heading. Scoped to the feed so a heading added
+    // The four resources in liveWindow(), each named once at level 2 under the
+    // page title. Scoped to the feed so a heading added
     // elsewhere on the page cannot make this count wrong.
-    const headings = feedTable(page).getByRole('heading', { level: 3 });
+    const headings = feedTable(page).getByRole('heading', { level: 2 });
     await expect(headings).toHaveCount(4);
     // addressservice, subnetservice, dnsrecord and auth_zone, in plain words (GUI audit C8).
     for (const resource of ['IP address', 'Network', 'DNS record', 'DNS zone']) {
-      await expect(feedTable(page).getByRole('heading', { level: 3, name: resource })).toBeVisible();
+      await expect(feedTable(page).getByRole('heading', { level: 2, name: resource })).toBeVisible();
     }
 
     // And each group is its own labelled row group, so the rows underneath a
@@ -528,18 +505,22 @@ test.describe('#changes — what changed in the last 24 hours', () => {
   });
 });
 
-// Owner, 2026-12-11: long lists stop at a set height and scroll inside, the
-// same 420px the other lists use. On a phone the list flows with the page.
-test('a long change list stops at 420px on a desktop and scrolls inside', async ({ page }) => {
+// A long list shows its first five and a button for the rest. What failed or was
+// deleted is never behind the button.
+test('a long change list shows five, plus what failed or was deleted, until Show all', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
-  const rows = Array.from({ length: 200 }, (_, i) => row({ id: `f${i}`, ts: agoIso((i + 1) * 60 * 1000), user: 'actor-a' }));
+  const rows = Array.from({ length: 200 }, (_, i) => row({ id: `f${i}`, ts: agoIso((i + 1) * 60 * 1000), user: 'actor-a', ...(i === 100 ? { action: 'DELETE' } : {}), ...(i === 150 ? { result: 'failed: denied' } : {}) }));
   await page.route('**/api/csp-audit*', (route) =>
     fulfillJson(route, { count: rows.length, rows, status: 'ok', truncated: false }),
   );
   await page.goto('/#changes');
-  const box = page.getByRole('table', { name: 'Changed objects, grouped by resource' });
-  await expect(box).toBeVisible();
-  const size = await box.evaluate((el) => ({ h: el.clientHeight, sh: el.scrollHeight }));
-  expect(size.h, `box is ${size.h}px`).toBeLessThanOrEqual(420);
-  expect(size.sh).toBeGreaterThan(size.h);
+  const listed = feedTable(page).locator('th[scope="row"]');
+  await expect(listed).toHaveCount(7);
+  await expect(feedTable(page).locator('[data-flag="deleted"]')).toHaveCount(1);
+  await expect(feedTable(page).locator('[data-flag="failed"]')).toHaveCount(1);
+  const more = page.getByRole('button', { name: /^Show all 200/ });
+  await more.click();
+  await expect(listed).toHaveCount(200);
+  await page.getByRole('button', { name: /^Show fewer/ }).click();
+  await expect(listed).toHaveCount(7);
 });

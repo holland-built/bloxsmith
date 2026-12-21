@@ -46,7 +46,7 @@ async function openAbout(page: Page, name: string) {
 
 test('a panel Build a chart can draw opens there on its own picks', async ({ page }) => {
   await page.goto('/#dns');
-  await openAbout(page, 'Query Volume — 7d');
+  await openAbout(page, 'Query Volume, 7d');
   await page.getByRole('link', { name: 'Open in Build a chart' }).click();
   await expect(page).toHaveURL(/#chart\?count=dns&split=none&window=7d&over=day$/);
   await expect(heading(page)).toHaveText('DNS queries by day, last 7 days');
@@ -79,13 +79,13 @@ test('a link with picks that do not fit snaps to ones that do', async ({ page })
 test('replace hides the original, survives a reload, and restore brings it back', async ({ page, request }) => {
   await page.goto('/#dns');
   await expect(page.locator(`[data-panel-id="${VOLUME}"]`)).toBeVisible();
-  await openAbout(page, 'Query Volume — 7d');
+  await openAbout(page, 'Query Volume, 7d');
   await page.getByRole('link', { name: 'Replace this panel' }).click();
   // The other-data view has no way to save, so it is not offered here.
   await expect(page.getByRole('button', { name: 'Chart other Infoblox data' })).toHaveCount(0);
   await pickOption(page.getByLabel('When'), { label: 'Last 30 days' });
   await page.getByRole('button', { name: 'Check and replace' }).click();
-  await expect(page.getByText('Replace Query Volume — 7d on DNS')).toBeVisible();
+  await expect(page.getByText('Replace Query Volume, 7d on DNS')).toBeVisible();
   await page.getByLabel('Name on the page').fill('Queries, last 30 days');
   await page.getByRole('button', { name: 'Replace', exact: true }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Replaced on DNS.' })).toBeVisible();
@@ -109,7 +109,7 @@ test('replace hides the original, survives a reload, and restore brings it back'
 
 test('cancel on replace writes nothing', async ({ page, request }) => {
   await page.goto('/#dns');
-  await openAbout(page, 'Query Volume — 7d');
+  await openAbout(page, 'Query Volume, 7d');
   await page.getByRole('link', { name: 'Replace this panel' }).click();
   await page.getByRole('button', { name: 'Cancel' }).click();
   await expect(page).toHaveURL(/#dns$/);

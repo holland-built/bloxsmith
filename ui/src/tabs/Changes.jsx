@@ -313,14 +313,14 @@ function Feed({ groups, whole }) {
       <thead><tr>
         <th scope="col">Who</th><th scope="col" className="chg-kind">Account</th><th scope="col" className="chg-did">Change</th><th scope="col" className="chg-result">Result</th><th scope="col" className="chg-when">When</th>
       </tr></thead>
-      {groups.map((group) => {
+      {groups.map((group, at) => {
         const all = whole || open[group.resource]
         const rows = all ? group.rows : group.rows.filter((r, i) => i < FIRST || isDeletion(r) || isFailure(r))
         const name = resourceWord(group.resource) || group.resource
         return (
-          <tbody key={group.resource} data-changes-group={group.resource}>
+          <tbody key={group.resource} data-changes-group={group.resource} aria-labelledby={`chg-group-${at}`}>
             <tr className="calm-group">
-              <th scope="rowgroup" colSpan={5} title={group.resource}>{name}<span>{groupCounts(group)}</span></th>
+              <th scope="rowgroup" colSpan={5} title={group.resource}><h2 id={`chg-group-${at}`} className="inline">{name}</h2><span>{groupCounts(group)}</span></th>
             </tr>
             {rows.map((row, i) => <FeedRow key={row.id ?? `${group.resource}-${i}`} row={row} />)}
             {!whole && (open[group.resource] || rows.length < group.rows.length) && (

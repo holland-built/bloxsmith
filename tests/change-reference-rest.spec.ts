@@ -62,7 +62,7 @@ async function made(page: Page, container = false) {
   }] }));
   await page.goto('/#made');
   const row = page.locator('[data-made-item]').filter({ hasText: NAME }).first();
-  await row.getByRole('button', { name: `Delete ${NAME}`, exact: true }).click();
+  await row.getByRole('button', { name: `Undo ${NAME}`, exact: true }).click();
   return row;
 }
 

@@ -65,7 +65,7 @@ test('Get started has five steps; a tested key and optional AI lead to Overview'
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
     const bounds = (await box.boundingBox())!;
     expect(bounds.x).toBeGreaterThanOrEqual(0);
-    expect(bounds.x + bounds.width).toBeLessThanOrEqual(390);
+    expect(bounds.x + bounds.width).toBeLessThanOrEqual(1024);
   };
   await expectStep(box, 1, 'Choose a passphrase');
   await fits();

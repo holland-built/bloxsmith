@@ -1,4 +1,5 @@
 import { test, expect } from './fixtures';
+import type { Page } from '@playwright/test';
 import { installBaselineWorld } from './page-fixtures';
 import { confirmSite, siteReview, stubBlockCheck } from './block-helpers';
 
@@ -20,6 +21,14 @@ test.beforeEach(async ({ page }) => {
   await page.route('**/api/threat-lookup*', (r) => r.fulfill(json({ entities: [{ name: 'match.example', threat_level: 'high' }], availability: 'ok' })));
 });
 
+/** The search in the bar: opens it, types, and takes the first answer. */
+async function searchFor(page: Page, q: string) {
+  await page.locator('header').getByRole('button', { name: 'Search', exact: true }).click();
+  const box = page.getByRole('dialog', { name: 'Command palette' }).locator('input');
+  await box.fill(q);
+  await box.press('Enter');
+}
+
 test('a domain searched from the header shows its match and Block and Unblock, with one dossier request', async ({ page }) => {
   let dossiers = 0;
   let lookups = 0;
@@ -35,9 +44,7 @@ test('a domain searched from the header shows its match and Block and Unblock, w
   await stubBlockCheck(page, () => ({ listed }));
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/#overview');
-  const box = page.locator('header [data-onebox]');
-  await box.fill(Q);
-  await box.press('Enter');
+  await searchFor(page, Q);
   await expect(page).toHaveURL(/#dossier\?q=bad\.example\.com/);
   const lookup = page.locator('[data-threat-lookup]');
   await expect(lookup.getByText('match.example')).toBeVisible();
@@ -66,9 +73,7 @@ test('a domain searched while on the AI page opens its result and is never sent 
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/#ai');
   await expect(page.getByRole('textbox', { name: 'Ask a question or describe a job' })).toBeVisible();
-  const box = page.locator('header [data-onebox]');
-  await box.fill(Q);
-  await box.press('Enter');
+  await searchFor(page, Q);
   await expect(page.locator('[data-threat-lookup]').getByText('match.example')).toBeVisible();
   await expect(page).toHaveURL(/#dossier\?q=bad\.example\.com/);
   expect(sent).toBe(0);

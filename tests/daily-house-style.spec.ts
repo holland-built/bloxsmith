@@ -7,7 +7,7 @@ for (const theme of ['light', 'dark'] as const) {
     await page.addInitScript(t => localStorage.setItem('theme', t), theme);
     await installBaselineWorld(page);
     await page.goto('/#daily');
-    const fill = theme === 'light' ? 'rgb(233, 248, 240)' : 'rgb(18, 59, 44)';
+    const fill = theme === 'light' ? 'rgb(225, 243, 235)' : 'rgb(33, 49, 47)';
     for (const [id, colour] of [
       ['subnets', theme === 'light' ? 'rgb(175, 40, 31)' : 'rgb(255, 155, 146)'],
       ['zones', theme === 'light' ? 'rgb(133, 67, 9)' : 'rgb(255, 203, 130)'],

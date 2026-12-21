@@ -1,15 +1,14 @@
 import { pickOption } from './pick-option';
-import { test, expect, openSettings } from './fixtures';
+import { test, expect } from './fixtures';
 import type { Page, Route } from '@playwright/test';
 import { installBaselineWorld, openJob, shownJob } from './page-fixtures';
 import { chosen, expectStep, nextStep, pickIn, toDevice, wizard } from './wizard-helpers';
 
 // Demo mode for sales engineers (mockup demo.html, picks B 1, C 1, D 1).
-// "What is this Bloxsmith for?" is now in Settings; Finish setting up
-// also offers permission, AI, demo server, branding and site templates.
-// Demos and practice adds a demo space named after the person and three
-// examples on Automate's jobs, which fill the form inside that demo data.
-// My real network, the default, shows none of it.
+// The Demos part, ticked under Parts and settings, adds a demo space named
+// after the person and three examples on Automate's jobs, which fill the form
+// inside that demo data. With Demos off, none of it is there. The demo space is
+// set up and removed on Demos, Personal examples.
 // Each test names the check (chk3.md) it proves.
 
 const json = (route: Route, body: unknown, status = 200) =>
@@ -29,12 +28,11 @@ const MAKE_CODE = '0123456789abcdef';
 const REMOVE_CODE = 'fedcba9876543210';
 const NONE = { ...DEMO, ready: false, space: null, block: null, view: null, zone: null, subnet: null };
 
-type World = { demo?: unknown; demoStatus?: number; writable?: boolean; purpose?: 'demo' | 'network' | null; zones?: unknown[]; holdPreview?: Promise<void> };
+type World = { demo?: unknown; demoStatus?: number; writable?: boolean; zones?: unknown[]; holdPreview?: Promise<void> };
 
 async function world(page: Page, w: World = {}) {
   const calls = { get: 0, posts: [] as { url: string; body: any }[], writes: [] as string[] };
   await installBaselineWorld(page);
-  if (w.purpose) await page.addInitScript((p) => { try { localStorage.setItem('purpose', p); } catch { /* */ } }, w.purpose);
   await page.route('**/api/ipam/spaces*', (r) => json(r, { spaces: [REAL_SPACE, DEMO_SPACE] }));
   await page.route('**/api/desk/spaces*', (r) => json(r, { spaces: [REAL_SPACE, DEMO_SPACE] }));
   await page.route('**/api/ipam/blocks*', (r) => json(r, { blocks: r.request().url().includes(encodeURIComponent(DEMO_SPACE.id))
@@ -90,55 +88,27 @@ async function world(page: Page, w: World = {}) {
 const picked = (box: import('@playwright/test').Locator) =>
   box.evaluate((el: any) => (el.tagName === 'SELECT' ? el.selectedOptions[0]?.text ?? '' : el.value));
 
-// The choices are large cards; a person clicks the card, which picks its radio.
-const pickPurpose = (scope: import('@playwright/test').Locator, name: string) =>
-  scope.locator('label').filter({ hasText: name }).click();
-
-const checklist = (page: Page) => page.getByRole('dialog', { name: 'Finish setting up' });
-const settings = (page: Page) => page.getByRole('dialog', { name: 'Settings', exact: true });
 const examples = (page: Page) => shownJob(page).locator('[data-demo-examples]');
 
-async function openChecklist(page: Page) {
-  await page.goto('/#overview');
-  await expect(page.locator('main h1')).toHaveText('Overview', { timeout: 20_000 });
-  await page.evaluate(() => window.dispatchEvent(new Event('bx:open-setup')));
-  await expect(checklist(page)).toBeVisible({ timeout: 20_000 });
+/** Demos, Personal examples: where the demo data is set up and removed. */
+async function openDemoData(page: Page) {
+  await page.goto('/#demos?show=examples');
+  const pane = page.locator('main');
+  await expect(pane.locator('[data-demo-data]')).toBeVisible({ timeout: 20_000 });
+  return pane;
 }
 
-async function openPurposeSettings(page: Page) {
-  await openSettings(page);
-  await settings(page).getByRole('navigation', { name: 'Settings sections' }).getByRole('button', { name: "What it's for" }).click();
-  return settings(page).locator('section[aria-label="What it\'s for"]');
+/** The four parts as the server keeps them, all on but the ones named. */
+async function partsWorld(page: Page, off: string[] = []) {
+  const groups = Object.fromEntries(['dashboard', 'automation', 'reports', 'demos'].map((g) => [g, !off.includes(g)]));
+  await page.route('**/api/vault/status*', (r) => json(r, { exists: true, ready: true, unlocked: true, vaultMode: true, active: 't1',
+    tenants: [{ id: 't1', label: 'Lab' }], groups }));
+  await page.route('**/api/groups', (r) => { Object.assign(groups, r.request().postDataJSON()); return json(r, { ok: true, groups }); });
 }
 
-test('check 1: Settings keeps the saved purpose, and the optional checklist no longer repeats it', async ({ page }) => {
-  await world(page);
-  await openChecklist(page);
-  await expect(checklist(page).locator('[data-setup-item="purpose"]')).toHaveCount(0);
-  await checklist(page).getByRole('button', { name: 'Finish' }).click();
-  const q = await openPurposeSettings(page);
-  await expect(q.getByRole('heading', { name: 'What is this Bloxsmith for?' })).toBeVisible();
-  await expect(q.getByText('Adds a demo space named after you, and examples on every Make a change job. Examples only change that demo space.')).toBeVisible();
-  await expect(q.getByText('No examples and no demo space. Everything you run changes your real Infoblox network, after a preview.')).toBeVisible();
-  await pickPurpose(q, 'Demos and practice');
-  expect(await page.evaluate(() => localStorage.getItem('purpose'))).toBe('demo');
-  await settings(page).getByRole('button', { name: 'Close' }).click();
-  const pane = await openPurposeSettings(page);
-  await expect(pane.getByRole('radio', { name: /Demos and practice/ })).toBeChecked();
-  await pickPurpose(pane, 'My real network');
-  expect(await page.evaluate(() => localStorage.getItem('purpose'))).toBe('network');
-  await settings(page).getByRole('button', { name: 'Close' }).click();
-  await page.reload();
-  await expect((await openPurposeSettings(page)).getByRole('radio', { name: /My real network/ })).toBeChecked();
-});
-
-test('check 2: an install that never answered is on My real network, and shows and makes no demo anything', async ({ page }) => {
+test('check 2: with Demos off, the jobs show and make no demo anything', async ({ page }) => {
   const calls = await world(page);
-  await page.goto('/#overview');
-  const purpose = await openPurposeSettings(page);
-  await expect(purpose.getByRole('radio', { name: /My real network/ })).toBeChecked();
-  await expect(purpose.locator('[data-demo-data]')).toHaveCount(0);
-  await settings(page).getByRole('button', { name: 'Close' }).click();
+  await partsWorld(page, ['demos']);
   await page.goto('/#automate');
   for (const title of ['Reserve an IP', 'Add a DNS record', 'Create a network', 'Create or edit an item']) {
     await openJob(page, title);
@@ -148,15 +118,9 @@ test('check 2: an install that never answered is on My real network, and shows a
   await expect(page.getByText('Show 3 examples, in your demo data')).toHaveCount(0);
   expect(calls.get).toBe(0);
   expect(calls.posts).toEqual([]);
-
-  // The answer outlives a reload.
-  await page.evaluate(() => localStorage.setItem('purpose', 'demo'));
-  await page.reload();
-  await openJob(page, 'Reserve an IP');
-  await expect(examples(page)).toBeVisible();
 });
 
-test('check 3: Demos and practice offers Set up demo data, previewed first, and the name shows only once the person is known', async ({ page }) => {
+test('check 3: Personal examples offers Set up demo data, previewed first, and the name shows only once the person is known', async ({ page }) => {
   const calls = await world(page, { demo: NONE });
   // Hold the identity answer until the test lets it go.
   let release!: () => void;
@@ -165,9 +129,7 @@ test('check 3: Demos and practice offers Set up demo data, previewed first, and 
     if (r.request().method() === 'GET') await gate;
     return r.fallback();
   });
-  await page.goto('/#overview');
-  const q = await openPurposeSettings(page);
-  await pickPurpose(q, 'Demos and practice');
+  const q = await openDemoData(page);
   const row = q.locator('[data-demo-data]');
   await expect(row).toHaveAttribute('data-demo-state', 'checking');
   await expect(row).not.toContainText('bloxsmith-demo-');
@@ -196,8 +158,8 @@ const JOBS_WITH = [
   ['edit', 'Create or edit an item'],
 ] as const;
 
-test('check 4: in demo mode each job shows three examples above its form, folded shut at first', async ({ page }) => {
-  await world(page, { purpose: 'demo' });
+test('check 4: with Demos on, each job shows three examples above its form, folded shut at first', async ({ page }) => {
+  await world(page);
   await page.goto('/#automate');
   for (const [job, title] of JOBS_WITH) {
     await openJob(page, title);
@@ -224,7 +186,7 @@ test('check 4: in demo mode each job shows three examples above its form, folded
 });
 
 test('check 5: an example fills the form the way a link does, and nothing is written until Preview then the job button', async ({ page }) => {
-  const calls = await world(page, { purpose: 'demo' });
+  const calls = await world(page);
   await page.goto('/#automate');
   await openJob(page, 'Reserve an IP');
   await examples(page).locator('summary').click();
@@ -265,7 +227,7 @@ test('check 5: an example fills the form the way a link does, and nothing is wri
 });
 
 test('check 6: an example after typing replaces what it fills, and the earlier preview can no longer be used', async ({ page }) => {
-  await world(page, { purpose: 'demo' });
+  await world(page);
   await page.goto('/#automate');
   await openJob(page, 'Reserve an IP');
   const job = shownJob(page);
@@ -283,7 +245,7 @@ test('check 6: an example after typing replaces what it fills, and the earlier p
 });
 
 test('check 8: missing or half-made demo data says so and offers Set up demo data instead of examples', async ({ page }) => {
-  await world(page, { purpose: 'demo', demo: { ...DEMO, ready: false, partial: true, reason: 'The DNS zone is missing.', zone: null } });
+  await world(page, { demo: { ...DEMO, ready: false, partial: true, reason: 'The DNS zone is missing.', zone: null } });
   await page.goto('/#automate');
   await openJob(page, 'Add a DNS record');
   await examples(page).locator('summary').click();
@@ -293,7 +255,7 @@ test('check 8: missing or half-made demo data says so and offers Set up demo dat
 });
 
 test('check 8b: no demo data yet says so on the job too', async ({ page }) => {
-  await world(page, { purpose: 'demo', demo: NONE });
+  await world(page, { demo: NONE });
   await page.goto('/#automate');
   await openJob(page, 'Reserve an IP');
   await examples(page).locator('summary').click();
@@ -303,7 +265,7 @@ test('check 8b: no demo data yet says so on the job too', async ({ page }) => {
 });
 
 test('read-only without demo data uses real records and a click only fills the form', async ({ page }) => {
-  const calls = await world(page, { purpose: 'demo', demo: NONE, writable: false });
+  const calls = await world(page, { demo: NONE, writable: false });
   const subnetSpaces: string[] = [];
   page.on('request', (r) => {
     const url = new URL(r.url());
@@ -334,7 +296,7 @@ test('read-only without demo data uses real records and a click only fills the f
 });
 
 test('read-only with ready demo data keeps its demo examples', async ({ page }) => {
-  await world(page, { purpose: 'demo', writable: false });
+  await world(page, { writable: false });
   await page.goto('/#automate');
   await openJob(page, 'Reserve an IP');
   await expect(examples(page).locator('summary')).toHaveText('Show 3 examples, in your demo data');
@@ -346,7 +308,7 @@ test('read-only with ready demo data keeps its demo examples', async ({ page }) 
 for (const unavailable of ['spaces', 'subnets', 'zones']) {
   for (const failed of [false, true]) {
     test(`read-only hides examples when ${unavailable} ${failed ? 'cannot load' : 'is empty'}`, async ({ page }) => {
-      await world(page, { purpose: 'demo', demo: NONE, writable: false });
+      await world(page, { demo: NONE, writable: false });
       const path = unavailable === 'spaces' ? 'desk/spaces' : unavailable === 'subnets' ? 'ipam/subnets' : 'dns/zones';
       await page.route(`**/api/${path}*`, (r) => json(r, failed ? { error: 'Cannot load this list.' } : { [unavailable]: [] }, failed ? 403 : 200));
       const listRead = page.waitForResponse((r) => r.url().includes(`/api/${path}`));
@@ -360,7 +322,7 @@ for (const unavailable of ['spaces', 'subnets', 'zones']) {
 }
 
 test('check 8c: a demo name that belongs to someone else says so and offers no Set up and no examples', async ({ page }) => {
-  const calls = await world(page, { purpose: 'demo', demo: { ...NONE, conflict: true, reason: 'bloxsmith-demo-sholland already belongs to someone else on this account.' } });
+  const calls = await world(page, { demo: { ...NONE, conflict: true, reason: 'bloxsmith-demo-sholland already belongs to someone else on this account.' } });
   await page.goto('/#automate');
   await openJob(page, 'Reserve an IP');
   await examples(page).locator('summary').click();
@@ -372,7 +334,7 @@ test('check 8c: a demo name that belongs to someone else says so and offers no S
 
 test('review 1: a DNS example never lands in a real zone that shares the demo zone\'s name', async ({ page }) => {
   // The demo zone is gone from the list, and another view has a zone with its name.
-  const calls = await world(page, { purpose: 'demo', zones: [{ id: 'dns/auth_zone/real-same-name', fqdn: DEMO.zone.fqdn, name: DEMO.zone.fqdn }] });
+  const calls = await world(page, { zones: [{ id: 'dns/auth_zone/real-same-name', fqdn: DEMO.zone.fqdn, name: DEMO.zone.fqdn }] });
   await page.goto('/#automate');
   await openJob(page, 'Add a DNS record');
   await examples(page).locator('summary').click();
@@ -390,7 +352,7 @@ async function switchAccount(page: Page, status: Record<string, unknown>) {
 }
 
 async function accountWorld(page: Page, w: World = {}) {
-  const calls = await world(page, { purpose: 'demo', ...w });
+  const calls = await world(page, w);
   const status: Record<string, unknown> = { vaultMode: true, exists: true, unlocked: true, ready: true, active: 't1',
     tenants: [{ id: 't1', label: 'Lab' }, { id: 't2', label: 'Sales' }], llm: { base_url: '', hasKey: false, model: '' }, inContainer: false };
   await page.route('**/api/vault/status', (r) => json(r, status));
@@ -433,23 +395,30 @@ test('review 2b: an account switch while a preview is still on its way leaves no
   expect(calls.writes.length).toBe(1);
 });
 
-test('check 9: switching purpose takes the examples away and back, and never removes demo data', async ({ page }) => {
-  const calls = await world(page, { purpose: 'demo' });
+test('check 9: turning Demos off takes the examples away and back, and never removes demo data', async ({ page }) => {
+  const calls = await world(page);
+  await partsWorld(page);
   await page.goto('/#automate');
   await openJob(page, 'Reserve an IP');
   await expect(examples(page)).toBeVisible();
-  const pane = await openPurposeSettings(page);
-  await expect(pane.locator('[data-demo-data]')).toHaveAttribute('data-demo-state', 'ready');
-  await expect(pane.getByRole('button', { name: 'Remove demo data' })).toBeVisible();
-  await pickPurpose(pane, 'My real network');
-  await expect(pane.locator('[data-demo-data]')).toHaveCount(0);
-  await settings(page).getByRole('button', { name: 'Close' }).click();
+  await page.getByRole('button', { name: 'Parts and settings', exact: true }).click();
+  const tick = page.getByRole('dialog', { name: 'Parts and settings' }).getByRole('checkbox', { name: 'Demos' });
+  await tick.click();
+  await expect(tick).not.toBeChecked();
   await expect(examples(page)).toHaveCount(0);
-  expect(calls.posts.filter((p) => p.url.endsWith('/remove'))).toEqual([]);
-  await page.evaluate(() => localStorage.setItem('purpose', 'demo'));
+  // The choice outlives a reload.
   await page.reload();
   await openJob(page, 'Reserve an IP');
+  await expect(shownJob(page).locator('form, input, button').first()).toBeVisible();
+  await expect(examples(page)).toHaveCount(0);
+  await page.getByRole('button', { name: 'Parts and settings', exact: true }).click();
+  await tick.click();
+  await expect(tick).toBeChecked();
   await expect(examples(page)).toBeVisible();
+  const pane = await openDemoData(page);
+  await expect(pane.locator('[data-demo-data]')).toHaveAttribute('data-demo-state', 'ready');
+  await expect(pane.getByRole('button', { name: 'Remove demo data' })).toBeVisible();
+  expect(calls.posts).toEqual([]);
 });
 
 test('check 9b: switching account reloads, so a filled example and its preview are gone and the demo data is read again', async ({ page }) => {
@@ -472,9 +441,8 @@ test('check 9b: switching account reloads, so a filled example and its preview a
 });
 
 test('check 9c: Remove demo data previews, then deletes with the confirm code it was given', async ({ page }) => {
-  const calls = await world(page, { purpose: 'demo' });
-  await page.goto('/#overview');
-  const pane = await openPurposeSettings(page);
+  const calls = await world(page);
+  const pane = await openDemoData(page);
   await pane.getByRole('button', { name: 'Remove demo data' }).click();
   await expect(pane.getByText('Delete IP space bloxsmith-demo-sholland', { exact: true })).toBeVisible();
   expect(calls.posts).toEqual([{ url: '/api/demo-data/remove', body: { dry: true } }]);
@@ -486,14 +454,13 @@ test('check 9c: Remove demo data previews, then deletes with the confirm code it
 // With every line kept there is nothing to do, so there is no button to press
 // (safety review, 2026-12-02).
 test('check 9d: Remove demo data with everything kept offers no button and says nothing changes', async ({ page }) => {
-  const calls = await world(page, { purpose: 'demo' });
+  const calls = await world(page);
   await page.route('**/api/demo-data/remove', (r) => {
     calls.posts.push({ url: '/api/demo-data/remove', body: r.request().postDataJSON() });
     return json(r, { ok: true, dry_run: true, confirm: REMOVE_CODE, would_remove: [
       { id: DEMO_SPACE.id, kind: 'ip_space', label: 'bloxsmith-demo-sholland', exists: true, blocked: 'the demo server still uses it' }] });
   });
-  await page.goto('/#overview');
-  const pane = await openPurposeSettings(page);
+  const pane = await openDemoData(page);
   await pane.getByRole('button', { name: 'Remove demo data' }).click();
   await expect(pane.getByText('Kept: the demo server still uses it')).toBeVisible();
   await expect(pane.getByText('Nothing to change: everything here is kept.')).toBeVisible();
@@ -504,23 +471,21 @@ test('check 9d: Remove demo data with everything kept offers no button and says 
 
 test('check 10: read-only, a refused write and an unknown person each show the real reason and change nothing', async ({ page }) => {
   // Read-only account: the buttons are off and say why.
-  const calls = await world(page, { purpose: 'demo', demo: NONE, writable: false });
-  await page.goto('/#overview');
-  const pane = await openPurposeSettings(page);
+  const calls = await world(page, { demo: NONE, writable: false });
+  const pane = await openDemoData(page);
   await expect(pane.getByRole('button', { name: 'Set up demo data' })).toBeDisabled();
   await expect(pane).toContainText('Lab is look only');
   expect(calls.posts).toEqual([]);
 });
 
 test('check 10b: a write lock or wrong account refusal is shown as the server said it, and nothing is made', async ({ page }) => {
-  const calls = await world(page, { purpose: 'demo', demo: NONE });
+  const calls = await world(page, { demo: NONE });
   await page.route('**/api/demo-data', (r) => {
     if (r.request().method() === 'GET') return r.fallback();
     calls.posts.push({ url: '/api/demo-data', body: r.request().postDataJSON() });
     return json(r, { ok: false, error: 'Writes are locked on this Bloxsmith. Unlock them in Settings, under Write access.' }, 423);
   });
-  await page.goto('/#overview');
-  const pane = await openPurposeSettings(page);
+  const pane = await openDemoData(page);
   await pane.getByRole('button', { name: 'Set up demo data' }).click();
   await expect(pane.getByRole('alert')).toContainText('Writes are locked on this Bloxsmith.');
   await expect(pane.getByRole('button', { name: /^Make (this change|these \d+ changes)$/ })).toHaveCount(0);
@@ -528,7 +493,7 @@ test('check 10b: a write lock or wrong account refusal is shown as the server sa
 });
 
 test('check 10c: when the signed-in person cannot be told, setup and examples say so and offer nothing to run', async ({ page }) => {
-  const calls = await world(page, { purpose: 'demo', demo: { ok: false, error: 'Bloxsmith could not read who owns this API key.' } });
+  const calls = await world(page, { demo: { ok: false, error: 'Bloxsmith could not read who owns this API key.' } });
   await page.goto('/#automate');
   await openJob(page, 'Reserve an IP');
   await examples(page).locator('summary').click();
@@ -540,7 +505,7 @@ test('check 10c: when the signed-in person cannot be told, setup and examples sa
 });
 
 test('check 10d: the folded examples and their rows work from the keyboard', async ({ page }) => {
-  await world(page, { purpose: 'demo' });
+  await world(page);
   await page.goto('/#automate');
   await openJob(page, 'Reserve an IP');
   await examples(page).locator('summary').focus();
@@ -551,31 +516,19 @@ test('check 10d: the folded examples and their rows work from the keyboard', asy
   await page.keyboard.press('Space');
   await toDevice(shownJob(page));
   await expect(shownJob(page).getByLabel('Name (optional)')).toHaveValue('printer-02');
-  // The two choices are one radio group: arrow keys move between them.
-  const purpose = await openPurposeSettings(page);
-  const demo = purpose.getByRole('radio', { name: 'Demos and practice' });
-  await demo.focus();
-  await page.keyboard.press('ArrowDown');
-  await expect(settings(page).getByRole('radio', { name: 'My real network' })).toBeChecked();
-  expect(await page.evaluate(() => localStorage.getItem('purpose'))).toBe('network');
 });
 
 test.describe('on a touch screen', () => {
   test.use({ hasTouch: true, viewport: { width: 1024, height: 900 } });
-  test('check 10e: the folded examples open and fill with a tap, and the choice can be tapped', async ({ page }) => {
-    await world(page, { purpose: 'demo' });
+  test('check 10e: the folded examples open and fill with a tap', async ({ page }) => {
+    await world(page);
     await page.goto('/#automate');
     await openJob(page, 'Reserve an IP');
     await examples(page).locator('summary').tap();
     await examples(page).getByRole('button', { name: /printer-02/ }).tap();
     await toDevice(shownJob(page));
     await expect(shownJob(page).getByLabel('Name (optional)')).toHaveValue('printer-02');
-    // No sideways scroll at phone width with the examples open.
+    // No sideways scroll with the examples open.
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-    const purpose = await openPurposeSettings(page);
-    await purpose.locator('label').filter({ hasText: 'My real network' }).tap();
-    await expect(settings(page).getByRole('radio', { name: 'My real network' })).toBeChecked();
-    await settings(page).getByRole('button', { name: 'Close' }).tap();
-    await expect(examples(page)).toHaveCount(0);
   });
 });

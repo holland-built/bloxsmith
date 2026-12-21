@@ -52,7 +52,11 @@ import './EvidenceList.css'
 // open. Coming back with the browser's Back puts it all back.
 const remembered = new Map()
 // What was picked or typed for one Infoblox account is not the next one's.
-if (typeof window !== 'undefined') window.addEventListener('bx:tenant-changed', () => remembered.clear())
+// The browser's history names the row too, and a list drawn again would read it there.
+if (typeof window !== 'undefined') window.addEventListener('bx:tenant-changed', () => {
+  remembered.clear()
+  if (window.history.state?.evidenceRow != null) mark({ evidenceRow: null })
+})
 const PHONE = '(max-width: 740px)'
 const isPhone = () => window.matchMedia(PHONE).matches
 // Marks this step in the browser's history, so only Back (never a fresh visit)

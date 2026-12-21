@@ -174,7 +174,7 @@ test('appearance controls fit phone and desktop in both themes', async ({ page }
       await page.setViewportSize({ width, height: 1000 });
       await page.reload();
       await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
-      await expect(result(page).getByRole('group', { name: 'Colour', exact: true }).getByRole('button')).toHaveCount(8);
+      await expect(result(page).getByRole('group', { name: 'Color', exact: true }).getByRole('button')).toHaveCount(8);
       await expect(result(page).locator('.recharts-bar-rectangle path').first()).toBeVisible();
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
       await page.screenshot({ path: `test-results/chart-show-${theme}-${width}.png`, fullPage: true });

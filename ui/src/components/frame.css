@@ -148,3 +148,6 @@
 /* The search box while its file is on its way, where the search will be. */
 .search-wait { position: fixed; z-index: 200; top: 18vh; inset-inline: 0; max-width: 420px; margin-inline: auto; border: 1px solid var(--color-border); border-radius: var(--radius-surface); background: var(--color-card); }
 .search-wait input { width: 100%; padding: 12px 16px; background: transparent; color: var(--color-txt); font-size: var(--text-copy); outline: 2px solid var(--color-accent-mark); outline-offset: -2px; border-radius: inherit; }
+
+/* Links to the other pages of a part mean nothing on paper. */
+@media print { .frame-sub { display: none; } }

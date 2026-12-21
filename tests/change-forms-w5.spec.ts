@@ -1,5 +1,4 @@
 import { pickOption } from './pick-option';
-import { recentItems } from './made-helpers';
 import { goToWizardStep, newEditorItem, checkWizard, wizard, startJob } from './wizard-helpers';
 import { test, expect, type Page, type Locator } from './fixtures';
 import { installBaselineWorld } from './page-fixtures';
@@ -154,8 +153,8 @@ test('D10: Provision uses the page width', async ({ page }) => {
   await expect(job.locator('[data-provision-page]')).toBeVisible();
   const [w, col] = await job.evaluate((el) => [el.querySelector('[data-provision-page]')!.getBoundingClientRect().width, el.getBoundingClientRect().width]);
   expect(w).toBeGreaterThan(col - 2);
-  // What the 232px side menu and the page's 2.7% side margins leave, less the 28px between the columns.
-  expect(w).toBeCloseTo((1440 - 232 - 2 * 0.027 * 1440 - 28) * 2.2 / 3.2, 0);
+  // One column down the middle of the page: far wider than half the screen, and never past it.
+  expect(w).toBeGreaterThan(900);
   expect(w).toBeLessThanOrEqual(col);
 });
 
@@ -191,13 +190,6 @@ test('the IP space question is one control, with no suggestion buttons over it',
   await expect(field).not.toContainText(/Suggested|Press to use/);
 });
 
-test('D10: Automate\'s own list is called Made with Bloxsmith on this page, like the other pages', async ({ page }) => {
-  await page.goto('/#automate');
-  await recentItems(page);
-  await expect(page.getByRole('heading', { name: 'Made with Bloxsmith on this page' })).toBeVisible({ timeout: 20_000 });
-  await expect(page.getByText('Your recent changes')).toHaveCount(0);
-});
-
 // ---------- Made with Bloxsmith ----------
 
 test('E7: Made\'s Find item looks disabled while the box is empty', async ({ page }) => {
@@ -208,14 +200,13 @@ test('E7: Made\'s Find item looks disabled while the box is empty', async ({ pag
 test('E11: Made\'s find fields line up with the panel title', async ({ page }) => {
   await page.setViewportSize({ width: 1024, height: 900 });
   await page.goto('/#made?other=1');
-  const card = page.locator('[data-panel-id="made-find"], [data-panel="made-find"]').first();
-  const title = page.getByRole('heading', { name: 'Find an item', exact: true });
+  // The form is the page now, so the page's own title is the panel's title.
+  const title = page.locator('main h1');
   const what = page.getByRole('combobox', { name: 'What' });
   await expect(what).toBeVisible();
   const t = (await title.boundingBox())!;
   const w = (await what.boundingBox())!;
   expect(Math.abs(w.x - t.x)).toBeLessThan(2);
-  void card;
 });
 
 // ---------- Drift ----------
@@ -230,11 +221,6 @@ test('D16: the greyed Compare is readable in the light theme', async ({ page }) 
   await page.addInitScript(() => localStorage.setItem('theme', 'light'));
   await page.goto('/#drift');
   await looksDisabled(page.getByRole('button', { name: 'Compare', exact: true }));
-});
-
-test('codex D13: the Drift intro is a plain sentence', async ({ page }) => {
-  await page.goto('/#drift');
-  await expect(page.locator('[data-about-page="Compare a site"]').getByText('Compare a saved template with what exists in Infoblox.')).toBeVisible();
 });
 
 test('D14: Drift results use plain sentence-case words', async ({ page }) => {

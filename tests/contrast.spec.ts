@@ -105,6 +105,9 @@ const PROBE = `
       if (skip.includes(el.getAttribute('type') || '')) continue;
       if (el.offsetParent === null) continue;
       if (el === document.activeElement) continue;
+      // "Automatic refresh" on the bottom line reads as a sentence, not a box:
+      // it has no outline to see in either theme, on purpose.
+      if (el.closest('.frame-foot')) continue;
       const cs = getComputedStyle(el);
       // A field with no outline of its own (the palette's search row, the
       // Dossier query bar) is bounded by its container, not by this rule.
@@ -378,17 +381,17 @@ test('dark theme: all eleven house root tokens resolve to hex', async ({ page })
   await open(page, 'dark', '#overview');
   await expect(page.locator('html')).toHaveAttribute('data-astryx-theme', 'bloxsmith-house');
   const expected = {
-    '--color-background-body': '#101815',
-    '--color-background-card': '#101815',
-    '--color-text-primary': '#f3faf6',
-    '--color-text-secondary': '#b4c5bd',
-    '--color-border': '#34473d',
-    '--color-accent': '#09663e',
-    '--color-accent-hover': '#05492c',
-    '--color-accent-pressed': '#043a23',
-    '--color-accent-muted': '#123b2c',
-    '--color-link': '#81efaf',
-    '--color-on-accent': '#ffffff',
+    '--color-background-body': '#050607',
+    '--color-background-card': '#050607',
+    '--color-text-primary': '#fcfcfd',
+    '--color-text-secondary': '#aeb6c2',
+    '--color-border': '#414347',
+    '--color-accent': '#e2e3e5',
+    '--color-accent-hover': '#c9cbcf',
+    '--color-accent-pressed': '#b4b7bc',
+    '--color-accent-muted': '#21312f',
+    '--color-link': '#9ebeea',
+    '--color-on-accent': '#131416',
   };
   const actual = await page.evaluate(names => {
     const style = getComputedStyle(document.documentElement);
@@ -403,8 +406,8 @@ for (const theme of ['dark', 'light'] as const) {
     await open(page, theme, '#overview');
     const tokens = ['--color-bg', '--color-card', '--color-txt', '--color-muted', '--color-border', '--color-accent', '--color-on-accent', '--color-accent-muted', '--color-field-border'];
     const expected = theme === 'light'
-      ? ['#ffffff', '#ffffff', '#14221e', '#52645d', '#d8e1dd', '#09663e', '#ffffff', '#e9f8f0', '#73867d']
-      : ['#101815', '#101815', '#f3faf6', '#b4c5bd', '#34473d', '#09663e', '#ffffff', '#123b2c', '#6f867b'];
+      ? ['#ffffff', '#ffffff', '#282a30', '#61616b', '#e4e2e4', '#181d26', '#ffffff', '#e1f3eb', '#797983']
+      : ['#050607', '#050607', '#fcfcfd', '#aeb6c2', '#414347', '#e2e3e5', '#131416', '#21312f', '#838891'];
     const actual = await page.evaluate((names) => {
       const style = getComputedStyle(document.documentElement);
       return names.map((name) => style.getPropertyValue(name).trim().toLowerCase().replace(/^#([a-f0-9])([a-f0-9])([a-f0-9])$/, '#$1$1$2$2$3$3'));
@@ -479,10 +482,9 @@ for (const theme of ['dark', 'light'] as const) {
     const routes: Array<[route: string, floor: number]> = [
       ['#overview', 40],
       ['#assets', 20],
-      // 20, not 40, since the 2026-11-10 restyle moved the band's captions,
-      // the intro paragraph and the legend into tips: a loaded #changes on
-      // the page fixture now holds 38 quiet-text elements, by design.
-      ['#changes', 20],
+      // 10 since the calm look: one plain table with its values in ink, so a
+      // loaded #changes on the page fixture holds 15 quiet-text elements, by design.
+      ['#changes', 10],
       ['#dossier?q=172.16.128.1', 40],
     ];
     const failures: string[] = [];
@@ -560,7 +562,7 @@ const FIELD_BORDER_SURFACES = ['--color-field', '--color-card', '--color-bg'];
 
 // Pages with fields of every kind: filter boxes and dropdowns in panel headers,
 // whole forms, date inputs, a textarea.
-const FIELD_ROUTES = ['#overview', '#automate', '#automate?job=network&more=1', '#audit', '#ai'];
+const FIELD_ROUTES = ['#network', '#dns', '#automate?job=network&more=1', '#audit', '#assets'];
 
 type Edge = { hex: string; bg: string; exact: number };
 type FieldBorder = { what: string; inside: Edge; outside: Edge };

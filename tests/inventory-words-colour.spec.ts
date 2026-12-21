@@ -55,33 +55,14 @@ for (const theme of ['dark', 'light']) {
       await installBaselineWorld(page);
     });
 
-    // The big "Start with" button left Overview on 2026-11-25 (owner's pick).
-    test('A7: Overview\'s text-only actions are link blue, and its secondary buttons are plain', async ({ page }) => {
+    test('A7: Overview\'s text-only actions are all the link color', async ({ page }) => {
       await page.goto('/#overview');
-      await expect(page.locator('.br a.br-btn').first()).toBeVisible({ timeout: 20_000 });
+      await page.locator('[data-problem="hosts-offline"] button').click({ timeout: 20_000 });
+      await expect(page.locator('.ov-more-links a', { hasText: 'View hosts' })).toBeVisible();
       const link = await computed(page, 'color', 'var(--color-link)');
-      const textActions = page.locator('.ov-act');
-      expect(await textActions.count()).toBeGreaterThan(0);
+      const textActions = page.locator('.calm-act button, .ov-more-links a, .ov-foot a');
+      expect(await textActions.count()).toBeGreaterThan(4);
       for (const el of await textActions.all()) expect(await el.evaluate((e) => getComputedStyle(e).color)).toBe(link);
-      // "View hosts" and Hide are secondary buttons, field-coloured, not the
-      // picked tint (GUI audit R2-A8).
-      const primaryText = await computed(page, 'color', 'var(--color-on-accent)');
-      await expect(page.locator('.br a.br-btn')).toHaveCount(1);
-      for (const el of await page.locator('.br a.br-btn').all()) expect(await el.evaluate((e) => getComputedStyle(e).color)).toBe(primaryText);
-      const primaryFill = await computed(page, 'backgroundColor', 'var(--color-accent)');
-      expect(await page.locator('.br a.br-btn').evaluate((e) => getComputedStyle(e).backgroundColor)).toBe(primaryFill);
-      const quietActions = page.locator('.br a.br-morning');
-      await expect(quietActions).toHaveCount(1);
-      const quietText = await computed(page, 'color', 'var(--color-txt)');
-      const quietFill = await computed(page, 'backgroundColor', 'var(--color-card)');
-      for (const el of await quietActions.all()) {
-        expect(await el.evaluate((e) => getComputedStyle(e).color)).toBe(quietText);
-        expect(await el.evaluate((e) => getComputedStyle(e).backgroundColor)).toBe(quietFill);
-      }
-      // The folds' own headings are plain text too.
-      const folds = page.locator('.br-fold h2 button');
-      await expect(folds).toHaveCount(2);
-      for (const el of await folds.all()) expect(await el.evaluate((e) => getComputedStyle(e).color)).toBe(quietText);
     });
 
     test('B4: a zone problem graded Review is amber on DNS, count and zone alike', async ({ page }) => {
@@ -91,8 +72,9 @@ for (const theme of ['dark', 'light']) {
       expect(await n.evaluate((el) => getComputedStyle(el).color)).toBe(await computed(page, 'color', 'var(--color-warn)'));
       const row = panel(page, 'dns-zones').locator('[data-ev-row]').filter({ hasText: 'other.example.' });
       await row.click();
+      // In the picked row's details the amber is the one measured for that fill.
       const said = panel(page, 'dns-zones').getByRole('region', { name: 'other.example. details' }).getByText('cache time too short', { exact: true }).last();
-      expect(await said.evaluate((el) => getComputedStyle(el).color)).toBe(await computed(page, 'color', 'var(--color-warn)'));
+      expect(await said.evaluate((el) => getComputedStyle(el).color)).toBe(await computed(page, 'color', 'var(--color-warn-on-pick)'));
     });
 
     test('B13: healthy marks reach 3:1 on their surfaces, and table marks stay quiet', async ({ page }) => {

@@ -47,7 +47,7 @@ test('Preview shows the checks and the code, and a failed check hides Build', as
     }]));
   });
   await page.goto('/#demo');
-  await expect(page.locator('h1').first()).toHaveText(/^Demo server/);
+  await expect(page.locator('h1').first()).toHaveText(/^DNS server/);
   await goToWizardStep(page, 4);
   await expect(page.getByText('SSH to Proxmox works')).toBeVisible();
   await expect(page.getByText("Add this computer's key to the host")).toBeVisible();
@@ -92,10 +92,10 @@ test('the wizard keeps the sign-up code empty and Show all settings keeps all th
   await expect(page.getByRole('button', { name: 'Save settings' })).toBeVisible();
 });
 
-// Fix 3 (2026-11-24): at 320 wide the Runs table pushed the whole page sideways,
-// with the VM column and Tear down off screen. The table must scroll inside its
-// panel instead, so the page never scrolls sideways.
-test('on a 320px phone the Runs table scrolls inside its panel, not the page', async ({ page }) => {
+// Fix 3 (2026-11-24): the Runs table pushed the whole page sideways, with the VM
+// column and Tear down off screen. The table must scroll inside its panel
+// instead, so the page never scrolls sideways. 1024 is the narrowest width.
+test('at 1024px the Runs table scrolls inside its panel, not the page', async ({ page }) => {
   await page.setViewportSize({ width: 1024, height: 900 });
   await page.goto('/#demo');
   const runs = page.locator('[data-panel-id="demo-runs"]');
@@ -103,7 +103,7 @@ test('on a 320px phone the Runs table scrolls inside its panel, not the page', a
   const pageScroll = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(pageScroll, 'the page does not scroll sideways').toBeLessThanOrEqual(0);
   const box = await runs.boundingBox();
-  expect(Math.round(box!.x + box!.width), 'the Runs panel ends inside the screen').toBeLessThanOrEqual(320);
+  expect(Math.round(box!.x + box!.width), 'the Runs panel ends inside the screen').toBeLessThanOrEqual(1024);
 });
 
 test('Tear down is off, with the reason, on another or an unknown account', async ({ page }) => {

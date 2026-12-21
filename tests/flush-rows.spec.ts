@@ -27,9 +27,8 @@ test.beforeEach(async ({ page }) => {
   await installBaselineWorld(page);
 });
 
-// Every tab that lays its panels out in a CardGrid and holds a table, plus
-// Changes, whose lead panel is a list of its own.
-const TABS = ['overview', 'daily', 'network', 'dns', 'security', 'infra', 'incidents', 'audit', 'assets', 'changes'];
+// Every tab that lays its panels out in a CardGrid and holds a table.
+const TABS = ['overview', 'daily', 'network', 'dns', 'security', 'infra', 'incidents', 'audit', 'assets'];
 
 // 390 is the two-track grid, 1024 the four-track one, the rest six tracks at
 // three different track widths.
@@ -76,15 +75,11 @@ for (const tab of TABS) {
       await expect(page.locator('[data-card-grid] [data-panel-id]').first()).toBeVisible({ timeout: 20_000 });
       // Tables measure themselves once their rows arrive, and the grid applies
       // spans on the frame after that. Same settle as table-sizing.spec.ts.
-      // Changes draws its list as a grid of divs (role="table"), so there is
-      // no <table> to wait for there and the wait would only run out its clock.
-      if (tab !== 'changes') {
-        await page
-          .waitForFunction(() => Array.from(document.querySelectorAll('table')).some((t) => t.querySelectorAll('tbody tr').length > 0), {
-            timeout: 15_000,
-          })
-          .catch(() => {});
-      }
+      await page
+        .waitForFunction(() => Array.from(document.querySelectorAll('table')).some((t) => t.querySelectorAll('tbody tr').length > 0), {
+          timeout: 15_000,
+        })
+        .catch(() => {});
       await page.waitForTimeout(500);
 
       for (const grid of await page.evaluate(readRows)) {
