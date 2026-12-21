@@ -399,7 +399,7 @@ export default function Editor({ start: params = {}, ro = false, tenant }) {
     view: (viewsApi.data?.views ?? []).map((v) => ({ value: v.id, label: v.name || v.id })),
     block: (blocksApi.data?.blocks ?? []).map((b) => ({
       value: b.id,
-      label: b.address ? `${withSize(`${b.address}${b.cidr ? `/${b.cidr}` : ''}`)}${b.name ? ` — ${b.name}` : ''}` : b.name || b.id,
+      label: b.address ? `${withSize(`${b.address}${b.cidr ? `/${b.cidr}` : ''}`)}${b.name ? `, ${b.name}` : ''}` : b.name || b.id,
     })),
     space: (spacesApi.data?.spaces ?? []).map((sp) => ({ value: sp.id, label: sp.name || sp.id })),
     space_name: (spacesApi.data?.spaces ?? []).filter((sp) => sp.name).map((sp) => ({ value: sp.name, label: sp.name })),
@@ -409,7 +409,7 @@ export default function Editor({ start: params = {}, ro = false, tenant }) {
       .map((v) => ({ value: v, label: v })),
     block_addr: allBlocks.filter((b) => b.address && b.cidr).map((b) => ({
       value: `${b.address}/${b.cidr}`,
-      label: `${withSize(`${b.address}/${b.cidr}`)}${b.name ? ` — ${b.name}` : ''}`,
+      label: `${withSize(`${b.address}/${b.cidr}`)}${b.name ? `, ${b.name}` : ''}`,
     })),
   }
   const pickApi = { view: viewsApi, block: blocksApi, space: spacesApi, space_name: spacesApi, template: templatesApi, site: allBlocksApi, block_addr: allBlocksApi }

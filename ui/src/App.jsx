@@ -33,7 +33,7 @@ const ChartBuilder = lazy(() => import('./tabs/ChartBuilder.jsx'))
 const DemoServer = lazy(() => import('./tabs/DemoServer.jsx'))
 const Lab = lazy(() => import('./tabs/Lab.jsx'))
 const Automate = lazy(() => import('./tabs/AutomatePage.jsx'))
-const PageIndex = lazy(() => import('./components/PageIndex.jsx'))
+const Demos = lazy(() => import('./tabs/Demos.jsx'))
 const DossierPage = lazy(() => import('./components/DossierPage.jsx'))
 import { PageHelp, Skeleton } from './components/ui.jsx'
 import { MACHINE_TEXT } from './lib/machineText.js'
@@ -75,7 +75,7 @@ import { JOB_TITLES, jobPageTitle } from './lib/automateJobs.js'
 import { PRESENT } from './lib/presentLink.js'
 import { JOB_WORDS, PAGE_NAMES, PAGE_WORDS } from './lib/pageNames.js'
 const HeaderHelp = lazy(() => import('./components/HeaderHelp.jsx'))
-import AboutPage from './components/AboutPage.jsx'
+import { PageTitle } from './components/kit.jsx'
 import { useHashParams } from './lib/hash.js'
 import { followHeader } from './lib/headerHeight.js'
 import { NavIcon } from './components/JobNav.jsx'
@@ -92,8 +92,8 @@ import { offNames, partsFor, pageOn, jobOn, useGroups } from './lib/groups.js'
 const Provision = lazy(() => import('./tabs/Provision.jsx'))
 const DemoData = () => (
   <div className="px-6 py-5">
-    <AboutPage page="Regional sites" title />
-    <Provision mode="seed" />
+    <PageTitle>Demo network</PageTitle>
+    <div className="job-page"><Provision mode="seed" /></div>
   </div>
 )
 
@@ -155,8 +155,8 @@ function hashTab() {
   return PAGES.some((t) => t.id === h) ? h : 'overview'
 }
 
-// Demos is one page that lists every demo (components/PageIndex.jsx).
-const DEMOS_PAGE = { id: 'demos', label: 'Demos', el: PageIndex }
+// Demos is one page that lists every demo.
+const DEMOS_PAGE = { id: 'demos', label: 'Demos', el: Demos }
 const PAGES = [...TABS, ...HIDDEN_PAGES, DEMOS_PAGE]
 
 // Dev-only completeness check: a page in no part (lib/parts.js) has no tab lit

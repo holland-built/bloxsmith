@@ -1,6 +1,5 @@
 import TextInput from '../components/ax/TextInput.jsx'
 import Button from '../components/ax/Button.jsx'
-import AboutPage from '../components/AboutPage.jsx'
 import { useEffect, useMemo, useReducer, useRef, useState } from 'react'
 import { failureText, NO_PERMISSION, useApi } from '../lib/api.js'
 import { chainRows, eventTally, foldNightly, joinPages, olderPages, pageOf, readShortfall, truncationNote } from '../lib/auditChain.js'
@@ -148,13 +147,7 @@ export default function Audit() {
 
   return (
     <div data-layout="record" className="w-full px-6 py-5">
-      <div className="ov-look mb-1">
-        <div className="ov-head">
-          <PageTitle>Activity</PageTitle>
-          <UpdatedPill api={chain} tip="When Bloxsmith's change record last arrived. It refreshes every 30 seconds." />
-        </div>
-      </div>
-      <AboutPage page="Activity" />
+      <PageTitle className="mb-4" end={<UpdatedPill api={chain} />}>Activity</PageTitle>
       <TrustStrip chain={chain} entries={entries} />
       {/* The panelIds sit on the call sites, not only on the Card each wrapper
           returns: CardGrid reads panelId off its OWN direct children to apply a
@@ -195,7 +188,7 @@ function ShortRead({ chain }) {
   if (!note) return null
   return (
     <div className="text-note font-medium mb-2" style={{ color: COLORS.warn }}>
-      this list is incomplete — {note}
+      this list is incomplete: {note}
     </div>
   )
 }
@@ -428,7 +421,7 @@ function TrustStrip({ chain, entries }) {
 
   return (
     <div className="ov-look au-look">
-      <section className="ov-card au-strip" aria-label="Can you trust this log" data-tip-placement="below" data-tip-align="start">
+      <section className="au-strip" aria-label="Can you trust this log" data-tip-placement="below" data-tip-align="start">
         <div className={`au-tile au-verdict ${v.state}`} data-verdict={v.state}>
           <div className="au-in">
             <span className="ov-kpi-top"><span>Audit log</span></span>
@@ -441,7 +434,7 @@ function TrustStrip({ chain, entries }) {
                 </Tip>
               </span>
             ) : v.state === 'crit' ? (
-              <span className="au-sub au-why"><b>Broken at entry #{v.at}</b>{v.why ? <> — {v.why}</> : null}</span>
+              <span className="au-sub au-why"><b>Broken at entry #{v.at}</b>{v.why ? <>: {v.why}</> : null}</span>
             ) : v.state === 'warn' ? (
               v.why ? <span className="au-sub au-why">{v.why}</span> : null
             ) : null}
@@ -523,7 +516,7 @@ function LoadOlder({ more }) {
         label={more.loadingOlder ? 'Loading older…' : 'Load older'} />
       {more.olderError ? (
         <span className="text-note" style={{ color: COLORS.warn }}>
-          could not load older entries — {more.olderError}
+          could not load older entries: {more.olderError}
         </span>
       ) : null}
     </div>
@@ -599,7 +592,7 @@ function AuditTable({ raw, entries, chain, panelId, more }) {
               type="button"
               aria-expanded={nightlyOpen}
               onClick={() => setNightlyOpen((o) => !o)}
-              className="flex items-center gap-2 max-w-full max-md:min-h-11 text-note text-left rounded-control cursor-pointer hover:bg-pick-bg"
+              className="flex items-center gap-2 max-w-full text-note text-left rounded-control cursor-pointer hover:bg-pick-bg"
             >
               <span aria-hidden="true" className="w-3 text-muted">{nightlyOpen ? '−' : '+'}</span>
               <span>{v}</span>

@@ -1,5 +1,6 @@
 import Button from '../components/ax/Button.jsx'
 import '../components/ax/choices.css'
+import '../components/automation.css'
 import TextInput from '../components/ax/TextInput.jsx'
 import ItemLink from '../components/ItemLink.jsx'
 import { createContext, lazy, Suspense, useContext, useEffect, useId, useMemo, useState, useSyncExternalStore } from 'react'
@@ -14,7 +15,7 @@ import { SHARE_PICKER, useApi } from '../lib/api.js'
 import { useSpaceOptions } from '../lib/spaceOptions.js'
 import { withSize } from '../lib/sizes.js'
 import { useHold } from '../lib/useHold.js'
-import { DevicesInput, PageRail } from '../components/kit.jsx'
+import { DevicesInput } from '../components/kit.jsx'
 import { dhcpSkips } from '../lib/dhcpSkips.js'
 import { authFetch, withChangeRef, withToken } from '../lib/authFetch.js'
 import { templateScanErrors } from '../lib/templateScanErrors.js'
@@ -68,7 +69,7 @@ const inputCls = `${FIELD_CLS} w-full`
 // not tell where a write would land". The last is not read-only; it is unknown.
 const WriteTarget = createContext(null)
 
-function useWriteAccess() {
+function useWriteAccess(mode) {
   const ro = useReadOnly(mode === 'seed' ? 'demos' : 'automation')
   const tenant = useMemo(() => sure(ro), [ro])
   return { ...ro, loading: ro.read === 'checking', error: ro.read === 'failed' && !ro.data && 'Could not read whether this account allows changes.', tenant }
@@ -143,21 +144,16 @@ function useRole() {
 export default function Provision({ mode, seed }) {
   const role = useRole()
   const isAdmin = role === 'admin'
-  const writeTarget = { ...useWriteAccess(), draftAccount: useDraftAccount() }
+  const writeTarget = { ...useWriteAccess(mode), draftAccount: useDraftAccount() }
 
   return (
     <WriteTarget.Provider value={writeTarget}>
-    <PageRail narrow>
     <div data-provision-page="" className="pt-3">
       <div className="flex justify-end mb-1">
         {role && (
           <span
             data-role-badge=""
-            className="text-note font-medium px-2 py-0.5 rounded-mark"
-            // A role is not a state. This was green for an admin, amber for an
-            // operator and RED for a viewer, so somebody with read access was
-            // shown the colour this app uses for a failure.
-            style={{ background: 'var(--pill-neutral-bg)', color: 'var(--pill-neutral-fg)' }}
+            className="text-copy text-muted"
           >
             {role.charAt(0).toUpperCase() + role.slice(1)}
           </span>
@@ -168,7 +164,6 @@ export default function Provision({ mode, seed }) {
 
       {mode === 'subnet' ? <SubnetMode seed={seed} /> : mode === 'site' ? <SiteMode isAdmin={isAdmin} seed={seed} /> : <SeedMode isAdmin={isAdmin} />}
     </div>
-    </PageRail>
     </WriteTarget.Provider>
   )
 }
@@ -324,7 +319,7 @@ function RowsRollup({ rows, failedLabel }) {
   )
 }
 
-const previewMsg = (verb) => `Preview only — nothing has been written. Review the plan, then ${verb}.`
+const previewMsg = (verb) => `Preview only. Nothing has been written. Review the plan, then ${verb}.`
 
 // runOutcome classifies a finished seed/teardown-seed run from the terminal
 // stream frame's explicit counts (backend now ships succeeded/failed/skipped/
@@ -456,7 +451,7 @@ function SubnetMode({ seed }) {
       </Card>
 
       <Card key="provision-subnet-log" title="Live log" panelId="provision-subnet-log" span={6}>
-        <LogView log={flow.log} doneLabel={flow.status === 'previewed' ? 'plan complete — nothing written' : 'done'}
+        <LogView log={flow.log} doneLabel={flow.status === 'previewed' ? 'plan complete, nothing written' : 'done'}
           blockedBy={spaceOpts.error && spaces.length === 0 ? 'IP spaces' : ''} />
       </Card>
 
@@ -581,7 +576,7 @@ function SiteMode({ isAdmin, seed }) {
               <div className="text-note text-muted">Could not be read:</div>
               {templateScanErrors(templates).map((s) => (
                 <div key={s.key} className="font-mono text-note" style={{ color: COLORS.crit }}>
-                  ✕ {s.name} — {s.reason}
+                  ✕ {s.name}: {s.reason}
                 </div>
               ))}
             </div>
@@ -625,7 +620,7 @@ function SiteMode({ isAdmin, seed }) {
       </Card>
 
       <Card key="provision-site-log" title="Live log" panelId="provision-site-log" span={6}>
-        <LogView log={build.log} doneLabel={build.status === 'previewed' ? 'plan complete — nothing written' : 'done'}
+        <LogView log={build.log} doneLabel={build.status === 'previewed' ? 'plan complete, nothing written' : 'done'}
           blockedBy={templatesApi.error && templates.length === 0 ? 'site templates' : ''} />
       </Card>
 
@@ -637,7 +632,7 @@ function SiteMode({ isAdmin, seed }) {
           <div className="flex flex-col gap-0.5">
             {dhcpSkips(built).map((s) => (
               <div key={s.key} className="font-mono text-note" style={{ color: COLORS.crit }}>
-                ✕ {s.name}{s.subnet ? <> on <ItemLink kind="network" value={s.subnet} /></> : ''}{s.range ? ` (${s.range})` : ''} — {s.reason}
+                ✕ {s.name}{s.subnet ? <> on <ItemLink kind="network" value={s.subnet} /></> : ''}{s.range ? ` (${s.range})` : ''}: {s.reason}
               </div>
             ))}
           </div>
@@ -647,7 +642,7 @@ function SiteMode({ isAdmin, seed }) {
       {build.status === 'applied' && built && (
         <Card key="provision-site-result" title="Result" panelId="provision-site-result" span={6}>
           {built.skipped ? (
-            <div className="font-mono text-note text-muted">Skipped — {built.skip_reason || 'already built'}.</div>
+            <div className="font-mono text-note text-muted">Skipped: {built.skip_reason || 'already built'}.</div>
           ) : (
             <div className="font-mono text-note flex flex-col gap-0.5">
               <div><span className="text-muted">Block: </span>{built.block_address || '—'}</div>
@@ -707,7 +702,7 @@ function SiteMode({ isAdmin, seed }) {
 
       {teardown.log.length > 0 && (
         <Card key="provision-site-teardown-log" title="Teardown log" panelId="provision-site-teardown-log" span={6}>
-          <LogView log={teardown.log} doneLabel={teardown.status === 'previewed' ? 'plan complete — nothing deleted' : 'done'} />
+          <LogView log={teardown.log} doneLabel={teardown.status === 'previewed' ? 'plan complete, nothing deleted' : 'done'} />
         </Card>
       )}
       {torn && (
@@ -730,7 +725,7 @@ function SiteMode({ isAdmin, seed }) {
               <div key={z.id}><span className="text-muted">Reverse zone: </span><ItemLink kind="zone" value={z.fqdn} /> (kept: {z.reason})</div>
             ))}
             {torn.unconfirmed_note && <div style={{ color: COLORS.warn }}>{torn.unconfirmed_note}</div>}
-            {teardown.status === 'previewed' && <div style={{ color: COLORS.warn }}>Preview — nothing was deleted.</div>}
+            {teardown.status === 'previewed' && <div style={{ color: COLORS.warn }}>Preview. Nothing was deleted.</div>}
           </div>
         </Card>
       )}
@@ -797,11 +792,7 @@ function SeedMode({ isAdmin }) {
     // Its own key, for the reason spelled out on the subnet grid above.
     <CardGrid layoutKey="provision-seed">
       <Card key="provision-seed-request" title="Multi-region demo data" panelId="provision-seed-request" span={6}>
-        <div className="text-note text-dim mb-3">
-          Makes a full set of demo sites, networks, and zones across the selected regions from the template
-          library. Preview the plan before writing real objects — this creates a lot of them.
-        </div>
-        <Suspense><RealAccount tenant={tenant} note="Regional sites creates and deletes real items in Infoblox." />
+        <Suspense><RealAccount tenant={tenant} note="A demo network creates and deletes real items in Infoblox." />
           <RegionalJob at="regional" here={here} mine={shown(seed) || shown(teardown)} onGoing={setElsewhere} /></Suspense>
         <div data-form-cols="" className="flex flex-col gap-3">
           {['amer', 'emea', 'apac', 'aws', 'azure', 'gcp'].map((r) => (
@@ -841,13 +832,13 @@ function SeedMode({ isAdmin }) {
             error={
               seed.error ||
               (seedEnd === 'failed'
-                ? `Demo data failed — 0 of ${seedOutcome.total} template(s) succeeded.`
+                ? `Demo data failed: 0 of ${seedOutcome.total} template(s) succeeded.`
                 : null)
             }
             message={
               seed.status === 'previewed' ? previewMsg('Make demo data')
                 : seedEnd === 'partial'
-                  ? `Demo data partly made — ${seedOutcome.succeeded} of ${seedOutcome.total} succeeded, ${seedOutcome.failed} failed.`
+                  ? `Demo data partly made: ${seedOutcome.succeeded} of ${seedOutcome.total} succeeded, ${seedOutcome.failed} failed.`
                 : seedEnd === 'success' ? 'Demo data made.'
                 : null
             }
@@ -866,7 +857,7 @@ function SeedMode({ isAdmin }) {
       </Card>
 
       <Card key="provision-seed-log" title="Live log" panelId="provision-seed-log" span={6}>
-        <LogView log={seed.log} doneLabel={seed.status === 'previewed' ? 'plan complete — nothing written' : 'done'} />
+        <LogView log={seed.log} doneLabel={seed.status === 'previewed' ? 'plan complete, nothing written' : 'done'} />
       </Card>
 
       {seedOutcome && (
@@ -906,14 +897,14 @@ function SeedMode({ isAdmin }) {
             error={
               teardown.error ||
               (tdEnd === 'failed'
-                ? `Teardown failed — 0 of ${teardownOutcome.total} template(s) succeeded.`
+                ? `Teardown failed: 0 of ${teardownOutcome.total} template(s) succeeded.`
                 : null)
             }
             message={
               tdNote ? null
                 : teardown.status === 'previewed' ? previewMsg('Tear down demo')
                 : tdEnd === 'partial'
-                  ? `Teardown partial — ${teardownOutcome.succeeded} of ${teardownOutcome.total} succeeded, ${teardownOutcome.failed} failed.`
+                  ? `Teardown partial: ${teardownOutcome.succeeded} of ${teardownOutcome.total} succeeded, ${teardownOutcome.failed} failed.`
                 : tdEnd === 'success' ? 'Teardown complete.'
                 : null
             }
@@ -933,7 +924,7 @@ function SeedMode({ isAdmin }) {
       )}
       {teardown.log.length > 0 && (
         <Card key="provision-seed-teardown-log" title="Teardown log" panelId="provision-seed-teardown-log" span={6}>
-          <LogView log={teardown.log} doneLabel={teardown.status === 'previewed' ? 'plan complete — nothing deleted' : 'done'} />
+          <LogView log={teardown.log} doneLabel={teardown.status === 'previewed' ? 'plan complete, nothing deleted' : 'done'} />
         </Card>
       )}
       {teardownOutcome && (

@@ -85,7 +85,7 @@ function allocatedText(j, dnsName) {
 // Forward and reverse zones together made one list too long to search
 // (owner, 2026-11-09), so each picker lists one kind (lib/zoneOptions.js).
 
-const subnetLabel = (s) => withSize((s.address || '') + (s.cidr ? `/${s.cidr}` : '')) + (s.name ? ` — ${s.name}` : '')
+const subnetLabel = (s) => withSize((s.address || '') + (s.cidr ? `/${s.cidr}` : '')) + (s.name ? `, ${s.name}` : '')
 
 // A refused delete keeps the server's reason and says the item was not changed.
 function deleteFailure(status, data, what, notDone) {
@@ -381,7 +381,7 @@ export function AllocatePanel({ start = {}, ro = false, account, onRestart }) {
             label="Address block"
             value={block}
             onChange={(v) => { setBlock(v); setSubnetId(''); flow.markStale() }}
-            options={blocks.map((b) => ({ value: b.id, label: b.address ? `${withSize(`${b.address}${b.cidr ? `/${b.cidr}` : ''}`)}${b.name ? ` — ${b.name}` : ''}` : b.name || b.id }))}
+            options={blocks.map((b) => ({ value: b.id, label: b.address ? `${withSize(`${b.address}${b.cidr ? `/${b.cidr}` : ''}`)}${b.name ? `, ${b.name}` : ''}` : b.name || b.id }))}
             placeholder={space ? 'Any address block' : 'Pick an IP space first'}
             disabled={!space}
           />
@@ -558,7 +558,7 @@ export function DnsPanel({ start = {}, ro = false, account, onRestart }) {
 function truncNote(data, rows) {
   if (data == null) return null
   if (data.total != null) return `showing ${rows.length} of ${data.total}`
-  if (data.truncated === true) return `showing first ${rows.length} — more may exist`
+  if (data.truncated === true) return `showing first ${rows.length}, more may exist`
   return null
 }
 
@@ -796,7 +796,7 @@ export function ManageRecordsPanel({ start = {}, ro = false }) {
         setPreview(j.would_update || j)
         setStale(editedWhileBusy.current)
         setStatus('previewed')
-        setMessage('Preview only — nothing has been committed. Review it, then press Make this change.')
+        setMessage('Preview only. Nothing has been committed. Review it, then press Make this change.')
       })
       .catch((e) => { if (mine !== previewRef.current) return; setError(String(e?.message || e)); setStatus('idle'); setPreview(null) })
   }

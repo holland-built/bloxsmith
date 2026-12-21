@@ -181,13 +181,13 @@ export default function UndoAll({ runs, tenant, ro, refetch, lead }) {
           const listed = !r.result && r.fate === 'stays' && r.inside?.length > 0
           return (
             <Fragment key={r.kind + r.id}>
-              <tr className="border-t border-border align-top max-md:block" style={color ? { color } : undefined}>
-                <td className="py-1.5 pr-3 break-words max-md:block max-md:pb-0" style={{ color: r.fate === 'stays' && !r.result ? COLORS.warn : undefined }}>{name(r)}</td>
-                <td className="py-1.5 max-md:block max-md:pt-0">{text}</td>
+              <tr className="border-t border-border align-top" style={color ? { color } : undefined}>
+                <td className="py-1.5 pr-3 break-words" style={{ color: r.fate === 'stays' && !r.result ? COLORS.warn : undefined }}>{name(r)}</td>
+                <td className="py-1.5">{text}</td>
               </tr>
               {listed && (
                 <tr className="max-md:block">
-                  <td colSpan={2} className="pb-2 max-md:block">
+                  <td colSpan={2} className="pb-2">
                     <InsideList inside={r.inside} more={r.more} moreAtLeast={r.moreAtLeast} ro={ro} onDeleted={() => insideDeleted(r)} label={`What is inside ${name(r)}`} />
                     <p className="text-note text-muted pt-1">Delete what is inside, then run Undo all again.</p>
                   </td>

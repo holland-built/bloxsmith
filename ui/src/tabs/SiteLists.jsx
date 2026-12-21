@@ -1,7 +1,6 @@
 import TextInput from '../components/ax/TextInput.jsx'
 import Button from '../components/ax/Button.jsx'
 import '../components/ax/choices.css'
-import AboutPage from '../components/AboutPage.jsx'
 // Site lists: put a list of websites into a security policy (owner,
 // 2026-11-12). The sites come from the top sites, a CSV file or pasted text.
 // Top sites compares Infoblox's InfoRank list of the most popular domains with
@@ -24,7 +23,7 @@ import { ColumnHeading, PageTitle, ReadOnlyNote } from '../components/kit.jsx'
 import { COLORS, FetchError, FIELD_CLS, PreviewApply } from '../components/ui.jsx'
 import { MACHINE_TEXT } from '../lib/machineText.js'
 import FilterSelect from '../components/FilterSelect.jsx'
-import MadeRecent from '../components/MadeRecent.jsx'
+import '../components/automation.css'
 import DeleteCheck from '../components/DeleteCheck.jsx'
 import WritePreview from '../components/WritePreview.jsx'
 import { changesLabel, tickedCount } from '../lib/writeLines.js'
@@ -684,11 +683,11 @@ function SiteLists() {
 
   return (
     <div className="w-full px-6 py-5">
-      <PageTitle className="mb-1">Block or allow websites</PageTitle>
-      <AboutPage page="Block or allow websites" />
+      <PageTitle className="mb-4">Block or allow websites</PageTitle>
+      <div className="job-page">
       <ReadOnlyNote ro={ro} what="Preview works, because it changes nothing. Add to policy is off." />
       <Wizard id="site-lists" title="Add websites to a policy" route="lists" tenant={ro}
-        applyLabel={applyProps.applyLabel} flow={{ ...flow, ...applyProps, readOnly: ro.blocked,
+        applyLabel={applyProps.applyLabel} flow={{ ...flow, ...applyProps, readOnly: ro.off,
           renderPreview: (apply) => flow.previewReply && flow.status === 'previewed'
             ? <PlanView plan={flow.previewReply} threatProps={threatProps} left={split.left} apply={apply} /> : run ? <PartialView run={run} /> : null,
         }}
@@ -822,7 +821,7 @@ function SiteLists() {
         ]} />
       {listMode === 'existing' && listId && <ListSites key={listId} listId={listId} ro={ro.off} />}
       <DailyProposals setup={dailySetup} why={dailyWhy} ro={ro} />
-      <MadeRecent id="lists-made-h" sources={['lists']} ro={ro.off} />
+      </div>
     </div>
   )
 }

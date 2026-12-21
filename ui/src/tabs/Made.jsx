@@ -1,18 +1,18 @@
 import Button from '../components/ax/Button.jsx'
 import TextInput from '../components/ax/TextInput.jsx'
-import AboutPage from '../components/AboutPage.jsx'
-// Undo (owner, 2026-11-13): everything Bloxsmith made and deleted, with Delete
-// on each item still there. Any other item of the same kinds is found and
-// deleted on a view of its own, #made?other=1 (new look, step 2), so Undo shows
-// only recorded work. Every delete asks once, and says whether Bloxsmith made
-// the item. See go/internal/server/made.go.
+// Automation: what Bloxsmith made, with Undo on each line, and at ?show=deleted
+// what was deleted, with Restore. Any other item of the same kinds is found and
+// deleted on a view of its own, #made?other=1. Every delete asks once, and says
+// whether Bloxsmith made the item. See go/internal/server/made.go.
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { authFetch } from '../lib/authFetch.js'
 import { useReadOnly, useWriteTarget } from '../lib/writeTarget.js'
-import { useHashParams } from '../lib/hash.js'
+import { setHashParams, useHashParams } from '../lib/hash.js'
 import { focusPageHeading } from '../lib/focusTrap.js'
-import { PageTitle, ReadOnlyNote } from '../components/kit.jsx'
-import { Card, COLORS, FIELD_CLS, FOCUS_RING } from '../components/ui.jsx'
+import { PageTitle } from '../components/kit.jsx'
+import FindChange from '../components/FindChange.jsx'
+import NewMenu from '../components/NewMenu.jsx'
+import { COLORS, FIELD_CLS } from '../components/ui.jsx'
 import { MACHINE_TEXT } from '../lib/machineText.js'
 import MadeList from '../components/MadeList.jsx'
 import { ChangeLeft } from '../components/ListChange.jsx'
@@ -104,8 +104,7 @@ function FindOther({ ro }) {
   if (left) return <ChangeLeft change={{ sending: false, result: left }} onClose={() => setLeft(null)} />
 
   return (
-    <Card panelId="made-find" title="Find an item" span={6}
-      note="any item of these kinds, made with Bloxsmith or not; each delete asks first">
+    <section aria-label="Find an item" className="job-page">
       <form role="search" aria-label="Find something to delete" onSubmit={find} className="flex flex-wrap items-end gap-2 pb-3">
         <label className="flex flex-col gap-1 text-note text-muted">
           What
@@ -137,45 +136,27 @@ function FindOther({ ro }) {
             ))}
           </ul>
       )}
-    </Card>
+    </section>
   )
 }
 
-// This page's address for one of its two views, keeping every other field.
-function viewHref(params, other) {
-  const { other: _, ...rest } = params
-  const qs = new URLSearchParams(other ? { ...rest, other: '1' } : rest).toString()
-  return qs ? `#made?${qs}` : '#made'
-}
-
-const LINK = `text-copy text-link underline underline-offset-2 ${FOCUS_RING}`
-
-function Note({ ro, what }) {
-  return !!ro.off && <div className="[&_.text-note]:text-copy"><ReadOnlyNote ro={ro} what={what} /></div>
-}
-
-function History({ params }) {
+function List({ gone }) {
   const ro = useReadOnly()
+  const [find, setFind] = useState('')
+  // What was typed for one list is not the other's.
+  const [was, setWas] = useState(gone)
+  if (was !== gone) { setWas(gone); setFind('') }
   return (
     <>
-      <div>
-        <PageTitle className="mb-1">Undo a job</PageTitle>
-        <AboutPage page="Undo a job" />
-        <p className="text-copy text-txt">Not made with Bloxsmith? <a href={viewHref(params, true)} className={LINK}>Delete another item</a></p>
-        {/* A change that came back with no id cannot be listed here to delete. */}
-        <p className="text-copy text-txt">Not sure a change went through? It may be missing here. <a href="#audit" className={LINK}>Look in Activity</a> at the time you made it.</p>
-      </div>
-      <Note ro={ro} what="Delete and Restore still show their previews. Their final buttons are off." />
-      <Card panelId="made-all" title="What Bloxsmith made and deleted" span={6} note="from every page that makes or changes items">
-        <MadeList ro={ro.off} empty="Nothing made with Bloxsmith yet." />
-      </Card>
+      <PageTitle end={<><FindChange value={find} onChange={setFind} /><NewMenu /></>}>Automation</PageTitle>
+      <MadeList ro={ro.off} view={gone ? 'gone' : 'there'} find={find} onClear={() => setFind('')} onShowMade={() => { setFind(''); setHashParams('made') }} />
     </>
   )
 }
 
 // onAccount: the Infoblox account changed under the same saved connection. The
 // page then starts this view afresh, which reads the permission again too.
-function DeleteAnother({ params, onAccount, left }) {
+function DeleteAnother({ onAccount, left }) {
   const { checking, data } = useWriteTarget()
   const account = useReadOnly()
   const tenant = data?.tenant || ''
@@ -189,12 +170,7 @@ function DeleteAnother({ params, onAccount, left }) {
   const ro = checking ? { ...account, readOnly: false, off: 'Checking whether this account allows changes' } : account
   return (
     <>
-      <div>
-        <PageTitle className="mb-1">Delete another item</PageTitle>
-        <p className="text-copy text-txt mb-2">Find any item by name or address and delete it, even if Bloxsmith did not make it. Deleting is permanent.</p>
-        <a href={viewHref(params, false)} className={LINK}>Back to Undo a job</a>
-      </div>
-      <Note ro={ro} what="Delete still shows its check. Its final button is off." />
+      <PageTitle>Delete any item</PageTitle>
       {/* Off until the permission is known for this account. */}
       <FindOther ro={left ? 'The Infoblox account was switched' : ro.off} />
     </>
@@ -204,6 +180,7 @@ function DeleteAnother({ params, onAccount, left }) {
 export default function Made() {
   const params = useHashParams()
   const other = params.other === '1'
+  const view = other ? 'other' : params.show === 'deleted' ? 'gone' : 'there'
   // Another account is in use: what was found, and any open check, is the old one's.
   const [account, setAccount] = useState(0)
   // A delete on its way, or how it ended, stays until the next press; meanwhile
@@ -215,18 +192,18 @@ export default function Made() {
     window.addEventListener('bx:tenant-changed', moved)
     return () => { window.removeEventListener('bx:tenant-changed', moved); dropWaiting(fresh) }
   }, [moved, fresh])
-  // The app moves focus when the page changes; this does it between the two views.
+  // The app moves focus when the page changes; this does it between the views.
   const page = useRef(null)
-  const shown = useRef(other)
+  const shown = useRef(view)
   useEffect(() => {
-    if (shown.current === other) return
-    shown.current = other
+    if (shown.current === view) return
+    shown.current = view
     focusPageHeading(page.current?.querySelector('h1'))
-  }, [other])
+  }, [view])
 
   return (
     <div ref={page} className="w-full px-6 py-5 flex flex-col gap-4">
-      {other ? <DeleteAnother key={account} params={params} onAccount={moved} left={left} /> : <History params={params} />}
+      {other ? <DeleteAnother key={account} onAccount={moved} left={left} /> : <List gone={view === 'gone'} />}
     </div>
   )
 }

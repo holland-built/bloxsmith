@@ -42,7 +42,7 @@ export default function DemoExamples({ job, onPick }) {
   })
   if (real && !list.length) return null
   return (
-    <details data-demo-examples="" className="border border-card-border rounded-control mt-2 mb-3">
+    <details data-demo-examples="" className="mb-3">
       <summary className={`cursor-pointer text-copy text-link px-3 py-2.5 rounded-control ${FOCUS_RING}`}>Show 3 examples, in your {real ? 'real' : 'demo'} data</summary>
       {real && <p className="border-t border-card-border p-3 text-copy text-muted">This account is look only, so these use your real records. Preview shows what would happen; nothing is changed.</p>}
       {!real && state === 'checking' && demo.data ? (

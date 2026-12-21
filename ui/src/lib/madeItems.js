@@ -106,6 +106,40 @@ export function counts(items) {
 
 export const kindsPresent = (items) => [...new Set(items.filter((i) => !i.jobOnly).map((i) => i.kindWord))].sort((a, b) => a.localeCompare(b))
 
+// What the search looks in: the item, its kind, and the job it came from.
+const wordsOf = (i) => [i.name, i.kindWord, jobOf(i)?.title].filter(Boolean).join('\n').toLowerCase()
+
+/** The whole job an item belongs to, when it is undone as one; a single change has none. */
+export const jobOf = (i) => (i.run && !i.run.source ? i.run : null)
+
+// What a whole job makes, in the words of the New menu.
+const JOB_WORDS = { ip: 'IP address', address: 'IP address', dns: 'DNS record', network: 'Network', branch: 'Site', demo: 'Demo network' }
+export const jobWord = (run) => JOB_WORDS[run.job] ?? 'Job'
+
+/** "Today", "Yesterday", or the day itself. */
+export function dayWord(label, now = Date.now()) {
+  if (label === formatDay(now)) return 'Today'
+  const before = new Date(now)
+  before.setDate(before.getDate() - 1)
+  return label === formatDay(before) ? 'Yesterday' : label
+}
+
+/**
+ * Items as the lines of the Made or the Deleted list. A change that made nothing
+ * yet, or that ended unclear, stands with what is made, because it needs a look.
+ * A deleted item is dated by its delete.
+ */
+export function listLines(items, view, unclear = []) {
+  return items.map((i) => {
+    if (i.jobOnly) {
+      const open = ['building', 'removing'].includes(i.run.status) || unclear.includes(i.run)
+      return { ...i, jobOnly: false, empty: true, kind: i.run.job, kindWord: jobWord(i.run), status: open ? 'there' : 'gone' }
+    }
+    if (view !== 'gone' || i.status !== 'gone') return i
+    return { ...i, created: i.deletedOn, t: stamp(i.deletedOn) }
+  })
+}
+
 const newest = (a, b) => b.t - a.t || a.idx - b.idx
 
 /**
@@ -118,7 +152,7 @@ export function arrange(items, { q = '', status = 'there', kind = '', sort = 'ne
   const keep = items.filter((i) => held[i.key] ||
     (status === 'all' || (!i.jobOnly && i.status === status)) &&
     (!kind || i.kindWord === kind) &&
-    (!needle || i.name.toLowerCase().includes(needle)))
+    (!needle || wordsOf(i).includes(needle)))
   const cmp = {
     new: newest,
     old: (a, b) => a.t - b.t || b.idx - a.idx,

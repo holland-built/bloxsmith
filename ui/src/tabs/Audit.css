@@ -1,17 +1,14 @@
-/* Audit's trust strip, in the Overview look (Overview.css holds the tokens).
-   The verdict tile is the headline: pale with a tick when the log is intact,
-   filled red when it was tampered with, amber when it could not be checked. */
+/* The trust strip above the log, between two hairlines: a green tick when the
+   log is intact, red when it was tampered with, amber when it could not be
+   checked. */
 .au-look { margin-bottom: 12px }
-.au-strip { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr); overflow: visible }
-.au-tile { padding: 8px; border-right: 1px solid var(--ov-line); min-width: 0 }
-.au-tile:last-child { border-right: 0 }
-.au-in { box-sizing: border-box; height: 100%; display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border-radius: var(--radius-surface); color: var(--ov-ink2); font-size: var(--text-label) }
-.au-tile.crit .au-in { background: var(--color-fill-quiet); outline: 1px solid var(--color-border); outline-offset: -1px }
-.au-tile.warn .au-in { background: var(--color-fill-quiet); outline: 1px solid var(--color-border); outline-offset: -1px }
+.au-strip { display: grid; border-block: 1px solid var(--color-border); grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr); overflow: visible }
+.au-tile { padding: 8px 0; min-width: 0 }
+.au-in { box-sizing: border-box; height: 100%; display: flex; flex-direction: column; gap: 4px; padding: 6px 12px 6px 0; color: var(--ov-ink2); font-size: var(--text-label) }
 .au-tile.crit .ov-num { color: var(--ov-crit) }
-.au-strip .ov-num { white-space: nowrap }
+.au-strip .ov-num { white-space: nowrap; font-size: var(--text-title) }
 
-.au-word { display: flex; align-items: center; gap: 10px; font-size: var(--text-num); font-weight: 600; letter-spacing: -.02em; line-height: 1.1; color: var(--ov-ink) }
+.au-word { display: flex; align-items: center; gap: 8px; font-size: var(--text-title); font-weight: 600; letter-spacing: -.02em; line-height: 1.1; color: var(--ov-ink) }
 .au-verdict.crit .au-word { color: var(--ov-crit) }
 .au-verdict.warn .au-word { color: var(--ov-warn) }
 .au-verdict.wait .au-word { color: var(--ov-muted); font-weight: 500 }
@@ -23,10 +20,3 @@
 .au-why { color: var(--ov-ink); overflow-wrap: anywhere }
 .au-cmd code { font-family: var(--font-mono); font-size: var(--text-hint); background: var(--ov-soft); border-radius: var(--radius-mark); padding: 1px 6px; color: var(--ov-ink) }
 
-/* A phone: the verdict takes the whole first row, the two counts share the next. */
-@media (max-width: 640px) {
-  .au-strip { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) }
-  .au-verdict { grid-column: 1 / -1; border-right: 0; border-bottom: 1px solid var(--ov-line) }
-  .au-word { font-size: var(--text-figure) }
-  .au-strip .ov-num { font-size: var(--text-figure) }
-}

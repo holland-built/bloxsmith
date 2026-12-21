@@ -247,37 +247,35 @@ export default function RunRow({ run, onChanged, ro, tenant, demo = {}, removeBo
   )
 }
 
-// The job-level line of the Made with Bloxsmith list: the job's title and
-// state, and its whole-job Remove (first a list of what is still there, then a
-// second click). It sits in the day group, before the job's first item. Items
-// are lines of their own (MadeList.jsx), so none are repeated here.
-export function JobLine({ run, onChanged, ro, tenant, demo = {}, page, removeLabel = 'Remove' }) {
+// A whole job as one line of the Made in Bloxsmith table: its name, what it is
+// and when, and Undo (first a list of what is still there, then a second click). `more` is the button that shows its items.
+export function JobRow({ run, onChanged, ro, tenant, demo = {}, kind, time, more }) {
   const { plan, setPlan, busy, error, call } = useRemoval({ run: run.id }, onChanged)
   const left = run.objects.filter((o) => o.state === 'created' || o.state === 'failed')
-  const canRemove = left.length > 0 && run.status !== 'building' && run.status !== 'removing'
+  const going = run.status === 'building' || run.status === 'removing'
+  const canRemove = left.length > 0 && !going
   const demoLeft = left.some((o) => o.kind === 'demo_server' && demo[o.id] && demo[o.id].status !== 'removed')
   const off = canRemove ? removeOff(run, tenant, false, demoLeft) : ''
-  const offId = useId()
   return (
-    <li data-run={run.id} data-job-line="" className="flex flex-col gap-1 px-3 py-2 bg-field border-t border-border">
-      <div className="flex flex-wrap items-start gap-x-3 gap-y-1">
-        <div className="flex-1 min-w-[12rem]">
-          <p className="text-copy font-medium text-txt break-words">{run.title}</p>
-          <p className="text-note text-muted">
-            Whole job: {statusWord(run)}{run.created ? `, ${when(run.created)}` : ''}{page ? `, ${page}` : ''}
-          </p>
-        </div>
-        {canRemove && !plan && (
-          <Button data-open-removal="" disabled={busy || !!off} onClick={() => call(true)} aria-describedby={off ? offId : undefined}
-            label={busy ? 'Checking…' : removeLabel} />
+    <tr data-run={run.id} data-job-line="">
+      <th scope="row">
+        {run.title}{more}
+        {run.status !== 'built' && <small className={going ? undefined : 'calm-warn'}>{statusWord(run)}</small>}
+        {run.error && <small className="calm-warn">{run.error}</small>}
+        {run.note && <small>{run.note}</small>}
+      </th>
+      {!plan && <td key="kind">{kind}</td>}
+      {!plan && <td key="when">{time}</td>}
+      <td key="do" className={plan ? 'calm-open' : 'calm-act'} colSpan={plan ? 3 : 1}>
+        {canRemove && !plan && !off && (
+          <button type="button" data-open-removal="" disabled={busy} onClick={() => call(true)} aria-label={`Undo ${run.title}`}>{busy ? 'Checking…' : 'Undo'}</button>
         )}
-      </div>
-      {off && <p id={offId} className="text-note text-muted">{off}</p>}
-      {run.error && <p className="text-note" style={{ color: COLORS.warn }}>{run.error}</p>}
-      {run.note && <p className="text-note text-muted">{run.note}</p>}
-      {plan && <RemovePlan plan={plan} created={run.created} busy={busy} off={ro || off} onYes={(ids) => call(false, ids)} onCancel={() => setPlan(null)} />}
-      {error && <p role="alert" className="text-note" style={{ color: error === WRITE_UNKNOWN ? COLORS.warn : COLORS.crit }}>{error}</p>}
-    </li>
+        {!canRemove && <span className="calm-why">{run.status === 'building' ? 'Undo comes when it ends' : run.status === 'removing' ? '' : 'Nothing to undo'}</span>}
+        {off && <span className="calm-why">{off}</span>}
+        {plan && <RemovePlan plan={plan} created={run.created} busy={busy} off={ro || off} onYes={(ids) => call(false, ids)} onCancel={() => setPlan(null)} />}
+        {error && <p role="alert" className="calm-why" style={{ color: error === WRITE_UNKNOWN ? COLORS.warn : COLORS.crit }}>{error}</p>}
+      </td>
+    </tr>
   )
 }
 
