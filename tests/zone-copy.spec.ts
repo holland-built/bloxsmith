@@ -161,3 +161,43 @@ test('copying from an open zone starts with that zone selected', async ({ page }
   const wizard = page.getByRole('region', { name: 'Copy or move a DNS zone' });
   await expect(wizard.getByLabel('Zone', { exact: true })).toHaveValue('dns/auth_zone/baseline-1');
 });
+
+test('switching Dashboard off during a copy keeps the page until the result is closed', async ({ page }) => {
+  const groups = { dashboard: true, automation: true, reports: true, demos: true };
+  const wizard = await setup(page);
+  await page.route('**/api/groups', (r) => { Object.assign(groups, r.request().postDataJSON()); return json(r, { ok: true, groups }); });
+  let finish = () => {};
+  await page.route('**/api/dns/zone-copy/stream*', async (r) => {
+    await new Promise<void>((go) => { finish = go; });
+    await r.fulfill({ contentType: 'text/event-stream', body: `event: final\ndata: ${JSON.stringify({ ok: true, run_id: 'run-1', made: 13, already: 2, failed: [], verified: true, differences: [], undo_hint: '' })}\n\n` });
+  });
+  await page.route('**/api/vault/status*', (r) => json(r, { exists: true, ready: true, unlocked: true, vaultMode: true, active: 'source', tenants: [{ id: 'source', label: 'Source' }], groups }));
+  await wizard.getByRole('button', { name: 'Next', exact: true }).click();
+  await wizard.getByRole('button', { name: 'Copy zone and records', exact: true }).click();
+  await expect(wizard.getByText('Copying the zone and records…')).toBeVisible();
+  await page.getByRole('button', { name: 'Parts and settings' }).click();
+  await page.getByRole('checkbox', { name: 'Dashboard' }).click();
+  await expect(page.getByRole('checkbox', { name: 'Dashboard' })).not.toBeChecked();
+  await page.keyboard.press('Escape');
+  await expect(wizard.getByText('Copying the zone and records…')).toBeVisible();
+  finish();
+  await expect(wizard.getByText('Copy verified.', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Close copy or move' }).click();
+  await expect(page.locator('main [data-group-off]')).toContainText('Turn on Dashboard');
+});
+
+test('a copy check answered after Automation was switched off offers nothing to apply', async ({ page }) => {
+  const groups = { dashboard: true, automation: true, reports: true, demos: true };
+  const wizard = await setup(page);
+  await page.route('**/api/groups', (r) => { Object.assign(groups, r.request().postDataJSON()); return json(r, { ok: true, groups }); });
+  await page.route('**/api/vault/status*', (r) => json(r, { exists: true, ready: true, unlocked: true, vaultMode: true, active: 'source', tenants: [{ id: 'source', label: 'Source' }], groups }));
+  await page.getByRole('button', { name: 'Parts and settings' }).click();
+  const tick = page.getByRole('checkbox', { name: 'Automation' });
+  await tick.click();
+  await expect(tick).not.toBeChecked();
+  await tick.click();
+  await expect(tick).toBeChecked();
+  await page.keyboard.press('Escape');
+  await expect(wizard.getByRole('columnheader', { name: 'Already there', exact: true })).toHaveCount(0);
+  await expect(wizard.getByRole('button', { name: 'Copy zone and records', exact: true })).toHaveCount(0);
+});
