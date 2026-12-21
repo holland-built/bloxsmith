@@ -1,4 +1,4 @@
-import { test as base, expect, type Page, type TestInfo } from '@playwright/test';
+import { test as base, expect, type Locator, type Page, type TestInfo } from '@playwright/test';
 import fs from 'node:fs';
 
 // scripts/dev-serve.sh restarts the server binary whenever go/**/*.go changes:
@@ -273,4 +273,25 @@ export { expect };
 export async function openSettings(page: Page) {
   await page.getByRole('button', { name: 'Parts and settings' }).click();
   await page.getByRole('button', { name: 'Settings', exact: true }).click();
+}
+
+/**
+ * "Show every panel", in the same menu: on is every panel, off the short page.
+ * Pressed with the mouse where it already is, because click() may scroll the
+ * page first. The menu is closed again with Escape.
+ */
+export async function showEveryPanel(page: Page, on: boolean) {
+  const press = async (what: Locator) => {
+    const b = (await what.boundingBox())!;
+    await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2);
+  };
+  const button = page.getByRole('button', { name: 'Parts and settings' });
+  await expect(button).toBeInViewport();
+  await press(button);
+  const every = page.getByRole('checkbox', { name: 'Show every panel' });
+  await expect(every).toBeVisible();
+  if (await every.isChecked() !== on) await press(every);
+  await expect(every).toBeChecked({ checked: on });
+  await page.keyboard.press('Escape');
+  await expect(every).toHaveCount(0);
 }
