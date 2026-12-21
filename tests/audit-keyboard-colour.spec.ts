@@ -6,12 +6,8 @@ import { installBaselineWorld } from './page-fixtures';
 // The keyboard, colour and reading audit of 2026-11-23. Every /api/ response is
 // faked, so nothing here reaches a tenant.
 
-const focusedIs = (page: Page, selector: string) =>
-  page.evaluate((s) => !!document.activeElement?.matches(s), selector);
-
 async function open(page: Page, hash: string, ready = 'main h1') {
   await installBaselineWorld(page);
-  await page.addInitScript(() => localStorage.setItem('bloxsmith.nav.open', JSON.stringify(['overview', 'investigate', 'make-a-change', 'history', 'demos', 'reports'])));
   await page.goto(`/#${hash}`);
   await expect(page.locator(ready).first()).toBeVisible({ timeout: 20_000 });
 }
@@ -41,32 +37,6 @@ const token = (page: Page, name: string) =>
 async function setTheme(page: Page, theme: 'light' | 'dark') {
   await page.evaluate((t) => document.documentElement.setAttribute('data-theme', t), theme);
 }
-
-test.describe('side menu', () => {
-  for (const [name, use] of [
-    ['with a mouse', { viewport: { width: 1440, height: 900 } }],
-    ['on a touch screen', { viewport: { width: 1024, height: 768 }, hasTouch: true, isMobile: true }],
-  ] as const) {
-    test.describe(name, () => {
-      test.use(use);
-
-      test('Shift+Tab from the page top reaches the foot of the menu, then the last link of an open group, and Tab returns', async ({ page }) => {
-        await open(page, 'overview');
-        const last = page.locator('.frame-rail .menu-page').last();
-        await expect(last).toHaveCount(1);
-        await page.locator('.frame-top').locator('a:visible,button:visible,input:visible').first().focus();
-        for (const name of ['Open Settings', 'Help for this page']) {
-          await page.keyboard.press('Shift+Tab');
-          await expect(page.locator('.frame-rail').getByRole('button', { name, exact: true })).toBeFocused();
-        }
-        await page.keyboard.press('Shift+Tab');
-        await expect(last).toBeFocused();
-        for (let i = 0; i < 3; i++) await page.keyboard.press('Tab');
-        expect(await focusedIs(page, '.frame-top *')).toBe(true);
-      });
-    });
-  }
-});
 
 test.describe('tips', () => {
   for (const width of [1440]) {

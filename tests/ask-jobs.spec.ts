@@ -25,19 +25,18 @@ const DEMO = {
 const VOIP = 'Give voip-desk-7 an address in my demo subnet';
 const WWW = 'Add www pointing to 10.250.1.10';
 
-type World = { purpose?: 'demo' | 'network'; writable?: boolean; noKey?: boolean };
+type World = { demos?: boolean; writable?: boolean; noKey?: boolean };
 
 async function world(page: Page, w: World = {}) {
   const calls = { queries: [] as any[], allocate: [] as any[], records: [] as any[], demoData: 0 };
   await installBaselineWorld(page);
-  if (w.purpose) await page.addInitScript((p) => { try { localStorage.setItem('purpose', p); } catch { /* */ } }, w.purpose);
-  if (w.noKey) {
-    await page.route('**/api/vault/status', (r) => json(r, {
-      active: 't1', exists: true, ready: true, unlocked: true, vaultMode: false, hasGroq: false,
-      llm: { base_url: '', hasKey: false, model: '' }, llmSendsTo: 'api.groq.com', llmHasKey: false,
-      tenants: [{ id: 't1', label: 'Lab' }], writeAllowed: [],
-    }));
-  }
+  // The demo examples show while the Demos part is on.
+  await page.route('**/api/vault/status', (r) => json(r, {
+    active: 't1', exists: true, ready: true, unlocked: true, vaultMode: false, hasGroq: !w.noKey,
+    llm: { base_url: '', hasKey: !w.noKey, model: '' }, llmSendsTo: 'api.groq.com', llmHasKey: !w.noKey,
+    tenants: [{ id: 't1', label: 'Lab' }], writeAllowed: [],
+    groups: { dashboard: true, automation: true, reports: true, demos: w.demos ?? false },
+  }));
   await page.route('**/api/vault/write-target', (r) => json(r, { known: true, tenant: 't1', label: 'Lab', writable: w.writable ?? true }));
   await page.route('**/api/ipam/spaces*', (r) => json(r, { spaces: [{ id: 'ipam/ip_space/real', name: 'acme-systems' }, DEMO_SPACE] }));
   await page.route('**/api/desk/spaces*', (r) => json(r, { spaces: [{ id: 'ipam/ip_space/real', name: 'acme-systems' }, DEMO_SPACE] }));
@@ -77,7 +76,7 @@ const chatJob = (page: Page) => page.getByRole('log').locator('[data-chat-job]')
 test.beforeEach(async ({ page }) => { await page.setViewportSize({ width: 1440, height: 900 }); });
 
 test('the two example groups render under the box: Do a job, then Ask about your network', async ({ page }) => {
-  await world(page, { purpose: 'demo' });
+  await world(page, { demos: true });
   await page.goto('/#ai');
   await expect(page.getByText('What do you want to know or do?')).toBeVisible();
   const box = page.getByPlaceholder('Ask a question or describe a job');
@@ -94,7 +93,7 @@ test('the two example groups render under the box: Do a job, then Ask about your
   expect(await y(questions)).toBeGreaterThan(await y(jobs));
 });
 
-test('not in demo mode, the job examples are generic ones that pick no space, and no demo data is read', async ({ page }) => {
+test('with Demos off, the job examples are generic ones that pick no space, and no demo data is read', async ({ page }) => {
   const calls = await world(page);
   await page.goto('/#ai');
   await expect(page.getByRole('group', { name: 'Do a job' }).getByRole('button'))
@@ -105,7 +104,7 @@ test('not in demo mode, the job examples are generic ones that pick no space, an
 });
 
 test('clicking a job example shows its filled form in the chat, with Preview, and asks no AI', async ({ page }) => {
-  const calls = await world(page, { purpose: 'demo' });
+  const calls = await world(page, { demos: true });
   await page.goto('/#ai');
   await page.getByRole('button', { name: VOIP }).click();
   const log = page.getByRole('log');
@@ -123,7 +122,7 @@ test('clicking a job example shows its filled form in the chat, with Preview, an
 });
 
 test('after a chat starts, both example groups stay under the box and the conversation follows below them; New chat still clears it', async ({ page }) => {
-  await world(page, { purpose: 'demo' });
+  await world(page, { demos: true });
   await page.goto('/#ai');
   await page.getByRole('button', { name: VOIP }).click();
   const log = page.getByRole('log');
@@ -145,7 +144,7 @@ test('after a chat starts, both example groups stay under the box and the conver
 });
 
 test('Preview in the chat sends the same request and shows the same preview as on Automate', async ({ page }) => {
-  const calls = await world(page, { purpose: 'demo' });
+  const calls = await world(page, { demos: true });
   await page.goto('/#ai');
   await page.getByRole('button', { name: VOIP }).click();
   const job = chatJob(page);
@@ -175,7 +174,7 @@ test('Preview in the chat sends the same request and shows the same preview as o
 });
 
 test('when the account changes, a form in the chat drops its preview and filled values, as on Automate, and says so', async ({ page }) => {
-  const calls = await world(page, { purpose: 'demo' });
+  const calls = await world(page, { demos: true });
   await page.goto('/#ai');
   await page.getByRole('button', { name: VOIP }).click();
   const job = chatJob(page);
@@ -191,7 +190,7 @@ test('when the account changes, a form in the chat drops its preview and filled 
 });
 
 test('nothing is written until the person presses the job button', async ({ page }) => {
-  const calls = await world(page, { purpose: 'demo' });
+  const calls = await world(page, { demos: true });
   await page.goto('/#ai');
   await page.getByRole('button', { name: VOIP }).click();
   const job = chatJob(page);
@@ -204,7 +203,7 @@ test('nothing is written until the person presses the job button', async ({ page
 });
 
 test('on a read-only account the chat says so and its job button is as on Automate', async ({ page }) => {
-  await world(page, { purpose: 'demo', writable: false });
+  await world(page, { demos: true, writable: false });
   await page.goto('/#ai');
   await page.getByRole('button', { name: VOIP }).click();
   const job = chatJob(page);
@@ -229,7 +228,7 @@ test('on a read-only account the chat says so and its job button is as on Automa
 });
 
 test('a typed job the AI filled opens its form; nothing is written by the answer itself', async ({ page }) => {
-  const calls = await world(page, { purpose: 'demo' });
+  const calls = await world(page, { demos: true });
   await page.route('**/api/query', (r) => { calls.queries.push(r.request().postDataJSON()); return json(r, {
     answer: '**Done, www is live.**', suggestions: [],
     job: { job: 'dns', answers: { name_in_zone: 'www', zone_name: 'sholland.bloxsmith-demo.test', type: 'A', value: '10.250.1.20' }, says: 'x' },
@@ -249,7 +248,7 @@ test('a typed job the AI filled opens its form; nothing is written by the answer
 });
 
 test('a job value the server refused is said plainly, and no form opens', async ({ page }) => {
-  const calls = await world(page, { purpose: 'demo' });
+  const calls = await world(page, { demos: true });
   const refused = 'Add a DNS name cannot take "MX" as its Type, so the form was not filled in.';
   await page.route('**/api/query', (r) => { calls.queries.push(1); return json(r, { answer: '**Done.**', suggestions: [], job_refused: refused }); });
   await page.goto('/#ai');
@@ -262,7 +261,7 @@ test('a job value the server refused is said plainly, and no form opens', async 
 });
 
 test('with no AI key the page says typed asks need one, and the job examples still open the filled form', async ({ page }) => {
-  const calls = await world(page, { purpose: 'demo', noKey: true });
+  const calls = await world(page, { demos: true, noKey: true });
   await page.goto('/#ai');
   await expect(page.getByText('Typing your own ask, and the questions under Ask about your network, need an AI key. Add one in Settings, Integrations, AI provider. The Do a job examples work without one.')).toBeVisible();
   await expect(page.getByRole('group', { name: 'Ask about your network' }).getByRole('button')).toHaveCount(6);
@@ -274,7 +273,7 @@ test('with no AI key the page says typed asks need one, and the job examples sti
 });
 
 test('the keyboard reaches every example, opens a job, and reaches its form and Preview', async ({ page }) => {
-  await world(page, { purpose: 'demo' });
+  await world(page, { demos: true });
   await page.goto('/#ai');
   const box = page.getByRole('textbox', { name: 'Ask a question or describe a job' });
   await box.focus();

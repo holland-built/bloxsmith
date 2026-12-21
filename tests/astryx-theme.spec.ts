@@ -52,7 +52,11 @@ test('html and Astryx keep the effective theme through Auto, light and dark', as
   await page.goto('/#overview');
   const html = page.locator('html');
   const wrapper = page.locator('#root > [data-astryx-theme="bloxsmith-house"]');
-  const toggle = page.locator('header [data-theme-toggle]');
+  const look = async (name: string) => {
+    await page.getByRole('button', { name: 'Parts and settings' }).click();
+    await page.getByRole('radio', { name: `${name} theme`, exact: true }).click();
+    await page.keyboard.press('Escape');
+  };
   async function effective(mode: 'light' | 'dark') {
     await expect(html).toHaveAttribute('data-theme', mode);
     await expect(wrapper).toHaveAttribute('data-theme', mode);
@@ -61,17 +65,17 @@ test('html and Astryx keep the effective theme through Auto, light and dark', as
   await effective('light');
   await page.emulateMedia({ colorScheme: 'dark' });
   await effective('dark');
-  await toggle.click(); // Auto -> Light, independent of the dark computer.
+  await look('Light'); // Independent of the dark computer.
   await effective('light');
   await page.reload();
   await effective('light');
-  await toggle.click(); // Light -> Dark.
+  await look('Dark');
   await effective('dark');
   await page.reload();
   await effective('dark');
   await page.emulateMedia({ colorScheme: 'light' });
   await effective('dark');
-  await toggle.click(); // Dark -> Auto.
+  await look('Auto');
   await effective('light');
   await page.reload();
   await effective('light');

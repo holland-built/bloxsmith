@@ -1,11 +1,10 @@
 import { pickOption } from './pick-option';
-import { recentItems } from './made-helpers';
 import { test, expect } from './fixtures';
-import { installBaselineWorld, openJob, openMenuGroup, shownJob } from './page-fixtures';
+import { installBaselineWorld, openJob, shownJob } from './page-fixtures';
 import { chosen, expectStep, goToWizardStep, NETWORK, nextStep, pickBlock, pickIn, pickNetwork, SITE, startJob } from './wizard-helpers';
 
-// The Automate page: pick a job, Preview, Build, and the item appears under Made
-// with Bloxsmith on this page. Reserve an IP and Add a DNS record are Get an
+// A job on Automation: Preview, Build, and the item appears under Made in
+// Bloxsmith. Reserve an IP and Add a DNS record are Get an
 // address's forms since 2026-12-01; their specs are selfservice-*.spec.ts,
 // dhcp-reservation.spec.ts and automate-one-list.spec.ts. The recorded jobs
 // here are Create a network, Build a site and Build a demo. Remove for the whole job is on Made with
@@ -28,10 +27,9 @@ const RUN = {
   objects: [{ id: 'ipam/address/a1', kind: 'address', label: '10.2.1.7', state: 'created' }],
 };
 
-// The made list under the form is fetched once it scrolls into view.
-async function madeList(page: import('@playwright/test').Page) {
-  return recentItems(page);
-}
+// A whole job is one line of Made in Bloxsmith, with its own Undo.
+const undo = (row: import('@playwright/test').Locator) => row.getByRole('button', { name: /^Undo / });
+const itemsOf = (row: import('@playwright/test').Locator) => row.getByRole('button', { name: /^\d+ items? in / });
 
 const BLOCKS = { blocks: [{ id: 'ipam/address_block/b1', address: '10.9.0.0', cidr: 16, name: 'lab-block' }] };
 
@@ -56,7 +54,9 @@ async function fillNetwork(page: import('@playwright/test').Page) {
 }
 
 test('make a new network: preview, build, then remove it', async ({ page }) => {
-  const NET = { ...RUN, job: 'network', title: 'Network 10.9.4.0/26', objects: [{ id: 'ipam/subnet/n1', kind: 'subnet', label: '10.9.4.0/26', state: 'created' }] };
+  const NET = { ...RUN, job: 'network', title: 'Network 10.9.4.0/26', objects: [
+    { id: 'ipam/subnet/n1', kind: 'subnet', label: '10.9.4.0/26', state: 'created' },
+    { id: 'ipam/address/h1', kind: 'address', label: '10.9.4.1', state: 'created' }] };
   let runs: unknown[] = [];
   const posted: Record<string, unknown>[] = [];
   await page.route('**/api/desk/runs', (route) => json(route, { tenant: HERE, runs }));
@@ -69,13 +69,12 @@ test('make a new network: preview, build, then remove it', async ({ page }) => {
   });
   await page.route('**/api/desk/remove', async (route) => {
     const body = JSON.parse(route.request().postData() || '{}');
-    if (body.dry) return json(route, { dry_run: true, run: NET, would_remove: [{ id: 'ipam/subnet/n1', label: '10.9.4.0/26', exists: true }] });
-    runs = [{ ...NET, status: 'removed', objects: [{ ...NET.objects[0], state: 'removed' }] }];
+    if (body.dry) return json(route, { dry_run: true, run: NET, would_remove: NET.objects.map((o) => ({ id: o.id, label: o.label, exists: true })) });
+    runs = [{ ...NET, status: 'removed', objects: NET.objects.map((o) => ({ ...o, state: 'removed' })) }];
     return json(route, { ok: true, run: runs[0] });
   });
 
   const job = await fillNetwork(page);
-  await expect((await madeList(page)).getByText('Nothing made on this page is still in this account.')).toBeVisible();
   await job.getByRole('button', { name: 'Preview', exact: true }).click();
   const preview = job.locator('[data-write-preview]');
   await expect(preview).toContainText('Preview. Nothing has been changed yet.');
@@ -89,25 +88,20 @@ test('make a new network: preview, build, then remove it', async ({ page }) => {
   await expect(job.getByRole('link', { name: 'Open history' })).toHaveAttribute('href', '#made');
   expect(posted[1]).toMatchObject({ job: 'network', dry: false });
 
-  const made = await madeList(page);
-  await expect(made.locator('[data-made-recent] li')).toHaveCount(1);
-  await expect(made.locator('[data-made-recent]')).toContainText('10.9.4.0/26');
-  await made.getByRole('link', { name: 'See everything made' }).click();
-
+  await job.getByRole('link', { name: 'Open history' }).click();
   const row = page.locator(`[data-run="${NET.id}"]`);
   await expect(row).toContainText('Network 10.9.4.0/26');
-  await expect(row).toContainText('Built');
 
-  await row.getByRole('button', { name: 'Remove' }).click();
+  await undo(row).click();
   const plan = row.locator('[data-remove-plan]');
   await expect(plan).toContainText('Preview. Nothing has been changed yet.');
   await expect(plan).toContainText('Delete 10.9.4.0/26');
-  await plan.getByRole('button', { name: 'Make this change' }).click();
-  // The job's line goes once nothing is left; the thing it made now reads Deleted.
-  await expect(row.getByRole('button', { name: 'Remove' })).toHaveCount(0);
+  await plan.getByRole('button', { name: 'Make these 2 changes' }).click();
+  // The job's line goes once nothing is left; the things it made are now under Deleted.
+  await expect(row).toHaveCount(0);
   await expect(page.locator('[data-made-item]')).toHaveCount(0);
-  await page.getByRole('group', { name: 'Show' }).getByRole('button', { name: 'Deleted', exact: true }).click();
-  await expect(page.locator('[data-made-item]').filter({ hasText: '10.9.4.0/26' })).toContainText('Deleted');
+  await page.locator('.frame-sub').getByRole('link', { name: 'Deleted', exact: true }).click();
+  await expect(page.locator('[data-made-list="gone"] [data-made-item]').filter({ hasText: '10.9.4.0/26' })).toHaveAttribute('data-status', 'gone');
 });
 
 test('changing an answer after Preview takes the Build button away', async ({ page }) => {
@@ -142,52 +136,48 @@ test('a slow Preview from a job left behind never appears in the new job', async
   await expect(other.getByRole('button', { name: NETWORK, exact: true })).toHaveCount(0);
 });
 
-test('a run that could not be fully removed says so and offers Remove again', async ({ page }) => {
+test('a run that could not be fully removed says so and offers Undo again', async ({ page }) => {
   const stuck = { ...RUN, status: 'remove-failed', error: '1 item(s) could not be removed. Remove again to retry them.',
     objects: [{ ...RUN.objects[0], state: 'failed', error: 'delete failed (500)' }] };
   await page.route('**/api/desk/runs', (route) => json(route, { tenant: HERE, runs: [stuck] }));
-  await page.goto('/#automate');
-  const row = (await madeList(page)).locator(`[data-run="${RUN.id}"]`);
+  await page.goto('/#made');
+  const row = page.locator(`[data-run="${RUN.id}"]`);
   await expect(row).toContainText('Some items were not confirmed as removed');
-  await expect(row).toContainText('10.2.1.7: could not be removed (delete failed (500))');
-  await expect(row.getByRole('button', { name: 'Remove' })).toBeVisible();
+  await itemsOf(row).click();
+  await expect(page.locator('[data-made-item]')).toContainText(/10\.2\.1\.7.*Could not be deleted.*delete failed \(500\)/i);
+  await expect(undo(row)).toBeEnabled();
 });
 
-test('a failed Remove says which items are unknown, refused or never sent', async ({ page }) => {
+test('a failed Undo says which items are unknown, refused or never sent', async ({ page }) => {
   const cases = [
-    { outcome: 'unknown', status: 'Some items may or may not have been removed', item: '10.2.1.7: result unknown' },
-    { outcome: 'refused', status: 'Infoblox refused to remove some items', item: '10.2.1.7: could not be removed' },
-    { outcome: 'not-sent', status: 'Some items were kept, and their delete was never sent', item: '10.2.1.7: not removed, the delete was never sent' },
+    { outcome: 'unknown', status: 'Some items may or may not have been removed', item: /result unknown/i },
+    { outcome: 'refused', status: 'Infoblox refused to remove some items', item: /could not be deleted/i },
+    { outcome: 'not-sent', status: 'Some items were kept, and their delete was never sent', item: /not deleted, the delete was never sent/i },
   ];
   for (const c of cases) {
     const stuck = { ...RUN, status: 'remove-failed', error: '1 item(s) need checking.',
       objects: [{ ...RUN.objects[0], state: 'failed', outcome: c.outcome, error: 'the reason' }] };
     await page.unroute('**/api/desk/runs');
     await page.route('**/api/desk/runs', (route) => json(route, { tenant: HERE, runs: [stuck] }));
-    await page.goto('/#automate');
+    await page.goto('/#made');
     await page.reload();
-    const row = (await madeList(page)).locator(`[data-run="${RUN.id}"]`);
+    const row = page.locator(`[data-run="${RUN.id}"]`);
     await expect(row).toContainText(c.status);
-    await expect(row).toContainText(c.item);
+    await itemsOf(row).click();
+    await expect(page.locator('[data-made-item]')).toContainText(c.item);
   }
 });
 
-test('the Automate group opens Make a change from the side menu and phone menu', async ({ page }) => {
+test('New on Automation opens the job alone on its page', async ({ page }) => {
   await page.route('**/api/desk/runs', (route) => json(route, { runs: [] }));
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/#overview');
-  const rail = page.locator('[data-job-rail]');
-  await rail.getByRole('link', { name: 'Make a change', exact: true }).click();
-  await expect(page).toHaveURL(/#automate$/);
+  await page.getByRole('navigation', { name: 'Parts' }).getByRole('link', { name: 'Automation', exact: true }).click();
+  await page.getByRole('button', { name: 'New', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'IP address', exact: true }).click();
+  await expect(page).toHaveURL(/#automate\?job=ip$/);
   await expect(shownJob(page)).toHaveAttribute('data-automate-job', 'ip');
-  await expect(page.getByRole('heading', { name: 'Make a change', level: 1 })).toBeVisible();
-  await expect(page.locator('[data-about-page="Make a change"]')).toContainText('Changes your Infoblox');
-  await page.setViewportSize({ width: 1024, height: 900 });
-  await page.goto('/#overview');
-  await page.getByRole('button', { name: 'All pages', exact: true }).click();
-  await page.getByRole('menuitem', { name: 'Make a change', exact: true }).click();
-  await expect(page).toHaveURL(/#automate$/);
-  await expect(shownJob(page)).toHaveAttribute('data-automate-job', 'ip');
+  await expect(page.getByRole('heading', { name: 'Reserve an IP', level: 1 })).toBeVisible();
 });
 
 test('your IP space is first and picked for you, with the reason shown', async ({ page }) => {
@@ -308,7 +298,7 @@ test('make a new network for AWS: preview lists the held addresses, fewer device
 
 // Remove sends the preview's ticked list, so an item it could not check, or
 // showed as already gone, is not deleted (safety review, 2026-12-02).
-test('Remove deletes only what its preview ticked', async ({ page }) => {
+test('Undo deletes only what its preview ticked', async ({ page }) => {
   const objs = [
     { id: 'ipam/address/a1', kind: 'address', label: 'address 10.9.4.5', state: 'created' },
     { id: 'dns/record/r1', kind: 'dns_record', label: 'DNS name one', state: 'created' },
@@ -328,7 +318,7 @@ test('Remove deletes only what its preview ticked', async ({ page }) => {
   });
   await page.goto('/#made');
   const row = page.locator(`[data-run="${RUN.id}"]`);
-  await row.getByRole('button', { name: 'Remove' }).click();
+  await undo(row).click();
   const plan = row.locator('[data-remove-plan]');
   await expect(plan.locator('[data-write-line="dns/record/r1"]')).toContainText('Could not check it, so it is left as it is.');
   await plan.getByRole('button', { name: 'Make this change' }).click();
@@ -336,14 +326,15 @@ test('Remove deletes only what its preview ticked', async ({ page }) => {
   expect(posts[1]).toEqual({ run: RUN.id, dry: false, ids: ['ipam/address/a1'] });
 });
 
-test('Remove says when a network will be kept because it holds other things', async ({ page }) => {
-  const net = { ...RUN, job: 'network', title: 'Network demo', objects: [{ id: 'ipam/subnet/s9', kind: 'subnet', label: '10.9.4.0/26', state: 'created' }] };
+test('Undo says when a network will be kept because it holds other things', async ({ page }) => {
+  const net = { ...RUN, job: 'network', title: 'Network demo', objects: [
+    { id: 'ipam/subnet/s9', kind: 'subnet', label: '10.9.4.0/26', state: 'created' }, { id: 'ipam/address/h9', kind: 'address', label: '10.9.4.1', state: 'created' }] };
   await page.route('**/api/desk/runs', (route) => json(route, { tenant: HERE, runs: [net] }));
   await page.route('**/api/desk/remove', (route) => json(route, { dry_run: true, run: net, would_remove: [
     { id: 'ipam/subnet/s9', label: '10.9.4.0/26', exists: true, blocked: 'This network now holds 2 address(es) this change did not make, so it was not deleted. Release them first.' } ] }));
   await page.goto('/#made');
   const row = page.locator(`[data-run="${RUN.id}"]`);
-  await row.getByRole('button', { name: 'Remove' }).click();
+  await undo(row).click();
   await expect(row.locator('[data-remove-plan]')).toContainText('Will be kept: This network now holds 2 address(es)');
 });
 
@@ -426,12 +417,11 @@ test('a demo kit shows its demo server building, and a failed join points at the
   await page.route('**/api/desk/runs', (route) => json(route, { tenant: HERE, runs: [kit], demo: {
     'c-20261105-120000': { change: 'c-20261105-120000', status, ip: '10.99.0.7',
       error: status === 'failed' ? 'join: the VM did not join the Portal in time' : '' } } }));
-  await page.goto('/#automate');
-  const line = (await madeList(page)).locator('[data-demo-server="c-20261105-120000"]');
+  await page.goto('/#demos?show=runs');
+  const line = page.locator('[data-demo-server="c-20261105-120000"]');
   await expect(line).toContainText('demo server 10.99.0.7: building, about 15 minutes in all');
   status = 'failed';
   await page.reload();
-  await madeList(page);
   await expect(line).toContainText('did not finish');
   await expect(line).toContainText('If the join token has expired');
 });
@@ -494,38 +484,39 @@ test('Plan it opens the job with the answers filled in, and builds nothing', asy
   expect(built).toBe(false);
 });
 
-test('Remove is off, with the reason, when the change is not known to be on this account', async ({ page }) => {
+test('Undo is off, with the reason, when the change is not known to be on this account', async ({ page }) => {
   let tenant = HERE;
   let posts = 0;
-  const { tenant: _recorded, ...unrecorded } = RUN;
+  const two = [...RUN.objects, { ...RUN.objects[0], id: 'ipam/address/a2', label: '10.2.1.8' }];
+  const job = { ...RUN, objects: two };
+  const { tenant: _recorded, ...unrecorded } = job;
   await page.route('**/api/desk/runs', (route) => json(route, { tenant, runs: [
-    { ...RUN, id: 'r-here' }, { ...RUN, id: 'r-other', tenant: 'tenant-b/-' }, { ...unrecorded, id: 'r-old' },
-    { ...RUN, id: 'r-done', tenant: 'tenant-b/-', status: 'removed', objects: [{ ...RUN.objects[0], state: 'removed' }] }],
+    { ...job, id: 'r-here' }, { ...job, id: 'r-other', tenant: 'tenant-b/-' }, { ...unrecorded, id: 'r-old' },
+    { ...job, id: 'r-done', tenant: 'tenant-b/-', status: 'removed', objects: two.map((o) => ({ ...o, state: 'removed' })) }],
     older_demos: [{ change: 'c-20261101-100000', status: 'ready', ip: '10.99.0.5', created: '2026-11-01T10:00:00Z' }] }));
   await page.route('**/api/desk/remove', (route) => { posts += 1; return json(route, { dry_run: true, would_remove: [] }); });
   await page.goto('/#made');
-  const remove = (id: string) => page.locator(`[data-run="${id}"]`).getByRole('button', { name: 'Remove' });
+  const row = (id: string) => page.locator(`[data-run="${id}"]`);
 
-  await expect(remove('r-here')).toBeEnabled();
-  await expect(remove('r-other')).toBeDisabled();
-  await expect(remove('r-other')).toHaveAccessibleDescription('Made on another account');
-  await expect(page.locator('[data-run="r-other"]').getByText('Made on another account')).toBeVisible();
-  await expect(remove('r-old')).toBeDisabled();
-  await expect(remove('r-old')).toHaveAccessibleDescription('Account not recorded. Remove it in the Infoblox Portal.');
-  await expect(page.locator('[data-run="r-old"]').getByText('Account not recorded. Remove it in the Infoblox Portal.')).toBeVisible();
-  // Nothing left to remove: no button, so no reason either.
-  await expect(remove('r-done')).toHaveCount(0);
-  // (A job with nothing left has no line of its own now, so there is no card to hold a reason.)
-  await expect(page.locator('[data-run="r-done"]')).toHaveCount(0);
+  await expect(undo(row('r-here'))).toBeEnabled();
+  for (const [id, why] of [['r-other', 'Made on another account'], ['r-old', 'Account not recorded. Remove it in the Infoblox Portal.']]) {
+    await expect(row(id)).toContainText(why);
+    await expect(undo(row(id))).toHaveCount(0);
+  }
+  // Nothing left to undo: the job has no line of its own.
+  await expect(row('r-done')).toHaveCount(0);
   // A demo server from the Demo server page is never stranded.
-  await expect(remove('c-20261101-100000')).toBeEnabled();
+  const demo = row('c-20261101-100000').getByRole('button', { name: 'Remove' });
+  await expect(demo).toBeEnabled();
 
   tenant = '';
   await page.reload();
-  for (const id of ['r-here', 'r-other', 'r-old', 'c-20261101-100000']) {
-    await expect(remove(id)).toBeDisabled();
-    await expect(remove(id)).toHaveAccessibleDescription('Cannot tell which account this is.');
+  for (const id of ['r-here', 'r-other', 'r-old']) {
+    await expect(row(id)).toContainText('Cannot tell which account this is.');
+    await expect(undo(row(id))).toHaveCount(0);
   }
+  await expect(demo).toBeDisabled();
+  await expect(demo).toHaveAccessibleDescription('Cannot tell which account this is.');
   expect(posts).toBe(0);
 });
 
@@ -541,16 +532,20 @@ test('an older demo server is removed only on its own account, and an unrecorded
   await expect(remove('c-old')).toBeEnabled();
   await expect(remove('c-other')).toBeDisabled();
   await expect(remove('c-other')).toHaveAccessibleDescription('Made on another account');
-  await expect(remove('r-kit')).toHaveAccessibleDescription('Account not recorded. Tear down its demo server on Demos > DNS server.');
-  // Once that server is gone, what is left is in the Portal.
+  await expect(page.locator('[data-run="r-kit"]')).toContainText('Account not recorded. Tear down its demo server on Demos > DNS server.');
+  await expect(undo(page.locator('[data-run="r-kit"]'))).toHaveCount(0);
+  // Once that server is gone it is under Deleted, with nothing to press.
   status = 'removed';
   await page.reload();
-  // Its server now reads Deleted, so the job's line shows under All, not under Still there.
-  await page.getByRole('group', { name: 'Show' }).getByRole('button', { name: 'All', exact: true }).click();
-  await expect(remove('r-kit')).toHaveAccessibleDescription('Account not recorded. Remove it in the Infoblox Portal.');
+  await expect(page.locator('[data-older-demos]')).toBeVisible();
+  await expect(page.locator('[data-run="r-kit"]')).toHaveCount(0);
+  await page.locator('.frame-sub').getByRole('link', { name: 'Deleted', exact: true }).click();
+  const gone = page.locator('[data-made-list="gone"] [data-made-item]');
+  await expect(gone).toContainText('Account not recorded');
+  await expect(gone.getByRole('button')).toHaveCount(0);
 });
 
-test('a job still going or needing attention stays on Automate, above the newest three', async ({ page }) => {
+test('a job still going or needing attention says so in Made in Bloxsmith, with Undo where it can', async ({ page }) => {
   const obj = (id: string, state = 'created') => ({ id: `ipam/address/${id}`, kind: 'address', label: id, state });
   const run = (id: string, over: object) => ({ ...RUN, id, title: id, objects: [obj(id)], ...over });
   await page.route('**/api/desk/runs', (route) => json(route, { tenant: HERE, runs: [
@@ -564,38 +559,37 @@ test('a job still going or needing attention stays on Automate, above the newest
     run('r-demo', { objects: [{ id: 'c-1', kind: 'demo_server', label: 'demo server', state: 'created' }] }),
     run('r-ok', {}),
   ], demo: { 'c-1': { change: 'c-1', status: 'failed', error: 'the VM did not start' } } }));
-  await page.goto('/#automate');
-  const made = await madeList(page);
-  await expect(made.locator('[data-run]')).toHaveCount(5);
-  for (const id of ['r-cleared', 'r-empty', 'r-elsewhere']) await expect(made.locator(`[data-run="${id}"]`)).toHaveCount(0);
-  for (const id of ['r-building', 'r-removing', 'r-stuck', 'r-half', 'r-demo']) await expect(made.locator(`[data-run="${id}"]`)).toBeVisible();
-  await expect(made.locator('[data-run="r-stuck"]')).toContainText('One item was refused.');
-  await expect(made.locator('[data-run="r-stuck"]').getByRole('button', { name: 'Remove' })).toBeEnabled();
-  await expect(made.locator('[data-run="r-half"]')).toContainText('Did not finish');
-  await expect(made.locator('[data-run="r-half"]').getByRole('button', { name: 'Remove' })).toBeEnabled();
-  // Below them, only what is not already shown above.
-  await expect(made.locator('[data-made-recent] li')).toHaveCount(1);
-  await expect(made.locator('[data-made-recent] li')).toContainText('r-ok');
-  const top = await made.locator('[data-recent-changes]').boundingBox();
-  const rest = await made.locator('[data-made-recent]').boundingBox();
-  expect(top!.y).toBeLessThan(rest!.y);
+  await page.goto('/#made');
+  const row = (id: string) => page.locator(`[data-run="${id}"]`);
+  const building = page.locator('[data-made-item="job:r-building"]');
+  await expect(building).toContainText('Still running');
+  await expect(building).toContainText('Undo comes when it ends');
+  await expect(row('r-removing')).toContainText('Removing');
+  await expect(row('r-stuck')).toContainText('One item was refused.');
+  await expect(row('r-half')).toContainText('Did not finish');
+  for (const id of ['r-stuck', 'r-half']) await expect(undo(row(id))).toBeEnabled();
+  for (const id of ['r-removing', 'r-elsewhere']) await expect(undo(row(id))).toHaveCount(0);
+  await expect(row('r-elsewhere')).toContainText('Made on another account');
+  await itemsOf(row('r-demo')).click();
+  await expect(page.locator('[data-demo-server="c-1"]')).toContainText('did not finish (the VM did not start)');
+  // Nothing of it is left, so it has no line here.
+  await expect(row('r-cleared')).toHaveCount(0);
 });
 
 test('Regional sites reuses the seed form and Build a demo selects the existing demo job', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/#overview');
-  const rail = page.locator('[data-job-rail]');
-  await openMenuGroup(page, 'Demos');
-  await rail.getByRole('link', { name: 'Demo network', exact: true }).click();
+  const demos = page.getByRole('navigation', { name: 'Parts' }).getByRole('link', { name: 'Demos', exact: true });
+  await demos.click();
+  await page.getByRole('link', { name: 'Build Demo network', exact: true }).click();
   await expect(page).toHaveURL(/#demo-data$/);
   await expect(page.getByRole('heading', { name: 'Demo network', level: 1 })).toBeVisible();
   await expect(page.locator('[data-provision-page] [data-card-grid]')).toBeVisible();
   await expect(page.locator('[data-panel-id="provision-seed-request"]')).toContainText('Multi-region demo data');
   await expect(page.locator('[data-panel-id="provision-subnet-request"]')).toHaveCount(0);
-  await expect(page.locator('[data-about-page="Demo network"]')).toContainText('Changes your Infoblox');
-  await rail.getByRole('link', { name: 'Build a demo', exact: true }).click();
-  await expect(page).toHaveURL(/#automate\?job=demo$/);
+  await demos.click();
+  await page.getByRole('row', { name: /Demo network/ }).getByRole('link', { name: 'For one customer', exact: true }).click();
+  await expect(page).toHaveURL(/#demo-ready$|#automate\?job=demo/);
   await expect(shownJob(page)).toHaveAttribute('data-automate-job', 'demo');
   await expect(page.getByRole('heading', { name: 'Build a demo', level: 1 })).toBeVisible();
-  await expect(rail.getByRole('link', { name: 'Build a demo', exact: true })).toHaveAttribute('aria-current', 'page');
 });

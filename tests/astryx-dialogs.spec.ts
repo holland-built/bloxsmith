@@ -3,7 +3,8 @@ import { installBaselineWorld } from './page-fixtures';
 import { writeFile } from 'node:fs/promises';
 import type { Page } from '@playwright/test';
 
-const settings = (page: Page) => page.getByRole('button', { name: 'Settings', exact: true });
+// The header button Settings is opened from, and where focus comes back to.
+const settings = (page: Page) => page.getByRole('button', { name: 'Parts and settings', exact: true });
 async function openPalette(page: Page) {
   await settings(page).focus();
   await page.keyboard.press('Control+k');
@@ -45,7 +46,6 @@ for (const width of [1440]) for (const theme of ['light', 'dark']) {
     await expect(help).toBeVisible();
     await shot('help');
     await page.keyboard.press('Escape');
-    if (width === 390) await page.getByRole('button', { name: 'All pages', exact: true }).click();
     await page.getByRole('button', { name: 'Help for this page' }).click();
     const docs = page.getByRole('dialog', { name: 'Help: Overview' });
     await expect(docs).toBeVisible();
@@ -74,7 +74,7 @@ for (const kind of ['dialog', 'drawer']) {
       await page.goto('/#overview');
       const opener = settings(page);
       const open = async () => {
-        if (kind === 'drawer') await opener.click();
+        if (kind === 'drawer') await openSheet(page);
         else { await opener.focus(); await page.keyboard.press('Control+k'); }
       };
       await open();
@@ -131,7 +131,7 @@ for (const kind of ['dialog', 'drawer']) {
     await page.route('**/assets/DialogSurface-*.js', async route => { await held; await route.continue(); });
     await page.goto('/#overview');
     const opener = settings(page);
-    if (kind === 'drawer') await opener.click();
+    if (kind === 'drawer') await openSheet(page);
     else { await opener.focus(); await page.keyboard.press('Control+k'); }
     const dialog = page.getByRole('dialog');
     await expect(dialog).toHaveAttribute('data-ax-overlay', 'plain');
@@ -154,7 +154,7 @@ test('Palette navigation leaves focus on the destination page', async ({ page })
   await expect(palette).toHaveCount(0);
   await expect(page.locator('h1')).toHaveText('DNS');
   await expect(page.getByRole('main', { name: 'DNS page' })).toBeFocused();
-  // The Enter that picked must not also press the opener (Settings) once focus returns to it.
+  // The Enter that picked must not also press the opener once focus returns to it.
   await page.waitForTimeout(500);
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(page.getByRole('main', { name: 'DNS page' })).toBeFocused();

@@ -68,7 +68,7 @@ test('a successful Allocate is what gets remembered, not a pick', async ({ page 
   await page.goto('/#selfservice');
   const panel = await openTask(page, 'address');
   await pickOption(panel.getByRole('combobox', { name: 'IP space' }), { label: 'Berlin Office' });
-  await pickOption(panel.getByRole('combobox', { name: 'Network' }), { label: '10.2.1.0/24 (256 addresses) — office-b' });
+  await pickOption(panel.getByRole('combobox', { name: 'Network' }), { label: '10.2.1.0/24 (256 addresses), office-b' });
   expect(await page.evaluate(() => localStorage.getItem('bloxsmith.allocate.last'))).toBeNull();
   await panel.getByRole('button', { name: 'Preview' }).click();
   await panel.getByRole('button', { name: /^Make (this change|these \d+ changes)$/ }).click();

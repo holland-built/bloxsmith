@@ -21,6 +21,6 @@
 .ax-badge.ax-badge > span { overflow: visible; overflow-wrap: anywhere; }
 .ax-badge.ax-badge-dossier { padding: 2px 8px; border: 1px solid transparent; font-weight: 400; }
 .ax-badge.ax-badge-muted { border-color: var(--color-border); color: var(--color-muted); }
-.ax-status-dot.ov-live { width: 7px; height: 7px; flex-shrink: 0; background: var(--ov-ok); }
-.ax-status-dot.ov-live.down { background: var(--ov-crit); }
-.ax-status-dot.ov-live.wait { background: var(--ov-muted); }
+.ax-status-dot.ov-live { display: inline-block; width: 7px; height: 7px; flex-shrink: 0; background: var(--ov-ok, var(--color-ok)); }
+.ax-status-dot.ov-live.down { background: var(--ov-crit, var(--color-crit)); }
+.ax-status-dot.ov-live.wait { background: var(--ov-muted, var(--color-muted)); }

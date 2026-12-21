@@ -39,9 +39,10 @@ test.beforeEach(async ({ page }) => {
 // The app's tab ids that carry panels (ui/src/App.jsx). #selfservice, #editor,
 // #drift and #chart are left out since 2026-11-11: they are two-column forms
 // with no panels, so there is no "Arrange this page" popup to read there.
+// #changes left the list on 2026-12-21, when it became one table.
 const TABS = [
   'overview', 'daily', 'network', 'dns', 'security', 'infra', 'assets', 'incidents',
-  'audit', 'changes', 'provision', 'demo', 'ai',
+  'audit', 'provision', 'demo', 'ai',
 ];
 
 // A panelId's shape: kebab-case, which is what panelHelp.test.js already
@@ -125,8 +126,8 @@ for (const id of TABS) {
 
 test('a first-row tooltip leaves Arrange panels reachable', async ({ page }) => {
   await page.setViewportSize({ width: 1600, height: 1000 });
-  await page.goto('/#changes');
-  const cell = page.locator('[data-changes-cell="deletions"]');
+  await page.goto('/#infra');
+  const cell = page.getByRole('button', { name: 'How hosts are ranked' });
   await cell.hover();
   const tip = await tooltipFor(page, cell);
   await expect(tip).toBeVisible();

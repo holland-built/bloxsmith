@@ -114,14 +114,16 @@ test('suggestions are square-cornered buttons, not pills', async ({ page }) => {
 
 // One name (2026-12-01): the menu said "AI", the title "AI Assistant" and the
 // panel "Ask AI", for one page.
-test('the menu, the page title and the panel all say Ask AI, and #ai opens it', async ({ page }) => {
+test('the search, the page title and the panel all say Ask AI, and #ai opens it', async ({ page }) => {
   await page.goto('/#ai');
   await expect(page.getByRole('main').getByRole('heading', { level: 1 })).toHaveText('Ask AI');
   await expect(page.locator('[data-panel-id="ai-ask"]').getByRole('heading', { level: 2 })).toHaveText('Ask AI');
-  const rail = page.getByRole('navigation', { name: 'Pages' });
-  await expect(rail.getByRole('button', { name: 'Overview pages' })).toHaveAttribute('aria-expanded', 'true');
-  await expect(rail.getByRole('link', { name: 'Ask AI', exact: true })).toHaveAttribute('href', '#ai');
-  await expect(rail.getByRole('link', { name: 'AI', exact: true })).toHaveCount(0);
+  await page.goto('/#network');
+  await page.getByRole('button', { name: 'Search', exact: true }).click();
+  await page.getByRole('combobox', { name: 'Search tabs, IP or hostname' }).fill('Ask AI');
+  await page.getByRole('option', { name: 'Ask AI', exact: true }).click();
+  await expect(page).toHaveURL(/#ai$/);
+  await expect(page.getByRole('main').getByRole('heading', { level: 1 })).toHaveText('Ask AI');
 });
 
 for (const theme of ['light', 'dark']) {
@@ -133,7 +135,7 @@ for (const theme of ['light', 'dark']) {
     await page.getByRole('button', { name: 'Ask', exact: true }).click();
     const stop = page.getByRole('button', { name: 'Stop', exact: true });
     await expect(stop).toHaveCSS('background-color', theme === 'light' ? 'rgb(175, 40, 31)' : 'rgb(255, 155, 146)');
-    await expect(stop).toHaveCSS('color', theme === 'light' ? 'rgb(255, 255, 255)' : 'rgb(16, 24, 21)');
+    await expect(stop).toHaveCSS('color', theme === 'light' ? 'rgb(255, 255, 255)' : 'rgb(5, 6, 7)');
     await stop.click();
     await expect(page.getByRole('button', { name: 'Ask', exact: true })).toBeVisible();
   });

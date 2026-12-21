@@ -39,7 +39,7 @@ test('an address nobody has seen says no managed device was seen in the last 7 d
 
   const box = page.getByRole('textbox', { name: 'Search devices by name, IP address or hardware (MAC) address' });
   await box.fill('10.9.9.9');
-  await page.getByRole('button', { name: 'Search', exact: true }).click();
+  await page.locator('[data-asset-search]').click();
 
   await expect(page.locator('[data-panel-id="assets-list"]')).toContainText('No managed device with that address was seen in the last 7 days');
 });

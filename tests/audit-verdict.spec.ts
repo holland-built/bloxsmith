@@ -97,8 +97,12 @@ test.describe('Audit — the trust verdict leads the page', () => {
     const log = await page.getByRole('heading', { name: 'Audit Log', level: 2 }).boundingBox();
     expect(box && log && box.y + box.height <= log.y, 'the trust strip is above the Audit Log panel').toBeTruthy();
     // The intact word is the biggest text on the strip, not a pale caption.
-    const size = await trust(page).getByText(/^Intact$/).evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
-    expect(size).toBeGreaterThanOrEqual(22);
+    const sizes = await trust(page).locator('.au-verdict').evaluate((tile) => [...tile.querySelectorAll('*')]
+      .filter((el) => [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent!.trim()))
+      .map((el) => ({ word: el.textContent!.trim(), size: parseFloat(getComputedStyle(el).fontSize) })));
+    const intact = sizes.find((s) => s.word === 'Intact')!.size;
+    expect(sizes.length).toBeGreaterThan(2);
+    for (const s of sizes) if (s.word !== 'Intact') expect(intact, s.word).toBeGreaterThan(s.size);
   });
 
   test('chain_valid:false with broken_index:7 names the entry, not intact', async ({ page }) => {

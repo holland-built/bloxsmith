@@ -1,5 +1,4 @@
 import { pickOption } from './pick-option';
-import { recentItems } from './made-helpers';
 import type { Page, Route } from '@playwright/test';
 import { test, expect, openSettings as openSheet } from './fixtures';
 import { FIXED_NOW, installBaselineWorld, openTask } from './page-fixtures';
@@ -79,7 +78,7 @@ test('1. a change with no recorded result is not called failed', async ({ page }
   await page.route('**/api/csp-audit*', (r) => json(r, { count: 3, rows, status: 'ok', truncated: false }));
   await page.goto('/#changes');
   await expect(page.locator('[data-flag="no-result"]')).toHaveCount(2);
-  await expect(page.locator('[data-flag="no-result"]').first()).toHaveText('No result');
+  await expect(page.locator('[data-flag="no-result"]')).toHaveText(['Unknown', 'Not reported']);
   await expect(page.locator('[data-flag="failed"]')).toHaveCount(1);
 });
 
@@ -277,13 +276,9 @@ test('a teardown delete with an unconfirmed answer is not called deleted or kept
 
 test('7. a failed list never says there is nothing', async ({ page }) => {
   await page.route('**/api/desk/runs', (r) => json(r, { error: 'down' }, 500));
-  await page.goto('/#automate');
-  await recentItems(page);
-  await expect(page.locator('[data-panel-id="automate-recent"]').getByRole('alert')).toBeVisible({ timeout: 20_000 });
-  await expect(page.getByText('Nothing made on this page is still in this account.')).toHaveCount(0);
   await page.goto('/#made');
   await expect(page.getByRole('alert').first()).toBeVisible({ timeout: 20_000 });
-  await expect(page.getByText('Nothing made with Bloxsmith yet.')).toHaveCount(0);
+  await expect(page.getByText(/^Nothing made in Bloxsmith/)).toHaveCount(0);
 });
 
 test('7. a failed demo status does not say there are no runs', async ({ page }) => {
@@ -308,7 +303,7 @@ test('8. a failed load offers Try again, and it loads again', async ({ page }) =
   await expect.poll(() => reads).toBeGreaterThan(before);
 });
 
-for (const status of [1024]) {
+for (const status of [401, 403]) {
   test(`9. a ${status} says no permission and offers no retry`, async ({ page }) => {
     const card = await openRecords(page, { error: 'denied' }, status);
     await expect(card.getByText("You don't have permission to see this. Check the key in Settings.")).toBeVisible({ timeout: 20_000 });
@@ -357,7 +352,7 @@ for (const [name, open, text, action] of [
   ['DNS record', (p: Page) => openRecords(p), RECORD.dns_rdata, 'Delete'],
   ['address', (p: Page) => openAddresses(p), ADDRESS.address, 'Release'],
 ] as const) {
-  test(`12. a ${name} row fits a 320px phone`, async ({ page }) => {
+  test(`12. a ${name} row fits a 1024px window`, async ({ page }) => {
     await page.setViewportSize({ width: 1024, height: 900 });
     await stubDelete(page);
     const card = await open(page);
@@ -367,8 +362,8 @@ for (const [name, open, text, action] of [
     const v = (await value.boundingBox())!;
     const b = (await row.getByRole('button', { name: action, exact: true }).boundingBox())!;
     expect(v.width, 'the value has room').toBeGreaterThan(40);
-    expect(v.x + v.width).toBeLessThanOrEqual(320);
-    expect(b.x + b.width, 'the button is on screen').toBeLessThanOrEqual(320);
+    expect(v.x + v.width).toBeLessThanOrEqual(1024);
+    expect(b.x + b.width, 'the button is on screen').toBeLessThanOrEqual(1024);
   });
 }
 
@@ -542,7 +537,7 @@ test('R2. a teardown preview whose inputs changed while it ran lands stale', asy
   await expect(card.getByText('Press Preview to see the site name.')).toBeVisible();
 });
 
-for (const status of [1024]) {
+for (const status of [401, 403]) {
   test(`R3. a real upstream ${status} on a list read says no permission and does not retry`, async ({ page }) => {
     let reads = 0;
     await page.route('**/api/dns/zones*', (r) => json(r, { zones: [ZONE] }));
@@ -571,8 +566,9 @@ test('R3. another upstream failure on a list read is still an outage', async ({ 
 test('R4. Changes shows no permission when the audit read was refused', async ({ page }) => {
   await page.route('**/api/csp-audit*', (r) => json(r, { rows: [], count: 0, truncated: false, status: 'error', permission_denied: true }));
   await page.goto('/#changes');
-  await expect(page.locator('[data-panel-id="changes-notability"]').getByText(NO_PERM)).toBeVisible();
-  await expect(page.locator('[data-panel-id="changes-changed-objects"]').getByText(NO_PERM)).toBeVisible();
+  // Once for the changes by people, once for the list itself.
+  await expect(page.getByRole('region', { name: 'Changes by people' }).getByText(NO_PERM)).toBeVisible();
+  await expect(page.getByRole('main').getByText(NO_PERM)).toHaveCount(2);
   await expect(page.getByText("Couldn't load The list of changes")).toHaveCount(0);
   await expect(page.getByRole('main').getByRole('button', { name: 'Try again' })).toHaveCount(0);
 });

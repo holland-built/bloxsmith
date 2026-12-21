@@ -46,9 +46,9 @@ test('shared Preview keeps native disabled, blocks clicks while busy, and yields
 
 // Use synthetic states in both themes; no operator tenant data is needed.
 for (const theme of ['light', 'dark']) {
-  for (const phone of [false, true]) {
-    test.describe(`${theme} ${phone ? 'phone' : 'desktop'} shared buttons`, () => {
-      test.use({ viewport: { width: phone ? 390 : 1440, height: 900 }, hasTouch: phone, isMobile: phone });
+  for (const touch of [false, true]) {
+    test.describe(`${theme} ${touch ? 'touch' : 'mouse'} shared buttons`, () => {
+      test.use({ viewport: { width: touch ? 1024 : 1440, height: 900 }, hasTouch: touch, isMobile: touch });
       test('write preview and both retry surfaces keep small controls and touch targets', async ({ page }) => {
         await installBaselineWorld(page);
         await page.addInitScript((mode) => localStorage.setItem('theme', mode), theme);
@@ -83,11 +83,11 @@ for (const theme of ['light', 'dark']) {
         await expect(errorRetry).toHaveClass(/astryx-button/); // not its plain stand-in
         controls.push(await errorRetry.evaluate((el) => ({ astryx: el.classList.contains('astryx-button'), size: el.getAttribute('data-size'), height: el.getBoundingClientRect().height, minHeight: getComputedStyle(el).minHeight, coarse: matchMedia('(pointer: coarse)').matches })));
         for (const control of controls) {
-          expect(control.coarse).toBe(phone);
+          expect(control.coarse).toBe(touch);
           expect(control.astryx).toBe(true);
           expect(control.size).toBe('sm');
-          expect(control.height, JSON.stringify(control)).toBeGreaterThanOrEqual(phone ? 44 : 28);
-          if (!phone) expect(control.height).toBeLessThan(44);
+          expect(control.height, JSON.stringify(control)).toBeGreaterThanOrEqual(touch ? 44 : 28);
+          if (!touch) expect(control.height).toBeLessThan(44);
         }
       });
     });

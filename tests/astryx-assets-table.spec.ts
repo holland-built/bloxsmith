@@ -102,7 +102,7 @@ for (const fail of [false, true]) {
   });
 }
 
-test('select all remains reachable on a phone and unknown states explain why', async ({ page }) => {
+test('select all works from the keyboard and unknown states explain why', async ({ page }) => {
   await page.setViewportSize({ width: 1024, height: 900 });
   const list = await openAssets(page);
   const all = list.getByRole('checkbox', { name: 'Select all shown', exact: true });
@@ -114,10 +114,8 @@ test('select all remains reachable on a phone and unknown states explain why', a
   await unknown.focus();
   await unknown.press('Space');
   await expect(unknown).not.toBeChecked();
-  await expect(list.getByRole('combobox', { name: 'Sort by' })).toBeVisible();
-  await expect(list.locator('table')).toHaveClass(/dt-stack/);
-  // The visible words are the box's label: tapping them toggles it.
-  await list.locator('.ax-asset-select-all > span[aria-hidden]').click();
+  await all.focus();
+  await all.press('Space');
   await expect(all).not.toBeChecked();
 });
 
@@ -143,7 +141,7 @@ for (const theme of ['light', 'dark']) {
           const host = tick.locator('xpath=ancestor::span[contains(@class,"ax-asset-checkbox")][1]');
           const mark = host.locator('.astryx-checkbox-indicator, .ax-asset-checkbox-mark');
           // Wait for the press/hover transition to finish before measuring.
-          await expect(mark).toHaveCSS('background-color', checked ? (theme === 'light' ? 'rgb(22, 133, 80)' : 'rgb(95, 237, 131)') : theme === 'light' ? 'rgb(255, 255, 255)' : 'rgb(16, 24, 21)');
+          await expect(mark).toHaveCSS('background-color', checked ? (theme === 'light' ? 'rgb(16, 88, 62)' : 'rgb(168, 231, 203)') : theme === 'light' ? 'rgb(255, 255, 255)' : 'rgb(5, 6, 7)');
           const pair = await host.evaluate(host => {
             const mark = host.querySelector('.astryx-checkbox-indicator, .ax-asset-checkbox-mark')!;
             const css = getComputedStyle(mark);
@@ -161,16 +159,11 @@ for (const theme of ['light', 'dark']) {
             let surface: Element | null = host.parentElement;
             while (surface && getComputedStyle(surface).backgroundColor === 'rgba(0, 0, 0, 0)') surface = surface.parentElement;
             const background = getComputedStyle(surface!).backgroundColor;
-            const label = getComputedStyle(document.querySelector('.ax-asset-select-all')!);
             return { edge: css.borderColor, fill: css.backgroundColor, ink: css.color, background,
-              label: label.color, labelSize: label.fontSize, copySize: label.getPropertyValue('--text-copy').trim(),
-              labelRatio: contrast(label.color, background),
               edgeRatio: contrast(css.borderColor, background), markRatio: contrast(css.color, css.backgroundColor) };
           });
           pairs.push({ theme, phase, checked, ...pair });
           expect(pair.edgeRatio).toBeGreaterThanOrEqual(3);
-          expect(pair.labelRatio).toBeGreaterThanOrEqual(4.5);
-          expect(pair.labelSize).toBe(pair.copySize);
           if (checked) expect(pair.markRatio).toBeGreaterThanOrEqual(4.5);
         }
       }

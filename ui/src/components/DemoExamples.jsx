@@ -1,18 +1,22 @@
+import { lazy, Suspense, useState } from 'react'
 import { SHARE_PICKER, useApi } from '../lib/api.js'
 import { useDemoData } from '../lib/demoData.js'
 import { useReadOnly } from '../lib/writeTarget.js'
 import { demoState, EXAMPLE_JOBS, examplesFor, ZONE_JOBS } from '../lib/demoExamples.js'
 import { FOCUS_RING } from './ui.jsx'
-import DemoDataRow from './DemoDataRow.jsx'
+
+// The setup row is fetched when the list is opened: closed, nobody needs it.
+const DemoDataRow = lazy(() => import('./DemoDataRow.jsx'))
 
 // Demo mode's examples above an Automate job's form (mockup demo.html, B 1: a
 // folded list, shut at first). A click fills the form through the same path as
 // Plan it, which starts the form afresh with those answers, so any earlier
 // preview is gone and Run needs a new Preview. Until the demo data is all
 // there, writable accounts offer setup; read-only accounts use real records.
-// Loaded only in demo mode, so My real network never fetches it.
+// Loaded only while the Demos part is on.
 
 export default function DemoExamples({ job, onPick }) {
+  const [opened, setOpened] = useState(false) // it stays once opened, so a setup under way keeps its answer
   const demo = useDemoData()
   const { readOnly } = useReadOnly('demos')
   const real = readOnly && demoState(demo.data).state !== 'ready'
@@ -42,7 +46,7 @@ export default function DemoExamples({ job, onPick }) {
   })
   if (real && !list.length) return null
   return (
-    <details data-demo-examples="" className="mb-3">
+    <details data-demo-examples="" className="mb-3" onToggle={(e) => { if (e.currentTarget.open) setOpened(true) }}>
       <summary className={`cursor-pointer text-copy text-link px-3 py-2.5 rounded-control ${FOCUS_RING}`}>Show 3 examples, in your {real ? 'real' : 'demo'} data</summary>
       {real && <p className="border-t border-card-border p-3 text-copy text-muted">This account is look only, so these use your real records. Preview shows what would happen; nothing is changed.</p>}
       {!real && state === 'checking' && demo.data ? (
@@ -61,7 +65,7 @@ export default function DemoExamples({ job, onPick }) {
         </ul>
       ) : (
         <div className="border-t border-card-border p-3">
-          <DemoDataRow missing={missing} />
+          {opened && <Suspense fallback={<p role="status" className="text-copy text-muted">Loading…</p>}><DemoDataRow missing={missing} /></Suspense>}
         </div>
       )}
     </details>

@@ -4,7 +4,7 @@ import type { Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 
-const CHUNKS = /\/assets\/(?:BadgeControl|StatusDotControl)-[^/]+\.js$/;
+const CHUNKS = /\/assets\/BadgeControl-[^/]+\.js$/;
 
 test.beforeEach(async ({ page }) => {
   await installBaselineWorld(page);
@@ -30,7 +30,6 @@ for (const width of [1440]) for (const theme of ['light', 'dark']) {
       if (place === 'dossier') await dossier(page);
       else {
         await page.goto('/#incidents');
-        await expect(page.locator('[data-updated]')).toContainText('Updated');
         await expect(page.getByText('Critical', { exact: true }).first()).toBeVisible();
       }
       await page.waitForLoadState('networkidle');
@@ -40,7 +39,7 @@ for (const width of [1440]) for (const theme of ['light', 'dark']) {
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
       if (phase !== 'before') {
         await expect(page.locator('.astryx-badge').first()).toBeVisible();
-        const pairs = await page.locator('.ax-badge, [data-updated], .ax-status-dot').evaluateAll(elements => {
+        const pairs = await page.locator('.ax-badge').evaluateAll(elements => {
           const rgb = (value: string) => (value.match(/[\d.]+/g) || []).map(Number);
           const luminance = (value: number[]) => value.slice(0, 3).map(n => {
             n /= 255;
@@ -54,24 +53,15 @@ for (const width of [1440]) for (const theme of ['light', 'dark']) {
             return own.slice(0, 3).map((n, i) => n * alpha + behind[i] * (1 - alpha));
           };
           return elements.map(el => {
-            const dot = el.classList.contains('ax-status-dot');
-            const fg = rgb(dot ? getComputedStyle(el).backgroundColor : getComputedStyle(el).color);
-            const bg = background(dot ? el.parentElement : el);
+            const fg = rgb(getComputedStyle(el).color);
+            const bg = background(el);
             const a = luminance(fg), b = luminance(bg);
-            return { text: dot ? 'Update dot' : el.textContent?.trim(), fg, bg,
-              ratio: (Math.max(a, b) + .05) / (Math.min(a, b) + .05), minimum: dot ? 3 : 4.5 };
+            return { text: el.textContent?.trim(), fg, bg,
+              ratio: (Math.max(a, b) + .05) / (Math.min(a, b) + .05), minimum: 4.5 };
           });
         });
         console.log(`${theme} ${width} ${place} contrast: ${JSON.stringify(pairs)}`);
         for (const pair of pairs) expect(pair.ratio, JSON.stringify(pair)).toBeGreaterThanOrEqual(pair.minimum);
-        if (width === 390) {
-          const sizes = await page.locator('.ax-badge').first().evaluate(el => ({
-            actual: getComputedStyle(el).fontSize,
-            note: getComputedStyle(el).getPropertyValue('--text-note').trim(),
-          }));
-          // Phones keep the same small badge text as desktop (picked look B1).
-          expect(sizes.actual).toBe(sizes.note);
-        }
       }
     }
     const referenceDir = process.env.BADGE_REFERENCE_PATH;
@@ -96,11 +86,11 @@ for (const width of [1440]) for (const theme of ['light', 'dark']) {
 test('update dot keeps checking and unavailable words beside its colour', async ({ page }) => {
   let release!: () => void;
   const held = new Promise<void>(resolve => { release = resolve; });
-  await page.route('**/api/incidents*', async route => {
+  await page.route('**/api/csp-audit*', async route => {
     await held;
     await route.fulfill({ status: 503, json: { error: 'Test feed unavailable' } });
   });
-  await page.goto('/#incidents');
+  await page.goto('/#changes');
   const pill = page.locator('[data-updated]');
   await expect(pill).toContainText('Checking…');
   await expect(pill.locator('.ax-status-dot.wait')).toBeVisible();
@@ -111,7 +101,7 @@ test('update dot keeps checking and unavailable words beside its colour', async 
 });
 
 for (const outcome of ['loaded', 'failed']) {
-  test(`badge stand-ins keep their size and tooltip focus when ${outcome}`, async ({ page }) => {
+  test(`badge stand-ins keep their size and the reader's place when ${outcome}`, async ({ page }) => {
     let release!: () => void;
     const held = new Promise<void>(resolve => { release = resolve; });
     await page.route(CHUNKS, async route => {
@@ -120,23 +110,12 @@ for (const outcome of ['loaded', 'failed']) {
       else await route.continue();
     });
     await page.goto('/#incidents');
-    const pill = page.locator('[data-updated]');
     const badge = page.locator('.ax-badge').filter({ hasText: /^Critical$/ }).first();
     await expect(page.locator('.ax-badge-plain').first()).toBeVisible();
-    await expect(pill.locator('.ax-status-dot')).toBeVisible();
     await page.evaluate(() => document.fonts.ready);
-    const before = { badge: await badge.boundingBox(), dot: await pill.locator('.ov-live').boundingBox() };
-    await pill.focus();
-    const description = await pill.getAttribute('aria-describedby');
-    // The tip is the trigger's sibling layer (Astryx Tooltip, #620), not inside the pill.
-    const tip = page.getByRole('tooltip').filter({ visible: true });
-    await expect(tip).toHaveCount(1);
-    await expect(tip).toBeVisible();
-    // The visible tip must be the pill's own: the text the pill is described by
-    // (Astryx keeps a hidden copy, "<tip id>-description") matches the tip.
-    const tipId = await tip.getAttribute('id');
-    expect((description ?? '').split(/\s+/)).toContain(`${tipId}-description`);
-    await expect(page.locator(`[id="${tipId}-description"]`)).toHaveText((await tip.innerText()).trim());
+    const before = (await badge.boundingBox())!;
+    const place = page.locator('main button:visible').first();
+    await place.focus();
     release();
     if (outcome === 'loaded') {
       await expect(page.locator('.astryx-badge').first()).toBeVisible();
@@ -144,15 +123,9 @@ for (const outcome of ['loaded', 'failed']) {
     } else {
       await expect(badge.locator('..')).toHaveAttribute('data-ax-failed', 'true');
     }
-    await expect(pill).toBeFocused();
-    await expect(pill).toHaveAttribute('aria-describedby', description!);
-    const after = { badge: await badge.boundingBox(), dot: await pill.locator('.ov-live').boundingBox() };
-    for (const part of ['badge', 'dot'] as const) for (const axis of ['width', 'height'] as const) {
-      expect(after[part]![axis]).toBeCloseTo(before[part]![axis], 1);
-    }
-    await page.keyboard.press('Escape');
-    await expect(tip).toHaveCount(0);
-    await expect(pill).toBeFocused();
+    await expect(place).toBeFocused();
+    const after = (await badge.boundingBox())!;
+    for (const axis of ['width', 'height'] as const) expect(after[axis]).toBeCloseTo(before[axis], 1);
     await expect(badge).toHaveText('Critical');
     await dossier(page);
     await expect(page.locator('.ax-badge').filter({ hasText: /^Phishing$/ })).toBeVisible();

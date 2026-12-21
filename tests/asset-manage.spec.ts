@@ -95,11 +95,11 @@ for (const theme of ['light', 'dark']) {
     }
     await name.click();
     await page.mouse.move(0, 0);
-    await expect(row).toHaveCSS('background-color', theme === 'light' ? 'rgb(233, 248, 240)' : 'rgb(18, 59, 44)');
+    await expect(row).toHaveCSS('background-color', theme === 'light' ? 'rgb(225, 243, 235)' : 'rgb(33, 49, 47)');
     await expect(tick).toBeChecked();
     await tick.uncheck();
     await page.mouse.move(0, 0);
-    await expect(row).toHaveCSS('background-color', theme === 'light' ? 'rgb(233, 248, 240)' : 'rgb(18, 59, 44)');
+    await expect(row).toHaveCSS('background-color', theme === 'light' ? 'rgb(225, 243, 235)' : 'rgb(33, 49, 47)');
   });
 }
 
