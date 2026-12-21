@@ -282,9 +282,7 @@ const INCIDENTS = 'ui/src/tabs/Incidents.jsx'
 const AUDIT = 'ui/src/tabs/Audit.jsx'
 // Pages give the series order; the approved chart list gives their colours.
 const CHART_LIST = 'ui/src/charts/chartList.js'
-const CHANGES_TAB = 'ui/src/tabs/Changes.jsx'
 const PROVISION = 'ui/src/tabs/Provision.jsx'
-const CHANGES_LIB = 'ui/src/lib/changes.js'
 const GO_DATA = 'go/internal/server/data.go'
 const GO_PROVISION = 'go/internal/server/provision.go'
 const GO_CSP = 'go/internal/dashboard/csp.go'
@@ -499,28 +497,6 @@ const CLAIMS = [
         re: /\.filter\(\(s\) => \(s\.addr \|\| s\.cidr\) && \(Number\(s\.cidr\) \|\| 0\) <= 28\)/,
         expect: 'prefixes longer than /28 (fewer than 16 addresses) are filtered out',
       },
-    ],
-  },
-  {
-    panel: 'changes-changed-objects',
-    says: /Portal actions from the last 24 hours, 500 at most/,
-    file: CHANGES_LIB,
-    proofs: [{ re: /export const ROW_CAP = 500/, expect: 'ROW_CAP = 500' }],
-  },
-  {
-    panel: 'changes-notability',
-    says: /when older changes by people were not checked/,
-    file: CHANGES_LIB,
-    proofs: [{ re: /const capped = payload\?\.truncated === true/, expect: 'the note follows the people read\'s own truncated flag' }],
-  },
-  {
-    panel: 'changes-notability',
-    says: /what happened between 20:00 and 08:00/,
-    file: CHANGES_LIB,
-    proofs: [
-      { re: /export const OOH_START_HOUR = 20/, expect: 'OOH_START_HOUR = 20' },
-      { re: /export const OOH_END_HOUR = 8/, expect: 'OOH_END_HOUR = 8' },
-      { re: /return hour >= OOH_START_HOUR \|\| hour < OOH_END_HOUR/, expect: 'out-of-hours is at-or-after start, or before end' },
     ],
   },
 
@@ -852,17 +828,6 @@ const CLAIMS = [
     proofs: [{ re: /className=\{r\.suspicious \? undefined : 'text-muted'\} style=\{r\.suspicious \? \{ color: COLORS\.crit \} : undefined\}/, expect: 'suspicious rows are COLORS.crit (red), the rest the muted text colour (grey)' }],
   },
   {
-    panel: 'changes-changed-objects',
-    says: /red for a deletion or a failure, amber for out of hours, grey for routine/,
-    file: CHANGES_TAB,
-    proofs: [
-      {
-        re: /const rail = del \|\| failed \? COLORS\.crit : ooh \? COLORS\.warn : COLORS\.other/,
-        expect: 'the row rail is crit (red) for delete/fail, warn (amber) out of hours, other (grey) otherwise',
-      },
-    ],
-  },
-  {
     panel: 'daily-open-issues',
     says: /A count reading "unavailable" in red means that one source failed/,
     file: DAILY,
@@ -917,7 +882,7 @@ const CLAIMS = [
     panel: 'provision-site-teardown-result',
     says: /an amber line at the bottom says nothing was actually deleted/,
     file: PROVISION,
-    proofs: [{ re: /color: COLORS\.warn \}\}>Preview — nothing was deleted\./, expect: 'the preview line is COLORS.warn (amber)' }],
+    proofs: [{ re: /color: COLORS\.warn \}\}>Preview\. Nothing was deleted\./, expect: 'the preview line is COLORS.warn (amber)' }],
   },
   {
     panel: 'incidents-severity',

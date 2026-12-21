@@ -6,6 +6,7 @@ import { setView, useView } from '../lib/view.js'
 import { FOCUSABLE } from '../lib/focusTrap.js'
 import { NavIcon } from './JobNav.jsx'
 import ThemeSwitch from './ThemeSwitch.jsx'
+import './ax/choices.css'
 
 /** The four ticks. Unticked, a part's tab goes and the server refuses its reads and changes. */
 export function PartTicks() {
@@ -28,7 +29,7 @@ export function PartTicks() {
       {GROUP_SWITCHES.map(([id, label]) => (
         <label key={id} className="parts-row" data-part={id}>
           {/* aria-disabled, not disabled: the last one keeps its place for the keyboard and says why. */}
-          <input type="checkbox" checked={!!groups[id]} aria-disabled={busy || id === last || undefined}
+          <input type="checkbox" className="ax-choice" checked={!!groups[id]} aria-disabled={busy || id === last || undefined}
             aria-describedby={id === last ? 'parts-last' : undefined} onChange={(e) => flip(id, e.target.checked)} />
           {label}
           {id === last && <small id="parts-last">Keep one on</small>}
@@ -75,7 +76,7 @@ export default function PartsMenu({ note, onSettings, buttonRef }) {
           <PartTicks />
           <hr />
           <div className="parts-row parts-look">Look<ThemeSwitch /></div>
-          <label className="parts-row"><input type="checkbox" checked={all} onChange={(e) => setView(e.target.checked ? 'advanced' : 'novice')} />Show every panel</label>
+          <label className="parts-row"><input type="checkbox" className="ax-choice" checked={all} onChange={(e) => setView(e.target.checked ? 'advanced' : 'novice')} />Show every panel</label>
           <hr />
           <button type="button" className="parts-row" onClick={(e) => { setOpen(false); onSettings(e) }}>Settings{note && <small>{note}</small>}</button>
         </div>

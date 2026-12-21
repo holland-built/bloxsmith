@@ -1,4 +1,3 @@
-import AboutPage from '../components/AboutPage.jsx'
 import { Card, CardGrid, Empty, FetchError, Skeleton } from '../components/ui.jsx'
 import { useApi } from '../lib/api.js'
 import { order, SEVERITY, sevOf, splitCount, tally } from '../lib/bestPractices.js'
@@ -116,7 +115,7 @@ function Tiles({ checks, loading }) {
   const fixTone = t?.problems ? SEVERITY[t.bySev[0][0]].tone : ''
   const of = t ? <small>of {t.total}</small> : null
   return (
-    <section className="ov-card" aria-label="Checks at a glance">
+    <section className="ov-card bp-glance" aria-label="Checks at a glance">
       <ul className="bp-tiles">
         <li className="bp-tile" data-tile="fix">
           <span className="bp-tile-top"><span className={`bp-ring sm ${fixTone || 'none'}`} aria-hidden="true">!</span>To fix</span>
@@ -161,13 +160,7 @@ function CheckSetup({ account }) {
   return (
     <div className="w-full px-6 py-5">
       <div className="ov-look">
-        <div className="ov-head">
-          <PageTitle>Check setup</PageTitle>
-          <UpdatedPill api={api} tip="When these checks were last read. They are read again when the page opens." />
-        </div>
-        {/* Said in the intro, as Value does, instead of a chip that looked
-            like a button and did nothing (screen audit A10). */}
-        <AboutPage page="Check setup" />
+        <PageTitle end={<UpdatedPill api={api} />}>Check setup</PageTitle>
         <ReportFacts reads="Servers, DHCP pairs, DNS settings and risky DNS records" account={account}
           at={api.data ? formatWhen(api.readAtRef.current) : null} took={api.data ? took : null}
           since={api.loading && !api.data ? since : null} limit="Each try stops after 12 seconds." />

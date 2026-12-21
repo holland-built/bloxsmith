@@ -13,7 +13,7 @@ Bloxsmith shows your Infoblox Portal (CSP) account on one page: what needs atten
 ![Bloxsmith Overview page: five key numbers across the top, the items needing action, and the charts below](docs/dashboard.png)
 
 <details>
-<summary><b>More screens: Security, Network, DNS, Changes, AI, phone, light theme</b></summary>
+<summary><b>More screens: Security, Network, DNS, Changes, AI, light theme</b></summary>
 
 **Security.** Blocked and suspicious lookups, threat events by hour, and exposed credentials.
 
@@ -31,13 +31,9 @@ Bloxsmith shows your Infoblox Portal (CSP) account on one page: what needs atten
 
 ![Changes page listing recent changes grouped by IP address, subnet, DNS record and zone, with failed and deleted ones marked](docs/screenshots/changes.png)
 
-**Ask AI** (under **Ask** in the menu). Ask about your network in plain words. This needs an AI key (see **Optional: the AI query box** below).
+**Ask AI** (from **Search** at the top). Ask about your network in plain words. This needs an AI key (see **Optional: the AI query box** below).
 
 ![Ask AI page with a question box, suggested questions and a threat lookup box](docs/screenshots/ask-ai.png)
-
-**On a phone.** The same pages work on a phone, with the menu behind the **All pages** button at the top.
-
-<img src="docs/screenshots/phone-overview.png" alt="Overview page on a phone, showing the key numbers and the items needing action" width="300">
 
 **Light theme.**
 
@@ -47,7 +43,9 @@ Bloxsmith shows your Infoblox Portal (CSP) account on one page: what needs atten
 
 ## What people use it for
 
-The menu down the left side starts in **Novice** with five choices. Choose **Advanced** at the top for every page, in six groups you can open and close. Pages that change Infoblox show you a preview first and change nothing until you press **Apply** or **Build it**.
+Bloxsmith has four parts across the top: **Dashboard**, **Automation**, **Reports** and **Demos**. The other pages of a part stand in one row beside the page title. On **Automation**, the **New** button starts every job that makes, changes or removes something. **Parts and settings**, the last button at the top, has a tick box for each part: untick one and it is gone from the screen, and its reads and changes are refused. The line at the bottom says when data last arrived, whether it came through the Infoblox MCP or the API, and whether this account takes changes.
+
+Jobs that change Infoblox show you a preview first and change nothing until you press **Apply** or **Build it**. Bloxsmith is made for a computer screen, not a phone.
 
 | You want to | Open | Then |
 |---|---|---|
@@ -61,7 +59,7 @@ The menu down the left side starts in **Novice** with five choices. Choose **Adv
 | Make your own chart | **Build a chart** | Pick DNS, security or DHCP data from the menus, then add the chart to Overview, Networks and DHCP, DNS, Security events or Servers and services |
 | Show a customer what automation looks like | **Demo server** | Builds a NIOS-X server on Proxmox, then removes it. See [Demo server](#demo-server) below |
 
-[What each tab does](docs/TABS.md) lists every page and says which ones change things in Infoblox. [Infoblox AI connection](docs/REFERENCE.md#infoblox-ai-connection-mcp) lists the Infoblox AI actions Bloxsmith uses, what for, and the user group they need.
+[What each page does](docs/TABS.md) lists every page and says which ones change things in Infoblox. [Infoblox AI connection](docs/REFERENCE.md#infoblox-ai-connection-mcp) lists the Infoblox AI actions Bloxsmith uses, what for, and the user group they need.
 
 ## Quick start
 

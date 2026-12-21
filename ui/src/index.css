@@ -187,19 +187,6 @@
 }
 
 :root {
-  /* The side menu is the same dark rail in both themes, so it has its own set. */
-  --color-rail: #0B1915;
-  --color-rail-text: #D3E1DB;
-  --color-rail-muted: #AFC4BA;
-  --color-rail-line: #31443A;
-  --color-rail-active: #1A3027;
-  --color-on-rail: #FFFFFF;
-  --color-rail-mark: #5FED83;
-  /* "Present a demo" on Overview, and its play sign: the same in both themes. */
-  --color-demo: #103D2B;
-  --color-demo-mark: #83FFAA;
-  --color-rail-link: #86F4AC;
-  --color-rail-hint: #C0DACD;
   /* Slot 4 adjusted in HSL lightness only for small text (marks stay exact). */
   --color-purple-text: #4FB3BE;
   /* Chart roles for step 2. Series labels use text colours, not mark colours. */
@@ -311,7 +298,7 @@
 
   /* Chart roles for step 2. Series labels use text colours, not mark colours. */
   --color-series-1: #10583E;
-  --color-chart-time-quiet: #8FB5A5;
+  --color-chart-time-quiet: #6F9A88;
   --color-series-2: #C2570C;
   --color-series-3: #12305F;
   --color-series-4: #0A7E8C;
@@ -392,6 +379,7 @@
   --text-num: 28px;
   --text-label: 13.5px;
   --text-hint: 12.5px;
+  --text-body: 14px; /* the frame's own text, same as copy */
 }
 
 :root {
@@ -399,6 +387,10 @@
   --sp-grid-gap: 0.5rem;
   --sp-cell-y: 0.5rem;
 }
+
+/* A panel is a hairline over its content, not a box. The other three sides stay,
+   see-through, so no panel's measured width moves. */
+[data-panel-id] { border-color: var(--color-card-border) transparent transparent; border-radius: 0; background: transparent; }
 
 /* A jump to a panel (the headline strips, the Change tabs' rail) scrolls it to
    the top of the viewport, where the sticky header would cover its title. */
@@ -555,9 +547,6 @@ html[data-density="compact"] {
 
 /* --header-height is the header's measured height (lib/headerHeight.js). */
 html { background: var(--color-bg); scroll-padding-top: calc(var(--header-height, var(--frame-top)) + 16px); }
-/* Below md the job bar is fixed along the bottom (JobNav.jsx, h-14). Anything
-   scrolled into view, by Tab or by a link, stops above it, not under it. */
-@media (width < 48rem) { html { scroll-padding-bottom: calc(4rem + env(safe-area-inset-bottom, 0px)); } }
 body {
   margin: 0;
   font-family: var(--font-sans);
@@ -915,10 +904,7 @@ main tr:has(input[type="checkbox"]:checked) > td:first-child { box-shadow: inset
 .kpi-strip {
   gap: 1px;
   background: var(--color-card-border);
-  border: 1px solid var(--color-card-border);
-  border-radius: var(--radius-surface);
-  box-shadow: none;
-  overflow: hidden;
+  border-block: 1px solid var(--color-card-border);
 }
 /* A tile fills its cell, edge to edge between the lines: an inset, rounded
    tinted box inside each cell read as a card inside a card (GUI audit B9). */
@@ -926,7 +912,7 @@ main tr:has(input[type="checkbox"]:checked) > td:first-child { box-shadow: inset
 .kpi-tile {
   box-sizing: border-box; width: 100%; height: 100%;
   display: flex; flex-direction: column; gap: 6px; text-align: left;
-  padding: 18px 20px; border-radius: 0; color: var(--color-muted);
+  padding: 12px; color: var(--color-muted);
 }
 @media (hover: hover) {
   .kpi-tile:hover { background: var(--color-fill-row-hover) }
@@ -941,9 +927,6 @@ main tr:has(input[type="checkbox"]:checked) > td:first-child { box-shadow: inset
 .kpi-tile[data-tone="warn"] { background: var(--color-card) }
 .kpi-tile[data-tone="crit"] .kpi-num { color: var(--color-crit) }
 .kpi-tile[data-tone="warn"] .kpi-num { color: var(--color-warn) }
-@media (max-width: 520px) {
-  .kpi-num { font-size: var(--text-figure) }
-}
 
 /* SCROLL CUE (GUI audit A1, C3, B5, 2026-11-25). A box that swipes sideways
    fades out at its right edge while more of it is off to the right, and the fade

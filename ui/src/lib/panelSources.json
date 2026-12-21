@@ -1,14 +1,5 @@
 [
   {
-    "id": "overview-key-numbers",
-    "page": "Overview",
-    "name": "Five key numbers",
-    "kind": "rest",
-    "source": "the service checks, the host and network lists, Infoblox's DNS server metrics and its security hit records",
-    "builder": "no",
-    "why": "the five numbers are worked out in the app"
-  },
-  {
     "id": "dns-hero",
     "page": "Overview",
     "name": "DNS queries, last 24 hours",
@@ -158,7 +149,7 @@
   {
     "id": "network-ipam-spaces",
     "page": "Networks and DHCP",
-    "name": "IPAM Spaces — Top Used",
+    "name": "IP spaces, most used",
     "kind": "rest",
     "source": "the IP space tree",
     "builder": "no",
@@ -212,7 +203,7 @@
   {
     "id": "dns-query-rate",
     "page": "DNS",
-    "name": "DNS Query Rate — 24h",
+    "name": "DNS Query Rate, 24h",
     "kind": "cube",
     "source": "Infoblox's DNS server metrics",
     "builder": "copy",
@@ -228,7 +219,7 @@
   {
     "id": "dns-answers",
     "page": "DNS",
-    "name": "DNS Answers — 24h",
+    "name": "DNS Answers, 24h",
     "kind": "cube",
     "source": "Infoblox's DNS server metrics",
     "builder": "no",
@@ -264,7 +255,7 @@
   {
     "id": "dns-query-volume-7d",
     "page": "DNS",
-    "name": "Query Volume — 7d",
+    "name": "Query Volume, 7d",
     "kind": "cube",
     "source": "Infoblox's DNS activity records",
     "builder": "exact",
@@ -626,24 +617,6 @@
     "why": "it is a list, not a chart"
   },
   {
-    "id": "changes-notability",
-    "page": "Changes by item",
-    "name": "Worth a look",
-    "kind": "rest",
-    "source": "the Infoblox audit log",
-    "builder": "no",
-    "why": "how notable each change is, is worked out in the app"
-  },
-  {
-    "id": "changes-changed-objects",
-    "page": "Changes by item",
-    "name": "Changed objects",
-    "kind": "rest",
-    "source": "the Infoblox audit log",
-    "builder": "no",
-    "why": "it is a list, not a chart"
-  },
-  {
     "id": "provision-subnet-request",
     "page": "Make a change",
     "name": "Create a network: Request",
@@ -815,24 +788,6 @@
     "why": "it is a list, not a chart"
   },
   {
-    "id": "made-all",
-    "page": "Undo a job",
-    "name": "What Bloxsmith made and deleted",
-    "kind": "local",
-    "source": "the app's own run records",
-    "builder": "no",
-    "why": "it is a list, not a chart"
-  },
-  {
-    "id": "made-find",
-    "page": "Undo a job",
-    "name": "Delete another item",
-    "kind": "rest",
-    "source": "the Infoblox API",
-    "builder": "no",
-    "why": "it is a form, not a chart"
-  },
-  {
     "id": "bp-checks",
     "page": "Check setup",
     "name": "Checks",
@@ -844,7 +799,7 @@
   {
     "id": "value-security",
     "page": "Monthly results",
-    "name": "Security results — 30 days",
+    "name": "Security results, last 30 days",
     "kind": "cube",
     "source": "Infoblox security activity: blocked lookups, zero-day DNS and suspicious-to-malicious records",
     "builder": "no",
@@ -853,7 +808,7 @@
   {
     "id": "value-platform",
     "page": "Monthly results",
-    "name": "Platform performance — 30 days",
+    "name": "Platform performance, last 30 days",
     "kind": "cube",
     "source": "Infoblox host metrics and endpoint records",
     "builder": "no",
@@ -862,7 +817,7 @@
   {
     "id": "value-work",
     "page": "Monthly results",
-    "name": "Bloxsmith activity — 30 days",
+    "name": "Bloxsmith activity, last 30 days",
     "kind": "local",
     "source": "Bloxsmith's own record of what it made",
     "builder": "no",

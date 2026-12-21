@@ -4,11 +4,11 @@ import { readFileSync, readdirSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { PAGE_NAMES } from './pageNames.js'
 import { JOB_TITLES } from './automateJobs.js'
+import { PARTS } from './parts.js'
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8')
 const GUIDES = ['TABS', 'GETTING_STARTED', 'GLOSSARY', 'TROUBLESHOOTING', 'DEMO_SERVER']
 const guide = (name) => read(`../../../docs/${name}.md`)
-const groups = [...read('../App.jsx').match(/const GROUPS = (\[[\s\S]*?\n\])/)[1].matchAll(/label: '([^']+)', [^\n]*?tabIds: \[([^\]]+)\]|label: '([^']+)'/g)]
 
 // What a reader sees: the text between tags, and strings with a space in them.
 // Comments, addresses and class names are not read.
@@ -23,7 +23,7 @@ const JARGON = /\btenants?\b|\bCSP\b|\bestate\b|\bworkbook\b|\bpayload\b|\bendpo
 
 test('look 25: Ask AI, Help, Settings and Check risky names use everyday words', () => {
   const files = ['../tabs/Ai.jsx', '../tabs/ProtectedNames.jsx', '../tabs/ProtectedNamesComparison.jsx', './protectedNamesComparison.js', './protectedNames.js',
-    '../components/TenantManager.jsx', '../components/AiProviderForm.jsx', '../components/PurposeChoice.jsx', '../components/GroupSwitches.jsx', '../components/UpdateCheck.jsx',
+    '../components/TenantManager.jsx', '../components/AiProviderForm.jsx', '../components/PartsMenu.jsx', '../components/GroupSwitches.jsx', '../components/UpdateCheck.jsx',
     '../components/OvernightUpdates.jsx', '../components/ThemeSwitch.jsx', '../components/DensitySwitch.jsx', '../components/DocsPanel.jsx', '../components/HeaderHelp.jsx', './controlHelp.js']
   const found = files.flatMap((file) => wordsOnScreen(read(file)).filter((s) => JARGON.test(s)).map((s) => `${file}: ${s.trim()}`))
   assert.deepEqual(found, [])
@@ -37,9 +37,8 @@ test('look 25: the reader of words is not blind', () => {
 })
 
 test('look 25: every menu and Settings path that Help names is there', () => {
-  const pages = new Set([...Object.values(PAGE_NAMES), ...Object.values(JOB_TITLES)])
-  const groupNames = new Set(groups.map((g) => g[1] ?? g[3]))
-  assert.ok(groupNames.has('Make a change') && groupNames.size >= 6)
+  const pages = new Set([...Object.values(PAGE_NAMES), ...Object.values(JOB_TITLES), ...PARTS.flatMap((p) => p.pages.map(([, label]) => label))])
+  const groupNames = new Set(PARTS.map((p) => p.label))
   const settings = read('../components/TenantManager.jsx')
   const sections = Object.fromEntries([...settings.match(/const SECTIONS = \[([\s\S]*?)\n\]/)[1].matchAll(/label: (?:'([^']+)'|"([^"]+)")/g)].map((m) => [m[1] ?? m[2], '']))
   for (const name of Object.keys(sections)) {
@@ -49,17 +48,17 @@ test('look 25: every menu and Settings path that Help names is there', () => {
   }
   // Controls that a pane draws from a file of its own.
   sections.Connections += settings.split('function McpTest')[1].split('\n}\n')[0]
-  sections.Pages += read('./groups.js')
+  sections.Parts += read('./parts.js')
   let checked = 0
   for (const name of GUIDES) {
-    for (const [path] of guide(name).matchAll(/(?:Settings|Overview|Investigate|Make a change|History|Demos|Reports)(?: > [A-Z][\w' ()]*)+/g)) {
+    for (const [path] of guide(name).matchAll(/(?:Settings|Dashboard|Automation|Demos|Reports|Overview|Investigate|Make a change|History)(?: > [A-Z][\w' ()]*)+/g)) {
       const [top, second, third] = path.split(' > ')
       const starts = (names) => [...names].find((n) => second.startsWith(n))
       if (top === 'Settings') {
         const section = starts(Object.keys(sections))
         assert.ok(section, `${name}: ${path}`)
         // The sentence runs on after the last name, so its first words are looked for.
-        if (third) assert.ok(sections[section].includes(third.split(/ (?:checks|links|also|on|to)\b/)[0].trim()), `${name}: ${path}`)
+        if (third) assert.ok(sections[section].includes(third.split(/ (?:checks|links|also|on|to|has|names|holds)\b/)[0].trim()), `${name}: ${path}`)
       } else {
         assert.ok(groupNames.has(top) && starts(pages), `${name}: ${path}`)
       }

@@ -1,7 +1,6 @@
 import { hostBuckets } from '../lib/inventoryCharts.js'
 import Button from '../components/ax/Button.jsx'
 import TextInput from '../components/ax/TextInput.jsx'
-import AboutPage from '../components/AboutPage.jsx'
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { itemCell } from '../components/itemCell.jsx'
 import { COULD_NOT_READ, countOf, failReason, hostStatusWord } from '../lib/plainWords.js'
@@ -227,27 +226,16 @@ export default function Infra() {
   return (
     <KeepPlace when={advanced}>
     <div className="w-full px-6 py-5">
-      <div className="ov-look mb-1">
-        <div className="ov-head">
-          <span className="flex items-center gap-2">
-            <PageTitle>Servers and services</PageTitle>
-            {/* Only when maintenance is ON. With it off this used to be a green
-                "Operational" pill, and all it knew was that maintenance was off:
-                it said so beside four offline hosts out of ten. Whether the estate
-                is healthy is what the tiles below measure. */}
-            {maintOk && maintEnabled && (
-              <span
-                className="text-note font-medium px-2 py-0.5 rounded-full"
-                style={{ background: theme.pillWarnBg, color: theme.pillWarnFg }}
-              >
-                Maintenance ON
-              </span>
-            )}
-          </span>
-          <UpdatedPill api={data} tip="When the host inventory last arrived. It refreshes every 30 seconds." />
-        </div>
-      </div>
-      <AboutPage page="Servers and services" />
+      <PageTitle className="mb-4" end={<>
+        <UpdatedPill api={data} />
+        {/* Only when maintenance is ON. With it off this used to be a green
+            "Operational" pill, and all it knew was that maintenance was off:
+            it said so beside four offline hosts out of ten. Whether the estate
+            is healthy is what the tiles below measure. */}
+        {maintOk && maintEnabled && (
+          <span className="text-copy font-medium px-2 py-0.5 rounded-mark" style={{ background: theme.pillWarnBg, color: theme.pillWarnFg }}>Maintenance ON</span>
+        )}
+      </>}>Servers and services</PageTitle>
       {/* In Novice the host counts are beside Host Inventory's name, on the list they count. */}
       {advanced && <HeadlineStrip label="Headline numbers" items={items} />}
       {advanced && (staleText(data) || staleText(discovery)) && (

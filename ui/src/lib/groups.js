@@ -38,6 +38,14 @@ export const pageOn = (groups, id) => { const ids = partsFor(id); return !ids.le
 /** A Make a change job: Build a demo is Demos, every other one is Automation. */
 export const jobOn = (groups, job) => !!groups[job === 'demo' ? 'demos' : 'automation']
 
+/** Whether an #address inside the app leads to a part that is on. Any other link is not ours to hide. */
+export function linkOn(groups, href) {
+  if (!href?.startsWith('#')) return true
+  const [id, query] = href.slice(1).split('?')
+  const job = id === 'automate' && new URLSearchParams(query).get('job')
+  return job ? jobOn(groups, job) : pageOn(groups, id)
+}
+
 /** The names of the ticks that would bring a page back, for the message on it. */
 export const offNames = (ids) => ids.map((id) => GROUP_SWITCHES.find(([g]) => g === id)[1]).join(' or ')
 

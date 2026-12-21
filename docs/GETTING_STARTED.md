@@ -10,22 +10,23 @@ On a new installation, create a vault passphrase and save your Infoblox API key 
 
 ## Read Overview
 
-1. Open Overview > Overview.
-2. Read the service states and any open issues.
-3. Open an issue to see the page with more detail.
+1. Open Dashboard > Overview.
+2. Read the five key numbers, then the list under Needs a look.
+3. Press a line to see its detail and the way to its page.
 
-Not checked means Bloxsmith could not establish the answer. It does not mean the service is healthy. Updated shows when the readings arrived.
+Not checked means Bloxsmith could not establish the answer. It does not mean the service is healthy. The line at the bottom shows when the readings arrived.
 
-## Pick how much the menu shows
+## Pick the parts you want
 
-1. Find Novice and Advanced at the top.
-2. Choose Novice for five plain choices, or Advanced for every page.
+1. Press the last button at the top, Parts and settings.
+2. Untick a part you do not need: Dashboard, Automation, Reports or Demos.
+3. Tick Show every panel if you want every panel of a page open.
 
-Switching keeps your page and your answers. In Novice, All pages, reports and settings at the end of the menu opens the full menu. Where this guide names a page inside a group, such as Overview > Overview, it means the Advanced menu.
+Unticking a part takes it off the screen and deletes nothing. Tick it again to get it back.
 
 ## Try one Preview
 
-1. Open Make a change > Reserve an IP.
+1. Open Automation, press New and choose IP address. The job is called Reserve an IP.
 2. Pick the IP space and network you want to inspect.
 3. Set the number of addresses to 1.
 4. Enter a name.
@@ -36,14 +37,14 @@ Preview changes nothing in Infoblox. You can leave the page after reading it. A 
 
 ## Find Help
 
-1. Press Help at the foot of the menu to read about the current page. On a phone, open All pages first.
+1. Press the question mark at the top to read about the current page.
 2. Close Help with its Close button or the Escape key.
 
-The three lines under each page title explain its purpose, when to use it and what it can change. Settings > Appearance > What these controls do also links to this guide and Words used in Bloxsmith.
+The first three lines of each page's Help say what it is for, when to use it and what it can change. Settings > Appearance > What these controls do also links to this guide and Words used in Bloxsmith.
 
 ## Turn on changes when you need them
 
-1. Open Settings at the top right. On a phone it is beside Search, and at the foot of All pages.
+1. Press the last button at the top, then Settings.
 2. Open Allow changes.
 3. Check the account named there.
 4. Press Allow changes to this account.

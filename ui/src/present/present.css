@@ -23,42 +23,42 @@
 :root {
   color-scheme: light;
   --color-background-body: #ffffff;
-  --color-background-card: #f5f8f7;
-  --color-text-primary: #14221e;
-  --color-text-secondary: #52645d;
-  --color-border: #d8e1dd;
-  --color-link: #08643a;
-  --color-accent: #09663e;
-  --color-accent-hover: #05492c;
+  --color-background-card: #f4f2f4;
+  --color-text-primary: #282a30;
+  --color-text-secondary: #61616b;
+  --color-border: #e4e2e4;
+  --color-link: #1756ad;
+  --color-accent: #181d26;
+  --color-accent-hover: #333a47;
   --color-on-accent: #ffffff;
-  --color-accent-muted: #e9f8f0;
-  --color-focus: #2077d2;
-  --pill-ok-bg: #e9f8f0;
-  --pill-ok-fg: #08643a;
+  --color-accent-muted: #e1f3eb;
+  --color-focus: #10583e;
+  --pill-ok-bg: #f1f8ee;
+  --pill-ok-fg: #177900;
   --pill-crit-bg: #ffedea;
   --pill-crit-fg: #af281f;
-  --pill-warn-bg: #fff1d9;
-  --pill-warn-fg: #854309;
-  --color-mark: #168550;
-  --color-address-used: #e67749;
-  --color-scrim: #04130e77;
+  --pill-warn-bg: #fff1e4;
+  --pill-warn-fg: #952b05;
+  --color-mark: #10583e;
+  --color-address-used: #e27244;
+  --color-scrim: #00000066;
 
   /* The dark menu and the presenter's bar look the same in both modes. */
-  --color-rail: #0b1915;
-  --color-rail-text: #d3e1db;
-  --color-rail-hint: #c0dacd;
-  --color-rail-active: #1a3027;
-  --color-rail-mark: #5fed83;
+  --color-rail: #131416;
+  --color-rail-text: #e2e3e5;
+  --color-rail-hint: #aeb6c2;
+  --color-rail-active: #24262a;
+  --color-rail-mark: #a8e7cb;
   --color-on-rail: #ffffff;
-  --color-presenter: #123b2c;
-  --color-presenter-border: #2d724d;
-  --color-presenter-hover: #285642;
-  --color-presenter-track: #3a6251;
-  --color-presenter-mark: #83f8ae;
-  --color-presenter-next: #86f4ac;
-  --color-presenter-next-hover: #bdffd2;
+  --color-presenter: #181d26;
+  --color-presenter-border: #414347;
+  --color-presenter-hover: #333a47;
+  --color-presenter-track: #414347;
+  --color-presenter-mark: #a8e7cb;
+  --color-presenter-next: #a8e7cb;
+  --color-presenter-next-hover: #ddf7eb;
   --color-on-presenter: #ffffff;
-  --color-on-presenter-next: #09271a;
+  --color-on-presenter-next: #08301f;
 
   --font-sans: "Inter", system-ui, -apple-system, sans-serif;
   --text-title: 33px;
@@ -76,21 +76,24 @@
 @media screen {
   :root[data-theme="dark"] {
     color-scheme: dark;
-    --color-background-body: #101815;
-    --color-background-card: #18231e;
-    --color-text-primary: #f3faf6;
-    --color-text-secondary: #b4c5bd;
-    --color-border: #34473d;
-    --color-link: #81efaf;
-    --color-accent-muted: #123b2c;
-    --color-focus: #7bbaff;
-    --pill-ok-bg: #123b2c;
-    --pill-ok-fg: #81efaf;
+    --color-background-body: #050607;
+    --color-background-card: #141516;
+    --color-text-primary: #fcfcfd;
+    --color-text-secondary: #aeb6c2;
+    --color-border: #414347;
+    --color-link: #9ebeea;
+    --color-accent: #e2e3e5;
+    --color-accent-hover: #c9cbcf;
+    --color-on-accent: #131416;
+    --color-accent-muted: #21312f;
+    --color-focus: #a8e7cb;
+    --pill-ok-bg: #1e3324;
+    --pill-ok-fg: #64af4c;
     --pill-crit-bg: #48221f;
     --pill-crit-fg: #ff9b92;
-    --pill-warn-bg: #402c14;
-    --pill-warn-fg: #ffcb82;
-    --color-mark: #5fed83;
+    --pill-warn-bg: #2b2626;
+    --pill-warn-fg: #e9b798;
+    --color-mark: #a8e7cb;
   }
 }
 

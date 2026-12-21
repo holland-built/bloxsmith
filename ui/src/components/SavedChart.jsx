@@ -4,6 +4,7 @@ import { Card, Empty, FeedUnavailable, useGridLayout } from './ui.jsx'
 import { ChartLoading } from './Chart.jsx'
 import ChartView from './ChartView.jsx'
 import { chartLink, chartTypeFor, chartUrl } from '../lib/chartBuilder.js'
+import { useGroups } from '../lib/groups.js'
 import { removeChart } from '../lib/savedCharts.js'
 import { saveLayout } from '../lib/layout.js'
 import { WRITE_UNKNOWN, writeFailureText } from '../lib/writeFailure.js'
@@ -43,10 +44,11 @@ function AboutControls({ chart, onRemoved }) {
       setState({ busy: false, error: layoutError(e) })
     }
   }
+  const { reports } = useGroups()
   const label = chart.replaces ? 'Restore original' : 'Remove from this page'
   return (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-      <a href={chartLink({ ...chart.picks, show: chart.show, colour: chart.colour }, { saved: chart.id })} className="text-note text-link underline">Open in Build a chart</a>
+      {reports && <a href={chartLink({ ...chart.picks, show: chart.show, colour: chart.colour }, { saved: chart.id })} className="text-note text-link underline">Open in Build a chart</a>}
       <button
         type="button"
         onClick={remove}

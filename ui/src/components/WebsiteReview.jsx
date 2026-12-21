@@ -102,7 +102,7 @@ function Review({ site, action, reading, account, check, setAction, close, cance
   if (reading.state === 'again') return <>{title}<p role="status">{reading.why} Preview again before you change anything.</p>
     <div className="site-buttons"><Button variant="primary" onClick={() => check()} label="Preview again" />{cancel}</div></>
   if (reading.state === 'unset') return <>{title}<p className="site-note">No list of blocked websites is set up for this Bloxsmith, so it can’t be done here. You can pick or make a list yourself.</p>
-    <div className="site-buttons"><a className="text-link underline" href="#lists">Block or allow websites</a>{cancel}</div></>
+    <div className="site-buttons">{!account.partOff && <a className="text-link underline" href="#lists">Block or allow websites</a>}{cancel}</div></>
   if (reading.state === 'failed') return <>{title}<p role="alert" className="site-note" data-tone="crit">The list could not be read, so nothing can be changed yet. {reading.why}</p>
     <div className="site-buttons"><Button variant="primary" onClick={() => check()} label="Check again" />{cancel}</div></>
 
@@ -133,6 +133,7 @@ function Review({ site, action, reading, account, check, setAction, close, cance
     ) : <>
       {known && account.readOnly && <WizardAccess again />}
       {!account.readOnly && gate.box}
+      {account.partOff && <p role="status" className="site-note">{account.off}. Turn it on under Parts and settings to change the list.</p>}
       {account.read === 'failed' && <p role="alert">Could not check whether this account allows changes.</p>}
       <div className="site-buttons">
         {account.read === 'failed' ? <Button variant="primary" onClick={account.reload} label="Check again" />
@@ -158,7 +159,7 @@ function Result({ site, entry, account, check, close }) {
   const where = elsewhere ? ` This was on ${entry.accountName || entry.account}, not on the account in use now.` : ''
   const when = new Date(at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
   const closeBtn = <Button onClick={close} label="Close" />
-  const history = <a className="text-link underline" href="#audit">See it in History</a>
+  const history = account.partOff ? null : <a className="text-link underline" href="#audit">See it in History</a>
   if (state === 'done') return <>{title}
     <p role="status" className="site-note" data-tone="ok">{block ? `${site} is on ${list} now.` : `${site} is off ${list} now.`} Checked {when}.{where}</p>
     {!block && entry.coveredBy && <p className="site-note">{stillCovered(entry.coveredBy, site)}</p>}

@@ -2,25 +2,35 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { readFileSync } from 'node:fs'
 import { JOB_TITLES, movedAddress } from './automateJobs.js'
-import { PAGE_INDEXES, PAGE_LINES } from './pageIndexes.js'
-import { INDEX_IDS, JOB_WORDS, PAGE_NAMES, PAGE_WORDS } from './pageNames.js'
-import { navPages } from './navPages.js'
+import { JOB_WORDS, PAGE_NAMES, PAGE_WORDS } from './pageNames.js'
+import { PARTS } from './parts.js'
 import * as help from './panelHelp.js'
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8')
 const app = read('../App.jsx')
 // Read the literal list without mounting the app or making API requests.
-const groups = Function(`return ${app.match(/(?:export )?const GROUPS = (\[[\s\S]*?\n\])/)[1]}`)()
 const tabs = [...app.match(/(?:export )?const TABS = \[([\s\S]*?)\n\]/)[1].matchAll(/\{ id: '([^']+)', label: PAGE_NAMES(?:\.(\w+)|\['([^']+)'\])/g)].map(([, id, dot, quoted]) => ({ id, label: PAGE_NAMES[dot || quoted] }))
 const docs = read('../../../docs/TABS.md')
 const sections = [...docs.matchAll(/^## (.+)\n([\s\S]*?)(?=^## |$(?![\s\S]))/gm)]
 
-test('the menu has six groups, with every page grouped exactly once', () => {
-  assert.deepEqual(groups.map((g) => g.label), ['Overview', 'Investigate', 'Make a change', 'History', 'Demos', 'Reports'])
-  const ids = groups.flatMap((g) => g.tabIds)
-  assert.equal(ids.length, 29)
-  assert.equal(new Set(ids).size, ids.length)
+test('the four parts hold every page of the app exactly once', () => {
+  assert.equal(tabs.length, 29)
+  const ids = PARTS.flatMap((p) => [...p.pages.map(([id]) => id), ...Object.keys(p.under)]).filter((id) => id !== 'deleted' && id !== 'demos')
   assert.deepEqual(ids.toSorted(), tabs.map((t) => t.id).toSorted())
+  assert.doesNotMatch(app, /hidden: true/)
+  assert.match(app, /HIDDEN_PAGES = \[\{ id: 'dossier', label: 'Search result'/)
+  assert.ok(app.includes('lib/parts.js must hold every page'))
+})
+
+test('Help says which pages stand in each part, by the names on screen, and what each is called in full', () => {
+  const top = docs.slice(0, docs.indexOf('### Preview and changes'))
+  for (const part of PARTS) assert.ok(top.includes(`| ${part.label} | ${part.pages.map(([, label]) => label).join(', ')} |`), part.label)
+  for (const part of PARTS) for (const [id, label] of part.pages) {
+    const name = PAGE_NAMES[id === 'deleted' ? 'made' : id]
+    if (name && name !== label) assert.ok(top.includes(name), `${label}: ${name}`)
+  }
+  for (const words of ['Parts and settings', 'Show every panel', 'New, on Automation', 'The line at the bottom', 'computer screen, not a phone']) assert.ok(top.includes(words), words)
+  assert.doesNotMatch(docs + read('../../../README.md') + read('../../../docs/GETTING_STARTED.md'), /Novice|\*\*Advanced\*\*|In Advanced|All pages/)
 })
 
 test('existing page addresses still reach a page and old job links keep their answers', () => {
@@ -34,7 +44,7 @@ test('existing page addresses still reach a page and old job links keep their an
 })
 
 test('every page and every job has a Help heading with exactly its own name, and nothing else does', () => {
-  const names = new Set([...tabs.map((t) => t.label), ...groups.filter((g) => PAGE_INDEXES[g.id]).map((g) => g.label), ...Object.values(JOB_TITLES)])
+  const names = new Set([...tabs.map((t) => t.label), 'Demos', ...Object.values(JOB_TITLES)])
   assert.deepEqual(sections.map((s) => s[1]).toSorted(), [...names].toSorted())
 })
 
@@ -51,33 +61,9 @@ test('Security and Incidents warn that their buttons can change Infoblox', () =>
   }
 })
 
-test('the about block reads the same three lines as Help, with no text from the next page', () => {
-  assert.equal(typeof help.pageAbout, 'function')
-  for (const { label } of tabs) {
-    const about = help.pageAbout(docs, label)
-    assert.ok(about, label)
-    assert.equal(about.length, 3, label)
-    assert.ok(about.every((line) => line.text.length > 0), label)
-    assert.equal(about[2].label, 'What it can change')
-  }
-  assert.equal(help.pageAbout(docs, 'A missing page'), null)
-})
-
-
 test('disabled demo routes use the same switch for access and the explanation', () => {
-  assert.match(app, /offNames\(PAGE_GROUPS\[TABS\.find\(\(t\) => t\.id === tab\)\?\.gate \|\| tab\]\)/)
+  assert.match(app, /offNames\(partsFor\(TABS\.find\(\(t\) => t\.id === tab\)\?\.gate \|\| tab\)\)/)
 })
-
-test('the about marker stays on one line and includes an icon as well as words', () => {
-  const about = read('../components/AboutPage.jsx')
-  assert.match(read('../components/AboutPage.css'), /\.about-mark \{[^}]*white-space: nowrap/)
-  // On the line that is always in view, not in the part that opens.
-  assert.ok(about.indexOf('about-mark') < about.indexOf('</summary>'))
-  assert.match(about, /<svg aria-hidden="true"/)
-  assert.match(about, /Changes your Infoblox/)
-  assert.match(about, /Look only/)
-})
-
 
 test('the requested messages give a plain result or a next step', () => {
   assert.ok(read('../tabs/Incidents.jsx').includes('Nothing needs attention right now.'))
@@ -86,50 +72,20 @@ test('the requested messages give a plain result or a next step', () => {
   assert.ok(read('../tabs/Network.jsx').includes('Infoblox has not reported how full these networks are.'))
 })
 
-test('each group holds exactly its own pages, in the picked order, and none is hidden', () => {
-  const name = (id) => tabs.find((t) => t.id === id).label
-  assert.deepEqual(groups.map((g) => [g.label, g.tabIds.map(name)]), [
-    ['Overview', ['Overview', 'Morning review', 'Ask AI']],
-    ['Investigate', ['Networks and DHCP', 'DNS', 'Devices and IP history', 'Servers and services', 'Security events', 'Incidents', 'Check risky names']],
-    ['Make a change', ['Make a change', 'Reserve an IP', 'Create a network', 'Create or edit an item', 'Block or allow websites']],
-    ['History', ['Changes by item', 'Activity', 'Undo a job']],
-    ['Demos', ['Build a demo', 'Demo server', 'Regional sites', 'Build a lab', 'Practise with a risky name']],
-    ['Reports', ['Check setup', 'Grid health report', 'Monthly results', 'Compare a site', 'Build a chart', 'Coverage gaps']],
-  ])
-  assert.doesNotMatch(app, /hidden: true/)
-  assert.match(app, /HIDDEN_PAGES = \[\{ id: 'dossier', label: 'Search result'/)
-  assert.equal(groups.find((g) => g.label === 'Make a change').note, 'Changes your Infoblox')
-  const starts = navPages(groups.find((g) => g.label === 'Demos'), tabs).filter((t) => t.heading).map((t) => [t.id, t.heading])
-  assert.deepEqual(starts, [['demo-ready', 'Prepare a demo account'], ['protected-demo', 'Samples only']])
-  assert.ok(app.includes('GROUPS must cover every TABS id exactly once'))
-})
-
-test('Investigate, Demos and Reports each list exactly their group, with a line for every page', () => {
-  assert.deepEqual(Object.keys(PAGE_INDEXES), ['investigate', 'demos', 'reports'])
-  assert.deepEqual(INDEX_IDS, Object.keys(PAGE_INDEXES))
-  for (const [id, columns] of Object.entries(PAGE_INDEXES)) {
-    const group = groups.find((g) => g.id === id)
-    assert.equal(columns.length, 2, id)
-    assert.deepEqual(columns.flatMap((c) => c.pages).toSorted(), group.tabIds.toSorted(), id)
-    for (const page of group.tabIds) assert.match(PAGE_LINES[page] || '', /[.?]$/, page)
-  }
-  assert.deepEqual(Object.keys(PAGE_LINES).toSorted(), Object.values(PAGE_INDEXES).flat().flatMap((c) => c.pages).toSorted())
-  // The two rows with no page of their own sit with the real work, first and last.
-  assert.deepEqual(Object.values(PAGE_INDEXES).flat().filter((c) => c.before || c.after).map((c) => [c.heading, c.before.map((r) => [r.label, r.url]), c.after.map((r) => [r.label, r.url])]),
-    [['Prepare a demo account', [['Personal examples', '#demos?show=examples']], [['Runs and teardown', '#demos?show=runs']]]])
-  // Real work and samples never share a column, here or in the menu.
-  const demos = groups.find((g) => g.id === 'demos')
-  for (const c of PAGE_INDEXES.demos) for (const page of c.pages) assert.equal(demos.subheadings[page], c.heading, page)
-  assert.deepEqual(PAGE_INDEXES.demos.filter((c) => c.real).map((c) => c.heading), ['Prepare a demo account'])
-  // The customer demo sits with the samples, never with the real work, and opens its own page.
-  assert.deepEqual(Object.values(PAGE_INDEXES).flat().filter((c) => c.links).map((c) => [c.heading, c.links.map((l) => [l.label, l.url])]),
-    [['Samples only', [['Present a demo', 'present.html'], ['Check readiness', 'present.html#readiness']]]])
-})
-
-test('the index page types no page name and asks the server for nothing', () => {
-  const source = read('../components/PageIndex.jsx')
-  for (const { label } of tabs) assert.ok(!source.includes(`'${label}'`) && !source.includes(`>${label}<`), label)
-  assert.doesNotMatch(source, /useApi|fetch|useWriteTarget|EventSource|lib\/api/)
+test('Demos lists every demo page once and keeps real work apart from samples', () => {
+  const source = read('../tabs/Demos.jsx')
+  const [samples, real] = source.slice(source.indexOf('Changes nothing')).split('Real account<')
+  const under = Object.keys(PARTS.find((p) => p.id === 'demos').under)
+  const opens = (text) => [...text.matchAll(/(?:href="|, ')#([\w-]+)["']/g)].map((m) => m[1]).filter((id) => id !== 'demos')
+  assert.deepEqual(opens(samples), ['protected-demo'])
+  assert.deepEqual([...opens(samples), ...opens(real)].toSorted(), under.toSorted())
+  // The customer demo sits with the samples and opens its own page.
+  assert.match(samples, /PRESENT\.url/)
+  assert.match(samples, /READINESS\.url/)
+  assert.match(real, /Adds items to \{account\}/)
+  assert.match(real, /calm-warn">Use a separate demo account/)
+  // The two views with no page of their own.
+  for (const show of ['examples', 'runs']) assert.ok(real.includes(`"#demos?show=${show}"`), show)
 })
 
 test('every page and job is still found by its old name', () => {
@@ -145,60 +101,29 @@ test('every page and job is still found by its old name', () => {
 })
 
 test('every job has a Help section named like its title', () => {
-  for (const title of Object.values(JOB_TITLES)) assert.ok(help.pageAbout(docs, title), title)
-  assert.notDeepEqual(help.pageAbout(docs, JOB_TITLES.network), help.pageAbout(docs, JOB_TITLES.branch))
+  const said = (title) => sections.find((s) => s[1] === title)?.[2]
+  for (const title of Object.values(JOB_TITLES)) assert.ok(said(title), title)
+  assert.notEqual(said(JOB_TITLES.network), said(JOB_TITLES.branch))
 })
 
-test('Regional sites reuses the seed form and the demo shortcut uses the existing job parameter', () => {
-  assert.match(app, /const DemoData = [\s\S]*?<AboutPage page="Regional sites" title\s*\/>\s*<Provision mode="seed"\s*\/>/)
-  assert.match(app, /id: 'demo-data', label: PAGE_NAMES\['demo-data'\], el: DemoData, gate: 'demo'/)
-  assert.match(app, /id: 'demo-ready', label: PAGE_NAMES\['demo-ready'\], el: Automate, href: '#automate\?job=demo', gate: 'demo'/)
+test('Demo network reuses the seed form and the demo shortcut uses the existing job parameter', () => {
+  assert.match(app, /const DemoData = [\s\S]*?<PageTitle>Demo network<\/PageTitle>\s*<div className="job-page"><Provision mode="seed" \/>/)
+  assert.match(app, /id: 'demo-data', label: PAGE_NAMES\['demo-data'\], el: DemoData, gate: 'demos'/)
+  assert.match(app, /id: 'demo-ready', label: PAGE_NAMES\['demo-ready'\], el: Automate, href: '#automate\?job=demo', gate: 'demos'/)
   const provision = read('../tabs/Provision.jsx')
   assert.match(provision, /mode === 'subnet'[\s\S]*mode === 'site'[\s\S]*<SeedMode/)
 })
 
-test('saved menu state moves old groups to the new ones and ignores unknown names', () => {
-  const source = read('../components/JobNav.jsx')
-  const start = source.indexOf("const OPEN_KEY")
-  const code = source.slice(start, source.indexOf('export function JobRail')).replace('export function', 'return function')
-  const open = (getItem) => { const saved = Function('localStorage', code)({ getItem })(); return saved && [...saved] }
-  const ALL = groups.map((g) => g.id)
-  for (const saved of ['["status","inventory","risk","change","ask"]', '[]', '[null,7,"toString"]']) {
-    assert.deepEqual(open(() => saved), [], saved)
-  }
-  // Nothing readable is saved, so it is a first visit: JobRail opens the group you are in.
-  for (const saved of [null, 'null', '{}', 'broken']) assert.equal(open(() => saved), null, String(saved))
-  assert.deepEqual(open(() => '["dashboard"]'), ['overview', 'investigate', 'history', 'reports'])
-  assert.deepEqual(open(() => '["automate"]'), ['make-a-change', 'history'])
-  assert.deepEqual(open(() => '["demo"]'), ['demos'])
-  assert.deepEqual(open(() => '["demo","unknown","reports","demo"]'), ['demos', 'reports'])
-  assert.deepEqual(open(() => JSON.stringify(ALL)), ALL)
-  assert.equal(open(() => { throw new Error('blocked') }), null)
-})
-
-test('the menu has one group list, without a repeated shortcut row or hover popovers', () => {
-  const rail = read('../components/JobNav.jsx')
-  assert.match(rail, /groups\.map\(/)
-  assert.match(rail, /aria-expanded=\{open\.has\(g\.id\)\}/)
-  assert.doesNotMatch(rail, /JOBS\.map|onMouseEnter|frame-panel|Full menu/)
-})
-
-test('every page renders the shared about block with its own name', () => {
+test('a page has its title and no intro: what it is for is in Help', () => {
   const pages = {
-    Overview: 'Overview', Daily: 'Morning review', Network: 'Networks and DHCP', Dns: 'DNS',
-    Assets: 'Devices and IP history', Infra: 'Servers and services', Security: 'Security events', Incidents: 'Incidents',
-    Changes: 'Changes by item', Audit: 'Activity', BestPractices: 'Check setup',
-    Value: 'Monthly results', Drift: 'Compare a site', ChartBuilder: 'Build a chart', Ai: 'Ask AI',
-    SiteLists: 'Block or allow websites', Made: 'Undo a job', DemoServer: 'Demo server',
-    Visibility: 'Coverage gaps', Lab: 'Build a lab',
+    Overview: 'overview/Briefing', Daily: 'Daily', Network: 'Network', Dns: 'Dns', Assets: 'Assets', Infra: 'Infra', Security: 'Security', Incidents: 'Incidents',
+    BestPractices: 'BestPractices', Value: 'Value', Drift: 'Drift', ChartBuilder: 'ChartBuilder', Ai: 'Ai', Visibility: 'Visibility', HealthReport: 'HealthReport', ProtectedNames: 'ProtectedNames',
   }
-  for (const [file, name] of Object.entries(pages)) {
-    assert.ok(read(`../tabs/${file}.jsx`).includes(`<AboutPage page="${name}"`), name)
+  for (const [page, file] of Object.entries(pages)) {
+    const source = read(`../tabs/${file}.jsx`)
+    assert.match(source, /<PageTitle/, page)
+    assert.doesNotMatch(source, /<AboutPage/, page)
   }
-  const protectedNames = read('../tabs/ProtectedNames.jsx')
-  for (const name of ['Check risky names', 'Practise with a risky name']) assert.ok(protectedNames.includes(`<AboutPage page="${name}"`), name)
-  const jobs = read('../tabs/AutomatePage.jsx')
-  assert.match(jobs, /<AboutPage page=\{pageTitle\}/)
 })
 
 test('the beginner guides are available inside Help and all linked page docs are bundled', () => {

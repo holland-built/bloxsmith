@@ -5,9 +5,10 @@
 /* The list is a panel of its own, outside .ov-look, and keeps the same names for its marks. */
 .bp-list { --ov-crit: var(--color-crit); --ov-warn: var(--color-warn); --ov-ink: var(--color-txt); --ov-muted: var(--color-muted); --ov-line: var(--color-card-border); --bp-unknown: var(--color-muted) }
 
-/* the three headline numbers, in one card divided by hairlines */
+/* the three headline numbers, between two hairlines */
+.ov-look .bp-glance { border-width: 1px 0; border-radius: 0; background: none }
 .bp-tiles { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) }
-.bp-tile { display: flex; flex-direction: column; gap: 6px; padding: 16px 20px; border-right: 1px solid var(--ov-line); min-width: 0 }
+.bp-tile { display: flex; flex-direction: column; gap: 6px; padding: 12px; border-right: 1px solid var(--ov-line); min-width: 0 }
 .bp-tile:last-child { border-right: 0 }
 .bp-tile-top { display: inline-flex; align-items: center; gap: 8px; font-size: var(--text-label); color: var(--ov-ink2) }
 .bp-num { font-size: var(--text-num); font-weight: 600 }
@@ -15,7 +16,7 @@
 .bp-num.calm { color: var(--ov-ink2); font-weight: 500 }
 
 /* one cell per check, in list order */
-.bp-strip { display: flex; gap: 4px; padding: 0 20px 16px }
+.bp-strip { display: flex; gap: 4px; padding: 0 12px 12px }
 .bp-cell { flex: 1; height: 10px; border-radius: var(--radius-mark); display: block; min-width: 10px }
 .bp-cell.crit { background: var(--ov-crit) } .bp-cell.warn { background: var(--ov-warn) }
 .bp-cell.none { background: var(--ov-ink2) }
@@ -37,15 +38,6 @@
 .bp-item-name { flex: 1 1 12rem; min-width: 0; overflow-wrap: anywhere; color: var(--ov-ink) }
 .bp-items li > .ov-muted { flex: 1 1 16rem; min-width: 0; overflow-wrap: anywhere }
 
-/* Why a check couldn't tell is said on its row at every width; the shared list leaves it out on a phone. */
+/* Why a check couldn't tell is said on its row at every width; the shared list leaves it out in a narrow window. */
 .bp-list .ev-row:has(.ev-state) .ev-note { display: block }
 
-/* phones: tiles tighten */
-@media (max-width: 640px) {
-  .bp-tile { padding: 12px 12px }
-  .bp-num { font-size: var(--text-figure) }
-  .bp-tile-top { font-size: var(--text-hint); gap: 6px; white-space: nowrap }
-  .bp-tile-top .bp-ring { display: none }
-  .bp-tile > .ov-small { font-size: var(--text-note) }
-  .bp-strip { padding: 0 12px 12px }
-}

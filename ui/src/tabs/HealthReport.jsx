@@ -207,14 +207,11 @@ export default function HealthReport({ healthReport: setting, onOpenSettings }) 
   }
   const grid = result && result.grids.status === 'ok' ? [result.grids, result.members] : [result?.grids]
   return <article className="health-report" data-health-report="" aria-busy={loading || run.loading}>
-    <header className="hr-header">
-      <div><PageTitle>Grid health report</PageTitle><p className="hr-muted">Reads your Infoblox Portal. Changes nothing.</p></div>
-      <div className="hr-actions">
-        <button className={`hr-button hr-primary ${FOCUS_RING}`} disabled={!ready} onClick={() => window.print()}>Print report</button>
+    <PageTitle end={<div className="hr-actions">
         <button className={`hr-button ${FOCUS_RING}`} disabled={!canMap || mapBusy} aria-describedby={state === 'empty' ? 'hr-no-map' : undefined} onClick={download}>{mapBusy ? 'Downloading network map…' : 'Download network map (.drawio)'}</button>
         {ready && <button className={`hr-button ${FOCUS_RING}`} disabled={run.loading} onClick={run.refetch}>{run.loading ? 'Reading…' : 'Read again'}</button>}
-      </div>
-    </header>
+        <button className={`hr-button hr-primary ${FOCUS_RING}`} disabled={!ready} onClick={() => window.print()}>Print report</button>
+      </div>}>Grid health report</PageTitle>
     <ReportFacts reads="Grids, members, services, licenses, address space and the checks on them" account={facts}
       at={result?.read_at ? formatWhen(result.read_at) : null} took={result ? run.took : null}
       since={enabled && run.loading ? run.started : null} limit="It stops after 10 minutes." meanwhile="You can leave this page. It keeps reading." />

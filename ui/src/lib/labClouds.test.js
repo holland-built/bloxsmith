@@ -25,7 +25,7 @@ function mount(settings = {}, builds = []) {
     return { ok: true, data }
   }
   const context = {
-    TextInput: 'text-input', React: { Fragment: 'fragment' }, AboutPage: 'about', PageTitle: 'h1', COLORS: {}, FIELD_CLS: '', FOCUS_RING: '', GREYED: {}, MACHINE_TEXT: {}, URLSearchParams,
+    TextInput: 'text-input', React: { Fragment: 'fragment' }, PageTitle: 'h1', COLORS: {}, FIELD_CLS: '', FOCUS_RING: '', GREYED: {}, MACHINE_TEXT: {}, URLSearchParams,
     useRefGate: () => ({ blocked: false }), authFetch: request, vpost: request,
     Select: 'select', Button: 'button',
     lazy: () => 'lazy', Suspense: 'suspense', useReadOnly: () => ACCOUNT, changeStop, labDoing, labGoing, labRemoval,

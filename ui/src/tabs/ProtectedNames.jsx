@@ -1,4 +1,4 @@
-import AboutPage from '../components/AboutPage.jsx'
+import { PageTitle } from '../components/kit.jsx'
 import { useEffect, useRef, useState } from 'react'
 import { isNoPermission, noPermissionText, useApi } from '../lib/api.js'
 import { authFetch } from '../lib/authFetch.js'
@@ -61,8 +61,7 @@ function ProtectedNamesProduction() {
     return () => window.removeEventListener('bx:tenant-changed', reset)
   }, [])
   return <div className="pn-page"><div className="pn-screen">
-    <header className="pn-head"><h1>Check risky names</h1></header>
-    <AboutPage page="Check risky names" />
+    <PageTitle>Check risky names</PageTitle>
     <ProtectedNamesComparison key={account} />
   </div></div>
 }
@@ -76,8 +75,7 @@ export function ProtectedNamesDemo() {
     return () => { window.removeEventListener('bx:tenant-changed', moved); dropWaiting(reset) }
   }, [])
   return <div className="pn-page"><div className="pn-screen">
-    <header className="pn-head pn-row"><div><h1>Practise with a risky name</h1></div></header>
-    <AboutPage page="Practise with a risky name" />
+    <PageTitle>Practise with a risky name</PageTitle>
     <ProtectedNamesDemoContent key={account} />
   </div></div>
 }

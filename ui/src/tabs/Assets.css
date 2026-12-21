@@ -38,11 +38,6 @@
 .as-more:hover { text-decoration: underline }
 .as-more:focus-visible { outline: 2px solid var(--as-accent) }
 
-/* `all: unset` above also drops the app's 44px touch floor (index.css,
-   pointer: coarse), so these two put it back for a finger. */
-@media (pointer: coarse) {
-  .as-row, .as-more { min-height: 44px }
-}
 
 /* A1/B1/C1 in mockups/asset-manage.html, using the app's theme roles. */
 /* The picked mockup's compact controls use the smaller corner locally. */
@@ -79,9 +74,6 @@ main .as-managed-switch button[aria-pressed="true"] { background: var(--as-choic
   .as-manage-button:not(:disabled):hover, .as-managed-switch button:not(:disabled):not([aria-pressed="true"]):hover { background: var(--color-fill-hover) }
   .as-manage-primary:not(:disabled):hover { background: var(--color-accent-hover) }
 }
-@media (pointer: coarse) {
-  .as-manage-button, .as-managed-switch button { min-height: 44px }
-}
 
 /* The list beside one device, as one panel (EvidenceList.css draws the box,
    Network.css makes it the panel's whole body). */
@@ -94,14 +86,14 @@ main .as-managed-switch button[aria-pressed="true"] { background: var(--as-choic
 .as-search { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0 }
 .as-search > .as-search-box { flex: 1 1 180px; min-width: 0 }
 .as-list .as-managed-switch { width: fit-content }
-.as-work { display: grid; gap: 12px; padding: 0 19px 18px }
+.as-work { display: grid; gap: 12px; padding: 0 12px 16px }
 .as-names { max-height: 9em; overflow: auto; overscroll-behavior: contain }
 .as-note { color: var(--color-muted); font-size: var(--text-hint) }
 .as-note.text-warn { color: var(--pill-warn-fg) }
-.as-beside { padding: 0 19px 12px }
-.as-asset-list { padding: 0 19px 12px }
+.as-beside { padding: 0 12px 12px }
+.as-asset-list { padding: 0 12px 12px }
 .as-glyph { flex: none; width: 18px; height: 18px; margin-inline: 8px 4px; color: var(--color-txt) }
-.as-pager { display: flex; align-items: center; justify-content: flex-end; gap: 8px; padding: 12px 19px; border-top: 1px solid var(--color-card-border); color: var(--color-muted); font-size: var(--text-hint) }
+.as-pager { display: flex; align-items: center; justify-content: flex-end; gap: 8px; padding: 12px; border-top: 1px solid var(--color-card-border); color: var(--color-muted); font-size: var(--text-hint) }
 .as-pager > span { margin-right: auto }
 .as-list .ev-detail > .ip-history { margin-bottom: 22px; padding-block: 0 18px; border-bottom: 1px solid var(--color-card-border) }
 .as-list .ev-detail > .ip-history:last-child { margin-bottom: 0; border-bottom: 0 }
@@ -163,10 +155,4 @@ main .as-managed-switch button[aria-pressed="true"] { background: var(--as-choic
   .as-list .ev[data-open] .ev-detail > .ip-history { display: none }
   /* The state goes under the name's own line only when it would squeeze it. */
   .as-glyph { display: none }
-}
-@media (pointer: coarse) {
-  .as-close, .as-manage-link, .as-search > button, .as-search-box, .as-pager button, .as-quiet { min-height: 44px }
-  .as-list .ev-summary a, .as-device .asset-facts a { display: inline-flex; align-items: center }
-  .as-device .asset-facts > div { align-items: center }
-  .as-list .ev-title, .as-list .ev-detail > .ip-history > h3 { padding-right: 100px }
 }

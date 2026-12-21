@@ -1,5 +1,4 @@
 import Button from '../components/ax/Button.jsx'
-import AboutPage from '../components/AboutPage.jsx'
 import { questionFromHash } from '../lib/oneBox.js'
 import { Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { chatContext } from '../lib/aiContext.js'
@@ -13,7 +12,7 @@ import { PageTitle, ReadOnlyNote } from '../components/kit.jsx'
 import { ASK_JOBS, FORMS } from '../components/jobForms.js'
 import { JOB_TITLES } from '../lib/automateJobs.js'
 import { useReadOnly } from '../lib/writeTarget.js'
-import { usePurpose } from '../lib/purpose.js'
+import { jobOn, linkOn, useGroups } from '../lib/groups.js'
 import { useDemoData } from '../lib/demoData.js'
 import { jobExamples } from '../lib/askJobs.js'
 
@@ -47,7 +46,7 @@ function JobReply({ job }) {
   return (
     <div data-chat-job={job.job} className="w-full text-txt text-copy">
       <p className="mb-2">That is a job, so here is its form, filled in.</p>
-      <div className="bg-card border border-border rounded-surface px-4 py-3.5 min-w-0">
+      <div className="border-t border-border py-3.5 min-w-0">
         <h3 className="text-copy font-semibold mb-1">{JOB_TITLES[job.job]}</h3>
         <p className="rounded-control px-3 py-2 mb-2.5" style={{ background: 'var(--color-pick-bg)' }}>Filled from your ask. Check it, then press Preview. Nothing changes until you press the button the preview shows.</p>
         {cleared > 0 && <p role="status" className="text-warn mb-2">The Infoblox account changed, so this form was cleared. Fill it in again, or ask again.</p>}
@@ -65,6 +64,7 @@ const isAskJob = (job) => !!job && typeof job === 'object' && ASK_JOBS.includes(
 // ---------- chat ----------
 
 function Message({ item, onRetry, onAsk }) {
+  const groups = useGroups()
   if (item.role === 'user') {
     return (
       <div data-role="user" className="flex justify-end">
@@ -85,7 +85,8 @@ function Message({ item, onRetry, onAsk }) {
       </div>
     )
   }
-  if (isAskJob(item.job)) return <JobReply job={item.job} />
+  if (isAskJob(item.job)) return jobOn(groups, item.job.job) ? <JobReply job={item.job} />
+    : <p data-chat-job-off="" className="text-copy text-warn">That is a job, and Automation is switched off. Turn it on under Parts and settings.</p>
   // A calm centred column, the way the Claude chat reads: the answer is the one
   // loud thing, its proof sits right under it, and what to ask next comes after
   // a rule.
@@ -148,7 +149,8 @@ const SEE = {
 
 function Lookups({ trace }) {
   const [open, setOpen] = useState(false)
-  const see = [...new Set(trace.filter((t) => t.fact).map((t) => SEE[t.tool]))].filter(Boolean)
+  const groups = useGroups()
+  const see = [...new Set(trace.filter((t) => t.fact).map((t) => SEE[t.tool]))].filter((s) => s && linkOn(groups, s[1]))
   const facts = trace.map((t) => t.fact).filter(Boolean)
   // "72535 subnets exist in total; the 25 below are a sample, not the full
   // list." keeps its count. Only that clause goes; any other part stays. One
@@ -334,8 +336,8 @@ function BudgetLine({ budget }) {
       {hasLimit
         ? `${budget.tokens_today.toLocaleString()} / ${budget.limit_tokens.toLocaleString()} tokens today`
         : `${budget.tokens_today.toLocaleString()} tokens today`}
-      {' '}· counted by this server only — other uses of this key aren't visible to us
-      {near ? ' — near the daily limit, the AI may stop answering soon' : ''}
+      {' '}· counted by this server only, other uses of this key aren't visible to us
+      {near ? ', near the daily limit, the AI may stop answering soon' : ''}
     </div>
   )
 }
@@ -675,9 +677,9 @@ function ChatCard({ panelId }) {
   // A Do a job example opens its form in the chat, filled from the example's
   // own values. No AI is asked, so it works with no AI key, and nothing leaves
   // this machine.
-  const purpose = usePurpose()
-  const demo = useDemoData(purpose === 'demo')
-  const jobs = jobExamples(purpose === 'demo', demo.data)
+  const groups = useGroups()
+  const demo = useDemoData(groups.demos && groups.automation)
+  const jobs = groups.automation ? jobExamples(groups.demos, demo.data) : []
   const showJob = async (ex) => {
     if (running.current) return
     const account = await check()
@@ -784,13 +786,13 @@ function ChatCard({ panelId }) {
         </div>
         {egress.loaded && egress.hasKey === false && (
           <p data-no-ai-key="" className="text-copy text-muted mt-2">
-            Typing your own ask, and the questions under Ask about your network, need an AI key. Add one in Settings, Integrations, AI provider. The Do a job examples work without one.
+            Typing your own ask, and the questions under Ask about your network, need an AI key. Add one in Settings, Integrations, AI provider.{jobs.length > 0 && ' The Do a job examples work without one.'}
           </p>
         )}
         {accepted(egress) ? null : notice}
         {/* The examples stay under the box once a chat starts (mockup C 1); the conversation follows below them. */}
         <>
-            <div role="group" aria-labelledby="ask-jobs">
+            {jobs.length > 0 && <div role="group" aria-labelledby="ask-jobs">
               <h4 id="ask-jobs" className="mt-5 font-semibold text-txt text-copy">Do a job</h4>
               <div className={EXAMPLE_GRID}>
                 {jobs.map((ex) => (
@@ -800,7 +802,7 @@ function ChatCard({ panelId }) {
                   </button>
                 ))}
               </div>
-            </div>
+            </div>}
             <div role="group" aria-labelledby="ask-questions">
               <h4 id="ask-questions" className="mt-5 font-semibold text-txt text-copy">Ask about your network</h4>
               <div className={EXAMPLE_GRID}>
@@ -933,8 +935,7 @@ function EgressNotice({ egress, accepted, onAccept }) {
 export default function Ai() {
   return (
     <div className="w-full px-6 py-5">
-      <PageTitle className="mb-1">Ask AI</PageTitle>
-      <AboutPage page="Ask AI" />
+      <PageTitle className="mb-4">Ask AI</PageTitle>
       <CardGrid>
         <ChatCard panelId="ai-ask" />
       </CardGrid>

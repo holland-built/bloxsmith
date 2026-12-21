@@ -93,7 +93,7 @@ rm /etc/sudoers.d/bloxsmith-demo
 
 ## Run the demo, step by step
 
-1. In the menu on the left, open **Demos** and click **Demo server**.
+1. At the top, open **Demos** and click **Demo server**.
 2. Fill in **Settings** and press **Save settings**. You do this once. The join token is kept encrypted and is never shown again.
 3. Press **Preview**. It checks your settings, the API key, OpenTofu, the image, SSH to Proxmox and the bridge. Nothing is created yet. Fix anything marked as failed, then press **Preview** again.
 4. Show the customer **The Infoblox code** panel. Its tabs (**Network**, **Next free IP**, **DNS**) hold the Terraform each step will run. The panel clears when the build finishes, so show it now or press **Preview** again afterwards.

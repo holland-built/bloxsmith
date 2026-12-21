@@ -122,9 +122,8 @@ test('markup in a doc arrives as data, never as HTML to be trusted', () => {
   assert.ok(!keys.has('html') && !keys.has('raw'), 'the parser handed back raw markup')
 })
 
-test('the docs explain the six groups and use the page names shown in the menu', () => {
-  const line = TABS.split('\n').find((l) => l.startsWith('The menu has six groups.'))
-  for (const group of ['Overview holds', 'Investigate holds', 'Make a change holds', 'History shows', 'Demos holds', 'Reports holds']) assert.ok(line.includes(group), group)
+test('the docs explain the four parts and use the page names shown in the app', () => {
+  assert.ok(TABS.includes('four parts, side by side at the top: Dashboard, Automation, Reports and Demos.'))
   assert.ok(sectionFor(TABS, 'morning-review'))
   assert.ok(sectionFor(TABS, 'build-a-chart'))
 })

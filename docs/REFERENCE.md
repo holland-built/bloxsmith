@@ -71,7 +71,6 @@ Every panel's About (ⓘ) ends with a line saying where its numbers come from an
 <!-- panel-sources:start -->
 | Page | Panel | Built from | Can Build a chart redraw it? | Why not |
 |---|---|---|---|---|
-| Overview | Five key numbers | the service checks, the host and network lists, Infoblox's DNS server metrics and its security hit records | No | the five numbers are worked out in the app |
 | Overview | DNS queries, last 24 hours | Infoblox's DNS server metrics | As a copy | the latest-hour figure and the comparison beside it are worked out in the app |
 | Overview | Hosts | the host list | No | the hosts are counted by status in the app |
 | Overview | Networks | the network list | No | how full each network is, and its colour band, is worked out in the app |
@@ -86,18 +85,18 @@ Every panel's About (ⓘ) ends with a line saying where its numbers come from an
 | Morning review | Hosts Needing Attention | the host list | No | it is a list, not a chart |
 | Morning review | DNS Zone Issues | the DNS zone list | No | the zone problems are worked out in the app |
 | Networks and DHCP | Utilization Distribution | the network list | No | how full each network is, and its colour band, is worked out in the app |
-| Networks and DHCP | IPAM Spaces — Top Used | the IP space tree | No | it ranks spaces by addresses used, worked out in the app |
+| Networks and DHCP | IP spaces, most used | the IP space tree | No | it ranks spaces by addresses used, worked out in the app |
 | Networks and DHCP | Overlapping ranges | the address block list and the networks not inside a block | No | it groups ranges that touch across IP spaces, worked out in the app |
 | Networks and DHCP | Cloud: planned vs built | the network list and the IP space list | No | it matches planned networks to discovered cloud networks, worked out in the app |
 | Networks and DHCP | DHCP Leases | the DHCP lease list | No | it is a searchable list, not a chart |
 | Networks and DHCP | DHCP Requests | Infoblox's DHCP server metrics | No | it adds up two DHCP server measures for two windows, one read each |
 | Networks and DHCP | Which Networks Run Out First? | the network list | No | how full each network is, and its colour band, is worked out in the app |
-| DNS | DNS Query Rate — 24h | Infoblox's DNS server metrics | As a copy | the latest-hour figure and the comparison beside it are worked out in the app |
-| DNS | DNS Answers — 24h | Infoblox's DNS server metrics | No | it puts eight separate DNS server measures side by side, one read each |
+| DNS | DNS Query Rate, 24h | Infoblox's DNS server metrics | As a copy | the latest-hour figure and the comparison beside it are worked out in the app |
+| DNS | DNS Answers, 24h | Infoblox's DNS server metrics | No | it puts eight separate DNS server measures side by side, one read each |
 | DNS | Failed Lookups | Infoblox's DNS failure records, or the DNS query logs for windows older than 3 days | No | it chooses which records to read by how far back the window goes, and groups failures by response code |
 | DNS | Zone Counts | the DNS zone list | No | the counts and zone checks are worked out in the app |
 | DNS | DNS Services | the DNS service list | No | it is a list, not a chart |
-| DNS | Query Volume — 7d | Infoblox's DNS activity records | Yes |  |
+| DNS | Query Volume, 7d | Infoblox's DNS activity records | Yes |  |
 | DNS | DNS Zones | the DNS zone list | No | it is a list, not a chart |
 | DNS | DNSSEC Health | the DNS zone list | No | the signing checks are worked out in the app |
 | DNS | RPZ Policy Zones | the response policy zone list | No | it is a list, not a chart |
@@ -136,8 +135,6 @@ Every panel's About (ⓘ) ends with a line saying where its numbers come from an
 | Activity | Activity Summary | this app's own audit log | No | it is this app's own record, not Infoblox's |
 | Activity | Audit Log | this app's own audit log | No | it is a list, not a chart |
 | Activity | Infoblox Portal Audit | the Infoblox audit log | No | it is a list, not a chart |
-| Changes by item | Worth a look | the Infoblox audit log | No | how notable each change is, is worked out in the app |
-| Changes by item | Changed objects | the Infoblox audit log | No | it is a list, not a chart |
 | Make a change | Create a network: Request | the Infoblox API | No | it is a form, not a chart |
 | Make a change | Create a network: Live log | the Infoblox API | No | it is a live log, not a chart |
 | Make a change | Create a network: Result | the Infoblox API | No | it reports what a change did, not a chart |
@@ -157,12 +154,10 @@ Every panel's About (ⓘ) ends with a line saying where its numbers come from an
 | Make a change | Build a demo: Teardown log | the Infoblox API | No | it is a live log, not a chart |
 | Make a change | Build a demo: Teardown summary | the Infoblox API | No | it reports what a change did, not a chart |
 | Make a change | Made with Bloxsmith on this page | the app's own run records | No | it is a list, not a chart |
-| Undo a job | What Bloxsmith made and deleted | the app's own run records | No | it is a list, not a chart |
-| Undo a job | Delete another item | the Infoblox API | No | it is a form, not a chart |
 | Check setup | Checks | the Infoblox API | No | it checks design rules against what is there, worked out in the app |
-| Monthly results | Security results — 30 days | Infoblox security activity: blocked lookups, zero-day DNS and suspicious-to-malicious records | No | it adds up 30 days into a few totals, worked out in the app |
-| Monthly results | Platform performance — 30 days | Infoblox host metrics and endpoint records | No | it adds up 30 days into a few totals, worked out in the app |
-| Monthly results | Bloxsmith activity — 30 days | Bloxsmith's own record of what it made | No | it counts the app's own records, not a chart |
+| Monthly results | Security results, last 30 days | Infoblox security activity: blocked lookups, zero-day DNS and suspicious-to-malicious records | No | it adds up 30 days into a few totals, worked out in the app |
+| Monthly results | Platform performance, last 30 days | Infoblox host metrics and endpoint records | No | it adds up 30 days into a few totals, worked out in the app |
+| Monthly results | Bloxsmith activity, last 30 days | Bloxsmith's own record of what it made | No | it counts the app's own records, not a chart |
 | Coverage gaps | High-risk DNS records | Infoblox's DNS record classifications and DNS zones | No | it counts the Visibility Assessment's findings, worked out in the app |
 | Coverage gaps | Non-compliant assets | Infoblox's device records | No | it counts the Visibility Assessment's findings, worked out in the app |
 | Coverage gaps | Zombie cloud assets | Infoblox's device records | No | it counts the Visibility Assessment's findings, worked out in the app |

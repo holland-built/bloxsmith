@@ -1,5 +1,4 @@
 import Button from '../components/ax/Button.jsx'
-import AboutPage from '../components/AboutPage.jsx'
 import ItemLink from '../components/ItemLink.jsx'
 import { useEffect, useMemo, useRef, useState } from 'react'
 // FetchError is the same shared component SelfService.jsx uses — /api/templates
@@ -255,8 +254,7 @@ export default function Drift() {
 
   return (
     <div className="w-full px-6 py-5">
-      <PageTitle className="mb-1">Compare a site</PageTitle>
-      <AboutPage page="Compare a site" />
+      <PageTitle className="mb-4">Compare a site</PageTitle>
       {/* An answer is on screen only while it belongs to these choices, so the
           second step is there only once one was asked for. Back drops it. */}
       <Wizard id="drift" title="Compare a site" route="drift" openAt={1} maxStep={checking || result || err ? 2 : 1} flow={{ reset: clear }} steps={[

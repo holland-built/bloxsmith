@@ -1,5 +1,4 @@
 import TextInput from '../components/ax/TextInput.jsx'
-import AboutPage from '../components/AboutPage.jsx'
 import { useEffect, useRef, useState, useId } from 'react'
 import { SHARE_PICKER, useApi } from '../lib/api.js'
 import { Empty, FeedUnavailable, FIELD_CLS, Skeleton } from '../components/ui.jsx'
@@ -605,11 +604,7 @@ export default function ChartBuilder() {
   const restart = (p) => { anew.current = true; own.current = ''; setHashParams('chart', p) }
   return (
     <div className="w-full px-6 py-5">
-      <div className="flex flex-wrap items-baseline justify-between gap-3 mb-1">
-        <PageTitle>Build a chart</PageTitle>
-        <Switch checked={cube} onChange={setCubeNames} label="Show technical names" />
-      </div>
-      <AboutPage page="Build a chart" />
+      <PageTitle className="mb-4" end={<Switch checked={cube} onChange={setCubeNames} label="Show technical names" />}>Build a chart</PageTitle>
       {left?.n === form.n && <p role={left.failed ? 'alert' : 'status'} className={`mb-4 ${left.failed ? 'text-crit' : ''}`}>{left.text}</p>}
       {!shown && (options.loading ? <Skeleton h={220} /> : <FeedUnavailable label="The chart menus could not be loaded" />)}
       {menus.current && (

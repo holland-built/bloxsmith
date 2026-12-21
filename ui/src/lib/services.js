@@ -68,7 +68,7 @@ export function shouldHidePanel(state, required) {
 //   dns  ['dns','ndns']       DNS Services  /api/csp/dns-services
 //                               -> /api/ddi/v1/dns/service (csp.go CSPDNSServices):
 //                                  the DNS service objects themselves.
-//                             DNS Query Rate — 24h  /api/csp/dns-qps
+//                             DNS Query Rate, 24h  /api/csp/dns-qps
 //                               -> cubejs HostMetricsV1, metric dns_qps_iq
 //                                  (csp.go CSPDNSQps): a per-host metric only a
 //                                  deployed DNS service emits.

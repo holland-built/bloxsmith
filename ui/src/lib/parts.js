@@ -46,10 +46,10 @@ export const pagesIn = (part, allowed) => part.pages
 
 // Addresses of the lists of pages that the tabs replaced.
 const OLD_LISTS = { investigate: '#network', reports: '#best-practices' }
-/** The address that took an old one's place, or ''. */
+/** The address that took an old one's place, with what the old one carried, or ''. */
 export const movedPart = (hash) => {
-  const id = String(hash ?? '').replace(/^#/, '').split('?')[0]
-  return Object.hasOwn(OLD_LISTS, id) ? OLD_LISTS[id] : ''
+  const [id, ...rest] = String(hash ?? '').replace(/^#/, '').split('?')
+  return Object.hasOwn(OLD_LISTS, id) ? [OLD_LISTS[id], ...rest].join('?') : ''
 }
 
 // "+ New" on Automation: everything that makes something, then the jobs that

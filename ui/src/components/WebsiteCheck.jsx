@@ -14,10 +14,11 @@ export default function WebsiteCheck({ q, off }) {
   return isWebsite(q) ? <WebsiteCard key={site.toLowerCase()} site={site} off={off} /> : null
 }
 
-function WebsiteCard({ site, off }) {
+function WebsiteCard({ site, off: older }) {
   const [open, setOpen] = useState(false)
   const entry = useBlock(site)
-  const { name } = useReadOnly()
+  const { name, partOff, off: why } = useReadOnly()
+  const off = older || (partOff ? `${why}, so a website cannot be blocked from here.` : '')
   const card = useRef(null)
   const closed = useRef(false)
   // An older result on screen is no ground for a change; one already sent still shows.

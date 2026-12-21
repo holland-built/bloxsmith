@@ -1,7 +1,7 @@
 .pn-compare-tools { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 14px 0 }
 .pn-only { display: flex; align-items: center; gap: 6px }
 .pn-page .pn-sum { font-size: var(--text-title); color: var(--color-txt); margin: 10px 0 4px }
-.pn-compare .ev { margin-top: 14px }
+.pn-compare .ev { margin-top: 14px; border-top: 1px solid var(--color-card-border) }
 .pn-compare .ev-row .ev-extra { flex: 0 1 auto; text-align: left }
 .pn-facts { display: grid; grid-template-columns: 76px 104px 132px; gap: 14px; align-items: center }
 .pn-facts .ev-tag { justify-self: start }
@@ -21,13 +21,4 @@
 @media (max-width: 1180px) and (min-width: 741px) {
   .pn-facts { grid-template-columns: auto; gap: 4px }
   .pn-facts i { display: inline }
-}
-/* On a phone the two answers sit under the name; the risk is already there. */
-@media (max-width: 740px) {
-  .pn-compare-tools select { width: 100% }
-  .pn-compare .ev-row { flex-wrap: wrap }
-  .pn-compare .ev-go { order: 1 }
-  .pn-compare .ev-row .ev-extra { display: block; order: 2; flex: 1 0 100% }
-  .pn-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px }
-  .pn-facts .ev-tag { display: none }
 }

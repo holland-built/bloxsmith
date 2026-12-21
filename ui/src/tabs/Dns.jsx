@@ -1,7 +1,6 @@
 import { dnsQueryRows, dnsVolumeRows } from '../lib/trafficCharts.js'
 import { parseHour } from '../lib/dates.js'
 import Button from '../components/ax/Button.jsx'
-import AboutPage from '../components/AboutPage.jsx'
 import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { itemCell } from '../components/itemCell.jsx'
@@ -19,6 +18,8 @@ import { cacheTime, COULD_NOT_READ, countOf, failReason, issueWord } from '../li
 import { cutNote, failureRows, failureShare, hasIssues, recordsHref, restLine, sharedZones, ttlChecked, ttlValue, zoneCounts, zoneRows } from '../lib/dnsRows.js'
 import { useAccountFeed, useKeptRow, useLastGood, useOnAccountChange } from '../lib/useKept.js'
 import { setView, useView } from '../lib/view.js'
+import { useGroups } from '../lib/groups.js'
+import { useReadOnly } from '../lib/writeTarget.js'
 import { Fold, KeepPlace } from '../components/PageFolds.jsx'
 import { onScreen } from '../lib/onScreen.js'
 import EvidenceList from '../components/EvidenceList.jsx'
@@ -334,12 +335,7 @@ export default function Dns() {
   return (
     <KeepPlace when={advanced} find={lookedAt} again={lookedAtAgain}>
     <div className="w-full px-6 py-5 ov-look dns-page" onClickCapture={onClickCapture}>
-      <div className="ov-head">
-        <PageTitle>DNS</PageTitle>
-        {/* When the zones payload arrived, not the time of this render. */}
-        <UpdatedPill api={data} tip="Every number here is fetched again every 30 seconds." />
-      </div>
-      <AboutPage page="DNS" />
+      <PageTitle className="mb-4" end={<UpdatedPill api={data} />}>DNS</PageTitle>
       {advanced && <HeadlineStrip label="Headline numbers" items={stripItems(numbers)} />}
       {/* One grid in both views, so the list is the same list after a switch.
           Every direct child of a grid with a layoutKey carries its own panelId:
@@ -373,14 +369,14 @@ export default function Dns() {
             ...SERVICE_GROUPS.dns,
             state: owned,
             children: [
-              <Fold key="answers" name="DNS Answers — 24h" failed={feedFailed(health) && NOT_READ}>{answers}</Fold>,
+              <Fold key="answers" name="DNS Answers, 24h" failed={feedFailed(health) && NOT_READ}>{answers}</Fold>,
               <Fold key="services" name="DNS Services" failed={feedFailed(services) && NOT_READ}>{servicesPanel}</Fold>,
-              <Fold key="rate" name="DNS Query Rate — 24h" failed={feedFailed(qps) && NOT_READ}>{rate}</Fold>,
+              <Fold key="rate" name="DNS Query Rate, 24h" failed={feedFailed(qps) && NOT_READ}>{rate}</Fold>,
             ],
           })}
           <Fold name="Zone problems" failed={!data.loading && zonesStatus === 'error' && NOT_READ}>{problems}</Fold>
           <Fold name="DNS Zones" failed={!data.loading && zonesStatus === 'error' && NOT_READ} asked={(issuesOnly || copying || comparing || drawn.reading) && [issuesOnly, again, !!copying, !!comparing].join('|')}>{zoneList}</Fold>
-          <Fold name="Query Volume — 7d" failed={feedFailed(analytics) && NOT_READ}>{volume}</Fold>
+          <Fold name="Query Volume, 7d" failed={feedFailed(analytics) && NOT_READ}>{volume}</Fold>
           <Fold name="Zone signing" failed={feedFailed(dnssec) && NOT_READ}>{signingPanel}</Fold>
           <Fold name="Blocklist zones" failed={feedFailed(rpz) && NOT_READ}>{blocklists}</Fold>
           <Fold name="Load-balanced names" failed={feedFailed(dtcLbdn) && NOT_READ}>{balanced}</Fold>
@@ -423,7 +419,7 @@ function QpsHero({ panelId, qps }) {
     <Card
       panelId={panelId}
       span={4}
-      title="DNS Query Rate — 24h"
+      title="DNS Query Rate, 24h"
       right={<span className="flex items-center gap-1.5 text-note text-muted">queries per second{qps.error && qps.data && !qps.loading && status !== 'error' ? ' · last check failed, showing data from before' : ''}</span>}
     >
       {qps.loading ? (
@@ -453,7 +449,7 @@ function QpsHero({ panelId, qps }) {
               which fmtShortDay hands back untouched. */}
           <Chart
             type="timeBars"
-            label="DNS Query Rate — 24h"
+            label="DNS Query Rate, 24h"
             data={chartData}
             unit="queries per second"
           />
@@ -493,7 +489,7 @@ function DnsAnswers({ panelId, health }) {
     )
   }
   return (
-    <Card panelId={panelId} span={2} title="DNS Answers — 24h">
+    <Card panelId={panelId} span={2} title="DNS Answers, 24h">
       {health.loading && !health.data ? (
         <Skeleton h={180} />
       ) : dead ? (
@@ -760,7 +756,7 @@ function QueryVolume7d({ panelId, analytics }) {
   const chartData = dnsVolumeRows(volume)
 
   return (
-    <Card panelId={panelId} span={3} title="Query Volume — 7d">
+    <Card panelId={panelId} span={3} title="Query Volume, 7d">
       {analytics.loading ? (
         <ChartLoading type="timeBars" />
       ) : broken ? (
@@ -774,7 +770,7 @@ function QueryVolume7d({ panelId, analytics }) {
            different kind of unreadable than the index it replaced. */
         <Chart
           type="timeBars"
-          label="Query Volume — 7d"
+          label="Query Volume, 7d"
           data={chartData}
           unit="queries"
           tickFormat={fmtShortDay}
@@ -800,6 +796,7 @@ const ISSUES_FIRST = { key: 'issues', dir: 'desc' }
 // zone's own id, so the same name in another view is never opened instead.
 // A zone that is not in the zone read any more offers nothing to do.
 function ZoneDetail({ row, gone, checked, shared, copyBusy, onCopy, onCompare }) {
+  const { partOff, off } = useReadOnly()
   const z = row.raw
   const ttl = ttlValue(z.ttl)
   const neg = ttlValue(z.neg_ttl)
@@ -815,11 +812,11 @@ function ZoneDetail({ row, gone, checked, shared, copyBusy, onCopy, onCompare })
         ['Last checked', checked ? whenRead(checked) : null],
       ]} />
       {!gone && <><Actions key={row.id} kind="zone" q={z.fqdn} id={z.id}>
-        {z.id && <a className="text-copy text-link underline underline-offset-2" href={recordsHref(z)}>Edit its records</a>}
+        {z.id && !partOff && <a className="text-copy text-link underline underline-offset-2" href={recordsHref(z)}>Edit its records</a>}
         <ItemLink kind="zone" value={z.fqdn} id={z.id} view={z.view} className="text-copy underline">Open {z.fqdn}</ItemLink>
       </Actions>
       <div className="item-actions">
-        <button type="button" className="text-copy text-link underline underline-offset-2" disabled={copyBusy} onClick={() => onCopy(z)}>Copy or move this zone</button>
+        <button type="button" className="text-copy text-link underline underline-offset-2" disabled={copyBusy || partOff} title={partOff ? off : undefined} onClick={() => onCopy(z)}>Copy or move this zone</button>
         {shared && <button type="button" className="text-copy text-link underline underline-offset-2" onClick={() => onCompare(z)}>Compare its views</button>}
       </div></>}
     </div>
@@ -828,6 +825,8 @@ function ZoneDetail({ row, gone, checked, shared, copyBusy, onCopy, onCompare })
 
 function ZoneTable({ panelId, held, failed, issuesOnly, landing, jumpedFor, redrawn, loading, readError, dnssec, signed, signingFailed, advanced, comparing, setComparing, copying, setCopying, copyBusy, host, onRetry }) {
   const { zones, cut } = held.value
+  const { partOff, off } = useReadOnly()
+  const { reports } = useGroups()
   // `issues=1` lists every zone with an issue; `issues=<kind>` (from Zone
   // problems) lists the zones with that one kind.
   // `issues=dnssec` lists public zones that are not signed, from the signing
@@ -909,10 +908,10 @@ function ZoneTable({ panelId, held, failed, issuesOnly, landing, jumpedFor, redr
           </button>
         )}
         <button type="button" aria-expanded={!!copying} onClick={() => { if (copying) setCopying(null); else copy({}) }}
-          disabled={copyBusy || (!copying && (listLoading || listFailed || !zones.length))}>
+          disabled={copyBusy || (!copying && (partOff || listLoading || listFailed || !zones.length))} title={partOff ? off : undefined}>
           Copy or move
         </button>
-        <a href="#protected-names">Check risky names</a>
+        {reports && <a href="#protected-names">Check risky names</a>}
       </span>
     </>
   )

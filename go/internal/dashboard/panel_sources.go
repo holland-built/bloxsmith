@@ -68,7 +68,6 @@ func restPanel(id, page, name, source, why string) PanelSource {
 
 var panelSources = []PanelSource{
 	// ---- Overview ----
-	restPanel("overview-key-numbers", "Overview", "Five key numbers", "the service checks, the host and network lists, Infoblox's DNS server metrics and its security hit records", "the five numbers are worked out in the app"),
 	{ID: "dns-hero", Page: "Overview", Name: "DNS queries, last 24 hours", Kind: "cube", Source: srcQps, Builder: "copy",
 		Why: "the latest-hour figure and the comparison beside it are worked out in the app", Picks: picksQps},
 	restPanel("overview-hosts", "Overview", "Hosts", srcHosts, "the hosts are counted by status in the app"),
@@ -91,7 +90,7 @@ var panelSources = []PanelSource{
 
 	// ---- Network ----
 	restPanel("network-utilization-distribution", "Networks and DHCP", "Utilization Distribution", srcSubnets, whyFullness),
-	restPanel("network-ipam-spaces", "Networks and DHCP", "IPAM Spaces — Top Used", "the IP space tree", "it ranks spaces by addresses used, worked out in the app"),
+	restPanel("network-ipam-spaces", "Networks and DHCP", "IP spaces, most used", "the IP space tree", "it ranks spaces by addresses used, worked out in the app"),
 	restPanel("network-overlaps", "Networks and DHCP", "Overlapping ranges", "the address block list and the networks not inside a block", "it groups ranges that touch across IP spaces, worked out in the app"),
 	restPanel("network-cloud-plan", "Networks and DHCP", "Cloud: planned vs built", "the network list and the IP space list", "it matches planned networks to discovered cloud networks, worked out in the app"),
 	restPanel("network-dhcp-leases", "Networks and DHCP", "DHCP Leases", "the DHCP lease list", "it is a searchable list, not a chart"),
@@ -100,15 +99,15 @@ var panelSources = []PanelSource{
 	restPanel("network-exhaustion", "Networks and DHCP", "Which Networks Run Out First?", srcSubnets, whyFullness),
 
 	// ---- DNS ----
-	{ID: "dns-query-rate", Page: "DNS", Name: "DNS Query Rate — 24h", Kind: "cube", Source: srcQps, Builder: "copy",
+	{ID: "dns-query-rate", Page: "DNS", Name: "DNS Query Rate, 24h", Kind: "cube", Source: srcQps, Builder: "copy",
 		Why: "the latest-hour figure and the comparison beside it are worked out in the app", Picks: picksQps},
-	{ID: "dns-answers", Page: "DNS", Name: "DNS Answers — 24h", Kind: "cube", Source: srcQps, Builder: "no",
+	{ID: "dns-answers", Page: "DNS", Name: "DNS Answers, 24h", Kind: "cube", Source: srcQps, Builder: "no",
 		Why: "it puts eight separate DNS server measures side by side, one read each"},
 	{ID: "dns-failed-lookups", Page: "DNS", Name: "Failed Lookups", Kind: "cube", Source: "Infoblox's DNS failure records, or the DNS query logs for windows older than 3 days", Builder: "no",
 		Why: "it chooses which records to read by how far back the window goes, and groups failures by response code"},
 	restPanel("dns-zone-kpis", "DNS", "Zone Counts", srcZones, "the counts and zone checks are worked out in the app"),
 	restPanel("dns-services", "DNS", "DNS Services", "the DNS service list", whyList),
-	{ID: "dns-query-volume-7d", Page: "DNS", Name: "Query Volume — 7d", Kind: "cube", Source: "Infoblox's DNS activity records",
+	{ID: "dns-query-volume-7d", Page: "DNS", Name: "Query Volume, 7d", Kind: "cube", Source: "Infoblox's DNS activity records",
 		Builder: "exact", Picks: picksVolume},
 	restPanel("dns-zones", "DNS", "DNS Zones", srcZones, whyList),
 	restPanel("dns-dnssec-health", "DNS", "DNSSEC Health", srcZones, "the signing checks are worked out in the app"),
@@ -166,10 +165,6 @@ var panelSources = []PanelSource{
 	{ID: "audit-log", Page: "Activity", Name: "Audit Log", Kind: "local", Source: "this app's own audit log", Builder: "no", Why: whyList},
 	restPanel("audit-csp-portal", "Activity", "Infoblox Portal Audit", srcAudit, whyList),
 
-	// ---- Changes ----
-	restPanel("changes-notability", "Changes by item", "Worth a look", srcAudit, "how notable each change is, is worked out in the app"),
-	restPanel("changes-changed-objects", "Changes by item", "Changed objects", srcAudit, whyList),
-
 	// ---- Automate, under More options (Provision until 2026-12-01) ----
 	restPanel("provision-subnet-request", "Make a change", "Create a network: Request", srcAPI, whyForm),
 	restPanel("provision-subnet-log", "Make a change", "Create a network: Live log", srcAPI, whyLog),
@@ -193,19 +188,15 @@ var panelSources = []PanelSource{
 	// ---- Automate ----
 	{ID: "automate-recent", Page: "Make a change", Name: "Made with Bloxsmith on this page", Kind: "local", Source: "the app's own run records", Builder: "no", Why: whyList},
 
-	// ---- Made with Bloxsmith ----
-	{ID: "made-all", Page: "Undo a job", Name: "What Bloxsmith made and deleted", Kind: "local", Source: "the app's own run records", Builder: "no", Why: whyList},
-	restPanel("made-find", "Undo a job", "Delete another item", srcAPI, whyForm),
-
 	// ---- Best practices ----
 	restPanel("bp-checks", "Check setup", "Checks", "the Infoblox API", "it checks design rules against what is there, worked out in the app"),
 
 	// ---- Value ----
-	{ID: "value-security", Page: "Monthly results", Name: "Security results — 30 days", Kind: "cube",
+	{ID: "value-security", Page: "Monthly results", Name: "Security results, last 30 days", Kind: "cube",
 		Source: "Infoblox security activity: blocked lookups, zero-day DNS and suspicious-to-malicious records", Builder: "no", Why: whyTotals},
-	{ID: "value-platform", Page: "Monthly results", Name: "Platform performance — 30 days", Kind: "cube",
+	{ID: "value-platform", Page: "Monthly results", Name: "Platform performance, last 30 days", Kind: "cube",
 		Source: "Infoblox host metrics and endpoint records", Builder: "no", Why: whyTotals},
-	{ID: "value-work", Page: "Monthly results", Name: "Bloxsmith activity — 30 days", Kind: "local",
+	{ID: "value-work", Page: "Monthly results", Name: "Bloxsmith activity, last 30 days", Kind: "local",
 		Source: "Bloxsmith's own record of what it made", Builder: "no", Why: "it counts the app's own records, not a chart"},
 
 	// ---- Visibility ----

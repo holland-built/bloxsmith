@@ -16,7 +16,7 @@ const CHART_MISSING = {
 // security numbers that go with it. Each stands on its own if another fails.
 export default function ValueSecurity({ panelId, m, loading, onRetry }) {
   return (
-    <Card panelId={panelId} span={6} title="Security results — 30 days">
+    <Card panelId={panelId} span={6} title="Security results, last 30 days">
       {loading ? <Skeleton h={220} /> : (
         <div className="vl-panel">
           <PanelMissed stats={[m.blocked, m.zero_day, m.sus_to_mal, m.daily]} what="security results" onRetry={onRetry} />

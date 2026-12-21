@@ -143,6 +143,7 @@ export const useWriteTarget = () => useSyncExternalStore(watch, () => now, () =>
 //
 //   blocked   every change button uses this. On only when the last read said yes.
 //   off       why, as the start of a sentence, or ''. True whenever blocked is.
+//   partOff   the part this change belongs to is ticked off, so not even a preview is offered.
 //   readOnly  only for the words "is read-only": the server said so.
 //   read      'checking', 'known' or 'failed'. "Cannot tell" is failed too.
 //
@@ -159,7 +160,7 @@ export function useReadOnly(part = 'automation') {
     const checking = !data && !t.error
     const off = partOff ? `${part === 'demos' ? 'Demos' : 'Automation'} is switched off` : writable ? '' : readOnly ? 'This account is look only'
       : checking ? 'Checking whether this account allows changes' : 'Could not check whether this account allows changes'
-    return { blocked: partOff || !writable, off, readOnly, writable: writable && !partOff, data, id: data?.tenant, name: data?.label || data?.tenant || 'This account',
+    return { blocked: partOff || !writable, off, partOff, readOnly, writable: writable && !partOff, data, id: data?.tenant, name: data?.label || data?.tenant || 'This account',
       read: known ? 'known' : checking ? 'checking' : 'failed', reload }
   }, [t, partOff, part])
 }

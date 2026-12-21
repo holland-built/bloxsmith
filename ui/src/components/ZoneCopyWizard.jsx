@@ -211,7 +211,7 @@ export default function ZoneCopyWizard({ zones, initialZone, switched = false, o
       <p>{zone?.fqdn} to {fqdn} in {plan.dest?.label || target?.label}, {plan.dest?.view || view}.</p>
       {reference}
       <PreviewApply part="outcome" status={status} onApply={copy} applyLabel="Copy zone and records" error={error}
-        applyDisabled={!target?.writable || (refNeeded && !cr.valid)} applyNote={!target?.writable ? 'The destination must allow changes.' : 'Add a change reference to apply.'}>{(apply) => <AtFoot apply={apply} />}</PreviewApply>
+        applyDisabled={inUse.partOff || !target?.writable || (refNeeded && !cr.valid)} applyNote={inUse.partOff ? `${inUse.off}.` : !target?.writable ? 'The destination must allow changes.' : 'Add a change reference to apply.'}>{(apply) => <AtFoot apply={apply} />}</PreviewApply>
       {status === 'busy' && <div role="status"><p>{progress?.label || 'Copying the zone and records…'}</p>{progress?.total > 0 && <progress className="w-full" value={progress.done} max={progress.total} aria-label="Records copied" />}</div>}
       {outcome}
       {result && move && !mayRemove && <p style={{ color: COLORS.crit }}>Cannot remove the original. The copy must match with no clashes or unsupported records.</p>}
@@ -226,8 +226,8 @@ export default function ZoneCopyWizard({ zones, initialZone, switched = false, o
       {source.data?.writable === false && <p>The source account is look only. It must allow changes before the original can be removed.</p>}
       <PreviewApply status={removeState} onPreview={() => remove(true)} onApply={() => remove(false)} destructive
         previewLabel="Check removal" applyLabel="Remove the original" error={error}
-        applyDisabled={!confirmed || source.checking || source.error || source.data?.writable !== true || (forceRef && !cr.valid)}
-        applyNote="Check the copy and confirm removal first." message={removed ? 'The original zone and its records were removed.' : null}>{(apply) => <AtFoot apply={apply} />}</PreviewApply>
+        applyDisabled={inUse.partOff || !confirmed || source.checking || source.error || source.data?.writable !== true || (forceRef && !cr.valid)}
+        applyNote={inUse.partOff ? `${inUse.off}.` : 'Check the copy and confirm removal first.'} message={removed ? 'The original zone and its records were removed.' : null}>{(apply) => <AtFoot apply={apply} />}</PreviewApply>
     </> }] : []),
   ]
 

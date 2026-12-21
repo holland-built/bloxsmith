@@ -11,6 +11,7 @@ import { mergeVia, NOT_INFOBLOX, WRITE_BEFORE, WRITE_WHY, writeAfter, writeBefor
 import { useThemeColors } from '../lib/theme.jsx'
 import { fmtShortDay, fmtValue } from '../lib/chartFormat.js'
 import { chartLink } from '../lib/chartLink.js'
+import { useGroups } from '../lib/groups.js'
 import { shouldHidePanel, showAnyway } from '../lib/services.js'
 import {
   declaredSpan, fillRows, insertionIndex, loadLayout, moveItem, resolveSpan, saveLayout,
@@ -1385,6 +1386,7 @@ export function Card({ title, panelName, note, right, span = 2, panelId, helpKey
   // Re-render when a web font finishes loading, so the header measurement in
   // publish() (run by the layout effect on every render) uses the real font.
   useFontsLoaded()
+  const { reports } = useGroups()
 
   // A panel is rearrangeable only inside a grid that persists layouts AND only
   // if it has the stable identity a saved layout refers to. Both, or neither:
@@ -2381,7 +2383,7 @@ export function Card({ title, panelName, note, right, span = 2, panelId, helpKey
           {built && <p className="mt-1" data-panel-built="">{built}</p>}
           {/* A panel Build a chart can draw opens there on its picks; one it
               draws exactly can also be replaced by a chart made from them. */}
-          {source?.picks && (
+          {source?.picks && reports && (
             <p className="mt-1 flex flex-wrap gap-x-4 gap-y-1">
               <a href={chartLink(source.picks)} className="text-link underline">Open in Build a chart</a>
               {source.builder === 'exact' && (
@@ -2655,7 +2657,7 @@ export function TabIntro({ children }) {
 }
 
 // Help at the foot of the side menu: the page's section of docs/TABS.md in the
-// side panel. A phone has its own in PhoneMenu.jsx.
+// side panel.
 export function PageHelp({ anchor }) {
   const [open, setOpen] = useState(false)
   // Focus goes back to the control that opened the panel, which the panel

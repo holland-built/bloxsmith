@@ -38,52 +38,56 @@
 // ---------------------------------------------------------------------------
 
 export const CONTROL_HELP = {
-  'all-pages': {
-    label: 'All pages',
-    what: 'On a phone, opens the menu: five choices in Novice, or every page in six groups in Advanced. On a wider screen the same menu is down the left side instead.',
+  parts: {
+    label: 'Dashboard · Automation · Reports · Demos',
+    what: 'The four parts of Bloxsmith. The other pages of the part you are in are beside the page title. A part you switched off is not shown.',
   },
-  'search-box': {
-    label: 'Search or ask',
-    what: 'Type an IP address, a network or a name to look it up, or a question for the AI. Before you press Enter it says where Enter will take you.',
-  },
-  'ask-ai': {
-    label: 'Ask AI',
-    what: 'Opens the chat. Nothing is sent until you ask. On a phone it is at the foot of the menu.',
+  'connection-status': {
+    label: 'The account name',
+    what: 'Press it to switch account. The dot: green is connected with data arriving, amber is connected but nothing came back, red is a locked vault or a failed load.',
   },
   updates: {
     label: 'Update v…',
     what: 'Appears at the top of the screen only when a newer version exists, and nothing is shown there when you are already up to date. Pressing it installs that version and reloads the page.',
   },
-  view: {
-    label: 'Novice · Advanced',
-    what: 'Novice shows five menu choices. Advanced lists every page. The page you are on, what you typed and what you are allowed to change stay the same.',
-  },
-  theme: {
-    label: 'Sun · Monitor · Moon',
-    what: 'Light, Auto, or Dark colours. Auto follows your computer and changes whenever your computer does.',
-  },
-  settings: {
-    label: 'Settings',
-    what: 'Connections, allowing changes, the Infoblox account, the Axur key, theme and spacing, updates, the dashboard token, and locking the vault. Also at the foot of the menu.',
-  },
-  purpose: {
-    label: 'My real network · Demos and practice',
-    what: 'Shows practice examples. You are still on the account named beside it, and its permission still applies. Set up a demo space in Settings.',
-  },
-  'connection-status': {
-    label: 'The account name',
-    what: "The dot: green is connected with data arriving, amber is connected but nothing came back, red is a locked vault or a failed load. Further along: Look only, Changes allowed, or Can't tell.",
-  },
-  refresh: {
-    label: 'Refresh',
-    what: 'The time is when data last arrived. The list sets how often this page reloads its data, or Off to stop. Connection and job progress keep updating. The round arrow reloads the page data now.',
+  'search-box': {
+    label: 'Search',
+    what: 'Type an IP address, a network or a name to look it up, a page or job to open it, or a question for the AI. Before you press Enter it says where Enter will take you.',
   },
   help: {
     label: 'Help',
-    what: 'At the foot of the menu. Explains the page you are on.',
+    what: 'Explains the page you are on.',
+  },
+  'turn-parts': {
+    label: 'Parts and settings: the four ticks',
+    what: 'Turn a part on or off. Off, its tab goes and nothing in it is read or changed. Nothing is deleted. One part always stays on.',
+  },
+  theme: {
+    label: 'Parts and settings: Look',
+    what: 'Light, Auto, or Dark colours. Auto follows your computer and changes whenever your computer does.',
+  },
+  view: {
+    label: 'Parts and settings: Show every panel',
+    what: 'Ticked, every panel on a page is open. Not ticked, a page starts with its first answer and the other panels are behind their names.',
+  },
+  settings: {
+    label: 'Parts and settings: Settings',
+    what: 'Connections, allowing changes, the Infoblox account, the Axur key, theme and spacing, updates, the dashboard token, and locking the vault.',
   },
   density: {
-    label: 'The two row icons',
-    what: 'In Settings. Compact fits more rows on screen. Comfortable gives everything more space. It changes spacing. Every column and panel stays available.',
+    label: 'Settings: the two row icons',
+    what: 'Under Appearance. Compact fits more rows on screen. Comfortable gives everything more space. Every column and panel stays available.',
+  },
+  refresh: {
+    label: 'The bottom line: Updated and Refresh',
+    what: 'The time is when data last arrived. The list sets how often this page reloads its data, or Off to stop. The round arrow reloads it now. Connection and job progress keep updating.',
+  },
+  'read-with': {
+    label: 'The bottom line: Read with',
+    what: 'Which way this page was read, the Infoblox MCP or the normal API, and why. Press it for each source.',
+  },
+  permission: {
+    label: 'The bottom line: Changes allowed',
+    what: "Whether this account takes changes: Changes allowed, Look only, or Can't tell. Change it in Settings, under Allow changes.",
   },
 }

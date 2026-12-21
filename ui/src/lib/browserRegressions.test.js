@@ -45,10 +45,6 @@ for (const [theme, tokens] of [['light', light], ['dark', dark]]) {
     })
   }
 }
-test('page introductions do not eagerly load the optional panel help chunk', () => {
-  assert.doesNotMatch(read('../components/AboutPage.jsx'), /import .* from ['"].*panelHelp\.js['"]/, 'a failed optional help download must not prevent the page from opening')
-})
-
 test('full address and DNS forms keep Apply off for a read-only account', async () => {
   const { runInNewContext } = await import('node:vm')
   const source = read('../tabs/SelfService.jsx')

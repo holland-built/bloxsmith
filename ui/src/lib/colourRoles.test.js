@@ -5,7 +5,7 @@
 //
 // Until 2026-10-03 one token, --color-accent, was the button fill, the chart
 // line and the mark for "healthy". That worked while the accent was a
-// near-white. The picked look makes buttons and measured charts green, and a healthy
+// near-white. The picked look makes buttons near-black and measured charts green, and a healthy
 // state is a yellower green that always has its word or icon beside it:
 //
 //   --color-accent   the fill of what you click
@@ -69,19 +69,19 @@ function contrast(fg, bg) {
 }
 
 const HOUSE = {
-  dark: ['#101815', '#101815', '#f3faf6', '#b4c5bd', '#34473d', '#09663e', '#ffffff', '#123b2c', '#6f867b', '#81efaf', '#64af4c', '#ff9b92', '#ffcb82'],
-  light: ['#ffffff', '#ffffff', '#14221e', '#52645d', '#d8e1dd', '#09663e', '#ffffff', '#e9f8f0', '#73867d', '#08643a', '#198100', '#af281f', '#854309'],
+  dark: ['#050607', '#050607', '#fcfcfd', '#aeb6c2', '#414347', '#e2e3e5', '#131416', '#21312f', '#838891', '#9ebeea', '#64af4c', '#ff9b92', '#e9b798'],
+  light: ['#ffffff', '#ffffff', '#282a30', '#61616b', '#e4e2e4', '#181d26', '#ffffff', '#e1f3eb', '#797983', '#1756ad', '#198100', '#af281f', '#952b05'],
 }
 const HOUSE_NAMES = ['background-body', 'background-card', 'text-primary', 'text-secondary', 'border', 'accent', 'on-accent', 'accent-muted', 'field-border', 'link', 'ok', 'crit', 'warn']
 const CHART_PALETTE = {
   dark: {
-    series: ['#5fed83', '#f0883e', '#d9e8ff', '#1e8a96', '#ffb86b', '#5e6ad2', '#f472b6', '#2cc5c5'],
-    sequential: ['#12301f', '#1b5233', '#2b7a4b', '#5fed83', '#c4f9d2'],
+    series: ['#a8e7cb', '#f0883e', '#d9e8ff', '#1e8a96', '#ffb86b', '#5e6ad2', '#f472b6', '#2cc5c5'],
+    sequential: ['#21312f', '#3a564c', '#55796a', '#a8e7cb', '#ddf7eb'],
     diverging: ['#ffc79a', '#f0883e', '#8a4e22', '#3a3d44', '#1c5fa8', '#2997ff', '#a9d4ff'],
   },
   light: {
-    series: ['#168550', '#c2570c', '#12305f', '#0a7e8c', '#7a5230', '#c2338b', '#8250df', '#5b6b7f'],
-    sequential: ['#ddf2e7', '#a5d8be', '#4fa57a', '#168550', '#08462b'],
+    series: ['#10583e', '#c2570c', '#12305f', '#0a7e8c', '#7a5230', '#c2338b', '#8250df', '#5b6b7f'],
+    sequential: ['#e1f3eb', '#b9d6c9', '#8fb5a5', '#10583e', '#08301f'],
     diverging: ['#8a3c06', '#c2570c', '#ebb088', '#d2d2d7', '#a9cef5', '#0071e3', '#00458f'],
   },
 }
@@ -95,8 +95,8 @@ for (const [name, block] of [['dark', dark], ['light', light]]) {
     }
   })
 
-  test(`${name}: primary button states use the house colours and readable white text`, () => {
-    for (const [state, hex] of [['hover', '#05492c'], ['pressed', '#043a23']]) {
+  test(`${name}: primary button states use the house colours and readable text`, () => {
+    for (const [state, hex] of name === 'dark' ? [['hover', '#c9cbcf'], ['pressed', '#b4b7bc']] : [['hover', '#333a47'], ['pressed', '#0b0e13']]) {
       assert.equal(value(block, `--color-accent-${state}`), hex)
       assert.ok(contrast(value(block, '--color-on-accent'), value(block, `--color-accent-${state}`)) >= 4.5)
     }
@@ -121,20 +121,20 @@ for (const [name, block] of [['dark', dark], ['light', light]]) {
     ]) for (const token of tokens) assert.equal(value(block, `--color-${token}`), expected[source], token)
     // State and neutral chart colours, and the two charts add for the latest period and full networks.
     const chart = name === 'dark'
-      ? { other: '#62666d', 'chart-time-quiet': '#2b7a4b', 'address-used': '#e67749', 'chart-other': '#62666d', 'chart-no-data': '#1c1d21', 'chart-no-data-edge': '#62666d', 'status-error': '#ff705d', 'status-warning': '#ffce2f', 'status-warning-edge': '#ffce2f' }
-      : { other: '#86868b', 'chart-time-quiet': '#4fa57a', 'address-used': '#e27244', 'chart-other': '#86868b', 'chart-no-data': '#e8e8ed', 'chart-no-data-edge': '#86868b', 'status-error': '#c9303a', 'status-warning': '#8a6a00', 'status-warning-edge': '#8a6a00' }
+      ? { other: '#62666d', 'chart-time-quiet': '#55796a', 'address-used': '#e67749', 'chart-other': '#62666d', 'chart-no-data': '#1c1d21', 'chart-no-data-edge': '#62666d', 'status-error': '#ff705d', 'status-warning': '#ffce2f', 'status-warning-edge': '#ffce2f' }
+      : { other: '#86868b', 'chart-time-quiet': '#6f9a88', 'address-used': '#e27244', 'chart-other': '#86868b', 'chart-no-data': '#e8e8ed', 'chart-no-data-edge': '#86868b', 'status-error': '#c9303a', 'status-warning': '#8a6a00', 'status-warning-edge': '#8a6a00' }
     for (const [token, hex] of Object.entries(chart)) assert.equal(value(block, `--color-${token}`), hex, token)
     assert.equal(value(block, '--color-series'), CHART_PALETTE[name].series[0])
     assert.equal(value(block, '--color-purple'), CHART_PALETTE[name].series[3])
     assert.equal(value(block, '--color-purple-text'), name === 'dark' ? '#4fb3be' : '#097480')
-    assert.equal(value(block, '--color-fill-quiet'), name === 'dark' ? '#18231e' : '#f5f8f7')
+    assert.equal(value(block, '--color-fill-quiet'), name === 'dark' ? '#141516' : '#f4f2f4')
     for (const family of ['series', 'sequential', 'diverging']) {
       CHART_PALETTE[name][family].forEach((hex, i) => assert.equal(value(block, `--color-${family}-${i + 1}`), hex))
     }
     assert.equal(value(block, '--color-status-warning-fill'), '#ffce2f')
     assert.equal(value(block, '--color-chart-tooltip'), name === 'dark' ? '#1c1d21' : '#ffffff')
     assert.equal(value(block, '--color-chart-tooltip-border'), name === 'dark' ? '#62666d' : '#d2d2d7')
-    for (const token of ['on-ok', 'on-crit']) assert.equal(value(block, `--color-${token}`), name === 'dark' ? '#101815' : '#ffffff')
+    for (const token of ['on-ok', 'on-crit']) assert.equal(value(block, `--color-${token}`), name === 'dark' ? '#050607' : '#ffffff')
     assert.equal(value(block, '--color-pick-ring'), 'transparent')
     assert.equal(value(block, '--shadow-surface'), 'none')
     assert.equal(value(block, '--shadow-chart-tooltip'), value(block, '--shadow-overlay'))
@@ -176,17 +176,19 @@ for (const [name, block] of [['dark', dark], ['light', light]]) {
 
   test(`${name}: step numbers, selected rows and hover rows are distinct from cards`, () => {
     const wizard = fs.readFileSync(path.join(SRC, 'components/wizard.css'), 'utf8')
-    const frame = fs.readFileSync(path.join(SRC, 'components/frame.css'), 'utf8')
+    const list = fs.readFileSync(path.join(SRC, 'components/EvidenceList.css'), 'utf8')
     const track = wizard.match(/\.wizard-num\s*\{[^}]*border:\s*1px solid var\((--[\w-]+)\)/)?.[1]
-    const selected = frame.match(/\.menu-page\[aria-current='page'\]\s*\{[^}]*background:\s*var\((--[\w-]+)\)/)?.[1]
-    const hover = frame.match(/\.menu-page:not\(\[aria-current='page'\]\):hover\s*\{[^}]*background:\s*var\((--[\w-]+)\)/)?.[1]
+    const selected = list.match(/\.ev-row\[aria-current\]\s*\{[^}]*background:\s*var\((--[\w-]+)\)/)?.[1]
+    const hover = list.match(/\.ev-row:not\(\[aria-current\]\):hover[^{]*\{[^}]*background:\s*var\((--[\w-]+)\)/)?.[1]
     assert.equal(track, '--color-chart-other')
     assert.equal(value(block, track), value(block, '--color-chart-other'))
     assert.ok(contrast(value(block, track), value(block, '--color-card')) >= 3)
-    assert.equal(value(block, selected), value(block, '--color-accent-muted'))
+    // The picked row is the grey band; the green edge beside it is what sets it apart from a hover.
+    assert.equal(value(block, selected), value(block, '--color-fill-quiet'))
+    assert.match(list, /\.ev-row\[aria-current\][^}]*box-shadow: inset 3px 0 var\(--color-accent-mark\)/)
+    assert.ok(contrast(value(block, '--color-accent-mark'), value(block, selected)) >= 3)
     assert.equal(value(block, hover), value(block, '--color-fill-row-hover'))
     for (const token of [track, selected, hover]) assert.notEqual(value(block, token), value(block, '--color-card'))
-    assert.notEqual(value(block, selected), value(block, hover))
   })
 
   test(`${name}: fields and focus rings remain visible`, () => {
@@ -199,15 +201,8 @@ for (const [name, block] of [['dark', dark], ['light', light]]) {
 }
 
 for (const [name, block] of [['dark', dark], ['light', light]]) {
-  test(`${name}: the side menu is the same readable dark rail`, () => {
-    const rail = { rail: '#0b1915', 'rail-text': '#d3e1db', 'rail-muted': '#afc4ba', 'rail-line': '#31443a', 'rail-active': '#1a3027', 'on-rail': '#ffffff', 'rail-mark': '#5fed83' }
-    for (const [token, hex] of Object.entries(rail)) assert.equal(value(block, `--color-${token}`), hex, token)
-    for (const bg of ['rail', 'rail-active']) {
-      for (const fg of ['rail-text', 'rail-muted', 'on-rail']) assert.ok(contrast(rail[fg], rail[bg]) >= 4.5, `${fg} on ${bg}`)
-      assert.ok(contrast(rail['rail-mark'], rail[bg]) >= 3, `mark on ${bg}`)
-    }
-    const frame = fs.readFileSync(path.join(SRC, 'components/frame.css'), 'utf8')
-    assert.match(frame, /\.frame-rail \.menu-page\[aria-current='page'\] \{[^}]*background: var\(--color-rail-active\); color: var\(--color-on-rail\)/)
+  test(`${name}: the lit tab is green that reads, on the page and on its grey band`, () => {
+    for (const bg of ['bg', 'fill-quiet']) assert.ok(contrast(value(block, '--color-accent-mark'), value(block, `--color-${bg}`)) >= 4.5, bg)
   })
 
   // Astryx draws from its own copy of the palette. One set of colours, two files.
@@ -220,14 +215,15 @@ for (const [name, block] of [['dark', dark], ['light', light]]) {
   })
 }
 
-test('the house corners and selected side row match the mockup', () => {
+test('the house corners and the lit tabs match the picked look', () => {
   const tokens = properties(dark)
   assert.equal(tokens['--radius-mark'], '6px')
-  assert.equal(tokens['--radius-control'], '10px')
+  assert.equal(tokens['--radius-control'], '9px')
   assert.equal(tokens['--radius-surface'], '12px')
   const frame = fs.readFileSync(path.join(SRC, 'components/frame.css'), 'utf8')
-  assert.match(frame, /\.menu-page\[aria-current='page'\]\s*\{[^}]*background: var\(--color-accent-muted\);[^}]*font-weight: 600/)
-  assert.doesNotMatch(frame, /border-radius: (?:6|8|999)px/)
+  assert.match(frame, /\.frame-parts a\[aria-current='page'\] \{ color: var\(--color-accent-mark\); border-bottom-color: var\(--color-accent-mark\); \}/)
+  assert.match(frame, /\.frame-sub a\[aria-current='page'\] \{ background: var\(--color-fill-quiet\); color: var\(--color-accent-mark\);/)
+  assert.doesNotMatch(frame, /border-radius: (?:8|999)px/)
 })
 
 test('every reported contrast failure uses its tested pair', () => {
