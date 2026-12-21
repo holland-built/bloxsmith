@@ -10,30 +10,30 @@
 
 Bloxsmith shows your Infoblox Portal (CSP) account on one page: what needs attention, how full your subnets are, how DNS is answering, and what security blocked. It runs on your own computer as one program, and setup takes about five minutes. You end up with a page at <http://localhost:8080> that keeps your API key encrypted on your machine.
 
-![Bloxsmith Overview page: five key numbers across the top, the items needing action, and the charts below](docs/dashboard.png)
+![Bloxsmith Overview page: five key numbers across the top and one table of what needs a look, in the dark theme](docs/dashboard.png)
 
 <details>
-<summary><b>More screens: Security, Network, DNS, Changes, AI, light theme</b></summary>
+<summary><b>More screens: Security, Networks, DNS, All changes, Ask AI, light theme</b></summary>
 
-**Security.** Blocked and suspicious lookups, threat events by hour, and exposed credentials.
+**Security.** The latest blocked and logged lookups, with the details of the one you pick. Threat events by hour and the rest open below.
 
-![Security page with critical events, a triage list of blocked lookups and a chart of threat events by hour](docs/screenshots/security.png)
+![Security page with a list of the latest requests, each marked Blocked or Logged, beside the details of the picked one](docs/screenshots/security.png)
 
-**Network.** How full each subnet and IP space is, and which ones run out first.
+**Networks.** How full each network is, and which ones run out first.
 
-![Network page with a bar chart of subnet fullness, the fullest IP spaces, and a table of subnets sorted by how full they are](docs/screenshots/network.png)
+![Networks page with the fullest networks first, beside the picked one: 5 addresses left, with a square for each address](docs/screenshots/network.png)
 
-**DNS.** Lookups per second, failed lookups, and zones with problems.
+**DNS.** Failed lookups by name and by reason. Lookups per second and zones with problems are below.
 
-![DNS page with the query rate over 24 hours, answer times, failed lookups and zone problems](docs/screenshots/dns.png)
+![DNS page with the names that failed most, beside bars for the reasons lookups failed](docs/screenshots/dns.png)
 
-**Changes.** Who changed what in the last few hours, with deletions, failures and out-of-hours work picked out.
+**All changes.** Who changed what in the last few hours, with deletions, failures and out-of-hours work picked out.
 
-![Changes page listing recent changes grouped by IP address, subnet, DNS record and zone, with failed and deleted ones marked](docs/screenshots/changes.png)
+![All changes page listing recent changes grouped by IP address, network, DNS record and zone, with failed and deleted ones marked](docs/screenshots/changes.png)
 
 **Ask AI** (from **Search** at the top). Ask about your network in plain words. This needs an AI key (see **Optional: the AI query box** below).
 
-![Ask AI page with a question box, suggested questions and a threat lookup box](docs/screenshots/ask-ai.png)
+![Ask AI page with a question box, two example jobs and suggested questions](docs/screenshots/ask-ai.png)
 
 **Light theme.**
 
