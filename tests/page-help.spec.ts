@@ -1,9 +1,8 @@
 import { test, expect, EGRESS_OK_KEY } from './fixtures';
 import { installBaselineWorld } from './page-fixtures';
 
-// "This help stuff needs a way better way to display app wide." Each page now
-// opens with one sentence, and a Help button in the same place on every page
-// opens that page's help. The AI privacy notice is asked once, not shown loud
+// "This help stuff needs a way better way to display app wide." A Help button
+// in the same place on every page opens that page's help. The AI privacy notice is asked once, not shown loud
 // on every visit, and nothing is sent before it is understood.
 
 test.beforeEach(async ({ page }) => {
@@ -11,7 +10,7 @@ test.beforeEach(async ({ page }) => {
 });
 
 for (const [hash, heading] of [['#editor', 'Create or edit an item'], ['#ai', 'Ask AI'], ['#drift', 'Compare a site'], ['#overview', 'Overview']] as const) {
-  test(`${heading}: one sentence under the title, and Help opens this page's help`, async ({ page }) => {
+  test(`${heading}: Help opens this page's help`, async ({ page }) => {
     await page.goto('/' + hash);
     await expect(page.getByRole('button', { name: 'Docs' })).toHaveCount(0);
     await page.getByRole('button', { name: 'Help for this page' }).click();
@@ -23,32 +22,30 @@ for (const [hash, heading] of [['#editor', 'Create or edit an item'], ['#ai', 'A
   });
 }
 
-for (const [width, height, bar] of [[1440, 900, '.frame-rail'], [390, 844, '.frame-menu-btn']] as const) {
-  test(`Help opens above the page navigation at ${width}px`, async ({ page }) => {
-    await page.setViewportSize({ width, height });
-    await page.goto('/#overview');
-    const nav = page.locator(bar);
-    await expect(nav).toBeVisible();
-    if (width === 390) await nav.click(); // Help is at the foot of the phone menu
-    await page.getByRole('button', { name: 'Help for this page' }).click();
-    await expect(page.getByRole('dialog')).toBeVisible();
-    const onTop = await nav.evaluate((el) => {
-      const r = el.getBoundingClientRect();
-      const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
-      return !!hit && el.contains(hit);
-    });
-    expect(onTop, 'the navigation must not sit above the open Help').toBe(false);
-  });
-}
-
-test('Refresh now pauses every refresh button, not only the one pressed', async ({ page }) => {
-  await page.setViewportSize({ width: 1000, height: 844 });
+test('Help opens above the header', async ({ page }) => {
   await page.goto('/#overview');
-  await page.locator('.frame-read').getByRole('button', { name: 'Refresh now' }).click();
-  await expect(page.locator('.frame-read').getByRole('button', { name: 'Refresh now' })).toBeDisabled();
-  await page.setViewportSize({ width: 1024, height: 900 });
-  await page.locator('.frame-menu-btn').click();
-  await expect(page.locator('.frame-menu-foot').getByRole('button', { name: 'Refresh now' })).toBeDisabled();
+  const nav = page.locator('.frame-top');
+  await expect(nav).toBeVisible();
+  await page.getByRole('button', { name: 'Help for this page' }).click();
+  await expect(page.getByRole('dialog')).toBeVisible();
+  const onTop = await nav.evaluate((el) => {
+    const r = el.getBoundingClientRect();
+    const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+    return !!hit && el.contains(hit);
+  });
+  expect(onTop, 'the header must not sit above the open Help').toBe(false);
+});
+
+test('Refresh now pauses, so repeated presses cannot keep emptying the cache', async ({ page }) => {
+  await page.goto('/#overview');
+  const refresh = page.locator('.frame-foot').getByRole('button', { name: 'Refresh now' });
+  await refresh.click();
+  await expect(refresh).toBeDisabled();
+  // One pause for the whole app, so another page does not lift it.
+  await page.evaluate(() => { location.hash = '#network'; });
+  await expect(page.locator('main h1')).toHaveText('Networks');
+  await expect(refresh).toBeDisabled();
+  await expect(refresh).toBeEnabled({ timeout: 10_000 });
 });
 
 test('nothing is sent to the AI until the notice is understood, then it shrinks to a line', async ({ page }) => {

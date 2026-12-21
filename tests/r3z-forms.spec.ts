@@ -11,8 +11,8 @@ test.beforeEach(async ({ page }) => {
   await installBaselineWorld(page);
 });
 
-// R3-D1: Reserve an IP, Provision and Editor say "Subnet", so Automate does too.
-test('Automate: Reserve an IP asks for a subnet, not a network', async ({ page }) => {
+// R3-D1: every job calls it a network, and asks for one only once the IP space is picked.
+test('Automate: Reserve an IP asks for a network after its IP space', async ({ page }) => {
   await page.route('**/api/desk/runs', (r) => r.fulfill(json({ runs: [] })));
   await page.route('**/api/desk/spaces', (r) => r.fulfill(json({ spaces: [
     { id: 'ipam/ip_space/a', name: 'Amsterdam Lab', yours: false, reason: '250 of 256 addresses free' } ] })));
@@ -23,7 +23,8 @@ test('Automate: Reserve an IP asks for a subnet, not a network', async ({ page }
   await page.goto('/#automate');
   const job = await openTask(page, 'address');
   await expect(job.getByRole('heading', { name: 'Reserve an IP' })).toBeVisible({ timeout: 20_000 });
-  await expect(job.getByRole('combobox', { name: 'Network' })).toHaveCount(0);
+  await expect(job.getByRole('combobox', { name: 'Subnet' })).toHaveCount(0);
+  await expect(job.getByRole('combobox', { name: 'Network' })).toBeDisabled();
   await expect(job.getByText('To preview, pick an IP space.')).toBeVisible();
   await pickOption(job.getByRole('combobox', { name: 'IP space' }), 'ipam/ip_space/a');
   await expect(job.getByRole('combobox', { name: 'Network' })).toBeEnabled();

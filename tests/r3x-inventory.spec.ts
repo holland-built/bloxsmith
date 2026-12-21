@@ -35,7 +35,7 @@ for (const id of ['network', 'dns', 'infra', 'assets']) {
       const title = card?.getAttribute('data-panel-id') === 'network-exhaustion' ? 'Which Networks Run Out First?' : card?.querySelector('h2')?.textContent ?? '';
       return {
         label: el.getAttribute('data-feed-unavailable'),
-        title: title.split(' — ')[0].trim(),
+        title: title.trim(),
         reason: !!el.querySelector('[data-failure-reason]'),
       };
     }));
@@ -46,7 +46,8 @@ for (const id of ['network', 'dns', 'infra', 'assets']) {
       // (components/AssetConnectors.jsx) this job does not own.
       if (f.title === 'Which Networks Run Out First?') { expect(f.label).toBe("Couldn't load Networks"); expect(f.reason).toBe(true); continue; }
       if (f.title === 'Discovery connections') continue;
-      expect(f.label, `label under "${f.title}"`).toBe(`Couldn't load ${f.title}`);
+      // What follows a comma in a title (", 24h", ", most used") is not part of its name.
+      expect([f.title, f.title.split(', ')[0]].map((t) => `Couldn't load ${t}`), `label under "${f.title}"`).toContain(f.label);
       expect(f.reason, `reason under "${f.title}"`).toBe(true);
     }
   });

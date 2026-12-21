@@ -362,7 +362,7 @@ test('at 375px an open disclosure does not push the header outside its card', as
 const BUSY_TABS = ['#security', '#assets', '#network', '#dns'];
 const WIDTHS = [1920, 1280, 1024];
 
-test('the ⓘ fits every busy header from 1920 down to 390', async ({ page }) => {
+test('the ⓘ fits every busy header from 1920 down to 1024', async ({ page }) => {
   // 20 page loads with settle waits: about 30s on master already, the default budget.
   test.setTimeout(90_000);
   const findings: string[] = [];
@@ -432,7 +432,7 @@ test('the ⓘ fits every busy header from 1920 down to 390', async ({ page }) =>
 
 test('an open About ends with how the panel is built and whether Build a chart can redraw it', async ({ page }) => {
   await page.goto('/#dns');
-  const volume = page.getByRole('button', { name: 'About: Query Volume — 7d', exact: true });
+  const volume = page.getByRole('button', { name: 'About: Query Volume, 7d', exact: true });
   await volume.click();
   const volumeBody = page.locator(`#${await volume.getAttribute('aria-controls')}`);
   await expect(volumeBody.locator('[data-panel-built]')).toHaveText("Built from Infoblox's DNS activity records. Build a chart can redraw this.");

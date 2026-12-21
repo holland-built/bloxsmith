@@ -349,25 +349,6 @@ test('the open list follows its box when the window changes size, with no page e
   expect(errors).toEqual([]);
 });
 
-test.describe('phone', () => {
-  test.use({ viewport: { width: 1024, height: 900 }, hasTouch: true, isMobile: true });
-
-  test('a tap opens it, every row and the box are 44px tall, and nothing is wider than the screen', async ({ page }) => {
-    const box = await automate(page);
-    await box.tap();
-    await expect(list(page)).toBeVisible();
-    expect((await box.boundingBox())!.height).toBeGreaterThanOrEqual(44);
-    for (const row of (await rows(page).all()).slice(0, 5)) expect((await row.boundingBox())!.height).toBeGreaterThanOrEqual(44);
-    const l = (await page.locator('[data-filter-list]').boundingBox())!;
-    expect(l.x).toBeGreaterThanOrEqual(0);
-    expect(l.x + l.width).toBeLessThanOrEqual(390);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
-    await rows(page).filter({ hasText: 'default-lab' }).tap();
-    await expect(box).toHaveValue('default-lab');
-    await expect(list(page)).toHaveCount(0);
-  });
-});
-
 for (const theme of ['dark', 'light']) {
   test(`${theme}: every word in the open list reads at 4.5:1`, async ({ page }) => {
     const box = await automate(page);

@@ -48,7 +48,7 @@ test('a refused IP space lists the block inside with who made it, and its Delete
   const w = await world(page);
   await page.goto('/#made');
   const row = spaceRow(page);
-  await row.getByRole('button', { name: 'Delete bloxsmith-demo-sholland' }).click();
+  await row.getByRole('button', { name: 'Undo bloxsmith-demo-sholland' }).click();
   const list = row.getByRole('list', { name: 'What is inside bloxsmith-demo-sholland' });
   await expect(list).toContainText('Address block 10.250.0.0/16');
   await expect(list).toContainText('Made by Bloxsmith');
@@ -74,7 +74,7 @@ test('an item not made by Bloxsmith says so in the warning colour, and a nested 
   await world(page, { inside: [{ kind: 'address_block', id: BLOCK, label: '10.250.0.0/16', made: false }], blockHoldsNetwork: true });
   await page.goto('/#made');
   const row = spaceRow(page);
-  await row.getByRole('button', { name: 'Delete bloxsmith-demo-sholland' }).click();
+  await row.getByRole('button', { name: 'Undo bloxsmith-demo-sholland' }).click();
   const outer = row.getByRole('list', { name: 'What is inside bloxsmith-demo-sholland' });
   await expect(outer).toContainText('Not made by Bloxsmith');
   await outer.getByRole('button', { name: 'Delete Address block 10.250.0.0/16' }).click();
@@ -88,7 +88,7 @@ test('the inside Delete is reachable and labelled by keyboard, and no Delete all
   await world(page);
   await page.goto('/#made');
   const row = spaceRow(page);
-  const open = row.getByRole('button', { name: 'Delete bloxsmith-demo-sholland' });
+  const open = row.getByRole('button', { name: 'Undo bloxsmith-demo-sholland' });
   await open.focus();
   await page.keyboard.press('Enter');
   const inner = row.getByRole('button', { name: 'Delete Address block 10.250.0.0/16' });
@@ -111,7 +111,7 @@ test('a list longer than the cap says how many more, and the check lists nothing
   });
   await page.goto('/#made');
   const row = spaceRow(page);
-  await row.getByRole('button', { name: 'Delete bloxsmith-demo-sholland' }).click();
+  await row.getByRole('button', { name: 'Undo bloxsmith-demo-sholland' }).click();
   await expect(row.getByRole('list', { name: /What is inside/ }).getByRole('listitem')).toHaveCount(10);
   await expect(row).toContainText('And at least 3 more');
 });
@@ -120,7 +120,7 @@ test('a read-only account sees the rows, and the inside item cannot be deleted',
   const w = await world(page, { writable: false });
   await page.goto('/#made');
   const row = spaceRow(page);
-  await row.getByRole('button', { name: 'Delete bloxsmith-demo-sholland' }).click();
+  await row.getByRole('button', { name: 'Undo bloxsmith-demo-sholland' }).click();
   const list = row.getByRole('list', { name: /What is inside/ });
   await list.getByRole('button', { name: 'Delete Address block 10.250.0.0/16' }).click();
   await expect(list.getByRole('button', { name: 'Delete it' })).toBeDisabled();
@@ -144,15 +144,15 @@ test('Undo all: a Stays row lists what is inside, each with its own Delete, and 
   expect(w.deletes).toEqual([BLOCK]);
 });
 
-test('at phone width the refused panel stays inside the page, with no sideways scroll', async ({ page }) => {
+test('at 1024 wide the refused panel stays inside the page, with no sideways scroll', async ({ page }) => {
   await page.setViewportSize({ width: 1024, height: 900 });
   await world(page);
   await page.goto('/#made');
   const row = spaceRow(page);
-  await row.getByRole('button', { name: 'Delete bloxsmith-demo-sholland' }).click();
+  await row.getByRole('button', { name: 'Undo bloxsmith-demo-sholland' }).click();
   await expect(row.getByRole('list', { name: /What is inside/ })).toBeVisible();
   const over = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   expect(over).toBeLessThanOrEqual(0);
   const box = await row.locator('[data-delete-open] [role="group"]').first().boundingBox();
-  expect(box!.x + box!.width).toBeLessThanOrEqual(390);
+  expect(box!.x + box!.width).toBeLessThanOrEqual(1024);
 });

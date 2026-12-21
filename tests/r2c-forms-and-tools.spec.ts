@@ -1,5 +1,4 @@
 import { pickOption } from './pick-option';
-import { recentItems } from './made-helpers';
 import { goToWizardStep, newEditorItem, checkWizard, wizard } from './wizard-helpers';
 import { test, expect } from './fixtures';
 import { installBaselineWorld, openTask } from './page-fixtures';
@@ -94,15 +93,6 @@ test('R2-D4: Reserve an IP and Provision label the box "IP space"', async ({ pag
   await page.goto('/#drift');
   await expect(page.getByText('IP space (override)')).toHaveCount(0);
   await expect(page.getByText('— template default —')).toHaveCount(0);
-});
-
-// R2-D5: Automate's list of what was made.
-test('R2-D5: Automate\'s made list uses the same words as the other pages', async ({ page }) => {
-  await page.route('**/api/desk/runs', (r) => r.fulfill(json({ tenant: 't/-', runs: [] })));
-  await page.goto('/#automate');
-  await recentItems(page);
-  await expect(page.getByText('Nothing made on this page is still in this account.')).toBeVisible();
-  await expect(page.getByRole('link', { name: 'See everything made' })).toBeVisible();
 });
 
 // R2-D6: an account with no IP spaces says so in a sentence.

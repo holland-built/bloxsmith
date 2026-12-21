@@ -11,7 +11,8 @@ const json = (route: Route, body: unknown) => route.fulfill({ status: 200, conte
 const nowS = FIXED_NOW.getTime() / 1000;
 const DAY = 86400;
 const verdict = (page: Page) => page.locator('[data-verdict]');
-const fact = (page: Page, label: string) => page.locator('.br-fact', { hasText: label });
+const beside = (page: Page) => page.locator('[data-beside]');
+const fact = (page: Page, label: string) => page.locator('.ov-fact', { hasText: label });
 const incident = (key: string, severity: string, seen: number | undefined) => ({ key, category: key, severity, count: 2, message: `${key} incident`, first_detected_at: seen });
 const HEALTHY = [
   { name: 'DNS', status: 'ok', meta: '2/2 online', availability: 'ok' },
@@ -36,14 +37,14 @@ test('a critical incident outside the five services still sets the headline', as
   await healthyWorld(page, [incident('capacity', 'crit', nowS - 3 * DAY)]);
   await page.goto('/#overview');
   await expect(page.locator('[data-problem="capacity"]')).toBeVisible({ timeout: 20_000 });
-  await expect(verdict(page)).toHaveText('Needs action');
+  await expect(verdict(page)).toHaveText('1 needs a look');
 });
 
 test('a warning incident outside the five services asks for review', async ({ page }) => {
   await healthyWorld(page, [incident('capacity', 'warn', nowS - 3 * DAY)]);
   await page.goto('/#overview');
   await expect(page.locator('[data-problem="capacity"]')).toBeVisible({ timeout: 20_000 });
-  await expect(verdict(page)).toHaveText('Review recommended');
+  await expect(verdict(page)).toHaveText('1 needs a look');
 });
 
 test('no healthy-services fact is shown when every service has an issue above', async ({ page }) => {
@@ -56,7 +57,7 @@ test('no healthy-services fact is shown when every service has an issue above', 
     hosts: [{ name: 'host-a', status: 'error' }], subnets: [], leases: [],
   }));
   await page.goto('/#overview');
-  await expect(verdict(page)).toHaveText('Needs action', { timeout: 20_000 });
+  await expect(verdict(page)).toHaveText('6 need a look', { timeout: 20_000 });
   for (const key of ['svc-DNS', 'svc-DHCP', 'svc-Security', 'hosts-offline', 'subnet-full', 'security']) {
     await expect(page.locator(`[data-problem="${key}"]`)).toBeVisible();
   }
@@ -99,6 +100,12 @@ test('a service that could not be read is never listed as healthy', async ({ pag
 // The Changes line counts the whole 24 hours on the server (/api/csp-audit-count).
 const count = (body: Record<string, unknown>) => (r: Route) => json(r, { status: 'ok', failed: 0, no_result: 0, complete: true, ceiling: 50000, ...body });
 
+test('changes are counted over the whole day, with how many were by people', async ({ page }) => {
+  await installBaselineWorld(page);
+  await page.goto('/#overview');
+  await expect(fact(page, 'Changes').locator('dd')).toHaveText('3,412 in the last 24 hours, 41 of them by users', { timeout: 20_000 });
+});
+
 test('an unknown change outcome is never called failed', async ({ page }) => {
   await healthyWorld(page, []);
   await page.route('**/api/csp-audit-count', count({ total: 6, people: 6, failed: 3, no_result: 2 }));
@@ -110,16 +117,16 @@ test('a count that stopped early says "more than" over the whole day, never a sh
   await healthyWorld(page, []);
   await page.route('**/api/csp-audit-count', count({ total: 50000, people: 600, people_complete: false, complete: false, more: true, stopped_by: 'ceiling' }));
   await page.goto('/#overview');
-  await expect(fact(page, 'Changes').locator('> span:last-child')).toHaveText('More than 50,000 in the last 24 hours, at least 600 of them by users', { timeout: 20_000 });
+  await expect(fact(page, 'Changes').locator('dd')).toHaveText('More than 50,000 in the last 24 hours, at least 600 of them by users', { timeout: 20_000 });
   // The label stays "Changes" (no shorter window); its tip says the count stopped early.
-  await expect(fact(page, 'Changes').locator('.br-label')).toHaveText(/^Changes(Counting stopped at 50,000 changes.*more changes exist.*)?$/);
+  await expect(fact(page, 'Changes').locator('dt')).toHaveText(/^Changes(Counting stopped at 50,000 changes.*more changes exist.*)?$/);
 });
 
 test('a failed change count is not checked, never 0', async ({ page }) => {
   await healthyWorld(page, []);
   await page.route('**/api/csp-audit-count', (r) => json(r, { status: 'error', permission_denied: true }));
   await page.goto('/#overview');
-  await expect(fact(page, 'Changes').locator('> span:last-child')).toHaveText('Not checked', { timeout: 20_000 });
+  await expect(fact(page, 'Changes').locator('dd')).toHaveText('Not checked', { timeout: 20_000 });
 });
 
 // ---------- the server's own "no answer" values (normAudit, FetchHubHealth) ----------
@@ -133,50 +140,57 @@ test('health rows with availability "error" stop "None" being claimed', async ({
   await page.route('**/api/hub/health*', (r) => json(r, errorRows()));
   await page.goto('/#overview');
   await expect(page.locator('[data-problem="dns-ttl-anomaly"]')).toBeVisible({ timeout: 20_000 });
-  await expect(fact(page, 'New issues').locator('> span:last-child')).toHaveText('Not yet available. Some sources could not be read.');
+  await expect(fact(page, 'New issues').locator('dd')).toHaveText('Not yet available. Some sources could not be read.');
 });
 
 test('a partial service list never reads as all services healthy', async ({ page }) => {
   await healthyWorld(page, []);
   await page.route('**/api/hub/health*', (r) => json(r, [HEALTHY[0], partialRow('DHCP'), HEALTHY[2]]));
   await page.goto('/#overview');
-  await expect(verdict(page)).toHaveText('Status unconfirmed', { timeout: 20_000 });
+  await expect(beside(page)).toHaveText('DHCP not fully checked', { timeout: 20_000 });
+  await expect(verdict(page)).toHaveText('Nothing found so far');
 });
 
-test('a partial source with a warning stays unconfirmed, and a critical problem still wins', async ({ page }) => {
+test('a partial source with a problem says both: what needs a look, and that it was not fully checked', async ({ page }) => {
   await healthyWorld(page, []);
   await page.route('**/api/hub/health*', (r) => json(r, [HEALTHY[0], partialRow('DHCP', 'warn', '1 stopped · 1/2 up'), HEALTHY[2]]));
   await page.goto('/#overview');
-  await expect(verdict(page)).toHaveText('Status unconfirmed', { timeout: 20_000 });
+  await expect(verdict(page)).toHaveText('1 needs a look', { timeout: 20_000 });
+  await expect(beside(page)).toHaveText('DHCP not fully checked');
   await page.unroute('**/api/hub/health*');
   await page.route('**/api/hub/health*', (r) => json(r, [HEALTHY[0], partialRow('DHCP', 'crit', '1 error · 1/2 up'), HEALTHY[2]]));
   await page.reload();
-  await expect(verdict(page)).toHaveText('Needs action', { timeout: 20_000 });
+  await expect(verdict(page)).toHaveText('1 needs a look', { timeout: 20_000 });
+  await expect(beside(page)).toHaveText('DHCP not fully checked');
 });
 
 test('incidents built from a failed feed do not read as all healthy', async ({ page }) => {
   await healthyWorld(page, []);
   await page.route('**/api/incidents', (r) => json(r, { incidents: [], signals: [], signals_total: 0, signals_truncated: false, _meta: { subnets: 'error', zones: 'ok', leases: 'ok' }, signals_degraded: true, snoozes: {} }));
   await page.goto('/#overview');
-  await expect(verdict(page)).toHaveText('Status unconfirmed', { timeout: 20_000 });
+  await expect(beside(page)).toHaveText('3 services not fully checked', { timeout: 20_000 });
+  await expect(verdict(page)).toHaveText('Nothing found so far');
 });
 
 test('a sampled security feed does not read as all healthy', async ({ page }) => {
   await healthyWorld(page, []);
   await page.route('**/api/hub/security*', (r) => json(r, { availability: 'ok', counts: { critical: 0, high: 0, medium: 0, low: 0 }, returned: 500, truncated: true, events: [] }));
   await page.goto('/#overview');
-  await expect(verdict(page)).toHaveText('Status unconfirmed', { timeout: 20_000 });
+  await expect(beside(page)).toHaveText('Security not fully checked', { timeout: 20_000 });
+  await expect(verdict(page)).toHaveText('Nothing found so far');
 });
 
 test('part of the hosts, or short whole-network counts, do not read as all healthy', async ({ page }) => {
   await healthyWorld(page, []);
   await page.route('**/api/data', (r) => json(r, { _meta: { hosts: 'ok', subnets: 'ok', leases: 'ok' }, _totals: { hosts: 40, subnets: 10, subnetsCrit: 0, subnetsWarn: 0, degraded: false }, hosts: [{ name: 'host-a', status: 'online' }], subnets: [], leases: [] }));
   await page.goto('/#overview');
-  await expect(verdict(page)).toHaveText('Status unconfirmed', { timeout: 20_000 });
+  await expect(beside(page)).toHaveText('Hosts not fully checked', { timeout: 20_000 });
+  await expect(verdict(page)).toHaveText('Nothing found so far');
   await page.unroute('**/api/data');
   await page.route('**/api/data', (r) => json(r, { _meta: { hosts: 'ok', subnets: 'ok', leases: 'ok' }, _totals: { hosts: 1, subnets: 10, subnetsCrit: 0, subnetsWarn: 0, degraded: true }, hosts: [{ name: 'host-a', status: 'online' }], subnets: [], leases: [] }));
   await page.reload();
-  await expect(verdict(page)).toHaveText('Status unconfirmed', { timeout: 20_000 });
+  await expect(beside(page)).toHaveText('IPAM not fully checked', { timeout: 20_000 });
+  await expect(verdict(page)).toHaveText('Nothing found so far');
 });
 
 test('a failed site-list read stops "None" being claimed', async ({ page }) => {
@@ -184,55 +198,5 @@ test('a failed site-list read stops "None" being claimed', async ({ page }) => {
   await page.route('**/api/lists/proposals*', (r) => r.fulfill({ status: 500, contentType: 'application/json', body: '{"error":"down"}' }));
   await page.goto('/#overview');
   await expect(page.locator('[data-problem="dns-ttl-anomaly"]')).toBeVisible({ timeout: 20_000 });
-  await expect(fact(page, 'New issues').locator('> span:last-child')).toHaveText('Not yet available. Some sources could not be read.');
+  await expect(fact(page, 'New issues').locator('dd')).toHaveText('Not yet available. Some sources could not be read.');
 });
-
-// On a phone the whole line is the button; it opens the issue as a page of its
-// own, with the action there. Sizes are layout sizes (offsetHeight), which a
-// press animation's scale cannot shrink.
-const LONG = 'Windows Wireless guest network in the Frankfurt head office building at 80% utilization';
-for (const w of [1024]) {
-  test.describe(`touch at ${w}px`, () => {
-    test.use({ viewport: { width: w, height: 844 }, hasTouch: true, isMobile: true });
-    test('each issue is one line to tap, long issues wrap, and its page leads to the issue', async ({ page }) => {
-      await healthyWorld(page, []);
-      await page.route('**/api/incidents', (r) => json(r, {
-        incidents: [incident('dns-ttl-anomaly', 'warn', nowS - 3 * DAY), { ...incident('subnet-utilization', 'warn', nowS - 3 * DAY), count: 1 }],
-        signals: [{ category: 'subnet-utilization', message: LONG, severity: 'warn' }],
-      }));
-      await page.route('**/api/data', (r) => json(r, {
-        _meta: { hosts: 'ok', subnets: 'ok', leases: 'ok' }, _totals: { hosts: 1, subnets: 10, subnetsCrit: 0, subnetsWarn: 1 },
-        hosts: [{ name: 'host-a', status: 'error' }], subnets: [], leases: [],
-      }));
-      await page.goto('/#overview');
-      const row = (key: string) => page.locator(`[data-problem="${key}"]`);
-      await expect(row('hosts-offline')).toBeVisible({ timeout: 20_000 });
-      await expect(row('subnet-utilization')).toContainText('Frankfurt');
-      for (const key of ['hosts-offline', 'dns-ttl-anomaly', 'subnet-utilization']) {
-        const m = await row(key).evaluate((li) => {
-          const title = li.querySelector<HTMLElement>('.ev-name')!;
-          const button = li.querySelector<HTMLElement>('button')!;
-          const r = button.getBoundingClientRect();
-          return {
-            inside: r.left >= 0 && r.right <= innerWidth,
-            lines: Math.round(title.offsetHeight / parseFloat(getComputedStyle(title).lineHeight)),
-            h: button.offsetHeight, w: button.offsetWidth, rowW: (li as HTMLElement).offsetWidth,
-          };
-        });
-        expect(m.inside, `${key}: the line is on the screen`).toBe(true);
-        expect(m.h, key).toBeGreaterThanOrEqual(44);
-        expect(m.w, `${key}: the whole line is the button`).toBe(m.rowW);
-        if (key === 'hosts-offline' && w === 390) expect(m.lines, 'a short issue is one line').toBe(1);
-        if (key === 'subnet-utilization') expect(m.lines, 'a long issue wraps').toBeGreaterThan(1);
-      }
-      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
-      await row('subnet-utilization').getByRole('button').tap();
-      const link = page.locator('.ev-detail .br-btn');
-      expect(await link.evaluate((e: HTMLElement) => e.offsetHeight)).toBeGreaterThanOrEqual(44);
-      await expect(link).toHaveAccessibleName(/Frankfurt/);
-      const href = (await link.getAttribute('href'))!;
-      await link.tap();
-      await expect(page).toHaveURL((u) => u.hash === href);
-    });
-  });
-}

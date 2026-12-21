@@ -19,7 +19,8 @@ export default function KeyNumbers({ board, services, dns, threats }) {
           <span className="ov-key-label" id={`ov-key-${item.key}-label`}>
             {item.sev !== 'none' && <><Mark /><span className="sr-only">{SEV_WORD[item.sev]}: </span></>}{item.label}
           </span>
-          {item.note && <span className="ov-key-note">{item.note}</span>}
+          {/* The line stays when it is empty, so nothing below moves when a note arrives. */}
+          <span className="ov-key-note">{item.note || '\u00a0'}</span>
         </Tip>
       ))}
     </section>

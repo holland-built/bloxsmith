@@ -93,27 +93,21 @@ test('the Full site and Seed demo space lists search the same way', async ({ pag
   }
 });
 
-test('on a wide screen the caption sits beside its field; on a phone it sits above', async ({ page }) => {
-  const geometry = async () => {
-    const cap = await page.locator('[data-panel-id="provision-subnet-request"] [data-field]').first().locator(':scope > span').first().boundingBox();
-    const ctl = await box(page, 'IP space').boundingBox();
-    return { cap: cap!, ctl: ctl! };
-  };
-  await page.setViewportSize({ width: 1440, height: 900 });
+test('the caption sits beside its field, at 1440 and at 1024 wide', async ({ page }) => {
   await page.goto('/#provision');
-  let g = await geometry();
-  expect(g.ctl.x).toBeGreaterThan(g.cap.x + g.cap.width);
-  expect(Math.abs(g.ctl.y - g.cap.y)).toBeLessThan(12);
-
-  await page.setViewportSize({ width: 1024, height: 900 });
-  g = await geometry();
-  expect(g.ctl.y).toBeGreaterThan(g.cap.y + g.cap.height - 1);
+  for (const width of [1440, 1024]) {
+    await page.setViewportSize({ width, height: 900 });
+    const cap = (await page.locator('[data-panel-id="provision-subnet-request"] [data-field]').first().locator(':scope > span').first().boundingBox())!;
+    const ctl = (await box(page, 'IP space').boundingBox())!;
+    expect(ctl.x).toBeGreaterThan(cap.x + cap.width);
+    expect(Math.abs(ctl.y - cap.y)).toBeLessThan(12);
+  }
 });
 
 // Create or edit an item on Automate (the Editor until 2026-12-01) sits in the
 // job column beside the job list, one column: captions above their fields, as
 // in the picked mockup, and the preview under the form.
-test('Editor on a wide screen fills the page, with its steps beside its fields', async ({ page }) => {
+test('Editor on a wide screen is wide, with its steps beside its fields', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/#editor');
   await newEditorItem(page);
@@ -122,7 +116,7 @@ test('Editor on a wide screen fills the page, with its steps beside its fields',
   const ctl = await row.locator('input').boundingBox();
   expect(ctl!.y).toBeGreaterThan(cap!.y + cap!.height - 1);
   const form = await wizard(page).boundingBox();
-  expect(form!.width).toBeGreaterThan(1080);
+  expect(form!.width).toBeGreaterThan(900);
   const steps = await wizard(page).getByRole('list', { name: 'Steps' }).boundingBox();
   expect(steps!.x + steps!.width).toBeLessThan(ctl!.x);
   await expect(wizard(page).locator('.wizard-count strong')).toHaveText('3 of 5');

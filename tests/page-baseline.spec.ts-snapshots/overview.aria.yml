@@ -1,121 +1,165 @@
 - main "Overview page":
   - heading "Overview" [level=1]
-  - paragraph: Thursday, January 1
-  - text: /Updated \d+:\d+ PM Version 0\.0\.0-baseline \(latest\)/
-  - link "Morning review":
-    - /url: "#daily"
-  - navigation "Start a job":
-    - link "Reserve an IP":
-      - /url: "#automate?job=ip"
-    - link "Build a site":
-      - /url: "#automate?job=branch"
-    - link "Block a website":
-      - /url: "#lists"
-    - link "Present a demo":
-      - /url: present.html
-  - region "Needs action 5 items across 5 of 5 services":
-    - heading "Needs action 5 items across 5 of 5 services" [level=2]
-    - combobox "Filter the list":
-      - option "All issues" [selected]
-    - list:
-      - listitem:
-        - 'button "Needs action: 1 of 3 hosts is not online 1"':
-          - text: ""
-          - strong: "1"
-      - listitem:
-        - 'button /Needs action: \d+\.\d+\.0\.0\/\d+ other-site 5 free \d+%/':
-          - text: ""
-          - strong: /\d+%/
-      - listitem:
-        - 'button "Needs action: 3 critical or high security events 3"':
-          - text: ""
-          - strong: "3"
-      - listitem:
-        - 'button /Needs action: 2 subnets close to full; 1 is \d+% full or more First seen today\. Earlier days: no record\. 2/':
-          - text: ""
-          - strong: "2"
-      - listitem:
-        - 'button "Review: DHCP services: 1 of 2 up 1 stopped · 1/2 up 1 down"':
-          - text: ""
-          - strong: 1 down
-      - listitem:
-        - 'button "Review: 1 DNS zone with issues 1"':
-          - text: ""
-          - strong: "1"
-    - status
-    - paragraph: /Security service status unknown\. Events last read at \d+:\d+ PM\./
-    - paragraph:
-      - text: "1 host is not confirmed as working: baseline-host-b (Review)."
-      - link "View hosts":
-        - /url: "#infra"
-    - paragraph:
-      - text: '/DNS lookups, last 24 hours: \d+\.\d+% failed, \d+% had no such name\./'
-      - link "View DNS":
-        - /url: "#dns"
-    - status: 6 of 6.
-  - region "1 of 3 hosts is not online details":
-    - button "Back to the list"
-    - heading "1 of 3 hosts is not online" [level=2]
-    - text: Needs action
-    - term: Not online
-    - definition: 1 of 3
-    - term: First seen
-    - definition: Not tracked
-    - heading "Not online now" [level=3]
-    - list:
-      - listitem: /baseline-host-c \d+\.\d+\.0\.2/
-    - 'link "View hosts: 1 of 3 hosts is not online"':
+  - navigation "Dashboard pages":
+    - link "Overview":
+      - /url: "#overview"
+    - link "Networks":
+      - /url: "#network"
+    - link "DNS":
+      - /url: "#dns"
+    - link "Devices":
+      - /url: "#assets"
+    - link "Servers":
+      - /url: "#infra"
+    - link "Security":
+      - /url: "#security"
+  - text: Security not fully checked 6 need a look
+  - region "Key numbers":
+    - 'link "Warning: Services down 1 of 4"':
+      - /url: "#infra"
+      - text: "1 of 4 Warning: Services down Security service status unknown"
+    - 'link "Critical: Hosts offline 1 of 3"':
       - /url: "#infra?status=offline"
-      - text: ""
-    - 'link "Ask the AI: Which hosts are not online?"':
-      - /url: "#ai?q=Which%20hosts%20are%20not%20online%3F"
-      - text: Ask AI
-  - region "Also today":
-    - heading "Also today" [level=2]:
-      - button "Also today" [expanded]
-    - list:
-      - listitem: /Changes \d+,\d+ in the last \d+ hours, \d+ of them by users/
-      - listitem: /New issues Not yet available\. Requires \d+ hours of history\./
-      - listitem: DHCP leases 1 active
-      - listitem: Licenses No licenses reported
-  - region "Service details":
-    - heading "Service details" [level=2]:
-      - button "Service details" [expanded]
-    - region "Service board":
+      - text: "1 of 3 Critical: Hosts offline"
+    - 'link /Critical: Networks over \d+% full 1 of 3/':
+      - /url: "#network?minUtil=90&links=1"
+      - text: "/1 of 3 Critical: Networks over \\d+% full/"
+    - link /DNS queries \d+\/s/:
+      - /url: "#dns"
+      - text: /\d+\/s DNS queries/
+    - link /Threats blocked, 7 days \d+/:
+      - /url: "#security"
+      - text: /\d+ Threats blocked, 7 days 2 of 7 days read/
+  - status
+  - table "What was found":
+    - rowgroup:
+      - row "What Where Count Since Open":
+        - columnheader "What"
+        - columnheader "Where"
+        - columnheader "Count"
+        - columnheader "Since"
+        - columnheader "Open"
+    - rowgroup:
+      - row "Needs a look6":
+        - columnheader "Needs a look6"
+      - 'row "Host offline baseline-host-c 1 Not recorded Open : Host offline, baseline-host-c"':
+        - rowheader "Host offline"
+        - cell "baseline-host-c"
+        - cell "1"
+        - cell "Not recorded"
+        - 'cell "Open : Host offline, baseline-host-c"':
+          - 'button "Open : Host offline, baseline-host-c"'
+      - 'row /Network \d+% full baseline-net-c 1 Today Open : Network \d+% full, baseline-net-c/':
+        - rowheader /Network \d+% full/
+        - cell "baseline-net-c"
+        - cell "1"
+        - cell "Today"
+        - 'cell /Open : Network \d+% full, baseline-net-c/':
+          - 'button /Open : Network \d+% full, baseline-net-c/'
+      - 'row "Serious security events DNS security 3 Not recorded Open : Serious security events, DNS security"':
+        - rowheader "Serious security events"
+        - cell "DNS security"
+        - cell "3"
+        - cell "Not recorded"
+        - 'cell "Open : Serious security events, DNS security"':
+          - 'button "Open : Serious security events, DNS security"'
+      - 'row "Capacity Networks 2 Today Open : Capacity, Networks"':
+        - rowheader "Capacity"
+        - cell "Networks"
+        - cell "2"
+        - cell "Today"
+        - 'cell "Open : Capacity, Networks"':
+          - 'button "Open : Capacity, Networks"'
+      - 'row "Service down DHCP 1 Not recorded Open : Service down, DHCP"':
+        - rowheader "Service down"
+        - cell "DHCP"
+        - cell "1"
+        - cell "Not recorded"
+        - 'cell "Open : Service down, DHCP"':
+          - 'button "Open : Service down, DHCP"'
+      - 'row "Zone with issues other.example 1 Not recorded Open : Zone with issues, other.example"':
+        - rowheader "Zone with issues"
+        - cell "other.example"
+        - cell "1"
+        - cell "Not recorded"
+        - 'cell "Open : Zone with issues, other.example"':
+          - 'button "Open : Zone with issues, other.example"'
+      - row "Good to know1":
+        - columnheader "Good to know1"
+      - 'row "Host not confirmed as working Servers 1 Not recorded Open : Host not confirmed as working, Servers"':
+        - rowheader "Host not confirmed as working"
+        - cell "Servers"
+        - cell "1"
+        - cell "Not recorded"
+        - 'cell "Open : Host not confirmed as working, Servers"':
+          - 'button "Open : Host not confirmed as working, Servers"'
+  - navigation "More about today":
+    - link "Morning review":
+      - /url: "#daily"
+    - link "Incidents":
+      - /url: "#incidents"
+  - region "Charts, licenses and saved panels":
+    - heading "Charts, licenses and saved panels" [level=2]:
+      - button "Charts, licenses and saved panels" [expanded]
+    - region "Also today":
+      - heading "Also today" [level=3]
+      - term: Changes
+      - definition: /\d+,\d+ in the last \d+ hours, \d+ of them by users/
+      - term: New issues
+      - definition: /Not yet available\. Requires \d+ hours of history\./
+      - term: DHCP leases
+      - definition: 1 active
+      - term: Fullest network
+      - definition:
+        - link /\d+\.\d+\.0\.0\/\d+/:
+          - /url: "#dossier?kind=network&q=10.30.0.0%2F24&id=ipam%2Fsubnet%2Fbaseline-3"
+        - text: /, \d+% full/
+      - term: DNS lookups
+      - definition: "/Last \\d+ hours: 1\\.6% failed, \\d+% had no such name\\./"
+      - term: Licenses
+      - definition: No licenses reported
+      - term: Not fully checked
+      - definition: Security
+      - term: Security
+      - definition: /Security service status unknown\. Events last read at \d+:\d+ PM\./
+      - term: What was read
+      - definition: "/Inventory fetched \\d+:\\d+ PM · networks: 3 of 3 loaded · hosts: 3 of 3 loaded · services: partial list \\(\\d+-row limit\\)/"
+    - region "Service details":
+      - heading "Service details" [level=3]
       - table:
         - rowgroup:
           - row "Service Open issues":
             - columnheader "Service"
             - columnheader "Open issues"
         - rowgroup:
-          - 'row "DNS 1 DNS zone with issues Open: 1 DNS zone with issues Ask the AI: Are any of my DNS zones misconfigured?"':
+          - 'row "DNS 1 DNS zone with issues Open: 1 DNS zone with issues Ask AI: Are any of my DNS zones misconfigured?"':
             - rowheader "DNS":
               - link "DNS":
                 - /url: "#dns"
-            - 'cell "1 DNS zone with issues Open: 1 DNS zone with issues Ask the AI: Are any of my DNS zones misconfigured?"':
+            - 'cell "1 DNS zone with issues Open: 1 DNS zone with issues Ask AI: Are any of my DNS zones misconfigured?"':
               - list:
                 - listitem:
                   - text: 1 DNS zone with issues
                   - 'link "Open: 1 DNS zone with issues"':
                     - /url: "#dns?issues=1"
                     - text: ""
-                  - 'link "Ask the AI: Are any of my DNS zones misconfigured?"':
+                  - 'link "Ask AI: Are any of my DNS zones misconfigured?"':
                     - /url: "#ai?q=Are%20any%20of%20my%20DNS%20zones%20misconfigured%3F"
-                    - text: Ask AI
-          - 'row "DHCP DHCP services: 1 of 2 up Open: DHCP services: 1 of 2 up Ask the AI: Which DHCP services are not running?"':
+                    - text: ""
+          - 'row "DHCP DHCP services: 1 of 2 up Open: DHCP services: 1 of 2 up Ask AI: Which DHCP services are not running?"':
             - rowheader "DHCP":
               - link "DHCP":
                 - /url: "#network?focus=leases"
-            - 'cell "DHCP services: 1 of 2 up Open: DHCP services: 1 of 2 up Ask the AI: Which DHCP services are not running?"':
+            - 'cell "DHCP services: 1 of 2 up Open: DHCP services: 1 of 2 up Ask AI: Which DHCP services are not running?"':
               - list:
                 - listitem:
                   - text: "DHCP services: 1 of 2 up"
                   - 'link "Open: DHCP services: 1 of 2 up"':
                     - /url: "#infra?service=DHCP&status=down"
                     - text: ""
-                  - 'link "Ask the AI: Which DHCP services are not running?"':
+                  - 'link "Ask AI: Which DHCP services are not running?"':
                     - /url: "#ai?q=Which%20DHCP%20services%20are%20not%20running%3F"
-                    - text: Ask AI
+                    - text: ""
           - 'row /IPAM 2 subnets close to full; 1 is \d+% full or more Open: 2 subnets close to full; 1 is \d+% full or more/':
             - rowheader "IPAM":
               - link "IPAM":
@@ -127,56 +171,35 @@
                   - 'link /Open: 2 subnets close to full; 1 is \d+% full or more/':
                     - /url: "#incidents"
                     - text: ""
-          - 'row "Hosts 1 of 3 hosts is not online Open: 1 of 3 hosts is not online Ask the AI: Which hosts are not online?"':
+          - 'row "Hosts 1 of 3 hosts is not online Open: 1 of 3 hosts is not online Ask AI: Which hosts are not online?"':
             - rowheader "Hosts":
               - link "Hosts":
                 - /url: "#infra?status=offline"
-            - 'cell "1 of 3 hosts is not online Open: 1 of 3 hosts is not online Ask the AI: Which hosts are not online?"':
+            - 'cell "1 of 3 hosts is not online Open: 1 of 3 hosts is not online Ask AI: Which hosts are not online?"':
               - list:
                 - listitem:
                   - text: 1 of 3 hosts is not online
                   - 'link "Open: 1 of 3 hosts is not online"':
                     - /url: "#infra?status=offline"
                     - text: ""
-                  - 'link "Ask the AI: Which hosts are not online?"':
+                  - 'link "Ask AI: Which hosts are not online?"':
                     - /url: "#ai?q=Which%20hosts%20are%20not%20online%3F"
-                    - text: Ask AI
-          - 'row "Security 3 critical or high security events Open: 3 critical or high security events Ask the AI: Which domains are on threat lists?"':
+                    - text: ""
+          - 'row "Security 3 critical or high security events Open: 3 critical or high security events Ask AI: Which domains are on threat lists?"':
             - rowheader "Security":
               - link "Security":
                 - /url: "#security"
-            - 'cell "3 critical or high security events Open: 3 critical or high security events Ask the AI: Which domains are on threat lists?"':
+            - 'cell "3 critical or high security events Open: 3 critical or high security events Ask AI: Which domains are on threat lists?"':
               - list:
                 - listitem:
                   - text: 3 critical or high security events
                   - 'link "Open: 3 critical or high security events"':
                     - /url: "#security?severity=high"
                     - text: ""
-                  - 'link "Ask the AI: Which domains are on threat lists?"':
+                  - 'link "Ask AI: Which domains are on threat lists?"':
                     - /url: "#ai?q=Which%20domains%20are%20on%20threat%20lists%3F"
-                    - text: Ask AI
-  - region "Panels":
-    - heading "Panels" [level=2]
+                    - text: ""
     - button "Arrange panels"
-    - heading "Five key numbers" [level=2]
-    - 'button "About: Five key numbers"': "About: ⓘ"
-    - 'button "Options: Five key numbers"'
-    - region "Key numbers":
-      - 'link "Warning: Services down 1 of 4"':
-        - /url: "#infra"
-        - text: "/Warning: Services down 1 of 4 \\d+% · Security service status unknown/"
-      - 'link "Critical: Hosts not online 1 of 3"':
-        - /url: "#infra?status=offline"
-        - text: ""
-      - 'link /Critical: Networks \d+% full 1 of 3/':
-        - /url: "#network?minUtil=90&links=1"
-        - text: ""
-      - link /DNS queries \d+ a second/:
-        - /url: "#dns"
-        - text: /DNS queries \d+ a second ▲ \d+% vs \d+[hmsp]+ ago/
-      - link /Threats blocked \d+/:
-        - /url: "#security"
-        - text: /Threats blocked \d+ 2 of 7 days read/
     - heading /DNS queries, last \d+ hours/ [level=2]:
       - button /DNS queries, last \d+ hours/
     - text: a second
@@ -222,14 +245,14 @@
     - 'button "About: DNS queries by day"': "About: ⓘ"
     - 'button "Options: DNS queries by day"'
     - text: /\d+,\d+ queries in 7 days/
-    - application "DNS queries by day chart": /Dec \d+ \d+ \d+ \d+ \d+ \d+ Jan 1 \d+,\d+ \d+,\d+/
+    - application "DNS queries by day chart": /Dec \d+ \d+ \d+ \d+ \d+ \d+ Jan 1 \d+,\d+ \d+,\d+ \d+,\d+ \d+,\d+ \d+,\d+ \d+,\d+ \d+,\d+/
     - heading "Services" [level=2]
     - text: /Last \d+ days/
     - 'button "About: Services"': "About: ⓘ"
     - 'button "Options: Services"'
     - text: /DNS No record, Tue, Dec \d+ No record, Wed, Dec \d+ No record, Thu, Dec \d+ No record, Fri, Dec \d+ No record, Sat, Dec \d+ No record, Sun, Dec \d+ No record, Mon, Dec \d+ No record, Tue, Dec \d+ No record, Wed, Dec \d+ Review, Thu, Jan 1 DHCP No record, Tue, Dec \d+ No record, Wed, Dec \d+ No record, Thu, Dec \d+ No record, Fri, Dec \d+ No record, Sat, Dec \d+ No record, Sun, Dec \d+ No record, Mon, Dec \d+ No record, Tue, Dec \d+ No record, Wed, Dec \d+ Review, Thu, Jan 1 IPAM No record, Tue, Dec \d+ No record, Wed, Dec \d+ No record, Thu, Dec \d+ No record, Fri, Dec \d+ No record, Sat, Dec \d+ No record, Sun, Dec \d+ No record, Mon, Dec \d+ No record, Tue, Dec \d+ No record, Wed, Dec \d+ Needs action, Thu, Jan 1 Hosts No record, Tue, Dec \d+ No record, Wed, Dec \d+ No record, Thu, Dec \d+ No record, Fri, Dec \d+ No record, Sat, Dec \d+ No record, Sun, Dec \d+ No record, Mon, Dec \d+ No record, Tue, Dec \d+ No record, Wed, Dec \d+ Needs action, Thu, Jan 1 Security No record, Tue, Dec \d+ No record, Wed, Dec \d+ No record, Thu, Dec \d+ No record, Fri, Dec \d+ No record, Sat, Dec \d+ No record, Sun, Dec \d+ No record, Mon, Dec \d+ No record, Tue, Dec \d+ No record, Wed, Dec \d+ Needs action, Thu, Jan 1 Dec \d+ Today Needs action Review OK No record/
     - heading "License inventory" [level=2]
-    - text: 0 licenses
+    - text: ""
     - 'button "About: License inventory"': "About: ⓘ"
     - 'button "Options: License inventory"'
     - text: No licenses found
@@ -278,4 +301,3 @@
       - text: as of
       - time: /Jan 1, \d+, \d+:\d+ AM/
       - text: (Management). Other pool dates are not supplied.
-  - group: See what needs attention across your network. Look only About this page

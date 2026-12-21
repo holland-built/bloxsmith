@@ -8,7 +8,7 @@ import { installBaselineWorld } from './page-fixtures';
 //   - the wait is on screen and announced, not a dead page;
 //   - a fetch that fails leaves a way out that does not need a reload.
 
-const SETTINGS = { name: 'Settings', exact: true };
+const SETTINGS = { name: 'Parts and settings', exact: true };
 const SHEET_FILE = '**/assets/TenantManager-*.js';
 
 test.beforeEach(async ({ page }) => {
@@ -56,8 +56,8 @@ test('a Settings file that cannot be fetched leaves a way out', async ({ page })
   await expect(page.getByRole('button', SETTINGS)).toBeFocused();
   // The page is usable again: a nav link works, which it would not inside
   // an inert tree.
-  await page.getByRole('link', { name: 'Make a change', exact: true }).click();
-  await expect(page).toHaveURL(/#automate/);
+  await page.getByRole('navigation', { name: 'Parts' }).getByRole('link', { name: 'Automation', exact: true }).click();
+  await expect(page).toHaveURL(/#made/);
 });
 
 test('a Settings file that never arrives can be cancelled', async ({ page }) => {
@@ -69,8 +69,8 @@ test('a Settings file that never arrives can be cancelled', async ({ page }) => 
   await page.getByRole('button', { name: 'Cancel', exact: true }).click();
   await expect(page.getByText('Loading settings…')).toHaveCount(0);
   await expect(page.getByRole('button', SETTINGS)).toBeFocused();
-  await page.getByRole('link', { name: 'Make a change', exact: true }).click();
-  await expect(page).toHaveURL(/#automate/);
+  await page.getByRole('navigation', { name: 'Parts' }).getByRole('link', { name: 'Automation', exact: true }).click();
+  await expect(page).toHaveURL(/#made/);
 });
 
 // The Arrange panels window comes the same way, and fails the same way.

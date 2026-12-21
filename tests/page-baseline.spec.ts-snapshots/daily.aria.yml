@@ -1,9 +1,25 @@
 - main "Morning review page":
   - heading "Morning review" [level=1]
-  - text: /Updated \d+:\d+ PM/
-  - button "Copy"
-  - button "Print"
-  - group: See the issues to review today. Look only About this page
+  - navigation "Dashboard pages":
+    - link "Overview":
+      - /url: "#overview"
+    - link "Networks":
+      - /url: "#network"
+    - link "DNS":
+      - /url: "#dns"
+    - link "Devices":
+      - /url: "#assets"
+    - link "Servers":
+      - /url: "#infra"
+    - link "Security":
+      - /url: "#security"
+  - button "Copy":
+    - text: ""
+    - status
+  - button "Print":
+    - text: ""
+    - status
+  - status
   - region "This morning":
     - status:
       - heading "4 things to look at" [level=2]
@@ -21,6 +37,11 @@
         - link "1 DNS zone with issues":
           - /url: "#dns?issues=1"
     - paragraph: "1 host is not confirmed as working: baseline-host-b (Review)."
+    - paragraph:
+      - text: Services, incidents and licenses are checked on
+      - link "Overview":
+        - /url: "#overview"
+      - text: .
     - heading "New since yesterday" [level=3]
     - paragraph: Nothing to compare with yet
   - button "Arrange panels"

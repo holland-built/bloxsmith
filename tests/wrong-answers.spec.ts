@@ -190,7 +190,7 @@ test('Infra: maintenance being on is still said', async ({ page }) => {
 });
 
 for (const role of ['viewer', 'operator', 'admin']) {
-  test(`Provision: the ${role} role badge is neutral, not a status colour`, async ({ page }) => {
+  test(`Provision: the ${role} role is said without a status colour`, async ({ page }) => {
     await page.route('**/api/whoami*', (route) =>
       fulfillJson(route, { actor: 'baseline', role, tenant: 'baseline-tenant', token_auth: false }),
     );
@@ -198,15 +198,9 @@ for (const role of ['viewer', 'operator', 'admin']) {
     const badge = page.getByText(role.charAt(0).toUpperCase() + role.slice(1), { exact: true });
     await expect(badge).toBeVisible({ timeout: 20_000 });
 
-    const neutral = await tokenColour(page, '--pill-neutral-bg');
-    const statuses = await Promise.all(
-      ['--pill-ok-bg', '--pill-warn-bg', '--pill-crit-bg'].map((t) => tokenColour(page, t)),
-    );
-    // Guard the comparison: a neutral that resolved to one of the status
-    // colours would make the assertion below pass against the old badge.
-    expect(statuses).not.toContain(neutral);
-
-    await expect.poll(() => badge.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe(neutral);
-    expect(await badge.evaluate((el) => getComputedStyle(el).color)).toBe(await tokenColour(page, '--pill-neutral-fg', 'color'));
+    // No role is good or bad news, so none is painted like a status.
+    const look = await badge.evaluate((el) => { const c = getComputedStyle(el); return { back: c.backgroundColor, ink: c.color }; });
+    for (const t of ['--pill-ok-bg', '--pill-warn-bg', '--pill-crit-bg']) expect(look.back).not.toBe(await tokenColour(page, t));
+    for (const t of ['--pill-ok-fg', '--pill-warn-fg', '--pill-crit-fg']) expect(look.ink).not.toBe(await tokenColour(page, t, 'color'));
   });
 }

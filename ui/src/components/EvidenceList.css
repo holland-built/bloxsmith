@@ -87,5 +87,6 @@
 .item-facts dd { min-width: 0; text-align: right; font-weight: 600; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
 .item-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-top: 16px; }
 .item-actions > a, .item-actions > button { display: inline-flex; align-items: center; min-height: 36px; }
+@media (pointer: coarse) { .item-actions > a, .item-actions > button, .item-facts dd a { display: inline-flex; align-items: center; min-height: 44px; } }
 @media (max-width: 1160px) { .item-panes { gap: 18px 28px; } }
 @media (max-width: 740px) { .item-panes { grid-template-columns: minmax(0, 1fr); } }

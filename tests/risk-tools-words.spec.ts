@@ -65,17 +65,15 @@ test('C21: Audit "Last entry" shows the whole event on a phone', async ({ page }
 
 test('C8 C13 C14 C15 C20: Changes says its rows, limits and actions in plain words', async ({ page }) => {
   await page.goto('/#changes');
-  await expect(page.getByRole('heading', { level: 1, name: 'All changes' })).toBeVisible();
-  const feed = page.getByRole('table', { name: /Changed objects/ });
+  await expect(page.getByRole('heading', { level: 1, name: 'Automation' })).toBeVisible();
+  const feed = page.getByRole('table', { name: 'All changes, by kind of item' });
   await expect(feed).toBeVisible();
   const text = await feed.innerText();
   for (const word of ['UPDATE', 'DELETE', 'addressservice', 'dnsrecord', 'auth_zone', 'subnetservice']) expect(text, word).not.toContain(word);
-  await expect(feed.getByRole('heading', { level: 3, name: 'DNS record' })).toBeVisible();
-  // C20: the coloured dots have a legend in words.
-  const legend = page.locator('[data-changes-legend]');
-  await expect(legend).toContainText('Deleted or failed');
-  await expect(legend).toContainText('Out of hours');
-  await expect(legend).toContainText('Everything else');
+  await expect(feed.getByRole('heading', { level: 2, name: 'DNS record' })).toBeVisible();
+  // C20: a failed or out-of-hours change says so in words, not by colour.
+  await expect(feed.locator('[data-flag="failed"]').first()).toHaveText('Failed');
+  await expect(feed.locator('[data-flag="ooh"]').first()).toHaveText('Out of hours');
   // C13: "1+" is said in words beside it, and no "rows" jargon in the tiles, tips included.
   await expect(page.locator('[data-changes-cell="deletions"]')).toContainText('at least 1');
   expect(await page.locator('[data-changes-band]').textContent()).not.toMatch(/older rows|row limit/);
@@ -85,26 +83,13 @@ test('C8 C13 C14 C15 C20: Changes says its rows, limits and actions in plain wor
   expect(await titleCaseHeadings(page)).toEqual([]);
 });
 
-test('C15: on a phone every Changes tile puts "Needs action" in the same place', async ({ page }) => {
-  await page.setViewportSize({ width: 1024, height: 900 });
-  await page.goto('/#changes');
-  const places = [];
-  for (const key of ['deletions', 'failures']) {
-    const cell = page.locator(`[data-changes-cell="${key}"]`);
-    const label = await cell.locator('.ov-kpi-top > span').first().boundingBox();
-    const word = await cell.locator('.ov-verdict').boundingBox();
-    places.push(word!.y > label!.y + label!.height - 1 ? 'below' : 'beside');
-  }
-  expect(places).toEqual(['below', 'below']);
-});
-
 test('E8: Made, AI and Site lists say who and what in plain words', async ({ page }) => {
   await page.goto('/#made');
-  await expect(page.getByRole('heading', { level: 1, name: 'Made in Bloxsmith' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Automation' })).toBeVisible();
   expect(await visibleText(page)).not.toContain('made_by=bloxsmith');
-  await expect(page.getByText('See what Bloxsmith made and remove items you no longer need.', { exact: false })).toBeVisible();
-  await page.getByText('About this page', { exact: true }).click();
-  await expect(page.getByText('Delete and Remove permanently delete the items you confirm.', { exact: false })).toBeVisible();
+  await page.getByRole('button', { name: 'Help for this page' }).click();
+  await expect(page.getByRole('dialog')).toContainText('Delete and Remove permanently delete the items you confirm.');
+  await page.keyboard.press('Escape');
 
   await page.goto('/#ai');
   await expect(page.getByText(/Groq/).first()).toBeVisible();

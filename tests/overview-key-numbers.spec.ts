@@ -26,17 +26,16 @@ async function notChecked(cell: Locator) {
   await expect(cell).toContainText('Not checked', SLOW);
   await expect(cell).not.toHaveAccessibleName(/\b0(?:\.0)?\b|—|Healthy/);
   await expect(cell.getByText(/^0(?:\.0)?(?:\s|$)/)).toHaveCount(0);
-  await expect(cell.locator('.chart-drawing')).toHaveCount(0);
   // A missing number has no share, including a misleading 0%.
-  await expect(cell.getByText(/^(?:under )?\d+%$/)).toHaveCount(0);
+  await expect(cell).not.toHaveAccessibleDescription(/: .*%/);
 }
 
 test('the five cells are in order, name their numbers, and open their pages', async ({ page }) => {
   await world(page);
   const cells = [
     ['services', 'Services down', '14', '#infra', 'Servers'],
-    ['hosts', 'Hosts not online', '1', '#infra?status=offline', 'Servers'],
-    ['subnets', 'Networks 90% full', '1', '#network?minUtil=90&links=1', 'Networks'],
+    ['hosts', 'Hosts offline', '1', '#infra?status=offline', 'Servers'],
+    ['subnets', 'Networks over 90% full', '1', '#network?minUtil=90&links=1', 'Networks'],
     ['dns', 'DNS queries', '125', '#dns', 'DNS'],
     ['threats', 'Threats blocked', '120', '#security', 'Security'],
   ];
@@ -61,7 +60,7 @@ test('a dead inventory read leaves hosts, subnets and leases not checked', async
   await page.goto('/#overview');
   await notChecked(key(page, 'hosts'));
   await notChecked(key(page, 'subnets'));
-  const leases = page.getByRole('region', { name: 'Also today' }).locator('.br-fact', { hasText: 'DHCP leases' });
+  const leases = page.getByRole('region', { name: 'Also today' }).locator('.ov-fact', { hasText: 'DHCP leases' });
   await expect(leases).toContainText('Not checked');
   await expect(leases).not.toContainText('0 active');
 });
@@ -90,17 +89,17 @@ test('pending feeds say Loading instead of a zero or a failed check', async ({ p
   await page.goto('/#overview');
   // A read gives up after 12 s (api.js) and then says "Not checked", rightly. So
   // everything is read in one look, not one wait after another past that point.
-  const leases = page.getByRole('region', { name: 'Also today' }).locator('.br-fact', { hasText: 'DHCP leases' });
+  const leases = page.getByRole('region', { name: 'Also today' }).locator('.ov-fact', { hasText: 'DHCP leases' });
   await expect(leases).toBeVisible(SLOW);
   const seen = await page.evaluate(() => ({
-    keys: [...document.querySelectorAll('[data-key]')].map(el => [el.getAttribute('data-key'), el.textContent, el.querySelectorAll('.chart-drawing').length]),
-    leases: [...document.querySelectorAll('.br-fact')].find(el => el.textContent?.includes('DHCP leases'))?.textContent,
+    keys: [...document.querySelectorAll('[data-key]')].map(el => [el.getAttribute('data-key'), el.textContent, el.getAttribute('data-state')]),
+    leases: [...document.querySelectorAll('.ov-fact')].find(el => el.textContent?.includes('DHCP leases'))?.textContent,
   }));
   expect(seen.keys.map(([id]) => id)).toEqual(['services', 'hosts', 'subnets', 'dns', 'threats']);
-  for (const [id, text, drawings] of seen.keys) {
+  for (const [id, text, state] of seen.keys) {
     expect(text, `${id}`).toContain('Loading…');
     expect(text, `${id}`).not.toContain('Not checked');
-    expect(drawings, `${id}`).toBe(0);
+    expect(state, `${id}`).toBe('unread');
   }
   expect(seen.leases).toContain('Loading…');
 });
@@ -121,28 +120,30 @@ test('an unread service is named and excluded from the total', async ({ page }) 
   await expect(key(page, 'services')).toContainText(/DHCP not checked|not checked: DHCP/i);
 });
 
-test('the counts and warning marks agree with the Needs action list', async ({ page }) => {
+test('the counts and warning marks agree with the Needs a look rows', async ({ page }) => {
   await world(page);
   // No subnet incident: the list must derive its issue from the same whole-network count.
   await page.route('**/api/incidents*', r => json(r, { incidents: [], signals: [] }));
   await page.goto('/#overview');
   await expect(key(page, 'services')).toContainText(/14\s*of 79/, SLOW);
-  await expect(key(page, 'services')).toContainText('18%');
-  for (const [name, up, total] of [['DNS', 23, 26], ['DHCP', 10, 18], ['Security', 32, 35]]) {
-    await expect(page.locator(`[data-problem="svc-${name}"]`)).toContainText(`${name} services: ${up} of ${total} up`);
+  await expect(key(page, 'services')).toHaveAccessibleDescription(/18%/);
+  // The three rows add up to the 14 above them.
+  for (const [name, down] of [['DNS', 3], ['DHCP', 8], ['Security', 3]] as const) {
+    await expect(page.locator(`[data-problem="svc-${name}"]`).locator('th, td')).toContainText(['Services down', name, String(down)]);
   }
-  await expect(key(page, 'services').locator('.br-mark')).toHaveClass(/\bcrit\b/);
+  await expect(key(page, 'services')).toHaveAttribute('data-state', 'crit');
   await expect(key(page, 'services')).toContainText('Critical');
   for (const [id, problem, text, tone, word] of [
-    ['hosts', 'hosts-offline', '1 of 3 hosts is not online', 'crit', 'Critical'],
-    ['subnets', 'network:ipam/subnet/baseline-3', '98%', 'crit', 'Critical'],
+    ['hosts', 'hosts-offline', 'Host offline', 'crit', 'Critical'],
+    ['subnets', 'network:ipam/subnet/baseline-3', 'Network 98% full', 'crit', 'Critical'],
   ]) {
     await expect(key(page, id)).toContainText(/1\s*of 3/);
-    await expect(key(page, id)).toContainText('33%');
+    await expect(key(page, id)).toHaveAccessibleDescription(/33%/);
     await expect(key(page, id)).toContainText(word);
     await expect(page.locator(`[data-problem="${problem}"]`)).toContainText(text);
-    await expect(key(page, id).locator('.br-mark')).toHaveClass(new RegExp(`\\b${tone}\\b`));
-    await expect(page.locator(`[data-problem="${problem}"] .br-mark`)).toHaveClass(new RegExp(`\\b${tone}\\b`));
+    await expect(key(page, id)).toHaveAttribute('data-state', tone);
+    await expect(key(page, id).locator('.ov-mark')).toHaveCount(1);
+    await expect(page.locator(`[data-problem="${problem}"] .ov-mark`)).toHaveCount(1);
   }
 });
 
@@ -153,8 +154,9 @@ test('all services up shows a real zero with no warning mark', async ({ page }) 
   await page.route('**/api/incidents*', r => json(r, { incidents: [], signals: [] }));
   await page.goto('/#overview');
   await expect(key(page, 'services')).toContainText(/0\s*of 6/, SLOW);
-  await expect(key(page, 'services')).toContainText('0%');
-  await expect(key(page, 'services').locator('.br-mark')).toHaveCount(0);
+  await expect(key(page, 'services')).toHaveAccessibleDescription(/ 0%/);
+  await expect(key(page, 'services')).toHaveAttribute('data-state', 'zero');
+  await expect(key(page, 'services').locator('.ov-mark')).toHaveCount(0);
   await expect(page.locator('[data-problem^="svc-"]')).toHaveCount(0);
 });
 
@@ -169,11 +171,11 @@ test('partial hosts say read and subnet share uses the whole network total', asy
   await page.goto('/#overview');
   await expect(key(page, 'hosts')).toContainText(/1\s*of 3 read/, SLOW);
   await expect(key(page, 'subnets')).toContainText(/947\s*of 72,414/);
-  await expect(key(page, 'subnets').getByText('1%', { exact: true })).toBeVisible();
+  await expect(key(page, 'subnets')).toHaveAccessibleDescription(/, 1%\./);
   data._totals.subnetsCrit = 3;
   await page.reload();
   await expect(key(page, 'subnets')).toContainText(/3\s*of 72,414/);
-  await expect(key(page, 'subnets')).toContainText('under 1%');
+  await expect(key(page, 'subnets')).toHaveAccessibleDescription(/under 1%/);
 });
 
 test('a failed refresh keeps the earlier DNS number and names the failed check', async ({ page }) => {
@@ -182,11 +184,11 @@ test('a failed refresh keeps the earlier DNS number and names the failed check',
   let failed = false;
   await page.route('**/api/csp/dns-qps*', r => failed ? down(r) : r.fallback());
   await page.goto('/#overview');
-  await expect(key(page, 'dns')).toContainText(/125\s*a second/, SLOW);
+  await expect(key(page, 'dns')).toContainText('125/s', SLOW);
   failed = true;
   await page.clock.runFor(31_000);
   await expect(key(page, 'dns')).toContainText(/last check failed/i, SLOW);
-  await expect(key(page, 'dns')).toContainText(/125\s*a second/);
+  await expect(key(page, 'dns')).toContainText('125/s');
   await expect(key(page, 'dns')).toHaveAccessibleDescription(/last check failed/i);
 });
 
@@ -210,7 +212,7 @@ test('a missing threat day is excluded from the number and named in the coverage
   await expect(key(page, 'threats')).toContainText('6 of 7 days read');
 });
 
-for (const [width, rows] of [[1440, [5]], [900, [2, 2, 1]], [390, [1, 1, 1, 1, 1]]] as const) {
+for (const [width, rows] of [[1440, [5]], [1024, [5]]] as const) {
   test(`all five cells fit without sideways scroll or clipped words at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 1000 });
     await world(page);
@@ -221,11 +223,6 @@ for (const [width, rows] of [[1440, [5]], [900, [2, 2, 1]], [390, [1, 1, 1, 1, 1
       const tops = els.map(el => Math.round(el.getBoundingClientRect().top));
       return [...new Set(tops)].map(top => tops.filter(y => y === top).length);
     })).toEqual(rows);
-    if (width === 900) {
-      const first = (await key(page, 'services').boundingBox())!;
-      const last = (await key(page, 'threats').boundingBox())!;
-      expect(last.width).toBeGreaterThan(first.width * 1.9);
-    }
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
     const clipped = await strip(page).evaluate(root => {
       const failures: string[] = [];
@@ -260,18 +257,6 @@ for (const [width, rows] of [[1440, [5]], [900, [2, 2, 1]], [390, [1, 1, 1, 1, 1
     expect(clipped).toEqual([]);
   });
 }
-
-test('phone rows hide their drawings while a not-checked warning stays visible', async ({ page }) => {
-  await world(page);
-  await page.route('**/api/hub/health*', r => json(r, health.filter(s => s.name !== 'DHCP')));
-  await page.setViewportSize({ width: 1440, height: 1000 });
-  await page.goto('/#overview');
-  await expect(key(page, 'services')).toContainText(/6\s*of 61/, SLOW);
-  await expect(key(page, 'dns').locator('.chart-drawing')).toBeVisible();
-  await page.setViewportSize({ width: 1024, height: 900 });
-  await expect(strip(page).locator('.chart-drawing:visible')).toHaveCount(0);
-  await expect(key(page, 'services').getByText(/DHCP not checked|not checked: DHCP/i)).toBeVisible();
-});
 
 test('Tab focus opens the cell tip with the count and its scope', async ({ page }) => {
   await world(page);
@@ -312,12 +297,15 @@ for (const theme of ['light', 'dark'] as const) {
     await page.addInitScript(t => localStorage.setItem('theme', t), theme);
     await world(page);
     await page.route('**/api/csp/threats*', down);
+    await page.route('**/api/hub/health*', r => json(r, health.map(h => ({ ...h, availability: 'partial' }))));
     await page.goto('/#overview');
     await expect(key(page, 'threats')).toContainText('Not checked', SLOW);
-    for (const words of [key(page, 'services').locator('.ov-key-line'), key(page, 'services').locator('.ov-key-number small'), key(page, 'threats').locator('.ov-key-unread')]) {
+    for (const words of [key(page, 'services').locator('.ov-key-label'), key(page, 'services').locator('.ov-key-note'), key(page, 'threats').locator('.ov-key-number')]) {
       const ratio = await words.evaluate(el => {
         const lum = (s: string) => s.match(/[\d.]+/g)!.slice(0, 3).map(n => +n / 255).map(n => n <= .04045 ? n / 12.92 : ((n + .055) / 1.055) ** 2.4).reduce((sum, n, i) => sum + n * [.2126, .7152, .0722][i], 0);
-        const [a, b] = [getComputedStyle(el).color, getComputedStyle(el.closest('[data-panel-id]')!).backgroundColor].map(lum).sort((x, y) => y - x);
+        let under: Element = el;
+        while (under.parentElement && getComputedStyle(under).backgroundColor === 'rgba(0, 0, 0, 0)') under = under.parentElement;
+        const [a, b] = [getComputedStyle(el).color, getComputedStyle(under).backgroundColor].map(lum).sort((x, y) => y - x);
         return (a + .05) / (b + .05);
       });
       expect(ratio).toBeGreaterThanOrEqual(4.5);
@@ -336,11 +324,10 @@ test('the strip is the same height while it loads, so nothing below it jumps', a
     });
   }
   await page.goto('/#overview');
-  await expect(strip(page).locator('.ov-key-unread')).toHaveCount(5, SLOW);
+  await expect(strip(page).locator('[data-state="unread"]')).toHaveCount(5, SLOW);
   const before = (await strip(page).boundingBox())!.height;
   open = true;
   held.forEach(go => go());
-  await expect(strip(page).locator('.ov-key-unread')).toHaveCount(0, SLOW);
-  await expect(strip(page).locator('.chart-drawing').last()).toBeVisible();
+  await expect(strip(page).locator('[data-state="unread"]')).toHaveCount(0, SLOW);
   expect(Math.abs((await strip(page).boundingBox())!.height - before)).toBeLessThanOrEqual(1);
 });

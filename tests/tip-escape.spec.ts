@@ -4,9 +4,9 @@ import { installBaselineWorld } from './page-fixtures';
 import type { Locator, Page } from '@playwright/test';
 
 // Every page uses Tip.jsx. Exercise its two CSS variants plus the native
-// button consumer, instead of repeating the same UpdatedPill on every page.
+// button consumer, instead of repeating the same tip on every page.
 const TIPS = [
-  { name: 'UpdatedPill (ov)', page: 'daily', selector: '.ov-tipwrap[data-updated]' },
+  { name: 'Changes (ov)', page: 'changes', selector: '.ov-tipwrap[data-changes-cap]' },
   { name: 'Daily (dy)', page: 'daily', selector: '.dy-tipwrap' },
   { name: 'HostTriage button (ov)', page: 'infra', selector: 'button[aria-label="How hosts are ranked"]' },
 ];

@@ -1,13 +1,5 @@
-- main "Demo server page":
-  - navigation "On this page":
-    - paragraph: On this page
-    - list:
-      - listitem:
-        - button "The Infoblox code"
-      - listitem:
-        - button "Runs"
-  - heading "Demo server" [level=1]
-  - group: Set up and build a demo DNS server in five steps. Changes your Infoblox About this page
+- main "DNS server page":
+  - heading "DNS server" [level=1]
   - paragraph:
     - strong: Real changes.
     - text: Building a demo server creates real items in Infoblox and a server on your Proxmox computer. Use a separate demo account, never a customer’s.
@@ -15,11 +7,6 @@
   - definition: Baseline Tenant
   - term: Account
   - definition: The one its key belongs to
-  - paragraph:
-    - text: To show a demo without changing anything, use
-    - link "Present a demo":
-      - /url: present.html
-    - text: . It uses samples only.
   - region "Set up the demo server":
     - list "Steps":
       - listitem:
@@ -33,7 +20,7 @@
       - listitem:
         - button "5. Result" [disabled]
     - 'region "Step 1: Your Proxmox host"':
-      - text: Step
+      - text: ""
       - strong: 1 of 5
       - heading "Your Proxmox host" [level=2]
       - paragraph: Baseline Tenant

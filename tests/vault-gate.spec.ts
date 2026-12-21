@@ -39,7 +39,7 @@ test('vault not in use: tabs visible', async ({ page }) => {
   await page.setViewportSize({ width: 1920, height: 1080 });
   await page.goto('/');
 
-  await expect(page.locator('nav[aria-label="Pages"] a[href="#overview"]')).toBeVisible();
+  await expect(page.locator('.frame-parts a[href="#overview"]')).toBeVisible();
 });
 
 test('a returning user unlocks with Enter, and a wrong passphrase keeps the same screen', async ({ page }) => {

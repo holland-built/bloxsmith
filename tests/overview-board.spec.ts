@@ -23,9 +23,6 @@ test('the board has a row per service, each linking to its page', async ({ page 
   for (const [name, href] of [['DNS', '#dns'], ['DHCP', '#network?focus=leases'], ['IPAM', '#network?minUtil=90&links=1'], ['Hosts', '#infra?status=offline'], ['Security', '#security']]) {
     await expect(row(page, name).getByRole('link', { name, exact: true })).toHaveAttribute('href', href);
   }
-  // The six number tiles and the folded "Needs a look" are gone.
-  await expect(page.getByRole('list', { name: 'Headline numbers' })).toHaveCount(0);
-  await expect(page.locator('[data-needs-a-look]')).toHaveCount(0);
 });
 
 test('an offline host is an open issue on the Hosts row, not "none"', async ({ page }) => {
@@ -37,7 +34,7 @@ test('an offline host is an open issue on the Hosts row, not "none"', async ({ p
   await expect(hosts).not.toContainText('No open issues');
   await expect(key(page, 'hosts')).toContainText(/1\s*of 3/);
   await expect(key(page, 'hosts')).toHaveAccessibleDescription(/1 of 3 hosts read are not online/);
-  await expect(page.locator('[data-coverage]')).toHaveAccessibleDescription(/hosts: 3 of 3 loaded/);
+  await expect(page.locator('[data-coverage]')).toContainText('hosts: 3 of 3 loaded');
 });
 
 test('an issue first seen today says new; one the board cannot place goes under Other', async ({ page }) => {
@@ -65,15 +62,13 @@ test('a service failing its health check never says "None open" on its row', asy
   await expect(today(page, 'DHCP')).toHaveClass(/\bcrit\b/, { timeout: 20_000 });
   await expect(row(page, 'DHCP')).toContainText('DHCP services: 10 of 18 up');
   await expect(row(page, 'DHCP')).not.toContainText('No open issues');
-  await page.getByRole('button', { name: 'Service details', exact: true, expanded: true }).click();
-  await expect(page.locator('[data-board-summary]')).toContainText('DHCP 1 critical');
 });
 
 test('a real zero is shown as 0, with the scope it was counted over', async ({ page }) => {
   await installBaselineWorld(page);
   await page.route('**/api/csp/dns-qps*', (route) => json(route, { count: 2, rows: [{ hour: '2026-01-01T10:00:00.000', avg_value: 3 }, { hour: '2026-01-01T11:00:00.000', avg_value: 0 }] }));
   await page.goto('/#overview');
-  await expect(key(page, 'dns')).toContainText(/0\.0\s*a second/, { timeout: 20_000 });
+  await expect(key(page, 'dns')).toContainText('0.0/s', { timeout: 20_000 });
   await expect(key(page, 'dns')).toHaveAccessibleDescription(/latest hourly average/i);
 });
 
@@ -85,10 +80,10 @@ test('a dead inventory feed says unavailable and not checked, never a number or 
     await expect(key(page, name)).toContainText('Not checked', { timeout: 20_000 });
     await expect(key(page, name)).not.toContainText(/0\s*of/);
   }
-  await expect(page.getByRole('region', { name: 'Also today' }).locator('.br-fact', { hasText: 'DHCP leases' })).toContainText('Not checked');
+  await expect(page.getByRole('region', { name: 'Also today' }).locator('.ov-fact', { hasText: 'DHCP leases' })).toContainText('Not checked');
   await expect(row(page, 'Hosts')).toContainText('Not checked');
   await expect(row(page, 'Hosts')).not.toContainText('No open issues');
-  await expect(page.locator('[data-coverage]')).toContainText('Information is unavailable');
+  await expect(page.locator('[data-coverage]')).toContainText('The inventory could not be read');
 });
 
 test('a dead incidents feed leaves the service rows "not checked", not "None open"', async ({ page }) => {
@@ -98,17 +93,6 @@ test('a dead incidents feed leaves the service rows "not checked", not "None ope
   await page.goto('/#overview');
   await expect(row(page, 'DNS')).toContainText('Not checked', { timeout: 20_000 });
   await expect(row(page, 'IPAM')).not.toContainText('No open issues');
-});
-
-test('the board scrolls inside its own box at 390px, and the page does not', async ({ page }) => {
-  await page.setViewportSize({ width: 1024, height: 900 });
-  await installBaselineWorld(page);
-  await page.goto('/#overview');
-  const box = page.getByRole('region', { name: 'Service board' });
-  await expect(box).toBeVisible({ timeout: 20_000 });
-  await expect(box).toHaveAttribute('tabindex', '0');
-  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-  expect(overflow, 'the document scrolls sideways').toBeLessThanOrEqual(0);
 });
 
 test('a clear Security row over a truncated sample says it is only clear for that sample', async ({ page }) => {

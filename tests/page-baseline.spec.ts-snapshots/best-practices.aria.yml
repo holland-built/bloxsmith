@@ -1,7 +1,18 @@
-- main "Check setup page":
-  - heading "Check setup" [level=1]
-  - text: /Updated \d+:\d+ PM/
-  - group: Find problems in your Infoblox setup. Look only About this page
+- main "Setup check page":
+  - heading "Setup check" [level=1]
+  - navigation "Reports pages":
+    - link "Setup check":
+      - /url: "#best-practices"
+    - link "Results":
+      - /url: "#value"
+    - link "Compare a site":
+      - /url: "#drift"
+    - link "Coverage gaps":
+      - /url: "#visibility"
+    - link "Risky names":
+      - /url: "#protected-names"
+    - link "Charts":
+      - /url: "#chart"
   - term: What it reads
   - definition: Servers, DHCP pairs, DNS settings and risky DNS records
   - term: Account

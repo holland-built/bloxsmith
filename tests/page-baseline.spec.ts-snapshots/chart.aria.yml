@@ -1,9 +1,21 @@
-- main "Build a chart page":
-  - heading "Build a chart" [level=1]
+- main "Charts page":
+  - heading "Charts" [level=1]
+  - navigation "Reports pages":
+    - link "Setup check":
+      - /url: "#best-practices"
+    - link "Results":
+      - /url: "#value"
+    - link "Compare a site":
+      - /url: "#drift"
+    - link "Coverage gaps":
+      - /url: "#visibility"
+    - link "Risky names":
+      - /url: "#protected-names"
+    - link "Charts":
+      - /url: "#chart"
   - switch "Show technical names"
   - text: Show technical names
-  - group: Make a chart from your Infoblox data. Look only About this page
-  - region "Build a chart":
+  - region "Charts":
     - list "Steps":
       - listitem:
         - button "1. Choose, current step" [disabled]
@@ -80,8 +92,8 @@
           - button "Doughnut"
           - button "Table"
         - paragraph
-        - text: Colour
-        - group "Colour":
+        - text: Color
+        - group "Color":
           - button "Green" [pressed]
           - button "Orange"
           - button "Navy"
@@ -90,7 +102,7 @@
           - button "Pink"
           - button "Purple"
           - button "Slate"
-        - paragraph: A doughnut or split chart starts its colours from the one you pick.
+        - paragraph: A doughnut or split chart starts its colors from the one you pick.
         - paragraph: Only 2 have anything to count, so this shows all 2.
         - application "Your chart": /baseline-ws-1 baseline-ws-2 \d+,\d+ \d+,\d+/
       - region "How this chart was made":

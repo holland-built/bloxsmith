@@ -74,7 +74,7 @@ for (const width of [1440]) {
   });
 }
 
-test('each attention row on Overview shows one action, which goes to its own address', async ({ page }) => {
+test('each row on Overview opens to its action, which goes to its own address', async ({ page }) => {
   await installBaselineWorld(page);
   await health(page, HEALTH);
   const incident = (category: string, message: string, severity: string) => ({ key: category, category, count: 5, severity, message });
@@ -98,9 +98,8 @@ test('each attention row on Overview shows one action, which goes to its own add
   ];
   for (const [key, name, address] of rows) {
     await page.goto('/#overview');
-    await page.getByRole('region', { name: /items across/ }).locator(`[data-problem="${key}"] button`).click();
-    const action = page.locator('.ev-detail .br-btn');
-    await expect(action).toHaveCount(1);
+    await page.getByRole('table', { name: 'What was found' }).locator(`[data-problem="${key}"] button`).click();
+    const action = page.locator('.ov-more-links a').first();
     await expect(action).toHaveAccessibleName(name);
     await action.click();
     await expect.poll(() => page.evaluate(() => location.hash)).toBe(address);

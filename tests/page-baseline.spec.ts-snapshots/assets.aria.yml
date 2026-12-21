@@ -1,7 +1,18 @@
-- main "Devices and IP history page":
-  - heading "Devices and IP history" [level=1]
-  - text: /Updated \d+:\d+ PM/
-  - group: Find the devices Infoblox knows about. Changes your Infoblox About this page
+- main "Devices page":
+  - heading "Devices" [level=1]
+  - navigation "Dashboard pages":
+    - link "Overview":
+      - /url: "#overview"
+    - link "Networks":
+      - /url: "#network"
+    - link "DNS":
+      - /url: "#dns"
+    - link "Devices":
+      - /url: "#assets"
+    - link "Servers":
+      - /url: "#infra"
+    - link "Security":
+      - /url: "#security"
   - list "Headline numbers":
     - listitem:
       - button "Devices 2"
@@ -29,7 +40,7 @@
         - row "Select all shown Name Type Managed Provider Vendor Last seen":
           - columnheader "Select all shown":
             - checkbox "Select all shown" [disabled]
-            - text: Select all shown
+            - text: ""
           - columnheader "Name":
             - button "Name"
           - columnheader "Type":
@@ -46,7 +57,7 @@
           - cell "View details for baseline-asset-a Select baseline-asset-a Managed state could not be read":
             - button "View details for baseline-asset-a"
             - checkbox "Select baseline-asset-a" [disabled]
-            - text: Select baseline-asset-a Managed state could not be read
+            - text: ""
           - cell "baseline-asset-a"
           - cell "Server"
           - cell "Not checked"

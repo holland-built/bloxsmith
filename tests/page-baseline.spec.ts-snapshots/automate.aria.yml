@@ -1,12 +1,15 @@
 - main "Make a change page":
   - heading "Make a change" [level=1]
-  - group: Make, change or remove something in Infoblox. Changes your Infoblox About this page
+  - navigation "Automation pages":
+    - link "Made in Bloxsmith":
+      - /url: "#made"
+    - link "All changes":
+      - /url: "#changes"
+    - link "Deleted":
+      - /url: "#made?show=deleted"
   - region "Reserve an IP":
+    - group: Show 3 examples, in your demo data
     - region "Do a job":
-      - paragraph: Reserve an IP
-      - paragraph:
-        - text: Account
-        - strong: Baseline Tenant
       - list "Steps":
         - listitem:
           - button "1. Job, current step" [disabled]
@@ -19,7 +22,7 @@
         - listitem:
           - button "5. Result" [disabled]
       - 'region "Step 1: What do you want to do"':
-        - text: Step
+        - text: ""
         - strong: 1 of 5
         - heading "What do you want to do" [level=2]
         - paragraph: Baseline Tenant
@@ -45,6 +48,3 @@
             - /url: "#automate?job=records"
       - button "Back" [disabled]
       - button "Next"
-  - paragraph:
-    - link "Delete another item":
-      - /url: "#made?other=1"

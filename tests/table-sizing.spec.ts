@@ -362,15 +362,12 @@ test.describe('table column sizing', () => {
 // third assertion below is "and it is the same one second later" rather than a
 // longer wait.
 //
-// WHY IT RUNS DOWN THROUGH 1024 RATHER THAN STRAIGHT TO 390. 1024 is the md
-// grid (4 tracks) — the one breakpoint where the arithmetic readGeometry now
-// does, (clientWidth - (N-1)*gap) / N, could disagree with the browser's own
-// rounding without either end being obviously wrong. Passing through it makes
-// the chain of breakpoints the test, not just its endpoints.
+// 1024 is the narrowest window the app draws for, and the md grid (4 tracks):
+// where the arithmetic readGeometry does, (clientWidth - (N-1)*gap) / N, could
+// disagree with the browser's own rounding.
 const TRANSITION_STEPS = [
   { width: 1920, tracks: 6 },
   { width: 1024, tracks: 4 },
-  { width: 390, tracks: 2 },
 ];
 
 test.describe('breakpoint transitions', () => {
@@ -430,12 +427,6 @@ test.describe('breakpoint transitions', () => {
         }
       }
 
-      // At 390 the grid has two tracks and every panel's content needs both, so
-      // the first card spans the full width. Checked only here: at 1920 a card
-      // taking fewer than six tracks is the content-driven span working, not a
-      // fault, so the same assertion would be wrong up there.
-      expect(shape.cards[0].width, `#${tab} at 390px: the first card does not fill the grid`).toBe(shape.gridWidth);
-
       // NO OSCILLATION. The 2026-08-10 failure was self-sustaining — the stale
       // span kept the implicit columns alive, which kept the clamp from firing,
       // which kept the stale span — so it read identically a second later and a
@@ -446,7 +437,7 @@ test.describe('breakpoint transitions', () => {
       // table's measured need; if that is ever seen, widen this to compare only
       // `rendered`/`declared`/`trackPx` — do not delete it.)
       const again = await gridShape(page);
-      expect(again, `#${tab}: the grid changed shape one second after settling at 390px`).toEqual(shape);
+      expect(again, `#${tab}: the grid changed shape one second after settling at 1024px`).toEqual(shape);
     });
   }
 });

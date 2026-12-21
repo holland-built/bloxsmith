@@ -23,7 +23,7 @@ function Fullest({ inventory = {} }) {
   if (!n) return inventory.loading ? 'Loading…' : 'Not known'
   const use = usageOf(n)
   const loaded = inventory.subnets.length
-  return <span><a href={networkHref(n)}>{cidrOf(n)}</a>, {use.pct}% full{inventory.totals?.subnets > loaded ? `, of the ${loaded.toLocaleString()} networks read` : ''}</span>
+  return <span><a data-inline-control="" href={networkHref(n)}>{cidrOf(n)}</a>, {use.pct}% full{inventory.totals?.subnets > loaded ? `, of the ${loaded.toLocaleString()} networks read` : ''}</span>
 }
 
 /** The day's facts that are not problems. */

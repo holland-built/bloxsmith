@@ -3,7 +3,7 @@ import { test, expect } from './fixtures';
 import { installBaselineWorld, openTask } from './page-fixtures';
 
 // GUI audit round 2, shared frame parts: R2-A3 (Arrange panels looked like a
-// caption), R2-E3 (a long page name squeezed the phone bar's icons), E9 (the
+// caption), E9 (the
 // header's "Some data didn't load" named nothing and showed on pages with no
 // failed panel), and the A7/D8 note ("Changes allowed" in the warning colour).
 
@@ -29,30 +29,12 @@ const tokenColour = (page: Page, cls: string) => page.evaluate((c) => {
 test('Arrange panels has a button\'s border and fill', async ({ page }) => {
   await installBaselineWorld(page);
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto('/#daily');
+  await page.goto('/#security');
   const btn = page.locator('[data-layout-arrange]').first();
   await expect(btn).toBeVisible({ timeout: 20_000 });
   const s = await btn.evaluate((el) => ({ border: getComputedStyle(el).borderTopColor, bg: getComputedStyle(el).backgroundColor }));
   expect(s.border, 'no visible border').not.toBe('rgba(0, 0, 0, 0)');
   expect(s.bg, 'no fill').not.toBe('rgba(0, 0, 0, 0)');
-});
-
-test.describe('phone header', () => {
-  test.use({ hasTouch: true, isMobile: true, viewport: { width: 1024, height: 900 } });
-  for (const id of ['made', 'lists', 'demo']) {
-    test(`on ${id}, a long page name leaves every All pages target at least 44px wide`, async ({ page }) => {
-      await installBaselineWorld(page);
-      await page.goto(`/#${id}`);
-      await page.getByRole('button', { name: 'All pages', exact: true }).click();
-      const items = page.getByRole('menu', { name: 'All pages' }).getByRole('menuitem');
-      await expect(items.first()).toBeVisible({ timeout: 20_000 });
-      // The menu's plain stand-in is swapped for the real one as that loads (ax/Menu.jsx).
-      // A row measured in that moment is already off the page and says 0.
-      await expect.poll(() => items.evaluateAll((els) => Math.min(...els.map((e) => Math.round(e.getBoundingClientRect().width)))),
-        { message: 'narrowest All pages target' }).toBeGreaterThanOrEqual(44);
-      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
-    });
-  }
 });
 
 test('the header names what did not load', async ({ page }) => {
@@ -75,7 +57,7 @@ test('the header does not warn on a page that shows none of what failed', async 
 test('"Changes allowed" is not in the warning colour', async ({ page }) => {
   await installBaselineWorld(page);
   await page.goto('/#overview');
-  const write = page.locator('header [data-write]');
+  const write = page.locator('.frame-foot [data-write]');
   await expect(write).toHaveText('Changes allowed', { timeout: 20_000 });
   const colour = await write.evaluate((el) => getComputedStyle(el).color);
   expect(colour).not.toBe(await tokenColour(page, 'text-warn'));
@@ -98,7 +80,7 @@ test('in light theme a box that cannot be used has a different fill', async ({ p
 
 // Codex review of r2a. With subnets loaded and hosts failed, the header turned
 // green and named nothing, because any loaded list counted as "has data".
-test('at 390 a partial failure still names what failed', async ({ page }) => {
+test('at 1024 a partial failure still names what failed', async ({ page }) => {
   await installBaselineWorld(page);
   await page.setViewportSize({ width: 1024, height: 900 });
   await page.route('**/api/data*', (r) => json(r, {

@@ -18,7 +18,6 @@ import { test, expect, openSettings as openSheet } from './fixtures';
 // interesting one. Stubbing is also the only way to assert on an answer that
 // says "a newer version exists" without publishing a release to make it true.
 
-const OPEN_SETTINGS = { name: 'Settings', exact: true };
 const CHECK = { name: 'Check for updates', exact: true };
 
 const fulfillJson = (route: Route, body: unknown) =>
@@ -72,31 +71,17 @@ test('the sheet says which version is running and when it last looked', async ({
   await expect(sheet).toContainText('Last checked 3 minutes ago');
 });
 
-test('Overview only says latest when installed and published versions match', async ({ page }) => {
-  await stubCheck(page, () => upToDate({ current: 'v3.56.0', latest: 'v3.55.0' }));
-  await page.goto('/#overview');
-  await expect(page.locator('[data-app-version]')).toHaveText('Version 3.56.0 (latest release 3.55.0)');
-});
-
-test('Overview shows the installed version when the first update check cannot connect', async ({ page }) => {
-  await page.route('**/api/update/check*', (route) => route.abort());
-  await page.route('**/api/vault/status', (route) =>
-    fulfillJson(route, { ready: true, vaultMode: false, version: 'v3.210.0', tenants: [] }),
-  );
-  await page.goto('/#overview');
-  await expect(page.locator('[data-app-version]')).toHaveText('Version 3.210.0 (latest unchecked)');
-});
-
-test('Overview withdraws latest after the next update check fails', async ({ page }) => {
+test('Settings withdraws "latest" after the next update check fails, and keeps the version', async ({ page }) => {
   await page.route('**/api/update/check*', (route) => {
     if (new URL(route.request().url()).searchParams.has('force')) return route.abort();
     return fulfillJson(route, upToDate());
   });
   const sheet = await openSettings(page);
-  await expect(page.locator('[data-app-version]')).toHaveText('Version 3.55.0 (latest)');
+  await expect(sheet).toContainText("You're on the latest version.");
   await sheet.getByRole('button', CHECK).click();
   await expect(sheet.getByRole('status').filter({ hasText: /\S/ })).toContainText('could not be reached');
-  await expect(page.locator('[data-app-version]')).toHaveText('Version 3.55.0 (latest unchecked)');
+  await expect(sheet).not.toContainText("You're on the latest version.");
+  await expect(sheet).toContainText('Bloxsmith v3.55.0');
 });
 
 test('the button is a real button, reachable by keyboard, and answers', async ({ page }) => {

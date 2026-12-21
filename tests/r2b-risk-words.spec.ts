@@ -105,7 +105,7 @@ test('R2-C5: Changes advice under Needs action is plain grey text, not link-like
 
 test('R2-C4 C13: Changes says its window, results and groups in plain words', async ({ page }) => {
   await page.goto('/#changes');
-  const feed = page.getByRole('table', { name: /Changed objects/ });
+  const feed = page.getByRole('table', { name: 'All changes, by kind of item' });
   await expect(feed).toBeVisible();
   const text = await feed.innerText();
   for (const word of ['success', 'failed: denied', 'rows', 'not successful']) expect(text, word).not.toContain(word);
@@ -133,36 +133,4 @@ test('R2-C9: a failed Security panel shows no dash where its count would be', as
   await expect(axur.getByText("Couldn't load Axur information")).toBeVisible();
   await expect(lookalikes.getByText(/detected/)).toHaveCount(0);
   await expect(axur.getByText('—', { exact: true })).toHaveCount(0);
-});
-
-test('Changes list on a phone: each row is a stacked block with every column on screen', async ({ page }) => {
-  await page.setViewportSize({ width: 1024, height: 900 });
-  await page.goto('/#changes');
-  const feed = page.getByRole('table', { name: /Changed objects/ });
-  const row = feed.getByRole('row').filter({ hasText: 'actor-gamma' }).first();
-  await expect(row).toBeVisible();
-  // Result and Flags are on screen, inside the list's own box, not off to the right.
-  const box = (await feed.boundingBox())!;
-  for (const cell of [row.getByRole('cell', { name: /^Failed/ }).first(), row.locator('[data-flag="failed"]')]) {
-    const b = (await cell.boundingBox())!;
-    expect(b.x).toBeGreaterThanOrEqual(box.x);
-    expect(b.x + b.width).toBeLessThanOrEqual(Math.min(box.x + box.width, 390) + 1);
-  }
-  // Each value says what it is, in a label drawn before it.
-  const labels = await row.locator('[role="cell"]').evaluateAll((cells) => cells.map((c) => getComputedStyle(c, '::before').content));
-  expect(labels.join(' ')).toContain('Result');
-  expect(labels.join(' ')).toContain('Flags');
-  // Nothing scrolls sideways.
-  expect(await feed.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
-});
-
-test('Changes list on a desktop keeps its one-line rows with no visible labels', async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto('/#changes');
-  const feed = page.getByRole('table', { name: /Changed objects/ });
-  const row = feed.getByRole('row').filter({ hasText: 'actor-gamma' }).first();
-  await expect(row).toBeVisible();
-  expect((await row.boundingBox())!.height).toBeLessThanOrEqual(31);
-  const labels = await row.locator('[role="cell"]').evaluateAll((cells) => cells.map((c) => getComputedStyle(c, '::before').content));
-  expect(labels.filter((c) => c !== 'none' && c !== 'normal')).toEqual([]);
 });

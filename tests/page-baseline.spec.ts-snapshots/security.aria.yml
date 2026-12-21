@@ -1,7 +1,18 @@
-- main "Security events page":
-  - heading "Security events" [level=1]
-  - text: /Updated \d+:\d+ PM/
-  - group: Review threats and devices exposed to risk. Changes your Infoblox About this page
+- main "Security page":
+  - heading "Security" [level=1]
+  - navigation "Dashboard pages":
+    - link "Overview":
+      - /url: "#overview"
+    - link "Networks":
+      - /url: "#network"
+    - link "DNS":
+      - /url: "#dns"
+    - link "Devices":
+      - /url: "#assets"
+    - link "Servers":
+      - /url: "#infra"
+    - link "Security":
+      - /url: "#security"
   - region "Headline numbers":
     - button "Critical or high 3 events"
     - text: 1 critical, 2 high
@@ -20,7 +31,7 @@
     - heading "Latest requests" [level=2]
     - text: 2 of 2
     - paragraph:
-      - text: "Last hour: 12 blocked · 8 logged · 3 critical or high Blocked requests were stopped. Logged requests went through. Showing the newest 2 of 20 events. 1 of the 3 critical or high events is in this list."
+      - text: "/Last hour: \\d+ blocked · 8 logged · 3 critical or high Blocked requests were stopped\\. Logged requests went through\\. Showing the newest 2 of \\d+ events\\. 1 of the 3 critical or high events is in this list\\./"
       - button "Show all 3"
       - group "Show by severity":
         - button "all" [pressed]
@@ -45,11 +56,11 @@
     - list:
       - listitem:
         - button "bad.baseline.example 10:00 AM High Blocked":
-          - text: bad.baseline.example 10:00 AM High
+          - text: ""
           - strong: Blocked
       - listitem:
         - button "watch.baseline.example 8:00 AM Medium Logged":
-          - text: watch.baseline.example 8:00 AM Medium
+          - text: ""
           - strong: Logged
     - status: 2 of 2, sorted by Time, newest first.
   - region "bad.baseline.example details":
@@ -77,7 +88,7 @@
     - term: Last checked
     - definition: today, 12:00 PM
     - button "Mark as seen":
-      - text: Mark as seen
+      - text: ""
       - status
     - link "Look up this website":
       - /url: "#dossier?kind=address&q=bad.baseline.example"

@@ -11,7 +11,7 @@ test.beforeEach(async ({ page }) => {
 
 test('page buttons are the shared Astryx button', async ({ page }) => {
   await page.goto('/#audit');
-  await expect(page.getByRole('button', { name: 'Search', exact: true })).toHaveClass(/\bax-button\b/);
+  await expect(page.getByRole('main').getByRole('button', { name: 'Search', exact: true })).toHaveClass(/\bax-button\b/);
   await page.goto('/#incidents');
   await expect(page.getByRole('button', { name: 'Clear seen marks', exact: true })).toHaveClass(/\bax-button\b/);
   await page.goto('/#automate?job=describe');
@@ -37,11 +37,9 @@ test('Plan it still submits when the Astryx button file fails', async ({ page })
 // tops and bottoms line up (Fable review, 2026-12-11: Astryx's small button is
 // 28px, a field is 34px, and an items-end form showed the step).
 test('a button beside a text box is as tall as the text box', async ({ page }) => {
-  // The field in the same row, by name: the first text box on the page is the
-  // header's Search or ask box (36px, h-9), which no page button sits beside.
   await page.goto('/#audit');
   const box = page.getByRole('textbox', { name: 'Search user or resource', exact: true });
-  const search = page.getByRole('button', { name: 'Search', exact: true });
+  const search = page.getByRole('main').getByRole('button', { name: 'Search', exact: true });
   // The real button, not the stand-in shown until its file arrives: the swap
   // replaces the element, so a box read during it is empty.
   await expect(search).toHaveClass(/\bax-button\b/);

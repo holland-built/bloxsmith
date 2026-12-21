@@ -1,97 +1,81 @@
-- main "Changes by item page":
-  - heading "Changes by item" [level=1]
-  - text: /Last 6 hours only Updated \d+:\d+ PM/
-  - group: See who changed what, in the last 24 hours or yesterday. Changes your Infoblox About this page
+- main "All changes page":
+  - heading "Automation" [level=1]
+  - navigation "Automation pages":
+    - link "Made in Bloxsmith":
+      - /url: "#made"
+    - link "All changes":
+      - /url: "#changes"
+    - link "Deleted":
+      - /url: "#made?show=deleted"
+  - search:
+    - searchbox "Find a change"
+  - button "New"
   - group "Which changes":
-    - button "Last 24 hours" [pressed]
+    - button /Last \d+ hours/ [pressed]
     - button "Yesterday"
-  - region "Latest job":
-    - paragraph:
-      - text: Cannot tell which account this is, so no job is offered to undo. Every job is on
-      - link "Undo a job"
-      - text: .
-  - button "Arrange panels"
-  - heading "Worth a look" [level=2]
-  - 'button "About: Worth a look"': "About: ⓘ"
-  - 'button "Options: Worth a look"'
-  - text: /Deletions by people Needs action 1\+ at least 1; older changes not checked Check it was meant Failed by people Needs action 1\+ at least 1; older changes not checked See why it failed Out of hours by people 2\+ \d+:\d+–\d+:\d+ local New people Unknown Not answered older changes not checked/
-  - status: /Based on the newest 5 changes by people; older ones weren't checked \. Older changes by people from these \d+ hours may exist, but they aren't counted here\./
-  - heading "Changed objects" [level=2]
-  - text: from the Infoblox Portal
-  - 'button "About: Changed objects"': "About: ⓘ"
-  - 'button "Options: Changed objects"'
-  - status: /Based on the newest \d+ changes; older ones weren't checked \. Showing only the \d+ most recent changes in the last \d+ hours, newest first\. Older changes from these \d+ hours exist but aren't on this screen\./
-  - text: /5 changes · 4 objects · \d+:\d+:\d+–\d+:\d+:\d+ 5 of these 5 are automated Deleted or failed Out of hours Everything else/
-  - table "Changed objects, grouped by resource":
-    - row "Severity Local time Action Result Who Type Flags":
-      - columnheader "Severity"
-      - columnheader "Local time"
-      - columnheader "Action"
-      - columnheader "Result"
-      - columnheader "Who"
-      - columnheader "Type"
-      - columnheader "Flags"
-    - rowgroup "IP address — 2 changes · 1 worked · 1 failed":
-      - row "IP address 2 changes · 1 worked · 1 failed":
-        - cell
-        - rowheader "IP address":
-          - heading "IP address" [level=3]
-        - cell "2 changes · 1 worked · 1 failed"
-      - row /Deleted or failed \d+-\d+-\d+:\d+:\d+ Changed Failed actor-gamma automated account Failed/:
-        - cell "Deleted or failed"
-        - cell /\d+-\d+-\d+:\d+:\d+/
+  - text: Last 6 hours only
+  - status: /Newest \d+ only \. Showing only the \d+ most recent changes in the last \d+ hours, newest first\. Older changes from these \d+ hours exist but aren't on this screen\./
+  - text: 5 of these 5 are automated
+  - link "Activity in Bloxsmith":
+    - /url: "#audit"
+  - region "Changes by people":
+    - text: /Deletions by people Needs action 1\+ at least 1; older changes not checked Check it was meant Failed by people Needs action 1\+ at least 1; older changes not checked See why it failed Out of hours by people 2\+ \d+:\d+–\d+:\d+ local New people Unknown Not answered older changes not checked/
+    - status: /Based on the newest 5 changes by people; older ones weren't checked \. Older changes by people from these \d+ hours may exist, but they aren't counted here\./
+  - table "All changes, by kind of item":
+    - rowgroup:
+      - row "Who Account Change Result When":
+        - columnheader "Who"
+        - columnheader "Account"
+        - columnheader "Change"
+        - columnheader "Result"
+        - columnheader "When"
+    - rowgroup "IP address":
+      - row "IP address2 · 1 failed":
+        - rowheader "IP address2 · 1 failed":
+          - heading "IP address" [level=2]
+          - text: ""
+      - row /actor-gamma Automated account Changed Failed \d+:\d+ AM/:
+        - rowheader "actor-gamma"
+        - cell "Automated account"
         - cell "Changed"
         - cell "Failed"
-        - cell "actor-gamma"
-        - cell "automated account"
-        - cell "Failed"
-      - row /Out of hours \d+-\d+-\d+:\d+:\d+ Changed Worked actor-beta automated account Out of hours/:
-        - cell "Out of hours"
-        - cell /\d+-\d+-\d+:\d+:\d+/
+        - cell /\d+:\d+ AM/
+      - row /actor-beta Automated account Changed Worked 7:\d+ AM Out of hours/:
+        - rowheader "actor-beta"
+        - cell "Automated account"
         - cell "Changed"
         - cell "Worked"
-        - cell "actor-beta"
-        - cell "automated account"
-        - cell "Out of hours"
-    - rowgroup "Network — 1 change · 1 worked":
-      - row "Network 1 change · 1 worked":
-        - cell
-        - rowheader "Network":
-          - heading "Network" [level=3]
-        - cell "1 change · 1 worked"
-      - row /Routine \d+-\d+-\d+:\d+:\d+ Changed Worked actor-beta automated account/:
-        - cell "Routine"
-        - cell /\d+-\d+-\d+:\d+:\d+/
+        - cell /7:\d+ AM Out of hours/
+    - rowgroup "Network":
+      - row "Network1":
+        - rowheader "Network1":
+          - heading "Network" [level=2]
+          - text: ""
+      - row /actor-beta Automated account Changed Worked \d+:\d+ AM/:
+        - rowheader "actor-beta"
+        - cell "Automated account"
         - cell "Changed"
         - cell "Worked"
-        - cell "actor-beta"
-        - cell "automated account"
-        - cell
-    - rowgroup "DNS record — 1 change · 1 worked · 1 deleted":
-      - row "DNS record 1 change · 1 worked · 1 deleted":
-        - cell
-        - rowheader "DNS record":
-          - heading "DNS record" [level=3]
-        - cell "1 change · 1 worked · 1 deleted"
-      - row /Deleted or failed \d+-\d+-\d+:\d+:\d+ Deleted Worked actor-alpha automated account Deleted/:
-        - cell "Deleted or failed"
-        - cell /\d+-\d+-\d+:\d+:\d+/
+        - cell /\d+:\d+ AM/
+    - rowgroup "DNS record":
+      - row "DNS record1 · 1 deleted":
+        - rowheader "DNS record1 · 1 deleted":
+          - heading "DNS record" [level=2]
+          - text: ""
+      - row /actor-alpha Automated account Deleted Worked 8:\d+ AM/:
+        - rowheader "actor-alpha"
+        - cell "Automated account"
         - cell "Deleted"
         - cell "Worked"
-        - cell "actor-alpha"
-        - cell "automated account"
-        - cell "Deleted"
-    - rowgroup "DNS zone — 1 change · 1 worked":
-      - row "DNS zone 1 change · 1 worked":
-        - cell
-        - rowheader "DNS zone":
-          - heading "DNS zone" [level=3]
-        - cell "1 change · 1 worked"
-      - row /Out of hours \d+-\d+-\d+:\d+:\d+ Changed Worked actor-alpha automated account Out of hours/:
-        - cell "Out of hours"
-        - cell /\d+-\d+-\d+:\d+:\d+/
+        - cell /8:\d+ AM/
+    - rowgroup "DNS zone":
+      - row "DNS zone1":
+        - rowheader "DNS zone1":
+          - heading "DNS zone" [level=2]
+          - text: ""
+      - row /actor-alpha Automated account Changed Worked 6:\d+ AM Out of hours/:
+        - rowheader "actor-alpha"
+        - cell "Automated account"
         - cell "Changed"
         - cell "Worked"
-        - cell "actor-alpha"
-        - cell "automated account"
-        - cell "Out of hours"
+        - cell /6:\d+ AM Out of hours/

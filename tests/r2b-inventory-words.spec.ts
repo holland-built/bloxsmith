@@ -45,10 +45,9 @@ test('B2: a wholly failed DNS or DHCP read shows the error, not a column of "not
   await expect(dhcp).not.toContainText('not checked');
 });
 
-test('B10 B15: DNS names its answers and panels in plain words and has an intro', async ({ page }) => {
+test('B10 B15: DNS names its answers and panels in plain words', async ({ page }) => {
   await page.goto('/#dns');
-  // The intro line every other Inventory page has, under the title.
-  await expect(page.locator('[data-about-page="DNS"]')).toBeVisible();
+  await expect(page.getByText('Name not found', { exact: false }).first()).toBeVisible();
   const text = await page.locator('main').innerText();
   for (const word of ['(NXDOMAIN)', '(SERVFAIL)', '(REFUSED)', '\nDNSSEC\n', '\nRPZ\n', '\nDTC\n']) expect(text, word).not.toContain(word);
 });

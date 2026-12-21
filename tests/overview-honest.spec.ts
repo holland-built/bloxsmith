@@ -21,8 +21,8 @@ test('with every feed down, the attention list says nothing could be checked', a
 test('the DNS cell names the same comparison window as the chart', async ({ page }) => {
   await installBaselineWorld(page);
   await page.goto('/#overview');
-  await expect(key(page, 'dns')).toContainText('vs 2h ago', { timeout: 20_000 });
-  await expect(key(page, 'dns')).not.toContainText('24h');
+  await expect(key(page, 'dns')).toHaveAccessibleDescription(/vs 2h ago/, { timeout: 20_000 });
+  await expect(key(page, 'dns')).not.toHaveAccessibleDescription(/24h/);
   await expect(page.locator('[data-panel-id="dns-hero"]')).toContainText('vs 2h ago');
 });
 
@@ -40,20 +40,13 @@ test('subnets 90% full with no incident yet are on the list and the IPAM row, ma
   await page.goto('/#overview');
   await expect(today(page, 'IPAM')).toHaveClass(/\bcrit\b/, { timeout: 20_000 });
   await expect(key(page, 'subnets')).toContainText(/1\s*of 3/);
-  await expect(key(page, 'subnets').locator('.br-mark')).toHaveClass(/\bcrit\b/);
+  await expect(key(page, 'subnets').locator('.ov-mark')).toHaveCount(1);
   // The one full subnet has a line of its own, so the line that would count it is not repeated.
-  await expect(page.locator('[data-problem="network:ipam/subnet/baseline-3"]')).toContainText('10.30.0.0/24');
+  await expect(page.locator('[data-problem="network:ipam/subnet/baseline-3"]')).toContainText('baseline-net-c');
   await expect(page.locator('[data-problem="network:ipam/subnet/baseline-3"]')).toContainText('98%');
   await expect(page.locator('[data-problem^="network:"], [data-problem="subnet-full"]')).toHaveCount(1);
   await expect(row(page, 'IPAM')).toContainText('1 network is 90% full or more');
   await expect(row(page, 'IPAM')).not.toContainText('No open issues');
-});
-
-test('the panel of recent changes is named for what it covers', async ({ page }) => {
-  await installBaselineWorld(page);
-  await page.goto('/#overview');
-  await expect(page.getByRole('heading', { name: 'Also today', level: 2 })).toBeVisible({ timeout: 20_000 });
-  await expect(page.getByRole('heading', { name: 'Since yesterday' })).toHaveCount(0);
 });
 
 test('light theme: the DNS chart change is readable, 4.5:1 or better', async ({ page }) => {

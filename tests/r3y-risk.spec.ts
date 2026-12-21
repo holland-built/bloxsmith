@@ -1,10 +1,9 @@
-import { pickOption } from './pick-option';
 import { test, expect, type Page } from './fixtures';
 import { installBaselineWorld } from './page-fixtures';
 import { openEvent } from './block-helpers';
 
 // GUI audit round 3, job r3y: the Risk pages (Security, Incidents, Audit,
-// Changes) and the phone Sort by picker. Each test names the finding it pins.
+// Changes). Each test names the finding it pins.
 // Every page is served from the fixed baseline world, so nothing here reaches
 // a tenant.
 
@@ -16,10 +15,10 @@ test.beforeEach(async ({ page }) => {
 
 const panel = (page: Page, id: string) => page.locator(`[data-panel-id="${id}"]`);
 
-test('R3-C1: on a phone the Changes list flows with the page, so the deleted record is reachable', async ({ page }) => {
+test('R3-C1: the Changes list flows with the page, so the deleted record is reachable', async ({ page }) => {
   await page.setViewportSize({ width: 1024, height: 900 });
   await page.goto('/#changes');
-  const feed = page.getByRole('table', { name: /Changed objects/ });
+  const feed = page.getByRole('table', { name: 'All changes, by kind of item' });
   const deleted = feed.locator('[data-flag="deleted"]');
   await expect(deleted).toHaveCount(1);
   // No box of its own that scrolls up and down and hides rows below its edge.
@@ -53,22 +52,9 @@ test('R3-C2: Security numbers agree, and the unreviewed figure says it counts th
   await expect(summary).toContainText(/Critical, not yet reviewed, of the 2 listed/);
 });
 
-test('R3-C3: on a phone each suggested action starts with its name, then its state and Resolve', async ({ page }) => {
-  await page.setViewportSize({ width: 1024, height: 900 });
-  await page.goto('/#incidents');
-  const queue = panel(page, 'incidents-soc-queue');
-  const row = queue.getByRole('row').filter({ hasText: 'Baseline suspicious domain' });
-  const name = row.getByRole('button', { name: 'Baseline suspicious domain' });
-  const resolve = row.getByRole('button', { name: 'Resolve' });
-  await expect(resolve).toBeVisible();
-  const n = (await name.boundingBox())!;
-  const r = (await resolve.boundingBox())!;
-  expect(n.y + n.height).toBeLessThanOrEqual(r.y + 1);
-});
-
 test('R3-C5: Changes and Audit call a failed change by one word', async ({ page }) => {
   await page.goto('/#changes');
-  const feed = page.getByRole('table', { name: /Changed objects/ });
+  const feed = page.getByRole('table', { name: 'All changes, by kind of item' });
   await expect(feed.locator('[data-flag="failed"]')).toHaveCount(1);
   expect(await page.locator('main').innerText()).not.toMatch(/refused/i);
   await page.goto('/#audit');
@@ -94,34 +80,6 @@ test('C8: Audit Detail says what happened without internal ids or version tags',
   for (const raw of ['dns/record/', 'ipam/address_block', 'Prefix length', 'v0.0.0', 'From version']) expect(text, raw).not.toContain(raw);
   await expect(log).toContainText('Network: 10.10.0.0/24');
   await expect(log).toContainText('Item: DNS record baseline-1');
-});
-
-test('R3-B1 R3-C4: the phone Sort by picker names the direction in words', async ({ page }) => {
-  await page.setViewportSize({ width: 1024, height: 900 });
-  await page.goto('/#audit');
-  const picker = panel(page, 'audit-log').getByRole('combobox', { name: 'Sort by' });
-  await expect(picker).toBeVisible();
-  const labels = await picker.locator('option').allInnerTexts();
-  expect(labels.join(' | ')).not.toContain('reversed');
-  expect(labels).toContain('Time, newest first');
-  expect(labels).toContain('Time, oldest first');
-  expect(labels).toContain('Actor, A to Z');
-  await expect(picker.locator('option:checked')).toHaveText('Time, newest first');
-});
-
-test('Codex review of r3y: picking "A to Z" on the phone Audit log sorts A to Z', async ({ page }) => {
-  await page.setViewportSize({ width: 1024, height: 900 });
-  await page.goto('/#audit');
-  const log = panel(page, 'audit-log');
-  const picker = log.getByRole('combobox', { name: 'Sort by' });
-  // From the default Time sort straight to a new column, ascending.
-  await pickOption(picker, { label: 'Event, A to Z' });
-  await expect(picker.locator('option:checked')).toHaveText('Event, A to Z');
-  // dns-record-delete-error is first of the five event names A to Z.
-  await expect(log.locator('tbody tr').first()).toContainText("Couldn't delete a DNS record");
-  await pickOption(picker, { label: 'Event, Z to A' });
-  await expect(picker.locator('option:checked')).toHaveText('Event, Z to A');
-  await expect(log.locator('tbody tr').first()).not.toContainText("Couldn't delete a DNS record");
 });
 
 test('Codex review of r3y round 2: clicking Time after another column starts newest first', async ({ page }) => {

@@ -106,6 +106,8 @@ export default function MadeList({ ro, view, find, onClear, onShowMade }) {
   }
   const items = listLines(buildItems(runs, demo), view, unclearJobs(runs, tenant))
   const inView = items.filter((i) => i.status === view)
+  // A row with its result open stays, even when it was the last one here.
+  const nothing = inView.length === 0 && !items.some((i) => held[i.key])
   // Typing in the search or picking a kind opens the jobs that hold a match.
   const narrowed = !!find.trim() || !!kind
   const { groups } = arrange(items, { q: find, status: view, kind, sort, keep: held })
@@ -234,7 +236,7 @@ export default function MadeList({ ro, view, find, onClear, onShowMade }) {
 
   return (
     <>
-      {inView.length > 0 && (
+      {!nothing && (
         <table className="calm made-table" ref={listRef} tabIndex={-1} data-made-list={view} aria-label={view === 'gone' ? 'Deleted' : 'Made in Bloxsmith'}>
           <thead><tr>
             <th scope="col" aria-sort={sort === 'name' ? 'ascending' : undefined}><button type="button" title="Sort by name" onClick={() => flip('name', 'new')}>Item</button></th>
@@ -254,8 +256,8 @@ export default function MadeList({ ro, view, find, onClear, onShowMade }) {
         </table>
       )}
       {more && <p className="calm-foot"><button type="button" className="text-link" onClick={() => setAll(true)}>Show all</button></p>}
-      {inView.length === 0 && api.loading && !api.data && <p role="status" className="calm-none">Reading what was {word}…</p>}
-      {inView.length === 0 && api.data && !(view === 'there' && api.data.older_demos?.length) && <p className="calm-none">Nothing {word} in Bloxsmith {view === 'gone' || runs.length === 0 ? 'yet' : 'is still there'}.</p>}
+      {nothing && api.loading && !api.data && <p role="status" className="calm-none">Reading what was {word}…</p>}
+      {nothing && api.data && !(view === 'there' && api.data.older_demos?.length) && <p className="calm-none">Nothing {word} in Bloxsmith {view === 'gone' || runs.length === 0 ? 'yet' : 'is still there'}.</p>}
       {view === 'there' && <UndoAll runs={runs} tenant={tenant} ro={ro} refetch={reload} />}
       {view === 'there' && <OlderDemos api={{ ...api, data: last.current && { ...last.current, tenant } }} ro={ro} />}
       {restore && (here(restore.run) || pageHeld()) && <RestoreFile onClose={closeRestore}><Suspense fallback={<p role="status" className="text-copy text-muted py-2">Getting the restore check…</p>}><RestoreCheck key={restore.key} item={restore} ro={ro} switched={!here(restore.run)} onClose={closeRestore} onShow={showRestored} /></Suspense></RestoreFile>}

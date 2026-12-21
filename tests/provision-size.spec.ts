@@ -112,7 +112,7 @@ test('Editor: Tags finds an existing block by its exact address and size, not a 
   await expect(page.getByRole('spinbutton', { name: /How many devices/ })).toHaveCount(0);
   // The block is picked from the chosen IP space's list (audit R2-D3), so its size is the block's own.
   await pickOption(page.getByRole('combobox', { name: 'IP space' }), { label: 'Baseline Space' });
-  await pickOption(page.getByRole('combobox', { name: 'Address block' }), { label: '10.10.0.0/16 (65,536 addresses) — baseline-block' });
+  await pickOption(page.getByRole('combobox', { name: 'Address block' }), { label: '10.10.0.0/16 (65,536 addresses), baseline-block' });
   await checkWizard(page);
   await expect.poll(() => posted.length).toBeGreaterThan(0);
   expect(posted[0]).toMatchObject({ address: '10.10.0.0', cidr: 16 });

@@ -24,10 +24,12 @@ test('Overview: a complete hour reads as the last hour', async ({ page }) => {
   await installBaselineWorld(page);
   await useHub(page, WHOLE_HOUR);
   await page.goto('/#overview');
-  await expect(issue(page)).toContainText('21 critical or high security events', { timeout: 20_000 });
-  // Keep the hour-scope guard when the old number moves into the issue list.
-  await expect(issue(page).locator('.ev-note')).toContainText(/last hour/);
-  await expect(issue(page).locator('.ev-note')).not.toContainText(/latest/);
+  await expect(issue(page).locator('.calm-num')).toHaveText('21', { timeout: 20_000 });
+  // Opened, the row says which hour that is.
+  await issue(page).getByRole('button').click();
+  await expect(page.locator('.ov-more')).toContainText('21 critical or high security events');
+  await expect(page.locator('.ov-more')).toContainText(/last hour/);
+  await expect(page.locator('.ov-more')).not.toContainText(/latest/);
 });
 
 test('Overview: a capped read names the number counted', async ({ page }) => {

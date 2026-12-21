@@ -1,7 +1,18 @@
-- main "Networks and DHCP page":
-  - heading "Networks and DHCP" [level=1]
-  - text: /Updated \d+:\d+ PM/
-  - group: See your networks, available addresses and DHCP leases. Look only About this page
+- main "Networks page":
+  - heading "Networks" [level=1]
+  - navigation "Dashboard pages":
+    - link "Overview":
+      - /url: "#overview"
+    - link "Networks":
+      - /url: "#network"
+    - link "DNS":
+      - /url: "#dns"
+    - link "Devices":
+      - /url: "#assets"
+    - link "Servers":
+      - /url: "#infra"
+    - link "Security":
+      - /url: "#security"
   - list "Headline numbers":
     - listitem:
       - button "Networks 3"
@@ -106,10 +117,10 @@
     - text: /\d+ to \d+% full \d+%/
     - strong: "1"
     - text: /\d+% full or more \d+%/
-  - heading "IP spaces — most used" [level=2]
+  - heading "IP spaces, most used" [level=2]
   - text: addresses used
-  - 'button "About: IP spaces — most used"': "About: ⓘ"
-  - 'button "Options: IP spaces — most used"'
+  - 'button "About: IP spaces, most used"': "About: ⓘ"
+  - 'button "Options: IP spaces, most used"'
   - link "Baseline Space":
     - /url: "#dossier?kind=space&q=Baseline+Space&id=ipam%2Fip_space%2Fbaseline-1"
   - text: /\d+ \d+% full/

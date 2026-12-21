@@ -1,7 +1,6 @@
-/* The account list opens from the chip's left edge and wraps long names. On a
-   phone it spans the header. */
+/* The account list hangs from the chip's right edge, because the chip sits at
+   the right of the header, and wraps long names. */
 .frame-tenant-list {
-  position: absolute; top: 100%; left: 0; width: max-content; min-width: 190px;
+  position: absolute; top: 100%; right: 0; width: max-content; min-width: 190px;
   max-width: min(420px, calc(100vw - 88px)); max-height: calc(100dvh - 140px); overflow-y: auto;
 }
-@media (max-width: 767px) { .frame-tenant-list { left: 8px; right: 8px; width: auto; min-width: 0; max-width: none; } }
