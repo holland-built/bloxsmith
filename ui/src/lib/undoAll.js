@@ -3,6 +3,7 @@
 // confirmation, then each item deleted with its own confirm code, one at a
 // time, newest first. Every function here takes its network calls as
 // arguments, so ui/src/lib/undoAll.test.js runs it with fakes.
+import { running } from './latestJob.js'
 import { canDelete, KIND_WORDS } from './kindWords.js'
 import { holdsText, insideRows } from './insideRows.js'
 import { writeFailureText, WRITE_UNKNOWN } from './writeFailure.js'
@@ -24,6 +25,8 @@ export function collectItems(runs, tenant) {
   const ordered = [...(runs || [])].sort((a, b) => Date.parse(b.created || 0) - Date.parse(a.created || 0))
   for (const r of ordered) {
     if (!tenant || r.tenant !== tenant || r.source === 'delete') continue
+    // What a job still running makes is not all recorded yet, so it waits.
+    if (running(r)) continue
     // Later-made objects first within a job, so a rule goes before its list.
     for (const o of [...(r.objects || [])].reverse()) {
       if (o.state !== 'created') continue

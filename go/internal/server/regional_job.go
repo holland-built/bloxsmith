@@ -87,9 +87,17 @@ func ipSpaceName(v any) string {
 // roleGate, which would write a refusal to the record at every look.
 func (d *Deps) regionalJobState(w http.ResponseWriter, r *http.Request) {
 	var job any
+	demosOn := d.groups().Demos
 	if account, unknown := d.requestIdentity(r); unknown == "" {
 		d.regional.mu.Lock()
-		if j := d.regional.last[account]; j != nil {
+		j := d.regional.last[account]
+		// One site's build is Automation's; a job over several regions is Demos'.
+		// With Demos off only that one is running is said, because it has the lock.
+		if j != nil && j.Site == "" && !demosOn {
+			if j.Running {
+				job = map[string]any{"running": true, "hidden": true}
+			}
+		} else if j != nil {
 			need := "admin"
 			if j.Kind == "make" {
 				need = "operator"

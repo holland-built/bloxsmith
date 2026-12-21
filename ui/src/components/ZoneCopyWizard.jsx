@@ -1,4 +1,5 @@
 import { useOnPartOff } from '../lib/groups.js'
+import { holdPage } from '../lib/wizardState.js'
 import TextInput from './ax/TextInput.jsx'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
@@ -78,6 +79,8 @@ export default function ZoneCopyWizard({ zones, initialZone, switched = false, o
   const [removed, setRemoved] = useState(null)
   const [confirmed, setConfirmed] = useState(false)
   const [forceRef, setForceRef] = useState(false)
+  const [removing, setRemoving] = useState(false) // the removal itself is on its way, not its check
+  const asked = useRef(0)
   const stream = useRef(null)
   const cr = useChangeRef()
   const source = useWriteTarget()
@@ -112,15 +115,23 @@ export default function ZoneCopyWizard({ zones, initialZone, switched = false, o
     setRemovePlan(null); setRemoveState('idle'); setRemoved(null); setConfirmed(false); setForceRef(false)
   }
 
+  // A copy or a removal on its way, and how it ended, stay on screen until they
+  // are closed, even when Dashboard is switched off meanwhile.
+  const keep = status === 'busy' || removing || done
+  useEffect(() => (keep ? holdPage() : undefined), [keep])
+  // A check made before Automation was switched off, or still on its way then, counts for nothing.
   useOnPartOff('automation', () => {
-    if (busy) return
-    if (status === 'previewed') clearPlan()
-    else { setRemovePlan(null); setRemoveState((s) => (s === 'previewed' ? 'idle' : s)); setConfirmed(false) }
+    if (status === 'busy' || removing) return
+    asked.current++
+    if (!done) clearPlan()
+    else if (!removed) { setRemovePlan(null); setRemoveState('idle'); setConfirmed(false) }
   })
 
   async function check() {
+    const mine = ++asked.current
     setError(''); setPlan(null); setResult(null)
     const r = await authFetch('/api/dns/zone-copy/check', { method: 'POST', body: JSON.stringify({ zone_id: zoneId, dest_tenant: tenant, dest_view: view, dest_fqdn: fqdn.trim(), move }) })
+    if (mine !== asked.current) return false
     if (!r.ok || !r.data?.ok) { setError(r.data?.error || 'Could not check this copy. Try again.'); if (r.status === 428) setForceRef(true); return false }
     setPlan(r.data); setStatus('previewed')
   }
@@ -169,8 +180,11 @@ export default function ZoneCopyWizard({ zones, initialZone, switched = false, o
   }
 
   async function remove(dry) {
-    setRemoveState('busy'); setError('')
+    const mine = ++asked.current
+    setRemoveState('busy'); setRemoving(!dry); setError('')
     const r = await authFetch('/api/dns/zone-copy/remove', { method: 'POST', body: JSON.stringify({ plan_id: plan.plan_id, dry }) })
+    if (mine !== asked.current) return false
+    setRemoving(false)
     if (!r.ok || !r.data?.ok) {
       setError(r.data?.error || 'Could not remove the original. Check it before trying again.')
       if (r.status === 428) setForceRef(true)

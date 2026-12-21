@@ -119,6 +119,11 @@ test('collectItems: this account only, still there, once each, newest first, dem
   assert.deepEqual(collectItems(runs, '').items, [])
 })
 
+test('collectItems: a job still running, or being removed, waits', () => {
+  const runs = ['building', 'removing', 'built'].map((status, i) => run(status, `2026-12-0${i + 1}T10:00:00Z`, [obj('subnet', status)], { status }))
+  assert.deepEqual(collectItems(runs, T).items.map((i) => i.id), ['built'])
+})
+
 test('classify: blocked, not ours, changed and gone are separate and not deletable', () => {
   assert.equal(classify({ made: true }).fate, 'will')
   assert.equal(classify({ gone: true, made: true }).fate, 'gone')

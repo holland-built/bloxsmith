@@ -891,6 +891,7 @@ export function ManageRecordsPanel({ start = {}, ro = false }) {
   // Another zone or another search is another list, so nothing stays armed.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => closeConfirm(), [listUrl])
+  useOnPartOff('automation', closeConfirm)
 
   function handleDeleteClick(row) {
     if (armedId === row.id) { closeConfirm(); return }
@@ -1177,6 +1178,7 @@ export function ManageAddressesPanel({ start = {}, ro = false }) {
   // Another network or another search is another list, so nothing stays armed.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => closeConfirm(), [listUrl])
+  useOnPartOff('automation', closeConfirm)
   const subnetSaid = (() => { const n = subnets.find((x) => x.id === subnetId); return n ? subnetLabel(n) : start.network || subnetId })()
   // The list as it is now, for a change with no clear answer.
   async function readAgain() {
