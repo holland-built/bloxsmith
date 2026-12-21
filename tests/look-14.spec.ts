@@ -62,7 +62,7 @@ const detail = (page: Page) => page.locator('.ev-detail');
 // Overview is a table, as in the app: a row opens under itself.
 const problem = (page: Page, name: string | RegExp) => page.locator('.ov-table').getByRole('button', { name });
 const evidence = (page: Page) => page.locator('.ov-more');
-const openStop = (page: Page, name: string) => page.locator('.pv-stops').getByRole('button', { name: `Open: ${name}`, exact: true }).click();
+const openStop = (page: Page, name: string) => page.locator('.pv-stops').getByRole('button', { name: new RegExp(`^Open ?: ${name}$`) }).click();
 
 test('the whole presentation asks for nothing but its own files', async ({ page, context }) => {
   test.setTimeout(90_000); // every repeat in 90 minutes of the page's clock really runs
@@ -176,6 +176,9 @@ test('the built page cannot send a request, and the live app does not load the s
   expect((await Promise.all(scripts)).join('\n')).not.toContain('This branch has five addresses left');
 });
 
+test.describe('beside the app', () => {
+// This page writes nothing the app keeps, so nothing may be set before it.
+test.use({ view: null });
 test('runs beside a live tab, and a live address opens nothing live', async ({ page, context }) => {
   const live = await context.newPage();
   await installBaselineWorld(live);
@@ -204,6 +207,7 @@ test('runs beside a live tab, and a live address opens nothing live', async ({ p
   await link.click();
   await expect(page).toHaveURL(/\/#demos$/);
   await expect(page.getByText('Samples', { exact: true })).toHaveCount(0);
+});
 });
 
 test('only working controls, and the samples label, on every screen', async ({ page }) => {

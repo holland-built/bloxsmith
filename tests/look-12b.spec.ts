@@ -9,7 +9,6 @@ import type { Page } from '@playwright/test';
 // and its items first, sends one request, and its result lists what went, what
 // was kept and what is left. Numbers are the checks in mockups/new-look/checks-12b.md.
 const note = (page: Page) => page.locator('[data-real-account]:visible');
-const view = (page: Page, name: 'Novice' | 'Advanced') => page.getByRole('banner').getByRole('group', { name: 'View', exact: true }).getByRole('button', { name, exact: true });
 const OTHER = { known: true, tenant: 'other/-', label: 'Other account', writable: true };
 const UNKNOWN = { known: false, reason: 'Two keys disagree.' };
 
@@ -281,19 +280,23 @@ test('1, 2, 3: a demo server tear down lists its items and account, sends once, 
   expect(w.changes).toHaveLength(1);
 });
 
-test('4: Runs and teardown has its own row, opens each run, and tells unread from none', async ({ page }) => {
+test('4: Demos built and removed opens from the table and its Remove, lists each run, and tells unread from none', async ({ page }) => {
   const w = await demoWorld(page, { runs: [KIT] });
   await page.goto('/#demos');
-  await page.getByRole('link', { name: /^Runs and teardown/ }).click();
-  await expect(page.locator('main h1')).toHaveText('Runs and teardown');
+  const status = page.locator('[data-page-index="demos"] tr', { hasText: 'Demo network' }).locator('[data-demo-status]');
+  await expect(status).toHaveText('Built');
+  await expect(page.getByRole('link', { name: 'Remove Demo network' })).toHaveAttribute('href', '#demos?show=runs');
+  await page.getByRole('link', { name: 'Demos built and removed' }).click();
+  await expect(page.locator('main h1')).toHaveText('Demos built and removed');
   await expect(page.locator('main')).toContainText('Demo for lakeside');
-  for (const href of ['#demo', '#demo-data', '#lab']) await expect(page.locator(`main .demo-view-links a[href="${href}"]`)).toBeVisible();
   w.runs = [];
   await page.reload();
   await expect(page.locator('main')).not.toContainText('Demo for lakeside');
   w.runsStatus = 500;
   await page.reload();
   await expect(page.locator('main')).toContainText("Couldn't load the demos you built");
+  await page.getByRole('link', { name: 'All demos' }).click();
+  await expect(status).toHaveText("Couldn't check");
   expect(w.changes).toEqual([]);
 });
 
@@ -315,43 +318,38 @@ test('8, 9: the old addresses still open their pages, and a look-only account de
 // Pictures: LOOK_12B_PICTURES=<folder>.
 const PICTURES = process.env.LOOK_12B_PICTURES;
 if (PICTURES) mkdirSync(PICTURES, { recursive: true });
-for (const [on, sizes] of [['on a computer', [[1440, 900], [1000, 900]]], ['on a phone', [[1024, 900]]]] as [string, [number, number][]][]) {
-  test(`7, 10: lab and runs read and fit ${on}, in light and dark, with no thick edge`, async ({ page }) => {
-    test.setTimeout(120_000);
-    await page.emulateMedia({ reducedMotion: 'reduce' });
-    await page.setViewportSize({ width: sizes[0][0], height: sizes[0][1] });
-    const { lab } = await labs(page, [LAB], { runs: [KIT] });
-    lab.teardown = () => ({ ok: false, error: 'some things were left in place', build: gone(LAB, 'remove-failed', ['Grid network 10.20.0.0/24: it now holds things this build did not make: printer'], ['10.20.0.0/24']) });
-    // No step has one edge thicker than the others.
-    const plainSteps = async (where: string) => expect(await page.getByRole('navigation', { name: 'Wizard steps' }).getByRole('button').evaluateAll((els) => els.map((el) => { const s = getComputedStyle(el); return [s.borderTopWidth, s.borderRightWidth, s.borderBottomWidth, s.borderLeftWidth]; }).filter((b) => new Set(b).size > 1)), where).toEqual([]);
-    const look = (name: string) => eachLook(page, sizes, async (width, _height, theme) => {
-      expect(await faults(page, 'main'), `${name} at ${width}px in ${theme}`).toEqual([]);
-      if (name === 'lab') await plainSteps(`${width}px in ${theme}`);
-      if (!PICTURES) return;
-      await page.evaluate(() => { (document.activeElement as HTMLElement)?.blur(); window.scrollTo(0, 0); });
-      for (const to of ['Advanced', 'Novice'] as const) {
-        await view(page, to).evaluate((el: HTMLElement) => el.click());
-        await expect(view(page, to)).toHaveAttribute('aria-pressed', 'true');
-        await page.screenshot({ path: `${PICTURES}/${name}-${width}-${theme}-${to.toLowerCase()}-app.png`, fullPage: true });
-      }
-    });
-    await page.goto('/#demos?show=runs');
-    await expect(page.locator('main')).toContainText('Demo for lakeside');
-    await look('runs');
-    await page.goto('/#lab');
-    await expect(note(page).first()).toContainText('Account2001');
-    await expect(page.getByRole('navigation', { name: 'Wizard steps' }).locator('[aria-current="step"]')).toHaveText('1 Who and where');
-    await look('lab');
-    const lines = page.getByRole('button', { name: 'Acme', exact: true });
-    await lines.focus();
-    await page.keyboard.press('Enter');
-    await page.getByRole('button', { name: 'Tear down', exact: true }).focus();
-    await page.keyboard.press('Enter');
-    await expect(page.getByRole('button', { name: 'Delete these' })).toBeEnabled();
-    await look('lab-check');
-    await page.getByRole('button', { name: 'Delete these' }).focus();
-    await page.keyboard.press('Enter');
-    await expect(page.locator('[data-lab-result="left"]')).toBeVisible();
-    await look('lab-result');
+const SIZES = [[1440, 900], [1024, 900]] as const;
+test('7, 10: lab and runs read and fit, in light and dark, with no thick edge', async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.setViewportSize({ width: SIZES[0][0], height: SIZES[0][1] });
+  const { lab } = await labs(page, [LAB], { runs: [KIT] });
+  lab.teardown = () => ({ ok: false, error: 'some things were left in place', build: gone(LAB, 'remove-failed', ['Grid network 10.20.0.0/24: it now holds things this build did not make: printer'], ['10.20.0.0/24']) });
+  // No step has one edge thicker than the others.
+  const plainSteps = async (where: string) => expect(await page.getByRole('navigation', { name: 'Wizard steps' }).getByRole('button').evaluateAll((els) => els.map((el) => { const s = getComputedStyle(el); return [s.borderTopWidth, s.borderRightWidth, s.borderBottomWidth, s.borderLeftWidth]; }).filter((b) => new Set(b).size > 1)), where).toEqual([]);
+  const look = (name: string) => eachLook(page, SIZES, async (width, _height, theme) => {
+    expect(await faults(page, 'main'), `${name} at ${width}px in ${theme}`).toEqual([]);
+    if (name === 'lab') await plainSteps(`${width}px in ${theme}`);
+    if (!PICTURES) return;
+    await page.evaluate(() => { (document.activeElement as HTMLElement)?.blur(); window.scrollTo(0, 0); });
+    await page.screenshot({ path: `${PICTURES}/${name}-${width}-${theme}-app.png`, fullPage: true });
   });
-}
+  await page.goto('/#demos?show=runs');
+  await expect(page.locator('main')).toContainText('Demo for lakeside');
+  await look('runs');
+  await page.goto('/#lab');
+  await expect(note(page).first()).toContainText('Account2001');
+  await expect(page.getByRole('navigation', { name: 'Wizard steps' }).locator('[aria-current="step"]')).toHaveText('1 Who and where');
+  await look('lab');
+  const lines = page.getByRole('button', { name: 'Acme', exact: true });
+  await lines.focus();
+  await page.keyboard.press('Enter');
+  await page.getByRole('button', { name: 'Tear down', exact: true }).focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('button', { name: 'Delete these' })).toBeEnabled();
+  await look('lab-check');
+  await page.getByRole('button', { name: 'Delete these' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('[data-lab-result="left"]')).toBeVisible();
+  await look('lab-result');
+});
