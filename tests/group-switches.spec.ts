@@ -104,7 +104,7 @@ test('a preview made before Automation was switched off cannot be sent once it i
   await page.route('**/api/dns/records', (r) => {
     if (r.request().method() !== 'POST') return json(r, { records: [] });
     sent.push(r.request().postDataJSON());
-    return json(r, { ok: true, dry_run: true, account: 'a', record: { name_in_zone: 'host1', type: 'A' } });
+    return json(r, { ok: true, dry_run: true, record: { name_in_zone: 'host1', type: 'A' } });
   });
   const box = await startJob(page, 'dns');
   await pickOption(box.getByRole('combobox', { name: 'Zone' }), 'dns/auth_zone/z1');
