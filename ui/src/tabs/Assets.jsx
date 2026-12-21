@@ -761,7 +761,7 @@ function AssetList({ list, allTotal, advanced, managed, onManaged, onShowAll, on
                     onSort={handleSort}
                     rowKey={(r) => r.cqid}
                     onRowClick={openDevice}
-                    rowStyle={(r) => (selected && r.cqid === selected.cqid ? { background: 'var(--color-pick-bg)' } : undefined)}
+                    rowStyle={(r) => (selected && r.cqid === selected.cqid ? { background: 'var(--color-pick-bg)', '--color-ok': 'var(--color-ok-on-pick)' } : undefined)}
                   />
                 </div>
               ) : (

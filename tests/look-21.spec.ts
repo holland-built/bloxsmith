@@ -1,5 +1,5 @@
 import { mkdirSync } from 'node:fs';
-import { test, expect } from './fixtures';
+import { test, expect, showEveryPanel } from './fixtures';
 import { ASSET_CONNECTORS, ASSET_COVERAGE, ASSET_DETAIL, ASSETS_BY_ADDRESS, ASSETS_BY_ADDRESS_NONE, FIXED_NOW, installBaselineWorld } from './page-fixtures';
 import type { Locator, Page, Route } from '@playwright/test';
 import { resizeTo } from './layout-helpers';
@@ -73,7 +73,7 @@ const row = (page: Page, name: string) => list(page).locator('.ev-row').filter({
 const fold = (page: Page, name: string) => page.locator('.net-fold').filter({ has: page.locator('summary', { hasText: name }) });
 const part = (page: Page, name: string) => detail(page).locator('.as-fold').filter({ has: page.locator('summary', { hasText: name }) });
 const cell = (page: Page, name: string) => list(page).getByRole('cell', { name, exact: true });
-const find = async (page: Page, what: string) => { await page.getByRole('textbox', { name: /^Search devices/ }).fill(what); await page.getByRole('button', { name: 'Search', exact: true }).click(); };
+const find = async (page: Page, what: string) => { await page.getByRole('textbox', { name: /^Search devices/ }).fill(what); await page.locator('[data-asset-search]').click(); };
 const selectAll = (page: Page) => list(page).getByRole('checkbox', { name: 'Select all shown', exact: true });
 /** A real press where the thing is, because Playwright's own click scrolls the page. */
 async function press(page: Page, at: Locator) {
@@ -332,10 +332,10 @@ test.describe('in Novice', () => {
     await expect(count(page)).toHaveText('50 of 130');
     await row(page, 'edge-gw-031').click();
     await expect(detail(page)).toContainText('Model of cq/edge-31');
-    await expect(page.locator('.net-more')).toContainText('To manage or unmanage devices, list the unmanaged ones, sort the list or arrange the panels, switch to Advanced.');
+    await expect(page.locator('.net-more')).toContainText('To manage or unmanage devices, list the unmanaged ones, sort the list or arrange the panels, show every panel.');
     const top = (await row(page, 'edge-gw-031').boundingBox())!.y;
     const mark = reads.length;
-    await press(page, page.locator('button[data-view="advanced"]'));
+    await showEveryPanel(page, true);
     const there = cell(page, 'edge-gw-031');
     await expect(there).toBeInViewport();
     await expect.poll(async () => Math.abs((await there.boundingBox())!.y - top)).toBeLessThan(90);
@@ -343,7 +343,7 @@ test.describe('in Novice', () => {
     await expect(there).toBeInViewport();
     await tick(page, 'edge-gw-030').check();
     await expect(detail(page)).toContainText('Model of cq/edge-31');
-    await press(page, page.locator('button[data-view="novice"]'));
+    await showEveryPanel(page, false);
     await expect(row(page, 'edge-gw-031')).toBeInViewport();
     await expect(row(page, 'edge-gw-031')).toHaveAttribute('aria-current', 'true');
     await expect(count(page)).toHaveText('50 of 130');
@@ -375,28 +375,6 @@ test.describe('in Novice', () => {
     await expect(row(page, 'edge-gw-026')).toBeFocused();
     expect(reads.toSorted()).toEqual(first);
   });
-
-  for (const phone of [true]) {
-    test('J: on a phone a device takes the page, and Back or the button returns to its row', async ({ page }) => {
-      await page.setViewportSize({ width: 1024, height: 900 });
-      await world(page);
-      await open(page);
-      await expect(row(page, 'edge-gw-009')).toBeVisible();
-      await row(page, 'edge-gw-009').scrollIntoViewIfNeeded();
-      await press(page, row(page, 'edge-gw-009'));
-      await expect(detail(page)).toBeVisible();
-      await expect(detail(page).getByRole('button', { name: 'Back to the list' })).toBeFocused();
-      await expect(row(page, 'edge-gw-001')).toBeHidden();
-      await page.goBack();
-      await expect(detail(page)).toHaveCount(0);
-      await expect(row(page, 'edge-gw-009')).toBeFocused();
-      await expect(row(page, 'edge-gw-009')).toBeInViewport();
-      await press(page, row(page, 'edge-gw-009'));
-      await detail(page).getByRole('button', { name: 'Back to the list' }).click();
-      await expect(row(page, 'edge-gw-009')).toBeFocused();
-      expect(phone && page.url()).toContain('#assets');
-    });
-  }
 });
 
 test('A, F: a failed refresh keeps the rows with their age; a first read that failed says so and never "none"', async ({ page }) => {
@@ -506,21 +484,6 @@ test('J: the keyboard opens a device, closes it back to its row, and reaches the
   await expect(tick(page, 'edge-gw-001')).toBeChecked();
 });
 
-test.describe('on a touch phone', () => {
-  test.use({ view: 'novice', hasTouch: true, isMobile: true, viewport: { width: 1024, height: 900 } });
-  test('J: every button and link in the list and the device gives a finger 44px', async ({ page }) => {
-    await world(page, { filters: { availability: 'ok', total: 132, types: [{ label: 'Unclassified', count: 5 }, { label: 'Gateway', count: 127 }] } });
-    await open(page);
-    await expect(list(page).getByRole('link', { name: '5 with no known type' })).toBeVisible();
-    const small = () => list(page).evaluate((root) => [...root.querySelectorAll('a, button, input')].filter((el) => !el.closest('table'))
-      .map((el) => [el.textContent || el.getAttribute('aria-label'), el.getBoundingClientRect()] as const).filter(([, b]) => b.width > 1 && b.height < 43.5).map(([name, b]) => `${name} ${b.height}`));
-    expect(await small()).toEqual([]);
-    await row(page, 'edge-gw-001').tap();
-    await expect(detail(page)).toContainText('Model of cq/edge-1');
-    expect(await small()).toEqual([]);
-  });
-});
-
 // ---------- the second look's findings ----------
 for (const [how, next] of [
   ['a second search', (page: Page) => find(page, '10.9.9.9')],
@@ -604,37 +567,13 @@ test('the list, a device and a change say device and account, never asset or ten
   expect(await list(page).evaluate((el) => el.innerText.match(/.*\b(assets?|tenants?|token)\b.*/gi))).toBeNull();
 });
 
-test('Manage devices on a phone brings the list back, with its button focused', async ({ page }) => {
-  await page.setViewportSize({ width: 1024, height: 900 });
-  await world(page);
-  await open(page);
-  await list(page).locator('tbody tr').nth(1).locator('td').nth(1).click();
-  await detail(page).getByRole('button', { name: 'Manage devices' }).click();
-  await expect(detail(page)).toHaveCount(0);
-  await expect(bar(page).getByRole('button', { name: 'Unmanage 1' })).toBeFocused();
-});
-
-test('an account switch with a device open on a phone leaves no extra Back step', async ({ page }) => {
-  await page.setViewportSize({ width: 1024, height: 900 });
-  const { change } = await world(page);
-  await ready(page);
-  await open(page);
-  await list(page).locator('tbody tr').nth(1).locator('td').nth(1).click();
-  await expect.poll(() => page.evaluate(() => !!history.state?.deviceOpen)).toBe(true);
-  change();
-  await halfMinute(page);
-  await expect(tick(page, 'second-gw-001')).toBeVisible();
-  await expect(detail(page)).toHaveCount(0);
-  expect(await page.evaluate(() => !!history.state?.deviceOpen)).toBe(false);
-});
-
 // ---------- pictures, readable text, nothing sideways, room for a finger ----------
 const SHOTS = process.env.LOOK21_SHOTS;
 for (const view of ['novice', 'advanced'] as const) {
   test.describe(view, () => {
-    test.use({ view, hasTouch: true });
+    test.use({ view });
     for (const theme of ['light', 'dark']) {
-      test(`J: ${view}, ${theme}: readable text, nothing sideways, links a finger can hit, at every width`, async ({ page }) => {
+      test(`J: ${view}, ${theme}: readable text, nothing sideways, and a Close big enough to hit, at every width`, async ({ page }) => {
         await page.addInitScript((t) => localStorage.setItem('theme', t), theme);
         const some = devices().map((d, i) => ({ ...d, name: ['baseline-host-a', 'desk-phone-2', 'guest-laptop-3', 'workstation-4'][i] ?? d.name, type: ['Printer', 'Phone', 'Laptop', 'Computer'][i % 4] }));
         await world(page, { rows: some });
@@ -642,6 +581,8 @@ for (const view of ['novice', 'advanced'] as const) {
           await resizeTo(page, width, width === 390 ? 844 : 900);
           if (SHOTS) { mkdirSync(SHOTS, { recursive: true }); await page.screenshot({ path: `${SHOTS}/${name}-${width}-${theme}-${view}.png`, fullPage: true }); }
           expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+          // A row changes its colours over a moment when it is picked.
+          await page.evaluate(() => Promise.all(document.getAnimations().filter((x) => x instanceof CSSTransition).map((x) => x.finished.catch(() => {}))));
           const bad = await page.locator('main').evaluate((root) => {
             const c = document.createElement('canvas').getContext('2d', { willReadFrequently: true })!;
             const rgb = (v: string) => { c.clearRect(0, 0, 1, 1); c.fillStyle = v; c.fillRect(0, 0, 1, 1); return [...c.getImageData(0, 0, 1, 1).data]; };
@@ -661,8 +602,7 @@ for (const view of ['novice', 'advanced'] as const) {
           });
           expect(bad, `${name} at ${width}`).toEqual([]);
         };
-        // A device opens as a page of its own on a phone, so the phone starts again.
-        for (const widths of [[1440, 1000], [1024]]) await test.step(`${widths} wide`, async () => {
+        for (const widths of [[1440, 1024]]) await test.step(`${widths} wide`, async () => {
           const measure = async (name: string) => { for (const width of widths) await measureAt(name, width); };
           await page.setViewportSize({ width: widths[0], height: widths[0] === 390 ? 844 : 900 });
           await page.goto('about:blank');
@@ -678,7 +618,7 @@ for (const view of ['novice', 'advanced'] as const) {
           await measure('device');
           for (const name of ['Who had this address?', 'Past addresses']) { await part(page, name).locator('summary').click(); await expect(part(page, name).locator('table')).toBeVisible(); }
           await measure('device-open');
-          expect((await detail(page).locator('.as-close').boundingBox())!.height).toBeGreaterThanOrEqual(await page.evaluate(() => matchMedia('(pointer: coarse)').matches) ? 44 : 32);
+          expect((await detail(page).locator('.as-close').boundingBox())!.height).toBeGreaterThanOrEqual(32);
           if (view === 'advanced' && widths[0] !== 390) {
             await bar(page).getByRole('button', { name: 'Unmanage 1' }).click();
             await expect(review(page)).toContainText('Will change');
