@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as model from './model.js'
-import { allClear, canTellNew, changeSummary, changeWords, checkedAt, dnsLineWords, dnsTrend, emptyListWords, evidenceFor, fullestNetwork, isRefused, keyNumbers, licenseSummary, listHeading, newIssuesWords, openProblems, pageVerdict, problemNumber, problemRow, provenVerdict, rankProblems, securityWords, sourceState, upCount, vsWords, withNetworks } from './model.js'
+import { allClear, canTellNew, changeSummary, changeWords, checkedAt, dnsLineWords, dnsTrend, emptyListWords, evidenceFor, fullestNetwork, isRefused, keyNumbers, licenseSummary, newIssuesWords, openProblems, pageVerdict, problemCells, provenVerdict, quietRows, rankProblems, securityWords, sinceWords, sourceState, upCount, vsWords, withNetworks } from './model.js'
 
 const svc = (word, sev) => ({ v: { word, sev } })
 const NOW = 1_800_000_000
@@ -13,10 +13,10 @@ const keyServices = () => ['DNS', 'DHCP', 'Security'].map((name, i) => ({
 const key = (name, input = {}) => keyNumbers(input).find(item => item.key === name)
 const inventoryBoard = (name, n, of, extra = {}) => ({ board: [{ name, n, of, href: '#inventory', issues: [], ...extra }], inventory: { totals: { subnets: of } } })
 
-test('key services sum the health checks: 14 of 79, 18%, critical', () => {
+test('key services sum the health checks: 14 of 79, critical', () => {
   const out = key('services', { services: keyServices() })
-  assert.deepEqual([out.value, out.display, out.unit, out.line, out.sev], [14, '14', 'of 79', '18%', 'crit'])
-  assert.deepEqual(out.data, [{ name: 'Services down', value: 14, total: 79, state: 'crit' }])
+  assert.deepEqual([out.value, out.display, out.unit, out.note, out.sev], [14, '14', 'of 79', '', 'crit'])
+  assert.match(out.tip, /14 of 79 .*18%\./)
   assert.equal(out.href, '#infra')
 })
 
@@ -25,10 +25,10 @@ test('key services sum the health checks: 14 of 79, 18%, critical', () => {
 test('key services read every wording the server sends', () => {
   const services = (...metas) => ['DNS', 'DHCP', 'Security'].map((name, i) => ({ name, v: { sev: 'ok' },
     b: { name, state: { meta: metas[i], status: / up$/.test(metas[i]) ? 'warn' : 'ok', availability: 'ok' }, issues: [] } }))
-  const read = (...metas) => { const out = key('services', { services: services(...metas) }); return [out.value, out.unit, out.line, out.sev] }
-  assert.deepEqual(read('26/26 online', '18/18 online', '35/35 online'), [0, 'of 79', '0%', 'none'])
-  assert.deepEqual(read('3 stopped · 23/26 up', '18/18 online', '35/35 online'), [3, 'of 79', '4%', 'warn'])
-  assert.deepEqual(read('2/2 online', '0 deployed', '1/1 online'), [0, 'of 3', '0%', 'none'])
+  const read = (...metas) => { const out = key('services', { services: services(...metas) }); return [out.value, out.unit, out.note, out.sev] }
+  assert.deepEqual(read('26/26 online', '18/18 online', '35/35 online'), [0, 'of 79', '', 'none'])
+  assert.deepEqual(read('3 stopped · 23/26 up', '18/18 online', '35/35 online'), [3, 'of 79', '', 'warn'])
+  assert.deepEqual(read('2/2 online', '0 deployed', '1/1 online'), [0, 'of 3', '', 'none'])
 })
 
 test('the services mark comes from the checks with something down, not from other problems', () => {
@@ -42,25 +42,25 @@ test('key services name unread and partial checks, distinguish loading, and leav
   const services = keyServices()
   services[1].b.state = { failed: true }
   const partial = key('services', { services })
-  assert.deepEqual([partial.value, partial.unit, partial.line, partial.warning], [6, 'of 61', '10% · DHCP not checked', true])
+  assert.deepEqual([partial.value, partial.unit, partial.note], [6, 'of 61', 'DHCP not checked'])
   services[0].b.state.availability = 'partial'
-  assert.match(key('services', { services }).line, /partly checked/)
+  assert.match(key('services', { services }).note, /partly checked/)
   const none = key('services')
-  assert.deepEqual([none.display, none.unit, none.line, none.data], ['Not checked', '', '', []])
+  assert.deepEqual([none.display, none.unit, none.note, none.value], ['Not checked', '', '', null])
   assert.equal(key('services', { services: [{ name: 'DNS', b: { state: { loading: true } } }] }).display, 'Loading…')
   const allUp = keyServices().map(s => ({ ...s, v: { sev: 'ok' }, b: { ...s.b, state: { ...s.b.state, status: 'ok', meta: '10/10 online' } } }))
   const zero = key('services', { services: allUp })
-  assert.deepEqual([zero.value, zero.line, zero.sev], [0, '0%', 'none'])
+  assert.deepEqual([zero.value, zero.note, zero.sev], [0, '', 'none'])
 })
 
 test('an unread Security service check is a status unknown, apart from the other checks', () => {
   const services = keyServices()
   services[2].b.state = { status: 'unknown', meta: 'only part of the list arrived', availability: 'partial' }
   const out = key('services', { services })
-  assert.deepEqual([out.value, out.unit, out.line, out.warning], [11, 'of 44', '25% · Security service status unknown', true])
+  assert.deepEqual([out.value, out.unit, out.note], [11, 'of 44', 'Security service status unknown'])
   assert.match(out.tip, /Security service status unknown\./)
   services[1].b.state = { failed: true }
-  assert.equal(key('services', { services }).line, '12% · DHCP not checked · Security service status unknown')
+  assert.equal(key('services', { services }).note, 'DHCP not checked · Security service status unknown')
 })
 
 test('Security names its unread service check and its event reading separately', () => {
@@ -78,14 +78,14 @@ test('Security names its unread service check and its event reading separately',
   assert.match(securityWords({ services: keyServices(), security: { readAt, stale: true }, now }), /^Events last read at 10:05\sAM\. The last check for events failed\.$/)
 })
 
-test('key hosts use the loaded list: 337 of 551 is 61%, and failures are not zero', () => {
+test('key hosts use the loaded list, and failures are not zero', () => {
   const board = inventoryBoard('Hosts', 337, 551)
-  assert.deepEqual([key('hosts', { board }).display, key('hosts', { board }).unit, key('hosts', { board }).line], ['337', 'of 551', '61%'])
+  assert.deepEqual([key('hosts', { board }).display, key('hosts', { board }).unit, key('hosts', { board }).note], ['337', 'of 551', ''])
   board.board[0].partial = true
   assert.equal(key('hosts', { board }).unit, 'of 551 read')
   board.board[0].n = null
   assert.equal(key('hosts', { board }).display, 'Not checked')
-  assert.deepEqual(key('hosts', { board }).data, [])
+  assert.equal(key('hosts', { board }).value, null)
   board.inventory.loading = true
   assert.equal(key('hosts', { board }).display, 'Loading…')
 })
@@ -94,41 +94,40 @@ test('key subnets use the whole network: 947 of 72,414 is 1%, a positive tiny sh
   const board = inventoryBoard('IPAM', 947, 6611)
   board.inventory.totals.subnets = 72414
   const out = key('subnets', { board })
-  assert.deepEqual([out.display, out.unit, out.line], ['947', 'of 72,414', '1%'])
-  assert.match(out.tip, /whole network/)
+  assert.deepEqual([out.display, out.unit, out.note], ['947', 'of 72,414', ''])
+  assert.match(out.tip, /whole network.*1%/)
   board.board[0].n = 3
-  assert.equal(key('subnets', { board }).line, 'under 1%')
+  assert.match(key('subnets', { board }).tip, /under 1%/)
   board.board[0].n = 0
-  assert.deepEqual([key('subnets', { board }).line, key('subnets', { board }).sev], ['0%', 'none'])
+  assert.deepEqual([key('subnets', { board }).value, key('subnets', { board }).sev], [0, 'none'])
 })
 
 test('key DNS keeps zero, missing latest and loading distinct, with the actual comparison window', () => {
   const dns = { data: { rows: [{ hour: '2026-12-11T13:00:00Z', avg_value: 12.7 }, { hour: '2026-12-12T12:00:00Z', avg_value: 10.7 }] } }
-  assert.deepEqual([key('dns', { dns }).display, key('dns', { dns }).line], ['10.7', '▼ 16% vs 23h ago'])
+  assert.equal(key('dns', { dns }).display, '10.7/s')
+  assert.match(key('dns', { dns }).tip, /10\.7 DNS queries a second, down 16% vs 23h ago\./)
   dns.data.rows[1].avg_value = 0
-  assert.equal(key('dns', { dns }).display, '0.0')
+  assert.equal(key('dns', { dns }).display, '0.0/s')
   dns.data.rows[1].avg_value = null
   assert.equal(key('dns', { dns }).display, 'Not checked')
-  assert.deepEqual(key('dns', { dns }).data, [])
+  assert.equal(key('dns', { dns }).value, null)
   assert.equal(key('dns', { dns: { loading: true } }).display, 'Loading…')
 })
 
-test('key threats sum only days read, name missing days and retain gaps', () => {
+test('key threats sum only days read, and name missing days', () => {
   const threats = { data: { rows: [
     { day: '2026-12-05', action: 'block', requests: 8 },
     { day: '2026-12-06', action: 'block', requests: null },
     { day: '2026-12-11', action: 'block', requests: 10 },
   ] } }
   const out = key('threats', { threats })
-  assert.deepEqual([out.value, out.display, out.line], [18, '18', '2 of 7 days read'])
-  assert.deepEqual(out.data.map(row => row.value), [8, null, null, null, null, null, 10])
+  assert.deepEqual([out.value, out.display, out.note], [18, '18', '2 of 7 days read'])
   assert.match(out.tip, /No reading for 2026-12-06, 2026-12-07, 2026-12-08, 2026-12-09, 2026-12-10/)
-  assert.equal(out.warning, true)
   assert.equal(key('threats', { threats: { error: 'down' } }).display, 'Not checked')
   assert.equal(key('threats', { threats: { loading: true } }).display, 'Loading…')
   assert.equal(key('threats', { threats: { data: { rows: [] } } }).display, 'Not checked')
   const full = { data: { rows: Array.from({ length: 7 }, (_, i) => ({ day: `2026-12-${String(i + 5).padStart(2, '0')}`, action: 'block', requests: 0 })) } }
-  assert.deepEqual([key('threats', { threats: full }).value, key('threats', { threats: full }).line], [0, 'Last 7 days'])
+  assert.deepEqual([key('threats', { threats: full }).value, key('threats', { threats: full }).note], [0, ''])
 })
 
 test('key threats preserve the feed calendar dates in a timezone ahead of UTC', () => {
@@ -137,7 +136,7 @@ test('key threats preserve the feed calendar dates in a timezone ahead of UTC', 
   try {
     const out = key('threats', { threats: { data: { rows: [{ day: '2026-12-11T00:00:00.000', action: 'block', requests: 10 }] } } })
     assert.equal(out.value, 10)
-    assert.equal(out.data.at(-1).name, '2026-12-11')
+    assert.match(out.tip, /to 2026-12-11\./)
   } finally {
     if (before === undefined) delete process.env.TZ
     else process.env.TZ = before
@@ -147,12 +146,12 @@ test('key threats preserve the feed calendar dates in a timezone ahead of UTC', 
 test('key threats name the missing window even when none of its days has a reading', () => {
   const out = key('threats', { threats: { data: { rows: [{ day: '2026-12-11', action: 'block', requests: null }] } } })
   assert.equal(out.display, 'Not checked')
-  assert.equal(out.line, '0 of 7 days read')
+  assert.equal(out.note, '0 of 7 days read')
   assert.match(out.tip, /No reading for 2026-12-05, 2026-12-06, 2026-12-07, 2026-12-08, 2026-12-09, 2026-12-10, 2026-12-11/)
-  assert.deepEqual(out.data, [])
+  assert.equal(out.value, null)
 })
 
-test('key numbers keep earlier readings and name a failed refresh in the line and tip', () => {
+test('key numbers keep earlier readings and name a failed refresh in the note and tip', () => {
   const board = inventoryBoard('Hosts', 337, 551)
   board.board.push({ name: 'IPAM', n: 947, href: '#network', issues: [] })
   board.inventory.totals.subnets = 72414
@@ -164,9 +163,8 @@ test('key numbers keep earlier readings and name a failed refresh in the line an
   })
   assert.deepEqual(out.map(item => item.value), [14, 337, 947, 10.7, 10])
   for (const item of out) {
-    assert.match(item.line, /last check failed/)
+    assert.match(item.note, /last check failed/)
     assert.match(item.tip, /last check failed/)
-    assert.equal(item.warning, true)
   }
 })
 
@@ -178,7 +176,6 @@ test('key marks match service verdicts and retain known critical problems while 
     for (const sev of name === 'IPAM' ? ['crit'] : ['warn', 'crit']) {
       const out = key(id, { board, services: [{ name, b, v: { sev } }] })
       assert.equal(out.sev, sev)
-      assert.equal(out.data[0].state, sev)
     }
     b.issues = [{ key: name === 'Hosts' ? 'hosts-offline' : 'subnet-utilization', sev: 'crit' }]
     assert.equal(key(id, { board, services: [{ name, b, v: { sev: 'none' } }] }).sev, rankProblems(board, NOW)[0].sev)
@@ -300,7 +297,7 @@ test('an empty attention list never reads as fine when no service could be check
   const some = [svc('Healthy', 'ok'), svc('Not checked', 'none')]
   assert.equal(emptyListWords(some, pageVerdict(some)), 'No issues found so far.')
   const ok = [svc('Healthy', 'ok')]
-  assert.equal(emptyListWords(ok, pageVerdict(ok)), 'No items require attention.')
+  assert.equal(emptyListWords(ok, pageVerdict(ok)), 'Nothing needs a look.')
 })
 
 test('subnets 90% full with no incident are an open IPAM problem, so the list matches the Needs action tile', () => {
@@ -364,15 +361,6 @@ test('a failed or refused count is not checked, never 0', () => {
   assert.equal(changeWords(changeSummary({ loading: true })), 'Loading…')
 })
 
-test('the list heading carries the verdict and the counts', () => {
-  const services = ['DNS', 'DHCP', 'IPAM', 'Hosts', 'Security'].map((name) => ({ name }))
-  const problems = [{ service: 'DHCP' }, { service: 'DHCP' }, { service: 'Security' }, { service: 'Other' }]
-  const h = listHeading({ tone: 'crit', word: 'Needs action', line: 'x' }, problems, services)
-  assert.deepEqual([h.word, h.detail], ['Needs action', '4 items across 2 of 5 services'])
-  const ok = listHeading({ tone: 'ok', word: 'All services healthy', line: 'All 5 services checked' }, [], services)
-  assert.deepEqual([ok.word, ok.detail], ['All services healthy', 'All 5 services checked'])
-})
-
 test('held change count survives a failed refresh', () => {
   const error = new Error('refresh failed')
   assert.equal(changeSummary({ data: { status: 'ok', total: 12, complete: true }, error }).total, 12)
@@ -408,9 +396,7 @@ test('each nearly full network has its own line, ranked with the networks and af
   assert.deepEqual(ranked.map(r => r.key), ['hosts-offline', 'network:2', 'network:3', 'capacity', 'dns-ttl-anomaly'])
   // As severe as the line that counts them: the two never disagree.
   assert.equal(ranked[1].sev, 'crit')
-  assert.deepEqual([problemNumber(ranked[0]), problemNumber(ranked[1])], ['2', '98%'])
-  const row = problemRow(ranked[1])
-  assert.deepEqual([row.title, row.note, row.extra, row.status], ['10.0.2.0/24', 'Dallas', '5 free', { word: 'Nearly full', tone: 'crit' }])
+  assert.deepEqual(problemCells(ranked[1], board), { what: 'Network 98% full', where: 'net-2', count: '1', since: 'Not recorded' })
 })
 
 test('past five, the rest stay on the line that counts them', () => {
@@ -434,12 +420,15 @@ test('a network with no reading, and a link network, are never called full or fu
   assert.equal(fullestNetwork([...odd, net(3, 145), net(4, 20)]).id, 3)
 })
 
-test('an office is named only when there is one, and equal addresses are told apart', () => {
+test('two full networks with one address are told apart, in words and by link', () => {
   const twins = [net(1, 249, { addr: '10.9.0.0' }), net(2, 240, { addr: '10.9.0.0', site: '\u2013', name: 'twin' })]
-  const [a, b] = withNetworks([], boardOf(twins)).map(problemRow)
-  assert.deepEqual([a.title, a.note, a.where], ['10.9.0.0/24', 'Dallas', 'net-1'])
-  assert.deepEqual([b.title, b.note, b.where], ['10.9.0.0/24', null, 'twin'])
-  assert.notEqual(a.raw.href, b.raw.href)
+  const board = boardOf(twins)
+  const rows = withNetworks([], board)
+  assert.deepEqual(rows.map(r => problemCells(r, board).where), ['net-1', 'twin'])
+  assert.notEqual(rows[0].href, rows[1].href)
+  // With no name of its own a network goes by its address, never by nothing.
+  const bare = boardOf([net(1, 249, { name: '' })])
+  assert.equal(problemCells(withNetworks([], bare)[0], bare).where, '10.0.1.0/24')
 })
 
 test('five percent of lookups failing is a problem that leads to the DNS page; less is not', () => {
@@ -449,7 +438,7 @@ test('five percent of lookups failing is a problem that leads to the DNS page; l
 
 test('evidence leaves out what was not read instead of calling it zero', () => {
   const out = evidenceFor({ key: 'security', title: '3 events', sev: 'crit' }, { board: [], events: { counts: {} } })
-  assert.deepEqual(out.facts, [['First seen', 'Not tracked']])
+  assert.deepEqual(out.facts, [['First seen', 'Not recorded']])
   assert.deepEqual(out.items, [])
   const full = { key: 'subnet-full', service: 'IPAM', title: '3 subnets', sev: 'warn' }
   const between = (totals) => Object.fromEntries(evidenceFor(full, boardOf([], [], { subnetsCrit: 3, ...totals })).facts)['70 to 89% full']
@@ -519,8 +508,8 @@ test('a full link network keeps the count line, though as many networks are list
 test('never a healthy heading over a network listed as nearly full', () => {
   const services = ['DNS', 'DHCP', 'IPAM', 'Hosts', 'Security'].map(name => ({ name, v: { word: 'Healthy', sev: 'ok' } }))
   const problems = withNetworks([], boardOf([nearly], [], { subnetsCrit: 0 }))
-  const heading = listHeading(provenVerdict(pageVerdict(services), { calm: false, sources: [{ state: 'ok' }], problems }), problems, services)
-  assert.deepEqual([heading.tone, heading.word, heading.detail], ['crit', 'Needs action', '1 item across 1 of 5 services'])
+  const heading = provenVerdict(pageVerdict(services), { calm: false, sources: [{ state: 'ok' }], problems })
+  assert.deepEqual([heading.tone, heading.word], ['crit', 'Needs action'])
 })
 
 test('a degraded or unknown host and an earlier copy each stop the all-clear; a host waiting to be set up does not', () => {
@@ -541,20 +530,17 @@ test('hosts in no good state are named, three at most', () => {
 })
 
 test('each nearly full network counts once, listed or not, and the line that sums them does not', () => {
-  const services = ['IPAM', 'Hosts'].map(name => ({ name }))
-  const verdict = { tone: 'warn', word: 'Review recommended', line: '' }
+  const count = model.itemCount
   const networks = withNetworks([], boardOf([net(1, 249), net(2, 240)]))
-  assert.equal(listHeading(verdict, [...networks, FULL_LINE], services, 2).detail, '2 items across 1 of 2 services')
-  assert.equal(listHeading(verdict, [...networks, { key: 'capacity', entity: 'subnet', service: 'IPAM', sev: 'warn' }], services, 2).detail, '2 items across 1 of 2 services')
+  assert.equal(count([...networks, FULL_LINE], 2), 2)
+  assert.equal(count([...networks, { key: 'capacity', entity: 'subnet', service: 'IPAM', sev: 'warn' }], 2), 2)
   // Six counted, five listed: it never reads better as it gets worse.
-  const six = withNetworks([FULL_LINE], boardOf(Array.from({ length: 6 }, (_, i) => net(i + 1, 249 - i))))
-  assert.equal(listHeading(verdict, six, services, 6).detail, '6 items across 1 of 2 services')
+  assert.equal(count(withNetworks([FULL_LINE], boardOf(Array.from({ length: 6 }, (_, i) => net(i + 1, 249 - i)))), 6), 6)
   // One counted and not listed, beside one listed that Infoblox does not count.
-  assert.equal(listHeading(verdict, withNetworks([FULL_LINE], boardOf([nearly, tiny], [], { subnetsCrit: 1 })), services, 1).detail, '2 items across 1 of 2 services')
+  assert.equal(count(withNetworks([FULL_LINE], boardOf([nearly, tiny], [], { subnetsCrit: 1 })), 1), 2)
   // A line about networks from 70% up is an item of its own while none is nearly full.
-  assert.equal(listHeading(verdict, [{ key: 'subnet-utilization', service: 'IPAM', sev: 'warn' }], services, 0).detail, '1 item across 1 of 2 services')
-  // No such line: the networks are the items.
-  assert.equal(listHeading(verdict, networks, services).detail, '2 items across 1 of 2 services')
+  assert.equal(count([{ key: 'subnet-utilization', service: 'IPAM', sev: 'warn' }], 0), 1)
+  assert.equal(count(networks), 2)
 })
 
 test('the network being read stays listed as the sixth, until it is no longer nearly full', () => {
@@ -581,56 +567,68 @@ test('a network rounded up to 90% is an open problem on its service too, and its
   assert.deepEqual(openProblems({ ...b, nearlyFull: 0 }), [])
 })
 
-test('the list filter counts its own lines, keeps the rank order and the choice in use', () => {
-  const ranked = [{ sev: 'crit', service: 'DNS' }, { sev: 'crit', service: 'IPAM' }, { sev: 'warn', service: 'DNS' }]
-  const choices = (inUse) => model.filterOptions(ranked, inUse).flatMap(g => g.options.map(o => [o.value, o.word, o.count]))
-  assert.deepEqual(choices(), [['sev:crit', 'Needs action', 2], ['sev:warn', 'Review', 1], ['svc:DNS', 'DNS', 2], ['svc:IPAM', 'IPAM', 1]])
-  for (const [value, , count] of choices()) assert.equal(ranked.filter(r => model.inFilter(r, value)).length, count, value)
-  assert.equal(ranked.filter(r => model.inFilter(r, '')).length, 3)
-  // Its last line has gone: the choice stays, at none, so it can still be seen and left.
-  assert.deepEqual(choices('svc:Hosts').at(-1), ['svc:Hosts', 'Hosts', 0])
-  assert.equal(model.filterWord('sev:note'), 'Note')
-})
-
-test('a trend says only the first sight and that it is open now, never the days between', () => {
-  const now = new Date(2026, 5, 10, 12)
-  const at = (day, hour, month = 5) => new Date(2026, month, day, hour).getTime() / 1000
-  for (const none of [null, undefined, 0]) assert.equal(model.firstSeen(none, now), null)
-  const marks = (...on) => Array.from({ length: 10 }, (_, i) => on.includes(i))
-  assert.deepEqual(model.firstSeen(at(7, 23), now), { marks: marks(6, 9), words: 'First seen Jun 7, still open. Other days: no record.' })
-  assert.deepEqual(model.firstSeen(at(10, 1), now), { marks: marks(9), words: 'First seen today. Earlier days: no record.' })
-  // Older than the ten days: only today is known.
-  assert.deepEqual(model.firstSeen(at(3, 5, 1), now), { marks: marks(9), words: 'First seen Feb 3, still open. Other days: no record.' })
-  assert.match(model.firstSeen(new Date(2025, 11, 30).getTime() / 1000, now).words, /^First seen Dec 30, 2025, still open/)
-  // A server clock a little ahead is still today.
-  assert.match(model.firstSeen(at(10, 13), now).words, /^First seen today/)
-})
-
 test('a network that only rounds to 90% is named beside the count that leaves it out', () => {
   const ipam = (n) => ({ name: 'IPAM', n, nearlyFull: 1, href: '#network', issues: [] })
   const read = (subnets, n) => key('subnets', { board: { ...boardOf(subnets, [ipam(n)], { subnets: 500 }) }, services: [] })
   const zero = read([nearly], 0)
   assert.equal(zero.value, 0)
-  assert.match(zero.line, /1 more rounds to 90%/)
+  assert.match(zero.note, /1 more rounds to 90%/)
   assert.match(zero.tip, /1 more rounds to 90%/)
-  assert.match(read([nearly, net(6, 249), { ...nearly, id: 9, addr: '10.0.9.0' }], 1).line, /2 more round to 90%/)
+  assert.match(read([nearly, net(6, 249), { ...nearly, id: 9, addr: '10.0.9.0' }], 1).note, /2 more round to 90%/)
   // Counted by Infoblox, or a link network the list leaves out: nothing to add.
-  assert.doesNotMatch(read([net(6, 249), tiny], 2).line ?? '', /round/)
-})
-
-test('a filter says which line is a total, so its lines and the heading agree', () => {
-  const network = { key: 'network:1', service: 'IPAM', network: nearly }
-  const other = { key: 'dns-x', service: 'DNS' }
-  assert.equal(model.addsUpWords([network, FULL_LINE], [network, FULL_LINE, other]), ' One line is a total.')
-  assert.equal(model.addsUpWords([FULL_LINE], [FULL_LINE, other], 900), ' One line is a total.')
-  assert.equal(model.addsUpWords([other], [network, FULL_LINE, other]), '')
-  // With no network behind it the heading counts the line itself.
-  assert.equal(model.addsUpWords([FULL_LINE], [FULL_LINE]), '')
+  assert.doesNotMatch(read([net(6, 249), tiny], 2).note, /round/)
 })
 
 test('the quiet DNS line gives the two shares it could read, and never a made-up number', () => {
   const all = [['Average answer time', '64 ms'], ['Answered without an error', '62%'], ['Name not found', '36%'], ['Failed', '1.6%']]
-  assert.equal(dnsLineWords(all), 'DNS lookups, last 24 hours: 1.6% failed, 36% had no such name.')
-  assert.equal(dnsLineWords([['Name not found', '36%'], ['Failed', 'Not checked']]), 'DNS lookups, last 24 hours: 36% had no such name.')
-  assert.equal(dnsLineWords([['Name not found', 'Loading…'], ['Failed', 'no readings']]), 'DNS lookups: no failure numbers to show.')
+  assert.equal(dnsLineWords(all), 'Last 24 hours: 1.6% failed, 36% had no such name.')
+  assert.equal(dnsLineWords([['Name not found', '36%'], ['Failed', 'Not checked']]), 'Last 24 hours: 36% had no such name.')
+  assert.equal(dnsLineWords([['Name not found', 'Loading…'], ['Failed', 'no readings']]), 'No failure numbers to show.')
+})
+
+// ---------- the table ----------
+const INBOX = (key, found, extra = {}) => ({ key, service: 'DNS', sev: 'warn', title: 'the whole sentence', sub: '', seen: null, found, ...extra })
+const cells = (r, board = boardOf([])) => { const c = problemCells(r, board, new Date(2026, 11, 21, 12)); return [c.what, c.where, c.count] }
+
+test('the table says what, where and how many from what was counted, not from the sentence', () => {
+  const eight = net(8, 200, { util: 79, name: 'Guest WiFi' })
+  assert.deepEqual(cells(INBOX('subnet-utilization', { category: 'subnet-utilization', count: 1, ids: [8] }), boardOf([eight])), ['Network 79% full', 'Guest WiFi', '1'])
+  // Not among the networks read: said without a made-up share.
+  assert.deepEqual(cells(INBOX('subnet-utilization', { category: 'subnet-utilization', count: 1, ids: [9] }), boardOf([eight])), ['Network over 70% full', 'Networks', '1'])
+  assert.deepEqual(cells(INBOX('subnet-utilization', { category: 'subnet-utilization', count: 1200, ids: [] })), ['Networks over 70% full', 'Networks', '1,200'])
+  assert.deepEqual(cells(INBOX('dhcp-expired-lease', { category: 'dhcp-expired-lease', count: 2, ids: [] })), ['Expired leases', 'DHCP', '2'])
+  assert.deepEqual(cells({ ...INBOX('svc-DHCP'), service: 'DHCP', sub: '1 error · 10/18 up' }), ['Services down', 'DHCP', '8'])
+  const hosts = { ...boardOf([]), inventory: { hosts: [{ name: 'branch-a', status: 'offline' }, { name: 'b', status: 'online' }] } }
+  assert.deepEqual(cells(INBOX('hosts-offline'), hosts), ['Host offline', 'branch-a', '1'])
+})
+
+test('a count nobody read is Not known, never 0 and never blank', () => {
+  assert.equal(cells(INBOX('security'))[2], 'Not known')
+  assert.equal(cells(INBOX('some-new-kind'))[2], 'Not known')
+  assert.equal(cells({ ...INBOX('svc-DNS'), sub: '' })[2], 'Not known')
+})
+
+test('Since is a day, or Not recorded, never a guess', () => {
+  const now = new Date(2026, 11, 21, 12)
+  const at = (...d) => new Date(...d).getTime() / 1000
+  for (const none of [null, undefined, 0, NaN]) assert.equal(sinceWords(none, now), 'Not recorded')
+  assert.equal(sinceWords(at(2026, 11, 17, 8), now), 'Dec 17')
+  assert.equal(sinceWords(at(2025, 11, 30), now), 'Dec 30, 2025')
+  assert.equal(sinceWords(at(2026, 11, 21, 1), now), 'Today')
+  // A server clock a little ahead is still today.
+  assert.equal(sinceWords(at(2026, 11, 22, 1), now), 'Today')
+  // A full network's own line takes the date of the finding about it.
+  const board = { ...boardOf([net(3, 249)]), firstSeen: { 3: at(2026, 11, 17, 8) } }
+  assert.equal(problemCells(withNetworks([], board)[0], board, now).since, 'Dec 17')
+})
+
+test('good to know: hosts in no good state and licenses that ran out, and nothing when there are none', () => {
+  const nowMs = Date.UTC(2026, 11, 21, 12)
+  const board = (hosts) => ({ board: [], inventory: { hosts } })
+  assert.deepEqual(quietRows(board([{ name: 'a', status: 'online' }]), { data: { licenses: [{ name: 'L', expiry: '2099-01-01T00:00:00Z' }, { name: 'M', expiry: 'never?' }] } }, nowMs), [])
+  assert.deepEqual(quietRows(board([]), { data: null, error: new Error('x') }, nowMs), [])
+  const rows = quietRows(board([{ name: 'a', status: 'degraded' }, { name: 'b', status: 'pending' }]), { data: { licenses: [{ name: 'L', expiry: '2026-12-01T12:00:00Z' }] } }, nowMs)
+  assert.deepEqual(rows.map(r => [r.key, r.sev]), [['hosts-unsure', 'note'], ['licenses-expired', 'note']])
+  assert.deepEqual(rows.map(r => problemCells(r, board([]), new Date(nowMs)).count), ['1', '1'])
+  assert.equal(problemCells(rows[1], board([]), new Date(nowMs)).since, 'Dec 1')
 })

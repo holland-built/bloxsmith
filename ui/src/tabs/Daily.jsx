@@ -1,4 +1,3 @@
-import AboutPage from '../components/AboutPage.jsx'
 import ItemLink from '../components/ItemLink.jsx'
 import { itemCell } from '../components/itemCell.jsx'
 import { useMemo } from 'react'
@@ -25,7 +24,7 @@ import { useNewSince } from './daily/useNewSince.js'
 import { formatWhen } from '../lib/dates.js'
 import { PageTitle } from '../components/kit.jsx'
 import UpdatedPill from './UpdatedPill.jsx'
-// UpdatedPill draws with Overview's pill classes, inside an .ov-look.
+// Panels without a box (.ov-flat).
 import './Overview.css'
 
 // Per-slice status for a RAW useApi('/api/data') read.
@@ -50,11 +49,9 @@ function feedStatus(api, name) {
 
 // ---------- main ----------
 
-// The dashboard look the owner picked on 2026-11-09 (the dashboard-design
-// skill, as on Overview): a short title with an "Updated" pill, the three
-// counts as tiles in one card, and plain cards below. Each number is shown
-// once, in its tile; what is behind it is in a tip that opens on hover,
-// keyboard focus or tap, never a sentence under every number.
+// What was found, then flat panels. Each number is shown once; what is behind it
+// is in a tip that opens on hover, keyboard focus or a click, never a sentence
+// under every number.
 
 export default function Daily({ onOpenSettings }) {
   // Nothing from the account before is shown, counted, copied or kept.
@@ -92,20 +89,8 @@ export default function Daily({ onOpenSettings }) {
   const sections = () => (!ready ? STILL_CHECKING : reviewSections({ none, zonesCut: board.inventory.zonesCut, answer, since, counts, meta, totals, sec, subnets, hosts, zones, stale, at: fetchedAt }))
 
   return (
-    <div className="w-full px-6 py-5" data-tip-align="start">
-      <div className="dy-head">
-        <PageTitle>Morning review</PageTitle>
-        <div className="dy-head-end">
-        {/* The shared pill, so a failed refresh reads the same as on every
-            other page (screen audit A8). display: contents keeps it in this
-            row while .ov-look lends it the pill colours. */}
-        <span className="ov-look" style={{ display: 'contents' }}>
-          <UpdatedPill api={data} tip="When the inventory last arrived. It refreshes every 30 seconds." />
-        </span>
-        <ShareButtons ready={ready} sections={sections} />
-        </div>
-      </div>
-      <AboutPage page="Morning review" />
+    <div className="ov-flat w-full px-6 py-5" data-tip-align="start">
+      <PageTitle end={<><UpdatedPill api={data} /><ShareButtons ready={ready} sections={sections} /></>}>Morning review</PageTitle>
       <Answer answer={answer} since={since} onOpenSettings={onOpenSettings} />
       {/* The panelIds sit on the call sites, not only on the Card each wrapper
           returns: CardGrid reads panelId off its OWN direct children to apply a

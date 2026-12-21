@@ -1,7 +1,6 @@
 import TextInput from '../components/ax/TextInput.jsx'
 import Button from '../components/ax/Button.jsx'
 import '../components/ax/choices.css'
-import AboutPage from '../components/AboutPage.jsx'
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import ItemLink from '../components/ItemLink.jsx'
 import { refreshFeeds, sameJson, useApi } from '../lib/api.js'
@@ -9,6 +8,7 @@ import { WRITE_UNKNOWN, writeFailureText } from '../lib/writeFailure.js'
 import { useReadOnly, useWriteTarget } from '../lib/writeTarget.js'
 import { getRef, getRefTenant, setRefTenant, subscribeRef, validRef } from '../lib/changeRef.js'
 import { useRefGate } from '../lib/refGate.js'
+import { getGroups, useGroups } from '../lib/groups.js'
 import { authFetch, tokenFetch } from '../lib/authFetch.js'
 import { PageTitle, ReadOnlyNote } from '../components/kit.jsx'
 import UpdatedPill from './UpdatedPill.jsx'
@@ -149,14 +149,8 @@ export default function Incidents() {
   }
 
   return (
-    <div data-layout="record" className="w-full px-6 py-5">
-      <div className="ov-look inc-head">
-        <div className="ov-head">
-          <PageTitle>Incidents</PageTitle>
-          <UpdatedPill api={incApi} tip="Open incidents, by category and severity. The list refreshes every 20 seconds."  />
-        </div>
-      </div>
-      <AboutPage page="Incidents" />
+    <div data-layout="record" className="ov-flat w-full px-6 py-5">
+      <PageTitle className="inc-head" end={<UpdatedPill api={incApi} />}>Incidents</PageTitle>
       <CardGrid layoutKey="incidents">
         {/* The severity counts lead (owner, 2026-11-10): they sat under the
             whole Triage table, so the page's answer was the last thing on it.
@@ -262,7 +256,7 @@ function CategoryChips({ categories: fromServer, signals = [], truncated = false
         <Skeleton h={40} />
       ) : error ? (
         // A failed /api/incidents leaves categories at [] — without this branch
-        // a dead backend rendered "no active categories", i.e. all-clear.
+        // a dead backend rendered "No open incidents", i.e. all-clear.
         <FeedUnavailable
           label="Couldn't load Categories"
           reason={error.message || 'The incidents could not be loaded.'}
@@ -273,7 +267,7 @@ function CategoryChips({ categories: fromServer, signals = [], truncated = false
           reason={failed.length ? `Information unavailable for: ${failed.join(', ')}` : undefined}
         />
       ) : categories.length === 0 ? (
-        <Empty>no active categories</Empty>
+        <Empty>No open incidents</Empty>
       ) : (
         <div className="flex flex-wrap gap-2">
           {categories.map((c) => {
@@ -568,6 +562,8 @@ function actionState(r) {
 function SocQueue({ rows, loading, error, unavailable, reason, onRetry, statusReview, openActionId, onOpenAction, panelId }) {
   const ro = useReadOnly()
   const gate = useRefGate()
+  // Resolve and Reopen are Automation's, so with that part off they are not offered.
+  const changes = useGroups().automation
   const { COLORS } = useChartTheme()
   // Open first, then worst first, so what still needs doing leads.
   const ordered = useMemo(
@@ -622,7 +618,7 @@ function SocQueue({ rows, loading, error, unavailable, reason, onRetry, statusRe
           <div className="flex flex-col gap-0.5">
             <div className="inc-status">
               <span className={`inc-state rounded-full ${s.cls}`}>{s.word}</span>
-              <button
+              {changes && <button
                 type="button"
                 data-action-status={r.id}
                 disabled={!statusReview.ready || st.pending || st.stale || ro.blocked || gate.blocked}
@@ -632,9 +628,9 @@ function SocQueue({ rows, loading, error, unavailable, reason, onRetry, statusRe
                 className={s.resolved ? 'inc-quiet' : 'inc-act'}
               >
                 {st.pending ? 'saving…' : s.resolved ? 'Reopen' : 'Resolve'}
-              </button>
+              </button>}
             </div>
-            {gate.blocked && <span className="text-note text-muted">Add a change reference to {s.resolved ? 'reopen' : 'resolve'}.</span>}
+            {changes && gate.blocked && <span className="text-note text-muted">Add a change reference to {s.resolved ? 'reopen' : 'resolve'}.</span>}
             {st.note && <span role="status" className="text-note whitespace-normal" style={{ color: st.bad ? COLORS.crit : COLORS.warn }}>{st.note}</span>}
           </div>
         )
@@ -660,12 +656,12 @@ function SocQueue({ rows, loading, error, unavailable, reason, onRetry, statusRe
       ) : error ? (
         <FeedUnavailable label="Couldn't load Suggested actions" reason={error.message || undefined} onRetry={onRetry} />
       ) : rows.length === 0 ? (
-        <Empty>no pending actions</Empty>
+        <Empty>No suggested actions</Empty>
       ) : (
         <>
-          <ReadOnlyNote ro={ro} what="Resolve and Reopen are off." />
+          {changes && <ReadOnlyNote ro={ro} what="Resolve and Reopen are off." />}
           {statusReview.closedWhy && <p role="status" className="text-note text-warn mb-2">{statusReview.closedWhy} Nothing was sent. Review it again.</p>}
-          {gate.box}
+          {changes && gate.box}
           <DataTable rows={ordered} columns={columns} maxHeight={420} rowCap={150} rowKey={(r, i) => `${r.id ?? r.display_id ?? ''}|${i}`} />
           {openActionId != null && <ActionDetailDrawer actionId={openActionId} onClose={() => onOpenAction(null)} />}
         </>
@@ -689,6 +685,7 @@ const sentRef = (ref) => (validRef(ref) ? ref.trim() : '')
 // Why an open review no longer matches what is there now, or '' while it does.
 function reviewStale(review, { rows, target, ref, current }) {
   const now = target.data
+  if (!getGroups().automation) return 'Automation was switched off.'
   if (!current) return 'The account changed.'
   const row = rows.find((r) => r.id === review.id)
   if (!row) return 'This incident is no longer in the list.'
@@ -770,6 +767,7 @@ function useListAccount() {
 }
 
 function useStatusReview(actionsApi, rows, { target, tenant, current, ready }) {
+  useGroups() // a review closes when Automation is switched off
   const ref = useSyncExternalStore(subscribeRef, getRef, () => '')
   const [review, setReview] = useState(null)
   const [closedWhy, setClosedWhy] = useState('')
@@ -810,7 +808,7 @@ function useStatusReview(actionsApi, rows, { target, tenant, current, ready }) {
 
   function open(id) {
     const row = rows.find((r) => r.id === id)
-    if (!row || !ready) return
+    if (!row || !ready || !getGroups().automation) return
     const known = target.data?.known ? target.data : null
     setClosedWhy('')
     setReview({
@@ -934,7 +932,7 @@ function StatusReviewDrawer({ review: r, tenant, ready, rows, refresh, open, con
           <>
             <Button onClick={close} label="Close" />
             {(r.unknown || (r.phase === 'done' && !caughtUp)) && <Button onClick={() => refresh(r)} label="Refresh the list" />}
-            {r.phase === 'done' && <Button disabled={!caughtUp || !ready} onClick={() => open(r.id)} label={reopening ? 'Resolve this incident' : 'Reopen this incident'} />}
+            {r.phase === 'done' && <Button disabled={!caughtUp || !ready || !getGroups().automation} onClick={() => open(r.id)} label={reopening ? 'Resolve this incident' : 'Reopen this incident'} />}
           </>
         ) : (
           <>

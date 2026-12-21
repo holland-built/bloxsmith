@@ -2,8 +2,6 @@ import { hostBuckets, subnetBands } from '../lib/inventoryCharts.js'
 import { dnsQueryRows, dnsVolumeRows, threatDays, trafficTotal } from '../lib/trafficCharts.js'
 import { fmtShortDay } from '../lib/chartFormat.js'
 import { dataVia } from '../lib/via.js'
-import AboutPage from '../components/AboutPage.jsx'
-import StatusDot from '../components/ax/StatusDot.jsx'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { SLOW_COLD_TIMEOUT_MS, useApi } from '../lib/api.js'
 import { healthMetric } from '../lib/dnsHealth.js'
@@ -13,25 +11,24 @@ import { chartType } from '../charts/chartList.js'
 import { DataTable } from '../components/DataTable.jsx'
 import { useSavedChartPanels } from '../components/useSavedChartPanels.jsx'
 import Tip from '../components/Tip.jsx'
+import AlsoToday from './overview/AlsoToday.jsx'
 import Briefing from './overview/Briefing.jsx'
-import { FoldMark } from './overview/Evidence.jsx'
-import KeyNumbers from './overview/KeyNumbers.jsx'
 import LicenceUse from './overview/LicenceUse.jsx'
 import { useLastGood } from './overview/useLastGood.js'
 import { boardFrom, HEALTH_LINE, shown, tiles, verdict } from './overview/board.js'
-import { dnsTrend, openProblems, uncheckedServices, vsWords, worst } from './overview/model.js'
+import { dnsTrend, openProblems, vsWords, worst } from './overview/model.js'
 import './Overview.css'
-import { formatDay, formatTime } from '../lib/dates.js'
-import { useUpdate } from '../lib/updateState.js'
+import { formatDay } from '../lib/dates.js'
+import { linkOn, useGroups } from '../lib/groups.js'
+import { jumpToPanel } from '../lib/jumpToPanel.js'
 import { useView } from '../lib/view.js'
 
-// What needs action leads, beside the evidence for the picked line; the day's
-// facts and the services follow, then the panels, the key numbers first.
+// The answer, five numbers and one table lead. Everything else is one closed
+// section under them, which reads nothing until it is opened.
 
 // Draws its children once the box is within 400px of the screen, or once the
 // browser is idle after the first draw, whichever comes first, with ChartLoading
-// of the same height until then. Chart loads its drawings lazily, so the
-// briefing can render before the chart library is ready.
+// of the same height until then.
 // It still loads on every visit, just after the page has drawn: a placeholder
 // that waited for a scroll would sit there saying "Loading…" about something
 // that is not loading, which is what readers and the page checks would hear.
@@ -60,63 +57,72 @@ function WhenNear({ h, children }) {
 const fmt = (v, d = 0) => (typeof v === 'number' ? v.toLocaleString(undefined, { maximumFractionDigits: d }) : '—')
 const n0 = (v) => (typeof v === 'number' ? v.toLocaleString() : '—')
 const seenDay = (t) => new Date(t * 1000).toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' })
-const TONE_WORD = { crit: 'Critical', warn: 'Warning', note: 'Note', ok: 'Healthy', neutral: 'Unknown' }
+const TONE_WORD = { crit: 'Critical', warn: 'Warning', note: 'Note' }
 
 export default function Overview() {
-  const savedCharts = useSavedChartPanels('overview')
   const licenses = useApi('/api/csp/license-alerts', { poll: 30000 })
   const dns = useApi('/api/csp/dns-qps', { poll: 30000 })
-  // Answer time and success share over the last 24 hours, shown under the DNS
-  // chart. Read once a minute: a day's average barely moves in 30 seconds.
+  // The share of lookups that failed, over the last 24 hours. Read once a
+  // minute: a day's average barely moves in 30 seconds.
   const health = useApi('/api/csp/dns-health', { poll: 60000, waitForRefetch: true })
-  // The whole last 24 hours counted on the server, not the newest 500 rows.
-  const audit = useApi('/api/csp-audit-count', { poll: 60000, coldMs: SLOW_COLD_TIMEOUT_MS })
-  const board = useBoard(dns, health, licenses, audit)
+  const board = useBoard(dns, health)
   const threats = useApi('/api/csp/threats', { poll: 30000 })
-  const analytics = useApi('/api/dns-analytics', { poll: 30000 })
+  const services = tiles(board)
+
+  // "Show every panel" opens the section on arrival, and again when it is picked.
+  const advanced = useView() === 'advanced'
+  const [open, setOpen] = useState(advanced)
+  useEffect(() => { if (advanced) setOpen(true) }, [advanced])
+  // Which panel to go to once the section is drawn.
+  const [goTo, setGoTo] = useState('')
+  useEffect(() => { if (open && goTo) { jumpToPanel(goTo); setGoTo('') } }, [open, goTo])
 
   return (
     <div className="w-full px-6 py-5">
-      <Briefing board={board} services={tiles(board)} licenses={licenses} audit={audit} updated={<Updated board={board} />} details={<ServiceBoard board={board} services={tiles(board)} />} />
-      <Panels>
-        <CardGrid layoutKey="overview">
-          <KeyNumbers panelId="overview-key-numbers" board={board} services={tiles(board)} dns={dns} threats={threats} />
-          <DnsHero panelId="dns-hero" dns={dns} health={health} />
-          <OverviewHosts panelId="overview-hosts" inventory={board.inventory} />
-          <OverviewSubnets panelId="overview-subnets" inventory={board.inventory} />
-          <ThreatLookups panelId="overview-threat-lookups" threats={threats} />
-          <DnsDays panelId="overview-dns-days" analytics={analytics} />
-          <ServiceHistory panelId="overview-services" board={board} />
-          <LicenseInventory panelId="license-inventory" licenses={licenses} />
-          <LicenceUse panelId="licence-use" />
-          {savedCharts}
-        </CardGrid>
-      </Panels>
-      <AboutPage page="Overview" />
+      <Briefing board={board} services={services} licenses={licenses} dns={dns} threats={threats} onLicenses={() => { setOpen(true); setGoTo('license-inventory') }} />
+      <section className="ov-charts" aria-labelledby="ov-charts-title">
+        <h2 id="ov-charts-title">
+          <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} aria-controls={open ? 'ov-panels' : undefined}>
+            <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="m6 3.5 4.5 4.5L6 12.5" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" /></svg>
+            Charts, licenses and saved panels
+          </button>
+        </h2>
+        {open && <div id="ov-panels"><Rest board={board} services={services} licenses={licenses} dns={dns} health={health} threats={threats} /></div>}
+      </section>
     </div>
   )
 }
 
-// The panels are always on the page in Advanced. Novice keeps them behind one
-// name, closed on arrival. They are drawn either way, so opening them or
-// switching asks Infoblox for nothing, and panels on screen stay there.
-function Panels({ children }) {
-  const advanced = useView() === 'advanced'
-  const [open, setOpen] = useState(advanced)
-  if (advanced && !open) setOpen(true)
+/** Everything that is not the answer. Its own reads start when it is opened and stop when it is closed. */
+function Rest({ board, services, licenses, dns, health, threats }) {
+  const savedCharts = useSavedChartPanels('overview')
+  const analytics = useApi('/api/dns-analytics', { poll: 30000 })
+  // The whole last 24 hours counted on the server, not the newest 500 rows.
+  const audit = useApi('/api/csp-audit-count', { poll: 60000, coldMs: SLOW_COLD_TIMEOUT_MS })
   return (
-    <section className="ov-charts" aria-labelledby="ov-charts-title">
-      <h2 id="ov-charts-title">
-        {advanced ? 'Panels' : <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} aria-controls="ov-panels">Charts, licenses and saved panels<FoldMark /></button>}
-      </h2>
-      <div id="ov-panels" hidden={!open}>{children}</div>
-    </section>
+    <>
+      <div className="ov-pair">
+        <AlsoToday board={board} services={services} licenses={licenses} audit={audit} />
+        <ServiceBoard board={board} />
+      </div>
+      <CardGrid layoutKey="overview">
+        <DnsHero panelId="dns-hero" dns={dns} health={health} />
+        <OverviewHosts panelId="overview-hosts" inventory={board.inventory} />
+        <OverviewSubnets panelId="overview-subnets" inventory={board.inventory} />
+        <ThreatLookups panelId="overview-threat-lookups" threats={threats} />
+        <DnsDays panelId="overview-dns-days" analytics={analytics} />
+        <ServiceHistory panelId="overview-services" board={board} />
+        <LicenseInventory panelId="license-inventory" licenses={licenses} />
+        <LicenceUse panelId="licence-use" />
+        {savedCharts}
+      </CardGrid>
+    </>
   )
 }
 
 // ---------- the board's data ----------
 
-function useBoard(dns, dnsHealth, licenses, audit) {
+function useBoard(dns, dnsHealth) {
   // The other half of the pair described in ConnStatus.jsx: the header's
   // status dot polls this same url, and whichever asks second adopts the
   // first's result instead of fetching 294KB again.
@@ -131,7 +137,7 @@ function useBoard(dns, dnsHealth, licenses, audit) {
   // The time the inventory payload arrived, not the time of this render: a
   // render caused by another feed must not make old inventory look fresh.
   const fetchedAt = useMemo(() => (data.data ? new Date() : null), [data.data])
-  return boardFrom({ data, sec, inc, health, sitelists, dns, dnsHealth, licenses, audit, events, fetchedAt })
+  return boardFrom({ data, sec, inc, health, sitelists, dns, dnsHealth, events, fetchedAt })
 }
 
 // Fourteen days would need a daily history Bloxsmith does not keep. What it
@@ -169,23 +175,16 @@ function Strip({ issues, state, v, days = 10 }) {
   )
 }
 
-// An issue as a pill: its title on screen; severity, age and detail in the tip.
-// A standing issue (first seen more than a day ago) is drawn hollow, so old
-// debt does not shout like a new outage. "Ask AI" shows on the row under the
-// pointer or with focus, always on touch screens (owner, 2026-11-09), and so
-// does "Open".
+// An issue by name, with its severity, age and detail in the tip. The way to it
+// and "Ask AI" are beside it.
 function Issue({ r }) {
-  const tip = `${TONE_WORD[r.sev]}${r.fresh ? ', new' : ''}: ${r.title}${r.sub ? ` — ${r.sub}` : ''} · ${r.seen ? `open since ${seenDay(r.seen)}` : 'first seen not tracked'}`
+  const parts = useGroups()
+  const tip = `${TONE_WORD[r.sev]}${r.fresh ? ', new' : ''}: ${r.title}${r.sub ? `, ${r.sub}` : ''} · ${r.seen ? `open since ${seenDay(r.seen)}` : 'first seen not recorded'}`
   return (
     <li data-inbox-row={r.key} className="ov-issue">
-      {/* The pill is not a link, so tapping it opens its tip instead of
-          leaving the page. "Open" beside it goes to where it is fixed. */}
-      <Tip tip={tip} className={`ov-flag ${r.sev}${r.fresh || r.health ? '' : ' standing'}`}>
-        <span aria-hidden="true" className={`ov-dot ${r.sev}`} />
-        {r.title}
-      </Tip>
-      <a href={r.href} aria-label={`Open: ${r.title}`} className="ov-act ov-ask">Open</a>
-      {r.ask && <a href={`#ai?q=${encodeURIComponent(r.ask)}`} aria-label={`Ask the AI: ${r.ask}`} className="ov-act ov-ask">Ask AI</a>}
+      <Tip tip={tip} className="ov-flag"><span aria-hidden="true" className={`ov-dot ${r.sev}`} />{r.title}</Tip>
+      {linkOn(parts, r.href) && <a href={r.href} aria-label={`Open: ${r.title}`}>Open</a>}
+      {r.ask && <a href={`#ai?q=${encodeURIComponent(r.ask)}`} aria-label={`Ask AI: ${r.ask}`}>Ask AI</a>}
     </li>
   )
 }
@@ -193,105 +192,25 @@ function Issue({ r }) {
 function IssueList({ b, checked, none }) {
   const open = openProblems(b)
   if (open.length) return <ul className="ov-issues">{open.map((r) => <Issue key={r.key} r={r} />)}</ul>
-  return <span className="ov-muted">{checked === 'loading' ? 'Checking…' : checked ? none || 'No open issues' : 'Not checked'}</span>
+  return <span className="text-muted">{checked === 'loading' ? 'Checking…' : checked ? none || 'No open issues' : 'Not checked'}</span>
 }
 
-// The board can be folded to one line of counts, so the charts below come up
-// to the top (owner, 2026-11-09). The choice is kept in this browser only.
-const BOARD_KEY = 'bloxsmith.overview.boardHidden'
-
-/** True or false once somebody has chosen; null until then. */
-function readHidden() {
-  try {
-    const saved = localStorage.getItem(BOARD_KEY)
-    return saved === null ? null : saved === '1'
-  } catch {
-    return null
-  }
-}
-
-// "DNS 1 warning, 1 note · IPAM 1 critical", or "no open issues". It never
-// claims "no open issues" while a feed is still loading or failed to load,
-// the same rule the open board follows.
-function boardSummary(rows, checked, unchecked) {
-  const parts = rows
-    .map((b) => {
-      const n = (sev) => openProblems(b).filter((r) => r.sev === sev).length
-      const words = [['crit', 'critical'], ['warn', 'warning'], ['note', 'note']]
-        .filter(([sev]) => n(sev))
-        .map(([sev, w]) => `${n(sev)} ${w}${n(sev) > 1 && sev !== 'crit' ? 's' : ''}`)
-      return words.length ? `${b.name} ${words.join(', ')}` : null
-    })
-    .filter(Boolean)
-  const states = rows.map((b) => checked[b.name])
-  const tail = states.some((c) => !c) || unchecked.length ? 'some items not checked' : states.includes('loading') ? 'still checking' : null
-  if (!parts.length) return tail ? `none found yet, ${tail}` : 'no open issues'
-  return tail ? `${parts.join(' · ')} · ${tail}` : parts.join(' · ')
-}
-
-function ServiceBoard({ board, services }) {
-  const view = useView()
-  // Set when the page opens: switching view never changes a page already open.
-  const [hidden, setHidden] = useState(() => readHidden() ?? view === 'novice')
-  const toggle = () => {
-    const next = !hidden
-    setHidden(next)
-    try {
-      localStorage.setItem(BOARD_KEY, next ? '1' : '0')
-    } catch {
-      // Storage off: the choice lasts until the page reloads.
-    }
-  }
+function ServiceBoard({ board }) {
   return (
-    <section className="br-fold" aria-labelledby="ov-board">
-      <h2 id="ov-board"><button type="button" onClick={toggle} aria-expanded={!hidden} aria-controls="ov-board-table">Service details<FoldMark /></button></h2>
-      {hidden && <p className="br-fold-line" data-board-summary="">{boardSummary(board.board, board.issuesChecked, uncheckedServices(services))}</p>}
-      <div id="ov-board-table" hidden={hidden} role="region" aria-label="Service board" tabIndex={0} className="ov-board-box">
-        <table role="table" className="ov-board" data-board="">
-          <thead role="rowgroup" className="ov-board-head">
-            <tr role="row"><th role="columnheader" scope="col"><span className="sr-only">Service</span></th><th role="columnheader" scope="col"><span className="sr-only">Open issues</span></th></tr>
-          </thead>
-          <tbody role="rowgroup">
-            {board.board.map((b) => {
-              return (
-                <tr role="row" key={b.name} data-board-row={b.name}>
-                  <th role="rowheader" scope="row"><a href={b.href}>{b.name}</a></th>
-                  <td role="cell" className="ov-mid"><IssueList b={b} checked={board.issuesChecked[b.name]} none={board.noneLabel[b.name]} /></td>
-                </tr>
-              )
-            })}
-          </tbody>
-        </table>
-      </div>
+    <section aria-labelledby="ov-board">
+      <h3 id="ov-board">Service details</h3>
+      <table className="ov-board" data-board="">
+        <thead className="sr-only"><tr><th scope="col">Service</th><th scope="col">Open issues</th></tr></thead>
+        <tbody>
+          {board.board.map((b) => (
+            <tr key={b.name} data-board-row={b.name}>
+              <th scope="row"><a href={b.href}>{b.name}</a></th>
+              <td><IssueList b={b} checked={board.issuesChecked[b.name]} none={board.noneLabel[b.name]} /></td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
     </section>
-  )
-}
-
-// "Updated 11:02 PM" from when the inventory arrived, not when the page drew.
-// Its tip is the coverage line: what was loaded, and what could not be.
-function appVersionLabel(info, installedVersion, checkError) {
-  const current = String(info?.current || installedVersion || '').replace(/^v/, '')
-  const latest = String(info?.latest || '').replace(/^v/, '')
-  if (!current) return 'Version unknown'
-  if (current.startsWith('dev-')) return `Version ${current} (development build)`
-  if (checkError || info?.error) return `Version ${current} (latest unchecked)`
-  if (info?.checkDisabled) return `Version ${current} (update check off)`
-  if (info?.available && latest) return `Version ${current} (update ${latest} available)`
-  if (latest === current) return `Version ${current} (latest)`
-  if (latest) return `Version ${current} (latest release ${latest})`
-  return `Version ${current}`
-}
-
-function Updated({ board }) {
-  const { info, checkError, checkPending } = useUpdate()
-  const { data: appStatus } = useApi('/api/vault/status', { poll: 30000, adoptIfFresherThan: 2000, live: true })
-  const label = board.feedDown ? 'Information is unavailable' : board.older ? 'Showing an earlier copy' : board.stale ? (board.inventoryStale && board.fetchedAt ? `Couldn't refresh · ${formatTime(board.fetchedAt)}` : "Couldn't refresh") : board.fetchedAt ? `Updated ${formatTime(board.fetchedAt)}` : 'Checking…'
-  const versionLabel = appVersionLabel(info, appStatus?.version, checkError || !navigator.onLine || checkPending)
-  return (
-    <Tip tip={board.coverage || null} className="ov-pill" data-coverage="" data-updated="">
-      <StatusDot state={board.feedDown || board.stale ? 'down' : board.fetchedAt ? '' : 'wait'} />{label}
-      {versionLabel && <span data-app-version="">{versionLabel}</span>}
-    </Tip>
   )
 }
 

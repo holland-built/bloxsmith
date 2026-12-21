@@ -236,8 +236,7 @@ test('every reported contrast failure uses its tested pair', () => {
     ['tabs/BestPractices.css', '.bp-ring.warn', '--color-on-warn', '--ov-warn'],
     ['tabs/Overview.css', '.ov-chip.warn', '--pill-warn-fg', '--pill-warn-bg'],
     ['tabs/Incidents.css', '.inc-state.open', '--pill-warn-fg', '--pill-warn-bg'],
-    ['tabs/overview/Briefing.css', '.br a.br-btn', '--color-on-accent', '--color-accent'],
-    ['tabs/overview/Briefing.css', '.br-new', '--color-txt', '--color-accent-muted'],
+    ['tabs/overview/Briefing.css', '.ov-need', '--pill-warn-fg', '--pill-warn-bg'],
   ]
   for (const [file, selector, fg, bg] of cases) {
     const source = fs.readFileSync(path.join(SRC, file), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
