@@ -560,10 +560,21 @@ const MOST_FAILED = { key: 'count', dir: 'desc' }
 const NO_SORTS = []
 
 function FailedLookups({ panelId, advanced }) {
+  const { failed } = useHashParams()
   const [win, setWin] = useState(readWindow)
   // Totals over hours or days, so once a minute is plenty.
   const feed = useAccountFeed(useApi(failuresUrl(win), { poll: 60000 }))
   const now = failuresView(feed, win)
+  // The zone list now comes first. A failed-lookups link should still land
+  // on the affected names, without pulling the reader back on later polls.
+  const jumped = useRef(false)
+  useEffect(() => {
+    if (failed !== '1') { jumped.current = false; return }
+    if (!jumped.current && now.state !== 'loading') {
+      jumped.current = true
+      jumpToPanel(panelId)
+    }
+  }, [failed, now.state, panelId])
   const whole = isWhole(now)
   // A refresh that fails, in whole or in part, leaves the last whole reading of
   // this same period on screen.

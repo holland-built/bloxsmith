@@ -229,7 +229,7 @@ export const DNS_FAILED_REVIEW = 5
 
 function lookupsProblem(b) {
   if (b.name !== 'DNS' || !(b.failShare >= DNS_FAILED_REVIEW)) return null
-  return { key: 'dns-lookups-failed', sev: 'warn', title: `${fmtShare(b.failShare)} of DNS lookups failed`, sub: 'last 24 hours', href: '#dns', ask: 'Why are DNS lookups failing?', seen: null, health: true }
+  return { key: 'dns-lookups-failed', sev: 'warn', title: `${fmtShare(b.failShare)} of DNS lookups failed`, sub: 'last 24 hours', href: '#dns?failed=1', ask: 'Why are DNS lookups failing?', seen: null, health: true }
 }
 
 /** The same shares the DNS row shows when it is a problem. */
