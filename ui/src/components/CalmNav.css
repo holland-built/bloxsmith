@@ -37,3 +37,9 @@
 [data-theme="light"] .calm-frame .quick-zones { --color-card-border:#d2d2d7; --color-card:#f5f5f7; --color-muted:#66666b; --color-link:#0066cc }
 .calm-frame .quick-zones .zone-panel { --color-bg:var(--page) }
 .calm-frame .quick-zones .inline-change { line-height:22px }
+.calm-side .frame-conn { width:100%; max-width:none; gap:10px; padding:6px 8px; min-height:48px }
+.calm-side .calm-avatar { flex:none; display:grid; place-items:center; width:32px; height:32px; border:1px solid var(--line); border-radius:8px; background:var(--card); font-size:var(--text-label); font-weight:600; color:var(--text) }
+.calm-side .calm-account { flex:1; display:grid; row-gap:0; line-height:20px }
+.calm-side .calm-account > span:first-child { font-weight:500 }
+.calm-side .calm-account > :is(small,[data-state]) { font-size:var(--text-label); font-weight:400; line-height:18px }
+.calm-side .calm-account > small { color:var(--quiet) }

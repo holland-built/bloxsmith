@@ -500,7 +500,7 @@ export default function App() {
         <div style={{ display: 'contents' }} inert={showAccounts || showHeaderHelp}>
           <div className={calm ? 'frame-root calm-frame' : 'frame-root'}>
             {calm && <CalmNav tab={tab} allowed={allowed} settings={openSettings} brand={() => setShowBrand(true)}>
-              <ConnStatus write={write} foot={foot[0]} />
+              <ConnStatus calm write={write} foot={foot[0]} />
             </CalmNav>}
             {/* A button, not a link: the address hash is the router. */}
             <button type="button" className="frame-skip" onClick={() => mainRef.current?.focus()}>Skip to content</button>

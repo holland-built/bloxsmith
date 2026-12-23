@@ -93,7 +93,7 @@ const subscribeHash = (cb) => {
 }
 
 /** The account in the header. What a change to it would do goes to `foot`, the bottom bar. */
-export default function ConnStatus({ write, foot }) {
+export default function ConnStatus({ write, foot, calm = false }) {
   const parts = useGroups()
   const [locked, setLocked] = useState(false)
   const [open, setOpen] = useState(false)
@@ -313,7 +313,19 @@ export default function ConnStatus({ write, foot }) {
   // The name and state wrap instead of truncating, however many lines it takes,
   // because "Changes allowed in another account" cut to "Changes…" would hide
   // the one part that matters before Provision is pressed.
-  const body = (
+  // The side menu's account row: initials, the name, and a quieter line under
+  // it with the state, what a change would do, or where the account lives.
+  const initials = (shownName || 'Account').split(/[\s._/-]+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join('')
+  const body = calm ? (
+    <>
+      <span className="calm-avatar" aria-hidden="true">{initials}</span>
+      <span className="frame-conn-body calm-account">
+        <span>{shownName || 'Account'}</span>
+        {stateWord ? <span data-state className={stateTone}>{stateWord}</span> : <small>{writeWords || 'Infoblox Portal'}</small>}
+      </span>
+      {canSwitch && <NavIcon name="caret" size={12} />}
+    </>
+  ) : (
     <>
       <span className="w-2 h-2 rounded-full shrink-0" style={{ background: color }} />
       <span className="frame-conn-body">
