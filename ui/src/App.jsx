@@ -506,7 +506,7 @@ export default function App() {
             <button type="button" className="frame-skip" onClick={() => mainRef.current?.focus()}>Skip to content</button>
             <CalmNav tab={tab} allowed={allowed} logo={logo} settingsRef={sideSettings}
               settings={() => { fromSide.current = true; setShowAccounts(true) }} brand={() => setShowBrand(true)}>
-              <ConnStatus calm write={write} foot={foot[0]} />
+              <ConnStatus write={write} foot={foot[0]} />
             </CalmNav>
             <div className="frame-col">
               <header className="calm-top" ref={followHeader}>
@@ -516,7 +516,7 @@ export default function App() {
                 <UpdateButton />
                 <details key={tab}><summary aria-label="More pages">•••</summary>
                   <div className="more-pages">
-                    <nav aria-label="All parts" className="frame-parts">{shownParts.map(p => <a key={p.id} aria-current={p.id === part?.id ? 'true' : undefined} href={p.id === 'dashboard' ? '#assets' : p.links[0]?.href}>{p.id === 'dashboard' ? 'Devices' : p.label}</a>)}</nav>
+                    <nav aria-label="All parts" className="frame-parts">{shownParts.map(p => <a key={p.id} aria-current={(p.id === 'dashboard' ? tab === 'assets' : p.id === part?.id) ? 'true' : undefined} href={p.id === 'dashboard' ? '#assets' : p.links[0]?.href}>{p.id === 'dashboard' ? 'Devices' : p.label}</a>)}</nav>
                     <div className="frame-tools"><PageHelp anchor={activeLabel} /><PartsMenu buttonRef={settingsBtnRef} note={settingsNote} onSettings={openSettings} /></div>
                   </div>
                 </details>

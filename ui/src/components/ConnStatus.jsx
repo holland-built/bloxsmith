@@ -93,7 +93,7 @@ const subscribeHash = (cb) => {
 }
 
 /** The account in the header. What a change to it would do goes to `foot`, the bottom bar. */
-export default function ConnStatus({ write, foot, calm = false }) {
+export default function ConnStatus({ write, foot }) {
   const parts = useGroups()
   const [locked, setLocked] = useState(false)
   const [open, setOpen] = useState(false)
@@ -199,14 +199,12 @@ export default function ConnStatus({ write, foot, calm = false }) {
   // name with "feed error" or "no data" — and once the write words moved in
   // beside it, "feed error · Changes allowed" named no tenant at all, which is
   // the one thing a permission verdict must never leave out.
-  let color = 'var(--color-crit)'
   let stateWord = 'offline'
   let stateTone = 'text-crit'
   if (isLocked) {
     stateWord = 'locked'
   } else if ((!status && statusLoading) || (statusOk && !rows && !dataError && dataLoading)) {
     // No answer yet is not "offline" or "empty".
-    color = 'var(--color-muted)'
     stateWord = 'checking'
     stateTone = 'text-muted'
   } else if (statusOk && failedFeeds.length && pageReadsData) {
@@ -215,14 +213,11 @@ export default function ConnStatus({ write, foot, calm = false }) {
     const list = new Intl.ListFormat('en').format(failedFeeds.map((k) => ({ leases: 'address leases', subnets: 'networks' }[k] ?? k)))
     stateWord = `${list[0].toUpperCase()}${list.slice(1)} didn't load`
   } else if (statusOk && hasData) {
-    color = 'var(--color-ok)'
     stateWord = ''
   } else if (statusOk && feedsDegraded) {
     // Nothing on this page comes from the lists that failed.
-    color = 'var(--color-muted)'
     stateWord = ''
   } else if (statusOk) {
-    color = 'var(--color-warn)'
     stateWord = 'empty'
     stateTone = 'text-warn'
   }
@@ -316,7 +311,7 @@ export default function ConnStatus({ write, foot, calm = false }) {
   // The side menu's account row: initials, the name, and a quieter line under
   // it with the state, what a change would do, or where the account lives.
   const initials = (shownName || 'Account').split(/[\s._/-]+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join('')
-  const body = calm ? (
+  const body = (
     <>
       <span className="calm-avatar" aria-hidden="true">{initials}</span>
       <span className="frame-conn-body calm-account">
@@ -324,27 +319,6 @@ export default function ConnStatus({ write, foot, calm = false }) {
         {stateWord ? <span data-state className={stateTone}>{stateWord}</span> : <small>{writeWords || 'Infoblox Portal'}</small>}
       </span>
       {canSwitch && <NavIcon name="caret" size={12} />}
-    </>
-  ) : (
-    <>
-      <span className="w-2 h-2 rounded-full shrink-0" style={{ background: color }} />
-      <span className="frame-conn-body">
-        {shownName && (
-          <span>{shownName}</span>
-        )}
-        {stateWord && (
-          <span
-            data-state
-            className={stateTone}
-          >
-            {stateWord}
-          </span>
-        )}
-      </span>
-      {/* A chip that opens a tenant list says so; one tenant is not a choice. */}
-      {canSwitch && (
-        <NavIcon name="caret" size={12} />
-      )}
     </>
   )
   const chipCls = 'frame-conn'

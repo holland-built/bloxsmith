@@ -481,7 +481,7 @@ function ChatCard({ panelId }) {
     fit()
     const observer = new ResizeObserver(fit)
     observer.observe(card)
-    const header = document.querySelector('.frame-top')
+    const header = document.querySelector('.calm-top')
     if (header) observer.observe(header)
     window.addEventListener('resize', fit)
     return () => { observer.disconnect(); window.removeEventListener('resize', fit) }

@@ -136,7 +136,8 @@ for (const theme of ['light', 'dark']) {
     await page.emulateMedia({ media: 'print' });
     await expect(report(page)).toBeVisible(); await expect(print(page)).not.toBeVisible();
     await expect(page.getByRole('button', { name: 'Parts and settings', exact: true })).not.toBeVisible();
-    await expect(page.locator('.frame-top')).not.toBeVisible();
+    await expect(page.locator('.calm-top')).toBeHidden();
+    await expect(page.locator('.calm-side')).toBeHidden();
     await expect(page.locator('.frame-sub')).not.toBeVisible();
     await expect(page.locator('.frame-foot')).not.toBeVisible();
     await expect(page.locator('[data-tab-live]')).not.toBeVisible();

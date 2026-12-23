@@ -41,8 +41,9 @@ for (let i = 1; i < 16; i++) {
       await openMore(page);
       await expect(allParts(page)).toHaveText(on.map(word));
     } else {
-      await expect(tabs(page)).toHaveText(on.map(word));
-      await expect(tabs(page).first()).toHaveAttribute('aria-current', 'page');
+      await openMore(page);
+      await expect(allParts(page)).toHaveText(on.map(word));
+      await expect(allParts(page).first()).toHaveAttribute('aria-current', 'true');
     }
     await expect.poll(() => new URL(page.url()).hash).toBe(FIRST[on[0]]);
     await expect(page.locator('main [data-group-off]')).toHaveCount(0);
@@ -69,9 +70,9 @@ test('a tick changes the open page at once, and comes back', async ({ page }) =>
   await tick(page, 'Reports').click();
   await expect(tick(page, 'Reports')).not.toBeChecked();
   await expect(page.locator('main [data-group-off]')).toContainText('Turn on Reports');
-  await expect(tabs(page)).toHaveText(['Dashboard', 'Automation', 'Demos']);
+  await expect(allParts(page)).toHaveText(['Devices', 'Automation', 'Demos']);
   await tick(page, 'Reports').click();
-  await expect(tabs(page)).toHaveText(['Dashboard', 'Automation', 'Reports', 'Demos']);
+  await expect(allParts(page)).toHaveText(['Devices', 'Automation', 'Reports', 'Demos']);
   await expect(page.locator('main [data-group-off]')).toHaveCount(0);
   await page.keyboard.press('Escape');
   await expect(menu(page)).toHaveCount(0);

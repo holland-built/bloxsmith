@@ -1,4 +1,4 @@
-import { test, expect } from './fixtures';
+import { test, expect, openMore } from './fixtures';
 import type { Page } from '@playwright/test';
 import { expectBoundedScroll } from './scroll-box-helpers';
 
@@ -98,6 +98,7 @@ test('every problem in the strip is drawn in the problem colour, whatever its se
 test('Help opens the section for this page', async ({ page }) => {
   await page.route('**/api/best-practices', (r) => r.fulfill(json({ checks })));
   await page.goto('/#best-practices');
+  await openMore(page);
   await page.getByRole('button', { name: 'Help for this page' }).click();
   await expect(page.getByRole('dialog')).toContainText('Help: Setup check');
   await expect(page.getByRole('dialog')).toContainText('What it is for: Find problems in your Infoblox setup.');

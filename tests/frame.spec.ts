@@ -32,7 +32,9 @@ for (const [hash, title, part, lit] of PAGES) {
     await expect(h1).toHaveText(title);
     await expect(h1).toHaveCount(1);
     await expect(page.locator('.calm-side')).toBeVisible();
-    await expect(page.locator('.frame-parts [aria-current="true"]')).toHaveText(part === 'Dashboard' ? 'Devices' : part);
+    const current = page.locator('.frame-parts [aria-current="true"]');
+    if (part === 'Dashboard' && hash !== 'assets') await expect(current).toHaveCount(0);
+    else await expect(current).toHaveText(part === 'Dashboard' ? 'Devices' : part);
     const sub = page.locator('.frame-sub [aria-current="page"]');
     if (['overview', 'dns'].includes(hash)) await expect(page.locator('.calm-side [aria-current=page]')).toHaveText(lit);
     else if (lit) await expect(sub).toHaveText(lit);
