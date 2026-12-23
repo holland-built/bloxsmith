@@ -269,7 +269,15 @@ export const test = base.extend<{ view: 'novice' | 'advanced' | null }>({
 
 export { expect };
 
-/** Open More pages to reach Help and Parts and settings. */
+/** A deep link can already have opened this list. */
+export async function openSideMore(page: Page) {
+  const more = page.locator('.calm-side').getByRole('button', { name: 'More', exact: true });
+  await expect(more).toBeVisible();
+  if (await more.getAttribute('aria-expanded') !== 'true') await more.click();
+  await expect(more).toHaveAttribute('aria-expanded', 'true');
+}
+
+/** Open the header tools to reach Help and Parts and settings. */
 export async function openMore(page: Page) {
   // The header is drawn once the page knows which tab it is on.
   await expect(page.locator('.calm-top')).toBeVisible({ timeout: 15_000 });

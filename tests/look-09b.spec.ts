@@ -1,6 +1,6 @@
 import { mkdirSync, readFileSync } from 'node:fs';
 import type { Locator, Page } from '@playwright/test';
-import { test, expect, openMore } from './fixtures';
+import { test, expect, openSideMore } from './fixtures';
 import { installBaselineWorld } from './page-fixtures';
 import { pickOption } from './pick-option';
 import { chosen, eachLook, expectStep, NETWORK, nextStep, pickBlock, pickIn, pickTemplate, SITE, wizard } from './wizard-helpers';
@@ -953,8 +953,8 @@ test('15: the Demos link after a finished demo starts a new one, with nothing le
   await foot(box, 'Build it').click();
   await expectStep(box, 5, 'Built');
   expect(posts.map((p) => [p.job, p.dry])).toEqual([['demo', true], ['demo', false]]);
-  await openMore(page);
-  await page.locator('.frame-parts').getByRole('link', { name: 'Demos', exact: true }).click();
+  await openSideMore(page);
+  await page.locator('.calm-more').getByRole('link', { name: 'Demos', exact: true }).click();
   await page.getByRole('link', { name: 'For one customer', exact: true }).click();
   await expectStep(wizard(page), 2, 'Where');
   await pickOption(wizard(page).getByRole('combobox', { name: 'IP space', exact: true }), BRANCH);

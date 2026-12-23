@@ -1,4 +1,4 @@
-import { test, expect, openMore, openSettings as openSheet } from './fixtures';
+import { test, expect, openSideMore, openMore, openSettings as openSheet } from './fixtures';
 import { installBaselineWorld } from './page-fixtures';
 
 // The Settings sheet is fetched the first time it is opened (App.jsx), which is
@@ -57,7 +57,8 @@ test('a Settings file that cannot be fetched leaves a way out', async ({ page })
   await expect(page.getByRole('button', SETTINGS)).toBeFocused();
   // The page is usable again: a nav link works, which it would not inside
   // an inert tree.
-  await page.getByRole('navigation', { name: 'All parts' }).getByRole('link', { name: 'Automation', exact: true }).click();
+  await openSideMore(page);
+  await page.locator('.calm-more').getByRole('link', { name: 'Made in Bloxsmith', exact: true }).click();
   await expect(page).toHaveURL(/#made/);
 });
 
@@ -70,7 +71,8 @@ test('a Settings file that never arrives can be cancelled', async ({ page }) => 
   await page.getByRole('button', { name: 'Cancel', exact: true }).click();
   await expect(page.getByText('Loading settings…')).toHaveCount(0);
   await expect(page.getByRole('button', SETTINGS)).toBeFocused();
-  await page.getByRole('navigation', { name: 'All parts' }).getByRole('link', { name: 'Automation', exact: true }).click();
+  await openSideMore(page);
+  await page.locator('.calm-more').getByRole('link', { name: 'Made in Bloxsmith', exact: true }).click();
   await expect(page).toHaveURL(/#made/);
 });
 

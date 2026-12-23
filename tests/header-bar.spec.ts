@@ -261,7 +261,7 @@ async function headerFits(page: Page) {
     return {
       scrollWidth: h.scrollWidth,
       clientWidth: h.clientWidth,
-      settings: right(h.querySelector('summary[aria-label="More pages"]')),
+      settings: right(h.querySelector('summary[aria-label="Help and settings"]')),
       viewport: window.innerWidth,
     };
   });

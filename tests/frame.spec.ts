@@ -1,44 +1,45 @@
 import { test, expect, openMore, openSettings } from './fixtures';
 import { installBaselineWorld } from './page-fixtures';
 
-// The app frame: four part tabs, the pages of a part beside its title, one line
-// at the bottom. What the ticks do is in group-switches.spec.ts.
 test.beforeEach(async ({ page }) => { await installBaselineWorld(page); });
 
-const PARTS: Record<string, [string, string][]> = {
-  Dashboard: [['Overview', '#overview'], ['Networks', '#network'], ['DNS', '#dns'], ['Devices', '#assets'], ['Servers', '#infra'], ['Security', '#security']],
-  Automation: [['Made in Bloxsmith', '#made'], ['History', '#history'], ['Deleted', '#made?show=deleted']],
-  Reports: [['Setup check', '#best-practices'], ['Results', '#value'], ['Compare a site', '#drift'], ['Coverage gaps', '#visibility'], ['Risky names', '#protected-names'], ['Charts', '#chart']],
-  Demos: [],
-};
-// address, title, part, the lit page beside the title
-const PAGES: [string, string, string, string][] = [
-  ['overview', 'Overview', 'Dashboard', 'Overview'], ['daily', 'Morning review', 'Dashboard', 'Overview'], ['incidents', 'Incidents', 'Dashboard', 'Overview'],
-  ['network', 'Networks', 'Dashboard', 'Networks'], ['dns', 'DNS', 'Dashboard', 'DNS'], ['assets', 'Devices', 'Dashboard', 'Devices'],
-  ['infra', 'Servers', 'Dashboard', 'Servers'], ['security', 'Security', 'Dashboard', 'Security'], ['ai', 'Ask AI', 'Dashboard', ''],
-  ['made', 'Automation', 'Automation', 'Made in Bloxsmith'], ['changes', 'History', 'Automation', 'History'], ['made?show=deleted', 'Automation', 'Automation', 'Deleted'],
-  ['audit', 'History', 'Automation', 'History'], ['automate?job=ip', 'Reserve an IP', 'Automation', ''], ['automate?job=edit', 'Create or edit an item', 'Automation', ''],
-  ['lists', 'Block or allow websites', 'Automation', ''], ['selfservice', 'Reserve an IP', 'Automation', ''], ['provision', 'Create a network', 'Automation', ''],
-  ['best-practices', 'Setup check', 'Reports', 'Setup check'], ['value', 'Results', 'Reports', 'Results'], ['drift', 'Compare a site', 'Reports', 'Compare a site'],
-  ['visibility', 'Coverage gaps', 'Reports', 'Coverage gaps'], ['protected-names', 'Risky names', 'Reports', 'Risky names'], ['chart', 'Charts', 'Reports', 'Charts'],
-  ['demos', 'Demos', 'Demos', ''], ['demo-data', 'Demo network', 'Demos', ''], ['demo', 'DNS server', 'Demos', ''], ['lab', 'Lab', 'Demos', ''],
-  ['protected-demo', 'Practice with a risky name', 'Demos', ''], ['automate?job=demo', 'Build a demo', 'Demos', ''],
+// origin/master destinations, independent of the app's menu. The old changes
+// and audit pages now live in History. Self-service, provision, editor and
+// demo-ready now open jobs. A search result needs a query and has no menu page.
+const MAIN = ['#overview', '#dns', '#network', '#infra', '#security', '#history'];
+const EXTRA = [
+  '#daily', '#incidents', '#assets', '#ai',
+  '#made', '#made?show=deleted', '#made?other=1', '#history?view=audit', '#lists', '#automate',
+  '#automate?job=ip', '#automate?job=dns', '#automate?job=network&more=1', '#automate?job=branch',
+  '#automate?job=giveback', '#automate?job=records', '#automate?job=edit', '#automate?job=describe',
+  '#best-practices', '#health-report', '#value', '#visibility', '#drift', '#protected-names', '#chart',
+  '#demos', '#automate?job=demo', '#demo-data', '#protected-demo', '#demo', '#lab',
+  'present.html', 'present.html#readiness',
 ];
 
-for (const [hash, title, part, lit] of PAGES) {
+const PAGES: [string, string, string][] = [
+  ['overview', 'Overview', 'Dashboard'], ['daily', 'Morning review', 'Dashboard'], ['incidents', 'Incidents', 'Dashboard'],
+  ['network', 'Networks', 'Dashboard'], ['dns', 'DNS', 'Dashboard'], ['assets', 'Devices', 'Dashboard'],
+  ['infra', 'Servers', 'Dashboard'], ['security', 'Security', 'Dashboard'], ['ai', 'Ask AI', 'Dashboard'],
+  ['made', 'Automation', 'Automation'], ['changes', 'History', 'Automation'], ['made?show=deleted', 'Automation', 'Automation'],
+  ['audit', 'History', 'Automation'], ['automate?job=ip', 'Reserve an IP', 'Automation'], ['automate?job=edit', 'Create or edit an item', 'Automation'],
+  ['lists', 'Block or allow websites', 'Automation'], ['selfservice', 'Reserve an IP', 'Automation'], ['provision', 'Create a network', 'Automation'],
+  ['best-practices', 'Setup check', 'Reports'], ['value', 'Results', 'Reports'], ['drift', 'Compare a site', 'Reports'],
+  ['visibility', 'Coverage gaps', 'Reports'], ['protected-names', 'Risky names', 'Reports'], ['chart', 'Charts', 'Reports'],
+  ['demos', 'Demos', 'Demos'], ['demo-data', 'Demo network', 'Demos'], ['demo', 'DNS server', 'Demos'], ['lab', 'Lab', 'Demos'],
+  ['protected-demo', 'Practice with a risky name', 'Demos'], ['automate?job=demo', 'Build a demo', 'Demos'],
+];
+
+for (const [hash, title, part] of PAGES) {
   test(`#${hash} is ${title}, under ${part}`, async ({ page }) => {
     await page.goto(`/#${hash}`);
     const h1 = page.locator('h1:visible');
     await expect(h1).toHaveText(title);
     await expect(h1).toHaveCount(1);
     await expect(page.locator('.calm-side')).toBeVisible();
-    const current = page.locator('.frame-parts [aria-current="true"]');
-    if (part === 'Dashboard' && hash !== 'assets') await expect(current).toHaveCount(0);
-    else await expect(current).toHaveText(part === 'Dashboard' ? 'Devices' : part);
-    const sub = page.locator('.frame-sub [aria-current="page"]');
-    if (['overview', 'dns'].includes(hash)) await expect(page.locator('.calm-side [aria-current=page]')).toHaveAccessibleName(lit);
-    else if (lit) await expect(sub).toHaveText(lit);
-    else await expect(sub).toHaveCount(0);
+    await expect(page.locator('.frame-sub, .calm-top nav a')).toHaveCount(0);
+    const address = { selfservice: 'automate?job=ip', provision: 'automate?job=network&more=1', audit: 'history?view=audit', changes: 'history' }[hash] ?? hash;
+    await expect(page.locator('.calm-side [aria-current="page"]')).toHaveAttribute('href', '#' + address);
     // Two old addresses open the same job on Make a change.
     const stays = { selfservice: 'automate', provision: 'automate', audit: 'history', changes: 'history' }[hash] ?? hash.split('?')[0];
     expect(new URL(page.url()).hash.split('?')[0]).toBe(`#${stays}`);
@@ -47,17 +48,38 @@ for (const [hash, title, part, lit] of PAGES) {
   });
 }
 
-test('each tab opens its first page, and lists its pages once, in order', async ({ page }) => {
-  await page.goto('/#network');
-  for (const [part, links] of Object.entries(PARTS)) {
-    await openMore(page);
-    await page.locator('.frame-parts').getByRole('link', { name: part === 'Dashboard' ? 'Devices' : part, exact: true }).click();
-    await expect(page.locator('.calm-side')).toBeVisible();
-    await expect(page.locator('.frame-parts [aria-current="true"]')).toHaveText(part === 'Dashboard' ? 'Devices' : part);
-    const sub = page.locator('.frame-sub a');
-    await expect(sub).toHaveText(links.map(([label]) => label));
-    expect(await sub.evaluateAll((els) => els.map((a) => a.getAttribute('href')))).toEqual(links.map(([, href]) => href));
+test('every page on origin/master is one or two clicks from the side menu', async ({ page }) => {
+  await page.route('**/api/vault/write-target', (r) => r.fulfill({ json: { known: true, tenant: 'baseline-tenant/-', label: 'Baseline Tenant', writable: false, health_report: true } }));
+  await page.goto('/#overview');
+  const side = page.locator('.calm-side');
+  const more = side.getByRole('button', { name: 'More', exact: true });
+  await expect(more).toHaveAttribute('aria-expanded', 'false');
+  const hrefs = () => side.getByRole('link').evaluateAll(links => links.map(link => link.getAttribute('href')));
+  await expect.poll(hrefs).toEqual(MAIN);
+  await more.click();
+  await expect.poll(hrefs).toEqual(expect.arrayContaining([...MAIN, ...EXTRA]));
+  const links = await hrefs();
+  expect(new Set(links).size).toBe(links.length);
+  for (const href of [...MAIN, ...EXTRA]) {
+    const link = side.locator(`a[href="${href}"]`);
+    await expect(link).toHaveAccessibleName(/\S/);
+    await link.click({ trial: true });
   }
+});
+
+test('More remembers a choice but only opens temporarily for a deep link', async ({ page }) => {
+  await page.goto('/#assets');
+  const side = page.locator('.calm-side');
+  const more = side.getByRole('button', { name: 'More', exact: true });
+  await expect(more).toHaveAttribute('aria-expanded', 'true');
+  await side.locator('a[href="#overview"]').click();
+  await expect(more).toHaveAttribute('aria-expanded', 'false');
+  await more.click();
+  await page.reload();
+  await expect(more).toHaveAttribute('aria-expanded', 'true');
+  await more.click();
+  await page.reload();
+  await expect(more).toHaveAttribute('aria-expanded', 'false');
 });
 
 for (const [from, to] of [['investigate', '#network'], ['reports', '#best-practices']]) {
@@ -106,7 +128,7 @@ test('Settings is a real dialog: focus goes in, stays in, and comes back', async
 test('Show every panel is kept, and an old Novice or Advanced choice hides nothing', async ({ page }) => {
   await page.addInitScript(() => { localStorage.setItem('bloxsmith.view', 'novice'); localStorage.setItem('purpose', 'demo'); localStorage.removeItem('bloxsmith.panels'); });
   await page.goto('/#network');
-  await expect(page.locator('.frame-parts a')).toHaveCount(4);
+  await expect(page.locator('.calm-side .menu > a')).toHaveCount(6);
   await openMore(page);
   await page.getByRole('button', { name: 'Parts and settings' }).click();
   const every = page.getByRole('checkbox', { name: 'Show every panel' });

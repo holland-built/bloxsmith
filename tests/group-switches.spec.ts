@@ -1,5 +1,5 @@
 import type { Page, Route } from '@playwright/test';
-import { test, expect, openMore, openPartsMenu, openSettings } from './fixtures';
+import { test, expect, openSideMore, openPartsMenu, openSettings } from './fixtures';
 import { installBaselineWorld } from './page-fixtures';
 import { nextStep, startJob } from './wizard-helpers';
 import { pickOption } from './pick-option';
@@ -20,11 +20,12 @@ async function world(page: Page, groups: Parts) {
     return json(route, { ok: true, groups });
   });
 }
-const tabs = (page: Page) => page.getByRole('navigation', { name: 'Parts' }).getByRole('link');
-// On Overview and DNS the side menu holds the dashboard's own pages, and every
-// part is listed in the header's "…" menu, the dashboard under "Devices".
-const allParts = (page: Page) => page.getByRole('navigation', { name: 'All parts' }).getByRole('link');
-const word = (n: string) => (n === 'dashboard' ? 'Devices' : n[0].toUpperCase() + n.slice(1));
+const links = {
+  dashboard: ['#overview', '#dns', '#network', '#infra', '#security', '#assets', '#ai', '#daily', '#incidents'],
+  automation: ['#history', '#history?view=audit', '#made', '#made?show=deleted', '#made?other=1', '#lists', '#automate', '#automate?job=ip', '#automate?job=dns', '#automate?job=network&more=1', '#automate?job=branch', '#automate?job=giveback', '#automate?job=records', '#automate?job=edit', '#automate?job=describe'],
+  reports: ['#best-practices', '#value', '#drift', '#visibility', '#protected-names', '#chart'],
+  demos: ['#demos', '#demo-data', '#lab', '#protected-demo', '#demo', '#automate?job=demo', 'present.html', 'present.html#readiness'],
+};
 const menu = (page: Page) => page.getByRole('dialog', { name: 'Parts and settings' });
 const tick = (page: Page, name: string) => menu(page).getByRole('checkbox', { name: new RegExp(`^${name}`) });
 
@@ -34,17 +35,11 @@ for (let i = 1; i < 16; i++) {
   test(`with ${on.join(', ')} on, those tabs show and a plain address opens the first`, async ({ page }) => {
     await world(page, only(...on));
     await page.goto('/');
-    if (on[0] === 'dashboard') {
-      // The dashboard opens on Overview, with the side menu and the "…" menu.
-      await expect(tabs(page).first()).toHaveAccessibleName('Overview');
-      await expect(tabs(page).first()).toHaveAttribute('aria-current', 'page');
-      await openMore(page);
-      await expect(allParts(page)).toHaveText(on.map(word));
-    } else {
-      await openMore(page);
-      await expect(allParts(page)).toHaveText(on.map(word));
-      await expect(allParts(page).first()).toHaveAttribute('aria-current', 'true');
-    }
+    const side = page.locator('.calm-side');
+    await expect(side.locator('[aria-current="page"]')).toHaveAttribute('href', FIRST[on[0]] || '#overview');
+    await openSideMore(page);
+    await expect.poll(() => side.getByRole('link').evaluateAll(els => els.map(el => el.getAttribute('href')).sort()))
+      .toEqual(on.flatMap(part => links[part]).sort());
     await expect.poll(() => new URL(page.url()).hash).toBe(FIRST[on[0]]);
     await expect(page.locator('main [data-group-off]')).toHaveCount(0);
   });
@@ -65,14 +60,16 @@ test('a part that is off leaves the tabs, the search and its addresses', async (
 
 test('a tick changes the open page at once, and comes back', async ({ page }) => {
   await world(page, only(...NAMES));
-  await page.goto('/#drift');
+  await page.goto('/#overview');
+  await page.locator('.calm-side').getByRole('button', { name: 'More', exact: true }).click();
+  await page.locator('.calm-side a[href="#drift"]').click();
   await openPartsMenu(page);
   await tick(page, 'Reports').click();
   await expect(tick(page, 'Reports')).not.toBeChecked();
   await expect(page.locator('main [data-group-off]')).toContainText('Turn on Reports');
-  await expect(allParts(page)).toHaveText(['Devices', 'Automation', 'Demos']);
+  await expect(page.locator('.calm-side a[href="#drift"]')).toHaveCount(0);
   await tick(page, 'Reports').click();
-  await expect(allParts(page)).toHaveText(['Devices', 'Automation', 'Reports', 'Demos']);
+  await expect(page.locator('.calm-side a[href="#drift"]')).toBeVisible();
   await expect(page.locator('main [data-group-off]')).toHaveCount(0);
   await page.keyboard.press('Escape');
   await expect(menu(page)).toHaveCount(0);

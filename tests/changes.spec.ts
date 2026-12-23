@@ -538,7 +538,7 @@ test('History opens old links, filters by person and opens the named record', as
   await expect(page).toHaveURL(/#dossier\?kind=record&q=app.example&id=dns%2Frecord%2F1/)
   await page.goto('/#audit')
   await expect(page).toHaveURL(/#history\?view=audit/)
-  await expect(page.getByRole('link', {name:'Audit log', exact:true})).toHaveAttribute('aria-current','page')
+  await expect(page.locator('.calm-side').getByRole('link', {name:'Audit log', exact:true})).toHaveAttribute('aria-current','page')
   await page.goto('/#missing-screen')
   await expect(page.getByText('This page moved.', {exact:false})).toBeVisible()
 })

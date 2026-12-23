@@ -29,7 +29,7 @@ async function openAll(page: import('@playwright/test').Page) {
   while ((await closed.count()) > 0) await closed.first().click();
 }
 const showDeleted = (page: import('@playwright/test').Page) =>
-  page.locator('.frame-sub').getByRole('link', { name: 'Deleted', exact: true }).click();
+  page.locator('.calm-more').getByRole('link', { name: 'Deleted', exact: true }).click();
 
 async function stub(page: import('@playwright/test').Page, checks: Record<string, any>) {
   const live: Record<string, any>[] = [];

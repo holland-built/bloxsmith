@@ -1,6 +1,6 @@
 import type { BrowserContext, Page, Route } from '@playwright/test';
 import fs from 'node:fs';
-import { test, expect, showEveryPanel, openMore } from './fixtures';
+import { test, expect, showEveryPanel, openSideMore } from './fixtures';
 import { FIXED_NOW, HEALTH_REPORT, installFixtures, VISIBILITY } from './page-fixtures';
 import { resizeTo } from './layout-helpers';
 
@@ -72,10 +72,10 @@ for (const [id, path, held, shown] of [
   expect(w.calls[path]).toBe(1);
 });
 
-test('2: the Reports tab opens Setup check, also from the old address, and starts none of the other reports', async ({ page }) => {
+test('2: More opens Setup check, also from the old address, and starts none of the other reports', async ({ page }) => {
   const w = await world(page, 'overview');
-  await openMore(page);
-  await page.getByRole('navigation', { name: 'All parts' }).getByRole('link', { name: 'Reports', exact: true }).click();
+  await openSideMore(page);
+  await page.locator('.calm-more').getByRole('link', { name: 'Setup check', exact: true }).click();
   for (const again of [false, true]) {
     if (again) await go(page, '#reports');
     await expect(page.getByRole('heading', { level: 1, name: 'Setup check', exact: true })).toBeVisible(SLOW);

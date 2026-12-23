@@ -1,61 +1,61 @@
 import type { Page } from '@playwright/test';
-import { test, expect, openMore } from './fixtures';
+import { test, expect, openSideMore, openMore } from './fixtures';
 import { installBaselineWorld } from './page-fixtures';
 import { expectStep, nextStep, pickBlock, wizard } from './wizard-helpers';
 
 // Every destination has one everyday name, under one of the four parts. Each row
 // of this table of addresses, old ones included, opens cold, from an open page and
-// by Back, and lands on its page, heading, browser title and place in the header.
+// by Back, and lands on its page, heading, browser title and place in the side menu.
 
-// [address, address it settles on, heading, part, the lit page beside the title]
-type Row = [string, string, string, string, string];
+// [address, address it settles on, heading, part]
+type Row = [string, string, string, string];
 const ROWS: Row[] = [
-  ['', '', 'Overview', 'Dashboard', 'Overview'],
-  ['#overview', '#overview', 'Overview', 'Dashboard', 'Overview'],
-  ['#home', '#home', 'Overview', 'Dashboard', 'Overview'],
-  ['#no-such-page', '#no-such-page', 'Moved', 'Dashboard', ''],
-  ['#daily', '#daily', 'Morning review', 'Dashboard', 'Overview'],
-  ['#network', '#network', 'Networks', 'Dashboard', 'Networks'],
-  ['#network?minUtil=90&links=1', '#network?minUtil=90&links=1', 'Networks', 'Dashboard', 'Networks'],
-  ['#dns', '#dns', 'DNS', 'Dashboard', 'DNS'],
-  ['#assets', '#assets', 'Devices', 'Dashboard', 'Devices'],
-  ['#infra', '#infra', 'Servers', 'Dashboard', 'Servers'],
-  ['#security', '#security', 'Security', 'Dashboard', 'Security'],
-  ['#incidents', '#incidents', 'Incidents', 'Dashboard', 'Overview'],
-  ['#ai', '#ai', 'Ask AI', 'Dashboard', ''],
-  ['#changes', '#history', 'History', 'Automation', 'History'],
-  ['#audit', '#history?view=audit', 'History', 'Automation', 'History'],
-  ['#made', '#made', 'Automation', 'Automation', 'Made in Bloxsmith'],
-  ['#automate', '#automate', 'Make a change', 'Automation', ''],
-  ['#automate?job=describe', '#automate?job=describe', 'Describe a job', 'Automation', ''],
-  ['#automate?job=ip', '#automate?job=ip', 'Reserve an IP', 'Automation', ''],
-  ['#automate?job=dns', '#automate?job=dns', 'Add a DNS record', 'Automation', ''],
-  ['#automate?job=network', '#automate?job=network', 'Create a network', 'Automation', ''],
-  ['#automate?job=branch', '#automate?job=branch', 'Build a site', 'Automation', ''],
-  ['#automate?job=giveback', '#automate?job=giveback', 'Return an IP', 'Automation', ''],
-  ['#automate?job=records', '#automate?job=records', 'Edit DNS record', 'Automation', ''],
-  ['#automate?job=edit', '#automate?job=edit', 'Create or edit an item', 'Automation', ''],
-  ['#automate?job=edit&type=address_block', '#automate?job=edit&type=address_block', 'Create or edit an item', 'Automation', ''],
-  ['#selfservice', '#automate?job=ip', 'Reserve an IP', 'Automation', ''],
-  ['#selfservice?task=record', '#automate?job=dns', 'Add a DNS record', 'Automation', ''],
-  ['#selfservice?task=records', '#automate?job=records', 'Edit DNS record', 'Automation', ''],
-  ['#selfservice?task=addresses', '#automate?job=giveback', 'Return an IP', 'Automation', ''],
-  ['#provision', '#automate?job=network&more=1', 'Create a network', 'Automation', ''],
-  ['#editor', '#automate?job=edit', 'Create or edit an item', 'Automation', ''],
-  ['#lists', '#lists', 'Block or allow websites', 'Automation', ''],
-  ['#best-practices', '#best-practices', 'Setup check', 'Reports', 'Setup check'],
-  ['#health-report', '#health-report', 'Grid health', 'Reports', 'Grid health'],
-  ['#value', '#value', 'Results', 'Reports', 'Results'],
-  ['#drift', '#drift', 'Compare a site', 'Reports', 'Compare a site'],
-  ['#chart', '#chart', 'Charts', 'Reports', 'Charts'],
-  ['#visibility', '#visibility', 'Coverage gaps', 'Reports', 'Coverage gaps'],
-  ['#protected-names', '#protected-names', 'Risky names', 'Reports', 'Risky names'],
-  ['#automate?job=demo', '#automate?job=demo', 'Build a demo', 'Demos', ''],
-  ['#demo-ready', '#automate?job=demo', 'Build a demo', 'Demos', ''],
-  ['#protected-demo', '#protected-demo', 'Practice with a risky name', 'Demos', ''],
-  ['#demo', '#demo', 'DNS server', 'Demos', ''],
-  ['#demo-data', '#demo-data', 'Demo network', 'Demos', ''],
-  ['#lab', '#lab', 'Lab', 'Demos', ''],
+  ['', '', 'Overview', 'Dashboard'],
+  ['#overview', '#overview', 'Overview', 'Dashboard'],
+  ['#home', '#home', 'Overview', 'Dashboard'],
+  ['#no-such-page', '#no-such-page', 'Moved', 'Dashboard'],
+  ['#daily', '#daily', 'Morning review', 'Dashboard'],
+  ['#network', '#network', 'Networks', 'Dashboard'],
+  ['#network?minUtil=90&links=1', '#network?minUtil=90&links=1', 'Networks', 'Dashboard'],
+  ['#dns', '#dns', 'DNS', 'Dashboard'],
+  ['#assets', '#assets', 'Devices', 'Dashboard'],
+  ['#infra', '#infra', 'Servers', 'Dashboard'],
+  ['#security', '#security', 'Security', 'Dashboard'],
+  ['#incidents', '#incidents', 'Incidents', 'Dashboard'],
+  ['#ai', '#ai', 'Ask AI', 'Dashboard'],
+  ['#changes', '#history', 'History', 'Automation'],
+  ['#audit', '#history?view=audit', 'History', 'Automation'],
+  ['#made', '#made', 'Automation', 'Automation'],
+  ['#automate', '#automate', 'Make a change', 'Automation'],
+  ['#automate?job=describe', '#automate?job=describe', 'Describe a job', 'Automation'],
+  ['#automate?job=ip', '#automate?job=ip', 'Reserve an IP', 'Automation'],
+  ['#automate?job=dns', '#automate?job=dns', 'Add a DNS record', 'Automation'],
+  ['#automate?job=network', '#automate?job=network', 'Create a network', 'Automation'],
+  ['#automate?job=branch', '#automate?job=branch', 'Build a site', 'Automation'],
+  ['#automate?job=giveback', '#automate?job=giveback', 'Return an IP', 'Automation'],
+  ['#automate?job=records', '#automate?job=records', 'Edit DNS record', 'Automation'],
+  ['#automate?job=edit', '#automate?job=edit', 'Create or edit an item', 'Automation'],
+  ['#automate?job=edit&type=address_block', '#automate?job=edit&type=address_block', 'Create or edit an item', 'Automation'],
+  ['#selfservice', '#automate?job=ip', 'Reserve an IP', 'Automation'],
+  ['#selfservice?task=record', '#automate?job=dns', 'Add a DNS record', 'Automation'],
+  ['#selfservice?task=records', '#automate?job=records', 'Edit DNS record', 'Automation'],
+  ['#selfservice?task=addresses', '#automate?job=giveback', 'Return an IP', 'Automation'],
+  ['#provision', '#automate?job=network&more=1', 'Create a network', 'Automation'],
+  ['#editor', '#automate?job=edit', 'Create or edit an item', 'Automation'],
+  ['#lists', '#lists', 'Block or allow websites', 'Automation'],
+  ['#best-practices', '#best-practices', 'Setup check', 'Reports'],
+  ['#health-report', '#health-report', 'Grid health', 'Reports'],
+  ['#value', '#value', 'Results', 'Reports'],
+  ['#drift', '#drift', 'Compare a site', 'Reports'],
+  ['#chart', '#chart', 'Charts', 'Reports'],
+  ['#visibility', '#visibility', 'Coverage gaps', 'Reports'],
+  ['#protected-names', '#protected-names', 'Risky names', 'Reports'],
+  ['#automate?job=demo', '#automate?job=demo', 'Build a demo', 'Demos'],
+  ['#demo-ready', '#automate?job=demo', 'Build a demo', 'Demos'],
+  ['#protected-demo', '#protected-demo', 'Practice with a risky name', 'Demos'],
+  ['#demo', '#demo', 'DNS server', 'Demos'],
+  ['#demo-data', '#demo-data', 'Demo network', 'Demos'],
+  ['#lab', '#lab', 'Lab', 'Demos'],
 ];
 
 async function world(page: Page) {
@@ -71,7 +71,7 @@ async function firstVisit(page: Page) {
 
 // The two lists on Automation share its heading; the browser title names the list.
 const TITLE: Record<string, string> = { '#made': 'Made in Bloxsmith' };
-async function expectPlace(page: Page, [, to, name, part, lit]: Row) {
+async function expectPlace(page: Page, [, to, name]: Row) {
   const own = TITLE[to] ?? name;
   await expect.poll(() => page.evaluate(() => location.hash)).toBe(to);
   if (name === 'Moved') {
@@ -82,13 +82,10 @@ async function expectPlace(page: Page, [, to, name, part, lit]: Row) {
   await expect(page.getByRole('heading', { level: 1 }).first()).toHaveText(name);
   await expect(page).toHaveTitle(`${own} — Bloxsmith`);
   await expect(page.locator('main')).toHaveAccessibleName(`${own} page`);
-  await expect(page.locator('.frame-parts [aria-current="true"]')).toHaveText(part === 'Dashboard' ? (name === 'Devices' ? ['Devices'] : []) : [part]);
-  if (['Overview', 'DNS', 'History'].includes(name)) {
-    await expect(page.locator('.calm-side a[aria-current="page"]')).toHaveAccessibleName(name);
-  }
-  if (!['Overview', 'DNS'].includes(name)) {
-    await expect(page.locator('.frame-sub [aria-current="page"]')).toHaveText(lit ? [lit] : []);
-  }
+  const current = page.locator('.calm-side a[aria-current="page"]');
+  const address = to.startsWith('#automate?job=') ? to.split('&')[0] : to.split('?')[0];
+  if (address === '#automate?job=network') await expect(current).toHaveAttribute('href', '#automate?job=network&more=1');
+  else await expect(current).toHaveAttribute('href', name === 'Overview' ? '#overview' : to === '#history?view=audit' ? to : address);
 }
 
 // One test opens up to eight addresses of one part, each in its own step.
@@ -114,7 +111,7 @@ for (const { name: part, rows } of PARTS) {
       await page.goto('/#demos');
       await expect(page.getByRole('heading', { level: 1 }).first()).toHaveText('Demos');
       await page.evaluate((hash) => { location.hash = hash || '#overview'; }, row[0]);
-      const here: Row = row[0] ? row : ['', '#overview', row[2], row[3], row[4]];
+      const here: Row = row[0] ? row : ['', '#overview', row[2], row[3]];
       await expectPlace(page, here);
       await page.evaluate(() => { location.hash = '#dossier'; });
       await expect(page).toHaveTitle('Search result — Bloxsmith');
@@ -131,11 +128,10 @@ test('#made?other=1 keeps its own view under Automation', async ({ page }) => {
   await world(page);
   await page.goto('/#made?other=1');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Delete any item');
-  await expect(page.locator('.frame-parts [aria-current="true"]')).toHaveText('Automation');
-  await expect(page.locator('.frame-sub [aria-current="page"]')).toHaveCount(0);
-  await page.locator('.frame-sub').getByRole('link', { name: 'Made in Bloxsmith' }).click();
+  await expect(page.locator('.calm-more [aria-current="page"]')).toHaveAttribute('href', '#made?other=1');
+  await page.locator('.calm-more').getByRole('link', { name: 'Made in Bloxsmith' }).click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Automation');
-  await expect(page.locator('.frame-sub [aria-current="page"]')).toHaveText('Made in Bloxsmith');
+  await expect(page.locator('.calm-more [aria-current="page"]')).toHaveText('Made in Bloxsmith');
 });
 
 test('a search result is under no part and keeps its address', async ({ page }) => {
@@ -144,8 +140,8 @@ test('a search result is under no part and keeps its address', async ({ page }) 
     await page.goto(`/${hash}`);
     await expect(page).toHaveTitle('Search result — Bloxsmith');
     expect(await page.evaluate(() => location.hash)).toBe(hash);
-    await expect(page.locator('.frame-parts a')).toHaveCount(4);
-    await expect(page.locator('.calm-top [aria-current], .calm-side [aria-current], .frame-sub [aria-current]')).toHaveCount(0);
+    await expect(page.locator('.calm-side .menu > a')).toHaveCount(6);
+    await expect(page.locator('.calm-top [aria-current], .calm-side [aria-current]')).toHaveCount(0);
   }
 });
 
@@ -295,8 +291,8 @@ for (const theme of ['light', 'dark']) for (const [width, height] of [[1440, 900
       await expect(page.getByRole('heading', { level: 1 }).first()).toHaveText(name);
       await page.waitForTimeout(PICTURES ? 1200 : 0);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
-      await openMore(page);
-      for (const line of await page.locator('.calm-side a, .frame-parts a, .frame-sub a').all()) {
+      await openSideMore(page);
+      for (const line of await page.locator('.calm-side a').all()) {
         expect(await line.evaluate((el) => el.scrollWidth <= el.clientWidth && el.getClientRects().length === 1), await line.innerText()).toBe(true);
       }
       await shot(hash.replace(/\W+/g, '-'));

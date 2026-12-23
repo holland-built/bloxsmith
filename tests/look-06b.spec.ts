@@ -36,7 +36,7 @@ const lowContrast = (page: Page) => page.evaluate(() => {
   const ctx = document.createElement('canvas').getContext('2d', { willReadFrequently: true })!;
   const rgb = (c: string) => { ctx.clearRect(0, 0, 1, 1); ctx.fillStyle = c; ctx.fillRect(0, 0, 1, 1); return [...ctx.getImageData(0, 0, 1, 1).data]; };
   const lum = (c: string) => rgb(c).slice(0, 3).map((x) => x / 255).map((x) => (x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4)).reduce((n, x, i) => n + x * [0.2126, 0.7152, 0.0722][i], 0);
-  const words = [...document.querySelectorAll('.calm-top *, .calm-side *, .frame-sub *, .frame-foot *')].filter((n) => n.getClientRects().length && [...n.childNodes].some((c) => c.nodeType === 3 && c.textContent!.trim()));
+  const words = [...document.querySelectorAll('.calm-top *, .calm-side *, .frame-foot *')].filter((n) => n.getClientRects().length && [...n.childNodes].some((c) => c.nodeType === 3 && c.textContent!.trim()));
   return { seen: words.length, bad: words.map((node) => {
     let back: Element | null = node;
     while (back && rgb(getComputedStyle(back).backgroundColor)[3] < 255) back = back.parentElement;

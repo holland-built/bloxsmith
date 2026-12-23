@@ -31,7 +31,7 @@ for (const groupOff of [false, true]) test(`off (${groupOff ? 'group' : 'account
 });
 test('ready is listed with the other reports, with problems highest first and first 50 items', async ({ page }) => {
   await world(page); await page.goto('/#health-report'); await expect(print(page)).toBeEnabled();
-  const nav = page.getByRole('navigation', { name: 'Reports pages', exact: true });
+  const nav = page.locator('.calm-more');
   await expect(nav.locator('a[href="#health-report"]')).toBeVisible();
   await expect(nav.locator('a[href="#best-practices"]')).toBeVisible();
   await expect(report(page).locator('.hr-problem').first()).toContainText('The Grid has no standby');
@@ -138,7 +138,7 @@ for (const theme of ['light', 'dark']) {
     await expect(page.getByRole('button', { name: 'Parts and settings', exact: true })).not.toBeVisible();
     await expect(page.locator('.calm-top')).toBeHidden();
     await expect(page.locator('.calm-side')).toBeHidden();
-    await expect(page.locator('.frame-sub')).not.toBeVisible();
+    await expect(page.locator('.calm-more')).not.toBeVisible();
     await expect(page.locator('.frame-foot')).not.toBeVisible();
     await expect(page.locator('[data-tab-live]')).not.toBeVisible();
     await expect(report(page)).toHaveCSS('color', 'rgb(29, 29, 31)');

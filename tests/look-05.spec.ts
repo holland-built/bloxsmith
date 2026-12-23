@@ -1,5 +1,5 @@
 import type { Locator, Page, Route } from '@playwright/test';
-import { test, expect, openSettings, showEveryPanel, openMore } from './fixtures';
+import { test, expect, openSettings, showEveryPanel, openSideMore, openMore } from './fixtures';
 import { installBaselineWorld } from './page-fixtures';
 import { expectStep, nextStep, pickNetwork, startJob, wizard } from './wizard-helpers';
 
@@ -287,8 +287,9 @@ test('6: the Grid health report stays behind its own account setting either way'
   for (const on of [false, true]) {
     await showEveryPanel(page, on);
     await expect(page.locator('[data-health-report]')).toContainText('Turn on “Show the Grid health report”');
-    await expect(page.locator('.frame-sub').getByRole('link', { name: 'Setup check', exact: true })).toBeVisible();
-    await expect(page.locator('.frame-sub a[href="#health-report"]')).toHaveCount(0);
+    await openSideMore(page);
+    await expect(page.locator('.calm-more').getByRole('link', { name: 'Setup check', exact: true })).toBeVisible();
+    await expect(page.locator('.calm-more a[href="#health-report"]')).toHaveCount(0);
   }
 });
 
@@ -426,9 +427,8 @@ test('11: with saved settings blocked the app opens and the switch works for the
   await page.goto('/#overview');
   await expectEvery(page, false);
   await showEveryPanel(page, true);
-  await openMore(page);
-  await page.locator('.frame-parts').getByRole('link', { name: 'Reports', exact: true }).click();
-  await page.locator('.frame-sub').getByRole('link', { name: 'Results', exact: true }).click();
+  await openSideMore(page);
+  await page.locator('.calm-more').getByRole('link', { name: 'Results', exact: true }).click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Results');
   await expectEvery(page, true);
   expect(errors).toEqual([]);

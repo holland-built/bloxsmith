@@ -1,5 +1,5 @@
 import { pickOption } from './pick-option';
-import { test, expect, openMore } from './fixtures';
+import { test, expect, openSideMore } from './fixtures';
 import { installBaselineWorld, openJob, shownJob } from './page-fixtures';
 import { chosen, expectStep, goToWizardStep, NETWORK, nextStep, pickBlock, pickIn, pickNetwork, SITE, startJob } from './wizard-helpers';
 
@@ -100,7 +100,7 @@ test('make a new network: preview, build, then remove it', async ({ page }) => {
   // The job's line goes once nothing is left; the things it made are now under Deleted.
   await expect(row).toHaveCount(0);
   await expect(page.locator('[data-made-item]')).toHaveCount(0);
-  await page.locator('.frame-sub').getByRole('link', { name: 'Deleted', exact: true }).click();
+  await page.locator('.calm-more').getByRole('link', { name: 'Deleted', exact: true }).click();
   await expect(page.locator('[data-made-list="gone"] [data-made-item]').filter({ hasText: '10.9.4.0/26' })).toHaveAttribute('data-status', 'gone');
 });
 
@@ -172,8 +172,8 @@ test('New on Automation opens the job alone on its page', async ({ page }) => {
   await page.route('**/api/desk/runs', (route) => json(route, { runs: [] }));
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/#overview');
-  await openMore(page);
-  await page.getByRole('navigation', { name: 'All parts' }).getByRole('link', { name: 'Automation', exact: true }).click();
+  await openSideMore(page);
+  await page.locator('.calm-more').getByRole('link', { name: 'Made in Bloxsmith', exact: true }).click();
   await page.getByRole('button', { name: 'New', exact: true }).click();
   await page.getByRole('menuitem', { name: 'IP address', exact: true }).click();
   await expect(page).toHaveURL(/#automate\?job=ip$/);
@@ -540,7 +540,7 @@ test('an older demo server is removed only on its own account, and an unrecorded
   await page.reload();
   await expect(page.locator('[data-older-demos]')).toBeVisible();
   await expect(page.locator('[data-run="r-kit"]')).toHaveCount(0);
-  await page.locator('.frame-sub').getByRole('link', { name: 'Deleted', exact: true }).click();
+  await page.locator('.calm-more').getByRole('link', { name: 'Deleted', exact: true }).click();
   const gone = page.locator('[data-made-list="gone"] [data-made-item]');
   await expect(gone).toContainText('Account not recorded');
   await expect(gone.getByRole('button')).toHaveCount(0);
@@ -580,8 +580,8 @@ test('a job still going or needing attention says so in Made in Bloxsmith, with 
 test('Regional sites reuses the seed form and Build a demo selects the existing demo job', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/#overview');
-  const demos = page.getByRole('navigation', { name: 'All parts' }).getByRole('link', { name: 'Demos', exact: true });
-  await openMore(page);
+  const demos = page.locator('.calm-more').getByRole('link', { name: 'Demos', exact: true });
+  await openSideMore(page);
   await demos.click();
   await page.getByRole('link', { name: 'Build Demo network', exact: true }).click();
   await expect(page).toHaveURL(/#demo-data$/);
@@ -589,7 +589,7 @@ test('Regional sites reuses the seed form and Build a demo selects the existing 
   await expect(page.locator('[data-provision-page] [data-card-grid]')).toBeVisible();
   await expect(page.locator('[data-panel-id="provision-seed-request"]')).toContainText('Multi-region demo data');
   await expect(page.locator('[data-panel-id="provision-subnet-request"]')).toHaveCount(0);
-  await openMore(page);
+  await openSideMore(page);
   await demos.click();
   await page.getByRole('row', { name: /Demo network/ }).getByRole('link', { name: 'For one customer', exact: true }).click();
   await expect(page).toHaveURL(/#demo-ready$|#automate\?job=demo/);

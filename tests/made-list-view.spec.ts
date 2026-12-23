@@ -82,7 +82,7 @@ test('a job opens and closes to show its items', async ({ page }) => {
 test('nothing is hidden: Deleted shows every deleted thing', async ({ page }) => {
   await stub(page);
   await page.goto('/#made');
-  await page.locator('.frame-sub').getByRole('link', { name: 'Deleted', exact: true }).click();
+  await page.locator('.calm-more').getByRole('link', { name: 'Deleted', exact: true }).click();
   await expect(rows(page)).toHaveCount(4);
   await expect(rows(page, 'gone')).toHaveCount(4);
   for (const name of ['10.250.0.1', 'lab.example.test.', 'custom-list', 'printer.example.com']) {
@@ -196,7 +196,7 @@ test('the kind filter lists only kinds in the data, and the search matches names
   await expect(find).toHaveValue('');
   await openAll(page);
   await expect(rows(page)).toHaveCount(4);
-  await page.locator('.frame-sub').getByRole('link', { name: 'Deleted', exact: true }).click();
+  await page.locator('.calm-more').getByRole('link', { name: 'Deleted', exact: true }).click();
   await expect(rows(page)).toHaveCount(4);
   await expect(kind.locator('option')).toHaveText(['Kind', 'Custom list', 'DNS name', 'DNS zone', 'IP address']);
 });

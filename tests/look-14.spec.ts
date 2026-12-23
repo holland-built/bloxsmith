@@ -229,11 +229,8 @@ test('only working controls, and the samples label, on every screen', async ({ p
   await expect(lit(parts)).toHaveText('Demos');
   await parts.getByRole('link', { name: 'Dashboard' }).click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Overview');
-  // A page with no stop is its name only, not a link that leads nowhere.
-  const pages = page.getByRole('navigation', { name: 'Dashboard pages' });
-  await expect(pages.locator('a')).toHaveText(['Overview', 'Networks', 'DNS', 'Devices', 'Servers', 'Security']);
-  await expect(pages.getByRole('link')).toHaveText(['Overview', 'Networks', 'DNS', 'Servers', 'Security']);
-  await pages.getByRole('link', { name: 'Networks' }).click();
+  await expect(page.locator('.frame-sub')).toHaveCount(0);
+  await press(page, 'Next');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Networks');
   await same();
   await parts.getByRole('link', { name: 'Demos' }).click();
@@ -247,9 +244,8 @@ test('only working controls, and the samples label, on every screen', async ({ p
     await same();
     const [part, one] = LIT[n - 2];
     await expect(lit(parts)).toHaveText(part);
-    const beside = lit(page.getByRole('navigation', { name: `${part} pages` }));
-    if (one) await expect(beside).toHaveText(one);
-    else await expect(beside).toHaveCount(0);
+    if (one) await expect(page.getByRole('heading', { level: 1 })).toHaveText(one);
+    await expect(page.locator('.frame-sub')).toHaveCount(0);
     for (const link of await page.getByRole('link').all()) expect(await link.getAttribute('href')).toMatch(/^#[a-z]+$/);
     await expect(page.locator('form, input, select, textarea')).toHaveCount(0);
     if (n < 7) await press(page, 'Next');

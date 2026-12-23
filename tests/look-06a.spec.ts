@@ -167,14 +167,16 @@ for (const theme of THEMES) {
   });
 }
 
-test('the tabs can be read and the open part and page are marked, in light and dark', async ({ page }) => {
+test('the side menu can be read and the open page is marked, in light and dark', async ({ page }) => {
   await installBaselineWorld(page);
   await page.setViewportSize({ width: 1440, height: 900 });
   await open(page, 'network');
   await page.evaluate(MEASURE);
   const look = (el: Locator) => el.evaluate((n) => { const css = getComputedStyle(n); return [css.color, css.backgroundColor, css.fontWeight, css.boxShadow, css.borderBottomColor, getComputedStyle(n, '::after').backgroundColor].join(' '); });
   await inBothThemes(page, async () => {
-    for (const row of ['.calm-side', '.frame-sub']) {
+    for (const [id, row] of [['network', '.calm-side'], ['assets', '.calm-more']]) {
+      await page.evaluate((id) => { location.hash = '#' + id; }, id);
+      await expect(page.locator(`.calm-side a[href="#${id}"][aria-current="page"]`)).toBeVisible();
       const current = page.locator(`${row} a[aria-current="page"]`);
       const other = page.locator(`${row} a:not([aria-current])`).first();
       await expect(current).toHaveCount(1);

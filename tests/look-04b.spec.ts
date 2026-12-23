@@ -76,7 +76,7 @@ test('5: Grid health leaves the Reports pages when the account does not allow it
   const reads: string[] = [];
   page.on('request', (r) => { if (/\/api\/(health-report|topology)/.test(r.url())) reads.push(r.url()); });
   await page.goto('/#value');
-  const pages = page.locator('.frame-sub');
+  const pages = page.locator('.calm-more');
   const link = pages.getByRole('link', { name: 'Grid health', exact: true });
   await expect(link).toBeVisible(); // a look-only account still has it
   for (const next of [{ report: false, known: true }, { report: true, known: true }, { report: true, known: false }]) {
@@ -388,21 +388,25 @@ test('R7: Tab visits the header in the order it reads, at every width', async ({
     // The page must be there for Tab to leave the header, or it goes round again.
     await expect(page.locator('main').locator('a, button').first()).toBeVisible();
     await page.locator('.frame-skip').focus();
-    const stops: { name: string; x: number; y: number; side: boolean }[] = [];
+    const stops: { name: string; x: number; y: number; side: boolean; menu: boolean }[] = [];
     for (let i = 0; i < 90; i++) {
       await page.keyboard.press('Tab');
       const at = await page.evaluate(() => {
         const el = document.activeElement as HTMLElement;
         const b = el.getBoundingClientRect();
-        return { header: !!el.closest('.calm-top, .calm-side'), side: !!el.closest('.calm-side'), main: !!el.closest('main'), name: el.getAttribute('aria-label') || el.textContent || el.tagName, x: b.x, y: b.y + b.height / 2 };
+        // Compare positions in the scrollable list, even when Tab scrolls the next link into view.
+        const menu = el.closest('.calm-side .menu');
+        const y = menu ? b.y - menu.getBoundingClientRect().top + menu.scrollTop + (el.closest('.calm-more')?.scrollTop ?? 0) : b.y;
+        return { menu: !!menu, header: !!el.closest('.calm-top, .calm-side'), side: !!el.closest('.calm-side'), main: !!el.closest('main'), name: el.getAttribute('aria-label') || el.textContent || el.tagName, x: b.x, y: y + b.height / 2 };
       });
       if (at.main) break;
-      if (at.header) stops.push({ side: at.side, name: at.name, x: at.x, y: at.y });
+      if (at.header) stops.push({ menu: at.menu, side: at.side, name: at.name, x: at.x, y: at.y });
     }
     expect(stops.length, JSON.stringify(stops)).toBeGreaterThanOrEqual(6);
     for (let i = 1; i < stops.length; i++) {
       const [a, b] = [stops[i - 1], stops[i]];
       if (a.side !== b.side) { expect(a.side).toBe(true); continue; }
+      if (a.menu !== b.menu) continue;
       expect(Math.abs(a.y - b.y) < 12 ? b.x > a.x : b.y > a.y, `${a.name} then ${b.name}: ${JSON.stringify(stops)}`).toBe(true);
     }
   });
