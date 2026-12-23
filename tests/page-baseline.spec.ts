@@ -166,6 +166,17 @@ for (const id of HAS_FIXTURES) {
     const fx = await installFixtures(page, id);
     await page.goto(id === 'dossier' ? `/#${DOSSIER_QUERY}` : `/#${id}`);
     const main = await readyMain(page, id);
+    if (id === 'overview') {
+      await expect(main.locator('.ov-status')).toHaveAttribute('data-verdict', 'need');
+      await expect(main.locator('.ov-change')).toHaveCount(5);
+      // The picked layout keeps saved charts behind a disclosure. Check that
+      // opening it still fetches saved views, then capture the initial layout.
+      const charts = main.locator('summary').filter({ hasText: 'Charts' });
+      await charts.click();
+      await expect.poll(() => fx.neverCalled()).not.toContain('GET /api/views');
+      await charts.click();
+      await expect(main.locator('.ov-fold[open]')).toHaveCount(0);
+    }
 
     // A panel that was deleted stops calling its endpoint. The snapshot would
     // change too, but this names the cause instead of leaving someone to diff

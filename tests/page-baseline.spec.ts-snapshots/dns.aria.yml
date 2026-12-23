@@ -1,18 +1,39 @@
 - main "DNS page":
-  - heading "DNS" [level=1]
-  - navigation "Dashboard pages":
-    - link "Overview":
-      - /url: "#overview"
-    - link "Networks":
-      - /url: "#network"
-    - link "DNS":
-      - /url: "#dns"
-    - link "Devices":
-      - /url: "#assets"
-    - link "Servers":
-      - /url: "#infra"
-    - link "Security":
-      - /url: "#security"
+  - textbox "Filter zones"
+  - text: 2 zones
+  - link "Records":
+    - /url: "#automate?job=records"
+  - link "Views":
+    - /url: "#automate?job=edit&type=dns_view"
+  - link "Add zone":
+    - /url: "#automate?job=edit&type=dns_zone"
+  - table:
+    - rowgroup:
+      - row "Zone View Records State":
+        - columnheader "Zone"
+        - columnheader "View"
+        - columnheader "Records"
+        - columnheader "State"
+        - columnheader
+    - rowgroup:
+      - row /baseline\.example baseline-view \d+ Fine Add record/:
+        - cell "baseline.example":
+          - link "baseline.example":
+            - /url: "#dossier?kind=zone&q=baseline.example.&view=baseline-view&id=dns%2Fauth_zone%2Fbaseline-1"
+        - cell "baseline-view"
+        - cell /\d+/
+        - cell "Fine"
+        - cell "Add record":
+          - button "Add record"
+      - row "other.example baseline-view 3 Cache time too short Add record":
+        - cell "other.example":
+          - link "other.example":
+            - /url: "#dossier?kind=zone&q=other.example.&view=baseline-view&id=dns%2Fauth_zone%2Fbaseline-2"
+        - cell "baseline-view"
+        - cell "3"
+        - cell "Cache time too short"
+        - cell "Add record":
+          - button "Add record"
   - list "Headline numbers":
     - listitem:
       - button /DNS queries \d+ a second/

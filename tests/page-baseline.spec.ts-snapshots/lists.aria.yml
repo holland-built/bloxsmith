@@ -3,8 +3,8 @@
   - navigation "Automation pages":
     - link "Made in Bloxsmith":
       - /url: "#made"
-    - link "All changes":
-      - /url: "#changes"
+    - link "History":
+      - /url: "#history"
     - link "Deleted":
       - /url: "#made?show=deleted"
   - region "Add websites to a policy":

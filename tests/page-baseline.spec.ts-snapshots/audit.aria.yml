@@ -1,10 +1,15 @@
-- main "Activity page":
-  - heading "Activity" [level=1]
+- main "History page":
+  - navigation "History":
+    - link "Changes":
+      - /url: "#history"
+    - link "Audit log":
+      - /url: "#history?view=audit"
+  - heading "History" [level=1]
   - navigation "Automation pages":
     - link "Made in Bloxsmith":
       - /url: "#made"
-    - link "All changes":
-      - /url: "#changes"
+    - link "History":
+      - /url: "#history"
     - link "Deleted":
       - /url: "#made?show=deleted"
   - region "Can you trust this log": /Audit log Intact 5 entries checked; none changed or removed How to check it yourself Last entry \d+:\d+ AM Jan 1, \d+ Couldn't delete a DNS record Couldn't be saved 0 log entries, since the app started/
@@ -37,27 +42,32 @@
     - rowgroup:
       - 'row /1\/1\/\d+, \d+:\d+:\d+ AM baseline-operator Couldn''t delete a DNS record Error: request refused · Item: DNS record baseline-1/':
         - cell /1\/1\/\d+, \d+:\d+:\d+ AM/
-        - cell "baseline-operator"
+        - cell "baseline-operator":
+          - button "baseline-operator"
         - cell "Couldn't delete a DNS record"
         - 'cell "Error: request refused · Item: DNS record baseline-1"'
       - row /1\/1\/\d+, \d+:\d+:\d+ AM baseline-operator Change blocked \(look only\) Tried to create a DNS record; changes are turned off/:
         - cell /1\/1\/\d+, \d+:\d+:\d+ AM/
-        - cell "baseline-operator"
+        - cell "baseline-operator":
+          - button "baseline-operator"
         - cell "Change blocked (look only)"
         - cell "Tried to create a DNS record; changes are turned off"
       - 'row /1\/1\/\d+, 8:\d+:\d+ AM baseline-operator Network created Network: \d+\.\d+\.0\.0\/\d+/':
         - cell /1\/1\/\d+, 8:\d+:\d+ AM/
-        - cell "baseline-operator"
+        - cell "baseline-operator":
+          - button "baseline-operator"
         - cell "Network created"
         - 'cell /Network: \d+\.\d+\.0\.0\/\d+/'
       - row /1\/1\/\d+, 7:\d+:\d+ AM baseline-operator Change allowed Create a network/:
         - cell /1\/1\/\d+, 7:\d+:\d+ AM/
-        - cell "baseline-operator"
+        - cell "baseline-operator":
+          - button "baseline-operator"
         - cell "Change allowed"
         - cell "Create a network"
       - row /1\/1\/\d+, 6:\d+:\d+ AM baseline-operator App updated Was version 0\.0\.0-baseline/:
         - cell /1\/1\/\d+, 6:\d+:\d+ AM/
-        - cell "baseline-operator"
+        - cell "baseline-operator":
+          - button "baseline-operator"
         - cell "App updated"
         - cell "Was version 0.0.0-baseline"
   - heading "Activity summary" [level=2]
@@ -86,31 +96,41 @@
     - rowgroup:
       - row /1\/1\/\d+, \d+:\d+:\d+ AM actor-gamma \(automated account\) Changed IP address Failed/:
         - cell /1\/1\/\d+, \d+:\d+:\d+ AM/
-        - cell "actor-gamma (automated account)"
+        - cell "actor-gamma (automated account)":
+          - button "actor-gamma"
+          - text: ""
         - cell "Changed"
         - cell "IP address"
         - cell "Failed"
       - row /1\/1\/\d+, \d+:\d+:\d+ AM actor-beta \(automated account\) Changed Network Worked/:
         - cell /1\/1\/\d+, \d+:\d+:\d+ AM/
-        - cell "actor-beta (automated account)"
+        - cell "actor-beta (automated account)":
+          - button "actor-beta"
+          - text: ""
         - cell "Changed"
         - cell "Network"
         - cell "Worked"
       - row /1\/1\/\d+, 8:\d+:\d+ AM actor-alpha \(automated account\) Deleted DNS record Worked/:
         - cell /1\/1\/\d+, 8:\d+:\d+ AM/
-        - cell "actor-alpha (automated account)"
+        - cell "actor-alpha (automated account)":
+          - button "actor-alpha"
+          - text: ""
         - cell "Deleted"
         - cell "DNS record"
         - cell "Worked"
       - row /1\/1\/\d+, 7:\d+:\d+ AM actor-beta \(automated account\) Changed IP address Worked/:
         - cell /1\/1\/\d+, 7:\d+:\d+ AM/
-        - cell "actor-beta (automated account)"
+        - cell "actor-beta (automated account)":
+          - button "actor-beta"
+          - text: ""
         - cell "Changed"
         - cell "IP address"
         - cell "Worked"
       - row /1\/1\/\d+, 6:\d+:\d+ AM actor-alpha \(automated account\) Changed DNS zone Worked/:
         - cell /1\/1\/\d+, 6:\d+:\d+ AM/
-        - cell "actor-alpha (automated account)"
+        - cell "actor-alpha (automated account)":
+          - button "actor-alpha"
+          - text: ""
         - cell "Changed"
         - cell "DNS zone"
         - cell "Worked"
