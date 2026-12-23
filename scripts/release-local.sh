@@ -152,8 +152,8 @@ fi
 # --- UI -----------------------------------------------------------------------
 step "rebuilding the UI and checking go/web"
 ( cd ui && npm ci --no-audit --no-fund >/dev/null && npm run build >/dev/null ) || die "UI build failed"
-# Same rule as CI: old hashed files may stay in go/web; every built file must be there and identical.
-stale="$(diff -r ui/dist go/web 2>&1 | grep -v '^Only in go/web' || true)"
+# Same rule as check-ui-dist.sh: go/web must be exactly ui/dist, so old files cannot grow the program past the updater's limit.
+stale="$(diff -r -x .DS_Store ui/dist go/web 2>&1 || true)"
 [ -z "$stale" ] || { echo "$stale"; die "go/web is stale; run: bash scripts/check-ui-dist.sh --fix, commit, merge, then release"; }
 if [ "$DRY" = no ]; then
   [ -z "$(git status --porcelain)" ] || { git status --short; die "the UI build changed tracked files"; }

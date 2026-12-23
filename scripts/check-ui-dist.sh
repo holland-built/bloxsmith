@@ -8,12 +8,18 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT" || exit 1
 [ -d ui/node_modules ] || ( cd ui && npm ci ) || exit 1
 ( cd ui && npm run build >/dev/null ) || { echo "check-ui-dist: UI build failed" >&2; exit 1; }
-# Old hashed files may stay in go/web. Every built file must be there and identical.
-stale=$(diff -r ui/dist go/web 2>&1 | grep -v '^Only in go/web' || true)
+# go/web must be exactly ui/dist. Old hashed files once piled up to 6,000 and
+# pushed the program past the updater's 200 MB limit (v3.254.0). An open tab
+# that asks for a removed file reloads once (ui/src/main.jsx).
+stale=$(diff -r -x .DS_Store ui/dist go/web 2>&1 || true)
 [ -z "$stale" ] && { echo "check-ui-dist: go/web is up to date"; exit 0; }
 echo "$stale"
 if [ "${1:-}" = --fix ]; then
   cp -R ui/dist/* go/web/ || { echo "check-ui-dist: copy into go/web failed" >&2; exit 1; }
+  # Old hashed files leave through git (git rm), so each stays in history.
+  ( cd go/web && git ls-files -- assets ) | while read -r f; do
+    [ -e "ui/dist/$f" ] || printf 'go/web/%s\0' "$f"
+  done | xargs -0 -r git rm -q --
   echo "check-ui-dist: copied ui/dist into go/web; commit go/web"
   exit 0
 fi
