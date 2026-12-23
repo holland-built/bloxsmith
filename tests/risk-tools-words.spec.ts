@@ -1,4 +1,4 @@
-import { test, expect, type Page } from './fixtures';
+import { test, expect, openMore, type Page } from './fixtures';
 import { installBaselineWorld } from './page-fixtures';
 
 // GUI audit round 1, job w4: plain words on Security, Audit, Changes, Made,
@@ -65,7 +65,7 @@ test('C21: Audit "Last entry" shows the whole event on a phone', async ({ page }
 
 test('C8 C13 C14 C15 C20: Changes says its rows, limits and actions in plain words', async ({ page }) => {
   await page.goto('/#changes');
-  await expect(page.getByRole('heading', { level: 1, name: 'Automation' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'History' })).toBeVisible();
   const feed = page.getByRole('table', { name: 'All changes, by kind of item' });
   await expect(feed).toBeVisible();
   const text = await feed.innerText();
@@ -87,6 +87,7 @@ test('E8: Made, AI and Site lists say who and what in plain words', async ({ pag
   await page.goto('/#made');
   await expect(page.getByRole('heading', { level: 1, name: 'Automation' })).toBeVisible();
   expect(await visibleText(page)).not.toContain('made_by=bloxsmith');
+  await openMore(page);
   await page.getByRole('button', { name: 'Help for this page' }).click();
   await expect(page.getByRole('dialog')).toContainText('Delete and Remove permanently delete the items you confirm.');
   await page.keyboard.press('Escape');
