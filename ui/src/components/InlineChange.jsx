@@ -29,17 +29,19 @@ export default function InlineChange({ job, onApplying, target, url, input, titl
     // Depend on raw edits too. Whitespace can leave the normalized body unchanged.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [edit, body, target.blocked, target.id, flow.doubt])
-  const ready = !flow.doubt && !stop && !gate.blocked && reply?.account && check(reply)
+  const unchecked = reply?.duplicate_check === 'unavailable'
+  const ready = !unchecked && !flow.doubt && !stop && !gate.blocked && reply?.account && check(reply)
   return <section className="inline-change">
     <h3>{title}</h3>
     {children && <fieldset disabled={flow.applying || done} onChangeCapture={() => { flow.reset(); setEdit(n => n + 1) }}>{children}</fieldset>}
     <div role="status">
       {done ? flow.message : flow.doubt || stop || flow.error || (flow.applying ? 'Sending…' : reply ? preview ? preview(reply) : children
-        ? (!reply.account ? 'Could not verify the account.' : reply.duplicate_check === 'unavailable' ? 'Could not check for duplicates.' : '✓ No duplicate record found.')
+        ? (!reply.account ? 'Could not verify the account.' : unchecked ? 'Could not check for duplicates.' : '✓ No duplicate record found.')
         : null : input && 'Checking…')}
     </div>
     {!done && gate.box}
     <div className="inline-buttons">
+      {unchecked && !stop && <button type="button" onClick={() => { flow.reset(); setEdit(n => n + 1) }}>Try again</button>}
       {!done && <button type="button" disabled={!ready} onClick={() => { if (ready) flow.runApply(input, result) }}>{verb}</button>}
       <button type="button" disabled={flow.applying} onClick={onClose}>{done ? 'Close' : 'Cancel'}</button>
       <span>{done ? writeAfter(flow.via) : writeBefore(way.data)}</span>

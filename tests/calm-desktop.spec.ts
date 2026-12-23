@@ -16,8 +16,8 @@ test('Desktop dashboard and inline record preview', async ({ page }) => {
   await page.goto('/#overview')
   await expect(page.locator('.ov-change')).toHaveCount(5)
   // The side menu's amber count is the heading's count.
-  await expect(page.locator('.ov-status')).toContainText('6 things need you')
-  await expect(page.locator('.calm-side [data-menu-count]')).toHaveText('6')
+  await expect(page.locator('.ov-status')).toContainText('7 things need you')
+  await expect(page.locator('.calm-side [data-menu-count]')).toHaveText('7')
   await expect(page.locator('#calm-time')).toContainText('Updated')
   await page.evaluate(() => document.fonts.ready)
   if (process.env.EXPORT_MOCK_SCREENS) console.log('SNAPoverview='+(await page.screenshot()).toString('base64'))
@@ -35,7 +35,7 @@ test('Desktop dashboard and inline record preview', async ({ page }) => {
   if (process.env.EXPORT_MOCK_SCREENS) console.log('SNAPdns='+(await page.screenshot()).toString('base64'))
 })
 
-test('The panel title names the view or IP space when the same name is in two', async ({ page }) => {
+test('Shared zones name the view and shared networks require a known IP space', async ({ page }) => {
   await installBaselineWorld(page)
   await page.route('**/api/mcp/write-status*', route => route.fulfill({json:{mcp:true}}))
   const data = dataPayload()
@@ -46,8 +46,31 @@ test('The panel title names the view or IP space when the same name is in two', 
   await page.locator('.quick-zones button').first().click()
   await expect(page.locator('.inline-change h3')).toHaveText('New record in corp.example (external)')
   await page.goto('/#network')
-  await page.getByRole('button',{name:'Reserve next free'}).first().click()
-  await expect(page.locator('.inline-change h3')).toHaveText('Reserve next free in 10.10.0.0/24 (IP space not known)')
+  const reserve = page.getByRole('button',{name:'Reserve next free'})
+  await expect(reserve).toHaveCount(2)
+  for (const button of await reserve.all()) await expect(button).toBeDisabled()
+  await expect(page.getByText('This network is in more than one IP space. Check the IP space before reserving.')).toHaveCount(2)
+})
+
+test('Create waits for a successful duplicate check after retry', async ({ page }) => {
+  await installBaselineWorld(page)
+  let checks = 0
+  await page.route('**/api/dns/records', route => {
+    const record = route.request().postDataJSON()
+    expect(record.dry).toBe(true)
+    return route.fulfill({json:{ok:true, account:'baseline-tenant/-', record, duplicate_check: ++checks === 1 ? 'unavailable' : undefined}})
+  })
+  await page.goto('/#dns')
+  await page.locator('.quick-zones button').first().click()
+  const panel = page.locator('.inline-change')
+  await panel.getByRole('textbox', {name:'Name',exact:true}).fill('www')
+  await panel.getByLabel('Value').fill('192.0.2.10')
+  const create = panel.getByRole('button',{name:'Create'})
+  await expect(panel).toContainText('Could not check for duplicates.')
+  await expect(create).toBeDisabled()
+  await panel.getByRole('button',{name:'Try again'}).click()
+  await expect(create).toBeEnabled()
+  expect(checks).toBe(2)
 })
 
 test('Server inventory opens the selected server', async ({ page }) => {

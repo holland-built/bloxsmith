@@ -18,7 +18,7 @@ import { withSize } from '../lib/sizes.js'
 import { SERVICE_GROUPS, useOwnedServices } from '../lib/services.js'
 import { useHashParams, setHashParams } from '../lib/hash.js'
 import { alarmTone, DASH, num } from '../lib/measured.js'
-import { FULLEST, headlineLine, listParams, listStart, networkRows, rangeOf, readLine, sharedRanges, sortsFor, spacesFromOverlaps, tinyFullLine } from '../lib/networkRows.js'
+import { FULLEST, headlineLine, listParams, listStart, networkRows, readLine, sharedRanges, sortsFor, spacesFromOverlaps, tinyFullLine } from '../lib/networkRows.js'
 import { UTIL_CRIT, UTIL_WARN, utilBand } from '../lib/utilBands.js'
 import { PROBLEM_SEV } from '../lib/severity.js'
 import { MACHINE_TEXT } from '../lib/machineText.js'
@@ -834,22 +834,18 @@ function ExhaustionTable({ panelId, via, subnets, totals, hp, subnetsStatus, loa
   const target = useReadOnly()
   const [applying, setApplying] = useState(false)
   const [reserve, setReserve] = useState(null)
-  // The same range in two IP spaces: the panel says which one it reserves in.
-  const named = useMemo(() => {
-    const times = new Map()
-    for (const s of unused ? filtered : subnets) times.set(rangeOf(s), (times.get(rangeOf(s)) ?? 0) + 1)
-    return (r) => (shared.has(r.title) || times.get(r.title) > 1 ? `${r.title} (${r.space?.name || 'IP space not known'})` : r.title)
-  }, [filtered, unused, subnets, shared])
   const rows = useMemo(() => networkRows(filtered, { all: unused ? filtered : subnets, spaces, shared })
     .map((r) => ({
       ...r, extra: advanced ? <UseBar use={r.use} /> : null,
       action: r.raw.id && !target.partOff && <div className="px-3 pb-2">
-        {reserve === r.id
-          ? <NextFree onApplying={setApplying} key={target.id} row={r} named={named(r)} target={target} close={() => setReserve(null)} />
+        {r.sharedRange && !r.space?.name
+          ? <><button type="button" disabled>Reserve next free</button> <span>This network is in more than one IP space. Check the IP space before reserving.</span></>
+          : reserve === r.id
+          ? <NextFree onApplying={setApplying} key={target.id} row={r} named={r.sharedRange ? `${r.title} (${r.space.name})` : r.title} target={target} close={() => setReserve(null)} />
           : <button type="button" className="text-link text-note cursor-pointer disabled:opacity-50" disabled={applying || target.blocked || readFailed}
               title={target.off} onClick={() => setReserve(r.id)}>Reserve next free</button>}
       </div>,
-    })), [filtered, unused, subnets, spaces, shared, advanced, target, reserve, readFailed, applying, named])
+    })), [filtered, unused, subnets, spaces, shared, advanced, target, reserve, readFailed, applying])
 
   // Arriving on a "N% full or more" address: the list in view once it has
   // loaded. Once per address, so a 30s poll never moves the page.
