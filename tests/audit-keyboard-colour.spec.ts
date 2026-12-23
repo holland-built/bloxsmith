@@ -46,8 +46,11 @@ test.describe('tips', () => {
   for (const width of [1440]) {
     test(`no tip crosses a screen edge at ${width}px`, async ({ page }) => {
       await page.setViewportSize({ width, height: 800 });
-      for (const hash of ['overview', 'daily', 'audit']) {
-        await open(page, hash, '.ov-tipwrap, .dy-tipwrap');
+      // Hash navigation leaves the previous tips mounted until the next
+      // page loads. Wait for a trigger unique to each destination first.
+      for (const [hash, ready] of [['overview', '.ov-strip .ov-tipwrap'], ['daily', '.dy-tipwrap'], ['audit', '.au-cmd .ov-tipwrap']]) {
+        await open(page, hash, ready);
+        await page.waitForLoadState('networkidle');
         await page.keyboard.press('Tab');
         const bad: string[] = [];
         // The layout width, not the window: a vertical scrollbar takes its share.
