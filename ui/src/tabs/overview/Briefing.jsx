@@ -4,7 +4,7 @@ import { createPortal } from 'react-dom'
 import { useApi } from '../../lib/api.js'
 import { actionWord, resourceWord, resultWord } from '../../lib/auditWords.js'
 import { shortActor, isFailure, tsMs } from '../../lib/changes.js'
-import { formatTime, formatDay } from '../../lib/dates.js'
+import { formatTime, formatDay, updatedWords } from '../../lib/dates.js'
 import { attentionRows } from '../../lib/inboxRows.js'
 import { allClear, measuredNetworks, pageVerdict, rankProblems, uncheckedServices } from './model.js'
 import { useTick } from './useTick.js'
@@ -61,7 +61,7 @@ export default function Briefing({ board, services, licenses, summary }) {
   const at = board.inventory.readAtRef.current
   const header = document.getElementById('calm-time')
   return <>
-    {header && at && createPortal(board.inventory.stale ? 'Earlier inventory' : 'Updated ' + Math.max(0, Math.floor((now - at) / 60000)) + ' min ago', header)}
+    {header && at && createPortal(board.inventory.stale ? 'Earlier inventory' : updatedWords(at, now), header)}
     <p className="ov-status" data-verdict="">
       {rows.length ? <><Sign size={24} />{rows.length === 1 ? '1 thing needs you' : rows.length + ' things need you'}</> :
         clear ? '✓ All clear' : board.reading ? 'Checking…' : 'Not fully checked'}

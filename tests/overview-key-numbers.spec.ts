@@ -10,7 +10,7 @@ test('attention links open the named server, indicator and network directly', as
   await expect(rows.locator('a[href*="bad.baseline.example"]')).toHaveCount(1);
   await expect(rows.locator('a[href*="kind=network&q=10.30.0.0"]')).toHaveAttribute('href', /10.30.0.0%2F24/);
   await expect(page.locator('.ov-keys')).toHaveCount(0);
-  await expect(page.locator('#calm-time')).toContainText(/Updated \d+ min ago/);
+  await expect(page.locator('#calm-time')).toContainText(/Updated (just now|\d+ min ago)/);
 });
 
 test('five latest changes link each person to History', async ({ page }) => {

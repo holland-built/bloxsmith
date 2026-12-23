@@ -35,7 +35,7 @@ import Tip from '../components/Tip.jsx'
 import { jumpToPanel } from '../lib/jumpToPanel.js'
 import './Overview.css'
 import './Dns.css'
-import { formatTime, formatWhen } from '../lib/dates.js'
+import { formatTime, formatWhen, updatedWords } from '../lib/dates.js'
 import { HeadlineStrip } from '../components/kit.jsx'
 import ZoneList from './ZoneList.jsx'
 import Select from '../components/ax/Select.jsx'
@@ -1167,5 +1167,5 @@ function DtcLbdnPanel({ panelId, dtcLbdn }) {
 function ZoneTime({ at }) {
   useTick()
   const header = document.getElementById('calm-time')
-  return header && at ? createPortal('Updated ' + Math.max(0, Math.floor((Date.now() - at) / 60000)) + ' min ago', header) : null
+  return header && at ? createPortal(updatedWords(at), header) : null
 }

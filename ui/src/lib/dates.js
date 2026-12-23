@@ -49,3 +49,9 @@ export function formatHour(value) {
   const date = parseHour(value)
   return Number.isNaN(date.getTime()) ? '—' : date.toLocaleTimeString(undefined, date.getMinutes() ? TIME : { hour: 'numeric' })
 }
+
+/** The header's "Updated just now" / "Updated 4 min ago", from a time in ms. */
+export function updatedWords(at, now = Date.now()) {
+  const m = Math.max(0, Math.floor((now - at) / 60000))
+  return m < 1 ? 'Updated just now' : m < 60 ? `Updated ${m} min ago` : `Updated ${Math.floor(m / 60)} h ago`
+}
