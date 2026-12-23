@@ -182,7 +182,7 @@ const SOURCES = [
     shape: (body) =>
       rowsOf(body).map((r, i) => ({
         id: r.id ?? `dns-${i}`,
-        identity: linkTo('address', fmt(r.absolute_name_spec)) ?? fmt(r.name_in_zone),
+        identity: linkTo('record', fmt(r.absolute_name_spec || r.name_in_zone), { id: idOfKind(r.id, 'dns/record/') }),
         fields: [
           ['Record', fmt(r.type)],
           ['TTL', fmt(r.ttl)],

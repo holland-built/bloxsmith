@@ -196,3 +196,26 @@ func TestItemPagesByOffsetAndReportsTheTotal(t *testing.T) {
 		}
 	}
 }
+
+func TestServerAndRecordItems(t *testing.T) {
+	for _, c := range []struct{ kind, path, id string }{
+		{"server", "/api/infra/v1/detail_hosts", "infra/host/1"},
+		{"record", "/api/ddi/v1/dns/record", "dns/record/2"},
+	} {
+		d, closeSrv := newTestDeps(t, func(w http.ResponseWriter, r *http.Request) {
+			if r.Method != "GET" || r.URL.Path != c.path || r.URL.Query().Get("_filter") != `id=="`+c.id+`"` {
+				t.Errorf("unexpected request %s %s", r.Method, r.URL)
+			}
+			w.Header().Set("Content-Type", "application/json")
+			w.Write([]byte(`{"results":[{"id":"` + c.id + `"}]}`))
+		})
+		defer closeSrv()
+		rr := httptest.NewRecorder()
+		req := httptest.NewRequest("GET", "/api/item/"+c.kind+"?id="+c.id, nil)
+		req.SetPathValue("kind", c.kind)
+		d.itemGet(rr, req)
+		if body := decodeBody(t, rr); body["availability"] != "ok" {
+			t.Errorf("%s: %v", c.kind, body)
+		}
+	}
+}

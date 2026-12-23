@@ -34,6 +34,19 @@ type itemSpec struct {
 }
 
 var itemSpecs = map[string]itemSpec{
+	"server": {
+		path:   "/api/infra/v1/detail_hosts",
+		fields: []string{"id", "display_name", "ip_address", "composite_status", "host_version", "nat_ip"},
+		filter: func(q string) (string, string) { return `display_name=="` + q + `"`, "" },
+	},
+	"record": {
+		path:   "/api/ddi/v1/dns/record",
+		fields: []string{"id", "absolute_name_spec", "absolute_zone_name", "view", "type", "dns_rdata", "ttl", "comment", "disabled"},
+		filter: func(q string) (string, string) {
+			return `absolute_name_spec=="` + strings.TrimSuffix(q, ".") + `."`, ""
+		},
+		scope: "view",
+	},
 	"network": {
 		path:   "/api/ddi/v1/ipam/subnet",
 		fields: []string{"id", "address", "cidr", "name", "comment", "space", "tags", "utilization", "parent"},
@@ -70,6 +83,8 @@ var itemSpecs = map[string]itemSpec{
 
 // itemIDPrefix is the object kind an id must carry for each item kind.
 var itemIDPrefix = map[string]string{
+	"server":  "infra/host",
+	"record":  "dns/record",
 	"network": "ipam/subnet",
 	"space":   "ipam/ip_space",
 	"zone":    "dns/auth_zone",

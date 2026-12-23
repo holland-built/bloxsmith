@@ -36,6 +36,8 @@ const cidrOf = (r) => (r.address ? (r.cidr != null ? `${r.address}/${r.cidr}` : 
 
 // The label a row goes by in the chooser and the heading.
 function rowName(kind, r) {
+  if (kind === 'server') return r.display_name
+  if (kind === 'record') return r.absolute_name_spec
   if (kind === 'network') return cidrOf(r)
   if (kind === 'space') return r.name
   if (kind === 'zone') return r.fqdn
@@ -45,11 +47,21 @@ function rowName(kind, r) {
 // Where a row sits, said in words: "in Corp", "in default".
 function rowScope(kind, r) {
   if (kind === 'network') return r.space_name || r.space || null
-  if (kind === 'zone') return r.view_name || r.view || null
+  if (kind === 'zone' || kind === 'record') return r.view_name || r.view || null
   return null
 }
 
 function details(kind, r) {
+  if (kind === 'server') return [
+    ['IP address', <ItemLink key="ip" kind="address" value={r.ip_address} />],
+    ['Status', r.composite_status], ['Version', r.host_version], ['NAT address', r.nat_ip],
+  ]
+  if (kind === 'record') return [
+    ['Type', r.type], ['Value', r.dns_rdata], ['TTL', r.ttl],
+    ['Zone', <ItemLink key="zone" kind="zone" value={r.absolute_zone_name} view={r.view} />],
+    ['DNS view', r.view_name || r.view], ['Comment', r.comment],
+    ['Turned on', r.disabled === true ? 'No' : r.disabled === false ? 'Yes' : null],
+  ]
   if (kind === 'space') {
     return [
       ['Name', r.name],
@@ -286,12 +298,14 @@ function Item({ kind, q, space, view, id, url, api }) {
           {...list}
           label="Pick one"
           summary={`There is more than one ${word.toLowerCase()} called ${q}.`}
-          findLabel={kind === 'zone' ? 'Find a DNS view' : 'Find an IP space'}
+          findLabel={kind === 'record' ? 'Find a record' : kind === 'server' ? 'Find a server' : kind === 'zone' ? 'Find a DNS view' : 'Find an IP space'}
           rows={rows.map((r) => ({
             id: r.id,
             title: rowName(kind, r) || q,
-            note: rowScope(kind, r) ? `in ${rowScope(kind, r)}` : null,
-            find: [r.name, r.comment],
+            note: kind === 'server' ? r.ip_address : kind === 'record'
+              ? [r.type, r.dns_rdata, rowScope(kind, r)].filter(Boolean).join(' · ')
+              : rowScope(kind, r) ? `in ${rowScope(kind, r)}` : null,
+            find: [r.name, r.comment, r.ip_address, r.type, r.dns_rdata],
             href: itemHref({ kind, value: rowName(kind, r) || q, id: r.id, space: kind === 'network' ? r.space_name || r.space : '', view: kind === 'zone' ? r.view_name || r.view : '' }),
           }))}
         />

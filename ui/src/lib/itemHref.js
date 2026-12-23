@@ -9,10 +9,12 @@
 // Pure, so node --test can check every shape without a browser.
 import { classifyIndicator } from './indicator.js'
 
-export const ITEM_KINDS = ['network', 'space', 'zone', 'site', 'address']
+export const ITEM_KINDS = ['server', 'record', 'network', 'space', 'zone', 'site', 'address']
 
 // What each kind is called on screen.
 export const ITEM_WORDS = {
+  server: 'Server',
+  record: 'DNS record',
   network: 'Network',
   space: 'IP space',
   zone: 'DNS zone',
