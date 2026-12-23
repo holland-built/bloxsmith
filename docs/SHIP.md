@@ -13,7 +13,7 @@ root `SHIP.md` has the environments and the steps, from the UI rebuild to the re
 in `go/embed.go`), so a release built without it ships the *previous* UI while every
 local check passes. `scripts/check-ui-dist.sh` fails if any file in `ui/dist` is
 missing from `go/web` or differs, and `scripts/release-local.sh` runs the same check
-and refuses to release on a stale `go/web`. Old hashed files may stay in `go/web`.
+and refuses to release on a stale `go/web`. `go/web` must match `ui/dist` exactly; `check-ui-dist.sh --fix` takes old hashed files out with git.
 
 **What is no longer published.** Releases are GitHub release files only. A new release
 publishes no Docker image to ghcr.io, no Homebrew tap update, no SBOM and no cosign

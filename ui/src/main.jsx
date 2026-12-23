@@ -7,6 +7,15 @@ import { bloxsmithHouseTheme as houseTheme } from '../generated/theme/bloxsmith-
 import { ThemeProvider, useTheme } from './lib/theme.jsx'
 import { followMovedAddress } from './lib/automateJobs.js'
 
+// After an update, go/web holds only the new build. A tab opened before it asks
+// for page files that are gone, so reload once to pick up the new build.
+window.addEventListener('vite:preloadError', (event) => {
+  if (sessionStorage.getItem('bx-reloaded-for-update')) return
+  sessionStorage.setItem('bx-reloaded-for-update', '1')
+  event.preventDefault()
+  window.location.reload()
+})
+
 // Before any page reads the address, here and on every later change of it.
 followMovedAddress()
 window.addEventListener('hashchange', followMovedAddress)
