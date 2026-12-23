@@ -1,3 +1,4 @@
+import { useTick } from './overview/useTick.js'
 import { dnsQueryRows, dnsVolumeRows } from '../lib/trafficCharts.js'
 import { parseHour } from '../lib/dates.js'
 import Button from '../components/ax/Button.jsx'
@@ -335,6 +336,7 @@ export default function Dns() {
   return (
     <KeepPlace when={advanced} find={lookedAt} again={lookedAtAgain}>
     <div className="w-full px-8 pt-7 pb-10 ov-look dns-page" onClickCapture={onClickCapture}>
+      <ZoneTime at={held.at} />
       <ZoneList zones={held.value?.zones ?? zones} loading={data.loading} failed={zonesFailed} cut={zonesCut} />
       {advanced && <HeadlineStrip label="Headline numbers" items={stripItems(numbers)} />}
       {/* One grid in both views, so the list is the same list after a switch.
@@ -1160,4 +1162,10 @@ function DtcLbdnPanel({ panelId, dtcLbdn }) {
       )}
     </Card>
   )
+}
+
+function ZoneTime({ at }) {
+  useTick()
+  const header = document.getElementById('calm-time')
+  return header && at ? createPortal('Updated ' + Math.max(0, Math.floor((Date.now() - at) / 60000)) + ' min ago', header) : null
 }

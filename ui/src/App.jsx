@@ -1,3 +1,4 @@
+import CalmNav from './components/CalmNav.jsx'
 import { Component, Suspense, lazy, useEffect, useRef, useState } from 'react'
 // Every tab is fetched on demand. Before this, all 15 were static imports and
 // the app shipped as one ~903 KB file, so opening #provision — a tab with no
@@ -481,6 +482,7 @@ export default function App() {
     setShowHeaderHelp(true)
   }
 
+  const calm = tab === 'overview' || tab === 'dns'
   const logo = (
     <button type="button" aria-label="Edit brand" title="Edit brand" onClick={() => setShowBrand(true)} className="frame-logo">
       <BrandLogoImg domain={brandDomain} bust={logoBust} className="h-5 w-5 rounded-mark" />
@@ -496,10 +498,25 @@ export default function App() {
             layout entirely — the header's sticky positioning and the flex rows
             below it see exactly the box tree they saw before. */}
         <div style={{ display: 'contents' }} inert={showAccounts || showHeaderHelp}>
-          <div className="frame-root">
+          <div className={calm ? 'frame-root calm-frame' : 'frame-root'}>
+            {calm && <CalmNav tab={tab} allowed={allowed} settings={openSettings} brand={() => setShowBrand(true)}>
+              <ConnStatus write={write} foot={foot[0]} />
+            </CalmNav>}
             {/* A button, not a link: the address hash is the router. */}
             <button type="button" className="frame-skip" onClick={() => mainRef.current?.focus()}>Skip to content</button>
             <div className="frame-col">
+              {calm ? <header className="calm-top" ref={followHeader}>
+                <h1>{activeLabel}</h1>
+                <button type="button" className="search" aria-label="Search" aria-keyshortcuts="Meta+K Control+K" onClick={openSearch}><NavIcon name="search" size={16} /><span>Search names, IPs, networks, zones, servers</span><kbd>⌘K</kbd></button>
+                <span id="calm-time" className="updated" />
+                <UpdateButton />
+                <details key={tab}><summary aria-label="More pages">•••</summary>
+                  <div className="more-pages">
+                    <nav className="frame-parts">{shownParts.map(p => <a key={p.id} href={p.id === 'dashboard' ? '#assets' : p.links[0]?.href}>{p.id === 'dashboard' ? 'Devices' : p.label}</a>)}</nav>
+                    <div className="frame-tools"><PageHelp anchor={activeLabel} /><PartsMenu buttonRef={settingsBtnRef} note={settingsNote} onSettings={openSettings} /></div>
+                  </div>
+                </details>
+              </header> : (
               <header ref={followHeader} className="frame-top">
                 <div className="frame-brand">{logo}<span>Bloxsmith</span></div>
                 <nav aria-label="Parts" className="frame-parts">
@@ -513,7 +530,7 @@ export default function App() {
                   <PageHelp key={tab} anchor={activeLabel} />
                   <PartsMenu buttonRef={settingsBtnRef} note={settingsNote} onSettings={openSettings} />
                 </div>
-              </header>
+              </header>)}
               {/* The landing place for focus after a tab change, and the only
                   named region on the page: its name is the tab, so a screen
                   reader that lands here is told which tab it landed on. */}

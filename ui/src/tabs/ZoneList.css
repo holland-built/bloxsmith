@@ -1,9 +1,9 @@
-.quick-zones { font:15px/22px Inter,system-ui,sans-serif; margin-bottom:28px; min-height:calc(100vh - 100px) }
+.quick-zones { font-size:var(--text-body);line-height:22px; margin-bottom:28px; min-height:calc(100vh - 100px) }
 .zone-bar { display:flex; align-items:center; gap:16px; margin-bottom:16px; color:var(--color-muted) }
 .zone-bar input { width:320px; height:36px; padding:0 12px; border:1px solid #86868b; border-radius:10px; color:inherit }
 .zone-bar span { margin-right:auto }
 .quick-zones table { width:100%; border-collapse:separate; border-spacing:0; border:1px solid var(--color-card-border); border-radius:12px; overflow:hidden }
-.quick-zones th { text-align:left; font-weight:500; color:var(--color-muted); font-size:14px; padding:10px 16px; background:var(--color-card,#f5f5f7) }
+.quick-zones th { text-align:left; font-weight:500; color:var(--color-muted); font-size:var(--text-copy); padding:10px 16px; background:var(--color-card,#f5f5f7) }
 .quick-zones td { padding:11px 16px; border-top:1px solid var(--color-card-border); vertical-align:middle }
 .quick-zones :is(th,td):is(:nth-child(3),:nth-child(6)) { text-align:right }
 .quick-zones td:first-child a, .quick-zones td:last-child > button { font-weight:500; white-space:nowrap }
@@ -11,6 +11,6 @@
 .quick-zones td > button:disabled { opacity:.55; cursor:default }
 .quick-zones .selected, .quick-zones .zone-panel { background:color-mix(in srgb,var(--color-muted) 5%,transparent) }
 .quick-zones .zone-panel td { padding:0 16px 16px; border-top:0 }
-.quick-zones > p { font-size:14px; margin-top:12px; color:var(--color-muted) }
-.zone-owner { display:flex; align-items:center; color:var(--color-muted); border:1px solid #86868b; border-radius:10px; padding-right:12px; font-weight:400; font-size:15px }
+.quick-zones > p { font-size:var(--text-copy); margin-top:12px; color:var(--color-muted) }
+.zone-owner { display:flex; align-items:center; color:var(--color-muted); border:1px solid #86868b; border-radius:10px; padding-right:12px; font-weight:400; font-size:var(--text-body) }
 .inline-change .zone-owner input { border:0; height:36px; padding-right:0; color:var(--color-text) }
