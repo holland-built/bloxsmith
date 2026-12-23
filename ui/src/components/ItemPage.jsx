@@ -87,13 +87,16 @@ function details(kind, r) {
 
 // One server: what the Servers list used to show beside it. The services read
 // lists only services that are not running, so it never says all are fine.
+// The server list tells two servers with one name apart, as on Servers: a
+// service named for a host is this one's only when no other host has the name.
 function ServerFacts({ r, name, checked }) {
   const services = useApi('/api/hub/health')
+  const triage = useApi('/api/csp/host-triage')
   const [settings, setSettings] = useState(false)
-  const host = { name: r.display_name, ip: r.ip_address, ophid: r.ophid, host_type: r.host_type }
-  const model = troubleshootHost(host, { services })
+  const host = { id: r.id, name: r.display_name, ip: r.ip_address, ophid: r.ophid, host_type: r.host_type }
+  const model = troubleshootHost(host, { triage, services })
   const stopped = model.services.rows
-  const serviceText = services.loading && !services.data ? 'Checking…'
+  const serviceText = (services.loading && !services.data) || (triage.loading && !triage.data) ? 'Checking…'
     : model.services.state === 'error' ? <span className="text-muted font-normal">Not checked</span>
       : stopped.length ? stopped.map((s) => `${s.name}${s.state === 'unknown' ? ' (status not reported)' : ''}`).join(', ') : 'None reported'
   return (
