@@ -1,4 +1,5 @@
-import { plainMessage } from './plainWords.js'
+import { itemHref } from './itemHref.js'
+import { issueWord, plainMessage } from './plainWords.js'
 import { PROBLEM_SEV } from './severity.js'
 import { statusBucket } from './statusBucket.js'
 
@@ -69,4 +70,45 @@ export function inboxRows({ hosts, zones, incidents, signals, sec, sitelists }) 
   // public zones, which the owner rates as low priority).
   const rank = { crit: 0, warn: 1, note: 2 }
   return rows.sort((a, b) => rank[a.sev] - rank[b.sev])
+}
+
+// A service alarm can cover many objects. Only offer a direct link when we
+// have the object's name. An aggregate gets its own evidence in place.
+export function attentionRows(board, problems, networks, licenses, now) {
+  const { hosts, zones } = board.inventory
+  const rows = []
+  const add = (rank, row) => rows.push({ rank, ...row })
+  const item = (rank, kind, value, obj, title, sub, sev, seen) => {
+    const href = itemHref({ kind, value, id: obj.id, space: obj.space, view: obj.view })
+    if (href) add(rank, { key: href, href, title, sub, sev, seen, action: 'Open ' + kind })
+  }
+  for (const h of hosts.filter(h => isOffline(h.status))) {
+    item(0, 'server', h.name || h.ip, h, (h.name || h.ip) + ' is not online', h.ip || h.status, 'crit')
+  }
+  const events = (board.events?.events ?? []).filter(e => /^(high|critical)$/i.test(e.severity) && (e.qname || e.threat_indicator))
+  for (const e of events) {
+    const name = e.qname || e.threat_indicator
+    add(1, { key: 'event-' + (e.id || rows.length), title: name, sub: e.severity + ' security event', sev: 'crit',
+      href: '#dossier?q=' + encodeURIComponent(name), action: 'Open indicator' })
+  }
+  for (const { n, use } of networks) {
+    if (use.state === 'ok') continue
+    const value = n.addr + '/' + n.cidr
+    item(use.state === 'crit' ? 2 : 3, 'network', value, n, value + ' is ' + use.pct + '% full',
+      [n.name, use.known && use.free + ' addresses left'].filter(Boolean).join('. '), 'warn', board.firstSeen?.[n.id])
+  }
+  for (const z of zonesWithIssues(zones)) {
+    item(3, 'zone', z.fqdn, z, z.fqdn, z.issues.map(issueWord).join(', '), 'warn')
+  }
+  for (const r of problems) {
+    if (r.sev === 'note' || (r.key === 'hosts-offline' && rows.some(x => x.action === 'Open server')) ||
+        (r.key === 'security' && events.length) || (r.key === 'dns-ttl-anomaly' && zonesWithIssues(zones).length) ||
+        (r.service === 'IPAM' && rows.some(x => x.action === 'Open network') && (r.key === 'subnet-full' || r.key === 'subnet-utilization' || r.entity === 'subnet'))) continue
+    add(r.service === 'Security' ? 1 : r.sev === 'crit' ? 0 : 3, { ...r, href: null, action: 'Open issue' })
+  }
+  for (const l of licenses) {
+    const days = Math.ceil((Date.parse(l.expiry) - now) / 86400000)
+    if (days <= 30) add(3, { key: 'license-' + (l.id || rows.length), title: l.name, sub: days < 0 ? 'License expired' : 'License expires in ' + days + ' days', sev: 'warn', license: l, action: 'Open license' })
+  }
+  return rows.sort((a,b) => a.rank - b.rank)
 }

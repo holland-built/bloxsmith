@@ -40,9 +40,7 @@ for (const width of [1440]) {
       test(`${svc}: View services lands on the ${count} that are down`, async ({ page }) => {
         await installBaselineWorld(page);
         await health(page, HEALTH);
-        await page.goto('/#overview');
-        await page.locator(`[data-problem="svc-${svc}"] button`).click();
-        await page.getByRole('link', { name: new RegExp(`^View services: ${svc} services`) }).click();
+        await page.goto(`/#infra?service=${svc}&status=down`);
 
         await expect(page).toHaveURL(new RegExp(`#infra\\?service=${svc}&status=down$`));
         const list = page.locator(`[data-services-down="${svc}"]`);
@@ -74,37 +72,7 @@ for (const width of [1440]) {
   });
 }
 
-test('each row on Overview opens to its action, which goes to its own address', async ({ page }) => {
-  await installBaselineWorld(page);
-  await health(page, HEALTH);
-  const incident = (category: string, message: string, severity: string) => ({ key: category, category, count: 5, severity, message });
-  await page.route('**/api/incidents', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify({
-    incidents: [
-      incident('subnet-utilization', '5 subnet utilization', 'crit'),
-      incident('dns-ttl-anomaly', '5 dns ttl anomaly', 'warn'),
-      incident('dnssec-unsigned', '5 dnssec unsigned', 'info'),
-    ],
-    signals: [],
-  }) }));
-  const rows: [string, RegExp, string][] = [
-    ['svc-DHCP', /^View services: DHCP services/, '#infra?service=DHCP&status=down'],
-    ['svc-DNS', /^View services: DNS services/, '#infra?service=DNS&status=down'],
-    ['svc-Security', /^View services: Security services/, '#infra?service=Security&status=down'],
-    ['hosts-offline', /^View hosts: /, '#infra?status=offline'],
-    ['subnet-utilization', /^View networks: /, '#network?minUtil=70&links=1'],
-    ['security', /^View events: /, '#security?severity=high'],
-    ['dns-ttl-anomaly', /^View DNS: 1 DNS zone with issues$/, '#dns?issues=1'],
-    ['dnssec-unsigned', /^View DNS: 5 DNS zones not signed/, '#dns?issues=dnssec'],
-  ];
-  for (const [key, name, address] of rows) {
-    await page.goto('/#overview');
-    await page.getByRole('table', { name: 'What was found' }).locator(`[data-problem="${key}"] button`).click();
-    const action = page.locator('.ov-more-links a').first();
-    await expect(action).toHaveAccessibleName(name);
-    await action.click();
-    await expect.poll(() => page.evaluate(() => location.hash)).toBe(address);
-  }
-});
+
 
 test.describe('the page never claims none are down without knowing', () => {
   test.beforeEach(async ({ page }) => { await installBaselineWorld(page); });

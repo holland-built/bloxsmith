@@ -18,7 +18,6 @@ const world = () => ({ ...model, React: { Fragment: 'fragment' }, Fragment: 'fra
   element: (type, props, ...children) => typeof type === 'function' ? type({ ...props, children }) : ({ type, props: { ...props, children } }),
 })
 const load = (file, name) => vm.runInNewContext(`${read(file)}\n${name}`, { ...world(), ...(name === 'Briefing' && { Mark: 'mark' }) })
-const draw = load('./Briefing.jsx', 'Briefing')
 const drawNumbers = load('./KeyNumbers.jsx', 'KeyNumbers')
 const drawAlso = load('./AlsoToday.jsx', 'AlsoToday')
 const nodes = (tree, test) => Array.isArray(tree) ? tree.flatMap(item => nodes(item, test)) : !tree?.props ? [] : [...(test(tree) ? [tree] : []), ...nodes(tree.props.end, test), ...nodes(tree.props.children, test)]
@@ -26,39 +25,6 @@ const words = tree => Array.isArray(tree) ? tree.map(words).join('') : tree?.pro
 const props = () => ({ board: { board: [{ name: 'DHCP', n: 2993, issues: [], scope: 'of 4000 leases loaded' }], inventory: {}, allRead: false },
   services: [], dns: {}, threats: {}, licenses: {}, audit: {},
 })
-const status = tree => words(nodes(tree, node => 'data-verdict' in node.props)[0])
-const beside = tree => words(nodes(tree, node => 'data-beside' in node.props)[0])
-
-test('one title with one status, the numbers, one table in two groups, then the two quiet links', () => {
-  const input = props()
-  input.board.board.push({ name: 'DNS', href: '#dns', issues: [{ key: 'dns-a', sev: 'warn', title: 'a', href: '#dns', ask: '', seen: null }, { key: 'dns-b', sev: 'note', title: 'b', href: '#dns', ask: '', seen: null }] })
-  const tree = draw(input)
-  assert.deepEqual(nodes(tree, node => ['h1', 'key-numbers', 'table', 'nav'].includes(node.type)).map(node => node.type), ['h1', 'key-numbers', 'table', 'nav'])
-  assert.equal(status(tree), '1 needs a look')
-  assert.deepEqual(nodes(tree, node => node.props.className === 'calm-group').map(words), ['Needs a look1', 'Good to know1'])
-  assert.deepEqual(nodes(tree, node => node.type === 'nav')[0].props.children.map(node => [node.props.href, words(node)]), [['#daily', 'Morning review'], ['#incidents', 'Incidents']])
-  const buttons = nodes(tree, node => node.type === 'button')
-  assert.equal(buttons.length, 2)
-  assert.ok(buttons.every(node => node.props['aria-expanded'] === false && node.props['aria-controls'] === undefined))
-  assert.equal(nodes(tree, node => node.type === 'evidence').length, 0)
-})
-
-test('checking, not fully checked, failed and all well each read differently', () => {
-  const input = props()
-  const svc = (name, word, sev) => ({ name, v: { word, sev } })
-  input.services = [svc('DNS', 'Checking', 'none')]
-  assert.equal(status(draw(input)), 'Checking…')
-  input.services = [svc('DNS', 'Healthy', 'ok'), svc('Security', 'Not checked', 'none')]
-  assert.deepEqual([status(draw(input)), beside(draw(input))], ['Nothing found so far', 'Security not fully checked'])
-  input.board.sources = [{ id: 'inventory', title: 'Inventory', state: 'failed' }]
-  assert.equal(beside(draw(input)), 'Inventory could not be read')
-  input.board.sources[0].state = 'stale'
-  assert.equal(beside(draw(input)), 'Inventory could not be refreshed')
-  input.services = [svc('DNS', 'Healthy', 'ok')]
-  input.board.sources[0].state = 'ok'
-  assert.equal(status(draw(input)), 'Nothing needs a look')
-})
-
 test('the five numbers are named links, and an unread one says so', () => {
   const links = nodes(drawNumbers(props()), node => node.type === 'tip' && node.props.as === 'a')
   assert.deepEqual(links.map(node => node.props['data-key']), ['services', 'hosts', 'subnets', 'dns', 'threats'])
@@ -97,10 +63,4 @@ test('key link names include the number and a screen-reader severity word', () =
   assert.equal(link.props.href, host.href)
   const labels = link.props['aria-labelledby'].split(' ')
   assert.equal(labels.map(id => words(nodes(link, node => node.props.id === id)[0])).join(' '), 'Critical: Hosts offline 3 of 10')
-})
-
-test('the open row kept for Back is dropped on a change of account, also with Overview closed', () => {
-  const heard = []
-  vm.runInNewContext(read('./Briefing.jsx'), { ...world(), window: { addEventListener: (name, fn) => heard.push([name, fn]) } })
-  assert.deepEqual(heard.map(([name]) => name), ['bx:tenant-changed'])
 })

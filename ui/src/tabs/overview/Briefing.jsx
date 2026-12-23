@@ -1,130 +1,76 @@
-import { Fragment, useEffect, useRef, useState } from 'react'
-import { PageTitle } from '../../components/kit.jsx'
-import { PAGE_NAMES } from '../../lib/pageNames.js'
-import { allClear, emptyListWords, pageVerdict, problemCells, provenVerdict, quietRows, rankProblems, securityWords, uncheckedServices, withNetworks } from './model.js'
-import { Evidence, FailedSource } from './Evidence.jsx'
-import KeyNumbers, { Mark } from './KeyNumbers.jsx'
+import HistoryItem from '../../components/HistoryItem.jsx'
+import { useState } from 'react'
+import { createPortal } from 'react-dom'
+import { useApi } from '../../lib/api.js'
+import { actionWord, resourceWord, resultWord } from '../../lib/auditWords.js'
+import { shortActor, isFailure, tsMs } from '../../lib/changes.js'
+import { formatTime, formatDay } from '../../lib/dates.js'
+import { attentionRows } from '../../lib/inboxRows.js'
+import { allClear, measuredNetworks, pageVerdict, rankProblems, uncheckedServices } from './model.js'
 import { useTick } from './useTick.js'
 import './Briefing.css'
 
-// The row that is open, kept while the app is open, so Back finds it as it was.
-let keptOpen = null
-// One account's row is not the next one's, also while another page is open.
-if (typeof window !== 'undefined') window.addEventListener('bx:tenant-changed', () => { keptOpen = null })
-
-const needWords = (n) => `${n.toLocaleString('en-US')} ${n === 1 ? 'needs' : 'need'} a look`
-const names = (all, words) => (all.length > 2 ? `${all.length} readings ${words}` : `${all.join(' and ')} ${words}`)
-
-/**
- * The page's answer at the end of the title line. Amber only when something
- * needs a look. What could not be read is said beside it, so a short list never
- * reads as a full one.
- */
-function Status({ need, verdict, calm, services, failed }) {
-  const checking = verdict.word === 'Checking'
-  const down = failed.filter((s) => s.state === 'failed').map((s) => s.title)
-  const old = failed.filter((s) => s.state === 'stale').map((s) => s.title)
-  const unchecked = uncheckedServices(services)
-  const beside = down.length ? names(down, 'could not be read')
-    : old.length ? names(old, 'could not be refreshed')
-      : unchecked.length > 2 ? `${unchecked.length} services not fully checked`
-        : unchecked.length ? `${unchecked.join(' and ')} not fully checked`
-          : need || calm || checking || verdict.tone !== 'none' ? '' : verdict.line
-  return (
-    <>
-      {beside && <span className="ov-beside" data-beside="">{beside}</span>}
-      {need ? <span className="ov-need" data-verdict=""><Mark />{needWords(need)}</span>
-        : <span className="ov-fine" data-verdict="">{checking ? 'Checking…' : calm || verdict.tone === 'ok' ? 'Nothing needs a look' : 'Nothing found so far'}</span>}
-    </>
-  )
+function Sign({ critical, size = 20 }) {
+  return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={critical ? 'var(--color-crit)' : 'var(--color-warn)'} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    {critical ? <circle cx="12" cy="12" r="9" /> : <path d="M12 3 1.5 21h21Z" />}
+    <path d="M12 9v5m0 3v.2" />
+  </svg>
 }
 
-function Group({ name, rows, need, board, open, onOpen, now, onLicenses }) {
-  if (!rows.length) return null
-  return (
-    <>
-      <tr className="calm-group"><th colSpan="5" scope="colgroup">{name}<span>{rows.length.toLocaleString('en-US')}</span></th></tr>
-      {rows.map((r) => {
-        const cells = problemCells(r, board, now)
-        const on = open === r.key
-        const id = `ov-row-${r.key.replace(/[^\w-]/g, '-')}`
-        return (
-          <Fragment key={r.key}>
-            <tr data-problem={r.key} data-open={on || undefined}>
-              <th scope="row">{need && <span className="ov-sign"><Mark /></span>}{cells.what}</th>
-              <td>{cells.where}</td>
-              <td className="calm-num">{cells.count}</td>
-              <td>{cells.since}</td>
-              <td className="calm-act"><button type="button" aria-expanded={on} aria-controls={on ? id : undefined} onClick={() => onOpen(on ? null : r.key)}>{on ? 'Close' : 'Open'}<span className="sr-only">: {cells.what}, {cells.where}</span></button></td>
-            </tr>
-            {on && <tr className="ov-more-row" id={id}><td colSpan="5"><Evidence r={r} board={board} onLicenses={onLicenses} /></td></tr>}
-          </Fragment>
-        )
-      })}
-    </>
-  )
+function Problem({ row, now }) {
+  const [open, setOpen] = useState(false)
+  const minutes = row.seen && Math.max(0, Math.floor((now / 1000 - row.seen) / 60))
+  const label = <>
+    <Sign critical={row.sev === 'crit'} />
+    <span><strong>{row.title}</strong>{row.sub && <small>{row.sub}</small>}</span>
+    <small>{minutes != null && (minutes < 60 ? minutes + ' min' : minutes < 1440 ? Math.floor(minutes / 60) + ' h' : Math.floor(minutes / 1440) + ' d')}</small>
+    <span className="ov-go">{row.action}</span>
+  </>
+  return <div data-problem={row.key}>
+    {row.href ? <a className="ov-line" href={row.href}>{label}</a> :
+      <button type="button" className="ov-line" aria-expanded={open} onClick={() => setOpen(!open)}>{label}</button>}
+    {open && <div className="ov-line-detail">{row.license ? [row.license.sku, row.license.state, row.license.expiry].filter(Boolean).join(' · ') :
+      [row.service, row.title, row.sub, row.seen && formatDay(row.seen * 1000)].filter(Boolean).join(' · ')}</div>}
+  </div>
 }
 
-/** The top of Overview: the answer, five numbers, and the one table of what was found. */
-export default function Briefing({ board, services, licenses, dns, threats, onLicenses }) {
+function Recent() {
+  const audit = useApi('/api/csp-audit', { poll: 60000 })
+  const rows = [...(audit.data?.rows ?? [])].sort((a,b) => tsMs(b) - tsMs(a)).slice(0,5)
+  return <section className="ov-recent">
+    <h2>Last 5 changes <a href="#history">All history</a></h2>
+    {audit.error || audit.data?.status === 'error' || audit.data?.permission_denied ? <p>Couldn’t read changes</p> :
+      !rows.length ? <p>{audit.loading ? 'Checking…' : 'No recent changes'}</p> :
+        <div className="ov-lines">{rows.map((r,i) => <div className="ov-change" key={r.id || i}>
+          <small title={formatDay(r.ts)}>{formatTime(r.ts)}</small>
+          <span>{actionWord(r.action)} {resourceWord(r.resource)}<HistoryItem row={r} /></span>
+          {r.user ? <a href={'#history?who=' + encodeURIComponent(r.user)} title={r.user}>{shortActor(r.user)}</a> : <span>—</span>}
+          <span className={isFailure(r) ? 'text-crit' : 'text-muted'}>{resultWord(r.result) || 'Unknown'}</span>
+        </div>)}</div>}
+  </section>
+}
+
+export default function Briefing({ board, services, licenses, summary }) {
   useTick()
-  const now = new Date()
-  const [open, setKept] = useState(keptOpen)
-  const setOpen = (key) => { keptOpen = key; setKept(key) }
-  useEffect(() => {
-    const clear = () => setOpen(null)
-    window.addEventListener('bx:tenant-changed', clear)
-    return () => window.removeEventListener('bx:tenant-changed', clear)
-  }, [])
-
-  // The open row stays while it is still true, so a network that slips to sixth does not close.
-  const ranked = withNetworks(rankProblems(board, now.getTime() / 1000), board, open)
-  const need = ranked.filter((r) => r.sev !== 'note')
-  const quiet = [...ranked.filter((r) => r.sev === 'note'), ...quietRows(board, licenses, now.getTime())]
-  const sources = board.sources ?? []
-  const raw = pageVerdict(services, board.board.find((b) => b.name === 'Other')?.issues)
-  const calm = allClear({ verdict: raw, problems: ranked, board })
-  const verdict = provenVerdict(raw, { calm, sources, problems: ranked, hosts: board.inventory?.hosts })
-  const failed = sources.filter((s) => s.state === 'failed' || s.state === 'stale' || (s.state === 'partial' && Array.isArray(s.partial)))
-  const aged = securityWords({ services, security: { readAt: board.security?.readAtRef?.current, stale: board.security?.stale } })
-
-  // Said out loud, because a line that goes away says nothing by itself.
-  const [retried, setRetried] = useState(null)
-  const [said, setSaid] = useState('')
-  const listRef = useRef(null)
-  const stillFailed = retried && failed.some((s) => s.id === retried.id)
-  useEffect(() => {
-    if (!retried) return
-    setSaid(stillFailed ? `${retried.title} still could not be read.` : `${retried.title} was read.`)
-    // Said once. What an automatic check does later is not this retry's, and
-    // must not move the keyboard or the page.
-    setRetried(null)
-    if (stillFailed) return
-    // The line took the button away, and the keyboard's place with it.
-    if (document.activeElement === document.body) listRef.current?.querySelector('[data-failed-source] button, .calm-act button')?.focus({ preventScroll: true })
-  }, [retried, stillFailed])
-
-  const table = { board, open, onOpen: setOpen, now, onLicenses }
-  return (
-    <>
-      <PageTitle end={<Status need={need.length} verdict={verdict} calm={calm} services={services} failed={failed} />}>Overview</PageTitle>
-      <KeyNumbers board={board} services={services} dns={dns} threats={threats} />
-      <div ref={listRef}>
-        <span role="status" className="sr-only" data-retry-said="">{said}</span>
-        {failed.map((s) => <FailedSource key={s.id} source={s} aged={s.id === 'security' && aged ? <span data-security-reading="">{aged}</span> : null}
-          onRetried={({ id, title }) => setRetried({ id, title })} />)}
-        {need.length + quiet.length > 0 ? (
-          <table className="calm ov-table" aria-label="What was found">
-            <colgroup><col /><col /><col /><col /><col /></colgroup>
-            <thead><tr><th scope="col">What</th><th scope="col">Where</th><th scope="col" className="calm-num">Count</th><th scope="col">Since</th><th><span className="sr-only">Open</span></th></tr></thead>
-            <tbody>
-              <Group name="Needs a look" rows={need} need {...table} />
-              <Group name="Good to know" rows={quiet} {...table} />
-            </tbody>
-          </table>
-        ) : <p className="ov-none" data-empty-list="">{verdict.word === 'Checking' ? 'Checking…' : calm ? 'Nothing needs a look.' : emptyListWords(services, verdict)}</p>}
-        <nav className="ov-foot" aria-label="More about today"><a href="#daily">{PAGE_NAMES.daily}</a><a href="#incidents">{PAGE_NAMES.incidents}</a></nav>
-      </div>
-    </>
-  )
+  const now = Date.now()
+  const problems = rankProblems(board, now / 1000)
+  const rows = attentionRows(board, problems, measuredNetworks(board.inventory.subnets), licenses.data?.licenses ?? [], now)
+  const verdict = pageVerdict(services, board.board.find(b => b.name === 'Other')?.issues)
+  const clear = allClear({ verdict, problems, board })
+  const unchecked = uncheckedServices(services)
+  const at = board.inventory.readAtRef.current
+  const header = document.getElementById('calm-time')
+  return <>
+    {header && at && createPortal(board.inventory.stale ? 'Earlier inventory' : 'Updated ' + Math.max(0, Math.floor((now - at) / 60000)) + ' min ago', header)}
+    <p className="ov-status" data-verdict="">
+      {rows.length ? <><Sign size={24} />{rows.length === 1 ? '1 thing needs you' : rows.length + ' things need you'}</> :
+        clear ? '✓ All clear' : board.reading ? 'Checking…' : 'Not fully checked'}
+      <small>{board.inventory.stale ? 'Earlier inventory' : board.feedDown ? 'Inventory unavailable' : 'Checked ' + summary}
+        {unchecked.length ? <span data-beside=""> {unchecked.length > 2 ? unchecked.length + ' services' : unchecked.join(' and ')} not fully checked</span> : board.sources.some(s => ['failed','partial','stale'].includes(s.state)) && ' · Some checks incomplete'}</small>
+    </p>
+    {!!rows.length && <section className="ov-lines" aria-label="Needs attention">
+      {rows.slice(0,5).map(r => <Problem key={r.key} row={r} now={now} />)}
+    </section>}
+    <Recent />
+  </>
 }

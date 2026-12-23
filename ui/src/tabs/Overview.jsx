@@ -20,11 +20,8 @@ import { dnsTrend, openProblems, vsWords, worst } from './overview/model.js'
 import './Overview.css'
 import { formatDay } from '../lib/dates.js'
 import { linkOn, useGroups } from '../lib/groups.js'
-import { jumpToPanel } from '../lib/jumpToPanel.js'
-import { useView } from '../lib/view.js'
-
-// The answer, five numbers and one table lead. Everything else is one closed
-// section under them, which reads nothing until it is opened.
+import { FailedSource } from './overview/Evidence.jsx'
+import { viaSentence } from '../lib/via.js'
 
 // Draws its children once the box is within 400px of the screen, or once the
 // browser is idle after the first draw, whichever comes first, with ChartLoading
@@ -69,42 +66,58 @@ export default function Overview() {
   const threats = useApi('/api/csp/threats', { poll: 30000 })
   const services = tiles(board)
 
-  // "Show every panel" opens the section on arrival, and again when it is picked.
-  const advanced = useView() === 'advanced'
-  const [open, setOpen] = useState(advanced)
-  useEffect(() => { if (advanced) setOpen(true) }, [advanced])
-  // Which panel to go to once the section is drawn.
-  const [goTo, setGoTo] = useState('')
-  useEffect(() => { if (open && goTo) { jumpToPanel(goTo); setGoTo('') } }, [open, goTo])
-
+  const { zones, subnets, hosts } = board.inventory
+  const summary = [zones, subnets, hosts].map((rows, i) => rows.length + ' ' + ['zone', 'network', 'server'][i] + (rows.length === 1 ? '' : 's')).join(', ')
   return (
-    <div className="w-full px-6 py-5">
-      <Briefing board={board} services={services} licenses={licenses} dns={dns} threats={threats} onLicenses={() => { setOpen(true); setGoTo('license-inventory') }} />
-      <section className="ov-charts" aria-labelledby="ov-charts-title">
-        <h2 id="ov-charts-title">
-          <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} aria-controls={open ? 'ov-panels' : undefined}>
-            <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="m6 3.5 4.5 4.5L6 12.5" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" /></svg>
-            Charts, licenses and saved panels
-          </button>
-        </h2>
-        {open && <div id="ov-panels"><Rest board={board} services={services} licenses={licenses} dns={dns} health={health} threats={threats} /></div>}
-      </section>
+    <div className="ov-calm">
+      <Briefing board={board} services={services} licenses={licenses} summary={summary} />
+      <Fold title="Charts" hint="DNS lookups, address use, server uptime">
+        <Rest board={board} dns={dns} health={health} threats={threats} />
+      </Fold>
+      <Fold title="Details" hint={summary + ', ' + (licenses.data?.licenses?.length ?? '—') + ' licenses'}>
+        <Details board={board} services={services} licenses={licenses} />
+      </Fold>
     </div>
   )
 }
 
-/** Everything that is not the answer. Its own reads start when it is opened and stop when it is closed. */
-function Rest({ board, services, licenses, dns, health, threats }) {
+function Fold({ title, hint, children }) {
+  const key = 'overview.' + title
+  const [open, setOpen] = useState(() => {
+    try { return localStorage.getItem(key) === 'open' } catch { return false }
+  })
+  return <details className="ov-fold" open={open} onToggle={e => {
+    const next = e.currentTarget.open
+    if (next === open) return
+    setOpen(next)
+    try { localStorage.setItem(key, next ? 'open' : 'closed') } catch { /* storage disabled */ }
+  }}>
+    <summary>{title}<small>{hint}</small></summary>
+    {open && children}
+  </details>
+}
+
+function Details({ board, services, licenses }) {
+  const audit = useApi('/api/csp-audit-count', { poll: 60000, coldMs: SLOW_COLD_TIMEOUT_MS })
+  return <>
+    <p>{viaSentence(board.via)}</p>
+    {board.sources.filter(s => ['failed','partial','stale'].includes(s.state)).map(s => <FailedSource key={s.id} source={s} />)}
+    <div className="ov-pair">
+      <AlsoToday board={board} services={services} licenses={licenses} audit={audit} />
+      <ServiceBoard board={board} />
+    </div>
+    <CardGrid layoutKey="overview-details">
+      <LicenseInventory panelId="license-inventory" licenses={licenses} />
+      <LicenceUse panelId="licence-use" />
+    </CardGrid>
+  </>
+}
+
+function Rest({ board, dns, health, threats }) {
   const savedCharts = useSavedChartPanels('overview')
   const analytics = useApi('/api/dns-analytics', { poll: 30000 })
-  // The whole last 24 hours counted on the server, not the newest 500 rows.
-  const audit = useApi('/api/csp-audit-count', { poll: 60000, coldMs: SLOW_COLD_TIMEOUT_MS })
   return (
     <>
-      <div className="ov-pair">
-        <AlsoToday board={board} services={services} licenses={licenses} audit={audit} />
-        <ServiceBoard board={board} />
-      </div>
       <CardGrid layoutKey="overview">
         <DnsHero panelId="dns-hero" dns={dns} health={health} />
         <OverviewHosts panelId="overview-hosts" inventory={board.inventory} />
@@ -112,8 +125,6 @@ function Rest({ board, services, licenses, dns, health, threats }) {
         <ThreatLookups panelId="overview-threat-lookups" threats={threats} />
         <DnsDays panelId="overview-dns-days" analytics={analytics} />
         <ServiceHistory panelId="overview-services" board={board} />
-        <LicenseInventory panelId="license-inventory" licenses={licenses} />
-        <LicenceUse panelId="licence-use" />
         {savedCharts}
       </CardGrid>
     </>

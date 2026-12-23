@@ -35,16 +35,18 @@ async function healthyWorld(page: Page, incidents: unknown[]) {
 
 test('a critical incident outside the five services still sets the headline', async ({ page }) => {
   await healthyWorld(page, [incident('capacity', 'crit', nowS - 3 * DAY)]);
+  await page.addInitScript(() => { localStorage.setItem('overview.Charts', 'open'); localStorage.setItem('overview.Details', 'open'); });
   await page.goto('/#overview');
   await expect(page.locator('[data-problem="capacity"]')).toBeVisible({ timeout: 20_000 });
-  await expect(verdict(page)).toHaveText('1 needs a look');
+  await expect(verdict(page)).toContainText('1 thing needs you');
 });
 
 test('a warning incident outside the five services asks for review', async ({ page }) => {
   await healthyWorld(page, [incident('capacity', 'warn', nowS - 3 * DAY)]);
+  await page.addInitScript(() => { localStorage.setItem('overview.Charts', 'open'); localStorage.setItem('overview.Details', 'open'); });
   await page.goto('/#overview');
   await expect(page.locator('[data-problem="capacity"]')).toBeVisible({ timeout: 20_000 });
-  await expect(verdict(page)).toHaveText('1 needs a look');
+  await expect(verdict(page)).toContainText('1 thing needs you');
 });
 
 test('no healthy-services fact is shown when every service has an issue above', async ({ page }) => {
@@ -56,16 +58,16 @@ test('no healthy-services fact is shown when every service has an issue above', 
     _totals: { hosts: 1, subnets: 10, subnetsCrit: 1, subnetsWarn: 1 },
     hosts: [{ name: 'host-a', status: 'error' }], subnets: [], leases: [],
   }));
+  await page.addInitScript(() => { localStorage.setItem('overview.Charts', 'open'); localStorage.setItem('overview.Details', 'open'); });
   await page.goto('/#overview');
-  await expect(verdict(page)).toHaveText('6 need a look', { timeout: 20_000 });
-  for (const key of ['svc-DNS', 'svc-DHCP', 'svc-Security', 'hosts-offline', 'subnet-full', 'security']) {
-    await expect(page.locator(`[data-problem="${key}"]`)).toBeVisible();
-  }
+  await expect(verdict(page)).toContainText('6 things need you');
+  await expect(page.locator('[data-problem]')).toHaveCount(5);
   await expect(fact(page, 'Healthy services')).toHaveCount(0);
 });
 
 test('"None" is said when every source was read and every open problem has a date', async ({ page }) => {
   await healthyWorld(page, [incident('dns-ttl-anomaly', 'warn', nowS - 3 * DAY)]);
+  await page.addInitScript(() => { localStorage.setItem('overview.Charts', 'open'); localStorage.setItem('overview.Details', 'open'); });
   await page.goto('/#overview');
   await expect(fact(page, 'New issues')).toContainText('None in the last 24 hours', { timeout: 20_000 });
 });
@@ -73,6 +75,7 @@ test('"None" is said when every source was read and every open problem has a dat
 test('an undated health-check problem stops "None" being claimed', async ({ page }) => {
   await healthyWorld(page, [incident('dns-ttl-anomaly', 'warn', nowS - 3 * DAY)]);
   await page.route('**/api/hub/health*', (r) => json(r, [HEALTHY[0], { name: 'DHCP', status: 'crit', statusLabel: 'critical', meta: '1 error · 1/2 up', availability: 'ok' }, HEALTHY[2]]));
+  await page.addInitScript(() => { localStorage.setItem('overview.Charts', 'open'); localStorage.setItem('overview.Details', 'open'); });
   await page.goto('/#overview');
   await expect(page.locator('[data-problem="svc-DHCP"]')).toBeVisible({ timeout: 20_000 });
   await expect(fact(page, 'New issues')).toContainText('dated issues');
@@ -82,6 +85,7 @@ test('an undated health-check problem stops "None" being claimed', async ({ page
 test('a source that failed stops "None" being claimed', async ({ page }) => {
   await healthyWorld(page, [incident('dns-ttl-anomaly', 'warn', nowS - 3 * DAY)]);
   await page.route('**/api/hub/security*', (r) => r.fulfill({ status: 500, contentType: 'application/json', body: '{"error":"down"}' }));
+  await page.addInitScript(() => { localStorage.setItem('overview.Charts', 'open'); localStorage.setItem('overview.Details', 'open'); });
   await page.goto('/#overview');
   await expect(page.locator('[data-problem="dns-ttl-anomaly"]')).toBeVisible({ timeout: 20_000 });
   await expect(fact(page, 'New issues')).toContainText('Not yet available');
@@ -91,6 +95,7 @@ test('a source that failed stops "None" being claimed', async ({ page }) => {
 test('a service that could not be read is never listed as healthy', async ({ page }) => {
   await healthyWorld(page, []);
   await page.route('**/api/hub/health*', (r) => json(r, [HEALTHY[0], { name: 'DHCP', status: 'unknown', availability: 'unavailable' }, HEALTHY[2]]));
+  await page.addInitScript(() => { localStorage.setItem('overview.Charts', 'open'); localStorage.setItem('overview.Details', 'open'); });
   await page.goto('/#overview');
   await expect(fact(page, 'Healthy services')).toContainText('DNS', { timeout: 20_000 });
   await expect(fact(page, 'Healthy services')).not.toContainText('DHCP');
@@ -102,6 +107,7 @@ const count = (body: Record<string, unknown>) => (r: Route) => json(r, { status:
 
 test('changes are counted over the whole day, with how many were by people', async ({ page }) => {
   await installBaselineWorld(page);
+  await page.addInitScript(() => { localStorage.setItem('overview.Charts', 'open'); localStorage.setItem('overview.Details', 'open'); });
   await page.goto('/#overview');
   await expect(fact(page, 'Changes').locator('dd')).toHaveText('3,412 in the last 24 hours, 41 of them by users', { timeout: 20_000 });
 });
@@ -109,6 +115,7 @@ test('changes are counted over the whole day, with how many were by people', asy
 test('an unknown change outcome is never called failed', async ({ page }) => {
   await healthyWorld(page, []);
   await page.route('**/api/csp-audit-count', count({ total: 6, people: 6, failed: 3, no_result: 2 }));
+  await page.addInitScript(() => { localStorage.setItem('overview.Charts', 'open'); localStorage.setItem('overview.Details', 'open'); });
   await page.goto('/#overview');
   await expect(fact(page, 'Changes')).toContainText('6 in the last 24 hours, 6 of them by users, 3 failed, 2 with no result reported', { timeout: 20_000 });
 });
@@ -116,6 +123,7 @@ test('an unknown change outcome is never called failed', async ({ page }) => {
 test('a count that stopped early says "more than" over the whole day, never a shorter window', async ({ page }) => {
   await healthyWorld(page, []);
   await page.route('**/api/csp-audit-count', count({ total: 50000, people: 600, people_complete: false, complete: false, more: true, stopped_by: 'ceiling' }));
+  await page.addInitScript(() => { localStorage.setItem('overview.Charts', 'open'); localStorage.setItem('overview.Details', 'open'); });
   await page.goto('/#overview');
   await expect(fact(page, 'Changes').locator('dd')).toHaveText('More than 50,000 in the last 24 hours, at least 600 of them by users', { timeout: 20_000 });
   // The label stays "Changes" (no shorter window); its tip says the count stopped early.
@@ -125,6 +133,7 @@ test('a count that stopped early says "more than" over the whole day, never a sh
 test('a failed change count is not checked, never 0', async ({ page }) => {
   await healthyWorld(page, []);
   await page.route('**/api/csp-audit-count', (r) => json(r, { status: 'error', permission_denied: true }));
+  await page.addInitScript(() => { localStorage.setItem('overview.Charts', 'open'); localStorage.setItem('overview.Details', 'open'); });
   await page.goto('/#overview');
   await expect(fact(page, 'Changes').locator('dd')).toHaveText('Not checked', { timeout: 20_000 });
 });
@@ -138,6 +147,7 @@ const oldIncident = () => incident('dns-ttl-anomaly', 'warn', nowS - 3 * DAY);
 test('health rows with availability "error" stop "None" being claimed', async ({ page }) => {
   await healthyWorld(page, [oldIncident()]);
   await page.route('**/api/hub/health*', (r) => json(r, errorRows()));
+  await page.addInitScript(() => { localStorage.setItem('overview.Charts', 'open'); localStorage.setItem('overview.Details', 'open'); });
   await page.goto('/#overview');
   await expect(page.locator('[data-problem="dns-ttl-anomaly"]')).toBeVisible({ timeout: 20_000 });
   await expect(fact(page, 'New issues').locator('dd')).toHaveText('Not yet available. Some sources could not be read.');
@@ -146,56 +156,62 @@ test('health rows with availability "error" stop "None" being claimed', async ({
 test('a partial service list never reads as all services healthy', async ({ page }) => {
   await healthyWorld(page, []);
   await page.route('**/api/hub/health*', (r) => json(r, [HEALTHY[0], partialRow('DHCP'), HEALTHY[2]]));
+  await page.addInitScript(() => { localStorage.setItem('overview.Charts', 'open'); localStorage.setItem('overview.Details', 'open'); });
   await page.goto('/#overview');
   await expect(beside(page)).toHaveText('DHCP not fully checked', { timeout: 20_000 });
-  await expect(verdict(page)).toHaveText('Nothing found so far');
+  await expect(verdict(page)).toContainText('Not fully checked');
 });
 
 test('a partial source with a problem says both: what needs a look, and that it was not fully checked', async ({ page }) => {
   await healthyWorld(page, []);
   await page.route('**/api/hub/health*', (r) => json(r, [HEALTHY[0], partialRow('DHCP', 'warn', '1 stopped · 1/2 up'), HEALTHY[2]]));
+  await page.addInitScript(() => { localStorage.setItem('overview.Charts', 'open'); localStorage.setItem('overview.Details', 'open'); });
   await page.goto('/#overview');
-  await expect(verdict(page)).toHaveText('1 needs a look', { timeout: 20_000 });
+  await expect(verdict(page)).toContainText('1 thing needs you', { timeout: 20_000 });
   await expect(beside(page)).toHaveText('DHCP not fully checked');
   await page.unroute('**/api/hub/health*');
   await page.route('**/api/hub/health*', (r) => json(r, [HEALTHY[0], partialRow('DHCP', 'crit', '1 error · 1/2 up'), HEALTHY[2]]));
   await page.reload();
-  await expect(verdict(page)).toHaveText('1 needs a look', { timeout: 20_000 });
+  await expect(verdict(page)).toContainText('1 thing needs you', { timeout: 20_000 });
   await expect(beside(page)).toHaveText('DHCP not fully checked');
 });
 
 test('incidents built from a failed feed do not read as all healthy', async ({ page }) => {
   await healthyWorld(page, []);
   await page.route('**/api/incidents', (r) => json(r, { incidents: [], signals: [], signals_total: 0, signals_truncated: false, _meta: { subnets: 'error', zones: 'ok', leases: 'ok' }, signals_degraded: true, snoozes: {} }));
+  await page.addInitScript(() => { localStorage.setItem('overview.Charts', 'open'); localStorage.setItem('overview.Details', 'open'); });
   await page.goto('/#overview');
   await expect(beside(page)).toHaveText('3 services not fully checked', { timeout: 20_000 });
-  await expect(verdict(page)).toHaveText('Nothing found so far');
+  await expect(verdict(page)).toContainText('Not fully checked');
 });
 
 test('a sampled security feed does not read as all healthy', async ({ page }) => {
   await healthyWorld(page, []);
   await page.route('**/api/hub/security*', (r) => json(r, { availability: 'ok', counts: { critical: 0, high: 0, medium: 0, low: 0 }, returned: 500, truncated: true, events: [] }));
+  await page.addInitScript(() => { localStorage.setItem('overview.Charts', 'open'); localStorage.setItem('overview.Details', 'open'); });
   await page.goto('/#overview');
   await expect(beside(page)).toHaveText('Security not fully checked', { timeout: 20_000 });
-  await expect(verdict(page)).toHaveText('Nothing found so far');
+  await expect(verdict(page)).toContainText('Not fully checked');
 });
 
 test('part of the hosts, or short whole-network counts, do not read as all healthy', async ({ page }) => {
   await healthyWorld(page, []);
   await page.route('**/api/data', (r) => json(r, { _meta: { hosts: 'ok', subnets: 'ok', leases: 'ok' }, _totals: { hosts: 40, subnets: 10, subnetsCrit: 0, subnetsWarn: 0, degraded: false }, hosts: [{ name: 'host-a', status: 'online' }], subnets: [], leases: [] }));
+  await page.addInitScript(() => { localStorage.setItem('overview.Charts', 'open'); localStorage.setItem('overview.Details', 'open'); });
   await page.goto('/#overview');
   await expect(beside(page)).toHaveText('Hosts not fully checked', { timeout: 20_000 });
-  await expect(verdict(page)).toHaveText('Nothing found so far');
+  await expect(verdict(page)).toContainText('Not fully checked');
   await page.unroute('**/api/data');
   await page.route('**/api/data', (r) => json(r, { _meta: { hosts: 'ok', subnets: 'ok', leases: 'ok' }, _totals: { hosts: 1, subnets: 10, subnetsCrit: 0, subnetsWarn: 0, degraded: true }, hosts: [{ name: 'host-a', status: 'online' }], subnets: [], leases: [] }));
   await page.reload();
   await expect(beside(page)).toHaveText('IPAM not fully checked', { timeout: 20_000 });
-  await expect(verdict(page)).toHaveText('Nothing found so far');
+  await expect(verdict(page)).toContainText('Not fully checked');
 });
 
 test('a failed site-list read stops "None" being claimed', async ({ page }) => {
   await healthyWorld(page, [oldIncident()]);
   await page.route('**/api/lists/proposals*', (r) => r.fulfill({ status: 500, contentType: 'application/json', body: '{"error":"down"}' }));
+  await page.addInitScript(() => { localStorage.setItem('overview.Charts', 'open'); localStorage.setItem('overview.Details', 'open'); });
   await page.goto('/#overview');
   await expect(page.locator('[data-problem="dns-ttl-anomaly"]')).toBeVisible({ timeout: 20_000 });
   await expect(fact(page, 'New issues').locator('dd')).toHaveText('Not yet available. Some sources could not be read.');

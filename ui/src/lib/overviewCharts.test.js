@@ -25,19 +25,13 @@ const nodes = (tree, type) => Array.isArray(tree) ? tree.flatMap(n => nodes(n,ty
 const plain = value => JSON.parse(JSON.stringify(value))
 const inventory = {hosts:[],subnets:[],totals:{},hostsStatus:'ok',subnetsStatus:'ok'}
 
-test('Overview leads with the answer, and one closed section holds the rest in one arrangeable grid', () => {
-  const page = source.slice(source.indexOf('export default function Overview'), source.indexOf('function Rest'))
-  const rest = source.slice(source.indexOf('function Rest'), source.indexOf('function useBoard'))
-  assert.ok(page.indexOf('<Briefing') < page.indexOf('ov-charts-title'))
-  // Closed is not mounted, so it reads nothing; "Show every panel" starts it open.
-  assert.match(page, /const advanced = useView\(\) === 'advanced'\n\s*const \[open, setOpen\] = useState\(advanced\)/)
-  assert.match(page, /<button[^\n]*aria-expanded=\{open\}/)
-  assert.match(page, /\{open && <div id="ov-panels"><Rest /)
-  assert.doesNotMatch(page, /dns-analytics|csp-audit-count|useSavedChartPanels|<CardGrid/)
-  assert.deepEqual([...rest.matchAll(/panelId="([^"]+)"/g)].map(m => m[1]), ['dns-hero','overview-hosts','overview-subnets','overview-threat-lookups','overview-dns-days','overview-services','license-inventory','licence-use'])
-  assert.equal((rest.match(/<CardGrid layoutKey="overview"/g) ?? []).length, 1)
-  assert.ok(rest.indexOf('<ServiceBoard') < rest.indexOf('<CardGrid'))
-  assert.match(source.slice(source.indexOf('function ServiceBoard')), /<IssueList/)
+test('Overview opens charts and details independently and only mounts open panels', () => {
+  assert.ok(source.indexOf('<Briefing') < source.indexOf('<Fold title="Charts"'))
+  assert.match(source, /<Fold title="Details"/)
+  assert.match(source, /open && children/)
+  assert.match(source, /localStorage.getItem/)
+  assert.match(source, /localStorage.setItem/)
+  assert.deepEqual([...source.matchAll(/panelId="([^"]+)"/g)].map(m => m[1]), ['license-inventory','licence-use','dns-hero','overview-hosts','overview-subnets','overview-threat-lookups','overview-dns-days','overview-services'])
 })
 
 test('Overview counts are exactly the shared home-page counts, including unknown and unmeasured', () => {
