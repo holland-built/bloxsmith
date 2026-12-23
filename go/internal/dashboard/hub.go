@@ -166,9 +166,17 @@ func (s *Service) fetchHubHealth() []map[string]any {
 // Infra page lists exactly the services behind that number. A service can run
 // on several hosts and is still one row, because the count is of services.
 func notRunningRow(m map[string]any) map[string]any {
-	var names, ips []string
+	var names, ips, ids []string
+	var unidentified []map[string]string
 	for _, item := range asSlice(m["hosts"]) {
 		h := asMap(item)
+		if id := getStr(h["id"]); id != "" {
+			ids = append(ids, id)
+		} else if ophid := getStr(h["ophid"]); ValidOphid(ophid) {
+			ids = append(ids, ophid)
+		} else {
+			unidentified = append(unidentified, map[string]string{"host": getStr(h["display_name"]), "ip": getStr(h["ip_address"])})
+		}
 		if n := getStr(h["display_name"]); n != "" {
 			names = append(names, n)
 		}
@@ -176,12 +184,19 @@ func notRunningRow(m map[string]any) map[string]any {
 			ips = append(ips, ip)
 		}
 	}
-	return map[string]any{
+	row := map[string]any{
 		"name":  getStr(m["name"]),
 		"state": getStr(m["composite_status"]),
 		"host":  strings.Join(names, ", "),
 		"ip":    strings.Join(ips, ", "),
 	}
+	if len(ids) > 0 {
+		row["host_ids"] = ids
+		if len(unidentified) > 0 {
+			row["unidentified"] = unidentified
+		}
+	}
+	return row
 }
 
 // --- service inventory -------------------------------------------------------
