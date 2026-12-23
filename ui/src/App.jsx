@@ -512,7 +512,7 @@ export default function App() {
                 <UpdateButton />
                 <details key={tab}><summary aria-label="More pages">•••</summary>
                   <div className="more-pages">
-                    <nav className="frame-parts">{shownParts.map(p => <a key={p.id} href={p.id === 'dashboard' ? '#assets' : p.links[0]?.href}>{p.id === 'dashboard' ? 'Devices' : p.label}</a>)}</nav>
+                    <nav aria-label="All parts" className="frame-parts">{shownParts.map(p => <a key={p.id} href={p.id === 'dashboard' ? '#assets' : p.links[0]?.href}>{p.id === 'dashboard' ? 'Devices' : p.label}</a>)}</nav>
                     <div className="frame-tools"><PageHelp anchor={activeLabel} /><PartsMenu buttonRef={settingsBtnRef} note={settingsNote} onSettings={openSettings} /></div>
                   </div>
                 </details>

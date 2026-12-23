@@ -1,5 +1,6 @@
 import HistoryItem from '../../components/HistoryItem.jsx'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { setProblemCount } from '../../lib/problemCount.js'
 import { createPortal } from 'react-dom'
 import { useApi } from '../../lib/api.js'
 import { actionWord, resourceWord, resultWord } from '../../lib/auditWords.js'
@@ -66,6 +67,8 @@ export default function Briefing({ board, services, licenses, summary }) {
   const at = board.inventory.readAtRef.current
   const header = document.getElementById('calm-time')
   const shown = all ? rows : rows.slice(0, SHOWN)
+  const menuCount = head.state === 'checking' ? null : rows.length
+  useEffect(() => setProblemCount(menuCount), [menuCount])
   return <>
     {header && at && createPortal(board.inventory.stale ? 'Earlier inventory' : updatedWords(at, now), header)}
     <p className="ov-status" data-verdict={head.state}>

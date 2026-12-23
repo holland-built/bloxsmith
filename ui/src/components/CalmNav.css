@@ -19,7 +19,8 @@
 .calm-frame .menu a.here { color: var(--blue); font-weight: 600; }
 .calm-frame .menu a.here svg { color: var(--blue); }
 .calm-frame .menu a.here::before { content: ""; position: absolute; left: -12px; top: 6px; bottom: 6px; width: 3px; border-radius: 0 3px 3px 0; background: var(--blue); }
-.calm-frame .menu .count { margin-left: auto; font-size:var(--text-label); font-weight: 600; color: var(--warn); }
+.calm-frame .menu .count { margin-left: auto; font-size:var(--text-label); font-weight: 600; color: var(--color-warn); }
+[data-theme="light"] .calm-frame .menu .count { color:#8a6a00 }
 .calm-frame .foot { margin-top: auto; border-top: 1px solid var(--line); padding-top: 12px; display: grid; gap: 2px; }
 .calm-frame .calm-top { display: flex; align-items: center; gap: 16px; height: 64px; padding: 0 32px; border-bottom: 1px solid var(--line); }
 .calm-frame .calm-top h1 { font-size:var(--text-title); line-height: 28px; font-weight: 600; margin: 0; letter-spacing: -0.2px; }
