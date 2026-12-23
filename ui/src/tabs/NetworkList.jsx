@@ -49,6 +49,8 @@ export default function NetworkList({ subnets, totals, subnetsStatus, loading, r
   // /29-/32 are mostly links and loopbacks, always nearly full, so they are
   // hidden until asked for. Shown, they get Reserve like any other network.
   const [tiny, setTiny] = useState(links)
+  const [seenLinks, setSeenLinks] = useState(links)
+  if (seenLinks !== links) { setSeenLinks(links); if (links) setTiny(true) }
   const tinyCount = useMemo(() => subnets.filter((s) => (Number(s.cidr) || 0) > 28).length, [subnets])
   const base = useMemo(() => tiny ? subnets : subnets.filter((s) => (Number(s.cidr) || 0) <= 28), [subnets, tiny])
   const rows = useMemo(() => networkRows(base, { all: subnets, spaces, shared })

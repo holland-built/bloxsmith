@@ -165,8 +165,9 @@ for (const where of ['network', 'dns']) test(`A ${where} refresh that fails afte
   await installBaselineWorld(page)
   await page.route('**/api/vault/write-target*', r => r.fulfill({json:{known:true,writable:true,tenant:'baseline-tenant/-'}}))
   await page.route('**/api/mcp/write-status*', route => route.fulfill({json:{mcp:true}}))
-  await page.route('**/api/selfservice/allocate', r => r.fulfill({json:{ok:true,account:'baseline-tenant/-',addresses:[{address:'10.30.0.250'}]}}))
-  await page.route('**/api/dns/records', r => r.fulfill({json:{ok:true,account:'baseline-tenant/-',record:r.request().postDataJSON()}}))
+  let previews = 0
+  await page.route('**/api/selfservice/allocate', r => { previews++; return r.fulfill({json:{ok:true,account:'baseline-tenant/-',addresses:[{address:'10.30.0.250'}]}}) })
+  await page.route('**/api/dns/records', r => { previews++; return r.fulfill({json:{ok:true,account:'baseline-tenant/-',record:r.request().postDataJSON()}}) })
   let fail = false
   const data = dataPayload()
   await page.route('**/api/data*', r => fail ? r.fulfill({status:500, json:{}}) : r.fulfill({json:data}))
@@ -188,10 +189,12 @@ for (const where of ['network', 'dns']) test(`A ${where} refresh that fails afte
   await page.clock.runFor(31_000)
   await expect(send).toBeDisabled()
   await expect(panel.getByRole('status')).toContainText(where === 'network' ? 'Could not refresh networks' : 'Could not refresh zones')
-  // A good read again lets it go ahead.
+  // A good read again lets it go ahead, but only after a fresh check: the old one is dropped.
+  const before = previews
   fail = false
   await page.clock.runFor(31_000)
   await expect(send).toBeEnabled()
+  expect(previews).toBeGreaterThan(before)
 })
 
 test('Tiny networks with free addresses can be shown, each with Reserve next free', async ({ page }) => {

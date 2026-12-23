@@ -23,6 +23,11 @@ export default function InlineChange({ job, onApplying, target, url, input, titl
   const done = flow.status === 'applied'
   const reply = flow.status === 'previewed' && !flow.stale ? flow.previewReply : null
   const stop = changeStop(target, flow.account)
+  // A failed refresh drops the old preview, so recovery waits for a fresh check.
+  useEffect(() => {
+    if (target.blocked && !flow.applying && !done) flow.reset()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [target.blocked])
   useEffect(() => {
     if (!input || target.blocked || flow.doubt || flow.applying || done) return
     const timer = setTimeout(() => flow.runPreview(input, verb), 300)

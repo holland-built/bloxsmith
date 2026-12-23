@@ -17,7 +17,8 @@ window.addEventListener('vite:preloadError', () => {
   const now = loadedBuild()
   if (!now) return
   fetch('/', { cache: 'no-store' }).then(r => r.ok ? r.text() : '').then(html => {
-    if (!html || html.includes(now)) return
+    // Proof of an update: the fresh page names a different build file.
+    if (!/\/assets\/index-[\w-]+\.js/.test(html) || html.includes(now)) return
     sessionStorage.setItem('bx-reloaded-for-update', '1')
     window.location.reload()
   }).catch(() => {})

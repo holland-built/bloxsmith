@@ -48,7 +48,8 @@ export default function SecurityList({ hub, events, ids, landing, acks, setAcks,
   const visible = all ? rows : rows.slice(0, FIRST)
   // The request the details describe: the one picked, else the most serious
   // newest one the search matched (a device search opens that device's).
-  const shownOf = (g) => g.rows.find((r) => r.id === picked) ?? (q ? leadOf(g.rows.filter(hit)) : g.lead)
+  // A new search that no longer matches the picked request drops it.
+  const shownOf = (g) => g.rows.find((r) => r.id === picked && (!q || hit(r))) ?? (q ? leadOf(g.rows.filter(hit)) : g.lead)
   const toggle = (id) => { setOpen(open === id ? null : id); setPicked(null) }
 
   // Seen marks the one request on screen, not every request for the name.
