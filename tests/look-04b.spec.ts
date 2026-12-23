@@ -1,5 +1,5 @@
 import type { Page, Route } from '@playwright/test';
-import { test, expect } from './fixtures';
+import { test, expect, openMore } from './fixtures';
 import { installBaselineWorld } from './page-fixtures';
 import { pickOption } from './pick-option';
 import { expectStep, nextStep, startJob, wizard } from './wizard-helpers';
@@ -46,18 +46,19 @@ test('9 and 12: every link of the Demos table opens the real page and comes back
   await world(page);
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/#demos');
-  await expect(page.locator('main h1')).toHaveText('Demos');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Demos');
   for (const [name, href, title, body] of LINKS) await test.step(name, async () => {
     const link = page.locator('main').getByRole('link', { name, exact: true });
     await expect(link).toHaveAttribute('href', href);
     await link.click();
-    await expect(page.locator('main h1:visible').first()).toHaveText(title);
+    await expect(page.getByRole('heading', { level: 1 }).first()).toHaveText(title);
     await expect(page.locator('main').locator(body).filter({ visible: true }).first()).toBeVisible();
     await expect(page.locator('main [data-group-off]')).toHaveCount(0);
     await page.goBack();
-    await expect(page.locator('main h1')).toHaveText('Demos');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Demos');
   });
   await test.step('12: Help opens its own section and gives focus back', async () => {
+    await openMore(page);
     const help = page.getByRole('button', { name: 'Help for this page' });
     await help.click();
     const panel = page.getByRole('dialog');
@@ -104,7 +105,7 @@ const ROUTES: [string, (page: Page) => Promise<void>][] = [
     await palette(page).getByRole('combobox').fill(Q); await page.keyboard.press('Enter');
   }],
   ['quick search', async (page) => {
-    await page.goto('/#overview'); await page.locator('.frame-parts').waitFor(); await page.keyboard.press('ControlOrMeta+k');
+    await page.goto('/#overview'); await page.locator('.calm-side').waitFor(); await page.keyboard.press('ControlOrMeta+k');
     await palette(page).getByRole('combobox').fill(Q); await page.keyboard.press('Enter');
   }],
   ['a cold link', async (page) => { await page.goto(`/#ai?q=${encodeURIComponent(Q)}`); }],
@@ -119,7 +120,7 @@ for (const [name, go] of ROUTES) test(`3: a question from ${name} waits in the b
   await page.waitForTimeout(500);
   for (let i = 0; i < 2; i++) { await page.reload(); await expect(chat(page), 'the question is still there after a reload').toHaveValue(Q); await page.waitForTimeout(300); }
   await page.evaluate(() => { location.hash = '#audit'; });
-  await expect(page.locator('main h1')).toHaveText('Activity');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('History');
   await page.goBack();
   await expect(chat(page), 'and after Back').toHaveValue(Q);
   await page.waitForTimeout(300);
@@ -167,7 +168,7 @@ test('7: Demos keeps samples apart from real work and changes nothing itself', a
   await page.route('**/api/protected-names**', (r) => json(r, { ok: true, groups: [], policies: [], errors: [], tiles: {} }));
   calls.length = 0;
   await samples.locator('a[href="#protected-demo"]').click();
-  await expect(page.locator('main h1').first()).toHaveText('Practice with a risky name');
+  await expect(page.getByRole('heading', { level: 1 }).first()).toHaveText('Practice with a risky name');
   await expect.poll(() => calls.filter((c) => c.includes('protected-names')).length).toBeGreaterThan(0);
   expect(calls.filter((c) => !/^GET \/api\/protected-names\?demo=1$/.test(c))).toEqual([]);
 });
@@ -178,7 +179,7 @@ test('8: the practice page still opens its samples when the address carries a qu
   page.on('request', (r) => { if (r.url().includes('/api/protected-names')) calls.push(r.url()); });
   await page.route('**/api/protected-names**', (r) => json(r, { ok: true, groups: [], policies: [], errors: [], tiles: {} }));
   await page.goto('/#protected-demo?x=1');
-  await expect(page.locator('main h1').first()).toHaveText('Practice with a risky name');
+  await expect(page.getByRole('heading', { level: 1 }).first()).toHaveText('Practice with a risky name');
   await expect.poll(() => calls.length).toBeGreaterThan(0);
   expect(calls.every((u) => u.includes('demo=1'))).toBe(true);
 });
@@ -323,7 +324,7 @@ test('R3: a held Enter opens the draft and never sends it', async ({ page }) => 
   const sent = await asks(page);
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/#overview');
-  await page.locator('.frame-parts').waitFor();
+  await page.locator('.calm-side').waitFor();
   await page.keyboard.press('ControlOrMeta+k');
   await palette(page).getByRole('combobox').fill(Q);
   await page.keyboard.down('Enter');
@@ -344,7 +345,7 @@ test('R4: with Dashboard and Automation off, search offers no AI, chart of their
   await world(page, { groups: { dashboard: false, automation: false, reports: false } });
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/#demos');
-  await expect(page.locator('main h1')).toHaveText('Demos');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Demos');
   await page.keyboard.press('ControlOrMeta+k');
   const box = palette(page).getByRole('combobox');
   for (const typed of OFF_ROUTES) {
@@ -367,7 +368,7 @@ test('R5: search opens a page by its new or old name', async ({ page }) => {
   for (const [typed, says, url] of [
     ['Demos', 'Demos', /#demos$/], ['Provision', 'Create a network', /#automate\?job=network&more=1$/], ['Editor', 'Create or edit an item', /#automate\?job=edit$/],
   ] as const) await test.step(typed, async () => {
-    await expect(page.locator('main h1').first()).toHaveText('Overview');
+    await expect(page.getByRole('heading', { level: 1 }).first()).toHaveText('Overview');
     await page.keyboard.press('ControlOrMeta+k');
     await palette(page).getByRole('combobox').fill(typed);
     await expect(palette(page).getByRole('option').first()).toContainText(says);
@@ -383,24 +384,25 @@ test('R7: Tab visits the header in the order it reads, at every width', async ({
   for (const width of [1440, 1024]) await test.step(`${width}px`, async () => {
     await page.setViewportSize({ width, height: 844 });
     await frames(page);
-    await expect(page.locator('header button.frame-conn')).toBeVisible();
+    await expect(page.locator('.calm-side button.frame-conn')).toBeVisible();
     // The page must be there for Tab to leave the header, or it goes round again.
     await expect(page.locator('main').locator('a, button').first()).toBeVisible();
     await page.locator('.frame-skip').focus();
-    const stops: { name: string; x: number; y: number }[] = [];
+    const stops: { name: string; x: number; y: number; side: boolean }[] = [];
     for (let i = 0; i < 90; i++) {
       await page.keyboard.press('Tab');
       const at = await page.evaluate(() => {
         const el = document.activeElement as HTMLElement;
         const b = el.getBoundingClientRect();
-        return { header: !!el.closest('header.frame-top'), main: !!el.closest('main'), name: el.getAttribute('aria-label') || el.textContent || el.tagName, x: b.x, y: b.y + b.height / 2 };
+        return { header: !!el.closest('.calm-top, .calm-side'), side: !!el.closest('.calm-side'), main: !!el.closest('main'), name: el.getAttribute('aria-label') || el.textContent || el.tagName, x: b.x, y: b.y + b.height / 2 };
       });
       if (at.main) break;
-      if (at.header) stops.push({ name: at.name, x: at.x, y: at.y });
+      if (at.header) stops.push({ side: at.side, name: at.name, x: at.x, y: at.y });
     }
     expect(stops.length, JSON.stringify(stops)).toBeGreaterThanOrEqual(6);
     for (let i = 1; i < stops.length; i++) {
       const [a, b] = [stops[i - 1], stops[i]];
+      if (a.side !== b.side) { expect(a.side).toBe(true); continue; }
       expect(Math.abs(a.y - b.y) < 12 ? b.x > a.x : b.y > a.y, `${a.name} then ${b.name}: ${JSON.stringify(stops)}`).toBe(true);
     }
   });

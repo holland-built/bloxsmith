@@ -630,7 +630,7 @@ test('12: a restore check that is slow to download says so, and one that cannot 
   fail();
   await expect(page.getByRole('alert').filter({ hasText: 'The restore check could not load. Nothing was restored.' })).toBeVisible();
   await expect(button(page, 'Reload the page')).toBeVisible();
-  await expect(page.locator('.frame-parts').getByRole('link', { name: 'Dashboard', exact: true })).toBeVisible();
+  await expect(page.locator('.calm-side').getByRole('link', { name: 'Overview', exact: true })).toBeVisible();
   await button(page, 'Close').click();
   await expect(page.getByText('The restore check could not load')).toHaveCount(0);
   await expect(button(page, 'Restore intranet.corp.example')).toBeVisible();

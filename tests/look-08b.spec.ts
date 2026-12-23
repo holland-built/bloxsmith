@@ -316,7 +316,7 @@ test('a save that ends after its page was left does not bring the page back', as
   await next(page, 'Add').click();
   await expect.poll(() => !!held).toBe(true);
   await follow(page, 'drift');
-  await expect(page.locator('main h1')).toHaveText('Compare a site');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Compare a site');
   await json(held!, { ok: true });
   await page.waitForTimeout(500);
   await expect(page).toHaveURL(/#drift/);
@@ -355,7 +355,7 @@ async function checklist(page: Page) {
 }
 async function open(page: Page) {
   await page.goto('/#overview');
-  await expect(page.locator('main h1')).toHaveText('Overview', { timeout: 20_000 });
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Overview', { timeout: 20_000 });
   await page.evaluate(() => window.dispatchEvent(new Event('bx:open-setup')));
   return page.getByRole('dialog', { name: 'Finish setting up' });
 }
@@ -414,7 +414,7 @@ test('1: a permission still being read, or that could not be, is never called lo
   let stage = 'app';
   await page.route('**/api/vault/write-target*', (r) => (stage === 'held' ? void (held = r) : json(r, { known: true, tenant: A, label: 'First account', writable: false })));
   await page.goto('/#overview');
-  await expect(page.locator('main h1')).toHaveText('Overview', { timeout: 20_000 });
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Overview', { timeout: 20_000 });
   await page.waitForTimeout(500);
   stage = 'held';
   await page.evaluate(() => window.dispatchEvent(new Event('bx:open-setup')));
@@ -436,7 +436,7 @@ for (const way of ['Escape', 'Finish'])
   test(`13: ${way} gives focus back to the button the checklist was opened from`, async ({ page }) => {
     await checklist(page);
     await page.goto('/#overview');
-    await expect(page.locator('main h1')).toHaveText('Overview', { timeout: 20_000 });
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Overview', { timeout: 20_000 });
     const opener = page.getByRole('button', { name: 'Parts and settings' });
     const box = page.getByRole('dialog', { name: 'Finish setting up' });
     // The second time, the checklist is already loaded and opens at once.

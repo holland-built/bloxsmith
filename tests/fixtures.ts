@@ -269,19 +269,20 @@ export const test = base.extend<{ view: 'novice' | 'advanced' | null }>({
 
 export { expect };
 
-/**
- * On Overview and DNS the "Parts and settings" button sits in the header's "…"
- * menu (aria-label "More pages"); elsewhere it is in the top bar. Opens the "…"
- * menu first when the page has one and it is shut.
- */
+/** Open More pages to reach Help and Parts and settings. */
 export async function openMore(page: Page) {
   // The header is drawn once the page knows which tab it is on.
-  await expect(page.locator('.calm-top, .frame-top').first()).toBeVisible({ timeout: 15_000 });
+  await expect(page.locator('.calm-top')).toBeVisible({ timeout: 15_000 });
   const more = page.locator('.calm-top details');
-  if (!(await more.count())) return;
   // The menu is drawn again when the tab settles, which shuts it, so open until it stays.
   await expect(async () => {
-    if (!(await more.evaluate((d) => (d as HTMLDetailsElement).open))) await more.locator('summary').click();
+    if (!(await more.evaluate((d) => (d as HTMLDetailsElement).open))) {
+      // A normal locator click may scroll the page underneath the sticky header.
+      const summary = more.locator('summary');
+      await expect(summary).toBeInViewport();
+      const b = (await summary.boundingBox())!;
+      await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2);
+    }
     await expect(more.locator('.more-pages')).toBeVisible({ timeout: 1000 });
   }).toPass({ timeout: 10_000 });
 }

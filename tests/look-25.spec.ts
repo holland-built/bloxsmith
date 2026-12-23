@@ -1,5 +1,5 @@
 import { pickOption } from './pick-option';
-import { EGRESS_OK_KEY, test, expect, openSettings as openSheet } from './fixtures';
+import { EGRESS_OK_KEY, test, expect, openSettings as openSheet, openMore } from './fixtures';
 import type { Page, Route } from '@playwright/test';
 import { installBaselineWorld } from './page-fixtures';
 import { resizeTo } from './layout-helpers';
@@ -206,6 +206,7 @@ test('3: Help on each screen opens its own section, in readable text, and Escape
   await world(page);
   for (const [hash, name] of [['ai', 'Ask AI'], ['protected-names', 'Risky names'], ['protected-demo', 'Practice with a risky name']]) {
     await page.goto(`/#${hash}`);
+    await openMore(page);
     await page.getByRole('button', { name: 'Help for this page' }).click();
     const help = page.getByRole('dialog', { name: `Help: ${name}` });
     await expect(help.getByRole('heading', { level: 2 })).toHaveCSS('font-size', '20px');
@@ -219,6 +220,7 @@ test('3: Help whose file never arrives says so and links to the same page on Git
   await world(page);
   await page.route(/\/assets\/TABS-[^/]*\.js/, (r) => r.abort());
   await page.goto('/#protected-names');
+  await openMore(page);
   await page.getByRole('button', { name: 'Help for this page' }).click();
   await expect(page.getByRole('dialog')).toContainText('Help could not be loaded.');
   await expect(page.getByRole('link', { name: 'Read it on GitHub' })).toHaveAttribute('href', /docs\/TABS\.md$/);
@@ -338,7 +340,7 @@ test('5: every key box in Settings is masked and never shows what is saved', asy
 
 test('6: Settings opens from any page and gives back the page, the place and what was typed', async ({ page }) => {
   await world(page);
-  for (const hash of ['#network', '#dns', '#changes', '#made', '#value']) {
+  for (const hash of ['#network', '#dns', '#history', '#made', '#value']) {
     await page.goto(`/${hash}`);
     await openSettings(page);
     await page.keyboard.press('Escape');
@@ -386,6 +388,7 @@ for (const theme of ['light', 'dark'] as const) {
       await both('[role="dialog"]', ['Connections', 'Integrations', 'Allow changes'].includes(section) ? `settings-${section.toLowerCase().replace(' ', '-')}` : undefined);
     }
     await page.keyboard.press('Escape');
+    await openMore(page);
     await page.getByRole('button', { name: 'Help for this page' }).click();
     await expect(page.getByRole('dialog', { name: 'Help: Risky names' })).toBeVisible();
     expect(await faint(page, '[role="dialog"]')).toEqual([]);
@@ -398,7 +401,7 @@ test('8: at 200% zoom on a 1440 screen nothing is cut off', async ({ page }) => 
   await world(page);
   for (const hash of ['#ai', '#protected-names']) {
     await page.goto(`/${hash}`);
-    await expect(page.locator('main h1').first()).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible();
     await noSideways(page);
   }
   await openSettings(page);

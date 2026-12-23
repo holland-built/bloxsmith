@@ -18,13 +18,13 @@ test('Present opens the customer demo, and Back returns to Demos', async ({ page
   await expect(page).toHaveURL(/\/present\.html$/);
   await expect(page.getByRole('button', { name: 'Start', exact: true })).toBeEnabled();
   await page.goBack();
-  await expect(page.locator('main h1')).toHaveText('Demos');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Demos');
 });
 
 test('with Demos off, nothing leads to the demo', async ({ page }) => {
   await world(page, { dashboard: true, automation: true, reports: true, demos: false });
   await page.goto('/#overview');
-  await expect(page.locator('main h1')).toHaveText('Overview');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Overview');
   await page.getByRole('button', { name: 'Search', exact: true }).click();
   const search = page.getByRole('dialog');
   await search.locator('input').fill('overview');
@@ -41,7 +41,7 @@ for (const how of ['button', 'shortcut']) test(`the search opens the customer de
   await world(page);
   await page.goto('/#overview');
   // The page answers the shortcut only once it has started (as in dossier-page.spec.ts).
-  await expect(page.locator('main h1')).toHaveText('Overview');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Overview');
   const search = page.getByRole('dialog').locator('input');
   await expect(async () => {
     if (!await search.isVisible()) await (how === 'button' ? page.getByRole('button', { name: 'Search', exact: true }).click() : page.keyboard.press('ControlOrMeta+k'));
@@ -59,7 +59,7 @@ test('Check readiness lists all seven samples, and keeps the place in a demo alr
   await page.getByRole('button', { name: 'Next', exact: true }).click();
   await page.goto('/#demos');
   await page.locator('main').getByRole('link', { name: /Check readiness/ }).click();
-  await expect(page.locator('main h1')).toHaveText('Present a demo');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Present a demo');
   await expect(page.locator('.pv-fold .pv-fact')).toHaveCount(7);
   for (const one of await page.locator('.pv-fold .pv-fact').all()) await expect(one).toContainText('Ready');
   await page.getByRole('button', { name: 'Resume · Stop 2' }).click();
@@ -97,7 +97,7 @@ for (const link of ['Check readiness', 'Present']) {
     expect(await minutes()).toBe(5);
     // Back to the app, then the browser's Forward: the stop is still there, the time away is not.
     await page.goBack();
-    await expect(page.locator('main h1')).toHaveText('Demos');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Demos');
     await ahead(30);
     await page.goForward();
     await expect(bar).toContainText('Stop 2 of 7');

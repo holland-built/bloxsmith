@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { test, expect } from './fixtures';
+import { test, expect, openMore } from './fixtures';
 import { installBaselineWorld } from './page-fixtures';
 import { expectStep, nextStep, pickBlock, wizard } from './wizard-helpers';
 
@@ -13,7 +13,7 @@ const ROWS: Row[] = [
   ['', '', 'Overview', 'Dashboard', 'Overview'],
   ['#overview', '#overview', 'Overview', 'Dashboard', 'Overview'],
   ['#home', '#home', 'Overview', 'Dashboard', 'Overview'],
-  ['#no-such-page', '#no-such-page', 'Overview', 'Dashboard', 'Overview'],
+  ['#no-such-page', '#no-such-page', 'Moved', 'Dashboard', ''],
   ['#daily', '#daily', 'Morning review', 'Dashboard', 'Overview'],
   ['#network', '#network', 'Networks', 'Dashboard', 'Networks'],
   ['#network?minUtil=90&links=1', '#network?minUtil=90&links=1', 'Networks', 'Dashboard', 'Networks'],
@@ -23,8 +23,8 @@ const ROWS: Row[] = [
   ['#security', '#security', 'Security', 'Dashboard', 'Security'],
   ['#incidents', '#incidents', 'Incidents', 'Dashboard', 'Overview'],
   ['#ai', '#ai', 'Ask AI', 'Dashboard', ''],
-  ['#changes', '#changes', 'Automation', 'Automation', 'All changes'],
-  ['#audit', '#audit', 'Activity', 'Automation', 'All changes'],
+  ['#changes', '#history', 'History', 'Automation', 'History'],
+  ['#audit', '#history?view=audit', 'History', 'Automation', 'History'],
   ['#made', '#made', 'Automation', 'Automation', 'Made in Bloxsmith'],
   ['#automate', '#automate', 'Make a change', 'Automation', ''],
   ['#automate?job=describe', '#automate?job=describe', 'Describe a job', 'Automation', ''],
@@ -70,15 +70,25 @@ async function firstVisit(page: Page) {
 }
 
 // The two lists on Automation share its heading; the browser title names the list.
-const TITLE: Record<string, string> = { '#changes': 'All changes', '#made': 'Made in Bloxsmith' };
+const TITLE: Record<string, string> = { '#made': 'Made in Bloxsmith' };
 async function expectPlace(page: Page, [, to, name, part, lit]: Row) {
   const own = TITLE[to] ?? name;
   await expect.poll(() => page.evaluate(() => location.hash)).toBe(to);
-  await expect(page.locator('main h1:visible').first()).toHaveText(name);
+  if (name === 'Moved') {
+    await expect(page.locator('main')).toContainText('This page moved.');
+    await expect(page.getByRole('link', { name: 'Open Overview' })).toHaveAttribute('href', '#overview');
+    return;
+  }
+  await expect(page.getByRole('heading', { level: 1 }).first()).toHaveText(name);
   await expect(page).toHaveTitle(`${own} — Bloxsmith`);
   await expect(page.locator('main')).toHaveAccessibleName(`${own} page`);
-  await expect(page.locator('.frame-parts [aria-current="page"]')).toHaveText([part]);
-  await expect(page.locator('.frame-sub [aria-current="page"]')).toHaveText(lit ? [lit] : []);
+  await expect(page.locator('.frame-parts [aria-current="true"]')).toHaveText(part === 'Dashboard' ? (name === 'Devices' ? ['Devices'] : []) : [part]);
+  if (['Overview', 'DNS', 'History'].includes(name)) {
+    await expect(page.locator('.calm-side a[aria-current="page"]')).toHaveAccessibleName(name);
+  }
+  if (!['Overview', 'DNS'].includes(name)) {
+    await expect(page.locator('.frame-sub [aria-current="page"]')).toHaveText(lit ? [lit] : []);
+  }
 }
 
 // One test opens up to eight addresses of one part, each in its own step.
@@ -102,13 +112,13 @@ for (const { name: part, rows } of PARTS) {
       // From a page that is already open, then away and Back in one press. Both are
       // pages no row of the table lands on.
       await page.goto('/#demos');
-      await expect(page.locator('main h1').first()).toHaveText('Demos');
+      await expect(page.getByRole('heading', { level: 1 }).first()).toHaveText('Demos');
       await page.evaluate((hash) => { location.hash = hash || '#overview'; }, row[0]);
       const here: Row = row[0] ? row : ['', '#overview', row[2], row[3], row[4]];
       await expectPlace(page, here);
       await page.evaluate(() => { location.hash = '#dossier'; });
       await expect(page).toHaveTitle('Search result — Bloxsmith');
-      await expect(page.locator('main h1:visible').first()).toContainText('Search result');
+      await expect(page.getByRole('heading', { level: 1 }).first()).toContainText('Search result');
       await page.goBack();
       await expectPlace(page, here);
       expect(writes, 'opening a page changes nothing').toEqual([]);
@@ -120,11 +130,11 @@ for (const { name: part, rows } of PARTS) {
 test('#made?other=1 keeps its own view under Automation', async ({ page }) => {
   await world(page);
   await page.goto('/#made?other=1');
-  await expect(page.locator('main h1')).toHaveText('Delete any item');
-  await expect(page.locator('.frame-parts [aria-current="page"]')).toHaveText('Automation');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Delete any item');
+  await expect(page.locator('.frame-parts [aria-current="true"]')).toHaveText('Automation');
   await expect(page.locator('.frame-sub [aria-current="page"]')).toHaveCount(0);
   await page.locator('.frame-sub').getByRole('link', { name: 'Made in Bloxsmith' }).click();
-  await expect(page.locator('main h1')).toHaveText('Automation');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Automation');
   await expect(page.locator('.frame-sub [aria-current="page"]')).toHaveText('Made in Bloxsmith');
 });
 
@@ -135,7 +145,7 @@ test('a search result is under no part and keeps its address', async ({ page }) 
     await expect(page).toHaveTitle('Search result — Bloxsmith');
     expect(await page.evaluate(() => location.hash)).toBe(hash);
     await expect(page.locator('.frame-parts a')).toHaveCount(4);
-    await expect(page.locator('.frame-top [aria-current], .frame-sub [aria-current]')).toHaveCount(0);
+    await expect(page.locator('.calm-top [aria-current], .calm-side [aria-current], .frame-sub [aria-current]')).toHaveCount(0);
   }
 });
 
@@ -157,8 +167,9 @@ test('Create a network and Build a site have different titles, Help and forms', 
   await world(page);
   for (const [job, name, text] of [['network', 'Create a network', 'Make one new network from free space.'], ['branch', 'Build a site', 'Set up an office from a saved site template.']]) {
     await page.goto(`/#automate?job=${job}&step=2`);
-    await expect(page.locator('main h1')).toHaveText(name);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(name);
     await expect(page.locator(`[data-automate-job="${job}"]`)).toBeVisible();
+    await openMore(page);
     await page.getByRole('button', { name: 'Help for this page' }).click();
     const help = page.getByRole('dialog', { name: `Help: ${name}`, exact: true });
     await expect(help).toContainText(text);
@@ -169,7 +180,7 @@ test('Create a network and Build a site have different titles, Help and forms', 
 
 const TYPED = [
   ['daily report', 'Morning review', /#daily$/], ['get an address', 'Reserve an IP', /#automate\?job=ip$/],
-  ['get an ip address', 'Reserve an IP', /#automate\?job=ip$/], ['what changed', 'All changes', /#changes$/],
+  ['get an ip address', 'Reserve an IP', /#automate\?job=ip$/], ['what changed', 'History', /#history$/],
   ['editor', 'Create or edit an item', /#automate\?job=edit$/], ['demo server', 'DNS server', /#demo$/],
   ['branch office', 'Build a site', /#automate\?job=branch$/], ['protected names', 'Risky names', /#protected-names$/],
   ['health check report', 'Grid health', null], ['compare a site', 'Compare a site', /#drift$/],
@@ -180,7 +191,7 @@ test('search finds a page by its everyday and its old words, and "provision" off
   await page.goto('/#overview');
   const search = page.getByRole('dialog');
   const type = async (typed: string) => {
-    await expect(page.locator('main h1').first()).toHaveText('Overview');
+    await expect(page.getByRole('heading', { level: 1 }).first()).toHaveText('Overview');
     await page.keyboard.press('ControlOrMeta+k');
     await search.getByRole('combobox').fill(typed);
   };
@@ -218,7 +229,7 @@ test('Create a network in search opens the guided form, and its Preview posts th
   const streams: string[] = [];
   page.on('request', (r) => { if (r.url().includes('/api/provision/stream')) streams.push(r.url()); });
   await page.goto('/#overview');
-  await expect(page.locator('main h1').first()).toHaveText('Overview');
+  await expect(page.getByRole('heading', { level: 1 }).first()).toHaveText('Overview');
   await page.keyboard.press('ControlOrMeta+k');
   const search = page.getByRole('dialog');
   await search.getByRole('combobox').fill('make a new network');
@@ -258,7 +269,7 @@ test('opening Describe a job with the keyboard puts a visible focus ring on the 
   await page.locator('[data-automate-job="records"]:visible').waitFor();
   await page.keyboard.press('Tab');
   await page.evaluate(() => { location.hash = '#automate?job=describe'; });
-  const title = page.locator('main h1');
+  const title = page.getByRole('heading', { level: 1 });
   await expect(title).toHaveText('Describe a job');
   await expect(title).toBeFocused();
   expect(await title.evaluate((el) => { const css = getComputedStyle(el); return css.outlineStyle !== 'none' && parseFloat(css.outlineWidth) >= 1; })).toBe(true);
@@ -281,10 +292,11 @@ for (const theme of ['light', 'dark']) for (const [width, height] of [[1440, 900
     const shot = async (name: string) => { if (PICTURES) await page.screenshot({ path: `${PICTURES}/${name}-${width}-${theme}.png` }); };
     for (const [hash, name] of [['overview', 'Overview'], ['network', 'Networks'], ['automate?job=branch', 'Build a site'], ['made', 'Automation'], ['value', 'Results'], ['demo-data', 'Demo network']]) {
       await page.goto(`/#${hash}`);
-      await expect(page.locator('main h1').first()).toHaveText(name);
+      await expect(page.getByRole('heading', { level: 1 }).first()).toHaveText(name);
       await page.waitForTimeout(PICTURES ? 1200 : 0);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
-      for (const line of await page.locator('.frame-parts a, .frame-sub a').all()) {
+      await openMore(page);
+      for (const line of await page.locator('.calm-side a, .frame-parts a, .frame-sub a').all()) {
         expect(await line.evaluate((el) => el.scrollWidth <= el.clientWidth && el.getClientRects().length === 1), await line.innerText()).toBe(true);
       }
       await shot(hash.replace(/\W+/g, '-'));
