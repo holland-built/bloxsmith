@@ -138,29 +138,6 @@ export function hostWord(status) {
   return hostStatusWord(said) ?? (bucket === 'active' ? hostStatusWord('active') : said[0].toUpperCase() + said.slice(1))
 }
 
-/** Its colour. An online host with a reason to look at it is not painted as fine. */
-export function hostTone(host) {
-  const bucket = statusBucket(host.status)
-  if (bucket === 'offline') return 'crit'
-  if (bucket === 'degraded') return 'warn'
-  if (bucket !== 'active') return 'neutral'
-  return host.reasons.length ? 'warn' : 'ok'
-}
-
-// These say the state again, which the word beside the host already does.
-const STATE_REASONS = new Set(['Not online', 'Review', WAITING])
-
-/**
- * Why a host needs a look, from what was read about it: a stopped service, a
- * busy processor. A host that is down or degraded with none of those says the
- * reason is not known. Nothing to say about a healthy host, or one being set up.
- */
-export function hostWhy(host) {
-  const why = host.reasons.filter((reason) => !STATE_REASONS.has(reason))
-  if (why.length) return why.join(', ')
-  return host.reasons.some((reason) => reason === 'Not online' || reason === 'Review') ? 'Reason not known' : null
-}
-
 function hostDNS(host, feed, key, hosts) {
   const metric = feed?.data?.metrics?.[key]
   const missing = { value: null, text: NOT_CHECKED }
