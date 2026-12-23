@@ -170,3 +170,32 @@ test('Compare views lists what differs for a zone in two views, and says when a 
   expect(asked).toContain('a=dns%2Fauth_zone%2Fa');
   expect(asked).toContain('b=dns%2Fauth_zone%2Fb');
 });
+
+const allowMockChanges = async (page: import('@playwright/test').Page) => {
+  await page.route('**/api/vault/write-target*', route => fulfillJson(route, { known: true, tenant: 'mock/-', writable: true }));
+  await page.route('**/api/mcp/write-status*', route => fulfillJson(route, { mcp: true }));
+};
+
+test('DNS inline Create waits for the edited value and uses its preview account', async ({ page }) => {
+  await allowMockChanges(page);
+  const sent: object[] = [];
+  await page.route('**/api/dns/records', route => {
+    const body = route.request().postDataJSON();
+    sent.push(body);
+    return fulfillJson(route, { ok: true, record: body, account: 'mock/-' });
+  });
+  await dns(page);
+  await page.getByRole('button', { name: 'Add record', exact: true }).first().click();
+  const panel = page.locator('.inline-change');
+  const create = panel.getByRole('button', { name: 'Create' });
+  await expect(create).toBeDisabled();
+  await panel.getByLabel('Name').fill('www');
+  await panel.getByLabel('Value').fill('192.0.2.10');
+  await expect(create).toBeEnabled();
+  await panel.getByLabel('Value').fill('');
+  await expect(create).toBeDisabled();
+  await panel.getByLabel('Value').fill('192.0.2.11');
+  await create.click();
+  await expect(panel).toContainText('Created the A record');
+  expect(sent.at(-1)).toMatchObject({ dry: false, account: 'mock/-', zone_id: ZONES[0].id, value: '192.0.2.11' });
+});

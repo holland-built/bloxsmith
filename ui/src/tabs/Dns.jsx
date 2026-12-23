@@ -35,8 +35,8 @@ import { jumpToPanel } from '../lib/jumpToPanel.js'
 import './Overview.css'
 import './Dns.css'
 import { formatTime, formatWhen } from '../lib/dates.js'
-import { HeadlineStrip, PageTitle } from '../components/kit.jsx'
-import UpdatedPill from './UpdatedPill.jsx'
+import { HeadlineStrip } from '../components/kit.jsx'
+import ZoneList from './ZoneList.jsx'
 import Select from '../components/ax/Select.jsx'
 
 // THE DNS PAGE IN THE OVERVIEW'S LOOK (2026-11-10).
@@ -334,8 +334,8 @@ export default function Dns() {
 
   return (
     <KeepPlace when={advanced} find={lookedAt} again={lookedAtAgain}>
-    <div className="w-full px-6 py-5 ov-look dns-page" onClickCapture={onClickCapture}>
-      <PageTitle className="mb-4" end={<UpdatedPill api={data} />}>DNS</PageTitle>
+    <div className="w-full px-8 pt-7 pb-10 ov-look dns-page" onClickCapture={onClickCapture}>
+      <ZoneList zones={held.value?.zones ?? zones} loading={data.loading} failed={zonesFailed} cut={zonesCut} />
       {advanced && <HeadlineStrip label="Headline numbers" items={stripItems(numbers)} />}
       {/* One grid in both views, so the list is the same list after a switch.
           Every direct child of a grid with a layoutKey carries its own panelId:
