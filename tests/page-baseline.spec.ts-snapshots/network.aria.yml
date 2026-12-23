@@ -1,5 +1,61 @@
 - main "Networks page":
-  - heading "Networks" [level=1]
+  - textbox "Filter networks"
+  - text: 3 networks · 1 nearly full
+  - link "Leases":
+    - /url: "#network?focus=leases"
+  - link "IP spaces":
+    - /url: "#network?focus=spaces"
+  - link "Add network":
+    - /url: "#automate?job=network"
+  - table:
+    - rowgroup:
+      - row "Network Name Site Use Free":
+        - columnheader "Network"
+        - columnheader "Name"
+        - columnheader "Site"
+        - columnheader "Use"
+        - columnheader "Free"
+        - columnheader
+    - rowgroup:
+      - row "10.30.0.0/24 baseline-net-c other-site 98% 5 free Reserve next free":
+        - cell "10.30.0.0/24":
+          - link "10.30.0.0/24":
+            - /url: "#dossier?kind=network&q=10.30.0.0%2F24&id=ipam%2Fsubnet%2Fbaseline-3"
+        - cell "baseline-net-c"
+        - cell "other-site":
+          - link "other-site":
+            - /url: "#dossier?kind=site&q=other-site"
+        - cell "98%"
+        - cell "5 free"
+        - cell "Reserve next free":
+          - button "Reserve next free"
+      - row "10.20.0.0/24 baseline-net-b baseline-site 85% 39 free Reserve next free":
+        - cell "10.20.0.0/24":
+          - link "10.20.0.0/24":
+            - /url: "#dossier?kind=network&q=10.20.0.0%2F24&id=ipam%2Fsubnet%2Fbaseline-2"
+        - cell "baseline-net-b"
+        - cell "baseline-site":
+          - link "baseline-site":
+            - /url: "#dossier?kind=site&q=baseline-site"
+        - cell "85%"
+        - cell "39 free"
+        - cell "Reserve next free":
+          - button "Reserve next free"
+      - row "10.10.0.0/24 baseline-net-a baseline-site 10% 229 free Reserve next free":
+        - cell "10.10.0.0/24":
+          - link "10.10.0.0/24":
+            - /url: "#dossier?kind=network&q=10.10.0.0%2F24&id=ipam%2Fsubnet%2Fbaseline-1"
+        - cell "baseline-net-a"
+        - cell "baseline-site":
+          - link "baseline-site":
+            - /url: "#dossier?kind=site&q=baseline-site"
+        - cell "10%"
+        - cell "229 free"
+        - cell "Reserve next free":
+          - button "Reserve next free"
+  - paragraph:
+    - link "Show unused networks":
+      - /url: "#network?unused=1&focus=subnets"
   - list "Headline numbers":
     - listitem:
       - button "Networks 3"
