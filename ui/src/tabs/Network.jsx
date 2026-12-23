@@ -843,9 +843,11 @@ function ExhaustionTable({ panelId, via, subnets, totals, hp, subnetsStatus, loa
   const rows = useMemo(() => networkRows(filtered, { all: unused ? filtered : subnets, spaces, shared })
     .map((r) => {
       const space = r.space?.name?.trim()
-      const reason = space ? '' : r.sharedRange
-        ? 'This network is in more than one IP space. Check the IP space before reserving'
-        : !complete ? 'IP space not checked. Open the network and press Show' : ''
+      // Only a range seen in more than one space blocks Reserve. The request
+      // names the network by its own id, so an unknown space alone cannot send
+      // it to the wrong network; the panel title says the space is not known.
+      const reason = space || !r.sharedRange ? ''
+        : 'This network is in more than one IP space. Check the IP space before reserving'
       // A refresh can change the evidence. Block a new request without
       // unmounting an in-flight reservation or losing its result.
       const guarded = reason ? { ...target, blocked: true, off: reason } : target
@@ -853,7 +855,7 @@ function ExhaustionTable({ panelId, via, subnets, totals, hp, subnetsStatus, loa
         ...r, extra: advanced ? <UseBar use={r.use} /> : null,
         action: r.raw.id && !target.partOff && <div className="px-3 pb-2">
           {reserve === r.id
-            ? <NextFree onApplying={setApplying} key={target.id} row={r} named={space ? `${r.title} (${space})` : r.title} target={guarded} close={() => setReserve(null)} />
+            ? <NextFree onApplying={setApplying} key={target.id} row={r} named={space ? `${r.title} (${space})` : complete ? r.title : `${r.title} (IP space not known)`} target={guarded} close={() => setReserve(null)} />
             : <><button type="button" className="text-link text-note cursor-pointer disabled:opacity-50" disabled={applying || guarded.blocked || readFailed}
                 title={guarded.off} onClick={() => setReserve(r.id)}>Reserve next free</button>
               {reason && <span> {reason}.</span>}</>}

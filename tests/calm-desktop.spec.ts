@@ -57,7 +57,7 @@ for (const overlaps of [
   {status:'ok', blocks:2, subnets:0, spaces:2, groups:[{range:'10.0.0.0/8', spaces:2, members:['a','b'].map(id => ({
     id, name:id, prefixes:['10.0.0.0/8'], ranges:[{prefix:'10.0.0.0/8', kind:'address_block', id:'block/'+id}],
   }))}]},
-]) test('An incomplete list needs a known IP space even with overlap status ' + overlaps.status, async ({ page }) => {
+])  test('An incomplete list says the IP space is not known, and Show names it, with overlap status ' + overlaps.status, async ({ page }) => {
   await installBaselineWorld(page)
   const data = dataPayload()
   const subnet = data.subnets[2]
@@ -71,11 +71,13 @@ for (const overlaps of [
   await page.goto('/#network')
   await checked
   const reserve = page.getByRole('button',{name:'Reserve next free'})
-  await expect(reserve).toBeDisabled()
-  await expect(page.getByText('IP space not checked. Open the network and press Show.')).toBeVisible()
+  // Only a range seen in two spaces blocks Reserve; the request names this network by its id.
+  await expect(reserve).toBeEnabled()
+  await reserve.click()
+  await expect(page.locator('.inline-change h3')).toHaveText('Reserve next free in 10.30.0.0/24 (IP space not known)')
+  await page.getByRole('button',{name:'Cancel'}).click()
   await page.locator(`[data-ev-row="${subnet.id}"]`).click()
   await page.getByRole('button',{name:'Show',exact:true}).click()
-  await expect(reserve).toBeEnabled()
   await reserve.click()
   await expect(page.locator('.inline-change h3')).toHaveText('Reserve next free in 10.30.0.0/24 (Office)')
 })
