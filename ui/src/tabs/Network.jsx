@@ -181,8 +181,9 @@ export default function Network() {
   const list = (
     <ExhaustionTable key="network-exhaustion" panelId="network-exhaustion" via={dataVia(data.via, 'subnets')} subnets={subnets} totals={totals} hp={hp} subnetsStatus={subnetsStatus} loading={data.loading} readFailed={!!data.error} readAtRef={data.readAtRef} spaces={spaces} shared={shared} onSpace={onSpace} items={advanced ? null : items} advanced={advanced} unusedPaging={unusedPaging} innerRef={subnetsRef} />
   )
-  // An address that asks for something only the full list does opens it.
-  const listAsked = [hp.minUtil, hp.unused, hp.links, hp.row, hp.subnet, hp.site, hp.sort, hp.focus === 'subnets' && 'subnets', drawn.reading].some(Boolean) &&
+  // An address that asks for something only the full list does opens it. A
+  // site or search text alone filters the table at the top instead.
+  const listAsked = [hp.minUtil, hp.unused, hp.links, hp.row, hp.sort, hp.focus === 'subnets' && 'subnets', drawn.reading].some(Boolean) &&
     [hp.minUtil, hp.unused, hp.links, hp.row, hp.subnet, hp.site, hp.sort, hp.focus, drawn.reading].join('|')
   // In the short view the full list sits under Every network, closed until it is
   // pressed or an address asks for it. It is the same element in both views, only
@@ -202,7 +203,8 @@ export default function Network() {
     <KeepPlace when={`${advanced} ${subnets.length > 0}`} find={lookedAt}>
     <div className="w-full px-8 pt-7 pb-10">
       <CalmTime at={data.readAtRef.current} failed={feedDown || !!data.error} />
-      <NetworkList subnets={subnets} totals={totals} subnetsStatus={subnetsStatus} loading={data.loading} readFailed={!!data.error} spaces={spaces} shared={shared} />
+      <NetworkList subnets={subnets} totals={totals} subnetsStatus={subnetsStatus} loading={data.loading} readFailed={!!data.error} spaces={spaces} shared={shared}
+        asked={[hp.site, hp.subnet].filter(Boolean).join(' ')} links={hp.links === '1'} />
       {/* The shared strip, as on Infra and Assets (GUI audit B9). In Novice the
           same four numbers are the line under the list's name. */}
       {advanced && <HeadlineStrip label="Headline numbers" items={items} />}

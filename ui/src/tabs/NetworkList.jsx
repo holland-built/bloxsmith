@@ -11,7 +11,8 @@ import './NetworkList.css'
 
 // The Addresses page's first answer: every network, fullest first, in one plain
 // table, with Reserve next free on each row. The full list with its sorts,
-// sites, tiny and unused networks is under it ("Every network", Network.jsx).
+// sites and unused networks is under it ("Every network", Network.jsx).
+// `asked` is the site and text an old link (#network?site=…&subnet=…) names.
 
 const SHOWN = 7
 const n = (v) => v.toLocaleString()
@@ -37,18 +38,24 @@ function Use({ use }) {
   </span>
 }
 
-export default function NetworkList({ subnets, totals, subnetsStatus, loading, readFailed, spaces, shared }) {
+export default function NetworkList({ subnets, totals, subnetsStatus, loading, readFailed, spaces, shared, asked = '', links = false }) {
   const target = useReadOnly()
   const [applying, setApplying] = useState(false)
   const [reserve, setReserve] = useState(null)
-  const [filter, setFilter] = useState('')
+  const [filter, setFilter] = useState(asked)
+  const [seen, setSeen] = useState(asked)
+  if (seen !== asked) { setSeen(asked); setFilter(asked) }
   const [all, setAll] = useState(false)
-  // /29-/32 are links and loopbacks, always nearly full; the list under this one shows them.
-  const base = useMemo(() => subnets.filter((s) => (Number(s.cidr) || 0) <= 28), [subnets])
+  // /29-/32 are mostly links and loopbacks, always nearly full, so they are
+  // hidden until asked for. Shown, they get Reserve like any other network.
+  const [tiny, setTiny] = useState(links)
+  const tinyCount = useMemo(() => subnets.filter((s) => (Number(s.cidr) || 0) > 28).length, [subnets])
+  const base = useMemo(() => tiny ? subnets : subnets.filter((s) => (Number(s.cidr) || 0) <= 28), [subnets, tiny])
   const rows = useMemo(() => networkRows(base, { all: subnets, spaces, shared })
     .sort((a, b) => (b.use.pct ?? -1) - (a.use.pct ?? -1)), [base, subnets, spaces, shared])
-  const needle = filter.trim().toLowerCase()
-  const found = needle ? rows.filter((r) => [r.title, r.name, r.group, r.raw.cloud].some((v) => String(v || '').toLowerCase().includes(needle))) : rows
+  // Every word must match: "Dallas 10.30" is the 10.30 networks at Dallas.
+  const words = filter.trim().toLowerCase().split(/\s+/).filter(Boolean)
+  const found = words.length ? rows.filter((r) => words.every((w) => [r.title, r.name, r.group, r.raw.cloud].some((v) => String(v || '').toLowerCase().includes(w)))) : rows
   const visible = all ? found : found.slice(0, SHOWN)
   const full = rows.filter((r) => r.use.state === 'crit').length
   const listFailed = !!readFailed || subnetsStatus === 'error'
@@ -62,7 +69,7 @@ export default function NetworkList({ subnets, totals, subnetsStatus, loading, r
 
   const nothing = loading && !subnets.length ? <Skeleton h={250} />
     : listFailed && !subnets.length ? <FeedUnavailable label="Couldn't load Networks" reason={COULD_NOT_READ} />
-    : !rows.length ? <Empty>{subnets.length ? 'No networks of /28 or larger' : 'No networks found'}</Empty>
+    : !rows.length ? <Empty>{subnets.length ? 'No networks of /28 or larger. Show tiny networks to see the rest' : 'No networks found'}</Empty>
     : !found.length ? <Empty>no networks match</Empty> : null
 
   return <div className="quick-nets">
@@ -84,7 +91,9 @@ export default function NetworkList({ subnets, totals, subnetsStatus, loading, r
           : 'This network is in more than one IP space. Check the IP space before reserving'
         // A refresh can change the evidence. Block a new request without
         // unmounting an in-flight reservation or losing its result.
-        const guarded = reason ? { ...target, blocked: true, off: reason } : target
+        // A failed refresh stops the open form too, not only the row's button.
+        const stop = reason || (listFailed ? 'Could not refresh networks. Try again once they load' : '')
+        const guarded = stop ? { ...target, blocked: true, off: stop } : target
         const open = reserve === r.id
         return <Fragment key={r.id}>
           <tr className={open ? 'selected' : ''}>
@@ -94,7 +103,7 @@ export default function NetworkList({ subnets, totals, subnetsStatus, loading, r
             <td><Use use={r.use} /></td>
             <td>{r.use.known ? `${n(r.use.free)} free` : 'Not known'}</td>
             <td>{r.raw.id && !target.partOff && <>
-              <button type="button" disabled={applying || guarded.blocked || readFailed} title={guarded.off} aria-expanded={open}
+              <button type="button" disabled={applying || guarded.blocked} title={guarded.off} aria-expanded={open}
                 onClick={() => setReserve(open ? null : r.id)}>Reserve next free</button>
               {reason && <span className="net-why">{reason}.</span>}
             </>}</td>
@@ -107,6 +116,8 @@ export default function NetworkList({ subnets, totals, subnetsStatus, loading, r
     </table>}
     {found.length > SHOWN && <p>Showing {visible.length} of {n(found.length)} networks. <button type="button" disabled={applying} onClick={() => setAll(!all)}>{all ? 'Show fewer' : 'Show all'}</button></p>}
     {partial && <p data-net-partial="">{partial}</p>}
+    {tinyCount > 0 && <p><button type="button" disabled={applying} aria-pressed={tiny} onClick={() => setTiny(!tiny)}>
+      {tiny ? 'Hide tiny networks' : `Show tiny networks (${n(tinyCount)})`}</button> 8 addresses or fewer.</p>}
     <p><a href="#network?unused=1&focus=subnets">Show unused networks{unusedTotal == null ? '' : ` (${n(unusedTotal)})`}</a></p>
   </div>
 }

@@ -159,3 +159,70 @@ test('Look-only accounts cannot start either inline change', async ({ page }) =>
   await page.goto('/#network')
   await expect(page.getByRole('button',{name:'Reserve next free'}).first()).toBeDisabled()
 })
+
+for (const where of ['network', 'dns']) test(`A ${where} refresh that fails after a good preview stops the open form too`, async ({ page }) => {
+  await page.clock.install()
+  await installBaselineWorld(page)
+  await page.route('**/api/vault/write-target*', r => r.fulfill({json:{known:true,writable:true,tenant:'baseline-tenant/-'}}))
+  await page.route('**/api/mcp/write-status*', route => route.fulfill({json:{mcp:true}}))
+  await page.route('**/api/selfservice/allocate', r => r.fulfill({json:{ok:true,account:'baseline-tenant/-',addresses:[{address:'10.30.0.250'}]}}))
+  await page.route('**/api/dns/records', r => r.fulfill({json:{ok:true,account:'baseline-tenant/-',record:r.request().postDataJSON()}}))
+  let fail = false
+  const data = dataPayload()
+  await page.route('**/api/data*', r => fail ? r.fulfill({status:500, json:{}}) : r.fulfill({json:data}))
+  await page.goto('/#' + where)
+  const panel = page.locator('.inline-change')
+  let send
+  if (where === 'network') {
+    await page.getByRole('button',{name:'Reserve next free'}).first().click()
+    await expect(panel).toContainText('10.30.0.250 offered')
+    send = panel.getByRole('button',{name:'Reserve',exact:true})
+  } else {
+    await page.locator('.quick-zones button').first().click()
+    await panel.getByRole('textbox', {name:'Name',exact:true}).fill('www')
+    await panel.getByLabel('Value').fill('192.0.2.10')
+    send = panel.getByRole('button',{name:'Create'})
+  }
+  await expect(send).toBeEnabled()
+  fail = true
+  await page.clock.runFor(31_000)
+  await expect(send).toBeDisabled()
+  await expect(panel.getByRole('status')).toContainText(where === 'network' ? 'Could not refresh networks' : 'Could not refresh zones')
+  // A good read again lets it go ahead.
+  fail = false
+  await page.clock.runFor(31_000)
+  await expect(send).toBeEnabled()
+})
+
+test('Tiny networks with free addresses can be shown, each with Reserve next free', async ({ page }) => {
+  await installBaselineWorld(page)
+  await page.route('**/api/vault/write-target*', r => r.fulfill({json:{known:true,writable:true,tenant:'baseline-tenant/-'}}))
+  await page.route('**/api/mcp/write-status*', route => route.fulfill({json:{mcp:true}}))
+  const data = dataPayload()
+  const tiny = { id:'ipam/subnet/baseline-tiny', addr:'10.40.0.0', cidr:29, name:'baseline-net-tiny', site:'other-site', total:8, used:3, util:50 }
+  await page.route('**/api/data*', r => r.fulfill({json:{...data, subnets:[...data.subnets, tiny], _totals:{...data._totals, subnets:4}}}))
+  await page.goto('/#network')
+  const firsts = page.locator('.quick-nets tbody tr td:first-child')
+  await expect(firsts).toHaveCount(3)
+  await page.getByRole('button',{name:'Show tiny networks (1)'}).click()
+  await expect(firsts).toHaveCount(4)
+  const row = page.locator('.quick-nets tbody tr', {hasText:'10.40.0.0/29'})
+  await expect(row).toContainText(/\d+ free/)
+  await expect(row.getByRole('button',{name:'Reserve next free'})).toBeEnabled()
+  await page.getByRole('button',{name:'Hide tiny networks'}).click()
+  await expect(firsts).toHaveCount(3)
+})
+
+test.describe('old links in the short view', () => {
+  test.use({ view: 'novice' })
+  test('#network?site=…&subnet=… filters the table at the top and leaves Every network closed', async ({ page }) => {
+    await installBaselineWorld(page)
+    await page.goto('/#network?site=baseline-site&subnet=10.20')
+    await expect(page.locator('.quick-nets tbody tr td:first-child')).toHaveText(['10.20.0.0/24'])
+    await expect(page.getByLabel('Filter networks')).toHaveValue('baseline-site 10.20')
+    await expect(page.getByRole('button', {name:'Every network'})).toHaveAttribute('aria-expanded', 'false')
+    expect(await page.evaluate(() => window.scrollY)).toBe(0)
+    await page.goto('/#network?subnet=10.10')
+    await expect(page.locator('.quick-nets tbody tr td:first-child')).toHaveText(['10.10.0.0/24'])
+  })
+})
