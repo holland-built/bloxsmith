@@ -833,26 +833,33 @@ function ExhaustionTable({ panelId, via, subnets, totals, hp, subnetsStatus, loa
   // another space does not hold the same CIDR.
   const complete = !unused && subnetsStatus === 'ok' && !totals?.degraded &&
     Number.isFinite(totals?.subnets) && subnets.length >= totals.subnets
-  const uncertain = !complete && overlaps?.status !== 'ok'
+  // Even a successful overlap read only lists outermost ranges. It cannot
+  // rule out a duplicate subnet inside an address block on another page.
   // Every matching row goes to the list, which shows 25 and says how many there
   // are: a cut made here is one nothing on screen could admit to.
   const target = useReadOnly()
   const [applying, setApplying] = useState(false)
   const [reserve, setReserve] = useState(null)
   const rows = useMemo(() => networkRows(filtered, { all: unused ? filtered : subnets, spaces, shared })
-    .map((r) => ({
-      ...r, extra: advanced ? <UseBar use={r.use} /> : null,
-      action: r.raw.id && !target.partOff && <div className="px-3 pb-2">
-        {(r.sharedRange || uncertain) && !r.space?.name?.trim()
-          ? <><button type="button" disabled>Reserve next free</button> <span>{r.sharedRange
-            ? 'This network is in more than one IP space. Check the IP space before reserving.'
-            : 'IP space not checked. Open the network and press Show.'}</span></>
-          : reserve === r.id
-          ? <NextFree onApplying={setApplying} key={target.id} row={r} named={r.space?.name ? `${r.title} (${r.space.name})` : r.title} target={target} close={() => setReserve(null)} />
-          : <button type="button" className="text-link text-note cursor-pointer disabled:opacity-50" disabled={applying || target.blocked || readFailed}
-              title={target.off} onClick={() => setReserve(r.id)}>Reserve next free</button>}
-      </div>,
-    })), [filtered, unused, subnets, spaces, shared, uncertain, advanced, target, reserve, readFailed, applying])
+    .map((r) => {
+      const space = r.space?.name?.trim()
+      const reason = space ? '' : r.sharedRange
+        ? 'This network is in more than one IP space. Check the IP space before reserving'
+        : !complete ? 'IP space not checked. Open the network and press Show' : ''
+      // A refresh can change the evidence. Block a new request without
+      // unmounting an in-flight reservation or losing its result.
+      const guarded = reason ? { ...target, blocked: true, off: reason } : target
+      return {
+        ...r, extra: advanced ? <UseBar use={r.use} /> : null,
+        action: r.raw.id && !target.partOff && <div className="px-3 pb-2">
+          {reserve === r.id
+            ? <NextFree onApplying={setApplying} key={target.id} row={r} named={space ? `${r.title} (${space})` : r.title} target={guarded} close={() => setReserve(null)} />
+            : <><button type="button" className="text-link text-note cursor-pointer disabled:opacity-50" disabled={applying || guarded.blocked || readFailed}
+                title={guarded.off} onClick={() => setReserve(r.id)}>Reserve next free</button>
+              {reason && <span> {reason}.</span>}</>}
+        </div>,
+      }
+    }), [filtered, unused, subnets, spaces, shared, complete, advanced, target, reserve, readFailed, applying])
 
   // Arriving on a "N% full or more" address: the list in view once it has
   // loaded. Once per address, so a 30s poll never moves the page.

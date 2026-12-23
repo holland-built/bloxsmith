@@ -27,10 +27,10 @@ const SUBNETS = [
   { id: 's5', name: 'v6', addr: '2400:4800:80a0::', cidr: 44, total: 0, used: 0, util: 0, site: 'HQ' },
 ];
 
-async function network(page: import('@playwright/test').Page) {
+async function network(page: import('@playwright/test').Page, totals = { subnets: 72599, subnetsUnused: 47661 }) {
   await page.route('**/api/vault/status*', (route) => fulfillJson(route, { vaultMode: false, ready: true }));
   await page.route('**/api/data*', (route) => fulfillJson(route, dataPayload({
-    subnets: SUBNETS, _totals: { subnets: 72599, subnetsUnused: 47661 },
+    subnets: SUBNETS, _totals: totals,
   })));
   await page.goto('/#network');
 }
@@ -218,12 +218,14 @@ test('network offers the next free address before reserving it', async ({ page }
     if (!body.dry) await pending;
     return fulfillJson(route, { ok: true, addresses: [{ address: '10.0.0.20' }], account: 'mock/-' });
   });
-  await network(page);
+  await network(page, { subnets: SUBNETS.length, subnetsUnused: 2 });
   const networkRow = table(page).locator('li').filter({ hasText: '10.0.0.0' }).last();
   await networkRow.getByRole('button', { name: 'Reserve next free' }).click();
   const panel = page.locator('.inline-change');
   await expect(panel).toContainText('10.0.0.20 offered');
   expect(sent).toEqual([{ dry: true, subnet_id: 's1', count: 1 }]);
+  const other = table(page).getByRole('button', { name: 'Reserve next free' }).first();
+  await expect(other).toBeEnabled();
   await panel.getByRole('button', { name: 'Reserve', exact: true }).click();
   await expect(table(page).getByRole('button', { name: 'Reserve next free' }).first()).toBeDisabled();
   finish();

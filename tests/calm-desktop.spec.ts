@@ -52,17 +52,24 @@ test('Shared zones name the view and shared networks require a known IP space', 
   await expect(page.getByText('This network is in more than one IP space. Check the IP space before reserving.')).toHaveCount(2)
 })
 
-test('An incomplete network list needs a known space when the overlap check fails', async ({ page }) => {
+for (const overlaps of [
+  {status:'error', groups:[]},
+  {status:'ok', blocks:2, subnets:0, spaces:2, groups:[{range:'10.0.0.0/8', spaces:2, members:['a','b'].map(id => ({
+    id, name:id, prefixes:['10.0.0.0/8'], ranges:[{prefix:'10.0.0.0/8', kind:'address_block', id:'block/'+id}],
+  }))}]},
+]) test('An incomplete list needs a known IP space even with overlap status ' + overlaps.status, async ({ page }) => {
   await installBaselineWorld(page)
   const data = dataPayload()
   const subnet = data.subnets[2]
   await page.route('**/api/data*', r => r.fulfill({json:{...data, subnets:[subnet]}}))
-  await page.route('**/api/ipam/overlaps*', r => r.fulfill({json:{status:'error',groups:[]}}))
+  await page.route('**/api/ipam/overlaps*', r => r.fulfill({json:overlaps}))
   await page.route('**/api/item/network?*', r => r.fulfill({json:{availability:'ok', rows:[
     {id:'ipam/subnet/twin', space:'ipam/ip_space/wrong',space_name:'Other'},
     {id:subnet.id, space:'ipam/ip_space/office',space_name:'Office'},
   ]}}))
+  const checked = page.waitForResponse('**/api/ipam/overlaps*')
   await page.goto('/#network')
+  await checked
   const reserve = page.getByRole('button',{name:'Reserve next free'})
   await expect(reserve).toBeDisabled()
   await expect(page.getByText('IP space not checked. Open the network and press Show.')).toBeVisible()
