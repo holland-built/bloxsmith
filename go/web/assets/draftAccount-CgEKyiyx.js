@@ -1,0 +1,1 @@
+import{Cr as e,Mt as t}from"./index-B2i-brto.js";function n(){let n=e(`/api/vault/status`).data,r=e(n&&!n.active?`/api/desk/runs`:null).data;return t(n,r)}export{n as t};
