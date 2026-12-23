@@ -30,7 +30,7 @@
 .calm-frame .updated { color: var(--quiet); font-size:var(--text-copy); white-space: nowrap; }
 
 .calm-frame .brand, .inline-change h3 { --text-body:16px }
-[data-theme="light"] .calm-frame { --line:#d2d2d7; --quiet:#66666b; --blue:#0071e3; --text:#1d1d1f; --page:white; --card:#f5f5f7; background:white; color:var(--text) }
+[data-theme="light"] .calm-frame { --line:#d2d2d7; --quiet:#66666b; --blue:#0066cc; --text:#1d1d1f; --page:white; --card:#f5f5f7; background:white; color:var(--text) }
 
 .calm-side .frame-tenant-list { inset:auto auto 100% 0; margin-bottom:6px }
 .calm-side .frame-where { flex-wrap:wrap }
@@ -44,3 +44,22 @@
 .calm-side .calm-account > span:first-child { font-weight:500 }
 .calm-side .calm-account > :is(small,[data-state]) { font-size:var(--text-label); font-weight:400; line-height:18px }
 .calm-side .calm-account > small { color:var(--quiet) }
+
+.calm-side .foot, .calm-side .frame-where, .calm-side .frame-tenant { min-width:0; width:100% }
+.calm-side .calm-account { overflow-wrap:anywhere }
+.calm-top .parts-menu { position:fixed; top:68px; right:24px; max-height:calc(100dvh - 80px); overflow:auto }
+.calm-top .search span { white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+.calm-top .search { min-width:44px }
+@media (max-width:1199px) {
+  .calm-frame .calm-side { flex-basis:176px }
+  .calm-frame .calm-top { padding-inline:20px; gap:10px }
+  .calm-frame .search { width:340px }
+}
+
+.calm-frame :is(.calm-top, .calm-side) :is(a, button, summary):focus-visible { outline:2px solid var(--color-accent-mark); outline-offset:1px }
+.calm-top summary { display:grid; place-items:center; min-width:36px; min-height:36px }
+@media (pointer:coarse) {
+  .calm-frame :is(.menu a, .calm-settings, .search, .frame-icon, .brand, summary) { min-height:44px }
+  .calm-frame :is(.frame-icon, summary) { min-width:44px }
+}
+@media print { .calm-frame :is(.calm-side, .calm-top) { display:none } }

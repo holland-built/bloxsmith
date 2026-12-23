@@ -411,8 +411,13 @@ export default function App() {
 
   const mainRef = useRef(null)
   const settingsBtnRef = useRef(null)
-  const openSettings = () => setShowAccounts(true)
-  const focusSettings = () => settingsBtnRef.current?.focus({ preventScroll: true })
+  const sideSettings = useRef(null)
+  const fromSide = useRef(false)
+  const openSettings = () => {
+    fromSide.current = false
+    setShowAccounts(true)
+  }
+  const focusSettings = () => (fromSide.current || !settingsBtnRef.current?.getClientRects().length ? sideSettings : settingsBtnRef).current?.focus({ preventScroll: true })
   // A job is a destination of its own: Build a site has no menu line, but it
   // has its own title and Help.
   const activeLabel = tab === 'automate' ? jobPageTitle(params.job) : PAGES.find((t) => t.id === tab)?.label ?? ''
@@ -483,11 +488,7 @@ export default function App() {
   }
 
   const calm = tab === 'overview' || tab === 'dns'
-  const logo = (
-    <button type="button" aria-label="Edit brand" title="Edit brand" onClick={() => setShowBrand(true)} className="frame-logo">
-      <BrandLogoImg domain={brandDomain} bust={logoBust} className="h-5 w-5 rounded-mark" />
-    </button>
-  )
+  const logo = brandDomain && <BrandLogoImg domain={brandDomain} bust={logoBust} className="h-5 w-5 rounded-mark" />
 
   return (
     <VaultGate>
@@ -498,39 +499,26 @@ export default function App() {
             layout entirely — the header's sticky positioning and the flex rows
             below it see exactly the box tree they saw before. */}
         <div style={{ display: 'contents' }} inert={showAccounts || showHeaderHelp}>
-          <div className={calm ? 'frame-root calm-frame' : 'frame-root'}>
-            {calm && <CalmNav tab={tab} allowed={allowed} settings={openSettings} brand={() => setShowBrand(true)}>
-              <ConnStatus calm write={write} foot={foot[0]} />
-            </CalmNav>}
+          <div className="frame-root calm-frame">
             {/* A button, not a link: the address hash is the router. */}
             <button type="button" className="frame-skip" onClick={() => mainRef.current?.focus()}>Skip to content</button>
+            <CalmNav tab={tab} allowed={allowed} logo={logo} settingsRef={sideSettings}
+              settings={() => { fromSide.current = true; setShowAccounts(true) }} brand={() => setShowBrand(true)}>
+              <ConnStatus calm write={write} foot={foot[0]} />
+            </CalmNav>
             <div className="frame-col">
-              {calm ? <header className="calm-top" ref={followHeader}>
-                <h1>{activeLabel}</h1>
+              <header className="calm-top" ref={followHeader}>
+                {calm && <h1>{activeLabel}</h1>}
                 <button type="button" className="search" aria-label="Search" aria-keyshortcuts="Meta+K Control+K" onClick={openSearch}><NavIcon name="search" size={16} /><span>Search names, IPs, networks, zones, servers</span><kbd>⌘K</kbd></button>
                 <span id="calm-time" className="updated" />
                 <UpdateButton />
                 <details key={tab}><summary aria-label="More pages">•••</summary>
                   <div className="more-pages">
-                    <nav aria-label="All parts" className="frame-parts">{shownParts.map(p => <a key={p.id} href={p.id === 'dashboard' ? '#assets' : p.links[0]?.href}>{p.id === 'dashboard' ? 'Devices' : p.label}</a>)}</nav>
+                    <nav aria-label="All parts" className="frame-parts">{shownParts.map(p => <a key={p.id} aria-current={p.id === part?.id ? 'true' : undefined} href={p.id === 'dashboard' ? '#assets' : p.links[0]?.href}>{p.id === 'dashboard' ? 'Devices' : p.label}</a>)}</nav>
                     <div className="frame-tools"><PageHelp anchor={activeLabel} /><PartsMenu buttonRef={settingsBtnRef} note={settingsNote} onSettings={openSettings} /></div>
                   </div>
                 </details>
-              </header> : (
-              <header ref={followHeader} className="frame-top">
-                <div className="frame-brand">{logo}<span>Bloxsmith</span></div>
-                <nav aria-label="Parts" className="frame-parts">
-                  {shownParts.map((p) => <a key={p.id} href={p.links[0]?.href} aria-current={p.id === part?.id ? 'page' : undefined}>{p.label}</a>)}
-                </nav>
-                <div className="frame-tools">
-                  <ConnStatus write={write} foot={foot[0]} />
-                  <UpdateButton />
-                  <button type="button" className="frame-icon" aria-label="Search" title="Search" aria-keyshortcuts="Meta+K Control+K" onClick={openSearch}><NavIcon name="search" size={18} /></button>
-                  {/* Every page's label is a "## " heading in docs/TABS.md. */}
-                  <PageHelp key={tab} anchor={activeLabel} />
-                  <PartsMenu buttonRef={settingsBtnRef} note={settingsNote} onSettings={openSettings} />
-                </div>
-              </header>)}
+              </header>
               {/* The landing place for focus after a tab change, and the only
                   named region on the page: its name is the tab, so a screen
                   reader that lands here is told which tab it landed on. */}

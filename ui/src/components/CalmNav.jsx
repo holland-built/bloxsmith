@@ -16,18 +16,18 @@ function Icon({ name }) {
   return <svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{icons[name]}</svg>
 }
 
-export default function CalmNav({ tab, allowed, settings, brand, children }) {
+export default function CalmNav({ tab, allowed, settings, settingsRef, logo, brand, children }) {
   // Hidden while Overview is still checking, and when nothing needs a look.
   const problems = useProblemCount()
   return <nav aria-label="Parts" className="calm-side">
-    <button className="brand" onClick={brand} title="Edit brand">
-      <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true"><path d="M4 6.5 10 3l6 3.5v7L10 17l-6-3.5zM4 6.5 10 10l6-3.5M10 10v7"/></svg>Bloxsmith
+    <button className="brand" onClick={brand} title="Edit brand" aria-label="Edit brand">
+      {logo || <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true"><path d="M4 6.5 10 3l6 3.5v7L10 17l-6-3.5zM4 6.5 10 10l6-3.5M10 10v7"/></svg>}Bloxsmith
     </button>
     <div className="menu">{Object.entries(routes).filter(([, id]) => allowed(id)).map(([name,id]) =>
       <a key={id} href={'#' + id} className={tab === id ? 'here' : ''} aria-current={tab === id ? 'page' : undefined}><Icon name={name}/>{name}
         {id === 'overview' && problems > 0 && <span className="count" aria-hidden="true" data-menu-count="">{problems}</span>}</a>)}</div>
     <div className="foot">{children}
-      <button className="calm-settings" onClick={settings}><Icon name="Settings"/>Settings</button>
+      <button ref={settingsRef} className="calm-settings" onClick={settings}><Icon name="Settings"/>Settings</button>
     </div>
   </nav>
 }
