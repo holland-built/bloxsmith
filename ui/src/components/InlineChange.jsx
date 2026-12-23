@@ -1,4 +1,5 @@
-import { useEffect } from 'react'
+import { useDraftAccount } from '../lib/draftAccount.js'
+import { useEffect, useState } from 'react'
 import { useApi } from '../lib/api.js'
 import { changeStop } from '../lib/realAccount.js'
 import { useRefGate } from '../lib/refGate.js'
@@ -8,8 +9,13 @@ import './InlineChange.css'
 
 // Reset invalidates even a preview still in flight. Each edit has its own
 // generation, including when the user types and then deletes a character.
-export default function InlineChange({ target, url, input, title, verb, result, onClose, children, check, preview }) {
-  const flow = useWriteFlow(url)
+export default function InlineChange({ job, onApplying, target, url, input, title, verb, result, onClose, children, check, preview }) {
+  const flow = useWriteFlow(url, job, useDraftAccount() || target.id?.split('/')[0])
+  const [edit, setEdit] = useState(0)
+  useEffect(() => {
+    onApplying(flow.applying)
+    return () => onApplying(false)
+  }, [flow.applying, onApplying])
   const gate = useRefGate()
   const body = JSON.stringify(input)
   const way = useApi('/api/mcp/write-status')
@@ -17,18 +23,18 @@ export default function InlineChange({ target, url, input, title, verb, result, 
   const reply = flow.status === 'previewed' && !flow.stale ? flow.previewReply : null
   const stop = changeStop(target, flow.account)
   useEffect(() => {
-    if (!input || target.blocked) return
+    if (!input || target.blocked || flow.doubt || flow.applying || done) return
     const timer = setTimeout(() => flow.runPreview(input, verb), 300)
     return () => clearTimeout(timer)
-    // The flow object changes on each response. Only a different request needs a new preview.
+    // Depend on raw edits too. Whitespace can leave the normalized body unchanged.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [body, target.blocked, target.id])
-  const ready = !stop && !gate.blocked && reply?.account && check(reply)
+  }, [edit, body, target.blocked, target.id, flow.doubt])
+  const ready = !flow.doubt && !stop && !gate.blocked && reply?.account && check(reply)
   return <section className="inline-change">
     <h3>{title}</h3>
-    {children && <fieldset disabled={flow.applying || done} onChangeCapture={flow.reset}>{children}</fieldset>}
+    {children && <fieldset disabled={flow.applying || done} onChangeCapture={() => { flow.reset(); setEdit(n => n + 1) }}>{children}</fieldset>}
     <div role="status">
-      {done ? flow.message : stop || flow.error || (flow.applying ? 'Sending…' : reply ? preview ? preview(reply) : children
+      {done ? flow.message : flow.doubt || stop || flow.error || (flow.applying ? 'Sending…' : reply ? preview ? preview(reply) : children
         ? (!reply.account ? 'Could not verify the account.' : reply.duplicate_check === 'unavailable' ? 'Could not check for duplicates.' : '✓ No duplicate record found.')
         : null : input && 'Checking…')}
     </div>

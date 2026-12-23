@@ -79,11 +79,11 @@ test('Show unused networks pages through every unused network in the tenant, not
   await expect(table(page).getByRole('combobox')).toHaveCount(0);
   await expect(table(page).getByRole('button', { name: 'Previous' })).toBeDisabled();
 
-  await table(page).getByRole('button', { name: 'Next' }).click();
+  await table(page).getByRole('button', { name: 'Next', exact: true }).click();
   await expect(table(page)).toContainText('Page 2');
   await expect(rows).toHaveCount(3);
   await expect(rows.first()).toContainText('10.51.0.0');
-  await expect(table(page).getByRole('button', { name: 'Next' })).toBeDisabled();
+  await expect(table(page).getByRole('button', { name: 'Next', exact: true })).toBeDisabled();
   expect(asked).toEqual(['0', '50']);
 
   await table(page).getByRole('button', { name: 'Previous' }).click();
@@ -97,7 +97,7 @@ test('Show unused networks pages through every unused network in the tenant, not
   await expect(rows.filter({ hasText: '10.0.0.0' })).toHaveCount(1);
   await expect(rows.filter({ hasText: '10.0.1.0' })).toHaveCount(1);
   await expect(table(page).getByRole('searchbox', { name: 'Find a network' })).toBeVisible();
-  await expect(table(page).getByRole('button', { name: 'Next' })).toHaveCount(0);
+  await expect(table(page).getByRole('button', { name: 'Next', exact: true })).toHaveCount(0);
 });
 
 test('networks show which cloud they came from, with the account in the hover', async ({ page }) => {
@@ -179,9 +179,12 @@ const allowMockChanges = async (page: import('@playwright/test').Page) => {
 test('DNS inline Create waits for the edited value and uses its preview account', async ({ page }) => {
   await allowMockChanges(page);
   const sent: object[] = [];
-  await page.route('**/api/dns/records', route => {
+  let finish!: () => void;
+  const pending = new Promise<void>(resolve => { finish = resolve; });
+  await page.route('**/api/dns/records', async route => {
     const body = route.request().postDataJSON();
     sent.push(body);
+    if (!body.dry) await pending;
     return fulfillJson(route, { ok: true, record: body, account: 'mock/-' });
   });
   await dns(page);
@@ -189,13 +192,17 @@ test('DNS inline Create waits for the edited value and uses its preview account'
   const panel = page.locator('.inline-change');
   const create = panel.getByRole('button', { name: 'Create' });
   await expect(create).toBeDisabled();
-  await panel.getByLabel('Name').fill('www');
+  await panel.getByRole('textbox', {name:'Name',exact:true}).fill('www');
   await panel.getByLabel('Value').fill('192.0.2.10');
+  await expect(create).toBeEnabled();
+  await panel.getByRole('textbox', {name:'Name',exact:true}).fill('www ');
   await expect(create).toBeEnabled();
   await panel.getByLabel('Value').fill('');
   await expect(create).toBeDisabled();
   await panel.getByLabel('Value').fill('192.0.2.11');
   await create.click();
+  await expect(page.getByRole('button', { name: 'Add record', exact: true }).nth(1)).toBeDisabled();
+  finish();
   await expect(panel).toContainText('Created the A record');
   expect(sent.at(-1)).toMatchObject({ dry: false, account: 'mock/-', zone_id: ZONES[0].id, value: '192.0.2.11' });
 });
@@ -203,9 +210,12 @@ test('DNS inline Create waits for the edited value and uses its preview account'
 test('network offers the next free address before reserving it', async ({ page }) => {
   await allowMockChanges(page);
   const sent: object[] = [];
-  await page.route('**/api/selfservice/allocate', route => {
+  let finish!: () => void;
+  const pending = new Promise<void>(resolve => { finish = resolve; });
+  await page.route('**/api/selfservice/allocate', async route => {
     const body = route.request().postDataJSON();
     sent.push(body);
+    if (!body.dry) await pending;
     return fulfillJson(route, { ok: true, addresses: [{ address: '10.0.0.20' }], account: 'mock/-' });
   });
   await network(page);
@@ -215,6 +225,8 @@ test('network offers the next free address before reserving it', async ({ page }
   await expect(panel).toContainText('10.0.0.20 offered');
   expect(sent).toEqual([{ dry: true, subnet_id: 's1', count: 1 }]);
   await panel.getByRole('button', { name: 'Reserve', exact: true }).click();
+  await expect(table(page).getByRole('button', { name: 'Reserve next free' }).first()).toBeDisabled();
+  finish();
   await expect(panel).toContainText('Reserved 10.0.0.20');
   expect(sent[1]).toMatchObject({ dry: false, account: 'mock/-', subnet_id: 's1', count: 1 });
 });
