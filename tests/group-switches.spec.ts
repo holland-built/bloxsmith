@@ -36,7 +36,7 @@ for (let i = 1; i < 16; i++) {
     await page.goto('/');
     if (on[0] === 'dashboard') {
       // The dashboard opens on Overview, with the side menu and the "…" menu.
-      await expect(tabs(page).first()).toHaveText('Overview');
+      await expect(tabs(page).first()).toHaveAccessibleName('Overview');
       await expect(tabs(page).first()).toHaveAttribute('aria-current', 'page');
       await openMore(page);
       await expect(allParts(page)).toHaveText(on.map(word));

@@ -36,7 +36,7 @@ for (const [hash, title, part, lit] of PAGES) {
     if (part === 'Dashboard' && hash !== 'assets') await expect(current).toHaveCount(0);
     else await expect(current).toHaveText(part === 'Dashboard' ? 'Devices' : part);
     const sub = page.locator('.frame-sub [aria-current="page"]');
-    if (['overview', 'dns'].includes(hash)) await expect(page.locator('.calm-side [aria-current=page]')).toHaveText(lit);
+    if (['overview', 'dns'].includes(hash)) await expect(page.locator('.calm-side [aria-current=page]')).toHaveAccessibleName(lit);
     else if (lit) await expect(sub).toHaveText(lit);
     else await expect(sub).toHaveCount(0);
     // Two old addresses open the same job on Make a change.
