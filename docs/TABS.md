@@ -154,11 +154,11 @@ What it can change: Changes your Infoblox. Choose Reserve next free on a network
 
 ### How do I find a network?
 
-1. Search the network list by name or address.
-2. Choose an IP space or site to narrow the list.
-3. Open a row for its detail.
+1. Type part of a name, address or site in Filter networks. The fullest networks come first.
+2. Press a network's address to open its own page: how full it is, its site and IP space, and Reserve an IP, Add a DHCP range and Edit.
+3. For sorts, sites and tiny networks, open Every network under the table.
 
-Show unused networks lists networks with no addresses taken apart from the first and last address. It checks IPv4 networks with at least four addresses. While it is on, the list uses its own Next and Previous buttons.
+The menu calls this page Addresses. Show unused networks lists networks with no addresses taken apart from the first and last address. It checks IPv4 networks with at least four addresses. While it is on, the list uses its own Next and Previous buttons.
 
 Overlapping ranges shows address ranges that touch across IP spaces. Open a row to see the spaces and ranges. A range opens Create or edit an item with that item selected.
 
