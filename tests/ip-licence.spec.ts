@@ -342,3 +342,9 @@ for (const theme of ['light', 'dark']) {
     await inventory.screenshot({ path: `mockups/ip-licence-inventory-1440-${theme}.png` });
   });
 }
+
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('overview.Details', 'open');
+  });
+});

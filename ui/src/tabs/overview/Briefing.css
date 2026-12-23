@@ -54,7 +54,6 @@
 
 .ov-calm {
   padding: 28px 32px 40px;
-  max-width: 964px;
   --text-body: 15px;
   font-size: var(--text-body);
   line-height: 22px;
@@ -63,6 +62,10 @@
   --ov-soft: var(--color-muted);
   --ov-link: var(--color-link);
 }
+/* Keep the picked reading width. Open charts and tables can use the
+   remaining space, so the license columns fit beside license use. */
+.ov-calm > :is(.ov-status, .ov-lines, .ov-recent, .ov-fold:not([open])),
+.ov-calm > .ov-fold > summary { max-width: 900px; }
 [data-theme="light"] .ov-calm {
   --ov-edge: #d2d2d7;
   --ov-soft: #66666b;
@@ -85,6 +88,7 @@
 .ov-recent h2 { --text-title:16px; font-size:var(--text-title); line-height:24px; font-weight:600; margin:0 0 8px; }
 .ov-recent h2 a { font-weight:400; font-size:var(--text-copy); margin-left:8px; }
 .ov-recent a { color:var(--ov-link); }
+@media (pointer: coarse) { .ov-recent h2 a { display:inline-flex; align-items:center; } }
 .ov-change { grid-template-columns:72px 1fr 160px 96px; padding:10px 16px; }
 .ov-fold { border-top:1px solid var(--ov-edge); }
 .ov-fold:last-child { border-bottom:1px solid var(--ov-edge); }
