@@ -48,8 +48,8 @@ export default function SecurityList({ hub, events, ids, landing, acks, setAcks,
   const visible = all ? rows : rows.slice(0, FIRST)
   // The request the details describe: the one picked, else the most serious
   // newest one the search matched (a device search opens that device's).
-  // A new search that no longer matches the picked request drops it.
-  const shownOf = (g) => g.rows.find((r) => r.id === picked && (!q || hit(r))) ?? (q ? leadOf(g.rows.filter(hit)) : g.lead)
+  // A pick holds for the search it was made under; a new search drops it.
+  const shownOf = (g) => g.rows.find((r) => r.id === picked?.id && picked.q === q) ?? (q ? leadOf(g.rows.filter(hit)) : g.lead)
   const toggle = (id) => { setOpen(open === id ? null : id); setPicked(null) }
 
   // Seen marks the one request on screen, not every request for the name.
@@ -130,7 +130,7 @@ export default function SecurityList({ hub, events, ids, landing, acks, setAcks,
                 {open === g.id && (
                   // Escape closes it and gives the focus back to its row's button.
                   <tr className="sec-panel" onKeyDown={(e) => { if (e.key !== 'Escape' || review) return; setOpen(null); document.querySelector(`[data-sec-details="${CSS.escape(g.id)}"]`)?.focus() }}><td colSpan={HEADS.length}>
-                    <EventDetail group={g} row={shownOf(g)} onPick={setPicked} checked={checked} ro={ro} onSeen={toggleSeen} onOpen={(site, action) => setReview({ site, action })} />
+                    <EventDetail group={g} row={shownOf(g)} onPick={(id) => setPicked({ id, q })} checked={checked} ro={ro} onSeen={toggleSeen} onOpen={(site, action) => setReview({ site, action })} />
                   </td></tr>
                 )}
               </Fragment>
