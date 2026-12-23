@@ -79,3 +79,13 @@ test('rows carry their age when the data has a time, and nothing when it does no
   assert.equal(rows[1].seen, null)
   assert.ok(rows.find((r) => r.license).until > now / 1000)
 })
+
+test('a named event only replaces a fully accounted security total', () => {
+  for (const high of [1, 2]) {
+    const counts = { high, critical: 0 }
+    const board = { inventory: { hosts: [], zones: [] }, events: { counts, events: [{ qname: 'example.test', severity: 'high' }] } }
+    const rows = attentionRows(board, inboxRows({ sec: counts }), [], [], Date.now())
+    assert.equal(rows.some(r => r.key === 'security'), high === 2)
+    assert.ok(rows.some(r => r.title === 'example.test'))
+  }
+})

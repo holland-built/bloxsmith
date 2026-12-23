@@ -695,7 +695,7 @@ const said = (names, words, noun = 'readings') => (names.length > 2 ? `${names.l
  */
 export function headingWords({ board, rows, clear, unchecked = [], licenses, summary }) {
   const sources = board.sources ?? []
-  const licensesDown = !!licenses && !licenses.loading && !licenses.data
+  const licensesDown = !!licenses && !licenses.loading && (!licenses.data || licenses.data.status === 'error' || !!licenses.error)
   const loading = !!board.reading || sources.some((s) => s.state === 'loading') || (!!board.inventory?.loading && !board.data) || (!!licenses?.loading && !licenses.data)
   const failed = [...new Set([...sources.filter((s) => s.state === 'failed').map((s) => s.title), ...(licensesDown ? ['Licenses'] : [])])]
   // The services a short read leaves unsure say it best; a short read that

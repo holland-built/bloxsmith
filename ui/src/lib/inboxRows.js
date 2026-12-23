@@ -102,6 +102,8 @@ export function attentionRows(board, problems, networks, licenses, now) {
     item(0, 'server', h.name || h.ip, h, (h.name || h.ip) + ' is not online', h.ip || h.status, 'crit', board.firstSeen?.[h.id])
   }
   const events = (board.events?.events ?? []).filter(e => /^(high|critical)$/i.test(e.severity) && (e.qname || e.threat_indicator))
+  const counts = board.events?.counts
+  const allNamed = events.length > 0 && events.length === counts?.critical + counts?.high
   for (const e of events) {
     const name = e.qname || e.threat_indicator
     add(1, { key: 'event-' + (e.id || rows.length), title: name, sub: e.severity + ' security event', sev: 'crit', seen: isoSeconds(e.event_time),
@@ -118,7 +120,7 @@ export function attentionRows(board, problems, networks, licenses, now) {
   }
   for (const r of problems) {
     if (r.sev === 'note' || (r.key === 'hosts-offline' && rows.some(x => x.action === 'Open server')) ||
-        (r.key === 'security' && events.length) || (r.key === 'dns-ttl-anomaly' && zonesWithIssues(zones).length) ||
+        (r.key === 'security' && allNamed) || (r.key === 'dns-ttl-anomaly' && zonesWithIssues(zones).length) ||
         (r.service === 'IPAM' && rows.some(x => x.action === 'Open network') && (r.key === 'subnet-full' || r.key === 'subnet-utilization' || r.entity === 'subnet'))) continue
     add(r.service === 'Security' ? 1 : r.sev === 'crit' ? 0 : 3, { ...r, ...problemLink(r, hosts) })
   }

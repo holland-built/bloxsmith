@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as model from './model.js'
-import { allClear, canTellNew, changeSummary, changeWords, checkedAt, dnsLineWords, dnsTrend, emptyListWords, evidenceFor, fullestNetwork, isRefused, keyNumbers, licenseSummary, newIssuesWords, openProblems, pageVerdict, problemCells, provenVerdict, quietRows, rankProblems, securityWords, sinceWords, sourceState, upCount, vsWords, withNetworks } from './model.js'
+import { headingWords, allClear, canTellNew, changeSummary, changeWords, checkedAt, dnsLineWords, dnsTrend, emptyListWords, evidenceFor, fullestNetwork, isRefused, keyNumbers, licenseSummary, newIssuesWords, openProblems, pageVerdict, problemCells, provenVerdict, quietRows, rankProblems, securityWords, sinceWords, sourceState, upCount, vsWords, withNetworks } from './model.js'
 
 const svc = (word, sev) => ({ v: { word, sev } })
 const NOW = 1_800_000_000
@@ -651,4 +651,10 @@ test('Overview heading names every read that failed and never calls it fine', as
   const down = headingWords({ board: { ...board, sources: [] }, rows: [{}, {}], clear: false, licenses: { loading: false, data: null }, summary: '3 zones' })
   assert.equal(down.title, '2 things need you')
   assert.equal(down.beside, 'Licenses not checked')
+})
+
+test('an unsuccessful license response rules out All clear', () => {
+  const h = headingWords({ board: {}, rows: [], clear: true, licenses: { data: { status: 'error', licenses: [] } } })
+  assert.equal(h.state, 'unsure')
+  assert.equal(h.beside, 'Licenses not checked')
 })
