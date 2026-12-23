@@ -275,8 +275,15 @@ export { expect };
  * menu first when the page has one and it is shut.
  */
 export async function openMore(page: Page) {
+  // The header is drawn once the page knows which tab it is on.
+  await expect(page.locator('.calm-top, .frame-top').first()).toBeVisible({ timeout: 15_000 });
   const more = page.locator('.calm-top details');
-  if (await more.count() && !(await more.evaluate((d) => (d as HTMLDetailsElement).open))) await more.locator('summary').click();
+  if (!(await more.count())) return;
+  // The menu is drawn again when the tab settles, which shuts it, so open until it stays.
+  await expect(async () => {
+    if (!(await more.evaluate((d) => (d as HTMLDetailsElement).open))) await more.locator('summary').click();
+    await expect(more.locator('.more-pages')).toBeVisible({ timeout: 1000 });
+  }).toPass({ timeout: 10_000 });
 }
 
 /** Opens the "Parts and settings" menu, wherever the page puts its button. */

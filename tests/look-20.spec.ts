@@ -69,9 +69,11 @@ const undo = (page: Page, id = 'j1') => job(page, id).getByRole('button', { name
 const plan = (page: Page) => page.locator('[data-remove-plan]');
 // Overview and DNS list the parts in the header's "…" menu; other pages in the top bar.
 const part = async (page: Page, name: string) => {
-  await openMore(page);
-  const calm = await page.locator('.calm-top').count();
-  await page.getByRole('navigation', { name: calm ? 'All parts' : 'Parts' }).getByRole('link', { name, exact: true }).click();
+  await expect(async () => {
+    await openMore(page);
+    const calm = await page.locator('.calm-top').count();
+    await page.getByRole('navigation', { name: calm ? 'All parts' : 'Parts' }).getByRole('link', { name, exact: true }).click({ timeout: 2000 });
+  }).toPass({ timeout: 15_000 });
 };
 // "All changes" became History, which now holds the changes and the audit log.
 const sub = (page: Page, name: string) => page.locator('.frame-sub').getByRole('link', { name, exact: true }).click();
