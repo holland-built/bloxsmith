@@ -13,7 +13,7 @@ Bloxsmith shows your Infoblox Portal (CSP) account on one page: what needs atten
 ![Bloxsmith Overview page: five key numbers across the top and one table of what needs a look, in the dark theme](docs/dashboard.png)
 
 <details>
-<summary><b>More screens: Security, Networks, DNS, All changes, Ask AI, light theme</b></summary>
+<summary><b>More screens: Security, Networks, DNS, History, Ask AI, light theme</b></summary>
 
 **Security.** The latest blocked and logged lookups, with the details of the one you pick. Threat events by hour and the rest open below.
 
@@ -27,9 +27,9 @@ Bloxsmith shows your Infoblox Portal (CSP) account on one page: what needs atten
 
 ![DNS page with the names that failed most, beside bars for the reasons lookups failed](docs/screenshots/dns.png)
 
-**All changes.** Who changed what in the last few hours, with deletions, failures and out-of-hours work picked out.
+**History.** Who changed what in the last few hours, with deletions, failures and out-of-hours work picked out.
 
-![All changes page listing recent changes grouped by IP address, network, DNS record and zone, with failed and deleted ones marked](docs/screenshots/changes.png)
+![History page listing recent changes grouped by IP address, network, DNS record and zone, with failed and deleted ones marked](docs/screenshots/changes.png)
 
 **Ask AI** (from **Search** at the top). Ask about your network in plain words. This needs an AI key (see **Optional: the AI query box** below).
 
@@ -53,7 +53,7 @@ Jobs that change Infoblox show you a preview first and change nothing until you 
 | Find a device | **Devices** | Type part of its name, address or MAC, or pick a type |
 | Reserve an IP, add a DNS record, create a network, build a site or a demo, and undo it later | **Make a change** | Pick a job, press **Next** to see the plan, then **Build it**. **Made in Bloxsmith** removes exactly what was built |
 | Give someone an address or a DNS record | **Make a change** (choose Reserve an IP or Add a DNS record) | Fill in the form, press **Next**, read what it will take, then press **Get the address** or **Create** |
-| See who changed what today | **All changes** | Recent changes, grouped by what was touched. **Activity** goes further back |
+| See who changed what today | **History** | Recent changes, grouped by what was touched. **Audit log** goes further back |
 | Keep a block or allow list filled with the most popular sites | **Block or allow websites** | Pick the top sites, press **Preview**, then **Add to policy**. **Daily proposals** suggests changes each day and changes nothing until you approve |
 | See what Bloxsmith made, and delete it | **Made in Bloxsmith** | Press **Delete** on an item. It asks once, and says whether Bloxsmith made it |
 | Make your own chart | **Charts** | Pick DNS, security or DHCP data from the menus, then add the chart to Overview, Networks, DNS, Security events or Servers |

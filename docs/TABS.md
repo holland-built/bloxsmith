@@ -7,7 +7,7 @@ Bloxsmith has four parts, side by side at the top: Dashboard, Automation, Report
 | Part | Pages in the row | Also in this part |
 |---|---|---|
 | Dashboard | Overview, Networks, DNS, Devices, Servers, Security | Morning review, Incidents and Ask AI |
-| Automation | Made in Bloxsmith, All changes, Deleted | Activity, and every job under New |
+| Automation | Made in Bloxsmith, History, Deleted | Activity, and every job under New |
 | Reports | Setup check, Results, Compare a site, Coverage gaps, Risky names, Charts, Grid health | Nothing else |
 | Demos | Demos | Build a demo, DNS server, Demo network, Lab and Practice with a risky name |
 
@@ -69,8 +69,7 @@ Arrange panels opens the list of panels. Move up and Move down change their orde
 | Edit DNS record | Changes your Infoblox |
 | Create or edit an item | Changes your Infoblox |
 | Block or allow websites | Changes your Infoblox |
-| All changes | Look only |
-| Activity | Look only |
+| History | Look only |
 | Made in Bloxsmith | Changes your Infoblox |
 | Demos | Look only |
 | Build a demo | Changes your Infoblox |
@@ -297,7 +296,9 @@ Suggested actions lists Infoblox actions, open ones first. Resolve closes an act
 
 <a id="changes-by-item"></a>
 
-## All changes
+<a id="activity-log"></a>
+
+## History
 
 What it is for: See who changed what, in the last 24 hours or yesterday.
 When to use it: Use it when you need to trace a recent change.
@@ -315,15 +316,13 @@ What it can change: Look only. To undo a job, open Made in Bloxsmith.
 2. Read who, what and when, and the result.
 3. Use Find a change for a name.
 
-Infoblox names the kind of item, not the item itself. A line above the list says when part of the day could not be read. Activity in Bloxsmith opens the log of what was done here.
+Choose a person to filter their changes. Open an item by name when Infoblox supplies it. A line above the list says when part of the day could not be read. Activity in Bloxsmith opens the log of what was done here.
 
 With Show every panel on, four counts stand above the list. They cover deletions, failed changes, changes outside working hours (20:00 to 08:00) and people newly making changes. Automated accounts are left out of these counts. They remain in the item list.
 
 The list shows at most 500 recent changes. If it does not reach the start of the day, the page shows the time it actually covers. A count with a plus sign may be incomplete. Unknown means the readings cannot prove an answer.
 
-<a id="activity-log"></a>
-
-## Activity
+### Audit log
 
 What it is for: See who did what in Bloxsmith and the Infoblox Portal.
 When to use it: Use it to trace an action or check the Bloxsmith log.

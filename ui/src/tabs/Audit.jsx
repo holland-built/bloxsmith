@@ -148,7 +148,7 @@ export default function Audit() {
 
   return (
     <div data-layout="record" className="w-full px-6 py-5">
-      <PageTitle className="mb-4" end={<UpdatedPill api={chain} />}>Activity</PageTitle>
+      <PageTitle className="mb-4" end={<UpdatedPill api={chain} />}>History</PageTitle>
       <TrustStrip chain={chain} entries={entries} />
       {/* The panelIds sit on the call sites, not only on the Card each wrapper
           returns: CardGrid reads panelId off its OWN direct children to apply a
@@ -576,7 +576,7 @@ function AuditTable({ raw, entries, chain, panelId, more }) {
       label: 'Actor',
       sortable: true,
       render: (v) => (
-        <span className="block truncate max-w-[140px]" title={v}>{v || '—'}</span>
+        <span className="block truncate max-w-[140px]" title={v}>{v ? <button className="text-link" onClick={() => setFilter(v)}>{v}</button> : '—'}</span>
       ),
     },
     { key: 'event', label: 'Event', sortable: true, render: (v) => <EventPill event={v} /> },

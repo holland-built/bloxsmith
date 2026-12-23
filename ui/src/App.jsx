@@ -115,11 +115,7 @@ const TABS = [
   // ones would also break the read-then-write ordering the nav already has.
   { id: 'assets', label: PAGE_NAMES.assets, el: Assets },
   { id: 'incidents', label: PAGE_NAMES.incidents, el: Incidents },
-  { id: 'audit', label: PAGE_NAMES.audit, el: Audit },
-  // Changes reads the same CSPAudit feed Audit does, windowed to the last 24
-  // hours and grouped by what was touched — so it sits next to its source, not
-  // with the write-capable tabs whose name it shares.
-  { id: 'changes', label: PAGE_NAMES.changes, el: Changes },
+  { id: 'history', label: PAGE_NAMES.history, el: HistoryPage },
   { id: 'automate', label: PAGE_NAMES.automate, el: Automate },
   { id: 'selfservice', label: PAGE_NAMES.selfservice, el: Automate, href: '#automate?job=ip', gate: 'made' },
   { id: 'provision', label: PAGE_NAMES.provision, el: Automate, href: '#automate?job=network&more=1', gate: 'made' },
@@ -149,6 +145,18 @@ const TABS = [
 // on a hidden page; nothing iterates HIDDEN_PAGES to build a menu.
 const HIDDEN_PAGES = [{ id: 'dossier', label: 'Search result', el: DossierPage }]
 
+function HistoryPage() {
+  const { view, who } = useHashParams()
+  const audit = view === 'audit'
+  return <>
+    <nav className="flex gap-4 px-6 pt-4 text-copy" aria-label="History">
+      <a href="#history" className={audit ? 'text-link' : 'font-semibold'} aria-current={!audit ? 'page' : undefined}>Changes</a>
+      <a href="#history?view=audit" className={audit ? 'font-semibold' : 'text-link'} aria-current={audit ? 'page' : undefined}>Audit log</a>
+    </nav>
+    {audit ? <Audit /> : <Changes key={who} who={who} />}
+  </>
+}
+
 function Moved() {
   return <p className="p-5">This page moved. <a className="text-link underline" href="#overview">Open Overview</a></p>
 }
@@ -157,6 +165,7 @@ function hashTab() {
   // '#automate?job=ip' deep-links: tab id is the part before '?'
   const h = location.hash.replace('#', '').split('?')[0]
   // #home was the Inbox page (v3.108); old links and bookmarks land on Overview.
+  if (h === 'changes' || h === 'audit') return 'history'
   if (!h || h === 'home') return 'overview'
   return PAGES.some((t) => t.id === h) ? h : 'moved'
 }

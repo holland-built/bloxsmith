@@ -524,3 +524,21 @@ test('a long change list shows five, plus what failed or was deleted, until Show
   await page.getByRole('button', { name: /^Show fewer/ }).click();
   await expect(listed).toHaveCount(7);
 });
+
+test('History opens old links, filters by person and opens the named record', async ({ page }) => {
+  await page.route('**/api/csp-audit*', route => fulfillJson(route, { rows: [
+    row({ id: 'a', user: 'alex', ts: agoIso(1000), resource: 'record', resource_name: 'app.example', resource_id: 'dns/record/1' }),
+    row({ id: 'b', user: 'lee', ts: agoIso(2000) }),
+  ] }))
+  await page.goto('/#changes')
+  await expect(page).toHaveURL(/#history$/)
+  await page.locator('.chg-table').getByRole('button', {name:'alex'}).click()
+  await expect(page.locator('.chg-table')).not.toContainText('lee')
+  await page.getByRole('link', { name:'app.example' }).click()
+  await expect(page).toHaveURL(/#dossier\?kind=record&q=app.example&id=dns%2Frecord%2F1/)
+  await page.goto('/#audit')
+  await expect(page).toHaveURL(/#history\?view=audit/)
+  await expect(page.getByRole('link', {name:'Audit log', exact:true})).toHaveAttribute('aria-current','page')
+  await page.goto('/#missing-screen')
+  await expect(page.getByText('This page moved.', {exact:false})).toBeVisible()
+})

@@ -74,7 +74,7 @@ const FIRST = 5
 
 // Another account is in use: what was read, and any open check, is the old one's.
 // A removal on its way, or how it ended, is read first.
-export default function Changes() {
+export default function Changes({ who = '' }) {
   const [account, setAccount] = useState(0)
   useEffect(() => {
     const fresh = () => setAccount((n) => n + 1)
@@ -88,7 +88,7 @@ export default function Changes() {
 function History() {
   const yesterday = useHashParams().day === 'yesterday'
   const advanced = useView() === 'advanced'
-  const [find, setFind] = useState('')
+  const [find, setFind] = useState(who)
   // Bloxsmith's own record, on this computer, for yesterday's jobs.
   const runs = useApi(yesterday ? '/api/desk/runs' : null)
   const [since] = useState(() => sinceIso(Date.now()))
@@ -130,7 +130,7 @@ function History() {
 
   return (
     <div className="w-full px-6 py-5 flex flex-col gap-4">
-      <PageTitle end={<>{!yesterday && <FindChange value={find} onChange={setFind} />}<NewMenu /></>}>Automation</PageTitle>
+      <PageTitle end={<>{!yesterday && <FindChange value={find} onChange={setFind} />}<NewMenu /></>}>History</PageTitle>
       <div className="chg-line-top">
         <DaySwitch yesterday={yesterday} />
         {!yesterday && <>
