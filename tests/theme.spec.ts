@@ -1,4 +1,4 @@
-import { test, expect, openSettings } from './fixtures';
+import { test, expect, openPartsMenu, openSettings } from './fixtures';
 import { installBaselineWorld } from './page-fixtures';
 
 // Every /api/ response is faked from tests/page-fixtures.ts.
@@ -60,7 +60,7 @@ test('Parts and settings offers Light, Dark and Auto, and remembers the pick', a
   await page.goto('/');
   const html = page.locator('html');
   const pick = async (name: string) => {
-    if (!await page.getByRole('dialog', { name: 'Parts and settings' }).isVisible()) await page.getByRole('button', { name: 'Parts and settings' }).click();
+    if (!await page.getByRole('dialog', { name: 'Parts and settings' }).isVisible()) await openPartsMenu(page);
     await page.getByRole('radio', { name, exact: true }).click();
     await expect(page.getByRole('radio', { name, exact: true })).toHaveAttribute('aria-checked', 'true');
     return page.evaluate(() => localStorage.getItem('theme'));
@@ -77,6 +77,10 @@ test('Parts and settings offers Light, Dark and Auto, and remembers the pick', a
 });
 
 test('charts recolor under light theme', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('overview.Charts', 'open');
+    localStorage.setItem('overview.Details', 'open');
+  });
   // The columns on Overview: each theme paints its own colour, from the theme.
   const fill = async (theme: string) => {
     await page.evaluate((t) => localStorage.setItem('theme', t), theme);

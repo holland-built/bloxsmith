@@ -24,6 +24,10 @@ import { openPanelMenu } from './layout-helpers';
 // case is the resize test in tests/layout-drag.spec.ts, where a panel dragged
 // to four tracks must still be four after a reload.
 test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('overview.Charts', 'open');
+    localStorage.setItem('overview.Details', 'open');
+  });
   await installBaselineWorld(page);
 });
 

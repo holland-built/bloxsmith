@@ -6,7 +6,11 @@ import { installBaselineWorld } from './page-fixtures';
 // The keyboard, colour and reading audit of 2026-11-23. Every /api/ response is
 // faked, so nothing here reaches a tenant.
 
-async function open(page: Page, hash: string, ready = 'main h1') {
+async function open(page: Page, hash: string, ready = 'h1') {
+  await page.addInitScript(() => {
+    localStorage.setItem('overview.Charts', 'open');
+    localStorage.setItem('overview.Details', 'open');
+  });
   await installBaselineWorld(page);
   await page.goto(`/#${hash}`);
   await expect(page.locator(ready).first()).toBeVisible({ timeout: 20_000 });
