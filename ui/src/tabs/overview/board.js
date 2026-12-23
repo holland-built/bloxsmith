@@ -176,7 +176,7 @@ export function boardFrom({ data, sec, inc, health, sitelists, dns, dnsHealth, e
     { id: 'inventory', title: 'Inventory', feed: data, bad: slices.length === 3, stale: older, older,
       without: 'Hosts, networks and leases cannot be checked. Bloxsmith tries again every 30 seconds.',
       partial: slices.length > 0 && slices, kept: data.data ? `${n0(hosts.length)} ${noun(hosts.length, 'host')} and ${n0(subnets.length)} ${noun(subnets.length, 'network')}` : '' },
-    { id: 'security', title: 'Security', feed: sec, bad: !secOk, reason: sec.data?.availability === 'error' ? sec.data.reason : '', stale: security.stale, partial: secOk && events.complete === false,
+    { id: 'security', title: 'Security', feed: sec, bad: !secOk, reason: sec.data?.availability === 'error' ? sec.data.reason : '', stale: security.stale, partial: secOk && (events.complete === false || events.truncated === true) && ['events outside the sample'],
       without: 'Security events are not checked.' },
     { id: 'health', title: 'Service health', feed: health, bad: badHealth, reason: badHealth ? health.data?.[0]?.reason : '',
       without: 'Whether the DNS, DHCP and Security services are running is not known.', kept: svcRows.map((s) => `${s.name} ${s.statusLabel || s.status || 'unknown'}`).join(', ') },
