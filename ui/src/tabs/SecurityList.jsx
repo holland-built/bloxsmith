@@ -9,7 +9,7 @@ import { ReadOnlyNote } from '../components/kit.jsx'
 import { useChartTheme } from '../components/ui.jsx'
 import { useReadOnly } from '../lib/writeTarget.js'
 import { isWebsite, siteOf, useBlock } from '../lib/websiteBlock.js'
-import { eventRows, nameGroups, nothingLine, riskRank, seriousLeftOut, summaryLine } from '../lib/securityEvents.js'
+import { eventRows, leadOf, nameGroups, nothingLine, riskRank, seriousLeftOut, summaryLine } from '../lib/securityEvents.js'
 import { countedOf, sampleScopeNote, shownNote } from '../lib/sampleCount.js'
 import { setHashParams } from '../lib/hash.js'
 import './Security.css'
@@ -32,7 +32,8 @@ const isBlockedAction = (v) => String(v ?? '').toLowerCase() === 'block'
 export default function SecurityList({ hub, events, ids, landing, acks, setAcks, checked, links, covered }) {
   const ro = useReadOnly()
   const [filter, setFilter] = useState('')
-  const [open, setOpen] = useState(null)
+  const [open, setOpen] = useState(null) // the name whose details are open
+  const [picked, setPicked] = useState(null) // the request in it somebody chose
   const [all, setAll] = useState(false)
   const [review, setReview] = useState(null) // { site, action }: the block check
   const dead = hub.dead
@@ -42,14 +43,16 @@ export default function SecurityList({ hub, events, ids, landing, acks, setAcks,
     return nameGroups(eventRows(events, { ids, keep, seen: acks }))
   }, [events, ids, landing, acks])
   const q = filter.trim().toLowerCase()
-  const rows = q ? groups.filter((g) => g.rows.some((r) => [r.title, ...r.find].some((s) => String(s || '').toLowerCase().includes(q)))) : groups
+  const hit = (r) => [r.title, ...r.find].some((s) => String(s || '').toLowerCase().includes(q))
+  const rows = q ? groups.filter((g) => g.rows.some(hit)) : groups
   const visible = all ? rows : rows.slice(0, FIRST)
+  // The request the details describe: the one picked, else the most serious
+  // newest one the search matched (a device search opens that device's).
+  const shownOf = (g) => g.rows.find((r) => r.id === picked) ?? (q ? leadOf(g.rows.filter(hit)) : g.lead)
+  const toggle = (id) => { setOpen(open === id ? null : id); setPicked(null) }
 
-  const toggleSeen = (g) => setAcks((prev) => {
-    const next = { ...prev }
-    for (const r of g.rows) next[r.id] = !g.seen
-    return next
-  })
+  // Seen marks the one request on screen, not every request for the name.
+  const toggleSeen = (row) => setAcks((prev) => ({ ...prev, [row.id]: !row.seen }))
   const boxRef = useRef(null)
   // Another button may be there by the time the check closes: Block becomes
   // Unblock. The focus then goes to it, unless it went somewhere else.
@@ -75,7 +78,7 @@ export default function SecurityList({ hub, events, ids, landing, acks, setAcks,
     : hub.loading && !d ? 'Checking security events…'
     : dead ? 'Security events could not be read'
     : summaryLine(d)
-  const leftOut = !landing && !dead && seriousLeftOut(d)
+  const leftOut = !landing && !dead && seriousLeftOut(d, visible.flatMap((g) => g.rows))
   const shown = !dead && shownNote(d, 'events', covered)
   const scope = !dead && sampleScopeNote(d, 'events')
   // On a landing the line on top already says why there are none.
@@ -114,19 +117,19 @@ export default function SecurityList({ hub, events, ids, landing, acks, setAcks,
             {visible.map((g) => (
               <Fragment key={g.id}>
                 <tr className={open === g.id ? 'selected' : undefined} data-sec-row={g.title}
-                  onClick={(e) => { if (!e.target.closest('a,button')) setOpen(open === g.id ? null : g.id) }}>
+                  onClick={(e) => { if (!e.target.closest('a,button')) toggle(g.id) }}>
                   <td><ItemLink kind="address" value={g.lead.event.qname || null}>{g.title}</ItemLink></td>
                   <td className={`sec-risk-${tone(g.rank)}`}>{g.risk}</td>
                   <td>{g.response}{g.seen ? <span className="sec-seen"> · Seen</span> : null}</td>
                   <td>{g.count}</td>
                   <td>{g.device}</td>
                   <td>{g.last}</td>
-                  <td><button type="button" data-sec-details={g.id} aria-expanded={open === g.id} aria-label={`Details for ${g.title}`} onClick={() => setOpen(open === g.id ? null : g.id)}>{open === g.id ? 'Close' : 'Details'}</button></td>
+                  <td><button type="button" data-sec-details={g.id} aria-expanded={open === g.id} aria-label={`Details for ${g.title}`} onClick={() => toggle(g.id)}>{open === g.id ? 'Close' : 'Details'}</button></td>
                 </tr>
                 {open === g.id && (
                   // Escape closes it and gives the focus back to its row's button.
                   <tr className="sec-panel" onKeyDown={(e) => { if (e.key !== 'Escape' || review) return; setOpen(null); document.querySelector(`[data-sec-details="${CSS.escape(g.id)}"]`)?.focus() }}><td colSpan={HEADS.length}>
-                    <EventDetail group={g} checked={checked} ro={ro} onSeen={() => toggleSeen(g)} onOpen={(site, action) => setReview({ site, action })} />
+                    <EventDetail group={g} row={shownOf(g)} onPick={setPicked} checked={checked} ro={ro} onSeen={toggleSeen} onOpen={(site, action) => setReview({ site, action })} />
                   </td></tr>
                 )}
               </Fragment>
@@ -142,7 +145,7 @@ export default function SecurityList({ hub, events, ids, landing, acks, setAcks,
             {leftOut && (
               <span data-sec-left-out="">
                 {leftOut.here.toLocaleString()} of the {leftOut.all.toLocaleString()} critical or high events {leftOut.here === 1 ? 'is' : 'are'} in this list.{' '}
-                <button type="button" onClick={() => setHashParams('security', { severity: 'high' })}>Show all {leftOut.all.toLocaleString()}</button>{' '}
+                <button type="button" onClick={() => { setFilter(''); setAll(true); setHashParams('security', { severity: 'high' }) }}>Show all {leftOut.all.toLocaleString()}</button>{' '}
               </span>
             )}
             {scope && <span>{scope}</span>}
@@ -182,10 +185,10 @@ function BlockCell({ domain, policyBlocked, account, onOpen }) {
   return policyBlocked ? null : open('Block', 'block')
 }
 
-// The most serious, newest request for one name. Everything here came with the
-// event itself: the device is the one Infoblox named at that time.
-function EventDetail({ group, checked, ro, onSeen, onOpen }) {
-  const row = group.lead
+// One request for a name: at first the most serious, newest one; each other
+// request opens here in its place. Everything here came with the event itself:
+// the device is the one Infoblox named at that time.
+function EventDetail({ group, row, onPick, checked, ro, onSeen, onOpen }) {
   const name = row.event.qname
   const website = isWebsite(name)
   const stopped = isBlockedAction(row.event.policy_action)
@@ -201,11 +204,13 @@ function EventDetail({ group, checked, ro, onSeen, onOpen }) {
         ['Network', row.network ?? 'Not reported'],
         ['Threat list', row.feed ?? 'Not reported'],
         ['Matched on', row.indicator ?? 'Not reported'],
-        ...(others.length ? [['Other requests for this name', others.map((r) => `${r.time} (${r.response.word.toLowerCase()})`).join(', ')]] : []),
+        ...(others.length ? [['Other requests for this name', <span key="others" className="sec-others">{others.map((r) => (
+          <button type="button" key={r.id} onClick={() => onPick(r.id)}>{r.time} ({r.response.word.toLowerCase()}{r.device && r.device !== row.device ? `, ${r.device}` : ''})</button>
+        ))}</span>]] : []),
         ...(checked ? [['Last checked', checked]] : []),
       ]} />
       <div className="sec-actions">
-        <Button onClick={onSeen} aria-pressed={group.seen} label={group.seen ? 'Mark as not seen' : 'Mark as seen'} />
+        <Button onClick={() => onSeen(row)} aria-pressed={row.seen} label={row.seen ? 'Mark as not seen' : 'Mark as seen'} />
         <BlockCell domain={name} policyBlocked={stopped} account={ro} onOpen={onOpen} />
         {name && <ItemLink kind="address" value={name}>Look up {website ? 'this website' : 'this address'}</ItemLink>}
         {row.device && <ItemLink kind="address" value={row.device}>Look up the device now</ItemLink>}

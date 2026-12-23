@@ -1,8 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import * as events from './securityEvents.js'
-import { matchingRows } from './evidenceRows.js'
-import { eventRows, MOST_SERIOUS, nameGroups, NEWEST, nothingLine, responseOf, riskRank, sayList, seriousLeftOut, summaryLine } from './securityEvents.js'
+import { eventRows, nameGroups, nothingLine, responseOf, riskRank, sayList, seriousLeftOut, summaryLine } from './securityEvents.js'
 
 const ev = (qname, more = {}) => ({ qname, event_time: '2026-01-01T10:00:00Z', severity: 'high', policy_action: 'log', ...more })
 const NOW = new Date('2026-01-01T12:00:00Z')
@@ -34,16 +33,15 @@ test('"no events" is said only of a whole hour that held none', () => {
 
 test('the critical or high events the list leaves out are counted', () => {
   const d = { events: [ev('a'), ev('b', { severity: 'low' })], counts: { critical: 1, high: 2 } }
-  assert.deepEqual(seriousLeftOut(d), { all: 3, here: 1 })
-  assert.equal(seriousLeftOut({ ...d, counts: { critical: 0, high: 1 } }), null)
-  assert.equal(seriousLeftOut({ events: [] }), null)
+  const rows = eventRows(d.events, { now: NOW })
+  assert.deepEqual(seriousLeftOut(d, rows), { all: 3, here: 1 })
+  // Only what the table shows counts: a search that hides the high one leaves none here.
+  assert.deepEqual(seriousLeftOut(d, rows.slice(1)), { all: 3, here: 0 })
+  assert.equal(seriousLeftOut({ ...d, counts: { critical: 0, high: 1 } }, rows), null)
+  assert.equal(seriousLeftOut({ events: [] }, []), null)
 })
 
-test('newest first, then by risk with an unknown one before info, and a missing time last', () => {
-  const rows = eventRows([ev('info', { severity: 'INFO', event_time: '2026-01-01T11:00:00Z' }), ev('odd', { severity: '', event_time: '' }),
-    ev('crit', { severity: 'CRITICAL', event_time: '2026-01-01T09:00:00Z' }), ev('low', { severity: 'low' })], { now: NOW })
-  assert.deepEqual(matchingRows(rows, { sort: NEWEST }).map((r) => r.title), ['info', 'low', 'crit', 'odd'])
-  assert.deepEqual(matchingRows(rows, { sort: MOST_SERIOUS }).map((r) => r.title), ['crit', 'low', 'odd', 'info'])
+test('an unknown risk sorts between low and info', () => {
   assert.ok(riskRank('Sev-9') > riskRank('low') && riskRank('Sev-9') < riskRank('info'))
 })
 

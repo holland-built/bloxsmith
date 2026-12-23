@@ -6,7 +6,6 @@ import { formatTime, formatWhen } from './dates.js'
 
 const n = (v) => v.toLocaleString()
 const text = (v) => (typeof v === 'string' || typeof v === 'number' ? String(v).trim() : '')
-const list = (d) => (Array.isArray(d?.events) ? d.events : [])
 
 // What the policy did, in the words every place on the page uses. Only "block"
 // stopped the request; a logged one went through. A redirect is in the server's
@@ -122,15 +121,6 @@ export function eventRows(events, { ids = [], keep = () => true, seen = {}, now 
 }
 const look = (r) => JSON.stringify([r.title, r.time, r.risk, r.response.word])
 
-export const NEWEST = { key: 'time', dir: 'desc' }
-export const MOST_SERIOUS = { key: 'risk', dir: 'asc' }
-export const EVENT_SORTS = [
-  { key: 'time', label: 'Time', first: 'desc', asc: 'oldest first', desc: 'newest first' },
-  { key: 'risk', label: 'Risk', asc: 'most serious first', desc: 'least serious first' },
-  { key: 'name', label: 'Name', asc: 'A to Z', desc: 'Z to A' },
-  { key: 'response', label: 'Response', asc: 'A to Z', desc: 'Z to A' },
-]
-
 const serious = (d) => (Number.isFinite(d?.counts?.critical) && Number.isFinite(d?.counts?.high) ? d.counts.critical + d.counts.high : null)
 
 /** "Last hour: 12 blocked · 3 critical or high". A count that was not sent is "not known", never 0. */
@@ -152,10 +142,9 @@ export function nameGroups(rows) {
     if (!by.has(key)) by.set(key, [])
     by.get(key).push(r)
   }
-  const at = (r) => r.sort.time ?? -Infinity
   const groups = [...by].map(([id, all]) => {
-    const rank = Math.min(...all.map((r) => r.sort.risk))
-    const lead = all.filter((r) => r.sort.risk === rank).reduce((a, b) => (at(b) > at(a) ? b : a))
+    const lead = leadOf(all)
+    const rank = lead.sort.risk
     const newest = all.reduce((a, b) => (at(b) > at(a) ? b : a))
     const words = new Map()
     for (const r of all) words.set(r.response.word, (words.get(r.response.word) ?? 0) + 1)
@@ -171,10 +160,20 @@ export function nameGroups(rows) {
   return groups.sort((a, b) => Math.min(a.rank, 2) - Math.min(b.rank, 2) || b.time - a.time)
 }
 
-/** How many counted critical or high events the plain list leaves out, or null. */
-export function seriousLeftOut(d) {
+const at = (r) => r.sort.time ?? -Infinity
+/** The newest of the most serious requests in `rows`. */
+export function leadOf(rows) {
+  const rank = Math.min(...rows.map((r) => r.sort.risk))
+  return rows.filter((r) => r.sort.risk === rank).reduce((a, b) => (at(b) > at(a) ? b : a))
+}
+
+/**
+ * How many counted critical or high events the table leaves out, or null.
+ * `shown` is the eventRows rows the table shows, after any search and limit.
+ */
+export function seriousLeftOut(d, shown) {
   const all = serious(d)
-  const here = list(d).filter((e) => riskRank(e.severity) <= 1).length
+  const here = shown.filter((r) => r.sort.risk <= 1).length
   return all !== null && all > here ? { all, here } : null
 }
 

@@ -230,7 +230,7 @@ test('4: Mark as seen is for this visit, counts down the summary, and sends noth
   await expect(row(page, 'store.baseline.example')).not.toContainText('Seen');
 });
 
-test('review 1: alike events are one row that counts them, and Seen covers the row, also in the critical or high list', async ({ page }) => {
+test('review 1: alike events are one row that counts them, and Seen marks the request shown, also in the critical or high list', async ({ page }) => {
   const twin = ev('twin.example', 5, 'CRITICAL', 'LOG', { device: 'laptop-a' });
   const other = ev('twin.example', 5, 'CRITICAL', 'LOG', { device: 'laptop-b' });
   await world(page, hub([twin, twin, other]));
@@ -241,6 +241,14 @@ test('review 1: alike events are one row that counts them, and Seen covers the r
   const unreviewed = panel(page, 'security-response-summary').getByText('Critical, not yet reviewed').locator('xpath=following-sibling::div[1]');
   await expect(unreviewed).toHaveText('3');
   await openEvent(page, 'twin.example');
+  await detail(page).getByRole('button', { name: 'Mark as seen' }).click();
+  // Only the request on screen: the row is Seen once every request in it is.
+  await expect(unreviewed).toHaveText('2');
+  await expect(row(page, 'twin.example')).not.toContainText('Seen');
+  await detail(page).locator('.sec-others button').first().click();
+  await detail(page).getByRole('button', { name: 'Mark as seen' }).click();
+  await detail(page).locator('.sec-others button', { hasText: 'laptop-b' }).click();
+  await expect(fact(page, 'Device at that time')).toHaveText('laptop-b');
   await detail(page).getByRole('button', { name: 'Mark as seen' }).click();
   await expect(unreviewed).toHaveText('0');
   await expect(row(page, 'twin.example')).toContainText('Seen');
@@ -259,6 +267,39 @@ test('review 1: alike events are one row that counts them, and Seen covers the r
   // Another account starts with nothing marked.
   await page.evaluate(() => window.dispatchEvent(new Event('bx:tenant-changed')));
   await expect(unreviewed).toHaveText('2');
+});
+
+test('review 4: a device search opens that device\'s request, and each other request opens in its place', async ({ page }) => {
+  const laptop = ev('shared.example', 5, 'HIGH', 'BLOCK', { device: 'laptop-a', policy_name: 'All offices' });
+  const printer = ev('shared.example', 30, 'LOW', 'LOG', { device: 'printer-b', network: 'Lab network', policy_name: 'Lab' });
+  await world(page, hub([laptop, printer]));
+  await open(page);
+  await panel(page).getByLabel('Filter names or devices').fill('printer-b');
+  await openEvent(page, 'shared.example');
+  await expect(fact(page, 'Device at that time')).toHaveText('printer-b');
+  await expect(fact(page, 'Policy')).toHaveText('Lab');
+  await expect(fact(page, 'Network')).toHaveText('Lab network');
+  await detail(page).locator('.sec-others button', { hasText: 'laptop-a' }).click();
+  await expect(fact(page, 'Device at that time')).toHaveText('laptop-a');
+  await expect(fact(page, 'Policy')).toHaveText('All offices');
+  await expect(fact(page, 'Matched on')).toHaveText('seen-5');
+});
+
+test('review 7: the critical or high count under the table counts what the table shows', async ({ page }) => {
+  await world(page, hub(TWENTY, { counts: { critical: 1, high: 9, medium: 3, low: 4 } }));
+  await open(page);
+  const leftOut = panel(page).locator('[data-sec-left-out]');
+  await expect(leftOut).toContainText('3 of the 10 critical or high events are in this list.');
+  await panel(page).getByLabel('Filter names or devices').fill('store');
+  await expect(rows(page)).toHaveCount(1);
+  await expect(leftOut).toContainText('1 of the 10 critical or high events is in this list.');
+  await panel(page).getByLabel('Filter names or devices').fill('nothing-matches-this');
+  await expect(leftOut).toContainText('0 of the 10 critical or high events are in this list.');
+  // Show all clears the search, so the list it opens is not empty.
+  await panel(page).getByRole('button', { name: 'Show all 10', exact: true }).click();
+  await expect(page).toHaveURL(/#security\?severity=high$/);
+  await expect(panel(page).getByLabel('Filter names or devices')).toHaveValue('');
+  await expect(rows(page).first()).toBeVisible();
 });
 
 test('review 2: a read that never worked and an older one are each said, with one Try again', async ({ page }) => {
