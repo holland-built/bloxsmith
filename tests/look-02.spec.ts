@@ -94,7 +94,7 @@ test('other address fields survive, and Back, Forward and reload show the right 
   await find(page);
   await row(page, PRINTER.id).getByRole('button', { name: /^Delete/ }).click();
   await expect(row(page, PRINTER.id)).toContainText('Not made by Bloxsmith. Are you sure?');
-  await page.locator('.frame-sub').getByRole('link', { name: 'Made in Bloxsmith' }).click();
+  await page.locator('.calm-more').getByRole('link', { name: 'Made in Bloxsmith' }).click();
   await expect(page).toHaveURL(/#made$/);
   await expect(history(page)).toBeVisible();
   await expect(finder(page)).toHaveCount(0);

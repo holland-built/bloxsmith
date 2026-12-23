@@ -82,7 +82,7 @@ test('a job opens and closes to show its items', async ({ page }) => {
 test('nothing is hidden: Deleted shows every deleted thing', async ({ page }) => {
   await stub(page);
   await page.goto('/#made');
-  await page.locator('.frame-sub').getByRole('link', { name: 'Deleted', exact: true }).click();
+  await page.locator('.calm-more').getByRole('link', { name: 'Deleted', exact: true }).click();
   await expect(rows(page)).toHaveCount(4);
   await expect(rows(page, 'gone')).toHaveCount(4);
   for (const name of ['10.250.0.1', 'lab.example.test.', 'custom-list', 'printer.example.com']) {
@@ -196,7 +196,7 @@ test('the kind filter lists only kinds in the data, and the search matches names
   await expect(find).toHaveValue('');
   await openAll(page);
   await expect(rows(page)).toHaveCount(4);
-  await page.locator('.frame-sub').getByRole('link', { name: 'Deleted', exact: true }).click();
+  await page.locator('.calm-more').getByRole('link', { name: 'Deleted', exact: true }).click();
   await expect(rows(page)).toHaveCount(4);
   await expect(kind.locator('option')).toHaveText(['Kind', 'Custom list', 'DNS name', 'DNS zone', 'IP address']);
 });
@@ -257,7 +257,7 @@ test('every old control is still reachable: item Undo, whole-job Undo, demo serv
   expect(removes.at(-1)).toEqual({ demo_change: 'c-older', dry: true });
   // And the finder, in the New menu.
   await page.getByRole('button', { name: 'New', exact: true }).click();
-  await page.getByText('Delete any item', { exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Delete any item', exact: true }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Delete any item' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Find item' })).toBeVisible();
 });

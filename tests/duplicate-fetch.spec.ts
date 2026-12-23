@@ -52,9 +52,8 @@ test('one page load makes one /api/data request, not two', async ({ page }) => {
   // in the header and mounts with the shell; Overview mounts with the tab, and
   // it is the later of the two, so waiting for a panel that depends on the
   // payload waits for both.
-  // The Hosts cell shows its count and total only once /api/data has
-  // answered (it says "Loading…" before and "Not checked" on failure).
-  await expect(page.getByRole('region', { name: 'Key numbers' }).locator('[data-key="hosts"]')).toContainText(/\d+\s*of \d+/, { timeout: 20_000 });
+  // The heading gives the server count only after inventory arrives.
+  await expect(page.locator('[data-verdict]')).toContainText(/Checked .*3 servers/, { timeout: 20_000 });
   // A moment past the render, so a second request issued just after the first
   // one resolved is still caught rather than missed by measuring too early.
   await page.waitForTimeout(1000);
@@ -68,6 +67,7 @@ test('one page load makes one /api/data request, not two', async ({ page }) => {
   //
   // The Overview side: a panel that can only render from the payload.
   // What was read is said in words under "Also today".
+  await page.locator('.ov-fold summary').last().click();
   await expect(page.locator('[data-coverage]')).toContainText(/hosts: \d+ of \d+ loaded/);
 
   // The ConnStatus side, read off the one thing on it that is data-dependent.
@@ -100,6 +100,7 @@ test('a feed that nothing shares still fetches exactly once', async ({ page }) =
   });
 
   await page.goto('/#overview');
+  await page.locator('.ov-fold summary').first().click();
   await expect(page.locator('[data-panel-id="dns-hero"]')).toBeVisible({ timeout: 20_000 });
   await page.waitForTimeout(500);
 

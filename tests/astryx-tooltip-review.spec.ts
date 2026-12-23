@@ -184,13 +184,12 @@ for (const theme of ['light', 'dark']) {
       expect(actual.actual).toEqual(actual.expected);
     });
 
-    for (const place of ['audit', 'numbers', 'daily']) {
+    for (const place of ['audit', 'daily']) {
       test(`placement picture ${place} ${theme} ${width}`, async ({ page }) => {
         await page.setViewportSize({ width, height: 1000 });
         await page.addInitScript(t => localStorage.setItem('theme', t), theme);
-        await page.goto(`/#${place === 'audit' ? 'audit' : place === 'daily' ? 'daily' : 'overview'}`);
+        await page.goto(`/#${place === 'audit' ? 'audit' : 'daily'}`);
         const trigger = place === 'audit' ? page.locator('.au-cmd .ov-tipwrap')
-          : place === 'numbers' ? page.locator('.ov-key').nth(1)
           : page.locator('.dy-tipwrap').filter({ hasText: 'top 10' });
         await trigger.waitFor();
         await page.evaluate(() => document.fonts.ready);
@@ -211,7 +210,6 @@ for (const theme of ['light', 'dark']) {
         await page.screenshot({ path: `${directory}/${process.env.TIP_SHOTS_PHASE || 'fixed'}-${place}-${theme}-${width}.png`, animations: 'disabled' });
         expect(t.x).toBeCloseTo(expectedLeft, 0);
         if (place === 'audit') expect(t.y).toBeCloseTo(a.y + a.height + 8, 0);
-        if (place === 'numbers') expect(t.width).toBeLessThanOrEqual(Math.min(280, width - 64));
       });
     }
   }

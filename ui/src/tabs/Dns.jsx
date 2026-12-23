@@ -1,3 +1,4 @@
+import { useTick } from './overview/useTick.js'
 import { dnsQueryRows, dnsVolumeRows } from '../lib/trafficCharts.js'
 import { parseHour } from '../lib/dates.js'
 import Button from '../components/ax/Button.jsx'
@@ -34,9 +35,9 @@ import Tip from '../components/Tip.jsx'
 import { jumpToPanel } from '../lib/jumpToPanel.js'
 import './Overview.css'
 import './Dns.css'
-import { formatTime, formatWhen } from '../lib/dates.js'
-import { HeadlineStrip, PageTitle } from '../components/kit.jsx'
-import UpdatedPill from './UpdatedPill.jsx'
+import { formatTime, formatWhen, updatedWords } from '../lib/dates.js'
+import { HeadlineStrip } from '../components/kit.jsx'
+import ZoneList from './ZoneList.jsx'
 import Select from '../components/ax/Select.jsx'
 
 // THE DNS PAGE IN THE OVERVIEW'S LOOK (2026-11-10).
@@ -334,8 +335,9 @@ export default function Dns() {
 
   return (
     <KeepPlace when={advanced} find={lookedAt} again={lookedAtAgain}>
-    <div className="w-full px-6 py-5 ov-look dns-page" onClickCapture={onClickCapture}>
-      <PageTitle className="mb-4" end={<UpdatedPill api={data} />}>DNS</PageTitle>
+    <div className="w-full px-8 pt-7 pb-10 ov-look dns-page" onClickCapture={onClickCapture}>
+      <ZoneTime at={held.at} failed={zonesFailed} />
+      <ZoneList zones={held.value?.zones ?? zones} loading={data.loading} failed={zonesFailed} cut={zonesCut} />
       {advanced && <HeadlineStrip label="Headline numbers" items={stripItems(numbers)} />}
       {/* One grid in both views, so the list is the same list after a switch.
           Every direct child of a grid with a layoutKey carries its own panelId:
@@ -558,10 +560,21 @@ const MOST_FAILED = { key: 'count', dir: 'desc' }
 const NO_SORTS = []
 
 function FailedLookups({ panelId, advanced }) {
+  const { failed } = useHashParams()
   const [win, setWin] = useState(readWindow)
   // Totals over hours or days, so once a minute is plenty.
   const feed = useAccountFeed(useApi(failuresUrl(win), { poll: 60000 }))
   const now = failuresView(feed, win)
+  // The zone list now comes first. A failed-lookups link should still land
+  // on the affected names, without pulling the reader back on later polls.
+  const jumped = useRef(false)
+  useEffect(() => {
+    if (failed !== '1') { jumped.current = false; return }
+    if (!jumped.current && now.state !== 'loading') {
+      jumped.current = true
+      jumpToPanel(panelId)
+    }
+  }, [failed, now.state, panelId])
   const whole = isWhole(now)
   // A refresh that fails, in whole or in part, leaves the last whole reading of
   // this same period on screen.
@@ -1160,4 +1173,13 @@ function DtcLbdnPanel({ panelId, dtcLbdn }) {
       )}
     </Card>
   )
+}
+
+function ZoneTime({ at, failed }) {
+  useTick()
+  const header = document.getElementById('calm-time')
+  const text = failed
+    ? (at ? "Couldn't refresh · " + updatedWords(at) : 'Information is unavailable')
+    : at && updatedWords(at)
+  return header && text ? createPortal(<span data-updated="">{text}</span>, header) : null
 }

@@ -105,3 +105,13 @@
   .wizard-primary, .wizard-back { min-height:44px; }
   .wizard a { display:inline-flex; align-items:center; min-height:44px; }
 }
+
+/* A 1024px desktop still fits the IP and branch steps alongside the form after the
+   side menu takes its share. Keep the question and action buttons aligned. */
+@container (min-width: 760px) and (max-width: 839px) {
+  :is([data-automate-job="ip"], [data-automate-job="branch"]) .wizard-split { display:grid; grid-template-columns:200px minmax(0,1fr); }
+  :is([data-automate-job="ip"], [data-automate-job="branch"]) .wizard-side { padding:0; border-right:1px solid var(--color-card-border); }
+  :is([data-automate-job="ip"], [data-automate-job="branch"]) .wizard-bar { display:block; }
+  :is([data-automate-job="ip"], [data-automate-job="branch"]) .wizard-bar button { flex-direction:row; justify-content:flex-start; min-height:54px; text-align:left; gap:10px; font-size:var(--text-copy); }
+  :is([data-automate-job="ip"], [data-automate-job="branch"]) .wizard-main { --wizard-tall:clamp(340px, 100dvh - var(--header-height, var(--frame-top)) - 260px, 740px); }
+}

@@ -1,3 +1,4 @@
+import HistoryItem from '../components/HistoryItem.jsx'
 // What happened yesterday, on All changes (Changes.jsx), and the choice of day.
 import { useRef, useState } from 'react'
 import { NO_PERMISSION, SLOW_COLD_TIMEOUT_MS, useApi } from '../lib/api.js'
@@ -13,7 +14,7 @@ const LINK = 'text-link underline underline-offset-2'
 const cap = (s) => s[0].toUpperCase() + s.slice(1)
 
 export function DaySwitch({ yesterday }) {
-  const pick = (day) => { if ((day === 'yesterday') !== yesterday) setHashParams('changes', { day }) }
+  const pick = (day) => { if ((day === 'yesterday') !== yesterday) setHashParams('history', { day }) }
   return (
     <div className="hist-days" role="group" aria-label="Which changes">
       <button type="button" aria-pressed={!yesterday} onClick={() => pick('')}>Last 24 hours</button>
@@ -27,7 +28,7 @@ export function DaySwitch({ yesterday }) {
 const Fact = ({ name, children }) => <div><dt>{name}</dt><dd>{children}</dd></div>
 const exact = (t) => new Date(t).toLocaleString(undefined, { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit', second: '2-digit', timeZoneName: 'short' })
 
-function detail(r) {
+function detail(r, pick) {
   if (r.source === 'bloxsmith') {
     const items = r.run.objects ?? []
     return (
@@ -40,7 +41,7 @@ function detail(r) {
           {items.length > 5 && <Fact name="More items">{items.length - 5} more</Fact>}
         </dl>
         {(r.run.error || r.run.note) && <p className="ev-note">{r.run.error || r.run.note}</p>}
-        <p className="ev-note">This record does not name the person. <a className={LINK} href="#audit">Activity</a> lists who used Bloxsmith at that time.</p>
+        <p className="ev-note">This record does not name the person. <a className={LINK} href="#audit">History</a> lists who used Bloxsmith at that time.</p>
         <p className="item-actions"><a className={LINK} href="#made">Open Made in Bloxsmith</a></p>
       </>
     )
@@ -48,14 +49,14 @@ function detail(r) {
   return (
     <>
       <dl className="item-facts">
-        <Fact name="Changed by">{r.who}</Fact>
+        <Fact name="Changed by">{r.row.user ? <button className={LINK} onClick={() => pick(r.row.user)}>{r.who}</button> : r.who}</Fact>
         <Fact name="Kind of account">{cap(r.kind)}</Fact>
         <Fact name="Time">{exact(r.t)}</Fact>
-        <Fact name="Kind of item">{resourceWord(r.row.resource) || 'Not recorded'}</Fact>
+        <Fact name="Kind of item">{resourceWord(r.row.resource) || 'Not recorded'}<HistoryItem row={r.row} /></Fact>
         <Fact name="Result">{['', 'Unknown'].includes(resultWord(r.row.result)) ? 'Not recorded' : resultWord(r.row.result)}</Fact>
         <Fact name="Recorded in">Infoblox Portal</Fact>
       </dl>
-      <p className="ev-note">Infoblox records the kind of item, not its name. A change made through Bloxsmith can also be listed here.</p>
+      <p className="ev-note">A change made through Bloxsmith can also be listed here.</p>
     </>
   )
 }
@@ -102,15 +103,17 @@ function Day({ range, runs, next, onNext }) {
   const again = { all: all.refetch, people: people.refetch, runs: runs.refetch }
   const hours = hoursIn(range)
   const portalGap = gaps.some((g) => g.key !== 'runs' && g.key !== 'elsewhere')
-  const rows = list?.rows ?? []
+  const [actor, setActor] = useState('')
+  const rows = (list?.rows ?? []).filter(r => !actor || r.row?.user === actor)
 
   return (
     <section data-yesterday="" aria-label="Yesterday">
+      {actor && <button className={LINK} onClick={() => setActor('')}>Showing {actor} · Show everyone</button>}
       <EvidenceList
         label="yesterday's changes" heading={dayName(range)}
         summary={list ? <>Midnight to midnight, your local time{hours === 24 ? '' : ` (the clocks changed, so this day had ${hours} hours)`}{readAt ? `. Read at ${formatTime(readAt)}` : ''}{rows.length > 0 && <><br />{countsLine(list.counts)}</>}</> : 'Midnight to midnight, your local time'}
         rows={rows} sorts={SORTS} firstSort={{ key: 'who', dir: 'desc' }} groupLabel="Everyone" findLabel="Find a person or kind of item" alwaysFind
-        renderDetail={detail} stateKey={`yesterday-${range.startMs}`} hold loading={loading}
+        renderDetail={r => detail(r, setActor)} stateKey={`yesterday-${range.startMs}`} hold loading={loading}
         stale={failedNow ? "Couldn't refresh. This is what was read before." : undefined}
         failed={rows.length === 0 ? nothing : null} onRetry={allRead === 'refused' ? undefined : () => { all.refetch(); if (wanted) people.refetch() }}
         emptyText={portalGap ? 'No change was found in the part that could be read.' : gaps.length ? 'No changes in the Infoblox Portal yesterday.' : 'No changes in the Infoblox Portal and no Bloxsmith jobs started yesterday.'}

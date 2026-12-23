@@ -24,18 +24,18 @@ test('Overview: a complete hour reads as the last hour', async ({ page }) => {
   await installBaselineWorld(page);
   await useHub(page, WHOLE_HOUR);
   await page.goto('/#overview');
-  await expect(issue(page).locator('.calm-num')).toHaveText('21', { timeout: 20_000 });
-  // Opened, the row says which hour that is.
-  await issue(page).getByRole('button').click();
-  await expect(page.locator('.ov-more')).toContainText('21 critical or high security events');
-  await expect(page.locator('.ov-more')).toContainText(/last hour/);
-  await expect(page.locator('.ov-more')).not.toContainText(/latest/);
+  await expect(issue(page)).toContainText('21 critical or high security events');
+  await expect(issue(page)).toContainText(/last hour/);
+  await expect(issue(page)).not.toContainText(/latest/);
+  await expect(issue(page).getByRole('link')).toHaveAttribute('href', '#security?severity=high');
 });
 
 test('Overview: a capped read names the number counted', async ({ page }) => {
   await installBaselineWorld(page);
-  await useHub(page, { ...CAPPED, counts: { critical: 0, high: 0, medium: 0, low: 5000 } });
+  await useHub(page, { ...CAPPED, events: events.map(e => ({ ...e, severity: 'low' })), counts: { critical: 0, high: 0, medium: 0, low: 5000 } });
   await page.goto('/#overview');
+  await page.locator('.ov-fold summary', { hasText: /^Details/ }).click();
+  await expect(page.locator('[data-failed-source="security"]')).toContainText('events outside the sample');
   await expect(row(page)).toContainText('none in the latest 5,000 events', { timeout: 20_000 });
 });
 

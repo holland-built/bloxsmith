@@ -6,7 +6,6 @@ import TextInput from './ax/TextInput.jsx'
 // tests cover them. Red means critical, amber means warning and green means
 // healthy, the same meaning the charts already use.
 import { useEffect, useId, useRef, useState } from 'react'
-import SubTabs from './SubTabs.jsx'
 import { FieldError, FIELD_CLS, FOCUS_RING } from './ui.jsx'
 import { jumpToPanel } from '../lib/jumpToPanel.js'
 import { MACHINE_TEXT } from '../lib/machineText.js'
@@ -99,7 +98,7 @@ export function HeadlineStrip({ items, label }) {
 // page's (className). The other pages of the same part are links beside it.
 // `end` goes at the right end of the line: a search box, one button, one status.
 export function PageTitle({ children, className = '', id, end }) {
-  return <div className={`page-head ${className}`}><h1 id={id} className="page-title">{children}</h1><SubTabs />{end && <div className="page-end">{end}</div>}</div>
+  return <div className={`page-head ${className}`}><h1 id={id} className="page-title">{children}</h1>{end && <div className="page-end">{end}</div>}</div>
 }
 
 /** One line saying the tenant is read-only and what still works. */

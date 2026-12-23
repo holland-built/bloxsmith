@@ -183,7 +183,7 @@ export default function Infra() {
       feed={onprem}
       count
       columns={[
-        { key: 'name', label: 'Name' },
+        { key: 'name', label: 'Name', render: itemCell('server') },
         { key: 'ophid', label: 'Host ID', mono: true, priority: 'low' },
         { key: 'app_count', label: 'Apps', mono: true },
       ]}
@@ -320,7 +320,7 @@ function Discovered({ tile, stale }) {
 // ---------- services that are down (Overview's landing) ----------
 
 const SERVICE_DOWN_COLUMNS = [
-  { key: 'host', label: 'Host', render: (v) => v || 'No host listed' },
+  { key: 'host', label: 'Host', render: (v, r) => v ? itemCell('server')(v, r) : 'No host listed' },
   { key: 'ip', label: 'IP', mono: true },
   { key: 'name', label: 'Service', grow: true },
   { key: 'state', label: 'State', badge: true, render: (v) => renderStatus(v || 'unknown') },
@@ -465,7 +465,7 @@ function HostLoad({ hostMetrics, dnsHealth }) {
   // Every host with any reading: CPU/memory hosts plus hosts that only sent DNS.
   const rows = hostLoadRows(failed ? [] : hostMetrics.data.metrics, dnsHosts(dnsHealth, perHost))
   const columns = [
-    { key: 'host_name', label: 'Host', grow: true },
+    { key: 'host_name', label: 'Host', grow: true, render: itemCell('server') },
     { key: 'cpu', label: 'CPU', mono: true, render: (v) => pct(v) ?? NOT_CHECKED_CELL },
     { key: 'memory', label: 'Memory', mono: true, render: (v) => pct(v) ?? NOT_CHECKED_CELL },
     ...DNS_HOST_METRICS.filter(([k]) => perHost.includes(k)).map(([k, label]) => ({
@@ -588,7 +588,7 @@ function ipCompare(a, b) {
 }
 
 const HOST_COLUMNS = [
-  { key: 'name', label: 'Name', sortable: true, keep: true },
+  { key: 'name', label: 'Name', sortable: true, keep: true, render: itemCell('server', (r) => ({ id: r.id?.startsWith('infra/host/') ? r.id : undefined })) },
   { key: 'ip', label: 'IP', mono: true, sortable: true, comparator: (a, b) => ipCompare(a.ip, b.ip), render: itemCell('address', undefined, { mono: true }) },
   // badge stays set so the column keeps its badge width measurement; render
   // takes precedence over it for the actual cell.

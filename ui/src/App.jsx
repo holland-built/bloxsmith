@@ -1,3 +1,5 @@
+import { createPortal } from 'react-dom'
+import CalmNav from './components/CalmNav.jsx'
 import { Component, Suspense, lazy, useEffect, useRef, useState } from 'react'
 // Every tab is fetched on demand. Before this, all 15 were static imports and
 // the app shipped as one ~903 KB file, so opening #provision — a tab with no
@@ -80,8 +82,7 @@ import { useHashParams } from './lib/hash.js'
 import { followHeader } from './lib/headerHeight.js'
 import { NavIcon } from './components/JobNav.jsx'
 import PartsMenu from './components/PartsMenu.jsx'
-import { FrameTabs } from './lib/frame.js'
-import { litPage, movedPart, pagesIn, PARTS, partOf } from './lib/parts.js'
+import { movedPart, pagesIn, PARTS, partOf } from './lib/parts.js'
 import { usePageVias } from './lib/api.js'
 import { mergeVia, viaSentence } from './lib/via.js'
 import './components/frame.css'
@@ -115,11 +116,7 @@ const TABS = [
   // ones would also break the read-then-write ordering the nav already has.
   { id: 'assets', label: PAGE_NAMES.assets, el: Assets },
   { id: 'incidents', label: PAGE_NAMES.incidents, el: Incidents },
-  { id: 'audit', label: PAGE_NAMES.audit, el: Audit },
-  // Changes reads the same CSPAudit feed Audit does, windowed to the last 24
-  // hours and grouped by what was touched — so it sits next to its source, not
-  // with the write-capable tabs whose name it shares.
-  { id: 'changes', label: PAGE_NAMES.changes, el: Changes },
+  { id: 'history', label: PAGE_NAMES.history, el: HistoryPage },
   { id: 'automate', label: PAGE_NAMES.automate, el: Automate },
   { id: 'selfservice', label: PAGE_NAMES.selfservice, el: Automate, href: '#automate?job=ip', gate: 'made' },
   { id: 'provision', label: PAGE_NAMES.provision, el: Automate, href: '#automate?job=network&more=1', gate: 'made' },
@@ -149,11 +146,23 @@ const TABS = [
 // on a hidden page; nothing iterates HIDDEN_PAGES to build a menu.
 const HIDDEN_PAGES = [{ id: 'dossier', label: 'Search result', el: DossierPage }]
 
+function HistoryPage() {
+  const { view, who } = useHashParams()
+  const audit = view === 'audit'
+  return audit ? <Audit /> : <Changes key={who} who={who} />
+}
+
+function Moved() {
+  return <p className="p-5">This page moved. <a className="text-link underline" href="#overview">Open Overview</a></p>
+}
+
 function hashTab() {
   // '#automate?job=ip' deep-links: tab id is the part before '?'
   const h = location.hash.replace('#', '').split('?')[0]
   // #home was the Inbox page (v3.108); old links and bookmarks land on Overview.
-  return PAGES.some((t) => t.id === h) ? h : 'overview'
+  if (h === 'changes' || h === 'audit') return 'history'
+  if (!h || h === 'home') return 'overview'
+  return PAGES.some((t) => t.id === h) ? h : 'moved'
 }
 
 // Demos is one page that lists every demo.
@@ -264,6 +273,7 @@ const savedDomain = () => {
 }
 
 export default function App() {
+  const [titleSlot, setTitleSlot] = useState(null)
   const [tab, setTab] = useState(hashTab)
   const params = useHashParams()
   // The header and report use the same ordered answer for this account.
@@ -369,8 +379,6 @@ export default function App() {
     return id === 'automate' ? jobOn(switches, new URLSearchParams(query).get('job')) : allowed(id)
   }
   const shownParts = PARTS.filter((p) => switches[p.id]).map((p) => ({ ...p, links: pagesIn(p, allowed) }))
-  const part = tab === 'automate' && params.job === 'demo' ? PARTS.find((p) => p.id === 'demos') : partOf(tab)
-  const frame = { part: part?.label ?? '', pages: shownParts.find((p) => p.id === part?.id)?.links ?? [], lit: litPage(tab, params) }
   const foot = useState(null)
   // With Dashboard off, a plain address opens the first part there is.
   const landing = !switches.dashboard && shownParts[0]?.links[0]?.href
@@ -378,7 +386,7 @@ export default function App() {
     if (landing && !location.hash) location.replace(landing)
   }, [landing])
   const searchable = [...(allowed('demos') ? [{ ...DEMOS_PAGE, words: '' }] : []), ...shownJobs, ...(allowed('demos') ? [PRESENT] : [])]
-  const Active = PAGES.find((t) => t.id === tab)?.el ?? Overview
+  const Active = PAGES.find((t) => t.id === tab)?.el ?? Moved
 
   // A part switched off while one of its changes is on its way, or its result is
   // on screen, keeps that page until it is done, so the outcome is never lost.
@@ -396,8 +404,13 @@ export default function App() {
 
   const mainRef = useRef(null)
   const settingsBtnRef = useRef(null)
-  const openSettings = () => setShowAccounts(true)
-  const focusSettings = () => settingsBtnRef.current?.focus({ preventScroll: true })
+  const sideSettings = useRef(null)
+  const fromSide = useRef(false)
+  const openSettings = () => {
+    fromSide.current = false
+    setShowAccounts(true)
+  }
+  const focusSettings = () => (fromSide.current || !settingsBtnRef.current?.getClientRects().length ? sideSettings : settingsBtnRef).current?.focus({ preventScroll: true })
   // A job is a destination of its own: Build a site has no menu line, but it
   // has its own title and Help.
   const activeLabel = tab === 'automate' ? jobPageTitle(params.job) : PAGES.find((t) => t.id === tab)?.label ?? ''
@@ -467,11 +480,8 @@ export default function App() {
     setShowHeaderHelp(true)
   }
 
-  const logo = (
-    <button type="button" aria-label="Edit brand" title="Edit brand" onClick={() => setShowBrand(true)} className="frame-logo">
-      <BrandLogoImg domain={brandDomain} bust={logoBust} className="h-5 w-5 rounded-mark" />
-    </button>
-  )
+  const calm = tab === 'overview' || tab === 'dns'
+  const logo = brandDomain && <BrandLogoImg domain={brandDomain} bust={logoBust} className="h-5 w-5 rounded-mark" />
 
   return (
     <VaultGate>
@@ -482,36 +492,39 @@ export default function App() {
             layout entirely — the header's sticky positioning and the flex rows
             below it see exactly the box tree they saw before. */}
         <div style={{ display: 'contents' }} inert={showAccounts || showHeaderHelp}>
-          <div className="frame-root">
+          <div className="frame-root calm-frame">
             {/* A button, not a link: the address hash is the router. */}
             <button type="button" className="frame-skip" onClick={() => mainRef.current?.focus()}>Skip to content</button>
+            <CalmNav tab={tab} params={params} parts={shownParts} allowed={allowed} logo={logo} settingsRef={sideSettings}
+              settings={() => { fromSide.current = true; setShowAccounts(true) }} brand={() => setShowBrand(true)}>
+              <ConnStatus write={write} foot={foot[0]} />
+            </CalmNav>
             <div className="frame-col">
-              <header ref={followHeader} className="frame-top">
-                <div className="frame-brand">{logo}<span>Bloxsmith</span></div>
-                <nav aria-label="Parts" className="frame-parts">
-                  {shownParts.map((p) => <a key={p.id} href={p.links[0]?.href} aria-current={p.id === part?.id ? 'page' : undefined}>{p.label}</a>)}
-                </nav>
-                <div className="frame-tools">
-                  <ConnStatus write={write} foot={foot[0]} />
-                  <UpdateButton />
-                  <button type="button" className="frame-icon" aria-label="Search" title="Search" aria-keyshortcuts="Meta+K Control+K" onClick={openSearch}><NavIcon name="search" size={18} /></button>
-                  {/* Every page's label is a "## " heading in docs/TABS.md. */}
-                  <PageHelp key={tab} anchor={activeLabel} />
-                  <PartsMenu buttonRef={settingsBtnRef} note={settingsNote} onSettings={openSettings} />
-                </div>
+              <header className="calm-top" ref={followHeader}>
+                <div ref={setTitleSlot} style={{ display: 'contents' }} />
+                <button type="button" className="search" aria-label="Search" aria-keyshortcuts="Meta+K Control+K" onClick={openSearch}><NavIcon name="search" size={16} /><span>Search names, IPs, networks, zones, servers</span><kbd>⌘K</kbd></button>
+                <span id="calm-time" className="updated" />
+                <UpdateButton />
+                <details key={tab}><summary aria-label="Help and settings">•••</summary>
+                  <div className="more-pages">
+                    <div className="frame-tools"><PageHelp anchor={activeLabel} /><PartsMenu buttonRef={settingsBtnRef} note={settingsNote} onSettings={openSettings} /></div>
+                  </div>
+                </details>
               </header>
               {/* The landing place for focus after a tab change, and the only
                   named region on the page: its name is the tab, so a screen
                   reader that lands here is told which tab it landed on. */}
-              <FrameTabs.Provider value={frame}><main ref={mainRef} tabIndex={-1} aria-label={`${activeLabel} page`} className="frame-main">
+              <main ref={mainRef} tabIndex={-1} aria-label={`${activeLabel} page`} className="frame-main">
                 <TabErrorBoundary tab={tab}>
                   <Suspense fallback={<TabLoading />}>
+                    {/* Commit the heading with its page. Keep the old heading while a lazy page loads. */}
+                    {calm && titleSlot && createPortal(<h1>{activeLabel}</h1>, titleSlot)}
                     {shown || tab === 'health-report' ? <Active page={tab} title={activeLabel} pages={shownTabs} healthReport={healthReport} onOpenSettings={section => setShowAccounts(section)} /> : (
                       <p className="p-5 text-copy text-txt" data-group-off="">This page is switched off. Turn on {offNames(partsFor(TABS.find((t) => t.id === tab)?.gate || tab))} in Parts and settings.</p>
                     )}
                   </Suspense>
                 </TabErrorBoundary>
-              </main></FrameTabs.Provider>
+              </main>
               <footer className="frame-foot">
                 <div className="frame-read"><LastRead /><RefreshControl /></div>
                 <div className="frame-foot-end"><ReadBy /><span ref={foot[1]} className="frame-may" /></div>

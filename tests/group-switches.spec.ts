@@ -1,5 +1,5 @@
 import type { Page, Route } from '@playwright/test';
-import { test, expect, openSettings } from './fixtures';
+import { test, expect, openSideMore, openPartsMenu, openSettings } from './fixtures';
 import { installBaselineWorld } from './page-fixtures';
 import { nextStep, startJob } from './wizard-helpers';
 import { pickOption } from './pick-option';
@@ -20,7 +20,12 @@ async function world(page: Page, groups: Parts) {
     return json(route, { ok: true, groups });
   });
 }
-const tabs = (page: Page) => page.getByRole('navigation', { name: 'Parts' }).getByRole('link');
+const links = {
+  dashboard: ['#overview', '#dns', '#network', '#infra', '#security', '#assets', '#ai', '#daily', '#incidents'],
+  automation: ['#history', '#history?view=audit', '#made', '#made?show=deleted', '#made?other=1', '#lists', '#automate', '#automate?job=ip', '#automate?job=dns', '#automate?job=network&more=1', '#automate?job=branch', '#automate?job=giveback', '#automate?job=records', '#automate?job=edit', '#automate?job=describe'],
+  reports: ['#best-practices', '#value', '#drift', '#visibility', '#protected-names', '#chart'],
+  demos: ['#demos', '#demo-data', '#lab', '#protected-demo', '#demo', '#automate?job=demo', 'present.html', 'present.html#readiness'],
+};
 const menu = (page: Page) => page.getByRole('dialog', { name: 'Parts and settings' });
 const tick = (page: Page, name: string) => menu(page).getByRole('checkbox', { name: new RegExp(`^${name}`) });
 
@@ -30,8 +35,11 @@ for (let i = 1; i < 16; i++) {
   test(`with ${on.join(', ')} on, those tabs show and a plain address opens the first`, async ({ page }) => {
     await world(page, only(...on));
     await page.goto('/');
-    await expect(tabs(page)).toHaveText(on.map((n) => n[0].toUpperCase() + n.slice(1)));
-    await expect(tabs(page).first()).toHaveAttribute('aria-current', 'page');
+    const side = page.locator('.calm-side');
+    await expect(side.locator('[aria-current="page"]')).toHaveAttribute('href', FIRST[on[0]] || '#overview');
+    await openSideMore(page);
+    await expect.poll(() => side.getByRole('link').evaluateAll(els => els.map(el => el.getAttribute('href')).sort()))
+      .toEqual(on.flatMap(part => links[part]).sort());
     await expect.poll(() => new URL(page.url()).hash).toBe(FIRST[on[0]]);
     await expect(page.locator('main [data-group-off]')).toHaveCount(0);
   });
@@ -52,14 +60,16 @@ test('a part that is off leaves the tabs, the search and its addresses', async (
 
 test('a tick changes the open page at once, and comes back', async ({ page }) => {
   await world(page, only(...NAMES));
-  await page.goto('/#drift');
-  await page.getByRole('button', { name: 'Parts and settings' }).click();
+  await page.goto('/#overview');
+  await page.locator('.calm-side').getByRole('button', { name: 'More', exact: true }).click();
+  await page.locator('.calm-side a[href="#drift"]').click();
+  await openPartsMenu(page);
   await tick(page, 'Reports').click();
   await expect(tick(page, 'Reports')).not.toBeChecked();
   await expect(page.locator('main [data-group-off]')).toContainText('Turn on Reports');
-  await expect(tabs(page)).toHaveText(['Dashboard', 'Automation', 'Demos']);
+  await expect(page.locator('.calm-side a[href="#drift"]')).toHaveCount(0);
   await tick(page, 'Reports').click();
-  await expect(tabs(page)).toHaveText(['Dashboard', 'Automation', 'Reports', 'Demos']);
+  await expect(page.locator('.calm-side a[href="#drift"]')).toBeVisible();
   await expect(page.locator('main [data-group-off]')).toHaveCount(0);
   await page.keyboard.press('Escape');
   await expect(menu(page)).toHaveCount(0);
@@ -71,7 +81,7 @@ test('the last part on stays on and says why', async ({ page }) => {
   let sent = 0;
   page.on('request', (r) => { if (r.url().endsWith('/api/groups') && r.method() === 'POST') sent++; });
   await page.goto('/');
-  await page.getByRole('button', { name: 'Parts and settings' }).click();
+  await openPartsMenu(page);
   await expect(menu(page)).toContainText('Keep one on');
   await tick(page, 'Reports').click({ force: true }); // aria-disabled, so it stays reachable and says why
   await expect(tick(page, 'Reports')).toBeChecked();
@@ -82,7 +92,7 @@ test('a choice that is not saved says so and keeps the tick', async ({ page }) =
   await world(page, only(...NAMES));
   await page.route('**/api/groups', (route) => json(route, { ok: false, error: 'disk full' }, 500));
   await page.goto('/#network');
-  await page.getByRole('button', { name: 'Parts and settings' }).click();
+  await openPartsMenu(page);
   await tick(page, 'Demos').click();
   await expect(menu(page).getByRole('alert')).toBeVisible();
   await expect(tick(page, 'Demos')).toBeChecked();
@@ -114,7 +124,7 @@ test('a preview made before Automation was switched off cannot be sent once it i
   await nextStep(box, 4, 'Check what will be made');
   await expect(box.locator('[data-write-preview]')).toBeVisible();
   const checks = sent.length;
-  await page.getByRole('button', { name: 'Parts and settings' }).click();
+  await openPartsMenu(page);
   await tick(page, 'Automation').click();
   await expect(tick(page, 'Automation')).not.toBeChecked();
   await expect(box.locator('[data-write-preview]')).toHaveCount(0);
@@ -147,7 +157,7 @@ test('Yesterday reads neither of the last 24 hours feeds', async ({ page }) => {
   const asked: string[] = [];
   page.on('request', (r) => { if (/\/api\/csp-audit\?/.test(r.url())) asked.push(r.url()); });
   await page.goto('/#changes?day=yesterday');
-  await expect(page.getByRole('link', { name: 'Activity in Bloxsmith' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'History in Bloxsmith' })).toBeVisible();
   await page.waitForTimeout(1000);
   // Yesterday reads its own day, which has an end; the last 24 hours do not.
   expect(asked.length).toBeGreaterThan(0);

@@ -511,3 +511,10 @@ for (const width of [1440, 1000]) for (const theme of ['light', 'dark']) for (co
     });
   });
 }
+
+// Exercise the panels with their sections already open.
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('overview.Charts', 'open');
+  });
+});

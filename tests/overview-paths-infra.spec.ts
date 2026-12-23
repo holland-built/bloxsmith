@@ -37,12 +37,14 @@ for (const width of [1440]) {
     test.use({ viewport: { width, height: 800 } });
 
     for (const [svc, count] of [['DHCP', 8], ['DNS', 3], ['Security', 2]] as const) {
-      test(`${svc}: View services lands on the ${count} that are down`, async ({ page }) => {
+      test(`${svc}: Open servers lands on the ${count} that are down`, async ({ page }) => {
         await installBaselineWorld(page);
         await health(page, HEALTH);
         await page.goto('/#overview');
-        await page.locator(`[data-problem="svc-${svc}"] button`).click();
-        await page.getByRole('link', { name: new RegExp(`^View services: ${svc} services`) }).click();
+        await expect(page.locator('[data-verdict]')).toHaveAttribute('data-verdict', 'need');
+        const problem = page.locator(`[data-problem="svc-${svc}"] a`);
+        if (!await problem.count()) await page.locator('button.ov-more').click();
+        await problem.click();
 
         await expect(page).toHaveURL(new RegExp(`#infra\\?service=${svc}&status=down$`));
         const list = page.locator(`[data-services-down="${svc}"]`);
@@ -74,35 +76,30 @@ for (const width of [1440]) {
   });
 }
 
-test('each row on Overview opens to its action, which goes to its own address', async ({ page }) => {
+test('each Overview problem opens its own item or filtered list', async ({ page }) => {
   await installBaselineWorld(page);
   await health(page, HEALTH);
-  const incident = (category: string, message: string, severity: string) => ({ key: category, category, count: 5, severity, message });
-  await page.route('**/api/incidents', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify({
-    incidents: [
-      incident('subnet-utilization', '5 subnet utilization', 'crit'),
-      incident('dns-ttl-anomaly', '5 dns ttl anomaly', 'warn'),
-      incident('dnssec-unsigned', '5 dnssec unsigned', 'info'),
-    ],
-    signals: [],
-  }) }));
-  const rows: [string, RegExp, string][] = [
-    ['svc-DHCP', /^View services: DHCP services/, '#infra?service=DHCP&status=down'],
-    ['svc-DNS', /^View services: DNS services/, '#infra?service=DNS&status=down'],
-    ['svc-Security', /^View services: Security services/, '#infra?service=Security&status=down'],
-    ['hosts-offline', /^View hosts: /, '#infra?status=offline'],
-    ['subnet-utilization', /^View networks: /, '#network?minUtil=70&links=1'],
-    ['security', /^View events: /, '#security?severity=high'],
-    ['dns-ttl-anomaly', /^View DNS: 1 DNS zone with issues$/, '#dns?issues=1'],
-    ['dnssec-unsigned', /^View DNS: 5 DNS zones not signed/, '#dns?issues=dnssec'],
+  const destinations = [
+    ['baseline-host-c', '#dossier?kind=server&q=baseline-host-c&id=infra%2Fhost%2Fbaseline-3'],
+    ['bad.baseline.example', '#dossier?q=bad.baseline.example'],
+    ['3 critical or high security events', '#security?severity=high'],
+    ['10.30.0.0/24', '#dossier?kind=network&q=10.30.0.0%2F24&id=ipam%2Fsubnet%2Fbaseline-3'],
+    ['10.20.0.0/24', '#dossier?kind=network&q=10.20.0.0%2F24&id=ipam%2Fsubnet%2Fbaseline-2'],
+    ['other.example', '#dossier?kind=zone&q=other.example.&view=baseline-view&id=dns%2Fauth_zone%2Fbaseline-2'],
   ];
-  for (const [key, name, address] of rows) {
+  for (const [name, address] of destinations) {
     await page.goto('/#overview');
-    await page.getByRole('table', { name: 'What was found' }).locator(`[data-problem="${key}"] button`).click();
-    const action = page.locator('.ov-more-links a').first();
-    await expect(action).toHaveAccessibleName(name);
-    await action.click();
+    await expect(page.locator('[data-verdict]')).toHaveAttribute('data-verdict', 'need');
+    const toggle = page.locator('button.ov-more');
+    if (await toggle.getAttribute('aria-expanded') === 'false') await toggle.click();
+    // Include the three service failures checked above, even below the first five.
+    await expect(page.locator('[data-problem] a')).toHaveCount(destinations.length + HEALTH.length);
+    await page.locator('[data-problem] a', { hasText: name }).click();
     await expect.poll(() => page.evaluate(() => location.hash)).toBe(address);
+    const kind = new URLSearchParams(address.split('?')[1]).get('kind');
+    if (kind) await expect(page.locator(`[data-item-page="${kind}"]`)).toBeVisible();
+    else if (address.startsWith('#security')) await expect(page.locator('[data-panel-id="security-triage-inbox"]')).toBeVisible();
+    else await expect(page.getByRole('main')).toContainText(name);
   }
 });
 

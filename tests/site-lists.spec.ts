@@ -159,6 +159,8 @@ test('sites on the never-add list are left out, and saving it sends the cleaned 
 
 /** The never-add list as `get` answers it; POST echoes what was sent. */
 async function neverRoute(page: import('@playwright/test').Page, get: () => ReturnType<typeof json> | Promise<ReturnType<typeof json>>, beforePost?: Promise<void>) {
+  // Finish the first page's read before counting reads on the reloaded page.
+  await expect(page.getByRole('textbox', { name: /Websites never to add/ })).toBeEnabled();
   await page.route('**/api/lists/never-add', async (r) => {
     if (r.request().method() !== 'POST') return r.fulfill(await get());
     await beforePost;

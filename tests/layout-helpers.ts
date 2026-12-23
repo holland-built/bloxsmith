@@ -244,6 +244,9 @@ export async function beginPanelDrag(page: Page, id: string) {
 // because the pointer stops short of the target's own right edge.
 export async function dragOntoRightHalfOf(page: Page, id: string, slot: number) {
   const ids = await domOrder(page);
+  // Opening the panel menu can scroll the page. Bring the handle into view
+  // before measuring so the mid-drag check compares the same viewport.
+  await panelMenuToggle(page, id).evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
   const targetBox = await cardBox(page, ids[slot]!);
   const before = await cardBox(page, id);
 

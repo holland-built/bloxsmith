@@ -73,3 +73,18 @@ for (const [how, open] of [['the button', openByButton], ['Cmd+K', openPalette]]
     await expect(page).toHaveURL(/#ai/);
   });
 }
+
+test('Cmd+K opens the matching server with Enter', async ({ page }) => {
+  await page.route('**/api/data', r => r.fulfill({ json: {
+    hosts: [{ name: 'lab-edge', ip: '192.0.2.1', id: 'infra/host/h' }],
+  } }));
+  await page.route('**/api/item/server?*', r => r.fulfill({ json: {
+    availability: 'ok', rows: [{ id: 'infra/host/h', display_name: 'lab-edge', ip_address: '192.0.2.1' }],
+  } }));
+  await page.goto('/#overview');
+  const dialog = await openPalette(page);
+  await dialog.locator('input').fill('lab-edge');
+  await expect(dialog.getByRole('option').first()).toContainText('Server');
+  await dialog.locator('input').press('Enter');
+  await expect(page.locator('[data-item-page="server"]')).toContainText('192.0.2.1');
+});

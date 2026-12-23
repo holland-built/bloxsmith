@@ -14,7 +14,7 @@ const docs = read('../../../docs/TABS.md')
 const sections = [...docs.matchAll(/^## (.+)\n([\s\S]*?)(?=^## |$(?![\s\S]))/gm)]
 
 test('the four parts hold every page of the app exactly once', () => {
-  assert.equal(tabs.length, 29)
+  assert.equal(tabs.length, 28)
   const ids = PARTS.flatMap((p) => [...p.pages.map(([id]) => id), ...Object.keys(p.under)]).filter((id) => id !== 'deleted' && id !== 'demos')
   assert.deepEqual(ids.toSorted(), tabs.map((t) => t.id).toSorted())
   assert.doesNotMatch(app, /hidden: true/)
@@ -34,7 +34,7 @@ test('Help says which pages stand in each part, by the names on screen, and what
 })
 
 test('existing page addresses still reach a page and old job links keep their answers', () => {
-  for (const id of ['overview', 'daily', 'best-practices', 'health-report', 'value', 'visibility', 'network', 'dns', 'security', 'infra', 'assets', 'incidents', 'audit', 'changes', 'automate', 'drift', 'lists', 'protected-names', 'protected-demo', 'made', 'demo', 'lab', 'ai', 'chart']) {
+  for (const id of ['overview', 'daily', 'best-practices', 'health-report', 'value', 'visibility', 'network', 'dns', 'security', 'infra', 'assets', 'incidents', 'history', 'automate', 'drift', 'lists', 'protected-names', 'protected-demo', 'made', 'demo', 'lab', 'ai', 'chart']) {
     assert.ok(tabs.some((t) => t.id === id), id)
   }
   assert.equal(movedAddress('#selfservice?space=one'), '#automate?job=ip&space=one')
@@ -89,7 +89,7 @@ test('Demos lists every demo page once and keeps real work apart from samples', 
 })
 
 test('every page and job is still found by its old name', () => {
-  for (const [id, old] of Object.entries({ daily: 'daily report', network: 'network', assets: 'devices', infra: 'servers', security: 'security', changes: 'what changed', audit: 'activity log', 'best-practices': 'health check', 'health-report': 'health check report', value: 'results', drift: 'compare to template', chart: 'charts', automate: 'quick jobs', selfservice: 'get an address', provision: 'build a network or site', editor: 'edit one item', lists: 'block or allow sites', made: 'undo and history', demo: 'demo server', 'demo-data': 'demo data', 'demo-ready': 'get a demo ready', visibility: 'visibility', 'protected-names': 'protected names', 'protected-demo': 'demo sandbox' })) {
+  for (const [id, old] of Object.entries({ daily: 'daily report', network: 'network', assets: 'devices', infra: 'servers', security: 'security', history: 'what changed', 'best-practices': 'health check', 'health-report': 'health check report', value: 'results', drift: 'compare to template', chart: 'charts', automate: 'quick jobs', selfservice: 'get an address', provision: 'build a network or site', editor: 'edit one item', lists: 'block or allow sites', made: 'undo and history', demo: 'demo server', 'demo-data': 'demo data', 'demo-ready': 'get a demo ready', visibility: 'visibility', 'protected-names': 'protected names', 'protected-demo': 'demo sandbox' })) {
     const { label } = tabs.find((t) => t.id === id)
     assert.ok(label.toLowerCase().includes(old) || PAGE_WORDS[id]?.includes(old), `${id}: ${old}`)
   }
@@ -116,7 +116,7 @@ test('Demo network reuses the seed form and the demo shortcut uses the existing 
 
 test('a page has its title and no intro: what it is for is in Help', () => {
   const pages = {
-    Overview: 'overview/Briefing', Daily: 'Daily', Network: 'Network', Dns: 'Dns', Assets: 'Assets', Infra: 'Infra', Security: 'Security', Incidents: 'Incidents',
+    Daily: 'Daily', Network: 'Network', Assets: 'Assets', Infra: 'Infra', Security: 'Security', Incidents: 'Incidents',
     BestPractices: 'BestPractices', Value: 'Value', Drift: 'Drift', ChartBuilder: 'ChartBuilder', Ai: 'Ai', Visibility: 'Visibility', HealthReport: 'HealthReport', ProtectedNames: 'ProtectedNames',
   }
   for (const [page, file] of Object.entries(pages)) {

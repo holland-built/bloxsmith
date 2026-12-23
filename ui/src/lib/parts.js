@@ -12,8 +12,8 @@ export const PARTS = [
   },
   {
     id: 'automation', label: 'Automation',
-    pages: [['made', 'Made in Bloxsmith'], ['changes', 'All changes'], ['deleted', 'Deleted', '#made?show=deleted']],
-    under: { audit: 'changes', automate: '', selfservice: '', provision: '', editor: '', lists: '' },
+    pages: [['made', 'Made in Bloxsmith'], ['history', 'History'], ['deleted', 'Deleted', '#made?show=deleted']],
+    under: { automate: '', selfservice: '', provision: '', editor: '', lists: '' },
   },
   {
     id: 'reports', label: 'Reports',
@@ -30,7 +30,7 @@ export const PARTS = [
 const holds = (part, id) => part.pages.some(([page]) => page === id) || Object.hasOwn(part.under, id)
 
 /** The part a page is in, or undefined for Search result, which is in none. */
-export const partOf = (id) => PARTS.find((part) => holds(part, id))
+export const partOf = (id) => PARTS.find((part) => holds(part, ['audit', 'changes'].includes(id) ? 'history' : id))
 
 /** Which page beside the title is lit: its own, or the one it belongs under. */
 export function litPage(id, params = {}) {
@@ -49,6 +49,12 @@ const OLD_LISTS = { investigate: '#network', reports: '#best-practices' }
 /** The address that took an old one's place, with what the old one carried, or ''. */
 export const movedPart = (hash) => {
   const [id, ...rest] = String(hash ?? '').replace(/^#/, '').split('?')
+  if (id === 'changes') return ['#history', ...rest].join('?')
+  if (id === 'audit') {
+    const params = new URLSearchParams(rest.join('?'))
+    params.set('view', 'audit')
+    return '#history?' + params
+  }
   return Object.hasOwn(OLD_LISTS, id) ? [OLD_LISTS[id], ...rest].join('?') : ''
 }
 

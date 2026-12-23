@@ -8,3 +8,12 @@ test('the hour repeated when the clocks go back shows as two different times', (
   assert.match(out[0], /1:30.*EDT$/)
   assert.match(out[1], /1:30.*EST$/)
 })
+
+test('the header says just now under a minute, then minutes, then hours', async () => {
+  const { updatedWords } = await import('./dates.js')
+  const now = 10_000_000
+  assert.equal(updatedWords(now - 20_000, now), 'Updated just now')
+  assert.equal(updatedWords(now + 5_000, now), 'Updated just now')
+  assert.equal(updatedWords(now - 4 * 60_000, now), 'Updated 4 min ago')
+  assert.equal(updatedWords(now - 125 * 60_000, now), 'Updated 2 h ago')
+})

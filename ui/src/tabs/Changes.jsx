@@ -1,3 +1,4 @@
+import HistoryItem from '../components/HistoryItem.jsx'
 import StatusDot from '../components/ax/StatusDot.jsx'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { FeedUnavailable, Skeleton } from '../components/ui.jsx'
@@ -73,7 +74,7 @@ const FIRST = 5
 
 // Another account is in use: what was read, and any open check, is the old one's.
 // A removal on its way, or how it ended, is read first.
-export default function Changes() {
+export default function Changes({ who = '' }) {
   const [account, setAccount] = useState(0)
   useEffect(() => {
     const fresh = () => setAccount((n) => n + 1)
@@ -81,13 +82,14 @@ export default function Changes() {
     window.addEventListener('bx:tenant-changed', moved)
     return () => { window.removeEventListener('bx:tenant-changed', moved); dropWaiting(fresh) }
   }, [])
-  return <History key={account} />
+  return <History key={account} who={who} />
 }
 
-function History() {
+function History({ who }) {
   const yesterday = useHashParams().day === 'yesterday'
   const advanced = useView() === 'advanced'
-  const [find, setFind] = useState('')
+  const [find, setFind] = useState(who)
+  const [actor, setActor] = useState(who)
   // Bloxsmith's own record, on this computer, for yesterday's jobs.
   const runs = useApi(yesterday ? '/api/desk/runs' : null)
   const [since] = useState(() => sinceIso(Date.now()))
@@ -113,7 +115,7 @@ function History() {
   const peopleOld = !!people.error && (peopleState === 'ok' || peopleState === 'empty')
   const peopleRefused = !people.error && people.data?.permission_denied === true
   const peopleCap = peopleCapNotice(people.data, peopleRows.length)
-  const groups = useMemo(() => groupByResource(matching(rows, find)), [rows, find])
+  const groups = useMemo(() => groupByResource(actor ? rows.filter(r => r.user === actor) : matching(rows, find)), [rows, find, actor])
   const state = feedState({ payload: data, loading, rowsInWindow: rows })
   const refused = !error && data?.permission_denied === true
   const win = windowLabel({ truncated, rows, nowMs })
@@ -129,7 +131,7 @@ function History() {
 
   return (
     <div className="w-full px-6 py-5 flex flex-col gap-4">
-      <PageTitle end={<>{!yesterday && <FindChange value={find} onChange={setFind} />}<NewMenu /></>}>Automation</PageTitle>
+      <PageTitle end={<>{!yesterday && <FindChange value={find} onChange={v => { setActor(''); setFind(v) }} />}<NewMenu /></>}>History</PageTitle>
       <div className="chg-line-top">
         <DaySwitch yesterday={yesterday} />
         {!yesterday && <>
@@ -152,7 +154,7 @@ function History() {
             {state === 'loading' ? 'Checking…' : fetchedAt ? `Couldn't refresh · ${formatTime(fetchedAt)}` : 'Information is unavailable'}
           </span>}
         </>}
-        <a href="#audit" className="chg-activity">Activity in Bloxsmith</a>
+        <a href="#audit" className="chg-activity">History in Bloxsmith</a>
       </div>
       {yesterday ? <div className="ov-look chg"><Yesterday nowMs={nowMs} runs={runs} /></div> : <>
         {advanced && (
@@ -169,7 +171,7 @@ function History() {
           : state === 'unavailable' ? <FeedUnavailable label="Couldn't load The list of changes" reason={refused ? NO_PERMISSION : undefined} />
             : state === 'empty' ? <p className="calm-none">Nothing changed in the last 24 hours.</p>
               : groups.length === 0 ? <p className="calm-none">Nothing matches. <button type="button" className="text-link" onClick={() => setFind('')}>Show everything</button></p>
-                : <Feed groups={groups} whole={!!find.trim()} />}
+                : <Feed onWho={v => { setActor(v); setFind(v) }} groups={groups} whole={!!find.trim()} />}
       </>}
     </div>
   )
@@ -306,7 +308,7 @@ function groupCounts(group) {
   return parts.join(' · ')
 }
 
-function Feed({ groups, whole }) {
+function Feed({ onWho, groups, whole }) {
   const [open, setOpen] = useState({})
   return (
     <table className="calm chg-table" aria-label="All changes, by kind of item">
@@ -322,7 +324,7 @@ function Feed({ groups, whole }) {
             <tr className="calm-group">
               <th scope="rowgroup" colSpan={5} title={group.resource}><h2 id={`chg-group-${at}`} className="inline">{name}</h2><span>{groupCounts(group)}</span></th>
             </tr>
-            {rows.map((row, i) => <FeedRow key={row.id ?? `${group.resource}-${i}`} row={row} />)}
+            {rows.map((row, i) => <FeedRow onWho={onWho} key={row.id ?? `${group.resource}-${i}`} row={row} />)}
             {!whole && (open[group.resource] || rows.length < group.rows.length) && (
               <tr className="chg-more"><td colSpan={5}>
                 <button type="button" className="text-link" aria-expanded={!!open[group.resource]} onClick={() => setOpen((o) => ({ ...o, [group.resource]: !o[group.resource] }))}>
@@ -337,7 +339,7 @@ function Feed({ groups, whole }) {
   )
 }
 
-function FeedRow({ row }) {
+function FeedRow({ onWho, row }) {
   const del = isDeletion(row)
   const failed = isFailure(row)
   const noResult = hasNoResult(row)
@@ -345,9 +347,9 @@ function FeedRow({ row }) {
   const day = dayWord(formatDay(row.ts))
   return (
     <tr>
-      <th scope="row" title={`${row.user || '—'}${row.who_role ? ` · ${row.who_role}` : ''}`}>{shortActor(row.user) || '—'}</th>
+      <th scope="row" title={`${row.user || '—'}${row.who_role ? ` · ${row.who_role}` : ''}`}>{row.user ? <button className="text-link" onClick={() => onWho(row.user)}>{shortActor(row.user)}</button> : '—'}</th>
       <td>{cap(whoKindWord(row.who_kind)) || '—'}</td>
-      <td data-flag={del ? 'deleted' : undefined} className={del ? 'chg-bad' : undefined} title={row.action}>{actionWord(row.action) || '—'}</td>
+      <td data-flag={del ? 'deleted' : undefined} className={del ? 'chg-bad' : undefined} title={row.action}>{actionWord(row.action) || '—'}<HistoryItem row={row} /></td>
       {/* Success is the normal case, so it stays grey; only a failure is coloured. */}
       <td data-flag={failed ? 'failed' : noResult ? 'no-result' : undefined} className={failed ? 'chg-bad' : undefined} title={row.result}>{resultWord(row.result) || 'Not reported'}</td>
       <td title={`${formatDay(row.ts)}, ${formatClock(row.ts)}`}>

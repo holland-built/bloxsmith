@@ -7,7 +7,7 @@ Bloxsmith has four parts, side by side at the top: Dashboard, Automation, Report
 | Part | Pages in the row | Also in this part |
 |---|---|---|
 | Dashboard | Overview, Networks, DNS, Devices, Servers, Security | Morning review, Incidents and Ask AI |
-| Automation | Made in Bloxsmith, All changes, Deleted | Activity, and every job under New |
+| Automation | Made in Bloxsmith, History, Deleted | Activity, and every job under New |
 | Reports | Setup check, Results, Compare a site, Coverage gaps, Risky names, Charts, Grid health | Nothing else |
 | Demos | Demos | Build a demo, DNS server, Demo network, Lab and Practice with a risky name |
 
@@ -53,7 +53,7 @@ Arrange panels opens the list of panels. Move up and Move down change their orde
 | Overview | Look only |
 | Morning review | Look only |
 | Ask AI | Changes your Infoblox |
-| Networks | Look only |
+| Networks | Changes your Infoblox |
 | DNS | Copy or move zones and their records |
 | Devices | Manage or unmanage devices |
 | Servers | Look only |
@@ -69,8 +69,7 @@ Arrange panels opens the list of panels. Move up and Move down change their orde
 | Edit DNS record | Changes your Infoblox |
 | Create or edit an item | Changes your Infoblox |
 | Block or allow websites | Changes your Infoblox |
-| All changes | Look only |
-| Activity | Look only |
+| History | Look only |
 | Made in Bloxsmith | Changes your Infoblox |
 | Demos | Look only |
 | Build a demo | Changes your Infoblox |
@@ -93,21 +92,19 @@ What it can change: Look only. The links open the page with more detail.
 
 ### How do I find what needs attention?
 
-1. Read the count beside the title, then the five key numbers.
-2. Look down the list. Needs a look comes first, most urgent on top, then Good to know.
-3. Press a line to open its detail under it, and follow its link to the page.
+1. Read the first five issues. Outages come first, then security events, full networks and warnings.
+2. Open a named item or expand a summary to see what Infoblox reported.
+3. Choose a person under Last 5 changes to see their work in History.
 
-Morning review and Incidents are linked under the list.
+Open Charts for trends or Details for licenses, service checks and the source of the readings. Bloxsmith remembers each choice in this browser.
 
 The five services are DNS, DHCP, IPAM, Hosts and Security. Their states are Needs action, Review, Healthy or Not checked. A partial reading cannot prove a service is healthy.
-
-Five key numbers shows services down, hosts not online, networks 90% full, the latest hourly DNS query rate, and threats blocked over the last 7 days. The share for Networks uses the whole network count; a partial host count says how many hosts were read. Missing checks and days are named, and a failed refresh keeps the previous number with a warning. Each number links to its detail page.
 
 Also today lists changes, new issues, active DHCP leases and licenses, followed by healthy services and services not fully checked when there are any.
 
 Last 10 days shows whether an issue still open now was already open that day. An empty day means there is no record for that day.
 
-The panels are under Charts, licenses and saved panels, which opens when you press it. They are:
+Charts includes these panels.
 
 - DNS queries, last 24 hours shows the average number of lookups each second, hour by hour. The bright column is the latest hour.
 - Hosts and Networks give each state a bar scaled to the total read, with its count and percentage beside it. Only warnings and problems get color. The fullest group of networks comes first.
@@ -153,7 +150,7 @@ Security, last hour shows the last hour of threat events. A count may cover a sa
 
 What it is for: See your networks, available addresses and DHCP leases.
 When to use it: Use it when a network is filling up or a device needs an address.
-What it can change: Look only. Edit links open a separate job.
+What it can change: Changes your Infoblox. Choose Reserve next free on a network, review the address offered, then choose Reserve.
 
 ### How do I find a network?
 
@@ -175,7 +172,7 @@ The small /29 to /32 links are hidden unless you tick their box. Full-network wa
 
 What it is for: See how DNS is answering and check your zones.
 When to use it: Use it when a name does not work or lookups are slow.
-What it can change: Changes your Infoblox. Copy or move a zone and its records to another DNS view or saved account. Comparing DNS views changes nothing.
+What it can change: Changes your Infoblox. Choose Add record beside a zone, enter the name, type and value, then review the preview before choosing Create. You can also copy or move a zone and its records to another DNS view or saved account. Comparing DNS views changes nothing.
 
 ### How do I check a DNS problem?
 
@@ -297,7 +294,9 @@ Suggested actions lists Infoblox actions, open ones first. Resolve closes an act
 
 <a id="changes-by-item"></a>
 
-## All changes
+<a id="activity-log"></a>
+
+## History
 
 What it is for: See who changed what, in the last 24 hours or yesterday.
 When to use it: Use it when you need to trace a recent change.
@@ -315,15 +314,13 @@ What it can change: Look only. To undo a job, open Made in Bloxsmith.
 2. Read who, what and when, and the result.
 3. Use Find a change for a name.
 
-Infoblox names the kind of item, not the item itself. A line above the list says when part of the day could not be read. Activity in Bloxsmith opens the log of what was done here.
+Choose a person to filter their changes. Open an item by name when Infoblox supplies it. A line above the list says when part of the day could not be read. Activity in Bloxsmith opens the log of what was done here.
 
 With Show every panel on, four counts stand above the list. They cover deletions, failed changes, changes outside working hours (20:00 to 08:00) and people newly making changes. Automated accounts are left out of these counts. They remain in the item list.
 
 The list shows at most 500 recent changes. If it does not reach the start of the day, the page shows the time it actually covers. A count with a plus sign may be incomplete. Unknown means the readings cannot prove an answer.
 
-<a id="activity-log"></a>
-
-## Activity
+### Audit log
 
 What it is for: See who did what in Bloxsmith and the Infoblox Portal.
 When to use it: Use it to trace an action or check the Bloxsmith log.

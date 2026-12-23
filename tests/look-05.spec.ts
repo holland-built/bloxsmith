@@ -1,5 +1,5 @@
 import type { Locator, Page, Route } from '@playwright/test';
-import { test, expect, openSettings, showEveryPanel } from './fixtures';
+import { test, expect, openSettings, showEveryPanel, openSideMore, openMore } from './fixtures';
 import { installBaselineWorld } from './page-fixtures';
 import { expectStep, nextStep, pickNetwork, startJob, wizard } from './wizard-helpers';
 
@@ -15,6 +15,7 @@ const save = (page: Page, saved: Record<string, string>) => page.addInitScript((
 }, saved);
 // What the menu says is on, read without changing it.
 async function expectEvery(page: Page, on: boolean) {
+  await openMore(page);
   await page.getByRole('button', { name: 'Parts and settings' }).click();
   await expect(page.getByRole('checkbox', { name: 'Show every panel' })).toBeChecked({ checked: on });
   await page.keyboard.press('Escape');
@@ -286,8 +287,9 @@ test('6: the Grid health report stays behind its own account setting either way'
   for (const on of [false, true]) {
     await showEveryPanel(page, on);
     await expect(page.locator('[data-health-report]')).toContainText('Turn on “Show the Grid health report”');
-    await expect(page.locator('.frame-sub').getByRole('link', { name: 'Setup check', exact: true })).toBeVisible();
-    await expect(page.locator('.frame-sub a[href="#health-report"]')).toHaveCount(0);
+    await openSideMore(page);
+    await expect(page.locator('.calm-more').getByRole('link', { name: 'Setup check', exact: true })).toBeVisible();
+    await expect(page.locator('.calm-more a[href="#health-report"]')).toHaveCount(0);
   }
 });
 
@@ -309,9 +311,9 @@ for (const address of ['#value', '#automate?job=ip&more=1']) {
     await save(page, { 'bloxsmith.panels': 'advanced' });
     await page.setViewportSize({ width: 1440, height: 600 });
     await page.goto(`/${address}`);
-    await expect(page.locator('main h1').first()).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible();
     await page.waitForTimeout(1200); // let the page's own reads finish
-    await page.locator('main h1').first().evaluate((el) => { (el as HTMLElement & { mark?: string }).mark = 'same page'; });
+    await page.getByRole('heading', { level: 1 }).first().evaluate((el) => { (el as HTMLElement & { mark?: string }).mark = 'same page'; });
     await page.evaluate(() => scrollTo(0, 180));
     const state = () => page.evaluate(() => ({ hash: location.hash, y: scrollY, at: Math.round(document.querySelector('main h1')!.getBoundingClientRect().top),
       mark: (document.querySelector('main h1') as HTMLElement & { mark?: string }).mark, panels: [...document.querySelectorAll('[data-panel-id]')].map((p) => p.getAttribute('data-panel-id')),
@@ -328,22 +330,20 @@ for (const address of ['#value', '#automate?job=ip&more=1']) {
   });
 }
 
-// Overview opens its charts when every panel is on, and leaves them open when it
-// goes off again. The table above them, its open row and every place stay.
-test('10: #overview keeps its address, table, open row and place when every panel is hidden and shown again', async ({ page }) => {
+test('10: #overview keeps its address, list, open charts and place when every panel is hidden and shown again', async ({ page }) => {
   const { session } = await world(page);
   await save(page, { 'bloxsmith.panels': 'advanced' });
   await page.setViewportSize({ width: 1440, height: 600 });
   await page.goto('/#overview');
-  await expect(page.locator('tr[data-problem]').first()).toBeVisible();
-  await page.locator('tr[data-problem]').first().getByRole('button').click();
-  await expect(page.locator('.ov-more')).toBeVisible();
+  await expect(page.locator('[data-problem]').first()).toBeVisible();
+  await page.locator('.ov-fold summary').first().click();
+  await expect(page.locator('[data-panel-id="dns-hero"]')).toBeVisible();
   await page.waitForTimeout(1200); // let the page's own reads finish
-  await page.locator('main h1').first().evaluate((el) => { (el as HTMLElement & { mark?: string }).mark = 'same page'; });
+  await page.getByRole('heading', { level: 1 }).first().evaluate((el) => { (el as HTMLElement & { mark?: string }).mark = 'same page'; });
   await page.evaluate(() => scrollTo(0, 180));
-  const kept = () => page.evaluate(() => ({ hash: location.hash, y: scrollY, mark: (document.querySelector('main h1') as HTMLElement & { mark?: string }).mark,
-    places: [...document.querySelectorAll('main h1, tr[data-problem], [data-key], #ov-charts-title')].map((el) => Math.round(el.getBoundingClientRect().top)),
-    rows: [...document.querySelectorAll('tr[data-problem]')].map((r) => (r as HTMLElement).innerText), detail: (document.querySelector('.ov-more') as HTMLElement).innerText }));
+  const kept = () => page.evaluate(() => ({ hash: location.hash, y: scrollY, mark: (document.querySelector('h1') as HTMLElement & { mark?: string }).mark,
+    places: [...document.querySelectorAll('h1, [data-problem], .ov-fold summary')].map((el) => Math.round(el.getBoundingClientRect().top)),
+    rows: [...document.querySelectorAll('[data-problem]')].map((r) => (r as HTMLElement).innerText), chartsOpen: (document.querySelector('.ov-fold') as HTMLDetailsElement).open }));
   const whole = () => page.evaluate(() => (document.querySelector('main') as HTMLElement).innerText);
   const [before, wholeBefore] = [await kept(), await whole()];
   const calls: string[] = [];
@@ -368,7 +368,7 @@ test('10: #network?minUtil=90&links=1 keeps its address, filter and rows when ev
   await page.goto('/#network?minUtil=90&links=1');
   await expect(page.locator('[data-ev-row]')).toHaveCount(1);
   await page.waitForTimeout(1200); // let the page's own reads finish
-  await page.locator('main h1').first().evaluate((el) => { (el as HTMLElement & { mark?: string }).mark = 'same page'; });
+  await page.getByRole('heading', { level: 1 }).first().evaluate((el) => { (el as HTMLElement & { mark?: string }).mark = 'same page'; });
   await page.evaluate(() => scrollTo(0, 180));
   const kept = () => page.evaluate(() => ({ hash: location.hash, mark: (document.querySelector('main h1') as HTMLElement & { mark?: string }).mark,
     filter: (document.querySelector('[data-landing-filter]') as HTMLElement).innerText, rows: [...document.querySelectorAll('[data-ev-row] .ev-name')].map((r) => r.textContent) }));
@@ -427,9 +427,9 @@ test('11: with saved settings blocked the app opens and the switch works for the
   await page.goto('/#overview');
   await expectEvery(page, false);
   await showEveryPanel(page, true);
-  await page.locator('.frame-parts').getByRole('link', { name: 'Reports', exact: true }).click();
-  await page.locator('.frame-sub').getByRole('link', { name: 'Results', exact: true }).click();
-  await expect(page.locator('main h1')).toHaveText('Results');
+  await openSideMore(page);
+  await page.locator('.calm-more').getByRole('link', { name: 'Results', exact: true }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Results');
   await expectEvery(page, true);
   expect(errors).toEqual([]);
 });
@@ -441,7 +441,7 @@ test('12: account, refresh, theme and spacing keep working either way, and a fai
   await page.emulateMedia({ colorScheme: 'dark' });
   await page.route('**/api/data*', (r) => json(r, { subnets: [], leases: [], hosts: [], zones: [], dnsViews: [], secPolicies: [], feeds: [], auditLogs: [], _totals: { degraded: true }, _meta: { subnets: 'error', hosts: 'error', leases: 'error' } }));
   await page.goto('/#network');
-  const header = page.getByRole('banner');
+  const header = page.locator('.calm-side');
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   const foot = page.locator('.frame-foot');
   const refresh = foot.getByRole('combobox', { name: 'Automatic refresh' });
@@ -487,6 +487,7 @@ test('12: account, refresh, theme and spacing keep working either way, and a fai
 test('13: Show every panel works from the keyboard, keeps its focus and shows it', async ({ page }) => {
   await world(page);
   await page.goto('/#overview');
+  await openMore(page);
   const button = page.getByRole('button', { name: 'Parts and settings' });
   await button.focus();
   await page.keyboard.press('Enter');
@@ -506,11 +507,11 @@ test('13: Show every panel works from the keyboard, keeps its focus and shows it
 
 for (const [width, height, touch] of [[1024, 900, true], [1024, 900, false], [1440, 900, false]] as const) test.describe(`header at ${width}${touch ? ' with touch' : ''}`, () => {
   test.use({ hasTouch: touch, isMobile: touch, viewport: { width, height } });
-  const headerBottom = (page: Page) => page.locator('header.frame-top').evaluate((el) => el.getBoundingClientRect().bottom);
+  const headerBottom = (page: Page) => page.locator('header.calm-top').evaluate((el) => el.getBoundingClientRect().bottom);
   test(`14: ${width}px${touch ? ' with touch' : ''} and two accounts, a heading scrolled to and everything Shift+Tab reaches stop below the whole header`, async ({ page }) => {
     await world(page);
     await page.goto('/#visibility');
-    await expect(page.locator('header button.frame-conn')).toBeVisible();
+    await expect(page.locator('.calm-side button.frame-conn')).toBeVisible();
     await expect(page.locator('.vis-cat')).toHaveCount(4);
     for (const i of [1, 2, 0]) {
       const tile = page.locator('.vis-tile').nth(i);

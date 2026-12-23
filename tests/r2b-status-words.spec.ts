@@ -22,7 +22,7 @@ test('A8 R2-A5: a failed inventory read says "Information is unavailable" and "N
   await page.goto('/#network');
   await expect(page.locator('main [data-updated]').first()).toContainText("Information is unavailable");
   await page.goto('/#overview');
-  await expect(page.locator('[data-key="hosts"]')).toContainText('Not checked');
+  await expect(page.locator('[data-board-row="Hosts"]')).toContainText('Not checked');
   const text = await page.locator('main').innerText();
   expect(text).not.toContain("Couldn't load Inventory information");
   expect(text).not.toContain('not checked: information unavailable');
@@ -52,4 +52,10 @@ test('R2-A9: Daily says "90% full or more", as Overview does', async ({ page }) 
 test('A15: the Infra page title matches its menu name', async ({ page }) => {
   await page.goto('/#infra');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Servers');
+});
+
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('overview.Details', 'open');
+  });
 });

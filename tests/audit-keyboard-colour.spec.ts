@@ -6,7 +6,11 @@ import { installBaselineWorld } from './page-fixtures';
 // The keyboard, colour and reading audit of 2026-11-23. Every /api/ response is
 // faked, so nothing here reaches a tenant.
 
-async function open(page: Page, hash: string, ready = 'main h1') {
+async function open(page: Page, hash: string, ready = 'h1') {
+  await page.addInitScript(() => {
+    localStorage.setItem('overview.Charts', 'open');
+    localStorage.setItem('overview.Details', 'open');
+  });
   await installBaselineWorld(page);
   await page.goto(`/#${hash}`);
   await expect(page.locator(ready).first()).toBeVisible({ timeout: 20_000 });
@@ -42,8 +46,11 @@ test.describe('tips', () => {
   for (const width of [1440]) {
     test(`no tip crosses a screen edge at ${width}px`, async ({ page }) => {
       await page.setViewportSize({ width, height: 800 });
-      for (const hash of ['overview', 'daily', 'audit']) {
-        await open(page, hash, '.ov-tipwrap, .dy-tipwrap');
+      // Hash navigation leaves the previous tips mounted until the next
+      // page loads. Wait for a trigger unique to each destination first.
+      for (const [hash, ready] of [['overview', '.ov-strip .ov-tipwrap'], ['daily', '.dy-tipwrap'], ['audit', '.au-cmd .ov-tipwrap']]) {
+        await open(page, hash, ready);
+        await page.waitForLoadState('networkidle');
         await page.keyboard.press('Tab');
         const bad: string[] = [];
         // The layout width, not the window: a vertical scrollbar takes its share.

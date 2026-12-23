@@ -27,7 +27,7 @@ async function world(page: Page, status: Record<string, unknown> = {}) {
 // What VaultGate sends after the first key; Settings is the other way in.
 async function openChecklist(page: Page) {
   await page.goto('/#overview');
-  await expect(page.locator('main h1')).toHaveText('Overview', { timeout: 20_000 });
+  await expect(page.locator('h1')).toHaveText('Overview', { timeout: 20_000 });
   await page.evaluate(() => window.dispatchEvent(new Event('bx:open-setup')));
 }
 
@@ -56,7 +56,7 @@ test('2. every item can be skipped, Finish closes it with items left, and it doe
   await expect(checklist(page)).toHaveCount(0);
   // Nothing is stored to reopen it: a reload opens the dashboard alone.
   await page.reload();
-  await expect(page.locator('main h1')).toHaveText('Overview', { timeout: 20_000 });
+  await expect(page.locator('h1')).toHaveText('Overview', { timeout: 20_000 });
   await expect(checklist(page)).toHaveCount(0);
 });
 

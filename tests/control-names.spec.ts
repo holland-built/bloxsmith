@@ -54,7 +54,7 @@ const QUIET_MS = 300;
 // took the nearest background that was not fully transparent, read the first
 // three numbers out of it and treated them as solid 0-255 values. A tinted
 // button's background computes to `color(srgb 0.22 0.44 0.86 / 0.12)`, so it
-// read as rgb(0, 0, 1), near black: Overview's "View hosts" measured 3.45:1
+// read as rgb(0, 0, 1), near black: Overview's "Open server" measured 3.45:1
 // when what is painted is 5.2:1 (GUI audit w5b, 2026-11-25). Wrong the other
 // way, a see-through tint read as solid would also hide a real failure.
 function installContrastReader() {
@@ -149,6 +149,10 @@ const MUST_RENDER_CONTROLS = ['overview', 'network', 'security', 'infra', 'incid
 type Finding = { tab: string; kind: string; detail: string };
 
 test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('overview.Charts', 'open');
+    localStorage.setItem('overview.Details', 'open');
+  });
   await installBaselineWorld(page);
 });
 
@@ -388,7 +392,7 @@ test('accent text clears AA in both themes, on every tab that paints it', async 
 
 // The reader above, checked against what it must get right. A tinted button
 // whose painted contrast is under 4.5:1 must still fail, so laying the tint
-// over the panel cannot hide a real failure; and Overview's "View hosts",
+// over the panel cannot hide a real failure; and Overview's "Open server",
 // which the old reader put at 3.45:1, reads as painted (about 5.2:1).
 test('the contrast reader measures a tinted button as painted, and still catches one below AA', async ({ page }) => {
   await installBaselineWorld(page);
@@ -397,8 +401,7 @@ test('the contrast reader measures a tinted button as painted, and still catches
   await page.reload();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
   await page.evaluate(installContrastReader);
-  await page.locator('[data-problem="hosts-offline"] button').click({ timeout: 20_000 });
-  const viewHosts = page.locator('.ov-more-links a', { hasText: 'View hosts' });
+  const viewHosts = page.locator('[data-problem] a .ov-go').filter({ hasText: /^Open server$/ }).first();
   await expect(viewHosts).toBeVisible({ timeout: 20_000 });
 
   const read = await viewHosts.evaluate((real) => {
@@ -408,7 +411,7 @@ test('the contrast reader measures a tinted button as painted, and still catches
     // stays independent of the current house palette. Laid over the white
     // panel it is about 5.5:1; a reader that missed the tint would say 6:1.
     const tinted = document.createElement('span');
-    tinted.textContent = 'View hosts';
+    tinted.textContent = 'Open server';
     tinted.style.cssText = 'color: #005fc5; background: color-mix(in srgb, #6d9cfe 12%, transparent); font-size: 13px';
     real.parentElement!.appendChild(tinted);
     // The same blue label on a heavy tint: painted, about 3.1:1.
@@ -421,7 +424,7 @@ test('the contrast reader measures a tinted button as painted, and still catches
     tinted.remove();
     return out;
   });
-  expect(read.viewHosts, '"View hosts" as painted').toBeGreaterThan(4.5);
+  expect(read.viewHosts, '"Open server" as painted').toBeGreaterThan(4.5);
   expect(read.tinted, 'the old tinted look as painted').toBeGreaterThan(5.3);
   expect(read.tinted).toBeLessThan(5.7);
   expect(read.faint, 'a tinted label under AA must still fail').toBeLessThan(4.5);

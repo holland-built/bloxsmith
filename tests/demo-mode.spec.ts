@@ -1,5 +1,5 @@
 import { pickOption } from './pick-option';
-import { test, expect } from './fixtures';
+import { test, expect, openMore } from './fixtures';
 import type { Page, Route } from '@playwright/test';
 import { installBaselineWorld, openJob, shownJob } from './page-fixtures';
 import { chosen, expectStep, nextStep, pickIn, toDevice, wizard } from './wizard-helpers';
@@ -401,6 +401,7 @@ test('check 9: turning Demos off takes the examples away and back, and never rem
   await page.goto('/#automate');
   await openJob(page, 'Reserve an IP');
   await expect(examples(page)).toBeVisible();
+  await openMore(page);
   await page.getByRole('button', { name: 'Parts and settings', exact: true }).click();
   const tick = page.getByRole('dialog', { name: 'Parts and settings' }).getByRole('checkbox', { name: 'Demos' });
   await tick.click();
@@ -411,6 +412,7 @@ test('check 9: turning Demos off takes the examples away and back, and never rem
   await openJob(page, 'Reserve an IP');
   await expect(shownJob(page).locator('form, input, button').first()).toBeVisible();
   await expect(examples(page)).toHaveCount(0);
+  await openMore(page);
   await page.getByRole('button', { name: 'Parts and settings', exact: true }).click();
   await tick.click();
   await expect(tick).toBeChecked();

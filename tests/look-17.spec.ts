@@ -220,7 +220,7 @@ test('4: task 10 previews the exact record in six presses from Overview, for the
   await page.goto('/#overview');
   let presses = 0;
   const go = async (on: ReturnType<Page['locator']>) => { await on.click(); presses += 1; };
-  await go(page.locator('#main a[href="#dns"], main a[href="#dns"]').first());
+  await go(page.locator('.calm-side a[href="#dns"]').first());
   await go(rows(zones(page)).filter({ hasText: 'lab.example.' }).filter({ hasText: 'outside' }));
   await go(zones(page).getByRole('link', { name: 'Edit its records' }));
   await go(page.getByRole('button', { name: 'Edit', exact: true }).first());
@@ -399,8 +399,18 @@ test('R1: an account whose answer is the same as the last one is not left on Che
   await world(page);
   await page.clock.install({ time: FIXED_NOW });
   await open(page);
-  await switched(page);
-  await expect(rows(zones(page))).toHaveCount(0);
+  // The failure feed can arrive before inventory. Establish the first
+  // account's rows and hold the next answer until the old ones are gone.
+  await expect(rows(zones(page))).toHaveCount(ZONES.length);
+  let release!: () => void;
+  const held = new Promise<void>(resolve => { release = resolve; });
+  await page.route('**/api/data*', async route => { await held; await route.fallback(); });
+  try {
+    await switched(page);
+    await expect(rows(zones(page))).toHaveCount(0);
+  } finally {
+    release();
+  }
   await page.clock.runFor(62_000);
   await expect(rows(zones(page))).toHaveCount(ZONES.length, { timeout: 20_000 });
   await expect(rows(failed(page))).toHaveCount(NAMES.length);
@@ -495,9 +505,10 @@ for (const hash of ['#dns', '#dns?issues=1']) test(`R3: switching the view keeps
   await open(page, hash);
   const row = rows(zones(page)).filter({ hasText: 'zone-07.example.' });
   await expect(row).toBeVisible();
-  await page.waitForTimeout(600); // the landing has come into view
-  await row.evaluate((el) => el.scrollIntoView({ block: 'center' }));
-  await press(page, row);
+  // Wait for the row to stop moving instead of clicking a coordinate
+  // sampled during the filtered page's initial scroll.
+  await row.evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+  await row.click();
   const opened = detail(zones(page)).getByRole('heading', { name: 'zone-07.example.' });
   await expect(opened).toBeVisible();
   await expect(row).toBeInViewport();
@@ -734,8 +745,10 @@ test.describe('Novice', () => {
     const metric = (value: number) => ({ metric: 'm', unit: 'percent', status: 'ok', value, hosts: [] });
     await page.route('**/api/csp/dns-health', (r) => r.fulfill(json({ status: 'ok', window: 'last 24 hours', metrics: { answer_time: { ...metric(0.06), unit: 'seconds' }, success: metric(82), servfail: metric(8), nxdomain: metric(10) } })));
     await page.goto('/#overview');
-    await page.locator('[data-problem="dns-lookups-failed"]').getByRole('button', { name: /^Open/ }).click();
-    await page.locator('.ov-more').locator('a[href^="#dns"]').click();
+    await expect(page.locator('[data-verdict]')).toHaveAttribute('data-verdict', 'need');
+    const link = page.locator('[data-problem="dns-lookups-failed"] a[href^="#dns"]');
+    if (!await link.count()) await page.locator('.ov-more').click();
+    await link.click();
     await expect(rows(failed(page)).first()).toContainText('printer.corp.example.');
     await expect(rows(failed(page)).first()).toBeInViewport();
     await expect(failed(page).locator('[data-failed-summary]')).toBeInViewport();

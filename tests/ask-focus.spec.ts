@@ -1,4 +1,4 @@
-import { test, expect } from './fixtures';
+import { test, expect, openMore } from './fixtures';
 import { installBaselineWorld } from './page-fixtures';
 
 // A question that is still being sent must not pull the cursor back into the
@@ -25,6 +25,7 @@ for (const where of ['search', 'menu'] as const) {
 
     await chat.fill('Which hosts are offline?');
     await chat.press('Enter');
+    if (where === 'menu') await openMore(page);
     await page.getByRole('button', { name: where === 'search' ? 'Search' : 'Parts and settings', exact: true }).click();
     const target = where === 'search' ? page.getByRole('combobox', { name: 'Search tabs, IP or hostname' }) : page.getByRole('checkbox', { name: 'Dashboard' });
     await expect(target).toBeFocused();

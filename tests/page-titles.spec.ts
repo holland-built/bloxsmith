@@ -23,7 +23,7 @@ async function feedsWithoutFixtures(page) {
 
 async function open(page, id: string) {
   await page.goto(`/#${id}`);
-  const h1 = page.locator('main h1:not(.sr-only)').first();
+  const h1 = page.locator('h1:not(.sr-only)').first();
   await h1.waitFor({ timeout: 20000 });
   return h1;
 }

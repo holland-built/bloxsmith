@@ -112,3 +112,9 @@ for (const [servfail, nxdomain, word] of [[6, 10, 'Review'], [100, 0, 'Review'],
     await expect(dnsVerdict(page)).toHaveClass(word === 'Healthy' ? /\bok\b/ : /\bwarn\b/);
   });
 }
+
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('overview.Charts', 'open');
+  });
+});

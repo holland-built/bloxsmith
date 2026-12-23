@@ -27,6 +27,8 @@ test('a page under another lights a tab that is there', () => {
 })
 
 test('old addresses move with everything they carried', () => {
+  assert.equal(movedPart('#audit'), '#history?view=audit')
+  assert.equal(movedPart('#changes?day=yesterday'), '#history?day=yesterday')
   assert.equal(movedPart('#investigate'), '#network')
   assert.equal(movedPart('#reports'), '#best-practices')
   assert.equal(movedPart('#investigate?space=one&q=10.0.0.0%2F8'), '#network?space=one&q=10.0.0.0%2F8')
@@ -36,8 +38,8 @@ test('old addresses move with everything they carried', () => {
 
 test('a part lists only the pages that are on, with their own addresses', () => {
   const [, automation, reports] = PARTS
-  assert.deepEqual(pagesIn(automation, () => true).map((p) => p.href), ['#made', '#changes', '#made?show=deleted'])
-  assert.deepEqual(pagesIn(automation, (id) => id !== 'made').map((p) => p.id), ['changes'])
+  assert.deepEqual(pagesIn(automation, () => true).map((p) => p.href), ['#made', '#history', '#made?show=deleted'])
+  assert.deepEqual(pagesIn(automation, (id) => id !== 'made').map((p) => p.id), ['history'])
   assert.ok(!pagesIn(reports, (id) => id !== 'health-report').some((p) => p.id === 'health-report'))
 })
 

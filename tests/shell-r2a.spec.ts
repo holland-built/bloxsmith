@@ -41,7 +41,7 @@ test('the header names what did not load', async ({ page }) => {
   await installBaselineWorld(page);
   await page.route('**/api/data*', (r) => json(r, inventory({ hosts: 'error' })));
   await page.goto('/#overview');
-  const state = page.locator('header [data-state]');
+  const state = page.locator('.calm-side [data-state]');
   await expect(state).toHaveText("Hosts didn't load", { timeout: 20_000 });
 });
 
@@ -49,9 +49,9 @@ test('the header does not warn on a page that shows none of what failed', async 
   await installBaselineWorld(page);
   await page.route('**/api/data*', (r) => json(r, inventory({ hosts: 'error', subnets: 'error', leases: 'error' })));
   await page.goto('/#ai');
-  await expect(page.locator('header .frame-conn')).toBeVisible({ timeout: 20_000 });
+  await expect(page.locator('.calm-side .frame-conn')).toBeVisible({ timeout: 20_000 });
   await page.waitForTimeout(1500);
-  await expect(page.locator('header [data-state]')).toHaveCount(0);
+  await expect(page.locator('.calm-side [data-state]')).toHaveCount(0);
 });
 
 test('"Changes allowed" is not in the warning colour', async ({ page }) => {
@@ -89,7 +89,7 @@ test('at 1024 a partial failure still names what failed', async ({ page }) => {
     _totals: { degraded: false },
   }));
   await page.goto('/#overview');
-  await expect(page.locator('header [data-state]')).toHaveText("Hosts didn't load", { timeout: 20_000 });
+  await expect(page.locator('.calm-side [data-state]')).toHaveText("Hosts didn't load", { timeout: 20_000 });
 });
 
 // Codex review round 2. The header warned on any page that reads /api/data, so
@@ -109,13 +109,13 @@ test.describe('a hosts failure', () => {
     await page.goto('/#network');
     await expect(page.locator('[data-panel-id="network-exhaustion"]')).toBeVisible({ timeout: 20_000 });
     await page.waitForTimeout(1500);
-    await expect(page.locator('header [data-state]')).toHaveCount(0);
+    await expect(page.locator('.calm-side [data-state]')).toHaveCount(0);
   });
 
   test('is still named on Infra, which shows hosts', async ({ page }) => {
     await installBaselineWorld(page);
     await hostsFailed(page);
     await page.goto('/#infra');
-    await expect(page.locator('header [data-state]')).toHaveText("Hosts didn't load", { timeout: 20_000 });
+    await expect(page.locator('.calm-side [data-state]')).toHaveText("Hosts didn't load", { timeout: 20_000 });
   });
 });

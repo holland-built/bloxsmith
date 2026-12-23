@@ -1,3 +1,4 @@
+import HistoryItem from '../components/HistoryItem.jsx'
 import TextInput from '../components/ax/TextInput.jsx'
 import Button from '../components/ax/Button.jsx'
 import { useEffect, useMemo, useReducer, useRef, useState } from 'react'
@@ -147,7 +148,7 @@ export default function Audit() {
 
   return (
     <div data-layout="record" className="w-full px-6 py-5">
-      <PageTitle className="mb-4" end={<UpdatedPill api={chain} />}>Activity</PageTitle>
+      <PageTitle className="mb-4" end={<UpdatedPill api={chain} />}>History</PageTitle>
       <TrustStrip chain={chain} entries={entries} />
       {/* The panelIds sit on the call sites, not only on the Card each wrapper
           returns: CardGrid reads panelId off its OWN direct children to apply a
@@ -525,6 +526,7 @@ function LoadOlder({ more }) {
 
 function AuditTable({ raw, entries, chain, panelId, more }) {
   const [filter, setFilter] = useState('')
+  const [actor, setActor] = useState('')
   const [event, setEvent] = useState('')
   const [sort, setSort] = useState({ key: 'ts', dir: 'desc' })
   const [nightlyOpen, setNightlyOpen] = useState(false)
@@ -537,10 +539,11 @@ function AuditTable({ raw, entries, chain, panelId, more }) {
   const filtered = useMemo(() => {
     const q = filter.trim().toLowerCase()
     return entries.filter((r) => {
+      if (actor && r.actor !== actor) return false
       if (event && r.event !== event) return false
       return !q || r._search.includes(q)
     })
-  }, [entries, filter, event])
+  }, [entries, filter, event, actor])
 
   const sorted = useMemo(() => {
     const arr = [...filtered]
@@ -575,7 +578,7 @@ function AuditTable({ raw, entries, chain, panelId, more }) {
       label: 'Actor',
       sortable: true,
       render: (v) => (
-        <span className="block truncate max-w-[140px]" title={v}>{v || '—'}</span>
+        <span className="block truncate max-w-[140px]" title={v}>{v ? <button className="text-link" onClick={() => { setFilter(v); setActor(v) }}>{v}</button> : '—'}</span>
       ),
     },
     { key: 'event', label: 'Event', sortable: true, render: (v) => <EventPill event={v} /> },
@@ -618,7 +621,7 @@ function AuditTable({ raw, entries, chain, panelId, more }) {
             aria-label="Filter audit entries"
             placeholder="Filter…"
             value={filter}
-            onChange={(e) => setFilter(e.target.value)}
+            onChange={(e) => { setActor(''); setFilter(e.target.value) }}
             className={`${FIELD_CLS} w-[150px] max-w-full`}
           />
           <Select
@@ -744,9 +747,10 @@ function CspAuditTable({ panelId, portal }) {
 
   // Newest first, like the Audit log above it (GUI audit R2-C11). A row with
   // no readable time keeps its place at the end.
+  const [person, setPerson] = useState('')
   const rows = useMemo(
-    () => [...(result?.rows ?? [])].sort((a, b) => (Date.parse(b.ts) || 0) - (Date.parse(a.ts) || 0)),
-    [result],
+    () => [...(result?.rows ?? [])].filter(r => !person || r.user === person).sort((a, b) => (Date.parse(b.ts) || 0) - (Date.parse(a.ts) || 0)),
+    [result, person],
   )
 
   const columns = [
@@ -757,13 +761,13 @@ function CspAuditTable({ panelId, portal }) {
       keep: true,
       render: (v, r) => (
         <span className="block truncate max-w-[160px]" title={r.user}>
-          {r.user || '—'} {r.who_kind && <span className="text-dim text-note">({whoKindWord(r.who_kind)})</span>}
+          {r.user ? <button className="text-link" onClick={() => { setPerson(r.user); setQ(r.user); runSearch(r.user) }}>{r.user}</button> : '—'} {r.who_kind && <span className="text-dim text-note">({whoKindWord(r.who_kind)})</span>}
         </span>
       ),
     },
     // Plain words on screen; the Portal's own name stays in the title.
     { key: 'action', label: 'Action', render: (v) => <span title={v || undefined}>{actionWord(v) || '—'}</span> },
-    { key: 'resource', label: 'Resource', render: (v) => <span title={v || undefined}>{resourceWord(v) || '—'}</span> },
+    { key: 'resource', label: 'Resource', render: (v, row) => <span title={v || undefined}>{resourceWord(v) || '—'}<HistoryItem row={row} /></span> },
     {
       key: 'result',
       label: 'Result',
@@ -788,7 +792,7 @@ function CspAuditTable({ panelId, portal }) {
             aria-label="Search user or resource"
             placeholder="Search user or resource…"
             value={q}
-            onChange={(e) => setQ(e.target.value)}
+            onChange={(e) => { setPerson(''); setQ(e.target.value) }}
             onKeyDown={(e) => e.key === 'Enter' && runSearch(q)}
             className={`${FIELD_CLS} w-[220px] max-w-full`}
           />

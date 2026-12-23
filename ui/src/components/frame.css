@@ -39,7 +39,7 @@
   position: absolute; top: 4px; right: 4px; width: 8px; height: 8px; border-radius: 50%;
   background: var(--color-warn); border: 2px solid var(--color-bg); box-sizing: content-box;
 }
-.frame-root :is(.frame-top, .frame-foot, .frame-sub) :is(a, button, select, summary, input):focus-visible { outline: 2px solid var(--color-accent-mark); outline-offset: 1px; }
+.frame-root :is(.frame-top, .frame-foot) :is(a, button, select, summary, input):focus-visible { outline: 2px solid var(--color-accent-mark); outline-offset: 1px; }
 
 /* The account. It wraps and is never cut. */
 .frame-where { min-width: 0; display: flex; align-items: center; }
@@ -50,14 +50,8 @@
 .frame-conn-body > span { font-size: var(--text-body); overflow-wrap: anywhere; }
 .frame-conn-body > span:first-child { color: var(--color-txt); }
 
-/* ---------- the title line: the page, and the other pages of its part ---------- */
+/* ---------- the title line: the page and its controls ---------- */
 .page-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 20px; min-height: 44px; }
-.frame-sub { display: flex; flex-wrap: wrap; gap: 4px; }
-.frame-sub a {
-  padding: 6px 8px; border-radius: 6px 6px 0 0; border-bottom: 2px solid transparent;
-  color: var(--color-txt); font-size: var(--text-body); font-weight: 400; text-decoration: none; white-space: nowrap;
-}
-.frame-sub a[aria-current='page'] { background: var(--color-fill-quiet); color: var(--color-accent-mark); border-bottom-color: var(--color-accent-mark); font-weight: 500; }
 
 /* What sits at the right end of the title line: a search box, one button, one status. */
 .page-end { margin-inline-start: auto; display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
@@ -121,10 +115,10 @@
 .frame-refresh[data-off] button { color: var(--color-warn); }
 
 @media (hover: hover) {
-  .frame-parts a:not([aria-current]):hover, .frame-sub a:not([aria-current]):hover { background: var(--frame-hover); }
+  .frame-parts a:not([aria-current]):hover { background: var(--frame-hover); }
   .frame-icon:not(:disabled):hover, .frame-conn:hover, .parts-row:not(.parts-look):hover { background: var(--frame-hover); }
 }
-@media (forced-colors: active) { :is(.frame-parts, .frame-sub) a[aria-current='page'] { border-bottom-color: Highlight; } }
+@media (forced-colors: active) { :is(.frame-parts) a[aria-current='page'] { border-bottom-color: Highlight; } }
 /* A narrow window: the header gives up room between things before anything wraps. */
 @media (max-width: 1100px) { :root { --frame-gutter: 24px; } .frame-top { gap: 14px; } .frame-parts a { padding-inline: 7px; } }
 
@@ -151,4 +145,3 @@
 .search-wait input { width: 100%; padding: 12px 16px; background: transparent; color: var(--color-txt); font-size: var(--text-copy); outline: 2px solid var(--color-accent-mark); outline-offset: -2px; border-radius: inherit; }
 
 /* Links to the other pages of a part mean nothing on paper. */
-@media print { .frame-sub { display: none; } }

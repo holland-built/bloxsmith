@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as model from './model.js'
-import { allClear, canTellNew, changeSummary, changeWords, checkedAt, dnsLineWords, dnsTrend, emptyListWords, evidenceFor, fullestNetwork, isRefused, keyNumbers, licenseSummary, newIssuesWords, openProblems, pageVerdict, problemCells, provenVerdict, quietRows, rankProblems, securityWords, sinceWords, sourceState, upCount, vsWords, withNetworks } from './model.js'
+import { inventorySummary, headingWords, allClear, canTellNew, changeSummary, changeWords, checkedAt, dnsLineWords, dnsTrend, emptyListWords, evidenceFor, fullestNetwork, isRefused, keyNumbers, licenseSummary, newIssuesWords, openProblems, pageVerdict, problemCells, provenVerdict, quietRows, rankProblems, securityWords, sinceWords, sourceState, upCount, vsWords, withNetworks } from './model.js'
 
 const svc = (word, sev) => ({ v: { word, sev } })
 const NOW = 1_800_000_000
@@ -631,4 +631,45 @@ test('good to know: hosts in no good state and licenses that ran out, and nothin
   assert.deepEqual(rows.map(r => [r.key, r.sev]), [['hosts-unsure', 'note'], ['licenses-expired', 'note']])
   assert.deepEqual(rows.map(r => problemCells(r, board([]), new Date(nowMs)).count), ['1', '1'])
   assert.equal(problemCells(rows[1], board([]), new Date(nowMs)).since, 'Dec 1')
+})
+
+test('Overview heading says Checking while reads are on their way, never 0 or a tick', async () => {
+  const { headingWords } = await import('./model.js')
+  const board = { reading: true, sources: [{ title: 'Inventory', state: 'loading' }], inventory: { loading: true }, data: null }
+  const h = headingWords({ board, rows: [], clear: false, licenses: { loading: true }, summary: '0 zones' })
+  assert.equal(h.title, 'Checking…')
+  assert.equal(h.state, 'checking')
+  assert.equal(h.scope, '')
+})
+
+test('Overview heading names every read that failed and never calls it fine', async () => {
+  const { headingWords } = await import('./model.js')
+  const board = { reading: false, sources: [{ title: 'Inventory', state: 'ok' }, { title: 'Security', state: 'failed' }, { title: 'Incidents', state: 'partial' }], inventory: {}, data: {} }
+  const h = headingWords({ board, rows: [], clear: true, licenses: { data: { licenses: [] } }, summary: '3 zones' })
+  assert.equal(h.title, 'Not fully checked')
+  assert.equal(h.beside, 'Security not checked · Incidents not fully checked')
+  const down = headingWords({ board: { ...board, sources: [] }, rows: [{}, {}], clear: false, licenses: { loading: false, data: null }, summary: '3 zones' })
+  assert.equal(down.title, '2 things need you')
+  assert.equal(down.beside, 'Licenses not checked')
+})
+
+test('an unsuccessful license response rules out All clear', () => {
+  const h = headingWords({ board: {}, rows: [], clear: true, licenses: { data: { status: 'error', licenses: [] } } })
+  assert.equal(h.state, 'unsure')
+  assert.equal(h.beside, 'Licenses not checked')
+})
+
+test('only inventory that answered belongs after Checked', () => {
+  const data = { _meta: { zones: 'error', subnets: 'empty', hosts: 'ok' }, zones: [], subnets: [], hosts: [{}] }
+  const h = headingWords({ board: { data }, rows: [], clear: true, summary: inventorySummary(data) })
+  assert.equal(h.scope, 'Checked 0 networks, 1 server')
+  assert.equal(h.beside, 'zones not checked')
+  assert.equal(h.state, 'unsure')
+})
+
+test('a failed refresh with an earlier license list is a partial check', () => {
+  const licenses = { data: { status: 'ok', licenses: [{}] }, error: new Error('offline') }
+  const h = headingWords({ board: {}, rows: [], clear: true, licenses })
+  assert.equal(h.state, 'unsure')
+  assert.equal(h.beside, 'Licenses not fully checked')
 })

@@ -1,4 +1,4 @@
-import { test, expect, showEveryPanel } from './fixtures';
+import { test, expect, openSideMore, showEveryPanel } from './fixtures';
 import type { Page, Route } from '@playwright/test';
 import { pickOption } from './pick-option';
 import { nextStep, pickNetwork, wizard } from './wizard-helpers';
@@ -67,33 +67,34 @@ const single = (page: Page, run: string) => page.locator(`[data-made-list] [data
 const empty = (page: Page, run: string) => page.locator(`[data-made-list] [data-made-item="job:${run}"]`);
 const undo = (page: Page, id = 'j1') => job(page, id).getByRole('button', { name: /^Undo / });
 const plan = (page: Page) => page.locator('[data-remove-plan]');
-const part = (page: Page, name: string) => page.getByRole('navigation', { name: 'Parts' }).getByRole('link', { name, exact: true }).click();
-const sub = (page: Page, name: string) => page.locator('.frame-sub').getByRole('link', { name, exact: true }).click();
+const openPage = async (page: Page, name: string) => {
+  if (name === 'Made in Bloxsmith') await openSideMore(page);
+  await page.locator('.calm-side').getByRole('link', { name, exact: true }).click();
+};
 const again = (page: Page) => page.getByRole('button', { name: 'Refresh now' }).first().click();
 const view = (page: Page, name: 'Novice' | 'Advanced') => showEveryPanel(page, name === 'Advanced');
 const openYesterday = async (page: Page) => { await page.goto('/#changes?day=yesterday'); await expect(rows(page).first()).toBeVisible({ timeout: 20_000 }); };
 const noSideways = async (page: Page) => expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
 
-test('4: task 8, the person behind 500 newer changes is three presses from Overview', async ({ page }) => {
+test('4: task 8, the person behind 500 newer changes is two presses from Overview', async ({ page }) => {
   const newer = Array.from({ length: 500 }, (_, i) => change(`t${i}`, new Date(FIXED_NOW.getTime() - i * 60_000).toISOString()));
   // Yesterday alone is also past the limit: the newest 500 hold no person.
   const busy = Array.from({ length: 500 }, (_, i) => change(`y${i}`, new Date(Date.parse('2026-01-01T04:59:00Z') - i * 30_000).toISOString()));
   await world(page, { rolling: newer, day: (kind) => (kind === 'people' ? answer([SAM]) : answer(busy, { truncated: true })) });
   await page.goto('/#overview');
-  await part(page, 'Automation');
-  await sub(page, 'All changes');
+  await openPage(page, 'History');
   await press(page, 'Yesterday');
   await expect(rows(page).first()).toContainText('Changed a DNS zone');
   await expect(rows(page).first()).toContainText('sam.rivera · Infoblox Portal');
   await expect(rows(page).first()).toContainText('9:20 AM');
   await expect(detail(page)).toContainText('Dec 31, 2025, 9:20:00 AM EST');
-  await expect(detail(page)).toContainText('Infoblox records the kind of item, not its name.');
+  await expect(detail(page)).toContainText('A change made through Bloxsmith can also be listed here.');
   // What was left out is said, with the count of what is here.
   await expect(gaps(page)).toContainText('Every change by people is here. Automatic changes before');
   await expect(day(page)).toContainText('1 by people · 500 automatic');
 });
 
-test('4, 6: task 6, Undo is two presses, sends a dry check only, and nothing is deleted until confirmed once', async ({ page }) => {
+test('4, 6: task 6, Undo is three presses from Overview, sends a dry check only, and nothing is deleted until confirmed once', async ({ page }) => {
   await world(page);
   let gone = false;
   await page.route('**/api/desk/runs*', (r) => json(r, { tenant: HERE, runs: [gone ? { ...J1, status: 'removed', objects: J1.objects.map((o) => ({ ...o, state: 'removed' })) } : J1] }));
@@ -104,7 +105,7 @@ test('4, 6: task 6, Undo is two presses, sends a dry check only, and nothing is 
     return json(r, { ok: true });
   });
   await page.goto('/#overview');
-  await part(page, 'Automation');
+  await openPage(page, 'Made in Bloxsmith');
   await expect(job(page)).toContainText('Network demo-aws');
   await undo(page).click();
   await expect(plan(page)).toContainText('10.251.0.0/24');
@@ -121,9 +122,9 @@ test('4, 6: task 6, Undo is two presses, sends a dry check only, and nothing is 
   await undo(page).click();
   await plan(page).getByRole('button', { name: 'Make these 2 changes' }).dblclick();
   // Going to another page while it is being sent does not lose the answer.
-  await sub(page, 'All changes');
+  await openPage(page, 'History');
   await expect(page.getByRole('group', { name: 'Which changes' })).toBeVisible();
-  await sub(page, 'Made in Bloxsmith');
+  await openPage(page, 'Made in Bloxsmith');
   await expect(page.getByText('Nothing made in Bloxsmith is still there.')).toBeVisible();
   await expect(job(page)).toHaveCount(0);
   expect(writes.slice(2)).toEqual([{ path: '/api/desk/remove', body: { run: 'j1', dry: false, ids: ['s/1', 'a/1'] } }]);
@@ -243,7 +244,7 @@ test('recheck 1: a job that ended with nothing recorded stays in the list and sa
   await shoot(page, 'ended-job');
   // Still there after another read, and after a look at another page.
   await again(page);
-  await sub(page, 'All changes');
+  await openPage(page, 'History');
   await expect(page.getByRole('group', { name: 'Which changes' })).toBeVisible();
   await page.goBack();
   await expect(line).toContainText(LOST);
@@ -267,7 +268,7 @@ test('recheck 1: jobs with no clear record are listed with the way to Activity, 
   await page.goto('/#made');
   for (const id of ['a', 'b']) {
     await expect(empty(page, id)).toContainText('It ended without a clear record.');
-    await expect(empty(page, id).getByRole('link', { name: 'Look in Activity' })).toHaveAttribute('href', '#audit');
+    await expect(empty(page, id).getByRole('link', { name: 'Look in History' })).toHaveAttribute('href', '#audit');
   }
   await expect(empty(page, 'c')).toHaveCount(0);
 });
@@ -482,11 +483,11 @@ test('G: a link to yesterday works, again after leaving it, and with Back', asyn
   await world(page);
   await openYesterday(page);
   await press(page, 'Last 24 hours');
-  await expect(page).toHaveURL(/#changes$/);
+  await expect(page).toHaveURL(/#history$/);
   await expect(page.locator('[data-changes-group]').first()).toBeVisible();
   await page.goBack();
   await expect(rows(page).first()).toBeVisible();
-  await sub(page, 'All changes');
+  await openPage(page, 'History');
   await expect(day(page)).toHaveCount(0);
   await page.evaluate(() => { location.hash = '#changes?day=yesterday'; });
   await expect(rows(page).first()).toBeVisible();
@@ -510,7 +511,7 @@ test('7, 8, D: Activity keeps its log first, its searches through a switch, and 
   const entries = [{ seq: 0, ts: 1767261600, actor: 'sam', event: 'dns-record-create-unreadable', detail: { name_in_zone: 'lost-record' }, hash: 'h', prev_hash: '' }];
   await page.route('**/api/audit/log*', (r) => json(r, { ...verdict, entries, total: 1, truncated: false }));
   await page.goto('/#changes');
-  await page.getByRole('link', { name: 'Activity in Bloxsmith' }).click();
+  await page.getByRole('link', { name: 'History in Bloxsmith' }).click();
   await expect(page.locator('[data-panel-id="audit-log"]')).toContainText('lost-record');
   await expect(page.locator('[data-verdict="ok"]')).toContainText('Intact');
   await expect(page.locator('[data-panel-id="audit-csp-portal"]')).toHaveCount(0);

@@ -5,6 +5,7 @@
 @media (hover: hover) { .chg-activity:hover { text-decoration: underline; } }
 
 .chg-table { table-layout: fixed; }
+.chg-table tbody tr:not(.chg-more, .calm-group) :is(th, td) { padding-block: 6px; }
 .chg-table .chg-kind, .chg-table .chg-did { width: 17%; }
 .chg-table .chg-result { width: 14%; }
 .chg-table .chg-when { width: 19%; }
@@ -14,7 +15,7 @@
 .chg-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border-block: 1px solid var(--color-border) }
 .chg-tile { display: flex; flex-direction: column; gap: 6px; padding: 12px 16px 10px; border-right: 1px solid var(--color-border); min-width: 0; color: var(--ov-ink2) }
 .chg-tile:last-child { border-right: 0 }
-.chg-tile .ov-num { color: var(--ov-ink) }
+.chg-tile .ov-num { color: var(--text, var(--ov-ink)) }
 .chg-tile .ov-num.chg-alarm { color: var(--ov-crit) }
 .chg-line { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
 .chg-do { color: var(--ov-muted) }

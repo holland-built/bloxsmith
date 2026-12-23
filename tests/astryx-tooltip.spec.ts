@@ -58,7 +58,8 @@ for (const failure of [false, true]) {
       await expect(loadedTip).toBeVisible();
       const box = await loadedTip.boundingBox();
       expect(box!.x).toBeGreaterThanOrEqual(0);
-      expect(box!.x + box!.width).toBeLessThanOrEqual(390);
+      const viewportWidth = await page.evaluate(() => document.documentElement.clientWidth);
+      expect(box!.x + box!.width).toBeLessThanOrEqual(viewportWidth);
       await page.keyboard.press('Escape');
       await expect(loadedTip).toBeHidden();
       await page.keyboard.press('Shift');

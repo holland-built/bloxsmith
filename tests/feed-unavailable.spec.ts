@@ -31,14 +31,15 @@ function dataPayload(overrides: { hosts?: unknown[]; subnets?: unknown[]; auditL
 
 test.describe('Overview → Hosts row of the service board (hosts feed)', () => {
   const hostsRow = (page: import('@playwright/test').Page) => page.locator('[data-board] [data-board-row="Hosts"]');
-  // The count itself is on the Hosts cell in Key numbers.
-  const hostsTile = (page: import('@playwright/test').Page) => page.getByRole('region', { name: 'Key numbers' }).locator('[data-key="hosts"]');
+  // The detail line carries the host count.
+  const hostsTile = (page: import('@playwright/test').Page) => hostsRow(page).locator('td > div');
 
   test('hosts feed error says unavailable and not checked, never "None open" or a zero', async ({ page }) => {
     await page.route('**/api/data*', (route) =>
       fulfillJson(route, dataPayload({ hosts: [], meta: { hosts: 'error' } })),
     );
     await page.goto('/#overview');
+    await expect(page.locator('[data-verdict]')).not.toContainText('0 servers');
     const row = hostsRow(page);
     await expect(row).toContainText('Not checked', { timeout: 20_000 });
     await expect(hostsTile(page)).toContainText('Not checked');
@@ -350,5 +351,11 @@ test.describe('Audit → Activity Summary panel (audit chain)', () => {
     await expect(card.getByText(/Showing the newest/)).toHaveCount(0);
     await expect(card.getByRole('button', { name: 'Load older' })).toHaveCount(0);
     await expect(page.locator(SUMMARY_CARD).getByText(new RegExp(`${total} recorded events`, 'i'))).toBeVisible();
+  });
+});
+
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('overview.Details', 'open');
   });
 });

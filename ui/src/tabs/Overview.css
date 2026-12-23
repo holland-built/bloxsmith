@@ -107,7 +107,7 @@
 .ov-service-key > span { display: inline-flex; gap: 8px; align-items: center }
 .ov-service-key .ov-day { width: 12px; height: 12px; border-radius: 3px }
 /* An empty list takes only the room it needs, however tall the panel beside it. */
-.ov-charts [data-panel-id].ov-short { align-self: start }
+.ov-fold [data-panel-id].ov-short { align-self: start }
 @media (max-width: 1180px) {
   .ov-charts [data-card-grid] { --grid-tracks: 2; grid-template-columns: repeat(2, minmax(0, 1fr)) }
   .ov-charts [data-panel-id][class] { grid-column: span 2 / span 2 }

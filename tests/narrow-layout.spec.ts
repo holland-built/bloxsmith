@@ -146,7 +146,7 @@ test('the setup close button keeps its size', async ({ page }) => {
   await installBaselineWorld(page);
   await page.setViewportSize({ width: 1024, height: 900 });
   await page.goto('/#overview');
-  await expect(page.locator('main h1')).toHaveText('Overview', { timeout: 20_000 });
+  await expect(page.locator('h1')).toHaveText('Overview', { timeout: 20_000 });
   await page.evaluate(() => window.dispatchEvent(new Event('bx:open-setup')));
   const b = (await page.getByRole('dialog', { name: 'Finish setting up' }).getByRole('button', { name: 'Close' }).boundingBox())!;
   expect(b.width).toBeGreaterThanOrEqual(32);

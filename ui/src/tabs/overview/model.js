@@ -229,7 +229,7 @@ export const DNS_FAILED_REVIEW = 5
 
 function lookupsProblem(b) {
   if (b.name !== 'DNS' || !(b.failShare >= DNS_FAILED_REVIEW)) return null
-  return { key: 'dns-lookups-failed', sev: 'warn', title: `${fmtShare(b.failShare)} of DNS lookups failed`, sub: 'last 24 hours', href: '#dns', ask: 'Why are DNS lookups failing?', seen: null, health: true }
+  return { key: 'dns-lookups-failed', sev: 'warn', title: `${fmtShare(b.failShare)} of DNS lookups failed`, sub: 'last 24 hours', href: '#dns?failed=1', ask: 'Why are DNS lookups failing?', seen: null, health: true }
 }
 
 /** The same shares the DNS row shows when it is a problem. */
@@ -682,4 +682,48 @@ export function provenVerdict(verdict, { calm, sources = [], problems = [], host
   if (sources.some((s) => s.state === 'loading')) return { ...verdict, tone: 'none', word: 'Checking', line: 'Some readings are still on their way' }
   if (sources.every((s) => s.state === 'ok')) return unsureHosts(hosts).length ? { ...verdict, tone: 'none', word: 'Status unconfirmed', line: 'Some hosts are not confirmed as working' } : verdict
   return { ...verdict, tone: 'none', word: 'Status unconfirmed', line: 'Some readings could not be checked' }
+}
+
+export function inventorySummary(data) {
+  const counts = []
+  const missing = []
+  if (data) {
+    for (const [key, label] of [['zones', 'zone'], ['subnets', 'network'], ['hosts', 'server']]) {
+      const { rows, status } = sliceState(data, key)
+      if (status === 'error') missing.push(label + 's')
+      else counts.push(rows.length + ' ' + label + (rows.length === 1 ? '' : 's'))
+    }
+  }
+  return { checked: counts.join(', '), missing }
+}
+
+const said = (names, words, noun = 'readings') => (names.length > 2 ? `${names.length} ${noun} ${words}` : `${names.join(' and ')} ${words}`)
+
+/**
+ * Overview's heading: the count of what is listed, "Checking…" while any read
+ * is still on its way, and beside it every read that failed or came back short,
+ * by name. A read that failed is never counted as fine, and nothing says 0 or
+ * shows a tick before every read has answered. `scope` is what was read and
+ * `beside` what was not.
+ */
+export function headingWords({ board, rows, clear, unchecked = [], licenses, summary }) {
+  const sources = board.sources ?? []
+  const licensesDown = !!licenses && !licenses.loading && (!licenses.data || licenses.data.status === 'error')
+  const staleLicenses = !licensesDown && !!licenses?.data && !!licenses.error
+  const loading = !!board.reading || sources.some((s) => s.state === 'loading') || (!!board.inventory?.loading && !board.data) || (!!licenses?.loading && !licenses.data)
+  const failed = [...new Set([...(summary?.missing ?? []), ...sources.filter((s) => s.state === 'failed').map((s) => s.title), ...(licensesDown ? ['Licenses'] : [])])]
+  // The services a short read leaves unsure say it best; a short read that
+  // touches no service is named itself.
+  const shortReads = sources.filter((s) => s.state === 'stale' || s.state === 'partial').map((s) => s.title).filter((n) => !failed.includes(n))
+  const short = unchecked.filter((n) => !failed.includes(n))
+  const checked = summary?.checked ?? summary
+  const scope = board.inventory?.stale ? 'Earlier inventory' : board.feedDown ? 'Inventory unavailable' : board.data && checked ? 'Checked ' + checked : ''
+  const beside = [failed.length && said(failed, 'not checked'),
+    short.length ? said(short, 'not fully checked', 'services') : shortReads.length && said(shortReads, 'not fully checked'),
+    staleLicenses && 'Licenses not fully checked'].filter(Boolean).join(' · ')
+  const unsure = !!(failed.length || short.length || shortReads.length || staleLicenses)
+  if (loading) return { state: 'checking', title: 'Checking…', scope, beside }
+  if (rows.length) return { state: 'need', title: rows.length === 1 ? '1 thing needs you' : `${rows.length} things need you`, scope, beside }
+  if (clear && !unsure) return { state: 'clear', title: '✓ All clear', scope, beside }
+  return { state: 'unsure', title: 'Not fully checked', scope, beside }
 }

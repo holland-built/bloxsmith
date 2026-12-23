@@ -18,7 +18,7 @@ for (const width of [1440]) {
       await page.setViewportSize({ width, height: 900 });
       await installBaselineWorld(page);
       await page.goto(`/#${id}`);
-      await expect(page.locator('main h1').first()).toBeVisible({ timeout: 20_000 });
+      await expect(page.locator('h1').first()).toBeVisible({ timeout: 20_000 });
       await page.waitForLoadState('networkidle');
       const ovals = await page.evaluate(() => {
         const bad: string[] = [];

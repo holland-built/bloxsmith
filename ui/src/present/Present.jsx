@@ -1,6 +1,6 @@
 import { Component, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { IB_LOGO } from '../lib/ibLogo.js'
-import { litPage, pagesIn, partOf, PARTS } from '../lib/parts.js'
+import { partOf, PARTS } from '../lib/parts.js'
 import { checkSamples, samples } from '../lib/samples.js'
 import { Fact, Fold, Icon, Tag } from './parts.jsx'
 import { STOPS } from './stops.js'
@@ -62,17 +62,6 @@ function Parts({ part, ready, onGo, onDemos }) {
   return <nav aria-label="Parts" className="frame-parts">{PARTS.map((p) => <Tab key={p.id} id={p.id} label={p.label} lit={p === part} onOpen={open(p)} />)}</nav>
 }
 
-/** The pages of that part, beside the title. Grid health is off, as it is in a new app. */
-function Pages({ part, page, ready, onGo }) {
-  const pages = pagesIn(part, (id) => id !== 'health-report')
-  if (pages.length < 2) return null
-  const lit = litPage(page)
-  const open = (id) => {
-    const stop = STOPS.findIndex((s) => s.page === id)
-    return ready && stop >= 0 ? () => onGo(stop) : null
-  }
-  return <nav aria-label={`${part.label} pages`} className="frame-sub">{pages.map((p) => <Tab key={p.id} id={p.id} label={p.label} lit={p.id === lit} onOpen={open(p.id)} />)}</nav>
-}
 
 function Trouble({ title, problems }) {
   return (
@@ -250,7 +239,6 @@ export default function Present() {
             <p role="status" className="pv-said">{presenting ? `Stop ${tour.stop + 1} of ${STOPS.length}, ${stop.title}` : ''}</p>
             <div className="page-head">
               <h1 className="page-title" tabIndex={-1} ref={title}>{heading}</h1>
-              <Pages part={part} page={page} ready={ready} onGo={onGo} />
               <div className="page-end">{!presenting ? <ReadyAnswer checks={checks} /> : check.ok && stop.End && <stop.End data={samples} />}</div>
             </div>
             <p className="pv-paper">Sample data only. These are made-up figures, not readings from a real network.</p>

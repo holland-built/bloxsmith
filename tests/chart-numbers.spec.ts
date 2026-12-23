@@ -126,3 +126,10 @@ for (const [name, rows] of [['any data', [['ws-014.lab', '48211'], ['ws-020.lab'
     await same(name, await spoken(page, page.locator('[data-chart-result]')));
   });
 }
+
+// Exercise the panels with their sections already open.
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('overview.Charts', 'open');
+  });
+});

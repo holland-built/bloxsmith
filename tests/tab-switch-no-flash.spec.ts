@@ -120,7 +120,7 @@ test('switching tabs never blanks the page, and logs no console error', async ({
   });
 
   await page.goto('/#overview');
-  await expect(page.locator('main h1')).toBeVisible();
+  await expect(page.locator('h1')).toBeVisible();
 
   // Counted, not assumed — see the note on MIN_SAMPLES. `delayedNow` is read
   // and reset around each switch so a switch can be told apart from a cached
@@ -148,7 +148,7 @@ test('switching tabs never blanks the page, and logs no console error', async ({
       const tick = () => {
         if (!w.__sampling) return;
         w.__flashSamples.push({
-          h1: main?.querySelector('h1')?.textContent?.trim() ?? null,
+          h1: document.querySelector('h1')?.textContent?.trim() ?? null,
           kids: main?.childElementCount ?? 0,
         });
         requestAnimationFrame(tick);
@@ -158,7 +158,7 @@ test('switching tabs never blanks the page, and logs no console error', async ({
     }, to);
 
     // The destination tab is up only when its OWN heading is on screen.
-    await expect(page.locator('main h1')).toHaveText(heading);
+    await expect(page.locator('h1')).toHaveText(heading);
     await page.evaluate(() => {
       (window as any).__sampling = false;
     });

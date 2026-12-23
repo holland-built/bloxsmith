@@ -61,12 +61,14 @@ export function networkRows(list, { all = list, spaces = new Map(), shared = new
     const name = said(s.name) && s.name !== s.addr && s.name !== title ? s.name : null
     const site = said(s.site)
     const space = spaces.get(s.id) ?? null
+    const sharedRange = seen.get(title) > 1 || shared.has(title)
     const used = use.known ? use.used : null
     return {
       id: s.id || `${title}|${i}`,
       title,
       note: [...new Set([name, site])].filter(Boolean).join(' · ') || null,
-      where: space?.name || (seen.get(title) > 1 || shared.has(title) ? SAME_ADDRESS : null),
+      sharedRange,
+      where: space?.name || (sharedRange ? SAME_ADDRESS : null),
       number: use.known ? `${n(use.free)} free` : use.pct === null || num(s.used) > num(s.total) ? 'Not known' : `${use.pct}% full`,
       status: statusOf(s, use),
       group: site,

@@ -57,7 +57,7 @@ async function open(page: Page, hash: string, ready: () => Promise<void>) {
 }
 
 const overviewReady = (page: Page) => () =>
-  expect(page.getByRole('region', { name: 'Key numbers' }).locator('[data-key="hosts"]')).toContainText(/\d+\s*of \d+/, { timeout: 20_000 });
+  expect(page.locator('[data-verdict]')).toContainText(/Checked .*3 servers/, { timeout: 20_000 });
 
 test('Overview: /api/data is fetched twice a minute, not three times', async ({ page }) => {
   const c = await open(page, 'overview', overviewReady(page));
@@ -107,6 +107,7 @@ test('Overview draws its DNS chart without a scroll, in the placeholder\'s space
   // screen) before it fetches the chart library. It must still arrive on its
   // own, and the placeholder must have held exactly its height.
   await open(page, 'overview', overviewReady(page));
+  await page.locator('.ov-fold summary').first().click();
   const hero = page.locator('[data-panel-id="dns-hero"]');
   const before = await hero.boundingBox();
   await expect(hero.locator('.recharts-surface')).toBeAttached({ timeout: 10_000 });

@@ -16,15 +16,12 @@ import Briefing from './overview/Briefing.jsx'
 import LicenceUse from './overview/LicenceUse.jsx'
 import { useLastGood } from './overview/useLastGood.js'
 import { boardFrom, HEALTH_LINE, shown, tiles, verdict } from './overview/board.js'
-import { dnsTrend, openProblems, vsWords, worst } from './overview/model.js'
+import { inventorySummary, dnsTrend, openProblems, securityWords, vsWords, worst } from './overview/model.js'
 import './Overview.css'
 import { formatDay } from '../lib/dates.js'
 import { linkOn, useGroups } from '../lib/groups.js'
-import { jumpToPanel } from '../lib/jumpToPanel.js'
-import { useView } from '../lib/view.js'
-
-// The answer, five numbers and one table lead. Everything else is one closed
-// section under them, which reads nothing until it is opened.
+import { FailedSource } from './overview/Evidence.jsx'
+import { viaSentence } from '../lib/via.js'
 
 // Draws its children once the box is within 400px of the screen, or once the
 // browser is idle after the first draw, whichever comes first, with ChartLoading
@@ -69,42 +66,78 @@ export default function Overview() {
   const threats = useApi('/api/csp/threats', { poll: 30000 })
   const services = tiles(board)
 
-  // "Show every panel" opens the section on arrival, and again when it is picked.
-  const advanced = useView() === 'advanced'
-  const [open, setOpen] = useState(advanced)
-  useEffect(() => { if (advanced) setOpen(true) }, [advanced])
-  // Which panel to go to once the section is drawn.
-  const [goTo, setGoTo] = useState('')
-  useEffect(() => { if (open && goTo) { jumpToPanel(goTo); setGoTo('') } }, [open, goTo])
-
+  const summary = inventorySummary(board.data)
+  const licenseHint = licenses.data?.status === 'error' || (!licenses.data && licenses.error)
+    ? 'licenses not checked'
+    : licenses.error ? 'licenses not fully checked' : (licenses.data?.licenses?.length ?? '—') + ' licenses'
   return (
-    <div className="w-full px-6 py-5">
-      <Briefing board={board} services={services} licenses={licenses} dns={dns} threats={threats} onLicenses={() => { setOpen(true); setGoTo('license-inventory') }} />
-      <section className="ov-charts" aria-labelledby="ov-charts-title">
-        <h2 id="ov-charts-title">
-          <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} aria-controls={open ? 'ov-panels' : undefined}>
-            <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="m6 3.5 4.5 4.5L6 12.5" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" /></svg>
-            Charts, licenses and saved panels
-          </button>
-        </h2>
-        {open && <div id="ov-panels"><Rest board={board} services={services} licenses={licenses} dns={dns} health={health} threats={threats} /></div>}
-      </section>
+    <div className="ov-calm">
+      <Briefing board={board} services={services} licenses={licenses} summary={summary} />
+      <Fold title="Charts" hint="DNS lookups, address use, server uptime">
+        <Rest board={board} dns={dns} health={health} threats={threats} />
+      </Fold>
+      <Fold title="Details" hint={[summary.checked, ...summary.missing.map(name => name + ' not checked'), licenseHint].filter(Boolean).join(', ')}>
+        <Details board={board} services={services} licenses={licenses} />
+      </Fold>
     </div>
   )
 }
 
-/** Everything that is not the answer. Its own reads start when it is opened and stop when it is closed. */
-function Rest({ board, services, licenses, dns, health, threats }) {
+function Fold({ title, hint, children }) {
+  const key = 'overview.' + title
+  const [open, setOpen] = useState(() => {
+    try { return localStorage.getItem(key) === 'open' } catch { return false }
+  })
+  return <details className="ov-fold" open={open} onToggle={e => {
+    const next = e.currentTarget.open
+    if (next === open) return
+    setOpen(next)
+    try { localStorage.setItem(key, next ? 'open' : 'closed') } catch { /* storage disabled */ }
+  }}>
+    <summary>{title}<small>{hint}</small></summary>
+    {open && children}
+  </details>
+}
+
+function Details({ board, services, licenses }) {
+  const audit = useApi('/api/csp-audit-count', { poll: 60000, coldMs: SLOW_COLD_TIMEOUT_MS })
+  const failed = board.sources.filter(s => ['failed','partial','stale'].includes(s.state))
+  const aged = securityWords({ services, security: { readAt: board.security?.readAtRef?.current, stale: board.security?.stale } })
+  const [retried, setRetried] = useState(null)
+  const [said, setSaid] = useState('')
+  const anchor = useRef(null)
+  const stillFailed = retried && failed.some(s => s.id === retried.id)
+  useEffect(() => {
+    if (!retried) return
+    setSaid(stillFailed ? `${retried.title} still could not be read.` : `${retried.title} was read.`)
+    setRetried(null)
+    // The completed retry removed its own button. Keep the keyboard in Details.
+    if (!stillFailed && document.activeElement === document.body) {
+      anchor.current?.closest('details')?.querySelector('summary')?.focus({ preventScroll: true })
+    }
+  }, [retried, stillFailed])
+  return <>
+    <p>{viaSentence(board.via)}</p>
+    <span ref={anchor} role="status" className="sr-only" data-retry-said="">{said}</span>
+    {failed.map(s => <FailedSource key={s.id} source={s}
+      aged={s.id === 'security' && aged ? <span data-security-reading="">{aged}</span> : null}
+      onRetried={({ id, title }) => setRetried({ id, title })} />)}
+    <div className="ov-pair">
+      <AlsoToday board={board} services={services} licenses={licenses} audit={audit} />
+      <ServiceBoard board={board} />
+    </div>
+    <CardGrid layoutKey="overview-details">
+      <LicenseInventory panelId="license-inventory" licenses={licenses} />
+      <LicenceUse panelId="licence-use" />
+    </CardGrid>
+  </>
+}
+
+function Rest({ board, dns, health, threats }) {
   const savedCharts = useSavedChartPanels('overview')
   const analytics = useApi('/api/dns-analytics', { poll: 30000 })
-  // The whole last 24 hours counted on the server, not the newest 500 rows.
-  const audit = useApi('/api/csp-audit-count', { poll: 60000, coldMs: SLOW_COLD_TIMEOUT_MS })
   return (
     <>
-      <div className="ov-pair">
-        <AlsoToday board={board} services={services} licenses={licenses} audit={audit} />
-        <ServiceBoard board={board} />
-      </div>
       <CardGrid layoutKey="overview">
         <DnsHero panelId="dns-hero" dns={dns} health={health} />
         <OverviewHosts panelId="overview-hosts" inventory={board.inventory} />
@@ -112,8 +145,6 @@ function Rest({ board, services, licenses, dns, health, threats }) {
         <ThreatLookups panelId="overview-threat-lookups" threats={threats} />
         <DnsDays panelId="overview-dns-days" analytics={analytics} />
         <ServiceHistory panelId="overview-services" board={board} />
-        <LicenseInventory panelId="license-inventory" licenses={licenses} />
-        <LicenceUse panelId="licence-use" />
         {savedCharts}
       </CardGrid>
     </>
@@ -182,7 +213,7 @@ function Issue({ r }) {
   const tip = `${TONE_WORD[r.sev]}${r.fresh ? ', new' : ''}: ${r.title}${r.sub ? `, ${r.sub}` : ''} · ${r.seen ? `open since ${seenDay(r.seen)}` : 'first seen not recorded'}`
   return (
     <li data-inbox-row={r.key} className="ov-issue">
-      <Tip tip={tip} className="ov-flag"><span aria-hidden="true" className={`ov-dot ${r.sev}`} />{r.title}</Tip>
+      <Tip tip={tip} className="ov-flag"><span aria-hidden="true" className={`ov-dot ${r.sev}`} /><span className="sr-only">{TONE_WORD[r.sev]}: </span>{r.title}</Tip>
       {linkOn(parts, r.href) && <a href={r.href} aria-label={`Open: ${r.title}`}>Open</a>}
       {r.ask && <a href={`#ai?q=${encodeURIComponent(r.ask)}`} aria-label={`Ask AI: ${r.ask}`}>Ask AI</a>}
     </li>
@@ -192,7 +223,8 @@ function Issue({ r }) {
 function IssueList({ b, checked, none }) {
   const open = openProblems(b)
   if (open.length) return <ul className="ov-issues">{open.map((r) => <Issue key={r.key} r={r} />)}</ul>
-  return <span className="text-muted">{checked === 'loading' ? 'Checking…' : checked ? none || 'No open issues' : 'Not checked'}</span>
+  const words = checked === 'loading' ? 'Checking…' : checked ? none || 'No open issues' : 'Not checked'
+  return b.measure === words ? null : <span className="text-muted">{words}</span>
 }
 
 function ServiceBoard({ board }) {
@@ -205,7 +237,7 @@ function ServiceBoard({ board }) {
           {board.board.map((b) => (
             <tr key={b.name} data-board-row={b.name}>
               <th scope="row"><a href={b.href}>{b.name}</a></th>
-              <td><IssueList b={b} checked={board.issuesChecked[b.name]} none={board.noneLabel[b.name]} /></td>
+              <td>{b.measure && <div className="text-muted">{b.measure}{b.scope && ` · ${b.scope}`}</div>}<IssueList b={b} checked={board.issuesChecked[b.name]} none={board.noneLabel[b.name]} /></td>
             </tr>
           ))}
         </tbody>

@@ -1,3 +1,5 @@
+import InlineChange from '../components/InlineChange.jsx'
+import { useReadOnly } from '../lib/writeTarget.js'
 import { subnetBands } from '../lib/inventoryCharts.js'
 import TextInput from '../components/ax/TextInput.jsx'
 import Button from '../components/ax/Button.jsx'
@@ -165,7 +167,7 @@ export default function Network() {
 
   const items = headlines(subnets, totals, subnetsStatus, dhcp)
   const list = (
-    <ExhaustionTable key="network-exhaustion" panelId="network-exhaustion" via={dataVia(data.via, 'subnets')} subnets={subnets} totals={totals} hp={hp} subnetsStatus={subnetsStatus} loading={data.loading} readFailed={!!data.error} readAtRef={data.readAtRef} overlaps={overlaps.data} items={advanced ? null : items} advanced={advanced} unusedPaging={unusedPaging} innerRef={subnetsRef} />
+    <ExhaustionTable key="network-exhaustion" panelId="network-exhaustion" via={dataVia(data.via, 'subnets')} subnets={subnets} totals={totals} hp={hp} subnetsStatus={subnetsStatus} loading={data.loading} readFailed={!!data.error} readAtRef={data.readAtRef} overlaps={overlaps.error ? null : overlaps.data} items={advanced ? null : items} advanced={advanced} unusedPaging={unusedPaging} innerRef={subnetsRef} />
   )
   // Every other panel, in the order each view shows them. The same elements in
   // both: on the page in Advanced, behind their names in Novice.
@@ -772,6 +774,19 @@ function NetworkDetail({ row, checked, onSpace }) {
   )
 }
 
+function NextFree({ row, named, target, close, onApplying }) {
+  return <InlineChange job="ip" onApplying={onApplying} target={target} url="/api/selfservice/allocate"
+    input={{ subnet_id: row.raw.id, count: 1 }} title={`Reserve next free in ${named}`}
+    verb="Reserve" onClose={close} check={reply => !!reply.addresses?.[0]?.address}
+    preview={reply => {
+      const address = reply.addresses?.[0]?.address
+      if (!address) return 'No free address offered.'
+      return <><strong>{address}</strong> offered. The next free address may change before you reserve it.
+        {reply.warnings?.length > 0 && <p className="text-warn">Also in use in another IP space.</p>}</>
+    }}
+    result={reply => reply.addresses?.[0]?.address ? `Reserved ${reply.addresses[0].address}.` : 'Reservation sent. Check History for the address.'} />
+}
+
 function ExhaustionTable({ panelId, via, subnets, totals, hp, subnetsStatus, loading, readFailed, readAtRef, overlaps, items, advanced, unusedPaging, innerRef }) {
   // Only a real percentage is a filter. Anything else in the address is ignored.
   const askedUtil = hp.minUtil?.trim() ? Number(hp.minUtil) : NaN
@@ -814,10 +829,39 @@ function ExhaustionTable({ panelId, via, subnets, totals, hp, subnetsStatus, loa
   const onSpace = useCallback((id, space) => setLearned((l) => (l.some(([k]) => k === id) ? l : [...l, [id, space]])), [])
   const spaces = useMemo(() => new Map([...spacesFromOverlaps(overlaps?.groups), ...learned]), [overlaps, learned])
   const shared = useMemo(() => sharedRanges(overlaps?.groups), [overlaps])
+  // A filtered view (especially the paged unused list) cannot prove that
+  // another space does not hold the same CIDR.
+  const complete = !unused && subnetsStatus === 'ok' && !totals?.degraded &&
+    Number.isFinite(totals?.subnets) && subnets.length >= totals.subnets
+  // Even a successful overlap read only lists outermost ranges. It cannot
+  // rule out a duplicate subnet inside an address block on another page.
   // Every matching row goes to the list, which shows 25 and says how many there
   // are: a cut made here is one nothing on screen could admit to.
+  const target = useReadOnly()
+  const [applying, setApplying] = useState(false)
+  const [reserve, setReserve] = useState(null)
   const rows = useMemo(() => networkRows(filtered, { all: unused ? filtered : subnets, spaces, shared })
-    .map((r) => (advanced ? { ...r, extra: <UseBar use={r.use} /> } : r)), [filtered, unused, subnets, spaces, shared, advanced])
+    .map((r) => {
+      const space = r.space?.name?.trim()
+      // Only a range seen in more than one space blocks Reserve. The request
+      // names the network by its own id, so an unknown space alone cannot send
+      // it to the wrong network; the panel title says the space is not known.
+      const reason = space || !r.sharedRange ? ''
+        : 'This network is in more than one IP space. Check the IP space before reserving'
+      // A refresh can change the evidence. Block a new request without
+      // unmounting an in-flight reservation or losing its result.
+      const guarded = reason ? { ...target, blocked: true, off: reason } : target
+      return {
+        ...r, extra: advanced ? <UseBar use={r.use} /> : null,
+        action: r.raw.id && !target.partOff && <div className="px-3 pb-2">
+          {reserve === r.id
+            ? <NextFree onApplying={setApplying} key={target.id} row={r} named={space ? `${r.title} (${space})` : complete ? r.title : `${r.title} (IP space not known)`} target={guarded} close={() => setReserve(null)} />
+            : <><button type="button" className="text-link text-note cursor-pointer disabled:opacity-50" disabled={applying || guarded.blocked || readFailed}
+                title={guarded.off} onClick={() => setReserve(r.id)}>Reserve next free</button>
+              {reason && <span> {reason}.</span>}</>}
+        </div>,
+      }
+    }), [filtered, unused, subnets, spaces, shared, complete, advanced, target, reserve, readFailed, applying])
 
   // Arriving on a "N% full or more" address: the list in view once it has
   // loaded. Once per address, so a 30s poll never moves the page.

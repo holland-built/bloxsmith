@@ -82,7 +82,7 @@ test.describe('Overview → service board (/api/data empty)', () => {
     );
     await page.goto('/#overview');
     const row = (name: string) => page.locator(`[data-board] [data-board-row="${name}"]`);
-    const key = (name: string) => page.getByRole('region', { name: 'Key numbers' }).locator(`[data-key="${name}"]`);
+    const key = (name: string) => row(name === 'hosts' ? 'Hosts' : 'IPAM');
     const leases = page.getByRole('region', { name: 'Also today' }).locator('.ov-fact', { hasText: 'DHCP leases' });
     await expect(leases).toContainText('0 active', { timeout: 20_000 });
     await expect(key('subnets')).toContainText(/0\s*of 0/);
@@ -498,5 +498,11 @@ test.describe('Infra → host inventory (host with status "unknown")', () => {
     const status = card(page, 'Host Status');
     await expect(status.locator('.chart-split-item', { hasText: 'Unknown' })).toHaveText('1Unknown50%');
     await expect(status.locator('.chart-split-item', { hasText: 'Waiting to be set up' })).toHaveText('1Waiting to be set up50%');
+  });
+});
+
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('overview.Details', 'open');
   });
 });

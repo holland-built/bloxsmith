@@ -1,12 +1,5 @@
-- main "All changes page":
-  - heading "Automation" [level=1]
-  - navigation "Automation pages":
-    - link "Made in Bloxsmith":
-      - /url: "#made"
-    - link "All changes":
-      - /url: "#changes"
-    - link "Deleted":
-      - /url: "#made?show=deleted"
+- main "History page":
+  - heading "History" [level=1]
   - search:
     - searchbox "Find a change"
   - button "New"
@@ -16,7 +9,7 @@
   - text: Last 6 hours only
   - status: /Newest \d+ only \. Showing only the \d+ most recent changes in the last \d+ hours, newest first\. Older changes from these \d+ hours exist but aren't on this screen\./
   - text: 5 of these 5 are automated
-  - link "Activity in Bloxsmith":
+  - link "History in Bloxsmith":
     - /url: "#audit"
   - region "Changes by people":
     - text: /Deletions by people Needs action 1\+ at least 1; older changes not checked Check it was meant Failed by people Needs action 1\+ at least 1; older changes not checked See why it failed Out of hours by people 2\+ \d+:\d+–\d+:\d+ local New people Unknown Not answered older changes not checked/
@@ -35,13 +28,15 @@
           - heading "IP address" [level=2]
           - text: ""
       - row /actor-gamma Automated account Changed Failed \d+:\d+ AM/:
-        - rowheader "actor-gamma"
+        - rowheader "actor-gamma":
+          - button "actor-gamma"
         - cell "Automated account"
         - cell "Changed"
         - cell "Failed"
         - cell /\d+:\d+ AM/
       - row /actor-beta Automated account Changed Worked 7:\d+ AM Out of hours/:
-        - rowheader "actor-beta"
+        - rowheader "actor-beta":
+          - button "actor-beta"
         - cell "Automated account"
         - cell "Changed"
         - cell "Worked"
@@ -52,7 +47,8 @@
           - heading "Network" [level=2]
           - text: ""
       - row /actor-beta Automated account Changed Worked \d+:\d+ AM/:
-        - rowheader "actor-beta"
+        - rowheader "actor-beta":
+          - button "actor-beta"
         - cell "Automated account"
         - cell "Changed"
         - cell "Worked"
@@ -63,7 +59,8 @@
           - heading "DNS record" [level=2]
           - text: ""
       - row /actor-alpha Automated account Deleted Worked 8:\d+ AM/:
-        - rowheader "actor-alpha"
+        - rowheader "actor-alpha":
+          - button "actor-alpha"
         - cell "Automated account"
         - cell "Deleted"
         - cell "Worked"
@@ -74,7 +71,8 @@
           - heading "DNS zone" [level=2]
           - text: ""
       - row /actor-alpha Automated account Changed Worked 6:\d+ AM Out of hours/:
-        - rowheader "actor-alpha"
+        - rowheader "actor-alpha":
+          - button "actor-alpha"
         - cell "Automated account"
         - cell "Changed"
         - cell "Worked"
