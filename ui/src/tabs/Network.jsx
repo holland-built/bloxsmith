@@ -834,13 +834,13 @@ function ExhaustionTable({ panelId, via, subnets, totals, hp, subnetsStatus, loa
   const target = useReadOnly()
   const [applying, setApplying] = useState(false)
   const [reserve, setReserve] = useState(null)
-  const rows = useMemo(() => {
-    const all = unused ? filtered : subnets
+  // The same range in two IP spaces: the panel says which one it reserves in.
+  const named = useMemo(() => {
     const times = new Map()
-    for (const s of all) times.set(rangeOf(s), (times.get(rangeOf(s)) ?? 0) + 1)
-    // The same range in two IP spaces: the panel says which one it reserves in.
-    const named = (r) => (shared.has(r.title) || times.get(r.title) > 1 ? `${r.title} (${r.space?.name || 'IP space not known'})` : r.title)
-    return networkRows(filtered, { all, spaces, shared })
+    for (const s of unused ? filtered : subnets) times.set(rangeOf(s), (times.get(rangeOf(s)) ?? 0) + 1)
+    return (r) => (shared.has(r.title) || times.get(r.title) > 1 ? `${r.title} (${r.space?.name || 'IP space not known'})` : r.title)
+  }, [filtered, unused, subnets, shared])
+  const rows = useMemo(() => networkRows(filtered, { all: unused ? filtered : subnets, spaces, shared })
     .map((r) => ({
       ...r, extra: advanced ? <UseBar use={r.use} /> : null,
       action: r.raw.id && !target.partOff && <div className="px-3 pb-2">
@@ -849,8 +849,7 @@ function ExhaustionTable({ panelId, via, subnets, totals, hp, subnetsStatus, loa
           : <button type="button" className="text-link text-note cursor-pointer disabled:opacity-50" disabled={applying || target.blocked || readFailed}
               title={target.off} onClick={() => setReserve(r.id)}>Reserve next free</button>}
       </div>,
-    }))
-  }, [filtered, unused, subnets, spaces, shared, advanced, target, reserve, readFailed, applying])
+    })), [filtered, unused, subnets, spaces, shared, advanced, target, reserve, readFailed, applying, named])
 
   // Arriving on a "N% full or more" address: the list in view once it has
   // loaded. Once per address, so a 30s poll never moves the page.
