@@ -26,7 +26,7 @@
 .net-use-cell[data-state="crit"] { color:var(--color-crit) }
 .net-use-cell[data-state="crit"] .net-use-bar > span { background:currentColor }
 /* A finger needs 44px: the links and buttons off the table grow on touch. */
-@media (pointer: coarse) { .quick-nets :is(.net-bar a, > p a, > p button) { display:inline-flex; align-items:center; min-height:44px } }
+@media (pointer: coarse) { .quick-nets .net-bar a, .quick-nets > p a, .quick-nets > p button { display:inline-flex; align-items:center; min-height:44px } }
 @media (max-width: 900px) {
   .net-bar { flex-wrap: wrap; gap: 10px; }
   .net-bar input { max-width: 100%; min-width: 0; }
