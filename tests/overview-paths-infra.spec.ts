@@ -37,10 +37,14 @@ for (const width of [1440]) {
     test.use({ viewport: { width, height: 800 } });
 
     for (const [svc, count] of [['DHCP', 8], ['DNS', 3], ['Security', 2]] as const) {
-      test(`${svc}: View services lands on the ${count} that are down`, async ({ page }) => {
+      test(`${svc}: Open servers lands on the ${count} that are down`, async ({ page }) => {
         await installBaselineWorld(page);
         await health(page, HEALTH);
-        await page.goto(`/#infra?service=${svc}&status=down`);
+        await page.goto('/#overview');
+        await expect(page.locator('[data-verdict]')).toHaveAttribute('data-verdict', 'need');
+        const problem = page.locator(`[data-problem="svc-${svc}"] a`);
+        if (!await problem.count()) await page.locator('button.ov-more').click();
+        await problem.click();
 
         await expect(page).toHaveURL(new RegExp(`#infra\\?service=${svc}&status=down$`));
         const list = page.locator(`[data-services-down="${svc}"]`);
@@ -72,7 +76,32 @@ for (const width of [1440]) {
   });
 }
 
-
+test('each Overview problem opens its own item or filtered list', async ({ page }) => {
+  await installBaselineWorld(page);
+  await health(page, HEALTH);
+  const destinations = [
+    ['baseline-host-c', '#dossier?kind=server&q=baseline-host-c&id=infra%2Fhost%2Fbaseline-3'],
+    ['bad.baseline.example', '#dossier?q=bad.baseline.example'],
+    ['3 critical or high security events', '#security?severity=high'],
+    ['10.30.0.0/24', '#dossier?kind=network&q=10.30.0.0%2F24&id=ipam%2Fsubnet%2Fbaseline-3'],
+    ['10.20.0.0/24', '#dossier?kind=network&q=10.20.0.0%2F24&id=ipam%2Fsubnet%2Fbaseline-2'],
+    ['other.example', '#dossier?kind=zone&q=other.example.&view=baseline-view&id=dns%2Fauth_zone%2Fbaseline-2'],
+  ];
+  for (const [name, address] of destinations) {
+    await page.goto('/#overview');
+    await expect(page.locator('[data-verdict]')).toHaveAttribute('data-verdict', 'need');
+    const toggle = page.locator('button.ov-more');
+    if (await toggle.getAttribute('aria-expanded') === 'false') await toggle.click();
+    // Include the three service failures checked above, even below the first five.
+    await expect(page.locator('[data-problem] a')).toHaveCount(destinations.length + HEALTH.length);
+    await page.locator('[data-problem] a', { hasText: name }).click();
+    await expect.poll(() => page.evaluate(() => location.hash)).toBe(address);
+    const kind = new URLSearchParams(address.split('?')[1]).get('kind');
+    if (kind) await expect(page.locator(`[data-item-page="${kind}"]`)).toBeVisible();
+    else if (address.startsWith('#security')) await expect(page.locator('[data-panel-id="security-triage-inbox"]')).toBeVisible();
+    else await expect(page.getByRole('main')).toContainText(name);
+  }
+});
 
 test.describe('the page never claims none are down without knowing', () => {
   test.beforeEach(async ({ page }) => { await installBaselineWorld(page); });

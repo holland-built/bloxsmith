@@ -1,5 +1,5 @@
 import type { Page, Route } from '@playwright/test';
-import { test, expect } from './fixtures';
+import { test, expect, openMore } from './fixtures';
 import { dataPayload, installBaselineWorld } from './page-fixtures';
 
 // The Status pages (Overview, Daily, Best practices, Value) say only what is
@@ -9,7 +9,7 @@ import { dataPayload, installBaselineWorld } from './page-fixtures';
 const down = (route: Route) => route.fulfill({ status: 500, contentType: 'application/json', body: '{"error":"down"}' });
 const json = (route: Route, body: unknown) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
 const fact = (page: Page, label: string) => page.locator('.ov-fact', { hasText: label });
-const subnets = (page: Page) => page.getByRole('region', { name: 'Key numbers' }).locator('[data-key="subnets"]');
+const subnets = (page: Page) => page.locator('[data-board-row="IPAM"]');
 const SLOW = { timeout: 30_000 };
 
 // Step 0: the four pages the test data did not answer now render working.
@@ -41,15 +41,16 @@ test('A3: the inventory banner says Bloxsmith retries, and offers Try again', as
   await expect(banner).toHaveCount(0, SLOW);
 });
 
-test('A4: a subnet incident offers View networks, and the strip labels what it counts', async ({ page }) => {
+test('A4: a subnet incident opens networks, and Details labels what it counts', async ({ page }) => {
   await installBaselineWorld(page);
+  await page.route('**/api/incidents', r => json(r, {
+    incidents: [{ category: 'subnet-utilization', entity_type: 'subnet', count: 2, severity: 'warn' }], signals: [],
+  }));
   await page.goto('/#overview');
-  const item = page.locator('[data-problem="capacity/subnet"]');
-  await item.getByRole('button').click(SLOW);
-  const action = page.locator('.ov-more-links a').first();
-  await expect(action).toHaveText('View networks');
+  const action = subnets(page).getByRole('link', { name: /^Open:/ });
+  await expect(action).toHaveText('Open');
   await expect(action).toHaveAttribute('href', '#network?minUtil=70&links=1');
-  await expect(subnets(page)).toContainText('Networks over 90% full');
+  await expect(subnets(page)).toContainText('networks 90% full or more');
   await expect(subnets(page)).not.toContainText('≥');
 });
 
@@ -178,6 +179,7 @@ test('A9: Print report is greyed when every figure failed inside a 200 reply', a
 test('A10: Setup check says it only reads and cannot fix findings in its Help', async ({ page }) => {
   await installBaselineWorld(page);
   await page.goto('/#best-practices');
+  await openMore(page);
   await page.getByRole('button', { name: 'Help for this page' }).click();
   await expect(page.getByRole('dialog')).toContainText('Look only. It lists findings and does not fix them.', SLOW);
 });
@@ -205,4 +207,11 @@ test('A15: Daily and Overview titles are in sentence case, in plain words', asyn
   for (const t of ['License inventory', 'DNS queries, last 24 hours']) {
     await expect(page.getByRole('heading', { name: t, exact: true })).toBeVisible(SLOW);
   }
+});
+
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('overview.Details', 'open');
+    localStorage.setItem('overview.Charts', 'open');
+  });
 });
