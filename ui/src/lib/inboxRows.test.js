@@ -75,17 +75,30 @@ test('rows carry their age when the data has a time, and nothing when it does no
   const now = Date.now()
   const board = { inventory: { hosts: [], zones: [] }, events: { events: [{ qname: 'bad.test', severity: 'HIGH', event_time: new Date(now - 38 * 60000).toISOString() }, { qname: 'bad2.test', severity: 'HIGH' }] } }
   const rows = attentionRows(board, [], [], [{ id: 'l1', name: 'DNS Security', expiry: new Date(now + 12 * 86400000).toISOString() }], now)
+  // The events' newest time is the security line's age.
   assert.ok(Math.abs(rows[0].seen - (now / 1000 - 38 * 60)) < 2)
-  assert.equal(rows[1].seen, null)
   assert.ok(rows.find((r) => r.license).until > now / 1000)
+  const undated = attentionRows({ inventory: { hosts: [], zones: [] }, events: { events: [{ qname: 'bad2.test', severity: 'HIGH' }] } }, [], [], [], now)
+  assert.equal(undated[0].seen, null)
 })
 
-test('a named event only replaces a fully accounted security total', () => {
-  for (const high of [1, 2]) {
-    const counts = { high, critical: 0 }
-    const board = { inventory: { hosts: [], zones: [] }, events: { counts, events: [{ qname: 'example.test', severity: 'high' }] } }
-    const rows = attentionRows(board, inboxRows({ sec: counts }), [], [], Date.now())
-    assert.equal(rows.some(r => r.key === 'security'), high === 2)
-    assert.ok(rows.some(r => r.title === 'example.test'))
-  }
+test('serious security events are one line naming the domains seen most, after outages and before full networks', () => {
+  const counts = { high: 6, critical: 1 }
+  const ev = (qname, severity = 'HIGH') => ({ qname, severity })
+  const events = [ev('a.test'), ev('b.test'), ev('b.test'), ev('c.test', 'CRITICAL'), ev('c.test'), ev('c.test'), ev('d.test')]
+  const board = { inventory: { hosts: [{ id: 'infra/host/1', name: 'ns1', status: 'offline' }], zones: [] }, events: { counts, events } }
+  const nets = [{ n: { id: 'ipam/subnet/1', addr: '10.0.0.0', cidr: 24 }, use: { state: 'crit', pct: 97, known: true, free: 7 } }]
+  const rows = attentionRows(board, inboxRows({ sec: counts }), nets, [], Date.now())
+  const sec = rows.filter((r) => /security/.test(r.title))
+  assert.equal(sec.length, 1)
+  assert.equal(sec[0].title, '7 critical or high security events')
+  assert.match(sec[0].sub, /^c\.test, b\.test, a\.test and 1 more/)
+  assert.equal(sec[0].href, '#security?severity=high')
+  assert.deepEqual(rows.map((r) => r.key.startsWith('#') ? r.action : r.key), ['Open server', 'security', 'Open network'])
+})
+
+test('named events without a server count still make the one security line', () => {
+  const board = { inventory: { hosts: [], zones: [] }, events: { events: [{ qname: 'example.test', severity: 'high' }] } }
+  const rows = attentionRows(board, [], [], [], Date.now())
+  assert.deepEqual(rows.map((r) => [r.key, r.title, r.sub]), [['security', '1 critical or high security event', 'example.test']])
 })

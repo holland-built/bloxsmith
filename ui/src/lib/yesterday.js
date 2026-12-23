@@ -4,7 +4,7 @@
 //
 // Plain data in, data out, so yesterday.test.js proves it without a browser.
 import { isDeletion, isFailure, isSuccess, tsMs } from './changes.js'
-import { actionWord, resourceWord, whoKindWord, withArticle } from './auditWords.js'
+import { actionWord, PROGRAM_NAMES, resourceWord, whoKindWord, whoName, withArticle } from './auditWords.js'
 import { isNoPermission } from './api.js'
 import { formatTime } from './dates.js'
 import { JOB_STATE as JOB } from './latestJob.js'
@@ -57,11 +57,10 @@ export function portalChanges(range, ...payloads) {
   return [...byKey.values()].sort((a, b) => tsMs(b) - tsMs(a))
 }
 
-// The names the server's people read leaves out (cspAuditMachine in
-// go/internal/dashboard/csp.go; the test holds the two lists together). The
+// The names the server's people read leaves out (kept in auditWords.js). The
 // server still calls some of these a person, so the list would disagree with
 // "Every change by people is here".
-export const PROGRAM_NAMES = ['provider_id', 'ngp.device', 'service.', 'federation', 'test.']
+export { PROGRAM_NAMES }
 function kindOf(row) {
   const name = String(row.user ?? '').toLowerCase()
   return whoGroup(row.who_kind) !== 'Automatic' && PROGRAM_NAMES.some((p) => name.startsWith(p)) ? 'service' : row.who_kind
@@ -109,7 +108,7 @@ function portalRow(row) {
   const t = tsMs(row)
   const account = kindOf(row)
   const group = whoGroup(account)
-  const who = row.user || 'Name not recorded'
+  const who = whoName(row) || 'Name not recorded'
   return {
     id: `portal:${keyOf(row)}`, title: changeTitle(row), where: `${who} · Infoblox Portal`, number: formatTime(t), status: tag(row), group,
     find: [row.user, row.who_role, row.resource, row.action, group, whoKindWord(account)], sort: order(group, t),

@@ -6,14 +6,16 @@
 // reads none of those, so Audit and Changes both show these words instead and
 // keep the record itself in the cell's title.
 
-const ACTION = { create: 'Created', update: 'Changed', delete: 'Deleted' }
+const ACTION = { create: 'Created', update: 'Changed', delete: 'Deleted', batch: 'Changed' }
+// Portal verbs glued to their object ("UPDATEROAMINGDEVICE", "GETTAGSV2").
+const LEAD = [[/^(get|read|list)/, 'Read'], [/^update/, 'Changed'], [/^create/, 'Created'], [/^delete/, 'Deleted']]
 
 /** "UPDATE" -> "Changed". A verb not listed here is shown in sentence case. */
 export function actionWord(action) {
   const s = String(action ?? '').trim()
   if (!s) return ''
   const low = s.toLowerCase()
-  return ACTION[low] ?? low[0].toUpperCase() + low.slice(1)
+  return ACTION[low] ?? LEAD.find(([re]) => re.test(low))?.[1] ?? low[0].toUpperCase() + low.slice(1)
 }
 
 /**
@@ -52,7 +54,15 @@ const RESOURCE = {
   subnetservice: 'Network',
   subnet: 'Network',
   address_block: 'Address block',
+  addressblockservice: 'Address block',
   block: 'Address block',
+  fixedaddressservice: 'Fixed address',
+  range: 'DHCP range',
+  option_code: 'DHCP option',
+  option_space: 'DHCP option space',
+  dnsfirewallapi: 'DNS firewall',
+  taggingservicev2: 'Tag',
+  apiservice: 'API',
   host: 'Host',
   site: 'Site',
 }
@@ -70,8 +80,9 @@ export function resourceWord(resource) {
   const s = String(resource ?? '').trim()
   if (!s) return ''
   if (RESOURCE[s.toLowerCase()]) return RESOURCE[s.toLowerCase()]
-  if (!/^[a-z_]+$/.test(s)) return s
-  const words = s.replace(/[_-]+/g, ' ').trim()
+  if (!/^[a-z_\d]+$/.test(s)) return s
+  // "ipamhostservice" style names: the "service" or "api" ending says nothing.
+  const words = (s.replace(/(service|api)(v\d+)?$/, '') || s).replace(/[_-]+/g, ' ').trim()
   return words[0].toUpperCase() + words.slice(1)
 }
 
@@ -142,4 +153,51 @@ export function plainRequest(detail) {
     ? why ? `Tried to ${action}; ${why}` : cap(action)
     : why ? `Tried ${asSent}; ${why}` : `Request: ${asSent}`
   return [head, ...facts].join(' · ')
+}
+
+// ---------- who made a change, and short lines for Overview ----------
+
+// The user names the server leaves out of its people read (cspAuditMachine in
+// go/internal/dashboard/csp.go; yesterday.test.js holds the two lists together).
+export const PROGRAM_NAMES = ['provider_id', 'ngp.device', 'service.', 'federation', 'test.']
+
+/** A change made by a program, not a person: an automated account, or a program's name. */
+export function isAutomatic(row) {
+  const kind = String(row?.who_kind ?? '').trim().toLowerCase()
+  const user = String(row?.user ?? '').trim().toLowerCase()
+  return kind === 'service' || kind === 'device' || PROGRAM_NAMES.some((p) => user.startsWith(p))
+}
+
+// Infoblox's own automatic jobs, by the role their account holds.
+const JOB = { 'ib-x-cloud-discovery-admin': 'Cloud discovery', 'ib-x-dns-admin': 'DNS automation' }
+
+/** The automatic job's plain name ("Cloud discovery"), or null for one this map does not know. */
+export const jobName = (row) => JOB[String(row?.who_role ?? '').trim().toLowerCase()] ?? null
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+/** True for a bare id ("2f34e1ed-e8cb-…"), which means nothing to a reader. */
+export const isBareId = (s) => UUID.test(String(s ?? '').trim())
+
+/**
+ * Who made a change, in words: a person's sign-in name, or for a program
+ * "Cloud discovery (automatic)", or "Automatic job". A program's account id
+ * ("provider_id.7z23…") is never shown.
+ */
+export function whoName(row) {
+  if (isAutomatic(row)) return jobName(row) ? `${jobName(row)} (automatic)` : 'Automatic job'
+  const user = String(row?.user ?? '').trim()
+  return isBareId(user) ? 'Name not recorded' : user
+}
+
+/** "IP address" -> "IP addresses", "DNS zone" -> "DNS zones"; capitals such as DNS kept. */
+export function pluralWord(word) {
+  const w = /^.[a-z]/.test(word) ? word[0].toLowerCase() + word.slice(1) : word
+  return /(s|x|ch|sh)$/.test(w) ? w + 'es' : w + 's'
+}
+
+/** What a change did: "Changed DNS zone", and a batch "Changed networks (batch)". */
+export function changeWords(row) {
+  const what = resourceWord(row?.resource)
+  if (String(row?.action ?? '').trim().toLowerCase() === 'batch') return what ? `Changed ${pluralWord(what)} (batch)` : 'Changed several items (batch)'
+  return [actionWord(row?.action), what].filter(Boolean).join(' ')
 }

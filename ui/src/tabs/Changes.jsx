@@ -25,7 +25,7 @@ import {
   withinWindow,
 } from '../lib/changes.js'
 import Tip from '../components/Tip.jsx'
-import { actionWord, resourceWord, resultWord, whoKindWord } from '../lib/auditWords.js'
+import { actionWord, resourceWord, resultWord, whoKindWord, whoName } from '../lib/auditWords.js'
 import { PROBLEM_SEV, SEV_WORD } from '../lib/severity.js'
 import './Overview.css'
 import '../components/automation.css'
@@ -238,7 +238,7 @@ const TILE_DO = {
 function tileLine(cell, listed) {
   if (cell.state === 'unknown') return cell.key === 'newActors' && !/older/.test(cell.reason) ? 'too little history' : 'older changes not checked'
   if (cell.key === 'outOfHours') return `${OOH_START_HOUR}:00–0${OOH_END_HOUR}:00 local`
-  if (cell.key === 'newActors') return cell.state === 'populated' ? cell.actors.map(shortActor).join(', ') : 'none in the recent half'
+  if (cell.key === 'newActors') return cell.state === 'populated' ? cell.actors.map((u) => shortActor(whoName({ user: u }))).join(', ') : 'none in the recent half'
   if (cell.atLeast) return `at least ${cell.count}; older changes not checked`
   return `of ${listed} by people in 24 hours`
 }
@@ -347,7 +347,7 @@ function FeedRow({ onWho, row }) {
   const day = dayWord(formatDay(row.ts))
   return (
     <tr>
-      <th scope="row" title={`${row.user || '—'}${row.who_role ? ` · ${row.who_role}` : ''}`}>{row.user ? <button className="text-link" onClick={() => onWho(row.user)}>{shortActor(row.user)}</button> : '—'}</th>
+      <th scope="row" title={`${row.user || '—'}${row.who_role ? ` · ${row.who_role}` : ''}`}>{row.user ? <button className="text-link" onClick={() => onWho(row.user)}>{shortActor(whoName(row))}</button> : '—'}</th>
       <td>{cap(whoKindWord(row.who_kind)) || '—'}</td>
       <td data-flag={del ? 'deleted' : undefined} className={del ? 'chg-bad' : undefined} title={row.action}>{actionWord(row.action) || '—'}<HistoryItem row={row} /></td>
       {/* Success is the normal case, so it stays grey; only a failure is coloured. */}

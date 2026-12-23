@@ -13,6 +13,8 @@
 // (csp.go `_order_by: created_at desc`) and never appears on a row, so no rule
 // below may read it.
 
+import { isAutomatic, jobName, pluralWord, resourceWord } from './auditWords.js'
+
 export const DAY_MS = 24 * 60 * 60 * 1000
 
 /** The `since` query parameter: the instant 24 h before `nowMs`, as ISO. */
@@ -397,4 +399,29 @@ export function shortActor(user) {
   const s = String(user ?? '').trim()
   if (s.length <= 28) return s
   return `${s.slice(0, 18)}…${s.slice(-6)}`
+}
+
+/**
+ * Overview's short list of changes. People's changes matter most, so each one
+ * gets its own line, newest first; every automatic change (hundreds a day from
+ * cloud discovery) is folded into one line placed by its newest change.
+ * Lines: { row } for a person's change, or { auto: { who, what, count, failed, newestTs, sinceTs } }.
+ */
+export function recentLines(rows, shown = 5) {
+  const list = (Array.isArray(rows) ? rows : []).filter((r) => Number.isFinite(tsMs(r))).sort((a, b) => tsMs(b) - tsMs(a))
+  const autos = list.filter(isAutomatic)
+  const people = list.filter((r) => !isAutomatic(r)).slice(0, autos.length ? shown - 1 : shown).map((row) => ({ row }))
+  if (!autos.length) return people
+  const names = new Set(autos.map((r) => jobName(r) ?? ''))
+  const kinds = new Map()
+  for (const r of autos) { const w = resourceWord(r.resource); if (w) kinds.set(w, (kinds.get(w) ?? 0) + 1) }
+  const top = [...kinds].sort((a, b) => b[1] - a[1]).map(([w]) => pluralWord(w))
+  const what = top.length > 2 ? `${top[0]}, ${top[1]} and more` : top.join(' and ') || 'items'
+  const auto = {
+    who: names.size === 1 && !names.has('') ? [...names][0] : 'Automatic jobs',
+    what, count: autos.length, failed: autos.filter(isFailure).length, newestTs: autos[0].ts, sinceTs: autos.at(-1).ts,
+  }
+  const at = people.findIndex((l) => tsMs(l.row) < tsMs({ ts: auto.newestTs }))
+  people.splice(at < 0 ? people.length : at, 0, { auto })
+  return people
 }

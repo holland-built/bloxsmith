@@ -14,10 +14,13 @@ test('Desktop dashboard and inline record preview', async ({ page }) => {
   }))
   await page.route('**/api/data*', r => r.fulfill({json:{...data,zones}}))
   await page.goto('/#overview')
-  await expect(page.locator('.ov-change')).toHaveCount(5)
-  // The side menu's amber count is the heading's count.
-  await expect(page.locator('.ov-status')).toContainText('7 things need you')
-  await expect(page.locator('.calm-side [data-menu-count]')).toHaveText('7')
+  // The baseline's five changes are all by an automated account, so they fold into one line.
+  await expect(page.locator('.ov-change')).toHaveCount(1)
+  await expect(page.locator('.ov-change[data-automatic]')).toContainText('5 changes since')
+  // The side menu's amber count is the heading's count. The named security
+  // event sits inside the one security line, not a line of its own.
+  await expect(page.locator('.ov-status')).toContainText('6 things need you')
+  await expect(page.locator('.calm-side [data-menu-count]')).toHaveText('6')
   await expect(page.locator('#calm-time')).toContainText('Updated')
   await page.evaluate(() => document.fonts.ready)
   if (process.env.EXPORT_MOCK_SCREENS) console.log('SNAPoverview='+(await page.screenshot()).toString('base64'))
