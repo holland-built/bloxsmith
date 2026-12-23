@@ -426,7 +426,7 @@ test('8: old addresses open the network question, cold and through Back, and mor
   await page.goto('/#selfservice');
   await expectStep(wizard(page), 1, 'Choose a network');
   await page.goto('/#overview');
-  await expect(page.locator('main h1').first()).toHaveText('Overview');
+  await expect(page.getByRole('heading', { level: 1 }).first()).toHaveText('Overview');
   await page.goBack();
   await expectStep(wizard(page), 1, 'Choose a network');
   await open(page, `&space=${encodeURIComponent('Branch offices')}&subnet=${encodeURIComponent(PRINTERS)}&reserve=1`);
@@ -486,7 +486,7 @@ test('14: after a finished job, a network link opened from another page or from 
   for (const [from, space, net] of [['another page', HQ, DESKS], ['the result', BRANCH, PRINTERS]] as const) await test.step(from, async () => {
     posts.length = 0;
     await finishJob(box);
-    if (from === 'another page') { await follow(page, '#overview'); await expect(page.locator('main h1').first()).toHaveText('Overview'); }
+    if (from === 'another page') { await follow(page, '#overview'); await expect(page.getByRole('heading', { level: 1 }).first()).toHaveText('Overview'); }
     await follow(page, linkTo(space, net));
     await picked(page, space, net);
     await toDevice(wizard(page));
@@ -716,11 +716,11 @@ test('9: an address for a printer takes nine presses from Overview', async ({ pa
   for (const [width, height] of [[1440, 900]]) await test.step(`${width}px`, async () => {
     await page.setViewportSize({ width, height });
     await page.goto('/#overview');
-    await expect(page.locator('main h1').first()).toHaveText('Overview');
+    await expect(page.getByRole('heading', { level: 1 }).first()).toHaveText('Overview');
     const c = new Counter();
-    await c.click(page.locator('.frame-parts').getByRole('link', { name: 'Automation', exact: true }));
-    await c.click(page.getByRole('button', { name: 'New', exact: true }));
-    await c.click(page.getByRole('menuitem', { name: 'IP address', exact: true }));
+    await c.click(page.getByRole('banner').getByRole('button', { name: 'Search', exact: true }));
+    await c.type(page.getByRole('dialog', { name: 'Command palette' }).getByRole('combobox'), 'Reserve an IP');
+    await c.click(page.getByRole('dialog', { name: 'Command palette' }).getByRole('option', { name: 'Reserve an IP', exact: true }));
     const box = wizard(page);
     await expectStep(box, 1, 'Choose a network');
     await c.click(box.getByRole('button', { name: /Branch offices/ }));
@@ -742,7 +742,7 @@ test('9: the shortcut on a network opens the job with that network picked, in ni
     networks: [{ id: 'ipam/subnet/baseline-3', address: '10.30.0.0', cidr: 24, name: 'baseline-net-c', utilization: { free: 5 } }] });
   await page.goto('/#overview');
   const c = new Counter();
-  await c.click(page.locator('.frame-sub').getByRole('link', { name: 'Networks', exact: true }));
+  await c.click(page.locator('.calm-side').getByRole('link', { name: 'Addresses', exact: true }));
   await c.click(page.locator('.net-list [data-ev-row]', { hasText: '10.30.0.0' }));
   await c.click(page.locator('.net-list .ev-detail').getByRole('link', { name: 'Reserve an IP', exact: true }));
   const box = wizard(page);

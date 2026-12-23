@@ -1,6 +1,6 @@
 import { mkdirSync, readFileSync } from 'node:fs';
 import type { Locator, Page } from '@playwright/test';
-import { test, expect } from './fixtures';
+import { test, expect, openMore } from './fixtures';
 import { installBaselineWorld } from './page-fixtures';
 import { pickOption } from './pick-option';
 import { chosen, eachLook, expectStep, NETWORK, nextStep, pickBlock, pickIn, pickTemplate, SITE, wizard } from './wizard-helpers';
@@ -622,11 +622,11 @@ test('10: a branch office from a template takes seven presses to the preview and
   for (const [width, height] of [[1440, 900]]) await test.step(`${width}px`, async () => {
     await page.setViewportSize({ width, height });
     await page.goto('/#overview');
-    await expect(page.locator('main h1').first()).toHaveText('Overview');
+    await expect(page.getByRole('heading', { level: 1 }).first()).toHaveText('Overview');
     const c = new Counter();
-    await c.click(page.locator('.frame-parts').getByRole('link', { name: 'Automation', exact: true }));
-    await c.click(page.getByRole('button', { name: 'New', exact: true }));
-    await c.click(page.getByRole('menuitem', { name: 'Site', exact: true }));
+    await c.click(page.getByRole('banner').getByRole('button', { name: 'Search', exact: true }));
+    await c.type(page.getByRole('dialog', { name: 'Command palette' }).getByRole('combobox'), 'Build a site');
+    await c.click(page.getByRole('dialog', { name: 'Command palette' }).getByRole('option', { name: 'Build a site', exact: true }));
     const box = wizard(page);
     await expectStep(box, 1, 'Choose an IP space');
     await c.click(box.getByRole('button', { name: /Branch offices/ }));
@@ -774,7 +774,7 @@ for (const [name, at] of [['BuildJob', 1], ['BuildSteps', 2], ['BuildReview', 4]
   await expect(page.getByText(/could not load/i).first()).toBeVisible({ timeout: 20_000 });
   const reload = page.getByRole('button', { name: /Reload/ });
   await expect(reload).toBeVisible();
-  await expect(page.locator('.frame-parts').getByRole('link', { name: 'Dashboard', exact: true })).toBeVisible();
+  await expect(page.locator('.calm-side').getByRole('link', { name: 'Overview', exact: true })).toBeVisible();
   expect(posts.filter((p) => !p.dry)).toEqual([]);
   blocked = false;
   await reload.click();
@@ -953,6 +953,7 @@ test('15: the Demos link after a finished demo starts a new one, with nothing le
   await foot(box, 'Build it').click();
   await expectStep(box, 5, 'Built');
   expect(posts.map((p) => [p.job, p.dry])).toEqual([['demo', true], ['demo', false]]);
+  await openMore(page);
   await page.locator('.frame-parts').getByRole('link', { name: 'Demos', exact: true }).click();
   await page.getByRole('link', { name: 'For one customer', exact: true }).click();
   await expectStep(wizard(page), 2, 'Where');
