@@ -50,9 +50,9 @@ test.beforeEach(async ({ page }) => {
 // Overview's headline counts the whole network; its chart shows the rows read.
 test('Status: the network cell counts by the same bands', async ({ page }) => {
   await page.goto('/#overview');
-  const ipam = page.getByRole('region', { name: 'Key numbers' }).locator('[data-key="subnets"]');
+  const ipam = page.locator('[data-board-row="IPAM"]');
   await expect(ipam).toContainText(/1\s*of 4/, { timeout: 20_000 });
-  await expect(ipam).toHaveAccessibleDescription(/2 more at 70–89%/);
+  await expect(ipam).toContainText(/2 more at 70–89%/);
 });
 
 test('Network: the tiles, the chart labels and the table agree with Status', async ({ page }) => {
@@ -85,4 +85,10 @@ test('Daily: the network count is the red band, and opens Network at it', async 
   const rows = page.locator('[data-panel-id="network-exhaustion"] [data-ev-row]');
   await expect(rows).toHaveCount(1);
   await expect(rows).toContainText('10.0.91.0');
+});
+
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('overview.Details', 'open');
+  });
 });

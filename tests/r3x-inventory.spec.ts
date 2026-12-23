@@ -26,7 +26,7 @@ for (const id of ['network', 'dns', 'infra', 'assets']) {
     test.setTimeout(60_000);
     await failAll(page);
     await page.goto(`/#${id}`);
-    await expect(page.locator('main h1').first()).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible();
     // Past the page's own retries (2s and 8s), so the final state shows.
     await page.waitForTimeout(12_000);
     const found = await page.locator('[data-feed-unavailable]').evaluateAll((els) => els.map((el) => {

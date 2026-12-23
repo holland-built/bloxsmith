@@ -2,12 +2,8 @@ import { type Page } from '@playwright/test';
 import { test, expect } from './fixtures';
 import { installBaselineWorld } from './page-fixtures';
 
-// The flow redesign of 2026-10-29, corrected on 2026-10-30, and Overview made a
-// service board on 2026-11-09: the app opens on the board, every open issue on
-// its service's row, and one box takes both lookups and questions. Measured
-// before: 2 clicks and 1,814 rows to see what was wrong; the main button opened
-// the admin subnet builder. Since the calm look (2026-12) the board sits under
-// the page's one table, in "Charts, licenses and saved panels".
+// The top list shows problems. Details keeps the service-by-service view,
+// including lower-priority notes and the link to ask about an issue.
 
 const json = (body: unknown) => ({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
 
@@ -29,7 +25,7 @@ async function searchFor(page: Page, q: string) {
   return box;
 }
 
-test('with no page named, the app opens on Overview: the service board, with the charts beside it', async ({ page }) => {
+test('with no page named, the app opens on Overview: the problem list with expandable charts and details', async ({ page }) => {
   await feeds(page, {
     incidents: [
       { key: 'dns-ttl-anomaly', category: 'dns-ttl-anomaly', count: 64, severity: 'warn' },
@@ -39,11 +35,12 @@ test('with no page named, the app opens on Overview: the service board, with the
   });
   await page.goto('/');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(/^Overview/);
+  await expect(page.locator('[data-verdict]')).toBeVisible();
   const board = page.locator('[data-board]');
   await expect(board).toBeVisible();
-  // The graphs are on the page, not behind a click.
+  // Verify the remembered Charts and Details choices.
   await expect(page.locator('[data-panel-id]').first()).toBeVisible();
-  // Each issue sits open on its own service's row; nothing is folded.
+  // Each issue belongs to its service.
   await expect(page.locator('[data-inbox-row]')).toHaveCount(3);
   const hosts = board.locator('[data-board-row="Hosts"] [data-inbox-row="hosts-offline"]');
   const ipam = board.locator('[data-board-row="IPAM"] [data-inbox-row="subnet-utilization"]');
@@ -101,13 +98,7 @@ test('unsigned public zones are a grey Note below warnings, and each issue has "
   await expect(dns.nth(0)).toContainText('Warning');
   await expect(dns.nth(1)).toContainText('Note: 3 of 4 DNS zones with public names not signed (DNSSEC)');
 
-  // In the page's own table the note is under "Good to know", never "Needs a look".
-  const table = page.getByRole('table', { name: 'What was found' });
-  const rows = await table.locator('tbody tr').evaluateAll((all) => all.map((tr) => tr.getAttribute('data-problem') ?? tr.textContent ?? ''));
-  const at = (what: string) => rows.findIndex((r) => r.startsWith(what));
-  expect(at('dns-ttl-anomaly')).toBeGreaterThan(at('Needs a look'));
-  expect(at('Good to know')).toBeGreaterThan(at('dns-ttl-anomaly'));
-  expect(at('dnssec-unsigned')).toBeGreaterThan(at('Good to know'));
+  await expect(page.locator('[data-problem="dnssec-unsigned"]')).toHaveCount(0);
 
   // Said on both, with no hover needed, so the keyboard finds it too.
   for (const i of [0, 1]) await expect(dns.nth(i).getByRole('link', { name: /^Ask AI:/ })).toBeVisible();
@@ -192,4 +183,11 @@ test('a second question from the search while on the AI page waits in the box to
   expect(asked).toEqual(['Which hosts are offline?']);
   await chat.press('Enter');
   await expect.poll(() => asked).toEqual(['Which hosts are offline?', 'why are my subnets full?']);
+});
+
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('overview.Details', 'open');
+    localStorage.setItem('overview.Charts', 'open');
+  });
 });

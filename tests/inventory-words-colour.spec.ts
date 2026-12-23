@@ -57,10 +57,9 @@ for (const theme of ['dark', 'light']) {
 
     test('A7: Overview\'s text-only actions are all the link color', async ({ page }) => {
       await page.goto('/#overview');
-      await page.locator('[data-problem="hosts-offline"] button').click({ timeout: 20_000 });
-      await expect(page.locator('.ov-more-links a', { hasText: 'View hosts' })).toBeVisible();
-      const link = await computed(page, 'color', 'var(--color-link)');
-      const textActions = page.locator('.calm-act button, .ov-more-links a, .ov-foot a');
+      await expect(page.locator('.ov-go').first()).toBeVisible();
+      const link = await page.locator('.ov-calm').evaluate(el => { const a = document.createElement('a'); a.style.color = 'var(--ov-link)'; el.append(a); const color = getComputedStyle(a).color; a.remove(); return color; });
+      const textActions = page.locator('.ov-go, .ov-more, .ov-recent a');
       expect(await textActions.count()).toBeGreaterThan(4);
       for (const el of await textActions.all()) expect(await el.evaluate((e) => getComputedStyle(e).color)).toBe(link);
     });
@@ -224,7 +223,7 @@ test.describe('ok state', () => {
     };
     for (const [tab, words] of Object.entries(banned)) {
       await page.goto(`/#${tab}`);
-      await expect(page.locator('main h1').first()).toBeVisible({ timeout: 20_000 });
+      await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible({ timeout: 20_000 });
       await page.waitForLoadState('networkidle');
       // Headings, column heads, table cells, tile labels and plain lines. A
       // panel's short note may still name the Infoblox term ("DNSSEC") as a
@@ -255,12 +254,12 @@ test.describe('fail state', () => {
       await page.unrouteAll({ behavior: 'ignoreErrors' });
       await installBaselineWorld(page);
       await page.goto(`/#${tab}`);
-      await expect(page.locator('main h1').first()).toBeVisible({ timeout: 20_000 });
+      await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible({ timeout: 20_000 });
       const ok = await boxes();
       await failAll(page);
       await page.goto('about:blank');
       await page.goto(`/#${tab}`);
-      await expect(page.locator('main h1').first()).toBeVisible({ timeout: 20_000 });
+      await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible({ timeout: 20_000 });
       const bad = await boxes();
       expect(bad, `${tab} at ${width}: x and width of each panel, fail vs ok`).toEqual(ok);
     }

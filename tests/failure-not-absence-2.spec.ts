@@ -193,3 +193,9 @@ test.describe('VaultGate (failed vault status read)', () => {
     await expect(page.getByText(/Couldn't load vault status/i)).toHaveCount(0);
   });
 });
+
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('overview.Details', 'open');
+  });
+});
