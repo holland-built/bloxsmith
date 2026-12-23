@@ -399,8 +399,18 @@ test('R1: an account whose answer is the same as the last one is not left on Che
   await world(page);
   await page.clock.install({ time: FIXED_NOW });
   await open(page);
-  await switched(page);
-  await expect(rows(zones(page))).toHaveCount(0);
+  // The failure feed can arrive before inventory. Establish the first
+  // account's rows and hold the next answer until the old ones are gone.
+  await expect(rows(zones(page))).toHaveCount(ZONES.length);
+  let release!: () => void;
+  const held = new Promise<void>(resolve => { release = resolve; });
+  await page.route('**/api/data*', async route => { await held; await route.fallback(); });
+  try {
+    await switched(page);
+    await expect(rows(zones(page))).toHaveCount(0);
+  } finally {
+    release();
+  }
   await page.clock.runFor(62_000);
   await expect(rows(zones(page))).toHaveCount(ZONES.length, { timeout: 20_000 });
   await expect(rows(failed(page))).toHaveCount(NAMES.length);
@@ -495,9 +505,10 @@ for (const hash of ['#dns', '#dns?issues=1']) test(`R3: switching the view keeps
   await open(page, hash);
   const row = rows(zones(page)).filter({ hasText: 'zone-07.example.' });
   await expect(row).toBeVisible();
-  await page.waitForTimeout(600); // the landing has come into view
-  await row.evaluate((el) => el.scrollIntoView({ block: 'center' }));
-  await press(page, row);
+  // Wait for the row to stop moving instead of clicking a coordinate
+  // sampled during the filtered page's initial scroll.
+  await row.evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+  await row.click();
   const opened = detail(zones(page)).getByRole('heading', { name: 'zone-07.example.' });
   await expect(opened).toBeVisible();
   await expect(row).toBeInViewport();
