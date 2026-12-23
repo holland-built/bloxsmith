@@ -149,11 +149,16 @@ const TABS = [
 // on a hidden page; nothing iterates HIDDEN_PAGES to build a menu.
 const HIDDEN_PAGES = [{ id: 'dossier', label: 'Search result', el: DossierPage }]
 
+function Moved() {
+  return <p className="p-5">This page moved. <a className="text-link underline" href="#overview">Open Overview</a></p>
+}
+
 function hashTab() {
   // '#automate?job=ip' deep-links: tab id is the part before '?'
   const h = location.hash.replace('#', '').split('?')[0]
   // #home was the Inbox page (v3.108); old links and bookmarks land on Overview.
-  return PAGES.some((t) => t.id === h) ? h : 'overview'
+  if (!h || h === 'home') return 'overview'
+  return PAGES.some((t) => t.id === h) ? h : 'moved'
 }
 
 // Demos is one page that lists every demo.
@@ -378,7 +383,7 @@ export default function App() {
     if (landing && !location.hash) location.replace(landing)
   }, [landing])
   const searchable = [...(allowed('demos') ? [{ ...DEMOS_PAGE, words: '' }] : []), ...shownJobs, ...(allowed('demos') ? [PRESENT] : [])]
-  const Active = PAGES.find((t) => t.id === tab)?.el ?? Overview
+  const Active = PAGES.find((t) => t.id === tab)?.el ?? Moved
 
   // A part switched off while one of its changes is on its way, or its result is
   // on screen, keeps that page until it is done, so the outcome is never lost.

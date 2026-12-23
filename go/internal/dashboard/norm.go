@@ -402,14 +402,16 @@ func normAudit(raw []any) []map[string]any {
 			}
 		}
 		out = append(out, map[string]any{
-			"id":       orStr(l["id"], ""),
-			"ts":       orStr(l["created_at"], ""),
-			"user":     orStr(l["user_name"], l["user_email"], l["subject_type"], ""),
-			"who_kind": auditClass(userName, subjectType),
-			"who_role": whoRole,
-			"action":   action,
-			"resource": orStr(l["resource_type"], ""),
-			"result":   result,
+			"id":            orStr(l["id"], ""),
+			"ts":            orStr(l["created_at"], ""),
+			"user":          orStr(l["user_name"], l["user_email"], l["subject_type"], ""),
+			"who_kind":      auditClass(userName, subjectType),
+			"who_role":      whoRole,
+			"action":        action,
+			"resource":      orStr(l["resource_type"], ""),
+			"resource_name": orStr(l["resource_name"], ""),
+			"resource_id":   orStr(l["resource_id"], ""),
+			"result":        result,
 		})
 	}
 	return out

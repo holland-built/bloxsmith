@@ -1,3 +1,4 @@
+import HistoryItem from '../components/HistoryItem.jsx'
 import TextInput from '../components/ax/TextInput.jsx'
 import Button from '../components/ax/Button.jsx'
 import { useEffect, useMemo, useReducer, useRef, useState } from 'react'
@@ -757,13 +758,13 @@ function CspAuditTable({ panelId, portal }) {
       keep: true,
       render: (v, r) => (
         <span className="block truncate max-w-[160px]" title={r.user}>
-          {r.user || '—'} {r.who_kind && <span className="text-dim text-note">({whoKindWord(r.who_kind)})</span>}
+          {r.user ? <button className="text-link" onClick={() => { setQ(r.user); runSearch(r.user) }}>{r.user}</button> : '—'} {r.who_kind && <span className="text-dim text-note">({whoKindWord(r.who_kind)})</span>}
         </span>
       ),
     },
     // Plain words on screen; the Portal's own name stays in the title.
     { key: 'action', label: 'Action', render: (v) => <span title={v || undefined}>{actionWord(v) || '—'}</span> },
-    { key: 'resource', label: 'Resource', render: (v) => <span title={v || undefined}>{resourceWord(v) || '—'}</span> },
+    { key: 'resource', label: 'Resource', render: (v, row) => <span title={v || undefined}>{resourceWord(v) || '—'}<HistoryItem row={row} /></span> },
     {
       key: 'result',
       label: 'Result',

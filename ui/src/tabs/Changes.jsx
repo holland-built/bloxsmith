@@ -1,3 +1,4 @@
+import HistoryItem from '../components/HistoryItem.jsx'
 import StatusDot from '../components/ax/StatusDot.jsx'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { FeedUnavailable, Skeleton } from '../components/ui.jsx'
@@ -169,7 +170,7 @@ function History() {
           : state === 'unavailable' ? <FeedUnavailable label="Couldn't load The list of changes" reason={refused ? NO_PERMISSION : undefined} />
             : state === 'empty' ? <p className="calm-none">Nothing changed in the last 24 hours.</p>
               : groups.length === 0 ? <p className="calm-none">Nothing matches. <button type="button" className="text-link" onClick={() => setFind('')}>Show everything</button></p>
-                : <Feed groups={groups} whole={!!find.trim()} />}
+                : <Feed onWho={setFind} groups={groups} whole={!!find.trim()} />}
       </>}
     </div>
   )
@@ -306,7 +307,7 @@ function groupCounts(group) {
   return parts.join(' · ')
 }
 
-function Feed({ groups, whole }) {
+function Feed({ onWho, groups, whole }) {
   const [open, setOpen] = useState({})
   return (
     <table className="calm chg-table" aria-label="All changes, by kind of item">
@@ -322,7 +323,7 @@ function Feed({ groups, whole }) {
             <tr className="calm-group">
               <th scope="rowgroup" colSpan={5} title={group.resource}><h2 id={`chg-group-${at}`} className="inline">{name}</h2><span>{groupCounts(group)}</span></th>
             </tr>
-            {rows.map((row, i) => <FeedRow key={row.id ?? `${group.resource}-${i}`} row={row} />)}
+            {rows.map((row, i) => <FeedRow onWho={onWho} key={row.id ?? `${group.resource}-${i}`} row={row} />)}
             {!whole && (open[group.resource] || rows.length < group.rows.length) && (
               <tr className="chg-more"><td colSpan={5}>
                 <button type="button" className="text-link" aria-expanded={!!open[group.resource]} onClick={() => setOpen((o) => ({ ...o, [group.resource]: !o[group.resource] }))}>
@@ -337,7 +338,7 @@ function Feed({ groups, whole }) {
   )
 }
 
-function FeedRow({ row }) {
+function FeedRow({ onWho, row }) {
   const del = isDeletion(row)
   const failed = isFailure(row)
   const noResult = hasNoResult(row)
@@ -345,9 +346,9 @@ function FeedRow({ row }) {
   const day = dayWord(formatDay(row.ts))
   return (
     <tr>
-      <th scope="row" title={`${row.user || '—'}${row.who_role ? ` · ${row.who_role}` : ''}`}>{shortActor(row.user) || '—'}</th>
+      <th scope="row" title={`${row.user || '—'}${row.who_role ? ` · ${row.who_role}` : ''}`}>{row.user ? <button className="text-link" onClick={() => onWho(row.user)}>{shortActor(row.user)}</button> : '—'}</th>
       <td>{cap(whoKindWord(row.who_kind)) || '—'}</td>
-      <td data-flag={del ? 'deleted' : undefined} className={del ? 'chg-bad' : undefined} title={row.action}>{actionWord(row.action) || '—'}</td>
+      <td data-flag={del ? 'deleted' : undefined} className={del ? 'chg-bad' : undefined} title={row.action}>{actionWord(row.action) || '—'}<HistoryItem row={row} /></td>
       {/* Success is the normal case, so it stays grey; only a failure is coloured. */}
       <td data-flag={failed ? 'failed' : noResult ? 'no-result' : undefined} className={failed ? 'chg-bad' : undefined} title={row.result}>{resultWord(row.result) || 'Not reported'}</td>
       <td title={`${formatDay(row.ts)}, ${formatClock(row.ts)}`}>
