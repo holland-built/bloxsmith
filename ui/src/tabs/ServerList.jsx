@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { createPortal } from 'react-dom'
 import TextInput from '../components/ax/TextInput.jsx'
-import { FeedUnavailable } from '../components/ui.jsx'
+import { plainReason } from '../components/ui.jsx'
+import { isNoPermission } from '../lib/api.js'
 import { MACHINE_TEXT } from '../lib/machineText.js'
 import { itemHref } from '../lib/itemHref.js'
 import { hostWord, mergeHostTriage } from '../lib/hostTriage.js'
@@ -54,6 +55,15 @@ export default function ServerList({ triage, services, metrics, maintenance, lin
   const model = mergeHostTriage({ triage, services, metrics })
   const loading = triage.loading && !triage.data
   const failed = !loading && model.status === 'error'
+  // A read that failed or came back short is said, so the list is never taken
+  // for a clean bill of health it cannot give.
+  const settled = (feed) => !feed.loading || !!feed.data || !!feed.error
+  const says = [
+    ...(settled(services) && model.notices.includes('Services not checked') ? [`Services not checked, so a stopped service would not show here.${services.error ? ' ' + plainReason(services.error) : ''}`] : []),
+    ...(model.notices.includes('Only part of the service list was checked') ? ['Only part of the service list was checked.'] : []),
+    ...(settled(metrics) && model.notices.includes('Load not checked') ? ['CPU and memory not checked.'] : []),
+    ...model.unmatched.map((line) => `${line}.`),
+  ]
   const want = filter.trim().toLowerCase()
   const rows = model.rows.filter((h) => [h.name, h.location, h.ip].some((s) => String(s || '').toLowerCase().includes(want)))
   const visible = all ? rows : rows.slice(0, SHOWN)
@@ -66,10 +76,11 @@ export default function ServerList({ triage, services, metrics, maintenance, lin
       <ReadTime feed={triage} />
       <div className="zone-bar">
         <TextInput {...MACHINE_TEXT} placeholder="Filter servers" aria-label="Filter servers" value={filter} onChange={(e) => setFilter(e.target.value)} />
-        <span data-server-count="">{count}{maintenance && <span className="text-warn"> · Maintenance on</span>}</span>
+        <span data-server-count="">{count}{maintenance && <> · <span className="text-warn">Maintenance ON</span></>}</span>
         {links}
       </div>
-      {failed ? <div role="alert"><FeedUnavailable label="Couldn't read servers" reason={triage.error || model.reason} onRetry={triage.refetch} /></div> : <>
+      {failed ? <p role="alert" className="server-hint">Couldn&apos;t read servers. {plainReason(triage.error || model.reason)} {!isNoPermission(triage.error) && <button type="button" onClick={triage.refetch}>Try again</button>}</p> : <>
+        {!loading && says.map((line) => <p key={line} className="server-hint" role="status">{line}</p>)}
         {model.location_notes.map((note) => <p key={note} className="server-hint" role="note">{note}</p>)}
         {model.truncated && <p className="server-hint">Infoblox sent only the first {model.rows.length.toLocaleString()} servers.</p>}
         <table><thead><tr><th>Server</th><th>Site</th><th>IP</th><th>State</th></tr></thead>

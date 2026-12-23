@@ -21,6 +21,7 @@ import { MACHINE_TEXT } from '../lib/machineText.js'
 import { useSavedChartPanels } from '../components/useSavedChartPanels.jsx'
 import HostConfigViewer from '../components/HostConfigViewer.jsx'
 import ServerList from './ServerList.jsx'
+import { HeadlineStrip } from '../components/kit.jsx'
 import { formatWhen } from '../lib/dates.js'
 // Overview.css: the pill the Updated label wears (ov-pill, ov-live).
 import './Overview.css'
@@ -226,6 +227,13 @@ export default function Infra() {
       {downService && <ServicesDown key={downService} service={downService} feed={svcHealth} />}
       <ServerList triage={hostTriage} services={svcHealth} metrics={hostMetrics} maintenance={maintOk && maintEnabled}
         links={<><a href="#assets">Discovered devices</a><a href="#infra?focus=service-status">Service health</a></>} />
+      {/* As on DNS: with every panel shown, the headline numbers and the panels sit under the list. */}
+      {advanced && <HeadlineStrip label="Headline numbers" items={items} />}
+      {advanced && (staleText(data) || staleText(discovery)) && (
+        <p role="status" data-headlines-stale="" className="text-copy mb-[var(--sp-grid-gap)]">
+          {[staleText(data) && `Hosts: ${staleText(data)}.`, staleText(discovery) && `Discovered devices: ${staleText(discovery)}.`].filter(Boolean).join(' ')}
+        </p>
+      )}
       {/* One grid in both views, so the list is the same list after a switch: the
           same host open, the same place, and nothing read again.
           The panelIds sit on the call sites, not only on the Card each wrapper
