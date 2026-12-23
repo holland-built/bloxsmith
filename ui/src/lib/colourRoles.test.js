@@ -222,7 +222,6 @@ test('the house corners and the lit tabs match the picked look', () => {
   assert.equal(tokens['--radius-surface'], '12px')
   const frame = fs.readFileSync(path.join(SRC, 'components/frame.css'), 'utf8')
   assert.match(frame, /\.frame-parts a\[aria-current='page'\] \{ color: var\(--color-accent-mark\); border-bottom-color: var\(--color-accent-mark\); \}/)
-  assert.match(frame, /\.frame-sub a\[aria-current='page'\] \{ background: var\(--color-fill-quiet\); color: var\(--color-accent-mark\);/)
   assert.doesNotMatch(frame, /border-radius: (?:8|999)px/)
 })
 

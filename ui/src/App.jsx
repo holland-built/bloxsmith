@@ -82,8 +82,7 @@ import { useHashParams } from './lib/hash.js'
 import { followHeader } from './lib/headerHeight.js'
 import { NavIcon } from './components/JobNav.jsx'
 import PartsMenu from './components/PartsMenu.jsx'
-import { FrameTabs } from './lib/frame.js'
-import { litPage, movedPart, pagesIn, PARTS, partOf } from './lib/parts.js'
+import { movedPart, pagesIn, PARTS, partOf } from './lib/parts.js'
 import { usePageVias } from './lib/api.js'
 import { mergeVia, viaSentence } from './lib/via.js'
 import './components/frame.css'
@@ -150,13 +149,7 @@ const HIDDEN_PAGES = [{ id: 'dossier', label: 'Search result', el: DossierPage }
 function HistoryPage() {
   const { view, who } = useHashParams()
   const audit = view === 'audit'
-  return <>
-    <nav className="flex gap-4 px-6 pt-4 text-copy" aria-label="History">
-      <a href="#history" className={audit ? 'text-link' : 'font-semibold'} aria-current={!audit ? 'page' : undefined}>Changes</a>
-      <a href="#history?view=audit" className={audit ? 'font-semibold' : 'text-link'} aria-current={audit ? 'page' : undefined}>Audit log</a>
-    </nav>
-    {audit ? <Audit /> : <Changes key={who} who={who} />}
-  </>
+  return audit ? <Audit /> : <Changes key={who} who={who} />
 }
 
 function Moved() {
@@ -386,8 +379,6 @@ export default function App() {
     return id === 'automate' ? jobOn(switches, new URLSearchParams(query).get('job')) : allowed(id)
   }
   const shownParts = PARTS.filter((p) => switches[p.id]).map((p) => ({ ...p, links: pagesIn(p, allowed) }))
-  const part = tab === 'automate' && params.job === 'demo' ? PARTS.find((p) => p.id === 'demos') : partOf(tab)
-  const frame = { part: part?.label ?? '', pages: shownParts.find((p) => p.id === part?.id)?.links ?? [], lit: litPage(tab, params) }
   const foot = useState(null)
   // With Dashboard off, a plain address opens the first part there is.
   const landing = !switches.dashboard && shownParts[0]?.links[0]?.href
@@ -504,7 +495,7 @@ export default function App() {
           <div className="frame-root calm-frame">
             {/* A button, not a link: the address hash is the router. */}
             <button type="button" className="frame-skip" onClick={() => mainRef.current?.focus()}>Skip to content</button>
-            <CalmNav tab={tab} allowed={allowed} logo={logo} settingsRef={sideSettings}
+            <CalmNav tab={tab} params={params} parts={shownParts} allowed={allowed} logo={logo} settingsRef={sideSettings}
               settings={() => { fromSide.current = true; setShowAccounts(true) }} brand={() => setShowBrand(true)}>
               <ConnStatus write={write} foot={foot[0]} />
             </CalmNav>
@@ -514,9 +505,8 @@ export default function App() {
                 <button type="button" className="search" aria-label="Search" aria-keyshortcuts="Meta+K Control+K" onClick={openSearch}><NavIcon name="search" size={16} /><span>Search names, IPs, networks, zones, servers</span><kbd>⌘K</kbd></button>
                 <span id="calm-time" className="updated" />
                 <UpdateButton />
-                <details key={tab}><summary aria-label="More pages">•••</summary>
+                <details key={tab}><summary aria-label="Help and settings">•••</summary>
                   <div className="more-pages">
-                    <nav aria-label="All parts" className="frame-parts">{shownParts.map(p => <a key={p.id} aria-current={(p.id === 'dashboard' ? tab === 'assets' : p.id === part?.id) ? 'true' : undefined} href={p.id === 'dashboard' ? '#assets' : p.links[0]?.href}>{p.id === 'dashboard' ? 'Devices' : p.label}</a>)}</nav>
                     <div className="frame-tools"><PageHelp anchor={activeLabel} /><PartsMenu buttonRef={settingsBtnRef} note={settingsNote} onSettings={openSettings} /></div>
                   </div>
                 </details>
@@ -524,7 +514,7 @@ export default function App() {
               {/* The landing place for focus after a tab change, and the only
                   named region on the page: its name is the tab, so a screen
                   reader that lands here is told which tab it landed on. */}
-              <FrameTabs.Provider value={frame}><main ref={mainRef} tabIndex={-1} aria-label={`${activeLabel} page`} className="frame-main">
+              <main ref={mainRef} tabIndex={-1} aria-label={`${activeLabel} page`} className="frame-main">
                 <TabErrorBoundary tab={tab}>
                   <Suspense fallback={<TabLoading />}>
                     {/* Commit the heading with its page. Keep the old heading while a lazy page loads. */}
@@ -534,7 +524,7 @@ export default function App() {
                     )}
                   </Suspense>
                 </TabErrorBoundary>
-              </main></FrameTabs.Provider>
+              </main>
               <footer className="frame-foot">
                 <div className="frame-read"><LastRead /><RefreshControl /></div>
                 <div className="frame-foot-end"><ReadBy /><span ref={foot[1]} className="frame-may" /></div>

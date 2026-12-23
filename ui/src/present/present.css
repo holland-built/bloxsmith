@@ -131,8 +131,8 @@ button:disabled { cursor: default; }
 .page-head { margin-bottom: 16px; }
 .pv-said { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 /* A page of the app that this demo has no stop for. */
-:is(.frame-parts, .frame-sub) a:not([href]) { color: var(--color-muted); cursor: default; }
-:is(.frame-parts, .frame-sub) a:not([href]):hover { background: none; }
+:is(.frame-parts) a:not([href]) { color: var(--color-muted); cursor: default; }
+:is(.frame-parts) a:not([href]):hover { background: none; }
 .frame-icon svg { width: 18px; height: 18px; }
 .frame-permission svg { width: 14px; height: 14px; }
 .ov-mark { width: 14px; height: 14px; }
@@ -240,7 +240,7 @@ button:disabled { cursor: default; }
 
 /* Paper: the report and every figure in it, and a line that says it is made up. */
 @media print {
-  .frame-top, .frame-foot, .frame-sub, .page-end, .pv-bar, .pv-said, .pv-ends output { display: none; }
+  .frame-top, .frame-foot, .page-end, .pv-bar, .pv-said, .pv-ends output { display: none; }
   .frame-root, .frame-col { display: block; }
   .frame-main, .pv-page { padding: 0; }
   .pv-paper { display: block; margin-bottom: 12px; }

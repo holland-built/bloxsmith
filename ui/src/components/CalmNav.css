@@ -5,11 +5,9 @@
 .calm-top { position:sticky; top:0; z-index:20; background:var(--color-bg) }
 .calm-top .search { text-align:left; font-size:var(--text-copy) }
 .calm-top .frame-tools { flex:0 }
-.calm-top .frame-parts { flex-direction:column; }
 .calm-top details { position:relative }
 .calm-top summary { list-style:none; cursor:pointer; font-size:var(--text-title) }
 .calm-top .more-pages { position:absolute; right:0; top:34px; width:230px; background:var(--color-bg); border:1px solid var(--line); padding:12px; border-radius:10px }
-.calm-top .frame-parts a { padding:6px; }
 .calm-frame .calm-side { border-right: 1px solid var(--line); display: flex; flex-direction: column; padding: 16px 12px; background: var(--page); }
 .calm-frame .brand { display: flex; align-items: center; gap: 8px; font-weight: 600; font-size:var(--text-body); padding: 4px 8px 20px; }
 .calm-frame .brand svg { color: var(--blue); }
@@ -77,4 +75,20 @@
   .calm-frame .search :is(span,kbd) { display:none }
   .calm-frame .updated { white-space:normal; font-size:var(--text-hint); line-height:16px }
   .calm-top .parts-menu { right:4px; max-width:calc(100vw - 8px) }
+}
+
+.calm-side .menu { overflow-y:auto; margin-inline:-12px; padding:4px 12px; min-height:0 }
+.calm-side .more-toggle { display:flex; align-items:center; gap:12px; width:100%; min-height:36px; padding:0 10px; border-radius:8px; font-weight:450 }
+.calm-side .more-toggle:hover { background:var(--card) }
+.calm-side .more-toggle svg { color:var(--quiet); transform:rotate(-90deg) }
+.calm-side .more-toggle[aria-expanded=true] svg { transform:none }
+.calm-frame .menu .calm-more a { height:auto; min-height:36px; padding:6px 10px 6px 24px; line-height:20px; font-size:var(--text-copy) }
+@media (pointer:coarse) {
+  .calm-side .more-toggle, .calm-frame .menu .calm-more a { min-height:44px }
+}
+@media screen and (max-width:639px) {
+  .calm-side .menu { margin-inline:-4px; padding-inline:4px }
+  .calm-side .more-toggle { justify-content:center; min-height:44px }
+  .calm-side .calm-more { position:fixed; inset:4px auto 4px 52px; width:min(216px, 75vw); overflow:auto; background:var(--page); border:1px solid var(--line); padding:8px }
+  .calm-frame .calm-side .menu .calm-more a { width:100%; justify-content:start; padding-inline:10px }
 }
