@@ -1,5 +1,5 @@
 import { useDraftAccount } from '../lib/draftAccount.js'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useApi } from '../lib/api.js'
 import { changeStop } from '../lib/realAccount.js'
 import { useRefGate } from '../lib/refGate.js'
@@ -16,6 +16,7 @@ export default function InlineChange({ job, onApplying, target, url, input, titl
     onApplying(flow.applying)
     return () => onApplying(false)
   }, [flow.applying, onApplying])
+  const status = useRef(null)
   const gate = useRefGate()
   const body = JSON.stringify(input)
   const way = useApi('/api/mcp/write-status')
@@ -34,14 +35,14 @@ export default function InlineChange({ job, onApplying, target, url, input, titl
   return <section className="inline-change">
     <h3>{title}</h3>
     {children && <fieldset disabled={flow.applying || done} onChangeCapture={() => { flow.reset(); setEdit(n => n + 1) }}>{children}</fieldset>}
-    <div role="status">
+    <div role="status" ref={status} tabIndex={-1}>
       {done ? flow.message : flow.doubt || stop || flow.error || (flow.applying ? 'Sending…' : reply ? preview ? preview(reply) : children
         ? (!reply.account ? 'Could not verify the account.' : unchecked ? 'Could not check for duplicates.' : '✓ No duplicate record found.')
         : null : input && 'Checking…')}
     </div>
     {!done && gate.box}
     <div className="inline-buttons">
-      {unchecked && !stop && <button type="button" onClick={() => { flow.reset(); setEdit(n => n + 1) }}>Try again</button>}
+      {unchecked && !stop && <button type="button" onClick={() => { status.current?.focus(); flow.reset(); setEdit(n => n + 1) }}>Try again</button>}
       {!done && <button type="button" disabled={!ready} onClick={() => { if (ready) flow.runApply(input, result) }}>{verb}</button>}
       <button type="button" disabled={flow.applying} onClick={onClose}>{done ? 'Close' : 'Cancel'}</button>
       <span>{done ? writeAfter(flow.via) : writeBefore(way.data)}</span>

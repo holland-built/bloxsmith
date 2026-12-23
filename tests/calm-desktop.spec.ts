@@ -52,6 +52,27 @@ test('Shared zones name the view and shared networks require a known IP space', 
   await expect(page.getByText('This network is in more than one IP space. Check the IP space before reserving.')).toHaveCount(2)
 })
 
+test('An incomplete network list needs a known space when the overlap check fails', async ({ page }) => {
+  await installBaselineWorld(page)
+  const data = dataPayload()
+  const subnet = data.subnets[2]
+  await page.route('**/api/data*', r => r.fulfill({json:{...data, subnets:[subnet]}}))
+  await page.route('**/api/ipam/overlaps*', r => r.fulfill({json:{status:'error',groups:[]}}))
+  await page.route('**/api/item/network?*', r => r.fulfill({json:{availability:'ok', rows:[
+    {id:'ipam/subnet/twin', space:'ipam/ip_space/wrong',space_name:'Other'},
+    {id:subnet.id, space:'ipam/ip_space/office',space_name:'Office'},
+  ]}}))
+  await page.goto('/#network')
+  const reserve = page.getByRole('button',{name:'Reserve next free'})
+  await expect(reserve).toBeDisabled()
+  await expect(page.getByText('IP space not checked. Open the network and press Show.')).toBeVisible()
+  await page.locator(`[data-ev-row="${subnet.id}"]`).click()
+  await page.getByRole('button',{name:'Show',exact:true}).click()
+  await expect(reserve).toBeEnabled()
+  await reserve.click()
+  await expect(page.locator('.inline-change h3')).toHaveText('Reserve next free in 10.30.0.0/24 (Office)')
+})
+
 test('Create waits for a successful duplicate check after retry', async ({ page }) => {
   await installBaselineWorld(page)
   let checks = 0
@@ -71,6 +92,7 @@ test('Create waits for a successful duplicate check after retry', async ({ page 
   await panel.getByRole('button',{name:'Try again'}).click()
   await expect(create).toBeEnabled()
   expect(checks).toBe(2)
+  await expect(panel.getByRole('status')).toBeFocused()
 })
 
 test('Server inventory opens the selected server', async ({ page }) => {

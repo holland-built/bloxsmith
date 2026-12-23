@@ -167,7 +167,7 @@ export default function Network() {
 
   const items = headlines(subnets, totals, subnetsStatus, dhcp)
   const list = (
-    <ExhaustionTable key="network-exhaustion" panelId="network-exhaustion" via={dataVia(data.via, 'subnets')} subnets={subnets} totals={totals} hp={hp} subnetsStatus={subnetsStatus} loading={data.loading} readFailed={!!data.error} readAtRef={data.readAtRef} overlaps={overlaps.data} items={advanced ? null : items} advanced={advanced} unusedPaging={unusedPaging} innerRef={subnetsRef} />
+    <ExhaustionTable key="network-exhaustion" panelId="network-exhaustion" via={dataVia(data.via, 'subnets')} subnets={subnets} totals={totals} hp={hp} subnetsStatus={subnetsStatus} loading={data.loading} readFailed={!!data.error} readAtRef={data.readAtRef} overlaps={overlaps.error ? null : overlaps.data} items={advanced ? null : items} advanced={advanced} unusedPaging={unusedPaging} innerRef={subnetsRef} />
   )
   // Every other panel, in the order each view shows them. The same elements in
   // both: on the page in Advanced, behind their names in Novice.
@@ -829,6 +829,11 @@ function ExhaustionTable({ panelId, via, subnets, totals, hp, subnetsStatus, loa
   const onSpace = useCallback((id, space) => setLearned((l) => (l.some(([k]) => k === id) ? l : [...l, [id, space]])), [])
   const spaces = useMemo(() => new Map([...spacesFromOverlaps(overlaps?.groups), ...learned]), [overlaps, learned])
   const shared = useMemo(() => sharedRanges(overlaps?.groups), [overlaps])
+  // A filtered view (especially the paged unused list) cannot prove that
+  // another space does not hold the same CIDR.
+  const complete = !unused && subnetsStatus === 'ok' && !totals?.degraded &&
+    Number.isFinite(totals?.subnets) && subnets.length >= totals.subnets
+  const uncertain = !complete && overlaps?.status !== 'ok'
   // Every matching row goes to the list, which shows 25 and says how many there
   // are: a cut made here is one nothing on screen could admit to.
   const target = useReadOnly()
@@ -838,14 +843,16 @@ function ExhaustionTable({ panelId, via, subnets, totals, hp, subnetsStatus, loa
     .map((r) => ({
       ...r, extra: advanced ? <UseBar use={r.use} /> : null,
       action: r.raw.id && !target.partOff && <div className="px-3 pb-2">
-        {r.sharedRange && !r.space?.name
-          ? <><button type="button" disabled>Reserve next free</button> <span>This network is in more than one IP space. Check the IP space before reserving.</span></>
+        {(r.sharedRange || uncertain) && !r.space?.name?.trim()
+          ? <><button type="button" disabled>Reserve next free</button> <span>{r.sharedRange
+            ? 'This network is in more than one IP space. Check the IP space before reserving.'
+            : 'IP space not checked. Open the network and press Show.'}</span></>
           : reserve === r.id
-          ? <NextFree onApplying={setApplying} key={target.id} row={r} named={r.sharedRange ? `${r.title} (${r.space.name})` : r.title} target={target} close={() => setReserve(null)} />
+          ? <NextFree onApplying={setApplying} key={target.id} row={r} named={r.space?.name ? `${r.title} (${r.space.name})` : r.title} target={target} close={() => setReserve(null)} />
           : <button type="button" className="text-link text-note cursor-pointer disabled:opacity-50" disabled={applying || target.blocked || readFailed}
               title={target.off} onClick={() => setReserve(r.id)}>Reserve next free</button>}
       </div>,
-    })), [filtered, unused, subnets, spaces, shared, advanced, target, reserve, readFailed, applying])
+    })), [filtered, unused, subnets, spaces, shared, uncertain, advanced, target, reserve, readFailed, applying])
 
   // Arriving on a "N% full or more" address: the list in view once it has
   // loaded. Once per address, so a 30s poll never moves the page.
