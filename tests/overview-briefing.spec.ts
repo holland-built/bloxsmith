@@ -27,9 +27,9 @@ async function healthyWorld(page: Page, incidents: unknown[]) {
   await page.route('**/api/hub/security*', (r) => json(r, { availability: 'ok', counts: { critical: 0, high: 0 } }));
   await page.route('**/api/incidents', (r) => json(r, { incidents, signals: [] }));
   await page.route('**/api/data', (r) => json(r, {
-    _meta: { hosts: 'ok', subnets: 'ok', leases: 'ok' },
+    _meta: { hosts: 'ok', subnets: 'ok', leases: 'ok', zones: 'empty' },
     _totals: { hosts: 1, subnets: 10, subnetsCrit: 0, subnetsWarn: 0 },
-    hosts: [{ name: 'host-a', status: 'online' }], subnets: [], leases: [],
+    hosts: [{ name: 'host-a', status: 'online' }], subnets: [], leases: [], zones: [],
   }));
 }
 
@@ -54,9 +54,9 @@ test('no healthy-services fact is shown when every service has an issue above', 
   await page.route('**/api/hub/health*', (r) => json(r, HEALTHY.map((s) => ({ ...s, status: 'crit', statusLabel: 'critical', meta: '0/2 up' }))));
   await page.route('**/api/hub/security*', (r) => json(r, { availability: 'ok', counts: { critical: 1, high: 0 } }));
   await page.route('**/api/data', (r) => json(r, {
-    _meta: { hosts: 'ok', subnets: 'ok', leases: 'ok' },
+    _meta: { hosts: 'ok', subnets: 'ok', leases: 'ok', zones: 'empty' },
     _totals: { hosts: 1, subnets: 10, subnetsCrit: 1, subnetsWarn: 1 },
-    hosts: [{ name: 'host-a', status: 'error' }], subnets: [], leases: [],
+    hosts: [{ name: 'host-a', status: 'error' }], subnets: [], leases: [], zones: [],
   }));
   await page.addInitScript(() => { localStorage.setItem('overview.Charts', 'open'); localStorage.setItem('overview.Details', 'open'); });
   await page.goto('/#overview');
@@ -196,13 +196,13 @@ test('a sampled security feed does not read as all healthy', async ({ page }) =>
 
 test('part of the hosts, or short whole-network counts, do not read as all healthy', async ({ page }) => {
   await healthyWorld(page, []);
-  await page.route('**/api/data', (r) => json(r, { _meta: { hosts: 'ok', subnets: 'ok', leases: 'ok' }, _totals: { hosts: 40, subnets: 10, subnetsCrit: 0, subnetsWarn: 0, degraded: false }, hosts: [{ name: 'host-a', status: 'online' }], subnets: [], leases: [] }));
+  await page.route('**/api/data', (r) => json(r, { _meta: { hosts: 'ok', subnets: 'ok', leases: 'ok', zones: 'empty' }, _totals: { hosts: 40, subnets: 10, subnetsCrit: 0, subnetsWarn: 0, degraded: false }, hosts: [{ name: 'host-a', status: 'online' }], subnets: [], leases: [], zones: [] }));
   await page.addInitScript(() => { localStorage.setItem('overview.Charts', 'open'); localStorage.setItem('overview.Details', 'open'); });
   await page.goto('/#overview');
   await expect(beside(page)).toHaveText('Hosts not fully checked', { timeout: 20_000 });
   await expect(verdict(page)).toContainText('Not fully checked');
   await page.unroute('**/api/data');
-  await page.route('**/api/data', (r) => json(r, { _meta: { hosts: 'ok', subnets: 'ok', leases: 'ok' }, _totals: { hosts: 1, subnets: 10, subnetsCrit: 0, subnetsWarn: 0, degraded: true }, hosts: [{ name: 'host-a', status: 'online' }], subnets: [], leases: [] }));
+  await page.route('**/api/data', (r) => json(r, { _meta: { hosts: 'ok', subnets: 'ok', leases: 'ok', zones: 'empty' }, _totals: { hosts: 1, subnets: 10, subnetsCrit: 0, subnetsWarn: 0, degraded: true }, hosts: [{ name: 'host-a', status: 'online' }], subnets: [], leases: [], zones: [] }));
   await page.reload();
   await expect(beside(page)).toHaveText('IPAM not fully checked', { timeout: 20_000 });
   await expect(verdict(page)).toContainText('Not fully checked');
