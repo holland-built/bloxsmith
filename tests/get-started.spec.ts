@@ -17,7 +17,7 @@ async function openAI(page: Page, inContainer = false) {
     localStorage.setItem(`bloxsmith:wizard:${encodeURIComponent(account)}:get-started`, JSON.stringify({ setupStep: 4 }));
   }, { account: ACCOUNT });
   await page.goto('/#overview?step=4');
-  await expect(page.locator('main h1')).toHaveText('Overview');
+  await expect(page.locator('h1')).toHaveText('Overview');
   await expect(wizard(page)).toHaveCount(0);
   await page.evaluate(() => window.dispatchEvent(new Event('bx:open-setup')));
   await page.locator('[data-setup-item="ai"]').getByRole('button').click();
@@ -112,7 +112,7 @@ test('Get started has five steps; a tested key and optional AI lead to Overview'
   }
   await fits();
   await box.getByRole('button', { name: 'Open Overview' }).click();
-  await expect(page.locator('main h1')).toHaveText('Overview');
+  await expect(page.locator('h1')).toHaveText('Overview');
   await expect(page.getByRole('dialog', { name: 'Finish setting up' })).toHaveCount(0);
   await page.reload();
   await expect(wizard(page)).toHaveCount(0);
@@ -152,7 +152,7 @@ test('saving AI from Finish setting up refreshes its saved state without blockin
   await expect(page.locator('#setup-ai-key')).toHaveValue('');
   await expect(page.locator('[data-setup-item="ai"] [data-setup-state]')).toHaveText('✓ AI connection saved');
   await page.getByRole('dialog', { name: 'Finish setting up' }).getByRole('button', { name: 'Finish', exact: true }).click();
-  await expect(page.locator('main h1')).toHaveText('Overview');
+  await expect(page.locator('h1')).toHaveText('Overview');
 });
 
 for (const setupStep of [3, 4, 5]) {
@@ -163,7 +163,7 @@ for (const setupStep of [3, 4, 5]) {
       localStorage.setItem(`bloxsmith:wizard:${encodeURIComponent(account)}:get-started`, JSON.stringify({ setupStep: step }));
     }, { account: ACCOUNT, step: setupStep });
     await page.goto(`/#overview?step=${setupStep}`);
-    await expect(page.locator('main h1')).toHaveText('Overview');
+    await expect(page.locator('h1')).toHaveText('Overview');
     await expect(wizard(page)).toHaveCount(0);
     await openSettings(page);
     await page.getByRole('dialog', { name: 'Settings', exact: true }).getByRole('button', { name: 'Connections', exact: true }).click();

@@ -153,8 +153,8 @@ test('the settings sheet holds controls, not explanations', async ({ page }) => 
   }
 });
 
-test('Overview says how to rearrange it, and that nothing needs saving', async ({ page }) => {
-  await page.goto('/#overview');
+test('Networks says how to rearrange it, and that nothing needs saving', async ({ page }) => {
+  await page.goto('/#network');
   await expect(page.locator('h1').first()).toBeVisible();
 
   // "How do I save my layout?" has no button as its answer — every drop and

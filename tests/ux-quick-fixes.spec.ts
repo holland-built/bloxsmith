@@ -12,16 +12,11 @@ test.use({ view: 'advanced' });
 
 const json = (body: unknown) => ({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
 
-test('a panel still waiting for its data says Loading, not a blank grey box', async ({ page }) => {
-  // Hold the dashboard read so the Overview stays in its first paint. Since the
-  // service board (#393) the only placeholder panel left on Overview is the DNS
-  // chart, which reads dns-qps, not /api/data: hold that too, or an earlier test
-  // in the same CI shard that already fetched it lets the chart skip Loading.
+test('Overview says Checking while the inventory read is pending', async ({ page }) => {
   await page.route('**/api/data*', () => new Promise(() => {}));
-  await page.route('**/api/csp/dns-qps*', () => new Promise(() => {}));
   await page.goto('/#overview');
-  await expect(page.getByRole('status').filter({ hasText: 'Loading…' }).first()).toBeVisible();
-  await expect(page.getByRole('region', { name: 'Key numbers' }).locator('[data-key="hosts"]')).toContainText('Loading…');
+  await expect(page.locator('.ov-status')).toContainText('Checking…');
+  await expect(page.locator('.ov-status')).toHaveAttribute('data-verdict', 'checking');
 });
 
 test('chart bars carry their numbers, and a short top 10 says why it is short', async ({ page }) => {

@@ -90,7 +90,7 @@ test('Host Inventory search and type filter stay inside the card at 1024px', asy
 test('tapping the connection chip shows its full name inside the window', async ({ page }) => {
   await page.setViewportSize({ width: 1024, height: 900 });
   await page.goto('/');
-  const chip = page.locator('header').getByRole('button', { name: /This connection|connected/ }).first();
+  const chip = page.locator('.calm-side').getByRole('button', { name: /This connection|connected/ }).first();
   await expect(chip).toBeVisible({ timeout: 10_000 });
   await chip.click();
   const details = page.locator('#conn-details');

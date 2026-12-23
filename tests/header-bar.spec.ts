@@ -1,5 +1,5 @@
 import type { Page, Route } from '@playwright/test';
-import { test, expect, openSettings } from './fixtures';
+import { test, expect, openMore, openSettings } from './fixtures';
 import { installBaselineWorld } from './page-fixtures';
 
 // The top bar names the account and what is wrong with its data; the bottom line
@@ -127,7 +127,7 @@ const emptyData = (degraded: boolean, meta: Record<string, string> = {}) => ({
   _totals: { degraded },
   _meta: { subnets: 'ok', leases: 'ok', dnsViews: 'ok', zones: 'ok', hosts: 'ok', secPolicies: 'ok', feeds: 'ok', auditLogs: 'ok', ...meta },
 });
-const pill = (page: Page) => page.locator('header span[title*="last data fetch"]');
+const pill = (page: Page) => page.locator('.calm-side span[title*="last data fetch"]');
 
 test('a failing feed keeps the tenant name and says feed error beside it, and the write state stays', async ({ page }) => {
   await page.route('**/api/data*', (route) => json(route, emptyData(true, { hosts: 'error', subnets: 'error', leases: 'error' })));
@@ -152,7 +152,7 @@ test('an empty estate keeps the tenant name, and says no data beside it', async 
 test('a healthy tenant shows its name and no state word', async ({ page }) => {
   await page.goto('/#overview');
   await expect(pill(page)).toContainText(TENANT);
-  await expect(page.locator('header [data-state]')).toHaveCount(0);
+  await expect(page.locator('.calm-side [data-state]')).toHaveCount(0);
 });
 
 test('the moment the vault locks the chip says locked, keeps the name, and drops the write words', async ({ page }) => {
@@ -164,7 +164,7 @@ test('the moment the vault locks the chip says locked, keeps the name, and drops
   await expect(chip(page)).toHaveText('Changes allowed');
 
   await page.evaluate(() => window.dispatchEvent(new Event('bx:vault-locked')));
-  await expect(page.locator('header [data-state]')).toHaveText('locked');
+  await expect(page.locator('.calm-side [data-state]')).toHaveText('locked');
   await expect(pill(page)).toContainText(TENANT);
   await expect(chip(page)).toHaveCount(0);
 });
@@ -261,7 +261,7 @@ async function headerFits(page: Page) {
     return {
       scrollWidth: h.scrollWidth,
       clientWidth: h.clientWidth,
-      settings: right(h.querySelector('button[aria-label="Parts and settings"]')),
+      settings: right(h.querySelector('summary[aria-label="More pages"]')),
       viewport: window.innerWidth,
     };
   });
@@ -277,6 +277,7 @@ for (const [w, h] of [[1920, 1080], [1024, 768]] as const) {
     await expect(chip(page)).toHaveText('Changes allowed');
     await expect(page.getByRole('button', { name: 'Update v3.81.0' })).toBeVisible();
     // Settings is where the Install button is, so the way there says so too.
+    await openMore(page);
     await expect(page.getByRole('button', { name: 'Parts and settings', exact: true })).toHaveAttribute('aria-description', 'An update is ready to install');
     await headerFits(page);
   });
@@ -294,11 +295,11 @@ for (const [w, h] of [[1024, 900]] as const) {
     );
     await page.goto('/#overview');
     await expect(chip(page)).toHaveText('Changes allowed in another account');
-    await expect(page.locator('header [data-state]')).toHaveText("Networks, hosts, and address leases didn't load");
+    await expect(page.locator('.calm-side [data-state]')).toHaveText("Networks, hosts, and address leases didn't load");
     // All three facts are there AND readable: the name is in the bar, and neither
     // the state word nor the write words are clipped by their own box.
     await expect(pill(page)).toContainText('Infoblox Professional Services EMEA Sandbox');
-    for (const hook of ['header [data-state]', '.frame-foot [data-write]']) {
+    for (const hook of ['.calm-side [data-state]', '.frame-foot [data-write]']) {
       const clipped = await page.locator(hook).evaluate((el) => ({
         across: el.scrollWidth > el.clientWidth + 1,
         down: el.scrollHeight > el.clientHeight + 1,
@@ -350,6 +351,7 @@ test('a failed install fits the bar, and Parts and settings says so', async ({ p
   await expect(page.getByRole('dialog', { name: 'Settings' }).getByRole('status').filter({ hasText: /\S/ })).toContainText(LONG_ERROR);
   await page.keyboard.press('Escape');
 
+  await openMore(page);
   await expect(page.getByRole('button', { name: 'Parts and settings', exact: true })).toHaveAttribute(
     'aria-description',
     'The last update failed',
@@ -393,6 +395,7 @@ test('an install in progress fits the bar and is said there', async ({ page }) =
   await page.keyboard.press('Escape');
 
   await expect(page.locator('header').getByText('Updating…')).toBeVisible();
+  await openMore(page);
   await expect(page.getByRole('button', { name: 'Parts and settings', exact: true })).toHaveAttribute(
     'aria-description',
     'An update is installing',
@@ -411,6 +414,7 @@ test('a failed update check fits the bar and is said there', async ({ page }) =>
   await page.goto('/#overview');
   await expect(chip(page)).toHaveText('Changes allowed');
   await expect(page.locator('header').getByText(/update check failed/)).toBeVisible();
+  await openMore(page);
   await expect(page.getByRole('button', { name: 'Parts and settings', exact: true })).toHaveAttribute(
     'aria-description',
     'The last update check failed',
@@ -440,6 +444,7 @@ test('Look in Parts and settings sets Dark, Auto and Light, and remembers', asyn
   await page.evaluate(() => localStorage.setItem('theme', 'dark'));
   await page.reload();
   const html = page.locator('html');
+  await openMore(page);
   await page.getByRole('button', { name: 'Parts and settings', exact: true }).click();
   const look = page.getByRole('dialog', { name: 'Parts and settings' });
   await expect(html).toHaveAttribute('data-theme', 'dark');
@@ -453,6 +458,7 @@ test('Look in Parts and settings sets Dark, Auto and Light, and remembers', asyn
   }
   await page.reload();
   await expect(html).toHaveAttribute('data-theme', 'light');
+  await openMore(page);
   await page.getByRole('button', { name: 'Parts and settings', exact: true }).click();
   await expect(look.getByRole('radio', { name: 'Light theme' })).toBeChecked();
 });

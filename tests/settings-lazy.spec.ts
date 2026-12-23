@@ -1,4 +1,4 @@
-import { test, expect, openSettings as openSheet } from './fixtures';
+import { test, expect, openMore, openSettings as openSheet } from './fixtures';
 import { installBaselineWorld } from './page-fixtures';
 
 // The Settings sheet is fetched the first time it is opened (App.jsx), which is
@@ -21,6 +21,7 @@ test('the Settings sheet is not fetched until Settings is opened', async ({ page
     if (/TenantManager-[^/]*\.js$/.test(r.url())) fetched.push(r.url());
   });
   await page.goto('/#overview');
+  await openMore(page);
   await expect(page.getByRole('button', SETTINGS)).toBeVisible();
   expect(fetched).toEqual([]);
   await openSheet(page);
@@ -56,7 +57,7 @@ test('a Settings file that cannot be fetched leaves a way out', async ({ page })
   await expect(page.getByRole('button', SETTINGS)).toBeFocused();
   // The page is usable again: a nav link works, which it would not inside
   // an inert tree.
-  await page.getByRole('navigation', { name: 'Parts' }).getByRole('link', { name: 'Automation', exact: true }).click();
+  await page.getByRole('navigation', { name: 'All parts' }).getByRole('link', { name: 'Automation', exact: true }).click();
   await expect(page).toHaveURL(/#made/);
 });
 
@@ -69,7 +70,7 @@ test('a Settings file that never arrives can be cancelled', async ({ page }) => 
   await page.getByRole('button', { name: 'Cancel', exact: true }).click();
   await expect(page.getByText('Loading settings…')).toHaveCount(0);
   await expect(page.getByRole('button', SETTINGS)).toBeFocused();
-  await page.getByRole('navigation', { name: 'Parts' }).getByRole('link', { name: 'Automation', exact: true }).click();
+  await page.getByRole('navigation', { name: 'All parts' }).getByRole('link', { name: 'Automation', exact: true }).click();
   await expect(page).toHaveURL(/#made/);
 });
 
@@ -77,7 +78,7 @@ test('a Settings file that never arrives can be cancelled', async ({ page }) => 
 test('an Arrange panels file that cannot be fetched leaves a way out', async ({ page }) => {
   const asked: string[] = [];
   await page.route('**/assets/ArrangeDialog-*.js', (route) => { asked.push(route.request().url()); return route.abort(); });
-  await page.goto('/#overview');
+  await page.goto('/#network');
   const button = page.getByRole('button', { name: 'Arrange panels', exact: true });
   await expect(button).toBeVisible();
   expect(asked).toEqual([]);
