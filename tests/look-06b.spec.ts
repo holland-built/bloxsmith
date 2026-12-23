@@ -1,5 +1,5 @@
 import type { Page, Route } from '@playwright/test';
-import { test, expect, openSettings } from './fixtures';
+import { test, expect, openSettings, openMore } from './fixtures';
 import { installBaselineWorld } from './page-fixtures';
 import { inBothThemes } from './theme-helpers';
 
@@ -7,7 +7,7 @@ import { inBothThemes } from './theme-helpers';
 // the header, and the refresh and what a change would do in the bottom line.
 
 const json = (route: Route, body: unknown, status = 200) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
-const header = (page: Page) => page.getByRole('banner');
+const header = (page: Page) => page.locator('.calm-side, .calm-top');
 const foot = (page: Page) => page.locator('.frame-foot');
 const menuButton = (page: Page) => header(page).getByRole('button', { name: 'Parts and settings' });
 const help = (page: Page) => header(page).getByRole('button', { name: 'Help for this page' });
@@ -36,7 +36,7 @@ const lowContrast = (page: Page) => page.evaluate(() => {
   const ctx = document.createElement('canvas').getContext('2d', { willReadFrequently: true })!;
   const rgb = (c: string) => { ctx.clearRect(0, 0, 1, 1); ctx.fillStyle = c; ctx.fillRect(0, 0, 1, 1); return [...ctx.getImageData(0, 0, 1, 1).data]; };
   const lum = (c: string) => rgb(c).slice(0, 3).map((x) => x / 255).map((x) => (x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4)).reduce((n, x, i) => n + x * [0.2126, 0.7152, 0.0722][i], 0);
-  const words = [...document.querySelectorAll('.frame-top *, .frame-sub *, .frame-foot *')].filter((n) => n.getClientRects().length && [...n.childNodes].some((c) => c.nodeType === 3 && c.textContent!.trim()));
+  const words = [...document.querySelectorAll('.calm-top *, .calm-side *, .frame-sub *, .frame-foot *')].filter((n) => n.getClientRects().length && [...n.childNodes].some((c) => c.nodeType === 3 && c.textContent!.trim()));
   return { seen: words.length, bad: words.map((node) => {
     let back: Element | null = node;
     while (back && rgb(getComputedStyle(back).backgroundColor)[3] < 255) back = back.parentElement;
@@ -50,7 +50,7 @@ for (const [width, height] of SIZES) test(`13: ${width}px in light and dark: eve
   await page.setViewportSize({ width, height });
   for (const id of ['overview', 'made', 'value', 'demos']) {
     await page.goto(`/#${id}`);
-    await expect(page.locator('main h1').first()).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible();
     await expect(foot(page).locator('[data-write]')).toHaveText('Look only');
     await expect(foot(page).locator('[data-last-read]')).toContainText('Updated');
     await inBothThemes(page, async (theme) => {
@@ -66,7 +66,7 @@ test('13: the theme on Auto still follows the computer, in the header too', asyn
   await world(page);
   await page.emulateMedia({ colorScheme: 'light' });
   await page.goto('/#overview');
-  const colors = () => page.locator('.frame-top').evaluate((el) => {
+  const colors = () => page.locator('.calm-top').evaluate((el) => {
     const ctx = document.createElement('canvas').getContext('2d')!;
     ctx.fillStyle = getComputedStyle(el).backgroundColor; ctx.fillRect(0, 0, 1, 1);
     return [document.documentElement.dataset.theme, ctx.getImageData(0, 0, 1, 1).data[0] > 128];
@@ -118,16 +118,17 @@ for (const [width, height] of SIZES) test(`6: ${width}px: a long name, a switche
 test('8: Skip to content is the first stop, and a page change says its name', async ({ page }) => {
   await world(page);
   await page.goto('/#overview');
-  await expect(help(page)).toBeVisible();
+  await expect(page.locator('.calm-top')).toBeVisible();
   await page.keyboard.press('Tab');
   await expect(page.getByRole('button', { name: 'Skip to content' })).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(page.locator('main')).toBeFocused();
+  await openMore(page);
   await menuButton(page).focus();
   await page.keyboard.press('Shift+Tab');
   await expect(help(page)).toBeFocused();
   expect(await help(page).evaluate((el) => { const s = getComputedStyle(el); return s.outlineStyle !== 'none' && parseFloat(s.outlineWidth) >= 2; })).toBe(true);
-  await page.locator('.frame-sub').getByRole('link', { name: 'DNS', exact: true }).click();
+  await page.locator('.calm-side').getByRole('link', { name: 'DNS', exact: true }).click();
   await expect(page.locator('main')).toBeFocused();
   await expect(page.locator('[data-tab-live]')).toHaveText('DNS page');
   await expect(page).toHaveTitle('DNS — Bloxsmith');
@@ -139,10 +140,11 @@ for (const [width, height] of SIZES) test(`9: ${width}px: the keyboard opens Set
   await world(page);
   await page.setViewportSize({ width, height });
   await page.goto('/#network');
+  await openMore(page);
   const from = menuButton(page);
   await from.focus();
   await page.keyboard.press('Enter');
-  const line = page.getByRole('button', { name: 'Settings', exact: true });
+  const line = page.getByRole('dialog', { name: 'Parts and settings' }).getByRole('button', { name: 'Settings', exact: true });
   await expect(line).toBeVisible();
   for (let i = 0; i < 15 && !(await line.evaluate((el) => el === document.activeElement)); i++) await page.keyboard.press('Tab');
   await expect(line).toBeFocused();
@@ -175,7 +177,7 @@ test('10: locking the vault shows Unlock at once and takes the frame away', asyn
   await settings(page).getByRole('button', { name: 'Security', exact: true }).click();
   await settings(page).getByRole('button', { name: 'Lock vault now' }).click();
   await expect(page.getByRole('heading', { name: 'Unlock vault' })).toBeVisible({ timeout: 3000 });
-  await expect(page.locator('.frame-top, .frame-foot')).toHaveCount(0);
+  await expect(page.locator('.calm-top, .frame-foot')).toHaveCount(0);
 });
 
 // ---------- 11: the logo ----------
@@ -324,10 +326,11 @@ test('R2-1: a second account switch waits for the first, and a late refusal is s
 test('R2-2: Help closes when the page changes, and focus goes to the new page', async ({ page }) => {
   await world(page);
   await page.goto('/#network');
+  await openMore(page);
   await help(page).click();
   await expect(page.getByRole('dialog', { name: 'Help: Networks' })).toBeVisible();
   await page.evaluate(() => { location.hash = '#dns'; });
-  await expect(page.locator('main h1')).toHaveText('DNS');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('DNS');
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await page.waitForTimeout(300); // Long enough for a late focus on the Help button to land.
   await expect(page.locator('main')).toBeFocused();
@@ -337,10 +340,11 @@ test('R2-6: Help that cannot load says so and leaves the page in place', async (
   await world(page);
   await page.route('**/assets/DocsPanel-*.js', (r) => r.abort('failed'));
   await page.goto('/#network');
+  await openMore(page);
   await help(page).click();
   await expect(page.getByRole('alert').filter({ hasText: 'Help could not load.' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Reload the page' })).toBeVisible();
-  await expect(page.locator('main h1')).toHaveText('Networks');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Networks');
   await page.getByRole('button', { name: 'Close', exact: true }).click();
   await expect(help(page)).toBeFocused();
 });
@@ -374,7 +378,7 @@ test('R3-1: what is typed while the search file is arriving is all there', async
   const held = new Promise<void>((r) => { arrive = r; });
   await page.route('**/assets/Palette-*.js', async (r) => { await held; await r.continue(); });
   await page.goto('/#network');
-  await expect(page.locator('main h1')).toHaveText('Networks');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Networks');
   await page.keyboard.press('ControlOrMeta+k');
   const search = page.getByRole('dialog', { name: 'Command palette' });
   await expect(search.locator('input')).toBeFocused();
@@ -415,11 +419,11 @@ test('R3-1: a search that cannot load says so and leaves the page in place', asy
   await world(page);
   await page.route('**/assets/Palette-*.js', (r) => r.abort('failed'));
   await page.goto('/#network');
-  await expect(page.locator('main h1')).toHaveText('Networks');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Networks');
   await page.keyboard.press('ControlOrMeta+k');
   await expect(page.getByRole('alert').filter({ hasText: 'Search could not load.' })).toBeVisible();
   await page.getByRole('button', { name: 'Close', exact: true }).click();
-  await expect(page.locator('main h1')).toHaveText('Networks');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Networks');
 });
 
 // ---------- round 4 ----------

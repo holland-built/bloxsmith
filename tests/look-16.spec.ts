@@ -819,8 +819,10 @@ test.describe('Novice, round 3', () => {
     await world(page, SIXTEEN.map((s) => (s.id.endsWith('o40') ? { ...s, used: 240, util: 94 } : s)));
     await page.route('**/api/item/network*', (r) => r.fulfill(json({ availability: 'ok', total: 1, limit: 50, offset: 0, rows: [{ id: 'ipam/subnet/o40', address: '10.40.0.0', cidr: 24, name: 'o40', space: 'ipam/ip_space/a', utilization: { total: '254', used: '240', free: '14', utilization: 94 } }] })));
     await page.goto('/');
-    await page.locator('[data-problem="network:ipam/subnet/o40"]').getByRole('button', { name: /^Open/ }).click(); // 1
-    await page.getByRole('link', { name: 'Open network: 10.40.0.0/24' }).click(); // 2
+    await expect(page.locator('[data-verdict]')).toHaveAttribute('data-verdict', 'need');
+    const link = page.locator('[data-problem*="id=ipam%2Fsubnet%2Fo40"] a');
+    if (!await link.count()) await page.locator('.ov-more').click();
+    await link.click();
     await expect(page.locator('main h1')).toHaveText('10.40.0.0/24');
     await expect(page.locator('main')).toContainText('14 addresses left');
   });

@@ -15,7 +15,7 @@ const more = (page: Page) => table(page).locator('.ov-more');
 const failed = (page: Page, id: string) => page.locator(`[data-failed-source="${id}"]`);
 const status = (page: Page) => page.locator('[data-verdict]');
 const beside = (page: Page) => page.locator('[data-beside]');
-const section = (page: Page) => page.locator('.ov-fold summary').first();
+const section = (page: Page) => page.locator('.ov-fold > summary').first();
 const today = (page: Page, name: string) => page.locator('.ov-fact').filter({ has: page.getByText(name, { exact: true }) }).locator('dd');
 const NETWORK = 'id=ipam%2Fsubnet%2Fbaseline-3';
 const keys = (page: Page) => table(page).locator('[data-problem]').evaluateAll((els) => els.map((e) => e.getAttribute('data-problem')!));
@@ -59,7 +59,7 @@ const noAnswers = (page: Page) => page.route('**/api/csp/dns-health', (r) => jso
 test.describe('with the section closed', () => {
   test.use({ view: 'novice' });
 
-  test('opening rows reads nothing, and the closed section reads nothing until it is opened and stops when it is closed', async ({ page }) => {
+  test('expanding the list reads nothing and each section reads only while open', async ({ page }) => {
     const world = await installBaselineWorld(page);
     await page.clock.install({ time: FIXED_NOW });
     const sent = requests(page);
@@ -71,14 +71,23 @@ test.describe('with the section closed', () => {
     expect(own()).toBe(0);
     await expect(section(page).locator('..')).not.toHaveAttribute('open');
     await expect(page.locator('[data-panel-id]')).toHaveCount(0);
-    let mark;
+    const before = sent.length;
+    await more(page).click();
+    await more(page).click();
+    expect(sent.slice(before)).toEqual([]);
     await section(page).click();
     await expect(page.locator('[data-panel-id="dns-hero"]')).toBeVisible();
     await expect.poll(own).toBeGreaterThan(0);
     await page.waitForLoadState('networkidle');
     await section(page).click();
     await expect(page.locator('[data-panel-id]')).toHaveCount(0);
-    mark = own();
+    const details = page.locator('.ov-fold > summary').last();
+    await details.click();
+    await expect.poll(() => sent.some(s => s.includes('csp-audit-count'))).toBe(true);
+    await page.waitForLoadState('networkidle');
+    await details.click();
+    await expect(page.locator('[data-panel-id]')).toHaveCount(0);
+    const mark = own();
     await page.clock.runFor(125_000);
     await page.waitForTimeout(300);
     expect(own()).toBe(mark);
@@ -89,7 +98,7 @@ test.describe('with the section closed', () => {
   test('the section opens by keyboard to the day, the services and the panels', async ({ page }) => {
     await installBaselineWorld(page);
     await open(page);
-    const details = page.locator('.ov-fold summary').last();
+    const details = page.locator('.ov-fold > summary').last();
     await details.focus();
     await page.keyboard.press('Enter');
     await expect(details.locator('..')).toHaveAttribute('open');

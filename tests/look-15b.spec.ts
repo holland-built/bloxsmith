@@ -3,9 +3,8 @@ import { test, expect } from './fixtures';
 import { FIXED_NOW, installBaselineWorld } from './page-fixtures';
 import { domOrder, dragOntoRightHalfOf, grabRightEdge, liveText, openPanelMenu, resizeTo, tabToHandle } from './layout-helpers';
 
-// Overview's own section, "Charts, licenses and saved panels": the panels a
-// person arranged, sized or hid open as they left them, whichever way the
-// section is opened, and nothing is written until something is changed.
+// Charts and Details have independent saved layouts. Opening either section
+// must not change the user's saved order or widths.
 
 test.use({ timezoneId: 'UTC', locale: 'en-US' });
 const SLOW = { timeout: 20_000 };
@@ -48,11 +47,20 @@ async function views(page: Page, start: Record<string, object> = {}) {
   });
   return { posts, held };
 }
-const calls = (page: Page) => {
-  const sent: string[] = [];
-  page.on('request', (r) => { const u = new URL(r.url()); if (u.pathname.startsWith('/api/')) sent.push(`${r.method()} ${u.pathname}${u.search}`); });
-  return sent;
-};
+
+test('a saved license table width wins over its measured width in Details', async ({ page }) => {
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await world(page);
+  const name = '__layout_overview-details';
+  const saved = { name, order: ['licence-use', 'license-inventory'], layout: { version: 1, spans: { 'license-inventory': 2 }, hidden: [] } };
+  const { posts } = await views(page, { [name]: saved });
+  await page.route('**/api/csp/license-alerts', r => json(r, { status: 'ok', licenses: [{ name: 'Example network services', sku: 'EXAMPLE-123', quantity: 2500 }] }));
+  await open(page);
+  await expect(panel(page, 'license-inventory')).toContainText('Example network services');
+  await expect.poll(() => domOrder(page)).toEqual([...PANELS.slice(0, 6), ...saved.order]);
+  await expect(panel(page, 'license-inventory')).toHaveCSS('grid-column', 'span 2 / span 2');
+  expect(posts).toEqual([]);
+});
 
 test('Charts and Details each have their own panel order and Arrange button', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });

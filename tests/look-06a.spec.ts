@@ -35,7 +35,7 @@ window.__look = (() => {
   const behind = (el) => { const stack = []; for (let n = el; n; n = n.parentElement) { const c = rgba(getComputedStyle(n).backgroundColor); if (c[3] > 0) stack.push(c); if (c[3] === 1) break; } return stack.reduceRight((b, c) => over(c, b), [255, 255, 255, 1]); };
   const hex = (c) => '#' + c.slice(0, 3).map((v) => Math.round(v).toString(16).padStart(2, '0')).join('');
   const words = (root) => {
-    const worst = new Map();
+    const measured = [];
     for (const el of root.querySelectorAll('*')) {
       if (el.closest('svg, [aria-hidden="true"], :disabled, [aria-disabled="true"], .sr-only')) continue;
       if (![...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim())) continue;
@@ -46,9 +46,9 @@ window.__look = (() => {
       const bg = behind(el); const raw = rgba(css.color); raw[3] *= opacity; const fg = over(raw, bg);
       const large = parseFloat(css.fontSize) >= 24 || (parseFloat(css.fontSize) >= 18.66 && +css.fontWeight >= 700);
       const key = hex(fg) + ' on ' + hex(bg) + (large ? ' large' : '');
-      if (!worst.has(key)) worst.set(key, { key, ratio: ratio(fg, bg), need: large ? 3 : 4.5, text: el.textContent.trim().slice(0, 40), cls: String(el.className).slice(0, 60) });
+      measured.push({ key, ratio: ratio(fg, bg), need: large ? 3 : 4.5, text: el.textContent.trim().slice(0, 40), cls: String(el.className).slice(0, 60) });
     }
-    return [...worst.values()].sort((a, b) => a.ratio - b.ratio);
+    return measured.sort((a, b) => a.ratio - b.ratio);
   };
   const pair = (colour, el) => ratio(over(rgba(colour), behind(el)), behind(el));
   return { words, pair };
@@ -150,7 +150,7 @@ for (const theme of THEMES) {
     await open(page, 'overview', theme);
     await expect(page.locator('body')).toHaveCSS('background-color', look.page);
     await expect(page.locator('body')).toHaveCSS('color', look.ink);
-    await expect(page.locator('.frame-top')).toHaveCSS('background-color', look.page);
+    await expect(page.locator('.calm-top')).toHaveCSS('background-color', look.page);
     // Astryx sets its own copy on the wrapper; both copies must paint the same.
     const painted = await page.evaluate(() => ['html', '#root > [data-astryx-theme]'].map((where) => {
       const probe = document.createElement('i');
@@ -174,7 +174,7 @@ test('the tabs can be read and the open part and page are marked, in light and d
   await page.evaluate(MEASURE);
   const look = (el: Locator) => el.evaluate((n) => { const css = getComputedStyle(n); return [css.color, css.backgroundColor, css.fontWeight, css.boxShadow, css.borderBottomColor, getComputedStyle(n, '::after').backgroundColor].join(' '); });
   await inBothThemes(page, async () => {
-    for (const row of ['.frame-parts', '.frame-sub']) {
+    for (const row of ['.calm-side', '.frame-sub']) {
       const current = page.locator(`${row} a[aria-current="page"]`);
       const other = page.locator(`${row} a:not([aria-current])`).first();
       await expect(current).toHaveCount(1);
