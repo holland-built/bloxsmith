@@ -632,3 +632,24 @@ test('good to know: hosts in no good state and licenses that ran out, and nothin
   assert.deepEqual(rows.map(r => problemCells(r, board([]), new Date(nowMs)).count), ['1', '1'])
   assert.equal(problemCells(rows[1], board([]), new Date(nowMs)).since, 'Dec 1')
 })
+
+test('Overview heading says Checking while reads are on their way, never 0 or a tick', async () => {
+  const { headingWords } = await import('./model.js')
+  const board = { reading: true, sources: [{ title: 'Inventory', state: 'loading' }], inventory: { loading: true }, data: null }
+  const h = headingWords({ board, rows: [], clear: false, licenses: { loading: true }, summary: '0 zones' })
+  assert.equal(h.title, 'Checking…')
+  assert.equal(h.state, 'checking')
+  assert.doesNotMatch(h.line, /Checked 0/)
+})
+
+test('Overview heading names every read that failed and never calls it fine', async () => {
+  const { headingWords } = await import('./model.js')
+  const board = { reading: false, sources: [{ title: 'Inventory', state: 'ok' }, { title: 'Security', state: 'failed' }, { title: 'Incidents', state: 'partial' }], inventory: {}, data: {} }
+  const h = headingWords({ board, rows: [], clear: true, licenses: { data: { licenses: [] } }, summary: '3 zones' })
+  assert.equal(h.title, 'Not fully checked')
+  assert.match(h.line, /Security not checked/)
+  assert.match(h.line, /Incidents not fully checked/)
+  const down = headingWords({ board: { ...board, sources: [] }, rows: [{}, {}], clear: false, licenses: { loading: false, data: null }, summary: '3 zones' })
+  assert.equal(down.title, '2 things need you')
+  assert.match(down.line, /Licenses not checked/)
+})

@@ -92,3 +92,6 @@
 .ov-fold summary::before { content:""; width:8px; height:8px; margin:0 5px; border:solid var(--ov-soft); border-width:0 1.5px 1.5px 0; transform:rotate(-45deg); }
 .ov-fold[open] summary::before { transform:rotate(45deg); }
 .ov-fold summary small { font-weight:400; font-size:var(--text-copy); color:var(--ov-soft); }
+.ov-lines .ov-more { display:block; width:100%; text-align:left; padding:10px 16px 10px 50px; font:inherit; font-size:var(--text-copy); color:var(--ov-link); cursor:pointer; }
+.ov-lines .ov-more:hover { background:var(--color-fill-quiet); }
+.ov-lines [data-age] { white-space:nowrap; text-align:right; }

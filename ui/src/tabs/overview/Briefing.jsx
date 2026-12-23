@@ -5,8 +5,8 @@ import { useApi } from '../../lib/api.js'
 import { actionWord, resourceWord, resultWord } from '../../lib/auditWords.js'
 import { shortActor, isFailure, tsMs } from '../../lib/changes.js'
 import { formatTime, formatDay, updatedWords } from '../../lib/dates.js'
-import { attentionRows } from '../../lib/inboxRows.js'
-import { allClear, measuredNetworks, pageVerdict, rankProblems, uncheckedServices } from './model.js'
+import { ageWords, attentionRows } from '../../lib/inboxRows.js'
+import { allClear, headingWords, measuredNetworks, pageVerdict, rankProblems, uncheckedServices } from './model.js'
 import { useTick } from './useTick.js'
 import './Briefing.css'
 
@@ -19,11 +19,12 @@ function Sign({ critical, size = 20 }) {
 
 function Problem({ row, now }) {
   const [open, setOpen] = useState(false)
-  const minutes = row.seen && Math.max(0, Math.floor((now / 1000 - row.seen) / 60))
+  // Nothing when the data has no time: a dash would read as a value.
+  const age = row.until ? ageWords(row.until - now / 1000) : row.seen ? ageWords(now / 1000 - row.seen) : ''
   const label = <>
     <Sign critical={row.sev === 'crit'} />
     <span><strong>{row.title}</strong>{row.sub && <small>{row.sub}</small>}</span>
-    <small>{minutes != null && (minutes < 60 ? minutes + ' min' : minutes < 1440 ? Math.floor(minutes / 60) + ' h' : Math.floor(minutes / 1440) + ' d')}</small>
+    <small data-age="">{age}</small>
     <span className="ov-go">{row.action}</span>
   </>
   return <div data-problem={row.key}>
@@ -50,26 +51,31 @@ function Recent() {
   </section>
 }
 
+// Up to this many problems show at once; the rest open in place.
+const SHOWN = 5
+
 export default function Briefing({ board, services, licenses, summary }) {
   useTick()
+  const [all, setAll] = useState(false)
   const now = Date.now()
   const problems = rankProblems(board, now / 1000)
   const rows = attentionRows(board, problems, measuredNetworks(board.inventory.subnets), licenses.data?.licenses ?? [], now)
   const verdict = pageVerdict(services, board.board.find(b => b.name === 'Other')?.issues)
   const clear = allClear({ verdict, problems, board })
-  const unchecked = uncheckedServices(services)
+  const head = headingWords({ board, rows, clear, unchecked: uncheckedServices(services), licenses, summary })
   const at = board.inventory.readAtRef.current
   const header = document.getElementById('calm-time')
+  const shown = all ? rows : rows.slice(0, SHOWN)
   return <>
     {header && at && createPortal(board.inventory.stale ? 'Earlier inventory' : updatedWords(at, now), header)}
-    <p className="ov-status" data-verdict="">
-      {rows.length ? <><Sign size={24} />{rows.length === 1 ? '1 thing needs you' : rows.length + ' things need you'}</> :
-        clear ? '✓ All clear' : board.reading ? 'Checking…' : 'Not fully checked'}
-      <small>{board.inventory.stale ? 'Earlier inventory' : board.feedDown ? 'Inventory unavailable' : 'Checked ' + summary}
-        {unchecked.length ? <> · <span data-beside="">{unchecked.length > 2 ? unchecked.length + ' services' : unchecked.join(' and ')} not fully checked</span></> : board.sources.some(s => ['failed','partial','stale'].includes(s.state)) && ' · Some checks incomplete'}</small>
+    <p className="ov-status" data-verdict={head.state}>
+      {head.state === 'need' && <Sign size={24} />}{head.title}
+      {head.line && <small data-beside="">{head.line}</small>}
     </p>
     {!!rows.length && <section className="ov-lines" aria-label="Needs attention">
-      {rows.slice(0,5).map(r => <Problem key={r.key} row={r} now={now} />)}
+      {shown.map(r => <Problem key={r.key} row={r} now={now} />)}
+      {rows.length > SHOWN && <button type="button" className="ov-more" aria-expanded={all} onClick={() => setAll(!all)}>
+        {all ? 'Show fewer' : `Show ${rows.length - SHOWN} more`}</button>}
     </section>}
     <Recent />
   </>
