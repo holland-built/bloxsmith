@@ -106,3 +106,10 @@ test('a long run gives its ends, its lowest and its highest: a week of queries',
     'Queries: 7 values, Dec 26 to Jan 1. Lowest 1,000 at Dec 26, highest 2,500 at Jan 1.',
   );
 });
+
+// Exercise the panels with their sections already open.
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('overview.Charts', 'open');
+  });
+});

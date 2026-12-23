@@ -56,7 +56,7 @@ const CHART_TABS: [string, string][] = [
   ['network', 'Networks'],
   ['dns', 'DNS'],
   ['incidents', 'Incidents'],
-  ['audit', 'Activity'],
+  ['history?view=audit', 'History'],
   ['infra', 'Servers'],
 ];
 
@@ -87,7 +87,7 @@ for (const [tab, heading] of CHART_TABS) {
     await cdp.send('Network.emulateNetworkConditions', THROTTLE);
 
     await page.goto(`/#${tab}`);
-    await expect(page.locator('main h1')).toHaveText(heading);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(heading);
     await Promise.all(pending);
     frozen = true;
 

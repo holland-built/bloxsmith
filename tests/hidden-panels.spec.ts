@@ -241,3 +241,11 @@ test.describe('blast radius', () => {
     expect(seen.length).toBe(1);
   });
 });
+
+// Exercise the panels with their sections already open.
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('overview.Charts', 'open');
+    localStorage.setItem('overview.Details', 'open');
+  });
+});

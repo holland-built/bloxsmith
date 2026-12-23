@@ -51,24 +51,23 @@ test.beforeEach(async ({ page }) => {
 // The declared JSX order in Overview.jsx's <CardGrid layoutKey="overview">.
 const DECLARED_ORDER = ['dns-hero', 'overview-hosts', 'overview-subnets', 'overview-threat-lookups', 'overview-dns-days', 'overview-services', 'license-inventory', 'licence-use'];
 
-// A saved order naming only license-inventory. dns-hero, declared FIRST, is
+// A saved order naming only overview-services. dns-hero, declared FIRST, is
 // deliberately OMITTED — an omitted panel must go to the end rather than vanish
 // or keep the front slot it was declared in.
-const SAVED_ORDER = ['license-inventory'];
+const SAVED_ORDER = ['overview-services'];
 
-// license-inventory is the interesting one: it is a measuring DataTable panel,
-// so the fit system wants it wide. A saved span of 2 proves user > measured.
-const SAVED_SPANS = { 'dns-hero': 6, 'license-inventory': 2 };
+// The two license panels now occupy their own Details grid.
+const SAVED_SPANS = { 'dns-hero': 6, 'overview-services': 2 };
 
 const EXPECTED_ORDER = [
-  'license-inventory',
+  'overview-services',
   // omitted panels follow the saved order, in their declared order
   'dns-hero',
   'overview-hosts',
   'overview-subnets',
   'overview-threat-lookups',
   'overview-dns-days',
-  'overview-services',
+  'license-inventory',
   'licence-use',
 ];
 
@@ -220,8 +219,8 @@ test('P8: the layout survives killing and restarting the Go binary', async ({ pa
   const { tracks, spans } = await page.evaluate(readSpans);
   expect(tracks).toBe(6); // xl:grid-cols-6 at 1920
   expect(spans['dns-hero']).toBe(6);
-  // user > measured: the fit system would have sized this table panel itself.
-  expect(spans['license-inventory']).toBe(2);
+  // Both chart widths persist independently.
+  expect(spans['overview-services']).toBe(2);
 });
 
 test('widening the window restores the unclamped intent, because the clamp is render-only', async ({ page, request }) => {
@@ -239,4 +238,12 @@ test('widening the window restores the unclamped intent, because the clamp is re
 
   // Leave the tenant as this file found it.
   await request.delete(`/api/views/${VIEW}`);
+});
+
+// Exercise the panels with their sections already open.
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('overview.Charts', 'open');
+    localStorage.setItem('overview.Details', 'open');
+  });
 });

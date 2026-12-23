@@ -140,3 +140,10 @@ test('a saved chart opens in the builder and Save changes it in place', async ({
   const rec = await (await request.get(`/api/views/__chart_${id}`)).json();
   expect(rec.chart).toMatchObject({ title: 'Top domains', tab: 'infra', picks: { split: 'domain', top: 5 } });
 });
+
+// Exercise the panels with their sections already open.
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('overview.Charts', 'open');
+  });
+});

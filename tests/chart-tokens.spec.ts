@@ -174,3 +174,10 @@ for (const [theme, count, patterned] of [['light', 4, false], ['light', 5, true]
     await page.screenshot({ path: `mockups/al-shared/donut-${theme}-${count}.png`, fullPage: true });
   });
 }
+
+// Exercise the panels with their sections already open.
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('overview.Charts', 'open');
+  });
+});

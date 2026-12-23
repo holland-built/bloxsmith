@@ -26,7 +26,7 @@ import {
 // Every test here fails on v3.88.0, where there is no "…" button to find.
 
 const VIEW = '/api/views/__layout_overview';
-const PANELS = 8;
+const PANELS = 6;
 
 test.beforeEach(async ({ page, request }) => {
   await installBaselineWorld(page);
@@ -44,13 +44,13 @@ const hideBtn = (page: Page, id: string) => panel(page, id).locator('[data-layou
 test('a panel header shows the ⓘ and one "…"; Move and Take off the page wait inside it', async ({ page }) => {
   await gotoTab(page, 'overview', PANELS);
 
-  // License Inventory has no controls of its own in its header, so what is left is
+  // Hosts has no controls of its own in its header, so what is left is
   // exactly the chrome every managed panel gets.
-  const header = panel(page, 'license-inventory').locator('h2').locator('..');
+  const header = panel(page, 'overview-hosts').locator('h2').locator('..');
   const buttons = header.getByRole('button');
   await expect(buttons).toHaveCount(2);
-  await expect(buttons.nth(0)).toHaveAccessibleName('About: License inventory');
-  await expect(buttons.nth(1)).toHaveAccessibleName('Options: License inventory');
+  await expect(buttons.nth(0)).toHaveAccessibleName('About: Hosts');
+  await expect(buttons.nth(1)).toHaveAccessibleName('Options: Hosts');
 
   // One "…" per panel, on all eight, and neither of the two buttons it holds
   // is on screen anywhere.
@@ -108,7 +108,7 @@ test('both rows are 24px targets, and the open menu stays inside the window', as
     await gotoTab(page, 'overview', PANELS, width, height);
     // The last column is where a box hung from the right edge could leave the
     // window.
-    const id = 'license-inventory';
+    const id = 'overview-hosts';
     await openPanelMenu(page, id);
     for (const row of [hideBtn(page, id), moveBtn(page, id)]) {
       const b = (await row.boundingBox())!;
@@ -125,7 +125,7 @@ test('both rows are 24px targets, and the open menu stays inside the window', as
 
 test('Take off the page hides the panel, and its menu is shut when the panel is put back', async ({ page }) => {
   await gotoTab(page, 'overview', PANELS);
-  const id = 'license-inventory';
+  const id = 'overview-hosts';
   await openPanelMenu(page, id);
   await hideBtn(page, id).click();
   await expect(panel(page, id)).toHaveCount(0);
@@ -134,7 +134,7 @@ test('Take off the page hides the panel, and its menu is shut when the panel is 
   // The panel renders nothing while it is off the page but its component stays
   // mounted, so a menu left open at the click would still be open on return.
   await page.getByRole('button', { name: 'Arrange panels', exact: true }).click();
-  await page.getByRole('button', { name: 'Put back on the page: License inventory', exact: true }).click();
+  await page.getByRole('button', { name: 'Put back on the page: Hosts', exact: true }).click();
   await page.keyboard.press('Escape');
   await expect(panel(page, id)).toHaveCount(1);
   await expect(panelMenuToggle(page, id)).toHaveAttribute('aria-expanded', 'false');
@@ -188,4 +188,11 @@ test('by keyboard: Enter on Move starts a move, the menu stays open through it, 
   await page.keyboard.press('Escape');
   await expect(panelMenuList(page, id)).toBeHidden();
   expect(await activeMenuTogglePanel(page)).toBe(id);
+});
+
+// Exercise the panels with their sections already open.
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('overview.Charts', 'open');
+  });
 });

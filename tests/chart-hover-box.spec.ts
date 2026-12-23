@@ -42,3 +42,10 @@ for (const c of CHARTS) {
     await expect(cursor).toHaveAttribute(attr, 'var(--color-chart-grid)');
   });
 }
+
+// Exercise the panels with their sections already open.
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('overview.Charts', 'open');
+  });
+});
