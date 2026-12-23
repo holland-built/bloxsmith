@@ -154,7 +154,7 @@ function History({ who }) {
             {state === 'loading' ? 'Checking…' : fetchedAt ? `Couldn't refresh · ${formatTime(fetchedAt)}` : 'Information is unavailable'}
           </span>}
         </>}
-        <a href="#audit" className="chg-activity">Activity in Bloxsmith</a>
+        <a href="#audit" className="chg-activity">History in Bloxsmith</a>
       </div>
       {yesterday ? <div className="ov-look chg"><Yesterday nowMs={nowMs} runs={runs} /></div> : <>
         {advanced && (

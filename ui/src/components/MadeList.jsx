@@ -182,7 +182,7 @@ export default function MadeList({ ro, view, find, onClear, onShowMade }) {
           {it.name}
           {it.status === 'gone' && <small>Deleted</small>}
           {it.empty && !['built', 'removed'].includes(r.status) && <small className={r.status === 'building' ? undefined : 'calm-warn'}>{r.status === 'building' ? 'Still running' : r.status === 'removing' ? 'Being removed' : 'Did not finish'}</small>}
-          {it.empty && r.status !== 'building' && !r.error && <small className="calm-warn">It ended without a clear record. <a href="#audit">Look in Activity</a></small>}
+          {it.empty && r.status !== 'building' && !r.error && <small className="calm-warn">It ended without a clear record. <a href="#audit">Look in History</a></small>}
           {it.empty ? <>{r.error && <small className="calm-warn">{r.error}</small>}{r.note && <small>{r.note}</small>}</> : notes(it)}
           {it.o?.kind === 'demo_server' && <ul className="calm-server"><DemoServerLine o={it.o} info={demo?.[it.o.id]} /></ul>}
         </th>

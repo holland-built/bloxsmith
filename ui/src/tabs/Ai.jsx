@@ -143,7 +143,7 @@ const SEE = {
   get_subnets: ['See the networks', '#network'],
   get_overlapping_ranges: ['See the overlaps', '#network?focus=overlaps'],
   get_dns: ['See the DNS zones', '#dns'],
-  get_audit_logs: ['See Activity', '#audit'],
+  get_audit_logs: ['See History', '#audit'],
   asset_insights: ['See the devices', '#assets'],
 }
 

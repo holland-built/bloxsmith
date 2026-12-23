@@ -147,7 +147,7 @@ test('Yesterday reads neither of the last 24 hours feeds', async ({ page }) => {
   const asked: string[] = [];
   page.on('request', (r) => { if (/\/api\/csp-audit\?/.test(r.url())) asked.push(r.url()); });
   await page.goto('/#changes?day=yesterday');
-  await expect(page.getByRole('link', { name: 'Activity in Bloxsmith' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'History in Bloxsmith' })).toBeVisible();
   await page.waitForTimeout(1000);
   // Yesterday reads its own day, which has an end; the last 24 hours do not.
   expect(asked.length).toBeGreaterThan(0);

@@ -267,7 +267,7 @@ test('recheck 1: jobs with no clear record are listed with the way to Activity, 
   await page.goto('/#made');
   for (const id of ['a', 'b']) {
     await expect(empty(page, id)).toContainText('It ended without a clear record.');
-    await expect(empty(page, id).getByRole('link', { name: 'Look in Activity' })).toHaveAttribute('href', '#audit');
+    await expect(empty(page, id).getByRole('link', { name: 'Look in History' })).toHaveAttribute('href', '#audit');
   }
   await expect(empty(page, 'c')).toHaveCount(0);
 });
@@ -510,7 +510,7 @@ test('7, 8, D: Activity keeps its log first, its searches through a switch, and 
   const entries = [{ seq: 0, ts: 1767261600, actor: 'sam', event: 'dns-record-create-unreadable', detail: { name_in_zone: 'lost-record' }, hash: 'h', prev_hash: '' }];
   await page.route('**/api/audit/log*', (r) => json(r, { ...verdict, entries, total: 1, truncated: false }));
   await page.goto('/#changes');
-  await page.getByRole('link', { name: 'Activity in Bloxsmith' }).click();
+  await page.getByRole('link', { name: 'History in Bloxsmith' }).click();
   await expect(page.locator('[data-panel-id="audit-log"]')).toContainText('lost-record');
   await expect(page.locator('[data-verdict="ok"]')).toContainText('Intact');
   await expect(page.locator('[data-panel-id="audit-csp-portal"]')).toHaveCount(0);

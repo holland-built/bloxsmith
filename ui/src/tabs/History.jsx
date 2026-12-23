@@ -41,7 +41,7 @@ function detail(r, pick) {
           {items.length > 5 && <Fact name="More items">{items.length - 5} more</Fact>}
         </dl>
         {(r.run.error || r.run.note) && <p className="ev-note">{r.run.error || r.run.note}</p>}
-        <p className="ev-note">This record does not name the person. <a className={LINK} href="#audit">Activity</a> lists who used Bloxsmith at that time.</p>
+        <p className="ev-note">This record does not name the person. <a className={LINK} href="#audit">History</a> lists who used Bloxsmith at that time.</p>
         <p className="item-actions"><a className={LINK} href="#made">Open Made in Bloxsmith</a></p>
       </>
     )
