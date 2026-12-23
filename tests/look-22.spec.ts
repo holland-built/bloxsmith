@@ -132,6 +132,55 @@ for (const view of ['novice', 'advanced'] as const) {
   });
 }
 
+// The header can hear of the new account before or after this page's own poll, so
+// the old account has one request on its way, or none. Both orders are run.
+for (const [order, steps] of [['with a refresh of the old one on its way', [30_500]], ['heard before the next refresh', Array(62).fill(500)]] as const)
+test(`fix 1: another Infoblox account never shows the hosts of the one before, whatever fails or comes late (${order})`, async ({ page }) => {
+  await install(page);
+  await page.clock.install({ time: FIXED_NOW });
+  // Every read the page sends, and whether it went out after the account changed.
+  await page.addInitScript(() => {
+    const log: { path: string; after: boolean }[] = [];
+    let after = false;
+    const real = window.fetch;
+    window.fetch = (...a) => { log.push({ path: new URL(String(a[0] instanceof Request ? a[0].url : a[0]), location.href).pathname, after }); return real(...a); };
+    window.addEventListener('bx:tenant-changed', () => { after = true; });
+    Object.assign(window, { __reads: log });
+  });
+  const asked = (path: string) => page.evaluate((p) => (window as never as { __reads: { path: string; after: boolean }[] }).__reads.filter((x) => x.path === p && x.after).length, path);
+  await open(page);
+  await expect(names(page)).toHaveCount(7);
+  const held: Route[] = [];
+  let hold = true;
+  await page.route('**/api/csp/host-triage*', (r) => (hold ? void held.push(r) : r.fallback()));
+  Object.assign(world, { active: 'second-account', data: 500, services: 500, metrics: 500 });
+  for (const ms of steps) await page.clock.runFor(ms);
+  const main = page.getByRole('main');
+  await expect(main).not.toContainText('dal-a');
+  await expect(panel(page).locator('[data-server-count]')).toHaveText('Checking servers…');
+  // The new account is always asked: once by the switch, and once more at most
+  // when the page's own 30-second poll falls just after it.
+  for (const path of ['/api/csp/host-triage', '/api/hub/health', '/api/csp/onprem-hosts']) {
+    await expect.poll(async () => { await page.clock.runFor(200); return asked(path); }, { message: path }).toBeGreaterThan(0);
+    expect(await asked(path), path).toBeLessThanOrEqual(2);
+  }
+  await expect.poll(() => held.length).toBeGreaterThan(0);
+  const own = held.pop()!;
+  await json(own, { error: 'down' }, 500);
+  await expect(panel(page).getByRole('alert')).toContainText("Couldn't read servers");
+  await expect(page.locator('[data-panel-id="infra-host-inventory"]')).toContainText("Couldn't load Host Inventory");
+  await expect(main).not.toContainText('dal-a');
+  // The new account answers, then the old one does.
+  hold = false;
+  Object.assign(world, { services: SERVICES, metrics: METRICS, triage: { ...HOST_TRIAGE, total: 1, rows: [host(9, 'osl-a', 'online', 'Oslo')] } });
+  await panel(page).getByRole('alert').getByRole('button', { name: /again/i }).click();
+  await expect(names(page)).toHaveText(['osl-a']);
+  for (const late of held) await json(late, { ...HOST_TRIAGE, total: HOSTS.length, rows: HOSTS }).catch(() => {});
+  await page.waitForTimeout(300);
+  await expect(names(page)).toHaveText(['osl-a']);
+  await expect(main).not.toContainText('dal-a');
+});
+
 test('fix 1: switching the account inside the saved one clears the hosts and reads them again once', async ({ page }) => {
   await install(page);
   await page.clock.install({ time: FIXED_NOW });

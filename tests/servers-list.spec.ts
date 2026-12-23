@@ -85,6 +85,44 @@ test('the server page shows what the side panel did, and only reads', async ({ p
   expect(sent).toEqual([]);
 });
 
+const SERVER = { id: 'infra/host/triage-1', display_name: 'nios-x-dal-2', ip_address: '10.20.4.18', composite_status: 'offline',
+  host_version: '9.6.2', nat_ip: '203.0.113.41', location: 'Dallas', ophid: '1'.padStart(32, '0'), host_type: 3 };
+
+test('the server page opens its settings masked, copies them masked and keeps them out of the address', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await installBaselineWorld(page);
+  await page.route('**/api/item/server?*', (r) => json(r, { availability: 'ok', rows: [SERVER] }));
+  const text = 'key "bind-key" {\n    secret "(hidden)";\n};\n';
+  await page.route('**/api/host-config*', (r) => json(r, { status: 'ok', hidden: 1, files: [{ name: 'named.conf', text }, { name: 'other.conf', withheld: true }] }));
+  await page.goto('/#dossier?kind=server&q=nios-x-dal-2');
+  const opener = page.locator('[data-server-facts]').getByRole('button', { name: 'View settings for this server' });
+  await opener.click();
+  const dialog = page.getByRole('dialog', { name: 'Settings on nios-x-dal-2' });
+  await expect(dialog).toContainText('secret "(hidden)"');
+  await expect(dialog).toContainText("in a form Bloxsmith can't safely hide, so it isn't shown");
+  await dialog.getByRole('button', { name: 'Copy' }).click();
+  await expect(dialog.getByText('Copied.')).toBeVisible();
+  const copied = await page.evaluate(() => navigator.clipboard.readText());
+  expect(copied).toContain('secret "(hidden)"');
+  expect(copied).not.toContain('other.conf');
+  expect(page.url()).not.toMatch(/secret|bind-key|named/);
+  expect(await page.evaluate(() => JSON.stringify(window.history.state) + JSON.stringify(localStorage))).not.toMatch(/bind-key/);
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+  await expect(opener).toBeFocused();
+});
+
+test('two servers with one name: a stopped service named only by host shows on neither page', async ({ page }) => {
+  await installBaselineWorld(page);
+  const twin = (i: number, ip: string) => ({ ...HOST_TRIAGE.rows[0], id: `infra/host/twin-${i}`, name: 'twin-host', ip });
+  await page.route('**/api/csp/host-triage*', (r) => json(r, { ...HOST_TRIAGE, total: 2, rows: [twin(1, '10.20.4.50'), twin(2, '10.20.4.51')] }));
+  await page.route('**/api/hub/health*', (r) => json(r, [{ name: 'DNS', availability: 'ok', not_running: [{ name: 'DNS', state: 'stopped', host: 'twin-host', ip: '' }] }]));
+  await page.route('**/api/item/server?*', (r) => json(r, { availability: 'ok', rows: [{ ...SERVER, id: 'infra/host/twin-2', display_name: 'twin-host', ip_address: '10.20.4.51' }] }));
+  await page.goto('/#dossier?kind=server&q=twin-host&id=infra%2Fhost%2Ftwin-2');
+  const services = page.locator('[data-server-facts] div', { has: page.locator('dt', { hasText: /^Services not running$/ }) }).locator('dd');
+  await expect(services).toHaveText('None reported');
+});
+
 // Novice is where everyone starts (lib/view.js); the fixtures default to Advanced.
 test.use({ viewport: { width: 1440, height: 900 }, view: 'novice' });
 test('picture of the Servers page', async ({ page }) => {
