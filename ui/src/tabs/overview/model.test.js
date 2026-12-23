@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as model from './model.js'
-import { headingWords, allClear, canTellNew, changeSummary, changeWords, checkedAt, dnsLineWords, dnsTrend, emptyListWords, evidenceFor, fullestNetwork, isRefused, keyNumbers, licenseSummary, newIssuesWords, openProblems, pageVerdict, problemCells, provenVerdict, quietRows, rankProblems, securityWords, sinceWords, sourceState, upCount, vsWords, withNetworks } from './model.js'
+import { inventorySummary, headingWords, allClear, canTellNew, changeSummary, changeWords, checkedAt, dnsLineWords, dnsTrend, emptyListWords, evidenceFor, fullestNetwork, isRefused, keyNumbers, licenseSummary, newIssuesWords, openProblems, pageVerdict, problemCells, provenVerdict, quietRows, rankProblems, securityWords, sinceWords, sourceState, upCount, vsWords, withNetworks } from './model.js'
 
 const svc = (word, sev) => ({ v: { word, sev } })
 const NOW = 1_800_000_000
@@ -657,4 +657,19 @@ test('an unsuccessful license response rules out All clear', () => {
   const h = headingWords({ board: {}, rows: [], clear: true, licenses: { data: { status: 'error', licenses: [] } } })
   assert.equal(h.state, 'unsure')
   assert.equal(h.beside, 'Licenses not checked')
+})
+
+test('only inventory that answered belongs after Checked', () => {
+  const data = { _meta: { zones: 'error', subnets: 'empty', hosts: 'ok' }, zones: [], subnets: [], hosts: [{}] }
+  const h = headingWords({ board: { data }, rows: [], clear: true, summary: inventorySummary(data) })
+  assert.equal(h.scope, 'Checked 0 networks, 1 server')
+  assert.equal(h.beside, 'zones not checked')
+  assert.equal(h.state, 'unsure')
+})
+
+test('a failed refresh with an earlier license list is a partial check', () => {
+  const licenses = { data: { status: 'ok', licenses: [{}] }, error: new Error('offline') }
+  const h = headingWords({ board: {}, rows: [], clear: true, licenses })
+  assert.equal(h.state, 'unsure')
+  assert.equal(h.beside, 'Licenses not fully checked')
 })

@@ -1,7 +1,6 @@
 import { hostBuckets, subnetBands } from '../lib/inventoryCharts.js'
 import { dnsQueryRows, dnsVolumeRows, threatDays, trafficTotal } from '../lib/trafficCharts.js'
 import { fmtShortDay } from '../lib/chartFormat.js'
-import { sliceState } from '../lib/data.js'
 import { dataVia } from '../lib/via.js'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { SLOW_COLD_TIMEOUT_MS, useApi } from '../lib/api.js'
@@ -17,7 +16,7 @@ import Briefing from './overview/Briefing.jsx'
 import LicenceUse from './overview/LicenceUse.jsx'
 import { useLastGood } from './overview/useLastGood.js'
 import { boardFrom, HEALTH_LINE, shown, tiles, verdict } from './overview/board.js'
-import { dnsTrend, openProblems, securityWords, vsWords, worst } from './overview/model.js'
+import { inventorySummary, dnsTrend, openProblems, securityWords, vsWords, worst } from './overview/model.js'
 import './Overview.css'
 import { formatDay } from '../lib/dates.js'
 import { linkOn, useGroups } from '../lib/groups.js'
@@ -67,23 +66,17 @@ export default function Overview() {
   const threats = useApi('/api/csp/threats', { poll: 30000 })
   const services = tiles(board)
 
-  const summary = [['zones', 'zone'], ['subnets', 'network'], ['hosts', 'server']].map(([key, label]) => {
-    if (!board.data || sliceState(board.data, key).status === 'error') {
-      return label + (board.inventory.loading ? 's loading' : 's not checked')
-    }
-    const count = board.inventory[key].length
-    return count + ' ' + label + (count === 1 ? '' : 's')
-  }).join(', ')
-  const licenseHint = licenses.data?.status === 'error' || licenses.error
+  const summary = inventorySummary(board.data)
+  const licenseHint = licenses.data?.status === 'error' || (!licenses.data && licenses.error)
     ? 'licenses not checked'
-    : (licenses.data?.licenses?.length ?? '—') + ' licenses'
+    : licenses.error ? 'licenses not fully checked' : (licenses.data?.licenses?.length ?? '—') + ' licenses'
   return (
     <div className="ov-calm">
       <Briefing board={board} services={services} licenses={licenses} summary={summary} />
       <Fold title="Charts" hint="DNS lookups, address use, server uptime">
         <Rest board={board} dns={dns} health={health} threats={threats} />
       </Fold>
-      <Fold title="Details" hint={summary + ', ' + licenseHint}>
+      <Fold title="Details" hint={[summary.checked, ...summary.missing.map(name => name + ' not checked'), licenseHint].filter(Boolean).join(', ')}>
         <Details board={board} services={services} licenses={licenses} />
       </Fold>
     </div>

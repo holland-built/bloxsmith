@@ -684,6 +684,19 @@ export function provenVerdict(verdict, { calm, sources = [], problems = [], host
   return { ...verdict, tone: 'none', word: 'Status unconfirmed', line: 'Some readings could not be checked' }
 }
 
+export function inventorySummary(data) {
+  const counts = []
+  const missing = []
+  if (data) {
+    for (const [key, label] of [['zones', 'zone'], ['subnets', 'network'], ['hosts', 'server']]) {
+      const { rows, status } = sliceState(data, key)
+      if (status === 'error') missing.push(label + 's')
+      else counts.push(rows.length + ' ' + label + (rows.length === 1 ? '' : 's'))
+    }
+  }
+  return { checked: counts.join(', '), missing }
+}
+
 const said = (names, words, noun = 'readings') => (names.length > 2 ? `${names.length} ${noun} ${words}` : `${names.join(' and ')} ${words}`)
 
 /**
@@ -695,17 +708,20 @@ const said = (names, words, noun = 'readings') => (names.length > 2 ? `${names.l
  */
 export function headingWords({ board, rows, clear, unchecked = [], licenses, summary }) {
   const sources = board.sources ?? []
-  const licensesDown = !!licenses && !licenses.loading && (!licenses.data || licenses.data.status === 'error' || !!licenses.error)
+  const licensesDown = !!licenses && !licenses.loading && (!licenses.data || licenses.data.status === 'error')
+  const staleLicenses = !licensesDown && !!licenses?.data && !!licenses.error
   const loading = !!board.reading || sources.some((s) => s.state === 'loading') || (!!board.inventory?.loading && !board.data) || (!!licenses?.loading && !licenses.data)
-  const failed = [...new Set([...sources.filter((s) => s.state === 'failed').map((s) => s.title), ...(licensesDown ? ['Licenses'] : [])])]
+  const failed = [...new Set([...(summary?.missing ?? []), ...sources.filter((s) => s.state === 'failed').map((s) => s.title), ...(licensesDown ? ['Licenses'] : [])])]
   // The services a short read leaves unsure say it best; a short read that
   // touches no service is named itself.
   const shortReads = sources.filter((s) => s.state === 'stale' || s.state === 'partial').map((s) => s.title).filter((n) => !failed.includes(n))
   const short = unchecked.filter((n) => !failed.includes(n))
-  const scope = board.inventory?.stale ? 'Earlier inventory' : board.feedDown ? 'Inventory unavailable' : board.data ? 'Checked ' + summary : ''
+  const checked = summary?.checked ?? summary
+  const scope = board.inventory?.stale ? 'Earlier inventory' : board.feedDown ? 'Inventory unavailable' : board.data && checked ? 'Checked ' + checked : ''
   const beside = [failed.length && said(failed, 'not checked'),
-    short.length ? said(short, 'not fully checked', 'services') : shortReads.length && said(shortReads, 'not fully checked')].filter(Boolean).join(' · ')
-  const unsure = !!(failed.length || short.length || shortReads.length)
+    short.length ? said(short, 'not fully checked', 'services') : shortReads.length && said(shortReads, 'not fully checked'),
+    staleLicenses && 'Licenses not fully checked'].filter(Boolean).join(' · ')
+  const unsure = !!(failed.length || short.length || shortReads.length || staleLicenses)
   if (loading) return { state: 'checking', title: 'Checking…', scope, beside }
   if (rows.length) return { state: 'need', title: rows.length === 1 ? '1 thing needs you' : `${rows.length} things need you`, scope, beside }
   if (clear && !unsure) return { state: 'clear', title: '✓ All clear', scope, beside }
