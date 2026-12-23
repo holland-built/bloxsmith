@@ -684,24 +684,30 @@ export function provenVerdict(verdict, { calm, sources = [], problems = [], host
   return { ...verdict, tone: 'none', word: 'Status unconfirmed', line: 'Some readings could not be checked' }
 }
 
-const said = (names, words) => (names.length > 2 ? `${names.length} readings ${words}` : `${names.join(' and ')} ${words}`)
+const said = (names, words, noun = 'readings') => (names.length > 2 ? `${names.length} ${noun} ${words}` : `${names.join(' and ')} ${words}`)
 
 /**
  * Overview's heading: the count of what is listed, "Checking…" while any read
  * is still on its way, and beside it every read that failed or came back short,
  * by name. A read that failed is never counted as fine, and nothing says 0 or
- * shows a tick before every read has answered.
+ * shows a tick before every read has answered. `scope` is what was read and
+ * `beside` what was not.
  */
 export function headingWords({ board, rows, clear, unchecked = [], licenses, summary }) {
   const sources = board.sources ?? []
   const licensesDown = !!licenses && !licenses.loading && !licenses.data
   const loading = !!board.reading || sources.some((s) => s.state === 'loading') || (!!board.inventory?.loading && !board.data) || (!!licenses?.loading && !licenses.data)
   const failed = [...new Set([...sources.filter((s) => s.state === 'failed').map((s) => s.title), ...(licensesDown ? ['Licenses'] : [])])]
-  const short = [...new Set([...sources.filter((s) => s.state === 'stale' || s.state === 'partial').map((s) => s.title), ...unchecked])].filter((n) => !failed.includes(n))
+  // The services a short read leaves unsure say it best; a short read that
+  // touches no service is named itself.
+  const shortReads = sources.filter((s) => s.state === 'stale' || s.state === 'partial').map((s) => s.title).filter((n) => !failed.includes(n))
+  const short = unchecked.filter((n) => !failed.includes(n))
   const scope = board.inventory?.stale ? 'Earlier inventory' : board.feedDown ? 'Inventory unavailable' : board.data ? 'Checked ' + summary : ''
-  const line = [scope, failed.length && said(failed, 'not checked'), short.length && said(short, 'not fully checked')].filter(Boolean).join(' · ')
-  if (loading) return { state: 'checking', title: 'Checking…', line }
-  if (rows.length) return { state: 'need', title: rows.length === 1 ? '1 thing needs you' : `${rows.length} things need you`, line }
-  if (clear && !failed.length && !short.length) return { state: 'clear', title: '✓ All clear', line }
-  return { state: 'unsure', title: 'Not fully checked', line }
+  const beside = [failed.length && said(failed, 'not checked'),
+    short.length ? said(short, 'not fully checked', 'services') : shortReads.length && said(shortReads, 'not fully checked')].filter(Boolean).join(' · ')
+  const unsure = !!(failed.length || short.length || shortReads.length)
+  if (loading) return { state: 'checking', title: 'Checking…', scope, beside }
+  if (rows.length) return { state: 'need', title: rows.length === 1 ? '1 thing needs you' : `${rows.length} things need you`, scope, beside }
+  if (clear && !unsure) return { state: 'clear', title: '✓ All clear', scope, beside }
+  return { state: 'unsure', title: 'Not fully checked', scope, beside }
 }

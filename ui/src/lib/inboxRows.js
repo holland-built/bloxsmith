@@ -114,7 +114,7 @@ export function attentionRows(board, problems, networks, licenses, now) {
       [n.name, use.known && use.free + ' addresses left'].filter(Boolean).join('. '), 'warn', board.firstSeen?.[n.id])
   }
   for (const z of zonesWithIssues(zones)) {
-    item(3, 'zone', z.fqdn, z, z.fqdn, z.issues.map(issueWord).join(', '), 'warn', board.firstSeen?.[z.id])
+    item(3, 'zone', z.fqdn, z, String(z.fqdn).replace(/\.$/, ''), z.issues.map(issueWord).join(', '), 'warn', board.firstSeen?.[z.id])
   }
   for (const r of problems) {
     if (r.sev === 'note' || (r.key === 'hosts-offline' && rows.some(x => x.action === 'Open server')) ||

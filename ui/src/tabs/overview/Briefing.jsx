@@ -70,7 +70,7 @@ export default function Briefing({ board, services, licenses, summary }) {
     {header && at && createPortal(board.inventory.stale ? 'Earlier inventory' : updatedWords(at, now), header)}
     <p className="ov-status" data-verdict={head.state}>
       {head.state === 'need' && <Sign size={24} />}{head.title}
-      {head.line && <small data-beside="">{head.line}</small>}
+      {(head.scope || head.beside) && <small>{head.scope}{head.scope && head.beside && ' · '}{head.beside && <span data-beside="">{head.beside}</span>}</small>}
     </p>
     {!!rows.length && <section className="ov-lines" aria-label="Needs attention">
       {shown.map(r => <Problem key={r.key} row={r} now={now} />)}

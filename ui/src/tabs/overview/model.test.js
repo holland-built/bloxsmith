@@ -639,7 +639,7 @@ test('Overview heading says Checking while reads are on their way, never 0 or a 
   const h = headingWords({ board, rows: [], clear: false, licenses: { loading: true }, summary: '0 zones' })
   assert.equal(h.title, 'Checking…')
   assert.equal(h.state, 'checking')
-  assert.doesNotMatch(h.line, /Checked 0/)
+  assert.equal(h.scope, '')
 })
 
 test('Overview heading names every read that failed and never calls it fine', async () => {
@@ -647,9 +647,8 @@ test('Overview heading names every read that failed and never calls it fine', as
   const board = { reading: false, sources: [{ title: 'Inventory', state: 'ok' }, { title: 'Security', state: 'failed' }, { title: 'Incidents', state: 'partial' }], inventory: {}, data: {} }
   const h = headingWords({ board, rows: [], clear: true, licenses: { data: { licenses: [] } }, summary: '3 zones' })
   assert.equal(h.title, 'Not fully checked')
-  assert.match(h.line, /Security not checked/)
-  assert.match(h.line, /Incidents not fully checked/)
+  assert.equal(h.beside, 'Security not checked · Incidents not fully checked')
   const down = headingWords({ board: { ...board, sources: [] }, rows: [{}, {}], clear: false, licenses: { loading: false, data: null }, summary: '3 zones' })
   assert.equal(down.title, '2 things need you')
-  assert.match(down.line, /Licenses not checked/)
+  assert.equal(down.beside, 'Licenses not checked')
 })
