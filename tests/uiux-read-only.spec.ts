@@ -19,7 +19,7 @@ test('Security: on a read-only tenant Block only previews, and the panel and the
   await stubBlockCheck(page, () => ({ account: 'lab/-' }));
   await page.route('**/api/*block-domain', (r) => { writes += 1; return r.fulfill({ status: 403, json: {} }); });
   await page.goto('/#security');
-  const panel = page.locator('[data-panel-id="security-triage-inbox"]');
+  const panel = page.locator('[data-sec-list]');
   const block = (await openEvent(page, 'watch.baseline.example')).getByRole('button', { name: /^Block / }).first();
   await expect(block).toBeVisible({ timeout: 20_000 });
   await expect(panel).toContainText('Lab is look only');

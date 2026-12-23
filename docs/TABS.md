@@ -260,8 +260,8 @@ What it can change: Changes your Infoblox. Block and Unblock change a website li
 
 ### How do I review a threat?
 
-1. Start with Latest requests, newest first.
-2. Open an event to read what happened.
+1. Start at the top of the list. Each row is one name, critical or high first, then newest.
+2. Pick a row to read what happened, under it.
 3. Check the related device or domain before you press Block.
 
 An empty result does not prove you are safe. Read the note beside it. Panels load separately because they read different sources.

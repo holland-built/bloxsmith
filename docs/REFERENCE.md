@@ -103,7 +103,6 @@ Every panel's About (ⓘ) ends with a line saying where its numbers come from an
 | DNS | DTC Load-Balanced Names | the load-balanced name list | No | it is a list, not a chart |
 | Security | Threat Events by hour | a sample of the last hour's DNS security events | No | it reads a sample of the last hour's events, not a full count |
 | Security | Response Summary | a sample of the last hour's DNS security events | No | it reads a sample of the last hour's events, not a full count |
-| Security | Events to check | a sample of the last hour's DNS security events | No | it is a list to work through, not a chart |
 | Security | Security Inventory | the security policy, threat list and service lists | No | it counts several lists in the app |
 | Security | Lookalike Domains | Infoblox's lookalike domain service | No | it is a list, not a chart |
 | Security | Axur Supplier Risk | Axur's supplier risk service | No | it comes from Axur, not Infoblox |

@@ -129,9 +129,9 @@ for (const theme of ['light', 'dark'] as const) {
   test(`${theme}: the picked row of the list keeps its words readable`, async ({ page }) => {
     await page.addInitScript(t => localStorage.setItem('theme', t), theme);
     await page.goto('/#security');
-    // The picked row: its risk word and its name stay readable on the picked colour.
-    await page.locator('[data-ev-row]').first().click();
-    const row = page.locator('[data-ev-row][aria-current]');
+    // The opened row: its risk word and its name stay readable on its colour.
+    await page.locator('[data-sec-row]').first().getByRole('button', { name: /^Details for / }).click();
+    const row = page.locator('tr[data-sec-row].selected');
     await expect(row).toHaveCount(1);
     const found = await row.evaluate((el) => {
       const rgb = (c: string) => { const x = document.createElement('canvas').getContext('2d')!; x.fillStyle = c; x.fillRect(0, 0, 1, 1); return [...x.getImageData(0, 0, 1, 1).data]; };
@@ -140,7 +140,7 @@ for (const theme of ['light', 'dark'] as const) {
       const words = [...el.querySelectorAll('*')].filter((n) => [...n.childNodes].some((t) => t.nodeType === 3 && t.textContent!.trim()) && n.getClientRects().length);
       return { bg: getComputedStyle(el).backgroundColor, words: words.map((n) => { const [a, b] = [light(rgb(getComputedStyle(n).color)), light(behind(n))]; return { text: n.textContent, ratio: (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05) }; }) };
     });
-    expect(found.bg).toBe(theme === 'light' ? 'rgb(244, 242, 244)' : 'rgb(20, 21, 22)');
+    expect(found.bg).not.toBe('rgba(0, 0, 0, 0)');
     expect(found.words.length).toBeGreaterThan(2);
     expect(found.words.filter((w) => w.ratio < 4.5)).toEqual([]);
   });

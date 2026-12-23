@@ -380,10 +380,10 @@ test('the padding the measurer adds is the padding the table paints', async ({ p
         };
 
         document.querySelectorAll('table').forEach((table, ti) => {
-          // ZoneList is a native table, with 16px on each side. It
-          // has no canvas measurer. Assert its padding independently.
-          if (table.closest('.quick-zones')) {
-            table.querySelectorAll('th, td').forEach(cell => check(cell, cell.tagName, 'Zone list', 32));
+          // ZoneList and Security's list are native tables, with 16px on each
+          // side. They have no canvas measurer. Assert their padding independently.
+          if (table.closest('.quick-zones, .sec-calm')) {
+            table.querySelectorAll('th, td').forEach(cell => check(cell, cell.tagName, table.closest('.sec-calm') ? 'Security list' : 'Zone list', 32));
             return;
           }
           const panel = table.closest('[data-panel-id]')?.getAttribute('data-panel-id') || `table-${ti}`;

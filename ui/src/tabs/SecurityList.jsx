@@ -1,0 +1,220 @@
+import { Fragment, lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
+import TextInput from '../components/ax/TextInput.jsx'
+import { MACHINE_TEXT } from '../lib/machineText.js'
+import { Drawer } from '../components/ax/Dialog.jsx'
+import Button from '../components/ax/Button.jsx'
+import ItemLink from '../components/ItemLink.jsx'
+import { DetailList } from '../components/ItemPage.jsx'
+import { ReadOnlyNote } from '../components/kit.jsx'
+import { useChartTheme } from '../components/ui.jsx'
+import { useReadOnly } from '../lib/writeTarget.js'
+import { isWebsite, siteOf, useBlock } from '../lib/websiteBlock.js'
+import { eventRows, nameGroups, nothingLine, riskRank, seriousLeftOut, summaryLine } from '../lib/securityEvents.js'
+import { countedOf, sampleScopeNote, shownNote } from '../lib/sampleCount.js'
+import { setHashParams } from '../lib/hash.js'
+import './Security.css'
+
+const WebsiteReview = lazy(() => import('../components/WebsiteReview.jsx'))
+
+// How many names show before "Show all".
+const FIRST = 10
+const HEADS = ['Name', 'Risk', 'Response', 'Count', 'Device', 'Last seen', '']
+// Red for critical or high, amber for medium, grey for the rest.
+const tone = (rank) => (rank <= 1 ? 'crit' : rank === 2 ? 'warn' : 'low')
+const isBlockedAction = (v) => String(v ?? '').toLowerCase() === 'block'
+
+/**
+ * The Security list in the calm look: one line on top, one table of names,
+ * critical or high first. A row opens its details in place, under it.
+ * `landing`: Overview's "critical or high" link (#security?severity=high).
+ * `covered`: how many events the counts speak for (Security.jsx eventsCovered).
+ */
+export default function SecurityList({ hub, events, ids, landing, acks, setAcks, checked, links, covered }) {
+  const ro = useReadOnly()
+  const [filter, setFilter] = useState('')
+  const [open, setOpen] = useState(null)
+  const [all, setAll] = useState(false)
+  const [review, setReview] = useState(null) // { site, action }: the block check
+  const dead = hub.dead
+
+  const groups = useMemo(() => {
+    const keep = landing ? (e) => riskRank(e.severity) <= 1 : undefined
+    return nameGroups(eventRows(events, { ids, keep, seen: acks }))
+  }, [events, ids, landing, acks])
+  const q = filter.trim().toLowerCase()
+  const rows = q ? groups.filter((g) => g.rows.some((r) => [r.title, ...r.find].some((s) => String(s || '').toLowerCase().includes(q)))) : groups
+  const visible = all ? rows : rows.slice(0, FIRST)
+
+  const toggleSeen = (g) => setAcks((prev) => {
+    const next = { ...prev }
+    for (const r of g.rows) next[r.id] = !g.seen
+    return next
+  })
+  const boxRef = useRef(null)
+  // Another button may be there by the time the check closes: Block becomes
+  // Unblock. The focus then goes to it, unless it went somewhere else.
+  const closeReview = () => {
+    const site = review?.site
+    setReview(null)
+    setTimeout(() => {
+      if (document.activeElement !== document.body && !boxRef.current?.contains(document.activeElement)) return
+      ;[...document.querySelectorAll('[data-block-site]')].find((b) => b.dataset.blockSite === site)?.focus()
+    })
+  }
+
+  const d = hub.data
+  // The same two counts Overview adds up, so the two pages say one number.
+  const serious = ['critical', 'high'].every((k) => Number.isFinite(d?.counts?.[k])) ? d.counts.critical + d.counts.high : null
+  const newest = d?.truncated ? countedOf(d).toLocaleString() : null
+  const line = landing ? (hub.loading && !d ? 'Checking for critical and high events…'
+    : dead ? 'Could not load security events, so the critical and high events are not known.'
+    // An answer without its counts or its list says nothing, which is not "none".
+    : !groups.length && serious === null ? 'The answer came without its counts, so the critical and high events are not known.'
+    : !groups.length && !serious ? (newest ? `No critical or high events in the newest ${newest} events. Older events this hour were not checked.` : 'No critical or high events in the last hour.')
+    : `Critical or high only${serious === null ? '' : `: ${serious.toLocaleString()} ${serious === 1 ? 'event' : 'events'}`}${newest ? `, in the newest ${newest}` : ''}`)
+    : hub.loading && !d ? 'Checking security events…'
+    : dead ? 'Security events could not be read'
+    : summaryLine(d)
+  const leftOut = !landing && !dead && seriousLeftOut(d)
+  const shown = !dead && shownNote(d, 'events', covered)
+  const scope = !dead && sampleScopeNote(d, 'events')
+  // On a landing the line on top already says why there are none.
+  const empty = groups.length ? `No names match “${filter.trim()}”.` : landing ? null : nothingLine(d)
+
+  // Overview's link lands here: once per arrival, after the list has loaded,
+  // the focus moves to it, so a later read never moves the page.
+  const jumped = useRef(false)
+  useEffect(() => {
+    if (!landing) { jumped.current = false; return }
+    if (hub.loading || jumped.current) return
+    jumped.current = true
+    boxRef.current?.scrollIntoView({ block: 'start' })
+    boxRef.current?.focus({ preventScroll: true })
+  }, [landing, hub.loading])
+
+  return (
+    <div className="sec-calm" data-sec-list="" ref={boxRef} tabIndex={-1}>
+      <div className="sec-bar">
+        <TextInput {...MACHINE_TEXT} placeholder="Filter names or devices" aria-label="Filter names or devices" value={filter} onChange={(e) => setFilter(e.target.value)} />
+        <span role={landing ? 'status' : undefined} data-sec-summary="" data-landing-filter={landing ? '' : undefined}>
+          {line}
+          {landing && <>{' · '}<button type="button" onClick={() => setHashParams('security', {})}>Show all</button></>}
+        </span>
+        {links.map(([label, href]) => <a key={href} href={href}>{label}</a>)}
+      </div>
+      {dead ? (
+        <p data-not-read="" className="sec-note">Not known, because the security events could not be read.</p>
+      ) : hub.loading && !d ? null : groups.length === 0 ? (
+        empty && <p className="sec-empty">{empty}</p>
+      ) : (
+        <table aria-label={landing ? 'Critical or high events' : 'Latest requests'}>
+          <thead><tr>{HEADS.map((h, i) => <th key={i} scope="col">{h || <span className="sr-only">Details</span>}</th>)}</tr></thead>
+          <tbody>
+            {visible.length === 0 && <tr><td colSpan={HEADS.length} className="sec-empty">{empty}</td></tr>}
+            {visible.map((g) => (
+              <Fragment key={g.id}>
+                <tr className={open === g.id ? 'selected' : undefined} data-sec-row={g.title}
+                  onClick={(e) => { if (!e.target.closest('a,button')) setOpen(open === g.id ? null : g.id) }}>
+                  <td><ItemLink kind="address" value={g.lead.event.qname || null}>{g.title}</ItemLink></td>
+                  <td className={`sec-risk-${tone(g.rank)}`}>{g.risk}</td>
+                  <td>{g.response}{g.seen ? <span className="sec-seen"> · Seen</span> : null}</td>
+                  <td>{g.count}</td>
+                  <td>{g.device}</td>
+                  <td>{g.last}</td>
+                  <td><button type="button" data-sec-details={g.id} aria-expanded={open === g.id} aria-label={`Details for ${g.title}`} onClick={() => setOpen(open === g.id ? null : g.id)}>{open === g.id ? 'Close' : 'Details'}</button></td>
+                </tr>
+                {open === g.id && (
+                  // Escape closes it and gives the focus back to its row's button.
+                  <tr className="sec-panel" onKeyDown={(e) => { if (e.key !== 'Escape' || review) return; setOpen(null); document.querySelector(`[data-sec-details="${CSS.escape(g.id)}"]`)?.focus() }}><td colSpan={HEADS.length}>
+                    <EventDetail group={g} checked={checked} ro={ro} onSeen={() => toggleSeen(g)} onOpen={(site, action) => setReview({ site, action })} />
+                  </td></tr>
+                )}
+              </Fragment>
+            ))}
+          </tbody>
+        </table>
+      )}
+      <div className="sec-foot">
+        {rows.length > FIRST && <p>Showing {visible.length} of {rows.length.toLocaleString()} names. <button type="button" onClick={() => setAll(!all)}>{all ? 'Show fewer' : 'Show all'}</button></p>}
+        {(shown || leftOut || scope) && (
+          <p>
+            {shown && <span data-sec-shown="">{shown} </span>}
+            {leftOut && (
+              <span data-sec-left-out="">
+                {leftOut.here.toLocaleString()} of the {leftOut.all.toLocaleString()} critical or high events {leftOut.here === 1 ? 'is' : 'are'} in this list.{' '}
+                <button type="button" onClick={() => setHashParams('security', { severity: 'high' })}>Show all {leftOut.all.toLocaleString()}</button>{' '}
+              </span>
+            )}
+            {scope && <span>{scope}</span>}
+          </p>
+        )}
+      </div>
+      {review && (
+        <Drawer appearance="action" onClose={closeReview} aria-label={`${review.action === 'block' ? 'Block' : 'Unblock'} ${review.site}`}>
+          <Suspense fallback={<p role="status" className="text-copy">Loading the check…</p>}>
+            <WebsiteReview key={review.site} site={siteOf(review.site)} start={review.action} onClose={closeReview} />
+          </Suspense>
+        </Drawer>
+      )}
+    </div>
+  )
+}
+
+// The event's way into the block check (WebsiteReview.jsx), and where its change
+// stands. It sends nothing itself. An event without a website has none.
+function BlockCell({ domain, policyBlocked, account, onOpen }) {
+  const { COLORS } = useChartTheme()
+  const entry = useBlock(domain)
+  if (!isWebsite(domain)) return null
+  // A change made on an account no longer in use says nothing about this one.
+  const here = entry && (!account.id || entry.account === account.id) ? entry : null
+  const open = (label, action) => account.partOff && label !== 'Look' ? null : (
+    <button type="button" className="sec-block" aria-label={`${label} ${domain}`} data-block-site={domain} onClick={() => onOpen(domain, action)}>{label}</button>
+  )
+  const said = (words, color, button) => (
+    <span className="flex items-center gap-1.5"><span className="text-note" style={{ color }}>{words}</span>{button}</span>
+  )
+  if (here?.state === 'sending') return said('Sending…', undefined, open('Look', here.action))
+  if (here?.state === 'done' && here.action === 'block') return said('On the list', COLORS.ok, open('Unblock', 'unblock'))
+  if (here?.state === 'unsure') return said('Not confirmed', COLORS.warn, open('Check the list', here.action))
+  if (here?.state === 'refused') return said('Not changed', COLORS.crit, open('Try again', here.action))
+  // Already blocked by policy: there is nothing to press.
+  return policyBlocked ? null : open('Block', 'block')
+}
+
+// The most serious, newest request for one name. Everything here came with the
+// event itself: the device is the one Infoblox named at that time.
+function EventDetail({ group, checked, ro, onSeen, onOpen }) {
+  const row = group.lead
+  const name = row.event.qname
+  const website = isWebsite(name)
+  const stopped = isBlockedAction(row.event.policy_action)
+  const others = group.rows.filter((r) => r !== row)
+  return (
+    <div className="sec-open" role="region" aria-label={`${row.title} details`}>
+      <h2>{row.title}</h2>
+      <p className="sec-said" data-response={row.response.word}>{row.response.said}</p>
+      <DetailList rows={[
+        ['When', row.when],
+        ['Policy', row.policy ?? 'Infoblox did not name one'],
+        ['Device at that time', row.device ?? 'Not reported'],
+        ['Network', row.network ?? 'Not reported'],
+        ['Threat list', row.feed ?? 'Not reported'],
+        ['Matched on', row.indicator ?? 'Not reported'],
+        ...(others.length ? [['Other requests for this name', others.map((r) => `${r.time} (${r.response.word.toLowerCase()})`).join(', ')]] : []),
+        ...(checked ? [['Last checked', checked]] : []),
+      ]} />
+      <div className="sec-actions">
+        <Button onClick={onSeen} aria-pressed={group.seen} label={group.seen ? 'Mark as not seen' : 'Mark as seen'} />
+        <BlockCell domain={name} policyBlocked={stopped} account={ro} onOpen={onOpen} />
+        {name && <ItemLink kind="address" value={name}>Look up {website ? 'this website' : 'this address'}</ItemLink>}
+        {row.device && <ItemLink kind="address" value={row.device}>Look up the device now</ItemLink>}
+      </div>
+      {!website && <p className="sec-small">This event has no website name, so there is nothing to block.</p>}
+      <p className="sec-small">Seen is for this visit only. It changes nothing in Infoblox and does not block anything.{row.device ? ' “Now” opens what has that device name or address today, which may be another device.' : ''}</p>
+      {website && !stopped && (ro.partOff
+        ? <p data-read-only-note="" role="status" className="text-note text-warn">{ro.off}, so a website cannot be blocked from here.</p>
+        : <ReadOnlyNote ro={ro} what="You can preview a block, but nothing is added to the list." />)}
+    </div>
+  )
+}

@@ -325,14 +325,12 @@ test('9: Security offers it on a logged website only: not on an IP, a nameless e
   let events = [event(SITE), event('10.20.30.40'), event(''), event('stopped.baseline.example', 'block')];
   await page.route('**/api/hub/security*', (r) => r.fulfill({ json: { availability: 'ok', complete: true, total: 4, counted: 4, counts: { high: 4 }, events } }));
   await page.goto('/#security');
-  const inbox = page.locator('[data-panel-id="security-triage-inbox"]');
-  const listed = inbox.locator('[data-ev-row]');
-  await expect(listed).toHaveCount(4);
+  const inbox = page.locator('[data-sec-list]');
+  await expect(inbox.locator('tr[data-sec-row]')).toHaveCount(4);
   // Each event opened in turn: only the logged website has a Block.
   const offered: string[] = [];
-  for (const row of await listed.all()) {
-    await row.click();
-    await expect(row).toHaveAttribute('aria-current', 'true');
+  for (const name of [SITE, '10.20.30.40', 'No name in this event', 'stopped.baseline.example']) {
+    await openEvent(page, name);
     offered.push(...await inbox.locator('[data-block-site]').evaluateAll((all) => all.map((b) => (b as HTMLElement).dataset.blockSite!)));
   }
   expect(offered).toEqual([SITE]);

@@ -57,12 +57,14 @@ async function world(page: Page) {
     json(r, new URL(r.request().url()).searchParams.get('severity') === 'high' ? FULL_HUB : PLAIN_HUB));
 }
 
-const line = (page: Page, panel: string) => page.locator(`[data-panel-id="${panel}"] [data-landing-filter]`);
-const rowsOf = (page: Page, panel: string) => page.locator(`[data-panel-id="${panel}"] :is(tbody tr, [data-ev-row])`);
+// Security's list of names is not a grid panel since 2026-12-23.
+const at = (panel: string) => (panel === 'security' ? '[data-sec-list]' : `[data-panel-id="${panel}"]`);
+const line = (page: Page, panel: string) => page.locator(`${at(panel)} [data-landing-filter]`);
+const rowsOf = (page: Page, panel: string) => page.locator(`${at(panel)} :is(tbody tr:not(.sec-panel), [data-ev-row])`);
 
 // In view, not under the sticky header, and holding keyboard focus.
 async function expectLanded(page: Page, panel: string) {
-  const card = page.locator(`[data-panel-id="${panel}"]`);
+  const card = page.locator(at(panel));
   await expect(card).toBeFocused();
   await expect.poll(async () => {
     const box = await line(page, panel).boundingBox();
@@ -79,7 +81,7 @@ async function expectLanded(page: Page, panel: string) {
 
 const CASES = [
   { name: 'subnets', hash: '#network?minUtil=70&links=1', panel: 'network-exhaustion', text: '3 networks are 70% full or more.', rows: ['10.3.0.0', '10.2.0.0', '10.1.0.0'], cleared: /#network$/ },
-  { name: 'security', hash: '#security?severity=high', panel: 'security-triage-inbox', text: 'Showing 3 critical or high events, critical first.', rows: ['old-crit.example', 'new-high.example', 'old-high.example'], cleared: /#security$/ },
+  { name: 'security', hash: '#security?severity=high', panel: 'security', text: 'Critical or high only: 3 events', rows: ['old-crit.example', 'new-high.example', 'old-high.example'], cleared: /#security$/ },
   { name: 'timing kind', hash: '#dns?issues=TTL%20Too%20Low', panel: 'dns-zones', text: /Showing 1 zone with this problem/, rows: ['low.example.'], cleared: /#dns$/ },
   { name: 'all timing', hash: '#dns?issues=1', panel: 'dns-zones', text: 'Showing 2 zones with DNS timing problems.', rows: ['low.example.', 'neg.example.'], cleared: /#dns$/ },
   { name: 'not signed', hash: '#dns?issues=dnssec', panel: 'dns-zones', text: 'Showing 1 public zone not signed.', rows: ['low.example.'], cleared: /#dns$/ },
@@ -121,7 +123,7 @@ test('a failed read never claims there are none', async ({ page }) => {
   await page.goto('/#network?minUtil=70&links=1');
   await expect(line(page, 'network-exhaustion')).toContainText('Could not load networks', { timeout: 30_000 });
   await page.goto('/#security?severity=high');
-  await expect(line(page, 'security-triage-inbox')).toContainText('Could not load security events');
+  await expect(line(page, 'security')).toContainText('Could not load security events');
   await page.goto('/#dns?issues=dnssec');
   await expect(line(page, 'dns-zones')).toContainText('Could not load zones');
   await page.goto('/#dns?issues=1');
@@ -141,7 +143,7 @@ test('a filter that matches nothing says so', async ({ page }) => {
   await page.goto('/#network?minUtil=70&links=1');
   await expect(line(page, 'network-exhaustion')).toContainText('No networks 70% full or more.');
   await page.goto('/#security?severity=high');
-  await expect(line(page, 'security-triage-inbox')).toContainText('No critical or high events in the last hour.');
+  await expect(line(page, 'security')).toContainText('No critical or high events in the last hour.');
   await page.goto('/#dns?issues=dnssec');
   await expect(line(page, 'dns-zones')).toContainText('No public zones not signed.');
   await page.goto('/#dns?issues=1');
@@ -173,7 +175,7 @@ test('a capped security read with none found does not claim the whole hour', asy
     counts: { critical: 0, high: 0, medium: 5000, low: 0 }, events: [],
   }));
   await page.goto('/#security?severity=high');
-  const l = line(page, 'security-triage-inbox');
+  const l = line(page, 'security');
   await expect(l).toContainText('No critical or high events in the newest 5,000 events. Older events this hour were not checked.');
   await expect(l).not.toContainText('in the last hour');
 });
