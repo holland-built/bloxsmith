@@ -114,3 +114,17 @@ test('full tiny networks left out of the list are counted', () => {
 test('the unused list ignores a site and a sort in its address', () => {
   assert.deepEqual(listStart({ unused: '1', site: 'Dallas', sort: 'free:asc', subnet: '10.1' }), { find: '10.1', group: '', sort: null, pickedId: null })
 })
+
+test('Addresses keeps the linked site exact while searching the subnet text', async () => {
+  const { readFileSync } = await import('node:fs')
+  const page = readFileSync(new URL('../tabs/Network.jsx', import.meta.url), 'utf8')
+  assert.ok(page.includes('site={hp.site}'), 'site was folded into free text')
+  const { filterNetworks } = await import('./networkRows.js')
+  const rows = networkRows(['New York', 'New York East', 'Dallas'].map((site, i) =>
+    net(String(i), '10.1.0.0', 24, 1, 10, 10, { site, name: 'New York link' })))
+  assert.deepEqual(filterNetworks(rows, 'New York 10.1', 'New York', '10.1'), [rows[0]])
+  assert.deepEqual(filterNetworks(rows, 'New York 10.2', 'New York', '10.2'), [])
+  assert.deepEqual(filterNetworks(rows, 'New York East', 'New York', '10.1'), [rows[1]])
+  assert.deepEqual(filterNetworks(rows, '', 'New York'), rows)
+  assert.deepEqual(filterNetworks(rows, 'New York link'), rows)
+})

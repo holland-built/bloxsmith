@@ -5,7 +5,7 @@ import { Empty, FeedUnavailable, Skeleton } from '../components/ui.jsx'
 import { useReadOnly } from '../lib/writeTarget.js'
 import { MACHINE_TEXT } from '../lib/machineText.js'
 import { itemHref } from '../lib/itemHref.js'
-import { networkRows, readLine } from '../lib/networkRows.js'
+import { filterNetworks, networkRows, readLine } from '../lib/networkRows.js'
 import { COULD_NOT_READ } from '../lib/plainWords.js'
 import './NetworkList.css'
 
@@ -38,10 +38,11 @@ function Use({ use }) {
   </span>
 }
 
-export default function NetworkList({ subnets, totals, subnetsStatus, loading, readFailed, spaces, shared, asked = '', links = false }) {
+export default function NetworkList({ subnets, totals, subnetsStatus, loading, readFailed, spaces, shared, site = '', subnet = '', links = false }) {
   const target = useReadOnly()
   const [applying, setApplying] = useState(false)
   const [reserve, setReserve] = useState(null)
+  const asked = [site, subnet].filter(Boolean).join(' ')
   const [filter, setFilter] = useState(asked)
   const [seen, setSeen] = useState(asked)
   if (seen !== asked) { setSeen(asked); setFilter(asked) }
@@ -55,9 +56,7 @@ export default function NetworkList({ subnets, totals, subnetsStatus, loading, r
   const base = useMemo(() => tiny ? subnets : subnets.filter((s) => (Number(s.cidr) || 0) <= 28), [subnets, tiny])
   const rows = useMemo(() => networkRows(base, { all: subnets, spaces, shared })
     .sort((a, b) => (b.use.pct ?? -1) - (a.use.pct ?? -1)), [base, subnets, spaces, shared])
-  // Every word must match: "Dallas 10.30" is the 10.30 networks at Dallas.
-  const words = filter.trim().toLowerCase().split(/\s+/).filter(Boolean)
-  const found = words.length ? rows.filter((r) => words.every((w) => [r.title, r.name, r.group, r.raw.cloud].some((v) => String(v || '').toLowerCase().includes(w)))) : rows
+  const found = filterNetworks(rows, filter, site, subnet)
   const visible = all ? found : found.slice(0, SHOWN)
   const full = rows.filter((r) => r.use.state === 'crit').length
   const listFailed = !!readFailed || subnetsStatus === 'error'
