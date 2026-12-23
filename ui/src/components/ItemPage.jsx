@@ -150,12 +150,16 @@ export function AddressesLeft({ name, use }) {
   )
 }
 
+const siteOf = (t) => (t && typeof t === 'object' ? [t.site, t.Site, t.location].find((v) => typeof v === 'string' && v.trim()) : null) || null
+
 // What is known about one network. `rest` adds the facts its own page has room for.
 function networkFacts(r, checked, rest) {
   const use = networkUse(r.utilization)
   return [
     ...(rest ? [['Name', r.name]] : []),
     ['Network use', use.pct === null ? null : `${use.pct}% full`],
+    // A site is the site (or location) tag, as the server reads it for a site's page.
+    ...(rest ? [['Site', siteOf(r.tags) ? <ItemLink key="site" kind="site" value={siteOf(r.tags)}>{siteOf(r.tags)}</ItemLink> : null]] : []),
     ['IP space', r.space ? <ItemLink key="space" kind="space" value={r.space_name || r.space} id={r.space}>{r.space_name || r.space}</ItemLink> : null],
     ...(rest ? [['Comment', r.comment], ['Tags', tagsText(r.tags)]] : []),
     ['Last checked', checked],
