@@ -964,11 +964,11 @@ func (c *Client) SelfserviceAllocate(body M) (M, int) {
 	// counts as this one.
 	snap, fail, fstatus := c.inUse(freecheck.Addresses, false, lo, hi)
 	if fail != nil {
-		released, orphaned, unclear := c.releaseAddresses(addresses)
+		released, orphaned, note := c.releaseAddresses(addresses)
 		fail["released"] = released
-		if len(orphaned) > 0 {
+		if note != "" {
 			fail["orphaned"] = orphaned
-			fail["error"] = pyStr(fail["error"]) + " " + releaseNote(len(orphaned), unclear) + "."
+			fail["error"] = pyStr(fail["error"]) + " " + note + "."
 		} else {
 			fail["error"] = pyStr(fail["error"]) + " The address(es) Infoblox handed out were released."
 		}
@@ -980,13 +980,13 @@ func (c *Client) SelfserviceAllocate(body M) (M, int) {
 			continue
 		}
 		if r := snap.CheckAddr(pyStr(asMap(a)["space"]), ip); !r.Free {
-			released, orphaned, unclear := c.releaseAddresses(addresses)
+			released, orphaned, note := c.releaseAddresses(addresses)
 			out := M{"ok": false, "released": released, "checked": snap.Counts.Map(),
 				"skipped": freecheck.SkipList([]freecheck.Skip{{Candidate: ip.String(), Reason: r.Reason}}),
 				"error":   fmt.Sprintf("Infoblox handed out %s, but %s, so the address(es) were released. Preview again", ip, r.Reason)}
-			if len(orphaned) > 0 {
+			if note != "" {
 				out["orphaned"] = orphaned
-				out["error"] = fmt.Sprintf("Infoblox handed out %s, but %s. %s", ip, r.Reason, releaseNote(len(orphaned), unclear))
+				out["error"] = fmt.Sprintf("Infoblox handed out %s, but %s. %s", ip, r.Reason, note)
 			}
 			return out, 409
 		}
@@ -1082,13 +1082,16 @@ func (c *Client) SelfserviceAllocate(body M) (M, int) {
 }
 
 // releaseAddresses deletes addresses an allocation just made, and says which
-// were released and which may still be reserved (orphaned). unclear counts the
-// orphaned ones whose delete was sent and got no clear answer.
-func (c *Client) releaseAddresses(addresses []any) (released, orphaned []any, unclear int) {
+// were released and which may still be reserved (orphaned). The note names
+// addresses separately when the delete got no clear answer.
+func (c *Client) releaseAddresses(addresses []any) (released, orphaned []any, note string) {
+	var left, unclear []string
 	released, orphaned = []any{}, []any{}
 	for _, a := range addresses {
 		aid := asMap(a)["id"]
+		ip := pyStr(asMap(a)["address"])
 		if isFalsy(aid) {
+			left = append(left, ip)
 			continue
 		}
 		// Build the release path the same way every other delete in this
@@ -1107,6 +1110,7 @@ func (c *Client) releaseAddresses(addresses []any) (released, orphaned []any, un
 			// the address is still reserved upstream and must be reported
 			// as orphaned, never as released.
 			orphaned = append(orphaned, aid)
+			left = append(left, ip)
 			continue
 		}
 		_, dstatus, _ := c.Rest.Write("DELETE", objPath, nil, nil)
@@ -1115,11 +1119,22 @@ func (c *Client) releaseAddresses(addresses []any) (released, orphaned []any, un
 		} else {
 			orphaned = append(orphaned, aid)
 			if rest.UnclearFailure(dstatus) {
-				unclear++
+				unclear = append(unclear, ip)
+			} else {
+				left = append(left, ip)
 			}
 		}
 	}
-	return released, orphaned, unclear
+	if len(left)+len(unclear) > 0 {
+		note = releaseNote(len(left)+len(unclear), len(unclear))
+		if len(left) > 0 {
+			note += ". Still reserved: " + strings.Join(left, ", ")
+		}
+		if len(unclear) > 0 {
+			note += ". May still be reserved: " + strings.Join(unclear, ", ")
+		}
+	}
+	return released, orphaned, note
 }
 
 // releaseNote words the addresses a release left behind. left counts them all;

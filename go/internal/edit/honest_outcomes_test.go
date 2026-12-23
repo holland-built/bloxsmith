@@ -228,3 +228,27 @@ func TestSubnetReplace_CleanCreateWithAnOddSuccessIsNotCalledFailed(t *testing.T
 		}
 	}
 }
+
+func TestAllocateClash_NamesTheReservationLeftBehind(t *testing.T) {
+	inv := map[string]string{"dhcp/fixed_address": `{"id":"dhcp/fixed_address/f","ip_space":"","address":"10.7.0.4"}`}
+	for _, tc := range []struct {
+		body    string
+		status  int
+		deletes int
+		want    string
+	}{
+		{allocTwoAddresses, 403, 2, "Still reserved: 10.7.0.5"},
+		{allocTwoAddresses, 500, 2, "May still be reserved: 10.7.0.5"},
+		{`{"results":[{"id":"a-1111","address":"10.7.0.4"},{"address":"10.7.0.5"}]}`, 0, 1, "Still reserved: 10.7.0.5"},
+	} {
+		f := newAllocFake(t, allocConfig{inventory: inv, allocBody: tc.body, deleteStatuses: []int{204, tc.status}})
+		res, status := f.client().SelfserviceAllocate(M{"subnet_id": "s-42", "count": float64(2), "dry": false})
+		msg := pyStr(res["error"])
+		if status != 409 || !strings.Contains(msg, tc.want) || !strings.Contains(msg, "Create or edit an item") {
+			t.Errorf("status %d: got %d %q, want %q and removal instructions", tc.status, status, msg, tc.want)
+		}
+		if got := len(f.byMethod(http.MethodDelete)); got != tc.deletes {
+			t.Errorf("DELETEs = %d, want %d", got, tc.deletes)
+		}
+	}
+}

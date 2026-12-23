@@ -843,3 +843,13 @@ func TestHubDomainsErrorIsNotCached(t *testing.T) {
 		})
 	}
 }
+
+func TestNotRunningRowKeepsServerIDs(t *testing.T) {
+	row := notRunningRow(map[string]any{"hosts": []any{
+		map[string]any{"id": "infra/host/1", "display_name": "same"},
+		map[string]any{"ophid": "96d9195bd3a4a56368520a0091a72623", "display_name": "other"},
+	}})
+	if !reflect.DeepEqual(row["host_ids"], []string{"infra/host/1", "96d9195bd3a4a56368520a0091a72623"}) {
+		t.Fatalf("missing server IDs: %v", row)
+	}
+}

@@ -349,12 +349,11 @@ func normFeeds(raw []any) []map[string]any {
 
 // auditClass is _audit_class (server.py:3335).
 func auditClass(userName, subjectType string) string {
-	u := strings.ToLower(userName)
+	u := strings.ToLower(strings.TrimSpace(userName))
 	if strings.HasPrefix(u, "ngp.device") || subjectType == "Device" {
 		return "device"
 	}
-	if strings.HasPrefix(u, "provider_id") || strings.HasPrefix(u, "service.") ||
-		strings.HasPrefix(u, "federation") || subjectType == "Service" {
+	if strings.HasPrefix(u, "provider_id.") || strings.EqualFold(strings.TrimSpace(subjectType), "service") {
 		return "service"
 	}
 	if strings.Contains(u, "@") {

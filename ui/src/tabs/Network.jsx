@@ -204,7 +204,7 @@ export default function Network() {
     <div className="w-full px-8 pt-7 pb-10">
       <CalmTime at={data.readAtRef.current} failed={feedDown || !!data.error} />
       <NetworkList subnets={subnets} totals={totals} subnetsStatus={subnetsStatus} loading={data.loading} readFailed={!!data.error} spaces={spaces} shared={shared}
-        asked={[hp.site, hp.subnet].filter(Boolean).join(' ')} links={hp.links === '1'} />
+        site={hp.site} subnet={hp.subnet} links={hp.links === '1'} />
       {/* The shared strip, as on Infra and Assets (GUI audit B9). In Novice the
           same four numbers are the line under the list's name. */}
       {advanced && <HeadlineStrip label="Headline numbers" items={items} />}

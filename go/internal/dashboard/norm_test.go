@@ -64,3 +64,17 @@ func TestNormAuditHTTPCode(t *testing.T) {
 		t.Fatalf("http_code 500: got result=%v, want \"failure\"", got)
 	}
 }
+
+func TestAuditServiceIdentity(t *testing.T) {
+	for _, tc := range []struct{ user, kind, want string }{
+		{"service.desk@example.com", "User", "person"},
+		{"provider_idaho@example.com", "User", "person"},
+		{"federation@example.com", "User", "person"},
+		{"provider_id.abc", "User", "service"},
+		{"job@example.com", "Service", "service"},
+	} {
+		if got := auditClass(tc.user, tc.kind); got != tc.want {
+			t.Errorf("%s: got %s, want %s", tc.user, got, tc.want)
+		}
+	}
+}

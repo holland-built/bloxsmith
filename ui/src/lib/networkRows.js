@@ -147,3 +147,12 @@ export function headlineLine(items) {
   })
   return [...(unread ? ['Network counts not known'] : []), ...line].join(' · ')
 }
+
+export function filterNetworks(rows, filter, site = '', subnet = '') {
+  const linked = site && filter === [site, subnet].filter(Boolean).join(' ')
+  const text = linked ? subnet : filter
+  const words = text.trim().toLowerCase().split(/\s+/).filter(Boolean)
+  if (!linked && !words.length) return rows
+  return rows.filter((r) => (!linked || r.group === site) &&
+    words.every((w) => [r.title, r.name, r.group, r.raw.cloud].some((v) => String(v || '').toLowerCase().includes(w))))
+}

@@ -110,7 +110,7 @@ test('troubleshoot sections fail independently and settings target the existing 
   const { troubleshootHost } = await implementation()
   const selected = host('a', 'online', { ophid: 'a'.repeat(32), location: 'Dallas', version: '4.2', nat_ip: '203.0.113.1', host_type: '6' })
   const inputs = {
-    triage: triage([selected]), services: services([{ name: 'DNS', state: 'stopped', host: 'a', ip: '' }]),
+    triage: triage([selected]), services: services([{ name: 'DNS', state: 'stopped', host: 'a', host_ids: [selected.id], ip: '' }]),
     metrics: metrics([metric('a', 'host_cpu', 94), metric('a', 'host_memory', 30)]),
     dns: feed({ status: 'ok', metrics: {
       answer_time: { status: 'ok', unit: 'seconds', value: 9, hosts: [{ host: 'a', value: 0.004 }] },
@@ -199,7 +199,7 @@ test('a failed inventory refresh with cached truncated data does not hide indepe
   const selected = host('a')
   const inputs = {
     triage: { ...triage([selected], { truncated: true, total: 1001 }), error: 'Refresh failed' },
-    services: services([{ name: 'DNS', state: 'stopped', host: 'a', ip: '' }]),
+    services: services([{ name: 'DNS', state: 'stopped', host: 'a', host_ids: [selected.id], ip: '' }]),
     metrics: metrics(),
   }
   const model = troubleshootHost(selected, inputs)
@@ -240,4 +240,28 @@ test('a service that is not running and matches no host is named, and nothing ca
   // Two hosts share the name, so neither can be blamed.
   assert.equal(merged([{ name: 'DNS', state: 'stopped', host: 'twin', ip: '' }], [host('twin'), host('twin')]).unmatched.length, 1)
   assert.deepEqual(merged([{ name: 'DNS', state: 'stopped', host: 'a', ip: '10.0.0.1' }]).unmatched, [])
+})
+
+test('same-name servers only show their own stopped services even when inventory fails', async () => {
+  const { mergeHostTriage, troubleshootHost } = await implementation()
+  const hosts = ['1', '2'].map((id) => host('same', 'online', { id: 'infra/host/' + id }))
+  const inputs = { triage: { error: 'Refresh failed' }, services: services([
+    { name: 'DNS', state: 'stopped', host: 'same', host_ids: ['/infra/host/1'] },
+    { name: 'DHCP', state: 'stopped', host: 'same' },
+  ]) }
+  const issues = hosts.map((h) => troubleshootHost(h, inputs).services.rows.map((s) => s.name))
+  assert.deepEqual(issues, [['DNS'], []])
+  const list = mergeHostTriage({ ...inputs, triage: triage(hosts) })
+  assert.deepEqual(list.rows.map((r) => [r.id, r.reasons]), [
+    ['infra/host/1', ['A service on it is not running: DNS']], ['infra/host/2', []],
+  ])
+})
+
+test('a mixed service can still match its member without an ID by a unique name', async () => {
+  const { troubleshootHost } = await implementation()
+  const selected = host('second')
+  const inputs = { triage: triage([host('first'), selected]), services: services([
+    { name: 'DNS', host: 'first, second', host_ids: ['infra/host/first'], unidentified: [{ host: 'second' }] },
+  ]) }
+  assert.equal(troubleshootHost(selected, inputs).services.rows.length, 1)
 })

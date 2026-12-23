@@ -15,6 +15,11 @@ const hostID = (value) => words(value).replace(/^\/?infra\/host\//, '')
 const unique = (hosts, key, value) => !!value && hosts.filter((h) => h[key] === value).length === 1
 
 function runsOn(host, service, hosts, complete) {
+  if (service.host_ids?.length) {
+    const ids = [hostID(host.id), hostID(host.ophid)].filter(Boolean)
+    return service.host_ids.some((id) => ids.includes(hostID(id))) ||
+      !!service.unidentified?.some((member) => runsOn(host, member, hosts, complete))
+  }
   const ips = split(service.ip)
   const names = split(service.host)
   const named = names.includes(host.name)
@@ -160,7 +165,7 @@ export function troubleshootHost(host, { triage, services, metrics, dns } = {}) 
     ? { state: 'ok', location: host.location || '-', version: host.version || '-', nat_ip: host.nat_ip || '-', text: '' }
     : { state: 'error', location: NOT_CHECKED, version: NOT_CHECKED, nat_ip: NOT_CHECKED, text: NOT_CHECKED }
   const serviceSection = servicesChecked(services)
-    ? { state: 'partial', rows: hostServices(host, services, hosts, !inventoryOK || !triage?.data?.truncated), text: 'Full service list not checked. Only services reported as not running are available.' }
+    ? { state: 'partial', rows: hostServices(host, services, hosts, inventoryOK && Array.isArray(triage.data.rows) && !triage.data.truncated), text: 'Full service list not checked. Only services reported as not running are available.' }
     : { state: 'error', rows: [], text: NOT_CHECKED }
   const load = {
     ...hostLoad(host, metrics, hosts),
