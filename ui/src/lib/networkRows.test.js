@@ -128,3 +128,11 @@ test('Addresses keeps the linked site exact while searching the subnet text', as
   assert.deepEqual(filterNetworks(rows, '', 'New York'), rows)
   assert.deepEqual(filterNetworks(rows, 'New York link'), rows)
 })
+
+test('Addresses keeps the shared space warning on one line with the full reason on hover', async () => {
+  const { readFileSync } = await import('node:fs')
+  const source = (ext) => readFileSync(new URL(`../tabs/NetworkList.${ext}`, import.meta.url), 'utf8')
+  assert.match(source('jsx'), /className="net-why" title=\{reason\}>Shared space<\/span>/)
+  assert.match(source('css'), /td:last-child\s*\{[^}]*white-space:\s*nowrap/)
+  assert.doesNotMatch(source('css'), /\.net-why\s*\{[^}]*display:\s*block/)
+})
