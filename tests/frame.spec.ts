@@ -153,3 +153,18 @@ test('the same side menu follows every main destination and Settings', async ({ 
   await page.keyboard.press('Escape');
   await expect(settings).toBeFocused();
 });
+
+test('on a phone More leaves the selected page readable', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.goto('/#overview');
+  const side = page.locator('.calm-side');
+  const more = side.getByRole('button', { name: 'More', exact: true });
+  await more.click();
+  await side.getByRole('link', { name: 'Devices', exact: true }).click();
+  await expect(page.locator('h1')).toHaveText('Devices');
+  await expect(side.locator('.calm-more')).toHaveCount(0);
+  await more.click();
+  await page.keyboard.press('Escape');
+  await expect(more).toBeFocused();
+  await expect(more).toHaveAttribute('aria-expanded', 'false');
+});

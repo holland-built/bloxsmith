@@ -58,25 +58,53 @@ function More({ links, current }) {
   const [remember, setRemember] = useState(() => {
     try { return localStorage.getItem(saved) === '1' } catch { return false }
   })
+  const [phone, setPhone] = useState(() => matchMedia('(max-width: 639px)').matches)
+  const [flyout, setFlyout] = useState(false)
   const [closed, setClosed] = useState(null)
+  const button = useRef(null)
+  useEffect(() => {
+    const media = matchMedia('(max-width: 639px)')
+    const resize = () => { setPhone(media.matches); setFlyout(false) }
+    media.addEventListener('change', resize)
+    return () => media.removeEventListener('change', resize)
+  }, [])
   const active = links.some(link => link.id === current)
-  const open = remember || (active && closed !== current)
-  const list = useRef(null)
+  // On phones the list covers the page, so only show it on request.
+  const open = phone ? flyout : remember || (active && closed !== current)
   useEffect(() => {
     setClosed(null)
-    const item = list.current?.querySelector('[aria-current]')
-    item?.scrollIntoView({ block: 'nearest' })
+    setFlyout(false)
   }, [current])
+  useEffect(() => {
+    const menu = button.current?.closest('.menu')
+    menu?.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest' })
+  }, [current, open])
+  useEffect(() => {
+    if (!flyout) return
+    function dismiss(e) {
+      if (e.key === 'Escape') {
+        setFlyout(false)
+        button.current?.focus()
+      } else if (e.type === 'click' && !button.current?.contains(e.target)) setFlyout(false)
+    }
+    document.addEventListener('keydown', dismiss)
+    document.addEventListener('click', dismiss)
+    return () => {
+      document.removeEventListener('keydown', dismiss)
+      document.removeEventListener('click', dismiss)
+    }
+  }, [flyout])
   function toggle() {
+    if (phone) return setFlyout(!flyout)
     setRemember(!open)
     setClosed(open ? current : null)
     try { localStorage.setItem(saved, open ? '0' : '1') } catch { /* Session only */ }
   }
   return <>
-    <button type="button" className="more-toggle" aria-expanded={open} onClick={toggle}>
+    <button type="button" ref={button} className="more-toggle" aria-expanded={open} onClick={toggle}>
       <Icon name="More"/><span className="side-label">More</span>
     </button>
-    {open && <div className="calm-more" ref={list}>
+    {open && <div className="calm-more">
       {links.map(({ id, href, label }) => <a key={id} href={href} className={id === current ? 'here' : ''}
         aria-current={id === current ? 'page' : undefined}>{label}</a>)}
     </div>}

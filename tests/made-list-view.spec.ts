@@ -257,7 +257,7 @@ test('every old control is still reachable: item Undo, whole-job Undo, demo serv
   expect(removes.at(-1)).toEqual({ demo_change: 'c-older', dry: true });
   // And the finder, in the New menu.
   await page.getByRole('button', { name: 'New', exact: true }).click();
-  await page.getByText('Delete any item', { exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Delete any item', exact: true }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Delete any item' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Find item' })).toBeVisible();
 });
