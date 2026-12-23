@@ -33,7 +33,11 @@ const AXIS_CHARTS = [
 async function chartBox(page: import('@playwright/test').Page, panel: string) {
   const wrapper = page.locator(`[data-panel-id="${panel}"] .recharts-surface`).first();
   await expect(wrapper).toBeVisible({ timeout: CHART_READY_MS });
-  await wrapper.scrollIntoViewIfNeeded();
+  // The chart replaces its first SVG after measuring the available width.
+  await expect(async () => {
+    await wrapper.scrollIntoViewIfNeeded({ timeout: 1500 });
+    await expect(wrapper.locator('text.recharts-cartesian-axis-tick-value').first()).toBeVisible({ timeout: 1500 });
+  }).toPass({ timeout: CHART_READY_MS });
   const box = await wrapper.boundingBox();
   expect(box, `panel "${panel}" has a recharts surface with no box`).toBeTruthy();
   return box!;

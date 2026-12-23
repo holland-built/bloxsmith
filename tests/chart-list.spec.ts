@@ -96,10 +96,10 @@ test('addresses: one square each up to 256 and at most 120 high, the share bar a
 
 test('labels show all that fit, or the high, low and latest time values', async ({ page }) => {
   await open(page, 'light', 390);
-  expect(await words(page, 'bars-typical')).toEqual(expect.arrayContaining(['4,210', '3,120', '1,980', '760', '212']));
-  expect(await box(page, 'timeBars-typical').locator('.chart-number-label').allTextContents()).toEqual(['12.9', '10.5', '10.6']);
-  expect(await box(page, 'timeBars-quiet').locator('.chart-number-label').allTextContents()).toEqual(['50', '4']);
-  expect(await box(page, 'stackedBars-typical').locator('.chart-number-label').allTextContents()).toEqual(['11K', '9,687', '10K', '31K', '30K', '37K', '13K']);
+  await expect.poll(() => words(page, 'bars-typical')).toEqual(expect.arrayContaining(['4,210', '3,120', '1,980', '760', '212']));
+  await expect(box(page, 'timeBars-typical').locator('.chart-number-label')).toHaveText(['12.9', '10.5', '10.6']);
+  await expect(box(page, 'timeBars-quiet').locator('.chart-number-label')).toHaveText(['50', '4']);
+  await expect(box(page, 'stackedBars-typical').locator('.chart-number-label')).toHaveText(['11K', '9,687', '10K', '31K', '30K', '37K', '13K']);
   const collisions = await page.evaluate(() => [...document.querySelectorAll('[data-case]')].flatMap(card => {
     const labels = [...card.querySelectorAll('.chart-number-label')];
     return labels.flatMap((a, i) => labels.slice(i + 1).filter(b => {
