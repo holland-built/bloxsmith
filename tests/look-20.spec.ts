@@ -93,7 +93,7 @@ test('4: task 8, the person behind 500 newer changes is three presses from Overv
   await expect(rows(page).first()).toContainText('sam.rivera · Infoblox Portal');
   await expect(rows(page).first()).toContainText('9:20 AM');
   await expect(detail(page)).toContainText('Dec 31, 2025, 9:20:00 AM EST');
-  await expect(detail(page)).toContainText('Infoblox records the kind of item, not its name.');
+  await expect(detail(page)).toContainText('A change made through Bloxsmith can also be listed here.');
   // What was left out is said, with the count of what is here.
   await expect(gaps(page)).toContainText('Every change by people is here. Automatic changes before');
   await expect(day(page)).toContainText('1 by people · 500 automatic');
