@@ -127,7 +127,7 @@ test('a click outside closes it, Shift+right-click keeps the browser menu, and i
   const link = spaceLink(page);
   await rightClick(link);
   await expect(menu(page)).toBeVisible();
-  await page.locator('h1', { hasText: 'Network' }).click();
+  await page.locator('h1', { hasText: 'Addresses' }).click();
   await expect(menu(page)).toHaveCount(0);
 
   const prevented = await link.evaluate((a) => {

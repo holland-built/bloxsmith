@@ -1,5 +1,3 @@
-import InlineChange from '../components/InlineChange.jsx'
-import { useReadOnly } from '../lib/writeTarget.js'
 import { subnetBands } from '../lib/inventoryCharts.js'
 import TextInput from '../components/ax/TextInput.jsx'
 import Button from '../components/ax/Button.jsx'
@@ -35,8 +33,9 @@ import { formatTime, formatWhen } from '../lib/dates.js'
 import { setView, useView } from '../lib/view.js'
 import EvidenceList from '../components/EvidenceList.jsx'
 import { Actions, AddressesLeft, DetailList } from '../components/ItemPage.jsx'
-import { HeadlineStrip, PageTitle } from '../components/kit.jsx'
-import UpdatedPill from './UpdatedPill.jsx'
+import { HeadlineStrip } from '../components/kit.jsx'
+import CalmTime from '../components/CalmTime.jsx'
+import NetworkList from './NetworkList.jsx'
 import CloudPlan from './CloudPlan.jsx'
 import { useCloudPlan } from '../lib/cloudPlanReads.js'
 import { COULD_NOT_READ, failReason } from '../lib/plainWords.js'
@@ -98,6 +97,8 @@ function besideList() {
 }
 // `when` is the view and whether the list is there, as one word each.
 const lookedAt = (was, now) => (was.split(' ')[0] !== now.split(' ')[0] ? rowInView() : besideList())
+// A row of the full list was open when the view changed (EvidenceList marks the history).
+const readingList = () => String(window.history.state?.evidence ?? '').startsWith('network:') && window.history.state.evidenceRow != null
 
 export default function Network() {
   // Charts added from Build a chart; they join the grid as ordinary panels.
@@ -119,6 +120,9 @@ export default function Network() {
   if (pagedFor !== asked) { setPagedFor(asked); setUnusedPage(pageAsked(asked)) }
   const hp = useMemo(() => ({ ...asked, page: asked.unused === '1' && unusedPage > 0 ? String(unusedPage + 1) : undefined }), [asked, unusedPage])
   const advanced = useView() === 'advanced'
+  // In the short view the full list opens by itself when a row of it was being read.
+  const [drawn, setDrawn] = useState(() => ({ advanced, reading: !advanced && readingList() }))
+  if (drawn.advanced !== advanced) setDrawn({ advanced, reading: !advanced && readingList() })
   const plan = useCloudPlan(hp.plan || '')
   // Kept here, so switching between Novice and Advanced keeps them.
   const leaseFind = useState(hp.lease || '')
@@ -161,18 +165,34 @@ export default function Network() {
     const named = panel(hp.lease ? 'network-dhcp-leases' : hp.overlaps ? 'network-overlaps' : hp.plan ? 'network-cloud-plan' : '')
     const box = named?.getBoundingClientRect()
     const el = hp.focus === 'leases' ? leasesRef.current : hp.focus === 'subnets' ? subnetsRef.current
-      : hp.focus === 'overlaps' ? panel('network-overlaps') : box && (box.top >= window.innerHeight || box.bottom <= 0) ? named : null
+      : hp.focus === 'overlaps' ? panel('network-overlaps') : hp.focus === 'spaces' ? panel('network-ipam-spaces') : box && (box.top >= window.innerHeight || box.bottom <= 0) ? named : null
     el?.scrollIntoView({ behavior: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
   }, [data.loading, places, hp.focus, hp.lease, hp.overlaps, hp.plan])
 
+  // Spaces the page already knows: from the overlaps read, and from each
+  // network somebody asked about since. Both lists name them.
+  const overlapsRead = overlaps.error ? null : overlaps.data
+  const [learned, setLearned] = useState(NO_ROWS)
+  const onSpace = useCallback((id, space) => setLearned((l) => (l.some(([k]) => k === id) ? l : [...l, [id, space]])), [])
+  const spaces = useMemo(() => new Map([...spacesFromOverlaps(overlapsRead?.groups), ...learned]), [overlapsRead, learned])
+  const shared = useMemo(() => sharedRanges(overlapsRead?.groups), [overlapsRead])
+
   const items = headlines(subnets, totals, subnetsStatus, dhcp)
   const list = (
-    <ExhaustionTable key="network-exhaustion" panelId="network-exhaustion" via={dataVia(data.via, 'subnets')} subnets={subnets} totals={totals} hp={hp} subnetsStatus={subnetsStatus} loading={data.loading} readFailed={!!data.error} readAtRef={data.readAtRef} overlaps={overlaps.error ? null : overlaps.data} items={advanced ? null : items} advanced={advanced} unusedPaging={unusedPaging} innerRef={subnetsRef} />
+    <ExhaustionTable key="network-exhaustion" panelId="network-exhaustion" via={dataVia(data.via, 'subnets')} subnets={subnets} totals={totals} hp={hp} subnetsStatus={subnetsStatus} loading={data.loading} readFailed={!!data.error} readAtRef={data.readAtRef} spaces={spaces} shared={shared} onSpace={onSpace} items={advanced ? null : items} advanced={advanced} unusedPaging={unusedPaging} innerRef={subnetsRef} />
   )
+  // An address that asks for something only the full list does opens it.
+  const listAsked = [hp.minUtil, hp.unused, hp.links, hp.row, hp.subnet, hp.site, hp.sort, hp.focus === 'subnets' && 'subnets', drawn.reading].some(Boolean) &&
+    [hp.minUtil, hp.unused, hp.links, hp.row, hp.subnet, hp.site, hp.sort, hp.focus, drawn.reading].join('|')
+  // In the short view the full list sits under Every network, closed until it is
+  // pressed or an address asks for it. It is the same element in both views, only
+  // hidden, so a view switch keeps its open row, find text and place.
+  const [every, setEvery] = useState(() => ({ open: !!listAsked, asked: listAsked }))
+  if (every.asked !== listAsked) setEvery({ open: every.open || !!listAsked, asked: listAsked })
   // Every other panel, in the order each view shows them. The same elements in
   // both: on the page in Advanced, behind their names in Novice.
   const bands = <UtilBands key="network-utilization-distribution" panelId="network-utilization-distribution" via={dataVia(data.via, 'subnets')} subnets={subnets} totals={totals} subnetsStatus={subnetsStatus} loading={data.loading} />
-  const spaces = <IpamSpaces key="network-ipam-spaces" panelId="network-ipam-spaces" ipam={ipam} />
+  const ipSpaces = <IpamSpaces key="network-ipam-spaces" panelId="network-ipam-spaces" ipam={ipam} />
   const overlapping = <Overlaps key="network-overlaps" panelId="network-overlaps" overlaps={overlaps} only={hp.overlaps} hp={hp} opened={openOverlap} />
   const cloud = <CloudPlan key="network-cloud-plan" panelId="network-cloud-plan" hp={hp} spaces={plan.spaces} report={plan.report} onRefresh={plan.refresh} filtering={cloudFilter} />
   const leases = <DhcpLeases key="network-dhcp-leases" panelId="network-dhcp-leases" dhcp={dhcp} find={leaseFind} only={leaseState} innerRef={leasesRef} />
@@ -180,8 +200,9 @@ export default function Network() {
 
   return (
     <KeepPlace when={`${advanced} ${subnets.length > 0}`} find={lookedAt}>
-    <div className="w-full px-6 py-5">
-      <PageTitle className="mb-4" end={<UpdatedPill api={data} />}>Networks</PageTitle>
+    <div className="w-full px-8 pt-7 pb-10">
+      <CalmTime at={data.readAtRef.current} failed={feedDown || !!data.error} />
+      <NetworkList subnets={subnets} totals={totals} subnetsStatus={subnetsStatus} loading={data.loading} readFailed={!!data.error} spaces={spaces} shared={shared} />
       {/* The shared strip, as on Infra and Assets (GUI audit B9). In Novice the
           same four numbers are the line under the list's name. */}
       {advanced && <HeadlineStrip label="Headline numbers" items={items} />}
@@ -194,10 +215,18 @@ export default function Network() {
           visible to the second, which is exactly the mismatch the guard in
           components/ui.jsx logs. Each wrapper below forwards the id to its
           Card, which is what registers the saved span. */}
+      {!advanced ? (
+        <div className="net-every">
+          <button type="button" className="net-fold-head" aria-expanded={every.open} onClick={() => setEvery((e) => ({ ...e, open: !e.open }))}>
+            Every network{subnetsStatus === 'error' && <>{' '}<span className="net-fold-failed">{NOT_READ}</span></>}
+          </button>
+        </div>
+      ) : null}
+      <div hidden={!advanced && !every.open}>
       <CardGrid layoutKey="network" plain={!advanced}>
         {list}
         {advanced && bands}
-        {advanced && spaces}
+        {advanced && ipSpaces}
         {advanced && overlapping}
         {advanced && cloud}
         {/* Leases are issued by a deployed DHCP service. The panels above read
@@ -211,6 +240,7 @@ export default function Network() {
         {advanced && hiddenPanelGroup({ ...SERVICE_GROUPS.dhcp, state: owned, children: [leases, requests] })}
         {advanced && savedCharts}
       </CardGrid>
+      </div>
       {!advanced && (
         <div className="net-folds">
           {/* A name per panel. The panel is drawn, and its own reads start, when its name is opened. */}
@@ -223,7 +253,7 @@ export default function Network() {
             ],
           })}
           <Fold name="Utilization Distribution">{bands}</Fold>
-          <Fold name="IP spaces, most used">{spaces}</Fold>
+          <Fold name="IP spaces, most used" asked={hp.focus === 'spaces' && 'spaces'}>{ipSpaces}</Fold>
           <Fold name="Overlapping ranges" failed={overlapsFailed(overlaps)} asked={hp.overlaps || (hp.focus === 'overlaps' && 'overlaps')}>{overlapping}</Fold>
           <Fold name="Cloud: planned vs built" asked={hp.plan}>{cloud}</Fold>
           {savedCharts.map((c) => <Fold key={c.key} name={c.props.chart.title}>{c}</Fold>)}
@@ -774,20 +804,7 @@ function NetworkDetail({ row, checked, onSpace }) {
   )
 }
 
-function NextFree({ row, named, target, close, onApplying }) {
-  return <InlineChange job="ip" onApplying={onApplying} target={target} url="/api/selfservice/allocate"
-    input={{ subnet_id: row.raw.id, count: 1 }} title={`Reserve next free in ${named}`}
-    verb="Reserve" onClose={close} check={reply => !!reply.addresses?.[0]?.address}
-    preview={reply => {
-      const address = reply.addresses?.[0]?.address
-      if (!address) return 'No free address offered.'
-      return <><strong>{address}</strong> offered. The next free address may change before you reserve it.
-        {reply.warnings?.length > 0 && <p className="text-warn">Also in use in another IP space.</p>}</>
-    }}
-    result={reply => reply.addresses?.[0]?.address ? `Reserved ${reply.addresses[0].address}.` : 'Reservation sent. Check History for the address.'} />
-}
-
-function ExhaustionTable({ panelId, via, subnets, totals, hp, subnetsStatus, loading, readFailed, readAtRef, overlaps, items, advanced, unusedPaging, innerRef }) {
+function ExhaustionTable({ panelId, via, subnets, totals, hp, subnetsStatus, loading, readFailed, readAtRef, spaces, shared, onSpace, items, advanced, unusedPaging, innerRef }) {
   // Only a real percentage is a filter. Anything else in the address is ignored.
   const askedUtil = hp.minUtil?.trim() ? Number(hp.minUtil) : NaN
   const minUtil = isPercent(askedUtil) ? askedUtil : null
@@ -823,45 +840,11 @@ function ExhaustionTable({ panelId, via, subnets, totals, hp, subnetsStatus, loa
   // zero, and fail every other threshold for the wrong reason.
   const filtered = useMemo(() => (unused || minUtil === null ? base : base.filter((s) => { const u = num(s.util); return u !== null && u >= minUtil })), [base, minUtil, unused])
 
-  // Spaces the page already knows: from the overlaps read, and from each
-  // network somebody asked about since.
-  const [learned, setLearned] = useState(NO_ROWS)
-  const onSpace = useCallback((id, space) => setLearned((l) => (l.some(([k]) => k === id) ? l : [...l, [id, space]])), [])
-  const spaces = useMemo(() => new Map([...spacesFromOverlaps(overlaps?.groups), ...learned]), [overlaps, learned])
-  const shared = useMemo(() => sharedRanges(overlaps?.groups), [overlaps])
-  // A filtered view (especially the paged unused list) cannot prove that
-  // another space does not hold the same CIDR.
-  const complete = !unused && subnetsStatus === 'ok' && !totals?.degraded &&
-    Number.isFinite(totals?.subnets) && subnets.length >= totals.subnets
-  // Even a successful overlap read only lists outermost ranges. It cannot
-  // rule out a duplicate subnet inside an address block on another page.
   // Every matching row goes to the list, which shows 25 and says how many there
-  // are: a cut made here is one nothing on screen could admit to.
-  const target = useReadOnly()
-  const [applying, setApplying] = useState(false)
-  const [reserve, setReserve] = useState(null)
+  // are: a cut made here is one nothing on screen could admit to. Reserve next
+  // free is on the table above (NetworkList.jsx).
   const rows = useMemo(() => networkRows(filtered, { all: unused ? filtered : subnets, spaces, shared })
-    .map((r) => {
-      const space = r.space?.name?.trim()
-      // Only a range seen in more than one space blocks Reserve. The request
-      // names the network by its own id, so an unknown space alone cannot send
-      // it to the wrong network; the panel title says the space is not known.
-      const reason = space || !r.sharedRange ? ''
-        : 'This network is in more than one IP space. Check the IP space before reserving'
-      // A refresh can change the evidence. Block a new request without
-      // unmounting an in-flight reservation or losing its result.
-      const guarded = reason ? { ...target, blocked: true, off: reason } : target
-      return {
-        ...r, extra: advanced ? <UseBar use={r.use} /> : null,
-        action: r.raw.id && !target.partOff && <div className="px-3 pb-2">
-          {reserve === r.id
-            ? <NextFree onApplying={setApplying} key={target.id} row={r} named={space ? `${r.title} (${space})` : complete ? r.title : `${r.title} (IP space not known)`} target={guarded} close={() => setReserve(null)} />
-            : <><button type="button" className="text-link text-note cursor-pointer disabled:opacity-50" disabled={applying || guarded.blocked || readFailed}
-                title={guarded.off} onClick={() => setReserve(r.id)}>Reserve next free</button>
-              {reason && <span> {reason}.</span>}</>}
-        </div>,
-      }
-    }), [filtered, unused, subnets, spaces, shared, complete, advanced, target, reserve, readFailed, applying])
+    .map((r) => ({ ...r, extra: advanced ? <UseBar use={r.use} /> : null })), [filtered, unused, subnets, spaces, shared, advanced])
 
   // Arriving on a "N% full or more" address: the list in view once it has
   // loaded. Once per address, so a 30s poll never moves the page.

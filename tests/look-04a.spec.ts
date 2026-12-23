@@ -15,8 +15,8 @@ const ROWS: Row[] = [
   ['#home', '#home', 'Overview', 'Dashboard'],
   ['#no-such-page', '#no-such-page', 'Moved', 'Dashboard'],
   ['#daily', '#daily', 'Morning review', 'Dashboard'],
-  ['#network', '#network', 'Networks', 'Dashboard'],
-  ['#network?minUtil=90&links=1', '#network?minUtil=90&links=1', 'Networks', 'Dashboard'],
+  ['#network', '#network', 'Addresses', 'Dashboard'],
+  ['#network?minUtil=90&links=1', '#network?minUtil=90&links=1', 'Addresses', 'Dashboard'],
   ['#dns', '#dns', 'DNS', 'Dashboard'],
   ['#assets', '#assets', 'Devices', 'Dashboard'],
   ['#infra', '#infra', 'Servers', 'Dashboard'],
@@ -70,7 +70,8 @@ async function firstVisit(page: Page) {
 }
 
 // The two lists on Automation share its heading; the browser title names the list.
-const TITLE: Record<string, string> = { '#made': 'Made in Bloxsmith' };
+// Addresses keeps its older name, Networks, in the browser title and its Help.
+const TITLE: Record<string, string> = { '#made': 'Made in Bloxsmith', '#network': 'Networks', '#network?minUtil=90&links=1': 'Networks' };
 async function expectPlace(page: Page, [, to, name]: Row) {
   const own = TITLE[to] ?? name;
   await expect.poll(() => page.evaluate(() => location.hash)).toBe(to);
@@ -286,7 +287,7 @@ for (const theme of ['light', 'dark']) for (const [width, height] of [[1440, 900
     await page.setViewportSize({ width, height });
     await page.addInitScript((mode) => localStorage.setItem('theme', mode), theme);
     const shot = async (name: string) => { if (PICTURES) await page.screenshot({ path: `${PICTURES}/${name}-${width}-${theme}.png` }); };
-    for (const [hash, name] of [['overview', 'Overview'], ['network', 'Networks'], ['automate?job=branch', 'Build a site'], ['made', 'Automation'], ['value', 'Results'], ['demo-data', 'Demo network']]) {
+    for (const [hash, name] of [['overview', 'Overview'], ['network', 'Addresses'], ['automate?job=branch', 'Build a site'], ['made', 'Automation'], ['value', 'Results'], ['demo-data', 'Demo network']]) {
       await page.goto(`/#${hash}`);
       await expect(page.getByRole('heading', { level: 1 }).first()).toHaveText(name);
       await page.waitForTimeout(PICTURES ? 1200 : 0);

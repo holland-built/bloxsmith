@@ -121,12 +121,15 @@ function measureTables(tolerance: number): TableReport[] {
     const wrapper = table.parentElement;
     if (!wrapper) continue;
 
-    // The zone list and Security's list fill the page, outside CardGrid. They
-    // have no spare tracks. Check their actual width as well as overflow and clipping.
-    const zones = wrapper.classList.contains('quick-zones') || wrapper.classList.contains('sec-calm');
+    // The zone list, Addresses' network table (.quick-nets) and Security's list fill
+    // the page, outside CardGrid. They have no spare tracks. Check their actual width
+    // as well as overflow and clipping.
+    const nets = wrapper.classList.contains('quick-nets');
+    const sec = wrapper.classList.contains('sec-calm');
+    const zones = nets || sec || wrapper.classList.contains('quick-zones');
     const card = cardFor(table);
     const h2 = card?.querySelector('h2') as HTMLElement | null;
-    const panel = zones ? (wrapper.classList.contains('sec-calm') ? 'Security list' : 'Zone list') : h2?.textContent?.trim() || '(untitled panel)';
+    const panel = nets ? 'Network list' : sec ? 'Security list' : zones ? 'Zone list' : h2?.textContent?.trim() || '(untitled panel)';
     const violations: Violation[] = [];
 
     // Invariant 1: wrapper never x-scrolls.

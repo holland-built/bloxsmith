@@ -85,6 +85,43 @@ for (const overlaps of [
   await expect(page.locator('.inline-change h3')).toHaveText('Reserve next free in 10.30.0.0/24 (Office)')
 })
 
+test('Addresses is one table, fullest first, with Reserve next free on each row', async ({ page }) => {
+  await installBaselineWorld(page)
+  await page.addInitScript(() => localStorage.setItem('theme','light'))
+  await page.route('**/api/mcp/write-status*', route => route.fulfill({json:{mcp:true}}))
+  await page.goto('/#network')
+  await expect(page.locator('.calm-top h1')).toHaveText('Addresses')
+  await expect(page.locator('.net-bar')).toContainText('3 networks · 1 nearly full')
+  await expect(page.locator('.quick-nets tbody tr td:first-child')).toHaveText(['10.30.0.0/24', '10.20.0.0/24', '10.10.0.0/24'])
+  await expect(page.locator('.quick-nets tbody tr').first().locator('[data-state]')).toHaveAttribute('data-state', 'crit')
+  await expect(page.locator('.quick-nets tbody tr').first()).toContainText('5 free')
+  await expect(page.locator('.quick-nets a', {hasText:'10.30.0.0/24'})).toHaveAttribute('href', /#dossier\?kind=network&q=10\.30\.0\.0%2F24/)
+  // No tiles, no Arrange panels and no side panel on the first screen.
+  for (const below of ['.kpi-strip', '[data-layout-arrange]', '.ev-detail']) await expect(page.locator(below).first()).not.toBeInViewport()
+  await expect(page.getByRole('link', {name:/Show unused networks/})).toBeVisible()
+  await page.getByRole('button',{name:'Reserve next free'}).first().click()
+  await expect(page.locator('.inline-change h3')).toHaveText(/^Reserve next free in 10\.30\.0\.0\/24/)
+  await page.getByRole('button',{name:'Cancel'}).click()
+  await expect(page.locator('#calm-time')).toContainText('Updated')
+  await page.evaluate(() => document.fonts.ready)
+  if (process.env.EXPORT_MOCK_SCREENS) console.log('SNAPaddresses='+(await page.screenshot()).toString('base64'))
+})
+
+test.describe('in the short view', () => {
+  test.use({ view: 'novice' })
+  test('Addresses has no tiles, no Arrange panels and no side panel, and the full list opens from its link', async ({ page }) => {
+    await installBaselineWorld(page)
+    await page.goto('/#network')
+    await expect(page.locator('.quick-nets tbody tr')).toHaveCount(3)
+    await expect(page.locator('.kpi-strip, [data-layout-arrange]')).toHaveCount(0)
+    // The full list and its side panel are behind Every network until it is pressed.
+    await expect(page.locator('.ev-detail')).toBeHidden()
+    await page.getByRole('link', {name:/Show unused networks/}).click()
+    await expect(page.getByRole('button', {name:'Every network'})).toHaveAttribute('aria-expanded', 'true')
+    await expect(page.locator('[data-panel-id="network-exhaustion"]')).toBeVisible()
+  })
+})
+
 test('Create waits for a successful duplicate check after retry', async ({ page }) => {
   await installBaselineWorld(page)
   let checks = 0

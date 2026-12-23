@@ -51,8 +51,17 @@ async function world(page: Page, subnets: Net[], totals: Record<string, unknown>
     if (r.method() !== 'GET') writes.push(`${r.method()} ${u.pathname}`);
   });
 }
-async function open(page: Page, hash = '#network') {
+// In the short view the full list is under Addresses' table, behind its name.
+async function openEvery(page: Page) {
+  await expect(page.locator('.quick-nets tbody tr').first()).toBeVisible({ timeout: 20_000 });
+  const every = page.getByRole('button', { name: 'Every network' });
+  if (await every.count() && (await every.getAttribute('aria-expanded')) === 'false') await every.click();
+}
+async function open(page: Page, hash = '#network', { list = true } = {}) {
   await page.goto(`/${hash}`);
+  await expect(page.locator('.quick-nets tbody tr').first()).toBeVisible({ timeout: 20_000 });
+  if (!list) return;
+  await openEvery(page);
   await expect(rows(page).first()).toBeVisible({ timeout: 20_000 });
 }
 test.beforeEach(() => { asked = []; writes = []; });
@@ -279,7 +288,7 @@ test.describe('Novice', () => {
 
   test('11: the free count of any network is one click from the page', async ({ page }) => {
     await world(page, SIXTEEN);
-    await page.goto('/#network');
+    await open(page);
     await rows(page).filter({ hasText: '10.80.0.0' }).click();
     await expect(detail(page)).toContainText('79 addresses left');
   });
@@ -354,10 +363,12 @@ test('R2: Last checked is when the list was read, through a view switch and an i
   await page.route('**/api/data*', (r) => (held ? undefined : r.fallback()));
   await page.clock.fastForward(10 * 60_000);
   await toView(page, 'Novice');
+  await openEvery(page);
   await expect(checked).toHaveText('Today, 7:00 AM');
   // The same answer again, word for word, is a read.
   held = false;
   await page.reload();
+  await openEvery(page);
   await expect(rows(page).first()).toBeVisible({ timeout: 20_000 });
   const was = await checked.textContent();
   await page.clock.fastForward(5 * 60_000);
@@ -389,8 +400,8 @@ test('R3: a view switch keeps the open row, the find text and the place in the p
     await expect(find(page)).toHaveValue('10.100');
     await expect(detail(page)).toContainText('Corp');
     const now = await place();
-    expect(Math.abs(now - before), `${view}: the open row stays where it was (${before}, now ${now})`).toBeLessThanOrEqual(2);
     expect(await find(page).evaluate((el) => (el as HTMLElement & { was?: boolean }).was), `${view}: the same find box`).toBe(true);
+    expect(Math.abs(now - before), `${view}: the open row stays where it was (${before}, now ${now})`).toBeLessThanOrEqual(2);
     // The menu is closed again, and the keyboard is on its button.
     await expect(page.getByRole('button', { name: 'Parts and settings' })).toBeFocused();
   }
@@ -470,7 +481,7 @@ test.describe('Novice, round 2', () => {
     // No glide: the jumps to the top below would stop one half way, and the browser then drops the next.
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await world(page, SIXTEEN);
-    await open(page, '#network?lease=baseline-host-a');
+    await open(page, '#network?lease=baseline-host-a', { list: false });
     const leases = page.locator('[data-panel-id="network-dhcp-leases"]');
     await expect(leases).toBeInViewport();
     await fold(page, 'DHCP Leases').click();

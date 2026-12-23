@@ -53,7 +53,7 @@ const THROTTLE = {
 const CHART_TABS: [string, string][] = [
   ['overview', 'Overview'],
   ['security', 'Security'],
-  ['network', 'Networks'],
+  ['network', 'Addresses'],
   ['dns', 'DNS'],
   ['incidents', 'Incidents'],
   ['history?view=audit', 'History'],

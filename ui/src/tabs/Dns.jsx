@@ -1,4 +1,3 @@
-import { useTick } from './overview/useTick.js'
 import { dnsQueryRows, dnsVolumeRows } from '../lib/trafficCharts.js'
 import { parseHour } from '../lib/dates.js'
 import Button from '../components/ax/Button.jsx'
@@ -35,9 +34,10 @@ import Tip from '../components/Tip.jsx'
 import { jumpToPanel } from '../lib/jumpToPanel.js'
 import './Overview.css'
 import './Dns.css'
-import { formatTime, formatWhen, updatedWords } from '../lib/dates.js'
+import { formatTime, formatWhen } from '../lib/dates.js'
 import { HeadlineStrip } from '../components/kit.jsx'
 import ZoneList from './ZoneList.jsx'
+import CalmTime from '../components/CalmTime.jsx'
 import Select from '../components/ax/Select.jsx'
 
 // THE DNS PAGE IN THE OVERVIEW'S LOOK (2026-11-10).
@@ -336,7 +336,7 @@ export default function Dns() {
   return (
     <KeepPlace when={advanced} find={lookedAt} again={lookedAtAgain}>
     <div className="w-full px-8 pt-7 pb-10 ov-look dns-page" onClickCapture={onClickCapture}>
-      <ZoneTime at={held.at} failed={zonesFailed} />
+      <CalmTime at={held.at} failed={zonesFailed} />
       <ZoneList zones={held.value?.zones ?? zones} loading={data.loading} failed={zonesFailed} cut={zonesCut} />
       {advanced && <HeadlineStrip label="Headline numbers" items={stripItems(numbers)} />}
       {/* One grid in both views, so the list is the same list after a switch.
@@ -1173,13 +1173,4 @@ function DtcLbdnPanel({ panelId, dtcLbdn }) {
       )}
     </Card>
   )
-}
-
-function ZoneTime({ at, failed }) {
-  useTick()
-  const header = document.getElementById('calm-time')
-  const text = failed
-    ? (at ? "Couldn't refresh · " + updatedWords(at) : 'Information is unavailable')
-    : at && updatedWords(at)
-  return header && text ? createPortal(<span data-updated="">{text}</span>, header) : null
 }

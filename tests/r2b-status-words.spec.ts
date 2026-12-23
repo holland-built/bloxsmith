@@ -20,7 +20,8 @@ test('A8 R2-A5: a failed inventory read says "Information is unavailable" and "N
   await fail(page, '**/api/dns/**');
   await fail(page, '**/api/csp-audit**');
   await page.goto('/#network');
-  await expect(page.locator('main [data-updated]').first()).toContainText("Information is unavailable");
+  // Addresses says it in the top bar, beside the search.
+  await expect(page.locator('#calm-time [data-updated]').first()).toContainText("Information is unavailable");
   await page.goto('/#overview');
   await expect(page.locator('[data-board-row="Hosts"]')).toContainText('Not checked');
   const text = await page.locator('main').innerText();

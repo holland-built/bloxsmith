@@ -19,7 +19,7 @@ const EXTRA = [
 
 const PAGES: [string, string, string][] = [
   ['overview', 'Overview', 'Dashboard'], ['daily', 'Morning review', 'Dashboard'], ['incidents', 'Incidents', 'Dashboard'],
-  ['network', 'Networks', 'Dashboard'], ['dns', 'DNS', 'Dashboard'], ['assets', 'Devices', 'Dashboard'],
+  ['network', 'Addresses', 'Dashboard'], ['dns', 'DNS', 'Dashboard'], ['assets', 'Devices', 'Dashboard'],
   ['infra', 'Servers', 'Dashboard'], ['security', 'Security', 'Dashboard'], ['ai', 'Ask AI', 'Dashboard'],
   ['made', 'Automation', 'Automation'], ['changes', 'History', 'Automation'], ['made?show=deleted', 'Automation', 'Automation'],
   ['audit', 'History', 'Automation'], ['automate?job=ip', 'Reserve an IP', 'Automation'], ['automate?job=edit', 'Create or edit an item', 'Automation'],

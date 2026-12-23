@@ -32,7 +32,8 @@ for (const id of ['network', 'dns', 'infra', 'assets']) {
     const found = await page.locator('[data-feed-unavailable]').evaluateAll((els) => els.map((el) => {
       const card = el.closest('[data-panel-id]');
       // The fullest-networks list is named by its panel: its heading is the list's own.
-      const title = card?.getAttribute('data-panel-id') === 'network-exhaustion' ? 'Which Networks Run Out First?' : card?.querySelector('h2')?.textContent ?? '';
+      // Addresses' table on top is no panel: it is the page's own list of networks.
+      const title = el.closest('.quick-nets') ? 'Networks' : card?.getAttribute('data-panel-id') === 'network-exhaustion' ? 'Which Networks Run Out First?' : card?.querySelector('h2')?.textContent ?? '';
       return {
         label: el.getAttribute('data-feed-unavailable'),
         title: title.trim(),

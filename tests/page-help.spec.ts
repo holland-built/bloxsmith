@@ -45,7 +45,7 @@ test('Refresh now pauses, so repeated presses cannot keep emptying the cache', a
   await expect(refresh).toBeDisabled();
   // One pause for the whole app, so another page does not lift it.
   await page.evaluate(() => { location.hash = '#network'; });
-  await expect(page.locator('h1')).toHaveText('Networks');
+  await expect(page.locator('h1')).toHaveText('Addresses');
   await expect(refresh).toBeDisabled();
   await expect(refresh).toBeEnabled({ timeout: 10_000 });
 });
