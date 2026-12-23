@@ -237,10 +237,6 @@ export const PANEL_HELP = {
   },
 
   // ---- Infra ----
-  'infra-host-triage': {
-    what: 'Your hosts, those needing a look first, ordered by reported status, stopped services and CPU or memory readings. Nothing here changes a host.',
-    look: 'Open a host for its services, load and saved settings. With every panel shown, you can filter by reason. Missing readings say not checked. A cut-short list says how many hosts were read.',
-  },
   'infra-service-health': {
     what: 'Whether the DNS, DHCP and Security services you have deployed are running, and how many of each are up.',
     look: 'Green is healthy, amber Review, red critical. A grey badge means that service was not listed because Infoblox sent only part of the list, so it is unknown rather than absent.',

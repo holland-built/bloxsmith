@@ -3,12 +3,11 @@ import { test, expect } from './fixtures';
 import { installBaselineWorld } from './page-fixtures';
 import type { Locator, Page } from '@playwright/test';
 
-// Every page uses Tip.jsx. Exercise its two CSS variants plus the native
-// button consumer, instead of repeating the same tip on every page.
+// Every page uses Tip.jsx. Exercise its two CSS variants (the Servers
+// ranking button went with its list on 2026-12-23), instead of repeating the same tip on every page.
 const TIPS = [
   { name: 'Changes (ov)', page: 'changes', selector: '.ov-tipwrap[data-changes-cap]' },
   { name: 'Daily (dy)', page: 'daily', selector: '.dy-tipwrap' },
-  { name: 'HostTriage button (ov)', page: 'infra', selector: 'button[aria-label="How hosts are ranked"]' },
 ];
 
 async function forEachTip(page: Page, theme: string, check: (trigger: Locator, tip: Locator) => Promise<void>) {

@@ -1,5 +1,4 @@
 import { test, expect } from './fixtures';
-import { tooltipFor } from './tooltip-helpers';
 import { installBaselineWorld } from './page-fixtures';
 
 // These checks need every page available and a writable, synthetic account.
@@ -123,25 +122,6 @@ for (const id of TABS) {
     await page.keyboard.press('Escape');
   });
 }
-
-test('a first-row tooltip leaves Arrange panels reachable', async ({ page }) => {
-  await page.setViewportSize({ width: 1600, height: 1000 });
-  await page.goto('/#infra');
-  const cell = page.getByRole('button', { name: 'How hosts are ranked' });
-  await cell.hover();
-  const tip = await tooltipFor(page, cell);
-  await expect(tip).toBeVisible();
-  const button = page.locator('[data-layout-arrange]').first();
-  const tipBox = (await tip.boundingBox())!;
-  const buttonBox = (await button.boundingBox())!;
-  expect(tipBox.y, 'the tooltip must not cover the page controls above its panel').toBeGreaterThanOrEqual(buttonBox.y + buttonBox.height);
-  // Reading the tip remains possible; removing pointer events is not a fix.
-  await tip.hover();
-  await expect(tip).toBeVisible();
-  await button.click();
-  await expect(page.locator('[data-arrange-dialog]')).toBeVisible();
-  await page.keyboard.press('Escape');
-});
 
 test('the popup was actually opened and read on most tabs', async ({ page }) => {
   const seen: Record<string, number> = {};

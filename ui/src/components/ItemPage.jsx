@@ -11,6 +11,9 @@ import Chart from './Chart.jsx'
 import EvidenceList, { StatusTag } from './EvidenceList.jsx'
 import ItemLink from './ItemLink.jsx'
 import { Empty, FeedUnavailable, plainReason, Skeleton } from './ui.jsx'
+import Button from './ax/Button.jsx'
+import HostConfigViewer from './HostConfigViewer.jsx'
+import { hostWord, troubleshootHost } from '../lib/hostTriage.js'
 
 // One network, IP space, DNS zone or site: its details and what you can do
 // next. Reached from a name in any table (ItemLink) as #dossier?kind=…; an
@@ -53,8 +56,10 @@ function rowScope(kind, r) {
 
 function details(kind, r) {
   if (kind === 'server') return [
+    ['Status', hostWord(r.composite_status)],
+    ['Location', typeof r.location === 'string' ? r.location || null : null],
     ['IP address', <ItemLink key="ip" kind="address" value={r.ip_address} />],
-    ['Status', r.composite_status], ['Version', r.host_version], ['NAT address', r.nat_ip],
+    ['NAT IP', r.nat_ip], ['Version', r.host_version],
   ]
   if (kind === 'record') return [
     ['Type', r.type], ['Value', r.dns_rdata], ['TTL', r.ttl],
@@ -78,6 +83,28 @@ function details(kind, r) {
     ['Comment', r.comment],
     ['Tags', tagsText(r.tags)],
   ]
+}
+
+// One server: what the Servers list used to show beside it. The services read
+// lists only services that are not running, so it never says all are fine.
+function ServerFacts({ r, name, checked }) {
+  const services = useApi('/api/hub/health')
+  const [settings, setSettings] = useState(false)
+  const host = { name: r.display_name, ip: r.ip_address, ophid: r.ophid, host_type: r.host_type }
+  const model = troubleshootHost(host, { services })
+  const stopped = model.services.rows
+  const serviceText = services.loading && !services.data ? 'Checking…'
+    : model.services.state === 'error' ? <span className="text-muted font-normal">Not checked</span>
+      : stopped.length ? stopped.map((s) => `${s.name}${s.state === 'unknown' ? ' (status not reported)' : ''}`).join(', ') : 'None reported'
+  return (
+    <div className="item-card" data-server-facts="">
+      <DetailList rows={[...details('server', r), ['Last checked', checked], ['Services not running', serviceText]]} />
+      <p className="text-copy text-muted">Infoblox lists only services that are not running, so this is not a full service list.</p>
+      {model.settings && <p><Button onClick={() => setSettings(true)} label="View settings for this server" /> <span className="text-copy text-muted">DNS and DHCP settings, passwords hidden.</span></p>}
+      <Actions kind="server" q={name} id={r.id} />
+      {settings && model.settings && <HostConfigViewer host={model.settings.host} onClose={() => setSettings(false)} />}
+    </div>
+  )
 }
 
 // The same list the right-click menu offers (lib/itemActions.js), less Open:
@@ -321,6 +348,8 @@ function Item({ kind, q, space, view, id, url, api }) {
         <DetailList rows={networkFacts(only, whenRead(held.rows[0].at), true)} />
       </div>
     )
+  } else if (kind === 'server') {
+    content = <ServerFacts r={only} name={name} checked={whenRead(held.rows[0].at)} />
   } else {
     content = (
       <div className="item-card">
