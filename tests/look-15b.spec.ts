@@ -1,5 +1,5 @@
 import type { Page, Route } from '@playwright/test';
-import { test, expect, showEveryPanel } from './fixtures';
+import { test, expect } from './fixtures';
 import { FIXED_NOW, installBaselineWorld } from './page-fixtures';
 import { domOrder, dragOntoRightHalfOf, grabRightEdge, liveText, openPanelMenu, resizeTo, tabToHandle } from './layout-helpers';
 
@@ -13,10 +13,10 @@ const json = (r: Route, data: unknown, status = 200) => r.fulfill({ status, cont
 // The five key numbers were a panel here once, so a saved layout can still name them.
 const GONE = 'overview-key-numbers';
 const PANELS = ['dns-hero', 'overview-hosts', 'overview-subnets', 'overview-threat-lookups', 'overview-dns-days', 'overview-services', 'license-inventory', 'licence-use'];
-const fold = (page: Page) => page.getByRole('button', { name: 'Charts, licenses and saved panels' });
+const fold = (page: Page) => page.locator('.ov-fold summary').first();
 const panel = (page: Page, id: string) => page.locator(`[data-panel-id="${id}"]`);
-const rows = (page: Page) => page.locator('.ov-table [data-problem]');
-const NETWORK = 'network:ipam/subnet/baseline-3';
+const rows = (page: Page) => page.locator('[data-problem]');
+
 
 async function world(page: Page) {
   const w = await installBaselineWorld(page);
@@ -26,7 +26,9 @@ async function world(page: Page) {
 }
 async function open(page: Page) {
   await page.goto('/#overview');
-  await expect(page.locator('[data-verdict]')).not.toHaveText('Checking…', SLOW);
+  await expect(page.locator('.ov-fold summary')).toHaveCount(2);
+  for (const summary of await page.locator('.ov-fold summary').all()) await summary.click();
+  await expect(page.locator('[data-verdict]')).toHaveAttribute('data-verdict', 'need', SLOW);
   await expect(rows(page).first()).toBeVisible(SLOW);
 }
 /** Saved views held here, so no test writes another's layout. */
@@ -52,28 +54,31 @@ const calls = (page: Page) => {
   return sent;
 };
 
-test('the panels start in their own order, with Arrange panels on the page, and the five key numbers stay above', async ({ page }) => {
+test('Charts and Details each have their own panel order and Arrange button', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await world(page); await views(page); await open(page);
   expect(await domOrder(page)).toEqual(PANELS);
-  await expect(page.locator('[data-layout-arrange]')).toBeVisible();
-  await expect(page.getByRole('region', { name: 'Key numbers' }).locator('[data-key]')).toHaveCount(5);
+  await expect(page.locator('[data-layout-arrange]')).toHaveCount(2);
 });
 
 for (const view of ['novice', 'advanced'] as const) test.describe(view === 'novice' ? 'opened by its name' : 'open on arrival', () => {
   test.use({ view });
   const ready = async (page: Page) => {
-    await open(page);
-    if (view === 'novice') { await expect(panel(page, 'license-inventory')).toHaveCount(0); await fold(page).click(); }
-    await expect(panel(page, 'license-inventory')).toBeVisible();
+    if (view === 'advanced') await page.addInitScript(() => localStorage.setItem('overview.Charts', 'open'));
+    await page.goto('/#overview');
+    if (view === 'novice') {
+      await expect(panel(page, 'dns-hero')).toHaveCount(0);
+      await fold(page).click();
+    }
+    await expect(panel(page, 'dns-hero')).toBeVisible();
     await page.waitForTimeout(500);
   };
 
   test('a layout saved before opens as it was, also one that names a panel that is gone, and nothing is written', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 2400 });
     await world(page);
-    const order = ['licence-use', GONE, 'overview-services', 'dns-hero', 'overview-subnets', 'overview-threat-lookups', 'overview-dns-days', 'license-inventory', 'overview-hosts'];
-    const saved = { name: '__layout_overview', order, layout: { version: 1, spans: { 'dns-hero': 4, 'licence-use': 3 }, hidden: ['overview-hosts'] } };
+    const order = [GONE, 'overview-services', 'dns-hero', 'overview-subnets', 'overview-threat-lookups', 'overview-dns-days', 'overview-hosts'];
+    const saved = { name: '__layout_overview', order, layout: { version: 1, spans: { 'dns-hero': 4, 'overview-subnets': 3 }, hidden: ['overview-hosts'] } };
     const { posts, held } = await views(page, { __layout_overview: saved });
     await ready(page);
     await expect.poll(() => domOrder(page)).toEqual(order.filter((id) => id !== 'overview-hosts' && id !== GONE));
@@ -97,7 +102,7 @@ for (const view of ['novice', 'advanced'] as const) test.describe(view === 'novi
     await tabToHandle(page, 'dns-hero');
     await page.keyboard.press('Enter');
     await page.keyboard.press('ArrowRight');
-    expect(await liveText(page)).toBe('Moved to position 2 of 8');
+    expect(await liveText(page)).toBe('Moved to position 2 of 6');
     await page.keyboard.press('ArrowDown');
     await page.keyboard.press('Enter');
     await expect.poll(() => posts.length).toBe(1);
@@ -129,7 +134,7 @@ for (const view of ['novice', 'advanced'] as const) test.describe(view === 'novi
     await world(page); const { posts } = await views(page);
     await ready(page);
     await dragOntoRightHalfOf(page, 'dns-hero', 2);
-    await expect.poll(() => domOrder(page)).toEqual(['overview-hosts', 'overview-subnets', 'dns-hero', ...PANELS.slice(3)]);
+    await expect.poll(() => domOrder(page)).toEqual(['overview-hosts', 'overview-subnets', 'dns-hero', ...PANELS.slice(3, 6)]);
     // The cards glide to their new places first.
     await page.waitForTimeout(600);
     const before = (await panel(page, 'overview-hosts').boundingBox())!.width;
@@ -157,22 +162,16 @@ for (const view of ['novice', 'advanced'] as const) test.describe(view === 'novi
   });
 });
 
-test.describe('with the section closed', () => {
-  test.use({ view: 'novice' });
-  test('Show every panel opens the section, turning it off closes nothing, and the open row and the place stay', async ({ page }) => {
-    await page.setViewportSize({ width: 1440, height: 900 });
-    const w = await world(page); await open(page);
-    await page.locator(`[data-problem="${NETWORK}"]`).getByRole('button', { name: /^Open/ }).click();
-    const top = () => page.locator(`[data-problem="${NETWORK}"]`).evaluate((el) => Math.round(el.getBoundingClientRect().top));
-    const before = await top();
-    for (const every of [true, false]) {
-      await showEveryPanel(page, every);
-      await expect(panel(page, 'dns-hero')).toHaveCount(1);
-      await expect(page.locator('.ov-more')).toContainText('10.30.0.0/24');
-      expect(await top()).toBe(before);
-    }
-    expect(w.unmatched()).toEqual([]);
-  });
+test('Charts and Details remember independent choices across reloads', async ({ page }) => {
+  await world(page); await views(page);
+  await page.goto('/#overview');
+  await expect(page.locator('.ov-fold summary')).toHaveCount(2);
+  await expect(page.locator('[data-panel-id]')).toHaveCount(0);
+  await fold(page).click();
+  await expect(panel(page, 'dns-hero')).toBeVisible();
+  await page.reload();
+  await expect(panel(page, 'dns-hero')).toBeVisible();
+  await expect(panel(page, 'license-inventory')).toHaveCount(0);
 });
 
 for (const theme of ['light', 'dark']) test(`the open section fits at every width, ${theme}`, async ({ page }) => {

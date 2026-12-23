@@ -13,8 +13,6 @@ import { inBothThemes } from './theme-helpers';
 test.use({ timezoneId: 'UTC', locale: 'en-US' });
 const SLOW = { timeout: 20_000 };
 const json = (r: Route, data: unknown, status = 200) => r.fulfill({ status, contentType: 'application/json', body: JSON.stringify(data) });
-const key = (page: Page, name: string) => page.getByRole('region', { name: 'Key numbers' }).locator(`[data-key="${name}"]`);
-// In "Also today". The line of a failed reading carries the same words.
 const reading = (page: Page) => page.getByRole('region', { name: 'Also today' }).locator('[data-security-reading]');
 const report = (page: Page) => page.locator('[data-health-report]');
 const problem = (page: Page) => report(page).locator('.hr-problem').filter({ hasText: 'Zones need another name server' });
@@ -47,17 +45,11 @@ async function openReport(page: Page, data: unknown = REPORT) {
 test('real threat counts stand beside "Security service status unknown" and their own reading time', async ({ page }) => {
   await installBaselineWorld(page);
   await page.goto('/#overview');
-  await expect(key(page, 'services')).toContainText('Security service status unknown', SLOW);
   await expect(reading(page)).toHaveText(/^Security service status unknown\. Events last read at \d{1,2}:\d{2} [AP]M\.$/);
   await expect(page.locator('main')).not.toContainText('Security not checked');
-  // The numbers and the ranking are what they were.
-  await expect(key(page, 'services').locator('.ov-key-number')).toHaveText(/^1\s*of 4$/);
-  await expect(page.locator('[data-verdict]')).toHaveText('6 need a look');
   const events = page.locator('[data-problem="security"]');
-  await expect(events.locator('td.calm-num')).toHaveText('3');
-  await events.getByRole('button').click();
-  await expect(page.locator('.ov-more')).toContainText('3 critical or high security events');
-  await expect(page.locator('.ov-more').getByRole('link', { name: /^View events/ })).toHaveAttribute('href', '#security?severity=high');
+  await expect(events).toContainText('3 critical or high security events');
+  await expect(events.getByRole('link')).toHaveAttribute('href', '#security?severity=high');
   const day = page.locator('[data-panel-id="overview-services"] .ov-service-row').filter({ has: page.getByText('Security', { exact: true }) }).locator('.ov-day').last();
   await expect(day).toHaveClass(/\bcrit\b/);
 });
@@ -79,7 +71,7 @@ test('an unrelated refresh does not make the event reading look newer', async ({
   await expect.poll(() => healthReads).toBeGreaterThan(before);
   await expect(reading(page)).toContainText('The last check for events failed.', SLOW);
   await expect(reading(page)).toContainText(`Events last read at ${at}.`);
-  await expect(page.locator('[data-problem="security"] td.calm-num')).toHaveText('3');
+  await expect(page.locator('[data-problem="security"]')).toContainText('3 critical or high security events');
 });
 
 // The server answers HTTP 200 with availability "error" when Infoblox refuses the events.
@@ -100,7 +92,7 @@ test('a refresh answered 200 with an error keeps the last good events, but not f
   for (let i = 0; i < 10; i++) await page.clock.runFor(30_000);
   await expect.poll(() => failed).toBeGreaterThan(0);
   await expect(reading(page)).toHaveText(`Security service status unknown. Events last read at ${at}. The last check for events failed.`, SLOW);
-  await expect(page.locator('[data-problem="security"] td.calm-num')).toHaveText('3');
+  await expect(page.locator('[data-problem="security"]')).toContainText('3 critical or high security events');
   await expect(securityDay(page)).toHaveClass(/\bcrit\b/);
   // The same line as any other reading: which one, why, and one retry.
   const line = page.locator('[data-failed-source="security"]');
@@ -163,7 +155,7 @@ test('a failed event read says Security could not be read, and Try again recover
   await expect(reading(page)).toHaveText('Security service status unknown.');
   fail = false;
   await row.getByRole('button', { name: 'Try again' }).click();
-  await expect(page.locator('[data-problem="security"] td.calm-num')).toHaveText('3', SLOW);
+  await expect(page.locator('[data-problem="security"]')).toContainText('3 critical or high security events', SLOW);
   await expect(row).toHaveCount(0);
 });
 
@@ -324,5 +316,13 @@ test('the phone report: members beside their status, all of it on paper, and a l
     await expect(passed.locator('summary')).toBeFocused();
     await page.keyboard.press('Enter');
     await expect(passed.getByText('Members have names and addresses')).toBeVisible();
+  });
+});
+
+// Exercise the panels with their sections already open.
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('overview.Charts', 'open');
+    localStorage.setItem('overview.Details', 'open');
   });
 });

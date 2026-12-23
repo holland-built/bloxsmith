@@ -17,7 +17,7 @@ import Briefing from './overview/Briefing.jsx'
 import LicenceUse from './overview/LicenceUse.jsx'
 import { useLastGood } from './overview/useLastGood.js'
 import { boardFrom, HEALTH_LINE, shown, tiles, verdict } from './overview/board.js'
-import { dnsTrend, openProblems, vsWords, worst } from './overview/model.js'
+import { dnsTrend, openProblems, securityWords, vsWords, worst } from './overview/model.js'
 import './Overview.css'
 import { formatDay } from '../lib/dates.js'
 import { linkOn, useGroups } from '../lib/groups.js'
@@ -108,9 +108,27 @@ function Fold({ title, hint, children }) {
 
 function Details({ board, services, licenses }) {
   const audit = useApi('/api/csp-audit-count', { poll: 60000, coldMs: SLOW_COLD_TIMEOUT_MS })
+  const failed = board.sources.filter(s => ['failed','partial','stale'].includes(s.state))
+  const aged = securityWords({ services, security: { readAt: board.security?.readAtRef?.current, stale: board.security?.stale } })
+  const [retried, setRetried] = useState(null)
+  const [said, setSaid] = useState('')
+  const anchor = useRef(null)
+  const stillFailed = retried && failed.some(s => s.id === retried.id)
+  useEffect(() => {
+    if (!retried) return
+    setSaid(stillFailed ? `${retried.title} still could not be read.` : `${retried.title} was read.`)
+    setRetried(null)
+    // The completed retry removed its own button. Keep the keyboard in Details.
+    if (!stillFailed && document.activeElement === document.body) {
+      anchor.current?.closest('details')?.querySelector('summary')?.focus({ preventScroll: true })
+    }
+  }, [retried, stillFailed])
   return <>
     <p>{viaSentence(board.via)}</p>
-    {board.sources.filter(s => ['failed','partial','stale'].includes(s.state)).map(s => <FailedSource key={s.id} source={s} />)}
+    <span ref={anchor} role="status" className="sr-only" data-retry-said="">{said}</span>
+    {failed.map(s => <FailedSource key={s.id} source={s}
+      aged={s.id === 'security' && aged ? <span data-security-reading="">{aged}</span> : null}
+      onRetried={({ id, title }) => setRetried({ id, title })} />)}
     <div className="ov-pair">
       <AlsoToday board={board} services={services} licenses={licenses} audit={audit} />
       <ServiceBoard board={board} />
@@ -212,7 +230,8 @@ function Issue({ r }) {
 function IssueList({ b, checked, none }) {
   const open = openProblems(b)
   if (open.length) return <ul className="ov-issues">{open.map((r) => <Issue key={r.key} r={r} />)}</ul>
-  return <span className="text-muted">{checked === 'loading' ? 'Checking…' : checked ? none || 'No open issues' : 'Not checked'}</span>
+  const words = checked === 'loading' ? 'Checking…' : checked ? none || 'No open issues' : 'Not checked'
+  return b.measure === words ? null : <span className="text-muted">{words}</span>
 }
 
 function ServiceBoard({ board }) {
