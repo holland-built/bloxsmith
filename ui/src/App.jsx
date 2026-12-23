@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom'
 import CalmNav from './components/CalmNav.jsx'
 import { Component, Suspense, lazy, useEffect, useRef, useState } from 'react'
 // Every tab is fetched on demand. Before this, all 15 were static imports and
@@ -279,6 +280,7 @@ const savedDomain = () => {
 }
 
 export default function App() {
+  const [titleSlot, setTitleSlot] = useState(null)
   const [tab, setTab] = useState(hashTab)
   const params = useHashParams()
   // The header and report use the same ordered answer for this account.
@@ -508,7 +510,7 @@ export default function App() {
             </CalmNav>
             <div className="frame-col">
               <header className="calm-top" ref={followHeader}>
-                {calm && <h1>{activeLabel}</h1>}
+                <div ref={setTitleSlot} style={{ display: 'contents' }} />
                 <button type="button" className="search" aria-label="Search" aria-keyshortcuts="Meta+K Control+K" onClick={openSearch}><NavIcon name="search" size={16} /><span>Search names, IPs, networks, zones, servers</span><kbd>⌘K</kbd></button>
                 <span id="calm-time" className="updated" />
                 <UpdateButton />
@@ -525,6 +527,8 @@ export default function App() {
               <FrameTabs.Provider value={frame}><main ref={mainRef} tabIndex={-1} aria-label={`${activeLabel} page`} className="frame-main">
                 <TabErrorBoundary tab={tab}>
                   <Suspense fallback={<TabLoading />}>
+                    {/* Commit the heading with its page. Keep the old heading while a lazy page loads. */}
+                    {calm && titleSlot && createPortal(<h1>{activeLabel}</h1>, titleSlot)}
                     {shown || tab === 'health-report' ? <Active page={tab} title={activeLabel} pages={shownTabs} healthReport={healthReport} onOpenSettings={section => setShowAccounts(section)} /> : (
                       <p className="p-5 text-copy text-txt" data-group-off="">This page is switched off. Turn on {offNames(partsFor(TABS.find((t) => t.id === tab)?.gate || tab))} in Parts and settings.</p>
                     )}
