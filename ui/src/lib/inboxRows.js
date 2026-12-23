@@ -72,6 +72,22 @@ export function inboxRows({ hosts, zones, incidents, signals, sec, sitelists }) 
   return rows.sort((a, b) => rank[a.sev] - rank[b.sev])
 }
 
+/** How long ago (or, with a future time, how long until): "38 min", "3 h", "2 days". */
+export function ageWords(seconds) {
+  if (!Number.isFinite(seconds)) return ''
+  const m = Math.max(0, Math.floor(Math.abs(seconds) / 60))
+  if (m < 60) return m + ' min'
+  if (m < 1440) return Math.floor(m / 60) + ' h'
+  const d = Math.floor(m / 1440)
+  return d === 1 ? '1 day' : d + ' days'
+}
+
+// A server is linked by id only when the id is a real one, the same test the
+// Cmd+K search makes (searchRows.js), so a guessed id never opens an empty page.
+export const serverId = (id) => (typeof id === 'string' && id.startsWith('infra/host/') ? id : undefined)
+
+const isoSeconds = (t) => { const ms = Date.parse(t ?? ''); return Number.isFinite(ms) ? ms / 1000 : null }
+
 // A service alarm can cover many objects. Only offer a direct link when we
 // have the object's name. An aggregate gets its own evidence in place.
 export function attentionRows(board, problems, networks, licenses, now) {
@@ -79,16 +95,16 @@ export function attentionRows(board, problems, networks, licenses, now) {
   const rows = []
   const add = (rank, row) => rows.push({ rank, ...row })
   const item = (rank, kind, value, obj, title, sub, sev, seen) => {
-    const href = itemHref({ kind, value, id: obj.id, space: obj.space, view: obj.view })
+    const href = itemHref({ kind, value, id: kind === 'server' ? serverId(obj.id) : obj.id, space: obj.space, view: obj.view })
     if (href) add(rank, { key: href, href, title, sub, sev, seen, action: 'Open ' + kind })
   }
   for (const h of hosts.filter(h => isOffline(h.status))) {
-    item(0, 'server', h.name || h.ip, h, (h.name || h.ip) + ' is not online', h.ip || h.status, 'crit')
+    item(0, 'server', h.name || h.ip, h, (h.name || h.ip) + ' is not online', h.ip || h.status, 'crit', board.firstSeen?.[h.id])
   }
   const events = (board.events?.events ?? []).filter(e => /^(high|critical)$/i.test(e.severity) && (e.qname || e.threat_indicator))
   for (const e of events) {
     const name = e.qname || e.threat_indicator
-    add(1, { key: 'event-' + (e.id || rows.length), title: name, sub: e.severity + ' security event', sev: 'crit',
+    add(1, { key: 'event-' + (e.id || rows.length), title: name, sub: e.severity + ' security event', sev: 'crit', seen: isoSeconds(e.event_time),
       href: '#dossier?q=' + encodeURIComponent(name), action: 'Open indicator' })
   }
   for (const { n, use } of networks) {
@@ -98,17 +114,33 @@ export function attentionRows(board, problems, networks, licenses, now) {
       [n.name, use.known && use.free + ' addresses left'].filter(Boolean).join('. '), 'warn', board.firstSeen?.[n.id])
   }
   for (const z of zonesWithIssues(zones)) {
-    item(3, 'zone', z.fqdn, z, z.fqdn, z.issues.map(issueWord).join(', '), 'warn')
+    item(3, 'zone', z.fqdn, z, z.fqdn, z.issues.map(issueWord).join(', '), 'warn', board.firstSeen?.[z.id])
   }
   for (const r of problems) {
     if (r.sev === 'note' || (r.key === 'hosts-offline' && rows.some(x => x.action === 'Open server')) ||
         (r.key === 'security' && events.length) || (r.key === 'dns-ttl-anomaly' && zonesWithIssues(zones).length) ||
         (r.service === 'IPAM' && rows.some(x => x.action === 'Open network') && (r.key === 'subnet-full' || r.key === 'subnet-utilization' || r.entity === 'subnet'))) continue
-    add(r.service === 'Security' ? 1 : r.sev === 'crit' ? 0 : 3, { ...r, href: null, action: 'Open issue' })
+    add(r.service === 'Security' ? 1 : r.sev === 'crit' ? 0 : 3, { ...r, ...problemLink(r, hosts) })
   }
   for (const l of licenses) {
     const days = Math.ceil((Date.parse(l.expiry) - now) / 86400000)
-    if (days <= 30) add(3, { key: 'license-' + (l.id || rows.length), title: l.name, sub: days < 0 ? 'License expired' : 'License expires in ' + days + ' days', sev: 'warn', license: l, action: 'Open license' })
+    if (days <= 30) add(3, { key: 'license-' + (l.id || rows.length), title: l.name, sub: days < 0 ? 'License expired' : 'License expires in ' + days + ' days', sev: 'warn', license: l, action: 'Open license',
+      until: Number.isFinite(days) ? Date.parse(l.expiry) / 1000 : null })
   }
   return rows.sort((a,b) => a.rank - b.rank)
+}
+
+/**
+ * Where a service problem opens: the one server it is about, when the finding
+ * names exactly one real server; otherwise the Servers page filtered to that
+ * service; otherwise the page its own link already goes to.
+ */
+function problemLink(r, hosts) {
+  const ids = [...new Set((r.found?.ids ?? []).map(serverId).filter(Boolean))]
+  const host = ids.length === 1 ? (hosts ?? []).find((h) => h.id === ids[0]) : null
+  const href = host && itemHref({ kind: 'server', value: host.name || host.ip, id: host.id })
+  if (href) return { href, action: 'Open server' }
+  const svc = String(r.key).startsWith('svc-') ? String(r.key).slice(4) : null
+  if (svc) return { href: `#infra?service=${encodeURIComponent(svc)}&status=down`, action: 'Open servers' }
+  return r.href ? { href: r.href, action: r.action && r.action !== 'Open' ? r.action.replace(/^View /, 'Open ') : 'Open' } : { href: null, action: 'Open issue' }
 }
