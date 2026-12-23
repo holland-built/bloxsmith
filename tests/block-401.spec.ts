@@ -52,9 +52,8 @@ test('block-domain 401 with no dashToken says where to enter the dashboard token
   const dashToken = await page.evaluate(() => localStorage.getItem('dashToken'));
   expect(dashToken).toBeNull();
 
-  // The newest event is open beside the list, with its Block.
-  const event = page.locator('[data-panel-id="security-triage-inbox"]').getByRole('region', { name: / details$/ });
-  await expect(event).toBeVisible();
+  // The event's row opens its details under it, with its Block.
+  const event = await openEvent(page, 'evil.example.com');
 
   await event.getByRole('button', { name: /^Block / }).click();
   await confirmSite(page);

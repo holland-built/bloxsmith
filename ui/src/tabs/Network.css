@@ -49,3 +49,11 @@
 .net-fold [data-panel-id] { border: 0; border-radius: 0; box-shadow: none; padding: 0 12px 16px; grid-column: 1 / -1; }
 .net-more { padding: 14px 12px; color: var(--color-muted); font-size: var(--text-hint); }
 @media (hover: hover) { .net-fold > summary:hover { background: var(--color-fill-row-hover); } }
+/* Addresses in Novice: the full list under the table, behind its name, drawn
+   in the same place as in Advanced so a view switch keeps it as it was. */
+.net-every { margin: 24px 0 12px; border-block: 1px solid var(--color-card-border); }
+.net-fold-head { display: flex; width: 100%; align-items: center; justify-content: space-between; gap: 12px; min-height: 50px; padding: 8px 12px; font-size: var(--text-copy); font-weight: 500; text-align: left; cursor: pointer; }
+.net-fold-head::after { content: ""; flex: none; width: 7px; height: 7px; margin-right: 4px; border-right: 1.8px solid currentColor; border-bottom: 1.8px solid currentColor; transform: rotate(45deg); color: var(--color-muted); }
+.net-fold-head[aria-expanded="true"]::after { transform: rotate(225deg); }
+.net-fold-head:focus-visible { outline: 2px solid var(--focus-outline-color); outline-offset: -3px; }
+@media (hover: hover) { .net-fold-head:hover { background: var(--color-fill-row-hover); } }

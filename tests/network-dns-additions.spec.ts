@@ -219,15 +219,17 @@ test('network offers the next free address before reserving it', async ({ page }
     return fulfillJson(route, { ok: true, addresses: [{ address: '10.0.0.20' }], account: 'mock/-' });
   });
   await network(page, { subnets: SUBNETS.length, subnetsUnused: 2 });
-  const networkRow = table(page).locator('li').filter({ hasText: '10.0.0.0' }).last();
+  // Reserve next free is on the Addresses table, one per network.
+  const nets = page.locator('.quick-nets');
+  const networkRow = nets.locator('tbody tr:not(.net-panel)').filter({ hasText: '10.0.0.0' }).last();
   await networkRow.getByRole('button', { name: 'Reserve next free' }).click();
   const panel = page.locator('.inline-change');
   await expect(panel).toContainText('10.0.0.20 offered');
   expect(sent).toEqual([{ dry: true, subnet_id: 's1', count: 1 }]);
-  const other = table(page).getByRole('button', { name: 'Reserve next free' }).first();
+  const other = nets.getByRole('button', { name: 'Reserve next free' }).first();
   await expect(other).toBeEnabled();
   await panel.getByRole('button', { name: 'Reserve', exact: true }).click();
-  await expect(table(page).getByRole('button', { name: 'Reserve next free' }).first()).toBeDisabled();
+  await expect(nets.getByRole('button', { name: 'Reserve next free' }).first()).toBeDisabled();
   finish();
   await expect(panel).toContainText('Reserved 10.0.0.20');
   expect(sent[1]).toMatchObject({ dry: false, account: 'mock/-', subnet_id: 's1', count: 1 });

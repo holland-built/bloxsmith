@@ -9,7 +9,7 @@ import { Card, CardGrid, Empty, FeedUnavailable, FIELD_CLS, Skeleton, useChartTh
 import { DataTable } from '../components/DataTable.jsx'
 import { MACHINE_TEXT } from '../lib/machineText.js'
 import { eventWord } from '../lib/plainWords.js'
-import { actionWord, plainRequest, resourceWord, resultWord, whoKindWord } from '../lib/auditWords.js'
+import { actionWord, plainRequest, resourceWord, resultWord, whoKindWord, whoName } from '../lib/auditWords.js'
 import Tip from '../components/Tip.jsx'
 // The look the owner picked for dashboards (2026-11-09) lives in Overview.css;
 // this page borrows its tokens and tiles so the two read as one product.
@@ -761,7 +761,7 @@ function CspAuditTable({ panelId, portal }) {
       keep: true,
       render: (v, r) => (
         <span className="block truncate max-w-[160px]" title={r.user}>
-          {r.user ? <button className="text-link" onClick={() => { setPerson(r.user); setQ(r.user); runSearch(r.user) }}>{r.user}</button> : '—'} {r.who_kind && <span className="text-dim text-note">({whoKindWord(r.who_kind)})</span>}
+          {r.user ? <button className="text-link" onClick={() => { setPerson(r.user); setQ(r.user); runSearch(r.user) }}>{whoName(r)}</button> : '—'} {r.who_kind && <span className="text-dim text-note">({whoKindWord(r.who_kind)})</span>}
         </span>
       ),
     },

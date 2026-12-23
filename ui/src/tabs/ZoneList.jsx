@@ -43,6 +43,8 @@ export default function ZoneList({ zones, failed, loading, cut }) {
   const shared = sharedZones(zones)
   const named = (z) => bare(z.fqdn) + (shared.has(z.id) && z.view ? ` (${z.view})` : '')
   const heads = ['Zone','View', ...(counted ? ['Records'] : []), 'State','']
+  // A failed refresh also stops a form that is already open.
+  const guarded = failed ? { ...target, blocked: true, off: 'Could not refresh zones. Try again once they load' } : target
   return <div className="quick-zones" data-records={counted ? '' : undefined}>
     <div className="zone-bar">
       <TextInput {...MACHINE_TEXT} disabled={applying} placeholder="Filter zones" aria-label="Filter zones" value={filter} onChange={e => setFilter(e.target.value)} />
@@ -59,7 +61,7 @@ export default function ZoneList({ zones, failed, loading, cut }) {
           <td><button disabled={applying || target.blocked || !z.id || failed} title={target.off} aria-expanded={open === id}
             onClick={() => setOpen(open === id ? null : id)}>Add record</button></td>
         </tr>
-        {open === id && <tr className="zone-panel"><td colSpan={heads.length}><NewRecord onApplying={setApplying} key={target.id} zone={z} named={named(z)} target={target} close={() => setOpen(null)} /></td></tr>}
+        {open === id && <tr className="zone-panel"><td colSpan={heads.length}><NewRecord onApplying={setApplying} key={target.id} zone={z} named={named(z)} target={guarded} close={() => setOpen(null)} /></td></tr>}
       </Fragment>)}</tbody>
     </table>
     {rows.length > 7 && <p>Showing {visible.length} of {rows.length} zones. <button disabled={applying} onClick={() => setAll(!all)}>{all ? 'Show fewer' : 'Show all'}</button></p>}

@@ -117,7 +117,6 @@ var panelSources = []PanelSource{
 	// ---- Security ----
 	restPanel("security-threat-events", "Security", "Threat Events by hour", srcEvents, whySample),
 	restPanel("security-response-summary", "Security", "Response Summary", srcEvents, whySample),
-	restPanel("security-triage-inbox", "Security", "Events to check", srcEvents, "it is a list to work through, not a chart"),
 	restPanel("security-inventory", "Security", "Security Inventory", "the security policy, threat list and service lists", "it counts several lists in the app"),
 	restPanel("security-lookalike-domains", "Security", "Lookalike Domains", "Infoblox's lookalike domain service", whyList),
 	{ID: "security-axur-incidents", Page: "Security", Name: "Axur Supplier Risk", Kind: "vendor", Source: "Axur's supplier risk service",
@@ -136,7 +135,6 @@ var panelSources = []PanelSource{
 	// ---- Infra ----
 	restPanel("infra-host-inventory", "Servers", "Host Inventory", srcHosts, whyList),
 	restPanel("infra-host-status", "Servers", "Host Status", srcHosts, "the hosts are counted by status in the app"),
-	restPanel("infra-host-triage", "Servers", "Hosts to look at first", "the host list, service list and host metrics", "fixed rules rank hosts by status, stopped services and CPU or memory thresholds"),
 	restPanel("infra-service-health", "Servers", "Service Health", "the service list", "each group's health is rolled up in the app"),
 	restPanel("infra-onprem-hosts", "Servers", "Host Apps", "the on-prem host list", whyList),
 	restPanel("infra-jobs", "Servers", "Jobs", "the job list", whyList),

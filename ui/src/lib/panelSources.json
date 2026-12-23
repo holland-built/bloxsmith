@@ -322,15 +322,6 @@
     "why": "it reads a sample of the last hour's events, not a full count"
   },
   {
-    "id": "security-triage-inbox",
-    "page": "Security",
-    "name": "Events to check",
-    "kind": "rest",
-    "source": "a sample of the last hour's DNS security events",
-    "builder": "no",
-    "why": "it is a list to work through, not a chart"
-  },
-  {
     "id": "security-inventory",
     "page": "Security",
     "name": "Security Inventory",
@@ -453,15 +444,6 @@
     "source": "the host list",
     "builder": "no",
     "why": "the hosts are counted by status in the app"
-  },
-  {
-    "id": "infra-host-triage",
-    "page": "Servers",
-    "name": "Hosts to look at first",
-    "kind": "rest",
-    "source": "the host list, service list and host metrics",
-    "builder": "no",
-    "why": "fixed rules rank hosts by status, stopped services and CPU or memory thresholds"
   },
   {
     "id": "infra-service-health",

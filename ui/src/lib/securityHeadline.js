@@ -32,7 +32,7 @@ function attacks(hub) {
   const sample = state === 'ok' && isSample(d)
   return {
     key: 'attacks',
-    panelId: 'security-triage-inbox',
+    panelId: 'security-threat-events',
     label: 'Critical or high',
     value,
     unit: 'events',

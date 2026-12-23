@@ -14,15 +14,14 @@ import { DataTable, FeedCard, statusBadgeColor } from '../components/DataTable.j
 import { useThemeColors } from '../lib/theme.jsx'
 import { useHashParams } from '../lib/hash.js'
 import { jumpToPanel } from '../lib/jumpToPanel.js'
-import { HeadlineStrip, PageTitle } from '../components/kit.jsx'
-import UpdatedPill from './UpdatedPill.jsx'
 import { alarmTone } from '../lib/measured.js'
 import { statusBucket } from '../lib/statusBucket.js'
 import { isWaiting } from '../lib/statusBucket.js'
 import { MACHINE_TEXT } from '../lib/machineText.js'
 import { useSavedChartPanels } from '../components/useSavedChartPanels.jsx'
 import HostConfigViewer from '../components/HostConfigViewer.jsx'
-import HostTriage from '../components/HostTriage.jsx'
+import ServerList from './ServerList.jsx'
+import { HeadlineStrip } from '../components/kit.jsx'
 import { formatWhen } from '../lib/dates.js'
 // Overview.css: the pill the Updated label wears (ov-pill, ov-live).
 import './Overview.css'
@@ -141,7 +140,6 @@ export default function Infra() {
   const hostMetrics = useApi('/api/host-metrics', { poll: 60000 })
   const dnsHealth = useApi('/api/csp/dns-health', { poll: 60000 })
 
-  const theme = useThemeColors()
   const hp = useHashParams()
   const hosts = data.data?.hosts ?? []
   const totalHosts = data.data?._totals?.hosts
@@ -167,7 +165,6 @@ export default function Infra() {
 
   const items = [...headlines(hosts, totalHosts, hostsStatus), discoveryTile(discovery)]
   // Every panel once, in either view: on the page in Advanced, behind its name in Novice.
-  const list = <HostTriage key="infra-host-triage" panelId="infra-host-triage" triage={hostTriage} services={svcHealth} metrics={hostMetrics} dns={dnsHealth} hp={hp} advanced={advanced} />
   const statusPanel = <HostStatus key="infra-host-status" panelId="infra-host-status" stale={staleText(data)} via={mergeVia([dataVia(data.via, 'hosts'), hostMetrics.via, dnsHealth.via])} hosts={hosts} totalHosts={totalHosts} hostsStatus={hostsStatus} loading={dataLoading} hostMetrics={hostMetrics} dnsHealth={dnsHealth} />
   const inventory = <HostTable key="infra-host-inventory" panelId="infra-host-inventory" via={dataVia(data.via, 'hosts')} stale={staleText(data)} hosts={hosts} status={hostStatus} totalHosts={totalHosts} hostsStatus={hostsStatus} loading={dataLoading} find={hostFind} only={hostKind} shown={hostsShown} landedOn={hostsLanded} />
   const health = <ServiceHealth key="infra-service-health" panelId="infra-service-health" feed={svcHealth} asked={servicesAsked && hp} shown={servicesShown} landedOn={servicesLanded} />
@@ -225,25 +222,18 @@ export default function Infra() {
 
   return (
     <KeepPlace when={advanced}>
-    <div className="w-full px-6 py-5">
-      <PageTitle className="mb-4" end={<>
-        <UpdatedPill api={data} />
-        {/* Only when maintenance is ON. With it off this used to be a green
-            "Operational" pill, and all it knew was that maintenance was off:
-            it said so beside four offline hosts out of ten. Whether the estate
-            is healthy is what the tiles below measure. */}
-        {maintOk && maintEnabled && (
-          <span className="text-copy font-medium px-2 py-0.5 rounded-mark" style={{ background: theme.pillWarnBg, color: theme.pillWarnFg }}>Maintenance ON</span>
-        )}
-      </>}>Servers</PageTitle>
-      {/* In Novice the host counts are beside Host Inventory's name, on the list they count. */}
+    <div className="w-full px-8 pt-7 pb-10">
+      {/* The title is in the top bar; the servers list is the page. */}
+      {downService && <ServicesDown key={downService} service={downService} feed={svcHealth} />}
+      <ServerList triage={hostTriage} services={svcHealth} metrics={hostMetrics} maintenance={maintOk && maintEnabled}
+        links={<><a href="#assets">Discovered devices</a><a href="#infra?focus=service-status">Service health</a></>} />
+      {/* As on DNS: with every panel shown, the headline numbers and the panels sit under the list. */}
       {advanced && <HeadlineStrip label="Headline numbers" items={items} />}
       {advanced && (staleText(data) || staleText(discovery)) && (
         <p role="status" data-headlines-stale="" className="text-copy mb-[var(--sp-grid-gap)]">
           {[staleText(data) && `Hosts: ${staleText(data)}.`, staleText(discovery) && `Discovered devices: ${staleText(discovery)}.`].filter(Boolean).join(' ')}
         </p>
       )}
-      {downService && <ServicesDown key={downService} service={downService} feed={svcHealth} />}
       {/* One grid in both views, so the list is the same list after a switch: the
           same host open, the same place, and nothing read again.
           The panelIds sit on the call sites, not only on the Card each wrapper
@@ -251,7 +241,6 @@ export default function Infra() {
           saved order, and a wrapper that keeps the id inside is invisible to
           that read. Each wrapper forwards it to its Card unchanged. */}
       <CardGrid layoutKey="infra" plain={!advanced}>
-        {list}
         {advanced && statusPanel}
         {advanced && inventory}
         {advanced && health}

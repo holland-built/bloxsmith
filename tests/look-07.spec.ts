@@ -10,7 +10,7 @@ import type { Page } from '@playwright/test';
 // Counting, finding and sorting are also pinned without a browser in
 // ui/src/lib/evidenceRows.test.js and networkUse.test.js.
 
-type Net = { id: string; address: string; cidr: number; name?: string; space: string; space_name: string; utilization?: unknown };
+type Net = { id: string; address: string; cidr: number; name?: string; space: string; space_name: string; utilization?: unknown; tags?: Record<string, string> };
 const SPACE = 'ipam/ip_space/baseline-1';
 const json = (body: unknown) => ({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
 const net = (id: string, address: string, utilization: unknown, more: Partial<Net> = {}): Net =>
@@ -61,6 +61,8 @@ test('249 of 254 shows 98%, five left and one square for each address, at most 1
   await expect(item.locator('.ev-tag')).toHaveText('Nearly full');
   await expect(item.locator('[data-addresses="known"]')).toContainText('5 addresses left');
   await expect(item.locator('[data-item-details]')).toContainText('98% full');
+  // The site is its site tag, a link to the site's own page; none tagged here.
+  await expect(item.locator('[data-item-details] div', { hasText: 'Site' }).locator('dd')).toHaveText('—');
   const squares = item.locator('.chart-address-squares');
   await expect(squares.locator('i')).toHaveCount(254);
   await expect(squares.locator('i[data-free]')).toHaveCount(5);
@@ -68,6 +70,15 @@ test('249 of 254 shows 98%, five left and one square for each address, at most 1
   await expect(item).toContainText('249 of 254 used');
   // A square is an amount: none of them claims to be one address.
   expect(await squares.locator('i[title], i[aria-label]').count()).toBe(0);
+});
+
+test('a network page names its site from the site tag, as a link to the site', async ({ page }) => {
+  await answer(page, 'network', () => ok([{ ...DALLAS, tags: { site: 'baseline-site' } }]));
+  await page.goto('/#dossier?kind=network&q=10.30.0.0/24&id=ipam/subnet/baseline-3');
+  const site = page.locator('[data-item-page="network"] [data-item-details] div', { hasText: 'Site' }).getByRole('link', { name: 'baseline-site' });
+  await expect(site).toHaveAttribute('href', /#dossier\?kind=site&q=baseline-site/);
+  await expect(page.locator('[data-item-page="network"] [data-item-actions]')).toContainText('Reserve an IP');
+  await expect(page.locator('[data-item-page="network"] [data-item-actions]')).toContainText('Add a DHCP range');
 });
 
 test('a /24 as the live server counts it, 256 sent as text, draws 256 squares at most 120px high; 257 draws the share bar', async ({ page }) => {

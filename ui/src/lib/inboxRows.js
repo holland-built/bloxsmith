@@ -101,13 +101,19 @@ export function attentionRows(board, problems, networks, licenses, now) {
   for (const h of hosts.filter(h => isOffline(h.status))) {
     item(0, 'server', h.name || h.ip, h, (h.name || h.ip) + ' is not online', h.ip || h.status, 'crit', board.firstSeen?.[h.id])
   }
+  // Serious security events are one line, so a busy day of them does not push
+  // everything else off the list. Its small line names the domains seen most.
   const events = (board.events?.events ?? []).filter(e => /^(high|critical)$/i.test(e.severity) && (e.qname || e.threat_indicator))
-  const counts = board.events?.counts
-  const allNamed = events.length > 0 && events.length === counts?.critical + counts?.high
-  for (const e of events) {
-    const name = e.qname || e.threat_indicator
-    add(1, { key: 'event-' + (e.id || rows.length), title: name, sub: e.severity + ' security event', sev: 'crit', seen: isoSeconds(e.event_time),
-      href: '#dossier?q=' + encodeURIComponent(name), action: 'Open indicator' })
+  const seen = new Map()
+  for (const e of events) { const d = e.qname || e.threat_indicator; seen.set(d, (seen.get(d) ?? 0) + 1) }
+  const top = [...seen].sort((a, b) => b[1] - a[1]).map(([d]) => d)
+  const domains = top.length > 3 ? `${top.slice(0, 3).join(', ')} and ${fmt(top.length - 3)} more` : top.join(', ')
+  const newest = Math.max(...events.map(e => isoSeconds(e.event_time) ?? -Infinity))
+  const secSeen = Number.isFinite(newest) ? newest : null
+  const crit = events.some(e => /critical/i.test(e.severity))
+  if (events.length && !problems.some(r => r.key === 'security')) {
+    add(1, { key: 'security', title: `${fmt(events.length)} critical or high security ${events.length === 1 ? 'event' : 'events'}`, sub: domains, sev: crit ? 'crit' : 'warn', seen: secSeen,
+      href: '#security?severity=high', action: 'Open events' })
   }
   for (const { n, use } of networks) {
     if (use.state === 'ok') continue
@@ -120,9 +126,10 @@ export function attentionRows(board, problems, networks, licenses, now) {
   }
   for (const r of problems) {
     if (r.sev === 'note' || (r.key === 'hosts-offline' && rows.some(x => x.action === 'Open server')) ||
-        (r.key === 'security' && allNamed) || (r.key === 'dns-ttl-anomaly' && zonesWithIssues(zones).length) ||
+        (r.key === 'dns-ttl-anomaly' && zonesWithIssues(zones).length) ||
         (r.service === 'IPAM' && rows.some(x => x.action === 'Open network') && (r.key === 'subnet-full' || r.key === 'subnet-utilization' || r.entity === 'subnet'))) continue
-    add(r.service === 'Security' ? 1 : r.sev === 'crit' ? 0 : 3, { ...r, ...problemLink(r, hosts) })
+    const sec = r.key === 'security' ? { sub: [domains, r.sub].filter(Boolean).join(' · '), seen: secSeen } : {}
+    add(r.service === 'Security' || r.key === 'security' ? 1 : r.sev === 'crit' ? 0 : 3, { ...r, ...problemLink(r, hosts), ...sec })
   }
   for (const l of licenses) {
     const days = Math.ceil((Date.parse(l.expiry) - now) / 86400000)

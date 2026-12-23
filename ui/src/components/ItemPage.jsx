@@ -11,6 +11,9 @@ import Chart from './Chart.jsx'
 import EvidenceList, { StatusTag } from './EvidenceList.jsx'
 import ItemLink from './ItemLink.jsx'
 import { Empty, FeedUnavailable, plainReason, Skeleton } from './ui.jsx'
+import Button from './ax/Button.jsx'
+import HostConfigViewer from './HostConfigViewer.jsx'
+import { hostWord, troubleshootHost } from '../lib/hostTriage.js'
 
 // One network, IP space, DNS zone or site: its details and what you can do
 // next. Reached from a name in any table (ItemLink) as #dossier?kind=…; an
@@ -53,8 +56,10 @@ function rowScope(kind, r) {
 
 function details(kind, r) {
   if (kind === 'server') return [
+    ['Status', hostWord(r.composite_status)],
+    ['Location', typeof r.location === 'string' ? r.location || null : null],
     ['IP address', <ItemLink key="ip" kind="address" value={r.ip_address} />],
-    ['Status', r.composite_status], ['Version', r.host_version], ['NAT address', r.nat_ip],
+    ['NAT IP', r.nat_ip], ['Version', r.host_version],
   ]
   if (kind === 'record') return [
     ['Type', r.type], ['Value', r.dns_rdata], ['TTL', r.ttl],
@@ -78,6 +83,31 @@ function details(kind, r) {
     ['Comment', r.comment],
     ['Tags', tagsText(r.tags)],
   ]
+}
+
+// One server: what the Servers list used to show beside it. The services read
+// lists only services that are not running, so it never says all are fine.
+// The server list tells two servers with one name apart, as on Servers: a
+// service named for a host is this one's only when no other host has the name.
+function ServerFacts({ r, name, checked }) {
+  const services = useApi('/api/hub/health')
+  const triage = useApi('/api/csp/host-triage')
+  const [settings, setSettings] = useState(false)
+  const host = { id: r.id, name: r.display_name, ip: r.ip_address, ophid: r.ophid, host_type: r.host_type }
+  const model = troubleshootHost(host, { triage, services })
+  const stopped = model.services.rows
+  const serviceText = (services.loading && !services.data) || (triage.loading && !triage.data) ? 'Checking…'
+    : model.services.state === 'error' ? <span className="text-muted font-normal">Not checked</span>
+      : stopped.length ? stopped.map((s) => `${s.name}${s.state === 'unknown' ? ' (status not reported)' : ''}`).join(', ') : 'None reported'
+  return (
+    <div className="item-card" data-server-facts="">
+      <DetailList rows={[...details('server', r), ['Last checked', checked], ['Services not running', serviceText]]} />
+      <p className="text-copy text-muted">Infoblox lists only services that are not running, so this is not a full service list.</p>
+      {model.settings && <p><Button onClick={() => setSettings(true)} label="View settings for this server" /> <span className="text-copy text-muted">DNS and DHCP settings, passwords hidden.</span></p>}
+      <Actions kind="server" q={name} id={r.id} />
+      {settings && model.settings && <HostConfigViewer host={model.settings.host} onClose={() => setSettings(false)} />}
+    </div>
+  )
 }
 
 // The same list the right-click menu offers (lib/itemActions.js), less Open:
@@ -150,12 +180,16 @@ export function AddressesLeft({ name, use }) {
   )
 }
 
+const siteOf = (t) => (t && typeof t === 'object' ? [t.site, t.Site, t.location].find((v) => typeof v === 'string' && v.trim()) : null) || null
+
 // What is known about one network. `rest` adds the facts its own page has room for.
 function networkFacts(r, checked, rest) {
   const use = networkUse(r.utilization)
   return [
     ...(rest ? [['Name', r.name]] : []),
     ['Network use', use.pct === null ? null : `${use.pct}% full`],
+    // A site is the site (or location) tag, as the server reads it for a site's page.
+    ...(rest ? [['Site', siteOf(r.tags) ? <ItemLink key="site" kind="site" value={siteOf(r.tags)}>{siteOf(r.tags)}</ItemLink> : null]] : []),
     ['IP space', r.space ? <ItemLink key="space" kind="space" value={r.space_name || r.space} id={r.space}>{r.space_name || r.space}</ItemLink> : null],
     ...(rest ? [['Comment', r.comment], ['Tags', tagsText(r.tags)]] : []),
     ['Last checked', checked],
@@ -321,6 +355,8 @@ function Item({ kind, q, space, view, id, url, api }) {
         <DetailList rows={networkFacts(only, whenRead(held.rows[0].at), true)} />
       </div>
     )
+  } else if (kind === 'server') {
+    content = <ServerFacts r={only} name={name} checked={whenRead(held.rows[0].at)} />
   } else {
     content = (
       <div className="item-card">

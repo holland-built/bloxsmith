@@ -113,3 +113,24 @@ test('whoKindWord names the kind of account', async () => {
   assert.equal(whoKindWord('other'), 'not known')
   assert.equal(whoKindWord(''), '')
 })
+
+test('automatic jobs are named by their role, and their account ids never show', async () => {
+  const { whoName, changeWords, isBareId } = await import('./auditWords.js')
+  const svc = { who_kind: 'service', user: 'provider_id.abc123', who_role: 'ib-x-cloud-discovery-admin' }
+  assert.equal(whoName(svc), 'Cloud discovery (automatic)')
+  assert.equal(whoName({ ...svc, who_role: 'something-new' }), 'Automatic job')
+  // A program's name gives it away even when the server says person.
+  assert.equal(whoName({ who_kind: 'person', user: 'provider_id.xyz' }), 'Automatic job')
+  assert.equal(whoName({ who_kind: 'person', user: 'pat@example.com' }), 'pat@example.com')
+  // A person whose sign-in only looks like a program's is still a person.
+  for (const user of ['test.engineer@example.com', 'service.desk@example.com', 'federation.admin@example.com'])
+    assert.equal(whoName({ who_kind: 'person', user }), user)
+  assert.equal(isBareId('2f34e1ed-e8cb-4d1a-9c3e-0123456789ab'), true)
+  assert.equal(isBareId('corp.example.'), false)
+  assert.equal(changeWords({ action: 'BATCH', resource: 'subnetservice' }), 'Changed networks (batch)')
+  assert.equal(changeWords({ action: 'BATCH', resource: 'addressservice' }), 'Changed IP addresses (batch)')
+  assert.equal(changeWords({ action: 'UPDATE', resource: 'addressblockservice' }), 'Changed Address block')
+  assert.equal(changeWords({ action: 'UPDATE', resource: 'option_code' }), 'Changed DHCP option')
+  assert.equal(changeWords({ action: 'GETTAGSV2', resource: 'taggingservicev2' }), 'Read Tag')
+  assert.equal(resourceWord('ipamhostservice'), 'Ipamhost')
+})

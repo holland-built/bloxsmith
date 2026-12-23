@@ -82,42 +82,42 @@
         - columnheader "Resource"
         - columnheader "Result"
     - rowgroup:
-      - row /1\/1\/\d+, \d+:\d+:\d+ AM actor-gamma \(automated account\) Changed IP address Failed/:
+      - row /1\/1\/\d+, \d+:\d+:\d+ AM Automatic job \(automated account\) Changed IP address Failed/:
         - cell /1\/1\/\d+, \d+:\d+:\d+ AM/
-        - cell "actor-gamma (automated account)":
-          - button "actor-gamma"
+        - cell "Automatic job (automated account)":
+          - button "Automatic job"
           - text: ""
         - cell "Changed"
         - cell "IP address"
         - cell "Failed"
-      - row /1\/1\/\d+, \d+:\d+:\d+ AM actor-beta \(automated account\) Changed Network Worked/:
+      - row /1\/1\/\d+, \d+:\d+:\d+ AM Automatic job \(automated account\) Changed Network Worked/:
         - cell /1\/1\/\d+, \d+:\d+:\d+ AM/
-        - cell "actor-beta (automated account)":
-          - button "actor-beta"
+        - cell "Automatic job (automated account)":
+          - button "Automatic job"
           - text: ""
         - cell "Changed"
         - cell "Network"
         - cell "Worked"
-      - row /1\/1\/\d+, 8:\d+:\d+ AM actor-alpha \(automated account\) Deleted DNS record Worked/:
+      - row /1\/1\/\d+, 8:\d+:\d+ AM Automatic job \(automated account\) Deleted DNS record Worked/:
         - cell /1\/1\/\d+, 8:\d+:\d+ AM/
-        - cell "actor-alpha (automated account)":
-          - button "actor-alpha"
+        - cell "Automatic job (automated account)":
+          - button "Automatic job"
           - text: ""
         - cell "Deleted"
         - cell "DNS record"
         - cell "Worked"
-      - row /1\/1\/\d+, 7:\d+:\d+ AM actor-beta \(automated account\) Changed IP address Worked/:
+      - row /1\/1\/\d+, 7:\d+:\d+ AM Automatic job \(automated account\) Changed IP address Worked/:
         - cell /1\/1\/\d+, 7:\d+:\d+ AM/
-        - cell "actor-beta (automated account)":
-          - button "actor-beta"
+        - cell "Automatic job (automated account)":
+          - button "Automatic job"
           - text: ""
         - cell "Changed"
         - cell "IP address"
         - cell "Worked"
-      - row /1\/1\/\d+, 6:\d+:\d+ AM actor-alpha \(automated account\) Changed DNS zone Worked/:
+      - row /1\/1\/\d+, 6:\d+:\d+ AM Automatic job \(automated account\) Changed DNS zone Worked/:
         - cell /1\/1\/\d+, 6:\d+:\d+ AM/
-        - cell "actor-alpha (automated account)":
-          - button "actor-alpha"
+        - cell "Automatic job (automated account)":
+          - button "Automatic job"
           - text: ""
         - cell "Changed"
         - cell "DNS zone"

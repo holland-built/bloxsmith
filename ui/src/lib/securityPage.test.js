@@ -30,11 +30,11 @@ const read = (name, more) => ({ loading: false, retrying: false, dead: false, ol
 const dead = (name, why = `${name} is down`) => read(name, { dead: true, error: new Error(why), data: { availability: 'error', reason: why } })
 const old = (name) => read(name, { old: true, error: new Error(`${name} is down`), readAtRef: { current: at() } })
 const refused = (name) => dead(name, 'Read failed (status 403)')
-const shared = (props) => part('SharedRead')({ advanced: true, hidden: false, landingHub: null, ...props })
+const shared = (props) => part('SharedRead')({ hidden: false, landingHub: null, ...props })
 
 for (const [title, props, gone, older] of [
-  ['the plain read never worked and the critical or high one is old', { hub: dead('plain'), landingHub: old('high') }, 'Response summary, Threat events by hour and the Critical or high and Blocked numbers', 'Latest requests'],
-  ['the critical or high read never worked and the plain one is old', { hub: old('plain'), landingHub: dead('high') }, 'Latest requests', 'Response summary, Threat events by hour and the Critical or high and Blocked numbers'],
+  ['the plain read never worked and the critical or high one is old', { hub: dead('plain'), landingHub: old('high') }, 'Response summary and Threat events by hour', 'Latest requests'],
+  ['the critical or high read never worked and the plain one is old', { hub: old('plain'), landingHub: dead('high') }, 'Latest requests', 'Response summary and Threat events by hour'],
 ]) {
   test(`one line, one sentence for each read: ${title}`, () => {
     const said = words(shared(props))
@@ -58,12 +58,9 @@ test('a refused read gets no Try again, and the read that failed beside it still
   assert.equal(find(shared({ hub: refused('plain') }), 'button').length, 0)
 })
 
-test('with the three panels hidden, only what is on the page is named', () => {
-  assert.equal(shared({ hub: dead('plain'), hidden: true, advanced: false }), null)
+test('with the three panels hidden, nothing that is not on the page is named', () => {
+  assert.equal(shared({ hub: dead('plain'), hidden: true }), null)
   assert.equal(shared({ hub: read('plain'), landingHub: dead('high'), hidden: true }), null)
-  const said = words(shared({ hub: dead('plain'), hidden: true }))
-  assert.match(said, /^The Critical or high and Blocked numbers could not be read\./)
-  assert.doesNotMatch(said, /Latest requests|Response summary|by hour/)
 })
 
 test('a read the server answered with "error" is a failed read for the Updated time too', () => {

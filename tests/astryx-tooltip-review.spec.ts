@@ -13,61 +13,7 @@ async function openTip(page: Page, trigger: Locator) {
 
 test.beforeEach(async ({ page }) => { await installBaselineWorld(page); });
 
-test.describe('phone', () => {
-  test.use({ hasTouch: true, viewport: { width: 1024, height: 900 } });
-  for (const fallback of [false, true]) {
-    test(`ranking help opens below and leaves Arrange panels tappable (${fallback ? 'fallback' : 'Astryx'})`, async ({ page }) => {
-      if (fallback) await page.route(/\/TooltipLayer-[^/]+\.js$/, route => route.abort('failed'));
-      await page.goto('/#infra');
-      const trigger = page.getByRole('button', { name: 'How hosts are ranked' });
-      await trigger.tap();
-      const tip = page.getByRole('tooltip').filter({ visible: true });
-      if (fallback) await expect(page.locator('[data-ax-failed]').first()).toBeAttached();
-      else await expect(page.locator('.astryx-tooltip:visible')).toHaveCount(1);
-      await expect.poll(async () => {
-        const a = (await trigger.boundingBox())!;
-        const t = (await tip.boundingBox())!;
-        return t.y - (a.y + a.height);
-      }).toBeGreaterThanOrEqual(7);
-      await page.getByRole('button', { name: 'Arrange panels', exact: true }).tap();
-      await expect(page.locator('[data-arrange-dialog]')).toBeVisible();
-      await expect(tip).toBeHidden();
-    });
-  }
-});
-
-test.describe('short phone', () => {
-  test.use({ hasTouch: true, viewport: { width: 1024, height: 900 } });
-  for (const fallback of [false, true]) {
-    test(`ranking help never covers its trigger and can be read whole (${fallback ? 'fallback' : 'Astryx'})`, async ({ page }) => {
-      if (fallback) await page.route(/\/TooltipLayer-[^/]+\.js$/, route => route.abort('failed'));
-      await page.goto('/#infra');
-      const trigger = page.getByRole('button', { name: 'How hosts are ranked' });
-      await trigger.tap();
-      const tip = page.getByRole('tooltip').filter({ visible: true });
-      if (fallback) await expect(page.locator('[data-ax-failed]').first()).toBeAttached();
-      else await expect(page.locator('.astryx-tooltip:visible')).toHaveCount(1);
-      await expect(tip).toBeVisible();
-      await page.waitForTimeout(300);
-      const apart = async () => {
-        const a = (await trigger.boundingBox())!;
-        const t = (await tip.boundingBox())!;
-        return t.y >= a.y + a.height + 7 || t.y + t.height <= a.y - 7;
-      };
-      expect(await apart(), 'the tip sits clear of its trigger').toBe(true);
-      // Whatever side the app picked, scrolling the page brings the whole tip into view.
-      const t = (await tip.boundingBox())!;
-      if (t.y + t.height > 480) await page.evaluate(by => window.scrollBy(0, by), t.y + t.height - 480 + 8);
-      if (t.y < 0) await page.evaluate(by => window.scrollBy(0, by), t.y - 8);
-      await expect.poll(async () => {
-        const box = (await tip.boundingBox())!;
-        return box.y >= 0 && box.y + box.height <= 480;
-      }).toBe(true);
-      await expect(tip).toBeVisible();
-      expect(await apart(), 'still clear of its trigger after scrolling').toBe(true);
-    });
-  }
-});
+// The Servers ranking help, which the phone tests opened, went with its list on 2026-12-23.
 
 test.describe('open and closed by hand', () => {
   test.use({ viewport: { width: 1440, height: 1000 } });
@@ -166,24 +112,6 @@ for (const target of ['edge', 'gap']) {
 
 for (const theme of ['light', 'dark']) {
   for (const width of [1440]) {
-    test(`ranking help keeps card colours and copy size ${theme} ${width}`, async ({ page }) => {
-      await page.setViewportSize({ width, height: 1000 });
-      await page.addInitScript(t => localStorage.setItem('theme', t), theme);
-      await page.goto('/#infra');
-      const tip = await openTip(page, page.getByRole('button', { name: 'How hosts are ranked' }));
-      const actual = await tip.evaluate(el => {
-        const style = getComputedStyle(el);
-        const sample = document.createElement('span');
-        sample.style.cssText = 'font-size:var(--text-copy);background:var(--color-card);border:1px solid var(--color-card-border)';
-        document.body.append(sample);
-        const expected = getComputedStyle(sample);
-        const result = { actual: [style.fontSize, style.backgroundColor, style.borderTopColor], expected: [expected.fontSize, expected.backgroundColor, expected.borderTopColor] };
-        sample.remove();
-        return result;
-      });
-      expect(actual.actual).toEqual(actual.expected);
-    });
-
     for (const place of ['audit', 'daily']) {
       test(`placement picture ${place} ${theme} ${width}`, async ({ page }) => {
         await page.setViewportSize({ width, height: 1000 });

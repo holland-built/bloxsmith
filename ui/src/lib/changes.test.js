@@ -549,3 +549,29 @@ test('held changes survive a failed refresh', () => {
   assert.equal(feedState({ payload: { status: 'ok' }, error }), 'empty')
   assert.equal(feedState({ payload: { status: 'error' }, error }), 'unavailable')
 })
+
+test("Overview's list keeps people's changes and folds every automatic one into a single line", async () => {
+  const { recentLines } = await import('./changes.js')
+  const at = (h) => new Date(Date.UTC(2026, 0, 2, h)).toISOString()
+  const auto = (h, resource) => ({ ts: at(h), who_kind: 'service', who_role: 'ib-x-cloud-discovery-admin', user: 'provider_id.x', action: 'UPDATE', resource, result: 'success' })
+  const person = (h, user) => ({ ts: at(h), who_kind: 'person', user, action: 'UPDATE', resource: 'auth_zone', result: 'success' })
+  const rows = [auto(10, 'addressservice'), auto(9, 'addressservice'), auto(8, 'subnetservice'), person(11, 'a@example.com'), person(7, 'b@example.com'),
+    person(6, 'c@example.com'), person(5, 'd@example.com'), person(4, 'e@example.com')]
+  const lines = recentLines(rows)
+  assert.equal(lines.length, 5)
+  assert.deepEqual(lines.map((l) => l.auto ? 'auto' : l.row.user), ['a@example.com', 'auto', 'b@example.com', 'c@example.com', 'd@example.com'])
+  const { auto: line } = lines[1]
+  assert.deepEqual([line.who, line.what, line.count, line.sinceTs], ['Cloud discovery', 'IP addresses and networks', 3, at(8)])
+  // With no automatic changes, five people's changes show.
+  assert.equal(recentLines(rows.filter((r) => r.who_kind === 'person')).length, 5)
+  // Two different jobs are named together.
+  assert.equal(recentLines([auto(1, 'auth_zone'), { ...auto(2, 'auth_zone'), who_role: 'ib-x-dns-admin' }])[0].auto.who, 'Automatic jobs')
+  // A person called test.… keeps a line of their own.
+  assert.equal(recentLines([auto(1, 'auth_zone'), person(2, 'test.engineer@example.com')])[0].row.user, 'test.engineer@example.com')
+  // Reads are not changes, and Worked needs every result to say so.
+  const fold = (more) => recentLines([auto(3, 'auth_zone'), { ...auto(2, 'auth_zone'), action: 'GET' }, { ...auto(1, 'auth_zone'), action: 'list_zones' }, ...more]).find((l) => l.auto).auto
+  assert.deepEqual([fold([]).count, fold([]).failed, fold([]).unknown], [1, 0, false])
+  assert.equal(fold([{ ...auto(0, 'auth_zone'), result: '' }]).unknown, true)
+  assert.equal(fold([{ ...auto(0, 'auth_zone'), result: 'unknown' }]).unknown, true)
+  assert.equal(fold([{ ...auto(0, 'auth_zone'), result: 'failed: denied' }]).failed, 1)
+})

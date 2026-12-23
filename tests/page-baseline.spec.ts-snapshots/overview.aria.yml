@@ -1,15 +1,11 @@
 - main "Overview page":
-  - paragraph: 7 things need you Checked 2 zones, 3 networks, 3 servers · Security and Hosts not fully checked
+  - paragraph: 6 things need you Checked 2 zones, 3 networks, 3 servers · Security and Hosts not fully checked
   - region "Needs attention":
     - link /baseline-host-c is not online \d+\.\d+\.0\.2 Open server/:
       - /url: "#dossier?kind=server&q=baseline-host-c&id=infra%2Fhost%2Fbaseline-3"
       - strong: baseline-host-c is not online
       - text: ""
-    - link "bad.baseline.example HIGH security event 2 h Open indicator":
-      - /url: "#dossier?q=bad.baseline.example"
-      - strong: bad.baseline.example
-      - text: ""
-    - link "3 critical or high security events Open events":
+    - link "3 critical or high security events bad.baseline.example 2 h Open events":
       - /url: "#security?severity=high"
       - strong: 3 critical or high security events
       - text: ""
@@ -21,26 +17,15 @@
       - /url: "#dossier?kind=network&q=10.20.0.0%2F24&id=ipam%2Fsubnet%2Fbaseline-2"
       - strong: /\d+\.\d+\.0\.0\/\d+ is \d+% full/
       - text: ""
-    - button "Show 2 more"
-  - heading "Last 5 changes All history" [level=2]:
+    - link /other\.example cache time too short .* Open zone/:
+      - /url: "#dossier?kind=zone&q=other.example.&view=baseline-view&id=dns%2Fauth_zone%2Fbaseline-2"
+      - strong: other.example
+      - text: ""
+    - button "Show 1 more"
+  - heading "Latest changes All history" [level=2]:
     - text: ""
     - link "All history":
       - /url: "#history"
-  - text: /\d+:\d+ AM Changed IP address/
-  - link "actor-gamma":
-    - /url: "#history?who=actor-gamma"
-  - text: /Failed \d+:\d+ AM Changed Network/
-  - link "actor-beta":
-    - /url: "#history?who=actor-beta"
-  - text: /Worked 8:\d+ AM Deleted DNS record/
-  - link "actor-alpha":
-    - /url: "#history?who=actor-alpha"
-  - text: /Worked 7:\d+ AM Changed IP address/
-  - link "actor-beta":
-    - /url: "#history?who=actor-beta"
-  - text: /Worked 6:\d+ AM Changed DNS zone/
-  - link "actor-alpha":
-    - /url: "#history?who=actor-alpha"
-  - text: Worked
+  - text: /\d+:\d+ AM Automatic jobs changed IP addresses, networks and more 5 changes since \d+:\d+ AM Automatic 1 failed/
   - group: Charts DNS lookups, address use, server uptime
   - group: Details 2 zones, 3 networks, 3 servers, 0 licenses

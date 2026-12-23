@@ -8,12 +8,20 @@ import { ThemeProvider, useTheme } from './lib/theme.jsx'
 import { followMovedAddress } from './lib/automateJobs.js'
 
 // After an update, go/web holds only the new build. A tab opened before it asks
-// for page files that are gone, so reload once to pick up the new build.
-window.addEventListener('vite:preloadError', (event) => {
+// for page files that are gone, so reload once to pick up the new build. Only a
+// changed build reloads: a file that failed for any other reason keeps the page's
+// own "couldn't load" message, focus and place.
+const loadedBuild = () => document.querySelector('script[type="module"][src*="/assets/index-"]')?.getAttribute('src')
+window.addEventListener('vite:preloadError', () => {
   if (sessionStorage.getItem('bx-reloaded-for-update')) return
-  sessionStorage.setItem('bx-reloaded-for-update', '1')
-  event.preventDefault()
-  window.location.reload()
+  const now = loadedBuild()
+  if (!now) return
+  fetch('/', { cache: 'no-store' }).then(r => r.ok ? r.text() : '').then(html => {
+    // Proof of an update: the fresh page names a different build file.
+    if (!/\/assets\/index-[\w-]+\.js/.test(html) || html.includes(now)) return
+    sessionStorage.setItem('bx-reloaded-for-update', '1')
+    window.location.reload()
+  }).catch(() => {})
 })
 
 // Before any page reads the address, here and on every later change of it.

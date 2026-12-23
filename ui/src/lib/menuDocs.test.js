@@ -115,8 +115,9 @@ test('Demo network reuses the seed form and the demo shortcut uses the existing 
 })
 
 test('a page has its title and no intro: what it is for is in Help', () => {
+  // Overview, DNS, Addresses (Network), Servers (Infra) and Security have their title in the top bar (App.jsx).
   const pages = {
-    Daily: 'Daily', Network: 'Network', Assets: 'Assets', Infra: 'Infra', Security: 'Security', Incidents: 'Incidents',
+    Daily: 'Daily', Assets: 'Assets', Incidents: 'Incidents',
     BestPractices: 'BestPractices', Value: 'Value', Drift: 'Drift', ChartBuilder: 'ChartBuilder', Ai: 'Ai', Visibility: 'Visibility', HealthReport: 'HealthReport', ProtectedNames: 'ProtectedNames',
   }
   for (const [page, file] of Object.entries(pages)) {

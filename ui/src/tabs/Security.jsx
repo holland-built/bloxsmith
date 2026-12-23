@@ -1,19 +1,13 @@
 import { threatDays } from '../lib/trafficCharts.js'
-import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { itemCell } from '../components/itemCell.jsx'
 import { isNoPermission, noPermissionText, useApi } from '../lib/api.js'
-import { useReadOnly } from '../lib/writeTarget.js'
-import { isWebsite, siteOf, useBlock } from '../lib/websiteBlock.js'
-import { PageTitle, ReadOnlyNote } from '../components/kit.jsx'
 import UpdatedPill from './UpdatedPill.jsx'
-import { Drawer } from '../components/ax/Dialog.jsx'
 import Button from '../components/ax/Button.jsx'
-import EvidenceList, { StatusTag } from '../components/EvidenceList.jsx'
-import ItemLink from '../components/ItemLink.jsx'
-import { DetailList } from '../components/ItemPage.jsx'
 import { Fold, KeepPlace } from '../components/PageFolds.jsx'
 import { setView, useView } from '../lib/view.js'
-import { eventNames, EVENT_SORTS, eventRows, MOST_SERIOUS, NEWEST, nothingLine, riskRank as sevRank, sayList, seriousLeftOut, summaryLine } from '../lib/securityEvents.js'
+import { eventNames, nothingLine, riskRank as sevRank, sayList } from '../lib/securityEvents.js'
 import { useChartTheme, Card, CardGrid, Empty, hiddenPanelGroup, Skeleton, FeedUnavailable } from '../components/ui.jsx'
 import { fmtShortDay } from '../lib/chartFormat.js'
 import Chart, { ChartLoading } from '../components/Chart.jsx'
@@ -22,11 +16,13 @@ import { SERVICE_GROUPS, useOwnedServices } from '../lib/services.js'
 import { countedOf, isSample, knownTotal, sampleCountLabel, sampleScopeNote, shownNote, totalEventsTile } from '../lib/sampleCount.js'
 import { DASH } from '../lib/measured.js'
 import { inventoryRow } from '../lib/securityInventory.js'
+import { securityHeadline } from '../lib/securityHeadline.js'
 import { useSavedChartPanels } from '../components/useSavedChartPanels.jsx'
-import { SecurityHeadline } from './SecurityHeadline.jsx'
-import { setHashParams, useHashParams } from '../lib/hash.js'
+import SecurityList from './SecurityList.jsx'
+import { useHashParams } from '../lib/hash.js'
 import { jumpToPanel } from '../lib/jumpToPanel.js'
 import { formatDay, formatTime, formatWhen } from '../lib/dates.js'
+import './Security.css'
 
 // A single frozen empty array, shared by every `?? NO_ROWS` fallback below.
 // `?? []` builds a NEW array on every render, so any useMemo depending on that
@@ -74,14 +70,27 @@ const failedWord = (api, bad) => (api.loading ? null : bad || (api.error && !api
 
 // ---------- main ----------
 
-export default function Security() {
+// The numbers that have no page of their own, under the table. Each opens the
+// panel it came from: its fold, or in "every panel" the panel itself.
+const OTHER = { lookalikes: 'Lookalike domains', exposures: 'Exposures', credentials: 'Axur supplier risk' }
+function otherWords(t) {
+  const v = t.value
+  if (t.key === 'lookalikes') return t.state === 'ok' ? `${v.toLocaleString()} suspicious ${v === 1 ? 'lookalike' : 'lookalikes'}` : t.state === 'failed' ? 'Lookalikes not known' : null
+  if (t.key === 'exposures') return t.state === 'ok' ? `${v.toLocaleString()} ${v === 1 ? 'exposure' : 'exposures'}${t.right ? ' loaded' : ''}` : t.state === 'noneReported' ? 'No exposures reported' : t.state === 'failed' ? 'Exposures not known' : null
+  if (t.key === 'credentials') return t.state === 'ok' ? `${v.toLocaleString()} exposed ${v === 1 ? 'credential' : 'credentials'}${t.right ? ` from ${t.right}` : ''}` : t.state === 'failed' ? 'Exposed credentials not known' : null
+  return null
+}
+
+export default function Security({ pages = [] }) {
   // Charts added from Build a chart; they join the grid as ordinary panels.
   const savedCharts = useSavedChartPanels('security')
   const hub = useHeld(useApi('/api/hub/security'))
   const advanced = useView() === 'advanced'
-  // Overview's "critical or high" link. The plain read lists only the newest
-  // 50 events, so this asks for every counted critical or high event.
-  const landing = useHashParams().severity === 'high'
+  // Overview's "critical or high" link, #security?severity=high (risk=high
+  // works too). The plain read lists only the newest 50 events, so this asks
+  // for every counted critical or high event.
+  const params = useHashParams()
+  const landing = params.severity === 'high' || params.risk === 'high'
   const landingHub = useHeld(useApi(landing ? '/api/hub/security?severity=high' : null))
   const threats = useApi('/api/csp/threats', { poll: 30000 })
   const lookalikes = useApi('/api/lookalikes')
@@ -96,10 +105,7 @@ export default function Security() {
   const exposedHostnames = useApi('/api/csp/exposed-hostnames', { poll: 30000 })
   const exposedIps = useApi('/api/csp/exposed-ips', { poll: 30000 })
   const ctemAssets = useApi('/api/csp/ctem-assets', { poll: 30000 })
-  // The seven-section security rollup. Registered since the Go rewrite and
-  // called by nothing until #152. One request, not seven: the Go side fans its
-  // upstream reads out concurrently (measured 1.57s -> 0.54s cold), which is
-  // what made it affordable on a tab that already holds eleven feeds.
+  // The seven-section security rollup: one request, which the Go side fans out.
   const hubDomains = useApi('/api/hub/domains', { poll: 60000 })
   const [acks, setAcks] = useState({})
   // Nothing said about one account's events is kept for the next.
@@ -110,20 +116,21 @@ export default function Security() {
     window.addEventListener('bx:tenant-changed', drop)
     return () => window.removeEventListener('bx:tenant-changed', drop)
   }, [])
-  // One shared read of /api/service-inventory per page load — deliberately not
-  // useApi(), which would join the 30s poll above for an answer that cannot
-  // change while the page is open.
+  // One shared read of /api/service-inventory per page load.
   const owned = useOwnedServices()
+  // The fold a number under the table asked to open.
+  const [asked, setAsked] = useState(null)
+  useEffect(() => { if (asked) document.querySelector(`[data-fold="${asked.name}"]`)?.scrollIntoView({ block: 'start' }) }, [asked])
 
   const events = Array.isArray(hub.data?.events) ? hub.data.events : NO_ROWS
   const serious = Array.isArray(landingHub.data?.events) ? landingHub.data.events : NO_ROWS
   const ids = useMemo(() => names.current('plain', events), [events])
   const seriousIds = useMemo(() => names.current('high', serious), [serious])
 
-  // The order reads top to bottom: what is happening now (events, the threat
-  // feed, IQ), then outside threats (lookalikes, suppliers), then what is
-  // exposed, and last what is configured. Each has the name it goes by in
-  // Novice and what that name says when its reading failed.
+  // What is happening now first (events, the threat feed, IQ), then outside
+  // threats (lookalikes, suppliers), then what is exposed, and last what is
+  // configured. Each has the name it goes by and what that name says when its
+  // reading failed.
   const hubFailed = hub.dead ? NOT_READ : hub.old ? 'Older reading' : null
   const surfaceDead = [exposedHostnames, exposedIps].filter((f) => !f.loading && ((f.error && !f.data) || f.data?.availability === 'error')).length
   const others = [
@@ -139,53 +146,52 @@ export default function Security() {
     ['Devices checked for exposure', failedWord(ctemAssets, ctemAssets.data?.status === 'error'), <CtemAssetsPanel key="security-ctem-assets" panelId="security-ctem-assets" ctemAssets={ctemAssets} />],
     ['Security inventory', failedWord(hubDomains, hubDomains.data?.availability === 'error'), <SecurityInventory key="security-inventory" panelId="security-inventory" hub={hubDomains} />],
   ]
+  const at = hub.readAtRef.current
   // All three read /api/hub/security -> dns_event, which the forwarding-proxy
   // tier produces. Hidden as one group, and only when the inventory read
   // authoritatively says neither dfp nor orpheus is deployed. Then there is one
-  // row in place of the three, in both views.
+  // row in place of the three.
   const fromHub = hiddenPanelGroup({
     ...SERVICE_GROUPS.threatDefense,
     state: owned,
     children: [
-      <TriageInbox key="security-triage-inbox" panelId="security-triage-inbox" hub={landing ? landingHub : hub} events={landing ? serious : events} ids={landing ? seriousIds : ids} landing={landing} advanced={advanced} acks={acks} setAcks={setAcks} />,
+      <SecurityList key="security-list" hub={landing ? landingHub : hub} events={landing ? serious : events} ids={landing ? seriousIds : ids}
+        landing={landing} acks={acks} setAcks={setAcks} checked={at ? whenRead(at) : null} covered={eventsCovered((landing ? landingHub : hub).data)}
+        links={[['Block websites', '#lists'], ['Risky names', '#protected-names']].filter(([, href]) => pages.some((p) => p.id === href.slice(1)))} />,
       <KpiStack key="security-response-summary" panelId="security-response-summary" hub={hub} events={events} ids={ids} acks={acks} />,
       <SeverityHero key="security-threat-events" panelId="security-threat-events" hub={hub} events={events} />,
     ],
   })
-  const trouble = <SharedRead hub={hub} landingHub={landing ? landingHub : null} advanced={advanced} hidden={fromHub.length < 3} />
+  const trouble = <SharedRead hub={hub} landingHub={landing ? landingHub : null} hidden={fromHub.length < 3} />
+  const tiles = securityHeadline({ hub, lookalikes, exposures, axur }).filter((t) => OTHER[t.key] && otherWords(t))
+  const openOther = (t) => advanced ? jumpToPanel(t.panelId) : setAsked({ name: OTHER[t.key], n: (asked?.n ?? 0) + 1 })
+  const header = document.getElementById('calm-time')
 
   return (
     <KeepPlace when={[advanced, hub.dead, hub.old, landingHub.dead, landingHub.old].join()}>
-    <div data-layout="record" className="w-full px-6 py-5">
-      {/* The headline answers "am I under attack, and what needs action" in
-          five numbers, each read from a feed this page already loads and each
-          a jump to the panel it came from. Same look as Overview's tiles. In
-          Novice the events' own numbers are the line under the list's name. */}
-      <div className="ov-look sec-top">
-        <PageTitle className="mb-2" end={<UpdatedPill api={{ ...hub, data: hub.dead ? null : hub.data }} />}>Security</PageTitle>
-        {advanced && <SecurityHeadline hub={hub} lookalikes={lookalikes} exposures={exposures} axur={axur} />}
-      </div>
+    <div data-layout="record" className="w-full px-8 pt-7 pb-10 sec-page">
+      {header && createPortal(<UpdatedPill api={{ ...hub, data: hub.dead ? null : hub.data }} />, header)}
       {trouble}
-      {/* Every direct child of a grid with a layoutKey carries its own panelId:
-          CardGrid applies the saved order to its React children by reading
-          `props.panelId` off them, while it reads the live order off the DOM. A
-          wrapper whose id only exists on the <Card> inside it is visible to the
-          second and invisible to the first, and the panel jumps to the end on
-          reload. Each wrapper below forwards the id to its Card. One grid in
-          both views, so the list is the same list after a switch. */}
-      <CardGrid layoutKey="security" plain={!advanced}>
-        {advanced ? fromHub : fromHub.slice(0, 1)}
-        {advanced && others.map(([, , panel]) => panel)}
-        {advanced && savedCharts}
-      </CardGrid>
-      {!advanced && (
+      {fromHub[0]}
+      {tiles.length > 0 && (
+        <p className="sec-other" data-sec-other="">
+          {tiles.map((t, i) => <Fragment key={t.key}>{i > 0 && ' · '}<button type="button" onClick={() => openOther(t)}>{otherWords(t)}</button></Fragment>)}
+        </p>
+      )}
+      {advanced ? (
+        <CardGrid layoutKey="security">
+          {fromHub.slice(1)}
+          {others.map(([, , panel]) => panel)}
+          {savedCharts}
+        </CardGrid>
+      ) : (
         <div className="net-folds">
           {fromHub.length > 1 && <Fold name="Response summary" failed={hubFailed}>{fromHub[1]}</Fold>}
           {fromHub.length > 1 && <Fold name="Threat events by hour" failed={hubFailed}>{fromHub[2]}</Fold>}
-          {others.map(([name, failed, panel]) => <Fold key={name} name={name} failed={failed}>{panel}</Fold>)}
+          {others.map(([name, failed, panel]) => <Fold key={name} name={name} failed={failed} asked={asked?.name === name && asked.n}>{panel}</Fold>)}
           {savedCharts.map((c) => <Fold key={c.key} name={c.props.chart.title}>{c}</Fold>)}
           <p className="net-more">
-            To see every panel at once, move, resize or hide one, or sort and filter the list,{' '}
+            To see every panel at once, move, resize or hide one,{' '}
             <button type="button" className="text-link underline underline-offset-2" onClick={() => setView('advanced')}>show every panel</button>.
           </p>
         </div>
@@ -201,13 +207,12 @@ export default function Security() {
 // or high list (severity=high) is a read of its own. When either fails, this one
 // line says what could not be read, and what is older and from when, with the
 // only Try again. What is not on the page (`hidden`, or Novice) is not named.
-function SharedRead({ hub, landingHub, advanced, hidden }) {
+function SharedRead({ hub, landingHub, hidden }) {
   const refused = (f) => isNoPermission(f.error)
   const failed = [
     { f: landingHub, parts: hidden ? [] : ['Latest requests'] },
     { f: hub, parts: [
       ...(hidden ? [] : [...(landingHub ? [] : ['Latest requests']), 'Response summary', 'Threat events by hour']),
-      ...(advanced ? ['the Critical or high and Blocked numbers'] : []),
     ] },
   ].filter(({ f, parts }) => parts.length && (f?.dead || f?.old))
   if (!failed.length) return null
@@ -393,253 +398,11 @@ function KpiStack({ panelId, hub, events, ids, acks }) {
   )
 }
 
-const WebsiteReview = lazy(() => import('../components/WebsiteReview.jsx'))
-
-// ---------- block action ----------
-
 // Infoblox sends severities and policy actions in capitals ("HIGH", "BLOCK").
-// On screen they read as words, like the chips elsewhere (GUI audit R2-C4).
+// On screen they read as words.
 function sentenceCase(v) {
   const t = String(v ?? '')
   return t ? t[0].toUpperCase() + t.slice(1).toLowerCase() : ''
-}
-const isBlockedAction = (v) => String(v ?? '').toLowerCase() === 'block'
-
-// The event's way into the review (WebsiteReview.jsx), and where its change stands.
-// It sends nothing itself. An event without a website, or with an IP, has none.
-function BlockCell({ domain, policyBlocked, account, onOpen }) {
-  const { COLORS } = useChartTheme()
-  const entry = useBlock(domain)
-  if (!isWebsite(domain)) return null
-  // A change made on an account no longer in use says nothing about this one.
-  const here = entry && (!account.id || entry.account === account.id) ? entry : null
-  const open = (label, action) => account.partOff && label !== 'Look' ? null : (
-    // Quiet on purpose: a plain text action in the event's details, not a
-    // boxed button. Shown at rest, with or without a mouse (GUI audit R2-C1).
-    <button type="button" className="sec-block" aria-label={`${label} ${domain}`} data-block-site={domain} onClick={() => onOpen(domain, action)}>{label}</button>
-  )
-  const said = (words, color, button) => (
-    <div className="flex items-center gap-1.5"><span className="text-note" style={{ color }}>{words}</span>{button}</div>
-  )
-  if (here?.state === 'sending') return said('Sending…', undefined, open('Look', here.action))
-  if (here?.state === 'done' && here.action === 'block') return said('On the list', COLORS.ok, open('Unblock', 'unblock'))
-  if (here?.state === 'unsure') return said('Not confirmed', COLORS.warn, open('Check the list', here.action))
-  if (here?.state === 'refused') return said('Not changed', COLORS.crit, open('Try again', here.action))
-  // Already blocked by policy: there is nothing to press (GUI audit R2-C1).
-  return policyBlocked ? null : open('Block', 'block')
-}
-
-// ---------- triage inbox ----------
-
-// "21", or "the first 150 of 400" when fewer were listed than were counted.
-function shownOfCount(listed, count) {
-  return listed < count ? `the first ${listed.toLocaleString()} of ${count.toLocaleString()}` : count.toLocaleString()
-}
-
-function TriageInbox({ panelId, hub, events, ids, landing, advanced, acks, setAcks }) {
-  const ro = useReadOnly()
-  const [review, setReview] = useState(null) // { site, action }: the open side panel
-  // Another button may be there by the time the panel closes. The side panel
-  // then leaves the focus on this card, or on nothing.
-  const closeReview = () => {
-    const site = review?.site
-    setReview(null)
-    setTimeout(() => {
-      if (![document.body, boxRef.current].includes(document.activeElement)) return
-      [...document.querySelectorAll('[data-block-site]')].find((b) => b.dataset.blockSite === site)?.focus()
-    })
-  }
-  const [sevFilter, setSevFilter] = useState('all')
-  const scopeNote = sampleScopeNote(hub.data, 'events')
-  const unavailable = hub.dead
-
-  const toggleAck = (id) => setAcks((prev) => ({ ...prev, [id]: !prev[id] }))
-
-  const rows = useMemo(() => {
-    const keep = landing ? (e) => sevRank(e.severity) <= 1 : sevFilter === 'all' ? undefined : (e) => String(e.severity).toLowerCase() === sevFilter
-    return eventRows(events, { ids, keep, seen: acks }).map((r) => ({
-      ...r,
-      note: [r.time, ...(advanced ? [] : [r.risk]), ...(r.apart ? [r.apart] : []), ...(r.seen ? ['Seen'] : [])].join(' · '),
-      extra: advanced ? r.risk : null,
-      number: <StatusTag status={r.status} />,
-    }))
-  }, [events, ids, sevFilter, landing, acks, advanced])
-
-  // Once per arrival, after the list has loaded, so a later read never moves
-  // the page.
-  const jumped = useRef(false)
-  useEffect(() => {
-    if (!landing) { jumped.current = false; return }
-    if (hub.loading || jumped.current) return
-    jumped.current = true
-    jumpToPanel(panelId)
-  }, [landing, hub.loading, panelId])
-
-  // The same two counts Overview adds up, so the two pages say one number.
-  const landingCount = (hub.data?.counts?.critical ?? 0) + (hub.data?.counts?.high ?? 0)
-  const landingKnown = Array.isArray(hub.data?.events) && ['critical', 'high'].every((k) => Number.isFinite(hub.data?.counts?.[k]))
-  const partial = hub.data?.truncated ? ` Only the newest ${countedOf(hub.data).toLocaleString()} events this hour were read.` : ''
-  const landingLine = hub.loading ? 'Checking for critical and high events…'
-    : unavailable ? 'Could not load security events, so the critical and high events are not known.'
-    // An answer without its counts or its list says nothing, which is not "none".
-    : rows.length === 0 && !landingKnown ? 'The answer came without its counts, so the critical and high events are not known.'
-    : landingCount === 0 && rows.length === 0 ? (hub.data?.truncated
-      ? `No critical or high events in the newest ${countedOf(hub.data).toLocaleString()} events. Older events this hour were not checked.`
-      : 'No critical or high events in the last hour.')
-    : `Showing ${shownOfCount(rows.length, Math.max(landingCount, rows.length))} critical or high ${landingCount === 1 ? 'event' : 'events'}, critical first.${partial}`
-
-  // A filter chosen here starts the list again on its first row, with the find
-  // text and the picked row kept. Its button is drawn again, so it takes the
-  // focus back.
-  const boxRef = useRef(null)
-  const pressed = useRef(null)
-  const choose = (s) => { pressed.current = s; if (landing) setHashParams('security', {}); setSevFilter(s) }
-  useLayoutEffect(() => {
-    if (pressed.current === null) return
-    const button = boxRef.current?.querySelector(`[data-severity="${pressed.current}"]`)
-    pressed.current = null
-    button?.focus({ preventScroll: true })
-  }, [sevFilter, landing])
-
-  // Sorted in Advanced, then switched to Novice: the order stays, and so does
-  // the box that says it.
-  const first = landing ? MOST_SERIOUS : NEWEST
-  const [sorted, setSorted] = useState(false)
-  const onList = useCallback(({ sort }) => {
-    setSorted(!!sort && (sort.key !== first.key || sort.dir !== first.dir))
-    return window.location.hash
-  }, [first])
-  // Only the first list of this visit may bring the page back to its row.
-  const listed = rows.length > 0
-  const arrived = useRef(false)
-  const arriving = !arrived.current
-  useEffect(() => { if (listed) arrived.current = true }, [listed])
-
-  const leftOut = !landing && !unavailable && seriousLeftOut(hub.data)
-  const at = hub.readAtRef.current
-  const summary = (
-    <>
-      {landing ? (
-        <span role="status" data-landing-filter className="net-line net-landing">
-          <span>{landingLine}</span>{' '}
-          <button type="button" className="text-link underline whitespace-nowrap px-1 py-1.5" onClick={() => { setSevFilter('all'); setHashParams('security', {}) }}>Show all</button>
-        </span>
-      ) : !hub.loading && !unavailable && (
-        <>
-          <span className="net-line net-landing" data-sec-summary="">{summaryLine(hub.data)}</span>
-          <span className="net-line">Blocked requests were stopped. Logged requests went through.</span>
-          {/* The counts cover every event read, the list only the newest of them. */}
-          {shownNote(hub.data, 'events', eventsCovered(hub.data)) && <span className="net-line" data-sec-shown="">{shownNote(hub.data, 'events', eventsCovered(hub.data))}</span>}
-          {leftOut && (
-            <span className="net-line" data-sec-left-out="">
-              {leftOut.here.toLocaleString()} of the {leftOut.all.toLocaleString()} critical or high events {leftOut.here === 1 ? 'is' : 'are'} in this list.{' '}
-              <button type="button" className="text-link underline whitespace-nowrap px-1 py-1.5" onClick={() => setHashParams('security', { severity: 'high' })}>Show all {leftOut.all.toLocaleString()}</button>
-            </span>
-          )}
-          {scopeNote && <span className="net-line">{scopeNote}</span>}
-        </>
-      )}
-      {(advanced || sevFilter !== 'all') && (
-        <span role="group" aria-label="Show by severity" className="sec-severity">
-          {['all', ...SEV_ORDER].map((s) => {
-            const on = !landing && sevFilter === s
-            return (
-              <button key={s} type="button" data-severity={s} aria-pressed={on} onClick={() => choose(s)}
-                className={`min-h-[24px] px-2 py-1 rounded-control text-note capitalize border pick${on ? ' pick-on' : ''}`}
-                style={{ borderColor: on ? 'var(--color-accent-mark)' : 'var(--color-border)', color: on ? 'var(--color-link)' : 'var(--color-muted)' }}>
-                {s}
-              </button>
-            )
-          })}
-        </span>
-      )}
-    </>
-  )
-  const empty = landing ? (!landingKnown ? 'Not known' : hub.data?.truncated ? 'None in the events that were read' : 'None in the last hour')
-    : events.length > 0 ? `No ${sevFilter} events in the ${events.length.toLocaleString()} listed` : nothingLine(hub.data)
-
-  return (
-    // No title of its own: the list's name is the heading, as in the picked
-    // design, and panelName is what Arrange panels calls it.
-    <Card innerRef={boxRef} panelId={panelId} span={6} className="net-list sec-list" panelName="Events to check">
-      {unavailable ? (
-        <div className="ev" data-solo="">
-          <section className="ev-list">
-            <div className="ev-head"><div className="ev-title"><h2>Latest requests</h2></div><div className="ev-summary">{summary}</div></div>
-            <div className="ev-pad"><NotRead /></div>
-          </section>
-        </div>
-      ) : (
-        <EvidenceList
-          key={landing ? 'landing' : sevFilter}
-          stateKey={`security:${landing ? 'high' : ''}`}
-          label="Latest requests"
-          summary={summary}
-          rows={rows}
-          loading={hub.loading}
-          emptyText={empty}
-          sorts={advanced || sorted ? EVENT_SORTS : []}
-          firstSort={first}
-          address={onList}
-          arriving={arriving}
-          alwaysFind={advanced}
-          findLabel="Find a name or device"
-          groupLabel="All responses"
-          hold
-          goneText="No longer in this list. Pick another request."
-          renderDetail={(row) => (
-            <EventDetail row={row} advanced={advanced} checked={at ? whenRead(at) : null} onSeen={() => toggleAck(row.id)} ro={ro}
-              onOpen={(site, action) => setReview({ site, action })} />
-          )}
-        />
-      )}
-      {review && (
-        <Drawer appearance="action" onClose={closeReview} aria-label={`${review.action === 'block' ? 'Block' : 'Unblock'} ${review.site}`}>
-          <Suspense fallback={<p role="status" className="text-copy">Loading the check…</p>}>
-            <WebsiteReview key={review.site} site={siteOf(review.site)} start={review.action} onClose={closeReview} />
-          </Suspense>
-        </Drawer>
-      )}
-    </Card>
-  )
-}
-
-// One request. Everything here came with the event itself: the device is the
-// one Infoblox named at that time, never whoever has its address today.
-function EventDetail({ row, advanced, checked, onSeen, onOpen, ro }) {
-  const name = row.event.qname
-  const website = isWebsite(name)
-  const stopped = isBlockedAction(row.event.policy_action)
-  return (
-    <>
-      <p className="sec-said" data-response={row.response.word}>{row.response.said}</p>
-      <DetailList rows={[
-        ['When', row.when],
-        ['Risk', row.risk],
-        ['Policy', row.policy ?? 'Infoblox did not name one'],
-        ['Device at that time', row.device ?? 'Not reported'],
-        ...(advanced ? [
-          ['Network', row.network ?? 'Not reported'],
-          ['Threat list', row.feed ?? 'Not reported'],
-          ['Matched on', row.indicator ?? 'Not reported'],
-          ['Other requests for this name in the list', row.others.toLocaleString()],
-          ['Last checked', checked],
-        ] : []),
-      ]} />
-      <div className="item-actions">
-        <Button onClick={onSeen} aria-pressed={row.seen} label={row.seen ? 'Mark as not seen' : 'Mark as seen'} />
-        <BlockCell domain={name} policyBlocked={stopped} account={ro} onOpen={onOpen} />
-        {name && <ItemLink kind="address" value={name} className="text-copy underline">Look up {website ? 'this website' : 'this address'}</ItemLink>}
-        {row.device && <ItemLink kind="address" value={row.device} className="text-copy underline">Look up the device now</ItemLink>}
-      </div>
-      <p className="sec-small">Seen is for this visit only. It changes nothing in Infoblox and does not block anything.</p>
-      {!website && <p className="sec-small">This event has no website name, so there is nothing to block.</p>}
-      {row.device && <p className="sec-small">The device is the one named in the event. “Now” opens what has that name or address today, which may be another device.</p>}
-      {website && !stopped && (ro.partOff
-        ? <p data-read-only-note="" role="status" className="text-note text-warn mb-2">{ro.off}, so a website cannot be blocked from here.</p>
-        : <ReadOnlyNote ro={ro} what="You can preview a block, but nothing is added to the list." />)}
-    </>
-  )
 }
 
 // ---------- lookalike domains ----------

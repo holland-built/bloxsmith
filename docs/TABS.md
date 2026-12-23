@@ -154,11 +154,11 @@ What it can change: Changes your Infoblox. Choose Reserve next free on a network
 
 ### How do I find a network?
 
-1. Search the network list by name or address.
-2. Choose an IP space or site to narrow the list.
-3. Open a row for its detail.
+1. Type part of a name, address or site in Filter networks. The fullest networks come first.
+2. Press a network's address to open its own page: how full it is, its site and IP space, and Reserve an IP, Add a DHCP range and Edit.
+3. For sorts, sites and tiny networks, open Every network under the table.
 
-Show unused networks lists networks with no addresses taken apart from the first and last address. It checks IPv4 networks with at least four addresses. While it is on, the list uses its own Next and Previous buttons.
+The menu calls this page Addresses. Show unused networks lists networks with no addresses taken apart from the first and last address. It checks IPv4 networks with at least four addresses. While it is on, the list uses its own Next and Previous buttons.
 
 Overlapping ranges shows address ranges that touch across IP spaces. Open a row to see the spaces and ranges. A range opens Create or edit an item with that item selected.
 
@@ -244,8 +244,8 @@ What it can change: Look only. It shows health, recent jobs and loaded settings.
 
 ### How do I check a server?
 
-1. Look at the first list. The hosts with trouble come first, each with the reason when Infoblox gave one.
-2. Open a host to see its services beside the list. Open Load and settings for its CPU, memory and loaded settings.
+1. Look at the list. Servers with a problem come first: Not online in red, Review, Unknown or a stopped service in amber.
+2. Select a server's name to open its own page: location, IP, NAT IP, version, when it was checked, services not running and its saved settings.
 3. Check Host Status and Service Health for related problems. Open them by name under the list.
 
 Host Status shows CPU and memory when Infoblox reports them. A missing reading says Not checked. Host Apps lists the apps on each server. Jobs lists recent work. DFP Services lists DNS forwarding services and their reported state.
@@ -260,8 +260,8 @@ What it can change: Changes your Infoblox. Block and Unblock change a website li
 
 ### How do I review a threat?
 
-1. Start with Latest requests, newest first.
-2. Open an event to read what happened.
+1. Start at the top of the list. Each row is one name, critical or high first, then newest.
+2. Pick a row to read what happened, under it.
 3. Check the related device or domain before you press Block.
 
 An empty result does not prove you are safe. Read the note beside it. Panels load separately because they read different sources.

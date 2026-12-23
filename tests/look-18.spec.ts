@@ -3,14 +3,13 @@ import { test, expect, showEveryPanel } from './fixtures';
 import type { Page } from '@playwright/test';
 import { FIXED_NOW, installBaselineWorld } from './page-fixtures';
 import { confirmSite, openEvent, siteReview, stubBlockCheck } from './block-helpers';
-import { pickOption } from './pick-option';
 
-// Security events leads with the blocked and logged requests (2026-12-13, step
-// 18): the shared list beside one event, the other panels on the page in
-// Advanced and behind their names in Novice. Numbers in the names are the
-// checks in mockups/new-look/checks-18.md, letters those in
-// checks-list-pages.md. The words are also pinned without a browser in
-// ui/src/lib/securityEvents.test.js. Every answer is made up.
+// Security leads with one table of names (2026-12-23, the calm look of DNS):
+// critical or high first, then newest; a row opens its details under it; the
+// other panels on the page in Advanced and behind their names in Novice.
+// Numbers in the names are the checks in mockups/new-look/checks-18.md,
+// letters those in checks-list-pages.md. The words are also pinned without a
+// browser in ui/src/lib/securityEvents.test.js. Every answer is made up.
 
 test.use({ timezoneId: 'America/New_York', locale: 'en-US' });
 
@@ -31,10 +30,11 @@ const hub = (events: Event[], more: object = {}) => {
 };
 const DEAD = { availability: 'error', reason: 'Threat event information is unavailable', events: [], counts: { critical: 0, high: 0, medium: 0, low: 0 }, blocked: 0, logged: 0, returned: 0, complete: false, truncated: false };
 
-const panel = (page: Page, id = 'security-triage-inbox') => page.locator(`[data-panel-id="${id}"]`);
-const rows = (page: Page) => panel(page).locator('[data-ev-row]');
-const names = (page: Page) => rows(page).locator('.ev-name');
-const detail = (page: Page) => panel(page).locator('.ev-detail');
+const panel = (page: Page, id?: string) => page.locator(id ? `[data-panel-id="${id}"]` : '[data-sec-list]');
+const rows = (page: Page) => panel(page).locator('tr[data-sec-row]');
+const names = (page: Page) => rows(page).locator('td:first-child');
+const row = (page: Page, name: string) => panel(page).locator(`tr[data-sec-row="${name}"]`);
+const detail = (page: Page) => panel(page).locator('.sec-open');
 const fact = (page: Page, name: string) => detail(page).locator('dt', { hasText: name }).locator('xpath=following-sibling::dd[1]');
 const summary = (page: Page) => panel(page).locator('[data-sec-summary]');
 const shared = (page: Page) => page.locator('[data-shared-read]');
@@ -68,21 +68,27 @@ async function open(page: Page, hash = '#security') {
 }
 test.beforeEach(() => { asked = []; writes = []; });
 
+// The twenty, in the order the table shows them: critical, then high, then newest.
+const ORDER = ['store', 'bad', 'account', 'watch', 'pay', 'downloads', 'links', 'mirror', 'partner', 'office'].map((n) => `${n}.baseline.example`);
+
 test('1 B: the list leads, and blocked and logged are told apart in words', async ({ page }) => {
   await world(page);
   await open(page);
-  await expect(page.locator('[data-panel-id]').first()).toHaveAttribute('data-panel-id', 'security-triage-inbox');
-  await expect(panel(page).getByRole('heading', { name: 'Latest requests' })).toBeVisible();
-  await expect(summary(page)).toHaveText('Last hour: 12 blocked · 8 logged · 3 critical or high');
-  await expect(panel(page)).toContainText('Blocked requests were stopped. Logged requests went through.');
+  await expect(summary(page)).toHaveText('Last hour: 12 blocked · 3 critical or high');
+  await expect(names(page)).toHaveText(ORDER);
+  await expect(row(page, 'store.baseline.example').locator('td').nth(1)).toHaveText('Critical');
+  await expect(row(page, 'bad.baseline.example').locator('td').nth(2)).toHaveText('Blocked');
+  await expect(row(page, SITE).locator('td').nth(2)).toHaveText('Logged');
+  await expect(row(page, SITE).locator('td').nth(3)).toHaveText('1 request');
+  await expect(panel(page)).toContainText('Showing 10 of 20 names.');
+  await panel(page).getByRole('button', { name: 'Show all', exact: true }).click();
   await expect(rows(page)).toHaveCount(20);
-  await expect(names(page).first()).toHaveText('bad.baseline.example');
-  await expect(rows(page).nth(0).locator('.ev-tag')).toHaveText('Blocked');
-  await expect(rows(page).nth(1).locator('.ev-tag')).toHaveText('Logged');
   // The list agrees with its own headline.
-  await expect(rows(page).locator('.ev-tag').getByText('Blocked', { exact: true })).toHaveCount(12);
+  await expect(rows(page).locator('td:nth-child(3)').getByText('Blocked', { exact: true })).toHaveCount(12);
+  await openEvent(page, 'bad.baseline.example');
   await expect(detail(page).locator('.sec-said')).toHaveText('The request was stopped before the website could open.');
   await openEvent(page, SITE);
+  await expect(detail(page)).toHaveCount(1);
   await expect(detail(page).locator('.sec-said')).toHaveText('The request was recorded and went through. It was not stopped.');
 });
 
@@ -90,11 +96,11 @@ test('1: an allowed, a redirected and an unreported answer each say what they ar
   await world(page, hub([ev('a.example', 1, 'LOW', 'ALLOW'), ev('r.example', 2, 'LOW', 'REDIRECT'), ev('u.example', 3, '', '')]));
   await open(page);
   for (const [name, word, said] of [['a.example', 'Allowed', 'It was not stopped.'], ['r.example', 'Redirected', 'sent to another page'], ['u.example', 'Not reported', 'did not say what happened']]) {
+    await expect(row(page, name).locator('td').nth(2)).toHaveText(word);
     await openEvent(page, name);
-    await expect(detail(page).locator('.ev-tag')).toHaveText(word);
     await expect(detail(page).locator('.sec-said')).toContainText(said);
   }
-  await expect(fact(page, 'Risk')).toHaveText('Not reported');
+  await expect(row(page, 'u.example').locator('td').nth(1)).toHaveText('Not reported');
 });
 
 test('2 H: one failed shared read gives one Try again for its own reading, and the others stay', async ({ page }) => {
@@ -102,23 +108,21 @@ test('2 H: one failed shared read gives one Try again for its own reading, and t
   answer = () => ({ json: DEAD });
   await page.goto('/#security');
   await expect(shared(page)).toHaveCount(1);
-  await expect(shared(page)).toHaveText(/^Latest requests, Response summary, Threat events by hour and the Critical or high and Blocked numbers could not be read\. Threat event information is unavailable\./);
+  await expect(shared(page)).toHaveText(/^Latest requests, Response summary and Threat events by hour could not be read\. Threat event information is unavailable\./);
   // The time beside the page's name does not call a failed read an update.
   await expect(page.locator('[data-updated]').first()).toHaveText('Information is unavailable');
   await expect(page.locator('main').getByRole('button', { name: 'Try again' })).toHaveCount(1);
   await expect(page.locator('[data-not-read]')).toHaveCount(3);
   await expect(page.locator('main')).not.toContainText(/No threat events|Last hour: 0/);
-  for (const key of ['attacks', 'blocked']) await expect(page.locator(`[data-key="${key}"] .sec-num`)).toHaveText('Unknown');
   await expect(panel(page, 'security-lookalike-domains')).toContainText('baselíne.example');
   await page.waitForLoadState('networkidle');
   asked = [];
   answer = () => ({ json: hub(TWENTY) });
   await shared(page).getByRole('button', { name: 'Try again' }).click();
-  await expect(rows(page)).toHaveCount(20);
+  await expect(rows(page)).toHaveCount(10);
   await expect(page.locator('[data-shared-read], [data-not-read]')).toHaveCount(0);
   expect(asked.filter((u) => !u.startsWith('/api/vault') && u !== '/api/data')).toEqual(['/api/hub/security']);
 });
-
 test('H: a refused read says why, points to Settings and offers no Try again', async ({ page }) => {
   await world(page);
   answer = () => ({ status: 403, json: {} });
@@ -152,17 +156,17 @@ test('3 A: empty, unknown and capped each have their own words, never 0', async 
   // The answer came without its counts: nothing is known, and nothing says none.
   answer = () => ({ json: { availability: 'ok' } });
   await page.reload();
-  await expect(summary(page)).toHaveText('Last hour: blocked not known · logged not known · critical or high not known');
+  await expect(summary(page)).toHaveText('Last hour: blocked not known · critical or high not known');
   await expect(panel(page)).toContainText('Not every event could be read, so this is not known.');
   await expect(panel(page, 'security-response-summary').getByText('Not known', { exact: true })).toHaveCount(4);
-  for (const id of ['security-triage-inbox', 'security-response-summary', 'security-threat-events']) await expect(panel(page, id)).not.toContainText(/No threat events|\b0\b/);
+  for (const id of [undefined, 'security-response-summary', 'security-threat-events']) await expect(panel(page, id)).not.toContainText(/No threat events|\b0\b/);
   await page.goto('/#security?severity=high');
-  await expect(panel(page).locator('[data-landing-filter]')).toContainText('the critical and high events are not known');
+  await expect(panel(page)).toContainText('the critical and high events are not known');
   await expect(panel(page)).not.toContainText(/No critical or high|None in/);
   await page.goto('/#security');
   answer = () => ({ json: hub(MANY, { counted: 5000, total: undefined, complete: false, truncated: true, blocked: 4000, logged: 1000, counts: { critical: 1, high: 4, medium: 0, low: 4995 } }) });
   await page.reload();
-  await expect(summary(page)).toHaveText('Newest 5,000 events: 4,000 blocked · 1,000 logged · 5 critical or high');
+  await expect(summary(page)).toHaveText('Newest 5,000 events: 4,000 blocked · 5 critical or high');
   await expect(panel(page)).toContainText('Showing the newest 50 of the 5,000 events counted.');
   // What the headline counts and the list leaves out, with a way to all of it.
   await expect(panel(page).locator('[data-sec-left-out]')).toContainText('0 of the 5 critical or high events are in this list.');
@@ -180,45 +184,28 @@ test('3 C F: a refresh that fails keeps the events and says when they are from',
   for (const bad of [{ json: DEAD }, { status: 500, json: {} }]) {
     answer = () => bad;
     await page.getByRole('button', { name: /Refresh now/ }).first().click();
-    await expect(shared(page)).toContainText(/^Latest requests, .* numbers could not be refreshed and show the reading from today, 7:00 AM\./);
+    await expect(shared(page)).toContainText(/^Latest requests, Response summary and Threat events by hour could not be refreshed and show the reading from today, 7:00 AM\./);
     await expect(page.locator('[data-updated]').first()).toHaveText(/^Couldn't refresh · /);
-    await expect(rows(page)).toHaveCount(20);
+    await expect(rows(page)).toHaveCount(10);
     await expect(detail(page).getByRole('heading')).toHaveText('store.baseline.example');
     await expect(fact(page, 'Last checked')).toHaveText('today, 7:00 AM');
   }
 });
 
-test('C: new events on top never change the details being read, picked or not, and one that goes says so', async ({ page }) => {
+test('C: new events on top never change the details being read, and one that goes takes its details with it', async ({ page }) => {
   await world(page);
   await page.clock.install({ time: FIXED_NOW });
   await open(page);
   const refresh = () => page.getByRole('button', { name: /Refresh now/ }).first().click();
-  await expect(detail(page).getByRole('heading')).toHaveText('bad.baseline.example');
+  await openEvent(page, SITE);
   answer = () => ({ json: hub([ev('newer.baseline.example', 0, 'CRITICAL', 'LOG'), ...TWENTY]) });
   await refresh();
   await expect(names(page).first()).toHaveText('newer.baseline.example');
-  await expect(detail(page).getByRole('heading')).toHaveText('bad.baseline.example');
-  await openEvent(page, SITE);
+  await expect(detail(page).getByRole('heading')).toHaveText(SITE);
   answer = () => ({ json: hub(TWENTY.filter((e) => e.qname !== SITE)) });
   await refresh();
-  await expect(rows(page)).toHaveCount(19);
-  await expect(detail(page)).toHaveText('No longer in this list. Pick another request.');
-});
-
-test('C: a picked event that leaves the risk filter says so, and the filter keeps the focus', async ({ page }) => {
-  await world(page);
-  await open(page);
-  const high = panel(page).getByRole('button', { name: 'high', exact: true });
-  // Nothing was picked: the first one left is shown.
-  await high.click();
-  await expect(names(page)).toHaveText(['bad.baseline.example', 'account.baseline.example']);
-  await expect(high).toBeFocused();
-  await panel(page).getByRole('button', { name: 'all', exact: true }).click();
-  await openEvent(page, SITE);
-  await high.click();
-  await expect(detail(page)).toHaveText('No longer in this list. Pick another request.');
-  await panel(page).getByRole('button', { name: 'all', exact: true }).click();
-  await expect(detail(page).getByRole('heading')).toHaveText(SITE);
+  await expect(row(page, SITE)).toHaveCount(0);
+  await expect(detail(page)).toHaveCount(0);
 });
 
 test('4: Mark as seen is for this visit, counts down the summary, and sends nothing', async ({ page }) => {
@@ -230,66 +217,89 @@ test('4: Mark as seen is for this visit, counts down the summary, and sends noth
   await page.waitForLoadState('networkidle');
   asked = [];
   await detail(page).getByRole('button', { name: 'Mark as seen' }).click();
-  await expect(rows(page).nth(2)).toContainText('Seen');
+  await expect(row(page, 'store.baseline.example')).toContainText('Seen');
   await expect(unreviewed).toHaveText('0');
   await expect(detail(page)).toContainText('Seen is for this visit only. It changes nothing in Infoblox and does not block anything.');
   await detail(page).getByRole('button', { name: 'Mark as not seen' }).click();
-  await expect(rows(page).nth(2)).not.toContainText('Seen');
+  await expect(row(page, 'store.baseline.example')).not.toContainText('Seen');
   expect(asked.filter((u) => !u.startsWith('/api/vault') && u !== '/api/data')).toEqual([]);
   expect(writes).toEqual([]);
   await detail(page).getByRole('button', { name: 'Mark as seen' }).click();
   await page.reload();
-  await expect(rows(page).nth(2)).toBeVisible();
-  await expect(rows(page).nth(2)).not.toContainText('Seen');
+  await expect(row(page, 'store.baseline.example')).toBeVisible();
+  await expect(row(page, 'store.baseline.example')).not.toContainText('Seen');
 });
 
-test('review 1: of two alike events only the marked one is seen, and the open one stays when the older leaves', async ({ page }) => {
+test('review 1: alike events are one row that counts them, and Seen marks the request shown, also in the critical or high list', async ({ page }) => {
   const twin = ev('twin.example', 5, 'CRITICAL', 'LOG', { device: 'laptop-a' });
   const other = ev('twin.example', 5, 'CRITICAL', 'LOG', { device: 'laptop-b' });
   await world(page, hub([twin, twin, other]));
   await open(page);
-  // Rows that look the same say whose request each was.
-  await expect(rows(page).nth(1)).toContainText('laptop-a');
-  await expect(rows(page).nth(2)).toContainText('laptop-b');
+  await expect(rows(page)).toHaveCount(1);
+  await expect(row(page, 'twin.example')).toContainText('3 requests');
+  await expect(row(page, 'twin.example')).toContainText('2 devices');
   const unreviewed = panel(page, 'security-response-summary').getByText('Critical, not yet reviewed').locator('xpath=following-sibling::div[1]');
   await expect(unreviewed).toHaveText('3');
-  await rows(page).first().click();
+  await openEvent(page, 'twin.example');
   await detail(page).getByRole('button', { name: 'Mark as seen' }).click();
+  // Only the request on screen: the row is Seen once every request in it is.
   await expect(unreviewed).toHaveText('2');
-  await expect(rows(page).filter({ hasText: 'Seen' })).toHaveCount(1);
-  // The critical or high list knows the same event.
+  await expect(row(page, 'twin.example')).not.toContainText('Seen');
+  await detail(page).locator('.sec-others button').first().click();
+  await detail(page).getByRole('button', { name: 'Mark as seen' }).click();
+  await detail(page).locator('.sec-others button', { hasText: 'laptop-b' }).click();
+  await expect(fact(page, 'Device at that time')).toHaveText('laptop-b');
+  await detail(page).getByRole('button', { name: 'Mark as seen' }).click();
+  await expect(unreviewed).toHaveText('0');
+  await expect(row(page, 'twin.example')).toContainText('Seen');
+  // The critical or high list knows the same events.
   await page.goto('/#security?severity=high');
-  await expect(panel(page).locator('[data-landing-filter]')).toContainText('Showing 3 critical or high events');
-  await expect(rows(page).filter({ hasText: 'Seen' })).toHaveCount(1);
+  await expect(panel(page).locator('[data-landing-filter]')).toContainText('Critical or high only: 3 events');
+  await expect(row(page, 'twin.example')).toContainText('Seen');
   await page.goto('/#security');
-  await rows(page).first().click();
-  // The older of the two alike leaves: the open, seen one is still here.
+  await openEvent(page, 'twin.example');
+  // The older of the two alike leaves: the open, seen row is still here.
   answer = () => ({ json: hub([twin, other]) });
   await page.getByRole('button', { name: /Refresh now/ }).first().click();
-  await expect(rows(page)).toHaveCount(2);
+  await expect(row(page, 'twin.example')).toContainText('2 requests');
   await expect(detail(page).getByRole('button', { name: 'Mark as not seen' })).toBeVisible();
-  await expect(unreviewed).toHaveText('1');
+  await expect(unreviewed).toHaveText('0');
   // Another account starts with nothing marked.
   await page.evaluate(() => window.dispatchEvent(new Event('bx:tenant-changed')));
   await expect(unreviewed).toHaveText('2');
 });
 
-test('recheck: with a new event on top, Back from a look-up and a reload open the same event', async ({ page }) => {
-  await world(page);
+test('review 4: a device search opens that device\'s request, and each other request opens in its place', async ({ page }) => {
+  const laptop = ev('shared.example', 5, 'HIGH', 'BLOCK', { device: 'laptop-a', policy_name: 'All offices' });
+  const printer = ev('shared.example', 30, 'LOW', 'LOG', { device: 'printer-b', network: 'Lab network', policy_name: 'Lab' });
+  await world(page, hub([laptop, printer]));
   await open(page);
-  await openEvent(page, SITE);
-  answer = () => ({ json: hub([ev('newer.baseline.example', 0, 'LOW', 'LOG'), ...TWENTY]) });
-  await page.getByRole('button', { name: /Refresh now/ }).first().click();
-  await expect(names(page).first()).toHaveText('newer.baseline.example');
-  await detail(page).getByRole('link', { name: 'Look up this website' }).click();
-  await expect(page).toHaveURL(/#dossier/);
-  await expect(panel(page)).toHaveCount(0);
-  for (const again of [() => page.goBack(), () => page.reload()]) {
-    await again();
-    await expect(rows(page)).toHaveCount(21);
-    await expect(detail(page).getByRole('heading')).toHaveText(SITE);
-    await expect(rows(page).filter({ hasText: SITE })).toHaveAttribute('aria-current', 'true');
-  }
+  await panel(page).getByLabel('Filter names or devices').fill('printer-b');
+  await openEvent(page, 'shared.example');
+  await expect(fact(page, 'Device at that time')).toHaveText('printer-b');
+  await expect(fact(page, 'Policy')).toHaveText('Lab');
+  await expect(fact(page, 'Network')).toHaveText('Lab network');
+  await detail(page).locator('.sec-others button', { hasText: 'laptop-a' }).click();
+  await expect(fact(page, 'Device at that time')).toHaveText('laptop-a');
+  await expect(fact(page, 'Policy')).toHaveText('All offices');
+  await expect(fact(page, 'Matched on')).toHaveText('seen-5');
+});
+
+test('review 7: the critical or high count under the table counts what the table shows', async ({ page }) => {
+  await world(page, hub(TWENTY, { counts: { critical: 1, high: 9, medium: 3, low: 4 } }));
+  await open(page);
+  const leftOut = panel(page).locator('[data-sec-left-out]');
+  await expect(leftOut).toContainText('3 of the 10 critical or high events are in this list.');
+  await panel(page).getByLabel('Filter names or devices').fill('store');
+  await expect(rows(page)).toHaveCount(1);
+  await expect(leftOut).toContainText('1 of the 10 critical or high events is in this list.');
+  await panel(page).getByLabel('Filter names or devices').fill('nothing-matches-this');
+  await expect(leftOut).toContainText('0 of the 10 critical or high events are in this list.');
+  // Show all clears the search, so the list it opens is not empty.
+  await panel(page).getByRole('button', { name: 'Show all 10', exact: true }).click();
+  await expect(page).toHaveURL(/#security\?severity=high$/);
+  await expect(panel(page).getByLabel('Filter names or devices')).toHaveValue('');
+  await expect(rows(page).first()).toBeVisible();
 });
 
 test('review 2: a read that never worked and an older one are each said, with one Try again', async ({ page }) => {
@@ -300,7 +310,7 @@ test('review 2: a read that never worked and an older one are each said, with on
   await expect(shared(page)).toContainText('Latest requests could not be read.');
   answer = () => ({ json: DEAD });
   await page.getByRole('button', { name: /Refresh now/ }).first().click();
-  await expect(shared(page)).toContainText(/Response summary, .* numbers could not be refreshed and show the reading from today, 7:00 AM\./);
+  await expect(shared(page)).toContainText(/Response summary and Threat events by hour could not be refreshed and show the reading from today, 7:00 AM\./);
   await expect(shared(page)).toContainText('Latest requests could not be read.');
   await expect(shared(page)).toHaveCount(1);
   await expect(shared(page).getByRole('button', { name: 'Try again' })).toHaveCount(1);
@@ -315,8 +325,7 @@ for (const view of ['novice', 'advanced'] as const) {
     await page.goto('/#security');
     await expect(page.getByTestId('hidden-panels')).toContainText('3 panels hidden');
     await expect(page.locator('[data-updated]').first()).toHaveText('Information is unavailable');
-    if (view === 'novice') await expect(shared(page)).toHaveCount(0);
-    else await expect(shared(page)).toHaveText(/^The Critical or high and Blocked numbers could not be read\./);
+    await expect(shared(page)).toHaveCount(0);
   });
 }
 
@@ -351,29 +360,30 @@ test('5 9: Block from an event names the website and the list first, and a doubl
 test('5: an event with no website offers no Block and says why', async ({ page }) => {
   await world(page, hub([ev('10.20.30.40', 1, 'HIGH', 'LOG'), ev('', 2, 'HIGH', 'LOG')]));
   await open(page);
-  for (const i of [0, 1]) {
-    await rows(page).nth(i).click();
+  for (const name of ['10.20.30.40', 'No name in this event']) {
+    await openEvent(page, name);
+    await expect(detail(page).getByRole('heading')).toHaveText(name);
     await expect(detail(page)).toContainText('This event has no website name, so there is nothing to block.');
     await expect(detail(page).locator('[data-block-site]')).toHaveCount(0);
   }
-  await expect(detail(page).getByRole('heading')).toHaveText('No name in this event');
 });
 
 test('6: the device and time are the event\'s own, and looking the device up says now', async ({ page }) => {
   await world(page, hub([ev('same.example', 5, 'HIGH', 'LOG', { device: 'laptop-a', policy_name: 'All offices' }), ev('same.example', 45, 'HIGH', 'BLOCK', { device: 'laptop-b' }), ev('old.example', 60 * 30, 'LOW', 'LOG', { device: '' })]));
   await open(page);
+  await expect(row(page, 'same.example')).toContainText('2 devices');
+  await expect(row(page, 'same.example').locator('td').nth(2)).toHaveText('1 logged, 1 blocked');
+  // The newest of its most serious requests.
+  await openEvent(page, 'same.example');
   await expect(fact(page, 'When')).toHaveText('Jan 1, 2026, 6:55 AM');
   await expect(fact(page, 'Device at that time')).toHaveText('laptop-a');
   await expect(fact(page, 'Policy')).toHaveText('All offices');
+  await expect(fact(page, 'Other requests for this name')).toHaveText('6:15 AM (blocked, laptop-b)');
   await expect(detail(page).getByRole('link', { name: 'Look up the device now' })).toHaveAttribute('href', /^#dossier\?.*q=laptop-a/);
   await expect(detail(page)).toContainText('which may be another device');
-  await rows(page).nth(1).click();
-  await expect(fact(page, 'Device at that time')).toHaveText('laptop-b');
-  await expect(fact(page, 'Policy')).toHaveText('Infoblox did not name one');
-  await expect(fact(page, 'When')).toHaveText('Jan 1, 2026, 6:15 AM');
   // Another day shows its date in the list, and no device is not a guess.
-  await expect(rows(page).nth(2)).toContainText('Dec 31, 2025');
-  await rows(page).nth(2).click();
+  await expect(row(page, 'old.example')).toContainText('Dec 31, 2025');
+  await openEvent(page, 'old.example');
   await expect(fact(page, 'Device at that time')).toHaveText('Not reported');
   await expect(detail(page).getByRole('link', { name: 'Look up the device now' })).toHaveCount(0);
 });
@@ -388,7 +398,7 @@ test('7: a missing Axur key says how to add it', async ({ page }) => {
   await page.route('**/api/axur*', (r) => r.fulfill({ json: { configured: false } }));
   await open(page);
   await expect(panel(page, 'security-axur-incidents')).toContainText('Axur needs a key. Add it in Settings > Integrations > Axur (brand protection).');
-  await expect(page.locator('[data-key="credentials"] .sec-num')).toHaveText('Not set up');
+  await expect(page.locator('[data-sec-other]')).not.toContainText('credentials');
 });
 
 test.describe('Novice', () => {
@@ -398,9 +408,9 @@ test.describe('Novice', () => {
     await world(page);
     await page.route('**/api/csp/asset-risk*', (r) => r.fulfill({ json: { status: 'error' } }));
     await open(page);
-    await expect(summary(page)).toHaveText('Last hour: 12 blocked · 8 logged · 3 critical or high');
+    await expect(summary(page)).toHaveText('Last hour: 12 blocked · 3 critical or high');
+    await expect(page.getByRole('button', { name: 'Arrange panels' })).toHaveCount(0);
     await expect(page.locator('.net-fold > summary')).toHaveText(PANELS.map(([n]) => (n === 'Device risk' ? `${n} Couldn't read it` : n)));
-    await expect(panel(page).getByRole('group', { name: 'Show by severity' })).toHaveCount(0);
     for (const [name, id] of PANELS) {
       await expect(panel(page, id)).toHaveCount(0);
       await page.locator('.net-fold > summary').getByText(new RegExp(`^${name}`)).click();
@@ -409,8 +419,17 @@ test.describe('Novice', () => {
     }
     await page.getByRole('button', { name: 'show every panel' }).click();
     for (const [, id] of PANELS) await expect(panel(page, id)).toBeVisible();
-    await expect(page.getByRole('region', { name: 'Headline numbers' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Arrange panels' })).toBeVisible();
+  });
+
+  test('7: the numbers with no page of their own open their panel', async ({ page }) => {
+    await world(page);
+    await open(page);
+    const other = page.locator('[data-sec-other]');
+    await expect(other).toHaveText('1 suspicious lookalike · No exposures reported · 9 exposed credentials from 2 suppliers');
+    await other.getByRole('button', { name: '9 exposed credentials from 2 suppliers' }).click();
+    await expect(panel(page, 'security-axur-incidents')).toBeVisible();
+    await expect(page.locator('.net-fold[open]')).toHaveCount(1);
   });
 
   test('2: the closed names say which of them the failed read hits', async ({ page }) => {
@@ -431,74 +450,60 @@ for (const view of ['novice', 'advanced'] as const) {
     answer = (high) => ({ json: high ? serious : hub(TWENTY) });
     await open(page, '#security?severity=high');
     const line = panel(page).locator('[data-landing-filter]');
-    await expect(line).toContainText('Showing 3 critical or high events, critical first.');
+    await expect(line).toContainText('Critical or high only: 3 events');
     const three = ['store.baseline.example', 'bad.baseline.example', 'account.baseline.example'];
     await expect(names(page)).toHaveText(three);
     await line.getByRole('button', { name: 'Show all' }).click();
-    await expect(rows(page)).toHaveCount(20);
-    await expect(names(page).first()).toHaveText('bad.baseline.example');
+    await expect(names(page)).toHaveText(ORDER);
     await page.goBack();
     await expect(names(page)).toHaveText(three);
   });
 }
 
-test('D E: a view switch keeps the event, find text, filters, order and place, and reads nothing', async ({ page }) => {
-  await world(page, hub(MANY));
+test('D E: a view switch keeps the open row and the filter text, and picking rows reads nothing', async ({ page }) => {
+  await world(page);
   await open(page);
-  await panel(page).getByRole('button', { name: 'low', exact: true }).click();
-  await panel(page).getByRole('searchbox').fill('baseline');
-  await pickOption(panel(page).getByLabel('Sort by'), { label: 'Time: oldest first' });
-  await expect(names(page).first()).toHaveText('host49.baseline.example');
-  await rows(page).nth(12).click();
-  await detail(page).getByRole('button', { name: 'Mark as seen' }).click();
-  const name = await detail(page).getByRole('heading').textContent();
+  await panel(page).getByRole('textbox', { name: 'Filter names or devices' }).fill('baseline');
+  await openEvent(page, SITE);
   await page.waitForLoadState('networkidle');
-  await page.evaluate(() => document.querySelector('[data-ev-row][aria-current]')!.scrollIntoView({ block: 'center' }));
-  const top = () => page.evaluate(() => Math.round(document.querySelector('[data-ev-row][aria-current]')!.getBoundingClientRect().top));
-  const before = await top();
   asked = [];
   for (const view of ['Novice', 'Advanced'] as const) {
     await toView(page, view);
-    await page.waitForTimeout(700);
-    await expect(detail(page).getByRole('heading')).toHaveText(name!);
-    await expect(detail(page).getByRole('button', { name: 'Mark as not seen' })).toBeVisible();
-    await expect(panel(page).getByRole('searchbox')).toHaveValue('baseline');
-    await expect(panel(page).getByRole('button', { name: 'low', exact: true })).toHaveAttribute('aria-pressed', 'true');
-    await expect(panel(page).getByLabel('Sort by')).toContainText('Time: oldest first');
-    await expect(names(page).first()).toHaveText('host49.baseline.example');
-    expect(Math.abs(await top() - before), `${view}: the open row stays where it was`).toBeLessThanOrEqual(2);
+    await expect(detail(page).getByRole('heading')).toHaveText(SITE);
+    await expect(panel(page).getByRole('textbox', { name: 'Filter names or devices' })).toHaveValue('baseline');
   }
-  // Picking rows reads nothing either.
-  await rows(page).nth(3).click();
-  await rows(page).nth(4).click();
+  await openEvent(page, 'bad.baseline.example');
+  await openEvent(page, 'store.baseline.example');
   await page.waitForTimeout(300);
-  expect(asked.filter((u) => !u.startsWith('/api/vault') && u !== '/api/data')).toEqual([]);
+  // The grid of every panel reads its saved order when it first appears; nothing else is read.
+  expect(asked.filter((u) => !u.startsWith('/api/vault') && u !== '/api/data' && u !== '/api/views')).toEqual([]);
   expect(writes).toEqual([]);
 });
 
-test('SEC-07: the list sorts by time, risk, name and response, and filters by response', async ({ page }) => {
+test('SEC-07: the filter box finds a name or a device', async ({ page }) => {
   await world(page);
   await open(page);
-  for (const [label, first] of [['Time: oldest first', 'files'], ['Risk: most serious first', 'store'], ['Name: A to Z', 'account'], ['Response: Z to A', 'watch']]) {
-    await pickOption(panel(page).getByLabel('Sort by'), { label });
-    await expect(names(page).first()).toHaveText(`${first}.baseline.example`);
-  }
-  await pickOption(panel(page).getByLabel('All responses'), 'Logged');
-  await expect(rows(page)).toHaveCount(8);
-  await expect(rows(page).locator('.ev-tag').getByText('Blocked', { exact: true })).toHaveCount(0);
-  await panel(page).getByRole('searchbox').fill('device-3');
-  await expect(names(page).first()).toBeVisible();
+  const box = panel(page).getByRole('textbox', { name: 'Filter names or devices' });
+  await box.fill('device-39');
+  await expect(names(page)).toHaveText(['files.baseline.example']);
+  await box.fill('PAY.');
+  await expect(names(page)).toHaveText(['pay.baseline.example']);
+  await box.fill('nothing-like-this');
+  await expect(panel(page)).toContainText('No names match “nothing-like-this”.');
 });
 
 test('J: the list works from the keyboard', async ({ page }) => {
   await world(page);
   await open(page);
-  await rows(page).nth(2).focus();
+  const button = panel(page).getByRole('button', { name: 'Details for bad.baseline.example' });
+  await button.focus();
   await page.keyboard.press('Enter');
-  await expect(detail(page).getByRole('heading')).toHaveText('store.baseline.example');
-  await expect(detail(page).getByRole('heading')).toBeFocused();
+  await expect(button).toHaveAttribute('aria-expanded', 'true');
+  await expect(detail(page).getByRole('heading')).toHaveText('bad.baseline.example');
+  await page.keyboard.press('Tab');
   await page.keyboard.press('Escape');
-  await expect(rows(page).nth(2)).toBeFocused();
+  await expect(detail(page)).toHaveCount(0);
+  await expect(button).toBeFocused();
 });
 
 for (const view of ['novice', 'advanced'] as const) for (const theme of ['light', 'dark'] as const) test(`J: pictures, no sideways scroll, 4.5:1 text and no button under 24px, ${view} ${theme}`, async ({ browser, baseURL }) => {
@@ -521,7 +526,7 @@ for (const view of ['novice', 'advanced'] as const) for (const theme of ['light'
   }
   await page.setViewportSize({ width: 1024, height: 900 });
   const faults = () => page.evaluate(() => {
-    const scope = [...document.querySelectorAll('.sec-list, .net-folds, .sec-read')];
+    const scope = [...document.querySelectorAll('.sec-calm, .sec-other, .net-folds, .sec-read')];
     const c = document.createElement('canvas').getContext('2d', { willReadFrequently: true })!;
     const px = (v: string) => { c.clearRect(0, 0, 1, 1); c.fillStyle = v; c.fillRect(0, 0, 1, 1); return [...c.getImageData(0, 0, 1, 1).data]; };
     const lum = (p: number[]) => { const [r, g, b] = p.slice(0, 3).map((v) => { v /= 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
@@ -534,7 +539,7 @@ for (const view of ['novice', 'advanced'] as const) for (const theme of ['light'
       const ratio = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
       if (ratio < 4.5) bad.push(`${ratio.toFixed(2)} ${el.textContent!.trim().slice(0, 30)}`);
     }
-    for (const el of scope.flatMap((s) => [...s.querySelectorAll<HTMLElement>('.ev-row, summary, .sec-severity button, .item-actions > a, .item-actions button')])) {
+    for (const el of scope.flatMap((s) => [...s.querySelectorAll<HTMLElement>('.sec-calm tbody tr, .sec-calm td > button, summary, .sec-actions > a, .sec-actions button')])) {
       if (el.offsetHeight && el.offsetHeight < 24) bad.push(`${el.offsetHeight}px ${el.textContent!.trim().slice(0, 30)}`);
     }
     return bad;

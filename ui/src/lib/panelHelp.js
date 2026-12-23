@@ -187,10 +187,6 @@ export const PANEL_HELP = {
     what: 'What happened to the flagged lookups: how many were stopped, how many were only written down, and how many there were.',
     look: 'The first figure counts critical events not yet seen, red when there are any. The last tile says Total events only when the true count is known; otherwise it says Events shown.',
   },
-  'security-triage-inbox': {
-    what: 'One row per flagged lookup, newest first: the name that was asked for, how risky it is, and whether it was blocked or only logged.',
-    look: 'Pick a row to see the device and time of that request. Mark as seen lasts for this visit. Block first shows the list and its policies; "Not confirmed" means it may or may not have applied.',
-  },
   'security-inventory': {
     what: 'How many security policies, threat lists, named lists, devices with the Infoblox app and servers sharing one address are set up on this account.',
     look: 'A count of what is set up, not a measure of what is protected. A row reads "unavailable" when that one source failed, and "none configured" when it really is empty.',
@@ -237,10 +233,6 @@ export const PANEL_HELP = {
   },
 
   // ---- Infra ----
-  'infra-host-triage': {
-    what: 'Your hosts, those needing a look first, ordered by reported status, stopped services and CPU or memory readings. Nothing here changes a host.',
-    look: 'Open a host for its services, load and saved settings. With every panel shown, you can filter by reason. Missing readings say not checked. A cut-short list says how many hosts were read.',
-  },
   'infra-service-health': {
     what: 'Whether the DNS, DHCP and Security services you have deployed are running, and how many of each are up.',
     look: 'Green is healthy, amber Review, red critical. A grey badge means that service was not listed because Infoblox sent only part of the list, so it is unknown rather than absent.',

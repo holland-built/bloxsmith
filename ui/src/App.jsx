@@ -480,7 +480,9 @@ export default function App() {
     setShowHeaderHelp(true)
   }
 
-  const calm = tab === 'overview' || tab === 'dns'
+  // The pages whose title sits in the top bar, named as the side menu names them.
+  const calm = tab === 'overview' || tab === 'dns' || tab === 'network' || tab === 'infra' || tab === 'security'
+  const calmTitle = tab === 'network' ? 'Addresses' : activeLabel
   const logo = brandDomain && <BrandLogoImg domain={brandDomain} bust={logoBust} className="h-5 w-5 rounded-mark" />
 
   return (
@@ -518,7 +520,7 @@ export default function App() {
                 <TabErrorBoundary tab={tab}>
                   <Suspense fallback={<TabLoading />}>
                     {/* Commit the heading with its page. Keep the old heading while a lazy page loads. */}
-                    {calm && titleSlot && createPortal(<h1>{activeLabel}</h1>, titleSlot)}
+                    {calm && titleSlot && createPortal(<h1>{calmTitle}</h1>, titleSlot)}
                     {shown || tab === 'health-report' ? <Active page={tab} title={activeLabel} pages={shownTabs} healthReport={healthReport} onOpenSettings={section => setShowAccounts(section)} /> : (
                       <p className="p-5 text-copy text-txt" data-group-off="">This page is switched off. Turn on {offNames(partsFor(TABS.find((t) => t.id === tab)?.gate || tab))} in Parts and settings.</p>
                     )}

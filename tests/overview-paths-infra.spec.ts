@@ -81,7 +81,6 @@ test('each Overview problem opens its own item or filtered list', async ({ page 
   await health(page, HEALTH);
   const destinations = [
     ['baseline-host-c', '#dossier?kind=server&q=baseline-host-c&id=infra%2Fhost%2Fbaseline-3'],
-    ['bad.baseline.example', '#dossier?q=bad.baseline.example'],
     ['3 critical or high security events', '#security?severity=high'],
     ['10.30.0.0/24', '#dossier?kind=network&q=10.30.0.0%2F24&id=ipam%2Fsubnet%2Fbaseline-3'],
     ['10.20.0.0/24', '#dossier?kind=network&q=10.20.0.0%2F24&id=ipam%2Fsubnet%2Fbaseline-2'],
@@ -98,7 +97,7 @@ test('each Overview problem opens its own item or filtered list', async ({ page 
     await expect.poll(() => page.evaluate(() => location.hash)).toBe(address);
     const kind = new URLSearchParams(address.split('?')[1]).get('kind');
     if (kind) await expect(page.locator(`[data-item-page="${kind}"]`)).toBeVisible();
-    else if (address.startsWith('#security')) await expect(page.locator('[data-panel-id="security-triage-inbox"]')).toBeVisible();
+    else if (address.startsWith('#security')) await expect(page.locator('[data-sec-list]')).toBeVisible();
     else await expect(page.getByRole('main')).toContainText(name);
   }
 });

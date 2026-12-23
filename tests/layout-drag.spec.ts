@@ -708,8 +708,9 @@ const TAB_PANEL_COUNTS: Record<string, number> = {
   // standing chrome on every deployment, configured or not — see the comment on
   // AxurPanel in ui/src/tabs/Security.jsx for why it does not hide itself when
   // AXUR_API_KEY is unset.
-  security: 14,
-  infra: 7, // Host triage joined the six existing panels on 2026-12-10
+  // 13 since 2026-12-23: the list of names sits above the grid, not in it.
+  security: 13,
+  infra: 6, // Host triage joined on 2026-12-10 and became the Servers list over the grid on 2026-12-23
   assets: 4, // 2 until 2026-11-17, when Coverage gaps and Discovery connections joined
   incidents: 5,
   audit: 3,
@@ -900,9 +901,8 @@ const TAB_CASES: TabCase[] = [
   {
     id: 'security',
     declared: [
-      // The first three are one hiddenPanelGroup run of three Cards — the
-      // exact shape that used to collapse into a single unnamed grid child.
-      'security-triage-inbox',
+      // The first two are what is left in the grid of one hiddenPanelGroup run
+      // of three — the list of names sits above the grid since 2026-12-23.
       'security-response-summary',
       'security-threat-events',
       'security-threat-feed-activity',
@@ -918,9 +918,9 @@ const TAB_CASES: TabCase[] = [
       'security-inventory',
     ],
     resizeSubject: 'security-response-summary',
-    // Events to check leads (the Risk tabs lead with their working table) and is
-    // already full width, so the keyboard step narrows it instead.
-    firstDeclaredSpan: 6,
+    // Response summary leads the grid at its declared two columns, so the
+    // keyboard step widens it.
+    firstDeclaredSpan: 2,
   },
 ];
 

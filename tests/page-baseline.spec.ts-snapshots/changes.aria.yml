@@ -27,16 +27,16 @@
         - rowheader "IP address2 · 1 failed":
           - heading "IP address" [level=2]
           - text: ""
-      - row /actor-gamma Automated account Changed Failed \d+:\d+ AM/:
-        - rowheader "actor-gamma":
-          - button "actor-gamma"
+      - row /Automatic job Automated account Changed Failed \d+:\d+ AM/:
+        - rowheader "Automatic job":
+          - button "Automatic job"
         - cell "Automated account"
         - cell "Changed"
         - cell "Failed"
         - cell /\d+:\d+ AM/
-      - row /actor-beta Automated account Changed Worked 7:\d+ AM Out of hours/:
-        - rowheader "actor-beta":
-          - button "actor-beta"
+      - row /Automatic job Automated account Changed Worked 7:\d+ AM Out of hours/:
+        - rowheader "Automatic job":
+          - button "Automatic job"
         - cell "Automated account"
         - cell "Changed"
         - cell "Worked"
@@ -46,9 +46,9 @@
         - rowheader "Network1":
           - heading "Network" [level=2]
           - text: ""
-      - row /actor-beta Automated account Changed Worked \d+:\d+ AM/:
-        - rowheader "actor-beta":
-          - button "actor-beta"
+      - row /Automatic job Automated account Changed Worked \d+:\d+ AM/:
+        - rowheader "Automatic job":
+          - button "Automatic job"
         - cell "Automated account"
         - cell "Changed"
         - cell "Worked"
@@ -58,9 +58,9 @@
         - rowheader "DNS record1 · 1 deleted":
           - heading "DNS record" [level=2]
           - text: ""
-      - row /actor-alpha Automated account Deleted Worked 8:\d+ AM/:
-        - rowheader "actor-alpha":
-          - button "actor-alpha"
+      - row /Automatic job Automated account Deleted Worked 8:\d+ AM/:
+        - rowheader "Automatic job":
+          - button "Automatic job"
         - cell "Automated account"
         - cell "Deleted"
         - cell "Worked"
@@ -70,9 +70,9 @@
         - rowheader "DNS zone1":
           - heading "DNS zone" [level=2]
           - text: ""
-      - row /actor-alpha Automated account Changed Worked 6:\d+ AM Out of hours/:
-        - rowheader "actor-alpha":
-          - button "actor-alpha"
+      - row /Automatic job Automated account Changed Worked 6:\d+ AM Out of hours/:
+        - rowheader "Automatic job":
+          - button "Automatic job"
         - cell "Automated account"
         - cell "Changed"
         - cell "Worked"

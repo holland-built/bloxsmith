@@ -6,7 +6,6 @@ import { formatTime, formatWhen } from './dates.js'
 
 const n = (v) => v.toLocaleString()
 const text = (v) => (typeof v === 'string' || typeof v === 'number' ? String(v).trim() : '')
-const list = (d) => (Array.isArray(d?.events) ? d.events : [])
 
 // What the policy did, in the words every place on the page uses. Only "block"
 // stopped the request; a logged one went through. A redirect is in the server's
@@ -122,27 +121,59 @@ export function eventRows(events, { ids = [], keep = () => true, seen = {}, now 
 }
 const look = (r) => JSON.stringify([r.title, r.time, r.risk, r.response.word])
 
-export const NEWEST = { key: 'time', dir: 'desc' }
-export const MOST_SERIOUS = { key: 'risk', dir: 'asc' }
-export const EVENT_SORTS = [
-  { key: 'time', label: 'Time', first: 'desc', asc: 'oldest first', desc: 'newest first' },
-  { key: 'risk', label: 'Risk', asc: 'most serious first', desc: 'least serious first' },
-  { key: 'name', label: 'Name', asc: 'A to Z', desc: 'Z to A' },
-  { key: 'response', label: 'Response', asc: 'A to Z', desc: 'Z to A' },
-]
-
 const serious = (d) => (Number.isFinite(d?.counts?.critical) && Number.isFinite(d?.counts?.high) ? d.counts.critical + d.counts.high : null)
 
-/** "Last hour: 12 blocked · 8 logged · 3 critical or high". A count that was not sent is "not known", never 0. */
+/** "Last hour: 12 blocked · 3 critical or high". A count that was not sent is "not known", never 0. */
 export function summaryLine(d) {
   const part = (v, words) => (Number.isFinite(v) ? `${n(v)} ${words}` : `${words} not known`)
-  return `${isSample(d) ? `Newest ${n(countedOf(d))} events` : 'Last hour'}: ${[part(d?.blocked, 'blocked'), part(d?.logged, 'logged'), part(serious(d), 'critical or high')].join(' · ')}`
+  return `${isSample(d) ? `Newest ${n(countedOf(d))} events` : 'Last hour'}: ${[part(d?.blocked, 'blocked'), part(serious(d), 'critical or high')].join(' · ')}`
 }
 
-/** How many counted critical or high events the plain list leaves out, or null. */
-export function seriousLeftOut(d) {
+/**
+ * One row per name for the Security table, out of eventRows' rows: critical
+ * first, then high, then the rest, newest first within each. `lead` is the
+ * newest of the most serious requests, the one the opened row describes. A
+ * request without a name stays a row of its own.
+ */
+export function nameGroups(rows) {
+  const by = new Map()
+  for (const r of rows) {
+    const key = text(r.event.qname) || r.id
+    if (!by.has(key)) by.set(key, [])
+    by.get(key).push(r)
+  }
+  const groups = [...by].map(([id, all]) => {
+    const lead = leadOf(all)
+    const rank = lead.sort.risk
+    const newest = all.reduce((a, b) => (at(b) > at(a) ? b : a))
+    const words = new Map()
+    for (const r of all) words.set(r.response.word, (words.get(r.response.word) ?? 0) + 1)
+    const devices = new Set(all.map((r) => r.device).filter(Boolean))
+    return {
+      id, rows: all, lead, rank, risk: lead.risk, title: lead.title, last: newest.time, time: at(newest),
+      response: words.size === 1 ? lead.response.word : [...words].map(([w, c]) => `${n(c)} ${w.toLowerCase()}`).join(', '),
+      count: `${n(all.length)} ${all.length === 1 ? 'request' : 'requests'}`,
+      device: devices.size > 1 ? `${n(devices.size)} devices` : [...devices][0] ?? 'Not reported',
+      seen: all.every((r) => r.seen),
+    }
+  })
+  return groups.sort((a, b) => Math.min(a.rank, 2) - Math.min(b.rank, 2) || b.time - a.time)
+}
+
+const at = (r) => r.sort.time ?? -Infinity
+/** The newest of the most serious requests in `rows`. */
+export function leadOf(rows) {
+  const rank = Math.min(...rows.map((r) => r.sort.risk))
+  return rows.filter((r) => r.sort.risk === rank).reduce((a, b) => (at(b) > at(a) ? b : a))
+}
+
+/**
+ * How many counted critical or high events the table leaves out, or null.
+ * `shown` is the eventRows rows the table shows, after any search and limit.
+ */
+export function seriousLeftOut(d, shown) {
   const all = serious(d)
-  const here = list(d).filter((e) => riskRank(e.severity) <= 1).length
+  const here = shown.filter((r) => r.sort.risk <= 1).length
   return all !== null && all > here ? { all, here } : null
 }
 
