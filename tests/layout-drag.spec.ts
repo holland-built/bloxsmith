@@ -67,10 +67,10 @@ test.beforeEach(async ({ page }, testInfo) => {
 const VIEW = '__layout_overview';
 
 // The declared JSX order in Overview.jsx's <CardGrid layoutKey="overview">.
-// Eight: the key numbers are above the grid. dns-hero is declared across two
+// Six charts. dns-hero is declared across two
 // of the six tracks. Tests below compare against the span a panel had
 // before the gesture rather than asserting an empty inline span.
-const DECLARED_ORDER = ['dns-hero', 'overview-hosts', 'overview-subnets', 'overview-threat-lookups', 'overview-dns-days', 'overview-services', 'license-inventory', 'licence-use'];
+const DECLARED_ORDER = ['dns-hero', 'overview-hosts', 'overview-subnets', 'overview-threat-lookups', 'overview-dns-days', 'overview-services'];
 
 type Page = import('@playwright/test').Page;
 
@@ -180,7 +180,7 @@ test('P9a: dragging card A past card B persists the new order and it survives a 
   // dns-hero is first; drop it on the right half of the card in slot 1.
   await dragOntoRightHalfOf(page, 'dns-hero', 1);
 
-  const AFTER_DRAG = ['overview-hosts', 'dns-hero', 'overview-subnets', 'overview-threat-lookups', 'overview-dns-days', 'overview-services', 'license-inventory', 'licence-use'];
+  const AFTER_DRAG = ['overview-hosts', 'dns-hero', 'overview-subnets', 'overview-threat-lookups', 'overview-dns-days', 'overview-services'];
   expect(await domOrder(page)).toEqual(AFTER_DRAG);
 
   const blob = await savedBlob(request);
@@ -204,7 +204,7 @@ test('two drags in a row keep DOM order and visual order in step', async ({ page
 
   // Swap the first two panels twice; the rest stay where they are.
   await dragOntoRightHalfOf(page, 'dns-hero', 1);
-  expect(await domOrder(page)).toEqual(['overview-hosts', 'dns-hero', 'overview-subnets', 'overview-threat-lookups', 'overview-dns-days', 'overview-services', 'license-inventory', 'licence-use']);
+  expect(await domOrder(page)).toEqual(['overview-hosts', 'dns-hero', 'overview-subnets', 'overview-threat-lookups', 'overview-dns-days', 'overview-services']);
 
   // Dropped on the RIGHT half of the card in slot 1, so it lands after that
   // card, not before it.
@@ -363,13 +363,13 @@ test('P9c: a keyboard-only run moves a card a position, changes its span, and bo
   await page.keyboard.press('Enter');
   expect(await activeHandlePanel(page)).toBe('dns-hero');
   await expect(page.locator('[data-panel-id="dns-hero"] [data-layout-handle]')).toHaveAttribute('aria-pressed', 'true');
-  expect(await liveText(page)).toContain('Position 1 of 8');
+  expect(await liveText(page)).toContain('Position 1 of 6');
 
   // One position right: dns-hero lands between Hosts and Subnets.
   await page.keyboard.press('ArrowRight');
-  expect(await liveText(page)).toBe('Moved to position 2 of 8');
+  expect(await liveText(page)).toBe('Moved to position 2 of 6');
 
-  const AFTER_MOVE = ['overview-hosts', 'dns-hero', 'overview-subnets', 'overview-threat-lookups', 'overview-dns-days', 'overview-services', 'license-inventory', 'licence-use'];
+  const AFTER_MOVE = ['overview-hosts', 'dns-hero', 'overview-subnets', 'overview-threat-lookups', 'overview-dns-days', 'overview-services'];
   expect(await domOrder(page)).toEqual(AFTER_MOVE);
   // Focus survived two re-sorts of the real DOM children.
   expect(await activeHandlePanel(page)).toBe('dns-hero');
@@ -590,11 +590,19 @@ test('at a narrow breakpoint the announced width is what renders, not the stored
   // six-column fixture while both files ran at once, so start from an empty
   // saved-layout list regardless of what another worker is writing.
   await page.route('**/api/views', r => r.fulfill({ json: { views: [] } }));
-  await gotoOverview(page, 1024, 2400);
+  await page.addInitScript(() => {
+    localStorage.setItem('overview.Details', 'open');
+  });
+  // Details uses the standard grid, which has two tracks below 768px.
+  await page.setViewportSize({ width: 720, height: 2400 });
+  await page.goto('/#overview');
+  await expect(page.locator('[data-panel-id="license-inventory"]')).toBeVisible();
+  await page.locator('.ov-fold summary').first().click();
+  await expect(page.locator('[data-card-grid]')).toHaveCount(1);
   const { trackCount } = await geometry(page);
   expect(trackCount).toBe(2);
 
-  // This panel fills both columns here; the charts sit two to a row.
+  // This table fills both columns here.
   await tabToHandle(page, 'license-inventory');
   await page.keyboard.press('Enter');
 
@@ -689,7 +697,7 @@ test('a grid whose DOM holds a panel its children cannot name says so, loudly', 
 // counted in the browser on 2026-08-08 and written down by hand. `provision`
 // is the network mode, which is the one it opens on.
 const TAB_PANEL_COUNTS: Record<string, number> = {
-  overview: 8, // 3 until 2026-12-12, when the five new charts joined
+  overview: 6, // 3 until 2026-12-12, when the five new charts joined
   daily: 5,
   network: 7, // 4 until 2026-11-16, when Overlapping ranges joined; 5 until 2026-11-20, when DHCP Requests joined; 6 until 2026-12-07, when Cloud: planned vs built joined
   dns: 10, // 8 until 2026-11-20, when DNS Answers — 24h joined, then Failed Lookups
@@ -1136,3 +1144,10 @@ for (const tab of TAB_CASES) {
     });
   });
 }
+
+// Exercise the panels with their sections already open.
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('overview.Charts', 'open');
+  });
+});
