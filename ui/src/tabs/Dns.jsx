@@ -336,7 +336,7 @@ export default function Dns() {
   return (
     <KeepPlace when={advanced} find={lookedAt} again={lookedAtAgain}>
     <div className="w-full px-8 pt-7 pb-10 ov-look dns-page" onClickCapture={onClickCapture}>
-      <ZoneTime at={held.at} />
+      <ZoneTime at={held.at} failed={zonesFailed} />
       <ZoneList zones={held.value?.zones ?? zones} loading={data.loading} failed={zonesFailed} cut={zonesCut} />
       {advanced && <HeadlineStrip label="Headline numbers" items={stripItems(numbers)} />}
       {/* One grid in both views, so the list is the same list after a switch.
@@ -1164,8 +1164,11 @@ function DtcLbdnPanel({ panelId, dtcLbdn }) {
   )
 }
 
-function ZoneTime({ at }) {
+function ZoneTime({ at, failed }) {
   useTick()
   const header = document.getElementById('calm-time')
-  return header && at ? createPortal(updatedWords(at), header) : null
+  const text = failed
+    ? (at ? "Couldn't refresh · " + updatedWords(at) : 'Information is unavailable')
+    : at && updatedWords(at)
+  return header && text ? createPortal(<span data-updated="">{text}</span>, header) : null
 }
