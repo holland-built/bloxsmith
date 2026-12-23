@@ -269,9 +269,25 @@ export const test = base.extend<{ view: 'novice' | 'advanced' | null }>({
 
 export { expect };
 
+/**
+ * On Overview and DNS the "Parts and settings" button sits in the header's "…"
+ * menu (aria-label "More pages"); elsewhere it is in the top bar. Opens the "…"
+ * menu first when the page has one and it is shut.
+ */
+export async function openMore(page: Page) {
+  const more = page.locator('.calm-top details');
+  if (await more.count() && !(await more.evaluate((d) => (d as HTMLDetailsElement).open))) await more.locator('summary').click();
+}
+
+/** Opens the "Parts and settings" menu, wherever the page puts its button. */
+export async function openPartsMenu(page: Page) {
+  await openMore(page);
+  await page.getByRole('button', { name: 'Parts and settings' }).click();
+}
+
 /** Settings is the last line of the header's "Parts and settings" menu. */
 export async function openSettings(page: Page) {
-  await page.getByRole('button', { name: 'Parts and settings' }).click();
+  await openPartsMenu(page);
   // With an update waiting the line says so after its name.
   await page.getByRole('dialog', { name: 'Parts and settings' }).getByRole('button', { name: /^Settings/ }).click();
 }
@@ -286,6 +302,7 @@ export async function showEveryPanel(page: Page, on: boolean) {
     const b = (await what.boundingBox())!;
     await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2);
   };
+  await openMore(page);
   const button = page.getByRole('button', { name: 'Parts and settings' });
   await expect(button).toBeInViewport();
   await press(button);

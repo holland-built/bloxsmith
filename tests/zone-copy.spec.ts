@@ -1,5 +1,5 @@
 import { pickOption } from './pick-option';
-import { test, expect } from './fixtures';
+import { test, expect, openPartsMenu } from './fixtures';
 import { installBaselineWorld } from './page-fixtures';
 import type { Page, Route } from '@playwright/test';
 import { expectBoundedScroll } from './scroll-box-helpers';
@@ -175,7 +175,7 @@ test('switching Dashboard off during a copy keeps the page until the result is c
   await wizard.getByRole('button', { name: 'Next', exact: true }).click();
   await wizard.getByRole('button', { name: 'Copy zone and records', exact: true }).click();
   await expect(wizard.getByText('Copying the zone and records…')).toBeVisible();
-  await page.getByRole('button', { name: 'Parts and settings' }).click();
+  await openPartsMenu(page);
   await page.getByRole('checkbox', { name: 'Dashboard' }).click();
   await expect(page.getByRole('checkbox', { name: 'Dashboard' })).not.toBeChecked();
   await page.keyboard.press('Escape');
@@ -191,7 +191,7 @@ test('a copy check answered after Automation was switched off offers nothing to 
   const wizard = await setup(page);
   await page.route('**/api/groups', (r) => { Object.assign(groups, r.request().postDataJSON()); return json(r, { ok: true, groups }); });
   await page.route('**/api/vault/status*', (r) => json(r, { exists: true, ready: true, unlocked: true, vaultMode: true, active: 'source', tenants: [{ id: 'source', label: 'Source' }], groups }));
-  await page.getByRole('button', { name: 'Parts and settings' }).click();
+  await openPartsMenu(page);
   const tick = page.getByRole('checkbox', { name: 'Automation' });
   await tick.click();
   await expect(tick).not.toBeChecked();

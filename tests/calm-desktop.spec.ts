@@ -15,6 +15,9 @@ test('Desktop dashboard and inline record preview', async ({ page }) => {
   await page.route('**/api/data*', r => r.fulfill({json:{...data,zones}}))
   await page.goto('/#overview')
   await expect(page.locator('.ov-change')).toHaveCount(5)
+  // The side menu's amber count is the heading's count.
+  await expect(page.locator('.ov-status')).toContainText('6 things need you')
+  await expect(page.locator('.calm-side [data-menu-count]')).toHaveText('6')
   await expect(page.locator('#calm-time')).toContainText('Updated')
   await page.evaluate(() => document.fonts.ready)
   if (process.env.EXPORT_MOCK_SCREENS) console.log('SNAPoverview='+(await page.screenshot()).toString('base64'))

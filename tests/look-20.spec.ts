@@ -1,4 +1,4 @@
-import { test, expect, showEveryPanel } from './fixtures';
+import { test, expect, openMore, showEveryPanel } from './fixtures';
 import type { Page, Route } from '@playwright/test';
 import { pickOption } from './pick-option';
 import { nextStep, pickNetwork, wizard } from './wizard-helpers';
@@ -67,7 +67,13 @@ const single = (page: Page, run: string) => page.locator(`[data-made-list] [data
 const empty = (page: Page, run: string) => page.locator(`[data-made-list] [data-made-item="job:${run}"]`);
 const undo = (page: Page, id = 'j1') => job(page, id).getByRole('button', { name: /^Undo / });
 const plan = (page: Page) => page.locator('[data-remove-plan]');
-const part = (page: Page, name: string) => page.getByRole('navigation', { name: 'Parts' }).getByRole('link', { name, exact: true }).click();
+// Overview and DNS list the parts in the header's "…" menu; other pages in the top bar.
+const part = async (page: Page, name: string) => {
+  await openMore(page);
+  const calm = await page.locator('.calm-top').count();
+  await page.getByRole('navigation', { name: calm ? 'All parts' : 'Parts' }).getByRole('link', { name, exact: true }).click();
+};
+// "All changes" became History, which now holds the changes and the audit log.
 const sub = (page: Page, name: string) => page.locator('.frame-sub').getByRole('link', { name, exact: true }).click();
 const again = (page: Page) => page.getByRole('button', { name: 'Refresh now' }).first().click();
 const view = (page: Page, name: 'Novice' | 'Advanced') => showEveryPanel(page, name === 'Advanced');
@@ -81,7 +87,7 @@ test('4: task 8, the person behind 500 newer changes is three presses from Overv
   await world(page, { rolling: newer, day: (kind) => (kind === 'people' ? answer([SAM]) : answer(busy, { truncated: true })) });
   await page.goto('/#overview');
   await part(page, 'Automation');
-  await sub(page, 'All changes');
+  await sub(page, 'History');
   await press(page, 'Yesterday');
   await expect(rows(page).first()).toContainText('Changed a DNS zone');
   await expect(rows(page).first()).toContainText('sam.rivera · Infoblox Portal');
@@ -121,7 +127,7 @@ test('4, 6: task 6, Undo is two presses, sends a dry check only, and nothing is 
   await undo(page).click();
   await plan(page).getByRole('button', { name: 'Make these 2 changes' }).dblclick();
   // Going to another page while it is being sent does not lose the answer.
-  await sub(page, 'All changes');
+  await sub(page, 'History');
   await expect(page.getByRole('group', { name: 'Which changes' })).toBeVisible();
   await sub(page, 'Made in Bloxsmith');
   await expect(page.getByText('Nothing made in Bloxsmith is still there.')).toBeVisible();
@@ -243,7 +249,7 @@ test('recheck 1: a job that ended with nothing recorded stays in the list and sa
   await shoot(page, 'ended-job');
   // Still there after another read, and after a look at another page.
   await again(page);
-  await sub(page, 'All changes');
+  await sub(page, 'History');
   await expect(page.getByRole('group', { name: 'Which changes' })).toBeVisible();
   await page.goBack();
   await expect(line).toContainText(LOST);
@@ -482,11 +488,11 @@ test('G: a link to yesterday works, again after leaving it, and with Back', asyn
   await world(page);
   await openYesterday(page);
   await press(page, 'Last 24 hours');
-  await expect(page).toHaveURL(/#changes$/);
+  await expect(page).toHaveURL(/#history$/);
   await expect(page.locator('[data-changes-group]').first()).toBeVisible();
   await page.goBack();
   await expect(rows(page).first()).toBeVisible();
-  await sub(page, 'All changes');
+  await sub(page, 'History');
   await expect(day(page)).toHaveCount(0);
   await page.evaluate(() => { location.hash = '#changes?day=yesterday'; });
   await expect(rows(page).first()).toBeVisible();
