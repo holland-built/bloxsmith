@@ -76,9 +76,17 @@ function More({ links, current }) {
     setFlyout(false)
   }, [current])
   useEffect(() => {
+    // scrollIntoView on the current link changes where Chromium starts Tab.
+    // Move only the list's scrollbar, leaving the page and keyboard alone.
     const menu = button.current?.closest('.menu')
-    menu?.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest' })
-  }, [current, open])
+    const link = menu?.querySelector('[aria-current]')
+    if (!link) return
+    const list = (phone && link.closest('.calm-more')) || menu
+    const bounds = list.getBoundingClientRect()
+    const row = link.getBoundingClientRect()
+    if (row.top < bounds.top) list.scrollTop += row.top - bounds.top
+    else if (row.bottom > bounds.bottom) list.scrollTop += row.bottom - bounds.bottom
+  }, [current, open, phone])
   useEffect(() => {
     if (!flyout) return
     function dismiss(e) {
