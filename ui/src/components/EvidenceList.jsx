@@ -399,7 +399,7 @@ export default function EvidenceList({
             </Empty>
           ) : (
             <ul className="ev-rows">
-              {visible.map((row) => <li key={row.id} {...row.attrs}><Row row={row} width={width} picked={row.id === picked?.id} onPick={onPick} /></li>)}
+              {visible.map((row) => <li key={row.id} {...row.attrs}><Row row={row} width={width} picked={row.id === picked?.id} onPick={onPick} />{row.action}</li>)}
             </ul>
           )}
         {matching.length > shown && (

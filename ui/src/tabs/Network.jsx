@@ -1,3 +1,5 @@
+import InlineChange from '../components/InlineChange.jsx'
+import { useReadOnly } from '../lib/writeTarget.js'
 import { subnetBands } from '../lib/inventoryCharts.js'
 import TextInput from '../components/ax/TextInput.jsx'
 import Button from '../components/ax/Button.jsx'
@@ -772,6 +774,19 @@ function NetworkDetail({ row, checked, onSpace }) {
   )
 }
 
+function NextFree({ row, target, close }) {
+  return <InlineChange target={target} url="/api/selfservice/allocate"
+    input={{ subnet_id: row.raw.id, count: 1 }} title={`Reserve next free in ${row.title}`}
+    verb="Reserve" onClose={close} check={reply => !!reply.addresses?.[0]?.address}
+    preview={reply => {
+      const address = reply.addresses?.[0]?.address
+      if (!address) return 'No free address offered.'
+      return <><strong>{address}</strong> offered. The next free address may change before you reserve it.
+        {reply.warnings?.length > 0 && <p className="text-warn">Also in use in another IP space.</p>}</>
+    }}
+    result={reply => reply.addresses?.[0]?.address ? `Reserved ${reply.addresses[0].address}.` : 'Reservation sent. Check History for the address.'} />
+}
+
 function ExhaustionTable({ panelId, via, subnets, totals, hp, subnetsStatus, loading, readFailed, readAtRef, overlaps, items, advanced, unusedPaging, innerRef }) {
   // Only a real percentage is a filter. Anything else in the address is ignored.
   const askedUtil = hp.minUtil?.trim() ? Number(hp.minUtil) : NaN
@@ -816,8 +831,18 @@ function ExhaustionTable({ panelId, via, subnets, totals, hp, subnetsStatus, loa
   const shared = useMemo(() => sharedRanges(overlaps?.groups), [overlaps])
   // Every matching row goes to the list, which shows 25 and says how many there
   // are: a cut made here is one nothing on screen could admit to.
+  const target = useReadOnly()
+  const [reserve, setReserve] = useState(null)
   const rows = useMemo(() => networkRows(filtered, { all: unused ? filtered : subnets, spaces, shared })
-    .map((r) => (advanced ? { ...r, extra: <UseBar use={r.use} /> } : r)), [filtered, unused, subnets, spaces, shared, advanced])
+    .map((r) => ({
+      ...r, extra: advanced ? <UseBar use={r.use} /> : null,
+      action: r.raw.id && !target.partOff && <div className="px-3 pb-2">
+        {reserve === r.id
+          ? <NextFree key={target.id} row={r} target={target} close={() => setReserve(null)} />
+          : <button type="button" className="text-link text-note cursor-pointer disabled:opacity-50" disabled={target.blocked || readFailed}
+              title={target.off} onClick={() => setReserve(r.id)}>Reserve next free</button>}
+      </div>,
+    })), [filtered, unused, subnets, spaces, shared, advanced, target, reserve, readFailed])
 
   // Arriving on a "N% full or more" address: the list in view once it has
   // loaded. Once per address, so a 30s poll never moves the page.

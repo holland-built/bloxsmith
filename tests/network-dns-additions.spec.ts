@@ -199,3 +199,22 @@ test('DNS inline Create waits for the edited value and uses its preview account'
   await expect(panel).toContainText('Created the A record');
   expect(sent.at(-1)).toMatchObject({ dry: false, account: 'mock/-', zone_id: ZONES[0].id, value: '192.0.2.11' });
 });
+
+test('network offers the next free address before reserving it', async ({ page }) => {
+  await allowMockChanges(page);
+  const sent: object[] = [];
+  await page.route('**/api/selfservice/allocate', route => {
+    const body = route.request().postDataJSON();
+    sent.push(body);
+    return fulfillJson(route, { ok: true, addresses: [{ address: '10.0.0.20' }], account: 'mock/-' });
+  });
+  await network(page);
+  const networkRow = table(page).locator('li').filter({ hasText: '10.0.0.0' }).last();
+  await networkRow.getByRole('button', { name: 'Reserve next free' }).click();
+  const panel = page.locator('.inline-change');
+  await expect(panel).toContainText('10.0.0.20 offered');
+  expect(sent).toEqual([{ dry: true, subnet_id: 's1', count: 1 }]);
+  await panel.getByRole('button', { name: 'Reserve', exact: true }).click();
+  await expect(panel).toContainText('Reserved 10.0.0.20');
+  expect(sent[1]).toMatchObject({ dry: false, account: 'mock/-', subnet_id: 's1', count: 1 });
+});

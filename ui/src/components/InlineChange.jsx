@@ -8,7 +8,7 @@ import './InlineChange.css'
 
 // Reset invalidates even a preview still in flight. Each edit has its own
 // generation, including when the user types and then deletes a character.
-export default function InlineChange({ target, url, input, title, verb, result, onClose, children, check }) {
+export default function InlineChange({ target, url, input, title, verb, result, onClose, children, check, preview }) {
   const flow = useWriteFlow(url)
   const gate = useRefGate()
   const body = JSON.stringify(input)
@@ -28,7 +28,7 @@ export default function InlineChange({ target, url, input, title, verb, result, 
     <h3>{title}</h3>
     {children && <fieldset disabled={flow.applying || done} onChangeCapture={flow.reset}>{children}</fieldset>}
     <div role="status">
-      {done ? flow.message : stop || flow.error || (flow.applying ? 'Sending…' : reply ? children
+      {done ? flow.message : stop || flow.error || (flow.applying ? 'Sending…' : reply ? preview ? preview(reply) : children
         ? (!reply.account ? 'Could not verify the account.' : reply.duplicate_check === 'unavailable' ? 'Could not check for duplicates.' : '✓ No duplicate record found.')
         : null : input && 'Checking…')}
     </div>
