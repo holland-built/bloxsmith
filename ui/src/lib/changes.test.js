@@ -566,4 +566,12 @@ test("Overview's list keeps people's changes and folds every automatic one into 
   assert.equal(recentLines(rows.filter((r) => r.who_kind === 'person')).length, 5)
   // Two different jobs are named together.
   assert.equal(recentLines([auto(1, 'auth_zone'), { ...auto(2, 'auth_zone'), who_role: 'ib-x-dns-admin' }])[0].auto.who, 'Automatic jobs')
+  // A person called test.… keeps a line of their own.
+  assert.equal(recentLines([auto(1, 'auth_zone'), person(2, 'test.engineer@example.com')])[0].row.user, 'test.engineer@example.com')
+  // Reads are not changes, and Worked needs every result to say so.
+  const fold = (more) => recentLines([auto(3, 'auth_zone'), { ...auto(2, 'auth_zone'), action: 'GET' }, { ...auto(1, 'auth_zone'), action: 'list_zones' }, ...more]).find((l) => l.auto).auto
+  assert.deepEqual([fold([]).count, fold([]).failed, fold([]).unknown], [1, 0, false])
+  assert.equal(fold([{ ...auto(0, 'auth_zone'), result: '' }]).unknown, true)
+  assert.equal(fold([{ ...auto(0, 'auth_zone'), result: 'unknown' }]).unknown, true)
+  assert.equal(fold([{ ...auto(0, 'auth_zone'), result: 'failed: denied' }]).failed, 1)
 })

@@ -49,7 +49,7 @@ function Recent() {
             <small title={formatDay(auto.newestTs)}>{formatTime(auto.newestTs)}</small>
             <span>{auto.who} changed {auto.what}{' '}<small>{auto.count.toLocaleString()} {auto.count === 1 ? 'change' : 'changes'} since {formatTime(auto.sinceTs)}</small></span>
             <span>Automatic</span>
-            <span className={auto.failed ? 'text-crit' : 'text-muted'}>{auto.failed ? auto.failed.toLocaleString() + ' failed' : 'Worked'}</span>
+            <span className={auto.failed ? 'text-crit' : 'text-muted'}>{auto.failed ? auto.failed.toLocaleString() + ' failed' : auto.unknown ? 'Unknown' : 'Worked'}</span>
           </div> :
           <div className="ov-change" key={r.id || i}>
             <small title={formatDay(r.ts)}>{formatTime(r.ts)}</small>

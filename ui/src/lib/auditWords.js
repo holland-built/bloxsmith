@@ -161,12 +161,19 @@ export function plainRequest(detail) {
 // go/internal/dashboard/csp.go; yesterday.test.js holds the two lists together).
 export const PROGRAM_NAMES = ['provider_id', 'ngp.device', 'service.', 'federation', 'test.']
 
-/** A change made by a program, not a person: an automated account, or a program's name. */
+/**
+ * A change made by Infoblox's own automatic jobs: an automated account, or a
+ * provider account ("provider_id.…"). Only those two: a person whose sign-in
+ * starts with "test." or "service." is still a person, and is shown by name.
+ */
 export function isAutomatic(row) {
   const kind = String(row?.who_kind ?? '').trim().toLowerCase()
   const user = String(row?.user ?? '').trim().toLowerCase()
-  return kind === 'service' || kind === 'device' || PROGRAM_NAMES.some((p) => user.startsWith(p))
+  return kind === 'service' || user.startsWith('provider_id.')
 }
+
+/** A read ("GET", "list…"), which changes nothing. */
+export const isRead = (row) => /^(get|read|list)/i.test(String(row?.action ?? '').trim())
 
 // Infoblox's own automatic jobs, by the role their account holds.
 const JOB = { 'ib-x-cloud-discovery-admin': 'Cloud discovery', 'ib-x-dns-admin': 'DNS automation' }

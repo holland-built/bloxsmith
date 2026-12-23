@@ -13,7 +13,7 @@
 // (csp.go `_order_by: created_at desc`) and never appears on a row, so no rule
 // below may read it.
 
-import { isAutomatic, jobName, pluralWord, resourceWord } from './auditWords.js'
+import { isAutomatic, isRead, jobName, pluralWord, resourceWord } from './auditWords.js'
 
 export const DAY_MS = 24 * 60 * 60 * 1000
 
@@ -409,7 +409,8 @@ export function shortActor(user) {
  */
 export function recentLines(rows, shown = 5) {
   const list = (Array.isArray(rows) ? rows : []).filter((r) => Number.isFinite(tsMs(r))).sort((a, b) => tsMs(b) - tsMs(a))
-  const autos = list.filter(isAutomatic)
+  // The folded line is about changes: an automatic job's reads are left out.
+  const autos = list.filter((r) => isAutomatic(r) && !isRead(r))
   const people = list.filter((r) => !isAutomatic(r)).slice(0, autos.length ? shown - 1 : shown).map((row) => ({ row }))
   if (!autos.length) return people
   const names = new Set(autos.map((r) => jobName(r) ?? ''))
@@ -420,6 +421,8 @@ export function recentLines(rows, shown = 5) {
   const auto = {
     who: names.size === 1 && !names.has('') ? [...names][0] : 'Automatic jobs',
     what, count: autos.length, failed: autos.filter(isFailure).length, newestTs: autos[0].ts, sinceTs: autos.at(-1).ts,
+    // Worked only when every change says so; a missing result is Unknown.
+    unknown: autos.some((r) => !isSuccess(r) && !isFailure(r)),
   }
   const at = people.findIndex((l) => tsMs(l.row) < tsMs({ ts: auto.newestTs }))
   people.splice(at < 0 ? people.length : at, 0, { auto })
