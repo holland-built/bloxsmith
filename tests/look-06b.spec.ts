@@ -344,7 +344,7 @@ test('R2-6: Help that cannot load says so and leaves the page in place', async (
   await help(page).click();
   await expect(page.getByRole('alert').filter({ hasText: 'Help could not load.' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Reload the page' })).toBeVisible();
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Networks');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Addresses');
   await page.getByRole('button', { name: 'Close', exact: true }).click();
   await expect(help(page)).toBeFocused();
 });
@@ -378,7 +378,7 @@ test('R3-1: what is typed while the search file is arriving is all there', async
   const held = new Promise<void>((r) => { arrive = r; });
   await page.route('**/assets/Palette-*.js', async (r) => { await held; await r.continue(); });
   await page.goto('/#network');
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Networks');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Addresses');
   await page.keyboard.press('ControlOrMeta+k');
   const search = page.getByRole('dialog', { name: 'Command palette' });
   await expect(search.locator('input')).toBeFocused();
@@ -419,11 +419,11 @@ test('R3-1: a search that cannot load says so and leaves the page in place', asy
   await world(page);
   await page.route('**/assets/Palette-*.js', (r) => r.abort('failed'));
   await page.goto('/#network');
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Networks');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Addresses');
   await page.keyboard.press('ControlOrMeta+k');
   await expect(page.getByRole('alert').filter({ hasText: 'Search could not load.' })).toBeVisible();
   await page.getByRole('button', { name: 'Close', exact: true }).click();
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Networks');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Addresses');
 });
 
 // ---------- round 4 ----------

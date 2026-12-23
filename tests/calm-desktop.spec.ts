@@ -110,9 +110,12 @@ test.describe('in the short view', () => {
     await installBaselineWorld(page)
     await page.goto('/#network')
     await expect(page.locator('.quick-nets tbody tr')).toHaveCount(3)
-    await expect(page.locator('.kpi-strip, [data-layout-arrange], .ev-detail')).toHaveCount(0)
+    await expect(page.locator('.kpi-strip, [data-layout-arrange]')).toHaveCount(0)
+    // The full list and its side panel are behind Every network until it is pressed.
+    await expect(page.locator('.ev-detail')).toBeHidden()
     await page.getByRole('link', {name:/Show unused networks/}).click()
-    await expect(page.locator('details[data-fold="Every network"]')).toHaveAttribute('open', '')
+    await expect(page.getByRole('button', {name:'Every network'})).toHaveAttribute('aria-expanded', 'true')
+    await expect(page.locator('[data-panel-id="network-exhaustion"]')).toBeVisible()
   })
 })
 

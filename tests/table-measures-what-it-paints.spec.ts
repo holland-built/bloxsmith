@@ -382,7 +382,7 @@ test('the padding the measurer adds is the padding the table paints', async ({ p
         document.querySelectorAll('table').forEach((table, ti) => {
           // ZoneList is a native table, with 16px on each side. It
           // has no canvas measurer. Assert its padding independently.
-          if (table.closest('.quick-zones')) {
+          if (table.closest('.quick-zones, .quick-nets')) {
             table.querySelectorAll('th, td').forEach(cell => check(cell, cell.tagName, 'Zone list', 32));
             return;
           }

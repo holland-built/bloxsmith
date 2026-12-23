@@ -101,7 +101,7 @@ const SWITCHES: [string, string, string][] = [
   ['#overview', '#automate?job=network&more=1', 'Create a network'],
   ['#automate?job=network&more=1', '#security', 'Security'],
   ['#security', '#ai', 'Ask AI'],
-  ['#ai', '#network', 'Networks'],
+  ['#ai', '#network', 'Addresses'],
   ['#network', '#automate?job=edit', 'Create or edit an item'],
   ['#automate?job=edit', '#overview', 'Overview'],
 ];

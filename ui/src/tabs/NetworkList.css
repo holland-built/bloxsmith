@@ -25,3 +25,12 @@
 .net-use-cell[data-state="warn"] .net-use-bar > span { background:var(--color-status-warning-fill) }
 .net-use-cell[data-state="crit"] { color:var(--color-crit) }
 .net-use-cell[data-state="crit"] .net-use-bar > span { background:currentColor }
+@media (max-width: 900px) {
+  .net-bar { flex-wrap: wrap; gap: 10px; }
+  .net-bar input { max-width: 100%; min-width: 0; }
+  .quick-nets :is(td,th) { padding-inline: 8px; overflow-wrap: anywhere; }
+  .quick-nets td:first-child a, .quick-nets td:last-child > button { white-space: normal; }
+  .net-use-bar { width: 48px; }
+  /* Name and Site are on each network's own page. */
+  .quick-nets tr:not(.net-panel) > :is(th,td):is(:nth-child(2),:nth-child(3)) { display: none; }
+}

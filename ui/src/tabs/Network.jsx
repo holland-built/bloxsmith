@@ -97,6 +97,8 @@ function besideList() {
 }
 // `when` is the view and whether the list is there, as one word each.
 const lookedAt = (was, now) => (was.split(' ')[0] !== now.split(' ')[0] ? rowInView() : besideList())
+// A row of the full list was open when the view changed (EvidenceList marks the history).
+const readingList = () => String(window.history.state?.evidence ?? '').startsWith('network:') && window.history.state.evidenceRow != null
 
 export default function Network() {
   // Charts added from Build a chart; they join the grid as ordinary panels.
@@ -118,6 +120,9 @@ export default function Network() {
   if (pagedFor !== asked) { setPagedFor(asked); setUnusedPage(pageAsked(asked)) }
   const hp = useMemo(() => ({ ...asked, page: asked.unused === '1' && unusedPage > 0 ? String(unusedPage + 1) : undefined }), [asked, unusedPage])
   const advanced = useView() === 'advanced'
+  // In the short view the full list opens by itself when a row of it was being read.
+  const [drawn, setDrawn] = useState(() => ({ advanced, reading: !advanced && readingList() }))
+  if (drawn.advanced !== advanced) setDrawn({ advanced, reading: !advanced && readingList() })
   const plan = useCloudPlan(hp.plan || '')
   // Kept here, so switching between Novice and Advanced keeps them.
   const leaseFind = useState(hp.lease || '')
@@ -177,8 +182,13 @@ export default function Network() {
     <ExhaustionTable key="network-exhaustion" panelId="network-exhaustion" via={dataVia(data.via, 'subnets')} subnets={subnets} totals={totals} hp={hp} subnetsStatus={subnetsStatus} loading={data.loading} readFailed={!!data.error} readAtRef={data.readAtRef} spaces={spaces} shared={shared} onSpace={onSpace} items={advanced ? null : items} advanced={advanced} unusedPaging={unusedPaging} innerRef={subnetsRef} />
   )
   // An address that asks for something only the full list does opens it.
-  const listAsked = [hp.minUtil, hp.unused, hp.links, hp.row, hp.subnet, hp.site, hp.sort, hp.focus === 'subnets' && 'subnets'].some(Boolean) &&
-    [hp.minUtil, hp.unused, hp.links, hp.row, hp.subnet, hp.site, hp.sort, hp.focus].join('|')
+  const listAsked = [hp.minUtil, hp.unused, hp.links, hp.row, hp.subnet, hp.site, hp.sort, hp.focus === 'subnets' && 'subnets', drawn.reading].some(Boolean) &&
+    [hp.minUtil, hp.unused, hp.links, hp.row, hp.subnet, hp.site, hp.sort, hp.focus, drawn.reading].join('|')
+  // In the short view the full list sits under Every network, closed until it is
+  // pressed or an address asks for it. It is the same element in both views, only
+  // hidden, so a view switch keeps its open row, find text and place.
+  const [every, setEvery] = useState(() => ({ open: !!listAsked, asked: listAsked }))
+  if (every.asked !== listAsked) setEvery({ open: every.open || !!listAsked, asked: listAsked })
   // Every other panel, in the order each view shows them. The same elements in
   // both: on the page in Advanced, behind their names in Novice.
   const bands = <UtilBands key="network-utilization-distribution" panelId="network-utilization-distribution" via={dataVia(data.via, 'subnets')} subnets={subnets} totals={totals} subnetsStatus={subnetsStatus} loading={data.loading} />
@@ -205,7 +215,15 @@ export default function Network() {
           visible to the second, which is exactly the mismatch the guard in
           components/ui.jsx logs. Each wrapper below forwards the id to its
           Card, which is what registers the saved span. */}
-      {advanced && <CardGrid layoutKey="network">
+      {!advanced ? (
+        <div className="net-every">
+          <button type="button" className="net-fold-head" aria-expanded={every.open} onClick={() => setEvery((e) => ({ ...e, open: !e.open }))}>
+            Every network{subnetsStatus === 'error' && <>{' '}<span className="net-fold-failed">{NOT_READ}</span></>}
+          </button>
+        </div>
+      ) : null}
+      <div hidden={!advanced && !every.open}>
+      <CardGrid layoutKey="network" plain={!advanced}>
         {list}
         {advanced && bands}
         {advanced && ipSpaces}
@@ -221,10 +239,10 @@ export default function Network() {
             layout. */}
         {advanced && hiddenPanelGroup({ ...SERVICE_GROUPS.dhcp, state: owned, children: [leases, requests] })}
         {advanced && savedCharts}
-      </CardGrid>}
+      </CardGrid>
+      </div>
       {!advanced && (
         <div className="net-folds">
-          <Fold name="Every network" failed={subnetsStatus === 'error' && NOT_READ} asked={listAsked}>{list}</Fold>
           {/* A name per panel. The panel is drawn, and its own reads start, when its name is opened. */}
           {hiddenPanelGroup({
             ...SERVICE_GROUPS.dhcp,

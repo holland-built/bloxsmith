@@ -369,10 +369,11 @@ test('10: #network?minUtil=90&links=1 keeps its address, filter and rows when ev
   await expect(page.locator('[data-ev-row]')).toHaveCount(1);
   await page.waitForTimeout(1200); // let the page's own reads finish
   await page.getByRole('heading', { level: 1 }).first().evaluate((el) => { (el as HTMLElement & { mark?: string }).mark = 'same page'; });
-  await page.evaluate(() => scrollTo(0, 180));
-  const kept = () => page.evaluate(() => ({ hash: location.hash, mark: (document.querySelector('main h1') as HTMLElement & { mark?: string }).mark,
+  // The list sits under Addresses' table: its row on screen, as the switch keeps it.
+  await page.evaluate(() => document.querySelector('[data-ev-row]')!.scrollIntoView({ block: 'center' }));
+  const kept = () => page.evaluate(() => ({ hash: location.hash, mark: (document.querySelector('h1') as HTMLElement & { mark?: string }).mark,
     filter: (document.querySelector('[data-landing-filter]') as HTMLElement).innerText, rows: [...document.querySelectorAll('[data-ev-row] .ev-name')].map((r) => r.textContent) }));
-  const whole = () => page.evaluate(() => ({ at: Math.round(document.querySelector('main h1')!.getBoundingClientRect().top),
+  const whole = () => page.evaluate(() => ({ at: Math.round(document.querySelector('[data-panel-id="network-exhaustion"]')!.getBoundingClientRect().top),
     panels: [...document.querySelectorAll('[data-panel-id]')].map((p) => p.getAttribute('data-panel-id')), text: (document.querySelector('main') as HTMLElement).innerText }));
   // Arriving puts the focus on the list; taken off it here, it must stay off.
   await page.evaluate(() => (document.activeElement as HTMLElement).blur());

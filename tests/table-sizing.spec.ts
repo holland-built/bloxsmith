@@ -123,10 +123,12 @@ function measureTables(tolerance: number): TableReport[] {
 
     // The zone list fills the page, outside CardGrid. It has no spare
     // tracks. Check its actual width as well as overflow and clipping.
-    const zones = wrapper.classList.contains('quick-zones');
+    // Addresses' network table (.quick-nets) is the same kind of list.
+    const nets = wrapper.classList.contains('quick-nets');
+    const zones = nets || wrapper.classList.contains('quick-zones');
     const card = cardFor(table);
     const h2 = card?.querySelector('h2') as HTMLElement | null;
-    const panel = zones ? 'Zone list' : h2?.textContent?.trim() || '(untitled panel)';
+    const panel = nets ? 'Network list' : zones ? 'Zone list' : h2?.textContent?.trim() || '(untitled panel)';
     const violations: Violation[] = [];
 
     // Invariant 1: wrapper never x-scrolls.
