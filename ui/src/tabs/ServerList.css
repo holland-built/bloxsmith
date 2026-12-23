@@ -1,0 +1,6 @@
+/* What the servers table changes in the zone list's look (ZoneList.css): IP sits
+   left, and State is the last column, on the right. tbody outweighs ZoneList's
+   own rule, whichever file loads last. */
+.quick-zones.quick-servers :is(thead tr > th, tbody tr > td):nth-last-child(2) { text-align:left; font-variant-numeric:tabular-nums }
+.quick-zones.quick-servers :is(thead tr > th, tbody tr > td):last-child { text-align:right; white-space:nowrap }
+.quick-servers > p.server-hint { margin:0 0 12px; color:var(--color-txt); font-size:var(--text-body) }

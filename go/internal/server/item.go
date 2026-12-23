@@ -36,7 +36,7 @@ type itemSpec struct {
 var itemSpecs = map[string]itemSpec{
 	"server": {
 		path:   "/api/infra/v1/detail_hosts",
-		fields: []string{"id", "display_name", "ip_address", "composite_status", "host_version", "nat_ip"},
+		fields: []string{"id", "display_name", "ip_address", "composite_status", "host_version", "nat_ip", "location", "ophid", "host_type"},
 		filter: func(q string) (string, string) { return `display_name=="` + q + `"`, "" },
 	},
 	"record": {
