@@ -1,4 +1,4 @@
-import { test, expect, openSettings } from './fixtures';
+import { test, expect, openPartsMenu, openSettings } from './fixtures';
 import { installBaselineWorld } from './page-fixtures';
 
 test.beforeEach(async ({ page }) => {
@@ -27,9 +27,17 @@ for (const hasTouch of [false, true]) {
         });
         await expect(wrapper).toHaveCSS('font-size', body.fontSize);
         await expect(wrapper).toHaveCSS('line-height', body.lineHeight);
-        await expect(wrapper.locator('main p').first()).toHaveCSS('line-height', body.lineHeight);
-        // A heading with no look of its own: Overview's own headings set a tighter line.
-        const heading = await wrapper.locator('main').evaluate(main => {
+        // Overview's first paragraph is the large status line. Test its
+        // chosen leading and the inherited defaults on plain text separately.
+        await expect(wrapper.locator('main .ov-status')).toHaveCSS('line-height', '28px');
+        const paragraph = await wrapper.evaluate(root => {
+          const el = root.appendChild(document.createElement('p'));
+          const leading = getComputedStyle(el).lineHeight;
+          el.remove();
+          return leading;
+        });
+        expect(paragraph).toBe(body.lineHeight);
+        const heading = await wrapper.evaluate(main => {
           const el = main.appendChild(document.createElement('h2'));
           const style = getComputedStyle(el);
           const leading = parseFloat(style.lineHeight) / parseFloat(style.fontSize);
@@ -53,7 +61,7 @@ test('html and Astryx keep the effective theme through Auto, light and dark', as
   const html = page.locator('html');
   const wrapper = page.locator('#root > [data-astryx-theme="bloxsmith-house"]');
   const look = async (name: string) => {
-    await page.getByRole('button', { name: 'Parts and settings' }).click();
+    await openPartsMenu(page);
     await page.getByRole('radio', { name: `${name} theme`, exact: true }).click();
     await page.keyboard.press('Escape');
   };

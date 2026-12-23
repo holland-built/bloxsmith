@@ -1,5 +1,5 @@
 import { pickOption } from './pick-option';
-import { test, expect } from './fixtures';
+import { test, expect, openMore } from './fixtures';
 import { installBaselineWorld, openJob, shownJob } from './page-fixtures';
 import { chosen, expectStep, goToWizardStep, NETWORK, nextStep, pickBlock, pickIn, pickNetwork, SITE, startJob } from './wizard-helpers';
 
@@ -172,7 +172,8 @@ test('New on Automation opens the job alone on its page', async ({ page }) => {
   await page.route('**/api/desk/runs', (route) => json(route, { runs: [] }));
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/#overview');
-  await page.getByRole('navigation', { name: 'Parts' }).getByRole('link', { name: 'Automation', exact: true }).click();
+  await openMore(page);
+  await page.getByRole('navigation', { name: 'All parts' }).getByRole('link', { name: 'Automation', exact: true }).click();
   await page.getByRole('button', { name: 'New', exact: true }).click();
   await page.getByRole('menuitem', { name: 'IP address', exact: true }).click();
   await expect(page).toHaveURL(/#automate\?job=ip$/);
@@ -579,7 +580,8 @@ test('a job still going or needing attention says so in Made in Bloxsmith, with 
 test('Regional sites reuses the seed form and Build a demo selects the existing demo job', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/#overview');
-  const demos = page.getByRole('navigation', { name: 'Parts' }).getByRole('link', { name: 'Demos', exact: true });
+  const demos = page.getByRole('navigation', { name: 'All parts' }).getByRole('link', { name: 'Demos', exact: true });
+  await openMore(page);
   await demos.click();
   await page.getByRole('link', { name: 'Build Demo network', exact: true }).click();
   await expect(page).toHaveURL(/#demo-data$/);
@@ -587,6 +589,7 @@ test('Regional sites reuses the seed form and Build a demo selects the existing 
   await expect(page.locator('[data-provision-page] [data-card-grid]')).toBeVisible();
   await expect(page.locator('[data-panel-id="provision-seed-request"]')).toContainText('Multi-region demo data');
   await expect(page.locator('[data-panel-id="provision-subnet-request"]')).toHaveCount(0);
+  await openMore(page);
   await demos.click();
   await page.getByRole('row', { name: /Demo network/ }).getByRole('link', { name: 'For one customer', exact: true }).click();
   await expect(page).toHaveURL(/#demo-ready$|#automate\?job=demo/);

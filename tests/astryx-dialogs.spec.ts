@@ -6,7 +6,7 @@ import type { Page } from '@playwright/test';
 // The header button Settings is opened from, and where focus comes back to.
 const settings = (page: Page) => page.getByRole('button', { name: 'Parts and settings', exact: true });
 async function openPalette(page: Page) {
-  await settings(page).focus();
+  await page.locator('.calm-top .search').focus();
   await page.keyboard.press('Control+k');
   return page.getByRole('dialog', { name: 'Command palette' });
 }
@@ -72,7 +72,7 @@ for (const kind of ['dialog', 'drawer']) {
         else await route.continue();
       });
       await page.goto('/#overview');
-      const opener = settings(page);
+      const opener = kind === 'drawer' ? settings(page) : page.locator('.calm-top .search');
       const open = async () => {
         if (kind === 'drawer') await openSheet(page);
         else { await opener.focus(); await page.keyboard.press('Control+k'); }
@@ -130,7 +130,7 @@ for (const kind of ['dialog', 'drawer']) {
     const held = new Promise<void>(resolve => { finish = resolve; });
     await page.route('**/assets/DialogSurface-*.js', async route => { await held; await route.continue(); });
     await page.goto('/#overview');
-    const opener = settings(page);
+    const opener = kind === 'drawer' ? settings(page) : page.locator('.calm-top .search');
     if (kind === 'drawer') await openSheet(page);
     else { await opener.focus(); await page.keyboard.press('Control+k'); }
     const dialog = page.getByRole('dialog');

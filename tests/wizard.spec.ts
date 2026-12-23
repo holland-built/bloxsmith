@@ -576,7 +576,7 @@ for (const id of ['dns', 'network']) test(`${id}: a link opened after a finished
   await box.getByRole('button', { name: id === 'dns' ? 'Create' : NETWORK, exact: true }).click();
   await expectStep(box, 5, resultTitle(id));
   await page.goto('/#overview');
-  await expect(page.locator('main h1').first()).toHaveText('Overview');
+  await expect(page.locator('h1').first()).toHaveText('Overview');
   await page.goto(id === 'dns' ? '/#automate?job=dns&zone=wizard.example' : `/#automate?job=network&space=${encodeURIComponent(SPACE)}&block=${encodeURIComponent(BLOCK)}`);
   if (id === 'dns') {
     await expectStep(wizard(page), 1, 'What do you want to do');
