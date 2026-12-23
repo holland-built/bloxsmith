@@ -55,7 +55,10 @@
 .ov-calm {
   padding: 28px 32px 40px;
   max-width: 964px;
-  font: 15px/22px Inter, system-ui, sans-serif;
+  --text-body: 15px;
+  font-size: var(--text-body);
+  line-height: 22px;
+  font-family: var(--font-sans);
   --ov-edge: var(--color-border);
   --ov-soft: var(--color-muted);
   --ov-link: var(--color-link);
@@ -67,8 +70,8 @@
   color: #1d1d1f;
 }
 [data-theme="light"] .ov-calm :is(.ov-status,.ov-line) { --color-crit: #c9303a; --color-warn: #8a6a00; }
-.ov-status { display:flex; align-items:center; gap:12px; font-size:20px; line-height:28px; font-weight:600; margin:0 0 20px; }
-.ov-status small { font-size:15px; font-weight:400; color:var(--ov-soft); }
+.ov-status { display:flex; align-items:center; gap:12px; font-size:var(--text-title); line-height:28px; font-weight:600; margin:0 0 20px; }
+.ov-status small { font-size:var(--text-body); font-weight:400; color:var(--ov-soft); }
 .ov-lines { border:1px solid var(--ov-edge); border-radius:12px; overflow:hidden; }
 .ov-lines > * + * { border-top:1px solid var(--ov-edge); }
 .ov-line,.ov-change { display:grid; align-items:center; gap:14px; padding:12px 16px; overflow-wrap:anywhere; font-variant-numeric:tabular-nums; }
@@ -76,11 +79,11 @@
 .ov-line:hover { text-decoration:none; background:var(--color-fill-quiet); }
 .ov-line-detail { padding:0 16px 12px 50px; }
 .ov-lines strong { font-weight:500; }
-.ov-lines small { display:block; font-size:14px; line-height:22px; color:var(--ov-soft); }
-.ov-go { color:var(--ov-link); font-weight:500; font-size:14px; white-space:nowrap; }
+.ov-lines small { display:block; font-size:var(--text-copy); line-height:22px; color:var(--ov-soft); }
+.ov-go { color:var(--ov-link); font-weight:500; font-size:var(--text-copy); white-space:nowrap; }
 .ov-recent { margin:28px 0; }
-.ov-recent h2 { font-size:16px; line-height:24px; font-weight:600; margin:0 0 8px; }
-.ov-recent h2 a { font-weight:400; font-size:14px; margin-left:8px; }
+.ov-recent h2 { --text-title:16px; font-size:var(--text-title); line-height:24px; font-weight:600; margin:0 0 8px; }
+.ov-recent h2 a { font-weight:400; font-size:var(--text-copy); margin-left:8px; }
 .ov-recent a { color:var(--ov-link); }
 .ov-change { grid-template-columns:72px 1fr 160px 96px; padding:10px 16px; }
 .ov-fold { border-top:1px solid var(--ov-edge); }
@@ -88,4 +91,4 @@
 .ov-fold summary { list-style:none; display:flex; align-items:center; gap:10px; height:48px; cursor:pointer; font-weight:500; }
 .ov-fold summary::before { content:""; width:8px; height:8px; margin:0 5px; border:solid var(--ov-soft); border-width:0 1.5px 1.5px 0; transform:rotate(-45deg); }
 .ov-fold[open] summary::before { transform:rotate(45deg); }
-.ov-fold summary small { font-weight:400; font-size:14px; color:var(--ov-soft); }
+.ov-fold summary small { font-weight:400; font-size:var(--text-copy); color:var(--ov-soft); }
