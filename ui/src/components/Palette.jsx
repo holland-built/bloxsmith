@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useApi } from '../lib/api.js'
 import { searchHits } from '../lib/searchRows.js'
 import { FOCUS_RING } from './ui.jsx'
 import Dialog from './ax/Dialog.jsx'
@@ -23,7 +24,8 @@ export default function Palette({ tabs, jobs = [], opens, onPick, search, onClos
   // moves focus to the page itself).
   const pickedRef = useRef(false)
 
-  const { hits, says } = useMemo(() => searchHits(tabs, jobs, q, opens), [tabs, jobs, q, opens])
+  const { data } = useApi('/api/data')
+  const { hits, says } = useMemo(() => searchHits(tabs, jobs, q, opens, data), [tabs, jobs, q, opens, data])
 
   // The highlighted row stays in view as ↑/↓ move through a long list.
   useEffect(() => {
@@ -35,7 +37,7 @@ export default function Palette({ tabs, jobs = [], opens, onPick, search, onClos
     pickedRef.current = true
     onClose()
     // A tab still goes through onPick, so App.jsx keeps owning tab navigation.
-    // Only the search-or-ask row carries its own hash, and only it bypasses onPick.
+    // Items and search actions carry their own hash.
     // The customer demo is a page of its own, outside the app.
     if (t.url) window.location.assign(t.url)
     else if (t.hash) window.location.hash = t.hash
@@ -44,7 +46,7 @@ export default function Palette({ tabs, jobs = [], opens, onPick, search, onClos
   // Take over from the box App.jsx showed until now. People type in that one
   // right up to the moment this one is drawn, so its words are read again here.
   useLayoutEffect(() => {
-    const [first] = searchHits(tabs, jobs, search.text, opens).hits
+    const [first] = searchHits(tabs, jobs, search.text, opens, data).hits
     if (search.enter && first) return pick(first)
     setQ(search.text)
     inputRef.current?.focus()

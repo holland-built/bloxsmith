@@ -64,3 +64,18 @@ test('nothing leads to a page that is switched off', () => {
   assert.equal(first('chart of DNS', (hash) => !hash.startsWith('chart')), 'ai?q=chart%20of%20DNS')
   assert.deepEqual(searchHits([], [], '10.0.0.0/33'), { hits: [], says: 'Not a valid network' })
 })
+
+test('account items open their scoped pages and respect the search switch', () => {
+  const data = {
+    hosts: [{ name: 'lab-edge', ip: '192.0.2.1', id: 'infra/host/h' }],
+    zones: [{ fqdn: 'lab.example.', view: 'Internal' }],
+    subnets: [{ addr: '192.0.2.0', cidr: 24, name: 'office', id: 'ipam/subnet/s' }],
+    leases: [{ addr: '192.0.2.12', host: 'laptop' }],
+  }
+  const top = (q) => searchHits([], [], q, undefined, data).hits[0].hash
+  assert.equal(top('LAB-EDGE'), 'dossier?kind=server&q=lab-edge&id=infra%2Fhost%2Fh')
+  assert.equal(top('lab.example'), 'dossier?kind=zone&q=lab.example.&view=Internal')
+  assert.equal(top('office'), 'dossier?kind=network&q=192.0.2.0%2F24&id=ipam%2Fsubnet%2Fs')
+  assert.equal(top('laptop'), 'dossier?kind=address&q=192.0.2.12')
+  assert.equal(searchHits([], [], 'lab', () => false, data).hits.length, 0)
+})
