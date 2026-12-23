@@ -378,7 +378,7 @@ test('6: the device and time are the event\'s own, and looking the device up say
   await expect(fact(page, 'When')).toHaveText('Jan 1, 2026, 6:55 AM');
   await expect(fact(page, 'Device at that time')).toHaveText('laptop-a');
   await expect(fact(page, 'Policy')).toHaveText('All offices');
-  await expect(fact(page, 'Other requests for this name')).toHaveText('6:15 AM (blocked)');
+  await expect(fact(page, 'Other requests for this name')).toHaveText('6:15 AM (blocked, laptop-b)');
   await expect(detail(page).getByRole('link', { name: 'Look up the device now' })).toHaveAttribute('href', /^#dossier\?.*q=laptop-a/);
   await expect(detail(page)).toContainText('which may be another device');
   // Another day shows its date in the list, and no device is not a guess.

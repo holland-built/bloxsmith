@@ -387,15 +387,19 @@ test.describe('#changes — what changed in the last 24 hours', () => {
     expect(numColor).toBe(headColor);
   });
 
-  test('machine account ids never show on screen: the job is named by its role, the full id kept in the title', async ({ page }) => {
+  test('machine account ids never show on screen, not even on hover: the job is named by its role', async ({ page }) => {
     const long = 'federation.host.jbeuiwrsmjsteobvhe3geolegjqtoobtmq2teyrugq4dmmzumu2tmytbgq3wizjweaqcaiba';
     const payload = liveWindow();
     payload.rows[5] = row({ id: 'r6', ts: agoIso(2 * 60 * 1000), user: long, resource: 'addressservice' });
     await page.route('**/api/csp-audit*', (route) => fulfillJson(route, payload));
     await page.goto('/#changes');
 
-    const cell = feedTable(page).locator(`th[scope="row"][title^="${long}"]`);
-    await expect(cell).toHaveText('Cloud discovery (automatic)');
+    const cell = feedTable(page).locator('th[scope="row"]', { hasText: 'Cloud discovery (automatic)' }).first();
+    await expect(cell).toHaveAttribute('title', 'Cloud discovery (automatic) · ib-x-cloud-discovery-admin');
+    for (const title of await feedTable(page).locator('th[scope="row"]').evaluateAll((els) => els.map((el) => el.getAttribute('title') || ''))) {
+      expect(title).not.toContain(long);
+      expect(title).not.toContain('provider_id');
+    }
   });
 
   // ---- accessibility audit, 2026-08-07 ----

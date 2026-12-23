@@ -199,7 +199,7 @@ test('Tiny networks with free addresses can be shown, each with Reserve next fre
   await page.route('**/api/vault/write-target*', r => r.fulfill({json:{known:true,writable:true,tenant:'baseline-tenant/-'}}))
   await page.route('**/api/mcp/write-status*', route => route.fulfill({json:{mcp:true}}))
   const data = dataPayload()
-  const tiny = { id:'ipam/subnet/baseline-tiny', addr:'10.40.0.0', cidr:29, name:'baseline-net-tiny', site:'other-site', total:8, used:3, util:50 }
+  const tiny = { id:'ipam/subnet/baseline-tiny', addr:'10.40.0.0', cidr:29, name:'baseline-net-tiny', site:'other-site', total:8, used:4, util:50 }
   await page.route('**/api/data*', r => r.fulfill({json:{...data, subnets:[...data.subnets, tiny], _totals:{...data._totals, subnets:4}}}))
   await page.goto('/#network')
   const firsts = page.locator('.quick-nets tbody tr td:first-child')
