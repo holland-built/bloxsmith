@@ -23,6 +23,10 @@ import { installBaselineWorld } from './page-fixtures';
 // defect. A `render` column is measured by laying its real cells out, so what
 // is measured there is what is painted, whatever its classes say.
 test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('overview.Charts', 'open');
+    localStorage.setItem('overview.Details', 'open');
+  });
   await installBaselineWorld(page);
 });
 
@@ -115,6 +119,10 @@ for (const [tab, expected] of Object.entries(EXPECTED)) {
       const col = found(panel, heading);
       expect(col, `${panel} has no right-aligned "${heading}" column`).toBeTruthy();
       expect(col!.cells, `${panel} "${heading}" drew no numbers to check`).toBeGreaterThan(0);
+    }
+    if (tab === 'dns') {
+      const records = found('(no panel)', 'Records');
+      expect(records?.cells).toBeGreaterThan(0);
     }
     const loose = columns
       .filter((c) => c.loose.length > 0)

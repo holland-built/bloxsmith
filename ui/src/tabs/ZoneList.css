@@ -6,7 +6,7 @@
 .quick-zones th { text-align:left; font-weight:500; color:var(--color-muted); font-size:var(--text-copy); padding:10px 16px; background:var(--color-card,#f5f5f7) }
 .quick-zones td { padding:11px 16px; border-top:1px solid var(--color-card-border); vertical-align:middle }
 .quick-zones th:nth-last-child(2), .quick-zones tr:not(.zone-panel) > td:nth-last-child(2) { text-align:right }
-.quick-zones[data-records] :is(th,tr:not(.zone-panel) > td):nth-child(3) { text-align:right }
+.quick-zones[data-records] :is(th,tr:not(.zone-panel) > td):nth-child(3) { text-align:right; font-variant-numeric:tabular-nums }
 .quick-zones tr:not(.zone-panel) > td:last-child { width:1%; text-align:right }
 .quick-zones td:first-child a, .quick-zones td:last-child > button { font-weight:500; white-space:nowrap }
 .quick-zones :is(a,td > button,p > button) { color:var(--color-link); cursor:pointer }

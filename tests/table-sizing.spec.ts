@@ -121,9 +121,12 @@ function measureTables(tolerance: number): TableReport[] {
     const wrapper = table.parentElement;
     if (!wrapper) continue;
 
+    // The zone list fills the page, outside CardGrid. It has no spare
+    // tracks. Check its actual width as well as overflow and clipping.
+    const zones = wrapper.classList.contains('quick-zones');
     const card = cardFor(table);
     const h2 = card?.querySelector('h2') as HTMLElement | null;
-    const panel = h2?.textContent?.trim() || '(untitled panel)';
+    const panel = zones ? 'Zone list' : h2?.textContent?.trim() || '(untitled panel)';
     const violations: Violation[] = [];
 
     // Invariant 1: wrapper never x-scrolls.
@@ -177,7 +180,7 @@ function measureTables(tolerance: number): TableReport[] {
     // blame the span logic for a measurement that never happened. Say which it
     // was instead. (Observed for real: running this spec against the pre-fix
     // ui.jsx, which has no data-card-grid marker, printed "one track+gap 0px".)
-    if (trackPlusGap === 0) {
+    if (!zones && trackPlusGap === 0) {
       violations.push({
         kind: 'grid-not-found',
         panel,
@@ -267,7 +270,7 @@ function measureTables(tolerance: number): TableReport[] {
     // the panel actually has spare — `shortfall` is that squeeze, added back so
     // both sides of the comparison are the same quantity.
     const budget = Math.max(0, headFloor - needTotal) + trackPlusGap + grownTracks * trackPlusGap + shortfall + tolerance;
-    if (wastedWidth > budget) {
+    if (!zones && wastedWidth > budget) {
       violations.push({
         kind: 'panel-too-wide',
         panel,
@@ -311,6 +314,13 @@ test.describe('table column sizing', () => {
         await page.waitForTimeout(500);
 
         const reports = await page.evaluate(measureTables, ESTIMATOR_TOLERANCE);
+        if (tab === 'dns') {
+          expect(reports.some(r => r.panel === 'Zone list')).toBe(true);
+          expect(reports.some(r => r.panel !== 'Zone list')).toBe(true);
+          const gap = await page.locator('.quick-zones table').evaluate(table =>
+            Math.abs(table.getBoundingClientRect().width - table.parentElement!.clientWidth));
+          expect(gap).toBeLessThanOrEqual(1);
+        }
 
         // measureTables() only returns entries for tables that actually had
         // `tbody tr` rows at measurement time. If every panel on this tab
