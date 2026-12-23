@@ -5,12 +5,17 @@
 .quick-zones table { width:100%; border-collapse:separate; border-spacing:0; border:1px solid var(--color-card-border); border-radius:12px; overflow:hidden }
 .quick-zones th { text-align:left; font-weight:500; color:var(--color-muted); font-size:var(--text-copy); padding:10px 16px; background:var(--color-card,#f5f5f7) }
 .quick-zones td { padding:11px 16px; border-top:1px solid var(--color-card-border); vertical-align:middle }
-.quick-zones :is(th,td):is(:nth-child(3),:nth-child(6)) { text-align:right }
+.quick-zones th:nth-last-child(2), .quick-zones td:nth-last-child(2) { text-align:right }
+.quick-zones[data-records] :is(th,td):nth-child(3) { text-align:right }
+.quick-zones td:last-child { width:1%; text-align:right }
 .quick-zones td:first-child a, .quick-zones td:last-child > button { font-weight:500; white-space:nowrap }
 .quick-zones :is(a,td > button,p > button) { color:var(--color-link); cursor:pointer }
 .quick-zones td > button:disabled { opacity:.55; cursor:default }
 .quick-zones .selected, .quick-zones .zone-panel { background:color-mix(in srgb,var(--color-muted) 5%,transparent) }
 .quick-zones .zone-panel td { padding:0 16px 16px; border-top:0 }
 .quick-zones > p { font-size:var(--text-copy); margin-top:12px; color:var(--color-muted) }
-.zone-owner { display:flex; align-items:center; color:var(--color-muted); border:1px solid #86868b; border-radius:10px; padding-right:12px; font-weight:400; font-size:var(--text-body) }
-.inline-change .zone-owner input { border:0; height:36px; padding-right:0; color:var(--color-text) }
+.zone-owner { display:flex; align-items:center; min-width:0; height:38px; color:var(--color-muted); background:var(--color-field,transparent); border:1px solid #86868b; border-radius:10px; padding:0 12px; font-weight:400; font-size:var(--text-body); cursor:text; overflow:hidden; white-space:nowrap }
+.zone-owner:focus-within { border-color:var(--focus-outline-color); outline:2px solid var(--focus-outline-color); outline-offset:2px }
+.inline-change .zone-owner input { flex:0 1 auto; width:auto; field-sizing:content; min-width:1ch; max-width:100%; border:0; height:36px; padding:0; background:transparent; color:var(--color-txt); font:inherit }
+.inline-change .zone-owner input:is(:focus,:focus-visible) { outline:0 }
+.zone-owner > span { flex:none }
