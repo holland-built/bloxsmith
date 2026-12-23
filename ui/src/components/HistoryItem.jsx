@@ -10,8 +10,9 @@ const kinds = {
 export default function HistoryItem({ row }) {
   const type = String(row.resource_id || row.resource || '').toLowerCase().split(/[/.]/)
   const kind = kinds[type.at(-2)] || kinds[type.at(-1)] || kinds[String(row.resource).toLowerCase()]
-  // A bare id ("2f34e1ed-…") is no name, so nothing is shown in its place.
-  const value = row.resource_name || (isBareId(row.resource_id) ? '' : row.resource_id)
+  // A bare id ("2f34e1ed-…") is no name, wherever Infoblox put it, so nothing
+  // is shown in its place.
+  const value = [row.resource_name, row.resource_id].find((v) => v && !isBareId(v)) || ''
   const href = kind === 'server' && row.resource_id && !row.resource_id.startsWith('infra/host/') ? null : itemHref({ kind, value, id: row.resource_id, space: row.space, view: row.view })
   return value ? <> · {href ? <a className="text-link underline" href={href}>{value}</a> : value}</> : null
 }

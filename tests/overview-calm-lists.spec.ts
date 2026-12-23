@@ -49,3 +49,42 @@ test('automatic changes fold into one line, and security events into one problem
   await page.evaluate(() => document.fonts.ready)
   if (process.env.EXPORT_MOCK_SCREENS) console.log('SNAPoverview-after=' + (await page.screenshot()).toString('base64'))
 })
+
+const AUDIT = [
+  { id: 'a1', ts: ago(5), action: 'UPDATE', resource: 'auth_zone', resource_id: 'dns/auth_zone/' + id(1), resource_name: id(2), result: 'success', user: 'provider_id.baselinejob', who_kind: 'service', who_role: 'ib-x-cloud-discovery-admin' },
+  { id: 'a2', ts: ago(6), action: 'UPDATE', resource: 'auth_zone', resource_id: 'dns/auth_zone/' + id(3), resource_name: '', result: '', user: 'provider_id.baselinejob', who_kind: 'service', who_role: 'ib-x-cloud-discovery-admin' },
+  { id: 'a3', ts: ago(7), action: 'GET', resource: 'auth_zone', resource_id: '', resource_name: '', result: 'failed: denied', user: 'provider_id.baselinejob', who_kind: 'service', who_role: 'ib-x-cloud-discovery-admin' },
+  { id: 'p1', ts: ago(8), action: 'UPDATE', resource: 'auth_zone', resource_id: id(4), resource_name: 'corp.example.', result: 'success', user: 'test.engineer@example.com', who_kind: 'person', who_role: 'user' },
+]
+
+test('a person called test.… keeps their own line, and the folded line counts only changes and never claims Worked unseen', async ({ page }) => {
+  await installBaselineWorld(page)
+  await page.route(/\/api\/csp-audit(\?|$)/, (r) => r.fulfill({ json: { status: 'ok', truncated: false, count: AUDIT.length, rows: AUDIT } }))
+  await page.goto('/#overview')
+  const lines = page.locator('.ov-change')
+  await expect(lines).toHaveCount(2)
+  const folded = page.locator('.ov-change[data-automatic]')
+  // The read that failed is not a change: two changes, one with no result.
+  await expect(folded).toContainText('2 changes since')
+  await expect(folded).toContainText('Unknown')
+  await expect(folded).not.toContainText(/Worked|failed/)
+  await expect(lines.filter({ hasText: 'test.engineer@example.com' })).toHaveCount(1)
+  await expect(page.locator('.ov-recent')).not.toContainText('00000000-')
+})
+
+test('History never shows a bare id as the item, nor an automatic job\'s account id, and its name filters by what is shown', async ({ page }) => {
+  await installBaselineWorld(page)
+  await page.route(/\/api\/csp-audit(\?|$)/, (r) => r.fulfill({ json: { status: 'ok', truncated: false, count: AUDIT.length, rows: AUDIT } }))
+  await page.goto('/#history')
+  const table = page.locator('main')
+  const job = table.getByRole('button', { name: 'Cloud discovery (automatic)' }).first()
+  await expect(job).toBeVisible()
+  await expect(table).not.toContainText('00000000-')
+  const titles = await table.locator('th[scope="row"]').evaluateAll((els) => els.map((el) => el.getAttribute('title') || ''))
+  expect(titles.join(' ')).not.toContain('provider_id')
+  await job.click()
+  const find = page.getByRole('searchbox', { name: 'Find a change' })
+  await expect(find).toHaveValue('Cloud discovery (automatic)')
+  await expect(table.getByRole('button', { name: 'test.engineer@example.com' })).toHaveCount(0)
+  await expect(table.getByRole('button', { name: 'Cloud discovery (automatic)' })).toHaveCount(3)
+})

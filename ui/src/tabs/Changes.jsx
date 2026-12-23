@@ -25,7 +25,7 @@ import {
   withinWindow,
 } from '../lib/changes.js'
 import Tip from '../components/Tip.jsx'
-import { actionWord, resourceWord, resultWord, whoKindWord, whoName } from '../lib/auditWords.js'
+import { actionWord, isAutomatic, resourceWord, resultWord, whoKindWord, whoName } from '../lib/auditWords.js'
 import { PROBLEM_SEV, SEV_WORD } from '../lib/severity.js'
 import './Overview.css'
 import '../components/automation.css'
@@ -115,7 +115,7 @@ function History({ who }) {
   const peopleOld = !!people.error && (peopleState === 'ok' || peopleState === 'empty')
   const peopleRefused = !people.error && people.data?.permission_denied === true
   const peopleCap = peopleCapNotice(people.data, peopleRows.length)
-  const groups = useMemo(() => groupByResource(actor ? rows.filter(r => r.user === actor) : matching(rows, find)), [rows, find, actor])
+  const groups = useMemo(() => groupByResource(actor ? rows.filter(r => actorOf(r) === actor) : matching(rows, find)), [rows, find, actor])
   const state = feedState({ payload: data, loading, rowsInWindow: rows })
   const refused = !error && data?.permission_denied === true
   const win = windowLabel({ truncated, rows, nowMs })
@@ -177,10 +177,14 @@ function History({ who }) {
   )
 }
 
+// Who a row is filtered by: a person's sign-in, or for an automatic job the
+// name shown for it ("Cloud discovery (automatic)"), never its account id.
+const actorOf = (r) => (isAutomatic(r) ? whoName(r) : r.user)
+
 // What the search looks in: who, what they did, how it ended and the kind of item.
 function matching(rows, find) {
   const needle = find.trim().toLowerCase()
-  return needle ? rows.filter((r) => [r.user, r.resource, resourceWord(r.resource), actionWord(r.action), resultWord(r.result), whoKindWord(r.who_kind)].join('\n').toLowerCase().includes(needle)) : rows
+  return needle ? rows.filter((r) => [r.user, whoName(r), r.resource, resourceWord(r.resource), actionWord(r.action), resultWord(r.result), whoKindWord(r.who_kind)].join('\n').toLowerCase().includes(needle)) : rows
 }
 
 // What people deleted or failed to change, in words; the four tiles say more
@@ -347,7 +351,7 @@ function FeedRow({ onWho, row }) {
   const day = dayWord(formatDay(row.ts))
   return (
     <tr>
-      <th scope="row" title={`${row.user || '—'}${row.who_role ? ` · ${row.who_role}` : ''}`}>{row.user ? <button className="text-link" onClick={() => onWho(row.user)}>{shortActor(whoName(row))}</button> : '—'}</th>
+      <th scope="row" title={`${isAutomatic(row) ? whoName(row) : row.user || '—'}${row.who_role ? ` · ${row.who_role}` : ''}`}>{row.user ? <button className="text-link" onClick={() => onWho(actorOf(row))}>{shortActor(whoName(row))}</button> : '—'}</th>
       <td>{cap(whoKindWord(row.who_kind)) || '—'}</td>
       <td data-flag={del ? 'deleted' : undefined} className={del ? 'chg-bad' : undefined} title={row.action}>{actionWord(row.action) || '—'}<HistoryItem row={row} /></td>
       {/* Success is the normal case, so it stays grey; only a failure is coloured. */}
