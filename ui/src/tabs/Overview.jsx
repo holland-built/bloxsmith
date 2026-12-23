@@ -1,6 +1,7 @@
 import { hostBuckets, subnetBands } from '../lib/inventoryCharts.js'
 import { dnsQueryRows, dnsVolumeRows, threatDays, trafficTotal } from '../lib/trafficCharts.js'
 import { fmtShortDay } from '../lib/chartFormat.js'
+import { sliceState } from '../lib/data.js'
 import { dataVia } from '../lib/via.js'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { SLOW_COLD_TIMEOUT_MS, useApi } from '../lib/api.js'
@@ -66,15 +67,23 @@ export default function Overview() {
   const threats = useApi('/api/csp/threats', { poll: 30000 })
   const services = tiles(board)
 
-  const { zones, subnets, hosts } = board.inventory
-  const summary = [zones, subnets, hosts].map((rows, i) => rows.length + ' ' + ['zone', 'network', 'server'][i] + (rows.length === 1 ? '' : 's')).join(', ')
+  const summary = [['zones', 'zone'], ['subnets', 'network'], ['hosts', 'server']].map(([key, label]) => {
+    if (!board.data || sliceState(board.data, key).status === 'error') {
+      return label + (board.inventory.loading ? 's loading' : 's not checked')
+    }
+    const count = board.inventory[key].length
+    return count + ' ' + label + (count === 1 ? '' : 's')
+  }).join(', ')
+  const licenseHint = licenses.data?.status === 'error' || licenses.error
+    ? 'licenses not checked'
+    : (licenses.data?.licenses?.length ?? '—') + ' licenses'
   return (
     <div className="ov-calm">
       <Briefing board={board} services={services} licenses={licenses} summary={summary} />
       <Fold title="Charts" hint="DNS lookups, address use, server uptime">
         <Rest board={board} dns={dns} health={health} threats={threats} />
       </Fold>
-      <Fold title="Details" hint={summary + ', ' + (licenses.data?.licenses?.length ?? '—') + ' licenses'}>
+      <Fold title="Details" hint={summary + ', ' + licenseHint}>
         <Details board={board} services={services} licenses={licenses} />
       </Fold>
     </div>
@@ -193,7 +202,7 @@ function Issue({ r }) {
   const tip = `${TONE_WORD[r.sev]}${r.fresh ? ', new' : ''}: ${r.title}${r.sub ? `, ${r.sub}` : ''} · ${r.seen ? `open since ${seenDay(r.seen)}` : 'first seen not recorded'}`
   return (
     <li data-inbox-row={r.key} className="ov-issue">
-      <Tip tip={tip} className="ov-flag"><span aria-hidden="true" className={`ov-dot ${r.sev}`} />{r.title}</Tip>
+      <Tip tip={tip} className="ov-flag"><span aria-hidden="true" className={`ov-dot ${r.sev}`} /><span className="sr-only">{TONE_WORD[r.sev]}: </span>{r.title}</Tip>
       {linkOn(parts, r.href) && <a href={r.href} aria-label={`Open: ${r.title}`}>Open</a>}
       {r.ask && <a href={`#ai?q=${encodeURIComponent(r.ask)}`} aria-label={`Ask AI: ${r.ask}`}>Ask AI</a>}
     </li>
@@ -216,7 +225,7 @@ function ServiceBoard({ board }) {
           {board.board.map((b) => (
             <tr key={b.name} data-board-row={b.name}>
               <th scope="row"><a href={b.href}>{b.name}</a></th>
-              <td><IssueList b={b} checked={board.issuesChecked[b.name]} none={board.noneLabel[b.name]} /></td>
+              <td>{b.measure && <div className="text-muted">{b.measure}{b.scope && ` · ${b.scope}`}</div>}<IssueList b={b} checked={board.issuesChecked[b.name]} none={board.noneLabel[b.name]} /></td>
             </tr>
           ))}
         </tbody>
