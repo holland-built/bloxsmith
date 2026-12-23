@@ -21,13 +21,13 @@ export default function CalmNav({ tab, allowed, settings, settingsRef, logo, bra
   const problems = useProblemCount()
   return <nav aria-label="Parts" className="calm-side">
     <button className="brand" onClick={brand} title="Edit brand" aria-label="Edit brand">
-      {logo || <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true"><path d="M4 6.5 10 3l6 3.5v7L10 17l-6-3.5zM4 6.5 10 10l6-3.5M10 10v7"/></svg>}Bloxsmith
+      {logo || <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true"><path d="M4 6.5 10 3l6 3.5v7L10 17l-6-3.5zM4 6.5 10 10l6-3.5M10 10v7"/></svg>}<span className="side-label">Bloxsmith</span>
     </button>
     <div className="menu">{Object.entries(routes).filter(([, id]) => allowed(id)).map(([name,id]) =>
-      <a key={id} href={'#' + id} className={tab === id ? 'here' : ''} aria-current={tab === id ? 'page' : undefined}><Icon name={name}/>{name}
+      <a key={id} title={name} href={'#' + id} className={tab === id ? 'here' : ''} aria-current={tab === id ? 'page' : undefined}><Icon name={name}/><span className="side-label">{name}</span>
         {id === 'overview' && problems > 0 && <span className="count" aria-hidden="true" data-menu-count="">{problems}</span>}</a>)}</div>
     <div className="foot">{children}
-      <button ref={settingsRef} className="calm-settings" onClick={settings}><Icon name="Settings"/>Settings</button>
+      <button ref={settingsRef} title="Settings" className="calm-settings" onClick={settings}><Icon name="Settings"/><span className="side-label">Settings</span></button>
     </div>
   </nav>
 }

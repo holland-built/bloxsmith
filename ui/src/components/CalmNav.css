@@ -62,3 +62,19 @@
   .calm-frame :is(.frame-icon, summary) { min-width:44px }
 }
 @media print { .calm-frame :is(.calm-side, .calm-top) { display:none } }
+
+/* Keep the same destinations on phones. The account button still opens
+   the full account details, and the text remains available to screen readers. */
+@media screen and (max-width: 639px) {
+  .calm-frame .calm-side { flex-basis:52px; padding:8px 4px }
+  .calm-side :is(.side-label, .calm-account) { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap }
+  .calm-frame .calm-side :is(.brand,.menu a,.calm-settings,.frame-conn) { width:44px; min-height:44px; padding:0; justify-content:center }
+  .calm-side .frame-conn > svg { display:none }
+  .calm-frame .menu a.here::before { left:-4px }
+  .calm-frame .menu .count { position:absolute; right:0; top:0; line-height:14px; background:var(--page) }
+  .calm-frame .calm-top { padding-inline:8px; gap:4px }
+  .calm-frame .search { width:44px; padding:0; justify-content:center }
+  .calm-frame .search :is(span,kbd) { display:none }
+  .calm-frame .updated { white-space:normal; font-size:var(--text-hint); line-height:16px }
+  .calm-top .parts-menu { right:4px; max-width:calc(100vw - 8px) }
+}
