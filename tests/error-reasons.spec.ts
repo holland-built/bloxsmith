@@ -126,7 +126,7 @@ test('Security: after a timeout the row says Not confirmed, and the list is chec
   await page.route('**/api/unblock-domain', (route) => { unblocks += 1; return json(route, UNCONFIRMED, 502); });
 
   await page.goto('/#security');
-  const inbox = page.locator('[data-panel-id="security-triage-inbox"]');
+  const inbox = page.locator('[data-sec-list]');
   await openEvent(page, 'watch.baseline.example');
   await inbox.locator('button.sec-block').first().click();
   expect(blocks).toBe(0);

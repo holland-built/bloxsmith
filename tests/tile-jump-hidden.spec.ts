@@ -13,7 +13,8 @@ import { openPanelMenu } from './layout-helpers';
 
 const CASES = [
   { tab: 'dns', view: '__layout_dns', panel: 'dns-services', tile: '[data-tile="services"]' },
-  { tab: 'security', view: '__layout_security', panel: 'security-lookalike-domains', tile: '[data-key="lookalikes"]' },
+  // Security's numbers are one quiet line under its list since 2026-12-23.
+  { tab: 'security', view: '__layout_security', panel: 'security-lookalike-domains', tile: '[data-sec-other] button:first-child' },
 ];
 
 for (const c of CASES) {

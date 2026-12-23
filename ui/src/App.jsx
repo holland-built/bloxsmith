@@ -480,7 +480,7 @@ export default function App() {
     setShowHeaderHelp(true)
   }
 
-  const calm = tab === 'overview' || tab === 'dns'
+  const calm = tab === 'overview' || tab === 'dns' || tab === 'security'
   const logo = brandDomain && <BrandLogoImg domain={brandDomain} bust={logoBust} className="h-5 w-5 rounded-mark" />
 
   return (

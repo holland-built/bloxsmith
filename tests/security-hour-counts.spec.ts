@@ -63,7 +63,7 @@ test('Security: a complete hour counts the hour and says what the list shows', a
   await expect(summary).toContainText('354');
   // Acknowledgements are per listed row, so this figure names its scope.
   await expect(summary).toContainText('of the 50 listed');
-  await expect(card(page, 'Latest requests')).toContainText('Showing the newest 50 of 354 events.');
+  await expect(page.locator('[data-sec-list]')).toContainText('Showing the newest 50 of 354 events.');
   await expect(card(page, 'Threat events by hour')).toContainText('354 events');
   await expect(card(page, 'Threat events by hour')).toContainText('Showing the newest 50 of 354 events.');
 });
@@ -75,5 +75,5 @@ test('Security: a capped read keeps its caveat with the real number', async ({ p
   const summary = card(page, 'Response summary');
   await expect(summary).toContainText('Events counted', { timeout: 20_000 });
   await expect(summary).toContainText('Covers only the newest 5,000 events in this window.');
-  await expect(card(page, 'Latest requests')).toContainText('Showing the newest 50 of the 5,000 events counted.');
+  await expect(page.locator('[data-sec-list]')).toContainText('Showing the newest 50 of the 5,000 events counted.');
 });

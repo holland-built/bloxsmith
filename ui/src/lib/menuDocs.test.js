@@ -116,7 +116,7 @@ test('Demo network reuses the seed form and the demo shortcut uses the existing 
 
 test('a page has its title and no intro: what it is for is in Help', () => {
   const pages = {
-    Daily: 'Daily', Network: 'Network', Assets: 'Assets', Infra: 'Infra', Security: 'Security', Incidents: 'Incidents',
+    Daily: 'Daily', Network: 'Network', Assets: 'Assets', Infra: 'Infra', Incidents: 'Incidents',
     BestPractices: 'BestPractices', Value: 'Value', Drift: 'Drift', ChartBuilder: 'ChartBuilder', Ai: 'Ai', Visibility: 'Visibility', HealthReport: 'HealthReport', ProtectedNames: 'ProtectedNames',
   }
   for (const [page, file] of Object.entries(pages)) {

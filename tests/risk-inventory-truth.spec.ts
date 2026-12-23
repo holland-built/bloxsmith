@@ -40,27 +40,17 @@ test.describe('Security', () => {
     await expect(card.getByText(/\b0 hostnames\b|\b0 IPs\b|of 0\b/)).toHaveCount(0);
   });
 
-  test('C6: the severity filter is a named group of toggle buttons that fits on a phone', async ({ page }) => {
+  test('C6: the list has one named filter box and no row of severity buttons', async ({ page }) => {
     await page.setViewportSize({ width: 1024, height: 900 });
     await installBaselineWorld(page);
     await page.goto('/#security');
-    const card = panel(page, 'security-triage-inbox');
-    const group = card.getByRole('group', { name: 'Show by severity' });
-    await expect(group).toBeVisible();
-    const buttons = group.getByRole('button');
-    await expect(buttons).toHaveCount(5);
-    await expect(group.getByRole('button', { name: 'all', pressed: true })).toBeVisible();
-    const cardBox = (await card.boundingBox())!;
-    for (const b of await buttons.all()) {
-      await expect(b).toHaveAttribute('type', 'button');
-      await expect(b).toHaveAttribute('aria-pressed', /^(true|false)$/);
-      const box = (await b.boundingBox())!;
-      expect(box.height, 'filter buttons are at least 24px tall').toBeGreaterThanOrEqual(24);
-      expect(box.x + box.width, 'filter buttons stay inside the panel').toBeLessThanOrEqual(cardBox.x + cardBox.width);
-    }
-    await group.getByRole('button', { name: 'high' }).click();
-    await expect(group.getByRole('button', { name: 'high', pressed: true })).toBeVisible();
-    await expect(group.getByRole('button', { name: 'all', pressed: false })).toBeVisible();
+    const card = page.locator('[data-sec-list]');
+    await expect(card.getByRole('group', { name: 'Show by severity' })).toHaveCount(0);
+    const box = card.getByRole('textbox', { name: 'Filter names or devices' });
+    await expect(box).toBeVisible();
+    expect((await box.boundingBox())!.height, 'the filter box is at least 24px tall').toBeGreaterThanOrEqual(24);
+    await box.fill('watch');
+    await expect(card.locator('tr[data-sec-row]')).toHaveCount(1);
   });
 
   test('C11: threat events by hour gives one total in the header, legend and note', async ({ page }) => {

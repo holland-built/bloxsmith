@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import * as events from './securityEvents.js'
 import { matchingRows } from './evidenceRows.js'
-import { eventRows, MOST_SERIOUS, NEWEST, nothingLine, responseOf, riskRank, sayList, seriousLeftOut, summaryLine } from './securityEvents.js'
+import { eventRows, MOST_SERIOUS, nameGroups, NEWEST, nothingLine, responseOf, riskRank, sayList, seriousLeftOut, summaryLine } from './securityEvents.js'
 
 const ev = (qname, more = {}) => ({ qname, event_time: '2026-01-01T10:00:00Z', severity: 'high', policy_action: 'log', ...more })
 const NOW = new Date('2026-01-01T12:00:00Z')
@@ -17,9 +17,9 @@ test('a logged or allowed request never reads as stopped, and an unknown answer 
 
 test('summary: a count that was not sent is not known, and a capped read names what it covers', () => {
   const d = { blocked: 12, logged: 8, counts: { critical: 1, high: 2 } }
-  assert.equal(summaryLine(d), 'Last hour: 12 blocked · 8 logged · 3 critical or high')
-  assert.equal(summaryLine({ events: [] }), 'Last hour: blocked not known · logged not known · critical or high not known')
-  assert.equal(summaryLine({ ...d, truncated: true, counted: 5000 }), 'Newest 5,000 events: 12 blocked · 8 logged · 3 critical or high')
+  assert.equal(summaryLine(d), 'Last hour: 12 blocked · 3 critical or high')
+  assert.equal(summaryLine({ events: [] }), 'Last hour: blocked not known · critical or high not known')
+  assert.equal(summaryLine({ ...d, truncated: true, counted: 5000 }), 'Newest 5,000 events: 12 blocked · 3 critical or high')
 })
 
 test('"no events" is said only of a whole hour that held none', () => {
@@ -120,3 +120,23 @@ test('device, network and time are the event\'s own, and missing ones are null',
 })
 
 test('sayList', () => assert.equal(sayList(['A', 'B', 'C']), 'A, B and C'))
+
+test('one row per name: critical, then high, then the rest, newest first, with every request counted', () => {
+  const rows = eventRows([
+    ev('watch', { severity: 'medium', event_time: '2026-01-01T11:30:00Z' }),
+    ev('bad', { severity: 'high', policy_action: 'block', device: 'a', event_time: '2026-01-01T11:00:00Z' }),
+    ev('bad', { severity: 'low', device: 'b', event_time: '2026-01-01T11:20:00Z' }),
+    ev('worst', { severity: 'critical', event_time: '2026-01-01T08:00:00Z' }),
+    ev('', { severity: 'critical', event_time: '2026-01-01T07:00:00Z' }),
+  ], { now: NOW })
+  const groups = nameGroups(rows)
+  assert.deepEqual(groups.map((g) => g.title), ['worst', 'No name in this event', 'bad', 'watch'])
+  const bad = groups[2]
+  assert.equal(bad.risk, 'High')
+  assert.equal(bad.count, '2 requests')
+  assert.equal(bad.response, '1 blocked, 1 logged')
+  assert.equal(bad.device, '2 devices')
+  assert.equal(bad.lead.device, 'a')
+  assert.equal(groups[3].response, 'Logged')
+  assert.equal(groups[3].count, '1 request')
+})

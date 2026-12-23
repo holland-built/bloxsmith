@@ -105,13 +105,13 @@ test('a query-rate chart with no readings does not claim there were no queries',
   await expect(card).not.toContainText('No DNS queries');
 });
 
-test('a failed Axur tile does not blame Infoblox', async ({ page }) => {
+test('a failed Axur read does not blame Infoblox', async ({ page }) => {
   await installBaselineWorld(page);
   await page.route('**/api/axur*', (r) => r.fulfill({ status: 500, json: {} }));
   await page.goto('/#security');
-  const tile = page.getByRole('region', { name: 'Headline numbers' }).locator('[data-key="credentials"]');
-  await expect(tile.locator('.sec-num')).toHaveText('Unknown');
-  await expect(tile).toHaveAccessibleDescription('Not reported, so this is not known');
+  const line = page.locator('[data-sec-other]');
+  await expect(line.getByRole('button', { name: 'Exposed credentials not known' })).toBeVisible();
+  await expect(line).not.toContainText('Infoblox');
 });
 
 test('Security marks an event as seen in the same words as Incidents', async ({ page }) => {

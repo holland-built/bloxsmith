@@ -53,10 +53,10 @@ test.describe('Security tab — hub/security availability branching', () => {
     // One row for the one read, with the reason, what it affects and the only Try again.
     const shared = page.locator('[data-shared-read]');
     await expect(shared).toHaveCount(1);
-    await expect(shared).toContainText('Latest requests, Response summary, Threat events by hour and the Critical or high and Blocked numbers could not be read. Threat event information is unavailable.');
+    await expect(shared).toContainText('Latest requests, Response summary and Threat events by hour could not be read. Threat event information is unavailable.');
     await expect(shared.getByRole('button', { name: 'Try again' })).toBeVisible();
-    for (const id of ['security-triage-inbox', 'security-response-summary', 'security-threat-events']) {
-      const card = page.locator(`[data-panel-id="${id}"]`);
+    for (const at of ['[data-sec-list]', '[data-panel-id="security-response-summary"]', '[data-panel-id="security-threat-events"]']) {
+      const card = page.locator(at);
       await expect(card.locator('[data-not-read]')).toHaveText('Not known, because the security events could not be read.');
       await expect(card).not.toContainText(/No threat events|\b0\b/);
       await expect(card.getByRole('button', { name: 'Try again' })).toHaveCount(0);
@@ -80,7 +80,7 @@ test.describe('Security tab — hub/security availability branching', () => {
     // feed-unavailable card.
     await expect(summaryCard.getByText('Critical, not yet reviewed', { exact: false })).toBeVisible();
 
-    const inboxCard = page.locator('[data-panel-id="security-triage-inbox"]');
+    const inboxCard = page.locator('[data-sec-list]');
     await expect(inboxCard).toContainText('No threat events in the last hour.');
     await expect(page.locator('[data-shared-read], [data-not-read]')).toHaveCount(0);
   });
