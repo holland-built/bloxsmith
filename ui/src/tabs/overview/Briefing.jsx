@@ -47,7 +47,7 @@ function Recent() {
         <div className="ov-lines">{lines.map(({ row: r, auto }, i) => auto ?
           <div className="ov-change" data-automatic="" key="auto">
             <small title={formatDay(auto.newestTs)}>{formatTime(auto.newestTs)}</small>
-            <span>{auto.who} changed {auto.what}<small> · {auto.count.toLocaleString()} {auto.count === 1 ? 'change' : 'changes'} since {formatTime(auto.sinceTs)}</small></span>
+            <span>{auto.who} changed {auto.what}{' '}<small>{auto.count.toLocaleString()} {auto.count === 1 ? 'change' : 'changes'} since {formatTime(auto.sinceTs)}</small></span>
             <span>Automatic</span>
             <span className={auto.failed ? 'text-crit' : 'text-muted'}>{auto.failed ? auto.failed.toLocaleString() + ' failed' : 'Worked'}</span>
           </div> :

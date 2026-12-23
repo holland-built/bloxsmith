@@ -168,7 +168,8 @@ for (const id of HAS_FIXTURES) {
     const main = await readyMain(page, id);
     if (id === 'overview') {
       await expect(main.locator('.ov-status')).toHaveAttribute('data-verdict', 'need');
-      await expect(main.locator('.ov-change')).toHaveCount(5);
+      // The five baseline changes are by automated accounts, so one folded line.
+      await expect(main.locator('.ov-change')).toHaveCount(1);
       // The picked layout keeps saved charts behind a disclosure. Check that
       // opening it still fetches saved views, then capture the initial layout.
       const charts = main.locator('summary').filter({ hasText: 'Charts' });

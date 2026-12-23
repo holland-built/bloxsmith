@@ -387,7 +387,7 @@ test.describe('#changes — what changed in the last 24 hours', () => {
     expect(numColor).toBe(headColor);
   });
 
-  test('long machine account ids are shortened on screen, the full id kept in the title', async ({ page }) => {
+  test('machine account ids never show on screen: the job is named by its role, the full id kept in the title', async ({ page }) => {
     const long = 'federation.host.jbeuiwrsmjsteobvhe3geolegjqtoobtmq2teyrugq4dmmzumu2tmytbgq3wizjweaqcaiba';
     const payload = liveWindow();
     payload.rows[5] = row({ id: 'r6', ts: agoIso(2 * 60 * 1000), user: long, resource: 'addressservice' });
@@ -395,7 +395,7 @@ test.describe('#changes — what changed in the last 24 hours', () => {
     await page.goto('/#changes');
 
     const cell = feedTable(page).locator(`th[scope="row"][title^="${long}"]`);
-    await expect(cell).toHaveText('federation.host.jb…qcaiba');
+    await expect(cell).toHaveText('Cloud discovery (automatic)');
   });
 
   // ---- accessibility audit, 2026-08-07 ----
@@ -427,7 +427,7 @@ test.describe('#changes — what changed in the last 24 hours', () => {
       const at = await feedTable(page).locator('thead th').evaluateAll((all, name) => all.findIndex((th) => th.textContent === name), header);
       return deleted.locator('th, td').nth(at);
     };
-    await expect(await under('Who')).toHaveText('actor-old');
+    await expect(await under('Who')).toHaveText('Cloud discovery (automatic)');
     await expect(await under('Account')).toHaveText('Automated account');
     await expect(await under('Change')).toHaveText('Deleted');
     await expect(await under('Result')).toHaveText('Worked');
@@ -527,8 +527,8 @@ test('a long change list shows five, plus what failed or was deleted, until Show
 
 test('History opens old links, filters by person and opens the named record', async ({ page }) => {
   await page.route('**/api/csp-audit*', route => fulfillJson(route, { rows: [
-    row({ id: 'a', user: 'alex', ts: agoIso(1000), resource: 'record', resource_name: 'app.example', resource_id: 'dns/record/1' }),
-    row({ id: 'b', user: 'lee', ts: agoIso(2000) }),
+    row({ id: 'a', user: 'alex', who_kind: 'person', ts: agoIso(1000), resource: 'record', resource_name: 'app.example', resource_id: 'dns/record/1' }),
+    row({ id: 'b', user: 'lee', who_kind: 'person', ts: agoIso(2000) }),
   ] }))
   await page.goto('/#changes')
   await expect(page).toHaveURL(/#history$/)

@@ -1,12 +1,13 @@
 import { test, expect } from './fixtures'
-import { installBaselineWorld } from './page-fixtures'
+import { FIXED_NOW, installBaselineWorld } from './page-fixtures'
 
 // Overview on a busy account: hundreds of automatic changes and many serious
 // security events. People's changes keep their own lines, the automatic ones
 // fold into one, and the security events are one problem line.
 test.use({ viewport: { width: 1440, height: 900 } })
 
-const ago = (min: number) => new Date(Date.now() - min * 60000).toISOString()
+// The page's clock is frozen at FIXED_NOW, so every time is counted back from it.
+const ago = (min: number) => new Date(FIXED_NOW.getTime() - min * 60000).toISOString()
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`
 
 test('automatic changes fold into one line, and security events into one problem', async ({ page }) => {
@@ -35,6 +36,7 @@ test('automatic changes fold into one line, and security events into one problem
   await expect(page.locator('.ov-recent')).not.toContainText('provider_id')
   await expect(page.locator('.ov-recent')).not.toContainText('00000000-')
   await expect(lines.nth(1)).toContainText('Changed DNS zone · corp.example.')
+  await expect(lines.nth(1).locator('a[href^="#history?who="]')).toHaveText('pat@example.com')
   await expect(lines.nth(3)).toContainText('Deleted Network')
   await expect(lines.nth(3)).toContainText('Failed')
 

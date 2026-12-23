@@ -7,16 +7,21 @@ test('attention links open the named server, indicator and network directly', as
   const rows = page.locator('[data-problem]');
   await expect(rows).toHaveCount(5);
   await expect(rows.first().getByRole('link')).toHaveAttribute('href', /kind=server&q=baseline-host-c/);
-  await expect(rows.locator('a[href*="bad.baseline.example"]')).toHaveCount(1);
+  // The named security event is inside the one security line, which opens Security.
+  await expect(page.locator('[data-problem="security"]')).toContainText('bad.baseline.example');
+  await expect(page.locator('[data-problem="security"] a')).toHaveAttribute('href', '#security?severity=high');
+  await expect(page.locator('[data-problem^="event-"]')).toHaveCount(0);
   await expect(rows.locator('a[href*="kind=network&q=10.30.0.0"]')).toHaveAttribute('href', /10.30.0.0%2F24/);
   await expect(page.locator('.ov-keys')).toHaveCount(0);
   await expect(page.locator('#calm-time')).toContainText(/Updated (just now|\d+ min ago)/);
 });
 
-test('five latest changes link each person to History', async ({ page }) => {
+test('automatic changes fold into one line with no account id on screen', async ({ page }) => {
   await installBaselineWorld(page);
   await page.goto('/#overview');
+  // The baseline's five changes are all by automated accounts.
   const changes = page.locator('.ov-change');
-  await expect(changes).toHaveCount(5);
-  await expect(changes.first().locator('a[href*=who]')).toHaveAttribute('href', /^#history\?who=.+/);
+  await expect(changes).toHaveCount(1);
+  await expect(changes).toContainText('Automatic jobs changed IP addresses, networks and more');
+  await expect(changes.locator('a')).toHaveCount(0);
 });
