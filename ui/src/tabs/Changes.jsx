@@ -82,13 +82,14 @@ export default function Changes({ who = '' }) {
     window.addEventListener('bx:tenant-changed', moved)
     return () => { window.removeEventListener('bx:tenant-changed', moved); dropWaiting(fresh) }
   }, [])
-  return <History key={account} />
+  return <History key={account} who={who} />
 }
 
-function History() {
+function History({ who }) {
   const yesterday = useHashParams().day === 'yesterday'
   const advanced = useView() === 'advanced'
   const [find, setFind] = useState(who)
+  const [actor, setActor] = useState(who)
   // Bloxsmith's own record, on this computer, for yesterday's jobs.
   const runs = useApi(yesterday ? '/api/desk/runs' : null)
   const [since] = useState(() => sinceIso(Date.now()))
@@ -114,7 +115,7 @@ function History() {
   const peopleOld = !!people.error && (peopleState === 'ok' || peopleState === 'empty')
   const peopleRefused = !people.error && people.data?.permission_denied === true
   const peopleCap = peopleCapNotice(people.data, peopleRows.length)
-  const groups = useMemo(() => groupByResource(matching(rows, find)), [rows, find])
+  const groups = useMemo(() => groupByResource(actor ? rows.filter(r => r.user === actor) : matching(rows, find)), [rows, find, actor])
   const state = feedState({ payload: data, loading, rowsInWindow: rows })
   const refused = !error && data?.permission_denied === true
   const win = windowLabel({ truncated, rows, nowMs })
@@ -130,7 +131,7 @@ function History() {
 
   return (
     <div className="w-full px-6 py-5 flex flex-col gap-4">
-      <PageTitle end={<>{!yesterday && <FindChange value={find} onChange={setFind} />}<NewMenu /></>}>History</PageTitle>
+      <PageTitle end={<>{!yesterday && <FindChange value={find} onChange={v => { setActor(''); setFind(v) }} />}<NewMenu /></>}>History</PageTitle>
       <div className="chg-line-top">
         <DaySwitch yesterday={yesterday} />
         {!yesterday && <>
@@ -170,7 +171,7 @@ function History() {
           : state === 'unavailable' ? <FeedUnavailable label="Couldn't load The list of changes" reason={refused ? NO_PERMISSION : undefined} />
             : state === 'empty' ? <p className="calm-none">Nothing changed in the last 24 hours.</p>
               : groups.length === 0 ? <p className="calm-none">Nothing matches. <button type="button" className="text-link" onClick={() => setFind('')}>Show everything</button></p>
-                : <Feed onWho={setFind} groups={groups} whole={!!find.trim()} />}
+                : <Feed onWho={v => { setActor(v); setFind(v) }} groups={groups} whole={!!find.trim()} />}
       </>}
     </div>
   )

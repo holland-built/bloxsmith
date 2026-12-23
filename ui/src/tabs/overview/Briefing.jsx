@@ -66,7 +66,7 @@ export default function Briefing({ board, services, licenses, summary }) {
       {rows.length ? <><Sign size={24} />{rows.length === 1 ? '1 thing needs you' : rows.length + ' things need you'}</> :
         clear ? '✓ All clear' : board.reading ? 'Checking…' : 'Not fully checked'}
       <small>{board.inventory.stale ? 'Earlier inventory' : board.feedDown ? 'Inventory unavailable' : 'Checked ' + summary}
-        {unchecked.length ? <span data-beside=""> {unchecked.length > 2 ? unchecked.length + ' services' : unchecked.join(' and ')} not fully checked</span> : board.sources.some(s => ['failed','partial','stale'].includes(s.state)) && ' · Some checks incomplete'}</small>
+        {unchecked.length ? <> · <span data-beside="">{unchecked.length > 2 ? unchecked.length + ' services' : unchecked.join(' and ')} not fully checked</span></> : board.sources.some(s => ['failed','partial','stale'].includes(s.state)) && ' · Some checks incomplete'}</small>
     </p>
     {!!rows.length && <section className="ov-lines" aria-label="Needs attention">
       {rows.slice(0,5).map(r => <Problem key={r.key} row={r} now={now} />)}

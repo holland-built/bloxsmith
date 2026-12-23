@@ -320,7 +320,7 @@ function Discovered({ tile, stale }) {
 // ---------- services that are down (Overview's landing) ----------
 
 const SERVICE_DOWN_COLUMNS = [
-  { key: 'host', label: 'Host', render: (v) => v || 'No host listed' },
+  { key: 'host', label: 'Host', render: (v, r) => v ? itemCell('server')(v, r) : 'No host listed' },
   { key: 'ip', label: 'IP', mono: true },
   { key: 'name', label: 'Service', grow: true },
   { key: 'state', label: 'State', badge: true, render: (v) => renderStatus(v || 'unknown') },
