@@ -69,7 +69,6 @@ const ZONE_ISSUE_COLOR = `var(--color-${PROBLEM_SEV.zoneIssues}-on-pick, var(--c
 
 // "Compare views" loads only when it is opened.
 const ZoneCompare = lazy(() => import('../components/ZoneCompare.jsx'))
-const ZoneCopyWizard = lazy(() => import('../components/ZoneCopyWizard.jsx'))
 
 // CSPDNSServices asks Infoblox for `_limit: 200` (go/internal/dashboard/csp.go),
 // so a list of exactly that many may have been cut there.
@@ -227,9 +226,9 @@ const lookedAtAgain = (el) => `[data-evidence="${CSS.escape(listOf(el))}"] ${el.
 const NOT_READ = "Couldn't read it"
 const feedFailed = (api) => !api.loading && ((!!api.error && !api.data) || api.data?.status === 'error' || api.data?.availability === 'error')
 
-// Where Compare views and Copy or move are drawn: inside the zones panel. They
-// live in an element of their own that moves with it, so switching the view or
-// refreshing in the middle of a copy neither restarts it nor hides its result.
+// Where Compare views is drawn: inside the zones panel. It lives in an element
+// of its own that moves with it, so switching the view or refreshing neither
+// restarts it nor hides its result.
 function ToolSlot({ host }) {
   const ref = useRef(null)
   useLayoutEffect(() => { ref.current.appendChild(host) }, [host])
@@ -275,22 +274,11 @@ export default function Dns() {
   const signingFailed = !dnssec.loading && (!!dnssec.error || dnssec.data?.status === 'error')
   const signed = useLastGood(dnssec.data, !dnssec.loading && !signingFailed, { readAt: dnssec.readAtRef.current })
 
-  // The zone each tool was opened from; {} when it was opened for any zone.
-  // Opening Compare views leaves a copy open, so its result is not lost.
+  // The zone Compare views was opened from; {} when it was opened for any zone.
   const [comparing, setComparing] = useState(null)
-  const [copying, setCopying] = useState(null)
-  const [copyRun, setCopyRun] = useState({ busy: false, done: false })
-  const copyBusy = copyRun.busy
   const [host] = useState(() => document.createElement('div'))
-  // Both tools were opened for one account, and hold its zones and destinations.
-  // A copy that is running, or whose result is on screen, stays until it is closed.
-  const [switched, setSwitched] = useState(false)
-  useOnAccountChange(() => {
-    setComparing(null)
-    if (copying && (copyRun.busy || copyRun.done)) setSwitched(true)
-    else setCopying(null)
-  })
-  const openCopy = (z) => { setSwitched(false); setCopying(z) }
+  // It was opened for one account, and holds its zones.
+  useOnAccountChange(() => setComparing(null))
 
   // Pressing a link to the filter that is already on changes nothing in the
   // address, so it is counted here: the zones open and come into view again.
@@ -327,7 +315,7 @@ export default function Dns() {
   const volume = <QueryVolume7d key="dns-query-volume-7d" panelId="dns-query-volume-7d" analytics={analytics} />
   const zoneList = (
     <ZoneTable key="dns-zones" panelId="dns-zones" via={mergeVia([dataVia(data.via, 'zones'), dnssec.via])} held={held} failed={zonesFailed} issuesOnly={issuesOnly} landing={landing} jumpedFor={jumpedFor} redrawn={drawn.again} loading={data.loading} readError={data.error} dnssec={dnssec} signed={signed} signingFailed={signingFailed} advanced={advanced}
-      comparing={comparing} setComparing={setComparing} copying={copying} setCopying={openCopy} copyBusy={copyBusy} host={host} onRetry={data.refetch} />
+      comparing={comparing} setComparing={setComparing} host={host} onRetry={data.refetch} />
   )
   const signingPanel = <DnssecHealth key="dns-dnssec-health" panelId="dns-dnssec-health" dnssec={dnssec} signed={signed} failed={signingFailed} />
   const blocklists = <RpzPanel key="dns-rpz" panelId="dns-rpz" rpz={rpz} />
@@ -377,7 +365,7 @@ export default function Dns() {
             ],
           })}
           <Fold name="Zone problems" failed={!data.loading && zonesStatus === 'error' && NOT_READ}>{problems}</Fold>
-          <Fold name="DNS Zones" failed={!data.loading && zonesStatus === 'error' && NOT_READ} asked={(issuesOnly || copying || comparing || drawn.reading) && [issuesOnly, again, !!copying, !!comparing].join('|')}>{zoneList}</Fold>
+          <Fold name="DNS Zones" failed={!data.loading && zonesStatus === 'error' && NOT_READ} asked={(issuesOnly || comparing || drawn.reading) && [issuesOnly, again, !!comparing].join('|')}>{zoneList}</Fold>
           <Fold name="Query Volume, 7d" failed={feedFailed(analytics) && NOT_READ}>{volume}</Fold>
           <Fold name="Zone signing" failed={feedFailed(dnssec) && NOT_READ}>{signingPanel}</Fold>
           <Fold name="Blocklist zones" failed={feedFailed(rpz) && NOT_READ}>{blocklists}</Fold>
@@ -391,9 +379,6 @@ export default function Dns() {
       )}
       {createPortal(
         <>
-          {copying && <Suspense fallback={<Skeleton h={250} />}>
-            <ZoneCopyWizard key={copying.id || 'choose'} zones={held.value.zones} initialZone={copying} switched={switched} onClose={() => openCopy(null)} onRunChange={setCopyRun} />
-          </Suspense>}
           {comparing && <Suspense fallback={<Skeleton h={80} />}>
             <ZoneCompare key={comparing.id || 'choose'} zones={held.value.zones} start={comparing.id} onClose={() => setComparing(null)} />
           </Suspense>}
@@ -808,8 +793,8 @@ const ISSUES_FIRST = { key: 'issues', dir: 'desc' }
 // One zone: what is known about it and what can be done. Every link carries the
 // zone's own id, so the same name in another view is never opened instead.
 // A zone that is not in the zone read any more offers nothing to do.
-function ZoneDetail({ row, gone, checked, shared, copyBusy, onCopy, onCompare }) {
-  const { partOff, off } = useReadOnly()
+function ZoneDetail({ row, gone, checked, shared, onCompare }) {
+  const { partOff } = useReadOnly()
   const z = row.raw
   const ttl = ttlValue(z.ttl)
   const neg = ttlValue(z.neg_ttl)
@@ -828,17 +813,15 @@ function ZoneDetail({ row, gone, checked, shared, copyBusy, onCopy, onCompare })
         {z.id && !partOff && <a className="text-copy text-link underline underline-offset-2" href={recordsHref(z)}>Edit its records</a>}
         <ItemLink kind="zone" value={z.fqdn} id={z.id} view={z.view} className="text-copy underline">Open {z.fqdn}</ItemLink>
       </Actions>
-      <div className="item-actions">
-        <button type="button" className="text-copy text-link underline underline-offset-2" disabled={copyBusy || partOff} title={partOff ? off : undefined} onClick={() => onCopy(z)}>Copy or move this zone</button>
-        {shared && <button type="button" className="text-copy text-link underline underline-offset-2" onClick={() => onCompare(z)}>Compare its views</button>}
-      </div></>}
+      {shared && <div className="item-actions">
+        <button type="button" className="text-copy text-link underline underline-offset-2" onClick={() => onCompare(z)}>Compare its views</button>
+      </div>}</>}
     </div>
   )
 }
 
-function ZoneTable({ panelId, held, failed, issuesOnly, landing, jumpedFor, redrawn, loading, readError, dnssec, signed, signingFailed, advanced, comparing, setComparing, copying, setCopying, copyBusy, host, onRetry }) {
+function ZoneTable({ panelId, held, failed, issuesOnly, landing, jumpedFor, redrawn, loading, readError, dnssec, signed, signingFailed, advanced, comparing, setComparing, host, onRetry }) {
   const { zones, cut } = held.value
-  const { partOff, off } = useReadOnly()
   const { reports } = useGroups()
   // `issues=1` lists every zone with an issue; `issues=<kind>` (from Zone
   // problems) lists the zones with that one kind.
@@ -899,7 +882,6 @@ function ZoneTable({ panelId, held, failed, issuesOnly, landing, jumpedFor, redr
   }
   // A tool opens above the list, which can be well above the zone it is for.
   const toTool = () => setTimeout(() => jumpToPanel(panelId), 0)
-  const copy = (z) => { setComparing(null); setCopying(z) }
   const why = notSigned ? failReason(dnssec) : readError || COULD_NOT_READ
   const retry = notSigned ? dnssec.refetch : onRetry
 
@@ -920,10 +902,6 @@ function ZoneTable({ panelId, held, failed, issuesOnly, landing, jumpedFor, redr
             Compare views
           </button>
         )}
-        <button type="button" aria-expanded={!!copying} onClick={() => { if (copying) setCopying(null); else copy({}) }}
-          disabled={copyBusy || (!copying && (partOff || listLoading || listFailed || !zones.length))} title={partOff ? off : undefined}>
-          Copy or move
-        </button>
         {reports && <a href="#protected-names">Risky names</a>}
       </span>
     </>
@@ -961,8 +939,8 @@ function ZoneTable({ panelId, held, failed, issuesOnly, landing, jumpedFor, redr
           notices={left && <p className="dns-notice" role="status" data-row-left="">{left.title} is no longer in this list. It stays here until you pick another.</p>}
           hold
           onShown={onShown}
-          renderDetail={(row) => <ZoneDetail row={row} gone={row.left && !zones.some((z) => z.id === row.raw.id)} checked={at} shared={shared.has(row.raw.id)} copyBusy={copyBusy}
-            onCopy={(z) => { copy(z); toTool() }} onCompare={(z) => { setComparing(z); toTool() }} />}
+          renderDetail={(row) => <ZoneDetail row={row} gone={row.left && !zones.some((z) => z.id === row.raw.id)} checked={at} shared={shared.has(row.raw.id)}
+            onCompare={(z) => { setComparing(z); toTool() }} />}
         />
       )}
     </Card>

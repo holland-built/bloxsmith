@@ -42,7 +42,7 @@
 .dns-list { container: dns-list / inline-size }
 .dns-list > .ev { margin: calc(-1 * var(--sp-card-pad)); }
 .dns-list > [data-panel-help] { margin: 42px 0 calc(var(--sp-card-pad) + 8px) }
-/* Copy or move and Compare views sit above the list, clear of the corner buttons. */
+/* Compare views sits above the list, clear of the corner buttons. */
 .dns-tool:has(> div > *) { margin: 42px 0 calc(var(--sp-card-pad) + 12px) }
 /* .ov-look makes every link plain text; these are links to press. */
 .dns-page .item-actions a:not(.bg-accent), .dns-page .dns-line a { color: var(--color-link); text-decoration: underline; text-underline-offset: 3px }

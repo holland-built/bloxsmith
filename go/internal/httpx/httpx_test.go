@@ -134,7 +134,7 @@ func TestWriteGuard_RealUIEventSource_Allowed(t *testing.T) {
 // All GET-verb mutating streams behave identically.
 func TestWriteGuard_AllSSEStreams_ExploitRejectedUIAllowed(t *testing.T) {
 	streams := []string{
-		"/api/provision/stream", "/api/dns/zone-copy/stream",
+		"/api/provision/stream",
 	}
 	for _, p := range streams {
 		g := testGuard()

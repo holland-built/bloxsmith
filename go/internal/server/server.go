@@ -92,10 +92,9 @@ type Deps struct {
 	protectedDemoMu sync.Mutex
 	protectedDemos  map[string]*dashboard.ProtectedDemo
 
-	zoneCopies sync.Map // check id → *zoneCopyPlan
-	labRun     demo.Runner
-	labBin     func(string) string
-	labWAPI    string
+	labRun  demo.Runner
+	labBin  func(string) string
+	labWAPI string
 }
 
 // New builds the routed handler: OPTIONS preflight + write-guard wrap the mux,
@@ -205,7 +204,6 @@ func (d *Deps) registerAll(mux router) {
 	d.registerProtectedRoutes(mux)
 	d.registerSyncRoutes(mux)
 	d.registerLabRoutes(mux)
-	d.registerZoneCopyRoutes(mux)
 	d.registerDemoDataRoutes(mux)
 	d.registerGroupRoutes(mux)
 	// The container's own health probe. Registered last of the named routes and
