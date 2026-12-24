@@ -1,6 +1,7 @@
 // The change reference: remembered per tenant for the session, sent as a header
 // on writes to this server only, and as ?change_ref= on streams.
 import { test, beforeEach, afterEach } from 'node:test'
+import { readFileSync } from 'node:fs'
 import assert from 'node:assert/strict'
 import { tokenFetch, withChangeRef } from './authFetch.js'
 import { forgetRefs, setRef, setRefTenant, validRef } from './changeRef.js'
@@ -106,4 +107,20 @@ test('with storage unavailable the typed value is still kept and sent', async ()
 test('a 428 shows the server sentence', () => {
   const said = 'needs a change reference. Nothing was changed.'
   assert.equal(writeFailureText(428, { error: said }, 'do it'), said)
+})
+
+test('ticket prompts cover Undo all and previews that the server gates before Apply', () => {
+  const read = file => readFileSync(new URL(`../${file}.jsx`, import.meta.url), 'utf8')
+  const undo = read('components/UndoAll')
+  assert.ok(undo.includes('useRefGate()') && undo.includes('gate.box'), 'missing ticket field')
+  const buttons = undo.match(/<[Bb]utton\b[^\n]*onClick=\{(?:start|\(\) => run\()[^\n]*/g)
+  assert.equal(buttons.length, 3)
+  for (const button of buttons) assert.match(button, /disabled=\{[^}]*gate\.blocked/)
+
+  const demo = read('tabs/DemoServer')
+  assert.ok(demo.includes('previewGate: refGate'))
+  assert.ok(/disabled=\{[^}]*refGate\.blocked[^}]*tearDownOff/.test(demo))
+  assert.ok(read('tabs/Editor').includes("previewGate: type === 'tags'"))
+  const wizard = read('components/Wizard')
+  assert.ok(wizard.includes('previewGate?.box') && wizard.includes('previewGate?.blocked'))
 })

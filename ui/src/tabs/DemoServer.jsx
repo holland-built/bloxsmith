@@ -215,7 +215,7 @@ export default function DemoServer() {
                 applying: busy && !!plan?.ready, account: plan?.account, readOnly: tenant.off,
                 busyLabel: plan?.ready ? 'Building the demo server…' : 'Checking what will be made…',
                 error: buildErr, reset, onPreview: () => { if (!plan?.ready) preview() }, onApply: build,
-                applyDisabled: !plan?.ready,
+                previewGate: refGate, applyDisabled: !plan?.ready,
                 renderPreview: review,
               }} />
           </>}
@@ -242,6 +242,7 @@ export default function DemoServer() {
           </Card>
 
           <Card panelId="demo-runs" span={6} title="Runs" note="each run is marked with its ID in Infoblox and on the server it built">
+            {!removing && runs.some(r => r.status !== 'removed') && refGate.box}
             {runs.length === 0 ? (status.error
               ? <FeedUnavailable label="Couldn't load Runs" reason={status.error.message || undefined} />
               : <Empty>No demo runs yet.</Empty>) : (
@@ -271,7 +272,7 @@ export default function DemoServer() {
                         <td className="py-2">
                           {r.status !== 'removed' && removing?.change !== r.change && (
                             <>
-                              <button className={btnCls} style={{ color: COLORS.crit }} disabled={busy || !!going || !!removing || !!tearDownOff(r, feed.data?.tenant)}
+                              <button className={btnCls} style={{ color: COLORS.crit }} disabled={busy || !!going || !!removing || refGate.blocked || !!tearDownOff(r, feed.data?.tenant)}
                                 aria-describedby={tearDownOff(r, feed.data?.tenant) ? `off-${r.change}` : undefined} onClick={() => removePreview(r.change)}>Tear down</button>
                               {tearDownOff(r, feed.data?.tenant) && <div id={`off-${r.change}`} className="text-note text-muted">{tearDownOff(r, feed.data?.tenant)}</div>}
                             </>
