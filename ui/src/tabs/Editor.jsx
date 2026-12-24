@@ -511,6 +511,9 @@ export default function Editor({ start: params = {}, ro = false, tenant }) {
     body.dry = dry
     // The account the preview was made for; the server refuses on any other.
     if (!dry) body.account = preview?.account
+    // Tags writes only to the block the preview showed; the server refuses if
+    // another block now stands at that address.
+    if (!dry && type === 'tags') body.block_id = preview?.changed?.[0]?.id || ''
     const method = isUpdate ? 'PATCH' : 'POST'
     const url = isUpdate ? `${spec.endpoint}/${encodeURIComponent(editId.trim())}` : spec.endpoint
 

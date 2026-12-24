@@ -334,6 +334,20 @@ test('Tags previews the one block picked by its address and size', async () => {
   page.current.props.flow.onPreview(); await settle(page)
   assert.deepEqual(sent, [{ ip_space: 'Office', address: '10.0.0.0', cidr: 24, dry: true }])
 })
+test('Tags Apply names the block the preview showed', async () => {
+  const sent = []
+  const page = mount('../tabs/Editor.jsx', 'Editor', { ...editorBase,
+    tokenFetch: async (_url, options) => {
+      const body = JSON.parse(options.body); sent.push(body)
+      return { ok: true, json: async () => (body.dry ? { ok: true, dry_run: true, account: 'acct',
+        changed: [{ id: 'ipam/address_block/b-1', address: '10.0.0.0/24', status: 'available', sets: { Status: 'available' } }] } : { ok: true, changed: [] }) }
+    },
+  }, { start: { type: 'tags', ip_space: 'Office', address: '10.0.0.0/24' } })
+  page.current.props.flow.onPreview(); await settle(page)
+  page.current.props.flow.onApply(); await settle(page)
+  assert.equal(sent.length, 2)
+  assert.deepEqual(sent[1], { ip_space: 'Office', address: '10.0.0.0', cidr: 24, dry: false, account: 'acct', block_id: 'ipam/address_block/b-1' })
+})
 
 test('an old site-only Tags link sends nothing and asks for a block', async () => {
   const sent = []

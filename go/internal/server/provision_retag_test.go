@@ -47,7 +47,8 @@ func retagUpstream(blocks, patchStatus int, patches *atomic.Int32) http.HandlerF
 }
 
 func oneBlock(extra map[string]any) map[string]any {
-	b := map[string]any{"ip_space": "default", "address": "10.1.0.0", "cidr": float64(16), "status": "reserved", "dry": "0"}
+	b := map[string]any{"ip_space": "default", "address": "10.1.0.0", "cidr": float64(16), "status": "reserved", "dry": "0",
+		"block_id": "ipam/address_block/b-1"}
 	for k, v := range extra {
 		b[k] = v
 	}
@@ -154,5 +155,53 @@ func TestRetagBlock_GenuineEmptySpace_Returns400NotFound(t *testing.T) {
 	d.retagBlock(rr, retagRequest(), oneBlock(map[string]any{"ip_space": "missing-space"}))
 	if rr.Code != 400 || decodeBody(t, rr)["error"] != "IP space not found: missing-space" {
 		t.Fatalf("= %d: %s", rr.Code, rr.Body.String())
+	}
+}
+
+// The preview names every tag the change sets or clears, so returning a block
+// to the pool shows its Site reset and Location, Provisioned and Decommissioned
+// cleared, not only Status.
+func TestRetagBlock_PreviewListsEveryTagItSets(t *testing.T) {
+	var patches atomic.Int32
+	d, _ := newResidualDeps(t, retagUpstream(1, 200, &patches))
+	rr := httptest.NewRecorder()
+	d.retagBlock(rr, retagRequest(), oneBlock(map[string]any{"dry": true, "status": "available"}))
+	changed, _ := decodeBody(t, rr)["changed"].([]any)
+	if rr.Code != 200 || len(changed) != 1 || patches.Load() != 0 {
+		t.Fatalf("= %d after %d PATCHes: %s", rr.Code, patches.Load(), rr.Body.String())
+	}
+	sets, _ := changed[0].(map[string]any)["sets"].(map[string]any)
+	want := map[string]any{"Status": "available", "Site": "unassigned", "Location": "", "Provisioned": "", "Decommissioned": ""}
+	if fmt.Sprint(sets) != fmt.Sprint(want) || changed[0].(map[string]any)["id"] != "ipam/address_block/b-1" {
+		t.Fatalf("preview = %v, want sets %v and the block id", changed[0], want)
+	}
+}
+
+// Apply writes only to the block the preview showed. With no id, with the
+// block gone, or with another block now at that address, nothing is written.
+func TestRetagBlock_ApplyRefusesAnyBlockThePreviewDidNotShow(t *testing.T) {
+	for name, tc := range map[string]struct {
+		blocks int
+		id     any
+		code   int
+	}{
+		"no preview id":          {1, nil, 400},
+		"block gone":             {0, "ipam/address_block/b-1", 409},
+		"another block, same at": {1, "ipam/address_block/b-old", 409},
+	} {
+		var patches atomic.Int32
+		d, logPath := newResidualDeps(t, retagUpstream(tc.blocks, 200, &patches))
+		body := oneBlock(nil)
+		if tc.id == nil {
+			delete(body, "block_id")
+		} else {
+			body["block_id"] = tc.id
+		}
+		rr := httptest.NewRecorder()
+		d.retagBlock(rr, retagRequest(), body)
+		if rr.Code != tc.code || patches.Load() != 0 {
+			t.Fatalf("%s: = %d after %d PATCHes: %s", name, rr.Code, patches.Load(), rr.Body.String())
+		}
+		uaNone(t, logPath, "retag-block", name+": nothing was changed")
 	}
 }

@@ -109,5 +109,10 @@ test('Edit anything else lists its one write in words, never as JSON', () => {
   const u = editorLines({ type: 'subnet', noun: 'network', isUpdate: true, res: {}, body: { comment: '', tags: { a: 'b' } }, labels: { comment: 'Comment', tags: 'Tags' }, itemName: '10.1.0.0/24' })
   assert.deepEqual(u.lines.map((l) => [l.title, l.sub]), [['Change network 10.1.0.0/24', 'Clear comment. Set tags to a=b.']])
   const t = editorLines({ type: 'tags', res: { changed: [{ address: '10.0.0.0/8', status: 'Active' }] } })
-  assert.deepEqual(t.lines.map((l) => l.title), ['Set Status to Active on address block 10.0.0.0/8'])
+  assert.deepEqual(t.lines.map((l) => [l.title, l.sub]), [['Change the tags on address block 10.0.0.0/8', 'Set Status to Active.']])
+  // Back to the pool: every tag it sets or clears is listed, not only Status.
+  const back = editorLines({ type: 'tags', res: { changed: [{ address: '10.0.0.0/8', status: 'available',
+    sets: { Decommissioned: '', Location: '', Provisioned: '', Site: 'unassigned', Status: 'available' } }] } })
+  assert.deepEqual(back.lines.map((l) => l.sub), ['Set Status to available. Set Site to unassigned. Clear Decommissioned. Clear Location. Clear Provisioned.'])
+  assert.equal(back.tech.length, 5)
 })

@@ -46,18 +46,30 @@ func (e *Engine) FindBlockForRetag(spaceID, address string, cidr any) ([]any, er
 	return results, nil
 }
 
-// RetagBlock is _retag_block (server.py:2041).
+// RetagSets is every tag a retag to status sets, and its new value. "" clears
+// it. Returning a block to the pool (available) also unassigns its site and
+// clears where it was and when it was provisioned and decommissioned.
+func RetagSets(status string) M {
+	sets := M{"Status": status}
+	if status == "available" {
+		sets["Site"] = "unassigned"
+		sets["Location"] = ""
+		sets["Provisioned"] = ""
+		sets["Decommissioned"] = ""
+	}
+	return sets
+}
+
+// RetagBlock is _retag_block (server.py:2041). Its answer names every tag it
+// sets ("sets"), so a preview shows them all.
 func (e *Engine) RetagBlock(block M, status string, dryRun bool) (M, error) {
 	tags := M{}
 	for k, v := range getMap(block, "tags") {
 		tags[k] = v
 	}
-	tags["Status"] = status
-	if status == "available" {
-		tags["Site"] = "unassigned"
-		tags["Location"] = ""
-		tags["Provisioned"] = ""
-		tags["Decommissioned"] = ""
+	sets := RetagSets(status)
+	for k, v := range sets {
+		tags[k] = v
 	}
 	addr := fmt.Sprintf("%s/%s", pyStr(block["address"]), pyStr(block["cidr"]))
 	if !dryRun {
@@ -67,11 +79,11 @@ func (e *Engine) RetagBlock(block M, status string, dryRun bool) (M, error) {
 		}
 		// A PATCH may also answer 201 for done, as the Editor's updates accept.
 		if httpStatus != 201 && acceptedUnconfirmed(httpStatus) {
-			return M{"address": addr, "id": pyStr(block["id"]), "status": status, "unconfirmed": true,
+			return M{"address": addr, "id": pyStr(block["id"]), "status": status, "sets": sets, "unconfirmed": true,
 				"http_status": httpStatus}, nil
 		}
 	}
-	return M{"address": addr, "id": pyStr(block["id"]), "status": status}, nil
+	return M{"address": addr, "id": pyStr(block["id"]), "status": status, "sets": sets}, nil
 }
 
 // failedWrite is the error for a retag that did not succeed.

@@ -610,6 +610,23 @@ func (d *Deps) retagBlock(w http.ResponseWriter, r *http.Request, b map[string]a
 			len(blocks), address, provision.PyStr(cidr), ipSpace)})
 		return
 	}
+	// The change goes only to the block the preview showed (block_id). If that
+	// block is gone, or another block now stands at its address, nothing is
+	// written: the person reviewed a different block.
+	if !dry {
+		want := bstr(b, "block_id")
+		switch {
+		case want == "":
+			d.json(w, r, 400, map[string]any{"ok": false, "error": "Preview the change first: the block it shows is the only one changed."})
+			return
+		case len(blocks) == 0:
+			d.json(w, r, 409, map[string]any{"ok": false, "outcome": "not-sent", "error": fmt.Sprintf("The address block %s/%s is no longer there, so nothing was changed. Preview again.", address, provision.PyStr(cidr))})
+			return
+		case provision.PyStr(mapOf(blocks[0])["id"]) != want:
+			d.json(w, r, 409, map[string]any{"ok": false, "outcome": "not-sent", "error": fmt.Sprintf("The address block at %s/%s is not the one the preview showed, so nothing was changed. Preview again.", address, provision.PyStr(cidr))})
+			return
+		}
+	}
 	changed, unconfirmed := []any{}, []any{}
 	for _, blk := range blocks {
 		res, err := d.prov(r).RetagBlock(mapOf(blk), status, dry)

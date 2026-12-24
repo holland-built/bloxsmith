@@ -127,9 +127,17 @@ export function editorLines({ type, noun, isUpdate, res, body = {}, labels = {},
   const tech = fields.map(([k, v]) => `${labels[k] || k}: ${said(v)}`)
   if (type === 'tags') {
     const changed = Array.isArray(res.changed) ? res.changed : []
+    // Every tag the server says it sets ("" clears one): Status, Site, then A to Z.
+    const rank = (k) => ({ Status: 0, Site: 1 }[k] ?? 2)
+    const setsOf = (b) => {
+      const sets = b.sets && typeof b.sets === 'object' ? b.sets : { Status: b.status }
+      return Object.keys(sets).sort((x, y) => rank(x) - rank(y) || x.localeCompare(y)).map((k) => [k, String(sets[k] ?? '')])
+    }
     return {
-      lines: changed.map((b, i) => ({ key: `b${i}`, fixed: true, title: `Set Status to ${b.status} on address block ${b.address}` })),
-      tech: changed.map((b) => `Change the Status tag on address block ${b.address} to ${b.status}`),
+      lines: changed.map((b, i) => ({ key: `b${i}`, fixed: true, title: `Change the tags on address block ${b.address}`,
+        sub: setsOf(b).map(([k, v]) => (v === '' ? `Clear ${k}.` : `Set ${k} to ${v}.`)).join(' ') })),
+      tech: changed.flatMap((b) => setsOf(b).map(([k, v]) => (v === '' ? `Clear the ${k} tag on address block ${b.address}`
+        : `Change the ${k} tag on address block ${b.address} to ${v}`))),
       about: {},
     }
   }
