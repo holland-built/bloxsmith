@@ -175,7 +175,7 @@ test('4: a reload after switching brings back the same answers, and another acco
   expect(await draft('second') ?? '').not.toContain('printer-07');
   now.tenant = ACCOUNT;
   await page.goto('about:blank');
-  await page.goto('/#automate?job=ip&step=3');
+  await page.goto('/#automate?job=ip&step=2');
   await expect(nameBox(wizard(page))).toHaveValue('printer-07');
 });
 

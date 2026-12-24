@@ -4,11 +4,12 @@ import { pickOption } from './pick-option';
 export const wizard = (page: Page) => page.locator('[data-wizard]:visible');
 
 // Reserve an IP has four steps (it reserves one address, so it asks no count);
-// every other job has five.
+// every other job, and the job chooser (which shares its data-wizard id), has five.
 export async function stepTotal(box: Locator, timeout = 5_000) {
   const count = box.locator('.wizard-count strong');
   await expect(count).toBeVisible({ timeout });
-  return (await count.locator('xpath=ancestor::*[@data-wizard][1]').getAttribute('data-wizard')) === 'job-ip' ? 4 : 5;
+  const section = count.locator('xpath=ancestor::*[@data-wizard][1]');
+  return (await section.getAttribute('data-wizard')) === 'job-ip' && (await section.getAttribute('aria-label')) === 'Reserve an IP' ? 4 : 5;
 }
 
 export async function expectStep(box: Locator, number: number, title: string) {
