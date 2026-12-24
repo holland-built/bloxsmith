@@ -34,7 +34,7 @@ import { installBaselineWorld } from './page-fixtures';
 
 const TABS = [
   'overview', 'daily', 'network', 'dns', 'security', 'infra', 'incidents',
-  'audit', 'assets', 'automate?job=network&more=1', 'automate', 'drift', 'demo', 'changes', 'automate?job=edit', 'ai',
+  'audit', 'assets', 'automate?job=network&more=1', 'automate', 'drift', 'changes', 'automate?job=edit', 'ai',
 ];
 
 // How long a tab is given to paint its controls, at most.

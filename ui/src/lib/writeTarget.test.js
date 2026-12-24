@@ -8,7 +8,7 @@ import vm from 'node:vm'
 const SOURCE = readFileSync(new URL('./writeTarget.js', import.meta.url), 'utf8').replace(/^import .*\n/gm, '').replace(/^export /gm, '')
 const A = { known: true, tenant: 'a/-', label: 'Account A', writable: true }
 
-function tab(groups = { dashboard: true, automation: true, reports: true, demos: true }) {
+function tab(groups = { dashboard: true, automation: true, reports: true }) {
   let now = 0, nextId = 0
   const timers = new Map()
   const later = (fn, ms, every) => { timers.set(++nextId, { fn, at: now + ms, every }); return nextId }
@@ -79,16 +79,14 @@ test('change buttons are off until the permission is known, with a short reason'
 })
 
 test('a part that is switched off keeps its change buttons off on every page, and says so first', async () => {
-  const groups = { dashboard: true, automation: false, reports: true, demos: true }
+  const groups = { dashboard: true, automation: false, reports: true }
   const t = tab(groups), ro = t.mount('useReadOnly')
   assert.deepEqual([ro().off, ro().blocked, ro().partOff], ['Automation is switched off', true, true])
   await answerAll(t, A)
   // The account allows changes. The part still does not.
   assert.deepEqual([ro().off, ro().blocked, ro().writable, ro().readOnly], ['Automation is switched off', true, false, false])
-  assert.deepEqual([ro('demos').off, ro('demos').blocked], ['', false])
-  Object.assign(groups, { automation: true, demos: false })
+  Object.assign(groups, { automation: true })
   assert.deepEqual([ro().off, ro().blocked, ro().writable], ['', false, true])
-  assert.equal(ro('demos').off, 'Demos is switched off')
 })
 
 test('allowed, then the read fails: off at once, not called read-only, and back by itself', async () => {

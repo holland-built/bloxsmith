@@ -4,7 +4,7 @@ import TextInput from '../components/ax/TextInput.jsx'
 // what was deleted, with Restore. Any other item of the same kinds is found and
 // deleted on a view of its own, #made?other=1. Every delete asks once, and says
 // whether Bloxsmith made the item. See go/internal/server/made.go.
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { authFetch } from '../lib/authFetch.js'
 import { useReadOnly, useWriteTarget } from '../lib/writeTarget.js'
 import { setHashParams, useHashParams } from '../lib/hash.js'
@@ -23,6 +23,16 @@ import { useOnAccountChange } from '../lib/useKept.js'
 import { failureText } from '../lib/api.js'
 import { dropWaiting, holdPage, pageHeld, whenFree } from '../lib/wizardState.js'
 import Select from '../components/ax/Select.jsx'
+
+const OldExamples = lazy(() => import('../components/OldExamples.jsx'))
+const OldLabs = lazy(() => import('../components/OldLabs.jsx'))
+function EarlierRuns() {
+  const [open, setOpen] = useState(false)
+  return <details onToggle={e => setOpen(e.currentTarget.open)}>
+    <summary>Older labs and personal examples</summary>
+    {open && <Suspense fallback={<p>Loading…</p>}><OldLabs /><OldExamples /></Suspense>}
+  </details>
+}
 
 const HINTS = {
   dns_record: 'e.g. printer',
@@ -150,6 +160,7 @@ function List({ gone }) {
     <>
       <PageTitle end={<><FindChange value={find} onChange={setFind} /><NewMenu /></>}>Automation</PageTitle>
       <MadeList ro={ro.off} view={gone ? 'gone' : 'there'} find={find} onClear={() => setFind('')} onShowMade={() => { setFind(''); setHashParams('made') }} />
+      {!gone && <EarlierRuns key={ro.id} />}
     </>
   )
 }

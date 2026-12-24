@@ -6,7 +6,7 @@ import Button from './ax/Button.jsx'
 import WritePreview from './WritePreview.jsx'
 import { useRefGate } from '../lib/refGate.js'
 import { useHold } from '../lib/useHold.js'
-import { useGroups, useOnPartOff } from '../lib/groups.js'
+import { useOnPartOff } from '../lib/groups.js'
 import { changesLabel, tickedCount } from '../lib/writeLines.js'
 import { failureText } from '../lib/api.js'
 import { authFetch } from '../lib/authFetch.js'
@@ -59,17 +59,13 @@ function when(iso) {
 
 // A demo server's own state, read from its run on the Demo server side.
 const DEMO_WORDS = {
-  building: 'building, about 15 minutes in all',
+  building: 'building',
   ready: 'ready',
   failed: 'did not finish',
   removing: 'removing',
   'remove-failed': 'could not be fully removed',
   removed: 'removed',
 }
-
-// The join token is reused from the Demo server settings. An expired one
-// cannot be spotted ahead of time; the server just never joins the Portal.
-const joinFailed = (d) => d?.status === 'failed' && /join|portal/i.test(d.error || '')
 
 export function DemoServerLine({ o, info }) {
   if (!info) return <li>{o.label}{objectWord(o) ? `: ${objectWord(o)}` : ''}{o.error ? ` (${o.error})` : ''}</li>
@@ -78,11 +74,6 @@ export function DemoServerLine({ o, info }) {
       {info.ip ? `demo server ${info.ip}` : o.label}: {objectWord(o) && o.state !== 'created' ? objectWord(o) : (DEMO_WORDS[info.status] || info.status)}
       {info.status === 'failed' && info.error ? ` (${info.error})` : ''}
       {o.error ? ` (${o.error})` : ''}
-      {joinFailed(info) && (
-        <span className="block" style={{ color: COLORS.warn }}>
-          If the join token has expired, paste a new one on <a className="underline" href="#demo">Demos &gt; Demo server</a>, then Remove this and build it again.
-        </span>
-      )}
     </li>
   )
 }
@@ -93,29 +84,21 @@ function removeOff(run, tenant, olderDemo, demoLeft) {
   if (!run.tenant) {
     // A demo server with no recorded account stays removable, never stranded.
     if (olderDemo) return ''
-    return demoLeft ? 'Account not recorded. Tear down its demo server on Demos > DNS server.' : 'Account not recorded. Remove it in the Infoblox Portal.'
+    return demoLeft ? 'Account not recorded. Check Older demo servers below.' : 'Account not recorded. Remove it in the Infoblox Portal.'
   }
   return run.tenant === tenant ? '' : 'Made on another account'
 }
 
-// A demo's whole-job Remove is Demos' own, and the server refuses it when Demos
-// is off (go/internal/server/groups.go). '' when it is on, undefined for any other job.
-const DEMO_JOBS = new Set(['demo', 'demo-data'])
-function useDemoOff(isDemo) {
-  const { demos } = useGroups()
-  return !isDemo ? undefined : demos ? '' : 'Turn on Demos in Parts and settings to undo this.'
-}
-
 // The removal of one job or demo server: a dry check first, which fills plan,
 // then the real one.
-function useRemoval(body, onChanged, demoOff) {
+function useRemoval(body, onChanged) {
   const [plan, setPlan] = useState(null)
   const [busy, setBusy] = useState(false)
   const [sending, setSending] = useState(false)
   useHold(sending)
   const [error, setError] = useState(null)
   const asked = useRef(0) // a check's late answer is dropped once its part is switched off
-  useOnPartOff(demoOff === undefined ? 'automation' : 'demos', () => { if (!sending) { asked.current++; setBusy(false); setPlan(null) } })
+  useOnPartOff('automation', () => { if (!sending) { asked.current++; setBusy(false); setPlan(null) } })
 
   // ids is the preview's ticked list: the server deletes only those, so an
   // item the preview could not check or showed as gone is left alone.
@@ -198,12 +181,11 @@ function RemovePlan({ plan, created, busy, off, onYes, onCancel, target }) {
 // then a second click to delete it. itemAction adds a button to each item, and
 // page says where the job was run.
 export default function RunRow({ run, onChanged, ro, tenant, demo = {}, removeBody, itemAction, page, target }) {
-  const demoOff = useDemoOff(!!removeBody || DEMO_JOBS.has(run.job))
-  const { plan, setPlan, busy, error, call } = useRemoval(removeBody || { run: run.id }, onChanged, demoOff)
+  const { plan, setPlan, busy, error, call } = useRemoval(removeBody || { run: run.id }, onChanged)
   const left = run.objects.filter((o) => o.state === 'created' || o.state === 'failed')
   const canRemove = left.length > 0 && run.status !== 'building' && run.status !== 'removing'
-  const demoLeft = left.some((o) => o.kind === 'demo_server' && demo[o.id] && demo[o.id].status !== 'removed')
-  const off = canRemove ? removeOff(run, tenant, !!removeBody, demoLeft) || demoOff || '' : ''
+  const demoLeft = left.some((o) => o.kind === 'demo_server' && demo[o.id]?.status !== 'removed')
+  const off = canRemove ? removeOff(run, tenant, !!removeBody, demoLeft) || '' : ''
   const offId = useId()
 
   return (
@@ -246,13 +228,12 @@ export default function RunRow({ run, onChanged, ro, tenant, demo = {}, removeBo
 // A whole job as one line of the Made in Bloxsmith table: its name, what it is
 // and when, and Undo (first a list of what is still there, then a second click). `more` is the button that shows its items.
 export function JobRow({ run, onChanged, ro, tenant, demo = {}, kind, time, more }) {
-  const demoOff = useDemoOff(DEMO_JOBS.has(run.job))
-  const { plan, setPlan, busy, error, call } = useRemoval({ run: run.id }, onChanged, demoOff)
+  const { plan, setPlan, busy, error, call } = useRemoval({ run: run.id }, onChanged)
   const left = run.objects.filter((o) => o.state === 'created' || o.state === 'failed')
   const going = run.status === 'building' || run.status === 'removing'
   const canRemove = left.length > 0 && !going
-  const demoLeft = left.some((o) => o.kind === 'demo_server' && demo[o.id] && demo[o.id].status !== 'removed')
-  const off = canRemove ? removeOff(run, tenant, false, demoLeft) || demoOff || '' : ''
+  const demoLeft = left.some((o) => o.kind === 'demo_server' && demo[o.id]?.status !== 'removed')
+  const off = canRemove ? removeOff(run, tenant, false, demoLeft) || '' : ''
   return (
     <tr data-run={run.id} data-job-line="">
       <th scope="row">
@@ -288,8 +269,8 @@ export function OlderDemos({ api, ro, target }) {
   if (older.length === 0) return null
   return (
     <div data-older-demos="" className="mt-3">
-      <h3 className="text-copy font-medium px-3">Demo servers made on Demos &gt; Demo server</h3>
-      <p className="text-note text-muted px-3">Still running. Each is removed only when you press Remove.</p>
+      <h3 className="text-copy font-medium px-3">Older demo servers</h3>
+      <p className="text-note text-muted px-3">Select Remove to review what will be deleted.</p>
       <ul>
         {older.map((d) => (
           <RunRow key={d.change} run={olderDemoRun(d)} ro={ro} tenant={api.data?.tenant} demo={{ [d.change]: d }}

@@ -29,7 +29,7 @@ async function world(page: Page, w: World = {}) {
   const now = { tenant: ACCOUNT, report: w.report ?? true, known: w.known ?? true, writable: w.writable ?? true };
   const permissions: unknown[] = [];
   await page.route('**/api/vault/status*', (r) => json(r, { exists: true, ready: true, unlocked: true, vaultMode: true, active: now.tenant, llmSendsTo: 'api.groq.com',
-    tenants: [{ id: ACCOUNT, label: 'Baseline Tenant' }, { id: 'second', label: 'Second account' }], groups: { dashboard: true, automation: true, reports: true, demos: true, ...w.groups } }));
+    tenants: [{ id: ACCOUNT, label: 'Baseline Tenant' }, { id: 'second', label: 'Second account' }], groups: { dashboard: true, automation: true, reports: true, ...w.groups } }));
   await page.route('**/api/vault/write-target', (r) => json(r, now.known
     ? { known: true, tenant: `${now.tenant}/-`, label: 'Baseline Tenant', writable: now.writable, health_report: now.report, require_ref: !!w.require_ref }
     : { known: false, reason: 'Could not read the account.' }));
@@ -307,7 +307,6 @@ test('8: an old link cannot skip to a result', async ({ page }) => {
 for (const address of ['#value', '#automate?job=ip&more=1']) {
   test(`10: ${address} stays exactly as it is when every panel is hidden and shown again`, async ({ page }) => {
     const { session } = await world(page);
-    await page.route('**/api/demo-data', (r) => r.fulfill({ json: { ok: true, who: 'jsmith', name: 'bloxsmith-demo-jsmith', ready: false, partial: false, space: null, block: null, view: null, zone: null, subnet: null } }));
     await save(page, { 'bloxsmith.panels': 'advanced' });
     await page.setViewportSize({ width: 1440, height: 600 });
     await page.goto(`/${address}`);
@@ -585,12 +584,12 @@ test('2: an address taken after the Preview is not called built, and a new Previ
 });
 
 test('6: search opens pages that are on and never offers one that is switched off', async ({ page }) => {
-  await world(page, { groups: { demos: false } });
+  await world(page, { groups: { automation: false } });
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/#overview');
   await page.getByRole('banner').getByRole('button', { name: 'Search', exact: true }).click();
   const box = palette(page).getByRole('combobox');
-  await box.fill('DNS server');
+  await box.fill('Reserve an IP');
   // The one row left offers the typed words to the AI.
   await expect(palette(page).getByRole('option')).toHaveCount(1);
   await expect(palette(page).getByRole('option')).toContainText('Ask the AI');

@@ -285,8 +285,8 @@ export default function ConnStatus({ write, foot }) {
       // a false statement. Settings names the account.
       const switched = typeof writeTarget.tenant === 'string' && !writeTarget.tenant.endsWith('/-')
       const elsewhere = switched ? ' in another account' : ''
-      // With Automation and Demos both off nothing here can change the account.
-      const can = writeTarget.writable && (parts.automation || parts.demos)
+      // With Automation off nothing here can change the account.
+      const can = writeTarget.writable && parts.automation
       writeWords = writeTarget.writable && !can ? 'Automation is off' : (can ? 'Changes allowed' : 'Look only') + elsewhere
       writeIcon = can ? 'check' : 'lock'
       // A permission is not a status (DESIGN.md), so neither verdict takes

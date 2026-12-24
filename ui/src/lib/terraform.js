@@ -7,8 +7,7 @@
 // (github.com/infobloxopen/terraform-provider-bloxone, docs/resources, read
 // 2026-11-17) and a colleague's working code (blox42-terraform): ipam_address
 // and ipam_subnet take next_available_id, and each record type is its own
-// resource whose rdata is keyed address, cname or text. Jobs with no clean
-// single resource (Set up a branch office, Get a demo ready) get nothing.
+// resource whose rdata is keyed address, cname or text.
 
 // An HCL string: JSON escapes quotes, backslashes and line breaks, and HCL
 // also reads ${ and %{ as code, so those are doubled to stay plain text.

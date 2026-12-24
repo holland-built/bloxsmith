@@ -247,7 +247,7 @@ test('every word on the main pages reaches 4.5 to 1, in light and dark', async (
   test.setTimeout(150_000);
   await installBaselineWorld(page);
   const failures: string[] = [];
-  for (const hash of ['overview', 'daily', 'network', 'dns', 'assets', 'security', 'incidents', 'audit', 'best-practices', 'automate', 'lists', 'demo-data']) {
+  for (const hash of ['overview', 'daily', 'network', 'dns', 'assets', 'security', 'incidents', 'audit', 'best-practices', 'automate', 'lists']) {
     // A page of its own each time, so no word is measured on the page before.
     await page.goto('about:blank');
     await open(page, hash);

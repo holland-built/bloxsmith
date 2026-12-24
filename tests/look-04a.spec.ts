@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { test, expect, openSideMore, openMore } from './fixtures';
+import { test, expect, openSideMore } from './fixtures';
 import { installBaselineWorld } from './page-fixtures';
 import { expectStep, nextStep, pickBlock, wizard } from './wizard-helpers';
 
@@ -31,7 +31,6 @@ const ROWS: Row[] = [
   ['#automate?job=ip', '#automate?job=ip', 'Reserve an IP', 'Automation'],
   ['#automate?job=dns', '#automate?job=dns', 'Add a DNS record', 'Automation'],
   ['#automate?job=network', '#automate?job=network', 'Create a network', 'Automation'],
-  ['#automate?job=branch', '#automate?job=branch', 'Build a site', 'Automation'],
   ['#automate?job=giveback', '#automate?job=giveback', 'Return an IP', 'Automation'],
   ['#automate?job=records', '#automate?job=records', 'Edit DNS record', 'Automation'],
   ['#automate?job=edit', '#automate?job=edit', 'Create or edit an item', 'Automation'],
@@ -50,12 +49,7 @@ const ROWS: Row[] = [
   ['#chart', '#chart', 'Charts', 'Reports'],
   ['#visibility', '#visibility', 'Coverage gaps', 'Reports'],
   ['#protected-names', '#protected-names', 'Risky names', 'Reports'],
-  ['#automate?job=demo', '#automate?job=demo', 'Build a demo', 'Demos'],
-  ['#demo-ready', '#automate?job=demo', 'Build a demo', 'Demos'],
-  ['#protected-demo', '#protected-demo', 'Practice with a risky name', 'Demos'],
-  ['#demo', '#demo', 'DNS server', 'Demos'],
-  ['#demo-data', '#demo-data', 'Demo network', 'Demos'],
-  ['#lab', '#lab', 'Lab', 'Demos'],
+  ['#protected-demo', '#protected-demo', 'Practice with a risky name', 'Reports'],
 ];
 
 async function world(page: Page) {
@@ -109,8 +103,8 @@ for (const { name: part, rows } of PARTS) {
       await expectPlace(page, row);
       // From a page that is already open, then away and Back in one press. Both are
       // pages no row of the table lands on.
-      await page.goto('/#demos');
-      await expect(page.getByRole('heading', { level: 1 }).first()).toHaveText('Demos');
+      await page.goto('/#dossier');
+      await expect(page.getByRole('heading', { level: 1 }).first()).toContainText('Search result');
       await page.evaluate((hash) => { location.hash = hash || '#overview'; }, row[0]);
       const here: Row = row[0] ? row : ['', '#overview', row[2], row[3]];
       await expectPlace(page, here);
@@ -160,29 +154,14 @@ test('an old address keeps every answer it carried', async ({ page }) => {
   }
 });
 
-test('Create a network and Build a site have different titles, Help and forms', async ({ page }) => {
-  await world(page);
-  for (const [job, name, text] of [['network', 'Create a network', 'Make one new network from free space.'], ['branch', 'Build a site', 'Set up an office from a saved site template.']]) {
-    await page.goto(`/#automate?job=${job}&step=2`);
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText(name);
-    await expect(page.locator(`[data-automate-job="${job}"]`)).toBeVisible();
-    await openMore(page);
-    await page.getByRole('button', { name: 'Help for this page' }).click();
-    const help = page.getByRole('dialog', { name: `Help: ${name}`, exact: true });
-    await expect(help).toContainText(text);
-    await page.keyboard.press('Escape');
-    await expect(help).toHaveCount(0);
-  }
-});
-
 const TYPED = [
   ['daily report', 'Morning review', /#daily$/], ['get an address', 'Reserve an IP', /#automate\?job=ip$/],
   ['get an ip address', 'Reserve an IP', /#automate\?job=ip$/], ['what changed', 'History', /#history$/],
-  ['editor', 'Create or edit an item', /#automate\?job=edit$/], ['demo server', 'DNS server', /#demo$/],
-  ['branch office', 'Build a site', /#automate\?job=branch$/], ['protected names', 'Risky names', /#protected-names$/],
+  ['editor', 'Create or edit an item', /#automate\?job=edit$/],
+  ['protected names', 'Risky names', /#protected-names$/],
   ['health check report', 'Grid health', null], ['compare a site', 'Compare a site', /#drift$/],
 ] as const;
-test('search finds a page by its everyday and its old words, and "provision" offers both jobs', async ({ page }) => {
+test('search finds a page by its everyday and its old words, and "provision" offers the network job', async ({ page }) => {
   test.setTimeout(60_000);
   await world(page);
   await page.goto('/#overview');
@@ -208,10 +187,9 @@ test('search finds a page by its everyday and its old words, and "provision" off
     await expect(page).toHaveTitle(`${name} — Bloxsmith`);
     await page.evaluate(() => { location.hash = '#overview'; });
   });
-  await test.step('"provision" offers the long form, Create a network and Build a site', async () => {
+  await test.step('"provision" offers Create a network', async () => {
     await type('provision');
     await expect(search.getByRole('option', { name: 'Create a network', exact: true })).toHaveCount(1);
-    await expect(search.getByRole('option', { name: 'Build a site', exact: true })).toHaveCount(1);
   });
 });
 
@@ -287,7 +265,7 @@ for (const theme of ['light', 'dark']) for (const [width, height] of [[1440, 900
     await page.setViewportSize({ width, height });
     await page.addInitScript((mode) => localStorage.setItem('theme', mode), theme);
     const shot = async (name: string) => { if (PICTURES) await page.screenshot({ path: `${PICTURES}/${name}-${width}-${theme}.png` }); };
-    for (const [hash, name] of [['overview', 'Overview'], ['network', 'Addresses'], ['automate?job=branch', 'Build a site'], ['made', 'Automation'], ['value', 'Results'], ['demo-data', 'Demo network']]) {
+    for (const [hash, name] of [['overview', 'Overview'], ['network', 'Addresses'], ['made', 'Automation'], ['value', 'Results']]) {
       await page.goto(`/#${hash}`);
       await expect(page.getByRole('heading', { level: 1 }).first()).toHaveText(name);
       await page.waitForTimeout(PICTURES ? 1200 : 0);

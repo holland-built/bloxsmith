@@ -1,7 +1,7 @@
 import { pickOption } from './pick-option';
 import { test, expect } from './fixtures';
 import { installBaselineWorld } from './page-fixtures';
-import { chosen, detailsTitle, expectStep, NETWORK, nextStep, pickBlock, pickNetwork, pickTemplate, resultTitle, SITE, startJob, wizard } from './wizard-helpers';
+import { chosen, detailsTitle, expectStep, NETWORK, nextStep, pickBlock, pickNetwork, resultTitle, startJob, wizard } from './wizard-helpers';
 import type { Page } from '@playwright/test';
 
 const ACCOUNT = 'wizard-account/-';
@@ -9,13 +9,10 @@ const SPACE = 'ipam/ip_space/wizard';
 const BLOCK = 'ipam/address_block/wizard';
 const SUBNET = 'ipam/subnet/wizard';
 const ZONE = 'dns/auth_zone/wizard';
-const TEMPLATE = 'amer/lab/wizard.yaml';
 const jobs = [
   ['ip', 'Reserve an IP', 'Reserve an IP'],
   ['dns', 'Add a DNS record', 'Create'],
   ['network', 'Create a network', NETWORK],
-  ['branch', 'Build a site', SITE],
-  ['demo', 'Build a demo', 'Build it'],
 ] as const;
 
 test.beforeEach(async ({ page }) => {
@@ -26,7 +23,6 @@ test.beforeEach(async ({ page }) => {
   await page.route('**/api/ipam/blocks*', (r) => r.fulfill({ json: { blocks: [{ id: BLOCK, address: '10.30.0.0', cidr: 16 }] } }));
   await page.route('**/api/ipam/subnets*', (r) => r.fulfill({ json: { subnets: [{ id: SUBNET, address: '10.30.1.0', cidr: 24 }] } }));
   await page.route('**/api/dns/zones*', (r) => r.fulfill({ json: { zones: [{ id: ZONE, fqdn: 'wizard.example.' }] } }));
-  await page.route('**/api/templates', (r) => r.fulfill({ json: [{ name: TEMPLATE, site: 'Wizard branch', type: 'site', valid: true }] }));
 });
 
 async function details(page: Page, id = 'network') {
@@ -36,11 +32,6 @@ async function details(page: Page, id = 'network') {
     await box.getByRole('textbox', { name: 'Name (optional)', exact: true }).fill('test-printer');
     return box;
   }
-  if (id === 'branch') {
-    await pickTemplate(box, SPACE, TEMPLATE);
-    await box.getByRole('textbox', { name: 'Site name' }).fill('test-branch');
-    return box;
-  }
   if (id === 'dns') await pickOption(box.getByRole('combobox', { name: 'Zone', exact: true }), ZONE);
   else if (id === 'network') await pickBlock(box, SPACE, BLOCK);
   else await pickOption(box.getByRole('combobox', { name: 'IP space', exact: true }), SPACE);
@@ -48,9 +39,6 @@ async function details(page: Page, id = 'network') {
   if (id === 'dns') {
     await box.getByRole('textbox', { name: 'Name', exact: true }).fill('printer');
     await box.getByRole('textbox', { name: 'Value', exact: true }).fill('10.30.1.7');
-  } else if (id === 'demo') {
-    await box.getByRole('textbox', { name: 'Customer or call name' }).fill('test-call');
-    await box.getByRole('checkbox', { name: /Include a demo DNS server/ }).uncheck();
   } else await box.getByRole('textbox', { name: 'Name (optional)', exact: true }).fill('test-printer');
   return box;
 }
@@ -61,7 +49,6 @@ function result(body: { dry: boolean; count?: number }) {
     ok: true, dry_run: true, addresses,
     record: { name_in_zone: 'printer', type: 'A', rdata: { address: '10.30.1.7' } },
     would_create: { address: '10.30.1.16', cidr: 28 },
-    subnets: [{ address: '10.30.1.0/24', name: 'test-branch', id: '(dry-run)' }],
   } : { ok: true, addresses, run: { objects: [{ kind: 'subnet', label: '10.30.1.16/28' }] } };
 }
 
@@ -87,7 +74,7 @@ for (const [id, label, apply] of jobs) {
     await expectStep(box, 5, resultTitle(id));
     expect(posts).toHaveLength(2);
     expect(posts[1]).toMatchObject({ dry: false });
-    await expect(box.getByRole('link', { name: ['ip', 'network', 'branch'].includes(id) ? 'Open history' : 'Remove what was made' })).toHaveAttribute('href', '#made');
+    await expect(box.getByRole('link', { name: ['ip', 'network'].includes(id) ? 'Open history' : 'Remove what was made' })).toHaveAttribute('href', '#made');
     await expect(box.getByRole('button', { name: 'Start another', exact: true })).toBeVisible();
   });
 }
@@ -221,10 +208,10 @@ test('reloading Built starts at the first step and never previews the finished j
   expect(posts.map((p) => p.dry)).toEqual([true, false]);
 });
 
-for (const id of ['network', 'branch', 'demo']) {
+for (const id of ['network']) {
   test(`${id}: More options reaches the longer form from the first step`, async ({ page }) => {
     await page.goto(`/#automate?job=${id}`);
-    await expectStep(wizard(page), id === 'demo' ? 2 : 1, id === 'demo' ? 'Where' : id === 'network' ? 'Choose an address block' : 'Choose an IP space');
+    await expectStep(wizard(page), 1, 'Choose an address block');
     await wizard(page).getByRole('link', { name: 'More options', exact: true }).click();
     await expect(page).toHaveURL(new RegExp(`#automate\\?job=${id}&more=1$`));
     await expect(page.locator(`[data-automate-job="${id}"] [data-provision-page]`)).toBeVisible();
@@ -662,7 +649,7 @@ for (const id of jobs.map(([id]) => id)) {
     };
     await fits();
     await box.getByRole('button', { name: 'Back', exact: true }).click();
-    await expectStep(box, 2, { ip: 'How many addresses?', network: 'How big should it be?', branch: 'Choose a template' }[id as string] ?? 'Where');
+    await expectStep(box, 2, { ip: 'How many addresses?', network: 'How big should it be?' }[id as string] ?? 'Where');
     await fits();
     await nextStep(box, 3, detailsTitle(id));
     await nextStep(box, 4, 'Check what will be made');

@@ -41,7 +41,7 @@ test.beforeEach(async ({ page }) => {
 // #changes left the list on 2026-12-21, when it became one table.
 const TABS = [
   'overview', 'daily', 'network', 'dns', 'security', 'infra', 'assets', 'incidents',
-  'audit', 'provision', 'demo', 'ai',
+  'audit', 'provision', 'ai',
 ];
 
 // A panelId's shape: kebab-case, which is what panelHelp.test.js already

@@ -1,11 +1,7 @@
 import TextInput from '../components/ax/TextInput.jsx'
-// The jobs that Build a thing and record it (go/internal/runs): Make a new
-// network, Build a site and Build a demo. The page that lists
-// them is AutomatePage.jsx. Every Build is recorded with the exact Infoblox IDs
-// it made, so Made with Bloxsmith can remove exactly that.
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useApi } from '../lib/api.js'
-import { CLOUDS, SIZE_MAX, SIZE_MIN, siteText } from '../lib/buildChoices.js'
+import { CLOUDS, SIZE_MAX, SIZE_MIN } from '../lib/buildChoices.js'
 import { useDeskFlow } from '../lib/deskFlow.js'
 import { DevicesInput } from '../components/kit.jsx'
 import { FetchError, FIELD_CLS, PreviewApply } from '../components/ui.jsx'
@@ -13,9 +9,6 @@ import { MACHINE_TEXT } from '../lib/machineText.js'
 import FilterSelect from '../components/FilterSelect.jsx'
 // Shown only under a preview.
 const LazyDeskPreview = lazy(() => import('../components/DeskPreview.jsx'))
-// Build a demo: its account line, and the check that names the account.
-const DemoNote = lazy(() => import('../components/DemoNote.jsx'))
-const DemoReview = lazy(() => import('../components/DemoReview.jsx'))
 // Fetched once a preview is shown.
 const CopyRecipe = lazy(() => import('../components/CopyRecipe.jsx'))
 import { blockLabel, sizeWords } from '../lib/sizes.js'
@@ -31,18 +24,11 @@ import { quickJobMessage, quickRecipe } from '../lib/quickJobs.js'
 import { quickDetailsNeeds } from '../lib/quickJobDetails.js'
 import ViaLine from '../components/ViaLine.jsx'
 import JobStop from '../components/JobStop.jsx'
-import { writeAfter, WRITE_WHY } from '../lib/via.js'
-import { sure } from '../lib/realAccount.js'
+import { writeAfter } from '../lib/via.js'
 import { pickedZone, zoneOptions as optionsOf } from '../lib/zoneOptions.js'
 import Select from '../components/ax/Select.jsx'
 import '../components/ax/choices.css'
 const QuickWritePreview = lazy(() => import('../components/WritePreview.jsx'))
-
-const REGIONS = [
-  { value: 'amer', label: 'Americas' },
-  { value: 'emea', label: 'Europe' },
-  { value: 'apac', label: 'Asia Pacific' },
-]
 
 function Field({ label, children }) {
   return (
@@ -114,131 +100,6 @@ const showPlaybook = (status) => status === 'previewed' || status === 'applied'
 // A job's preview (DeskPreview.jsx, mockup A 1), fetched once shown.
 const DeskPreview = (props) => <Suspense><LazyDeskPreview {...props} /></Suspense>
 
-export function BranchJob({ onBuilt, ro, start = {}, more, account, onRestart }) {
-  const tplApi = useApi('/api/templates')
-  const [template, setTemplate] = useState('')
-  const [site, setSite] = useState(start.site || '')
-  const [space, setSpace] = useState({ id: '', name: '' })
-  const flow = useDeskFlow('branch', onBuilt, account)
-  const { reset } = flow
-  const filled = useUnfill(start.clear, (f) => {
-    if (f.space && f.space === space.id) { setSpace({ id: '', name: '' }); reset() }
-  })
-  const pickSpace = useCallback((id, name, pre) => { if (pre) filled.current.space = id; setSpace({ id, name: name || '' }); reset() }, [reset, filled])
-  const templates = useMemo(() => (Array.isArray(tplApi.data) ? tplApi.data : []).filter((t) => t.type === 'site' && t.valid), [tplApi.data])
-  // A region from a planned sentence picks that region's lab template.
-  useEffect(() => {
-    if (!start.region || template) return
-    const t = templates.find((x) => x.name.startsWith(`${start.region}/lab/`))
-    if (t) setTemplate(t.name)
-  }, [templates, start.region, template])
-  const input = () => ({ template, site, space: space.id, space_name: space.name })
-
-  return (
-    <div className="flex flex-col gap-3">
-      <Field label="Site template">
-        <FilterSelect
-          label="Site template"
-          value={template}
-          onChange={(v) => {
-            setTemplate(v)
-            if (!site) setSite(templates.find((t) => t.name === v)?.site || '')
-            reset()
-          }}
-          options={templates.map((t) => ({ value: t.name, label: [t.site, t.region, t.environment].filter(Boolean).join(', ') }))}
-          placeholder={tplApi.loading ? 'Loading templates…' : 'Pick a site template'}
-        />
-      </Field>
-      <label className="flex flex-col gap-1 text-note text-muted">
-        Site name
-        <TextInput {...MACHINE_TEXT} className={FIELD_CLS} value={site} placeholder="e.g. branch-boston"
-          onChange={(e) => { setSite(siteText(e.target.value)); reset() }} />
-      </label>
-      <SpacePicker value={space.id} onChange={pickSpace} want={start.space || undefined} />
-      {more?.({ template })}
-      {flow.stuck || flow.unsaved ? <JobStop flow={flow} onRestart={onRestart} /> : <PreviewApply
-        status={flow.status}
-        disabled={!template || site.length < 2 || !space.id}
-        needs={[!template && 'pick a site template', site.length < 2 && 'type the site name (2 letters or more)', !space.id && 'pick an IP space']}
-        applyDisabled={ro}
-        applyNote={`${ro}, so Build is off.`}
-        onPreview={() => flow.runPreview(input())}
-        onApply={() => flow.runBuild(input(), () => `Done. Branch office ${site} is set up. Remove it any time from Made in Bloxsmith.`)}
-        applyLabel="Build it"
-        error={flow.error || flow.doubt}
-        message={flow.message}
-      >
-        {(apply) => flow.status === 'previewed' && (
-          <DeskPreview kind="site" res={flow.preview} where={space.name ? `IP space ${space.name}` : ''} apply={apply} />
-        )}
-      </PreviewApply>}
-      <FetchError error={tplApi.error} stale={templates.length > 0} what="site templates" />
-    </div>
-  )
-}
-
-export function DemoJob({ onBuilt, ro, start = {}, more, tenant, account, onRestart }) {
-  const [space, setSpace] = useState({ id: '', name: '' })
-  const [customer, setCustomer] = useState(start.customer || '')
-  const [region, setRegion] = useState(start.region || 'amer')
-  const [server, setServer] = useState(false) // only a tick adds the server
-  const flow = useDeskFlow('demo', onBuilt, account)
-  const { reset } = flow
-  const pickSpace = useCallback((id, name) => { setSpace({ id, name: name || '' }); reset() }, [reset])
-  const input = () => ({ space: space.id, space_name: space.name, customer, region, include_server: server })
-  const p = flow.preview
-
-  return (
-    <div className="flex flex-col gap-3">
-      <Suspense><DemoNote tenant={tenant} /></Suspense>
-      <SpacePicker value={space.id} onChange={pickSpace} />
-      <label className="flex flex-col gap-1 text-note text-muted">
-        Customer or call name
-        <TextInput {...MACHINE_TEXT} className={FIELD_CLS} value={customer} placeholder="e.g. acme-bank"
-          onChange={(e) => { setCustomer(siteText(e.target.value)); reset() }} />
-      </label>
-      <fieldset className="flex flex-col gap-1 text-note text-muted">
-        <legend>Region</legend>
-        <div className="flex gap-4">
-          {REGIONS.map((g) => (
-            <label key={g.value} className="flex items-center gap-1 text-copy text-txt">
-              <input type="radio" className="ax-choice" name="demo-region" value={g.value} checked={region === g.value}
-                onChange={() => { setRegion(g.value); reset() }} />
-              {g.label}
-            </label>
-          ))}
-        </div>
-      </fieldset>
-      <label className="flex items-center gap-2 text-copy text-txt">
-        <input type="checkbox" className="ax-choice" checked={server} onChange={(e) => { setServer(e.target.checked); reset() }} />
-        Include a demo DNS server (takes about 15 minutes, uses the settings on Demos &gt; Demo server)
-      </label>
-      {start.include_server && !server && <Suspense><DemoNote asked /></Suspense>}
-      {more?.()}
-      {flow.stuck || flow.unsaved ? <JobStop flow={flow} onRestart={onRestart} /> : <PreviewApply
-        status={flow.status}
-        disabled={!space.id || customer.length < 2}
-        needs={[!space.id && 'pick an IP space', customer.length < 2 && 'type the customer or call name (2 letters or more)']}
-        applyDisabled={ro}
-        applyNote={`${ro}, so Build is off.`}
-        onPreview={() => flow.runPreview(input())}
-        onApply={() => flow.runBuild(input(), () => server
-          ? `The site and sample names for ${customer} are ready. The demo server is building now; its progress shows under Made in Bloxsmith.`
-          : `Done. The demo for ${customer} is ready. Remove it any time from Made in Bloxsmith.`)}
-        applyLabel="Build it"
-        error={flow.error || flow.doubt}
-        message={flow.message}
-      >
-        {(apply) => flow.status === 'previewed' && (
-          <Suspense><DemoReview tenant={tenant} res={p} server={server} where={space.name ? `IP space ${space.name}` : ''} apply={apply}>
-            {p?.sample_note && <p className="mb-3 text-note text-warn">{p.sample_note}</p>}
-          </DemoReview></Suspense>
-        )}
-      </PreviewApply>}
-    </div>
-  )
-}
-
 export function NetworkJob({ onBuilt, ro, start = {}, more, account, onRestart }) {
   const [space, setSpace] = useState('')
   const blocksApi = useApi(space ? `/api/ipam/blocks?space=${encodeURIComponent(space)}` : null)
@@ -301,7 +162,7 @@ export function NetworkJob({ onBuilt, ro, start = {}, more, account, onRestart }
       <DevicesInput prefix={cidr} minPrefix={SIZE_MIN} maxPrefix={sizeMax} held={cloudDef.held ?? 0} onPrefix={(p) => { setCidr(p); flow.reset() }} />
       <label className="flex flex-col gap-1 text-note text-muted">
         Name (optional)
-        <TextInput {...MACHINE_TEXT} className={FIELD_CLS} value={name} placeholder="e.g. demo-lab"
+        <TextInput {...MACHINE_TEXT} className={FIELD_CLS} value={name} placeholder="e.g. office"
           onChange={(e) => { setName(e.target.value); flow.reset() }} />
       </label>
       {more?.({ space, block: blockId, cidr, name })}
@@ -325,7 +186,7 @@ export function NetworkJob({ onBuilt, ro, start = {}, more, account, onRestart }
         via={flow.via}
       >
         {(apply) => flow.status === 'previewed' && (
-          <DeskPreview kind="network" res={flow.preview} apply={apply}
+          <DeskPreview res={flow.preview} apply={apply}
             args={{ cidr, name: name.trim(), blockText: block ? blockLabel(block) : '', size: sizeWords(cidr), cloudName: cloudDef.name }} />
         )}
       </PreviewApply>}
@@ -335,43 +196,36 @@ export function NetworkJob({ onBuilt, ro, start = {}, more, account, onRestart }
   )
 }
 
-// Two quick jobs, Add a DNS name and Build a demo, share the same step order and keep only ordinary answers.
-// Reserve an IP (ReserveIp.jsx), Create a network and Build a site (BuildJob.jsx) have forms of their own.
 // The existing single-page forms above remain available to Ask AI and More options.
 export function QuickJob({ job, start = {}, account, ro, tenant, onBuilt, allowed, onRestart, onMore, sending }) {
-  const initial = () => ({ space: '', spaceName: '', zone: '', customer: '', region: 'amer', addServer: false,
+  const initial = () => ({ zone: '',
     name: '', type: 'A', value: '', ttl: '',
     ...readDraft(localStorage, `job-${job}`, account), ...cleanAnswers(start),
     ...(start.zone_id ? { zone: start.zone_id } : {}),
     ...(start.name_in_zone ? { name: start.name_in_zone } : {}) })
-  // Only a tick sets addServer. A draft from when the server was on by default
-  // calls it `server`, which is no longer read, and a link only shows a note.
   const [a, setA] = useState(initial)
   const [ticks, setTicks] = useState({ ptr: false })
   const ticked = useRef('') // the answers those ticks were made for
-  const direct = useWriteFlow('/api/dns/records', job === 'dns' ? job : '', account)
-  const desk = useDeskFlow(job, onBuilt, account)
-  const simple = job === 'dns'
-  const f = simple ? direct : desk
+  const f = useWriteFlow('/api/dns/records', job, account)
   if (sending) sending.current = f.applying
   const reset = () => f.reset()
-  const change = (values) => { setA((v) => ({ ...v, ...values })); if (simple) direct.markStale(); else desk.reset() }
+  const change = (values) => { setA((v) => ({ ...v, ...values })); f.markStale() }
   useEffect(() => { if (!f.stuck) saveDraft(localStorage, `job-${job}`, account, { ...a, completed: f.status === 'applied' }) }, [a, account, job, f.status, f.stuck])
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => { if (simple && direct.status === 'applied') onBuilt?.() }, [direct.status])
-  const zonesApi = useApi(job === 'dns' ? '/api/dns/zones' : null)
+  useEffect(() => { if (f.status === 'applied') onBuilt?.() }, [f.status])
+  const zonesApi = useApi('/api/dns/zones')
   const zones = zonesApi.data?.zones || []
   const zone = pickedZone(zonesApi.data, a.zone)
   const fqdn = String(zone?.fqdn || zone?.name || '').replace(/\.$/, '')
   const owner = a.name.trim() && a.name !== '@' ? `${a.name.trim()}.${fqdn}` : fqdn
-  const reply = direct.status === 'previewed' && !direct.stale ? direct.previewReply : null
+  const reply = f.status === 'previewed' && !f.stale ? f.previewReply : null
   const plan = recordLines({ reply, type: a.type, owner, value: a.value.trim(), zone, ticks })
   // Resolve old deep links by name as well as id once the lists arrive.
   const zoneNamed = useRef(start.zone_name || '')
   const [shared, setShared] = useState('') // the link's zone name, when several zones have it
   useEffect(() => {
     // Once, so the link's zone wins over a remembered one and not over a later pick.
-    if (job === 'dns' && !start.zone_id && zoneNamed.current && zones.length) {
+    if (!start.zone_id && zoneNamed.current && zones.length) {
       const name = zoneNamed.current.replace(/\.$/, '')
       const wanted = zones.filter((z) => String(z.fqdn || z.name).replace(/\.$/, '') === name)
       zoneNamed.current = ''
@@ -380,8 +234,6 @@ export function QuickJob({ job, start = {}, account, ro, tenant, onBuilt, allowe
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [zonesApi.data])
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const pickSpace = useCallback((id, name) => { setA((v) => ({ ...v, space: id, spaceName: name || '' })); direct.markStale(); desk.reset() }, [desk.reset])
   const field = (key, label, extra = {}) => <label className="flex flex-col gap-1 text-note text-muted">{label}<TextInput {...MACHINE_TEXT} className={FIELD_CLS}
     value={a[key]} onChange={(e) => change({ [key]: e.target.value })} {...extra} /></label>
   const picker = (key, label, options, placeholder) => <Field label={label}><FilterSelect label={label} value={a[key]} options={options}
@@ -389,66 +241,55 @@ export function QuickJob({ job, start = {}, account, ro, tenant, onBuilt, allowe
   const zoneOptions = optionsOf(zonesApi.data, a.type === 'PTR')
   // The answers of a change on its way, or made, are not asked for again.
   const kept = f.applying || f.status === 'applied'
-  const whereNeeds = kept ? [] : job === 'dns' ? [!zone && 'pick a DNS zone'] : [!a.space && 'pick an IP space']
-  const detailsNeeds = quickDetailsNeeds(job, a)
+  const whereNeeds = kept ? [] : [!zone && 'pick a DNS zone']
+  const detailsNeeds = quickDetailsNeeds(a)
   function input(apply = false) {
-    if (job === 'dns') return { zone_id: a.zone, name_in_zone: a.name, type: a.type, value: a.value, ...(a.ttl !== '' ? { ttl: Number(a.ttl) } : {}), ...(apply && plan.ptrOn ? { create_ptr: true } : {}) }
-    return { space: a.space, space_name: a.spaceName, customer: a.customer, region: a.region, include_server: a.addServer }
+    return { zone_id: a.zone, name_in_zone: a.name, type: a.type, value: a.value, ...(a.ttl !== '' ? { ttl: Number(a.ttl) } : {}), ...(apply && plan.ptrOn ? { create_ptr: true } : {}) }
   }
-  const where = <>{job === 'demo' && <Suspense><DemoNote tenant={tenant} /></Suspense>}
-    {job !== 'dns' && <SpacePicker value={a.space} onChange={pickSpace} want={start.space || undefined} />}
-    {job === 'dns' && <>{picker('zone', 'Zone', zoneOptions, 'Pick a DNS zone')}
-      {shared && !a.zone && <p role="status">{shared} is in more than one DNS view. Pick the one you want.</p>}
-      {!zonesApi.loading && !zonesApi.error && !zones.length && <p>You have no DNS zones yet. Create one in Infoblox first, then come back.</p>}</>}
+  const where = <>
+    {picker('zone', 'Zone', zoneOptions, 'Pick a DNS zone')}
+    {shared && !a.zone && <p role="status">{shared} is in more than one DNS view. Pick the one you want.</p>}
+    {!zonesApi.loading && !zonesApi.error && !zones.length && <p>You have no DNS zones yet. Create one in Infoblox first, then come back.</p>}
     <FetchError error={zonesApi.error} stale={zones.length > 0} what="DNS zones" />
   </>
   const details = <>
-    {job === 'dns' && <><label className="flex flex-col gap-1">Type<Select className={FIELD_CLS} value={a.type} onChange={(e) => {
+    <label className="flex flex-col gap-1">Type<Select className={FIELD_CLS} value={a.type} onChange={(e) => {
       const type = e.target.value; change({ type, ...((type === 'PTR') !== (a.type === 'PTR') ? { zone: '' } : {}) })
     }}>{['A', 'AAAA', 'CNAME', 'TXT', 'MX', 'SRV', 'PTR', 'NS', 'CAA'].map((v) => <option key={v}>{v}</option>)}</Select></label>
-      {a.type === 'PTR' && picker('zone', 'Zone (reverse zones)', zoneOptions, 'Pick a reverse DNS zone')}
-      {field('name', 'Name', { placeholder: 'host or @' })}{field('value', 'Value', { placeholder: 'e.g. 192.0.2.10' })}{field('ttl', 'Lifetime in seconds (optional)', { type: 'number', min: 0 })}</>}
-    {job === 'demo' && <>{field('customer', 'Customer or call name', { onChange: (e) => change({ customer: siteText(e.target.value) }), placeholder: 'e.g. acme-bank' })}
-      <fieldset><legend>Region</legend><div className="flex flex-wrap gap-3">{REGIONS.map((r) => <label key={r.value}><input type="radio" className="ax-choice" name="demo-region" checked={a.region === r.value} onChange={() => change({ region: r.value })} /> {r.label}</label>)}</div></fieldset>
-      <label><input type="checkbox" className="ax-choice" checked={a.addServer} onChange={(e) => change({ addServer: e.target.checked })} /> Include a demo DNS server (takes about 15 minutes, uses the settings on Demos &gt; Demo server)</label>
-      {start.include_server && !a.addServer && <Suspense><DemoNote asked /></Suspense>}</>}
+    {a.type === 'PTR' && picker('zone', 'Zone (reverse zones)', zoneOptions, 'Pick a reverse DNS zone')}
+    {field('name', 'Name', { placeholder: 'host or @' })}{field('value', 'Value', { placeholder: 'e.g. 192.0.2.10' })}{field('ttl', 'Lifetime in seconds (optional)', { type: 'number', min: 0 })}
   </>
   const onPreview = () => {
     if ([...whereNeeds, ...detailsNeeds].some(Boolean)) return
     const answers = JSON.stringify(input())
     if (ticked.current !== answers) setTicks({ ptr: false })
     ticked.current = answers
-    if (simple) direct.runPreview(input(), 'Create')
-    else desk.runPreview(input())
+    f.runPreview(input(), 'Create')
   }
   const onApply = () => {
     if (ro || f.status !== 'previewed' || f.stale || [...whereNeeds, ...detailsNeeds].some(Boolean)) return
-    if (simple) direct.runApply(input(true), (j) => quickJobMessage(job, j, { owner, value: a.value, ptr: plan.ptrOn }))
-    else desk.runBuild(input(), (j) => j.run?.note || (a.addServer ? 'The site is ready. The demo server is building; follow its progress under Made in Bloxsmith.' : `Done. The demo for ${a.customer} is ready.`))
+    f.runApply(input(true), (j) => quickJobMessage(job, j, { owner, value: a.value, ptr: plan.ptrOn }))
   }
-  const applyLabel = job === 'dns' ? 'Create' : 'Build it'
+  const applyLabel = 'Create'
   const recipe = quickRecipe(job, a, plan)
-  const unchecked = job === 'dns' && reply?.duplicate_check === 'unavailable'
-  const renderPreview = (apply) => simple ? reply && <Suspense><QuickWritePreview lines={plan.lines} tech={plan.tech} checkedRes={reply} about={plan.about}
-    checked={job === 'dns' && !unchecked ? `No identical record exists in ${fqdn}.` : null}
+  const unchecked = reply?.duplicate_check === 'unavailable'
+  const renderPreview = (apply) => reply && <Suspense><QuickWritePreview lines={plan.lines} tech={plan.tech} checkedRes={reply} about={plan.about}
+    checked={!unchecked ? `No identical record exists in ${fqdn}.` : null}
     onToggle={(k, on) => setTicks((v) => ({ ...v, [k]: on }))} apply={() => apply(applyLabel)}
     back={{ label: 'Change the form', onClick: () => setHashParams('automate', { job, step: 3 }) }}>
       {unchecked && <p className="mb-3 text-note text-warn">It could not check whether this record already exists.</p>}
     </QuickWritePreview></Suspense>
-    : f.status === 'previewed' && <Suspense><DemoReview tenant={tenant} res={desk.preview} server={a.addServer} where={`IP space ${a.spaceName || a.space}`} apply={() => apply(applyLabel)} /></Suspense>
-  return <Wizard id={`job-${job}`} title="Do a job" route="automate" job={job} tenant={job === 'demo' ? sure(tenant) : tenant} initialStep={2} openAt={1} maxStep={f.status === 'applied' ? 5 : 4}
+  return <Wizard id={`job-${job}`} title="Do a job" route="automate" job={job} tenant={tenant} initialStep={2} openAt={1} maxStep={f.status === 'applied' ? 5 : 4}
     onRestart={onRestart} onFinish={onRestart} finishLabel="Start another"
     footer={<MoreJobOptions job={job} onOpen={() => onMore?.(a)} />}
-    applyLabel={applyLabel} flow={{ ...f, mcpWrite: simple, readOnly: ro, onPreview, onApply, renderPreview, error: plainJobError(f.error), reset,
+    applyLabel={applyLabel} flow={{ ...f, mcpWrite: true, readOnly: ro, onPreview, onApply, renderPreview, error: plainJobError(f.error), reset,
       recipe: recipe && <Suspense><CopyRecipe job={job} input={recipe} /></Suspense> }}
     steps={[
       { title: 'What do you want to do', body: <JobChoices job={job} account={account} allowed={allowed} onPick={(id) => setHashParams('automate', { job: id, step: firstStep(id) })} /> },
       { title: 'Where', needs: whereNeeds, body: where },
       { title: 'Details', needs: detailsNeeds, body: details },
       { title: 'Check what will be made', write: true, body: <p>Preview only. Nothing changes until you press {applyLabel}.</p> },
-      { title: 'Built', body: <><p role="status">{f.message}</p><ViaLine text={writeAfter(f.via ?? (simple ? null : { mcp: 0, api: 1, why: WRITE_WHY }))} />
-        {desk.reply?.ok === false ? <><p>History has no record of it. Remove it by hand under Create or edit an item.</p>
-          <a className="text-link underline" href="#automate?job=edit">Open Create or edit an item</a></>
-          : <a className="text-link underline" href="#made">Remove what was made</a>}</> },
+      { title: 'Built', body: <><p role="status">{f.message}</p><ViaLine text={writeAfter(f.via)} />
+        <a className="text-link underline" href="#made">Remove what was made</a></> },
     ]} />
 }

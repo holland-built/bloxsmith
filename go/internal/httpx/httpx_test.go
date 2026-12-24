@@ -10,7 +10,7 @@ import (
 // These cover the CSRF hole in the five GET-verb SSE mutating streams and the
 // DNS-rebinding gate. The exploit under test:
 //
-//	fetch("http://127.0.0.1:8080/api/teardown/seed-demo/stream?confirm=DELETE&dry=0",
+//	fetch("http://127.0.0.1:8080/api/provision/stream?confirm=DELETE&dry=0",
 //	      {mode:"no-cors", referrerPolicy:"no-referrer"})
 //
 // sends NO Origin (no-cors GET) and NO Referer (policy), from the victim's own
@@ -41,7 +41,7 @@ func guarded(g *Guard, r *http.Request) bool {
 	return !g.WriteGuard(w, r)
 }
 
-const teardownStream = "/api/teardown/seed-demo/stream?confirm=DELETE&dry=0"
+const teardownStream = "/api/provision/stream?confirm=DELETE&dry=0"
 
 // --- the exploit -------------------------------------------------------------
 
@@ -131,13 +131,10 @@ func TestWriteGuard_RealUIEventSource_Allowed(t *testing.T) {
 	}
 }
 
-// All seven GET-verb mutating streams behave identically.
+// All GET-verb mutating streams behave identically.
 func TestWriteGuard_AllSSEStreams_ExploitRejectedUIAllowed(t *testing.T) {
 	streams := []string{
-		"/api/provision/stream", "/api/provision/site/stream",
-		"/api/provision/seed-demo/stream", "/api/teardown/site/stream",
-		"/api/teardown/seed-demo/stream",
-		"/api/provision/demo/stream", "/api/teardown/demo/stream",
+		"/api/provision/stream", "/api/dns/zone-copy/stream",
 	}
 	for _, p := range streams {
 		g := testGuard()
@@ -531,30 +528,6 @@ func TestStartupNote(t *testing.T) {
 		got := c.g.StartupNote()
 		if c.want == "" && got != "" || c.want != "" && !strings.Contains(got, c.want) {
 			t.Errorf("%s: note = %q, want substring %q", c.name, got, c.want)
-		}
-	}
-}
-
-// The Demo server's streams build and destroy a VM, its address and its DNS, so
-// they need the same proof as the site streams, and the same audit entry.
-func TestWriteGuard_DemoStreamsRefusedWithoutProofAndAudited(t *testing.T) {
-	for _, p := range []string{"/api/provision/demo/stream", "/api/teardown/demo/stream"} {
-		g := testGuard()
-		var audited []string
-		g.Audit = func(event, _, _, path string) { audited = append(audited, event+" "+path) }
-
-		w := httptest.NewRecorder()
-		if !g.WriteGuard(w, req("GET", p+"?dry=0", nil)) || w.Code != http.StatusForbidden {
-			t.Errorf("%s: a loopback GET with no Origin, Referer or Sec-Fetch-Site got %d, want 403", p, w.Code)
-		}
-		if len(audited) != 0 {
-			t.Errorf("%s: a refused request was audited as authorized: %v", p, audited)
-		}
-		if !guarded(g, req("GET", p+"?dry=0", map[string]string{"Sec-Fetch-Site": "same-origin"})) {
-			t.Errorf("%s: the dashboard's own EventSource was rejected", p)
-		}
-		if len(audited) != 1 || audited[0] != "write-authorized "+p {
-			t.Errorf("%s: audit entries = %v, want one write-authorized", p, audited)
 		}
 	}
 }

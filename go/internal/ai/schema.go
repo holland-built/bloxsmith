@@ -95,7 +95,7 @@ RULES:
      already a table row. Say each number and each caveat once. Do not explain how you looked it up;
      the page shows that. No headings, no closing summary.
 13. JOBS. When the person asks you to make or change something (get an IP address, add a DNS name,
-   make a network, set up a branch office, get a demo ready), call fill_job once with that job and
+   make a network), call fill_job once with that job and
    only the answers the request gives. You cannot make the change: the page shows the job's form,
    filled in, under your answer, and the person presses Preview and then its button. Answer in one
    short sentence that says to check the form and press Preview. Never say it is done.
@@ -234,10 +234,10 @@ const toolsJSON = `[
   }},
   {"type": "function", "function": {
     "name": "fill_job",
-    "description": "For a request to make or change something: fills in one Automate job's form for the person to check. It changes nothing; the person presses Preview, then the job's button. Answers each job takes: ip: name. dns: name_in_zone (the label, or @), zone_name (e.g. lab.example.com), type (A, AAAA, CNAME or TXT), value. network: cidr (24 to 29), name. branch: site (lowercase, hyphens), region (amer, emea or apac). demo: customer (lowercase, hyphens), region (amer, emea or apac), include_server (true or false). Leave out what the request does not give; never invent addresses, IDs or IP spaces.",
+    "description": "For a request to make or change something: fills in one Automate job's form for the person to check. It changes nothing; the person presses Preview, then the job's button. Answers each job takes: ip: name. dns: name_in_zone (the label, or @), zone_name (e.g. lab.example.com), type (A, AAAA, CNAME or TXT), value. network: cidr (24 to 29), name. Leave out what the request does not give; never invent addresses, IDs or IP spaces.",
     "parameters": {"type": "object", "required": ["job"],
       "properties": {
-        "job":     {"type": "string", "enum": ["ip", "dns", "network", "branch", "demo"], "description": "Which job"},
+        "job":     {"type": "string", "enum": ["ip", "dns", "network"], "description": "Which job"},
         "answers": {"type": "object", "description": "Only the answers listed for that job"}
       }}
   }}

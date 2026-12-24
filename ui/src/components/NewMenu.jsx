@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react'
-import { jobOn, linkOn, useGroups } from '../lib/groups.js'
+import { linkOn, useGroups } from '../lib/groups.js'
 import { CHANGE_JOBS, jobHref, NEW_JOBS } from '../lib/parts.js'
 import { useReadOnly } from '../lib/writeTarget.js'
 import './automation.css'
@@ -13,7 +13,7 @@ export default function NewMenu() {
   const button = useRef(null)
   const from = useRef('first')
   const menuId = useId()
-  const on = (job) => (job[2] ? linkOn(groups, job[2]) : jobOn(groups, job[0]))
+  const on = (job) => linkOn(groups, jobHref(job))
   const lists = [NEW_JOBS.filter(on), CHANGE_JOBS.filter(on)].filter((l) => l.length)
   const items = () => [...(box.current?.querySelectorAll('[role="menuitem"]') ?? [])]
   useEffect(() => {

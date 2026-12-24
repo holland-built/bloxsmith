@@ -353,3 +353,32 @@ func sortedDiff(a, b map[string]bool) []string {
 	sort.Strings(out)
 	return out
 }
+
+type SiteConfig struct{ Site, IPSpace, DNSParent, DNSView string }
+
+func (c *SiteConfig) DNSZone() string { return "site-" + c.Site + "." + c.DNSParent }
+func TemplateToSiteConfig(template, params M) (*SiteConfig, error) {
+	siteSec := getMap(template, "site")
+	netSec := getMap(template, "network")
+	dnsSec := getMap(template, "dns")
+
+	site := resolve(params["site"], siteSec["name"], "")
+	region := resolve(params["region"], siteSec["region"], "")
+	environment := resolve(params["environment"], siteSec["environment"], "")
+	ipSpace := resolve(params["ip_space"], netSec["ip_space"], defaultIPSpace)
+	dnsParent := resolve(params["dns_parent"], dnsSec["parent"], defaultDNSParent)
+
+	var missing []string
+	for _, pair := range [][2]string{{"site", site}, {"region", region},
+		{"environment", environment}, {"ip_space", ipSpace}, {"dns_parent", dnsParent}} {
+		if pair[1] == "" {
+			missing = append(missing, pair[0])
+		}
+	}
+	if len(missing) > 0 {
+		return nil, perr("Required values missing: %s", strings.Join(missing, ", "))
+	}
+	site = strings.ToLower(site)
+
+	return &SiteConfig{Site: site, IPSpace: ipSpace, DNSParent: dnsParent, DNSView: resolve(params["dns_view"], dnsSec["view"], "default")}, nil
+}

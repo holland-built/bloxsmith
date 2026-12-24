@@ -6,7 +6,7 @@ import { installBaselineWorld, openTask } from './page-fixtures';
 // Every preview that suggests a network or address says what it checked and
 // why it passed over anything (ui/src/components/CheckedAgainst.jsx, worded by
 // ui/src/lib/checkedWords.js). The server sends `checked` and `skipped` (or
-// `skipped_picks` on site, block and seed results) from go/internal/freecheck.
+// `skipped_picks` on block results) from go/internal/freecheck.
 
 const json = (route: import('@playwright/test').Route, body: unknown, status = 200) =>
   route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
@@ -39,19 +39,6 @@ test('Provision subnet preview says what it checked and what it skipped', async 
   await pickOption(page.getByRole('main').getByRole('combobox').first(), { label: 'Baseline Space' });
   await page.getByRole('button', { name: 'Preview', exact: true }).first().click();
   await expectChecked(page.locator('[data-panel-id="provision-subnet-request"]'));
-});
-
-test('Provision seed preview lists the first 3 skips and says how many more', async ({ page }) => {
-  const picks = Array.from({ length: 5 }, (_, i) => ({ candidate: `10.9.${i}.0/24`, reason: 'a network in lab already uses it' }));
-  await page.route('**/api/provision/seed-demo/stream*', (route) => route.fulfill({ status: 200, contentType: 'text/event-stream',
-    body: sse({ done: true, succeeded: 1, failed: 0, skipped: 0, total: 1, checked: CHECKED, skipped_picks: picks }) }));
-  await page.goto('/#automate?job=demo&more=1');
-  await page.getByRole('button', { name: 'Preview', exact: true }).first().click();
-  const box = page.locator('[data-checked-against]');
-  await expect(box).toContainText(LINE);
-  await expect(box).toContainText('Skipped 10.9.2.0/24 because a network in lab already uses it.');
-  await expect(box).not.toContainText('10.9.3.0/24');
-  await expect(box).toContainText('And 2 more.');
 });
 
 test('Automate: Reserve an IP preview says what it checked and what it skipped', async ({ page }) => {

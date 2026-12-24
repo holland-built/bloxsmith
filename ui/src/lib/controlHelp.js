@@ -39,8 +39,8 @@
 
 export const CONTROL_HELP = {
   parts: {
-    label: 'Dashboard · Automation · Reports · Demos',
-    what: 'The four parts of Bloxsmith. The other pages of the part you are in are beside the page title. A part you switched off is not shown.',
+    label: 'Dashboard · Automation · Reports',
+    what: 'The three parts of Bloxsmith. The other pages of the part you are in are beside the page title. A part you switched off is not shown.',
   },
   'connection-status': {
     label: 'The account name',

@@ -165,7 +165,7 @@ export default function MadeList({ ro, view, find, onClear, onShowMade }) {
     if (it.empty) return it.run.status === 'building' ? 'Undo comes when it ends' : 'Nothing recorded to undo'
     if (!here(it.run)) return elsewhere(it.run, it.deleteRecord ? 'Deleted' : 'Made')
     if (running(it.run)) return it.run.status === 'building' ? 'Undo comes when it ends' : 'Being removed'
-    if (it.o.kind === 'demo_server') return jobOf(it) ? 'Undo the whole job' : 'Remove it on Demos'
+    if (it.o.kind === 'demo_server') return jobOf(it) ? 'Undo the whole job' : 'See Older demo servers'
     if (it.o.state !== 'created') return jobOf(it) ? 'Undo the whole job' : 'Check it in Infoblox'
     return 'Remove it in Infoblox'
   }

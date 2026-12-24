@@ -58,10 +58,10 @@ test('the whole document parses into blocks with nothing left as a stray', () =>
   const kinds = new Set(blocks.map((b) => b.type))
   // The page guide uses instructions and a summary table. The glossary uses
   // bullets, and the reference keeps the technical notes and separators.
-  for (const file of ['GLOSSARY.md', 'REFERENCE.md', 'DEMO_SERVER.md']) {
+  for (const file of ['GLOSSARY.md', 'REFERENCE.md']) {
     for (const b of parseBlocks(readFileSync(new URL(`../../../docs/${file}`, import.meta.url), 'utf8'))) kinds.add(b.type)
   }
-  for (const kind of ['heading', 'para', 'ul', 'ol', 'table', 'hr', 'quote']) {
+  for (const kind of ['heading', 'para', 'ul', 'ol', 'table', 'hr']) {
     assert.ok(kinds.has(kind), `no ${kind} block was produced from docs/TABS.md`)
   }
 })
@@ -122,8 +122,8 @@ test('markup in a doc arrives as data, never as HTML to be trusted', () => {
   assert.ok(!keys.has('html') && !keys.has('raw'), 'the parser handed back raw markup')
 })
 
-test('the docs explain the four parts and use the page names shown in the app', () => {
-  assert.ok(TABS.includes('four parts, side by side at the top: Dashboard, Automation, Reports and Demos.'))
+test('the docs explain the three parts and use the page names shown in the app', () => {
+  assert.ok(TABS.includes('three parts, side by side at the top: Dashboard, Automation and Reports.'))
   assert.ok(sectionFor(TABS, 'morning-review'))
   assert.ok(sectionFor(TABS, 'build-a-chart'))
 })
@@ -136,8 +136,8 @@ test('an old Help link opens the renamed section, and its anchor is never shown'
     results: 'Results', 'compare-to-template': 'Compare a site', charts: 'Charts',
     'quick-jobs': 'Make a change', 'get-an-address': 'Reserve an IP', 'build-a-network-or-site': 'Create a network',
     'edit-one-item': 'Create or edit an item', 'block-or-allow-sites': 'Block or allow websites',
-    'undo-and-history': 'Made in Bloxsmith', 'demo-server': 'DNS server', 'demo-data': 'Demo network',
-    'get-a-demo-ready': 'Build a demo', visibility: 'Coverage gaps', 'protected-names': 'Risky names',
+    'undo-and-history': 'Made in Bloxsmith',
+    visibility: 'Coverage gaps', 'protected-names': 'Risky names',
     'demo-sandbox': 'Practice with a risky name',
   }
   for (const [old, name] of Object.entries(OLD)) {
@@ -152,8 +152,8 @@ test('every How do I bookmark from before the rename still reaches its steps', (
   for (const old of ['find-what-needs-attention', 'do-a-morning-check', 'find-a-network', 'check-a-dns-problem', 'find-a-device', 'check-a-server',
     'review-a-threat', 'work-through-incidents', 'trace-a-recent-change', 'trace-an-action', 'review-the-findings', 'save-a-monthly-report',
     'compare-a-site', 'make-a-chart', 'ask-a-question', 'run-a-job', 'take-an-address', 'build-a-network-or-site', 'change-one-item',
-    'add-sites-to-a-policy', 'remove-something-bloxsmith-made', 'build-a-demo-server', 'fill-a-demo-account', 'prepare-a-customer-demo',
-    'review-the-assessment', 'check-risky-names', 'try-the-sample-check', 'build-the-lab', 'read-a-report']) {
+    'add-sites-to-a-policy', 'remove-something-bloxsmith-made',
+    'review-the-assessment', 'check-risky-names', 'try-the-sample-check', 'read-a-report']) {
     const slug = `how-do-i-${old}`
     assert.ok(parseBlocks(TABS).some((b) => b.slug === slug || b.anchors?.includes(slug)), slug)
   }

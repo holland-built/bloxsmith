@@ -52,10 +52,9 @@ function Tab({ id, label, lit, onOpen }) {
   return <a href={`#${id}`} aria-current={lit ? 'page' : undefined} onClick={(e) => { e.preventDefault(); onOpen() }}>{label}</a>
 }
 
-/** The four parts across the top, as the app has them. */
-function Parts({ part, ready, onGo, onDemos }) {
+/** The three parts across the top, as the app has them. */
+function Parts({ part, ready, onGo }) {
   const open = (p) => {
-    if (p.id === 'demos') return onDemos
     const stop = STOPS.findIndex((s) => partOf(s.page) === p)
     return ready && stop >= 0 ? () => onGo(stop) : null
   }
@@ -86,7 +85,6 @@ class StopGuard extends Component {
   }
 }
 
-// The address the Demos page's "Check readiness" opens.
 const CHECKING = window.location.hash === '#readiness'
 
 function Readiness({ tour, checks, act }) {
@@ -133,7 +131,7 @@ function Readiness({ tour, checks, act }) {
 /** At the end of the start page's title line: are the samples good, and the way back. */
 function ReadyAnswer({ checks }) {
   const good = checks.filter((c) => c.ok).length
-  return <><Tag tone={good === checks.length ? 'ok' : 'crit'}>{good} of {checks.length} samples ready</Tag><span className="ov-beside">Dallas · {samples.dateLong}</span><a className="pv-text" href="/#demos">Back to Demos</a></>
+  return <><Tag tone={good === checks.length ? 'ok' : 'crit'}>{good} of {checks.length} samples ready</Tag><span className="ov-beside">Dallas · {samples.dateLong}</span><a className="pv-text" href="/#overview">Back to Overview</a></>
 }
 
 function PresenterBar({ tour, ok, act, label, bar }) {
@@ -219,7 +217,7 @@ export default function Present() {
     return () => sizes.disconnect()
   }, [presenting])
 
-  const page = presenting ? stop.page : 'demos'
+  const page = presenting ? stop.page : 'overview'
   const part = partOf(page)
   const onGo = (i) => act('go', { stop: i })
   return (
@@ -227,7 +225,7 @@ export default function Present() {
       <div className="frame-col">
         <header className="frame-top">
           <div className="frame-brand"><span className="frame-logo"><img src={IB_LOGO} alt="" /></span><span>Bloxsmith</span></div>
-          <Parts part={part} ready={ready} onGo={onGo} onDemos={() => { if (presenting) act('leave') }} />
+          <Parts part={part} ready={ready} onGo={onGo} />
           <div className="frame-tools">
             <span className="ov-need">Samples</span>
             <ThemeButton dark={dark} onFlip={flip} />

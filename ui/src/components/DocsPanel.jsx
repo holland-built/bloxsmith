@@ -29,7 +29,6 @@ const DOCUMENTS = {
   'getting-started': { file: 'GETTING_STARTED.md', load: () => import('../../../docs/GETTING_STARTED.md?raw') },
   glossary: { file: 'GLOSSARY.md', load: () => import('../../../docs/GLOSSARY.md?raw') },
   troubleshooting: { file: 'TROUBLESHOOTING.md', load: () => import('../../../docs/TROUBLESHOOTING.md?raw') },
-  'demo-server': { file: 'DEMO_SERVER.md', load: () => import('../../../docs/DEMO_SERVER.md?raw') },
 }
 const NavigateHelp = createContext(null)
 

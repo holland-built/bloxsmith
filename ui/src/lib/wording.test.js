@@ -127,7 +127,6 @@ test('every write failure goes through the shared helper', () => {
   const uses = {
     '../components/ReadOnlySwitch.jsx': "'change the write permission'",
     '../components/SavedChart.jsx': "'save the layout'",
-    '../components/DemoSettingsForm.jsx': "'save the demo settings'",
     '../components/TenantManager.jsx': "'switch account'",
     // Block this website, on Search and Security both.
     './websiteBlock.js': "'change this list'",
@@ -200,13 +199,11 @@ const OLD_WORDS = [
 ]
 // Text kept on purpose. Each one must still be there, so this list cannot rot.
 const KEPT = [
-  ['lib/pageNames.js', /^(?:networks and dhcp ipam subnet leases|devices and ip history assets asset inventory|build a network or site provision|make a new network provision|set up a branch office build a network or site provision)$/, 'older names the search box still finds'],
+  ['lib/pageNames.js', /^(?:networks and dhcp ipam subnet leases|devices and ip history assets asset inventory|build a network provision|make a new network provision|set up a branch office build a network provision)$/, 'older names the search box still finds'],
   ['lib/panelHelp.js', /from the Visibility Assessment\.$|^Assets with no DNS forward record|^Cloud assets left behind|^Assets on the network that the CMDB/, "Infoblox's own words on Coverage gaps"],
   ['tabs/Visibility.jsx', /^19 counts of assets, subnets and DNS records$/, "Infoblox's own words on Coverage gaps"],
   ['lib/protectedNamesComparison.js', /^DHCP subnet $/, 'read from the server to tell the kind, never shown'],
   ['lib/labResult.js', /^ network, subnet and DNS zone$/, "the cloud's own name for its parts"],
-  ['tabs/Lab.jsx', /^ (?:network and subnet|subnets)$/, "the cloud's own name for its parts"],
-  ['lib/askJobs.js', /^Give voip-desk-7 an address in my demo subnet$/, 'a question, worded as people ask it'],
   ['lib/inboxRows.js', /^Which subnets are nearly full\?$/, 'a question, worded as people ask it'],
   ['tabs/overview/model.js', /^Which subnets are nearly full\?$/, 'a question, worded as people ask it'],
   ['tabs/Ai.jsx', /^Which subnets are over 80% full\?$/, 'a question, worded as people ask it'],

@@ -26,7 +26,7 @@ const SETTINGS = { name: 'Parts and settings', exact: true };
 // left to right, the Parts and settings menu top to bottom, then the bottom line. Written out here
 // rather than imported so the test fails if the dictionary is edited to dodge it.
 const TERMS = [
-  'Dashboard · Automation · Reports · Demos',
+  'Dashboard · Automation · Reports',
   'The account name',
   'Update v…',
   'Search',

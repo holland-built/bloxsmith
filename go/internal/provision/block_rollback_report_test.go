@@ -207,3 +207,40 @@ func TestRBBlockProvisionDryRunFailureReportsSkipped(t *testing.T) {
 		}
 	}
 }
+
+func rbInt(t *testing.T, rep M, key string) int {
+	t.Helper()
+	v, ok := rep[key]
+	if !ok {
+		t.Fatalf("rollback report has no %q: %v", key, rep)
+	}
+	n, ok := v.(int)
+	if !ok {
+		t.Fatalf("rollback report %q = %T (%v), want int — canonicalJSON has no case for other numeric "+
+			"types and auditAppend drops the entry silently when encoding fails", key, v, v)
+	}
+	return n
+}
+
+func rbResidual(t *testing.T, rep M) []any {
+	t.Helper()
+	v, ok := rep["residual"]
+	if !ok {
+		t.Fatalf("rollback report has no \"residual\": %v", rep)
+	}
+	list, ok := v.([]any)
+	if !ok {
+		t.Fatalf("residual = %T (%v), want []any — []M is []map[string]any, which canonicalJSON's type "+
+			"switch does NOT accept", v, v)
+	}
+	return list
+}
+
+func rbOutcome(t *testing.T, rep M) string {
+	t.Helper()
+	s, ok := rep["outcome"].(string)
+	if !ok {
+		t.Fatalf("outcome = %T (%v), want string", rep["outcome"], rep["outcome"])
+	}
+	return s
+}

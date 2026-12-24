@@ -41,7 +41,7 @@ export function useDeskFlow(job, onBuilt, account) {
     setMessage(null)
   }, [])
 
-  useOnPartOff(job === 'demo' ? 'demos' : 'automation', () => { if (status === 'previewed' || (status === 'busy' && !live)) reset() })
+  useOnPartOff('automation', () => { if (status === 'previewed' || (status === 'busy' && !live)) reset() })
 
   async function post(input, dry, madeFor) {
     const mine = ++gen.current

@@ -23,14 +23,14 @@ test('the old and new network names open the guided form first', () => {
 })
 
 test('the full form keeps its own row, and says it is the one with more options', () => {
-  assert.deepEqual(opens('build a network or site')[0], FULL)
+  assert.deepEqual(opens('build a network')[0], FULL)
   const rows = opens('provision')
   assert.deepEqual(rows[0], FULL)
-  for (const job of ['network', 'branch', 'demo']) assert.ok(rows.some(([, to]) => to === `#automate?job=${job}`), job)
+  for (const job of ['network']) assert.ok(rows.some(([, to]) => to === `#automate?job=${job}`), job)
 })
 
 test('a job that opens the same address as its page is one row', () => {
-  for (const [q, to] of [['reserve an ip', 'ip'], ['get an ip address', 'ip'], ['editor', 'edit'], ['get a demo ready', 'demo']]) {
+  for (const [q, to] of [['reserve an ip', 'ip'], ['get an ip address', 'ip'], ['editor', 'edit']]) {
     const rows = opens(q).filter(([, href]) => href === `#automate?job=${to}`)
     assert.equal(rows.length, 1, q)
   }

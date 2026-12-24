@@ -232,12 +232,6 @@ func (d *Deps) deskRun(w http.ResponseWriter, r *http.Request, b map[string]any)
 			"error": "The change was made" + inBrackets(objs) + " but Bloxsmith could not save its record, so it cannot be removed from here: " + saveErr.Error()})
 		return
 	}
-	if ok && jobID == "demo" && in["include_server"] == true {
-		d.startKitServer(r, l, run.ID)
-		if x, found, _ := l.Get(run.ID); found {
-			run = x
-		}
-	}
 	d.json(w, r, status, map[string]any{"ok": ok, "run": run, "result": res, "error": res["error"]})
 }
 
@@ -454,7 +448,7 @@ func (d *Deps) removeElsewhere(run runs.Run) string {
 			continue
 		}
 		if dr, err := d.demoStore().Load(o.ID); err == nil && dr.Status != "removed" {
-			return "Tear down its demo server on the Demo server page."
+			return "Switch to the original account to remove its demo server."
 		}
 	}
 	return removeInPortal
@@ -490,7 +484,7 @@ func (d *Deps) deskRemove(w http.ResponseWriter, r *http.Request, b map[string]a
 	// Demo data belongs to one person and shares an IP space with the Demo
 	// server; only its own Remove checks both, so it is not removed here.
 	if run.Job == demoDataJob {
-		d.json(w, r, 409, map[string]any{"ok": false, "error": "This is someone's demo data. Remove it with Remove demo data on Make a change, which checks it is yours and that no demo server is using it."})
+		d.json(w, r, 409, map[string]any{"ok": false, "error": "This is someone's demo data. Remove it with Remove demo data under Made in Bloxsmith > Older labs and personal examples, which checks it is yours and that no demo server is using it."})
 		return
 	}
 	if why := d.accountRefusal(r, run.Tenant, d.removeElsewhere(run)); why != "" {

@@ -1,5 +1,4 @@
-// What a lab's saved record says a tear down did, for the result on Build a
-// lab (tabs/Lab.jsx). The words match Item.Says in go/internal/lab/lab.go.
+// Matches the saved removal states in go/internal/labcleanup.
 const WORDS = {
   networkcontainer: (i) => `Parent block ${i.name}`,
   network: (i) => `Grid network ${i.name}`,

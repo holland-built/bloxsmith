@@ -1,4 +1,4 @@
-/* Automation and Demos: what stands at the right end of the title, and the parts
+/* Automation: what stands at the right end of the title, and the parts
    of the shared table (.calm in frame.css) that only these pages have. */
 .new-menu { position: relative; }
 .new-button {
@@ -36,12 +36,6 @@
 /* The items of one job, under it. */
 .calm .calm-in > th { padding-inline-start: 46px; font-weight: 400; }
 .calm .calm-more { margin-inline-start: 10px; color: var(--color-link); font-weight: 400; white-space: nowrap; cursor: pointer; }
-/* Demos: the same table with two columns that stay narrow. */
-.demo-table { table-layout: fixed; }
-.demo-table .demo-name { width: 26%; }
-.demo-table .demo-status { width: 17%; }
-.demo-table .demo-do { width: 15%; }
-.demo-table .calm-act a + a { margin-inline-start: 18px; }
 .calm .calm-group th span.calm-warn { color: var(--color-warn); }
 
 /* An open check takes the row's own columns; its text wraps and reads from the left. */
@@ -53,8 +47,6 @@
 .calm-none { padding: 26px; border-block: 1px solid var(--color-border); color: var(--color-txt); font-size: var(--text-body); }
 
 /* A folded list of examples, on a hairline. */
-.job-page [data-demo-examples] { margin-block: 0 14px; border: 0; }
-.job-page [data-demo-examples] summary { width: fit-content; padding: 4px 0; }
 
 /* A job's form stands alone at the width it reads best. */
 .job-page { width: 100%; max-width: 980px; }

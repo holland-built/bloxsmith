@@ -108,7 +108,7 @@ func TestHealthReportHealthGroupOffBlocksReports(t *testing.T) {
 	if res := d.Vault.SetHealthReport(id, true); res["ok"] != true {
 		t.Fatal(res)
 	}
-	if err := d.saveGroups(groupSwitches{Dashboard: true, Automation: true, Demos: true}); err != nil {
+	if err := d.saveGroups(groupSwitches{Dashboard: true, Automation: true}); err != nil {
 		t.Fatal(err)
 	}
 	for _, path := range []string{"/api/health-report", "/api/health-report?format=md", "/api/topology?format=json", "/api/topology?format=drawio"} {

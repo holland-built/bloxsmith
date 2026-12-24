@@ -28,7 +28,7 @@ import (
 	"bloxsmith/internal/cache"
 	"bloxsmith/internal/config"
 	"bloxsmith/internal/dashboard"
-	"bloxsmith/internal/demo"
+	demo "bloxsmith/internal/democleanup"
 	"bloxsmith/internal/edit"
 	"bloxsmith/internal/freecheck"
 	"bloxsmith/internal/httpx"

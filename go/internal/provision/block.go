@@ -242,7 +242,7 @@ func (p *BlockProvisioner) createBlock(bdef M, parent *ipNetT, result M) error {
 				// Status was 200/201, so this block IS on the customer's network.
 				// Recorded as "" it fell into rollback's skip below and vanished:
 				// no delete, no residual row, and an "outcome":"not_needed" report
-				// saying there had been nothing to undo. See idUnknown in site.go
+				// saying there had been nothing to undo. See idUnknown in rollback.go
 				// for why the marker has to be its own value rather than a blank.
 				bid = idUnknown
 				p.emit(M{"step": fmt.Sprintf("  Warning: address block %s was created in Infoblox but the "+
@@ -274,7 +274,7 @@ func (p *BlockProvisioner) createBlock(bdef M, parent *ipNetT, result M) error {
 // because a residual list alone cannot tell "both blocks were deleted
 // successfully" apart from "nothing was ever created": both produce an empty
 // list. Cardinality is not a status, so the outcome word is explicit and is
-// always present. Same shape and same reasoning as SiteProvisioner.rollback.
+// always present.
 //
 // It still writes result["rollback_residual"] as before; that write is the
 // in-place side effect existing callers and tests read.
@@ -666,7 +666,7 @@ func (d *BlockDecommissioner) Decommission() (M, error) {
 		if len(d.unconfirmed) > 0 {
 			report["unconfirmed"] = d.unconfirmed
 		}
-		// Emitted for the SSE route (server/provision.go's seed-demo teardown),
+		// Emitted for the block teardown route,
 		// which only ever sees the stream. Same grammar as the site teardown's
 		// emitIncomplete — top-level incomplete/failed_step/error — so one SSE
 		// consumer handles both teardowns.

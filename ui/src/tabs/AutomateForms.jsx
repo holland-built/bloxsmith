@@ -10,12 +10,8 @@ const fullForms = () => import('./Provision.jsx')
 // The jobs with a longer form under More options: which one, and what it adds.
 const FullForm = lazy(fullForms)
 const FULL = {
-  network: ['subnet', 'Any size, a comment, or a matching DNS zone.'],
-  branch: ['site', 'Build a template as it is, or tear a site down.'],
-  demo: ['seed', 'Sample sites for several regions or clouds, or tear them down.'],
+  network: 'Any size, a comment, or a matching DNS zone.',
 }
-// Demo mode's examples above each form; never fetched on My real network.
-const DemoExamples = lazy(() => import('../components/DemoExamples.jsx'))
 const PlanBox = lazy(() => import('../components/PlanBox.jsx'))
 
 const Wait = <p role="status" className="text-copy text-muted">Loading…</p>
@@ -25,7 +21,7 @@ const Wait = <p role="status" className="text-copy text-muted">Loading…</p>
 // More options swaps the short form for the full one, which starts with what
 // was already typed. Both stay, so going back loses nothing.
 function ShortOrFull({ job, start, onFull, ...props }) {
-  const [mode, says] = FULL[job]
+  const says = FULL[job]
   const Short = FORMS[job]
   const [open, setOpen] = useState(!!start.more)
   const [seed, setSeed] = useState(open ? start : null)
@@ -51,7 +47,7 @@ function ShortOrFull({ job, start, onFull, ...props }) {
       {seed && (
         <div hidden={!open}>
           {toggle('fewer', 'Fewer options', () => { setShort(true); setOpen(false) })}
-          <Suspense fallback={Wait}><FullForm mode={mode} seed={seed} /></Suspense>
+          <Suspense fallback={Wait}><FullForm seed={seed} /></Suspense>
         </div>
       )}
     </div>
@@ -60,7 +56,7 @@ function ShortOrFull({ job, start, onFull, ...props }) {
 
 // ---------- the forms ----------
 
-export default function AutomateForms({ job, slots, isLong, hidden, moved, drawn, demo, roOf, pageTitle, fullOpen, openPlanned, focusJob, onBuilt }) {
+export default function AutomateForms({ job, slots, isLong, hidden, moved, drawn, ro, pageTitle, fullOpen, openPlanned, focusJob, onBuilt }) {
   // The heading of a newly picked job takes focus, so it is read out. The first
   // one counts as picked when the page opened on another.
   const shown = useRef(moved ? '' : job)
@@ -74,7 +70,6 @@ export default function AutomateForms({ job, slots, isLong, hidden, moved, drawn
       <div className="min-w-0">
         {Object.entries(slots).filter(isLong).map(([id, slot]) => {
           const Form = FORMS[id]
-          const ro = roOf(id)
           const props = { start: slot.answers, ro: ro.off, tenant: ro, onBuilt }
           return (
             <section key={id} data-automate-job={id} hidden={hidden || id !== job} aria-labelledby={`automate-job-${id}`}>
@@ -82,10 +77,8 @@ export default function AutomateForms({ job, slots, isLong, hidden, moved, drawn
                   Not drawn twice when the page title already says it. */}
               <h2 hidden={id === 'edit'} id={`automate-job-${id}`} tabIndex={-1}
                 className={pageTitle === JOB_TITLES[id] ? 'sr-only' : 'text-copy font-semibold mb-3'}>{JOB_TITLES[id]}</h2>
-              {/* An example fills the form the way Plan it does: a fresh form with its answers. */}
-              {demo && <Suspense fallback={null}><DemoExamples job={id} onPick={(answers) => openPlanned({ job: id, answers })} /></Suspense>}
               {!drawn(id)
-                ? <p className="text-copy text-txt" data-group-off="">This job is switched off. Turn on {offNames([id === 'demo' ? 'demos' : 'automation'])} in Parts and settings.</p>
+                ? <p className="text-copy text-txt" data-group-off="">This job is switched off. Turn on {offNames(['automation'])} in Parts and settings.</p>
                 : id === DESCRIBE[0]
                 ? <Suspense fallback={Wait}><PlanBox onOpen={openPlanned} /></Suspense>
                 : FULL[id]

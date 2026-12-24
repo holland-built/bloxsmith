@@ -15,7 +15,7 @@ import ScrollBox from './ScrollBox.jsx'
 
 const name = shownName
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`
-const DEMO_LEFT = 'Demo servers are left: delete each from its own Delete.'
+const DEMO_LEFT = 'Use Remove on each demo server separately.'
 
 async function writable() {
   const r = await authFetch('/api/vault/write-target', { cache: 'no-store' })

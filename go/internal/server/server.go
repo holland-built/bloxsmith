@@ -23,7 +23,7 @@ import (
 	"bloxsmith/internal/cache"
 	"bloxsmith/internal/config"
 	"bloxsmith/internal/dashboard"
-	"bloxsmith/internal/demo"
+	demo "bloxsmith/internal/democleanup"
 	"bloxsmith/internal/edit"
 	"bloxsmith/internal/httpx"
 	"bloxsmith/internal/provision"
@@ -82,13 +82,9 @@ type Deps struct {
 	// keyed by the pinned credential's TenantTag so one key never gets
 	// another's answer.
 	logins sync.Map
-	// demoDataMu lets one Set up or Remove demo data run at a time, so two
+	// demoDataMu lets one Remove demo data run at a time, so two
 	// presses cannot make the same space twice.
 	demoDataMu sync.Mutex
-	// One regional-sites job at a time, making or deleting: it goes on after its
-	// page is closed, so a second must not start beside it.
-	regionalMu sync.Mutex
-	regional   regionalJobs // what the last one did (regional_job.go)
 
 	protectedWrites sync.Map // account ID → *sync.Mutex
 	assetPlans      sync.Map // plan ID → *assetSavedPlan; IDs and tenant remain on the server
@@ -96,12 +92,10 @@ type Deps struct {
 	protectedDemoMu sync.Mutex
 	protectedDemos  map[string]*dashboard.ProtectedDemo
 
-	// Build a lab (lab.go). The last three are set only by tests.
-	labPreviews sync.Map // preview id → labPreviewed
-	zoneCopies  sync.Map // check id → *zoneCopyPlan
-	labRun      demo.Runner
-	labBin      func(string) string
-	labWAPI     string
+	zoneCopies sync.Map // check id → *zoneCopyPlan
+	labRun     demo.Runner
+	labBin     func(string) string
+	labWAPI    string
 }
 
 // New builds the routed handler: OPTIONS preflight + write-guard wrap the mux,
@@ -210,7 +204,6 @@ func (d *Deps) registerAll(mux router) {
 	d.registerListRoutes(mux)
 	d.registerProtectedRoutes(mux)
 	d.registerSyncRoutes(mux)
-	d.registerDemoRoutes(mux)
 	d.registerLabRoutes(mux)
 	d.registerZoneCopyRoutes(mux)
 	d.registerDemoDataRoutes(mux)
@@ -259,8 +252,6 @@ func (d *Deps) vaultStatus(w http.ResponseWriter, r *http.Request) {
 		upd = d.UpdateStatus()
 	}
 	st := d.Vault.Status(d.Version, d.Cfg.VaultMode, upd)
-	// The setup checklist says the demo server needs the desktop app when this
-	// runs in a container, and the Ollama preset reaches the host from there.
 	st["groups"] = d.groupsAnswer()
 	st["inContainer"] = inContainer("/.dockerenv", "/run/.containerenv")
 	st["llmSendsTo"] = llmSendsTo(st, d.Cfg.LLMBaseURL)

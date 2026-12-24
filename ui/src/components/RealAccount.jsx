@@ -4,14 +4,11 @@ import { accountWords, sure } from '../lib/realAccount.js'
 const LINK = `text-link underline ${FOCUS_RING}`
 const Fact = ({ name, children }) => <div className="flex flex-wrap gap-x-2 min-w-0"><dt className="text-muted">{name}</dt><dd className="min-w-0 font-semibold break-words">{children}</dd></div>
 
-// The account a demo job would change. With `note` it is the "Real changes"
-// warning at the top of a page, as plain amber words; without it, the box a review shows.
-export default function RealAccount({ tenant, note = '' }) {
+export default function RealAccount({ tenant }) {
   const t = sure(tenant)
   const { connection, account } = accountWords(t)
   return (
-    <div className={`flex text-copy text-txt mb-4 ${note ? 'flex-wrap items-baseline gap-x-6 gap-y-1' : 'flex-col gap-2 p-3 border rounded-control is-review border-card-border bg-card'}`} data-real-account={t?.read || 'checking'}>
-      {note && <p className="text-warn"><strong>Real changes.</strong> {note} Use a separate demo account, never a customer’s.</p>}
+    <div className="flex text-copy text-txt mb-4 flex-col gap-2 p-3 border rounded-control is-review border-card-border bg-card" data-real-account={t?.read || 'checking'}>
       {t?.read === 'known' ? (
         <dl className="flex flex-wrap gap-x-6 gap-y-1"><Fact name="Connection">{connection}</Fact><Fact name="Account">{account}</Fact></dl>
       ) : t?.read === 'failed' ? (

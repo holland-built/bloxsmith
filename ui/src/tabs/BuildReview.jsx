@@ -1,12 +1,12 @@
-// The preview and the result of Build a site and Create a network
+// The preview and the result of Create a network
 // (BuildJob.jsx). One file, fetched for the preview, so a result never waits
 // for a download after the change was made.
 import { lazy, Suspense } from 'react'
 import { CLOUDS } from '../lib/buildChoices.js'
-import { builtParts, leftParts, skippedRanges } from '../lib/buildResult.js'
+import { builtParts, leftParts } from '../lib/buildResult.js'
 import { quickRecipe } from '../lib/quickJobs.js'
 import { blockLabel, sizeWords } from '../lib/sizes.js'
-import { writeAfter, WRITE_WHY } from '../lib/via.js'
+import { writeAfter } from '../lib/via.js'
 import { FOCUS_RING } from '../components/ui.jsx'
 import DeskPreview from '../components/DeskPreview.jsx'
 import Facts from '../components/Facts.jsx'
@@ -38,18 +38,15 @@ function Left({ left }) {
 // eslint-disable-next-line react/only-export-components
 export const needsLook = (reply) => builtParts(reply).check
 
-export function Review({ site, a, spaceName, block, template, flow, apply, goTo, input }) {
+export function Review({ a, spaceName, block, flow, apply, goTo, input }) {
   if (flow.status !== 'previewed') return flow.status === 'idle' && flow.left ? <Left left={flow.left} /> : null
   const would = flow.preview?.would_create
-  const found = site || (would?.address && would.address_preview == null)
-  const skipped = site ? skippedRanges(flow.preview) : []
-  const recipe = !site && found && quickRecipe('network', a, {})
+  const found = (would?.address && would.address_preview == null)
+  const recipe = found && quickRecipe('network', a, {})
   return <>
-    {found && <p className="ip-offer">{site ? a.site : `${would.address}/${a.cidr}`}</p>}
-    <Facts rows={site ? [['Template', template?.site || a.template], ['IP space', spaceName]]
-      : [['Name', input.name || 'None'], ['IP space', spaceName], ['Address block', block && blockLabel(block)], ['Size', sizeWords(a.cidr)], ['For', cloudName(a)]]} />
-    <Items title="Will be skipped" items={skipped} />
-    <DeskPreview kind={site ? 'site' : 'network'} res={flow.preview} where={`IP space ${spaceName}`} apply={apply}
+    {found && <p className="ip-offer">{`${would.address}/${a.cidr}`}</p>}
+    <Facts rows={[['Name', input.name || 'None'], ['IP space', spaceName], ['Address block', block && blockLabel(block)], ['Size', sizeWords(a.cidr)], ['For', cloudName(a)]]} />
+    <DeskPreview res={flow.preview} apply={apply}
       args={{ cidr: a.cidr, name: a.name.trim(), blockText: block ? blockLabel(block) : '', size: sizeWords(a.cidr), cloudName: cloudName(a) }} />
     {!found && <p className="ip-sum"><button type="button" className={LINK} onClick={() => goTo(1)}>Pick another block</button>
       <button type="button" className={LINK} onClick={() => goTo(2)}>Change the size</button></p>}
@@ -57,16 +54,15 @@ export function Review({ site, a, spaceName, block, template, flow, apply, goTo,
   </>
 }
 
-export function Result({ site, a, spaceName, block, template, flow }) {
-  const { made, skipped, left, notes, unsaved } = builtParts(flow.reply)
+export function Result({ spaceName, block, flow }) {
+  const { made, left, notes, unsaved } = builtParts(flow.reply)
   return <>
     <p role="status">{flow.message}</p>
     {notes.map((n) => <p key={n} className="text-warn">{n}</p>)}
     <Items title="May be left behind" items={left} />
-    <Items title="Skipped" items={skipped} />
     {/* Before what was made, which can be a long list, so undo is on screen without a scroll. */}
     <div className="ip-nexts"><div className="ip-next"><h3>What to do next</h3>
-      <p>{site ? 'See its networks and reserve addresses for the office’s devices.' : 'Reserve addresses in it for your devices.'}</p>
+      <p>Reserve addresses in it for your devices.</p>
       <a className={LINK} href="#network">Open Networks</a></div>
     <div className="ip-next"><h3>How to undo this job</h3>
       {unsaved ? <><p>History has no record of it. Remove it by hand under Create or edit an item.</p>
@@ -74,7 +70,7 @@ export function Result({ site, a, spaceName, block, template, flow }) {
         : <><p>In History, check what will be removed before you confirm.</p>
           <a className={LINK} href="#made">Open history</a></>}</div></div>
     <Items title="Created" items={made} />
-    <Facts rows={site ? [['Template', template?.site || a.template], ['IP space', spaceName]] : [['IP space', spaceName], ['Address block', block && blockLabel(block)]]} />
-    <ViaLine text={writeAfter(flow.via ?? (site ? { mcp: 0, api: 1, why: WRITE_WHY } : null))} />
+    <Facts rows={[['IP space', spaceName], ['Address block', block && blockLabel(block)]]} />
+    <ViaLine text={writeAfter(flow.via)} />
   </>
 }

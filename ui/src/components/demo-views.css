@@ -1,6 +1,0 @@
-/* Personal examples, and Demos built and removed (DemoViews.jsx). */
-.demo-view { display: flex; flex-direction: column; gap: 18px; margin-top: 18px; max-width: 980px; }
-.demo-view > [data-real-account] { margin-bottom: 0; }
-.demo-view-box { border-top: 1px solid var(--color-border); padding-top: 14px; }
-.demo-view-box h2 { margin: 0 0 8px; font-size: var(--text-copy); font-weight: 600; color: var(--color-txt); }
-.demo-view [data-demo-data] { padding-inline: 0; border: 0; border-top: 1px solid var(--color-border); border-radius: 0; }

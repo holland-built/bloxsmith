@@ -191,7 +191,7 @@ test('runs beside a live tab, and a live address opens nothing live', async ({ p
   await page.goto(`${PAGE}#security?severity=high`);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Present a demo');
   await page.getByRole('button', { name: 'Start', exact: true }).click();
-  await page.evaluate(() => { location.hash = '#automate?job=branch'; });
+  await page.evaluate(() => { location.hash = '#automate?job=network'; });
   for (const key of ['/', 'Meta+k', 'Control+k']) await page.keyboard.press(key);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Overview');
   await expect(page.getByRole('dialog')).toHaveCount(0);
@@ -201,11 +201,11 @@ test('runs beside a live tab, and a live address opens nothing live', async ({ p
 
   await expect(live.locator('h1').first()).toBeVisible();
   expect(await kept()).toEqual(before);
-  const link = page.getByRole('link', { name: 'Back to Demos' });
-  await expect(link).toHaveAttribute('href', '/#demos');
+  const link = page.getByRole('link', { name: 'Back to Overview' });
+  await expect(link).toHaveAttribute('href', '/#overview');
   await installBaselineWorld(page);
   await link.click();
-  await expect(page).toHaveURL(/\/#demos$/);
+  await expect(page).toHaveURL(/\/#overview$/);
   await expect(page.getByText('Samples', { exact: true })).toHaveCount(0);
 });
 });
@@ -225,18 +225,14 @@ test('only working controls, and the samples label, on every screen', async ({ p
   await same();
   const parts = page.getByRole('navigation', { name: 'Parts' });
   const lit = (nav: Locator) => nav.locator('[aria-current="page"]');
-  await expect(parts.getByRole('link')).toHaveText(['Dashboard', 'Automation', 'Reports', 'Demos']);
-  await expect(lit(parts)).toHaveText('Demos');
+  await expect(parts.getByRole('link')).toHaveText(['Dashboard', 'Automation', 'Reports']);
+  await expect(lit(parts)).toHaveText('Dashboard');
   await parts.getByRole('link', { name: 'Dashboard' }).click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Overview');
   await expect(page.locator('.frame-sub')).toHaveCount(0);
   await press(page, 'Next');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Networks');
   await same();
-  await parts.getByRole('link', { name: 'Demos' }).click();
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Present a demo');
-  await page.getByRole('button', { name: /Resume/ }).click();
-  await expect(bar(page)).toContainText('Stop 2 of 7');
   const LIT = [['Dashboard', 'Networks'], ['Dashboard', 'Servers'], ['Dashboard', 'DNS'], ['Dashboard', 'Security'], ['Automation', ''], ['Reports', 'Results']];
   // No stop has a way to a live page, or anything to fill in and send.
   for (let n = 2; n <= 7; n++) {
@@ -279,7 +275,7 @@ test('a broken sample is named and Start stays off', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Start', exact: true })).toBeDisabled();
   await expect(page.getByRole('alert')).toContainText(/baseline-host-a.*network/);
   await expect(page.getByRole('alert')).toContainText('48,211 blocked lookups, not 48,210');
-  await expect(page.getByRole('navigation', { name: 'Parts' }).getByRole('link')).toHaveText(['Demos']);
+  await expect(page.getByRole('navigation', { name: 'Parts' }).getByRole('link')).toHaveCount(0);
   await expect(page.locator('.pv-stops').getByRole('button', { disabled: false })).toHaveCount(0);
 });
 
@@ -713,7 +709,7 @@ test('Tab follows the header as it is drawn, at two widths', async ({ page }) =>
       else if (stops.length) break;
     }
     const names = stops.map((s) => s.name);
-    expect(names).toEqual(['Dashboard', 'Automation', 'Reports', 'Demos', 'Dark mode']);
+    expect(names).toEqual(['Dashboard', 'Automation', 'Reports', 'Dark mode']);
     expect(names).toEqual([...stops].sort((a, b) => a.top - b.top || a.left - b.left).map((s) => s.name));
   });
 });

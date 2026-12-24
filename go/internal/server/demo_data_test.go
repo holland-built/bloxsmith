@@ -6,18 +6,15 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
-	"os"
 	"path/filepath"
-	"regexp"
 	"strconv"
 	"strings"
 	"sync"
 	"testing"
-	"time"
 
 	"bloxsmith/internal/audit"
 	"bloxsmith/internal/config"
-	"bloxsmith/internal/demo"
+	demo "bloxsmith/internal/democleanup"
 	"bloxsmith/internal/edit"
 	"bloxsmith/internal/httpx"
 	"bloxsmith/internal/rest"
@@ -256,32 +253,6 @@ func demoDataRuns(t *testing.T, d *Deps) []runs.Run {
 	return out
 }
 
-// setupLive previews Set up, then runs it with the preview's confirm code.
-// demoCount is how many objects of one collection a full Set up makes: two
-// zones (forward and reverse), one of everything else.
-func demoCount(coll string) int {
-	if coll == "dns/auth_zone" {
-		return 2
-	}
-	return 1
-}
-
-func setupLive(t *testing.T, d *Deps) (int, map[string]any) {
-	t.Helper()
-	_, prev := ddCall(t, d, "POST", "/api/demo-data", `{"dry":true}`)
-	return ddCall(t, d, "POST", "/api/demo-data", `{"dry":false,"confirm":"`+anyStr(prev["confirm"])+`"}`)
-}
-
-// setUp makes the signed-in person's demo data and fails the test if it did not.
-func setUp(t *testing.T, d *Deps) map[string]any {
-	t.Helper()
-	code, body := setupLive(t, d)
-	if code != 200 || body["ok"] != true || body["ready"] != true {
-		t.Fatalf("set up = %d %v", code, body)
-	}
-	return body
-}
-
 // removeAll previews then removes the signed-in person's demo data.
 func removeAll(t *testing.T, d *Deps) (int, map[string]any, map[string]any) {
 	t.Helper()
@@ -304,7 +275,7 @@ func TestDemoData_StatusReportsThePersonAndTheirIDs(t *testing.T) {
 		t.Fatalf("empty account = %d %v", code, body)
 	}
 	if body["ready"] != false || body["partial"] != false || body["space"] != nil || anyStr(body["reason"]) == "" {
-		t.Fatalf("empty account should say setup is needed: %v", body)
+		t.Fatalf("empty account should say nothing to remove: %v", body)
 	}
 
 	sp := f.add("ipam/ip_space", map[string]any{"name": "bloxsmith-demo-jsmith", "tags": map[string]any{"bloxsmith_demo_owner": "jsmith@example.com"}})
@@ -335,136 +306,6 @@ func TestDemoData_StatusReportsThePersonAndTheirIDs(t *testing.T) {
 	}
 }
 
-// Check 2: the preview names what would be made and changes nothing.
-func TestDemoData_PreviewNamesItAndChangesNothing(t *testing.T) {
-	d, f := demoDataDeps(t)
-	code, body := ddCall(t, d, "POST", "/api/demo-data", `{"dry":true}`)
-	if code != 200 || body["dry_run"] != true || anyStr(body["confirm"]) == "" {
-		t.Fatalf("preview = %d %v", code, body)
-	}
-	got := map[string]string{}
-	for _, x := range asList(body["would_make"]) {
-		m, _ := x.(map[string]any)
-		if anyStr(m["name"]) == demo.ReverseZone {
-			continue // checked in demo_data_reverse_test.go
-		}
-		got[anyStr(m["kind"])] = anyStr(m["name"])
-	}
-	want := map[string]string{"ip_space": "bloxsmith-demo-jsmith", "dns_view": "bloxsmith-demo-jsmith",
-		"dns_zone": "jsmith.bloxsmith-demo.test.", "subnet": "10.250.1.0/24", "address_block": "10.250.0.0/16"}
-	for k, v := range want {
-		if got[k] != v {
-			t.Errorf("would make %s %q, want %q (all: %v)", k, got[k], v, got)
-		}
-	}
-	if w := f.writeLog(); len(w) != 0 {
-		t.Fatalf("a preview wrote to Infoblox: %v", w)
-	}
-	if rs := demoDataRuns(t, d); len(rs) != 0 {
-		t.Fatalf("a preview recorded %d runs", len(rs))
-	}
-}
-
-// Check 3: setup makes exactly those four, reports their IDs, records one run
-// in Made, and a second setup makes nothing more.
-func TestDemoData_SetupMakesThemOnceAndRecordsARun(t *testing.T) {
-	d, f := demoDataDeps(t)
-	body := setUp(t, d)
-	sp := f.find("ipam/ip_space", "name", "bloxsmith-demo-jsmith")
-	vw := f.find("dns/view", "name", "bloxsmith-demo-jsmith")
-	zn := f.find("dns/auth_zone", "fqdn", "jsmith.bloxsmith-demo.test.")
-	sn := f.find("ipam/subnet", "address", "10.250.1.0")
-	bl := f.find("ipam/address_block", "address", "10.250.0.0")
-	if bl == nil || bl["space"] != sp["id"] || fakeStr(bl["cidr"]) != "16" || ownerTag(bl) != "jsmith@example.com" {
-		t.Fatalf("address block = %v, want 10.250.0.0/16 in %v tagged for jsmith", bl, sp["id"])
-	}
-	if idOf(body["block"]) != bl["id"] {
-		t.Fatalf("reported block %v, made %v", body["block"], bl["id"])
-	}
-	if sp == nil || vw == nil || zn == nil || sn == nil {
-		t.Fatalf("made %v %v %v %v", sp, vw, zn, sn)
-	}
-	if zn["view"] != vw["id"] || sn["space"] != sp["id"] || fakeStr(sn["cidr"]) != "24" || zn["primary_type"] != "cloud" {
-		t.Fatalf("zone %v not in view %v, or subnet %v not a /24 in space %v", zn, vw["id"], sn, sp["id"])
-	}
-	if idOf(body["space"]) != sp["id"] || idOf(body["view"]) != vw["id"] || idOf(body["zone"]) != zn["id"] || idOf(body["subnet"]) != sn["id"] {
-		t.Fatalf("reported ids %v do not match what was made", body)
-	}
-	rs := demoDataRuns(t, d)
-	if len(rs) != 1 || rs[0].Status != runs.Built || len(rs[0].Objects) != 6 || rs[0].Tenant == "" {
-		t.Fatalf("runs = %+v, want one built run with 6 objects", rs)
-	}
-	kinds := map[string]string{}
-	for _, o := range rs[0].Objects {
-		if o.Kind == "dns_zone" && strings.HasPrefix(o.Label, "Reverse") {
-			continue // checked in demo_data_reverse_test.go
-		}
-		kinds[o.Kind] = o.ID
-	}
-	if kinds["ip_space"] != sp["id"] || kinds["dns_view"] != vw["id"] || kinds["dns_zone"] != zn["id"] || kinds["subnet"] != sn["id"] || kinds["address_block"] != bl["id"] {
-		t.Fatalf("recorded %v", kinds)
-	}
-
-	before := len(f.writeLog())
-	again := setUp(t, d)
-	if w := f.writeLog(); len(w) != before {
-		t.Fatalf("a second setup wrote %v", w[before:])
-	}
-	for _, c := range []string{"ipam/ip_space", "ipam/address_block", "dns/view", "dns/auth_zone", "ipam/subnet"} {
-		if n := f.count(c); n != demoCount(c) {
-			t.Fatalf("%d of %s after two setups, want %d", n, c, demoCount(c))
-		}
-	}
-	if rs := demoDataRuns(t, d); len(rs) != 1 || idOf(again["space"]) != sp["id"] {
-		t.Fatalf("second setup: runs %+v, space %v", rs, again["space"])
-	}
-}
-
-// Check 4: two people on one account get separate data, and one person's
-// removal never touches the other's.
-func TestDemoData_TwoPeopleOnOneAccountStaySeparate(t *testing.T) {
-	d, f := demoDataDeps(t)
-	a := setUp(t, d)
-	d.Auth.SetFallback("Token B")
-	b := setUp(t, d)
-	if a["name"] == b["name"] || idOf(a["space"]) == idOf(b["space"]) || idOf(a["view"]) == idOf(b["view"]) ||
-		idOf(a["zone"]) == idOf(b["zone"]) || idOf(a["subnet"]) == idOf(b["subnet"]) {
-		t.Fatalf("two people share demo data:\n%v\n%v", a, b)
-	}
-	if b["name"] != "bloxsmith-demo-mjones" {
-		t.Fatalf("second person's name = %v", b["name"])
-	}
-	aIDs := []string{idOf(a["space"]), idOf(a["view"]), idOf(a["zone"]), idOf(a["subnet"])}
-
-	code, body, prev := removeAll(t, d)
-	if code != 200 || body["ok"] != true {
-		t.Fatalf("remove = %d %v", code, body)
-	}
-	for _, x := range asList(prev["would_remove"]) {
-		for _, id := range aIDs {
-			if idOf(x) == id {
-				t.Fatalf("mjones's removal preview lists jsmith's %s", id)
-			}
-		}
-	}
-	for _, id := range aIDs {
-		if !f.has(id) {
-			t.Fatalf("mjones's removal deleted jsmith's %s", id)
-		}
-	}
-	for _, w := range f.writeLog() {
-		for _, id := range aIDs {
-			if w == "DELETE "+id {
-				t.Fatalf("sent %s", w)
-			}
-		}
-	}
-	d.Auth.SetFallback("Token A")
-	if _, st := ddCall(t, d, "GET", "/api/demo-data", ""); st["ready"] != true || st["who"] != "jsmith" {
-		t.Fatalf("jsmith's status after mjones removed theirs = %v", st)
-	}
-}
-
 // Check 5: who is signed in is asked once per key, never carried to another
 // key, and a failed lookup makes nothing under a shared name.
 func TestDemoData_LoginIsCachedPerKeyAndAFailedLookupBlocks(t *testing.T) {
@@ -483,7 +324,7 @@ func TestDemoData_LoginIsCachedPerKeyAndAFailedLookupBlocks(t *testing.T) {
 	if body["ok"] != false || body["who"] != "" || body["name"] != "" || anyStr(body["error"]) == "" {
 		t.Fatalf("unknown person = %v", body)
 	}
-	code, body := ddCall(t, d, "POST", "/api/demo-data", `{"dry":false}`)
+	code, body := ddCall(t, d, "POST", "/api/demo-data/remove", `{"dry":false}`)
 	if code == 200 || body["ok"] != false {
 		t.Fatalf("setup with an unknown person = %d %v", code, body)
 	}
@@ -499,178 +340,6 @@ func TestDemoData_LoginIsCachedPerKeyAndAFailedLookupBlocks(t *testing.T) {
 	}
 }
 
-// Check 6: logins Infoblox names cannot hold still get valid names, the same
-// each time, and two that clean up alike never share. A space with this
-// person's name that belongs to someone else is refused, not reused.
-func TestDemoData_OddLoginsGetSafeSeparateNames(t *testing.T) {
-	d, f := demoDataDeps(t)
-	f.users["Token A"], f.users["Token B"] = "john.smith@example.com", "john_smith@example.com"
-	a := setUp(t, d)
-	d.Auth.SetFallback("Token B")
-	b := setUp(t, d)
-	valid := regexp.MustCompile(`^bloxsmith-demo-[a-z0-9][a-z0-9-]*[a-z0-9]$`)
-	if !valid.MatchString(anyStr(a["name"])) || !valid.MatchString(anyStr(b["name"])) || a["name"] == b["name"] {
-		t.Fatalf("names %v and %v", a["name"], b["name"])
-	}
-	if a["name"] != demo.PersonFor("john.smith@example.com").Name {
-		t.Fatalf("name %v is not stable", a["name"])
-	}
-	if idOf(a["space"]) == idOf(b["space"]) {
-		t.Fatal("two logins share a space")
-	}
-
-	d2, f2 := demoDataDeps(t)
-	f2.add("ipam/ip_space", map[string]any{"name": "bloxsmith-demo-jsmith",
-		"tags": map[string]any{"bloxsmith_demo_owner": "jsmith@other.example"}})
-	code, body := ddCall(t, d2, "POST", "/api/demo-data", `{"dry":false}`)
-	if code != 409 || body["ok"] != false {
-		t.Fatalf("someone else's space was not refused: %d %v", code, body)
-	}
-	if w := f2.writeLog(); len(w) != 0 {
-		t.Fatalf("wrote %v next to someone else's space", w)
-	}
-}
-
-// Check 7: a read-only account, a setup already running, and an account that
-// changed refuse setup and removal before anything is sent.
-func TestDemoData_LocksAndAccountChecksRefuseFirst(t *testing.T) {
-	t.Run("read-only account", func(t *testing.T) {
-		h, _, hits := lockedTestServer(t)
-		for _, tc := range []struct {
-			path, body string
-			refused    bool
-		}{
-			{"/api/demo-data", `{"dry":false}`, true},
-			{"/api/demo-data/remove", `{"dry":false,"confirm":"x"}`, true},
-			{"/api/demo-data", `{"dry":true}`, false},
-			{"/api/demo-data/remove", `{"dry":true}`, false},
-		} {
-			before := *hits
-			r := httptest.NewRequest("POST", tc.path, strings.NewReader(tc.body))
-			r.Header.Set("Content-Type", "application/json")
-			r.RemoteAddr = "127.0.0.1:12345"
-			rr := httptest.NewRecorder()
-			h.ServeHTTP(rr, r)
-			refused := rr.Code == 403 && strings.Contains(rr.Body.String(), "tenant-read-only")
-			if refused != tc.refused {
-				t.Fatalf("%s %s = %d %s, want refused=%v", tc.path, tc.body, rr.Code, rr.Body.String(), tc.refused)
-			}
-			if tc.refused && *hits != before {
-				t.Fatalf("%s reached Infoblox before refusing", tc.path)
-			}
-		}
-	})
-	t.Run("setup already running", func(t *testing.T) {
-		d, f := demoDataDeps(t)
-		d.demoDataMu.Lock()
-		code, _ := ddCall(t, d, "POST", "/api/demo-data", `{"dry":false}`)
-		rcode, _ := ddCall(t, d, "POST", "/api/demo-data/remove", `{"dry":false,"confirm":"x"}`)
-		d.demoDataMu.Unlock()
-		if code != 409 || rcode != 409 || len(f.writeLog()) != 0 {
-			t.Fatalf("while held: setup %d, remove %d, writes %v", code, rcode, f.writeLog())
-		}
-	})
-	t.Run("account unknown at the check", func(t *testing.T) {
-		for _, tc := range []struct {
-			name, path, body string
-			h                func(d *Deps) http.HandlerFunc
-		}{
-			{"setup", "/api/demo-data", `{"dry":false}`, func(d *Deps) http.HandlerFunc { return d.body(d.demoDataSetup) }},
-			{"remove", "/api/demo-data/remove", `{"dry":false,"confirm":"x"}`, func(d *Deps) http.HandlerFunc { return d.body(d.demoDataRemove) }},
-		} {
-			d, f := demoDataDeps(t)
-			d.Auth.SetOverride("Bearer B")
-			rr := pinThen(d, "POST", tc.path, tc.body, func() { d.Auth.SetOverride("") }, tc.h(d))
-			if rr.Code != 409 || !strings.Contains(rr.Body.String(), "annot tell which") || len(f.writeLog()) != 0 {
-				t.Fatalf("%s: %d %s, writes %v", tc.name, rr.Code, rr.Body.String(), f.writeLog())
-			}
-		}
-	})
-	t.Run("account changed after the preview", func(t *testing.T) {
-		d, f := demoDataDeps(t)
-		_, prev := ddCall(t, d, "POST", "/api/demo-data", `{"dry":true}`)
-		f.users["Bearer X"] = "jsmith@example.com"
-		d.Auth.SetOverrideAt("Bearer X", "acct-2", d.Auth.OverrideEpoch())
-		code, body := ddCall(t, d, "POST", "/api/demo-data", `{"dry":false,"confirm":"`+anyStr(prev["confirm"])+`"}`)
-		if code != 409 || len(f.writeLog()) != 0 {
-			t.Fatalf("setup on another account after the preview = %d %v, writes %v", code, body, f.writeLog())
-		}
-
-		d2, f2 := demoDataDeps(t)
-		setUp(t, d2)
-		_, rprev := ddCall(t, d2, "POST", "/api/demo-data/remove", `{"dry":true}`)
-		f2.users["Bearer X"] = "jsmith@example.com"
-		d2.Auth.SetOverrideAt("Bearer X", "acct-2", d2.Auth.OverrideEpoch())
-		before := len(f2.writeLog())
-		code, body = ddCall(t, d2, "POST", "/api/demo-data/remove", `{"dry":false,"confirm":"`+anyStr(rprev["confirm"])+`"}`)
-		if code != 409 || len(f2.writeLog()) != before {
-			t.Fatalf("remove on another account after the preview = %d %v, writes %v", code, body, f2.writeLog()[before:])
-		}
-	})
-}
-
-// Check 8: a setup that stops after any step says it is partial, keeps the
-// IDs it made in Made, finishes on retry without duplicates, and what it made
-// can be removed.
-func TestDemoData_PartialSetupIsRecordedRetriedAndRemovable(t *testing.T) {
-	steps := []string{"ipam/ip_space", "ipam/address_block", "dns/view", "dns/auth_zone", "ipam/subnet"}
-	for i, failing := range steps[1:] {
-		made := steps[:i+1]
-		t.Run("fails at "+failing, func(t *testing.T) {
-			d, f := demoDataDeps(t)
-			f.failPost[failing] = 500
-			code, body := setupLive(t, d)
-			if code == 200 || body["ok"] != false {
-				t.Fatalf("failed setup = %d %v", code, body)
-			}
-			_, st := ddCall(t, d, "GET", "/api/demo-data", "")
-			if st["partial"] != true || st["ready"] != false || anyStr(st["reason"]) == "" {
-				t.Fatalf("status after a stop at %s = %v", failing, st)
-			}
-			rs := demoDataRuns(t, d)
-			want := len(made)
-			for _, c := range made {
-				if c == "dns/auth_zone" {
-					want++ // the forward zone and the reverse zone
-				}
-			}
-			if len(rs) != 1 || rs[0].Status != runs.Failed || len(rs[0].Objects) != want {
-				t.Fatalf("runs = %+v, want one failed run holding %v", rs, made)
-			}
-			for _, o := range rs[0].Objects {
-				if !f.has(o.ID) {
-					t.Fatalf("recorded %s, which Infoblox does not have", o.ID)
-				}
-			}
-
-			delete(f.failPost, failing)
-			setUp(t, d)
-			for _, c := range steps {
-				if n := f.count(c); n != demoCount(c) {
-					t.Fatalf("%d of %s after retry, want %d", n, c, demoCount(c))
-				}
-			}
-			if rs := demoDataRuns(t, d); len(rs) != 1 || rs[0].Status != runs.Built || len(rs[0].Objects) != 6 {
-				t.Fatalf("after retry runs = %+v", rs)
-			}
-		})
-		t.Run("removed after a stop at "+failing, func(t *testing.T) {
-			d, f := demoDataDeps(t)
-			f.failPost[failing] = 500
-			setupLive(t, d)
-			code, body, _ := removeAll(t, d)
-			if code != 200 || body["ok"] != true {
-				t.Fatalf("remove = %d %v", code, body)
-			}
-			for _, c := range made {
-				if n := f.count(c); n != 0 {
-					t.Fatalf("%d of %s left after removing a partial setup", n, c)
-				}
-			}
-		})
-	}
-}
-
 // Check 9: the removal preview lists only this setup's data and changes
 // nothing; the confirmed removal deletes example contents, then the zone,
 // subnet, view and space, in that order, using the new Remove kinds.
@@ -682,7 +351,7 @@ func TestDemoData_RemovalListsOnlyItsOwnAndDeletesInOrder(t *testing.T) {
 		t.Fatalf("Remove order = %v, want the view then the space last", removeOrder)
 	}
 	d, f := demoDataDeps(t)
-	body := setUp(t, d)
+	body := oldExamples(t, d, f)
 	sp, vw, zn, sn := idOf(body["space"]), idOf(body["view"]), idOf(body["zone"]), idOf(body["subnet"])
 	bl := idOf(body["block"])
 	rec := f.add("dns/record", map[string]any{"zone": zn, "type": "A", "name_in_zone": "www"})
@@ -757,7 +426,7 @@ func TestDemoData_RemovalListsOnlyItsOwnAndDeletesInOrder(t *testing.T) {
 // the Demo server page uses the same per-person space.
 func TestDemoData_FailedOrMissingDeletesStayRetryable(t *testing.T) {
 	d, f := demoDataDeps(t)
-	body := setUp(t, d)
+	body := oldExamples(t, d, f)
 	sp, vw := idOf(body["space"]), idOf(body["view"])
 	other := f.add("ipam/ip_space", map[string]any{"name": "lab"})
 	f.drop(vw) // someone deleted the view by hand
@@ -801,158 +470,33 @@ func TestDemoData_FailedOrMissingDeletesStayRetryable(t *testing.T) {
 		t.Fatal("an unrelated space was deleted")
 	}
 
-	// The Demo server page names its space after the same person.
-	v := demoDeps(t)
-	d.Vault = v.Vault
-	r := httptest.NewRequest("GET", "/api/demo/preflight", nil)
-	r = r.WithContext(r.Context())
-	dm, _ := d.demoBuilderFor(r)
-	if dm.SpaceName != "bloxsmith-demo-jsmith" || dm.SpaceName != demo.PersonFor("jsmith@example.com").Name {
-		t.Fatalf("Demo server space = %q, want bloxsmith-demo-jsmith", dm.SpaceName)
-	}
 }
 
-// Review 4: Set up without the preview's code is refused, so a preview on one
-// account cannot be followed by a build on another.
-func TestDemoData_SetupNeedsThePreviewsCode(t *testing.T) {
-	d, f := demoDataDeps(t)
-	code, body := ddCall(t, d, "POST", "/api/demo-data", `{"dry":false}`)
-	if code != 409 || body["ok"] != false || len(f.writeLog()) != 0 {
-		t.Fatalf("set up with no confirm code = %d %v, writes %v", code, body, f.writeLog())
+// oldExamples recreates a saved run using the fake inventory.
+func oldExamples(t *testing.T, d *Deps, f *ddiFake) map[string]any {
+	t.Helper()
+	p := demo.PersonFor("jsmith@example.com")
+	add := func(kind string, obj map[string]any) string {
+		obj["tags"] = map[string]any{demoOwnerTag: p.Email}
+		return f.add(kind, obj)
 	}
-}
-
-// Review 5: Infoblox made the network but its answer was lost, so its ID was
-// never recorded. Remove still finds it by name and owner tag and deletes it.
-func TestDemoData_RemoveFindsAnUnrecordedLeftover(t *testing.T) {
-	d, f := demoDataDeps(t)
-	f.loseReply["ipam/subnet"] = true
-	if code, _ := setupLive(t, d); code == 200 {
-		t.Fatal("a lost answer was reported as success")
+	sp := add("ipam/ip_space", map[string]any{"name": p.Name})
+	vw := add("dns/view", map[string]any{"name": p.Name})
+	add("dns/auth_zone", map[string]any{"fqdn": p.Zone, "view": vw})
+	add("dns/auth_zone", map[string]any{"fqdn": demo.ReverseZone, "view": vw})
+	add("ipam/subnet", map[string]any{"space": sp, "address": demoNet, "cidr": float64(demoCIDR)})
+	add("ipam/address_block", map[string]any{"space": sp, "address": demoBlock, "cidr": float64(demoBlockCIDR)})
+	found, err := demoLookup(d.Rest, p)
+	if err != nil {
+		t.Fatal(err)
 	}
-	if n := f.count("ipam/subnet"); n != 1 {
-		t.Fatalf("%d networks made, want 1", n)
+	run := runs.Run{ID: "old-demo", Job: demoDataJob, Tenant: accountNow(t, d), Owner: p.Email, Status: runs.Built}
+	for _, part := range found.parts(p) {
+		run.Objects = append(run.Objects, demoObject(part, part.obj))
 	}
-	code, body, prev := removeAll(t, d)
-	if code != 200 || body["ok"] != true {
-		t.Fatalf("remove = %d %v", code, body)
+	if err := d.ledger().Add(run); err != nil {
+		t.Fatal(err)
 	}
-	for _, c := range []string{"ipam/ip_space", "ipam/address_block", "dns/view", "dns/auth_zone", "ipam/subnet"} {
-		if n := f.count(c); n != 0 {
-			t.Fatalf("%d of %s left after Remove reported success (preview %v)", n, c, prev["would_remove"])
-		}
-	}
-}
-
-// A run record that cannot be saved stops Set up before anything is made,
-// and stops Remove before anything is deleted, with a plain reason.
-func TestDemoData_RecordSaveFailureChangesNothing(t *testing.T) {
-	readOnly := func(t *testing.T, d *Deps) {
-		if err := os.Chmod(d.StateDir, 0o500); err != nil {
-			t.Fatal(err)
-		}
-		t.Cleanup(func() { os.Chmod(d.StateDir, 0o700) })
-	}
-	d, f := demoDataDeps(t)
-	readOnly(t, d)
-	code, body := setupLive(t, d)
-	if code == 200 || !strings.Contains(anyStr(body["error"]), "record") || len(f.writeLog()) != 0 {
-		t.Fatalf("set up with an unsaveable record = %d %v, writes %v", code, body, f.writeLog())
-	}
-
-	d2, f2 := demoDataDeps(t)
-	setUp(t, d2)
-	readOnly(t, d2)
-	before := len(f2.writeLog())
-	code, body, _ = removeAll(t, d2)
-	if code == 200 || !strings.Contains(anyStr(body["error"]), "record") || len(f2.writeLog()) != before {
-		t.Fatalf("remove with an unsaveable record = %d %v, writes %v", code, body, f2.writeLog()[before:])
-	}
-}
-
-// While a Demo server build or teardown is running, Set up and Remove are
-// refused: the build may be making or using the same IP space.
-func TestDemoData_RefusedWhileADemoServerRuns(t *testing.T) {
-	for _, status := range []string{"building", "removing"} {
-		d, f := demoDataDeps(t)
-		setUp(t, d)
-		if err := d.demoStore().Save(&demo.Run{Change: demoChange, Status: status, Tenant: "env/-"}); err != nil {
-			t.Fatal(err)
-		}
-		// A real build holds the demo lock for as long as it runs.
-		release, err := d.demoStore().Lock(time.Now)
-		if err != nil {
-			t.Fatal(err)
-		}
-		defer release()
-		before := len(f.writeLog())
-		code, body := setupLive(t, d)
-		rcode, rbody, _ := removeAll(t, d)
-		if code != 409 || rcode != 409 || !strings.Contains(anyStr(body["error"]), "demo server") ||
-			!strings.Contains(anyStr(rbody["error"]), "demo server") || len(f.writeLog()) != before {
-			t.Fatalf("%s: set up %d %v, remove %d %v, writes %v", status, code, body, rcode, rbody, f.writeLog()[before:])
-		}
-	}
-}
-
-// Review 2: jsmith at two companies gets the same name. The second is told
-// it is taken, and their Set up and Remove never touch the first one's data.
-func TestDemoData_SameLoginAtAnotherCompanyNeverTouchesTheFirst(t *testing.T) {
-	d, f := demoDataDeps(t)
-	f.users["Token A"], f.users["Token B"] = "jsmith@infoblox.com", "jsmith@partner.com"
-	a := setUp(t, d)
-	aIDs := []string{idOf(a["space"]), idOf(a["block"]), idOf(a["view"]), idOf(a["zone"]), idOf(a["subnet"])}
-	d.Auth.SetFallback("Token B")
-	before := len(f.writeLog())
-
-	if _, st := ddCall(t, d, "GET", "/api/demo-data", ""); st["conflict"] != true || st["ready"] != false {
-		t.Fatalf("second jsmith's status = %v, want conflict", st)
-	}
-	if code, body := setupLive(t, d); code != 409 {
-		t.Fatalf("second jsmith's set up = %d %v", code, body)
-	}
-	code, prev := ddCall(t, d, "POST", "/api/demo-data/remove", `{"dry":true}`)
-	for _, x := range asList(prev["would_remove"]) {
-		for _, id := range aIDs {
-			if idOf(x) == id {
-				t.Fatalf("second jsmith's remove preview (%d) lists the first one's %s", code, id)
-			}
-		}
-	}
-	ddCall(t, d, "POST", "/api/demo-data/remove", `{"dry":false,"confirm":"`+anyStr(prev["confirm"])+`"}`)
-	if w := f.writeLog(); len(w) != before {
-		t.Fatalf("second jsmith wrote %v", w[before:])
-	}
-	for _, id := range aIDs {
-		if !f.has(id) {
-			t.Fatalf("the first jsmith's %s is gone", id)
-		}
-	}
-	d.Vault = demoDeps(t).Vault
-	dm, _ := d.demoBuilderFor(httptest.NewRequest("GET", "/api/demo/preflight", nil))
-	if dm.SpaceOwner != "jsmith@partner.com" {
-		t.Fatalf("Demo server owner = %q, want the whole email", dm.SpaceOwner)
-	}
-}
-
-// Review 4: a run left "building" or "removing" (its last save failed) does
-// not block the next Set up or Remove; only one runs at a time anyway.
-func TestDemoData_AStuckRunDoesNotBlock(t *testing.T) {
-	d, f := demoDataDeps(t)
-	setUp(t, d)
-	stick := func(status string) {
-		rs := demoDataRuns(t, d)
-		if err := d.ledger().Change(rs[0].ID, func(x *runs.Run) error { x.Status = status; return nil }); err != nil {
-			t.Fatal(err)
-		}
-	}
-	stick(runs.Building)
-	if code, body := setupLive(t, d); code != 200 {
-		t.Fatalf("set up after a stuck build = %d %v", code, body)
-	}
-	stick(runs.Removing)
-	code, body, _ := removeAll(t, d)
-	if code != 200 || f.count("ipam/ip_space") != 0 {
-		t.Fatalf("remove after a stuck removal = %d %v", code, body)
-	}
+	_, body := ddCall(t, d, "GET", "/api/demo-data", "")
+	return body
 }

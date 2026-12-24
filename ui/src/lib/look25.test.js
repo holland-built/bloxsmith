@@ -7,7 +7,7 @@ import { JOB_TITLES } from './automateJobs.js'
 import { PARTS } from './parts.js'
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8')
-const GUIDES = ['TABS', 'GETTING_STARTED', 'GLOSSARY', 'TROUBLESHOOTING', 'DEMO_SERVER']
+const GUIDES = ['TABS', 'GETTING_STARTED', 'GLOSSARY', 'TROUBLESHOOTING']
 const guide = (name) => read(`../../../docs/${name}.md`)
 
 // What a reader sees: the text between tags, and strings with a space in them.
@@ -27,7 +27,7 @@ test('look 25: Ask AI, Help, Settings and Risky names use everyday words', () =>
     '../components/OvernightUpdates.jsx', '../components/ThemeSwitch.jsx', '../components/DensitySwitch.jsx', '../components/DocsPanel.jsx', '../components/HeaderHelp.jsx', './controlHelp.js']
   const found = files.flatMap((file) => wordsOnScreen(read(file)).filter((s) => JARGON.test(s)).map((s) => `${file}: ${s.trim()}`))
   assert.deepEqual(found, [])
-  for (const name of GUIDES.filter((g) => g !== 'DEMO_SERVER')) assert.doesNotMatch(guide(name), JARGON, name)
+  for (const name of GUIDES) assert.doesNotMatch(guide(name), JARGON, name)
 })
 
 test('look 25: the reader of words is not blind', () => {
@@ -65,7 +65,7 @@ test('look 25: every menu and Settings path that Help names is there', () => {
       checked++
     }
   }
-  assert.ok(checked >= 15, `only ${checked} paths were read`)
+  assert.ok(checked >= 13, `only ${checked} paths were read`)
 })
 
 test('look 25: the buttons Help names on these four screens are there', () => {

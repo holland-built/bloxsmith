@@ -7,7 +7,7 @@ import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { useApi } from '../lib/api.js'
 import { useReadOnly } from '../lib/writeTarget.js'
 import { setHashParams, useHashParams } from '../lib/hash.js'
-import { jobOn, useGroups } from '../lib/groups.js'
+import { useGroups } from '../lib/groups.js'
 import { firstStep, JOB_TITLES, jobPageTitle } from '../lib/automateJobs.js'
 import { dropWaiting, pageHeld, quickJobAccount, saveDraft, scopeWizardAccount, whenFree } from '../lib/wizardState.js'
 import { PageTitle, ReadOnlyNote } from '../components/kit.jsx'
@@ -17,10 +17,7 @@ import '../components/automation.css'
 
 const AutomateForms = lazy(() => import('./AutomateForms.jsx'))
 const JobWizardStart = lazy(() => import('../components/Wizard.jsx').then((m) => ({ default: m.JobWizardStart })))
-const QUICK = new Set(['ip', 'dns', 'network', 'branch', 'demo'])
-
-// The ready-made examples above each form, while the Demos part is on.
-const DemoExamples = lazy(() => import('../components/DemoExamples.jsx'))
+const QUICK = new Set(['ip', 'dns', 'network'])
 
 const isJob = (id) => Object.hasOwn(JOB_TITLES, id ?? '')
 const Wait = <p role="status" className="text-copy text-muted">Loading…</p>
@@ -69,9 +66,7 @@ const hrefOf = (id, given = {}) => `#automate?${new URLSearchParams({ job: id, .
 export default function AutomatePage() {
   const [full, setFull] = useState({})
   const fullOpen = useCallback((id, on) => setFull((f) => (f[id] === on ? f : { ...f, [id]: on })), [])
-  const automation = useReadOnly(), demos = useReadOnly('demos')
-  const roOf = (id) => (id === 'demo' ? demos : automation)
-  const demo = useGroups().demos
+  const ro = useReadOnly()
   const switches = useGroups()
   const hp = useHashParams()
   const runsApi = useApi('/api/desk/runs', { poll: 10000, live: true })
@@ -82,7 +77,7 @@ export default function AutomatePage() {
   const kept = useRef(inUse)
   if (!pageHeld()) kept.current = inUse
   const account = kept.current
-  const [savedState, setState] = useState(() => follow({ account, job: switches.automation ? 'ip' : 'demo', slots: {} }, hp))
+  const [savedState, setState] = useState(() => follow({ account, job: 'ip', slots: {} }, hp))
   const state = scopeWizardAccount(savedState, account)
   if (state !== savedState) setState(state)
   // The made list can name a new account before the switch itself is noticed.
@@ -110,13 +105,11 @@ export default function AutomatePage() {
   }, [])
 
   // Switching a part off while its job is open leaves the form and what it says
-  // on screen: its last button goes off (roOf), and a change on its way still
+  // on screen: its last button goes off, and a change on its way still
   // shows how it ended. A job first opened while its part is off is not drawn.
   const wasOn = useRef(new Set())
-  if (jobOn(switches, job)) wasOn.current.add(job)
-  const drawn = (id) => jobOn(switches, id) || wasOn.current.has(id)
-  const ro = roOf(job)
-
+  if (switches.automation) wasOn.current.add(job)
+  const drawn = (id) => switches.automation || wasOn.current.has(id)
   const opened = useRef(job) // the job the page came up with
   // The jobs that are not answered step by step here are in AutomateForms.jsx.
   const isLong = ([id, slot]) => !QUICK.has(id) || !!slot?.given.more || !drawn(id)
@@ -131,6 +124,7 @@ export default function AutomatePage() {
   }, [job])
 
   const openPlanned = (j) => {
+    if (!isJob(j.job)) return
     saveDraft(localStorage, `job-${j.job}`, account, {})
     setState((s) => ({ ...s, job: j.job, slots: { ...s.slots, [j.job]: { n: (s.slots[j.job]?.n ?? -1) + 1, given: {}, answers: j.answers || {} } } }))
     if (j.job === job) focusJob(job)
@@ -144,13 +138,12 @@ export default function AutomatePage() {
   let quickForm = null
   if (quick && drawn(job)) quickForm = (
       <section data-automate-job={job} aria-label={JOB_TITLES[job]}>
-        {demo && <div><Suspense fallback={null}><DemoExamples key={job} job={job} onPick={(answers) => openPlanned({ job, answers })} /></Suspense></div>}
         {!account ? vaultApi.error || runsApi.error
           ? <p role="alert">Could not check this account. <button type="button" className={`text-link underline ${FOCUS_RING}`} onClick={() => { vaultApi.refetch(); runsApi.refetch() }}>Retry</button></p>
           : Wait
           : <Suspense fallback={Wait}><JobWizardStart key={`${job}:${slots[job]?.n}:${account}`}
             job={job} start={slots[job]?.answers || {}} link={hrefOf(job, slots[job]?.given)} account={account}
-            ro={ro.off} tenant={ro} onBuilt={runsApi.refetch} onMore={openMore} allowed={(id) => jobOn(switches, id)} /></Suspense>}
+            ro={ro.off} tenant={ro} onBuilt={runsApi.refetch} onMore={openMore} allowed={() => switches.automation} /></Suspense>}
       </section>
   )
 
@@ -164,7 +157,7 @@ export default function AutomatePage() {
         {!quickForm && !full[job] && <ReadOnlyNote ro={ro} what="Preview works, because it changes nothing. Build, Apply, Delete and Remove are off." />}
         {/* The longer forms: not fetched while only step-by-step jobs were open. */}
         {(!quickForm || Object.entries(slots).some(isLong)) && <div hidden={!!quickForm}>
-          <Suspense fallback={Wait}><AutomateForms {...{ job, slots, isLong, hidden: !!quickForm, moved: opened.current !== job, drawn, demo, roOf, pageTitle, fullOpen, openPlanned, focusJob }} onBuilt={runsApi.refetch} /></Suspense>
+          <Suspense fallback={Wait}><AutomateForms {...{ job, slots, isLong, hidden: !!quickForm, moved: opened.current !== job, drawn, ro, pageTitle, fullOpen, openPlanned, focusJob }} onBuilt={runsApi.refetch} /></Suspense>
         </div>}
       </div>
     </div>

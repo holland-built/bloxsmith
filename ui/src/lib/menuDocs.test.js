@@ -13,9 +13,9 @@ const tabs = [...app.match(/(?:export )?const TABS = \[([\s\S]*?)\n\]/)[1].match
 const docs = read('../../../docs/TABS.md')
 const sections = [...docs.matchAll(/^## (.+)\n([\s\S]*?)(?=^## |$(?![\s\S]))/gm)]
 
-test('the four parts hold every page of the app exactly once', () => {
-  assert.equal(tabs.length, 28)
-  const ids = PARTS.flatMap((p) => [...p.pages.map(([id]) => id), ...Object.keys(p.under)]).filter((id) => id !== 'deleted' && id !== 'demos')
+test('the three parts hold every page of the app exactly once', () => {
+  assert.equal(tabs.length, 24)
+  const ids = PARTS.flatMap((p) => [...p.pages.map(([id]) => id), ...Object.keys(p.under)]).filter((id) => id !== 'deleted')
   assert.deepEqual(ids.toSorted(), tabs.map((t) => t.id).toSorted())
   assert.doesNotMatch(app, /hidden: true/)
   assert.match(app, /HIDDEN_PAGES = \[\{ id: 'dossier', label: 'Search result'/)
@@ -34,17 +34,16 @@ test('Help says which pages stand in each part, by the names on screen, and what
 })
 
 test('existing page addresses still reach a page and old job links keep their answers', () => {
-  for (const id of ['overview', 'daily', 'best-practices', 'health-report', 'value', 'visibility', 'network', 'dns', 'security', 'infra', 'assets', 'incidents', 'history', 'automate', 'drift', 'lists', 'protected-names', 'protected-demo', 'made', 'demo', 'lab', 'ai', 'chart']) {
+  for (const id of ['overview', 'daily', 'best-practices', 'health-report', 'value', 'visibility', 'network', 'dns', 'security', 'infra', 'assets', 'incidents', 'history', 'automate', 'drift', 'lists', 'protected-names', 'protected-demo', 'made', 'ai', 'chart']) {
     assert.ok(tabs.some((t) => t.id === id), id)
   }
   assert.equal(movedAddress('#selfservice?space=one'), '#automate?job=ip&space=one')
   assert.equal(movedAddress('#provision?space=one'), '#automate?job=network&space=one&more=1')
   assert.equal(movedAddress('#editor?type=subnet&id=one'), '#automate?job=edit&type=subnet&id=one')
-  assert.ok(tabs.some((t) => t.id === 'demo-data'))
 })
 
 test('every page and every job has a Help heading with exactly its own name, and nothing else does', () => {
-  const names = new Set([...tabs.map((t) => t.label), 'Demos', ...Object.values(JOB_TITLES)])
+  const names = new Set([...tabs.map((t) => t.label), ...Object.values(JOB_TITLES)])
   assert.deepEqual(sections.map((s) => s[1]).toSorted(), [...names].toSorted())
 })
 
@@ -61,7 +60,7 @@ test('Security and Incidents warn that their buttons can change Infoblox', () =>
   }
 })
 
-test('disabled demo routes use the same switch for access and the explanation', () => {
+test('disabled routes use the same switch for access and the explanation', () => {
   assert.match(app, /offNames\(partsFor\(TABS\.find\(\(t\) => t\.id === tab\)\?\.gate \|\| tab\)\)/)
 })
 
@@ -72,47 +71,23 @@ test('the requested messages give a plain result or a next step', () => {
   assert.ok(read('../tabs/Network.jsx').includes('Infoblox has not reported how full these networks are.'))
 })
 
-test('Demos lists every demo page once and keeps real work apart from samples', () => {
-  const source = read('../tabs/Demos.jsx')
-  const [samples, real] = source.slice(source.indexOf('Changes nothing')).split('Real account<')
-  const under = Object.keys(PARTS.find((p) => p.id === 'demos').under)
-  const opens = (text) => [...text.matchAll(/(?:href="|, ')#([\w-]+)["']/g)].map((m) => m[1]).filter((id) => id !== 'demos')
-  assert.deepEqual(opens(samples), ['protected-demo'])
-  assert.deepEqual([...opens(samples), ...opens(real)].toSorted(), under.toSorted())
-  // The customer demo sits with the samples and opens its own page.
-  assert.match(samples, /PRESENT\.url/)
-  assert.match(samples, /READINESS\.url/)
-  assert.match(real, /Adds items to \{account\}/)
-  assert.match(real, /calm-warn">Use a separate demo account/)
-  // The two views with no page of their own.
-  for (const show of ['examples', 'runs']) assert.ok(real.includes(`"#demos?show=${show}"`), show)
-})
-
 test('every page and job is still found by its old name', () => {
-  for (const [id, old] of Object.entries({ daily: 'daily report', network: 'network', assets: 'devices', infra: 'servers', security: 'security', history: 'what changed', 'best-practices': 'health check', 'health-report': 'health check report', value: 'results', drift: 'compare to template', chart: 'charts', automate: 'quick jobs', selfservice: 'get an address', provision: 'build a network or site', editor: 'edit one item', lists: 'block or allow sites', made: 'undo and history', demo: 'demo server', 'demo-data': 'demo data', 'demo-ready': 'get a demo ready', visibility: 'visibility', 'protected-names': 'protected names', 'protected-demo': 'demo sandbox' })) {
+  for (const [id, old] of Object.entries({ daily: 'daily report', network: 'network', assets: 'devices', infra: 'servers', security: 'security', history: 'what changed', 'best-practices': 'health check', 'health-report': 'health check report', value: 'results', drift: 'compare to template', chart: 'charts', automate: 'quick jobs', selfservice: 'get an address', provision: 'build a network', editor: 'edit one item', lists: 'block or allow sites', made: 'undo and history', visibility: 'visibility', 'protected-names': 'protected names', 'protected-demo': 'demo sandbox' })) {
     const { label } = tabs.find((t) => t.id === id)
     assert.ok(label.toLowerCase().includes(old) || PAGE_WORDS[id]?.includes(old), `${id}: ${old}`)
   }
   assert.deepEqual(Object.keys(PAGE_WORDS).toSorted(), tabs.map((t) => t.id).toSorted())
-  for (const [id, old] of Object.entries({ ip: 'get an ip address', dns: 'add a dns name', network: 'make a new network', branch: 'set up a branch office', demo: 'get a demo ready', giveback: 'give back an address', records: 'change a dns record', edit: 'edit anything else' })) {
+  for (const [id, old] of Object.entries({ ip: 'get an ip address', dns: 'add a dns name', network: 'make a new network', giveback: 'give back an address', records: 'change a dns record', edit: 'edit anything else' })) {
     assert.ok(JOB_WORDS[id].includes(old), `${id}: ${old}`)
   }
-  for (const id of ['network', 'branch']) assert.ok(JOB_WORDS[id].includes('provision'), id)
+  for (const id of ['network']) assert.ok(JOB_WORDS[id].includes('provision'), id)
 })
 
 test('every job has a Help section named like its title', () => {
   const said = (title) => sections.find((s) => s[1] === title)?.[2]
   for (const title of Object.values(JOB_TITLES)) assert.ok(said(title), title)
-  assert.notEqual(said(JOB_TITLES.network), said(JOB_TITLES.branch))
 })
 
-test('Demo network reuses the seed form and the demo shortcut uses the existing job parameter', () => {
-  assert.match(app, /const DemoData = [\s\S]*?<PageTitle>Demo network<\/PageTitle>\s*<div className="job-page"><Provision mode="seed" \/>/)
-  assert.match(app, /id: 'demo-data', label: PAGE_NAMES\['demo-data'\], el: DemoData, gate: 'demos'/)
-  assert.match(app, /id: 'demo-ready', label: PAGE_NAMES\['demo-ready'\], el: Automate, href: '#automate\?job=demo', gate: 'demos'/)
-  const provision = read('../tabs/Provision.jsx')
-  assert.match(provision, /mode === 'subnet'[\s\S]*mode === 'site'[\s\S]*<SeedMode/)
-})
 
 test('a page has its title and no intro: what it is for is in Help', () => {
   // Overview, DNS, Addresses (Network), Servers (Infra) and Security have their title in the top bar (App.jsx).
@@ -181,8 +156,7 @@ test('the README and the Help directions name pages as the menu does', () => {
     assert.doesNotMatch(row, OLD_BOLD)
   }
   assert.match(readme, /host settings on \*\*Servers\*\*/)
-  for (const file of ['DEMO_SERVER', 'TABS', 'GETTING_STARTED', 'TROUBLESHOOTING']) assert.doesNotMatch(read(`../../../docs/${file}.md`), OLD_NAMES, file)
-  assert.match(read('../../../docs/DEMO_SERVER.md'), /open \*\*Demos\*\* and click \*\*DNS server\*\*/)
+  for (const file of ['TABS', 'GETTING_STARTED', 'TROUBLESHOOTING']) assert.doesNotMatch(read(`../../../docs/${file}.md`), OLD_NAMES, file)
 })
 
 test('a finished job says where to undo it in the menu\'s own words', () => {

@@ -328,64 +328,6 @@ export const PANEL_HELP = {
   'provision-subnet-result': {
     what: 'What Infoblox handed back for the network just created — its id and address. Only a real run produces this; a preview never does.',
   },
-  'provision-site-request': {
-    what: 'Which saved site template to build, and optionally an IP space to build it into instead of the one the template names.',
-    look: 'A template listed as (invalid) has an error in its own file and cannot be selected. Preview walks the whole plan without creating anything; the button to build for real appears only after that.',
-  },
-  'provision-site-log': {
-    what: 'The server’s running commentary on the site build — one line per thing it creates, or would create on a preview.',
-    look: 'Red is a failure, green is the finish. Only the newest run is kept; starting another clears it.',
-  },
-  'provision-site-dhcp-skips': {
-    what: 'DHCP ranges the build refused to create, and why — usually because the range the template asks for does not fit inside its own network.',
-    look: 'It appears only when something was skipped, on previews too, so you can fix the template before anything is written. The rest of the build still went ahead — only these ranges are missing.',
-  },
-  'provision-site-result': {
-    what: 'What the build produced: the address block it used, the DNS zone, and how many networks, DHCP ranges and hosts it made.',
-    look: 'If that site already existed it says Skipped instead, and nothing was changed. The DHCP range count leaves out any range that was skipped — those get their own panel.',
-  },
-  'provision-site-teardown': {
-    what: 'Removes the objects created by the template chosen in the panel above — there is no separate picker here.',
-    look: 'Anyone can preview. The red button needs an admin token and the site name typed in exactly, and there is no undo once it runs.',
-  },
-  'provision-site-teardown-log': {
-    what: 'Each object the teardown deletes as it goes — or on a preview, each one it would delete and does not.',
-    look: 'Red lines are objects it could not delete.',
-  },
-  'provision-site-teardown-result': {
-    what: 'Which site was targeted, whether its DNS zone went with it, and how many networks, DHCP ranges and hosts were removed.',
-    look: 'After a preview these are the counts it would remove — an amber line at the bottom says nothing was actually deleted.',
-  },
-  'provision-seed-request': {
-    what: 'Which of the three regions, and which of AWS, Azure and Google Cloud, to build demo sites for, and which IP space to put them in. The clouds start unticked.',
-    look: 'Untick every region and the buttons switch off. These same tick boxes also decide what the teardown panel further down will remove.',
-  },
-  'provision-seed-progress': {
-    what: 'How many of this run’s templates have finished and how many failed, counting up as it goes.',
-    look: 'Every failure is listed by name with its reason, and the count turns red as soon as there is one.',
-  },
-  'provision-seed-log': {
-    what: 'The line-by-line output of the run, each line tagged with the template it came from.',
-    look: 'Red is a failure, green is the finish. It holds only the current run — starting another clears it.',
-  },
-  'provision-seed-summary': {
-    what: 'The count of templates: how many built, how many failed, and how many were skipped because that site already existed.',
-  },
-  'provision-seed-teardown': {
-    what: 'Deletes what a seed run created in whichever regions are ticked above, plus the shared pool of regional address blocks.',
-    look: 'Anyone can preview. The red button needs an admin token and the word DELETE typed in, and nothing can be brought back afterwards.',
-  },
-  'provision-seed-teardown-progress': {
-    what: 'How many templates the teardown has got through and how many it could not, counting up as it goes. A failure is not undone; it moves on to the next template.',
-  },
-  'provision-seed-teardown-log': {
-    what: 'The line-by-line output of the teardown, each line tagged with the template it came from.',
-    look: 'Red lines are objects it could not delete. On a preview the last line says nothing was deleted.',
-  },
-  'provision-seed-teardown-summary': {
-    what: 'The count of templates the teardown got through and failed on. Skipped stays at zero — a teardown never skips one.',
-  },
-
   // ---- Best practices ----
   'bp-checks': {
     what: 'Design rules checked against this account: hosts down, Grid Masters with no backup, DHCP HA groups in an old mode, and risky DNS records Infoblox flagged.',
@@ -430,16 +372,6 @@ export const PANEL_HELP = {
   'vis-dns-missing': {
     what: 'Assets with no DNS forward record or no DNS pointer record, so alerts show only an address.',
     look: '"Not read" means Bloxsmith could not read that count; the row says which Portal screen shows it.',
-  },
-
-  // ---- Demo server ----
-  'demo-code': {
-    what: 'The OpenTofu or Terraform files the build runs against Infoblox, one tab per step.',
-    look: 'This is the same code that runs, not an example. It shows after Preview.',
-  },
-  'demo-runs': {
-    what: 'Every demo build, newest first, with its address, zone and VM.',
-    look: 'Tear down lists what it would remove and waits for you to confirm. Anything that no longer belongs to the run is left alone. The demo network is kept.',
   },
 
   // ---- Ai ----

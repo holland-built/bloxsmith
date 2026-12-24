@@ -8,29 +8,17 @@ import (
 	"strings"
 	"time"
 
-	"bloxsmith/internal/demo"
+	demo "bloxsmith/internal/democleanup"
 	"bloxsmith/internal/edit"
 	"bloxsmith/internal/httpx"
 	"bloxsmith/internal/rest"
 	"bloxsmith/internal/runs"
 )
 
-// Set up demo data (Automate): each person signed in to a shared Infoblox
-// account gets their own IP space, DNS view, zone and example network, named
-// after their login (demo.PersonFor), so sales engineers sharing one account
-// never overwrite each other's.
-//
-//	GET  /api/demo-data         who is signed in, and what of theirs exists
-//	POST /api/demo-data         {dry:true} preview; {dry:false} make what is missing
-//	POST /api/demo-data/remove  {dry:true} preview; {dry:false, confirm} delete it
-//
-// What Set up makes is recorded as one run in Made with Bloxsmith (Owner is
-// the person), and Remove deletes only the IDs in that run plus the examples
-// inside its own zone and network. Both POSTs are on the tenant write list
-// (writelock.go) and their previews on dryPreviewPosts.
+// Old personal examples share a tenant. Only remove examples for the signed-in
+// owner and keep the space held by a demo server.
 func (d *Deps) registerDemoDataRoutes(mux router) {
 	mux.HandleFunc("GET /api/demo-data", d.demoDataGet)
-	mux.HandleFunc("POST /api/demo-data", d.body(d.demoDataSetup))
 	mux.HandleFunc("POST /api/demo-data/remove", d.body(d.demoDataRemove))
 }
 
@@ -97,7 +85,7 @@ func (f demoFound) parts(p demo.Person) []demoPart {
 }
 
 // demoLookup reads the person's demo data by name. A read that fails is an
-// error, never "missing": missing means Set up would make a second one.
+// error, never "missing".
 func demoLookup(c *rest.Client, p demo.Person) (demoFound, error) {
 	var f demoFound
 	one := func(path, filter string) (map[string]any, error) {
@@ -242,9 +230,9 @@ func demoStatus(p demo.Person, f demoFound, run *runs.Run) map[string]any {
 	reason := ""
 	switch {
 	case !ready && !partial:
-		reason = "Your demo data is not set up yet. Set it up to get your own IP space, DNS view, zone, reverse zone, address block and example network."
+		reason = "No personal examples were found."
 	case partial:
-		reason = "Setup stopped partway: the " + strings.Join(missing, ", ") + " is missing. Set up again to finish it."
+		reason = "Missing " + strings.Join(missing, ", ") + "."
 	}
 	out := map[string]any{"ok": true, "who": p.Who, "name": p.Name, "ready": ready, "partial": partial,
 		"space": idName(f.space, "name"), "view": idName(f.view, "name"), "zone": idName(f.zone, "fqdn"), "reverse_zone": idName(f.rzone, "fqdn"), "subnet": cidrOf(f.subnet), "block": cidrOf(f.block)}
@@ -313,7 +301,7 @@ func wantsDry(b map[string]any) bool {
 	return !ok || dry
 }
 
-const demoBusy = "Your demo data is being set up or removed right now. Try again in a moment."
+const demoBusy = "Your demo data is being removed right now. Try again in a moment."
 
 // demoServerBusy says why demo data must wait, or "": a Demo server build or
 // teardown on this machine may be making or using the same IP space. A
@@ -341,7 +329,7 @@ func (d *Deps) demoServerBusy() string {
 }
 
 // holdDemoServer takes the lock a Demo server build or teardown holds, for
-// the whole of a live Set up or Remove, so the two never overlap. It never
+// the whole of a live Remove, so the two never overlap. It never
 // waits: a held lock is refused at once with the busy message. Stale runs
 // are recovered first (demoServerBusy), because Recover needs the same lock.
 func (d *Deps) holdDemoServer() (func(), string) {
@@ -368,243 +356,6 @@ func (d *Deps) holdDemoServer() (func(), string) {
 }
 
 const demoServerWorking = "A demo server is being built or removed right now, and it may use the same IP space. Try again when it has finished."
-
-// demoDataSetup is POST /api/demo-data. The preview lists what is missing and
-// returns a confirm code bound to the account and the person; a live run that
-// sends that code is refused if either has changed since. Live, it makes
-// each missing part in order, recording each ID the moment Infoblox returns
-// it, so a run that stops partway can be finished or removed.
-func (d *Deps) demoDataSetup(w http.ResponseWriter, r *http.Request, b map[string]any) {
-	defer d.recoverEdit(w, r, "/api/demo-data")
-	tenant, p, c, ok := d.demoPrelude(w, r, "made")
-	if !ok {
-		return
-	}
-	confirm := confirmCode(tenant, "demo-data-setup", p.Name, "", true)
-	dry := wantsDry(b)
-	if !dry {
-		if !d.demoDataMu.TryLock() {
-			d.json(w, r, 409, map[string]any{"ok": false, "error": demoBusy})
-			return
-		}
-		defer d.demoDataMu.Unlock()
-		release, why := d.holdDemoServer()
-		if why != "" {
-			d.json(w, r, 409, map[string]any{"ok": false, "error": why + " Nothing was made."})
-			return
-		}
-		defer release()
-	}
-	f, err := demoLookup(c, p)
-	if err != nil {
-		d.json(w, r, 502, map[string]any{"ok": false, "error": "Bloxsmith could not read your demo data from Infoblox, so nothing was made: " + err.Error()})
-		return
-	}
-	if why := demoConflict(f, p, d.demoHeldSpace()); why != "" {
-		d.json(w, r, 409, map[string]any{"ok": false, "conflict": true, "error": why})
-		return
-	}
-	run, _ := d.demoRun(tenant, p.Email)
-	if run != nil && run.Status == runs.Removed {
-		run = nil
-	}
-
-	if dry {
-		would := []map[string]any{}
-		for _, x := range f.parts(p) {
-			if x.obj == nil {
-				would = append(would, map[string]any{"kind": x.kind, "name": x.name})
-			}
-		}
-		out := demoStatus(p, f, run)
-		out["dry_run"], out["would_make"], out["confirm"] = true, would, confirm
-		d.json(w, r, 200, out)
-		return
-	}
-	// The code is required: without it a preview on one account could be
-	// followed by a build on another.
-	if anyStr(b["confirm"]) != confirm {
-		d.json(w, r, 409, map[string]any{"ok": false, "error": "There was no preview, or the Infoblox account changed since it, so nothing was made. Preview again."})
-		return
-	}
-	l := d.ledger()
-	if l == nil {
-		d.json(w, r, 500, map[string]any{"ok": false, "error": "Bloxsmith has nowhere to record this change, so it was not made."})
-		return
-	}
-	// A run still marked building or removing is left from a request whose
-	// last save failed: demoDataMu lets only one run at a time, so it is
-	// continued, never waited on.
-
-	// record adds objects to the person's run, making the run on first use,
-	// and saves it at once.
-	record := func(objs ...runs.Object) error {
-		if run == nil {
-			nr := runs.Run{ID: runs.NewID(time.Now()), Job: demoDataJob, Source: demoDataJob, Title: "Demo data for " + p.Who,
-				Owner: p.Email, Tenant: tenant, Created: time.Now().UTC().Format(time.RFC3339), Status: runs.Building, Objects: objs}
-			if f.space != nil {
-				nr.Space = anyStr(f.space["id"])
-			}
-			if err := l.Add(nr); err != nil {
-				return err
-			}
-			run = &nr
-			return nil
-		}
-		return l.Change(run.ID, func(x *runs.Run) error {
-			x.Objects = append(x.Objects, objs...)
-			x.Status, x.Error = runs.Building, ""
-			if x.Space == "" && f.space != nil {
-				x.Space = anyStr(f.space["id"])
-			}
-			*run = *x
-			return nil
-		})
-	}
-
-	// Parts made for this person that the run does not hold (a create
-	// Infoblox took but did not answer clearly) are adopted, so Remove can
-	// delete them. Anything without this person's tag is used, never owned.
-	held := map[string]bool{}
-	if run != nil {
-		for _, o := range run.Objects {
-			held[o.ID] = true
-		}
-	}
-	// The Demo server's space is used, never owned: it is not adopted even
-	// when it carries this person's tag, so Remove never plans to delete it.
-	srvSpace := d.demoHeldSpace()
-	var adopt []runs.Object
-	for _, x := range f.parts(p) {
-		if x.obj != nil && ownerTag(x.obj) == p.Email && !held[anyStr(x.obj["id"])] &&
-			(srvSpace == "" || anyStr(x.obj["id"]) != srvSpace) {
-			adopt = append(adopt, demoObject(x, x.obj))
-		}
-	}
-	// The run is saved before anything is made, so a record that cannot be
-	// written stops Set up while nothing has been sent.
-	missing := false
-	for _, x := range f.parts(p) {
-		missing = missing || x.obj == nil
-	}
-	if len(adopt) > 0 || missing {
-		if err := record(adopt...); err != nil {
-			d.json(w, r, 500, map[string]any{"ok": false, "error": "Bloxsmith could not save its record, so nothing was made: " + err.Error()})
-			return
-		}
-	}
-
-	tags := map[string]any{"managed_by": "bloxsmith", demoOwnerTag: p.Email}
-	comment := "Bloxsmith demo data for " + p.Who + ". Safe to delete."
-	// One step per part, in parts order: the space and view before what goes
-	// in them.
-	parts := f.parts(p)
-	steps := []struct {
-		slot *map[string]any
-		path string
-		body func() map[string]any
-	}{
-		{&f.space, "/api/ddi/v1/ipam/ip_space", func() map[string]any {
-			return map[string]any{"name": p.Name, "comment": comment, "tags": tags}
-		}},
-		{&f.block, "/api/ddi/v1/ipam/address_block", func() map[string]any {
-			return map[string]any{"space": anyStr(f.space["id"]), "address": demoBlock, "cidr": demoBlockCIDR,
-				"name": p.Name + "-examples", "comment": comment, "tags": tags}
-		}},
-		{&f.view, "/api/ddi/v1/dns/view", func() map[string]any {
-			return map[string]any{"name": p.Name, "comment": comment, "tags": tags}
-		}},
-		{&f.zone, "/api/ddi/v1/dns/auth_zone", func() map[string]any {
-			return map[string]any{"fqdn": p.Zone, "view": anyStr(f.view["id"]), "primary_type": "cloud", "comment": comment, "tags": tags}
-		}},
-		{&f.rzone, "/api/ddi/v1/dns/auth_zone", func() map[string]any {
-			return map[string]any{"fqdn": demo.ReverseZone, "view": anyStr(f.view["id"]), "primary_type": "cloud", "comment": comment, "tags": tags}
-		}},
-		{&f.subnet, "/api/ddi/v1/ipam/subnet", func() map[string]any {
-			return map[string]any{"space": anyStr(f.space["id"]), "address": demoNet, "cidr": demoCIDR,
-				"name": p.Name + "-examples", "comment": comment, "tags": tags}
-		}},
-	}
-	made := []runs.Object{}
-	failure := ""
-	for i, s := range steps {
-		part := parts[i]
-		if *s.slot != nil {
-			continue
-		}
-		res, st, _ := c.Write("POST", s.path, s.body(), nil)
-		obj := resultMap(res)
-		if (st == 200 || st == 201) && anyStr(obj["id"]) != "" {
-			*s.slot = obj
-			o := demoObject(part, obj)
-			made = append(made, o)
-			if err := record(o); err != nil {
-				failure = "The " + part.word + " was made (" + o.ID + ") but Bloxsmith could not save its record: " + err.Error()
-				break
-			}
-			continue
-		}
-		switch {
-		case st == 200 || st == 201, rest.UnclearFailure(st):
-			failure = "Infoblox gave no clear answer about the " + part.word + ", so it may or may not have been made. Set up again to check and finish."
-		default:
-			failure = fmt.Sprintf("Infoblox refused to make the %s (status %d)%s. Set up again to retry.", part.word, st, upstreamWords(res))
-		}
-		break
-	}
-	if run != nil {
-		if err := l.Change(run.ID, func(x *runs.Run) error {
-			if failure != "" {
-				x.Status, x.Error = runs.Failed, failure
-			} else {
-				x.Status, x.Error = runs.Built, ""
-			}
-			*run = *x
-			return nil
-		}); err != nil {
-			// Remove and Set up both continue from the run as last saved.
-			failure = strings.TrimSpace(failure + " Bloxsmith could not save the final state of its record (" + err.Error() +
-				"). What was made is recorded; Set up again to finish, or Remove to delete it.")
-		}
-	}
-	d.auditAppend("demo-data-setup", httpx.Actor(r), map[string]any{
-		"owner": p.Name, "made": objectIDs(made), "ok": failure == "", "error": failure})
-	out := demoStatus(p, f, run)
-	out["made"] = made
-	if failure != "" {
-		out["ok"], out["error"] = false, failure
-		d.json(w, r, 502, out)
-		return
-	}
-	d.json(w, r, 200, out)
-}
-
-// upstreamWords is Infoblox's own message from an error body, or "".
-func upstreamWords(res any) string {
-	m, _ := res.(map[string]any)
-	for _, e := range asList(m["error"]) {
-		if em, _ := e.(map[string]any); anyStr(em["message"]) != "" {
-			return ": " + anyStr(em["message"])
-		}
-	}
-	return ""
-}
-
-// resultMap reads {"result": {...}} or a bare object.
-func resultMap(v any) map[string]any {
-	m, _ := v.(map[string]any)
-	if r, ok := m["result"].(map[string]any); ok {
-		return r
-	}
-	return m
-}
-
-// demoObject is the run's record of one part made or adopted, labelled
-// "Network 10.250.1.0/24", "Reverse zone 250.10.in-addr.arpa." and so on.
-func demoObject(x demoPart, obj map[string]any) runs.Object {
-	label := strings.ToUpper(x.word[:1]) + x.word[1:] + " " + x.name
-	return runs.Object{ID: anyStr(obj["id"]), Kind: x.kind, Label: label, State: runs.Created}
-}
 
 // demoRow is one thing Remove would delete, and what is known about it now.
 type demoRow struct {
@@ -980,4 +731,20 @@ func (d *Deps) demoDataRemove(w http.ResponseWriter, r *http.Request, b map[stri
 	}
 	d.json(w, r, code, map[string]any{"ok": failed == 0, "who": p.Who, "name": p.Name, "run": *run,
 		"removed": objectStates(run.Objects), "error": run.Error})
+}
+
+// resultMap reads {"result": {...}} or a bare object.
+func resultMap(v any) map[string]any {
+	m, _ := v.(map[string]any)
+	if r, ok := m["result"].(map[string]any); ok {
+		return r
+	}
+	return m
+}
+
+// demoObject is the run's record of one part made or adopted, labelled
+// "Network 10.250.1.0/24", "Reverse zone 250.10.in-addr.arpa." and so on.
+func demoObject(x demoPart, obj map[string]any) runs.Object {
+	label := strings.ToUpper(x.word[:1]) + x.word[1:] + " " + x.name
+	return runs.Object{ID: anyStr(obj["id"]), Kind: x.kind, Label: label, State: runs.Created}
 }

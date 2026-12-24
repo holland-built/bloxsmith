@@ -1,6 +1,6 @@
 import type { Page, Route } from '@playwright/test';
 import { test, expect } from './fixtures';
-import { faults } from './demo-world';
+import { faults } from './network-world';
 import { dataPayload, FIXED_NOW, installBaselineWorld } from './page-fixtures';
 import { eachLook } from './wizard-helpers';
 

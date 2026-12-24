@@ -72,7 +72,7 @@ async function pick(page: Page, link: Locator, label: string) {
 test('right-click shows each kind its own menu', async ({ page }) => {
   await page.goto('/#network');
   await rightClick(spaceLink(page));
-  await expect(names(page)).toHaveText(['Open', 'Create a network here', 'Build a site here', 'Show overlaps']);
+  await expect(names(page)).toHaveText(['Open', 'Create a network here', 'Show overlaps']);
   await page.keyboard.press('Escape');
 
   await rightClick(networkLink(page));
@@ -159,17 +159,12 @@ test('a long press opens it on a touch screen', async ({ page }) => {
   await expect(names(page).first()).toHaveText('Open');
 });
 
-test('IP space: Create a network here and Build a site here open those jobs on that space', async ({ page }) => {
+test('IP space: Create a network here opens the job on that space', async ({ page }) => {
   await page.goto('/#network');
   await pick(page, spaceLink(page), 'Create a network here');
   await expect(page).toHaveURL(/#automate\?job=network&space=ipam%2Fip_space%2Fbaseline-1$/);
   const job = page.locator('[data-automate-job]:not([hidden])');
   await expect(job).toContainText('Create a network');
-  await expect(chosen(job, 'IP space')).toHaveAttribute('data-value', 'ipam/ip_space/baseline-1');
-
-  await page.goto('/#network');
-  await pick(page, spaceLink(page), 'Build a site here');
-  await expect(job).toContainText('Build a site');
   await expect(chosen(job, 'IP space')).toHaveAttribute('data-value', 'ipam/ip_space/baseline-1');
   await expect(job.getByRole('button', { name: 'Next', exact: true })).toBeEnabled();
   await expect(job.locator('[data-desk-preview]')).toHaveCount(0);

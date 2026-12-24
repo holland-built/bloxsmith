@@ -2,9 +2,6 @@ package server
 
 import (
 	"errors"
-	"go/ast"
-	"go/parser"
-	"go/token"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -14,7 +11,7 @@ import (
 	"time"
 
 	"bloxsmith/internal/config"
-	"bloxsmith/internal/demo"
+	demo "bloxsmith/internal/democleanup"
 	"bloxsmith/internal/runs"
 )
 
@@ -63,7 +60,7 @@ func TestStreamCountsForItsFullLifetime(t *testing.T) {
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		h.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest("GET", "/api/provision/site/stream?dry=0", nil))
+		h.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest("GET", "/api/provision/stream?dry=0", nil))
 	}()
 	<-entered
 	if why := d.CloseForUpdate(); why == "" {
@@ -84,7 +81,7 @@ func TestTeardownStreamRefusedWhileClosed(t *testing.T) {
 	reached := false
 	h := d.withWorkGate(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { reached = true }))
 	rr := httptest.NewRecorder()
-	h.ServeHTTP(rr, httptest.NewRequest("GET", "/api/teardown/site/stream?dry=0", nil))
+	h.ServeHTTP(rr, httptest.NewRequest("GET", "/api/provision/stream?dry=0", nil))
 	if reached || rr.Code != http.StatusServiceUnavailable {
 		t.Fatalf("closed gate: reached=%v code=%d", reached, rr.Code)
 	}
@@ -93,7 +90,7 @@ func TestTeardownStreamRefusedWhileClosed(t *testing.T) {
 func TestReadsAndPreviewsPassAClosedGate(t *testing.T) {
 	d := gateDeps(t)
 	d.CloseForUpdate()
-	for _, target := range []string{"/api/data", "/api/provision/site/stream?dry=1", "/api/update/status"} {
+	for _, target := range []string{"/api/data", "/api/provision/stream?dry=1", "/api/update/status"} {
 		reached := false
 		h := d.withWorkGate(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { reached = true }))
 		h.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest("GET", target, nil))
@@ -101,55 +98,6 @@ func TestReadsAndPreviewsPassAClosedGate(t *testing.T) {
 			t.Errorf("%s was refused by a closed gate", target)
 		}
 	}
-}
-
-func TestBackgroundKitBuildCounts(t *testing.T) {
-	d := gateDeps(t)
-	started, finish, done := make(chan struct{}), make(chan struct{}), make(chan struct{})
-	if !d.goCounted(func() { close(started); <-finish; close(done) }) {
-		t.Fatal("open gate refused background work")
-	}
-	<-started
-	if why := d.CloseForUpdate(); why == "" {
-		t.Fatal("gate closed while the background build ran")
-	}
-	close(finish)
-	<-done
-	deadline := time.Now().Add(2 * time.Second)
-	for d.CloseForUpdate() != "" {
-		if time.Now().After(deadline) {
-			t.Fatal("background build was never released")
-		}
-		time.Sleep(5 * time.Millisecond)
-	}
-}
-
-func TestStartKitServerUsesTheCountedGoroutine(t *testing.T) {
-	f, err := parser.ParseFile(token.NewFileSet(), "desk_site.go", nil, 0)
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, decl := range f.Decls {
-		fn, ok := decl.(*ast.FuncDecl)
-		if !ok || fn.Name.Name != "startKitServer" {
-			continue
-		}
-		counted := false
-		ast.Inspect(fn, func(n ast.Node) bool {
-			switch x := n.(type) {
-			case *ast.GoStmt:
-				t.Error("startKitServer starts a goroutine the gate cannot count")
-			case *ast.SelectorExpr:
-				counted = counted || x.Sel.Name == "goCounted"
-			}
-			return true
-		})
-		if !counted {
-			t.Error("startKitServer does not use goCounted")
-		}
-		return
-	}
-	t.Fatal("startKitServer not found")
 }
 
 func TestRunStoresMakeTheGateBusy(t *testing.T) {

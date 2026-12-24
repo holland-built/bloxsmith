@@ -88,7 +88,7 @@ test('the New menu names each job once and links to it', async ({ page }) => {
   const items = page.getByRole('menu', { name: 'New' }).getByRole('menuitem');
   expect(await items.evaluateAll((els) => els.map((el) => [el.textContent, el.getAttribute('href')]))).toEqual([
     ['IP address', '#automate?job=ip'], ['DNS record', '#automate?job=dns&step=2'], ['Network', '#automate?job=network'],
-    ['Site', '#automate?job=branch'], ['Blocked website', '#lists'], ['Describe it to AI', '#automate?job=describe'],
+    ['Blocked website', '#lists'], ['Describe it to AI', '#automate?job=describe'],
     ['Return an IP', '#automate?job=giveback'], ['Edit a DNS record', '#automate?job=records'],
     ['Create or edit any item', '#automate?job=edit'], ['Delete any item', '#made?other=1'],
   ]);
@@ -98,13 +98,13 @@ test('the New menu names each job once and links to it', async ({ page }) => {
   }
 });
 
-test('five plain choices share one steps bar and a pick moves to Where', async ({ page }) => {
+test('three plain choices share one steps bar and a pick moves to Where', async ({ page }) => {
   await fakeLists(page);
   await page.goto('/#automate');
   const box = wizard(page);
   await expectStep(box, 1, 'What do you want to do');
-  await expect(box.getByRole('radio')).toHaveCount(5);
-  for (const name of ['Reserve an IP', 'Add a DNS record', 'Create a network', 'Build a site', 'Build a demo']) {
+  await expect(box.getByRole('radio')).toHaveCount(3);
+  for (const name of ['Reserve an IP', 'Add a DNS record', 'Create a network']) {
     await expect(box.getByRole('radio', { name, exact: true })).toBeVisible();
   }
   // A choice opens its Where step; the chooser is no longer on screen.
@@ -225,7 +225,7 @@ test('printer-02 in the search is looked up, never asked', async ({ page }) => {
 test('Describe a job keeps its direct link outside the five quick choices', async ({ page }) => {
   await fakeLists(page);
   await page.goto('/#automate');
-  await expect(wizard(page).getByRole('radio')).toHaveCount(5);
+  await expect(wizard(page).getByRole('radio')).toHaveCount(3);
   await expect(page.getByRole('textbox', { name: /^Find/ })).toHaveCount(0);
   await expect(page.getByRole('textbox', { name: 'Describe the job' })).toHaveCount(0);
   await page.goto('/#automate?job=describe');

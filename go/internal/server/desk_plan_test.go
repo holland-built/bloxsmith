@@ -15,21 +15,13 @@ func TestParsePlan_KeepsOnlyKnownJobsAndCleanAnswers(t *testing.T) {
 	  {"job":"delete_everything","answers":{}}
 	],"unclear":""}`
 	jobs, _ := parsePlan(raw)
-	if len(jobs) != 3 {
-		t.Fatalf("jobs = %v, want branch, demo, network", jobs)
+	if len(jobs) != 1 {
+		t.Fatalf("jobs = %v, want only network", jobs)
 	}
-	b := jobs[0]["answers"].(map[string]any)
-	if b["site"] != "austin-lab" || b["region"] != "amer" || b["space_id"] != nil {
-		t.Fatalf("branch answers = %v", b)
-	}
-	d := jobs[1]["answers"].(map[string]any)
-	if d["customer"] != nil || d["include_server"] != true {
-		t.Fatalf("demo answers = %v, want the bad customer name dropped", d)
-	}
-	if n := jobs[2]["answers"].(map[string]any); n["cidr"] != nil || n["name"] != "big" {
+	if n := jobs[0]["answers"].(map[string]any); n["cidr"] != nil || n["name"] != "big" {
 		t.Fatalf("network answers = %v, want the /16 dropped", n)
 	}
-	if says := jobs[0]["says"]; says != "Filled in: site austin-lab, in the Americas. Check the rest in the form." {
+	if says := jobs[0]["says"]; says != "Filled in: named big. Check the rest in the form." {
 		t.Fatalf("says = %q, want it written from the answers, not the AI", says)
 	}
 	if jobs, why := parsePlan("no json here"); len(jobs) != 0 || why == "" {

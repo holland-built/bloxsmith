@@ -163,7 +163,7 @@ test('copying from an open zone starts with that zone selected', async ({ page }
 });
 
 test('switching Dashboard off during a copy keeps the page until the result is closed', async ({ page }) => {
-  const groups = { dashboard: true, automation: true, reports: true, demos: true };
+  const groups = { dashboard: true, automation: true, reports: true };
   const wizard = await setup(page);
   await page.route('**/api/groups', (r) => { Object.assign(groups, r.request().postDataJSON()); return json(r, { ok: true, groups }); });
   let finish = () => {};
@@ -187,7 +187,7 @@ test('switching Dashboard off during a copy keeps the page until the result is c
 });
 
 test('a copy check answered after Automation was switched off offers nothing to apply', async ({ page }) => {
-  const groups = { dashboard: true, automation: true, reports: true, demos: true };
+  const groups = { dashboard: true, automation: true, reports: true };
   const wizard = await setup(page);
   await page.route('**/api/groups', (r) => { Object.assign(groups, r.request().postDataJSON()); return json(r, { ok: true, groups }); });
   await page.route('**/api/vault/status*', (r) => json(r, { exists: true, ready: true, unlocked: true, vaultMode: true, active: 'source', tenants: [{ id: 'source', label: 'Source' }], groups }));

@@ -3,7 +3,7 @@
    them, and Back and the next button in a footer that never moves. The box
    measures itself, because a job also opens inside a panel and over the page. */
 .wizard { width:100%; min-width:0; container-type:inline-size; color:var(--color-txt); overflow-wrap:anywhere; }
-/* The demo settings on one page use the same card without steps. */
+/* The setup checklist on one page use the same card without steps. */
 .wizard:not([data-wizard]), .wizard-split { background:var(--color-card); border:1px solid var(--color-card-border); border-radius:var(--radius-surface); }
 .wizard:not([data-wizard]) { padding:24px; }
 .wizard-split { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.32fr); overflow:hidden; }
@@ -106,12 +106,12 @@
   .wizard a { display:inline-flex; align-items:center; min-height:44px; }
 }
 
-/* A 1024px desktop still fits the IP and branch steps alongside the form after the
+/* A 1024px desktop still fits the IP steps alongside the form after the
    side menu takes its share. Keep the question and action buttons aligned. */
 @container (min-width: 760px) and (max-width: 839px) {
-  :is([data-automate-job="ip"], [data-automate-job="branch"]) .wizard-split { display:grid; grid-template-columns:200px minmax(0,1fr); }
-  :is([data-automate-job="ip"], [data-automate-job="branch"]) .wizard-side { padding:0; border-right:1px solid var(--color-card-border); }
-  :is([data-automate-job="ip"], [data-automate-job="branch"]) .wizard-bar { display:block; }
-  :is([data-automate-job="ip"], [data-automate-job="branch"]) .wizard-bar button { flex-direction:row; justify-content:flex-start; min-height:54px; text-align:left; gap:10px; font-size:var(--text-copy); }
-  :is([data-automate-job="ip"], [data-automate-job="branch"]) .wizard-main { --wizard-tall:clamp(340px, 100dvh - var(--header-height, var(--frame-top)) - 260px, 740px); }
+  [data-automate-job="ip"] .wizard-split { display:grid; grid-template-columns:200px minmax(0,1fr); }
+  [data-automate-job="ip"] .wizard-side { padding:0; border-right:1px solid var(--color-card-border); }
+  [data-automate-job="ip"] .wizard-bar { display:block; }
+  [data-automate-job="ip"] .wizard-bar button { flex-direction:row; justify-content:flex-start; min-height:54px; text-align:left; gap:10px; font-size:var(--text-copy); }
+  [data-automate-job="ip"] .wizard-main { --wizard-tall:clamp(340px, 100dvh - var(--header-height, var(--frame-top)) - 260px, 740px); }
 }

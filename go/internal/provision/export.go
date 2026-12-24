@@ -264,3 +264,9 @@ func (w *ExportWriter) Write(kind, target string, plan M) (string, error) {
 	}
 	return path, nil
 }
+func (e *Engine) exportDir() string {
+	if e == nil || e.Export == nil {
+		return ""
+	}
+	return e.Export.Dir
+}

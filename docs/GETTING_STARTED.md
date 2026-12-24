@@ -19,7 +19,7 @@ Not checked means Bloxsmith could not establish the answer. It does not mean the
 ## Pick the parts you want
 
 1. Press the last button at the top, Parts and settings.
-2. Untick a part you do not need: Dashboard, Automation, Reports or Demos.
+2. Untick a part you do not need: Dashboard, Automation or Reports.
 3. Tick Show every panel if you want every panel of a page open.
 
 Unticking a part takes it off the screen and deletes nothing. Tick it again to get it back.
@@ -52,5 +52,3 @@ The first three lines of each page's Help say what it is for, when to use it and
 6. Confirm only when this is the account you intend to change.
 
 Allowing changes does not grant missing Infoblox permissions. An administrator may need to check your API key or dashboard token. Make look only turns changes off again.
-
-Use a demo account for Build a demo, DNS server and Demo network. They make real items.

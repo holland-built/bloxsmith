@@ -45,7 +45,7 @@ func refFrom(r *http.Request) (string, bool) {
 type refCtxKey struct{}
 
 // ctxRef is the reference the gate accepted for this request, or "". Handlers
-// that rebuild their own request bodies (the job desk, seed-demo) read it here.
+// that rebuild their own request bodies (the job desk) read it here.
 func ctxRef(r *http.Request) string {
 	s, _ := r.Context().Value(refCtxKey{}).(string)
 	return s

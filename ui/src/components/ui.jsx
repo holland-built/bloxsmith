@@ -76,7 +76,7 @@ export const COLORS = {
   // measured 3.79:1 on dark crit, 1.74:1 on dark ok and 3.30:1 on light ok, all
   // below WCAG AA's 4.5:1, and all three were shipping as `color: '#fff'`.
   // index.css carries the full table and the reasoning.
-  onAccent: 'var(--color-on-accent)', onCrit: 'var(--color-on-crit)',
+  onCrit: 'var(--color-on-crit)',
 }
 
 // THE ONE FOCUS RING, AND WHY IT IS A RING RATHER THAN AN OUTLINE.

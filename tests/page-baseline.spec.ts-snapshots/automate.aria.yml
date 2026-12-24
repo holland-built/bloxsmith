@@ -1,7 +1,6 @@
 - main "Make a change page":
   - heading "Make a change" [level=1]
   - region "Reserve an IP":
-    - group: Show 3 examples, in your demo data
     - region "Do a job":
       - list "Steps":
         - listitem:
@@ -27,10 +26,6 @@
           - text: Add a DNS record
           - radio "Create a network"
           - text: Create a network
-          - radio "Build a site"
-          - text: Build a site
-          - radio "Build a demo"
-          - text: Build a demo
         - navigation "Other things you can do":
           - paragraph: Other things you can do
           - link "Describe a job":

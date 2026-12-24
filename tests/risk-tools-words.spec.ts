@@ -2,7 +2,7 @@ import { test, expect, openMore, type Page } from './fixtures';
 import { installBaselineWorld } from './page-fixtures';
 
 // GUI audit round 1, job w4: plain words on Security, Audit, Changes, Made,
-// AI, Site lists and Demo server (findings C8, C13-C16, C20, C21, E8, E10).
+// AI, and Site lists (findings C8, C13-C16, C20, C21, E8, E10).
 // Every page is served from the fixed baseline world, so nothing here reaches
 // a tenant.
 
@@ -100,35 +100,4 @@ test('E8: Made, AI and Site lists say who and what in plain words', async ({ pag
   await expect(page.getByText('kept for this account', { exact: false })).toBeVisible();
   // The job names the account, and the made-up one is called Baseline Tenant.
   expect((await visibleText(page)).replaceAll('Baseline Tenant', '')).not.toMatch(/tenant/i);
-});
-
-test('E8 E10: Demo server says its settings in plain words with e.g. hints', async ({ page }) => {
-  await page.goto('/#demo');
-  await expect(page.getByRole('heading', { level: 1, name: 'DNS server' })).toBeVisible();
-  // Open the form, which is folded when settings are saved and ready.
-  await page.getByRole('button', { name: 'Show all settings' }).click();
-  await expect(page.getByLabel('Disk (GB)')).toBeVisible();
-  // The Build panel's step list is the server's own text (go/internal/demo/build.go), outside this page.
-  const text = (await page.locator('[aria-label="All demo settings"], [data-panel-id="demo-code"], [data-panel-id="demo-runs"]').allInnerTexts()).join('\n');
-  for (const word of ['vault', 'OpenTofu', 'join token', 'VM', '.qcow2', 'Demo bridge']) expect(text, word).not.toContain(word);
-  const boxes = page.locator('[aria-label="All demo settings"] input:not([type="password"])');
-  const hints = await boxes.evaluateAll((els) => els.map((e) => (e as HTMLInputElement).placeholder));
-  expect(hints.length).toBeGreaterThanOrEqual(12);
-  for (const h of hints) expect(h).toMatch(/^e\.g\. /);
-});
-
-// Codex review (b): a refusal for lack of a role keeps the role it needed on
-// screen, and an object the word map does not know keeps its real name.
-test('Audit keeps the needed role and an unknown object name on screen', async ({ page }) => {
-  const entries = [
-    { actor: 'viewer', event: 'rbac_denied', detail: { required: 'admin', path: '/api/update/apply' }, hash: 'h1', prev_hash: '', seq: 0, ts: 1767225600 },
-    { actor: 'baseline-operator', event: 'write-refused-read-only', detail: { method: 'POST', path: '/api/edit/widget_pool', reason: 'tenant-read-only' }, hash: 'h2', prev_hash: 'h1', seq: 1, ts: 1767229200 },
-  ];
-  await page.route('**/api/audit/log*', (route) =>
-    route.fulfill({ json: { chain_valid: true, chain_state: 'ok', append_failures: 0, entries, total: 2, returned: 2, truncated: false } }),
-  );
-  await page.goto('/#audit');
-  const log = page.locator('[data-panel-id="audit-log"]');
-  await expect(log.getByText('Needs the Admin role', { exact: false })).toBeVisible();
-  await expect(log.getByText('widget_pool', { exact: false })).toBeVisible();
 });

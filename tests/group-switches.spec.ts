@@ -4,11 +4,11 @@ import { installBaselineWorld } from './page-fixtures';
 import { nextStep, startJob } from './wizard-helpers';
 import { pickOption } from './pick-option';
 
-// The four ticks under Parts and settings: a part that is off is gone everywhere.
+// The three ticks under Parts and settings: a part that is off is gone everywhere.
 const json = (route: Route, body: unknown, status = 200) =>
   route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
-type Parts = { dashboard: boolean; automation: boolean; reports: boolean; demos: boolean };
-const NAMES = ['dashboard', 'automation', 'reports', 'demos'] as const;
+type Parts = { dashboard: boolean; automation: boolean; reports: boolean };
+const NAMES = ['dashboard', 'automation', 'reports'] as const;
 const only = (...on: string[]) => Object.fromEntries(NAMES.map((n) => [n, on.includes(n)])) as Parts;
 
 async function world(page: Page, groups: Parts) {
@@ -22,15 +22,14 @@ async function world(page: Page, groups: Parts) {
 }
 const links = {
   dashboard: ['#overview', '#dns', '#network', '#infra', '#security', '#assets', '#ai', '#daily', '#incidents'],
-  automation: ['#history', '#history?view=audit', '#made', '#made?show=deleted', '#made?other=1', '#lists', '#automate', '#automate?job=ip', '#automate?job=dns', '#automate?job=network&more=1', '#automate?job=branch', '#automate?job=giveback', '#automate?job=records', '#automate?job=edit', '#automate?job=describe'],
-  reports: ['#best-practices', '#value', '#drift', '#visibility', '#protected-names', '#chart'],
-  demos: ['#demos', '#demo-data', '#lab', '#protected-demo', '#demo', '#automate?job=demo', 'present.html', 'present.html#readiness'],
+  automation: ['#history', '#history?view=audit', '#made', '#made?show=deleted', '#made?other=1', '#lists', '#automate', '#automate?job=ip', '#automate?job=dns', '#automate?job=network&more=1', '#automate?job=giveback', '#automate?job=records', '#automate?job=edit', '#automate?job=describe'],
+  reports: ['#best-practices', '#value', '#drift', '#visibility', '#protected-names', '#protected-demo', '#chart', 'present.html', 'present.html#readiness'],
 };
 const menu = (page: Page) => page.getByRole('dialog', { name: 'Parts and settings' });
 const tick = (page: Page, name: string) => menu(page).getByRole('checkbox', { name: new RegExp(`^${name}`) });
 
-const FIRST: Record<string, string> = { dashboard: '', automation: '#made', reports: '#best-practices', demos: '#demos' };
-for (let i = 1; i < 16; i++) {
+const FIRST: Record<string, string> = { dashboard: '', automation: '#made', reports: '#best-practices' };
+for (let i = 1; i < 8; i++) {
   const on = NAMES.filter((_, n) => i & (1 << n));
   test(`with ${on.join(', ')} on, those tabs show and a plain address opens the first`, async ({ page }) => {
     await world(page, only(...on));
@@ -45,12 +44,12 @@ for (let i = 1; i < 16; i++) {
   });
 }
 
-test('a part that is off leaves the tabs, the search and its addresses', async ({ page }) => {
-  await world(page, only('dashboard', 'automation', 'reports'));
-  await page.goto('/#lab');
-  await expect(page.locator('main [data-group-off]')).toContainText('This page is switched off. Turn on Demos in Parts and settings.');
-  await page.goto('/#automate?job=demo');
-  await expect(page.locator('main [data-group-off]')).toContainText('switched off');
+test('old builder links open Overview and the jobs leave search', async ({ page }) => {
+  await world(page, only(...NAMES));
+  for (const hash of ['#lab', '#demos', '#demo', '#demo-ready', '#demo-data']) {
+    await page.goto('/' + hash);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Overview');
+  }
   await page.keyboard.press('ControlOrMeta+k');
   const search = page.getByRole('dialog');
   await search.getByLabel('Search tabs, IP or hostname').fill('demo');
@@ -93,18 +92,18 @@ test('a choice that is not saved says so and keeps the tick', async ({ page }) =
   await page.route('**/api/groups', (route) => json(route, { ok: false, error: 'disk full' }, 500));
   await page.goto('/#network');
   await openPartsMenu(page);
-  await tick(page, 'Demos').click();
+  await tick(page, 'Reports').click();
   await expect(menu(page).getByRole('alert')).toBeVisible();
-  await expect(tick(page, 'Demos')).toBeChecked();
+  await expect(tick(page, 'Reports')).toBeChecked();
 });
 
-test('Settings holds the same four ticks', async ({ page }) => {
+test('Settings holds the same three ticks', async ({ page }) => {
   await world(page, only(...NAMES));
   await page.goto('/#network');
   await openSettings(page);
   const sheet = page.getByRole('dialog', { name: 'Settings' });
   await sheet.getByRole('button', { name: 'Parts', exact: true }).click();
-  await expect(sheet.locator('[data-group-switches]').getByRole('checkbox')).toHaveCount(4);
+  await expect(sheet.locator('[data-group-switches]').getByRole('checkbox')).toHaveCount(3);
 });
 
 test('a preview made before Automation was switched off cannot be sent once it is back on', async ({ page }) => {
@@ -138,18 +137,16 @@ test('a preview made before Automation was switched off cannot be sent once it i
   expect(sent.every((b) => b.dry === true)).toBe(true);
 });
 
-test('with Demos off, a demo job says what to turn on instead of offering Undo', async ({ page }) => {
+test('Automation allows undo of earlier jobs', async ({ page }) => {
   await world(page, only('automation'));
   const items = ['1', '2'].map((n) => ({ id: `ipam/subnet/${n}`, kind: 'subnet', label: `Subnet 10.1.${n}.0/24`, state: 'created' }));
   const run = (id: string, job: string) => ({ id, job, title: `The ${job} job`, tenant: 'a', created: new Date().toISOString(), status: 'built', objects: items.map((o) => ({ ...o, id: o.id + id })) });
   await page.route('**/api/desk/runs*', (r) => json(r, { tenant: 'a', demo: {}, runs: [run('r1', 'demo'), run('r2', 'branch')],
     older_demos: [{ change: 'd1', tenant: 'a', ip: '10.9.9.9', status: 'ready', created: new Date().toISOString() }] }));
   await page.goto('/#made');
-  await expect(page.locator('[data-run="r1"]')).toContainText('Turn on Demos in Parts and settings to undo this.');
-  await expect(page.locator('[data-run="r1"]').getByRole('button', { name: /^Undo/ })).toHaveCount(0);
+  await expect(page.locator('[data-run="r1"]').getByRole('button', { name: /^Undo/ })).toBeEnabled();
   await expect(page.locator('[data-run="r2"]').getByRole('button', { name: /^Undo/ })).toBeEnabled();
-  await expect(page.locator('[data-older-demos]')).toContainText('Turn on Demos in Parts and settings to undo this.');
-  await expect(page.locator('[data-older-demos]').getByRole('button', { name: 'Remove' })).toBeDisabled();
+  await expect(page.locator('[data-older-demos]').getByRole('button', { name: 'Remove' })).toBeEnabled();
 });
 
 test('Yesterday reads neither of the last 24 hours feeds', async ({ page }) => {

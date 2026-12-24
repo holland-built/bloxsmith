@@ -2,9 +2,9 @@
 
 ## Running a change from Ansible or Terraform
 
-**Run it from Ansible.** After Preview, Reserve an IP (one address, nothing under More options), Add a DNS record (no TTL or reverse record) and Create a network show **Run this from Ansible instead**. It holds the same change as a playbook for Infoblox's `infoblox.universal_ddi` collection, with a button to copy it and a **Download ready to run** button. The download is one file, `run-ansible.sh`. In Terminal, go to the folder it was saved in and type `sh run-ansible.sh`. It makes a new folder named after the job and the time, puts `playbook.yml` in it, installs the Infoblox collection if it is missing, and asks for your API key without showing it (or uses `INFOBLOX_PORTAL_KEY` if you set it). The key is never saved in a file. It runs the playbook in check mode first, which changes nothing, then asks you to type yes before making the change. It uses the Infoblox Portal this Bloxsmith is connected to, unless `INFOBLOX_PORTAL_URL` is set. If Ansible is not installed, it says how to install it and stops. A change made from the playbook is not listed in Undo and history. The branch office and demo jobs have no playbook, because they are many steps and a demo server uses Terraform.
+**Run it from Ansible.** After Preview, Reserve an IP (one address, nothing under More options), Add a DNS record (no TTL or reverse record) and Create a network show **Run this from Ansible instead**. It holds the same change as a playbook for Infoblox's `infoblox.universal_ddi` collection, with a button to copy it and a **Download ready to run** button. The download is one file, `run-ansible.sh`. In Terminal, go to the folder it was saved in and type `sh run-ansible.sh`. It makes a new folder named after the job and the time, puts `playbook.yml` in it, installs the Infoblox collection if it is missing, and asks for your API key without showing it (or uses `INFOBLOX_PORTAL_KEY` if you set it). The key is never saved in a file. It runs the playbook in check mode first, which changes nothing, then asks you to type yes before making the change. It uses the Infoblox Portal this Bloxsmith is connected to, unless `INFOBLOX_PORTAL_URL` is set. If Ansible is not installed, it says how to install it and stops. A change made from the playbook is not listed in Undo and history.
 
-**Run it from Terraform.** The same three jobs also show **Run this from Terraform instead**, with a **Copy as Terraform** button. It holds the change as a `main.tf` for Infoblox's `infobloxopen/bloxone` Terraform provider. **Download ready to run** saves one file, `run-terraform.sh`; run it with `sh run-terraform.sh`. It makes a new folder, puts `main.tf` in it, asks for your API key the same way, and runs `terraform init` and `terraform plan`, which only shows what would change. Then `terraform apply` shows the plan again and changes nothing until you type yes. It uses OpenTofu (`tofu`) if Terraform is not installed, and says how to install Terraform if neither is. Terraform keeps the one address or network it made: running apply again does not take another. A change made this way is not listed in Undo and history. The branch office and demo jobs have no Terraform file either.
+**Run it from Terraform.** The same three jobs also show **Run this from Terraform instead**, with a **Copy as Terraform** button. It holds the change as a `main.tf` for Infoblox's `infobloxopen/bloxone` Terraform provider. **Download ready to run** saves one file, `run-terraform.sh`; run it with `sh run-terraform.sh`. It makes a new folder, puts `main.tf` in it, asks for your API key the same way, and runs `terraform init` and `terraform plan`, which only shows what would change. Then `terraform apply` shows the plan again and changes nothing until you type yes. It uses OpenTofu (`tofu`) if Terraform is not installed, and says how to install Terraform if neither is. Terraform keeps the one address or network it made: running apply again does not take another. A change made this way is not listed in Undo and history.
 
 ## Infoblox AI connection (MCP)
 
@@ -24,7 +24,7 @@ A single change (one network or address in Make a change, a DNS record or an obj
 - **Used the Infoblox API: Infoblox refused MCP writes for this key, although it has MCP Server Write. MCP writes may not be switched on yet.**: the same refusal, for a key whose Portal user is in the `ib-mcp-server-admin` group, which has MCP Server Write. So the missing permission is ruled out.
 - If Bloxsmith cannot tell whether an approved change was made, it says so and does not send it again through the API, because that could make it twice. Check the item before trying again.
 
-Jobs that make many changes (site builds, teardowns, Block or allow sites) go through the API, and the line says why: **Through the Infoblox API: this makes many changes, and the MCP needs an approval for each one**. Suggested actions change things through the MCP, as before.
+Jobs that make many changes (Block or allow sites) go through the API, and the line says why: **Through the Infoblox API: this makes many changes, and the MCP needs an approval for each one**. Suggested actions change things through the MCP, as before.
 
 **Test MCP** in **Settings** > **Connections** forgets what Bloxsmith remembered about the MCP for this account, asks it once with a call that reads and changes nothing, and says how that went. It also reads which Infoblox groups the key's Portal user is in, which only reads, and says what the key can do through the MCP:
 
@@ -58,7 +58,6 @@ The rest are not used:
 - **Describe Infoblox's catalog:** `infoblox-portal_list_all_available_services`, `infoblox-portal_get_service_info`, `infoblox-portal_get_method_info`, `infoblox-portal_search_available_cubes`, `infoblox-portal_list_all_cubes`, `infoblox-portal_get_cube_info`, `infoblox-portal_read_resource`. Bloxsmith keeps its own copy, and a nightly check compares it with Infoblox's.
 - **Action states:** `iq-actions_list_action_states`, `iq-actions_list_allowed_transitions`. Bloxsmith only moves an action between open and resolved.
 - **For Infoblox's own chat app:** `infoblox-portal_show_table`, `infoblox-portal_get_table_page`, `infoblox-portal_export_table_data`, `infoblox-portal_get_dashboard`, `infoblox-portal_user_action`. They drive its tables and dashboards.
-
 
 ## How each panel is built
 
@@ -136,21 +135,6 @@ Every panel's About (ⓘ) ends with a line saying where its numbers come from an
 | Make a change | Create a network: Request | the Infoblox API | No | it is a form, not a chart |
 | Make a change | Create a network: Live log | the Infoblox API | No | it is a live log, not a chart |
 | Make a change | Create a network: Result | the Infoblox API | No | it reports what a change did, not a chart |
-| Make a change | Build a site: Request | the Infoblox API | No | it is a form, not a chart |
-| Make a change | Build a site: Live log | the Infoblox API | No | it is a live log, not a chart |
-| Make a change | Build a site: DHCP ranges not created | the Infoblox API | No | it reports what a change did, not a chart |
-| Make a change | Build a site: Result | the Infoblox API | No | it reports what a change did, not a chart |
-| Make a change | Build a site: Tear down this site | the Infoblox API | No | it is a form, not a chart |
-| Make a change | Build a site: Teardown log | the Infoblox API | No | it is a live log, not a chart |
-| Make a change | Build a site: Teardown result | the Infoblox API | No | it reports what a change did, not a chart |
-| Make a change | Build a demo: Request | the Infoblox API | No | it is a form, not a chart |
-| Make a change | Build a demo: Progress | the Infoblox API | No | it is a live log, not a chart |
-| Make a change | Build a demo: Log | the Infoblox API | No | it is a live log, not a chart |
-| Make a change | Build a demo: Summary | the Infoblox API | No | it reports what a change did, not a chart |
-| Make a change | Build a demo: Tear down demo | the Infoblox API | No | it is a form, not a chart |
-| Make a change | Build a demo: Teardown progress | the Infoblox API | No | it is a live log, not a chart |
-| Make a change | Build a demo: Teardown log | the Infoblox API | No | it is a live log, not a chart |
-| Make a change | Build a demo: Teardown summary | the Infoblox API | No | it reports what a change did, not a chart |
 | Setup check | Checks | the Infoblox API | No | it checks design rules against what is there, worked out in the app |
 | Results | Security results, last 30 days | Infoblox security activity: blocked lookups, zero-day DNS and suspicious-to-malicious records | No | it adds up 30 days into a few totals, worked out in the app |
 | Results | Platform performance, last 30 days | Infoblox host metrics and endpoint records | No | it adds up 30 days into a few totals, worked out in the app |
@@ -161,8 +145,6 @@ Every panel's About (ⓘ) ends with a line saying where its numbers come from an
 | Coverage gaps | CMDB gaps | Infoblox's device records and discovery connections | No | it counts the Visibility Assessment's findings, worked out in the app |
 | Coverage gaps | Subnet use | the network list | No | it counts the Visibility Assessment's findings, worked out in the app |
 | Coverage gaps | Missing DNS records | Infoblox's device records | No | it counts the Visibility Assessment's findings, worked out in the app |
-| DNS server | The Infoblox code | the app's own files | No | it is code, not a chart |
-| DNS server | Runs | the app's own run records | No | it is a list, not a chart |
 | Ask AI | Ask AI | the AI model, reading the Infoblox API | No | the AI writes the answer, and Build a chart uses no AI |
 <!-- panel-sources:end -->
 
@@ -170,6 +152,6 @@ Every panel's About (ⓘ) ends with a line saying where its numbers come from an
 
 ## Security posture
 
-The five build and teardown streams (the subnet, site and seed runs under **More options** on Make a change, and their teardowns) are `EventSource` GET requests. A browser's `EventSource` can't send any other method or custom headers, but a GET is also what a hostile web page could send without seeing the answer. So those five routes are checked more strictly than the other write routes. A request must carry `Sec-Fetch-Site: same-origin` (or `none`), or an Origin or Referer that matches. A request from this computer with no fetch headers at all is refused, although the ordinary write routes still accept it. Setting `DASHBOARD_TOKEN` replaces this check. Because `EventSource` can't set the `X-Auth-Token` header, the dashboard passes the token on the stream address as `?token=` instead.
+The network change streams under **More options** on Make a change are `EventSource` GET requests. A browser's `EventSource` can't send any other method or custom headers, but a GET is also what a hostile web page could send without seeing the answer. So those routes are checked more strictly than the other write routes. A request must carry `Sec-Fetch-Site: same-origin` (or `none`), or an Origin or Referer that matches. A request from this computer with no fetch headers at all is refused, although the ordinary write routes still accept it. Setting `DASHBOARD_TOKEN` replaces this check. Because `EventSource` can't set the `X-Auth-Token` header, the dashboard passes the token on the stream address as `?token=` instead.
 
 The server also checks the `Host` header of every request against an allowed list (`localhost`, `127.0.0.1`, `[::1]`, and whatever address it listens on). A `Host` it doesn't recognise gets `421 Misdirected Request`, which stops DNS rebinding attacks. When it listens on every address (`HOST=0.0.0.0`, the Docker default) it can't know its own name, so this check is off until you set `ALLOWED_HOSTS`. The full list of settings and the rest of the security notes are in the installation folder's docs/DEPLOYMENT.md file. This section only says what exists, not how to set it up.

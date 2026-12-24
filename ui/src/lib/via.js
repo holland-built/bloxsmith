@@ -48,7 +48,7 @@ export function writeAfter(via) {
 // no line under them. via.test.js keeps this in step with panelSources.json.
 export const NOT_INFOBLOX = new Set([
   'security-axur-incidents', 'audit-activity-summary', 'audit-log',
-  'value-work', 'demo-code', 'demo-runs', 'ai-ask',
+  'value-work', 'ai-ask',
 ])
 
 const rankOf = (why) => {

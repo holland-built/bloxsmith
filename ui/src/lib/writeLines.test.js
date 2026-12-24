@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { allocateLines, changesLabel, editorLines, networkLines, ptrLine, recordLines, siteLines, tickedCount } from './writeLines.js'
+import { allocateLines, changesLabel, editorLines, networkLines, ptrLine, recordLines, tickedCount } from './writeLines.js'
 
 test('the button counts the ticked writes', () => {
   assert.equal(changesLabel(1), 'Make this change')
@@ -99,34 +99,6 @@ test('Make a new network lists the network and, for a cloud, the held addresses'
   assert.deepEqual(p.about, { what: '10.9.4.32/28', where: '10.9.0.0/16' })
   // No free network: nothing to list, so no button.
   assert.equal(networkLines({ res: { would_create: { address_preview: 'none-available' } }, cidr: 24 }).lines.length, 0)
-})
-
-test('a site lists every network, range, zone, host and sample name, and says why the sample PTRs cannot be made', () => {
-  const res = {
-    subnets: [{ address: '10.9.0.0/25', name: 'bench' }],
-    dhcp_ranges: [{ start: '10.9.0.20', end: '10.9.0.120' }],
-    dns_zone_fqdn: 'acme.lab.example.com.', dns_zone_created: true,
-    hosts: [{ fqdn: 'jump.acme.lab.example.com' }],
-    sample_names: [{ label: 'www.acme.lab.example.com A 10.9.0.10' }],
-    server: { ready: false, why: 'A join token is required.' },
-  }
-  const p = siteLines({ res, server: true })
-  assert.deepEqual(p.lines.map((l) => l.title), [
-    'Make network 10.9.0.0/25 named bench',
-    'Add DHCP range 10.9.0.20 to 10.9.0.120',
-    'Make DNS zone acme.lab.example.com',
-    'Add host jump.acme.lab.example.com',
-    'Add DNS name www.acme.lab.example.com pointing to 10.9.0.10',
-    'Add the reverse records (PTR) for the sample names',
-    'Build a demo DNS server',
-  ])
-  const ptr = p.lines.find((l) => l.key === 'sample-ptr')
-  assert.match(ptr.off, /makes no reverse zone/)
-  assert.match(p.lines.at(-1).warn, /^It cannot start yet: A join token is required\./)
-  // Every line but the PTR one is made; the PTR one cannot be ticked.
-  assert.equal(tickedCount(p.lines), 6)
-  // A zone the template found already there is not made again.
-  assert.ok(!siteLines({ res: { ...res, dns_zone_created: false } }).lines.some((l) => l.key === 'zone'))
 })
 
 test('Edit anything else lists its one write in words, never as JSON', () => {

@@ -20,7 +20,7 @@ const BANNED: [string, RegExp][] = [
 
 const PAGES = ['overview', 'daily', 'best-practices', 'value', 'visibility', 'network', 'dns', 'security', 'infra', 'assets',
   'incidents', 'audit', 'changes', 'automate', 'provision', 'selfservice', 'editor', 'drift', 'lists', 'made',
-  'demo', 'ai', 'chart'];
+  'ai', 'chart'];
 
 // The calls the app frame needs to draw at all stay real in every state.
 const FRAME = /\/api\/(brand|update|views|tenants|vault|auth|settings|health|version)/;

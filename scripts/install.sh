@@ -388,12 +388,12 @@ install -m 0755 "$BIN" "$PREFIX/bloxsmith" 2>/dev/null \
 
 # The archive bundles a templates/ dir next to the binary; the default
 # TemplatesDir is <binary-dir>/templates, so copy it beside the installed
-# binary or Seed Demo / Provision report "templates not installed".
+# binary or Compare a site will report "templates not installed".
 TEMPLATES_SRC="$(dirname "$BIN")/templates"
 if [ -d "$TEMPLATES_SRC" ]; then
     rm -rf "$PREFIX/templates"
     cp -R "$TEMPLATES_SRC" "$PREFIX/templates" \
-        || echo "warning: could not install templates -> ${PREFIX}/templates (Seed Demo will be unavailable)" >&2
+        || echo "warning: could not install templates -> ${PREFIX}/templates (Compare a site will be unavailable)" >&2
 fi
 
 echo ""
