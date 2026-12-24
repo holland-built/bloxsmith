@@ -7,10 +7,9 @@ import { CHANGE_JOBS, litPage, movedPart, NEW_JOBS, pagesIn, partOf, PARTS } fro
 const held = PARTS.flatMap((p) => [...p.pages.map(([id]) => id), ...Object.keys(p.under)])
 
 test('every page is in exactly one part', () => {
-  assert.deepEqual(PARTS.map((p) => p.label), ['Dashboard', 'Automation', 'Reports', 'Demos'])
+  assert.deepEqual(PARTS.map((p) => p.label), ['Dashboard', 'Automation', 'Reports'])
   assert.equal(new Set(held).size, held.length, 'a page is in two parts')
-  // Deleted is a view of the Made page, and Demos is the part's own page.
-  assert.deepEqual(held.filter((id) => id !== 'deleted' && id !== 'demos').toSorted(), Object.keys(PAGE_NAMES).toSorted())
+  assert.deepEqual(held.filter((id) => id !== 'deleted').toSorted(), Object.keys(PAGE_NAMES).toSorted())
   assert.equal(partOf('dossier'), undefined)
 })
 
@@ -27,13 +26,14 @@ test('a page under another lights a tab that is there', () => {
 })
 
 test('old addresses move with everything they carried', () => {
+  for (const hash of ['#demo', '#demo-ready', '#demo-data', '#lab?x=1', '#demos?show=runs', '#automate?job=branch', '#automate?job=demo']) assert.equal(movedPart(hash), '#overview')
   assert.equal(movedPart('#audit'), '#history?view=audit')
   assert.equal(movedPart('#changes?day=yesterday'), '#history?day=yesterday')
   assert.equal(movedPart('#investigate'), '#network')
   assert.equal(movedPart('#reports'), '#best-practices')
   assert.equal(movedPart('#investigate?space=one&q=10.0.0.0%2F8'), '#network?space=one&q=10.0.0.0%2F8')
   assert.equal(movedPart('#reports?back=a?b'), '#best-practices?back=a?b')
-  for (const hash of ['', '#', undefined, '#network?space=one', '#demos?show=runs', '#constructor', '#toString']) assert.equal(movedPart(hash), '', String(hash))
+  for (const hash of ['', '#', undefined, '#network?space=one', '#constructor', '#toString']) assert.equal(movedPart(hash), '', String(hash))
 })
 
 test('a part lists only the pages that are on, with their own addresses', () => {
@@ -46,6 +46,5 @@ test('a part lists only the pages that are on, with their own addresses', () => 
 test('New holds every job once: what makes something, then what changes one thing', () => {
   const jobs = [...NEW_JOBS, ...CHANGE_JOBS].map(([id]) => id)
   assert.equal(new Set(jobs).size, jobs.length)
-  // Build a demo is started from Demos.
-  assert.deepEqual(Object.keys(JOB_TITLES).filter((id) => !jobs.includes(id)), ['demo'])
+  assert.deepEqual(Object.keys(JOB_TITLES).filter((id) => !jobs.includes(id)), [])
 })

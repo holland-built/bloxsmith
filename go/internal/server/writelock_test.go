@@ -126,11 +126,8 @@ func TestWriteRefusedByDefault(t *testing.T) {
 	h, _, hits := lockedTestServer(t)
 
 	for _, tc := range []struct{ method, path string }{
-		{"GET", "/api/teardown/seed-demo/stream?confirm=DELETE&dry=0"},
-		{"GET", "/api/teardown/site/stream?confirm=DELETE&dry=0"},
 		// dry=0: a live run. (A stream with no dry flag, or a truthy one, is a
 		// Preview and is let through; see TestDryPreviewPassesReadOnlyLock.)
-		{"GET", "/api/provision/seed-demo/stream?dry=0"},
 		{"POST", "/api/teardown/block"},
 		{"POST", "/api/provision/block"},
 		{"POST", "/api/dns/records"},
@@ -183,12 +180,8 @@ func TestDryPreviewPassesReadOnlyLock(t *testing.T) {
 
 	for _, p := range []string{
 		"/api/provision/stream?dry=1",
-		"/api/provision/site/stream?dry=1",
-		"/api/provision/seed-demo/stream?dry=true",
-		"/api/teardown/site/stream?dry=1",
-		"/api/teardown/seed-demo/stream?dry=yes",
-		"/api/provision/seed-demo/stream",             // no flag: the handlers run dry
-		"/api/provision/seed-demo/stream?dry=1&dry=0", // first value wins, as in queryM
+		"/api/provision/stream",             // no flag: the handlers run dry
+		"/api/provision/stream?dry=1&dry=0", // first value wins, as in queryM
 	} {
 		t.Run("allowed "+p, func(t *testing.T) {
 			if refusedByLock("GET", p) {
@@ -199,10 +192,10 @@ func TestDryPreviewPassesReadOnlyLock(t *testing.T) {
 
 	for _, tc := range []struct{ method, path string }{
 		{"GET", "/api/provision/stream?dry=0"},
-		{"GET", "/api/provision/site/stream?dry=false"},
-		{"GET", "/api/teardown/site/stream?dry=no&confirm=DELETE"},
-		{"GET", "/api/teardown/seed-demo/stream?dry=0&dry=1&confirm=DELETE"}, // first value wins: live
-		{"GET", "/api/provision/seed-demo/stream?dry=%20FALSE%20"},           // trimmed and lowercased: live
+		{"GET", "/api/provision/stream?dry=false"},
+		{"GET", "/api/provision/stream?dry=no&confirm=DELETE"},
+		{"GET", "/api/provision/stream?dry=0&dry=1&confirm=DELETE"}, // first value wins: live
+		{"GET", "/api/provision/stream?dry=%20FALSE%20"},            // trimmed and lowercased: live
 		// Only the five named streams, and only as GET: a dry flag on any other
 		// write route changes nothing about the lock.
 		{"POST", "/api/provision/block?dry=1"},
@@ -356,7 +349,7 @@ func TestRevokeClosesItAgain(t *testing.T) {
 	d.Vault.SetWritable(id, false)
 
 	rr := httptest.NewRecorder()
-	h.ServeHTTP(rr, lockReq("GET", "/api/teardown/seed-demo/stream?confirm=DELETE&dry=0"))
+	h.ServeHTTP(rr, lockReq("GET", "/api/provision/stream?confirm=DELETE&dry=0"))
 	if rr.Code != http.StatusForbidden {
 		t.Fatalf("want 403 after revoking, got %d: %s", rr.Code, rr.Body.String())
 	}

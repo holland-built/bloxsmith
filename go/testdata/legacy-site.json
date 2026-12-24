@@ -1,0 +1,93 @@
+{
+  "bloxsmith_export": 1,
+  "bloxsmith_version": "3.31.0",
+  "kind": "teardown-site",
+  "note": "This is what a teardown was ABOUT TO DELETE, recorded before the first delete. It is a superset of what was actually deleted: if the run failed partway, objects listed here may still exist. It is a record for rebuilding by hand, not a restore tool, and not a receipt of deletion.",
+  "plan": {
+    "counts": {
+      "dhcp_ranges": 1,
+      "forward_zone": 1,
+      "hosts": 1,
+      "reverse_zones": 2,
+      "subnets": 2
+    },
+    "dhcp_ranges": [
+      {
+        "end": "10.20.0.200",
+        "id": "ipam/range/r-1",
+        "name": "ams-pool",
+        "start": "10.20.0.100"
+      }
+    ],
+    "dns_parent": "example.com",
+    "dns_view": "default",
+    "dns_view_object": {
+      "id": "dns/view/v-1",
+      "name": "default"
+    },
+    "dry_run": false,
+    "forward_zone": {
+      "fqdn": "site-ams.example.com",
+      "id": "dns/auth_zone/site-ams.example.com.",
+      "object": {
+        "fqdn": "site-ams.example.com.",
+        "id": "dns/auth_zone/site-ams.example.com.",
+        "primary_type": "cloud"
+      }
+    },
+    "hosts": [
+      {
+        "id": "ipam/host/h-1",
+        "name": "printer.site-ams.example.com"
+      }
+    ],
+    "ip_space": "default",
+    "ip_space_object": {
+      "id": "ipam/ip_space/sp-1",
+      "name": "default"
+    },
+    "keep_zone": false,
+    "reverse_zones": [
+      {
+        "fqdn": "0.20.10.in-addr.arpa.",
+        "id": "dns/auth_zone/0.20.10.in-addr.arpa.",
+        "object": {
+          "fqdn": "0.20.10.in-addr.arpa.",
+          "id": "dns/auth_zone/0.20.10.in-addr.arpa.",
+          "primary_type": "cloud"
+        }
+      },
+      {
+        "fqdn": "1.20.10.in-addr.arpa.",
+        "id": "dns/auth_zone/1.20.10.in-addr.arpa.",
+        "object": {
+          "fqdn": "1.20.10.in-addr.arpa.",
+          "id": "dns/auth_zone/1.20.10.in-addr.arpa.",
+          "primary_type": "cloud"
+        }
+      }
+    ],
+    "site": "ams",
+    "subnets": [
+      {
+        "address": "10.20.0.0",
+        "cidr": 24,
+        "comment": "general purpose",
+        "id": "ipam/subnet/sn-1",
+        "name": "ams-general"
+      },
+      {
+        "address": "10.20.1.0",
+        "cidr": 24,
+        "id": "ipam/subnet/sn-2",
+        "name": "ams-voice"
+      }
+    ]
+  },
+  "target": "ams",
+  "tenant": {
+    "id": "conn-abc/-",
+    "label": "Fake Tenant"
+  },
+  "written_at": "2026-07-30T09:15:22Z"
+}

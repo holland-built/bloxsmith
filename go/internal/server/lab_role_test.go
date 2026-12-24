@@ -16,11 +16,11 @@ func TestLabWritesNeedTheOperatorRole(t *testing.T) {
 		t.Fatal(res)
 	}
 	d.Guard.Host = "0.0.0.0"
-	viewer := httptest.NewRequest("POST", "/api/lab/build", nil)
+	viewer := httptest.NewRequest("POST", "/api/lab/teardown", nil)
 	viewer.RemoteAddr = "192.168.1.50:4000"
 	viewer.Header.Set("Origin", "http://evil.example")
 	for name, h := range map[string]func(http.ResponseWriter, *http.Request, map[string]any){
-		"preview": d.labPreview, "build": d.labBuild, "resume": d.labResume, "teardown": d.labTeardown,
+		"teardown": d.labTeardown,
 	} {
 		rr := httptest.NewRecorder()
 		h(rr, viewer, map[string]any{})

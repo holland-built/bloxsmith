@@ -5,16 +5,15 @@ test.beforeEach(async ({ page }) => { await installBaselineWorld(page); });
 
 // origin/master destinations, independent of the app's menu. The old changes
 // and audit pages now live in History. Self-service, provision, editor and
-// demo-ready now open jobs. A search result needs a query and has no menu page.
+// the network form now open jobs. A search result needs a query and has no menu page.
 const MAIN = ['#overview', '#dns', '#network', '#infra', '#security', '#history'];
 const EXTRA = [
   '#daily', '#incidents', '#assets', '#ai',
   '#made', '#made?show=deleted', '#made?other=1', '#history?view=audit', '#lists', '#automate',
-  '#automate?job=ip', '#automate?job=dns', '#automate?job=network&more=1', '#automate?job=branch',
+  '#automate?job=ip', '#automate?job=dns', '#automate?job=network&more=1',
   '#automate?job=giveback', '#automate?job=records', '#automate?job=edit', '#automate?job=describe',
   '#best-practices', '#health-report', '#value', '#visibility', '#drift', '#protected-names', '#chart',
-  '#demos', '#automate?job=demo', '#demo-data', '#protected-demo', '#demo', '#lab',
-  'present.html', 'present.html#readiness',
+  '#protected-demo', 'present.html', 'present.html#readiness',
 ];
 
 const PAGES: [string, string, string][] = [
@@ -26,8 +25,7 @@ const PAGES: [string, string, string][] = [
   ['lists', 'Block or allow websites', 'Automation'], ['selfservice', 'Reserve an IP', 'Automation'], ['provision', 'Create a network', 'Automation'],
   ['best-practices', 'Setup check', 'Reports'], ['value', 'Results', 'Reports'], ['drift', 'Compare a site', 'Reports'],
   ['visibility', 'Coverage gaps', 'Reports'], ['protected-names', 'Risky names', 'Reports'], ['chart', 'Charts', 'Reports'],
-  ['demos', 'Demos', 'Demos'], ['demo-data', 'Demo network', 'Demos'], ['demo', 'DNS server', 'Demos'], ['lab', 'Lab', 'Demos'],
-  ['protected-demo', 'Practice with a risky name', 'Demos'], ['automate?job=demo', 'Build a demo', 'Demos'],
+  ['protected-demo', 'Practice with a risky name', 'Reports'],
 ];
 
 for (const [hash, title, part] of PAGES) {
@@ -93,7 +91,7 @@ for (const width of [1920, 1440, 1024]) for (const theme of ['light', 'dark'] as
   test(`${width}px ${theme}: one header row, no sideways scroll, a bottom line in view`, async ({ page }) => {
     await page.addInitScript((t) => localStorage.setItem('theme', t), theme);
     await page.setViewportSize({ width, height: 900 });
-    for (const id of ['demos', 'overview', 'network', 'made', 'value']) {
+    for (const id of ['overview', 'network', 'made', 'value']) {
       await page.goto(`/#${id}`);
       await expect(page.locator('h1:visible')).toHaveCount(1);
       expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);

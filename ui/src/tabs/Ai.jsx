@@ -12,8 +12,7 @@ import { PageTitle, ReadOnlyNote } from '../components/kit.jsx'
 import { ASK_JOBS, FORMS } from '../components/jobForms.js'
 import { JOB_TITLES } from '../lib/automateJobs.js'
 import { useReadOnly } from '../lib/writeTarget.js'
-import { jobOn, linkOn, useGroups } from '../lib/groups.js'
-import { useDemoData } from '../lib/demoData.js'
+import { linkOn, useGroups } from '../lib/groups.js'
 import { jobExamples } from '../lib/askJobs.js'
 
 // The example asks, in two groups (mockup actions.html, C 1): jobs, which open
@@ -85,7 +84,7 @@ function Message({ item, onRetry, onAsk }) {
       </div>
     )
   }
-  if (isAskJob(item.job)) return jobOn(groups, item.job.job) ? <JobReply job={item.job} />
+  if (isAskJob(item.job)) return groups.automation ? <JobReply job={item.job} />
     : <p data-chat-job-off="" className="text-copy text-warn">That is a job, and Automation is switched off. Turn it on under Parts and settings.</p>
   // A calm centred column, the way the Claude chat reads: the answer is the one
   // loud thing, its proof sits right under it, and what to ask next comes after
@@ -678,8 +677,7 @@ function ChatCard({ panelId }) {
   // own values. No AI is asked, so it works with no AI key, and nothing leaves
   // this machine.
   const groups = useGroups()
-  const demo = useDemoData(groups.demos && groups.automation)
-  const jobs = groups.automation ? jobExamples(groups.demos, demo.data) : []
+  const jobs = groups.automation ? jobExamples : []
   const showJob = async (ex) => {
     if (running.current) return
     const account = await check()

@@ -9,7 +9,7 @@ import (
 	"sync"
 	"testing"
 
-	"bloxsmith/internal/demo"
+	demo "bloxsmith/internal/democleanup"
 	"bloxsmith/internal/edit"
 	"bloxsmith/internal/rest"
 	"bloxsmith/internal/runs"
@@ -73,8 +73,6 @@ func TestPinnedAccount_SwitchedBackBeforeTheCheckIsRefused(t *testing.T) {
 		{"remove", "POST", "/api/desk/remove", `{"run":"r-1","dry":false}`},
 		{"delete preview", "POST", "/api/made/delete", `{"kind":"address","id":"ipam/address/a-1","dry":true}`},
 		{"delete", "POST", "/api/made/delete", `{"kind":"address","id":"ipam/address/a-1","dry":false}`},
-		{"demo tear down preview", "GET", "/api/teardown/demo/stream?dry=1&change=" + demoChange, ""},
-		{"demo tear down", "GET", "/api/teardown/demo/stream?dry=0&change=" + demoChange, ""},
 		{"demo remove preview", "POST", "/api/desk/remove", `{"demo_change":"` + demoChange + `","dry":true}`},
 		{"demo remove", "POST", "/api/desk/remove", `{"demo_change":"` + demoChange + `","dry":false}`},
 	} {
@@ -90,9 +88,6 @@ func TestPinnedAccount_SwitchedBackBeforeTheCheckIsRefused(t *testing.T) {
 				t.Fatal(err)
 			}
 			h := map[string]http.HandlerFunc{"/api/desk/remove": d.body(d.deskRemove), "/api/made/delete": d.body(d.madeDelete)}[tc.path]
-			if h == nil {
-				h = d.demoTeardownStream
-			}
 			d.Auth.SetOverride("Bearer B")
 			rr := pinThen(d, tc.method, tc.path, tc.body, func() { d.Auth.SetOverride("") }, h)
 			if !strings.Contains(rr.Body.String(), "annot tell which") || (tc.method == "POST" && rr.Code != 409) {
@@ -146,15 +141,15 @@ func TestPinnedAccount_SwitchedAwayBeforeTheCheckStaysOnItsAccount(t *testing.T)
 }
 
 // What a request makes is recorded on the account its calls went to, and a
-// demo build or teardown started by it carries that account and its key.
+// demo teardown started by it carries that account and its key.
 func TestPinnedAccount_RecordsUseThePinnedAccount(t *testing.T) {
 	d, _, _ := pinnedDeps(t)
 	d.Vault = demoDeps(t).Vault
 	pinThen(d, "POST", "/api/dns/records", "", func() { d.Auth.SetOverride("Bearer B") }, func(w http.ResponseWriter, r *http.Request) {
 		d.recordMade(r, "dns", "a name", []runs.Object{{ID: "dns/record/r-1", Kind: "dns_record", State: runs.Created}}, "", true)
 		dm, why := d.demoFor(r)
-		if dm.Account != "env/-" || dm.Key != "A" || why != "" {
-			t.Errorf("demo account %q key %q (%s), want env/- and A", dm.Account, dm.Key, why)
+		if dm.Key != "A" || why != "" {
+			t.Errorf("demo key %q (%s), want A", dm.Key, why)
 		}
 	})
 	if got := onlyRun(t, d); got.Tenant != "env/-" {
@@ -163,8 +158,8 @@ func TestPinnedAccount_RecordsUseThePinnedAccount(t *testing.T) {
 	// And a build started on B, switched back to A, is not recorded on A.
 	d.Auth.SetOverride("Bearer B")
 	pinThen(d, "POST", "/api/dns/records", "", func() { d.Auth.SetOverride("") }, func(w http.ResponseWriter, r *http.Request) {
-		if dm, _ := d.demoFor(r); dm.Account != "" {
-			t.Errorf("demo account %q, want none", dm.Account)
+		if dm, _ := d.demoFor(r); dm.Key != "" {
+			t.Errorf("demo key %q, want none", dm.Key)
 		}
 	})
 }

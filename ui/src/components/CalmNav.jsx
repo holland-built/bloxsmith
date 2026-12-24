@@ -35,12 +35,11 @@ function moreLinks({ id, links }) {
     case 'automation': return [
       pageLink('automate'), { ...pageLink('lists'), label: 'Block websites' }, ...extra,
       { id: 'audit', label: 'Audit log', href: '#history?view=audit' },
-      ...jobs.filter(job => job.id !== 'job-demo'),
+      ...jobs,
       { id: 'other', label: 'Delete any item', href: '#made?other=1' },
     ]
-    case 'demos': return [
-      ...extra, jobs.find(job => job.id === 'job-demo'),
-      ...['demo-data', 'demo', 'lab', 'protected-demo'].map(pageLink),
+    case 'reports': return [
+      ...extra, pageLink('protected-demo'),
       ...[PRESENT, READINESS].map(link => ({ ...link, href: link.url })),
     ]
     default: return extra

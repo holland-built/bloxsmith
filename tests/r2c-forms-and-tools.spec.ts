@@ -7,22 +7,12 @@ import { installBaselineWorld, openTask } from './page-fixtures';
 // Each test names the finding it pins. All reads are faked; nothing live.
 
 const json = (body: unknown, status = 200) => ({ status, contentType: 'application/json', body: JSON.stringify(body) });
-const DOWN = { status: 503, body: '' };
 
 test.beforeEach(async ({ page }) => {
   await installBaselineWorld(page);
 });
 
 // R2-E1: a failed settings read is not "nothing saved".
-test('R2-E1: Demo server says the settings could not be read, and offers no blank form or Preview', async ({ page }) => {
-  await page.route('**/api/demo/status', (r) => r.fulfill(DOWN));
-  await page.goto('/#demo');
-  await expect(page.getByText("Couldn't load Settings")).toBeVisible();
-  // No empty form that could be saved over the real settings.
-  await expect(page.getByRole('button', { name: 'Save settings' })).toHaveCount(0);
-  await expect(page.getByRole('textbox', { name: /Proxmox login/ })).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Preview', exact: true })).toHaveCount(0);
-});
 
 // R2-D1: each load error sits under the box it is about.
 test('R2-D1: Reserve an IP puts "Could not load IP spaces" inside the IP space box', async ({ page }) => {

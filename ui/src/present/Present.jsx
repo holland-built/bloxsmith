@@ -52,10 +52,9 @@ function Tab({ id, label, lit, onOpen }) {
   return <a href={`#${id}`} aria-current={lit ? 'page' : undefined} onClick={(e) => { e.preventDefault(); onOpen() }}>{label}</a>
 }
 
-/** The four parts across the top, as the app has them. */
-function Parts({ part, ready, onGo, onDemos }) {
+/** The three parts across the top, as the app has them. */
+function Parts({ part, ready, onGo }) {
   const open = (p) => {
-    if (p.id === 'demos') return onDemos
     const stop = STOPS.findIndex((s) => partOf(s.page) === p)
     return ready && stop >= 0 ? () => onGo(stop) : null
   }
@@ -86,9 +85,6 @@ class StopGuard extends Component {
   }
 }
 
-// The address the Demos page's "Check readiness" opens.
-const CHECKING = window.location.hash === '#readiness'
-
 function Readiness({ tour, checks, act }) {
   const ready = checks.every((c) => c.ok)
   const minutes = Math.ceil((STOPS.at(-1)?.to ?? 0) / 60)
@@ -99,7 +95,7 @@ function Readiness({ tour, checks, act }) {
     <>
       <div className="pv-start">
         <div>
-          <h2>{ended ? (tour.complete ? 'Presentation complete' : 'Presentation ended') : `A ${minutes}-minute customer demo`}</h2>
+          <h2>{ended ? (tour.complete ? 'Presentation complete' : 'Presentation ended') : `An ${minutes}-minute customer demo`}</h2>
           <p>{WORDS[STOPS.length]} stops · Sample data only · No changes to your network</p>
           {ended && <p>Ended at stop {tour.stop + 1} of {STOPS.length} · {clock(tour.used)} used</p>}
         </div>
@@ -111,7 +107,7 @@ function Readiness({ tour, checks, act }) {
         </div>
       </div>
       {!ready && <Trouble title="Some samples are broken, so Start is off" problems={problems} />}
-      {CHECKING && ready && (
+      {window.location.hash === '#readiness' && ready && (
         <div className="pv-folds"><Fold title="Sample checks" open>{checks.map((c) => <Fact key={c.id} label={c.title}><Tag>Ready</Tag></Fact>)}</Fold></div>
       )}
       <table className="calm pv-stops" aria-label="The stops">
@@ -133,7 +129,7 @@ function Readiness({ tour, checks, act }) {
 /** At the end of the start page's title line: are the samples good, and the way back. */
 function ReadyAnswer({ checks }) {
   const good = checks.filter((c) => c.ok).length
-  return <><Tag tone={good === checks.length ? 'ok' : 'crit'}>{good} of {checks.length} samples ready</Tag><span className="ov-beside">Dallas · {samples.dateLong}</span><a className="pv-text" href="/#demos">Back to Demos</a></>
+  return <><Tag tone={good === checks.length ? 'ok' : 'crit'}>{good} of {checks.length} samples ready</Tag><span className="ov-beside">Dallas · {samples.dateLong}</span><a className="pv-text" href="/#overview">Back to Overview</a></>
 }
 
 function PresenterBar({ tour, ok, act, label, bar }) {
@@ -190,6 +186,16 @@ export default function Present() {
     return () => { window.removeEventListener('pagehide', left); window.removeEventListener('pageshow', shown) }
   }, [])
 
+  useEffect(() => {
+    const check = () => {
+      if (window.location.hash === '#readiness') {
+        setTour((t) => t.screen === 'stop' ? move(t, { type: 'leave', now: Date.now() }, STOPS) : { ...t })
+      }
+    }
+    window.addEventListener('hashchange', check)
+    return () => window.removeEventListener('hashchange', check)
+  }, [])
+
   const presenting = tour.screen === 'stop'
   const stop = STOPS[tour.stop]
   const ready = checks.every((c) => c.ok)
@@ -219,7 +225,7 @@ export default function Present() {
     return () => sizes.disconnect()
   }, [presenting])
 
-  const page = presenting ? stop.page : 'demos'
+  const page = presenting ? stop.page : 'overview'
   const part = partOf(page)
   const onGo = (i) => act('go', { stop: i })
   return (
@@ -227,7 +233,7 @@ export default function Present() {
       <div className="frame-col">
         <header className="frame-top">
           <div className="frame-brand"><span className="frame-logo"><img src={IB_LOGO} alt="" /></span><span>Bloxsmith</span></div>
-          <Parts part={part} ready={ready} onGo={onGo} onDemos={() => { if (presenting) act('leave') }} />
+          <Parts part={part} ready={ready} onGo={onGo} />
           <div className="frame-tools">
             <span className="ov-need">Samples</span>
             <ThemeButton dark={dark} onFlip={flip} />

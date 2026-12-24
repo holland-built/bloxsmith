@@ -135,10 +135,6 @@ func TestSSEStreamsStillRefusedAsGET(t *testing.T) {
 	h, d, hits := lockedTestServer(t)
 	for _, path := range []string{
 		"/api/provision/stream?dry=0",
-		"/api/provision/site/stream?dry=0",
-		"/api/provision/seed-demo/stream?dry=0",
-		"/api/teardown/site/stream?confirm=DELETE&dry=0",
-		"/api/teardown/seed-demo/stream?confirm=DELETE&dry=0",
 	} {
 		t.Run(path, func(t *testing.T) {
 			assertLockRefused(t, h, d, hits, "GET", path)

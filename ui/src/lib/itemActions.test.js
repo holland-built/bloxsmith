@@ -20,7 +20,7 @@ test('a zone is edited as a DNS zone, searched without its root dot', () => {
 })
 
 test('each kind offers exactly the menu words, in order', () => {
-  assert.deepEqual(labels(itemActions({ kind: 'space', q: 'Corp', id: 'ipam/ip_space/s1' })), ['Open', 'Create a network here', 'Build a site here', 'Show overlaps'])
+  assert.deepEqual(labels(itemActions({ kind: 'space', q: 'Corp', id: 'ipam/ip_space/s1' })), ['Open', 'Create a network here', 'Show overlaps'])
   assert.deepEqual(labels(itemActions({ kind: 'block', q: '10.0.0.0/8', id: 'ipam/address_block/b1', space: 'ipam/ip_space/s1' })), ['Open', 'Create a network inside', 'Copy'])
   assert.deepEqual(labels(itemActions({ kind: 'network', q: '10.1.0.0/24', id: 'ipam/subnet/n1' })), ['Open', 'Reserve an IP', 'Reserve an IP for one device', 'Add a DHCP range', 'Edit', 'Copy'])
   assert.deepEqual(labels(itemActions({ kind: 'address', q: '10.1.0.5' })), ['Open', 'Reserve it', 'Copy'])
@@ -31,7 +31,6 @@ test('an IP space carries itself into each job, by id when it has one', () => {
   const a = itemActions({ kind: 'space', q: 'Corp', id: 'ipam/ip_space/s1' })
   assert.equal(hrefOf(a, 'open'), '#dossier?kind=space&q=Corp&id=ipam%2Fip_space%2Fs1')
   assert.equal(hrefOf(a, 'network'), '#automate?job=network&space=ipam%2Fip_space%2Fs1')
-  assert.equal(hrefOf(a, 'site'), '#automate?job=branch&space=ipam%2Fip_space%2Fs1')
   assert.equal(hrefOf(a, 'overlaps'), '#network?overlaps=ipam%2Fip_space%2Fs1&focus=overlaps')
   // No id: the name goes instead; the jobs match either.
   assert.equal(hrefOf(itemActions({ kind: 'space', q: 'Corp' }), 'network'), '#automate?job=network&space=Corp')

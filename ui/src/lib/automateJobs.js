@@ -7,8 +7,6 @@ export const JOB_GROUPS = [
     ['ip', 'Reserve an IP'],
     ['dns', 'Add a DNS record'],
     ['network', 'Create a network'],
-    ['branch', 'Build a site'],
-    ['demo', 'Build a demo'],
   ]],
   ['Change or remove', [
     ['giveback', 'Return an IP'],
@@ -23,16 +21,13 @@ export const JOB_TITLES = Object.fromEntries([DESCRIBE, ...JOB_GROUPS.flatMap(([
 
 // Where a picked job opens: step 1 is What do you want to do, which the jobs
 // that start with a question of their own do not have.
-const OWN_FIRST = new Set(['ip', 'network', 'branch'])
+const OWN_FIRST = new Set(['ip', 'network'])
 export const firstStep = (job) => (OWN_FIRST.has(job) ? 1 : 2)
-// Where a job's own address opens. Build a demo goes straight to its first
-// question too: the job is already named, so step 1 stands as answered.
-export const opensAt = (job) => (job === 'demo' ? 2 : 1)
 
 /** The page's title, about block and Help heading while this job is open. */
 export const jobPageTitle = (job) => (Object.hasOwn(JOB_TITLES, job ?? '') ? JOB_TITLES[job] : 'Make a change')
 
-const OLD_JOB = { selfservice: 'ip', provision: 'network', editor: 'edit', 'demo-ready': 'demo' }
+const OLD_JOB = { selfservice: 'ip', provision: 'network', editor: 'edit' }
 const OLD_TASK = { record: 'dns', records: 'records', addresses: 'giveback' }
 
 /** '#automate?job=…' for an old page's address, or '' for any other address. */
@@ -40,8 +35,11 @@ export function movedAddress(hash) {
   const h = String(hash ?? '').replace(/^#/, '')
   const cut = h.indexOf('?')
   const page = cut < 0 ? h : h.slice(0, cut)
-  if (!Object.hasOwn(OLD_JOB, page)) return ''
   const rest = new URLSearchParams(cut < 0 ? '' : h.slice(cut + 1))
+  if (page === 'demo-ready') return '#overview'
+  if (page === 'automate' && ['branch', 'demo'].includes(rest.get('job'))) return '#overview'
+  if (page === 'provision' && ['seed', 'site'].includes(rest.get('mode'))) return '#overview'
+  if (!Object.hasOwn(OLD_JOB, page)) return ''
   let job = OLD_JOB[page]
   if (page === 'selfservice') {
     job = OLD_TASK[rest.get('task')] || job

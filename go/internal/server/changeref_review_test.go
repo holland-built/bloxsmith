@@ -48,7 +48,7 @@ func TestChangeRef_QueryAcceptedOnlyOnStreams(t *testing.T) {
 func TestChangeRef_EmptyBodyStillStamped(t *testing.T) {
 	_, h, s := refGate(t, true)
 	rr := httptest.NewRecorder()
-	r := httptest.NewRequest("POST", "/api/lab/resume", strings.NewReader(""))
+	r := httptest.NewRequest("POST", "/api/lab/teardown", strings.NewReader(""))
 	r.RemoteAddr = "127.0.0.1:12345"
 	r.Header.Set("X-Change-Ref", "CHG5")
 	h.ServeHTTP(rr, r)
@@ -57,7 +57,7 @@ func TestChangeRef_EmptyBodyStillStamped(t *testing.T) {
 	}
 }
 
-// G1: handlers that rebuild their own bodies (desk, seed-demo, the network stream)
+// G1: handlers that rebuild their own bodies (desk, the network stream)
 // read the accepted reference from the request context.
 func TestChangeRef_HandlerSeesAcceptedRefInContext(t *testing.T) {
 	d, _, _ := refGate(t, true)

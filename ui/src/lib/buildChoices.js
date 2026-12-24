@@ -1,8 +1,3 @@
-// What Create a network, Build a site and Build a demo offer, the same in the
-// step-by-step jobs and the one-page forms.
-// Site and customer names become a DNS label, so the box lowercases as you type.
-export const siteText = (v) => v.toLowerCase().replace(/[^a-z0-9-]/g, '-')
-
 // The Create a network job offers /24 (254 devices) down to /29 (6 devices).
 export const SIZE_MIN = 24
 export const SIZE_MAX = 29

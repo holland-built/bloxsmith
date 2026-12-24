@@ -95,31 +95,11 @@ test.describe('per-tenant write lock', () => {
     expect(String(res.body.tenant || '')).not.toBe('');
   });
 
-  test('a teardown stream is refused before it streams anything', async ({ page }) => {
+  test('a network stream is refused before it streams anything', async ({ page }) => {
     await page.goto('/#overview');
 
-    // The most destructive route in the program, reached the way the UI reaches
-    // it. A refusal here must be a JSON 403, never a 200 event-stream that then
-    // reports what it deleted.
-    //
-    // dry=0 AND no confirm=DELETE, deliberately. A dry run (dry=1, or no flag)
-    // is now a Preview, which changes nothing and which the lock lets through on
-    // a read-only tenant (writelock.go isDryPreview), so the refusal is proved on
-    // a live run instead. Without confirm=DELETE that live run is still harmless
-    // if the lock ever fails: the handler answers "confirmation required" before
-    // it deletes anything (provision.go, the seed-demo teardown's confirm check).
-    // Never add confirm=DELETE here. The first version of this test sent
-    // confirm=DELETE&dry=0,
-    // and when the lock was temporarily removed to prove these assertions were
-    // load-bearing, a real teardown fired at the live dev tenant. It deleted
-    // nothing (checked three ways: zero of 1,936 objects in first_seen.json ever
-    // matched a seed site, zero of 487 subnets and zero of 131 zones match one
-    // now, and the tenant's own CSP audit log holds no DELETE of any kind across
-    // the whole day) — but that was luck, not design. A test whose failure mode
-    // is "destroys a live tenant" must not be written when a harmless request
-    // proves the identical property.
     const res = await page.evaluate(async () => {
-      const r = await fetch('/api/teardown/seed-demo/stream?dry=0');
+      const r = await fetch('/api/provision/stream?dry=0') // No space or block. Invalid even if the lock fails.;
       return { status: r.status, type: r.headers.get('content-type') || '', body: await r.text() };
     });
 

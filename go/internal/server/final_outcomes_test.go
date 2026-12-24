@@ -1,7 +1,6 @@
 package server
 
 import (
-	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -182,58 +181,6 @@ func TestRetagRoute_EarlierUnconfirmedSurvivesARefusal(t *testing.T) {
 	}
 }
 
-func TestSeedTeardown_AcceptedDeleteIsNotAuditedAsSucceeded(t *testing.T) {
-	d, logPath := newResidualDeps(t, func(w http.ResponseWriter, r *http.Request) {
-		if r.Method == "DELETE" {
-			w.WriteHeader(202)
-			return
-		}
-		teardownSuccessUpstream(w, r)
-	})
-	d.StateDir = t.TempDir()
-	rr := httptest.NewRecorder()
-	d.teardownSeedDemoStream(rr, teardownSeedStreamRequest("regions=amer&dry=0&confirm=DELETE"))
-	terminal := terminalFrameOf(t, parseSSEFrames(t, rr.Body.String()))
-	if terminal["succeeded"] != float64(2) || terminal["unconfirmed"] != float64(1) || terminal["total"] != float64(3) {
-		t.Fatalf("terminal = %v, want 2 succeeded and 1 unconfirmed of 3", terminal)
-	}
-	if note, _ := terminal["unconfirmed_note"].(string); !strings.Contains(note, "may or may not") {
-		t.Fatalf("note = %q", note)
-	}
-	detail := residualAuditDetail(t, auditEntries(t, logPath, "teardown-seed-demo")[0])
-	if detail["succeeded"] != float64(2) || detail["unconfirmed"] != float64(1) {
-		t.Fatalf("audit = %v", detail)
-	}
-}
-
-// One site whose zone delete gets a 202 and whose subnet delete is refused.
-func TestSiteTeardownError_KeepsUnconfirmedDeletes(t *testing.T) {
-	d, logPath := newResidualDeps(t, func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
-		switch {
-		case r.Method == "DELETE" && strings.Contains(r.URL.Path, "auth_zone"):
-			w.WriteHeader(202)
-		case r.Method == "DELETE":
-			w.WriteHeader(403)
-		case strings.HasSuffix(r.URL.Path, "/dns/auth_zone") && !strings.Contains(r.URL.Query().Get("_filter"), "in-addr"):
-			fmt.Fprint(w, `{"results":[{"id":"dns/auth_zone/z1","fqdn":"site.example.com."}]}`)
-		case strings.HasSuffix(r.URL.Path, "/ipam/subnet"):
-			fmt.Fprint(w, `{"results":[{"id":"ipam/subnet/s1","address":"10.1.0.0","cidr":24}]}`)
-		default:
-			teardownSuccessUpstream(w, r)
-		}
-	})
-	d.StateDir = t.TempDir()
-	d.teardownSeedDemoStream(httptest.NewRecorder(), teardownSeedStreamRequest("regions=amer&dry=0&confirm=DELETE"))
-	entries := auditEntries(t, logPath, "teardown-site-error")
-	if len(entries) == 0 {
-		t.Fatal("no teardown-site-error row")
-	}
-	if detail := residualAuditDetail(t, entries[0]); detail["unconfirmed"] != float64(1) {
-		t.Fatalf("audit = %v", detail)
-	}
-}
-
 func TestDeskRemove_RefusedRetryAfterUnknownStaysUnknown(t *testing.T) {
 	d, f, _ := newDeskDeps(t)
 	deskPost(t, d, d.deskRun, "/api/desk/run", `{"job":"network","input":`+networkInput+`,"dry":false}`)
@@ -332,30 +279,5 @@ func TestSubnetStream_UnusableZoneReplyIsUnknown(t *testing.T) {
 				t.Fatalf("%d %s: audit = %v", st, reply, detail)
 			}
 		}
-	}
-}
-
-func TestSeedTeardown_UnconfirmedRowIsNotAnError(t *testing.T) {
-	d, _ := newResidualDeps(t, func(w http.ResponseWriter, r *http.Request) {
-		if r.Method == "DELETE" {
-			w.WriteHeader(202)
-			return
-		}
-		teardownSuccessUpstream(w, r)
-	})
-	d.StateDir = t.TempDir()
-	rr := httptest.NewRecorder()
-	d.teardownSeedDemoStream(rr, teardownSeedStreamRequest("regions=amer&dry=0&confirm=DELETE"))
-	seen := false
-	for _, f := range parseSSEFrames(t, rr.Body.String()) {
-		if f["phase"] == "unconfirmed" {
-			seen = true
-			if _, isErr := f["error"]; isErr || !strings.Contains(anyStr(f["step"]), "may or may not") {
-				t.Fatalf("frame = %v", f)
-			}
-		}
-	}
-	if !seen {
-		t.Fatal("no unconfirmed frame")
 	}
 }

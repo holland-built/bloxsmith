@@ -117,9 +117,9 @@ test('ticket prompts cover Undo all and previews that the server gates before Ap
   assert.equal(buttons.length, 3)
   for (const button of buttons) assert.match(button, /disabled=\{[^}]*gate\.blocked/)
 
-  const demo = read('tabs/DemoServer')
-  assert.ok(demo.includes('previewGate: refGate'))
-  assert.ok(/disabled=\{[^}]*refGate\.blocked[^}]*tearDownOff/.test(demo))
+  for (const file of ['components/OldLabs', 'components/OldExamples']) {
+    assert.match(read(file), /disabled=\{[^}]*refGate\.blocked/)
+  }
   assert.ok(read('tabs/Editor').includes("previewGate: type === 'tags'"))
   const wizard = read('components/Wizard')
   assert.ok(wizard.includes('previewGate?.box') && wizard.includes('previewGate?.blocked'))

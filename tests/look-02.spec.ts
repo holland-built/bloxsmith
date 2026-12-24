@@ -19,7 +19,7 @@ const RUNS = { tenant: HERE, runs: [{ id: 'j1', title: 'Network branch-one', cre
 
 type World = { finds: string[]; checks: any[]; deletes: any[]; alive: Set<string>; hold: Record<string, Promise<void>>; holdFind: Promise<void> | null; target: Record<string, unknown> };
 
-async function world(page: Page, { groups = { dashboard: true, automation: true, reports: true, demos: true }, writable = true, runs = RUNS as unknown } = {}): Promise<World> {
+async function world(page: Page, { groups = { dashboard: true, automation: true, reports: true }, writable = true, runs = RUNS as unknown } = {}): Promise<World> {
   const w: World = { finds: [], checks: [], deletes: [], alive: new Set([PRINTER, CAMERA, SPACE, ...BLOCKS].map((x) => x.id)), hold: {}, holdFind: null,
     target: { known: true, tenant: HERE, label: 'Example', writable } };
   await installBaselineWorld(page);
@@ -124,28 +124,11 @@ test('Automation reaches the finder from its New menu on every one of its lists'
   }
 });
 
-test('with Automation off the finder is gone, the address says how to turn it on, and demo work can still be removed', async ({ page }) => {
-  const item = { id: 'dns/record/d1', kind: 'dns_record', label: 'app.demo.example', state: 'created' };
-  const w = await world(page, { groups: { dashboard: false, automation: false, reports: false, demos: true },
-    runs: { tenant: HERE, demo: {}, older_demos: [], runs: [{ id: 'r-1', job: 'demo', title: 'Demo for Example', tenant: HERE, created: '2026-12-01T00:00:00Z', status: 'built', objects: [item] }] } });
-  const removes: unknown[] = [];
-  await page.route('**/api/desk/remove', (r) => {
-    const b = r.request().postDataJSON();
-    removes.push(b);
-    return r.fulfill(json(b.dry ? { dry_run: true, would_remove: [{ id: item.id, label: item.label, exists: true }] } : { ok: true }));
-  });
+test('with Automation off the finder is gone, the address says how to turn it on', async ({ page }) => {
+  await world(page, { groups: { dashboard: true, automation: false, reports: false } });
   await page.goto('/#made?other=1');
   await expect(page.locator('main [data-group-off]')).toHaveText('This page is switched off. Turn on Automation in Parts and settings.');
   await expect(finder(page)).toHaveCount(0);
-  await page.goto('/#demos?show=runs');
-  const made = page.locator('[data-run="r-1"]');
-  await expect(made).toContainText('Demo for Example');
-  await expect(page.getByRole('button', { name: 'New', exact: true })).toHaveCount(0);
-  await made.getByRole('button', { name: 'Remove', exact: true }).click();
-  await expect(made.locator('[data-remove-plan]')).toContainText(item.label);
-  await made.locator('[data-remove-plan]').getByRole('button', { name: /^(Make|Apply|Delete|Remove)/ }).click();
-  await expect.poll(() => removes).toEqual([{ run: 'r-1', dry: true }, expect.objectContaining({ run: 'r-1', dry: false })]);
-  expect(w.finds).toEqual([]);
 });
 
 test('Cancel sends nothing, and confirming sends one delete for the checked item', async ({ page }) => {

@@ -1,8 +1,6 @@
 package server
 
-// The four parts that can be ticked on or off: Dashboard, Automation, Reports
-// and Demos. A part that is off leaves the header (ui/src/lib/parts.js) and
-// this file refuses its API. Dashboard only reads: what its pages can change is
+// Disabling a part refuses its API. Dashboard only reads: what its pages can change is
 // Automation, so ticking Automation off leaves nothing there that writes.
 
 import (
@@ -25,7 +23,6 @@ const (
 	grpDashboard group = 1 << iota
 	grpAutomation
 	grpReports
-	grpDemos
 	grpLookup           // a picker's lookup, which also stays open while a damaged file is repaired
 	grpAlways group = 0 // sign-in, Settings and what the frame itself reads
 )
@@ -34,7 +31,6 @@ type groupSwitches struct {
 	Dashboard  bool `json:"dashboard"`
 	Automation bool `json:"automation"`
 	Reports    bool `json:"reports"`
-	Demos      bool `json:"demos"`
 	// Damaged: the saved file could not be read, so every part is off until an
 	// admin saves the ticks again. Never written to the file.
 	Damaged bool `json:"damaged,omitempty"`
@@ -45,7 +41,7 @@ func (s groupSwitches) allows(g group) bool {
 		return g == grpAlways || g&grpLookup != 0
 	}
 	return g == grpAlways || (s.Dashboard && g&grpDashboard != 0) || (s.Automation && g&grpAutomation != 0) ||
-		(s.Reports && g&grpReports != 0) || (s.Demos && g&grpDemos != 0)
+		(s.Reports && g&grpReports != 0)
 }
 
 // routeGroups names who may use each registered route: any one part switched on
@@ -73,43 +69,31 @@ var routeGroups = map[group][]string{
 		"/api/ipam/overlaps", "/api/ipam/cloud-plan", "/api/ipam/cloud-plan/spaces", "/api/ipam/subnets/unused", "/api/dns/zone-compare",
 	},
 	grpAutomation: {
+		"/api/demo-data", "/api/demo-data/remove", "/api/lab/state", "/api/lab/teardown", "/api/desk/plan", "/api/desk/run", "/api/desk/remove",
 		"/api/csp-audit", "/api/audit/export", "/api/actions/{id}/status",
 		"/api/csp/assets/preview", "/api/csp/assets/apply", "/api/csp/assets/undo",
 		"/api/dns/zone-copy/targets", "/api/dns/zone-copy/check", "/api/dns/zone-copy/stream", "/api/dns/zone-copy/remove",
 		"/api/ipam/addresses", "/api/ipam/addresses/", "/api/dns/records", "/api/dns/records/",
 		"/api/selfservice/allocate", "/api/edit/", "/api/edit/{type}/find",
 		"/api/provision/block", "/api/teardown/block", "/api/retag/block", "/api/provision/stream",
-		"/api/provision/site/stream", "/api/teardown/site/stream",
 		"/api/lists/inforank", "/api/lists/busiest", "/api/lists/never-add", "/api/lists/targets",
 		"/api/lists/apply", "/api/lists/watches", "/api/lists/watch", "/api/lists/proposal/apply",
 		"/api/block-domain", "/api/unblock-domain", "/api/made/find", "/api/made/delete", "/api/made/restore",
 	},
 	grpReports: {
+		"/api/protected-names", "/api/protected-names/preview", "/api/protected-names/apply", "/api/protected-names/undo", "/api/protected-names/demo",
 		"/api/csp/value-security", "/api/csp/value-platform", "/api/csp/value-daily",
 		"/api/chart/values", "/api/chart/cubes", "/api/chart/fields", "/api/chart/any",
 		"/api/health-report", "/api/topology",
 		"/api/best-practices", "/api/drift/check", "/api/protected-names/comparison", "/api/protected-names/comparison/dhcp",
 	},
-	grpDemos: {
-		"/api/demo/status", "/api/demo/preflight", "/api/vault/demo", "/api/provision/demo/stream",
-		"/api/teardown/demo/stream", "/api/provision/seed-demo/stream", "/api/teardown/seed-demo/stream",
-		"/api/demo-data", "/api/demo-data/remove", "/api/protected-names/demo",
-		"/api/lab/state", "/api/lab/grid", "/api/lab/preflight", "/api/lab/check",
-		"/api/lab/preview", "/api/lab/build", "/api/lab/resume", "/api/lab/teardown",
-	},
 	grpDashboard | grpAutomation: {"/api/lists/proposals", "/api/lists/items"},
 	grpDashboard | grpReports:    {"/api/visibility-counts"},
 	// A saved chart can sit on a page of any of these.
 	grpDashboard | grpAutomation | grpReports: {"/api/chart", "/api/chart/options"},
-	grpAutomation | grpReports:                {"/api/audit/log"},
-	grpAutomation | grpReports | grpDemos:     {"/api/desk/runs"},
-	grpAutomation | grpDemos:                  {"/api/desk/plan", "/api/desk/run", "/api/desk/remove", "/api/demo/regional-job"}, // regional-job is also how one site's build is found again after a cut
-	// Sample data (Demos) and real data share these; groupFor reads the request
-	// to tell which. Real data: the check is Reports, apply and undo (which
-	// change things) are Automation, so Reports only reads.
-	grpReports | grpDemos: {"/api/protected-names", "/api/protected-names/preview", "/api/protected-names/apply", "/api/protected-names/undo"},
+	grpAutomation | grpReports:                {"/api/audit/log", "/api/desk/runs"},
 	// The pickers' lookups, which Settings' checklist also reads.
-	grpDashboard | grpAutomation | grpReports | grpDemos | grpLookup: {
+	grpDashboard | grpAutomation | grpReports | grpLookup: {
 		"/api/ipam/spaces", "/api/ipam/blocks", "/api/ipam/subnets", "/api/dns/zones", "/api/desk/spaces",
 		"/api/templates", "/api/templates/validate",
 	},
@@ -139,8 +123,6 @@ func pathGroup(path string) group {
 		return false
 	}
 	switch {
-	case under("/api/lab/") || path == "/api/lab":
-		return grpDemos // anything added there later
 	// Every other /api/csp/ read feeds a Dashboard page.
 	case under("/api/csp/", "/api/incidents/"):
 		return grpDashboard
@@ -175,65 +157,10 @@ func peekBody(r *http.Request) map[string]any {
 func (d *Deps) groupFor(r *http.Request) group {
 	path := r.URL.Path
 	g := pathGroup(path)
-	switch {
-	case g == grpReports|grpDemos:
-		demo := r.URL.Query().Get("demo") == "1"
-		if r.Method == http.MethodPost { // the handlers go by the body
-			demo = protectedDemoFlag(peekBody(r))
-		}
-		if demo {
-			return grpDemos
-		}
-		if path == "/api/protected-names/apply" || path == "/api/protected-names/undo" {
-			return grpAutomation
-		}
-		return grpReports
-	case path == "/api/made/delete":
-		// One recorded demo item may be removed with only Demos on; everything
-		// else, including items Bloxsmith did not make, stays Automation.
-		if d.isDemoItem(r) {
-			return grpAutomation | grpDemos
-		}
-		return grpAutomation
-	case path == "/api/desk/run":
-		if anyStr(peekBody(r)["job"]) == "demo" {
-			return grpDemos
-		}
-		return grpAutomation
-	case path == "/api/desk/remove":
-		b := peekBody(r)
-		if anyStr(b["demo_change"]) != "" {
-			return grpDemos
-		}
-		if l := d.ledger(); l != nil {
-			if run, found, _ := l.Get(anyStr(b["run"])); found && (run.Job == "demo" || run.Job == demoDataJob) {
-				return grpDemos
-			}
-		}
+	if (path == "/api/protected-names/apply" || path == "/api/protected-names/undo") && !protectedDemoFlag(peekBody(r)) {
 		return grpAutomation
 	}
 	return g
-}
-
-// isDemoItem reports whether a delete names something a demo made, matched the
-// way madeDelete itself matches it.
-func (d *Deps) isDemoItem(r *http.Request) bool {
-	b := peekBody(r)
-	kind := anyStr(b["kind"])
-	if _, ok := madeKinds[kind]; !ok {
-		return false
-	}
-	id, valid := canonicalID(kind, anyStr(b["id"]))
-	l := d.ledger()
-	if !valid || l == nil {
-		return false
-	}
-	tenant, unknown := d.requestIdentity(r)
-	if unknown != "" {
-		return false
-	}
-	run, _, found := findMade(l, kind, id, tenant)
-	return found && (run.Job == "demo" || run.Job == demoDataJob)
 }
 
 var groupsMu sync.Mutex
@@ -278,25 +205,21 @@ func (f groupsFile) switches(has map[string]json.RawMessage) (groupSwitches, boo
 		if f.Version != 2 || f.Dashboard == nil || f.Automation == nil || f.Reports == nil || f.Demos == nil {
 			return groupSwitches{}, false
 		}
-		return groupSwitches{Dashboard: *f.Dashboard, Automation: *f.Automation, Reports: *f.Reports, Demos: *f.Demos}, true
+		return groupSwitches{Dashboard: *f.Dashboard, Automation: *f.Automation, Reports: *f.Reports}, true
 	}
 	if f.Product == nil || f.Health == nil || f.Demo == nil {
 		return groupSwitches{}, false
 	}
-	return groupSwitches{Dashboard: *f.Product, Automation: *f.Product, Reports: *f.Health, Demos: *f.Demo}, true
+	return groupSwitches{Dashboard: *f.Product, Automation: *f.Product, Reports: *f.Health}, true
 }
 
-// groupsLocked: only a MISSING file means there are none yet. They are then
-// decided and saved: Demos starts on only where this install already made
-// something with a demo tool, so an update never takes away its tear down. A
-// file that cannot be read or understood turns nothing back on.
 func (d *Deps) groupsLocked() groupSwitches {
 	if d.StateDir == "" {
 		return groupSwitches{Dashboard: true, Automation: true, Reports: true}
 	}
 	raw, err := os.ReadFile(filepath.Join(d.StateDir, "groups.json"))
 	if os.IsNotExist(err) {
-		s := groupSwitches{Dashboard: true, Automation: true, Reports: true, Demos: d.usedDemoTools()}
+		s := groupSwitches{Dashboard: true, Automation: true, Reports: true}
 		if err := d.saveGroups(s); err != nil {
 			d.logExc("groups", err)
 		}
@@ -342,8 +265,9 @@ func (d *Deps) groupsAnswer() groupsAnswer {
 
 func (d *Deps) saveGroups(s groupSwitches) error {
 	both := s.Dashboard && s.Automation
-	raw, err := json.Marshal(groupsFile{Version: 2, Dashboard: &s.Dashboard, Automation: &s.Automation, Reports: &s.Reports, Demos: &s.Demos,
-		Product: &both, Health: &s.Reports, Demo: &s.Demos})
+	legacyDemo := false
+	raw, err := json.Marshal(groupsFile{Version: 2, Dashboard: &s.Dashboard, Automation: &s.Automation, Reports: &s.Reports, Demos: &legacyDemo,
+		Product: &both, Health: &s.Reports, Demo: &legacyDemo})
 	if err != nil {
 		return err
 	}
@@ -352,28 +276,6 @@ func (d *Deps) saveGroups(s groupSwitches) error {
 		return err
 	}
 	return os.Rename(path+".tmp", path)
-}
-
-// usedDemoTools looks only at plain files, so it works while the vault is locked.
-func (d *Deps) usedDemoTools() bool {
-	if ents, _ := os.ReadDir(filepath.Join(d.StateDir, "demo", "runs")); len(ents) > 0 {
-		return true
-	}
-	if l := d.ledger(); l != nil {
-		rs, _ := l.List()
-		for _, run := range rs {
-			if run.Job == "demo" || run.Job == demoDataJob {
-				return true
-			}
-		}
-	}
-	log, _ := os.ReadFile(filepath.Join(d.StateDir, "audit_log.jsonl"))
-	for _, event := range []string{"demo-settings", "demo-build", "provision-seed-demo", "demo-data-setup"} {
-		if bytes.Contains(log, []byte(`"`+event+`"`)) {
-			return true
-		}
-	}
-	return false
 }
 
 func (d *Deps) withGroups(next http.Handler) http.Handler {
@@ -403,7 +305,7 @@ func (d *Deps) registerGroupRoutes(mux router) {
 		groupsMu.Lock()
 		s := d.groupsLocked()
 		groupsMidSave()
-		for name, field := range map[string]*bool{"dashboard": &s.Dashboard, "automation": &s.Automation, "reports": &s.Reports, "demos": &s.Demos} {
+		for name, field := range map[string]*bool{"dashboard": &s.Dashboard, "automation": &s.Automation, "reports": &s.Reports} {
 			if v, ok := b[name].(bool); ok {
 				*field = v
 			}
@@ -424,7 +326,7 @@ func (d *Deps) registerGroupRoutes(mux router) {
 			d.json(w, r, 500, map[string]any{"ok": false, "error": "The switches could not be saved: " + err.Error()})
 			return
 		}
-		d.auditAppend("groups-changed", httpx.Actor(r), map[string]any{"dashboard": s.Dashboard, "automation": s.Automation, "reports": s.Reports, "demos": s.Demos})
+		d.auditAppend("groups-changed", httpx.Actor(r), map[string]any{"dashboard": s.Dashboard, "automation": s.Automation, "reports": s.Reports})
 		d.json(w, r, 200, map[string]any{"ok": true, "groups": saved})
 	}))
 }

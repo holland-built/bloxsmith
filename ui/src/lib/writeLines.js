@@ -7,7 +7,6 @@
 // The button counts what will be made, and the caller builds the request from
 // the same ticks, so the count and the request never disagree.
 
-import { serverCost } from './realAccount.js'
 
 export const changesLabel = (n) => (n === 1 ? 'Make this change' : `Make these ${n} changes`)
 
@@ -110,57 +109,6 @@ export function networkLines({ res, cidr, name = '', blockText = '', size = '', 
     tech.push(`Reserve ${held.map((h) => h.address).join(', ')} in ${net}, so nothing hands them out`)
   }
   return { lines, tech, about: { what: net, where: blockText } }
-}
-
-// Set up a branch office and Get a demo ready (the site provisioner, through
-// /api/desk/run): every network, DHCP range, zone, reverse zone and host the
-// template makes, then for a demo its sample DNS names and the demo server.
-export function siteLines({ res, server = false }) {
-  if (!res) return { lines: [], tech: [] }
-  const lines = []
-  const tech = []
-  const subnets = Array.isArray(res.subnets) ? res.subnets : []
-  const ranges = Array.isArray(res.dhcp_ranges) ? res.dhcp_ranges : []
-  const hosts = Array.isArray(res.hosts) ? res.hosts : []
-  const reverse = (Array.isArray(res.reverse_zones) ? res.reverse_zones : []).filter((z) => z?.created !== false)
-  const zone = bareZone(res.dns_zone_fqdn)
-  for (const [i, n] of subnets.entries()) {
-    lines.push({ key: `net${i}`, fixed: true, title: `Make network ${n.address}${n.name ? ` named ${n.name}` : ''}` })
-  }
-  if (subnets.length) tech.push(`Create ${plural(subnets.length, 'network')}, each marked as made by Bloxsmith`)
-  for (const [i, r] of ranges.entries()) {
-    lines.push({ key: `range${i}`, fixed: true, title: `Add DHCP range ${r.start} to ${r.end}`, sub: r.name ? `Named ${r.name}.` : undefined })
-  }
-  if (ranges.length) tech.push(`Create ${plural(ranges.length, 'DHCP range')}`)
-  if (zone && res.dns_zone_created !== false) {
-    lines.push({ key: 'zone', fixed: true, title: `Make DNS zone ${zone}` })
-    tech.push(`Create the DNS zone ${zone}`)
-  }
-  for (const [i, z] of reverse.entries()) {
-    lines.push({ key: `rev${i}`, fixed: true, title: `Make reverse zone ${bareZone(z.fqdn)}`, sub: 'So looking up an address here finds its name.' })
-  }
-  if (reverse.length) tech.push(`Create ${plural(reverse.length, 'reverse zone')}`)
-  for (const [i, h] of hosts.entries()) {
-    const name = bareZone(h.fqdn || h.hostname)
-    lines.push({ key: `host${i}`, fixed: true, title: `Add host ${name}${h.ip ? ` at ${h.ip}` : ''}`, sub: 'Infoblox makes its DNS name with it.' })
-  }
-  if (hosts.length) tech.push(`Create ${plural(hosts.length, 'host')} with their DNS records made by Infoblox`)
-  const samples = Array.isArray(res.sample_names) ? res.sample_names : []
-  for (const [i, s] of samples.entries()) {
-    const [fqdn, type, addr] = String(s.label || '').split(' ')
-    lines.push({ key: `sample${i}`, fixed: true, title: addr ? `Add DNS name ${fqdn} pointing to ${addr}` : `Add DNS name ${fqdn}`, sub: `An ${type || 'A'} record in ${zone}.` })
-  }
-  if (samples.length) {
-    lines.push({ key: 'sample-ptr', title: 'Add the reverse records (PTR) for the sample names', on: false,
-      off: 'Build a demo cannot make reverse records for its sample names yet: its lab template makes no reverse zone.' })
-    tech.push(`Create ${plural(samples.length, 'DNS A record')} in ${zone} for the sample names`)
-  }
-  if (server && res.server) {
-    lines.push({ key: 'server', fixed: true, title: 'Build a demo DNS server', sub: `It joins the Infoblox Portal. ${serverCost(res.server)}`,
-      warn: res.server.ready ? undefined : `It cannot start yet: ${res.server.why} Turn it off on the form, or fix that on Demos > DNS server.` })
-    tech.push('Start a demo DNS server with the settings on Demos > Demo server')
-  }
-  return { lines, tech }
 }
 
 // A value the form sent, in words: tags as name=value, host addresses by address.

@@ -273,7 +273,7 @@ test('a pending or failed group save preserves its value and can be retried', as
     if (posts === 1) {
       await gate;
       await route.fulfill({ status: 500, json: { error: 'Test save refused', refused: true } });
-    } else await route.fulfill({ json: { ok: true, groups: { dashboard: false, automation: true, reports: true, demos: true } } });
+    } else await route.fulfill({ json: { ok: true, groups: { dashboard: false, automation: true, reports: true } } });
   });
   await page.goto('/#overview');
   await openSettings(page);

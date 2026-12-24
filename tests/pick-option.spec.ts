@@ -2,7 +2,6 @@ import { test, expect } from './fixtures';
 import type { Page } from '@playwright/test';
 import { pickOption } from './pick-option';
 import { installBaselineWorld } from './page-fixtures';
-import { startJob } from './wizard-helpers';
 
 for (const choice of ['berlin', 'Berlin Office', { value: 'berlin' }, { label: 'Berlin Office' }, { index: 1 }]) {
   test(`native select accepts ${JSON.stringify(choice)} and fires change`, async ({ page }) => {
@@ -102,7 +101,7 @@ test.describe('FilterSelect', () => {
     await page.route('**/api/desk/runs', (r) => r.fulfill(json({ runs: [] })));
     await page.route('**/api/desk/spaces*', (r) => r.fulfill(json({ spaces })));
     await page.route('**/api/ipam/spaces*', (r) => r.fulfill(json({ spaces })));
-    await startJob(page, 'demo');
+    await page.goto('/#provision');
     const field = page.locator('[data-automate-job]:not([hidden])').getByRole('combobox', { name: 'IP space', exact: true });
     await expect(field).toHaveValue('lab-IP-Space');
     return field;

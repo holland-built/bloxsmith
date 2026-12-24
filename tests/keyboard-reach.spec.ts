@@ -95,7 +95,7 @@ async function expectPaintsOnFocus(target: Locator, where: string) {
 // each define their own `inputCls` from the same source and were missed.
 const FILTER_TABS = [
   'overview', 'network', 'infra', 'assets', 'audit', 'incidents', 'dns',
-  'drift', 'automate?job=edit', 'automate?job=network&more=1', 'automate', 'demo',
+  'drift', 'automate?job=edit', 'automate?job=network&more=1', 'automate',
 ];
 
 for (const tab of FILTER_TABS) {
@@ -247,4 +247,3 @@ test('infra: the tab stop follows the rows when spacing changes without a render
   await density('comfortable');
   await expect(box).toHaveAttribute('tabindex', '0');
 });
-

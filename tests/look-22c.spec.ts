@@ -253,23 +253,3 @@ test('5: Delete another item says how the delete ended, and no other row can be 
   await page.getByRole('heading', { level: 1 }).click();
   await expect(page.locator('[data-found]')).toHaveCount(0);
 });
-
-const sse = (frames: object[]) => ({ status: 200, headers: { 'content-type': 'text/event-stream' }, body: frames.map((f) => `data: ${JSON.stringify(f)}\n\n`).join('') });
-test('5: Demo server says what a tear down removed', async ({ page }) => {
-  await install(page);
-  const status = { tenant: OLD, settings: {}, problems: [], unlocked: true, steps: [], runs: [{ change: 'c-1', tenant: OLD, status: 'ready', ip: '10.99.0.2', zone: 'demo.example.', vmid: 211, vmName: 'demo-211' }] };
-  const free = await oldOnly(page, '**/api/demo/status', status, { ...status, tenant: NEW });
-  const live: Route[] = [];
-  await page.route('**/api/teardown/demo/stream?*', (r) => (r.request().url().includes('dry=1')
-    ? r.fulfill(sse([{ done: true, dry: true, account: OLD, removes: ['VM 211 (demo-211)'] }])) : void live.push(r)));
-  await page.goto('/#demo');
-  await page.getByRole('button', { name: 'Tear down' }).click();
-  await page.getByRole('button', { name: 'Remove these' }).click();
-  await expect.poll(() => live.length).toBe(1);
-  await switchAccount(page);
-  await expect(main(page)).toContainText('Removing…');
-  await live[0].fulfill(sse([{ event: { step: 'remove', note: 'Deleted VM 211' } }, { done: true }]));
-  await expect(page.locator('[data-removal-result]')).toContainText('Deleted VM 211');
-  await free();
-  await expect(page.locator('[data-removal-result]')).toContainText('Deleted VM 211');
-});

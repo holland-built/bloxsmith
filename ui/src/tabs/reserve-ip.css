@@ -36,7 +36,7 @@ main .pick-cards button[aria-pressed][data-value] { border-radius:var(--radius-c
 .ip-next h3 { font-weight:600; }
 @media (pointer: coarse) { .ip-tick, .ip-more summary { min-height:44px; } .ip-more summary { align-content:center; } .ip-sum button { min-height:44px; } }
 
-/* Build a site and Create a network (BuildJob.jsx). */
+/* Create a network (BuildJob.jsx). */
 .build-clouds { display:flex; flex-wrap:wrap; gap:8px 20px; }
 .build-clouds legend { margin-bottom:8px; font-size:var(--text-copy); }
 .build-part { font-size:var(--text-copy); }

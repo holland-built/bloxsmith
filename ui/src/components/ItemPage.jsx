@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useState } from 'react'
+import { Fragment, useEffect, useRef, useState } from 'react'
 import { isNoPermission, useApi } from '../lib/api.js'
 import { copyText, itemActions } from '../lib/itemActions.js'
 import { useGroups } from '../lib/groups.js'
@@ -93,6 +93,12 @@ function ServerFacts({ r, name, checked }) {
   const services = useApi('/api/hub/health')
   const triage = useApi('/api/csp/host-triage')
   const [settings, setSettings] = useState(false)
+  const settingsRow = useRef(null)
+  function closeSettings() {
+    setSettings(false)
+    // The lazy button can replace the original opener while the drawer is open.
+    requestAnimationFrame(() => settingsRow.current?.querySelector('button')?.focus({ preventScroll: true }))
+  }
   const host = { id: r.id, name: r.display_name, ip: r.ip_address, ophid: r.ophid, host_type: r.host_type }
   const model = troubleshootHost(host, { triage, services })
   const stopped = model.services.rows
@@ -103,9 +109,9 @@ function ServerFacts({ r, name, checked }) {
     <div className="item-card" data-server-facts="">
       <DetailList rows={[...details('server', r), ['Last checked', checked], ['Services not running', serviceText]]} />
       <p className="text-copy text-muted">Infoblox lists only services that are not running, so this is not a full service list.</p>
-      {model.settings && <p><Button onClick={() => setSettings(true)} label="View settings for this server" /> <span className="text-copy text-muted">DNS and DHCP settings, passwords hidden.</span></p>}
+      {model.settings && <p ref={settingsRow}><Button onClick={() => setSettings(true)} label="View settings for this server" /> <span className="text-copy text-muted">DNS and DHCP settings, passwords hidden.</span></p>}
       <Actions kind="server" q={name} id={r.id} />
-      {settings && model.settings && <HostConfigViewer host={model.settings.host} onClose={() => setSettings(false)} />}
+      {settings && model.settings && <HostConfigViewer host={model.settings.host} onClose={closeSettings} />}
     </div>
   )
 }

@@ -1,6 +1,8 @@
 package server
 
 import (
+	"crypto/rand"
+	"encoding/hex"
 	"encoding/json"
 	"net/http"
 	"sync"
@@ -74,7 +76,7 @@ func (d *Deps) assetManagePreview(w http.ResponseWriter, r *http.Request, b map[
 		}
 		return true
 	})
-	id := newLabPreviewID()
+	id := newPreviewID()
 	expires := now.Add(previewLife)
 	d.assetPlans.Store(id, &assetSavedPlan{plan: p, tenant: tenant, expires: expires})
 	d.json(w, r, 200, map[string]any{"ok": true, "plan_id": id, "action": p.Action, "selected_count": p.SelectedCount, "change_count": len(p.Assets), "left_out_count": len(p.LeftOut), "assets": p.Assets, "left_out": p.LeftOut, "expires_at": expires, "method": "api", "method_label": "Infoblox API fallback"})
@@ -194,3 +196,10 @@ func (d *Deps) assetManageRun(w http.ResponseWriter, r *http.Request, b map[stri
 	out["left_out"] = current.LeftOut
 	d.json(w, r, 200, out)
 }
+func newPreviewID() string {
+	b := make([]byte, 16)
+	_, _ = rand.Read(b)
+	return hex.EncodeToString(b)
+}
+
+const previewLife = 10 * time.Minute

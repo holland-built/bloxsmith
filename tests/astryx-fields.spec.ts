@@ -46,10 +46,6 @@ for (const width of [1440]) for (const theme of ['light', 'dark']) {
     await expect(sheet.getByLabel('Provider address')).toBeVisible();
     await shot('ai-provider');
     await page.keyboard.press('Escape');
-    await page.goto('/#demo');
-    await page.getByRole('button', { name: 'Show all settings', exact: true }).click();
-    await expect(page.locator('#demo-pve')).toBeVisible();
-    await shot('demo');
     await page.route('**/api/vault/status*', route => route.fulfill({ json: { vaultMode: true, exists: true, unlocked: false, ready: false, tenants: [] } }));
     await page.reload();
     await expect(page.getByLabel('Passphrase', { exact: true })).toBeVisible();

@@ -58,7 +58,7 @@ func TestZoneCopy_StreamRejectsCrossSiteGET(t *testing.T) {
 func TestZoneCopy_WriteTargetUnchangedForOtherPaths(t *testing.T) {
 	t.Parallel()
 	f := newZoneCopyFixture(t)
-	for _, path := range []string{"/api/dns/records", "/api/provision/site/stream", "/api/dns/zone-copy/remove", "/api/dns/zone-copy/streaming"} {
+	for _, path := range []string{"/api/dns/records", "/api/provision/stream", "/api/dns/zone-copy/remove", "/api/dns/zone-copy/streaming"} {
 		r := httptest.NewRequest("POST", path, nil)
 		want, why := f.d.requestIdentity(r)
 		got, unknown := f.d.writeTarget(r, path)

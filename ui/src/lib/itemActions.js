@@ -45,13 +45,10 @@ function allActions({ kind, q, id, space } = {}) {
     return [
       { key: 'open', label: 'Open', href: itemHref({ kind, value, id }) },
       { key: 'network', label: 'Create a network here', href: hashFor('automate', { job: 'network', space: s }) },
-      { key: 'site', label: 'Build a site here', href: hashFor('automate', { job: 'branch', space: s }) },
       { key: 'overlaps', label: 'Show overlaps', href: hashFor('network', { overlaps: s, focus: 'overlaps' }) },
     ]
   }
   if (kind === 'block') {
-    // "Build a site here" is left out: a site build takes its address block
-    // from the site template, so no job can be told to use this one.
     return [
       { key: 'open', label: 'Open', href: blockHref({ value, id }) },
       { key: 'network', label: 'Create a network inside', href: hashFor('automate', { job: 'network', space, block: clean(id) || value }) },

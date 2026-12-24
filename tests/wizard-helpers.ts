@@ -13,7 +13,7 @@ export async function expectStep(box: Locator, number: number, title: string) {
   await expect(box.getByRole('heading', { level: 2, name: title, exact: true })).toBeVisible();
 }
 
-export const FIRST: Record<string, string> = { ip: 'Choose a network', network: 'Choose an address block', branch: 'Choose an IP space' };
+export const FIRST: Record<string, string> = { ip: 'Choose a network', network: 'Choose an address block' };
 // Choosing a job and opening Where are separate actions. This helper never
 // fills an answer or jumps past a requirement.
 export async function startJob(page: Page, id: string) {
@@ -24,11 +24,8 @@ export async function startJob(page: Page, id: string) {
     await expectStep(box, 1, FIRST[id]);
     return page.locator(`[data-automate-job="${id}"]:visible`);
   }
-  // Build a demo opens on its own first question, with the job already answered.
-  if (id !== 'demo') {
     await expectStep(box, 1, 'What do you want to do');
     await box.getByRole('button', { name: 'Next', exact: true }).click();
-  }
   await expectStep(box, 2, 'Where');
   return page.locator(`[data-automate-job="${id}"]:visible`);
 }
@@ -41,10 +38,9 @@ export async function nextStep(box: Locator, number: number, title: string) {
 
 // What the jobs with steps of their own call their third and last ones, and
 // the button that makes it; the others share theirs.
-export const detailsTitle = (id: string) => ({ ip: 'Name the device', network: 'Name the network', branch: 'Name your site' }[id] ?? 'Details');
-export const resultTitle = (id: string) => ({ ip: 'Address reserved', network: 'Network created', branch: 'Site built' }[id] ?? 'Built');
+export const detailsTitle = (id: string) => ({ ip: 'Name the device', network: 'Name the network' }[id] ?? 'Details');
+export const resultTitle = (id: string) => ({ ip: 'Address reserved', network: 'Network created' }[id] ?? 'Built');
 export const NETWORK = 'Create network';
-export const SITE = 'Build site and networks';
 
 /** Presses a card, or picks from the search box that stands in for a longer list. */
 export async function pickIn(box: Locator, label: string, value: string) {
@@ -76,14 +72,6 @@ export async function pickBlock(box: Locator, space: string, block: string) {
   await pickIn(box, 'IP space', space);
   await pickIn(box, 'Address block', block);
   await expectStep(box, 2, 'How big should it be?');
-}
-
-/** Build a site: the space, then the template, each opening the next step. */
-export async function pickTemplate(box: Locator, space: string, template: string) {
-  await pickIn(box, 'IP space', space);
-  await expectStep(box, 2, 'Choose a template');
-  await pickIn(box, 'Site template', template);
-  await expectStep(box, 3, 'Name your site');
 }
 
 // These helpers walk the visible controls; they never change the address to

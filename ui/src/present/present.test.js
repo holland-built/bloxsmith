@@ -104,7 +104,7 @@ test('each stop is a page of the app and has that page’s name', () => {
   })
   assert.deepEqual(stops, [
     ['overview', 'Dashboard', 'overview', 'Overview'], ['network', 'Dashboard', 'network', 'Networks'], ['servers', 'Dashboard', 'infra', 'Servers'],
-    ['dns', 'Dashboard', 'dns', 'DNS'], ['security', 'Dashboard', 'security', 'Security'], ['site', 'Automation', '', 'Build a site'], ['results', 'Reports', 'value', 'Results'],
+    ['dns', 'Dashboard', 'dns', 'DNS'], ['security', 'Dashboard', 'security', 'Security'], ['results', 'Reports', 'value', 'Results'],
   ])
   assert.deepEqual(checkSamples(stops.map(([id]) => id)).map((c) => c.title), stops.map(([, , , title]) => title))
 })

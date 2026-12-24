@@ -10,7 +10,6 @@ import { goToWizardStep } from './wizard-helpers';
 
 const json = (route: Route, body: unknown, status = 200) =>
   route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
-const sse = (...frames: unknown[]) => frames.map((f) => `data: ${JSON.stringify(f)}\n\n`).join('');
 
 const ZONE = { id: 'zone1', fqdn: 'example.com' };
 const SPACE = { id: 'space1', name: 'Default' };
@@ -220,73 +219,11 @@ test('4. clearing seen marks takes two steps', async ({ page }) => {
   await expect(box).not.toBeChecked();
 });
 
-const SITE_PREVIEW = sse({ step: 'plan' }, { done: true, result: { site: 'amer-lab', dry_run: true, subnets_deleted: [], dhcp_ranges_deleted: [], hosts_deleted: [] } });
-
-async function openSiteTeardown(page: Page) {
-  const seen: string[] = [];
-  await page.route('**/api/teardown/site/stream*', (route) => {
-    seen.push(route.request().url());
-    return route.fulfill({ status: 200, contentType: 'text/event-stream', body: SITE_PREVIEW });
-  });
-  await page.route('**/api/desk/spaces*', (r) => r.fulfill({ status: 404, body: '{}' }));
-  await page.goto('/#automate?job=branch&more=1');
-  await pickOption(page.getByRole('combobox').filter({ hasText: /baseline-site/ }).first(), 'baseline-site');
-  return { card: page.locator('[data-panel-id="provision-site-teardown"]'), seen };
-}
-
-test('5 and 6. teardown shows the real site name, needs an exact match, and typing keeps the preview', async ({ page }) => {
-  const { card, seen } = await openSiteTeardown(page);
-  await card.getByRole('button', { name: 'Preview', exact: true }).click();
-  await expect.poll(() => seen.length).toBe(1);
-  await expect(card.getByText('amer-lab', { exact: true })).toBeVisible();
-  const box = card.getByLabel(/Type the site name to confirm/i);
-  const apply = card.getByRole('button', { name: 'Tear down this site', exact: true });
-
-  await box.fill('baseline-site');
-  await expect(apply, 'typing must not cancel the preview').toBeVisible();
-  await expect(apply, 'the template name is not the site name').toBeDisabled();
-  await box.fill('AMER-LAB');
-  await expect(apply).toBeDisabled();
-  await box.fill('amer-lab');
-  await expect(apply).toBeEnabled();
-  expect(seen[0]).not.toContain('confirm=');
-  await apply.click();
-  await expect.poll(() => seen.length).toBe(2);
-  expect(seen[1]).toContain('confirm=amer-lab');
-});
-
-test('a teardown delete with an unconfirmed answer is not called deleted or kept', async ({ page }) => {
-  const body = sse({ step: 'plan' }, { done: true, result: {
-    site: 'amer-lab', dry_run: false, dns_zone_deleted: false, dns_zone_fqdn: 'site-amer-lab.example.com',
-    subnets_deleted: [], dhcp_ranges_deleted: [], hosts_deleted: [],
-    dns_zone_unknown: true,
-    unconfirmed_note: '1 item(s) may or may not have been deleted: site-amer-lab.example.com. Check them in the Editor.',
-  } });
-  await page.route('**/api/teardown/site/stream*', (route) => route.fulfill({ status: 200, contentType: 'text/event-stream', body }));
-  await page.route('**/api/desk/spaces*', (r) => r.fulfill({ status: 404, body: '{}' }));
-  await page.goto('/#automate?job=branch&more=1');
-  await pickOption(page.getByRole('combobox').filter({ hasText: /baseline-site/ }).first(), 'baseline-site');
-  const card = page.locator('[data-panel-id="provision-site-teardown"]');
-  await card.getByRole('button', { name: 'Preview', exact: true }).click();
-  const result = page.locator('[data-panel-id="provision-site-teardown-result"]');
-  await expect(result).toContainText('(result unknown)');
-  await expect(result).not.toContainText('(kept)');
-  await expect(result).toContainText('1 item(s) may or may not have been deleted: site-amer-lab.example.com. Check them in the Editor.');
-});
-
 test('7. a failed list never says there is nothing', async ({ page }) => {
   await page.route('**/api/desk/runs', (r) => json(r, { error: 'down' }, 500));
   await page.goto('/#made');
   await expect(page.getByRole('alert').first()).toBeVisible({ timeout: 20_000 });
   await expect(page.getByText(/^Nothing made in Bloxsmith/)).toHaveCount(0);
-});
-
-test('7. a failed demo status does not say there are no runs', async ({ page }) => {
-  await page.route('**/api/demo/status*', (r) => json(r, { error: 'down' }, 500));
-  await page.goto('/#demo');
-  const runs = page.locator('[data-panel-id="demo-runs"]');
-  await expect(runs.locator('[data-feed-unavailable]')).toBeVisible({ timeout: 20_000 });
-  await expect(runs.getByText('No demo runs yet.')).toHaveCount(0);
 });
 
 test('8. a failed load offers Try again, and it loads again', async ({ page }) => {
@@ -513,28 +450,6 @@ test('R1. changing the network stops an address check that is still running', as
   gate.release();
   await page.waitForTimeout(300);
   await expect(card.getByRole('button', { name: 'Confirm release' })).toHaveCount(0);
-});
-
-test('R2. a teardown preview whose inputs changed while it ran lands stale', async ({ page }) => {
-  const gate = deferred();
-  const seen: string[] = [];
-  await page.route('**/api/teardown/site/stream*', async (route) => {
-    seen.push(route.request().url());
-    await gate.held;
-    return route.fulfill({ status: 200, contentType: 'text/event-stream', body: SITE_PREVIEW });
-  });
-  await page.route('**/api/desk/spaces*', (r) => r.fulfill({ status: 404, body: '{}' }));
-  await page.goto('/#automate?job=branch&more=1');
-  await pickOption(page.getByRole('combobox').filter({ hasText: /baseline-site/ }).first(), 'baseline-site');
-  const card = page.locator('[data-panel-id="provision-site-teardown"]');
-  await card.getByRole('button', { name: 'Preview', exact: true }).click();
-  await expect.poll(() => seen.length).toBe(1);
-  await pickOption(page.locator('[data-panel-id="provision-site-request"] select').first(), 'Baseline Space');
-  gate.release();
-  await expect(card.getByText('inputs changed — preview again')).toBeVisible();
-  await expect(card.getByRole('button', { name: 'Tear down this site', exact: true })).toHaveCount(0);
-  await expect(card.getByText('amer-lab', { exact: true })).toHaveCount(0);
-  await expect(card.getByText('Press Preview to see the site name.')).toBeVisible();
 });
 
 for (const status of [401, 403]) {

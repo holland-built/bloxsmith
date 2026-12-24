@@ -44,8 +44,6 @@ Jobs and the only answers each may carry:
 - "ip": get one IP address. answers: name (what it is for).
 - "dns": add one DNS record. answers: name_in_zone (the label, or "@"), zone_name (the zone, like lab.example.com), type (A, AAAA, CNAME or TXT), value.
 - "network": make one new network. answers: cidr (a number 24 to 29), name.
-- "branch": set up a branch office site. answers: site (lowercase, hyphens), region (amer, emea or apac).
-- "demo": get a demo ready for a customer call. answers: customer (lowercase, hyphens), region (amer, emea or apac), include_server (true or false).
 Leave out any answer the request does not give. Never invent addresses, IDs or IP spaces.
 Reply with JSON only, no prose: {"jobs":[{"job":"...","answers":{...}}],"unclear":"what you could not map, or empty"}`
 
@@ -54,8 +52,6 @@ var planAnswers = map[string]map[string]string{
 	"ip":      {"name": "text"},
 	"dns":     {"name_in_zone": "text", "zone_name": "text", "type": "dnstype", "value": "text"},
 	"network": {"cidr": "cidr", "name": "text"},
-	"branch":  {"site": "site", "region": "region"},
-	"demo":    {"customer": "site", "region": "region", "include_server": "bool"},
 }
 
 // parsePlan reads the model's JSON and keeps only known jobs and answers in
@@ -98,13 +94,11 @@ func parsePlan(raw string) ([]map[string]any, string) {
 // (ui/src/lib/automateJobs.js and each job's form), for checkJob's sentences.
 var jobTitles = map[string]string{
 	"ip": "Reserve an IP", "dns": "Add a DNS record", "network": "Create a network",
-	"branch": "Build a site", "demo": "Build a demo",
 }
 
 var answerLabels = map[string]string{
 	"name": "Name", "name_in_zone": "Name", "zone_name": "Zone", "type": "Type", "value": "Value",
-	"cidr": "Size", "site": "Site name", "region": "Region", "customer": "Customer",
-	"include_server": "Include a demo server",
+	"cidr": "Size",
 }
 
 // checkJob is Ask AI's fill_job (internal/ai/fill_job.go): the same jobs and
@@ -135,9 +129,6 @@ func checkJob(job string, answers map[string]any) (map[string]any, string) {
 
 func cleanAnswer(kind string, v any) (any, bool) {
 	switch kind {
-	case "bool":
-		b, ok := v.(bool)
-		return b, ok
 	case "cidr":
 		n, ok := v.(float64)
 		if !ok || n < 24 || n > 29 || n != float64(int(n)) {
@@ -154,12 +145,6 @@ func cleanAnswer(kind string, v any) (any, bool) {
 	case "dnstype":
 		s = strings.ToUpper(s)
 		return s, dnsTypes[s]
-	case "region":
-		s = strings.ToLower(s)
-		return s, kitTemplates[s] != ""
-	case "site":
-		s = strings.ToLower(s)
-		return s, siteName.MatchString(s)
 	}
 	return clip(s, 120), true
 }
@@ -180,7 +165,6 @@ func jsonQuote(s string) string {
 // planSays describes a planned job from its checked answers only.
 func planSays(job string, a map[string]any) string {
 	str := func(k string) string { s, _ := a[k].(string); return s }
-	region := map[string]string{"amer": "the Americas", "emea": "Europe", "apac": "Asia Pacific"}[str("region")]
 	var parts []string
 	add := func(label, v string) {
 		if v != "" {
@@ -200,15 +184,6 @@ func planSays(job string, a map[string]any) string {
 			parts = append(parts, fmt.Sprintf("size /%d", n))
 		}
 		add("named", str("name"))
-	case "branch":
-		add("site", str("site"))
-		add("in", region)
-	case "demo":
-		add("for", str("customer"))
-		add("in", region)
-		if v, ok := a["include_server"].(bool); ok && !v {
-			parts = append(parts, "without a demo server")
-		}
 	}
 	if len(parts) == 0 {
 		return "Nothing filled in yet. Answer the questions in the form."

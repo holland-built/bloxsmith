@@ -98,7 +98,7 @@ test('1: every setting is found by its name, under a heading that says what the 
   for (const name of ['Infoblox API key', 'Name (optional)', 'Groq API key (optional)']) await expect(s.getByLabel(name, { exact: true })).toBeVisible();
   await button('Test');
   await go(page, 'Parts');
-  for (const name of ['Dashboard', 'Automation', 'Reports', 'Demos']) await expect(pane(page, 'Parts').getByRole('checkbox', { name })).toBeAttached();
+  for (const name of ['Dashboard', 'Automation', 'Reports']) await expect(pane(page, 'Parts').getByRole('checkbox', { name })).toBeAttached();
   await go(page, 'Allow changes');
   await expect(s.getByText('Changing this account')).toBeVisible();
   await expect(s.getByText('● Look only')).toBeVisible();

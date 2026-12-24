@@ -58,13 +58,7 @@ var tenantWritePaths = map[string]bool{
 	// they arrive as GETs — the reason IsMutating exists as a concept separate
 	// from the HTTP verb, and the reason this map is keyed by path. They are the
 	// ONLY entries here that a GET still reaches the lock for.
-	"/api/provision/stream":           true,
-	"/api/provision/site/stream":      true,
-	"/api/provision/seed-demo/stream": true,
-	"/api/teardown/site/stream":       true,
-	"/api/teardown/seed-demo/stream":  true,
-	"/api/provision/demo/stream":      true,
-	"/api/teardown/demo/stream":       true,
+	"/api/provision/stream": true,
 
 	// Address-block provisioning / teardown / retag.
 	"/api/provision/block": true,
@@ -91,13 +85,10 @@ var tenantWritePaths = map[string]bool{
 	"/api/made/delete":  true,
 	"/api/made/restore": true,
 
-	// Build a lab: writes to the Grid through the portal, and to the chosen cloud.
-	"/api/lab/build":    true,
-	"/api/lab/resume":   true,
+	// Remove a legacy lab: writes to the Grid through the portal, and to the chosen cloud.
 	"/api/lab/teardown": true,
 
-	// Set up and Remove a person's own demo data (server/demo_data.go).
-	"/api/demo-data":        true,
+	// Remove a person's own demo data (server/demo_data.go).
 	"/api/demo-data/remove": true,
 
 	// Security policy: adds and removes entries on a live block list.
@@ -158,7 +149,6 @@ var nonTenantWritePaths = map[string]bool{
 	"/api/csp/assets/preview":      true, // Resolves and saves a preview; no tenant write.
 	"/api/dns/zone-copy/check":     true, // Reads only; saves a short-lived plan in memory.
 	"/api/protected-names/preview": true, // Reads only.
-	"/api/lab/preview":             true, // Reads only; remembers the form on this machine.
 	"/api/protected-names/demo":    true, // In-memory sample objects only.
 
 	"/api/views":              true,
@@ -232,11 +222,7 @@ func tenantWriteOnGet(path string) bool {
 // /teardown/ shape tenantWriteOnGet uses, so a sixth stream stays fully locked
 // until someone has checked its dry path and added it.
 var dryPreviewStreams = map[string]bool{
-	"/api/provision/stream":           true,
-	"/api/provision/site/stream":      true,
-	"/api/provision/seed-demo/stream": true,
-	"/api/teardown/site/stream":       true,
-	"/api/teardown/seed-demo/stream":  true,
+	"/api/provision/stream": true,
 }
 
 // isDryPreview reports whether this request is a Preview: a GET or HEAD to one
@@ -275,7 +261,6 @@ func isDryPreview(r *http.Request, path string) bool {
 // its dry path.
 var dryPreviewPosts = map[string]bool{
 	"/api/dns/zone-copy/remove": true,
-	"/api/demo-data":            true,
 	"/api/demo-data/remove":     true,
 	"/api/selfservice/allocate": true,
 	"/api/dns/records":          true,

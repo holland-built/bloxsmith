@@ -25,13 +25,7 @@ type streamCase struct {
 
 func streamCases() []streamCase {
 	return []streamCase{
-		{"demoBuild", "operator", "/api/provision/demo/stream?dry=0", func(d *Deps) http.HandlerFunc { return d.demoBuildStream }},
-		{"demoTeardown", "operator", "/api/teardown/demo/stream?dry=0&change=c1", func(d *Deps) http.HandlerFunc { return d.demoTeardownStream }},
 		{"provisionSubnet", "operator", "/api/provision/stream?block=b1&dry=1", func(d *Deps) http.HandlerFunc { return d.provisionSubnetStream }},
-		{"provisionSite", "operator", "/api/provision/site/stream?template=x.yaml", func(d *Deps) http.HandlerFunc { return d.provisionSiteStream }},
-		{"provisionSeedDemo", "operator", "/api/provision/seed-demo/stream?dry=1", func(d *Deps) http.HandlerFunc { return d.provisionSeedDemoStream }},
-		{"teardownSite", "admin", "/api/teardown/site/stream?template=x.yaml", func(d *Deps) http.HandlerFunc { return d.teardownSiteStream }},
-		{"teardownSeedDemo", "admin", "/api/teardown/seed-demo/stream?dry=1", func(d *Deps) http.HandlerFunc { return d.teardownSeedDemoStream }},
 	}
 }
 

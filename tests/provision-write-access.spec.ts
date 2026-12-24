@@ -1,5 +1,5 @@
 import { test, expect, openSettings } from './fixtures';
-import { installBaselineWorld, openMode } from './page-fixtures';
+import { installBaselineWorld } from './page-fixtures';
 
 // A read-only tenant refuses every Apply before it starts, and EventSource
 // cannot read why. The page used to show only "Stream connection error". It now
@@ -16,31 +16,6 @@ function json(route: import('@playwright/test').Route, body: unknown, status = 2
 
 test.beforeEach(async ({ page }) => {
   await installBaselineWorld(page);
-});
-
-test('on a read-only tenant Preview runs, and Apply is off and says why', async ({ page }) => {
-  await page.route('**/api/vault/write-target*', (route) => json(route, READ_ONLY));
-  const seen: string[] = [];
-  await page.route('**/api/provision/seed-demo/stream*', (route) => {
-    seen.push(route.request().url());
-    return route.fulfill({ status: 200, contentType: 'text/event-stream', body: `data: ${JSON.stringify({ done: true, succeeded: 1, failed: 0, skipped: 0 })}\n\n` });
-  });
-  await page.goto('/#provision');
-  await expect(page.getByText('Baseline Tenant is look only.')).toBeVisible();
-
-  await openMode(page, 'Demo data');
-  await page.getByRole('button', { name: 'Preview', exact: true }).first().click();
-  await expect(page.getByRole('button', { name: 'Make demo data', exact: true })).toBeVisible();
-  expect(seen).toHaveLength(1);
-  expect(seen[0]).toContain('dry=1');
-
-  const make = page.getByRole('button', { name: 'Make demo data', exact: true });
-  await expect(make).toBeDisabled();
-  await expect(make).toHaveAccessibleDescription('This account is look only.');
-  await make.dispatchEvent('click');
-  await page.waitForTimeout(300);
-  await expect(page.getByText('Stream connection error')).toHaveCount(0);
-  expect(seen).toHaveLength(1); // no apply stream was opened
 });
 
 test('an admin switches the tenant to read-write after a confirm step, and the notice goes away', async ({ page }) => {

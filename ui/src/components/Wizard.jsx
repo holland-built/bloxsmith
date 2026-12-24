@@ -3,7 +3,7 @@ import { ColumnHeading } from './kit.jsx'
 import { FOCUS_RING, needsSentence } from './ui.jsx'
 import { setHashParams, useHashParams } from '../lib/hash.js'
 import { dropFinished, goBack, readDraft, saveDraft, opensJobStep, wizardStep, stepItems, stepName, wizardAction, needsFreshPreview, holdPage, moreOptionsHref } from '../lib/wizardState.js'
-import { firstStep, JOB_TITLES, opensAt } from '../lib/automateJobs.js'
+import { firstStep, JOB_TITLES } from '../lib/automateJobs.js'
 import { focusPageHeading } from '../lib/focusTrap.js'
 import './wizard.css'
 import './ax/choices.css'
@@ -31,10 +31,7 @@ const linkIn = () => /[?&](?!job=|step=)[^&=]+=/.test(window.location.hash)
 // `link` is the address `start` came from. Reserve an IP does this itself.
 export function JobWizardStart({ job, start, link, allowed, account, onMore, ...props }) {
   const hp = useHashParams()
-  // Build a demo opens on its own first question, so no chooser drops its last answers.
-  const named = opensAt(job) > 1
   const [started, setStarted] = useState(() => {
-    if (named) dropFinished(localStorage, job, account)
     return !readDraft(localStorage, `job-${job}`, account).completed
   })
   // Set by the form while its change is on its way.
@@ -62,7 +59,7 @@ export function JobWizardStart({ job, start, link, allowed, account, onMore, ...
   const go = (id) => setHashParams('automate', { job: id, step: firstStep(id) })
   const Form = ip ? ReserveIp : own ? BuildJob : QuickJob
   // An address that names no job asks which one, whatever step it names.
-  if (sending.current || (hp.job && (own || named || opensJobStep(hp.step, started)))) return <Suspense fallback={<p role="status">Loading your job…</p>}><Form key={`${job}:${form.n}`} job={job} start={ip ? start : form.start} account={account}
+  if (sending.current || (hp.job && (own || opensJobStep(hp.step, started)))) return <Suspense fallback={<p role="status">Loading your job…</p>}><Form key={`${job}:${form.n}`} job={job} start={ip ? start : form.start} account={account}
     sending={sending} allowed={allowed} onRestart={restart} onMore={onMore} {...props} /></Suspense>
   return <Wizard id={`job-${job}`} title="Do a job" route="automate" job={job} tenant={props.tenant} maxStep={1} footer={<MoreJobOptions job={job} onOpen={() => onMore?.(start)} />} steps={[
     { title: 'What do you want to do', body: <Suspense fallback={<p role="status">Loading the jobs…</p>}><JobChoices job={job} account={account} allowed={allowed} onPick={go} /></Suspense>,
@@ -77,7 +74,7 @@ export default function Wizard({ id, title, steps, flow, applyLabel = 'Apply', r
   // and late write replies must not preview or navigate that other job.
   const active = !job || !hp.job || hp.job === job
   // openAt: the step an address without one opens, also on a later visit.
-  const asked = hp.step || (openAt && opensAt(job))
+  const asked = hp.step || openAt
   const [requestedStep, setStep] = useState(asked || initialStep)
   const step = wizardStep(requestedStep, steps, maxStep, flow?.status)
   const [busy, setBusy] = useState(false)

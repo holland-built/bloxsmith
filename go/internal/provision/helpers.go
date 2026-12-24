@@ -19,7 +19,6 @@
 package provision
 
 import (
-	"encoding/binary"
 	"errors"
 	"fmt"
 	"net"
@@ -177,15 +176,6 @@ func TruthyDry(v any) bool {
 	return truthy(v, true)
 }
 
-// resolveBool is _resolve_bool (server.py:1361): param (CLI-flag stand-in) wins
-// over the YAML value; a real bool()/truthy() on the param, else bool(yaml).
-func resolveBool(paramVal, yamlVal any) bool {
-	if paramVal != nil && pyStr(paramVal) != "" {
-		return truthy(paramVal, false)
-	}
-	return !isFalsy(yamlVal)
-}
-
 // resolve is the params>yaml>fallback precedence helper shared by the config
 // builders (server.py:1552/2001): a non-empty param wins, then a non-empty yaml
 // value, then the fallback.
@@ -253,31 +243,4 @@ func isProperSubnet(child, parent *net.IPNet) bool {
 		return false
 	}
 	return true
-}
-
-// addOffset returns the IPv4 address `offset` above the network's base address
-// (Python `net.network_address + offset`). IPv4 only, matching the templates.
-func addOffset(n *net.IPNet, offset int) (net.IP, bool) {
-	v4 := n.IP.To4()
-	if v4 == nil {
-		return nil, false
-	}
-	base := binary.BigEndian.Uint32(v4)
-	out := make(net.IP, 4)
-	binary.BigEndian.PutUint32(out, base+uint32(offset))
-	return out, true
-}
-
-// ipInNet is Python `ip in net`.
-func ipInNet(ip net.IP, n *net.IPNet) bool { return n.Contains(ip) }
-
-// ipLess compares two IP strings numerically for the _block_sort_key min-pick
-// (server.py:1619). Unparseable addresses sort last, matching the 1<<128 guard.
-func ipKey(addr string) []byte {
-	ip := net.ParseIP(strings.TrimSpace(addr))
-	if ip == nil {
-		return []byte{0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff,
-			0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff}
-	}
-	return append([]byte{0x00}, ip.To16()...)
 }

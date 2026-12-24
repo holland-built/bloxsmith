@@ -121,7 +121,7 @@ test('Do a job on a desktop: the job fills the page, with the steps beside the c
   const steps = (await job.getByRole('list', { name: 'Steps' }).boundingBox())!;
   const choices = (await job.getByRole('radio').first().boundingBox())!;
   expect(steps.x + steps.width).toBeLessThan(choices.x);
-  await expect(job.getByRole('radio')).toHaveCount(5);
+  await expect(job.getByRole('radio')).toHaveCount(3);
   await expect(page.getByRole('navigation', { name: 'Jobs' })).toHaveCount(0);
 });
 

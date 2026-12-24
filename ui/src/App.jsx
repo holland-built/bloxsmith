@@ -32,10 +32,7 @@ const Value = lazy(() => import('./tabs/Value.jsx'))
 const Visibility = lazy(() => import('./tabs/Visibility.jsx'))
 const Ai = lazy(() => import('./tabs/Ai.jsx'))
 const ChartBuilder = lazy(() => import('./tabs/ChartBuilder.jsx'))
-const DemoServer = lazy(() => import('./tabs/DemoServer.jsx'))
-const Lab = lazy(() => import('./tabs/Lab.jsx'))
 const Automate = lazy(() => import('./tabs/AutomatePage.jsx'))
-const Demos = lazy(() => import('./tabs/Demos.jsx'))
 const DossierPage = lazy(() => import('./components/DossierPage.jsx'))
 import { PageHelp, Skeleton } from './components/ui.jsx'
 import { MACHINE_TEXT } from './lib/machineText.js'
@@ -77,7 +74,6 @@ import { JOB_TITLES, jobPageTitle } from './lib/automateJobs.js'
 import { PRESENT } from './lib/presentLink.js'
 import { JOB_WORDS, PAGE_NAMES, PAGE_WORDS } from './lib/pageNames.js'
 const HeaderHelp = lazy(() => import('./components/HeaderHelp.jsx'))
-import { PageTitle } from './components/kit.jsx'
 import { useHashParams } from './lib/hash.js'
 import { followHeader } from './lib/headerHeight.js'
 import { NavIcon } from './components/JobNav.jsx'
@@ -89,15 +85,7 @@ import './components/frame.css'
 import { BrandLogoImg } from './components/BrandLogo.jsx'
 import { useWriteTarget } from './lib/writeTarget.js'
 import { dropWaiting, pageHeld, whenFree } from './lib/wizardState.js'
-import { offNames, partsFor, pageOn, jobOn, useGroups } from './lib/groups.js'
-
-const Provision = lazy(() => import('./tabs/Provision.jsx'))
-const DemoData = () => (
-  <div className="px-6 py-5">
-    <PageTitle>Demo network</PageTitle>
-    <div className="job-page"><Provision mode="seed" /></div>
-  </div>
-)
+import { offNames, partsFor, pageOn, useGroups } from './lib/groups.js'
 
 const TABS = [
   { id: 'overview', label: PAGE_NAMES.overview, el: Overview },
@@ -121,15 +109,11 @@ const TABS = [
   { id: 'selfservice', label: PAGE_NAMES.selfservice, el: Automate, href: '#automate?job=ip', gate: 'made' },
   { id: 'provision', label: PAGE_NAMES.provision, el: Automate, href: '#automate?job=network&more=1', gate: 'made' },
   { id: 'editor', label: PAGE_NAMES.editor, el: Automate, href: '#automate?job=edit', gate: 'made' },
-  { id: 'demo-data', label: PAGE_NAMES['demo-data'], el: DemoData, gate: 'demos' },
-  { id: 'demo-ready', label: PAGE_NAMES['demo-ready'], el: Automate, href: '#automate?job=demo', gate: 'demos' },
   { id: 'drift', label: PAGE_NAMES.drift, el: Drift },
   { id: 'lists', label: PAGE_NAMES.lists, el: SiteLists },
   { id: 'protected-names', label: PAGE_NAMES['protected-names'], el: ProtectedNames },
   { id: 'protected-demo', label: PAGE_NAMES['protected-demo'], el: ProtectedNames },
   { id: 'made', label: PAGE_NAMES.made, el: Made },
-  { id: 'demo', label: PAGE_NAMES.demo, el: DemoServer },
-  { id: 'lab', label: PAGE_NAMES.lab, el: Lab },
   { id: 'ai', label: PAGE_NAMES.ai, el: Ai },
   { id: 'chart', label: PAGE_NAMES.chart, el: ChartBuilder },
 ]
@@ -165,9 +149,7 @@ function hashTab() {
   return PAGES.some((t) => t.id === h) ? h : 'moved'
 }
 
-// Demos is one page that lists every demo.
-const DEMOS_PAGE = { id: 'demos', label: 'Demos', el: Demos }
-const PAGES = [...TABS, ...HIDDEN_PAGES, DEMOS_PAGE]
+const PAGES = [...TABS, ...HIDDEN_PAGES]
 
 // Dev-only completeness check: a page in no part (lib/parts.js) has no tab lit
 // and no tick box, and its hash still works, so nothing else would say so.
@@ -288,6 +270,7 @@ export default function App() {
       ? (target?.reason || target?.error || 'Could not read the report setting.') : '',
   }
   const allowed = (id) => (id !== 'health-report' || healthReport.enabled) && pageOn(switches, TABS.find((t) => t.id === id)?.gate || id)
+  const [partsOpen, setPartsOpen] = useState(false)
   const [showAccounts, setShowAccounts] = useState(false)
   const [showHeaderHelp, setShowHeaderHelp] = useState(false)
   const [showBrand, setShowBrand] = useState(false)
@@ -372,12 +355,9 @@ export default function App() {
   // search, and its address says so instead of drawing the page.
   const switches = useGroups()
   const shownTabs = TABS.filter((t) => allowed(t.id)).map((t) => ({ ...t, words: PAGE_WORDS[t.id] || '' }))
-  const shownJobs = JOB_PICKS.filter((j) => jobOn(switches, j.id.split('=')[1]))
+  const shownJobs = switches.automation ? JOB_PICKS : []
   // Whether an address the search would open is switched on.
-  const opens = (hash) => {
-    const [id, query] = hash.split('?')
-    return id === 'automate' ? jobOn(switches, new URLSearchParams(query).get('job')) : allowed(id)
-  }
+  const opens = (hash) => allowed(hash.split('?')[0])
   const shownParts = PARTS.filter((p) => switches[p.id]).map((p) => ({ ...p, links: pagesIn(p, allowed) }))
   const foot = useState(null)
   // With Dashboard off, a plain address opens the first part there is.
@@ -385,7 +365,7 @@ export default function App() {
   useEffect(() => {
     if (landing && !location.hash) location.replace(landing)
   }, [landing])
-  const searchable = [...(allowed('demos') ? [{ ...DEMOS_PAGE, words: '' }] : []), ...shownJobs, ...(allowed('demos') ? [PRESENT] : [])]
+  const searchable = [...shownJobs, PRESENT]
   const Active = PAGES.find((t) => t.id === tab)?.el ?? Moved
 
   // A part switched off while one of its changes is on its way, or its result is
@@ -393,7 +373,8 @@ export default function App() {
   const opened = useRef('')
   const [, redraw] = useState(0)
   const waits = !allowed(tab) && opened.current === tab && pageHeld()
-  const shown = allowed(tab) || waits
+  // Keep an open job mounted so switching Automation off clears its preview but keeps the answers.
+  const shown = allowed(tab) || waits || ((partsOpen || showAccounts) && tab === 'automate' && opened.current === tab)
   useEffect(() => { opened.current = shown ? tab : '' }, [shown, tab])
   useEffect(() => {
     if (!waits) return undefined
@@ -411,8 +392,6 @@ export default function App() {
     setShowAccounts(true)
   }
   const focusSettings = () => (fromSide.current || !settingsBtnRef.current?.getClientRects().length ? sideSettings : settingsBtnRef).current?.focus({ preventScroll: true })
-  // A job is a destination of its own: Build a site has no menu line, but it
-  // has its own title and Help.
   const activeLabel = tab === 'automate' ? jobPageTitle(params.job) : PAGES.find((t) => t.id === tab)?.label ?? ''
   // WCAG 2.4.2. The tabs are a hash router, so the title is the only thing the
   // browser history and the window list say about where you are.
@@ -509,7 +488,7 @@ export default function App() {
                 <UpdateButton />
                 <details key={tab}><summary aria-label="Help and settings">•••</summary>
                   <div className="more-pages">
-                    <div className="frame-tools"><PageHelp anchor={activeLabel} /><PartsMenu buttonRef={settingsBtnRef} note={settingsNote} onSettings={openSettings} /></div>
+                    <div className="frame-tools"><PageHelp anchor={activeLabel} /><PartsMenu open={partsOpen} setOpen={setPartsOpen} buttonRef={settingsBtnRef} note={settingsNote} onSettings={openSettings} /></div>
                   </div>
                 </details>
               </header>

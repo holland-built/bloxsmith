@@ -84,13 +84,7 @@ var tenantWriteAuditEvents = map[string][]string{
 	"GET /api/dns/zone-copy/stream":  {"zone-copy"},
 	"POST /api/dns/zone-copy/remove": {"zone-copy-remove"},
 	// --- provisioning and teardown streams (SSE, hence GET) ------------------
-	"GET /api/provision/stream":           {"provision-subnet", "provision-subnet-error", "provision-subnet-unknown"},
-	"GET /api/provision/site/stream":      {"provision-site", "provision-site-error"},
-	"GET /api/provision/seed-demo/stream": {"provision-seed-demo", "provision-site-error"},
-	"GET /api/teardown/site/stream":       {"teardown-site", "teardown-site-error"},
-	"GET /api/teardown/seed-demo/stream":  {"teardown-seed-demo", "teardown-site-error"},
-	"GET /api/provision/demo/stream":      {"demo-build", "demo-build-error"},
-	"GET /api/teardown/demo/stream":       {"demo-remove", "demo-remove-error"},
+	"GET /api/provision/stream": {"provision-subnet", "provision-subnet-error", "provision-subnet-unknown"},
 
 	// --- address blocks ------------------------------------------------------
 	"POST /api/provision/block": {"provision-block", "provision-block-error"},
@@ -102,14 +96,11 @@ var tenantWriteAuditEvents = map[string][]string{
 	"POST /api/lists/proposal/apply": {"site-list-sync"},
 	"POST /api/made/delete":          {"made-delete"},
 	"POST /api/made/restore":         {"made-restore"},
-	"POST /api/demo-data":            {"demo-data-setup"},
-	"POST /api/lab/build":            {"lab-build", "lab-build-error"},
-	"POST /api/lab/resume":           {"lab-resume", "lab-resume-error"},
 	"POST /api/lab/teardown":         {"lab-teardown", "lab-teardown-error"},
 	"POST /api/demo-data/remove":     {"demo-data-remove"},
 	"POST /api/selfservice/allocate": {"selfservice-allocate", "selfservice-allocate-unknown", "selfservice-allocate-orphaned", "selfservice-allocate-record-unreadable", "selfservice-reserve-record-failed"},
 	"POST /api/dns/records":          {"dns-record-create", "dns-record-create-unreadable"},
-	"POST /api/desk/run":             {"desk-build", "demo-build", "demo-build-error"},
+	"POST /api/desk/run":             {"desk-build"},
 	"POST /api/desk/remove":          {"desk-remove", "demo-remove", "demo-remove-error"},
 	"PATCH /api/dns/records":         {"dns-record-update", "dns-record-update-unreadable"},
 	"DELETE /api/dns/records/":       {"dns-record-delete", "dns-record-delete-error"},
@@ -659,7 +650,7 @@ func TestTenantWriteAuditHarvestResolvesTheHardShapes(t *testing.T) {
 		// Passed as a parameter: blockDomain -> auditOutcome(event, ...) -> auditAppend(event, ...).
 		{"POST /api/block-domain", "block-domain", "an event name passed through a helper's parameter"},
 		// Reached only through a deferred call: recoverStream.
-		{"GET /api/provision/site/stream", "stream-aborted", "an event reached only through a deferred call"},
+		{"GET /api/provision/stream", "stream-aborted", "an event reached only through a deferred call"},
 		// Reached through a helper the handler calls for its own reasons.
 		{"POST /api/teardown/block", "rbac_denied", "an event reached through roleGate"},
 	}

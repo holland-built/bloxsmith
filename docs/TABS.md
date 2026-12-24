@@ -2,16 +2,15 @@
 
 ### Moving around
 
-Bloxsmith has four parts, side by side at the top: Dashboard, Automation, Reports and Demos. Click a part to open it. Its other pages stand in one row beside the page title.
+Bloxsmith has three parts, side by side at the top: Dashboard, Automation and Reports. Click a part to open it. Its other pages stand in one row beside the page title.
 
 | Part | Pages in the row | Also in this part |
 |---|---|---|
 | Dashboard | Overview, Networks, DNS, Devices, Servers, Security | Morning review, Incidents and Ask AI |
 | Automation | Made in Bloxsmith, History, Deleted | Activity, and every job under New |
-| Reports | Setup check, Results, Compare a site, Coverage gaps, Risky names, Charts, Grid health | Nothing else |
-| Demos | Demos | Build a demo, DNS server, Demo network, Lab and Practice with a risky name |
+| Reports | Setup check, Results, Compare a site, Coverage gaps, Risky names, Charts, Grid health | Practice with a risky name, Present a demo and Check readiness |
 
-New, on Automation, starts a job: an IP address, a DNS record, a network, a site, a blocked website, or one you describe to the AI. Under the line are the jobs that change or remove one thing.
+New, on Automation, starts a job: an IP address, a DNS record, a network, a blocked website, or one you describe to the AI. Under the line are the jobs that change or remove one thing.
 
 Search, the magnifying glass at the top, finds pages, jobs, addresses, networks and names. It also takes a question for the AI. Type the name of a page or job and press Enter to open it; older names such as Provision and Editor work too.
 
@@ -19,7 +18,7 @@ Search, the magnifying glass at the top, finds pages, jobs, addresses, networks 
 
 The last button at the top opens Parts and settings.
 
-1. Tick or untick Dashboard, Automation, Reports and Demos. Unticked, a part goes from the top, and the server refuses its reads and changes. Nothing is deleted. The last one left cannot be unticked.
+1. Tick or untick Dashboard, Automation and Reports. Unticked, a part goes from the top, and the server refuses its reads and changes. Nothing is deleted. The last one left cannot be unticked.
 2. Look picks light, dark, or Auto, which follows your computer.
 3. Show every panel opens every panel of a page. Without it, a page starts with its first answer and the other panels are behind their names.
 4. Settings holds everything else. Settings > Parts has the same four ticks.
@@ -36,7 +35,7 @@ Bloxsmith is made for a computer screen, not a phone.
 
 ### Preview and changes
 
-Preview checks a proposed change without making it. Read every line before pressing Apply or the job's build button. Changing an answer clears the preview. A longer network, site or demo form checks the plan again when you apply it, so changes in Infoblox can change that plan.
+Preview checks a proposed change without making it. Read every line before pressing Apply or the job's build button. Changing an answer clears the preview. The longer network form checks the plan again when you apply it, so changes in Infoblox can change that plan.
 
 Delete has its own confirmation. It permanently removes the items named in that confirmation. On a look only account, write buttons are off. Use Settings > Allow changes to allow changes to the account you intend to use.
 
@@ -64,18 +63,12 @@ Arrange panels opens the list of panels. Move up and Move down change their orde
 | Reserve an IP | Changes your Infoblox |
 | Add a DNS record | Changes your Infoblox |
 | Create a network | Changes your Infoblox |
-| Build a site | Changes your Infoblox |
 | Return an IP | Changes your Infoblox |
 | Edit DNS record | Changes your Infoblox |
 | Create or edit an item | Changes your Infoblox |
 | Block or allow websites | Changes your Infoblox |
 | History | Look only |
 | Made in Bloxsmith | Changes your Infoblox |
-| Demos | Look only |
-| Build a demo | Changes your Infoblox |
-| DNS server | Changes your Infoblox |
-| Demo network | Changes your Infoblox |
-| Lab | Changes your Infoblox |
 | Practice with a risky name | Look only |
 | Setup check | Look only |
 | Grid health | Look only |
@@ -387,7 +380,7 @@ What it can change: Look only. It lists differences and does not fix them.
 2. Check the IP space.
 3. Press Compare.
 
-Missing means the template has an item that Infoblox does not. Changed means a value differs. Extra means an item exists only in Infoblox. Changing the template or space clears the result. Use Build a site for missing items or Create or edit an item for a specific change.
+Missing means the template has an item that Infoblox does not. Changed means a value differs. Extra means an item exists only in Infoblox. Changing the template or space clears the result. Use Create or edit an item for a specific change.
 
 <a id="build-a-chart"></a>
 
@@ -450,13 +443,13 @@ Some teams need a ticket number on every change. In **Settings**, under **Allow 
 
 With it on, a **Change reference** box appears next to every **Apply** button. **Apply** stays off until the box holds a ticket number such as CHG0012345. Use letters, numbers, dashes and underscores, up to 64 characters, with no spaces. Bloxsmith keeps the last number you typed until you close the browser window, so a run of changes under one ticket asks once. **Preview** never asks, and changes nothing.
 
-Bloxsmith saves the number on what it makes, as a tag called `change_ref` and at the start of the comment in square brackets. An edit adds the number to the tags and comment already there and keeps everything else. If Bloxsmith cannot read the item first, it does not make the edit. Deleting and tearing down need a number too, but nothing is left to tag, so the number goes only into **Activity**. These jobs tag the number on what they make: every job on Make a change, Regional sites, and Create or edit an item. For lab builds, your demo space, website lists, risky names, block and unblock domain, and the retag in Create or edit an item, the number goes only into **Activity**. Those changes still need a number.
+Bloxsmith saves the number on what it makes, as a tag called `change_ref` and at the start of the comment in square brackets. An edit adds the number to the tags and comment already there and keeps everything else. If Bloxsmith cannot read the item first, it does not make the edit. Deleting and tearing down need a number too, but nothing is left to tag, so the number goes only into **Activity**. These jobs tag the number on what they make: every job on Make a change and Create or edit an item. For website lists, risky names, block and unblock domain, and the retag in Create or edit an item, the number goes only into **Activity**. Those changes still need a number.
 
 If a change reaches the server without a valid number, the server refuses it and the page says "needs a change reference. Nothing was changed." With the switch off, nothing changes anywhere.
 
 ### How do I run a job?
 
-1. **What do you want to do:** choose a job and press Next. Reserve an IP, Create a network and Build a site skip this step when you open them by name, and have steps of their own.
+1. **What do you want to do:** choose a job and press Next. Reserve an IP and Create a network skip this step when you open them by name, and have steps of their own.
 2. **Where:** choose the IP space or DNS zone.
 3. **Details:** fill in the name and other answers, then press Next.
 4. **Check what will be made:** the preview opens automatically. Read every proposed change before pressing the last button, which is named after the job.
@@ -468,15 +461,13 @@ Preview works on a look only account. The last button then reads "Preview only, 
 
 Other things you can do, on the first step, opens Describe a job, Return an IP or Edit DNS record. Describe a job suggests jobs from one sentence and fills what it can. Check the answers before writing anything.
 
-More options opens the longer network, site or demo form. The site form can build a saved template as it is or tear down a site. The longer forms check the plan again when you apply it.
+More options opens the longer network form. It checks the plan again when you apply it.
 
 Safe answers are remembered for the same account. Passwords, keys and previews are never saved. Start another clears the finished job's answers.
 
-While Demos is ticked, examples stand above the address, DNS name and network questions, behind their name. Choosing one fills answers and changes nothing. Examples use your demo space, or your real records when the account is look only and demo data is not ready.
-
 The check step offers Ansible and Terraform recipes for one address, one DNS name or one network when the recipe can make every requested change. Extra DNS names, device reservations, a custom lifetime, reverse records and cloud reservations may make a recipe unavailable.
 
-Made in Bloxsmith lists completed work and items left by failed jobs. A full form's Tear down control removes work made by that form.
+Made in Bloxsmith lists completed work and items left by failed jobs.
 
 ## Describe a job
 
@@ -545,27 +536,7 @@ What it can change: Changes your Infoblox. It makes one network, and a DNS zone 
 4. **Check what will be made:** read the network you would get, then press Create network. If the block has no free network of that size, pick another block or a smaller size.
 5. **Network created:** read what was made and how to undo it. Start another opens a fresh job.
 
-More options opens the full form, with any size, a comment or a matching DNS zone. The full form checks the plan again when you apply it. To set up a whole office, use Build a site.
-
-## Build a site
-
-What it is for: Set up an office from a saved site template.
-When to use it: Use it when a new office should match your other offices.
-What it can change: Changes your Infoblox. It can make networks, DNS zones, DHCP ranges and hosts.
-
-### How do I build a site?
-
-1. **Choose an IP space:** your only or usual one is already picked, and the page says why.
-2. **Choose a template:** pick the saved site template to follow.
-3. **Name your site:** use small letters, numbers and hyphens. Press Preview.
-4. **Check what will be made:** read every network, zone, DHCP range and host, then press Build site and networks.
-5. **Site built:** the page lists what was created, what was skipped and why, and anything that may be left behind. It also says how to undo the job. Start another opens a fresh job.
-
-If a build stops part way, Bloxsmith takes out what it had made. Anything it could not take out is listed on the same step, with a link to Made in Bloxsmith.
-
-Existing items are skipped where the template allows it. More options opens the full form, which can build a template as it is. The full form checks the plan again when you apply it.
-
-Tear down this site previews a permanent removal. It needs an administrator token and the site name typed in. Use the same full form to remove a site made there.
+More options opens the full form, with any size, a comment or a matching DNS zone. The full form checks the plan again when you apply it.
 
 ## Return an IP
 
@@ -664,7 +635,7 @@ A network or zone that now holds items the job did not make stays. An address bl
 
 To delete an item that is not in the list, press New, then Delete any item. It opens its own page, where you find the item by name or address. Policies cannot be deleted here. Use the Infoblox Portal for those.
 
-Whole-job Remove and demo servers are separate from Undo all. Full forms have their own Tear down controls. Old jobs with no recorded account may not be removable here; the row says why.
+For earlier work outside Undo all, open **Older labs and personal examples** or **Older demo servers** under Made in Bloxsmith. Review what will be removed before confirming. Old jobs with no recorded account may not be removable here; the row says why.
 
 ### Restore a deleted item
 
@@ -676,85 +647,6 @@ Whole-job Remove and demo servers are separate from Undo all. Full forms have th
 It gets a new ID. Anything that pointed at the old one will not point at this one. Restore uses the saved copy and the fields shown in the preview; it does not recreate missing parents or restore old links to the item. An old row marked Deleted before Bloxsmith kept a copy cannot be restored. Unsupported kinds, deletes from another account and items already restored have no Restore link.
 
 A look only account can preview, but Restore it stays off. If the preview is refused, its reason appears with no Restore it button. If Infoblox refuses the change, the result says Nothing was restored and gives the reason. If the answer is uncertain or the item was created but its history could not be saved, check the stated result in Infoblox before trying again. Escape closes the card.
-
-## Demos
-
-What it is for: Pick a way to practise, or prepare an account for a demo.
-When to use it: Use it before a customer call, or to try a job with sample items.
-What it can change: Look only. The list changes nothing, but everything under Real account makes real changes.
-
-### How do I choose between samples and a demo account?
-
-1. Press Present beside Customer demo to show a customer Bloxsmith on sample data. Check readiness first to see that every sample is ready.
-2. Press Start beside Risky names to practise. Nothing in your Infoblox account changes.
-3. Use the lines under Real account to create real items for a demo.
-4. Check the account name at the top before you create anything, and never use a customer's account.
-5. Use Demos built and removed to open, undo or delete what you made earlier.
-
-<a id="demo-server"></a>
-
-## DNS server
-
-What it is for: Set up and build a demo DNS server in five steps.
-When to use it: Use it to show a Proxmox server being built and answering a DNS lookup.
-What it can change: Changes your Infoblox. It also builds a server on Proxmox after Preview and Build it. Tear down has its own confirmation.
-
-### How do I build a demo server?
-
-1. Enter your Proxmox host.
-2. Enter the demo network.
-3. Choose the image, sign-up code and size; Next saves these settings securely.
-4. Press Next to check what will be made. Follow any fix shown beside a failed check, then press Preview again.
-5. Read the account, the items and the server size, then press Build it. Built shows the result.
-
-Show all settings opens the full form, including the start of each demo server name. The sign-up code is never saved in your browser or the page address. Proxmox uses this computer’s saved sign-in key.
-
-It builds a server on Proxmox, waits for it to join the Infoblox Portal, starts DNS and checks that a name answers. Use a demo account. The Docker version cannot run this job.
-
-A build goes on if you leave the page. The page shows it when you come back, and a second build cannot start until it ends.
-
-Tear down lists the items and the account first. It removes only items that still belong to the run. If it stops part way, the result lists what was removed and what still has to be checked. The shared demo network stays for another run. See [Demo server setup](DEMO_SERVER.md) for the one-time setup.
-
-<a id="demo-data"></a>
-
-<a id="regional-sites"></a>
-
-## Demo network
-
-What it is for: Build sample networks and sites for selected regions or clouds.
-When to use it: Use it to fill a demo account before a presentation.
-What it can change: Changes your Infoblox. It makes real items in the account you select.
-
-### How do I fill a demo account?
-
-1. Pick the demo IP space.
-2. Tick the regions and clouds to include.
-3. Press Preview.
-4. Read the sites to be made before pressing Make demo data.
-
-The Seed demo form uses the template library and makes real networks, DNS zones, ranges and hosts. Keep it on a demo account. Progress names failed templates as well as successful ones. The result lists what was made, what was already there and what did not finish. Press Preview and Make demo data again to make only the rest. If the result says a site may be half made, tear that site down first, because a site with anything left in it is skipped. You can leave or reload the page while it runs; a second run cannot start until it ends. The page shows the job that is running, or the last one on this account, until Bloxsmith restarts. Demos built and removed shows it too. Only someone who can run the job sees what it did; anyone else sees that one is running or has ended.
-
-Tear down demo removes the selected regions' demo sites. It needs an administrator token and DELETE typed in. Preview the removal before applying it. The preview names the account, and a change of account after it blocks the removal. A reverse DNS zone listed as kept in the preview is deleted if only the demo sites you are removing use it.
-
-<a id="get-a-demo-ready"></a>
-
-## Build a demo
-
-What it is for: Build a customer demo with a network, sample names and, if you want one, a demo server.
-When to use it: Use it when you want one job to prepare a demo.
-What it can change: Changes your Infoblox. It creates a network and DNS names, and a Proxmox server only if you tick it.
-
-### How do I prepare a customer demo?
-
-1. Open Build a demo. It opens on Where.
-2. In Where, choose the IP space for the demo.
-3. In Details, enter the customer name and region. The demo server is off until you tick it.
-4. Press Next to read the account and the proposed work, then press Build it.
-5. Read the Built result. Start another opens a fresh job.
-
-More options opens the longer form for several regions or clouds, or for tearing demo data down. The demo server uses the settings saved on Demo server.
-
-With a demo server the job takes about 15 minutes, and the server runs on your own Proxmox computer until you remove it. The job keeps going if you close the page. The recent-work list shows its progress. If the server does not join the Infoblox Portal, check the join token on Demo server. Remove the failed demo before building it again.
 
 <a id="visibility"></a>
 
@@ -810,29 +702,6 @@ What it can change: Look only. The buttons change sample items only, not your In
 4. Press Reset demo data to remove the sample items.
 
 Preview and Apply demonstrate a policy change inside the sandbox. They do not change a customer account.
-
-<a id="build-a-lab"></a>
-
-## Lab
-
-What it is for: Build one lab in a NIOS Grid and one cloud: AWS, Azure or Google Cloud.
-When to use it: Use it to show the same network and names in both places.
-What it can change: Changes your Infoblox. It also creates or removes items in the selected cloud.
-
-### How do I build the lab?
-
-1. Enter who the lab is for, its Grid space and parent block, and choose one cloud.
-2. Enter the AWS profile, Azure subscription or Google Cloud project, plus that cloud's region.
-3. Press Preview.
-4. Read the plan before pressing Build.
-
-The computer running Bloxsmith needs OpenTofu and the selected cloud's signed-in command line tool: `aws`, `az` or `gcloud`. Bloxsmith does not save cloud keys. It remembers the cloud and its profile, subscription or project after a successful preview. The size choices show usable addresses for that cloud: AWS and Azure reserve five addresses per network; Google Cloud reserves four. The Infoblox Portal may take about 12 minutes to catch up with the Grid.
-
-The page names the Infoblox connection and account before you build or delete. If it cannot tell, or the account changed after Preview, the button stays off.
-
-A build or tear down goes on if you leave the page. The page shows it when you come back, and nothing else can start until it ends.
-
-Tear down lists its items first. The result then lists what was deleted, kept on purpose, left in place with the reason, and not deleted yet. Press Tear down again to delete only what is still there. It keeps a network, zone or cloud network that now holds something else. It refuses a different Infoblox account or cloud account, subscription or project. Checking that DNS names answer is not done by this page.
 
 <a id="health-check-report"></a>
 

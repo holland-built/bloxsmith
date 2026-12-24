@@ -21,7 +21,7 @@ async function world(page: Page, w: World = {}) {
   const session = await installBaselineWorld(page);
   const label = w.label ?? 'Baseline Tenant';
   await page.route('**/api/vault/status*', (r) => json(r, { exists: true, ready: true, unlocked: true, vaultMode: true, active: 'baseline-tenant',
-    tenants: [{ id: 'baseline-tenant', label }, ...(w.two ? [{ id: 'second', label: 'Second account' }] : [])], groups: { dashboard: true, automation: true, reports: true, demos: true, ...w.groups } }));
+    tenants: [{ id: 'baseline-tenant', label }, ...(w.two ? [{ id: 'second', label: 'Second account' }] : [])], groups: { dashboard: true, automation: true, reports: true, ...w.groups } }));
   await page.route('**/api/vault/write-target*', (r) => json(r, { known: true, tenant: w.tenant ?? 'baseline-tenant/-', label, writable: w.writable ?? false }));
   if (w.failed) await page.route('**/api/data*', (r) => json(r, { subnets: [], leases: [], hosts: [], zones: [], dnsViews: [], secPolicies: [], feeds: [], auditLogs: [], _totals: { degraded: true }, _meta: { subnets: 'error', hosts: 'error', leases: 'error' } }));
   const writes: string[] = [];
@@ -48,7 +48,7 @@ const lowContrast = (page: Page) => page.evaluate(() => {
 for (const [width, height] of SIZES) test(`13: ${width}px in light and dark: every word of the frame can be read`, async ({ page }) => {
   await world(page);
   await page.setViewportSize({ width, height });
-  for (const id of ['overview', 'made', 'value', 'demos']) {
+  for (const id of ['overview', 'made', 'value']) {
     await page.goto(`/#${id}`);
     await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible();
     await expect(foot(page).locator('[data-write]')).toHaveText('Look only');
@@ -436,7 +436,7 @@ test.describe('touch', () => {
   test('R4-2: a search still loading closes with a tap beside it, and the page behind is not pressed', async ({ page }) => {
     await world(page);
     await slowSearch(page);
-    await page.goto('/#demos');
+    await page.goto('/#network');
     const behind = page.locator('main a[href^="#"]').first();
     await behind.scrollIntoViewIfNeeded();
     const at = (await behind.boundingBox())!;
@@ -448,10 +448,10 @@ test.describe('touch', () => {
     const y = at.y + at.height / 2;
     expect(y < bar.y || y > bar.y + bar.height, 'the link is clear of the search box').toBe(true);
     await page.touchscreen.tap(at.x + at.width / 2, y);
-    await expect(page).toHaveURL(/#demos$/);
+    await expect(page).toHaveURL(/#network$/);
     await expect(search).toHaveCount(0);
     await expect(find).toBeFocused();
-    await expect(page).toHaveURL(/#demos$/);
+    await expect(page).toHaveURL(/#network$/);
   });
 });
 

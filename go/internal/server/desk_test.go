@@ -1,7 +1,6 @@
 package server
 
 import (
-	"bloxsmith/internal/freecheck"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -15,7 +14,7 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"bloxsmith/internal/demo"
+	demo "bloxsmith/internal/democleanup"
 	"bloxsmith/internal/edit"
 	"bloxsmith/internal/rest"
 	"bloxsmith/internal/runs"
@@ -475,58 +474,11 @@ func TestRankSpaces_YoursFirstThenRoom(t *testing.T) {
 	}
 }
 
-// siteResult is what the site provisioner returns for a built branch office.
-func siteResult(zoneCreated bool) map[string]any {
-	return map[string]any{"ok": true,
-		"subnets":          []any{map[string]any{"id": "ipam/subnet/s-9", "address": "10.9.0.0/29", "name": "bench"}},
-		"dhcp_ranges":      []any{map[string]any{"id": "ipam/range/g-1", "start": "10.9.0.2", "end": "10.9.0.5"}},
-		"dns_zone_id":      "dns/auth_zone/z-1",
-		"dns_zone_fqdn":    "acme.lab.example.com.",
-		"dns_zone_created": zoneCreated,
-		"reverse_zones":    []any{map[string]any{"id": "dns/auth_zone/rz-1", "fqdn": "0.9.10.in-addr.arpa.", "created": false}},
-		"hosts":            []any{map[string]any{"id": "ipam/host/h-1", "fqdn": "jump01.acme.lab.example.com"}, map[string]any{"id": "(dry-run)"}},
-		"unknown_ids":      []any{},
-	}
-}
-
-func objectKinds(objs []runs.Object) string {
-	var out []string
-	for _, o := range objs {
-		out = append(out, o.Kind+":"+o.ID)
-	}
-	return strings.Join(out, " ")
-}
-
-func TestSiteObjects_RecordsOnlyWhatThisRunMade(t *testing.T) {
-	objs, _ := siteObjects(siteResult(true))
-	want := "host:ipam/host/h-1 dns_zone:dns/auth_zone/z-1 dhcp_range:ipam/range/g-1 subnet:ipam/subnet/s-9"
-	if got := objectKinds(objs); got != want {
-		t.Fatalf("objects = %s\nwant      %s", got, want)
-	}
-	// A zone that was already there, and a reverse zone not marked created,
-	// are never recorded, so Remove can never delete them.
-	objs, _ = siteObjects(siteResult(false))
-	if strings.Contains(objectKinds(objs), "auth_zone") {
-		t.Fatalf("a zone this run did not create was recorded: %s", objectKinds(objs))
-	}
-}
-
-func TestSiteObjects_FailedBuildRecordsWhatRollbackLeft(t *testing.T) {
-	res := map[string]any{"ok": false, "rollback": map[string]any{"outcome": "partial", "residual": []any{
-		map[string]any{"kind": "subnet", "id": "ipam/subnet/s-9", "label": "10.9.0.0/29"},
-		map[string]any{"kind": "reverse_zone", "id": "dns/auth_zone/rz-1", "label": "0.9.10.in-addr.arpa"},
-	}}}
-	objs, _ := siteObjects(res)
-	if got := objectKinds(objs); got != "subnet:ipam/subnet/s-9 dns_zone:dns/auth_zone/rz-1" {
-		t.Fatalf("objects = %s", got)
-	}
-}
-
 // A branch office is removed hosts first and the network last, and a zone that
 // now holds someone else's record is kept.
 func TestDeskRemove_BranchOfficeOrderAndZoneCheck(t *testing.T) {
 	d, f, _ := newDeskDeps(t)
-	objs, _ := siteObjects(siteResult(true))
+	objs := []runs.Object{{Kind: "host", ID: "ipam/host/h-1", State: runs.Created}, {Kind: "dhcp_range", ID: "ipam/range/g-1", State: runs.Created}, {Kind: "dns_zone", ID: "dns/auth_zone/z-1", State: runs.Created}, {Kind: "subnet", ID: "ipam/subnet/s-9", State: runs.Created}}
 	for _, o := range objs {
 		f.exists[o.ID] = true
 	}
@@ -563,36 +515,6 @@ func TestDeskRemove_BranchOfficeOrderAndZoneCheck(t *testing.T) {
 	}
 }
 
-func TestDeskRun_SiteAndKitNamesAreChecked(t *testing.T) {
-	d, _, _ := newDeskDeps(t)
-	for _, body := range []string{
-		`{"job":"branch","input":{"template":"amer/lab/site-amer-lab.yaml","site":"Bad Name"},"dry":true}`,
-		`{"job":"demo","input":{"customer":"acme","region":"mars"},"dry":true}`,
-		`{"job":"demo","input":{"customer":"-acme","region":"amer"},"dry":true}`,
-	} {
-		if code, _ := deskPost(t, d, d.deskRun, "/api/desk/run", body); code != 400 {
-			t.Fatalf("%s = %d, want 400", body, code)
-		}
-	}
-}
-
-func TestSampleNames(t *testing.T) {
-	res := map[string]any{"subnets": []any{map[string]any{"address": "10.9.0.0/25"}}, "dns_zone_fqdn": "acme.lab.example.com."}
-	base := firstSubnetBase(res)
-	addrs, _ := sampleAddrs(freecheck.NewSnapshot(nil), res, base)
-	if got := sampleLabel("www", res, sampleAt(addrs, 0)); got != "www.acme.lab.example.com A 10.9.0.10" {
-		t.Fatalf("label = %q", got)
-	}
-	if got := sampleAt(addrs, 4).String(); got != "10.9.0.14" {
-		t.Fatalf("ip = %q", got)
-	}
-	// A network too small for .10 to .14 gets no sample names.
-	small := map[string]any{"subnets": []any{map[string]any{"address": "10.9.0.0/29"}}}
-	if firstSubnetBase(small).IsValid() {
-		t.Fatal("a /29 was offered for sample names")
-	}
-}
-
 // Demo servers built on the Demo server page are listed for removal but never
 // removed by themselves, and one still building cannot be removed.
 func TestDeskRuns_ListsOlderDemoServersAndGuardsBuildingOnes(t *testing.T) {
@@ -623,28 +545,6 @@ func TestDeskRuns_ListsOlderDemoServersAndGuardsBuildingOnes(t *testing.T) {
 	}
 	if got, _ := st.Load("c-20261101-110000"); got.Status != "building" {
 		t.Fatalf("run = %+v, want it left alone", got)
-	}
-}
-
-// The sample names never point at an address the site's own DHCP range or
-// hosts use: a lab template whose first network hands out .10 up by DHCP got
-// sample A records inside its own range.
-func TestSampleNames_SkipTheSiteOwnRangeAndHosts(t *testing.T) {
-	res := map[string]any{
-		"subnets":     []any{map[string]any{"address": "10.9.0.0/24"}},
-		"dhcp_ranges": []any{map[string]any{"start": "10.9.0.10", "end": "10.9.0.12"}},
-		"hosts":       []any{map[string]any{"ip": "10.9.0.14"}},
-	}
-	addrs, skipped := sampleAddrs(freecheck.NewSnapshot(nil), res, firstSubnetBase(res))
-	var got []string
-	for _, a := range addrs {
-		got = append(got, a.String())
-	}
-	if strings.Join(got, " ") != "10.9.0.13 10.9.0.15 10.9.0.16 10.9.0.17 10.9.0.18" {
-		t.Fatalf("sample addresses = %v", got)
-	}
-	if len(skipped) != 2 {
-		t.Fatalf("skipped = %+v, want the range and the host", skipped)
 	}
 }
 
@@ -1018,5 +918,26 @@ func TestInBracketsNeverEmpty(t *testing.T) {
 		if got := inBrackets(c.objs); got != c.want {
 			t.Errorf("inBrackets(%v) = %q, want %q", c.objs, got, c.want)
 		}
+	}
+}
+
+// A change with no account cannot offer Remove. The server must still be
+// listed separately, where its own account and ownership checks apply.
+func TestOldDemoServerLinkedToRunWithoutAccount(t *testing.T) {
+	d, _, _ := newDeskDeps(t)
+	if err := d.demoStore().Save(&demo.Run{Change: demoChange, Status: "ready"}); err != nil {
+		t.Fatal(err)
+	}
+	legacy := runs.Run{ID: "legacy", Job: "demo", Status: runs.Built, Objects: []runs.Object{{Kind: "demo_server", ID: demoChange, State: runs.Created}}}
+	if err := d.ledger().Add(legacy); err != nil {
+		t.Fatal(err)
+	}
+	_, older := d.deskDemoRuns([]runs.Run{legacy})
+	if len(older) != 1 || older[0].(map[string]any)["change"] != demoChange {
+		t.Fatalf("missing server: %v", older)
+	}
+	code, body := deskPost(t, d, d.deskRemove, "/api/desk/remove", `{"demo_change":"`+demoChange+`","dry":true}`)
+	if code != 200 || len(asList(body["would_remove"])) != 1 {
+		t.Fatalf("server preview: %d %v", code, body)
 	}
 }

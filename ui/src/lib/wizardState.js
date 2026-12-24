@@ -1,5 +1,5 @@
 // An explicit list keeps secrets out of both saved drafts and addresses.
-const SAFE = new Set(['space', 'spaceName', 'subnet', 'block', 'zone', 'template', 'site', 'customer', 'region', 'addServer', 'cidr', 'cloud', 'name', 'count', 'type', 'value', 'ttl', 'label', 'setupStep', 'mac', 'device', 'dnsOn', 'dnsZone', 'completed', 'sent', 'sentWhat', 'sentList', 'sentAt',
+const SAFE = new Set(['space', 'spaceName', 'subnet', 'block', 'zone', 'cidr', 'cloud', 'name', 'count', 'type', 'value', 'ttl', 'label', 'setupStep', 'mac', 'device', 'dnsOn', 'dnsZone', 'completed', 'sent', 'sentWhat', 'sentList', 'sentAt',
   // Block or allow websites (SiteLists.jsx).
   'pasted', 'listMode', 'listName', 'listId', 'policyId', 'action', 'redirect', 'position'])
 export function cleanAnswers(answers = {}) {
@@ -103,7 +103,7 @@ export function plainJobError(error) {
   return text
 }
 export function moreOptionsHref(job) {
-  return ['network', 'branch', 'demo'].includes(job) ? `#automate?job=${job}&more=1` : ''
+  return job === 'network' ? `#automate?job=${job}&more=1` : ''
 }
 
 // Wait for vault status before falling back to the runs account. Otherwise a

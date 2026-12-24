@@ -18,8 +18,6 @@ var deskInputs = map[string]string{
 	"ip":      `{"subnet_id":"ipam/subnet/s-1","name":"printer-02"}`,
 	"dns":     `{"zone_id":"dns/auth_zone/z-1","zone_name":"example.com","name_in_zone":"www","type":"A","value":"10.1.2.3"}`,
 	"network": networkInput,
-	"branch":  `{"template":"amer/lab/site-amer-lab.yaml","site":"branch-boston","space":"ipam/ip_space/sp-1","space_name":"Lab"}`,
-	"demo":    `{"customer":"acme-bank","region":"amer","space":"ipam/ip_space/sp-1","space_name":"Lab","include_server":false}`,
 }
 
 func deskRunBody(job, dry, account string) string {
@@ -89,7 +87,6 @@ func TestDeskRun_TheAccountIsNeverSentToInfoblox(t *testing.T) {
 		t.Run(job, func(t *testing.T) {
 			sent := func(account func(*Deps) string) []string {
 				d, f, _ := newDeskDeps(t)
-				site := siteUpstream(false)
 				var mu sync.Mutex
 				var log []string
 				countUpstream(t, d, func(w http.ResponseWriter, r *http.Request) {
@@ -99,16 +96,7 @@ func TestDeskRun_TheAccountIsNeverSentToInfoblox(t *testing.T) {
 					mu.Lock()
 					log = append(log, r.Method+" "+r.URL.RequestURI()+" "+r.Header.Get("Authorization")+" "+string(b))
 					mu.Unlock()
-					switch {
-					case job != "branch" && job != "demo":
-						emptyInventory(f.handler)(w, r)
-					case strings.HasSuffix(r.URL.Path, "/ipam/host"):
-						io.WriteString(w, `{"result":{"id":"ipam/host/h-1"}}`)
-					case strings.HasSuffix(r.URL.Path, "/dns/record"):
-						io.WriteString(w, `{"result":{"id":"dns/record/r-1"}}`)
-					default:
-						emptyInventory(site)(w, r)
-					}
+					emptyInventory(f.handler)(w, r)
 				})
 				d.Provision = provision.New(d.Rest, "../../templates")
 				code, res := deskPost(t, d, d.deskRun, "/api/desk/run", deskRunBody(job, "false", account(d)))

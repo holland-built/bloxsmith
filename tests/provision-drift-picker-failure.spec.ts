@@ -29,7 +29,6 @@ test.beforeEach(async ({ page }) => { await installBaselineWorld(page); });
 // colleague had already removed. Both arms are asserted, and the wording must
 // differ.
 
-const CARD_XPATH = 'xpath=ancestor::div[contains(@class,"bg-card")]';
 const FETCH_ERROR = /could not load (IP spaces|site templates|address blocks)\./i;
 
 const SPACE = { id: 'space1', name: 'Default' };
@@ -50,10 +49,6 @@ function stub(page: Page, glob: string, body: Json | number) {
 const SPACES = '**/api/ipam/spaces*';
 const BLOCKS = '**/api/ipam/blocks*';
 const TEMPLATES = '**/api/templates*';
-
-function card(page: Page, title: string) {
-  return page.locator('h2', { hasText: title }).locator(CARD_XPATH);
-}
 
 // ---------------------------------------------------------------------------
 // Make a change — network Where step (spaces + blocks). The space picker now
@@ -115,66 +110,6 @@ test.describe('Make a change / Network — failed read vs genuine empty', () => 
     await expect(request.getByRole('button', { name: 'Next', exact: true })).toBeDisabled();
   });
 });
-
-// ---------------------------------------------------------------------------
-// Provision — Full site mode (templates)
-// ---------------------------------------------------------------------------
-
-test.describe('Provision / Full site — failed read vs genuine empty', () => {
-  test('a failed /api/templates read shows a fetch-error, not "no site templates are installed"', async ({ page }) => {
-    await stub(page, SPACES, { spaces: [SPACE] });
-    await stub(page, TEMPLATES, 500);
-
-    await page.goto('/#automate?job=branch&more=1');
-
-    const request = card(page, 'Request');
-    await expect(request.getByText('Could not load site templates. upstream failed.')).toBeVisible();
-    await expect(request.getByText("No site templates are installed. They come with the app's full release download.", { exact: true })).toHaveCount(0);
-  });
-
-  test('a genuinely empty /api/templates read still says no site templates are installed', async ({ page }) => {
-    await stub(page, SPACES, { spaces: [SPACE] });
-    await stub(page, TEMPLATES, []);
-
-    await page.goto('/#automate?job=branch&more=1');
-
-    const request = card(page, 'Request');
-    await expect(request.getByText("No site templates are installed. They come with the app's full release download.", { exact: true })).toBeVisible();
-    await expect(request.getByText(FETCH_ERROR)).toHaveCount(0);
-  });
-});
-
-// ---------------------------------------------------------------------------
-// Provision — Seed demo mode (spaces)
-// ---------------------------------------------------------------------------
-
-test.describe('Provision / Seed demo — failed read vs genuine empty', () => {
-  test('a failed /api/ipam/spaces read shows a fetch-error, not "no IP spaces"', async ({ page }) => {
-    await stub(page, SPACES, 502);
-    await stub(page, TEMPLATES, [TEMPLATE]);
-
-    await page.goto('/#demo-data');
-
-    const seed = card(page, 'Multi-region demo data');
-    await expect(seed.getByText(FETCH_ERROR)).toBeVisible();
-    await expect(seed.getByText('No IP spaces yet.', { exact: true })).toHaveCount(0);
-  });
-
-  test('a genuinely empty /api/ipam/spaces read still shows "no IP spaces"', async ({ page }) => {
-    await stub(page, SPACES, { spaces: [] });
-    await stub(page, TEMPLATES, [TEMPLATE]);
-
-    await page.goto('/#demo-data');
-
-    const seed = card(page, 'Multi-region demo data');
-    await expect(seed.getByText('No IP spaces yet.', { exact: true })).toBeVisible();
-    await expect(seed.getByText(FETCH_ERROR)).toHaveCount(0);
-  });
-});
-
-// ---------------------------------------------------------------------------
-// Drift — templates + spaces
-// ---------------------------------------------------------------------------
 
 test.describe('Drift pickers — failed read vs genuine empty', () => {
   test('a failed /api/templates read shows a fetch-error, not "no site templates are installed"', async ({ page }) => {

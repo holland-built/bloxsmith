@@ -2,17 +2,10 @@ package main
 
 import (
 	"encoding/json"
-	"fmt"
-	"net/http"
-	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
-	"time"
-
-	"bloxsmith/internal/provision"
-	"bloxsmith/internal/rest"
 )
 
 // READING A TEARDOWN EXPORT BACK.
@@ -27,80 +20,9 @@ import (
 //     deletion order, and a rebuild that follows the wrong one fails halfway with a
 //     tenant in a third state.
 //
-// The fixtures are REAL exports written by the real ExportWriter through the real
-// decommissioner (see internal/provision/export_test.go for the same discipline).
-// Hand-authoring the JSON would only prove this reader agrees with whoever wrote
-// the fixture.
-
-// realSiteExport produces a genuine site-teardown export by running the REAL
-// teardown engine against a fake Infoblox, and returns the file it wrote.
-//
-// Not hand-authored JSON. Hand-authoring would only prove this reader agrees with
-// whoever typed the fixture, and would go on passing after the writer's field
-// names drifted — which is the exact "two things that must agree" failure this
-// repo keeps finding. Driving the real writer means a change on either side fails
-// here, loudly.
-func realSiteExport(t *testing.T) string {
-	t.Helper()
-
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Method == http.MethodDelete {
-			w.Header().Set("Content-Type", "application/json")
-			_, _ = w.Write([]byte(`{}`))
-			return
-		}
-		w.Header().Set("Content-Type", "application/json")
-		p := r.URL.Path
-		switch {
-		case strings.HasSuffix(p, "/ipam/ip_space"):
-			_, _ = w.Write([]byte(`{"results":[{"id":"ipam/ip_space/sp-1","name":"default"}]}`))
-		case strings.HasSuffix(p, "/dns/view"):
-			_, _ = w.Write([]byte(`{"results":[{"id":"dns/view/v-1","name":"default"}]}`))
-		case strings.HasSuffix(p, "/ipam/subnet"):
-			_, _ = w.Write([]byte(`{"results":[
-			  {"id":"ipam/subnet/sn-1","address":"10.20.0.0","cidr":24,"name":"ams-general","comment":"general purpose"},
-			  {"id":"ipam/subnet/sn-2","address":"10.20.1.0","cidr":24,"name":"ams-voice"}],"page":{"total_size":"2"}}`))
-		case strings.HasSuffix(p, "/dns/auth_zone"):
-			// Each zone has its own id, as in Infoblox: a teardown plans a zone once
-			// per id, so one id for all three would read as a single zone.
-			_, rest, _ := strings.Cut(r.URL.Query().Get("_filter"), `fqdn=="`)
-			fqdn, _, _ := strings.Cut(rest, `"`)
-			_, _ = fmt.Fprintf(w, `{"results":[{"id":"dns/auth_zone/%s","fqdn":"%s","primary_type":"cloud"}]}`, fqdn, fqdn)
-		case strings.HasSuffix(p, "/ipam/range"):
-			_, _ = w.Write([]byte(`{"results":[{"id":"ipam/range/r-1","start":"10.20.0.100","end":"10.20.0.200","name":"ams-pool"}]}`))
-		case strings.HasSuffix(p, "/ipam/host"):
-			_, _ = w.Write([]byte(`{"results":[
-			  {"id":"ipam/host/h-1","name":"printer.site-ams.example.com"},
-			  {"id":"ipam/host/h-2","name":"other.example.com"}]}`))
-		default:
-			_, _ = w.Write([]byte(`{"results":[]}`))
-		}
-	}))
-	t.Cleanup(srv.Close)
-
-	dir := filepath.Join(t.TempDir(), "teardown-exports")
-	auth := rest.NewAuth("test-key", func() string { return "" })
-	e := provision.New(rest.New(srv.URL, auth), "").WithExport(&provision.ExportWriter{
-		Dir:         dir,
-		Tenant:      "conn-abc/-",
-		TenantLabel: "Fake Tenant",
-		Version:     "3.31.0",
-		Now:         func() time.Time { return time.Date(2026, 7, 30, 9, 15, 22, 0, time.UTC) },
-	})
-
-	cfg := &provision.DecommissionConfig{
-		Site: "ams", IPSpace: "default", DNSParent: "example.com", DNSView: "default",
-	}
-	res, err := e.NewSiteDecommissioner(cfg, func(provision.M) {}).Decommission()
-	if err != nil {
-		t.Fatalf("real teardown could not produce an export: %v", err)
-	}
-	path, _ := res["export_path"].(string)
-	if path == "" {
-		t.Fatal("the real teardown reported no export_path")
-	}
-	return path
-}
+// Captured from the site teardown engine against a fake tenant before the
+// builder was retired. Old exports must stay readable.
+const legacySiteExport = "testdata/legacy-site.json"
 
 func planOf(t *testing.T, path string) []restoreStep {
 	t.Helper()
@@ -118,7 +40,7 @@ func planOf(t *testing.T, path string) []restoreStep {
 // NOTHING MAY BE DROPPED. Every object the export records has to appear, or the
 // operator rebuilds from a plan that is quietly short.
 func TestRestorePlanDropsNothing(t *testing.T) {
-	steps := planOf(t, realSiteExport(t))
+	steps := planOf(t, legacySiteExport)
 
 	got := map[string]int{}
 	for _, s := range steps {
@@ -150,7 +72,7 @@ func TestRestorePlanDropsNothing(t *testing.T) {
 // THE ORDER. Creation order is dependency-driven and is NOT the reverse of the
 // delete order. Getting it wrong is how a manual rebuild fails halfway.
 func TestRestorePlanOrdersByDependencyNotReverseOfDeletion(t *testing.T) {
-	steps := planOf(t, realSiteExport(t))
+	steps := planOf(t, legacySiteExport)
 
 	idx := map[string]int{}
 	for _, s := range steps {
@@ -286,13 +208,13 @@ func TestRestorePlanRefusesANewerFormatRatherThanGuessing(t *testing.T) {
 // rather than printing a blank — rebuilding into the wrong tenant is the same
 // class of mistake as tearing down the wrong one.
 func TestRestorePlanNamesTheTenantAndFlagsAMissingOne(t *testing.T) {
-	steps := planOf(t, realSiteExport(t))
+	steps := planOf(t, legacySiteExport)
 	if len(steps) == 0 {
 		t.Fatal("no steps")
 	}
 
 	out := captureStdout(t, func() {
-		doc, _ := readExport(realSiteExport(t))
+		doc, _ := readExport(legacySiteExport)
 		printRestorePlan("x.json", doc, steps)
 	})
 	if !strings.Contains(out, "Fake Tenant") || !strings.Contains(out, "conn-abc/-") {

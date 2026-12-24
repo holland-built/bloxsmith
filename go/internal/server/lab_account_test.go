@@ -8,10 +8,9 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-	"time"
 
-	"bloxsmith/internal/demo"
-	"bloxsmith/internal/lab"
+	demo "bloxsmith/internal/democleanup"
+	lab "bloxsmith/internal/labcleanup"
 )
 
 // labTools stands in for the cloud commands and remembers what was asked.
@@ -62,10 +61,6 @@ func TestLab_TheAccountIsNamedAndHeld(t *testing.T) {
 		t.Errorf("a refused tear down did something: %v %v %v", b, err, tools.ran)
 	}
 
-	d.labPreviews.Store("p-other", labPreviewed{&lab.Preview{}, "other/-", time.Now()})
-	if rr := labPost(h, "/api/lab/build", `{"preview":"p-other"}`); rr.Code != 409 || !strings.Contains(rr.Body.String(), "Preview again") {
-		t.Errorf("a preview from another account was built: %d %s", rr.Code, rr.Body.String())
-	}
 }
 
 // With no lab yet the list is empty, not missing, so the page can tell "none"

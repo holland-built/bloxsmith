@@ -27,7 +27,7 @@ import CHART_OPTIONS from './chart-options.json';
 // views — and each page adds at most two of its own. Reading the JSX would have
 // missed /api/data, which every tab depends on and no tab names.
 //
-// The five */stream endpoints on Provision are deliberately absent: the probe
+// The network change streams are deliberately absent: the probe
 // shows they are never touched on load, only on submit. A page-load baseline
 // does not reach them.
 
@@ -231,10 +231,6 @@ const DNS_ZONES_PICKER = {
 };
 
 // Shape from the live server: a bare array of template objects.
-// TWO types, not one. Provision's Full-site mode is gated on `!siteTemplate`
-// (ui/src/tabs/Provision.jsx:394) and filters this list by type, so a
-// subnet-only fixture leaves its Preview button permanently disabled — a fixture
-// gap that reads on screen as a broken page.
 const TEMPLATES = [
   { name: 'baseline-subnet', type: 'subnet', site: 'baseline-site', region: 'baseline-region', environment: 'test', valid: true },
   { name: 'baseline-site', type: 'site', site: 'baseline-site', region: 'baseline-region', environment: 'test', valid: true },
@@ -762,13 +758,6 @@ const CHART_RESULT = {
   ],
 };
 
-// --- the four pages that had no fixtures until 2026-11-25 ---------------------
-// Best practices, Value, Site lists and Demo server asked for data nothing
-// answered, so their "working" screenshots showed errors (screen audit A, step
-// 0). Shapes read from the Go handlers: dashboard/best_practices.go (check),
-// dashboard/value_security.go, value_platform.go, value_daily.go,
-// server/lists.go, server/sitesync.go and the demo status the Demo server spec
-// already fakes. Every name is invented.
 const BEST_PRACTICES = {
   checks: [
     {
@@ -818,23 +807,6 @@ const LIST_TARGETS = {
   ] }],
   redirects: ['baseline-page'],
 };
-const DEMO_STATUS = {
-  settings: {
-    pve: 'root@10.10.9.2', pveName: 'baseline-pve', pveIp: '10.10.9.2', pool: 'baseline-pool', bridge: 'vmbr9',
-    subnet: '10.10.9.0/24', gateway: '10.10.9.1', image: '/tmp/baseline.qcow2', owner: 'baseline-owner',
-    ram: 4096, cores: 2, disk: '64G', hasJoinToken: true,
-  },
-  problems: [],
-  terraform: 'tofu',
-  unlocked: true,
-  steps: [
-    { ID: 'ip', Says: 'Take the next free IP in the demo network' },
-    { ID: 'vm', Says: 'Build the demo server on Proxmox' },
-  ],
-  runs: [],
-};
-
-// The Visibility page's read (GET /api/visibility-counts?view=page): the 19
 // counts in data.json's shape, plus which way each finding group's reads went
 // (go/internal/dashboard/visibility_counts.go VisPage). Every number is
 // invented. Count 18 was not read and count 13 is a real 0, so the page shows
@@ -902,9 +874,6 @@ export const HEALTH_REPORT = {
   appendix: ['DDNS settings: completeness is not established.'],
 };
 
-// The practice examples, not set up yet on this account.
-const DEMO_DATA: Handler = { method: 'GET', path: '/api/demo-data', body: { ok: true, who: 'jsmith', name: 'bloxsmith-demo-jsmith', ready: false, partial: false, space: null, block: null, view: null, zone: null, subnet: null } };
-
 const PER_PAGE: Record<string, Handler[]> = {
   'health-report': [{ method: 'GET', path: '/api/health-report', body: HEALTH_REPORT, required: true }],
   changes: [
@@ -929,8 +898,6 @@ const PER_PAGE: Record<string, Handler[]> = {
     { method: 'GET', path: '/api/dns/zones', body: DNS_ZONES_PICKER },
     { method: 'GET', path: '/api/ipam/blocks', body: { blocks: [{ id: 'ipam/address_block/baseline-1', address: '10.10.0.0', cidr: 16, name: 'baseline-block' }] } },
     { method: 'GET', path: '/api/whoami', body: WHOAMI },
-    { method: 'GET', path: '/api/templates', body: TEMPLATES },
-    DEMO_DATA,
   ],
   overview: [
     { method: 'GET', path: '/api/csp-audit', body: CSP_AUDIT, required: true },
@@ -969,7 +936,6 @@ const PER_PAGE: Record<string, Handler[]> = {
     { method: 'GET', path: '/api/lists/watches', body: { ok: true, watches: {} }, required: true },
     { method: 'GET', path: '/api/lists/proposals', body: { ok: true, proposals: [] }, required: true },
   ],
-  demo: [{ method: 'GET', path: '/api/demo/status', body: DEMO_STATUS, required: true }],
   network: [
     { method: 'GET', path: '/api/csp/dhcp-leases', body: DHCP_LEASES, required: true },
     { method: 'GET', path: '/api/csp/dhcp-requests', body: DHCP_REQUESTS, required: true },
@@ -1049,7 +1015,7 @@ const PER_PAGE: Record<string, Handler[]> = {
   ],
   // The AI tab calls nothing of its own on load: /api/query is on submit. Measured by probe, and the opposite of
   // what a grep of Ai.jsx suggests.
-  ai: [DEMO_DATA],
+  ai: [],
   // Build a chart: the menus on load, then one /api/chart per set of picks.
   // The body is the server's own options payload, kept in step by a Go test
   // (dashboard/chart_builder_test.go TestChartOptions_MatchesTheUIFixture).
@@ -1269,7 +1235,6 @@ export async function openTask(page: Page, task: keyof typeof TASK_JOB) {
 
 const QUICK_JOB: Record<string, string> = {
   'Reserve an IP': 'ip', 'Add a DNS record': 'dns', 'Create a network': 'network',
-  'Build a site': 'branch', 'Build a demo': 'demo',
 };
 
 /** Picks a quick job and opens its first question, or opens one of the existing full forms. */
@@ -1278,7 +1243,7 @@ export async function openJob(page: Page, title: string) {
   if (quick) {
     await page.evaluate((job) => { window.location.hash = `automate?job=${job}&step=1`; }, quick);
     const box = page.locator(`[data-wizard="job-${quick}"]:visible`);
-    const first = { ip: 'Choose a network', network: 'Choose an address block', branch: 'Choose an IP space' }[quick];
+    const first = { ip: 'Choose a network', network: 'Choose an address block' }[quick];
     if (first) {
       await box.getByRole('heading', { name: first, exact: true }).waitFor();
       return page.locator(`[data-automate-job="${quick}"]:visible`);
@@ -1308,14 +1273,6 @@ export async function openJob(page: Page, title: string) {
   // Until the picked job shows, the job shown before it is still the visible one.
   await page.getByRole('heading', { level: 2, name: title, exact: true }).waitFor();
   return page.locator('[data-automate-job]:not([hidden])');
-}
-
-const MODE_JOB = { Subnet: 'network', 'Full site': 'branch', 'Demo data': 'demo' } as const;
-/** Opens the full form a Provision mode became, as a link would. */
-export async function openMode(page: Page, mode: keyof typeof MODE_JOB) {
-  const job = MODE_JOB[mode];
-  await page.evaluate((h) => { window.location.hash = h; }, `#automate?job=${job}&more=1`);
-  await page.locator(`[data-automate-job="${job}"] [data-provision-page]`).waitFor();
 }
 
 /** The job on screen now. */

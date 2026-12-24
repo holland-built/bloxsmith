@@ -43,7 +43,7 @@ Bloxsmith shows your Infoblox Portal (CSP) account on one page: what needs atten
 
 ## What people use it for
 
-Bloxsmith has four parts across the top: **Dashboard**, **Automation**, **Reports** and **Demos**. The other pages of a part stand in one row beside the page title. On **Automation**, the **New** button starts every job that makes, changes or removes something. **Parts and settings**, the last button at the top, has a tick box for each part: untick one and it is gone from the screen, and its reads and changes are refused. The line at the bottom says when data last arrived, whether it came through the Infoblox MCP or the API, and whether this account takes changes.
+Bloxsmith has three parts across the top: **Dashboard**, **Automation** and **Reports**. The other pages of a part stand in one row beside the page title. On **Automation**, the **New** button starts every job that makes, changes or removes something. **Parts and settings**, the last button at the top, has a tick box for each part: untick one and it is gone from the screen, and its reads and changes are refused. The line at the bottom says when data last arrived, whether it came through the Infoblox MCP or the API, and whether this account takes changes.
 
 Jobs that change Infoblox show you a preview first and change nothing until you press **Apply** or **Build it**. Bloxsmith is made for a computer screen, not a phone.
 
@@ -51,13 +51,12 @@ Jobs that change Infoblox show you a preview first and change nothing until you 
 |---|---|---|
 | Check the network first thing in the morning | **Overview**, then **Morning review** | Look for subnets running out of addresses, DNS errors and new security hits |
 | Find a device | **Devices** | Type part of its name, address or MAC, or pick a type |
-| Reserve an IP, add a DNS record, create a network, build a site or a demo, and undo it later | **Make a change** | Pick a job, press **Next** to see the plan, then **Build it**. **Made in Bloxsmith** removes exactly what was built |
+| Reserve an IP, add a DNS record or create a network, and undo it later | **Make a change** | Pick a job, press **Next** to see the plan, then **Build it**. **Made in Bloxsmith** removes exactly what was built |
 | Give someone an address or a DNS record | **Make a change** (choose Reserve an IP or Add a DNS record) | Fill in the form, press **Next**, read what it will take, then press **Get the address** or **Create** |
 | See who changed what today | **History** | Recent changes, grouped by what was touched. **Audit log** goes further back |
 | Keep a block or allow list filled with the most popular sites | **Block or allow websites** | Pick the top sites, press **Preview**, then **Add to policy**. **Daily proposals** suggests changes each day and changes nothing until you approve |
 | See what Bloxsmith made, and delete it | **Made in Bloxsmith** | Press **Delete** on an item. It asks once, and says whether Bloxsmith made it |
 | Make your own chart | **Charts** | Pick DNS, security or DHCP data from the menus, then add the chart to Overview, Networks, DNS, Security events or Servers |
-| Show a customer what automation looks like | **DNS server** | Builds a NIOS-X server on Proxmox, then removes it. See [Demo server](#demo-server) below |
 
 [What each page does](docs/TABS.md) lists every page and says which ones change things in Infoblox. [Infoblox AI connection](docs/REFERENCE.md#infoblox-ai-connection-mcp) lists the Infoblox AI actions Bloxsmith uses, what for, and the user group they need.
 
@@ -92,7 +91,7 @@ Jobs that change Infoblox show you a preview first and change nothing until you 
 
 You only add the key once. It is kept encrypted and survives restarts and updates.
 
-The dashboard then opens with a short **Finish setting up** checklist: AI answers, the demo server, and your logo and name. Each one is optional. Skip any of them, and open the list again from **Setup checklist** in **Settings**.
+The dashboard then opens with a short **Finish setting up** checklist: AI answers and your logo and name. Each one is optional. Skip any of them, and open the list again from **Setup checklist** in **Settings**.
 
 | System | Where the program goes |
 |---|---|
@@ -215,15 +214,6 @@ level you picked). You can set `LLM_API_KEY`, `LLM_BASE_URL` and `LLM_MODEL` ins
 Limits differ by model and account and change often. Your provider's console shows the current numbers.
 
 </details>
-
-## DNS server
-
-The **DNS server** page builds a NIOS-X server on Proxmox while a customer watches, and shows the Terraform code behind each Infoblox step. It takes the next free address from Infoblox, starts DNS on the new server with a demo zone, and proves the Proxmox host can look names up through it. **Tear down** removes it again.
-
-> [!WARNING]
-> **Build it** makes real things: a VM on your Proxmox host, and an IP space, subnet, address, host and DNS zone in your Infoblox tenant. Use a lab or demo tenant. **Tear down** deletes what the run made, after showing you the list.
-
-[docs/DEMO_SERVER.md](docs/DEMO_SERVER.md) lists what you need, how to set up Proxmox once, and how to run the demo step by step.
 
 ## Sharing it on your network
 
@@ -382,8 +372,7 @@ rm -rf ~/Library/Application\ Support/bloxsmith
 
 </details>
 
-[Troubleshooting](docs/TROUBLESHOOTING.md): help with locked vaults, failed loads, permissions and demo servers.
-
+[Troubleshooting](docs/TROUBLESHOOTING.md): help with locked vaults, failed loads, and permissions.
 
 <details>
 <summary><b>Code signing</b></summary>

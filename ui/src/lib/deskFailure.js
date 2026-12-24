@@ -7,8 +7,7 @@ import { WRITE_UNKNOWN, writeFailureText } from './writeFailure.js'
 export function deskFailure(r, j, dry) {
   if (dry) return { error: plainJobError(j.error || (r.tokenRequired ? NOT_ALLOWED : failureText(r.status, 'run this job'))), left: null }
   const { run, result } = j
-  // A site that failed comes back as a 502 with its own clean-up report, so the
-  // server knows what happened and its own words are shown.
+  // A rollback report explains what happened even when the response is a 502.
   const rollback = result?.rollback
   // A network that is there although its job failed.
   const there = result?.tagging_failed || result?.pick_unknown || result?.created_unreadable

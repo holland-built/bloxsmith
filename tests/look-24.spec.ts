@@ -138,7 +138,7 @@ for (const [id, path, body, mark] of [
   await page.clock.setFixedTime(FIXED_NOW);
   await installFixtures(page, '*');
   await page.route('**/api/vault/write-target', (r) => json(r, target(account)));
-  await page.route('**/api/vault/status*', (r) => json(r, { exists: true, ready: true, unlocked: true, vaultMode: false, active: account, tenants: ['A', 'B'].map((t) => ({ id: t, label: `Account ${t}` })), groups: { dashboard: true, automation: true, reports: true, demos: true } }));
+  await page.route('**/api/vault/status*', (r) => json(r, { exists: true, ready: true, unlocked: true, vaultMode: false, active: account, tenants: ['A', 'B'].map((t) => ({ id: t, label: `Account ${t}` })), groups: { dashboard: true, automation: true, reports: true } }));
   await page.route(`**${path}*`, (r) => (account === 'A' ? void held.push(r) : json(r, body('B'))));
   await page.goto(`/#${id}`);
   await expect.poll(() => held.length, SLOW).toBe(1);
@@ -328,7 +328,7 @@ async function accounts(page: Page) {
   await page.clock.setFixedTime(FIXED_NOW);
   await installFixtures(page, '*');
   await page.route('**/api/vault/write-target', (r) => json(r, target(state.account)));
-  await page.route('**/api/vault/status*', (r) => json(r, { exists: true, ready: true, unlocked: true, vaultMode: false, active: state.account, tenants: ['A', 'B'].map((t) => ({ id: t, label: `Account ${t}` })), groups: { dashboard: true, automation: true, reports: true, demos: true } }));
+  await page.route('**/api/vault/status*', (r) => json(r, { exists: true, ready: true, unlocked: true, vaultMode: false, active: state.account, tenants: ['A', 'B'].map((t) => ({ id: t, label: `Account ${t}` })), groups: { dashboard: true, automation: true, reports: true } }));
   page.on('request', (r) => { const path = new URL(r.url()).pathname; if (path.startsWith('/api/')) state.calls[path] = (state.calls[path] ?? 0) + 1; });
   const to = async (account: string) => { state.account = account; await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))); };
   return { state, to };

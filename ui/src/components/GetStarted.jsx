@@ -78,7 +78,7 @@ export default function GetStarted({ status, onDone }) {
     <><p>Look only is the default. You can change this later in Settings.</p><WizardAccess onChanged={setWritable} /></>,
     <><p>Add an AI key to ask questions in plain words. Everything else works without it.</p><AiProviderForm llm={llm} inContainer={status.inContainer} idPrefix="setup-ai"
       onSaved={async () => { const r = await fetch('/api/vault/status'); if (r.ok) setLlm((await r.json()).llm) }} /></>,
-    <><p>Bloxsmith is set up{writable ? '' : ' to look only'}. Overview shows how your network is doing right now.</p><p>Demo server, logo and name, and site templates are optional. Find Finish setting up in Settings, under Connections.</p></>,
+    <><p>Bloxsmith is set up{writable ? '' : ' to look only'}. Overview shows how your network is doing right now.</p><p>To add AI answers or your company logo, open the setup checklist under Settings &gt; Connections.</p></>,
   ]
   const steps = setupSteps.map((title, i) => ({ title, short: ['Passphrase', 'Infoblox key', 'Permission'][i], body: <>{bodies[i]}{error && <p role="alert" className="text-crit">{error}</p>}</> }))
   steps[0].needs = created ? [] : [p1.length < 12 && 'use at least 12 characters', p1 !== p2 && 'type the same passphrase again']

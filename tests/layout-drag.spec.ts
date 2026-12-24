@@ -469,7 +469,6 @@ test('arrow keys do nothing until move mode is entered', async ({ page, request 
 // Step 4 — the three defects the 2026-08-07 correctness review found.
 // ---------------------------------------------------------------------------
 
-
 // Observed live before the fix: focus was parked in "Filter subnets", the 30s
 // poll re-rendered CardGrid, and the focus-restore effect — which had no
 // condition on WHERE focus currently was — pulled it onto a Move handle. The
@@ -717,7 +716,6 @@ const TAB_PANEL_COUNTS: Record<string, number> = {
   // Provision's Subnet form, under More options on Create a network since
   // 2026-12-01: its two panels.
   'automate?job=network&more=1': 2,
-  'demo-data': 4, // The reused seed form, before any preview or run.
   // selfservice, editor and drift left this table on 2026-11-11, when those
   // pages became two-column forms with no panels. The one-panel shape they
   // used to prove is now made below by hiding two of #audit's three panels.

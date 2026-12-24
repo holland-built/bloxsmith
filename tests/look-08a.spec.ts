@@ -1,8 +1,8 @@
 import { mkdirSync, readFileSync } from 'node:fs';
 import { pickOption } from './pick-option';
-import { test, expect, showEveryPanel } from './fixtures';
+import { test, expect } from './fixtures';
 import { FIXED_NOW, installBaselineWorld } from './page-fixtures';
-import { detailsTitle, eachLook, expectStep, FIRST, goToWizardStep, NETWORK, nextStep, pickBlock, pickIn, pickNetwork, pickTemplate, resultTitle, SITE, startJob, wizard } from './wizard-helpers';
+import { detailsTitle, eachLook, expectStep, FIRST, goToWizardStep, NETWORK, nextStep, pickBlock, pickNetwork, resultTitle, startJob, wizard } from './wizard-helpers';
 import type { Locator, Page } from '@playwright/test';
 
 // New look, step 8a: every step-by-step job has one layout. Back and the next
@@ -14,7 +14,6 @@ const SPACE = 'ipam/ip_space/look';
 const BLOCK = 'ipam/address_block/look';
 const SUBNET = 'ipam/subnet/look';
 const ZONE = 'dns/auth_zone/look';
-const TEMPLATE = 'amer/lab/look.yaml';
 const MAC = '00:00:5e:00:53:01';
 const OFF = 'Preview only, changes are off';
 type Body = { dry: boolean } & Record<string, any>;
@@ -28,7 +27,6 @@ async function world(page: Page, target: Target = { writable: true }) {
   await page.route('**/api/ipam/blocks*', (r) => r.fulfill({ json: { blocks: [{ id: BLOCK, address: '10.30.0.0', cidr: 16 }] } }));
   await page.route('**/api/ipam/subnets*', (r) => r.fulfill({ json: { subnets: [{ id: SUBNET, address: '10.30.0.0', cidr: 24, utilization: { free: 200 } }] } }));
   await page.route('**/api/dns/zones*', (r) => r.fulfill({ json: { zones: [{ id: ZONE, fqdn: 'baseline.example.' }] } }));
-  await page.route('**/api/templates', (r) => r.fulfill({ json: [{ name: TEMPLATE, site: 'Branch office', type: 'site', valid: true }] }));
   await page.route('**/api/mcp/write-status', (r) => r.fulfill({ json: { mcp: true } }));
 }
 const answer = (b: Body) => b.dry ? {
@@ -45,7 +43,6 @@ async function record(page: Page, id: string) {
 async function where(page: Page, id: string) {
   const box = await startJob(page, id);
   if (id === 'ip') { await pickNetwork(box, SPACE, SUBNET); return box; }
-  if (id === 'branch') { await pickTemplate(box, SPACE, TEMPLATE); return box; }
   if (id === 'network') { await pickBlock(box, SPACE, BLOCK); return box; }
   if (id === 'dns') await pickOption(box.getByRole('combobox', { name: 'Zone', exact: true }), ZONE);
   else await pickOption(box.getByRole('combobox', { name: 'IP space', exact: true }), SPACE);
@@ -53,10 +50,8 @@ async function where(page: Page, id: string) {
 }
 async function details(page: Page, id: string) {
   const box = await where(page, id);
-  if (id !== 'ip' && id !== 'branch') await nextStep(box, 3, detailsTitle(id));
-  if (id === 'branch') {
-    await box.getByRole('textbox', { name: 'Site name' }).fill('lakeside');
-  } else if (id === 'ip') {
+  if (id !== 'ip') await nextStep(box, 3, detailsTitle(id));
+  if (id === 'ip') {
     await box.getByRole('textbox', { name: 'Name (optional)', exact: true }).fill('office-printer');
     await box.getByRole('textbox', { name: 'Device MAC address' }).fill(MAC);
   } else await box.getByRole('textbox', { name: 'Name (optional)', exact: true }).fill('office-printer');
@@ -578,30 +573,6 @@ test('1, 2: Edit DNS record and its Delete send the account they were checked on
   await expect.poll(() => deletes.map((p) => [p.dry, p.account, p.confirm])).toEqual([[true, undefined, undefined], [false, OTHER.tenant, 'checked-code']]);
 });
 
-// "Show every panel" changes the pages and nothing in a job.
-test('3, 9: Show every panel keeps the form, step, review and scroll, and asks nothing again', async ({ page }) => {
-  await page.setViewportSize({ width: 1024, height: 560 });
-  await world(page);
-  const posts = await record(page, 'branch');
-  const box = await details(page, 'branch');
-  const name = box.getByRole('textbox', { name: 'Site name' });
-  const both = async () => { for (const on of [false, true]) await showEveryPanel(page, on); };
-  await both();
-  await expect(name).toHaveValue('lakeside');
-  await expectStep(box, 3, 'Name your site');
-  await check(box);
-  await expect(button(footer(box), SITE)).toBeEnabled();
-  await box.locator('[data-write-preview]').evaluate((el) => { (el as HTMLElement & { mark?: string }).mark = 'same review'; });
-  await page.evaluate(() => scrollTo(0, 60));
-  const place = () => page.evaluate(() => [location.hash, Math.round(scrollY), document.querySelector('.wizard-question')!.scrollTop]);
-  const before = await place();
-  await both();
-  expect(await place()).toEqual(before);
-  expect(await box.locator('[data-write-preview]').evaluate((el) => (el as HTMLElement & { mark?: string }).mark)).toBe('same review');
-  await expect(button(footer(box), SITE)).toBeEnabled();
-  expect(posts.map((p) => p.dry)).toEqual([true]);
-});
-
 test('2, 4: a change reference typed for one account is not used for the next', async ({ page }) => {
   await world(page);
   const server = await accounts(page, { writable: true, require_ref: true }, { writable: true, require_ref: true });
@@ -742,7 +713,7 @@ const PICTURES = process.env.LOOK_08A_PICTURES;
 const MOCKUP = process.env.LOOK_08A_MOCKUP;
 if (PICTURES) mkdirSync(PICTURES, { recursive: true });
 const sizes = SIZES;
-for (const [id, writable] of [['ip', false], ['branch', true]] as const) {
+for (const [id, writable] of [['ip', false]] as const) {
   test(`13: ${id} keeps Back and the next button in one place, in light and dark`, async ({ page, context }) => {
     test.setTimeout(120_000);
     await world(page, { writable });
@@ -774,35 +745,19 @@ for (const [id, writable] of [['ip', false], ['branch', true]] as const) {
       }
     });
     await page.goto(`/#automate?job=${id}`);
-    await expectStep(wizard(page), 1, id === 'ip' ? 'Choose a network' : 'Choose an IP space');
-    await expect(wizard(page).getByRole('group', { name: id === 'ip' ? 'Network' : 'IP space', exact: true })).toBeVisible();
+    await expectStep(wizard(page), 1, 'Choose a network');
+    await expect(wizard(page).getByRole('group', { name: 'Network', exact: true })).toBeVisible();
     await look(1, 'Next');
-    let box: Locator;
-    if (id === 'ip') {
-      box = await where(page, id);
-      await button(box, 'Change how many').click();
-      await look(2, 'Next');
-      await nextStep(box, 3, detailsTitle(id));
-      await box.getByRole('textbox', { name: 'Name (optional)', exact: true }).fill('office-printer');
-    } else {
-      box = wizard(page);
-      await pickIn(box, 'IP space', SPACE);
-      await expectStep(box, 2, 'Choose a template');
-      await expect(box.getByRole('group', { name: 'Site template', exact: true })).toBeVisible();
-      await look(2, 'Next');
-      await pickIn(box, 'Site template', TEMPLATE);
-      await expectStep(box, 3, detailsTitle(id));
-      await box.getByRole('textbox', { name: 'Site name' }).fill('lakeside');
-    }
+
+    const box = await where(page, id);
+    await button(box, 'Change how many').click();
+    await look(2, 'Next');
+    await nextStep(box, 3, detailsTitle(id));
+    await box.getByRole('textbox', { name: 'Name (optional)', exact: true }).fill('office-printer');
     await look(3, 'Preview');
     await check(box);
     await expect(box.locator('[data-write-preview]')).toBeVisible();
-    await look(4, writable ? SITE : OFF);
-    if (writable) {
-      await button(box, SITE).click();
-      await expectStep(box, 5, 'Site built');
-      await look(5, 'Overview');
-    }
+    await look(4, OFF);
     for (const [width] of sizes) {
       expect(spots[width].length).toBeGreaterThan(5);
       for (const spot of spots[width]) expect(spot, `${width}px`).toEqual(spots[width][0]);
@@ -812,7 +767,7 @@ for (const [id, writable] of [['ip', false], ['branch', true]] as const) {
       await mock.route('http://mockup.test/**', (r) => r.fulfill({ contentType: 'text/html', body: readFileSync(MOCKUP, 'utf8') }));
       for (const [width, height] of sizes) for (const theme of ['light', 'dark']) for (const step of [1, 2, 3, 4, 5]) {
         await mock.setViewportSize({ width, height });
-        await mock.goto(`http://mockup.test/?screen=wizard&job=${id === 'ip' ? 'ip' : 'site'}&step=${step}&mode=novice&theme=${theme}${writable ? '&access=write' : ''}`);
+        await mock.goto(`http://mockup.test/?screen=wizard&job=ip&step=${step}&mode=novice&theme=${theme}${writable ? '&access=write' : ''}`);
         await mock.screenshot({ path: `${PICTURES}/${id}-${step}-${width}-${theme}-mockup.png`, fullPage: true });
       }
       await mock.close();

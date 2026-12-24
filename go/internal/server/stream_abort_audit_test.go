@@ -25,17 +25,17 @@ import (
 func abortedStreamDeps(t *testing.T) (*Deps, string) {
 	t.Helper()
 	d, logPath := newResidualDeps(t, allFailedUpstream)
-	d.Provision = nil // the panic under test
+	d.Rest = nil // the panic under test
 	return d, logPath
 }
 
 func TestTeardownStreamPanic_WritesAbortedAuditEntry(t *testing.T) {
 	d, logPath := abortedStreamDeps(t)
 
-	r := httptest.NewRequest("GET", "/api/teardown/seed-demo/stream?confirm=DELETE&dry=0", nil)
+	r := httptest.NewRequest("GET", "/api/provision/stream?block=ipam/address_block/b&dry=1", nil)
 	r.RemoteAddr = "127.0.0.1:12345" // loopback -> SameOrigin -> admin role
 	rr := httptest.NewRecorder()
-	d.teardownSeedDemoStream(rr, r)
+	d.provisionSubnetStream(rr, r)
 
 	// The frame that makes the promise. If the run did not actually abort, the
 	// audit assertion below would be proving nothing.
@@ -54,7 +54,7 @@ func TestTeardownStreamPanic_WritesAbortedAuditEntry(t *testing.T) {
 			"no excuse for an anonymous row", entries[0]["actor"])
 	}
 	detail := residualAuditDetail(t, entries[0])
-	if detail["route"] != "/api/teardown/seed-demo/stream" {
+	if detail["route"] != "/api/provision/stream" {
 		t.Fatalf("audit route = %v, want the aborted teardown route — a row that cannot say WHICH "+
 			"run died is not a lead", detail["route"])
 	}
@@ -74,10 +74,10 @@ func TestTeardownStreamPanic_WritesAbortedAuditEntry(t *testing.T) {
 func TestStreamCompletesNormally_WritesNoAbortedAuditEntry(t *testing.T) {
 	d, logPath := newResidualDeps(t, allFailedUpstream)
 
-	r := httptest.NewRequest("GET", "/api/teardown/seed-demo/stream?regions=amer&dry=1", nil)
+	r := httptest.NewRequest("GET", "/api/provision/stream?block=ipam/address_block/b&dry=1", nil)
 	r.RemoteAddr = "127.0.0.1:12345"
 	rr := httptest.NewRecorder()
-	d.teardownSeedDemoStream(rr, r)
+	d.provisionSubnetStream(rr, r)
 
 	if body := rr.Body.String(); !strings.Contains(body, `"done":true`) {
 		t.Fatalf("the stream did not finish, so this is not the completed-run case; body=%q", body)

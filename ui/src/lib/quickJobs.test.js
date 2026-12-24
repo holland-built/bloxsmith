@@ -22,9 +22,10 @@ test('1: DNS Built names the reverse record only when made, and keeps warnings',
   assert.doesNotMatch(jobs.quickJobMessage('dns', { warning: 'Reverse record failed' }, context), /its reverse record is made/)
   assert.match(jobs.quickJobMessage('dns', { warning: 'Reverse record failed' }, context), /Note: Reverse record failed/)
 })
-test('2: a typed or palette demo-ready route selects the demo job and keeps answers', () => {
-  assert.equal(movedAddress('#demo-ready'), '#automate?job=demo')
-  assert.equal(movedAddress('#demo-ready?customer=acme&step=2'), '#automate?job=demo&customer=acme&step=2')
+test('2: retired job links lead to Overview', () => {
+  for (const hash of ['#demo-ready', '#demo-ready?customer=acme&step=2', '#automate?job=demo', '#automate?job=branch&more=1', '#provision?mode=site', '#provision?mode=seed']) {
+    assert.equal(movedAddress(hash), '#overview')
+  }
 })
 test('3: history after Built starts over instead of reopening a live write step', () => {
   for (const step of ['1', '2', '3', '4']) assert.equal(resumeStep(step, [[], [], [], [], []], 5, true), 1)
@@ -34,7 +35,7 @@ test('3: history after Built starts over instead of reopening a live write step'
 test('4: all three longer forms are reachable from the wizard', () => {
   const wizard = read('../components/Wizard.jsx')
   assert.match(wizard, /More options/)
-  for (const job of ['network', 'branch', 'demo']) assert.match(jobs.moreOptionsHref(job), new RegExp(`^#automate\\?job=${job}&more=1$`))
+  for (const job of ['network']) assert.match(jobs.moreOptionsHref(job), new RegExp(`^#automate\\?job=${job}&more=1$`))
   assert.equal(jobs.moreOptionsHref('ip'), '')
 })
 test('5: copy recipes cover only the changes their code actually makes', () => {
@@ -60,9 +61,7 @@ test('5: automatic network selection uses room, respects an explicit choice, and
   assert.match(address, /setAuto\(subnet\.id\)/)
   assert.match(address, /networkWithRoom\(subnets \|\| \[\], a\.subnet \|\| auto, count\)/)
 })
-test('5: the wizard restores examples, related jobs, MAC errors, cloud notes and write-route lines', () => {
-  const page = read('../tabs/AutomatePage.jsx').split('if (quick &&')[1].split('\n  return (')[0]
-  assert.match(page, /<DemoExamples/)
+test('5: the wizard restores related jobs, MAC errors, cloud notes and write-route lines', () => {
   const wizard = read('../components/JobChoices.jsx')
   assert.ok(wizard.includes('Other things you can do'))
   assert.match(wizard, /\['describe', 'giveback', 'records'\][\s\S]*?\{JOB_TITLES\[id\]\}/)
@@ -70,7 +69,7 @@ test('5: the wizard restores examples, related jobs, MAC errors, cloud notes and
   for (const text of ['FieldError', 'aria-invalid', 'mcpWrite', 'writeAfter']) assert.ok(read('../tabs/ReserveIp.jsx').includes(text), text)
   for (const text of ['mcpWrite', 'writeAfter']) assert.ok(quick().includes(text), text)
   assert.ok(read('../tabs/BuildSteps.jsx').includes('does not allow a network smaller than'))
-  assert.ok(read('../tabs/BuildJob.jsx').includes('mcpWrite: !site'), 'a network can go through MCP and a site cannot')
+  assert.ok(read('../tabs/BuildJob.jsx').includes('mcpWrite: true'), 'a network can go through MCP')
   assert.ok(read('../tabs/BuildReview.jsx').includes('writeAfter'))
 })
 test('8: a working connection never blocks the app for optional setup steps', () => {
@@ -92,10 +91,9 @@ test('9: Help describes the five steps and no longer links to the moved section'
   assert.doesNotMatch(docs, /Pick the job from the list|Pick another job/)
   assert.match(read('../../../README.md'), /docs\/REFERENCE\.md#infoblox-ai-connection-mcp/)
   assert.doesNotMatch(read('../../../docs/REFERENCE.md'), /\]\(DEPLOYMENT\.md#security-notes\)/)
-  assert.doesNotMatch(read('../../../docs/DEMO_SERVER.md'), /\]\(\.\.\/README\.md#quick-start\)/)
 })
 test('10: job headings follow the selected job', () => {
-  for (const [id, title] of [['describe', 'Describe a job'], ['ip', 'Reserve an IP'], ['dns', 'Add a DNS record'], ['network', 'Create a network'], ['branch', 'Build a site'], ['demo', 'Build a demo'], ['giveback', 'Return an IP'], ['records', 'Edit DNS record'], ['edit', 'Create or edit an item'], [undefined, 'Make a change'], ['toString', 'Make a change']]) assert.equal(jobPageTitle(id), title)
+  for (const [id, title] of [['describe', 'Describe a job'], ['ip', 'Reserve an IP'], ['dns', 'Add a DNS record'], ['network', 'Create a network'], ['giveback', 'Return an IP'], ['records', 'Edit DNS record'], ['edit', 'Create or edit an item'], [undefined, 'Make a change'], ['toString', 'Make a change']]) assert.equal(jobPageTitle(id), title)
   assert.match(read('../tabs/AutomatePage.jsx'), /const pageTitle = jobPageTitle\(hp\.job\)[\s\S]*<PageTitle[^>]*>\{pageTitle\}/)
 })
 

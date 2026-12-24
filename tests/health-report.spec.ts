@@ -8,7 +8,7 @@ async function world(page: Page, { on = true, health = true } = {}) {
   await installFixtures(page, 'health-report');
   let enabled = on, calls = 0;
   const writes: unknown[] = [];
-  await page.route('**/api/vault/status*', r => json(r, { exists: true, ready: true, unlocked: true, vaultMode: false, active: 'baseline-tenant', tenants: [{ id: 'baseline-tenant', label: 'Baseline Tenant' }], groups: { dashboard: true, automation: true, reports: health, demos: true } }));
+  await page.route('**/api/vault/status*', r => json(r, { exists: true, ready: true, unlocked: true, vaultMode: false, active: 'baseline-tenant', tenants: [{ id: 'baseline-tenant', label: 'Baseline Tenant' }], groups: { dashboard: true, automation: true, reports: health } }));
   await page.route('**/api/vault/write-target', r => json(r, { known: true, tenant: 'baseline-tenant/-', label: 'Baseline Tenant', writable: false, health_report: enabled }));
   await page.route('**/api/vault/tenant-health-report', r => {
     const body = r.request().postDataJSON(); writes.push(body); enabled = body.health_report;
@@ -193,7 +193,7 @@ test('capture the approved mockup beside the built page', async ({ page }) => {
 test('an enabled report becomes available after unlocking the vault', async ({ page }) => {
   await world(page);
   let unlocked = false;
-  await page.route('**/api/vault/status*', r => json(r, { exists: true, ready: true, unlocked, vaultMode: true, active: 'baseline-tenant', tenants: [{ id: 'baseline-tenant', label: 'Baseline Tenant' }], groups: { dashboard: true, automation: true, reports: true, demos: false } }));
+  await page.route('**/api/vault/status*', r => json(r, { exists: true, ready: true, unlocked, vaultMode: true, active: 'baseline-tenant', tenants: [{ id: 'baseline-tenant', label: 'Baseline Tenant' }], groups: { dashboard: true, automation: true, reports: true } }));
   await page.route('**/api/vault/write-target', r => json(r, { known: unlocked, tenant: 'baseline-tenant/-', label: 'Baseline Tenant', writable: false, health_report: unlocked }));
   await page.route('**/api/vault/unlock', r => { unlocked = true; return json(r, { ok: true }); });
   await page.goto('/#health-report');

@@ -7,7 +7,7 @@ import (
 	"sync"
 	"time"
 
-	"bloxsmith/internal/demo"
+	demo "bloxsmith/internal/democleanup"
 	"bloxsmith/internal/runs"
 )
 
@@ -67,20 +67,6 @@ func (d *Deps) workGate() *WorkGate {
 		}
 	})
 	return d.Work
-}
-
-// goCounted runs fn in the background and counts it until it returns. It
-// reports false, without running fn, when the gate is closed.
-func (d *Deps) goCounted(fn func()) bool {
-	release, ok := d.workGate().Enter()
-	if !ok {
-		return false
-	}
-	go func() {
-		defer release()
-		fn()
-	}()
-	return true
 }
 
 // CloseForUpdate closes admission and checks for running work. It returns ""

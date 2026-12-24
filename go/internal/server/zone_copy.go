@@ -418,7 +418,7 @@ func (d *Deps) zoneCopyCheck(w http.ResponseWriter, r *http.Request, b map[strin
 	check := zoneCopyCompare(a.recs, z.recs)
 	p := &zoneCopyPlan{at: time.Now(), sourceID: sourceID, sourceTag: source.TenantTag(), destID: destID, destTag: dest.TenantTag(), destTenant: strings.SplitN(destID, "/", 2)[0], destLabel: label, zone: zone, view: view, fqdn: fqdn, destZone: destZone, fingerprint: zoneCopyFingerprint(metadata, a.recs), move: b["move"] == true}
 	dropExpiredZoneCopies(&d.zoneCopies)
-	id := newLabPreviewID()
+	id := newPreviewID()
 	d.zoneCopies.Store(id, p)
 	d.json(w, r, 200, map[string]any{"ok": true, "plan_id": id, "expires": p.at.Add(previewLife).UTC().Format(time.RFC3339), "rows": check.Rows, "clashes": check.Clashes, "not_copied": check.NotCopied, "dest": map[string]any{"label": label, "view": view, "zone_exists": destZone != ""}})
 }

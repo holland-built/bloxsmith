@@ -284,7 +284,6 @@ const AUDIT = 'ui/src/tabs/Audit.jsx'
 const CHART_LIST = 'ui/src/charts/chartList.js'
 const PROVISION = 'ui/src/tabs/Provision.jsx'
 const GO_DATA = 'go/internal/server/data.go'
-const GO_PROVISION = 'go/internal/server/provision.go'
 const GO_CSP = 'go/internal/dashboard/csp.go'
 const GO_ANALYTICS = 'go/internal/dashboard/analytics.go'
 const UTIL_BANDS = 'ui/src/lib/utilBands.js'
@@ -333,14 +332,6 @@ const APPLY_BUTTON_PROOFS = [
     expect: 'Apply is destructive (red) on a panel that declares itself destructive, primary (blue) otherwise',
   },
 ]
-
-// LogView is shared by all six provision logs. Same regex as the two log rows
-// already in the colours section; repeated rather than hoisted because those
-// rows name a different sentence and deleting one must not touch the other.
-const LOG_ERROR_RED_PROOF = {
-  re: /color: l\.error \? 'var\(--color-crit\)' : l\.done \? 'var\(--color-ok\)'/,
-  expect: 'a log line is crit (red) when that step reported an error',
-}
 
 const SEV_COLOUR_PROOFS = [
   { re: /critical: COLORS\.crit/, expect: 'critical painted COLORS.crit (red)' },
@@ -851,40 +842,6 @@ const CLAIMS = [
     ],
   },
   {
-    panel: 'provision-site-log',
-    says: /Red is a failure, green is the finish/,
-    file: PROVISION,
-    proofs: [
-      {
-        re: /color: l\.error \? 'var\(--color-crit\)' : l\.done \? 'var\(--color-ok\)'/,
-        expect: 'a log line is crit (red) on error and ok (green) when done',
-      },
-    ],
-  },
-  {
-    panel: 'provision-seed-log',
-    says: /Red is a failure, green is the finish/,
-    file: PROVISION,
-    proofs: [
-      {
-        re: /color: l\.error \? 'var\(--color-crit\)' : l\.done \? 'var\(--color-ok\)'/,
-        expect: 'a log line is crit (red) on error and ok (green) when done',
-      },
-    ],
-  },
-  {
-    panel: 'provision-seed-progress',
-    says: /the count turns red as soon as there is one/,
-    file: PROVISION,
-    proofs: [{ re: /color: failed \? 'var\(--color-crit\)' : 'var\(--color-muted\)'/, expect: 'the done/total line turns crit (red) once anything failed' }],
-  },
-  {
-    panel: 'provision-site-teardown-result',
-    says: /an amber line at the bottom says nothing was actually deleted/,
-    file: PROVISION,
-    proofs: [{ re: /color: COLORS\.warn \}\}>Preview\. Nothing was deleted\./, expect: 'the preview line is COLORS.warn (amber)' }],
-  },
-  {
     panel: 'incidents-severity',
     says: /across the four seriousness levels/,
     file: INCIDENTS,
@@ -1078,71 +1035,6 @@ const CLAIMS = [
       { re: /applyLabel="Create network"/, expect: 'the button on this panel is the one labelled Create network' },
       { re: /setSpace\(v\); setBlock\(''\); flow\.markStale\(\)/, expect: 'editing the Space field marks the preview stale, which is what withdraws the button' },
     ],
-  },
-  {
-    panel: 'provision-site-teardown',
-    says: /The red button needs an admin token and the site name typed in exactly/,
-    file: PROVISION,
-    proofs: [
-      { re: /panelId="provision-site-teardown"[\s\S]{0,1500}?destructive\n/, expect: 'this panel declares its Apply destructive, which is what paints it red' },
-      { re: /applyDisabled=\{!isAdmin \|\| !tdSite \|\| tdConfirm\.trim\(\) !== tdSite \|\| !!teardown\.stop\}/, expect: 'Apply is refused without the admin role and unless the typed name exactly matches the site in the preview' },
-    ],
-  },
-  {
-    panel: 'provision-site-teardown',
-    says: /The red button needs an admin token and the site name typed in exactly/,
-    file: UI,
-    proofs: APPLY_BUTTON_PROOFS,
-  },
-  {
-    // "exactly" is the whole point of this row. The browser only checks the box
-    // is non-empty; it is the server that compares it to the site name, so a
-    // client-side proof alone would be weaker than the sentence it answers.
-    panel: 'provision-site-teardown',
-    says: /the site name typed in exactly/,
-    file: GO_PROVISION,
-    proofs: [
-      {
-        re: /if !cfg\.DryRun && provision\.PyStr\(qp\["confirm"\]\) != cfg\.Site \{/,
-        expect: 'a live teardown is refused unless the typed confirmation equals the site name',
-      },
-    ],
-  },
-  {
-    panel: 'provision-site-teardown-log',
-    says: /Red lines are objects it could not delete\./,
-    file: PROVISION,
-    proofs: [LOG_ERROR_RED_PROOF],
-  },
-  {
-    panel: 'provision-seed-request',
-    says: /Which of the three regions, and which of AWS, Azure and Google Cloud, to build demo sites for/,
-    file: PROVISION,
-    proofs: [
-      { re: /\{\['amer', 'emea', 'apac', 'aws', 'azure', 'gcp'\]\.map\(\(r\) => \(/, expect: 'three regions and three clouds are offered as tick boxes' },
-      { re: /useState\(\{ amer: true, emea: true, apac: true, aws: false, azure: false, gcp: false \}\)/, expect: 'the clouds start unticked' },
-    ],
-  },
-  {
-    panel: 'provision-seed-teardown',
-    says: /The red button needs an admin token and the word DELETE typed in/,
-    file: PROVISION,
-    proofs: [
-      { re: /panelId="provision-seed-teardown"[\s\S]{0,1600}?destructive\n/, expect: 'this panel declares its Apply destructive, which is what paints it red' },
-      { re: /applyDisabled=\{!isAdmin \|\| tdConfirm\.trim\(\) !== 'DELETE' \|\| !!teardown\.stop\}/, expect: 'Apply is refused without the admin role and without the exact word DELETE' },
-    ],
-  },
-  {
-    panel: 'provision-seed-teardown',
-    says: /The red button needs an admin token and the word DELETE typed in/,
-    file: UI,
-    proofs: APPLY_BUTTON_PROOFS,
-  },
-  {
-    panel: 'provision-seed-teardown-log',
-    says: /Red lines are objects it could not delete\./,
-    file: PROVISION,
-    proofs: [LOG_ERROR_RED_PROOF],
   },
   {
     panel: 'incidents-triage',

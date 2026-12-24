@@ -65,20 +65,3 @@ test('unlocking the vault carries the token, so a token deployment opens it', as
   await expect(page.getByText(FORBIDDEN)).toHaveCount(0);
   await expect(page.getByRole('heading', { name: 'Unlock vault' })).toHaveCount(0);
 });
-
-test('saving demo server settings carries the token and says Saved', async ({ page }) => {
-  // DemoSettingsForm called authFetch() and then r.json() on its answer, but
-  // authFetch returns {status, ok, data}, not a Response, so every save showed
-  // "r.json is not a function" whatever the server said.
-  const seen: (string | undefined)[] = [];
-  await page.route('**/api/demo/status', (route) =>
-    json(route, { settings: { pve: 'root@10.0.0.2', pveName: 'pve1', pveIp: '10.0.0.2', pool: 'local-zfs', bridge: 'vmbr9', subnet: '10.99.0.0/24', gateway: '10.99.0.1', image: '/tmp/server.qcow2', ram: 4096, cores: 3, disk: '64G', hasJoinToken: true }, problems: [], steps: [], runs: [], unlocked: true }));
-  await page.route('**/api/vault/demo', tokenServer(seen, { ok: true, problems: [] }));
-
-  await page.goto('/#demo');
-  await page.getByRole('button', { name: 'Show all settings' }).click();
-  await page.getByRole('button', { name: 'Save settings' }).click();
-
-  await expect.poll(() => seen).toEqual([TOKEN]);
-  await expect(page.getByRole('status').filter({ hasText: 'Saved.' })).toBeVisible();
-});

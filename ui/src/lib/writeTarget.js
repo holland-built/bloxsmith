@@ -158,11 +158,11 @@ export function useReadOnly(part = 'automation') {
     const readOnly = known && data.writable === false
     const writable = known && !!data.writable
     const checking = !data && !t.error
-    const off = partOff ? `${part === 'demos' ? 'Demos' : 'Automation'} is switched off` : writable ? '' : readOnly ? 'This account is look only'
+    const off = partOff ? 'Automation is switched off' : writable ? '' : readOnly ? 'This account is look only'
       : checking ? 'Checking whether this account allows changes' : 'Could not check whether this account allows changes'
     return { blocked: partOff || !writable, off, partOff, readOnly, writable: writable && !partOff, data, id: data?.tenant, name: data?.label || data?.tenant || 'This account',
       read: known ? 'known' : checking ? 'checking' : 'failed', reload }
-  }, [t, partOff, part])
+  }, [t, partOff])
 }
 
 // Whether the account asks for a change reference on every live change, and the

@@ -4,20 +4,18 @@ import { readFileSync } from 'node:fs'
 import vm from 'node:vm'
 import { transformSync } from 'rolldown/experimental'
 import * as wizardState from './wizardState.js'
-import { demoStillGoing } from './demoGoing.js'
-import { accountStop, sure } from './realAccount.js'
 import * as quickJobs from './quickJobs.js'
-import { firstStep, JOB_GROUPS, JOB_TITLES, jobPageTitle, opensAt } from './automateJobs.js'
-import { CLOUDS, SIZE_MAX, SIZE_MIN, siteText } from './buildChoices.js'
+import { firstStep, JOB_GROUPS, JOB_TITLES, jobPageTitle } from './automateJobs.js'
+import { CLOUDS, SIZE_MAX, SIZE_MIN } from './buildChoices.js'
 import { focusPageHeading, visibleJobHeading } from './focusTrap.js'
-import { quickDetailsNeeds, siteNameNeeds, sizeNeeds } from './quickJobDetails.js'
-import { builtParts, leftParts, skippedRanges } from './buildResult.js'
+import { quickDetailsNeeds, sizeNeeds } from './quickJobDetails.js'
+import { builtParts, leftParts } from './buildResult.js'
 import * as buildChoices from './buildChoices.js'
 import { reserveNeeds } from './reserveNeeds.js'
 import { allocateLines, recordLines } from './writeLines.js'
 import { blockLabel, sizeWords, withSize } from './sizes.js'
 import { checkedWords } from './checkedWords.js'
-import { networkLines, siteLines } from './writeLines.js'
+import { networkLines } from './writeLines.js'
 import { cidrText, findRange, findSpace } from './prefill.js'
 import { num } from './measured.js'
 import { pickedZone, zoneOptions } from './zoneOptions.js'
@@ -30,13 +28,13 @@ function mount(file, name, supplied = {}, initialProps = {}) {
   let cursor = 0, dirty = false, props = initialProps, current
   const slots = [], effects = []
   const context = {
-    ...wizardState, ...quickJobs, sure, firstStep, JOB_GROUPS, JOB_TITLES, jobPageTitle, focusPageHeading, visibleJobHeading,
+    ...wizardState, ...quickJobs, firstStep, JOB_GROUPS, JOB_TITLES, jobPageTitle, focusPageHeading, visibleJobHeading,
     TextInput: 'text-input', React: { Fragment: 'fragment' }, Suspense: 'suspense', lazy: () => 'lazy',
     ColumnHeading: 'h2', PreviewApply: 'preview', FetchError: 'fetch-error', FOCUS_RING: '',
     Select: 'select', Button: 'button', JobStop: 'job-stop', DOUBT: '', useDraftAccount: () => '',
     useHold() {}, useOnPartOff() {},
     useSentMark: () => ({ stuck: false, check: () => false, begin() {}, end() {}, keep() {}, forget() {} }),
-    CLOUDS, SIZE_MAX, SIZE_MIN, siteText, opensAt,
+    CLOUDS, SIZE_MAX, SIZE_MIN,
     needsSentence: (needs = []) => needs.filter(Boolean).join(', '),
     localStorage: { getItem: () => null, setItem() {} }, window: { location: { hash: '' } },
     useNetworkPrefill: (start = {}) => ({ space: start.space || '', subnet: start.subnet || '', pending: false }),
@@ -83,7 +81,7 @@ function mount(file, name, supplied = {}, initialProps = {}) {
 const previewNodes = tree => nodes(tree, () => true)
 const words = (tree) => Array.isArray(tree) ? tree.map(words).join(' ') : tree && typeof tree === 'object'
   ? words(tree.props?.children) : typeof tree === 'string' ? tree : ''
-// The first question of Build a site and Create a network, with its notes drawn (BuildSteps.jsx).
+// The first question of Create a network, with its notes drawn (BuildSteps.jsx).
 const placeWords = (tree) => [words(tree), ...nodes(tree, (n) => n.props.gone || n.props.missed || n.props.none)
   .map((n) => words(mount('../tabs/BuildSteps.jsx', 'PlaceNote', {}, n.props).current))].join(' ')
 const QUICK_APIS = {
@@ -92,12 +90,11 @@ const QUICK_APIS = {
   '/api/ipam/subnets?space=s&block=b': { subnets: [{ id: 'n', address: '10.0.0.0', cidr: 24 }] },
   '/api/dns/zones': { zones: [{ id: 'z', fqdn: 'example.com.' }] },
 }
-// Build a site and Create a network have forms of their own (tabs/BuildJob.jsx).
-const TEMPLATES = [{ name: 'amer/lab/site-lab.yaml', type: 'site', valid: true, site: 'example-lab', region: 'amer', environment: 'lab' }]
+// Create a network have forms of their own (tabs/BuildJob.jsx).
 const desk = (over = {}) => ({ status: 'idle', reset() {}, runPreview() {}, runBuild() {}, ...over })
-const buildPage = (job, { apis = {}, flow = desk(), start = job === 'network' ? { space: 's', block: 'b' } : { space: 's', template: TEMPLATES[0].name, site: 'office-1' }, ...supplied } = {}, props = {}) => mount('../tabs/BuildJob.jsx', 'BuildJob', {
-  useDeskFlow: () => flow, useApi: (path) => apis[path] || { data: { ...QUICK_APIS, '/api/templates': TEMPLATES }[path] || null, loading: false },
-  blockLabel, cidrText, findRange, findSpace, siteNameNeeds, sizeNeeds, ignoreSecond() {}, CARDS_MAX: 6, setHashParams() {},
+const buildPage = (job, { apis = {}, flow = desk(), start = { space: 's', block: 'b' }, ...supplied } = {}, props = {}) => mount('../tabs/BuildJob.jsx', 'BuildJob', {
+  useDeskFlow: () => flow, useApi: (path) => apis[path] || { data: QUICK_APIS[path] || null, loading: false },
+  blockLabel, cidrText, findRange, findSpace, sizeNeeds, ignoreSecond() {}, CARDS_MAX: 6, setHashParams() {},
   PickCards: 'cards', Wizard: 'wizard', MoreJobOptions: 'more', ...supplied,
 }, { job, account: 'a', start, ...props })
 function quickPage(job, reply = {}, apis = {}) {
@@ -119,7 +116,7 @@ const addressPage = (supplied = {}, props = {}, name = 'ReserveForm') => mount('
 }, { account: 'a', start: {}, ...props })
 // Pick and Facts are small components of the form, drawn here to read them.
 const reviewPage = (name, props) => mount('../tabs/BuildReview.jsx', name, {
-  DeskPreview: 'desk-preview', ViaLine: 'via', Facts: 'facts', CLOUDS: buildChoices.CLOUDS, builtParts, leftParts, skippedRanges, blockLabel, sizeWords, writeAfter: () => '', WRITE_WHY: '',
+  DeskPreview: 'desk-preview', ViaLine: 'via', Facts: 'facts', CLOUDS: buildChoices.CLOUDS, builtParts, leftParts, blockLabel, sizeWords, writeAfter: () => '', WRITE_WHY: '',
 }, props)
 const picks = (tree, label) => nodes(tree, (n) => n.props.label === label && n.props.onPick)[0]
 function writePreview(props) {
@@ -167,23 +164,18 @@ for (const unavailable of [false, true]) {
   })
 }
 
-for (const job of ['ip', 'network', 'branch', 'demo']) {
+for (const job of ['ip', 'network']) {
   test(`${job} wizard check retains the free check, skipped choices and shared-space warning`, async () => {
     const reply = { checked: { networks: 1, age_seconds: 30 }, addresses: [{ address: '10.0.0.5' }],
       would_create: { address: '10.0.1.0' }, skipped: [{ candidate: '10.0.0.1', reason: 'already used' }],
       warnings: [{ candidate: '10.0.0.5', object: 'host', space: 'Other space' }] }
-    const build = job === 'network' || job === 'branch'
+    const build = job === 'network'
     const page = job === 'ip' ? addressPage({ useWriteFlow: () => ({ status: 'previewed', previewReply: reply, markStale() {} }) }, { start: { space: 's', subnet: 'n' } })
-      : build ? buildPage(job, { flow: desk({ status: 'previewed', preview: reply }) })
-      : mount('../tabs/Automate.jsx', 'QuickJob', { useDeskFlow: () => desk({ status: 'previewed', preview: reply }), useWriteFlow: () => ({ status: 'idle', markStale() {} }), useApi: (path) => ({ data: QUICK_APIS[path] || {}, loading: false }),
-        quickDetailsNeeds, pickedZone, optionsOf: zoneOptions, recordLines, sizeWords, withSize, MACHINE_TEXT: {}, FIELD_CLS: '', FilterSelect: 'select', Wizard: 'wizard', MoreJobOptions: 'more', JobChoices: 'choices', ViaLine: 'via', writeAfter: () => '', WRITE_WHY: '' }, { job, account: 'a', start: { space: 's' } })
+      : buildPage(job, { flow: desk({ status: 'previewed', preview: reply }) })
     let preview = page.current.props.flow.renderPreview(() => 'apply')
     if (build) preview = nodes(reviewPage('Review', nodes(preview, (n) => n.props.flow)[0].props).current, (n) => n.type === 'desk-preview')[0]
-    // Build a demo wraps the same preview with the account it changes.
-    if (job === 'demo') preview = nodes(mount('../components/DemoReview.jsx', 'DemoReview', { accountStop, demoStillGoing, DeskPreview: 'desk', RealAccount: 'account',
-      useApi: () => ({ data: { runs: [] } }) }, { ...preview.props.children[0].props, tenant: { read: 'known', id: 'a/-' } }).current, n => n.type === 'desk')[0]
     const props = job === 'ip' ? nodes(preview, (n) => n.props.lines)[0].props
-      : mount('../components/DeskPreview.jsx', 'DeskPreview', { WritePreview: 'preview', networkLines, siteLines, usableCount: () => 254 }, preview.props).current.props
+      : mount('../components/DeskPreview.jsx', 'DeskPreview', { WritePreview: 'preview', networkLines, usableCount: () => 254 }, preview.props).current.props
     const tree = writePreview(props)
     const checks = previewNodes(tree).filter(n => n.props?.['data-checked-against'] !== undefined)
     assert.equal(checks.length, 1)
@@ -400,7 +392,7 @@ function automatePage(hp, extra = {}) {
   const context = {
     DESCRIBE: ['describe', 'Describe a job'], JOB_TITLES: Object.fromEntries(JOB_GROUPS.flatMap(([, jobs]) => jobs)),
     FORMS: { edit: 'editor-form' }, useReadOnly: () => ({ readOnly: false }),
-    useGroups: () => ({ dashboard: true, automation: true, reports: true, demos: true }), jobOn: () => true,
+    useGroups: () => ({ dashboard: true, automation: true, reports: true }), jobOn: () => true,
     useHashParams: () => hp, useApi: () => ({ data: { active: 'account-a', runs: [] }, refetch() {} }),
     PageTitle: 'h1', ReadOnlyNote: 'access', COLORS: {}, URLSearchParams,
     Event, window: { location: {}, addEventListener: (name, fn) => { events[name] = fn }, removeEventListener() {}, dispatchEvent() {} },
@@ -441,8 +433,8 @@ test('changing account leaves Check and clears the old account answers', () => {
 })
 
 for (const order of ['account first', 'reset event first']) {
-  test(`an account switch cannot save the old example in the new draft: ${order}`, () => {
-    const hp = { job: 'ip', step: '2' }
+  test(`an account switch cannot save the old link in the new draft: ${order}`, () => {
+    const hp = { job: 'ip', step: '2', name: 'printer-02', space: 'old-space' }
     let account = 't1'
     const values = new Map()
     const storage = { getItem: (k) => values.get(k), setItem: (k, v) => values.set(k, v) }
@@ -450,8 +442,6 @@ for (const order of ['account first', 'reset event first']) {
       localStorage: storage,
       useApi: () => ({ data: { active: account, runs: [] }, refetch() {} }),
     })
-    nodes(page.current, n => n.props.job === 'ip' && n.props.onPick)[0].props.onPick({ name: 'printer-02', space: 'old-space' })
-    page.render()
     const form = () => nodes(page.current, n => n.props.account)[0]
     const saveForm = () => addressPage({ localStorage: storage, useApi: () => ({ data: null, loading: true }) }, form().props)
     saveForm()
@@ -460,7 +450,7 @@ for (const order of ['account first', 'reset event first']) {
     account = 't2'
     page.render()
     saveForm()
-    assert.equal(wizardState.readDraft(storage, 'job-ip', 't2').name, '', 'the new account must never receive the old example')
+    assert.equal(wizardState.readDraft(storage, 'job-ip', 't2').name, '', 'the new account must never receive the old link')
     assert.equal(wizardState.readDraft(storage, 'job-ip', 't2').space, '')
     if (order === 'account first') { events['bx:tenant-changed'](); page.render(); saveForm() }
     assert.equal(wizardState.readDraft(storage, 'job-ip', 't2').name, '')
@@ -515,7 +505,7 @@ test('only the usual or the only IP space is picked, with its reason', () => {
 test('the only network with no room, and a count past 64, are refused on the Addresses step', () => {
   const subnets = [{ id: 'n', address: '10.0.0.0', cidr: 29, utilization: { free: 3 } }]
   const page = (count) => addressPage({ useApi: (path) => ({ data: path === '/api/ipam/subnets?space=s' ? { subnets } : QUICK_APIS[path] || null, loading: false }) }, { start: { count } })
-  const needs = (count) => [...page(count).current.props.steps].slice(0, 2).map((s) => s.needs.filter(Boolean).join())
+  const needs = (count) => [...page(count).current.props.steps].slice(0, 2).map((s) => (s.needs || []).filter(Boolean).join())
   assert.deepEqual(needs(3), ['', ''])
   assert.deepEqual(needs(4), ['', 'pick fewer addresses, or a network with more room'])
   assert.deepEqual(needs(65), ['', 'ask for 64 addresses or fewer'])
@@ -523,29 +513,15 @@ test('the only network with no room, and a count past 64, are refused on the Add
 })
 
 test('a job with a first question of its own opens it from a named link, and the chooser without one', () => {
-  for (const [hp, chooser] of [[{}, true], [{ job: 'ip' }, false], [{ job: 'ip', step: '1' }, false], [{ job: 'ip', space: 's' }, false], [{ job: 'dns' }, true], [{ job: 'demo' }, false], [{ job: 'demo', step: '1' }, false],
-    [{ job: 'network' }, false], [{ job: 'network', step: '1' }, false], [{ job: 'branch' }, false], [{ job: 'branch', step: '3' }, false]]) {
+  for (const [hp, chooser] of [[{}, true], [{ job: 'ip' }, false], [{ job: 'ip', step: '1' }, false], [{ job: 'ip', space: 's' }, false], [{ job: 'dns' }, true],
+    [{ job: 'network' }, false], [{ job: 'network', step: '1' }, false]]) {
     const page = mount('../components/Wizard.jsx', 'JobWizardStart', { useHashParams: () => hp }, { job: hp.job || 'ip', account: 'a' })
     assert.equal(page.current.type !== 'suspense', chooser, JSON.stringify(hp))
   }
 })
 
-test('Build a demo opens on Where, and its address without a step after a finished demo starts a new one', () => {
-  let hp = { job: 'demo' }, again = 0
-  const steps = [{ title: 'What do you want to do', body: 'jobs' }, { title: 'Where', body: 'where' }, { title: 'Details', body: 'details' }, { title: 'Check', body: 'check', write: true }, { title: 'Built', body: 'built' }]
-  const props = { id: 'job-demo', title: 'Do a job', job: 'demo', route: 'automate', openAt: 1, initialStep: 2, steps, onRestart: () => again++, flow: { status: 'idle', reset() {} } }
-  const page = mount('../components/Wizard.jsx', 'Wizard', { useHashParams: () => hp }, props)
-  assert.equal(stepShown(page), 2)
-  hp = { job: 'demo', step: '5' }
-  page.render({ ...props, flow: { status: 'applied', reset() {} } })
-  assert.equal(stepShown(page), 5)
-  hp = { job: 'demo' }
-  page.render()
-  assert.equal(again, 1)
-})
-
 test('an address that names a step but no job asks which job', () => {
-  for (const job of ['ip', 'dns', 'demo']) for (const step of ['2', '4']) {
+  for (const job of ['ip', 'dns']) for (const step of ['2', '4']) {
     const page = mount('../components/Wizard.jsx', 'JobWizardStart', { useHashParams: () => ({ step }) }, { job, account: 'a' })
     assert.equal(page.current.props.steps?.[0].title, 'What do you want to do', `${job} ${step}`)
   }
@@ -554,7 +530,7 @@ test('an address that names a step but no job asks which job', () => {
 // The form JobWizardStart opened, or undefined while it still asks which job.
 const opened = (page) => nodes(page.current, (n) => n.props.start && n.props.onRestart)[0]
 // Reserve an IP keeps its own form per link (ReserveIp, tested below).
-for (const [job, start] of [['dns', { zone_name: 'example.com' }], ['network', { space: 's2', block: 'b2' }], ['branch', { space: 's2' }]]) {
+for (const [job, start] of [['dns', { zone_name: 'example.com' }], ['network', { space: 's2', block: 'b2' }]]) {
   test(`${job}: a link after a finished job still says where, and Start another leaves it behind`, () => {
     let hp = { job, ...start }
     const values = new Map([[wizardState.draftKey(`job-${job}`, 'a'), JSON.stringify({ completed: true, name: 'last-job' })]])
@@ -745,7 +721,7 @@ test('Describe a job, opened from the job list, puts focus on the page title', (
 })
 
 test('a link for a job that is sending waits for the result, and is opened by Start another', () => {
-  for (const job of ['network', 'branch', 'dns', 'demo']) {
+  for (const job of ['network', 'dns']) {
     const at = { hash: `#automate?job=${job}&step=4` }
     let hp = { job, step: '4' }
     const props = (space) => ({ job, account: 'a', start: { space }, link: `#automate?job=${job}&space=${space}` })
@@ -786,29 +762,24 @@ test('a link to the same job leaves the form to JobWizardStart, and More options
   assert.match(read('../tabs/AutomatePage.jsx'), /if \(job === 'ip' \|\| \(QUICK\.has\(job\) && !was\.more && !now\.more\)\) return false/)
 })
 
-// ---------- Build a site and Create a network (look step 9b) ----------
+// ---------- Create a network (look step 9b) ----------
 
-const needsOf = (page) => [...page.current.props.steps].slice(0, 3).map((s) => s.needs.filter(Boolean).join())
+const needsOf = (page) => [...page.current.props.steps].slice(0, 3).map((s) => (s.needs || []).filter(Boolean).join())
 test('9b: each job asks for its place first and names its steps', () => {
   const titles = (job) => [...buildPage(job).current.props.steps].map((s) => s.title)
-  assert.deepEqual(titles('branch'), ['Choose an IP space', 'Choose a template', 'Name your site', 'Check what will be made', 'Site built'])
   assert.deepEqual(titles('network'), ['Choose an address block', 'How big should it be?', 'Name the network', 'Check what will be made', 'Network created'])
-  assert.equal(buildPage('branch').current.props.applyLabel, 'Build site and networks')
   assert.equal(buildPage('network').current.props.applyLabel, 'Create network')
 })
 test('9b: what each step still needs', () => {
   assert.deepEqual(needsOf(buildPage('network')), ['', '', ''])
-  assert.deepEqual(needsOf(buildPage('branch')), ['', '', ''])
-  assert.deepEqual(needsOf(buildPage('branch', { start: {}, apis: { '/api/desk/spaces': { data: { spaces: [{ id: 'a', name: 'A' }, { id: 'b', name: 'B' }] } } } })), ['pick an IP space', 'pick a site template', 'type the site name (2 letters or more)'])
-  // The builder finds the space by its name: without one it would use the template's own.
-  assert.match(needsOf(buildPage('branch', { apis: { '/api/desk/spaces': { data: { spaces: [{ id: 's', name: '' }] } } } }))[0], /IP space that has a name/)
 })
 test('9b: the request is the one the old step-by-step form sent', () => {
-  const old = { network: ['space', 'block_id', 'cidr', 'name'], branch: ['space', 'space_name', 'template', 'site'] }
-  for (const job of ['network', 'branch']) for (const cloud of job === 'network' ? ['', 'aws', 'azure', 'gcp'] : ['']) {
+  const old = { network: ['space', 'block_id', 'cidr', 'name'] }
+  const job = 'network'
+  for (const cloud of ['', 'aws', 'azure', 'gcp']) {
     const sent = []
     const flow = desk({ runPreview: (v) => sent.push(v), runBuild: (v) => sent.push(v) })
-    const start = job === 'network' ? { space: 's', block: 'b', cloud, cidr: '27', name: ' lab ' } : { space: 'Example space', template: TEMPLATES[0].name, site: 'office-1' }
+    const start = { space: 's', block: 'b', cloud, cidr: '27', name: ' lab ' }
     const page = buildPage(job, { flow, start })
     page.current.props.flow.onPreview()
     page.current.props.flow.onApply()
@@ -816,8 +787,7 @@ test('9b: the request is the one the old step-by-step form sent', () => {
     flow.status = 'previewed'
     page.render()
     page.current.props.flow.onApply()
-    const want = job === 'network' ? { space: 's', block_id: 'b', cidr: 27, name: 'lab', ...(cloud ? { cloud } : {}) }
-      : { space: 's', space_name: 'Example space', template: TEMPLATES[0].name, site: 'office-1' }
+    const want = { space: 's', block_id: 'b', cidr: 27, name: 'lab', ...(cloud ? { cloud } : {}) }
     assert.equal(JSON.stringify(sent[0]), JSON.stringify(want))
     assert.equal(JSON.stringify(sent[1]), JSON.stringify(want))
     assert.deepEqual(Object.keys(sent[0]).slice(0, 4), old[job])
@@ -828,7 +798,7 @@ test('9b: the request is the one the old step-by-step form sent', () => {
 })
 test('9b: only the usual or the only IP space is picked, with its reason, and the link wins', () => {
   const spaces = [{ id: 'a', name: 'Usual', yours: true, reason: 'You built here Dec 2' }, { id: 'b', name: 'Other' }]
-  const at = (list, start = {}) => { const { body } = buildPage('branch', { start, apis: { '/api/desk/spaces': { data: { spaces: list } } } }).current.props.steps[0]; return [picks(body, 'IP space')?.props.value, placeWords(body)] }
+  const at = (list, start = {}) => { const { body } = buildPage('network', { start, apis: { '/api/desk/spaces': { data: { spaces: list } } } }).current.props.steps[0]; return [picks(body, 'IP space')?.props.value, placeWords(body)] }
   assert.equal(at(spaces)[0], 'a'); assert.match(at(spaces)[1], /You built here Dec 2/)
   assert.equal(at([spaces[1]])[0], 'b'); assert.match(at([spaces[1]])[1], /only IP space/)
   assert.equal(at([{ id: 'a', name: 'A', reason: '900 addresses free' }, spaces[1]])[0], '')
@@ -846,7 +816,7 @@ test('9b: a picked block that is no longer listed voids the review and is not sw
   let blocks = [{ id: 'b', address: '10.0.0.0', cidr: 16 }, { id: 'c', address: '10.1.0.0', cidr: 16 }], resets = 0, hp
   const flow = desk({ status: 'previewed', reset: () => resets++ })
   const page = mount('../tabs/BuildJob.jsx', 'BuildJob', { useDeskFlow: () => flow, useApi: (path) => ({ data: path === '/api/desk/spaces' ? { spaces: [{ id: 's', name: 'S' }] } : path ? { blocks } : null }),
-    blockLabel, cidrText, findRange, findSpace, siteNameNeeds, sizeNeeds, ignoreSecond() {}, CARDS_MAX: 6, PickCards: 'cards', Wizard: 'wizard', MoreJobOptions: 'more', setHashParams: (_r, params) => { hp = params } },
+    blockLabel, cidrText, findRange, findSpace, sizeNeeds, ignoreSecond() {}, CARDS_MAX: 6, PickCards: 'cards', Wizard: 'wizard', MoreJobOptions: 'more', setHashParams: (_r, params) => { hp = params } },
   { job: 'network', account: 'a', start: { space: 's', block: 'b' } })
   blocks = [blocks[1]]
   page.render()
@@ -859,14 +829,12 @@ test('9b: a picked block that is no longer listed voids the review and is not sw
     assert.equal(needsOf(page).join(''), '', 'a change on its way, or made, keeps its step')
   }
 })
-test('9b: the result lists what was made, skipped and left from the record', () => {
+test('9b: the result lists what was made and left from the record', () => {
   const objects = [{ kind: 'subnet', label: 'network 10.0.0.0/28, lab', state: 'created' }, { kind: 'address', label: '10.0.0.1', state: 'error' }]
   const all = builtParts({ run: { objects: objects.slice(0, 1) }, result: {} })
   assert.deepEqual([all.made, all.left, all.check], [['Network 10.0.0.0/28, lab'], [], false])
-  const part = builtParts({ run: { objects, note: 'One address was not held back.' }, result: { dhcp_ranges_skipped: [{ name: 'users', start: '10.0.0.4', end: '10.0.0.9', reason: 'it does not fit' }],
-    dns_zone_created: false, dns_zone_fqdn: 'lab.example.', reverse_zones: [{ fqdn: '0.10.in-addr.arpa.', created: false }] } })
+  const part = builtParts({ run: { objects, note: 'One address was not held back.' } })
   assert.deepEqual(part.left, ['10.0.0.1'])
-  assert.deepEqual(part.skipped, ['users (10.0.0.4 to 10.0.0.9): it does not fit.', 'Zone lab.example was already there, so it was kept.', 'Reverse zone 0.10.in-addr.arpa was already there, so it was kept.'])
   assert.equal(part.check, true)
   assert.equal(builtParts({ run: { objects: [] } }).check, true, 'a yes with no list is not a clean result')
   assert.equal(builtParts({}).check, true)
@@ -901,7 +869,7 @@ test('9b: the older reserve form asks for the IP space list once', () => {
 })
 test('9b: each job has one entry on Make a change, under one name', () => {
   const all = JOB_GROUPS.flatMap(([, jobs]) => jobs)
-  for (const [id, title] of [['branch', 'Build a site'], ['network', 'Create a network']]) {
+  for (const [id, title] of [['network', 'Create a network']]) {
     assert.deepEqual(all.filter(([j, t]) => j === id || t === title), [[id, title]])
   }
 })

@@ -1,7 +1,5 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { useApi } from '../lib/api.js'
-import DemoSettingsForm from './DemoSettingsForm.jsx'
-import { useGroups } from '../lib/groups.js'
 import { dialogKeyDown } from '../lib/focusTrap.js'
 import { FOCUS_RING } from './ui.jsx'
 import Button from './ax/Button.jsx'
@@ -28,10 +26,7 @@ export default function SetupChecklist({ onClose, onOpenBrand, brandOpen }) {
   const headingRef = useRef(null)
   const [openId, setOpenId] = useState('access')
   const vault = useApi('/api/vault/status')
-  const { demos: demoOn, automation } = useGroups()
-  const demo = useApi(demoOn ? '/api/demo/status' : null)
   const brand = useApi('/api/brand')
-  const templates = useApi(automation ? '/api/templates' : null)
 
   useEffect(() => { panelRef.current?.focus() }, [])
   // The logo dialog is App's; read the brand again once it closes.
@@ -42,7 +37,6 @@ export default function SetupChecklist({ onClose, onOpenBrand, brandOpen }) {
   }, [brandOpen, brand])
 
   const inContainer = !!vault.data?.inContainer
-  const demoReady = !!demo.data?.settings?.hasJoinToken && (demo.data?.problems || []).length === 0
   const brandName = brand.data?.name || brand.data?.domain || ''
 
   const items = [
@@ -52,22 +46,10 @@ export default function SetupChecklist({ onClose, onOpenBrand, brandOpen }) {
     { id: 'ai', title: 'AI answers', why: 'Ask questions in plain words. Everything else works without it.',
       api: vault, done: !!vault.data?.llm?.hasKey, doneText: 'AI connection saved',
       body: () => <Suspense fallback={<p>Loading…</p>}><AiProviderForm llm={vault.data?.llm} inContainer={inContainer} idPrefix="setup-ai" onSaved={vault.refetch} /></Suspense> },
-    demoOn && { id: 'demo', title: 'DNS server', why: 'Prepare a DNS server for customer demos.',
-      api: demo, done: demoReady, doneText: 'Saved and ready',
-      body: () => (!vault.data ? <p>{vault.error ? 'Could not check how Bloxsmith is installed.' : 'Checking…'}</p> : inContainer ? (
-        <p data-setup-docker="">
-          The demo server needs the desktop version of Bloxsmith. This copy runs in Docker, which cannot reach
-          Proxmox or run OpenTofu. The README&rsquo;s Demo server section shows how to install the desktop version.
-        </p>
-      ) : <DemoSettingsForm st={demo.data} onSaved={demo.refetch} />) },
     { id: 'brand', title: 'Logo and company name', why: 'Shown at the top of every page and on reports.',
       api: brand, done: !!brandName, doneText: brandName,
       body: () => <div><Button onClick={onOpenBrand} label="Open logo and company name" /></div> },
-    automation && { id: 'templates', title: 'Site templates', why: 'Choose a saved plan for a branch office.',
-      api: templates, done: Array.isArray(templates.data) && templates.data.some((t) => t.type === 'site' && t.valid), doneText: 'Site templates are ready',
-      body: () => <a className={linkBtn} href="#automate?job=branch" onClick={onClose}>Open Build a site</a> },
-  ].filter(Boolean)
-  // A part can be switched off while its item is open.
+  ]
   const at = Math.max(0, items.findIndex((i) => i.id === openId))
   const item = items[at]
   const last = at === items.length - 1

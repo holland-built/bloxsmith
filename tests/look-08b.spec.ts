@@ -347,9 +347,7 @@ const STATUS = { vaultMode: true, exists: true, unlocked: true, ready: true, act
 async function checklist(page: Page) {
   await installBaselineWorld(page);
   await page.route('**/api/vault/status', (r) => json(r, STATUS));
-  await page.route('**/api/demo/status', (r) => json(r, { settings: { hasJoinToken: false }, problems: ['Set the Proxmox login'], steps: [], runs: [] }));
   await page.route('**/api/brand', (r) => json(r, { domain: '', name: '' }));
-  await page.route('**/api/templates', (r) => json(r, []));
 }
 async function open(page: Page) {
   await page.goto('/#overview');
@@ -362,14 +360,14 @@ const row = (box: Locator, id: string) => box.locator(`[data-setup-item="${id}"]
 test('8: every item opens from the list or with Do this later, and Finish ends it at any one', async ({ page }) => {
   await checklist(page);
   const box = await open(page);
-  for (const id of ['access', 'ai', 'demo', 'brand', 'templates']) {
+  for (const id of ['access', 'ai', 'brand']) {
     await expect(box.locator(`[data-setup-open="${id}"]`)).toBeVisible();
     await expect(row(box, id)).toHaveAttribute('aria-current', 'step');
     await expect(box.getByRole('button', { name: 'Finish', exact: true })).toBeVisible();
-    if (id !== 'templates') await box.getByRole('button', { name: /^(Next|Do this later)$/ }).click();
+    if (id !== 'brand') await box.getByRole('button', { name: /^(Next|Do this later)$/ }).click();
   }
   await box.getByRole('button', { name: 'Back', exact: true }).click();
-  await expect(box.locator('[data-setup-open="brand"]')).toBeVisible();
+  await expect(box.locator('[data-setup-open="ai"]')).toBeVisible();
   await expect(box.getByRole('heading', { level: 3 })).toBeFocused();
   await row(box, 'ai').getByRole('button').click();
   await expect(box.locator('[data-setup-open="ai"]')).toBeVisible();

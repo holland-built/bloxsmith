@@ -509,7 +509,7 @@ export default function TenantManager({ onClose, onOpenHelp, onOpenSetup, initia
             <SectionTitle says="Choose and test a saved connection.">Connections</SectionTitle>
             {onOpenSetup && (
               <p className="text-note text-muted mb-3">
-                AI answers, the demo server, your logo and templates are on one list:{' '}
+                AI answers and your logo are on one list:{' '}
                 <button type="button" disabled={saving} onClick={onOpenSetup} className="text-link underline underline-offset-2 disabled:opacity-50">Setup checklist</button>
               </p>
             )}

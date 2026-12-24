@@ -1,4 +1,4 @@
-// The four parts of Bloxsmith and the pages in each. One tab per part in the
+// The three parts of Bloxsmith and the pages in each. One tab per part in the
 // header, one row of pages beside the page's title, and one tick box per part
 // (lib/groups.js) that takes the whole part away.
 //
@@ -18,12 +18,7 @@ export const PARTS = [
   {
     id: 'reports', label: 'Reports',
     pages: [['best-practices', 'Setup check'], ['value', 'Results'], ['drift', 'Compare a site'], ['visibility', 'Coverage gaps'], ['protected-names', 'Risky names'], ['chart', 'Charts'], ['health-report', 'Grid health']],
-    under: {},
-  },
-  {
-    id: 'demos', label: 'Demos',
-    pages: [['demos', 'Demos']],
-    under: { 'demo-ready': '', demo: '', 'demo-data': '', lab: '', 'protected-demo': '' },
+    under: { 'protected-demo': 'protected-names' },
   },
 ]
 
@@ -49,6 +44,7 @@ const OLD_LISTS = { investigate: '#network', reports: '#best-practices' }
 /** The address that took an old one's place, with what the old one carried, or ''. */
 export const movedPart = (hash) => {
   const [id, ...rest] = String(hash ?? '').replace(/^#/, '').split('?')
+  if (/^(demo|lab)/.test(id) || (id === 'automate' && ['branch', 'demo'].includes(new URLSearchParams(rest.join('?')).get('job')))) return '#overview'
   if (id === 'changes') return ['#history', ...rest].join('?')
   if (id === 'audit') {
     const params = new URLSearchParams(rest.join('?'))
@@ -61,7 +57,7 @@ export const movedPart = (hash) => {
 // "+ New" on Automation: everything that makes something, then the jobs that
 // change or remove one thing.
 export const NEW_JOBS = [
-  ['ip', 'IP address'], ['dns', 'DNS record'], ['network', 'Network'], ['branch', 'Site'],
+  ['ip', 'IP address'], ['dns', 'DNS record'], ['network', 'Network'],
   ['lists', 'Blocked website', '#lists'], ['describe', 'Describe it to AI'],
 ]
 export const CHANGE_JOBS = [

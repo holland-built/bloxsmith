@@ -154,10 +154,12 @@ test('2: one that was made but not recorded cannot be previewed or built again i
   assert.equal(one.flow.unsaved, error)
 })
 test('3: only real addresses are compared with the preview', () => {
-  const at = (address) => ({ subnets: [{ name: 'users', address }] }), run = { objects: [{ label: 'x' }] }
-  for (const address of ['(unavailable)/24', '', undefined]) assert.deepEqual(builtParts({ run, previewed: at(address), result: at('10.0.50.0/24') }).notes, [])
-  assert.equal(builtParts({ run, previewed: at('10.0.51.0/24'), result: at('10.0.50.0/24') }).notes.length, 1)
-  assert.equal(builtParts({ run, previewed: at('2001:db8::/64'), result: at('2001:db8:1::/64') }).notes.length, 1)
+  const at = (address) => ({ would_create: { address } })
+  const run = { objects: [{ label: 'x' }] }
+  const result = { subnet: { address: '10.0.50.0/24' } }
+  for (const address of ['(unavailable)/24', '', undefined]) assert.deepEqual(builtParts({ run, previewed: at(address), result }).notes, [])
+  assert.equal(builtParts({ run, previewed: at('10.0.51.0/24'), result }).notes.length, 1)
+  assert.equal(builtParts({ run, previewed: at('2001:db8::/64'), result: { subnet: { address: '2001:db8:1::/64' } } }).notes.length, 1)
   assert.deepEqual(builtParts({ run, previewed: { would_create: { address: '(unavailable)', cidr: 28 } }, result: { subnet: { address: '10.0.60.0', cidr: 28 } } }).notes, [])
 })
 

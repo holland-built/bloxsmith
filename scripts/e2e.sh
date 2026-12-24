@@ -29,7 +29,7 @@
 #                    exactly that assertion.
 #   TEMPLATES_DIR    go/templates. config.go defaults this relative to the
 #                    BINARY's directory, and the binary is built into a temp
-#                    dir, so without this the Provision/Drift pickers silently
+#                    dir, so without this the Drift pickers silently
 #                    find no templates.
 #   VAULT_DIR        a temp dir. main.go derives stateDir from the vault file's
 #                    location, so this one variable also moves vault.json,
@@ -87,10 +87,7 @@ BIN="$WORK/bloxsmith"
 STATE="$WORK/state"
 TRUST="$WORK/trust"
 mkdir -p "$STATE" "$TRUST"
-# Every Settings group on, so the suite reaches every page: a fresh install has
-# Demo off. The defaults and the off states have their own tests
-# (go/internal/server/groups_test.go, tests/group-switches.spec.ts).
-echo '{"version":2,"dashboard":true,"automation":true,"reports":true,"demos":true,"product":true,"health":true,"demo":true}' > "$STATE/groups.json"
+echo '{"version":2,"dashboard":true,"automation":true,"reports":true,"demos":false,"product":true,"health":true,"demo":false}' > "$STATE/groups.json"
 
 SRV=""
 cleanup() {

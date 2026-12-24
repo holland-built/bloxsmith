@@ -37,7 +37,7 @@ MINUTES="${PW_REMOTE_TIMEOUT_MIN:-20}"
 INSIDE='
 set -uo pipefail
 mkdir -p /work /tmp/state /tmp/trust && cd /work && tar -xzf -
-echo "{\"version\":2,\"dashboard\":true,\"automation\":true,\"reports\":true,\"demos\":true,\"product\":true,\"health\":true,\"demo\":true}" > /tmp/state/groups.json
+echo "{\"version\":2,\"dashboard\":true,\"automation\":true,\"reports\":true,\"demos\":false,\"product\":true,\"health\":true,\"demo\":false}" > /tmp/state/groups.json
 export PORT=8091 HOST=localhost WEB_DIR=/work/ui/dist TEMPLATES_DIR=/work/go/templates
 export VAULT_DIR=/tmp/state AUDIT_TRUST_DIR=/tmp/trust DISABLE_UPDATE_CHECK=1
 export INFOBLOX_API_KEY=e2e-no-upstream INFOBLOX_URL=https://csp.invalid

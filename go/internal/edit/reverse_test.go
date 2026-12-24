@@ -11,7 +11,7 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"bloxsmith/internal/demo"
+	demo "bloxsmith/internal/democleanup"
 )
 
 // reverseFake is Infoblox for the reverse-zone check: zones maps a zone fqdn

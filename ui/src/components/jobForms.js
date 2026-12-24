@@ -15,12 +15,10 @@ export const FORMS = {
   ip: making(addressForms, 'AllocatePanel'),
   dns: making(addressForms, 'DnsPanel'),
   network: making(buildForms, 'NetworkJob'),
-  branch: making(buildForms, 'BranchJob'),
-  demo: making(buildForms, 'DemoJob'),
   giveback: form(addressForms, 'ManageAddressesPanel'),
   records: form(addressForms, 'ManageRecordsPanel'),
   edit: lazy(() => import('../tabs/Editor.jsx')),
 }
 
 /** The jobs Ask AI can fill in: the ones Describe a job plans (go/internal/server/desk_plan.go). */
-export const ASK_JOBS = ['ip', 'dns', 'network', 'branch', 'demo']
+export const ASK_JOBS = ['ip', 'dns', 'network']

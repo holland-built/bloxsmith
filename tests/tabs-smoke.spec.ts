@@ -17,10 +17,10 @@ import { installFixtures, ALL_PAGES, FIXED_NOW } from './page-fixtures';
 //
 // The 15 ids are the tab ids themselves, which are also the layout keys —
 // except Provision, which renders a different grid per mode and uses three
-// (provision-subnet / provision-site / provision-seed).
+// (provision-subnet).
 const TABS = [
   'overview', 'daily', 'network', 'dns', 'security', 'infra', 'assets', 'incidents',
-  'audit', 'changes', 'automate', 'drift', 'demo', 'ai', 'chart',
+  'audit', 'changes', 'automate', 'drift', 'ai', 'chart',
 ];
 
 function isNoise(text: string) {

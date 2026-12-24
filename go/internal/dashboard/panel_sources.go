@@ -167,21 +167,6 @@ var panelSources = []PanelSource{
 	restPanel("provision-subnet-request", "Make a change", "Create a network: Request", srcAPI, whyForm),
 	restPanel("provision-subnet-log", "Make a change", "Create a network: Live log", srcAPI, whyLog),
 	restPanel("provision-subnet-result", "Make a change", "Create a network: Result", srcAPI, whyResult),
-	restPanel("provision-site-request", "Make a change", "Build a site: Request", srcAPI, whyForm),
-	restPanel("provision-site-log", "Make a change", "Build a site: Live log", srcAPI, whyLog),
-	restPanel("provision-site-dhcp-skips", "Make a change", "Build a site: DHCP ranges not created", srcAPI, whyResult),
-	restPanel("provision-site-result", "Make a change", "Build a site: Result", srcAPI, whyResult),
-	restPanel("provision-site-teardown", "Make a change", "Build a site: Tear down this site", srcAPI, whyForm),
-	restPanel("provision-site-teardown-log", "Make a change", "Build a site: Teardown log", srcAPI, whyLog),
-	restPanel("provision-site-teardown-result", "Make a change", "Build a site: Teardown result", srcAPI, whyResult),
-	restPanel("provision-seed-request", "Make a change", "Build a demo: Request", srcAPI, whyForm),
-	restPanel("provision-seed-progress", "Make a change", "Build a demo: Progress", srcAPI, whyLog),
-	restPanel("provision-seed-log", "Make a change", "Build a demo: Log", srcAPI, whyLog),
-	restPanel("provision-seed-summary", "Make a change", "Build a demo: Summary", srcAPI, whyResult),
-	restPanel("provision-seed-teardown", "Make a change", "Build a demo: Tear down demo", srcAPI, whyForm),
-	restPanel("provision-seed-teardown-progress", "Make a change", "Build a demo: Teardown progress", srcAPI, whyLog),
-	restPanel("provision-seed-teardown-log", "Make a change", "Build a demo: Teardown log", srcAPI, whyLog),
-	restPanel("provision-seed-teardown-summary", "Make a change", "Build a demo: Teardown summary", srcAPI, whyResult),
 
 	// ---- Automate ----
 
@@ -207,8 +192,6 @@ var panelSources = []PanelSource{
 	{ID: "vis-dns-missing", Page: "Coverage gaps", Name: "Missing DNS records", Kind: "cube", Source: "Infoblox's device records", Builder: "no", Why: whyFindings},
 
 	// ---- Demo server ----
-	{ID: "demo-code", Page: "DNS server", Name: "The Infoblox code", Kind: "local", Source: "the app's own files", Builder: "no", Why: "it is code, not a chart"},
-	{ID: "demo-runs", Page: "DNS server", Name: "Runs", Kind: "local", Source: "the app's own run records", Builder: "no", Why: whyList},
 
 	// ---- AI ----
 	{ID: "ai-ask", Page: "Ask AI", Name: "Ask AI", Kind: "local", Source: "the AI model, reading the Infoblox API",

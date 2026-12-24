@@ -1,6 +1,3 @@
-// Which connection and account a demo job would change, for the pages that
-// prepare a demo account. `t` is what useReadOnly (writeTarget.js) returned.
-
 // An account the server could not name counts as unread, so Apply stays off.
 export const sure = (t) => (t?.read === 'known' && !t.id ? { ...t, read: 'failed', blocked: true, off: 'Bloxsmith cannot tell which account this is' } : t)
 
@@ -24,12 +21,3 @@ export function accountStop(t, previewed) {
 export function changeStop(t, previewed) {
   return accountStop(t, previewed) || (t.blocked ? `${t.off}.` : '')
 }
-
-// "4 GB memory, 3 cores, 64 GB disk", or '' when any part was not given.
-export function serverSize(s) {
-  const ram = Number(s?.ram), cores = Number(s?.cores), disk = parseInt(s?.disk, 10)
-  if (!(ram > 0 && cores > 0 && disk > 0)) return ''
-  const gb = Math.round((ram / 1024) * 10) / 10
-  return `${gb} GB memory, ${cores} ${cores === 1 ? 'core' : 'cores'}, ${disk} GB disk`
-}
-export const serverCost = (s) => `Size: ${serverSize(s) || 'not known'}. It takes about 15 minutes and runs on your own Proxmox computer until you remove it. Bloxsmith does not know what that costs you.`
