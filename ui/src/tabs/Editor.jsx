@@ -9,6 +9,7 @@ import { SHARE_PICKER, useApi } from '../lib/api.js'
 import { withSize } from '../lib/sizes.js'
 import { MACHINE_TEXT } from '../lib/machineText.js'
 import { tokenFetch } from '../lib/authFetch.js'
+import { useRefGate } from '../lib/refGate.js'
 import { ConfirmStep } from '../components/DeleteCheck.jsx'
 import WritePreview from '../components/WritePreview.jsx'
 import { changesLabel, editorLines, tickedCount } from '../lib/writeLines.js'
@@ -641,12 +642,14 @@ export default function Editor({ start: params = {}, ro = false, tenant }) {
     reset(); setEditId(''); setFields({}); setLoaded(null); setCreating(false); setDeep(null)
     setHashParams('automate', { job: 'edit', step: 1 })
   }
+  const gate = useRefGate()
   const findNeeds = editorFindNeeds({ type, editId, creating, fields })
   const deleteOnly = !!editId && type === 'address_block'
   const changeNeeds = deleteOnly ? ['use Delete below; an existing address block cannot be changed here'] : previewNeeds
   return <Wizard id="edit-item" title="Create or edit an item" route="automate" job="edit" tenant={tenant}
     initialStep={params.q || params.id ? 2 : 1} onFinish={restart} onRestart={restart} finishLabel="Edit another item"
     flow={{ status, applying: writing && status === 'busy', told: !!result, stale, account: preview?.account, reset, markStale, readOnly: ro, mcpWrite: true, via: writeVia,
+      previewGate: type === 'tags' ? gate : null,
       hideChangeRef: delArmed, stuck: mark.stuck, doubt: mark.stuck ? DOUBT : null, forget: mark.forget,
       onPreview: () => { if (!findNeeds.length && !changeNeeds.length) send(true) },
       onApply: () => send(false),

@@ -110,7 +110,12 @@ export default function Wizard({ id, title, steps, flow, applyLabel = 'Apply', r
   const flowRef = useRef(flow)
   flowRef.current = flow
   const clear = () => flowRef.current?.reset?.()
-  const preview = () => { setGranted(''); flowRef.current?.onPreview?.() }
+  // Some routes require the ticket even for the automatic preview on entry.
+  const preview = () => {
+    if (flowRef.current?.previewGate?.blocked) return
+    setGranted('')
+    flowRef.current?.onPreview?.()
+  }
   // Apply is off (flow.readOnly) unless the last read said yes. Only a look-only
   // account gets the look-only words and its switch; not being able to tell does not.
   const lookOnly = !!flow?.readOnly && inUse?.readOnly !== false
@@ -222,7 +227,7 @@ export default function Wizard({ id, title, steps, flow, applyLabel = 'Apply', r
         {step < steps.length && footer && !sending && <div className="wizard-extra">{footer}</div>}
       </div>
       <div className="wizard-nav" ref={setFoot}>
-        <div className="wizard-lines" />
+        <div className="wizard-lines">{action === 'preview' && flow?.previewGate?.box}</div>
         {stuck ? <p className="wizard-reason" role="status">{flow.doubt}</p> : why && <p className="wizard-reason" id={`${id}-needs`}>{why}</p>}
         {done ? again && press('back', finishLabel, onFinish)
           : press('back', 'Back', () => back(), { 'data-wizard-back': '', disabled: step === 1 || busy || flowBusy || (isWrite && flow?.status === 'applied') })}
@@ -230,7 +235,7 @@ export default function Wizard({ id, title, steps, flow, applyLabel = 'Apply', r
           {action === 'next' && current.skip && press('back', 'Skip for now', () => move(step + 1))}
           {action === 'next' && press('primary', busy ? 'Saving…' : current.next || 'Next', next, { disabled: !!why || busy, 'aria-describedby': why ? `${id}-needs` : undefined })}
           {stuck && press('primary', 'Start another', () => { flow.forget(); onRestart() })}
-          {action === 'preview' && press('primary', 'Preview', preview)}
+          {action === 'preview' && press('primary', 'Preview', preview, { disabled: flow?.previewGate?.blocked })}
           {action === 'unread' && press('primary', 'Check again', tenant.reload)}
           {action === 'busy' && press('primary', 'Working…', undefined, { disabled: true })}
           {action === 'off' && press('primary', 'Preview only, changes are off', undefined, { disabled: true, 'aria-describedby': `${id}-off` })}

@@ -146,6 +146,7 @@ test('demo saves through the existing endpoint, clears the secret, and never use
   assert.equal(storage.length, 0)
 })
 const editorBase = {
+  useRefGate: () => ({}),
   ...base, useApi: () => ({ data: {}, loading: false }), useNetworkPrefill: () => ({}),
   editorLines, changesLabel, tickedCount, withSize: v => v, SHARE_PICKER: {},
   DevicesInput: 'devices', PrefixInput: 'prefix', FilterSelect: 'picker', FetchError: 'error',

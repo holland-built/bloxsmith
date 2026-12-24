@@ -8,6 +8,7 @@ import Button from './ax/Button.jsx'
 import { authFetch } from '../lib/authFetch.js'
 import { checkDelete, confirmDelete } from '../lib/madeDelete.js'
 import { checkAll, collectItems, needsRetry, recordGone, rowFor, runBatch, shownName, tally } from '../lib/undoAll.js'
+import { useRefGate } from '../lib/refGate.js'
 import { useHold } from '../lib/useHold.js'
 import { InsideList } from './DeleteCheck.jsx'
 import ScrollBox from './ScrollBox.jsx'
@@ -34,6 +35,7 @@ const RESULT = {
 }
 
 export default function UndoAll({ runs, tenant, ro, refetch, lead }) {
+  const gate = useRefGate()
   const { items, demos } = collectItems(runs, tenant)
   const [phase, setPhase] = useState('idle') // idle, checking, summary, running, done
   useHold(phase === 'running')
@@ -223,7 +225,8 @@ export default function UndoAll({ runs, tenant, ro, refetch, lead }) {
           <div className="flex flex-wrap items-center justify-end gap-3 ml-auto">
             {note && <p role="alert" className="text-note" style={{ color: COLORS.warn }}>{note}</p>}
             {demos > 0 && <span className="text-note text-muted">{DEMO_LEFT}</span>}
-            <Button onClick={start} disabled={phase === 'checking'} label={phase === 'checking' ? 'Checking…' : `Undo all (${items.length})`} />
+            {gate.box}
+            <Button onClick={start} disabled={phase === 'checking' || gate.blocked} label={phase === 'checking' ? 'Checking…' : `Undo all (${items.length})`} />
           </div>
         )}
       </div>
@@ -254,9 +257,10 @@ export default function UndoAll({ runs, tenant, ro, refetch, lead }) {
               {demos > 0 && <p className="text-note text-muted">{DEMO_LEFT}</p>}
               {ro && <p className="text-note" style={{ color: COLORS.warn }}>{ro}, so the final Delete is off.</p>}
               {note && <p role="alert" className="text-note" style={{ color: COLORS.warn }}>{note}</p>}
+              {t.will > 0 && gate.box}
               <div className="flex gap-2">
                 {t.will > 0 && (
-                  <button type="button" disabled={ro} onClick={() => run(rows)}
+                  <button type="button" disabled={ro || gate.blocked} onClick={() => run(rows)}
                     className="text-note font-medium px-3 py-1 rounded-control" style={{ background: COLORS.crit, color: COLORS.onCrit }}>
                     Delete {plural(t.will, 'item', 'items')}
                   </button>
@@ -277,11 +281,12 @@ export default function UndoAll({ runs, tenant, ro, refetch, lead }) {
               {note && <p role="alert" className="text-note" style={{ color: COLORS.warn }}>{note}</p>}
               {stoppedAt && <p className="text-note" style={{ color: COLORS.warn }}>
                 Stopped at {name(stoppedAt)}. {plural(notTried, 'item was', 'items were')} not attempted.</p>}
+              {retryRows.length > 0 && gate.box}
               <div className="flex flex-wrap gap-2">
                 <Button variant="primary" disabled={refresh === 'busy'} onClick={refreshList}
                   label={refresh === 'busy' ? 'Refreshing…' : 'Refresh the list'} />
                 {retryRows.length > 0 && (
-                  <Button disabled={ro} title={ro || undefined} onClick={() => run(rows.map((r) => (needsRetry(r) ? r : { ...r, fate: 'done' })))}
+                  <Button disabled={ro || gate.blocked} title={ro || undefined} onClick={() => run(rows.map((r) => (needsRetry(r) ? r : { ...r, fate: 'done' })))}
                     label={retryRows.length === 1 ? 'Try the failed one again' : 'Try the failed ones again'} />
                 )}
                 <Button onClick={close} label="Close" />
