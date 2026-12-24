@@ -477,7 +477,7 @@ test('Reserve an IP: a link to another IP space after a preview hides its button
   const job = page.locator('[data-automate-job]:not([hidden])');
   await expect(chosen(job, 'IP space')).toHaveAttribute('data-value', 'ipam/ip_space/a');
   await toDevice(wizard(page));
-  await nextStep(wizard(page), 4, 'Check what will be made');
+  await nextStep(wizard(page), 3, 'Check what will be made');
   await expect(job.getByRole('button', { name: 'Reserve an IP', exact: true })).toBeVisible();
   await setHash(page, '#automate?job=dns');
   await expectStep(wizard(page), 1, 'What do you want to do');

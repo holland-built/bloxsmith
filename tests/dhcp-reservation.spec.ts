@@ -32,15 +32,6 @@ test('Reserve an IP can reserve the address for one device', async ({ page }) =>
       : r.fulfill(json({ ok: true, addresses: [{ id: 'dhcp/fixed_address/f1', address: '10.0.42.7' }], fixed_address: { ok: true, id: 'dhcp/fixed_address/f1', address: '10.0.42.7', mac: 'aa:bb:cc:dd:ee:01' } }));
   });
   const panel = await openAddress(page);
-  // One device gets one address.
-  await panel.getByRole('button', { name: 'Change how many' }).click();
-  await panel.getByRole('spinbutton', { name: 'How many addresses' }).fill('2');
-  await nextStep(panel, 3, 'Name the device');
-  await expect(panel.getByRole('textbox', { name: 'Device MAC address' })).toHaveCount(0);
-  await panel.getByRole('button', { name: 'Change how many' }).click();
-  await panel.getByRole('spinbutton', { name: 'How many addresses' }).fill('1');
-  await nextStep(panel, 3, 'Name the device');
-
   await panel.getByPlaceholder('host-01').fill('printer-3');
   const mac = panel.getByRole('textbox', { name: 'Device MAC address' });
   await mac.fill('aa:bb:cc');
@@ -48,7 +39,7 @@ test('Reserve an IP can reserve the address for one device', async ({ page }) =>
   await expect(panel.getByRole('button', { name: 'Preview', exact: true })).toBeDisabled();
   await mac.fill('AA:BB:CC:DD:EE:01');
 
-  await nextStep(panel, 4, 'Check what will be made');
+  await nextStep(panel, 3, 'Check what will be made');
   const line = panel.locator('[data-write-line="take"]');
   await expect(line).toContainText('Reserve 10.0.42.7 for printer-3');
   await expect(line).toContainText('DHCP gives it only to aa:bb:cc:dd:ee:01.');
@@ -56,7 +47,7 @@ test('Reserve an IP can reserve the address for one device', async ({ page }) =>
   expect(sent.at(-1)!.dhcp.address).toBeUndefined();
 
   await panel.getByRole('button', { name: 'Reserve an IP', exact: true }).click();
-  await expectStep(panel, 5, 'Address reserved');
+  await expectStep(panel, 4, 'Address reserved');
   await expect(panel.getByText('Done. 10.0.42.7 is reserved for the device aa:bb:cc:dd:ee:01.')).toBeVisible();
   expect(sent.at(-1)).toMatchObject({ dry: false, dhcp: { mac: 'AA:BB:CC:DD:EE:01', address: '10.0.42.7' } });
 });
@@ -67,7 +58,7 @@ test('a device that already has a reservation is refused in the preview', async 
   );
   const panel = await openAddress(page);
   await panel.getByRole('textbox', { name: 'Device MAC address' }).fill('aa:bb:cc:dd:ee:01');
-  await nextStep(panel, 4, 'Check what will be made');
+  await nextStep(panel, 3, 'Check what will be made');
   await expect(panel.getByText(/already has a reservation: 10\.0\.42\.40/)).toBeVisible();
   await expect(panel.getByRole('button', { name: 'Reserve an IP', exact: true })).toHaveCount(0);
 });

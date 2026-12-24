@@ -35,7 +35,7 @@ test('after Preview, the IP job can be copied as Terraform, loaded only then', a
   await expect(job.locator('[data-terraform]')).toHaveCount(0);
   expect(scripts.filter((u) => /terraform/i.test(u))).toEqual([]);
 
-  await nextStep(job, 4, 'Check what will be made');
+  await nextStep(job, 3, 'Check what will be made');
   await job.getByText('Run this from Terraform instead').click();
   await job.getByRole('button', { name: 'Copy as Terraform' }).click();
   await expect(job.locator('[data-terraform]').getByRole('status')).toHaveText('Copied. Paste it into a main.tf file.');
@@ -57,7 +57,7 @@ test('after Preview, both copies can be downloaded as a ready-to-run script', as
   const job = await startJob(page, 'ip');
   await pickNetwork(job, 'ipam/ip_space/a', 'ipam/subnet/s2');
   await job.getByPlaceholder('host-01').fill('printer-02');
-  await nextStep(job, 4, 'Check what will be made');
+  await nextStep(job, 3, 'Check what will be made');
 
   for (const [kind, tool, file, name, code] of [
     ['terraform', 'Terraform', 'run-terraform.sh', 'main.tf', 'resource "bloxone_ipam_address" "this" {'],
@@ -85,7 +85,7 @@ async function previewIp(page: import('@playwright/test').Page) {
   const job = await startJob(page, 'ip');
   await pickNetwork(job, 'ipam/ip_space/a', 'ipam/subnet/s2');
   await job.getByPlaceholder('host-01').fill('printer-02');
-  await nextStep(job, 4, 'Check what will be made');
+  await nextStep(job, 3, 'Check what will be made');
   await job.getByText('Run this from Terraform instead').click();
   return job.locator('[data-terraform]');
 }

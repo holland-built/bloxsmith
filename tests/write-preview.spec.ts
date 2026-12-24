@@ -39,7 +39,7 @@ async function openAddress(page: import('@playwright/test').Page, reverse = 'fou
   await panel.getByRole('textbox', { name: 'Device MAC address' }).fill(MAC);
   await panel.getByRole('checkbox', { name: 'Also give it a DNS name' }).check();
   await pickOption(panel.getByRole('combobox', { name: 'Zone' }), 'dns/auth_zone/z1');
-  await nextStep(panel, 4, 'Check what will be made');
+  await nextStep(panel, 3, 'Check what will be made');
   await expect(panel.locator('[data-write-preview]')).toBeVisible();
   return { panel, sent, preview: panel.locator('[data-write-preview]') };
 }
@@ -77,7 +77,7 @@ test('Reserve an IP: unticking the DNS name removes it from the request, and the
   await preview.getByRole('checkbox', { name: /^Add DNS name/ }).uncheck();
   await expect(preview.getByRole('checkbox', { checked: true })).toHaveCount(1);
   await panel.getByRole('button', { name: 'Reserve an IP' }).click();
-  await expectStep(panel, 5, 'Address reserved');
+  await expectStep(panel, 4, 'Address reserved');
   await expect(page.getByText(`Done. 10.250.1.1 is reserved for the device ${MAC}.`)).toBeVisible();
   const made = sent.at(-1)!;
   expect(made.dry).toBe(false);
@@ -94,7 +94,7 @@ test('Reserve an IP: ticking the reverse record adds it to the request, by keybo
   await expect(ptr).toBeChecked();
   await expect(preview.getByRole('checkbox', { checked: true })).toHaveCount(3);
   await panel.getByRole('button', { name: 'Reserve an IP' }).click();
-  await expectStep(panel, 5, 'Address reserved');
+  await expectStep(panel, 4, 'Address reserved');
   await expect(page.getByText(/^Done\. 10\.250\.1\.1 is reserved/)).toBeVisible();
   expect(sent.at(-1)).toMatchObject({ dry: false, dns: { zone_id: 'dns/auth_zone/z1', name: 'voip-desk-7', create_ptr: true } });
 });
@@ -142,7 +142,7 @@ test('Add a DNS record: the reverse record line adds create_ptr only when ticked
 test('Change the form takes focus back to the form', async ({ page }) => {
   const { panel, preview } = await openAddress(page);
   await preview.getByRole('button', { name: 'Change the form' }).click();
-  await expectStep(panel, 3, 'Name the device');
+  await expectStep(panel, 2, 'Name the device');
   await expect(panel.getByRole('heading', { name: 'Name the device', exact: true })).toBeFocused();
   await expect(panel.getByPlaceholder('host-01')).toHaveValue('voip-desk-7');
 });

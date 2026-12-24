@@ -3,11 +3,20 @@ import { pickOption } from './pick-option';
 
 export const wizard = (page: Page) => page.locator('[data-wizard]:visible');
 
+// Reserve an IP has four steps (it reserves one address, so it asks no count);
+// every other job has five.
+export async function stepTotal(box: Locator, timeout = 5_000) {
+  const count = box.locator('.wizard-count strong');
+  await expect(count).toBeVisible({ timeout });
+  return (await count.locator('xpath=ancestor::*[@data-wizard][1]').getAttribute('data-wizard')) === 'job-ip' ? 4 : 5;
+}
+
 export async function expectStep(box: Locator, number: number, title: string) {
   // Step 1 is the first sight of a page that is still loading.
-  await expect(box.locator('.wizard-count strong')).toHaveText(`${number} of 5`, { timeout: number === 1 ? 20_000 : 5_000 });
+  const total = await stepTotal(box, number === 1 ? 20_000 : 5_000);
+  await expect(box.locator('.wizard-count strong')).toHaveText(`${number} of ${total}`, { timeout: number === 1 ? 20_000 : 5_000 });
   const steps = box.getByRole('list', { name: 'Steps', exact: true });
-  await expect(steps.locator(':scope > li')).toHaveCount(5);
+  await expect(steps.locator(':scope > li')).toHaveCount(total);
   await expect(steps.locator('[aria-current="step"]')).toHaveCount(1);
   await expect(steps.locator(':scope > li').nth(number - 1)).toHaveAttribute('aria-current', 'step');
   await expect(box.getByRole('heading', { level: 2, name: title, exact: true })).toBeVisible();
@@ -53,18 +62,17 @@ export async function pickIn(box: Locator, label: string, value: string) {
 /** The card that is picked in a short list. */
 export const chosen = (box: Locator, label: string) => box.getByRole('group', { name: label, exact: true }).locator('[aria-pressed="true"]');
 
-/** Reserve an IP, with its network already picked: on through Addresses to the device. */
+/** Reserve an IP, with its network already picked: on to the device. */
 export async function toDevice(box: Locator) {
   await expectStep(box, 1, 'Choose a network');
-  await nextStep(box, 2, 'How many addresses?');
-  await nextStep(box, 3, 'Name the device');
+  await nextStep(box, 2, 'Name the device');
 }
 
 /** Reserve an IP: the space, then the network, which opens the device step. */
 export async function pickNetwork(box: Locator, space: string, network: string) {
   await pickIn(box, 'IP space', space);
   await pickIn(box, 'Network', network);
-  await expectStep(box, 3, 'Name the device');
+  await expectStep(box, 2, 'Name the device');
 }
 
 /** Create a network: the space, then the block, which opens the size step. */
@@ -79,16 +87,17 @@ export async function pickBlock(box: Locator, space: string, block: string) {
 export async function goToWizardStep(page: Page, target: number) {
   const box = wizard(page);
   await expect(box.locator('.wizard-count strong')).toBeVisible();
+  const total = await stepTotal(box);
   let current = Number((await box.locator('.wizard-count strong').innerText()).split(' ')[0]);
   if (current > target) {
     await box.getByRole('list', { name: 'Steps', exact: true }).getByRole('button', { name: new RegExp(`^${target}\\.`) }).click();
-    await expect(box.locator('.wizard-count strong')).toHaveText(`${target} of 5`);
+    await expect(box.locator('.wizard-count strong')).toHaveText(`${target} of ${total}`);
     return;
   }
   while (current < target) {
     await box.locator('.wizard-next').getByRole('button', { name: /^(Next|Preview)$/ }).click();
     current++;
-    await expect(box.locator('.wizard-count strong')).toHaveText(`${current} of 5`);
+    await expect(box.locator('.wizard-count strong')).toHaveText(`${current} of ${total}`);
   }
 }
 

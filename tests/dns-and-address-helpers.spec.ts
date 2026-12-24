@@ -91,17 +91,6 @@ test('Reserve an IP can give the address its DNS name in the same step', async (
   await pickNetwork(panel, 'ipam/ip_space/1', 'ipam/subnet/1');
   const dnsBox = panel.getByRole('checkbox', { name: 'Also give it a DNS name' });
 
-  // One address gets one name: with a count of 2 the page says why there is no option.
-  await panel.getByRole('button', { name: 'Change how many', exact: true }).click();
-  await expectStep(panel, 2, 'How many addresses?');
-  await panel.getByRole('spinbutton', { name: 'How many addresses' }).fill('2');
-  await nextStep(panel, 3, 'Name the device');
-  await expect(dnsBox).toHaveCount(0);
-  await expect(panel.getByText('A device and a DNS name can be added when you take one address.')).toBeVisible();
-  await panel.getByRole('button', { name: 'Change how many', exact: true }).click();
-  await panel.getByRole('spinbutton', { name: 'How many addresses' }).fill('1');
-  await nextStep(panel, 3, 'Name the device');
-
   await dnsBox.check();
   await panel.getByRole('textbox', { name: 'Name (optional)' }).fill('printer-3');
   // Preview waits for a zone, so a half-filled DNS name is never sent.
@@ -114,7 +103,7 @@ test('Reserve an IP can give the address its DNS name in the same step', async (
   expect(sent.at(-1)).toMatchObject({ dry: true, dns: { zone_id: 'dns/auth_zone/z1', name: 'printer-3', type: 'A' } });
   await preview.getByRole('checkbox', { name: /^Add the reverse record \(PTR\)/ }).check();
   await panel.locator('.wizard-nav').getByRole('button', { name: 'Reserve an IP', exact: true }).click();
-  await expectStep(panel, 5, 'Address reserved');
+  await expectStep(panel, 4, 'Address reserved');
   await expect.poll(() => sent.length).toBe(2);
   expect(sent.at(-1)).toMatchObject({ dry: false, dns: { zone_id: 'dns/auth_zone/z1', name: 'printer-3', type: 'A', create_ptr: true } });
 });

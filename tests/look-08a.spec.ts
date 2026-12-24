@@ -2,7 +2,7 @@ import { mkdirSync, readFileSync } from 'node:fs';
 import { pickOption } from './pick-option';
 import { test, expect } from './fixtures';
 import { FIXED_NOW, installBaselineWorld } from './page-fixtures';
-import { detailsTitle, eachLook, expectStep, FIRST, goToWizardStep, NETWORK, nextStep, pickBlock, pickNetwork, resultTitle, startJob, wizard } from './wizard-helpers';
+import { detailsTitle, eachLook, expectStep, FIRST, goToWizardStep, NETWORK, nextStep, pickBlock, pickNetwork, resultTitle, startJob, stepTotal, wizard } from './wizard-helpers';
 import type { Locator, Page } from '@playwright/test';
 
 // New look, step 8a: every step-by-step job has one layout. Back and the next
@@ -57,7 +57,8 @@ async function details(page: Page, id: string) {
   } else await box.getByRole('textbox', { name: 'Name (optional)', exact: true }).fill('office-printer');
   return box;
 }
-const check = (box: Locator) => nextStep(box, 4, 'Check what will be made');
+// The review is the step before the last: 3 of 4 on Reserve an IP, 4 of 5 elsewhere.
+const check = async (box: Locator) => nextStep(box, (await stepTotal(box)) - 1, 'Check what will be made');
 const button = (box: Locator, name: string) => box.getByRole('button', { name, exact: true });
 const footer = (box: Locator) => box.locator('.wizard-nav');
 
@@ -388,7 +389,7 @@ const listPlan = { ok: true, dry_run: true, fingerprint: 'f', list: { name: 'loo
   policy: { id: 7, name: 'Office', adds_rule: true, existing_rule: 0, after: [{ type: 'custom_list', data: 'look', action: 'action_block' }] }, sample: ['example.com'] };
 // Every kind of step-by-step job that names its account: to the last question, unpreviewed.
 const BOUND: Record<string, { url: string; reply: (b: Body) => object; open: (page: Page) => Promise<Locator>; at: [number, string]; apply: RegExp }> = {
-  ip: { url: '**/api/selfservice/allocate', reply: answer, open: (page) => details(page, 'ip'), at: [4, 'Check what will be made'], apply: /^Reserve an IP$/ },
+  ip: { url: '**/api/selfservice/allocate', reply: answer, open: (page) => details(page, 'ip'), at: [3, 'Check what will be made'], apply: /^Reserve an IP$/ },
   dns: { url: '**/api/dns/records', reply: (b) => ({ ok: true, ...(b.dry ? { dry_run: true, would_create: b } : { record: { id: 'dns/record/look' } }) }), open: async (page) => {
     const box = await where(page, 'dns');
     await nextStep(box, 3, 'Details');
@@ -668,7 +669,7 @@ for (const [id, line, on, reply, sent] of [
   await expect(fresh).toBeChecked({ checked: !on });
   await fresh.setChecked(on);
   await button(footer(box), id === 'ip' ? 'Reserve an IP' : 'Create').click();
-  await expectStep(box, 5, resultTitle(id));
+  await expectStep(box, id === 'ip' ? 4 : 5, resultTitle(id));
   expect(posts.map((p) => p.dry)).toEqual([true, true, true, false]);
   expect(!!sent(posts[3])).toBe(on);
 });
@@ -731,7 +732,7 @@ for (const [id, writable] of [['ip', false]] as const) {
       // Measured inside the box, because the page itself may be scrolled.
       const from = frame.y;
       // In a short window the preview is shown whole, so its buttons stand under it.
-      const grows = step === 4 && height <= 800;
+      const grows = step === 3 && height <= 800;
       if (!grows) (spots[width] ??= []).push({ back: [back.x - frame.x, back.y - from].map(Math.round), next: [next.x + next.width - frame.x, next.y - from].map(Math.round) });
       const steps = (await box.locator('.wizard-bar').boundingBox())!, question = (await box.locator('.wizard-question').boundingBox())!;
       expect(steps.x + steps.width).toBeLessThanOrEqual(question.x);
@@ -750,16 +751,13 @@ for (const [id, writable] of [['ip', false]] as const) {
     await look(1, 'Next');
 
     const box = await where(page, id);
-    await button(box, 'Change how many').click();
-    await look(2, 'Next');
-    await nextStep(box, 3, detailsTitle(id));
     await box.getByRole('textbox', { name: 'Name (optional)', exact: true }).fill('office-printer');
-    await look(3, 'Preview');
+    await look(2, 'Preview');
     await check(box);
     await expect(box.locator('[data-write-preview]')).toBeVisible();
-    await look(4, OFF);
+    await look(3, OFF);
     for (const [width] of sizes) {
-      expect(spots[width].length).toBeGreaterThan(5);
+      expect(spots[width].length).toBeGreaterThan(3);
       for (const spot of spots[width]) expect(spot, `${width}px`).toEqual(spots[width][0]);
     }
     if (PICTURES && MOCKUP) {

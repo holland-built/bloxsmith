@@ -144,7 +144,7 @@ test('Preview in the chat sends the same request and shows the same preview as o
   const onAutomate = await startJob(page, 'ip');
   await pickNetwork(onAutomate, SPACE.id, SITE.subnet.id);
   await onAutomate.getByLabel('Name (optional)', { exact: true }).fill('printer-02');
-  await nextStep(wizard(page), 4, 'Check what will be made');
+  await nextStep(wizard(page), 3, 'Check what will be made');
   const preview = onAutomate.locator('[data-write-preview]');
   await expect(preview).toContainText('10.250.1.5');
   await expect(onAutomate.getByRole('button', { name: 'Reserve an IP', exact: true })).toBeVisible();
@@ -201,7 +201,7 @@ test('on a read-only account the chat says so and its job button is as on Automa
   const onAutomate = page.locator('[data-automate-job="ip"]');
   await expect(onAutomate.getByRole('group', { name: 'Network', exact: true }).locator('[aria-pressed="true"]')).toContainText('10.250.1.0');
   await toDevice(wizard(page));
-  await nextStep(wizard(page), 4, 'Check what will be made');
+  await nextStep(wizard(page), 3, 'Check what will be made');
   await expect(onAutomate.getByRole('switch', { name: 'Allow changes' })).toHaveAttribute('aria-checked', 'false');
   // The step-by-step job says why in the button itself.
   const apply = onAutomate.getByRole('button', { name: 'Preview only, changes are off', exact: true });
