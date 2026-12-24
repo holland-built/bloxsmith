@@ -512,6 +512,20 @@ test('the only network with no room is refused on the Network step, and a link c
   assert.equal(page(3, 65).current.props.steps.length, 4)
 })
 
+test('a network the Preview picked by itself that has gone asks for a network, even when another has room', () => {
+  let subnets = [{ id: 'n1', address: '10.0.0.0', cidr: 29, utilization: { free: 5 } }, { id: 'n2', address: '10.0.1.0', cidr: 29, utilization: { free: 3 } }]
+  const sent = []
+  const page = addressPage({
+    useApi: (path) => ({ data: path === '/api/ipam/subnets?space=s' ? { subnets } : QUICK_APIS[path] || null, loading: false }),
+    useWriteFlow: () => ({ status: 'idle', reset() {}, markStale() {}, runPreview: (body) => sent.push(body) }),
+  })
+  const flowOf = () => nodes(page.current, (n) => n.props.flow?.onPreview)[0]?.props.flow || page.current.props.flow
+  flowOf().onPreview(); page.render()
+  assert.equal(sent[0]?.subnet_id, 'n1')
+  subnets = [subnets[1]]; page.render()
+  assert.equal(page.current.props.steps[0].needs.filter(Boolean).join(), 'pick a network')
+})
+
 test('a job with a first question of its own opens it from a named link, and the chooser without one', () => {
   for (const [hp, chooser] of [[{}, true], [{ job: 'ip' }, false], [{ job: 'ip', step: '1' }, false], [{ job: 'ip', space: 's' }, false], [{ job: 'dns' }, true],
     [{ job: 'network' }, false], [{ job: 'network', step: '1' }, false]]) {
