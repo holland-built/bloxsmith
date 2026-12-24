@@ -220,30 +220,6 @@ export function SecurityEvents({ data, view }) {
   )
 }
 
-/** What the real job shows before it makes anything. Short enough to fit one
- *  screen, and nothing to press, because this page can make nothing. */
-export function SitePreview({ data }) {
-  const { site, space } = data
-  const count = site.networks.length
-  return (
-    <div className="pv-ready">
-      <Tag>Sample preview only</Tag>
-      <h2>{site.name}</h2>
-      <p className="pv-hint">{site.template} · {space}</p>
-      {site.networks.map((n) => (
-        <div key={n.id}>
-          <Fact label={`${n.name} network`}>{n.address}</Fact>
-          <Fact label="DHCP addresses">{n.first} – {n.last}</Fact>
-        </div>
-      ))}
-      <Fact label="DNS name">{site.dnsName}</Fact>
-      <p>No existing networks will change.</p>
-      <p>Nothing is sent from this demo. On a real network, the job would finish with {count} networks, {count} DHCP ranges and 1 DNS zone.</p>
-      <p>To undo it there, open Automation, then Made in Bloxsmith, and choose Remove on the whole job.</p>
-    </div>
-  )
-}
-
 const WORK = [['jobs', 'Jobs completed'], ['items', 'Items created'], ['devices', 'Devices updated']]
 const millions = (n) => `${number(n / 1e6)} million`
 

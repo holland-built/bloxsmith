@@ -212,13 +212,9 @@ button:disabled { cursor: default; }
 .pv-box > p, .pv-box > ul { margin: 6px 0 12px; }
 .pv-box ul { padding-left: 20px; list-style: disc; }
 
-/* Build a site, and Results */
+/* Results */
 .pv-paper { display: none; }
 .pv-hint { color: var(--color-muted); }
-.pv-ready { max-width: 760px; padding-top: 16px; }
-.pv-ready h2 { margin-top: 14px; font-size: var(--text-title); }
-.pv-ready .pv-hint { margin: 2px 0 8px; }
-.pv-ready > p:not(.pv-hint) { margin-top: 12px; }
 .pv-frame { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--color-border); }
 .pv-frame > .pv-total { font-size: var(--text-num); line-height: 1.2; letter-spacing: -.035em; font-variant-numeric: tabular-nums; }
 .pv-frame .pv-fold { margin-top: 8px; border-top: 0; }

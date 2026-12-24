@@ -1,5 +1,5 @@
 import { partOf } from '../lib/parts.js'
-import { FailedLookups, Networks, Overview, OverviewAnswer, PrintReport, Results, SecurityEvents, Servers, SitePreview } from './bodies.jsx'
+import { FailedLookups, Networks, Overview, OverviewAnswer, PrintReport, Results, SecurityEvents, Servers } from './bodies.jsx'
 
 /** What the app calls a page, from the list its own tabs are drawn from. */
 const named = (page) => partOf(page).pages.find(([id]) => id === page)[1]
@@ -21,8 +21,6 @@ export const STOPS = [
     say: 'Of 1,290 failed lookups today, 1,200 came back as name not found. These are the names I’d investigate first.' },
   { id: 'security', page: 'security', title: named('security'), from: 315, to: 405, sample: '12 blocked and 8 logged', Body: SecurityEvents,
     say: 'Twelve requests were stopped and eight went through but were recorded. We can see the difference before changing policy.' },
-  { id: 'site', page: 'automate', title: 'Build a site', from: 405, to: 525, sample: 'Branch preview', Body: SitePreview,
-    say: 'Here are the networks, names and address ranges we’d create. We can review them together without applying anything.' },
-  { id: 'results', page: 'value', title: named('value'), from: 525, to: 600, sample: '48,210 blocked lookups', Body: Results, End: PrintReport,
+  { id: 'results', page: 'value', title: named('value'), from: 405, to: 480, sample: '48,210 blocked lookups', Body: Results, End: PrintReport,
     say: 'This sample month shows 48,210 blocked lookups. The report gives you the period and the numbers behind that result.' },
 ]

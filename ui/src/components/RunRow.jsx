@@ -184,7 +184,7 @@ export default function RunRow({ run, onChanged, ro, tenant, demo = {}, removeBo
   const { plan, setPlan, busy, error, call } = useRemoval(removeBody || { run: run.id }, onChanged)
   const left = run.objects.filter((o) => o.state === 'created' || o.state === 'failed')
   const canRemove = left.length > 0 && run.status !== 'building' && run.status !== 'removing'
-  const demoLeft = left.some((o) => o.kind === 'demo_server' && demo[o.id]?.status !== 'removed')
+  const demoLeft = left.some((o) => o.kind === 'demo_server' && demo[o.id] && demo[o.id].status !== 'removed')
   const off = canRemove ? removeOff(run, tenant, !!removeBody, demoLeft) || '' : ''
   const offId = useId()
 
@@ -232,7 +232,7 @@ export function JobRow({ run, onChanged, ro, tenant, demo = {}, kind, time, more
   const left = run.objects.filter((o) => o.state === 'created' || o.state === 'failed')
   const going = run.status === 'building' || run.status === 'removing'
   const canRemove = left.length > 0 && !going
-  const demoLeft = left.some((o) => o.kind === 'demo_server' && demo[o.id]?.status !== 'removed')
+  const demoLeft = left.some((o) => o.kind === 'demo_server' && demo[o.id] && demo[o.id].status !== 'removed')
   const off = canRemove ? removeOff(run, tenant, false, demoLeft) || '' : ''
   return (
     <tr data-run={run.id} data-job-line="">

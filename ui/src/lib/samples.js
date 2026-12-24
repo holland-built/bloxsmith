@@ -78,15 +78,6 @@ export const samples = {
   ].map(([name, risk, action, at, host]) => ({ id: `${name}.baseline.example`, risk, action, at, serverId: `baseline-host-${host}` })),
   policy: 'All offices',
 
-  // The branch the preview stop plans. It is never made, here or anywhere.
-  site: {
-    name: 'Lakeside', template: 'Branch office', dnsName: 'lakeside.baseline.example',
-    networks: [
-      { id: 'office', name: 'Office', address: '10.170.0.0/24', first: '10.170.0.20', last: '10.170.0.220' },
-      { id: 'guests', name: 'Guests', address: '10.170.1.0/24', first: '10.170.1.20', last: '10.170.1.220' },
-    ],
-  },
-
   // The 30 days before the samples' own date, one row a day. The report's dates
   // and its chart are both read from these rows. queries is the same 125 a
   // second Overview shows, kept up for the whole month.
@@ -119,7 +110,7 @@ export const samples = {
 const STORY = {
   problems: 6, network: '10.30.0.0/24', used: 249, size: 254, free: 5, offline: 3,
   failed: 1290, notFound: 1200, blocked: 12, logged: 8, serious: 3,
-  site: 'Lakeside', siteNetworks: 2, blockedInMonth: 48210, days: 30, dnsPerSecond: 125,
+  blockedInMonth: 48210, days: 30, dnsPerSecond: 125,
 }
 
 // The stops a complete presentation has, in order. Readiness counts against this
@@ -127,7 +118,7 @@ const STORY = {
 // Adding a stop means adding it here too.
 const PLAN = [
   ['overview', 'Overview'], ['network', 'Networks'], ['servers', 'Servers'],
-  ['dns', 'DNS'], ['security', 'Security'], ['site', 'Build a site'], ['results', 'Results'],
+  ['dns', 'DNS'], ['security', 'Security'], ['results', 'Results'],
 ]
 
 const sum = (rows, pick) => rows.reduce((total, r) => total + pick(r), 0)
@@ -240,20 +231,6 @@ function checkRequestDetails(data, out) {
   is(out, data.requests[0]?.action === 'blocked' && data.requests[1]?.action === 'logged', 'The two newest requests are not one blocked and one logged')
 }
 
-function checkSite(data, out) {
-  const { site } = data
-  is(out, site.name === STORY.site && site.template, `The planned site is not ${STORY.site} with a template`)
-  is(out, site.dnsName === `${site.name.toLowerCase()}.baseline.example`, `${site.dnsName} is not the DNS name for ${site.name}`)
-  is(out, site.networks.length === STORY.siteNetworks, `${site.name} has ${site.networks.length} networks, not ${STORY.siteNetworks}`)
-  is(out, unique(site.networks) && new Set(site.networks.map((n) => n.address)).size === site.networks.length, `Two ${site.name} networks are the same`)
-  for (const n of site.networks) {
-    is(out, n.id && n.name && /^10\.\d{1,3}\.\d{1,3}\.0\/24$/.test(n.address), `${n.address} is not a network of 254 addresses`)
-    is(out, !data.networks.some((o) => o.address === n.address), `${n.address} is already in use`)
-    const [first, last] = [n.first, n.last].map((ip) => (ip.startsWith(n.address.replace('0/24', '')) ? Number(ip.split('.')[3]) : NaN))
-    is(out, first >= 1 && first < last && last <= 254, `The DHCP addresses ${n.first} to ${n.last} are not inside ${n.address}`)
-  }
-}
-
 function checkResults(data, out) {
   const { month } = data
   const { days, work } = month
@@ -299,7 +276,6 @@ const CHECKS = {
   servers: [checkServers],
   dns: [checkReasons, checkNames],
   security: [checkRequests, checkRequestDetails],
-  site: [checkSite],
   results: [checkResults],
 }
 

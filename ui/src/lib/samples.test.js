@@ -7,7 +7,7 @@ import {
 } from './samples.js'
 import { hoursSaved as liveHours } from './valueWork.js'
 
-const ALL = ['overview', 'network', 'servers', 'dns', 'security', 'site', 'results']
+const ALL = ['overview', 'network', 'servers', 'dns', 'security', 'results']
 /** A copy of the samples with one thing broken. */
 const broken = (change) => { const copy = structuredClone(samples); change(copy); return copy }
 const failed = (change, ids = ALL) => checkSamples(ids, broken(change)).filter((c) => !c.ok)
@@ -71,11 +71,6 @@ for (const [what, change, stops, says] of [
   ['requests out of order', (d) => { d.requests[2].at = '7:20 AM' }, ['security'], /requests are out of order/],
   ['two newest requests that were both stopped', (d) => { d.requests[1].action = 'blocked'; d.requests[2].action = 'logged' }, ['security'], /not one blocked and one logged/],
   ['requests with no policy', (d) => { delete d.policy }, ['security'], /have no policy/],
-  ['a planned network already in use', (d) => { d.site.networks[0].address = '10.40.0.0/24' }, ['site'], /10\.40\.0\.0\/24 is already in use/],
-  ['DHCP addresses outside the planned network', (d) => { d.site.networks[1].last = '10.170.2.220' }, ['site'], /are not inside 10\.170\.1\.0\/24/],
-  ['another site name', (d) => { d.site.name = 'Hillcrest' }, ['site'], /planned site is not Lakeside/],
-  ['a DNS name for another site', (d) => { d.site.dnsName = 'hillcrest.baseline.example' }, ['site'], /not the DNS name for Lakeside/],
-  ['no planned site', (d) => { delete d.site }, ['site'], /readings are missing/],
   ['a month that does not add up', (d) => { d.month.days[0].blocked += 1 }, ['results'], /48,211 blocked lookups, not 48,210/],
   ['a month with a day missing', (d) => { d.month.days.pop() }, ['results'], /does not have 30 days in a row/],
   ['a month with a day twice', (d) => { d.month.days[4].date = d.month.days[3].date }, ['results'], /does not have 30 days in a row/],
@@ -131,8 +126,8 @@ test('any one reading that is missing, null or of the wrong kind turns Start off
 test('the list of stops is fixed: a missing, moved or extra stop is not ready', () => {
   const bad = (ids) => checkSamples(ids).filter((c) => !c.ok).map((c) => [c.title, c.problems])
   assert.deepEqual(bad(ALL.slice(0, -1)), [['Results', ['This stop is missing']]])
-  assert.deepEqual(checkSamples(ALL.slice(0, 2)).length, 7)
-  assert.deepEqual(bad([]).length, 7)
+  assert.deepEqual(checkSamples(ALL.slice(0, 2)).length, ALL.length)
+  assert.deepEqual(bad([]).length, ALL.length)
   assert.deepEqual(bad(['network', 'overview', ...ALL.slice(2)]), [['Overview', ['This stop is out of order']], ['Networks', ['This stop is out of order']]])
   assert.deepEqual(bad([...ALL, 'weather']), [['weather', ['There are no samples for this stop']]])
 })
