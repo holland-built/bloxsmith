@@ -102,7 +102,6 @@
     - heading "DNS zones" [level=2]
     - text: 2 of 2
     - paragraph:
-      - button "Copy or move"
       - link "Risky names":
         - /url: "#protected-names"
     - searchbox "Filter zones"
@@ -154,7 +153,6 @@
       - /url: "#automate?job=edit&type=dns_zone&id=dns%2Fauth_zone%2Fbaseline-2&q=other.example"
     - button "Copy"
     - status
-    - button "Copy or move this zone"
   - heading /DNS Query Rate, \d+[hmsp]+/ [level=2]
   - text: queries per second
   - 'button /About: DNS Query Rate, \d+[hmsp]+/': "About: ⓘ"

@@ -59,7 +59,7 @@ async function open(page: Page, hash = '#dns') {
 }
 test.beforeEach(() => { writes = []; reads = []; });
 // Reading, opening, filtering and previewing never change anything in Infoblox.
-test.afterEach(() => expect(writes.filter((w) => !w.endsWith('/zone-copy/check'))).toEqual([]));
+test.afterEach(() => expect(writes).toEqual([]));
 
 test('1 5: failed lookups lead, and the reasons are for the period, never for one name', async ({ page }) => {
   await world(page);
@@ -176,13 +176,8 @@ test('3 4 DNS-12 DNS-13: the same name in two views is two rows, and each opens 
     expect([href.get('zone'), href.get('view'), href.get('zone_id')]).toEqual(['lab.example', view, `dns/auth_zone/${id}`]);
     for (const link of await d.locator('a[data-item-link="zone"], .item-actions a').all()) expect(decodeURIComponent((await link.getAttribute('href'))!)).toContain(`dns/auth_zone/${id}`);
   }
-  // Copy starts with that zone, not the first with its name.
-  await lab.filter({ hasText: 'outside' }).click();
-  await zones(page).getByRole('button', { name: 'Copy or move this zone' }).click();
-  const wizard = page.getByRole('region', { name: 'Copy or move a DNS zone' });
-  await expect(wizard.getByLabel('Zone', { exact: true })).toHaveValue('dns/auth_zone/out');
-  await zones(page).getByRole('button', { name: 'Close copy or move' }).click();
   // Comparing from a zone starts with its view on the left.
+  await lab.filter({ hasText: 'outside' }).click();
   await zones(page).getByRole('button', { name: 'Compare its views' }).click();
   await expect(zones(page).getByLabel('First view')).toHaveValue('dns/auth_zone/out');
   await expect(zones(page).getByLabel('Second view')).toHaveValue('dns/auth_zone/in');
@@ -248,21 +243,21 @@ test('4: a reverse zone opens its own records, picked in the reverse list', asyn
   await expect(page.getByRole('combobox', { name: 'Zone', exact: true })).toHaveValue('dns/auth_zone/rev');
 });
 
-test('6: a copy that is open stays open, with what was typed, through a refresh, a failed read and a view switch', async ({ page }) => {
+test('6: Compare views that is open stays open, with its pick, through a refresh, a failed read and a view switch', async ({ page }) => {
   await world(page);
   await page.clock.install({ time: FIXED_NOW });
-  await page.route('**/api/dns/zone-copy/targets*', (r) => r.fulfill(json({ tenants: [{ id: 'a', label: 'Source', current: true, writable: true, needs_ref: false }], views: [{ id: 'dns/view/x', name: 'x' }] })));
   let down = false;
   await page.route('**/api/data*', (r) => (down ? r.fulfill(json({ error: 'x' }, 500)) : r.fallback()));
   await open(page);
-  await zones(page).getByRole('button', { name: 'Copy or move', exact: true }).click();
-  const wizard = page.getByRole('region', { name: 'Copy or move a DNS zone' });
-  await pickOption(wizard.getByLabel('Zone', { exact: true }), 'dns/auth_zone/out');
-  await wizard.evaluate((el) => { (el as HTMLElement & { was?: boolean }).was = true; });
+  await rows(zones(page)).filter({ hasText: 'lab.example.' }).filter({ hasText: 'outside' }).click();
+  await zones(page).getByRole('button', { name: 'Compare its views' }).click();
+  const first = zones(page).getByLabel('First view');
+  await expect(first).toHaveValue('dns/auth_zone/out');
+  await first.evaluate((el) => { (el as HTMLElement & { was?: boolean }).was = true; });
   const same = async () => {
-    await expect(wizard).toBeVisible();
-    expect(await wizard.evaluate((el) => (el as HTMLElement & { was?: boolean }).was)).toBe(true);
-    await expect(wizard.getByLabel('Zone', { exact: true })).toHaveValue('dns/auth_zone/out');
+    await expect(first).toBeVisible();
+    expect(await first.evaluate((el) => (el as HTMLElement & { was?: boolean }).was)).toBe(true);
+    await expect(first).toHaveValue('dns/auth_zone/out');
   };
   await page.clock.runFor(31_000);
   await same();
@@ -334,7 +329,6 @@ test('A: zones that could not be read are not known, never none', async ({ page 
   await expect(zones(page)).toContainText("Couldn't load DNS zones", { timeout: 20_000 });
   await expect(zones(page)).toContainText('— zones');
   await expect(zones(page)).not.toContainText(/No DNS zones|\b0 zones/);
-  await expect(zones(page).getByRole('button', { name: 'Copy or move', exact: true })).toBeDisabled();
 });
 
 test('D E: switching the view keeps the period and the open name, and sends nothing', async ({ page }) => {
@@ -377,7 +371,6 @@ test('R1: after an account switch whose read fails, nothing of the old account i
     await expect(rows(zones(page))).toHaveCount(0);
     await expect(page.locator('.dns-page')).not.toContainText(/shop\.example|printer\.corp|1,290/);
     await expect(page.getByRole('link', { name: 'Edit its records' })).toHaveCount(0);
-    await expect(zones(page).getByRole('button', { name: 'Copy or move', exact: true })).toBeDisabled();
     await expect(tile).not.toContainText('of 5');
     await expect(kpis).not.toContainText('Forward');
     await expect(page.locator('.dns-page')).not.toContainText(/No zones|None found|No DNS zones/);
@@ -416,87 +409,14 @@ test('R1: an account whose answer is the same as the last one is not left on Che
   await expect(rows(failed(page))).toHaveCount(NAMES.length);
 });
 
-// A copy that can be held while it runs.
-async function copyWorld(page: Page) {
-  const held = { finish: () => {} };
-  await page.route('**/api/vault/write-target*', (r) => r.fulfill(json({ known: true, tenant: 'a', writable: true, require_ref: false })));
-  await page.route('**/api/dns/zone-copy/targets*', (r) => r.fulfill(json({ tenants: [{ id: 'a', label: 'Source', current: true, writable: true, needs_ref: false }, { id: 'b', label: 'Other', current: false, writable: true, needs_ref: false }], views: [{ id: 'dns/view/x', name: 'x' }] })));
-  await page.route('**/api/dns/zone-copy/check', (r) => r.fulfill(json({ ok: true, plan_id: 'plan-1', expires: '2099-01-01T00:00:00Z', rows: [{ type: 'A', copy: 10, already: 2, not_copied: 0 }], clashes: [], not_copied: [], dest: { label: 'Other', view: 'x', zone_exists: true } })));
-  await page.route('**/api/dns/zone-copy/stream*', async (r) => {
-    await new Promise<void>((go) => { held.finish = go; });
-    await r.fulfill({ contentType: 'text/event-stream', body: `event: final\ndata: ${JSON.stringify({ ok: true, run_id: 'run-1', made: 10, already: 2, failed: [], verified: true, differences: [], undo_hint: 'Undo this run in Activity log.' })}\n\n` }).catch(() => {});
-  });
-  return held;
-}
-const wizardOf = (page: Page) => page.getByRole('region', { name: 'Copy or move a DNS zone' });
-async function startMove(page: Page) {
-  await rows(zones(page)).filter({ hasText: 'app.example.' }).click();
-  await zones(page).getByRole('button', { name: 'Copy or move this zone' }).click();
-  const wizard = wizardOf(page);
-  await wizard.getByRole('radio', { name: 'Move', exact: true }).check();
-  const next = wizard.getByRole('button', { name: 'Next', exact: true });
-  await next.click();
-  await pickOption(wizard.getByLabel('Account', { exact: true }), 'b');
-  return { wizard, next };
-}
-async function runMove(page: Page) {
-  const { wizard, next } = await startMove(page);
-  await expect(next).toBeEnabled();
-  await next.click();
-  await expect(wizard.getByRole('columnheader', { name: 'Already there', exact: true })).toBeVisible();
-  await next.click();
-  await wizard.getByRole('button', { name: 'Copy zone and records', exact: true }).click();
-  await expect(wizard.getByText('Copying the zone and records…')).toBeVisible();
-  return wizard;
-}
-
-test('R2: an account switch closes an open copy and Compare views', async ({ page }) => {
+test('R2: an account switch closes Compare views', async ({ page }) => {
   await world(page);
-  await copyWorld(page);
   await open(page);
-  await startMove(page);
-  await switched(page);
-  await expect(wizardOf(page)).toHaveCount(0);
-  await expect(page.getByText('Close copy or move')).toHaveCount(0);
-  await page.reload();
-  await expect(rows(zones(page)).first()).toBeVisible({ timeout: 20_000 });
   await zones(page).getByRole('button', { name: 'Compare views', exact: true }).click();
   await expect(page.locator('.dns-tool')).not.toBeEmpty();
   await expect(page.locator('.dns-tool').getByRole('button', { name: 'Compare', exact: true })).toBeVisible();
   await switched(page);
   await expect(page.locator('.dns-tool').getByRole('button', { name: 'Compare', exact: true })).toHaveCount(0);
-});
-
-test('R2: a copy that is running keeps running through an account switch, shows its result, and then can only be closed', async ({ page }) => {
-  await world(page);
-  const held = await copyWorld(page);
-  await open(page);
-  const wizard = await runMove(page);
-  await switched(page);
-  await expect(wizard.getByText('Copying the zone and records…')).toBeVisible();
-  held.finish();
-  const left = page.locator('.dns-tool');
-  await expect(left.getByText('Copy verified.', { exact: true })).toBeVisible();
-  await expect(left).toContainText('app.example.');
-  await expect(left).toContainText('10 copied. 2 already there. 0 failed.');
-  await expect(left).toContainText('The Infoblox account was switched');
-  await expect(left.getByRole('button')).toHaveText(['Close copy or move']);
-  await expect(left.getByRole('combobox')).toHaveCount(0);
-  await left.getByRole('button', { name: 'Close copy or move' }).click();
-  await expect(left.getByText('Copy verified.')).toHaveCount(0);
-});
-
-test('R2: a copy that is running goes on through a view switch and shows its result', async ({ page }) => {
-  await world(page);
-  const held = await copyWorld(page);
-  await open(page);
-  const wizard = await runMove(page);
-  await showEveryPanel(page, false);
-  await expect(wizard.getByText('Copying the zone and records…')).toBeVisible();
-  held.finish();
-  await expect(wizard.getByText('Copy verified.', { exact: true })).toBeVisible();
-  await showEveryPanel(page, true);
-  await expect(wizard.getByText('Copy verified.', { exact: true })).toBeVisible();
 });
 
 for (const hash of ['#dns', '#dns?issues=1']) test(`R3: switching the view keeps the open zone and the place, ${hash}`, async ({ page }) => {
@@ -618,28 +538,6 @@ test('R: a zone that leaves the list during a refresh stays open and says so', a
   await expect(rows(zones(page))).toHaveCount(ZONES.length - 1);
 });
 
-test('S2: a finished copy keeps its failed records on screen through an account switch', async ({ page }) => {
-  await world(page);
-  await copyWorld(page);
-  await page.route('**/api/dns/zone-copy/stream*', (r) => r.fulfill({ contentType: 'text/event-stream', body: `event: final\ndata: ${JSON.stringify({ ok: true, run_id: 'run-1', made: 9, already: 2, failed: ['www A refused'], verified: false, differences: [], undo_hint: '' })}\n\n` }));
-  await open(page);
-  const { wizard, next } = await startMove(page);
-  await expect(next).toBeEnabled();
-  await next.click();
-  await expect(wizard.getByRole('columnheader', { name: 'Already there', exact: true })).toBeVisible();
-  await next.click();
-  await wizard.getByRole('button', { name: 'Copy zone and records', exact: true }).click();
-  await expect(wizard.getByText('www A refused')).toBeVisible();
-  await switched(page);
-  const left = page.locator('.dns-tool');
-  await expect(left).toContainText('The Infoblox account was switched');
-  await expect(left.getByText('www A refused')).toBeVisible();
-  await expect(left).toContainText('9 copied. 2 already there. 1 failed.');
-  await expect(left.getByRole('button')).toHaveText(['Close copy or move']);
-  await left.getByRole('button', { name: 'Close copy or move' }).click();
-  await expect(left.getByText('www A refused')).toHaveCount(0);
-});
-
 // The same zone name in two DNS views, as the jobs' zone list sends it.
 const TWO_VIEWS = { views: [{ id: 'dns/view/i', name: 'inside' }, { id: 'dns/view/o', name: 'outside' }], zones: [
   { id: 'dns/auth_zone/in', fqdn: 'lab.example.', view: 'dns/view/i' }, { id: 'dns/auth_zone/out', fqdn: 'lab.example.', view: 'dns/view/o' }, { id: 'dns/auth_zone/app', fqdn: 'app.example.', view: 'dns/view/i' }] };
@@ -711,7 +609,7 @@ test('S3: Reserve an IP tells two zones of one name apart', async ({ page }) => 
   await box.getByRole('checkbox', { name: /DNS name/ }).check();
   await expect.poll(() => zoneLabels(page)).toEqual(expect.arrayContaining(['lab.example. (inside)', 'lab.example. (outside)', 'app.example.']));
   await pickOption(zoneBox(page), 'dns/auth_zone/out');
-  await nextStep(box, 4, 'Check what will be made');
+  await nextStep(box, 3, 'Check what will be made');
   await expect(box).toContainText('An A record in lab.example, DNS view outside.');
   expect(sent).toHaveLength(1);
   expect(sent[0].dns).toEqual({ zone_id: 'dns/auth_zone/out', name: 'printer-3', type: 'A' });
