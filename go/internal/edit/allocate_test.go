@@ -934,7 +934,7 @@ func TestAllocateDNSOutcomeUnknownDoesNotReleaseTheAddresses(t *testing.T) {
 }
 
 func TestAllocateCountOtherThanOneIsRefusedBeforeAnyRequest(t *testing.T) {
-	for _, n := range []float64{0, -1, 2, 65, 1e6} {
+	for _, n := range []any{float64(0), float64(-1), float64(2), float64(65), 1e6, 1.5, 0.5, "1.5", "two", "", true, []any{1}, map[string]any{}} {
 		f := newAllocFake(t, allocConfig{})
 		res, status := f.client().SelfserviceAllocate(M{"subnet_id": "s-42", "count": n, "dry": false})
 		if status != 400 || resultOK(res) {
@@ -944,8 +944,8 @@ func TestAllocateCountOtherThanOneIsRefusedBeforeAnyRequest(t *testing.T) {
 			t.Fatalf("count %v reached the tenant: %d request(s)", n, len(f.reqs))
 		}
 	}
-	// One is allowed.
-	for _, n := range []float64{1} {
+	// One is allowed, and so is leaving it out.
+	for _, n := range []any{float64(1), 1, "1", " 1 ", nil} {
 		f := newAllocFake(t, allocConfig{})
 		if _, status := f.client().SelfserviceAllocate(M{"subnet_id": "s-42", "count": n, "dry": true}); status != 200 {
 			t.Fatalf("count %v dry run: status %d, want 200", n, status)
