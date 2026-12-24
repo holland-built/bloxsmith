@@ -4,7 +4,6 @@ import { readFileSync } from 'node:fs'
 import vm from 'node:vm'
 import { quickDetailsNeeds, sizeNeeds } from './quickJobDetails.js'
 import { reserveNeeds } from './reserveNeeds.js'
-import { readDraft, saveDraft } from './wizardState.js'
 
 const answers = { name: '', mac: '', device: false, dnsOn: false, dnsZone: '', value: '', ttl: '' }
 const needs = (a, zone) => reserveNeeds(a, zone).filter(Boolean)
