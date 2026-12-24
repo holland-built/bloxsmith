@@ -52,7 +52,7 @@ test('Automate: Reserve an IP preview says what it checked and what it skipped',
     json(route, { ok: true, dry_run: true, addresses: [{ address: '10.16.8.201' }], checked: CHECKED, skipped: [SKIP] }));
   const job = await startJob(page, 'ip');
   await pickNetwork(job, 'ipam/ip_space/a', 'ipam/subnet/s2');
-  await nextStep(job, 4, 'Check what will be made');
+  await nextStep(job, 3, 'Check what will be made');
   await expectChecked(job.locator('[data-write-preview]'));
 });
 

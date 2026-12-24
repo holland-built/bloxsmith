@@ -60,7 +60,7 @@ for (const theme of ['light', 'dark']) {
         const form = await startJob(page, 'ip');
         await pickNetwork(form, 'ipam/ip_space/1', 'ipam/subnet/1');
         await form.getByPlaceholder('host-01').fill('demo-host');
-        await nextStep(form, 4, 'Check what will be made');
+        await nextStep(form, 3, 'Check what will be made');
         const apply = form.getByRole('button', { name: 'Reserve an IP', exact: true });
         await expect(apply).toBeVisible();
         await expect(apply).toHaveClass(/astryx-button/); // not its plain stand-in

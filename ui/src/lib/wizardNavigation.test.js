@@ -502,14 +502,28 @@ test('only the usual or the only IP space is picked, with its reason', () => {
   }
 })
 
-test('the only network with no room, and a count past 64, are refused on the Addresses step', () => {
-  const subnets = [{ id: 'n', address: '10.0.0.0', cidr: 29, utilization: { free: 3 } }]
-  const page = (count) => addressPage({ useApi: (path) => ({ data: path === '/api/ipam/subnets?space=s' ? { subnets } : QUICK_APIS[path] || null, loading: false }) }, { start: { count } })
-  const needs = (count) => [...page(count).current.props.steps].slice(0, 2).map((s) => (s.needs || []).filter(Boolean).join())
-  assert.deepEqual(needs(3), ['', ''])
-  assert.deepEqual(needs(4), ['', 'pick fewer addresses, or a network with more room'])
-  assert.deepEqual(needs(65), ['', 'ask for 64 addresses or fewer'])
-  assert.deepEqual(needs(1.5), ['', 'enter a whole number of addresses'])
+test('the only network with no room is refused on the Network step, and a link cannot ask for more than one address', () => {
+  const page = (free, count) => addressPage({ useApi: (path) => ({ data: path === '/api/ipam/subnets?space=s'
+    ? { subnets: [{ id: 'n', address: '10.0.0.0', cidr: 29, utilization: { free } }] } : QUICK_APIS[path] || null, loading: false }) }, { start: { count } })
+  const needs = (free, count) => [...page(free, count).current.props.steps].slice(0, 2).map((s) => (s.needs || []).filter(Boolean).join())
+  assert.deepEqual(needs(3, 1), ['', ''])
+  assert.deepEqual(needs(0, 1), ['pick a network', ''])
+  assert.deepEqual(needs(3, 65), ['', ''])
+  assert.equal(page(3, 65).current.props.steps.length, 4)
+})
+
+test('a network the Preview picked by itself that has gone asks for a network, even when another has room', () => {
+  let subnets = [{ id: 'n1', address: '10.0.0.0', cidr: 29, utilization: { free: 5 } }, { id: 'n2', address: '10.0.1.0', cidr: 29, utilization: { free: 3 } }]
+  const sent = []
+  const page = addressPage({
+    useApi: (path) => ({ data: path === '/api/ipam/subnets?space=s' ? { subnets } : QUICK_APIS[path] || null, loading: false }),
+    useWriteFlow: () => ({ status: 'idle', reset() {}, markStale() {}, runPreview: (body) => sent.push(body) }),
+  })
+  const flowOf = () => nodes(page.current, (n) => n.props.flow?.onPreview)[0]?.props.flow || page.current.props.flow
+  flowOf().onPreview(); page.render()
+  assert.equal(sent[0]?.subnet_id, 'n1')
+  subnets = [subnets[1]]; page.render()
+  assert.equal(page.current.props.steps[0].needs.filter(Boolean).join(), 'pick a network')
 })
 
 test('a job with a first question of its own opens it from a named link, and the chooser without one', () => {

@@ -8,26 +8,6 @@ import (
 	"testing"
 )
 
-// G2: previews of the two block routes never ask for a reference.
-func TestChangeRef_BlockPreviewsNeverAsk(t *testing.T) {
-	for _, path := range []string{"/api/provision/block", "/api/teardown/block"} {
-		for _, body := range []string{`{"template":"t","dry":true}`, `{"template":"t"}`} {
-			_, h, s := refGate(t, true)
-			rr := httptest.NewRecorder()
-			h.ServeHTTP(rr, refReq("POST", path, body, ""))
-			if rr.Code != 200 || !s.called || s.body != body {
-				t.Fatalf("%s %s: preview got %d called=%v body=%q", path, body, rr.Code, s.called, s.body)
-			}
-		}
-		_, h, s := refGate(t, true)
-		rr := httptest.NewRecorder()
-		h.ServeHTTP(rr, refReq("POST", path, `{"template":"t","dry":false}`, ""))
-		if rr.Code != 428 || s.called {
-			t.Fatalf("%s live without ref: %d called=%v", path, rr.Code, s.called)
-		}
-	}
-}
-
 // G6: the query value is accepted only on the GET streams. A POST with only
 // ?change_ref= is refused, because nothing could stamp it.
 func TestChangeRef_QueryAcceptedOnlyOnStreams(t *testing.T) {

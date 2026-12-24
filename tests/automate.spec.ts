@@ -362,7 +362,7 @@ test('after Preview, Reserve an IP offers the same change as an Ansible playbook
   const job = await startJob(page, 'ip');
   await expect(job.locator('[data-ansible]')).toHaveCount(0);
   await pickNetwork(job, 'ipam/ip_space/a', 'ipam/subnet/s2');
-  await nextStep(job, 4, 'Check what will be made');
+  await nextStep(job, 3, 'Check what will be made');
   await job.getByText('Run this from Ansible instead').click();
   await job.getByRole('button', { name: 'Copy as Ansible playbook' }).click();
   await expect(job.locator('[data-ansible]').getByRole('status')).toContainText('Copied');

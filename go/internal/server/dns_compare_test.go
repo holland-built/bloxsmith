@@ -245,3 +245,29 @@ func TestZoneCompare_ZoneChangedMidReadIsPartial(t *testing.T) {
 		t.Fatalf("note %q does not say the zone changed during the read", out.B.Note)
 	}
 }
+
+// A record's comment and tags are not part of what Compare views compares.
+func TestZoneCompare_MetadataDoesNotChangeComparison(t *testing.T) {
+	t.Parallel()
+	meta := map[string]map[string]any{
+		zoneA: {"comment": "source note", "tags": map[string]any{"Owner": "source"}},
+		zoneB: {"comment": "different note", "tags": map[string]any{"Owner": "destination"}},
+	}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		id := strings.TrimSuffix(strings.TrimPrefix(r.URL.Query().Get("_filter"), `zone=="`), `"`)
+		rows := []map[string]any{}
+		if m, ok := meta[id]; ok && r.URL.Query().Get("_offset") == "0" {
+			rows = append(rows, map[string]any{"id": "dns/record/" + id, "name_in_zone": "web", "type": "A",
+				"dns_rdata": "192.0.2.1", "ttl": 3600, "comment": m["comment"], "tags": m["tags"]})
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(map[string]any{"results": rows})
+	}))
+	t.Cleanup(srv.Close)
+	c := rest.New(srv.URL, rest.NewAuth("test-key", nil))
+	d := &Deps{Cfg: &config.Config{Port: "8080"}, Rest: c, Dashboard: dashboard.New(c, cache.New()), Store: store.New(t.TempDir())}
+	code, out, raw := runCompare(t, d, q(zoneA, zoneB))
+	if code != 200 || out.Status != "ok" || out.Same != 1 || len(out.Different) != 0 {
+		t.Fatalf("Compare views changed its data/TTL comparison: %s", raw)
+	}
+}

@@ -253,7 +253,8 @@ func writeUnreadable(resp any, status int) bool {
 }
 
 // MaxAllocateCount is the most addresses one self-service allocation may reserve.
-const MaxAllocateCount = 64
+// Reserving many at once moved out of Bloxsmith on 2026-12-24.
+const MaxAllocateCount = 1
 
 // outcomeUnknown reports a write whose result the tenant never told us: no
 // response at all (a timeout, a dropped connection) or a gateway error. The
@@ -781,13 +782,24 @@ func (c *Client) SelfserviceAllocate(body M) (M, int) {
 	subnetID := strOr(body, "subnet_id")
 	tagKey := strOr(body, "tag_key")
 	tagValue := strOr(body, "tag_value")
-	count := 1
-	if n, ok := intCoerce(body["count"]); ok {
-		count = n
-	}
 	// count goes straight into nextavailableip?count=N, which reserves that many
 	// addresses. Nothing bounded it, so a typo (or 0, or -1) reached the tenant.
-	if count < 1 || count > MaxAllocateCount {
+	// Left out it is 1. Anything else must be a whole number: 1.5, true or "two"
+	// is refused, never rounded or read as 1.
+	count, whole := 1, true
+	switch v := body["count"].(type) {
+	case nil:
+	case float64:
+		count, whole = int(v), v == float64(int(v))
+	case int:
+		count = v
+	case string:
+		n, err := strconv.Atoi(strings.TrimSpace(v))
+		count, whole = n, err == nil
+	default:
+		whole = false
+	}
+	if !whole || count < 1 || count > MaxAllocateCount {
 		return M{"ok": false, "error": fmt.Sprintf("count must be between 1 and %d", MaxAllocateCount)}, 400
 	}
 	name := strOr(body, "name")

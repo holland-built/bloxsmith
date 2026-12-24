@@ -55,12 +55,10 @@ say() { printf '\n=== %s\n' "$1"; }
 TARGET_RELS=(
   "go/restorecli_apply.go"
   "go/passcli_rotate.go"
-  "go/internal/provision/decommission.go"
   "go/internal/store/store.go"
   "scripts/install.sh"
   "go/internal/audit/audit.go"
   "go/internal/server/provision.go"
-  "go/internal/provision/block.go"
 )
 
 sha() { shasum -a 256 "$1" | awk '{print $1}'; }
@@ -315,46 +313,6 @@ else
 fi
 
 # =============================================================================
-# d. teardown export refusal — go/internal/provision/decommission.go
-#    the recordPlan error must abort the teardown; disabled so a failed
-#    export only warns. A teardown that could not be recorded must not run —
-#    see export.go's own doc comment: "A TEARDOWN THAT COULD NOT BE RECORDED
-#    DOES NOT RUN."
-# =============================================================================
-say "d. teardown export refusal -- go/internal/provision/decommission.go"
-REL="go/internal/provision/decommission.go"
-verify_pristine "$REL"
-if apply_py "$ROOT/$REL" <<'PY'
-import sys
-path = sys.argv[1]
-OLD = (
-    "\texportPath, err := d.recordPlan(zoneFQDN, zoneID, zoneBody, subnets, ranges, reverseZones, hosts)\n"
-    "\tif err != nil {\n"
-    "\t\treturn nil, err\n"
-    "\t}"
-)
-NEW = (
-    "\texportPath, err := d.recordPlan(zoneFQDN, zoneID, zoneBody, subnets, ranges, reverseZones, hosts)\n"
-    "\tif err != nil {\n"
-    "\t\t// MUTATED by control-guard.sh: a failed export used to abort the teardown; now it only warns.\n"
-    "\t\tfmt.Println(\"warning: could not record export:\", err)\n"
-    "\t}"
-)
-content = open(path, encoding="utf-8").read()
-n = content.count(OLD)
-if n != 1:
-    sys.stderr.write("ANCHOR_COUNT=%d\n" % n)
-    sys.exit(1)
-open(path, "w", encoding="utf-8").write(content.replace(OLD, NEW, 1))
-PY
-then
-  ok "d: mutation applied (recordPlan failure downgraded to a warning)"
-  finish_control "d" "$REL" "$GO" go test ./internal/provision/ -run '^TestSiteTeardownRefusesAndDeletesNothingWhenExportCannotBeWritten$' -v
-else
-  bad "d: anchor not found (recordPlan(...) followed by if err != nil { return nil, err }) — this guard is no longer testing anything"
-fi
-
-# =============================================================================
 # e. AI budget never-invents-a-limit — go/internal/store/store.go
 #    Status's no-limit-ever-recorded branch made to hand back a fabricated
 #    limit instead of hasLimit=false. RecordLimit's own doc comment: "Never
@@ -380,144 +338,6 @@ then
   finish_control "e" "$REL" "$GO" go test ./internal/store/ -run '^TestBudget_NeverInventsLimit$' -v
 else
   bad "e: anchor not found (return tokens, today, 0, false) — this guard is no longer testing anything"
-fi
-
-# =============================================================================
-# f. teardown export ordering — go/internal/provision/decommission.go
-#    The RECORD step is moved to run AFTER every EXECUTE (delete) step
-#    instead of before. export.go's whole reason to exist is that the record
-#    lands before the first delete leaves this machine — the exact ordering
-#    proved by TestSiteTeardownWritesExportBeforeFirstDelete's
-#    exportsAtFirstDelete check.
-# =============================================================================
-say "f. teardown export ordering -- go/internal/provision/decommission.go"
-REL="go/internal/provision/decommission.go"
-verify_pristine "$REL"
-if apply_py "$ROOT/$REL" <<'PY'
-import sys
-path = sys.argv[1]
-OLD = (
-    "\t// --- RECORD: the plan is complete and nothing has been deleted yet, so this\n"
-    "\t// is the only moment at which the full \"before\" state exists. Written here\n"
-    "\t// rather than at the top of the function because at the top there is nothing\n"
-    "\t// to write, and rather than per-step because a per-step record cannot be\n"
-    "\t// refused (the first delete has already run by the second step).\n"
-    "\t//\n"
-    "\t// A failure to record STOPS the teardown. See export.go.\n"
-    "\texportPath, err := d.recordPlan(zoneFQDN, zoneID, zoneBody, subnets, ranges, reverseZones, hosts)\n"
-    "\tif err != nil {\n"
-    "\t\treturn nil, err\n"
-    "\t}\n"
-    "\tresult[\"export_path\"] = exportPath\n"
-    "\t// Reported for the dry run too — where the record WOULD go, so the operator\n"
-    "\t// can check the location before the run that actually deletes something.\n"
-    "\tresult[\"export_written\"] = !d.cfg.DryRun\n"
-    "\n"
-    "\t// --- EXECUTE: deletions run only from the plan above, in the original\n"
-    "\t// order (forward zone, ranges, reverse zones, subnets, hosts). Any\n"
-    "\t// failure here emits an incomplete-teardown event naming what was already\n"
-    "\t// deleted before the error propagates.\n"
-    "\tzoneDeleted, err := d.execDeleteDNSZone(zoneFQDN, zoneID)\n"
-    "\tresult[\"dns_zone_deleted\"] = zoneDeleted\n"
-    "\tif err != nil {\n"
-    "\t\td.emitIncomplete(result, \"delete forward DNS zone\", err)\n"
-    "\t\treturn nil, err\n"
-    "\t}\n"
-    "\n"
-    "\trangesDeleted, err := d.execDeleteRanges(ranges)\n"
-    "\tresult[\"dhcp_ranges_deleted\"] = rangesDeleted\n"
-    "\tif err != nil {\n"
-    "\t\td.emitIncomplete(result, \"delete DHCP ranges\", err)\n"
-    "\t\treturn nil, err\n"
-    "\t}\n"
-    "\n"
-    "\treverseDeleted, err := d.execDeleteReverseZones(reverseZones)\n"
-    "\tresult[\"reverse_zones_deleted\"] = reverseDeleted\n"
-    "\tif err != nil {\n"
-    "\t\td.emitIncomplete(result, \"delete reverse DNS zones\", err)\n"
-    "\t\treturn nil, err\n"
-    "\t}\n"
-    "\n"
-    "\tsubnetsDeleted, err := d.execDeleteSubnets(subnets)\n"
-    "\tresult[\"subnets_deleted\"] = subnetsDeleted\n"
-    "\tif err != nil {\n"
-    "\t\td.emitIncomplete(result, \"delete subnets\", err)\n"
-    "\t\treturn nil, err\n"
-    "\t}\n"
-    "\n"
-    "\thostsDeleted, err := d.execDeleteHosts(hosts)\n"
-    "\tresult[\"hosts_deleted\"] = hostsDeleted\n"
-    "\tif err != nil {\n"
-    "\t\td.emitIncomplete(result, \"delete hosts\", err)\n"
-    "\t\treturn nil, err\n"
-    "\t}\n"
-    "\n"
-    "\tif len(d.unconfirmed) > 0 {\n"
-)
-NEW = (
-    "\t// --- EXECUTE: deletions run only from the plan above, in the original\n"
-    "\t// order (forward zone, ranges, reverse zones, subnets, hosts). Any\n"
-    "\t// failure here emits an incomplete-teardown event naming what was already\n"
-    "\t// deleted before the error propagates.\n"
-    "\tzoneDeleted, err := d.execDeleteDNSZone(zoneFQDN, zoneID)\n"
-    "\tresult[\"dns_zone_deleted\"] = zoneDeleted\n"
-    "\tif err != nil {\n"
-    "\t\td.emitIncomplete(result, \"delete forward DNS zone\", err)\n"
-    "\t\treturn nil, err\n"
-    "\t}\n"
-    "\n"
-    "\trangesDeleted, err := d.execDeleteRanges(ranges)\n"
-    "\tresult[\"dhcp_ranges_deleted\"] = rangesDeleted\n"
-    "\tif err != nil {\n"
-    "\t\td.emitIncomplete(result, \"delete DHCP ranges\", err)\n"
-    "\t\treturn nil, err\n"
-    "\t}\n"
-    "\n"
-    "\treverseDeleted, err := d.execDeleteReverseZones(reverseZones)\n"
-    "\tresult[\"reverse_zones_deleted\"] = reverseDeleted\n"
-    "\tif err != nil {\n"
-    "\t\td.emitIncomplete(result, \"delete reverse DNS zones\", err)\n"
-    "\t\treturn nil, err\n"
-    "\t}\n"
-    "\n"
-    "\tsubnetsDeleted, err := d.execDeleteSubnets(subnets)\n"
-    "\tresult[\"subnets_deleted\"] = subnetsDeleted\n"
-    "\tif err != nil {\n"
-    "\t\td.emitIncomplete(result, \"delete subnets\", err)\n"
-    "\t\treturn nil, err\n"
-    "\t}\n"
-    "\n"
-    "\thostsDeleted, err := d.execDeleteHosts(hosts)\n"
-    "\tresult[\"hosts_deleted\"] = hostsDeleted\n"
-    "\tif err != nil {\n"
-    "\t\td.emitIncomplete(result, \"delete hosts\", err)\n"
-    "\t\treturn nil, err\n"
-    "\t}\n"
-    "\n"
-    "\t// MUTATED by control-guard.sh: the export is now written AFTER every\n"
-    "\t// delete instead of before -- exactly the ordering bug control f exists\n"
-    "\t// to catch.\n"
-    "\texportPath, err := d.recordPlan(zoneFQDN, zoneID, zoneBody, subnets, ranges, reverseZones, hosts)\n"
-    "\tif err != nil {\n"
-    "\t\treturn nil, err\n"
-    "\t}\n"
-    "\tresult[\"export_path\"] = exportPath\n"
-    "\tresult[\"export_written\"] = !d.cfg.DryRun\n"
-    "\n"
-    "\tif len(d.unconfirmed) > 0 {\n"
-)
-content = open(path, encoding="utf-8").read()
-n = content.count(OLD)
-if n != 1:
-    sys.stderr.write("ANCHOR_COUNT=%d\n" % n)
-    sys.exit(1)
-open(path, "w", encoding="utf-8").write(content.replace(OLD, NEW, 1))
-PY
-then
-  ok "f: mutation applied (export write moved after every delete)"
-  finish_control "f" "$REL" "$GO" go test ./internal/provision/ -run '^(TestSiteTeardownWritesExportBeforeFirstDelete|TestBlockTeardownWritesExportBeforeFirstDeleteAndRefusesWithout)$' -v
-else
-  bad "f: anchor not found (the RECORD-then-EXECUTE block in Decommission) — this guard is no longer testing anything"
 fi
 
 # =============================================================================
@@ -619,79 +439,6 @@ then
   finish_control "i" "$REL" "$GO" go test ./internal/server/ -run '^TestStreamPanicDoesNotKillTheServer$' -v
 else
   bad "i: anchor not found (defer d.recoverStream(&emit, r) immediately followed by run(emit)) — this guard is no longer testing anything"
-fi
-
-# =============================================================================
-# j. rollback deletes newest-first -- go/internal/provision/block.go
-#    the reverse loop in (*BlockProvisioner).rollback made to run FORWARD.
-#    rollback undoes a half-finished provision. Blocks must be deleted
-#    newest-first because a child address block sits INSIDE its parent, so
-#    deleting the parent first can fail outright or orphan the child that is
-#    still nested in it. Forward order silently reverses that: the loop still
-#    runs, still deletes, still reports a rollback -- it just unwinds in the
-#    one order the containment relationship forbids.
-#    SCOPE: this proves only that the ORDER is asserted. It does not prove
-#    rollback is triggered on every failure path, nor that a failed DELETE is
-#    handled -- those are separate controls nobody has written yet.
-# =============================================================================
-say "j. rollback deletes newest-first -- go/internal/provision/block.go"
-REL="go/internal/provision/block.go"
-verify_pristine "$REL"
-if apply_py "$ROOT/$REL" <<'PY'
-import sys
-path = sys.argv[1]
-OLD = "\tfor i := len(created) - 1; i >= 0; i-- {"
-NEW = (
-    "\t// MUTATED by control-guard.sh: rollback now unwinds oldest-first, so a\n"
-    "\t// parent block is deleted before the child nested inside it.\n"
-    "\tfor i := 0; i < len(created); i++ {"
-)
-content = open(path, encoding="utf-8").read()
-n = content.count(OLD)
-if n != 1:
-    sys.stderr.write("ANCHOR_COUNT=%d\n" % n)
-    sys.exit(1)
-open(path, "w", encoding="utf-8").write(content.replace(OLD, NEW, 1))
-PY
-then
-  ok "j: mutation applied (rollback loop reversed to forward order)"
-  finish_control "j" "$REL" "$GO" go test ./internal/provision/ -run '^TestBlockProvisionRollsBackCreatedBlocksInReverseOrder$' -v
-else
-  bad "j: anchor not found (for i := len(created) - 1; i >= 0; i-- {) — this guard is no longer testing anything"
-fi
-
-# =============================================================================
-# k. incomplete-teardown record -- go/internal/provision/decommission.go
-#    deletes `d.emitIncomplete(result, "delete DHCP ranges", err)`.
-#    A teardown deletes irreversibly and has NO rollback. If a delete fails
-#    partway, emitIncomplete is the ONLY record the operator ever gets of what
-#    is already gone. Without it the run just returns an error, and the
-#    operator is left believing the tenant is untouched while the forward zone
-#    (and whatever else ran before the failure) has already been destroyed.
-#    SCOPE: the DHCP-ranges step is the probe. The other four delete steps
-#    carry the same emitIncomplete call and are NOT covered here -- this
-#    control proves the event is asserted at one step, not at all five.
-# =============================================================================
-say "k. incomplete-teardown record -- go/internal/provision/decommission.go"
-REL="go/internal/provision/decommission.go"
-verify_pristine "$REL"
-if apply_py "$ROOT/$REL" <<'PY'
-import sys
-path = sys.argv[1]
-OLD = "\t\td.emitIncomplete(result, \"delete DHCP ranges\", err)\n"
-NEW = "\t\t// MUTATED by control-guard.sh: the incomplete-teardown record is no longer emitted; the operator learns nothing about what was already deleted.\n"
-content = open(path, encoding="utf-8").read()
-n = content.count(OLD)
-if n != 1:
-    sys.stderr.write("ANCHOR_COUNT=%d\n" % n)
-    sys.exit(1)
-open(path, "w", encoding="utf-8").write(content.replace(OLD, NEW, 1))
-PY
-then
-  ok "k: mutation applied (incomplete-teardown event no longer emitted for the DHCP-ranges step)"
-  finish_control "k" "$REL" "$GO" go test ./internal/provision/ -run '^TestDecommissionIncompleteEventReportsWhatWasAlreadyDeleted$' -v
-else
-  bad "k: anchor not found (d.emitIncomplete(result, \"delete DHCP ranges\", err)) — this guard is no longer testing anything"
 fi
 
 printf '\n'

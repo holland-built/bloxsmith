@@ -13,7 +13,6 @@ import (
 	"strconv"
 	"strings"
 	"testing"
-	"time"
 
 	"bloxsmith/internal/audit"
 )
@@ -79,17 +78,13 @@ import (
 // assembled at run time from the resource in the path, and a declaration that
 // pretended otherwise would be naming an event that never exists.
 var tenantWriteAuditEvents = map[string][]string{
-	"POST /api/csp/assets/apply":     {"asset-manage", "asset-unmanage"},
-	"POST /api/csp/assets/undo":      {"asset-undo"},
-	"GET /api/dns/zone-copy/stream":  {"zone-copy"},
-	"POST /api/dns/zone-copy/remove": {"zone-copy-remove"},
+	"POST /api/csp/assets/apply": {"asset-manage", "asset-unmanage"},
+	"POST /api/csp/assets/undo":  {"asset-undo"},
 	// --- provisioning and teardown streams (SSE, hence GET) ------------------
 	"GET /api/provision/stream": {"provision-subnet", "provision-subnet-error", "provision-subnet-unknown"},
 
-	// --- address blocks ------------------------------------------------------
-	"POST /api/provision/block": {"provision-block", "provision-block-error"},
-	"POST /api/teardown/block":  {"teardown-block", "teardown-block-error"},
-	"POST /api/retag/block":     {"retag-block", "retag-block-error"},
+	// --- tags on one address block -------------------------------------------
+	"POST /api/retag/block": {"retag-block", "retag-block-error"},
 
 	// --- DNS and IPAM edits --------------------------------------------------
 	"POST /api/lists/apply":          {"site-list-apply"},
@@ -155,7 +150,7 @@ func twaStateChanging(method, path string) bool {
 	if method != http.MethodGet && method != http.MethodHead {
 		return true
 	}
-	return path == "/api/dns/zone-copy/stream" || strings.Contains(path, "/provision/") || strings.Contains(path, "/teardown/")
+	return strings.Contains(path, "/provision/") || strings.Contains(path, "/teardown/")
 }
 
 // twaTenantWriteRoutes returns every REGISTERED route pattern that both changes
@@ -652,7 +647,7 @@ func TestTenantWriteAuditHarvestResolvesTheHardShapes(t *testing.T) {
 		// Reached only through a deferred call: recoverStream.
 		{"GET /api/provision/stream", "stream-aborted", "an event reached only through a deferred call"},
 		// Reached through a helper the handler calls for its own reasons.
-		{"POST /api/teardown/block", "rbac_denied", "an event reached through roleGate"},
+		{"POST /api/selfservice/allocate", "rbac_denied", "an event reached through roleGate"},
 	}
 	for _, tc := range cases {
 		got := h.eventsFor(handlers[tc.pattern])
@@ -708,18 +703,6 @@ func TestTenantWriteRoutesAreRecordedOnDisk(t *testing.T) {
 		before := *hits
 		rr := httptest.NewRecorder()
 		req := lockReq(method, liveRun(method, path))
-		if path == zoneCopyStreamPath {
-			// This stream takes its write target from a saved check. Supply one
-			// so the refusal exercises the write lock, not a missing-plan guard.
-			id, unknown := d.requestIdentity(req)
-			if unknown != "" {
-				t.Fatalf("zone copy audit fixture has no tenant identity: %s", unknown)
-			}
-			d.zoneCopies.Store("audit-zone-copy", &zoneCopyPlan{
-				at: time.Now(), sourceID: id, sourceTag: d.restFor(req).TenantTag(), destID: id,
-			})
-			req.URL.RawQuery = "plan=audit-zone-copy"
-		}
 		h.ServeHTTP(rr, req)
 
 		if rr.Code != http.StatusForbidden {

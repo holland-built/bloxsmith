@@ -122,7 +122,7 @@ func TestEveryWriteRouteIsClassified(t *testing.T) {
 			// A GET that is nevertheless a write: the five SSE streams. If a new
 			// one appears it must be added to tenantWritePaths, and this branch
 			// is what notices.
-			if path == "/api/dns/zone-copy/stream" || strings.Contains(path, "/provision/") || strings.Contains(path, "/teardown/") {
+			if strings.Contains(path, "/provision/") || strings.Contains(path, "/teardown/") {
 				stateChanging = true
 			}
 		}
@@ -167,9 +167,7 @@ func TestEveryWriteRouteIsClassified(t *testing.T) {
 // TestKnownDestructiveRoutesAreGated puts a real request through the real
 // server and requires it to come back refused.
 var knownDestructiveRoutes = []struct{ method, path string }{
-	{"POST", "/api/teardown/block"},
 	{"GET", "/api/provision/stream"},
-	{"POST", "/api/provision/block"},
 	{"POST", "/api/retag/block"},
 	{"POST", "/api/selfservice/allocate"},
 	{"POST", "/api/dns/records"},

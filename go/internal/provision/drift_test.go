@@ -7,7 +7,16 @@ import (
 	"strings"
 	"sync"
 	"testing"
+
+	"bloxsmith/internal/rest"
 )
+
+// newTestEngine wires an Engine to a rest.Client pointed at the given
+// httptest server, mirroring edit package's newTestClient helper.
+func newTestEngine(srv *httptest.Server) *Engine {
+	auth := rest.NewAuth("test-key", func() string { return "" })
+	return New(rest.New(srv.URL, auth), "")
+}
 
 // Tests for drift.go: QuerySiteLive (live read-only snapshot) and DetectDrift
 // (pure comparison). Everything upstream is a net/http/httptest fake — these

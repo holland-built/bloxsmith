@@ -53,7 +53,7 @@ Arrange panels opens the list of panels. Move up and Move down change their orde
 | Morning review | Look only |
 | Ask AI | Changes your Infoblox |
 | Networks | Changes your Infoblox |
-| DNS | Copy or move zones and their records |
+| DNS | Changes your Infoblox |
 | Devices | Manage or unmanage devices |
 | Servers | Look only |
 | Security | Changes your Infoblox |
@@ -165,7 +165,7 @@ The small /29 to /32 links are hidden unless you tick their box. Full-network wa
 
 What it is for: See how DNS is answering and check your zones.
 When to use it: Use it when a name does not work or lookups are slow.
-What it can change: Changes your Infoblox. Choose Add record beside a zone, enter the name, type and value, then review the preview before choosing Create. You can also copy or move a zone and its records to another DNS view or saved account. Comparing DNS views changes nothing.
+What it can change: Changes your Infoblox. Choose Add record beside a zone, enter the name, type and value, then review the preview before choosing Create. Comparing DNS views changes nothing.
 
 ### How do I check a DNS problem?
 
@@ -176,16 +176,6 @@ What it can change: Changes your Infoblox. Choose Add record beside a zone, ente
 Every panel except Failed lookups opens when you press its name, unless Show every panel is on.
 
 Compare views appears when a zone exists in more than one view. Choose the zone and two views. Press Compare to see missing records and different values or cache times.
-
-### Copy or move a zone
-
-1. Press Copy or move beside Compare views, or open a zone and press Copy or move this zone.
-2. Choose Copy or Move, then the destination account, DNS view and zone name.
-3. Check the counts by record type. Identical records are left alone. Records with different data are listed and never overwritten.
-4. Copy the zone and records. Bloxsmith reads the destination back to check it matches.
-5. For a verified move, check removal and separately confirm removing the original zone and records. Removal cannot be undone.
-
-A zone can contain up to 5,000 records. SOA, zone NS and zone settings are listed as not copied. Unsupported record types or different destination records prevent removal of the original. A failed or interrupted copy also keeps the original. Each account's Allow changes setting and required change reference still apply.
 
 Failed lookups leads the page with the names that failed most. Open a name to see how often it failed, and the reasons. The reasons cover every name in the period, because Infoblox gives no reason for a single name. A note says which records were counted. No readings means Infoblox had no measurements for the period; it does not prove there were no failures.
 
@@ -495,10 +485,9 @@ What it can change: Changes your Infoblox. It can reserve addresses and add DNS 
 ### How do I take an address?
 
 1. **Choose a network:** pick an IP space, then a network. Your only or usual IP space is already picked, and the page says why. Any network with room lets Bloxsmith choose one.
-2. **How many addresses?** This starts at 1 and is skipped when you pick a network. Press Change how many to ask for up to 64.
-3. **Name the device:** everything here is optional. Type a name, the device's MAC address to keep the address for that device only, or add a DNS name.
-4. **Check what will be made:** read the network, IP space, device and number of addresses, then the proposed address, and press Reserve an IP. If the network has too few free addresses, the page says so and reserves nothing.
-5. **Address reserved:** read the address you got, what to do next and how to undo it. Start another opens a fresh job.
+2. **Name the device:** everything here is optional. Type a name, the device's MAC address to keep the address for that device only, or add a DNS name.
+3. **Check what will be made:** read the network, IP space and device, then the proposed address, and press Reserve an IP. If the network has no free address, the page says so and reserves nothing.
+4. **Address reserved:** read the address you got, what to do next and how to undo it. Start another opens a fresh job.
 
 A reverse DNS record is offered only when a reverse zone covers the address. If someone takes an address after your preview, the job stops and asks you to preview again. A reservation stays in place if its DNS record fails.
 
@@ -584,7 +573,7 @@ What it can change: Changes your Infoblox. Preview comes first, then Make this c
 4. Review the Preview in Check, then press Make this change.
 5. Read the result in Done.
 
-Choose Make a new one in the second step to create an item. Enter an ID is a fallback when you cannot find it by name. Tags asks for one IP space and one address block. Updating sends only the fields you changed. Address blocks can only be deleted here.
+Choose Make a new one in the second step to create an item. Enter an ID is a fallback when you cannot find it by name. Tags changes the Status tag of one address block: pick its IP space, then the block by its address and size. Setting it back to available also resets its other tags, and the preview lists every tag it changes. Apply changes only the block the preview showed. Updating sends only the fields you changed. Address blocks can only be deleted here.
 
 Delete is separate from Preview. It names the item and waits for Permanently delete. Deleting a network or zone can remove what it contains. Check those contents first.
 

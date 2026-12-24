@@ -149,13 +149,12 @@ async function previewReservation(page: Page, from: 'list' | 'link') {
     await page.goto(`/#selfservice?space=${encodeURIComponent(SPACE)}&subnet=${encodeURIComponent(SUBNET)}&network=10.0.42.0%2F24&reserve=1`);
     job = shownJob(page);
     await expect(job.getByRole('group', { name: 'Network', exact: true }).locator('[aria-pressed="true"]')).toHaveAttribute('data-value', SUBNET);
-    await nextStep(job, 2, 'How many addresses?');
-    await nextStep(job, 3, 'Name the device');
+    await nextStep(job, 2, 'Name the device');
     await expect(job.getByText('This address is for one device, so its MAC address is needed.')).toBeVisible();
   }
   await job.getByPlaceholder('host-01').fill('printer-3');
   await job.getByRole('textbox', { name: 'Device MAC address' }).fill('aa:bb:cc:dd:ee:01');
-  await nextStep(job, 4, 'Check what will be made');
+  await nextStep(job, 3, 'Check what will be made');
   await expect(job.getByText(/DHCP gives it only to aa:bb:cc:dd:ee:01/)).toBeVisible();
   return sent;
 }

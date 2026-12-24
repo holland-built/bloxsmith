@@ -52,7 +52,7 @@ func allocateUpstream(releaseStatus int) http.HandlerFunc {
 // allocateRequest posts the body that reaches the compensating release: two
 // reservations plus a DNS record, non-dry.
 func allocateRequest(dry string) *http.Request {
-	body := `{"subnet_id":"s-42","count":2,"dry":` + dry + `,"dns":{"zone_id":"z-1","name":"web"}}`
+	body := `{"subnet_id":"s-42","count":1,"dry":` + dry + `,"dns":{"zone_id":"z-1","name":"web"}}`
 	r := httptest.NewRequest("POST", "/api/selfservice/allocate", strings.NewReader(body))
 	r.RemoteAddr = "127.0.0.1:12345" // loopback -> SameOrigin -> admin role
 	return r

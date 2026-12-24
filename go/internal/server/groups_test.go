@@ -97,7 +97,7 @@ func TestGroupOffRefuses(t *testing.T) {
 		// A Dashboard page's own changes are Automation's.
 		{dashboard, "POST", "/api/actions/a1/status", "{}", false},
 		{dashboard, "POST", "/api/csp/assets/apply", "{}", false},
-		{dashboard, "GET", "/api/dns/zone-copy/stream", "", false},
+		{dashboard, "GET", "/api/provision/stream", "", false},
 		{dashboard, "POST", "/api/block-domain", "{}", false},
 		{dashboard, "POST", "/api/edit/subnet", "{}", false},
 		{automation, "POST", "/api/actions/a1/status", "{}", true},

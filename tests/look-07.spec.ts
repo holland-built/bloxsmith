@@ -343,7 +343,7 @@ for (const writable of [true, false]) test(`looking sends no change, and Reserve
   await expect(page).toHaveURL(/#automate\?job=ip&space=ipam%2Fip_space%2Fbaseline-1&subnet=ipam%2Fsubnet%2Fbaseline-3&network=10\.30\.0\.0%2F24$/);
   expect(writes).toEqual([]);
   await toDevice(wizard(page));
-  await nextStep(wizard(page), 4, 'Check what will be made');
+  await nextStep(wizard(page), 3, 'Check what will be made');
   await expect.poll(() => posts.length).toBeGreaterThan(0);
   expect(posts[0]).toMatchObject({ dry: true, subnet_id: 'ipam/subnet/baseline-3' });
   expect(posts.filter((p) => p.dry !== true)).toEqual([]);

@@ -680,48 +680,6 @@ for (const [end, said] of [['ok', 'It was deleted.'], ['drop', UNSURE]] as const
   });
 }
 
-// ---- zone copy: its last buttons in the bottom row, and the account line ----
-
-// To the last step of a move, before anything is copied.
-async function moveZone(page: Page) {
-  await world(page);
-  await page.unroute('**/api/dns/zones*');
-  const sent: unknown[] = [];
-  const plan = { ok: true, plan_id: 'p1', expires: '2099-01-01T00:00:00Z', rows: [{ type: 'A', copy: 3, already: 0, not_copied: 0 }], clashes: [], not_copied: [], dest: { label: 'Other Account', view: 'x', zone_exists: false } };
-  await page.route('**/api/dns/zone-copy/targets*', (r) => r.fulfill(json({ tenants: [{ id: 'a', label: NAME, current: true, writable: true, needs_ref: false }, { id: 'b', label: 'Other Account', current: false, writable: true, needs_ref: false }], views: [{ id: 'v', name: 'x' }] })));
-  await page.route('**/api/dns/zone-copy/check', (r) => r.fulfill(json(plan)));
-  await page.route('**/api/dns/zone-copy/stream*', (r) => r.fulfill({ contentType: 'text/event-stream', body: `event: final\ndata: ${JSON.stringify({ ok: true, run_id: 'r', made: 3, already: 0, failed: [], verified: true, differences: [] })}\n\n` }));
-  await page.route('**/api/dns/zone-copy/remove', (r) => { sent.push(r.request().postDataJSON()); return r.fulfill(json({ ok: true, plan: [] })); });
-  await page.goto('/#dns');
-  await button(page, 'Copy or move').click();
-  const box = page.getByRole('region', { name: 'Copy or move a DNS zone' });
-  await pickOption(box.getByLabel('Zone', { exact: true }), 'dns/auth_zone/baseline-1');
-  await expect(box.locator('.wizard-account')).toHaveText(NAME);
-  await box.getByRole('radio', { name: 'Move', exact: true }).check();
-  await button(box, 'Next').click();
-  await pickOption(box.getByLabel('Account', { exact: true }), 'b');
-  await expect(button(box, 'Next')).toBeEnabled();
-  await button(box, 'Next').click();
-  await expect(box.getByRole('columnheader', { name: 'Already there', exact: true })).toBeVisible();
-  await button(box, 'Next').click();
-  return { box, foot: box.locator('.wizard-nav'), sent };
-}
-
-test('14: Copy or move a zone names the account, and its two last buttons stand in the bottom row', async ({ page }) => {
-  const { box, foot, sent } = await moveZone(page);
-  await expect(button(box, 'Copy zone and records')).toHaveCount(1);
-  await button(foot, 'Copy zone and records').click();
-  await expect(box.getByText('Copy verified.')).toBeVisible();
-  await button(foot, 'Next').click();
-  await button(box, 'Check removal').click();
-  await expect(button(foot, 'Remove the original')).toBeDisabled();
-  await expect(foot).toContainText('Check the copy and confirm removal first.');
-  await box.getByRole('checkbox').check();
-  await button(foot, 'Remove the original').click();
-  await expect(box.getByText('The original zone and its records were removed.')).toBeVisible();
-  expect(sent).toEqual([{ plan_id: 'p1', dry: true }, { plan_id: 'p1', dry: false }]);
-});
-
 // ---- 13, 14 ----
 
 test('13: the review keeps its words when every panel is hidden and shown, and a later edit takes it away', async ({ page }) => {
@@ -794,9 +752,6 @@ if (process.env.SHOTS) for (const theme of ['light', 'dark']) for (const width o
   await page.emulateMedia({ colorScheme: theme as 'light' | 'dark' });
   await page.addInitScript((t) => { localStorage.setItem('theme', t); }, theme);
   const shot = async (name: string) => { await page.waitForTimeout(400); await page.screenshot({ path: info.outputPath(`${name}-${width}-${theme}.png`), fullPage: true }); };
-  const { foot } = await moveZone(page);
-  await foot.scrollIntoViewIfNeeded(); await shot('zone-copy');
-  await page.unrouteAll({ behavior: 'ignoreErrors' });
   const w = await world(page, { target: { writable: false } });
   await review(page); await shot('look-only');
   w.target = {};

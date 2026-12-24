@@ -81,12 +81,12 @@ test('2: the printer job sends the same two requests whether or not every panel 
   const run = async (switching: boolean) => {
     const box = await printer(page);
     if (switching) await twice(page);
-    await nextStep(box, 4, 'Check what will be made');
+    await nextStep(box, 3, 'Check what will be made');
     await expect(box.locator('[data-write-preview]')).toContainText('10.30.1.7');
     if (switching) await twice(page);
     expect(sent.map((s) => s.body.dry)).toEqual([true]);
     await apply(box).click();
-    await expectStep(box, 5, 'Address reserved');
+    await expectStep(box, 4, 'Address reserved');
     await expect(box.getByRole('status')).toContainText('10.30.1.7');
     if (switching) await twice(page);
     await expect(box.getByRole('status')).toContainText('10.30.1.7');
@@ -114,12 +114,12 @@ test('3: switching twice at Details and while Preview is on its way keeps the fo
   await twice(page);
   await expect(field).toHaveValue('printer-07');
   expect(await field.evaluate((el) => (el as HTMLElement & { mark?: string }).mark)).toBe('same box');
-  await expectStep(box, 3, 'Name the device');
+  await expectStep(box, 2, 'Name the device');
   expect(await where()).toEqual(before);
   expect(sent).toEqual([]);
   // The Preview is slow: switch while it is out, then let it land.
   gate.hold = true;
-  await nextStep(box, 4, 'Check what will be made');
+  await nextStep(box, 3, 'Check what will be made');
   await expect.poll(() => sent.length).toBe(1);
   await twice(page);
   held.splice(0).forEach((go) => go());
@@ -139,14 +139,14 @@ test('3: after an answer changes, the late Preview of the old one can never be a
   await expect.poll(() => sent.length).toBe(1);
   await twice(page);
   await page.goBack();
-  await expectStep(box, 3, 'Name the device');
+  await expectStep(box, 2, 'Name the device');
   await nameBox(box).fill('printer-08');
   await twice(page);
   gate.hold = false;
   held.splice(0).forEach((go) => go());
   await page.waitForTimeout(300);
   await expect(apply(box)).toHaveCount(0);
-  await nextStep(box, 4, 'Check what will be made');
+  await nextStep(box, 3, 'Check what will be made');
   await expect(apply(box)).toBeEnabled();
   expect(sent.map((s) => [s.body.dry, s.body.name])).toEqual([[true, 'printer-07'], [true, 'printer-08']]);
 });
@@ -162,9 +162,9 @@ test('4: a reload after switching brings back the same answers, and another acco
   expect(await saved(), 'the switch saves its own choice and nothing else').toBe(before);
   await page.reload();
   await expectEvery(page, true);
-  await expectStep(box, 3, 'Name the device');
+  await expectStep(box, 2, 'Name the device');
   await expect(nameBox(box)).toHaveValue('printer-07');
-  await nextStep(box, 4, 'Check what will be made');
+  await nextStep(box, 3, 'Check what will be made');
   await expect(apply(box)).toBeEnabled();
   expect(sent).toHaveLength(1);
   now.tenant = 'second';
@@ -175,7 +175,7 @@ test('4: a reload after switching brings back the same answers, and another acco
   expect(await draft('second') ?? '').not.toContain('printer-07');
   now.tenant = ACCOUNT;
   await page.goto('about:blank');
-  await page.goto('/#automate?job=ip&step=3');
+  await page.goto('/#automate?job=ip&step=2');
   await expect(nameBox(wizard(page))).toHaveValue('printer-07');
 });
 
@@ -183,7 +183,7 @@ for (const [name, w] of [['changes allowed', {}], ['look only', { writable: fals
   test(`1: with ${name}, short and full pages give the same Apply, and neither switching nor cancelling grants anything`, async ({ page }) => {
     const { sent, permissions } = await jobWorld(page, w);
     const box = await printer(page);
-    await nextStep(box, 4, 'Check what will be made');
+    await nextStep(box, 3, 'Check what will be made');
     await expect(box.locator('[data-write-preview]')).toContainText('10.30.1.7');
     const state = async () => ({ on: await box.locator('button:enabled', { hasText: 'Reserve an IP' }).count(), words: (await box.innerText()).replace(/\s+/g, ' '), chip: await page.locator('.frame-foot [data-write]').innerText() });
     const novice = await state();
@@ -222,7 +222,7 @@ for (const [way, first, then] of [
   let reply: Record<string, unknown> | null = good;
   await page.route('**/api/vault/write-target*', (r) => (reply ? json(r, reply) : r.fulfill({ status: 500, body: '' })));
   const box = await printer(page);
-  await nextStep(box, 4, 'Check what will be made');
+  await nextStep(box, 3, 'Check what will be made');
   await expect(box.locator('[data-write-preview]')).toContainText('10.30.1.7');
   const on = box.locator('button:enabled', { hasText: 'Reserve an IP' });
   await expect(on).toHaveCount(first ? 1 : 0);
@@ -244,7 +244,7 @@ for (const [way, first, then] of [
 test('1: a change reference is asked for either way, survives the switch and travels with the change', async ({ page }) => {
   const { sent } = await jobWorld(page, { require_ref: true });
   const box = await printer(page);
-  await nextStep(box, 4, 'Check what will be made');
+  await nextStep(box, 3, 'Check what will be made');
   await expect(box.locator('[data-write-preview]')).toContainText('10.30.1.7');
   const ref = box.getByLabel('Change reference');
   await expect(apply(box)).toBeDisabled();
@@ -258,7 +258,7 @@ test('1: a change reference is asked for either way, survives the switch and tra
   await showEveryPanel(page, false);
   await expect(ref).toHaveValue('CHG0012345');
   await apply(box).click();
-  await expectStep(box, 5, 'Address reserved');
+  await expectStep(box, 4, 'Address reserved');
   expect(sent.map((s) => [s.body.dry, s.ref])).toEqual([[true, null], [false, 'CHG0012345']]);
 });
 
@@ -270,7 +270,7 @@ for (const [name, answer, words] of [
     const { sent, gate } = await jobWorld(page);
     gate.fail = answer;
     const box = await printer(page);
-    await nextStep(box, 4, 'Check what will be made');
+    await nextStep(box, 3, 'Check what will be made');
     await apply(box).click();
     await expect(box).toContainText(words);
     const text = await box.innerText();
@@ -295,10 +295,10 @@ test('6: the Grid health report stays behind its own account setting either way'
 
 test('8: an old link cannot skip to a result', async ({ page }) => {
   const { sent } = await jobWorld(page);
-  await page.goto('/#automate?job=ip&step=5');
-  await expect(wizard(page).locator('.wizard-count strong')).not.toHaveText('5 of 5');
+  await page.goto('/#automate?job=ip&step=4');
+  await expect(wizard(page).locator('.wizard-count strong')).not.toHaveText('4 of 4');
   await twice(page);
-  await expect(wizard(page).locator('.wizard-count strong')).not.toHaveText('5 of 5');
+  await expect(wizard(page).locator('.wizard-count strong')).not.toHaveText('4 of 4');
   expect(sent).toEqual([]);
 });
 
@@ -549,7 +549,7 @@ test('2: a failed Preview says so in plain words, changes nothing, and the next 
   let broken = true;
   await page.route('**/api/selfservice/allocate', (r) => (broken ? json(r, { ok: false, error: 'HTTP 502' }, 502) : r.fallback()));
   const box = await printer(page);
-  await nextStep(box, 4, 'Check what will be made');
+  await nextStep(box, 3, 'Check what will be made');
   const said = box.getByRole('alert');
   await expect(said).toHaveText('Bloxsmith could not reach the service. Check your connection. Try again.');
   await expect(apply(box)).toHaveCount(0);
@@ -565,20 +565,20 @@ test('2: a failed Preview says so in plain words, changes nothing, and the next 
 test('2: an address taken after the Preview is not called built, and a new Preview shows the next one', async ({ page }) => {
   const { sent, gate } = await jobWorld(page);
   const box = await printer(page);
-  await nextStep(box, 4, 'Check what will be made');
+  await nextStep(box, 3, 'Check what will be made');
   await expect(box.locator('[data-write-preview]')).toContainText('10.30.1.7');
   gate.fail = { ok: false, error: 'The address 10.30.1.7 is already in use.' };
   await apply(box).click();
   await expect(box).toContainText('The address 10.30.1.7 is already in use.');
   await twice(page);
   await expect(box).toContainText('The address 10.30.1.7 is already in use.');
-  await expectStep(box, 4, 'Check what will be made');
+  await expectStep(box, 3, 'Check what will be made');
   await expect(box).not.toContainText('is reserved for');
   expect(sent.map((s) => s.body.dry)).toEqual([true, false]);
   // Infoblox now has another one free.
   await page.route('**/api/selfservice/allocate', (r) => json(r, { ok: true, dry_run: true, addresses: [{ address: '10.30.1.8' }], fixed_address: { address: '10.30.1.8', mac: 'aa:bb:cc:dd:ee:07', name: 'printer-07' } }));
   await box.getByRole('button', { name: 'Back', exact: true }).click();
-  await nextStep(box, 4, 'Check what will be made');
+  await nextStep(box, 3, 'Check what will be made');
   await expect(box.locator('[data-write-preview]')).toContainText('10.30.1.8');
   await expect(box.locator('[data-write-preview]')).not.toContainText('10.30.1.7');
 });

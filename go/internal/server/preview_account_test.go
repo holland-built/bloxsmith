@@ -34,8 +34,6 @@ var previewedWrites = map[string]previewedWrite{
 		func(d *Deps) func(http.ResponseWriter, *http.Request, map[string]any) { return d.editCreate }, nil},
 	"change an item": {"PATCH", "/api/edit/host/ipam/host/h-1", `{"comment":"new"}`,
 		func(d *Deps) func(http.ResponseWriter, *http.Request, map[string]any) { return d.editUpdate }, nil},
-	"change tags": {"POST", "/api/retag/block", `{"template":"` + retagTemplate + `","status":"reserved"}`,
-		func(d *Deps) func(http.ResponseWriter, *http.Request, map[string]any) { return d.retagBlock }, func() http.HandlerFunc { return partialRetagUpstream(false) }},
 	"block or allow websites": {"POST", "/api/lists/apply", `{"domains":["google.com"],"list":{"name":"top-sites"},"policy_id":7,"action":"action_block_nolog","position":0}`,
 		func(d *Deps) func(http.ResponseWriter, *http.Request, map[string]any) { return d.listsApply }, func() http.HandlerFunc { return listsUpstream(200) }},
 }

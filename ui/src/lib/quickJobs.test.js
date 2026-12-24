@@ -59,7 +59,7 @@ test('5: automatic network selection uses room, respects an explicit choice, and
   // A network Bloxsmith chose stays the one the review was made for.
   const address = read('../tabs/ReserveIp.jsx')
   assert.match(address, /setAuto\(subnet\.id\)/)
-  assert.match(address, /networkWithRoom\(subnets \|\| \[\], a\.subnet \|\| auto, count\)/)
+  assert.match(address, /networkWithRoom\(subnets \|\| \[\], a\.subnet \|\| auto, 1\)/)
 })
 test('5: the wizard restores related jobs, MAC errors, cloud notes and write-route lines', () => {
   const wizard = read('../components/JobChoices.jsx')

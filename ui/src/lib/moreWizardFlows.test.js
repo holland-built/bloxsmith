@@ -165,16 +165,16 @@ test('a delete check landing after changing the Editor kind or item cannot arm d
     assert.equal(nodes(page.current.props.footer, n => n.type === 'confirm').length, 0, change)
   }
 })
-test('Editor Tags changing IP space clears the old block and site before Preview', () => {
+test('Editor Tags changing IP space clears the old block before Preview', () => {
   const page = mount('../tabs/Editor.jsx', 'Editor', editorBase, {
-    start: { type: 'tags', ip_space: 'Space A', address: '10.0.0.0/16', site: 'site-a' },
+    start: { type: 'tags', ip_space: 'Space A', address: '10.0.0.0/16' },
   })
   const field = (step, key) => nodes(page.current.props.steps[step].body, n => n.props.f?.key === key)[0]
-  assert.equal(field(2, 'site').props.value, 'site-a')
+  assert.equal(wizardStep(3, page.current.props.steps), 3)
   field(1, 'ip_space').props.onChange('Space B'); page.render()
   assert.equal(field(1, 'address').props.value, '')
-  assert.equal(field(2, 'site').props.value, '')
-  assert.equal(wizardStep(3, page.current.props.steps), 3, 'the Site picker stays reachable without a block')
+  assert.equal(wizardStep(3, page.current.props.steps), 2, 'a block must be picked again')
+  assert.equal(nodes(page.current.props.steps[2].body, n => ['site', 'template'].includes(n.props.f?.key)).length, 0)
 })
 function pickHost(page) {
   const find = nodes(page.current.props.steps[1].body, n => typeof n.type === 'function' && n.type.name === 'FindExisting')[0]
@@ -316,7 +316,7 @@ test('a kept Editor finishing a write cannot change the open job’s address', (
 
 const textOf = node => Array.isArray(node) ? node.map(textOf).join(' ') : node?.props ? textOf(node.props.children) : typeof node === 'string' ? node : ''
 
-test('Tags can reach Site without choosing a block and preview the whole site', async () => {
+test('Tags previews the one block picked by its address and size', async () => {
   const sent = []
   const page = mount('../tabs/Editor.jsx', 'Editor', { ...editorBase,
     useApi: path => ({ data: path === '/api/ipam/spaces' ? { spaces: [{ id: 'space/1', name: 'Office' }] }
@@ -325,21 +325,38 @@ test('Tags can reach Site without choosing a block and preview the whole site', 
   }, { start: { type: 'tags' } })
   const space = nodes(page.current.props.steps[1].body, n => n.props.f?.key === 'ip_space')[0]
   space.props.onChange('Office'); page.render()
+  assert.equal(wizardStep(3, page.current.props.steps), 2, 'no block picked yet')
+  const block = nodes(page.current.props.steps[1].body, n => n.props.f?.key === 'address')[0]
+  assert.equal(block.props.disabled, false)
+  assert.deepEqual(block.props.options.map(o => o.value), ['10.0.0.0/24'])
+  block.props.onChange('10.0.0.0/24'); page.render()
   assert.equal(wizardStep(3, page.current.props.steps), 3)
-  const site = nodes(page.current.props.steps[2].body, n => n.props.f?.key === 'site')[0]
-  assert.equal(site.props.disabled, false)
-  site.props.onChange('branch'); page.render()
   page.current.props.flow.onPreview(); await settle(page)
-  assert.deepEqual(sent, [{ ip_space: 'Office', site: 'branch', dry: true }])
+  assert.deepEqual(sent, [{ ip_space: 'Office', address: '10.0.0.0', cidr: 24, dry: true }])
+})
+test('Tags Apply names the block the preview showed', async () => {
+  const sent = []
+  const page = mount('../tabs/Editor.jsx', 'Editor', { ...editorBase,
+    tokenFetch: async (_url, options) => {
+      const body = JSON.parse(options.body); sent.push(body)
+      return { ok: true, json: async () => (body.dry ? { ok: true, dry_run: true, account: 'acct',
+        changed: [{ id: 'ipam/address_block/b-1', address: '10.0.0.0/24', status: 'available', sets: { Status: 'available' } }] } : { ok: true, changed: [] }) }
+    },
+  }, { start: { type: 'tags', ip_space: 'Office', address: '10.0.0.0/24' } })
+  page.current.props.flow.onPreview(); await settle(page)
+  page.current.props.flow.onApply(); await settle(page)
+  assert.equal(sent.length, 2)
+  assert.deepEqual(sent[1], { ip_space: 'Office', address: '10.0.0.0', cidr: 24, dry: false, account: 'acct', block_id: 'ipam/address_block/b-1' })
 })
 
-test('Tags preview keeps the server default IP space for a site-only link', async () => {
+test('an old site-only Tags link sends nothing and asks for a block', async () => {
   const sent = []
   const page = mount('../tabs/Editor.jsx', 'Editor', { ...editorBase,
     tokenFetch: async (_url, options) => { sent.push(JSON.parse(options.body)); return { ok: true, json: async () => ({ ok: true }) } },
   }, { start: { type: 'tags', site: 'branch' } })
   page.current.props.flow.onPreview(); await settle(page)
-  assert.deepEqual(sent, [{ site: 'branch', dry: true }])
+  assert.deepEqual(sent, [])
+  assert.equal(wizardStep(3, page.current.props.steps), 2)
 })
 
 async function lookupReply(reply) {

@@ -31,8 +31,9 @@ const MISSING = 'Fill in this field.'
 // IP space) are picked from a list by name, never typed (owner: "a name, not
 // an internal id"). kind 'view' | 'block' | 'space' send the ID; 'space_name'
 // sends the space's name, which is what the block-tags form looks up. The
-// block-tags form also picks a template and a site by name, and a block by its
-// address ('block_addr', sent as address and cidr).
+// block-tags form picks one block by its address and size ('block_addr', sent
+// as address and cidr). Changing the tags of many blocks at once (by site
+// template or site) left Bloxsmith on 2026-12-24.
 const TAGS_HINT = 'Each tag is a name and a value, like env=prod. Separate tags with commas.'
 const FIELD_SPECS = {
   dns_zone: {
@@ -81,12 +82,10 @@ const FIELD_SPECS = {
     ],
   },
   tags: {
-    label: 'Tags on address blocks', endpoint: '/api/retag/block', fields: [
-      // The IP space comes first: the sites and blocks listed are that space's.
-      { key: 'ip_space', label: 'IP space', kind: 'space_name' },
-      { key: 'template', label: 'Site template', kind: 'template' },
-      { key: 'site', label: 'Site', kind: 'site' },
-      { key: 'address', label: 'Address block', kind: 'block_addr' },
+    label: 'Tags on an address block', endpoint: '/api/retag/block', fields: [
+      // The IP space comes first: the blocks listed are that space's.
+      { key: 'ip_space', label: 'IP space', kind: 'space_name', required: true },
+      { key: 'address', label: 'Address block', kind: 'block_addr', required: true },
       { key: 'status', label: 'Status', kind: 'text', placeholder: 'e.g. available' },
     ],
   },
@@ -105,8 +104,8 @@ const EDITOR_TYPES = [
 // case except acronyms, for use inside a sentence.
 const nounOf = (label) => label.split(' ').map((w) => (w === w.toUpperCase() ? w : w.toLowerCase())).join(' ')
 
-const PICK_WORDS = { view: 'DNS views', block: 'address blocks', space: 'IP spaces', space_name: 'IP spaces', template: 'site templates', site: 'sites', block_addr: 'address blocks' }
-const PICK_ONE = { view: 'a DNS view', block: 'an address block', space: 'an IP space', space_name: 'an IP space', template: 'a site template', site: 'a site', block_addr: 'an address block' }
+const PICK_WORDS = { view: 'DNS views', block: 'address blocks', space: 'IP spaces', space_name: 'IP spaces', block_addr: 'address blocks' }
+const PICK_ONE = { view: 'a DNS view', block: 'an address block', space: 'an IP space', space_name: 'an IP space', block_addr: 'an address block' }
 
 // A list picker for one ID field. A value the list does not hold (the list
 // failed, or an item from a search) stays shown as itself, never dropped.
@@ -385,13 +384,11 @@ export default function Editor({ start: params = {}, ro = false, tenant }) {
     : blockSpace ? `/api/ipam/blocks?space=${encodeURIComponent(blockSpace)}`
     : isUpdate ? '/api/ipam/blocks' : null)
   const spacesApi = useApi(needs('space') || needs('space_name') ? '/api/ipam/spaces' : null, SHARE_PICKER)
-  // The block-tags form: templates as Provision and Compare a site read
-  // them, and the picked IP space's blocks, for their addresses and the sites
-  // tagged on them. Only that space's: two spaces can hold the same address,
-  // and the server looks the block up by address within the space it is sent.
-  const templatesApi = useApi(needs('template') ? '/api/templates' : null, SHARE_PICKER)
+  // The block-tags form: the picked IP space's blocks, for their addresses.
+  // Only that space's: two spaces can hold the same address, and the server
+  // looks the block up by address within the space it is sent.
   const tagSpaceId = (spacesApi.data?.spaces ?? []).find((sp) => sp.name && sp.name === fields.ip_space)?.id || ''
-  const allBlocksApi = useApi((needs('site') || needs('block_addr')) && tagSpaceId
+  const allBlocksApi = useApi(needs('block_addr') && tagSpaceId
     ? `/api/ipam/blocks?space=${encodeURIComponent(tagSpaceId)}` : null)
   const allBlocks = tagSpaceId ? allBlocksApi.data?.blocks ?? [] : []
   // While the space's blocks load, or after that load fails, the list may
@@ -405,16 +402,12 @@ export default function Editor({ start: params = {}, ro = false, tenant }) {
     })),
     space: (spacesApi.data?.spaces ?? []).map((sp) => ({ value: sp.id, label: sp.name || sp.id })),
     space_name: (spacesApi.data?.spaces ?? []).filter((sp) => sp.name).map((sp) => ({ value: sp.name, label: sp.name })),
-    template: (Array.isArray(templatesApi.data) ? templatesApi.data : [])
-      .filter((t) => t.name && (!t.type || t.type === 'site')).map((t) => ({ value: t.name, label: t.name })),
-    site: [...new Set(allBlocks.map((b) => b.tags?.Site).filter((v) => v && v !== 'unassigned'))].sort()
-      .map((v) => ({ value: v, label: v })),
     block_addr: allBlocks.filter((b) => b.address && b.cidr).map((b) => ({
       value: `${b.address}/${b.cidr}`,
       label: `${withSize(`${b.address}/${b.cidr}`)}${b.name ? `, ${b.name}` : ''}`,
     })),
   }
-  const pickApi = { view: viewsApi, block: blocksApi, space: spacesApi, space_name: spacesApi, template: templatesApi, site: allBlocksApi, block_addr: allBlocksApi }
+  const pickApi = { view: viewsApi, block: blocksApi, space: spacesApi, space_name: spacesApi, block_addr: allBlocksApi }
   // Preview stays grey, with a hint naming each empty required box, until a
   // new one can be sent (as on Reserve an IP). A list that failed to load
   // says to load it, since there is nothing to pick.
@@ -518,6 +511,9 @@ export default function Editor({ start: params = {}, ro = false, tenant }) {
     body.dry = dry
     // The account the preview was made for; the server refuses on any other.
     if (!dry) body.account = preview?.account
+    // Tags writes only to the block the preview showed; the server refuses if
+    // another block now stands at that address.
+    if (!dry && type === 'tags') body.block_id = preview?.changed?.[0]?.id || ''
     const method = isUpdate ? 'PATCH' : 'POST'
     const url = isUpdate ? `${spec.endpoint}/${encodeURIComponent(editId.trim())}` : spec.endpoint
 
@@ -737,7 +733,7 @@ export default function Editor({ start: params = {}, ro = false, tenant }) {
           {spec.fields.filter((f) => ['ip_space', 'address'].includes(f.key)).map((f) =>
             <PickField key={f.key} f={f} value={fields[f.key] || ''} api={pickApi[f.kind]} options={pickOptions[f.kind]}
               disabled={f.key === 'address' && tagListOff}
-              onChange={(v) => { setField(f.key, v); if (f.key === 'ip_space') setFields((prev) => ({ ...prev, site: '', address: '' })) }} />)}
+              onChange={(v) => { setField(f.key, v); if (f.key === 'ip_space') setFields((prev) => ({ ...prev, address: '' })) }} />)}
         </> : <>
           {editId && <p>Item selected. Press Next to see its details.</p>}
           {creating ? <p>You are making a new {nounOf(spec.label)}.</p> :
@@ -760,17 +756,14 @@ export default function Editor({ start: params = {}, ro = false, tenant }) {
                 setField(f.key, v)
                 // A block from the old space is not in the new one.
                 if (f.key === 'block_space') setFields((prev) => ({ ...prev, block_id: '' }))
-                if (type === 'tags' && f.key === 'ip_space') setFields((prev) => ({ ...prev, site: '', address: '' }))
               }}
               api={pickApi[f.kind]} options={pickOptions[f.kind]} optional={anyRequired && !f.required}
               error={missingKey === f.key ? MISSING : ''}
               // While a new space's blocks load, or after that load fails, the
               // list may still hold the old space's blocks, so it cannot be picked from.
-              placeholder={(f.kind === 'block' && !isUpdate && !blockSpace) || ((f.kind === 'site' || f.kind === 'block_addr') && !tagSpaceId)
-                ? 'Pick an IP space first' : undefined}
+              placeholder={f.kind === 'block' && !isUpdate && !blockSpace ? 'Pick an IP space first' : undefined}
               disabled={(isUpdate && (UPDATE_FIXED[type] || []).includes(f.key)) ||
-                (f.kind === 'block' && !isUpdate && (!blockSpace || blocksApi.loading || !!blocksApi.error)) ||
-                ((f.kind === 'site' || f.kind === 'block_addr') && tagListOff)}
+                (f.kind === 'block' && !isUpdate && (!blockSpace || blocksApi.loading || !!blocksApi.error))}
               title={isUpdate && (UPDATE_FIXED[type] || []).includes(f.key) ? "Can't be changed on an existing one" : undefined} />
           ) : f.kind === 'devices' && !isUpdate && !isV6 ? (
             // A device count is only for making a new IPv4 network. It is a

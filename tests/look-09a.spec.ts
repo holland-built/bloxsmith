@@ -56,15 +56,10 @@ const open = async (page: Page, query = '') => {
   return wizard(page);
 };
 const device = async (page: Page) => { const box = await open(page); await pickNetwork(box, BRANCH, PRINTERS); return box; };
-const check = (box: Locator) => nextStep(box, 4, 'Check what will be made');
+const check = (box: Locator) => nextStep(box, 3, 'Check what will be made');
 const reserve = (box: Locator) => button(box.locator('.wizard-nav'), 'Reserve an IP');
 const pickZone = (box: Locator) => pickOption(box.getByRole('combobox', { name: 'Zone', exact: true }), ZONE);
 const live = (posts: Body[]) => posts.filter((p) => p.dry !== true);
-const setCount = async (box: Locator, n: string) => {
-  await button(box, 'Change how many').click();
-  await expectStep(box, 2, 'How many addresses?');
-  await box.getByRole('spinbutton', { name: 'How many addresses' }).fill(n);
-};
 
 /** From a result to the first question again, with nothing left of the old answers. */
 const another = async (page: Page) => {
@@ -74,37 +69,35 @@ const another = async (page: Page) => {
 };
 
 // ---------- 1 and 15: the request, and the review of it ----------
-test('1, 15: one address, three and one device each send one preview and one change, with the same body and headers, even on a double press, and the review names what is sent', async ({ page }) => {
+test('1, 15: one address and one device each send one preview and one change, with the same body and headers, even on a double press, and the review names what is sent', async ({ page }) => {
   const posts = await world(page);
   const requests: { method: string; path: string; type?: string }[] = [];
   page.on('request', (r) => { const u = new URL(r.url()); if (r.method() !== 'GET' && u.pathname.includes('selfservice')) requests.push({ method: r.method(), path: u.pathname + u.search, type: r.headers()['content-type'] }); });
-  for (const [what, count, mac, sent, apply] of [
-    ['one address', '1', '', {}, 'Reserve an IP'],
-    ['three addresses', '3', '', {}, 'Reserve 3 IPs'],
-    ['one device', '1', MAC, { dhcp: { mac: MAC, name: 'printer-3' } }, 'Reserve an IP'],
+  for (const [what, mac, sent] of [
+    ['one address', '', {}],
+    ['one device', MAC, { dhcp: { mac: MAC, name: 'printer-3' } }],
   ] as const) await test.step(what, async () => {
     posts.length = 0; requests.length = 0;
     const box = await device(page);
     await field(box, 'Name (optional)').fill('printer-3');
     if (mac) await field(box, 'Device MAC address').fill(mac);
-    if (count !== '1') { await setCount(box, count); await nextStep(box, 3, 'Name the device'); }
     expect(posts).toEqual([]);
     await check(box);
-    const go = button(box.locator('.wizard-nav'), apply);
+    const go = button(box.locator('.wizard-nav'), 'Reserve an IP');
     await expect(go).toBeEnabled();
-    const base = { subnet_id: PRINTERS, count: Number(count), name: 'printer-3' };
+    const base = { subnet_id: PRINTERS, count: 1, name: 'printer-3' };
     expect(posts).toEqual([{ ...base, ...sent, dry: true }]);
-    // The review names the network, space, device and count it will send.
+    // The review names the network, space and device it will send.
     const facts = box.locator('.wizard-preview .ip-facts');
     await expect(facts).toBeVisible();
     expect(await facts.locator(':scope > div').evaluateAll((all) => all.map((d) => [d.querySelector('dt')!.textContent, d.querySelector('dd')!.textContent]))).toEqual([
       ['Network', expect.stringMatching(/^10\.0\.42\.0\/24.*printers$/)], ['IP space', 'Branch offices'], ['Device name', posts[0].name],
-      ...(count === '1' ? [['MAC address', posts[0].dhcp?.mac || 'Any device']] : []), ['Addresses', String(posts[0].count)]]);
+      ['MAC address', posts[0].dhcp?.mac || 'Any device']]);
     // Above the lines, so what is asked for is read first.
-    await expect(box.locator('.ip-offer')).toHaveText(count === '3' ? '10.0.42.7 and 2 more' : '10.0.42.7');
+    await expect(box.locator('.ip-offer')).toHaveText('10.0.42.7');
     expect((await facts.boundingBox())!.y).toBeLessThan((await box.locator('[data-write-line="take"]').boundingBox())!.y);
     await go.dblclick();
-    await expectStep(box, 5, count === '1' ? 'Address reserved' : 'Addresses reserved');
+    await expectStep(box, 4, 'Address reserved');
     expect(posts.slice(1)).toEqual([{ ...base, ...(mac ? { dhcp: { mac, name: 'printer-3', address: '10.0.42.7' } } : {}), dry: false }]);
     const one = { method: 'POST', path: '/api/selfservice/allocate', type: 'application/json' };
     expect(requests).toEqual([one, one]);
@@ -137,7 +130,7 @@ test('2: a look-only account previews, cannot reserve, and needs a fresh preview
   expect(allowed).toEqual([{ id: ACCOUNT, writable: true }]);
   await button(box.locator('.wizard-nav'), 'Preview').click();
   await reserve(box).click();
-  await expectStep(box, 5, 'Address reserved');
+  await expectStep(box, 4, 'Address reserved');
   expect(posts.map((p) => p.dry)).toEqual([true, true, false]);
 });
 
@@ -155,22 +148,20 @@ test('2: a change reference is asked for, checked, and sent with the address', a
   expect(live(posts)).toEqual([]);
   await ref.fill('CHG0012345');
   await reserve(box).click();
-  await expectStep(box, 5, 'Address reserved');
+  await expectStep(box, 4, 'Address reserved');
   expect(refs).toEqual(['CHG0012345']);
 });
 
 // ---------- 3: stale approval ----------
-// The count comes last, because two addresses are not asked for a DNS name.
 const CHANGES: Record<string, (page: Page, box: Locator) => Promise<void>> = {
   'another IP space': (_, box) => pickIn(box, 'IP space', HQ),
   // The pick moves on by itself; the step is read once it has.
-  'another network': async (_, box) => { await pickIn(box, 'Network', DESKS); await expectStep(box, 3, 'Name the device'); },
+  'another network': async (_, box) => { await pickIn(box, 'Network', DESKS); await expectStep(box, 2, 'Name the device'); },
   'another address block': async (_, box) => { await box.getByText('Show one address block only').click(); await pickOption(box.getByRole('combobox', { name: 'Address block' }), 'ipam/address_block/b'); },
   'another name': async (_, box) => { await toDevice(box); await field(box, 'Name (optional)').fill('copier-1'); },
   'another MAC address': async (_, box) => { await toDevice(box); await field(box, 'Device MAC address').fill('aa:bb:cc:dd:ee:02'); },
   'another link': (page) => page.evaluate((id) => { location.hash = `#automate?job=ip&space=${encodeURIComponent(id)}`; }, HQ),
   'a DNS name': async (_, box) => { await toDevice(box); await box.getByRole('checkbox', { name: 'Also give it a DNS name' }).check(); },
-  'another count': async (page, box) => { await nextStep(box, 2, 'How many addresses?'); await box.getByRole('spinbutton').fill('2'); },
 };
 test('3: a check still on its way when another answer is chosen cannot bring the old review back', async ({ page }) => {
   await world(page);
@@ -183,9 +174,8 @@ test('3: a check still on its way when another answer is chosen cannot bring the
     for (const [what, change] of Object.entries(CHANGES)) await test.step(what, async () => {
       await pickIn(box, 'IP space', BRANCH);
       await pickIn(box, 'Network', PRINTERS);
-      // The pick moves on to the first question not answered yet, or to the next one.
-      await expect(box.locator('.wizard-count strong')).toHaveText(/^[23] of 5$/);
-      if ((await box.locator('.wizard-count strong').innerText()).startsWith('2')) await nextStep(box, 3, 'Name the device');
+      // The pick moves on to the device.
+      await expectStep(box, 2, 'Name the device');
       await box.getByRole('checkbox', { name: 'Also give it a DNS name' }).uncheck();
       posts.length = 0; answered = false;
       held = new Promise<void>((done) => { release = done; });
@@ -252,21 +242,19 @@ test('4: a device that already has an address, and a duplicate check that failed
   taken = false;
   await button(box.locator('.wizard-nav'), 'Preview').click();
   await reserve(box).click();
-  await expectStep(box, 5, 'Address reserved');
+  await expectStep(box, 4, 'Address reserved');
   expect(posts.map((p) => p.dry)).toEqual([true, false, true, false]);
 });
 
 test('5: addresses that differ from the preview are the ones shown, and a reservation kept after its DNS name was refused claims no name', async ({ page }) => {
-  let made: object = { ok: true, _via: { mcp: 1, api: 0 }, addresses: [{ address: '10.0.42.90' }, { address: '10.0.42.91' }] };
+  let made: object = { ok: true, _via: { mcp: 1, api: 0 }, addresses: [{ address: '10.0.42.90' }] };
   await world(page, { reply: (b) => (b.dry ? answer(b) : made) });
   const box = await device(page);
-  await setCount(box, '2');
-  await nextStep(box, 3, 'Name the device');
   await check(box);
-  await button(box, 'Reserve 2 IPs').click();
-  await expectStep(box, 5, 'Addresses reserved');
-  await expect(box.locator('.ip-got')).toHaveText('10.0.42.90, 10.0.42.91');
-  await expect(box).toContainText('The preview offered 10.0.42.7, 10.0.42.8. Infoblox gave 10.0.42.90, 10.0.42.91 instead.');
+  await reserve(box).click();
+  await expectStep(box, 4, 'Address reserved');
+  await expect(box.locator('.ip-got')).toHaveText('10.0.42.90');
+  await expect(box).toContainText('The preview offered 10.0.42.7. Infoblox gave 10.0.42.90 instead.');
   await expect(box.getByText('Made through the Infoblox MCP')).toBeVisible();
 
   await another(page);
@@ -278,7 +266,7 @@ test('5: addresses that differ from the preview are the ones shown, and a reserv
   await pickZone(box);
   await check(box);
   await reserve(box).click();
-  await expectStep(box, 5, 'Address reserved');
+  await expectStep(box, 4, 'Address reserved');
   await expect(box.locator('.wizard-body').getByRole('status')).toContainText(`Done. 10.0.42.7 is reserved for the device ${MAC}. Note: The DNS name could not be made.`);
   await expect(box.locator('.ip-facts')).not.toContainText('DNS name');
 });
@@ -298,7 +286,7 @@ test('5: an address that was released, left behind or unclear is told as it is, 
     await reserve(box).click();
     await expect(box.getByRole('alert')).toContainText(new RegExp(words.replace(/[()]/g, '\\$&'), 'i'));
     await page.waitForTimeout(400);
-    await expectStep(box, 4, 'Check what will be made');
+    await expectStep(box, 3, 'Check what will be made');
     await expect(box.locator('.ip-got')).toHaveCount(0);
     await expect(reserve(box)).toHaveCount(0);
     expect(sent).toBe(1);
@@ -327,23 +315,18 @@ for (const [type, address, cidr, got] of [['A', '10.0.42.0', 24, '10.0.42.7'], [
     await expect(review.locator('[data-write-line="ptr"]').getByRole('checkbox')).not.toBeChecked();
     await tick.uncheck();
     await reserve(box).click();
-    await expectStep(box, 5, 'Address reserved');
+    await expectStep(box, 4, 'Address reserved');
     const base = { subnet_id: PRINTERS, count: 1, name: 'printer-3' };
     expect(posts).toEqual([{ ...base, dns: { zone_id: ZONE, name: 'printer-3', type }, dry: true }, { ...base, dry: false }]);
   });
 }
 
-test('6: more than 64 addresses, part of one, and a bad MAC address are stopped before any check', async ({ page }) => {
+test('6: a bad MAC address is stopped before any check', async ({ page }) => {
   const posts = await world(page);
   const box = await device(page);
   await field(box, 'Device MAC address').fill('aa:bb');
   await expect(box.getByText('Six pairs of letters or digits, like aa:bb:cc:dd:ee:ff.')).toBeVisible();
   await expect(button(box, 'Preview')).toBeDisabled();
-  await setCount(box, '65');
-  await expect(box.getByText('ask for 64 addresses or fewer')).toBeVisible();
-  for (const n of ['65', '1.5', '0', '']) { await box.getByRole('spinbutton').fill(n); await expect(button(box, 'Next')).toBeDisabled(); }
-  await box.getByRole('spinbutton').fill('64');
-  await expect(button(box, 'Next')).toBeEnabled();
   expect(posts).toEqual([]);
 });
 
@@ -394,7 +377,7 @@ test('7: any network with room is the network the review named, and none with ro
   await box.getByRole('button', { name: /Any network with room/ }).click();
   await check(box);
   await reserve(box).click();
-  await expectStep(box, 5, 'Address reserved');
+  await expectStep(box, 4, 'Address reserved');
   expect(posts.map((p) => [p.dry, p.subnet_id])).toEqual([[true, PRINTERS], [false, PRINTERS]]);
   await page.route('**/api/ipam/subnets*', (r) => r.fulfill({ json: { subnets: NETWORKS.map((n) => ({ ...n, utilization: { free: 0 } })) } }));
   await page.evaluate(() => localStorage.clear());
@@ -440,7 +423,7 @@ test('8: old addresses open the network question, cold and through Back, and mor
 
 test('8: a link to a later step stops at the first question with no answer, and a link to nothing says so', async ({ page }) => {
   const posts = await world(page);
-  for (const step of [2, 4, 5]) {
+  for (const step of [2, 3, 4]) {
     await page.goto('/#overview');
     await page.goto(`/#automate?job=ip&step=${step}`);
     await expectStep(wizard(page), 1, 'Choose a network');
@@ -457,11 +440,11 @@ test('8: a reload keeps the answers and no approval, and Start another clears th
   await field(box, 'Name (optional)').fill('printer-3');
   await page.reload();
   box = wizard(page);
-  await expectStep(box, 3, 'Name the device');
+  await expectStep(box, 2, 'Name the device');
   await expect(field(box, 'Name (optional)')).toHaveValue('printer-3');
   await check(box);
   await reserve(box).click();
-  await expectStep(box, 5, 'Address reserved');
+  await expectStep(box, 4, 'Address reserved');
   await button(box, 'Start another').click();
   await expectStep(wizard(page), 1, 'Choose a network');
   await expect(chosen(wizard(page), 'IP space')).toHaveCount(0);
@@ -473,7 +456,7 @@ test('8: a reload keeps the answers and no approval, and Start another clears th
 // ---------- a link, and what came before it ----------
 const linkTo = (space: string, net: string) => `#automate?job=ip&space=${encodeURIComponent(space)}&subnet=${encodeURIComponent(net)}`;
 const follow = (page: Page, to: string) => page.evaluate((hash) => { location.hash = hash; }, to);
-const finishJob = async (box: Locator) => { await field(box, 'Name (optional)').fill('printer-3'); await check(box); await reserve(box).click(); await expectStep(box, 5, 'Address reserved'); };
+const finishJob = async (box: Locator) => { await field(box, 'Name (optional)').fill('printer-3'); await check(box); await reserve(box).click(); await expectStep(box, 4, 'Address reserved'); };
 const picked = async (page: Page, space: string, net: string) => {
   await expectStep(wizard(page), 1, 'Choose a network');
   await expect(chosen(wizard(page), 'IP space')).toHaveAttribute('data-value', space);
@@ -523,12 +506,12 @@ test('14: another link while the address is being reserved does not hide the res
     await expect.poll(() => posts.length).toBe(2);
     await follow(page, linkTo(HQ, DESKS));
     await page.waitForTimeout(400);
-    await expectStep(wizard(page), 4, 'Check what will be made');
+    await expectStep(wizard(page), 3, 'Check what will be made');
     release();
-    await expectStep(wizard(page), 5, 'Address reserved');
+    await expectStep(wizard(page), 4, 'Address reserved');
     await expect(wizard(page).locator('.ip-facts')).toContainText('10.0.42.0/24');
     await page.waitForTimeout(400);
-    await expectStep(wizard(page), 5, 'Address reserved');
+    await expectStep(wizard(page), 4, 'Address reserved');
     expect(posts.map((p) => p.dry)).toEqual([true, false]);
     await follow(page, linkTo(HQ, DESKS));
     await picked(page, HQ, DESKS);
@@ -561,33 +544,20 @@ test('14: a link to a range that is in two IP spaces says so and leaves the pick
 });
 
 // ---------- 15: the review and the result ----------
-test('15: a check that finds none, one or two of three addresses says so and offers nothing to press', async ({ page }) => {
-  let left = 0;
-  const posts = await world(page, { reply: (b) => ({ ...answer(b), would_allocate: b.count, addresses: answer(b).addresses.slice(0, b.subnet_id === PRINTERS ? left : 9) }) });
+test('15: a check that finds no free address says so and offers nothing to press', async ({ page }) => {
+  const posts = await world(page, { reply: (b) => ({ ...answer(b), would_allocate: b.count, addresses: b.subnet_id === PRINTERS ? [] : answer(b).addresses }) });
   const box = await device(page);
-  await setCount(box, '3');
-  for (const [free, words] of [[0, 'This network has no free address. Nothing was reserved.'], [1, 'Only 1 of the 3 addresses you asked for is free in this network. Nothing was reserved.'], [2, 'Only 2 of the 3 addresses you asked for are free in this network. Nothing was reserved.']] as const) await test.step(`${free} left`, async () => {
-    left = free;
-    await nextStep(box, 3, 'Name the device');
-    await check(box);
-    await expect(box.getByText(words)).toBeVisible();
-    await expect(box.locator('.wizard-nav').getByRole('button', { name: /^Reserve/ })).toHaveCount(0);
-    await expect(box.locator('[data-write-preview]')).toHaveCount(0);
-    await expect(box.getByText(/Run this from/)).toHaveCount(0);
-    await expect(button(box, 'Change how many')).toHaveCount(left ? 1 : 0);
-    await button(box, 'Pick another network').click();
-    await expectStep(box, 1, 'Choose a network');
-    await pickIn(box, 'Network', DESKS);
-    await expectStep(box, 2, 'How many addresses?');
-    await nextStep(box, 3, 'Name the device');
-    await check(box);
-    await expect(button(box.locator('.wizard-nav'), 'Reserve 3 IPs')).toBeEnabled();
-    // Back to the network with too few, for the next number.
-    await box.getByRole('list', { name: 'Steps', exact: true }).getByRole('button').nth(0).click();
-    await expectStep(box, 1, 'Choose a network');
-    await pickIn(box, 'Network', PRINTERS);
-    await expectStep(box, 2, 'How many addresses?');
-  });
+  await check(box);
+  await expect(box.getByText('This network has no free address. Nothing was reserved.')).toBeVisible();
+  await expect(box.locator('.wizard-nav').getByRole('button', { name: /^Reserve/ })).toHaveCount(0);
+  await expect(box.locator('[data-write-preview]')).toHaveCount(0);
+  await expect(box.getByText(/Run this from/)).toHaveCount(0);
+  await button(box, 'Pick another network').click();
+  await expectStep(box, 1, 'Choose a network');
+  await pickIn(box, 'Network', DESKS);
+  await expectStep(box, 2, 'Name the device');
+  await check(box);
+  await expect(reserve(box)).toBeEnabled();
   expect(live(posts)).toEqual([]);
 });
 
@@ -657,7 +627,7 @@ test('16: a picked space that leaves the list voids the review, is named, and is
   await expect(box.locator('[data-write-preview]')).toHaveCount(0);
   await check(box);
   await reserve(box).click();
-  await expectStep(box, 5, 'Address reserved');
+  await expectStep(box, 4, 'Address reserved');
   expect(posts.map((p) => [p.dry, p.subnet_id])).toEqual([[true, PRINTERS], [true, DESKS], [false, DESKS]]);
 });
 
@@ -666,16 +636,18 @@ test('16: the second click of a double-click on a network presses nothing on the
   const box = await open(page);
   await pickIn(box, 'IP space', BRANCH);
   await pickIn(box, 'Network', PRINTERS);
-  await expectStep(box, 3, 'Name the device');
-  const spot = (await button(box, 'Change how many').boundingBox())!;
+  await expectStep(box, 2, 'Name the device');
+  const dns = box.getByRole('checkbox', { name: 'Also give it a DNS name' });
+  const spot = (await dns.boundingBox())!;
   await page.mouse.move(spot.x + spot.width / 2, spot.y + spot.height / 2);
   await page.mouse.down({ clickCount: 2 });
   await page.mouse.up({ clickCount: 2 });
   await page.waitForTimeout(300);
-  await expectStep(box, 3, 'Name the device');
+  await expectStep(box, 2, 'Name the device');
+  await expect(dns).not.toBeChecked();
   // The next press counts again.
-  await button(box, 'Change how many').click();
-  await expectStep(box, 2, 'How many addresses?');
+  await dns.click();
+  await expect(dns).toBeChecked();
 });
 
 for (const n of [2, 7]) test(`16: with ${n} networks, any network with room can be chosen again`, async ({ page }) => {
@@ -684,13 +656,13 @@ for (const n of [2, 7]) test(`16: with ${n} networks, any network with room can 
   const box = await open(page);
   await pickIn(box, 'IP space', BRANCH);
   await pickIn(box, 'Network', 'ipam/subnet/0');
-  await expectStep(box, 3, 'Name the device');
+  await expectStep(box, 2, 'Name the device');
   await box.getByRole('list', { name: 'Steps', exact: true }).getByRole('button').nth(0).click();
   await expectStep(box, 1, 'Choose a network');
   const group = box.getByRole('group', { name: 'Network', exact: true });
   if (n === 7) { await group.getByRole('combobox').click(); await page.getByRole('option', { name: `Any network with room (now 10.7.${n - 1}.0/24)`, exact: true }).click(); }
   else await group.getByRole('button', { name: /Any network with room/ }).click();
-  await expectStep(box, 3, 'Name the device');
+  await expectStep(box, 2, 'Name the device');
   await check(box);
   await expect(reserve(box)).toBeEnabled();
   expect(posts.map((p) => p.subnet_id)).toEqual([`ipam/subnet/${n - 1}`]);
@@ -725,10 +697,9 @@ test('9: an address for a printer takes nine presses from Overview', async ({ pa
     await expectStep(box, 1, 'Choose a network');
     await c.click(box.getByRole('button', { name: /Branch offices/ }));
     await c.click(box.getByRole('button', { name: /printers/ }));
-    await expectStep(box, 3, 'Name the device');
-    // One address was not asked about, and can still be changed.
+    await expectStep(box, 2, 'Name the device');
+    // One address, never asked about.
     await expect(box.getByText('1 address from 10.0.42.0/24')).toBeVisible();
-    await expect(button(box, 'Change how many')).toBeVisible();
     await finish(c, box);
     await expect(box.locator('.ip-got')).toHaveText('10.0.42.7');
     await expect(box.getByRole('heading', { name: 'What to do next' })).toBeVisible();
@@ -737,7 +708,7 @@ test('9: an address for a printer takes nine presses from Overview', async ({ pa
   });
 });
 
-test('9: the shortcut on a network opens the job with that network picked, in nine presses from Overview', async ({ page }) => {
+test('9: the shortcut on a network opens the job with that network picked, in eight presses from Overview', async ({ page }) => {
   await world(page, { spaces: [SPACES[0], { id: 'ipam/ip_space/baseline-1', name: 'Baseline Space', yours: false }],
     networks: [{ id: 'ipam/subnet/baseline-3', address: '10.30.0.0', cidr: 24, name: 'baseline-net-c', utilization: { free: 5 } }] });
   await page.goto('/#overview');
@@ -748,12 +719,10 @@ test('9: the shortcut on a network opens the job with that network picked, in ni
   const box = wizard(page);
   await expect(chosen(box, 'Network')).toHaveAttribute('data-value', 'ipam/subnet/baseline-3');
   await c.click(button(box, 'Next'));
-  await expectStep(box, 2, 'How many addresses?');
-  await c.click(button(box, 'Next'));
-  await expectStep(box, 3, 'Name the device');
+  await expectStep(box, 2, 'Name the device');
   await finish(c, box);
-  // It was 12 before the new look.
-  expect(c.presses).toBe(9);
+  // It was 12 before the new look, and 9 while it asked how many addresses.
+  expect(c.presses).toBe(8);
 });
 
 // ---------- 10: keyboard ----------
@@ -794,7 +763,7 @@ test('10: cards work from the keyboard: arrows move, Escape goes back to the pic
   await page.keyboard.press('End');
   await expect(box.getByRole('button', { name: /printers/ })).toBeFocused();
   await page.keyboard.press('Enter');
-  await expectStep(box, 3, 'Name the device');
+  await expectStep(box, 2, 'Name the device');
   await expect(box.getByRole('heading', { name: 'Name the device', exact: true })).toBeFocused();
   await field(box, 'Name (optional)').press('Enter');
   expect(posts).toEqual([]);
@@ -820,7 +789,7 @@ test('10: in a long list typing finds a network past the first rows, Enter picks
   await net.focus();
   await page.keyboard.type('floor-117');
   await page.keyboard.press('Enter');
-  await expectStep(box, 3, 'Name the device');
+  await expectStep(box, 2, 'Name the device');
   await expect(box.getByText('1 address from 10.7.117.0/24')).toBeVisible();
   expect(posts).toEqual([]);
 });
@@ -861,7 +830,7 @@ test('12: a plain address offers its recipes, one locked to a device does not, a
   await expect(box.getByText(/Run this from/)).toHaveCount(0);
   const before = runs;
   await reserve(box).click();
-  await expectStep(box, 5, 'Address reserved');
+  await expectStep(box, 4, 'Address reserved');
   await expect.poll(() => runs).toBeGreaterThan(before);
 });
 
@@ -887,7 +856,7 @@ for (const [on, sizes] of [['at both sizes', [[1440, 900], [1024, 900]]]] as [st
     const look = (step: number, next: string) => eachLook(page, sizes, async (width, _height, theme) => {
       const box = wizard(page);
       const foot = box.locator('.wizard-nav');
-      const right = foot.getByRole(step === 5 ? 'link' : 'button', { name: next, exact: true });
+      const right = foot.getByRole(step === 4 ? 'link' : 'button', { name: next, exact: true });
       await expect(right).toBeVisible();
       for (const n of await box.locator('.wizard-num').all()) await expect(n).toBeVisible();
       const list = (await box.getByRole('list', { name: 'Steps', exact: true }).boundingBox())!, q = (await box.locator('.wizard-question').boundingBox())!;
@@ -905,31 +874,27 @@ for (const [on, sizes] of [['at both sizes', [[1440, 900], [1024, 900]]]] as [st
         await page.screenshot({ path: `${PICTURES}/ip-${step}-${width}-${theme}-app.png`, fullPage: true });
       }
       // The address about to be reserved is in view beside its button, unscrolled.
-      if (step === 4) expect(await box.locator('.ip-offer').evaluate((el) => el.closest('.wizard-question')!.getBoundingClientRect().bottom - el.getBoundingClientRect().bottom)).toBeGreaterThan(0);
+      if (step === 3) expect(await box.locator('.ip-offer').evaluate((el) => el.closest('.wizard-question')!.getBoundingClientRect().bottom - el.getBoundingClientRect().bottom)).toBeGreaterThan(0);
       // What to do next and how to undo it are on screen without a scroll inside the question.
-      if (step === 5 && width === 1440) expect(await box.locator('.wizard-question').evaluate((el) => el.querySelector('a[href="#made"]')!.closest('.ip-next')!.getBoundingClientRect().bottom - el.getBoundingClientRect().bottom)).toBeLessThanOrEqual(0);
+      if (step === 4 && width === 1440) expect(await box.locator('.wizard-question').evaluate((el) => el.querySelector('a[href="#made"]')!.closest('.ip-next')!.getBoundingClientRect().bottom - el.getBoundingClientRect().bottom)).toBeLessThanOrEqual(0);
     });
     const box = await open(page);
     await pickIn(box, 'IP space', BRANCH);
     await expect(box.getByRole('group', { name: 'Network', exact: true })).toBeVisible();
     await look(1, 'Next');
     await pickIn(box, 'Network', PRINTERS);
-    await expectStep(box, 3, 'Name the device');
-    await button(box, 'Change how many').click();
-    await expectStep(box, 2, 'How many addresses?');
-    await look(2, 'Next');
-    await nextStep(box, 3, 'Name the device');
+    await expectStep(box, 2, 'Name the device');
     await field(box, 'Name (optional)').fill('printer-3');
     await field(box, 'Device MAC address').fill(MAC);
-    await look(3, 'Preview');
+    await look(2, 'Preview');
     await check(box);
     await expect(reserve(box)).toBeEnabled();
-    await look(4, 'Reserve an IP');
+    await look(3, 'Reserve an IP');
     await reserve(box).click();
-    await expectStep(box, 5, 'Address reserved');
-    await look(5, 'Overview');
+    await expectStep(box, 4, 'Address reserved');
+    await look(4, 'Overview');
     for (const [width] of sizes) {
-      expect(spots[width]).toHaveLength(10);
+      expect(spots[width]).toHaveLength(8);
       for (const spot of spots[width]) expect(spot, `${width}px`).toEqual(spots[width][0]);
     }
     if (PICTURES && MOCKUP) {
@@ -961,12 +926,12 @@ test('13: at 200% zoom on a touch screen nothing scrolls sideways and every targ
     await expect(box.getByRole('group', { name: 'Network', exact: true })).toBeVisible();
     await fits();
     await pickIn(box, 'Network', PRINTERS);
-    await expectStep(box, 3, 'Name the device');
+    await expectStep(box, 2, 'Name the device');
     await fits();
     await check(box);
     await expect(reserve(box)).toBeEnabled();
     await reserve(box).click();
-    await expectStep(box, 5, 'Address reserved');
+    await expectStep(box, 4, 'Address reserved');
     await fits();
   } finally { await context.close(); }
 });

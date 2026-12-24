@@ -185,7 +185,7 @@ test('9: the real Open history link, after a finished job, shows that job first'
   await page.goto('/#automate?job=ip');
   const box = wizard(page);
   await pickNetwork(box, 'ipam/ip_space/branch', NET);
-  await nextStep(box, 4, 'Check what will be made');
+  await nextStep(box, 3, 'Check what will be made');
   await box.locator('.wizard-nav').getByRole('button', { name: 'Reserve an IP', exact: true }).click();
   await expect(box.locator('.ip-got')).toHaveText('10.0.42.7');
   await box.getByRole('link', { name: 'Open history' }).click();

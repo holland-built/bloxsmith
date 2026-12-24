@@ -141,50 +141,6 @@ func readExport(t *testing.T, path string) map[string]any {
 	}
 	return m
 }
-func TestBlockTeardownWritesExportBeforeFirstDeleteAndRefusesWithout(t *testing.T) {
-	dir := filepath.Join(t.TempDir(), "teardown-exports")
-	e, ft, _ := newExportHarness(t, dir)
-
-	result, err := e.NewBlockDecommissioner("regional-pool", "default", false, func(M) {}).Decommission()
-	if err != nil {
-		t.Fatalf("block Decommission: %v", err)
-	}
-	if ft.deleteCount() == 0 {
-		t.Fatal("no block deletes happened — this proves nothing")
-	}
-	if len(ft.exportsAtFirstDelete) != 1 {
-		t.Fatalf("at the first block delete the export dir held %v — want the record already written",
-			ft.exportsAtFirstDelete)
-	}
-
-	doc := readExport(t, result["export_path"].(string))
-	if doc["kind"] != exportKindBlock {
-		t.Fatalf("kind = %v, want %q", doc["kind"], exportKindBlock)
-	}
-	plan, _ := doc["plan"].(map[string]any)
-	blocks, _ := plan["address_blocks"].([]any)
-	if len(blocks) != 2 {
-		t.Fatalf("plan holds %d address blocks, want 2", len(blocks))
-	}
-	// Deletion is deepest-child-first; a rebuild has to go the other way. Saying
-	// so in the file is the difference between a record and a usable one.
-	if s, _ := plan["restore_caution"].(string); !strings.Contains(s, "parent-first") {
-		t.Fatalf("block export does not warn about re-create order: %q", s)
-	}
-
-	// And the refusal, with the delete count proving it held.
-	ft2 := &fakeTenant{watchDir: t.TempDir()}
-	srv2 := httptest.NewServer(ft2.handler())
-	defer srv2.Close()
-	auth := rest.NewAuth("test-key", func() string { return "" })
-	e2 := New(rest.New(srv2.URL, auth), "").WithExport(&ExportWriter{Dir: "", Version: "t"})
-	if _, err := e2.NewBlockDecommissioner("regional-pool", "default", false, func(M) {}).Decommission(); err == nil {
-		t.Fatal("block teardown proceeded with no record of what it was deleting")
-	}
-	if n := ft2.deleteCount(); n != 0 {
-		t.Fatalf("the block refusal sent %d DELETE(s) upstream", n)
-	}
-}
 
 // A site name comes from a YAML template, so it reaches the filename. It must not
 // be able to steer the file out of the export directory.

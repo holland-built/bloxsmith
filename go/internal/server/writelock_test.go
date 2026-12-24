@@ -128,8 +128,7 @@ func TestWriteRefusedByDefault(t *testing.T) {
 	for _, tc := range []struct{ method, path string }{
 		// dry=0: a live run. (A stream with no dry flag, or a truthy one, is a
 		// Preview and is let through; see TestDryPreviewPassesReadOnlyLock.)
-		{"POST", "/api/teardown/block"},
-		{"POST", "/api/provision/block"},
+		{"POST", "/api/csp/assets/apply"},
 		{"POST", "/api/dns/records"},
 		{"DELETE", "/api/dns/records/some-id"},
 		{"DELETE", "/api/ipam/addresses/some-id"},
@@ -198,8 +197,8 @@ func TestDryPreviewPassesReadOnlyLock(t *testing.T) {
 		{"GET", "/api/provision/stream?dry=%20FALSE%20"},            // trimmed and lowercased: live
 		// Only the five named streams, and only as GET: a dry flag on any other
 		// write route changes nothing about the lock.
-		{"POST", "/api/provision/block?dry=1"},
-		{"POST", "/api/teardown/block?dry=1"},
+		{"POST", "/api/csp/assets/apply?dry=1"},
+		{"POST", "/api/block-domain?dry=1"},
 	} {
 		t.Run("refused "+tc.method+" "+tc.path, func(t *testing.T) {
 			if !refusedByLock(tc.method, tc.path) {
@@ -263,11 +262,10 @@ func TestDryFormPreviewPassesReadOnlyLock(t *testing.T) {
 		{"POST", "/api/lists/proposal/apply", `{"dry":false}`},
 		{"POST", "/api/desk/run", `{"dry":false}`},
 		{"PATCH", "/api/edit/subnet/some-id", `{"dry":false}`},
-		// Deletes, the block routes and blocking a domain stay locked.
+		// Deletes, writes with no preview and blocking a domain stay locked.
 		{"DELETE", "/api/edit/subnet/some-id", `{"dry":true}`},
 		{"DELETE", "/api/dns/records/some-id", `{"dry":true}`},
-		{"POST", "/api/provision/block", `{"dry":true}`},
-		{"POST", "/api/teardown/block", `{"dry":true}`},
+		{"POST", "/api/csp/assets/apply", `{"dry":true}`},
 		{"POST", "/api/block-domain", `{"dry":true}`},
 	} {
 		t.Run("refused "+tc.method+" "+tc.path+" "+tc.body, func(t *testing.T) {

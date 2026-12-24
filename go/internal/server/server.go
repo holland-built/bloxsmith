@@ -92,10 +92,9 @@ type Deps struct {
 	protectedDemoMu sync.Mutex
 	protectedDemos  map[string]*dashboard.ProtectedDemo
 
-	zoneCopies sync.Map // check id → *zoneCopyPlan
-	labRun     demo.Runner
-	labBin     func(string) string
-	labWAPI    string
+	labRun  demo.Runner
+	labBin  func(string) string
+	labWAPI string
 }
 
 // New builds the routed handler: OPTIONS preflight + write-guard wrap the mux,
@@ -114,7 +113,8 @@ func New(d *Deps) http.Handler {
 	}
 
 	d.registerAll(mux)
-	mux.Handle("/", d.Static)
+	// Routes Bloxsmith no longer has answer 410 (retired.go); the rest is the UI.
+	mux.Handle("/", d.retiredOr(d.Static))
 
 	// VAULT_MODE lock (server.py 5065/6071): a chassis-level gate that 503s every
 	// tenant-data /api/ path until a key is active. No-op when VaultMode=false.
@@ -205,7 +205,6 @@ func (d *Deps) registerAll(mux router) {
 	d.registerProtectedRoutes(mux)
 	d.registerSyncRoutes(mux)
 	d.registerLabRoutes(mux)
-	d.registerZoneCopyRoutes(mux)
 	d.registerDemoDataRoutes(mux)
 	d.registerGroupRoutes(mux)
 	// The container's own health probe. Registered last of the named routes and

@@ -14,7 +14,7 @@ func TestAllocateDNS_NoClearAnswerKeepsTheAddress(t *testing.T) {
 	for _, st := range []int{500, 501, 505, 202, 204} {
 		f := newAllocFake(t, allocConfig{dnsStatus: st, dnsBody: `{"error":"no clear answer"}`})
 		res, status := f.client().SelfserviceAllocate(M{
-			"subnet_id": "s-42", "count": float64(2), "dry": false,
+			"subnet_id": "s-42", "count": float64(1), "dry": false,
 			"dns": M{"zone_id": "z-1", "name": "web"},
 		})
 		if dels := f.byMethod(http.MethodDelete); len(dels) != 0 {
@@ -42,7 +42,7 @@ func TestAllocateDNS_ClearRefusalStillReleasesTheAddress(t *testing.T) {
 	for _, st := range []int{400, 401, 403, 404, 409} {
 		f := newAllocFake(t, allocConfig{dnsStatus: st, dnsBody: `{"error":"refused"}`})
 		res, status := f.client().SelfserviceAllocate(M{
-			"subnet_id": "s-42", "count": float64(2), "dry": false,
+			"subnet_id": "s-42", "count": float64(1), "dry": false,
 			"dns": M{"zone_id": "z-1", "name": "web"},
 		})
 		if dels := f.byMethod(http.MethodDelete); len(dels) != 2 {
@@ -81,7 +81,7 @@ func TestAllocateClash_ReleaseWithNoAnswerIsNotCalledFailed(t *testing.T) {
 		{403, "could not be released"},
 	} {
 		f := newAllocFake(t, allocConfig{inventory: inv, deleteStatuses: []int{tc.st, tc.st}})
-		res, _ := f.client().SelfserviceAllocate(M{"subnet_id": "s-42", "count": float64(2), "dry": false})
+		res, _ := f.client().SelfserviceAllocate(M{"subnet_id": "s-42", "count": float64(1), "dry": false})
 		msg := pyStr(res["error"])
 		if !strings.Contains(msg, tc.want) || !strings.Contains(msg, "Create or edit an item") {
 			t.Fatalf("status %d: error = %q, want %q", tc.st, msg, tc.want)
@@ -242,7 +242,7 @@ func TestAllocateClash_NamesTheReservationLeftBehind(t *testing.T) {
 		{`{"results":[{"id":"a-1111","address":"10.7.0.4"},{"address":"10.7.0.5"}]}`, 0, 1, "Still reserved: 10.7.0.5"},
 	} {
 		f := newAllocFake(t, allocConfig{inventory: inv, allocBody: tc.body, deleteStatuses: []int{204, tc.status}})
-		res, status := f.client().SelfserviceAllocate(M{"subnet_id": "s-42", "count": float64(2), "dry": false})
+		res, status := f.client().SelfserviceAllocate(M{"subnet_id": "s-42", "count": float64(1), "dry": false})
 		msg := pyStr(res["error"])
 		if status != 409 || !strings.Contains(msg, tc.want) || !strings.Contains(msg, "Create or edit an item") {
 			t.Errorf("status %d: got %d %q, want %q and removal instructions", tc.status, status, msg, tc.want)

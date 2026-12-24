@@ -19,9 +19,9 @@ test('editing requires a picked item or an explicit new-item choice', () => {
   assert.deepEqual(editorFindNeeds({ type: 'host', creating: true }), [])
   assert.deepEqual(editorFindNeeds({ type: 'tags', fields: { ip_space: 'office', address: '10.0.0.0/24' } }), [])
 })
-test('Tags keeps the old optional fields, including a whole site with the default IP space', () => {
-  for (const fields of [{}, { ip_space: 'office' }, { site: 'branch' }, { ip_space: 'office', site: 'branch' }]) {
-    assert.deepEqual(editorFindNeeds({ type: 'tags', fields }), [])
+test('Tags needs one address block in a picked IP space, never a whole site', () => {
+  for (const fields of [{}, { ip_space: 'office' }, { address: '10.0.0.0/24' }, { site: 'branch' }, { ip_space: 'office', site: 'branch' }]) {
+    assert.deepEqual(editorFindNeeds({ type: 'tags', fields }), ['pick an IP space and an address block'], JSON.stringify(fields))
   }
 })
 test('none of the new flows can jump past a missing answer or bypass Apply', () => {
