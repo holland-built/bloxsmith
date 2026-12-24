@@ -30,6 +30,7 @@ func DefaultMutatingPaths() map[string]bool {
 		"/api/provision/stream":     true,
 		"/api/selfservice/allocate": true,
 		"/api/dns/records":          true,
+		"/api/retag/block":          true,
 		"/api/alerts/snooze":        true,
 		"/api/edit":                 true,
 	}

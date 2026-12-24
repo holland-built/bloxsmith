@@ -11,7 +11,7 @@ func TestRetiredRoutesStayRemoved(t *testing.T) {
 	for _, route := range allRoutes(t) {
 		for _, gone := range []string{"/api/ipam/availability", "/api/sources", "/api/source/{sid}",
 			"/api/dns/zone-copy/targets", "/api/dns/zone-copy/check", "/api/dns/zone-copy/stream", "/api/dns/zone-copy/remove",
-			"/api/provision/block", "/api/teardown/block", "/api/retag/block"} {
+			"/api/provision/block", "/api/teardown/block"} {
 			if strings.HasSuffix(route, " "+gone) {
 				t.Errorf("%s is registered again", route)
 			}

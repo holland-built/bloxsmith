@@ -58,6 +58,9 @@ var tenantWritePaths = map[string]bool{
 	// ONLY entries here that a GET still reaches the lock for.
 	"/api/provision/stream": true,
 
+	// Tags on one address block.
+	"/api/retag/block": true,
+
 	// DNS + IPAM edits.
 	"/api/selfservice/allocate": true,
 	"/api/dns/records":          true,

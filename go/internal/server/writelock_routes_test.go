@@ -168,6 +168,7 @@ func TestEveryWriteRouteIsClassified(t *testing.T) {
 // server and requires it to come back refused.
 var knownDestructiveRoutes = []struct{ method, path string }{
 	{"GET", "/api/provision/stream"},
+	{"POST", "/api/retag/block"},
 	{"POST", "/api/selfservice/allocate"},
 	{"POST", "/api/dns/records"},
 	{"DELETE", "/api/dns/records/some-record-id"},

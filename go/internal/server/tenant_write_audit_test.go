@@ -83,6 +83,9 @@ var tenantWriteAuditEvents = map[string][]string{
 	// --- provisioning and teardown streams (SSE, hence GET) ------------------
 	"GET /api/provision/stream": {"provision-subnet", "provision-subnet-error", "provision-subnet-unknown"},
 
+	// --- tags on one address block -------------------------------------------
+	"POST /api/retag/block": {"retag-block", "retag-block-error"},
+
 	// --- DNS and IPAM edits --------------------------------------------------
 	"POST /api/lists/apply":          {"site-list-apply"},
 	"POST /api/lists/proposal/apply": {"site-list-sync"},
