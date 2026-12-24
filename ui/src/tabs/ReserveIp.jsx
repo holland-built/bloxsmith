@@ -174,9 +174,9 @@ export function ReserveForm({ start, account, ro, tenant, onBuilt, onRestart, se
     ...(dnsName && (!live || plan.dnsOn) ? { dns: { zone_id: a.dnsZone, name, type: rtype, ...(live && plan.ptrOn ? { create_ptr: true } : {}) } } : {}),
     ...(a.device ? { dhcp: { mac, name, ...(live && reply?.fixed_address?.address ? { address: reply.fixed_address.address } : {}) } } : {}) })
 
-  // subnet, not any network with room: the one the last Preview picked by
-  // itself may have gone since, and the change must not be sent with none.
   const netNeeds = [!a.space && 'pick an IP space', a.space && !settled && 'wait until the network in the link is found',
+    // subnet, not any network with room: the one the last Preview picked by
+    // itself may have gone since, and the change must not be sent with none.
     a.space && settled && !subnet && 'pick a network']
   const deviceNeeds = reserveNeeds(a, zone)
   const ready = ![...netNeeds, ...deviceNeeds].some(Boolean)
