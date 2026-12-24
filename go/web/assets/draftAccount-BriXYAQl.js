@@ -1,1 +1,0 @@
-import{bt as e,lr as t}from"./index-C_DmAa14.js";function n(){let n=t(`/api/vault/status`).data,r=t(n&&!n.active?`/api/desk/runs`:null).data;return e(n,r)}export{n as t};
