@@ -165,6 +165,17 @@ test('a delete check landing after changing the Editor kind or item cannot arm d
     assert.equal(nodes(page.current.props.footer, n => n.type === 'confirm').length, 0, change)
   }
 })
+test('Editor Tags changing IP space clears the old block before Preview', () => {
+  const page = mount('../tabs/Editor.jsx', 'Editor', editorBase, {
+    start: { type: 'tags', ip_space: 'Space A', address: '10.0.0.0/16' },
+  })
+  const field = (step, key) => nodes(page.current.props.steps[step].body, n => n.props.f?.key === key)[0]
+  assert.equal(wizardStep(3, page.current.props.steps), 3)
+  field(1, 'ip_space').props.onChange('Space B'); page.render()
+  assert.equal(field(1, 'address').props.value, '')
+  assert.equal(wizardStep(3, page.current.props.steps), 2, 'a block must be picked again')
+  assert.equal(nodes(page.current.props.steps[2].body, n => ['site', 'template'].includes(n.props.f?.key)).length, 0)
+})
 function pickHost(page) {
   const find = nodes(page.current.props.steps[1].body, n => typeof n.type === 'function' && n.type.name === 'FindExisting')[0]
   find.props.onPick({ id: 'host/7', fields: { name: 'web7', addresses: '10.0.0.7', comment: 'old' } }); page.render()
@@ -305,7 +316,34 @@ test('a kept Editor finishing a write cannot change the open job’s address', (
 
 const textOf = node => Array.isArray(node) ? node.map(textOf).join(' ') : node?.props ? textOf(node.props.children) : typeof node === 'string' ? node : ''
 
+test('Tags previews the one block picked by its address and size', async () => {
+  const sent = []
+  const page = mount('../tabs/Editor.jsx', 'Editor', { ...editorBase,
+    useApi: path => ({ data: path === '/api/ipam/spaces' ? { spaces: [{ id: 'space/1', name: 'Office' }] }
+      : path?.startsWith('/api/ipam/blocks') ? { blocks: [{ address: '10.0.0.0', cidr: 24, tags: { Site: 'branch' } }] } : {} }),
+    tokenFetch: async (_url, options) => { sent.push(JSON.parse(options.body)); return { ok: true, json: async () => ({ ok: true }) } },
+  }, { start: { type: 'tags' } })
+  const space = nodes(page.current.props.steps[1].body, n => n.props.f?.key === 'ip_space')[0]
+  space.props.onChange('Office'); page.render()
+  assert.equal(wizardStep(3, page.current.props.steps), 2, 'no block picked yet')
+  const block = nodes(page.current.props.steps[1].body, n => n.props.f?.key === 'address')[0]
+  assert.equal(block.props.disabled, false)
+  assert.deepEqual(block.props.options.map(o => o.value), ['10.0.0.0/24'])
+  block.props.onChange('10.0.0.0/24'); page.render()
+  assert.equal(wizardStep(3, page.current.props.steps), 3)
+  page.current.props.flow.onPreview(); await settle(page)
+  assert.deepEqual(sent, [{ ip_space: 'Office', address: '10.0.0.0', cidr: 24, dry: true }])
+})
 
+test('an old site-only Tags link sends nothing and asks for a block', async () => {
+  const sent = []
+  const page = mount('../tabs/Editor.jsx', 'Editor', { ...editorBase,
+    tokenFetch: async (_url, options) => { sent.push(JSON.parse(options.body)); return { ok: true, json: async () => ({ ok: true }) } },
+  }, { start: { type: 'tags', site: 'branch' } })
+  page.current.props.flow.onPreview(); await settle(page)
+  assert.deepEqual(sent, [])
+  assert.equal(wizardStep(3, page.current.props.steps), 2)
+})
 
 async function lookupReply(reply) {
   const picked = []

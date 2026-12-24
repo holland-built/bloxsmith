@@ -9,6 +9,7 @@ import { SHARE_PICKER, useApi } from '../lib/api.js'
 import { withSize } from '../lib/sizes.js'
 import { MACHINE_TEXT } from '../lib/machineText.js'
 import { tokenFetch } from '../lib/authFetch.js'
+import { useRefGate } from '../lib/refGate.js'
 import { ConfirmStep } from '../components/DeleteCheck.jsx'
 import WritePreview from '../components/WritePreview.jsx'
 import { changesLabel, editorLines, tickedCount } from '../lib/writeLines.js'
@@ -28,7 +29,11 @@ const MISSING = 'Fill in this field.'
 
 // Things Infoblox knows by an internal ID (a DNS view, an address block, an
 // IP space) are picked from a list by name, never typed (owner: "a name, not
-// an internal id"). kind 'view' | 'block' | 'space' send the ID.
+// an internal id"). kind 'view' | 'block' | 'space' send the ID; 'space_name'
+// sends the space's name, which is what the block-tags form looks up. The
+// block-tags form picks one block by its address and size ('block_addr', sent
+// as address and cidr). Changing the tags of many blocks at once (by site
+// template or site) left Bloxsmith on 2026-12-24.
 const TAGS_HINT = 'Each tag is a name and a value, like env=prod. Separate tags with commas.'
 const FIELD_SPECS = {
   dns_zone: {
@@ -76,6 +81,14 @@ const FIELD_SPECS = {
       { key: 'comment', label: 'Comment', kind: 'text' },
     ],
   },
+  tags: {
+    label: 'Tags on an address block', endpoint: '/api/retag/block', fields: [
+      // The IP space comes first: the blocks listed are that space's.
+      { key: 'ip_space', label: 'IP space', kind: 'space_name', required: true },
+      { key: 'address', label: 'Address block', kind: 'block_addr', required: true },
+      { key: 'status', label: 'Status', kind: 'text', placeholder: 'e.g. available' },
+    ],
+  },
 }
 
 const EDITOR_TYPES = [
@@ -84,14 +97,15 @@ const EDITOR_TYPES = [
   { key: 'address_block', label: 'Address block' },
   { key: 'dhcp_range', label: 'DHCP range' },
   { key: 'host', label: 'Host' },
+  { key: 'tags', label: 'Tags' },
 ]
 
 // "DNS zone" stays "DNS zone", "Address block" reads "address block": lower
 // case except acronyms, for use inside a sentence.
 const nounOf = (label) => label.split(' ').map((w) => (w === w.toUpperCase() ? w : w.toLowerCase())).join(' ')
 
-const PICK_WORDS = { view: 'DNS views', block: 'address blocks', space: 'IP spaces' }
-const PICK_ONE = { view: 'a DNS view', block: 'an address block', space: 'an IP space' }
+const PICK_WORDS = { view: 'DNS views', block: 'address blocks', space: 'IP spaces', space_name: 'IP spaces', block_addr: 'address blocks' }
+const PICK_ONE = { view: 'a DNS view', block: 'an address block', space: 'an IP space', space_name: 'an IP space', block_addr: 'an address block' }
 
 // A list picker for one ID field. A value the list does not hold (the list
 // failed, or an item from a search) stays shown as itself, never dropped.
@@ -369,7 +383,17 @@ export default function Editor({ start: params = {}, ro = false, tenant }) {
   const blocksApi = useApi(!needs('block') ? null
     : blockSpace ? `/api/ipam/blocks?space=${encodeURIComponent(blockSpace)}`
     : isUpdate ? '/api/ipam/blocks' : null)
-  const spacesApi = useApi(needs('space') ? '/api/ipam/spaces' : null, SHARE_PICKER)
+  const spacesApi = useApi(needs('space') || needs('space_name') ? '/api/ipam/spaces' : null, SHARE_PICKER)
+  // The block-tags form: the picked IP space's blocks, for their addresses.
+  // Only that space's: two spaces can hold the same address, and the server
+  // looks the block up by address within the space it is sent.
+  const tagSpaceId = (spacesApi.data?.spaces ?? []).find((sp) => sp.name && sp.name === fields.ip_space)?.id || ''
+  const allBlocksApi = useApi(needs('block_addr') && tagSpaceId
+    ? `/api/ipam/blocks?space=${encodeURIComponent(tagSpaceId)}` : null)
+  const allBlocks = tagSpaceId ? allBlocksApi.data?.blocks ?? [] : []
+  // While the space's blocks load, or after that load fails, the list may
+  // still hold another space's, so it cannot be picked from.
+  const tagListOff = !tagSpaceId || allBlocksApi.loading || !!allBlocksApi.error
   const pickOptions = {
     view: (viewsApi.data?.views ?? []).map((v) => ({ value: v.id, label: v.name || v.id })),
     block: (blocksApi.data?.blocks ?? []).map((b) => ({
@@ -377,8 +401,13 @@ export default function Editor({ start: params = {}, ro = false, tenant }) {
       label: b.address ? `${withSize(`${b.address}${b.cidr ? `/${b.cidr}` : ''}`)}${b.name ? `, ${b.name}` : ''}` : b.name || b.id,
     })),
     space: (spacesApi.data?.spaces ?? []).map((sp) => ({ value: sp.id, label: sp.name || sp.id })),
+    space_name: (spacesApi.data?.spaces ?? []).filter((sp) => sp.name).map((sp) => ({ value: sp.name, label: sp.name })),
+    block_addr: allBlocks.filter((b) => b.address && b.cidr).map((b) => ({
+      value: `${b.address}/${b.cidr}`,
+      label: `${withSize(`${b.address}/${b.cidr}`)}${b.name ? `, ${b.name}` : ''}`,
+    })),
   }
-  const pickApi = { view: viewsApi, block: blocksApi, space: spacesApi }
+  const pickApi = { view: viewsApi, block: blocksApi, space: spacesApi, space_name: spacesApi, block_addr: allBlocksApi }
   // Preview stays grey, with a hint naming each empty required box, until a
   // new one can be sent (as on Reserve an IP). A list that failed to load
   // says to load it, since there is nothing to pick.
@@ -425,6 +454,11 @@ export default function Editor({ start: params = {}, ro = false, tenant }) {
       if (f.listOnly) return
       if (f.key === 'tags') body.tags = parseTags(raw)
       else if (f.key === 'addresses') body.addresses = hostAddresses(raw, fields.spaces)
+      else if (f.kind === 'block_addr') {
+        const cut = String(raw).lastIndexOf('/')
+        body.address = String(raw).slice(0, cut)
+        body.cidr = Number(String(raw).slice(cut + 1))
+      }
       else if (f.kind === 'devices') body[f.key] = Number(raw)
       else body[f.key] = raw
     })
@@ -585,7 +619,7 @@ export default function Editor({ start: params = {}, ro = false, tenant }) {
   // The preview's lines (WritePreview.jsx, lib/writeLines.js).
   const plan = editorLines({
     type, noun: spec ? nounOf(spec.label) : '', isUpdate, res: status === 'previewed' ? preview : null, body: previewSent.current,
-    labels: Object.fromEntries((spec?.fields ?? []).map((f) => [f.key, f.label])),
+    labels: Object.fromEntries((spec?.fields ?? []).map((f) => [f.kind === 'block_addr' ? 'address' : f.key, f.label])),
     itemName: String(loaded?.fqdn || loaded?.name || (loaded?.address ? `${loaded.address}${loaded.cidr ? `/${loaded.cidr}` : ''}` : '') || (loaded?.start ? `${loaded.start} to ${loaded.end}` : '') || '').replace(/\.$/, ''),
   })
 
@@ -601,12 +635,14 @@ export default function Editor({ start: params = {}, ro = false, tenant }) {
     reset(); setEditId(''); setFields({}); setLoaded(null); setCreating(false); setDeep(null)
     setHashParams('automate', { job: 'edit', step: 1 })
   }
+  const gate = useRefGate()
   const findNeeds = editorFindNeeds({ type, editId, creating, fields })
   const deleteOnly = !!editId && type === 'address_block'
   const changeNeeds = deleteOnly ? ['use Delete below; an existing address block cannot be changed here'] : previewNeeds
   return <Wizard id="edit-item" title="Create or edit an item" route="automate" job="edit" tenant={tenant}
     initialStep={params.q || params.id ? 2 : 1} onFinish={restart} onRestart={restart} finishLabel="Edit another item"
     flow={{ status, applying: writing && status === 'busy', told: !!result, stale, account: preview?.account, reset, markStale, readOnly: ro, mcpWrite: true, via: writeVia,
+      previewGate: type === 'tags' ? gate : null,
       hideChangeRef: delArmed, stuck: mark.stuck, doubt: mark.stuck ? DOUBT : null, forget: mark.forget,
       onPreview: () => { if (!findNeeds.length && !changeNeeds.length) send(true) },
       onApply: () => send(false),
@@ -690,11 +726,18 @@ export default function Editor({ start: params = {}, ro = false, tenant }) {
             />
           )}
 
-        {editId && <p>Item selected. Press Next to see its details.</p>}
-        {creating ? <p>You are making a new {nounOf(spec.label)}.</p> :
-          <button type="button" className="text-link underline self-start" onClick={() => {
-            reset(); if (editId) setFields({}); setEditId(''); setLoaded(null); setCreating(true)
-          }}>Make a new one</button>}
+        {type === 'tags' ? <>
+          {spec.fields.filter((f) => ['ip_space', 'address'].includes(f.key)).map((f) =>
+            <PickField key={f.key} f={f} value={fields[f.key] || ''} api={pickApi[f.kind]} options={pickOptions[f.kind]}
+              disabled={f.key === 'address' && tagListOff}
+              onChange={(v) => { setField(f.key, v); if (f.key === 'ip_space') setFields((prev) => ({ ...prev, address: '' })) }} />)}
+        </> : <>
+          {editId && <p>Item selected. Press Next to see its details.</p>}
+          {creating ? <p>You are making a new {nounOf(spec.label)}.</p> :
+            <button type="button" className="text-link underline self-start" onClick={() => {
+              reset(); if (editId) setFields({}); setEditId(''); setLoaded(null); setCreating(true)
+            }}>Make a new one</button>}
+        </>}
       </> },
       { title: 'Change it', short: 'Change', needs: changeNeeds, body: <section data-editor-form="" ref={formRef} className="flex flex-col gap-3">
         {deleteOnly ? <p>Address blocks can only be deleted here. Delete below asks you to confirm.</p> : <>
@@ -704,7 +747,7 @@ export default function Editor({ start: params = {}, ro = false, tenant }) {
               The IP space of {rangeNet || 'this network'} could not be filled in. Pick it from the list.
             </p>
           )}
-          {spec.fields.map((f) => (f.kind in PICK_WORDS ? (
+          {spec.fields.filter((f) => type !== 'tags' || !['ip_space', 'address'].includes(f.key)).map((f) => (f.kind in PICK_WORDS ? (
             <PickField key={`${type}-${f.key}`} f={f} value={fields[f.key] || ''}
               onChange={(v) => {
                 setField(f.key, v)

@@ -31,6 +31,7 @@ test("recheck 1: every sentence the server uses for a write with no clear answer
     one(go('rest/rest.go'), /const OutcomeUnknown = "[^"]+"/),
     one(go('edit/edit.go'), /Infoblox did not confirm this[^]*?trying again/),
     one(go('edit/edit.go'), /Infoblox made this %s \(%s\), but Bloxsmith could not read it back: the %s EXISTS [^]*?trying again/),
+    one(go('provision/retag.go'), /No clear answer to %s[^"]+"/),
     one(go('runs/runs.go'), /Bloxsmith stopped while this was being built\.[^"]+"/),
   ]
   for (const error of said) assert.equal(unclear(empty({ error })), 1, error)

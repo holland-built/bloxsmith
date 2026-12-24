@@ -39,8 +39,6 @@ export function movedAddress(hash) {
   if (page === 'demo-ready') return '#overview'
   if (page === 'automate' && ['branch', 'demo'].includes(rest.get('job'))) return '#overview'
   if (page === 'provision' && ['seed', 'site'].includes(rest.get('mode'))) return '#overview'
-  // Tags on address blocks was removed on 2026-12-24: its links open the Editor's first step.
-  if (rest.get('type') === 'tags' && (page === 'editor' || (page === 'automate' && rest.get('job') === 'edit'))) return '#automate?job=edit'
   if (!Object.hasOwn(OLD_JOB, page)) return ''
   let job = OLD_JOB[page]
   if (page === 'selfservice') {

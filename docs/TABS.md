@@ -433,7 +433,7 @@ Some teams need a ticket number on every change. In **Settings**, under **Allow 
 
 With it on, a **Change reference** box appears next to every **Apply** button. **Apply** stays off until the box holds a ticket number such as CHG0012345. Use letters, numbers, dashes and underscores, up to 64 characters, with no spaces. Bloxsmith keeps the last number you typed until you close the browser window, so a run of changes under one ticket asks once. **Preview** never asks, and changes nothing.
 
-Bloxsmith saves the number on what it makes, as a tag called `change_ref` and at the start of the comment in square brackets. An edit adds the number to the tags and comment already there and keeps everything else. If Bloxsmith cannot read the item first, it does not make the edit. Deleting and tearing down need a number too, but nothing is left to tag, so the number goes only into **Activity**. These jobs tag the number on what they make: every job on Make a change and Create or edit an item. For website lists, risky names, and block and unblock domain, the number goes only into **Activity**. Those changes still need a number.
+Bloxsmith saves the number on what it makes, as a tag called `change_ref` and at the start of the comment in square brackets. An edit adds the number to the tags and comment already there and keeps everything else. If Bloxsmith cannot read the item first, it does not make the edit. Deleting and tearing down need a number too, but nothing is left to tag, so the number goes only into **Activity**. These jobs tag the number on what they make: every job on Make a change and Create or edit an item. For website lists, risky names, block and unblock domain, and the retag in Create or edit an item, the number goes only into **Activity**. Those changes still need a number.
 
 If a change reaches the server without a valid number, the server refuses it and the page says "needs a change reference. Nothing was changed." With the switch off, nothing changes anywhere.
 
@@ -573,7 +573,7 @@ What it can change: Changes your Infoblox. Preview comes first, then Make this c
 4. Review the Preview in Check, then press Make this change.
 5. Read the result in Done.
 
-Choose Make a new one in the second step to create an item. Enter an ID is a fallback when you cannot find it by name. Updating sends only the fields you changed. Address blocks can only be deleted here.
+Choose Make a new one in the second step to create an item. Enter an ID is a fallback when you cannot find it by name. Tags changes the Status tag of one address block: pick its IP space, then the block by its address and size. Updating sends only the fields you changed. Address blocks can only be deleted here.
 
 Delete is separate from Preview. It names the item and waits for Permanently delete. Deleting a network or zone can remove what it contains. Check those contents first.
 

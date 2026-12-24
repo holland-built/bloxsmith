@@ -40,8 +40,6 @@ test('existing page addresses still reach a page and old job links keep their an
   assert.equal(movedAddress('#selfservice?space=one'), '#automate?job=ip&space=one')
   assert.equal(movedAddress('#provision?space=one'), '#automate?job=network&space=one&more=1')
   assert.equal(movedAddress('#editor?type=subnet&id=one'), '#automate?job=edit&type=subnet&id=one')
-  for (const hash of ['#automate?job=edit&type=tags', '#automate?job=edit&type=tags&site=branch', '#editor?type=tags']) assert.equal(movedAddress(hash), '#automate?job=edit', hash)
-  assert.equal(movedAddress('#automate?job=edit&type=host'), '')
 })
 
 test('every page and every job has a Help heading with exactly its own name, and nothing else does', () => {
