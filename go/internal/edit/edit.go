@@ -253,7 +253,8 @@ func writeUnreadable(resp any, status int) bool {
 }
 
 // MaxAllocateCount is the most addresses one self-service allocation may reserve.
-const MaxAllocateCount = 64
+// Reserving many at once moved out of Bloxsmith on 2026-12-24.
+const MaxAllocateCount = 1
 
 // outcomeUnknown reports a write whose result the tenant never told us: no
 // response at all (a timeout, a dropped connection) or a gateway error. The

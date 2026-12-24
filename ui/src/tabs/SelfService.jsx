@@ -112,7 +112,6 @@ export function AllocatePanel({ start = {}, ro = false, account, onRestart }) {
     space ? `/api/ipam/subnets?space=${encodeURIComponent(space)}${block ? `&block=${encodeURIComponent(block)}` : ''}` : null
   )
   const [subnetId, setSubnetId] = useState('')
-  const [count, setCount] = useState(start.count || 1)
   const [name, setName] = useState(start.name || '')
   // "Also give it a DNS name": the server reserves the address and makes the
   // record in one step, and hands the address back if the record fails.
@@ -218,18 +217,15 @@ export function AllocatePanel({ start = {}, ro = false, account, onRestart }) {
   // "Any network with room": left unpicked, the subnet with the most free
   // addresses in the chosen space (and block) is used. Preview pins it, so a
   // refreshed list cannot move Allocate to a network the preview did not name.
-  const want = Number(count) || 1
   const roomiest = useMemo(() => [...(subnetsApi.data?.subnets ?? [])]
-    .filter((s) => Number(s.utilization?.free) >= want)
-    .sort((a, b) => Number(b.utilization?.free) - Number(a.utilization?.free))[0], [subnetsApi.data, want])
+    .filter((s) => Number(s.utilization?.free) >= 1)
+    .sort((a, b) => Number(b.utilization?.free) - Number(a.utilization?.free))[0], [subnetsApi.data])
   const target = subnetId || roomiest?.id || ''
   const targetSubnet = subnets.find((s) => s.id === target)
-  // One address gets one name; the server names only the first.
-  const single = (Number(count) || 1) === 1
   const zone = pickedZone(zonesApi.data, zoneId)
-  const dnsName = dnsOn && single && zone && name.trim() ? `${name.trim()}.${String(zone.fqdn || zone.name || '').replace(/\.$/, '')}` : ''
-  const dnsIncomplete = dnsOn && single && !dnsName
-  const device = deviceOn && single
+  const dnsName = dnsOn && zone && name.trim() ? `${name.trim()}.${String(zone.fqdn || zone.name || '').replace(/\.$/, '')}` : ''
+  const dnsIncomplete = dnsOn && !dnsName
+  const device = deviceOn
   const macOk = /^([0-9a-f]{2}[:-]){5}[0-9a-f]{2}$/i.test(mac.trim())
   const macBad = mac.trim() !== '' && !macOk
   // Reserve takes the exact address the preview showed, so what is reserved is
@@ -247,7 +243,7 @@ export function AllocatePanel({ start = {}, ro = false, account, onRestart }) {
   const wantDns = (apply) => !!dnsName && (!apply || plan.dnsOn)
   const body = (apply) => ({
     subnet_id: target,
-    count: Number(count) || 1,
+    count: 1,
     name,
     ...(wantDns(apply) ? { dns: { zone_id: zoneId, name: name.trim(), type: rtype, ...(apply && plan.ptrOn ? { create_ptr: true } : {}) } } : {}),
     ...(device ? { dhcp: { mac: mac.trim(), name: name.trim(), ...(apply && previewed ? { address: previewed } : {}) } } : {}),
@@ -265,7 +261,7 @@ export function AllocatePanel({ start = {}, ro = false, account, onRestart }) {
       !space && 'pick an IP space',
       space && !target && !subnetsApi.loading && (subnets.length === 0
         ? (block ? 'pick another block (this one has no networks)' : 'pick another IP space (this one has no networks)')
-        : `pick a network (none has room for ${want})`),
+        : 'pick a network (none has a free address)'),
       dnsIncomplete && !name.trim() && 'type a Name (it becomes the DNS name)',
       dnsIncomplete && !zone && 'pick a DNS zone',
       device && !mac.trim() && "type the device's MAC address",
@@ -309,15 +305,6 @@ export function AllocatePanel({ start = {}, ro = false, account, onRestart }) {
           />
           <FetchError error={subnetsApi.error} stale={subnets.length > 0} what="networks" />
         </Field>
-        <Field label="How many addresses">
-          <TextInput {...MACHINE_TEXT}
-            className={inputCls}
-            type="number"
-            min="1"
-            value={count}
-            onChange={(e) => { setCount(e.target.value); flow.markStale() }}
-          />
-        </Field>
         <Field label="Name (optional)">
           <TextInput {...MACHINE_TEXT}
             className={inputCls}
@@ -332,9 +319,8 @@ export function AllocatePanel({ start = {}, ro = false, account, onRestart }) {
       <summary className="cursor-pointer text-copy text-link">More options</summary>
       <div className="flex flex-col gap-3 mt-3 text-copy">
         <label className="flex items-center gap-2">
-          <input type="checkbox" className="ax-choice" checked={deviceOn} disabled={!single} onChange={(e) => { setDeviceOn(e.target.checked); flow.markStale() }} />
+          <input type="checkbox" className="ax-choice" checked={deviceOn} onChange={(e) => { setDeviceOn(e.target.checked); flow.markStale() }} />
           Lock to one device (MAC address)
-          {!single && <span className="text-note text-muted">(one address at a time)</span>}
         </label>
         {device && (
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pl-6">
@@ -356,11 +342,10 @@ export function AllocatePanel({ start = {}, ro = false, account, onRestart }) {
           </div>
         )}
         <label className="flex items-center gap-2">
-          <input type="checkbox" className="ax-choice" checked={dnsOn} disabled={!single} onChange={(e) => { setDnsOn(e.target.checked); flow.markStale() }} />
+          <input type="checkbox" className="ax-choice" checked={dnsOn} onChange={(e) => { setDnsOn(e.target.checked); flow.markStale() }} />
           Also give it a DNS name
-          {!single && <span className="text-note text-muted">(one address at a time)</span>}
         </label>
-        {dnsOn && single && (
+        {dnsOn && (
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pl-6">
             <Field label="Zone" group>
               <FilterSelect
@@ -402,7 +387,7 @@ export function AllocatePanel({ start = {}, ro = false, account, onRestart }) {
         ) : !flow.message && <FormHint missing={spacesApi.error && spaces.length === 0 && 'IP spaces'}>Pick a space and press Preview to see which address you would get. Nothing is taken until you press the button that appears after Preview.</FormHint>)}
       </PreviewApply>}
       {/* The recipes take one address and nothing else, so they are offered only for that. */}
-      {flow.status === 'previewed' && !flow.stale && single && !dnsOn && !device && (
+      {flow.status === 'previewed' && !flow.stale && !dnsOn && !device && (
         <div className="mt-3"><Suspense><CopyRecipe job="ip" input={{ space, subnet_id: target, name: name.trim() }} /></Suspense></div>
       )}
     </section>

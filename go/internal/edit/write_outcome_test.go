@@ -24,7 +24,7 @@ func TestAllocate_StillReservedAddressesAreCounted(t *testing.T) {
 		t.Run(fmt.Sprint(dns), func(t *testing.T) {
 			f := newAllocFake(t, allocConfig{allocBody: allocTwoAddresses, dnsStatus: dns, deleteStatuses: []int{204, 500}})
 			res, _ := f.client().SelfserviceAllocate(M{
-				"subnet_id": "s-42", "count": float64(2), "dry": false,
+				"subnet_id": "s-42", "count": float64(1), "dry": false,
 				"dns": M{"zone_id": "z-1", "name": "web"},
 			})
 			msg := fmt.Sprint(res["error"])

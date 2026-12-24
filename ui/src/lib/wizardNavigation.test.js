@@ -502,14 +502,14 @@ test('only the usual or the only IP space is picked, with its reason', () => {
   }
 })
 
-test('the only network with no room, and a count past 64, are refused on the Addresses step', () => {
-  const subnets = [{ id: 'n', address: '10.0.0.0', cidr: 29, utilization: { free: 3 } }]
-  const page = (count) => addressPage({ useApi: (path) => ({ data: path === '/api/ipam/subnets?space=s' ? { subnets } : QUICK_APIS[path] || null, loading: false }) }, { start: { count } })
-  const needs = (count) => [...page(count).current.props.steps].slice(0, 2).map((s) => (s.needs || []).filter(Boolean).join())
-  assert.deepEqual(needs(3), ['', ''])
-  assert.deepEqual(needs(4), ['', 'pick fewer addresses, or a network with more room'])
-  assert.deepEqual(needs(65), ['', 'ask for 64 addresses or fewer'])
-  assert.deepEqual(needs(1.5), ['', 'enter a whole number of addresses'])
+test('the only network with no room is refused on the Network step, and a link cannot ask for more than one address', () => {
+  const page = (free, count) => addressPage({ useApi: (path) => ({ data: path === '/api/ipam/subnets?space=s'
+    ? { subnets: [{ id: 'n', address: '10.0.0.0', cidr: 29, utilization: { free } }] } : QUICK_APIS[path] || null, loading: false }) }, { start: { count } })
+  const needs = (free, count) => [...page(free, count).current.props.steps].slice(0, 2).map((s) => (s.needs || []).filter(Boolean).join())
+  assert.deepEqual(needs(3, 1), ['', ''])
+  assert.deepEqual(needs(0, 1), ['pick a network', ''])
+  assert.deepEqual(needs(3, 65), ['', ''])
+  assert.equal(page(3, 65).current.props.steps.length, 4)
 })
 
 test('a job with a first question of its own opens it from a named link, and the chooser without one', () => {

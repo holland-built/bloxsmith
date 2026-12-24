@@ -10,7 +10,7 @@ import (
 // clean success: the addresses were reserved without the reference.
 func TestChangeRef_Allocate_RefusedStampIsWarned(t *testing.T) {
 	f := newAllocFake(t, allocConfig{nameStatus: 400})
-	res, status := f.client().SelfserviceAllocate(M{"subnet_id": "s-42", "count": float64(2), "change_ref": testRef, "dry": false})
+	res, status := f.client().SelfserviceAllocate(M{"subnet_id": "s-42", "count": float64(1), "change_ref": testRef, "dry": false})
 	if status != 200 || len(res["addresses"].([]any)) != 2 {
 		t.Fatalf("want the reserved address reported, got %d %v", status, res)
 	}

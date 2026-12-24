@@ -10,7 +10,7 @@ import (
 // PATCH; with no reference the PATCH carries no comment.
 func TestChangeRef_Allocate_StampsEachAddress(t *testing.T) {
 	f := newAllocFake(t, allocConfig{})
-	f.client().SelfserviceAllocate(M{"subnet_id": "s-42", "count": float64(2), "name": "web", "change_ref": testRef, "dry": false})
+	f.client().SelfserviceAllocate(M{"subnet_id": "s-42", "count": float64(1), "name": "web", "change_ref": testRef, "dry": false})
 	patches := f.byMethod(http.MethodPatch)
 	if len(patches) != 2 {
 		t.Fatalf("PATCHes = %d", len(patches))

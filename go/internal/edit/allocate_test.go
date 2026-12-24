@@ -16,8 +16,11 @@ package edit
 //     network is exhausted and nothing can be allocated at all.
 //
 // Neither failure is visible with a single reservation ("released them all" and
-// "released the last one only" are the same run), so every release test here
-// allocates count:2 and asserts BOTH DELETEs, by id, in order.
+// "released the last one only" are the same run), so the fake answers every
+// release test with two reservations and the test asserts BOTH DELETEs, by id,
+// in order. Bloxsmith asks for one address since 2026-12-24 (MaxAllocateCount),
+// so the requests here say count 1; the second reservation stands for anything
+// more Infoblox hands back, which must still be released.
 //
 // All upstream traffic is a net/http/httptest fake. No test in this file may
 // ever be pointed at a live tenant.
@@ -268,7 +271,7 @@ func TestAllocateSendsCountAndNameOnTheWire(t *testing.T) {
 
 	res, status := f.client().SelfserviceAllocate(M{
 		"subnet_id": "s-42",
-		"count":     float64(2),
+		"count":     float64(1),
 		"name":      "web-vip",
 		"dry":       false,
 	})
@@ -283,8 +286,8 @@ func TestAllocateSendsCountAndNameOnTheWire(t *testing.T) {
 	if want := "/api/ddi/v1/ipam/subnet/s-42/nextavailableip"; posts[0].path != want {
 		t.Fatalf("path = %q, want %q", posts[0].path, want)
 	}
-	if got := posts[0].query.Get("count"); got != "2" {
-		t.Fatalf("count query = %q, want \"2\" — a wrong count reserves the wrong number of real IPs", got)
+	if got := posts[0].query.Get("count"); got != "1" {
+		t.Fatalf("count query = %q, want \"1\" — a wrong count reserves the wrong number of real IPs", got)
 	}
 	if posts[0].body != nil {
 		t.Fatalf("reservation body = %v, want none: Infoblox refuses one", posts[0].body)
@@ -310,7 +313,7 @@ func TestAllocateSendsCountAndNameOnTheWire(t *testing.T) {
 func TestAllocateNameRefusedStillReportsTheAddresses(t *testing.T) {
 	f := newAllocFake(t, allocConfig{nameStatus: 400})
 
-	res, status := f.client().SelfserviceAllocate(M{"subnet_id": "s-42", "count": float64(2), "name": "web-vip", "dry": false})
+	res, status := f.client().SelfserviceAllocate(M{"subnet_id": "s-42", "count": float64(1), "name": "web-vip", "dry": false})
 
 	if status != 200 || !resultOK(res) || len(res["addresses"].([]any)) != 2 {
 		t.Fatalf("want the 2 reserved addresses reported, got %d %v", status, res)
@@ -326,7 +329,7 @@ func TestAllocateNameRefusedStillReportsTheAddresses(t *testing.T) {
 func TestAllocateOmitsTheBodyWhenNoNameGiven(t *testing.T) {
 	f := newAllocFake(t, allocConfig{})
 
-	_, status := f.client().SelfserviceAllocate(M{"subnet_id": "s-42", "count": float64(2), "dry": false})
+	_, status := f.client().SelfserviceAllocate(M{"subnet_id": "s-42", "count": float64(1), "dry": false})
 
 	if status != 200 {
 		t.Fatalf("status = %d, want 200", status)
@@ -356,7 +359,7 @@ func TestAllocateOmitsTheBodyWhenNoNameGiven(t *testing.T) {
 func TestAllocateSummarizesEveryReservedAddress(t *testing.T) {
 	f := newAllocFake(t, allocConfig{})
 
-	res, status := f.client().SelfserviceAllocate(M{"subnet_id": "s-42", "count": float64(2), "dry": false})
+	res, status := f.client().SelfserviceAllocate(M{"subnet_id": "s-42", "count": float64(1), "dry": false})
 
 	if status != 200 {
 		t.Fatalf("status = %d, want 200", status)
@@ -386,7 +389,7 @@ func TestAllocateUpstreamFailureIsNotSuccess(t *testing.T) {
 	f := newAllocFake(t, allocConfig{allocStatus: 500, allocBody: `{"error":"no free addresses"}`})
 
 	res, status := f.client().SelfserviceAllocate(M{
-		"subnet_id": "s-42", "count": float64(2), "dry": false,
+		"subnet_id": "s-42", "count": float64(1), "dry": false,
 		"dns": M{"zone_id": "z-1", "name": "web"},
 	})
 
@@ -421,7 +424,7 @@ func TestAllocateExtractsRecordIDFromBothResponseShapes(t *testing.T) {
 			f := newAllocFake(t, allocConfig{dnsStatus: 201, dnsBody: tc.body})
 
 			res, status := f.client().SelfserviceAllocate(M{
-				"subnet_id": "s-42", "count": float64(2), "dry": false,
+				"subnet_id": "s-42", "count": float64(1), "dry": false,
 				"dns": M{"zone_id": "z-1", "name": "web"},
 			})
 
@@ -449,7 +452,7 @@ func TestAllocateDNSRecordDefaultsToTheFirstReservedAddress(t *testing.T) {
 	f := newAllocFake(t, allocConfig{})
 
 	_, status := f.client().SelfserviceAllocate(M{
-		"subnet_id": "s-42", "count": float64(2), "dry": false,
+		"subnet_id": "s-42", "count": float64(1), "dry": false,
 		"dns": M{"zone_id": "z-1", "name": "web"},
 	})
 
@@ -476,14 +479,14 @@ func TestAllocateDNSRecordDefaultsToTheFirstReservedAddress(t *testing.T) {
 // so edit.go:592-615 must DELETE exactly those two addresses — the ones the
 // tenant just handed back — and no others.
 //
-// count:2 is deliberate: with a single reservation "released both" and
+// Two reservations are deliberate: with a single one "released both" and
 // "released the last one only" are indistinguishable, so a leak that exhausts
 // the network would pass unnoticed.
 func TestAllocateDNSFailureReleasesBothReservedAddresses(t *testing.T) {
 	f := newAllocFake(t, allocConfig{dnsStatus: 400, dnsBody: `{"error":"zone is frozen"}`})
 
 	res, status := f.client().SelfserviceAllocate(M{
-		"subnet_id": "s-42", "count": float64(2), "dry": false,
+		"subnet_id": "s-42", "count": float64(1), "dry": false,
 		"dns": M{"zone_id": "z-1", "name": "web"},
 	})
 
@@ -536,7 +539,7 @@ func TestAllocateFailedReleaseIsOrphanedNotReleased(t *testing.T) {
 	})
 
 	res, status := f.client().SelfserviceAllocate(M{
-		"subnet_id": "s-42", "count": float64(2), "dry": false,
+		"subnet_id": "s-42", "count": float64(1), "dry": false,
 		"dns": M{"zone_id": "z-1", "name": "web"},
 	})
 
@@ -562,7 +565,7 @@ func TestAllocateReleaseTreats404AsAlreadyReleased(t *testing.T) {
 	f := newAllocFake(t, allocConfig{dnsStatus: 400, deleteStatuses: []int{404, 200}})
 
 	res, _ := f.client().SelfserviceAllocate(M{
-		"subnet_id": "s-42", "count": float64(2), "dry": false,
+		"subnet_id": "s-42", "count": float64(1), "dry": false,
 		"dns": M{"zone_id": "z-1", "name": "web"},
 	})
 
@@ -587,7 +590,7 @@ func TestAllocateReleaseSkipsAddressesWithNoID(t *testing.T) {
 	})
 
 	res, status := f.client().SelfserviceAllocate(M{
-		"subnet_id": "s-42", "count": float64(2), "dry": false,
+		"subnet_id": "s-42", "count": float64(1), "dry": false,
 		"dns": M{"zone_id": "z-1", "name": "web"},
 	})
 
@@ -623,7 +626,7 @@ func TestAllocateReleaseUsesObjectPathSoFullFormIDsAreNotDoubled(t *testing.T) {
 	})
 
 	res, status := f.client().SelfserviceAllocate(M{
-		"subnet_id": "s-42", "count": float64(2), "dry": false,
+		"subnet_id": "s-42", "count": float64(1), "dry": false,
 		"dns": M{"zone_id": "z-1", "name": "web"},
 	})
 
@@ -666,7 +669,7 @@ func TestAllocateReleaseOrphansAnIDItCannotTarget(t *testing.T) {
 	})
 
 	res, status := f.client().SelfserviceAllocate(M{
-		"subnet_id": "s-42", "count": float64(2), "dry": false,
+		"subnet_id": "s-42", "count": float64(1), "dry": false,
 		"dns": M{"zone_id": "z-1", "name": "web"},
 	})
 
@@ -695,7 +698,7 @@ func TestAllocateInvalidDNSPayloadReservesNothing(t *testing.T) {
 	f := newAllocFake(t, allocConfig{})
 
 	res, status := f.client().SelfserviceAllocate(M{
-		"subnet_id": "s-42", "count": float64(2), "dry": false,
+		"subnet_id": "s-42", "count": float64(1), "dry": false,
 		"dns": M{"zone_id": "z-1", "name": "mail", "type": "MX", "value": "not-a-preference mail.example.com."},
 	})
 
@@ -722,7 +725,7 @@ func TestAllocateInvalidDNSPayloadReservesNothing(t *testing.T) {
 func TestAllocateDryIsTheDefaultAndTouchesNothing(t *testing.T) {
 	f := newAllocFake(t, allocConfig{})
 
-	res, status := f.client().SelfserviceAllocate(M{"subnet_id": "s-42", "count": float64(2)})
+	res, status := f.client().SelfserviceAllocate(M{"subnet_id": "s-42", "count": float64(1)})
 
 	if status != 200 || !resultOK(res) {
 		t.Fatalf("status/ok = %d/%v, want 200/true; res=%v", status, res["ok"], res)
@@ -735,15 +738,15 @@ func TestAllocateDryIsTheDefaultAndTouchesNothing(t *testing.T) {
 	if n := f.writes(); n != 0 {
 		t.Fatalf("upstream writes = %d, want 0 on a preview", n)
 	}
-	if res["would_allocate"] != 2 {
-		t.Fatalf("would_allocate = %v, want 2", res["would_allocate"])
+	if res["would_allocate"] != 1 {
+		t.Fatalf("would_allocate = %v, want 1", res["would_allocate"])
 	}
 	// The list holds the addresses that WOULD be taken. A failed listing is an
 	// error (TestAllocatePreviewSaysWhenTheListingFails), so "none free" and
 	// "could not be determined" never render the same.
 	addrs, ok := res["addresses"].([]any)
-	if !ok || len(addrs) != 2 {
-		t.Fatalf("addresses = %#v, want the 2 free addresses on a preview", res["addresses"])
+	if !ok || len(addrs) != 1 {
+		t.Fatalf("addresses = %#v, want the 1 free address on a preview", res["addresses"])
 	}
 }
 
@@ -758,7 +761,7 @@ func TestAllocateDryEchoesTheDNSPayloadWithoutValidatingIt(t *testing.T) {
 	f := newAllocFake(t, allocConfig{})
 	badDNS := M{"zone_id": "z-1", "name": "mail", "type": "MX", "value": "not-a-preference mail.example.com."}
 
-	dryRes, dryStatus := f.client().SelfserviceAllocate(M{"subnet_id": "s-42", "count": float64(2), "dns": badDNS})
+	dryRes, dryStatus := f.client().SelfserviceAllocate(M{"subnet_id": "s-42", "count": float64(1), "dns": badDNS})
 
 	if dryStatus != 200 {
 		t.Fatalf("dry status = %d, want the inherited 200; res=%v", dryStatus, dryRes)
@@ -774,7 +777,7 @@ func TestAllocateDryEchoesTheDNSPayloadWithoutValidatingIt(t *testing.T) {
 	afterDry := len(f.all())
 
 	// Same payload, live: rejected. The preview said nothing was wrong.
-	_, liveStatus := f.client().SelfserviceAllocate(M{"subnet_id": "s-42", "count": float64(2), "dry": false, "dns": badDNS})
+	_, liveStatus := f.client().SelfserviceAllocate(M{"subnet_id": "s-42", "count": float64(1), "dry": false, "dns": badDNS})
 	if liveStatus != 400 {
 		t.Fatalf("live status = %d, want 400 — this test exists because it differs from the dry 200", liveStatus)
 	}
@@ -908,7 +911,7 @@ func TestAllocateDNSOutcomeUnknownDoesNotReleaseTheAddresses(t *testing.T) {
 		f := newAllocFake(t, allocConfig{dnsStatus: st, dnsBody: `{"error":"upstream timed out"}`})
 
 		res, status := f.client().SelfserviceAllocate(M{
-			"subnet_id": "s-42", "count": float64(2), "dry": false,
+			"subnet_id": "s-42", "count": float64(1), "dry": false,
 			"dns": M{"zone_id": "z-1", "name": "web"},
 		})
 
@@ -930,8 +933,8 @@ func TestAllocateDNSOutcomeUnknownDoesNotReleaseTheAddresses(t *testing.T) {
 	}
 }
 
-func TestAllocateCountOutsideOneToSixtyFourIsRefusedBeforeAnyRequest(t *testing.T) {
-	for _, n := range []float64{0, -1, 65, 1e6} {
+func TestAllocateCountOtherThanOneIsRefusedBeforeAnyRequest(t *testing.T) {
+	for _, n := range []float64{0, -1, 2, 65, 1e6} {
 		f := newAllocFake(t, allocConfig{})
 		res, status := f.client().SelfserviceAllocate(M{"subnet_id": "s-42", "count": n, "dry": false})
 		if status != 400 || resultOK(res) {
@@ -941,8 +944,8 @@ func TestAllocateCountOutsideOneToSixtyFourIsRefusedBeforeAnyRequest(t *testing.
 			t.Fatalf("count %v reached the tenant: %d request(s)", n, len(f.reqs))
 		}
 	}
-	// The edges are allowed.
-	for _, n := range []float64{1, 64} {
+	// One is allowed.
+	for _, n := range []float64{1} {
 		f := newAllocFake(t, allocConfig{})
 		if _, status := f.client().SelfserviceAllocate(M{"subnet_id": "s-42", "count": n, "dry": true}); status != 200 {
 			t.Fatalf("count %v dry run: status %d, want 200", n, status)
@@ -956,18 +959,18 @@ func TestAllocateCountOutsideOneToSixtyFourIsRefusedBeforeAnyRequest(t *testing.
 // (POST) or release (DELETE) anything.
 func TestAllocatePreviewListsTheNextFreeAddressesWithoutTakingThem(t *testing.T) {
 	f := newAllocFake(t, allocConfig{})
-	res, status := f.client().SelfserviceAllocate(M{"subnet_id": "ipam/subnet/s-42", "count": float64(2), "dry": true})
+	res, status := f.client().SelfserviceAllocate(M{"subnet_id": "ipam/subnet/s-42", "count": float64(1), "dry": true})
 	if status != 200 || res["dry_run"] != true {
 		t.Fatalf("status %d, res %v", status, res)
 	}
 	got, _ := json.Marshal(res["addresses"])
-	if !strings.Contains(string(got), "10.7.0.4") || !strings.Contains(string(got), "10.7.0.5") {
-		t.Fatalf("want both free addresses in the preview, got %s", got)
+	if !strings.Contains(string(got), "10.7.0.4") {
+		t.Fatalf("want the next free address in the preview, got %s", got)
 	}
 	reqs := f.all()
 	if len(reqs) != 2 || reqs[0].path != "/api/ddi/v1/ipam/subnet/s-42" || reqs[1].method != http.MethodGet ||
-		!strings.HasSuffix(reqs[1].path, "/nextavailableip") || reqs[1].query.Get("count") != "2" {
-		t.Fatalf("want a GET of the network, then one GET with count=2, got %+v", reqs)
+		!strings.HasSuffix(reqs[1].path, "/nextavailableip") || reqs[1].query.Get("count") != "1" {
+		t.Fatalf("want a GET of the network, then one GET with count=1, got %+v", reqs)
 	}
 }
 
@@ -1027,7 +1030,7 @@ func TestAllocatePreviewFallsBackToAFullReadWhenTheSubnetCannotBeRead(t *testing
 
 func TestAllocatePreviewSaysWhenTheListingFails(t *testing.T) {
 	f := newAllocFake(t, allocConfig{listStatus: 500, allocBody: `{"error":"boom"}`})
-	res, status := f.client().SelfserviceAllocate(M{"subnet_id": "ipam/subnet/s-42", "count": float64(2), "dry": true})
+	res, status := f.client().SelfserviceAllocate(M{"subnet_id": "ipam/subnet/s-42", "count": float64(1), "dry": true})
 	if status == 200 || res["ok"] != false {
 		t.Fatalf("a failed listing must not look like an empty preview: %d %v", status, res)
 	}
@@ -1039,7 +1042,7 @@ func TestAllocatePreviewSaysWhenTheListingFails(t *testing.T) {
 func TestAllocateReleasesAPickInsideADHCPRange(t *testing.T) {
 	f := newAllocFake(t, allocConfig{inventory: map[string]string{
 		"ipam/range": `{"id":"ipam/range/r-1","space":"ipam/ip_space/sp-1","start":"10.7.0.5","end":"10.7.0.9"}`}})
-	res, status := f.client().SelfserviceAllocate(M{"subnet_id": "ipam/subnet/s-1", "count": 2, "dry": false})
+	res, status := f.client().SelfserviceAllocate(M{"subnet_id": "ipam/subnet/s-1", "count": 1, "dry": false})
 	if status != 409 || !strings.Contains(pyStr(res["error"]),
 		"Infoblox handed out 10.7.0.5, but a DHCP range in ipam/ip_space/sp-1 already uses 10.7.0.5 to 10.7.0.9") {
 		t.Fatalf("= %d %v, want 409 naming the range", status, res)

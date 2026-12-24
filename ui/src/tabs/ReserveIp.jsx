@@ -1,4 +1,4 @@
-// Reserve an IP, step by step: Network, Addresses, Device, Preview, Result
+// Reserve an IP, step by step: Network, Device, Preview, Result
 // (look step 9a). Its own file, so the job page loads it only when it opens.
 // The longer single-page form (SelfService.jsx AllocatePanel) stays for old
 // more=1 links and for Ask AI.
@@ -30,7 +30,7 @@ const CopyRecipe = lazy(() => import('../components/CopyRecipe.jsx'))
 
 const DRAFT = 'job-ip'
 const LINK = `text-copy text-link underline underline-offset-2 ${FOCUS_RING}`
-const BLANK = { space: '', spaceName: '', subnet: '', block: '', name: '', count: 1, mac: '', device: false, dnsOn: false, dnsZone: '' }
+const BLANK = { space: '', spaceName: '', subnet: '', block: '', name: '', mac: '', device: false, dnsOn: false, dnsZone: '' }
 const goTo = (step) => setHashParams('automate', { job: 'ip', step })
 // How many addresses are left, or null when Infoblox did not say.
 const leftIn = (n) => num(n?.utilization?.free)
@@ -155,47 +155,41 @@ export function ReserveForm({ start, account, ro, tenant, onBuilt, onRestart, se
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [settled, kept, linked, spaces, a.space, usual, gone])
 
-  const count = Number(a.count)
-  const single = count === 1
-  const subnet = settled ? networkWithRoom(subnets || [], a.subnet || auto, count) : undefined
-  // Step 1 only needs a network to take one address from; step 2 says when
-  // there is no room for more, so typing a number never jumps back a step.
+  const subnet = settled ? networkWithRoom(subnets || [], a.subnet || auto, 1) : undefined
   const anyNet = settled ? networkWithRoom(subnets || [], '', 1) : undefined
   const zone = pickedZone(zonesApi.data, a.dnsZone)
   const fqdn = String(zone?.fqdn || zone?.name || '').replace(/\.$/, '')
   const name = a.name.trim()
-  const dnsName = a.dnsOn && single && name && zone ? `${name}.${fqdn}` : ''
+  const dnsName = a.dnsOn && name && zone ? `${name}.${fqdn}` : ''
   const rtype = String(subnet?.address || '').includes(':') ? 'AAAA' : 'A'
   const reply = flow.status === 'previewed' && !flow.stale ? flow.previewReply : null
   const offered = (reply?.addresses || []).map((v) => v.address).filter(Boolean)
   // Infoblox lists what is left, so a full network answers with fewer, or none.
-  const short = !!reply && offered.length < count
+  const short = !!reply && offered.length < 1
   const plan = allocateLines({ reply, subnet, name, dnsName, zone, rtype, ticks, spaceName: a.spaceName })
   const mac = a.mac.trim()
   const macBad = mac !== '' && !/^([0-9a-f]{2}[:-]){5}[0-9a-f]{2}$/i.test(mac)
 
-  const body = (live = false) => ({ subnet_id: subnet?.id, count, name: a.name,
+  const body = (live = false) => ({ subnet_id: subnet?.id, count: 1, name: a.name,
     ...(dnsName && (!live || plan.dnsOn) ? { dns: { zone_id: a.dnsZone, name, type: rtype, ...(live && plan.ptrOn ? { create_ptr: true } : {}) } } : {}),
-    ...(a.device && single ? { dhcp: { mac, name, ...(live && reply?.fixed_address?.address ? { address: reply.fixed_address.address } : {}) } } : {}) })
+    ...(a.device ? { dhcp: { mac, name, ...(live && reply?.fixed_address?.address ? { address: reply.fixed_address.address } : {}) } } : {}) })
 
   const netNeeds = [!a.space && 'pick an IP space', a.space && !settled && 'wait until the network in the link is found',
     a.space && settled && !(a.subnet ? subnet : anyNet) && 'pick a network']
-  const [countNeed, ...deviceNeeds] = reserveNeeds(a, zone)
-  const countNeeds = [countNeed, !countNeed && count > 64 && 'ask for 64 addresses or fewer', !countNeed && count <= 64 && !subnet && 'pick fewer addresses, or a network with more room']
-  const ready = ![...netNeeds, ...countNeeds, ...deviceNeeds].some(Boolean)
+  const deviceNeeds = reserveNeeds(a, zone)
+  const ready = ![...netNeeds, ...deviceNeeds].some(Boolean)
 
   const pickSpace = (id) => {
     setSettled(true); setMissed(''); setGone(''); setAuto('')
     setA((v) => (v.space === id ? v : { ...v, space: id, spaceName: spaces?.find((s) => s.id === id)?.name || '', subnet: '', block: '' }))
     flow.markStale()
   }
-  // Picking a network moves on. One address is already filled in, so the next
-  // question is the device; Addresses stays one press back.
+  // Picking a network moves on to the device.
   const pickNetwork = (id) => {
     ignoreSecond()
     setSettled(true); setMissed('')
     change({ subnet: id })
-    if (id || anyNet) goTo(single ? 3 : 2)
+    if (id || anyNet) goTo(2)
   }
 
   const anyWords = anyNet ? `now ${cidrText(anyNet)}` : 'none has a known free address'
@@ -232,33 +226,24 @@ export function ReserveForm({ start, account, ro, tenant, onBuilt, onRestart, se
 
   const field = (key, label, extra) => <label className="ip-field">{label}
     <TextInput {...MACHINE_TEXT} className={FIELD_CLS} value={a[key]} onChange={(e) => change({ [key]: e.target.value })} {...extra} /></label>
-  const free = leftIn(subnet)
-  const countStep = <>
-    {field('count', 'How many addresses', { type: 'number', min: 1, max: 64 })}
-    <Facts rows={[['Network', subnet ? rangeLabel(subnet) : 'None has enough room'], ['Free addresses', subnet ? free?.toLocaleString() ?? 'Not known' : '']]} />
-    {free != null && count > free && <p className="text-warn">Only {free.toLocaleString()} {free === 1 ? 'was' : 'were'} free when Infoblox last counted. Preview checks again.</p>}
-  </>
 
   const zoneOptions = optionsOf(zonesApi.data, false)
   const deviceStep = <>
-    <p>{forDevice && single ? 'This address is for one device, so its MAC address is needed.' : 'Optional. Leave it empty to just take the address.'}</p>
-    <p className="ip-sum"><span>{single ? '1 address' : `${count} addresses`} from {cidrText(subnet)}</span>
-      <button type="button" className={LINK} onClick={() => goTo(2)}>Change how many</button></p>
+    <p>{forDevice ? 'This address is for one device, so its MAC address is needed.' : 'Optional. Leave it empty to just take the address.'}</p>
+    <p className="ip-sum"><span>1 address from {cidrText(subnet)}</span></p>
     {field('name', 'Name (optional)', { placeholder: 'host-01' })}
-    {single ? <>
-      <label className="ip-field">{forDevice ? 'Device MAC address' : 'Device MAC address (optional)'}
-        <TextInput {...MACHINE_TEXT} className={FIELD_CLS} value={a.mac} placeholder="aa:bb:cc:dd:ee:ff"
-          aria-invalid={macBad} aria-describedby={macBad ? 'ip-mac-error' : 'ip-mac-hint'}
-          onChange={(e) => change({ mac: e.target.value, device: forDevice || e.target.value.trim() !== '' })} /></label>
-      {macBad ? <FieldError id="ip-mac-error">Six pairs of letters or digits, like aa:bb:cc:dd:ee:ff.</FieldError>
-        : <p id="ip-mac-hint" className="ip-why">With it, only this device gets the address. Preview checks it has no reservation yet.</p>}
-      {forDevice && <p><button type="button" className={LINK} onClick={() => { setForDevice(false); change({ device: false, mac: '' }) }}>Reserve it without a device</button></p>}
-      <label className="ip-tick"><input type="checkbox" className="ax-choice" checked={a.dnsOn} onChange={(e) => change({ dnsOn: e.target.checked })} /> Also give it a DNS name</label>
-      {a.dnsOn && <><div role="group" aria-label="Zone" className="ip-field"><span aria-hidden="true">Zone</span>
-        <FilterSelect label="Zone" value={a.dnsZone} options={zoneOptions} onChange={(v) => change({ dnsZone: v })} placeholder={zonesApi.loading ? 'Loading DNS zones…' : 'Pick a DNS zone'} /></div>
-        <FetchError error={zonesApi.error} stale={zones.length > 0} what="DNS zones" />
-        {!zonesApi.loading && !zonesApi.error && !zoneOptions.length && <p>You have no DNS zones yet. Create one in Infoblox first, then come back.</p>}</>}
-    </> : <p>A device and a DNS name can be added when you take one address.</p>}
+    <label className="ip-field">{forDevice ? 'Device MAC address' : 'Device MAC address (optional)'}
+      <TextInput {...MACHINE_TEXT} className={FIELD_CLS} value={a.mac} placeholder="aa:bb:cc:dd:ee:ff"
+        aria-invalid={macBad} aria-describedby={macBad ? 'ip-mac-error' : 'ip-mac-hint'}
+        onChange={(e) => change({ mac: e.target.value, device: forDevice || e.target.value.trim() !== '' })} /></label>
+    {macBad ? <FieldError id="ip-mac-error">Six pairs of letters or digits, like aa:bb:cc:dd:ee:ff.</FieldError>
+      : <p id="ip-mac-hint" className="ip-why">With it, only this device gets the address. Preview checks it has no reservation yet.</p>}
+    {forDevice && <p><button type="button" className={LINK} onClick={() => { setForDevice(false); change({ device: false, mac: '' }) }}>Reserve it without a device</button></p>}
+    <label className="ip-tick"><input type="checkbox" className="ax-choice" checked={a.dnsOn} onChange={(e) => change({ dnsOn: e.target.checked })} /> Also give it a DNS name</label>
+    {a.dnsOn && <><div role="group" aria-label="Zone" className="ip-field"><span aria-hidden="true">Zone</span>
+      <FilterSelect label="Zone" value={a.dnsZone} options={zoneOptions} onChange={(v) => change({ dnsZone: v })} placeholder={zonesApi.loading ? 'Loading DNS zones…' : 'Pick a DNS zone'} /></div>
+      <FetchError error={zonesApi.error} stale={zones.length > 0} what="DNS zones" />
+      {!zonesApi.loading && !zonesApi.error && !zoneOptions.length && <p>You have no DNS zones yet. Create one in Infoblox first, then come back.</p>}</>}
   </>
 
   const onPreview = () => {
@@ -280,21 +265,20 @@ export function ReserveForm({ start, account, ro, tenant, onBuilt, onRestart, se
       return quickJobMessage('ip', j, { dnsName: asked.dnsName })
     })
   }
-  const applyLabel = single ? 'Reserve an IP' : `Reserve ${count} IPs`
+  const applyLabel = 'Reserve an IP'
   // Read from the request itself, so the review cannot name anything else.
   const review = () => {
-    const { name: called, dhcp, count: many } = body()
+    const { name: called, dhcp } = body()
     return <Facts rows={[['Network', rangeLabel(subnet)], ['IP space', a.spaceName || a.space], ['Device name', called.trim() || 'None'],
-      ['MAC address', single && (dhcp?.mac || 'Any device')], ['Addresses', many]]} />
+      ['MAC address', dhcp?.mac || 'Any device']]} />
   }
   const renderPreview = (apply) => reply && (short ? <>{review()}
-    <p role="status" className="text-warn">{offered.length ? `Only ${offered.length} of the ${count} addresses you asked for ${offered.length === 1 ? 'is' : 'are'} free in this network.` : 'This network has no free address.'} Nothing was reserved.</p>
-    <p className="ip-sum"><button type="button" className={LINK} onClick={() => goTo(1)}>Pick another network</button>
-      {offered.length > 0 && <button type="button" className={LINK} onClick={() => goTo(2)}>Change how many</button>}</p></>
+    <p role="status" className="text-warn">This network has no free address. Nothing was reserved.</p>
+    <p className="ip-sum"><button type="button" className={LINK} onClick={() => goTo(1)}>Pick another network</button></p></>
     : <><p className="ip-offer">{offered[0]}{offered.length > 1 && ` and ${offered.length - 1} more`}</p>{review()}<Suspense><WritePreview lines={plan.lines} tech={plan.tech} checkedRes={reply} about={plan.about}
       onToggle={(k, on) => setTicks((v) => ({ ...v, [k]: on }))} apply={() => apply(applyLabel)}
-      back={{ label: 'Change the form', onClick: () => goTo(3) }} /></Suspense></>)
-  const recipe = !short && quickRecipe('ip', { ...a, count, subnet: subnet?.id }, plan)
+      back={{ label: 'Change the form', onClick: () => goTo(2) }} /></Suspense></>)
+  const recipe = !short && quickRecipe('ip', { ...a, count: 1, subnet: subnet?.id }, plan)
 
   const got = made?.got || []
   const moved = got.length > 0 && made.offered.length > 0 && got.join() !== made.offered.join()
@@ -305,7 +289,7 @@ export function ReserveForm({ start, account, ro, tenant, onBuilt, onRestart, se
     {/* Before the facts, so undo is on screen without a scroll. */}
     <div className="ip-nexts"><div className="ip-next"><h3>What to do next</h3>
       <p>{made?.mac ? `Set the device to get its address automatically (DHCP). It gets ${got[0] || 'this address'} the next time it asks.`
-        : got.length > 1 ? 'Type one of these addresses into each device’s own network settings.' : 'Type this address into the device’s own network settings.'}</p></div>
+        : 'Type this address into the device’s own network settings.'}</p></div>
     <div className="ip-next"><h3>How to undo this job</h3>
       <p>In History, check what will be removed before you confirm.</p>
       <a className={LINK} href="#made">Open history</a></div></div>
@@ -313,15 +297,14 @@ export function ReserveForm({ start, account, ro, tenant, onBuilt, onRestart, se
     <ViaLine text={writeAfter(flow.via)} />
   </>
 
-  return <Wizard id={DRAFT} title="Reserve an IP" route="automate" job="ip" tenant={tenant} maxStep={flow.status === 'applied' ? 5 : 4} openAt={1}
+  return <Wizard id={DRAFT} title="Reserve an IP" route="automate" job="ip" tenant={tenant} maxStep={flow.status === 'applied' ? 4 : 3} openAt={1}
     onRestart={onRestart} onFinish={onRestart} finishLabel="Start another" applyLabel={applyLabel}
     flow={{ ...flow, mcpWrite: true, readOnly: ro, onPreview, onApply, renderPreview, error: plainJobError(flow.error),
       recipe: recipe && <Suspense><CopyRecipe job="ip" input={recipe} /></Suspense> }}
     steps={[
       { title: 'Choose a network', short: 'Network', needs: kept ? [] : netNeeds, body: netStep },
-      { title: 'How many addresses?', short: 'Addresses', needs: kept ? [] : countNeeds, body: countStep },
       { title: 'Name the device', short: 'Device', needs: kept ? [] : deviceNeeds, body: deviceStep, next: 'Preview' },
       { title: 'Check what will be made', write: true, body: <p>Preview only. Nothing changes until you press {applyLabel}.</p> },
-      { title: got.length > 1 ? 'Addresses reserved' : 'Address reserved', short: 'Result', body: result },
+      { title: 'Address reserved', short: 'Result', body: result },
     ]} />
 }
