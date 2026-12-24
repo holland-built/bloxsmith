@@ -275,6 +275,8 @@ test('the keyboard reaches every example, opens a job, and reaches its form and 
   await page.keyboard.press('Enter');
   const job = chatJob(page);
   await expect(job.getByLabel('Name (optional)')).toHaveValue('printer-02');
+  await pickOption(job.getByRole('combobox', { name: 'IP space' }), SPACE.id);
+  await pickOption(job.getByRole('combobox', { name: 'Network' }), SITE.subnet.id);
   await job.getByLabel('Name (optional)').focus();
   let reached = false;
   for (let i = 0; i < 25 && !reached; i++) {

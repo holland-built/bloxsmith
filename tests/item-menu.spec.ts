@@ -166,6 +166,9 @@ test('IP space: Create a network here opens the job on that space', async ({ pag
   const job = page.locator('[data-automate-job]:not([hidden])');
   await expect(job).toContainText('Create a network');
   await expect(chosen(job, 'IP space')).toHaveAttribute('data-value', 'ipam/ip_space/baseline-1');
+  await expect(job.getByRole('button', { name: 'Next', exact: true })).toBeDisabled();
+  await pickIn(job, 'Address block', 'ipam/address_block/a1');
+  await expectStep(wizard(page), 2, 'How big should it be?');
   await expect(job.getByRole('button', { name: 'Next', exact: true })).toBeEnabled();
   await expect(job.locator('[data-desk-preview]')).toHaveCount(0);
 });

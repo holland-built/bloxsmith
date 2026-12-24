@@ -110,7 +110,7 @@ test('changing an answer after Preview takes the Build button away', async ({ pa
   await expect(job.getByRole('button', { name: NETWORK, exact: true })).toBeVisible();
   await job.getByRole('button', { name: 'Back', exact: true }).click();
   await expectStep(job, 3, 'Name the network');
-  await job.getByPlaceholder('e.g. demo-lab').fill('changed');
+  await job.getByLabel('Name (optional)').fill('changed');
   await expect(job.getByRole('button', { name: NETWORK, exact: true })).toHaveCount(0);
 });
 

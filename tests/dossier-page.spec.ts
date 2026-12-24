@@ -184,9 +184,9 @@ test.describe('palette: indicator search', () => {
   test('an empty query still lists every tab and offers no indicator row', async ({ page }) => {
     await page.goto('/#overview');
     const dialog = await openPalette(page);
-    // History now combines Audit and Changes. The 27 named pages include full-form shortcuts and hidden tools.
+    // History now combines Audit and Changes. The 23 named pages include full-form shortcuts and hidden tools.
     // Search result itself stays outside the page list.
-    await expect(dialog.getByRole('option')).toHaveCount(27);
+    await expect(dialog.getByRole('option')).toHaveCount(23);
     await expect(dialog.getByRole('option', { name: 'History', exact: true })).toBeVisible();
     await expect(dialog.getByRole('option', { name: 'Risky names', exact: true })).toBeVisible();
     await expect(dialog.getByText(/Search everything for/)).toHaveCount(0);

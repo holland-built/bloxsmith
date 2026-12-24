@@ -14,6 +14,7 @@ const AiProviderForm = lazy(() => import('./AiProviderForm.jsx'))
 // It looks like the step-by-step jobs, but any item opens at any time, and it
 // keeps no step in the address, because another page is open underneath.
 
+const linkBtn = 'text-note font-medium text-link underline underline-offset-2'
 
 // What is known of one saved setting. A read that failed, also the one after a
 // save, is not "Not set up yet".
@@ -87,6 +88,7 @@ export default function SetupChecklist({ onClose, onOpenBrand, brandOpen }) {
               <div className="wizard-body">
                 <h3 id="setup-item-title" ref={headingRef} tabIndex={-1} className="setup-title">{item.title}</h3>
                 <p>{item.why}</p>
+                {state === 'failed' && <p role="alert">Could not check this. <button type="button" className={linkBtn} onClick={() => item.api.refetch()}>Try again</button></p>}
                 {/* Keyed, so one item's typing never shows in the next. */}
                 <div key={item.id}>{item.body()}</div>
               </div>

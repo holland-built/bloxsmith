@@ -85,8 +85,6 @@ class StopGuard extends Component {
   }
 }
 
-const CHECKING = window.location.hash === '#readiness'
-
 function Readiness({ tour, checks, act }) {
   const ready = checks.every((c) => c.ok)
   const minutes = Math.ceil((STOPS.at(-1)?.to ?? 0) / 60)
@@ -97,7 +95,7 @@ function Readiness({ tour, checks, act }) {
     <>
       <div className="pv-start">
         <div>
-          <h2>{ended ? (tour.complete ? 'Presentation complete' : 'Presentation ended') : `A ${minutes}-minute customer demo`}</h2>
+          <h2>{ended ? (tour.complete ? 'Presentation complete' : 'Presentation ended') : `An ${minutes}-minute customer demo`}</h2>
           <p>{WORDS[STOPS.length]} stops · Sample data only · No changes to your network</p>
           {ended && <p>Ended at stop {tour.stop + 1} of {STOPS.length} · {clock(tour.used)} used</p>}
         </div>
@@ -109,7 +107,7 @@ function Readiness({ tour, checks, act }) {
         </div>
       </div>
       {!ready && <Trouble title="Some samples are broken, so Start is off" problems={problems} />}
-      {CHECKING && ready && (
+      {window.location.hash === '#readiness' && ready && (
         <div className="pv-folds"><Fold title="Sample checks" open>{checks.map((c) => <Fact key={c.id} label={c.title}><Tag>Ready</Tag></Fact>)}</Fold></div>
       )}
       <table className="calm pv-stops" aria-label="The stops">
@@ -186,6 +184,16 @@ export default function Present() {
     window.addEventListener('pagehide', left)
     window.addEventListener('pageshow', shown)
     return () => { window.removeEventListener('pagehide', left); window.removeEventListener('pageshow', shown) }
+  }, [])
+
+  useEffect(() => {
+    const check = () => {
+      if (window.location.hash === '#readiness') {
+        setTour((t) => t.screen === 'stop' ? move(t, { type: 'leave', now: Date.now() }, STOPS) : { ...t })
+      }
+    }
+    window.addEventListener('hashchange', check)
+    return () => window.removeEventListener('hashchange', check)
   }, [])
 
   const presenting = tour.screen === 'stop'

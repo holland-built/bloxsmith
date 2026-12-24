@@ -276,7 +276,7 @@ test('recheck 1: jobs with no clear record are listed with the way to Activity, 
 test('review 2: a demo server still there is not called nothing made', async ({ page }) => {
   await world(page, { runs: { tenant: HERE, runs: [], older_demos: [{ change: 'd1', tenant: HERE, status: 'ready', created: J1.created }] } });
   await page.goto('/#made');
-  await expect(page.locator('[data-older-demos]')).toContainText('Still running.');
+  await expect(page.locator('[data-older-demos]')).toContainText(/DNS server\s*Ready/);
   await expect(page.locator('main')).not.toContainText('Nothing made');
   await page.route('**/api/desk/runs*', (r) => json(r, { tenant: HERE, runs: [], older_demos: [] }));
   await page.reload();

@@ -55,7 +55,7 @@ const press = (page: Page, name: string) => bar(page).getByRole('button', { name
 const start = async (page: Page) => {
   await page.goto(PAGE);
   await page.getByRole('button', { name: 'Start', exact: true }).click();
-  await expect(bar(page)).toContainText('Stop 1 of 7');
+  await expect(bar(page)).toContainText('Stop 1 of 6');
 };
 const row = (page: Page, name: string | RegExp) => page.locator('.ev-rows').getByRole('button', { name });
 const detail = (page: Page) => page.locator('.ev-detail');
@@ -86,16 +86,15 @@ test('the whole presentation asks for nothing but its own files', async ({ page,
   await press(page, 'Next');
   await row(page, /watch\.baseline/).click();
   await press(page, 'Next');
-  await expect(bar(page)).toContainText('Stop 6 of 7');
+  await expect(bar(page)).toContainText('Stop 6 of 6');
   await page.clock.runFor('30:00');
   await page.reload();
-  await expect(bar(page)).toContainText('Stop 6 of 7');
-  await press(page, 'Next');
+  await expect(bar(page)).toContainText('Stop 6 of 6');
   await page.getByText('Each day', { exact: true }).click();
   await page.getByRole('button', { name: 'Print report' }).click();
   await page.clock.runFor('30:00');
   await page.reload();
-  await expect(bar(page)).toContainText('Stop 7 of 7');
+  await expect(bar(page)).toContainText('Stop 6 of 6');
   await page.clock.runFor('30:00');
   await press(page, 'Finish');
   expect(other).toEqual([]);
@@ -225,7 +224,7 @@ test('only working controls, and the samples label, on every screen', async ({ p
   await same();
   const parts = page.getByRole('navigation', { name: 'Parts' });
   const lit = (nav: Locator) => nav.locator('[aria-current="page"]');
-  await expect(parts.getByRole('link')).toHaveText(['Dashboard', 'Automation', 'Reports']);
+  await expect(parts.getByRole('link')).toHaveText(['Dashboard', 'Reports']);
   await expect(lit(parts)).toHaveText('Dashboard');
   await parts.getByRole('link', { name: 'Dashboard' }).click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Overview');
@@ -233,10 +232,10 @@ test('only working controls, and the samples label, on every screen', async ({ p
   await press(page, 'Next');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Networks');
   await same();
-  const LIT = [['Dashboard', 'Networks'], ['Dashboard', 'Servers'], ['Dashboard', 'DNS'], ['Dashboard', 'Security'], ['Automation', ''], ['Reports', 'Results']];
+  const LIT = [['Dashboard', 'Networks'], ['Dashboard', 'Servers'], ['Dashboard', 'DNS'], ['Dashboard', 'Security'], ['Reports', 'Results']];
   // No stop has a way to a live page, or anything to fill in and send.
-  for (let n = 2; n <= 7; n++) {
-    await expect(bar(page)).toContainText(`Stop ${n} of 7`);
+  for (let n = 2; n <= 6; n++) {
+    await expect(bar(page)).toContainText(`Stop ${n} of 6`);
     await same();
     const [part, one] = LIT[n - 2];
     await expect(lit(parts)).toHaveText(part);
@@ -244,7 +243,7 @@ test('only working controls, and the samples label, on every screen', async ({ p
     await expect(page.locator('.frame-sub')).toHaveCount(0);
     for (const link of await page.getByRole('link').all()) expect(await link.getAttribute('href')).toMatch(/^#[a-z]+$/);
     await expect(page.locator('form, input, select, textarea')).toHaveCount(0);
-    if (n < 7) await press(page, 'Next');
+    if (n < 6) await press(page, 'Next');
   }
 });
 
@@ -252,7 +251,7 @@ test('only working controls, and the samples label, on every screen', async ({ p
  *  network that does not exist, and the month is one blocked lookup over. */
 async function openBroken(page: Page) {
   await page.goto(PAGE);
-  await expect(page.getByText('7 of 7 samples ready')).toBeVisible();
+  await expect(page.getByText('6 of 6 samples ready')).toBeVisible();
   let broke = 0;
   await page.route('**/assets/*.js', async (route) => {
     const res = await route.fetch();
@@ -271,7 +270,7 @@ async function openBroken(page: Page) {
 
 test('a broken sample is named and Start stays off', async ({ page }) => {
   await openBroken(page);
-  await expect(page.getByText(/^[0-6] of 7 samples ready$/)).toBeVisible();
+  await expect(page.getByText(/^[0-5] of 6 samples ready$/)).toBeVisible();
   await expect(page.getByRole('button', { name: 'Start', exact: true })).toBeDisabled();
   await expect(page.getByRole('alert')).toContainText(/baseline-host-a.*network/);
   await expect(page.getByRole('alert')).toContainText('48,211 blocked lookups, not 48,210');
@@ -281,7 +280,7 @@ test('a broken sample is named and Start stays off', async ({ page }) => {
 
 for (const [stop, title, fault] of [
   [3, 'Servers', /baseline-host-a points at a network that is not there/],
-  [7, 'Results', /48,211 blocked lookups, not 48,210/],
+  [6, 'Results', /48,211 blocked lookups, not 48,210/],
 ] as const) {
   test(`${title}, broken part-way through, names the fault, hides its figures and can be ended`, async ({ page }) => {
     await openBroken(page);
@@ -293,13 +292,13 @@ for (const [stop, title, fault] of [
     await expect(page.locator('.ev, .ov-keys, .pv-frame, .pv-fact')).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Check again' })).toBeVisible();
     await press(page, 'End');
-    await expect(page.getByText(`Ended at stop ${stop} of 7 · 0:05 used`)).toBeVisible();
+    await expect(page.getByText(`Ended at stop ${stop} of 6 · 0:05 used`)).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Presentation ended' })).toBeVisible();
     await expect(page.getByText('Presentation complete')).toHaveCount(0);
   });
 }
 
-test('the seven stops agree with each other', async ({ page }) => {
+test('the six stops agree with each other', async ({ page }) => {
   await start(page);
   await expect(page.locator('.ov-key')).toHaveText(['1 of 2DHCP services down', '3 of 12Hosts offline', '1 of 16Networks over 90% full', '125/sDNS queries', '12Threats blocked today']);
   await expect(page.locator('.ov-table tr[data-problem]')).toHaveCount(6);
@@ -358,15 +357,13 @@ test('the seven stops agree with each other', async ({ page }) => {
   await expect(detail(page)).toContainText('The request was recorded and allowed through.');
   await expect(detail(page)).toContainText('Jan 1, 2026 · 8:00 AM');
   await press(page, 'Next');
-  await expect(page.locator('main')).toContainText('10.170.0.0/24');
-  await press(page, 'Next');
   await expect(page.locator('main')).toContainText('December 2–31, 2025');
   await expect(page.getByRole('heading', { name: '48,210' })).toBeVisible();
 
   // The last stop has no Next to a stop that does not exist: the button finishes.
   await expect(bar(page).getByRole('button', { name: 'Next' })).toHaveCount(0);
   await expect(bar(page).getByRole('button', { name: 'Finish' })).toBeVisible();
-  for (const title of ['Build a site', 'Security', 'DNS', 'Servers']) {
+  for (const title of ['Security', 'DNS', 'Servers']) {
     await press(page, 'Back');
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(title);
   }
@@ -376,49 +373,28 @@ test('the seven stops agree with each other', async ({ page }) => {
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Overview');
 });
 
-const TIMES = ['0:00–1:00', '1:00–2:30', '2:30–3:45', '3:45–5:15', '5:15–6:45', '6:45–8:45', '8:45–10:00'];
+const TIMES = ['0:00–1:00', '1:00–2:30', '2:30–3:45', '3:45–5:15', '5:15–6:45', '6:45–8:00'];
 
-test('eight actions: open the page, Start and six Next presses reach the printable result', async ({ page }) => {
+test('seven actions: open the page, Start and five Next presses reach the printable result', async ({ page }) => {
   let actions = 0;
   const act = async (what: Promise<unknown>) => { await what; actions++; };
   await act(page.goto(PAGE));
-  await expect(page.getByRole('heading', { name: 'A 10-minute customer demo' })).toBeVisible();
-  await expect(page.getByText('Seven stops · Sample data only · No changes to your network')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'An 8-minute customer demo' })).toBeVisible();
+  await expect(page.getByText('Six stops · Sample data only · No changes to your network')).toBeVisible();
   expect(await page.locator('.pv-stops tbody td:nth-child(4)').allInnerTexts()).toEqual(TIMES);
   await act(page.getByRole('button', { name: 'Start', exact: true }).click());
   for (const [i, time] of TIMES.entries()) {
-    await expect(bar(page)).toContainText(`Stop ${i + 1} of 7 · ${time}`);
-    if (i < 6) await act(press(page, 'Next'));
+    await expect(bar(page)).toContainText(`Stop ${i + 1} of 6 · ${time}`);
+    if (i < 5) await act(press(page, 'Next'));
   }
-  expect(actions).toBe(8);
+  expect(actions).toBe(7);
   await page.evaluate(() => { window.print = () => { document.title = 'printed'; }; });
   await page.getByRole('button', { name: 'Print report' }).click();
   await expect(page).toHaveTitle('printed');
   await press(page, 'Finish');
   await expect(page.getByRole('heading', { name: 'Presentation complete' })).toBeVisible();
-  await expect(page.getByText(/^Ended at stop 7 of 7/)).toBeVisible();
+  await expect(page.getByText(/^Ended at stop 6 of 6/)).toBeVisible();
   await expect(page.getByRole('button', { name: 'Replay' })).toBeVisible();
-});
-
-test('the preview fits one screen, says nothing is sent, and how to undo it in the words of the real app', async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
-  await start(page);
-  for (let n = 1; n < 6; n++) await press(page, 'Next');
-  const preview = page.locator('.pv-ready');
-  await expect(preview.getByRole('heading')).toHaveText(['Lakeside']);
-  await expect(preview.locator('.ev-tag')).toHaveText('Sample preview only');
-  await expect(preview.locator('.pv-fact')).toHaveText([
-    'Office network10.170.0.0/24', 'DHCP addresses10.170.0.20 – 10.170.0.220',
-    'Guests network10.170.1.0/24', 'DHCP addresses10.170.1.20 – 10.170.1.220', 'DNS namelakeside.baseline.example',
-  ]);
-  await expect(preview.locator('p')).toHaveText([
-    'Branch office · Baseline Space',
-    'No existing networks will change.',
-    'Nothing is sent from this demo. On a real network, the job would finish with 2 networks, 2 DHCP ranges and 1 DNS zone.',
-    'To undo it there, open Automation, then Made in Bloxsmith, and choose Remove on the whole job.',
-  ]);
-  await expect(preview.locator('button, a, input')).toHaveCount(0);
-  expect(await page.evaluate(() => document.documentElement.scrollHeight - innerHeight)).toBeLessThanOrEqual(0);
 });
 
 test('Back, Pause, Leave, End, reload and hidden notes work on each new stop', async ({ page }) => {
@@ -430,9 +406,9 @@ test('Back, Pause, Leave, End, reload and hidden notes work on each new stop', a
   await page.getByText('What to say').click();
   await expect(notes).toBeHidden();
   for (let n = 1; n < 4; n++) await press(page, 'Next');
-  const titles = ['DNS', 'Security', 'Build a site', 'Results'];
+  const titles = ['DNS', 'Security', 'Results'];
   for (const [i, title] of titles.entries()) {
-    const at = `Stop ${i + 4} of 7`;
+    const at = `Stop ${i + 4} of 6`;
     const h1 = page.getByRole('heading', { level: 1 });
     await expect(h1).toHaveText(title);
     await expect(notes).toBeHidden();
@@ -454,19 +430,19 @@ test('Back, Pause, Leave, End, reload and hidden notes work on each new stop', a
     await expect(h1).toHaveText(title);
     await expect(used).toHaveText(time);
     await press(page, 'Back');
-    await expect(bar(page)).toContainText(`Stop ${i + 3} of 7`);
+    await expect(bar(page)).toContainText(`Stop ${i + 3} of 6`);
     await press(page, 'Next');
     await expect(h1).toHaveText(title);
-    if (i < 3) await press(page, 'Next');
+    if (i < 2) await press(page, 'Next');
   }
   await press(page, 'End');
-  await expect(page.getByText('Ended at stop 7 of 7 · 40:00 used')).toBeVisible();
+  await expect(page.getByText('Ended at stop 6 of 6 · 30:00 used')).toBeVisible();
   // End part-way, on each of the other new stops.
-  for (const n of [4, 5, 6]) {
+  for (const n of [4, 5]) {
     await openStop(page, titles[n - 4]);
     await expect(notes).toBeHidden();
     await press(page, 'End');
-    await expect(page.getByText(`Ended at stop ${n} of 7 · 0:00 used`)).toBeVisible();
+    await expect(page.getByText(`Ended at stop ${n} of 6 · 0:00 used`)).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Presentation ended' })).toBeVisible();
   }
 });
@@ -475,7 +451,7 @@ for (const theme of ['light', 'dark']) {
   test(`printing the last stop gives every figure, on white paper, from ${theme}`, async ({ page }) => {
     await page.addInitScript((t) => localStorage.setItem('theme', t), theme);
     await start(page);
-    for (let n = 1; n < 7; n++) await press(page, 'Next');
+    for (let n = 1; n < 6; n++) await press(page, 'Next');
     const main = page.locator('main');
     await expect(main.getByText('Sample data only.')).toBeHidden();
     await expect(main.getByText('Dec 17', { exact: true })).toBeHidden();
@@ -508,7 +484,7 @@ for (const theme of ['light', 'dark']) {
 
 test('the month chart says each day, by keyboard and by pointer', async ({ page }) => {
   await start(page);
-  for (let n = 1; n < 7; n++) await press(page, 'Next');
+  for (let n = 1; n < 6; n++) await press(page, 'Next');
   const says = page.locator('output');
   const chart = page.getByRole('group', { name: 'Lookups blocked each day' });
   await expect(chart.getByRole('button')).toHaveCount(30);
@@ -524,7 +500,7 @@ test('the month chart says each day, by keyboard and by pointer', async ({ page 
 
 test('the arrow keys on the chart move from the focused day, not from the one under the pointer', async ({ page }) => {
   await start(page);
-  for (let n = 1; n < 7; n++) await press(page, 'Next');
+  for (let n = 1; n < 6; n++) await press(page, 'Next');
   const day = (name: string) => page.getByRole('group', { name: 'Lookups blocked each day' }).getByRole('button', { name });
   await day('Dec 20 · ').focus();
   await day('Dec 10 · ').hover();
@@ -565,7 +541,7 @@ test('time counts only while running, never moves on, and survives a reload', as
   const used = page.getByTestId('time-used');
   await page.clock.runFor('01:10');
   await expect(used).toHaveText('1:10 used');
-  await expect(bar(page)).toContainText('Stop 1 of 7');
+  await expect(bar(page)).toContainText('Stop 1 of 6');
   const places = () => bar(page).getByRole('button').evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().left)));
   const before = await places();
   await press(page, 'Next');
@@ -579,13 +555,13 @@ test('time counts only while running, never moves on, and survives a reload', as
   await expect.poll(() => page.evaluate(() => Object.values(sessionStorage).includes('hidden'))).toBe(true);
 
   await page.reload();
-  await expect(bar(page)).toContainText('Stop 2 of 7');
+  await expect(bar(page)).toContainText('Stop 2 of 6');
   await expect(used).toHaveText('1:10 used');
   await expect(bar(page).getByRole('button', { name: 'Resume' })).toBeVisible();
   await expect(page.getByText('This branch has five addresses left')).toBeHidden();
   await page.goto('/favicon.svg');
   await page.goBack();
-  await expect(bar(page)).toContainText('Stop 2 of 7');
+  await expect(bar(page)).toContainText('Stop 2 of 6');
   await expect(bar(page).getByRole('button', { name: 'Resume' })).toBeVisible();
 
   await press(page, 'Resume');
@@ -594,7 +570,7 @@ test('time counts only while running, never moves on, and survives a reload', as
   await page.clock.runFor('00:05');
   await expect(used).toHaveText('1:15 used');
   await press(page, 'End');
-  await expect(page.getByText('Ended at stop 3 of 7 · 1:15 used')).toBeVisible();
+  await expect(page.getByText('Ended at stop 3 of 6 · 1:15 used')).toBeVisible();
   await expect(page.locator('header').getByText('Samples', { exact: true })).toBeVisible();
 
   const fresh = await context.newPage();
@@ -622,10 +598,10 @@ test('the keyboard alone gets from Start to stop 3, into a server and back', asy
   await page.goto(PAGE);
   await tabTo(/^Start$/);
   await page.keyboard.press('Enter');
-  await expect(bar(page)).toContainText('Stop 1 of 7');
+  await expect(bar(page)).toContainText('Stop 1 of 6');
   await tabTo(/^Next$/);
   await page.keyboard.press('Enter');
-  await expect(page.getByRole('status')).toHaveText(/Stop 2 of 7.*Networks/);
+  await expect(page.getByRole('status')).toHaveText(/Stop 2 of 6.*Networks/);
   expect((await focused()).text).toBe('Next');
   await page.keyboard.press('Enter');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Servers');
@@ -709,7 +685,7 @@ test('Tab follows the header as it is drawn, at two widths', async ({ page }) =>
       else if (stops.length) break;
     }
     const names = stops.map((s) => s.name);
-    expect(names).toEqual(['Dashboard', 'Automation', 'Reports', 'Dark mode']);
+    expect(names).toEqual(['Dashboard', 'Reports', 'Dark mode']);
     expect(names).toEqual([...stops].sort((a, b) => a.top - b.top || a.left - b.left).map((s) => s.name));
   });
 });
@@ -752,8 +728,8 @@ for (const theme of ['light', 'dark']) {
     };
     await check('readiness');
     await page.getByRole('button', { name: 'Start', exact: true }).click();
-    for (let n = 1; n <= 7; n++) await test.step(`stop ${n}`, async () => {
-      await expect(bar(page)).toContainText(`Stop ${n} of 7`);
+    for (let n = 1; n <= 6; n++) await test.step(`stop ${n}`, async () => {
+      await expect(bar(page)).toContainText(`Stop ${n} of 6`);
       await check(`stop ${n}`);
       if (n === 3) {
         const last = row(page, /baseline-host-l/);
@@ -762,9 +738,9 @@ for (const theme of ['light', 'dark']) {
         await expect(detail(page)).toContainText('10.130.0.');
         await check('server detail');
       }
-      if (n < 7) await press(page, 'Next');
+      if (n < 6) await press(page, 'Next');
     });
     for (const fold of ['Each day', 'Each server']) await page.getByText(fold, { exact: true }).click();
-    await check('stop 7, all open');
+    await check('stop 6, all open');
   });
 }

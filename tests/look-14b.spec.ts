@@ -17,17 +17,17 @@ for (const how of ['button', 'shortcut']) test(`the search opens the customer de
   await expect(page).toHaveURL(/\/present\.html$/);
 });
 
-test('Check readiness lists all seven samples, and keeps the place in a demo already going', async ({ page }) => {
+test('Check readiness lists all six samples, and keeps the place in a demo already going', async ({ page }) => {
   await page.goto('/present.html');
   await expect(page.locator('.pv-fold')).toHaveCount(0);
   await page.getByRole('button', { name: 'Start', exact: true }).click();
   await page.getByRole('button', { name: 'Next', exact: true }).click();
   await page.goto('/present.html#readiness');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Present a demo');
-  await expect(page.locator('.pv-fold .pv-fact')).toHaveCount(7);
+  await expect(page.locator('.pv-fold .pv-fact')).toHaveCount(6);
   for (const one of await page.locator('.pv-fold .pv-fact').all()) await expect(one).toContainText('Ready');
   await page.getByRole('button', { name: 'Resume · Stop 2' }).click();
-  await expect(page.getByRole('region', { name: 'Presenter controls' })).toContainText('Stop 2 of 7');
+  await expect(page.getByRole('region', { name: 'Presenter controls' })).toContainText('Stop 2 of 6');
 });
 
 for (const link of ['Check readiness', 'Present']) {
@@ -50,20 +50,20 @@ for (const link of ['Check readiness', 'Present']) {
     await ahead(5);
     await expect.poll(minutes).toBe(5);
     await page.reload();
-    await expect(bar).toContainText('Stop 2 of 7');
+    await expect(bar).toContainText('Stop 2 of 6');
     expect(await minutes()).toBe(5);
     await page.goto('/#overview');
     await ahead(30);
     await open();
     await page.getByRole('button', { name: 'Resume · Stop 2' }).click();
-    await expect(bar).toContainText('Stop 2 of 7');
+    await expect(bar).toContainText('Stop 2 of 6');
     expect(await minutes()).toBe(5);
     // Back to the app, then the browser's Forward: the stop is still there, the time away is not.
     await page.goBack();
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Overview');
     await ahead(30);
     await page.goForward();
-    await expect(bar).toContainText('Stop 2 of 7');
+    await expect(bar).toContainText('Stop 2 of 6');
     expect(await minutes()).toBe(5);
   });
 }

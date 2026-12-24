@@ -271,7 +271,7 @@ test('D6: the retained address form says its button appears after Preview', asyn
 
 test('D16: the shared greyed Next is readable in the light theme', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('theme', 'light'));
-  await page.goto('/#provision');
+  await page.goto('/#automate?job=network');
   await looksDisabled(page.locator('[data-automate-job]:not([hidden])').getByRole('button', { name: 'Next', exact: true }));
 });
 

@@ -276,9 +276,9 @@ const previewMsg = (verb) => `Preview only. Nothing has been written. Review the
 function SubnetMode({ seed }) {
   const spaceOpts = useSpaceOptions()
   const spaces = spaceOpts.options
-  const [space, setSpace] = useState(seed.space || '')
-  // Start on your space when the ranked list names one, never over a choice.
-  useEffect(() => { if (!space && spaceOpts.top) setSpace(spaceOpts.top) }, [space, spaceOpts.top])
+  const [space, setSpace] = useState(seed.space || null)
+  // An empty string means the user cleared the pick.
+  useEffect(() => { if (space === null && spaceOpts.top) setSpace(spaceOpts.top) }, [space, spaceOpts.top])
   const blocksApi = useApi(space ? `/api/ipam/blocks?space=${encodeURIComponent(space)}` : null)
   const blocks = blocksApi.data?.blocks ?? []
   const [block, setBlock] = useState(seed.block || '')
@@ -305,7 +305,7 @@ function SubnetMode({ seed }) {
           <Field group label="IP space">
             <FilterSelect
               label="IP space"
-              value={space}
+              value={space ?? ''}
               onChange={(v) => { setSpace(v); setBlock(''); flow.markStale() }}
               placeholder={spaceOpts.loading ? 'Loading IP spaces…' : 'Pick an IP space'}
               options={spaces}

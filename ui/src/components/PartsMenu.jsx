@@ -41,8 +41,7 @@ export function PartTicks() {
 }
 
 /** The last icon in the header: the ticks, the look, and the way to Settings. */
-export default function PartsMenu({ note, onSettings, buttonRef }) {
-  const [open, setOpen] = useState(false)
+export default function PartsMenu({ note, onSettings, buttonRef, open, setOpen }) {
   const box = useRef(null)
   const panel = useRef(null)
   const all = useView() === 'advanced'
@@ -54,7 +53,7 @@ export default function PartsMenu({ note, onSettings, buttonRef }) {
     window.addEventListener('hashchange', close)
     return () => { document.removeEventListener('mousedown', away); window.removeEventListener('hashchange', close) }
     function close() { setOpen(false) }
-  }, [open])
+  }, [open, setOpen])
   const onKeyDown = (e) => {
     if (e.key !== 'Escape' || !open) return
     e.stopPropagation()

@@ -270,6 +270,7 @@ export default function App() {
       ? (target?.reason || target?.error || 'Could not read the report setting.') : '',
   }
   const allowed = (id) => (id !== 'health-report' || healthReport.enabled) && pageOn(switches, TABS.find((t) => t.id === id)?.gate || id)
+  const [partsOpen, setPartsOpen] = useState(false)
   const [showAccounts, setShowAccounts] = useState(false)
   const [showHeaderHelp, setShowHeaderHelp] = useState(false)
   const [showBrand, setShowBrand] = useState(false)
@@ -372,7 +373,8 @@ export default function App() {
   const opened = useRef('')
   const [, redraw] = useState(0)
   const waits = !allowed(tab) && opened.current === tab && pageHeld()
-  const shown = allowed(tab) || waits
+  // Keep an open job mounted so switching Automation off clears its preview but keeps the answers.
+  const shown = allowed(tab) || waits || ((partsOpen || showAccounts) && tab === 'automate' && opened.current === tab)
   useEffect(() => { opened.current = shown ? tab : '' }, [shown, tab])
   useEffect(() => {
     if (!waits) return undefined
@@ -486,7 +488,7 @@ export default function App() {
                 <UpdateButton />
                 <details key={tab}><summary aria-label="Help and settings">•••</summary>
                   <div className="more-pages">
-                    <div className="frame-tools"><PageHelp anchor={activeLabel} /><PartsMenu buttonRef={settingsBtnRef} note={settingsNote} onSettings={openSettings} /></div>
+                    <div className="frame-tools"><PageHelp anchor={activeLabel} /><PartsMenu open={partsOpen} setOpen={setPartsOpen} buttonRef={settingsBtnRef} note={settingsNote} onSettings={openSettings} /></div>
                   </div>
                 </details>
               </header>

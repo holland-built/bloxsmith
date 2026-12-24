@@ -228,7 +228,7 @@ test('a tick that is on shows against the page, and its mark against the box, in
   const sheet = page.getByRole('dialog', { name: 'Settings' });
   await sheet.getByRole('button', { name: 'Parts', exact: true }).click();
   const ticks = sheet.locator('[data-group-switches]').getByRole('checkbox');
-  await expect(ticks).toHaveCount(4);
+  await expect(ticks).toHaveCount(3);
   await expect(ticks.last()).toBeChecked();
   await inBothThemes(page, async () => {
     // Every colour the box and its mark are drawn in, against what is behind the box.

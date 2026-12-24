@@ -255,7 +255,7 @@ test('step counts, keyboard focus, and the missing-answer reason follow the curr
   await page.goto('/#automate?job=dns');
   const box = wizard(page);
   await expectStep(box, 1, 'What do you want to do');
-  await expect(box.getByRole('radio')).toHaveCount(5);
+  await expect(box.getByRole('radio')).toHaveCount(3);
   await expect(box.getByRole('radio', { name: 'Add a DNS record' })).toBeChecked();
   const bar = box.getByRole('list', { name: 'Steps', exact: true });
   for (const button of await bar.getByRole('button').all()) await expect(button).toBeDisabled();

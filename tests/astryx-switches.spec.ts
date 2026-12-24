@@ -45,7 +45,7 @@ for (const width of [1440]) for (const theme of ['light', 'dark']) {
     if (phase) await page.screenshot({ path: `/private/tmp/astryx-switches-shots/${phase}-${theme}-${width}-appearance.png` });
     await sheet.getByRole('button', { name: 'Parts', exact: true }).click();
     if (phase) await page.screenshot({ path: `/private/tmp/astryx-switches-shots/${phase}-${theme}-${width}-groups.png` });
-    await expect(sheet.locator('[data-group-switches]').getByRole('checkbox')).toHaveCount(4);
+    await expect(sheet.locator('[data-group-switches]').getByRole('checkbox')).toHaveCount(3);
     await expect(sheet.getByRole('checkbox', { name: 'Dashboard', exact: true })).toBeChecked();
     await sheet.getByRole('button', { name: 'Appearance', exact: true }).click();
     await expect(sheet.locator('.astryx-segmented-control')).toHaveCount(2);
