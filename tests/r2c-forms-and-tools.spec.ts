@@ -40,11 +40,12 @@ test('R2-D2: the Drift page is called "Compare a site", with a Compare button', 
   await expect(page.getByText(/drift/i)).toHaveCount(0);
 });
 
-// R2-D3: the Tags form picks template and site from lists, and sizes in plain words.
-test('R2-D3: Editor Tags picks the site template and site from lists', async ({ page }) => {
+// R2-D3: the Tags form picks one block from a list, sized in plain words. A
+// site template or a site (every block of a site at once) is not offered:
+// that left Bloxsmith on 2026-12-24.
+test('R2-D3: Editor Tags picks one address block from a list, never a site', async ({ page }) => {
   let sent: Record<string, unknown> | null = null;
   await page.route('**/api/retag/block', r => { sent = r.request().postDataJSON(); return r.fulfill(json({ ok: true, dry_run: true })); });
-  await page.route('**/api/templates*', (r) => r.fulfill(json([{ name: 'amer-site-1', type: 'site' }])));
   await page.route('**/api/ipam/blocks*', (r) => r.fulfill(json({ blocks: [
     { id: 'b1', address: '10.20.0.0', cidr: 16, name: 'core', tags: { Site: 'dallas-01' } },
   ] })));
@@ -52,18 +53,16 @@ test('R2-D3: Editor Tags picks the site template and site from lists', async ({ 
   await goToWizardStep(page, 2);
   const form = wizard(page);
   await pickOption(form.getByRole('combobox', { name: 'IP space' }), { label: 'Baseline Space' });
-  await expect(form.getByRole('combobox', { name: 'Address block' }).locator('option', { hasText: '10.20.0.0/16 (65,536 addresses)' })).toBeAttached();
-  // Retagging a whole site must not require choosing one address block first.
-  await expect(form.getByRole('button', { name: 'Next', exact: true })).toBeEnabled();
+  const blocks = form.getByRole('combobox', { name: 'Address block' });
+  await expect(blocks.locator('option', { hasText: '10.20.0.0/16 (65,536 addresses)' })).toBeAttached();
+  // One block must be picked before Next.
+  await expect(form.getByRole('button', { name: 'Next', exact: true })).toBeDisabled();
+  await pickOption(blocks, { label: '10.20.0.0/16 (65,536 addresses), core' });
   await goToWizardStep(page, 3);
-  await expect(form.getByRole('combobox', { name: 'Site template' }).locator('option', { hasText: 'amer-site-1' })).toBeAttached();
-  await expect(form.getByRole('combobox', { name: 'Site', exact: true }).locator('option', { hasText: 'dallas-01' })).toBeAttached();
+  await expect(form.getByRole('combobox', { name: /Site/ })).toHaveCount(0);
   await expect(form.getByText(/number after the slash/)).toHaveCount(0);
-  await expect(form.getByRole('combobox', { name: 'Address block' })).toHaveCount(0);
-  await pickOption(form.getByRole('combobox', { name: 'Site template' }), { label: 'amer-site-1' });
-  await pickOption(form.getByRole('combobox', { name: 'Site', exact: true }), { label: 'dallas-01' });
   await checkWizard(page);
-  await expect.poll(() => sent).toEqual({ ip_space: 'Baseline Space', template: 'amer-site-1', site: 'dallas-01', dry: true });
+  await expect.poll(() => sent).toEqual({ ip_space: 'Baseline Space', address: '10.20.0.0', cidr: 16, dry: true });
 });
 
 // R2-D4 and D6: one name per thing.
@@ -180,15 +179,12 @@ test('R2-D3: Editor Tags lists only the picked IP space\'s blocks', async ({ pag
   await goToWizardStep(page, 2);
   const form = wizard(page);
   const blocks = form.getByRole('combobox', { name: 'Address block' });
-  const sites = form.getByRole('combobox', { name: 'Site', exact: true });
   // Nothing to pick until a space is chosen.
   await expect(blocks).toBeDisabled();
-  await expect(sites).toHaveCount(0);
 
   await pickOption(form.getByRole('combobox', { name: 'IP space' }), { label: 'Space B' });
   await expect(blocks).toBeEnabled();
   await expect(blocks.locator('option')).toHaveCount(2); // placeholder + B
-  await expect(sites.locator('option', { hasText: 'site-a' })).toHaveCount(0);
   await pickOption(blocks, { index: 1 });
 
   // A new space clears the block picked in the old one.
@@ -196,7 +192,6 @@ test('R2-D3: Editor Tags lists only the picked IP space\'s blocks', async ({ pag
   await expect(blocks).toHaveValue('');
   await pickOption(blocks, { index: 1 });
   await goToWizardStep(page, 3);
-  await expect(sites.locator('option', { hasText: 'site-b' })).toHaveCount(0);
   await checkWizard(page);
   await expect.poll(() => sent).not.toBeNull();
   expect(sent).toMatchObject({ ip_space: 'Space A', address: '10.20.0.0', cidr: 16 });

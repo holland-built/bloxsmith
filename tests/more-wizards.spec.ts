@@ -72,12 +72,19 @@ test('a failed Editor preview shows its error once and offers Preview again', as
   await expect(box.getByRole('button', { name: 'Preview', exact: true })).toBeEnabled();
 });
 
-test('a site-only Tags link can use the default IP space without choosing a block', async ({ page }) => {
+// Changing the tags of a whole site left Bloxsmith on 2026-12-24.
+test('an old site-only Tags link asks for one address block and sends nothing', async ({ page }) => {
   const sent: Record<string, unknown>[] = [];
   await page.route('**/api/retag/block', r => { sent.push(r.request().postDataJSON()); return r.fulfill({ json: { ok: true, dry_run: true } }); });
   await page.goto('/#automate?job=edit&type=tags&site=branch');
-  await goToWizardStep(page, 4);
-  await expect.poll(() => sent).toEqual([{ site: 'branch', dry: true }]);
+  await goToWizardStep(page, 2);
+  const box = wizard(page);
+  await expectStep(box, 2, 'Find it by name');
+  await expect(box.getByRole('combobox', { name: 'Address block' })).toBeVisible();
+  await expect(box.getByRole('combobox', { name: /Site/ })).toHaveCount(0);
+  await expect(box.getByRole('button', { name: 'Next', exact: true })).toBeDisabled();
+  await page.waitForTimeout(300);
+  expect(sent).toEqual([]);
 });
 
 test('another job’s address step cannot preview the kept Editor or lose its answers', async ({ page }) => {
