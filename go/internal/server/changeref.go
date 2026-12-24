@@ -11,7 +11,6 @@ import (
 
 	"bloxsmith/internal/edit"
 	"bloxsmith/internal/httpx"
-	"bloxsmith/internal/provision"
 )
 
 // CHANGE REFERENCE, server side. The setting is per tenant (vault.RequireRef),
@@ -49,28 +48,6 @@ type refCtxKey struct{}
 func ctxRef(r *http.Request) string {
 	s, _ := r.Context().Value(refCtxKey{}).(string)
 	return s
-}
-
-// blockPreviewRoutes are the two block routes whose handler treats a missing or
-// truthy "dry" as a preview that writes nothing (provision.TruthyDry, the same
-// parse the handler uses). They are not in dryPreviewPosts, so the read-only
-// lock still refuses them; the reference gate must not ask on a preview.
-var blockPreviewRoutes = map[string]bool{"/api/provision/block": true, "/api/teardown/block": true}
-
-func blockPreview(r *http.Request, path string) bool {
-	if r.Method != http.MethodPost || !blockPreviewRoutes[path] || r.Body == nil {
-		return false
-	}
-	raw, err := io.ReadAll(io.LimitReader(r.Body, maxBody+1))
-	r.Body = io.NopCloser(io.MultiReader(bytes.NewReader(raw), r.Body))
-	if err != nil || len(raw) > maxBody {
-		return false
-	}
-	b := map[string]any{}
-	if len(raw) > 0 && json.Unmarshal(raw, &b) != nil {
-		return false
-	}
-	return provision.TruthyDry(b["dry"])
 }
 
 // carryRef puts ref (or, for "", nothing) where the handler reads it. Bodies
@@ -131,10 +108,6 @@ func carryRef(r *http.Request, ref string) {
 func (d *Deps) refGate(w http.ResponseWriter, r *http.Request, id, path string) (*http.Request, bool) {
 	if d.Vault == nil || !d.Vault.RequireRef(id) {
 		carryRef(r, "") // setting off: a ref sent anyway is dropped, nothing else changes
-		return r, true
-	}
-	if blockPreview(r, path) {
-		carryRef(r, "")
 		return r, true
 	}
 	ref, ok := refFrom(r)

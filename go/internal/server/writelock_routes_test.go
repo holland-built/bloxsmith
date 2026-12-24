@@ -167,10 +167,7 @@ func TestEveryWriteRouteIsClassified(t *testing.T) {
 // TestKnownDestructiveRoutesAreGated puts a real request through the real
 // server and requires it to come back refused.
 var knownDestructiveRoutes = []struct{ method, path string }{
-	{"POST", "/api/teardown/block"},
 	{"GET", "/api/provision/stream"},
-	{"POST", "/api/provision/block"},
-	{"POST", "/api/retag/block"},
 	{"POST", "/api/selfservice/allocate"},
 	{"POST", "/api/dns/records"},
 	{"DELETE", "/api/dns/records/some-record-id"},

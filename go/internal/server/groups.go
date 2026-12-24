@@ -74,7 +74,7 @@ var routeGroups = map[group][]string{
 		"/api/csp/assets/preview", "/api/csp/assets/apply", "/api/csp/assets/undo",
 		"/api/ipam/addresses", "/api/ipam/addresses/", "/api/dns/records", "/api/dns/records/",
 		"/api/selfservice/allocate", "/api/edit/", "/api/edit/{type}/find",
-		"/api/provision/block", "/api/teardown/block", "/api/retag/block", "/api/provision/stream",
+		"/api/provision/stream",
 		"/api/lists/inforank", "/api/lists/busiest", "/api/lists/never-add", "/api/lists/targets",
 		"/api/lists/apply", "/api/lists/watches", "/api/lists/watch", "/api/lists/proposal/apply",
 		"/api/block-domain", "/api/unblock-domain", "/api/made/find", "/api/made/delete", "/api/made/restore",

@@ -108,6 +108,4 @@ test('Edit anything else lists its one write in words, never as JSON', () => {
   assert.ok(!JSON.stringify(p.tech).includes('{'))
   const u = editorLines({ type: 'subnet', noun: 'network', isUpdate: true, res: {}, body: { comment: '', tags: { a: 'b' } }, labels: { comment: 'Comment', tags: 'Tags' }, itemName: '10.1.0.0/24' })
   assert.deepEqual(u.lines.map((l) => [l.title, l.sub]), [['Change network 10.1.0.0/24', 'Clear comment. Set tags to a=b.']])
-  const t = editorLines({ type: 'tags', res: { changed: [{ address: '10.0.0.0/8', status: 'Active' }] } })
-  assert.deepEqual(t.lines.map((l) => l.title), ['Set Status to Active on address block 10.0.0.0/8'])
 })

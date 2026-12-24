@@ -83,11 +83,6 @@ var tenantWriteAuditEvents = map[string][]string{
 	// --- provisioning and teardown streams (SSE, hence GET) ------------------
 	"GET /api/provision/stream": {"provision-subnet", "provision-subnet-error", "provision-subnet-unknown"},
 
-	// --- address blocks ------------------------------------------------------
-	"POST /api/provision/block": {"provision-block", "provision-block-error"},
-	"POST /api/teardown/block":  {"teardown-block", "teardown-block-error"},
-	"POST /api/retag/block":     {"retag-block", "retag-block-error"},
-
 	// --- DNS and IPAM edits --------------------------------------------------
 	"POST /api/lists/apply":          {"site-list-apply"},
 	"POST /api/lists/proposal/apply": {"site-list-sync"},
@@ -649,7 +644,7 @@ func TestTenantWriteAuditHarvestResolvesTheHardShapes(t *testing.T) {
 		// Reached only through a deferred call: recoverStream.
 		{"GET /api/provision/stream", "stream-aborted", "an event reached only through a deferred call"},
 		// Reached through a helper the handler calls for its own reasons.
-		{"POST /api/teardown/block", "rbac_denied", "an event reached through roleGate"},
+		{"POST /api/selfservice/allocate", "rbac_denied", "an event reached through roleGate"},
 	}
 	for _, tc := range cases {
 		got := h.eventsFor(handlers[tc.pattern])

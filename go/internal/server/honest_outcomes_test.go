@@ -7,7 +7,6 @@ import (
 	"net/http/httptest"
 	"path/filepath"
 	"strings"
-	"sync/atomic"
 	"testing"
 
 	"bloxsmith/internal/audit"
@@ -200,47 +199,6 @@ func TestReserveCreate_NoClearAnswerIsAudited(t *testing.T) {
 				t.Fatalf("audit says the address is still reserved, which is not known: %v", detail)
 			}
 		})
-	}
-}
-
-func TestRetagRoute_AcceptedPatchIsNotReportedAsChanged(t *testing.T) {
-	base := partialRetagUpstream(false)
-	var patches atomic.Int32
-	d, logPath := newResidualDeps(t, func(w http.ResponseWriter, r *http.Request) {
-		if r.Method == "PATCH" && patches.Add(1) == 2 {
-			w.WriteHeader(202)
-			return
-		}
-		base(w, r)
-	})
-	rr := httptest.NewRecorder()
-	d.retagBlock(rr, retagRequest(""), map[string]any{"template": retagTemplate, "status": "reserved", "dry": "0"})
-	if rr.Code < 500 || patches.Load() != 2 {
-		t.Fatalf("= %d after %d patches: %s", rr.Code, patches.Load(), rr.Body.String())
-	}
-	detail := uaOnly(t, logPath, "retag-block", "one block was re-tagged and one is unknown")
-	if detail["count"] != float64(1) || detail["unconfirmed"] != float64(1) {
-		t.Fatalf("audit detail = %v, want count 1 and unconfirmed 1", detail)
-	}
-}
-
-func TestTeardownBlockRoute_AcceptedDeleteIsAudited(t *testing.T) {
-	base := partialBlockTeardownUpstream()
-	d, logPath := newResidualDeps(t, func(w http.ResponseWriter, r *http.Request) {
-		if r.Method == "DELETE" {
-			w.WriteHeader(202)
-			return
-		}
-		base(w, r)
-	})
-	d.StateDir = t.TempDir()
-	r := httptest.NewRequest("POST", "/api/teardown/block", nil)
-	r.RemoteAddr = "127.0.0.1:12345"
-	d.teardownBlock(httptest.NewRecorder(), r, map[string]any{
-		"template": blocksTeardownTemplate, "dry": "0", "confirm": blocksTeardownTemplate})
-	detail := uaOnly(t, logPath, "teardown-block", "both deletes got a 202")
-	if detail["unconfirmed"] != float64(2) {
-		t.Fatalf("audit detail = %v, want unconfirmed 2", detail)
 	}
 }
 

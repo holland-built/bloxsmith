@@ -95,7 +95,7 @@ func (e *Engine) readAllHosts() ([]any, error) {
 				"reporting success.", hostReadCap, len(rows))
 		}
 		batch, body, err := e.Rest.GetPageStrict("/api/ddi/v1/ipam/host", map[string]string{
-			"_limit": itoa(hostPageSize), "_offset": itoa(offset), "_is_total_size_needed": "true"})
+			"_limit": strconv.Itoa(hostPageSize), "_offset": strconv.Itoa(offset), "_is_total_size_needed": "true"})
 		if err != nil {
 			return nil, err
 		}

@@ -160,27 +160,6 @@ func TestReplaceSharedPick_UnknownDeleteStops(t *testing.T) {
 	}
 }
 
-func TestRetagRoute_EarlierUnconfirmedSurvivesARefusal(t *testing.T) {
-	base := partialRetagUpstream(false)
-	var patches atomic.Int32
-	d, logPath := newResidualDeps(t, func(w http.ResponseWriter, r *http.Request) {
-		if r.Method == "PATCH" {
-			w.WriteHeader(map[int32]int{1: 202, 2: 403}[patches.Add(1)])
-			return
-		}
-		base(w, r)
-	})
-	rr := httptest.NewRecorder()
-	d.retagBlock(rr, retagRequest(""), map[string]any{"template": retagTemplate, "status": "reserved", "dry": "0"})
-	if body := rr.Body.String(); !strings.Contains(body, `"unconfirmed"`) || !strings.Contains(body, "10.1.0.0") ||
-		!strings.Contains(body, "may or may not") {
-		t.Fatalf("= %d %s", rr.Code, body)
-	}
-	if detail := uaOnly(t, logPath, "retag-block-error", "block A is unknown, block B refused"); detail["unconfirmed"] != float64(1) {
-		t.Fatalf("audit = %v", detail)
-	}
-}
-
 func TestDeskRemove_RefusedRetryAfterUnknownStaysUnknown(t *testing.T) {
 	d, f, _ := newDeskDeps(t)
 	deskPost(t, d, d.deskRun, "/api/desk/run", `{"job":"network","input":`+networkInput+`,"dry":false}`)

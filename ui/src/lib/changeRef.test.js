@@ -120,7 +120,6 @@ test('ticket prompts cover Undo all and previews that the server gates before Ap
   for (const file of ['components/OldLabs', 'components/OldExamples']) {
     assert.match(read(file), /disabled=\{[^}]*refGate\.blocked/)
   }
-  assert.ok(read('tabs/Editor').includes("previewGate: type === 'tags'"))
   const wizard = read('components/Wizard')
   assert.ok(wizard.includes('previewGate?.box') && wizard.includes('previewGate?.blocked'))
 })

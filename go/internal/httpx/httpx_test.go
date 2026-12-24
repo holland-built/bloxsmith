@@ -233,14 +233,14 @@ func TestWriteGuard_LoopbackPOST_StillAllowed(t *testing.T) {
 	// A browser ALWAYS sends Origin on POST, so the allowlist already covers
 	// the cross-origin case; tokenless CLI scripting keeps working.
 	g := testGuard()
-	if !guarded(g, req("POST", "/api/retag/block", nil)) {
+	if !guarded(g, req("POST", "/api/selfservice/allocate", nil)) {
 		t.Fatal("a tokenless loopback POST was rejected — CLI writes are broken")
 	}
 }
 
 func TestWriteGuard_ForeignOriginPOST_Rejected(t *testing.T) {
 	g := testGuard()
-	if guarded(g, req("POST", "/api/retag/block", map[string]string{"Origin": "https://evil.example"})) {
+	if guarded(g, req("POST", "/api/selfservice/allocate", map[string]string{"Origin": "https://evil.example"})) {
 		t.Fatal("a cross-origin POST was authorized")
 	}
 }

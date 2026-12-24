@@ -8,7 +8,6 @@ export function siteListNeeds({ source, choose = false, domains = [], left = [],
   ]
 }
 
-export function editorFindNeeds({ type, editId, creating }) {
-  if (type === 'tags') return []
+export function editorFindNeeds({ editId, creating }) {
   return editId || creating ? [] : ['find and pick an item, or choose Make a new one']
 }

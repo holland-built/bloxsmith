@@ -119,20 +119,12 @@ function said(v) {
 }
 
 // Edit anything else (Editor.jsx, edit/resources.go): one write, a create or
-// a change of the item picked, or for block tags one change per address
-// block found. body is what the preview sent; labels names each field.
+// a change of the item picked. body is what the preview sent; labels names
+// each field.
 export function editorLines({ type, noun, isUpdate, res, body = {}, labels = {}, itemName = '' }) {
   if (!res) return { lines: [], tech: [], about: {} }
   const fields = Object.entries(body).filter(([k]) => k !== 'dry')
   const tech = fields.map(([k, v]) => `${labels[k] || k}: ${said(v)}`)
-  if (type === 'tags') {
-    const changed = Array.isArray(res.changed) ? res.changed : []
-    return {
-      lines: changed.map((b, i) => ({ key: `b${i}`, fixed: true, title: `Set Status to ${b.status} on address block ${b.address}` })),
-      tech: changed.map((b) => `Change the Status tag on address block ${b.address} to ${b.status}`),
-      about: {},
-    }
-  }
   if (isUpdate) {
     const what = fields.map(([k, v]) => (v === '' ? `Clear ${String(labels[k] || k).toLowerCase()}` : `Set ${String(labels[k] || k).toLowerCase()} to ${said(v)}`))
     return {
