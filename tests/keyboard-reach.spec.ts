@@ -90,12 +90,12 @@ async function expectPaintsOnFocus(target: Locator, where: string) {
   ).toBe(true);
 }
 
-// Every tab whose filter controls came from the shared class string. All eleven,
-// not the seven the first draft covered: Drift, Editor, Provision and SelfService
-// each define their own `inputCls` from the same source and were missed.
+// Every tab whose filter controls came from the shared class string, not only the
+// seven the first draft covered: Editor and SelfService each define their own
+// `inputCls` from the same source and were missed.
 const FILTER_TABS = [
   'overview', 'network', 'infra', 'assets', 'audit', 'incidents', 'dns',
-  'drift', 'automate?job=edit', 'automate?job=network&more=1', 'automate',
+  'automate?job=edit', 'automate?job=ip&more=1', 'automate',
 ];
 
 for (const tab of FILTER_TABS) {

@@ -54,13 +54,13 @@ for (const [id, path, held, shown] of [
   await expect(page.getByRole('main')).toContainText('You can leave this page. It keeps reading.');
   // The seconds count while it reads.
   await expect(facts(page)).toContainText(/· [2-9] s/, SLOW);
-  await go(page, '#drift');
-  await expect(page.getByRole('heading', { level: 1, name: 'Compare a site' })).toBeVisible();
+  await go(page, '#protected-names');
+  await expect(page.getByRole('heading', { level: 1, name: 'Risky names' })).toBeVisible();
   await expect(facts(page)).toHaveCount(0);
   await go(page, `#${id}`);
   // Still the same run: its seconds went on.
   await expect(facts(page)).toContainText(/Reading now · ([2-9]|\d\d) s/, { timeout: 900 });
-  await go(page, '#drift');
+  await go(page, '#protected-names');
   await expect(facts(page)).toHaveCount(0);
   release();
   await page.waitForTimeout(400);
@@ -212,7 +212,7 @@ test('6: turning the report off or switching account in another tab is right her
   const state = await world(page, 'health-report');
   await expect(page.locator('.hr-verdict')).toBeVisible(SLOW);
   const other = await secondTab(context, state);
-  await other.goto(`${baseURL}/#drift`);
+  await other.goto(`${baseURL}/#protected-names`);
   await expect(other.locator('main h1')).toBeVisible(SLOW);
   // Settings in the other tab turns the report off.
   state.gate = false;
@@ -303,7 +303,7 @@ test('F: coming back shows the time it was read, not the time it was drawn', asy
   await world(page, 'visibility');
   await expect(page.locator('[data-finding]')).toHaveCount(19, SLOW);
   const at = await facts(page).textContent();
-  await go(page, '#drift');
+  await go(page, '#protected-names');
   await expect(facts(page)).toHaveCount(0);
   await page.clock.setFixedTime(new Date(FIXED_NOW.getTime() + 3 * 60_000));
   await page.goBack();
@@ -338,7 +338,7 @@ for (const [id, path, body, mark] of [
   await page.route(`**${path}*`, (r) => json(r, body(state.account)));
   await page.goto(`/#${id}`);
   await expect(page.getByRole('main')).toContainText(mark('A'), SLOW);
-  await go(page, '#drift');
+  await go(page, '#protected-names');
   await expect(facts(page)).toHaveCount(0);
   const header = page.locator('.frame-conn-body').first();
   await to('B'); await expect(header).toContainText('Account B', SLOW);
@@ -379,12 +379,12 @@ for (const [id, path, body, mark] of [
 
 test("review 2: the server's own \"off\" answer shows that the report is off, not that the key is refused", async ({ page }) => {
   let gate = true;
-  await world(page, 'drift', async (p) => {
+  await world(page, 'protected-names', async (p) => {
     await p.route('**/api/vault/write-target', (r) => json(r, target('baseline-tenant', { health_report: gate })));
     // healthReportGate in go/internal/server/health_report.go.
     await p.route('**/api/health-report', (r) => { gate = false; return json(r, { ok: false, error: 'off' }, 403); });
   });
-  await expect(page.getByRole('heading', { level: 1, name: 'Compare a site' })).toBeVisible(SLOW);
+  await expect(page.getByRole('heading', { level: 1, name: 'Risky names' })).toBeVisible(SLOW);
   await go(page, '#health-report');
   const report = page.locator('[data-health-report]');
   await expect(report).toContainText('The Grid health report is off for Baseline Tenant.', SLOW);
@@ -503,7 +503,7 @@ for (const theme of ['light', 'dark']) {
     test.setTimeout(90_000);
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.addInitScript(t => localStorage.setItem('theme', t), theme);
-    await world(page, 'drift');
+    await world(page, 'protected-names');
     for (const [id] of PAGES) await test.step(id, async () => {
       await go(page, `#${id}`);
       await expect(facts(page)).toContainText('Took', SLOW);

@@ -89,55 +89,6 @@ test('1: Made in Bloxsmith says how a whole job\'s removal ended', async ({ page
   await expect(job).toContainText('Infoblox said no: this item is in use.');
 });
 
-const TARGETS = { ok: true, lists: [], policies: [{ id: 7, name: 'Office', rules: [] }], redirects: [] };
-const PLAN = { ok: true, dry_run: true, fingerprint: 'fp-1', account: OLD, list: { name: 'top-sites', new: true, will_add: 1, already_there: 0, also_used_by: [] },
-  policy: { id: 7, name: 'Office', adds_rule: true, existing_rule: 0, after: [{ type: 'custom_list', data: 'top-sites', action: 'action_block' }] }, sample: ['example.com'] };
-async function lists(page: Page) {
-  await oldOnly(page, '**/api/lists/targets', TARGETS);
-  await page.route('**/api/lists/never-add', (r) => json(r, { ok: true, sites: [] }));
-  await page.route('**/api/lists/watches', (r) => json(r, { ok: true, watches: {} }));
-}
-
-test('2: Block or allow websites stays on the change being sent, then says Done', async ({ page }) => {
-  await install(page);
-  await lists(page);
-  await page.route('**/api/lists/proposals', (r) => json(r, { ok: true, proposals: [] }));
-  const add = await held(page, '**/api/lists/apply', PLAN);
-  await page.goto('/#lists');
-  await page.getByRole('textbox', { name: 'One website per line, or separated by commas' }).fill('example.com');
-  await goToWizardStep(page, 2);
-  await page.getByRole('textbox', { name: 'New list name' }).fill('top-sites');
-  await goToWizardStep(page, 3);
-  await pickOption(page.getByRole('combobox', { name: 'Policy', exact: true }), '7');
-  await checkWizard(page);
-  await page.getByRole('button', { name: /^Make these 2 changes/ }).click();
-  await add.arrived();
-  await switchAccount(page);
-  await expect(wizard(page).locator('.wizard-count strong')).toHaveText('4 of 5');
-  await add.answer({ ...PLAN, dry_run: undefined, steps: { list: { added: 1 }, policy: { position: 1 } } });
-  await expectStep(wizard(page), 5, 'Done');
-  await expect(page.getByText('Done. top-sites gained 1 website')).toBeVisible();
-});
-
-test('2: a daily proposal stays while its approval is sent, and its result until the next press', async ({ page }) => {
-  await install(page);
-  await lists(page);
-  await oldOnly(page, '**/api/lists/proposals', { ok: true, proposals: [{ list_id: 5, list_name: 'vip', proposal: { at: 't-1', add: ['example.com'], drop: [], risky: [], unchecked: 0 } }] });
-  const approve = await held(page, '**/api/lists/proposal/apply', { ok: true, dry_run: true, fingerprint: 'fp-9', drop: [], account: OLD });
-  await page.goto('/#lists');
-  const proposal = page.locator('[data-proposal="5"]');
-  await proposal.getByRole('button', { name: 'Preview' }).click();
-  await proposal.getByRole('button', { name: /^(Approve|Make)/ }).click();
-  await approve.arrived();
-  await switchAccount(page);
-  await expect(proposal).toBeVisible();
-  await approve.answer({ ok: true, add: { to_add: ['example.com'] }, drop: [] });
-  await expect(proposal).toContainText('Done. vip: 1 website added');
-  // The next press takes the page to the account in use.
-  await page.getByRole('heading', { level: 1 }).click();
-  await expect(proposal).toHaveCount(0);
-});
-
 test('3: a half-built chart keeps its choices when the menus are read again', async ({ page }) => {
   await install(page);
   await page.route('**/api/chart?*', (r) => json(r, { status: 'ok', query: {}, rows: [{ 'DhcpLeaseActivityV1.lease_op': 'Update', 'DhcpLeaseActivityV1.total_count': '4701' }] }));

@@ -176,7 +176,6 @@ test('worst first: outages before full networks, then zone reviews', async ({ pa
     { key: 'dns-ttl-anomaly', category: 'dns-ttl-anomaly', severity: 'warn', count: 1, message: 'zone with a low TTL' },
     { key: 'power', category: 'power', severity: 'crit', count: 1, message: 'an outside incident' },
   ], signals: [] }));
-  await page.route('**/api/lists/proposals', (r) => json(r, { ok: true, proposals: [{ list_id: 7, list_name: 'top-sites', proposal: { add: ['a.example', 'b.example'], drop: ['c.example'] } }] }));
   await open(page);
   const order = await keys(page);
   const at = (k: string) => { const i = order.findIndex(id => id.includes(k)); expect(i, k + ' in ' + order).toBeGreaterThanOrEqual(0); return i; };
@@ -204,7 +203,6 @@ const UNPROVEN: [string, (page: Page) => Promise<unknown>][] = [
   ['only some hosts were read', (p) => dataIs(p, (d) => { d._totals.hosts = 900; })],
   ['the network totals are short', (p) => dataIs(p, (d) => { d._totals.degraded = true; })],
   ['incident readings were cut short', (p) => p.route('**/api/incidents', (r) => json(r, { incidents: [], signals: [], signals_degraded: true }))],
-  ['the list changes failed', (p) => p.route('**/api/lists/proposals', (r) => json(r, { error: 'boom' }, 400))],
   ['the events are a sample', (p) => p.route('**/api/hub/security*', (r) => json(r, { ...QUIET, complete: false, truncated: true }))],
   ['a service was not fully checked', (p) => p.route('**/api/hub/health*', (r) => json(r, [UP[0], UP[1], { ...UP[2], status: 'unknown', availability: 'partial' }]))],
   ['the server sent an earlier copy', (p) => dataIs(p, (d) => { d._totals.stale = true; })],
@@ -229,7 +227,7 @@ test('never "All clear" while a reading is still on its way', async ({ page }) =
   await calm(page);
   let go = () => {};
   const wait = new Promise<void>((done) => { go = done; });
-  await page.route('**/api/lists/proposals', async (r) => { await wait; await json(r, { ok: true, proposals: [] }); });
+  await page.route('**/api/hub/security*', async (r) => { await wait; await r.fallback(); });
   await page.goto('/#overview');
   await expect(page.locator('[data-panel-id="overview-hosts"]')).toContainText(/\d/, SLOW);
   await expect(status(page)).toContainText('Checking…');
@@ -590,14 +588,13 @@ test('after a failed Try again, a later automatic check moves neither the keyboa
 test('an account that may only look opens the rows and their pages, and nothing is sent', async ({ page }) => {
   await installBaselineWorld(page);
   await page.route('**/api/vault/write-target', (r) => json(r, { known: true, tenant: 'baseline/-', label: 'Baseline', writable: false }));
-  await page.route('**/api/lists/proposals', (r) => json(r, { ok: true, proposals: [{ list_id: 7, list_name: 'top-sites', proposal: { add: ['a.example'], drop: [] } }] }));
   const sent = requests(page);
   await open(page);
   await row(page, NETWORK).getByRole('link').click();
   await expect(page).toHaveURL(/#dossier\?/);
   await page.goBack();
-  await page.locator('[data-board-row="Security"] a[href="#lists"]').click();
-  await expect(page).toHaveURL(/#lists$/);
+  await page.locator('[data-board-row="Security"] th a[href="#security"]').click();
+  await expect(page).toHaveURL(/#security$/);
   await page.waitForLoadState('networkidle');
   expect(sent.filter((s) => !s.startsWith('GET '))).toEqual([]);
 });

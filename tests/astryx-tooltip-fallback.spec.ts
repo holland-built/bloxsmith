@@ -108,8 +108,8 @@ test('Tip migration records the cold chart-free route bytes', async ({ page }, t
     if (!/\.(js|css)$/.test(file)) return;
     pending.push(response.body().then(body => bytes.set(file, body.length)));
   });
-  await page.goto('/#automate?job=network');
-  await expect(page.locator('[data-wizard="job-network"] .wizard-count strong')).toHaveText('1 of 5');
+  await page.goto('/#automate?job=ip');
+  await expect(page.locator('[data-wizard="job-ip"] .wizard-count strong')).toHaveText('1 of 4');
   await page.waitForLoadState('networkidle');
   await Promise.all(pending);
   const totals = Object.fromEntries(['js', 'css'].map(extension => [extension,

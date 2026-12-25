@@ -37,9 +37,9 @@ for (const width of [1440]) for (const theme of ['light', 'dark']) {
         await writeFile(`/private/tmp/astryx-fields-shots/pairs-${theme}-${width}-${place}.json`, JSON.stringify(pairs, null, 2));
       }
     };
-    await page.goto('/#provision');
-    await expect(page.locator('[data-devices-input]')).toBeVisible();
-    await shot('provision');
+    await page.goto('/#automate?job=ip&more=1');
+    await expect(page.getByRole('textbox', { name: 'Name (optional)', exact: true })).toBeVisible();
+    await shot('reserve');
     await openSettings(page);
     const sheet = page.getByRole('dialog', { name: 'Settings' });
     await sheet.getByRole('button', { name: 'Integrations', exact: true }).click();
@@ -77,21 +77,23 @@ for (const width of [1440]) for (const theme of ['light', 'dark']) {
 // master: measured 556,660 B (2026-12-11). Later steps on the same route
 // (Skeleton, dialogs) share the route budget, so this follows it: 562,000 B.
 // The TextInput/TextArea chunk check below is what catches Astryx fields.
+// That route was Create a network until it moved to Proxblox; it is
+// now Reserve an IP, held to the same number.
 const NEAR_MASTER_JS = 562_000;
 
-test('Create a network keeps its JavaScript near master', async ({ page }) => {
+test('Reserve an IP keeps its JavaScript near master', async ({ page }) => {
   const bytes = new Map<string, number>();
   const pending: Promise<unknown>[] = [];
   page.on('response', res => {
     const file = new URL(res.url()).pathname;
     if (file.endsWith('.js')) pending.push(res.body().then(b => bytes.set(file, b.length)));
   });
-  await page.goto('/#automate?job=network');
-  await expect(page.locator('[data-wizard="job-network"] .wizard-count strong')).toHaveText('1 of 5');
+  await page.goto('/#automate?job=ip');
+  await expect(page.locator('[data-wizard="job-ip"] .wizard-count strong')).toHaveText('1 of 4');
   await page.waitForLoadState('networkidle');
   await Promise.all(pending);
   const total = [...bytes.values()].reduce((a, b) => a + b, 0);
-  console.log(`astryx-fields: /#automate?job=network pulled ${total} B of JavaScript`);
+  console.log(`astryx-fields: /#automate?job=ip pulled ${total} B of JavaScript`);
   expect([...bytes.keys()].filter(file => /FieldControl|TextInput|TextArea/.test(file))).toEqual([]);
   expect(total, `pulled ${total} B of JavaScript`).toBeLessThanOrEqual(NEAR_MASTER_JS);
 });
@@ -120,17 +122,5 @@ test('a native field keeps focus, selection, autocomplete, Enter and its error',
   await expect(pass).toHaveCSS('border-top-color', red);
   // Text boxes keep the shared FIELD_CLS height, so they match the selects beside them.
   expect(await pass.evaluate(el => getComputedStyle(el).paddingTop)).toBe('6px');
-
-  // Multiline fields use the same entry point and keep edits and selection.
-  await page.unroute('**/api/vault/status*');
-  await page.goto('/#lists');
-  await page.reload();
-  await page.getByRole('radio', { name: 'Paste them in' }).check();
-  const area = page.getByRole('textbox', { name: 'One website per line, or separated by commas' });
-  await expect(area).toHaveClass(/\bax-textarea\b/);
-  await area.fill('example.com\nexample.org');
-  await area.evaluate((el: HTMLTextAreaElement) => el.setSelectionRange(2, 7));
-  await expect(area).toBeFocused();
-  await expect(area).toHaveValue('example.com\nexample.org');
-  expect(await area.evaluate((el: HTMLTextAreaElement) => [el.selectionStart, el.selectionEnd])).toEqual([2, 7]);
+  // The only multi-line field was on Block websites, which moved to Proxblox.
 });

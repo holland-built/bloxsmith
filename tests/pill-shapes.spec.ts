@@ -42,7 +42,8 @@ test('Do a job: choices use 9px corners inside a wizard with no card of its own'
   await installFixtures(page, 'automate');
   await page.goto('/#automate');
   const box = page.locator('[data-wizard]');
-  await expect(box.getByRole('radio')).toHaveCount(3);
+  await expect(box.getByRole('radio')).toHaveCount(2);
+  for (const name of ['Reserve an IP', 'Add a DNS record']) await expect(box.getByRole('radio', { name, exact: true })).toBeVisible();
   expect(await box.locator('.wizard-split').evaluate((e) => getComputedStyle(e).borderTopLeftRadius)).toBe('0px');
   for (const r of await box.locator('.wizard-choice').evaluateAll((els) => els.map((e) => getComputedStyle(e).borderTopLeftRadius))) expect(r).toBe('9px');
 });
