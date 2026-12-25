@@ -678,14 +678,14 @@ func TestVerificationFailuresAreTypedAndDownloadFailuresAreNot(t *testing.T) {
 	}
 	for name, a := range cases {
 		srv := startTestServer(t, a)
-		_, _, err := fetchVerifiedBinary(srv.URL+"/archive", srv.URL+"/sums", srv.URL+"/sig", testArchName)
+		_, err := fetchVerifiedBinary(srv.URL+"/archive", srv.URL+"/sums", srv.URL+"/sig", testArchName)
 		var rej *releaseRejectedError
 		if !errors.As(err, &rej) {
 			t.Errorf("%s: err %v is not a rejection", name, err)
 		}
 	}
 	srv := startTestServer(t, good)
-	_, _, err := fetchVerifiedBinary(srv.URL+"/missing", srv.URL+"/sums", srv.URL+"/sig", testArchName)
+	_, err := fetchVerifiedBinary(srv.URL+"/missing", srv.URL+"/sums", srv.URL+"/sig", testArchName)
 	var rej *releaseRejectedError
 	if err == nil || errors.As(err, &rej) {
 		t.Errorf("a failed download must not be a rejection: %v", err)
@@ -693,7 +693,7 @@ func TestVerificationFailuresAreTypedAndDownloadFailuresAreNot(t *testing.T) {
 	dead := httptest.NewServer(http.NotFoundHandler())
 	url := dead.URL
 	dead.Close()
-	_, _, err = fetchVerifiedBinary(url+"/archive", url+"/sums", url+"/sig", testArchName)
+	_, err = fetchVerifiedBinary(url+"/archive", url+"/sums", url+"/sig", testArchName)
 	if err == nil || errors.As(err, &rej) {
 		t.Errorf("a network failure must not be a rejection: %v", err)
 	}

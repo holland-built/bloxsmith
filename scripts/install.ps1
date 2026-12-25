@@ -408,18 +408,6 @@ failing, open an issue at https://github.com/$REPO/issues
         Move-Item -LiteralPath $srcExe -Destination $dest -Force
     }
 
-    # Keep any bundled templates beside the executable.
-    $templatesSrc = Join-Path (Split-Path -Parent $srcExe) 'templates'
-    if (Test-Path -LiteralPath $templatesSrc) {
-        $templatesDest = Join-Path $Prefix 'templates'
-        if (Test-Path -LiteralPath $templatesDest) { Remove-Item -LiteralPath $templatesDest -Recurse -Force }
-        try {
-            Copy-Item -LiteralPath $templatesSrc -Destination $templatesDest -Recurse -Force
-        } catch {
-            Write-Warning "could not install templates -> $templatesDest. $($_.Exception.Message)"
-        }
-    }
-
     Write-Host ''
     Write-Host "Installed bloxsmith $num -> $dest"
 

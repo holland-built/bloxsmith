@@ -516,7 +516,7 @@ func loadForegroundEnv() {
 // place where the app is assembled. Environment loading happens BEFORE this is
 // called and differs per path — that is the only difference between the two.
 func buildServer() (*http.Server, net.Listener, *config.Config, error) {
-	// Binary's own directory — vault fallback + templates default.
+	// Use the binary's directory as the vault fallback.
 	dir := "."
 	if exe, err := os.Executable(); err == nil {
 		dir = filepath.Dir(exe)

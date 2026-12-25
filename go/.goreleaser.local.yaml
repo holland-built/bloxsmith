@@ -62,7 +62,6 @@ archives:
     # LICENSE and NOTICE.md are staged into go/ by release-local.sh (see the
     # BSD-2-Clause note in go/.goreleaser.yaml).
     files:
-      - src: templates/**/*
       - src: LICENSE
       - src: NOTICE.md
     format_overrides:

@@ -122,15 +122,12 @@ func TestFetchVerifiedBinary_HappyPath(t *testing.T) {
 
 	srv := startTestServer(t, testServerAssets{archive: archive, sums: sums, sig: sig})
 
-	bin, gotArchive, err := fetchVerifiedBinary(srv.URL+"/archive", srv.URL+"/sums", srv.URL+"/sig", testArchName)
+	bin, err := fetchVerifiedBinary(srv.URL+"/archive", srv.URL+"/sums", srv.URL+"/sig", testArchName)
 	if err != nil {
 		t.Fatalf("expected success, got error: %v", err)
 	}
 	if !bytes.Equal(bin, want) {
 		t.Fatalf("extracted binary bytes = %q, want %q", bin, want)
-	}
-	if !bytes.Equal(gotArchive, archive) {
-		t.Fatal("returned archive bytes do not match what was served")
 	}
 }
 
@@ -146,7 +143,7 @@ func TestFetchVerifiedBinary_WrongSigningKeyRefused(t *testing.T) {
 
 	srv := startTestServer(t, testServerAssets{archive: archive, sums: sums, sig: sig})
 
-	_, _, err = fetchVerifiedBinary(srv.URL+"/archive", srv.URL+"/sums", srv.URL+"/sig", testArchName)
+	_, err = fetchVerifiedBinary(srv.URL+"/archive", srv.URL+"/sums", srv.URL+"/sig", testArchName)
 	if err == nil {
 		t.Fatal("a signature made with a different key was accepted")
 	}
@@ -169,7 +166,7 @@ func TestFetchVerifiedBinary_EditedChecksumsRefusedOnSignature(t *testing.T) {
 
 	srv := startTestServer(t, testServerAssets{archive: archive, sums: edited, sig: sig})
 
-	_, _, err := fetchVerifiedBinary(srv.URL+"/archive", srv.URL+"/sums", srv.URL+"/sig", testArchName)
+	_, err := fetchVerifiedBinary(srv.URL+"/archive", srv.URL+"/sums", srv.URL+"/sig", testArchName)
 	if err == nil {
 		t.Fatal("checksums.txt edited after signing was accepted")
 	}
@@ -194,7 +191,7 @@ func TestFetchVerifiedBinary_AlteredArchiveRefusedOnChecksum(t *testing.T) {
 
 	srv := startTestServer(t, testServerAssets{archive: tampered, sums: sums, sig: sig})
 
-	_, _, err := fetchVerifiedBinary(srv.URL+"/archive", srv.URL+"/sums", srv.URL+"/sig", testArchName)
+	_, err := fetchVerifiedBinary(srv.URL+"/archive", srv.URL+"/sums", srv.URL+"/sig", testArchName)
 	if err == nil {
 		t.Fatal("an archive that doesn't match checksums.txt was accepted")
 	}
@@ -257,7 +254,7 @@ func TestFetchVerifiedBinary_NoBinaryInArchiveRefused(t *testing.T) {
 
 	srv := startTestServer(t, testServerAssets{archive: archive, sums: sums, sig: sig})
 
-	_, _, err := fetchVerifiedBinary(srv.URL+"/archive", srv.URL+"/sums", srv.URL+"/sig", testArchName)
+	_, err := fetchVerifiedBinary(srv.URL+"/archive", srv.URL+"/sums", srv.URL+"/sig", testArchName)
 	if err == nil {
 		t.Fatal("an archive with no bloxsmith binary was accepted")
 	}

@@ -177,8 +177,7 @@ brew uninstall bloxsmith
 Every [release](https://github.com/holland-built/bloxsmith/releases/latest) has an archive for
 each system (`macOS_universal.tar.gz`, `linux_amd64.tar.gz`, `linux_arm64.tar.gz`,
 `windows_amd64.zip`) and a `checksums.txt` to check them against. Unpack the one for your
-computer and run `bloxsmith` from that folder, keeping the `templates` folder next to the
-program. The installer script does the same steps for you and checks the signature too.
+computer and run `bloxsmith` from that folder. The installer script also checks the signature.
 
 </details>
 
@@ -312,7 +311,7 @@ Each method keeps your keys unless you add the delete option.
 **macOS or Linux installer script:**
 
 ```bash
-# remove the program, templates and login service, keep your keys
+# remove the program and login service, keep your keys
 sh install.sh --uninstall
 ```
 

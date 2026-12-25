@@ -22,24 +22,11 @@ how the import was verified.
 
 ### What Bloxsmith derives from each
 
-**From `uddi_automation_toolkit`** — the tag-driven provisioning model that
-`go/internal/provision/` implements: site, address-block and DNS resources across
-provision, decommission, query and drift; the YAML template schema; and the
-`region/environment` template tree under `go/templates/`.
+**From `uddi_automation_toolkit`** — the tag-based address block updates and
+export records in `go/internal/provision/`.
 
-The derivation is direct, and Bloxsmith's own source has said so since the Go port.
-From `go/internal/provision/helpers.go`:
-
-> a faithful, function-by-function port of the ~1,400-line orchestration block in
-> server.py (1006-2395), itself a port of Chris Marrison's UDDI Automation Toolkit.
-> Every ordered create/rollback step and every fail-forward teardown ordering is
-> preserved verbatim; Python is the reference and its quirks are matched, not
-> "improved".
-
-**From `uddi_self_service_example`** — the self-service surface behind
-`ui/src/tabs/SelfService.jsx` and its Go endpoints: next-available-subnet allocation
-from a tagged address block, provisioning a subnet with forward and reverse DNS zones
-in one action, authoritative zone and resource-record editing, and IP allocate/release.
+**From `uddi_self_service_example`** — the self-service tools for editing
+DNS zones and records and for allocating and releasing IP addresses.
 
 ### How the code relates
 
@@ -47,9 +34,8 @@ No file in Bloxsmith is a textual copy of either project. The path was Python �
 intermediate `server.py` port → the current Go and React implementation, and Bloxsmith
 carries no Python on any execution path.
 
-That does not make it independent work. Structure, ordering, control flow and the
-template schema were carried over deliberately, as the comment above states, so
-Bloxsmith is a derivative work and this notice is an obligation rather than a courtesy.
+Bloxsmith retains structure and control flow from these projects and distributes
+the upstream notices with the binary.
 
 ### Upstream copyright notice, reproduced
 

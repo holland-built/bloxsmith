@@ -956,12 +956,12 @@ jobs:
       # install.sh --uninstall was never run. install.ps1's uninstall IS tested on
       # Windows; the shell one was not, and it is the path that shells out to
       # `bloxsmith service uninstall` and deletes files.
-      - name: install.sh --uninstall removes the binary and templates, keeps config
+      - name: install.sh --uninstall removes the binary and legacy templates, keeps config
         run: |
           set -uo pipefail
           PREFIX="$RUNNER_TEMP/bx"
           CFG="${XDG_CONFIG_HOME:-$HOME/.config}/bloxsmith"
-          mkdir -p "$CFG"
+          mkdir -p "$CFG" "$PREFIX/templates"
           echo "PORT=8080" > "$CFG/.env"
 
           out="$(bash scripts/install.sh --uninstall --prefix "$PREFIX" 2>&1)"; code=$?
