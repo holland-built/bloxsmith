@@ -7,8 +7,8 @@ The left menu opens Overview, DNS, Addresses, Servers, Security and History. Mor
 | Page | Where to look |
 |---|---|
 | Overview | Review problems at the top or expand Morning review. |
-| DNS | Add a record from a zone or edit it on the record row. |
-| Addresses | Reserve an IP from a network or return it from the address row. |
+| DNS | Add a record from its zone's row. Edit or delete a record from its own page (search for it). |
+| Addresses | Reserve an IP or return one from its network's row. |
 | History | Switch between History, Made in Bloxsmith, Deleted and Audit log. |
 | Reports | Choose Setup check, Grid health (when enabled), Results, Coverage gaps or Charts. |
 | Risky names | Open Practice to try a risky name. |

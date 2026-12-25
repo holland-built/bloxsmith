@@ -106,6 +106,7 @@ export default function NetworkList({ subnets, totals, subnetsStatus, loading, r
             <td>{r.raw.id && !target.partOff && <>
               <button type="button" disabled={applying || guarded.blocked} title={guarded.off} aria-expanded={open}
                 onClick={() => setReserve(open ? null : r.id)}>Reserve next free</button>
+              {' '}<a href={`#automate?job=giveback&space=${encodeURIComponent(r.raw.space || '')}&subnet=${encodeURIComponent(r.raw.id)}&network=${encodeURIComponent(r.title)}`}>Return an IP</a>
               {reason && <span className="net-why" title={`${reason}.`}>Shared space<span className="sr-only">: </span><span className="sr-only">{reason}.</span></span>}
             </>}</td>
           </tr>

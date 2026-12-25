@@ -375,7 +375,9 @@ export default function App() {
   // search, and its address says so instead of drawing the page.
   const switches = useGroups()
   const shownTabs = TABS.filter((t) => allowed(t.id)).map((t) => ({ ...t, words: PAGE_WORDS[t.id] || '' }))
-  const shownJobs = switches.automation ? JOB_PICKS : []
+  // Jobs are started from the row they change (one way to do each), so search
+  // opens the page that holds that row instead of a job form.
+  const shownJobs = []
   // Whether an address the search would open is switched on.
   const opens = (hash) => allowed(hash.split('?')[0])
   const shownParts = PARTS.filter((p) => switches[p.id]).map((p) => ({ ...p, links: pagesIn(p, allowed) }))
@@ -420,7 +422,7 @@ export default function App() {
   const selected = tab === 'history' && params.view === 'audit' ? 'history?view=audit'
     : tab === 'made' && params.show === 'deleted' ? 'made?show=deleted'
     : tab === 'made' && params.other === '1' ? 'made?other=1' : tab
-  const activeLabel = tab === 'automate' ? jobPageTitle(params.job) : PAGES.find((t) => t.id === tab)?.label ?? ''
+  const activeLabel = tab === 'automate' ? jobPageTitle(params.job) : tab === 'made' ? PAGE_NAMES.history : PAGES.find((t) => t.id === tab)?.label ?? ''
   // WCAG 2.4.2. The tabs are a hash router, so the title is the only thing the
   // browser history and the window list say about where you are.
   useEffect(() => {
