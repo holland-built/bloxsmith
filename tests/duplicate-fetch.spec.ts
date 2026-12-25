@@ -100,7 +100,7 @@ test('a feed that nothing shares still fetches exactly once', async ({ page }) =
   });
 
   await page.goto('/#overview');
-  await page.locator('.ov-fold summary').first().click();
+  await page.locator('.ov-fold summary', { hasText: /^Charts/ }).click();
   await expect(page.locator('[data-panel-id="dns-hero"]')).toBeVisible({ timeout: 20_000 });
   await page.waitForTimeout(500);
 

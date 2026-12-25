@@ -23,7 +23,7 @@
           - columnheader "Free"
           - columnheader
       - rowgroup:
-        - row /\d+\.\d+\.0\.0\/\d+ baseline-net-c other-site \d+% 5 free Reserve next free/:
+        - row /\d+\.\d+\.0\.0\/\d+ baseline-net-c other-site \d+% 5 free Reserve next free Return an IP/:
           - cell /\d+\.\d+\.0\.0\/\d+/:
             - link /\d+\.\d+\.0\.0\/\d+/:
               - /url: "#dossier?kind=network&q=10.30.0.0%2F24&id=ipam%2Fsubnet%2Fbaseline-3"
@@ -33,9 +33,11 @@
               - /url: "#dossier?kind=site&q=other-site"
           - cell /\d+%/
           - cell "5 free"
-          - cell "Reserve next free":
+          - cell "Reserve next free Return an IP":
             - button "Reserve next free"
-        - row /\d+\.\d+\.0\.0\/\d+ baseline-net-b baseline-site \d+% \d+ free Reserve next free/:
+            - link "Return an IP":
+              - /url: "#automate?job=giveback&space=&subnet=ipam%2Fsubnet%2Fbaseline-3&network=10.30.0.0%2F24"
+        - row /\d+\.\d+\.0\.0\/\d+ baseline-net-b baseline-site \d+% \d+ free Reserve next free Return an IP/:
           - cell /\d+\.\d+\.0\.0\/\d+/:
             - link /\d+\.\d+\.0\.0\/\d+/:
               - /url: "#dossier?kind=network&q=10.20.0.0%2F24&id=ipam%2Fsubnet%2Fbaseline-2"
@@ -45,9 +47,11 @@
               - /url: "#dossier?kind=site&q=baseline-site"
           - cell /\d+%/
           - cell /\d+ free/
-          - cell "Reserve next free":
+          - cell "Reserve next free Return an IP":
             - button "Reserve next free"
-        - row /\d+\.\d+\.0\.0\/\d+ baseline-net-a baseline-site \d+% \d+ free Reserve next free/:
+            - link "Return an IP":
+              - /url: "#automate?job=giveback&space=&subnet=ipam%2Fsubnet%2Fbaseline-2&network=10.20.0.0%2F24"
+        - row /\d+\.\d+\.0\.0\/\d+ baseline-net-a baseline-site \d+% \d+ free Reserve next free Return an IP/:
           - cell /\d+\.\d+\.0\.0\/\d+/:
             - link /\d+\.\d+\.0\.0\/\d+/:
               - /url: "#dossier?kind=network&q=10.10.0.0%2F24&id=ipam%2Fsubnet%2Fbaseline-1"
@@ -57,8 +61,10 @@
               - /url: "#dossier?kind=site&q=baseline-site"
           - cell /\d+%/
           - cell /\d+ free/
-          - cell "Reserve next free":
+          - cell "Reserve next free Return an IP":
             - button "Reserve next free"
+            - link "Return an IP":
+              - /url: "#automate?job=giveback&space=&subnet=ipam%2Fsubnet%2Fbaseline-1&network=10.10.0.0%2F24"
     - paragraph:
       - link "Show unused networks":
         - /url: "#network?unused=1&focus=subnets"

@@ -261,7 +261,11 @@ test('Copy and Print keep every line, and opening, copying and printing send not
   await expect(paper.locator('li')).toHaveText(text.split('\n').filter((l) => l.startsWith('- ')).map((l) => l.slice(2)));
   await expect(page.locator('.dy-answer')).toBeHidden();
   expect(sent.slice(before).filter((s) => !s.startsWith('GET'))).toEqual([]);
-  expect(sent.filter((s) => /incidents|hub\/health|dns-health|licenses/.test(s))).toEqual([]);
+  // The review now opens inside Overview, whose own board reads these once.
+  // The review adds no read of its own, and Copy and Print read none of them.
+  const board = sent.filter((s) => /incidents|hub\/health|dns-health|licenses/.test(s));
+  expect(new Set(board).size, board.join(', ')).toBe(board.length);
+  expect(sent.slice(before).filter((s) => /incidents|hub\/health|dns-health|licenses/.test(s))).toEqual([]);
 });
 
 const SIG = (n: number, over: object = {}) => ({ category: 'dns-ttl-anomaly', entity_id: `dns/auth_zone/s${n}`, entity_type: 'zone', severity: 'warn', message: `zone-${n}.example: TTL too low`, detected_at: FIXED_NOW.getTime() / 1000 - n * 3600, ...over });

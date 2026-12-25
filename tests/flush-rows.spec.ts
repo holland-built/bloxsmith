@@ -116,7 +116,8 @@ for (const [pageId, groups] of Object.entries({
     await page.goto('/#' + pageId);
     for (const name of groups) {
       await page.getByRole('tab', { name: new RegExp('^' + name) }).click();
-      const current = page.getByRole('tabpanel');
+      // Audit log sits in History's tab panel, so name the panel to get the inner one.
+      const current = page.getByRole('tabpanel', { name: new RegExp('^' + name) });
       await expect(page.locator('.kpi-strip, [data-layout-arrange], [data-layout-hide]')).toHaveCount(0);
       if (name === 'Networks' || name === 'Servers') continue;
       const panels = current.locator('.page-panels > [data-panel-id]');

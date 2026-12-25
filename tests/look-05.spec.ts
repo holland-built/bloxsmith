@@ -385,8 +385,13 @@ test('6: search opens pages that are on and never offers one that is switched of
   await page.goto('/#overview');
   await page.getByRole('banner').getByRole('button', { name: 'Search', exact: true }).click();
   const box = palette(page).getByRole('combobox');
+  // Search opens pages, not job forms: Reserve an IP finds the Addresses page, which is on.
   await box.fill('Reserve an IP');
-  // The one row left offers the typed words to the AI.
+  await expect(palette(page).getByRole('option')).toHaveCount(2);
+  await expect(palette(page).getByRole('option').first()).toContainText('Networks');
+  await expect(palette(page).getByRole('option').last()).toContainText('Ask the AI');
+  // Made in Bloxsmith is in Automation, which is off: the one row left offers the typed words to the AI.
+  await box.fill('undo a job');
   await expect(palette(page).getByRole('option')).toHaveCount(1);
   await expect(palette(page).getByRole('option')).toContainText('Ask the AI');
   await box.fill('Results');

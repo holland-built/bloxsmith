@@ -65,7 +65,7 @@ async function firstVisit(page: Page) {
 
 // The two lists on Automation share its heading; the browser title names the list.
 // Addresses keeps its older name, Networks, in the browser title and its Help.
-const TITLE: Record<string, string> = { '#made': 'Made in Bloxsmith', '#network': 'Networks', '#network?minUtil=90&links=1': 'Networks' };
+const TITLE: Record<string, string> = { '#network': 'Networks', '#network?minUtil=90&links=1': 'Networks' };
 async function expectPlace(page: Page, [, to, name]: Row) {
   const own = TITLE[to] ?? name;
   await expect.poll(() => page.evaluate(() => location.hash)).toBe(to);
@@ -197,7 +197,7 @@ test('search finds a page by its everyday and its old words, and "provision" off
   });
 });
 
-test('Create a network in search opens the guided form, and its Preview posts the network job', async ({ page }) => {
+test('Add network on Addresses opens the guided form, and its Preview posts the network job', async ({ page }) => {
   await world(page);
   const runs: unknown[] = [];
   await page.route('**/api/vault/status*', (r) => r.fulfill({ json: { vaultMode: false, ready: true, active: 'look-account/-', tenants: [] } }));
@@ -207,12 +207,16 @@ test('Create a network in search opens the guided form, and its Preview posts th
   await page.route('**/api/desk/run', (r) => { runs.push(r.request().postDataJSON()); return r.fulfill({ json: { ok: true, dry_run: true, would_create: { address: '10.30.1.0', cidr: 26 } } }); });
   const streams: string[] = [];
   page.on('request', (r) => { if (r.url().includes('/api/provision/stream')) streams.push(r.url()); });
+  // Search opens pages, not job forms: the form is reached from the Addresses list.
   await page.goto('/#overview');
   await expect(page.getByRole('heading', { level: 1 }).first()).toHaveText('Overview');
   await page.keyboard.press('ControlOrMeta+k');
   const search = page.getByRole('dialog');
   await search.getByRole('combobox').fill('make a new network');
-  await search.getByRole('option', { name: 'Create a network', exact: true }).click();
+  await expect(search.getByRole('option', { name: 'Create a network', exact: true })).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await page.goto('/#network');
+  await page.getByRole('link', { name: 'Add network', exact: true }).click();
   await expect(page).toHaveURL(/#automate\?job=network$/);
   const box = wizard(page);
   await expectStep(box, 1, 'Choose an address block');

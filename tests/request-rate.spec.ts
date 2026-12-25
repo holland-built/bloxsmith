@@ -107,7 +107,7 @@ test('Overview draws its DNS chart without a scroll, in the placeholder\'s space
   // screen) before it fetches the chart library. It must still arrive on its
   // own, and the placeholder must have held exactly its height.
   await open(page, 'overview', overviewReady(page));
-  await page.locator('.ov-fold summary').first().click();
+  await page.locator('.ov-fold summary', { hasText: /^Charts/ }).click();
   const hero = page.locator('[data-panel-id="dns-hero"]');
   const before = await hero.boundingBox();
   await expect(hero.locator('.recharts-surface')).toBeAttached({ timeout: 10_000 });
