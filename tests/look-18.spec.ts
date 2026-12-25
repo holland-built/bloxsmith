@@ -383,7 +383,7 @@ test('6: the device and time are the event\'s own, and looking the device up say
 });
 
 const PANELS = {
-  Threats: ['threat-events', 'threat-feed-activity', 'soc-insights', 'lookalike-domains', 'axur-incidents'],
+  Threats: ['threat-events', 'threat-feed-activity', 'threat-insights', 'soc-insights', 'lookalike-domains', 'axur-incidents'],
   Exposure: ['exposures', 'ctem-exposure', 'exposed-surface'],
   Devices: ['asset-risk', 'asset-insights', 'ctem-assets'],
   Setup: ['inventory'],

@@ -5,10 +5,12 @@ import (
 	"encoding/json"
 	"fmt"
 	"log"
+	"regexp"
 	"strings"
 
 	"bloxsmith/internal/cache"
 	"bloxsmith/internal/mcp"
+	"bloxsmith/internal/rest"
 )
 
 // This file ports the MCP/REST-backed analytics + SOC fetchers:
@@ -280,10 +282,8 @@ const (
 	ActionOutcomeUnknown = "unknown"
 )
 
-// UpdateAction is the first IQ Actions write path: resolve/reopen one action
-// via iq-actions_update_action. status must be exactly "active" or
-// "resolved" — the upstream tool has no version/etag precondition, so this is
-// the only guard against bad input. The current status is read first (via
+// UpdateAction checks the choices again because the tool has no version
+// precondition. The current status is read first (via
 // iq-actions_get_action) so the caller can audit old->new; if that read
 // fails, the write still proceeds with old status "unknown".
 //
@@ -298,8 +298,8 @@ func (s *Service) UpdateAction(ctx context.Context, id, status string) (map[stri
 	if strings.TrimSpace(id) == "" {
 		return nil, fmt.Errorf("id is required")
 	}
-	if status != "active" && status != "resolved" {
-		return nil, fmt.Errorf("invalid status %q: must be \"active\" or \"resolved\"", status)
+	if _, ok := s.ActionStates(ctx, id).States[status]; !ok {
+		return nil, fmt.Errorf("invalid status %q for this action", status)
 	}
 	if s.Mcp == nil {
 		return nil, fmt.Errorf("IQ Actions service unavailable")
@@ -308,20 +308,14 @@ func (s *Service) UpdateAction(ctx context.Context, id, status string) (map[stri
 		return nil, fmt.Errorf("%s", failReason(err, "IQ Actions service unavailable"))
 	}
 
-	oldStatus := "unknown"
-	if cur := s.GetAction(ctx, id); cur != nil {
-		if action, ok := cur["action"].(map[string]any); ok {
-			oldStatus = getStr(action["status"])
-		} else if st := getStr(cur["status"]); st != "" {
-			oldStatus = st
-		}
+	cur := s.GetAction(ctx, id)
+	if action, ok := cur["action"].(map[string]any); ok {
+		cur = action
 	}
-	if oldStatus == "" {
-		oldStatus = "unknown"
-	}
+	oldStatus := orStr(cur["status_key"], cur["status"], "unknown")
 
 	text, err := s.Mcp.CallToolChecked(ctx, "iq-actions_update_action", map[string]any{
-		"id": id, "status": status, "format": "json",
+		"id": id, "status_key": status,
 	}, mcp.SuccessFieldTrue)
 	if err != nil {
 		// The request left this process and its fate is UNKNOWN. That covers a
@@ -456,6 +450,10 @@ func normInsights(raw []any) []any {
 				severity = pt
 			}
 		}
+		var events any
+		if n, reported := firstPresent(r, "numEvents"); reported && n != "" {
+			events = toInt(n)
+		}
 		verifiedAssets, _ := firstPresent(r, "totalVerifiedAssets")
 		timeSaved, _ := firstPresent(r, "timeSaved")
 		out = append(out, map[string]any{
@@ -463,7 +461,7 @@ func normInsights(raw []any) []any {
 			"name":                orStr(r["tFamily"], r["threatType"], r["insightId"], ""),
 			"severity":            severity,
 			"currentStatus":       orStr(r["status"], ""),
-			"totalEvents":         toInt(orAny(r["numEvents"], 0)),
+			"totalEvents":         events,
 			"totalVerifiedAssets": verifiedAssets,
 			"timeSaved":           timeSaved,
 			"feedSource":          orStr(r["feedSource"], ""),
@@ -696,4 +694,43 @@ func (s *Service) ThreatLookup(ctx context.Context, query string) map[string]any
 		"availability": "error",
 		"reason":       failReason(err, "Search is unavailable."),
 	}
+}
+
+var insightID = regexp.MustCompile("^[A-Za-z0-9_-]{1,256}$")
+
+// V2 is a separate feed. Fetch each section independently since grants can differ.
+func (s *Service) ThreatInsights(ctx context.Context, id, part string) map[string]any {
+	path, key := "/api/v2/insights", "insight_list"
+	if part != "" || id != "" {
+		if !insightID.MatchString(id) || (part != "assets" && part != "indicators" && part != "description") {
+			return map[string]any{"unavailable": "Invalid insight or section."}
+		}
+		path += "/" + id
+		key = part
+		if part != "description" {
+			path += "/" + part
+		}
+	}
+	_, body, err := s.Rest.GetPageStrictCtx(ctx, path, nil)
+	if e, ok := err.(*rest.UpstreamError); ok && (e.Status == 403 || e.Status == 401) {
+		return map[string]any{"unavailable": "Infoblox denied access."}
+	}
+	if part != "" && err == nil && len(body) == 0 && body != nil {
+		return map[string]any{"data": []any{}}
+	}
+	if err == nil && part == "description" {
+		if desc, ok := body[key].(string); ok {
+			return map[string]any{"description": desc}
+		}
+	}
+	rows, ok := body[key].([]any)
+	for _, row := range rows {
+		if _, valid := row.(map[string]any); !valid {
+			ok = false
+		}
+	}
+	if err != nil || !ok {
+		return map[string]any{"unavailable": "Could not read the Infoblox response."}
+	}
+	return map[string]any{"data": rows}
 }

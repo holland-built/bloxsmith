@@ -22,7 +22,7 @@ func TestHealthReportOffMakesNoPortalRequests(t *testing.T) {
 		if switched {
 			d.Auth.SetOverride("unknown-account-token")
 		}
-		for _, path := range []string{"/api/health-report", "/api/health-report?format=md", "/api/topology?format=json", "/api/topology?format=drawio"} {
+		for _, path := range []string{"/api/grid-health?grid=one", "/api/health-report", "/api/health-report?format=md", "/api/topology?format=json", "/api/topology?format=drawio"} {
 			rr := httptest.NewRecorder()
 			h.ServeHTTP(rr, lockReq("GET", path))
 			if rr.Code != http.StatusForbidden {
@@ -89,6 +89,7 @@ func TestHealthReportRoutesRegisteredInCorrectGroups(t *testing.T) {
 		registered[pattern] = true
 	}
 	for pattern, want := range map[string]group{
+		"GET /api/grid-health":                 grpReports,
 		"GET /api/health-report":               grpReports,
 		"GET /api/topology":                    grpReports,
 		"POST /api/vault/tenant-health-report": grpAlways,
@@ -111,7 +112,7 @@ func TestHealthReportHealthGroupOffBlocksReports(t *testing.T) {
 	if err := d.saveGroups(groupSwitches{Dashboard: true, Automation: true}); err != nil {
 		t.Fatal(err)
 	}
-	for _, path := range []string{"/api/health-report", "/api/health-report?format=md", "/api/topology?format=json", "/api/topology?format=drawio"} {
+	for _, path := range []string{"/api/grid-health?grid=one", "/api/health-report", "/api/health-report?format=md", "/api/topology?format=json", "/api/topology?format=drawio"} {
 		rr := httptest.NewRecorder()
 		h.ServeHTTP(rr, lockReq("GET", path))
 		if rr.Code != 403 {
@@ -160,6 +161,7 @@ func TestHealthReportEnabledRoutesReturnRequestedFormats(t *testing.T) {
 	}
 	for _, tc := range []struct{ path, contentType, filename string }{
 		{"/api/health-report", "application/json", ""},
+		{"/api/grid-health?grid=one", "application/json", ""},
 		{"/api/health-report?format=md", "text/markdown", "health-check-report.md"},
 		{"/api/topology?format=json", "application/json", ""},
 		{"/api/topology?format=drawio", "application/xml", "network-map.drawio"},

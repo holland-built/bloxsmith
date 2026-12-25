@@ -43,7 +43,8 @@ Infoblox offers 32 actions through the MCP; the table below lists the ones Bloxs
 | Count and chart activity and assets | **Devices**, **Security**, **Charts** and other charts, for the last 30 days | `infoblox-portal_query_cube` |
 | See Infoblox IQ's suggested actions | **Incidents** > **Suggested actions** | `iq-actions_list_actions` |
 | Read one action in full | Click its row in **Suggested actions** | `iq-actions_get_action` |
-| Close an action, or open it again | **Resolve** or **Reopen** in **Suggested actions**. This changes it in Infoblox | `iq-actions_update_action` |
+| See allowed statuses | **Incidents** > **Suggested actions** > **Change status** | `iq-actions_list_action_states`, `iq-actions_list_allowed_transitions` |
+| Change an action in Infoblox | Choose an allowed status and confirm. If the choices cannot be read, only Resolve or Reopen may be available | `iq-actions_update_action` |
 | See the DNS or DHCP settings an on-prem host loaded | **Servers** > **Host Inventory**, click the host | `infoblox-hosts_get_host_config` |
 | Look up a domain, IP or host in threat records | The search box at the top of any page. **Ask AI** uses the same search | `infoblox-portal_entity_search` |
 | Make one change: a network, an address, a DNS record, an object | **Make a change**, **Reserve an IP**, **Create or edit an item**. The MCP first, the API if Infoblox refuses the approval | `infoblox-portal_make_post_request`, `infoblox-portal_make_patch_request`, `infoblox-portal_make_put_request` or `infoblox-portal_make_delete_request`, then `infoblox-portal_submit_approval` |
@@ -56,7 +57,6 @@ The rest are not used:
 
 - **Approve every change from now on:** `infoblox-portal_always_allow_approval`. Bloxsmith never calls it: each change is checked and approved on its own.
 - **Describe Infoblox's catalog:** `infoblox-portal_list_all_available_services`, `infoblox-portal_get_service_info`, `infoblox-portal_get_method_info`, `infoblox-portal_search_available_cubes`, `infoblox-portal_list_all_cubes`, `infoblox-portal_get_cube_info`, `infoblox-portal_read_resource`. Bloxsmith keeps its own copy, and a nightly check compares it with Infoblox's.
-- **Action states:** `iq-actions_list_action_states`, `iq-actions_list_allowed_transitions`. Bloxsmith only moves an action between open and resolved.
 - **For Infoblox's own chat app:** `infoblox-portal_show_table`, `infoblox-portal_get_table_page`, `infoblox-portal_export_table_data`, `infoblox-portal_get_dashboard`, `infoblox-portal_user_action`. They drive its tables and dashboards.
 
 ## How each panel is built
@@ -106,7 +106,8 @@ Every panel's About (ⓘ) ends with a line saying where its numbers come from an
 | Security | Axur Supplier Risk | Axur's supplier risk service | No | it comes from Axur, not Infoblox |
 | Security | Exposure by severity | Infoblox's attack surface service | No | it comes from the ordinary Infoblox API, not the activity records Build a chart reads |
 | Security | Threat List Activity | Infoblox's security hit records | As a copy | the blocked and allowed totals above the bars are worked out in the app |
-| Security | Threat insights | Infoblox IQ for Threat Defense insights | No | it comes from the ordinary Infoblox API, not the activity records Build a chart reads |
+| Security | Threat insights | Infoblox IQ for Threat Defense v2 insights | No | it comes from the ordinary Infoblox API, not the activity records Build a chart reads |
+| Security | Earlier threat insights | Infoblox IQ for Threat Defense insights | No | it comes from the ordinary Infoblox API, not the activity records Build a chart reads |
 | Security | Device Insights | Infoblox's device insight records | No | it counts a different set of device records from the ones Build a chart reads |
 | Security | Exposures | Infoblox's attack surface service | No | it comes from the ordinary Infoblox API, not the activity records Build a chart reads |
 | Security | Device Risk | Infoblox's attack surface service | No | it comes from the ordinary Infoblox API, not the activity records Build a chart reads |
@@ -154,3 +155,11 @@ Every panel's About (ⓘ) ends with a line saying where its numbers come from an
 The network change streams under **More options** on Make a change are `EventSource` GET requests. A browser's `EventSource` can't send any other method or custom headers, but a GET is also what a hostile web page could send without seeing the answer. So those routes are checked more strictly than the other write routes. A request must carry `Sec-Fetch-Site: same-origin` (or `none`), or an Origin or Referer that matches. A request from this computer with no fetch headers at all is refused, although the ordinary write routes still accept it. Setting `DASHBOARD_TOKEN` replaces this check. Because `EventSource` can't set the `X-Auth-Token` header, the dashboard passes the token on the stream address as `?token=` instead.
 
 The server also checks the `Host` header of every request against an allowed list (`localhost`, `127.0.0.1`, `[::1]`, and whatever address it listens on). A `Host` it doesn't recognise gets `421 Misdirected Request`, which stops DNS rebinding attacks. When it listens on every address (`HOST=0.0.0.0`, the Docker default) it can't know its own name, so this check is off until you set `ALLOWED_HOSTS`. The full list of settings and the rest of the security notes are in the installation folder's docs/DEPLOYMENT.md file. This section only says what exists, not how to set it up.
+
+## Grid health
+
+`GET /api/health-report` reads the account overview. The version check uses the Portal’s member versions and ignores build suffixes. Infoblox published support notices for [9.0.0 through 9.0.5](https://community.infoblox.com/kb/articles/32209-september-2025), [8.6](https://community.infoblox.com/kb/articles/32199-september-2024), [8.5](https://community.infoblox.com/discussion/32289/customer-notification), [8.4](https://community.infoblox.com/kb/articles/23529-end-of-life-nios-8-4), [8.3](https://community.infoblox.com/kb/articles/22755-end-of-life-nios-8-3) and [8.2](https://docs.infoblox.com/space/NAG8/22252198). Earlier 8.x versions are labeled older than 9.0.
+
+`GET /api/grid-health?grid=<encoded report key>` verifies the Grid against the current API key’s complete member list. Automatic selection adds `auto=1` and requires exactly one Grid. An account switch cannot use pass-through. The server makes up to four WAPI 2.11 GET requests at once through the Portal, with a 90-second overall limit. Each failed read keeps its own reason. The browser receives selected facts only.
+
+The [WAPI structures](https://ipam.illinois.edu/wapidoc/additional/structs.html#addressac-address-ac) define an address rule with Any and ALLOW or DENY. Member and zone settings count only where they override inherited values. A [LOCAL backup](https://ipam.illinois.edu/wapidoc/additional/structs.html#scheduledbackup-scheduled-backup-settings) stays on the Grid. A remote backup may also keep a local copy.

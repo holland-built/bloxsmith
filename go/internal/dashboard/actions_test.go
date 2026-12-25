@@ -14,9 +14,7 @@ import (
 	"bloxsmith/internal/mcp"
 )
 
-// TestUpdateActionValidatesStatus locks the status guard: only "active" and
-// "resolved" are accepted, matching the upstream iq-actions_update_action
-// contract (no other value, no version/etag field).
+// Without a readable catalog only the two legacy choices are safe.
 func TestUpdateActionValidatesStatus(t *testing.T) {
 	cases := []struct {
 		name    string
@@ -142,12 +140,13 @@ func (r *callRecorder) onlyCallTo(t *testing.T, name string) mcpCall {
 // embedded callRecorder.
 type fakeMCP struct {
 	callRecorder
-	listPages     map[float64]map[string]any // offset -> response body
-	listFailAt    map[float64]bool           // offset -> answer HTTP 500 instead of a body
-	getBody       map[string]any
-	updateBody    map[string]any
-	updateRawText string // when set, overrides updateBody with this literal (possibly-invalid) text
-	searchRawText string // raw text served for infoblox-portal_entity_search
+	listPages           map[float64]map[string]any // offset -> response body
+	listFailAt          map[float64]bool           // offset -> answer HTTP 500 instead of a body
+	states, transitions any
+	getBody             map[string]any
+	updateBody          map[string]any
+	updateRawText       string // when set, overrides updateBody with this literal (possibly-invalid) text
+	searchRawText       string // raw text served for infoblox-portal_entity_search
 }
 
 func (f *fakeMCP) handler(t *testing.T) http.HandlerFunc {
@@ -189,6 +188,10 @@ func (f *fakeMCP) handler(t *testing.T) http.HandlerFunc {
 
 		var text []byte
 		switch req.Params.Name {
+		case "iq-actions_list_action_states":
+			text, _ = json.Marshal(f.states)
+		case "iq-actions_list_allowed_transitions":
+			text, _ = json.Marshal(f.transitions)
 		case "iq-actions_get_action":
 			text, _ = json.Marshal(f.getBody)
 		case "iq-actions_update_action":
@@ -239,7 +242,7 @@ func assertUpdateWire(t *testing.T, f *fakeMCP, wantID, wantStatus string) {
 	if got := c.arg("id"); got != wantID {
 		t.Fatalf("iq-actions_update_action sent id %q, want the caller's id %q (args: %s)", got, wantID, c.argsJSON())
 	}
-	if got := c.arg("status"); got != wantStatus {
+	if got := c.arg("status_key"); got != wantStatus || c.Args["status"] != nil {
 		t.Fatalf("iq-actions_update_action sent status %q, want the caller's status %q (args: %s)", got, wantStatus, c.argsJSON())
 	}
 }

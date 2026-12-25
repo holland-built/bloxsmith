@@ -1,3 +1,4 @@
+import ThreatInsights from './ThreatInsights.jsx'
 import { threatDays } from '../lib/trafficCharts.js'
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
@@ -91,6 +92,7 @@ export default function Security({ pages = [] }) {
   // Axur is a separate vendor, deliberately polled far slower than the CSP
   // feeds beside it: the counts cover a 30-day window and move in hours.
   const axur = useApi('/api/axur', { poll: 300000 })
+  const currentInsights = useApi('/api/insights-v2')
   const insights = useApi('/api/insights')
   const ctem = useApi('/api/csp/ctem-exposure', { poll: 30000 })
   const assetInsights = useApi('/api/csp/asset-insights', { poll: 30000 })
@@ -163,6 +165,7 @@ export default function Security({ pages = [] }) {
     group('threats', 'Threats', [
       [hubFailed, hero],
       [failedWord(threats, threats.data?.status === 'error'), <ThreatFeed key="security-threat-feed-activity" panelId="security-threat-feed-activity" threats={threats} />],
+      [failedWord(currentInsights, !!currentInsights.data?.unavailable), <ThreatInsights key="security-threat-insights" panelId="security-threat-insights" feed={currentInsights} />],
       [failedWord(insights, insights.data?.availability === 'error'), <InsightsPanel key="security-soc-insights" panelId="security-soc-insights" insights={insights} />],
       [failedWord(lookalikes, !!lookalikes.data?.unavailable && !lookalikes.data.not_entitled), <LookalikeTable key="security-lookalike-domains" panelId="security-lookalike-domains" lookalikes={lookalikes} />],
       [failedWord(axur, !!axur.data?.unavailable), <AxurPanel key="security-axur-incidents" panelId="security-axur-incidents" axur={axur} />],
@@ -622,7 +625,7 @@ function InsightsPanel({ panelId, insights }) {
   ]
 
   return (
-    <Card panelId={panelId} span={3} title="Threat insights" right={!unavailable && rows.length ? <span className="text-note text-muted">{rows.length.toLocaleString()}{insights.error && insights.data && !insights.loading && !unavailable ? ' · last check failed, showing data from before' : ''}</span> : null}>
+    <Card panelId={panelId} span={3} title="Earlier threat insights" note="Infoblox makes these two lists separately." right={!unavailable && rows.length ? <span className="text-note text-muted">{rows.length.toLocaleString()}{insights.error && insights.data && !insights.loading && !unavailable ? ' · last check failed, showing data from before' : ''}</span> : null}>
       {insights.loading ? <Skeleton h={220} /> : unavailable ? (
         <FeedUnavailable reason={insights.error?.message || (typeof d?.unavailable === 'string' ? d.unavailable : undefined)} label="Couldn't load Threat insights" onRetry={again(insights)} />
       ) : rows.length === 0 ? <Empty>No threat insights found</Empty> : (

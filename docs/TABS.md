@@ -238,6 +238,8 @@ What it is for: Review threats and devices exposed to risk.
 When to use it: Use it when a security event needs a closer look.
 What it can change: Changes your Infoblox. Block and Unblock change a website list, after you review the change.
 
+On Threats, select a row in Threat insights for its description, affected devices and top indicators. Each section can have different permissions. Infoblox produces Earlier threat insights separately. The counts stay separate.
+
 ### How do I review a threat?
 
 1. Start at the top of the list. Each row is one name, critical or high first, then newest.
@@ -256,7 +258,7 @@ The exposure panels show devices and names reachable from the internet. Unknown 
 
 What it is for: Review incidents and suggested actions.
 When to use it: Use it to decide what needs attention next.
-What it can change: Changes your Infoblox. Resolve and Reopen change an action in Infoblox.
+What it can change: Changes your Infoblox. Changing the status updates an action in Infoblox.
 
 ### How do I work through incidents?
 
@@ -268,7 +270,7 @@ A filter says how many open incidents it hides. Show all brings them back. When 
 
 Seen is saved in this browser for 14 days. It does not close an action in Infoblox.
 
-Suggested actions lists Infoblox actions, open ones first. Resolve closes an action in Infoblox. Reopen opens it again. Both need permission to make changes. Open an action to see its status and priority in words. Infoblox does not say who owns an action. Action volume shows how many actions there were each day. The page normally refreshes every 20 seconds.
+Suggested actions lists Infoblox actions, open ones first. Choose Change status to see the choices Infoblox allows. If the choices cannot be read, only Resolve or Reopen may be available. Review the change before sending it. You need permission to make changes. Open an action to see its status and priority in words. Infoblox does not say who owns an action. Action volume shows how many actions there were each day. The page normally refreshes every 20 seconds.
 
 <a id="what-changed"></a>
 
@@ -706,7 +708,9 @@ What it can change: Look only. It reads your Infoblox Portal and changes nothing
 1. Open Settings > Allow changes and turn on Show the Grid health report for the current account. This switch works for look only accounts too.
 2. Leave Reports ticked in Settings > Parts, then open Grid health in the Reports row.
 3. Read the five counts, the verdict and the problems, highest first. Each problem lists the first 50 affected items and says how many more there are.
-4. Open the passed checks and read What this report could not see. Not read means that section failed, not that it passed.
-5. Use Print report for a light, letter-sized copy, or Download network map (.drawio) to open the map in diagrams.net.
+4. Review older or mixed NIOS releases for all Grids. Under Grid checks, pick one connected Grid. A single Grid opens automatically. A Grid with no online member says Not connected. Use the account’s API key for these checks.
+5. Look for failed services, database use, backup settings, DNS and sign-in risks, time and log settings, and expired licenses or renewals due within 90 days. An idle backup does not tell you when one last worked. The Portal’s normal API carries these reads because the MCP does not offer Grid WAPI pass-through.
+6. Open the passed checks and read What this report could not see. Not read means that section failed, not that it passed.
+7. Use Print report for a light, letter-sized copy including the selected Grid, or Download network map (.drawio) to open the map in diagrams.net.
 
 The account name and time read identify this report. The map button is off when no NIOS grids are connected. Loading disables both buttons. A failed report shows the reason and Try again. Turning the report off for the account, or Reports off, hides the page and stops its reads; a saved page address explains which one is off.

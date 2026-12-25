@@ -23,6 +23,15 @@ func (d *Deps) registerNOCRoutes(mux router) {
 	mux.HandleFunc("GET /api/incidents", d.incidents)
 	mux.HandleFunc("GET /api/incidents/{cat}", d.incidentsCategory)
 	mux.HandleFunc("GET /api/insights", d.insights)
+	mux.HandleFunc("GET /api/insights-v2", func(w http.ResponseWriter, r *http.Request) {
+		defer d.recover500(w, r, "/api/insights-v2")
+		q := r.URL.Query()
+		d.json(w, r, 200, d.dash(r).ThreatInsights(r.Context(), q.Get("id"), q.Get("part")))
+	})
+	mux.HandleFunc("GET /api/actions/{id}/states", func(w http.ResponseWriter, r *http.Request) {
+		defer d.recover500(w, r, "/api/actions/{id}/states")
+		d.json(w, r, 200, d.dash(r).ActionStates(r.Context(), r.PathValue("id")))
+	})
 	mux.HandleFunc("GET /api/dns-analytics", d.dnsAnalytics)
 	mux.HandleFunc("GET /api/host-metrics", d.hostMetrics)
 	mux.HandleFunc("GET /api/host-config", d.hostConfig)
@@ -109,7 +118,7 @@ func (d *Deps) actionStatus(w http.ResponseWriter, r *http.Request, b map[string
 	if err != nil {
 		// Nothing left this process: every non-nil error UpdateAction returns is
 		// produced before CallToolChecked is reached (an empty id, a status that
-		// is neither "active" nor "resolved", an MCP client that will not
+		// is unavailable for the action, an MCP client that will not
 		// initialise). "failed" is a true word here and only here, and the
 		// outcome is spelled on the row so it reads that way on disk too.
 		d.json(w, r, 400, map[string]any{"ok": false, "outcome": "not-sent", "error": err.Error()})

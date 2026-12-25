@@ -64,7 +64,7 @@ var routeGroups = map[group][]string{
 	grpDashboard: {
 		"/api/csp/licence-use", "/api/csp/host-triage", "/api/csp-audit-count", "/api/alerts/snooze",
 		"/api/hub/health", "/api/hub/domains", "/api/hub/security", "/api/service-inventory", "/api/actions", "/api/actions/{id}",
-		"/api/incidents", "/api/incidents/{cat}", "/api/insights", "/api/dns-analytics",
+		"/api/incidents", "/api/incidents/{cat}", "/api/insights", "/api/insights-v2", "/api/actions/{id}/states", "/api/dns-analytics",
 		"/api/host-metrics", "/api/host-config", "/api/assets", "/api/lookalikes", "/api/axur", "/api/query",
 		"/api/ipam/overlaps", "/api/ipam/cloud-plan", "/api/ipam/cloud-plan/spaces", "/api/ipam/subnets/unused", "/api/dns/zone-compare",
 	},
@@ -83,7 +83,7 @@ var routeGroups = map[group][]string{
 		"/api/protected-names", "/api/protected-names/preview", "/api/protected-names/apply", "/api/protected-names/undo", "/api/protected-names/demo",
 		"/api/csp/value-security", "/api/csp/value-platform", "/api/csp/value-daily",
 		"/api/chart/values", "/api/chart/cubes", "/api/chart/fields", "/api/chart/any",
-		"/api/health-report", "/api/topology",
+		"/api/health-report", "/api/grid-health", "/api/topology",
 		"/api/best-practices", "/api/drift/check", "/api/protected-names/comparison", "/api/protected-names/comparison/dhcp",
 	},
 	grpDashboard | grpAutomation: {"/api/lists/proposals", "/api/lists/items"},
