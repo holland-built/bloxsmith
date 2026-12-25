@@ -244,7 +244,7 @@ test('6: the Grid health report stays behind its own account setting', async ({ 
   {
     await expect(page.locator('[data-health-report]')).toContainText('Turn on “Show the Grid health report”');
     await openSideMore(page);
-    await expect(page.locator('.calm-more').getByRole('link', { name: 'Setup check', exact: true })).toBeVisible();
+    await expect(page.locator('.calm-more').getByRole('link', { name: 'Reports', exact: true })).toBeVisible();
     await expect(page.locator('.calm-more a[href="#health-report"]')).toHaveCount(0);
   }
 });

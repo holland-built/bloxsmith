@@ -3,24 +3,14 @@ import { installBaselineWorld } from './page-fixtures';
 
 test.beforeEach(async ({ page }) => { await installBaselineWorld(page); });
 
-// origin/master destinations, independent of the app's menu. The old changes
-// and audit pages now live in History. Self-service, provision, editor and
-// the network form now open jobs. A search result needs a query and has no menu page.
 const MAIN = ['#overview', '#dns', '#network', '#infra', '#security', '#history'];
-const EXTRA = [
-  '#daily', '#incidents', '#assets', '#ai',
-  '#made', '#made?show=deleted', '#made?other=1', '#history?view=audit', '#lists', '#automate',
-  '#automate?job=ip', '#automate?job=dns', '#automate?job=network&more=1',
-  '#automate?job=giveback', '#automate?job=records', '#automate?job=edit', '#automate?job=describe',
-  '#best-practices', '#health-report', '#value', '#visibility', '#drift', '#protected-names', '#chart',
-  '#protected-demo', 'present.html', 'present.html#readiness',
-];
+const EXTRA = ['#assets', '#reports', '#ai', '#protected-names'];
 
 const PAGES: [string, string, string][] = [
-  ['overview', 'Overview', 'Dashboard'], ['daily', 'Morning review', 'Dashboard'], ['incidents', 'Incidents', 'Dashboard'],
+  ['overview', 'Overview', 'Dashboard'], ['daily', 'Overview', 'Dashboard'], ['incidents', 'Overview', 'Dashboard'],
   ['network', 'Addresses', 'Dashboard'], ['dns', 'DNS', 'Dashboard'], ['assets', 'Devices', 'Dashboard'],
   ['infra', 'Servers', 'Dashboard'], ['security', 'Security', 'Dashboard'], ['ai', 'Ask AI', 'Dashboard'],
-  ['made', 'Automation', 'Automation'], ['changes', 'History', 'Automation'], ['made?show=deleted', 'Automation', 'Automation'],
+  ['made', 'History', 'Automation'], ['changes', 'History', 'Automation'], ['made?show=deleted', 'History', 'Automation'],
   ['audit', 'History', 'Automation'], ['automate?job=ip', 'Reserve an IP', 'Automation'], ['automate?job=edit', 'Create or edit an item', 'Automation'],
   ['lists', 'Block or allow websites', 'Automation'], ['selfservice', 'Reserve an IP', 'Automation'], ['provision', 'Create a network', 'Automation'],
   ['best-practices', 'Setup check', 'Reports'], ['value', 'Results', 'Reports'], ['drift', 'Compare a site', 'Reports'],
@@ -36,8 +26,13 @@ for (const [hash, title, part] of PAGES) {
     await expect(h1).toHaveCount(1);
     await expect(page.locator('.calm-side')).toBeVisible();
     await expect(page.locator('.frame-sub, .calm-top nav a')).toHaveCount(0);
-    const address = { selfservice: 'automate?job=ip', provision: 'automate?job=network&more=1', audit: 'history?view=audit', changes: 'history' }[hash] ?? hash;
-    await expect(page.locator('.calm-side [aria-current="page"]')).toHaveAttribute('href', '#' + address);
+    const selected = ({
+      made: 'Made in Bloxsmith', 'made?show=deleted': 'Deleted', changes: 'History', audit: 'Audit log',
+      'best-practices': 'Setup check', value: 'Results', visibility: 'Coverage gaps', chart: 'Charts',
+      'protected-names': 'Risky names', 'protected-demo': 'Practice',
+    } as Record<string, string>)[hash];
+    if (selected) await expect(page.getByRole('tab', { selected: true, name: selected, exact: true })).toBeVisible();
+    if (hash === 'daily') await expect(page.locator('details').filter({ has: page.locator('summary', { hasText: 'Morning review' }) }).first()).toHaveAttribute('open');
     // Two old addresses open the same job on Make a change.
     const stays = { selfservice: 'automate', provision: 'automate', audit: 'history', changes: 'history' }[hash] ?? hash.split('?')[0];
     expect(new URL(page.url()).hash.split('?')[0]).toBe(`#${stays}`);
@@ -46,7 +41,7 @@ for (const [hash, title, part] of PAGES) {
   });
 }
 
-test('every page on origin/master is one or two clicks from the side menu', async ({ page }) => {
+test('the side menu has exactly six links and four more in order', async ({ page }) => {
   await page.route('**/api/vault/write-target', (r) => r.fulfill({ json: { known: true, tenant: 'baseline-tenant/-', label: 'Baseline Tenant', writable: false, health_report: true } }));
   await page.goto('/#overview');
   const side = page.locator('.calm-side');
@@ -55,7 +50,10 @@ test('every page on origin/master is one or two clicks from the side menu', asyn
   const hrefs = () => side.getByRole('link').evaluateAll(links => links.map(link => link.getAttribute('href')));
   await expect.poll(hrefs).toEqual(MAIN);
   await more.click();
-  await expect.poll(hrefs).toEqual(expect.arrayContaining([...MAIN, ...EXTRA]));
+  await expect.poll(hrefs).toEqual([...MAIN, ...EXTRA]);
+  await expect(side.locator('.menu .side-label, .calm-more a')).toHaveText([
+    'Overview', 'DNS', 'Addresses', 'Servers', 'Security', 'History', 'More', 'Devices', 'Reports', 'Ask AI', 'Risky names',
+  ]);
   const links = await hrefs();
   expect(new Set(links).size).toBe(links.length);
   for (const href of [...MAIN, ...EXTRA]) {

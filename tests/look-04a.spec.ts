@@ -14,18 +14,18 @@ const ROWS: Row[] = [
   ['#overview', '#overview', 'Overview', 'Dashboard'],
   ['#home', '#home', 'Overview', 'Dashboard'],
   ['#no-such-page', '#no-such-page', 'Moved', 'Dashboard'],
-  ['#daily', '#daily', 'Morning review', 'Dashboard'],
+  ['#daily', '#daily', 'Overview', 'Dashboard'],
   ['#network', '#network', 'Addresses', 'Dashboard'],
   ['#network?minUtil=90&links=1', '#network?minUtil=90&links=1', 'Addresses', 'Dashboard'],
   ['#dns', '#dns', 'DNS', 'Dashboard'],
   ['#assets', '#assets', 'Devices', 'Dashboard'],
   ['#infra', '#infra', 'Servers', 'Dashboard'],
   ['#security', '#security', 'Security', 'Dashboard'],
-  ['#incidents', '#incidents', 'Incidents', 'Dashboard'],
+  ['#incidents', '#incidents', 'Overview', 'Dashboard'],
   ['#ai', '#ai', 'Ask AI', 'Dashboard'],
   ['#changes', '#history', 'History', 'Automation'],
   ['#audit', '#history?view=audit', 'History', 'Automation'],
-  ['#made', '#made', 'Automation', 'Automation'],
+  ['#made', '#made', 'History', 'Automation'],
   ['#automate', '#automate', 'Make a change', 'Automation'],
   ['#automate?job=describe', '#automate?job=describe', 'Describe a job', 'Automation'],
   ['#automate?job=ip', '#automate?job=ip', 'Reserve an IP', 'Automation'],
@@ -78,9 +78,13 @@ async function expectPlace(page: Page, [, to, name]: Row) {
   await expect(page).toHaveTitle(`${own} — Bloxsmith`);
   await expect(page.locator('main')).toHaveAccessibleName(`${own} page`);
   const current = page.locator('.calm-side a[aria-current="page"]');
-  const address = to.startsWith('#automate?job=') ? to.split('&')[0] : to.split('?')[0];
-  if (address === '#automate?job=network') await expect(current).toHaveAttribute('href', '#automate?job=network&more=1');
-  else await expect(current).toHaveAttribute('href', name === 'Overview' ? '#overview' : to === '#history?view=audit' ? to : address);
+  const id = to.split('?')[0];
+  const parent = name === 'Overview' ? '#overview'
+    : ['#history', '#made'].includes(id) ? '#history'
+    : ['#best-practices', '#health-report', '#value', '#visibility', '#chart'].includes(id) ? '#reports'
+    : id === '#protected-demo' ? '#protected-names' : id;
+  if (['#automate', '#lists', '#drift'].includes(id)) await expect(current).toHaveCount(0);
+  else await expect(current).toHaveAttribute('href', parent);
 }
 
 // One test opens up to eight addresses of one part, each in its own step.
@@ -123,10 +127,10 @@ test('#made?other=1 keeps its own view under Automation', async ({ page }) => {
   await world(page);
   await page.goto('/#made?other=1');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Delete any item');
-  await expect(page.locator('.calm-more [aria-current="page"]')).toHaveAttribute('href', '#made?other=1');
-  await page.locator('.calm-more').getByRole('link', { name: 'Made in Bloxsmith' }).click();
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Automation');
-  await expect(page.locator('.calm-more [aria-current="page"]')).toHaveText('Made in Bloxsmith');
+  await expect(page.getByRole('tab', { name: 'Delete any item' })).toHaveAttribute('aria-selected', 'true');
+  await page.getByRole('tab', { name: 'Made in Bloxsmith' }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('History');
+  await expect(page.getByRole('tab', { name: 'Made in Bloxsmith' })).toHaveAttribute('aria-selected', 'true');
 });
 
 test('a search result is under no part and keeps its address', async ({ page }) => {
@@ -184,7 +188,7 @@ test('search finds a page by its everyday and its old words, and "provision" off
     await expect(hit).toHaveCount(1);
     await hit.click();
     await expect(page).toHaveURL(to);
-    await expect(page).toHaveTitle(`${name} — Bloxsmith`);
+    await expect(page).toHaveTitle(`${name === "Morning review" ? "Overview" : name} — Bloxsmith`);
     await page.evaluate(() => { location.hash = '#overview'; });
   });
   await test.step('"provision" offers Create a network', async () => {
@@ -265,7 +269,7 @@ for (const theme of ['light', 'dark']) for (const [width, height] of [[1440, 900
     await page.setViewportSize({ width, height });
     await page.addInitScript((mode) => localStorage.setItem('theme', mode), theme);
     const shot = async (name: string) => { if (PICTURES) await page.screenshot({ path: `${PICTURES}/${name}-${width}-${theme}.png` }); };
-    for (const [hash, name] of [['overview', 'Overview'], ['network', 'Addresses'], ['made', 'Automation'], ['value', 'Results']]) {
+    for (const [hash, name] of [['overview', 'Overview'], ['network', 'Addresses'], ['made', 'History'], ['value', 'Results']]) {
       await page.goto(`/#${hash}`);
       await expect(page.getByRole('heading', { level: 1 }).first()).toHaveText(name);
       await page.waitForTimeout(PICTURES ? 1200 : 0);

@@ -268,7 +268,7 @@ test('back to a saved chart after Build a chart in the menu shows and saves that
   await page.goto(`/#${DOMAINS_LINK}`);
   await next(page, 'Check and save').click();
   await expect(next(page, 'Save changes to Top domains')).toBeEnabled();
-  await page.locator('.calm-more a[href="#chart"]').click();
+  await page.getByRole('tab', { name: 'Charts', exact: true }).click();
   await expect(next(page, 'Add to a page')).toBeEnabled();
   await expect(chartHeading(page)).toHaveText('Top 10 devices by DNS queries, last 7 days');
   await page.goBack();

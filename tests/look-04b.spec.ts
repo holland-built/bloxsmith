@@ -30,14 +30,14 @@ test('5: Grid health leaves the Reports pages when the account does not allow it
   const reads: string[] = [];
   page.on('request', (r) => { if (/\/api\/(health-report|topology)/.test(r.url())) reads.push(r.url()); });
   await page.goto('/#value');
-  const pages = page.locator('.calm-more');
-  const link = pages.getByRole('link', { name: 'Grid health', exact: true });
+  const pages = page.getByRole('tablist', { name: 'Reports' });
+  const link = pages.getByRole('tab', { name: 'Grid health', exact: true });
   await expect(link).toBeVisible(); // a look-only account still has it
   for (const next of [{ report: false, known: true }, { report: true, known: true }, { report: true, known: false }]) {
     Object.assign(now, next, { tenant: now.tenant === 'second' ? 'baseline-tenant' : 'second' });
     await page.evaluate(() => window.dispatchEvent(new Event('bx:write-target')));
     await expect(link).toHaveCount(next.report && next.known ? 1 : 0);
-    await expect(pages.getByRole('link', { name: 'Setup check', exact: true })).toBeVisible();
+    await expect(pages.getByRole('tab', { name: 'Setup check', exact: true })).toBeVisible();
   }
   Object.assign(now, { known: true, report: false });
   await page.goto('about:blank');
