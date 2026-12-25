@@ -19,7 +19,7 @@ export const SOURCES = [
   ['', 'Make a change', 'object'],
   ['address', 'Reserve an IP', 'item'],
   ['dns', 'Add a DNS record', 'DNS name'],
-  ['lists', 'Block or allow websites', 'object'],
+  ['lists', 'Website list changes', 'object'],
   ['editor', 'Create or edit an item', 'object'],
 ]
 

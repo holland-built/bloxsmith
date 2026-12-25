@@ -40,7 +40,7 @@ async function expectMoved(page: Page) {
   const main = page.locator('main');
   await expect(main.getByRole('heading', { level: 1 })).toHaveText('Moved');
   await expect(page.locator('h1:visible')).toHaveCount(1);
-  await expect(main).toContainText('This job moved to Proxblox. Open Proxblox in Holland Hub.');
+  await expect(main).toContainText('This job moved to Proxblox.');
   await expect(main.locator(OLD_FORM)).toHaveCount(0);
   await expect(main.locator('input, select, textarea, button')).toHaveCount(0);
 }

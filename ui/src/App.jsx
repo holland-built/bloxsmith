@@ -158,7 +158,7 @@ function Section({ section, value, allowed, children }) {
 function Moved({ page }) {
   if (page === 'proxblox') {
     return <div className="p-5"><h1 className="page-title">Moved</h1>
-      <p>This job moved to Proxblox. Open Proxblox in Holland Hub.</p>
+      <p>This job moved to Proxblox.</p>
       <a className="text-link underline" href="#overview">Open Overview</a>
     </div>
   }
