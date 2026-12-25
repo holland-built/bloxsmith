@@ -83,13 +83,13 @@ test.describe('a service the tenant does not own', () => {
     await expect(hiddenRow(page)).toHaveCount(0);
   });
 
-  test('the three hub-backed Security panels hide as one group, and the rest of the tab stays', async ({ page }) => {
+  test('the two hub-backed Security panels hide as one group, and the rest of the tab stays', async ({ page }) => {
     await inventory(page, OWNS_NO_SECURITY);
     await page.goto('/#security');
 
     const row = hiddenRow(page);
     await expect(row).toHaveCount(1);
-    await expect(row).toContainText('3 panels hidden');
+    await expect(row).toContainText('2 panels hidden');
     await expect(row).toContainText('no threat-defense service detected');
     await expect(page.getByText('Threat events by hour')).toHaveCount(0);
     await expect(page.getByText('Response summary')).toHaveCount(0);
@@ -109,12 +109,17 @@ test.describe('a service the tenant does not own', () => {
     // that the panel had already resolved to its error state by the time this
     // ran, instead of still showing a skeleton. The ambiguity was always there;
     // the timing is only what made it show up.
+    await page.getByRole('tab', { name: /^Threats/ }).click();
     await expect(page.getByText('Lookalike domains')).toBeVisible();
+    await page.getByRole('tab', { name: /^Exposure/ }).click();
     await expect(page.getByRole('heading', { name: 'Exposure by severity' })).toBeVisible();
 
+    await page.getByRole('tab', { name: /^Requests/ }).click();
     await showAnyway(page).click();
+    await page.getByRole('tab', { name: /^Threats/ }).click();
     await expect(page.getByText('Threat events by hour')).toBeVisible();
-    await expect(page.getByText('Response summary')).toBeVisible();
+    await expect(page.getByText('Response summary')).toHaveCount(0);
+    await page.getByRole('tab', { name: /^Requests/ }).click();
     await expect(page.getByRole('table', { name: 'Latest requests' })).toBeVisible();
   });
 
@@ -151,6 +156,7 @@ test.describe('fail open — every non-authoritative answer hides nothing', () =
     await expect(hiddenRow(page)).toHaveCount(0);
 
     await page.goto('/#security');
+    await page.getByRole('tab', { name: /^Threats/ }).click();
     await expect(page.getByText('Threat events by hour')).toBeVisible();
     await expect(hiddenRow(page)).toHaveCount(0);
 

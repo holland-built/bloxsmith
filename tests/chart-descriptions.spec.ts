@@ -53,6 +53,7 @@ const PAGES: [string, string[]][] = [
 for (const [tab, names] of PAGES) {
   test(`every chart on "${tab}" has a name and says what it shows`, async ({ page }) => {
     await page.goto(`/#${tab}`);
+    if (tab === 'security') await page.getByRole('tab', { name: /^Threats/ }).click();
     await expect(page.locator(CHART)).toHaveCount(names.length, { timeout: 20_000 });
 
     const written = await chartsOnPage(page);

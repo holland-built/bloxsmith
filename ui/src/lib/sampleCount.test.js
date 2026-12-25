@@ -7,12 +7,11 @@
 
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { countedOf, isSample, knownTotal, sampleCountLabel, sampleScopeNote, sampleSince, shownNote, shownOnlyLabel, totalEventsTile } from './sampleCount.js'
+import { countedOf, isSample, knownTotal, sampleCountLabel, sampleScopeNote, sampleSince, shownNote, shownOnlyLabel } from './sampleCount.js'
 
 const COMPLETE = { returned: 7, truncated: false, total: 7 }
 const CAPPED_WITH_TOTAL = { returned: 50, truncated: true, total: 1204 }
 const CAPPED_NO_TOTAL = { returned: 50, truncated: true }
-const COMPLETE_NO_TOTAL = { returned: 7, truncated: false }
 
 test('a complete window is stated plainly, with no hedging', () => {
   assert.equal(sampleCountLabel(COMPLETE, 'events'), '7 events')
@@ -44,25 +43,6 @@ test('a total is only believed when the server actually published a number', () 
   assert.equal(knownTotal({ returned: 5, truncated: true, total: 1204 }), 1204)
 })
 
-test('the total tile stops calling itself a total when it does not have one', () => {
-  assert.deepEqual(totalEventsTile(CAPPED_WITH_TOTAL, 'Total Events', 'Events Shown'), {
-    label: 'Total Events',
-    value: 1204,
-  })
-  // The live 2026-08-20 case: 50 rows, cap hit, no total published. The old
-  // code rendered "Total Events 50" here.
-  assert.deepEqual(totalEventsTile(CAPPED_NO_TOTAL, 'Total Events', 'Events Shown'), {
-    label: 'Events Shown',
-    value: 50,
-  })
-  // Nothing was cut, so the rows in hand ARE the window and "total" is honest
-  // even though upstream published no figure.
-  assert.deepEqual(totalEventsTile(COMPLETE_NO_TOTAL, 'Total Events', 'Events Shown'), {
-    label: 'Total Events',
-    value: 7,
-  })
-})
-
 // THE REGRESSION THE page-baseline SUITE CAUGHT. The first version of
 // sampleCount.js read `data.returned` and nothing else, so a payload predating
 // that field rendered "0 events" on a page showing two. That payload is not
@@ -77,20 +57,12 @@ test('a payload from before `returned` existed still counts its rows', () => {
   // as it did before any of this changed. That is the point: the row count is
   // only dangerous when something LABELS it a total.
   assert.equal(sampleScopeNote(OLD_SHAPE, 'events'), null)
-  assert.deepEqual(totalEventsTile(OLD_SHAPE, 'Total Events', 'Events Shown'), {
-    label: 'Total Events',
-    value: 2,
-  })
 })
 
 test('a missing or half-built payload counts nothing rather than guessing', () => {
   assert.equal(sampleCountLabel(undefined, 'events'), '0 events')
   assert.equal(sampleCountLabel({}, 'events'), '0 events')
   assert.equal(sampleScopeNote(undefined, 'events'), null)
-  assert.deepEqual(totalEventsTile(undefined, 'Total Events', 'Events Shown'), {
-    label: 'Total Events',
-    value: 0,
-  })
 })
 
 test('an incoherent payload is not rescued here — the server drops bad totals', () => {
@@ -123,14 +95,12 @@ test('a complete hour reads as its true count, with no caveat', () => {
   assert.equal(countedOf(WHOLE_HOUR), 354)
   assert.equal(sampleCountLabel(WHOLE_HOUR, 'events'), '354 events')
   assert.equal(sampleScopeNote(WHOLE_HOUR, 'events'), null)
-  assert.deepEqual(totalEventsTile(WHOLE_HOUR, 'Total Events', 'Events Shown'), { label: 'Total Events', value: 354 })
 })
 
 test('a capped read names the real number counted', () => {
   assert.equal(countedOf(CAPPED_READ), 5000)
   assert.equal(sampleCountLabel(CAPPED_READ, 'events'), 'newest 5,000 events')
   assert.equal(sampleScopeNote(CAPPED_READ, 'events'), 'Covers only the newest 5,000 events in this window.')
-  assert.deepEqual(totalEventsTile(CAPPED_READ, 'Total Events', 'Events Shown'), { label: 'Events Counted', value: 5000 })
 })
 
 test('a list shorter than the count says how much it shows', () => {

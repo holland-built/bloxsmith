@@ -202,6 +202,12 @@ for (const id of HAS_FIXTURES) {
     ).toHaveCount(0);
 
     await expect(main).toMatchAriaSnapshot({ name: `${id}.aria.yml` });
+    if (id === 'security') {
+      for (const name of ['Threats', 'Exposure', 'Devices', 'Setup']) {
+        await main.getByRole('tab', { name, exact: true }).click();
+        await expect(main.getByRole('tabpanel', { name })).toMatchAriaSnapshot({ name: `security-${name.toLowerCase()}.aria.yml` });
+      }
+    }
   });
 }
 

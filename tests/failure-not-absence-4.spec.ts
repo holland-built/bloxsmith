@@ -360,11 +360,13 @@ test.describe('Security → Exposures + Lookalike Domains (failed fetch)', () =>
     await page.route('**/api/csp/exposures*', dead);
     await page.route('**/api/lookalikes*', dead);
     await page.goto('/#security');
+    await page.getByRole('tab', { name: /^Exposure/ }).click();
 
     const exposures = card(page, 'Exposures');
     await expect(exposures.getByText("Couldn't load Exposure information")).toBeVisible();
     await expect(exposures.getByText('No exposures found')).toHaveCount(0);
 
+    await page.getByRole('tab', { name: /^Threats/ }).click();
     const lookalikes = card(page, 'Lookalike Domains');
     await expect(lookalikes.getByText("Couldn't load Lookalike domain information")).toBeVisible();
     // No count at all when nothing was read (GUI audit R2-C9).
@@ -378,11 +380,13 @@ test.describe('Security → Exposures + Lookalike Domains (failed fetch)', () =>
     );
     await page.route('**/api/lookalikes*', (route) => fulfillJson(route, { domains: [], targets: [] }));
     await page.goto('/#security');
+    await page.getByRole('tab', { name: /^Exposure/ }).click();
 
     const exposures = card(page, 'Exposures');
     await expect(exposures.getByText('No exposures found')).toBeVisible();
     await expect(exposures.getByText("Couldn't load Exposure information")).toHaveCount(0);
 
+    await page.getByRole('tab', { name: /^Threats/ }).click();
     const lookalikes = card(page, 'Lookalike Domains');
     await expect(lookalikes.getByText('0 detected', { exact: true })).toBeVisible();
     await expect(lookalikes.getByText('— detected', { exact: true })).toHaveCount(0);

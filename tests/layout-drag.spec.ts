@@ -55,7 +55,7 @@ test.beforeEach(async ({ page }, testInfo) => {
 //
 // Since 2026-08-08 every one of the 15 tabs carries a layoutKey, so the shared
 // resource is no longer one view but a namespace: this file now also owns
-// `__layout_network`, `__layout_dns` and `__layout_security` (the per-tab
+// `__layout_network` and `__layout_dns` (the per-tab
 // block at the bottom), and tests/hidden-tiles.spec.ts owns `__layout_daily`.
 // Two specs writing one `__layout_<key>` is the hazard; each spec therefore
 // names the keys it writes at the top and deletes them again when it is done.
@@ -700,15 +700,6 @@ const TAB_PANEL_COUNTS: Record<string, number> = {
   daily: 5,
   network: 7, // 4 until 2026-11-16, when Overlapping ranges joined; 5 until 2026-11-20, when DHCP Requests joined; 6 until 2026-12-07, when Cloud: planned vs built joined
   dns: 10, // 8 until 2026-11-20, when DNS Answers — 24h joined, then Failed Lookups
-  // security and infra each gained one on 2026-08-20 (#152): "Security
-  // Inventory" from /api/hub/domains and "Service Health" from /api/hub/health,
-  // two endpoints that had been registered and called by nothing.
-  // Security gained a 14th on 2026-08-24: "Axur Brand Incidents". It is
-  // standing chrome on every deployment, configured or not — see the comment on
-  // AxurPanel in ui/src/tabs/Security.jsx for why it does not hide itself when
-  // AXUR_API_KEY is unset.
-  // 13 since 2026-12-23: the list of names sits above the grid, not in it.
-  security: 13,
   infra: 6, // Host triage joined on 2026-12-10 and became the Servers list over the grid on 2026-12-23
   assets: 4, // 2 until 2026-11-17, when Coverage gaps and Discovery connections joined
   incidents: 5,
@@ -896,30 +887,6 @@ const TAB_CASES: TabCase[] = [
     resizeSubject: 'dns-answers',
     firstDeclaredSpan: 6,
   },
-  {
-    id: 'security',
-    declared: [
-      // The first two are what is left in the grid of one hiddenPanelGroup run
-      // of three — the list of names sits above the grid since 2026-12-23.
-      'security-response-summary',
-      'security-threat-events',
-      'security-threat-feed-activity',
-      'security-soc-insights',
-      'security-lookalike-domains',
-      'security-axur-incidents',
-      'security-exposures',
-      'security-asset-risk',
-      'security-ctem-exposure',
-      'security-asset-insights',
-      'security-exposed-surface',
-      'security-ctem-assets',
-      'security-inventory',
-    ],
-    resizeSubject: 'security-response-summary',
-    // Response summary leads the grid at its declared two columns, so the
-    // keyboard step widens it.
-    firstDeclaredSpan: 2,
-  },
 ];
 
 for (const tab of TAB_CASES) {
@@ -950,8 +917,7 @@ for (const tab of TAB_CASES) {
       expect(trackCount).toBe(6); // xl:grid-cols-6 at 1920
       // Not yet the width the drag is about to give it. This used to assert an
       // EMPTY inline span, which stopped being a fact about an untouched panel
-      // when rows began to end flush: #security's Response Summary now carries
-      // `span 3` before anyone touches it, because its row had a track spare.
+      // when rows began to end flush and took up spare tracks.
       expect((await inlineSpans(page))[tab.resizeSubject]).not.toBe('span 4 / span 4');
 
       const g = await grabRightEdge(page, tab.resizeSubject);

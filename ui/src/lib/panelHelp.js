@@ -183,10 +183,6 @@ export const PANEL_HELP = {
     what: 'DNS lookups from your own network that an outside threat list flagged in the last hour, counted by the hour of day they happened.',
     look: 'The figures on top count each severity. They and the bars count the events fetched; a line underneath says when that is only part of the hour.',
   },
-  'security-response-summary': {
-    what: 'What happened to the flagged lookups: how many were stopped, how many were only written down, and how many there were.',
-    look: 'The first figure counts critical events not yet seen, red when there are any. The last tile says Total events only when the true count is known; otherwise it says Events shown.',
-  },
   'security-inventory': {
     what: 'How many security policies, threat lists, named lists, devices with the Infoblox app and servers sharing one address are set up on this account.',
     look: 'A count of what is set up, not a measure of what is protected. A row reads "unavailable" when that one source failed, and "none configured" when it really is empty.',

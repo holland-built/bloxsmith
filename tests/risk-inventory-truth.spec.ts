@@ -23,6 +23,7 @@ test.describe('Security', () => {
     await fail(page, '**/api/csp/exposed-hostnames*');
     await fail(page, '**/api/csp/exposed-ips*');
     await page.goto('/#security');
+    await page.getByRole('tab', { name: /^Exposure/ }).click();
     const card = panel(page, 'security-exposed-surface');
     await expect(card.getByText("Couldn't load Exposed surface information")).toBeVisible();
     await expect(card.getByText('upstream timeout')).toBeVisible();
@@ -33,6 +34,7 @@ test.describe('Security', () => {
     await fail(page, '**/api/csp/exposed-hostnames*');
     await fail(page, '**/api/csp/exposed-ips*');
     await page.goto('/#security');
+    await page.getByRole('tab', { name: /^Exposure/ }).click();
     const card = panel(page, 'security-exposed-surface');
     await expect(card.getByText("Couldn't load Exposed surface information")).toBeVisible();
     await expect(card.getByText('No hostnames found')).toHaveCount(0);
@@ -56,6 +58,7 @@ test.describe('Security', () => {
   test('C11: threat events by hour gives one total in the header, legend and note', async ({ page }) => {
     await installBaselineWorld(page);
     await page.goto('/#security');
+    await page.getByRole('tab', { name: /^Threats/ }).click();
     const card = panel(page, 'security-threat-events');
     await expect(card.locator('.recharts-surface, svg').first()).toBeVisible();
     const legend = await card.locator('div.gap-x-4 b').allTextContents();

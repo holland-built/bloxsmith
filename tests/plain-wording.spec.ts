@@ -86,12 +86,14 @@ test('an empty message names what is empty, and a failed load never shows it', a
   await installBaselineWorld(page);
   await page.route('**/api/lookalikes*', (r) => r.fulfill({ json: { domains: [], targets: [] } }));
   await page.goto('/#security');
+  await page.getByRole('tab', { name: /^Threats/ }).click();
   const card = page.locator('[data-panel-id="security-lookalike-domains"]');
   await expect(card).toContainText('No lookalike domains found');
 
   await page.unroute('**/api/lookalikes*');
   await page.route('**/api/lookalikes*', (r) => r.fulfill({ status: 500, json: {} }));
   await page.reload();
+  await page.getByRole('tab', { name: /^Threats/ }).click();
   await expect(card).toContainText("Couldn't load Lookalike domain information");
   await expect(card).not.toContainText('No lookalike domains found');
 });

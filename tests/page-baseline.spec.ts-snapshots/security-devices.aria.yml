@@ -1,0 +1,10 @@
+- tabpanel "Devices":
+  - heading "Device risk" [level=2]
+  - 'button "About: Device risk"': "About: ⓘ"
+  - text: No device risk scores found
+  - heading "Device insights" [level=2]
+  - 'button "About: Device insights"': "About: ⓘ"
+  - text: /Total findings \d+ baseline/
+  - heading "Devices checked for exposure" [level=2]
+  - 'button "About: Devices checked for exposure"': "About: ⓘ"
+  - text: No devices found

@@ -29,7 +29,7 @@ const tokenColour = (page: Page, cls: string) => page.evaluate((c) => {
 test('Arrange panels has a button\'s border and fill', async ({ page }) => {
   await installBaselineWorld(page);
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto('/#security');
+  await page.goto('/#audit');
   const btn = page.locator('[data-layout-arrange]').first();
   await expect(btn).toBeVisible({ timeout: 20_000 });
   const s = await btn.evaluate((el) => ({ border: getComputedStyle(el).borderTopColor, bg: getComputedStyle(el).backgroundColor }));

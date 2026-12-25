@@ -70,6 +70,7 @@ test.describe('Security → Device Insights panel (asset-insights feed)', () => 
       fulfillJson(route, scalarCountPayload({ status: 'error' })),
     );
     await page.goto('/#security');
+    await page.getByRole('tab', { name: /^Devices/ }).click();
     const card = page.locator('text=Device Insights').locator('..').locator('..');
     await expect(card.getByText(/Couldn't load device insights/i)).toBeVisible();
     await expect(card.getByText(/No device insights found/)).toHaveCount(0);
@@ -80,6 +81,7 @@ test.describe('Security → Device Insights panel (asset-insights feed)', () => 
       fulfillJson(route, scalarCountPayload({ status: 'empty' })),
     );
     await page.goto('/#security');
+    await page.getByRole('tab', { name: /^Devices/ }).click();
     const card = page.locator('text=Device Insights').locator('..').locator('..');
     await expect(card.getByText(/No device insights found/)).toBeVisible();
     await expect(card.getByText(/Couldn't load device insights/i)).toHaveCount(0);
@@ -90,6 +92,7 @@ test.describe('Security → Device Insights panel (asset-insights feed)', () => 
       fulfillJson(route, scalarCountPayload({ total: 7, status: 'ok' })),
     );
     await page.goto('/#security');
+    await page.getByRole('tab', { name: /^Devices/ }).click();
     const card = page.locator('text=Device Insights').locator('..').locator('..');
     await expect(card.getByText('7')).toBeVisible();
     await expect(card.getByText(/Couldn't load device insights/i)).toHaveCount(0);

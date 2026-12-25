@@ -125,6 +125,7 @@ test('Security: a supplier with no credential count shows a dash and the tab sti
     }),
   );
   await page.goto('/#security');
+  await page.getByRole('tab', { name: /^Threats/ }).click();
 
   const panel = page.locator('[data-panel-id]').filter({ has: page.getByRole('heading', { name: 'Axur Supplier Risk' }) });
   const uncounted = panel.locator('tr', { hasText: 'supplier-uncounted' });

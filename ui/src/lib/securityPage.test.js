@@ -33,8 +33,8 @@ const refused = (name) => dead(name, 'Read failed (status 403)')
 const shared = (props) => part('SharedRead')({ hidden: false, landingHub: null, ...props })
 
 for (const [title, props, gone, older] of [
-  ['the plain read never worked and the critical or high one is old', { hub: dead('plain'), landingHub: old('high') }, 'Response summary and Threat events by hour', 'Latest requests'],
-  ['the critical or high read never worked and the plain one is old', { hub: old('plain'), landingHub: dead('high') }, 'Latest requests', 'Response summary and Threat events by hour'],
+  ['the plain read never worked and the critical or high one is old', { hub: dead('plain'), landingHub: old('high') }, 'Threat events by hour', 'Latest requests'],
+  ['the critical or high read never worked and the plain one is old', { hub: old('plain'), landingHub: dead('high') }, 'Latest requests', 'Threat events by hour'],
 ]) {
   test(`one line, one sentence for each read: ${title}`, () => {
     const said = words(shared(props))
@@ -58,7 +58,7 @@ test('a refused read gets no Try again, and the read that failed beside it still
   assert.equal(find(shared({ hub: refused('plain') }), 'button').length, 0)
 })
 
-test('with the three panels hidden, nothing that is not on the page is named', () => {
+test('with the service hidden, nothing that is not on the page is named', () => {
   assert.equal(shared({ hub: dead('plain'), hidden: true }), null)
   assert.equal(shared({ hub: read('plain'), landingHub: dead('high'), hidden: true }), null)
 })
@@ -72,8 +72,6 @@ test('a read the server answered with "error" is a failed read for the Updated t
   assert.equal(useHeld({ ...api, data: { availability: 'ok' } }).error, null)
 })
 
-test('marking one of two alike critical events leaves one to review', () => {
-  const e = { event_time: '2026-01-01T10:00:00Z', qname: 'a.example', severity: 'critical', policy_action: 'log' }
-  const tree = part('KpiStack')({ hub: { data: { availability: 'ok', events: [e, e] } }, events: [e, e], ids: ['one', 'two'], acks: { one: true } })
-  assert.match(words(tree), /Critical, not yet reviewed1/)
+test('one failed read names the two affected views once', () => {
+  assert.match(words(shared({ hub: dead('plain') })), /^Latest requests and Threat events by hour could not be read/)
 })

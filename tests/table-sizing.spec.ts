@@ -390,6 +390,7 @@ test.describe('breakpoint transitions', () => {
 
       await page.setViewportSize({ width: TRANSITION_STEPS[0].width, height: 2400 });
       await page.goto(`/#${tab}`);
+      if (tab === 'security') await page.getByRole('tab', { name: /^Threats/ }).click();
       await expect(page.locator('h1').first()).toBeVisible();
       await page
         .waitForFunction(

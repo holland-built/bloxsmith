@@ -14,7 +14,7 @@ async function buttonsOffTitleLine(page: import('@playwright/test').Page) {
       const title = card.querySelector('h2');
       // The menu toggle is the last of the two buttons; it is drawn in every
       // titled panel that can be arranged.
-      const menu = card.querySelector('[data-panel-menu-toggle]');
+      const menu = card.querySelector('[data-panel-menu-toggle]') ?? card.querySelector('[data-panel-help-toggle]');
       if (!title || !menu || title.closest('[data-panel-id]') !== card) continue;
       const t = title.getBoundingClientRect();
       const b = menu.getBoundingClientRect();
@@ -36,6 +36,7 @@ for (const [hash, w, h] of [
     await installBaselineWorld(page);
     await page.setViewportSize({ width: w, height: h });
     await page.goto(`/#${hash}`);
+    if (hash === 'security') await page.getByRole('tab', { name: /^Threats/ }).click();
     await expect(page.locator('[data-panel-id] h2').first()).toBeVisible();
     await page.waitForLoadState('networkidle');
     expect(await buttonsOffTitleLine(page)).toEqual([]);

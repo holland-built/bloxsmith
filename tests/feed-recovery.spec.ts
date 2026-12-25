@@ -88,6 +88,7 @@ test.describe('Lookalike Domains (/api/lookalikes fails twice, then answers)', (
 
     await page.clock.install();
     await page.goto('/#security');
+    await page.getByRole('tab', { name: /^Threats/ }).click();
     const panel = card(page, 'Lookalike Domains');
     await expect(panel.getByText("Couldn't load Lookalike domain information")).toBeVisible();
 
@@ -130,6 +131,7 @@ test.describe('Lookalike Domains (/api/lookalikes permanently dead)', () => {
 
     await page.clock.install();
     await page.goto('/#security');
+    await page.getByRole('tab', { name: /^Threats/ }).click();
     const panel = card(page, 'Lookalike Domains');
     await expect(panel.getByText("Couldn't load Lookalike domain information")).toBeVisible();
 
@@ -174,6 +176,7 @@ test.describe('Lookalike Domains (/api/lookalikes answers 503 {locked:true})', (
 
     await page.clock.install();
     await page.goto('/#security');
+    await page.getByRole('tab', { name: /^Threats/ }).click();
     const panel = card(page, 'Lookalike Domains');
     await expect(panel).toBeVisible();
 

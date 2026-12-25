@@ -51,6 +51,7 @@ test.describe('Exposed Surface panel — availability branching', () => {
   test('both feeds healthy renders both tables, no unavailable wording', async ({ page }) => {
     await mockSurface(page, HOSTNAMES_OK, IPS_OK);
     await page.goto('/#security');
+    await page.getByRole('tab', { name: /^Exposure/ }).click();
     const card = page.locator('text=Exposed Surface').locator('..').locator('..');
     await expect(card.getByText('evil.example.com')).toBeVisible();
     await expect(card.getByText('203.0.113.5')).toBeVisible();
@@ -60,6 +61,7 @@ test.describe('Exposed Surface panel — availability branching', () => {
   test('dead hostnames feed shows unavailable wording, not "no data"/zero, and IPs still render', async ({ page }) => {
     await mockSurface(page, HOSTNAMES_DEAD, IPS_OK);
     await page.goto('/#security');
+    await page.getByRole('tab', { name: /^Exposure/ }).click();
     const card = page.locator('text=Exposed Surface').locator('..').locator('..');
     await expect(card.getByText(/Couldn't load hostname information/i)).toBeVisible();
     await expect(card.getByText('Infoblox sent too much data to read')).toBeVisible();
@@ -71,6 +73,7 @@ test.describe('Exposed Surface panel — availability branching', () => {
   test('dead IPs feed still renders hostnames', async ({ page }) => {
     await mockSurface(page, HOSTNAMES_OK, IPS_DEAD);
     await page.goto('/#security');
+    await page.getByRole('tab', { name: /^Exposure/ }).click();
     const card = page.locator('text=Exposed Surface').locator('..').locator('..');
     await expect(card.getByText(/Couldn't load ip information/i)).toBeVisible();
     await expect(card.getByText('upstream timed out')).toBeVisible();
@@ -80,6 +83,7 @@ test.describe('Exposed Surface panel — availability branching', () => {
   test('both feeds dead shows one whole-panel degraded state', async ({ page }) => {
     await mockSurface(page, HOSTNAMES_DEAD, IPS_DEAD);
     await page.goto('/#security');
+    await page.getByRole('tab', { name: /^Exposure/ }).click();
     const card = page.locator('text=Exposed Surface').locator('..').locator('..');
     await expect(card.getByText(/Couldn't load exposed surface information/i)).toBeVisible();
     await expect(card.getByText(/^(No .* (found|yet)|Nothing to show|No rows to show)$/i)).toHaveCount(0);
@@ -88,6 +92,7 @@ test.describe('Exposed Surface panel — availability branching', () => {
   test('metadata-degraded IPs feed is labeled as loaded rows, never a total', async ({ page }) => {
     await mockSurface(page, HOSTNAMES_OK, IPS_DEGRADED);
     await page.goto('/#security');
+    await page.getByRole('tab', { name: /^Exposure/ }).click();
     const card = page.locator('text=Exposed Surface').locator('..').locator('..');
     // Pin the exact rendered string (not a loose /rows loaded/i, which would
     // match any number) — with 1 row and no total_available, countLabel must
@@ -111,6 +116,7 @@ test.describe('Exposures panel — total vs sample caption', () => {
       }),
     );
     await page.goto('/#security');
+    await page.getByRole('tab', { name: /^Exposure/ }).click();
     // By panel id: the headline row above the grid also says "Exposures".
     const card = page.locator('[data-panel-id="security-exposures"]');
     await expect(card.getByText('121,957 total')).toBeVisible();

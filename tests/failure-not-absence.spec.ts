@@ -179,6 +179,7 @@ test.describe('Security → Lookalike Domains panel (not_entitled vs plain outag
   test('a 403 entitlement failure renders entitlement wording', async ({ page }) => {
     await page.route('**/api/lookalikes*', (route) => fulfillJson(route, NOT_ENTITLED));
     await page.goto('/#security');
+    await page.getByRole('tab', { name: /^Threats/ }).click();
     const card = page.locator('[data-panel-id="security-lookalike-domains"]');
     await expect(card.getByText(/^Lookalike Domains is not included in your subscription$/i)).toBeVisible();
   });
@@ -186,6 +187,7 @@ test.describe('Security → Lookalike Domains panel (not_entitled vs plain outag
   test('a plain outage (not a 403) never claims "not entitled"', async ({ page }) => {
     await page.route('**/api/lookalikes*', (route) => fulfillJson(route, PLAIN_OUTAGE));
     await page.goto('/#security');
+    await page.getByRole('tab', { name: /^Threats/ }).click();
     const card = page.locator('[data-panel-id="security-lookalike-domains"]');
     await expect(card.getByText("Couldn't load Lookalike Domains service", { exact: true })).toBeVisible();
     await expect(card.getByText(/not included in your subscription/i)).toHaveCount(0);
@@ -196,6 +198,7 @@ test.describe('Security → Lookalike Domains panel (not_entitled vs plain outag
   test('a genuinely empty tenant renders the ordinary empty state', async ({ page }) => {
     await page.route('**/api/lookalikes*', (route) => fulfillJson(route, GENUINE_EMPTY));
     await page.goto('/#security');
+    await page.getByRole('tab', { name: /^Threats/ }).click();
     const card = page.locator('[data-panel-id="security-lookalike-domains"]');
     await expect(card.getByText(/^No lookalike domains found$/i)).toBeVisible();
     await expect(card.getByText(/not included in your subscription/i)).toHaveCount(0);

@@ -40,7 +40,7 @@ test.beforeEach(async ({ page }) => {
 // with no panels, so there is no "Arrange this page" popup to read there.
 // #changes left the list on 2026-12-21, when it became one table.
 const TABS = [
-  'overview', 'daily', 'network', 'dns', 'security', 'infra', 'assets', 'incidents',
+  'overview', 'daily', 'value', 'network', 'dns', 'infra', 'assets', 'incidents',
   'audit', 'provision', 'ai',
 ];
 

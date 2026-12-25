@@ -18,33 +18,9 @@ import { domOrder, dragOntoRightHalfOf, gotoTab, liveText, tabToHandle } from '.
 //      reader would otherwise hear every message twice), and tests/layout-drag
 //      .spec.ts pins its exact text with `toBe` in eight places.
 //
-// #security rather than #overview on purpose: layout-drag.spec.ts owns
-// `__layout_overview` and this file must not become a second writer of it.
-// This file is the exclusive owner of nothing — it borrows `__layout_security`
-// from layout-drag.spec.ts — so it deletes that view before AND after every
-// test, exactly as that spec does, and playwright.config.ts pins workers to 1
-// so the two files can never interleave.
-
-const VIEW = '__layout_security';
-
-// Read off Security.jsx's <CardGrid layoutKey="security">, by hand. The first
-// two are what the grid holds of one hiddenPanelGroup run; the list of names
-// sits above the grid.
-const DECLARED = [
-  'security-response-summary',
-  'security-threat-events',
-  'security-threat-feed-activity',
-  'security-soc-insights',
-  'security-lookalike-domains',
-  'security-axur-incidents',
-  'security-exposures',
-  'security-asset-risk',
-  'security-ctem-exposure',
-  'security-asset-insights',
-  'security-exposed-surface',
-  'security-ctem-assets',
-  'security-inventory',
-];
+// Results has its own layout, separate from the Daily hide and restore checks.
+const VIEW = '__layout_value';
+const DECLARED = ['value-security', 'value-platform', 'value-work'];
 
 test.describe.configure({ mode: 'serial' });
 
@@ -57,11 +33,8 @@ test.afterEach(async ({ request }) => {
   await request.delete(`/api/views/${VIEW}`);
 });
 
-// This server cannot reach Infoblox. Its answer puts a note above the cards and
-// moves them all down, so nothing is dragged before the note is there.
-const gotoSecurity = async (page: import('@playwright/test').Page) => {
-  await gotoTab(page, 'security', DECLARED.length, 1600, 2400);
-  await expect(page.locator('.sec-read')).toBeVisible({ timeout: 20_000 });
+const gotoResults = async (page: import('@playwright/test').Page) => {
+  await gotoTab(page, 'value', DECLARED.length, 1600, 2400);
 };
 
 // EVERY TEXT THE PILL EVER HELD, recorded rather than sampled.
@@ -116,7 +89,7 @@ async function breakTheSave(page: import('@playwright/test').Page) {
 
 test('a drag that saves says so, in words a sighted operator can actually see', async ({ page, request }) => {
   test.setTimeout(180_000);
-  await gotoSecurity(page);
+  await gotoResults(page);
   expect(await domOrder(page)).toEqual(DECLARED);
 
   // Standing state: the element exists on every managed grid, and it is
@@ -146,7 +119,7 @@ test('a drag that saves says so, in words a sighted operator can actually see', 
 
 test('a save the server rejects says THAT, and claims no success anywhere', async ({ page, request }) => {
   test.setTimeout(180_000);
-  await gotoSecurity(page);
+  await gotoResults(page);
   await breakTheSave(page);
   await recordPill(page);
 
@@ -167,7 +140,7 @@ test('a save the server rejects says THAT, and claims no success anywhere', asyn
 
 test('the keyboard path claims nothing until the server has answered', async ({ page, request }) => {
   test.setTimeout(180_000);
-  await gotoSecurity(page);
+  await gotoResults(page);
   await breakTheSave(page);
 
   await tabToHandle(page, DECLARED[0]);
@@ -191,7 +164,7 @@ test('the keyboard path claims nothing until the server has answered', async ({ 
 
 test('the newest save is the only one that may speak', async ({ page }) => {
   test.setTimeout(180_000);
-  await gotoSecurity(page);
+  await gotoResults(page);
 
   // Two POSTs, resolving OUT OF ORDER: the first is held for 1.5s and then
   // rejected, the second answers 200 straight away. Without the sequence guard

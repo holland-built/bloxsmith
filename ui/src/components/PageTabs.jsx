@@ -1,0 +1,49 @@
+import { useId, useState } from 'react'
+import './PageTabs.css'
+
+// Keep the panel shell for aria-controls, and its contents after the first visit.
+function TabPanel({ active, children, ...props }) {
+  const [visited, setVisited] = useState(active)
+  if (active && !visited) setVisited(true)
+  return <div role="tabpanel" tabIndex={0} hidden={!active} {...props}>{visited && children}</div>
+}
+
+export default function PageTabs({ tabs, label }) {
+  const prefix = useId()
+  const [selected, select] = useState(tabs[0]?.id)
+  const [previous, remember] = useState({})
+  // A repeated link to the same panel carries a fresh request, as in Fold.
+  if (tabs.some(({ id, asked }) => asked !== previous[id])) {
+    const target = tabs.find(({ id, asked }) => asked && asked !== previous[id])
+    remember(Object.fromEntries(tabs.map(({ id, asked }) => [id, asked])))
+    if (target) select(target.id)
+  }
+  const active = tabs.some(t => t.id === selected) ? selected : tabs[0]?.id
+  if (active !== selected) select(active)
+
+  function move(e, index) {
+    const last = tabs.length - 1
+    const next = { ArrowLeft: index ? index - 1 : last, ArrowRight: index === last ? 0 : index + 1, Home: 0, End: last }[e.key]
+    if (next === undefined) return
+    e.preventDefault()
+    select(tabs[next].id)
+    e.currentTarget.parentElement.children[next].focus()
+  }
+
+  return (
+    <>
+      <div role="tablist" className="page-tabs" aria-label={label}>
+        {tabs.map(({ id, name, failed }, index) => (
+          <button key={id} type="button" role="tab" id={`${prefix}-tab-${id}`} aria-controls={`${prefix}-panel-${id}`}
+            aria-selected={active === id} tabIndex={active === id ? 0 : -1}
+            onClick={() => select(id)} onKeyDown={e => move(e, index)}>
+            {name}{failed && <span> {failed === true ? "Couldn't read it" : failed}</span>}
+          </button>
+        ))}
+      </div>
+      {tabs.map(({ id, children }) => (
+        <TabPanel key={id} id={`${prefix}-panel-${id}`} aria-labelledby={`${prefix}-tab-${id}`} active={active === id}>{children}</TabPanel>
+      ))}
+    </>
+  )
+}

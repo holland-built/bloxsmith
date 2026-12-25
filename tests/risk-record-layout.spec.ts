@@ -29,14 +29,10 @@ for (const c of CASES) {
   });
 }
 
-// Security's list of names sits above its grid, like DNS's zones (2026-12-23).
-test('#security leads with its list of names, above every panel', async ({ page }) => {
+test('#security opens Requests before mounting any chart', async ({ page }) => {
   await page.goto('/#security');
-  const list = page.locator('[data-sec-list]');
-  await expect(list.locator('tr[data-sec-row]').first()).toBeVisible();
-  const first = page.locator('[data-panel-id]').first();
-  await expect(first).toBeVisible();
-  expect((await list.boundingBox())!.y).toBeLessThan((await first.boundingBox())!.y);
+  await expect(page.getByRole('tabpanel', { name: 'Requests' }).locator('tr[data-sec-row]').first()).toBeVisible();
+  await expect(page.locator('[data-panel-id]')).toHaveCount(0);
 });
 
 test('#changes keeps the cap note above its list', async ({ page }) => {

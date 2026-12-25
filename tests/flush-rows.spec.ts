@@ -75,6 +75,7 @@ for (const tab of TABS) {
     for (const width of WIDTHS) {
       await page.setViewportSize({ width, height: 1000 });
       await page.goto(`/#${tab}`);
+      if (tab === 'security') await page.getByRole('tab', { name: /^Threats/ }).click();
       await expect(page.locator('h1').first()).toBeVisible();
       await expect(page.locator('[data-card-grid] [data-panel-id]').first()).toBeVisible({ timeout: 20_000 });
       // Tables measure themselves once their rows arrive, and the grid applies
