@@ -25,7 +25,7 @@ Options:
   --prefix DIR       Install directory (default: \$HOME/.local/bin)
   --service          Also register the login service (no prompt)
   --no-service       Skip the login-service step (no prompt)
-  --uninstall        Remove bloxsmith (binary, templates, login service)
+  --uninstall        Remove bloxsmith (binary, legacy templates, login service)
   --purge            With --uninstall, also delete config + encrypted vault
   --help             Show this help
 
