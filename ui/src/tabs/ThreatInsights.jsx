@@ -1,9 +1,11 @@
 import { useState } from 'react'
 import { useApi } from '../lib/api.js'
 import { insightCount } from '../lib/iq.js'
-import { Card, Empty, Skeleton, FeedUnavailable } from '../components/ui.jsx'
+import { Card, Empty, FIELD_CLS, Skeleton, FeedUnavailable } from '../components/ui.jsx'
 import { DataTable } from '../components/DataTable.jsx'
 import Button from '../components/ax/Button.jsx'
+import TextInput from '../components/ax/TextInput.jsx'
+import { MACHINE_TEXT } from '../lib/machineText.js'
 
 const columns = [
   { key: 'name', label: 'Name', grow: true, sortable: true },
@@ -32,18 +34,23 @@ function Section({ id, part }) {
 
 export default function ThreatInsights({ panelId, feed }) {
   const [selected, select] = useState(null)
+  const [filter, setFilter] = useState('')
   const rows = feed.data?.data
   // By id: each refresh brings new row objects, and open details must stay open.
   const keyOf = r => r.insight_id ?? r.name
   const row = selected == null ? undefined : rows?.find?.(r => keyOf(r) === selected)
   const id = row?.insight_id
+  const find = filter.trim().toLowerCase()
+  const shown = Array.isArray(rows) && find ? rows.filter(r => [r.name, r.severity, r.status].join('\n').toLowerCase().includes(find)) : rows
   const valid = id != null && /^[a-zA-Z0-9_-]{1,256}$/.test(id)
   return (
-    <Card panelId={panelId} span={3} title="Threat insights" via={feed.via}>
+    <Card panelId={panelId} span={6} title="Threat insights" via={feed.via}
+      right={rows?.length > 0 && <TextInput {...MACHINE_TEXT} aria-label="Filter threat insights" placeholder="Filter…" value={filter}
+        onChange={e => setFilter(e.target.value)} className={`${FIELD_CLS} w-[150px]`} />}>
       {feed.loading ? <Skeleton h={220} /> : feed.error || !Array.isArray(rows) ? (
         <FeedUnavailable label="Couldn't load Threat insights" reason={feed.data?.unavailable || feed.error?.message} onRetry={() => feed.refetch()} />
-      ) : !rows.length ? <Empty>No threat insights found</Empty> : (
-        <DataTable rows={rows} columns={columns} maxHeight={320} onRowClick={r => select(row === r ? null : keyOf(r))} />
+      ) : !rows.length ? <Empty>No threat insights found</Empty> : !shown.length ? <Empty>No threat insights match</Empty> : (
+        <DataTable rows={shown} columns={columns} maxHeight={320} onRowClick={r => select(row === r ? null : keyOf(r))} />
       )}
       {row && <div key={id} className="text-copy space-y-2 mt-3 break-words">
         <div className="flex justify-between gap-2"><strong>{row.name}</strong><Button label="Close details" onClick={() => select(null)} /></div>

@@ -70,3 +70,27 @@ test('open details stay open when the list is read again', async ({ page }) => {
   await expect(panel.getByRole('row').last()).toBeVisible();
   await expect(panel.getByRole('button', { name: 'Close details' })).toBeVisible();
 });
+
+test('a long list keeps whole names on one line and can be filtered', async ({ page }) => {
+  await installBaselineWorld(page);
+  const data = Array.from({ length: 214 }, (_, i) => ({ insight_id: `i${i}`, name: `Example malware command and control attempts from device-${i}`,
+    severity: i % 2 ? 'High' : 'Medium', status: 'Needs Review', total_assets: 1, total_events: 20, date_created: '2026-12-25T00:00:00Z' }));
+  await page.route('**/api/insights-v2*', r => r.fulfill({ json: { data } }));
+  for (const width of [1440, 1280, 1024]) {
+    await page.setViewportSize({ width, height: 1000 });
+    await page.goto('/#security');
+    await page.getByRole('tab', { name: /^Threats/ }).click();
+    const panel = page.locator('[data-panel-id="security-threat-insights"]');
+    const row = panel.locator('tbody tr').first();
+    await expect(row).toContainText('Needs Review');
+    await expect.poll(async () => (await row.boundingBox())!.height, { message: `row height at ${width}` }).toBeLessThan(50);
+    const [card, tab] = [(await panel.boundingBox())!, (await page.getByRole('tabpanel').boundingBox())!];
+    expect(card.width, `whole width at ${width}`).toBeGreaterThan(tab.width - 4);
+  }
+  const panel = page.locator('[data-panel-id="security-threat-insights"]');
+  await expect(panel).toContainText('showing 150 of 214');
+  await panel.getByLabel('Filter threat insights').fill('device-213');
+  await expect(panel.locator('tbody tr')).toHaveCount(1);
+  await panel.getByLabel('Filter threat insights').fill('nothing like this');
+  await expect(panel).toContainText('No threat insights match');
+});
