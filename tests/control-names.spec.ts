@@ -35,7 +35,33 @@ import { installBaselineWorld } from './page-fixtures';
 const TABS = [
   'overview', 'daily', 'network', 'dns', 'security', 'infra', 'incidents',
   'audit', 'assets', 'automate?job=network&more=1', 'automate', 'drift', 'changes', 'automate?job=edit', 'ai',
+  // Risky names, and Charts on Reports: two more pages that carry controls.
+  'protected-names', 'chart',
 ];
+
+// The heading each address shows once its page has arrived. A sweep that reads
+// before then counts the page before it: #audit was counted as Incidents' three
+// inputs for as long as it was a page of its own, which is how fifteen pages
+// holding 20 inputs cleared a floor of "more than 20". Counted on the right
+// page, the two pages added above take the sweep to 22.
+const HEADING: Record<string, string> = {
+  overview: 'Overview', daily: 'Overview', network: 'Addresses', dns: 'DNS', security: 'Security', infra: 'Servers',
+  incidents: 'Overview', audit: 'History', assets: 'Devices', 'automate?job=network&more=1': 'Create a network',
+  automate: 'Make a change', drift: 'Compare a site', changes: 'History', 'automate?job=edit': 'Create or edit an item',
+  ai: 'Ask AI', 'protected-names': 'Risky names', chart: 'Charts',
+};
+// What three addresses open inside the page their heading names.
+const INSIDE: Record<string, string> = {
+  daily: '[data-panel-id="daily-open-issues"]',
+  incidents: '[data-panel-id="incidents-triage"] input',
+  audit: '[data-panel-id="audit-log"] input',
+};
+async function openTab(page: import('@playwright/test').Page, tab: string) {
+  await page.goto(`/#${tab}`);
+  await expect(page.getByRole('heading', { level: 1 }).first()).toHaveText(HEADING[tab]);
+  if (INSIDE[tab]) await page.locator(INSIDE[tab]).first().waitFor();
+  await settle(page);
+}
 
 // How long a tab is given to paint its controls, at most.
 const SETTLE_MS = 1400;
@@ -164,8 +190,7 @@ test('every select and input on every tab has an accessible name', async ({ page
   const perTab: Record<string, number> = {};
 
   for (const tab of TABS) {
-    await page.goto(`/#${tab}`);
-    await settle(page);
+    await openTab(page, tab);
     const res = await page.evaluate(() => {
       // The four routes to an accessible name that this app actually uses. An
       // implicit wrapper counts: the Field component in Provision and

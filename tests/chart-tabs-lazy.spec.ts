@@ -55,6 +55,7 @@ const CHART_TABS: [string, string][] = [
   ['security', 'Security'],
   ['network', 'Addresses'],
   ['dns', 'DNS'],
+  // Incidents opens inside Overview now; its own heading is the h2 below the page's h1.
   ['incidents', 'Incidents'],
   ['history?view=audit', 'History'],
   ['infra', 'Servers'],
@@ -87,7 +88,8 @@ for (const [tab, heading] of CHART_TABS) {
     await cdp.send('Network.emulateNetworkConditions', THROTTLE);
 
     await page.goto(`/#${tab}`);
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText(heading);
+    if (tab === 'incidents') await expect(page.getByRole('heading', { level: 2, name: heading, exact: true })).toBeVisible();
+    else await expect(page.getByRole('heading', { level: 1 })).toHaveText(heading);
     await Promise.all(pending);
     frozen = true;
 
