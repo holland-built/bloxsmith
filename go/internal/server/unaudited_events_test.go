@@ -2,7 +2,6 @@ package server
 
 import (
 	"encoding/json"
-	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -19,14 +18,14 @@ import (
 	"bloxsmith/internal/vault"
 )
 
-// --- the ten audit events nothing pinned -------------------------------------
+// --- the audit events nothing pinned -----------------------------------------
 //
 // A sweep stubbed Deps.auditAppend to a no-op and ran the package: 22 audit
-// events in internal/server vanished and only 10 tests noticed. The ten events
+// events in internal/server vanished and only 10 tests noticed. The events
 // covered here appeared in NO test file at all — each one is either a write into
-// the customer's live tenant (provision-site, provision-block, provision-subnet,
-// teardown-site, iq-action-resolve) or a security-relevant decision (rbac_denied,
-// write-refused-read-only, update-apply) with nothing asserting it is recorded.
+// the customer's live tenant (iq-action-resolve) or a security-relevant decision
+// (rbac_denied, write-refused-read-only, update-apply) with nothing asserting it
+// is recorded.
 //
 // Every assertion below reads audit_log.jsonl FROM DISK, never the HTTP status.
 // That is not a style preference: four missing audit records shipped through
@@ -252,100 +251,8 @@ func TestActionStatus_UnconfirmedWriteWritesUnknownAuditEntry(t *testing.T) {
 		"upstream never confirmed the write, so a success row would be a false claim")
 }
 
-// =============================================================================
-// provision-site / teardown-site  (provision.go, the single-site SSE streams)
-// =============================================================================
-
-// =============================================================================
-// provision-subnet / provision-subnet-error  (provision.go provisionSubnetStream)
-// =============================================================================
-
+// uaBlockID is the address block the shared inventory fakes hand out.
 const uaBlockID = "ipam/address_block/blk-1"
-
-// uaSubnetUpstream answers the single nextavailablesubnet allocation the
-// self-service wizard makes, and refuses anything else so a handler that wanders
-// off that path fails loudly rather than quietly auditing a different write.
-func uaSubnetUpstream(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Content-Type", "application/json")
-	if r.Method == "POST" && strings.HasSuffix(r.URL.Path, "/"+uaBlockID+"/nextavailablesubnet") {
-		io.WriteString(w, `{"results":[{"id":"ipam/subnet/sn-1","address":"10.1.7.0","cidr":25}]}`)
-		return
-	}
-	w.WriteHeader(500)
-	fmt.Fprintf(w, `{"error":"unexpected upstream call %s %s"}`, r.Method, r.URL.Path)
-}
-
-func uaSubnetRequest(qs string) *http.Request {
-	r := httptest.NewRequest("GET", "/api/provision/stream?"+qs, nil)
-	r.RemoteAddr = "127.0.0.1:12345" // loopback -> SameOrigin -> admin role
-	return r
-}
-
-// A non-dry self-service allocation takes a subnet out of the customer's address
-// block. The allocated address is the field an operator reconciles against.
-func TestProvisionSubnetStream_SuccessWritesAuditEntry(t *testing.T) {
-	d, logPath := newResidualDeps(t, uaSubnetUpstream)
-	rr := httptest.NewRecorder()
-	d.provisionSubnetStream(rr, uaSubnetRequest("block="+uaBlockID+"&cidr=25&dry=0"))
-
-	frames := parseSSEFrames(t, rr.Body.String())
-	terminalFrameOf(t, frames) // the run must actually finish, or nothing below is proven
-
-	detail := uaOnly(t, logPath, "provision-subnet",
-		"a subnet was allocated out of the customer's address block and the stream reported done")
-	if detail["block"] != uaBlockID {
-		t.Fatalf("audit block = %v, want %q", detail["block"], uaBlockID)
-	}
-	if detail["cidr"] != "25" {
-		t.Fatalf("audit cidr = %v, want \"25\"", detail["cidr"])
-	}
-	if detail["subnet"] != "10.1.7.0" {
-		t.Fatalf("audit subnet = %v, want 10.1.7.0 — without the allocated address the row cannot "+
-			"say which space was consumed", detail["subnet"])
-	}
-	// The negative half of provision-subnet-error: a run that allocated cleanly
-	// must not also leave a failure row.
-	uaNone(t, logPath, "provision-subnet-error", "the allocation succeeded")
-}
-
-// The negative half: a dry run allocates nothing, so it audits nothing at all —
-// neither the success row nor an error row.
-func TestProvisionSubnetStream_DryRunWritesNoAuditEntry(t *testing.T) {
-	d, logPath := newResidualDeps(t, uaSubnetUpstream)
-	rr := httptest.NewRecorder()
-	d.provisionSubnetStream(rr, uaSubnetRequest("block="+uaBlockID+"&cidr=25&dry=1"))
-
-	frames := parseSSEFrames(t, rr.Body.String())
-	terminalFrameOf(t, frames) // the run must actually finish, or nothing below is proven
-	uaNone(t, logPath, "",
-		"a preview issues no allocation, so nothing about this run belongs in a log nobody can amend")
-}
-
-// The error twin. A non-numeric cidr fails the run AFTER the block has been
-// resolved and announced, and the failure is what an operator needs recorded:
-// the wizard reported an error against a real address block.
-func TestProvisionSubnetStream_FailureWritesErrorAuditEntry(t *testing.T) {
-	d, logPath := newResidualDeps(t, uaSubnetUpstream)
-	rr := httptest.NewRecorder()
-	d.provisionSubnetStream(rr, uaSubnetRequest("block="+uaBlockID+"&cidr=twenty-five&dry=0"))
-
-	frame := errorFrame(t, parseSSEFrames(t, rr.Body.String()))
-	if msg, _ := frame["error"].(string); strings.TrimSpace(msg) == "" {
-		t.Fatalf("error frame carries no message: %v", frame)
-	}
-
-	detail := uaOnly(t, logPath, "provision-subnet-error",
-		"the allocation failed against a real address block and only the log keeps that")
-	if detail["block"] != uaBlockID {
-		t.Fatalf("audit block = %v, want %q — a row that does not name the block cannot be "+
-			"reconciled against the tenant", detail["block"], uaBlockID)
-	}
-	if msg, _ := detail["error"].(string); !strings.Contains(msg, "twenty-five") {
-		t.Fatalf("audit error = %q, want the engine's own message naming the bad value", msg)
-	}
-	// The negative half of provision-subnet: a failed run allocated nothing.
-	uaNone(t, logPath, "provision-subnet", "nothing was allocated, so a success row would be a false claim")
-}
 
 // =============================================================================
 // rbac_denied / update-apply  (server.go updateApply)

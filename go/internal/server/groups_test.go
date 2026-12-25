@@ -79,7 +79,7 @@ func TestGroupOffRefuses(t *testing.T) {
 		{reports, "DELETE", "/api/dns/records/abc", "", false},
 		{reports, "GET", "/api/csp/threats", "", false},
 		{automation, "GET", "/api/best-practices", "", false},
-		{automation, "POST", "/api/drift/check", "{}", false},
+		{automation, "GET", "/api/health-report", "", false},
 		{reports, "GET", "/api/protected-names", "", true},
 		{reports, "GET", "/api/protected-names?demo=1", "", true},
 		{reports, "POST", "/api/protected-names/apply", `{"demo":true}`, true},
@@ -97,7 +97,7 @@ func TestGroupOffRefuses(t *testing.T) {
 		// A Dashboard page's own changes are Automation's.
 		{dashboard, "POST", "/api/actions/a1/status", "{}", false},
 		{dashboard, "POST", "/api/csp/assets/apply", "{}", false},
-		{dashboard, "GET", "/api/provision/stream", "", false},
+		{dashboard, "POST", "/api/retag/block", "{}", false},
 		{dashboard, "POST", "/api/block-domain", "{}", false},
 		{dashboard, "POST", "/api/edit/subnet", "{}", false},
 		{automation, "POST", "/api/actions/a1/status", "{}", true},

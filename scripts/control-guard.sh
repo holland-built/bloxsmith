@@ -405,28 +405,18 @@ else
 fi
 
 # =============================================================================
-# i. SSE panic guard -- go/internal/server/provision.go
-#    removes the `defer d.recoverStream(&emit, r)` line from Deps.stream,
-#    the one opening every SSE handler shares (identified by its unique next
-#    line, `run(emit)`). Without it, a panic
-#    inside a teardown killed the whole server process mid-run, with a
-#    partially deleted tenant.
-#    stream_panic_test.go deliberately carries NO recover() of its own, so
-#    with the guard removed the TEST BINARY ITSELF DIES from the unrecovered
-#    panic rather than reporting an ordinary test failure. finish_control
-#    still treats this correctly: it only checks the exit status of the test
-#    command, and a crashed `go test` process exits nonzero exactly like a
-#    normal failure does -- verified by hand (a panicking, guard-removed run
-#    here printed the crash and exited nonzero, same as any other FAIL).
+# i. The last SSE handler moved to Proxblox. Remove panic recovery from
+#    the remaining one-block edit. The test triggers a panic during lookup
+#    and checks that the caller gets a failure and no PATCH was sent.
 # =============================================================================
-say "i. SSE panic guard -- go/internal/server/provision.go"
+say "i. Address block panic guard -- go/internal/server/provision.go"
 REL="go/internal/server/provision.go"
 verify_pristine "$REL"
 if apply_py "$ROOT/$REL" <<'PY'
 import sys
 path = sys.argv[1]
-OLD = '\tdefer d.recoverStream(&emit, r)\n\trun(emit)\n'
-NEW = '\t// MUTATED by control-guard.sh: panic guard removed from the shared stream opening\n\trun(emit)\n'
+OLD = '\tdefer d.recoverEdit(w, r, "/api/retag/block")\n'
+NEW = '\t// MUTATED by control-guard.sh: panic guard removed\n'
 content = open(path, encoding="utf-8").read()
 n = content.count(OLD)
 if n != 1:
@@ -435,10 +425,10 @@ if n != 1:
 open(path, "w", encoding="utf-8").write(content.replace(OLD, NEW, 1))
 PY
 then
-  ok "i: mutation applied (recoverStream defer removed from the shared stream opening)"
-  finish_control "i" "$REL" "$GO" go test ./internal/server/ -run '^TestStreamPanicDoesNotKillTheServer$' -v
+  ok "i: mutation applied (panic guard removed from the block edit)"
+  finish_control "i" "$REL" "$GO" go test ./internal/server/ -run '^TestRetagPanicStopsBeforeWrite$' -v
 else
-  bad "i: anchor not found (defer d.recoverStream(&emit, r) immediately followed by run(emit)) — this guard is no longer testing anything"
+  bad "i: anchor not found (retagBlock panic guard) — this guard is no longer testing anything"
 fi
 
 printf '\n'

@@ -106,10 +106,10 @@ func isNonTenantWrite(path string) bool {
 // TestEveryWriteRouteIsClassified is the gate. Every registered route that can
 // change state must be in exactly one of the two lists.
 //
-// "Can change state" is every non-GET verb, PLUS the SSE provision/teardown
-// streams, which are GETs because EventSource cannot issue anything else — they
-// are the most destructive routes in the program and the reason the classifier
-// is keyed by path rather than by verb.
+// "Can change state" is every non-GET verb, PLUS any SSE provision/teardown
+// stream, which is a GET because EventSource cannot issue anything else — the
+// reason the classifier is keyed by path rather than by verb. None is registered
+// today; the last one moved to Proxblox.
 func TestEveryWriteRouteIsClassified(t *testing.T) {
 	var unclassified, both []string
 
@@ -119,9 +119,9 @@ func TestEveryWriteRouteIsClassified(t *testing.T) {
 
 		stateChanging := method != http.MethodGet && method != http.MethodHead
 		if !stateChanging {
-			// A GET that is nevertheless a write: the five SSE streams. If a new
-			// one appears it must be added to tenantWritePaths, and this branch
-			// is what notices.
+			// A GET that is nevertheless a write: an SSE stream. If a new one
+			// appears it must be added to tenantWritePaths, and this branch is
+			// what notices.
 			if strings.Contains(path, "/provision/") || strings.Contains(path, "/teardown/") {
 				stateChanging = true
 			}
@@ -158,16 +158,14 @@ func TestEveryWriteRouteIsClassified(t *testing.T) {
 
 // knownDestructiveRoutes are the routes whose entire reason for existing is to
 // change or destroy data in the customer's tenant, each paired with the verb it
-// is actually reached by — the five SSE streams are GETs because EventSource
-// cannot issue anything else, which is precisely why a verb-based gate would
-// miss them.
+// is actually reached by. A stream that writes is a GET, which a verb-based gate
+// would miss; TestSSEStreamsStillRefusedAsGET covers that shape.
 //
 // Two tests consume this list and they are NOT redundant:
 // TestKnownDestructiveRoutesClassifiedAsTenantWrites asks the classifier, and
 // TestKnownDestructiveRoutesAreGated puts a real request through the real
 // server and requires it to come back refused.
 var knownDestructiveRoutes = []struct{ method, path string }{
-	{"GET", "/api/provision/stream"},
 	{"POST", "/api/retag/block"},
 	{"POST", "/api/selfservice/allocate"},
 	{"POST", "/api/dns/records"},
@@ -179,17 +177,6 @@ var knownDestructiveRoutes = []struct{ method, path string }{
 	{"POST", "/api/block-domain"},
 	{"POST", "/api/unblock-domain"},
 	{"POST", "/api/actions/some-action-id/status"},
-}
-
-// liveRun makes a stream request a live run. A GET to one of the five streams
-// with no dry flag is a Preview (the handlers run dry when the flag is missing)
-// and the lock lets it through on a read-only tenant; see
-// TestDryPreviewPassesReadOnlyLock. These tests are about the live run.
-func liveRun(method, path string) string {
-	if method == http.MethodGet && dryPreviewStreams[path] {
-		return path + "?dry=0"
-	}
-	return path
 }
 
 // TestKnownDestructiveRoutesClassifiedAsTenantWrites is the belt to the braces
@@ -294,7 +281,7 @@ func TestKnownDestructiveRoutesAreGated(t *testing.T) {
 		t.Run(tc.method+" "+tc.path, func(t *testing.T) {
 			before := *hits
 			rr := httptest.NewRecorder()
-			h.ServeHTTP(rr, lockReq(tc.method, liveRun(tc.method, tc.path)))
+			h.ServeHTTP(rr, lockReq(tc.method, tc.path))
 
 			if rr.Code != http.StatusForbidden {
 				t.Fatalf("%s %s changes data in the customer's tenant, but the server answered %d instead of refusing it — "+

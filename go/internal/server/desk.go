@@ -11,7 +11,6 @@ import (
 	"bloxsmith/internal/httpx"
 	"bloxsmith/internal/rest"
 	"bloxsmith/internal/runs"
-	"bloxsmith/internal/sse"
 )
 
 // The job desk (ui/src/tabs/Automate.jsx): a Build that records the exact IDs
@@ -126,31 +125,6 @@ var deskJobs = map[string]deskJobDef{
 			title:   func(in map[string]any) string { return "DNS name " + dnsLabel(in) },
 		},
 	},
-	"network": {
-		check: func(in map[string]any) string {
-			if inStr(in, "block_id") == "" {
-				return "Pick an address block first."
-			}
-			if n, ok := in["cidr"].(float64); !ok || n < 8 || n > 30 || n != float64(int(n)) {
-				return "Pick a network size."
-			}
-			n, _ := in["cidr"].(float64)
-			return edit.CloudSizeCheck(strings.ToLower(inStr(in, "cloud")), int(n))
-		},
-		deskJob: deskJob{
-			build: func(d *Deps, r *http.Request, in map[string]any, dry bool) (map[string]any, int) {
-				return d.editOneFor(r).SubnetCreate(map[string]any{"block_id": inStr(in, "block_id"),
-					"cidr": in["cidr"], "name": inStr(in, "name"), "cloud": inStr(in, "cloud"), "dry": dry, "change_ref": ctxRef(r)})
-			},
-			collect: subnetObjects,
-			title: func(in map[string]any) string {
-				if n := inStr(in, "name"); n != "" {
-					return "Network " + n
-				}
-				return "Network"
-			},
-		},
-	},
 }
 
 func (d *Deps) deskRun(w http.ResponseWriter, r *http.Request, b map[string]any) {
@@ -160,6 +134,10 @@ func (d *Deps) deskRun(w http.ResponseWriter, r *http.Request, b map[string]any)
 	}
 	defer d.recoverEdit(w, r, "/api/desk/run")
 	jobID := anyStr(b["job"])
+	if jobID == "network" { // Create a network, now in Proxblox (retired.go).
+		d.goneToProxblox(w, r)
+		return
+	}
 	job, known := deskJobs[jobID]
 	if !known {
 		d.json(w, r, 400, map[string]any{"ok": false, "error": "unknown job"})
@@ -262,65 +240,6 @@ func dnsObjects(res, in map[string]any) ([]runs.Object, string) {
 	return []runs.Object{}, ""
 }
 
-// subnetObjects reads the network ID a create result proves was made. A
-// network whose tags failed still exists, so it is recorded and can be removed.
-func subnetObjects(res, in map[string]any) ([]runs.Object, string) {
-	if res["pick_unknown"] == true {
-		label := anyStr(res["address"])
-		if n := inStr(in, "name"); n != "" {
-			label += ", " + n
-		}
-		return []runs.Object{{ID: anyStr(res["id"]), Kind: "subnet", Label: label, State: runs.Error,
-				Error: anyStr(res["error"]), Outcome: outcomeUnknown}},
-			"This network may or may not still exist. Check it, then Remove it if it is there."
-	}
-	id := ""
-	label := ""
-	if sub, _ := res["subnet"].(map[string]any); resultOK(res) && sub != nil {
-		id = anyStr(sub["id"])
-		if a := anyStr(sub["address"]); a != "" {
-			label = a + "/" + fmt.Sprint(sub["cidr"])
-		}
-	} else if res["tagging_failed"] == true {
-		id = anyStr(res["id"])
-	}
-	if id == "" {
-		if createdUnreadable(res) || resultOK(res) {
-			return []runs.Object{}, "A network may have been made but Infoblox did not say which, so check the address block by hand."
-		}
-		return []runs.Object{}, ""
-	}
-	if label == "" {
-		label = "network"
-	}
-	if n := inStr(in, "name"); n != "" {
-		label += ", " + n
-	}
-	objs := []runs.Object{{ID: id, Kind: "subnet", Label: label, State: runs.Created}}
-	// The addresses held back for a cloud are this run's too, so Remove
-	// deletes them before the network. One that was not held is named.
-	for _, h := range asList(res["held"]) {
-		m, _ := h.(map[string]any)
-		if hid := anyStr(m["id"]); hid != "" {
-			objs = append(objs, runs.Object{ID: hid, Kind: "address", Label: anyStr(m["address"]) + ", " + anyStr(m["label"]), State: runs.Created})
-		}
-	}
-	var missed []string
-	for _, h := range asList(res["not_held"]) {
-		m, _ := h.(map[string]any)
-		missed = append(missed, anyStr(m["address"])+" ("+anyStr(m["label"])+": "+anyStr(m["reason"])+")")
-	}
-	note := ""
-	if len(missed) > 0 {
-		note = "The network was made, but these addresses were not held back: " + strings.Join(missed, "; ") +
-			". Reserve them by hand on the Networks page before anything uses them."
-	}
-	if e := anyStr(res["hold_error"]); e != "" {
-		note = "The network was made, but " + e + ". Reserve them by hand on the Networks page."
-	}
-	return objs, note
-}
-
 // allocatedObjects reads the IDs an allocate result proves were made. An
 // address with no ID is left out and named in the note, so it is never offered
 // for Remove; the same goes for a DNS record Infoblox accepted but did not show.
@@ -403,22 +322,6 @@ func (d *Deps) refusePreviewed(w http.ResponseWriter, r *http.Request, b map[str
 		d.json(w, r, 409, map[string]any{"ok": false, "outcome": "not-sent", "error": why})
 	}
 	return why != ""
-}
-
-// refuseStream is refusePreviewed for the jobs that stream: the account goes
-// in the address, and a refusal is an error frame sent before anything else.
-// done is what did not happen, "made" or "removed".
-func (d *Deps) refuseStream(r *http.Request, qp map[string]any, dry bool, done string, emit sse.Emit) bool {
-	previewed, sent := qp["account"]
-	if !sent || dry {
-		return false
-	}
-	why := d.previewRefusal(r, anyStr(previewed))
-	if why == "" {
-		return false
-	}
-	emit(map[string]any{"error": strings.Replace(why, "nothing was made", "nothing was "+done, 1), "outcome": "not-sent"})
-	return true
 }
 
 // accountRefusal says why something recorded on one account must not be removed

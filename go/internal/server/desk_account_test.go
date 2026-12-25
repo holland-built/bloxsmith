@@ -15,9 +15,8 @@ import (
 
 // One valid answer sheet for every job that goes through /api/desk/run.
 var deskInputs = map[string]string{
-	"ip":      `{"subnet_id":"ipam/subnet/s-1","name":"printer-02"}`,
-	"dns":     `{"zone_id":"dns/auth_zone/z-1","zone_name":"example.com","name_in_zone":"www","type":"A","value":"10.1.2.3"}`,
-	"network": networkInput,
+	"ip":  `{"subnet_id":"ipam/subnet/s-1","name":"printer-02"}`,
+	"dns": `{"zone_id":"dns/auth_zone/z-1","zone_name":"example.com","name_in_zone":"www","type":"A","value":"10.1.2.3"}`,
 }
 
 func deskRunBody(job, dry, account string) string {
@@ -98,7 +97,7 @@ func TestDeskRun_TheAccountIsNeverSentToInfoblox(t *testing.T) {
 					mu.Unlock()
 					emptyInventory(f.handler)(w, r)
 				})
-				d.Provision = provision.New(d.Rest, "../../templates")
+				d.Provision = provision.New(d.Rest)
 				code, res := deskPost(t, d, d.deskRun, "/api/desk/run", deskRunBody(job, "false", account(d)))
 				if code != 200 || res["ok"] != true {
 					t.Fatalf("run = %d %v, want it built", code, res)

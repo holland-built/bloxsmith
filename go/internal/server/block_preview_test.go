@@ -6,6 +6,8 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
@@ -53,7 +55,14 @@ func TestBlockCheck_NamesTheListItsPoliciesAndTheAccount(t *testing.T) {
 	if _, res = p.check(t, "OLD.example.com"); res["listed"] != true {
 		t.Fatalf("a website on the list said listed=%v", res["listed"])
 	}
-	if _, err := p.d.siteState().SetNeverAdd(accountNow(t, p.d), []string{"keep.example.com"}); err != nil {
+	// A previous version could save both exclusions and daily watches.
+	saved, err := json.Marshal(map[string]any{accountNow(t, p.d): map[string]any{
+		"never_add": []string{"keep.example.com"}, "watches": map[string]any{"77": map[string]any{"list_id": 77}},
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(p.d.StateDir, "site_lists.json"), saved, 0600); err != nil {
 		t.Fatal(err)
 	}
 	if _, res = p.check(t, "www.keep.example.com"); res["never_add"] != true {

@@ -56,11 +56,11 @@ type Deps struct {
 	// Opened from StateDir on first use when nil; see Deps.ledger.
 	Runs     *runs.Ledger
 	runsOnce sync.Once
-	// SiteLists is what Site lists remembers per tenant (internal/sitelists).
+	// SiteLists holds each tenant's never-add list (internal/sitelists), which
+	// Protected names and Block this website still respect.
 	// Opened from StateDir on first use when nil; see Deps.siteState.
 	SiteLists     *sitelists.State
 	siteListsOnce sync.Once
-	syncMu        sync.Mutex
 	// UnlockThrottle rate limits POST /api/vault/unlock — the one route that
 	// spends a 128 MiB scrypt derive for an unauthenticated caller. main.go
 	// builds it; New() supplies one when this is nil, so the route can never
@@ -203,7 +203,6 @@ func (d *Deps) registerAll(mux router) {
 	d.registerSecurityWriteRoutes(mux)
 	d.registerListRoutes(mux)
 	d.registerProtectedRoutes(mux)
-	d.registerSyncRoutes(mux)
 	d.registerLabRoutes(mux)
 	d.registerDemoDataRoutes(mux)
 	d.registerGroupRoutes(mux)

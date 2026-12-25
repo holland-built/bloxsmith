@@ -80,15 +80,11 @@ import (
 var tenantWriteAuditEvents = map[string][]string{
 	"POST /api/csp/assets/apply": {"asset-manage", "asset-unmanage"},
 	"POST /api/csp/assets/undo":  {"asset-undo"},
-	// --- provisioning and teardown streams (SSE, hence GET) ------------------
-	"GET /api/provision/stream": {"provision-subnet", "provision-subnet-error", "provision-subnet-unknown"},
 
 	// --- tags on one address block -------------------------------------------
 	"POST /api/retag/block": {"retag-block", "retag-block-error"},
 
 	// --- DNS and IPAM edits --------------------------------------------------
-	"POST /api/lists/apply":          {"site-list-apply"},
-	"POST /api/lists/proposal/apply": {"site-list-sync"},
 	"POST /api/made/delete":          {"made-delete"},
 	"POST /api/made/restore":         {"made-restore"},
 	"POST /api/lab/teardown":         {"lab-teardown", "lab-teardown-error"},
@@ -128,15 +124,13 @@ var tenantWriteAuditAllowlist = map[string]string{}
 
 // twaGenericEvents are the events a handler can emit WITHOUT having recorded a
 // change to the tenant. They are excluded when asking "does this route audit at
-// all", because a route whose only reachable event is a refusal or a panic
-// records every way the write did NOT happen and nothing about the way it did.
+// all", because a route whose only reachable event is a refusal records every
+// way the write did NOT happen and nothing about the way it did.
 var twaGenericEvents = map[string]bool{
 	// The request was refused before it acted, by role.
 	"rbac_denied": true,
 	// The request was refused before it acted, by the per-tenant write lock.
 	"write-refused-read-only": true,
-	// The run panicked partway. Says a run stopped, never what it applied.
-	"stream-aborted": true,
 }
 
 // =============================================================================
@@ -144,8 +138,9 @@ var twaGenericEvents = map[string]bool{
 // =============================================================================
 
 // twaStateChanging is writelock_routes_test.go's rule, applied here for the same
-// reason: every non-GET verb changes state, and so do the provision/teardown SSE
-// streams, which are GETs only because EventSource cannot issue anything else.
+// reason: every non-GET verb changes state, and so would a provision/teardown SSE
+// stream, a GET only because EventSource cannot issue anything else. None is
+// registered today; the rule stays so a new one is demanded here.
 func twaStateChanging(method, path string) bool {
 	if method != http.MethodGet && method != http.MethodHead {
 		return true
@@ -166,7 +161,7 @@ func twaStateChanging(method, path string) bool {
 //
 // The verb filter is NOT belt-and-braces, it is load-bearing, and building this
 // guard is how that came out. isTenantWrite is keyed by PATH — deliberately, so
-// the SSE streams cannot escape it — and "/api/dns/records" carries a GET read
+// an SSE stream cannot escape it — and "/api/dns/records" carries a GET read
 // (ipam.go, dnsRecordsGet) as well as the POST and PATCH writes. Ask the
 // classifier alone and that read is a tenant write, and this file would be
 // demanding an audit row from a route that only ever reads. (It is also refused
@@ -345,9 +340,8 @@ func (h *twaHarvest) entryNodes(e ast.Expr) []ast.Node {
 
 // eventsFor returns every audit event name reachable from a route's handlers,
 // following calls to functions declared in THIS package — which is what makes
-// the events reached through roleGate, auditOutcome and the deferred
-// recoverStream visible, and what makes the ones inside the seed-demo streams'
-// per-template func literals visible.
+// the events reached through roleGate and auditOutcome visible, and the ones
+// appended inside a deferred func literal, as made/restore does.
 func (h *twaHarvest) eventsFor(entries []ast.Node) []string {
 	found := map[string]bool{}
 	for _, e := range entries {
@@ -633,7 +627,7 @@ func TestTenantWriteAuditEventsDeclarationIsComplete(t *testing.T) {
 // TestTenantWriteAuditHarvestResolvesTheHardShapes is the watchman's watchman.
 // The harvest above fails CLOSED — a broken parser yields no events and every
 // route fails — but it can also fail SOFT, resolving a name to the wildcard and
-// quietly excusing a whole family of routes. These three shapes are the ones
+// quietly excusing a whole family of routes. These four shapes are the ones
 // that would go wrong silently, so each is pinned by name.
 func TestTenantWriteAuditHarvestResolvesTheHardShapes(t *testing.T) {
 	h := twaParse(t)
@@ -644,8 +638,8 @@ func TestTenantWriteAuditHarvestResolvesTheHardShapes(t *testing.T) {
 		{"POST /api/edit/", "edit-*-create", "string concatenation around a run-time value"},
 		// Passed as a parameter: blockDomain -> auditOutcome(event, ...) -> auditAppend(event, ...).
 		{"POST /api/block-domain", "block-domain", "an event name passed through a helper's parameter"},
-		// Reached only through a deferred call: recoverStream.
-		{"GET /api/provision/stream", "stream-aborted", "an event reached only through a deferred call"},
+		// Appended only inside a deferred func: madeRestore.
+		{"POST /api/made/restore", "made-restore", "an event reached only through a deferred call"},
 		// Reached through a helper the handler calls for its own reasons.
 		{"POST /api/selfservice/allocate", "rbac_denied", "an event reached through roleGate"},
 	}
@@ -702,7 +696,7 @@ func TestTenantWriteRoutesAreRecordedOnDisk(t *testing.T) {
 
 		before := *hits
 		rr := httptest.NewRecorder()
-		req := lockReq(method, liveRun(method, path))
+		req := lockReq(method, path)
 		h.ServeHTTP(rr, req)
 
 		if rr.Code != http.StatusForbidden {

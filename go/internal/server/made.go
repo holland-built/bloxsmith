@@ -186,40 +186,6 @@ func allocateMade(res, b map[string]any) ([]runs.Object, string, string) {
 	return out, note, title
 }
 
-// listsMade is what a Site lists apply proves was made: a new list once
-// Infoblox gave its id, and the rule once Infoblox took the policy change.
-// Sites added to an existing list are not a new object.
-func listsMade(res map[string]any, policyID int, action string) []runs.Object {
-	out := []runs.Object{}
-	lst, _ := res["list"].(map[string]any)
-	name := anyStr(lst["name"])
-	if lst != nil && lst["new"] == true {
-		if id, ok := lst["id"].(int); ok && id > 0 {
-			out = append(out, runs.Object{ID: strconv.Itoa(id), Kind: "custom_list", Label: name, Look: name, State: runs.Created})
-		}
-	}
-	steps, _ := res["steps"].(map[string]any)
-	// Sites added to a list the owner already had are recorded one by one, as
-	// a daily proposal records them. Only when the list step finished, so no
-	// site is claimed that may not have gone in.
-	if ls, _ := steps["list"].(map[string]any); lst != nil && lst["new"] != true && ls != nil && ls["ok"] == true {
-		if id, ok := ls["id"].(int); ok && id > 0 {
-			sites, _ := res["to_add"].([]string)
-			for _, s := range sites {
-				out = append(out, runs.Object{ID: strconv.Itoa(id) + "/" + s, Kind: "list_item", Label: s + ", in list " + name, State: runs.Created})
-			}
-		}
-	}
-	if pol, _ := steps["policy"].(map[string]any); pol != nil {
-		pos, _ := pol["position"].(int)
-		if pos > 0 || pol["checked"] == false {
-			out = append(out, runs.Object{ID: ruleID(policyID, name, action), Kind: "policy_rule", State: runs.Created,
-				Label: fmt.Sprintf("%s, %s, in policy %d", name, actionWord(action), policyID)})
-		}
-	}
-	return out
-}
-
 // ruleID names a policy rule, which has no id of its own: policy/list/action.
 func ruleID(policyID int, list, action string) string {
 	return fmt.Sprintf("%d/%s/%s", policyID, list, action)

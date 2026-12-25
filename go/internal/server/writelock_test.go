@@ -84,13 +84,10 @@ func lockedTestServer(t *testing.T) (h http.Handler, d *Deps, upstreamHits *int)
 		Audit: audit.New(filepath.Join(dir, "audit_log.jsonl"), "app-v-test", "test-instance",
 			audit.Options{TrustDir: t.TempDir()}),
 		// A real (if empty) provisioning engine, not nil. With nil, disabling the
-		// lock to prove its refusals are load-bearing makes the FIRST teardown
-		// case panic in SiteTemplateRelPaths and kill the test binary, so the
-		// remaining cases never get to demonstrate anything. That panic was a real
-		// defect and is fixed separately — see recoverStream in provision.go and
-		// stream_panic_test.go — but this test should be proving the lock, not
-		// tripping over that.
-		Provision: provision.New(rest.New(upstream.URL, auth), filepath.Join(dir, "templates")),
+		// lock to prove its refusals are load-bearing makes Tags on an address
+		// block panic instead of answering, and this test should be proving the
+		// lock, not tripping over that.
+		Provision: provision.New(rest.New(upstream.URL, auth)),
 		Static:    http.NotFoundHandler(),
 	}
 	return New(deps), deps, &hits
@@ -101,11 +98,11 @@ func lockReq(method, path string) *http.Request {
 	r.Header.Set("Content-Type", "application/json")
 	r.RemoteAddr = "127.0.0.1:12345" // loopback -> same-origin -> admin, tokenless
 	// Sec-Fetch-Site is what the real UI's EventSource sends and what
-	// httpx.WriteOKStrict requires of the five SSE provision/teardown streams —
-	// they arrive as GETs, so the loopback fallback is deliberately not trusted
-	// for them. Without this header those three cases never get past the CSRF
-	// gate to reach the write lock at all, and the test would be asserting the
-	// wrong refusal. (Found exactly that way: the first run returned
+	// httpx.WriteOKStrict requires of a stream that writes — it arrives as a
+	// GET, so the loopback fallback is deliberately not trusted for it. Without
+	// this header those cases never get past the CSRF gate to reach the write
+	// lock at all, and the test would be asserting the wrong refusal. (Found
+	// exactly that way: the first run returned
 	// "forbidden — write not authorized" instead of the write lock's reason.)
 	r.Header.Set("Sec-Fetch-Site", "same-origin")
 	return r
@@ -126,8 +123,6 @@ func TestWriteRefusedByDefault(t *testing.T) {
 	h, _, hits := lockedTestServer(t)
 
 	for _, tc := range []struct{ method, path string }{
-		// dry=0: a live run. (A stream with no dry flag, or a truthy one, is a
-		// Preview and is let through; see TestDryPreviewPassesReadOnlyLock.)
 		{"POST", "/api/csp/assets/apply"},
 		{"POST", "/api/dns/records"},
 		{"DELETE", "/api/dns/records/some-id"},
@@ -162,10 +157,11 @@ func TestWriteRefusedByDefault(t *testing.T) {
 	}
 }
 
-// TestDryPreviewPassesReadOnlyLock: a Preview (the dry run of a provision or
-// teardown stream) only reads the tenant, so a read-only tenant allows it. Every
-// live run is still refused, including the parses a gate could get wrong.
-func TestDryPreviewPassesReadOnlyLock(t *testing.T) {
+// TestDryFlagInTheAddressNeverPassesTheLock: a Preview is a form POST whose body
+// says "dry": true (TestDryFormPreviewPassesReadOnlyLock). A dry flag in the
+// address opens nothing, whatever it says: no stream is left whose dry run has
+// been checked, so one added later (the made-up path here) starts out locked.
+func TestDryFlagInTheAddressNeverPassesTheLock(t *testing.T) {
 	h, _, _ := lockedTestServer(t)
 	refusedByLock := func(method, path string) bool {
 		rr := httptest.NewRecorder()
@@ -177,39 +173,29 @@ func TestDryPreviewPassesReadOnlyLock(t *testing.T) {
 		return reason == "tenant-read-only"
 	}
 
-	for _, p := range []string{
-		"/api/provision/stream?dry=1",
-		"/api/provision/stream",             // no flag: the handlers run dry
-		"/api/provision/stream?dry=1&dry=0", // first value wins, as in queryM
-	} {
-		t.Run("allowed "+p, func(t *testing.T) {
-			if refusedByLock("GET", p) {
-				t.Fatalf("a dry Preview was refused by the write lock: GET %s", p)
-			}
-		})
-	}
-
 	for _, tc := range []struct{ method, path string }{
-		{"GET", "/api/provision/stream?dry=0"},
-		{"GET", "/api/provision/stream?dry=false"},
-		{"GET", "/api/provision/stream?dry=no&confirm=DELETE"},
-		{"GET", "/api/provision/stream?dry=0&dry=1&confirm=DELETE"}, // first value wins: live
-		{"GET", "/api/provision/stream?dry=%20FALSE%20"},            // trimmed and lowercased: live
-		// Only the five named streams, and only as GET: a dry flag on any other
-		// write route changes nothing about the lock.
+		{"GET", "/api/edit/provision/stream"},
+		{"GET", "/api/edit/provision/stream?dry=1"},
+		{"GET", "/api/edit/provision/stream?dry=1&dry=0"},
+		{"GET", "/api/edit/provision/stream?dry=0"},
+		{"GET", "/api/edit/provision/stream?dry=false"},
+		{"GET", "/api/edit/provision/stream?dry=no&confirm=DELETE"},
+		{"GET", "/api/edit/provision/stream?dry=0&dry=1&confirm=DELETE"},
+		{"GET", "/api/edit/provision/stream?dry=%20FALSE%20"},
+		{"POST", "/api/selfservice/allocate?dry=1"},
 		{"POST", "/api/csp/assets/apply?dry=1"},
 		{"POST", "/api/block-domain?dry=1"},
 	} {
 		t.Run("refused "+tc.method+" "+tc.path, func(t *testing.T) {
 			if !refusedByLock(tc.method, tc.path) {
-				t.Fatalf("a live run got past the write lock on a read-only tenant: %s %s", tc.method, tc.path)
+				t.Fatalf("got past the write lock on a read-only tenant: %s %s", tc.method, tc.path)
 			}
 		})
 	}
 }
 
 // TestDryFormPreviewPassesReadOnlyLock: Preview on the form pages (Get an
-// address, DNS record, Site lists, Automate, Editor) sends "dry": true in a POST body.
+// address, DNS record, Automate, Editor) sends "dry": true in a POST body.
 // It only reads the tenant, so a read-only tenant allows it, which is what lets
 // the owner demo Preview on a tenant nobody may change. Anything that is not a
 // JSON true stays refused.
@@ -233,7 +219,7 @@ func TestDryFormPreviewPassesReadOnlyLock(t *testing.T) {
 
 	for _, tc := range []struct{ method, path string }{
 		{"POST", "/api/selfservice/allocate"}, {"POST", "/api/dns/records"},
-		{"POST", "/api/lists/apply"}, {"POST", "/api/lists/proposal/apply"}, {"POST", "/api/desk/run"}, {"POST", "/api/desk/remove"},
+		{"POST", "/api/desk/run"}, {"POST", "/api/desk/remove"},
 		{"POST", "/api/edit/dns_zone"}, {"PATCH", "/api/edit/subnet/some-id"},
 		{"PATCH", "/api/dns/records"},
 	} {
@@ -258,8 +244,6 @@ func TestDryFormPreviewPassesReadOnlyLock(t *testing.T) {
 		{"POST", "/api/selfservice/allocate", `{"dry":1}`},
 		{"POST", "/api/selfservice/allocate", `{"dry":true,"dry":false}`}, // last key wins in the handler too
 		{"POST", "/api/selfservice/allocate", `not json`},
-		{"POST", "/api/lists/apply", `{"dry":false}`},
-		{"POST", "/api/lists/proposal/apply", `{"dry":false}`},
 		{"POST", "/api/desk/run", `{"dry":false}`},
 		{"PATCH", "/api/edit/subnet/some-id", `{"dry":false}`},
 		// Deletes, writes with no preview and blocking a domain stay locked.
@@ -292,7 +276,7 @@ func TestReadsAndLocalWritesStillWork(t *testing.T) {
 		{"GET", "/api/vault/status"},
 		{"POST", "/api/alerts/snooze"},
 		{"POST", "/api/vault/refresh-names"},
-		{"POST", "/api/templates/validate"},
+		{"POST", "/api/desk/plan"},
 	} {
 		t.Run(tc.method+" "+tc.path, func(t *testing.T) {
 			rr := httptest.NewRecorder()
@@ -347,7 +331,7 @@ func TestRevokeClosesItAgain(t *testing.T) {
 	d.Vault.SetWritable(id, false)
 
 	rr := httptest.NewRecorder()
-	h.ServeHTTP(rr, lockReq("GET", "/api/provision/stream?confirm=DELETE&dry=0"))
+	h.ServeHTTP(rr, lockReq("POST", "/api/dns/records"))
 	if rr.Code != http.StatusForbidden {
 		t.Fatalf("want 403 after revoking, got %d: %s", rr.Code, rr.Body.String())
 	}

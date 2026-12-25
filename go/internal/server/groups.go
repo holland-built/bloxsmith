@@ -74,9 +74,7 @@ var routeGroups = map[group][]string{
 		"/api/csp/assets/preview", "/api/csp/assets/apply", "/api/csp/assets/undo",
 		"/api/ipam/addresses", "/api/ipam/addresses/", "/api/dns/records", "/api/dns/records/",
 		"/api/selfservice/allocate", "/api/edit/", "/api/edit/{type}/find",
-		"/api/retag/block", "/api/provision/stream",
-		"/api/lists/inforank", "/api/lists/busiest", "/api/lists/never-add", "/api/lists/targets",
-		"/api/lists/apply", "/api/lists/watches", "/api/lists/watch", "/api/lists/proposal/apply",
+		"/api/retag/block",
 		"/api/block-domain", "/api/unblock-domain", "/api/made/find", "/api/made/delete", "/api/made/restore",
 	},
 	grpReports: {
@@ -84,9 +82,9 @@ var routeGroups = map[group][]string{
 		"/api/csp/value-security", "/api/csp/value-platform", "/api/csp/value-daily",
 		"/api/chart/values", "/api/chart/cubes", "/api/chart/fields", "/api/chart/any",
 		"/api/health-report", "/api/grid-health", "/api/topology",
-		"/api/best-practices", "/api/drift/check", "/api/protected-names/comparison", "/api/protected-names/comparison/dhcp",
+		"/api/best-practices", "/api/protected-names/comparison", "/api/protected-names/comparison/dhcp",
 	},
-	grpDashboard | grpAutomation: {"/api/lists/proposals", "/api/lists/items"},
+	grpDashboard | grpAutomation: {"/api/lists/items"},
 	grpDashboard | grpReports:    {"/api/visibility-counts"},
 	// A saved chart can sit on a page of any of these.
 	grpDashboard | grpAutomation | grpReports: {"/api/chart", "/api/chart/options"},
@@ -94,7 +92,6 @@ var routeGroups = map[group][]string{
 	// The pickers' lookups, which Settings' checklist also reads.
 	grpDashboard | grpAutomation | grpReports | grpLookup: {
 		"/api/ipam/spaces", "/api/ipam/blocks", "/api/ipam/subnets", "/api/dns/zones", "/api/desk/spaces",
-		"/api/templates", "/api/templates/validate",
 	},
 }
 
