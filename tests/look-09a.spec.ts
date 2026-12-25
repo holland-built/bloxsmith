@@ -683,28 +683,36 @@ const finish = async (c: Counter, box: Locator) => {
   await c.click(reserve(box));
   await expect(box.locator('.ip-got')).toBeVisible();
 };
-test('9: an address for a printer takes nine presses from Overview', async ({ page }) => {
-  await world(page);
+// Search opens pages, never a job form: Reserve an IP finds Addresses, and the
+// network's own row carries on to the job. That is two presses more than the
+// menu's nine (the next test), and the same job, count and result.
+test('9: searching for Reserve an IP opens Addresses, and an address for a printer takes eleven presses that way', async ({ page }) => {
+  await world(page, { spaces: [SPACES[0], { id: 'ipam/ip_space/baseline-1', name: 'Baseline Space', yours: false }],
+    networks: [{ id: 'ipam/subnet/baseline-3', address: '10.30.0.0', cidr: 24, name: 'baseline-net-c', utilization: { free: 5 } }] });
   for (const [width, height] of [[1440, 900]]) await test.step(`${width}px`, async () => {
     await page.setViewportSize({ width, height });
     await page.goto('/#overview');
     await expect(page.getByRole('heading', { level: 1 }).first()).toHaveText('Overview');
     const c = new Counter();
+    const search = page.getByRole('dialog', { name: 'Command palette' });
     await c.click(page.getByRole('banner').getByRole('button', { name: 'Search', exact: true }));
-    await c.type(page.getByRole('dialog', { name: 'Command palette' }).getByRole('combobox'), 'Reserve an IP');
-    await c.click(page.getByRole('dialog', { name: 'Command palette' }).getByRole('option', { name: 'Reserve an IP', exact: true }));
+    await c.type(search.getByRole('combobox'), 'Reserve an IP');
+    await expect(search.getByRole('option', { name: 'Reserve an IP', exact: true })).toHaveCount(0);
+    await c.click(search.getByRole('option', { name: 'Networks', exact: true }));
+    await expect(page).toHaveURL(/#network$/);
+    await expect(page.getByRole('heading', { level: 1 }).first()).toHaveText('Addresses');
+    await c.click(page.getByRole('tab', { name: /^All networks/ }));
+    await c.click(page.locator('.net-list [data-ev-row]', { hasText: '10.30.0.0' }));
+    await c.click(page.locator('.net-list .ev-detail').getByRole('link', { name: 'Reserve an IP', exact: true }));
     const box = wizard(page);
-    await expectStep(box, 1, 'Choose a network');
-    await c.click(box.getByRole('button', { name: /Branch offices/ }));
-    await c.click(box.getByRole('button', { name: /printers/ }));
+    await expect(chosen(box, 'Network')).toHaveAttribute('data-value', 'ipam/subnet/baseline-3');
+    await c.click(button(box, 'Next'));
     await expectStep(box, 2, 'Name the device');
-    // One address, never asked about.
-    await expect(box.getByText('1 address from 10.0.42.0/24')).toBeVisible();
     await finish(c, box);
     await expect(box.locator('.ip-got')).toHaveText('10.0.42.7');
     await expect(box.getByRole('heading', { name: 'What to do next' })).toBeVisible();
     await expect(box.getByRole('link', { name: 'Open history' })).toHaveAttribute('href', '#made');
-    expect(c.presses).toBe(9);
+    expect(c.presses).toBe(11);
   });
 });
 
@@ -810,9 +818,12 @@ test('11: Make a change still asks what to do, and its Reserve an IP opens the n
   await expectStep(wizard(page), 1, 'Choose a network');
   await page.keyboard.press('ControlOrMeta+k');
   const search = page.getByRole('dialog');
+  // Search opens pages, never a job form: the job's words open Addresses.
   await search.getByRole('combobox').fill('get an address');
-  await search.getByRole('option', { name: 'Reserve an IP', exact: true }).click();
-  await expectStep(wizard(page), 1, 'Choose a network');
+  await expect(search.getByRole('option', { name: 'Reserve an IP', exact: true })).toHaveCount(0);
+  await search.getByRole('option', { name: 'Networks', exact: true }).click();
+  await expect(page).toHaveURL(/#network$/);
+  await expect(page.getByRole('heading', { level: 1 }).first()).toHaveText('Addresses');
 });
 
 test('12: a plain address offers its recipes, one locked to a device does not, and the finished job is read again', async ({ page }) => {

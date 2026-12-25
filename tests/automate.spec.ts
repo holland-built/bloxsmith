@@ -166,7 +166,7 @@ test('a failed Undo says which items are unknown, refused or never sent', async 
   }
 });
 
-test('Search from History opens Reserve an IP on its own page', async ({ page }) => {
+test('Search from History opens Addresses for Reserve an IP, on its own page and not the form', async ({ page }) => {
   await page.route('**/api/desk/runs', (route) => json(route, { runs: [] }));
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/#overview');
@@ -176,10 +176,12 @@ test('Search from History opens Reserve an IP on its own page', async ({ page })
   await page.keyboard.press('ControlOrMeta+k');
   const palette = page.getByRole('dialog', { name: 'Command palette' });
   await palette.getByRole('combobox').fill('Reserve an IP');
-  await palette.getByRole('option', { name: 'Reserve an IP', exact: true }).click();
-  await expect(page).toHaveURL(/#automate\?job=ip$/);
-  await expect(shownJob(page)).toHaveAttribute('data-automate-job', 'ip');
-  await expect(page.getByRole('heading', { name: 'Reserve an IP', level: 1 })).toBeVisible();
+  await expect(palette.getByRole('option', { name: 'Reserve an IP', exact: true })).toHaveCount(0);
+  await palette.getByRole('option', { name: 'Networks', exact: true }).click();
+  await expect(page).toHaveURL(/#network$/);
+  await expect(page.getByRole('heading', { name: 'Addresses', level: 1 })).toBeVisible();
+  await expect(page.getByRole('tab', { name: 'Made in Bloxsmith', exact: true })).toHaveCount(0);
+  await expect(page.locator('[data-automate-job]:not([hidden])')).toHaveCount(0);
 });
 
 test('your IP space is first and picked for you, with the reason shown', async ({ page }) => {

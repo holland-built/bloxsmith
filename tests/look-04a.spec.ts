@@ -161,14 +161,17 @@ test('an old address keeps every answer it carried', async ({ page }) => {
   }
 });
 
+// A job's own words find the page that holds the row it starts from: Addresses,
+// which keeps its older name, Networks, in search and in the browser title.
 const TYPED = [
-  ['daily report', 'Morning review', /#daily$/], ['get an address', 'Reserve an IP', /#automate\?job=ip$/],
-  ['get an ip address', 'Reserve an IP', /#automate\?job=ip$/], ['what changed', 'History', /#history$/],
-  ['editor', 'Create or edit an item', /#automate\?job=edit$/],
+  ['daily report', 'Morning review', /#daily$/], ['get an address', 'Networks', /#network$/],
+  ['get an ip address', 'Networks', /#network$/], ['Reserve an IP', 'Networks', /#network$/], ['what changed', 'History', /#history$/],
+  ['provision', 'Networks', /#network$/], ['Create a network', 'Networks', /#network$/],
   ['protected names', 'Risky names', /#protected-names$/],
   ['health check report', 'Grid health', null], ['compare a site', 'Compare a site', /#drift$/],
 ] as const;
-test('search finds a page by its everyday and its old words, and "provision" offers the network job', async ({ page }) => {
+const FORMS = ['Reserve an IP', 'Create a network', 'Create or edit an item'];
+test('search finds a page by its everyday and its old words, and never offers a job form', async ({ page }) => {
   test.setTimeout(60_000);
   await world(page);
   await page.goto('/#overview');
@@ -189,18 +192,26 @@ test('search finds a page by its everyday and its old words, and "provision" off
       return;
     }
     await expect(hit).toHaveCount(1);
+    for (const form of FORMS) await expect(search.getByRole('option', { name: form, exact: true })).toHaveCount(0);
     await hit.click();
     await expect(page).toHaveURL(to);
     await expect(page).toHaveTitle(`${name === "Morning review" ? "Overview" : name} — Bloxsmith`);
     await page.evaluate(() => { location.hash = '#overview'; });
   });
-  await test.step('"provision" offers Create a network', async () => {
-    await type('provision');
-    await expect(search.getByRole('option', { name: 'Create a network', exact: true })).toHaveCount(1);
+  // An item is edited from its own page, so the item form's words find no page: the one row asks the AI.
+  for (const typed of ['editor', 'Create or edit an item']) await test.step(`"${typed}" offers no form`, async () => {
+    await type(typed);
+    await expect(search.getByRole('option')).toHaveCount(1);
+    await expect(search.getByRole('option')).toContainText('Ask the AI');
+    await page.keyboard.press('Enter');
+    // Ask AI takes the question out of the address once it is waiting in the box.
+    await expect(page).toHaveURL(/#ai(\?q=.*)?$/);
+    await expect(page.getByRole('textbox', { name: 'Ask a question or describe a job' })).toHaveValue(typed);
+    await page.evaluate(() => { location.hash = '#overview'; });
   });
 });
 
-test('Add network on Addresses opens the guided form, and its Preview posts the network job', async ({ page }) => {
+test('"make a new network" in search opens Addresses, where Add network opens the guided form, and its Preview posts the network job', async ({ page }) => {
   await world(page);
   const runs: unknown[] = [];
   await page.route('**/api/vault/status*', (r) => r.fulfill({ json: { vaultMode: false, ready: true, active: 'look-account/-', tenants: [] } }));
@@ -210,15 +221,17 @@ test('Add network on Addresses opens the guided form, and its Preview posts the 
   await page.route('**/api/desk/run', (r) => { runs.push(r.request().postDataJSON()); return r.fulfill({ json: { ok: true, dry_run: true, would_create: { address: '10.30.1.0', cidr: 26 } } }); });
   const streams: string[] = [];
   page.on('request', (r) => { if (r.url().includes('/api/provision/stream')) streams.push(r.url()); });
-  // Search opens pages, not job forms: the form is reached from the Addresses list.
+  // Search opens pages, not job forms: the old words open Addresses, and the form is reached from its list.
   await page.goto('/#overview');
   await expect(page.getByRole('heading', { level: 1 }).first()).toHaveText('Overview');
   await page.keyboard.press('ControlOrMeta+k');
   const search = page.getByRole('dialog');
   await search.getByRole('combobox').fill('make a new network');
   await expect(search.getByRole('option', { name: 'Create a network', exact: true })).toHaveCount(0);
-  await page.keyboard.press('Escape');
-  await page.goto('/#network');
+  await expect(search.getByRole('option').first()).toHaveText('Networks');
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(/#network$/);
+  await expect(page.getByRole('heading', { level: 1 }).first()).toHaveText('Addresses');
   await page.getByRole('link', { name: 'Add network', exact: true }).click();
   await expect(page).toHaveURL(/#automate\?job=network$/);
   const box = wizard(page);
