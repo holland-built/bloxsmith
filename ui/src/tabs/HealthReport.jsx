@@ -282,11 +282,7 @@ export default function HealthReport({ healthReport: setting, onOpenSettings }) 
     <div className="hr-rest rp-folds">
       {ready && state !== 'empty' && <ReportSection name="Your Grid" fold note={unread(grid)}>{result.grids.status !== 'ok' ? <p>{sectionReason(result.grids)}</p> : result.grids.data.map(g => <Grid key={g.key || `${g.name}|${g.gridmaster_ip}`} grid={g} members={result.members} />)}</ReportSection>}
       {ready && <MoreFacts report={result} fold />}
-<<<<<<< HEAD
       <Limits detail={read.detail} appendix={ready ? result.appendix || [] : []} fold />
-=======
-      <Limits appendix={ready ? result.appendix || [] : []} fold />
->>>>>>> origin/master
     </div>
   </article>
 }

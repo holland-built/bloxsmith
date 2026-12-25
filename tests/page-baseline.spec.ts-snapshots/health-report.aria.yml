@@ -86,8 +86,4 @@
         - button "More facts"
     - region "What this report could not see":
       - heading "What this report could not see" [level=2]:
-<<<<<<< HEAD
         - button "What this report could not see"
-=======
-        - button "What this report could not see"
->>>>>>> origin/master
