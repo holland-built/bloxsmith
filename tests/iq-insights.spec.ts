@@ -59,14 +59,13 @@ test('open details stay open when the list is read again', async ({ page }) => {
     reads++;
     return r.fulfill({ json: { data: [{ insight_id: 'abc', name: 'New finding', severity: 'High', total_events: reads }] } });
   });
-  await page.clock.install();
   await page.goto('/#security');
   await page.getByRole('tab', { name: /^Threats/ }).click();
   const panel = page.locator('[data-panel-id="security-threat-insights"]');
   await panel.getByText('New finding', { exact: true }).click();
   await expect(panel.getByRole('button', { name: 'Close details' })).toBeVisible();
   const before = reads;
-  await page.clock.runFor(10 * 60_000);
+  await page.getByRole('button', { name: 'Refresh now' }).click();
   await expect.poll(() => reads).toBeGreaterThan(before);
   await expect(panel.getByRole('row').last()).toBeVisible();
   await expect(panel.getByRole('button', { name: 'Close details' })).toBeVisible();
