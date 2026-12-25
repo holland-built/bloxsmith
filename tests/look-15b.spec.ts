@@ -49,20 +49,20 @@ test('Details ignores saved widths and order', async ({ page }) => {
   await page.setViewportSize({ width: 1920, height: 1080 });
   await world(page);
   const name = '__layout_overview-details';
-  const saved = { name, order: ['licence-use', 'license-inventory'], layout: { version: 1, spans: { 'license-inventory': 2 }, hidden: [] } };
+  const saved = { name, order: ['licence-use', 'license-inventory'], layout: { version: 1, spans: { 'license-inventory': 4 }, hidden: [] } };
   const { held, posts } = await views(page);
   await page.route('**/api/csp/license-alerts', r => json(r, { status: 'ok', licenses: [{ name: 'Example network services', sku: 'EXAMPLE-123', quantity: 2500 }] }));
   await open(page);
   const inventory = panel(page, 'license-inventory');
   await expect(inventory).toContainText('Example network services');
-  // Four tracks are declared, but this table needs three after measurement.
-  await expect(inventory).toHaveCSS('grid-column', 'span 3 / span 3');
+  // Four tracks are declared, but this table needs two after measurement.
+  await expect(inventory).toHaveCSS('grid-column', 'span 2 / span 2');
   const width = (await inventory.boundingBox())!.width;
   held[name] = saved;
   await page.reload();
   await expect(inventory).toContainText('Example network services');
   await expect.poll(() => domOrder(page)).toEqual(PANELS);
-  await expect(inventory).toHaveCSS('grid-column', 'span 3 / span 3');
+  await expect(inventory).toHaveCSS('grid-column', 'span 2 / span 2');
   expect((await inventory.boundingBox())!.width).toBe(width);
   expect(held[name]).toEqual(saved);
   expect(posts).toEqual([]);
