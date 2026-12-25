@@ -127,6 +127,9 @@ const TABS = [
 // both would be wrong to list this. `PAGES` is what routing consumes.
 // The label is here only so the header's "Tab —" readout has something to say
 // on a hidden page; nothing iterates HIDDEN_PAGES to build a menu.
+// Job forms are opened from the row they change, so search never lists them.
+const JOB_PAGES = new Set(['automate', 'selfservice', 'provision', 'editor'])
+
 const HIDDEN_PAGES = [{ id: 'dossier', label: 'Search result', el: DossierPage }]
 
 function HistoryPage() {
@@ -387,7 +390,6 @@ export default function App() {
   const searchable = switches.automation ? [
     { id: 'history?view=audit', label: 'Audit log' },
     { id: 'made?show=deleted', label: 'Deleted' },
-    { id: 'made?other=1', label: 'Delete any item' },
   ] : []
   const Active = PAGES.find((t) => t.id === tab)?.el ?? Moved
 
@@ -542,7 +544,7 @@ export default function App() {
               </footer>
             </div>
           </div>
-          <Search tabs={shownTabs} jobs={searchable} opens={opens} onPick={(id) => { location.hash = id }} />
+          <Search tabs={shownTabs.filter((t) => !JOB_PAGES.has(t.id))} jobs={searchable} opens={opens} onPick={(id) => { location.hash = id }} />
         </div>
         {/* Said out loud on every tab change. Focus moving into <main> covers
             most screen readers on its own; this covers the ones that do not
