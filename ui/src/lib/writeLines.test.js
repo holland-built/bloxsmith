@@ -95,6 +95,7 @@ test('Edit anything else lists its one write in words, never as JSON', () => {
   assert.deepEqual(p.lines.map((l) => [l.title, l.sub]), [['Add DHCP range 10.0.0.10 to 10.0.0.50', 'Comment: lab.']])
   assert.deepEqual(p.tech, ['Create DHCP range', 'Start: 10.0.0.10', 'End: 10.0.0.50', 'Comment: lab'])
   assert.ok(!JSON.stringify(p.tech).includes('{'))
+  assert.deepEqual(editorLines({ type: 'subnet', res: { would_create: { address: '10.1.0.0', cidr: 24 } } }).lines, [])
   const u = editorLines({ type: 'subnet', noun: 'network', isUpdate: true, res: {}, body: { comment: '', tags: { a: 'b' } }, labels: { comment: 'Comment', tags: 'Tags' }, itemName: '10.1.0.0/24' })
   assert.deepEqual(u.lines.map((l) => [l.title, l.sub]), [['Change network 10.1.0.0/24', 'Clear comment. Set tags to a=b.']])
   const t = editorLines({ type: 'tags', res: { changed: [{ address: '10.0.0.0/8', status: 'Active' }] } })
