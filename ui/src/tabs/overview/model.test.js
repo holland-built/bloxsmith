@@ -673,3 +673,10 @@ test('a failed refresh with an earlier license list is a partial check', () => {
   assert.equal(h.state, 'unsure')
   assert.equal(h.beside, 'Licenses not fully checked')
 })
+
+test('notes stay visible without raising the alert count', () => {
+  const rows = [{ sev: 'note' }]
+  assert.equal(headingWords({ board: {}, rows }).title, '1 note')
+  rows.push({ sev: 'warn' })
+  assert.equal(headingWords({ board: {}, rows }).count, 1)
+})

@@ -82,7 +82,7 @@ export default function Briefing({ board, services, licenses, summary, incidentD
   const at = board.inventory.readAtRef.current
   const header = document.getElementById('calm-time')
   const shown = all ? rows : rows.slice(0, SHOWN)
-  const menuCount = head.state === 'checking' ? null : rows.length
+  const menuCount = head.state === 'checking' ? null : head.count ?? 0
   useEffect(() => setProblemCount(menuCount), [menuCount])
   return <>
     {header && at && createPortal(board.inventory.stale ? 'Earlier inventory' : updatedWords(at, now), header)}

@@ -723,7 +723,9 @@ export function headingWords({ board, rows, clear, unchecked = [], licenses, sum
     staleLicenses && 'Licenses not fully checked'].filter(Boolean).join(' · ')
   const unsure = !!(failed.length || short.length || shortReads.length || staleLicenses)
   if (loading) return { state: 'checking', title: 'Checking…', scope, beside }
-  if (rows.length) return { state: 'need', title: rows.length === 1 ? '1 thing needs you' : `${rows.length} things need you`, scope, beside }
+  const count = rows.filter(row => row.sev !== 'note').length
+  if (count) return { state: 'need', title: count === 1 ? '1 thing needs you' : `${count} things need you`, count, scope, beside }
+  if (rows.length) return { state: 'note', title: rows.length === 1 ? '1 note' : `${rows.length} notes`, scope, beside }
   if (clear && !unsure) return { state: 'clear', title: '✓ All clear', scope, beside }
   return { state: 'unsure', title: 'Not fully checked', scope, beside }
 }
