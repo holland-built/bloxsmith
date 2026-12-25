@@ -1,4 +1,4 @@
-.quick-zones { font-size:var(--text-body);line-height:22px; margin-bottom:28px; min-height:calc(100vh - 100px) }
+.quick-zones { font-size:var(--text-body);line-height:22px; margin-bottom:28px }
 .zone-bar { display:flex; align-items:center; gap:16px; margin-bottom:16px; color:var(--color-muted) }
 .zone-bar input { width:320px; height:36px; padding:0 12px; border:1px solid var(--color-field-border); border-radius:10px; color:inherit }
 .zone-bar span { margin-right:auto }
