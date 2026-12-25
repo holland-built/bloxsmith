@@ -147,12 +147,13 @@ const sections = [
 ]
 
 function Section({ section, value, allowed, children }) {
-  if (!section || !allowed(value.split('?')[0])) return children
-  const tabs = section.tabs.filter(([id]) => allowed(id.split('?')[0])).map(([id, name]) => ({
-    id, name, children: id === value ? children : null,
-  }))
-  if (value === 'made?other=1') tabs.push({ id: value, name: 'Delete any item', children })
-  return <PageTabs label={PAGE_NAMES[section.id]} tabs={tabs} value={value} onChange={id => { location.hash = id }} />
+  if (!section) return children
+  // A permission change must not unmount an in-flight change or its result.
+  const tabs = section.tabs.filter(([id]) => id === value || allowed(id.split('?')[0])).map(([id, name]) => ({ id, name }))
+  if (value === 'made?other=1') tabs.push({ id: value, name: 'Delete any item' })
+  return <PageTabs label={PAGE_NAMES[section.id]} tabs={tabs} value={value} onChange={id => { location.hash = id }}>
+    {children}
+  </PageTabs>
 }
 
 function Moved() {

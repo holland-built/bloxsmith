@@ -8,7 +8,7 @@ function TabPanel({ active, children, ...props }) {
   return <div role="tabpanel" tabIndex={0} hidden={!active} {...props}>{visited && children}</div>
 }
 
-export default function PageTabs({ tabs, label, value, onChange }) {
+export default function PageTabs({ tabs, label, value, onChange, children: page }) {
   const prefix = useId()
   const [selected, select] = useState(tabs[0]?.id)
   const [previous, remember] = useState({})
@@ -21,6 +21,10 @@ export default function PageTabs({ tabs, label, value, onChange }) {
   const active = value ?? (tabs.some(t => t.id === selected) ? selected : tabs[0]?.id)
   if (!value && active !== selected) select(active)
   const choose = onChange ?? select
+
+  // Routed tabs share one panel. In particular, Made and Deleted share
+  // the same live restore operation and its focus target.
+  const panelId = id => value ? prefix + '-page' : prefix + '-panel-' + id
 
   function move(e, index) {
     const last = tabs.length - 1
@@ -35,14 +39,15 @@ export default function PageTabs({ tabs, label, value, onChange }) {
     <>
       <div role="tablist" className="page-tabs" aria-label={label}>
         {tabs.map(({ id, name, failed }, index) => (
-          <button key={id} type="button" role="tab" id={`${prefix}-tab-${id}`} aria-controls={`${prefix}-panel-${id}`}
+          <button key={id} type="button" role="tab" id={`${prefix}-tab-${id}`} aria-controls={panelId(id)}
             aria-selected={active === id} tabIndex={active === id ? 0 : -1}
             onClick={() => choose(id)} onKeyDown={e => move(e, index)}>
             {name}{failed && <span> {failed === true ? "Couldn't read it" : failed}</span>}
           </button>
         ))}
       </div>
-      {tabs.map(({ id, children }) => (
+      {value ? <div role="tabpanel" tabIndex={0} id={panelId(active)} aria-labelledby={`${prefix}-tab-${active}`}>{page}</div>
+        : tabs.map(({ id, children }) => (
         <TabPanel key={id} id={`${prefix}-panel-${id}`} aria-labelledby={`${prefix}-tab-${id}`} active={active === id}>{children}</TabPanel>
       ))}
     </>

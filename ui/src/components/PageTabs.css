@@ -22,3 +22,8 @@
 .page-tabs button:focus-visible { outline: 2px solid var(--color-link); outline-offset: 2px }
 .page-tabs span { color: var(--color-crit); font-size: var(--text-hint) }
 .page-panels > * { grid-column: 1 / -1 !important }
+
+.frame-main > .page-tabs { margin: 12px 32px 0 }
+@media (max-width: 1199px) { .frame-main > .page-tabs { margin-inline: 20px } }
+@media (max-width: 639px) { .frame-main > .page-tabs { margin-inline: 8px } }
+@media print { .frame-main > .page-tabs { display: none } }
