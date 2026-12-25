@@ -28,9 +28,9 @@ test('the Editor asks for devices and still sends the prefix', async ({ page }) 
 
 test('Editor: networks can only be edited or deleted', async ({ page }) => {
   await installBaselineWorld(page);
-  await page.route('**/api/edit/address_block/find*', (r) => r.fulfill({ json: { items: [
+  await page.route('**/api/edit/subnet/find*', (r) => r.fulfill({ json: { items: [
     { id: 'ipam/subnet/c2', label: '10.3.0.0/16 — branch-lan', fields: { block_id: 'ipam/address_block/9', cidr: 16, name: 'branch-lan', comment: '', tags: '' } } ] } }));
-  await page.goto('/#editor?type=address_block');
+  await page.goto('/#editor?type=subnet');
   await goToWizardStep(page, 2);
   const create = page.getByRole('button', { name: 'Make a new one', exact: true });
   await expect(create).toHaveCount(0);
