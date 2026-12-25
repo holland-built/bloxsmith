@@ -41,7 +41,7 @@ async function looksDisabled(btn: Locator) {
 
 // ---------- Editor ----------
 
-test('D1: the Editor asks for a DNS view, address block and IP space by name, never an internal ID', async ({ page }) => {
+test('D1: the Editor asks for a DNS view and IP space by name, never an internal ID', async ({ page }) => {
   let sent: Record<string, unknown> | null = null;
   await page.route('**/api/edit/dns_zone', (r) => { sent = r.request().postDataJSON(); return r.fulfill({ json: { ok: true, dry_run: true, would_create: {} } }); });
   await page.goto('/#editor');
@@ -55,13 +55,6 @@ test('D1: the Editor asks for a DNS view, address block and IP space by name, ne
   await checkWizard(page);
   await expect.poll(() => sent).not.toBeNull();
   expect(sent).toMatchObject({ fqdn: 'lab.example.', view: 'dns/view/baseline-1' });
-
-  await goToWizardStep(page, 1);
-  await page.getByRole('button', { name: 'Network', exact: true }).click();
-  await newEditorItem(page);
-  await expect(form.getByRole('textbox', { name: /Address block ID/ })).toHaveCount(0);
-  await pickOption(form.getByRole('combobox', { name: 'IP space' }), { label: 'Baseline Space' });
-  await expect(form.getByRole('combobox', { name: 'Address block' }).locator('option', { hasText: '10.10.0.0/16' })).toHaveCount(1);
 
   await goToWizardStep(page, 1);
   await page.getByRole('button', { name: 'Address block', exact: true }).click();
@@ -164,43 +157,4 @@ test('D16: the shared greyed Next is readable in the light theme', async ({ page
   await page.addInitScript(() => localStorage.setItem('theme', 'light'));
   await page.goto('/#automate?job=ip');
   await looksDisabled(page.locator('[data-automate-job]:not([hidden])').getByRole('button', { name: 'Next', exact: true }));
-});
-
-// ---------- Same-address blocks in two IP spaces (review, round 3) ----------
-
-test('D1: a subnet\'s address block is picked within one IP space, so same-address blocks cannot be confused', async ({ page }) => {
-  await page.route('**/api/ipam/spaces*', (r) => r.fulfill({ json: { spaces: [
-    { id: 'ipam/ip_space/a', name: 'Space A' }, { id: 'ipam/ip_space/b', name: 'Space B' }] } }));
-  const A = { id: 'ipam/address_block/in-a', address: '10.0.0.0', cidr: 16, name: 'lab' };
-  const B = { id: 'ipam/address_block/in-b', address: '10.0.0.0', cidr: 16, name: 'lab' };
-  await page.route('**/api/ipam/blocks*', (r) => {
-    const space = new URL(r.request().url()).searchParams.get('space');
-    return r.fulfill({ json: { blocks: space === 'ipam/ip_space/a' ? [A] : space === 'ipam/ip_space/b' ? [B] : [A, B] } });
-  });
-  let sent: Record<string, unknown> | null = null;
-  await page.route('**/api/edit/subnet', (r) => { sent = r.request().postDataJSON(); return r.fulfill({ json: { ok: true, dry_run: true, would_create: {} } }); });
-  await page.goto('/#editor?type=subnet');
-  await newEditorItem(page);
-  const form = page.locator('[data-editor-form]');
-  const blocks = form.getByRole('combobox', { name: 'Address block' });
-  await expect(blocks).toBeDisabled();
-  await pickOption(form.getByRole('combobox', { name: 'IP space' }), { label: 'Space A' });
-  await expect(blocks.locator('option')).toHaveCount(2);
-  await pickOption(blocks, 'ipam/address_block/in-a');
-  // Every option that can be picked reads differently from the others.
-  const labels = (await blocks.locator('option').allTextContents()).slice(1);
-  expect(new Set(labels).size).toBe(labels.length);
-
-  await pickOption(form.getByRole('combobox', { name: 'IP space' }), { label: 'Space B' });
-  await expect(blocks).toHaveValue('');
-  await expect(blocks.locator('option[value="ipam/address_block/in-a"]')).toHaveCount(0);
-  await expect(blocks.locator('option')).toHaveCount(2);
-  await pickOption(blocks, 'ipam/address_block/in-b');
-  await form.getByRole('spinbutton', { name: 'How many devices need an address?' }).fill('50');
-  await checkWizard(page);
-  await expect.poll(() => sent).not.toBeNull();
-  expect(sent).toMatchObject({ block_id: 'ipam/address_block/in-b', cidr: 26 });
-  // The space only narrows the list; the network create does not take it.
-  expect(sent).not.toHaveProperty('space');
-  expect(sent).not.toHaveProperty('block_space');
 });

@@ -547,7 +547,7 @@ What it can change: Changes your Infoblox. Preview comes first, then Make this c
 4. Review the Preview in Check, then press Make this change.
 5. Read the result in Done.
 
-Choose Make a new one in the second step to create an item. Enter an ID is a fallback when you cannot find it by name. Tags changes the Status tag of one address block: pick its IP space, then the block by its address and size. Setting it back to available also resets its other tags, and the preview lists every tag it changes. Apply changes only the block the preview showed. Updating sends only the fields you changed. Address blocks can only be deleted here.
+For an existing network, use Edit or Delete on its page. Create networks in Proxblox. For other items, choose Make a new one in the second step. Enter an ID is a fallback when you cannot find it by name. Tags changes the Status tag of one address block: pick its IP space, then the block by its address and size. Setting it back to available also resets its other tags, and the preview lists every tag it changes. Apply changes only the block the preview showed. Updating sends only the fields you changed. Address blocks can only be deleted here.
 
 Delete is separate from Preview. It names the item and waits for Permanently delete. Deleting a network or zone can remove what it contains. Check those contents first.
 

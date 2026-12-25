@@ -10,43 +10,37 @@ function json(route: import('@playwright/test').Route, body: unknown) {
 test('the Editor asks for devices and still sends the prefix', async ({ page }) => {
   await installBaselineWorld(page);
   const posted: Record<string, unknown>[] = [];
-  await page.route('**/api/edit/subnet', (route) => {
+  await page.route('**/api/edit/address_block', (route) => {
     posted.push(JSON.parse(route.request().postData() || '{}'));
     return json(route, { ok: true, dry_run: true });
   });
-  await page.goto('/#editor?type=subnet');
+  await page.goto('/#editor?type=address_block');
   await newEditorItem(page);
   await pickOption(page.getByRole('combobox', { name: 'IP space' }), 'ipam/ip_space/baseline-1');
-  await pickOption(page.getByRole('combobox', { name: 'Address block' }), 'ipam/address_block/baseline-1');
+  await page.getByRole('textbox', { name: 'Address', exact: true }).fill('10.16.9.0');
   const devices = page.getByRole('spinbutton', { name: 'How many devices need an address?' });
   await devices.fill('50');
   await expect(page.getByText('64 addresses, 62 usable by devices')).toBeVisible();
   await checkWizard(page);
   await expect.poll(() => posted.length).toBeGreaterThan(0);
-  expect(posted[0]).toMatchObject({ block_id: 'ipam/address_block/baseline-1', cidr: 26, dry: true });
+  expect(posted[0]).toMatchObject({ address: '10.16.9.0', cidr: 26, dry: true });
 });
 
-test('Editor: after picking an existing subnet and going back to a new one, the devices box is empty', async ({ page }) => {
+test('Editor: networks can only be edited or deleted', async ({ page }) => {
   await installBaselineWorld(page);
-  await page.route('**/api/edit/subnet/find*', (r) => r.fulfill({ json: { items: [
+  await page.route('**/api/edit/address_block/find*', (r) => r.fulfill({ json: { items: [
     { id: 'ipam/subnet/c2', label: '10.3.0.0/16 — branch-lan', fields: { block_id: 'ipam/address_block/9', cidr: 16, name: 'branch-lan', comment: '', tags: '' } } ] } }));
-  const posted: Record<string, unknown>[] = [];
-  await page.route('**/api/edit/subnet', (route) => {
-    posted.push(JSON.parse(route.request().postData() || '{}'));
-    return json(route, { ok: true, dry_run: true });
-  });
-  await page.goto('/#editor?type=subnet');
-  await newEditorItem(page);
-  await page.getByRole('spinbutton', { name: 'How many devices need an address?' }).fill('50');
+  await page.goto('/#editor?type=address_block');
   await goToWizardStep(page, 2);
+  const create = page.getByRole('button', { name: 'Make a new one', exact: true });
+  await expect(create).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Next', exact: true })).toBeDisabled();
   await page.getByPlaceholder('Find by name, comment or full network address').fill('branch');
   await page.getByRole('button', { name: '10.3.0.0/16 — branch-lan' }).click();
+  await expect(create).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Delete Network' })).toBeVisible();
-  await page.getByRole('button', { name: 'Make a new one', exact: true }).click();
   await goToWizardStep(page, 3);
-  const devices = page.getByRole('spinbutton', { name: 'How many devices need an address?' });
-  await expect(devices).toHaveValue('');
-  await expect(page.locator('[data-size-words]')).toHaveCount(0);
+  await expect(page.getByRole('textbox', { name: /^Name/ })).toHaveValue('branch-lan');
 });
 
 test('Editor: an IPv6 address block takes a prefix, not a device count', async ({ page }) => {

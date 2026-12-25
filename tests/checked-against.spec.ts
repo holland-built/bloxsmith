@@ -45,13 +45,13 @@ test('Automate: Reserve an IP preview says what it checked and what it skipped',
   await expectChecked(job.locator('[data-write-preview]'));
 });
 
-test('Editor: a subnet create preview says what it checked and what it skipped', async ({ page }) => {
-  await page.route('**/api/edit/subnet', (route) =>
+test('Editor: an address block preview says what it checked and what it skipped', async ({ page }) => {
+  await page.route('**/api/edit/address_block', (route) =>
     json(route, { ok: true, dry_run: true, would_create: { address: '10.16.9.0', cidr: 24 }, checked: CHECKED, skipped: [SKIP] }));
-  await page.goto('/#editor?type=subnet');
+  await page.goto('/#editor?type=address_block');
   await newEditorItem(page);
   await pickOption(page.getByRole('combobox', { name: 'IP space' }), 'ipam/ip_space/baseline-1');
-  await pickOption(page.getByRole('combobox', { name: 'Address block' }), 'ipam/address_block/baseline-1');
+  await page.getByRole('textbox', { name: 'Address', exact: true }).fill('10.16.9.0');
   await page.getByRole('spinbutton', { name: 'How many devices need an address?' }).fill('200');
   await checkWizard(page);
   await expectChecked(wizard(page).locator('.wizard-preview'));
@@ -81,14 +81,14 @@ test('Reserve an IP: the preview says what it checked, and a fresh read gives no
 // checked line counts it as shared.
 const LAB_TAIL = "That's fine if the two spaces are kept apart, like a separate lab. If devices in one can reach the other,";
 
-test('Editor: a subnet create preview warns when another IP space also uses the network', async ({ page }) => {
-  await page.route('**/api/edit/subnet', (route) => json(route, { ok: true, dry_run: true, would_create: { address: '10.4.0.0', cidr: 24 },
+test('Editor: an address block preview warns when another IP space also uses the network', async ({ page }) => {
+  await page.route('**/api/edit/address_block', (route) => json(route, { ok: true, dry_run: true, would_create: { address: '10.4.0.0', cidr: 24 },
     checked: { ...CHECKED, shared: 1 }, skipped: [],
     warnings: [{ candidate: '10.4.0.0/24', space: 'default-TK-lab', object: '10.0.0.0/8', kind: 'address block', contains: true }] }));
-  await page.goto('/#editor?type=subnet');
+  await page.goto('/#editor?type=address_block');
   await newEditorItem(page);
   await pickOption(page.getByRole('combobox', { name: 'IP space' }), 'ipam/ip_space/baseline-1');
-  await pickOption(page.getByRole('combobox', { name: 'Address block' }), 'ipam/address_block/baseline-1');
+  await page.getByRole('textbox', { name: 'Address', exact: true }).fill('10.4.0.0');
   await page.getByRole('spinbutton', { name: 'How many devices need an address?' }).fill('200');
   await checkWizard(page);
   const panel = wizard(page).locator('.wizard-preview');

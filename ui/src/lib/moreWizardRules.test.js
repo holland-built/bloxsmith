@@ -4,6 +4,8 @@ import { editorFindNeeds } from './moreWizardRules.js'
 import { cleanAnswers, saveDraft, wizardStep } from './wizardState.js'
 
 test('editing requires a picked item or an explicit new-item choice', () => {
+  assert.deepEqual(editorFindNeeds({ type: 'subnet', creating: true }), ['find and pick a network'])
+  assert.deepEqual(editorFindNeeds({ type: 'subnet', editId: 'ipam/subnet/1' }), [])
   assert.ok(editorFindNeeds({ type: 'host' }).length)
   assert.deepEqual(editorFindNeeds({ type: 'host', editId: 'host/1' }), [])
   assert.deepEqual(editorFindNeeds({ type: 'host', creating: true }), [])

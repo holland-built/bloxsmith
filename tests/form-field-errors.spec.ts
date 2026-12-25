@@ -32,10 +32,10 @@ test('Editor: Preview is grey until the required boxes are filled, and the hint 
 
 test('Editor: an empty device count keeps Preview grey and is named in the hint', async ({ page }) => {
   await page.goto('/#editor');
-  await page.getByRole('button', { name: 'Network', exact: true }).click();
+  await page.getByRole('button', { name: 'Address block', exact: true }).click();
   await newEditorItem(page);
   await pickOption(page.getByRole('combobox', { name: 'IP space' }), 'ipam/ip_space/baseline-1');
-  await pickOption(page.getByRole('combobox', { name: 'Address block' }), 'ipam/address_block/baseline-1');
+  await page.getByRole('textbox', { name: 'Address', exact: true }).fill('10.16.9.0');
   const preview = wizard(page).getByRole('button', { name: 'Next', exact: true });
   await expect(preview).toBeDisabled();
   await expect(preview).toHaveAccessibleDescription('To preview, enter how many devices need an address.');
