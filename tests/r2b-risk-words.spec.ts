@@ -71,6 +71,7 @@ test('C7 C12: Incidents failure starts in plain words and the pill matches other
 
 test('R2-C4 C11: Audit Portal rows say Worked or Failed, newest first, in plain words', async ({ page }) => {
   await page.goto('/#audit');
+  await page.getByRole('tab', { name: /^Portal audit/ }).click();
   const portal = panel(page, 'audit-csp-portal');
   await expect(portal.getByRole('cell', { name: 'Deleted', exact: true })).toBeVisible();
   const text = await portal.innerText();

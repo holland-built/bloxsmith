@@ -55,6 +55,7 @@ test('R3-C5: Changes and Audit call a failed change by one word', async ({ page 
   await expect(feed.locator('[data-flag="failed"]')).toHaveCount(1);
   expect(await page.locator('main').innerText()).not.toMatch(/refused/i);
   await page.goto('/#audit');
+  await page.getByRole('tab', { name: /^Portal audit/ }).click();
   const portal = panel(page, 'audit-csp-portal');
   await expect(portal.getByRole('cell', { name: 'Failed', exact: true })).toBeVisible();
   expect(await portal.innerText()).not.toMatch(/Refused/);
@@ -63,6 +64,7 @@ test('R3-C5: Changes and Audit call a failed change by one word', async ({ page 
 test('R3-C7: Portal audit failure has a Try again button and no "Try again in a moment"', async ({ page }) => {
   await page.route('**/api/csp-audit**', (r) => r.fulfill({ status: 503, body: '' }));
   await page.goto('/#audit');
+  await page.getByRole('tab', { name: /^Portal audit/ }).click();
   const portal = panel(page, 'audit-csp-portal');
   await expect(portal.getByRole('button', { name: /Try again/ })).toBeVisible();
   expect(await portal.innerText()).not.toContain('in a moment');

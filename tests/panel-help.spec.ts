@@ -370,7 +370,11 @@ test('at 375px an open disclosure does not push the header outside its card', as
 // same sweep found ZERO spills anywhere — including those two. So the list was
 // deleted rather than carried forward: an exclusion nobody re-measures is a bug
 // with a permit. All four tabs at all five widths are now held to zero.
-const BUSY_TABS = ['#security', '#assets', '#network', '#dns'];
+const BUSY_TABS = [
+  ['#security', 'Threats'], ['#assets', 'Devices'], ['#assets', 'Coverage'], ['#assets', 'Connections'],
+  ['#network', 'All networks'], ['#network', 'Leases'], ['#network', 'IP spaces'],
+  ['#dns', 'Zones'], ['#dns', 'Zone details'], ['#dns', 'Traffic'], ['#dns', 'Other lists'],
+];
 const WIDTHS = [1920, 1280, 1024];
 
 test('the ⓘ fits every busy header from 1920 down to 1024', async ({ page }) => {
@@ -381,9 +385,9 @@ test('the ⓘ fits every busy header from 1920 down to 1024', async ({ page }) =
 
   for (const width of WIDTHS) {
     await page.setViewportSize({ width, height: 900 });
-    for (const tab of BUSY_TABS) {
+    for (const [tab, group] of BUSY_TABS) {
       await page.goto(`/${tab}`);
-      if (tab === '#security') await page.getByRole('tab', { name: /^Threats/ }).click();
+      await page.getByRole('tab', { name: new RegExp('^' + group) }).click();
       // Park the pointer. Left where the last page's click was, it can sit over
       // something whose hover changes the layout under it, and the page then
       // flips back and forth (issue filed separately).
@@ -444,6 +448,7 @@ test('the ⓘ fits every busy header from 1920 down to 1024', async ({ page }) =
 
 test('an open About ends with how the panel is built and whether Build a chart can redraw it', async ({ page }) => {
   await page.goto('/#dns');
+  await page.getByRole('tab', { name: /^Traffic/ }).click();
   const volume = page.getByRole('button', { name: 'About: Query Volume, 7d', exact: true });
   await volume.click();
   const volumeBody = page.locator(`#${await volume.getAttribute('aria-controls')}`);

@@ -73,7 +73,7 @@ test('Overview: /api/data is fetched twice a minute, not three times', async ({ 
 test('Network: the header dot shares the page\'s /api/data poll', async ({ page }) => {
   // The old code made 6: the dot's two 60s ticks fetched on top of the page's 4.
   const c = await open(page, 'network', () =>
-    expect(page.locator('[data-panel-id="network-utilization-distribution"]')).toBeVisible({ timeout: 20_000 }));
+    expect(page.locator('.quick-nets tbody tr').first()).toBeVisible({ timeout: 20_000 }));
   const mount = c.api();
   c.reset();
   await twoMinutes(page);

@@ -83,6 +83,9 @@ for (const [tab, panel] of PANELS) {
     await page.clock.setFixedTime(FIXED_NOW);
     await installBaselineWorld(page);
     await page.goto(`/#${tab}`);
+    if (tab === 'dns') await page.getByRole('tab', { name: /^Traffic/ }).click();
+    if (tab === 'network') await page.getByRole('tab', { name: /^All networks/ }).click();
+    if (tab === 'infra') await page.getByRole('tab', { name: /^Health/ }).click();
     if (tab === 'security') await page.getByRole('tab', { name: /^Threats/ }).click();
     await same(panel, await spoken(page, page.locator(`[data-panel-id="${panel}"]`)));
   });

@@ -40,8 +40,8 @@ test.beforeEach(async ({ page }) => {
 // with no panels, so there is no "Arrange this page" popup to read there.
 // #changes left the list on 2026-12-21, when it became one table.
 const TABS = [
-  'overview', 'daily', 'value', 'network', 'dns', 'infra', 'assets', 'incidents',
-  'audit', 'provision', 'ai',
+  'overview', 'daily', 'value', 'incidents',
+  'automate?job=network&more=1',
 ];
 
 // A panelId's shape: kebab-case, which is what panelHelp.test.js already
@@ -147,12 +147,9 @@ test('the popup was actually opened and read on most tabs', async ({ page }) => 
   // recorded as 0, so this fails if the button silently stopped rendering
   // app-wide rather than on the one-panel tabs it is expected to be absent on.
   const opened = Object.entries(seen).filter(([, n]) => n > 0);
-  const total = opened.reduce((n, [, count]) => n + count, 0);
-  expect(
-    opened.length,
-    `the Arrange popup only opened on ${opened.length} of ${TABS.length} tabs (${JSON.stringify(seen)})`,
-  ).toBeGreaterThanOrEqual(10);
-  expect(total, 'no panel rows were read on any tab').toBeGreaterThan(30);
+  expect(Object.fromEntries(opened)).toEqual({
+    overview: 6, daily: 5, value: 3, incidents: 5, 'automate?job=network&more=1': 2,
+  });
 });
 
 // Exercise the panels with their sections already open.

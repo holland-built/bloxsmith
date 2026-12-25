@@ -154,6 +154,7 @@ test.describe('Search result → threat matches (entity_search)', () => {
     await page.route('**/api/dossier*', (route) => fulfillJson(route, {}));
     await page.route('**/api/threat-lookup*', (route) => fulfillJson(route, DEAD));
     await page.goto('/#dossier?q=evil.example.com');
+    await page.locator('#sr-lookup button[aria-controls="sr-lookup-body"]').click();
     const card = page.locator('[data-threat-lookup]');
     await expect(card.getByText(/Couldn't load threat lookup/i)).toBeVisible();
     await expect(card.getByText(/no matches/i)).toHaveCount(0);
@@ -163,6 +164,7 @@ test.describe('Search result → threat matches (entity_search)', () => {
     await page.route('**/api/dossier*', (route) => fulfillJson(route, {}));
     await page.route('**/api/threat-lookup*', (route) => fulfillJson(route, EMPTY_OK));
     await page.goto('/#dossier?q=benign.example.com');
+    await page.locator('#sr-lookup button[aria-controls="sr-lookup-body"]').click();
     const card = page.locator('[data-threat-lookup]');
     await expect(card.getByText(/no matches/i)).toBeVisible();
     await expect(card.getByText(/Couldn't load threat lookup/i)).toHaveCount(0);
@@ -211,6 +213,7 @@ test.describe('DNS → DNSSEC Health panel (CSPDnssec status field)', () => {
   test('status:"error" renders unavailable wording, not "no DNSSEC data"', async ({ page }) => {
     await page.route('**/api/csp/dnssec*', (route) => fulfillJson(route, { rows: [], count: 0, status: 'error' }));
     await page.goto('/#dns');
+    await page.getByRole('tab', { name: /^Zone details/ }).click();
     const card = page.locator('text=Zone signing').locator('..').locator('..');
     await expect(card.getByText(/Couldn't load zone signing/i)).toBeVisible();
     await expect(card.getByText(/no zone signing information/i)).toHaveCount(0);
@@ -219,6 +222,7 @@ test.describe('DNS → DNSSEC Health panel (CSPDnssec status field)', () => {
   test('a genuinely empty response renders "no DNSSEC data"', async ({ page }) => {
     await page.route('**/api/csp/dnssec*', (route) => fulfillJson(route, { rows: [], count: 0, status: 'ok' }));
     await page.goto('/#dns');
+    await page.getByRole('tab', { name: /^Zone details/ }).click();
     const card = page.locator('text=Zone signing').locator('..').locator('..');
     await expect(card.getByText(/no zone signing information/i)).toBeVisible();
     await expect(card.getByText(/Couldn't load zone signing/i)).toHaveCount(0);

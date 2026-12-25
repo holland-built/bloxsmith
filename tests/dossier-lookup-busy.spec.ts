@@ -16,6 +16,7 @@ test('Enter does not start a second lookup while one is running', async ({ page 
     return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ entities: [], availability: 'ok' }) });
   });
   await page.goto('/#dossier?q=slow.example.com');
+  await page.locator('#sr-lookup button[aria-controls="sr-lookup-body"]').click();
   const box = page.getByRole('textbox', { name: 'Search everything' });
   await expect(page.getByRole('button', { name: 'Looking up…' })).toBeDisabled();
   await expect.poll(() => lookups).toBe(1);

@@ -11,7 +11,6 @@ import EvidenceList, { StatusTag } from '../components/EvidenceList.jsx'
 import { ReportFacts } from '../components/Report.jsx'
 import { useReportAccount, useTook } from '../lib/reportRun.js'
 import { formatWhen } from '../lib/dates.js'
-import { useView } from '../lib/view.js'
 // How the shared list sits in a panel (.net-list), the same here as on Networks.
 import './Network.css'
 
@@ -151,7 +150,6 @@ export default function BestPractices({ healthReport }) {
 
 function CheckSetup({ account }) {
   const api = useApi('/api/best-practices')
-  const advanced = useView() === 'advanced'
   const { since, took } = useTook(api.loading)
   // An answer with no checks in it proves nothing, so the tiles treat it like
   // no answer: unavailable, never "0 of 0".
@@ -167,7 +165,7 @@ function CheckSetup({ account }) {
         <Tiles checks={checks} loading={api.loading} />
       </div>
       <div className="mt-4">
-        <CardGrid layoutKey="best-practices" plain={!advanced}>
+        <CardGrid>
           <Card key="bp-checks" panelId="bp-checks" via={api.via} span={6} className="net-list bp-list" panelName="Checks">
             {checks ? (
               <EvidenceList
@@ -175,7 +173,7 @@ function CheckSetup({ account }) {
                 label="Checks"
                 summary="Problems first, then the checks that couldn't tell, then what passed."
                 rows={checkRows(checks)}
-                alwaysFind={advanced}
+                alwaysFind
                 findLabel="Find a check or an affected item"
                 groupLabel="All results"
                 stale={api.error ? `Couldn't refresh. These checks are from ${formatWhen(api.readAtRef.current)}.` : null}

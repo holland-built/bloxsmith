@@ -1,6 +1,5 @@
 import { test, expect } from './fixtures';
 import { installBaselineWorld } from './page-fixtures';
-import { openPanelMenu } from './layout-helpers';
 
 // Every /api/ response is faked from tests/page-fixtures.ts.
 //
@@ -32,7 +31,7 @@ test.beforeEach(async ({ page }) => {
 });
 
 // Every tab that lays its panels out in a CardGrid and holds a table.
-const TABS = ['overview', 'daily', 'network', 'dns', 'security', 'infra', 'incidents', 'audit', 'assets'];
+const TABS = ['overview', 'daily', 'security', 'incidents'];
 
 // 390 is the two-track grid, 1024 the four-track one, the rest six tracks at
 // three different track widths.
@@ -110,68 +109,29 @@ for (const tab of TABS) {
   });
 }
 
-// Which panels share a row also changes with NO measurement: a tile taken off
-// the page, a panel dragged elsewhere. On #dns, Zone Counts holds no table, so
-// nothing re-measures when it goes (Overview's grid is down to two panels that
-// each fill their own row, so hiding one there would prove nothing); the rows have to be refilled because the grid
-// changed, not because a table reported in.
-//
-// This pins the behaviour. It does not single out the re-run in CardGrid's
-// layout effect: with that effect removed this test still passed, because
-// hiding a panel changes the grid's height and the grid's ResizeObserver
-// re-runs the layout for that.
-test('taking a panel off the page refills the rows it leaves behind', async ({ page, request }) => {
-  const view = '/api/views/__layout_dns';
-  await request.delete(view);
-  try {
-    await page.setViewportSize({ width: 1920, height: 2400 });
-    await page.goto('/#dns');
-    await expect(page.locator('[data-card-grid] [data-panel-id]')).toHaveCount(10, { timeout: 20_000 });
-    await page.waitForTimeout(1200);
-    const shortRows = async () =>
-      (await page.evaluate(readRows)).flatMap((g) => g.rows.filter((r) => r.shortBy > 1 || r.spans !== g.tracks).map((r) => r.panels.join(', ')));
-    expect(await shortRows(), 'the page should start with every row flush').toEqual([]);
-
-    await openPanelMenu(page, 'dns-zone-kpis');
-    await page.locator('[data-panel-id="dns-zone-kpis"] [data-layout-hide]').click();
-    await expect(page.locator('[data-card-grid] [data-panel-id]')).toHaveCount(9);
-    await page.waitForTimeout(600);
-    expect(await shortRows()).toEqual([]);
-  } finally {
-    await request.delete(view);
-  }
-});
-
-// The row of number tiles above the panels follows the same rule, by a
-// different mechanism: a column count chosen from how many tiles there are
-// (TILE_COLS, ui/src/components/kit.jsx). Assets has two tiles and two had no
-// entry, so they sat in a four-column row at 1024 and a six-column row at 1920
-// with the rest of the row empty. The other four pages are here so the rule is
-// asserted for every tile row, not only the one that was broken.
-for (const tab of ['network', 'dns', 'infra', 'assets']) {
-  test(`#${tab}: every row of number tiles is a full row`, async ({ page }) => {
-    const short: string[] = [];
-    for (const width of [1024, 1920]) {
-      await page.setViewportSize({ width, height: 1000 });
-      await page.goto(`/#${tab}`);
-      const strip = page.getByRole('list', { name: 'Headline numbers' });
-      await expect(strip).toBeVisible({ timeout: 20_000 });
-      const rows = await strip.evaluate((ul) => {
-        const edge = ul.getBoundingClientRect().right;
-        const byTop = new Map<number, number>();
-        for (const li of Array.from(ul.children)) {
-          const r = li.getBoundingClientRect();
-          const top = Math.round(r.top);
-          byTop.set(top, Math.max(byTop.get(top) ?? 0, r.right));
-        }
-        return Array.from(byTop.values()).map((right) => Math.round(edge - right));
-      });
-      expect(rows.length, `#${tab} at ${width}px: no tiles were measured`).toBeGreaterThan(0);
-      rows.forEach((shortBy, i) => {
-        if (shortBy > 1) short.push(`at ${width}px: tile row ${i + 1} ends ${shortBy}px short`);
-      });
+// Each group owns its entire row, even when the previous group had more panels.
+for (const [pageId, groups] of Object.entries({
+  network: ['Networks', 'All networks', 'Leases', 'IP spaces'],
+  dns: ['Zones', 'Zone details', 'Traffic', 'Other lists'],
+  infra: ['Servers', 'Health', 'Hosts'],
+  assets: ['Devices', 'Coverage', 'Connections'],
+  audit: ['Log', 'Summary', 'Portal audit'],
+})) {
+  test(pageId + ' has full-width panels and no number strip or layout controls', async ({ page }) => {
+    await page.goto('/#' + pageId);
+    for (const name of groups) {
+      await page.getByRole('tab', { name: new RegExp('^' + name) }).click();
+      const current = page.getByRole('tabpanel');
+      await expect(page.locator('.kpi-strip, [data-layout-arrange], [data-layout-hide]')).toHaveCount(0);
+      if (name === 'Networks' || name === 'Servers') continue;
+      const panels = current.locator('.page-panels > [data-panel-id]');
+      await expect(panels.first()).toBeVisible();
+      for (const width of WIDTHS) {
+        await page.setViewportSize({ width, height: 1000 });
+        await expect.poll(() => panels.evaluateAll(items => items.every(item =>
+          Math.abs(item.getBoundingClientRect().width - item.parentElement!.getBoundingClientRect().width) < 2
+        ))).toBe(true);
+      }
     }
-    expect(short, short.join('\n') || undefined).toEqual([]);
   });
 }
-

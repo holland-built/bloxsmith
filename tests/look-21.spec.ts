@@ -69,8 +69,7 @@ const bar = (page: Page) => list(page).getByRole('group', { name: 'Selected devi
 const count = (page: Page) => list(page).locator('[data-ev-count]');
 const review = (page: Page) => page.locator('[data-asset-manage-preview]');
 const more = (page: Page) => list(page).getByRole('button', { name: /^Show \d+ more$/ });
-const row = (page: Page, name: string) => list(page).locator('.ev-row').filter({ hasText: name });
-const fold = (page: Page, name: string) => page.locator('.net-fold').filter({ has: page.locator('summary', { hasText: name }) });
+const row = (page: Page, name: string) => list(page).locator('.as-asset-list').getByRole('row').filter({ hasText: name });
 const part = (page: Page, name: string) => detail(page).locator('.as-fold').filter({ has: page.locator('summary', { hasText: name }) });
 const cell = (page: Page, name: string) => list(page).getByRole('cell', { name, exact: true });
 const find = async (page: Page, what: string) => { await page.getByRole('textbox', { name: /^Search devices/ }).fill(what); await page.locator('[data-asset-search]').click(); };
@@ -110,6 +109,7 @@ test('1: ticks, their count and their names stay through Show more, paging, sort
   await expect(tick(page, 'edge-cam-1')).toBeVisible();
   await kept(3);
   await list(page).getByRole('button', { name: /^Managed 130/ }).click();
+  await page.getByRole('tab', { name: /^Coverage/ }).click();
   await page.locator('[data-panel-id="assets-filter-bar"]').getByRole('button', { name: /^Camera/ }).click();
   await expect(list(page)).toContainText('No managed devices match');
   await kept(3);
@@ -271,7 +271,8 @@ test.describe('in Novice', () => {
     await expect(who.getByRole('row', { name: /print-srv-02/ })).toContainText('still seen');
     await expect(who.getByRole('row', { name: /scanner-12/ })).toContainText('Nov 20, 2025, 9:00 AM UTC');
     await expect(list(page)).toContainText(`Managed devices with ${IP} seen in the last 7 days.`);
-    await expect(row(page, 'print-srv-02')).toContainText(`Gateway · ${IP} · seen 3h ago`);
+    await expect(row(page, 'print-srv-02')).toContainText('Gateway');
+    await expect(row(page, 'print-srv-02')).toContainText('3h ago');
     expect(reads.filter((r) => r.startsWith('detail'))).toEqual([]);
     await row(page, 'print-srv-02').click();
     await expect(detail(page)).toContainText('Model of cq/new');
@@ -294,34 +295,33 @@ test.describe('in Novice', () => {
     await expect(list(page)).not.toContainText('No device with that address');
   });
 
-  test('9, G: the coverage gap link filters the list, opens its fold again, and works with Back', async ({ page }) => {
+  test('9, G: the coverage gap link filters the list, opens Coverage again, and works with Back', async ({ page }) => {
     await world(page);
     await open(page);
-    const gaps = fold(page, 'Coverage gaps');
-    await gaps.locator('summary').click();
+    await page.getByRole('tab', { name: /^Coverage/ }).click();
+    const gaps = page.locator('[data-panel-id="assets-coverage"]');
     await gaps.getByRole('link', { name: /^Seen on the network, not by the Infoblox agent/ }).click();
     await expect(page).toHaveURL(/gap=Infoblox/);
     await expect(list(page)).toContainText('All devices seen on the network but not in Infoblox Endpoint, last seen first.');
-    await gaps.locator('summary').click();
-    await expect(gaps).not.toHaveAttribute('open', /.*/);
+    await expect(page.getByRole('tab', { name: /^Devices/ })).toHaveAttribute('aria-selected', 'true');
+    await expect(gaps).toBeHidden();
     await list(page).getByRole('button', { name: 'Show all devices' }).click();
     await expect(list(page)).toContainText('All devices, last seen first.');
     await page.goBack();
-    await expect(gaps).toHaveAttribute('open', /.*/);
+    await expect(gaps).toBeVisible();
     await expect(list(page)).toContainText('not in Infoblox Endpoint');
-    const links = fold(page, 'Discovery connections');
-    await links.locator('summary').click();
+    await page.getByRole('tab', { name: /^Connections/ }).click();
+    const links = page.locator('[data-panel-id="assets-connectors"]');
     await expect(links).toContainText('1 failing · 1 partly working · 1 working');
     await links.getByRole('button', { name: 'Show 1 working or turned off' }).click();
     await expect(links).toContainText('baseline-gcp');
   });
 
-  test('H: a fold whose numbers could not be read says so on its closed name', async ({ page }) => {
+  test('H: failed reads appear on their tabs', async ({ page }) => {
     await world(page, { coverage: { availability: 'error', reason: 'timed out', gaps: [], network: [] }, filters: { availability: 'error', reason: 'timed out', types: [], total: null } });
     await open(page);
-    await expect(fold(page, 'Coverage gaps').locator('summary')).toContainText("Couldn't read it");
-    await expect(fold(page, 'Device types').locator('summary')).toContainText("Couldn't read it");
-    await expect(fold(page, 'Discovery connections').locator('summary')).not.toContainText("Couldn't read it");
+    await expect(page.getByRole('tab', { name: /^Coverage/ })).toContainText("Couldn't read it");
+    await expect(page.getByRole('tab', { name: /^Connections/ })).not.toContainText("Couldn't read it");
     await expect(page.locator('[data-asset-headline]')).toHaveCount(0);
   });
 
@@ -332,7 +332,7 @@ test.describe('in Novice', () => {
     await expect(count(page)).toHaveText('50 of 130');
     await row(page, 'edge-gw-031').click();
     await expect(detail(page)).toContainText('Model of cq/edge-31');
-    await expect(page.locator('.net-more')).toContainText('To manage or unmanage devices, list the unmanaged ones, sort the list or arrange the panels, show every panel.');
+    await expect(list(page).getByRole('group', { name: 'Managed devices filter' })).toBeVisible();
     const top = (await row(page, 'edge-gw-031').boundingBox())!.y;
     const mark = reads.length;
     await showEveryPanel(page, true);
@@ -345,7 +345,7 @@ test.describe('in Novice', () => {
     await expect(detail(page)).toContainText('Model of cq/edge-31');
     await showEveryPanel(page, false);
     await expect(row(page, 'edge-gw-031')).toBeInViewport();
-    await expect(row(page, 'edge-gw-031')).toHaveAttribute('aria-current', 'true');
+    await expect(detail(page)).toContainText('Model of cq/edge-31');
     await expect(count(page)).toHaveText('50 of 130');
     await expect(bar(page)).toContainText('1 selected');
     await expect(detail(page)).toContainText('Model of cq/edge-31');
@@ -372,7 +372,7 @@ test.describe('in Novice', () => {
     expect(first).toEqual(['connectors', 'coverage', 'filters', 'list?managed=true&sort=last_seen&dir=desc&page=0']);
     await more(page).click();
     await expect(count(page)).toHaveText('50 of 130');
-    await expect(row(page, 'edge-gw-026')).toBeFocused();
+    await expect(row(page, 'edge-gw-026').locator('[data-row-open]')).toBeFocused();
     expect(reads.toSorted()).toEqual(first);
   });
 });

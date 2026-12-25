@@ -15,7 +15,6 @@
       - listitem: Passed 1 of 3 nothing to fix
     - text: "High: 1 on-prem host is offline or in error Couldn't tell: Grid Masters with no HA and no candidate Passed: No DHCP HA group uses Advanced Active/Passive"
   - button "About Checks": ⓘ
-  - button "Options for Checks": ⋯
   - region "Checks":
     - heading "Checks" [level=2]
     - text: 3 of 3

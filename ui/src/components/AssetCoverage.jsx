@@ -1,13 +1,12 @@
 import { Card, FeedUnavailable, Skeleton } from './ui.jsx'
-import { HeadlineStrip } from './kit.jsx'
 
 // Coverage gaps on the Assets tab: devices the network sources saw that a
 // tool meant to know every device (Infoblox Endpoint, a security agent, an
 // asset register, device management) never reported. The server works the
 // counts out from one grouped read (go/internal/dashboard/assetcoverage.go).
 //
-// Each tile is a link to #assets?gap=<source>, which filters the list to the
-// same devices the tile counted. A count the server could not trust arrives as
+// Each link is a link to #assets?gap=<source>, which filters the list to the
+// same devices the link counted. A count the server could not trust arrives as
 // null and reads "couldn't count", never as a number.
 
 // The network sources in everyday words, with Infoblox's own name kept only
@@ -27,36 +26,32 @@ function orList(xs) {
 }
 
 // `read` is the page's own read of /api/csp/asset-coverage.
-export default function AssetCoverage({ panelId, gap, read: cov }) {
+export default function AssetCoverage({ panelId, gap, read: cov, onPick }) {
   const d = cov.data
   const unavailable = !!cov.error || d?.availability === 'error'
   const gaps = d?.gaps ?? []
   const seenBy = `seen by ${orList([...new Set((d?.network ?? []).map(sourceWord))])}`
 
-  // When every tool missed every device the network saw, six tiles would
-  // repeat one number, so one tile says so and names every tool instead.
+  // When every tool missed every device the network saw, six links would
+  // repeat one number, so one link says so and names every tool instead.
   const missedByAll = gaps.length > 1 && d?.networkSeen > 0 && gaps.every((g) => g.count === d.networkSeen)
-  const allTiles = missedByAll ? [{
-    panelId,
+  const combined = missedByAll ? [{
     label: 'Seen on the network, not by any of your tools',
     value: d.networkSeen.toLocaleString(),
     note: `${orList(gaps.map((g) => g.source).sort())} · ${seenBy}`,
-    tone: 'warn',
     // Every tool's gap is these same devices, so the first tool's filter lists them.
     href: gaps[0].source === gap ? '#assets' : `#assets?gap=${encodeURIComponent(gaps[0].source)}`,
   }] : null
 
-  const items = allTiles ?? gaps.map((g) => {
+  const items = combined ?? gaps.map((g) => {
     const counted = typeof g.count === 'number'
     return {
-      panelId,
       // The plain kind of tool leads ("the Infoblox agent"); the product's own
       // name follows in the note, as a hint to find it in Infoblox.
       label: g.role ? `Seen on the network, not by ${g.role === 'Infoblox agent' ? 'the' : /^[aeiou]/i.test(g.role) ? 'an' : 'a'} ${g.role}` : `Seen on the network, not in ${g.source}`,
       value: counted ? g.count.toLocaleString() : null,
       note: [g.role ? g.source : '', counted ? seenBy : "couldn't count"].filter(Boolean).join(' · '),
-      tone: counted && g.count > 0 ? 'warn' : undefined,
-      // The tile that is already showing goes back to every device.
+      // The link that is already showing goes back to every device.
       href: g.source === gap ? '#assets' : `#assets?gap=${encodeURIComponent(g.source)}`,
     }
   })
@@ -75,7 +70,16 @@ export default function AssetCoverage({ panelId, gap, read: cov }) {
         </p>
       ) : (
         <>
-          <HeadlineStrip label="Coverage gaps" items={items} />
+          <ul aria-label="Coverage gaps" className="space-y-2">
+            {items.map(({ href, label, value, note }) => (
+              <li key={href}><a className="text-link" href={href} onClick={event => {
+                if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return
+                event.preventDefault()
+                location.hash = href
+                onPick(location.hash)
+              }}>{label} {value ?? '—'} · {note}</a></li>
+            ))}
+          </ul>
           {d?.reason && <p className="text-note text-muted">{d.reason[0].toUpperCase() + d.reason.slice(1)}.</p>}
         </>
       )}

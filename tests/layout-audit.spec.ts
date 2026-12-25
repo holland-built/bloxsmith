@@ -28,6 +28,7 @@ for (const width of [1024, 1280, 1600]) {
     } }));
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/#dossier?q=app-dc1-prod.acme.corp');
+    await page.locator('#sr-dns .sr-fold button').click();
     await expect(page.locator('[data-dossier-extra="dns"]').first()).toBeVisible();
     expect(await sideways(page)).toBeLessThanOrEqual(0);
   });
@@ -70,6 +71,7 @@ test('scrolling inside the Settings panel stays in the panel', async ({ page }) 
 test('Host Inventory search and type filter stay inside the card at 1024px', async ({ page }) => {
   await page.setViewportSize({ width: 1024, height: 900 });
   await page.goto('/#infra');
+  await page.getByRole('tab', { name: /^Hosts/ }).click();
   const search = page.getByLabel('Search name or IP');
   const type = page.getByLabel('Filter by type');
   await expect(search).toBeVisible({ timeout: 10_000 });

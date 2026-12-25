@@ -62,7 +62,7 @@ test.describe('DNS tab on a narrowed /api/data', () => {
       return fulfillJson(route, FULL_PAYLOAD);
     });
     await page.goto('/#dns');
-
+    await page.getByRole('tab', { name: /^Zone details/ }).click();
     const table = page.locator('[data-panel-id="dns-zones"]');
     await expect(table.getByText(/Couldn't load DNS Zones/i)).toBeVisible();
     await expect(table.getByText(/^(No .* (found|yet)|Nothing to show|No rows to show)$/i)).toHaveCount(0);
@@ -84,7 +84,7 @@ test.describe('DNS tab on a narrowed /api/data', () => {
       return fulfillJson(route, FULL_PAYLOAD);
     });
     await page.goto('/#dns');
-
+    await page.getByRole('tab', { name: /^Zone details/ }).click();
     const table = page.locator('[data-panel-id="dns-zones"]');
     await expect(table.getByText('No DNS zones found', { exact: true })).toBeVisible();
     await expect(table.getByText(/Couldn't load DNS Zones/i)).toHaveCount(0);
@@ -105,7 +105,7 @@ test.describe('DNS tab on a narrowed /api/data', () => {
       return fulfillJson(route, FULL_PAYLOAD);
     });
     await page.goto('/#dns');
-
+    await page.getByRole('tab', { name: /^Zone details/ }).click();
     const table = page.locator('[data-panel-id="dns-zones"]');
     await expect(table.locator('[data-ev-row]', { hasText: 'narrowed.example.com' })).toBeVisible();
     expect(narrowedUrls.some((u) => new URL(u).searchParams.get('only') === 'zones')).toBe(true);

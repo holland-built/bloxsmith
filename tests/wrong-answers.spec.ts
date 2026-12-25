@@ -51,6 +51,7 @@ test('a status that merely contains a healthy word is not painted green', async 
   await page.route('**/api/data', (route) => fulfillJson(route, payload));
   await page.goto('/#infra');
 
+  await page.getByRole('tab', { name: /^Hosts/ }).click();
   const inventory = page.locator('[data-panel-id="infra-host-inventory"]');
   const pill = (text: string) => inventory.getByText(text, { exact: true });
   await expect(pill('Setup failed')).toBeVisible({ timeout: 20_000 });
@@ -103,6 +104,7 @@ test('Audit: a portal row with no result is not painted as a success', async ({ 
   );
   await page.goto('/#audit');
 
+  await page.getByRole('tab', { name: /^Portal audit/ }).click();
   const table = page.locator('[data-panel-id="audit-csp-portal"]');
   const resultCell = (resource: string) => table.locator('tr', { hasText: resource }).locator('td').last().locator('span').first();
   await expect(resultCell('res-with-result')).toHaveText('Worked', { timeout: 20_000 });
@@ -155,6 +157,7 @@ test('addresses sort by their numbers when the Network heading is clicked', asyn
   // own and were already right.)
   await page.goto('/#network');
 
+  await page.getByRole('tab', { name: /^All networks/ }).click();
   const table = page.locator('[data-panel-id="network-exhaustion"]');
   await expect(table.locator('[data-ev-row]')).toHaveCount(4, { timeout: 20_000 });
   const firstColumn = async () => (await table.locator('[data-ev-row] .ev-name').allInnerTexts()).map((t) => t.trim().split('/')[0]);
@@ -178,7 +181,8 @@ test('Infra: maintenance being off is not reported as "Operational"', async ({ p
   const answered = page.waitForResponse('**/api/csp/maintenance');
   await page.goto('/#infra');
   await (await answered).finished();
-  await expect(page.getByRole('button', { name: 'Not online 1' })).toBeVisible({ timeout: 20_000 });
+  await page.getByRole('tab', { name: /^Hosts/ }).click();
+  await expect(page.getByRole('tabpanel')).toContainText('1 not online', { timeout: 20_000 });
   await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
 
   await expect(page.getByText('Operational', { exact: true })).toHaveCount(0);

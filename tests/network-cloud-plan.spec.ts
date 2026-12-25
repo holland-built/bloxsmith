@@ -33,6 +33,7 @@ test('nothing is compared until a space is picked; then all three states, and to
   let asked = 0;
   await page.route('**/api/ipam/cloud-plan?*', (r) => { asked++; return r.fulfill({ json: report }); });
   await page.goto('/#network');
+  await page.getByRole('tab', { name: /^IP spaces/ }).click();
   await expect(panel(page).getByText('Pick the IP space that holds your plan.')).toBeVisible();
   expect(asked).toBe(0);
   await pick(page, 'a');
@@ -52,6 +53,7 @@ test('nothing is compared until a space is picked; then all three states, and to
 test('an incomplete read says so and shows no rows or states', async ({ page }) => {
   await serve(page, { status: 'incomplete', error: "Couldn't read every network and IP space, so nothing is compared." });
   await page.goto('/#network');
+  await page.getByRole('tab', { name: /^IP spaces/ }).click();
   await pick(page, 'a');
   await expect(panel(page)).toContainText('Incomplete');
   await expect(panel(page)).toContainText('nothing is compared');
@@ -62,6 +64,7 @@ test('an incomplete read says so and shows no rows or states', async ({ page }) 
 test('a failed request is incomplete too', async ({ page }) => {
   await page.route('**/api/ipam/cloud-plan?*', (r) => r.fulfill({ status: 500, json: { error: 'boom' } }));
   await page.goto('/#network');
+  await page.getByRole('tab', { name: /^IP spaces/ }).click();
   await pick(page, 'a');
   await expect(panel(page)).toContainText('Incomplete');
   await expect(panel(page).locator('tbody tr')).toHaveCount(0);
@@ -71,6 +74,7 @@ test('an API fallback says which reads went to the API and why', async ({ page }
   await serve(page, { ...report, _via: { mcp: 1, api: 1, why: "the MCP didn't answer",
     by: [{ path: '/api/ddi/v1/ipam/subnet', what: 'subnets', mcp: 0, api: 1, why: "the MCP didn't answer" }] } });
   await page.goto('/#network');
+  await page.getByRole('tab', { name: /^IP spaces/ }).click();
   await pick(page, 'a');
   await expect(panel(page).locator('[data-via]')).toHaveText("From the Infoblox MCP, and the Infoblox API for subnets: the MCP didn't answer");
 });
@@ -78,6 +82,7 @@ test('an API fallback says which reads went to the API and why', async ({ page }
 test('empty plan and empty discovery are said plainly', async ({ page }) => {
   await serve(page, { status: 'ok', planned: 0, discovered: 0, rows: [], totals: { built: 0, not_built: 0, not_planned: 0, ambiguous: 0 } });
   await page.goto('/#network');
+  await page.getByRole('tab', { name: /^IP spaces/ }).click();
   await pick(page, 'a');
   await expect(panel(page)).toContainText('This IP space has no networks.');
   await expect(panel(page)).toContainText('No cloud networks have been discovered.');
@@ -98,6 +103,7 @@ test('a late reply for the space you left never replaces the one you picked', as
     answered();
   });
   await page.goto('/#network');
+  await page.getByRole('tab', { name: /^IP spaces/ }).click();
   await pick(page, 'a');
   await expect(panel(page)).toContainText('10.0.1.0/24');
   await panel(page).getByRole('button', { name: 'Refresh' }).click();
@@ -117,6 +123,7 @@ test('every row can be reached, by paging or by search', async ({ page }) => {
     row(`n${i}`, 'not_planned', `10.${Math.floor(i / 256)}.${i % 256}.0/24`, { network: `vpc-${i}` }));
   await serve(page, { ...report, rows, totals: { built: 0, not_built: 0, not_planned: 650, ambiguous: 0 } });
   await page.goto('/#network');
+  await page.getByRole('tab', { name: /^IP spaces/ }).click();
   await pick(page, 'a');
   const body = panel(page).locator('tbody tr');
   await expect(body).toHaveCount(100);

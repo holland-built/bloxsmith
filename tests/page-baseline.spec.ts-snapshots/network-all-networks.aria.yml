@@ -1,0 +1,90 @@
+- tabpanel "All networks":
+  - button "About Which Networks Run Out First?": ⓘ
+  - region "Address use":
+    - heading "Address use" [level=2]
+    - text: 3 of 3
+    - paragraph:
+      - text: 3 networks · 1 at 90% or more · 1 at 70–89% · 2 DHCP leases
+      - checkbox "Show unused networks"
+      - text: Show unused networks
+      - checkbox "Tiny networks (8 addresses or fewer)"
+      - text: Tiny networks (8 addresses or fewer)
+    - searchbox "Find a network"
+    - combobox "Sort by":
+      - 'option "Network use: fullest first" [selected]'
+      - 'option "Network use: emptiest first"'
+      - 'option "Status: most urgent first"'
+      - 'option "Status: least urgent first"'
+      - 'option "Network: lowest first"'
+      - 'option "Network: highest first"'
+      - 'option "Name: A to Z"'
+      - 'option "Name: Z to A"'
+      - 'option "Site: A to Z"'
+      - 'option "Site: Z to A"'
+      - 'option "Used addresses: most first"'
+      - 'option "Used addresses: fewest first"'
+      - 'option "Free addresses: fewest first"'
+      - 'option "Free addresses: most first"'
+    - combobox "All sites":
+      - option "All sites" [selected]
+      - option "baseline-site"
+      - option "other-site"
+    - list:
+      - listitem:
+        - button "10.30.0.0/24 baseline-net-c · other-site 98% 249 used 5 free":
+          - text: 10.30.0.0/24 baseline-net-c · other-site 98% 249 used
+          - strong: 5 free
+      - listitem:
+        - button "10.20.0.0/24 baseline-net-b · baseline-site 85% 215 used 39 free":
+          - text: 10.20.0.0/24 baseline-net-b · baseline-site 85% 215 used
+          - strong: 39 free
+      - listitem:
+        - button "10.10.0.0/24 baseline-net-a · baseline-site 10% 25 used 229 free":
+          - text: 10.10.0.0/24 baseline-net-a · baseline-site 10% 25 used
+          - strong: 229 free
+    - status: 3 of 3, sorted by Network use, fullest first.
+  - region "10.30.0.0/24 details":
+    - button "Back to the list"
+    - heading "10.30.0.0/24" [level=2]
+    - paragraph: baseline-net-c · other-site
+    - text: Nearly full
+    - paragraph:
+      - strong: "5"
+      - text: addresses left
+    - img "Addresses in 10.30.0.0/24 chart"
+    - text: 249 of 254 used 5 free
+    - term: Network use
+    - definition: 98% full
+    - term: Name
+    - definition: baseline-net-c
+    - term: Site
+    - definition:
+      - link "other-site":
+        - /url: "#dossier?kind=site&q=other-site"
+    - term: IP space
+    - definition:
+      - button "Show"
+    - term: Last checked
+    - definition: Today, 12:00 PM
+    - link "Reserve an IP":
+      - /url: "#automate?job=ip&subnet=ipam%2Fsubnet%2Fbaseline-3&network=10.30.0.0%2F24"
+    - link "Open network":
+      - /url: "#dossier?kind=network&q=10.30.0.0%2F24&id=ipam%2Fsubnet%2Fbaseline-3"
+    - link "Reserve an IP for one device":
+      - /url: "#automate?job=ip&subnet=ipam%2Fsubnet%2Fbaseline-3&network=10.30.0.0%2F24&reserve=1"
+    - link "Add a DHCP range":
+      - /url: "#automate?job=edit&type=dhcp_range&subnet=ipam%2Fsubnet%2Fbaseline-3&network=10.30.0.0%2F24"
+    - link "Edit":
+      - /url: "#automate?job=edit&type=subnet&id=ipam%2Fsubnet%2Fbaseline-3&q=10.30.0.0"
+    - button "Copy"
+    - status
+  - heading "Utilization Distribution" [level=2]
+  - text: 3 loaded of 3 total
+  - 'button "About: Utilization Distribution"': "About: ⓘ"
+  - group "Utilization Distribution chart":
+    - strong: "1"
+    - text: Under 70% full 33%
+    - strong: "1"
+    - text: 70 to 89% full 33%
+    - strong: "1"
+    - text: 90% full or more 33%

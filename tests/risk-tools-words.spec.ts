@@ -41,6 +41,7 @@ test('C8 C15 C16 C21: Audit says what happened in plain words', async ({ page })
     expect(text, word).not.toContain(word);
   }
   // The portal table names the action and the object in words.
+  await page.getByRole('tab', { name: /^Portal audit/ }).click();
   const portal = page.locator('[data-panel-id="audit-csp-portal"]');
   await expect(portal.getByRole('cell', { name: 'DNS record', exact: true })).toBeVisible();
   await expect(portal.getByRole('cell', { name: 'Deleted', exact: true })).toBeVisible();

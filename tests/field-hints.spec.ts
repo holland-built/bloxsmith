@@ -16,6 +16,7 @@ test.beforeEach(async ({ page }) => {
 
 test('a filter box is marked as machine text', async ({ page }) => {
   await page.goto('/#network');
+  await page.getByRole('tab', { name: /^All networks/ }).click();
   const filter = page.getByLabel('Find a network');
   await expect(filter).toBeVisible({ timeout: 20_000 });
   await expect(filter).toHaveAttribute('spellcheck', 'false');

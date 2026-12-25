@@ -55,11 +55,13 @@ test('a chart added to a page shows there as a panel, and stays after a reload',
   await addToInfra(page);
   await page.getByRole('link', { name: 'Open Servers' }).click();
   await expect(page).toHaveURL(/#infra$/);
+  await page.getByRole('tab', { name: /^Charts/ }).click();
   await expect(saved(page)).toHaveCount(1);
   await expect(saved(page).locator('h2')).toHaveText(NAME);
   await expect(saved(page).getByRole('application', { name: `${NAME} chart` })).toBeVisible();
 
   await page.reload();
+  await page.getByRole('tab', { name: /^Charts/ }).click();
   await expect(saved(page).locator('h2')).toHaveText(NAME);
   // Only Infra has it.
   await page.goto('/#dns');
@@ -76,30 +78,25 @@ test('cancel saves nothing', async ({ page, request }) => {
   expect(views.filter((v) => v.name.startsWith('__chart_'))).toEqual([]);
 });
 
-test('Arrange panels lists the saved chart by its name and moves it', async ({ page }) => {
+test('Saved charts live outside the layout grid across reloads', async ({ page }) => {
   await addToInfra(page);
-  await page.setViewportSize({ width: 1600, height: 1200 });
   await page.goto('/#infra');
-  await expect(saved(page)).toHaveCount(1);
-  const id = await saved(page).getAttribute('data-panel-id');
-  const order = () => page.$$eval('[data-panel-id]', (els) => els.map((e) => e.getAttribute('data-panel-id')));
-  const before = (await order()).indexOf(id);
-
-  await page.locator('[data-layout-arrange]').first().click();
-  const row = page.locator('[data-arrange-dialog] li').filter({ has: page.locator(`[data-arrange="up:${id}"]`) });
-  await expect(row.locator('[data-arrange-name]')).toHaveText(NAME);
-  await row.locator(`[data-arrange="up:${id}"]`).click();
-  await page.keyboard.press('Escape');
-  await expect.poll(async () => (await order()).indexOf(id)).toBe(before - 1);
-
-  await page.reload();
-  await expect(saved(page)).toHaveCount(1);
-  await expect.poll(async () => (await order()).indexOf(id)).toBe(before - 1);
+  for (const reload of [false, true]) {
+    if (reload) await page.reload();
+    await page.getByRole('tab', { name: /^Charts/ }).click();
+    await expect(saved(page).locator('h2')).toHaveText(NAME);
+    await expect(saved(page).locator('xpath=ancestor::*[@data-card-grid]')).toHaveCount(0);
+    await expect.poll(() => saved(page).evaluate(el =>
+      Math.abs(el.getBoundingClientRect().width - el.parentElement!.getBoundingClientRect().width)
+    )).toBeLessThan(2);
+    await expect(page.locator('[data-layout-arrange], [data-layout-hide], [data-layout-handle]')).toHaveCount(0);
+  }
 });
 
 test('Remove in the About takes it off the page for good', async ({ page }) => {
   await addToInfra(page);
   await page.goto('/#infra');
+  await page.getByRole('tab', { name: /^Charts/ }).click();
   await page.getByRole('button', { name: `About: ${NAME}`, exact: true }).click();
   await expect(page.getByText('A chart you made in Build a chart and added to this page.')).toBeVisible();
   await page.getByRole('button', { name: 'Remove from this page' }).click();

@@ -97,6 +97,7 @@ for (const [tab, expected] of Object.entries(EXPECTED)) {
     );
     await page.setViewportSize({ width: 1920, height: 2400 });
     await page.goto(`/#${tab}`);
+    if (tab === 'dns') await page.getByRole('tab', { name: /^Other lists/ }).click();
     // Every table named above has rows before anything is read.
     for (const [panel] of expected) {
       await expect(page.locator(`[data-panel-id="${panel}"] tbody tr`).first()).toBeVisible({ timeout: 20_000 });
@@ -105,6 +106,7 @@ for (const [tab, expected] of Object.entries(EXPECTED)) {
     // The shared list draws its numbers the same way (DNS since 2026-12-13).
     if (tab === 'dns') {
       for (const panel of ['dns-failed-lookups', 'dns-zones']) {
+        await page.getByRole('tab', { name: panel === 'dns-zones' ? /^Zone details/ : /^Zones/ }).click();
         const number = page.locator(`[data-panel-id="${panel}"] .ev-number`).first();
         await expect(number).toHaveText(/\d/);
         await expect(number).toHaveCSS('font-variant-numeric', /tabular-nums/);
@@ -112,6 +114,12 @@ for (const [tab, expected] of Object.entries(EXPECTED)) {
     }
 
     const columns = await page.evaluate(readNumberColumns);
+    if (tab === 'dns') {
+      await page.getByRole('tab', { name: /^Zones/ }).click();
+      columns.push(...await page.evaluate(readNumberColumns));
+      await page.getByRole('tab', { name: /^Other lists/ }).click();
+      columns.push(...await page.evaluate(readNumberColumns));
+    }
     const found = (panel: string, heading: string) =>
       columns.find((c) => c.panel === panel && c.heading.toLowerCase() === heading.toLowerCase());
 

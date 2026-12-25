@@ -1,0 +1,39 @@
+- tabpanel "Other lists":
+  - heading "Blocklist zones" [level=2]
+  - text: 1 zone
+  - 'button "About: Blocklist zones"': "About: ⓘ"
+  - table:
+    - rowgroup:
+      - row "Zone Severity Action Source Status":
+        - columnheader "Zone"
+        - columnheader "Severity"
+        - columnheader "Action"
+        - columnheader "Source"
+        - columnheader "Status"
+    - rowgroup:
+      - row "rpz.baseline.example. High As each entry says Your own list Enabled":
+        - cell "rpz.baseline.example."
+        - cell "High"
+        - cell "As each entry says"
+        - cell "Your own list"
+        - cell "Enabled"
+  - heading "Load-balanced names" [level=2]
+  - text: 1 name
+  - 'button "About: Load-balanced names"': "About: ⓘ"
+  - table:
+    - rowgroup:
+      - row "Name Policy Priority Cache time Status":
+        - columnheader "Name"
+        - columnheader "Policy"
+        - columnheader "Priority"
+        - columnheader "Cache time"
+        - columnheader "Status"
+    - rowgroup:
+      - row /baseline-lbdn baseline-policy \d+ 5 minutes Enabled/:
+        - cell "baseline-lbdn":
+          - link "baseline-lbdn":
+            - /url: "#dossier?kind=address&q=baseline-lbdn"
+        - cell "baseline-policy"
+        - cell /\d+/
+        - cell "5 minutes"
+        - cell "Enabled"

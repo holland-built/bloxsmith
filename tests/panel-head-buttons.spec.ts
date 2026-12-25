@@ -36,6 +36,8 @@ for (const [hash, w, h] of [
     await installBaselineWorld(page);
     await page.setViewportSize({ width: w, height: h });
     await page.goto(`/#${hash}`);
+    if (hash === 'network') await page.getByRole('tab', { name: /^All networks/ }).click();
+    if (String(hash) === 'infra') await page.getByRole('tab', { name: /^Hosts/ }).click();
     if (hash === 'security') await page.getByRole('tab', { name: /^Threats/ }).click();
     await expect(page.locator('[data-panel-id] h2').first()).toBeVisible();
     await page.waitForLoadState('networkidle');
@@ -51,13 +53,15 @@ for (const hash of ['assets', 'network', 'infra'] as const) {
     await installBaselineWorld(page);
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto(`/#${hash}`);
+    if (hash === 'network') await page.getByRole('tab', { name: /^All networks/ }).click();
+    if (String(hash) === 'infra') await page.getByRole('tab', { name: /^Hosts/ }).click();
     await expect(page.locator('[data-panel-id] h2').first()).toBeVisible();
     await page.waitForLoadState('networkidle');
     const off = await page.evaluate(() => {
       const bad: string[] = [];
       for (const card of Array.from(document.querySelectorAll('[data-panel-id]'))) {
         const title = card.querySelector('h2');
-        const menu = card.querySelector('[data-panel-menu-toggle]');
+        const menu = card.querySelector('[data-panel-help-toggle]');
         if (!title || !menu || title.closest('[data-panel-id]') !== card) continue;
         const t = title.getBoundingClientRect();
         const b = menu.getBoundingClientRect();
@@ -77,6 +81,7 @@ test('#network: the buttons stay on the title line when the panel is widened lat
   await installBaselineWorld(page);
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/#network');
+  await page.getByRole('tab', { name: /^Leases/ }).click();
   const card = page.locator('[data-panel-id="network-dhcp-leases"]');
   await expect(card.locator('h2')).toBeVisible();
   await page.waitForLoadState('networkidle');
@@ -84,7 +89,7 @@ test('#network: the buttons stay on the title line when the panel is widened lat
     await card.evaluate((el, w) => { (el.querySelector('h2')!.parentElement as HTMLElement).style.width = w; }, width);
     await expect.poll(() => card.evaluate((el) => {
       const t = el.querySelector('h2')!.getBoundingClientRect();
-      const b = el.querySelector('[data-panel-menu-toggle]')!.getBoundingClientRect();
+      const b = el.querySelector('[data-panel-help-toggle]')!.getBoundingClientRect();
       return Math.abs((t.top + t.bottom) / 2 - (b.top + b.bottom) / 2);
     }), `header ${width} wide`).toBeLessThanOrEqual(2);
   }

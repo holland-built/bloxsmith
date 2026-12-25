@@ -27,6 +27,7 @@ function itemRequests(page: import('@playwright/test').Page) {
 test('a network name opens the network page, read by its id', async ({ page }) => {
   const seen = itemRequests(page);
   await page.goto('/#network');
+  await page.getByRole('tab', { name: /^All networks/ }).click();
   const list = page.locator('[data-panel-id="network-exhaustion"]');
   await list.getByRole('button', { name: /^10\.30\.0\.0\/24/ }).click();
   await list.getByRole('link', { name: 'Open network' }).click();
@@ -45,6 +46,7 @@ test('a zone name opens the zone page with its DNS view', async ({ page }) => {
   const seen = itemRequests(page);
   await page.goto('/#dns');
   // A zone's link is in its details since 2026-12-13: open its row first.
+  await page.getByRole('tab', { name: /^Zone details/ }).click();
   await page.locator('[data-panel-id="dns-zones"] [data-ev-row]', { hasText: 'baseline.example.' }).click();
   const link = page.locator('a[data-item-link="zone"]', { hasText: 'baseline.example.' }).first();
   await expect(link).toBeVisible();
@@ -61,6 +63,7 @@ test('a zone name opens the zone page with its DNS view', async ({ page }) => {
 test('an IP space name opens the space page', async ({ page }) => {
   const seen = itemRequests(page);
   await page.goto('/#network');
+  await page.getByRole('tab', { name: /^IP spaces/ }).click();
   const link = page.locator('a[data-item-link="space"]', { hasText: 'Baseline Space' }).first();
   await expect(link).toBeVisible();
   await link.click();
@@ -76,6 +79,7 @@ test('an IP space name opens the space page', async ({ page }) => {
 
 test('an address opens its search page with what IPAM holds for it', async ({ page }) => {
   await page.goto('/#network');
+  await page.getByRole('tab', { name: /^Leases/ }).click();
   const link = page.locator('a[data-item-link="address"]', { hasText: '10.10.0.5' }).first();
   await expect(link).toBeVisible();
   await link.click();
@@ -90,15 +94,20 @@ test('an address opens its search page with what IPAM holds for it', async ({ pa
 });
 
 test('a site name opens the site page listing its networks, each with its link', async ({ page }) => {
+  const seen = itemRequests(page);
   await page.goto('/#network');
+  await page.getByRole('tab', { name: /^All networks/ }).click();
   // The site is a fact of the network opened beside the list.
   await page.getByRole('button', { name: /^10\.10\.0\.0\/24/ }).click();
   const link = page.getByRole('region', { name: '10.10.0.0/24 details' }).getByRole('link', { name: 'baseline-site', exact: true });
   await expect(link).toBeVisible();
+  await expect(link).toHaveAttribute('href', '#dossier?kind=site&q=baseline-site');
   await link.click();
 
   await expect(page).toHaveURL(/#dossier\?kind=site&q=baseline-site/);
+  await expect.poll(() => seen.filter(u => u.pathname === '/api/item/site').map(u => u.searchParams.get('q'))).toEqual(['baseline-site']);
   const nets = page.locator('[data-item-page="site"] [data-item-networks]');
+  await expect(nets.getByRole('region', { name: 'Networks at this site' })).toBeVisible();
   await expect(nets.locator('[data-ev-row] .ev-name')).toHaveText(['10.10.0.0/24', '10.20.0.0/24']);
   // Each one opens beside the list, with the link to its own page.
   for (const [cidr, id] of [['10.20.0.0/24', 'baseline-2'], ['10.10.0.0/24', 'baseline-1']]) {

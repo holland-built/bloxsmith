@@ -649,6 +649,7 @@ test('L4. an old denial does not hide a newer failure on Changes', async ({ page
 test('L5. the Audit tab shows no permission for a refused portal read', async ({ page }) => {
   await page.route('**/api/csp-audit*', (r) => json(r, { rows: [], count: 0, truncated: false, status: 'error', permission_denied: true }));
   await page.goto('/#audit');
+  await page.getByRole('tab', { name: /^Portal audit/ }).click();
   const panel = page.locator('[data-panel-id="audit-csp-portal"]');
   await expect(panel.getByText(NO_PERM)).toBeVisible();
   await expect(panel.getByText("Couldn't load Portal audit information")).toHaveCount(0);
@@ -658,6 +659,7 @@ test('L5. the Audit tab shows no permission for a refused portal read', async ({
 test('L5. the Audit tab keeps Try again for any other portal failure', async ({ page }) => {
   await page.route('**/api/csp-audit*', (r) => json(r, { rows: [], count: 0, truncated: false, status: 'error' }));
   await page.goto('/#audit');
+  await page.getByRole('tab', { name: /^Portal audit/ }).click();
   const panel = page.locator('[data-panel-id="audit-csp-portal"]');
   await expect(panel.getByText("Couldn't load Portal audit information")).toBeVisible();
   await expect(panel.getByRole('button', { name: 'Try again' })).toBeVisible();

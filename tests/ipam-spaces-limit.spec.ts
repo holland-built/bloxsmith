@@ -27,6 +27,7 @@ test('a read that came back full is named as the first 500, with a line saying w
     route.fulfill({ json: { status: 'ok', count: 500, rows: spaces(500), atLimit: true, limit: 500 } }),
   );
   await page.goto('/#network');
+  await page.getByRole('tab', { name: /^IP spaces/ }).click();
   await expect(panel(page).getByText('space-499')).toBeVisible({ timeout: 20_000 });
 
   // Not "top 12 of 499", which would claim a ranking over every space.
@@ -45,6 +46,7 @@ test('a short list is ranked as before, with no line under it', async ({ page })
     route.fulfill({ json: { status: 'ok', count: 31, rows: spaces(31) } }),
   );
   await page.goto('/#network');
+  await page.getByRole('tab', { name: /^IP spaces/ }).click();
   await expect(panel(page).getByText('space-30')).toBeVisible({ timeout: 20_000 });
   await expect(panel(page)).toContainText('top 12 of 31');
   await expect(panel(page)).not.toContainText('first');

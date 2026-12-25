@@ -1,88 +1,54 @@
 - main "Devices page":
   - heading "Devices" [level=1]
-  - list "Headline numbers":
-    - listitem:
-      - button "Devices 2"
-    - listitem:
-      - button "Unclassified 0 0.0% of all"
-    - listitem:
-      - button "Types 2"
-  - button "Arrange panels"
-  - button "About Device list": ⓘ
-  - button "Options for Device list": ⋯
-  - region "Devices":
-    - heading "Devices" [level=2]
-    - text: 1 of 1
-    - textbox "Search devices by name, IP address or hardware (MAC) address":
-      - /placeholder: Find device or IP
-    - button "Search"
-    - button "Refresh"
-    - group "Managed devices filter":
-      - button "Managed —" [pressed]
-      - button "Unmanaged —"
-      - button "All —"
-    - paragraph: Managed devices, last seen first. Headline numbers include all devices.
-    - table:
-      - rowgroup:
-        - row "Select all shown Name Type Managed Provider Vendor Last seen":
-          - columnheader "Select all shown":
-            - checkbox "Select all shown" [disabled]
-            - text: ""
-          - columnheader "Name":
-            - button "Name"
-          - columnheader "Type":
-            - button "Type"
-          - columnheader "Managed"
-          - columnheader "Provider":
-            - button "Provider"
-          - columnheader "Vendor":
-            - button "Vendor"
-          - columnheader "Last seen":
-            - button "Last seen"
-      - rowgroup:
-        - row /View details for baseline-asset-a Select baseline-asset-a Managed state could not be read baseline-asset-a Server Not checked baseline-provider baseline-vendor \d+[hmsp]+ ago/:
-          - cell "View details for baseline-asset-a Select baseline-asset-a Managed state could not be read":
-            - button "View details for baseline-asset-a"
-            - checkbox "Select baseline-asset-a" [disabled]
-            - text: ""
-          - cell "baseline-asset-a"
-          - cell "Server"
-          - cell "Not checked"
-          - cell "baseline-provider"
-          - cell "baseline-vendor"
-          - cell /\d+[hmsp]+ ago/
-    - text: Page 1 of 1
-    - button "Previous" [disabled]
-    - button "Next" [disabled]
-  - region "Device details": Pick a device to see its details and the addresses it has had.
-  - heading "Device Inventory" [level=2]
-  - text: found by Infoblox
-  - 'button "About: Device Inventory"': "About: ⓘ"
-  - 'button "Options: Device Inventory"'
-  - list "Device types, largest first":
-    - listitem:
-      - button /Router 1 \d+%/
-    - listitem:
-      - button /Server 1 \d+%/
-  - heading "Coverage gaps" [level=2]
-  - text: devices a tool has not reported
-  - 'button "About: Coverage gaps"': "About: ⓘ"
-  - 'button "Options: Coverage gaps"'
-  - list "Coverage gaps":
-    - listitem:
-      - link "Seen on the network, not by the Infoblox agent 1 Infoblox Endpoint · seen by DHCP logs or your Infoblox servers":
-        - /url: "#assets?gap=Infoblox%20Endpoint"
-  - heading "Discovery connections" [level=2]
-  - text: look only
-  - 'button "About: Discovery connections"': "About: ⓘ"
-  - 'button "Options: Discovery connections"'
-  - paragraph: 1 failing · 1 partly working · 1 working
-  - list:
-    - listitem:
-      - text: /baseline-aws Amazon Web Services Failing last sync [\d,.]+[bkmBKM]+ ago/
-      - paragraph: Access denied to resource. Please check your permissions.
-    - listitem:
-      - text: /baseline-azure Microsoft Azure Partly working last sync \d+[hmsp]+ ago/
-      - paragraph: Some items didn't sync.
-      - group: Details
-  - button "Show 1 working or turned off"
+  - tablist "Devices":
+    - tab "Devices" [selected]
+    - tab "Coverage"
+    - tab "Connections"
+  - tabpanel "Devices":
+    - button "About Device list": ⓘ
+    - region "Devices":
+      - heading "Devices" [level=2]
+      - text: 1 of 1
+      - textbox "Search devices by name, IP address or hardware (MAC) address":
+        - /placeholder: Find device or IP
+      - button "Search"
+      - button "Refresh"
+      - group "Managed devices filter":
+        - button "Managed —" [pressed]
+        - button "Unmanaged —"
+        - button "All —"
+      - paragraph: 2 found in all, 2 types.
+      - paragraph: Managed devices, last seen first.
+      - table:
+        - rowgroup:
+          - row "Select all shown Name Type Managed Provider Vendor Last seen":
+            - columnheader "Select all shown":
+              - checkbox "Select all shown" [disabled]
+              - text: ""
+            - columnheader "Name":
+              - button "Name"
+            - columnheader "Type":
+              - button "Type"
+            - columnheader "Managed"
+            - columnheader "Provider":
+              - button "Provider"
+            - columnheader "Vendor":
+              - button "Vendor"
+            - columnheader "Last seen":
+              - button "Last seen"
+        - rowgroup:
+          - row /View details for baseline-asset-a Select baseline-asset-a Managed state could not be read baseline-asset-a Server Not checked baseline-provider baseline-vendor \d+[hmsp]+ ago/:
+            - cell "View details for baseline-asset-a Select baseline-asset-a Managed state could not be read":
+              - button "View details for baseline-asset-a"
+              - checkbox "Select baseline-asset-a" [disabled]
+              - text: ""
+            - cell "baseline-asset-a"
+            - cell "Server"
+            - cell "Not checked"
+            - cell "baseline-provider"
+            - cell "baseline-vendor"
+            - cell /\d+[hmsp]+ ago/
+      - text: Page 1 of 1
+      - button "Previous" [disabled]
+      - button "Next" [disabled]
+    - region "Device details": Pick a device to see its details and the addresses it has had.

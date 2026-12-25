@@ -378,12 +378,12 @@ test('10: #network?minUtil=90&links=1 keeps its address, filter and rows when ev
   await page.evaluate(() => (document.activeElement as HTMLElement).blur());
   const keptBefore = await kept();
   const before = await whole();
-  expect(before.panels).toHaveLength(7);
+  expect(before.panels).toEqual(['network-exhaustion', 'network-utilization-distribution']);
   const calls: string[] = [];
   page.on('request', (r) => { if (r.url().includes('/api/')) calls.push(r.url()); });
   await showEveryPanel(page, false);
   expect(await kept()).toEqual(keptBefore);
-  expect((await whole()).panels).toEqual(['network-exhaustion']);
+  expect((await whole()).panels).toEqual(before.panels);
   await expect(page.locator('[data-ev-row]')).toBeInViewport();
   const focused = () => page.evaluate(() => document.activeElement?.closest('[data-panel-id]')?.getAttribute('data-panel-id') ?? null);
   expect(await focused(), 'the switch moves no focus').toBeNull();

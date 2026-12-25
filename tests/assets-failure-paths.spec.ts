@@ -205,6 +205,7 @@ test.describe('Assets → filter bar (availability:"error")', () => {
     await routeAssets(page, { filters: FILTERS_ERROR });
     await page.goto('/#assets');
 
+    await page.getByRole('tab', { name: /^Coverage/ }).click();
     const bar = panel(page, 'assets-filter-bar');
     await expect(bar.locator('[data-feed-unavailable="Couldn\'t load Device Inventory"]')).toBeVisible();
 
@@ -225,6 +226,7 @@ test.describe('Assets → filter bar (availability:"error")', () => {
     await routeAssets(page);
     await page.goto('/#assets');
 
+    await page.getByRole('tab', { name: /^Coverage/ }).click();
     const bar = panel(page, 'assets-filter-bar');
     const workstation = bar.getByRole('button', { name: /Workstation/ });
     await expect(workstation).toBeVisible();
@@ -246,6 +248,7 @@ test.describe('Assets → filter bar total (unknown is not zero)', () => {
     await routeAssets(page, { filters: FILTERS_NO_TOTAL });
     await page.goto('/#assets');
 
+    await page.getByRole('tab', { name: /^Coverage/ }).click();
     const bar = panel(page, 'assets-filter-bar');
     await expect(
       bar.getByText('total unavailable: the count query failed, the list below did not'),
@@ -256,18 +259,17 @@ test.describe('Assets → filter bar total (unknown is not zero)', () => {
     await expect(bar.getByRole('button', { name: /Workstation/ })).toBeVisible();
 
     await expect(bar.getByText('0', { exact: true })).toHaveCount(0);
-    // The Assets tile is a dash, not a zero.
-    const tile = page.getByRole('list', { name: 'Headline numbers' }).getByRole('button', { name: /^Devices/ });
-    await expect(tile).toContainText('—');
-    await expect(tile).not.toContainText(/\b0\b/);
+    // An unknown total is omitted rather than reported as zero.
+    await expect(page.locator('[data-asset-headline]')).toHaveCount(0);
   });
 
-  test('a real total is printed once, in the Assets tile, with no unavailable wording', async ({ page }) => {
+  test('a real total is printed once, in the Devices summary, with no unavailable wording', async ({ page }) => {
     await routeAssets(page);
     await page.goto('/#assets');
 
+    await page.getByRole('tab', { name: /^Coverage/ }).click();
     const bar = panel(page, 'assets-filter-bar');
-    await expect(page.getByRole('list', { name: 'Headline numbers' }).getByRole('button', { name: /^Devices 2,375$/ })).toBeVisible();
+    await expect(page.locator('[data-asset-headline]')).toContainText('2,375 found in all');
     // The review found the total printed three times on one page; the panel
     // no longer repeats the tile.
     await expect(bar.getByText('2,375', { exact: true })).toHaveCount(0);

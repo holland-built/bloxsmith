@@ -410,10 +410,13 @@ test('review: a coverage gap opens All from the default Managed view and a direc
   const { queries } = await setup(page);
   const list = page.locator('[data-panel-id="assets-list"]');
   await expect(list.getByRole('button', { name: 'Managed 101', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await page.getByRole('tab', { name: /^Coverage/ }).click();
   await page.locator('[data-panel-id="assets-coverage"]').getByRole('link').first().click();
   await expect(list.getByRole('button', { name: 'All 103', exact: true })).toHaveAttribute('aria-pressed', 'true');
   expect(queries.some(u => u.searchParams.has('gap') && u.searchParams.get('managed') === 'all')).toBe(true);
   await page.reload();
+  await expect(page.getByRole('tab', { name: /^Coverage/ })).toHaveAttribute('aria-selected', 'true');
+  await page.getByRole('tab', { name: /^Devices/ }).click();
   await expect(list.getByRole('button', { name: 'All 103', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await list.getByRole('button', { name: 'Managed 101', exact: true }).click();
   await expect(list.getByRole('button', { name: 'Managed 101', exact: true })).toHaveAttribute('aria-pressed', 'true');

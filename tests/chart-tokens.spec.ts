@@ -47,6 +47,7 @@ test('every chart axis tick paints at the chart label token, not a hand-written 
   const wrong: string[] = [];
   for (const c of AXIS_CHARTS) {
     await page.goto(`/#${c.tab}`);
+    if (c.tab === 'dns') await page.getByRole('tab', { name: /^Traffic/ }).click();
     if (c.tab === 'security') await page.getByRole('tab', { name: /^Threats/ }).click();
     await expect(page.locator('h1').first()).toBeVisible();
     await chartBox(page, c.panel);

@@ -36,6 +36,7 @@ test('Network: IPAM Spaces bars are sized by addresses used, like the numbers be
     },
   }));
   await page.goto('/#network');
+  await page.getByRole('tab', { name: /^IP spaces/ }).click();
   const panel = page.locator('[data-panel-id="network-ipam-spaces"]');
   await expect(panel.getByText('big-space')).toBeVisible({ timeout: 20_000 });
   const width = (label: string) => panel.locator('div.flex.items-center', { hasText: label })
@@ -56,6 +57,7 @@ test('Network: each IPAM space says how full it is in words, not only in bar col
     },
   }));
   await page.goto('/#network');
+  await page.getByRole('tab', { name: /^IP spaces/ }).click();
   const panel = page.locator('[data-panel-id="network-ipam-spaces"]');
   await expect(panel.getByText('big-space')).toBeVisible({ timeout: 20_000 });
   const row = (label: string) => panel.locator('div.flex.items-center', { hasText: label });

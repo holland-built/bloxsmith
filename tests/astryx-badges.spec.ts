@@ -18,6 +18,7 @@ async function dossier(page: Page) {
     sources: [{ source: 'baseline-source', detail: {} }],
   } }));
   await page.goto('/#dossier?q=baseline.example');
+  await page.locator('#sr-lookup button[aria-controls="sr-lookup-body"]').click();
   await expect(page.getByText('Phishing', { exact: true })).toBeVisible();
 }
 

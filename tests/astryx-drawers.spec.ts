@@ -34,6 +34,7 @@ for (const width of [1440]) {
     await page.route('**/api/data*', (route) => route.fulfill({ json: { ...dataPayload(), hosts, _totals: { hosts: 1 } } }));
     await page.route('**/api/host-config*', (route) => route.fulfill({ json: { status: 'ok', hidden: 0, files: [{ name: 'named.conf', text: 'options {};\n' }] } }));
     await page.goto('/#infra');
+    await page.getByRole('tab', { name: /^Hosts/ }).click();
     const opener = page.getByRole('button', { name: 'View details for nios-x-east' });
     await opener.focus();
     await page.keyboard.press('Enter');

@@ -202,10 +202,18 @@ for (const id of HAS_FIXTURES) {
     ).toHaveCount(0);
 
     await expect(main).toMatchAriaSnapshot({ name: `${id}.aria.yml` });
-    if (id === 'security') {
-      for (const name of ['Threats', 'Exposure', 'Devices', 'Setup']) {
-        await main.getByRole('tab', { name, exact: true }).click();
-        await expect(main.getByRole('tabpanel', { name })).toMatchAriaSnapshot({ name: `security-${name.toLowerCase()}.aria.yml` });
+    const groups: Record<string, string[]> = {
+      security: ['Threats', 'Exposure', 'Devices', 'Setup'],
+      network: ['All networks', 'Leases', 'IP spaces'],
+      dns: ['Zone details', 'Traffic', 'Other lists'],
+      infra: ['Health', 'Hosts'],
+      assets: ['Coverage', 'Connections'],
+      audit: ['Summary', 'Portal audit'],
+    };
+    if (groups[id]) {
+      for (const name of groups[id]) {
+        await main.getByRole('tab', { name: new RegExp('^' + name) }).click();
+        await expect(main.getByRole('tabpanel', { name })).toMatchAriaSnapshot({ name: `${id}-${name.toLowerCase().replaceAll(' ', '-')}.aria.yml` });
       }
     }
   });

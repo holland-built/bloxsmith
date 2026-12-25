@@ -4,16 +4,16 @@
   - text: Search everything
   - textbox "Search everything": baseline.example
   - button "Search again":
-    - text: Search again
+    - text: ""
     - status
   - text: Recognised as Hostname
   - button "Copy"
   - region "Website baseline.example":
-    - text: Website
+    - text: ""
     - heading "baseline.example" [level=2]
     - paragraph: Baseline Tenant
     - button "Block this website":
-      - text: Block this website
+      - text: ""
       - status
     - paragraph: You see the list and the policies that use it first. Nothing changes until you confirm.
   - paragraph: "baseline.example is in use: a DNS record, a device mention it. No threat intel flags it."
@@ -23,57 +23,46 @@
     - listitem:
       - button "Loaded Devices 1 match":
         - img "Loaded"
-        - text: Devices
+        - text: ""
         - strong: 1 match
     - listitem:
       - button "Loaded DNS records 1 match":
         - img "Loaded"
-        - text: DNS records
+        - text: ""
         - strong: 1 match
     - listitem:
       - button "Not applicable IP address management Does not apply":
         - img "Not applicable"
-        - text: IP address management
+        - text: ""
         - strong: Does not apply
     - listitem:
       - button "Loaded Threat intel Not flagged":
         - img "Loaded"
-        - text: Threat intel
+        - text: ""
         - strong: Not flagged
     - listitem:
       - button "Not applicable Recent changes Does not apply":
         - img "Not applicable"
-        - text: Recent changes
+        - text: ""
         - strong: Does not apply
     - listitem:
       - button "Not applicable Traffic (Kentik) Does not apply":
         - img "Not applicable"
-        - text: Traffic (Kentik)
+        - text: ""
         - strong: Does not apply
   - paragraph: Each source is asked on its own, so a slow one holds nothing else up.
   - heading "Where this came from" [level=2]
-  - img "Loaded"
-  - text: /Devices Loaded baseline-asset-a Type Server Provider baseline-provider Last seen Jan 1, \d+, 7:\d+ AM/
-  - img "Loaded"
-  - text: DNS records Loaded — Record A TTL — Zone —
-  - img "Not applicable"
-  - text: IP address management N/A IPAM is searched by IP address, and this query is not one — so there was nothing to ask it.
-  - img "Loaded"
-  - text: Threat intel Loaded baseline.example Verdict Clean Sources examined 2 Threat level 0
-  - img "Not applicable"
-  - text: Recent changes N/A The audit log is searched by who made a change and what kind of object it was — never by the name or address of the thing that changed — so there was nothing to ask it. The Audit tab searches it by user and by object kind.
-  - img "Not applicable"
-  - text: Traffic (Kentik) N/A Kentik is searched by IP address, and this query is not one — so there was nothing to ask it.
-  - heading "Threat record matches" [level=2]
-  - button "Look up again"
-  - text: No matches
-  - heading "Threat intel — full detail" [level=2]
-  - heading "External intel (Dossier)" [level=3]
-  - text: CLEAN threat 0 host
-  - term: Country
-  - definition: ZZ
-  - term: Registrar
-  - definition: baseline-registrar
-  - term: Actor
-  - definition: baseline-actor
-  - group: raw sources (2)
+  - heading "Devices 1 match" [level=3]:
+    - button "Devices 1 match"
+  - heading "DNS records 1 match" [level=3]:
+    - button "DNS records 1 match"
+  - heading "IP address management Does not apply" [level=3]:
+    - button "IP address management Does not apply"
+  - heading "Threat intel Not flagged" [level=3]:
+    - button "Threat intel Not flagged"
+  - heading "Recent changes Does not apply" [level=3]:
+    - button "Recent changes Does not apply"
+  - heading "Traffic (Kentik) Does not apply" [level=3]:
+    - button "Traffic (Kentik) Does not apply"
+  - heading "Threat matches and full report No matches" [level=3]:
+    - button "Threat matches and full report No matches"

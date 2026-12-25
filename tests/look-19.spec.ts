@@ -122,7 +122,7 @@ test.describe('in Novice', () => {
     const before = asked.length;
     for (const view of ['Advanced', 'Novice']) {
       await showEveryPanel(page, view === 'Advanced');
-      await expect(page.locator('.sr')).toHaveAttribute('data-view', view.toLowerCase());
+      await expect(fold(page, 'DNS records')).toHaveAttribute('aria-expanded', 'true');
       await expect(holder(page).getByRole('heading', { name: 'scanner-12' })).toBeVisible();
       await expect(source(page, 'dns')).toBeVisible();
       await expect(page.getByRole('textbox', { name: 'Search everything' })).toHaveValue('half typed');
@@ -220,6 +220,7 @@ test('H: a refused source points at Settings with no Try again, a failed one ask
     ipam: { availability: 'error', status: 403, reason: 'the tenant API rejected these credentials', rows: [] },
   });
   await open(page);
+  await fold(page, 'IP address management').click();
   const refusedWhy = page.locator('[data-dossier-why="ipam"]');
   await expect(refusedWhy).toContainText('Check the key in Settings');
   await expect(refusedWhy.getByRole('button', { name: 'Try again' })).toHaveCount(0);
@@ -227,6 +228,7 @@ test('H: a refused source points at Settings with no Try again, a failed one ask
   await expect(reading(page, 'kentik')).not.toContainText('Loading');
   const before = asked.length;
   good = true;
+  await fold(page, 'DNS records').click();
   await page.locator('[data-dossier-why="dns"]').getByRole('button', { name: 'Try again' }).click();
   await expect(source(page, 'dns')).toHaveAttribute('data-dossier-state', 'ok');
   expect(asked.slice(before)).toEqual([`/api/search/dns?q=${IP}`]);
@@ -348,6 +350,7 @@ test('C, F: looking it up again keeps the device being read, and a failed one ke
   await open(page);
   await expect(page.locator('[data-checked]')).toHaveText(/^Checked \d+:00/);
   await expect(holder(page)).toContainText('Model of cq/new');
+  await fold(page, 'Threat matches and full report').click();
   const again = async () => { const done = page.waitForResponse('**/api/csp/assets?*'); await page.getByRole('button', { name: 'Look up again' }).click(); await done; };
   turn = 1;
   await again();
@@ -395,6 +398,7 @@ test('recheck 1: a period with no readable last sighting is never free, and one 
   await expect(answer(page)).toContainText(`${IP} may still be in use: its history has a device on it with no record of when it was last seen.`);
   await expect(who(page).getByRole('row', { name: /scanner-12/ })).toContainText('Not recorded');
   rows[0] = OLD as never;
+  await fold(page, 'Threat matches and full report').click();
   await page.getByRole('button', { name: 'Look up again' }).click();
   await expect(answer(page)).toContainText(`${IP} looks free.`);
 });
@@ -441,6 +445,7 @@ test('finding 2: a later holder found on looking again is named above the device
   await open(page);
   await expect(holder(page)).toContainText('Model of cq/new');
   more = true;
+  await fold(page, 'Threat matches and full report').click();
   await page.getByRole('button', { name: 'Look up again' }).click();
   await expect(result(page)).toContainText(`The history shows late-laptop still seen on ${IP}.`);
   await expect(holder(page).getByRole('heading', { name: 'print-srv-02' })).toBeVisible();
@@ -529,6 +534,7 @@ test('11: Block this website, Copy and Reserve it are where they were', async ({
   await expect(page.locator('[data-item-actions]').getByRole('button', { name: 'Copy' })).toBeVisible();
   await open(page);
   await expect(page.getByRole('button', { name: 'Block this website' })).toHaveCount(0);
+  await fold(page, 'IP address management').click();
   await source(page, 'ipam').getByRole('link', { name: IP }).click({ button: 'right' });
   await expect(page.getByRole('menuitem')).toHaveText(['Open', 'Reserve it', 'Copy']);
 });
@@ -564,7 +570,7 @@ for (const view of ['novice', 'advanced'] as const) for (const theme of ['light'
         await open(page, q);
         await expect(reading(page, 'threat')).toContainText('Not flagged');
         if (q === IP) await expect(past(page)).toContainText('10.1.2.77');
-        if (view === 'novice') await fold(page, 'DNS records').click();
+        await fold(page, 'DNS records').click();
         for (const [width, height] of [[1440, 900], [1000, 900]] as const) await test.step(`${name}, ${width} wide`, async () => {
           await resizeTo(page, width, height);
           expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
@@ -580,7 +586,7 @@ for (const view of ['novice', 'advanced'] as const) for (const theme of ['light'
           })).toEqual([]);
           if (PICTURES && width > 320) { await page.evaluate(() => { (document.activeElement as HTMLElement)?.blur(); window.scrollTo(0, 0); }); await page.screenshot({ path: `${PICTURES}/${name}-${width}-${theme}-${view}.png`, fullPage: true }); }
         });
-        if (view === 'novice') await fold(page, 'DNS records').click(); // closed again for the next search
+        await fold(page, 'DNS records').click(); // closed again for the next search
       }
     });
   });

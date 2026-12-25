@@ -25,11 +25,6 @@ function dataPayload(o: { subnets?: unknown[]; hosts?: unknown[]; zones?: unknow
   };
 }
 
-/** The strip's button for one headline, found by the start of its label. */
-function headline(page: import('@playwright/test').Page, label: RegExp) {
-  return page.getByRole('list', { name: 'Headline numbers' }).getByRole('button', { name: label });
-}
-
 test.beforeEach(async ({ page }) => {
   await page.route('**/api/vault/status*', (route) => fulfillJson(route, { vaultMode: false, ready: true }));
 });
@@ -45,11 +40,12 @@ test('Network: the band counts are the chart\'s own bands, from the same rows', 
     totals: { subnets: 40, subnetsCrit: 1, subnetsWarn: 3 },
   })));
   await page.goto('/#network');
-  await expect(headline(page, /^Networks 40$/)).toBeVisible();
+  await page.getByRole('tab', { name: /^All networks/ }).click();
+  await expect(page.locator('[data-net-summary]')).toContainText('40 networks');
   // 91 is 90 or more; 88 and 72 are in 70–89, as the chart draws them. 88 is
   // the one that moved: it was "over 85", and red, until 2026-10-04.
-  await expect(headline(page, /^≥90% 1$/)).toBeVisible();
-  await expect(headline(page, /^70–89% 2$/)).toBeVisible();
+  await expect(page.locator('[data-net-summary]')).toContainText('1 at 90% or more');
+  await expect(page.locator('[data-net-summary]')).toContainText('2 at 70–89%');
 });
 
 test('Network: when the server capped its at-risk read, the bands say they count loaded rows', async ({ page }) => {
@@ -59,39 +55,32 @@ test('Network: when the server capped its at-risk read, the bands say they count
     totals: { subnets: 40, subnetsCrit: 3, subnetsWarn: 5, degraded: true },
   })));
   await page.goto('/#network');
-  await expect(headline(page, /^≥90% \(of loaded\) 1$/)).toBeVisible();
-  await expect(headline(page, /^70–89% \(of loaded\) 0$/)).toBeVisible();
+  await page.getByRole('tab', { name: /^All networks/ }).click();
+  await expect(page.locator('[data-net-summary]')).toContainText('1 at 90% or more of those read');
+  await expect(page.locator('[data-net-summary]')).toContainText('0 at 70–89% of those read');
 });
 
-test('Network, Infra: a dead /api/data is a dash in the strip, never 0', async ({ page }) => {
+test('Network and Infra mark unread counts', async ({ page }) => {
   await page.route('**/api/data*', dead);
-  for (const [tab, labels] of [
-    ['network', [/^Networks/, /^≥90%/, /^70–89%/]],
-    ['infra', [/^Hosts/, /^Not online/, /^Review/, /^Unknown/]],
-  ] as const) {
-    await page.goto(`/#${tab}`);
-    for (const label of labels) {
-      await expect(headline(page, label)).toContainText('—');
-      await expect(headline(page, label)).not.toContainText(/\b0\b/);
-    }
-  }
+  await page.goto('/#network');
+  await page.getByRole('tab', { name: /^All networks/ }).click();
+  await expect(page.locator('[data-net-summary]')).toContainText('Network counts not known');
+  await page.goto('/#infra');
+  await expect(page.getByRole('tab', { name: /^Hosts/ })).toContainText("Couldn't read it");
 });
 
-test('DNS: a dead /api/data is a dash in the zones headline, never 0', async ({ page }) => {
+test('DNS: a dead /api/data says the zone count is not known, never 0', async ({ page }) => {
   await page.route('**/api/data*', dead);
   await page.goto('/#dns');
-  const zones = dnsTile(page, 'zones');
-  await expect(zones).toContainText('—');
+  const zones = dnsTile(page);
+  await expect(zones).toContainText('not known');
   // The dash alone; the page pill and panels say why (GUI audit R2-B5).
   await expect(zones).not.toContainText('Unavailable');
   await expect(zones).not.toContainText(/\b0\b/);
 });
 
-// DNS's headline is the dashboard-look tile card (Dns.jsx), not kit's strip:
-// the zones tile is a link once there are zones with issues, so it is found
-// by its data-tile rather than as a button.
-function dnsTile(page: import('@playwright/test').Page, key: string) {
-  return page.getByRole('list', { name: 'Headline numbers' }).locator(`[data-tile="${key}"]`);
+function dnsTile(page: import('@playwright/test').Page) {
+  return page.locator('[data-dns-summary] span').filter({ hasText: /Zones:/ });
 }
 
 test('DNS: zones never run through the checks are named, not counted as clean', async ({ page }) => {
@@ -103,21 +92,21 @@ test('DNS: zones never run through the checks are named, not counted as clean', 
     ],
   })));
   await page.goto('/#dns');
-  await expect(dnsTile(page, 'zones')).toContainText('1 with issues');
-  await expect(dnsTile(page, 'zones')).toContainText('of 2 checked');
+  await expect(dnsTile(page)).toContainText('1 with issues');
+  await expect(dnsTile(page)).toContainText('of 2 checked');
 });
 
-test('DNS: a refresh that fails after a good read turns the zone counts to dashes', async ({ page }) => {
+test('DNS: a refresh that fails after a good read marks the zone counts unknown', async ({ page }) => {
   await page.clock.install();
   let fail = false;
   await page.route('**/api/data*', (route) => (fail ? dead(route) : fulfillJson(route, dataPayload({
     zones: [{ id: 'z1', fqdn: 'a.example.', issues: ['High Neg-TTL'] }],
   }))));
   await page.goto('/#dns');
-  await expect(dnsTile(page, 'zones')).toContainText('1 with issues');
+  await expect(dnsTile(page)).toContainText('1 with issues');
 
   fail = true;
   await page.clock.runFor(31_000); // past the 30s poll
-  await expect(dnsTile(page, 'zones')).toContainText('—');
-  await expect(dnsTile(page, 'zones')).not.toContainText('with issues');
+  await expect(dnsTile(page)).toContainText('not known');
+  await expect(dnsTile(page)).not.toContainText('with issues');
 });

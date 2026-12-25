@@ -13,6 +13,7 @@ test('a gap tile shows its count and filters the list to those devices', async (
   const asked: string[] = [];
   page.on('request', (r) => { if (r.url().includes('/api/csp/assets?')) asked.push(r.url()); });
   await page.goto('/#assets');
+  await page.getByRole('tab', { name: /^Coverage/ }).click();
 
   const tile = panel(page).getByRole('link', { name: /^Seen on the network, not by the Infoblox agent/ });
   await expect(tile).toContainText('1');
@@ -21,6 +22,7 @@ test('a gap tile shows its count and filters the list to those devices', async (
 
   await expect(page).toHaveURL(/#assets\?gap=Infoblox(\+|%20)Endpoint$/);
   await expect.poll(() => asked.some((u) => new URL(u).searchParams.get('gap') === 'Infoblox Endpoint')).toBe(true);
+  await expect(page.getByRole('tab', { name: /^Devices/ })).toHaveAttribute('aria-selected', 'true');
   const list = page.locator('[data-panel-id="assets-list"]');
   await expect(list).toContainText('All devices seen on the network but not in Infoblox Endpoint');
   await list.getByRole('button', { name: 'Show all devices' }).click();
@@ -37,6 +39,7 @@ test('a count the server could not trust says "couldn\'t count"', async ({ page 
     reason: "couldn't count: there were more combinations of sources than this app reads at once",
   } }));
   await page.goto('/#assets');
+  await page.getByRole('tab', { name: /^Coverage/ }).click();
 
   const tile = panel(page).getByRole('link', { name: /^Seen on the network, not by a security agent/ });
   await expect(tile).toContainText('CrowdStrike Falcon');
@@ -49,6 +52,7 @@ test('a tenant with nothing to compare says why there are no tiles', async ({ pa
   await installFixtures(page, 'assets');
   await page.route('**/api/csp/asset-coverage', (r) => r.fulfill({ json: { ...ASSET_COVERAGE, gaps: [] } }));
   await page.goto('/#assets');
+  await page.getByRole('tab', { name: /^Coverage/ }).click();
   await expect(panel(page)).toContainText('Nothing to compare');
 });
 
@@ -58,6 +62,7 @@ test('a coverage read that failed says unavailable, not zero', async ({ page }) 
     availability: 'error', reason: 'the asset source query failed in Infoblox', total: null, network: [], gaps: [],
   } }));
   await page.goto('/#assets');
+  await page.getByRole('tab', { name: /^Coverage/ }).click();
   await expect(panel(page)).toContainText("Couldn't load Coverage gaps");
   await expect(panel(page)).toContainText('the asset source query failed in Infoblox');
 });
@@ -73,6 +78,7 @@ test('when no tool reported any network device, one tile says so and names every
     ],
   } }));
   await page.goto('/#assets');
+  await page.getByRole('tab', { name: /^Coverage/ }).click();
   const tiles = panel(page).getByRole('link');
   await expect(tiles).toHaveCount(1);
   await expect(tiles.first()).toContainText('Seen on the network, not by any of your tools');
@@ -90,6 +96,7 @@ test('different gaps keep one tile each, and "a device register" reads right', a
     ],
   } }));
   await page.goto('/#assets');
+  await page.getByRole('tab', { name: /^Coverage/ }).click();
   await expect(panel(page).getByRole('link')).toHaveCount(2);
   await expect(panel(page)).toContainText('Seen on the network, not by a device register');
 });
@@ -105,6 +112,7 @@ for (const [why, networkSeen] of [['the network total is unknown', null], ['some
       ],
     } }));
     await page.goto('/#assets');
+    await page.getByRole('tab', { name: /^Coverage/ }).click();
     await expect(panel(page).getByRole('link')).toHaveCount(2);
   });
 }

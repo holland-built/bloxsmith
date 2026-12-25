@@ -73,6 +73,7 @@ for (const width of NARROW) {
     await page.route('**/api/data*', (r) => r.fulfill(json({ ...dataPayload(), zones: [zone('a', 'inside'), zone('b', 'outside')] })));
     await page.setViewportSize({ width, height: 800 });
     await page.goto('/#dns');
+    await page.getByRole('tab', { name: /^Zone details/ }).click();
     const card = page.locator('[data-panel-id="dns-zones"]');
     const compare = card.getByRole('button', { name: 'Compare views' });
     await expect(compare).toBeVisible({ timeout: 20_000 });
@@ -82,10 +83,13 @@ for (const width of NARROW) {
       expect(b.x, 'left edge inside the card').toBeGreaterThanOrEqual(c.x);
       expect(b.x + b.width, 'right edge inside the card').toBeLessThanOrEqual(c.x + c.width);
     }
-    // The panel's own buttons stay level with its title.
-    const title = (await card.locator('h2').first().boundingBox())!;
-    const menu = (await card.getByRole('button', { name: /menu|options|panel/i }).first().boundingBox())!;
-    expect(Math.abs(menu.y + menu.height / 2 - (title.y + title.height / 2))).toBeLessThan(16);
+    // The standalone About control replaces the old layout menu.
+    const about = card.getByRole('button', { name: 'About DNS Zones', exact: true });
+    await expect(about).toBeVisible();
+    const box = (await about.boundingBox())!;
+    expect(box.x).toBeGreaterThanOrEqual(c.x);
+    expect(box.x + box.width).toBeLessThanOrEqual(c.x + c.width);
+    await expect(card.locator('[data-layout-handle]')).toHaveCount(0);
   });
 
   test(`build a chart at ${width}px: bar numbers do not overlap`, async ({ page }) => {

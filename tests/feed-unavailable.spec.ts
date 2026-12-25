@@ -80,6 +80,7 @@ test.describe('Network → Utilization Distribution panel (subnets feed)', () =>
       fulfillJson(route, dataPayload({ subnets: [], meta: { subnets: 'error' } })),
     );
     await page.goto('/#network');
+    await page.getByRole('tab', { name: /^All networks/ }).click();
     const card = page.locator('text=Utilization Distribution').locator('..').locator('..');
     await expect(card.getByText(/Couldn't load Utilization Distribution/i)).toBeVisible();
     await expect(card.getByText(/^(No .* (found|yet)|Nothing to show|No rows to show)$/i)).toHaveCount(0);
@@ -90,6 +91,7 @@ test.describe('Network → Utilization Distribution panel (subnets feed)', () =>
       fulfillJson(route, dataPayload({ subnets: [], meta: { subnets: 'empty' } })),
     );
     await page.goto('/#network');
+    await page.getByRole('tab', { name: /^All networks/ }).click();
     const card = page.locator('text=Utilization Distribution').locator('..').locator('..');
     await expect(card.getByText(/^No networks found$/i)).toBeVisible();
     await expect(card.getByText(/Couldn't load Utilization Distribution/i)).toHaveCount(0);
@@ -103,6 +105,7 @@ test.describe('Network → Utilization Distribution panel (subnets feed)', () =>
       })),
     );
     await page.goto('/#network');
+    await page.getByRole('tab', { name: /^All networks/ }).click();
     const card = page.locator('text=Utilization Distribution').locator('..').locator('..');
     await expect(card.getByText(/2 loaded/i)).toBeVisible();
     await expect(card.getByText(/Couldn't load Utilization Distribution/i)).toHaveCount(0);
@@ -149,6 +152,7 @@ test.describe('Audit → Activity Summary panel (audit chain)', () => {
   test('a failed read renders unavailable wording, not "no data"', async ({ page }) => {
     await page.route('**/api/audit/log', (route) => route.fulfill({ status: 500, body: 'upstream down' }));
     await page.goto('/#audit');
+    await page.getByRole('tab', { name: /^Summary/ }).click();
     const card = page.locator('text=Activity Summary').locator('..').locator('..');
     await expect(card.getByText(/Couldn't load audit log/i)).toBeVisible();
     await expect(card.getByText(/^(No .* (found|yet)|Nothing to show|No rows to show)$/i)).toHaveCount(0);
@@ -157,6 +161,7 @@ test.describe('Audit → Activity Summary panel (audit chain)', () => {
   test('a chain that read cleanly and holds nothing renders the normal empty state', async ({ page }) => {
     await page.route('**/api/audit/log', (route) => fulfillJson(route, auditLogPayload([])));
     await page.goto('/#audit');
+    await page.getByRole('tab', { name: /^Summary/ }).click();
     const card = page.locator('text=Activity Summary').locator('..').locator('..');
     await expect(card.getByText(/^No audit entries yet$/i)).toBeVisible();
     await expect(card.getByText(/Couldn't load audit log/i)).toHaveCount(0);
@@ -165,6 +170,7 @@ test.describe('Audit → Activity Summary panel (audit chain)', () => {
   test('entries render as a tally by event kind', async ({ page }) => {
     await page.route('**/api/audit/log', (route) => fulfillJson(route, auditLogPayload(CHAIN_ENTRIES)));
     await page.goto('/#audit');
+    await page.getByRole('tab', { name: /^Summary/ }).click();
     const card = page.locator('text=Activity Summary').locator('..').locator('..');
     await expect(card.getByText(/2 recorded events/i)).toBeVisible();
     // The kinds themselves, not just the count: a tally that lost its grouping
@@ -183,6 +189,7 @@ test.describe('Audit → Activity Summary panel (audit chain)', () => {
       fulfillJson(route, { ...auditLogPayload(CHAIN_ENTRIES), skipped_lines: 3 }),
     );
     await page.goto('/#audit');
+    await page.getByRole('tab', { name: /^Summary/ }).click();
     const card = page.locator('text=Activity Summary').locator('..').locator('..');
     await expect(card.getByText(/this list is incomplete/i)).toBeVisible();
     await expect(card.getByText(/3 lines on disk could not be decoded/i)).toBeVisible();
@@ -247,6 +254,7 @@ test.describe('Audit → Activity Summary panel (audit chain)', () => {
     // and the summary tallies it. A note on only one of them leaves the other
     // presenting a page-scoped number with nothing beside it saying so.
     for (const sel of [AUDIT_LOG_CARD, SUMMARY_CARD]) {
+      if (sel === SUMMARY_CARD) await page.getByRole('tab', { name: /^Summary/ }).click();
       const card = page.locator(sel);
       await expect(card.getByText(truncationCounts)).toBeVisible();
       await expect(card.getByText(truncationScope)).toBeVisible();
@@ -301,12 +309,14 @@ test.describe('Audit → Activity Summary panel (audit chain)', () => {
     // is a committed accessibility snapshot of this page in exactly this state,
     // so any string that leaks into it here breaks that baseline.
     for (const sel of [AUDIT_LOG_CARD, SUMMARY_CARD]) {
+      if (sel === SUMMARY_CARD) await page.getByRole('tab', { name: /^Summary/ }).click();
       const card = page.locator(sel);
       await expect(card.getByText(/Showing the newest/)).toHaveCount(0);
       await expect(card.getByText(truncationScope)).toHaveCount(0);
       await expect(card.getByText(truncationWhereTheRestIs)).toHaveCount(0);
     }
 
+    await page.getByRole('tab', { name: /^Log/ }).click();
     const card = page.locator(AUDIT_LOG_CARD);
     await card.getByPlaceholder('Filter').fill('zzz-matches-nothing-on-this-page');
     await expect(card.getByText('no entries match', { exact: true })).toBeVisible();
@@ -350,6 +360,7 @@ test.describe('Audit → Activity Summary panel (audit chain)', () => {
     // the warning nor the button has anything left to say.
     await expect(card.getByText(/Showing the newest/)).toHaveCount(0);
     await expect(card.getByRole('button', { name: 'Load older' })).toHaveCount(0);
+    await page.getByRole('tab', { name: /^Summary/ }).click();
     await expect(page.locator(SUMMARY_CARD).getByText(new RegExp(`${total} recorded events`, 'i'))).toBeVisible();
   });
 });

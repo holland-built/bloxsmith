@@ -36,7 +36,6 @@ import { PageTitle } from '../components/kit.jsx'
 import FindChange from '../components/FindChange.jsx'
 import NewMenu from '../components/NewMenu.jsx'
 import { useHashParams } from '../lib/hash.js'
-import { useView } from '../lib/view.js'
 import { dropWaiting, whenFree } from '../lib/wizardState.js'
 import { DaySwitch, Yesterday } from './History.jsx'
 
@@ -87,7 +86,6 @@ export default function Changes({ who = '' }) {
 
 function History({ who }) {
   const yesterday = useHashParams().day === 'yesterday'
-  const advanced = useView() === 'advanced'
   const [find, setFind] = useState(who)
   const [actor, setActor] = useState(who)
   // Bloxsmith's own record, on this computer, for yesterday's jobs.
@@ -147,7 +145,7 @@ function History({ who }) {
             {cap.capped && <CapNote data-changes-cap="" text={cap.text}>Newest {ROW_CAP} only</CapNote>}
           </span>
           {automated && <span data-changes-automated="">{automated}</span>}
-          {worth && !advanced && <span data-changes-worth="">{worth}</span>}
+          {worth && <span data-changes-worth="">{worth}</span>}
           {peopleOld && <span data-changes-people-old="" className="text-warn">Counts by people couldn't refresh and may be old</span>}
           {(error || state === 'loading' || state === 'unavailable') && <span data-updated="">
             <StatusDot state={state === 'loading' ? 'wait' : 'down'} />
@@ -157,7 +155,6 @@ function History({ who }) {
         <a href="#audit" className="chg-activity">History in Bloxsmith</a>
       </div>
       {yesterday ? <div className="ov-look chg"><Yesterday nowMs={nowMs} runs={runs} /></div> : <>
-        {advanced && (
           <section aria-label="Changes by people" className="ov-look chg">
             {peopleState === 'loading' ? <Skeleton h={96} />
               : peopleState === 'unavailable' ? <FeedUnavailable label="Couldn't load Changes by people" reason={peopleRefused ? NO_PERMISSION : "These counts aren't known until they can be read."} />
@@ -166,7 +163,6 @@ function History({ who }) {
               {peopleCap.capped && <CapNote data-changes-people-cap="" text={peopleCap.text}>{peopleCap.short}</CapNote>}
             </div>
           </section>
-        )}
         {state === 'loading' ? <Skeleton h={250} />
           : state === 'unavailable' ? <FeedUnavailable label="Couldn't load The list of changes" reason={refused ? NO_PERMISSION : undefined} />
             : state === 'empty' ? <p className="calm-none">Nothing changed in the last 24 hours.</p>
@@ -187,8 +183,7 @@ function matching(rows, find) {
   return needle ? rows.filter((r) => [r.user, whoName(r), r.resource, resourceWord(r.resource), actionWord(r.action), resultWord(r.result), whoKindWord(r.who_kind)].join('\n').toLowerCase().includes(needle)) : rows
 }
 
-// What people deleted or failed to change, in words; the four tiles say more
-// when every panel is shown.
+// What people deleted or failed to change.
 function worthNote(state, refused, band, capped) {
   if (state === 'unavailable') return refused ? 'No permission to read changes by people' : "Changes by people couldn't be read"
   if (state === 'loading') return null
@@ -207,13 +202,12 @@ function plainSpan(text) {
     .replace(/(\d+) min\b/g, (_, n) => `${n} ${n === '1' ? 'minute' : 'minutes'}`)
 }
 
-// ---------- the four tiles ----------
+// ---------- changes by people ----------
 
-// Four tiles in one strip, divided by hairlines: a label, a number, a word for
-// its state, and one short line. Every explanation is in the tile's tip.
+// Each count keeps its explanation and any action to take.
 function NotabilityBand({ band, listed }) {
   return (
-    <div data-changes-band="" className="chg-tiles">
+    <div data-changes-band="" className="chg-counts">
       {band.map((cell) => (
         <BandCell key={cell.key} cell={cell} listed={listed} />
       ))}
@@ -261,8 +255,8 @@ function BandCell({ cell, listed }) {
     </>
   )
   return (
-    <Tip as="div" tip={tip} data-changes-cell={cell.key} data-state={cell.state} className="chg-tile">
-      <span className="ov-kpi-top">
+    <Tip as="div" tip={tip} data-changes-cell={cell.key} data-state={cell.state} className="chg-count">
+      <span className="inline-flex gap-2">
         <span>{TILE_LABEL[cell.key]}</span>
         <span className={`ov-verdict ${alarm ? PROBLEM_SEV.changeAlarm : 'none'}`}>{word}</span>
       </span>

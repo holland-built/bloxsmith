@@ -102,6 +102,7 @@ test('a query-rate chart with no readings does not claim there were no queries',
   await installBaselineWorld(page);
   await page.route('**/api/csp/dns-qps*', (r) => r.fulfill({ json: { status: 'ok', rows: [] } }));
   await page.goto('/#dns');
+  await page.getByRole('tab', { name: /^Traffic/ }).click();
   const card = page.locator('[data-panel-id="dns-query-rate"]');
   await expect(card).toContainText('No DNS query rate readings for this period');
   await expect(card).not.toContainText('No DNS queries');
@@ -341,6 +342,7 @@ test('Network names what is missing from the list', async ({ page }) => {
   await page.route('**/api/data', (r) => r.fulfill({ json: tinyOnly() }));
   await page.route('**/api/ipam/subnets/unused*', (r) => r.fulfill({ json: { subnets: [], more: false } }));
   await page.goto('/#network');
+  await page.getByRole('tab', { name: /^All networks/ }).click();
   const card = page.locator('[data-panel-id="network-exhaustion"]');
   await expect(card).toContainText('No networks of /28 or larger');
   await page.goto('/#network?unused=1');
@@ -358,6 +360,7 @@ test('IPAM spaces with no capacity figure are not called missing', async ({ page
   await installBaselineWorld(page);
   await page.route('**/api/csp/ipam-util*', (r) => r.fulfill({ json: { status: 'ok', rows: [{ id: 'a', label: 'A', used: 0, total: 0 }] } }));
   await page.goto('/#network');
+  await page.getByRole('tab', { name: /^IP spaces/ }).click();
   const card = page.locator('[data-panel-id="network-ipam-spaces"]');
   await expect(card).toContainText('No IP spaces report how full they are');
   await expect(card).not.toContainText('No IP spaces found');
@@ -369,6 +372,7 @@ test('first load shows neither an empty network list nor an empty connection', a
   const held = new Promise<void>((done) => { release = done; });
   await page.route('**/api/data', async (r) => { await held; await r.fulfill({ json: dataPayload() }).catch(() => {}); });
   await page.goto('/#network');
+  await page.getByRole('tab', { name: /^All networks/ }).click();
   const bands = page.locator('[data-panel-id="network-utilization-distribution"]');
   await expect(bands).toBeVisible();
   await expect(bands).not.toContainText('No networks found');

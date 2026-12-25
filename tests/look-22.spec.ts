@@ -26,7 +26,6 @@ const panel = (page: Page) => page.locator('[data-server-list]');
 const rows = (page: Page) => panel(page).locator('tbody tr');
 const names = (page: Page) => rows(page).locator('td:first-child');
 const state = (page: Page, name: string) => panel(page).locator(`tr[data-server-row="${name}"] td:last-child`);
-const fold = (page: Page, name: string) => page.locator('.net-fold').filter({ has: page.locator('summary', { hasText: name }) });
 const toView = (page: Page, view: 'Novice' | 'Advanced') => showEveryPanel(page, view === 'Advanced');
 const noSideways = async (page: Page) => expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
 
@@ -60,7 +59,7 @@ async function install(page: Page, start: World = {}) {
 }
 async function open(page: Page, hash = '#infra') {
   await page.goto(`/${hash}`);
-  await expect(rows(page).first()).toBeVisible({ timeout: 20_000 });
+  if (hash === '#infra') await expect(rows(page).first()).toBeVisible({ timeout: 20_000 });
 }
 test.beforeEach(() => { sent = []; });
 // Nothing on this page changes anything in Infoblox.
@@ -89,7 +88,7 @@ for (const view of ['novice', 'advanced'] as const) {
       await expect(list).toBeFocused();
       await list.locator('[data-host-filter-line]').getByRole('button', { name: 'Show all' }).click();
       await expect(list.locator('[data-host-filter-line]')).toHaveCount(0);
-      if (view === 'novice') await fold(page, 'Host Inventory').locator('summary').click();
+      await page.getByRole('tab', { name: /^Servers/ }).click();
       await page.goBack();
       await expect(list.locator('[data-host-filter-line]')).toContainText('Showing 2 hosts not online');
       await expect(list).toBeFocused();
@@ -117,7 +116,7 @@ for (const view of ['novice', 'advanced'] as const) {
       await install(page, { services: [{ ...SERVICES[0], availability: 'partial', not_running: [] }], triage: { ...HOST_TRIAGE, total: 1, rows: [HOSTS[6]] } });
       await open(page);
       await expect(panel(page)).toContainText('Only part of the service list was checked.');
-      if (view === 'novice') await expect(fold(page, 'Service Health').locator('summary')).toContainText("Couldn't read all of it");
+      await expect(page.getByRole('tab', { name: /^Health/ })).toContainText("Couldn't read all of it");
     });
 
     test('H: a refused read says why and offers no Try again', async ({ page }) => {
@@ -168,8 +167,10 @@ test(`fix 1: another Infoblox account never shows the hosts of the one before, w
   const own = held.pop()!;
   await json(own, { error: 'down' }, 500);
   await expect(panel(page).getByRole('alert')).toContainText("Couldn't read servers");
+  await page.getByRole('tab', { name: /^Hosts/ }).click();
   await expect(page.locator('[data-panel-id="infra-host-inventory"]')).toContainText("Couldn't load Host Inventory");
   await expect(main).not.toContainText('dal-a');
+  await page.getByRole('tab', { name: /^Servers/ }).click();
   // The new account answers, then the old one does.
   hold = false;
   Object.assign(world, { services: SERVICES, metrics: METRICS, triage: { ...HOST_TRIAGE, total: 1, rows: [host(9, 'osl-a', 'online', 'Oslo')] } });
@@ -209,8 +210,7 @@ test('fix 5: the service-status link shows Service Health when a saved layout hi
   await page.route('**/api/views', (r) => json(r, { views: [{ name }] }));
   await page.route(`**/api/views/${name}`, (r) => json(r, { name, order: ['infra-host-status'], layout: { version: 1, spans: {}, hidden: ['infra-service-health'] } }));
   await open(page, '#infra?focus=service-status');
-  await expect(page.locator('[data-panel-id="infra-service-health"]')).toHaveCount(0);
-  const landing = page.locator('[data-services-landing]');
+  const landing = page.locator('[data-panel-id="infra-service-health"]');
   await expect(landing).toContainText('DNS');
   await expect(landing).toBeFocused();
   await expect(landing).toBeInViewport();
@@ -220,39 +220,40 @@ test('fix 6: waiting to be set up is grey and counted by its own name', async ({
   await install(page);
   await open(page);
   await expect(state(page, 'new-a')).toHaveClass(/text-muted/);
+  await page.getByRole('tab', { name: /^Hosts/ }).click();
   const badge = (name: string, word: string) => page.locator('[data-panel-id="infra-host-inventory"]').getByRole('row', { name: new RegExp(name) }).getByText(word, { exact: true }).evaluate((el) => getComputedStyle(el).backgroundColor);
   expect(await badge('new-a', 'Waiting to be set up')).toBe(await badge('syd-a', 'Unknown'));
+  await page.getByRole('tab', { name: /^Health/ }).click();
   const parts = page.locator('[data-panel-id="infra-host-status"] .chart-split-item');
   await expect(parts.filter({ hasText: 'Waiting to be set up' })).toHaveText('1Waiting to be set up14%');
   await expect(parts.filter({ hasText: 'Other' })).toHaveCount(0);
   await toView(page, 'Novice');
-  await expect(fold(page, 'Host Inventory').locator('summary')).toContainText('1 waiting to be set up');
+  await page.getByRole('tab', { name: /^Hosts/ }).click();
+  await expect(page.getByRole('tabpanel')).toContainText('1 waiting to be set up');
 });
 
-test('6: every panel is on the page in Advanced, and one click away in Novice', async ({ page }) => {
+test('6: every server panel is in Health or Hosts', async ({ page }) => {
   await install(page);
   await open(page);
   const PANELS = [['Service Health', 'infra-service-health'], ['Jobs', 'infra-jobs'], ['Host Inventory', 'infra-host-inventory'], ['Host Status', 'infra-host-status'], ['Host Apps', 'infra-onprem-hosts'], ['DNS forwarding proxies', 'infra-dfp-services']];
-  for (const [, id] of PANELS) await expect(page.locator(`[data-panel-id="${id}"]`)).toBeVisible();
-  await expect(page.getByRole('list', { name: 'Headline numbers' })).toBeVisible();
-  await toView(page, 'Novice');
   await expect(page.getByRole('list', { name: 'Headline numbers' })).toHaveCount(0);
-  await expect(fold(page, 'Host Inventory').locator('summary')).toContainText('7 hosts · 2 not online · 1 Review · 1 waiting to be set up · 1 unknown');
-  await expect(page.locator('.net-more').getByRole('link', { name: 'Discovered devices' })).toHaveAttribute('href', '#assets');
-  for (const [name, id] of PANELS) {
-    await expect(page.locator(`[data-panel-id="${id}"]`)).toHaveCount(0);
-    await fold(page, name).locator('summary').click();
+  await expect(page.getByRole('link', { name: 'Discovered devices' }).first()).toHaveAttribute('href', '#assets');
+  await page.getByRole('tab', { name: /^Hosts/ }).click();
+  await expect(page.getByRole('tabpanel')).toContainText('7 hosts · 2 not online · 1 Review · 1 waiting to be set up · 1 unknown');
+  for (const [, id] of PANELS) {
+    const name = /health|status|jobs/.test(id) ? 'Health' : 'Hosts';
+    await page.getByRole('tab', { name: new RegExp('^' + name) }).click();
     await expect(page.locator(`[data-panel-id="${id}"]`)).toBeVisible();
   }
 });
 
-test('K: Host Inventory still searches, filters by type and sorts, and a headline number jumps to it', async ({ page }) => {
+test('K: Host Inventory still searches, filters by type and sorts, and the Hosts tab opens it', async ({ page }) => {
   await install(page);
   await page.route('**/api/data*', (r) => json(r, { ...structuredClone(dataPayload()), hosts: HOSTS.map(({ id, ip, name, status, ophid }, i) => ({ id, ip, name, status, ophid, type: i % 2 ? 'VM' : 'onprem' })), _totals: { ...dataPayload()._totals, hosts: HOSTS.length } }));
   await open(page);
   const list = page.locator('[data-panel-id="infra-host-inventory"]');
-  await page.getByRole('list', { name: 'Headline numbers' }).getByRole('button', { name: /^Hosts/ }).click();
-  await expect(list).toBeFocused();
+  await page.getByRole('tab', { name: /^Hosts/ }).click();
+  await expect(page.getByRole('tab', { name: /^Hosts/ })).toBeFocused();
   const names = () => list.locator('tbody tr');
   await expect(names()).toHaveCount(7);
   await list.getByRole('columnheader', { name: 'Status' }).getByRole('button').click();
@@ -275,7 +276,7 @@ test('D: a filter in the address does not pull the page again after a view switc
   await expect(page.locator('[data-panel-id="infra-host-inventory"]')).toBeFocused();
   await page.evaluate(() => window.scrollTo(0, 0));
   await toView(page, 'Novice');
-  await expect(fold(page, 'Host Inventory')).toHaveAttribute('open', '');
+  await expect(page.getByRole('tab', { name: /^Hosts/ })).toHaveAttribute('aria-selected', 'true');
   await page.waitForTimeout(400);
   expect(await page.evaluate(() => window.scrollY)).toBe(0);
 });

@@ -42,6 +42,7 @@ test('rows come biggest first, and opening one lists each space with its own ran
   // Served smallest first on purpose: the card must still put 10.0.0.0/8 (3 spaces) on top.
   await page.route('**/api/ipam/overlaps', (route) => route.fulfill({ json: { status: 'ok', groups } }));
   await page.goto('/#network');
+  await page.getByRole('tab', { name: /^IP spaces/ }).click();
   const rows = panel(page).getByRole('button', { name: /spaces$/ });
   await expect(rows).toHaveCount(2, { timeout: 20_000 });
   await expect(rows.nth(0)).toContainText('10.0.0.0/8');
@@ -65,6 +66,7 @@ test('a read that could not be shown whole shows the plain sentence, not a list'
     route.fulfill({ json: { status: 'error', error: "Couldn't read every network, so the list could be wrong." } }),
   );
   await page.goto('/#network');
+  await page.getByRole('tab', { name: /^IP spaces/ }).click();
   await expect(panel(page)).toContainText("Couldn't read every network, so the list could be wrong.", { timeout: 20_000 });
   await expect(panel(page).getByRole('button', { name: /spaces$/ })).toHaveCount(0);
   await expect(panel(page)).not.toContainText('No address range is used');
@@ -73,6 +75,7 @@ test('a read that could not be shown whole shows the plain sentence, not a list'
 test('no shared range says so in words', async ({ page }) => {
   await page.route('**/api/ipam/overlaps', (route) => route.fulfill({ json: { status: 'ok', groups: [] } }));
   await page.goto('/#network');
+  await page.getByRole('tab', { name: /^IP spaces/ }).click();
   await expect(panel(page)).toContainText('No address range is used in more than one IP space.', { timeout: 20_000 });
 });
 
@@ -81,6 +84,7 @@ test('an open row links each space to the Infoblox Portal and each range to the 
     route.fulfill({ json: { status: 'ok', groups, portal: 'https://csp.eu.infoblox.com' } }),
   );
   await page.goto('/#network');
+  await page.getByRole('tab', { name: /^IP spaces/ }).click();
   const rows = panel(page).getByRole('button', { name: /spaces$/ });
   await rows.nth(0).click();
   const list = panel(page).locator('[data-overlap-spaces]');
@@ -111,6 +115,7 @@ test('an open row links each space to the Infoblox Portal and each range to the 
 test('with no portal from the server the space link uses csp.infoblox.com', async ({ page }) => {
   await page.route('**/api/ipam/overlaps', (route) => route.fulfill({ json: { status: 'ok', groups } }));
   await page.goto('/#network');
+  await page.getByRole('tab', { name: /^IP spaces/ }).click();
   await panel(page).getByRole('button', { name: /spaces$/ }).nth(1).click();
   await expect(panel(page).getByRole('link', { name: 'Lab in Infoblox (opens in a new tab)' })).toHaveAttribute(
     'href',
@@ -129,6 +134,7 @@ test('following a subnet link opens the Editor with that subnet picked', async (
     ] } });
   });
   await page.goto('/#network');
+  await page.getByRole('tab', { name: /^IP spaces/ }).click();
   await panel(page).getByRole('button', { name: /spaces$/ }).nth(0).click();
   await panel(page).getByRole('link', { name: /^10\.3\.0\.0\/16 \(65,536 addresses\), open this network/ }).click();
 
@@ -148,6 +154,7 @@ for (const theme of ['light', 'dark']) {
   test(`Apple-Linear Network: overlap hover remains visible in ${theme}`, async ({ page }) => {
     await page.addInitScript(t => localStorage.setItem('theme', t), theme);
     await page.goto('/#network');
+    await page.getByRole('tab', { name: /^IP spaces/ }).click();
     const row = panel(page).getByRole('button', { name: /10\.0\.0\.0\/8/ });
     await row.hover();
     await expect(row).toHaveCSS('background-color', await themeColour(page, '--color-pick-bg'));

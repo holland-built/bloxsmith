@@ -63,6 +63,7 @@ async function lookup(page: import('@playwright/test').Page, dossierBody: unknow
   await page.route('**/api/dossier*', (route) => fulfillJson(route, dossierBody));
   await page.route('**/api/threat-lookup*', (route) => fulfillJson(route, THREAT_LOOKUP_OK));
   await page.goto(`/#dossier?q=${query}`);
+  await page.locator('#sr-lookup button[aria-controls="sr-lookup-body"]').click();
   return page.locator('[data-dossier-panel]');
 }
 

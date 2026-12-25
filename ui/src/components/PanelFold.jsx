@@ -1,30 +1,31 @@
-import { useState } from 'react'
-import { setView } from '../lib/view.js'
+import { Children, useEffect } from 'react'
+import PageTabs from './PageTabs.jsx'
 import { CardGrid } from './ui.jsx'
-// The look is Networks's, where the folds were first built.
-import '../tabs/Network.css'
+import { jumpToPanel } from '../lib/jumpToPanel.js'
 
-// Novice: every other panel of a page behind its name. `note` is said on the
-// closed name when the panel holds something that must not wait to be opened.
-// Once drawn, the panel stays, so closing the name loses nothing typed in it.
-export function PanelFold({ name, note, children }) {
-  const [drawn, setDrawn] = useState(false)
-  return (
-    <details className="net-fold" onToggle={(e) => { if (e.currentTarget.open) setDrawn(true) }}>
-      <summary>{name}{note && <span className="net-fold-failed">{note}</span>}</summary>
-      {drawn && <CardGrid>{children}</CardGrid>}
-    </details>
-  )
-}
+export default function PanelTabs({ label, tabs, charts = [], target, request, scroll = true }) {
+  const replacements = new Map(charts.filter(c => c.props.chart.replaces).map(c => [c.props.chart.replaces, c.props.panelId]))
+  const destination = replacements.get(target) || target
+  useEffect(() => {
+    if (!destination || !scroll) return
+    // An undeployed service puts a Show anyway row in the panel's place.
+    const hidden = document.querySelector('[role="tabpanel"]:not([hidden]) [data-testid="hidden-panels"]')
+    if (hidden && !document.querySelector(`[data-panel-id="${destination}"]`)) hidden.scrollIntoView({ block: 'nearest' })
+    else jumpToPanel(destination)
+  }, [destination, request, scroll])
 
-export function PanelFolds({ children }) {
-  return (
-    <div className="net-folds">
-      {children}
-      <p className="net-more">
-        To see every panel at once, or move, resize or hide one,{' '}
-        <button type="button" className="text-link underline underline-offset-2" onClick={() => setView('advanced')}>show every panel</button>.
-      </p>
-    </div>
-  )
+  const groups = tabs.map(({ panels, children, hiddenTarget, ...tab }) => {
+    const visible = Children.toArray(panels).filter(p => !replacements.has(p.props.panelId))
+    return {
+      ...tab,
+      asked: destination && (hiddenTarget === destination || visible.some(p => p.props.panelId === destination)) ? request : tab.asked,
+      children: <>{children}{visible.length > 0 && <CardGrid className="page-panels">{visible}</CardGrid>}</>,
+    }
+  })
+  // Restoring a chart must never save a partial layout.
+  if (charts.length) groups.push({
+    id: 'charts', name: 'Charts', asked: replacements.has(target) && request,
+    children: <div className="page-panels grid grid-cols-1 gap-[var(--sp-grid-gap)]">{charts}</div>,
+  })
+  return <PageTabs label={label} tabs={groups} />
 }

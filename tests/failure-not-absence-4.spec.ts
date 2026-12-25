@@ -101,6 +101,7 @@ test.describe('Network → Utilization Distribution + exhaustion table (/api/dat
   test('a dead /api/data shows "Couldn\'t load Utilization Distribution" and no loaded count, not "0 loaded"', async ({ page }) => {
     await page.route('**/api/data*', dead);
     await page.goto('/#network');
+    await page.getByRole('tab', { name: /^All networks/ }).click();
 
     const bands = card(page, 'Utilization Distribution');
     await expect(bands.getByText("Couldn't load Utilization Distribution")).toBeVisible();
@@ -118,6 +119,7 @@ test.describe('Network → Utilization Distribution + exhaustion table (/api/dat
       fulfillJson(route, dataPayload({ totals: { subnets: 0 }, meta: { subnets: 'empty' } })),
     );
     await page.goto('/#network');
+    await page.getByRole('tab', { name: /^All networks/ }).click();
 
     const bands = card(page, 'Utilization Distribution');
     await expect(bands.getByText('0 loaded of 0 total', { exact: true })).toBeVisible();
@@ -133,8 +135,10 @@ test.describe('Infra → Host Status + Host Inventory (/api/data down)', () => {
     await page.route('**/api/data*', dead);
     await page.goto('/#infra');
 
+    await page.getByRole('tab', { name: /^Health/ }).click();
     await expect(card(page, 'Host Status').getByText("Couldn't load Host Status")).toBeVisible();
 
+    await page.getByRole('tab', { name: /^Hosts/ }).click();
     const inventory = card(page, 'Host Inventory');
     await expect(inventory.getByText("Couldn't load Host Inventory")).toBeVisible();
     await expect(inventory.getByText('— hosts', { exact: true })).toBeVisible();
@@ -148,6 +152,7 @@ test.describe('Infra → Host Status + Host Inventory (/api/data down)', () => {
     );
     await page.goto('/#infra');
 
+    await page.getByRole('tab', { name: /^Hosts/ }).click();
     const inventory = card(page, 'Host Inventory');
     await expect(inventory.getByText('0 hosts', { exact: true })).toBeVisible();
     await expect(inventory.getByText('— hosts', { exact: true })).toHaveCount(0);
@@ -407,6 +412,7 @@ test.describe('Network → exhaustion table (subnet with util:null)', () => {
       fulfillJson(route, dataPayload({ subnets: SUBNETS, totals: { subnets: 2 } })),
     );
     await page.goto('/#network');
+    await page.getByRole('tab', { name: /^All networks/ }).click();
 
     const list = page.locator('[data-panel-id="network-exhaustion"]');
     const unmeasured = list.locator('[data-ev-row]', { hasText: '10.9.0.0' });
@@ -444,6 +450,7 @@ test.describe('DNS → zone table (zone with ttl:null)', () => {
   test('an unpublished TTL renders "—" and is not counted as a checked zone', async ({ page }) => {
     await page.route('**/api/data*', (route) => fulfillJson(route, dataPayload({ zones: ZONES })));
     await page.goto('/#dns');
+    await page.getByRole('tab', { name: /^Zone details/ }).click();
 
     // A list row since 2026-12-13: the cache time is on the row and in its details.
     const table = page.locator('[data-panel-id="dns-zones"]');
@@ -465,7 +472,7 @@ test.describe('DNS → zone table (zone with ttl:null)', () => {
     // The verdict must name the population it actually covers: 3 zones, only
     // 2 of them examined. The headline says so, and Zone Counts counts the
     // unexamined one as not checked.
-    await expect(page.locator('[data-tile="zones"]')).toContainText('of 2 checked');
+    await expect(page.locator('[data-dns-summary]')).toContainText('of 2 checked');
     await expect(page.locator('[data-panel-id="dns-zone-kpis"]')).toContainText('Not checked1');
   });
 });
@@ -484,6 +491,7 @@ test.describe('Infra → host inventory (host with status "unknown")', () => {
     );
     await page.goto('/#infra');
 
+    await page.getByRole('tab', { name: /^Hosts/ }).click();
     const inventory = card(page, 'Host Inventory');
     const unknownRow = inventory.locator('tbody tr', { hasText: 'nostatus-host' });
     // Its OWN badge — the generic status pill carries no explanation, so the
@@ -499,6 +507,7 @@ test.describe('Infra → host inventory (host with status "unknown")', () => {
 
     // The bar breaks Unknown out into its own part rather than burying the
     // unreported host in with the pending one, which has its own part too.
+    await page.getByRole('tab', { name: /^Health/ }).click();
     const status = card(page, 'Host Status');
     await expect(status.locator('.chart-split-item', { hasText: 'Unknown' })).toHaveText('1Unknown50%');
     await expect(status.locator('.chart-split-item', { hasText: 'Waiting to be set up' })).toHaveText('1Waiting to be set up50%');

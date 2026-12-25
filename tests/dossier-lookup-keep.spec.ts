@@ -40,6 +40,8 @@ async function lookUp(page, text: string) {
   const answered = page.waitForResponse((r) => r.url().includes('/api/threat-lookup'));
   await box.press('Enter');
   await answered;
+  const fold = page.locator('#sr-lookup .sr-fold button');
+  if (await fold.getAttribute('aria-expanded') === 'false') await fold.click();
   await expect(page.getByRole('button', { name: 'Look up again' })).toBeEnabled();
 }
 

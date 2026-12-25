@@ -66,6 +66,7 @@ for (const theme of ['dark', 'light']) {
 
     test('B4: a zone problem graded Review is amber on DNS, count and zone alike', async ({ page }) => {
       await page.goto('/#dns');
+      await page.getByRole('tab', { name: /^Zone details/ }).click();
       const n = panel(page, 'dns-zone-kpis').locator('.dns-kind-n').first();
       await expect(n).toBeVisible({ timeout: 20_000 });
       expect(await n.evaluate((el) => getComputedStyle(el).color)).toBe(await computed(page, 'color', 'var(--color-warn)'));
@@ -78,6 +79,7 @@ for (const theme of ['dark', 'light']) {
 
     test('B13: healthy marks reach 3:1 on their surfaces, and table marks stay quiet', async ({ page }) => {
       await page.goto('/#network');
+      await page.getByRole('tab', { name: /^All networks/ }).click();
       const bar = panel(page, 'network-utilization-distribution').locator('.chart-split-part[data-state="ok"]');
       await expect(bar).toBeVisible({ timeout: 20_000 });
       // The big state bar is solid green (the picked look, 2026-12-12). The small
@@ -92,6 +94,7 @@ for (const theme of ['dark', 'light']) {
         ['Subnet', panel(page, 'network-exhaustion').locator('[data-ev-row]').filter({ hasText: '10.10.0.0' }).locator('.h-full')],
       ] as const;
       for (const [name, mark] of tracks) {
+        await page.getByRole('tab', { name: name === 'IP space' ? /^IP spaces/ : /^All networks/ }).click();
         await expect(mark).toBeVisible();
         const { fill, surface } = await mark.evaluate(el => ({
           fill: getComputedStyle(el).backgroundColor,
@@ -103,6 +106,7 @@ for (const theme of ['dark', 'light']) {
         console.log(`${theme} ${name} healthy contrast: ${ratio.toFixed(4)}:1`);
       }
       await page.goto('/#infra');
+      await page.getByRole('tab', { name: /^Health/ }).click();
       const slice = panel(page, 'infra-host-status').locator('.chart-split-part[data-state="ok"]');
       await expect(slice).toBeVisible({ timeout: 20_000 });
       const sliceFill = await slice.evaluate((el) => getComputedStyle(el).backgroundColor);
@@ -119,21 +123,13 @@ test.describe('ok state', () => {
     await installBaselineWorld(page);
   });
 
-  test('B9: Network and DNS headline numbers use the shared strip, with no card inside a card', async ({ page }) => {
-    for (const tab of ['network', 'dns', 'infra']) {
-      await page.goto(`/#${tab}`);
-      const strip = page.getByRole('list', { name: 'Headline numbers' });
-      await expect(strip).toBeVisible({ timeout: 20_000 });
-      await expect(strip, tab).toHaveClass(/\bkpi-strip\b/);
-      const pad = await strip.locator('> li').first().evaluate((el) => getComputedStyle(el).padding);
-      expect(pad, `${tab} tile cell padding`).toBe('0px');
+  test('B9: numbers stay in plain summaries with no headline strip', async ({ page }) => {
+    for (const [id, name, words] of [['network', 'All networks', '1 at 90% or more'], ['dns', 'Zones', 'Review'], ['infra', 'Hosts', 'not online']]) {
+      await page.goto('/#' + id);
+      await page.getByRole('tab', { name: new RegExp('^' + name) }).click();
+      await expect(page.getByRole('tabpanel')).toContainText(words);
+      await expect(page.locator('.kpi-strip')).toHaveCount(0);
     }
-    // Nothing the old tiles said is lost: Network's explanations and DNS's word.
-    await page.goto('/#network');
-    await expect(page.getByRole('list', { name: 'Headline numbers' }).getByRole('button', { name: /^≥90% 1$/ }))
-      .toHaveAccessibleDescription(/90% full or more/);
-    await page.goto('/#dns');
-    await expect(page.locator('[data-tile="zones"]')).toContainText('Review');
   });
 
   test('B12: the results panel has its own name, type rows are filter buttons, bars measure against the total', async ({ page }) => {
@@ -141,6 +137,7 @@ test.describe('ok state', () => {
     const list = panel(page, 'assets-list');
     await expect(list.locator('h2')).toBeVisible({ timeout: 20_000 });
     await expect(list.locator('h2')).not.toHaveText(/^Assets$/);
+    await page.getByRole('tab', { name: /^Coverage/ }).click();
     const bar = panel(page, 'assets-filter-bar');
     const rows = bar.locator('.as-row');
     await expect(rows).toHaveCount(2);
@@ -162,7 +159,7 @@ test.describe('ok state', () => {
     const list = panel(page, 'assets-list');
     await expect(list.getByText('baseline-asset-a', { exact: true })).toBeVisible({ timeout: 20_000 });
     await expect(list.getByRole('button', { name: 'Managed —', exact: true })).toHaveAttribute('aria-pressed', 'true');
-    await expect(list).toContainText('Managed devices, last seen first. Headline numbers include all devices.');
+    await expect(list).toContainText('Managed devices, last seen first.');
     // The headline covers all assets, so compare the same scope before checking a read mismatch.
     await list.getByRole('button', { name: 'All —', exact: true }).click();
     await expect(list).toContainText('Infoblox listed 1 device but counted 2');
@@ -174,7 +171,7 @@ test.describe('ok state', () => {
     } }));
     await page.goto('/#assets');
     const list = panel(page, 'assets-list');
-    await expect(list).toContainText('Managed devices, last seen first. Headline numbers include all devices.');
+    await expect(list).toContainText('Managed devices, last seen first.');
     await expect(list.getByText('No managed devices match', { exact: true })).toBeVisible();
     await expect(list.getByText(/No devices found/i)).toHaveCount(0);
     await list.getByRole('button', { name: 'All —', exact: true }).click();
@@ -206,6 +203,7 @@ test.describe('ok state', () => {
 
   test('B14: a partly working connection says what is wrong in plain words first, the server text under Details', async ({ page }) => {
     await page.goto('/#assets');
+    await page.getByRole('tab', { name: /^Connections/ }).click();
     const row = panel(page, 'assets-connectors').locator('li').filter({ hasText: 'baseline-azure' });
     await expect(row).toBeVisible({ timeout: 20_000 });
     await expect(row.getByText("Some items didn't sync.")).toBeVisible();
@@ -246,6 +244,7 @@ test.describe('fail state', () => {
     for (const width of [1440, 1408]) for (const tab of ['network', 'dns']) {
       await page.setViewportSize({ width, height: 900 });
       const boxes = async () => {
+        await page.getByRole('tab', { name: tab === 'network' ? /^All networks/ : /^Zone details/ }).click();
         await page.waitForLoadState('networkidle');
         await page.waitForTimeout(800);
         return page.locator('[data-card-grid] > [data-panel-id]').evaluateAll((els) =>

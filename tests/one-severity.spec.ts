@@ -14,10 +14,13 @@ test('zones with issues get the same word and colour on Daily and DNS', async ({
   const daily = page.locator('[data-daily-tile="zones"] .dy-verdict');
   await expect(daily).toHaveText('Review');
   await expect(daily).toHaveClass(/\bwarn\b/);
+  const dailyColour = await daily.evaluate(el => getComputedStyle(el).color);
   await page.goto('/#dns');
-  const dns = page.locator('[data-tile="zones"] .ov-verdict');
-  await expect(dns).toHaveText('Review');
-  await expect(dns).toHaveClass(/\bwarn\b/);
+  await expect(page.locator('[data-dns-summary]')).toContainText('Review');
+  await page.getByRole('tab', { name: /^Zone details/ }).click();
+  const count = page.locator('.dns-kind-n').first();
+  await expect(count).toBeVisible();
+  await expect(count).toHaveCSS('color', dailyColour);
 });
 
 test('a subnet 90% full or more is red on Daily, as on Network', async ({ page }) => {
@@ -26,7 +29,8 @@ test('a subnet 90% full or more is red on Daily, as on Network', async ({ page }
   await expect(daily).toHaveText('Needs action');
   await expect(daily).toHaveClass(/\bcrit\b/);
   await page.goto('/#network');
-  await expect(page.locator('.kpi-tile[data-tone="crit"]')).toHaveCount(1);
+  await page.getByRole('tab', { name: /^All networks/ }).click();
+  await expect(page.locator('.chart-split-part[data-state="crit"]')).toHaveCount(1);
 });
 
 test('Changes says the red word for its red tiles', async ({ page }) => {
@@ -70,8 +74,8 @@ test('Threat Events by hour says its bars come from fewer rows than its legend c
 
 test('a network is labelled with the count Infoblox reports, which Used plus Free add up to', async ({ page }) => {
   await page.goto('/#network');
-  // The fixture reports 254 for this /24; a live tenant reports 256. Either way
-  // the details give the server's count, never one worked out from the prefix.
+  await page.getByRole('tab', { name: /^All networks/ }).click();
+  // The details give the server's count, never one worked out from the prefix.
   await page.locator('.net-list [data-ev-row]').filter({ hasText: '10.30.0.0/24' }).click();
   const detail = page.locator('.net-list .ev-detail');
   await expect(detail).toContainText('249 of 254 used');

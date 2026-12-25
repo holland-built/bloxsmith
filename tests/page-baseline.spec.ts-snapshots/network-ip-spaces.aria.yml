@@ -1,0 +1,25 @@
+- tabpanel "IP spaces":
+  - heading "IP spaces, most used" [level=2]
+  - text: addresses used
+  - 'button "About: IP spaces, most used"': "About: ⓘ"
+  - link "Baseline Space":
+    - /url: "#dossier?kind=space&q=Baseline+Space&id=ipam%2Fip_space%2Fbaseline-1"
+  - text: /\d+ \d+% full/
+  - link "Other Space":
+    - /url: "#dossier?kind=space&q=Other+Space&id=ipam%2Fip_space%2Fbaseline-2"
+  - text: /\d+ \d+% full/
+  - heading "Overlapping ranges" [level=2]
+  - text: IP spaces using each range
+  - 'button "About: Overlapping ranges"': "About: ⓘ"
+  - list:
+    - listitem:
+      - button /\d+\.\d+\.0\.0\/8 3 spaces/
+    - listitem:
+      - button /\d+\.\d+\.0\.0\/\d+ 2 spaces/
+  - 'heading "Cloud: planned vs built" [level=2]'
+  - 'button "About: Cloud: planned vs built"': "About: ⓘ"
+  - text: Planned IP space
+  - combobox "Planned IP space":
+    - option "Choose…" [selected]
+    - option "Plan"
+  - text: Pick the IP space that holds your plan.

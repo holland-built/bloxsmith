@@ -80,7 +80,8 @@ test('a Settings file that never arrives can be cancelled', async ({ page }) => 
 test('an Arrange panels file that cannot be fetched leaves a way out', async ({ page }) => {
   const asked: string[] = [];
   await page.route('**/assets/ArrangeDialog-*.js', (route) => { asked.push(route.request().url()); return route.abort(); });
-  await page.goto('/#network');
+  await page.addInitScript(() => localStorage.setItem('overview.Charts', 'open'));
+  await page.goto('/#overview');
   const button = page.getByRole('button', { name: 'Arrange panels', exact: true });
   await expect(button).toBeVisible();
   expect(asked).toEqual([]);

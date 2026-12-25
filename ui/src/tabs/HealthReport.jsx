@@ -7,7 +7,6 @@ import { formatWhen } from '../lib/dates.js'
 import { useGroups } from '../lib/groups.js'
 import { gridMembers, LIMITS, problemItems, reportChecks, reportSummary, sectionReason, reportState } from '../lib/healthReport.js'
 import { useReportAccount, useReportRun } from '../lib/reportRun.js'
-import { setView, useView } from '../lib/view.js'
 import './HealthReport.css'
 
 const STATUS = {
@@ -154,7 +153,6 @@ async function readReport(signal) {
 
 export default function HealthReport({ healthReport: setting, onOpenSettings }) {
   const groups = useGroups()
-  const advanced = useView() === 'advanced'
   const account = setting?.tenant
   const accountRef = useRef(account)
   accountRef.current = account
@@ -231,11 +229,10 @@ export default function HealthReport({ healthReport: setting, onOpenSettings }) 
           {checks.passed.length > 0 && <Passed checks={checks.passed} />}
         </>}
       </>}
-    <div className={advanced ? 'hr-rest' : 'hr-rest rp-folds'}>
-      {ready && state !== 'empty' && <ReportSection name="Your Grid" fold={!advanced} note={unread(grid)}>{result.grids.status !== 'ok' ? <p>{sectionReason(result.grids)}</p> : result.grids.data.map(g => <Grid key={g.key || `${g.name}|${g.gridmaster_ip}`} grid={g} members={result.members} />)}</ReportSection>}
-      {ready && <MoreFacts report={result} fold={!advanced} />}
-      <Limits appendix={ready ? result.appendix || [] : []} fold={!advanced} />
-      {!advanced && <p className="rp-more">To see every section at once, <button type="button" className="rp-link" onClick={() => setView('advanced')}>show every panel</button>.</p>}
+    <div className="hr-rest rp-folds">
+      {ready && state !== 'empty' && <ReportSection name="Your Grid" fold note={unread(grid)}>{result.grids.status !== 'ok' ? <p>{sectionReason(result.grids)}</p> : result.grids.data.map(g => <Grid key={g.key || `${g.name}|${g.gridmaster_ip}`} grid={g} members={result.members} />)}</ReportSection>}
+      {ready && <MoreFacts report={result} fold />}
+      <Limits appendix={ready ? result.appendix || [] : []} fold />
     </div>
   </article>
 }

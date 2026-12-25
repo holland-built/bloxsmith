@@ -34,6 +34,7 @@ test.describe('Search result → threat details (DossierPanel)', () => {
     await page.route('**/api/dossier*', (route) => fulfillJson(route, VAULT_LOCKED_503, 503));
     await page.route('**/api/threat-lookup*', (route) => fulfillJson(route, { entities: [], availability: 'ok' }));
     await page.goto('/#dossier?q=evil.example.com');
+    await page.locator('#sr-lookup button[aria-controls="sr-lookup-body"]').click();
     const card = page.locator('[data-dossier-panel]');
     await expect(card.getByText("Couldn't load Dossier", { exact: true })).toBeVisible();
     await expect(card.getByText('CLEAN', { exact: true })).toHaveCount(0);
@@ -44,6 +45,7 @@ test.describe('Search result → threat details (DossierPanel)', () => {
     await page.route('**/api/dossier*', (route) => fulfillJson(route, GENUINE_CLEAN));
     await page.route('**/api/threat-lookup*', (route) => fulfillJson(route, { entities: [], availability: 'ok' }));
     await page.goto('/#dossier?q=benign.example.com');
+    await page.locator('#sr-lookup button[aria-controls="sr-lookup-body"]').click();
     const card = page.locator('[data-dossier-panel]');
     await expect(card.getByText('CLEAN', { exact: true })).toBeVisible();
     await expect(card.getByText("Couldn't load Dossier", { exact: true })).toHaveCount(0);

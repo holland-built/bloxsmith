@@ -46,7 +46,7 @@ for (const [id, name, reads] of PAGES) test(`1 and 8: the old link opens ${name}
 });
 
 for (const [id, path, held, shown] of [
-  ['visibility', '/api/visibility-counts', VISIBILITY, '[data-finding="1"]'],
+  ['visibility', '/api/visibility-counts', VISIBILITY, '[data-visibility-assets]'],
   ['health-report', '/api/health-report', HEALTH_REPORT, '.hr-verdict'],
 ] as const) test(`2: a running ${id} read shows progress, is found again after leaving, and never starts twice`, async ({ page }) => {
   let release!: () => void; const gate = new Promise<void>((r) => { release = r; });
@@ -256,8 +256,8 @@ test('B, D and E: picking, folding and switching view send nothing and keep the 
   await expect(page.locator('[data-panel-id="vis-zombie"]')).toBeHidden();
   await page.locator('[data-tile="Cost"]').click();
   await expect(page.locator('[data-panel-id="vis-zombie"]')).toBeInViewport();
-  await page.getByRole('button', { name: 'show every panel' }).click();
-  await expect(page.locator('.vis-catrow')).toHaveCount(4);
+  await expect(page.getByRole('button', { name: 'show every panel' })).toHaveCount(0);
+  await expect(page.locator('.rp-section')).toHaveCount(4);
   await expect(page.locator('[data-panel-id]')).toHaveCount(6);
   await expect(page.locator('[data-finding-detail="5"]')).toBeVisible();
   for (const path of ['/api/visibility-counts', '/api/health-report', '/api/best-practices']) expect(w.calls[path], path).toBe(before[path]);

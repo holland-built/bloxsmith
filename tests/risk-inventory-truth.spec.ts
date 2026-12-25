@@ -143,6 +143,7 @@ test.describe('Audit', () => {
     await installBaselineWorld(page);
     await fail(page, '**/api/audit/log*');
     await page.goto('/#audit');
+    await page.getByRole('tab', { name: /^Summary/ }).click();
     const card = panel(page, 'audit-activity-summary');
     await expect(card.getByText("Couldn't load Audit log")).toBeVisible();
     await expect(card.getByText(/recorded events?/)).toHaveCount(0);
@@ -207,6 +208,7 @@ test.describe('DNS', () => {
     await installBaselineWorld(page);
     await fail(page, '**/api/data*');
     await page.goto('/#dns');
+    await page.getByRole('tab', { name: /^Zone details/ }).click();
     const card = panel(page, 'dns-zones');
     await expect(card.locator('[data-feed-unavailable]')).toBeVisible();
     await expect(card.getByText(/^0 zones$/)).toHaveCount(0);
@@ -216,11 +218,13 @@ test.describe('DNS', () => {
   test('B11: the zone problems panel has a title, also when its read fails', async ({ page }) => {
     await installBaselineWorld(page);
     await page.goto('/#dns');
+    await page.getByRole('tab', { name: /^Zone details/ }).click();
     await expect(panel(page, 'dns-zone-kpis').getByRole('heading', { name: 'Zone problems' })).toBeVisible();
     await page.unrouteAll({ behavior: 'ignoreErrors' });
     await installBaselineWorld(page);
     await fail(page, '**/api/data*');
     await page.reload();
+    await page.getByRole('tab', { name: /^Zone details/ }).click();
     const card = panel(page, 'dns-zone-kpis');
     await expect(card.locator('[data-feed-unavailable]')).toBeVisible();
     await expect(card.getByRole('heading', { name: 'Zone problems' })).toBeVisible();
@@ -232,6 +236,7 @@ test.describe('Network', () => {
     // The baseline world has one of the four totals failed.
     await installBaselineWorld(page);
     await page.goto('/#network');
+    await page.getByRole('tab', { name: /^Leases/ }).click();
     const card = panel(page, 'network-dhcp-requests');
     await expect(card.locator('[data-dhcp-request][data-state="error"] dd')).toHaveText('not checked');
     const line = card.locator('[data-panel-failed]');
@@ -244,6 +249,7 @@ test.describe('Network', () => {
     let down = true;
     await page.route('**/api/csp/dhcp-requests*', (r) => (down ? r.fulfill({ status: 502, contentType: 'application/json', body: '{"error":"upstream timeout"}' }) : r.fallback()));
     await page.goto('/#network');
+    await page.getByRole('tab', { name: /^Leases/ }).click();
     const card = panel(page, 'network-dhcp-requests');
     // The whole read failed, so no numbers are drawn under the line (GUI audit round 2, B2).
     await expect(card.locator('[data-panel-failed]')).toBeVisible();
@@ -263,6 +269,7 @@ test.describe('Network', () => {
     await installBaselineWorld(page);
     await fail(page, '**/api/csp/dhcp-leases*');
     await page.goto('/#network');
+    await page.getByRole('tab', { name: /^Leases/ }).click();
     const card = panel(page, 'network-dhcp-leases');
     await expect(card.locator('[data-feed-unavailable]')).toBeVisible();
     await expect(card.getByText(/^0 of 0$/)).toHaveCount(0);
@@ -273,6 +280,7 @@ test.describe('Network', () => {
     await installBaselineWorld(page);
     await fail(page, '**/api/ipam/overlaps*');
     await page.goto('/#network');
+    await page.getByRole('tab', { name: /^IP spaces/ }).click();
     const card = panel(page, 'network-overlaps');
     await expect(card.locator('[data-feed-unavailable]')).toBeVisible();
     await expect(card.getByText(/Couldn't read every network/)).toHaveCount(0);
@@ -285,6 +293,7 @@ test.describe('Network', () => {
     await installBaselineWorld(page);
     await page.route('**/api/ipam/overlaps*', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ status: 'partial', groups: [] }) }));
     await page.goto('/#network');
+    await page.getByRole('tab', { name: /^IP spaces/ }).click();
     await expect(panel(page, 'network-overlaps').getByText(/Couldn't read every network/)).toBeVisible();
   });
 });
@@ -293,10 +302,12 @@ test.describe('Infra', () => {
   test('B8: host status chips use the same words as the legend and headline', async ({ page }) => {
     await installBaselineWorld(page);
     await page.goto('/#infra');
+    await page.getByRole('tab', { name: /^Hosts/ }).click();
     const table = panel(page, 'infra-host-inventory');
     await expect(table.getByText('baseline-host-c')).toBeVisible();
     const chips = (await table.locator('tbody td span.rounded-full').allTextContents()).map((t) => t.trim());
     expect(chips.sort()).toEqual(['Active', 'Not online', 'Review']);
+    await page.getByRole('tab', { name: /^Health/ }).click();
     const legend = panel(page, 'infra-host-status');
     for (const w of ['Active', 'Review', 'Not online']) await expect(legend.locator('.chart-split-item', { hasText: w })).toHaveText(`1${w}33%`);
   });
@@ -311,9 +322,11 @@ test.describe('Infra', () => {
     await installBaselineWorld(page);
     await page.route('**/api/data', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(payload) }));
     await page.goto('/#infra');
+    await page.getByRole('tab', { name: /^Health/ }).click();
     const hosts = panel(page, 'infra-host-status');
     // One healthy host of three: Active is a third, the other two are not online.
     await expect(hosts.locator('.chart-split-item')).toHaveText(['2Not online67%', '1Active33%']);
-    await expect(page.getByRole('list', { name: 'Headline numbers' }).getByRole('button', { name: /^Not online\b/ })).toHaveAccessibleName(/ 2$/);
+    await page.getByRole('tab', { name: /^Hosts/ }).click();
+    await expect(page.getByRole('tabpanel')).toContainText('2 not online');
   });
 });

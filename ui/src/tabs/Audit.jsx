@@ -1,3 +1,4 @@
+import PanelTabs from '../components/PanelFold.jsx'
 import HistoryItem from '../components/HistoryItem.jsx'
 import TextInput from '../components/ax/TextInput.jsx'
 import Button from '../components/ax/Button.jsx'
@@ -5,7 +6,7 @@ import { useEffect, useMemo, useReducer, useRef, useState } from 'react'
 import { failureText, NO_PERMISSION, useApi } from '../lib/api.js'
 import { chainRows, eventTally, foldNightly, joinPages, olderPages, pageOf, readShortfall, truncationNote } from '../lib/auditChain.js'
 import { sampleCountLabel } from '../lib/sampleCount.js'
-import { Card, CardGrid, Empty, FeedUnavailable, FIELD_CLS, Skeleton, useChartTheme } from '../components/ui.jsx'
+import { Card, Empty, FeedUnavailable, FIELD_CLS, Skeleton, useChartTheme } from '../components/ui.jsx'
 import { DataTable } from '../components/DataTable.jsx'
 import { MACHINE_TEXT } from '../lib/machineText.js'
 import { eventWord } from '../lib/plainWords.js'
@@ -18,8 +19,6 @@ import './Audit.css'
 import { formatDay, formatTime } from '../lib/dates.js'
 import { PageTitle } from '../components/kit.jsx'
 import UpdatedPill from './UpdatedPill.jsx'
-import { PanelFold, PanelFolds } from '../components/PanelFold.jsx'
-import { useView } from '../lib/view.js'
 import Select from '../components/ax/Select.jsx'
 
 // A refusal and an error are the two event kinds an operator scans for, so they
@@ -139,9 +138,6 @@ export default function Audit() {
     }
   }
   const more = { canLoadOlder, loadOlder, loadingOlder, olderError }
-  const advanced = useView() === 'advanced'
-  // Kept here, so switching between Novice and Advanced keeps the search and
-  // asks for nothing.
   const portal = usePortalAudit()
   const summary = <ActivitySummary key="audit-activity-summary" panelId="audit-activity-summary" raw={raw} entries={entries} chain={chain} />
   const portalAudit = <CspAuditTable key="audit-csp-portal" panelId="audit-csp-portal" portal={portal} />
@@ -150,21 +146,11 @@ export default function Audit() {
     <div data-layout="record" className="w-full px-6 py-5">
       <PageTitle className="mb-4" end={<UpdatedPill api={chain} />}>History</PageTitle>
       <TrustStrip chain={chain} entries={entries} />
-      {/* The panelIds sit on the call sites, not only on the Card each wrapper
-          returns: CardGrid reads panelId off its OWN direct children to apply a
-          saved order, and a wrapper that keeps the id inside is invisible to
-          that read. Each wrapper forwards it to its Card unchanged. */}
-      <CardGrid layoutKey="audit" plain={!advanced}>
-        <AuditTable key="audit-log" panelId="audit-log" raw={raw} entries={entries} chain={chain} more={more} />
-        {advanced && summary}
-        {advanced && portalAudit}
-      </CardGrid>
-      {!advanced && (
-        <PanelFolds>
-          <PanelFold name="Activity summary">{summary}</PanelFold>
-          <PanelFold name="Infoblox Portal audit" note={portalNote(portal)}>{portalAudit}</PanelFold>
-        </PanelFolds>
-      )}
+      <PanelTabs label="Audit log" tabs={[
+        { id: 'log', name: 'Log', panels: [<AuditTable key="audit-log" panelId="audit-log" raw={raw} entries={entries} chain={chain} more={more} />] },
+        { id: 'summary', name: 'Summary', panels: [summary] },
+        { id: 'portal', name: 'Portal audit', failed: portalNote(portal), panels: [portalAudit] },
+      ]} />
     </div>
   )
 }
@@ -693,7 +679,7 @@ function AuditTable({ raw, entries, chain, panelId, more }) {
 
 // ---------- CSP portal audit ----------
 
-// Said on the closed name in Novice.
+// Keep a failed read visible on the Portal audit tab.
 const portalNote = ({ loading, error, result }) => (loading ? null
   : result?.permission_denied ? 'No permission' : error || result?.status === 'error' ? "Couldn't be read" : null)
 

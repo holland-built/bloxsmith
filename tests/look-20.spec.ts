@@ -493,12 +493,12 @@ test('G: a link to yesterday works, again after leaving it, and with Back', asyn
   await expect(rows(page).first()).toBeVisible();
 });
 
-test('8, I: what people deleted is said beside the days, and Show every panel adds the four counts without a new read', async ({ page }) => {
+test('8, I: what people deleted is said beside the days, and the four counts stay visible without a new read', async ({ page }) => {
   const rolling = [change('d', '2026-01-01T10:00:00Z', { user: 'sam.rivera', who_kind: 'user', action: 'DELETE' })];
   await world(page, { rolling });
   await page.goto('/#changes');
   await expect(page.locator('[data-changes-worth]')).toHaveText('1 deleted by people');
-  await expect(page.locator('[data-changes-band]')).toHaveCount(0);
+  await expect(page.locator('[data-changes-band]')).toBeVisible();
   const before = reads.length;
   await view(page, 'Advanced');
   await expect(page.locator('[data-changes-band]')).toBeVisible();
@@ -516,13 +516,16 @@ test('7, 8, D: Activity keeps its log first, its searches through a switch, and 
   await expect(page.locator('[data-verdict="ok"]')).toContainText('Intact');
   await expect(page.locator('[data-panel-id="audit-csp-portal"]')).toHaveCount(0);
   await page.getByRole('textbox', { name: 'Filter audit entries' }).fill('lost');
-  await page.locator('.net-fold > summary', { hasText: 'Infoblox Portal audit' }).click();
+  await page.getByRole('tab', { name: /^Portal audit/ }).click();
   await page.getByRole('textbox', { name: 'Search user or resource' }).fill('sam');
   const before = reads.length;
-  await view(page, 'Advanced');
-  await expect(page.getByRole('textbox', { name: 'Search user or resource' })).toHaveValue('sam');
-  await expect(page.getByRole('textbox', { name: 'Filter audit entries' })).toHaveValue('lost');
+  await page.getByRole('tab', { name: /^Summary/ }).click();
   await expect(page.locator('[data-panel-id="audit-activity-summary"]')).toBeVisible();
+  await page.getByRole('tab', { name: /^Portal audit/ }).click();
+  await expect(page.getByRole('textbox', { name: 'Search user or resource' })).toHaveValue('sam');
+  await page.getByRole('tab', { name: /^Log/ }).click();
+  await expect(page.getByRole('textbox', { name: 'Filter audit entries' })).toHaveValue('lost');
+  await expect(page.locator('[data-panel-id="audit-activity-summary"]')).toBeHidden();
   await page.waitForTimeout(300);
   expect(reads.slice(before).filter((u) => u.pathname === '/api/csp-audit')).toEqual([]);
 });

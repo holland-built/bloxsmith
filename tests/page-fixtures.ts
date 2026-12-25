@@ -1055,6 +1055,10 @@ const PER_PAGE: Record<string, Handler[]> = {
 // panel grid to arrange. The same holds for the four two-column form pages
 // since 2026-11-11.
 const SHELL_EXEMPT: Record<string, string[]> = {
+  // Fixed tabs with no charts have no saved layout to read.
+  assets: ['GET /api/views'],
+  audit: ['GET /api/views'],
+  'best-practices': ['GET /api/views'],
   'health-report': ['GET /api/views'],
   dossier: ['GET /api/views'],
   // Automate's panel grid is only its made list, fetched once it scrolls into view.

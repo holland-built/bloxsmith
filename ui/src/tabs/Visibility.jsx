@@ -21,7 +21,6 @@ import { CATS, SECS, buildModel, countKind, findings, findingsLine } from './vis
 import EvidenceList, { StatusTag } from '../components/EvidenceList.jsx'
 import { ReportFacts, ReportSection } from '../components/Report.jsx'
 import { useReportAccount, useReportRun } from '../lib/reportRun.js'
-import { setView, useView } from '../lib/view.js'
 import { formatTime, formatWhen } from '../lib/dates.js'
 import './Overview.css'
 import './visibility/Visibility.css'
@@ -173,7 +172,6 @@ const findingRows = (list) => list.map((r) => ({
 
 export default function Visibility({ healthReport, onOpenSettings }) {
   const account = useReportAccount(healthReport)
-  const advanced = useView() === 'advanced'
   const api = useReportRun('visibility', readAssessment, { account: account.id, waitMs: WAIT_MS })
   // The top bar's Refresh now: the server's cache is already cleared.
   const { refetch } = api
@@ -183,7 +181,7 @@ export default function Visibility({ healthReport, onOpenSettings }) {
   }, [refetch])
   const vault = useApi('/api/vault/status')
   const [on, setOn] = useState(0)
-  // Novice: the groups opened from their name or their tile.
+  // The groups opened from their name or their tile.
   const [opened, setOpened] = useState({})
   const { data, error, loading } = api
   const tenant = vault.data?.tenants?.find((t) => t.id === vault.data?.active)?.label || vault.data?.active || ''
@@ -233,7 +231,7 @@ export default function Visibility({ healthReport, onOpenSettings }) {
               label="Findings"
               summary={findingsLine(list)}
               rows={findingRows(list)}
-              alwaysFind={advanced}
+              alwaysFind
               findLabel="Find a check"
               groupLabel="All groups"
               hold
@@ -242,7 +240,7 @@ export default function Visibility({ healthReport, onOpenSettings }) {
             />
           </div>
           <Tiles m={m} on={on} onPick={pick} />
-          <div className={advanced ? '' : 'rp-folds'}>
+          <div className="rp-folds">
           {CATS.map((cat, i) => {
             const at = { m, data, portal }
             const panels = {
@@ -255,7 +253,7 @@ export default function Visibility({ healthReport, onOpenSettings }) {
             }
             const secs = SECS.filter((s) => s.cat === cat)
             const s = m.sum(secs.flatMap((x) => x.rows))
-            if (!advanced) return (
+            return (
               <div key={cat} className="vis-cat">
                 <ReportSection name={cat} fold note={s.unread ? `${s.unread} not read` : null} headId={`vis-cat-${i}`}
                   opened={!!opened[i]} onOpen={(open) => setOpened((was) => ({ ...was, [i]: open }))}>
@@ -263,19 +261,7 @@ export default function Visibility({ healthReport, onOpenSettings }) {
                 </ReportSection>
               </div>
             )
-            return (
-              <div key={cat} className="vis-cat">
-                <div className="vis-catrow" id={`vis-cat-${i}`}>
-                  <h2>{cat}</h2>
-                  <span>{s.total == null ? 'Not read' : `${fmt(s.total)} items found`}{s.unread && s.total != null ? `, ${s.unread} not read` : ''}</span>
-                </div>
-                <div className="vis-grid2">
-                  {secs.map((sec) => panels[sec.key])}
-                </div>
-              </div>
-            )
           })}
-          {!advanced && <p className="rp-more">To see every group at once, <button type="button" className="rp-link" onClick={() => setView('advanced')}>show every panel</button>.</p>}
           </div>
         </div>
       ) : null}

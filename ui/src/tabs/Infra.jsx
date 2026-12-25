@@ -1,3 +1,4 @@
+import PanelTabs from '../components/PanelFold.jsx'
 import { hostBuckets } from '../lib/inventoryCharts.js'
 import Button from '../components/ax/Button.jsx'
 import TextInput from '../components/ax/TextInput.jsx'
@@ -8,29 +9,24 @@ import { SLOW_COLD_TIMEOUT_MS, useApi } from '../lib/api.js'
 import { dataVia, mergeVia } from '../lib/via.js'
 import { dnsHosts, healthMetric, hostLoadRows, hostMetricText, NOT_CHECKED, splitPerHost } from '../lib/dnsHealth.js'
 import { sliceState } from '../lib/data.js'
-import { Card, CardGrid, Empty, FeedUnavailable, FIELD_CLS, FOCUS_RING, Skeleton, useGridLayout } from '../components/ui.jsx'
+import { Card, Empty, FeedUnavailable, FIELD_CLS, FOCUS_RING, Skeleton } from '../components/ui.jsx'
 import Chart, { ChartLoading } from '../components/Chart.jsx'
 import { DataTable, FeedCard, statusBadgeColor } from '../components/DataTable.jsx'
 import { useThemeColors } from '../lib/theme.jsx'
-import { useHashParams } from '../lib/hash.js'
-import { jumpToPanel } from '../lib/jumpToPanel.js'
-import { alarmTone } from '../lib/measured.js'
+import { usePageRequest } from '../lib/hash.js'
 import { statusBucket } from '../lib/statusBucket.js'
 import { isWaiting } from '../lib/statusBucket.js'
 import { MACHINE_TEXT } from '../lib/machineText.js'
 import { useSavedChartPanels } from '../components/useSavedChartPanels.jsx'
 import HostConfigViewer from '../components/HostConfigViewer.jsx'
 import ServerList from './ServerList.jsx'
-import { HeadlineStrip } from '../components/kit.jsx'
 import { formatWhen } from '../lib/dates.js'
 // Overview.css: the pill the Updated label wears (ov-pill, ov-live).
 import './Overview.css'
-// Network.css: the list that fills its panel (net-list) and the folded panels (net-fold).
+// Network.css: the list that fills its panel (net-list).
 import './Network.css'
-import { Fold, KeepPlace } from '../components/PageFolds.jsx'
 import { staleText } from '../lib/staleRead.js'
 import { hostWord } from '../lib/hostTriage.js'
-import { setView, useView } from '../lib/view.js'
 import Select from '../components/ax/Select.jsx'
 
 // ---------- helpers ----------
@@ -140,7 +136,7 @@ export default function Infra() {
   const hostMetrics = useApi('/api/host-metrics', { poll: 60000 })
   const dnsHealth = useApi('/api/csp/dns-health', { poll: 60000 })
 
-  const hp = useHashParams()
+  const [hp, repeat] = usePageRequest()
   const hosts = data.data?.hosts ?? []
   const totalHosts = data.data?._totals?.hosts
   const hostsStatus = feedStatus(data, 'hosts')
@@ -151,23 +147,15 @@ export default function Infra() {
   // and is not a host status for the inventory to filter on.
   const downService = hp.service && hp.status === 'down' ? hp.service : null
   const hostStatus = downService ? undefined : hp.status
-  const advanced = useView() === 'advanced'
-  // Kept here, so switching between Novice and Advanced keeps them.
   const hostFind = useState('')
   const hostKind = useState('')
-  const hostsShown = useState(false)
-  const hostsLanded = useRef(null)
 
   // #infra?focus=service-status. ServiceHealth goes to itself.
   const servicesAsked = hp.focus === 'service-status'
-  const servicesShown = useState(false)
-  const servicesLanded = useRef(null)
 
-  const items = [...headlines(hosts, totalHosts, hostsStatus), discoveryTile(discovery)]
-  // Every panel once, in either view: on the page in Advanced, behind its name in Novice.
   const statusPanel = <HostStatus key="infra-host-status" panelId="infra-host-status" stale={staleText(data)} via={mergeVia([dataVia(data.via, 'hosts'), hostMetrics.via, dnsHealth.via])} hosts={hosts} totalHosts={totalHosts} hostsStatus={hostsStatus} loading={dataLoading} hostMetrics={hostMetrics} dnsHealth={dnsHealth} />
-  const inventory = <HostTable key="infra-host-inventory" panelId="infra-host-inventory" via={dataVia(data.via, 'hosts')} stale={staleText(data)} hosts={hosts} status={hostStatus} totalHosts={totalHosts} hostsStatus={hostsStatus} loading={dataLoading} find={hostFind} only={hostKind} shown={hostsShown} landedOn={hostsLanded} />
-  const health = <ServiceHealth key="infra-service-health" panelId="infra-service-health" feed={svcHealth} asked={servicesAsked && hp} shown={servicesShown} landedOn={servicesLanded} />
+  const inventory = <HostTable key="infra-host-inventory" panelId="infra-host-inventory" via={dataVia(data.via, 'hosts')} stale={staleText(data)} hosts={hosts} status={hostStatus} totalHosts={totalHosts} hostsStatus={hostsStatus} loading={dataLoading} find={hostFind} only={hostKind} />
+  const health = <ServiceHealth key="infra-service-health" panelId="infra-service-health" feed={svcHealth} />
   // Host Health listed the same machines as Host Inventory, with a Version
   // column the feed leaves empty, so it was merged away.
   const apps = (
@@ -221,52 +209,20 @@ export default function Infra() {
   )
 
   return (
-    <KeepPlace when={advanced}>
     <div className="w-full px-8 pt-7 pb-10">
-      {/* The title is in the top bar; the servers list is the page. */}
-      {downService && <ServicesDown key={downService} service={downService} feed={svcHealth} />}
-      <ServerList triage={hostTriage} services={svcHealth} metrics={hostMetrics} maintenance={maintOk && maintEnabled}
-        links={<><a href="#assets">Discovered devices</a><a href="#infra?focus=service-status">Service health</a></>} />
-      {/* As on DNS: with every panel shown, the headline numbers and the panels sit under the list. */}
-      {advanced && <HeadlineStrip label="Headline numbers" items={items} />}
-      {advanced && (staleText(data) || staleText(discovery)) && (
-        <p role="status" data-headlines-stale="" className="text-copy mb-[var(--sp-grid-gap)]">
-          {[staleText(data) && `Hosts: ${staleText(data)}.`, staleText(discovery) && `Discovered devices: ${staleText(discovery)}.`].filter(Boolean).join(' ')}
-        </p>
-      )}
-      {/* One grid in both views, so the list is the same list after a switch: the
-          same host open, the same place, and nothing read again.
-          The panelIds sit on the call sites, not only on the Card each wrapper
-          returns: CardGrid reads panelId off its OWN direct children to apply a
-          saved order, and a wrapper that keeps the id inside is invisible to
-          that read. Each wrapper forwards it to its Card unchanged. */}
-      <CardGrid layoutKey="infra" plain={!advanced}>
-        {advanced && statusPanel}
-        {advanced && inventory}
-        {advanced && health}
-        {advanced && apps}
-        {advanced && jobsPanel}
-        {advanced && proxies}
-        {advanced && savedCharts}
-      </CardGrid>
-      {!advanced && (
-        <div className="net-folds">
-          <Fold name="Service Health" failed={servicesUnread(svcHealth)} asked={servicesAsked && hp}>{health}</Fold>
-          <Fold name="Jobs" failed={unread(jobs)}>{jobsPanel}</Fold>
-          <Fold name="Host Inventory" failed={hostsStatus === 'error' ? NOT_READ : staleText(data)} note={countsLine(items, hosts, hostsStatus)} asked={hostStatus && hp}>{inventory}</Fold>
-          <Fold name="Host Status" failed={hostsStatus === 'error' ? NOT_READ : staleText(data) ?? staleText(hostMetrics) ?? staleText(dnsHealth) ?? ((metricsUnread(hostMetrics) || unread(dnsHealth)) && PART_READ)}>{statusPanel}</Fold>
-          <Fold name="Host Apps" failed={unread(onprem)}>{apps}</Fold>
-          <Fold name="DNS forwarding proxies" failed={unread(dfp)}>{proxies}</Fold>
-          {savedCharts.map((c) => <Fold key={c.key} name={c.props.chart.title}>{c}</Fold>)}
-          <p className="net-more">
-            <Discovered tile={items.at(-1)} stale={staleText(discovery)} />{' '}
-            To see every panel at once, filter the hosts by reason, or move, resize or hide a panel,{' '}
-            <button type="button" className="text-link underline underline-offset-2" onClick={() => setView('advanced')}>show every panel</button>.
-          </p>
-        </div>
-      )}
+      <PanelTabs label="Servers" charts={savedCharts} request={JSON.stringify([hp, repeat])}
+        target={servicesAsked ? 'infra-service-health' : hostStatus ? 'infra-host-inventory' : null} tabs={[
+          { id: 'servers', name: 'Servers', asked: downService && JSON.stringify([hp, repeat]), children: <>
+            {downService && <ServicesDown key={downService} service={downService} feed={svcHealth} />}
+            <ServerList triage={hostTriage} services={svcHealth} metrics={hostMetrics} maintenance={maintOk && maintEnabled}
+              links={<><a href="#assets">Discovered devices</a><a href="#infra?focus=service-status">Service health</a></>} />
+            <p className="text-copy"><Discovered feed={discovery} /></p>
+          </> },
+          { id: 'health', name: 'Health', failed: servicesUnread(svcHealth) || unread(jobs) || (hostsStatus === 'error' ? NOT_READ : staleText(data) ?? staleText(hostMetrics) ?? staleText(dnsHealth) ?? ((metricsUnread(hostMetrics) || unread(dnsHealth)) && PART_READ)), panels: [health, statusPanel, jobsPanel] },
+          { id: 'hosts', name: 'Hosts', failed: hostsStatus === 'error' ? NOT_READ : unread(onprem) || unread(dfp) || staleText(data),
+            children: <p className="text-copy">{countsLine(hosts, totalHosts, hostsStatus)}</p>, panels: [inventory, apps, proxies] },
+        ]} />
     </div>
-    </KeepPlace>
   )
 }
 
@@ -275,10 +231,9 @@ function Stale({ text }) {
   return text ? <p role="status" data-stale="" className="text-copy mb-2">{text}.</p> : null
 }
 
-// ---------- folded panels ----------
+// ---------- tab status ----------
 
-// What a closed panel's name says when its read failed, so a fold never hides a
-// failure behind a name that looks fine.
+// A failed read stays visible when another tab is selected.
 const NOT_READ = "Couldn't read it"
 const PART_READ = "Couldn't read all of it"
 const settled = (feed) => !feed.loading || !!feed.data
@@ -293,17 +248,23 @@ function servicesUnread(feed) {
 }
 
 // The host headline numbers as words.
-function countsLine(items, hosts, hostsStatus) {
+function countsLine(hosts, totalHosts, hostsStatus) {
   if (hostsStatus !== 'ok' && hostsStatus !== 'empty') return null
-  const [all, down, review, unknown] = items
-  const of = down.label.includes('loaded') ? ' of those loaded' : ''
+  const counts = { active: 0, degraded: 0, offline: 0, unknown: 0, other: 0 }
+  for (const host of hosts) counts[statusBucket(host.status)]++
+  const of = typeof totalHosts !== 'number' || hosts.length < totalHosts ? ' of those loaded' : ''
   const waiting = hosts.filter((h) => isWaiting(h.status)).length
-  return `${all.value ?? 'Unknown number of'} ${all.value === '1' ? 'host' : 'hosts'} · ${down.value} not online · ${review.value} Review${waiting ? ` · ${waiting.toLocaleString()} waiting to be set up` : ''} · ${unknown.value} unknown${of}`
+  const all = totalHosts?.toLocaleString() ?? 'Unknown number of'
+  return `${all} ${totalHosts === 1 ? 'host' : 'hosts'} · ${counts.offline.toLocaleString()} not online · ${counts.degraded.toLocaleString()} Review${waiting ? ` · ${waiting.toLocaleString()} waiting to be set up` : ''} · ${counts.unknown.toLocaleString()} unknown${of}`
 }
 
-// The fifth headline number, and the page that lists those devices.
-function Discovered({ tile, stale }) {
-  return <><a className="text-link underline underline-offset-2" href={tile.href}>{tile.label}</a>: {tile.value ?? (tile.loading ? 'checking' : 'not known')}{stale && `. ${stale}`}.</>
+// An unfinished read differs from both a failed read and an empty inventory.
+function Discovered({ feed }) {
+  const { data, error, loading } = feed
+  const stale = staleText(feed)
+  const count = loading && !data ? 'checking'
+    : error || data?.availability === 'error' || typeof data?.total !== 'number' ? 'not known' : data.total.toLocaleString()
+  return <><a className="text-link underline underline-offset-2" href="#assets">Discovered devices</a>: {count}{stale && `. ${stale}`}.</>
 }
 
 // ---------- services that are down (Overview's landing) ----------
@@ -369,27 +330,6 @@ function ServicesDown({ service, feed }) {
       )}
     </section>
   )
-}
-
-// ---------- headline numbers ----------
-
-// The counts across the top, each a jump to its panel, bucketed the same way
-// as the table and the donut (statusBucket). Counted over the hosts loaded;
-// when that is not all of them the label says so. A dead or loading feed is a
-// dash, never zero.
-function headlines(hosts, totalHosts, hostsStatus) {
-  const ok = hostsStatus === 'ok' || hostsStatus === 'empty'
-  const b = { active: 0, degraded: 0, offline: 0, unknown: 0, other: 0 }
-  if (ok) for (const h of hosts) b[statusBucket(h.status)]++
-  const loaded = ok && (typeof totalHosts !== 'number' || hosts.length < totalHosts) ? ` (of ${hosts.length.toLocaleString()} loaded)` : ''
-  const n = (k) => (ok ? b[k] : null)
-  const v = (k) => (ok ? b[k].toLocaleString() : null)
-  return [
-    { panelId: 'infra-host-inventory', label: 'Hosts', value: ok && typeof totalHosts === 'number' ? totalHosts.toLocaleString() : null },
-    { panelId: 'infra-host-status', label: `Not online${loaded}`, value: v('offline'), tone: alarmTone(n('offline'), 'crit') },
-    { panelId: 'infra-host-status', label: `Review${loaded}`, value: v('degraded'), tone: alarmTone(n('degraded'), 'warn') },
-    { panelId: 'infra-host-status', label: `Unknown${loaded}`, value: v('unknown') },
-  ]
 }
 
 // ---------- host status ----------
@@ -510,22 +450,6 @@ function HostLoad({ hostMetrics, dnsHealth }) {
 
 // ---------- asset discovery tile ----------
 
-// One number, so a tile rather than a wide card. Same branch order as the card
-// it replaced: an unfinished read is not a dead feed, and a dead feed is not a
-// tenant with nothing discovered. It opens the Assets page, where the list is.
-function discoveryTile(feed) {
-  const { data, error, loading } = feed
-  const pending = loading && !data
-  const dead = !pending && (error || data?.availability === 'error')
-  const ok = !pending && !dead && typeof data?.total === 'number'
-  return {
-    label: 'Discovered devices',
-    href: '#assets',
-    value: ok ? data.total.toLocaleString() : null,
-    loading: pending,
-  }
-}
-
 // ---------- host inventory table ----------
 
 // Severity rank for status sort: offline first, then degraded, then unknown,
@@ -590,7 +514,7 @@ const HOST_COLUMNS = [
 const HOST_TYPE_WORD = { onprem: 'On site' }
 const hostType = (t) => HOST_TYPE_WORD[t] ?? t
 
-function HostTable({ stale, hosts, status, totalHosts, hostsStatus, loading, panelId, find, only, shown, landedOn }) {
+function HostTable({ stale, hosts, status, totalHosts, hostsStatus, loading, panelId, find, only }) {
   const theme = useThemeColors()
   const [filter, setFilter] = find
   const [type, setType] = only
@@ -622,31 +546,6 @@ function HostTable({ stale, hosts, status, totalHosts, hostsStatus, loading, pan
   const feedDead = hostsStatus === 'error' && hosts.length === 0
   const total = totalHosts ?? hosts.length
 
-  // A filtered address lands on this table, once per filter, when its answer
-  // is in. The refresh must not pull the page back here.
-  // A saved layout can hide this panel, and it arrives after the first render,
-  // so the landing is redone if the answer changes. Once a filter has opened
-  // the hosts, they stay for this visit, so Show all really shows all of them.
-  // Nothing here writes to the saved layout.
-  const grid = useGridLayout()
-  const panelHidden = !!grid?.hidden?.includes(panelId)
-  const [keepShown, setKeepShown] = shown
-  useEffect(() => {
-    if (!panelHidden) setKeepShown(false)
-    else if (statusFilter) setKeepShown(true)
-  }, [panelHidden, statusFilter, setKeepShown])
-  const offPage = panelHidden && (!!statusFilter || keepShown)
-  const landingRef = useRef(null)
-  useEffect(() => {
-    if (!statusFilter) { landedOn.current = null; return }
-    const spot = `${statusFilter}|${offPage}`
-    if (loading || landedOn.current === spot) return
-    landedOn.current = spot
-    if (!offPage) { jumpToPanel(panelId); return }
-    const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
-    landingRef.current?.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' })
-    landingRef.current?.focus({ preventScroll: true })
-  }, [statusFilter, offPage, loading, panelId, landedOn])
   const statusWord = statusFilter === 'offline' ? 'not online' : String(statusFilter).replace('-', ' ')
   const partialHosts = totalHosts != null && totalHosts !== hosts.length
   const filterLine = feedDead
@@ -723,19 +622,8 @@ function HostTable({ stale, hosts, status, totalHosts, hostsStatus, loading, pan
     </>
   )
 
-  // The hidden Card stays mounted beside this: it renders nothing, and it is
-  // what keeps the panel's name on the grid's bring-it-back strip.
   return (
     <>
-      {offPage && (
-        <section ref={landingRef} tabIndex={-1} aria-label="Host Inventory, filtered" data-hosts-landing="" className={`col-span-full bg-card border border-card-border rounded-surface p-[var(--sp-card-pad)] scroll-mt-[72px] outline-none ${FOCUS_RING}`}>
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-copy font-semibold text-txt">Host Inventory</h2>
-            {controls}
-          </div>
-          {body}
-        </section>
-      )}
       <Card
         span={4}
         panelId={panelId}
@@ -794,7 +682,7 @@ function HostTable({ stale, hosts, status, totalHosts, hostsStatus, loading, pan
 //
 // The Go side already refuses to fabricate a healthy rollup; this is the half
 // that refuses to draw one.
-function ServiceHealth({ panelId, feed, asked, shown, landedOn }) {
+function ServiceHealth({ panelId, feed }) {
   const theme = useThemeColors()
   const rows = Array.isArray(feed.data) ? feed.data : []
   // Every bucket carries its own availability, and the whole feed is dead only
@@ -812,28 +700,6 @@ function ServiceHealth({ panelId, feed, asked, shown, landedOn }) {
     return { background: theme.pillNeutralBg, color: theme.pillNeutralFg }
   }
 
-  // A link to this panel lands here once, when the answer is in, so a refresh
-  // never pulls the page back. A panel a saved layout hid is shown for this
-  // visit, as Host Inventory is; nothing here writes to the saved layout.
-  const panelHidden = !!useGridLayout()?.hidden?.includes(panelId)
-  const [keepShown, setKeepShown] = shown
-  useEffect(() => {
-    if (!panelHidden) setKeepShown(false)
-    else if (asked) setKeepShown(true)
-  }, [panelHidden, asked, setKeepShown])
-  const offPage = panelHidden && (!!asked || keepShown)
-  const landingRef = useRef(null)
-  const ready = settled(feed)
-  useEffect(() => {
-    if (!asked || !ready) return
-    const was = landedOn.current
-    if (was?.asked === asked && was.offPage === offPage) return
-    landedOn.current = { asked, offPage }
-    if (!offPage) { jumpToPanel(panelId); return }
-    const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
-    landingRef.current?.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' })
-    landingRef.current?.focus({ preventScroll: true })
-  }, [asked, ready, offPage, panelId, landedOn])
 
   const body = (
     <>
@@ -862,14 +728,6 @@ function ServiceHealth({ panelId, feed, asked, shown, landedOn }) {
     </>
   )
   return (
-    <>
-      {offPage && (
-        <section ref={landingRef} tabIndex={-1} aria-label="Service Health" data-services-landing="" className={`col-span-full bg-card border border-card-border rounded-surface p-[var(--sp-card-pad)] scroll-mt-[72px] outline-none ${FOCUS_RING}`}>
-          <h2 className="text-copy font-semibold text-txt">Service Health</h2>
-          {body}
-        </section>
-      )}
       <Card panelId={panelId} span={2} title="Service Health" note="deployed services">{body}</Card>
-    </>
   )
 }

@@ -39,6 +39,7 @@ test.describe('CSP Portal Audit — loads on mount', () => {
       fulfillJson(route, { rows: [CSP_ROW], count: 1, truncated: false, status: 'ok' }),
     );
     await page.goto('/#audit');
+    await page.getByRole('tab', { name: /^Portal audit/ }).click();
     const card = page.getByText('Infoblox Portal audit', { exact: true }).locator('..').locator('..');
     // No fill(), no click() — the row must already be there.
     await expect(card.getByText('alice@example.com')).toBeVisible();
@@ -50,6 +51,7 @@ test.describe('CSP Portal Audit — loads on mount', () => {
       fulfillJson(route, { rows: [], count: 0, truncated: false, status: 'error' }),
     );
     await page.goto('/#audit');
+    await page.getByRole('tab', { name: /^Portal audit/ }).click();
     const card = page.getByText('Infoblox Portal audit', { exact: true }).locator('..').locator('..');
     await expect(card.getByText(/Couldn't load Portal audit information/i)).toBeVisible();
   });
@@ -59,6 +61,7 @@ test.describe('CSP Portal Audit — loads on mount', () => {
       fulfillJson(route, { rows: [], count: 0, truncated: false, status: 'ok' }),
     );
     await page.goto('/#audit');
+    await page.getByRole('tab', { name: /^Portal audit/ }).click();
     const card = page.getByText('Infoblox Portal audit', { exact: true }).locator('..').locator('..');
     await expect(card.getByText(/nothing here yet/i)).toBeVisible();
     await expect(card.getByText(/Couldn't load Portal audit information/i)).toHaveCount(0);

@@ -33,3 +33,20 @@ export function setHashParams(tabId, params) {
   const qs = usp.toString()
   window.location.hash = qs ? `${tabId}?${qs}` : tabId
 }
+
+// Following the current link again doesn't fire hashchange. Give the page
+// a fresh request so it can reopen the destination after a tab switch.
+export function usePageRequest() {
+  const params = useHashParams()
+  const [repeat, setRepeat] = useState(0)
+  useEffect(() => {
+    function follow(e) {
+      if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return
+      const link = e.target.closest?.('a[href^="#"]')
+      if (link && link.hash === location.hash) setRepeat(n => n + 1)
+    }
+    document.addEventListener('click', follow, true)
+    return () => document.removeEventListener('click', follow, true)
+  }, [])
+  return [params, repeat]
+}

@@ -82,6 +82,7 @@ test('a refused report gives the reason and points to Settings, with no Try agai
 test('one failed section gives its reason alone and preserves the rest', async ({ page }) => {
   await world(page); await page.route('**/api/health-report', r => json(r, { ...HEALTH_REPORT, services: { status: 'error', reason: 'Failed feed', data: [{ name: 'stale service' }] } }));
   await page.goto('/#health-report');
+  await page.getByRole('button', { name: /^More facts/ }).click();
   await expect(report(page).getByRole('region', { name: 'Service summary', exact: true }).locator('p')).toHaveText("Couldn't tell: Failed feed");
   await expect(report(page)).not.toContainText('stale service'); await expect(report(page)).toContainText('gm01.corp.example');
   await expect(print(page)).toBeEnabled();
@@ -219,7 +220,8 @@ for (const status of ['unknown', 'partial', 'error']) {
     await page.route('**/api/health-report', r => json(r, { ...HEALTH_REPORT, [section]: { status, reason: 'Incomplete host list', data: HEALTH_REPORT[section].data } }));
     await page.goto('/#health-report');
     await expect(print(page)).toBeEnabled();
-    const grid = report(page).locator('section').filter({ has: page.getByRole('heading', { name: 'Your Grid', exact: true }) });
+    await page.getByRole('button', { name: /^Your Grid/ }).click();
+    const grid = report(page).locator('section').filter({ has: page.getByRole('heading', { name: /^Your Grid/ }) });
     await expect(grid).toContainText("Couldn't tell: Incomplete host list");
     await expect(grid.locator('table')).toHaveCount(0);
     await expect(grid).not.toContainText('gm01.corp.example');
@@ -257,6 +259,7 @@ for (const status of ['unknown', 'partial', 'error']) test(`More facts ${status}
   for (const key of factSections) data[key] = { ...data[key], status, reason: `${key} failed` };
   await page.route('**/api/health-report', r => json(r, data));
   await page.goto('/#health-report');
+  await page.getByRole('button', { name: /^More facts/ }).click();
   for (const [i, name] of factNames.entries()) {
     const part = report(page).getByRole('region', { name, exact: true });
     await expect(part).toContainText(`Couldn't tell: ${factSections[i]} failed`);
@@ -267,6 +270,7 @@ for (const status of ['unknown', 'partial', 'error']) test(`More facts ${status}
 test('More facts presents each backend shape, keeps zero, and labels missing use', async ({ page }) => {
   await world(page); await page.goto('/#health-report');
   await expect(print(page)).toBeEnabled();
+  await page.getByRole('button', { name: /^More facts/ }).click();
   const expected = ['DNS', 'dns', 'DDI licence', 'Production', 'Production', 'Office'];
   for (const [i, name] of factNames.entries()) {
     const part = report(page).getByRole('region', { name, exact: true });

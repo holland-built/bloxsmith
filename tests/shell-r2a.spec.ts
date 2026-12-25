@@ -29,7 +29,8 @@ const tokenColour = (page: Page, cls: string) => page.evaluate((c) => {
 test('Arrange panels has a button\'s border and fill', async ({ page }) => {
   await installBaselineWorld(page);
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto('/#audit');
+  await page.addInitScript(() => localStorage.setItem('overview.Charts', 'open'));
+  await page.goto('/#overview');
   const btn = page.locator('[data-layout-arrange]').first();
   await expect(btn).toBeVisible({ timeout: 20_000 });
   const s = await btn.evaluate((el) => ({ border: getComputedStyle(el).borderTopColor, bg: getComputedStyle(el).backgroundColor }));
@@ -107,6 +108,7 @@ test.describe('a hosts failure', () => {
     await installBaselineWorld(page);
     await hostsFailed(page);
     await page.goto('/#network');
+    await page.getByRole('tab', { name: /^All networks/ }).click();
     await expect(page.locator('[data-panel-id="network-exhaustion"]')).toBeVisible({ timeout: 20_000 });
     await page.waitForTimeout(1500);
     await expect(page.locator('.calm-side [data-state]')).toHaveCount(0);

@@ -150,6 +150,7 @@ test.describe('Ask', () => {
   test('a failed lookup is announced', async ({ page }) => {
     await page.route('**/api/threat-lookup*', (r) => r.fulfill({ status: 500, contentType: 'application/json', body: '{"error":"lookup failed"}' }));
     await page.goto('/#dossier?q=bad.example');
+    await page.locator('#sr-lookup button[aria-controls="sr-lookup-body"]').click();
     await expect(page.getByRole('alert').filter({ hasText: 'lookup failed' })).toBeVisible({ timeout: 15_000 });
   });
 });

@@ -1,216 +1,82 @@
 - main "Servers page":
-  - textbox "Filter servers"
-  - text: 8 servers · 3 not online
-  - link "Discovered devices":
-    - /url: "#assets"
-  - link "Service health":
-    - /url: "#infra?focus=service-status"
-  - status: Only part of the service list was checked.
-  - note: 3 of 4 hosts at Dallas are not online. Check the site's link first.
-  - table:
-    - rowgroup:
-      - row "Server Site IP State":
-        - columnheader "Server"
-        - columnheader "Site"
-        - columnheader "IP"
-        - columnheader "State"
-    - rowgroup:
-      - row "baseline-nios-x-dal-2 Dallas 10.20.4.18 Not online":
-        - cell "baseline-nios-x-dal-2":
-          - link "baseline-nios-x-dal-2":
-            - /url: "#dossier?kind=server&q=baseline-nios-x-dal-2&id=infra%2Fhost%2Ftriage-1"
-        - cell "Dallas"
-        - cell "10.20.4.18"
-        - cell "Not online"
-      - row "baseline-nios-x-dal-3 Dallas 10.20.4.19 Not online":
-        - cell "baseline-nios-x-dal-3":
-          - link "baseline-nios-x-dal-3":
-            - /url: "#dossier?kind=server&q=baseline-nios-x-dal-3&id=infra%2Fhost%2Ftriage-2"
-        - cell "Dallas"
-        - cell "10.20.4.19"
-        - cell "Not online"
-      - row "baseline-nios-x-east Dallas 10.20.4.17 Not online":
-        - cell "baseline-nios-x-east":
-          - link "baseline-nios-x-east":
-            - /url: "#dossier?kind=server&q=baseline-nios-x-east&id=infra%2Fhost%2Ftriage-0"
-        - cell "Dallas"
-        - cell "10.20.4.17"
-        - cell "Not online"
-      - row "baseline-bloxone-syd-01 Sydney 10.20.4.23 Unknown":
-        - cell "baseline-bloxone-syd-01":
-          - link "baseline-bloxone-syd-01":
-            - /url: "#dossier?kind=server&q=baseline-bloxone-syd-01&id=infra%2Fhost%2Ftriage-6"
-        - cell "Sydney"
-        - cell "10.20.4.23"
-        - cell "Unknown"
-      - row "baseline-bloxone-lon-02 London 10.20.4.22 Active":
-        - cell "baseline-bloxone-lon-02":
-          - link "baseline-bloxone-lon-02":
-            - /url: "#dossier?kind=server&q=baseline-bloxone-lon-02&id=infra%2Fhost%2Ftriage-5"
-        - cell "London"
-        - cell "10.20.4.22"
-        - cell "Active"
-      - row "baseline-bloxone-ny-04 New York 10.20.4.21 Active":
-        - cell "baseline-bloxone-ny-04":
-          - link "baseline-bloxone-ny-04":
-            - /url: "#dossier?kind=server&q=baseline-bloxone-ny-04&id=infra%2Fhost%2Ftriage-4"
-        - cell "New York"
-        - cell "10.20.4.21"
-        - cell "Active"
-      - row "baseline-bloxone-sj-01 San Jose 10.20.4.20 Active":
-        - cell "baseline-bloxone-sj-01":
-          - link "baseline-bloxone-sj-01":
-            - /url: "#dossier?kind=server&q=baseline-bloxone-sj-01&id=infra%2Fhost%2Ftriage-3"
-        - cell "San Jose"
-        - cell "10.20.4.20"
-        - cell "Active"
-      - row "baseline-nios-x-dal-4 Dallas 10.20.4.24 Active":
-        - cell "baseline-nios-x-dal-4":
-          - link "baseline-nios-x-dal-4":
-            - /url: "#dossier?kind=server&q=baseline-nios-x-dal-4&id=infra%2Fhost%2Ftriage-7"
-        - cell "Dallas"
-        - cell "10.20.4.24"
-        - cell "Active"
-  - list "Headline numbers":
-    - listitem:
-      - button "Hosts 3"
-    - listitem:
-      - button "Not online 1"
-    - listitem:
-      - button "Review 1"
-    - listitem:
-      - button "Unknown 0"
-    - listitem:
-      - link "Discovered devices 2":
+  - tablist "Servers":
+    - tab "Servers" [selected]
+    - tab "Health Couldn't read all of it"
+    - tab "Hosts"
+  - tabpanel "Servers":
+    - textbox "Filter servers"
+    - text: 8 servers · 3 not online
+    - link "Discovered devices":
+      - /url: "#assets"
+    - link "Service health":
+      - /url: "#infra?focus=service-status"
+    - status: Only part of the service list was checked.
+    - note: 3 of 4 hosts at Dallas are not online. Check the site's link first.
+    - table:
+      - rowgroup:
+        - row "Server Site IP State":
+          - columnheader "Server"
+          - columnheader "Site"
+          - columnheader "IP"
+          - columnheader "State"
+      - rowgroup:
+        - row /baseline-nios-x-dal-2 Dallas \d+\.\d+\.\d+\.\d+ Not online/:
+          - cell "baseline-nios-x-dal-2":
+            - link "baseline-nios-x-dal-2":
+              - /url: "#dossier?kind=server&q=baseline-nios-x-dal-2&id=infra%2Fhost%2Ftriage-1"
+          - cell "Dallas"
+          - cell /\d+\.\d+\.\d+\.\d+/
+          - cell "Not online"
+        - row /baseline-nios-x-dal-3 Dallas \d+\.\d+\.\d+\.\d+ Not online/:
+          - cell "baseline-nios-x-dal-3":
+            - link "baseline-nios-x-dal-3":
+              - /url: "#dossier?kind=server&q=baseline-nios-x-dal-3&id=infra%2Fhost%2Ftriage-2"
+          - cell "Dallas"
+          - cell /\d+\.\d+\.\d+\.\d+/
+          - cell "Not online"
+        - row /baseline-nios-x-east Dallas \d+\.\d+\.\d+\.\d+ Not online/:
+          - cell "baseline-nios-x-east":
+            - link "baseline-nios-x-east":
+              - /url: "#dossier?kind=server&q=baseline-nios-x-east&id=infra%2Fhost%2Ftriage-0"
+          - cell "Dallas"
+          - cell /\d+\.\d+\.\d+\.\d+/
+          - cell "Not online"
+        - row /baseline-bloxone-syd-\d+ Sydney \d+\.\d+\.\d+\.\d+ Unknown/:
+          - cell /baseline-bloxone-syd-\d+/:
+            - link /baseline-bloxone-syd-\d+/:
+              - /url: "#dossier?kind=server&q=baseline-bloxone-syd-01&id=infra%2Fhost%2Ftriage-6"
+          - cell "Sydney"
+          - cell /\d+\.\d+\.\d+\.\d+/
+          - cell "Unknown"
+        - row /baseline-bloxone-lon-\d+ London \d+\.\d+\.\d+\.\d+ Active/:
+          - cell /baseline-bloxone-lon-\d+/:
+            - link /baseline-bloxone-lon-\d+/:
+              - /url: "#dossier?kind=server&q=baseline-bloxone-lon-02&id=infra%2Fhost%2Ftriage-5"
+          - cell "London"
+          - cell /\d+\.\d+\.\d+\.\d+/
+          - cell "Active"
+        - row /baseline-bloxone-ny-\d+ New York \d+\.\d+\.\d+\.\d+ Active/:
+          - cell /baseline-bloxone-ny-\d+/:
+            - link /baseline-bloxone-ny-\d+/:
+              - /url: "#dossier?kind=server&q=baseline-bloxone-ny-04&id=infra%2Fhost%2Ftriage-4"
+          - cell "New York"
+          - cell /\d+\.\d+\.\d+\.\d+/
+          - cell "Active"
+        - row /baseline-bloxone-sj-\d+ San Jose \d+\.\d+\.\d+\.\d+ Active/:
+          - cell /baseline-bloxone-sj-\d+/:
+            - link /baseline-bloxone-sj-\d+/:
+              - /url: "#dossier?kind=server&q=baseline-bloxone-sj-01&id=infra%2Fhost%2Ftriage-3"
+          - cell "San Jose"
+          - cell /\d+\.\d+\.\d+\.\d+/
+          - cell "Active"
+        - row /baseline-nios-x-dal-4 Dallas \d+\.\d+\.\d+\.\d+ Active/:
+          - cell "baseline-nios-x-dal-4":
+            - link "baseline-nios-x-dal-4":
+              - /url: "#dossier?kind=server&q=baseline-nios-x-dal-4&id=infra%2Fhost%2Ftriage-7"
+          - cell "Dallas"
+          - cell /\d+\.\d+\.\d+\.\d+/
+          - cell "Active"
+    - paragraph:
+      - link "Discovered devices":
         - /url: "#assets"
-  - button "Arrange panels"
-  - heading "Host Status" [level=2]
-  - 'button "About: Host Status"': "About: ⓘ"
-  - 'button "Options: Host Status"': "Options: ⋯"
-  - group "Host Status chart":
-    - strong: "1"
-    - text: Not online 33%
-    - strong: "1"
-    - text: Review 33%
-    - strong: "1"
-    - text: Active 33%
-  - text: CPU and memory, latest reading
-  - table:
-    - rowgroup:
-      - row "Host CPU Memory":
-        - columnheader "Host"
-        - columnheader "CPU"
-        - columnheader "Memory"
-    - rowgroup:
-      - row "baseline-ns1 13% 59%":
-        - cell "baseline-ns1":
-          - link "baseline-ns1":
-            - /url: "#dossier?kind=server&q=baseline-ns1"
-        - cell "13%"
-        - cell "59%"
-      - row "baseline-ns2 5% not checked":
-        - cell "baseline-ns2":
-          - link "baseline-ns2":
-            - /url: "#dossier?kind=server&q=baseline-ns2"
-        - cell "5%"
-        - cell "not checked"
-  - text: "DNS for all hosts together, last 24 hours: answer time 64 ms, timeouts 14 a second. Infoblox does not report these per host here."
-  - heading "Host Inventory" [level=2]
-  - text: 3 hosts
-  - textbox "Search name or IP":
-    - /placeholder: Search name, IP…
-  - combobox "Filter by type":
-    - option "All types" [selected]
-    - option "On site"
-  - 'button "About: Host Inventory"': "About: ⓘ"
-  - 'button "Options: Host Inventory"': "Options: ⋯"
-  - table:
-    - rowgroup:
-      - row "Name IP Status Type":
-        - columnheader "Name":
-          - button "Name"
-        - columnheader "IP":
-          - button "IP"
-        - columnheader "Status":
-          - button "Status"
-        - columnheader "Type"
-    - rowgroup:
-      - row "baseline-host-a 10.10.0.2 Active On site":
-        - cell "baseline-host-a":
-          - link "baseline-host-a":
-            - /url: "#dossier?kind=server&q=baseline-host-a&id=infra%2Fhost%2Fbaseline-1"
-        - cell "10.10.0.2":
-          - link "10.10.0.2":
-            - /url: "#dossier?kind=address&q=10.10.0.2"
-        - cell "Active"
-        - cell "On site"
-      - row "baseline-host-b 10.20.0.2 Review On site":
-        - cell "baseline-host-b":
-          - link "baseline-host-b":
-            - /url: "#dossier?kind=server&q=baseline-host-b&id=infra%2Fhost%2Fbaseline-2"
-        - cell "10.20.0.2":
-          - link "10.20.0.2":
-            - /url: "#dossier?kind=address&q=10.20.0.2"
-        - cell "Review"
-        - cell "On site"
-      - row "baseline-host-c 10.30.0.2 Not online On site":
-        - cell "baseline-host-c":
-          - link "baseline-host-c":
-            - /url: "#dossier?kind=server&q=baseline-host-c&id=infra%2Fhost%2Fbaseline-3"
-        - cell "10.30.0.2":
-          - link "10.30.0.2":
-            - /url: "#dossier?kind=address&q=10.30.0.2"
-        - cell "Not online"
-        - cell "On site"
-  - heading "Service Health" [level=2]
-  - text: deployed services
-  - 'button "About: Service Health"': "About: ⓘ"
-  - 'button "Options: Service Health"': "Options: ⋯"
-  - text: DNS 2/2 online Healthy DHCP 1 stopped · 1/2 up Review Security only part of the list arrived Unknown
-  - heading "Host Apps" [level=2]
-  - text: Infoblox Portal 1
-  - 'button "About: Host Apps"': "About: ⓘ"
-  - 'button "Options: Host Apps"': "Options: ⋯"
-  - table:
-    - rowgroup:
-      - row "Name Host ID Apps":
-        - columnheader "Name"
-        - columnheader "Host ID"
-        - columnheader "Apps"
-    - rowgroup:
-      - row "baseline-onprem-a ophid-baseline-1 2":
-        - cell "baseline-onprem-a":
-          - link "baseline-onprem-a":
-            - /url: "#dossier?kind=server&q=baseline-onprem-a"
-        - cell "ophid-baseline-1"
-        - cell "2"
-  - heading "Jobs" [level=2]
-  - text: recent 1
-  - 'button "About: Jobs"': "About: ⓘ"
-  - 'button "Options: Jobs"': "Options: ⋯"
-  - table:
-    - rowgroup:
-      - row "Created Type Status User":
-        - columnheader "Created"
-        - columnheader "Type"
-        - columnheader "Status"
-        - columnheader "User"
-    - rowgroup:
-      - row "Jan 1, 2026, 9:00 AM discovery Completed baseline-operator":
-        - cell "Jan 1, 2026, 9:00 AM"
-        - cell "discovery"
-        - cell "Completed"
-        - cell "baseline-operator"
-  - heading "DNS forwarding proxies" [level=2]
-  - text: from the Infoblox Portal 1
-  - 'button "About: DNS forwarding proxies"': "About: ⓘ"
-  - 'button "Options: DNS forwarding proxies"': "Options: ⋯"
-  - table:
-    - rowgroup:
-      - row "Name Status":
-        - columnheader "Name"
-        - columnheader "Status"
-    - rowgroup:
-      - row "baseline-dfp Online":
-        - cell "baseline-dfp"
-        - cell "Online"
+      - text: ": 2."

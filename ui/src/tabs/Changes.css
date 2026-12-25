@@ -1,5 +1,4 @@
-/* All changes: one line of facts above the table, and the four tiles about
-   people, which show with every panel. */
+/* Facts above the table and the counts for changes by people. */
 .chg-line-top { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 20px; min-height: 32px; color: var(--color-muted); font-size: var(--text-copy); }
 .chg-activity { margin-inline-start: auto; color: var(--color-link); font-weight: 500; }
 @media (hover: hover) { .chg-activity:hover { text-decoration: underline; } }
@@ -12,11 +11,10 @@
 .chg-table .chg-bad { color: var(--color-crit); font-weight: 500; }
 .chg-table .chg-more td { height: 40px; padding-block: 0; }
 
-.chg-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border-block: 1px solid var(--color-border) }
-.chg-tile { display: flex; flex-direction: column; gap: 6px; padding: 12px 16px 10px; border-right: 1px solid var(--color-border); min-width: 0; color: var(--ov-ink2) }
-.chg-tile:last-child { border-right: 0 }
-.chg-tile .ov-num { color: var(--text, var(--ov-ink)) }
-.chg-tile .ov-num.chg-alarm { color: var(--ov-crit) }
+.chg-counts { display: flex; flex-wrap: wrap; gap: 6px 20px; font-size: var(--text-copy); }
+.chg-counts .chg-count { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 6px; color: var(--ov-ink2); }
+.chg-counts .chg-count .ov-num { font: inherit; letter-spacing: normal; color: var(--text, var(--ov-ink)); }
+.chg-counts .chg-count .chg-alarm { color: var(--ov-crit); }
 .chg-line { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
 .chg-do { color: var(--ov-muted) }
 

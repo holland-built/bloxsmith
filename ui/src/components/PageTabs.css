@@ -20,3 +20,4 @@
 }
 .page-tabs button:focus-visible { outline: 2px solid var(--color-link); outline-offset: 2px }
 .page-tabs span { color: var(--color-crit); font-size: var(--text-hint) }
+.page-panels > * { grid-column: 1 / -1 !important }

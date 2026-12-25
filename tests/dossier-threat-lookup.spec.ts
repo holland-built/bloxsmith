@@ -46,6 +46,7 @@ test('a domain searched from the header shows its match and Block and Unblock, w
   await page.goto('/#overview');
   await searchFor(page, Q);
   await expect(page).toHaveURL(/#dossier\?q=bad\.example\.com/);
+  await page.locator('#sr-lookup button[aria-controls="sr-lookup-body"]').click();
   const lookup = page.locator('[data-threat-lookup]');
   await expect(lookup.getByText('match.example')).toBeVisible();
   await expect(page.locator('[data-dossier-panel]').getByText('MALICIOUS', { exact: true })).toBeVisible();
@@ -74,6 +75,7 @@ test('a domain searched while on the AI page opens its result and is never sent 
   await page.goto('/#ai');
   await expect(page.getByRole('textbox', { name: 'Ask a question or describe a job' })).toBeVisible();
   await searchFor(page, Q);
+  await page.locator('#sr-lookup button[aria-controls="sr-lookup-body"]').click();
   await expect(page.locator('[data-threat-lookup]').getByText('match.example')).toBeVisible();
   await expect(page).toHaveURL(/#dossier\?q=bad\.example\.com/);
   expect(sent).toBe(0);
@@ -85,6 +87,7 @@ test('Look up again asks for both parts again', async ({ page }) => {
   await page.route('**/api/dossier*', (r) => { dossiers += 1; return r.fulfill(json(DOSSIER)); });
   page.on('request', (r) => { if (r.url().includes('/api/threat-lookup')) lookups += 1; });
   await page.goto(`/#dossier?q=${Q}`);
+  await page.locator('#sr-lookup button[aria-controls="sr-lookup-body"]').click();
   await expect(page.locator('[data-threat-lookup]').getByText('match.example')).toBeVisible();
   await page.getByRole('button', { name: 'Look up again' }).click();
   await expect.poll(() => [dossiers, lookups]).toEqual([2, 2]);
@@ -95,6 +98,7 @@ test('on a read-only account the check says changes are off and why, and nothing
   let writes = 0;
   await page.route('**/api/block-domain', (r) => { writes += 1; return r.fulfill(json({ ok: true })); });
   await page.goto(`/#dossier?q=${Q}`);
+  await page.locator('#sr-lookup button[aria-controls="sr-lookup-body"]').click();
   await page.getByRole('button', { name: 'Block this website' }).click();
   const off = siteReview(page).getByRole('button', { name: 'Preview only, changes are off' });
   await expect(off).toBeDisabled();
@@ -107,6 +111,7 @@ test('on a read-only account the check says changes are off and why, and nothing
 test('Block without the dashboard token says to set it', async ({ page }) => {
   await page.route('**/api/block-domain', (r) => r.fulfill(json({ ok: false, error: 'unauthorized' }, 401)));
   await page.goto(`/#dossier?q=${Q}`);
+  await page.locator('#sr-lookup button[aria-controls="sr-lookup-body"]').click();
   await page.getByRole('button', { name: 'Block this website' }).click();
   await confirmSite(page);
   await expect(siteReview(page).getByText('A dashboard token is required. Open Settings at the top right, then Security, and enter the dashboard token.')).toBeVisible();
@@ -114,6 +119,7 @@ test('Block without the dashboard token says to set it', async ({ page }) => {
 
 test('a name with no dot has matches but no Block', async ({ page }) => {
   await page.goto('/#dossier?q=printer02');
+  await page.locator('#sr-lookup button[aria-controls="sr-lookup-body"]').click();
   const lookup = page.locator('[data-threat-lookup]');
   await expect(lookup.getByText('match.example')).toBeVisible();
   await expect(page.locator('[data-website-check]')).toHaveCount(0);
@@ -123,6 +129,7 @@ test('a name with no dot has matches but no Block', async ({ page }) => {
 test('blocked for one domain does not carry to the next search', async ({ page }) => {
   await page.route('**/api/block-domain', (r) => r.fulfill(json({ ok: true, outcome: 'verified' })));
   await page.goto(`/#dossier?q=${Q}`);
+  await page.locator('#sr-lookup button[aria-controls="sr-lookup-body"]').click();
   await page.getByRole('button', { name: 'Block this website' }).click();
   await confirmSite(page);
   await expect(page.getByRole('button', { name: 'Unblock this website' })).toBeVisible();
@@ -138,6 +145,7 @@ test('cancelling a domain preview or searching another domain sends nothing', as
     return r.fulfill(json({ ok: true }));
   });
   await page.goto(`/#dossier?q=${Q}`);
+  await page.locator('#sr-lookup button[aria-controls="sr-lookup-body"]').click();
   const start = page.getByRole('button', { name: 'Block this website', exact: true });
   const add = page.getByRole('button', { name: 'Add it to the list' });
   await start.click();
@@ -157,12 +165,15 @@ test('cancelling a domain preview or searching another domain sends nothing', as
 test('a network page leads to the same lookup for that network', async ({ page }) => {
   await page.goto('/#dossier?q=10.0.0.0/24');
   await page.getByRole('link', { name: 'Look for 10.0.0.0/24 in threat records' }).click();
+  await page.locator('#sr-lookup button[aria-controls="sr-lookup-body"]').click();
   await expect(page.locator('[data-threat-lookup]').getByText('match.example')).toBeVisible();
 });
 
 test('a failed threat source no longer points at the AI page', async ({ page }) => {
   await page.route('**/api/dossier*', (r) => r.fulfill(json({ error: 'vault locked', locked: true }, 503)));
   await page.goto(`/#dossier?q=${Q}`);
+  await page.locator('#sr-lookup button[aria-controls="sr-lookup-body"]').click();
+  await page.locator('#sr-threat .sr-fold button').click();
   await expect(page.locator('[data-dossier-why="threat"]')).toBeVisible();
   await expect(page.locator('[data-dossier-why="threat"] a')).toHaveCount(0);
   await expect(page.locator('[data-dossier-panel]').getByText("Couldn't load Dossier")).toBeVisible();
@@ -175,6 +186,7 @@ for (const width of [1440]) {
     await page.route('**/api/threat-lookup*', (r) => r.fulfill(json({ entities: [row], availability: 'ok' })));
     await page.setViewportSize({ width, height: 900 });
     await page.goto(`/#dossier?q=${Q}`);
+    await page.locator('#sr-lookup button[aria-controls="sr-lookup-body"]').click();
     const region = page.locator('[data-threat-lookup] table').locator('..');
     await expect(region).toBeVisible();
     expect(await region.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);

@@ -44,6 +44,7 @@ const zoneCard = (page: import('@playwright/test').Page) => page.locator('[data-
 test('zones with issues come first in the zone list, A to Z within', async ({ page }) => {
   await setup(page, qps(3, () => 10));
   await page.goto('/#dns');
+  await page.getByRole('tab', { name: /^Zone details/ }).click();
   const first = zoneCard(page).locator('[data-ev-row] .ev-name');
   await expect(first.first()).toHaveText('yyy.example.');
   await expect(first.nth(1)).toHaveText('zzz.example.');
@@ -53,8 +54,7 @@ test('zones with issues come first in the zone list, A to Z within', async ({ pa
 test('the zone headline counts zones with issues once and opens them', async ({ page }) => {
   await setup(page, qps(3, () => 10));
   await page.goto('/#dns');
-  const tiles = page.getByRole('list', { name: 'Headline numbers' });
-  const zones = tiles.locator('[data-tile="zones"]');
+  const zones = page.locator('[data-dns-summary] a');
   await expect(zones).toContainText('2 with issues');
   await expect(zones).toContainText('of 6');
   // Zone issues are a warning on every page (lib/severity.js).
@@ -69,6 +69,7 @@ test('the zone headline counts zones with issues once and opens them', async ({ 
 test('Zone Counts lists issue kinds; a kind opens just those zones', async ({ page }) => {
   await setup(page, qps(3, () => 10));
   await page.goto('/#dns');
+  await page.getByRole('tab', { name: /^Zone details/ }).click();
   const kpis = page.locator('[data-panel-id="dns-zone-kpis"]');
   await expect(kpis.getByRole('button', { name: /^cache time too short: 1 zone\. Show them/ })).toBeVisible();
   await expect(kpis).toContainText('Forward5');
@@ -85,18 +86,20 @@ test('query rate: a series with no hour from yesterday shows no change at all', 
   // The old panel printed "▲ 25.0% vs 2h ago" here: 3 PM against 1 PM.
   await setup(page, qps(3, (i) => [100, 150, 125][i]));
   await page.goto('/#dns');
+  await page.getByRole('tab', { name: /^Traffic/ }).click();
   const hero = page.locator('[data-panel-id="dns-query-rate"]');
   await expect(hero.getByText('125', { exact: true })).toBeVisible();
   await expect(hero.getByText(/vs /)).toHaveCount(0);
-  await expect(page.locator('[data-tile="queries"]')).not.toContainText('vs');
+  await expect(page.locator('[data-dns-summary]')).not.toContainText('vs');
 });
 
 test('query rate: 24 hours compares with the same time yesterday, in grey', async ({ page }) => {
   await setup(page, qps(24, (i) => (i === 0 ? 10 : i === 23 ? 13 : 50)));
   await page.goto('/#dns');
+  await page.getByRole('tab', { name: /^Traffic/ }).click();
   const change = page.locator('[data-panel-id="dns-query-rate"] [data-qps-change]');
   await expect(change).toHaveText(/^▲ 30% vs yesterday/);
-  await expect(page.locator('[data-tile="queries"]')).toContainText('▲ 30% vs yesterday');
+  await expect(page.locator('[data-dns-summary]')).toContainText('▲ 30% vs yesterday');
   // A rise in traffic is not good news: the text is the muted grey, not green.
   const color = await change.evaluate((el) => getComputedStyle(el).color);
   const muted = await page.evaluate(() => {
@@ -113,10 +116,9 @@ test('query rate: 24 hours compares with the same time yesterday, in grey', asyn
 test('query rate: a missing latest reading is a dash with no change, never 0 or ▼ 100%', async ({ page }) => {
   await setup(page, qps(24, (i) => (i === 23 ? (null as unknown as number) : 10)));
   await page.goto('/#dns');
-  const tile = page.locator('[data-tile="queries"]');
-  await expect(tile).toContainText('—');
-  await expect(tile).not.toContainText(/\b0\b/);
-  await expect(tile).not.toContainText('100%');
+  const tile = page.locator('[data-dns-summary] span').first();
+  await expect(tile).toHaveText('DNS queries: not known');
+  await page.getByRole('tab', { name: /^Traffic/ }).click();
   const hero = page.locator('[data-panel-id="dns-query-rate"]');
   await expect(hero.locator('[data-qps-change]')).toHaveCount(0);
   await expect(hero.getByText('—', { exact: true })).toBeVisible();
@@ -127,6 +129,7 @@ for (const theme of ['light', 'dark']) {
     await page.addInitScript(t => localStorage.setItem('theme', t), theme);
     await setup(page, qps(3, () => 10));
     await page.goto('/#dns');
+    await page.getByRole('tab', { name: /^Zone details/ }).click();
     const row = page.locator('.dns-kind').first();
     // Panels above can still be loading and push the row from under the mouse.
     await expect(async () => {
@@ -144,6 +147,7 @@ for (const theme of ['light', 'dark']) {
     await page.addInitScript(t => localStorage.setItem('theme', t), theme);
     await setup(page, qps(3, () => 10));
     await page.goto('/#dns');
+    await page.getByRole('tab', { name: /^Zone details/ }).click();
     const row = zoneCard(page).locator('[data-ev-row]').filter({ hasText: 'yyy.example.' });
     await row.click();
     const detail = zoneCard(page).getByRole('region', { name: 'yyy.example. details' });

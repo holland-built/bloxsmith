@@ -1,0 +1,51 @@
+- tabpanel "Health Couldn't read all of it":
+  - heading "Service Health" [level=2]
+  - text: deployed services
+  - 'button "About: Service Health"': "About: ⓘ"
+  - text: DNS 2/2 online Healthy DHCP 1 stopped · 1/2 up Review Security only part of the list arrived Unknown
+  - heading "Host Status" [level=2]
+  - 'button "About: Host Status"': "About: ⓘ"
+  - group "Host Status chart":
+    - strong: "1"
+    - text: Not online 33%
+    - strong: "1"
+    - text: Review 33%
+    - strong: "1"
+    - text: Active 33%
+  - text: CPU and memory, latest reading
+  - table:
+    - rowgroup:
+      - row "Host CPU Memory":
+        - columnheader "Host"
+        - columnheader "CPU"
+        - columnheader "Memory"
+    - rowgroup:
+      - row /baseline-ns1 \d+% \d+%/:
+        - cell "baseline-ns1":
+          - link "baseline-ns1":
+            - /url: "#dossier?kind=server&q=baseline-ns1"
+        - cell /\d+%/
+        - cell /\d+%/
+      - row "baseline-ns2 5% not checked":
+        - cell "baseline-ns2":
+          - link "baseline-ns2":
+            - /url: "#dossier?kind=server&q=baseline-ns2"
+        - cell "5%"
+        - cell "not checked"
+  - text: "/DNS for all hosts together, last \\d+ hours: answer time \\d+ ms, timeouts \\d+ a second\\. Infoblox does not report these per host here\\./"
+  - heading "Jobs" [level=2]
+  - text: recent 1
+  - 'button "About: Jobs"': "About: ⓘ"
+  - table:
+    - rowgroup:
+      - row "Created Type Status User":
+        - columnheader "Created"
+        - columnheader "Type"
+        - columnheader "Status"
+        - columnheader "User"
+    - rowgroup:
+      - row /Jan 1, \d+, 9:\d+ AM discovery Completed baseline-operator/:
+        - cell /Jan 1, \d+, 9:\d+ AM/
+        - cell "discovery"
+        - cell "Completed"
+        - cell "baseline-operator"
