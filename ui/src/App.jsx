@@ -390,6 +390,7 @@ export default function App() {
   const searchable = switches.automation ? [
     { id: 'history?view=audit', label: 'Audit log' },
     { id: 'made?show=deleted', label: 'Deleted' },
+    { id: 'made?other=1', label: 'Delete any item' },
   ] : []
   const Active = PAGES.find((t) => t.id === tab)?.el ?? Moved
 
