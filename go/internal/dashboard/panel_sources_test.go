@@ -66,8 +66,8 @@ func TestPanelSources_FactsHoldTogether(t *testing.T) {
 			t.Errorf("%s: a | would break the docs table", p.ID)
 		}
 	}
-	if len(seen) != 75 {
-		t.Errorf("%d panels, want 75", len(seen))
+	if len(seen) != 76 {
+		t.Errorf("%d panels, want 76", len(seen))
 	}
 }
 
