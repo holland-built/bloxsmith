@@ -375,7 +375,8 @@ func (d *Deps) withWriteLock(next http.Handler) http.Handler {
 		path := strings.SplitN(r.URL.Path, "?", 2)[0]
 		// An old network request is gone even on read-only accounts or
 		// accounts that require a change reference. Never dispatch it.
-		if path == "/api/desk/run" && r.Method == http.MethodPost && formBody(r)["job"] == "network" {
+		if r.Method == http.MethodPost && (strings.TrimRight(path, "/") == "/api/edit/subnet" ||
+			(path == "/api/desk/run" && formBody(r)["job"] == "network")) {
 			d.goneToProxblox(w, r)
 			return
 		}

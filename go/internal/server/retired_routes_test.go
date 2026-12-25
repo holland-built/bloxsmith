@@ -5,6 +5,8 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+
+	"bloxsmith/internal/edit"
 )
 
 // The two answers, written out here and not read from retired.go, so a changed
@@ -129,8 +131,8 @@ func TestRetiredRoutesAnswerGoneAndSendNothing(t *testing.T) {
 	}
 }
 
-// Two moved jobs shared an address with something that stays: Create a network
-// was one job of /api/desk/run, and /api/lists/items read any list by its id.
+// Moved jobs shared addresses with something that stays: Create a network
+// was one job of /api/desk/run and the item editor, and /api/lists/items read any list by its id.
 // Those forms answer 410 too, send nothing, and record no run.
 func TestMovedJobsOnSharedRoutesAnswerGoneAndSendNothing(t *testing.T) {
 	const network = `"job":"network","input":{"space_id":"ipam/ip_space/s","block_id":"ipam/address_block/b","cidr":24,"name":"one"}`
@@ -138,6 +140,9 @@ func TestMovedJobsOnSharedRoutesAnswerGoneAndSendNothing(t *testing.T) {
 		name, method, path, body string
 		writable                 bool
 	}{
+		{"editor preview", "POST", "/api/edit/subnet", `{"block_id":"ipam/address_block/b","cidr":24,"dry":true}`, true},
+		{"editor create", "POST", "/api/edit/subnet", `{"block_id":"ipam/address_block/b","cidr":24,"dry":false}`, true},
+		{"editor create, read-only account", "POST", "/api/edit/subnet/", `{"block_id":"ipam/address_block/b","cidr":24,"dry":false}`, false},
 		{"network preview", "POST", "/api/desk/run", `{` + network + `,"dry":true}`, true},
 		{"network build", "POST", "/api/desk/run", `{` + network + `,"dry":false}`, true},
 		{"network build, read-only account", "POST", "/api/desk/run", `{` + network + `,"dry":false}`, false},
@@ -148,6 +153,7 @@ func TestMovedJobsOnSharedRoutesAnswerGoneAndSendNothing(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			_, d, hits := lockedTestServer(t)
 			d.StateDir = t.TempDir()
+			d.Edit = edit.New(d.Rest)
 			tenant, _ := d.writeIdentity()
 			d.Vault.SetWritable(tenant, tc.writable)
 			d.Vault.SetRequireRef(tenant, false)

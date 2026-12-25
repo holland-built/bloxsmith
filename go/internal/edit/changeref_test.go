@@ -111,26 +111,6 @@ func TestChangeRef_BlockCreate_StampsRefOnly(t *testing.T) {
 	builderWantField(t, req, "tags", map[string]any{"change_ref": testRef})
 }
 
-func TestChangeRef_SubnetCreate_TagPatch(t *testing.T) {
-	f := builderFakeServer(t, func(r builderReq) (int, string) {
-		switch {
-		case r.Method == http.MethodPost && r.Path == "/api/ddi/v1/ipam/address_block/block-1/nextavailablesubnet":
-			return 201, `{"results":[{"id":"ipam/subnet/s1","address":"10.0.5.0"}]}`
-		case r.Method == http.MethodPatch && r.Path == "/api/ddi/v1/ipam/subnet/s1":
-			return 200, `{"result":{"id":"ipam/subnet/s1","address":"10.0.5.0"}}`
-		}
-		return 500, `{}`
-	})
-	f.client().SubnetCreate(M{"block_id": "ipam/address_block/block-1", "cidr": float64(24),
-		"name": "n", "comment": "c", "change_ref": testRef, "dry": false})
-	calls := f.calls()
-	if len(calls) != 2 {
-		t.Fatalf("%d calls", len(calls))
-	}
-	builderWantField(t, calls[1], "comment", "[CHG0012345] c")
-	builderWantField(t, calls[1], "tags", map[string]any{"Name": "n", "made_by": "bloxsmith", "change_ref": testRef})
-}
-
 func TestChangeRef_DNSRecordCreate(t *testing.T) {
 	f := builderFakeServer(t, okRoute("/api/ddi/v1/dns/record"))
 	f.client().DNSRecordCreate(M{"zone_id": "dns/auth_zone/z1", "type": "A", "name_in_zone": "www",

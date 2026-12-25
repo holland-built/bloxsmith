@@ -8,7 +8,7 @@ import (
 	"testing"
 )
 
-func TestSubnetCreateExactAddressForRestore(t *testing.T) {
+func TestRestoreSubnetExactAddressForRestore(t *testing.T) {
 	writes := 0
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
@@ -38,17 +38,21 @@ func TestSubnetCreateExactAddressForRestore(t *testing.T) {
 	defer srv.Close()
 	c := newTestClient(srv)
 	body := M{"block_id": "ipam/address_block/b-1", "address": "10.0.9.0", "cidr": 24, "name": "old network", "dry": true}
-	pre, code := c.SubnetCreate(body)
+	missing := M{"block_id": "b-1", "cidr": 24, "dry": false}
+	if _, status := c.RestoreSubnet(missing); status != 400 || writes != 0 {
+		t.Fatal("restore must require the saved address")
+	}
+	pre, code := c.RestoreSubnet(body)
 	if code != 200 || pre["ok"] != true || pre["would_create"].(M)["address"] != "10.0.9.0" || writes != 0 {
 		t.Fatalf("preview %d %v writes=%d", code, pre, writes)
 	}
 	body["dry"] = false
-	out, code := c.SubnetCreate(body)
+	out, code := c.RestoreSubnet(body)
 	if code != 201 || out["ok"] != true || writes != 1 {
 		t.Fatalf("apply %d %v writes=%d", code, out, writes)
 	}
 	body["address"] = "11.0.0.0"
-	out, code = c.SubnetCreate(body)
+	out, code = c.RestoreSubnet(body)
 	if code != 400 || writes != 1 {
 		t.Fatalf("outside block: %d %v writes=%d", code, out, writes)
 	}

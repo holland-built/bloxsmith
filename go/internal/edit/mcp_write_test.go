@@ -42,12 +42,12 @@ func mcpWriteClient(srv *httptest.Server, f *fakeMCPWrites) *Client {
 // An MCP tagging PATCH whose outcome is unclear, or whose form was turned
 // down, is never sent again: a second PATCH right after could make the change
 // twice, or approve what was just refused.
-func TestSubnetTagging_MCPPatchIsNotResent(t *testing.T) {
+func TestSubnetUpdate_MCPPatchIsNotResent(t *testing.T) {
 	for _, err := range []error{rest.ErrWriteUnclear, rest.ErrFormDiffers} {
 		var writes []string
 		srv := inventoryServer(t, &writes)
 		f := &fakeMCPWrites{err: err}
-		res, status := mcpWriteClient(srv, f).SubnetCreate(M{"block_id": "ipam/address_block/block-1", "cidr": 24.0, "dry": false})
+		res, status := mcpWriteClient(srv, f).SubnetUpdate(M{"id": "ipam/subnet/s-1", "tags": M{"site": "lab"}, "dry": false})
 		if f.patches != 1 {
 			t.Fatalf("%v: want one PATCH, got %d", err, f.patches)
 		}

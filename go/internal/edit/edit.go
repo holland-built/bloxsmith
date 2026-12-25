@@ -225,9 +225,7 @@ func statusPhrase(status int) string {
 // || resp == nil` — so a 201 with an unreadable body was reported to the
 // operator as "create failed" and, being ok:false, was audited nowhere. The
 // object existed on the tenant with the screen saying it did not and the log
-// saying nothing at all. Nothing could find it again. This is the same family as
-// SubnetCreate's tagging_failed arm (see internal/server/edit.go): an outcome
-// that left a live object behind must still be recorded.
+// saying nothing at all. Nothing could find it again.
 //
 // WHAT THIS RESULT PROMISES. It claims nothing it cannot prove. There is no
 // "ok" key at all — ok:true would hand the caller a success with no id, and
@@ -292,8 +290,7 @@ func createdMaybe(what string, status int, alsoUnknown string) M {
 
 // createdUnreadable builds that result. `what` names the resource in operator
 // words ("DNS zone"); `alsoUnknown`, when non-empty, appends the one extra
-// consequence this particular call site carries (SubnetCreate cannot tag a
-// subnet whose id it never saw).
+// consequence this particular call site carries.
 func createdUnreadable(what string, status int, alsoUnknown string) M {
 	msg := fmt.Sprintf("Infoblox made this %s (%s), but Bloxsmith could not read it back: the %s EXISTS "+
 		"and its id is unknown here. Find it in this account before trying again, because that makes a second one",

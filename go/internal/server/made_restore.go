@@ -228,6 +228,9 @@ func restoreCreate(cli *edit.Client, kind string, input map[string]any) (map[str
 	if kind == "dns_record" {
 		return cli.DNSRecordCreate(input)
 	}
+	if kind == "subnet" {
+		return cli.RestoreSubnet(input)
+	}
 	return cli.Resources()[kind].Create(input)
 }
 

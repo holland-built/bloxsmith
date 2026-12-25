@@ -2,9 +2,7 @@ package edit
 
 import (
 	"net/http"
-	"net/http/httptest"
 	"strings"
-	"sync"
 	"testing"
 )
 
@@ -104,77 +102,6 @@ func TestReleaseNote_NamesEachKindOfResult(t *testing.T) {
 	}
 }
 
-// deleteAnswerServer puts a fixed answer to the Nth DELETE in front of the
-// inventory fake. after, when set, replaces the network list once the clean
-// subnet has been created, so the fresh check after it finds a clash.
-func deleteAnswerServer(t *testing.T, inner *httptest.Server, answerDelete, status int, after string) *httptest.Server {
-	t.Helper()
-	var mu sync.Mutex
-	deletes, created := 0, false
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		mu.Lock()
-		defer mu.Unlock()
-		if r.Method == http.MethodDelete {
-			deletes++
-			if deletes == answerDelete {
-				w.WriteHeader(status)
-				return
-			}
-		}
-		if r.Method == http.MethodPost && strings.HasSuffix(r.URL.Path, "/ipam/subnet") {
-			created = true
-		}
-		if created && after != "" && r.Method == http.MethodGet && strings.HasSuffix(r.URL.Path, "/ipam/subnet") {
-			w.Header().Set("Content-Type", "application/json")
-			rows := after
-			if r.URL.Query().Get("_offset") != "0" && r.URL.Query().Get("_order_by") != "" {
-				rows = ""
-			}
-			w.Write([]byte(`{"results":[` + rows + `]}`))
-			return
-		}
-		inner.Config.Handler.ServeHTTP(w, r)
-	}))
-	t.Cleanup(srv.Close)
-	return srv
-}
-
-func TestSubnetCreate_CleanupWithNoAnswerIsNotCalledFailed(t *testing.T) {
-	for _, tc := range []struct {
-		st   int
-		want string
-	}{
-		{500, "may or may not have been removed. Check it under Create or edit an item"},
-		{202, "may or may not have been removed. Check it under Create or edit an item"},
-		{403, "could not be removed"},
-	} {
-		var writes []string
-		srv := deleteAnswerServer(t, inventoryServer(t, &writes, ownSubnet), 1, tc.st, "")
-		res, _ := newTestClient(srv).SubnetCreate(M{"block_id": "ipam/address_block/block-1", "cidr": 24.0, "dry": false})
-		if msg := pyStr(res["error"]); !strings.Contains(msg, tc.want) {
-			t.Fatalf("status %d: error = %q, want %q", tc.st, msg, tc.want)
-		}
-	}
-}
-
-func TestSubnetReplace_CleanupWithNoAnswerIsNotCalledFailed(t *testing.T) {
-	clash := `{"id":"ipam/subnet/late","space":"ipam/ip_space/sp-1","address":"10.0.0.0","cidr":25}`
-	for _, tc := range []struct {
-		st   int
-		want string
-	}{
-		{500, "may or may not have been removed. Check it under Create or edit an item"},
-		{403, "could not be removed"},
-	} {
-		var writes []string
-		srv := deleteAnswerServer(t, inventoryServer(t, &writes), 2, tc.st, clash)
-		res, _ := newTestClient(srv).SubnetCreate(M{"block_id": "ipam/address_block/block-1", "cidr": 24.0, "dry": false})
-		if msg := pyStr(res["error"]); !strings.Contains(msg, tc.want) {
-			t.Fatalf("status %d: error = %q, want %q", tc.st, msg, tc.want)
-		}
-	}
-}
-
 func TestDelete_AnOddSuccessStatusIsUnknownNotFailed(t *testing.T) {
 	f := dispatchStatic(t, 202, `{}`)
 	res, _ := f.client().Delete("/api/ddi/v1/dns/record/r-1")
@@ -201,31 +128,6 @@ func TestReserveCreate_NoClearAnswerIsNotCalledRefused(t *testing.T) {
 	res, status := f.client().SelfserviceAllocate(reserveBody(false, M{"mac": "aa:bb:cc:dd:ee:01"}))
 	if status != 403 || !strings.Contains(pyStr(res["error"]), "refused") {
 		t.Fatalf("403 = %d %v, want the refusal kept", status, res)
-	}
-}
-
-func TestSubnetReplace_CleanCreateWithAnOddSuccessIsNotCalledFailed(t *testing.T) {
-	for _, tc := range []struct {
-		st   int
-		want string
-	}{{202, "may have been created"}, {204, "may have been created"}, {403, "instead failed"}} {
-		var writes []string
-		inner := inventoryServer(t, &writes)
-		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			if r.Method == http.MethodPost && strings.HasSuffix(r.URL.Path, "/ipam/subnet") {
-				w.WriteHeader(tc.st)
-				return
-			}
-			inner.Config.Handler.ServeHTTP(w, r)
-		}))
-		t.Cleanup(srv.Close)
-		res, status := newTestClient(srv).SubnetCreate(M{"block_id": "ipam/address_block/block-1", "cidr": 24.0, "dry": false})
-		if msg := pyStr(res["error"]); !strings.Contains(msg, tc.want) {
-			t.Fatalf("status %d: error = %q, want %q", tc.st, msg, tc.want)
-		}
-		if tc.st < 300 && status < 500 {
-			t.Fatalf("status %d: returned %d, which a browser reads as success", tc.st, status)
-		}
 	}
 }
 

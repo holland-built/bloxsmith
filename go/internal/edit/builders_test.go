@@ -15,11 +15,9 @@ import (
 // Lane A3 — the live create/update builders in resources.go, plus the
 // patchThenPut PATCH->PUT-on-405 fallback in edit.go.
 //
-// Scope, stated honestly: this file covers the NON-DRY halves of the five
+// Scope, stated honestly: this file covers the NON-DRY halves of the four
 // _edit_* create builders and the four update builders, the ObjectPath
-// traversal gate they all share, and the 405 fallback. SubnetCreate's dry-run
-// preview three-way split is owned by resources_test.go and is deliberately
-// NOT re-tested here. DNSRecord*, SelfserviceAllocate, Resources/Delete/With
+// traversal gate they all share, and the 405 fallback. DNSRecord*, SelfserviceAllocate, Resources/Delete/With
 // belong to the sibling lanes.
 //
 // Everything runs against net/http/httptest. No test in this file may ever
@@ -42,7 +40,7 @@ type builderReq struct {
 
 // builderFake is a recording upstream. Its route func MUST branch on
 // r.Method first and only then on path: POST, PATCH and PUT share the same
-// object paths in this package (SubnetCreate POSTs then PATCHes, patchThenPut
+// object paths in this package (patchThenPut
 // PATCHes then PUTs the identical path), so a path-keyed fake would answer the
 // wrong verb with the right-looking fixture and the test would go green for the
 // wrong reason.
@@ -328,8 +326,7 @@ func TestUpdateBuilders_NoFieldsIs400BeforeWire(t *testing.T) {
 // TestEditBuilders_DryDefaultsPreviewAndSendsNothing states the dry default
 // explicitly instead of assuming it: every _edit_* builder defaults dry to TRUE
 // (truthyDry), unlike the two DNS-record paths which default to FALSE/live
-// (boolPy, edit.go:300 — finding A-F3). SubnetCreate is excluded on purpose: its
-// dry path legitimately issues a preview GET and is owned by resources_test.go.
+// (boolPy, edit.go:300 — finding A-F3).
 // Mutation: truthyDry -> boolPy in any builder and the omitted-dry run hits the
 // wire.
 func TestEditBuilders_DryDefaultsPreviewAndSendsNothing(t *testing.T) {
@@ -510,229 +507,6 @@ func TestPatchThenPut_DoesNotRetryOnNon405(t *testing.T) {
 	}
 	req := f.wantOneCall(t)
 	builderWantMethodPath(t, req, http.MethodPatch, "/api/ddi/v1/dns/auth_zone/z1")
-}
-
-// --- subnet: SubnetCreate's non-dry half ------------------------------------
-
-// TestSubnetCreate_LiveCreateThenTagsForTeardown is the headline of this lane.
-// The non-dry path is create-then-PATCH-tags and the code's own comment says the
-// tags are "needed for teardown" — an untagged subnet silently survives every
-// teardown, forever, in a customer tenant. Nothing proved the tags ever left the
-// process. Mutations: (a) delete the PATCH block (resources.go:166-180) — the
-// second call disappears; (b) delete the Name default (resources.go:105-108) —
-// the PATCH tags lose "Name".
-func TestSubnetCreate_LiveCreateThenTagsForTeardown(t *testing.T) {
-	f := builderFakeServer(t, func(r builderReq) (int, string) {
-		switch {
-		case r.Method == http.MethodPost && r.Path == "/api/ddi/v1/ipam/address_block/block-1/nextavailablesubnet":
-			return 201, `{"results":[{"id":"ipam/subnet/s1","address":"10.0.5.0"}]}`
-		case r.Method == http.MethodPatch && r.Path == "/api/ddi/v1/ipam/subnet/s1":
-			return 200, `{"result":{"id":"ipam/subnet/s1","address":"10.0.5.0","tags":{"Name":"test-subnet","Env":"prod"}}}`
-		}
-		return 500, `{"error":"unrouted request"}`
-	})
-
-	res, status := f.client().SubnetCreate(M{
-		"block_id": "ipam/address_block/block-1", "cidr": float64(24),
-		"name": "test-subnet", "comment": "noc subnet",
-		"tags": M{"Env": "prod"}, "dry": false,
-	})
-	if status != 200 || res["ok"] != true {
-		t.Fatalf("SubnetCreate = (%v, %d), want ok:true 200", res, status)
-	}
-
-	calls := f.calls()
-	if len(calls) != 2 {
-		t.Fatalf("%d upstream requests, want 2 (allocate then tag): %+v", len(calls), calls)
-	}
-
-	// 1. the allocation POST — no body, cidr/count in the query string.
-	builderWantMethodPath(t, calls[0], http.MethodPost, "/api/ddi/v1/ipam/address_block/block-1/nextavailablesubnet")
-	if calls[0].Raw != "" {
-		t.Fatalf("allocation POST body = %q, want none", calls[0].Raw)
-	}
-	if got := calls[0].Query.Get("cidr"); got != "24" {
-		t.Fatalf("cidr query = %q, want 24", got)
-	}
-	if got := calls[0].Query.Get("count"); got != "1" {
-		t.Fatalf("count query = %q, want 1", got)
-	}
-
-	// 2. the tag PATCH — the teardown-critical half.
-	builderWantMethodPath(t, calls[1], http.MethodPatch, "/api/ddi/v1/ipam/subnet/s1")
-	builderWantField(t, calls[1], "tags", map[string]any{"Env": "prod", "Name": "test-subnet", "made_by": "bloxsmith"})
-	builderWantField(t, calls[1], "name", "test-subnet")
-	builderWantField(t, calls[1], "comment", "noc subnet")
-
-	subnet := asMap(res["subnet"])
-	if subnet == nil || subnet["id"] != "ipam/subnet/s1" {
-		t.Fatalf("subnet = %#v, want the PATCH result object", res["subnet"])
-	}
-}
-
-// TestSubnetCreate_CallerTagsWinOverNameDefault: the Name default must not
-// clobber an explicit Name the caller supplied (resources.go:106's exists check).
-func TestSubnetCreate_CallerTagsWinOverNameDefault(t *testing.T) {
-	f := builderFakeServer(t, func(r builderReq) (int, string) {
-		if r.Method == http.MethodPost {
-			return 201, `{"results":[{"id":"ipam/subnet/s1","address":"10.0.5.0","cidr":24}]}`
-		}
-		return 200, `{"result":{"id":"ipam/subnet/s1"}}`
-	})
-	_, status := f.client().SubnetCreate(M{
-		"block_id": "ipam/address_block/block-1", "cidr": float64(24), "name": "arg-name",
-		"tags": M{"Name": "explicit-name"}, "dry": false,
-	})
-	if status != 200 {
-		t.Fatalf("status = %d, want 200", status)
-	}
-	calls := f.calls()
-	if len(calls) != 2 {
-		t.Fatalf("%d upstream requests, want 2: %+v", len(calls), calls)
-	}
-	builderWantField(t, calls[1], "tags", map[string]any{"Name": "explicit-name", "made_by": "bloxsmith"})
-}
-
-// TestSubnetCreate_TagPatchIsRetriedExactlyOnce is the D2 proof. The network is
-// already live when the tag PATCH fails, and without those tags no teardown
-// query (_tfilter Site==...) can ever see it — so a transient blip on the
-// PATCH strands a real customer subnet. One retry of an idempotent PATCH clears
-// exactly that case. Bounded to ONE extra attempt: two upstream writes, no
-// more, and the second is the same body as the first.
-// Mutation: delete the retry write in resources.go -> one PATCH, ok:false, red.
-func TestSubnetCreate_TagPatchIsRetriedExactlyOnce(t *testing.T) {
-	patches := 0
-	f := builderFakeServer(t, func(r builderReq) (int, string) {
-		if r.Method == http.MethodPost {
-			return 201, `{"results":[{"id":"ipam/subnet/s1","address":"10.0.5.0","cidr":24}]}`
-		}
-		patches++
-		if patches == 1 {
-			return 500, `{"error":"transient tag write failure"}`
-		}
-		return 200, `{"result":{"id":"ipam/subnet/s1","tags":{"Name":"n","Site":"hq"}}}`
-	})
-
-	res, status := f.client().SubnetCreate(M{
-		"block_id": "ipam/address_block/block-1", "cidr": float64(24), "name": "n",
-		"tags": M{"Site": "hq"}, "dry": false,
-	})
-	if res["ok"] != true || status != 200 {
-		t.Fatalf("= (%v, %d), want ok:true 200 — the retried PATCH succeeded", res, status)
-	}
-
-	calls := f.calls()
-	if len(calls) != 3 {
-		t.Fatalf("%d upstream requests, want 3 (allocate, tag, one retry): %+v", len(calls), calls)
-	}
-	builderWantMethodPath(t, calls[0], http.MethodPost, "/api/ddi/v1/ipam/address_block/block-1/nextavailablesubnet")
-	for i := 1; i < 3; i++ {
-		builderWantMethodPath(t, calls[i], http.MethodPatch, "/api/ddi/v1/ipam/subnet/s1")
-		builderWantField(t, calls[i], "tags", map[string]any{"Site": "hq", "Name": "n", "made_by": "bloxsmith"})
-	}
-	if !reflect.DeepEqual(calls[1].Body, calls[2].Body) {
-		t.Fatalf("the retry body %#v differs from the first PATCH body %#v — the retry must resend the same tags",
-			calls[2].Body, calls[1].Body)
-	}
-	if subnet := asMap(res["subnet"]); subnet == nil || subnet["id"] != "ipam/subnet/s1" {
-		t.Fatalf("subnet = %#v, want the successful PATCH result object", res["subnet"])
-	}
-}
-
-// TestSubnetCreate_TaggingFailureNamesTheId: the network EXISTS upstream but is
-// untagged, so it is invisible to teardown. Reporting ok:true here would leak a
-// customer subnet permanently; the id must be returned so an operator can go
-// clean up. Post-D2 this arm is reached only after the retry ALSO failed — the
-// retry is bounded, so exactly two PATCHes are attempted and never a third, and
-// the just-created network is never deleted (no DELETE is issued at all).
-// tagging_failed is what lets the route layer audit the orphan's id
-// (server/edit.go editCreate). Mutation: resources.go's failure condition ->
-// false.
-func TestSubnetCreate_TaggingFailureNamesTheId(t *testing.T) {
-	f := builderFakeServer(t, func(r builderReq) (int, string) {
-		if r.Method == http.MethodPost {
-			return 201, `{"results":[{"id":"ipam/subnet/s1","address":"10.0.5.0","cidr":24}]}`
-		}
-		return 500, `{"error":"tag write rejected"}`
-	})
-
-	res, status := f.client().SubnetCreate(M{"block_id": "ipam/address_block/block-1", "cidr": float64(24), "name": "n", "dry": false})
-	if res["ok"] != false || status != 500 {
-		t.Fatalf("= (%v, %d), want ok:false 500", res, status)
-	}
-	if res["id"] != "ipam/subnet/s1" {
-		t.Fatalf("id = %v, want the created subnet's id so it can be cleaned up", res["id"])
-	}
-	if res["tagging_failed"] != true {
-		t.Fatalf("tagging_failed = %v, want true so the route layer audits the orphan's id", res["tagging_failed"])
-	}
-	if !strings.Contains(pyStr(res["error"]), "needed for teardown") {
-		t.Fatalf("error = %v, want it to say the tags were needed for teardown", res["error"])
-	}
-
-	calls := f.calls()
-	if len(calls) != 3 {
-		t.Fatalf("%d upstream requests, want 3 (allocate + PATCH + exactly one retry): %+v", len(calls), calls)
-	}
-	for _, c := range calls {
-		if c.Method == http.MethodDelete {
-			t.Fatalf("a just-created subnet was DELETEd on tag failure: %+v", c)
-		}
-	}
-}
-
-// TestSubnetCreate_NoFreeSubnetIsNotSuccess: a 2xx carrying no rows does not say
-// what happened, so it is neither a created subnet nor a "the block is full"
-// answer — and nothing must be PATCHed afterwards.
-func TestSubnetCreate_NoFreeSubnetIsNotSuccess(t *testing.T) {
-	f := builderFakeServer(t, func(builderReq) (int, string) {
-		return 201, `{"results":[]}`
-	})
-	res, status := f.client().SubnetCreate(M{"block_id": "ipam/address_block/block-1", "cidr": float64(24), "dry": false})
-	if resultOK(res) || res[CreatedUnreadableKey] != true || status != 502 {
-		t.Fatalf("= (%v, %d), want a may-exist result with 502", res, status)
-	}
-	if msg := pyStr(res["error"]); !strings.Contains(msg, "MAY EXIST") || strings.Contains(msg, "no free") {
-		t.Fatalf("error = %v, want the may-exist message", res["error"])
-	}
-	if got := f.count(); got != 1 {
-		t.Fatalf("%d upstream requests, want 1 (nothing to tag)", got)
-	}
-}
-
-func TestSubnetCreate_UpstreamFailureIsNotSuccess(t *testing.T) {
-	f := builderFakeServer(t, func(builderReq) (int, string) {
-		return 503, `{"error":"upstream down"}`
-	})
-	res, status := f.client().SubnetCreate(M{"block_id": "ipam/address_block/block-1", "cidr": float64(24), "dry": false})
-	if res["ok"] != false || status != 503 {
-		t.Fatalf("= (%v, %d), want ok:false 503", res, status)
-	}
-	if got := f.count(); got != 1 {
-		t.Fatalf("%d upstream requests, want 1 (no tagging after a failed create)", got)
-	}
-}
-
-func TestSubnetCreate_ValidationRefusedBeforeWire(t *testing.T) {
-	cases := []struct {
-		name string
-		body M
-		want string
-	}{
-		{"no block_id", M{"cidr": float64(24), "dry": false}, "block_id is required"},
-		{"no cidr", M{"block_id": "ipam/address_block/block-1", "dry": false}, "cidr is required"},
-		{"bad cidr", M{"block_id": "ipam/address_block/block-1", "cidr": "twenty-four", "dry": false}, "cidr must be an integer"},
-	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			f := builderRefuseAll(t)
-			res, status := f.client().SubnetCreate(tc.body)
-			if status != 400 || res["error"] != tc.want {
-				t.Fatalf("= (%v, %d), want 400 %q", res, status, tc.want)
-			}
-			f.wantNoCalls(t, "validation must refuse before any tenant write")
-		})
-	}
 }
 
 // --- address_block: BlockCreate ---------------------------------------------
@@ -1018,8 +792,8 @@ func TestBuilders_TransportErrorNeverRendersStatusZero(t *testing.T) {
 		{"ZoneUpdate", func(c *Client) (M, int) {
 			return c.ZoneUpdate(M{"id": "dns/auth_zone/z1", "comment": "c", "dry": false})
 		}, "Bloxsmith did not get an answer, so this may or may not have happened. Refresh and check before trying again."},
-		{"SubnetCreate", func(c *Client) (M, int) {
-			return c.SubnetCreate(M{"block_id": "ipam/address_block/b1", "cidr": 24.0, "dry": false})
+		{"RestoreSubnet", func(c *Client) (M, int) {
+			return c.RestoreSubnet(M{"block_id": "ipam/address_block/b1", "address": "10.0.0.0", "cidr": 24.0, "dry": false})
 		}, "could not read the address block: no answer from Infoblox"},
 		{"SubnetUpdate", func(c *Client) (M, int) {
 			return c.SubnetUpdate(M{"id": "ipam/subnet/s1", "name": "n", "dry": false})
@@ -1082,7 +856,7 @@ func TestBuilders_TransportErrorNeverRendersStatusZero(t *testing.T) {
 // answerFreecheckReads answers the reads the free-address check makes before a
 // create, as a tenant holding only block 10.0.0.0/8 in ipam/ip_space/sp-1:
 // freecheck's full inventory reads (the only requests sending _order_by) see
-// an empty tenant, and SubnetCreate's read of its block (_fields
+// an empty tenant, and RestoreSubnet's read of its block (_fields
 // address,cidr,space) gets that block. It reports whether it answered.
 func answerFreecheckReads(w http.ResponseWriter, r *http.Request) bool {
 	if r.Method != http.MethodGet {
