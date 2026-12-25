@@ -66,6 +66,7 @@ async function firstVisit(page: Page) {
 // The two lists on Automation share its heading; the browser title names the list.
 // Addresses keeps its older name, Networks, in the browser title and its Help.
 const TITLE: Record<string, string> = { '#network': 'Networks', '#network?minUtil=90&links=1': 'Networks' };
+const HISTORY_TAB: Record<string, string> = { '#history': 'History', '#history?view=audit': 'Audit log', '#made': 'Made in Bloxsmith' };
 async function expectPlace(page: Page, [, to, name]: Row) {
   const own = TITLE[to] ?? name;
   await expect.poll(() => page.evaluate(() => location.hash)).toBe(to);
@@ -77,6 +78,8 @@ async function expectPlace(page: Page, [, to, name]: Row) {
   await expect(page.getByRole('heading', { level: 1 }).first()).toHaveText(name);
   await expect(page).toHaveTitle(`${own} — Bloxsmith`);
   await expect(page.locator('main')).toHaveAccessibleName(`${own} page`);
+  // History's tabs share its heading and title, so the selected tab is what tells them apart.
+  if (HISTORY_TAB[to]) await expect(page.getByRole('tab', { name: HISTORY_TAB[to], exact: true })).toHaveAttribute('aria-selected', 'true');
   const current = page.locator('.calm-side a[aria-current="page"]');
   const id = to.split('?')[0];
   const parent = name === 'Overview' ? '#overview'
