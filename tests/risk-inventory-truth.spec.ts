@@ -106,6 +106,10 @@ test.describe('Incidents', () => {
     const card = panel(page, 'incidents-triage');
     const clear = card.getByRole('button', { name: 'Clear seen marks' });
     await expect(clear).toBeVisible();
+    // The temporary button is replaced when its component finishes loading.
+    // Measure the final header with its count in place.
+    await expect(clear).not.toHaveClass(/ax-button-plain/);
+    await expect(card.locator('[data-triage-count]')).toBeVisible();
     const c = (await clear.boundingBox())!;
     expect(c.height, '"Clear seen marks" stays on one line').toBeLessThan(40);
     const cardBox = (await card.boundingBox())!;
