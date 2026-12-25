@@ -111,7 +111,7 @@ test('another job’s address step cannot preview the kept Editor or lose its an
 });
 
 for (const width of [1440]) {
-  for (const route of ['lists', 'automate?job=edit']) {
+  for (const route of ['automate?job=dns', 'automate?job=edit']) {
     test(`${route} keeps one wide wizard without sideways scrolling at ${width}px`, async ({ page }) => {
       await page.setViewportSize({ width, height: 900 });
       await page.goto(`/#${route}`);

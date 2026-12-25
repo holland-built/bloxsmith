@@ -27,7 +27,7 @@ export async function expectStep(box: Locator, number: number, title: string) {
   await expect(box.getByRole('heading', { level: 2, name: title, exact: true })).toBeVisible();
 }
 
-export const FIRST: Record<string, string> = { ip: 'Choose a network', network: 'Choose an address block' };
+export const FIRST: Record<string, string> = { ip: 'Choose a network' };
 // Choosing a job and opening Where are separate actions. This helper never
 // fills an answer or jumps past a requirement.
 export async function startJob(page: Page, id: string) {
@@ -38,8 +38,8 @@ export async function startJob(page: Page, id: string) {
     await expectStep(box, 1, FIRST[id]);
     return page.locator(`[data-automate-job="${id}"]:visible`);
   }
-    await expectStep(box, 1, 'What do you want to do');
-    await box.getByRole('button', { name: 'Next', exact: true }).click();
+  await expectStep(box, 1, 'What do you want to do');
+  await box.getByRole('button', { name: 'Next', exact: true }).click();
   await expectStep(box, 2, 'Where');
   return page.locator(`[data-automate-job="${id}"]:visible`);
 }
@@ -52,9 +52,8 @@ export async function nextStep(box: Locator, number: number, title: string) {
 
 // What the jobs with steps of their own call their third and last ones, and
 // the button that makes it; the others share theirs.
-export const detailsTitle = (id: string) => ({ ip: 'Name the device', network: 'Name the network' }[id] ?? 'Details');
-export const resultTitle = (id: string) => ({ ip: 'Address reserved', network: 'Network created' }[id] ?? 'Built');
-export const NETWORK = 'Create network';
+export const detailsTitle = (id: string) => ({ ip: 'Name the device' }[id] ?? 'Details');
+export const resultTitle = (id: string) => ({ ip: 'Address reserved' }[id] ?? 'Built');
 
 /** Presses a card, or picks from the search box that stands in for a longer list. */
 export async function pickIn(box: Locator, label: string, value: string) {
@@ -78,13 +77,6 @@ export async function pickNetwork(box: Locator, space: string, network: string) 
   await pickIn(box, 'IP space', space);
   await pickIn(box, 'Network', network);
   await expectStep(box, 2, 'Name the device');
-}
-
-/** Create a network: the space, then the block, which opens the size step. */
-export async function pickBlock(box: Locator, space: string, block: string) {
-  await pickIn(box, 'IP space', space);
-  await pickIn(box, 'Address block', block);
-  await expectStep(box, 2, 'How big should it be?');
 }
 
 // These helpers walk the visible controls; they never change the address to

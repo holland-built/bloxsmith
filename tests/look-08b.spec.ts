@@ -3,15 +3,14 @@ import type { Locator, Page, Route } from '@playwright/test';
 import { installBaselineWorld } from './page-fixtures';
 import { pickOption } from './pick-option';
 
-// The setup checklist, Compare a site and Build a chart in the step-by-step
-// layout. Every account, answer and chart here is made up.
+// The setup checklist and Build a chart in the step-by-step layout. Every
+// account, answer and chart here is made up.
 
 test.use({ timezoneId: 'America/New_York', locale: 'en-US' });
 const json = (r: Route, body: unknown, status = 200) => r.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
 const A = 'baseline-tenant/-', B = 'baseline-tenant/second';
 const step = (page: Page, text: string) => expect(page.locator('[data-wizard]:visible .wizard-count strong')).toHaveText(text, { timeout: 20_000 });
 const foot = (page: Page) => page.locator('[data-wizard]:visible .wizard-nav');
-const back = (page: Page) => foot(page).getByRole('button', { name: 'Back', exact: true });
 const noSideways = (page: Page) => expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
 /** The header hears that another tab moved Bloxsmith to the second account. */
 async function switchAccount(page: Page) {
@@ -20,94 +19,6 @@ async function switchAccount(page: Page) {
   await page.evaluate(() => window.dispatchEvent(new Event('bx:write-target')));
   await moved;
 }
-
-// ---------- Compare a site ----------
-const MIXED = { found: true, site: 'dal-1', drifted: true, subnet_count: 3, summary: { total: 9, errors: 7, warnings: 2 }, drifts: [
-  ...Array.from({ length: 7 }, (_, i) => ({ category: 'subnets', severity: 'error', message: `Network 'n${i}' is missing` })),
-  { category: 'subnets', severity: 'warning', message: "Network 'old' exists in API but is not in the template" },
-  { category: 'tags', severity: 'warning', message: "Tag 'Env' on network 'voice': expected 'prod', live value is 'dev'" },
-] };
-async function compare(page: Page, reply: (r: Route) => unknown = (r) => json(r, MIXED)) {
-  await installBaselineWorld(page);
-  const sent: Record<string, unknown>[] = [];
-  await page.route('**/api/vault/write-target*', (r) => json(r, { known: true, tenant: A, label: 'First account', writable: false }));
-  await page.route('**/api/templates*', (r) => json(r, [{ name: 'site-a', type: 'site' }, { name: 'site-b', type: 'site' }]));
-  await page.route('**/api/ipam/spaces*', (r) => json(r, { spaces: [{ id: 's1', name: 'Default' }] }));
-  await page.route('**/api/drift/check', (r) => { sent.push(r.request().postDataJSON()); return reply(r); });
-  await page.goto('/#drift');
-  await step(page, '1 of 2');
-  return sent;
-}
-const template = (page: Page) => page.getByRole('combobox', { name: 'Template', exact: true });
-const go = (page: Page) => foot(page).getByRole('button', { name: 'Compare', exact: true });
-const answer = (page: Page) => page.locator('[data-drift-result]');
-
-test('4, 9: Compare sends one read per press and lists every difference with its counts', async ({ page }) => {
-  const sent = await compare(page);
-  await expect(go(page)).toBeDisabled();
-  await expect(page.locator('#drift-needs')).toHaveText('To compare, pick a template.');
-  await pickOption(template(page), 'site-a');
-  await go(page).click();
-  await step(page, '2 of 2');
-  expect(sent).toEqual([{ template: 'site-a' }]);
-  await expect(answer(page)).toContainText("site-a, compared with the template's own IP space");
-  await expect(answer(page)).toContainText('9 differences');
-  await expect(answer(page).locator('[data-drift-count]')).toHaveText(['7 missing, 1 extra', '1 changed']);
-  // Compare again stays in sight above a long list.
-  await expect(answer(page).getByRole('button', { name: 'Compare again' })).toBeInViewport();
-  await answer(page).getByRole('button', { name: '+2 more' }).click();
-  for (const d of MIXED.drifts) await expect(answer(page).getByText(d.message, { exact: true })).toBeVisible();
-  await back(page).click();
-  await step(page, '1 of 2');
-  await pickOption(page.getByRole('combobox', { name: 'IP space (optional)' }), 'Default');
-  await go(page).click();
-  await expect(answer(page)).toContainText('compared with the IP space Default');
-  await answer(page).getByRole('button', { name: 'Compare again' }).click();
-  await expect.poll(() => sent).toEqual([{ template: 'site-a' }, { template: 'site-a', ip_space: 'Default' }, { template: 'site-a', ip_space: 'Default' }]);
-});
-
-test('4: an empty answer, a list, no differences or a refusal is never read as a match or as no site', async ({ page }) => {
-  let reply: [unknown, number] = [{}, 200];
-  await compare(page, (r) => json(r, ...reply));
-  await pickOption(template(page), 'site-a');
-  for (const [what, status, body] of [['an empty answer', 200, {}], ['a refusal', 502, { error: 'the IP space could not be read' }], ['a list', 200, []], ['no list of differences', 200, { found: true, drifted: true }]] as const) await test.step(what, async () => {
-    reply = [body, status];
-    await go(page).click();
-    await expect(answer(page).getByRole('alert')).toContainText(status === 200 ? 'The answer could not be read' : 'the IP space could not be read');
-    await expect(answer(page)).not.toContainText(/Matches the template|No site in Infoblox|No differences/);
-    await back(page).click();
-    await step(page, '1 of 2');
-  });
-});
-
-test('3: Back, and the browser\'s Back, drop a comparison still on its way', async ({ page }) => {
-  const late: Route[] = [];
-  await compare(page, (r) => void late.push(r));
-  for (const way of ['button', 'browser']) {
-    await pickOption(template(page), 'site-a');
-    await go(page).click();
-    await step(page, '2 of 2');
-    await expect(answer(page)).toContainText('Comparing…');
-    if (way === 'button') await back(page).click(); else await page.goBack();
-    await step(page, '1 of 2');
-    await json(late.pop()!, MIXED);
-    await page.waitForTimeout(200);
-    await step(page, '1 of 2');
-    await expect(page.getByText('9 differences')).toHaveCount(0);
-  }
-});
-
-test('3: another Infoblox account drops the answer and the IP space of the one before', async ({ page }) => {
-  await compare(page);
-  await pickOption(template(page), 'site-a');
-  await pickOption(page.getByRole('combobox', { name: 'IP space (optional)' }), 'Default');
-  await go(page).click();
-  await expect(answer(page)).toContainText('9 differences');
-  await switchAccount(page);
-  await step(page, '1 of 2');
-  await expect(page.getByText('9 differences')).toHaveCount(0);
-  await expect(page.locator('[data-drift-form]')).not.toContainText('Default');
-});
 
 // ---------- Build a chart ----------
 const ROWS = [{ 'DnsActivityV1.device_name': 'ws-014.lab', 'DnsActivityV1.device_ip': '10.20.0.24', 'DnsActivityV1.total_query_count': '48211' }];
@@ -312,11 +223,11 @@ test('a save that ends after its page was left does not bring the page back', as
   await next(page, 'Add to a page').click();
   await next(page, 'Add').click();
   await expect.poll(() => !!held).toBe(true);
-  await follow(page, 'drift');
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Compare a site');
+  await follow(page, 'best-practices');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Setup check');
   await json(held!, { ok: true });
   await page.waitForTimeout(500);
-  await expect(page).toHaveURL(/#drift/);
+  await expect(page).toHaveURL(/#best-practices/);
 });
 
 test('after a lost reply, the same choices under another page or name are a chart of their own', async ({ page }) => {
@@ -463,7 +374,7 @@ test('8: a setting read again after a save, without success, says Could not chec
 
 // ---------- Size, themes and keyboard ----------
 for (const [on, sizes] of [['on a computer', [[1440, 900], [1024, 900]]], ['zoomed in', [[720, 450]]]] as [string, [number, number][]][])
-  test(`14: the three screens fit ${on} with no sideways scrolling`, async ({ page }) => {
+  test(`14: the two screens fit ${on} with no sideways scrolling`, async ({ page }) => {
     const each = async (look: (width: number, height: number) => Promise<void>) => { for (const [width, height] of sizes) { await page.setViewportSize({ width, height }); await look(width, height); } };
     await page.setViewportSize({ width: sizes[0][0], height: sizes[0][1] });
     await charts(page);
@@ -472,11 +383,6 @@ for (const [on, sizes] of [['on a computer', [[1440, 900], [1024, 900]]], ['zoom
     await each(() => noSideways(page));
     await next(page, 'Add to a page').click();
     await step(page, '2 of 3');
-    await each(() => noSideways(page));
-    await compare(page);
-    await pickOption(template(page), 'site-a');
-    await go(page).click();
-    await expect(answer(page)).toContainText('9 differences');
     await each(() => noSideways(page));
     await checklist(page);
     const box = await open(page);
@@ -491,14 +397,3 @@ for (const [on, sizes] of [['on a computer', [[1440, 900], [1024, 900]]], ['zoom
       }
     });
   });
-
-test('13: Compare works by keyboard alone, and focus follows the steps', async ({ page }) => {
-  await compare(page);
-  await pickOption(template(page), 'site-a');
-  await go(page).focus();
-  await page.keyboard.press('Enter');
-  await expect(page.getByRole('heading', { level: 2, name: 'What is different' })).toBeFocused();
-  await back(page).focus();
-  await page.keyboard.press('Enter');
-  await expect(page.getByRole('heading', { level: 2, name: 'What to compare' })).toBeFocused();
-});

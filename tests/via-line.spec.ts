@@ -1,5 +1,5 @@
 import { pickOption } from './pick-option';
-import { NETWORK, nextStep, pickBlock, startJob } from './wizard-helpers';
+import { nextStep, pickNetwork, startJob } from './wizard-helpers';
 import { test, expect, openSettings } from './fixtures';
 import { dataPayload, FIXED_NOW, HAS_FIXTURES, installBaselineWorld, installFixtures } from './page-fixtures';
 import SOURCES from '../ui/src/lib/panelSources.json';
@@ -58,48 +58,48 @@ test('a reply with no Infoblox call adds no line', async ({ page }) => {
   await expect(page.locator('[data-via]')).toHaveCount(0);
 });
 
-// A single change (one network) goes to the Infoblox MCP first. The line says
+// A single change (one address) goes to the Infoblox MCP first. The line says
 // so before Build, from /api/mcp/write-status, and after, from the reply.
-async function networkJob(page, status, replyVia) {
+async function addressJob(page, status, replyVia) {
   await installBaselineWorld(page);
   await page.route('**/api/mcp/write-status', (route) => json(route, status));
   await page.route('**/api/desk/spaces', (route) => json(route, { spaces: [
     { id: 'ipam/ip_space/a', name: 'Amsterdam Lab', yours: false, reason: '250 of 256 addresses free' },
   ] }));
+  await page.route('**/api/ipam/subnets*', (route) => json(route, { subnets: [{ id: 'ipam/subnet/s2', address: '10.2.1.0', cidr: 24, name: 'office-b' }] }));
   await page.route('**/api/ipam/blocks*', (route) => json(route, { blocks: [{ id: 'ipam/address_block/b1', address: '10.9.0.0', cidr: 16, name: 'lab-block' }] }));
   await page.route('**/api/desk/runs', (route) => json(route, { runs: [] }));
-  await page.route('**/api/desk/run', async (route) => {
+  await page.route('**/api/selfservice/allocate', async (route) => {
     const body = JSON.parse(route.request().postData() || '{}');
-    if (body.dry) return json(route, { ok: true, dry_run: true, would_create: { address: '10.9.4.0', cidr: 26 } });
-    return json(route, { ok: true, run: { id: 'r1', job: 'network', title: 'Network 10.9.4.0/26', status: 'built', objects: [] }, _via: replyVia });
+    if (body.dry) return json(route, { ok: true, dry_run: true, addresses: [{ address: '10.2.1.7' }] });
+    return json(route, { ok: true, addresses: [{ address: '10.2.1.7' }], _via: replyVia });
   });
-  const job = await startJob(page, 'network');
-  await pickBlock(job, 'ipam/ip_space/a', 'ipam/address_block/b1');
-  await job.getByRole('spinbutton', { name: 'How many devices need an address?' }).fill('50');
-  await nextStep(job, 3, 'Name the network');
-  await nextStep(job, 4, 'Check what will be made');
-  await expect(job.getByRole('button', { name: NETWORK, exact: true })).toBeVisible();
+  const job = await startJob(page, 'ip');
+  await pickNetwork(job, 'ipam/ip_space/a', 'ipam/subnet/s2');
+  await job.getByRole('textbox', { name: 'Name (optional)', exact: true }).fill('printer-02');
+  await nextStep(job, 3, 'Check what will be made');
+  await expect(job.getByRole('button', { name: 'Reserve an IP', exact: true })).toBeVisible();
   return job;
 }
 
 test('a single change says it goes through the Infoblox MCP, before and after', async ({ page }) => {
-  const job = await networkJob(page, { mcp: true, why: '' }, { mcp: 1, api: 0 });
+  const job = await addressJob(page, { mcp: true, why: '' }, { mcp: 1, api: 0 });
   // With what has to be read first; only the button is in the footer (step 8a).
   await expect(job.locator('[data-via]')).toHaveCount(1);
   await expect(job.locator('[data-via]')).toBeVisible();
   await expect(job.locator('[data-via]')).toHaveText('Through the Infoblox MCP');
-  await job.getByRole('button', { name: NETWORK, exact: true }).click();
+  await job.getByRole('button', { name: 'Reserve an IP', exact: true }).click();
   await expect(job.getByText(/Done\./)).toBeVisible();
   await expect(job.locator('[data-via]')).toHaveText('Made through the Infoblox MCP');
 });
 
 test('once Infoblox refused the approval, a change says it goes by the API, and why', async ({ page }) => {
   const WHY = "Infoblox refused MCP writes for this key";
-  const job = await networkJob(page, { mcp: false, why: WHY }, { mcp: 0, api: 1, why: WHY });
+  const job = await addressJob(page, { mcp: false, why: WHY }, { mcp: 0, api: 1, why: WHY });
   await expect(job.locator('[data-via]')).toHaveCount(1);
   await expect(job.locator('[data-via]')).toBeVisible();
   await expect(job.locator('[data-via]')).toHaveText(`Through the Infoblox API: ${WHY}`);
-  await job.getByRole('button', { name: NETWORK, exact: true }).click();
+  await job.getByRole('button', { name: 'Reserve an IP', exact: true }).click();
   await expect(job.getByText(/Done\./)).toBeVisible();
   await expect(job.locator('[data-via]')).toHaveText(`Used the Infoblox API: ${WHY}. MCP writes may not be switched on yet, or the key lacks MCP Server Write.`);
 });

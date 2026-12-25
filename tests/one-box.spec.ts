@@ -22,11 +22,19 @@ async function world(page: Page, n = 848) {
   await page.route('**/api/desk/spaces*', (r) => r.fulfill(json({ spaces: spaces(n) })));
   await page.route('**/api/ipam/spaces*', (r) => r.fulfill(json({ spaces: spaces(n) })));
 }
+const FORM = '/#automate?job=ip&more=1';
+const spaceBox = (page: Page) => page.locator('[data-automate-job]:not([hidden])').getByRole('combobox', { name: 'IP space', exact: true });
+// Start with the same closed, preselected box as a link from Addresses.
+// No keyboard or mouse events before the interaction under test.
 async function automate(page: Page, n?: number) {
   await world(page, n);
-  await page.goto('/#provision');
-  const box = page.locator('[data-automate-job]:not([hidden])').getByRole('combobox', { name: 'IP space', exact: true });
+  const ranked = page.waitForResponse('**/api/desk/spaces*');
+  const networks = page.waitForRequest('**/api/ipam/subnets*');
+  await page.goto(FORM + '&space=ipam%2Fip_space%2F0');
+  await Promise.all([ranked, networks]);
+  const box = spaceBox(page);
   await expect(box).toHaveValue('lab-IP-Space');
+  await expect(list(page)).toHaveCount(0);
   return box;
 }
 const list = (page: Page) => page.getByRole('listbox', { name: 'IP space', exact: true });
@@ -275,24 +283,30 @@ test('disabled: the box looks off and does not open', async ({ page }) => {
 
 test('a list of eight stays a dropdown, with the reason in brackets', async ({ page }) => {
   await world(page, 8);
-  await page.goto('/#provision');
-  const sel = page.locator('[data-automate-job]:not([hidden])').getByRole('combobox', { name: 'IP space', exact: true });
-  await expect(sel).toHaveValue('ipam/ip_space/0');
-  expect(await sel.evaluate((el) => el.tagName)).toBe('SELECT');
+  await page.goto(FORM);
+  const sel = spaceBox(page);
   await expect(sel.locator('option').nth(1)).toHaveText('lab-IP-Space (Matches your name)');
+  expect(await sel.evaluate((el) => el.tagName)).toBe('SELECT');
+  await sel.selectOption('ipam/ip_space/0');
+  await expect(sel).toHaveValue('ipam/ip_space/0');
 });
 
 test('a list that loads while its short dropdown has focus keeps the focus', async ({ page }) => {
   await world(page);
   let send = () => {};
   const held = new Promise<void>((ok) => { send = ok; });
-  await page.route('**/api/desk/spaces*', async (r) => { await held; await r.fulfill(json({ spaces: spaces(848) })); });
-  await page.goto('/#provision');
-  const box = page.locator('[data-automate-job]:not([hidden])').getByRole('combobox', { name: 'IP space', exact: true });
+  for (const list of ['desk', 'ipam']) await page.route(`**/api/${list}/spaces*`, async (r) => { await held; await r.fulfill(json({ spaces: spaces(848) })); });
+  await page.goto(FORM);
+  const box = spaceBox(page);
+  await expect(box).toHaveJSProperty('tagName', 'SELECT');
   await box.focus();
   send();
-  await expect(box).toHaveValue('lab-IP-Space');
+  await expect(box).toHaveJSProperty('tagName', 'INPUT');
   await expect(box).toBeFocused();
+  // And the next key goes to it.
+  await page.keyboard.type('default');
+  await page.keyboard.press('Enter');
+  await expect(box).toHaveValue('default-lab');
 });
 
 test('the list is not cut off by its card, and opens upward near the bottom of the screen', async ({ page }) => {

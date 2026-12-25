@@ -4,7 +4,7 @@ import { test, expect } from './fixtures';
 import type { Page } from '@playwright/test';
 import { installBaselineWorld, openJob, shownJob } from './page-fixtures';
 
-// The five quick jobs share one wizard. Old addresses still open their
+// The two quick jobs share one wizard. Old addresses still open their
 // matching job; the existing full forms keep their explicit links.
 
 const json = (body: unknown, status = 200) => ({ status, contentType: 'application/json', body: JSON.stringify(body) });
@@ -28,7 +28,6 @@ const OLD = [
   ['/#selfservice?task=record', 'dns', 'Add a DNS record'],
   ['/#selfservice?task=records', 'records', 'Edit DNS record'],
   ['/#selfservice?task=addresses', 'giveback', 'Return an IP'],
-  ['/#provision', 'network', 'Create a network'],
   ['/#editor', 'edit', 'Create or edit an item'],
 ] as const;
 
@@ -52,16 +51,6 @@ for (const [from, job, title] of OLD) {
     }
   });
 }
-
-test('#provision opens the full form, and Fewer options goes back to the short one', async ({ page }) => {
-  await fakeLists(page);
-  await page.goto('/#provision');
-  const job = shownJob(page);
-  await expect(job.locator('[data-provision-page]')).toBeVisible();
-  await job.getByRole('button', { name: 'Fewer options' }).click();
-  await expect(job.locator('[data-provision-page]')).toBeHidden();
-  await expect(job.getByRole('button', { name: 'More options' })).toBeVisible();
-});
 
 test('an Editor link keeps what it asked for', async ({ page }) => {
   await fakeLists(page);
@@ -92,13 +81,13 @@ test('History keeps the old New menu and editor links out of the way', async ({ 
   }
 });
 
-test('three plain choices share one steps bar and a pick moves to Where', async ({ page }) => {
+test('two plain choices share one steps bar and a pick moves to Where', async ({ page }) => {
   await fakeLists(page);
   await page.goto('/#automate');
   const box = wizard(page);
   await expectStep(box, 1, 'What do you want to do');
-  await expect(box.getByRole('radio')).toHaveCount(3);
-  for (const name of ['Reserve an IP', 'Add a DNS record', 'Create a network']) {
+  await expect(box.getByRole('radio')).toHaveCount(2);
+  for (const name of ['Reserve an IP', 'Add a DNS record']) {
     await expect(box.getByRole('radio', { name, exact: true })).toBeVisible();
   }
   // A choice opens its Where step; the chooser is no longer on screen.
@@ -215,10 +204,10 @@ test('printer-02 in the search is looked up, never asked', async ({ page }) => {
   expect(asked).toBe(0);
 });
 
-test('Describe a job keeps its direct link outside the five quick choices', async ({ page }) => {
+test('Describe a job keeps its direct link outside the two quick choices', async ({ page }) => {
   await fakeLists(page);
   await page.goto('/#automate');
-  await expect(wizard(page).getByRole('radio')).toHaveCount(3);
+  await expect(wizard(page).getByRole('radio')).toHaveCount(2);
   await expect(page.getByRole('textbox', { name: /^Find/ })).toHaveCount(0);
   await expect(page.getByRole('textbox', { name: 'Describe the job' })).toHaveCount(0);
   await page.goto('/#automate?job=describe');

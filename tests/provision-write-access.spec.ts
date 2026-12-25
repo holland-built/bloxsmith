@@ -1,11 +1,19 @@
-import { test, expect, openSettings } from './fixtures';
+import { test, expect } from './fixtures';
 import { installBaselineWorld } from './page-fixtures';
 
-// A read-only tenant refuses every Apply before it starts, and EventSource
-// cannot read why. The page used to show only "Stream connection error". It now
-// says the tenant is look only up front, offers the switch (admin only, with a
-// confirm step), lets Preview run (it changes nothing), and never opens an
-// Apply stream it knows will be refused.
+import { nextStep, pickNetwork, startJob } from './wizard-helpers';
+import type { Page } from '@playwright/test';
+
+// The same permission switch is available at review in Reserve an IP.
+async function review(page: Page) {
+  await page.route('**/api/desk/spaces*', r => json(r, { spaces: [{ id: 'ipam/ip_space/a', name: 'Lab' }] }));
+  await page.route('**/api/ipam/subnets*', r => json(r, { subnets: [{ id: 'ipam/subnet/s2', address: '192.0.2.0', cidr: 24 }] }));
+  await page.route('**/api/selfservice/allocate', r => json(r, { ok: true, dry_run: true, addresses: [{ address: '192.0.2.7' }] }));
+  const job = await startJob(page, 'ip');
+  await pickNetwork(job, 'ipam/ip_space/a', 'ipam/subnet/s2');
+  await nextStep(job, 3, 'Check what will be made');
+  await expect(job.locator('[data-write-preview]')).toBeVisible();
+}
 
 const READ_ONLY = { known: true, tenant: 'baseline-tenant/-', label: 'Baseline Tenant', writable: false };
 const WRITABLE = { ...READ_ONLY, writable: true };
@@ -27,9 +35,9 @@ test('an admin switches the tenant to read-write after a confirm step, and the n
     writable = true;
     return json(route, { ok: true });
   });
-  await page.goto('/#provision');
+  await review(page);
 
-  await page.getByRole('button', { name: 'Allow changes' }).click();
+  await page.getByRole('switch', { name: 'Allow changes' }).click();
   // Nothing is sent until the operator confirms.
   expect(posted).toEqual([]);
   await expect(page.getByText(/create and delete real DNS zones, networks, address blocks, DHCP ranges and\s+host records in Baseline Tenant/)).toBeVisible();
@@ -38,91 +46,33 @@ test('an admin switches the tenant to read-write after a confirm step, and the n
   // The tenant named on screen is the one sent, so a tenant switch in another
   // tab cannot turn this into a grant for a different tenant.
   expect(posted).toEqual([{ writable: true, id: 'baseline-tenant/-' }]);
-  await expect(page.getByText('Baseline Tenant is look only.')).toHaveCount(0);
+  await expect(page.getByText('Look only. To continue, allow changes for Baseline Tenant and preview again.')).toHaveCount(0);
 });
 
 test('Cancel leaves the tenant read-only and sends nothing', async ({ page }) => {
   const posted: unknown[] = [];
   await page.route('**/api/vault/write-target*', (route) => json(route, READ_ONLY));
   await page.route('**/api/vault/tenant-writable', (route) => { posted.push(1); return json(route, { ok: true }); });
-  await page.goto('/#provision');
+  await review(page);
 
-  await page.getByRole('button', { name: 'Allow changes' }).click();
+  await page.getByRole('switch', { name: 'Allow changes' }).click();
   await page.getByRole('button', { name: 'Cancel' }).click();
   expect(posted).toEqual([]);
-  await expect(page.getByText('Baseline Tenant is look only.')).toBeVisible();
+  await expect(page.getByText('Look only. To continue, allow changes for Baseline Tenant and preview again.')).toBeVisible();
 });
 
 test('a refused switch says why', async ({ page }) => {
   await page.route('**/api/vault/write-target*', (route) => json(route, READ_ONLY));
   await page.route('**/api/vault/tenant-writable', (route) => json(route, { ok: false, error: 'admin required' }, 403));
-  await page.goto('/#provision');
+  await review(page);
 
-  await page.getByRole('button', { name: 'Allow changes' }).click();
+  await page.getByRole('switch', { name: 'Allow changes' }).click();
   await page.getByRole('button', { name: 'Yes, allow changes' }).click();
   await expect(page.getByText('admin required')).toBeVisible();
-  await expect(page.getByText('Baseline Tenant is look only.')).toBeVisible();
-});
-
-test('a non-admin is told who can switch it, and gets no switch', async ({ page }) => {
-  await page.route('**/api/vault/write-target*', (route) => json(route, READ_ONLY));
-  await page.route('**/api/whoami*', (route) => json(route, { actor: 'baseline-viewer', role: 'viewer', tenant: 'baseline-tenant', token_auth: false }));
-  await page.goto('/#provision');
-
-  await expect(page.getByText('Baseline Tenant is look only.')).toBeVisible();
-  await expect(page.getByText('An admin can allow changes in Settings.')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Allow changes' })).toHaveCount(0);
+  await expect(page.getByText('Look only. To continue, allow changes for Baseline Tenant and preview again.')).toBeVisible();
 });
 
 test('a writable tenant shows no notice', async ({ page }) => {
-  await page.goto('/#provision');
+  await review(page);
   await expect(page.getByText(/is look only/)).toHaveCount(0);
-});
-
-test('on a DASHBOARD_TOKEN deployment the admin is read as admin, because whoami carries the token', async ({ page }) => {
-  // The server answers "admin" only when X-Auth-Token matches DASHBOARD_TOKEN
-  // (httpx.ResolveRole). Provision used to read whoami without the token, so an
-  // admin on a token deployment showed as VIEWER and lost the switch.
-  await page.addInitScript(() => localStorage.setItem('dashToken', 's3cret'));
-  await page.route('**/api/vault/write-target*', (route) => json(route, READ_ONLY));
-  await page.route('**/api/whoami*', (route) => {
-    const admin = route.request().headers()['x-auth-token'] === 's3cret';
-    return json(route, { actor: 'baseline', role: admin ? 'admin' : 'viewer', tenant: 'baseline-tenant', token_auth: admin });
-  });
-  await page.goto('/#provision');
-
-  await expect(page.getByText('Admin', { exact: true })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Allow changes' })).toBeVisible();
-});
-
-test('typing the token in Settings turns the viewer badge into admin without a reload', async ({ page }) => {
-  await page.route('**/api/vault/write-target*', (route) => json(route, READ_ONLY));
-  await page.route('**/api/whoami*', (route) => {
-    const admin = route.request().headers()['x-auth-token'] === 's3cret';
-    return json(route, { actor: 'baseline', role: admin ? 'admin' : 'viewer', tenant: 'baseline-tenant', token_auth: admin });
-  });
-  await page.goto('/#provision');
-  await expect(page.getByText('Viewer', { exact: true })).toBeVisible();
-
-  await openSettings(page);
-  await page.getByRole('dialog', { name: 'Settings' }).getByRole('button', { name: 'Security', exact: true }).click();
-  await page.getByLabel('Dashboard token').fill('s3cret');
-  await page.keyboard.press('Escape');
-
-  await expect(page.getByText('Admin', { exact: true })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Allow changes' })).toBeVisible();
-});
-
-test('a failed whoami read is retried instead of leaving an admin as viewer', async ({ page }) => {
-  let calls = 0;
-  await page.route('**/api/vault/write-target*', (route) => json(route, READ_ONLY));
-  await page.route('**/api/whoami*', (route) => {
-    calls += 1;
-    if (calls === 1) return json(route, { error: 'upstream' }, 502);
-    return json(route, { actor: 'baseline', role: 'admin', tenant: 'baseline-tenant', token_auth: false });
-  });
-  await page.goto('/#provision');
-
-  await expect(page.getByText('Admin', { exact: true })).toBeVisible({ timeout: 10_000 });
-  expect(calls).toBeGreaterThanOrEqual(2);
 });

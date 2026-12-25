@@ -10,7 +10,6 @@ import { installBaselineWorld, openTask } from './page-fixtures';
 
 const json = (route: import('@playwright/test').Route, body: unknown, status = 200) =>
   route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
-const sse = (...frames: unknown[]) => frames.map((f) => `data: ${JSON.stringify(f)}\n\n`).join('');
 
 const CHECKED = { spaces: 3, networks: 40, ranges: 14, reservations: 200, hosts: 12, read_at: '2026-11-17T10:00:00Z', age_seconds: 40 };
 const SKIP = { candidate: '10.16.8.0/24', reason: 'a DHCP range in corp-amer already uses 10.16.8.10 to 10.16.8.200' };
@@ -29,16 +28,6 @@ test.beforeEach(async ({ page }) => {
   await installBaselineWorld(page);
   await page.route('**/api/vault/write-target*', (route) =>
     json(route, { known: true, tenant: 't/-', label: 'Test Tenant', writable: true }));
-});
-
-test('Provision subnet preview says what it checked and what it skipped', async ({ page }) => {
-  await page.route('**/api/desk/spaces*', (route) => route.fulfill({ status: 404, body: '{}' }));
-  await page.route('**/api/provision/stream*', (route) => route.fulfill({ status: 200, contentType: 'text/event-stream',
-    body: sse({ step: 'Resolving block…' }, { done: true, subnet: { id: null, address: '10.16.9.0', cidr: 24 }, checked: CHECKED, skipped: [SKIP] }) }));
-  await page.goto('/#automate?job=network&more=1');
-  await pickOption(page.getByRole('main').getByRole('combobox').first(), { label: 'Baseline Space' });
-  await page.getByRole('button', { name: 'Preview', exact: true }).first().click();
-  await expectChecked(page.locator('[data-panel-id="provision-subnet-request"]'));
 });
 
 test('Automate: Reserve an IP preview says what it checked and what it skipped', async ({ page }) => {
@@ -92,16 +81,17 @@ test('Reserve an IP: the preview says what it checked, and a fresh read gives no
 // checked line counts it as shared.
 const LAB_TAIL = "That's fine if the two spaces are kept apart, like a separate lab. If devices in one can reach the other,";
 
-test('Provision subnet preview warns when another IP space also uses the network', async ({ page }) => {
-  await page.route('**/api/desk/spaces*', (route) => route.fulfill({ status: 404, body: '{}' }));
-  await page.route('**/api/provision/stream*', (route) => route.fulfill({ status: 200, contentType: 'text/event-stream',
-    body: sse({ step: 'Resolving block…' }, { done: true, subnet: { id: null, address: '10.4.0.0', cidr: 24 },
-      checked: { ...CHECKED, shared: 1 }, skipped: [],
-      warnings: [{ candidate: '10.4.0.0/24', space: 'default-TK-lab', object: '10.0.0.0/8', kind: 'address block', contains: true }] }) }));
-  await page.goto('/#automate?job=network&more=1');
-  await pickOption(page.getByRole('main').getByRole('combobox').first(), { label: 'Baseline Space' });
-  await page.getByRole('button', { name: 'Preview', exact: true }).first().click();
-  const panel = page.locator('[data-panel-id="provision-subnet-request"]');
+test('Editor: a subnet create preview warns when another IP space also uses the network', async ({ page }) => {
+  await page.route('**/api/edit/subnet', (route) => json(route, { ok: true, dry_run: true, would_create: { address: '10.4.0.0', cidr: 24 },
+    checked: { ...CHECKED, shared: 1 }, skipped: [],
+    warnings: [{ candidate: '10.4.0.0/24', space: 'default-TK-lab', object: '10.0.0.0/8', kind: 'address block', contains: true }] }));
+  await page.goto('/#editor?type=subnet');
+  await newEditorItem(page);
+  await pickOption(page.getByRole('combobox', { name: 'IP space' }), 'ipam/ip_space/baseline-1');
+  await pickOption(page.getByRole('combobox', { name: 'Address block' }), 'ipam/address_block/baseline-1');
+  await page.getByRole('spinbutton', { name: 'How many devices need an address?' }).fill('200');
+  await checkWizard(page);
+  const panel = wizard(page).locator('.wizard-preview');
   const warn = panel.locator('[data-shared-warning]');
   await expect(warn).toHaveText('Also used in another IP space. 10.4.0.0/24 sits inside 10.0.0.0/8 in IP space default-TK-lab. ' +
     `${LAB_TAIL} pick a different network.`);

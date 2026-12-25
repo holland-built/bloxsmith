@@ -95,7 +95,7 @@ test.describe('per-tenant write lock', () => {
     expect(String(res.body.tenant || '')).not.toBe('');
   });
 
-  test('a network stream is refused before it streams anything', async ({ page }) => {
+  test('the old network URL answers Gone without starting a stream', async ({ page }) => {
     await page.goto('/#overview');
 
     const res = await page.evaluate(async () => {
@@ -103,10 +103,10 @@ test.describe('per-tenant write lock', () => {
       return { status: r.status, type: r.headers.get('content-type') || '', body: await r.text() };
     });
 
-    expect(res.status).toBe(403);
+    expect(res.status).toBe(410);
     expect(res.type).toContain('application/json');
     expect(res.type).not.toContain('event-stream');
-    expect(res.body).toContain('read-only');
+    expect(JSON.parse(res.body)).toEqual({ ok: false, error: 'This job is now in Proxblox, so nothing was sent to Infoblox.' });
     // Nothing that reads like progress or a result.
     expect(res.body).not.toContain('data:');
     expect(res.body).not.toContain('succeeded');
