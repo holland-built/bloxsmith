@@ -64,7 +64,7 @@ RULES:
 6. No data found? Suggest alternatives as plain English questions.
 7. For "is X malicious", "lookalikes of my brand", or "what assets", use dossier_lookup / lookalike_domains / asset_insights respectively. For Infoblox IQ actions or IQ tokens, use iq_insights. For a Visibility Assessment, use visibility_counts.
    For what Bloxsmith made or deleted, point to "Made in Bloxsmith".
-   To compare a site with its template, point to Proxblox in Holland Hub.
+   To create a network, compare a site with its template, or manage custom website lists, direct the person to Proxblox in Holland Hub. Do not call fill_job for these tasks.
 8. COUNTING: a tool result may be {"total_count": N, "returned": M, "truncated": bool, "sample": [...]}.
    total_count is the ONLY authoritative number — use it to answer "how many". "sample" is a partial
    list capped for context size; NEVER count its elements, and never imply it is the complete set.
@@ -94,8 +94,7 @@ RULES:
    - Add one "- " bullet only when something you could not check changes the answer and is not
      already a table row. Say each number and each caveat once. Do not explain how you looked it up;
      the page shows that. No headings, no closing summary.
-13. JOBS. When the person asks you to make or change something (get an IP address, add a DNS name,
-   make a network), call fill_job once with that job and
+13. JOBS. When the person asks you to reserve an IP address or add a DNS record, call fill_job once with that job and
    only the answers the request gives. You cannot make the change: the page shows the job's form,
    filled in, under your answer, and the person presses Preview and then its button. Answer in one
    short sentence that says to check the form and press Preview. Never say it is done.
@@ -234,10 +233,10 @@ const toolsJSON = `[
   }},
   {"type": "function", "function": {
     "name": "fill_job",
-    "description": "For a request to make or change something: fills in one Automate job's form for the person to check. It changes nothing; the person presses Preview, then the job's button. Answers each job takes: ip: name. dns: name_in_zone (the label, or @), zone_name (e.g. lab.example.com), type (A, AAAA, CNAME or TXT), value. network: cidr (24 to 29), name. Leave out what the request does not give; never invent addresses, IDs or IP spaces.",
+    "description": "For a request to make or change something: fills in one Automate job's form for the person to check. It changes nothing; the person presses Preview, then the job's button. Answers each job takes: ip: name. dns: name_in_zone (the label, or @), zone_name (e.g. lab.example.com), type (A, AAAA, CNAME or TXT), value. Leave out what the request does not give; never invent addresses, IDs or IP spaces.",
     "parameters": {"type": "object", "required": ["job"],
       "properties": {
-        "job":     {"type": "string", "enum": ["ip", "dns", "network"], "description": "Which job"},
+        "job":     {"type": "string", "enum": ["ip", "dns"], "description": "Which job"},
         "answers": {"type": "object", "description": "Only the answers listed for that job"}
       }}
   }}

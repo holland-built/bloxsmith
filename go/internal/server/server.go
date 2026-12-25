@@ -49,7 +49,7 @@ type Deps struct {
 	Cache     *cache.Cache       // shared TTL cache (Phase 1d)
 	Dashboard *dashboard.Service // /api/data + hub fetchers (Phase 1d)
 	Edit      *edit.Client       // DNS + resource-editor write builders (Phase 1f)
-	Provision *provision.Engine  // provisioning engines + templates (Phase 1g)
+	Provision *provision.Engine  // tags on one address block
 	AI        *ai.Service        // /api/query NL assistant + LLM loop (Phase 1h)
 	Account   *account.Manager   // multi-account switching (Phase 1i)
 	// Runs is the job desk's record of what each Build made (internal/runs).
