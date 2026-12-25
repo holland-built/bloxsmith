@@ -860,7 +860,7 @@ export const HEALTH_REPORT = {
     { id: 'passed', severity: 'low', status: 'passed', title: 'Members have names and addresses', items: [] },
     { id: 'unknown', severity: 'low', status: 'unknown', title: 'Backup status', reason: 'The Portal did not report backups.', items: [] },
   ],
-  grids: { status: 'ok', label: 'Read', data: [{ key: 'corp-grid|10.0.0.1', name: 'corp-grid', gridmaster_ip: '10.0.0.1', members: 2 }] },
+  grids: { status: 'ok', label: 'Read', data: [{ connected: true, key: 'corp-grid|10.0.0.1', name: 'corp-grid', gridmaster_ip: '10.0.0.1', members: 2 }] },
   members: { status: 'ok', label: 'Read', data: [
     { id: 'gm', name: 'gm01.corp.example', role: 'Grid Master', status: 'online', version: '9.0.4', ip_address: '10.0.0.1', location: 'Chicago', grid: 'corp-grid', gridmaster_ip: '10.0.0.1' },
     { id: 'dns', name: 'dns01.corp.example', role: 'DNS and DHCP', status: 'offline', version: '9.0.1', ip_address: '10.0.0.2', location: { name: 'Dallas' }, grid: 'corp-grid', gridmaster_ip: '10.0.0.1' },
@@ -875,7 +875,10 @@ export const HEALTH_REPORT = {
 };
 
 const PER_PAGE: Record<string, Handler[]> = {
-  'health-report': [{ method: 'GET', path: '/api/health-report', body: HEALTH_REPORT, required: true }],
+  'health-report': [
+    { method: 'GET', path: '/api/health-report', body: HEALTH_REPORT, required: true },
+    { method: 'GET', path: '/api/grid-health', body: { rows: [{ where: 'Grid', check: 'Scheduled backups', value: 'On' }], read: { 'Backup schedule': true } }, required: true },
+  ],
   changes: [
     { method: 'GET', path: '/api/csp-audit', body: CSP_AUDIT, required: true },
     // Bloxsmith's own record on this computer, read only for Yesterday.

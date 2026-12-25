@@ -279,3 +279,52 @@ test('More facts presents each backend shape, keeps zero, and labels missing use
   expect(headings.indexOf('More facts')).toBeGreaterThan(headings.indexOf('1 check passed'));
   expect(headings.indexOf('More facts')).toBeLessThan(headings.indexOf('What this report could not see'));
 });
+
+test('only a picked connected Grid is read, with partial results on paper', async ({ page }) => {
+  await world(page);
+  const grids = [
+    { key: 'one|192.0.2.1', name: 'one', gridmaster_ip: '192.0.2.1', connected: true },
+    { key: 'two|192.0.2.2', name: 'two', gridmaster_ip: '192.0.2.2', connected: false },
+  ];
+  const requests: string[] = [];
+  await page.route('**/api/health-report', r => json(r, { ...HEALTH_REPORT, grids: { status: 'ok', data: grids } }));
+  await page.route('**/api/grid-health?*', r => {
+    const query = new URL(r.request().url()).searchParams;
+    requests.push(query.get('grid') || '');
+    expect(query.get('auto')).toBe('0');
+    return json(r, { rows: [
+      { where: 'Grid', check: 'Backup schedule', value: 'Not read — the Grid refused this read.', severity: 'unknown' },
+      { where: 'a.example', check: 'Database used', value: '43%' },
+    ], read: { 'Capacity and database percent': true } });
+  });
+  await page.goto('/#health-report');
+  const picker = report(page).getByRole('combobox', { name: 'Read one Grid' });
+  await expect(picker).toBeVisible();
+  await expect(picker.locator('option').last()).toHaveJSProperty('disabled', true);
+  await expect(picker.locator('option').last()).toContainText('Not connected');
+  expect(requests).toEqual([]);
+  await picker.press('End');
+  await expect(picker).toHaveValue(grids[0].key);
+  const table = report(page).getByRole('table', { name: 'Grid checks' });
+  await expect(table).toContainText('43%');
+  await expect(table).toContainText('Not read — the Grid refused');
+  await expect(report(page).locator('.hr-limits')).not.toContainText('Capacity and database percent');
+  await expect(report(page).locator('.hr-limits')).toContainText('Backup schedule');
+  expect(requests).toEqual([grids[0].key]);
+  await page.emulateMedia({ media: 'print' });
+  await expect(picker).toBeHidden();
+  await expect(table.getByText('43%')).toBeVisible();
+  await expect(table.getByText(/Not read — the Grid refused/)).toBeVisible();
+  await expect(report(page).getByRole('heading', { name: /Grid checks · one/ })).toBeVisible();
+});
+
+test('a single connected Grid reads automatically', async ({ page }) => {
+  await world(page);
+  const request = page.waitForRequest(r => new URL(r.url()).searchParams.has('grid'));
+  await page.goto('/#health-report');
+  const query = new URL((await request).url()).searchParams;
+  expect(query.get('auto')).toBe('1');
+  expect(query.get('grid')).toBe(HEALTH_REPORT.grids.data[0].key);
+  await expect(report(page).getByRole('table', { name: 'Grid checks' })).toContainText('Scheduled backups');
+  await expect(report(page)).toContainText('Different NIOS versions');
+});
