@@ -491,6 +491,9 @@ export default function App() {
 
   // The pages whose title sits in the top bar, named as the side menu names them.
   const calm = tab === 'overview' || tab === 'dns' || tab === 'network' || tab === 'infra' || tab === 'security'
+  // The browser title says History for #made, but its Help stays the Made page's,
+  // because that is where Delete and Remove are explained.
+  const helpAnchor = tab === 'made' ? PAGE_NAMES.made : activeLabel
   const calmTitle = tab === 'network' ? 'Addresses' : activeLabel
   const logo = brandDomain && <BrandLogoImg domain={brandDomain} bust={logoBust} className="h-5 w-5 rounded-mark" />
 
@@ -518,7 +521,7 @@ export default function App() {
                 <UpdateButton />
                 <details key={tab}><summary aria-label="Help and settings">•••</summary>
                   <div className="more-pages">
-                    <div className="frame-tools"><PageHelp anchor={activeLabel} /><PartsMenu open={partsOpen} setOpen={setPartsOpen} buttonRef={settingsBtnRef} note={settingsNote} onSettings={openSettings} /></div>
+                    <div className="frame-tools"><PageHelp anchor={helpAnchor} /><PartsMenu open={partsOpen} setOpen={setPartsOpen} buttonRef={settingsBtnRef} note={settingsNote} onSettings={openSettings} /></div>
                   </div>
                 </details>
               </header>
