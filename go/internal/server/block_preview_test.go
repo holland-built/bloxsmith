@@ -194,7 +194,12 @@ func TestNeverAddEditsStayLocalAndAccountBound(t *testing.T) {
 			}
 		}
 	}
-	request("GET", "", "", "", 200)
+	legacy, _ := json.Marshal(map[string]any{tenant: map[string]any{"never_add": []string{"Old.Example."}}})
+	if err := os.WriteFile(filepath.Join(d.StateDir, "site_lists.json"), legacy, 0600); err != nil {
+		t.Fatal(err)
+	}
+	request("GET", "", "", "", 200, "Old.Example.")
+	request("POST", tenant, "remove", "Old.Example.", 200)
 	request("POST", tenant, "add", "KEEP.example.com.", 200, "keep.example.com")
 	request("POST", tenant, "add", "keep.example.com", 200, "keep.example.com")
 	request("POST", "another", "remove", "keep.example.com", 409)

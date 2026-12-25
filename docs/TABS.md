@@ -611,7 +611,7 @@ Counts are findings, not unique devices. One device can appear more than once. N
 
 What it is for: Check DNS names that can cause problems on a network.
 When to use it: Use it to find risky names and the settings that refer to them.
-What it can change: The never-add list for this account in Bloxsmith. The results do not prove a name is blocked.
+What it can change: Look only. You can edit the never-add list locally without changing Infoblox. The results do not prove a name is blocked.
 
 ### How do I keep a name off the block list?
 

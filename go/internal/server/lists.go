@@ -85,11 +85,15 @@ func (d *Deps) listsNeverAddSet(w http.ResponseWriter, r *http.Request, b map[st
 	}
 	action, _ := b["action"].(string)
 	site, _ := b["site"].(string)
-	if (action != "add" && action != "remove") || !dashboard.IsDomain(site) {
+	if (action != "add" && action != "remove") || site == "" || (action == "add" && !dashboard.IsDomain(site)) {
 		d.json(w, r, 400, map[string]any{"ok": false, "error": "Enter a domain name such as example.com."})
 		return
 	}
-	saved, err := st.ChangeNeverAdd(tenant, dashboard.CanonDomain(site), action == "add")
+	// Remove the exact saved entry, even if it predates today's input rules.
+	if action == "add" {
+		site = dashboard.CanonDomain(site)
+	}
+	saved, err := st.ChangeNeverAdd(tenant, site, action == "add")
 	if err == sitelists.ErrFull {
 		d.json(w, r, 400, map[string]any{"ok": false, "error": err.Error()})
 		return

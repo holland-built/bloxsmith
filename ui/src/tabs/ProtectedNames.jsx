@@ -84,7 +84,7 @@ function NeverAddList() {
     })
     setSaving(false)
     if (!ok || data?.tenant !== list.tenant || !Array.isArray(data.sites)) {
-      setError(data?.error || 'Could not confirm the change. Reload to check the list.')
+      setError(data?.error && data.error !== 'network error' ? data.error : 'Could not confirm the change. Reload to check the list.')
       return
     }
     setList(data)
@@ -94,7 +94,7 @@ function NeverAddList() {
 
   return <section className="pn-box" aria-labelledby="never-add-title">
     <h2 id="never-add-title">Never-add list</h2>
-    <p>Risky names skips these domains when blocking lookups. Block this website warns you before blocking one. This list stays in Bloxsmith for this account.</p>
+    <p>List domains to keep out of block rules for this account. Block this website warns you about matching names. Editing this list won’t change any rules in Infoblox.</p>
     {error && <p role="alert">{error}</p>}
     {list ? <>
       <form className="pn-row mt-2" onSubmit={(e) => { e.preventDefault(); change('add', name.trim()) }}>

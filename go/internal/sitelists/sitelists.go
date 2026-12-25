@@ -59,7 +59,7 @@ func (s *State) NeverAdd(tenant string) ([]string, error) {
 	return sites, err
 }
 
-// ChangeNeverAdd adds or removes a single canonical domain.
+// ChangeNeverAdd adds a canonical domain or removes an exact saved name.
 func (s *State) ChangeNeverAdd(tenant, site string, add bool) ([]string, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
