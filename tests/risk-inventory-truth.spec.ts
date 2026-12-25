@@ -109,7 +109,7 @@ test.describe('Incidents', () => {
     const c = (await clear.boundingBox())!;
     expect(c.height, '"Clear seen marks" stays on one line').toBeLessThan(40);
     const cardBox = (await card.boundingBox())!;
-    for (const other of [card.getByRole('button', { name: /^About/ }), card.getByRole('button', { name: /^Options/ }), card.getByLabel('Filter incidents')]) {
+    for (const other of [card.getByRole('button', { name: /^About/ }), card.getByLabel('Filter incidents')]) {
       const o = (await other.boundingBox())!;
       expect(overlaps(c, o), 'the button does not run into its neighbours').toBe(false);
     }
@@ -122,7 +122,7 @@ test.describe('Incidents', () => {
 });
 
 test.describe('Panel header', () => {
-  test('C5: a short-title panel keeps its controls clear of the ⓘ and ⋯ buttons', async ({ page }) => {
+  test('C5: a short-title panel keeps its controls clear of the ⓘ button', async ({ page }) => {
     await page.setViewportSize({ width: 1024, height: 900 });
     await installBaselineWorld(page);
     await page.goto('/#incidents');
@@ -130,10 +130,9 @@ test.describe('Panel header', () => {
     const title = card.getByRole('heading', { name: 'Open incidents' });
     await expect(title).toBeVisible();
     const about = (await card.getByRole('button', { name: /^About/ }).boundingBox())!;
-    const menu = (await card.getByRole('button', { name: /^Options/ }).boundingBox())!;
     for (const control of [card.getByLabel('Filter incidents'), card.getByRole('button', { name: 'Clear seen marks' })]) {
       const c = (await control.boundingBox())!;
-      expect(overlaps(c, about) || overlaps(c, menu), 'the control is clear of the ⓘ and ⋯ buttons').toBe(false);
+      expect(overlaps(c, about), 'the control is clear of the ⓘ button').toBe(false);
     }
   });
 });

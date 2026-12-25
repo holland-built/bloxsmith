@@ -17,6 +17,7 @@ import { withSize } from '../lib/sizes.js'
 import { SERVICE_GROUPS, useOwnedServices } from '../lib/services.js'
 import { usePageRequest, setHashParams } from '../lib/hash.js'
 import { DASH, num } from '../lib/measured.js'
+import { useTick } from './overview/useTick.js'
 import { FULLEST, headlineLine, listParams, listStart, networkRows, readLine, sharedRanges, sortsFor, spacesFromOverlaps, tinyFullLine } from '../lib/networkRows.js'
 import { UTIL_CRIT, UTIL_WARN, utilBand } from '../lib/utilBands.js'
 import { MACHINE_TEXT } from '../lib/machineText.js'
@@ -695,6 +696,7 @@ function NetworkDetail({ row, checked, onSpace }) {
 }
 
 function ExhaustionTable({ panelId, via, subnets, totals, hp, subnetsStatus, loading, readFailed, readAtRef, spaces, shared, onSpace, items, unusedPaging }) {
+  useTick() // an identical read redraws nothing, and Last checked must still move on
   // Only a real percentage is a filter. Anything else in the address is ignored.
   const askedUtil = hp.minUtil?.trim() ? Number(hp.minUtil) : NaN
   const minUtil = isPercent(askedUtil) ? askedUtil : null

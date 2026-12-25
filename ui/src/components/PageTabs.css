@@ -12,6 +12,7 @@
   cursor: pointer;
   border-bottom: 3px solid transparent;
 }
+@media (pointer: coarse) { .page-tabs button { min-height: 44px } }
 .page-tabs button:hover { color: var(--color-link) }
 .page-tabs button[aria-selected="true"] {
   font-weight: 600;

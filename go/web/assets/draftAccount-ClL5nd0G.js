@@ -1,0 +1,1 @@
+import{fr as e,yt as t}from"./index-DG3asw9n.js";function n(){let n=e(`/api/vault/status`).data,r=e(n&&!n.active?`/api/desk/runs`:null).data;return t(n,r)}export{n as t};

@@ -485,7 +485,9 @@ for (const theme of ['dark', 'light'] as const) {
     // all four routes to fix one on #assets.
     const routes: Array<[route: string, floor: number]> = [
       ['#overview', 40],
-      ['#assets', 20],
+      // Devices and Coverage together hold 18 on the page fixture, and 16 with
+      // every /api/csp/asset read aborted, which must fail.
+      ['#assets', 17],
       // 10 since the calm look: one plain table with its values in ink, so a
       // loaded #changes on the page fixture holds 15 quiet-text elements, by design.
       ['#changes', 10],
@@ -495,12 +497,21 @@ for (const theme of ['dark', 'light'] as const) {
 
     for (const [route, floor] of routes) {
       await open(page, theme, route);
+      // Each source opens behind its name.
+      const closed = page.locator('.sr-fold button[aria-expanded="false"]');
+      while (route.startsWith('#dossier') && (await closed.count())) await closed.first().click();
       // The quiet-text family only. Other colours (accent links, severity pills)
       // are a separate question and are not what this file locks down.
       const samples = (await page.evaluate(
         (s) => (window as any).__sweep(s, false),
         QUIET_TEXT,
       )) as Sample[];
+      // The type chips and gaps are on their own tab since the page got tabs.
+      if (route === '#assets') {
+        await page.getByRole('tab', { name: /^Coverage/ }).click();
+        await settle(page, `${route} Coverage`);
+        samples.push(...(await page.evaluate((s) => (window as any).__sweep(s, false), QUIET_TEXT)) as Sample[]);
+      }
       expect(samples.length, `${route} rendered no quiet text to measure`).toBeGreaterThan(0);
       // Guards against a green run that measured nothing: the sample rows are
       // deduped by colour pair, so this counts the elements behind them. This

@@ -264,7 +264,7 @@ function Discovered({ feed }) {
   const stale = staleText(feed)
   const count = loading && !data ? 'checking'
     : error || data?.availability === 'error' || typeof data?.total !== 'number' ? 'not known' : data.total.toLocaleString()
-  return <><a className="text-link underline underline-offset-2" href="#assets">Discovered devices</a>: {count}{stale && `. ${stale}`}.</>
+  return <><a data-inline-control="" className="text-link underline underline-offset-2" href="#assets">Discovered devices</a>: {count}{stale && `. ${stale}`}.</>
 }
 
 // ---------- services that are down (Overview's landing) ----------
