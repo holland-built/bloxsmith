@@ -38,9 +38,7 @@ export default function Palette({ tabs, jobs = [], opens, onPick, search, onClos
     onClose()
     // A tab still goes through onPick, so App.jsx keeps owning tab navigation.
     // Items and search actions carry their own hash.
-    // The customer demo is a page of its own, outside the app.
-    if (t.url) window.location.assign(t.url)
-    else if (t.hash) window.location.hash = t.hash
+    if (t.hash) window.location.hash = t.hash
     else onPick(t.id)
   }
   // Take over from the box App.jsx showed until now. People type in that one
