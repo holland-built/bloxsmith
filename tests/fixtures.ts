@@ -1,4 +1,4 @@
-import { test as base, expect, type Locator, type Page, type TestInfo } from '@playwright/test';
+import { test as base, expect, type Page, type TestInfo } from '@playwright/test';
 import fs from 'node:fs';
 
 // scripts/dev-serve.sh restarts the server binary whenever go/**/*.go changes:
@@ -226,12 +226,8 @@ async function attachDiagnostics(
 
 export const EGRESS_OK_KEY = 'bx:ai-egress-ok';
 
-// Most specs use the full menu, so a page starts in Advanced unless the test (or
-// `test.use({ view: ... })`) says otherwise. null leaves this browser as a first
-// visit would find it; that and Novice are tests/look-05.spec.ts's job.
-export const test = base.extend<{ view: 'novice' | 'advanced' | null }>({
-  view: ['advanced', { option: true }],
-  page: async ({ page, baseURL, view }, use, testInfo) => {
+export const test = base.extend({
+  page: async ({ page, baseURL }, use, testInfo) => {
     const t0 = Date.now();
     const windowStartIso = new Date(t0 - 1000).toISOString();
     const diag = installDiagnostics(page, t0);
@@ -241,9 +237,6 @@ export const test = base.extend<{ view: 'novice' | 'advanced' | null }>({
     await page.addInitScript((key) => {
       try { if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify(['api.groq.com'])); } catch { /* no storage */ }
     }, EGRESS_OK_KEY);
-    if (view) await page.addInitScript((v) => {
-      try { if (localStorage.getItem('bloxsmith.panels') === null) localStorage.setItem('bloxsmith.panels', v); } catch { /* no storage */ }
-    }, view);
     const originalGoto = page.goto.bind(page);
     page.goto = (async (url: Parameters<Page['goto']>[0], options?: Parameters<Page['goto']>[1]) => {
       for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
@@ -306,26 +299,4 @@ export async function openSettings(page: Page) {
   await openPartsMenu(page);
   // With an update waiting the line says so after its name.
   await page.getByRole('dialog', { name: 'Parts and settings' }).getByRole('button', { name: /^Settings/ }).click();
-}
-
-/**
- * "Show every panel", in the same menu: on is every panel, off the short page.
- * Pressed with the mouse where it already is, because click() may scroll the
- * page first. The menu is closed again with Escape.
- */
-export async function showEveryPanel(page: Page, on: boolean) {
-  const press = async (what: Locator) => {
-    const b = (await what.boundingBox())!;
-    await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2);
-  };
-  await openMore(page);
-  const button = page.getByRole('button', { name: 'Parts and settings' });
-  await expect(button).toBeInViewport();
-  await press(button);
-  const every = page.getByRole('checkbox', { name: 'Show every panel' });
-  await expect(every).toBeVisible();
-  if (await every.isChecked() !== on) await press(every);
-  await expect(every).toBeChecked({ checked: on });
-  await page.keyboard.press('Escape');
-  await expect(every).toHaveCount(0);
 }

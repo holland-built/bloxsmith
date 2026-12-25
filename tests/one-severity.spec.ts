@@ -2,7 +2,6 @@ import { test, expect } from './fixtures';
 import { installBaselineWorld } from './page-fixtures';
 
 // The full menu.
-test.use({ view: 'advanced' });
 
 // Fix 2 (2026-11-24), "one problem, one severity, on every page". Each test
 // here failed on the code before it.

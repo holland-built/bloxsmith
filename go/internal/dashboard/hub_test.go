@@ -629,7 +629,7 @@ func TestHubDomainsLivePagingContracts(t *testing.T) {
 		case "/api/infra/v1/detail_hosts":
 			writeResults(w, nil)
 			return
-		case "/api/atcep/v1/roaming_devices":
+		case "/api/endpoints/atcep/v1/roaming_devices":
 			if q.Has("_order_by") {
 				http.Error(w, "Invalid order_by field: 'id'", 400)
 				return
@@ -749,7 +749,7 @@ func TestHubDomainsRoamingTotalAndIncompleteStatuses(t *testing.T) {
 		t.Run(mode, func(t *testing.T) {
 			var calls atomic.Int32
 			s := newDashboardTestService(t, func(w http.ResponseWriter, r *http.Request) {
-				if r.URL.Path != "/api/atcep/v1/roaming_devices" {
+				if r.URL.Path != "/api/endpoints/atcep/v1/roaming_devices" {
 					writeResults(w, nil)
 					return
 				}
@@ -805,7 +805,7 @@ func TestHubDomainsRoamingTotalAndIncompleteStatuses(t *testing.T) {
 }
 
 func TestHubDomainsErrorIsNotCached(t *testing.T) {
-	for _, path := range []string{"/api/atcfw/v1/security_policies", "/api/atcfw/v1/threat_feeds", "/api/atcfw/v1/named_lists", "/api/atcep/v1/roaming_devices", "/api/anycast/v1/accm/ac_runtime_statuses", "/api/atcdfp/v1/dfp_services", "/api/infra/v1/detail_hosts"} {
+	for _, path := range []string{"/api/atcfw/v1/security_policies", "/api/atcfw/v1/threat_feeds", "/api/atcfw/v1/named_lists", "/api/endpoints/atcep/v1/roaming_devices", "/api/anycast/v1/accm/ac_runtime_statuses", "/api/atcdfp/v1/dfp_services", "/api/infra/v1/detail_hosts"} {
 		t.Run(path, func(t *testing.T) {
 			var fail atomic.Bool
 			var calls atomic.Int32

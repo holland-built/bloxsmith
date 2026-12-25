@@ -123,19 +123,6 @@ test('Settings is a real dialog: focus goes in, stays in, and comes back', async
   await expect(page.getByRole('button', { name: 'Parts and settings' })).toBeFocused();
 });
 
-test('Show every panel is kept, and an old Novice or Advanced choice hides nothing', async ({ page }) => {
-  await page.addInitScript(() => { localStorage.setItem('bloxsmith.view', 'novice'); localStorage.setItem('purpose', 'demo'); localStorage.removeItem('bloxsmith.panels'); });
-  await page.goto('/#network');
-  await expect(page.locator('.calm-side .menu > a')).toHaveCount(6);
-  await openMore(page);
-  await page.getByRole('button', { name: 'Parts and settings' }).click();
-  const every = page.getByRole('checkbox', { name: 'Show every panel' });
-  const was = await every.isChecked();
-  await every.click();
-  await expect(every).toBeChecked({ checked: !was });
-  expect(await page.evaluate(() => localStorage.getItem('bloxsmith.panels'))).toBe(was ? 'novice' : 'advanced');
-});
-
 test('the same side menu follows every main destination and Settings', async ({ page }) => {
   await page.goto('/#overview');
   const side = page.locator('.calm-side');

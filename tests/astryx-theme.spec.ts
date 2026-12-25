@@ -9,7 +9,7 @@ for (const hasTouch of [false, true]) {
   test.describe(hasTouch ? 'touch' : 'mouse', () => {
     test.use({ hasTouch, viewport: { width: 1024, height: 900 } });
     for (const colorScheme of ['light', 'dark'] as const) {
-      test(`Inter is the computed font inside the ${colorScheme} Astryx Theme wrapper`, async ({ page }) => {
+      test(`Geist is the computed font inside the ${colorScheme} Astryx Theme wrapper`, async ({ page }) => {
         await page.emulateMedia({ colorScheme });
         await page.goto('/#overview');
         const wrapper = page.locator('#root > [data-astryx-theme="bloxsmith-house"]');
@@ -17,9 +17,9 @@ for (const hasTouch of [false, true]) {
         expect(await page.evaluate(() => matchMedia('(pointer: coarse)').matches)).toBe(hasTouch);
         await page.evaluate(() => document.fonts.ready);
         for (const element of [wrapper, wrapper.locator('h1'), wrapper.locator('button').first()]) {
-          await expect(element).toHaveCSS('font-family', /^Inter,/);
+          await expect(element).toHaveCSS('font-family', /^Geist,/);
         }
-        expect(await page.evaluate(() => [...document.fonts].some(f => f.family === 'Inter' && f.status === 'loaded'))).toBe(true);
+        expect(await page.evaluate(() => [...document.fonts].some(f => f.family === 'Geist' && f.status === 'loaded'))).toBe(true);
         expect(await page.evaluate(() => [...document.fonts].some(f => /Figtree/i.test(f.family)))).toBe(false);
         const body = await page.locator('body').evaluate(el => {
           const style = getComputedStyle(el);
@@ -49,7 +49,7 @@ for (const hasTouch of [false, true]) {
         expect(Number.isFinite(heading)).toBe(true);
         expect(heading).toBe(bodyLeading);
         await openSettings(page);
-        await expect(page.getByRole('dialog', { name: 'Settings' })).toHaveCSS('font-family', /^Inter,/);
+        await expect(page.getByRole('dialog', { name: 'Settings' })).toHaveCSS('font-family', /^Geist,/);
       });
     }
   });

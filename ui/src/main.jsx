@@ -38,7 +38,7 @@ function ThemedApp() {
   )
 }
 
-// Wait for Inter before the first draw. Tables and panel headers size their
+// Wait for Geist before the first draw. Tables and panel headers size their
 // columns by measuring text on a canvas, once, when they first render; if that
 // runs before the font arrives it measures the stand-in font and the columns
 // are sized for text that is then painted wider or narrower. The font is local
@@ -46,7 +46,7 @@ function ThemedApp() {
 // milliseconds; loading by weight alone fetches only that half. The
 // 1.5s cap means a missing font can delay the app, never stop it.
 const fontReady = document.fonts
-  ? Promise.all([document.fonts.load('400 14px Inter'), document.fonts.load('600 14px Inter')]).catch(() => {})
+  ? Promise.all([document.fonts.load('400 14px Geist'), document.fonts.load('600 14px Geist')]).catch(() => {})
   : Promise.resolve()
 const cap = new Promise((resolve) => setTimeout(resolve, 1500))
 

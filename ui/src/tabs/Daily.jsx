@@ -96,7 +96,7 @@ export default function Daily({ onOpenSettings }) {
           returns: CardGrid reads panelId off its OWN direct children to apply a
           saved order, and a wrapper that keeps the id inside is invisible to
           that read. Each wrapper forwards it to its Card unchanged. */}
-      <CardGrid layoutKey="daily">
+      <CardGrid>
         <IssueKpis panelId="daily-open-issues" via={dataVia(data.via, 'subnets', 'hosts', 'zones')} subnets={subnets} hosts={hosts} zones={zones} totals={totals} meta={meta} counts={counts} zonesCut={board.inventory.zonesCut} stale={stale} loading={data.loading} />
         <SecurityToday panelId="daily-security-today" sec={sec} />
         <TopCapacityRisks panelId="daily-top-capacity-risks" via={dataVia(data.via, 'subnets')} subnets={subnets} loading={data.loading} subnetsStatus={meta.subnets} stale={stale} />

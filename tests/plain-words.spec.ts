@@ -1,7 +1,6 @@
 import { test, expect } from './fixtures';
 
 // The full menu.
-test.use({ view: 'advanced' });
 
 // The plain-words pass from the UX audit of 2026-10-26: incidents worst first
 // and named by what they are about, engineering labels in everyday words, and

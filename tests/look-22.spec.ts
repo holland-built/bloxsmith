@@ -1,12 +1,11 @@
-import { test, expect, showEveryPanel } from './fixtures';
+import { test, expect } from './fixtures';
 import type { Page, Route } from '@playwright/test';
 import { dataPayload, FIXED_NOW, HOST_TRIAGE, installBaselineWorld } from './page-fixtures';
 import { pickOption } from './pick-option';
 
 // Servers leads with the hosts that have trouble (2026-12-13, step
 // 22). Since 2026-12-23 that is one calm table, each name a link to the
-// server's own page (tests/servers-list.spec.ts); the other panels sit under
-// it in Advanced and behind their names in Novice. The words, colours
+// server's own page (tests/servers-list.spec.ts); the other panels are in Health and Hosts. The words, colours
 // and reasons are also pinned without a browser in ui/src/lib/hostTriage.test.js.
 // Every answer is made up.
 
@@ -26,7 +25,6 @@ const panel = (page: Page) => page.locator('[data-server-list]');
 const rows = (page: Page) => panel(page).locator('tbody tr');
 const names = (page: Page) => rows(page).locator('td:first-child');
 const state = (page: Page, name: string) => panel(page).locator(`tr[data-server-row="${name}"] td:last-child`);
-const toView = (page: Page, view: 'Novice' | 'Advanced') => showEveryPanel(page, view === 'Advanced');
 const noSideways = async (page: Page) => expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
 
 type World = { triage?: unknown; services?: unknown; metrics?: unknown; data?: unknown; active?: string; account?: string };
@@ -65,9 +63,8 @@ test.beforeEach(() => { sent = []; });
 // Nothing on this page changes anything in Infoblox.
 test.afterEach(() => expect(sent.filter((s) => !s.startsWith('GET '))).toEqual([]));
 
-for (const view of ['novice', 'advanced'] as const) {
-  test.describe(view, () => {
-    test.use({ view });
+{
+  test.describe('page', () => {
 
     test('1 2: trouble first, each state in its own word', async ({ page }) => {
       await install(page);
@@ -227,7 +224,6 @@ test('fix 6: waiting to be set up is grey and counted by its own name', async ({
   const parts = page.locator('[data-panel-id="infra-host-status"] .chart-split-item');
   await expect(parts.filter({ hasText: 'Waiting to be set up' })).toHaveText('1Waiting to be set up14%');
   await expect(parts.filter({ hasText: 'Other' })).toHaveCount(0);
-  await toView(page, 'Novice');
   await page.getByRole('tab', { name: /^Hosts/ }).click();
   await expect(page.getByRole('tabpanel')).toContainText('1 waiting to be set up');
 });
@@ -269,17 +265,6 @@ test('K: Host Inventory still searches, filters by type and sorts, and the Hosts
   await expect(names()).toHaveCount(3);
 });
 
-test('D: a filter in the address does not pull the page again after a view switch', async ({ page }) => {
-  await install(page);
-  await page.emulateMedia({ reducedMotion: 'reduce' });
-  await open(page, '#infra?status=offline');
-  await expect(page.locator('[data-panel-id="infra-host-inventory"]')).toBeFocused();
-  await page.evaluate(() => window.scrollTo(0, 0));
-  await toView(page, 'Novice');
-  await expect(page.getByRole('tab', { name: /^Hosts/ })).toHaveAttribute('aria-selected', 'true');
-  await page.waitForTimeout(400);
-  expect(await page.evaluate(() => window.scrollY)).toBe(0);
-});
 
 test('7: Overview\'s ten-day service history tells a day nobody read from a day with no problem', async ({ page }) => {
   await install(page, { services: [{ name: 'DNS', status: 'ok', statusLabel: 'healthy', meta: '2/2 online', availability: 'ok' }, { name: 'DHCP', status: 'error', statusLabel: 'unavailable', meta: '', availability: 'error' }] });
@@ -294,18 +279,18 @@ test('7: Overview\'s ten-day service history tells a day nobody read from a day 
 });
 
 const SHOTS = process.env.LOOK_SHOTS;
-for (const width of [1440, 1000]) for (const theme of ['light', 'dark']) for (const view of ['novice', 'advanced'] as const) {
-  test.describe(`picture ${width} ${theme} ${view}`, () => {
+for (const width of [1440, 1000]) for (const theme of ['light', 'dark']) {
+  test.describe(`picture ${width} ${theme}`, () => {
     test.skip(!SHOTS, 'pictures are taken only when LOOK_SHOTS names a folder');
-    test.use({ viewport: { width, height: 900 }, view });
+    test.use({ viewport: { width, height: 900 } });
     test('whole page', async ({ page }) => {
       await page.addInitScript((t) => localStorage.setItem('theme', t), theme);
       await page.clock.setFixedTime(FIXED_NOW);
       await install(page);
       await open(page);
       await page.evaluate(() => document.fonts.ready);
-      if (view === 'advanced') await expect(page.locator('[data-panel-id="infra-host-status"]').getByText('Loading...')).toHaveCount(0);
-      await page.screenshot({ path: `${SHOTS}/servers-${width}-${theme}-${view}.png`, fullPage: true });
+      await expect(page.locator('[data-panel-id="infra-host-status"]').getByText('Loading...')).toHaveCount(0);
+      await page.screenshot({ path: `${SHOTS}/servers-${width}-${theme}.png`, fullPage: true });
     });
   });
 }

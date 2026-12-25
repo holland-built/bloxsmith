@@ -1,4 +1,4 @@
-import { test, expect, showEveryPanel } from './fixtures';
+import { test, expect } from './fixtures';
 import { FIXED_NOW, installBaselineWorld } from './page-fixtures';
 import { pickOption } from './pick-option';
 import { expectStep, goToWizardStep, newEditorItem, wizard } from './wizard-helpers';
@@ -682,11 +682,10 @@ for (const [end, said] of [['ok', 'It was deleted.'], ['drop', UNSURE]] as const
 
 // ---- 13, 14 ----
 
-test('13: the review keeps its words when every panel is hidden and shown, and a later edit takes it away', async ({ page }) => {
+test('13: the review keeps its words until an edit, and a later edit takes it away', async ({ page }) => {
   await world(page);
   const box = await review(page);
-  for (const on of [false, true]) {
-    await showEveryPanel(page, on);
+  {
     await expect(box.locator('[data-change-of="value"]')).toBeVisible();
     await expect(box.getByLabel('Value', { exact: true })).toHaveValue('10.0.41.200');
   }

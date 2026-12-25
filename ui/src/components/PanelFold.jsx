@@ -22,7 +22,6 @@ export default function PanelTabs({ label, tabs, charts = [], target, request, s
       children: <>{children}{visible.length > 0 && <CardGrid className="page-panels">{visible}</CardGrid>}</>,
     }
   })
-  // Restoring a chart must never save a partial layout.
   if (charts.length) groups.push({
     id: 'charts', name: 'Charts', asked: replacements.has(target) && request,
     children: <div className="page-panels grid grid-cols-1 gap-[var(--sp-grid-gap)]">{charts}</div>,

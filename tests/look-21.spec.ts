@@ -1,5 +1,5 @@
 import { mkdirSync } from 'node:fs';
-import { test, expect, showEveryPanel } from './fixtures';
+import { test, expect } from './fixtures';
 import { ASSET_CONNECTORS, ASSET_COVERAGE, ASSET_DETAIL, ASSETS_BY_ADDRESS, ASSETS_BY_ADDRESS_NONE, FIXED_NOW, installBaselineWorld } from './page-fixtures';
 import type { Locator, Page, Route } from '@playwright/test';
 import { resizeTo } from './layout-helpers';
@@ -260,8 +260,7 @@ test('6: look only shows the preview and sends no change; a needed reference hol
   expect(ask.writes.at(-1)).toEqual({ path: '/api/csp/assets/apply', body: { plan_id: 'plan-1' }, ref: 'CHG0012345' });
 });
 
-test.describe('in Novice', () => {
-  test.use({ view: 'novice' });
+test.describe('device details', () => {
 
   test('7, 8, T5: an address finds its device, every dated holder, and opens the same details as the search result', async ({ page }) => {
     const { reads } = await world(page, { list: (_r, u) => (u.searchParams.get('q') === IP ? { ...ASSETS_BY_ADDRESS, address: IP, rows: [{ ...devices()[0], cqid: 'cq/new', name: 'print-srv-02' }] } : null) });
@@ -325,32 +324,6 @@ test.describe('in Novice', () => {
     await expect(page.locator('[data-asset-headline]')).toHaveCount(0);
   });
 
-  test('D, KEEP: switching view keeps the open device, the ticks, the rows shown and the search, and asks nothing', async ({ page }) => {
-    const { reads } = await world(page);
-    await open(page);
-    await more(page).click();
-    await expect(count(page)).toHaveText('50 of 130');
-    await row(page, 'edge-gw-031').click();
-    await expect(detail(page)).toContainText('Model of cq/edge-31');
-    await expect(list(page).getByRole('group', { name: 'Managed devices filter' })).toBeVisible();
-    const top = (await row(page, 'edge-gw-031').boundingBox())!.y;
-    const mark = reads.length;
-    await showEveryPanel(page, true);
-    const there = cell(page, 'edge-gw-031');
-    await expect(there).toBeInViewport();
-    await expect.poll(async () => Math.abs((await there.boundingBox())!.y - top)).toBeLessThan(90);
-    await page.waitForTimeout(700); // held for half a second, then let go
-    await expect(there).toBeInViewport();
-    await tick(page, 'edge-gw-030').check();
-    await expect(detail(page)).toContainText('Model of cq/edge-31');
-    await showEveryPanel(page, false);
-    await expect(row(page, 'edge-gw-031')).toBeInViewport();
-    await expect(detail(page)).toContainText('Model of cq/edge-31');
-    await expect(count(page)).toHaveText('50 of 130');
-    await expect(bar(page)).toContainText('1 selected');
-    await expect(detail(page)).toContainText('Model of cq/edge-31');
-    expect(reads.slice(mark)).toEqual([]);
-  });
 
   test('C: an open device that leaves the list stays open and says so', async ({ page }) => {
     const { rows } = await world(page);
@@ -569,17 +542,16 @@ test('the list, a device and a change say device and account, never asset or ten
 
 // ---------- pictures, readable text, nothing sideways, room for a finger ----------
 const SHOTS = process.env.LOOK21_SHOTS;
-for (const view of ['novice', 'advanced'] as const) {
-  test.describe(view, () => {
-    test.use({ view });
+for (const selected of [false, true]) {
+  test.describe(selected ? 'with selection' : 'without selection', () => {
     for (const theme of ['light', 'dark']) {
-      test(`J: ${view}, ${theme}: readable text, nothing sideways, and a Close big enough to hit, at every width`, async ({ page }) => {
+      test(`J: ${theme}: readable text, nothing sideways, and a Close big enough to hit, at every width`, async ({ page }) => {
         await page.addInitScript((t) => localStorage.setItem('theme', t), theme);
         const some = devices().map((d, i) => ({ ...d, name: ['baseline-host-a', 'desk-phone-2', 'guest-laptop-3', 'workstation-4'][i] ?? d.name, type: ['Printer', 'Phone', 'Laptop', 'Computer'][i % 4] }));
         await world(page, { rows: some });
         const measureAt = async (name: string, width: number) => {
           await resizeTo(page, width, width === 390 ? 844 : 900);
-          if (SHOTS) { mkdirSync(SHOTS, { recursive: true }); await page.screenshot({ path: `${SHOTS}/${name}-${width}-${theme}-${view}.png`, fullPage: true }); }
+          if (SHOTS) { mkdirSync(SHOTS, { recursive: true }); await page.screenshot({ path: `${SHOTS}/${name}-${width}-${theme}-${selected ? 'selected' : 'plain'}.png`, fullPage: true }); }
           expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
           // A row changes its colours over a moment when it is picked.
           await page.evaluate(() => Promise.all(document.getAnimations().filter((x) => x instanceof CSSTransition).map((x) => x.finished.catch(() => {}))));
@@ -609,7 +581,7 @@ for (const view of ['novice', 'advanced'] as const) {
           await open(page);
           await expect(count(page)).toHaveText('25 of 130');
           await measure('list');
-          if (view === 'novice') await row(page, 'baseline-host-a').click();
+          if (!selected) await row(page, 'baseline-host-a').click();
           else {
             await tick(page, 'desk-phone-2').check();
             await list(page).locator('tbody tr').first().locator('td').nth(1).click();
@@ -619,7 +591,7 @@ for (const view of ['novice', 'advanced'] as const) {
           for (const name of ['Who had this address?', 'Past addresses']) { await part(page, name).locator('summary').click(); await expect(part(page, name).locator('table')).toBeVisible(); }
           await measure('device-open');
           expect((await detail(page).locator('.as-close').boundingBox())!.height).toBeGreaterThanOrEqual(32);
-          if (view === 'advanced' && widths[0] !== 390) {
+          if (selected && widths[0] !== 390) {
             await bar(page).getByRole('button', { name: 'Unmanage 1' }).click();
             await expect(review(page)).toContainText('Will change');
             await measure('review');

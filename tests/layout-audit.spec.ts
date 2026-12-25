@@ -1,7 +1,6 @@
 import { expect, openSettings, test } from './fixtures';
 
 // Every panel.
-test.use({ view: 'advanced' });
 
 const sideways = (page) =>
   page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);

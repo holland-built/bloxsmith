@@ -12,9 +12,7 @@ import { installFixtures, HAS_FIXTURES, FIXED_NOW } from './page-fixtures';
 // It exists because nothing else here proved page CONTENT. tests/tabs-smoke.spec.ts
 // visits all 15 tabs and asserts an h1 is visible with no console errors, which
 // is "the tab did not blow up" — a tab that quietly loses a whole panel passes
-// it. That matters now: 89eb6dc made every tab a separately-fetched chunk and
-// every tab carries a layoutKey whose mis-wiring is reported by console.error
-// rather than by anything visible.
+// it. Keep the checks on the whole page as well as the heading.
 //
 // THREE LIMITS, stated here because a green check that is trusted for more than
 // it proves is worse than no check.
@@ -106,31 +104,8 @@ test.beforeEach(async ({ page }) => {
 /**
  * Everything that must be true before a page is allowed to become a baseline.
  * Returns the <main> locator to snapshot.
- *
- * The saved-view check is not paranoia: every tab now has a `__layout_<id>`
- * record, and a saved one REORDERS the panels. Capturing with one present would
- * bake one machine's saved arrangement into a file everyone else is measured
- * against. scripts/e2e.sh points VAULT_DIR at a temp dir so there should be
- * none — this asserts that rather than trusting it.
  */
-async function readyMain(page: import('@playwright/test').Page, layoutKey: string) {
-  // DELETE first, then assert it is gone — stronger than asserting absence, and
-  // changed after a measured failure. Under the plan-036 probe, with
-  // layout-drag.spec.ts and layout-persist.spec.ts no longer excluded, this
-  // assertion fired on Linux: those specs own `__layout_overview`, and
-  // layout-persist SIGTERMs the server mid-test, so a failed run can leave its
-  // saved view behind. Asserting absence made a real leftover break an unrelated
-  // baseline; deleting guarantees the known-good starting state instead of
-  // failing on someone else's mess. The guard is not weakened — capturing a
-  // baseline with a saved layout is still impossible, it is now impossible by
-  // construction rather than by complaint.
-  await page.request.delete(`/api/views/__layout_${layoutKey}`).catch(() => {});
-  const saved = await page.request.get(`/api/views/__layout_${layoutKey}`);
-  expect(
-    saved.status(),
-    `a saved layout for "${layoutKey}" survived deletion — it would reorder the panels and poison this baseline`,
-  ).not.toBe(200);
-
+async function readyMain(page: import('@playwright/test').Page) {
   // The page rendered something of its own. TabLoading is aria-hidden, so a
   // snapshot taken during it would be near-empty rather than obviously wrong;
   // waiting on a real h1 is what rules that out.
@@ -165,7 +140,7 @@ for (const id of HAS_FIXTURES) {
   test(`page "${id}" body matches its baseline (healthy, faked backend)`, async ({ page }) => {
     const fx = await installFixtures(page, id);
     await page.goto(id === 'dossier' ? `/#${DOSSIER_QUERY}` : `/#${id}`);
-    const main = await readyMain(page, id);
+    const main = await readyMain(page);
     if (id === 'overview') {
       await expect(main.locator('.ov-status')).toHaveAttribute('data-verdict', 'need');
       // The five baseline changes are by automated accounts, so one folded line.
@@ -178,6 +153,9 @@ for (const id of HAS_FIXTURES) {
       await charts.click();
       await expect(main.locator('.ov-fold[open]')).toHaveCount(0);
     }
+
+    await expect(main.getByRole('button', { name: 'Arrange panels', exact: true })).toHaveCount(0);
+    await expect(main.locator('[data-panel-menu-toggle], [data-layout-handle], [data-layout-resize], [data-layout-hide], [data-testid="hidden-tiles"]')).toHaveCount(0);
 
     // A panel that was deleted stops calling its endpoint. The snapshot would
     // change too, but this names the cause instead of leaving someone to diff

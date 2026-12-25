@@ -3,18 +3,14 @@ import { test, expect, type APIRequestContext, type Page } from './real-views';
 import { installFixtures, ALL_PAGES } from './page-fixtures';
 
 // "Add to a page": a chart made in Build a chart, saved onto a page, kept
-// across a reload, moved with Arrange panels, and removed from its About.
+// across a reload, and removed from its About.
 //
 // Saved views are REAL STATE here (page-fixtures.ts passes /api/views through
 // to the server, which scripts/e2e.sh points at a temp dir). This file owns
-// every __chart_ view and `__layout_infra`, and deletes them before and after
-// each test. #infra because no other spec writes its layout.
-
-const LAYOUT = '__layout_infra';
+// every __chart_ view while it runs.
 const NAME = 'Lease changes this week';
 
 async function clean(request: APIRequestContext) {
-  await request.delete(`/api/views/${LAYOUT}`);
   const views = (await (await request.get('/api/views')).json()).views as { name: string }[];
   for (const v of views.filter((x) => x.name.startsWith('__chart_'))) await request.delete(`/api/views/${v.name}`);
 }

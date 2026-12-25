@@ -142,8 +142,8 @@ for (const theme of ['light', 'dark']) {
     await expect(page.locator('.calm-more')).not.toBeVisible();
     await expect(page.locator('.frame-foot')).not.toBeVisible();
     await expect(page.locator('[data-tab-live]')).not.toBeVisible();
-    await expect(report(page)).toHaveCSS('color', 'rgb(29, 29, 31)');
-    await expect(report(page).locator('.hr-muted').first()).toHaveCSS('color', 'rgb(102, 102, 107)');
+    await expect(report(page)).toHaveCSS('color', 'rgb(23, 23, 23)');
+    await expect(report(page).locator('.hr-muted').first()).toHaveCSS('color', 'rgb(77, 77, 77)');
     await expect(report(page).locator('.hr-grid')).toHaveCSS('break-inside', 'auto');
     await expect(report(page).locator('.hr-problem').first()).toHaveCSS('break-inside', 'avoid');
     await expect(report(page).locator('tr').first()).toHaveCSS('break-inside', 'avoid');
@@ -155,8 +155,8 @@ for (const theme of ['light', 'dark']) {
     await expect(report(page)).toHaveCSS('background-color', 'rgb(255, 255, 255)');
     // The parts of the report have no fill of their own, so they print on that white.
     await expect(report(page).locator('.hr-card').first()).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
-    await expect(report(page).locator('.hr-card').first()).toHaveCSS('border-top-color', 'rgb(134, 134, 139)');
-    await expect(report(page).locator('.hr-table th').first()).toHaveCSS('border-bottom-color', 'rgb(134, 134, 139)');
+    await expect(report(page).locator('.hr-card').first()).toHaveCSS('border-top-color', 'rgb(125, 125, 125)');
+    await expect(report(page).locator('.hr-table th').first()).toHaveCSS('border-bottom-color', 'rgb(125, 125, 125)');
     await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(255, 255, 255)');
     fs.mkdirSync('mockups', { recursive: true }); await page.screenshot({ path: `mockups/health-report-print-${theme}.png`, fullPage: true });
   });

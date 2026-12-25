@@ -36,7 +36,6 @@ const EXPECTED = [
   'help',
   'turn-parts',
   'theme',
-  'view',
   'settings',
   'density',
   'refresh',

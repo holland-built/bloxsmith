@@ -66,10 +66,6 @@ export const CONTROL_HELP = {
     label: 'Parts and settings: Look',
     what: 'Light, Auto, or Dark colours. Auto follows your computer and changes whenever your computer does.',
   },
-  view: {
-    label: 'Parts and settings: Show every panel',
-    what: 'Ticked, every panel on a page is open. Not ticked, a page starts with its first answer and the other panels are behind their names.',
-  },
   settings: {
     label: 'Parts and settings: Settings',
     what: 'Connections, allowing changes, the Infoblox account, the Axur key, theme and spacing, updates, the dashboard token, and locking the vault.',

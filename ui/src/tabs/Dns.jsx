@@ -476,7 +476,7 @@ function FailedLookups({ panelId }) {
 
   return (
     // No title of its own: the list's name is the heading, as in the picked
-    // design, and panelName is what Arrange panels calls it.
+    // design, and panelName names its About button.
     <Card panelId={panelId} span={6} className="dns-list" panelName="Failed Lookups">
       <EvidenceList
         key={feed.account}

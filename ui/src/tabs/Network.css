@@ -4,14 +4,10 @@
 .net-list { container: net-list / inline-size; }
 .net-list > .ev { margin: calc(-1 * var(--sp-card-pad)) calc(-1 * var(--sp-card-pad)) 0; border-bottom: 1px solid var(--color-card-border); }
 .net-list > .ev:last-child { margin-bottom: calc(-1 * var(--sp-card-pad)); border-bottom: 0; }
-/* The strip you drag to resize lies over the sticky detail. */
-.net-list > [data-layout-resize] { z-index: 1; }
-/* The About and menu buttons sit in the panel's right corner, on the title's line. */
+/* The About button sits in the panel's right corner, on the title's line. */
 .net-list > span.absolute { top: 10px; }
 .net-list .ev-detail-head { padding-right: 32px; }
-.net-list:has([data-panel-menu-toggle]) .ev-detail-head { padding-right: 60px; }
 .net-list > .ev[data-solo] .ev-title { padding-right: 28px; }
-.net-list:has([data-panel-menu-toggle]) > .ev[data-solo] .ev-title { padding-right: 60px; }
 .net-list > [data-panel-help] { margin: 42px 0 calc(var(--sp-card-pad) + 8px); }
 .net-line { display: block; }
 .net-line + .net-line { margin-top: 4px; }
@@ -21,12 +17,11 @@
 .net-use { display: flex; flex-direction: column; gap: 5px; width: 78px; line-height: 1.3; }
 .net-use b { color: var(--color-txt); font-weight: 400; }
 .net-pages { display: flex; align-items: center; justify-content: flex-end; gap: 12px; margin-top: 12px; font-size: var(--text-hint); }
-/* Made narrow by hand: the detail goes under the list. */
+/* In a narrow panel: the detail goes under the list. */
 @container net-list (max-width: 700px) {
   .net-list > .ev:not([data-solo]) { grid-template-columns: minmax(0, 1fr); }
   .net-list .ev-list { border-right: 0; }
   .net-list .ev-detail-head.ev-detail-head { padding-right: 0; }
   .net-list .ev-detail { position: static; border-top: 1px solid var(--color-card-border); }
   .net-list .ev-title { padding-right: 28px; }
-  .net-list:has([data-panel-menu-toggle]) .ev-title { padding-right: 60px; }
 }

@@ -824,7 +824,7 @@ function ExhaustionTable({ panelId, via, subnets, totals, hp, subnetsStatus, loa
 
   return (
     // No title of its own: the list's name is the heading, as in the picked
-    // design, and panelName is what Arrange panels calls it.
+    // design, and panelName names its About button.
     <Card panelId={panelId} via={via} span={6} className="net-list" panelName="Which Networks Run Out First?">
       {nothing ? (
         <div className="ev" data-solo="">

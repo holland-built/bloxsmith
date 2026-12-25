@@ -110,7 +110,6 @@ test('Addresses is one table, fullest first, with Reserve next free on each row'
 })
 
 test.describe('in the short view', () => {
-  test.use({ view: 'novice' })
   test('Addresses has no tiles, no Arrange panels and no side panel, and the full list opens from its link', async ({ page }) => {
     await installBaselineWorld(page)
     await page.goto('/#network')
@@ -219,7 +218,6 @@ test('Tiny networks with free addresses can be shown, each with Reserve next fre
 })
 
 test.describe('old links in the short view', () => {
-  test.use({ view: 'novice' })
   test('#network?site=…&subnet=… filters the table at the top and leaves All networks closed', async ({ page }) => {
     await installBaselineWorld(page)
     await page.goto('/#network?site=baseline-site&subnet=10.20')

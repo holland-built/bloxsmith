@@ -128,17 +128,12 @@
 .frame-skip:focus-visible { outline: 2px solid var(--color-txt); outline-offset: 2px; }
 
 /* ---------- panel cards ---------- */
-[data-panel-menu-toggle], [data-panel-help-toggle] {
+[data-panel-help-toggle] {
   border-color: transparent; background: transparent; color: var(--color-muted); border-radius: var(--radius-control);
 }
 @media (hover: hover) {
-  [data-panel-menu-toggle]:hover, [data-panel-help-toggle]:hover { background: var(--frame-hover); color: var(--color-txt); }
+  [data-panel-help-toggle]:hover { background: var(--frame-hover); color: var(--color-txt); }
 }
-
-/* "Arrange panels" keeps the plain button look ui.jsx gives it (GUI audit
-   round 2, R2-A3: cancelled here, it read as a caption). While its dialog is
-   open it takes the tint of what is picked. */
-[data-layout-arrange][aria-expanded='true'] { background: var(--frame-tint); color: var(--color-txt); }
 
 /* The search box while its file is on its way, where the search will be. */
 .search-wait { position: fixed; z-index: 200; top: 18vh; inset-inline: 0; max-width: 420px; margin-inline: auto; border: 1px solid var(--color-border); border-radius: var(--radius-surface); background: var(--color-card); }

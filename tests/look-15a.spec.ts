@@ -57,7 +57,6 @@ const dataIs = (page: Page, change: (d: any) => void) => { const d = calmData();
 const noAnswers = (page: Page) => page.route('**/api/csp/dns-health', (r) => json(r, { status: 'ok', window: 'last 24 hours', metrics: Object.fromEntries(['answer_time', 'success', 'servfail', 'nxdomain'].map((k) => [k, { metric: 'm', unit: 'percent', status: 'empty', value: null, hosts: [] }])) }));
 
 test.describe('with the section closed', () => {
-  test.use({ view: 'novice' });
 
   test('expanding the list reads nothing and each section reads only while open', async ({ page }) => {
     const world = await installBaselineWorld(page);

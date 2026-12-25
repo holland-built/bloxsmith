@@ -123,8 +123,7 @@ test('two servers with one name: a stopped service named only by host shows on n
   await expect(services).toHaveText('None reported');
 });
 
-// Novice is where everyone starts (lib/view.js); the fixtures default to Advanced.
-test.use({ viewport: { width: 1440, height: 900 }, view: 'novice' });
+test.use({ viewport: { width: 1440, height: 900 } });
 test('picture of the Servers page', async ({ page }) => {
   await installBaselineWorld(page);
   await page.addInitScript(() => localStorage.setItem('theme', 'light'));

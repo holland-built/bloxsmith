@@ -1,9 +1,8 @@
 import { test, expect } from './fixtures';
 import { installBaselineWorld } from './page-fixtures';
 
-for (const view of ['novice', 'advanced'] as const) {
-  test.describe(view, () => {
-    test.use({ view });
+{
+  test.describe('page', () => {
     test('Servers and Devices use plain summaries', async ({ page }) => {
       await installBaselineWorld(page);
       await page.goto('/#infra');

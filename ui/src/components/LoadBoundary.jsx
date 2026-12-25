@@ -1,7 +1,7 @@
 import { Component } from 'react'
 import { sheetBtn } from '../lib/sheetBtn.js'
 
-// What opens over the page (Settings, Search, Arrange panels) loads on demand, so
+// What opens over the page (Settings, Search) loads on demand, so
 // its file can fail to arrive (the app updated under an open page and the old file
 // is gone). The page behind can be inert, so the message is pinned where it is seen
 // and carries its own two ways out: reload, or close and carry on without it.

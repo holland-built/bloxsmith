@@ -1,12 +1,12 @@
 import { mkdirSync } from 'node:fs';
-import { test, expect, showEveryPanel } from './fixtures';
+import { test, expect } from './fixtures';
 import type { Page } from '@playwright/test';
 import { FIXED_NOW, installBaselineWorld } from './page-fixtures';
 import { confirmSite, openEvent, siteReview, stubBlockCheck } from './block-helpers';
 
 // Security leads with one table of names (2026-12-23, the calm look of DNS):
 // critical or high first, then newest; a row opens its details under it; the
-// other panels grouped in tabs in either view.
+// other panels grouped in tabs.
 // Numbers in the names are the checks in mockups/new-look/checks-18.md,
 // letters those in checks-list-pages.md. The words are also pinned without a
 // browser in ui/src/lib/securityEvents.test.js. Every answer is made up.
@@ -41,7 +41,6 @@ const shared = (page: Page) => page.locator('[data-shared-read]');
 const tab = (page: Page, name: string) => page.getByRole('tab', { name: new RegExp('^' + name) });
 // Against the width that was asked for: on a phone innerWidth grows with a page that is too wide.
 const noSideways = async (page: Page) => expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize()!.width);
-const toView = (page: Page, view: 'Novice' | 'Advanced') => showEveryPanel(page, view === 'Advanced');
 
 type Answer = { status?: number; json?: unknown };
 let asked: string[] = [];
@@ -312,9 +311,8 @@ test('review 2: a read that never worked and an older one are each said, with on
   await expect(shared(page).getByRole('button', { name: 'Try again' })).toHaveCount(1);
 });
 
-for (const view of ['novice', 'advanced'] as const) {
-  test(`review 4: without Threat Defense a failed read names only what is on the page, in ${view}`, async ({ page }) => {
-    await page.addInitScript((v) => localStorage.setItem('bloxsmith.panels', v), view);
+{
+  test(`review 4: without Threat Defense a failed read names only what is on the page`, async ({ page }) => {
     await world(page);
     await page.route('**/api/service-inventory', (r) => r.fulfill({ json: { availability: 'ok', service_types: ['dhcp', 'dns'] } }));
     answer = () => ({ json: DEAD });
@@ -400,8 +398,7 @@ test('7: a missing Axur key says how to add it', async ({ page }) => {
   await expect(page.locator('[data-sec-other]')).not.toContainText('credentials');
 });
 
-test.describe('Novice', () => {
-  test.use({ view: 'novice' });
+test.describe('page tabs', () => {
 
   test('7 I: each tab opens its panels in order without layout controls', async ({ page }) => {
     await page.setViewportSize({ width: 1024, height: 900 });
@@ -451,9 +448,8 @@ test.describe('Novice', () => {
   });
 });
 
-for (const view of ['novice', 'advanced'] as const) {
-  test(`8 G: severity=high lands on the same events, also with Back, in ${view}`, async ({ page }) => {
-    await page.addInitScript((v) => localStorage.setItem('bloxsmith.panels', v), view);
+{
+  test(`8 G: severity=high lands on the same events, also with Back,`, async ({ page }) => {
     await world(page);
     const serious = hub(TWENTY, { events: TWENTY.filter((e) => /HIGH|CRITICAL/.test(e.severity)), returned: 3 });
     answer = (high) => ({ json: high ? serious : hub(TWENTY) });
@@ -469,7 +465,7 @@ for (const view of ['novice', 'advanced'] as const) {
   });
 }
 
-test('D E: a view switch keeps the open row and the filter text, and picking rows reads nothing', async ({ page }) => {
+test('D E: the filter stays with the open row, and picking rows reads nothing', async ({ page }) => {
   await world(page);
   await open(page);
   await panel(page).getByRole('textbox', { name: 'Filter names or devices' }).fill('baseline');
@@ -484,8 +480,7 @@ test('D E: a view switch keeps the open row and the filter text, and picking row
     await expect(tab(page, name)).toHaveCSS('outline-style', 'solid');
     await expect(page.getByRole('tabpanel', { name })).toBeVisible();
   }
-  for (const view of ['Novice', 'Advanced'] as const) {
-    await toView(page, view);
+  {
     await expect(detail(page).getByRole('heading')).toHaveText(SITE);
     await expect(panel(page).getByRole('textbox', { name: 'Filter names or devices' })).toHaveValue('baseline');
   }
@@ -522,10 +517,10 @@ test('J: the list works from the keyboard', async ({ page }) => {
   await expect(button).toBeFocused();
 });
 
-for (const view of ['novice', 'advanced'] as const) for (const theme of ['light', 'dark'] as const) test(`J: pictures, no sideways scroll, 4.5:1 text and no button under 24px, ${view} ${theme}`, async ({ browser, baseURL }) => {
+for (const theme of ['light', 'dark'] as const) test(`J: pictures, no sideways scroll, 4.5:1 text and no button under 24px ${theme}`, async ({ browser, baseURL }) => {
   const ctx = await browser.newContext({ baseURL, viewport: { width: 1024, height: 900 }, locale: 'en-US', timezoneId: 'America/New_York' });
   const page = await ctx.newPage();
-  await page.addInitScript(([v, t]) => { localStorage.setItem('bloxsmith.panels', v); localStorage.setItem('theme', t); }, [view, theme]);
+  await page.addInitScript(t => localStorage.setItem('theme', t), theme);
   await world(page);
   await open(page);
   const out = process.env.LOOK18_SHOTS;
@@ -533,7 +528,7 @@ for (const view of ['novice', 'advanced'] as const) for (const theme of ['light'
   const shot = async (name: string) => {
     if (!out) return;
     await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
-    await page.screenshot({ path: `${out}/${name}-${theme}-${view}.png`, fullPage: true });
+    await page.screenshot({ path: `${out}/${name}-${theme}.png`, fullPage: true });
   };
   for (const width of [1000, 1440]) {
     await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });

@@ -1,6 +1,6 @@
 .quick-zones { font-size:var(--text-body);line-height:22px; margin-bottom:28px; min-height:calc(100vh - 100px) }
 .zone-bar { display:flex; align-items:center; gap:16px; margin-bottom:16px; color:var(--color-muted) }
-.zone-bar input { width:320px; height:36px; padding:0 12px; border:1px solid #86868b; border-radius:10px; color:inherit }
+.zone-bar input { width:320px; height:36px; padding:0 12px; border:1px solid var(--color-field-border); border-radius:10px; color:inherit }
 .zone-bar span { margin-right:auto }
 .quick-zones table { width:100%; border-collapse:separate; border-spacing:0; border:1px solid var(--color-card-border); border-radius:12px; overflow:hidden }
 .quick-zones th { text-align:left; font-weight:500; color:var(--color-muted); font-size:var(--text-copy); padding:10px 16px; background:var(--color-card,#f5f5f7) }
@@ -14,8 +14,8 @@
 .quick-zones .selected, .quick-zones .zone-panel { background:color-mix(in srgb,var(--color-muted) 5%,transparent) }
 .quick-zones .zone-panel td { padding:0 16px 16px; border-top:0 }
 .quick-zones > p { font-size:var(--text-copy); margin-top:12px; color:var(--color-muted) }
-.zone-owner { display:flex; align-items:center; min-width:0; height:38px; color:var(--color-muted); background:var(--color-field,transparent); border:1px solid #86868b; border-radius:10px; padding:0 12px; font-weight:400; font-size:var(--text-body); cursor:text; overflow:hidden; white-space:nowrap }
-.zone-owner:focus-within { outline:2px solid #0071e3; outline-offset:1px }
+.zone-owner { display:flex; align-items:center; min-width:0; height:38px; color:var(--color-muted); background:var(--color-field,transparent); border:1px solid var(--color-field-border); border-radius:10px; padding:0 12px; font-weight:400; font-size:var(--text-body); cursor:text; overflow:hidden; white-space:nowrap }
+.zone-owner:focus-within { outline:2px solid var(--focus-outline-color); outline-offset:1px }
 .inline-change .zone-owner input { flex:0 1 auto; width:auto; field-sizing:content; min-width:1ch; max-width:100%; border:0; height:36px; padding:0; background:transparent; color:var(--color-txt); font:inherit }
 .inline-change .zone-owner input:is(:focus,:focus-visible) { outline:0 }
 .zone-owner > span { flex:none }

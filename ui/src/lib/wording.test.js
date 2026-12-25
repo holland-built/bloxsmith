@@ -126,7 +126,6 @@ test('saved charts word a write with no answer as unknown', async () => {
 test('every write failure goes through the shared helper', () => {
   const uses = {
     '../components/ReadOnlySwitch.jsx': "'change the write permission'",
-    '../components/SavedChart.jsx': "'save the layout'",
     '../components/TenantManager.jsx': "'switch account'",
     // Block this website, on Search and Security both.
     './websiteBlock.js': "'change this list'",
@@ -207,7 +206,6 @@ const KEPT = [
   ['lib/inboxRows.js', /^Which subnets are nearly full\?$/, 'a question, worded as people ask it'],
   ['tabs/overview/model.js', /^Which subnets are nearly full\?$/, 'a question, worded as people ask it'],
   ['tabs/Ai.jsx', /^Which subnets are over 80% full\?$/, 'a question, worded as people ask it'],
-  ['lib/layout.js', /^unknown payload key/, 'an error for a developer'],
   ['lib/data.js', /thinner payload/, 'an error for a developer'],
 ]
 // Coverage gaps keeps Infoblox's own report words.

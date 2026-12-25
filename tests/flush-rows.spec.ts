@@ -12,16 +12,11 @@ import { installBaselineWorld } from './page-fixtures';
 // owner was shown three live variants and chose flush rows, tables included.
 //
 // The rule for who is handed a row's spare tracks is a pure function with its
-// own unit tests (fillRows, ui/src/lib/layout.test.js). This file is the other
+// own unit tests (fillRows, ui/src/lib/gridFit.test.js). This file is the other
 // half: that the browser's grid ends up where that function says, on the real
 // pages, at every breakpoint. tests/table-sizing.spec.ts leans on it — its
 // width budget trusts each panel's `data-grown`, and what makes that number
 // trustworthy is asserted here.
-//
-// Nothing in the baseline world is operator-sized (no saved views), so no row
-// has a reason to end short. A panel the operator sized is never grown; that
-// case is the resize test in tests/layout-drag.spec.ts, where a panel dragged
-// to four tracks must still be four after a reload.
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {
     localStorage.setItem('overview.Charts', 'open');

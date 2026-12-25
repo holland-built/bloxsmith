@@ -1,5 +1,7 @@
 # 0001 — Panel layout persists order and column span only, never pixel positions
 
+> Superseded. Pages now ignore saved layouts. This records the earlier design.
+
 ## Context
 
 Panels live in a Tailwind grid declared `grid-cols-2 md:grid-cols-4 xl:grid-cols-6`

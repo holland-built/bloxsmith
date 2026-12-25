@@ -26,6 +26,8 @@ async function openMode(page: import('@playwright/test').Page) {
   const job = 'network';
   await page.goto(`/#automate?job=${job}&more=1`);
   await expect(page.locator(`[data-automate-job="${job}"] [data-provision-page]`)).toBeVisible();
+  await expect(page.locator('[data-panel-id="provision-subnet-request"]')).toBeVisible();
+  await expect(page.locator('[data-layout-arrange], [data-panel-menu-toggle]')).toHaveCount(0);
   const space = page.getByRole('main').getByRole('combobox').first();
   await pickOption(space, { label: 'Baseline Space' });
 }

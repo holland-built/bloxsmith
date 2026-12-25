@@ -1,5 +1,5 @@
 import type { Page, Route } from '@playwright/test';
-import { test, expect, showEveryPanel } from './fixtures';
+import { test, expect } from './fixtures';
 import { dataPayload, FIXED_NOW, installBaselineWorld } from './page-fixtures';
 import { resizeTo } from './layout-helpers';
 
@@ -345,28 +345,6 @@ test('Resolve and Reopen still ask first and send nothing on Cancel', async ({ p
   expect(posts).toEqual([]);
 });
 
-test('switching Novice and Advanced changes nothing on either page and reads nothing', async ({ page }) => {
-  await installBaselineWorld(page);
-  for (const hash of ['daily', 'incidents']) {
-    await page.goto(`/#${hash}`);
-    await expect(page.locator('[data-panel-id] tbody tr').first()).toBeVisible(SLOW);
-    await page.waitForLoadState('networkidle');
-    const main = page.locator('[data-panel-id]');
-    // A chart can still be on its way when the last answer is in.
-    await expect(main.filter({ hasText: 'Loading…' })).toHaveCount(0, SLOW);
-    const before = await main.allInnerTexts();
-    const sent: string[] = [];
-    const on = (r: { url(): string }) => { if (r.url().includes('/api/')) sent.push(r.url()); };
-    page.on('request', on);
-    for (const name of ['Novice', 'Advanced']) {
-      await showEveryPanel(page, name === 'Advanced');
-      await expect(main.first()).toBeVisible();
-      expect(await main.allInnerTexts()).toEqual(before);
-    }
-    page.off('request', on);
-    expect(sent).toEqual([]);
-  }
-});
 
 for (const theme of ['light', 'dark'] as const) {
   test.describe(theme, () => {

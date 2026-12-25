@@ -3,7 +3,6 @@ import type { Page } from '@playwright/test';
 import { installBaselineWorld } from './page-fixtures';
 
 // The full menu.
-test.use({ view: 'advanced' });
 
 // Overview's attention list (its heading is the verdict): one click must reach the failing
 // items, filtered and in view, with a way back to the whole list.

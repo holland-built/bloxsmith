@@ -138,8 +138,8 @@ test('the separate demo sandbox only sends sample actions to its demo endpoint',
     await page.evaluate(t => document.documentElement.dataset.theme = t, theme);
     await page.emulateMedia({ media: 'print' });
     await expect(page.locator('.pn-print')).toBeVisible();
-    await expect(page.locator('.pn-print')).toHaveCSS('color', 'rgb(29, 29, 31)');
-    await expect(page.locator('.pn-print p').first()).toHaveCSS('color', 'rgb(102, 102, 107)');
+    await expect(page.locator('.pn-print')).toHaveCSS('color', 'rgb(23, 23, 23)');
+    await expect(page.locator('.pn-print p').first()).toHaveCSS('color', 'rgb(77, 77, 77)');
     await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(255, 255, 255)');
   }
 });
@@ -159,5 +159,5 @@ for (const theme of ['light', 'dark']) test(`DNS system field has the house fiel
   await prepare(page);
   await page.goto('/#protected-names');
   await page.evaluate(t => document.documentElement.dataset.theme = t, theme);
-  await expect(page.getByLabel('DNS system')).toHaveCSS('border-color', theme === 'light' ? 'rgb(121, 121, 131)' : 'rgb(131, 136, 145)');
+  await expect(page.getByLabel('DNS system')).toHaveCSS('border-color', theme === 'light' ? 'rgb(125, 125, 125)' : 'rgb(143, 143, 143)');
 });

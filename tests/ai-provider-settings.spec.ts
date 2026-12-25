@@ -4,7 +4,6 @@ import type { Route } from '@playwright/test';
 import { installBaselineWorld } from './page-fixtures';
 
 // The full menu.
-test.use({ view: 'advanced' });
 
 // Settings > Integrations > AI provider: Ask AI's address, model and key.
 // The "Claude" provider button fills Claude's OpenAI-style address; Test and Save send what

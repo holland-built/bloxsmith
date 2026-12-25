@@ -13,20 +13,13 @@ import { fmtShortDay, fmtValue } from '../lib/chartFormat.js'
 import { chartLink } from '../lib/chartLink.js'
 import { useGroups } from '../lib/groups.js'
 import { shouldHidePanel, showAnyway } from '../lib/services.js'
-import {
-  declaredSpan, fillRows, insertionIndex, loadLayout, moveItem, resolveSpan, saveLayout,
-  shiftItem, sortByOrder, spanFromWidth, stepSpan, unseenPanelIds, widthAnnouncement,
-} from '../lib/layout.js'
+import { declaredSpan, fillRows } from '../lib/gridFit.js'
 import { utilBand } from '../lib/utilBands.js'
 import { SEV_WORD } from '../lib/severity.js'
 import { loadFailureLabel, LOAD_NEXT_STEP } from '../lib/loadFailure.js'
 import Button from './ax/Button.jsx'
 import LoadBoundary from './LoadBoundary.jsx'
-import { overlayEl } from '../lib/overlayEl.js'
 export { default as Skeleton } from './ax/Skeleton.jsx'
-
-// Loaded when it is first opened, like Settings.
-const ArrangeDialog = lazy(() => import('./ArrangeDialog.jsx'))
 
 // Every About's words (lib/panelHelp.js) and where each panel's numbers come
 // from (dashboard/panel_sources.go). Loaded the first time any About opens, not
@@ -278,10 +271,6 @@ export function ChartTip({
 // measurement lands, the layout is exactly what it was before this change.
 
 const GridFitContext = createContext(null)
-// The grid a panel sits in: snapshot() its layout, apply(next, true) to change
-// and save it, the same path Arrange panels uses. Null outside a CardGrid.
-// A saved chart's "Restore original" puts the panel it replaced back this way.
-export const useGridLayout = () => useContext(GridFitContext)
 
 // applyLayout writes an explicit grid-column span onto each direct child of the
 // grid. It runs against the DOM rather than React children on purpose: a couple
@@ -289,19 +278,6 @@ export const useGridLayout = () => useContext(GridFitContext)
 // the grid ITEM is not always the Card element (Network.jsx's DHCP Leases card
 // is the live example). Walking the grid's own children is the only way to
 // address the real grid items in every case.
-//
-// It is also the SINGLE write site for el.style.gridColumn, which is why the
-// saved-layout span override is resolved here rather than written by the Card
-// itself. Two writers of one property re-applying on their own schedules is a
-// race, and the fit system's ResizeObserver would win it about half the time;
-// resolveSpan (lib/layout.js) collapses both into one decision — user span >
-// measured need > declared span — taken once per element per frame.
-//
-// readGeometry is that same read, factored out because item 8's drag and
-// resize convert pointer pixels against exactly these numbers. Two independent
-// readings of the track width would be a silent divergence waiting to happen:
-// the resize would snap to one grid and applyLayout would render against
-// another, and the disagreement would only show up as an off-by-one span.
 //
 // THE TRACK COUNT COMES FROM THE SAME BREAKPOINT THE CSS USES, never from
 // getComputedStyle().gridTemplateColumns, and this is the third and last
@@ -349,11 +325,7 @@ export const useGridLayout = () => useContext(GridFitContext)
 // as geometry.
 //
 // A grid whose custom property has not resolved — no stylesheet, a detached
-// node, a test that mounts the element bare — returns null, and every caller
-// already reads that as "say nothing": applyLayout returns before it writes,
-// and the drag/resize hotspots decline to start. That is the same silence the
-// old code produced for an unresolved gridTemplateColumns, and it is safer than
-// guessing a count.
+// node or bare test element — cannot be measured yet.
 function readGeometry(grid) {
   const gs = getComputedStyle(grid)
   const trackCount = parseInt(gs.getPropertyValue('--grid-tracks'), 10)
@@ -362,20 +334,6 @@ function readGeometry(grid) {
   const track = (grid.clientWidth - (trackCount - 1) * gap) / trackCount
   if (!(track > 0)) return null
   return { track, gap, trackCount }
-}
-
-// The grid ITEMS that carry a panel identity, in DOM order — which, with no
-// CSS `order` anywhere in this file, is also visual order. Walks grid.children
-// rather than querying for [data-panel-id] directly because a couple of
-// callers wrap their Card in a plain div, and the drag has to move the real
-// grid item, not the Card inside it.
-function panelItems(grid) {
-  return Array.from(grid.children)
-    .map((el) => ({
-      el,
-      id: el.getAttribute('data-panel-id') || el.querySelector('[data-panel-id]')?.getAttribute('data-panel-id') || null,
-    }))
-    .filter((entry) => entry.id)
 }
 
 // THE LAST WIDTH A TABLE MEASURED, KEPT FOR WHEN IT CANNOT MEASURE. A table
@@ -400,7 +358,7 @@ function rememberNeed(id, need) {
 }
 const panelIdOf = (el) => el.getAttribute('data-panel-id') || el.querySelector('[data-panel-id]')?.getAttribute('data-panel-id') || null
 
-function applyLayout(grid, items, overrides) {
+function applyLayout(grid, items) {
   const geo = readGeometry(grid)
   if (!geo) return
   const { track, gap, trackCount } = geo
@@ -416,7 +374,7 @@ function applyLayout(grid, items, overrides) {
   // A measuring panel starts from the fewest tracks that cover its content. A
   // panel that does not measure starts from the span its own classes declare.
   // Then every row's leftover tracks are handed out, so each row ends flush
-  // with the grid's right edge (fillRows, lib/layout.js, has the rule for who
+  // with the grid's right edge (fillRows, lib/gridFit.js, has the rule for who
   // gets them).
   //
   // ROWS END FLUSH BECAUSE THE OWNER CHOSE IT, 2026-10-04, AGAINST A MEASUREMENT
@@ -438,9 +396,6 @@ function applyLayout(grid, items, overrides) {
   // it, grow only the chart beside a table, stretch tables too) and picked the
   // last. The cost is the one in the table: a table alone in its row spreads
   // its columns across the whole row.
-  //
-  // What did not change: a table is still MEASURED, its need still decides
-  // which row it lands in, and a panel the operator sized is never grown.
   const els = Array.from(grid.children)
   const plan = els.map((el) => {
     const entry = items.get(el)
@@ -451,16 +406,7 @@ function applyLayout(grid, items, overrides) {
     // remembers a narrower one from before.
     else if (need == null && id && el.dataset.fit !== 'off') need = readNeeds()[id] ?? null
     const measuredSpan = need != null ? spanFor(need) : null
-    // trackCount is read live above, so a saved span 6 clamps to 2 on the base
-    // grid and back to 6 at xl — the ResizeObserver below re-runs this across
-    // every breakpoint change. The STORED span is never touched by the clamp.
-    const { span, source } = resolveSpan({ userSpan: overrides.get(el) ?? null, measuredSpan, trackCount })
-    return {
-      source,
-      span: span ?? declaredSpan(el.className, trackCount),
-      fixed: source === 'user',
-      need: source === 'measured' ? need : null,
-    }
+    return { span: measuredSpan ?? declaredSpan(el.className, trackCount), need }
   })
   const filled = fillRows(plan, trackCount, widthOf)
 
@@ -473,10 +419,6 @@ function applyLayout(grid, items, overrides) {
     if (grown > 0) el.dataset.grown = String(grown)
     else if (el.dataset.grown) delete el.dataset.grown
 
-    // null span = "leave the declared SPAN_CLASS alone", the untouched path for
-    // a panel that neither measures, nor carries a saved override, nor was
-    // handed a track.
-    //
     // CLEARED, NOT SKIPPED. `continue` alone meant an element that had ONCE
     // been given a span kept it for ever: the measurement that produced it can
     // go away (a panel whose table unmounts, a card evicted from the fit map)
@@ -485,7 +427,7 @@ function applyLayout(grid, items, overrides) {
     // element back to its responsive SPAN_CLASS, which is what "leave it alone"
     // was always supposed to mean. Guarded on the current value so an element
     // that never carried one — most grid children — is not written to at all.
-    if (plan[i].source === 'declared' && grown === 0) {
+    if (plan[i].need == null && grown === 0) {
       if (el.style.gridColumn) el.style.gridColumn = ''
       return
     }
@@ -494,58 +436,6 @@ function applyLayout(grid, items, overrides) {
   })
 }
 
-// ---- the save pill: the layout feature's only word to a SIGHTED operator ----
-//
-// WHY THERE IS A SECOND ELEMENT AT ALL, when the live region already carries
-// this news. Two reasons, and each one is on its own sufficient.
-//
-//   1. The live region is `sr-only` and has to stay that way. Unhiding it would
-//      make a screen-reader user hear every message twice — once from the live
-//      region firing, once when they read the page — and would put "Moved to
-//      position 3 of 7" permanently on screen for everyone else. So the region
-//      keeps its job (assistive tech, every message) and the pill gets a
-//      narrower one (sighted operators, the save verdict only).
-//   2. tests/layout-drag.spec.ts pins the region's exact text with `toBe` in
-//      nine places (`grep -n 'liveText(page)).toBe' tests/layout-drag.spec.ts`
-//      — counted, not remembered; line numbers are not quoted here because
-//      they move every time that file grows a case). Any visible chrome added
-//      inside the region changes the string all nine compare against.
-//
-// The pill is `aria-hidden` for the mirror-image reason: assistive tech is
-// already being told, by the region, in its own words. Announcing the same
-// outcome from two elements is the duplicate-message bug, pointed the other way.
-//
-// This is deliberately not a toast SYSTEM. PRODUCT.md's first principle is
-// "density over decoration — every pixel should carry information or
-// structure", and there is exactly ONE message type in the whole app that needs
-// to be said this way. A context, a portal and a queue would be an order of
-// magnitude more code than one ref-driven div, for a generality nothing has
-// asked for. If a second message type ever appears, that is the moment to build
-// the system — not before.
-const SAVE_PILL_BASE =
-  'pointer-events-none fixed bottom-4 right-4 z-[150] rounded-control border px-3 py-1.5 text-note font-semibold'
-// `hidden`, not `opacity-0`: an empty bordered box is still a painted box.
-const SAVE_PILL_HIDDEN = `${SAVE_PILL_BASE} hidden`
-const SAVE_PILL_OK = `${SAVE_PILL_BASE} border-[var(--pill-ok-fg)] bg-[var(--pill-ok-bg)] text-[var(--pill-ok-fg)]`
-const SAVE_PILL_FAIL = `${SAVE_PILL_BASE} border-[var(--pill-crit-fg)] bg-[var(--pill-crit-bg)] text-[var(--pill-crit-fg)]`
-const SAVE_PILL_MS = 2500
-
-// The words. Short enough to read at a glance on success, because the operator
-// already saw the panel move and only needs confirming; explicit about the
-// CONSEQUENCE on failure, because "Save failed" tells somebody who does not
-// know what a POST is precisely nothing about what to do next.
-const SAVE_PILL_OK_TEXT = 'Saved'
-const SAVE_PILL_FAIL_TEXT = 'Could not save — your change is only on this screen.'
-
-// `layoutKey` opts a grid into server-side layout persistence: it names the
-// saved view (`__layout_<layoutKey>`) looked up on mount. Everything about the
-// feature is behind that one prop — a CardGrid without it issues no request,
-// holds no layout state, sorts nothing and registers no override, so every tab
-// that has not been wired renders exactly as it did before this existed. A tab
-// that has never had a layout saved lands in the same place, which is the
-// common case and the one that has to be pixel-identical: measured at 1920 and
-// 390 with the feature wired vs. removed, every card's left/top/width and
-// computed grid-column were identical.
 // The line under each panel says what that panel's own feeds said. A grid item
 // gets them three ways, and its Card puts them together:
 //   - `via` on the grid item, for a panel fed from part of a page-wide read
@@ -565,315 +455,21 @@ function GridItemVia({ children }) {
   )
 }
 
-// `plain` shows a grid with a layoutKey as if it had none (Networks in Novice):
-// nothing to arrange, and the saved layout kept but not applied. The panels stay
-// the same ones when it changes, so a list keeps its place and nothing is read again.
-export function CardGrid({ className = '', layoutKey, plain = false, children }) {
+export function CardGrid({ className = '', children }) {
   const ref = useRef(null)
   const itemsRef = useRef(new Map())
-  const overridesRef = useRef(new Map())
   const rafRef = useRef(null)
-  const liveRef = useRef(null)
-  // The VISIBLE half of "your change was written", and the timer that takes it
-  // away again. See SAVE_PILL_* below for why this is a second element rather
-  // than the live region, and why neither of them is React state.
-  const toastRef = useRef(null)
-  const toastTimerRef = useRef(null)
-  // Which save is allowed to speak. See ctx.apply.
-  const saveSeqRef = useRef(0)
-  const [savedLayout, setLayout] = useState(null)
-  const layout = plain ? null : savedLayout
-  // Which panel is in keyboard move mode, and the order+spans it had when it
-  // entered (what Escape restores).
-  //
-  // This lives in the GRID, not in the Card that owns the handle, and that is
-  // structural: an arrow press rewrites `layout`, which re-sorts the children,
-  // and a Card holding its own move-mode state could be re-rendered out from
-  // under the gesture. Keeping it here also means one place knows which handle
-  // has to keep focus.
-  const [moveId, setMoveId] = useState(null)
-  const preMoveRef = useRef(null)
-
-  // ---- "Arrange panels": open/closed, and where focus goes when it closes ----
-  //
-  // The trigger button survives the popup (the strip keeps rendering behind
-  // it), so focus return is a plain re-focus once the dialog has unmounted —
-  // hence an effect rather than a call inside the close handler, which would
-  // aim at a button while the dialog still held focus.
-  const [arrangeOpen, setArrangeOpen] = useState(false)
-  const arrangeBtnRef = useRef(null)
-  const arrangeWasOpen = useRef(false)
-  useEffect(() => {
-    if (arrangeOpen) {
-      arrangeWasOpen.current = true
-      return
-    }
-    if (!arrangeWasOpen.current) return
-    arrangeWasOpen.current = false
-    arrangeBtnRef.current?.focus()
-  }, [arrangeOpen])
-
-  // ---- the names of the tiles, so the "bring it back" strip has words ----
-  //
-  // A hidden Card renders null, so its title JSX never runs and nothing in the
-  // grid's own DOM says what the tile was called. The Card therefore hands its
-  // title UP, in an effect that runs before it returns null, and this is where
-  // it is kept.
-  //
-  // A ref plus a counter rather than plain state, because this is written by
-  // every Card on the tab on mount: state would be a re-render per panel,
-  // where the counter only moves when a name actually changed, and titles do
-  // not change after the first paint. The counter is still needed — on a
-  // reload, `hidden` arrives from the server before any Card has registered,
-  // so the strip's first render has no names at all and has to be told when
-  // they land, or it would sit on the raw panel ids until something else
-  // happened to re-render the grid.
-  const titlesRef = useRef(new Map())
-  const [, bumpTitles] = useState(0)
-
-  // ---- can this grid be rearranged at all? ----
-  //
-  // WHY THIS EXISTS. Reordering needs somewhere to reorder TO. A grid showing
-  // one panel (#editor, until it became a form on 2026-11-11; now any grid
-  // with all but one panel hidden) left the
-  // ⠿ handle had nowhere to drag to, move mode's arrow keys moved nothing, and
-  // the generated help sentence below still told the operator "You can move
-  // this panel" — a claim the tab could not honour. Resize and hide are not
-  // affected: both do real work on a one-panel grid, so both stay exactly as
-  // they were.
-  //
-  // Counted from the React children rather than the DOM, for two reasons: it is
-  // right on the FIRST render (a DOM count would be a frame late, and reading
-  // it in an effect would be another render), and a hidden tile has no element
-  // to count — `hidden` only exists in state. Children with no panelId are not
-  // panels: that is what excludes hiddenPanelGroup's "N panels hidden" row,
-  // which carries no id and is not something anyone can move.
-  //
-  // Recomputed whenever the children or the layout change, because the count is
-  // not static: hiding one of two panels takes a grid down to one.
-  const reorderable = useMemo(() => {
-    if (!layoutKey || plain) return false
-    const hidden = new Set(layout?.hidden ?? [])
-    let visible = 0
-    for (const child of Children.toArray(children)) {
-      const id = child?.props?.panelId
-      if (id && !hidden.has(id)) visible++
-      if (visible >= 2) return true
-    }
-    return false
-  }, [children, layout, layoutKey, plain])
-
   const schedule = useCallback(() => {
     if (rafRef.current) return
     rafRef.current = requestAnimationFrame(() => {
       rafRef.current = null
-      if (ref.current) applyLayout(ref.current, itemsRef.current, overridesRef.current)
+      if (ref.current) applyLayout(ref.current, itemsRef.current)
     })
   }, [])
-
-  // showSavePill — the one writer of the visible pill. Written to the DOM by
-  // hand, exactly as announce() below is and for exactly the same reason: this
-  // fires at the end of a drag, and a setState here would re-render the grid
-  // the gesture just finished measuring. That is the loop the whole layout
-  // feature is built to stay out of, and it is why there is no `savedMessage`
-  // state anywhere in this file.
-  //
-  // The timer lives in a ref so a second save inside 2.5s replaces the first
-  // message instead of stacking two timers that each clear it.
-  const showSavePill = useCallback((text, tone) => {
-    const el = toastRef.current
-    if (!el) return
-    if (toastTimerRef.current) clearTimeout(toastTimerRef.current)
-    el.textContent = text
-    el.className = tone === 'fail' ? SAVE_PILL_FAIL : SAVE_PILL_OK
-    toastTimerRef.current = setTimeout(() => {
-      toastTimerRef.current = null
-      if (!toastRef.current) return
-      toastRef.current.textContent = ''
-      toastRef.current.className = SAVE_PILL_HIDDEN
-    }, SAVE_PILL_MS)
-  }, [])
-
-  // sayVerdict — the save outcome, APPENDED to the live region rather than
-  // written over it, and that is not a style choice.
-  //
-  // Every gesture calls ctx.apply(next, true) and then ctx.announce("Moved to
-  // position 3 of 7") synchronously, so the save always resolves after the
-  // gesture has already said what it did. Replacing would therefore delete the
-  // only sentence that names WHAT moved and WHERE — the message the operator
-  // actually asked for — and leave a bare "Layout saved" behind. Both facts
-  // matter, they are about the same action, and `aria-atomic="true"` means the
-  // region is re-read whole, so one sentence carrying both is what a screen
-  // reader wants anyway.
-  //
-  // The trailing full stop is normalised because the announcements disagree
-  // about it: "Moved to position 3 of 7" has none, "Layout is back where it
-  // started." does.
-  const sayVerdict = useCallback((text) => {
-    const el = liveRef.current
-    if (!el) return
-    const said = (el.textContent ?? '').trim()
-    el.textContent = said ? `${said.replace(/\.?$/, '.')} ${text}` : text
-  }, [])
-
-  // A tab switch unmounts the grid mid-timer. Without this the callback fires
-  // against a detached node — harmless today, but it is also the shape that
-  // leaks a timer per tab change for the life of the session.
-  useEffect(
-    () => () => {
-      if (toastTimerRef.current) clearTimeout(toastTimerRef.current)
-    },
-    [],
-  )
-
-  useEffect(() => {
-    if (!layoutKey) return undefined
-    let live = true
-    // loadLayout never rejects: a 404, a network failure and a record that
-    // fails the strict payload check all resolve to null, i.e. "render as if
-    // nothing was ever saved".
-    loadLayout(layoutKey).then((loaded) => {
-      if (live && loaded) setLayout(loaded)
-    })
-    return () => {
-      live = false
-    }
-  }, [layoutKey])
 
   const ctx = useMemo(
     () => ({
       gridRef: ref,
-      // The one switch every item-8 affordance hangs off. A grid with no
-      // layoutKey hands its Cards `managed: false`, so no handle, no resize
-      // hotspot and no pointer listener is created at all — not hidden, not
-      // disabled, not rendered.
-      managed: !!layoutKey && !plain,
-      // The second switch, and only the move gesture hangs off it: true only
-      // while this grid actually shows two or more panels. See the comment at
-      // its computation above — a one-panel grid can be resized and hidden, but
-      // it cannot be rearranged, and it must not say that it can.
-      reorderable,
-      // Read by Card to find its own saved span. undefined when no layout is
-      // loaded, which is what makes every Card's override path a no-op.
-      spans: layout?.spans,
-      // The tiles the operator has taken off this page. undefined until a
-      // layout loads, so a tab with nothing saved renders every panel exactly
-      // as it did before this existed.
-      hidden: layout?.hidden,
-      // Card calls this before it can return null, so the strip below the grid
-      // can name a tile that is no longer rendering anything. Only a plain
-      // string is kept: a title can be a React node (Overview's DNS hero
-      // passes a clickable <span>), and there is no honest way to print one as
-      // a line of text — the panel id is a worse name but a true one.
-      //
-      // Card resolves `panelName ?? title` before it calls this, so a panel
-      // that draws no heading (or draws a React node instead of one) can still
-      // hand up words. The panelId fallback below stays as the LAST resort, so
-      // a panel can never drop out of the popup entirely — it is just no longer
-      // the first thing a titleless panel gets. See Card's `panelName` prop.
-      registerTitle(id, title) {
-        // Nothing to name on an unmanaged grid: there is no strip, nothing can
-        // be hidden, and a tab that has not been wired must not pick up a
-        // re-render it never used to do.
-        if (!layoutKey || !id) return
-        const name = typeof title === 'string' && title.trim() !== '' ? title : null
-        if (titlesRef.current.get(id) === name) return
-        titlesRef.current.set(id, name)
-        bumpTitles((n) => n + 1)
-      },
-      // Announcements are written straight to the DOM rather than held in
-      // state: "Moved to position 3 of 7" must not re-render the grid it is
-      // describing, and a render during a gesture is exactly what re-enters
-      // the measurement loops this feature has to stay out of.
-      announce(text) {
-        if (liveRef.current) liveRef.current.textContent = text
-      },
-      geometry() {
-        return ref.current ? readGeometry(ref.current) : null
-      },
-      // The live truth of what is on screen, read from the DOM rather than
-      // from `layout`. It has to be the DOM: a saved order may omit panels
-      // (they render at the end) and may name panels that no longer exist, so
-      // only the rendered children answer "what order is this actually in".
-      // That also makes "DOM order matches visual order after a drop" true by
-      // construction rather than by assertion.
-      //
-      // `hidden` is the one part that CANNOT come from the DOM, and not as a
-      // matter of taste: a hidden tile renders null, so there is no element to
-      // read it off. Reading the DOM for it would answer "nothing is hidden"
-      // every single time, and the first drag after hiding a tile would save
-      // that answer over the truth. It comes from React state instead.
-      snapshot() {
-        const grid = ref.current
-        return {
-          order: grid ? panelItems(grid).map((entry) => entry.id) : [],
-          spans: { ...(layout?.spans ?? {}) },
-          hidden: [...(layout?.hidden ?? [])],
-        }
-      },
-      // The single commit path. Pointer drop, pointer resize and keyboard
-      // move mode all land here, so all three are validated by the same
-      // schema — saveLayout throws on anything validateSave rejects, before
-      // it reaches the network. `save: false` is the keyboard preview: the
-      // layout moves on screen but nothing is written until Enter.
-      //
-      // AND THE SINGLE PLACE THE OUTCOME IS REPORTED. Until 2026-08-10 this
-      // had a `.catch` and no `.then`, and saveLayout resolved `false` on a
-      // non-ok response — so a 500 was silent in every channel at once. Both
-      // halves are fixed: saveLayout throws (lib/layout.js), and both arms are
-      // handled here.
-      apply(next, save) {
-        setLayout(next)
-        if (save && layoutKey) {
-          // THE SEQUENCE GUARD, AND IT IS THE ONE REAL HAZARD IN THIS FILE.
-          // Two gestures in a row put two POSTs in flight and nothing orders
-          // the responses. Without this, a slow FIRST save resolving after a
-          // fast second one would write its verdict over the newer one's — so
-          // a page whose latest save was rejected could sit there reading
-          // "Saved". Only the newest save may write a message; an older one
-          // that comes home late is dropped, because its verdict is no longer
-          // about what is on screen.
-          const seq = ++saveSeqRef.current
-          saveLayout(layoutKey, next)
-            .then(() => {
-              if (seq !== saveSeqRef.current) return
-              sayVerdict('Layout saved')
-              showSavePill(SAVE_PILL_OK_TEXT, 'ok')
-            })
-            .catch((err) => {
-              // Logged whether or not this save is still the newest: a stale
-              // failure is still a real failure and still worth a console line.
-              console.error('layout save failed', err)
-              if (seq !== saveSeqRef.current) return
-              sayVerdict('Layout could not be saved')
-              showSavePill(SAVE_PILL_FAIL_TEXT, 'fail')
-            })
-        }
-      },
-      // ---- keyboard move mode ----
-      //
-      // The pointer and the keyboard share everything below the decision: both
-      // end at apply(), so both are validated by the same schema on the way to
-      // the server. The only thing move mode adds is a preview state — arrows
-      // apply without saving, and Enter is what writes.
-      moveId,
-      beginMove(id, pre) {
-        preMoveRef.current = pre
-        setMoveId(id)
-      },
-      endMove(commit, current) {
-        const pre = preMoveRef.current
-        preMoveRef.current = null
-        setMoveId(null)
-        if (commit) {
-          this.apply(current, true)
-        } else if (pre) {
-          // Restored locally and NOT saved: nothing was written during move
-          // mode, so the server still holds the pre-move state and re-POSTing
-          // it would only be a chance to fail.
-          setLayout(pre)
-        }
-      },
       set(itemEl, entry) {
         const prev = itemsRef.current.get(itemEl)
         if (prev && prev.need === entry.need && prev.declared === entry.declared) return
@@ -883,136 +479,9 @@ export function CardGrid({ className = '', layoutKey, plain = false, children })
       remove(itemEl) {
         if (itemsRef.current.delete(itemEl)) schedule()
       },
-      setOverride(itemEl, span) {
-        if (overridesRef.current.get(itemEl) === span) return
-        overridesRef.current.set(itemEl, span)
-        schedule()
-      },
-      clearOverride(itemEl) {
-        // Clearing the inline value as well as the map entry: applyLayout
-        // skips an element it has nothing to say about, so without this an
-        // un-overridden panel would keep the last span the override wrote.
-        if (overridesRef.current.delete(itemEl)) {
-          itemEl.style.gridColumn = ''
-          schedule()
-        }
-      },
     }),
-    [schedule, sayVerdict, showSavePill, layout, layoutKey, plain, moveId, reorderable],
+    [schedule],
   )
-
-  // A move that has run out of things to move. If the grid drops to one visible
-  // panel WHILE move mode is running — the operator hides the other one, or a
-  // data-driven tab loses a panel under them — the handle stops rendering and
-  // the gesture would be left half-open: no key can reach it, nothing can
-  // commit or cancel it, and the grid would still be holding the pre-move
-  // layout it restores on Escape.
-  //
-  // Cancelled rather than committed, exactly as Escape and a real blur do:
-  // arrow presses apply with save:false and only Enter POSTs, so nothing was
-  // written and putting the pre-move state back is the only outcome that leaves
-  // the screen and the server agreeing. endMove clears moveId, so this runs
-  // once.
-  useEffect(() => {
-    if (!moveId || reorderable) return
-    ctx.endMove(false)
-    ctx.announce('Move cancelled: there is only one panel on this page, so there is nowhere to move it.')
-  }, [ctx, moveId, reorderable])
-
-  // The saved order is applied by rearranging the REAL children, never CSS
-  // `order` — see sortByOrder's comment for why DOM order is the thing that
-  // has to move.
-  //
-  // A grid with NO layoutKey passes `children` straight through: no
-  // Children.toArray, so no re-keying and no remount on a tab that has not
-  // been wired. A grid WITH one is toArray'd from the first render, even
-  // before a layout has loaded, and that is deliberate rather than tidy: the
-  // two shapes carry different keys, so switching between them mid-session
-  // remounts every panel in the tab. That remount lands exactly on the first
-  // arrow press of a keyboard move — destroying the focused handle in the
-  // middle of the gesture that needs it. Keying the same way from the start
-  // removes the transition instead of trying to survive it.
-  const ordered = useMemo(() => {
-    if (!layoutKey) return children
-    const arr = Children.toArray(children)
-    const order = layout?.order
-    if (!order || order.length === 0) return arr
-    return sortByOrder(arr, order, (child) => child?.props?.panelId ?? null)
-  }, [children, layout, layoutKey])
-
-  // Focus stays on the handle throughout a keyboard move. React moves the real
-  // DOM nodes when the order changes, and a browser blurs an element that is
-  // detached and re-inserted, so this puts focus back on the handle after every
-  // render the gesture causes. It runs only while move mode is active.
-  //
-  // RECLAIMS ONLY THE FOCUS THE RE-SORT DROPPED. Written without the
-  // activeElement test below, this fired on EVERY render while moveId was set,
-  // including renders it had nothing to do with. Observed live on #overview:
-  // move mode was entered and abandoned, focus was parked in the "Filter
-  // subnets" input, and 35s later the /api/data poll's re-render pulled focus
-  // onto the dns-hero Move handle — after which one ArrowRight, typed at what
-  // the operator believed was a filter box, reordered the dashboard
-  // (dns-hero,kpi-stack,… -> kpi-stack,dns-hero,…).
-  //
-  // When React moves the focused handle's node the browser leaves
-  // document.activeElement at <body>, so <body> (or nothing) is the one state
-  // worth reclaiming from. Anything else is focus the operator has since
-  // placed on something real, and taking it is the bug. Card's own blur
-  // handler is the other half of this: it ends move mode when focus genuinely
-  // leaves, so this effect stops running at all.
-  useLayoutEffect(() => {
-    if (!moveId || !ref.current) return
-    const handle = ref.current.querySelector(`[data-panel-id="${CSS.escape(moveId)}"] [data-layout-handle]`)
-    if (!handle) return
-    const active = document.activeElement
-    if (active === handle) return
-    if (active && active !== document.body && active !== document.documentElement) return
-    handle.focus()
-  })
-
-  // ---- the wrapped-panel / layoutKey landmine, made loud ----
-  //
-  // snapshot() reads panel ids off the DOM, where a wrapped Card is visible;
-  // sortByOrder reads props.panelId off the React children, where a wrapper
-  // that does not carry one ranks last. A tab in that shape saves an order it
-  // cannot honour and pushes the wrapped panel to the end on reload.
-  //
-  // The service-ownership wrapper was the loudest way to end up here, and no
-  // longer is: `hiddenPanelGroup()` (below) is a plain function returning an
-  // ARRAY, so each Card is a direct child of this grid again. What is left is
-  // the ordinary mistake — a panel whose call site renders <SomePanel …/> with
-  // the panelId literal buried on the <Card> inside it, or a plain <div>
-  // carrying the span class. Overview shows the shape that works: the id goes
-  // on the direct child (`<DnsHero panelId="dns-hero" …/>`) and is forwarded
-  // down to the Card.
-  //
-  // console.error rather than a throw: a broken saved order must not take the
-  // tab down. NOT gated behind import.meta.env.DEV, because both the dev
-  // server (scripts/dev-serve.sh) and the e2e harness serve a PRODUCTION Vite
-  // build — a DEV-only warning would fire in no environment anyone runs.
-  // tests/tabs-smoke.spec.ts fails any tab that logs a console error, so this
-  // is caught by the existing suite the moment it becomes true.
-  const conflictRef = useRef('')
-  useEffect(() => {
-    if (!layoutKey || !ref.current) return
-    const unseen = unseenPanelIds(
-      panelItems(ref.current).map((entry) => entry.id),
-      Children.toArray(children).map((child) => child?.props?.panelId ?? null),
-    )
-    // Logged once per distinct set: this effect runs on every render, and a
-    // 30s poll repeating the same error forever helps nobody.
-    const key = unseen.join(',')
-    if (key === conflictRef.current) return
-    conflictRef.current = key
-    if (!unseen.length) return
-    console.error(
-      `CardGrid layoutKey="${layoutKey}": ${unseen.join(', ')} ` +
-        `${unseen.length === 1 ? 'is a grid item whose' : 'are grid items whose'} panelId this grid ` +
-        'cannot see on its own children — a HiddenPanels wrapper, or a plain div carrying the span ' +
-        'class. The saved order records these panels but cannot restore them, so they would jump to ' +
-        'the end on reload. Put panelId on the direct grid child, or drop layoutKey from this grid.',
-    )
-  })
 
   // The grid's own width changes at every breakpoint and on a window resize;
   // the track width that pixels are converted against changes with it.
@@ -1024,227 +493,29 @@ export function CardGrid({ className = '', layoutKey, plain = false, children })
     return () => ro.disconnect()
   }, [schedule])
 
-  // ...and which panels share a row changes whenever this grid renders: a
-  // panel dragged to another place, a tile taken off the page, a panel that
-  // only exists once its data has arrived. None of those is a measurement, so
-  // none of them reaches schedule() through a Card. Filling the rows depends on
-  // who is IN the row, so it is run again after every render.
-  //
-  // The observer above already catches the changes that alter the grid's
-  // HEIGHT, which is most of them (tests/flush-rows.spec.ts hides a tile and
-  // passes without this effect). It does so from a ResizeObserver callback,
-  // which a browser runs after that frame's animation callbacks, so the pass
-  // it schedules lands a frame later. This one is scheduled during the commit
-  // and lands in the same frame, and it does not depend on the height moving.
-  // schedule() is one pass per frame however often it is called, and
-  // applyLayout sets no state.
-  useLayoutEffect(() => {
-    schedule()
+  // Panels can join or leave a row without changing the grid's height.
+  // Schedule before paint, since ResizeObserver would be a frame late.
+  useLayoutEffect(schedule)
+
+  // Only a successfully read chart can replace a built-in panel. Older
+  // charts carry the same field, even when the old layout hid both panels.
+  const replaced = new Set()
+  Children.forEach(children, child => {
+    const id = child?.props?.chart?.replaces
+    if (id) replaced.add(id)
   })
-
-  // ---- the way back for a tile that has been put away ----
-  //
-  // Whatever is hidden, named, with a button each. The panel id is the fallback
-  // name, and it is a poor one on purpose: it is at least true, where guessing
-  // a title from an id would not be.
-  const nameOf = (id) => titlesRef.current.get(id) || id
-  //
-  // Only tiles this page still has. A saved layout can name one that has since
-  // been removed from the page (Overview's "Leases & Subnets" became headline
-  // tiles on 2026-10-03), and listing that would offer a Put back button that
-  // puts nothing back, under the only name left for it: its raw id.
-  const presentIds = new Set(Children.toArray(ordered).map((c) => c?.props?.panelId).filter(Boolean))
-  const hiddenTiles = (layout?.hidden ?? []).filter((id) => presentIds.has(id)).map((id) => ({ id, name: nameOf(id) }))
-
-  // What "On this page" lists, in the order the page is actually in.
-  //
-  // Read off `ordered` — the very array the grid renders — rather than off
-  // `layout.order`, because the saved order can name panels this tab no longer
-  // has and can omit panels added since the save. sortByOrder has already
-  // resolved both, so this list and the DOM cannot disagree.
-  //
-  // A tile the operator has taken off the page is filtered out and given NO
-  // rank here. `order` and `hidden` are separate fields in the saved blob, so
-  // interleaving a hidden tile into this list would let the popup write a saved
-  // state that dragging can never produce.
-  const arrangeItems = useMemo(() => {
-    if (!layoutKey) return []
-    const hidden = new Set(layout?.hidden ?? [])
-    const out = []
-    for (const child of Children.toArray(ordered)) {
-      const id = child?.props?.panelId
-      if (id && !hidden.has(id)) out.push(id)
-    }
-    return out
-  }, [ordered, layout, layoutKey])
-
-  // Every button in the popup lands in one of the three helpers below, and all
-  // three end at ctx.apply(next, true) — the identical path the drag, the
-  // resize and keyboard move mode already use. There is no draft copy of the
-  // order held anywhere in the popup, which is what makes "the popup and the
-  // grid can never disagree" a property of the wiring rather than a promise.
-  const showTile = (ids) => {
-    const snap = ctx.snapshot()
-    const gone = new Set(ids)
-    ctx.apply({ order: snap.order, spans: snap.spans, hidden: snap.hidden.filter((id) => !gone.has(id)) }, true)
-    // Named, not counted: "1 tile shown" says nothing about which one came
-    // back, and the panel appears at the end of the page rather than where it
-    // was, so a screen-reader user needs to be told what to look for.
-    ctx.announce(
-      ids.length === 1
-        ? `${nameOf(ids[0])} is back on the page.`
-        : `${ids.length} tiles are back on the page.`,
-    )
-  }
-
-  const takeOffPage = (id) => {
-    const snap = ctx.snapshot()
-    if (snap.hidden.includes(id)) return
-    ctx.apply({ order: snap.order, spans: snap.spans, hidden: [...snap.hidden, id] }, true)
-    ctx.announce(`${nameOf(id)} is off the page. The Arrange panels button puts it back.`)
-  }
-
-  // shiftItem, not arithmetic written a second time. "One position up" in a
-  // list the drag also edits is exactly the sum lib/layout.js already owns, and
-  // a second copy of it here is a second chance to get the off-by-one wrong.
-  const movePanel = (id, delta) => {
-    const snap = ctx.snapshot()
-    const next = shiftItem(snap.order, id, delta)
-    // shiftItem hands back the SAME array when nothing moved, so a disabled
-    // button that somehow fired announces nothing and saves nothing.
-    if (next === snap.order) return
-    ctx.apply({ order: next, spans: snap.spans, hidden: snap.hidden }, true)
-    ctx.announce(
-      `Moved ${nameOf(id)} ${delta < 0 ? 'up' : 'down'} to position ${next.indexOf(id) + 1} of ${next.length}.`,
-    )
-  }
-
-  // The pointer drop inside the popup, and the same rule as movePanel above: no
-  // arithmetic is written here. `to` arrives as an insertionIndex — a slot
-  // counted against the list that still CONTAINS the dragged row — and moveItem
-  // is the one function that knows a rightward/downward drop has to lose one
-  // once the row is pulled out. Writing that subtraction a second time in this
-  // file is exactly the off-by-one moveItem's comment is about.
-  //
-  // Same commit path as every button in the popup: ctx.apply(next, true). No
-  // draft list, no Save button, so the popup still cannot drift from the grid.
-  const dropPanel = (id, to) => {
-    const snap = ctx.snapshot()
-    const from = snap.order.indexOf(id)
-    if (from < 0) return
-    const next = moveItem(snap.order, from, to)
-    // Both slots that mean "where it already was" collapse to no move (see
-    // moveItem), so a drop that changed nothing announces nothing and saves
-    // nothing — the same silence a disabled Move up button gives.
-    if (next.indexOf(id) === from) return
-    ctx.apply({ order: next, spans: snap.spans, hidden: snap.hidden }, true)
-    ctx.announce(`Moved ${nameOf(id)} to position ${next.indexOf(id) + 1} of ${next.length}.`)
-  }
-
   return (
     <GridFitContext.Provider value={ctx}>
-      {/* ---- the way in, ABOVE the grid ----
-
-          WHERE IT SITS IS THE WHOLE FIX. This strip used to render after the
-          grid and only when something was hidden, so an operator who pressed ✕
-          on a long tab was told the way back existed somewhere below seven
-          panels they could not see, and on a tidy tab there was nothing to find
-          at all. It now renders first, directly under the tab's heading, and it
-          is there BEFORE anything is hidden — you cannot look for a control you
-          have never seen.
-
-          OUTSIDE the grid element, exactly like the live region below: a strip
-          inside the grid would be a grid item, would take a track, and would be
-          reordered by the very saved order it exists to edit.
-
-          THE TESTID DID NOT CHANGE, and that is deliberate: it names the
-          feature ("the operator's hidden tiles"), not the position, and the
-          specs that already find the way back by this name should keep
-          working across the move. It is still NOT "hidden-panels" — that name
-          belongs to the service-ownership row further down this file, and
-          tests/hidden-panels.spec.ts asserts an exact count of it.
-
-          Rendered whenever this grid can be rearranged, and ALSO whenever
-          something is off the page even if it cannot: hiding one of a two-panel
-          tab's panels drops `reorderable` to false, and gating on that alone
-          would take the only way back off screen at the moment it is needed. */}
-      {layoutKey && (reorderable || hiddenTiles.length > 0) && (
-        <div data-testid="hidden-tiles" className="mb-3 flex flex-wrap items-center gap-2 text-note text-muted">
-          {/* One plain, worded button. Not an icon: the control that undoes
-              "I pressed a ✕ and my panel vanished" cannot itself be a glyph
-              the same operator has to decode. */}
-          <button
-            type="button"
-            ref={arrangeBtnRef}
-            data-layout-arrange=""
-            aria-haspopup="dialog"
-            aria-expanded={arrangeOpen}
-            onClick={() => setArrangeOpen(true)}
-            // LOUD ENOUGH TO BE FOUND, QUIET ENOUGH NOT TO BE THE PAGE'S MAIN
-            // ACTION. It used to be text-muted inside a hairline border, which
-            // is the exact treatment this file gives DISABLED chrome — an
-            // operator scanning the page read straight past it.
-            //
-            // It stays SECOND to a page's primary action by one deliberate
-            // step: that button is a SOLID accent fill with white text.
-            //
-            // GUI audit round 2 (R2-A3): it is now the plain secondary button
-            // (card fill, button border), because a soft blue wash is what
-            // DESIGN.md keeps for something picked, and frame.css had been
-            // cancelling the wash back to bare text anyway.
-            className="cursor-pointer rounded-control border border-border bg-card px-2.5 py-1 text-note font-semibold text-field-txt hover:border-border-hover"
-          >
-            Arrange panels
-          </button>
-          {/* Only when there is something to say. A permanent "0 tiles are off
-              the page." is a line of chrome that never changes and so is never
-              read. */}
-          {hiddenTiles.length > 0 && (
-            <span>
-              {hiddenTiles.length === 1
-                ? '1 tile is off the page.'
-                : `${hiddenTiles.length} tiles are off the page.`}
-            </span>
-          )}
-        </div>
-      )}
       <div ref={ref} data-card-grid="" className={`grid grid-cols-2 md:grid-cols-4 xl:grid-cols-6 gap-[var(--sp-grid-gap)] ${className}`}>
-        {Children.map(ordered, (child) => (isValidElement(child) ? <GridItemVia key={child.key}>{child}</GridItemVia> : child))}
+        {Children.map(children, child => {
+          if (!isValidElement(child)) return child
+          if (!child.props.chart && replaced.has(child.props.panelId)) return null
+          return <GridItemVia key={child.key}>{child}</GridItemVia>
+        })}
       </div>
-      {/* The popup, also outside the grid element and for the same reason. It
-          is position:fixed, so where it sits in this tree costs no layout. */}
-      {arrangeOpen && (
-        <LoadBoundary what="Arrange panels" onClose={() => setArrangeOpen(false)}><Suspense fallback={null}><ArrangeDialog
-          items={arrangeItems}
-          hiddenTiles={hiddenTiles}
-          nameOf={nameOf}
-          onMove={movePanel}
-          onDrop={dropPanel}
-          onTakeOff={takeOffPage}
-          onPutBack={(id) => showTile([id])}
-          onClose={() => setArrangeOpen(false)}
-        /></Suspense></LoadBoundary>
-      )}
-      {/* One live region per managed grid, and one save pill — both OUTSIDE the
-          grid element so neither is ever a grid item that could take a track.
-          Rendered only when layoutKey is set, so an unmanaged tab's DOM is
-          unchanged down to the element count. The two say the same news to two
-          different audiences; SAVE_PILL_BASE's comment is why that is two
-          elements and not one. */}
-      {layoutKey && !plain && (
-        <>
-          <div ref={liveRef} data-layout-live="" aria-live="polite" aria-atomic="true" className="sr-only" />
-          <div ref={toastRef} data-layout-toast="" aria-hidden="true" className={SAVE_PILL_HIDDEN} />
-        </>
-      )}
     </GridFitContext.Provider>
   )
 }
-
-// A row in a panel's "…" menu: the glyph, then the words, left-aligned and as
-// wide as the box. min-h-6 keeps the 24px target a header button has on a
-// mouse; index.css raises it to 44px on a coarse pointer like every button.
-const PANEL_MENU_ROW = 'w-full min-h-6 rounded-control px-1.5 text-note text-left inline-flex items-center gap-2 whitespace-nowrap'
 
 const SPAN_CLASS = {
   1: 'col-span-1',
@@ -1253,36 +524,6 @@ const SPAN_CLASS = {
   4: 'col-span-2 md:col-span-4 xl:col-span-4',
   5: 'col-span-2 md:col-span-4 xl:col-span-5',
   6: 'col-span-2 md:col-span-4 xl:col-span-6',
-}
-
-// ---------- item 8: the overlay layer ----------
-//
-// Every transient piece of drag chrome — the resize indicator, the drag ghost,
-// the insertion line — is created here, appended to document.body, positioned
-// with `position: fixed`, and removed when the pointer comes up. None of it is
-// React state and none of it is a descendant of a measured card.
-//
-// That is the structural reason a drag cannot re-enter the three measure ->
-// render feedback loops documented above and in DataTable.jsx: the real card
-// is never moved, never resized and never re-rendered while the pointer is
-// down. A fixed-position element also contributes nothing to any ancestor's
-// scrollWidth, so it cannot make a table look like it overflows.
-// overlayEl is in lib/overlayEl.js, shared with the Arrange panels window.
-
-// ESCAPE GIVES A POINTER GESTURE UP. A keyboard move could always be abandoned
-// with Escape; a mouse drag could not, and the only way out of one was to let
-// go, which drops and saves. Heard on the window in the CAPTURE phase, and
-// that matters: a drag starts from the Move button inside a panel's menu, and
-// the menu's own Escape handler stops the key before it bubbles this far. It
-// lives for the gesture only: `signal` is the gesture's own AbortController.
-function cancelOnEscape(signal, cancel) {
-  window.addEventListener(
-    'keydown',
-    (ev) => {
-      if (ev.key === 'Escape') cancel()
-    },
-    { signal, capture: true },
-  )
 }
 
 // PanelFitContext is how a self-measuring body (DataTable) tells its Card how
@@ -1306,11 +547,6 @@ export function usePanelFit() {
 // (Since 2026-10-04 applyLayout also hands a row's leftover tracks out, which
 // would give this table its full row anyway; the opt-out still keeps it out of
 // the measuring path altogether.)
-//
-// (The sentences that explain reorder, resize, hide and auto-save used to be
-// declared here and appended by Card to every managed panel's help. They now
-// live above ArrangeDialog and are said once, in the window that button opens —
-// see the comment there for why.)
 
 // ---- the runtime half of the help guarantee ----
 //
@@ -1320,8 +556,7 @@ export function usePanelFit() {
 // components/ is not scanned at all. Those only exist at run time, so this is
 // the check that runs there.
 //
-// NOT gated behind import.meta.env.DEV, for the reason spelled out at the
-// wrapped-panel/layoutKey guard above: the dev server and the e2e harness both
+// Both the dev server and the e2e harness
 // serve a PRODUCTION Vite build, so a DEV-only warning would fire in no
 // environment anybody runs. tests/tabs-smoke.spec.ts fails any tab that logs a
 // console error, which is what turns this line into a test.
@@ -1338,7 +573,7 @@ function reportMissingHelp(panelId, title) {
     console.error(
       `[panel-help] a Card rendered with no panelId (title: ${
         typeof title === 'string' ? `"${title}"` : 'not a plain string'
-      }). Without an id it has no help, and the layout system cannot see it.`,
+      }). Without an id it has no help.`,
     )
     return
   }
@@ -1348,26 +583,7 @@ function reportMissingHelp(panelId, title) {
   )
 }
 
-// `panelId` is the stable identity a saved layout refers to. Explicit, never
-// derived from the title: a title is copy, it gets reworded, and a layout
-// keyed on it would silently detach from its panel the first time someone
-// edited a heading. A Card without one is invisible to the layout system.
-//
-// `panelName` is WHAT THIS PANEL IS CALLED IN WORDS, and it renders nothing.
-// The "Arrange this page" popup, the announcements, and the move/hide buttons'
-// accessible names all have to name a panel in a sentence, and until this prop
-// existed the only source was `title` — so the two Overview panels that draw no
-// plain-string heading (the DNS hero, whose title is a clickable <span>, and the
-// KPI stack, which has no title at all) were listed to a non-engineer as
-// "dns-hero" and "kpi-stack". It is deliberately NOT the title: a panel can
-// carry a heading that is a node, a heading that changes with a filter, or no
-// heading at all, and all three still need one stable line of text. Setting it
-// changes no element, no layout and no pixel on the card itself.
-// The --radius-surface in force where a panel sits, which a tab may scope.
-function surfaceRadius(el) {
-  return getComputedStyle(el).getPropertyValue('--radius-surface').trim()
-}
-
+// panelName gives the About button a readable name on cards without a title.
 // helpKey: the PANEL_HELP entry to show when it isn't the panelId, for panels
 // whose id is made at runtime (a saved chart is saved-<id>, its help is
 // "saved-chart"). aboutExtra: a control that belongs in the About, shown when
@@ -1388,22 +604,6 @@ export function Card({ title, panelName, note, right, span = 2, panelId, helpKey
   useFontsLoaded()
   const { reports } = useGroups()
 
-  // A panel is rearrangeable only inside a grid that persists layouts AND only
-  // if it has the stable identity a saved layout refers to. Both, or neither:
-  // a handle on a panel with no panelId would move something nothing could
-  // record.
-  //
-  // Declared up here, before the first effect, because `isHidden` gates what
-  // those effects do — the same reason the early `return null` has to wait
-  // until the very bottom of this component.
-  const managed = !!(grid?.managed && panelId)
-  // ...and it can only be MOVED if the grid it sits in currently shows another
-  // panel to move it past. See CardGrid's `reorderable` for why: a one-panel
-  // tab (#editor) grew a drag handle and a help sentence promising a move that
-  // could not happen. Resize and hide are not gated on it — both work on a
-  // one-panel grid.
-  const reorderable = managed && !!grid.reorderable
-  const isHidden = managed && !!grid.hidden?.includes(panelId)
   // The line under the panel saying which way its data came. A panel fed from
   // a page-wide read passes `via` (pickVia picks its own lists); otherwise it
   // is what the feeds read inside this panel said, and nothing for a panel
@@ -1497,38 +697,8 @@ export function Card({ title, panelName, note, right, span = 2, panelId, helpKey
     [fitEnabled, publish],
   )
 
-  // Re-publish when the header content changes (a count in `right` growing a
-  // digit changes what the header needs) and drop out of the grid's map on
-  // unmount, so a removed panel never keeps holding a row open.
-  //
-  // THE EVICTION IS UNMOUNT-ONLY, and that is not tidiness. `grid` is the ctx
-  // memo whose deps include `layout`, so every drop, resize, arrow press and
-  // the initial loadLayout resolve hands this Card a NEW ctx object. An effect
-  // keyed on [grid, gridItem] therefore ran its cleanup — grid.remove(item) —
-  // on every layout change, emptying the fit map for every card at once, and
-  // the re-registration that would repair it never came: publish() runs in the
-  // LAYOUT phase, before this passive cleanup, and set() early-returns on an
-  // unchanged entry. The map then stayed empty until the next 30s data poll
-  // re-rendered the Cards.
-  //
-  // Measured on #overview at 1920 before this change: drag a panel, then
-  // narrow to 390 inside that window and the grid computed
-  // `159px 159px 0px` — a third, implicit column — with subnet-table and
-  // license-inventory still carrying the `span 3 / span 3` written for six
-  // tracks and rendering 342px against every other card's 330px. Escape out of
-  // move mode had the same root cause: clearOverride blanked gridColumn and
-  // applyLayout, with no measured span left to fall back on, skipped the card
-  // down to its declared SPAN_CLASS.
-  // THE ABOUT AND MENU BUTTONS STAY ON THE TITLE LINE (fix 3, 2026-11-24).
-  // In the wrapping header row they used to come last, so a title, caption or
-  // `right` that did not fit beside them pushed them onto a line of their own
-  // under the title: on every phone, and on Assets at desktop width. They are
-  // now pinned to the row's top right corner, and the row keeps their width
-  // free on its right edge and is at least their height, so the title line is
-  // always beside them and the rest wraps underneath. Measured, not a fixed
-  // class: a touch screen makes each button 44px (index.css, pointer: coarse),
-  // and a panel can carry one button or two. The buttons stay inside the row,
-  // after the title, so the header's reading order and its tests are as before.
+  // Keep About on the title line. Reserve its measured width so even a
+  // wrapping heading or a second row of controls cannot cover it.
   const placeButtons = () => {
     const head = headRef.current
     if (!head) return
@@ -1568,23 +738,10 @@ export function Card({ title, panelName, note, right, span = 2, panelId, helpKey
     const ro = new ResizeObserver(placeButtons)
     ro.observe(head)
     return () => ro.disconnect()
-  }, [isHidden, hasTitle])
+  }, [hasTitle])
 
   const evictRef = useRef(null)
   useLayoutEffect(() => {
-    // A hidden tile renders null, so its element is gone from the DOM but this
-    // component is still mounted — the unmount eviction below will never run
-    // for it. Left registered, its stale entry would keep a row open in the
-    // fit map for a panel nobody can see. remove() is the grid's own entry
-    // point for exactly this, and it is called from here rather than by
-    // teaching applyLayout or publish() about hiding: those two are the
-    // measurement loop this feature is not allowed to re-enter.
-    if (isHidden) {
-      const evict = evictRef.current
-      evictRef.current = null
-      if (evict?.item) evict.grid.remove(evict.item)
-      return
-    }
     publish()
     evictRef.current = grid ? { grid, item: gridItem() } : null
   })
@@ -1596,602 +753,13 @@ export function Card({ title, panelName, note, right, span = 2, panelId, helpKey
     [],
   )
 
-  // Hand the panel's name up to the grid, so the "put it back" strip can list
-  // this tile by what it is called after this Card has stopped rendering
-  // anything. It has to happen in an effect that runs whether or not the
-  // component returned null, which is why every hook in this file sits above
-  // that early return.
-  //
-  // `panelName` first, then the title, then nothing — and registerTitle keeps
-  // only a plain string, so a React-node title still falls through to the
-  // panelId exactly as it did before this prop existed.
-  useEffect(() => {
-    grid?.registerTitle?.(panelId, panelName ?? title)
-  }, [grid, panelId, panelName, title])
-
-  // The saved span, registered against the real grid item (which is this Card
-  // unless a caller wrapped it). Registered rather than written: applyLayout
-  // owns the one write to gridColumn, so this only tells it what the user
-  // chose and lets it resolve the precedence. undefined savedSpan — no
-  // layoutKey, no panelId, or a layout that does not mention this panel —
-  // clears nothing that was never set.
-  const savedSpan = panelId && grid?.spans ? grid.spans[panelId] : undefined
-  useLayoutEffect(() => {
-    if (!grid?.setOverride) return undefined
-    const item = gridItem()
-    if (!item) return undefined
-    if (typeof savedSpan === 'number') grid.setOverride(item, savedSpan)
-    else grid.clearOverride(item)
-    return () => grid.clearOverride(item)
-  }, [grid, gridItem, savedSpan])
-
   const setRef = (node) => {
     ref.current = node
     if (typeof innerRef === 'function') innerRef(node)
     else if (innerRef) innerRef.current = node
   }
 
-  // ---- resize: the right-edge hotspot ----
-  //
-  // Live preview is an INDICATOR LINE, never live reflow. The card keeps the
-  // width it had until the pointer comes up; only then is a whole-integer span
-  // written, through the same save path everything else uses. Re-sizing the
-  // real card on every pointermove is the exact shape of the bug the fit
-  // system's comments above were written about.
-  const onResizeDown = useCallback(
-    (e) => {
-      if (e.pointerType === 'mouse' && e.button !== 0) return
-      const item = gridItem()
-      const geo = grid?.geometry?.()
-      if (!item || !geo) return
-      // Stops the pointerdown from reaching a row handler or starting a text
-      // selection; deliberately NOT a document-level listener, so nothing
-      // about wheel, scroll or click anywhere else changes.
-      e.preventDefault()
-      e.stopPropagation()
-      const hotspot = e.currentTarget
-      try {
-        hotspot.setPointerCapture(e.pointerId)
-      } catch {
-        // Capture is an optimisation (it keeps events coming if the pointer
-        // leaves the element); the listeners below work without it.
-      }
-      const { track, gap, trackCount } = geo
-      let span = spanFromWidth(item.getBoundingClientRect().width, track, gap, trackCount)
-      const line = overlayEl('data-layout-resize-indicator', 'width:2px;border-radius:var(--radius-mark);background:var(--color-accent-mark);')
-      const place = (rect, s) => {
-        line.style.left = `${rect.left + s * track + (s - 1) * gap - 1}px`
-        line.style.top = `${rect.top}px`
-        line.style.height = `${rect.height}px`
-      }
-      place(item.getBoundingClientRect(), span)
-
-      const ac = new AbortController()
-      const { signal } = ac
-      const done = (commit) => {
-        ac.abort()
-        line.remove()
-        if (!commit) return
-        const snap = grid.snapshot()
-        grid.apply({ order: snap.order, spans: { ...snap.spans, [panelId]: span }, hidden: snap.hidden }, true)
-        // spanFromWidth already clamped to trackCount, so this can only take
-        // the plain branch — it goes through the same function as the keyboard
-        // so the two routes can never drift into announcing differently.
-        grid.announce(widthAnnouncement(span, trackCount))
-      }
-      // The rect is re-read each move rather than captured once: the page can
-      // still be scrolled under a captured pointer, and a stale top would put
-      // the indicator somewhere the card no longer is.
-      hotspot.addEventListener(
-        'pointermove',
-        (ev) => {
-          const rect = item.getBoundingClientRect()
-          span = spanFromWidth(ev.clientX - rect.left, track, gap, trackCount)
-          place(rect, span)
-        },
-        { signal },
-      )
-      hotspot.addEventListener('pointerup', () => done(true), { signal })
-      hotspot.addEventListener('pointercancel', () => done(false), { signal })
-      cancelOnEscape(signal, () => done(false))
-    },
-    [grid, gridItem, panelId],
-  )
-
-  // A panel's `title` is not always a string — Overview's DNS hero passes a
-  // clickable <span> so the heading deep-links to the DNS tab. Interpolating
-  // that into a template literal produces the accessible name
-  // "Move [object Object]", which is why the handle is labelled by REFERENCE
-  // (a hidden "Move" plus the real <h2>) whenever a title exists, and only
-  // falls back to aria-label for the titleless case. Announcements read the
-  // heading's RENDERED text instead, which works for both shapes.
   const titleId = panelId ? `panel-title-${panelId}` : undefined
-  const moveWordId = panelId ? `panel-move-${panelId}` : undefined
-  //
-  // `panelName` wins here for the same reason it wins in registerTitle: it is
-  // the one line of words the panel is guaranteed to have. Without it a
-  // titleless panel announced "Moving kpi-stack" — the identical raw-id leak
-  // the popup had, one layer down.
-  const labelText = useCallback(
-    () => panelName || (typeof title === 'string' ? title : titleRef.current?.textContent || panelId),
-    [panelId, panelName, title],
-  )
-
-  // ---- drag: a header handle, a ghost, and an insertion line ----
-  //
-  // What moves during the drag is a ghost appended to document.body. The real
-  // card is not translated, not re-parented and not re-rendered until the
-  // pointer comes up — the drop rewrites the saved `order`, which re-sorts the
-  // real children (sortByOrder), so DOM order and visual order can never
-  // disagree the way a CSS-`order` implementation would let them.
-  // ---- the "…" menu that holds Move and Take off the page ----
-  //
-  // WHY THERE IS A MENU. Every managed panel used to carry three glyph buttons
-  // in its header, ⓘ ✕ ⠿: 21 small boxes on Overview alone. The owner was shown
-  // three live variants on 2026-10-04 (leave it, fold two behind one "…", show
-  // them on hover only) and chose the second. The ⓘ stays out on its own
-  // because the owner picked that glyph earlier and its hover preview needs it
-  // on screen; hover-only was passed over because a control nobody can see is a
-  // control nobody finds, and a touch screen has no hover.
-  //
-  // A DISCLOSURE, NOT role="menu". The two things inside are ordinary buttons
-  // reached with Tab. An ARIA menu would take the arrow keys for itself, and
-  // the Move button needs all four of them once move mode starts.
-  //
-  // The state lives here rather than in a child component because two things
-  // outside the menu have to close it: taking the panel off the page (a hidden
-  // Card stays mounted, so an open menu would still be open when the panel
-  // came back) and the end of a pointer drag.
-  const [menuOpen, setMenuOpen] = useState(false)
-  const menuBoxRef = useRef(null)
-  const menuBtnRef = useRef(null)
-  // Set when a pointer drag ends, read once by the layout effect below.
-  const refocusMenuRef = useRef(false)
-
-  const onHandleDown = useCallback(
-    (e) => {
-      if (e.pointerType === 'mouse' && e.button !== 0) return
-      const gridEl = grid?.gridRef?.current
-      const item = gridItem()
-      if (!gridEl || !item) return
-      const handleEl = e.currentTarget
-      const startX = e.clientX
-      const startY = e.clientY
-      let started = false
-      let ghost = null
-      let line = null
-      let items = []
-      let target = 0
-
-      const ac = new AbortController()
-      const { signal } = ac
-      // The menu lies over the panel. Where that is a link (the five key numbers),
-      // the browser starts dragging the link and takes the pointer away from this.
-      document.addEventListener('dragstart', (ev) => ev.preventDefault(), { capture: true, signal })
-
-      // Nothing is created until the pointer has actually travelled. Below the
-      // threshold this is a click on a button, and a button that is also a
-      // keyboard control must stay clickable and focusable.
-      const begin = () => {
-        started = true
-        items = panelItems(gridEl)
-        const rect = item.getBoundingClientRect()
-        ghost = overlayEl(
-          'data-layout-ghost',
-          // A cssText string, because the element is built by hand and appended
-          // to document.body — and that is precisely why this line had drifted
-          // off two design systems at once. The scans in ui/src/lib/ read class
-          // literals out of .jsx and cannot see inside a string, so nothing
-          // failed while `12px`, `12px` and `system-ui,sans-serif` sat here.
-          //
-          // TWO of the three were the token's own value already, so they move no
-          // pixel: 12px is --radius-surface exactly, and 12px is the padding
-          // this painted before it had a name. What changes for those two is
-          // that moving the token now moves the ghost.
-          //
-          // The font stack is the one that is not a strict equality, and saying
-          // so is the honest version. `system-ui,sans-serif` becomes
-          // `system-ui,-apple-system,sans-serif`, which inserts a fallback
-          // BEHIND the first choice. system-ui resolves on every platform this
-          // is built for, so the face painted is the same one; what the token
-          // adds is a second answer for a browser that does not know system-ui,
-          // where this used to fall straight through to a generic.
-          //
-          // var() forms rather than values read through getComputedStyle in JS,
-          // for the reason ChartTip states: these are declarations on a real
-          // element and the browser resolves them at paint, whereas reading the
-          // tokens in JS on a cold load runs before the stylesheet applies and
-          // bakes in an empty string. tests/drag-ghost-tokens.spec.ts asserts
-          // the RESOLVED value, because a var() naming a token that does not
-          // exist is invalid at computed-value time — which for padding and
-          // border-radius means the INITIAL value (0px), and for the inherited
-          // font properties means whatever body is using. Neither throws, and
-          // the second in particular looks close enough to right to pass a
-          // glance, which is why it is asserted rather than eyeballed.
-          //
-          // 13px IS STILL A HAND-WRITTEN SIZE, left alone deliberately. The
-          // scale is 24/14/11, so this is a fourth, and --text-copy would move
-          // it to 14 — a change to how the ghost LOOKS, which docs/SCREENS.md
-          // puts behind a variant set and the owner naming one. It does not
-          // belong folded into a change that otherwise moves nothing. It is
-          // recorded as open rather than forgotten: typeScale.test.js names it.
-          //
-          // The ghost lives on body, outside any tab that scopes the token (the
-          // Risk tabs set --radius-surface: 0 on [data-layout="record"]), so the
-          // panel's own value is carried over. Read at drag time, long after the
-          // stylesheet applied; left out when empty so the root token applies.
-          `width:${Math.round(rect.width)}px;height:${Math.round(Math.min(rect.height, 120))}px;` +
-            (surfaceRadius(item) ? `--radius-surface:${surfaceRadius(item)};` : '') +
-            'border-radius:var(--radius-surface);border:2px solid var(--color-accent-mark);background:var(--color-card);' +
-            'opacity:.9;padding:var(--sp-ghost-pad);font:600 13px var(--font-sans);color:var(--color-txt);overflow:hidden;',
-        )
-        ghost.textContent = labelText()
-        line = overlayEl('data-layout-insert-line', 'width:3px;border-radius:var(--radius-mark);background:var(--color-accent-mark);')
-        // Scoped to the gesture and reversed in finish(): without it a drag
-        // across the page selects every heading it crosses.
-        document.body.style.userSelect = 'none'
-        // The drag starts from a button inside the open "…" menu, and the menu
-        // would otherwise sit over the page for the whole gesture. Faded by
-        // hand and not closed: closing is a state change, which would re-render
-        // this card while the pointer is down, and the handle has to stay in
-        // the document because it holds the pointer capture.
-        if (menuBoxRef.current) menuBoxRef.current.style.opacity = '0'
-      }
-
-      const placeLine = (idx) => {
-        if (!items.length) return
-        const last = idx >= items.length
-        const r = items[last ? items.length - 1 : idx].el.getBoundingClientRect()
-        line.style.left = `${(last ? r.right + 3 : r.left - 6)}px`
-        line.style.top = `${r.top}px`
-        line.style.height = `${r.height}px`
-      }
-
-      const finish = (commit) => {
-        ac.abort()
-        if (ghost) ghost.remove()
-        if (line) line.remove()
-        document.body.style.userSelect = ''
-        if (menuBoxRef.current) menuBoxRef.current.style.opacity = ''
-        // A drag that actually travelled is over, dropped or cancelled, so the
-        // menu it started from has done its job. A press that never travelled
-        // was a click on the Move button and leaves the menu as it was.
-        if (started) {
-          setMenuOpen(false)
-          refocusMenuRef.current = true
-        }
-        if (!commit || !started) return
-        const snap = grid.snapshot()
-        const next = moveItem(snap.order, snap.order.indexOf(panelId), target)
-        grid.apply({ order: next, spans: snap.spans, hidden: snap.hidden }, true)
-        grid.announce(`Moved to position ${next.indexOf(panelId) + 1} of ${next.length}`)
-      }
-
-      handleEl.addEventListener(
-        'pointermove',
-        (ev) => {
-          if (!started) {
-            if (Math.abs(ev.clientX - startX) < 4 && Math.abs(ev.clientY - startY) < 4) return
-            begin()
-          }
-          ghost.style.left = `${ev.clientX + 10}px`
-          ghost.style.top = `${ev.clientY + 10}px`
-          // Re-read each move rather than caching at begin(): the real cards
-          // do not move during a drag, but the page underneath them can still
-          // be scrolled, and a stale rect would aim the drop at the wrong slot.
-          target = insertionIndex(
-            items.map((entry) => entry.el.getBoundingClientRect()),
-            ev.clientX,
-            ev.clientY,
-          )
-          placeLine(target)
-        },
-        { signal },
-      )
-      handleEl.addEventListener('pointerup', () => finish(true), { signal })
-      handleEl.addEventListener('pointercancel', () => finish(false), { signal })
-      // The menu's own Escape handler still runs after this one. On a press
-      // that has not become a drag it is what shuts the menu.
-      cancelOnEscape(signal, () => finish(false))
-      try {
-        handleEl.setPointerCapture(e.pointerId)
-      } catch {
-        // Best-effort, as with resize: the listeners above work without it.
-      }
-    },
-    [grid, gridItem, labelText, panelId],
-  )
-
-  // ---- keyboard: move mode ----
-  //
-  // The keyboard does everything the pointer does, not merely cancel: Left and
-  // Right move the card one position, Up and Down change its width by one
-  // column, Enter saves, Escape puts back both the order AND the span. A
-  // focusable handle with only an Escape key is not accessible reordering, it
-  // is an accessible way to give up.
-  const moveActive = managed && grid.moveId === panelId
-
-  // Move mode has to end when focus genuinely leaves the handle, and it is the
-  // word GENUINELY that makes this awkward: an arrow press re-sorts the real
-  // DOM children, React moves the focused handle's node, and the browser
-  // blurs it. That blur is the component's own re-render, not the operator
-  // leaving, and CardGrid's layout effect puts focus straight back in the same
-  // commit.
-  //
-  // So the decision is deferred by one task. A re-sort blur has been undone by
-  // the time this runs (activeElement is the handle again); a real one has
-  // not. Measured before this existed: entering move mode, clicking into the
-  // "Filter subnets" input and waiting one 30s poll left aria-pressed="true"
-  // the whole time, and the next ArrowRight reordered the tab.
-  //
-  // Cancel rather than commit, because nothing was written: arrow presses
-  // apply with save:false and only Enter POSTs, so restoring the pre-move
-  // state is the only outcome that leaves the screen and the server agreeing.
-  const handleRef = useRef(null)
-  const moveActiveRef = useRef(false)
-  useLayoutEffect(() => {
-    moveActiveRef.current = moveActive
-  }, [moveActive])
-
-  const onHandleBlur = useCallback(() => {
-    if (!moveActiveRef.current) return
-    setTimeout(() => {
-      // Read through the ref, not the closure: Enter and Escape can have ended
-      // move mode between the blur and this callback, and re-cancelling would
-      // announce a cancellation that did not happen.
-      if (!moveActiveRef.current) return
-      if (document.activeElement === handleRef.current) return
-      grid.endMove(false)
-      grid.announce(`Move cancelled. ${labelText()} is back where it started.`)
-    }, 0)
-  }, [grid, labelText])
-
-  // The span this card is rendering right now: the saved override if it has
-  // one, otherwise whatever applyLayout or the declared SPAN_CLASS put on the
-  // element. Read from the DOM rather than assumed, so the first Arrow Up on a
-  // measured table panel steps up from the width the operator can SEE, not
-  // from the span the JSX declared.
-  const liveSpan = useCallback(() => {
-    if (typeof savedSpan === 'number') return savedSpan
-    const item = gridItem()
-    if (!item) return span
-    const match = /span (\d+)/.exec(item.style.gridColumn || getComputedStyle(item).gridColumnEnd || '')
-    return match ? Number(match[1]) : span
-  }, [gridItem, savedSpan, span])
-
-  const onHandleKey = useCallback(
-    (e) => {
-      if (!managed) return
-      const label = labelText()
-
-      if (!moveActive) {
-        if (e.key === 'Enter' || e.key === ' ' || e.key === 'Spacebar') {
-          // preventDefault on Space is not cosmetic: without it the browser
-          // scrolls the page AND synthesises a click on this button.
-          e.preventDefault()
-          const snap = grid.snapshot()
-          grid.beginMove(panelId, snap)
-          grid.announce(
-            `Moving ${label}. Position ${snap.order.indexOf(panelId) + 1} of ${snap.order.length}. ` +
-              'Left and right arrows to move, up and down to change width, Enter to save, Escape to cancel.',
-          )
-        }
-        return
-      }
-
-      const snap = grid.snapshot()
-      if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
-        e.preventDefault()
-        const next = shiftItem(snap.order, panelId, e.key === 'ArrowLeft' ? -1 : 1)
-        // A no-op at either end returns the same array, so the position is
-        // re-announced rather than a move being claimed that did not happen.
-        grid.apply({ order: next, spans: snap.spans, hidden: snap.hidden }, false)
-        grid.announce(`Moved to position ${next.indexOf(panelId) + 1} of ${next.length}`)
-      } else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
-        e.preventDefault()
-        const next = stepSpan(liveSpan(), e.key === 'ArrowUp' ? 1 : -1)
-        grid.apply({ order: snap.order, spans: { ...snap.spans, [panelId]: next }, hidden: snap.hidden }, false)
-        // The STORED span is `next`, unclamped on purpose (stepSpan's comment);
-        // what gets rendered is that clamped to the tracks this breakpoint
-        // actually has, and the announcement is about what renders.
-        grid.announce(widthAnnouncement(next, grid.geometry()?.trackCount))
-      } else if (e.key === 'Enter') {
-        e.preventDefault()
-        grid.endMove(true, snap)
-        // NO "Layout saved." HERE ANY MORE. This ran synchronously, before the
-        // POST had even left, so on a rejected save it was a flat lie — and it
-        // was the only path that claimed it, so the drag and the keyboard
-        // disagreed about whether saving was worth mentioning. The verdict is
-        // appended by ctx.apply when the server has actually answered, which
-        // makes both paths say it and neither say it early.
-        grid.announce(`${label} placed at position ${snap.order.indexOf(panelId) + 1} of ${snap.order.length}.`)
-      } else if (e.key === 'Escape') {
-        e.preventDefault()
-        grid.endMove(false)
-        grid.announce(`Move cancelled. ${label} is back where it started.`)
-      }
-    },
-    [grid, labelText, liveSpan, managed, moveActive, panelId],
-  )
-
-  const handle = reorderable ? (
-    <button
-      type="button"
-      ref={handleRef}
-      data-layout-handle=""
-      // The panel's own words, so a screen reader announces which panel this
-      // moves — never a bare "drag handle" repeated seven times down a tab.
-      {...(title ? { 'aria-labelledby': `${moveWordId} ${titleId}` } : { 'aria-label': `Move ${panelName || panelId}` })}
-      aria-pressed={moveActive}
-      title="Drag to move, or press Enter to move with the arrow keys"
-      onPointerDown={onHandleDown}
-      onKeyDown={onHandleKey}
-      onBlur={onHandleBlur}
-      className={`${PANEL_MENU_ROW} cursor-grab touch-none select-none ${
-        moveActive ? 'bg-fill-quiet text-link' : 'text-field-txt hover:bg-fill-row-hover'
-      }`}
-    >
-      <span aria-hidden="true" className="w-4 text-center text-dim">⠿</span>
-      {/* The word is the VISIBLE label now, and still the first half of the
-          accessible name ("Move <title>"), so what is read out starts with what
-          is on screen. A titleless panel is named by aria-label above and shows
-          the same word. */}
-      <span id={title ? moveWordId : undefined}>Move</span>
-      {/* What to do with it, said on screen. Until this row existed the only
-          place the keys were spelled out was the sr-only live region. */}
-      <span aria-hidden="true" className="text-dim">
-        {moveActive ? 'arrow keys, then Enter' : 'drag, or press Enter'}
-      </span>
-    </button>
-  ) : null
-
-  // ---- hide: take this tile off the page ----
-  //
-  // Same commit path as the drop and the resize — snapshot, add this panel to
-  // the hidden list, apply and save — so hiding is validated by the one schema
-  // on its way to the server and cannot write a shape the loader will reject.
-  //
-  // The order is left exactly as the DOM reports it, which still names this
-  // panel: it is on screen at the moment of the click. Once it is gone the
-  // next snapshot will not name it, so bringing it back puts it at the end of
-  // the page. That is the same rule a panel added after a save already
-  // follows, and it is stated in the "Arrange this page" window's footer
-  // ("puts it back at the end") rather than papered over.
-  const hideWordId = panelId ? `panel-hide-${panelId}` : undefined
-  const onHide = useCallback(() => {
-    // Before the panel goes: a hidden Card renders nothing but stays mounted,
-    // so a menu left open here would be open when the panel is put back.
-    setMenuOpen(false)
-    const snap = grid.snapshot()
-    if (snap.hidden.includes(panelId)) return
-    grid.apply({ order: snap.order, spans: snap.spans, hidden: [...snap.hidden, panelId] }, true)
-    grid.announce(`${labelText()} is off the page. The Arrange panels button at the top of the page puts it back.`)
-  }, [grid, labelText, panelId])
-
-  const hideBtn = managed ? (
-    <button
-      type="button"
-      data-layout-hide=""
-      // By reference when there is a title, by id when there is not — the same
-      // shape as the handle above, and for the same reason: a title can be a
-      // React node, and interpolating one gives "Hide [object Object]".
-      //
-      // THE NAME STARTS WITH THE WORDS ON THE BUTTON. It was "Hide <title>"
-      // while the button was a bare ✕. It shows "Take off the page" now, the
-      // phrase the Arrange window and the announcement already use, and a
-      // name that did not contain those words would be one a voice user could
-      // read on screen and not say.
-      {...(title ? { 'aria-labelledby': `${hideWordId} ${titleId}` } : { 'aria-label': `Take off the page ${panelName || panelId}` })}
-      title="Hide this panel. The Arrange panels button puts it back."
-      onClick={onHide}
-      className={`${PANEL_MENU_ROW} cursor-pointer text-field-txt hover:bg-fill-row-hover`}
-    >
-      <span aria-hidden="true" className="w-4 text-center text-dim">✕</span>
-      <span id={title ? hideWordId : undefined}>Take off the page</span>
-    </button>
-  ) : null
-
-  // ---- the "…" button and the box it opens ----
-  //
-  // The box is always in the document and `hidden` while shut, not mounted on
-  // open. The Move button inside it is the element CardGrid puts focus back on
-  // after a keyboard move re-sorts the page, and the element a pointer drag
-  // holds its capture on; neither survives being unmounted mid-gesture.
-  //
-  // Open for the whole of a keyboard move, whatever menuOpen says: every arrow
-  // press detaches and re-inserts this card, which blurs the Move button, and
-  // a box that shut on that blur would take the button away from the gesture
-  // that is using it.
-  const menuShown = menuOpen || moveActive
-  const menuId = panelId ? `panel-menu-${panelId}` : undefined
-  const menuWordId = panelId ? `panel-menu-word-${panelId}` : undefined
-
-  // After a pointer drag the menu shuts, and the Move button the press landed
-  // on is inside it, so the focus it held would be left on nothing. Put it on
-  // the "…" button instead. Done here and not in the drag's own finish():
-  // the drop re-sorts the real DOM in the render that follows, a browser drops
-  // the focus of a node that is detached and re-inserted, and a focus() call
-  // made before that render would be undone by it.
-  //
-  // ONLY FOCUS NOTHING ELSE HOLDS. The flag is set by one event and cleared on
-  // the next render, and even then focus is taken only from <body> or from
-  // inside this panel's own shut menu, so this cannot pull focus off anything
-  // the operator has since put it on. That is the fault CardGrid's own
-  // focus-restore effect once had.
-  useLayoutEffect(() => {
-    if (!refocusMenuRef.current) return
-    refocusMenuRef.current = false
-    const active = document.activeElement
-    const free = !active || active === document.body || active === document.documentElement
-    if (free || menuBoxRef.current?.contains(active)) menuBtnRef.current?.focus({ preventScroll: true })
-  })
-
-  // A press anywhere else shuts it.
-  useEffect(() => {
-    if (!menuOpen) return undefined
-    const away = (e) => {
-      if (!menuBoxRef.current?.contains(e.target)) setMenuOpen(false)
-    }
-    document.addEventListener('pointerdown', away)
-    return () => document.removeEventListener('pointerdown', away)
-  }, [menuOpen])
-
-  const onMenuKey = (e) => {
-    // In move mode Escape belongs to the Move button: it cancels the move, and
-    // the box stays so the button it is focused on does too.
-    if (e.key !== 'Escape' || moveActive || !menuOpen) return
-    // Stopped, so it does not also reach App.jsx's document-level Escape,
-    // which belongs to the nav menus.
-    e.stopPropagation()
-    setMenuOpen(false)
-    menuBtnRef.current?.focus()
-  }
-
-  // Focus going somewhere outside the box shuts it: Tab past the last button,
-  // or a click on another control. relatedTarget is where focus is going, and
-  // it is null when focus is dropped rather than moved (a press on plain page,
-  // which the pointerdown listener above already handles).
-  const onMenuBlur = (e) => {
-    if (moveActive || !menuOpen) return
-    if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) setMenuOpen(false)
-  }
-
-  const menu = hideBtn || handle ? (
-    <span ref={menuBoxRef} data-panel-menu="" className="relative shrink-0 inline-flex" onKeyDown={onMenuKey} onBlur={onMenuBlur}>
-      <button
-        type="button"
-        ref={menuBtnRef}
-        data-panel-menu-toggle=""
-        // By reference when there is a title, for the reason the other header
-        // buttons give: a title can be a React node.
-        {...(title ? { 'aria-labelledby': `${menuWordId} ${titleId}` } : { 'aria-label': `Options for ${panelName || panelId}` })}
-        aria-expanded={menuShown}
-        aria-controls={menuId}
-        title="Move or hide this panel"
-        onClick={() => setMenuOpen((o) => !o)}
-        className={`shrink-0 cursor-pointer rounded-control border border-transparent px-1.5 py-0.5 text-note leading-none inline-flex items-center justify-center min-w-6 min-h-6 ${
-          menuShown ? 'bg-fill-quiet text-field-txt' : 'bg-transparent text-dim hover:text-field-txt hover:bg-fill-row-hover'
-        }`}
-      >
-        {title && <span id={menuWordId} className="sr-only">Options:</span>}
-        ⋯
-      </button>
-      <span
-        id={menuId}
-        data-panel-menu-list=""
-        hidden={!menuShown}
-        // right-0: the box hangs from the button's right edge and grows to the
-        // LEFT, so it cannot widen `right` (headNeed reads rightRef.scrollWidth,
-        // and overflow to the left is not scrollable overflow) and it stays on
-        // screen for the panel in the last column.
-        className="absolute right-0 top-full mt-1 z-30 flex flex-col gap-0.5 rounded-surface border border-border bg-card p-1 shadow-[var(--shadow-overlay)]"
-      >
-        {hideBtn}
-        {handle}
-      </span>
-    </span>
-  ) : null
-
   // ---- the "About" panel-help disclosure ----
   //
   // THE CONTROL DRAWS AN ⓘ GLYPH. It said the word "About" for one release; the
@@ -2222,7 +790,7 @@ export function Card({ title, panelName, note, right, span = 2, panelId, helpKey
   // the expanded/collapsed announcement free.
   //
   // WHERE THE BUTTON GOES IS NOT A FREE CHOICE. It renders INSIDE the header's
-  // buttons span alongside the drag handle, for the reason spelled out there:
+  // buttons span, for the reason spelled out there:
   // headNeed measures the width floor as title + gap + right + gap + buttons,
   // so a header control rendered as a SIBLING of that span is width the
   // measurement cannot see, and the header overflows the card by exactly that
@@ -2374,10 +942,6 @@ export function Card({ title, panelName, note, right, span = 2, panelId, helpKey
     >
       {help && (
         <>
-          {/* THIS PANEL, AND NOTHING ELSE. The layout sentences that used to be
-              appended here are gone: the same ~60 words under all 83 panels
-              said nothing about the panel the reader had just opened. They are
-              said once instead, in the "Arrange this page" window. */}
           <p>{help.what}</p>
           {help.look && <p className="mt-1">{help.look}</p>}
           {built && <p className="mt-1" data-panel-built="">{built}</p>}
@@ -2397,46 +961,13 @@ export function Card({ title, panelName, note, right, span = 2, panelId, helpKey
     </div>
   ) : null
 
-  // A hidden tile draws nothing at all — not a collapsed stub, not a
-  // zero-height box. Anything left in the DOM would still be a grid item and
-  // would still take a track, which is the opposite of what "hide this" asks
-  // for, and find-in-page and text scrapers would keep reading its contents.
-  //
-  // LAST, after every hook above, because React counts hooks per render and a
-  // component that runs eleven of them on one render and none on the next
-  // crashes the tab. The component stays mounted while hidden; only its output
-  // goes away, which is also what lets the effects above keep registering this
-  // panel's name and evicting it from the fit map.
-  if (isHidden) return null
-
   return (
     <div
       ref={setRef}
       data-panel-id={panelId}
       data-fit={fitEnabled ? undefined : 'off'}
-      // `relative` is the positioning context for the resize hotspot below.
-      // It is inert on its own — no offsets are set on the card itself — so it
-      // changes no geometry, and the hotspot is absolutely positioned, so it
-      // is out of flow and invisible to every measurement in this file.
-      data-move-mode={moveActive ? '' : undefined}
-      // The ring is drawn OUTSIDE the border box (ring, not an extra border),
-      // so entering move mode does not change the card's content width and
-      // cannot nudge a measured table by a pixel.
-      className={`relative bg-card border border-card-border rounded-surface p-[var(--sp-card-pad)] ${moveActive ? 'ring-2 ring-accent' : ''} ${spanClass} ${className}`}
+      className={`relative bg-card border border-card-border rounded-surface p-[var(--sp-card-pad)] ${spanClass} ${className}`}
     >
-      {managed && (
-        // An 8px strip over the card's own right padding, not over its
-        // content: a DataTable's cells stop at the padding edge, so this
-        // cannot sit on top of a row and swallow its click. It carries no
-        // wheel, scroll or click handler of any kind.
-        <div
-          data-layout-resize=""
-          title="Drag to resize"
-          onPointerDown={onResizeDown}
-          className="absolute top-0 right-0 h-full w-2 cursor-col-resize touch-none rounded-r-surface opacity-0 hover:opacity-100 focus-visible:opacity-100"
-          style={{ background: 'linear-gradient(to right, transparent, var(--color-accent-mark))' }}
-        />
-      )}
       {title && (
         // min-w-0 on the text items and shrink-0 on `right`: without them these
         // are flex items at their default min-width:auto, so at a narrow card
@@ -2464,41 +995,27 @@ export function Card({ title, panelName, note, right, span = 2, panelId, helpKey
           {/* Not on a phone: `right` has its own line there, and a spacer that wraps
               onto that line beside it takes width from the search box. */}
           <span className="flex-1 max-md:hidden" />
-          {/* The drag handle goes in the buttons span below, and headNeed
-              measures both that span and `right`: a header element outside
-              those two would be invisible to the width floor, and the header
-              would overflow the card by exactly that element's width. */}
           {/* On a phone `right` takes its own line, so a wide control cannot
-              carry the help and menu buttons away from the title. Its basis
+              carry the help button away from the title. Its basis
               adds back the --hb it borrows with the negative end margin:
               basis-full alone left room for it beside a short title such as
-              "Triage", under the ⓘ and ⋯ buttons (GUI audit C5). */}
+              "Triage", under the ⓘ button (GUI audit C5). */}
           {right && (
             <span ref={rightRef} className="shrink-0 max-w-full max-md:order-last max-md:basis-[calc(100%+var(--hb,0px))] max-md:grow max-md:max-w-none max-md:-me-(--hb) max-md:mt-(--hbt,0px) flex flex-wrap items-center justify-end gap-2 [&_input]:min-w-0 [&_select]:min-w-0">
               {right}
             </span>
           )}
-          {(infoBtn || menu) && (
+          {infoBtn && (
             // Pinned top right; see the layout effect at the top of Card.
             <span ref={headButtonsRef} className="absolute top-0 end-0 flex items-center gap-2">
               {infoBtn}
-              {menu}
             </span>
           )}
         </div>
       )}
-      {/* A managed panel with no title (the DNS tab's zone counts) has no header to
-          put the handle in. Absolutely positioned rather than given a header
-          of its own: adding a header row would change that card's layout, and
-          "zero visual change until you actually use the feature" is the rule
-          this whole item is built under. Out of flow, so no measurement in
-          this file can see it either. */}
-      {/* Widened from `managed && !title` to cover the help button too: a
-          titleless panel with neither renders nothing, exactly as before. */}
-      {!title && (infoBtn || menu) && (
+      {!title && infoBtn && (
         <span className="absolute top-2 right-3 z-10 flex items-center gap-1.5">
           {infoBtn}
-          {menu}
         </span>
       )}
       {helpBody}
@@ -2520,18 +1037,6 @@ export function Card({ title, panelName, note, right, span = 2, panelId, helpKey
 // it is applied to are the biggest in the repo, and their conditional
 // rendering is untouched.
 //
-// A FUNCTION RETURNING AN ARRAY, NOT A COMPONENT RETURNING A FRAGMENT, AND
-// THAT IS THE WHOLE POINT OF THE SHAPE. As a component this rendered
-// `<>{children}</>`, which made the run ONE React child of the grid carrying
-// no panelId of its own. CardGrid reads the live order off the DOM, where each
-// wrapped Card is plainly visible, but applies a saved order to its React
-// children (sortByOrder), where that same run was a single anonymous node
-// ranked last. So a tab with both a layoutKey and one of these runs saved an
-// order it could not honour and shoved the run to the end on reload — the
-// disagreement lib/layout.js's unseenPanelIds exists to shout about. Returning
-// an array means React flattens each Card straight into the grid's children
-// again, with its own props.panelId, and the two views agree.
-//
 // Called inline from the tab, so the run reads as part of the JSX:
 //
 //   {hiddenPanelGroup({ ...SERVICE_GROUPS.dns, state: owned, children: [
@@ -2540,8 +1045,7 @@ export function Card({ title, panelName, note, right, span = 2, panelId, helpKey
 //
 // The collapsed row is still a grid child, but it never registers with the
 // grid's fit map, so applyLayout skips it and it keeps the full-width span
-// class below. It carries no data-panel-id either, so a collapsed run writes
-// nothing into the saved order that could not be restored.
+// class below.
 //
 // The group's session key is derived from the service list, so two separate
 // runs that need the same service (DNS Query Rate and DNS Services sit either

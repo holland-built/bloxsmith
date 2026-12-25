@@ -30,10 +30,9 @@ import './SearchResult.css'
 //
 // LAYOUT (new look, step 19): what was found beside one line per source, then
 // for a full address who has had it beside the device (AddressResult.jsx), then
-// every source in full. Advanced draws the sources as one ruled ledger: one row
+// every source in full. The page draws the sources as one ruled ledger: one row
 // per source, three fixed left lanes (jack, name, state), then an identity and
 // exactly three fields. Each source opens behind its name.
-// The tree is the same in both, so a switch reads nothing again.
 //
 // FIVE SOURCES, FIVE INDEPENDENT FETCHES. This is decision D3 and it is the
 // reason this file has no combined loading state anywhere in it: each source

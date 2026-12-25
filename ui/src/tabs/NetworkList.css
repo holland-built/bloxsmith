@@ -1,7 +1,7 @@
 /* The Addresses page's one table, in the DNS zone list's look (ZoneList.css). */
 .quick-nets { font-size:var(--text-body); line-height:22px; margin-bottom:28px; min-height:calc(100vh - 100px) }
 .net-bar { display:flex; align-items:center; gap:16px; margin-bottom:16px; color:var(--color-muted) }
-.net-bar input { width:320px; height:36px; padding:0 12px; border:1px solid #86868b; border-radius:10px; color:inherit }
+.net-bar input { width:320px; height:36px; padding:0 12px; border:1px solid var(--color-field-border); border-radius:10px; color:inherit }
 .net-bar span { margin-right:auto }
 .quick-nets table { width:100%; border-collapse:separate; border-spacing:0; border:1px solid var(--color-card-border); border-radius:12px; overflow:hidden }
 .quick-nets th { text-align:left; font-weight:500; color:var(--color-muted); font-size:var(--text-copy); padding:10px 16px; background:var(--color-card,#f5f5f7) }
@@ -19,9 +19,9 @@
 .quick-nets > p { font-size:var(--text-copy); margin-top:12px; color:var(--color-muted) }
 .quick-nets > p + p { margin-top:6px }
 .net-use-cell { display:inline-flex; align-items:center; gap:10px; font-variant-numeric:tabular-nums }
-.net-use-bar { display:block; width:96px; height:4px; border-radius:2px; background:color-mix(in srgb,var(--color-muted) 18%,transparent); overflow:hidden }
-.net-use-bar > span { display:block; height:100%; background:var(--color-muted) }
-.net-use-cell[data-state="warn"] { color:var(--color-status-warning) }
+.net-use-bar { display:block; width:96px; height:4px; border-radius:2px; background:var(--color-fill-quiet); overflow:hidden }
+.net-use-bar > span { display:block; height:100%; background:var(--color-series) }
+.net-use-cell[data-state="warn"] { color:var(--color-warn) }
 .net-use-cell[data-state="warn"] .net-use-bar > span { background:var(--color-status-warning-fill) }
 .net-use-cell[data-state="crit"] { color:var(--color-crit) }
 .net-use-cell[data-state="crit"] .net-use-bar > span { background:currentColor }

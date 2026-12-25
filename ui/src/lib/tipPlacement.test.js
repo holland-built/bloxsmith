@@ -5,7 +5,7 @@ import { tooltipPosition } from '../components/ax/tooltipPosition.js'
 const anchor = { top: 403, bottom: 525, left: 400, width: 100 }
 const tip = { width: 280, height: 100 }
 
-test('a tip above the first panel moves below its trigger, leaving Arrange panels reachable', () => {
+test('a tip above the first panel moves below its trigger, leaving controls reachable', () => {
   const position = tooltipPosition(anchor, tip, 1600, 900, 351)
   assert.equal(position.placement, 'below')
   assert.equal(position.top, 533)

@@ -1,5 +1,5 @@
 import { mkdirSync } from 'node:fs';
-import { test, expect, showEveryPanel } from './fixtures';
+import { test, expect } from './fixtures';
 import { ASSET_DETAIL, ASSETS_BY_ADDRESS, ASSETS_BY_ADDRESS_NONE, FIXED_NOW, installBaselineWorld } from './page-fixtures';
 import type { Page, Route } from '@playwright/test';
 import { resizeTo } from './layout-helpers';
@@ -70,8 +70,7 @@ function gate() {
   return { held, release };
 }
 
-test.describe('in Novice', () => {
-  test.use({ view: 'novice' });
+test.describe('device details', () => {
 
   test('2, T5: an address typed in the search on Overview shows the device, its model and both timelines', async ({ page }) => {
     await world(page);
@@ -111,24 +110,6 @@ test.describe('in Novice', () => {
     await expect(fold(page, 'DNS records')).toHaveAttribute('aria-expanded', 'false');
   });
 
-  test('D: switching to Advanced and back keeps the device, what is open and what was typed, and asks nothing', async ({ page }) => {
-    const { asked } = await world(page);
-    await open(page);
-    await who(page).getByRole('button', { name: 'scanner-12' }).click();
-    await expect(holder(page)).toContainText('Model of cq/old');
-    await fold(page, 'DNS records').click();
-    await page.getByRole('textbox', { name: 'Search everything' }).fill('half typed');
-    await expect(reading(page, 'threat')).not.toContainText('Loading');
-    const before = asked.length;
-    for (const view of ['Advanced', 'Novice']) {
-      await showEveryPanel(page, view === 'Advanced');
-      await expect(fold(page, 'DNS records')).toHaveAttribute('aria-expanded', 'true');
-      await expect(holder(page).getByRole('heading', { name: 'scanner-12' })).toBeVisible();
-      await expect(source(page, 'dns')).toBeVisible();
-      await expect(page.getByRole('textbox', { name: 'Search everything' })).toHaveValue('half typed');
-    }
-    expect(asked.length).toBe(before);
-  });
 });
 
 test('1: every holder is dated, and an older one opens with its own dates, never as the holder now', async ({ page }) => {
@@ -557,10 +538,9 @@ test('J: the keyboard searches, opens a source and an older holder, and comes to
 // Pictures for the reviewer: LOOK_19_PICTURES=<folder>.
 const PICTURES = process.env.LOOK_19_PICTURES;
 if (PICTURES) mkdirSync(PICTURES, { recursive: true });
-for (const view of ['novice', 'advanced'] as const) for (const theme of ['light', 'dark'] as const) {
-  test.describe(`${view} ${theme}`, () => {
-    test.use({ view });
-    test(`J: ${view}, ${theme}: readable text, nothing sideways at every width`, async ({ page }) => {
+for (const theme of ['light', 'dark'] as const) {
+  test.describe(` ${theme}`, () => {
+    test(`J: ${theme}: readable text, nothing sideways at every width`, async ({ page }) => {
       await page.addInitScript((t) => localStorage.setItem('theme', t), theme);
       await world(page, {
         ipam: ok([{ id: 'a', address: IP, state: 'used', space: SPACE_A }, { id: 'b', address: IP, state: 'free', space: SPACE_B }]),
@@ -584,7 +564,7 @@ for (const view of ['novice', 'advanced'] as const) for (const theme of ['light'
               return { text: el.textContent!.slice(0, 40), ratio: (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05) };
             }).filter((x) => x.ratio < 4.5);
           })).toEqual([]);
-          if (PICTURES && width > 320) { await page.evaluate(() => { (document.activeElement as HTMLElement)?.blur(); window.scrollTo(0, 0); }); await page.screenshot({ path: `${PICTURES}/${name}-${width}-${theme}-${view}.png`, fullPage: true }); }
+          if (PICTURES && width > 320) { await page.evaluate(() => { (document.activeElement as HTMLElement)?.blur(); window.scrollTo(0, 0); }); await page.screenshot({ path: `${PICTURES}/${name}-${width}-${theme}.png`, fullPage: true }); }
         });
         await fold(page, 'DNS records').click(); // closed again for the next search
       }

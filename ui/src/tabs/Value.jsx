@@ -74,7 +74,7 @@ function MonthlyResults({ account }) {
         at={at ? formatWhen(at) : null} took={took} since={stillLoading ? since : null} limit="Each try stops after 12 seconds." />
       {!stillLoading || m.range ? <p className="vl-range">{m.range ?? 'Period not known'}</p> : null}
       {notes.length > 0 && <div role="status" className="vl-missed" data-report-missing="">{notes.map((n) => <p key={n}>{n}</p>)}</div>}
-      <CardGrid layoutKey="value">
+      <CardGrid>
         {/* refetch, not the page-wide retry: a 200 reply with an error inside
             is not a failed fetch, so the page-wide retry would skip it. */}
         <ValueSecurity key="value-security" panelId="value-security" via={mergeVia([security.via, daily.via])} m={m} loading={securityLoading} onRetry={() => { security.refetch(); daily.refetch() }} />

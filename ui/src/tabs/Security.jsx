@@ -182,7 +182,6 @@ export default function Security({ pages = [] }) {
     ]),
   ]
   if (savedCharts.length) {
-    // No layout context: restoring a chart must not save this subset as the page layout.
     tabs.push({ id: 'charts', name: 'Charts', asked: savedCharts.some(c => c.props.panelId === asked?.id) && asked,
       children: <div className="grid grid-cols-2 md:grid-cols-4 xl:grid-cols-6 gap-[var(--sp-grid-gap)]">{savedCharts}</div> })
   }
@@ -412,9 +411,7 @@ function LookalikeTable({ panelId, lookalikes }) {
 // version dropped the panel from the grid on configured:false. That can only be
 // decided AFTER the first /api/axur answers, so a fetch that fails — the browser
 // aborting it on navigation is enough — left the panel wedged in an error state
-// the 5-minute poll would not revisit; tests/layout-drag.spec.ts caught it as a
-// Security tab with 14 panels instead of 13. Standing chrome, like every other
-// panel here: a reader who does not want it takes it off the page from its ⋯ menu.
+// the 5-minute poll would not revisit. Keep the panel mounted in every state.
 function AxurPanel({ panelId, axur }) {
   const d = axur.data ?? {}
   const rows = Array.isArray(d.vendors) ? d.vendors : []

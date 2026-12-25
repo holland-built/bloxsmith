@@ -151,7 +151,7 @@ export default function Incidents() {
   return (
     <div data-layout="record" className="ov-flat w-full px-6 py-5">
       <PageTitle className="inc-head" end={<UpdatedPill api={incApi} />}>Incidents</PageTitle>
-      <CardGrid layoutKey="incidents">
+      <CardGrid>
         {/* The severity counts lead (owner, 2026-11-10): they sat under the
             whole Triage table, so the page's answer was the last thing on it.
             panelId sits on the wrapper, not on the Card: SeverityKpis renders a
