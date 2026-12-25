@@ -28,6 +28,10 @@ import { installBaselineWorld } from './page-fixtures';
 test.setTimeout(240_000);
 
 test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('overview.Charts', 'open');
+    localStorage.setItem('overview.Details', 'open');
+  });
   await installBaselineWorld(page);
 });
 
@@ -43,12 +47,8 @@ const MIN = 24;
 // under. Half a pixel of slack, far too little to hide a 17px control.
 const SLACK = 0.5;
 
-// Since 2026-10-04 the move and hide buttons are rows inside the panel's "…"
-// menu and render nothing while it is shut, so what sits in the header, and
-// what is measured on every panel, is the "…" button. The rows are measured
-// with a menu open in tests/panel-menu.spec.ts.
 const SELECTORS = [
-  { sel: '[data-panel-menu-toggle]', what: '"…" button' },
+  { sel: '[data-panel-help-toggle]', what: 'help button' },
 ];
 
 test('the panel header controls are 24x24 on a mouse, in both densities', async ({ page }) => {
@@ -75,6 +75,8 @@ test('the panel header controls are 24x24 on a mouse, in both densities', async 
       for (const tab of TABS) {
         await page.goto(`/#${tab}`);
         await expect(page.locator('h1').first()).toBeVisible();
+        if (tab === 'security') await page.getByRole('tab', { name: /^Threats/ }).click();
+        await expect(page.locator('[data-panel-help-toggle]').first()).toBeVisible();
         await page.waitForTimeout(800);
 
         const r = await page.evaluate(
@@ -110,6 +112,7 @@ test('the panel header controls are 24x24 on a mouse, in both densities', async 
         // A coarse pointer would apply the 44px rule and make this pass for the
         // wrong reason.
         expect(r.fine, 'the browser did not report a fine pointer; this spec must run with a mouse').toBe(true);
+        if (tab === 'overview') expect(r.n).toBe(8);
         measured += r.n;
         for (const s of r.out) small.push(`${density} ${width}px ${tab}: ${s}`);
         for (const s of r.over) escaped.push(`${density} ${width}px ${tab}: ${s}`);
@@ -118,11 +121,11 @@ test('the panel header controls are 24x24 on a mouse, in both densities', async 
   }
 
   // Cannot pass by emptiness: 5 tabs x 3 widths x 2 densities, every panel
-  // carrying a "…" button. If the attribute is renamed this trips instead of
+  // carrying a help button. If the attribute is renamed this trips instead of
   // silently measuring nothing.
   expect(
     measured,
-    'no panel-header controls were found — data-panel-menu-toggle may have been renamed',
+    'no panel-header controls were found — data-panel-help-toggle may have been renamed',
   ).toBeGreaterThan(100);
 
   expect(small, `Panel header controls under ${MIN}x${MIN} with a mouse:\n  ${small.join('\n  ')}`).toEqual([]);

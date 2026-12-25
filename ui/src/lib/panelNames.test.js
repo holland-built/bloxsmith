@@ -1,28 +1,14 @@
 // Run with: npm test  (node --test, no test framework dependency)
-//
-// ---------------------------------------------------------------------------
-// THE GUARANTEE: "Arrange this page" never lists a panel by its panelId.
-//
-// The popup names each row with CardGrid's `nameOf(id)`, which reads the title
-// registry Card fills in via registerTitle. registerTitle keeps ONLY a plain
-// string, and nameOf falls back to the raw panel id when it has none. That
-// fallback is honest and unreadable: on #overview it printed `dns-hero` and
-// `kpi-stack` — internal code names — to a reader who has never seen this
-// codebase. Card's `panelName` prop is the fix, and this file is what stops the
-// next titleless panel from re-opening the hole.
-//
 // WHY IT IS A SOURCE SCAN AND NOT A RENDER. The same reason panelHelp.test.js
 // gives: a panel that only appears when a feed errors, or only for a tenant
 // that owns a particular service, is never on screen in a test run but is
 // always in the source. `npm test` runs `node --test` over plain .js with no
-// JSX transform, so mounting is not available on this path either. The runtime
-// half of this guarantee — open every tab, press "Arrange panels", read the
-// rows the browser actually painted — lives in tests/arrange-names.spec.ts.
+// JSX transform, so mounting is not available on this path either.
 //
 // THE RULE. Every <Card and <FeedCard call site must hand up words:
 //
 //   panelName="…"            a literal name, drawn nowhere, always a string
-//   title="…"                a literal heading, which registerTitle keeps
+//   title="…"                a literal heading
 //   title={<provably a string>}   a template literal, or a ternary / || whose
 //                            every leaf is a string or template literal
 //
@@ -35,9 +21,7 @@
 //
 // WHAT IT CANNOT DO, said plainly. It reads text, so it cannot tell whether the
 // words are GOOD ones — "Panel 4" passes every assertion below. It cannot see a
-// panelName built at runtime, and it does not try. And it proves the call site
-// hands up a string, not that the popup rendered it; that is the browser spec's
-// job, and neither file is sufficient alone.
+// panelName built at runtime, and it does not try. It checks the call site only.
 //
 // The scan helpers are this file's OWN COPY, duplicated from panelHelp.test.js
 // on purpose: that file is the coverage guarantee and is meant to stay
@@ -163,9 +147,7 @@ function lineOf(src, index) {
 // Network.jsx's exhaustion table passes a heading that holds a clear-filter
 // <button title="clear filter">, and `/title="([^"]*)"/` over the tag read
 // THAT as the panel's heading. The panel passed this file's rule while the
-// browser listed it as `network-exhaustion` — caught by
-// tests/arrange-names.spec.ts, which is the whole argument for keeping both
-// halves of this guarantee.
+// browser listed it as `network-exhaustion`.
 //
 // Returns name -> { kind: 'literal' | 'expr' | 'bool', value }.
 function props(tagText) {
@@ -431,7 +413,7 @@ test("a tag's props are its own, not those of the JSX nested inside them", () =>
   // the whole tag, so the clear-filter <button title="clear filter"> inside
   // Network.jsx's exhaustion heading was read as the PANEL's heading. That one
   // panel passed this file and was listed as "network-exhaustion" in the
-  // browser — found by tests/arrange-names.spec.ts, not by this file.
+  // browser.
   const tag = '<Card panelId={panelId} title={<>Heading{f && <button title="clear filter" />}</>} note="x">'
   const p = props(tag)
   assert.equal(p.get('title').kind, 'expr')
@@ -458,14 +440,14 @@ test('the delegating shell is the one it is documented to be, and no more', () =
   assert.equal(DELEGATES.size, 1, 'DELEGATES documents one exemption; keep it that way or rewrite the rule')
 })
 
-test('every panel hands up words, so "Arrange this page" can never list a panelId', () => {
+test('each panel has a readable name for its About button', () => {
   const nameless = SITES.filter((s) => !s.named && !s.delegated).map(
     (s) => `${s.rel}:${s.line} <${s.name} ${describe(s)}`,
   )
   assert.deepEqual(
     nameless,
     [],
-    `${nameless.length} panel${nameless.length === 1 ? '' : 's'} would be listed in "Arrange this page" ` +
+    `${nameless.length} panel${nameless.length === 1 ? '' : 's'} would be named ` +
       'by their raw panelId, which is an internal code name no reader of this dashboard has seen. ' +
       'Add `panelName="Some Words"` to the call site — it renders nothing and changes no layout:\n  ' +
       nameless.join('\n  '),

@@ -7,9 +7,7 @@
       - button "Unclassified 0 0.0% of all"
     - listitem:
       - button "Types 2"
-  - button "Arrange panels"
   - button "About Device list": ⓘ
-  - button "Options for Device list": ⋯
   - region "Devices":
     - heading "Devices" [level=2]
     - text: 1 of 1
@@ -58,7 +56,6 @@
   - heading "Device Inventory" [level=2]
   - text: found by Infoblox
   - 'button "About: Device Inventory"': "About: ⓘ"
-  - 'button "Options: Device Inventory"'
   - list "Device types, largest first":
     - listitem:
       - button /Router 1 \d+%/
@@ -67,7 +64,6 @@
   - heading "Coverage gaps" [level=2]
   - text: devices a tool has not reported
   - 'button "About: Coverage gaps"': "About: ⓘ"
-  - 'button "Options: Coverage gaps"'
   - list "Coverage gaps":
     - listitem:
       - link "Seen on the network, not by the Infoblox agent 1 Infoblox Endpoint · seen by DHCP logs or your Infoblox servers":
@@ -75,7 +71,6 @@
   - heading "Discovery connections" [level=2]
   - text: look only
   - 'button "About: Discovery connections"': "About: ⓘ"
-  - 'button "Options: Discovery connections"'
   - paragraph: 1 failing · 1 partly working · 1 working
   - list:
     - listitem:

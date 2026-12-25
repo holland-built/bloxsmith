@@ -130,7 +130,6 @@ test('Replace keeps appearance on the page', async ({ page, request }) => {
     await orangeFill(page, page.locator('[data-panel-id^="saved-"]'));
   } finally {
     await request.delete(`/api/views/${body.name}`);
-    await request.delete('/api/views/__layout_dns');
   }
 });
 

@@ -38,7 +38,7 @@ test('opens on Scoreboard and says what the blocked number counts', async ({ pag
   await expect(blocked).toContainText('DNS lookups blocked');
   await expect(blocked).toContainText('policy and content rules');
   await expect(blocked).not.toContainText(/threats blocked/i);
-  await expect(page.locator('[data-layout-arrange]')).toBeVisible();
+  await expect(page.locator('[data-layout-arrange], [data-panel-menu-toggle]')).toHaveCount(0);
   await expect(page.getByRole('navigation', { name: 'Preview looks' })).toHaveCount(0);
 });
 

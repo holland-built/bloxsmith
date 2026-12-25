@@ -41,10 +41,6 @@ Delete has its own confirmation. It permanently removes the items named in that 
 
 Bloxsmith checks where a change came from before accepting it.
 
-### Arranging a page
-
-Arrange panels opens the list of panels. Move up and Move down change their order. Take off the page hides one; Put back on the page adds it at the end. A panel's menu also offers Move. Use the arrow keys to move it, Enter to keep the place, or Escape to cancel. The right edge resizes a panel. Each page saves its own layout automatically.
-
 ### Pages at a glance
 
 | Page | What it can change |
@@ -105,7 +101,7 @@ Charts includes these panels.
 - DNS queries by day shows the last 7 days and their total. A day with no reading stays empty and says No data.
 - Services shows the last 10 days for each of the five services.
 
-Select Arrange panels to move, resize or hide a chart. License inventory shows each license and when it expires.
+License inventory shows each license and when it expires.
 
 License use shows tokens used per pool from the latest readings in the last 7 days. Purchased amount is not available, so there is no percentage or grand total. A failed pool says it could not be read and has its own Try again; the other pools keep their readings. Servers keeps its three readings separate. Expand What uses these tokens for Management's breakdown. The supplied “as of” value comes from Management's `last_updated`; it does not date the other pools. A numeric value whose time format is unknown is shown as supplied. The panel checks again every 15 minutes.
 
@@ -392,6 +388,8 @@ Show as changes the chart to bars, sideways bars, a line, an area, a doughnut or
 Start from a question fills the choices for a ready-made chart. Only show narrows the result to one value. How this chart was made lists the choices. Download as CSV saves the returned rows.
 
 Add to a page saves the chart on Overview, DNS, Security events, Networks or Servers. Only its choices are saved, so it reads from the active Infoblox account whenever that page opens. Every account sees the same saved charts.
+
+Select the ⓘ on a panel to see how it was built. If Replace this panel is available, you can save your own chart in its place. To bring the built-in panel back, select the ⓘ on your chart and choose Restore original. This deletes the replacement chart.
 
 Open these devices in Infoblox opens the Infoblox Portal with the chart's filter. Check the account there and press Apply. Some fields cannot be carried across, and those bars have no link.
 

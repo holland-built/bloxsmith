@@ -6,16 +6,10 @@ import { installFixtures, ALL_PAGES } from './page-fixtures';
 // and replacing a built-in panel with a chart and restoring it.
 //
 // Saved views are real state (page-fixtures.ts passes /api/views through to
-// the temp store scripts/e2e.sh sets up). This file borrows `__layout_dns`
-// from layout-drag.spec.ts, the way layout-save-feedback.spec.ts borrows
-// `__layout_security`: deleted before and after every test. It owns every
-// __chart_ view while it runs: real-views.ts makes the chart files take turns.
-
-const LAYOUT = '__layout_dns';
+// the temporary test server). Only this test owns the charts while it runs.
 const VOLUME = 'dns-query-volume-7d';
 
 async function clean(request: APIRequestContext) {
-  await request.delete(`/api/views/${LAYOUT}`);
   const views = (await (await request.get('/api/views')).json()).views as { name: string }[];
   for (const v of views.filter((x) => x.name.startsWith('__chart_'))) await request.delete(`/api/views/${v.name}`);
 }
@@ -108,13 +102,17 @@ test('replace hides the original, survives a reload, and restore brings it back'
 });
 
 test('cancel on replace writes nothing', async ({ page, request }) => {
+  const writes: string[] = [];
+  page.on('request', r => {
+    if (r.url().includes('/api/views') && r.method() !== 'GET') writes.push(r.url());
+  });
   await page.goto('/#dns');
   await openAbout(page, 'Query Volume, 7d');
   await page.getByRole('link', { name: 'Replace this panel' }).click();
   await page.getByRole('button', { name: 'Cancel' }).click();
   await expect(page).toHaveURL(/#dns$/);
   expect(await chartViews(request)).toEqual([]);
-  expect((await request.get(`/api/views/${LAYOUT}`)).status()).toBe(404);
+  expect(writes).toEqual([]);
   await expect(page.locator(`[data-panel-id="${VOLUME}"]`)).toBeVisible();
 });
 
@@ -146,4 +144,25 @@ test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {
     localStorage.setItem('overview.Charts', 'open');
   });
+});
+
+test('an old layout stays unchanged on the server and cannot hide or reorder panels', async ({ page, request }) => {
+  const name = '__layout_overview';
+  const data = { name, order: ['overview-services', 'dns-hero'], layout: { version: 1, spans: { 'dns-hero': 6 }, hidden: ['overview-hosts'] } };
+  expect((await request.post('/api/views', { data })).ok()).toBeTruthy();
+  const read = async () => (await request.get(`/api/views/${name}`)).json();
+  const before = await read();
+  expect(before).toMatchObject(data);
+  expect(Object.keys(before).sort()).toEqual(['folder', 'layout', 'name', 'order', 'saved_at', 'widgets']);
+  const calls: string[] = [];
+  page.on('request', r => { if (r.url().includes('__layout_')) calls.push(r.url()); });
+  await page.goto('/#overview');
+  const panels = page.locator('[data-card-grid] [data-panel-id]');
+  await expect(panels).toHaveCount(6);
+  expect(await panels.evaluateAll(els => els.map(el => el.getAttribute('data-panel-id')))).toEqual([
+    'dns-hero', 'overview-hosts', 'overview-subnets', 'overview-threat-lookups', 'overview-dns-days', 'overview-services',
+  ]);
+  await expect(panels.nth(1)).toBeVisible();
+  expect(calls).toEqual([]);
+  expect(await read()).toEqual(before);
 });

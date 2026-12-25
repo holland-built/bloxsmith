@@ -1,6 +1,5 @@
 import { test, expect } from './fixtures';
 import { installBaselineWorld } from './page-fixtures';
-import { openPanelMenu } from './layout-helpers';
 
 // Every /api/ response is faked from tests/page-fixtures.ts.
 //
@@ -13,16 +12,11 @@ import { openPanelMenu } from './layout-helpers';
 // owner was shown three live variants and chose flush rows, tables included.
 //
 // The rule for who is handed a row's spare tracks is a pure function with its
-// own unit tests (fillRows, ui/src/lib/layout.test.js). This file is the other
+// own unit tests (fillRows, ui/src/lib/gridFit.test.js). This file is the other
 // half: that the browser's grid ends up where that function says, on the real
 // pages, at every breakpoint. tests/table-sizing.spec.ts leans on it — its
 // width budget trusts each panel's `data-grown`, and what makes that number
 // trustworthy is asserted here.
-//
-// Nothing in the baseline world is operator-sized (no saved views), so no row
-// has a reason to end short. A panel the operator sized is never grown; that
-// case is the resize test in tests/layout-drag.spec.ts, where a panel dragged
-// to four tracks must still be four after a reload.
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {
     localStorage.setItem('overview.Charts', 'open');
@@ -109,38 +103,6 @@ for (const tab of TABS) {
     expect(short, short.join('\n') || undefined).toEqual([]);
   });
 }
-
-// Which panels share a row also changes with NO measurement: a tile taken off
-// the page, a panel dragged elsewhere. On #dns, Zone Counts holds no table, so
-// nothing re-measures when it goes (Overview's grid is down to two panels that
-// each fill their own row, so hiding one there would prove nothing); the rows have to be refilled because the grid
-// changed, not because a table reported in.
-//
-// This pins the behaviour. It does not single out the re-run in CardGrid's
-// layout effect: with that effect removed this test still passed, because
-// hiding a panel changes the grid's height and the grid's ResizeObserver
-// re-runs the layout for that.
-test('taking a panel off the page refills the rows it leaves behind', async ({ page, request }) => {
-  const view = '/api/views/__layout_dns';
-  await request.delete(view);
-  try {
-    await page.setViewportSize({ width: 1920, height: 2400 });
-    await page.goto('/#dns');
-    await expect(page.locator('[data-card-grid] [data-panel-id]')).toHaveCount(10, { timeout: 20_000 });
-    await page.waitForTimeout(1200);
-    const shortRows = async () =>
-      (await page.evaluate(readRows)).flatMap((g) => g.rows.filter((r) => r.shortBy > 1 || r.spans !== g.tracks).map((r) => r.panels.join(', ')));
-    expect(await shortRows(), 'the page should start with every row flush').toEqual([]);
-
-    await openPanelMenu(page, 'dns-zone-kpis');
-    await page.locator('[data-panel-id="dns-zone-kpis"] [data-layout-hide]').click();
-    await expect(page.locator('[data-card-grid] [data-panel-id]')).toHaveCount(9);
-    await page.waitForTimeout(600);
-    expect(await shortRows()).toEqual([]);
-  } finally {
-    await request.delete(view);
-  }
-});
 
 // The row of number tiles above the panels follows the same rule, by a
 // different mechanism: a column count chosen from how many tiles there are

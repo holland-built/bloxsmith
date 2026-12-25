@@ -126,7 +126,7 @@ function Details({ board, services, licenses }) {
       <AlsoToday board={board} services={services} licenses={licenses} audit={audit} />
       <ServiceBoard board={board} />
     </div>
-    <CardGrid layoutKey="overview-details">
+    <CardGrid>
       <LicenseInventory panelId="license-inventory" licenses={licenses} />
       <LicenceUse panelId="licence-use" />
     </CardGrid>
@@ -138,7 +138,7 @@ function Rest({ board, dns, health, threats }) {
   const analytics = useApi('/api/dns-analytics', { poll: 30000 })
   return (
     <>
-      <CardGrid layoutKey="overview">
+      <CardGrid>
         <DnsHero panelId="dns-hero" dns={dns} health={health} />
         <OverviewHosts panelId="overview-hosts" inventory={board.inventory} />
         <OverviewSubnets panelId="overview-subnets" inventory={board.inventory} />

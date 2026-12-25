@@ -2,8 +2,7 @@ import type { Page, Route } from '@playwright/test';
 import { test, expect } from './fixtures';
 import { installBaselineWorld, openTask } from './page-fixtures';
 
-// GUI audit round 2, shared frame parts: R2-A3 (Arrange panels looked like a
-// caption), E9 (the
+// GUI audit round 2, shared frame parts: E9 (the
 // header's "Some data didn't load" named nothing and showed on pages with no
 // failed panel), and the A7/D8 note ("Changes allowed" in the warning colour).
 
@@ -25,17 +24,6 @@ const tokenColour = (page: Page, cls: string) => page.evaluate((c) => {
   s.remove();
   return v;
 }, cls);
-
-test('Arrange panels has a button\'s border and fill', async ({ page }) => {
-  await installBaselineWorld(page);
-  await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto('/#audit');
-  const btn = page.locator('[data-layout-arrange]').first();
-  await expect(btn).toBeVisible({ timeout: 20_000 });
-  const s = await btn.evaluate((el) => ({ border: getComputedStyle(el).borderTopColor, bg: getComputedStyle(el).backgroundColor }));
-  expect(s.border, 'no visible border').not.toBe('rgba(0, 0, 0, 0)');
-  expect(s.bg, 'no fill').not.toBe('rgba(0, 0, 0, 0)');
-});
 
 test('the header names what did not load', async ({ page }) => {
   await installBaselineWorld(page);

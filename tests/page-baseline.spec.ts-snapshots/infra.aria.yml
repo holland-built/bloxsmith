@@ -83,10 +83,8 @@
     - listitem:
       - link "Discovered devices 2":
         - /url: "#assets"
-  - button "Arrange panels"
   - heading "Host Status" [level=2]
   - 'button "About: Host Status"': "About: ⓘ"
-  - 'button "Options: Host Status"': "Options: ⋯"
   - group "Host Status chart":
     - strong: "1"
     - text: Not online 33%
@@ -123,7 +121,6 @@
     - option "All types" [selected]
     - option "On site"
   - 'button "About: Host Inventory"': "About: ⓘ"
-  - 'button "Options: Host Inventory"': "Options: ⋯"
   - table:
     - rowgroup:
       - row "Name IP Status Type":
@@ -165,12 +162,10 @@
   - heading "Service Health" [level=2]
   - text: deployed services
   - 'button "About: Service Health"': "About: ⓘ"
-  - 'button "Options: Service Health"': "Options: ⋯"
   - text: DNS 2/2 online Healthy DHCP 1 stopped · 1/2 up Review Security only part of the list arrived Unknown
   - heading "Host Apps" [level=2]
   - text: Infoblox Portal 1
   - 'button "About: Host Apps"': "About: ⓘ"
-  - 'button "Options: Host Apps"': "Options: ⋯"
   - table:
     - rowgroup:
       - row "Name Host ID Apps":
@@ -187,7 +182,6 @@
   - heading "Jobs" [level=2]
   - text: recent 1
   - 'button "About: Jobs"': "About: ⓘ"
-  - 'button "Options: Jobs"': "Options: ⋯"
   - table:
     - rowgroup:
       - row "Created Type Status User":
@@ -204,7 +198,6 @@
   - heading "DNS forwarding proxies" [level=2]
   - text: from the Infoblox Portal 1
   - 'button "About: DNS forwarding proxies"': "About: ⓘ"
-  - 'button "Options: DNS forwarding proxies"': "Options: ⋯"
   - table:
     - rowgroup:
       - row "Name Status":

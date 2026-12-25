@@ -48,9 +48,7 @@
     - listitem:
       - button "DNS services 1"
       - text: DNS services on this account. Infoblox gives no up or down state, so this is a count, not a health check.
-  - button "Arrange panels"
   - button "About Failed Lookups": ⓘ
-  - button "Options for Failed Lookups": ⋯
   - region "Failed lookups":
     - heading "Failed lookups" [level=2]
     - text: 2 of 2
@@ -97,7 +95,6 @@
     - paragraph: Every number is for today, from the failed-lookup records.
     - paragraph: "/Last checked: Today, \\d+:\\d+ PM/"
   - button "About DNS Zones": ⓘ
-  - button "Options for DNS Zones": ⋯
   - region "DNS zones":
     - heading "DNS zones" [level=2]
     - text: 2 of 2
@@ -156,12 +153,10 @@
   - heading /DNS Query Rate, \d+[hmsp]+/ [level=2]
   - text: queries per second
   - 'button /About: DNS Query Rate, \d+[hmsp]+/': "About: ⓘ"
-  - 'button /Options: DNS Query Rate, \d+[hmsp]+/'
   - text: /\d+/
   - application /DNS Query Rate, \d+[hmsp]+ chart/: /9 AM \d+ AM \d+ AM \d+ \d+ \d+/
   - heading /DNS Answers, \d+[hmsp]+/ [level=2]
   - 'button /About: DNS Answers, \d+[hmsp]+/': "About: ⓘ"
-  - 'button /Options: DNS Answers, \d+[hmsp]+/'
   - text: Average time to answer
   - term: All answers
   - definition: /\d+ ms/
@@ -181,7 +176,6 @@
   - heading "DNS Services" [level=2]
   - text: 1 service
   - 'button "About: DNS Services"': "About: ⓘ"
-  - 'button "Options: DNS Services"'
   - table:
     - rowgroup:
       - row "Name Comment Server group":
@@ -195,7 +189,6 @@
         - cell "pool/baseline-1"
   - heading "Zone problems" [level=2]
   - 'button "About: Zone problems"': "About: ⓘ"
-  - 'button "Options: Zone problems"'
   - text: Issues by kind
   - list "Zone issues by kind":
     - listitem:
@@ -209,7 +202,6 @@
   - heading "Zone signing" [level=2]
   - text: 1 not signed
   - 'button "About: Zone signing"': "About: ⓘ"
-  - 'button "Options: Zone signing"'
   - term: Not signed
   - definition: "1"
   - term: Signed
@@ -231,12 +223,10 @@
         - cell "baseline-view"
   - heading "Query Volume, 7d" [level=2]
   - 'button "About: Query Volume, 7d"': "About: ⓘ"
-  - 'button "Options: Query Volume, 7d"'
   - application "Query Volume, 7d chart": /Dec \d+ Dec \d+ Dec \d+ Dec \d+ Dec \d+ Dec \d+ Jan 1 \d+,\d+ \d+,\d+ \d+,\d+ \d+,\d+ \d+,\d+ \d+,\d+ \d+,\d+/
   - heading "Blocklist zones" [level=2]
   - text: 1 zone
   - 'button "About: Blocklist zones"': "About: ⓘ"
-  - 'button "Options: Blocklist zones"'
   - table:
     - rowgroup:
       - row "Zone Severity Action Source Status":
@@ -255,7 +245,6 @@
   - heading "Load-balanced names" [level=2]
   - text: 1 name
   - 'button "About: Load-balanced names"': "About: ⓘ"
-  - 'button "Options: Load-balanced names"'
   - table:
     - rowgroup:
       - row "Name Policy Priority Cache time Status":

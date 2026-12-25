@@ -1,7 +1,6 @@
 - main "History page":
   - heading "History" [level=1]
   - region "Can you trust this log": /Audit log Intact 5 entries checked; none changed or removed How to check it yourself Last entry \d+:\d+ AM Jan 1, \d+ Couldn't delete a DNS record Couldn't be saved 0 log entries, since the app started/
-  - button "Arrange panels"
   - heading "Audit log" [level=2]
   - text: Bloxsmith actions
   - textbox "Filter audit entries":
@@ -15,7 +14,6 @@
     - option "Change blocked (look only)"
   - text: "5"
   - 'button "About: Audit log"': "About: ⓘ"
-  - 'button "Options: Audit log"'
   - table:
     - rowgroup:
       - row "Time Actor Event Detail":
@@ -61,7 +59,6 @@
   - heading "Activity summary" [level=2]
   - text: 5 recorded events
   - 'button "About: Activity summary"': "About: ⓘ"
-  - 'button "Options: Activity summary"'
   - text: Couldn't delete a DNS record 1 Network created 1 App updated 1 Change allowed 1 Change blocked (look only) 1
   - heading "Infoblox Portal audit" [level=2]
   - text: From the Infoblox Portal
@@ -72,7 +69,6 @@
     - status
   - text: 5 shown, more not listed
   - 'button "About: Infoblox Portal audit"': "About: ⓘ"
-  - 'button "Options: Infoblox Portal audit"'
   - table:
     - rowgroup:
       - row "Time Who Action Resource Result":

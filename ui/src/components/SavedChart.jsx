@@ -1,47 +1,21 @@
 import { useState } from 'react'
 import { SHARE_PICKER, useApi } from '../lib/api.js'
-import { Card, Empty, FeedUnavailable, useGridLayout } from './ui.jsx'
+import { Card, Empty, FeedUnavailable } from './ui.jsx'
 import { ChartLoading } from './Chart.jsx'
 import ChartView from './ChartView.jsx'
 import { chartLink, chartTypeFor, chartUrl } from '../lib/chartBuilder.js'
 import { useGroups } from '../lib/groups.js'
 import { removeChart } from '../lib/savedCharts.js'
-import { saveLayout } from '../lib/layout.js'
-import { WRITE_UNKNOWN, writeFailureText } from '../lib/writeFailure.js'
 
-// saveLayout throws "...: HTTP 502", or a TypeError when no answer came back.
-function layoutError(e) {
-  if (e instanceof TypeError) return WRITE_UNKNOWN
-  const status = /HTTP (\d+)$/.exec(e.message)?.[1]
-  return status ? writeFailureText(Number(status), {}, 'save the layout') : e.message
-}
-
-// A chart made in Build a chart and added to a page. It is an ordinary panel
-// (panelId saved-<id>), so Arrange panels moves and hides it like any other.
-// It stores only the picks and redraws from the active tenant every time.
-
-// Remove, or for a chart that replaced a built-in panel, Restore original:
-// the panel comes off the page's hidden list (saved, then shown through the
-// page's own grid, as "Put back" in Arrange panels does), then the chart is
-// deleted.
 function AboutControls({ chart, onRemoved }) {
-  const grid = useGridLayout()
   const [state, setState] = useState({ busy: false, error: null })
   const remove = async () => {
     setState({ busy: true, error: null })
     try {
-      if (chart.replaces && grid) {
-        // Saved and waited for BEFORE the chart is deleted: if the layout
-        // can't be written, the chart (and its Restore) stays.
-        const snap = grid.snapshot()
-        const next = { ...snap, hidden: snap.hidden.filter((id) => id !== chart.replaces) }
-        await saveLayout(chart.tab, next)
-        grid.apply(next, false)
-      }
       await removeChart(chart.id)
-      onRemoved()
+      onRemoved(chart.id)
     } catch (e) {
-      setState({ busy: false, error: layoutError(e) })
+      setState({ busy: false, error: e.message })
     }
   }
   const { reports } = useGroups()
@@ -66,7 +40,7 @@ export default function SavedChart({ panelId, chart, onRemoved }) {
   const options = useApi('/api/chart/options', SHARE_PICKER)
   const result = useApi(chartUrl(chart.picks))
   const status = result.data?.status
-  // The title is a template literal so arrangeNames.test.js can see it is
+  // The title is a template literal so panelNames.test.js can see it is
   // always text; the server refuses a saved chart with no title.
   return (
     <Card

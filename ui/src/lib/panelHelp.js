@@ -7,10 +7,7 @@
 // (Card's About disclosure), and one enforcement test — panelHelp.test.js scans the
 // tabs and fails when a Card exists that this file has never heard of.
 //
-// The key is `panelId`, which is also what a saved layout refers to. That is
-// deliberate: an id is already required to be stable (renaming one silently
-// detaches a user's saved arrangement), so help hangs off the one identifier
-// nobody is free to reword. A title cannot be the key — 44 Cards compute their
+// Help uses the stable panelId. A title cannot be the key — 44 Cards compute their
 // title at render time and titles repeat across tabs.
 //
 // ---------------------------------------------------------------------------
@@ -37,10 +34,6 @@
 //     feature; do not describe one.
 //   - Length is capped by the test: 160 chars for `what`, 200 for `look`. That
 //     is the disclosure's budget, not a target to fill.
-//
-// The move/resize sentence is NOT written here. Card appends it automatically
-// to any panel that is actually rearrangeable, so it can never drift out of
-// step with which grids are managed.
 // ---------------------------------------------------------------------------
 
 export const PANEL_HELP = {

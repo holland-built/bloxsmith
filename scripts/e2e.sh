@@ -42,20 +42,6 @@
 #                    A test run must not create or rotate the machine's real
 #                    audit HMAC key.
 #
-# ONE HAZARD THIS SCRIPT CANNOT CONTAIN, and it was observed rather than
-# reasoned about. tests/layout-persist.spec.ts restarts the server by running
-# `pgrep -f "^/tmp/bloxsmith-dev$"` and SIGTERMing whatever comes back — a
-# hardcoded path, not the server this harness started, and it ignores NOC_BASE
-# entirely. /tmp/bloxsmith-dev is scripts/dev-serve.sh's binary. So on a machine
-# with dev-serve.sh running, that spec kills the :8090 DEV SERVER and then
-# passes, having proved something about a process this run does not own.
-# Measured 2026-08-11: a full-suite run through this harness changed the pid
-# listening on :8090. Nothing here can prevent that without editing the spec —
-# run the full suite with dev-serve.sh stopped, or expect it to be restarted
-# under you. On a CI runner there is no such process and the spec FAILS with
-# "P8 cannot be proven" — a refusal, not a skip (measured, run 31499474048),
-# which is why playwright.config.ts excludes it under E2E_SKIP_LIVE.
-#
 # ENV LEAKAGE, which is the non-obvious hazard here. go/main.go:387 loads
 # /Users/<you>/<repo>/.env by ABSOLUTE PATH, and LoadServiceEnv()
 # reads the per-user config .env as well -- so on a developer machine the binary

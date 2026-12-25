@@ -69,9 +69,7 @@
     - listitem:
       - button "Leases 2"
       - text: Leases on record from DHCP, in every state.
-  - button "Arrange panels"
   - button "About Which Networks Run Out First?": ⓘ
-  - button "Options for Which Networks Run Out First?": ⋯
   - region "Address use":
     - heading "Address use" [level=2]
     - text: 3 of 3
@@ -152,7 +150,6 @@
   - heading "Utilization Distribution" [level=2]
   - text: 3 loaded of 3 total
   - 'button "About: Utilization Distribution"': "About: ⓘ"
-  - 'button "Options: Utilization Distribution"'
   - group "Utilization Distribution chart":
     - strong: "1"
     - text: /Under \d+% full \d+%/
@@ -163,7 +160,6 @@
   - heading "IP spaces, most used" [level=2]
   - text: addresses used
   - 'button "About: IP spaces, most used"': "About: ⓘ"
-  - 'button "Options: IP spaces, most used"'
   - link "Baseline Space":
     - /url: "#dossier?kind=space&q=Baseline+Space&id=ipam%2Fip_space%2Fbaseline-1"
   - text: /\d+ \d+% full/
@@ -173,7 +169,6 @@
   - heading "Overlapping ranges" [level=2]
   - text: IP spaces using each range
   - 'button "About: Overlapping ranges"': "About: ⓘ"
-  - 'button "Options: Overlapping ranges"'
   - list:
     - listitem:
       - button /\d+\.\d+\.0\.0\/8 3 spaces/
@@ -181,7 +176,6 @@
       - button /\d+\.\d+\.0\.0\/\d+ 2 spaces/
   - 'heading "Cloud: planned vs built" [level=2]'
   - 'button "About: Cloud: planned vs built"': "About: ⓘ"
-  - 'button "Options: Cloud: planned vs built"'
   - text: Planned IP space
   - combobox "Planned IP space":
     - option "Choose…" [selected]
@@ -196,7 +190,6 @@
     - option "active"
     - option "expired"
   - 'button "About: DHCP Leases"': "About: ⓘ"
-  - 'button "Options: DHCP Leases"'
   - table:
     - rowgroup:
       - row "Address Hostname Ends Hardware State":
@@ -233,7 +226,6 @@
         - cell "expired"
   - heading "DHCP Requests" [level=2]
   - 'button "About: DHCP Requests"': "About: ⓘ"
-  - 'button "Options: DHCP Requests"'
   - status:
     - text: Couldn't read some of these numbers from Infoblox.
     - button "Try again":

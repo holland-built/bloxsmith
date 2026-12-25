@@ -200,21 +200,20 @@ test('2: a save with no answer is uncertain, and the next try, also after a relo
 
 const REPLACE = '/#chart?count=dns&split=device&window=7d&over=none&top=10&replace=dns-query-volume-7d';
 const ARRANGED = { name: '__layout_dns', order: ['dns-zones'], layout: { version: 1, spans: { 'dns-zones': 3 }, hidden: ['dns-rpz'] } };
-test('2: a page whose arrangement cannot be read is never written over', async ({ page }) => {
-  let down = true;
+test('2: replacing a panel never reads or writes an old layout', async ({ page }) => {
   const views: Views = new Map([['__layout_dns', ARRANGED]]);
-  const posts = await charts(page, views, (r, name) => down && r.request().method() === 'GET' && name === '__layout_dns' && json(r, { error: 'x' }, 500).then(() => true));
+  const reads: string[] = [];
+  const posts = await charts(page, views, (r, name) => {
+    if (name === '__layout_dns') reads.push(r.request().method());
+    return false;
+  });
   await page.goto(REPLACE);
   await next(page, 'Check and replace').click();
   await next(page, 'Replace').click();
-  await expect(page.getByRole('alert')).toContainText('The new chart is saved, but the original panel may still be there too.');
+  await expect(page.getByRole('status').filter({ hasText: 'Replaced on DNS.' })).toBeVisible();
+  expect(reads).toEqual([]);
   expect(posts.map((p) => p.name.slice(0, 8))).toEqual(['__chart_']);
   expect(views.get('__layout_dns')).toEqual(ARRANGED);
-  down = false;
-  await next(page, 'Replace').click();
-  await expect(page.getByRole('status').filter({ hasText: 'Replaced on DNS.' })).toBeVisible();
-  expect(posts[1].name).toBe(posts[0].name);
-  expect(views.get('__layout_dns')).toMatchObject({ order: ['dns-zones'], layout: { spans: { 'dns-zones': 3 }, hidden: ['dns-rpz', 'dns-query-volume-7d'] } });
 });
 
 const SAVED = { name: '__chart_k3x9q2m7ab12', chart: { v: 1, title: 'Top devices', tab: 'infra', picks: { count: 'dns', split: 'device', window: '7d', over: 'none', top: 10 } } };

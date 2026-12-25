@@ -25,7 +25,7 @@
 }
 .ax-tip-plain { position: fixed; inset: auto; margin: 0; }
 /* The app picks the side (tooltipPosition.js). Astryx's own fallbacks would
-   flip a tall tip over the trigger and over Arrange panels; centred tips
+   flip a tall tip over the trigger and over the controls above it; centred tips
    still slide inside the window through anchor-center. */
 .astryx-tooltip:has(.ax-tip-content) { position-try-fallbacks: none !important; }
 /* The 8px gap to the trigger the page tips always had (Astryx's is 4px). */

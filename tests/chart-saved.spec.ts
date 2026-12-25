@@ -3,18 +3,14 @@ import { test, expect, type APIRequestContext, type Page } from './real-views';
 import { installFixtures, ALL_PAGES } from './page-fixtures';
 
 // "Add to a page": a chart made in Build a chart, saved onto a page, kept
-// across a reload, moved with Arrange panels, and removed from its About.
+// across a reload, and removed from its About.
 //
 // Saved views are REAL STATE here (page-fixtures.ts passes /api/views through
 // to the server, which scripts/e2e.sh points at a temp dir). This file owns
-// every __chart_ view and `__layout_infra`, and deletes them before and after
-// each test. #infra because no other spec writes its layout.
-
-const LAYOUT = '__layout_infra';
+// every __chart_ view while it runs.
 const NAME = 'Lease changes this week';
 
 async function clean(request: APIRequestContext) {
-  await request.delete(`/api/views/${LAYOUT}`);
   const views = (await (await request.get('/api/views')).json()).views as { name: string }[];
   for (const v of views.filter((x) => x.name.startsWith('__chart_'))) await request.delete(`/api/views/${v.name}`);
 }
@@ -74,27 +70,6 @@ test('cancel saves nothing', async ({ page, request }) => {
   await expect(page.getByLabel('Name on the page')).toHaveCount(0);
   const views = (await (await request.get('/api/views')).json()).views as { name: string }[];
   expect(views.filter((v) => v.name.startsWith('__chart_'))).toEqual([]);
-});
-
-test('Arrange panels lists the saved chart by its name and moves it', async ({ page }) => {
-  await addToInfra(page);
-  await page.setViewportSize({ width: 1600, height: 1200 });
-  await page.goto('/#infra');
-  await expect(saved(page)).toHaveCount(1);
-  const id = await saved(page).getAttribute('data-panel-id');
-  const order = () => page.$$eval('[data-panel-id]', (els) => els.map((e) => e.getAttribute('data-panel-id')));
-  const before = (await order()).indexOf(id);
-
-  await page.locator('[data-layout-arrange]').first().click();
-  const row = page.locator('[data-arrange-dialog] li').filter({ has: page.locator(`[data-arrange="up:${id}"]`) });
-  await expect(row.locator('[data-arrange-name]')).toHaveText(NAME);
-  await row.locator(`[data-arrange="up:${id}"]`).click();
-  await page.keyboard.press('Escape');
-  await expect.poll(async () => (await order()).indexOf(id)).toBe(before - 1);
-
-  await page.reload();
-  await expect(saved(page)).toHaveCount(1);
-  await expect.poll(async () => (await order()).indexOf(id)).toBe(before - 1);
 });
 
 test('Remove in the About takes it off the page for good', async ({ page }) => {

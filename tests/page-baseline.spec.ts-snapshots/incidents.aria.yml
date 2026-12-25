@@ -1,8 +1,6 @@
 - main "Incidents page":
   - heading "Incidents" [level=1]
-  - button "Arrange panels"
   - button "About Severity Counts": ⓘ
-  - button "Options for Severity Counts": ⋯
   - group "Incidents by severity":
     - button "Critical 1 of 2"
     - button "High 0 of 2" [disabled]
@@ -10,13 +8,11 @@
     - button "Low 0 of 2" [disabled]
   - heading "Categories" [level=2]
   - 'button "About: Categories"': "About: ⓘ"
-  - 'button "Options: Categories"'
   - button "1 Capacity · 1 critical"
   - button "1 DNS · 1 medium"
   - heading "Suggested actions" [level=2]
   - text: From Infoblox threat insights 1 open · 1 resolved
   - 'button "About: Suggested actions"': "About: ⓘ"
-  - 'button "Options: Suggested actions"'
   - table:
     - rowgroup:
       - row "Priority Action Status":
@@ -47,7 +43,6 @@
     - status
   - text: "2"
   - 'button "About: Open incidents"': "About: ⓘ"
-  - 'button "Options: Open incidents"'
   - table:
     - rowgroup:
       - row "Seen Category What Severity Message Age":
@@ -85,6 +80,5 @@
   - heading "Action volume" [level=2]
   - text: by day
   - 'button "About: Action volume"': "About: ⓘ"
-  - 'button "Options: Action volume"'
   - application "Action volume chart": /Dec \d+ Jan 1 1 1/
   - text: High 1 Medium 0 Low 1
