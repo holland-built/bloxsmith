@@ -7,10 +7,10 @@ for (const theme of ['light', 'dark'] as const) {
     await page.addInitScript(t => localStorage.setItem('theme', t), theme);
     await installBaselineWorld(page);
     await page.goto('/#daily');
-    const fill = theme === 'light' ? 'rgb(225, 243, 235)' : 'rgb(33, 49, 47)';
+    const fill = theme === 'light' ? 'rgb(242, 242, 242)' : 'rgb(26, 26, 26)';
     for (const [id, colour] of [
-      ['subnets', theme === 'light' ? 'rgb(175, 40, 31)' : 'rgb(255, 155, 146)'],
-      ['zones', theme === 'light' ? 'rgb(133, 67, 9)' : 'rgb(255, 203, 130)'],
+      ['subnets', theme === 'light' ? 'rgb(197, 0, 0)' : 'rgb(255, 97, 102)'],
+      ['zones', theme === 'light' ? 'rgb(163, 83, 9)' : 'rgb(245, 166, 35)'],
     ]) {
       const tile = page.locator(`[data-daily-tile="${id}"]`);
       await tile.hover();
@@ -22,8 +22,8 @@ for (const theme of ['light', 'dark'] as const) {
     const tip = await tooltipFor(page, wrap);
     await wrap.hover();
     await expect(tip).toBeVisible();
-    await expect(tip).toHaveCSS('background-color', theme === 'light' ? 'rgb(255, 255, 255)' : 'rgb(28, 29, 33)');
-    await expect(tip).toHaveCSS('outline-color', theme === 'light' ? 'rgb(210, 210, 215)' : 'rgb(98, 102, 109)');
+    await expect(tip).toHaveCSS('background-color', theme === 'light' ? 'rgb(255, 255, 255)' : 'rgb(26, 26, 26)');
+    await expect(tip).toHaveCSS('outline-color', theme === 'light' ? 'rgb(235, 235, 235)' : 'rgb(119, 119, 119)');
     await expect(tip).toHaveCSS('outline-width', '1px');
     await expect(tip).toHaveCSS('box-shadow', theme === 'light' ? 'rgba(0, 0, 0, 0.12) 0px 8px 24px 0px' : 'rgba(0, 0, 0, 0.35) 0px 8px 24px 0px');
   });

@@ -242,7 +242,7 @@ for (const theme of ['light', 'dark']) {
     await page.addInitScript((value) => localStorage.setItem('theme', value), theme);
     await page.goto('/#automate');
     const track = wizard(page).locator('.wizard-bar .wizard-num').last();
-    const trackColour = theme === 'light' ? 'rgb(134, 134, 139)' : 'rgb(98, 102, 109)';
+    const trackColour = theme === 'light' ? 'rgb(128, 128, 128)' : 'rgb(119, 119, 119)';
     await expect.poll(() => track.evaluate((el) => getComputedStyle(el).borderTopColor)).toBe(trackColour);
     // Changing only the mark token must recolour the number's ring; field edges are unrelated.
     await track.evaluate(el => el.style.setProperty('--color-chart-other', 'rgb(123, 124, 125)'));

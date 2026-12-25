@@ -158,7 +158,7 @@ test('the built page cannot send a request, and the live app does not load the s
   expect(inline(OWN.get('present.html')!)).toEqual(inline(fs.readFileSync(path.join(DIST, 'index.html'), 'utf8')));
   // Exactly these, by name: a live file joining the page fails here.
   const stems = [...OWN.keys()].map((f) => f.replace(/^assets\//, '').replace(/-[\w-]{8}(\.\w+)$/, '$1')).sort();
-  expect(stems).toEqual(['Inter-latin.woff2', 'Inter-other.woff2', 'favicon.svg', 'ibLogo.js', 'present.css', 'present.html', 'present.js', 'rolldown-runtime.js', 'vendor-react.js']);
+  expect(stems).toEqual(['Geist-latin.woff2', 'Geist-other.woff2', 'Inter-other.woff2', 'Inter-symbols.woff2', 'favicon.svg', 'ibLogo.js', 'present.css', 'present.html', 'present.js', 'rolldown-runtime.js', 'vendor-react.js']);
   const all = [...OWN.values()].join('\n');
   expect(all).toContain('This branch has five addresses left');
   expect(all).not.toContain('/api/');

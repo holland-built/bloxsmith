@@ -131,9 +131,9 @@ for (const theme of ['light', 'dark']) {
     // Panels above can still be loading and push the row from under the mouse.
     await expect(async () => {
       await row.hover();
-      await expect(row).toHaveCSS('background-color', theme === 'light' ? 'rgb(225, 243, 235)' : 'rgb(33, 49, 47)', { timeout: 1_000 });
+      await expect(row).toHaveCSS('background-color', theme === 'light' ? 'rgb(242, 242, 242)' : 'rgb(26, 26, 26)', { timeout: 1_000 });
     }).toPass({ timeout: 20_000 });
-    await expect(row.locator('.dns-kind-n')).toHaveCSS('color', theme === 'light' ? 'rgb(133, 67, 9)' : 'rgb(255, 203, 130)');
+    await expect(row.locator('.dns-kind-n')).toHaveCSS('color', theme === 'light' ? 'rgb(163, 83, 9)' : 'rgb(245, 166, 35)');
     await row.click();
     await expect(page).toHaveURL(/#dns\?issues=/);
   });
@@ -147,6 +147,6 @@ for (const theme of ['light', 'dark']) {
     const row = zoneCard(page).locator('[data-ev-row]').filter({ hasText: 'yyy.example.' });
     await row.click();
     const detail = zoneCard(page).getByRole('region', { name: 'yyy.example. details' });
-    await expect(detail.getByText('cache time too short', { exact: true }).last()).toHaveCSS('color', theme === 'light' ? 'rgb(133, 67, 9)' : 'rgb(255, 203, 130)');
+    await expect(detail.getByText('cache time too short', { exact: true }).last()).toHaveCSS('color', theme === 'light' ? 'rgb(163, 83, 9)' : 'rgb(245, 166, 35)');
   });
 }

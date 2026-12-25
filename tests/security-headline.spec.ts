@@ -68,8 +68,8 @@ for (const theme of ['light', 'dark']) {
     await page.addInitScript(t => localStorage.setItem('theme', t), theme);
     await page.goto('/#security');
     for (const [name, light, dark] of [
-      ['bad.baseline.example', 'rgb(175, 40, 31)', 'rgb(255, 155, 146)'],
-      ['watch.baseline.example', 'rgb(133, 67, 9)', 'rgb(255, 203, 130)'],
+      ['bad.baseline.example', 'rgb(197, 0, 0)', 'rgb(255, 97, 102)'],
+      ['watch.baseline.example', 'rgb(163, 83, 9)', 'rgb(245, 166, 35)'],
     ]) {
       await expect(list(page).locator(`tr[data-sec-row="${name}"] td`).nth(1)).toHaveCSS('color', theme === 'light' ? light : dark);
     }
