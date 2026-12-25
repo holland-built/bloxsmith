@@ -185,7 +185,7 @@ test('Undo all: Refresh the list reloads it, and the deleted items then show as 
   await box.getByRole('button', { name: 'Refresh the list' }).click();
   await expect(box).toContainText('The list is refreshed.');
   await expect(page.locator('[data-made-item]')).toHaveCount(3);
-  await page.locator('.calm-more').getByRole('link', { name: 'Deleted', exact: true }).click();
+  await page.getByRole('tab', { name: 'Deleted', exact: true }).click();
   await expect(page.locator('[data-made-item][data-status="gone"]')).toHaveCount(2);
   for (const name of ['db01.example-lab.test. A', 'lab-list, log, in policy 7']) await expect(line(page, name)).toHaveCount(1);
 });
@@ -308,7 +308,7 @@ test('Undo all: an IP space and a DNS view that still hold things stay, with wha
 test('Undo all: hidden when nothing is left', async ({ page }) => {
   await stub(page, { empty: true });
   await page.goto('/#made');
-  await expect(page.getByRole('heading', { level: 1, name: 'Automation' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'History' })).toBeVisible();
   await expect(page.getByText('Nothing made in Bloxsmith is still there.')).toBeVisible();
   await expect(page.getByRole('button', { name: /Undo all/ })).toHaveCount(0);
 });

@@ -1,4 +1,4 @@
-import { test, expect, openSideMore } from './fixtures';
+import { test, expect } from './fixtures';
 import type { Page, Route } from '@playwright/test';
 import { pickOption } from './pick-option';
 import { nextStep, pickNetwork, wizard } from './wizard-helpers';
@@ -68,8 +68,8 @@ const empty = (page: Page, run: string) => page.locator(`[data-made-list] [data-
 const undo = (page: Page, id = 'j1') => job(page, id).getByRole('button', { name: /^Undo / });
 const plan = (page: Page) => page.locator('[data-remove-plan]');
 const openPage = async (page: Page, name: string) => {
-  if (name === 'Made in Bloxsmith') await openSideMore(page);
-  await page.locator('.calm-side').getByRole('link', { name, exact: true }).click();
+  await page.locator('.calm-side').getByRole('link', { name: 'History', exact: true }).click();
+  if (name === 'Made in Bloxsmith') await page.getByRole('tab', { name, exact: true }).click();
 };
 const again = (page: Page) => page.getByRole('button', { name: 'Refresh now' }).first().click();
 const openYesterday = async (page: Page) => { await page.goto('/#changes?day=yesterday'); await expect(rows(page).first()).toBeVisible({ timeout: 20_000 }); };
@@ -188,7 +188,7 @@ test('9: the real Open history link, after a finished job, shows that job first'
   await box.locator('.wizard-nav').getByRole('button', { name: 'Reserve an IP', exact: true }).click();
   await expect(box.locator('.ip-got')).toHaveText('10.0.42.7');
   await box.getByRole('link', { name: 'Open history' }).click();
-  await expect(page.locator('main h1').first()).toHaveText('Automation');
+  await expect(page.locator('main h1').first()).toHaveText('History');
   const first = page.locator('[data-made-item]').first();
   await expect(first).toContainText('10.0.42.7');
   await expect(first).toBeInViewport();
@@ -508,7 +508,7 @@ test('7, 8, D: Activity keeps its log first, its searches across tabs, and lists
   const entries = [{ seq: 0, ts: 1767261600, actor: 'sam', event: 'dns-record-create-unreadable', detail: { name_in_zone: 'lost-record' }, hash: 'h', prev_hash: '' }];
   await page.route('**/api/audit/log*', (r) => json(r, { ...verdict, entries, total: 1, truncated: false }));
   await page.goto('/#changes');
-  await page.getByRole('link', { name: 'History in Bloxsmith' }).click();
+  await page.getByRole('tab', { name: 'Audit log', exact: true }).click();
   await expect(page.locator('[data-panel-id="audit-log"]')).toContainText('lost-record');
   await expect(page.locator('[data-verdict="ok"]')).toContainText('Intact');
   await expect(page.locator('[data-panel-id="audit-csp-portal"]')).toHaveCount(0);

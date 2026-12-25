@@ -29,7 +29,7 @@ async function openAll(page: import('@playwright/test').Page) {
   while ((await closed.count()) > 0) await closed.first().click();
 }
 const showDeleted = (page: import('@playwright/test').Page) =>
-  page.locator('.calm-more').getByRole('link', { name: 'Deleted', exact: true }).click();
+  page.getByRole('tab', { name: 'Deleted', exact: true }).click();
 
 async function stub(page: import('@playwright/test').Page, checks: Record<string, any>) {
   const live: Record<string, any>[] = [];
@@ -49,7 +49,7 @@ test('lists every change newest first, and a made item deletes after one check',
     '7/bloxsmith-test/action_log': { label: 'bloxsmith-test, log, in policy main', made: true, made_on: '2026-11-13T11:00:00Z' },
   });
   await page.goto('/#made');
-  await expect(page.getByRole('heading', { level: 1, name: 'Automation' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'History' })).toBeVisible();
 
   // One line per thing still there. The delete record for web.example.com
   // matches nothing listed, so it is a line of its own under Deleted.
