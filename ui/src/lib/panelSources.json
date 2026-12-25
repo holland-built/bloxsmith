@@ -365,9 +365,18 @@
     }
   },
   {
-    "id": "security-soc-insights",
+    "id": "security-threat-insights",
     "page": "Security",
     "name": "Threat insights",
+    "kind": "rest",
+    "source": "Infoblox IQ for Threat Defense v2 insights",
+    "builder": "no",
+    "why": "it comes from the ordinary Infoblox API, not the activity records Build a chart reads"
+  },
+  {
+    "id": "security-soc-insights",
+    "page": "Security",
+    "name": "Earlier threat insights",
     "kind": "rest",
     "source": "Infoblox IQ for Threat Defense insights",
     "builder": "no",

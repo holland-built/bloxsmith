@@ -1,3 +1,5 @@
+import Select from '../components/ax/Select.jsx'
+import { actionState, rawStatus, statusOptions } from '../lib/iq.js'
 import TextInput from '../components/ax/TextInput.jsx'
 import Button from '../components/ax/Button.jsx'
 import '../components/ax/choices.css'
@@ -545,20 +547,6 @@ function IncidentsTable({ signals, signalsTotal, signalsTruncated, loading, erro
 
 // ---------- SOC action queue ----------
 
-// An IQ action is either active or resolved: those are the only two states
-// /api/actions/{id}/status accepts (dashboard.UpdateAction). The queue used to
-// show only the button, so a tenant whose actions were all resolved read as a
-// column of "Reopen". Each row now says its state, open rows first, and the
-// action fits it: Resolve on an open row, a quiet Reopen on a resolved one.
-// A status upstream sends that is neither is shown as it came, and is offered
-// Resolve, as before.
-function actionState(r) {
-  const raw = String(r?.status || '').toLowerCase()
-  if (raw === 'resolved') return { resolved: true, word: 'Resolved', cls: 'done' }
-  if (raw === 'active') return { resolved: false, word: 'Open', cls: 'open' }
-  return { resolved: false, word: raw || 'Unknown', cls: 'open' }
-}
-
 function SocQueue({ rows, loading, error, unavailable, reason, onRetry, statusReview, openActionId, onOpenAction, panelId }) {
   const ro = useReadOnly()
   const gate = useRefGate()
@@ -576,9 +564,8 @@ function SocQueue({ rows, loading, error, unavailable, reason, onRetry, statusRe
         .map(({ r }) => ({ ...r, actionName: r.title || r.name || r.message || r.display_id || r.id || '—' })),
     [rows, COLORS],
   )
-  // Only a confirmed 'active' counts as open; a missing or odd status is
-  // counted on its own, never folded into open or resolved.
-  const open = rows.filter((r) => actionState(r).word === 'Open').length
+  const open = rows.filter((r) => actionState(r).open).length
+  const modern = rows.some(r => r.status_category || r.status_key)
   const done = rows.filter((r) => actionState(r).resolved).length
   const other = rows.length - open - done
   const columns = [
@@ -627,10 +614,10 @@ function SocQueue({ rows, loading, error, unavailable, reason, onRetry, statusRe
                 data-busy={st.pending || st.note ? '' : undefined}
                 className={s.resolved ? 'inc-quiet' : 'inc-act'}
               >
-                {st.pending ? 'saving…' : s.resolved ? 'Reopen' : 'Resolve'}
+                {st.pending ? 'saving…' : modern ? 'Change status' : s.resolved ? 'Reopen' : 'Resolve'}
               </button>}
             </div>
-            {changes && gate.blocked && <span className="text-note text-muted">Add a change reference to {s.resolved ? 'reopen' : 'resolve'}.</span>}
+            {changes && gate.blocked && <span className="text-note text-muted">Add a change reference to {modern ? 'change status' : s.resolved ? 'reopen' : 'resolve'}.</span>}
             {st.note && <span role="status" className="text-note whitespace-normal" style={{ color: st.bad ? COLORS.crit : COLORS.warn }}>{st.note}</span>}
           </div>
         )
@@ -643,7 +630,7 @@ function SocQueue({ rows, loading, error, unavailable, reason, onRetry, statusRe
   const right =
     rows.length > 0 ? (
       <span className="text-note text-muted">
-        {open.toLocaleString()} open · {done.toLocaleString()} resolved{other ? ` · ${other.toLocaleString()} unknown` : ''}
+        {open.toLocaleString()} open · {done.toLocaleString()} {modern ? 'closed' : 'resolved'}{other ? ` · ${other.toLocaleString()} unknown` : ''}
       </span>
     ) : undefined
 
@@ -659,7 +646,7 @@ function SocQueue({ rows, loading, error, unavailable, reason, onRetry, statusRe
         <Empty>No suggested actions</Empty>
       ) : (
         <>
-          {changes && <ReadOnlyNote ro={ro} what="Resolve and Reopen are off." />}
+          {changes && <ReadOnlyNote ro={ro} what={modern ? 'Status changes are off.' : 'Resolve and Reopen are off.'} />}
           {statusReview.closedWhy && <p role="status" className="text-note text-warn mb-2">{statusReview.closedWhy} Nothing was sent. Review it again.</p>}
           {changes && gate.box}
           <DataTable rows={ordered} columns={columns} maxHeight={420} rowCap={150} rowKey={(r, i) => `${r.id ?? r.display_id ?? ''}|${i}`} />
@@ -677,8 +664,6 @@ function SocQueue({ rows, loading, error, unavailable, reason, onRetry, statusRe
 // the account, the incident row and the change reference. If any of the three
 // is no longer what was read, the review closes, so an old one never sends.
 // Phases: confirm -> checking -> saving -> done | failed.
-const rawStatus = (r) => String(r?.status || '').toLowerCase()
-const STATUS_WORD = { active: 'Open', resolved: 'Resolved' }
 const actionTitle = (r) => r.title || r.name || r.message || r.display_id || r.id || '—'
 const sentRef = (ref) => (validRef(ref) ? ref.trim() : '')
 
@@ -704,7 +689,7 @@ function reviewStale(review, { rows, target, ref, current }) {
 // outcome wins over its error text (go/internal/dashboard/analytics.go), and a
 // success status that does not say ok is not a yes.
 function statusOutcome(res, body) {
-  if (res.ok && body?.ok === true) return { ok: true, old: STATUS_WORD[rawStatus({ status: body.old_status })] }
+  if (res.ok && body?.ok === true && (!body.outcome || body.outcome === 'applied')) return { ok: true, old: body.old_status }
   if (res.status === 403) return { text: 'You need permission to make changes. Check Settings > Allow changes.' }
   const said = body?.refused === true || body?.outcome === 'refused' || body?.outcome === 'not-sent'
   if (!said && (body?.outcome === 'unknown' || res.ok)) return { unknown: true, text: WRITE_UNKNOWN }
@@ -721,7 +706,7 @@ function rowResult({ results, review, listFailed, tenant }, r) {
   const stale = !st.error && (listFailed || !!st.held)
   if (review?.id === r.id) return { stale } // the open drawer says the rest
   if (st.error) return { note: st.error, bad: true }
-  const word = STATUS_WORD[st.next].toLowerCase()
+  const word = st.label.toLowerCase()
   return stale
     ? { stale, note: `Changed to ${word}. This list does not show it yet.` }
     : { note: `Infoblox accepted the change to ${word}, but the list still shows the old status. Check in Infoblox before trying again.` }
@@ -811,16 +796,20 @@ function useStatusReview(actionsApi, rows, { target, tenant, current, ready }) {
     if (!row || !ready || !getGroups().automation) return
     const known = target.data?.known ? target.data : null
     setClosedWhy('')
+    const n = ++count.current
     setReview({
-      n: ++count.current, phase: 'confirm', id, row, title: actionTitle(row),
+      n, phase: 'confirm', id, row, title: actionTitle(row),
       was: rawStatus(row), next: actionState(row).resolved ? 'active' : 'resolved',
       tenant: known?.tenant || '', account: known?.label || known?.tenant || '', needsRef: !!known?.require_ref, ref: sentRef(ref),
+    })
+    authFetch(`/api/actions/${encodeURIComponent(id)}/states`, { cache: 'no-store' }).then(res => {
+      patch(n, statusOptions(row, res.ok ? res.data : null))
     })
   }
 
   async function confirm() {
     const r = review
-    if (!r || r.phase !== 'confirm' || !r.tenant || !ready || why || sent.current === r.n) return
+    if (!r?.choices?.length || !r.next || r.phase !== 'confirm' || !r.tenant || !ready || why || sent.current === r.n) return
     sent.current = r.n
     patch(r.n, { phase: 'checking' })
     // The account can have been switched outside this tab since the last poll.
@@ -854,7 +843,7 @@ function useStatusReview(actionsApi, rows, { target, tenant, current, ready }) {
       return
     }
     // Not optimistic: the row keeps what the list says until the list is read again.
-    setResult(r, { was: r.was, next: r.next, held: r.n })
+    setResult(r, { was: r.was, next: r.next, label: r.choices.find(([key]) => key === r.next)[1], held: r.n })
     patch(r.n, { phase: 'done', old: out.old })
     await refetch()
     // A list that still shows the old status is read once more, past the
@@ -868,22 +857,26 @@ function useStatusReview(actionsApi, rows, { target, tenant, current, ready }) {
     setResults((p) => (p[key]?.held === r.n ? { ...p, [key]: { ...p[key], held: 0 } } : p))
   }
 
-  return { review, results, closedWhy, tenant, ready, listFailed: !!actionsApi.error, refresh: (r) => recheck(r, refreshFeeds), open, confirm, close: () => setReview(null) }
+  return { review, results, closedWhy, tenant, ready, listFailed: !!actionsApi.error, choose: next => patch(review.n, { next }), refresh: (r) => recheck(r, refreshFeeds), open, confirm, close: () => setReview(null) }
 }
 
 const BUSY = { checking: 'Checking the account…', saving: 'Sending the change to Infoblox…' }
 
-function StatusReviewDrawer({ review: r, tenant, ready, rows, refresh, open, confirm, close }) {
+function StatusReviewDrawer({ review: r, tenant, ready, rows, refresh, open, choose, confirm, close }) {
   const panelRef = useRef(null)
   const reopening = r.next === 'active'
-  const verb = reopening ? 'Reopen' : 'Resolve'
-  const was = r.old || actionState(r.row).word // the server's own reading, once it sent one
-  const now = STATUS_WORD[r.next]
+  const picking = r.choices ? !r.fallback || !r.next : !!r.row.status_key
+  const verb = picking ? 'Change status for' : reopening ? 'Reopen' : 'Resolve'
+  // The list can lag behind the server's pre-read.
+  const was = r.old && r.old !== r.was
+    ? r.choices.find(([key]) => key === r.old)?.[1] || actionState({ status: r.old }).word
+    : actionState(r.row).word
+  const now = r.choices?.find(([key]) => key === r.next)?.[1] || (r.choices ? 'No changes available' : 'Checking…')
   const busy = BUSY[r.phase]
   const listed = rows.find((x) => x.id === r.id)
   const caughtUp = tenant === r.tenant && !!listed && rawStatus(listed) === r.next
   const result = r.phase === 'done' || r.phase === 'failed'
-  const title = r.phase === 'done' ? `Incident ${reopening ? 'reopened' : 'resolved'}`
+  const title = r.phase === 'done' ? picking ? 'Incident status changed' : `Incident ${reopening ? 'reopened' : 'resolved'}`
     : r.phase === 'failed' ? (r.unknown ? 'No clear answer from Infoblox' : 'Nothing was changed')
       : `${verb} this incident?`
 
@@ -896,7 +889,11 @@ function StatusReviewDrawer({ review: r, tenant, ready, rows, refresh, open, con
     ['Account', r.account || 'Unknown. Nothing can be sent until Bloxsmith can read it.', r.account && r.tenant !== r.account ? r.tenant : ''],
     ['Incident', r.title],
     [result ? 'Status before' : 'Status now', was],
-    [r.phase === 'failed' ? 'Status asked for' : 'Status after', now],
+    [r.phase === 'failed' ? 'Status asked for' : 'Status after', picking && r.phase === 'confirm' && r.choices?.length ? (
+      <Select aria-label="New status" value={r.next} onChange={e => choose(e.target.value)}>
+        {r.choices.map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+      </Select>
+    ) : now],
     ...(r.needsRef && r.ref ? [['Change reference', r.ref]] : []),
     ['Sent through', 'Infoblox MCP'],
   ]
@@ -920,11 +917,12 @@ function StatusReviewDrawer({ review: r, tenant, ready, rows, refresh, open, con
           </div>
         ))}
       </dl>
-      {!result && <p className="text-note text-muted mb-3">This changes the real account. Only the incident’s status changes.</p>}
+      {!result && r.fallback && <p className="text-note text-muted mb-3">Could not read all status choices from Infoblox.</p>}
+      {!result && !!r.next && <p className="text-note text-muted mb-3">This changes the real account. Only the incident’s status changes.</p>}
       {busy && <p role="status" className="text-note text-muted mb-3">{busy}</p>}
       {r.phase === 'done' && !caughtUp && (
         <p role="status" className="text-note text-warn mb-3">
-          The list does not show this yet. Refresh it before you {reopening ? 'resolve' : 'reopen'} this incident.
+          The list does not show this yet. Refresh it before you {picking ? 'change' : reopening ? 'resolve' : 'reopen'} this incident.
         </p>
       )}
       <div className="flex flex-wrap justify-end gap-2">
@@ -932,12 +930,12 @@ function StatusReviewDrawer({ review: r, tenant, ready, rows, refresh, open, con
           <>
             <Button onClick={close} label="Close" />
             {(r.unknown || (r.phase === 'done' && !caughtUp)) && <Button onClick={() => refresh(r)} label="Refresh the list" />}
-            {r.phase === 'done' && <Button disabled={!caughtUp || !ready || !getGroups().automation} onClick={() => open(r.id)} label={reopening ? 'Resolve this incident' : 'Reopen this incident'} />}
+            {r.phase === 'done' && <Button disabled={!caughtUp || !ready || !getGroups().automation} onClick={() => open(r.id)} label={picking ? 'Change status again' : reopening ? 'Resolve this incident' : 'Reopen this incident'} />}
           </>
         ) : (
           <>
             <Button onClick={close} label={r.phase === 'saving' ? 'Close' : 'Cancel'} />
-            <Button variant="primary" disabled={!!busy || !r.tenant || !ready} onClick={confirm} label={`${verb} this incident`} />
+            <Button variant="primary" disabled={!r.choices?.length || !!busy || !r.tenant || !ready} onClick={confirm} label={`${verb} this incident`} />
           </>
         )}
       </div>

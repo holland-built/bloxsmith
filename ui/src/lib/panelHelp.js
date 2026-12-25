@@ -203,6 +203,10 @@ export const PANEL_HELP = {
     what: 'How many requests matched the threat list each day, split into ones that were stopped and ones that were let through.',
     look: 'Each day has blocked lookups above the baseline and allowed lookups below it. Point at a column to read both figures.',
   },
+  'security-threat-insights': {
+    what: 'Threats reported by Infoblox IQ for Threat Defense through the Infoblox API.',
+    look: 'Select a threat for its description, affected devices and top indicators. Infoblox may allow access to only some details.',
+  },
   'security-soc-insights': {
     what: 'Threat campaigns the security service has raised against your account, with how many events each caused and when it was last seen.',
     look: 'A column that reads the same on every row is hidden to save space. A dash means the source never reported that figure; it does not mean zero.',
@@ -291,7 +295,7 @@ export const PANEL_HELP = {
   },
   'incidents-soc-queue': {
     what: 'Work raised outside this dashboard that still needs somebody to act on it.',
-    look: 'Open items come first. Click one for the full record. Resolve and Reopen change it in Infoblox. Both need permission to make changes; check Settings > Allow changes.',
+    look: 'Open items come first. Click one for the full record. Choose a status and review the change before sending it to Infoblox. You need permission to make changes, so check Settings > Allow changes.',
   },
   'incidents-action-volume': {
     what: 'The same work items counted by the day each was last touched, so a growing backlog is visible.',

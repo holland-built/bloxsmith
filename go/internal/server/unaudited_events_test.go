@@ -135,6 +135,8 @@ func (f *uaMCP) handler(t *testing.T) http.HandlerFunc {
 
 		var text []byte
 		switch req.Params.Name {
+		case "iq-actions_list_action_states", "iq-actions_list_allowed_transitions":
+			text = []byte("{}")
 		case "iq-actions_get_action":
 			text, _ = json.Marshal(f.getBody)
 		case "iq-actions_update_action":

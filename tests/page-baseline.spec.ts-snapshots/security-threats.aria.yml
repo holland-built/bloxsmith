@@ -14,8 +14,11 @@
   - text: allowed
   - application "Threat list activity chart": /Dec \d+ Dec \d+ \d+ 0/
   - heading "Threat insights" [level=2]
-  - text: "1"
   - 'button "About: Threat insights"': "About: ⓘ"
+  - text: No threat insights found
+  - heading "Earlier threat insights" [level=2]
+  - text: Infoblox makes these two lists separately. 1
+  - 'button "About: Earlier threat insights"': "About: ⓘ"
   - table:
     - rowgroup:
       - row "Threat Severity Status Events Last seen":
