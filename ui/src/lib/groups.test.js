@@ -40,7 +40,7 @@ test('all jobs use Automation', () => {
 
 test('a link is hidden by the part it leads into, whatever it carries, and another site never is', () => {
   const off = only('dashboard')
-  for (const href of ['#automate?job=ip&space=a', '#lists', '#made?show=deleted', '#audit?q=x', '#protected-names', '#protected-demo']) assert.ok(!linkOn(off, href), href)
+  for (const href of ['#automate?job=ip&space=a', '#editor', '#made?show=deleted', '#audit?q=x', '#protected-names', '#protected-demo']) assert.ok(!linkOn(off, href), href)
   for (const href of ['#dns?zone=a', '#network', '#dossier?q=10.0.0.1', 'https://csp.infoblox.com/#lists', undefined]) assert.ok(linkOn(off, href), String(href))
   assert.ok(linkOn(only('reports'), movedPart('#reports')))
 })

@@ -1,8 +1,8 @@
-// One job per page. Self-Service, Provision and the Editor used to be pages
+// One job per page. Self-Service and the Editor used to be pages
 // of their own. Their forms are jobs here. Each job's form is fetched when its job
 // is first opened, and stays, hidden, while another is open, so nothing typed
 // is lost by looking at another job.
-import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { useApi } from '../lib/api.js'
 import { useReadOnly } from '../lib/writeTarget.js'
 import { setHashParams, useHashParams } from '../lib/hash.js'
@@ -16,7 +16,7 @@ import '../components/automation.css'
 
 const AutomateForms = lazy(() => import('./AutomateForms.jsx'))
 const JobWizardStart = lazy(() => import('../components/Wizard.jsx').then((m) => ({ default: m.JobWizardStart })))
-const QUICK = new Set(['ip', 'dns', 'network'])
+const QUICK = new Set(['ip', 'dns'])
 
 const isJob = (id) => Object.hasOwn(JOB_TITLES, id ?? '')
 const Wait = <p role="status" className="text-copy text-muted">Loading…</p>
@@ -63,8 +63,6 @@ const hrefOf = (id, given = {}) => `#automate?${new URLSearchParams({ job: id, .
 // ---------- the page ----------
 
 export default function AutomatePage() {
-  const [full, setFull] = useState({})
-  const fullOpen = useCallback((id, on) => setFull((f) => (f[id] === on ? f : { ...f, [id]: on })), [])
   const ro = useReadOnly()
   const switches = useGroups()
   const hp = useHashParams()
@@ -131,9 +129,6 @@ export default function AutomatePage() {
   }
 
   const quick = QUICK.has(job) && !hp.more
-  const openMore = (answers = {}) => setState((s) => ({ ...s, slots: { ...s.slots,
-    [job]: { n: (s.slots[job]?.n || 0) + 1, given: { more: '1' }, answers: { ...answers, more: '1' } },
-  } }))
   let quickForm = null
   if (quick && drawn(job)) quickForm = (
       <section data-automate-job={job} aria-label={JOB_TITLES[job]}>
@@ -142,7 +137,7 @@ export default function AutomatePage() {
           : Wait
           : <Suspense fallback={Wait}><JobWizardStart key={`${job}:${slots[job]?.n}:${account}`}
             job={job} start={slots[job]?.answers || {}} link={hrefOf(job, slots[job]?.given)} account={account}
-            ro={ro.off} tenant={ro} onBuilt={runsApi.refetch} onMore={openMore} allowed={() => switches.automation} /></Suspense>}
+            ro={ro.off} tenant={ro} onBuilt={runsApi.refetch} allowed={() => switches.automation} /></Suspense>}
       </section>
   )
 
@@ -153,10 +148,10 @@ export default function AutomatePage() {
       <PageTitle id="automate-page-title">{pageTitle}</PageTitle>
       <div className="job-page flex flex-col gap-4">
         {quickForm}
-        {!quickForm && !full[job] && <ReadOnlyNote ro={ro} what="Preview works, because it changes nothing. Build, Apply, Delete and Remove are off." />}
+        {!quickForm && <ReadOnlyNote ro={ro} what="Preview works, because it changes nothing. Build, Apply, Delete and Remove are off." />}
         {/* The longer forms: not fetched while only step-by-step jobs were open. */}
         {(!quickForm || Object.entries(slots).some(isLong)) && <div hidden={!!quickForm}>
-          <Suspense fallback={Wait}><AutomateForms {...{ job, slots, isLong, hidden: !!quickForm, moved: opened.current !== job, drawn, ro, pageTitle, fullOpen, openPlanned, focusJob }} onBuilt={runsApi.refetch} /></Suspense>
+          <Suspense fallback={Wait}><AutomateForms {...{ job, slots, isLong, hidden: !!quickForm, moved: opened.current !== job, drawn, ro, pageTitle, openPlanned, focusJob }} onBuilt={runsApi.refetch} /></Suspense>
         </div>}
       </div>
     </div>

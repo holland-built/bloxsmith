@@ -79,7 +79,6 @@ export default function NetworkList({ subnets, totals, subnetsStatus, loading, r
       <span>{count}</span>
       <a href="#network?focus=leases">Leases</a>
       <a href="#network?focus=spaces">IP spaces</a>
-      {!target.partOff && <a href="#automate?job=network">Add network</a>}
     </div>
     {nothing || <table>
       <thead><tr><th>Network</th><th>Name</th><th>Site</th><th>Use</th><th>Free</th><th /></tr></thead>

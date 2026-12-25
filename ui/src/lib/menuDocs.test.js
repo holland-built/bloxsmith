@@ -14,7 +14,7 @@ const docs = read('../../../docs/TABS.md')
 const sections = [...docs.matchAll(/^## (.+)\n([\s\S]*?)(?=^## |$(?![\s\S]))/gm)]
 
 test('the three parts hold every page of the app exactly once', () => {
-  assert.equal(tabs.length, 25)
+  assert.equal(tabs.length, 22)
   const ids = PARTS.flatMap((p) => [...p.pages.map(([id]) => id), ...Object.keys(p.under)]).filter((id) => id !== 'deleted')
   assert.deepEqual(ids.toSorted(), tabs.map((t) => t.id).toSorted())
   assert.doesNotMatch(app, /hidden: true/)
@@ -32,11 +32,10 @@ test('Help says which pages stand in each part, by the names on screen, and what
 })
 
 test('existing page addresses still reach a page and old job links keep their answers', () => {
-  for (const id of ['overview', 'daily', 'best-practices', 'health-report', 'value', 'visibility', 'network', 'dns', 'security', 'infra', 'assets', 'incidents', 'history', 'automate', 'drift', 'lists', 'protected-names', 'protected-demo', 'made', 'ai', 'chart']) {
+  for (const id of ['overview', 'daily', 'best-practices', 'health-report', 'value', 'visibility', 'network', 'dns', 'security', 'infra', 'assets', 'incidents', 'history', 'automate', 'protected-names', 'protected-demo', 'made', 'ai', 'chart']) {
     assert.ok(tabs.some((t) => t.id === id), id)
   }
   assert.equal(movedAddress('#selfservice?space=one'), '#automate?job=ip&space=one')
-  assert.equal(movedAddress('#provision?space=one'), '#automate?job=network&space=one&more=1')
   assert.equal(movedAddress('#editor?type=subnet&id=one'), '#automate?job=edit&type=subnet&id=one')
 })
 
@@ -71,15 +70,15 @@ test('the requested messages give a plain result or a next step', () => {
 
 // Search lists pages, never a job form (lib/searchRows.js), so a job's old
 // names are kept on the page that holds the row it starts from.
-const FORMS = ['selfservice', 'provision', 'editor']
+const FORMS = ['selfservice', 'editor']
 test('every page is still found by its old name, and a job by the page it starts from', () => {
-  for (const [id, old] of Object.entries({ daily: 'daily report', network: 'network', assets: 'devices', infra: 'servers', security: 'security', history: 'what changed', 'best-practices': 'health check', 'health-report': 'health check report', value: 'results', drift: 'compare to template', chart: 'charts', automate: 'quick jobs', lists: 'block or allow sites', made: 'undo and history', visibility: 'visibility', 'protected-names': 'protected names', 'protected-demo': 'demo sandbox' })) {
+  for (const [id, old] of Object.entries({ daily: 'daily report', network: 'network', assets: 'devices', infra: 'servers', security: 'security', history: 'what changed', 'best-practices': 'health check', 'health-report': 'health check report', value: 'results', chart: 'charts', automate: 'quick jobs', made: 'undo and history', visibility: 'visibility', 'protected-names': 'protected names', 'protected-demo': 'demo sandbox' })) {
     const { label } = tabs.find((t) => t.id === id)
     assert.ok(label.toLowerCase().includes(old) || PAGE_WORDS[id]?.includes(old), `${id}: ${old}`)
   }
   assert.deepEqual(Object.keys(PAGE_WORDS).toSorted(), tabs.map((t) => t.id).filter((id) => !FORMS.includes(id)).toSorted())
   for (const [id, words] of Object.entries({
-    network: ['get an address', 'get an ip address', 'make a new network', 'build a network', 'provision', 'give back an address'],
+    network: ['get an address', 'get an ip address', 'give back an address'],
     dns: ['add a dns name', 'change a dns record'],
   })) for (const old of words) assert.ok(PAGE_WORDS[id].split('\n').includes(old), `${id}: ${old}`)
 })
@@ -96,7 +95,7 @@ test('a page has its title and no intro: what it is for is in Help', () => {
   assert.match(read('../tabs/Incidents.jsx'), /<h2 [^>]+>Incidents<\/h2>/)
   const pages = {
     Assets: 'Assets',
-    BestPractices: 'BestPractices', Value: 'Value', Drift: 'Drift', ChartBuilder: 'ChartBuilder', Ai: 'Ai', Visibility: 'Visibility', HealthReport: 'HealthReport', ProtectedNames: 'ProtectedNames',
+    BestPractices: 'BestPractices', Value: 'Value', ChartBuilder: 'ChartBuilder', Ai: 'Ai', Visibility: 'Visibility', HealthReport: 'HealthReport', ProtectedNames: 'ProtectedNames',
   }
   for (const [page, file] of Object.entries(pages)) {
     const source = read(`../tabs/${file}.jsx`)
@@ -163,11 +162,11 @@ test('the README and the Help directions name pages as the menu does', () => {
 })
 
 test('a finished job says where to undo it in the menu\'s own words', () => {
-  for (const file of ['../tabs/Automate.jsx', '../tabs/BuildJob.jsx', '../tabs/BuildReview.jsx', './quickJobs.js', './writeLines.js', '../components/RunRow.jsx']) {
+  for (const file of ['../tabs/Automate.jsx', '../tabs/ReserveIp.jsx', './quickJobs.js', './writeLines.js', '../components/RunRow.jsx']) {
     const said = read(file).split('\n').filter((line) => !/^\s*(\/\/|\*|\/\*)/.test(line)).join('\n')
     assert.doesNotMatch(said, /Made with Bloxsmith|Edit anything else|Demos (?:>|&gt;) Server/, file)
   }
-  // The step-by-step result has a box for it, the one-page form a sentence.
-  assert.match(read('../tabs/BuildReview.jsx'), /How to undo this job[\s\S]*?href="#made">Open history/)
-  assert.match(read('../tabs/Automate.jsx'), /is made\$\{[^\n]*\. Remove it any time from Made in Bloxsmith\./)
+  // Both job results link to History.
+  assert.match(read('../tabs/ReserveIp.jsx'), /How to undo this job[\s\S]*?href="#made">Open history/)
+  assert.match(read('../tabs/Automate.jsx'), /href="#made">Remove what was made/)
 })

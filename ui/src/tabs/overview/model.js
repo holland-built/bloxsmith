@@ -36,7 +36,6 @@ const ACTION = (key, entity) => {
   if (k.startsWith('svc-')) return 'View services'
   if (k.startsWith('hosts')) return 'View hosts'
   if (k.startsWith('subnet') || entity === 'subnet') return 'View networks'
-  if (k.startsWith('security-sitelist')) return 'Review list'
   if (k.startsWith('security')) return 'View events'
   if (k.startsWith('dns')) return 'View DNS'
   if (k.startsWith('dhcp')) return 'View leases'
@@ -507,11 +506,6 @@ function shortWords(r, board) {
     return b?.n > 0 ? [one(n, 'Network over 90% full', 'Networks over 90% full'), 'Networks', n] : [one(n, 'Network nearly full', 'Networks nearly full'), 'Networks', n]
   }
   if (r.key === 'dns-lookups-failed') return ['DNS lookups failing', 'DNS', fmtShare(row('DNS')?.failShare)]
-  if (r.key.startsWith('security-sitelist-')) {
-    const p = listed(board.proposals).find((x) => r.key === `security-sitelist-${x.list_id}`)
-    return p?.proposal?.error ? ['Website list not checked', p.list_name, null]
-      : ['Website list change waiting', p?.list_name ?? 'Website lists', p ? listed(p.proposal?.add).length + listed(p.proposal?.drop).length : null]
-  }
   const kind = r.found?.category ?? r.key
   if (kind === 'subnet-utilization') {
     const n = counted === 1 && listed(subnets).find((s) => s.id === r.found.ids[0])
@@ -603,10 +597,6 @@ export function evidenceFor(r, board) {
   } else if (r.key === 'dns-ttl-anomaly') {
     heading = 'Zones to look at'
     list = cutTo(listed(zones).filter((z) => listed(z.issues).length), (z) => ({ name: withoutDot(z.fqdn), value: z.issues.map(issueWord).join(', ') }))
-  } else if (r.key.startsWith('security-sitelist-')) {
-    const p = listed(board.proposals).find((x) => r.key === `security-sitelist-${x.list_id}`)?.proposal
-    if (p && !p.error) { add('To add', number(listed(p.add).length)); add('To drop', number(listed(p.drop).length)) }
-    add('Status', r.sub)
   } else add('Details', r.sub)
   add('First seen', typeof r.seen === 'number' ? formatWhen(r.seen * 1000) : 'Not recorded')
   return { facts, heading: list.items.length ? heading : '', ...list }

@@ -20,8 +20,6 @@ const Infra = lazy(() => import('./tabs/Infra.jsx'))
 const Assets = lazy(() => import('./tabs/Assets.jsx'))
 const Audit = lazy(() => import('./tabs/Audit.jsx'))
 const Changes = lazy(() => import('./tabs/Changes.jsx'))
-const Drift = lazy(() => import('./tabs/Drift.jsx'))
-const SiteLists = lazy(() => import('./tabs/SiteLists.jsx'))
 const ProtectedNames = lazy(() => import('./tabs/ProtectedNames.jsx'))
 const Made = lazy(() => import('./tabs/Made.jsx'))
 const HealthReport = lazy(() => import('./tabs/HealthReport.jsx'))
@@ -106,10 +104,7 @@ const TABS = [
   { id: 'history', label: PAGE_NAMES.history, el: HistoryPage },
   { id: 'automate', label: PAGE_NAMES.automate, el: Automate },
   { id: 'selfservice', label: PAGE_NAMES.selfservice, el: Automate, href: '#automate?job=ip', gate: 'made' },
-  { id: 'provision', label: PAGE_NAMES.provision, el: Automate, href: '#automate?job=network&more=1', gate: 'made' },
   { id: 'editor', label: PAGE_NAMES.editor, el: Automate, href: '#automate?job=edit', gate: 'made' },
-  { id: 'drift', label: PAGE_NAMES.drift, el: Drift },
-  { id: 'lists', label: PAGE_NAMES.lists, el: SiteLists },
   { id: 'protected-names', label: PAGE_NAMES['protected-names'], el: ProtectedNames },
   { id: 'protected-demo', label: PAGE_NAMES['protected-demo'], el: ProtectedNames },
   { id: 'made', label: PAGE_NAMES.made, el: Made },
@@ -128,9 +123,10 @@ const TABS = [
 // The label is here only so the header's "Tab —" readout has something to say
 // on a hidden page; nothing iterates HIDDEN_PAGES to build a menu.
 // Job forms are opened from the row they change, so search never lists them.
-const JOB_PAGES = new Set(['automate', 'selfservice', 'provision', 'editor'])
+const JOB_PAGES = new Set(['automate', 'selfservice', 'editor'])
 
-const HIDDEN_PAGES = [{ id: 'dossier', label: 'Search result', el: DossierPage }]
+const HIDDEN_PAGES = [{ id: 'dossier', label: 'Search result', el: DossierPage },
+  { id: 'proxblox', label: 'Moved', el: Moved }]
 
 function HistoryPage() {
   const { view, who } = useHashParams()
@@ -159,13 +155,21 @@ function Section({ section, value, allowed, children }) {
   </PageTabs>
 }
 
-function Moved() {
+function Moved({ page }) {
+  if (page === 'proxblox') {
+    return <div className="p-5"><h1 className="page-title">Moved</h1>
+      <p>This job moved to Proxblox. Open Proxblox in Holland Hub.</p>
+      <a className="text-link underline" href="#overview">Open Overview</a>
+    </div>
+  }
   return <p className="p-5">This page moved. <a className="text-link underline" href="#overview">Open Overview</a></p>
 }
 
 function hashTab() {
   // '#automate?job=ip' deep-links: tab id is the part before '?'
-  const h = location.hash.replace('#', '').split('?')[0]
+  const [h, query] = location.hash.slice(1).split('?', 2)
+  if (['drift', 'lists', 'provision'].includes(h) ||
+      (h === 'automate' && new URLSearchParams(query).get('job') === 'network')) return 'proxblox'
   // #home was the Inbox page (v3.108); old links and bookmarks land on Overview.
   if (h === 'changes' || h === 'audit') return 'history'
   if (!h || ['home', 'daily', 'incidents'].includes(h)) return 'overview'

@@ -12,7 +12,7 @@ const TABS = readFileSync(new URL('../../../docs/TABS.md', import.meta.url), 'ut
 // add it here — a missing section is silently rendered as the whole document,
 // which is a fine fallback for a reader and a terrible one for a test.
 // Provision, Get an address and the Editor are under Automate since 2026-12-01.
-const ANCHORS = ['overview', 'quick-jobs', 'ask-ai', 'compare-to-template', 'devices']
+const ANCHORS = ['overview', 'quick-jobs', 'ask-ai', 'devices']
 
 test('slugify matches the anchors the docs links are already written against', () => {
   assert.equal(slugify('Overview'), 'overview')
@@ -133,9 +133,9 @@ test('an old Help link opens the renamed section, and its anchor is never shown'
     'daily-report': 'Morning review', network: 'Networks', devices: 'Devices',
     servers: 'Servers', security: 'Security', 'what-changed': 'History',
     'activity-log': 'History', 'health-check': 'Setup check', 'health-check-report': 'Grid health',
-    results: 'Results', 'compare-to-template': 'Compare a site', charts: 'Charts',
-    'quick-jobs': 'Make a change', 'get-an-address': 'Reserve an IP', 'build-a-network-or-site': 'Create a network',
-    'edit-one-item': 'Create or edit an item', 'block-or-allow-sites': 'Block or allow websites',
+    results: 'Results', charts: 'Charts',
+    'quick-jobs': 'Make a change', 'get-an-address': 'Reserve an IP',
+    'edit-one-item': 'Create or edit an item',
     'undo-and-history': 'Made in Bloxsmith',
     visibility: 'Coverage gaps', 'protected-names': 'Risky names',
     'demo-sandbox': 'Practice with a risky name',
@@ -151,14 +151,15 @@ test('an old Help link opens the renamed section, and its anchor is never shown'
 test('every How do I bookmark from before the rename still reaches its steps', () => {
   for (const old of ['find-what-needs-attention', 'do-a-morning-check', 'find-a-network', 'check-a-dns-problem', 'find-a-device', 'check-a-server',
     'review-a-threat', 'work-through-incidents', 'trace-a-recent-change', 'trace-an-action', 'review-the-findings', 'save-a-monthly-report',
-    'compare-a-site', 'make-a-chart', 'ask-a-question', 'run-a-job', 'take-an-address', 'build-a-network-or-site', 'change-one-item',
-    'add-sites-to-a-policy', 'remove-something-bloxsmith-made',
+    'make-a-chart', 'ask-a-question', 'run-a-job', 'take-an-address', 'change-one-item',
+    'remove-something-bloxsmith-made',
     'review-the-assessment', 'check-risky-names', 'try-the-sample-check', 'read-a-report']) {
     const slug = `how-do-i-${old}`
     assert.ok(parseBlocks(TABS).some((b) => b.slug === slug || b.anchors?.includes(slug)), slug)
   }
-  for (const [old, name] of [['how-do-i-build-a-network-or-site', 'How do I create a network?'], ['how-do-i-add-sites-to-a-policy', 'How do I add websites to a policy?']]) {
-    const section = sectionFor(TABS, old)
+  for (const [old, name] of [['how-do-i-run-a-job', 'How do I run a job?'], ['how-do-i-take-an-address', 'How do I take an address?']]) {
+    const withAnchor = TABS.replace('### ' + name, '<a id="' + old + '"></a>\n\n### ' + name)
+    const section = sectionFor(withAnchor, old)
     assert.equal(section?.[0].text, name)
     assert.ok(section.some((b) => b.type === 'ol'), old)
     assert.ok(section.slice(1).every((b) => b.type !== 'heading' || b.level > 3), old)

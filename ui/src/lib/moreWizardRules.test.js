@@ -1,18 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { siteListNeeds, editorFindNeeds } from './moreWizardRules.js'
+import { editorFindNeeds } from './moreWizardRules.js'
 import { cleanAnswers, saveDraft, wizardStep } from './wizardState.js'
 
-test('site-list steps require sites, a named list, then a loaded policy and valid position', () => {
-  const needs = siteListNeeds({ source: 'paste', domains: [], listMode: 'new', listName: '', policyId: '', policy: null, position: '0' })
-  assert.ok(needs.every(n => n.length > 0))
-  const ready = { source: 'paste', domains: ['example.com'], listMode: 'new', listName: 'safe', policyId: '7', policy: { rules: [] }, position: '0' }
-  assert.deepEqual(siteListNeeds(ready), [[], [], []])
-  assert.ok(siteListNeeds({ ...ready, policy: null })[2].length)
-  assert.deepEqual(siteListNeeds({ ...ready, policy: null, policiesFailed: true })[2], ['wait for the security policies to load'])
-  assert.ok(siteListNeeds({ ...ready, position: '3' })[2].length)
-  assert.ok(siteListNeeds({ ...ready, domains: [], left: ['example.com'] })[0].some(s => s.includes('never-add')))
-})
 test('editing requires a picked item or an explicit new-item choice', () => {
   assert.ok(editorFindNeeds({ type: 'host' }).length)
   assert.deepEqual(editorFindNeeds({ type: 'host', editId: 'host/1' }), [])

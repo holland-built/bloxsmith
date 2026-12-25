@@ -192,13 +192,12 @@ function Rest({ board, dns, health, threats }) {
 
 function useBoard(data, sec, dns, dnsHealth, inc) {
   const health = useApi('/api/hub/health', { poll: 30000, waitForRefetch: true })
-  const sitelists = useApi('/api/lists/proposals', { poll: 3600000, waitForRefetch: true })
 
   const events = useLastGood(sec)
   // The time the inventory payload arrived, not the time of this render: a
   // render caused by another feed must not make old inventory look fresh.
   const fetchedAt = useMemo(() => (data.data ? new Date() : null), [data.data])
-  return boardFrom({ data, sec, inc, health, sitelists, dns, dnsHealth, events, fetchedAt })
+  return boardFrom({ data, sec, inc, health, dns, dnsHealth, events, fetchedAt })
 }
 
 // Fourteen days would need a daily history Bloxsmith does not keep. What it

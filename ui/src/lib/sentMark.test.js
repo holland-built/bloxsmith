@@ -6,7 +6,6 @@ import { existsSync, readFileSync } from 'node:fs'
 import vm from 'node:vm'
 import { transformSync } from 'rolldown/experimental'
 import * as wizardState from './wizardState.js'
-import { builtParts } from './buildResult.js'
 import { isUnclear, WRITE_UNKNOWN, writeFailureText } from './writeFailure.js'
 
 const ACCOUNT = 'acme/-', DOUBT = 'The last try may have worked. Check before you make it again.'
@@ -43,7 +42,7 @@ function hook(files, name, tab, supplied, args) {
     useEffect(fn, deps) { const i = cell(() => ({})); if (!slots[i].deps || deps.some((d, j) => !Object.is(d, slots[i].deps[j]))) { const was = slots[i]; slots[i] = { deps }; effects.push(() => { was.off?.(); slots[i].off = fn() }) } },
     ...supplied }
   const source = files.filter((f) => existsSync(url(f))).map((f) => readFileSync(url(f), 'utf8').replace(/^import .*\n/gm, '').replace(/export (?:default )?/g, '')).join('\n')
-  const { code, errors } = transformSync('x.jsx', source.replace("import('./deskFailure.js')", 'deskFailureFile()'), {})
+  const { code, errors } = transformSync('x.jsx', source, {})
   assert.deepEqual(errors, [])
   const run = vm.runInNewContext(`${code}\n${name}`, context)
   return {
@@ -53,8 +52,6 @@ function hook(files, name, tab, supplied, args) {
 }
 const settle = () => new Promise((done) => setTimeout(done, 5))
 const FLOWS = {
-  network: (tab, answer, sent) => hook(['./sentMark.js', './deskFlow.js'], 'useDeskFlow', tab, { deskFailureFile: () => import('./deskFailure.js'),
-    authFetch: (_u, o) => { const b = JSON.parse(o.body); sent.push(b); return b.dry ? Promise.resolve({ ok: true, status: 200, data: { ok: true, account: ACCOUNT } }) : answer() } }, ['network', () => {}, ACCOUNT]),
   ip: (tab, answer, sent) => hook(['./sentMark.js', './writeFlow.js'], 'useWriteFlow', tab, { isUnclear, WRITE_UNKNOWN, writeFailureText, failureText: () => 'failed',
     tokenFetch: async (_u, o) => {
       const b = JSON.parse(o.body)
@@ -65,7 +62,7 @@ const FLOWS = {
     } }, ['/api/selfservice/allocate', 'ip', ACCOUNT]),
 }
 const preview = async (at) => { at.flow.runPreview({ name: 'lab' }, 'x'); await settle() }
-const press = async (at) => { const f = at.flow; (f.runBuild || f.runApply)({ name: 'lab' }, () => 'Done.'); await settle() }
+const press = async (at) => { const f = at.flow; f.runApply({ name: 'lab' }, () => 'Done.'); await settle() }
 const live = (sent) => sent.filter((b) => !b.dry).length
 const YES = { ok: true, status: 200, data: { ok: true, run: { objects: [] } } }, CUT = { ok: false, status: 0, data: null }, NO = { ok: false, status: 409, data: { ok: false, error: 'It was refused.' } }
 
@@ -143,26 +140,6 @@ test('1: while a change is in doubt every step offers only Start another', () =>
   }
   assert.equal(wizardState.wizardAction({ step: 4, total: 5, isWrite: true, flow: { status: 'busy', stuck: true } }), 'busy')
 })
-test('2: one that was made but not recorded cannot be previewed or built again in the same form', async () => {
-  const sent = [], error = 'The change was made (x) but Bloxsmith could not save its record'
-  const one = FLOWS.network(browser().tab(), async () => ({ ok: false, status: 500, data: { ok: false, error, result: { ok: true } } }), sent)
-  await preview(one); await press(one)
-  assert.equal(one.flow.unsaved, error)
-  one.flow.reset() // an answer was changed
-  await preview(one); await press(one)
-  assert.equal(sent.length, 2)
-  assert.equal(one.flow.unsaved, error)
-})
-test('3: only real addresses are compared with the preview', () => {
-  const at = (address) => ({ would_create: { address } })
-  const run = { objects: [{ label: 'x' }] }
-  const result = { subnet: { address: '10.0.50.0/24' } }
-  for (const address of ['(unavailable)/24', '', undefined]) assert.deepEqual(builtParts({ run, previewed: at(address), result }).notes, [])
-  assert.equal(builtParts({ run, previewed: at('10.0.51.0/24'), result }).notes.length, 1)
-  assert.equal(builtParts({ run, previewed: at('2001:db8::/64'), result: { subnet: { address: '2001:db8:1::/64' } } }).notes.length, 1)
-  assert.deepEqual(builtParts({ run, previewed: { would_create: { address: '(unavailable)', cidr: 28 } }, result: { subnet: { address: '10.0.60.0', cidr: 28 } } }).notes, [])
-})
-
 // ---- a change in one row of a list: its name, and what ends the doubt ----
 const listMark = (tab) => hook(['./sentMark.js'], 'useSentMark', tab, {}, ['records', ACCOUNT, true])
 test('2, 3: the name and list stay with the mark; only a read of the list after a clear wait ends it', () => {

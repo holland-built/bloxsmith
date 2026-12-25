@@ -43,7 +43,7 @@ Bloxsmith shows your Infoblox Portal (CSP) account on one page: what needs atten
 
 ## What people use it for
 
-Bloxsmith has three parts across the top: **Dashboard**, **Automation** and **Reports**. The other pages of a part stand in one row beside the page title. On **Automation**, the **New** button starts every job that makes, changes or removes something. **Parts and settings**, the last button at the top, has a tick box for each part: untick one and it is gone from the screen, and its reads and changes are refused. The line at the bottom says when data last arrived, whether it came through the Infoblox MCP or the API, and whether this account takes changes.
+Open a page from the left menu. Select **More** for Devices, Reports, Ask AI and Risky names. Start a change from the item you want to change. The line at the bottom says when data last arrived, whether it came through the Infoblox MCP or the API, and whether this account takes changes.
 
 Jobs that change Infoblox show you a preview first and change nothing until you press **Apply** or **Build it**. Bloxsmith is made for a computer screen, not a phone.
 
@@ -51,10 +51,11 @@ Jobs that change Infoblox show you a preview first and change nothing until you 
 |---|---|---|
 | Check the network first thing in the morning | **Overview**, then **Morning review** | Look for subnets running out of addresses, DNS errors and new security hits |
 | Find a device | **Devices** | Type part of its name, address or MAC, or pick a type |
-| Reserve an IP, add a DNS record or create a network, and undo it later | **Make a change** | Pick a job, press **Next** to see the plan, then **Build it**. **Made in Bloxsmith** removes exactly what was built |
-| Give someone an address or a DNS record | **Make a change** (choose Reserve an IP or Add a DNS record) | Fill in the form, press **Next**, read what it will take, then press **Get the address** or **Create** |
+| Reserve an IP | **Networks** | Choose **Reserve next free** on the network and review the address |
+| Add a DNS record | **DNS** | Open the zone and choose **Add record** |
+| Review a threat | **Security** | Open a security event to see the domain and what happened |
+| Return an IP | **Return an IP** | Find the address and review the change before releasing it |
 | See who changed what today | **History** | Recent changes, grouped by what was touched. **Audit log** goes further back |
-| Keep a block or allow list filled with the most popular sites | **Block or allow websites** | Pick the top sites, press **Preview**, then **Add to policy**. **Daily proposals** suggests changes each day and changes nothing until you approve |
 | See what Bloxsmith made, and delete it | **Made in Bloxsmith** | Press **Delete** on an item. It asks once, and says whether Bloxsmith made it |
 | Make your own chart | **Charts** | Pick DNS, security or DHCP data from the menus, then add the chart to Overview, Networks, DNS, Security events or Servers |
 

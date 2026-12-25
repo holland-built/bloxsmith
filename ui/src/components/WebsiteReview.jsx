@@ -102,8 +102,8 @@ function Review({ site, action, reading, account, check, setAction, close, cance
   if (reading.state === 'checking') return <>{title}<p role="status" className="site-quiet">Checking the list and the policies that use it…</p><div className="site-buttons">{cancel}</div></>
   if (reading.state === 'again') return <>{title}<p role="status">{reading.why} Preview again before you change anything.</p>
     <div className="site-buttons"><Button variant="primary" onClick={() => check()} label="Preview again" />{cancel}</div></>
-  if (reading.state === 'unset') return <>{title}<p className="site-note">No list of blocked websites is set up for this Bloxsmith, so it can’t be done here. You can pick or make a list yourself.</p>
-    <div className="site-buttons">{!account.partOff && <a className="text-link underline" href="#lists">Block or allow websites</a>}{cancel}</div></>
+  if (reading.state === 'unset') return <>{title}<p className="site-note">No list of blocked websites is set up for this Bloxsmith, so it can’t be done here. Manage website lists in Proxblox.</p>
+    <div className="site-buttons">{cancel}</div></>
   if (reading.state === 'failed') return <>{title}<p role="alert" className="site-note" data-tone="crit">The list could not be read, so nothing can be changed yet. {reading.why}</p>
     <div className="site-buttons"><Button variant="primary" onClick={() => check()} label="Check again" />{cancel}</div></>
 

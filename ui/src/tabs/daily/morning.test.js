@@ -19,7 +19,7 @@ const morning = (data, sec = SEC, over = {}) => morningBoard({ data: feed(data, 
 const overview = (data, sec = SEC, inc = { incidents: [], signals: [] }) => boardFrom({
   data: feed(data), sec: feed(sec), events: sec, fetchedAt: new Date(), inc: feed(inc),
   health: feed(['DNS', 'DHCP', 'Security'].map((name) => ({ name, status: 'ok', availability: 'ok' }))),
-  sitelists: feed({ proposals: [] }), dns: feed({ status: 'ok', rows: [] }), dnsHealth: feed(null),
+  dns: feed({ status: 'ok', rows: [] }), dnsHealth: feed(null),
 })
 
 test('the same hosts, networks and events give the same counts and words as Overview', () => {

@@ -2,24 +2,18 @@ import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { ColumnHeading } from './kit.jsx'
 import { FOCUS_RING, needsSentence } from './ui.jsx'
 import { setHashParams, useHashParams } from '../lib/hash.js'
-import { dropFinished, goBack, readDraft, saveDraft, opensJobStep, wizardStep, stepItems, stepName, wizardAction, needsFreshPreview, holdPage, moreOptionsHref } from '../lib/wizardState.js'
+import { dropFinished, goBack, readDraft, saveDraft, opensJobStep, wizardStep, stepItems, stepName, wizardAction, needsFreshPreview, holdPage } from '../lib/wizardState.js'
 import { firstStep, JOB_TITLES } from '../lib/automateJobs.js'
 import { focusPageHeading } from '../lib/focusTrap.js'
 import './wizard.css'
 import './ax/choices.css'
 
 const WizardReview = lazy(() => import('./WizardReview.jsx'))
-// These start with a question of their own, so they have no Job step.
+// Reserve an IP starts with its own question, so it has no Job step.
 const ReserveIp = lazy(() => import('../tabs/ReserveIp.jsx'))
-const BuildJob = lazy(() => import('../tabs/BuildJob.jsx'))
 // The list of jobs, for an address that names none.
 const JobChoices = lazy(() => import('./JobChoices.jsx'))
 const QuickJob = lazy(() => import('../tabs/Automate.jsx').then((m) => ({ default: m.QuickJob })))
-
-export function MoreJobOptions({ job, onOpen }) {
-  const href = moreOptionsHref(job)
-  return href && <a className={`text-copy text-link underline ${FOCUS_RING}`} href={href} onClick={onOpen}>More options</a>
-}
 
 // What an address fills in: everything in it but the job and the step.
 const linkIn = () => /[?&](?!job=|step=)[^&=]+=/.test(window.location.hash)
@@ -29,14 +23,14 @@ const linkIn = () => /[?&](?!job=|step=)[^&=]+=/.test(window.location.hash)
 // Every new link, and Start another, opens a form of its own. One that is
 // sending a change stays, so its result is seen, and the link waits (held).
 // `link` is the address `start` came from. Reserve an IP does this itself.
-export function JobWizardStart({ job, start, link, allowed, account, onMore, ...props }) {
+export function JobWizardStart({ job, start, link, allowed, account, ...props }) {
   const hp = useHashParams()
   const [started, setStarted] = useState(() => {
     return !readDraft(localStorage, `job-${job}`, account).completed
   })
   // Set by the form while its change is on its way.
   const sending = useRef(false)
-  const ip = job === 'ip', own = firstStep(job) === 1
+  const ip = job === 'ip'
   const key = JSON.stringify(start)
   const [form, setForm] = useState({ n: 0, key, start, held: false })
   if (!ip && form.key !== key && sending.current) setForm({ ...form, key, held: true })
@@ -57,11 +51,11 @@ export function JobWizardStart({ job, start, link, allowed, account, onMore, ...
     else setHashParams('automate', { job })
   }
   const go = (id) => setHashParams('automate', { job: id, step: firstStep(id) })
-  const Form = ip ? ReserveIp : own ? BuildJob : QuickJob
+  const Form = ip ? ReserveIp : QuickJob
   // An address that names no job asks which one, whatever step it names.
-  if (sending.current || (hp.job && (own || opensJobStep(hp.step, started)))) return <Suspense fallback={<p role="status">Loading your job…</p>}><Form key={`${job}:${form.n}`} job={job} start={ip ? start : form.start} account={account}
-    sending={sending} allowed={allowed} onRestart={restart} onMore={onMore} {...props} /></Suspense>
-  return <Wizard id={`job-${job}`} title="Do a job" route="automate" job={job} tenant={props.tenant} maxStep={1} footer={<MoreJobOptions job={job} onOpen={() => onMore?.(start)} />} steps={[
+  if (sending.current || (hp.job && (ip || opensJobStep(hp.step, started)))) return <Suspense fallback={<p role="status">Loading your job…</p>}><Form key={`${job}:${form.n}`} job={job} start={ip ? start : form.start} account={account}
+    sending={sending} allowed={allowed} onRestart={restart} {...props} /></Suspense>
+  return <Wizard id={`job-${job}`} title="Do a job" route="automate" job={job} tenant={props.tenant} maxStep={1} steps={[
     { title: 'What do you want to do', body: <Suspense fallback={<p role="status">Loading the jobs…</p>}><JobChoices job={job} account={account} allowed={allowed} onPick={go} /></Suspense>,
       onNext: () => { dropFinished(localStorage, job, account); go(job); setStarted(true); return false } },
     { title: 'Where' }, { title: 'Details' }, { title: 'Check what will be made' }, { title: 'Built' },

@@ -16,14 +16,21 @@ const more = [{ id: 'history?view=audit', label: 'Audit log' }, { id: 'made?show
 const opens = (q) => searchRows(tabs, more, q).map((r) => r.href || `#${r.id}`)
 const FORM = /^#?automate\?job=/
 
-test('the app still has its three job forms, and search lists none of them', () => {
-  assert.deepEqual(tabs.filter((t) => FORM.test(t.href ?? '')).map((t) => t.id), ['selfservice', 'provision', 'editor'])
+test('the app still has its address and editor links, and search lists none of them', () => {
+  assert.deepEqual(tabs.filter((t) => FORM.test(t.href ?? '')).map((t) => t.id), ['selfservice', 'editor'])
   assert.deepEqual(searchTabs(tabs).filter((t) => t.href), [])
   assert.deepEqual(searchRows(tabs, more, '').map((r) => r.id), searchTabs(tabs).map((t) => t.id))
 })
 
-test('a network or address job, by any name it has had, finds Addresses', () => {
-  for (const q of ['Create a network', 'make a new network', 'build a network', 'provision', 'Provision',
+test('the jobs moved to Proxblox have no search results', () => {
+  for (const q of ['Create a network', 'make a new network', 'build a network', 'provision', 'Compare a site',
+    'compare to template', 'drift', 'Block websites', 'Block or allow websites', 'site lists', 'block domain']) {
+    assert.deepEqual(opens(q), [], q)
+  }
+})
+
+test('an address job, by any name it has had, finds Addresses', () => {
+  for (const q of [
     'Reserve an IP', 'get an address', 'get an ip address', 'self-service', 'allocate',
     'Return an IP', 'give back an address', 'release an address']) {
     assert.deepEqual(opens(q), ['#network'], q)
@@ -54,7 +61,7 @@ test('a view of History is found by its name', () => {
 const first = (q, on) => { const h = searchHits(tabs, more, q, on).hits[0]; return h && (h.hash || h.href?.slice(1) || h.id) }
 
 test('a page name comes before a question, old words included', () => {
-  assert.equal(first('Provision'), 'network')
+  assert.equal(first('Self-service'), 'network')
   assert.equal(first('dns'), 'dns')
   assert.equal(first('Which hosts are offline?'), 'ai?q=Which%20hosts%20are%20offline%3F')
   assert.equal(first('10.80.0.5'), 'dossier?q=10.80.0.5')

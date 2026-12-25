@@ -75,19 +75,6 @@ test('Made in Bloxsmith colours no edge blue and restore keeps the overlay shado
   assert.match(read('components/RestoreCheck.jsx'), /shadow-\[var\(--shadow-overlay\)\]/)
 })
 
-test('Drift already uses themed status pills and control corners', () => {
-  const source = read('tabs/Drift.jsx').replace(/\/\/[^\n]*/g, '')
-  assert.doesNotMatch(source, /#[\da-f]{3,8}\b|rgba?\(|hsla?\(|borderRadius:/i)
-  for (const role of ['crit', 'warn', 'ok']) {
-    assert.ok(source.includes(`var(--pill-${role}-bg)`))
-    assert.ok(source.includes(`var(--pill-${role}-fg)`))
-  }
-  // Compare is the step's main button (Wizard.jsx), whose corners and accent
-  // fill come from wizard.css, greyed when off; Compare again is ax/Button.
-  assert.match(source, /next: 'Compare', needs: \[!template && 'pick a template'\]/)
-  assert.match(source, /<Button disabled=\{checking\} onClick=\{check\} label="Compare again"/)
-})
-
 test('Unread Visibility rows retain a one-pixel edge in both themes', () => {
   const css = read('tabs/visibility/Visibility.css')
   assert.match(css, /\.vis-fr\.unk \{[^}]+outline: 1px solid var\(--color-warn-on-pick\); outline-offset: -1px/)

@@ -90,27 +90,6 @@ export function allocateLines({ reply, subnet, name = '', dnsName = '', zone, rt
   return { lines, tech, about: { what: addrs, where, also }, dnsOn, ptrOn }
 }
 
-const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`
-
-// Make a new network (resources.go SubnetCreate through /api/desk/run): the
-// network, named and marked as made by Bloxsmith, and for a cloud the
-// addresses it keeps, held back as reserved addresses.
-export function networkLines({ res, cidr, name = '', blockText = '', size = '', cloudName = '' }) {
-  const would = res?.would_create
-  if (!would?.address || would.address_preview != null) return { lines: [], tech: [], about: {} }
-  const net = `${would.address}/${cidr}`
-  const held = Array.isArray(would.held) ? would.held : []
-  const lines = [{ key: 'network', fixed: true, title: `Make network ${net}${name ? ` named ${name}` : ''}`,
-    sub: size || blockText ? `${size ? `${size[0].toUpperCase()}${size.slice(1)}` : 'A network'}${blockText ? `, in ${blockText}` : ''}.` : undefined }]
-  const tech = [`Take the next free /${cidr} in ${blockText || 'the address block'} (${net}), then mark it as made by Bloxsmith${name ? ` and name it ${name}` : ''}`]
-  if (held.length) {
-    lines.push({ key: 'held', fixed: true, title: `Hold back ${plural(held.length, 'address', 'addresses')} for ${cloudName}`,
-      sub: held.map((h) => `${h.address} (${String(h.label || '').replace(/^Kept by [^:]+: /, '')})`).join(', ') })
-    tech.push(`Reserve ${held.map((h) => h.address).join(', ')} in ${net}, so nothing hands them out`)
-  }
-  return { lines, tech, about: { what: net, where: blockText } }
-}
-
 // A value the form sent, in words: tags as name=value, host addresses by address.
 function said(v) {
   if (Array.isArray(v)) return v.map((x) => (x && typeof x === 'object' ? x.address || Object.values(x).join(' ') : String(x))).join(', ')

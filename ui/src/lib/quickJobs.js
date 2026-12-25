@@ -1,5 +1,5 @@
 // Asked for by every job page, so they live with the steps and not with the result's words.
-export { moreOptionsHref, quickJobAccount } from './wizardState.js'
+export { quickJobAccount } from './wizardState.js'
 
 // Result wording shared by the quick-job steps.
 export function quickJobMessage(job, reply, { owner, value = '', dnsName, ptr = false } = {}) {
@@ -30,6 +30,5 @@ export function networkWithRoom(networks, picked, count) {
 export function quickRecipe(job, a, plan) {
   if (job === 'ip' && Number(a.count) === 1 && !a.dnsOn && !a.device) return { space: a.space, subnet_id: a.subnet, name: a.name.trim() }
   if (job === 'dns' && a.ttl === '' && !plan.ptrOn) return { zone_id: a.zone, name_in_zone: a.name.trim() || '@', type: a.type, value: a.value.trim() }
-  if (job === 'network' && !a.cloud) return { space: a.space, block_id: a.block, cidr: Number(a.cidr), name: a.name.trim() }
   return null
 }

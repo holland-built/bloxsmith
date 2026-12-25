@@ -34,9 +34,6 @@ type PanelSource struct {
 // The reasons that repeat, said once.
 const (
 	whyList     = "it is a list, not a chart"
-	whyForm     = "it is a form, not a chart"
-	whyLog      = "it is a live log, not a chart"
-	whyResult   = "it reports what a change did, not a chart"
 	whyAPI      = "it comes from the ordinary Infoblox API, not the activity records Build a chart reads"
 	whyFullness = "how full each network is, and its colour band, is worked out in the app"
 	whySample   = "it reads a sample of the last hour's events, not a full count"
@@ -162,13 +159,6 @@ var panelSources = []PanelSource{
 		Builder: "no", Why: "it is this app's own record, not Infoblox's"},
 	{ID: "audit-log", Page: "Activity", Name: "Audit Log", Kind: "local", Source: "this app's own audit log", Builder: "no", Why: whyList},
 	restPanel("audit-csp-portal", "Activity", "Infoblox Portal Audit", srcAudit, whyList),
-
-	// ---- Automate, under More options (Provision until 2026-12-01) ----
-	restPanel("provision-subnet-request", "Make a change", "Create a network: Request", srcAPI, whyForm),
-	restPanel("provision-subnet-log", "Make a change", "Create a network: Live log", srcAPI, whyLog),
-	restPanel("provision-subnet-result", "Make a change", "Create a network: Result", srcAPI, whyResult),
-
-	// ---- Automate ----
 
 	// ---- Best practices ----
 	restPanel("bp-checks", "Setup check", "Checks", "the Infoblox API", "it checks design rules against what is there, worked out in the app"),

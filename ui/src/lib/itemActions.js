@@ -44,14 +44,12 @@ function allActions({ kind, q, id, space } = {}) {
     const s = clean(id) || value
     return [
       { key: 'open', label: 'Open', href: itemHref({ kind, value, id }) },
-      { key: 'network', label: 'Create a network here', href: hashFor('automate', { job: 'network', space: s }) },
       { key: 'overlaps', label: 'Show overlaps', href: hashFor('network', { overlaps: s, focus: 'overlaps' }) },
     ]
   }
   if (kind === 'block') {
     return [
       { key: 'open', label: 'Open', href: blockHref({ value, id }) },
-      { key: 'network', label: 'Create a network inside', href: hashFor('automate', { job: 'network', space, block: clean(id) || value }) },
       copy,
     ]
   }

@@ -61,7 +61,6 @@ function textTags(src) {
 // file -> a string found in exactly one of its text-box tags. Prose, and why.
 const PROSE = [
   ['tabs/Ai.jsx', 'aria-label="Ask a question or describe a job"', 'a question to the assistant, in sentences'],
-  ['tabs/Provision.jsx', 'setComment(e.target.value)', 'a comment on the new subnet'],
   ['tabs/SelfService.jsx', 'setComment(e.target.value)', 'a comment on a DNS record'],
   ['components/BrandEdit.jsx', 'brand-edit-name', 'a company display name'],
   ['components/GetStarted.jsx', 'vat-name', 'a name the operator gives a tenant'],

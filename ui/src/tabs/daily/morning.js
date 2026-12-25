@@ -17,7 +17,7 @@ const NOT_READ = { loading: false, data: null, error: null }
 const READS = ['inventory', 'security']
 
 export function morningBoard({ data, sec, events, fetchedAt }) {
-  const board = boardFrom({ inc: NOT_READ, health: NOT_READ, sitelists: NOT_READ, dns: NOT_READ, dnsHealth: NOT_READ, data, sec, events, fetchedAt })
+  const board = boardFrom({ inc: NOT_READ, health: NOT_READ, dns: NOT_READ, dnsHealth: NOT_READ, data, sec, events, fetchedAt })
   return { ...board, sources: board.sources.filter((s) => READS.includes(s.id)) }
 }
 

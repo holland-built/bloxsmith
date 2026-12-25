@@ -36,15 +36,6 @@ test('@ is the zone itself', () => {
   assert.match(terraformFor('dns', { zone_id: 'z', name_in_zone: '@', type: 'A', value: '10.0.0.5' }), /name_in_zone = ""/)
 })
 
-test('a network is the next free subnet of that size in the block', () => {
-  const t = terraformFor('network', { space: 'ipam/ip_space/a', block_id: 'ipam/address_block/b1', cidr: '24', name: 'office-b' })
-  assert.match(t, /resource "bloxone_ipam_subnet" "this" \{/)
-  assert.match(t, /  next_available_id = "ipam\/address_block\/b1"/)
-  assert.match(t, /  cidr {14}= 24\n/)
-  assert.match(t, /  name {14}= "office-b"/)
-  assert.match(t, /  tags = \{\n    Name = "office-b"\n  \}/)
-})
-
 test('a quote or ${ in an answer cannot break out of the HCL string', () => {
   const t = terraformFor('dns', { zone_id: 'z', name_in_zone: 'x', type: 'TXT', value: 'a" ${file("/etc/passwd")} %{if true}\n}' })
   assert.match(t, /text = "a\\" \$\$\{file\(\\"\/etc\/passwd\\"\)\} %%\{if true\}\\n\}"/)
@@ -55,5 +46,5 @@ test('jobs with no clean Terraform resource get nothing', () => {
   assert.equal(terraformFor('demo', {}), '')
   assert.equal(terraformFor('dns', { type: 'NS', zone_id: 'z', value: 'x' }), '')
   assert.equal(terraformFor('network', { space: 's', block_id: 'b', cidr: '24\n}' }), '')
-  assert.equal(terraformFor('network', { space: 's', block_id: 'b', cidr: '4' }), '')
+  assert.equal(terraformFor('network', { space: 's', block_id: 'b', cidr: '24' }), '')
 })

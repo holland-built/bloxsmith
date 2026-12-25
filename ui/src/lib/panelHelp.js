@@ -309,18 +309,6 @@ export const PANEL_HELP = {
     look: 'Recent activity loads by itself; typing a user or resource and pressing Search narrows that same list. Failed results are red, successful ones green. Nothing here downloads.',
   },
 
-  // ---- Automate, under More options ----
-  'provision-subnet-request': {
-    what: 'The details for one new network: which space and address block it is carved out of, how big it is, and what to call it.',
-    look: 'Preview runs the whole job without creating anything; the blue Create network button appears only after that, and disappears again the moment you edit a field.',
-  },
-  'provision-subnet-log': {
-    what: 'Every step the server reports while it works, in the order it happens.',
-    look: 'Grey is progress, red is a failure, green is the finish. After a preview the last line says nothing was written.',
-  },
-  'provision-subnet-result': {
-    what: 'What Infoblox handed back for the network just created — its id and address. Only a real run produces this; a preview never does.',
-  },
   // ---- Best practices ----
   'bp-checks': {
     what: 'Design rules checked against this account: hosts down, Grid Masters with no backup, DHCP HA groups in an old mode, and risky DNS records Infoblox flagged.',
