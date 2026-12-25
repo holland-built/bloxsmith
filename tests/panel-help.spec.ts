@@ -1,4 +1,5 @@
 import { test, expect } from './fixtures';
+import { installBaselineWorld } from './page-fixtures';
 
 // The per-panel help affordance: an ⓘ button in every panel header that opens
 // one or two lines of plain English underneath it.
@@ -34,10 +35,7 @@ import { test, expect } from './fixtures';
 // is already crowded.
 
 const LICENSE_HELP = 'Every Infoblox license on this account';
-// Verbatim out of LAYOUT_HELP_REST in ui/src/components/ui.jsx. Written out
-// here rather than imported so that rewording the string has to come past this
-// file — which is the point, since where these words appear is the whole
-// subject of the last two tests.
+// The old instructions must stay out of every About disclosure.
 const LAYOUT_SENTENCE = 'Drag a panel’s right edge to make it wider or narrower';
 
 test('a panel header carries an ⓘ button named after its own panel', async ({ page }) => {
@@ -249,13 +247,6 @@ test('the disclosure is operable with the keyboard alone', async ({ page }) => {
 });
 
 test("an open panel's help is about that panel and nothing else", async ({ page }) => {
-  // WHAT THIS USED TO ASSERT, AND WHY IT FLIPPED. Until 2026-08-09 this test
-  // required the layout sentences INSIDE every managed panel's help ("a
-  // rearrangeable panel says so"). Reported as "dont need that every time":
-  // the same ~60 words printed 83 times a page, under copy that was otherwise
-  // about the one panel the reader had just opened. The sentences did not get
-  // weaker, they moved — the test below proves they are still said, once, in
-  // the window where somebody is standing when they want them.
   await page.goto('/#overview');
   await expect(page.locator('[data-panel-id]')).toHaveCount(8);
   await expect(page.locator('h1').first()).toBeVisible();
@@ -269,17 +260,11 @@ test("an open panel's help is about that panel and nothing else", async ({ page 
   await expect(region).not.toContainText(LAYOUT_SENTENCE);
 });
 
-test('the layout sentences are said once on a page, in the Arrange window', async ({ page }) => {
-  // The other half of the move: they must not have been deleted. Overview
-  // carries a layoutKey, so its panels really are movable, and reorder/resize
-  // are otherwise invisible (the resize hotspot is opacity-0 until hover) —
-  // this is the only place the operator is ever told.
+test('opening all panel help never shows arrangement instructions', async ({ page }) => {
   await page.goto('/#overview');
   await expect(page.locator('[data-panel-id]')).toHaveCount(8);
   await expect(page.locator('h1').first()).toBeVisible();
 
-  // Open EVERY panel's help first, so "once on the page" is counted against the
-  // worst case rather than against a page where nothing is expanded.
   const buttons = page.getByRole('button', { name: /^About[: ]/ });
   const count = await buttons.count();
   expect(count, 'expected the Overview panels to carry help buttons').toBeGreaterThan(0);
@@ -288,20 +273,7 @@ test('the layout sentences are said once on a page, in the Arrange window', asyn
   const occurrences = (haystack: string, needle: string) => haystack.split(needle).length - 1;
   const bodyText = () => page.evaluate(() => document.body.textContent || '');
 
-  // Zero while the window is shut — 83 open disclosures and not one of them
-  // says it. document.body.textContent, so hidden copy counts too.
   expect(occurrences(await bodyText(), LAYOUT_SENTENCE)).toBe(0);
-
-  await page.locator('[data-layout-arrange]').first().click();
-  const dialog = page.locator('[data-arrange-dialog]');
-  await expect(dialog).toBeVisible();
-  await expect(dialog).toContainText(LAYOUT_SENTENCE);
-  // Exactly one, page-wide: the window says it, and nothing else does.
-  expect(occurrences(await bodyText(), LAYOUT_SENTENCE)).toBe(1);
-  // Overview shows several panels, so the reorder half is on too, and it is
-  // one paragraph rather than two stacked ones.
-  await expect(dialog).toContainText('Drag a row up or down to change the order');
-  await expect(dialog.locator('p').last()).toContainText(LAYOUT_SENTENCE);
 });
 
 test('a titleless panel still gets its ⓘ button', async ({ page }) => {
@@ -370,7 +342,11 @@ test('at 375px an open disclosure does not push the header outside its card', as
 // same sweep found ZERO spills anywhere — including those two. So the list was
 // deleted rather than carried forward: an exclusion nobody re-measures is a bug
 // with a permit. All four tabs at all five widths are now held to zero.
-const BUSY_TABS = ['#security', '#assets', '#network', '#dns'];
+const BUSY_TABS = [
+  ['#security', 'Threats'], ['#assets', 'Devices'], ['#assets', 'Coverage'], ['#assets', 'Connections'],
+  ['#network', 'All networks'], ['#network', 'Leases'], ['#network', 'IP spaces'],
+  ['#dns', 'Zones'], ['#dns', 'Zone details'], ['#dns', 'Traffic'], ['#dns', 'Other lists'],
+];
 const WIDTHS = [1920, 1280, 1024];
 
 test('the ⓘ fits every busy header from 1920 down to 1024', async ({ page }) => {
@@ -381,8 +357,9 @@ test('the ⓘ fits every busy header from 1920 down to 1024', async ({ page }) =
 
   for (const width of WIDTHS) {
     await page.setViewportSize({ width, height: 900 });
-    for (const tab of BUSY_TABS) {
+    for (const [tab, group] of BUSY_TABS) {
       await page.goto(`/${tab}`);
+      await page.getByRole('tab', { name: new RegExp('^' + group) }).click();
       // Park the pointer. Left where the last page's click was, it can sit over
       // something whose hover changes the layout under it, and the page then
       // flips back and forth (issue filed separately).
@@ -443,6 +420,7 @@ test('the ⓘ fits every busy header from 1920 down to 1024', async ({ page }) =
 
 test('an open About ends with how the panel is built and whether Build a chart can redraw it', async ({ page }) => {
   await page.goto('/#dns');
+  await page.getByRole('tab', { name: /^Traffic/ }).click();
   const volume = page.getByRole('button', { name: 'About: Query Volume, 7d', exact: true });
   await volume.click();
   const volumeBody = page.locator(`#${await volume.getAttribute('aria-controls')}`);
@@ -458,6 +436,7 @@ test('an open About ends with how the panel is built and whether Build a chart c
 
 // Exercise the panels with their sections already open.
 test.beforeEach(async ({ page }) => {
+  await installBaselineWorld(page);
   await page.addInitScript(() => {
     localStorage.setItem('overview.Charts', 'open');
     localStorage.setItem('overview.Details', 'open');

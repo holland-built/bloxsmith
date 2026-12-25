@@ -85,8 +85,8 @@ test('addresses: one square each up to 256 and at most 120 high, the share bar a
     expect((await box(page, 'addressUse-loading').locator('> :last-child').boundingBox())!.height).toBe(120);
   }
   await expect(box(page, 'addressUse-typical').getByRole('img')).toHaveAttribute('aria-description', '10.30.0.0/24: 249 of 254 used, 5 free.');
-  await expect(box(page, 'addressUse-typical').locator('.chart-address-squares i').first()).toHaveCSS('background-color', 'rgb(226, 114, 68)');
-  await expect(box(page, 'addressUse-many').locator('.chart-address-squares i').first()).toHaveCSS('background-color', 'rgb(16, 88, 62)');
+  await expect(box(page, 'addressUse-typical').locator('.chart-address-squares i').first()).toHaveCSS('background-color', 'rgb(171, 87, 10)');
+  await expect(box(page, 'addressUse-many').locator('.chart-address-squares i').first()).toHaveCSS('background-color', 'rgb(0, 112, 243)');
   await expect(box(page, 'addressUse-long').locator('.chart-address-squares')).toHaveCount(0);
   await expect(box(page, 'addressUse-long').locator('.chart-share-track')).toBeVisible();
   await expect(box(page, 'addressUse-long')).toContainText('300 of 510 used');
@@ -202,8 +202,8 @@ for (const theme of ['light', 'dark']) test(`${theme}: state rings use the split
     await expect(card.locator('.chart-split-item > span:first-of-type')).toHaveText(['Not online', 'Review', 'Active', 'Unknown', 'Other']);
     for (const part of await card.locator('.chart-split-part').all()) expect((await part.boundingBox())!.width).toBeGreaterThanOrEqual(10);
     const warning = card.locator('[data-state="warn"]');
-    await expect(warning).toHaveCSS('background-color', 'rgb(255, 206, 47)');
-    if (theme === 'light') await expect(warning).toHaveCSS('border-top-color', 'rgb(138, 106, 0)');
+    await expect(warning).toHaveCSS('background-color', theme === 'light' ? 'rgb(171, 87, 10)' : 'rgb(245, 166, 35)');
+    if (theme === 'light') await expect(warning).toHaveCSS('border-top-color', 'rgb(171, 87, 10)');
     await card.locator('[data-state="crit"]').focus();
     await expect(page.getByRole('tooltip').filter({ hasText: '337 hosts' })).toBeVisible();
     await page.keyboard.press('Escape');
@@ -212,12 +212,12 @@ for (const theme of ['light', 'dark']) test(`${theme}: state rings use the split
 
 test('time uses quiet green except for the latest, including saved colours', async ({ page }) => {
   await open(page, 'dark', 1440);
-  await expect(bars(page, 'timeBars-typical').first()).toHaveCSS('fill', 'rgb(85, 121, 106)');
-  await expect(bars(page, 'timeBars-typical').last()).toHaveCSS('fill', 'rgb(168, 231, 203)');
-  await expect(bars(page, 'timeBars-quiet').nth(8)).toHaveCSS('fill', 'rgb(85, 121, 106)');
-  await expect(bars(page, 'timeBars-quiet').nth(9)).toHaveCSS('fill', 'rgb(168, 231, 203)');
+  await expect(bars(page, 'timeBars-typical').first()).toHaveCSS('fill', 'rgb(63, 144, 221)');
+  await expect(bars(page, 'timeBars-typical').last()).toHaveCSS('fill', 'rgb(82, 168, 255)');
+  await expect(bars(page, 'timeBars-quiet').nth(8)).toHaveCSS('fill', 'rgb(63, 144, 221)');
+  await expect(bars(page, 'timeBars-quiet').nth(9)).toHaveCSS('fill', 'rgb(82, 168, 255)');
   await expect(bars(page, 'timeBars-saved').last()).toHaveCSS('fill', 'rgb(217, 232, 255)');
-  expect(await bars(page, 'timeBars-saved').first().evaluate(el => getComputedStyle(el).fill)).not.toBe('rgb(85, 121, 106)');
+  expect(await bars(page, 'timeBars-saved').first().evaluate(el => getComputedStyle(el).fill)).not.toBe('rgb(63, 144, 221)');
 });
 
 test('lines are 4px and mark high, low and latest; the single number uses the large figure size', async ({ page }) => {

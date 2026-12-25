@@ -31,10 +31,8 @@
       - text: .
     - heading "New since yesterday" [level=3]
     - paragraph: Nothing to compare with yet
-  - button "Arrange panels"
   - heading "Open issues" [level=2]
   - 'button "About: Open issues"': "About: ⓘ"
-  - 'button "Options: Open issues"'
   - link "Networks":
     - /url: "#network?minUtil=90&links=1"
   - text: /Needs action 1 \d+% full or more of 3/
@@ -46,7 +44,6 @@
   - text: Review 1 with issues of 2
   - heading "Security, last hour" [level=2]
   - 'button "About: Security, last hour"': "About: ⓘ"
-  - 'button "Options: Security, last hour"'
   - term: critical
   - definition: "1"
   - term: high
@@ -62,7 +59,6 @@
   - heading "Networks with the least room" [level=2]
   - text: /top \d+/
   - 'button "About: Networks with the least room"': "About: ⓘ"
-  - 'button "Options: Networks with the least room"'
   - table:
     - rowgroup:
       - row "Network Site Used % Used Free":
@@ -110,7 +106,6 @@
   - link "Open hosts":
     - /url: "#infra?status=not-online"
   - 'button "About: Hosts needing attention"': "About: ⓘ"
-  - 'button "Options: Hosts needing attention"'
   - table:
     - rowgroup:
       - row "Hostname Status":
@@ -133,7 +128,6 @@
   - link "Open DNS":
     - /url: "#dns?issues=1"
   - 'button "About: DNS zone issues"': "About: ⓘ"
-  - 'button "Options: DNS zone issues"'
   - table:
     - rowgroup:
       - row "Issues found Zone Issues":

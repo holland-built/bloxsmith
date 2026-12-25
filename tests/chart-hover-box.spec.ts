@@ -24,6 +24,8 @@ for (const c of CHARTS) {
   test(`${c.panel || 'an area chart you build'}: the hover ${c.kind === 'bar' ? 'box' : 'line'} uses the theme's grid colour, not recharts' grey`, async ({ page }) => {
     if (!c.panel) await page.route('**/api/chart?*', (r) => r.fulfill({ json: { status: 'ok', query: {}, rows: [5, 9, 12, 7].map((v, i) => ({ 'DnsActivityV1.timestamp.day': `2026-10-2${i}T00:00:00.000`, 'DnsActivityV1.total_query_count': String(v) })) } }));
     await page.goto(`/#${c.tab}`);
+    if (c.tab === 'dns') await page.getByRole('tab', { name: /^Traffic/ }).click();
+    if (c.tab === 'security') await page.getByRole('tab', { name: /^Threats/ }).click();
     const card = page.locator(c.panel ? `[data-panel-id="${c.panel}"]` : '[data-chart-result]');
     const surface = card.locator('.recharts-surface').first();
     await expect(surface).toBeVisible({ timeout: 15_000 });

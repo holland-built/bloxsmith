@@ -4,7 +4,6 @@ import LZString from '../ui/node_modules/lz-string/libs/lz-string.js';
 import CHART_OPTIONS from './chart-options.json';
 
 // The full menu.
-test.use({ view: 'advanced' });
 
 // "Open in Infoblox": a device chart links to the Infoblox Portal's Asset
 // Inventory with the same filter, as a link under the chart and on each bar.

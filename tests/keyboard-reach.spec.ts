@@ -186,7 +186,7 @@ const hostAppsBox = (page: import('@playwright/test').Page) =>
 test('infra: a table whose rows overflow is a tab stop, shows focus, and scrolls on End', async ({ page }) => {
   await page.route('**/api/csp/onprem-hosts', (route) => route.fulfill({ json: hostApps(40) }));
   await page.goto('/#infra');
-
+  await page.getByRole('tab', { name: /^Hosts/ }).click();
   const box = hostAppsBox(page);
   await expect(box.getByText('baseline-host-00')).toBeVisible({ timeout: 20_000 });
   // The premise: 40 rows do not fit. Without this the rest proves nothing.
@@ -213,6 +213,7 @@ test('infra: a table that fits is not given a tab stop', async ({ page }) => {
   // One row, from the baseline world. Guards the other direction: a stop on
   // every table, scrolling or not, would be one more Tab press per panel.
   await page.goto('/#infra');
+  await page.getByRole('tab', { name: /^Hosts/ }).click();
   const box = hostAppsBox(page);
   await expect(box.getByText('baseline-onprem-a')).toBeVisible({ timeout: 20_000 });
   expect(await box.evaluate((el) => el.getAttribute('tabindex'))).toBeNull();
@@ -228,7 +229,7 @@ test('infra: the tab stop follows the rows when spacing changes without a render
   // also passed here.
   await page.route('**/api/csp/onprem-hosts', (route) => route.fulfill({ json: hostApps(9) }));
   await page.goto('/#infra');
-
+  await page.getByRole('tab', { name: /^Hosts/ }).click();
   const box = hostAppsBox(page);
   await expect(box.getByText('baseline-host-00')).toBeVisible({ timeout: 20_000 });
   const overflow = () => box.evaluate((el) => el.scrollHeight - el.clientHeight);

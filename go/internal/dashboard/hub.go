@@ -576,7 +576,7 @@ func (s *Service) fetchHubDomains() map[string]any {
 			named, _, errNamed = s.fetchHubInventoryRows("/api/atcfw/v1/named_lists", false)
 		},
 		func() {
-			roaming, roamingTotal, errRoaming = s.fetchHubInventoryRows("/api/atcep/v1/roaming_devices", true)
+			roaming, roamingTotal, errRoaming = s.fetchHubInventoryRows("/api/endpoints/atcep/v1/roaming_devices", true)
 		},
 		func() {
 			anycast, errAnycast = s.Rest.GetStrict("/api/anycast/v1/accm/ac_runtime_statuses", map[string]string{"_limit": "100"})

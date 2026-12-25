@@ -1,4 +1,4 @@
-// The link that opens Build a chart. Every page's panel menu needs it, so it is
+// The link that opens Build a chart. Panel help needs it, so it is
 // kept apart from chartBuilder.js, which only a page with a built chart loads.
 
 export const SHOW_NAMES = { bar: 'Bar', sideways: 'Sideways bar', line: 'Line', area: 'Area', donut: 'Doughnut', table: 'Table' }

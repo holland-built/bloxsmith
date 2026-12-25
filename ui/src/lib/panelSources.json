@@ -313,15 +313,6 @@
     "why": "it reads a sample of the last hour's events, not a full count"
   },
   {
-    "id": "security-response-summary",
-    "page": "Security",
-    "name": "Response Summary",
-    "kind": "rest",
-    "source": "a sample of the last hour's DNS security events",
-    "builder": "no",
-    "why": "it reads a sample of the last hour's events, not a full count"
-  },
-  {
     "id": "security-inventory",
     "page": "Security",
     "name": "Security Inventory",

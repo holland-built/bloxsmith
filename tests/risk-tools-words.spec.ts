@@ -25,8 +25,9 @@ async function visibleText(page: Page) {
 
 test('C8 C15: Security says its labels in plain words and sentence case', async ({ page }) => {
   await page.goto('/#security');
+  await page.getByRole('tab', { name: /^Setup/ }).click();
   await expect(page.getByRole('heading', { level: 2, name: 'Security inventory' })).toBeVisible();
-  await expect(page.getByText('Critical, not yet reviewed', { exact: false })).toBeVisible();
+  await expect(page.getByText('Response summary')).toHaveCount(0);
   const text = await visibleText(page);
   for (const word of ['Unacked', 'CTEM', 'Anycast', 'Roaming']) expect(text, word).not.toContain(word);
   expect(await titleCaseHeadings(page)).toEqual([]);
@@ -40,6 +41,7 @@ test('C8 C15 C16 C21: Audit says what happened in plain words', async ({ page })
     expect(text, word).not.toContain(word);
   }
   // The portal table names the action and the object in words.
+  await page.getByRole('tab', { name: /^Portal audit/ }).click();
   const portal = page.locator('[data-panel-id="audit-csp-portal"]');
   await expect(portal.getByRole('cell', { name: 'DNS record', exact: true })).toBeVisible();
   await expect(portal.getByRole('cell', { name: 'Deleted', exact: true })).toBeVisible();

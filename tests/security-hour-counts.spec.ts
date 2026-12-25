@@ -58,12 +58,8 @@ test('Security: a complete hour counts the hour and says what the list shows', a
   await installBaselineWorld(page);
   await useHub(page, WHOLE_HOUR);
   await page.goto('/#security');
-  const summary = card(page, 'Response summary');
-  await expect(summary).toContainText('Total events', { timeout: 20_000 });
-  await expect(summary).toContainText('354');
-  // Acknowledgements are per listed row, so this figure names its scope.
-  await expect(summary).toContainText('of the 50 listed');
   await expect(page.locator('[data-sec-list]')).toContainText('Showing the newest 50 of 354 events.');
+  await page.getByRole('tab', { name: /^Threats/ }).click();
   await expect(card(page, 'Threat events by hour')).toContainText('354 events');
   await expect(card(page, 'Threat events by hour')).toContainText('Showing the newest 50 of 354 events.');
 });
@@ -72,8 +68,6 @@ test('Security: a capped read keeps its caveat with the real number', async ({ p
   await installBaselineWorld(page);
   await useHub(page, CAPPED);
   await page.goto('/#security');
-  const summary = card(page, 'Response summary');
-  await expect(summary).toContainText('Events counted', { timeout: 20_000 });
-  await expect(summary).toContainText('Covers only the newest 5,000 events in this window.');
   await expect(page.locator('[data-sec-list]')).toContainText('Showing the newest 50 of the 5,000 events counted.');
+  await expect(page.locator('[data-sec-summary]')).toContainText('Newest 5,000 events:');
 });

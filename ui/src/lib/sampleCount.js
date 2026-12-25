@@ -144,28 +144,6 @@ export function shownOnlyLabel(data) {
 }
 
 /**
- * The label and value for a single "how many were there" tile.
- *
- * The tile in Security's Response Summary said "Total Events" over
- * `total ?? events.length`, which is the defect in its purest form. When the
- * total is genuinely known the label is right and the number is now the real
- * one. When it is not, the tile stops claiming to be a total rather than
- * printing a page size under that word.
- *
- * @returns {{label: string, value: number}}
- */
-export function totalEventsTile(data, totalLabel, sampleLabel) {
-  const returned = returnedOf(data)
-  const total = knownTotal(data)
-  if (total !== null) return { label: totalLabel, value: total }
-  // Not truncated and no total means the rows in hand ARE everything in the
-  // window, so "total" is accurate without upstream having to say so.
-  if (!isSample(data)) return { label: totalLabel, value: countedOf(data) }
-  if (Number.isFinite(data?.counted)) return { label: 'Events Counted', value: data.counted }
-  return { label: sampleLabel, value: returned }
-}
-
-/**
  * The time the oldest of a sampled feed's events happened, as a short clock
  * time ("10:47 PM"), or null when there are no times to read.
  *

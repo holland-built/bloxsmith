@@ -5,15 +5,15 @@ import { itemCell } from '../components/itemCell.jsx'
 import { isNoPermission, noPermissionText, useApi } from '../lib/api.js'
 import UpdatedPill from './UpdatedPill.jsx'
 import Button from '../components/ax/Button.jsx'
-import { Fold, KeepPlace } from '../components/PageFolds.jsx'
-import { setView, useView } from '../lib/view.js'
+import { KeepPlace } from '../components/PageFolds.jsx'
+import PageTabs from '../components/PageTabs.jsx'
 import { eventNames, nothingLine, riskRank as sevRank, sayList } from '../lib/securityEvents.js'
 import { useChartTheme, Card, CardGrid, Empty, hiddenPanelGroup, Skeleton, FeedUnavailable } from '../components/ui.jsx'
 import { fmtShortDay } from '../lib/chartFormat.js'
 import Chart, { ChartLoading } from '../components/Chart.jsx'
 import { DataTable } from '../components/DataTable.jsx'
 import { SERVICE_GROUPS, useOwnedServices } from '../lib/services.js'
-import { countedOf, isSample, knownTotal, sampleCountLabel, sampleScopeNote, shownNote, totalEventsTile } from '../lib/sampleCount.js'
+import { countedOf, isSample, knownTotal, sampleCountLabel, shownNote } from '../lib/sampleCount.js'
 import { DASH } from '../lib/measured.js'
 import { inventoryRow } from '../lib/securityInventory.js'
 import { securityHeadline } from '../lib/securityHeadline.js'
@@ -64,15 +64,11 @@ const whenRead = (at) => (at.toDateString() === new Date().toDateString() ? `tod
 // the app is already asking by itself, the panel says that instead.
 const again = (api) => (api.retrying ? undefined : () => api.refetch())
 
-// What a closed name in Novice says when its panel could not be read.
 const NOT_READ = "Couldn't read it"
 const failedWord = (api, bad) => (api.loading ? null : bad || (api.error && !api.data) ? NOT_READ : api.error ? 'Older reading' : null)
 
 // ---------- main ----------
 
-// The numbers that have no page of their own, under the table. Each opens the
-// panel it came from: its fold, or in "every panel" the panel itself.
-const OTHER = { lookalikes: 'Lookalike domains', exposures: 'Exposures', credentials: 'Axur supplier risk' }
 function otherWords(t) {
   const v = t.value
   if (t.key === 'lookalikes') return t.state === 'ok' ? `${v.toLocaleString()} suspicious ${v === 1 ? 'lookalike' : 'lookalikes'}` : t.state === 'failed' ? 'Lookalikes not known' : null
@@ -82,10 +78,8 @@ function otherWords(t) {
 }
 
 export default function Security({ pages = [] }) {
-  // Charts added from Build a chart; they join the grid as ordinary panels.
   const savedCharts = useSavedChartPanels('security')
   const hub = useHeld(useApi('/api/hub/security'))
-  const advanced = useView() === 'advanced'
   // Overview's "critical or high" link, #security?severity=high (risk=high
   // works too). The plain read lists only the newest 50 events, so this asks
   // for every counted critical or high event.
@@ -118,39 +112,17 @@ export default function Security({ pages = [] }) {
   }, [])
   // One shared read of /api/service-inventory per page load.
   const owned = useOwnedServices()
-  // The fold a number under the table asked to open.
   const [asked, setAsked] = useState(null)
-  useEffect(() => { if (asked) document.querySelector(`[data-fold="${asked.name}"]`)?.scrollIntoView({ block: 'start' }) }, [asked])
+  useEffect(() => { if (asked) jumpToPanel(asked.id) }, [asked])
 
   const events = Array.isArray(hub.data?.events) ? hub.data.events : NO_ROWS
   const serious = Array.isArray(landingHub.data?.events) ? landingHub.data.events : NO_ROWS
   const ids = useMemo(() => names.current('plain', events), [events])
   const seriousIds = useMemo(() => names.current('high', serious), [serious])
 
-  // What is happening now first (events, the threat feed, IQ), then outside
-  // threats (lookalikes, suppliers), then what is exposed, and last what is
-  // configured. Each has the name it goes by and what that name says when its
-  // reading failed.
   const hubFailed = hub.dead ? NOT_READ : hub.old ? 'Older reading' : null
   const surfaceDead = [exposedHostnames, exposedIps].filter((f) => !f.loading && ((f.error && !f.data) || f.data?.availability === 'error')).length
-  const others = [
-    ['Threat list activity', failedWord(threats, threats.data?.status === 'error'), <ThreatFeed key="security-threat-feed-activity" panelId="security-threat-feed-activity" threats={threats} />],
-    ['Threat insights', failedWord(insights, insights.data?.availability === 'error'), <InsightsPanel key="security-soc-insights" panelId="security-soc-insights" insights={insights} />],
-    ['Lookalike domains', failedWord(lookalikes, !!lookalikes.data?.unavailable && !lookalikes.data.not_entitled), <LookalikeTable key="security-lookalike-domains" panelId="security-lookalike-domains" lookalikes={lookalikes} />],
-    ['Axur supplier risk', failedWord(axur, !!axur.data?.unavailable), <AxurPanel key="security-axur-incidents" panelId="security-axur-incidents" axur={axur} />],
-    ['Exposures', failedWord(exposures, exposures.data?.availability === 'error'), <ExposuresPanel key="security-exposures" panelId="security-exposures" exposures={exposures} />],
-    ['Device risk', failedWord(assetRisk, assetRisk.data?.status === 'error'), <AssetRiskPanel key="security-asset-risk" panelId="security-asset-risk" assetRisk={assetRisk} />],
-    ['Exposure by severity', failedWord(ctem, ctem.data?.status === 'error'), <CtemPanel key="security-ctem-exposure" panelId="security-ctem-exposure" ctem={ctem} />],
-    ['Device insights', failedWord(assetInsights, assetInsights.data?.status === 'error'), <AssetInsights key="security-asset-insights" panelId="security-asset-insights" assetInsights={assetInsights} />],
-    ['Exposed surface', surfaceDead === 1 ? "Couldn't read all of it" : failedWord(exposedHostnames, surfaceDead === 2) ?? failedWord(exposedIps), <ExposedSurfacePanel key="security-exposed-surface" panelId="security-exposed-surface" hostnames={exposedHostnames} ips={exposedIps} />],
-    ['Devices checked for exposure', failedWord(ctemAssets, ctemAssets.data?.status === 'error'), <CtemAssetsPanel key="security-ctem-assets" panelId="security-ctem-assets" ctemAssets={ctemAssets} />],
-    ['Security inventory', failedWord(hubDomains, hubDomains.data?.availability === 'error'), <SecurityInventory key="security-inventory" panelId="security-inventory" hub={hubDomains} />],
-  ]
   const at = hub.readAtRef.current
-  // All three read /api/hub/security -> dns_event, which the forwarding-proxy
-  // tier produces. Hidden as one group, and only when the inventory read
-  // authoritatively says neither dfp nor orpheus is deployed. Then there is one
-  // row in place of the three.
   const fromHub = hiddenPanelGroup({
     ...SERVICE_GROUPS.threatDefense,
     state: owned,
@@ -158,44 +130,69 @@ export default function Security({ pages = [] }) {
       <SecurityList key="security-list" hub={landing ? landingHub : hub} events={landing ? serious : events} ids={landing ? seriousIds : ids}
         landing={landing} acks={acks} setAcks={setAcks} checked={at ? whenRead(at) : null} covered={eventsCovered((landing ? landingHub : hub).data)}
         links={[['Block websites', '#lists'], ['Risky names', '#protected-names']].filter(([, href]) => pages.some((p) => p.id === href.slice(1)))} />,
-      <KpiStack key="security-response-summary" panelId="security-response-summary" hub={hub} events={events} ids={ids} acks={acks} />,
       <SeverityHero key="security-threat-events" panelId="security-threat-events" hub={hub} events={events} />,
     ],
   })
-  const trouble = <SharedRead hub={hub} landingHub={landing ? landingHub : null} hidden={fromHub.length < 3} />
-  const tiles = securityHeadline({ hub, lookalikes, exposures, axur }).filter((t) => OTHER[t.key] && otherWords(t))
-  const openOther = (t) => advanced ? jumpToPanel(t.panelId) : setAsked({ name: OTHER[t.key], n: (asked?.n ?? 0) + 1 })
+  const [list, hero] = fromHub
+  const tiles = securityHeadline({ hub, lookalikes, exposures, axur }).filter(otherWords)
+  const replacements = new Map(savedCharts.map(c => [c.props.chart.replaces, c.props.panelId]))
+  const requests = (
+    <>
+      {list}
+      {tiles.length > 0 && (
+        <p className="sec-other" data-sec-other="">
+          {tiles.map((t, i) => <Fragment key={t.key}>{i > 0 && ' · '}<button type="button" onClick={() => setAsked({ id: replacements.get(t.panelId) ?? t.panelId })}>{otherWords(t)}</button></Fragment>)}
+        </p>
+      )}
+    </>
+  )
+
+  function group(id, name, entries) {
+    const visible = entries.filter(([, panel]) => panel && !replacements.has(panel.props.panelId))
+    const flags = visible.map(([flag]) => flag)
+    return {
+      id, name,
+      asked: visible.some(([, panel]) => panel.props.panelId === asked?.id) && asked,
+      failed: flags.includes(NOT_READ) ? NOT_READ : flags.find(Boolean),
+      children: <CardGrid>{visible.map(([, panel]) => panel)}</CardGrid>,
+    }
+  }
+  const reading = landing ? landingHub : hub
+  const tabs = [
+    { id: 'requests', name: 'Requests', children: requests, asked: landing, failed: hero && (reading.dead ? NOT_READ : reading.old ? 'Older reading' : null) },
+    group('threats', 'Threats', [
+      [hubFailed, hero],
+      [failedWord(threats, threats.data?.status === 'error'), <ThreatFeed key="security-threat-feed-activity" panelId="security-threat-feed-activity" threats={threats} />],
+      [failedWord(insights, insights.data?.availability === 'error'), <InsightsPanel key="security-soc-insights" panelId="security-soc-insights" insights={insights} />],
+      [failedWord(lookalikes, !!lookalikes.data?.unavailable && !lookalikes.data.not_entitled), <LookalikeTable key="security-lookalike-domains" panelId="security-lookalike-domains" lookalikes={lookalikes} />],
+      [failedWord(axur, !!axur.data?.unavailable), <AxurPanel key="security-axur-incidents" panelId="security-axur-incidents" axur={axur} />],
+    ]),
+    group('exposure', 'Exposure', [
+      [failedWord(exposures, exposures.data?.availability === 'error'), <ExposuresPanel key="security-exposures" panelId="security-exposures" exposures={exposures} />],
+      [failedWord(ctem, ctem.data?.status === 'error'), <CtemPanel key="security-ctem-exposure" panelId="security-ctem-exposure" ctem={ctem} />],
+      [surfaceDead === 1 ? "Couldn't read all of it" : failedWord(exposedHostnames, surfaceDead === 2) ?? failedWord(exposedIps), <ExposedSurfacePanel key="security-exposed-surface" panelId="security-exposed-surface" hostnames={exposedHostnames} ips={exposedIps} />],
+    ]),
+    group('devices', 'Devices', [
+      [failedWord(assetRisk, assetRisk.data?.status === 'error'), <AssetRiskPanel key="security-asset-risk" panelId="security-asset-risk" assetRisk={assetRisk} />],
+      [failedWord(assetInsights, assetInsights.data?.status === 'error'), <AssetInsights key="security-asset-insights" panelId="security-asset-insights" assetInsights={assetInsights} />],
+      [failedWord(ctemAssets, ctemAssets.data?.status === 'error'), <CtemAssetsPanel key="security-ctem-assets" panelId="security-ctem-assets" ctemAssets={ctemAssets} />],
+    ]),
+    group('setup', 'Setup', [
+      [failedWord(hubDomains, hubDomains.data?.availability === 'error'), <SecurityInventory key="security-inventory" panelId="security-inventory" hub={hubDomains} />],
+    ]),
+  ]
+  if (savedCharts.length) {
+    tabs.push({ id: 'charts', name: 'Charts', asked: savedCharts.some(c => c.props.panelId === asked?.id) && asked,
+      children: <div className="grid grid-cols-2 md:grid-cols-4 xl:grid-cols-6 gap-[var(--sp-grid-gap)]">{savedCharts}</div> })
+  }
   const header = document.getElementById('calm-time')
 
   return (
-    <KeepPlace when={[advanced, hub.dead, hub.old, landingHub.dead, landingHub.old].join()}>
-    <div data-layout="record" className="w-full px-8 pt-7 pb-10 sec-page">
+    <KeepPlace when={[hub.dead, hub.old, landingHub.dead, landingHub.old].join()}>
+    <div data-layout="record" className="w-full px-8 pt-5 pb-10 sec-page">
       {header && createPortal(<UpdatedPill api={{ ...hub, data: hub.dead ? null : hub.data }} />, header)}
-      {trouble}
-      {fromHub[0]}
-      {tiles.length > 0 && (
-        <p className="sec-other" data-sec-other="">
-          {tiles.map((t, i) => <Fragment key={t.key}>{i > 0 && ' · '}<button type="button" onClick={() => openOther(t)}>{otherWords(t)}</button></Fragment>)}
-        </p>
-      )}
-      {advanced ? (
-        <CardGrid layoutKey="security">
-          {fromHub.slice(1)}
-          {others.map(([, , panel]) => panel)}
-          {savedCharts}
-        </CardGrid>
-      ) : (
-        <div className="net-folds">
-          {fromHub.length > 1 && <Fold name="Response summary" failed={hubFailed}>{fromHub[1]}</Fold>}
-          {fromHub.length > 1 && <Fold name="Threat events by hour" failed={hubFailed}>{fromHub[2]}</Fold>}
-          {others.map(([name, failed, panel]) => <Fold key={name} name={name} failed={failed} asked={asked?.name === name && asked.n}>{panel}</Fold>)}
-          {savedCharts.map((c) => <Fold key={c.key} name={c.props.chart.title}>{c}</Fold>)}
-          <p className="net-more">
-            To see every panel at once, move, resize or hide one,{' '}
-            <button type="button" className="text-link underline underline-offset-2" onClick={() => setView('advanced')}>show every panel</button>.
-          </p>
-        </div>
-      )}
+      <SharedRead hub={hub} landingHub={landing ? landingHub : null} hidden={!hero} />
+      <PageTabs label="Security" tabs={tabs} />
     </div>
     </KeepPlace>
   )
@@ -203,16 +200,12 @@ export default function Security({ pages = [] }) {
 
 // ---------- the shared read ----------
 
-// One read feeds the list, two panels and two headline numbers, and the critical
-// or high list (severity=high) is a read of its own. When either fails, this one
-// line says what could not be read, and what is older and from when, with the
-// only Try again. What is not on the page (`hidden`, or Novice) is not named.
 function SharedRead({ hub, landingHub, hidden }) {
   const refused = (f) => isNoPermission(f.error)
   const failed = [
     { f: landingHub, parts: hidden ? [] : ['Latest requests'] },
     { f: hub, parts: [
-      ...(hidden ? [] : [...(landingHub ? [] : ['Latest requests']), 'Response summary', 'Threat events by hour']),
+      ...(hidden ? [] : [...(landingHub ? [] : ['Latest requests']), 'Threat events by hour']),
     ] },
   ].filter(({ f, parts }) => parts.length && (f?.dead || f?.old))
   if (!failed.length) return null
@@ -291,7 +284,7 @@ function SeverityHero({ panelId, hub, events }) {
     : sampleCountLabel(hub.data, 'events')
 
   return (
-    <Card panelId={panelId} span={4} title="Threat events by hour" right={unavailable || !eventsKnown(hub.data) ? null : <span className="text-note text-muted">{headCount}</span>}>
+    <Card panelId={panelId} span={6} fit={false} title="Threat events by hour" right={unavailable || !eventsKnown(hub.data) ? null : <span className="text-note text-muted">{headCount}</span>}>
       {hub.loading ? (
         <ChartLoading type="timeBars" />
       ) : unavailable ? (
@@ -334,64 +327,6 @@ function SeverityHero({ panelId, hub, events }) {
               listed rows only, so they say so. A capped read's longer scope
               sentence is said once, under the Triage Inbox. */}
           {barsNote && <div className="text-note text-dim mt-2">{barsNote}</div>}
-        </>
-      )}
-    </Card>
-  )
-}
-
-// ---------- kpi stack ----------
-
-function KpiStack({ panelId, hub, events, ids, acks }) {
-  const { COLORS } = useChartTheme()
-  const d = hub.data ?? {}
-  const unackedCrit = events.filter((e, i) => !acks[ids[i]] && String(e.severity).toLowerCase() === 'critical').length
-
-  // The fourth tile was `{ label: 'Total Events', value: d.total ?? events.length }`
-  // and `d.total` was the server's row count, so on a capped window it printed
-  // the page size under the word "Total". Measured live on 2026-08-20: the cap
-  // was being hit and this tile read "Total Events 50" for an hour whose real
-  // count had never been asked for.
-  //
-  // The `?? events.length` fallback is gone with it. That is the shape that let
-  // the bug survive a rename: a consumer that substitutes the rows in hand for a
-  // missing total is printing the sample under the total's label again.
-  const totalCell = totalEventsTile(d, 'Total events', 'Events shown')
-  const scopeNote = sampleScopeNote(d, 'events')
-
-  const cells = [
-    // Red only when there is something to act on; blocked and logged are
-    // counts, not problems, so they stay plain.
-    // Worked out from the listed rows only, so it says so when they are not
-    // every event counted: beside "Critical 1" a bare 0 read as "nothing to
-    // review" (GUI audit R3-C2).
-    { label: 'Critical, not yet reviewed', value: Array.isArray(d.events) ? unackedCrit : undefined, color: unackedCrit > 0 ? COLORS.crit : undefined, scope: events.length < eventsCovered(d) ? `of the ${events.length.toLocaleString()} listed` : null },
-    // The span is said on each figure: Threat feed activity's own Blocked
-    // covers 7 days, and side by side the two read as a contradiction
-    // (GUI audit R2-C2). /api/hub/security reads the last hour (server/data.go).
-    { label: 'Blocked, last hour', value: d.blocked },
-    { label: 'Logged, last hour', value: d.logged },
-    { label: sentenceCase(totalCell.label), value: eventsKnown(d) ? totalCell.value : undefined },
-  ]
-
-  return (
-    <Card panelId={panelId} span={2} title="Response summary">
-      {hub.loading ? <Skeleton h={200} /> : hub.data?.availability === 'error' || (hub.error && !hub.data) ? (
-        <NotRead />
-      ) : (
-        <>
-          <div className="grid grid-cols-2 gap-3">
-            {cells.map((c) => (
-              <div key={c.label}>
-                <div className="text-muted text-note">{c.label}{c.scope ? `, ${c.scope}` : ''}</div>
-                <div className="text-figure font-semibold tracking-tight my-1" style={{ color: c.color }}>{Number.isFinite(c.value) ? c.value.toLocaleString() : 'Not known'}</div>
-              </div>
-            ))}
-          </div>
-          {/* Blocked and Logged cover every event counted. Unacked Critical
-              covers only the listed rows, because acknowledgements are per
-              listed row, and its label says so. */}
-          {scopeNote && <div className="text-note text-dim mt-3">{scopeNote}</div>}
         </>
       )}
     </Card>
@@ -476,9 +411,7 @@ function LookalikeTable({ panelId, lookalikes }) {
 // version dropped the panel from the grid on configured:false. That can only be
 // decided AFTER the first /api/axur answers, so a fetch that fails — the browser
 // aborting it on navigation is enough — left the panel wedged in an error state
-// the 5-minute poll would not revisit; tests/layout-drag.spec.ts caught it as a
-// Security tab with 14 panels instead of 13. Standing chrome, like every other
-// panel here: a reader who does not want it takes it off the page from its ⋯ menu.
+// the 5-minute poll would not revisit. Keep the panel mounted in every state.
 function AxurPanel({ panelId, axur }) {
   const d = axur.data ?? {}
   const rows = Array.isArray(d.vendors) ? d.vendors : []
@@ -995,7 +928,7 @@ function SecurityInventory({ panelId, hub }) {
   const dead = !hub.loading && (body === null || body.availability === 'error')
 
   return (
-    <Card panelId={panelId} span={2} title="Security inventory" note={<>what is configured{hub.error && hub.data && !hub.loading && !dead ? ' · last check failed, showing data from before' : ''}</>}>
+    <Card panelId={panelId} span={6} title="Security inventory" note={<>what is configured{hub.error && hub.data && !hub.loading && !dead ? ' · last check failed, showing data from before' : ''}</>}>
       {hub.loading ? (
         <Skeleton h={200} />
       ) : dead ? (

@@ -186,5 +186,5 @@ export function nothingLine(d) {
   return 'No threat events in the last hour.'
 }
 
-/** "Latest requests, Response summary and Threat events by hour". */
+/** "Latest requests and Threat events by hour". */
 export const sayList = (names) => (names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`)

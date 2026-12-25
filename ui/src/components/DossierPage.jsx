@@ -23,7 +23,6 @@ import { seenOn } from '../lib/ipHistory.js'
 import { searchAddress } from '../lib/historyAddress.js'
 import { countOf } from '../lib/plainWords.js'
 import { checkedLine, cutShort, readingOf, refused } from '../lib/searchReadings.js'
-import { setView, useView } from '../lib/view.js'
 import { isWebsite } from '../lib/websiteBlock.js'
 import './SearchResult.css'
 
@@ -31,10 +30,9 @@ import './SearchResult.css'
 //
 // LAYOUT (new look, step 19): what was found beside one line per source, then
 // for a full address who has had it beside the device (AddressResult.jsx), then
-// every source in full. Advanced draws the sources as one ruled ledger: one row
+// every source in full. The page draws the sources as one ruled ledger: one row
 // per source, three fixed left lanes (jack, name, state), then an identity and
-// exactly three fields. Novice draws the same rows behind each source's name.
-// The tree is the same in both, so a switch reads nothing again.
+// exactly three fields. Each source opens behind its name.
 //
 // FIVE SOURCES, FIVE INDEPENDENT FETCHES. This is decision D3 and it is the
 // reason this file has no combined loading state anywhere in it: each source
@@ -635,36 +633,6 @@ function Jack({ state }) {
   )
 }
 
-const STATE_TONE = {
-  ok: 'text-[var(--color-ok)]',
-  none: 'text-dim',
-  loading: 'text-muted',
-  unsupported: 'text-[var(--pill-warn-fg)]',
-  error: 'text-[var(--pill-warn-fg)]',
-  noquery: 'text-dim',
-  na: 'text-dim',
-}
-
-// ---------------------------------------------------------------------------
-// the ledger grid
-// ---------------------------------------------------------------------------
-//
-// Three fixed lanes then four fluid ones, per the mockup. Below 561px — the
-// mockup's own fold — the fact cells stack under the source name and the jack
-// lane keeps its full-height column, so the vertical scan of five jacks
-// survives the fold instead of being replaced by something else.
-// Split from `LANES` on purpose: the ledger head needs these columns AND
-// `hidden min-[561px]:grid`, and shipping `grid` and `hidden` on the same
-// element leaves which one wins to the order Tailwind happens to emit its
-// display utilities in — a coin flip, not a layout.
-// The seven lanes need 1118px. The fold reads the ledger's own width, because
-// the side menu takes a different share of the window at each screen size.
-const LANE_COLS =
-  'grid-cols-[30px_1fr] ' +
-  '@ledger:grid-cols-[30px_178px_98px_minmax(226px,1.15fr)_minmax(190px,1fr)_minmax(170px,0.9fr)_minmax(226px,1.15fr)]'
-
-const LANES = 'grid ' + LANE_COLS
-
 // `ledger-cell` is a MARKER, not a style. Tailwind emits nothing for it and it
 // changes no pixel; it exists so tests/dossier-page.spec.ts can select every
 // cell that is supposed to sit on the shared inset, including the eleven that
@@ -697,30 +665,12 @@ function SkeletonCell({ w }) {
 
 // The left-hand three lanes: jack, source name, state word. Shared by every row
 // shape below so the three can never drift apart between states.
-function LeftLanes({ state, label }) {
-  return (
-    <>
-      <div className="sr-lane row-start-1 [grid-row:1/span_6] @ledger:[grid-row:auto] flex justify-center items-start @ledger:items-center pt-2 @ledger:pt-0 border-r border-line">
-        <Jack state={state} />
-      </div>
-      <div className={CELL + ' sr-lane text-note font-semibold tracking-[0.05em] text-txt whitespace-nowrap overflow-hidden text-ellipsis'}>
-        {label}
-      </div>
-      <div className={CELL + ' sr-lane text-note font-bold whitespace-nowrap ' + (STATE_TONE[state] ?? '')}>
-        {JACK[state]?.label ?? 'Unavailable'}
-      </div>
-    </>
-  )
-}
-
-// A message that replaces the identity + three fields, spanning the four fluid
-// lanes. Used by every non-ok state.
 function MessageCell({ tone = 'warn', children }) {
   return (
     <div
       className={
         CELL +
-        ' @ledger:col-span-4 @ledger:border-r-0 text-copy ' +
+        ' text-copy ' +
         (tone === 'warn' ? 'text-[var(--pill-warn-fg)]' : 'text-muted')
       }
     >
@@ -771,7 +721,7 @@ function Why({ src, q, state, reason, denied, onRetry }) {
 
 const partId = (key) => `sr-${key}`
 
-// Novice: a source behind its name, which says what it found or that it failed.
+// A source behind its name, which says what it found or that it failed.
 function FoldName({ id, name, res, open, onToggle }) {
   const { word, tone } = readingOf(id, res)
   return (
@@ -783,13 +733,9 @@ function FoldName({ id, name, res, open, onToggle }) {
   )
 }
 
-// One source = one primary row. A source that returns several objects gets
-// continuation rows beneath it with the three left lanes blank, so the five
-// jacks still stack into a single vertical scan (the mockup's stated point) and
-// no real row is silently dropped.
 const MAX_ROWS = 6
 
-function SourceSection({ src, q, run, onResult, onRetry, novice, open, onToggle }) {
+function SourceSection({ src, q, run, onResult, onRetry, open, onToggle }) {
   const res = useSource(src, q, run)
   const { state, rows, reason } = res
 
@@ -812,14 +758,13 @@ function SourceSection({ src, q, run, onResult, onRetry, novice, open, onToggle 
 
   return (
     <div data-dossier-section={src.key} id={partId(src.key)} className="sr-part" tabIndex={-1}>
-      {novice && <FoldName id={src.key} name={src.label} res={res} open={open} onToggle={onToggle} />}
-      <div id={`${partId(src.key)}-body`} className="sr-body" hidden={novice && !open}>
+      <FoldName id={src.key} name={src.label} res={res} open={open} onToggle={onToggle} />
+      <div id={`${partId(src.key)}-body`} className="sr-body" hidden={!open}>
       <div
-        className={LANES + ' sr-row border-b border-line bg-card hover:bg-fill-row-hover'}
+        className="grid sr-row border-b border-line bg-card hover:bg-fill-row-hover"
         data-dossier-source={src.key}
         data-dossier-state={state}
       >
-        <LeftLanes state={state} label={src.label} />
 
         {state === 'loading' && (
           <>
@@ -850,10 +795,7 @@ function SourceSection({ src, q, run, onResult, onRetry, novice, open, onToggle 
 
       {state === 'ok' &&
         shown.slice(1).map((r) => (
-          <div key={r.id} className={LANES + ' sr-row border-b border-line bg-card hover:bg-fill-row-hover'} data-dossier-extra={src.key}>
-            <div className="sr-lane row-start-1 [grid-row:1/span_6] @ledger:[grid-row:auto] border-r border-line" />
-            <div className={CELL + ' sr-lane'} />
-            <div className={CELL + ' sr-lane'} />
+          <div key={r.id} className="grid sr-row border-b border-line bg-card hover:bg-fill-row-hover" data-dossier-extra={src.key}>
             <div className={CELL + ' font-mono text-copy font-semibold text-txt truncate'}>{r.identity ?? DASH}</div>
             {r.fields.map(([k, v, title]) => (
               <FieldCell key={k} k={k} v={v} title={title} />
@@ -862,9 +804,8 @@ function SourceSection({ src, q, run, onResult, onRetry, novice, open, onToggle 
         ))}
 
       {state === 'ok' && moreLine && (
-        <div className={LANES + ' sr-row border-b border-line bg-card'}>
-          <div className="sr-lane border-r border-line" />
-          <div className={CELL + ' @ledger:col-span-6 @ledger:border-r-0 text-note text-muted'}>
+        <div className="grid sr-row border-b border-line bg-card">
+          <div className={CELL + ' text-note text-muted'}>
             {moreLine}
           </div>
         </div>
@@ -1047,7 +988,6 @@ function SearchPage({ params }) {
   const q = address || typed
   const [draft, setDraft] = useState(typed)
   const kind = classifyIndicator(q)
-  const novice = useView() === 'novice'
 
   // The hash is the source of truth: arriving from the palette, from the AI
   // tab, or from a pasted URL all have to fill the box the same way.
@@ -1127,7 +1067,7 @@ function SearchPage({ params }) {
   )
   const checked = checkedLine(SOURCES.map((s) => mine[s.key]))
 
-  // Novice: which sources are open. A reading opens its own and goes to it.
+  // Which sources are open. A reading opens its own and goes to it.
   const [open, setOpen] = useState({})
   const toggle = useCallback((key) => setOpen((o) => ({ ...o, [key]: !o[key] })), [])
   const goTo = (key) => {
@@ -1138,7 +1078,7 @@ function SearchPage({ params }) {
   }
 
   return (
-    <div className="sr w-full px-6 py-5" data-view={novice ? 'novice' : 'advanced'}>
+    <div className="sr w-full px-6 py-5">
       <PageTitle>Search result<span className="sr-only"> — everything about {q || 'one thing'}</span></PageTitle>
 
       {/* The one thing on this page that is for listening rather than reading.
@@ -1201,25 +1141,12 @@ function SearchPage({ params }) {
         <Empty>Type an IP or a hostname above and press Enter to search everything.</Empty>
       )}
 
-      <div className="sr-sources" hidden={novice && !q}>
+      <div className="sr-sources" hidden={!q}>
       {q && <h2>Where this came from</h2>}
 
       <div className="@container">
-      {/* Ledger head */}
-      {!novice && <div className={'hidden @ledger:grid ' + LANE_COLS + ' bg-field border-b border-border'}>
-        <div />
-        {['Source', 'State', 'Identity'].map((h) => (
-          <div key={h} className="ledger-cell h-6 flex items-center px-[var(--sp-ledger-inset)] border-r border-line text-note text-dim font-semibold">
-            {h}
-          </div>
-        ))}
-        <div className="ledger-cell col-span-3 h-6 flex items-center px-[var(--sp-ledger-inset)] text-note text-dim font-semibold">
-          Fields returned by this source
-        </div>
-      </div>}
-
       {SOURCES.map((src) => (
-        <SourceSection key={src.key} src={src} q={q} run={`${run}|${account}|${tries[src.key] ?? 0}`} onResult={report} onRetry={retry} novice={novice} open={open[src.key]} onToggle={toggle} />
+        <SourceSection key={src.key} src={src} q={q} run={`${run}|${account}|${tries[src.key] ?? 0}`} onResult={report} onRetry={retry} open={open[src.key]} onToggle={toggle} />
       ))}
       </div>
 
@@ -1230,18 +1157,12 @@ function SearchPage({ params }) {
           that is the point of the ledger. */}
       {q && (
         <div className="sr-part" id={partId('lookup')}>
-          {novice && <FoldName id="lookup" name="Threat matches and full report" res={mine.entities} open={open.lookup} onToggle={toggle} />}
-          <div id={`${partId('lookup')}-body`} className="sr-body" hidden={novice && !open.lookup}>
+          <FoldName id="lookup" name="Threat matches and full report" res={mine.entities} open={open.lookup} onToggle={toggle} />
+          <div id={`${partId('lookup')}-body`} className="sr-body" hidden={!open.lookup}>
             {address && <p className="sr-more">This is about the address itself. It does not say which device had it at the time: compare the dates with Who has had {address}.</p>}
             <ThreatLookup key={account} q={q} run={run} threat={results.threat} onResult={report} onAgain={again} onKept={setKept} />
           </div>
         </div>
-      )}
-      {novice && q && (
-        <p className="sr-more">
-          To see every source at once,{' '}
-          <button type="button" className="text-link underline underline-offset-2" onClick={() => setView('advanced')}>show every panel</button>.
-        </p>
       )}
       </div>
     </div>

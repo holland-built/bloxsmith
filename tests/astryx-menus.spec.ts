@@ -21,6 +21,7 @@ for (const fail of [false, true]) {
     });
     await page.setViewportSize({ width: 1024, height: 900 });
     await page.goto('/#network');
+    await page.getByRole('tab', { name: /^IP spaces/ }).click();
     const trigger = named(page);
     await trigger.focus();
     await trigger.press('Shift+F10');
@@ -61,6 +62,7 @@ for (const mode of ['light', 'dark']) {
       await page.setViewportSize({ width, height: 900 });
       await page.addInitScript(theme => localStorage.setItem('theme', theme), mode);
       await page.goto('/#network');
+    await page.getByRole('tab', { name: /^IP spaces/ }).click();
       await expect(named(page)).toBeVisible();
       await page.screenshot({ path: `${shots}/${phase}-navigation-${mode}-${width}.png`, animations: 'disabled' });
       await named(page).click({ button: 'right' });
@@ -84,6 +86,7 @@ for (const mode of ['light', 'dark']) {
 test('item: cached menu opens with focus and stays nonmodal', async ({ page }) => {
   await page.setViewportSize({ width: 1024, height: 900 });
   await page.goto('/#network');
+    await page.getByRole('tab', { name: /^IP spaces/ }).click();
   const trigger = named(page);
   for (let pass = 0; pass < 2; pass++) {
     await trigger.focus();
@@ -105,6 +108,7 @@ test.describe('touch screen', () => {
     test(`item: ${standIn ? 'stand-in' : 'Astryx'} menu rows are at least 44px tall`, async ({ page }) => {
       if (standIn) await page.route(chunk, route => route.abort('failed'));
       await page.goto('/#network');
+    await page.getByRole('tab', { name: /^IP spaces/ }).click();
       expect(await page.evaluate(() => matchMedia('(pointer: coarse)').matches)).toBe(true);
       const trigger = named(page);
       await trigger.focus();

@@ -1,0 +1,76 @@
+- tabpanel "Hosts":
+  - paragraph: 3 hosts · 1 not online · 1 Review · 0 unknown
+  - heading "Host Inventory" [level=2]
+  - text: 3 hosts
+  - textbox "Search name or IP":
+    - /placeholder: Search name, IP…
+  - combobox "Filter by type":
+    - option "All types" [selected]
+    - option "On site"
+  - 'button "About: Host Inventory"': "About: ⓘ"
+  - table:
+    - rowgroup:
+      - row "Name IP Status Type":
+        - columnheader "Name":
+          - button "Name"
+        - columnheader "IP":
+          - button "IP"
+        - columnheader "Status":
+          - button "Status"
+        - columnheader "Type"
+    - rowgroup:
+      - row /baseline-host-a \d+\.\d+\.0\.2 Active On site/:
+        - cell "baseline-host-a":
+          - link "baseline-host-a":
+            - /url: "#dossier?kind=server&q=baseline-host-a&id=infra%2Fhost%2Fbaseline-1"
+        - cell /\d+\.\d+\.0\.2/:
+          - link /\d+\.\d+\.0\.2/:
+            - /url: "#dossier?kind=address&q=10.10.0.2"
+        - cell "Active"
+        - cell "On site"
+      - row /baseline-host-b \d+\.\d+\.0\.2 Review On site/:
+        - cell "baseline-host-b":
+          - link "baseline-host-b":
+            - /url: "#dossier?kind=server&q=baseline-host-b&id=infra%2Fhost%2Fbaseline-2"
+        - cell /\d+\.\d+\.0\.2/:
+          - link /\d+\.\d+\.0\.2/:
+            - /url: "#dossier?kind=address&q=10.20.0.2"
+        - cell "Review"
+        - cell "On site"
+      - row /baseline-host-c \d+\.\d+\.0\.2 Not online On site/:
+        - cell "baseline-host-c":
+          - link "baseline-host-c":
+            - /url: "#dossier?kind=server&q=baseline-host-c&id=infra%2Fhost%2Fbaseline-3"
+        - cell /\d+\.\d+\.0\.2/:
+          - link /\d+\.\d+\.0\.2/:
+            - /url: "#dossier?kind=address&q=10.30.0.2"
+        - cell "Not online"
+        - cell "On site"
+  - heading "Host Apps" [level=2]
+  - text: Infoblox Portal 1
+  - 'button "About: Host Apps"': "About: ⓘ"
+  - table:
+    - rowgroup:
+      - row "Name Host ID Apps":
+        - columnheader "Name"
+        - columnheader "Host ID"
+        - columnheader "Apps"
+    - rowgroup:
+      - row "baseline-onprem-a ophid-baseline-1 2":
+        - cell "baseline-onprem-a":
+          - link "baseline-onprem-a":
+            - /url: "#dossier?kind=server&q=baseline-onprem-a"
+        - cell "ophid-baseline-1"
+        - cell "2"
+  - heading "DNS forwarding proxies" [level=2]
+  - text: from the Infoblox Portal 1
+  - 'button "About: DNS forwarding proxies"': "About: ⓘ"
+  - table:
+    - rowgroup:
+      - row "Name Status":
+        - columnheader "Name"
+        - columnheader "Status"
+    - rowgroup:
+      - row "baseline-dfp Online":
+        - cell "baseline-dfp"
+        - cell "Online"

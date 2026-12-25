@@ -116,7 +116,6 @@ var panelSources = []PanelSource{
 
 	// ---- Security ----
 	restPanel("security-threat-events", "Security", "Threat Events by hour", srcEvents, whySample),
-	restPanel("security-response-summary", "Security", "Response Summary", srcEvents, whySample),
 	restPanel("security-inventory", "Security", "Security Inventory", "the security policy, threat list and service lists", "it counts several lists in the app"),
 	restPanel("security-lookalike-domains", "Security", "Lookalike Domains", "Infoblox's lookalike domain service", whyList),
 	{ID: "security-axur-incidents", Page: "Security", Name: "Axur Supplier Risk", Kind: "vendor", Source: "Axur's supplier risk service",

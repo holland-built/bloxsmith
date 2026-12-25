@@ -45,7 +45,7 @@ test('Unclassified is a headline with its share, and one click shows them', asyn
   const asked = await setup(page);
   await page.goto('/#assets');
 
-  const tile = page.getByRole('list', { name: 'Headline numbers' }).getByRole('link', { name: /^Unclassified/ });
+  const tile = page.locator('[data-asset-headline] a');
   await expect(tile).toContainText('636');
   await expect(tile).toContainText('29% of all');
   await tile.click();
@@ -63,7 +63,7 @@ test('Unclassified is a headline with its share, and one click shows them', asyn
 test('types read largest first, top eight, with the rest behind "+29 more"', async ({ page }) => {
   await setup(page);
   await page.goto('/#assets');
-
+  await page.getByRole('tab', { name: /^Coverage/ }).click();
   const list = page.getByRole('list', { name: 'Device types, largest first' });
   const rows = list.getByRole('button');
   await expect(rows).toHaveCount(8);

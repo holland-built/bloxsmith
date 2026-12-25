@@ -62,16 +62,12 @@ Run `scripts/needs-tag.sh` after that rebuild is committed, not before: it skips
 `*.md`, so on the doc edit alone it says `skip`, and only the rebuilt `go/web` makes it say
 `tag`. Customers see the new help text only once it is released.
 
-## E2E_SKIP_LIVE=1 is mandatory
+## Use the isolated browser suite
 
-Worktree or not:
+Use the tabs along the top of a page to switch between groups of panels. In browser tests, select the tab before checking its panels.
 
-```bash
-E2E_SKIP_LIVE=1 npx playwright test
-```
-
-`tests/layout-persist.spec.ts` finds a server by `pgrep` across the whole machine and SIGTERMs
-it. A worktree does not protect the owner's `:8090` from that; only the flag does.
+The suite below sets `E2E_SKIP_LIVE=1` and uses temporary storage for saved charts.
+Keep that flag set so browser checks never need a real tenant.
 
 ## Before pushing a UI change
 

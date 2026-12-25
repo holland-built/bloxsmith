@@ -33,6 +33,7 @@ async function network(page: import('@playwright/test').Page, totals = { subnets
     subnets: SUBNETS, _totals: totals,
   })));
   await page.goto('/#network');
+  await page.getByRole('tab', { name: /^All networks/ }).click();
 }
 
 const table = (page: import('@playwright/test').Page) => page.locator('[data-panel-id="network-exhaustion"]');
@@ -124,6 +125,7 @@ async function dns(page: import('@playwright/test').Page) {
   await page.route('**/api/vault/status*', (route) => fulfillJson(route, { vaultMode: false, ready: true }));
   await page.route('**/api/data*', (route) => fulfillJson(route, dataPayload({ zones: ZONES })));
   await page.goto('/#dns');
+  await page.getByRole('tab', { name: /^Zone details/ }).click();
 }
 
 const zoneCard = (page: import('@playwright/test').Page) => page.locator('[data-panel-id="dns-zones"]');
@@ -188,6 +190,7 @@ test('DNS inline Create waits for the edited value and uses its preview account'
     return fulfillJson(route, { ok: true, record: body, account: 'mock/-' });
   });
   await dns(page);
+  await page.getByRole('tab', { name: /^Zones/ }).click();
   await page.getByRole('button', { name: 'Add record', exact: true }).first().click();
   const panel = page.locator('.inline-change');
   const create = panel.getByRole('button', { name: 'Create' });
@@ -220,6 +223,7 @@ test('network offers the next free address before reserving it', async ({ page }
   });
   await network(page, { subnets: SUBNETS.length, subnetsUnused: 2 });
   // Reserve next free is on the Addresses table, one per network.
+  await page.getByRole('tab', { name: /^Networks/ }).click();
   const nets = page.locator('.quick-nets');
   const networkRow = nets.locator('tbody tr:not(.net-panel)').filter({ hasText: '10.0.0.0' }).last();
   await networkRow.getByRole('button', { name: 'Reserve next free' }).click();

@@ -18,8 +18,8 @@ test.beforeEach(async ({ page }) => {
 // when the upstream threat-event feed is dead. Before this fix, a failed read
 // fell back to Rest.Get's swallow-to-[] behavior and rendered exactly like a
 // clean network with zero threats — a failure that read as safety. These
-// specs prove the three hub-backed Security panels (Threat Events, Response
-// Summary, Latest requests) branch on `availability`, not on the always-null
+// specs prove the two hub-backed Security views (Threat events by hour,
+// Latest requests) branch on `availability`, not on the always-null
 // `.error`, and that one dead feed never blanks the rest of the tab.
 
 function fulfillJson(route: import('@playwright/test').Route, body: unknown) {
@@ -53,9 +53,10 @@ test.describe('Security tab — hub/security availability branching', () => {
     // One row for the one read, with the reason, what it affects and the only Try again.
     const shared = page.locator('[data-shared-read]');
     await expect(shared).toHaveCount(1);
-    await expect(shared).toContainText('Latest requests, Response summary and Threat events by hour could not be read. Threat event information is unavailable.');
+    await expect(shared).toContainText('Latest requests and Threat events by hour could not be read. Threat event information is unavailable.');
     await expect(shared.getByRole('button', { name: 'Try again' })).toBeVisible();
-    for (const at of ['[data-sec-list]', '[data-panel-id="security-response-summary"]', '[data-panel-id="security-threat-events"]']) {
+    await page.getByRole('tab', { name: /^Threats/ }).click();
+    for (const at of ['[data-sec-list]', '[data-panel-id="security-threat-events"]']) {
       const card = page.locator(at);
       await expect(card.locator('[data-not-read]')).toHaveText('Not known, because the security events could not be read.');
       await expect(card).not.toContainText(/No threat events|\b0\b/);
@@ -71,15 +72,12 @@ test.describe('Security tab — hub/security availability branching', () => {
     await page.route('**/api/hub/security*', (route) => fulfillJson(route, HUB_SECURITY_EMPTY_OK));
     await page.goto('/#security');
 
+    await page.getByRole('tab', { name: /^Threats/ }).click();
     const heroCard = page.locator('text=Threat events by hour').locator('..').locator('..');
     await expect(heroCard.getByText(/Couldn't load threat information/i)).toHaveCount(0);
 
-    const summaryCard = page.locator('text=Response summary').locator('..').locator('..');
-    await expect(summaryCard.getByText(/Couldn't load threat information/i)).toHaveCount(0);
-    // Response Summary still renders its zeroed KPI grid rather than a
-    // feed-unavailable card.
-    await expect(summaryCard.getByText('Critical, not yet reviewed', { exact: false })).toBeVisible();
-
+    await expect(page.getByText('Response summary')).toHaveCount(0);
+    await page.getByRole('tab', { name: /^Requests/ }).click();
     const inboxCard = page.locator('[data-sec-list]');
     await expect(inboxCard).toContainText('No threat events in the last hour.');
     await expect(page.locator('[data-shared-read], [data-not-read]')).toHaveCount(0);

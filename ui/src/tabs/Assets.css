@@ -128,7 +128,7 @@ main .as-managed-switch button[aria-pressed="true"] { background: var(--as-choic
 /* One info button on an open device: the one in the corner of the list. */
 .as-device [data-panel-help-toggle] { display: none }
 @media (hover: hover) { .as-close:hover { background: var(--color-fill-row-hover) } }
-/* Advanced has a whole table, so the device goes under it until there is room. */
+/* The device goes below the table until there is room beside it. */
 @media (min-width: 741px) {
 @container net-list (max-width: 1000px) {
   .as-wide > .ev { grid-template-columns: minmax(0, 1fr) }

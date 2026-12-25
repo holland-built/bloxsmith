@@ -676,16 +676,6 @@ const CLAIMS = [
     ],
   },
   {
-    // The tile that used to read "Total Events" over a page size.
-    panel: 'security-response-summary',
-    says: /The last tile says Total events only when the true count is known; otherwise it says Events shown/,
-    file: SECURITY,
-    proofs: [
-      { re: /const totalCell = totalEventsTile\(d, 'Total events', 'Events shown'\)/, expect: 'the tile label is chosen by totalEventsTile, not hardcoded' },
-      { re: /\{ label: sentenceCase\(totalCell\.label\), value: eventsKnown\(d\) \? totalCell\.value : undefined \}/, expect: 'and both its label and value come from that decision' },
-    ],
-  },
-  {
     panel: 'security-threat-events',
     says: /an outside threat list flagged in the last hour/,
     file: GO_DATA,
@@ -805,12 +795,6 @@ const CLAIMS = [
       { re: /export const seriesColours = Object\.freeze\(Array\.from\(\{ length: 8 \}, \(_, i\) => `var\(--color-series-\$\{i \+ 1\}\)`\)\)/, expect: 'the palette starts with series 1, followed by series 2' },
       { re: /upDownBars: entry\([^\n]*chartSizes\.plot, seriesColours,/, expect: 'up and down bars use that ordered palette' },
     ],
-  },
-  {
-    panel: 'security-response-summary',
-    says: /The first figure counts critical events not yet seen, red when there are any/,
-    file: SECURITY,
-    proofs: [{ re: /label: 'Critical, not yet reviewed', value: Array\.isArray\(d\.events\) \? unackedCrit : undefined, color: unackedCrit > 0 \? COLORS\.crit : undefined/, expect: 'the unacked-critical tile is COLORS.crit (red) only when above zero' }],
   },
   {
     panel: 'security-lookalike-domains',

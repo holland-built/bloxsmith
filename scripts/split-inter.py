@@ -1,30 +1,7 @@
 #!/usr/bin/env python3
 # Needs Python with fontTools and brotli installed (pip install fonttools brotli).
-"""Split the Inter variable font into two files by unicode-range.
-
-The app used to ship one 352 KB InterVariable.woff2, and main.jsx holds the
-first draw until it has loaded. Almost every character the app draws is Latin,
-so the first file holds Latin plus the punctuation, arrows and symbols the UI
-itself uses, and the second holds every other character in the font (Greek,
-Cyrillic, Vietnamese and the rest). index.css gives each one a unicode-range,
-so the browser downloads the second only on a page that shows one of its
-characters, and it is still Inter when it does.
-
-Both files keep every glyph, variation axis and OpenType feature for the
-characters they cover (layout features '*', all name records, glyph names), so
-a Latin page draws exactly as before. Glyph names are kept on purpose: without
-them Chrome on macOS drew small text with slightly different anti-aliasing
-(about 2,500 pixels on an Overview screenshot), even though every outline,
-advance and kerning value was the same. With them the screenshots match the
-single file pixel for pixel.
-Kerning between a Latin character and one from the second file is the one
-thing a split cannot keep; no UI string mixes the two.
-
-Needs fontTools with brotli (pip install fonttools brotli). Run from the repo
-root; it rewrites both font files and prints the unicode-range for each, which
-must match the two @font-face rules in ui/src/index.css.
-
-    python3 scripts/split-inter.py
+"""Build the app's local variable fonts. Run from the repo root.
+Inter supplies missing glyphs only. Preserve layout features and glyph names.
 """
 import os
 import sys
@@ -63,7 +40,7 @@ def ranges(cps):
     return ", ".join(out)
 
 
-def write(cps, name):
+def write(source, cps, name):
     opts = subset.Options()
     opts.flavor = "woff2"
     opts.layout_features = ["*"]
@@ -73,7 +50,7 @@ def write(cps, name):
     opts.notdef_outline = True
     opts.glyph_names = True
     opts.recalc_timestamp = False
-    font = subset.load_font(SRC, opts)
+    font = subset.load_font(source, opts)
     sub = subset.Subsetter(opts)
     sub.populate(unicodes=cps)
     sub.subset(font)
@@ -83,12 +60,18 @@ def write(cps, name):
 
 
 def main():
-    cmap = set(TTFont(SRC).getBestCmap())
-    latin = {cp for cp in cmap if any(a <= cp <= b for a, b in LATIN)}
-    other = cmap - latin
     os.makedirs(OUT, exist_ok=True)
-    write(latin, "Inter-latin.woff2")
-    write(other, "Inter-other.woff2")
+    for family in ("Geist", "GeistMono"):
+        source = f"third_party/geist/{family}-Variable.woff2"
+        cmap = set(TTFont(source).getBestCmap())
+        latin = {cp for cp in cmap if any(a <= cp <= b for a, b in LATIN)}
+        write(source, latin, f"{family}-latin.woff2")
+        write(source, cmap - latin, f"{family}-other.woff2")
+        if family == "Geist":
+            fallback = set(TTFont(SRC).getBestCmap()) - cmap
+            symbols = {cp for cp in fallback if any(a <= cp <= b for a, b in LATIN)}
+            write(SRC, symbols, "Inter-symbols.woff2")
+            write(SRC, fallback - symbols, "Inter-other.woff2")
 
 
 if __name__ == "__main__":

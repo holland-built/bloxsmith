@@ -78,7 +78,7 @@ const TABS_WITH_NO_TABLES = new Set<string>();
 const ESTIMATOR_TOLERANCE = 20;
 
 type Violation = {
-  kind: 'overflow' | 'unbounded-clip' | 'panel-too-wide' | 'grid-not-found';
+  kind: 'overflow' | 'unbounded-clip' | 'panel-too-wide' | 'row-not-filled' | 'grid-not-found';
   panel: string;
   detail: string;
 };
@@ -115,6 +115,8 @@ function measureTables(tolerance: number): TableReport[] {
   const reports: TableReport[] = [];
 
   for (const table of tables) {
+    // Visited tabs stay mounted. Only the active group has measurable cells.
+    if (table.closest('[role="tabpanel"][hidden]')) continue;
     const rows = Array.from(table.querySelectorAll('tbody tr'));
     if (rows.length === 0) continue; // no data loaded yet — skip, don't fail
 
@@ -273,7 +275,13 @@ function measureTables(tolerance: number): TableReport[] {
     // the panel actually has spare — `shortfall` is that squeeze, added back so
     // both sides of the comparison are the same quantity.
     const budget = Math.max(0, headFloor - needTotal) + trackPlusGap + grownTracks * trackPlusGap + shortfall + tolerance;
-    if (!zones && wastedWidth > budget) {
+    // A tab owns the whole row. Check that exact width instead of budgeting
+    // spare tracks as if another card could sit alongside it.
+    const fullRow = table.closest('.page-panels > [data-panel-id]');
+    if (fullRow) {
+      const gap = fullRow.parentElement!.getBoundingClientRect().width - fullRow.getBoundingClientRect().width;
+      if (Math.abs(gap) > 1) violations.push({ kind: 'row-not-filled', panel, detail: `row and card widths differ by ${gap}px` });
+    } else if (!zones && wastedWidth > budget) {
       violations.push({
         kind: 'panel-too-wide',
         panel,
@@ -319,7 +327,14 @@ test.describe('table column sizing', () => {
         const reports = await page.evaluate(measureTables, ESTIMATOR_TOLERANCE);
         if (tab === 'dns') {
           expect(reports.some(r => r.panel === 'Zone list')).toBe(true);
-          expect(reports.some(r => r.panel !== 'Zone list')).toBe(true);
+          for (const [group, id] of [['Zone details', 'dns-dnssec-health'], ['Traffic', 'dns-services'], ['Other lists', 'dns-rpz']]) {
+            await page.getByRole('tab', { name: new RegExp('^' + group) }).click();
+            await expect(page.locator(`[data-panel-id="${id}"] tbody tr`).first()).toBeVisible();
+            const more = await page.evaluate(measureTables, ESTIMATOR_TOLERANCE);
+            expect(more.some(r => r.panel !== 'Zone list')).toBe(true);
+            reports.push(...more);
+          }
+          await page.getByRole('tab', { name: /^Zones/ }).click();
           const gap = await page.locator('.quick-zones table').evaluate(table =>
             Math.abs(table.getBoundingClientRect().width - table.parentElement!.clientWidth));
           expect(gap).toBeLessThanOrEqual(1);
@@ -390,6 +405,9 @@ test.describe('breakpoint transitions', () => {
 
       await page.setViewportSize({ width: TRANSITION_STEPS[0].width, height: 2400 });
       await page.goto(`/#${tab}`);
+      if (tab === 'network') await page.getByRole('tab', { name: /^All networks/ }).click();
+      if (tab === 'infra') await page.getByRole('tab', { name: /^Hosts/ }).click();
+      if (tab === 'security') await page.getByRole('tab', { name: /^Threats/ }).click();
       await expect(page.locator('h1').first()).toBeVisible();
       await page
         .waitForFunction(

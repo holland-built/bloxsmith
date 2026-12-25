@@ -1,12 +1,12 @@
 import { mkdirSync } from 'node:fs';
-import { test, expect, showEveryPanel } from './fixtures';
+import { test, expect } from './fixtures';
 import type { Page } from '@playwright/test';
 import { FIXED_NOW, installBaselineWorld } from './page-fixtures';
 import { confirmSite, openEvent, siteReview, stubBlockCheck } from './block-helpers';
 
 // Security leads with one table of names (2026-12-23, the calm look of DNS):
 // critical or high first, then newest; a row opens its details under it; the
-// other panels on the page in Advanced and behind their names in Novice.
+// other panels grouped in tabs.
 // Numbers in the names are the checks in mockups/new-look/checks-18.md,
 // letters those in checks-list-pages.md. The words are also pinned without a
 // browser in ui/src/lib/securityEvents.test.js. Every answer is made up.
@@ -38,10 +38,9 @@ const detail = (page: Page) => panel(page).locator('.sec-open');
 const fact = (page: Page, name: string) => detail(page).locator('dt', { hasText: name }).locator('xpath=following-sibling::dd[1]');
 const summary = (page: Page) => panel(page).locator('[data-sec-summary]');
 const shared = (page: Page) => page.locator('[data-shared-read]');
-const fold = (page: Page, name: string) => page.locator('.net-fold > summary').filter({ hasText: name });
+const tab = (page: Page, name: string) => page.getByRole('tab', { name: new RegExp('^' + name) });
 // Against the width that was asked for: on a phone innerWidth grows with a page that is too wide.
 const noSideways = async (page: Page) => expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize()!.width);
-const toView = (page: Page, view: 'Novice' | 'Advanced') => showEveryPanel(page, view === 'Advanced');
 
 type Answer = { status?: number; json?: unknown };
 let asked: string[] = [];
@@ -108,11 +107,12 @@ test('2 H: one failed shared read gives one Try again for its own reading, and t
   answer = () => ({ json: DEAD });
   await page.goto('/#security');
   await expect(shared(page)).toHaveCount(1);
-  await expect(shared(page)).toHaveText(/^Latest requests, Response summary and Threat events by hour could not be read\. Threat event information is unavailable\./);
+  await expect(shared(page)).toHaveText(/^Latest requests and Threat events by hour could not be read\. Threat event information is unavailable\./);
   // The time beside the page's name does not call a failed read an update.
   await expect(page.locator('[data-updated]').first()).toHaveText('Information is unavailable');
+  await page.getByRole('tab', { name: /^Threats/ }).click();
   await expect(page.locator('main').getByRole('button', { name: 'Try again' })).toHaveCount(1);
-  await expect(page.locator('[data-not-read]')).toHaveCount(3);
+  await expect(page.locator('[data-not-read]')).toHaveCount(2);
   await expect(page.locator('main')).not.toContainText(/No threat events|Last hour: 0/);
   await expect(panel(page, 'security-lookalike-domains')).toContainText('baselíne.example');
   await page.waitForLoadState('networkidle');
@@ -129,6 +129,7 @@ test('H: a refused read says why, points to Settings and offers no Try again', a
   await page.route('**/api/csp/exposures*', (r) => r.fulfill({ status: 403, json: {} }));
   await page.goto('/#security');
   await expect(shared(page)).toContainText("You don't have permission to see this. Check the key in Settings.");
+  await page.getByRole('tab', { name: /^Exposure/ }).click();
   await expect(panel(page, 'security-exposures')).toContainText('No permission');
   for (const part of [shared(page), panel(page, 'security-exposures')]) await expect(part.getByRole('button', { name: 'Try again' })).toHaveCount(0);
 });
@@ -139,6 +140,7 @@ test('H: another panel that fails asks again for its own reading only', async ({
   for (const path of ['exposures', 'asset-risk']) await page.route(`**/api/csp/${path}*`, (r) => (down ? r.fulfill({ json: { status: 'error', availability: 'error', reason: 'Test reason', data: {} } }) : r.fallback()));
   await open(page);
   await expect(shared(page)).toHaveCount(0);
+  await page.getByRole('tab', { name: /^Exposure/ }).click();
   await expect(panel(page, 'security-exposures')).toContainText('Test reason');
   await page.waitForLoadState('networkidle');
   down = false;
@@ -146,6 +148,7 @@ test('H: another panel that fails asks again for its own reading only', async ({
   await panel(page, 'security-exposures').getByRole('button', { name: 'Try again' }).click();
   await expect(panel(page, 'security-exposures')).toContainText('No exposures found');
   expect(asked.filter((u) => u.startsWith('/api/csp/'))).toEqual(['/api/csp/exposures']);
+  await page.getByRole('tab', { name: /^Devices/ }).click();
   await expect(panel(page, 'security-asset-risk')).toContainText("Couldn't load Device risk information");
 });
 
@@ -158,8 +161,8 @@ test('3 A: empty, unknown and capped each have their own words, never 0', async 
   await page.reload();
   await expect(summary(page)).toHaveText('Last hour: blocked not known · critical or high not known');
   await expect(panel(page)).toContainText('Not every event could be read, so this is not known.');
-  await expect(panel(page, 'security-response-summary').getByText('Not known', { exact: true })).toHaveCount(4);
-  for (const id of [undefined, 'security-response-summary', 'security-threat-events']) await expect(panel(page, id)).not.toContainText(/No threat events|\b0\b/);
+  await page.getByRole('tab', { name: /^Threats/ }).click();
+  for (const id of [undefined, 'security-threat-events']) await expect(panel(page, id)).not.toContainText(/No threat events|\b0\b/);
   await page.goto('/#security?severity=high');
   await expect(panel(page)).toContainText('the critical and high events are not known');
   await expect(panel(page)).not.toContainText(/No critical or high|None in/);
@@ -184,7 +187,7 @@ test('3 C F: a refresh that fails keeps the events and says when they are from',
   for (const bad of [{ json: DEAD }, { status: 500, json: {} }]) {
     answer = () => bad;
     await page.getByRole('button', { name: /Refresh now/ }).first().click();
-    await expect(shared(page)).toContainText(/^Latest requests, Response summary and Threat events by hour could not be refreshed and show the reading from today, 7:00 AM\./);
+    await expect(shared(page)).toContainText(/^Latest requests and Threat events by hour could not be refreshed and show the reading from today, 7:00 AM\./);
     await expect(page.locator('[data-updated]').first()).toHaveText(/^Couldn't refresh · /);
     await expect(rows(page)).toHaveCount(10);
     await expect(detail(page).getByRole('heading')).toHaveText('store.baseline.example');
@@ -208,17 +211,14 @@ test('C: new events on top never change the details being read, and one that goe
   await expect(detail(page)).toHaveCount(0);
 });
 
-test('4: Mark as seen is for this visit, counts down the summary, and sends nothing', async ({ page }) => {
+test('4: Mark as seen is for this visit, and sends nothing', async ({ page }) => {
   await world(page);
   await open(page);
   await openEvent(page, 'store.baseline.example');
-  const unreviewed = panel(page, 'security-response-summary').getByText('Critical, not yet reviewed').locator('xpath=following-sibling::div[1]');
-  await expect(unreviewed).toHaveText('1');
   await page.waitForLoadState('networkidle');
   asked = [];
   await detail(page).getByRole('button', { name: 'Mark as seen' }).click();
   await expect(row(page, 'store.baseline.example')).toContainText('Seen');
-  await expect(unreviewed).toHaveText('0');
   await expect(detail(page)).toContainText('Seen is for this visit only. It changes nothing in Infoblox and does not block anything.');
   await detail(page).getByRole('button', { name: 'Mark as not seen' }).click();
   await expect(row(page, 'store.baseline.example')).not.toContainText('Seen');
@@ -238,19 +238,15 @@ test('review 1: alike events are one row that counts them, and Seen marks the re
   await expect(rows(page)).toHaveCount(1);
   await expect(row(page, 'twin.example')).toContainText('3 requests');
   await expect(row(page, 'twin.example')).toContainText('2 devices');
-  const unreviewed = panel(page, 'security-response-summary').getByText('Critical, not yet reviewed').locator('xpath=following-sibling::div[1]');
-  await expect(unreviewed).toHaveText('3');
   await openEvent(page, 'twin.example');
   await detail(page).getByRole('button', { name: 'Mark as seen' }).click();
   // Only the request on screen: the row is Seen once every request in it is.
-  await expect(unreviewed).toHaveText('2');
   await expect(row(page, 'twin.example')).not.toContainText('Seen');
   await detail(page).locator('.sec-others button').first().click();
   await detail(page).getByRole('button', { name: 'Mark as seen' }).click();
   await detail(page).locator('.sec-others button', { hasText: 'laptop-b' }).click();
   await expect(fact(page, 'Device at that time')).toHaveText('laptop-b');
   await detail(page).getByRole('button', { name: 'Mark as seen' }).click();
-  await expect(unreviewed).toHaveText('0');
   await expect(row(page, 'twin.example')).toContainText('Seen');
   // The critical or high list knows the same events.
   await page.goto('/#security?severity=high');
@@ -263,10 +259,9 @@ test('review 1: alike events are one row that counts them, and Seen marks the re
   await page.getByRole('button', { name: /Refresh now/ }).first().click();
   await expect(row(page, 'twin.example')).toContainText('2 requests');
   await expect(detail(page).getByRole('button', { name: 'Mark as not seen' })).toBeVisible();
-  await expect(unreviewed).toHaveText('0');
   // Another account starts with nothing marked.
   await page.evaluate(() => window.dispatchEvent(new Event('bx:tenant-changed')));
-  await expect(unreviewed).toHaveText('2');
+  await expect(row(page, 'twin.example')).not.toContainText('Seen');
 });
 
 test('review 4: a device search opens that device\'s request, and each other request opens in its place', async ({ page }) => {
@@ -310,20 +305,19 @@ test('review 2: a read that never worked and an older one are each said, with on
   await expect(shared(page)).toContainText('Latest requests could not be read.');
   answer = () => ({ json: DEAD });
   await page.getByRole('button', { name: /Refresh now/ }).first().click();
-  await expect(shared(page)).toContainText(/Response summary and Threat events by hour could not be refreshed and show the reading from today, 7:00 AM\./);
+  await expect(shared(page)).toContainText(/Threat events by hour could not be refreshed and show the reading from today, 7:00 AM\./);
   await expect(shared(page)).toContainText('Latest requests could not be read.');
   await expect(shared(page)).toHaveCount(1);
   await expect(shared(page).getByRole('button', { name: 'Try again' })).toHaveCount(1);
 });
 
-for (const view of ['novice', 'advanced'] as const) {
-  test(`review 4: without Threat Defense a failed read names only what is on the page, in ${view}`, async ({ page }) => {
-    await page.addInitScript((v) => localStorage.setItem('bloxsmith.panels', v), view);
+{
+  test(`review 4: without Threat Defense a failed read names only what is on the page`, async ({ page }) => {
     await world(page);
     await page.route('**/api/service-inventory', (r) => r.fulfill({ json: { availability: 'ok', service_types: ['dhcp', 'dns'] } }));
     answer = () => ({ json: DEAD });
     await page.goto('/#security');
-    await expect(page.getByTestId('hidden-panels')).toContainText('3 panels hidden');
+    await expect(page.getByTestId('hidden-panels')).toContainText('2 panels hidden');
     await expect(page.locator('[data-updated]').first()).toHaveText('Information is unavailable');
     await expect(shared(page)).toHaveCount(0);
   });
@@ -388,38 +382,46 @@ test('6: the device and time are the event\'s own, and looking the device up say
   await expect(detail(page).getByRole('link', { name: 'Look up the device now' })).toHaveCount(0);
 });
 
-const PANELS = [['Response summary', 'security-response-summary'], ['Threat events by hour', 'security-threat-events'], ['Threat list activity', 'security-threat-feed-activity'],
-  ['Threat insights', 'security-soc-insights'], ['Lookalike domains', 'security-lookalike-domains'], ['Axur supplier risk', 'security-axur-incidents'], ['Exposures', 'security-exposures'],
-  ['Device risk', 'security-asset-risk'], ['Exposure by severity', 'security-ctem-exposure'], ['Device insights', 'security-asset-insights'], ['Exposed surface', 'security-exposed-surface'],
-  ['Devices checked for exposure', 'security-ctem-assets'], ['Security inventory', 'security-inventory']];
+const PANELS = {
+  Threats: ['threat-events', 'threat-feed-activity', 'soc-insights', 'lookalike-domains', 'axur-incidents'],
+  Exposure: ['exposures', 'ctem-exposure', 'exposed-surface'],
+  Devices: ['asset-risk', 'asset-insights', 'ctem-assets'],
+  Setup: ['inventory'],
+};
 
 test('7: a missing Axur key says how to add it', async ({ page }) => {
   await world(page);
   await page.route('**/api/axur*', (r) => r.fulfill({ json: { configured: false } }));
   await open(page);
+  await page.getByRole('tab', { name: /^Threats/ }).click();
   await expect(panel(page, 'security-axur-incidents')).toContainText('Axur needs a key. Add it in Settings > Integrations > Axur (brand protection).');
   await expect(page.locator('[data-sec-other]')).not.toContainText('credentials');
 });
 
-test.describe('Novice', () => {
-  test.use({ view: 'novice' });
+test.describe('page tabs', () => {
 
-  test('7 I: every other panel is one named click away, and Advanced has them all', async ({ page }) => {
+  test('7 I: each tab opens its panels in order without layout controls', async ({ page }) => {
+    await page.setViewportSize({ width: 1024, height: 900 });
     await world(page);
     await page.route('**/api/csp/asset-risk*', (r) => r.fulfill({ json: { status: 'error' } }));
     await open(page);
     await expect(summary(page)).toHaveText('Last hour: 12 blocked · 3 critical or high');
-    await expect(page.getByRole('button', { name: 'Arrange panels' })).toHaveCount(0);
-    await expect(page.locator('.net-fold > summary')).toHaveText(PANELS.map(([n]) => (n === 'Device risk' ? `${n} Couldn't read it` : n)));
-    for (const [name, id] of PANELS) {
-      await expect(panel(page, id)).toHaveCount(0);
-      await page.locator('.net-fold > summary').getByText(new RegExp(`^${name}`)).click();
-      await expect(panel(page, id)).toBeVisible();
+    await expect(page.getByRole('tablist', { name: 'Security' }).getByRole('tab')).toHaveText(['Requests', 'Threats', 'Exposure', "Devices Couldn't read it", 'Setup']);
+    for (const [name, ids] of Object.entries(PANELS)) {
+      for (const id of ids) await expect(panel(page, 'security-' + id)).toHaveCount(0);
+      await tab(page, name).click();
+      await expect(tab(page, name)).toHaveAttribute('aria-selected', 'true');
+      const cards = page.getByRole('tabpanel').locator('[data-panel-id]');
+      await expect(cards).toHaveCount(ids.length);
+      for (const [i, id] of ids.entries()) {
+        await expect(cards.nth(i)).toHaveAttribute('data-panel-id', 'security-' + id);
+        await expect(cards.nth(i)).toBeVisible();
+      }
       await noSideways(page);
     }
-    await page.getByRole('button', { name: 'show every panel' }).click();
-    for (const [, id] of PANELS) await expect(panel(page, id)).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Arrange panels' })).toBeVisible();
+    await expect(page.locator('main [data-panel-menu], main [data-layout-arrange], main .net-fold')).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Arrange panels' })).toHaveCount(0);
+    await expect(page.locator('main')).not.toContainText('show every panel');
   });
 
   test('7: the numbers with no page of their own open their panel', async ({ page }) => {
@@ -429,22 +431,25 @@ test.describe('Novice', () => {
     await expect(other).toHaveText('1 suspicious lookalike · No exposures reported · 9 exposed credentials from 2 suppliers');
     await other.getByRole('button', { name: '9 exposed credentials from 2 suppliers' }).click();
     await expect(panel(page, 'security-axur-incidents')).toBeVisible();
-    await expect(page.locator('.net-fold[open]')).toHaveCount(1);
+    await expect(tab(page, 'Threats')).toHaveAttribute('aria-selected', 'true');
+    await tab(page, 'Requests').click();
+    await other.getByRole('button', { name: /exposed credentials/ }).click();
+    await expect(panel(page, 'security-axur-incidents')).toBeFocused();
+    await expect(panel(page, 'security-axur-incidents')).toBeInViewport();
   });
 
-  test('2: the closed names say which of them the failed read hits', async ({ page }) => {
+  test('2: the tabs flag which views the failed read hits', async ({ page }) => {
     await world(page);
     answer = () => ({ json: DEAD });
     await page.goto('/#security');
-    await expect(shared(page)).toContainText('Latest requests, Response summary and Threat events by hour could not be read.');
-    for (const name of ['Response summary', 'Threat events by hour']) await expect(fold(page, name)).toContainText("Couldn't read it");
-    await expect(fold(page, 'Lookalike domains')).not.toContainText("Couldn't");
+    await expect(shared(page)).toContainText('Latest requests and Threat events by hour could not be read.');
+    for (const name of ['Requests', 'Threats']) await expect(tab(page, name)).toContainText("Couldn't read it");
+    await expect(tab(page, 'Exposure')).not.toContainText("Couldn't");
   });
 });
 
-for (const view of ['novice', 'advanced'] as const) {
-  test(`8 G: severity=high lands on the same events, also with Back, in ${view}`, async ({ page }) => {
-    await page.addInitScript((v) => localStorage.setItem('bloxsmith.panels', v), view);
+{
+  test(`8 G: severity=high lands on the same events, also with Back,`, async ({ page }) => {
     await world(page);
     const serious = hub(TWENTY, { events: TWENTY.filter((e) => /HIGH|CRITICAL/.test(e.severity)), returned: 3 });
     answer = (high) => ({ json: high ? serious : hub(TWENTY) });
@@ -460,23 +465,29 @@ for (const view of ['novice', 'advanced'] as const) {
   });
 }
 
-test('D E: a view switch keeps the open row and the filter text, and picking rows reads nothing', async ({ page }) => {
+test('D E: the filter stays with the open row, and picking rows reads nothing', async ({ page }) => {
   await world(page);
   await open(page);
   await panel(page).getByRole('textbox', { name: 'Filter names or devices' }).fill('baseline');
   await openEvent(page, SITE);
   await page.waitForLoadState('networkidle');
   asked = [];
-  for (const view of ['Novice', 'Advanced'] as const) {
-    await toView(page, view);
+  await tab(page, 'Requests').focus();
+  for (const [key, name] of [['ArrowRight', 'Threats'], ['End', 'Setup'], ['ArrowRight', 'Requests'], ['ArrowLeft', 'Setup'], ['Home', 'Requests']]) {
+    await page.keyboard.press(key);
+    await expect(tab(page, name)).toBeFocused();
+    await expect(tab(page, name)).toHaveAttribute('aria-selected', 'true');
+    await expect(tab(page, name)).toHaveCSS('outline-style', 'solid');
+    await expect(page.getByRole('tabpanel', { name })).toBeVisible();
+  }
+  {
     await expect(detail(page).getByRole('heading')).toHaveText(SITE);
     await expect(panel(page).getByRole('textbox', { name: 'Filter names or devices' })).toHaveValue('baseline');
   }
   await openEvent(page, 'bad.baseline.example');
   await openEvent(page, 'store.baseline.example');
   await page.waitForTimeout(300);
-  // The grid of every panel reads its saved order when it first appears; nothing else is read.
-  expect(asked.filter((u) => !u.startsWith('/api/vault') && u !== '/api/data' && u !== '/api/views')).toEqual([]);
+  expect(asked.filter((u) => !u.startsWith('/api/vault') && u !== '/api/data')).toEqual([]);
   expect(writes).toEqual([]);
 });
 
@@ -506,10 +517,10 @@ test('J: the list works from the keyboard', async ({ page }) => {
   await expect(button).toBeFocused();
 });
 
-for (const view of ['novice', 'advanced'] as const) for (const theme of ['light', 'dark'] as const) test(`J: pictures, no sideways scroll, 4.5:1 text and no button under 24px, ${view} ${theme}`, async ({ browser, baseURL }) => {
+for (const theme of ['light', 'dark'] as const) test(`J: pictures, no sideways scroll, 4.5:1 text and no button under 24px ${theme}`, async ({ browser, baseURL }) => {
   const ctx = await browser.newContext({ baseURL, viewport: { width: 1024, height: 900 }, locale: 'en-US', timezoneId: 'America/New_York' });
   const page = await ctx.newPage();
-  await page.addInitScript(([v, t]) => { localStorage.setItem('bloxsmith.panels', v); localStorage.setItem('theme', t); }, [view, theme]);
+  await page.addInitScript(t => localStorage.setItem('theme', t), theme);
   await world(page);
   await open(page);
   const out = process.env.LOOK18_SHOTS;
@@ -517,7 +528,7 @@ for (const view of ['novice', 'advanced'] as const) for (const theme of ['light'
   const shot = async (name: string) => {
     if (!out) return;
     await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
-    await page.screenshot({ path: `${out}/${name}-${theme}-${view}.png`, fullPage: true });
+    await page.screenshot({ path: `${out}/${name}-${theme}.png`, fullPage: true });
   };
   for (const width of [1000, 1440]) {
     await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
@@ -526,7 +537,7 @@ for (const view of ['novice', 'advanced'] as const) for (const theme of ['light'
   }
   await page.setViewportSize({ width: 1024, height: 900 });
   const faults = () => page.evaluate(() => {
-    const scope = [...document.querySelectorAll('.sec-calm, .sec-other, .net-folds, .sec-read')];
+    const scope = [...document.querySelectorAll('.sec-calm, .sec-other, .page-tabs, .sec-read')];
     const c = document.createElement('canvas').getContext('2d', { willReadFrequently: true })!;
     const px = (v: string) => { c.clearRect(0, 0, 1, 1); c.fillStyle = v; c.fillRect(0, 0, 1, 1); return [...c.getImageData(0, 0, 1, 1).data]; };
     const lum = (p: number[]) => { const [r, g, b] = p.slice(0, 3).map((v) => { v /= 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
@@ -539,7 +550,7 @@ for (const view of ['novice', 'advanced'] as const) for (const theme of ['light'
       const ratio = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
       if (ratio < 4.5) bad.push(`${ratio.toFixed(2)} ${el.textContent!.trim().slice(0, 30)}`);
     }
-    for (const el of scope.flatMap((s) => [...s.querySelectorAll<HTMLElement>('.sec-calm tbody tr, .sec-calm td > button, summary, .sec-actions > a, .sec-actions button')])) {
+    for (const el of scope.flatMap((s) => [...s.querySelectorAll<HTMLElement>('.sec-calm tbody tr, .sec-calm td > button, [role=tab], .sec-actions > a, .sec-actions button')])) {
       if (el.offsetHeight && el.offsetHeight < 24) bad.push(`${el.offsetHeight}px ${el.textContent!.trim().slice(0, 30)}`);
     }
     return bad;

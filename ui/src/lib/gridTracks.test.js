@@ -150,18 +150,6 @@ test('every grid-cols utility on the card grid has a --grid-tracks to match, at 
   }
 })
 
-test('the widest storable span still fits the widest breakpoint', () => {
-  // MAX_SPAN (lib/layout.js) is what a saved layout may hold. If the grid ever
-  // declared fewer columns than that at its widest, a span the operator can
-  // store could never be rendered anywhere — clampSpan would silently cap it at
-  // every width and widthAnnouncement would say "needs a wider window" about a
-  // window that does not exist.
-  const widest = Math.max(...Object.values(declaredColumns()))
-  const layout = fs.readFileSync(path.join(here, 'layout.js'), 'utf8')
-  const max = Number(/export const MAX_SPAN = (\d+)/.exec(layout)[1])
-  assert.equal(widest, max, `the card grid's widest breakpoint declares ${widest} columns but MAX_SPAN is ${max}`)
-})
-
 test('the implicit-column assumption is made true by construction', () => {
   // readGeometry no longer parses gridTemplateColumns, so an implicit column can
   // no longer raise the track count. This keeps one from taking visible WIDTH in

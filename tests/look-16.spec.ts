@@ -1,11 +1,10 @@
-import { test, expect, showEveryPanel } from './fixtures';
+import { test, expect } from './fixtures';
 import type { Page } from '@playwright/test';
 import { dataPayload, FIXED_NOW, installBaselineWorld } from './page-fixtures';
 import { pickOption } from './pick-option';
 
 // Networks leads with the fullest networks (2026-12-13, step 16): the
-// shared list beside one network, the other panels on the page in Advanced and
-// behind their names in Novice. Counting, sorting and the words are also pinned
+// shared list beside one network, the other panels grouped in tabs. Counting, sorting and the words are also pinned
 // without a browser in ui/src/lib/networkRows.test.js. Every answer is made up.
 
 test.use({ timezoneId: 'America/New_York', locale: 'en-US' });
@@ -26,8 +25,6 @@ const first = (page: Page) => rows(page).first().locator('.ev-name');
 const detail = (page: Page) => panel(page).getByRole('region', { name: / details$/ });
 const find = (page: Page) => panel(page).getByRole('searchbox', { name: 'Find a network' });
 const show = (page: Page) => detail(page).getByRole('button', { name: 'Show', exact: true }).click();
-const toView = (page: Page, view: 'Novice' | 'Advanced') => showEveryPanel(page, view === 'Advanced');
-const fold = (page: Page, name: string) => page.locator('.net-fold > summary', { hasText: name });
 // Against the width that was asked for: on a phone innerWidth grows with a page that is too wide.
 const noSideways = async (page: Page) => expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize()!.width);
 
@@ -51,16 +48,15 @@ async function world(page: Page, subnets: Net[], totals: Record<string, unknown>
     if (r.method() !== 'GET') writes.push(`${r.method()} ${u.pathname}`);
   });
 }
-// In the short view the full list is under Addresses' table, behind its name.
 async function openEvery(page: Page) {
-  await expect(page.locator('.quick-nets tbody tr').first()).toBeVisible({ timeout: 20_000 });
-  const every = page.getByRole('button', { name: 'Every network' });
-  if (await every.count() && (await every.getAttribute('aria-expanded')) === 'false') await every.click();
+  const every = page.getByRole('tab', { name: /^All networks/ });
+  await expect(every).toBeVisible();
+  if (await every.getAttribute('aria-selected') !== 'true') await every.click();
 }
 async function open(page: Page, hash = '#network', { list = true } = {}) {
   await page.goto(`/${hash}`);
-  await expect(page.locator('.quick-nets tbody tr').first()).toBeVisible({ timeout: 20_000 });
-  if (!list) return;
+  await expect(page.getByRole('tablist', { name: 'Addresses' })).toBeVisible();
+  if (!list || hash.includes('plan=')) return;
   await openEvery(page);
   await expect(rows(page).first()).toBeVisible({ timeout: 20_000 });
 }
@@ -137,9 +133,7 @@ test('3: a partial read says how much was read, and the totals are the server\'s
   await world(page, SIXTEEN, { subnets: 72414, subnetsWarn: 40 });
   await open(page);
   await expect(panel(page).locator('[data-net-partial]')).toHaveText('16 of 72,414 networks read. Some of the fullest may be missing.');
-  const strip = page.getByRole('list', { name: 'Headline numbers' });
-  await expect(strip.getByRole('button', { name: 'Networks 72,414' })).toBeVisible();
-  await expect(strip.getByRole('button', { name: '≥90% (of loaded) 1' })).toBeVisible();
+  await expect(page.locator('[data-net-summary]')).toContainText('72,414 networks · 1 at 90% or more of those read');
 });
 
 test('3: a later read that fails keeps the rows and says when they are from', async ({ page }) => {
@@ -231,15 +225,13 @@ test('7: Back, reload and a shared link return to the same row, sort, find text 
   await page.reload();
   await same(page);
   const other = await context.newPage();
-  await other.addInitScript(() => localStorage.setItem('bloxsmith.panels', 'advanced'));
   await world(other, MANY);
   await other.goto(link);
   await same(other);
 });
 
-test('8: old addresses open their filtered place in Novice too, with Show all', async ({ page }) => {
+test('8: old addresses open their filtered place, with Show all', async ({ page }) => {
   await world(page, SIXTEEN);
-  await page.addInitScript(() => localStorage.setItem('bloxsmith.panels', 'novice'));
   await open(page, '#network?minUtil=80');
   await expect(rows(page)).toHaveCount(4);
   await expect(panel(page).locator('[data-landing-filter]')).toContainText('4 networks are 80% full or more, not counting tiny networks.');
@@ -259,30 +251,30 @@ test('8: old addresses open their filtered place in Novice too, with Show all', 
   await expect(page.getByLabel('Search address, hostname, MAC')).toHaveValue('10.20.0.9');
 });
 
-test.describe('Novice', () => {
-  test.use({ view: 'novice' });
+test.describe('page tabs', () => {
 
-  test('9: the list leads, every other panel is one named click away, and Advanced has them all', async ({ page }) => {
+  test('9: the tabs group every panel and retain the lease search', async ({ page }) => {
     await world(page, SIXTEEN);
     await open(page);
-    await expect(panel(page).getByRole('heading', { name: 'Fullest networks first' })).toBeVisible();
+    await expect(panel(page).getByRole('heading', { name: 'Address use' })).toBeVisible();
     await expect(panel(page).locator('[data-net-summary]')).toHaveText('16 networks · 1 at 90% or more · 5 at 70–89% · 2 DHCP leases');
     const PANELS = [['DHCP Leases', 'network-dhcp-leases'], ['DHCP Requests', 'network-dhcp-requests'], ['Utilization Distribution', 'network-utilization-distribution'],
       ['IP spaces, most used', 'network-ipam-spaces'], ['Overlapping ranges', 'network-overlaps'], ['Cloud: planned vs built', 'network-cloud-plan']];
-    await expect(page.locator('.net-fold > summary')).toHaveText(PANELS.map(([n]) => (n === 'DHCP Requests' ? `${n} Couldn't read all of it` : n))); // one of its made-up reads failed
-    for (const [name, id] of PANELS) {
-      await expect(page.locator(`[data-panel-id="${id}"]`)).toHaveCount(0);
-      await fold(page, name).click();
+    await expect(page.getByRole('tab')).toHaveText(['Networks', 'All networks', "Leases Couldn't read all of it", 'IP spaces']);
+    for (const [, id] of PANELS) {
+      const name = id.includes('dhcp') ? 'Leases' : id.includes('distribution') ? 'All networks' : 'IP spaces';
+      await page.getByRole('tab', { name: new RegExp('^' + name) }).click();
       await expect(page.locator(`[data-panel-id="${id}"]`)).toBeVisible();
       await noSideways(page);
     }
     // Typed here, still there after the switch.
+    await page.getByRole('tab', { name: /^Leases/ }).click();
     await page.getByLabel('Search address, hostname, MAC').fill('baseline-host-b');
-    await page.getByRole('button', { name: 'show every panel' }).click();
-    for (const [, id] of PANELS) await expect(page.locator(`[data-panel-id="${id}"]`)).toBeVisible();
+    await page.getByRole('tab', { name: /^Networks/ }).click();
+    await page.getByRole('tab', { name: /^Leases/ }).click();
     await expect(page.getByLabel('Search address, hostname, MAC')).toHaveValue('baseline-host-b');
-    await expect(page.getByRole('button', { name: 'Arrange panels' })).toBeVisible();
-    await expect(panel(page).getByRole('button', { name: 'Options for Which Networks Run Out First?' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Arrange panels' })).toHaveCount(0);
+    await page.getByRole('tab', { name: /^All networks/ }).click();
     await expect(panel(page).getByRole('button', { name: 'About Which Networks Run Out First?' })).toBeVisible();
   });
 
@@ -305,10 +297,10 @@ test('12: the list works from the keyboard', async ({ page }) => {
   expect(await rows(page).nth(2).evaluate((el) => getComputedStyle(el).outlineStyle)).toBe('solid');
 });
 
-for (const view of ['novice', 'advanced'] as const) for (const theme of ['light', 'dark'] as const) test(`12: no sideways scroll, 4.5:1 text and 44px targets, ${view} ${theme}`, async ({ browser, baseURL }) => {
+for (const theme of ['light', 'dark'] as const) test(`12: no sideways scroll, 4.5:1 text and 44px targets ${theme}`, async ({ browser, baseURL }) => {
   const ctx = await browser.newContext({ baseURL, viewport: { width: 1024, height: 900 }, hasTouch: true, isMobile: true, locale: 'en-US', timezoneId: 'America/New_York' });
   const page = await ctx.newPage();
-  await page.addInitScript(([v, t]) => { localStorage.setItem('bloxsmith.panels', v); localStorage.setItem('theme', t); }, [view, theme]);
+  await page.addInitScript(t => localStorage.setItem('theme', t), theme);
   await world(page, SIXTEEN);
   await open(page);
   for (const width of [1000, 1440]) {
@@ -318,7 +310,7 @@ for (const view of ['novice', 'advanced'] as const) for (const theme of ['light'
   }
   await page.setViewportSize({ width: 1024, height: 900 });
   const bad = await page.evaluate(() => {
-    const scope = [...document.querySelectorAll('.net-list, .net-folds')];
+    const scope = [...document.querySelectorAll('.net-list, .page-tabs')];
     const c = document.createElement('canvas').getContext('2d', { willReadFrequently: true })!;
     const px = (v: string) => { c.clearRect(0, 0, 1, 1); c.fillStyle = v; c.fillRect(0, 0, 1, 1); return [...c.getImageData(0, 0, 1, 1).data]; };
     const lum = (p: number[]) => { const [r, g, b] = p.slice(0, 3).map((v) => { v /= 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
@@ -352,7 +344,7 @@ test('R1: a network with more used than it holds is first and nearly full, its f
   await expect(detail(page).locator('[data-addresses="unknown"]')).toBeVisible();
 });
 
-test('R2: Last checked is when the list was read, through a view switch and an identical refresh', async ({ page }) => {
+test('R2: Last checked is when the list was read, through an identical refresh', async ({ page }) => {
   await world(page, SIXTEEN);
   await page.clock.install({ time: FIXED_NOW });
   await open(page);
@@ -362,7 +354,6 @@ test('R2: Last checked is when the list was read, through a view switch and an i
   let held = true;
   await page.route('**/api/data*', (r) => (held ? undefined : r.fallback()));
   await page.clock.fastForward(10 * 60_000);
-  await toView(page, 'Novice');
   await openEvery(page);
   await expect(checked).toHaveText('Today, 7:00 AM');
   // The same answer again, word for word, is a read.
@@ -372,48 +363,14 @@ test('R2: Last checked is when the list was read, through a view switch and an i
   await expect(rows(page).first()).toBeVisible({ timeout: 20_000 });
   const was = await checked.textContent();
   await page.clock.fastForward(5 * 60_000);
-  await toView(page, 'Advanced');
   await expect(checked).not.toHaveText(was!);
 });
 
-test('R3: a view switch keeps the open row, the find text and the place in the page', async ({ page }) => {
-  await world(page, MANY);
-  await open(page);
-  await find(page).fill('10.100');
-  await rows(page).nth(12).click();
-  await show(page);
-  await expect(detail(page)).toContainText('Corp');
-  const name = await detail(page).getByRole('heading').textContent();
-  await page.waitForTimeout(900);
-  await page.evaluate(() => document.querySelector('[data-ev-row][aria-current]')!.scrollIntoView({ block: 'center' }));
-  expect(await page.evaluate(() => scrollY)).toBeGreaterThan(300);
-  // The same box after the switch, not a new one.
-  await find(page).evaluate((el) => { (el as HTMLElement & { was?: boolean }).was = true; });
-  const place = () => page.evaluate(() => Math.round(document.querySelector('[data-ev-row][aria-current]')!.getBoundingClientRect().top));
-  const before = await place();
-  const reads = asked.length;
-  for (const view of ['Novice', 'Advanced'] as const) {
-    await toView(page, view);
-    await expect(page.getByRole('list', { name: 'Headline numbers' })).toHaveCount(view === 'Novice' ? 0 : 1);
-    await page.waitForTimeout(700);
-    await expect(detail(page).getByRole('heading')).toHaveText(name!);
-    await expect(find(page)).toHaveValue('10.100');
-    await expect(detail(page)).toContainText('Corp');
-    const now = await place();
-    expect(await find(page).evaluate((el) => (el as HTMLElement & { was?: boolean }).was), `${view}: the same find box`).toBe(true);
-    expect(Math.abs(now - before), `${view}: the open row stays where it was (${before}, now ${now})`).toBeLessThanOrEqual(2);
-    // The menu is closed again, and the keyboard is on its button.
-    await expect(page.getByRole('button', { name: 'Parts and settings' })).toBeFocused();
-  }
-  expect(asked.length).toBe(reads);
-});
 
-test('R4: a shared link to a row and a view switch send no details read', async ({ page }) => {
+test('R4: a shared link to a row sends no details read', async ({ page }) => {
   await world(page, SIXTEEN);
   await open(page, '#network?row=ipam%2Fsubnet%2Fo80');
   await expect(detail(page).getByRole('heading')).toHaveText('10.80.0.0/24');
-  await toView(page, 'Novice');
-  await toView(page, 'Advanced');
   await page.waitForLoadState('networkidle');
   expect(asked).toEqual([]);
 });
@@ -473,8 +430,7 @@ test('R6: Show unused networks starts clean, whatever site, sort and text the ad
   await expect(rows(page).locator('.ev-name')).toHaveText(['10.200.0.0/24', '10.201.0.0/24']);
 });
 
-test.describe('Novice, round 2', () => {
-  test.use({ view: 'novice' });
+test.describe('Page tabs, round 2', () => {
 
   test('R7: the next link to a panel opens it again after it was closed, and goes there', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 700 });
@@ -484,7 +440,7 @@ test.describe('Novice, round 2', () => {
     await open(page, '#network?lease=baseline-host-a', { list: false });
     const leases = page.locator('[data-panel-id="network-dhcp-leases"]');
     await expect(leases).toBeInViewport();
-    await fold(page, 'DHCP Leases').click();
+    await page.getByRole('tab', { name: /^Networks/ }).click();
     await expect(leases).toBeHidden();
     await page.evaluate(() => { scrollTo(0, 0); location.hash = '#network?lease=baseline-host-b'; });
     await expect(leases).toBeInViewport();
@@ -492,7 +448,7 @@ test.describe('Novice, round 2', () => {
     const overlaps = page.locator('[data-panel-id="network-overlaps"]');
     await page.evaluate(() => { location.hash = '#network?overlaps=ipam/ip_space/a'; });
     await expect(overlaps).toBeInViewport();
-    await fold(page, 'Overlapping ranges').click();
+    await page.getByRole('tab', { name: /^Networks/ }).click();
     await expect(overlaps).toBeHidden();
     await page.evaluate(() => { scrollTo(0, 0); location.hash = '#network?overlaps=ipam/ip_space/b'; });
     await expect(overlaps).toBeInViewport();
@@ -514,8 +470,7 @@ test.describe('Novice, round 2', () => {
     await page.route('**/api/csp/dhcp-requests*', (r) => r.fulfill(json({ error: 'x' }, 503)));
     await page.route('**/api/ipam/overlaps*', (r) => r.fulfill(json({ status: 'error', error: 'x' })));
     await open(page);
-    for (const name of ['DHCP Requests', 'Overlapping ranges']) await expect(fold(page, name)).toHaveText(`${name} Couldn't read it`, { timeout: 30_000 });
-    await expect(fold(page, 'DHCP Leases')).toHaveText('DHCP Leases');
+    for (const name of ['Leases', 'IP spaces']) await expect(page.getByRole('tab', { name: new RegExp('^' + name) })).toHaveText(`${name} Couldn't read it`, { timeout: 30_000 });
   });
 });
 
@@ -554,7 +509,7 @@ test('the free counts line up on the right, digit under digit, and the buttons s
     await panel(page).evaluate((el, w) => { (el as HTMLElement).style.width = w; }, width);
     await expect.poll(() => panel(page).evaluate((el) => {
       const t = el.querySelector('.ev-title h2')!.getBoundingClientRect();
-      const b = el.querySelector('[data-panel-menu-toggle]')!.getBoundingClientRect();
+      const b = el.querySelector('[data-panel-help-toggle]')!.getBoundingClientRect();
       return Math.abs((t.top + t.bottom) / 2 - (b.top + b.bottom) / 2);
     }), `panel ${width} wide`).toBeLessThanOrEqual(2);
   }
@@ -622,9 +577,11 @@ test('T1: Back and a reload return to the row on page 2 of the unused networks',
   await page.reload();
   await same();
   // Another panel's own address keeps the page; unticking and ticking starts over.
+  await page.getByRole('tab', { name: /^IP spaces/ }).click();
   await pickOption(page.locator('[data-panel-id="network-cloud-plan"]').getByLabel('Planned IP space'), { index: 1 });
   await expect(page).toHaveURL(/plan=/);
   await expect(page).toHaveURL(/page=2/);
+  await page.getByRole('tab', { name: /^All networks/ }).click();
   await same();
   const box = panel(page).getByLabel(/^Show unused networks/);
   await box.click();
@@ -747,7 +704,8 @@ for (const link of [false, true]) test(`S4: one failed read of the networks lose
   failed = true;
   await page.clock.runFor(31_000);
   await expect(panel(page)).toContainText("Couldn't load Networks");
-  // Somebody is typing in the lease search, with the list off the top.
+  // A background refresh of the network list must leave the lease search alone.
+  await page.getByRole('tab', { name: /^Leases/ }).click();
   const lease = page.getByLabel('Search address, hostname, MAC');
   await lease.fill('host');
   await page.evaluate(() => { scrollTo(0, document.body.scrollHeight); });
@@ -764,12 +722,13 @@ for (const link of [false, true]) test(`S4: one failed read of the networks lose
   expect(Math.abs(await top() - was), 'the search box stays where it was').toBeLessThanOrEqual(2);
   await page.keyboard.type('-b');
   await expect(lease).toHaveValue('host-b');
+  await page.getByRole('tab', { name: /^All networks/ }).click();
   await expect(find(page)).toHaveValue('0.0');
   expect(await rows(page).locator('.ev-name').allTextContents()).toEqual(order);
   await expect(detail(page).getByRole('heading')).toHaveText('10.80.0.0/24');
 });
 
-test('S5: a view switch keeps the cloud comparison\'s filter, search and page, and an opened overlap', async ({ page }) => {
+test('S5: the cloud comparison keeps its filter, search and page with an open overlap', async ({ page }) => {
   await world(page, SIXTEEN);
   await page.route('**/api/ipam/cloud-plan/spaces', (r) => r.fulfill(json({ status: 'ok', spaces: [{ id: 'a', name: 'NIOS Plan' }, { id: 'b', name: 'Lab Plan' }] })));
   // 240 match the search, 120 of them built: two pages.
@@ -790,11 +749,9 @@ test('S5: a view switch keeps the cloud comparison\'s filter, search and page, a
     await expect(overlap).toHaveAttribute('aria-expanded', 'true');
   };
   await same();
-  await toView(page, 'Novice');
-  await expect(page.locator('.net-folds')).toBeVisible();
-  await fold(page, 'Overlapping ranges').click();
+  await page.getByRole('tab', { name: /^Networks/ }).click();
+  await page.getByRole('tab', { name: /^IP spaces/ }).click();
   await same();
-  await toView(page, 'Advanced');
   await expect(page.locator('.net-folds')).toHaveCount(0);
   await same();
   // Another plan starts with none of it.
@@ -803,28 +760,8 @@ test('S5: a view switch keeps the cloud comparison\'s filter, search and page, a
   await expect(cloud).toContainText('Page 1 of 3 · 250 networks');
 });
 
-test('S6: a view switch does not move the page when the row it was holding has left the page', async ({ page }) => {
-  await world(page, MANY);
-  await open(page);
-  await rows(page).nth(12).click();
-  await page.waitForTimeout(900);
-  // The held row says it is no longer on the page, as a row does that the same change took away.
-  await page.evaluate(() => {
-    const row = document.querySelector('[data-ev-row][aria-current]')!;
-    row.scrollIntoView({ block: 'center' });
-    Object.defineProperty(row, 'isConnected', { get: () => false });
-    const w = window as Window & { moved?: number };
-    w.moved = 0;
-    window.scrollBy = (() => { w.moved!++; }) as typeof window.scrollBy;
-  });
-  expect(await page.evaluate(() => scrollY)).toBeGreaterThan(0);
-  await toView(page, 'Novice');
-  await expect(page.locator('.net-folds')).toBeVisible();
-  expect(await page.evaluate(() => (window as Window & { moved?: number }).moved)).toBe(0);
-});
 
-test.describe('Novice, round 3', () => {
-  test.use({ view: 'novice' });
+test.describe('Page tabs, round 3', () => {
 
   test('11: from a fresh Overview, any nearly full network and its free count are two clicks away', async ({ page }) => {
     await world(page, SIXTEEN.map((s) => (s.id.endsWith('o40') ? { ...s, used: 240, util: 94 } : s)));
@@ -845,6 +782,7 @@ test('K1: DHCP Leases still searches, filters by state, sorts by every heading, 
   let now: object[] = leases;
   await page.route('**/api/csp/dhcp-leases*', (r) => r.fulfill(json({ status: 'ok', count: now.length, rows: now })));
   await open(page);
+  await page.getByRole('tab', { name: /^Leases/ }).click();
   const card = page.locator('[data-panel-id="network-dhcp-leases"]');
   const lines = card.locator('tbody tr');
   await expect(lines).toHaveCount(150);
@@ -873,6 +811,7 @@ test('K1: DHCP Leases still searches, filters by state, sorts by every heading, 
   }
   now = leases.map(({ hardware: _none, ...l }) => l);
   await page.reload();
+  await page.getByRole('tab', { name: /^Leases/ }).click();
   await expect(lines).toHaveCount(150);
   await expect(card.getByRole('columnheader', { name: 'State', exact: true })).toBeVisible();
   await expect(card.getByRole('columnheader', { name: 'Hardware', exact: true })).toHaveCount(0);
@@ -887,7 +826,8 @@ test('K2: a typed network clears with the find box, and focus=subnets goes to th
   await expect(rows(page)).toHaveCount(16);
   await expect(page).toHaveURL(/#network$/);
   await page.evaluate(() => { scrollTo(0, document.body.scrollHeight); });
-  await expect(panel(page)).not.toBeInViewport();
+  await page.getByRole('tab', { name: /^Networks/ }).click();
+  await expect(panel(page)).toBeHidden();
   await page.evaluate(() => { location.hash = '#network?focus=subnets'; });
   await expect(panel(page).getByRole('heading', { name: 'Address use' })).toBeInViewport();
 });

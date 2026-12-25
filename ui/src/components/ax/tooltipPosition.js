@@ -1,5 +1,5 @@
 // The plain surface and Astryx placement share the existing panel-top rule:
-// first-row help must leave Arrange panels reachable above the panel.
+// first-row help must leave controls reachable above the panel.
 // `placement: 'below'` always opens below; `alignment` lines the tip up with
 // the trigger's start or end edge instead of its centre.
 export function tooltipPosition(anchor, tip, width, height, panelTop = 8, { placement: wanted, alignment = 'center' } = {}) {

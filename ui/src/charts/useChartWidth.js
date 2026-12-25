@@ -6,7 +6,7 @@ export function measureChartText(text) {
   text = String(text).replace(/\d/g, '0')
   context ??= typeof document === 'undefined' ? null : document.createElement('canvas').getContext('2d')
   if (!context) return text.length * 6
-  context.font = '600 12px Inter'
+  context.font = '600 12px Geist'
   return context.measureText(text).width
 }
 

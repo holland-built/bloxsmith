@@ -56,6 +56,22 @@ import { installBaselineWorld } from './page-fixtures';
 // fails the Vite build first. The "found 0" branch is the one that earns its
 // place; "found 2" is there for a declaration this parser cannot see coming.
 
+// Every page, and every tab on it: a table behind a tab is measured too.
+async function* views(page: import('@playwright/test').Page) {
+  for (const tab of TABS) {
+    await page.goto(`/#${tab}`);
+    await page.waitForTimeout(1000);
+    yield tab;
+    const inner = page.locator('.page-tabs [role=tab]');
+    for (let i = 1; i < (await inner.count()); i++) {
+      await inner.nth(i).click();
+      await page.waitForTimeout(700);
+      yield tab;
+    }
+  }
+}
+
+test.setTimeout(120_000);
 test.beforeEach(async ({ page }) => {
   await installBaselineWorld(page);
 });
@@ -173,9 +189,7 @@ type Finding = { tab: string; panel: string; col: number; label: string; width: 
 
 test('every table header shows its own label without clipping', async ({ page }) => {
   const clipped: Finding[] = [];
-  for (const tab of TABS) {
-    await page.goto(`/#${tab}`);
-    await page.waitForTimeout(1000);
+  for await (const tab of views(page)) {
     const res = await page.evaluate((tabName) => {
       const out: any[] = [];
       document.querySelectorAll('table').forEach((table, ti) => {
@@ -214,9 +228,7 @@ test('a pill column is no wider than the pill it paints', async ({ page }) => {
   // That is the same shape as the earlier test that passed against the defect
   // it was written for, so it is counted rather than assumed.
   let examined = 0;
-  for (const tab of TABS) {
-    await page.goto(`/#${tab}`);
-    await page.waitForTimeout(1000);
+  for await (const tab of views(page)) {
     const res = await page.evaluate(
       ({ tabName, CELL_PAD, BADGE_PAD, ALLOWED_MEASURE_SLACK, SORT_AFFORDANCE_PAD, DEAD_SPACE_TOLERANCE }) => {
         const out: any[] = [];
@@ -360,9 +372,7 @@ test('the padding the measurer adds is the padding the table paints', async ({ p
   const seen = { th: 0, td: 0, pill: 0, badgeCell: 0 };
   const perTab: Record<string, { th: number; td: number }> = {};
 
-  for (const tab of TABS) {
-    await page.goto(`/#${tab}`);
-    await page.waitForTimeout(1000);
+  for await (const tab of views(page)) {
     const res = await page.evaluate(
       ({ tabName, CELL_PAD, BADGE_PAD }) => {
         const out: any[] = [];
@@ -436,7 +446,9 @@ test('the padding the measurer adds is the padding the table paints', async ({ p
     seen.td += res.counts.td;
     seen.pill += res.counts.pill;
     seen.badgeCell += res.counts.badgeCell;
-    perTab[tab] = { th: res.counts.th, td: res.counts.td };
+    const sum = (perTab[tab] ??= { th: 0, td: 0 });
+    sum.th += res.counts.th;
+    sum.td += res.counts.td;
   }
 
   expect(seen.th, 'no table headers were found to measure').toBeGreaterThan(0);
@@ -506,11 +518,10 @@ test('the sort affordance allowance covers the indicator a sorted header paints'
   // stops that shortcut from being an assumption.
   const geometryOutliers: string[] = [];
 
-  for (const tab of TABS) {
-    await page.goto(`/#${tab}`);
-    await page.waitForTimeout(1000);
+  for await (const tab of views(page)) {
 
-    const sortables = page.locator('table thead th[aria-sort] button');
+    // Only what is on the open tab: the tabs left behind stay in the page, hidden.
+    const sortables = page.locator('table thead th[aria-sort] button').filter({ visible: true });
     const n = await sortables.count();
     if (n === 0) continue;
 
@@ -525,7 +536,8 @@ test('the sort affordance allowance covers the indicator a sorted header paints'
         // — first in DOM order — rather than by asking for "whichever header is
         // sorted", which on a tab with several tables can answer with a
         // different one and quietly measure something nobody clicked.
-        const btn = document.querySelector('table thead th[aria-sort] button');
+        const shown = Array.from(document.querySelectorAll('table thead th[aria-sort] button')).filter((b) => b.checkVisibility());
+        const btn = shown[0];
         const th = btn?.closest('th');
         const span = btn?.querySelector('span[aria-hidden="true"]');
         if (!btn || !th || !span) return null;
@@ -545,7 +557,7 @@ test('the sort affordance allowance covers the indicator a sorted header paints'
           const ics = getComputedStyle(b.querySelector('span[aria-hidden="true"]') || b);
           return `gap=${cs.columnGap} font=${ics.fontSize}/${ics.fontFamily}`;
         };
-        const others = Array.from(document.querySelectorAll('table thead th[aria-sort] button'))
+        const others = shown
           .filter((b) => b !== btn)
           .map((b) => ({
             sig: sig(b),

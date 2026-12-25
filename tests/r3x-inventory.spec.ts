@@ -27,6 +27,9 @@ for (const id of ['network', 'dns', 'infra', 'assets']) {
     await failAll(page);
     await page.goto(`/#${id}`);
     await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible();
+    // Visit every group so lazy panels are checked too.
+    await expect(page.getByRole('tablist', { name: /Addresses|DNS|Servers|Devices/ })).toBeVisible();
+    for (const group of await page.getByRole('tablist', { name: /Addresses|DNS|Servers|Devices/ }).getByRole('tab').all()) await group.click();
     // Past the page's own retries (2s and 8s), so the final state shows.
     await page.waitForTimeout(12_000);
     const found = await page.locator('[data-feed-unavailable]').evaluateAll((els) => els.map((el) => {
@@ -64,6 +67,8 @@ test('R3-B2: a part-failed panel line is body size with the standard Try again',
     ['infra', 'infra-host-status', '[data-panel-failed]'],
   ]) {
     await page.goto(`/#${hash}`);
+    if (hash === 'network') await page.getByRole('tab', { name: /^Leases/ }).click();
+    if (hash === 'infra') await page.getByRole('tab', { name: /^Health/ }).click();
     const line = panel(page, id).locator(sel);
     await expect(line, id).toBeVisible();
     const size = await line.evaluate((e) => getComputedStyle(e).fontSize);
@@ -76,19 +81,20 @@ test('R3-B2: a part-failed panel line is body size with the standard Try again',
 
 test('R3-B3: Infra "Discovered devices" counts the same assets as the Assets page', async ({ page }) => {
   await page.goto('/#assets');
-  const strip = page.getByRole('list', { name: 'Headline numbers' });
-  const tile = strip.getByRole('button', { name: /^Devices [\d,]+$/ });
+  const tile = page.locator('[data-asset-headline]');
   await expect(tile).toBeVisible();
   const n = (await tile.getAttribute('aria-label') ?? await tile.innerText()).match(/[\d,]+/)?.[0];
   expect(n).toBeTruthy();
   await page.goto('/#infra');
-  await expect(page.getByRole('list', { name: 'Headline numbers' }).getByRole('listitem').filter({ hasText: 'Discovered devices' })).toContainText(n!);
+  await expect(page.getByRole('tabpanel').locator('p', { hasText: 'Discovered devices' })).toContainText(n!);
 });
 
 test('R3-B4: DNS cache times say their unit in plain words', async ({ page }) => {
   await page.goto('/#dns');
+  await page.getByRole('tab', { name: /^Zone details/ }).click();
   const zones = panel(page, 'dns-zones');
   await expect(zones).toContainText('5 minutes');
+  await page.getByRole('tab', { name: /^Other lists/ }).click();
   await expect(panel(page, 'dns-dtc-lbdn')).toContainText('5 minutes');
   for (const id of ['dns-zones', 'dns-dtc-lbdn']) {
     const cells = await panel(page, id).locator('td, dd, .ev-note').allInnerTexts();
@@ -99,10 +105,12 @@ test('R3-B4: DNS cache times say their unit in plain words', async ({ page }) =>
 
 test('B10: DNS and Assets drop the leftover jargon', async ({ page }) => {
   await page.goto('/#dns');
+  await page.getByRole('tab', { name: /^Other lists/ }).click();
   await expect(panel(page, 'dns-rpz')).toBeVisible();
   const dns = await page.locator('main').innerText();
   for (const w of ['Precedence', 'Override']) expect(dns, w).not.toContain(w);
   // Codex review: the server group stays, so a service still says which group it is in.
+  await page.getByRole('tab', { name: /^Traffic/ }).click();
   const services = panel(page, 'dns-services');
   await expect(services.getByRole('columnheader', { name: 'Server group' })).toBeVisible();
   await expect(services.getByRole('cell', { name: 'pool/baseline-1' })).toBeVisible();

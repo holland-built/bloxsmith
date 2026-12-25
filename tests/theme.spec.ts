@@ -45,13 +45,13 @@ test('Auto follows the computer, including changes while the page is open', asyn
   await page.goto('/');
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
   expect(await page.evaluate(() => localStorage.getItem('theme'))).toBeNull();
-  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(250, 250, 250)');
   await page.emulateMedia({ colorScheme: 'dark' });
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
-  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(5, 6, 7)');
+  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(10, 10, 10)');
   await page.emulateMedia({ colorScheme: 'light' });
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
-  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(250, 250, 250)');
   expect(await page.evaluate(() => localStorage.getItem('theme'))).toBeNull();
 });
 
@@ -113,15 +113,15 @@ for (const theme of ['dark', 'light'] as const) {
           .replace(/^#([a-f0-9])([a-f0-9])([a-f0-9])$/, '#$1$1$2$2$3$3')));
     }, names);
     expect(actual).toEqual(theme === 'dark' ? [
-      '#a8e7cb', '#f0883e', '#d9e8ff', '#1e8a96', '#ffb86b', '#5e6ad2', '#f472b6', '#2cc5c5',
-      '#21312f', '#3a564c', '#55796a', '#a8e7cb', '#ddf7eb',
-      '#ffc79a', '#f0883e', '#8a4e22', '#3a3d44', '#1c5fa8', '#2997ff', '#a9d4ff',
+      '#52a8ff', '#e08322', '#d9e8ff', '#1b8e94', '#ffb86b', '#7969e0', '#ce4982', '#4eddbc',
+      '#316da4', '#327ec2', '#3f90dd', '#52a8ff', '#cce7ff',
+      '#ffc79a', '#e08322', '#8a4e22', '#3a3d44', '#1c5fa8', '#2997ff', '#a9d4ff',
     ] : [
-      '#10583e', '#c2570c', '#12305f', '#0a7e8c', '#7a5230', '#c2338b', '#8250df', '#5b6b7f',
-      '#e1f3eb', '#b9d6c9', '#8fb5a5', '#10583e', '#08301f',
-      '#8a3c06', '#c2570c', '#ebb088', '#d2d2d7', '#a9cef5', '#0071e3', '#00458f',
+      '#0070f3', '#c2570c', '#12305f', '#007482', '#704220', '#eb1393', '#6931b6', '#535b56',
+      '#568bbb', '#4187c8', '#277dd1', '#0070f3', '#003c88',
+      '#8a3c06', '#c2570c', '#ebb088', '#ebebeb', '#a9cef5', '#0071e3', '#00458f',
     ]);
     await page.evaluate(() => document.fonts.ready);
-    expect(await page.evaluate(() => [...document.fonts].some(f => f.family === 'Inter' && f.status === 'loaded'))).toBe(true);
+    expect(await page.evaluate(() => [...document.fonts].some(f => f.family === 'Geist' && f.status === 'loaded'))).toBe(true);
   });
 }

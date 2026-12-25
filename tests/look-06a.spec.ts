@@ -9,8 +9,8 @@ import { inBothThemes } from './theme-helpers';
 // The source tokens are pinned in ui/src/lib/colourRoles.test.js; this file
 // proves what a person sees, on the app's own parts and on Astryx's.
 const LOOK = {
-  light: { page: 'rgb(255, 255, 255)', ink: 'rgb(40, 42, 48)', link: 'rgb(23, 86, 173)', picked: 'rgb(225, 243, 235)', mark: 'rgb(16, 88, 62)', fill: 'rgb(24, 29, 38)', words: 'rgb(255, 255, 255)', hover: 'rgb(51, 58, 71)', press: 'rgb(11, 14, 19)' },
-  dark: { page: 'rgb(5, 6, 7)', ink: 'rgb(252, 252, 253)', link: 'rgb(158, 190, 234)', picked: 'rgb(33, 49, 47)', mark: 'rgb(168, 231, 203)', fill: 'rgb(226, 227, 229)', words: 'rgb(19, 20, 22)', hover: 'rgb(201, 203, 207)', press: 'rgb(180, 183, 188)' },
+  light: { page: 'rgb(250, 250, 250)', ink: 'rgb(23, 23, 23)', link: 'rgb(7, 97, 209)', picked: 'rgb(242, 242, 242)', mark: 'rgb(7, 97, 209)', fill: 'rgb(23, 23, 23)', words: 'rgb(255, 255, 255)', hover: 'rgb(56, 56, 56)', press: 'rgb(77, 77, 77)' },
+  dark: { page: 'rgb(10, 10, 10)', ink: 'rgb(237, 237, 237)', link: 'rgb(82, 168, 255)', picked: 'rgb(26, 26, 26)', mark: 'rgb(82, 168, 255)', fill: 'rgb(237, 237, 237)', words: 'rgb(10, 10, 10)', hover: 'rgb(204, 204, 204)', press: 'rgb(161, 161, 161)' },
 } as const;
 const THEMES = ['light', 'dark'] as const;
 type Theme = (typeof THEMES)[number];

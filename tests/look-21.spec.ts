@@ -1,5 +1,5 @@
 import { mkdirSync } from 'node:fs';
-import { test, expect, showEveryPanel } from './fixtures';
+import { test, expect } from './fixtures';
 import { ASSET_CONNECTORS, ASSET_COVERAGE, ASSET_DETAIL, ASSETS_BY_ADDRESS, ASSETS_BY_ADDRESS_NONE, FIXED_NOW, installBaselineWorld } from './page-fixtures';
 import type { Locator, Page, Route } from '@playwright/test';
 import { resizeTo } from './layout-helpers';
@@ -69,8 +69,7 @@ const bar = (page: Page) => list(page).getByRole('group', { name: 'Selected devi
 const count = (page: Page) => list(page).locator('[data-ev-count]');
 const review = (page: Page) => page.locator('[data-asset-manage-preview]');
 const more = (page: Page) => list(page).getByRole('button', { name: /^Show \d+ more$/ });
-const row = (page: Page, name: string) => list(page).locator('.ev-row').filter({ hasText: name });
-const fold = (page: Page, name: string) => page.locator('.net-fold').filter({ has: page.locator('summary', { hasText: name }) });
+const row = (page: Page, name: string) => list(page).locator('.as-asset-list').getByRole('row').filter({ hasText: name });
 const part = (page: Page, name: string) => detail(page).locator('.as-fold').filter({ has: page.locator('summary', { hasText: name }) });
 const cell = (page: Page, name: string) => list(page).getByRole('cell', { name, exact: true });
 const find = async (page: Page, what: string) => { await page.getByRole('textbox', { name: /^Search devices/ }).fill(what); await page.locator('[data-asset-search]').click(); };
@@ -110,6 +109,7 @@ test('1: ticks, their count and their names stay through Show more, paging, sort
   await expect(tick(page, 'edge-cam-1')).toBeVisible();
   await kept(3);
   await list(page).getByRole('button', { name: /^Managed 130/ }).click();
+  await page.getByRole('tab', { name: /^Coverage/ }).click();
   await page.locator('[data-panel-id="assets-filter-bar"]').getByRole('button', { name: /^Camera/ }).click();
   await expect(list(page)).toContainText('No managed devices match');
   await kept(3);
@@ -260,8 +260,7 @@ test('6: look only shows the preview and sends no change; a needed reference hol
   expect(ask.writes.at(-1)).toEqual({ path: '/api/csp/assets/apply', body: { plan_id: 'plan-1' }, ref: 'CHG0012345' });
 });
 
-test.describe('in Novice', () => {
-  test.use({ view: 'novice' });
+test.describe('device details', () => {
 
   test('7, 8, T5: an address finds its device, every dated holder, and opens the same details as the search result', async ({ page }) => {
     const { reads } = await world(page, { list: (_r, u) => (u.searchParams.get('q') === IP ? { ...ASSETS_BY_ADDRESS, address: IP, rows: [{ ...devices()[0], cqid: 'cq/new', name: 'print-srv-02' }] } : null) });
@@ -271,7 +270,8 @@ test.describe('in Novice', () => {
     await expect(who.getByRole('row', { name: /print-srv-02/ })).toContainText('still seen');
     await expect(who.getByRole('row', { name: /scanner-12/ })).toContainText('Nov 20, 2025, 9:00 AM UTC');
     await expect(list(page)).toContainText(`Managed devices with ${IP} seen in the last 7 days.`);
-    await expect(row(page, 'print-srv-02')).toContainText(`Gateway · ${IP} · seen 3h ago`);
+    await expect(row(page, 'print-srv-02')).toContainText('Gateway');
+    await expect(row(page, 'print-srv-02')).toContainText('3h ago');
     expect(reads.filter((r) => r.startsWith('detail'))).toEqual([]);
     await row(page, 'print-srv-02').click();
     await expect(detail(page)).toContainText('Model of cq/new');
@@ -294,63 +294,36 @@ test.describe('in Novice', () => {
     await expect(list(page)).not.toContainText('No device with that address');
   });
 
-  test('9, G: the coverage gap link filters the list, opens its fold again, and works with Back', async ({ page }) => {
+  test('9, G: the coverage gap link filters the list, opens Coverage again, and works with Back', async ({ page }) => {
     await world(page);
     await open(page);
-    const gaps = fold(page, 'Coverage gaps');
-    await gaps.locator('summary').click();
+    await page.getByRole('tab', { name: /^Coverage/ }).click();
+    const gaps = page.locator('[data-panel-id="assets-coverage"]');
     await gaps.getByRole('link', { name: /^Seen on the network, not by the Infoblox agent/ }).click();
     await expect(page).toHaveURL(/gap=Infoblox/);
     await expect(list(page)).toContainText('All devices seen on the network but not in Infoblox Endpoint, last seen first.');
-    await gaps.locator('summary').click();
-    await expect(gaps).not.toHaveAttribute('open', /.*/);
+    await expect(page.getByRole('tab', { name: /^Devices/ })).toHaveAttribute('aria-selected', 'true');
+    await expect(gaps).toBeHidden();
     await list(page).getByRole('button', { name: 'Show all devices' }).click();
     await expect(list(page)).toContainText('All devices, last seen first.');
     await page.goBack();
-    await expect(gaps).toHaveAttribute('open', /.*/);
+    await expect(gaps).toBeVisible();
     await expect(list(page)).toContainText('not in Infoblox Endpoint');
-    const links = fold(page, 'Discovery connections');
-    await links.locator('summary').click();
+    await page.getByRole('tab', { name: /^Connections/ }).click();
+    const links = page.locator('[data-panel-id="assets-connectors"]');
     await expect(links).toContainText('1 failing · 1 partly working · 1 working');
     await links.getByRole('button', { name: 'Show 1 working or turned off' }).click();
     await expect(links).toContainText('baseline-gcp');
   });
 
-  test('H: a fold whose numbers could not be read says so on its closed name', async ({ page }) => {
+  test('H: failed reads appear on their tabs', async ({ page }) => {
     await world(page, { coverage: { availability: 'error', reason: 'timed out', gaps: [], network: [] }, filters: { availability: 'error', reason: 'timed out', types: [], total: null } });
     await open(page);
-    await expect(fold(page, 'Coverage gaps').locator('summary')).toContainText("Couldn't read it");
-    await expect(fold(page, 'Device types').locator('summary')).toContainText("Couldn't read it");
-    await expect(fold(page, 'Discovery connections').locator('summary')).not.toContainText("Couldn't read it");
+    await expect(page.getByRole('tab', { name: /^Coverage/ })).toContainText("Couldn't read it");
+    await expect(page.getByRole('tab', { name: /^Connections/ })).not.toContainText("Couldn't read it");
     await expect(page.locator('[data-asset-headline]')).toHaveCount(0);
   });
 
-  test('D, KEEP: switching view keeps the open device, the ticks, the rows shown and the search, and asks nothing', async ({ page }) => {
-    const { reads } = await world(page);
-    await open(page);
-    await more(page).click();
-    await expect(count(page)).toHaveText('50 of 130');
-    await row(page, 'edge-gw-031').click();
-    await expect(detail(page)).toContainText('Model of cq/edge-31');
-    await expect(page.locator('.net-more')).toContainText('To manage or unmanage devices, list the unmanaged ones, sort the list or arrange the panels, show every panel.');
-    const top = (await row(page, 'edge-gw-031').boundingBox())!.y;
-    const mark = reads.length;
-    await showEveryPanel(page, true);
-    const there = cell(page, 'edge-gw-031');
-    await expect(there).toBeInViewport();
-    await expect.poll(async () => Math.abs((await there.boundingBox())!.y - top)).toBeLessThan(90);
-    await page.waitForTimeout(700); // held for half a second, then let go
-    await expect(there).toBeInViewport();
-    await tick(page, 'edge-gw-030').check();
-    await expect(detail(page)).toContainText('Model of cq/edge-31');
-    await showEveryPanel(page, false);
-    await expect(row(page, 'edge-gw-031')).toBeInViewport();
-    await expect(row(page, 'edge-gw-031')).toHaveAttribute('aria-current', 'true');
-    await expect(count(page)).toHaveText('50 of 130');
-    await expect(bar(page)).toContainText('1 selected');
-    await expect(detail(page)).toContainText('Model of cq/edge-31');
-    expect(reads.slice(mark)).toEqual([]);
-  });
 
   test('C: an open device that leaves the list stays open and says so', async ({ page }) => {
     const { rows } = await world(page);
@@ -372,7 +345,7 @@ test.describe('in Novice', () => {
     expect(first).toEqual(['connectors', 'coverage', 'filters', 'list?managed=true&sort=last_seen&dir=desc&page=0']);
     await more(page).click();
     await expect(count(page)).toHaveText('50 of 130');
-    await expect(row(page, 'edge-gw-026')).toBeFocused();
+    await expect(row(page, 'edge-gw-026').locator('[data-row-open]')).toBeFocused();
     expect(reads.toSorted()).toEqual(first);
   });
 });
@@ -569,17 +542,16 @@ test('the list, a device and a change say device and account, never asset or ten
 
 // ---------- pictures, readable text, nothing sideways, room for a finger ----------
 const SHOTS = process.env.LOOK21_SHOTS;
-for (const view of ['novice', 'advanced'] as const) {
-  test.describe(view, () => {
-    test.use({ view });
+for (const selected of [false, true]) {
+  test.describe(selected ? 'with selection' : 'without selection', () => {
     for (const theme of ['light', 'dark']) {
-      test(`J: ${view}, ${theme}: readable text, nothing sideways, and a Close big enough to hit, at every width`, async ({ page }) => {
+      test(`J: ${theme}: readable text, nothing sideways, and a Close big enough to hit, at every width`, async ({ page }) => {
         await page.addInitScript((t) => localStorage.setItem('theme', t), theme);
         const some = devices().map((d, i) => ({ ...d, name: ['baseline-host-a', 'desk-phone-2', 'guest-laptop-3', 'workstation-4'][i] ?? d.name, type: ['Printer', 'Phone', 'Laptop', 'Computer'][i % 4] }));
         await world(page, { rows: some });
         const measureAt = async (name: string, width: number) => {
           await resizeTo(page, width, width === 390 ? 844 : 900);
-          if (SHOTS) { mkdirSync(SHOTS, { recursive: true }); await page.screenshot({ path: `${SHOTS}/${name}-${width}-${theme}-${view}.png`, fullPage: true }); }
+          if (SHOTS) { mkdirSync(SHOTS, { recursive: true }); await page.screenshot({ path: `${SHOTS}/${name}-${width}-${theme}-${selected ? 'selected' : 'plain'}.png`, fullPage: true }); }
           expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
           // A row changes its colours over a moment when it is picked.
           await page.evaluate(() => Promise.all(document.getAnimations().filter((x) => x instanceof CSSTransition).map((x) => x.finished.catch(() => {}))));
@@ -609,7 +581,7 @@ for (const view of ['novice', 'advanced'] as const) {
           await open(page);
           await expect(count(page)).toHaveText('25 of 130');
           await measure('list');
-          if (view === 'novice') await row(page, 'baseline-host-a').click();
+          if (!selected) await row(page, 'baseline-host-a').click();
           else {
             await tick(page, 'desk-phone-2').check();
             await list(page).locator('tbody tr').first().locator('td').nth(1).click();
@@ -619,7 +591,7 @@ for (const view of ['novice', 'advanced'] as const) {
           for (const name of ['Who had this address?', 'Past addresses']) { await part(page, name).locator('summary').click(); await expect(part(page, name).locator('table')).toBeVisible(); }
           await measure('device-open');
           expect((await detail(page).locator('.as-close').boundingBox())!.height).toBeGreaterThanOrEqual(32);
-          if (view === 'advanced' && widths[0] !== 390) {
+          if (selected && widths[0] !== 390) {
             await bar(page).getByRole('button', { name: 'Unmanage 1' }).click();
             await expect(review(page)).toContainText('Will change');
             await measure('review');

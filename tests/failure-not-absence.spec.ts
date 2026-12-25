@@ -154,6 +154,7 @@ test.describe('Search result → threat matches (entity_search)', () => {
     await page.route('**/api/dossier*', (route) => fulfillJson(route, {}));
     await page.route('**/api/threat-lookup*', (route) => fulfillJson(route, DEAD));
     await page.goto('/#dossier?q=evil.example.com');
+    await page.locator('#sr-lookup button[aria-controls="sr-lookup-body"]').click();
     const card = page.locator('[data-threat-lookup]');
     await expect(card.getByText(/Couldn't load threat lookup/i)).toBeVisible();
     await expect(card.getByText(/no matches/i)).toHaveCount(0);
@@ -163,6 +164,7 @@ test.describe('Search result → threat matches (entity_search)', () => {
     await page.route('**/api/dossier*', (route) => fulfillJson(route, {}));
     await page.route('**/api/threat-lookup*', (route) => fulfillJson(route, EMPTY_OK));
     await page.goto('/#dossier?q=benign.example.com');
+    await page.locator('#sr-lookup button[aria-controls="sr-lookup-body"]').click();
     const card = page.locator('[data-threat-lookup]');
     await expect(card.getByText(/no matches/i)).toBeVisible();
     await expect(card.getByText(/Couldn't load threat lookup/i)).toHaveCount(0);
@@ -179,6 +181,7 @@ test.describe('Security → Lookalike Domains panel (not_entitled vs plain outag
   test('a 403 entitlement failure renders entitlement wording', async ({ page }) => {
     await page.route('**/api/lookalikes*', (route) => fulfillJson(route, NOT_ENTITLED));
     await page.goto('/#security');
+    await page.getByRole('tab', { name: /^Threats/ }).click();
     const card = page.locator('[data-panel-id="security-lookalike-domains"]');
     await expect(card.getByText(/^Lookalike Domains is not included in your subscription$/i)).toBeVisible();
   });
@@ -186,6 +189,7 @@ test.describe('Security → Lookalike Domains panel (not_entitled vs plain outag
   test('a plain outage (not a 403) never claims "not entitled"', async ({ page }) => {
     await page.route('**/api/lookalikes*', (route) => fulfillJson(route, PLAIN_OUTAGE));
     await page.goto('/#security');
+    await page.getByRole('tab', { name: /^Threats/ }).click();
     const card = page.locator('[data-panel-id="security-lookalike-domains"]');
     await expect(card.getByText("Couldn't load Lookalike Domains service", { exact: true })).toBeVisible();
     await expect(card.getByText(/not included in your subscription/i)).toHaveCount(0);
@@ -196,6 +200,7 @@ test.describe('Security → Lookalike Domains panel (not_entitled vs plain outag
   test('a genuinely empty tenant renders the ordinary empty state', async ({ page }) => {
     await page.route('**/api/lookalikes*', (route) => fulfillJson(route, GENUINE_EMPTY));
     await page.goto('/#security');
+    await page.getByRole('tab', { name: /^Threats/ }).click();
     const card = page.locator('[data-panel-id="security-lookalike-domains"]');
     await expect(card.getByText(/^No lookalike domains found$/i)).toBeVisible();
     await expect(card.getByText(/not included in your subscription/i)).toHaveCount(0);
@@ -208,6 +213,7 @@ test.describe('DNS → DNSSEC Health panel (CSPDnssec status field)', () => {
   test('status:"error" renders unavailable wording, not "no DNSSEC data"', async ({ page }) => {
     await page.route('**/api/csp/dnssec*', (route) => fulfillJson(route, { rows: [], count: 0, status: 'error' }));
     await page.goto('/#dns');
+    await page.getByRole('tab', { name: /^Zone details/ }).click();
     const card = page.locator('text=Zone signing').locator('..').locator('..');
     await expect(card.getByText(/Couldn't load zone signing/i)).toBeVisible();
     await expect(card.getByText(/no zone signing information/i)).toHaveCount(0);
@@ -216,6 +222,7 @@ test.describe('DNS → DNSSEC Health panel (CSPDnssec status field)', () => {
   test('a genuinely empty response renders "no DNSSEC data"', async ({ page }) => {
     await page.route('**/api/csp/dnssec*', (route) => fulfillJson(route, { rows: [], count: 0, status: 'ok' }));
     await page.goto('/#dns');
+    await page.getByRole('tab', { name: /^Zone details/ }).click();
     const card = page.locator('text=Zone signing').locator('..').locator('..');
     await expect(card.getByText(/no zone signing information/i)).toBeVisible();
     await expect(card.getByText(/Couldn't load zone signing/i)).toHaveCount(0);

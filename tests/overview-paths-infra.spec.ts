@@ -3,7 +3,6 @@ import type { Page } from '@playwright/test';
 import { installBaselineWorld } from './page-fixtures';
 
 // The full menu.
-test.use({ view: 'advanced' });
 
 // Overview's attention list (its heading is the verdict): one click must reach the failing
 // items, filtered and in view, with a way back to the whole list.
@@ -170,23 +169,19 @@ for (const width of [1440]) {
       });
 
       await page.goto('/#infra?status=offline');
-      const list = page.locator('[data-hosts-landing]');
+      const list = page.locator('[data-panel-id="infra-host-inventory"]');
       await expect(list.locator('[data-host-filter-line]')).toContainText('Showing 1 host not online');
       await expect(list.getByText('baseline-host-c').first()).toBeVisible();
       await expect(list.getByText('baseline-host-a')).toHaveCount(0);
       await expectInView(page, list);
-      await expect(page.locator('[data-panel-id="infra-host-inventory"]')).toHaveCount(0);
-      // The Arrange panels list keeps the panel's real name during the visit.
-      await page.getByTestId('hidden-tiles').getByRole('button', { name: 'Arrange panels' }).click();
-      await expect(page.getByRole('button', { name: 'Put back on the page: Host Inventory' })).toBeVisible();
-      await page.keyboard.press('Escape');
+      await expect(page.locator('[data-layout-arrange]')).toHaveCount(0);
 
       await list.locator('[data-host-filter-line]').getByRole('button', { name: 'Show all' }).click();
-      // Show all means all hosts, for the rest of this visit. The saved layout still hides the panel.
+      // Clearing the filter keeps the same panel and never writes a layout.
       await expect(list.locator('[data-host-filter-line]')).toHaveCount(0);
       await expect(list.getByText('baseline-host-a').first()).toBeVisible();
       await expect(list.getByText('baseline-host-c').first()).toBeVisible();
-      await expect(page.locator('[data-panel-id="infra-host-inventory"]')).toHaveCount(0);
+      await expect(list).toBeVisible();
       expect(writes).toEqual([]);
     });
   });

@@ -1,6 +1,6 @@
 import type { BrowserContext, Page, Route } from '@playwright/test';
 import fs from 'node:fs';
-import { test, expect, showEveryPanel, openSideMore } from './fixtures';
+import { test, expect, openSideMore } from './fixtures';
 import { FIXED_NOW, HEALTH_REPORT, installFixtures, VISIBILITY } from './page-fixtures';
 import { resizeTo } from './layout-helpers';
 
@@ -11,7 +11,6 @@ test.use({ timezoneId: 'UTC', locale: 'en-US' });
 const SLOW = { timeout: 20_000 };
 const json = (r: Route, data: unknown, status = 200) => r.fulfill({ status, contentType: 'application/json', body: JSON.stringify(data) });
 const facts = (p: Page) => p.locator('[data-report-facts]');
-const novice = (p: Page) => p.addInitScript(() => localStorage.setItem('bloxsmith.panels', 'novice'));
 const go = (p: Page, hash: string) => p.evaluate((h) => { location.hash = h; }, hash);
 const target = (account: string, more = {}) => ({ known: true, tenant: `${account}/-`, label: account === 'baseline-tenant' ? 'Baseline Tenant' : `Account ${account}`, writable: false, health_report: true, ...more });
 
@@ -46,7 +45,7 @@ for (const [id, name, reads] of PAGES) test(`1 and 8: the old link opens ${name}
 });
 
 for (const [id, path, held, shown] of [
-  ['visibility', '/api/visibility-counts', VISIBILITY, '[data-finding="1"]'],
+  ['visibility', '/api/visibility-counts', VISIBILITY, '[data-visibility-assets]'],
   ['health-report', '/api/health-report', HEALTH_REPORT, '.hr-verdict'],
 ] as const) test(`2: a running ${id} read shows progress, is found again after leaving, and never starts twice`, async ({ page }) => {
   let release!: () => void; const gate = new Promise<void>((r) => { release = r; });
@@ -118,7 +117,6 @@ test('3 and A: every count unread is never an all-clear', async ({ page }) => {
 });
 
 test('3: a folded section of the Grid health report says what was not read without opening it', async ({ page }) => {
-  await novice(page);
   await world(page, 'health-report', (p) => p.route('**/api/health-report', (r) => json(r, { ...HEALTH_REPORT, services: { status: 'error', reason: 'Failed feed' }, members: { status: 'error', reason: 'Members refused' } })));
   await expect(page.getByRole('button', { name: /^More facts/ })).toContainText('1 of 6 not read', SLOW);
   const grid = page.getByRole('button', { name: /^Your Grid/ });
@@ -169,7 +167,6 @@ test('4: an answer that lands after the server changed account is thrown away', 
 });
 
 test('5: paper holds every folded section of the Grid health report, in light', async ({ page }) => {
-  await novice(page);
   await page.addInitScript(() => localStorage.setItem('theme', 'dark'));
   await world(page, 'health-report');
   await expect(page.locator('.hr-verdict')).toBeVisible(SLOW);
@@ -236,7 +233,7 @@ test('7: time saved shows the sum it came from, and which jobs it leaves out', a
   await expect(hours).toContainText('3 jobs × 10 minutes each, if done by hand in the Infoblox Portal.');
 });
 
-test('B, D and E: picking, folding and switching view send nothing and keep the pick', async ({ page }) => {
+test('B, D and E: picking and folding send nothing and keep the pick', async ({ page }) => {
   const w = await world(page, 'visibility');
   const row = page.locator('.vis-list [data-ev-row="5"]');
   await expect(row).toBeVisible(SLOW);
@@ -244,7 +241,6 @@ test('B, D and E: picking, folding and switching view send nothing and keep the 
   const before = { ...w.calls };
   await row.click();
   await expect(page.locator('[data-finding-detail="5"]')).toBeVisible();
-  await showEveryPanel(page, false);
   await expect(page.locator('.vis-catrow')).toHaveCount(0);
   await expect(page.locator('[data-finding-detail="5"]')).toBeVisible();
   const fold = page.locator('.rp-section').getByRole('button', { name: /^Security risk/ });
@@ -256,8 +252,8 @@ test('B, D and E: picking, folding and switching view send nothing and keep the 
   await expect(page.locator('[data-panel-id="vis-zombie"]')).toBeHidden();
   await page.locator('[data-tile="Cost"]').click();
   await expect(page.locator('[data-panel-id="vis-zombie"]')).toBeInViewport();
-  await page.getByRole('button', { name: 'show every panel' }).click();
-  await expect(page.locator('.vis-catrow')).toHaveCount(4);
+  await expect(page.getByRole('button', { name: 'show every panel' })).toHaveCount(0);
+  await expect(page.locator('.rp-section')).toHaveCount(4);
   await expect(page.locator('[data-panel-id]')).toHaveCount(6);
   await expect(page.locator('[data-finding-detail="5"]')).toBeVisible();
   for (const path of ['/api/visibility-counts', '/api/health-report', '/api/best-practices']) expect(w.calls[path], path).toBe(before[path]);
@@ -502,11 +498,11 @@ test('review 9: a permission taken away in another tab, or one that cannot be re
 
 // Pictures go where LOOK24_SHOTS says; the fit is checked either way.
 // 720x450 is a 1440x900 window at 200% zoom.
-for (const theme of ['light', 'dark']) for (const view of ['novice', 'advanced']) {
-  test(`J: the four reports fit at every width and at 200% zoom, ${theme}, ${view}`, async ({ page }) => {
+for (const theme of ['light', 'dark']) {
+  test(`J: the four reports fit at every width and at 200% zoom, ${theme}`, async ({ page }) => {
     test.setTimeout(90_000);
     await page.setViewportSize({ width: 1440, height: 900 });
-    await page.addInitScript(([t, v]) => { localStorage.setItem('theme', t); localStorage.setItem('bloxsmith.panels', v); }, [theme, view]);
+    await page.addInitScript(t => localStorage.setItem('theme', t), theme);
     await world(page, 'drift');
     for (const [id] of PAGES) await test.step(id, async () => {
       await go(page, `#${id}`);
@@ -516,7 +512,7 @@ for (const theme of ['light', 'dark']) for (const view of ['novice', 'advanced']
         await resizeTo(page, width, height);
         await page.waitForTimeout(150); // and has followed the new width
         expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${id} at ${width}`).toBe(true);
-        if (process.env.LOOK24_SHOTS && width !== 720) await page.screenshot({ path: `${process.env.LOOK24_SHOTS}/${id}-${width}-${theme}-${view}.png`, fullPage: true });
+        if (process.env.LOOK24_SHOTS && width !== 720) await page.screenshot({ path: `${process.env.LOOK24_SHOTS}/${id}-${width}-${theme}.png`, fullPage: true });
       }
     });
   });

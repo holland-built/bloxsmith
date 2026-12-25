@@ -292,7 +292,7 @@ test('(b)/(c) the panelIds in the app and the keys of PANEL_HELP are the same se
     [],
     `${orphaned.length} PANEL_HELP entries name a panel that no longer exists: ${orphaned.join(', ')}. ` +
       'Either the panel was deleted (drop the entry) or its id was renamed — and renaming an id ' +
-      'detaches every saved layout that refers to it.',
+      'breaks links to that panel.',
   )
 })
 

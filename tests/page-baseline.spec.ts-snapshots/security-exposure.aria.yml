@@ -1,0 +1,11 @@
+- tabpanel "Exposure":
+  - heading "Exposures" [level=2]
+  - 'button "About: Exposures"': "About: ⓘ"
+  - text: No exposures found
+  - heading "Exposure by severity" [level=2]
+  - 'button "About: Exposure by severity"': "About: ⓘ"
+  - text: No exposures found
+  - heading "Exposed surface" [level=2]
+  - text: 0 hostnames · 0 IPs
+  - 'button "About: Exposed surface"': "About: ⓘ"
+  - text: Showing 0 of 0 No hostnames found Showing 0 of 0 No IP addresses found

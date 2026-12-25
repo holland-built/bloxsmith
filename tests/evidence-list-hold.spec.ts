@@ -33,6 +33,7 @@ test.beforeEach(async ({ page }) => {
   await page.clock.install({ time: FIXED_NOW });
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/#dns');
+  await page.getByRole('tab', { name: /^Zone details/ }).click();
   await expect(shown(page)).toContainText(zone(0), SLOW);
   await page.waitForLoadState('networkidle');
 });

@@ -33,7 +33,7 @@ function assetFiltersPayload(overrides: { total?: number | null; availability: s
 
 test.describe('Infra → Discovered devices tile (asset-filters feed)', () => {
   const tile = (page: import('@playwright/test').Page) =>
-    page.getByRole('list', { name: 'Headline numbers' }).getByRole('link', { name: /Discovered devices/ });
+    page.getByRole('tabpanel').locator('p').filter({ hasText: 'Discovered devices' });
 
   test('discovery feed error shows a dash, never a zero', async ({ page }) => {
     await page.route('**/api/csp/asset-filters*', (route) =>
@@ -41,7 +41,7 @@ test.describe('Infra → Discovered devices tile (asset-filters feed)', () => {
     );
     await page.goto('/#infra');
     // The dash alone: the page pill and panels say why (GUI audit R2-B5).
-    await expect(tile(page)).toContainText('—');
+    await expect(tile(page)).toContainText('not known');
     await expect(tile(page)).not.toContainText('0');
   });
 
@@ -60,7 +60,7 @@ test.describe('Infra → Discovered devices tile (asset-filters feed)', () => {
     );
     await page.goto('/#infra');
     await expect(tile(page)).toContainText('42');
-    await expect(tile(page)).toHaveAttribute('href', '#assets');
+    await expect(tile(page).getByRole('link')).toHaveAttribute('href', '#assets');
   });
 });
 
@@ -70,6 +70,7 @@ test.describe('Security → Device Insights panel (asset-insights feed)', () => 
       fulfillJson(route, scalarCountPayload({ status: 'error' })),
     );
     await page.goto('/#security');
+    await page.getByRole('tab', { name: /^Devices/ }).click();
     const card = page.locator('text=Device Insights').locator('..').locator('..');
     await expect(card.getByText(/Couldn't load device insights/i)).toBeVisible();
     await expect(card.getByText(/No device insights found/)).toHaveCount(0);
@@ -80,6 +81,7 @@ test.describe('Security → Device Insights panel (asset-insights feed)', () => 
       fulfillJson(route, scalarCountPayload({ status: 'empty' })),
     );
     await page.goto('/#security');
+    await page.getByRole('tab', { name: /^Devices/ }).click();
     const card = page.locator('text=Device Insights').locator('..').locator('..');
     await expect(card.getByText(/No device insights found/)).toBeVisible();
     await expect(card.getByText(/Couldn't load device insights/i)).toHaveCount(0);
@@ -90,6 +92,7 @@ test.describe('Security → Device Insights panel (asset-insights feed)', () => 
       fulfillJson(route, scalarCountPayload({ total: 7, status: 'ok' })),
     );
     await page.goto('/#security');
+    await page.getByRole('tab', { name: /^Devices/ }).click();
     const card = page.locator('text=Device Insights').locator('..').locator('..');
     await expect(card.getByText('7')).toBeVisible();
     await expect(card.getByText(/Couldn't load device insights/i)).toHaveCount(0);

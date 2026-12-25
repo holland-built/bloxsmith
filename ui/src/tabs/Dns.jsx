@@ -1,3 +1,5 @@
+import './Network.css'
+import PanelTabs from '../components/PanelFold.jsx'
 import { dnsQueryRows, dnsVolumeRows } from '../lib/trafficCharts.js'
 import { parseHour } from '../lib/dates.js'
 import Button from '../components/ax/Button.jsx'
@@ -7,21 +9,18 @@ import { itemCell } from '../components/itemCell.jsx'
 import { isNoPermission, noPermissionText, useApi } from '../lib/api.js'
 import { dataVia, mergeVia } from '../lib/via.js'
 import { useData } from '../lib/data.js'
-import { Card, CardGrid, Empty, FeedUnavailable, FIELD_CLS, hiddenPanelGroup, Skeleton, useChartTheme } from '../components/ui.jsx'
+import { Card, Empty, FeedUnavailable, FIELD_CLS, hiddenPanelGroup, Skeleton, useChartTheme } from '../components/ui.jsx'
 import Chart, { ChartLoading } from '../components/Chart.jsx'
 import { DataTable } from '../components/DataTable.jsx'
 import { dnssecPanelLabel, fmtShortDay } from '../lib/chartFormat.js'
-import { useHashParams } from '../lib/hash.js'
+import { usePageRequest, useHashParams } from '../lib/hash.js'
 import { SERVICE_GROUPS, useOwnedServices } from '../lib/services.js'
 import { useSavedChartPanels } from '../components/useSavedChartPanels.jsx'
 import { cacheTime, COULD_NOT_READ, countOf, failReason, issueWord } from '../lib/plainWords.js'
 import { cutNote, failureRows, failureShare, hasIssues, recordsHref, restLine, sharedZones, ttlChecked, ttlValue, zoneCounts, zoneRows } from '../lib/dnsRows.js'
 import { useAccountFeed, useKeptRow, useLastGood, useOnAccountChange } from '../lib/useKept.js'
-import { setView, useView } from '../lib/view.js'
 import { useGroups } from '../lib/groups.js'
 import { useReadOnly } from '../lib/writeTarget.js'
-import { Fold, KeepPlace } from '../components/PageFolds.jsx'
-import { onScreen } from '../lib/onScreen.js'
 import EvidenceList from '../components/EvidenceList.jsx'
 import ItemLink from '../components/ItemLink.jsx'
 import { Actions, DetailList } from '../components/ItemPage.jsx'
@@ -35,28 +34,17 @@ import { jumpToPanel } from '../lib/jumpToPanel.js'
 import './Overview.css'
 import './Dns.css'
 import { formatTime, formatWhen } from '../lib/dates.js'
-import { HeadlineStrip } from '../components/kit.jsx'
 import ZoneList from './ZoneList.jsx'
 import CalmTime from '../components/CalmTime.jsx'
 import Select from '../components/ax/Select.jsx'
 
 // THE DNS PAGE IN THE OVERVIEW'S LOOK (2026-11-10).
 //
-// The owner picked the dashboard-design skill's look for Overview on
-// 2026-11-09, and this page now wears the same: a title with an "Updated"
-// pill, one card of headline numbers whose words are a label, a number and a
-// unit, and every explanation in a tip that opens on hover, focus or tap.
-//
 // A review found the page's real problem was order, not looks: 64 zones with
 // issues sat among 1,445 sorted A to Z. So the zone count with issues is a
 // headline that opens the issues-only list, the zone table puts zones with
 // issues first, and the Zone Counts panel says which kinds of issue they are.
 //
-// FAILED LOOKUPS FIRST (2026-12-13). The page opens on the names that failed
-// most, then the zones, each as the shared list beside its details. Panel ids
-// are unchanged, so a saved layout keeps its own order. In Novice the other
-// panels wait behind their names.
-
 // ---------- main ----------
 
 // The only /api/data slice this tab shows. See Audit.jsx for why the list is
@@ -165,30 +153,6 @@ function headlines({ qps, services, zones, zonesStatus, zonesFailed, zonesLoadin
   ]
 }
 
-// The shared strip, as on Infra and Assets (GUI audit B9). Each tile's
-// verdict word ("Review", "Unavailable") leads its note line, so the word that
-// used to sit at the tile's top right still shows beside the colour.
-function stripItems(numbers) {
-  return numbers.map((t) => ({
-    tile: t.key,
-    label: t.label,
-    panelId: t.panelId,
-    href: t.href || undefined,
-    jumpTo: t.href ? t.panelId : undefined,
-    value: t.value,
-    loading: t.loading,
-    unit: t.value != null && t.unit ? t.unit : undefined,
-    tone: t.value != null && t.value !== '0' && (t.sev === 'warn' || t.sev === 'crit') ? t.sev : undefined,
-    tip: t.tip || undefined,
-    note: t.word || t.sub ? (
-      <>
-        {t.word ? <span className={`ov-verdict ${t.sev}`}>{t.word}</span> : null}
-        {t.word && t.sub ? ' · ' : null}
-        {t.sub}
-      </>
-    ) : undefined,
-  }))
-}
 
 // When a reading arrived, as "Today, 11:02 PM".
 const whenRead = (at) => (at.toDateString() === new Date().toDateString() ? `Today, ${formatTime(at)}` : formatWhen(at))
@@ -197,33 +161,19 @@ const oldLine = (at) => (at ? `Couldn't refresh. These numbers are from ${whenRe
 // A panel that still shows an earlier read says so.
 const OldLine = ({ at }) => <p role="status" data-panel-old="" className="mt-1 text-note text-muted">{oldLine(at)}</p>
 
-// The headline numbers as one line, for Novice, where the strip is not drawn.
+// Keep the links and severity words alongside the counts.
 function HeadlineLine({ items }) {
   return (
     <p className="dns-line" data-dns-summary="">
-      {items.map(({ key, label, value, unit, part, loading, href }, i) => {
-        const words = `${label}: ${loading ? 'checking' : value == null ? 'not known' : [value, unit, part].filter(Boolean).join(' ')}`
+      {items.map(({ key, label, value, unit, part, loading, href, word, sub }, i) => {
+        const words = `${label}: ${loading ? 'checking' : value == null ? 'not known' : [value, unit, part || sub, word].filter(Boolean).join(' ')}`
         return <span key={key}>{i > 0 && ' · '}{href ? <a className="text-link underline underline-offset-2" href={href}>{words}</a> : words}</span>
       })}
     </p>
   )
 }
 
-// What is above the list comes and goes with the view, and the zones move to
-// another place in the page. This keeps the row being looked at, or on a phone
-// the open detail, where it is on the screen. At the top of the page, the top stays.
-const listOf = (el) => el.closest('[data-evidence]')?.dataset.evidence
-function lookedAt() {
-  const rows = [...document.querySelectorAll('.dns-list [data-ev-row]')].filter(onScreen)
-  const details = [...document.querySelectorAll('.dns-list .ev-detail')].filter(onScreen)
-  // The list a row was last opened in comes first.
-  const mine = (el) => listOf(el) === window.history.state?.evidence
-  const current = (el) => el.hasAttribute('aria-current')
-  return rows.find((r) => current(r) && mine(r)) ?? details.find(mine) ?? rows.find(current) ?? rows[0] ?? details[0]
-}
-const lookedAtAgain = (el) => `[data-evidence="${CSS.escape(listOf(el))}"] ${el.dataset.evRow === undefined ? '.ev-detail' : `[data-ev-row="${CSS.escape(el.dataset.evRow)}"]`}`
 
-const NOT_READ = "Couldn't read it"
 const feedFailed = (api) => !api.loading && ((!!api.error && !api.data) || api.data?.status === 'error' || api.data?.availability === 'error')
 
 // Where Compare views is drawn: inside the zones panel. It lives in an element
@@ -254,7 +204,7 @@ export default function Dns() {
   const rpz = useAccountFeed(useApi('/api/csp/rpz', { poll: 30000 }))
   const dtcLbdn = useAccountFeed(useApi('/api/csp/dtc-lbdn', { poll: 30000 }))
 
-  const hp = useHashParams()
+  const [hp, repeat] = usePageRequest()
   // One shared read of /api/service-inventory per page load — see Security.jsx:
   // deliberately not useApi(), so it never joins the 30s poll above.
   const owned = useOwnedServices()
@@ -262,7 +212,6 @@ export default function Dns() {
   // 'ok' | 'empty' | 'error' — 'error' also when the payload arrived without
   // the zones slice, because that read did not deliver.
   const zonesStatus = data.status('zones')
-  const advanced = useView() === 'advanced'
   const issuesOnly = hp.issues || ''
 
   // A later read that fails keeps the zones being read, and says when they are from.
@@ -283,27 +232,17 @@ export default function Dns() {
   // Pressing a link to the filter that is already on changes nothing in the
   // address, so it is counted here: the zones open and come into view again.
   const [again, setAgain] = useState(0)
-  const onClickCapture = (e) => {
-    const link = e.target.closest?.('a[href^="#dns?issues="]')
-    if (link && link.getAttribute('href') === window.location.hash) setAgain((n) => n + 1)
-  }
   const openKind = (kind) => {
     const to = `#dns?issues=${encodeURIComponent(kind)}`
     if (window.location.hash === to) setAgain((n) => n + 1)
     else window.location.hash = to
   }
 
-  // Switching between Novice and Advanced draws the zones again in another
-  // place. That is not an arrival: the page and the focus stay, and in Novice the
-  // zones open when a zone was being read.
-  const landing = issuesOnly ? `${issuesOnly}|${again}` : null
+  const landing = issuesOnly ? `${issuesOnly}|${again}|${repeat}` : null
   const jumpedFor = useRef(landing && window.history.state?.evidence === zonesKey(issuesOnly) ? landing : null)
-  const [drawn, setDrawn] = useState(() => ({ advanced, again: false, reading: readingZone(issuesOnly) }))
-  if (drawn.advanced !== advanced) setDrawn({ advanced, again: true, reading: readingZone(issuesOnly) })
+  const [reading] = useState(() => readingZone(issuesOnly))
 
   const numbers = headlines({ qps, services, zones, zonesStatus, zonesFailed: !!data.error, zonesLoading: data.loading, zonesCut, dnssec })
-  // Every panel once. The same elements in both views: on the page in Advanced,
-  // behind their names in Novice.
   const rate = <QpsHero key="dns-query-rate" panelId="dns-query-rate" qps={qps} />
   const answers = <DnsAnswers key="dns-answers" panelId="dns-answers" health={health} />
   const servicesPanel = <DnsServices key="dns-services" panelId="dns-services" services={services} />
@@ -314,69 +253,27 @@ export default function Dns() {
   const problems = <ZoneKpis key="dns-zone-kpis" panelId="dns-zone-kpis" via={dataVia(data.via, 'zones')} held={held} failed={zonesFailed} loading={data.loading} onOpen={openKind} />
   const volume = <QueryVolume7d key="dns-query-volume-7d" panelId="dns-query-volume-7d" analytics={analytics} />
   const zoneList = (
-    <ZoneTable key="dns-zones" panelId="dns-zones" via={mergeVia([dataVia(data.via, 'zones'), dnssec.via])} held={held} failed={zonesFailed} issuesOnly={issuesOnly} landing={landing} jumpedFor={jumpedFor} redrawn={drawn.again} loading={data.loading} readError={data.error} dnssec={dnssec} signed={signed} signingFailed={signingFailed} advanced={advanced}
+    <ZoneTable key="dns-zones" panelId="dns-zones" via={mergeVia([dataVia(data.via, 'zones'), dnssec.via])} held={held} failed={zonesFailed} issuesOnly={issuesOnly} landing={landing} jumpedFor={jumpedFor} loading={data.loading} readError={data.error} dnssec={dnssec} signed={signed} signingFailed={signingFailed}
       comparing={comparing} setComparing={setComparing} host={host} onRetry={data.refetch} />
   )
   const signingPanel = <DnssecHealth key="dns-dnssec-health" panelId="dns-dnssec-health" dnssec={dnssec} signed={signed} failed={signingFailed} />
   const blocklists = <RpzPanel key="dns-rpz" panelId="dns-rpz" rpz={rpz} />
+  const traffic = hiddenPanelGroup({ ...SERVICE_GROUPS.dns, state: owned, children: [rate, answers, servicesPanel] })
   const balanced = <DtcLbdnPanel key="dns-dtc-lbdn" panelId="dns-dtc-lbdn" dtcLbdn={dtcLbdn} />
 
   return (
-    <KeepPlace when={advanced} find={lookedAt} again={lookedAtAgain}>
-    <div className="w-full px-8 pt-7 pb-10 ov-look dns-page" onClickCapture={onClickCapture}>
+    <div className="w-full px-8 pt-7 pb-10 ov-look dns-page">
       <CalmTime at={held.at} failed={zonesFailed} />
-      <ZoneList zones={held.value?.zones ?? zones} loading={data.loading} failed={zonesFailed} cut={zonesCut} />
-      {advanced && <HeadlineStrip label="Headline numbers" items={stripItems(numbers)} />}
-      {/* One grid in both views, so the list is the same list after a switch.
-          Every direct child of a grid with a layoutKey carries its own panelId:
-          CardGrid applies the saved order to its React children by reading
-          `props.panelId` off them, while it reads the live order off the DOM. A
-          wrapper whose id only exists on the <Card> inside it is visible to the
-          second and invisible to the first, and the panel jumps to the end on
-          reload. Each wrapper below forwards the id to its Card. */}
-      <CardGrid layoutKey="dns" plain={!advanced}>
-        {/* Two separate runs, one group key: these panels need a deployed DNS
-            service. The zone panels read zone CONFIG, which exists whether or
-            not one is deployed, so they are not mapped. */}
-        {hiddenPanelGroup({
-          ...SERVICE_GROUPS.dns,
-          state: owned,
-          children: [<FailedLookups key="dns-failed-lookups" panelId="dns-failed-lookups" advanced={advanced} />],
-        })}
-        {advanced && zoneList}
-        {advanced && hiddenPanelGroup({ ...SERVICE_GROUPS.dns, state: owned, children: [rate, answers, servicesPanel] })}
-        {advanced && problems}
-        {advanced && signingPanel}
-        {advanced && volume}
-        {advanced && blocklists}
-        {advanced && balanced}
-        {advanced && savedCharts}
-      </CardGrid>
-      {!advanced && (
-        <div className="dns-folds">
-          <HeadlineLine items={numbers} />
-          {hiddenPanelGroup({
-            ...SERVICE_GROUPS.dns,
-            state: owned,
-            children: [
-              <Fold key="answers" name="DNS Answers, 24h" failed={feedFailed(health) && NOT_READ}>{answers}</Fold>,
-              <Fold key="services" name="DNS Services" failed={feedFailed(services) && NOT_READ}>{servicesPanel}</Fold>,
-              <Fold key="rate" name="DNS Query Rate, 24h" failed={feedFailed(qps) && NOT_READ}>{rate}</Fold>,
-            ],
-          })}
-          <Fold name="Zone problems" failed={!data.loading && zonesStatus === 'error' && NOT_READ}>{problems}</Fold>
-          <Fold name="DNS Zones" failed={!data.loading && zonesStatus === 'error' && NOT_READ} asked={(issuesOnly || comparing || drawn.reading) && [issuesOnly, again, !!comparing].join('|')}>{zoneList}</Fold>
-          <Fold name="Query Volume, 7d" failed={feedFailed(analytics) && NOT_READ}>{volume}</Fold>
-          <Fold name="Zone signing" failed={feedFailed(dnssec) && NOT_READ}>{signingPanel}</Fold>
-          <Fold name="Blocklist zones" failed={feedFailed(rpz) && NOT_READ}>{blocklists}</Fold>
-          <Fold name="Load-balanced names" failed={feedFailed(dtcLbdn) && NOT_READ}>{balanced}</Fold>
-          {savedCharts.map((c) => <Fold key={c.key} name={c.props.chart.title}>{c}</Fold>)}
-          <p className="dns-line">
-            To see every panel at once, move, resize or hide one, or sort a list,{' '}
-            <button type="button" className="text-link underline underline-offset-2" onClick={() => setView('advanced')}>show every panel</button>.
-          </p>
-        </div>
-      )}
+      <PanelTabs label="DNS" charts={savedCharts} request={JSON.stringify([hp, repeat, again])}
+        target={issuesOnly ? 'dns-zones' : hp.failed === '1' ? 'dns-failed-lookups' : null} tabs={[
+          { id: 'zones', name: 'Zones', hiddenTarget: 'dns-failed-lookups', failed: zonesFailed,
+            children: <><ZoneList zones={held.value?.zones ?? zones} loading={data.loading} failed={zonesFailed} cut={zonesCut} /><HeadlineLine items={numbers} /></>,
+            panels: hiddenPanelGroup({ ...SERVICE_GROUPS.dns, state: owned, children: [<FailedLookups key="dns-failed-lookups" panelId="dns-failed-lookups" />] }) },
+          { id: 'details', name: 'Zone details', asked: !hp.failed && (comparing || reading), failed: zonesFailed || feedFailed(dnssec), panels: [zoneList, problems, signingPanel] },
+          { id: 'traffic', name: 'Traffic', failed: [qps, health, analytics, services].some(feedFailed),
+            panels: [...traffic.slice(0, 2), volume, ...traffic.slice(2)] },
+          { id: 'other', name: 'Other lists', failed: feedFailed(rpz) || feedFailed(dtcLbdn), panels: [blocklists, balanced] },
+        ]} />
       {createPortal(
         <>
           {comparing && <Suspense fallback={<Skeleton h={80} />}>
@@ -384,7 +281,6 @@ export default function Dns() {
           </Suspense>}
         </>, host)}
     </div>
-    </KeepPlace>
   )
 }
 
@@ -542,9 +438,8 @@ const FAILED_SORTS = [
   { key: 'name', label: 'Name', asc: 'A to Z', desc: 'Z to A' },
 ]
 const MOST_FAILED = { key: 'count', dir: 'desc' }
-const NO_SORTS = []
 
-function FailedLookups({ panelId, advanced }) {
+function FailedLookups({ panelId }) {
   const { failed } = useHashParams()
   const [win, setWin] = useState(readWindow)
   // Totals over hours or days, so once a minute is plenty.
@@ -573,7 +468,7 @@ function FailedLookups({ panelId, advanced }) {
   const ok = v.state === 'ok'
   const total = ok ? v.total.value : null
   const notFound = ok ? v.codes.find((c) => c.key === 'nxdomain') : null
-  const read = useMemo(() => failureRows(ok ? v.names : null, total, { share: advanced }), [ok, v.names, total, advanced])
+  const read = useMemo(() => failureRows(ok ? v.names : null, total, { share: true }), [ok, v.names, total])
   const [rows, onShown, left] = useKeptRow(read, { scope: win })
   const late = old || (!!feed.error && !!feed.data)
   const problem = !whole && now.state !== 'loading' || late
@@ -581,7 +476,7 @@ function FailedLookups({ panelId, advanced }) {
 
   return (
     // No title of its own: the list's name is the heading, as in the picked
-    // design, and panelName is what Arrange panels calls it.
+    // design, and panelName names its About button.
     <Card panelId={panelId} span={6} className="dns-list" panelName="Failed Lookups">
       <EvidenceList
         key={feed.account}
@@ -590,9 +485,9 @@ function FailedLookups({ panelId, advanced }) {
         aside={left ? null : read.length >= 10 ? 'Top 10 names' : countOf(read.length, 'name')}
         rows={rows}
         loading={v.state === 'loading'}
-        sorts={advanced ? FAILED_SORTS : NO_SORTS}
+        sorts={FAILED_SORTS}
         firstSort={MOST_FAILED}
-        alwaysFind={advanced}
+        alwaysFind
         findLabel="Filter names"
         hold={ok}
         onShown={onShown}
@@ -820,7 +715,7 @@ function ZoneDetail({ row, gone, checked, shared, onCompare }) {
   )
 }
 
-function ZoneTable({ panelId, held, failed, issuesOnly, landing, jumpedFor, redrawn, loading, readError, dnssec, signed, signingFailed, advanced, comparing, setComparing, host, onRetry }) {
+function ZoneTable({ panelId, held, failed, issuesOnly, landing, jumpedFor, loading, readError, dnssec, signed, signingFailed, comparing, setComparing, host, onRetry }) {
   const { zones, cut } = held.value
   const { reports } = useGroups()
   // `issues=1` lists every zone with an issue; `issues=<kind>` (from Zone
@@ -841,7 +736,7 @@ function ZoneTable({ panelId, held, failed, issuesOnly, landing, jumpedFor, redr
   }, [zones, issuesOnly, kind, notSigned, signed.value])
   const shared = useMemo(() => sharedZones(zones), [zones])
   const read = useMemo(() => zoneRows(base, { notSigned }).map((r) => (
-    advanced && r.raw.cloud ? { ...r, extra: <span title={r.raw.cloud_detail || undefined}>{r.raw.cloud}</span> } : r)), [base, notSigned, advanced])
+    r.raw.cloud ? { ...r, extra: <span title={r.raw.cloud_detail || undefined}>{r.raw.cloud}</span> } : r)), [base, notSigned])
   const [rows, onShown, left] = useKeptRow(read, { scope: issuesOnly })
 
   // Arriving on a filtered address: the list in view once its feed has loaded.
@@ -849,9 +744,6 @@ function ZoneTable({ panelId, held, failed, issuesOnly, landing, jumpedFor, redr
   // page. Coming back to it with Back, the list finds its own place.
   const listLoading = notSigned ? dnssec.loading : loading
   const stateKey = zonesKey(issuesOnly)
-  // Only the list this panel was drawn again with stays put, not the next filter's.
-  const [stay, setStay] = useState(redrawn ? issuesOnly : null)
-  if (stay !== null && stay !== issuesOnly) setStay(null)
   useEffect(() => {
     if (!landing) { jumpedFor.current = null; return }
     if (listLoading || jumpedFor.current === landing) return
@@ -928,10 +820,10 @@ function ZoneTable({ panelId, held, failed, issuesOnly, landing, jumpedFor, redr
           label="DNS zones"
           summary={summary}
           rows={rows}
-          sorts={advanced ? ZONE_SORTS.filter((s) => rows.some((r) => r.sort[s.key] != null && r.sort[s.key] !== '')) : NO_SORTS}
+          sorts={ZONE_SORTS.filter((s) => rows.some((r) => r.sort[s.key] != null && r.sort[s.key] !== ''))}
           firstSort={ISSUES_FIRST}
           more={cut && !notSigned ? 'maybe' : false}
-          arriving={stay === null}
+          arriving
           groupLabel="All DNS views"
           alwaysFind
           findLabel="Filter zones"

@@ -40,6 +40,7 @@ test.beforeEach(async ({ page }) => {
 async function openInfra(page: import('@playwright/test').Page, hosts = HOSTS) {
   await page.route('**/api/data*', (route) => json(route, { ...dataPayload(), hosts, _totals: { hosts: hosts.length } }));
   await page.goto('/#infra');
+  await page.getByRole('tab', { name: /^Hosts/ }).click();
 }
 
 test('a host row opens its settings, DNS then DHCP, with no secret on screen', async ({ page }) => {

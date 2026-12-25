@@ -29,7 +29,7 @@ test('Help says which pages stand in each part, by the names on screen, and what
     const name = PAGE_NAMES[id === 'deleted' ? 'made' : id]
     if (name && name !== label) assert.ok(top.includes(name), `${label}: ${name}`)
   }
-  for (const words of ['Parts and settings', 'Show every panel', 'New, on Automation', 'The line at the bottom', 'computer screen, not a phone']) assert.ok(top.includes(words), words)
+  for (const words of ['Parts and settings', 'tabs along the top', 'New, on Automation', 'The line at the bottom', 'computer screen, not a phone']) assert.ok(top.includes(words), words)
   assert.doesNotMatch(docs + read('../../../README.md') + read('../../../docs/GETTING_STARTED.md'), /Novice|\*\*Advanced\*\*|In Advanced|All pages/)
 })
 

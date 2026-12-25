@@ -11,7 +11,7 @@ import { useAnyChart } from '../lib/useAnyChart.js'
 import { useTheme } from '../lib/theme.jsx'
 import Switch from '../components/Switch.jsx'
 import { setCubeNames, useCubeNames } from '../lib/cubeNames.js'
-import { SAVED_CHART_PAGES, loadSavedChart, newChartId, replacePanel, saveChart } from '../lib/savedCharts.js'
+import { SAVED_CHART_PAGES, loadSavedChart, newChartId, saveChart } from '../lib/savedCharts.js'
 import { setHashParams, useHashParams } from '../lib/hash.js'
 import { useHeld } from '../lib/useHold.js'
 import Wizard from '../components/Wizard.jsx'
@@ -495,8 +495,7 @@ function Builder({ opts, params, onAddress, sending, onEnd, onRestart }) {
       else {
         if (spare.current.what !== what) spare.current = { what, id: chartIdFor(what) }
         const chart = { id: spare.current.id, title, tab, picks }
-        if (src) await replacePanel({ ...chart, replaces: src.id })
-        else await saveChart(chart)
+        await saveChart({ ...chart, replaces: src?.id })
         spare.current = {}
         forgetChartId()
       }

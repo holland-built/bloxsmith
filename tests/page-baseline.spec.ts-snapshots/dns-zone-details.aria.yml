@@ -1,0 +1,91 @@
+- tabpanel "Zone details":
+  - button "About DNS Zones": ⓘ
+  - region "DNS zones":
+    - heading "DNS zones" [level=2]
+    - text: 2 of 2
+    - paragraph:
+      - link "Risky names":
+        - /url: "#protected-names"
+    - searchbox "Filter zones"
+    - combobox "Sort by":
+      - 'option "Issues: most first" [selected]'
+      - 'option "Issues: fewest first"'
+      - 'option "Zone: A to Z"'
+      - 'option "Zone: Z to A"'
+      - 'option "DNS view: A to Z"'
+      - 'option "DNS view: Z to A"'
+      - 'option "Records: most first"'
+      - 'option "Records: fewest first"'
+      - 'option "Cache time: shortest first"'
+      - 'option "Cache time: longest first"'
+    - list:
+      - listitem:
+        - button "other.example. Cache time too short · 5 minutes 3 records":
+          - text: other.example. Cache time too short · 5 minutes
+          - strong: 3 records
+      - listitem:
+        - button "baseline.example. No issues · 1 hour 12 records":
+          - text: baseline.example. No issues · 1 hour
+          - strong: 12 records
+    - status: 2 of 2, sorted by Issues, most first.
+  - region "other.example. details":
+    - button "Back to the list"
+    - heading "other.example." [level=2]
+    - paragraph: Cache time too short · 5 minutes
+    - text: Cache time too short
+    - term: DNS view
+    - definition: baseline-view
+    - term: Issues
+    - definition: cache time too short
+    - term: Cache time
+    - definition: 5 minutes
+    - term: Remembers “not found” for
+    - definition: 15 minutes
+    - term: Records
+    - definition: 3 records
+    - term: Last checked
+    - definition: Today, 12:00 PM
+    - link "Add a DNS record":
+      - /url: "#automate?job=dns&zone=other.example&zone_id=dns%2Fauth_zone%2Fbaseline-2"
+    - link "Edit its records":
+      - /url: "#automate?job=records&zone=other.example&view=baseline-view&zone_id=dns%2Fauth_zone%2Fbaseline-2"
+    - link "Open other.example.":
+      - /url: "#dossier?kind=zone&q=other.example.&view=baseline-view&id=dns%2Fauth_zone%2Fbaseline-2"
+    - link "Edit":
+      - /url: "#automate?job=edit&type=dns_zone&id=dns%2Fauth_zone%2Fbaseline-2&q=other.example"
+    - button "Copy"
+    - status
+  - heading "Zone problems" [level=2]
+  - 'button "About: Zone problems"': "About: ⓘ"
+  - text: Issues by kind
+  - list "Zone issues by kind":
+    - listitem:
+      - 'button "cache time too short: 1 zone. Show them."': cache time too short 1
+  - term: Forward
+  - definition: "2"
+  - term: Reverse
+  - definition: "0"
+  - term: Unusual settings
+  - definition: "1"
+  - heading "Zone signing" [level=2]
+  - text: 1 not signed
+  - 'button "About: Zone signing"': "About: ⓘ"
+  - term: Not signed
+  - definition: "1"
+  - term: Signed
+  - definition: "1"
+  - term: Signed share
+  - definition: 50.0%
+  - term: Internal
+  - definition: "1"
+  - table:
+    - rowgroup:
+      - row "Zone View":
+        - columnheader "Zone"
+        - columnheader "View"
+    - rowgroup:
+      - row "other.example. baseline-view":
+        - cell "other.example.":
+          - link "other.example.":
+            - /url: "#dossier?kind=zone&q=other.example.&id=dns%2Fauth_zone%2Fbaseline-2"
+        - cell "baseline-view"

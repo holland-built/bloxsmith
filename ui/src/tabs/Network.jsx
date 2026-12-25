@@ -1,3 +1,4 @@
+import PanelTabs from '../components/PanelFold.jsx'
 import { subnetBands } from '../lib/inventoryCharts.js'
 import TextInput from '../components/ax/TextInput.jsx'
 import Button from '../components/ax/Button.jsx'
@@ -8,17 +9,17 @@ import ItemLink from '../components/ItemLink.jsx'
 import { itemCell } from '../components/itemCell.jsx'
 import { SLOW_COLD_TIMEOUT_MS, useApi } from '../lib/api.js'
 import { dataVia } from '../lib/via.js'
-import { Card, CardGrid, Empty, FeedUnavailable, FIELD_CLS, hiddenPanelGroup, Skeleton, utilStatus } from '../components/ui.jsx'
+import { Card, Empty, FeedUnavailable, FIELD_CLS, hiddenPanelGroup, Skeleton, utilStatus } from '../components/ui.jsx'
 import { DataTable } from '../components/DataTable.jsx'
-import { Fold, KeepPlace } from '../components/PageFolds.jsx'
+import { KeepPlace } from '../components/PageFolds.jsx'
 import { onScreen } from '../lib/onScreen.js'
 import { withSize } from '../lib/sizes.js'
 import { SERVICE_GROUPS, useOwnedServices } from '../lib/services.js'
-import { useHashParams, setHashParams } from '../lib/hash.js'
-import { alarmTone, DASH, num } from '../lib/measured.js'
+import { usePageRequest, setHashParams } from '../lib/hash.js'
+import { DASH, num } from '../lib/measured.js'
+import { useTick } from './overview/useTick.js'
 import { FULLEST, headlineLine, listParams, listStart, networkRows, readLine, sharedRanges, sortsFor, spacesFromOverlaps, tinyFullLine } from '../lib/networkRows.js'
 import { UTIL_CRIT, UTIL_WARN, utilBand } from '../lib/utilBands.js'
-import { PROBLEM_SEV } from '../lib/severity.js'
 import { MACHINE_TEXT } from '../lib/machineText.js'
 import { jumpToPanel } from '../lib/jumpToPanel.js'
 import { useGroups } from '../lib/groups.js'
@@ -30,10 +31,8 @@ import { DHCP_REQUEST_ROWS, DHCP_REQUEST_WINDOWS, dhcpTotal, HA_NOTE } from '../
 import './Overview.css'
 import './Network.css'
 import { formatTime, formatWhen } from '../lib/dates.js'
-import { setView, useView } from '../lib/view.js'
 import EvidenceList from '../components/EvidenceList.jsx'
 import { Actions, AddressesLeft, DetailList } from '../components/ItemPage.jsx'
-import { HeadlineStrip } from '../components/kit.jsx'
 import CalmTime from '../components/CalmTime.jsx'
 import NetworkList from './NetworkList.jsx'
 import CloudPlan from './CloudPlan.jsx'
@@ -78,15 +77,6 @@ function unusedNote(page, total) {
 // ---------- main ----------
 
 
-// Switching between Novice and Advanced adds and takes away what is above the
-// list, and a failed read takes the list away until the next good one. This
-// keeps what is being looked at where it is on the screen, which not every
-// browser does by itself. At the top of the page, the top stays in view.
-// After a view switch: the open row, or the first one on screen.
-function rowInView() {
-  const on = [...document.querySelectorAll('.net-list [data-ev-row]')].filter(onScreen)
-  return on.find((r) => r.hasAttribute('aria-current')) ?? on[0]
-}
 // When the list goes or comes back: what has the focus, or when the list starts
 // above the screen, the first panel after it.
 function besideList() {
@@ -95,9 +85,6 @@ function besideList() {
   if (focused && focused !== document.body && !list?.contains(focused) && onScreen(focused)) return focused
   return list && list.getBoundingClientRect().top < 0 ? [...document.querySelectorAll('[data-panel-id]')].find((el) => !list.contains(el) && onScreen(el)) : null
 }
-// `when` is the view and whether the list is there, as one word each.
-const lookedAt = (was, now) => (was.split(' ')[0] !== now.split(' ')[0] ? rowInView() : besideList())
-// A row of the full list was open when the view changed (EvidenceList marks the history).
 const readingList = () => String(window.history.state?.evidence ?? '').startsWith('network:') && window.history.state.evidenceRow != null
 
 export default function Network() {
@@ -111,7 +98,7 @@ export default function Network() {
   // Read once per page load, no poll: it reads every address block and every
   // top-level subnet (about 7 s on an 11,000-subnet tenant), hence the slow budget.
   const overlaps = useApi('/api/ipam/overlaps', { coldMs: SLOW_COLD_TIMEOUT_MS })
-  const asked = useHashParams()
+  const [asked, repeat] = usePageRequest()
   // Which page of the unused networks, counted from 0. The address starts it and
   // each new address sets it; turning the page is written back to the address.
   const unusedPaging = useState(() => pageAsked(asked))
@@ -119,12 +106,8 @@ export default function Network() {
   const [pagedFor, setPagedFor] = useState(asked)
   if (pagedFor !== asked) { setPagedFor(asked); setUnusedPage(pageAsked(asked)) }
   const hp = useMemo(() => ({ ...asked, page: asked.unused === '1' && unusedPage > 0 ? String(unusedPage + 1) : undefined }), [asked, unusedPage])
-  const advanced = useView() === 'advanced'
-  // In the short view the full list opens by itself when a row of it was being read.
-  const [drawn, setDrawn] = useState(() => ({ advanced, reading: !advanced && readingList() }))
-  if (drawn.advanced !== advanced) setDrawn({ advanced, reading: !advanced && readingList() })
+  const [reading] = useState(readingList)
   const plan = useCloudPlan(hp.plan || '')
-  // Kept here, so switching between Novice and Advanced keeps them.
   const leaseFind = useState(hp.lease || '')
   const leaseState = useState('')
   const openOverlap = useState(null)
@@ -149,26 +132,6 @@ export default function Network() {
   const feedDown = !data.loading && data.data == null
   const subnetsStatus = feedDown ? 'error' : meta.subnets
 
-  const leasesRef = useRef(null)
-  // Needs a look's "See full subnets" lands on the table, not two charts above it.
-  const subnetsRef = useRef(null)
-  // Once for each address, when the list above has its rows: before that, they
-  // would push the panel away again.
-  const places = [hp.focus, hp.lease, hp.overlaps, hp.plan].join('|')
-  const wentTo = useRef(null)
-  useEffect(() => {
-    if (data.loading || wentTo.current === places) return
-    wentTo.current = places
-    const panel = (id) => document.querySelector(`[data-panel-id="${id}"]`)
-    // An address that only names a lease, a space or a plan goes to its panel
-    // when that is off the screen; picking a plan in the panel moves nothing.
-    const named = panel(hp.lease ? 'network-dhcp-leases' : hp.overlaps ? 'network-overlaps' : hp.plan ? 'network-cloud-plan' : '')
-    const box = named?.getBoundingClientRect()
-    const el = hp.focus === 'leases' ? leasesRef.current : hp.focus === 'subnets' ? subnetsRef.current
-      : hp.focus === 'overlaps' ? panel('network-overlaps') : hp.focus === 'spaces' ? panel('network-ipam-spaces') : box && (box.top >= window.innerHeight || box.bottom <= 0) ? named : null
-    el?.scrollIntoView({ behavior: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
-  }, [data.loading, places, hp.focus, hp.lease, hp.overlaps, hp.plan])
-
   // Spaces the page already knows: from the overlaps read, and from each
   // network somebody asked about since. Both lists name them.
   const overlapsRead = overlaps.error ? null : overlaps.data
@@ -179,92 +142,36 @@ export default function Network() {
 
   const items = headlines(subnets, totals, subnetsStatus, dhcp)
   const list = (
-    <ExhaustionTable key="network-exhaustion" panelId="network-exhaustion" via={dataVia(data.via, 'subnets')} subnets={subnets} totals={totals} hp={hp} subnetsStatus={subnetsStatus} loading={data.loading} readFailed={!!data.error} readAtRef={data.readAtRef} spaces={spaces} shared={shared} onSpace={onSpace} items={advanced ? null : items} advanced={advanced} unusedPaging={unusedPaging} innerRef={subnetsRef} />
+    <ExhaustionTable key="network-exhaustion" panelId="network-exhaustion" via={dataVia(data.via, 'subnets')} subnets={subnets} totals={totals} hp={hp} subnetsStatus={subnetsStatus} loading={data.loading} readFailed={!!data.error} readAtRef={data.readAtRef} spaces={spaces} shared={shared} onSpace={onSpace} items={items} unusedPaging={unusedPaging} />
   )
   // An address that asks for something only the full list does opens it. A
   // site or search text alone filters the table at the top instead.
-  const listAsked = [hp.minUtil, hp.unused, hp.links, hp.row, hp.sort, hp.focus === 'subnets' && 'subnets', drawn.reading].some(Boolean) &&
-    [hp.minUtil, hp.unused, hp.links, hp.row, hp.subnet, hp.site, hp.sort, hp.focus, drawn.reading].join('|')
-  // In the short view the full list sits under Every network, closed until it is
-  // pressed or an address asks for it. It is the same element in both views, only
-  // hidden, so a view switch keeps its open row, find text and place.
-  const [every, setEvery] = useState(() => ({ open: !!listAsked, asked: listAsked }))
-  if (every.asked !== listAsked) setEvery({ open: every.open || !!listAsked, asked: listAsked })
-  // Every other panel, in the order each view shows them. The same elements in
-  // both: on the page in Advanced, behind their names in Novice.
+  const target = hp.focus === 'leases' || hp.lease ? 'network-dhcp-leases'
+    : hp.focus === 'overlaps' || hp.overlaps ? 'network-overlaps'
+    : hp.focus === 'spaces' ? 'network-ipam-spaces'
+    : hp.plan ? 'network-cloud-plan'
+    : hp.minUtil || hp.unused || hp.links || hp.row || hp.sort || hp.focus === 'subnets' || reading ? 'network-exhaustion' : null
   const bands = <UtilBands key="network-utilization-distribution" panelId="network-utilization-distribution" via={dataVia(data.via, 'subnets')} subnets={subnets} totals={totals} subnetsStatus={subnetsStatus} loading={data.loading} />
   const ipSpaces = <IpamSpaces key="network-ipam-spaces" panelId="network-ipam-spaces" ipam={ipam} />
   const overlapping = <Overlaps key="network-overlaps" panelId="network-overlaps" overlaps={overlaps} only={hp.overlaps} hp={hp} opened={openOverlap} />
   const cloud = <CloudPlan key="network-cloud-plan" panelId="network-cloud-plan" hp={hp} spaces={plan.spaces} report={plan.report} onRefresh={plan.refresh} filtering={cloudFilter} />
-  const leases = <DhcpLeases key="network-dhcp-leases" panelId="network-dhcp-leases" dhcp={dhcp} find={leaseFind} only={leaseState} innerRef={leasesRef} />
+  const leases = <DhcpLeases key="network-dhcp-leases" panelId="network-dhcp-leases" dhcp={dhcp} lease={hp.lease} repeat={repeat} find={leaseFind} only={leaseState} />
   const requests = <DhcpRequests key="network-dhcp-requests" panelId="network-dhcp-requests" requests={dhcpRequests} />
 
   return (
-    <KeepPlace when={`${advanced} ${subnets.length > 0}`} find={lookedAt}>
+    <KeepPlace when={subnets.length > 0} find={besideList}>
     <div className="w-full px-8 pt-7 pb-10">
       <CalmTime at={data.readAtRef.current} failed={feedDown || !!data.error} />
-      <NetworkList subnets={subnets} totals={totals} subnetsStatus={subnetsStatus} loading={data.loading} readFailed={!!data.error} spaces={spaces} shared={shared}
-        site={hp.site} subnet={hp.subnet} links={hp.links === '1'} />
-      {/* The shared strip, as on Infra and Assets (GUI audit B9). In Novice the
-          same four numbers are the line under the list's name. */}
-      {advanced && <HeadlineStrip label="Headline numbers" items={items} />}
-      {/* One grid in both views, so the list is the same list after a switch: the
-          same row open, the same place, and nothing read again. */}
-      {/* Every direct child of a grid with a layoutKey carries its own panelId,
-          because CardGrid reads the saved order off `props.panelId` of its own
-          children while it reads the live order off the DOM. A wrapper whose id
-          only exists on the <Card> inside it is invisible to the first and
-          visible to the second, which is exactly the mismatch the guard in
-          components/ui.jsx logs. Each wrapper below forwards the id to its
-          Card, which is what registers the saved span. */}
-      {!advanced ? (
-        <div className="net-every">
-          <button type="button" className="net-fold-head" aria-expanded={every.open} onClick={() => setEvery((e) => ({ ...e, open: !e.open }))}>
-            Every network{subnetsStatus === 'error' && <>{' '}<span className="net-fold-failed">{NOT_READ}</span></>}
-          </button>
-        </div>
-      ) : null}
-      <div hidden={!advanced && !every.open}>
-      <CardGrid layoutKey="network" plain={!advanced}>
-        {list}
-        {advanced && bands}
-        {advanced && ipSpaces}
-        {advanced && overlapping}
-        {advanced && cloud}
-        {/* Leases are issued by a deployed DHCP service. The panels above read
-            address-space config, which exists with no DHCP service at all, so
-            none of them is mapped.
-
-            hiddenPanelGroup is a function, not a component, so each panel in
-            the run stays a direct child of the grid and keeps its own panelId —
-            see its comment in components/ui.jsx for why that matters to a saved
-            layout. */}
-        {advanced && hiddenPanelGroup({ ...SERVICE_GROUPS.dhcp, state: owned, children: [leases, requests] })}
-        {advanced && savedCharts}
-      </CardGrid>
-      </div>
-      {!advanced && (
-        <div className="net-folds">
-          {/* A name per panel. The panel is drawn, and its own reads start, when its name is opened. */}
-          {hiddenPanelGroup({
-            ...SERVICE_GROUPS.dhcp,
-            state: owned,
-            children: [
-              <Fold key="leases" name="DHCP Leases" asked={hp.lease || (hp.focus === 'leases' && 'leases')}>{leases}</Fold>,
-              <Fold key="requests" name="DHCP Requests" failed={requestsFailed(dhcpRequests)}>{requests}</Fold>,
-            ],
-          })}
-          <Fold name="Utilization Distribution">{bands}</Fold>
-          <Fold name="IP spaces, most used" asked={hp.focus === 'spaces' && 'spaces'}>{ipSpaces}</Fold>
-          <Fold name="Overlapping ranges" failed={overlapsFailed(overlaps)} asked={hp.overlaps || (hp.focus === 'overlaps' && 'overlaps')}>{overlapping}</Fold>
-          <Fold name="Cloud: planned vs built" asked={hp.plan}>{cloud}</Fold>
-          {savedCharts.map((c) => <Fold key={c.key} name={c.props.chart.title}>{c}</Fold>)}
-          <p className="net-more">
-            To see every panel at once, move, resize or hide one, or sort the list,{' '}
-            <button type="button" className="text-link underline underline-offset-2" onClick={() => setView('advanced')}>show every panel</button>.
-          </p>
-        </div>
-      )}
+      <PanelTabs label="Addresses" charts={savedCharts} target={target} request={JSON.stringify([asked, repeat])} scroll={!hp.row && !reading} tabs={[
+        { id: 'networks', name: 'Networks', asked: !target && (hp.site || hp.subnet) && JSON.stringify([asked, repeat]), failed: subnetsStatus === 'error',
+          children: <NetworkList subnets={subnets} totals={totals} subnetsStatus={subnetsStatus} loading={data.loading} readFailed={!!data.error} spaces={spaces} shared={shared}
+            site={hp.site} subnet={hp.subnet} links={hp.links === '1'} /> },
+        { id: 'all', name: 'All networks', failed: subnetsStatus === 'error', panels: [list, bands] },
+        // Only leases and requests require a deployed DHCP service.
+        { id: 'leases', name: 'Leases', hiddenTarget: 'network-dhcp-leases', failed: requestsFailed(dhcpRequests),
+          panels: hiddenPanelGroup({ ...SERVICE_GROUPS.dhcp, state: owned, children: [leases, requests] }) },
+        { id: 'spaces', name: 'IP spaces', failed: overlapsFailed(overlaps), panels: [ipSpaces, overlapping, cloud] },
+      ]} />
     </div>
     </KeepPlace>
   )
@@ -272,11 +179,7 @@ export default function Network() {
 
 // ---------- headline numbers ----------
 
-// The counts across the top, each a jump to its panel. The two band counts are
-// Utilization Distribution's own bars (the amber and the red band of
-// lib/utilBands.js), counted from the same rows, so the number and the bar it
-// jumps to always agree.
-//
+// Use the same rows and thresholds as Utilization Distribution.
 // Those rows are meant to hold every subnet at 70% or more, but the server's
 // at-risk pager is capped (dashboard.go atRiskPageCap/RowCap/TimeCap) and sets
 // _totals.degraded when a cap trips. The bands are only called estate-wide
@@ -296,15 +199,11 @@ function headlines(subnets, totals, subnetsStatus, dhcp) {
   const fmt = (v) => (v == null ? null : v.toLocaleString())
   const over = band((u) => utilBand(u) === 'crit')
   const mid = band((u) => utilBand(u) === 'warn')
-  const loadedWord = scope ? ' Counted over the networks loaded, not all of them.' : ''
   return [
-    { panelId: 'network-utilization-distribution', label: 'Networks', value: fmt(subOk && Number.isFinite(t.subnets) ? t.subnets : null),
-      tip: 'Every network, all sizes.' },
-    { panelId: 'network-utilization-distribution', label: `≥${UTIL_CRIT}%${scope}`, value: fmt(over), tone: alarmTone(over, PROBLEM_SEV.subnetsFull),
-      tip: `Networks ${UTIL_CRIT}% full or more, tiny networks of 8 addresses or fewer included.${loadedWord}` },
-    { panelId: 'network-utilization-distribution', label: `${UTIL_WARN}–${UTIL_CRIT - 1}%${scope}`, value: fmt(mid), tone: alarmTone(mid, 'warn'),
-      tip: `Networks ${UTIL_WARN}% to ${UTIL_CRIT - 1}% full, tiny networks of 8 addresses or fewer included.${loadedWord}` },
-    { panelId: 'network-dhcp-leases', label: 'Leases', ...leasesHeadline(dhcp.data, leasesOk ? leases : null) },
+    { label: 'Networks', value: fmt(subOk && Number.isFinite(t.subnets) ? t.subnets : null) },
+    { label: `≥${UTIL_CRIT}%${scope}`, value: fmt(over) },
+    { label: `${UTIL_WARN}–${UTIL_CRIT - 1}%${scope}`, value: fmt(mid) },
+    { label: 'Leases', ...leasesHeadline(dhcp.data, leasesOk ? leases : null) },
   ]
 }
 
@@ -567,8 +466,7 @@ function endsWord(ms, raw) {
 // are not part of the name.
 const unquote = (v) => (typeof v === 'string' ? v.replace(/^"(.*)"$/, '$1') : v)
 
-function DhcpLeases({ panelId, dhcp, find, only, innerRef }) {
-  const hp = useHashParams()
+function DhcpLeases({ panelId, dhcp, lease, repeat, find, only }) {
   const rows = dhcp.data?.rows ?? NO_ROWS
   // CSPDHCPLeases returns status:"error" at HTTP 200 on an upstream failure —
   // the fetch itself never errors, so `dhcp.error` alone never catches this.
@@ -578,8 +476,8 @@ function DhcpLeases({ panelId, dhcp, find, only, innerRef }) {
   const [state, setState] = only
 
   useEffect(() => {
-    if (hp.lease) setQ(hp.lease)
-  }, [hp.lease, setQ])
+    if (lease) setQ(lease)
+  }, [lease, repeat, setQ])
 
   const states = useMemo(() => [...new Set(rows.map((r) => r.state).filter(Boolean))].sort(), [rows])
 
@@ -616,17 +514,8 @@ function DhcpLeases({ panelId, dhcp, find, only, innerRef }) {
   ]
 
   return (
-    // No wrapper div. The span must live on the GRID ITEM, and with the wrapper
-    // gone the Card is that item, so the span class sits on the Card's own
-    // element.
-    // The wrapper had to go for two reasons: a plain div carrying the span class
-    // is one of the two shapes CardGrid's layoutKey guard rejects, because the
-    // panelId it can see on the DOM is not on the child it sorts; and once this
-    // tile is hidden the Card renders null while the div stayed a grid item,
-    // holding a blank gap open where the panel used to be. `innerRef` is Card's
-    // own ref-forwarding prop, so #network?focus=leases still scrolls here.
+    // Keep the span on the grid item itself. A wrapper leaves a gap when hidden.
     <Card
-      innerRef={innerRef}
       panelId={panelId}
       // 4, not 6 (GUI audit, Codex B): a table sizes its own panel, so the
       // declared span shows only while it cannot, as when the read failed.
@@ -752,8 +641,8 @@ function forgetRow(change) {
 }
 const whenRead = (at) => (at.toDateString() === new Date().toDateString() ? `Today, ${formatTime(at)}` : formatWhen(at))
 
-// How full a network is, beside its name: Advanced only, the detail says the
-// same in both views. No bar for a network nobody measured: a bar of no length
+// How full a network is, beside its name: in All networks.
+// No bar for a network nobody measured: a bar of no length
 // and a bar at 0% look the same, and one of them is a lie.
 function UseBar({ use }) {
   if (use.pct === null) return <span className="net-use">{DASH}</span>
@@ -806,7 +695,8 @@ function NetworkDetail({ row, checked, onSpace }) {
   )
 }
 
-function ExhaustionTable({ panelId, via, subnets, totals, hp, subnetsStatus, loading, readFailed, readAtRef, spaces, shared, onSpace, items, advanced, unusedPaging, innerRef }) {
+function ExhaustionTable({ panelId, via, subnets, totals, hp, subnetsStatus, loading, readFailed, readAtRef, spaces, shared, onSpace, items, unusedPaging }) {
+  useTick() // an identical read redraws nothing, and Last checked must still move on
   // Only a real percentage is a filter. Anything else in the address is ignored.
   const askedUtil = hp.minUtil?.trim() ? Number(hp.minUtil) : NaN
   const minUtil = isPercent(askedUtil) ? askedUtil : null
@@ -846,7 +736,7 @@ function ExhaustionTable({ panelId, via, subnets, totals, hp, subnetsStatus, loa
   // are: a cut made here is one nothing on screen could admit to. Reserve next
   // free is on the table above (NetworkList.jsx).
   const rows = useMemo(() => networkRows(filtered, { all: unused ? filtered : subnets, spaces, shared })
-    .map((r) => ({ ...r, extra: advanced ? <UseBar use={r.use} /> : null })), [filtered, unused, subnets, spaces, shared, advanced])
+    .map((r) => ({ ...r, extra: <UseBar use={r.use} /> })), [filtered, unused, subnets, spaces, shared])
 
   // Arriving on a "N% full or more" address: the list in view once it has
   // loaded. Once per address, so a 30s poll never moves the page.
@@ -878,11 +768,10 @@ function ExhaustionTable({ panelId, via, subnets, totals, hp, subnetsStatus, loa
   // written straight to the address bar and does not come back through them.
   const place = JSON.stringify([unused, unusedPage, minUtil, hp.subnet, hp.site, hp.sort, hp.row])
   const listed = rows.length > 0
-  // Read again on a view switch: Novice then knows of a sort made in Advanced.
-  // And when the list comes back after a failed read: the address has what was
+  // Read again when the list comes back after a failed read: the address has what was
   // typed and picked since.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const start = useMemo(() => listStart(addressParams()), [place, advanced, listed])
+  const start = useMemo(() => listStart(addressParams()), [place, listed])
   // Only an arrival brings the open row back on screen: the first list of this
   // visit, or an address that names another row. A list that comes back after a
   // failed read moves neither the page nor the focus.
@@ -893,9 +782,8 @@ function ExhaustionTable({ panelId, via, subnets, totals, hp, subnetsStatus, loa
 
   const at = (unused ? unusedApi.readAtRef : readAtRef).current
   const failedNow = unused ? !!unusedApi.error : listFailed
-  // Novice has one order, fullest first, unless a shared link asks for another.
-  const sortable = !unused && (advanced || !!start.sort)
-  const title = unused ? 'Unused networks' : sortable ? 'Address use' : 'Fullest networks first'
+  const sortable = !unused
+  const title = unused ? 'Unused networks' : 'Address use'
   const tinyFull = items && !unused && !links ? tinyFullLine(subnets, base) : null
   const partial = unused || !subnets.length ? null : readLine(subnets, totals)
   const summary = (
@@ -913,7 +801,7 @@ function ExhaustionTable({ panelId, via, subnets, totals, hp, subnetsStatus, loa
       <span className="net-switches">
         <label title="Networks where nothing but the first and last address is taken">
           <input type="checkbox" className="ax-choice" checked={unused}
-            onChange={(e) => setHashParams('network', { ...hp, row: undefined, site: undefined, sort: undefined, subnet: undefined, page: undefined, unused: e.target.checked ? '1' : undefined })} />
+            onChange={(e) => setHashParams('network', { ...hp, plan: undefined, focus: undefined, row: undefined, site: undefined, sort: undefined, subnet: undefined, page: undefined, unused: e.target.checked ? '1' : undefined })} />
           Show unused networks{unusedTotal == null ? '' : ` (${unusedTotal.toLocaleString()})`}
         </label>
         {!unused && <label title="Networks of 8 addresses or fewer">
@@ -938,8 +826,8 @@ function ExhaustionTable({ panelId, via, subnets, totals, hp, subnetsStatus, loa
 
   return (
     // No title of its own: the list's name is the heading, as in the picked
-    // design, and panelName is what Arrange panels calls it.
-    <Card innerRef={innerRef} panelId={panelId} via={via} span={6} className="net-list" panelName="Which Networks Run Out First?">
+    // design, and panelName names its About button.
+    <Card panelId={panelId} via={via} span={6} className="net-list" panelName="Which Networks Run Out First?">
       {nothing ? (
         <div className="ev" data-solo="">
           <section className="ev-list">
@@ -960,7 +848,7 @@ function ExhaustionTable({ panelId, via, subnets, totals, hp, subnetsStatus, loa
           arriving={arriving}
           address={address}
           groupLabel="All sites"
-          alwaysFind={advanced}
+          alwaysFind
           findLabel={unused ? 'Find on this page' : 'Find a network'}
           stale={failedNow && at ? `Couldn't refresh. These numbers are from ${whenRead(at).replace('Today', 'today')}.` : null}
           hold

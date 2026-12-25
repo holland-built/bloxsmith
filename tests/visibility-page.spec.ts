@@ -45,6 +45,7 @@ for (const [name, width] of [['desktop', 1440], ['narrowest', 1024]] as const) {
     for (const cat of ['Security risk', 'Exposure', 'Cost', 'Effort']) await expect(tile(page, cat)).toBeVisible();
     await expect(page.getByRole('link', { name: 'Glean report file' })).toHaveAttribute('href', '/api/visibility-counts');
     await expect(page.getByRole('link', { name: 'Counts (CSV)' })).toHaveAttribute('href', '/api/visibility-counts?format=csv');
+    await page.locator('.vis-cat').first().getByRole('button', { name: /^Security risk/ }).click();
     await expect(row(page, 18)).toContainText('Not read');
     await expect(page.locator('[data-panel-id="vis-dns-risk"] [data-finding="19"]')).toBeVisible();
     await expect(row(page, 19)).toContainText('Overlapping cloud DNS zones');
@@ -79,6 +80,7 @@ test('the header names the tenant and the report date', async ({ page }) => {
 
 test('an unread count says Not read with where to look and a Portal link, never 0; a real 0 looks different', async ({ page }) => {
   await open(page);
+  await page.locator('.vis-cat').first().getByRole('button', { name: /^Security risk/ }).click();
   const unread = row(page, 18);
   await expect(unread.locator('.vis-ct')).toHaveText('Not read');
   await expect(unread).toContainText('Read it on the Portal: UDDI DDI: DNS Record Classifications.');

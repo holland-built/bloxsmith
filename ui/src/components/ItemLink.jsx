@@ -42,6 +42,9 @@ export default function ItemLink({ kind, value, id, space, view, className = '',
           e.stopPropagation()
           // A keyboard-made contextmenu event has no pointer position.
           if (e.clientX === 0 && e.clientY === 0) openBelow()
+          // Chromium fires contextmenu on press. A popover opened then can
+          // be dismissed by that same release over the link.
+          else if (e.buttons & 2) press.current.menu = { x: e.clientX, y: e.clientY }
           else setMenuAt({ x: e.clientX, y: e.clientY })
         },
         onKeyDown: (e) => {
@@ -52,6 +55,7 @@ export default function ItemLink({ kind, value, id, space, view, className = '',
           }
         },
         onPointerDown: (e) => {
+          if (e.button === 2) e.currentTarget.setPointerCapture(e.pointerId)
           if (e.pointerType !== 'touch') return
           press.current.opened = false
           clearTimeout(press.current.timer)
@@ -61,9 +65,17 @@ export default function ItemLink({ kind, value, id, space, view, className = '',
             setMenuAt({ x, y })
           }, LONG_PRESS_MS)
         },
-        onPointerUp: () => clearTimeout(press.current.timer),
+        onPointerUp: () => {
+          clearTimeout(press.current.timer)
+          const menu = press.current.menu
+          press.current.menu = null
+          if (menu) setTimeout(() => setMenuAt(menu), 0)
+        },
         onPointerMove: () => clearTimeout(press.current.timer),
-        onPointerCancel: () => clearTimeout(press.current.timer),
+        onPointerCancel: () => {
+          clearTimeout(press.current.timer)
+          press.current.menu = null
+        },
         'aria-keyshortcuts': 'Shift+F10',
         style: { WebkitTouchCallout: 'none' },
       }

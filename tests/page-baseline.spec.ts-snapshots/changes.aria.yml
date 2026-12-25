@@ -8,7 +8,7 @@
     - button "Yesterday"
   - text: Last 6 hours only
   - status: /Newest \d+ only \. Showing only the \d+ most recent changes in the last \d+ hours, newest first\. Older changes from these \d+ hours exist but aren't on this screen\./
-  - text: 5 of these 5 are automated
+  - text: 5 of these 5 are automated 1+ deleted, 1+ failed by people · Older changes by people not checked
   - link "History in Bloxsmith":
     - /url: "#audit"
   - region "Changes by people":

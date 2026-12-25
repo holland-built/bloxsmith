@@ -32,7 +32,8 @@ test('R2-C1: Block is offered on a row that was only logged, not on one already 
 
 test('R2-C2: each Blocked number says the time it covers', async ({ page }) => {
   await page.goto('/#security');
-  await expect(panel(page, 'security-response-summary')).toContainText('Blocked, last hour');
+  await expect(page.locator('[data-sec-summary]')).toContainText('Last hour: 12 blocked');
+  await page.getByRole('tab', { name: /^Threats/ }).click();
   await expect(panel(page, 'security-threat-feed-activity')).toContainText(/Last 7 days.*120 blocked/);
 });
 
@@ -70,6 +71,7 @@ test('C7 C12: Incidents failure starts in plain words and the pill matches other
 
 test('R2-C4 C11: Audit Portal rows say Worked or Failed, newest first, in plain words', async ({ page }) => {
   await page.goto('/#audit');
+  await page.getByRole('tab', { name: /^Portal audit/ }).click();
   const portal = panel(page, 'audit-csp-portal');
   await expect(portal.getByRole('cell', { name: 'Deleted', exact: true })).toBeVisible();
   const text = await portal.innerText();
@@ -128,6 +130,7 @@ test('R2-C9: a failed Security panel shows no dash where its count would be', as
   await fail(page, '**/api/lookalikes*');
   await fail(page, '**/api/axur*');
   await page.goto('/#security');
+  await page.getByRole('tab', { name: /^Threats/ }).click();
   const lookalikes = panel(page, 'security-lookalike-domains');
   const axur = panel(page, 'security-axur-incidents');
   await expect(lookalikes.getByText("Couldn't load Lookalike domain information")).toBeVisible();

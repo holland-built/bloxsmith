@@ -178,6 +178,7 @@ test.describe('palette: indicator search', () => {
     await dialog.getByRole('option').first().click();
 
     await expect(page).toHaveURL(/#dossier\?q=app-dc1-prod\.acme\.corp/);
+    await page.locator('#sr-dns .sr-fold button').click();
     await expect(row(page, 'dns')).toBeVisible();
   });
 
@@ -217,7 +218,8 @@ test('all five sources are on screen while every fetch is still in flight', asyn
   // the rest, but it is never in flight for ANY query — see the audit gate test
   // below — so it is settled at `na` from the first render instead of loading.
   for (const s of SOURCES) {
-    await expect(row(page, s)).toBeVisible();
+    await expect(page.locator(`#sr-${s} .sr-fold button`)).toBeVisible();
+    await expect(row(page, s)).toBeHidden();
     await expect(row(page, s)).toHaveAttribute('data-dossier-state', s === 'changes' ? 'na' : 'loading');
   }
   // The query bar names what it recognised, so the page is not a mystery while
@@ -287,6 +289,7 @@ test.describe('availability states', () => {
     // The clause this whole spec exists for. None of the zero-count vocabulary
     // may appear anywhere in this section.
     const why = page.locator('[data-dossier-why="dns"]');
+    await page.locator('#sr-dns .sr-fold button').click();
     await expect(why).toBeVisible();
     await expect(why).toContainText(/unknown/i);
     // The ledger row itself carries none of the zero-count vocabulary — that is
@@ -728,50 +731,12 @@ test.describe('live tenant', () => {
 });
 
 // ---------------------------------------------------------------------------
-// The ledger's four cell kinds share ONE horizontal inset, and it is a token.
-//
-// The head cells, the field cells and the threat-intel panel embedded below the
-// last row all have to keep one left edge — a single vertical scan of five
-// sources is what the ledger is for. That inset was written out four times as
-// px-[11px], which is the shape that drifts: fix a misalignment at one and the
-// other three stay where they were.
-//
-// It is --sp-ledger-inset now, and this asserts the RESOLVED px in a browser
-// rather than the class name in the source, for the reason tests/chart-tokens.
-// spec.ts gives. Three things can go wrong that a source scan cannot see, and
-// none of them throws:
-//
-//   1. the token is not declared, so every var() is invalid at computed-value
-//      time and padding falls to its initial 0px;
-//   2. Tailwind does not emit a utility for px-[var(--x)] at all, so the class
-//      is inert and the cell keeps whatever it inherited;
-//   3. one of the four drifts off the token again.
-//
-// ui/src/lib/spacingRoles.test.js covers (1) and (3) from the source side and
-// cannot cover (2) at all, because whether the CSS was generated is a fact
-// about the build.
-//
-// THE TWO FILES CATCH DIFFERENT THINGS, and neither is redundant. Measured, each
-// defect injected alone with the tree restored after:
-//
-//   --sp-ledger-inset undeclared    THIS test fails: "is not declared on :root".
-//   the field cells' responsive     THIS test fails, listing 96 cells painting
-//   spelling drifts to 14px         14px/14px against the 11px token.
-//   `ledger-cell` off the CELL      THIS test fails on the COUNT: "only 5 ledger
-//   constant                        cells were found". Without that floor the
-//                                   remaining five would all have passed and
-//                                   the ninety-six would simply have stopped
-//                                   being looked at.
-//   one cell back to px-[11px]      THIS TEST PASSES. 11px equals 11px, so
-//                                   nothing it can measure has changed. The
-//                                   unit test is what fails: "expected 4 uses
-//                                   of --sp-ledger-inset, found 3".
-//
-// The last row is the point. A browser can prove the token RESOLVES; only the
-// source can prove all four spellings still ask for it. Delete either file and
-// one of those defects ships green.
+// Measure every field at the width where its padding uses the shared token.
+// This catches missing generated CSS that the source test cannot see.
 test('every ledger cell paints the same inset, and it is the token', async ({ page }) => {
   await page.goto('/#dossier?q=172.16.128.1');
+  await expect(page.locator('.sr-fold button')).toHaveCount(SOURCES.length + 1);
+  for (const button of await page.locator('.sr-fold button').all()) await button.click();
   await expect(page.locator('[data-dossier-panel]')).toBeVisible({ timeout: 10_000 });
   // min-[561px] is where the ledger becomes a grid and the field cells pick up
   // this inset. Below that breakpoint they stack and use a narrower padding,
@@ -808,12 +773,12 @@ test('every ledger cell paints the same inset, and it is the token', async ({ pa
       // panel is the cell that sits OUTSIDE the grid and still has to line up
       // with it, which is the alignment most easily broken by accident.
       panels: document.querySelectorAll('[data-dossier-panel].ledger-cell').length,
-      heads: document.querySelectorAll('.ledger-cell.h-6').length,
+      sources: document.querySelectorAll('.sr-body:not([hidden])').length,
     };
   });
 
   expect(seen.token, '--sp-ledger-inset is not declared on :root').toMatch(/^[\d.]+px$/);
-  expect(seen.heads, 'no ledger head cells were found to measure').toBe(4);
+  expect(seen.sources).toBe(SOURCES.length + 1);
   expect(seen.panels, 'the embedded threat-intel panel is not marked as a ledger cell').toBe(1);
   // A floor rather than an exact count: adding or removing a source changes how
   // many field cells the ledger builds, and that must not fail this. What it

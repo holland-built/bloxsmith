@@ -57,10 +57,8 @@ test('Status: the network cell counts by the same bands', async ({ page }) => {
 
 test('Network: the tiles, the chart labels and the table agree with Status', async ({ page }) => {
   await page.goto('/#network');
-  const tiles = page.getByRole('list', { name: 'Headline numbers' });
-  await expect(tiles.getByRole('button', { name: /^≥90% 1$/ })).toBeVisible({ timeout: 20_000 });
-  // 88 and 72. 88 was "Over 85" here, and red.
-  await expect(tiles.getByRole('button', { name: /^70–89% 2$/ })).toBeVisible();
+  await page.getByRole('tab', { name: /^All networks/ }).click();
+  await expect(page.locator('[data-net-summary]')).toContainText('1 at 90% or more · 2 at 70–89%');
 
   // The list's own words for the same two bands.
   const list = page.locator('[data-panel-id="network-exhaustion"]');

@@ -1,252 +1,64 @@
 - main "Networks page":
-  - textbox "Filter networks"
-  - text: 3 networks · 1 nearly full
-  - link "Leases":
-    - /url: "#network?focus=leases"
-  - link "IP spaces":
-    - /url: "#network?focus=spaces"
-  - link "Add network":
-    - /url: "#automate?job=network"
-  - table:
-    - rowgroup:
-      - row "Network Name Site Use Free":
-        - columnheader "Network"
-        - columnheader "Name"
-        - columnheader "Site"
-        - columnheader "Use"
-        - columnheader "Free"
-        - columnheader
-    - rowgroup:
-      - row "10.30.0.0/24 baseline-net-c other-site 98% 5 free Reserve next free":
-        - cell "10.30.0.0/24":
-          - link "10.30.0.0/24":
-            - /url: "#dossier?kind=network&q=10.30.0.0%2F24&id=ipam%2Fsubnet%2Fbaseline-3"
-        - cell "baseline-net-c"
-        - cell "other-site":
-          - link "other-site":
-            - /url: "#dossier?kind=site&q=other-site"
-        - cell "98%"
-        - cell "5 free"
-        - cell "Reserve next free":
-          - button "Reserve next free"
-      - row "10.20.0.0/24 baseline-net-b baseline-site 85% 39 free Reserve next free":
-        - cell "10.20.0.0/24":
-          - link "10.20.0.0/24":
-            - /url: "#dossier?kind=network&q=10.20.0.0%2F24&id=ipam%2Fsubnet%2Fbaseline-2"
-        - cell "baseline-net-b"
-        - cell "baseline-site":
-          - link "baseline-site":
-            - /url: "#dossier?kind=site&q=baseline-site"
-        - cell "85%"
-        - cell "39 free"
-        - cell "Reserve next free":
-          - button "Reserve next free"
-      - row "10.10.0.0/24 baseline-net-a baseline-site 10% 229 free Reserve next free":
-        - cell "10.10.0.0/24":
-          - link "10.10.0.0/24":
-            - /url: "#dossier?kind=network&q=10.10.0.0%2F24&id=ipam%2Fsubnet%2Fbaseline-1"
-        - cell "baseline-net-a"
-        - cell "baseline-site":
-          - link "baseline-site":
-            - /url: "#dossier?kind=site&q=baseline-site"
-        - cell "10%"
-        - cell "229 free"
-        - cell "Reserve next free":
-          - button "Reserve next free"
-  - paragraph:
-    - link "Show unused networks":
-      - /url: "#network?unused=1&focus=subnets"
-  - list "Headline numbers":
-    - listitem:
-      - button "Networks 3"
-      - text: Every network, all sizes.
-    - listitem:
-      - button /≥\d+% 1/
-      - text: /Networks \d+% full or more, tiny networks of 8 addresses or fewer included\./
-    - listitem:
-      - button /\d+–\d+% 1/
-      - text: /Networks \d+% to \d+% full, tiny networks of 8 addresses or fewer included\./
-    - listitem:
-      - button "Leases 2"
-      - text: Leases on record from DHCP, in every state.
-  - button "Arrange panels"
-  - button "About Which Networks Run Out First?": ⓘ
-  - button "Options for Which Networks Run Out First?": ⋯
-  - region "Address use":
-    - heading "Address use" [level=2]
-    - text: 3 of 3
+  - tablist "Addresses":
+    - tab "Networks" [selected]
+    - tab "All networks"
+    - tab "Leases Couldn't read all of it"
+    - tab "IP spaces"
+  - tabpanel "Networks":
+    - textbox "Filter networks"
+    - text: 3 networks · 1 nearly full
+    - link "Leases":
+      - /url: "#network?focus=leases"
+    - link "IP spaces":
+      - /url: "#network?focus=spaces"
+    - link "Add network":
+      - /url: "#automate?job=network"
+    - table:
+      - rowgroup:
+        - row "Network Name Site Use Free":
+          - columnheader "Network"
+          - columnheader "Name"
+          - columnheader "Site"
+          - columnheader "Use"
+          - columnheader "Free"
+          - columnheader
+      - rowgroup:
+        - row /\d+\.\d+\.0\.0\/\d+ baseline-net-c other-site \d+% 5 free Reserve next free/:
+          - cell /\d+\.\d+\.0\.0\/\d+/:
+            - link /\d+\.\d+\.0\.0\/\d+/:
+              - /url: "#dossier?kind=network&q=10.30.0.0%2F24&id=ipam%2Fsubnet%2Fbaseline-3"
+          - cell "baseline-net-c"
+          - cell "other-site":
+            - link "other-site":
+              - /url: "#dossier?kind=site&q=other-site"
+          - cell /\d+%/
+          - cell "5 free"
+          - cell "Reserve next free":
+            - button "Reserve next free"
+        - row /\d+\.\d+\.0\.0\/\d+ baseline-net-b baseline-site \d+% \d+ free Reserve next free/:
+          - cell /\d+\.\d+\.0\.0\/\d+/:
+            - link /\d+\.\d+\.0\.0\/\d+/:
+              - /url: "#dossier?kind=network&q=10.20.0.0%2F24&id=ipam%2Fsubnet%2Fbaseline-2"
+          - cell "baseline-net-b"
+          - cell "baseline-site":
+            - link "baseline-site":
+              - /url: "#dossier?kind=site&q=baseline-site"
+          - cell /\d+%/
+          - cell /\d+ free/
+          - cell "Reserve next free":
+            - button "Reserve next free"
+        - row /\d+\.\d+\.0\.0\/\d+ baseline-net-a baseline-site \d+% \d+ free Reserve next free/:
+          - cell /\d+\.\d+\.0\.0\/\d+/:
+            - link /\d+\.\d+\.0\.0\/\d+/:
+              - /url: "#dossier?kind=network&q=10.10.0.0%2F24&id=ipam%2Fsubnet%2Fbaseline-1"
+          - cell "baseline-net-a"
+          - cell "baseline-site":
+            - link "baseline-site":
+              - /url: "#dossier?kind=site&q=baseline-site"
+          - cell /\d+%/
+          - cell /\d+ free/
+          - cell "Reserve next free":
+            - button "Reserve next free"
     - paragraph:
-      - checkbox "Show unused networks"
-      - text: Show unused networks
-      - checkbox "Tiny networks (8 addresses or fewer)"
-      - text: Tiny networks (8 addresses or fewer)
-    - searchbox "Find a network"
-    - combobox "Sort by":
-      - 'option "Network use: fullest first" [selected]'
-      - 'option "Network use: emptiest first"'
-      - 'option "Status: most urgent first"'
-      - 'option "Status: least urgent first"'
-      - 'option "Network: lowest first"'
-      - 'option "Network: highest first"'
-      - 'option "Name: A to Z"'
-      - 'option "Name: Z to A"'
-      - 'option "Site: A to Z"'
-      - 'option "Site: Z to A"'
-      - 'option "Used addresses: most first"'
-      - 'option "Used addresses: fewest first"'
-      - 'option "Free addresses: fewest first"'
-      - 'option "Free addresses: most first"'
-    - combobox "All sites":
-      - option "All sites" [selected]
-      - option "baseline-site"
-      - option "other-site"
-    - list:
-      - listitem:
-        - button /\d+\.\d+\.0\.0\/\d+ baseline-net-c · other-site \d+% \d+ used 5 free/:
-          - text: ""
-          - strong: 5 free
-      - listitem:
-        - button /\d+\.\d+\.0\.0\/\d+ baseline-net-b · baseline-site \d+% \d+ used \d+ free/:
-          - text: ""
-          - strong: /\d+ free/
-      - listitem:
-        - button /\d+\.\d+\.0\.0\/\d+ baseline-net-a · baseline-site \d+% \d+ used \d+ free/:
-          - text: ""
-          - strong: /\d+ free/
-    - status: 3 of 3, sorted by Network use, fullest first.
-  - region /\d+\.\d+\.0\.0\/\d+ details/:
-    - button "Back to the list"
-    - heading /\d+\.\d+\.0\.0\/\d+/ [level=2]
-    - paragraph: baseline-net-c · other-site
-    - text: Nearly full
-    - paragraph:
-      - strong: "5"
-      - text: addresses left
-    - img /Addresses in \d+\.\d+\.0\.0\/\d+ chart/
-    - text: /\d+ of \d+ used 5 free/
-    - term: Network use
-    - definition: /\d+% full/
-    - term: Name
-    - definition: baseline-net-c
-    - term: Site
-    - definition:
-      - link "other-site":
-        - /url: "#dossier?kind=site&q=other-site"
-    - term: IP space
-    - definition:
-      - button "Show"
-    - term: Last checked
-    - definition: /Today, \d+:\d+ PM/
-    - link "Reserve an IP":
-      - /url: "#automate?job=ip&subnet=ipam%2Fsubnet%2Fbaseline-3&network=10.30.0.0%2F24"
-    - link "Open network":
-      - /url: "#dossier?kind=network&q=10.30.0.0%2F24&id=ipam%2Fsubnet%2Fbaseline-3"
-    - link "Reserve an IP for one device":
-      - /url: "#automate?job=ip&subnet=ipam%2Fsubnet%2Fbaseline-3&network=10.30.0.0%2F24&reserve=1"
-    - link "Add a DHCP range":
-      - /url: "#automate?job=edit&type=dhcp_range&subnet=ipam%2Fsubnet%2Fbaseline-3&network=10.30.0.0%2F24"
-    - link "Edit":
-      - /url: "#automate?job=edit&type=subnet&id=ipam%2Fsubnet%2Fbaseline-3&q=10.30.0.0"
-    - button "Copy"
-    - status
-  - heading "Utilization Distribution" [level=2]
-  - text: 3 loaded of 3 total
-  - 'button "About: Utilization Distribution"': "About: ⓘ"
-  - 'button "Options: Utilization Distribution"'
-  - group "Utilization Distribution chart":
-    - strong: "1"
-    - text: /Under \d+% full \d+%/
-    - strong: "1"
-    - text: /\d+ to \d+% full \d+%/
-    - strong: "1"
-    - text: /\d+% full or more \d+%/
-  - heading "IP spaces, most used" [level=2]
-  - text: addresses used
-  - 'button "About: IP spaces, most used"': "About: ⓘ"
-  - 'button "Options: IP spaces, most used"'
-  - link "Baseline Space":
-    - /url: "#dossier?kind=space&q=Baseline+Space&id=ipam%2Fip_space%2Fbaseline-1"
-  - text: /\d+ \d+% full/
-  - link "Other Space":
-    - /url: "#dossier?kind=space&q=Other+Space&id=ipam%2Fip_space%2Fbaseline-2"
-  - text: /\d+ \d+% full/
-  - heading "Overlapping ranges" [level=2]
-  - text: IP spaces using each range
-  - 'button "About: Overlapping ranges"': "About: ⓘ"
-  - 'button "Options: Overlapping ranges"'
-  - list:
-    - listitem:
-      - button /\d+\.\d+\.0\.0\/8 3 spaces/
-    - listitem:
-      - button /\d+\.\d+\.0\.0\/\d+ 2 spaces/
-  - 'heading "Cloud: planned vs built" [level=2]'
-  - 'button "About: Cloud: planned vs built"': "About: ⓘ"
-  - 'button "Options: Cloud: planned vs built"'
-  - text: Planned IP space
-  - combobox "Planned IP space":
-    - option "Choose…" [selected]
-    - option "Plan"
-  - text: Pick the IP space that holds your plan.
-  - heading "DHCP Leases" [level=2]
-  - text: 2 of 2
-  - textbox "Search address, hostname, MAC":
-    - /placeholder: Address, name or hardware
-  - combobox "Filter by state":
-    - option "All states" [selected]
-    - option "active"
-    - option "expired"
-  - 'button "About: DHCP Leases"': "About: ⓘ"
-  - 'button "Options: DHCP Leases"'
-  - table:
-    - rowgroup:
-      - row "Address Hostname Ends Hardware State":
-        - columnheader "Address":
-          - button "Address"
-        - columnheader "Hostname":
-          - button "Hostname"
-        - columnheader "Ends":
-          - button "Ends"
-        - columnheader "Hardware":
-          - button "Hardware"
-        - columnheader "State":
-          - button "State"
-    - rowgroup:
-      - row /\d+\.\d+\.0\.5 baseline-host-a Jan 1, \d+, 6:\d+ PM \d+:\d+:5e:\d+:\d+:\d+ active/:
-        - cell /\d+\.\d+\.0\.5/:
-          - link /\d+\.\d+\.0\.5/:
-            - /url: "#dossier?kind=address&q=10.10.0.5"
-        - cell "baseline-host-a":
-          - link "baseline-host-a":
-            - /url: "#dossier?kind=address&q=baseline-host-a"
-        - cell /Jan 1, \d+, 6:\d+ PM/
-        - cell /\d+:\d+:5e:\d+:\d+:\d+/
-        - cell "active"
-      - row /\d+\.\d+\.0\.9 baseline-host-b Jan 1, \d+, \d+:\d+ AM \d+:\d+:5e:\d+:\d+:\d+ expired/:
-        - cell /\d+\.\d+\.0\.9/:
-          - link /\d+\.\d+\.0\.9/:
-            - /url: "#dossier?kind=address&q=10.20.0.9"
-        - cell "baseline-host-b":
-          - link "baseline-host-b":
-            - /url: "#dossier?kind=address&q=baseline-host-b"
-        - cell /Jan 1, \d+, \d+:\d+ AM/
-        - cell /\d+:\d+:5e:\d+:\d+:\d+/
-        - cell "expired"
-  - heading "DHCP Requests" [level=2]
-  - 'button "About: DHCP Requests"': "About: ⓘ"
-  - 'button "Options: DHCP Requests"'
-  - status:
-    - text: Couldn't read some of these numbers from Infoblox.
-    - button "Try again":
-      - text: ""
-      - status
-  - text: Today
-  - term: Requests for an address
-  - definition: /\d+,\d+/
-  - term: Requests that got no address
-  - definition: /\d+/
-  - text: /Last \d+ days/
-  - term: Requests for an address
-  - definition: /\d+,\d+/
-  - term: Requests that got no address
-  - definition: not checked
-  - paragraph: If your DHCP servers work in pairs, one backing up the other, both answer each request, so these counts can be up to twice the devices asking.
+      - link "Show unused networks":
+        - /url: "#network?unused=1&focus=subnets"

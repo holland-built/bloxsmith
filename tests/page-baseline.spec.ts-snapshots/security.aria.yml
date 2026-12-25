@@ -1,164 +1,56 @@
 - main "Security page":
-  - textbox "Filter names or devices"
-  - text: "/Last hour: \\d+ blocked · 3 critical or high/"
-  - link "Block websites":
-    - /url: "#lists"
-  - link "Risky names":
-    - /url: "#protected-names"
-  - table "Latest requests":
-    - rowgroup:
-      - row "Name Risk Response Count Device Last seen Details":
-        - columnheader "Name"
-        - columnheader "Risk"
-        - columnheader "Response"
-        - columnheader "Count"
-        - columnheader "Device"
-        - columnheader "Last seen"
-        - columnheader "Details"
-    - rowgroup:
-      - row "bad.baseline.example High Blocked 1 request baseline-device-a 10:00 AM Details for bad.baseline.example":
-        - cell "bad.baseline.example":
-          - link "bad.baseline.example":
-            - /url: "#dossier?kind=address&q=bad.baseline.example"
-        - cell "High"
-        - cell "Blocked"
-        - cell "1 request"
-        - cell "baseline-device-a"
-        - cell "10:00 AM"
-        - cell "Details for bad.baseline.example":
-          - button "Details for bad.baseline.example": Details
-      - row "watch.baseline.example Medium Logged 1 request baseline-device-b 8:00 AM Details for watch.baseline.example":
-        - cell "watch.baseline.example":
-          - link "watch.baseline.example":
-            - /url: "#dossier?kind=address&q=watch.baseline.example"
-        - cell "Medium"
-        - cell "Logged"
-        - cell "1 request"
-        - cell "baseline-device-b"
-        - cell "8:00 AM"
-        - cell "Details for watch.baseline.example":
-          - button "Details for watch.baseline.example": Details
-  - paragraph:
-    - text: "/Showing the newest 2 of \\d+ events\\. 1 of the 3 critical or high events is in this list\\./"
-    - button "Show all 3"
-  - paragraph:
-    - button "1 suspicious lookalike"
-    - text: ·
-    - button "No exposures reported"
-    - text: ·
-    - button "9 exposed credentials from 2 suppliers"
-  - button "Arrange panels"
-  - heading "Response summary" [level=2]
-  - 'button "About: Response summary"': "About: ⓘ"
-  - 'button "Options: Response summary"'
-  - text: /Critical, not yet reviewed, of the 2 listed 0 Blocked, last hour \d+ Logged, last hour 8 Total events \d+/
-  - heading "Threat events by hour" [level=2]
-  - text: /\d+ events/
-  - 'button "About: Threat events by hour"': "About: ⓘ"
-  - 'button "Options: Threat events by hour"'
-  - text: /critical 1 high 2 medium 3 low 4 Info or no severity \d+/
-  - application "Threat events by hour chart": /\d+ AM 3 AM 6 AM 9 AM \d+ PM 3 PM 6 PM 9 PM 1 1/
-  - text: /Showing the newest 2 of \d+ events\./
-  - heading "Threat list activity" [level=2]
-  - text: Last 7 days
-  - 'button "About: Threat list activity"': "About: ⓘ"
-  - 'button "Options: Threat list activity"'
-  - strong: /\d+/
-  - text: blocked
-  - strong: "0"
-  - text: allowed
-  - application "Threat list activity chart": /Dec \d+ Dec \d+ \d+ 0/
-  - heading "Threat insights" [level=2]
-  - text: "1"
-  - 'button "About: Threat insights"': "About: ⓘ"
-  - 'button "Options: Threat insights"'
-  - table:
-    - rowgroup:
-      - row "Threat Severity Status Events Last seen":
-        - columnheader "Threat":
-          - button "Threat"
-        - columnheader "Severity":
-          - button "Severity"
-        - columnheader "Status":
-          - button "Status"
-        - columnheader "Events":
-          - button "Events"
-        - columnheader "Last seen":
-          - button "Last seen"
-    - rowgroup:
-      - row /Baseline Insight High Active 9 Jan 1, \d+/:
-        - cell "Baseline Insight"
-        - cell "High"
-        - cell "Active"
-        - cell "9"
-        - cell /Jan 1, \d+/
-  - heading "Lookalike domains" [level=2]
-  - text: 1 detected
-  - 'button "About: Lookalike domains"': "About: ⓘ"
-  - 'button "Options: Lookalike domains"'
-  - table:
-    - rowgroup:
-      - row "Lookalike Target Suspicious":
-        - columnheader "Lookalike":
-          - button "Lookalike"
-        - columnheader "Target":
-          - button "Target"
-        - columnheader "Suspicious":
-          - button "Suspicious"
-    - rowgroup:
-      - row "baselíne.example baseline.example yes":
-        - cell "baselíne.example"
-        - cell "baseline.example"
-        - cell "yes"
-  - heading "Axur supplier risk" [level=2]
-  - text: 9 credentials · 2 suppliers
-  - 'button "About: Axur supplier risk"': "About: ⓘ"
-  - 'button "Options: Axur supplier risk"'
-  - table:
-    - rowgroup:
-      - row "Supplier Credentials exposed Types affected":
-        - columnheader "Supplier":
-          - button "Supplier"
-        - columnheader "Credentials exposed":
-          - button "Credentials exposed"
-        - columnheader "Types affected":
-          - button "Types affected"
-    - rowgroup:
-      - row "baseline-supplier-a 7 3":
-        - cell "baseline-supplier-a"
-        - cell "7"
-        - cell "3"
-      - row "baseline-supplier-b 2 1":
-        - cell "baseline-supplier-b"
-        - cell "2"
-        - cell "1"
-  - heading "Exposures" [level=2]
-  - 'button "About: Exposures"': "About: ⓘ"
-  - 'button "Options: Exposures"'
-  - text: No exposures found
-  - heading "Device risk" [level=2]
-  - 'button "About: Device risk"': "About: ⓘ"
-  - 'button "Options: Device risk"'
-  - text: No device risk scores found
-  - heading "Exposure by severity" [level=2]
-  - 'button "About: Exposure by severity"': "About: ⓘ"
-  - 'button "Options: Exposure by severity"'
-  - text: No exposures found
-  - heading "Device insights" [level=2]
-  - 'button "About: Device insights"': "About: ⓘ"
-  - 'button "Options: Device insights"'
-  - text: /Total findings \d+ baseline/
-  - heading "Exposed surface" [level=2]
-  - text: 0 hostnames · 0 IPs
-  - 'button "About: Exposed surface"': "About: ⓘ"
-  - 'button "Options: Exposed surface"'
-  - text: Showing 0 of 0 No hostnames found Showing 0 of 0 No IP addresses found
-  - heading "Devices checked for exposure" [level=2]
-  - 'button "About: Devices checked for exposure"': "About: ⓘ"
-  - 'button "Options: Devices checked for exposure"'
-  - text: No devices found
-  - heading "Security inventory" [level=2]
-  - text: what is configured
-  - 'button "About: Security inventory"': "About: ⓘ"
-  - 'button "Options: Security inventory"'
-  - text: Security policies 2 Threat lists 4 Named lists 3 Devices with the Infoblox app status unknown 9 Servers sharing one address none configured 0
+  - tablist "Security":
+    - tab "Requests" [selected]
+    - tab "Threats"
+    - tab "Exposure"
+    - tab "Devices"
+    - tab "Setup"
+  - tabpanel "Requests":
+    - textbox "Filter names or devices"
+    - text: "/Last hour: \\d+ blocked · 3 critical or high/"
+    - link "Block websites":
+      - /url: "#lists"
+    - link "Risky names":
+      - /url: "#protected-names"
+    - table "Latest requests":
+      - rowgroup:
+        - row "Name Risk Response Count Device Last seen Details":
+          - columnheader "Name"
+          - columnheader "Risk"
+          - columnheader "Response"
+          - columnheader "Count"
+          - columnheader "Device"
+          - columnheader "Last seen"
+          - columnheader "Details"
+      - rowgroup:
+        - row "bad.baseline.example High Blocked 1 request baseline-device-a 10:00 AM Details for bad.baseline.example":
+          - cell "bad.baseline.example":
+            - link "bad.baseline.example":
+              - /url: "#dossier?kind=address&q=bad.baseline.example"
+          - cell "High"
+          - cell "Blocked"
+          - cell "1 request"
+          - cell "baseline-device-a"
+          - cell "10:00 AM"
+          - cell "Details for bad.baseline.example":
+            - button "Details for bad.baseline.example": Details
+        - row "watch.baseline.example Medium Logged 1 request baseline-device-b 8:00 AM Details for watch.baseline.example":
+          - cell "watch.baseline.example":
+            - link "watch.baseline.example":
+              - /url: "#dossier?kind=address&q=watch.baseline.example"
+          - cell "Medium"
+          - cell "Logged"
+          - cell "1 request"
+          - cell "baseline-device-b"
+          - cell "8:00 AM"
+          - cell "Details for watch.baseline.example":
+            - button "Details for watch.baseline.example": Details
+    - paragraph:
+      - text: "/Showing the newest 2 of \\d+ events\\. 1 of the 3 critical or high events is in this list\\./"
+      - button "Show all 3"
+    - paragraph:
+      - button "1 suspicious lookalike"
+      - text: ·
+      - button "No exposures reported"
+      - text: ·
+      - button "9 exposed credentials from 2 suppliers"

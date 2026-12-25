@@ -385,17 +385,17 @@ test('dark theme: all eleven house root tokens resolve to hex', async ({ page })
   await open(page, 'dark', '#overview');
   await expect(page.locator('html')).toHaveAttribute('data-astryx-theme', 'bloxsmith-house');
   const expected = {
-    '--color-background-body': '#050607',
-    '--color-background-card': '#050607',
-    '--color-text-primary': '#fcfcfd',
-    '--color-text-secondary': '#aeb6c2',
-    '--color-border': '#414347',
-    '--color-accent': '#e2e3e5',
-    '--color-accent-hover': '#c9cbcf',
-    '--color-accent-pressed': '#b4b7bc',
-    '--color-accent-muted': '#21312f',
-    '--color-link': '#9ebeea',
-    '--color-on-accent': '#131416',
+    '--color-background-body': '#0a0a0a',
+    '--color-background-card': '#111111',
+    '--color-text-primary': '#ededed',
+    '--color-text-secondary': '#a1a1a1',
+    '--color-border': '#2e2e2e',
+    '--color-accent': '#ededed',
+    '--color-accent-hover': '#cccccc',
+    '--color-accent-pressed': '#a1a1a1',
+    '--color-accent-muted': '#1a1a1a',
+    '--color-link': '#52a8ff',
+    '--color-on-accent': '#0a0a0a',
   };
   const actual = await page.evaluate(names => {
     const style = getComputedStyle(document.documentElement);
@@ -410,8 +410,8 @@ for (const theme of ['dark', 'light'] as const) {
     await open(page, theme, '#overview');
     const tokens = ['--color-bg', '--color-card', '--color-txt', '--color-muted', '--color-border', '--color-accent', '--color-on-accent', '--color-accent-muted', '--color-field-border'];
     const expected = theme === 'light'
-      ? ['#ffffff', '#ffffff', '#282a30', '#61616b', '#e4e2e4', '#181d26', '#ffffff', '#e1f3eb', '#797983']
-      : ['#050607', '#050607', '#fcfcfd', '#aeb6c2', '#414347', '#e2e3e5', '#131416', '#21312f', '#838891'];
+      ? ['#fafafa', '#ffffff', '#171717', '#4d4d4d', '#ebebeb', '#171717', '#ffffff', '#f2f2f2', '#7d7d7d']
+      : ['#0a0a0a', '#111111', '#ededed', '#a1a1a1', '#2e2e2e', '#ededed', '#0a0a0a', '#1a1a1a', '#8f8f8f'];
     const actual = await page.evaluate((names) => {
       const style = getComputedStyle(document.documentElement);
       return names.map((name) => style.getPropertyValue(name).trim().toLowerCase().replace(/^#([a-f0-9])([a-f0-9])([a-f0-9])$/, '#$1$1$2$2$3$3'));
@@ -485,7 +485,9 @@ for (const theme of ['dark', 'light'] as const) {
     // all four routes to fix one on #assets.
     const routes: Array<[route: string, floor: number]> = [
       ['#overview', 40],
-      ['#assets', 20],
+      // Devices and Coverage together hold 18 on the page fixture, and 16 with
+      // every /api/csp/asset read aborted, which must fail.
+      ['#assets', 17],
       // 10 since the calm look: one plain table with its values in ink, so a
       // loaded #changes on the page fixture holds 15 quiet-text elements, by design.
       ['#changes', 10],
@@ -495,12 +497,21 @@ for (const theme of ['dark', 'light'] as const) {
 
     for (const [route, floor] of routes) {
       await open(page, theme, route);
+      // Each source opens behind its name.
+      const closed = page.locator('.sr-fold button[aria-expanded="false"]');
+      while (route.startsWith('#dossier') && (await closed.count())) await closed.first().click();
       // The quiet-text family only. Other colours (accent links, severity pills)
       // are a separate question and are not what this file locks down.
       const samples = (await page.evaluate(
         (s) => (window as any).__sweep(s, false),
         QUIET_TEXT,
       )) as Sample[];
+      // The type chips and gaps are on their own tab since the page got tabs.
+      if (route === '#assets') {
+        await page.getByRole('tab', { name: /^Coverage/ }).click();
+        await settle(page, `${route} Coverage`);
+        samples.push(...(await page.evaluate((s) => (window as any).__sweep(s, false), QUIET_TEXT)) as Sample[]);
+      }
       expect(samples.length, `${route} rendered no quiet text to measure`).toBeGreaterThan(0);
       // Guards against a green run that measured nothing: the sample rows are
       // deduped by colour pair, so this counts the elements behind them. This

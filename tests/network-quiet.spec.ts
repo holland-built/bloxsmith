@@ -15,28 +15,9 @@ test.beforeEach(async ({ page }) => {
 
 test('the full band is coloured, healthy is not', async ({ page }) => {
   await page.goto('/#network');
-  const strip = page.getByRole('list', { name: 'Headline numbers' });
-  const full = strip.getByRole('button', { name: /^≥90% 1$/ });
-  await expect(full).toBeVisible({ timeout: 20_000 });
-  // The Apple-Linear headline strip has neutral tiles; the problem number
-  // and warning icon carry the status colour.
-  const cardColor = await page.evaluate(() => {
-    const el = document.createElement('span');
-    el.style.backgroundColor = 'var(--color-card)';
-    document.body.appendChild(el);
-    const c = getComputedStyle(el).backgroundColor;
-    el.remove();
-    return c;
-  });
-  expect(await full.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe(cardColor);
-  const num = full.locator('.kpi-num');
-  const numColor = await num.evaluate((el) => getComputedStyle(el).color);
-  const subnetsColor = await strip.getByRole('button', { name: /^Networks/ }).locator('.kpi-num').evaluate((el) => getComputedStyle(el).color);
-  expect(numColor).not.toBe(subnetsColor);
-  await expect(num.locator('svg')).toBeVisible();
-  // The explanation is the tile's description, not part of its name.
-  await expect(full).toHaveAccessibleDescription(/90% full or more/);
-
+  await page.getByRole('tab', { name: /^All networks/ }).click();
+  await expect(page.locator('[data-net-summary]')).toContainText('1 at 90% or more');
+  await expect(page.getByRole('list', { name: 'Headline numbers' })).toHaveCount(0);
   // In the list, a healthy bar is the quiet mark and a full one is the critical colour.
   const rows = page.locator('[data-panel-id="network-exhaustion"] [data-ev-row]');
   const bar = (addr: string) => rows.filter({ hasText: addr }).locator('.h-full').evaluate((el) => getComputedStyle(el).backgroundColor);
@@ -60,6 +41,7 @@ test('a lease that never ends says never, and names lose their quote marks', asy
     rows: [{ address: '10.10.10.55', hostname: '"Mac"', ends: '9999-12-31T23:59:59Z', hardware: 'de:ad:be:ef:d0:0d', state: 'used' }],
   })));
   await page.goto('/#network');
+  await page.getByRole('tab', { name: /^Leases/ }).click();
   const row = page.locator('[data-panel-id="network-dhcp-leases"] tbody tr').first();
   await expect(row).toBeVisible({ timeout: 20_000 });
   await expect(row.getByRole('cell').nth(1)).toHaveText('Mac');

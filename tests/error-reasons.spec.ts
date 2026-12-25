@@ -44,6 +44,7 @@ test('Threat lookup: a refused search names the reason, and Look up again runs i
   });
 
   await page.goto('/#dossier?q=example.com');
+  await page.locator('#sr-lookup button[aria-controls="sr-lookup-body"]').click();
   const lookup = page.locator('[data-threat-lookup]');
   await expect(lookup.getByText(REFUSED)).toBeVisible();
   await expect(lookup.getByRole('button', { name: 'Try again' })).toHaveCount(0);
@@ -65,6 +66,7 @@ test('Block on the search result: a timed-out write says to check the list, and 
 
   const checks = await stubBlockCheck(page, () => ({ account: 'baseline-tenant/-' }));
   await page.goto('/#dossier?q=bad.example.com');
+  await page.locator('#sr-lookup button[aria-controls="sr-lookup-body"]').click();
   const box = siteReview(page);
   await page.getByRole('button', { name: 'Block this website' }).click();
   expect(writes).toBe(0);
@@ -99,6 +101,7 @@ test('Unblock on the search result: after a timeout the list is checked before t
 
   await stubBlockCheck(page, () => ({ account: 'baseline-tenant/-', listed: true }));
   await page.goto('/#dossier?q=bad.example.com');
+  await page.locator('#sr-lookup button[aria-controls="sr-lookup-body"]').click();
   const box = siteReview(page);
   await page.getByRole('button', { name: 'Block this website' }).click();
   await box.getByRole('button', { name: 'Unblock this website' }).click();

@@ -353,6 +353,8 @@ test('9: Security offers it on a logged website only: not on an IP, a nameless e
   expect(writes).toHaveLength(1);
   for (const q of ['10.20.30.40', 'printer02']) {
     await page.goto(`/#dossier?q=${q}`);
+    const toggle = page.locator('#sr-lookup .sr-fold button');
+    if (await toggle.getAttribute('aria-expanded') === 'false') await toggle.click();
     await expect(page.locator('[data-threat-lookup]')).toBeVisible();
     await expect(card(page)).toHaveCount(0);
   }
@@ -453,6 +455,8 @@ test('11: opening a search result or Security asks nothing about the list', asyn
   page.on('request', (r) => { if (/\/api\/(lists\/|mcp\/write-status)/.test(r.url())) lists.push(r.url()); });
   await page.goto(`/#dossier?q=${SITE}`);
   await expect(card(page).getByRole('button', { name: 'Block this website' })).toBeVisible();
+  const toggle = page.locator('#sr-lookup .sr-fold button');
+  if (await toggle.getAttribute('aria-expanded') === 'false') await toggle.click();
   await expect(page.locator('[data-threat-lookup]')).toBeVisible();
   await page.goto('/#security');
   await openEvent(page, SITE);
@@ -532,6 +536,8 @@ for (const [on, sizes] of [['at both sizes', [[1440, 900], [1024, 900]]]] as [st
     });
     await page.goto(`/#dossier?q=${SITE}`);
     await expect(card(page).getByRole('button', { name: 'Block this website' })).toBeVisible();
+    const toggle = page.locator('#sr-lookup .sr-fold button');
+    if (await toggle.getAttribute('aria-expanded') === 'false') await toggle.click();
     await expect(page.locator('[data-threat-lookup]')).toBeVisible();
     await look('search');
     now = { policies: null, never_add: true };

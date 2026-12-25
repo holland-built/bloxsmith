@@ -708,12 +708,13 @@ test('9: an address for a printer takes nine presses from Overview', async ({ pa
   });
 });
 
-test('9: the shortcut on a network opens the job with that network picked, in eight presses from Overview', async ({ page }) => {
+test('9: the shortcut on a network opens the job with that network picked, in nine presses from Overview', async ({ page }) => {
   await world(page, { spaces: [SPACES[0], { id: 'ipam/ip_space/baseline-1', name: 'Baseline Space', yours: false }],
     networks: [{ id: 'ipam/subnet/baseline-3', address: '10.30.0.0', cidr: 24, name: 'baseline-net-c', utilization: { free: 5 } }] });
   await page.goto('/#overview');
   const c = new Counter();
   await c.click(page.locator('.calm-side').getByRole('link', { name: 'Addresses', exact: true }));
+  await c.click(page.getByRole('tab', { name: /^All networks/ }));
   await c.click(page.locator('.net-list [data-ev-row]', { hasText: '10.30.0.0' }));
   await c.click(page.locator('.net-list .ev-detail').getByRole('link', { name: 'Reserve an IP', exact: true }));
   const box = wizard(page);
@@ -722,7 +723,8 @@ test('9: the shortcut on a network opens the job with that network picked, in ei
   await expectStep(box, 2, 'Name the device');
   await finish(c, box);
   // It was 12 before the new look, and 9 while it asked how many addresses.
-  expect(c.presses).toBe(8);
+  // One of the nine opens All networks, a tab since the page got tabs.
+  expect(c.presses).toBe(9);
 });
 
 // ---------- 10: keyboard ----------

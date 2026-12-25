@@ -53,6 +53,9 @@ const PAGES: [string, string[]][] = [
 for (const [tab, names] of PAGES) {
   test(`every chart on "${tab}" has a name and says what it shows`, async ({ page }) => {
     await page.goto(`/#${tab}`);
+    const group = ({ dns: 'Traffic', infra: 'Health', network: 'All networks' } as Record<string, string>)[tab];
+    if (group) await page.getByRole('tab', { name: new RegExp('^' + group) }).click();
+    if (tab === 'security') await page.getByRole('tab', { name: /^Threats/ }).click();
     await expect(page.locator(CHART)).toHaveCount(names.length, { timeout: 20_000 });
 
     const written = await chartsOnPage(page);
@@ -89,6 +92,8 @@ for (const [tab, name, says] of [
 ] as const) {
   test(`a state bar says each part: ${name} on "${tab}"`, async ({ page }) => {
     await page.goto(`/#${tab}`);
+    const group = ({ dns: 'Traffic', infra: 'Health', network: 'All networks' } as Record<string, string>)[tab];
+    if (group) await page.getByRole('tab', { name: new RegExp('^' + group) }).click();
     const bar = page.getByRole('group', { name, exact: true });
     await expect(bar).toHaveAttribute('aria-description', says, { timeout: 20_000 });
     const parts = bar.locator(tab === 'overview' ? '.chart-sideways-row' : '.chart-split-part');
@@ -100,6 +105,7 @@ for (const [tab, name, says] of [
 
 test('a long run gives its ends, its lowest and its highest: a week of queries', async ({ page }) => {
   await page.goto('/#dns');
+  await page.getByRole('tab', { name: /^Traffic/ }).click();
   await expect(page.locator(CHART)).toHaveCount(2, { timeout: 20_000 });
   // Polled: one look right after the charts arrive can be too early.
   await expect.poll(() => descriptionOf(page, 'Query Volume, 7d chart'), { timeout: 20_000 }).toBe(

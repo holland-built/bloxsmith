@@ -40,8 +40,10 @@ test('two checks with nothing new are one line, the failure stays, and the count
   await expect(rows(page)).toHaveCount(2);
   await expect(rows(page).filter({ hasText: 'failed' })).toHaveCount(1);
   await expect(page.locator('[data-verdict="ok"]')).toContainText('3 entries checked');
+  await page.getByRole('tab', { name: /^Summary/ }).click();
   await expect(page.locator('[data-panel-id="audit-activity-summary"]')).toContainText('3 recorded events');
   // The log's own count beside the filter box is entries, not lines.
+  await page.getByRole('tab', { name: /^Log/ }).click();
   await expect(card(page).getByText('3', { exact: true })).toBeVisible();
 });
 

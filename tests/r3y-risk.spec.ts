@@ -39,17 +39,14 @@ test('R2-C1: Block shows on the logged row without hovering, on desktop', async 
   await expect(logged.getByRole('button', { name: 'Block' })).toHaveCSS('opacity', '1');
 });
 
-test('R3-C2: Security numbers agree, and the unreviewed figure says it counts the listed rows', async ({ page }) => {
+test('R3-C2: Requests and Threats agree on the hour and the listed rows', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/#security');
-  const summary = panel(page, 'security-response-summary');
+  await expect(page.locator('[data-sec-list]')).toContainText('Showing the newest 2 of 20 events.');
+  await page.getByRole('tab', { name: /^Threats/ }).click();
   const hero = panel(page, 'security-threat-events');
-  await expect(summary).toContainText('Total events');
-  const total = await summary.getByText('Total events', { exact: true }).locator('xpath=following-sibling::div[1]').innerText();
-  // The hour chart's count is the same number as Total events.
-  await expect(hero).toContainText(`${total} events`);
-  // Unreviewed critical is worked out from the listed rows only, and says so.
-  await expect(summary).toContainText(/Critical, not yet reviewed, of the 2 listed/);
+  await expect(hero).toContainText('20 events');
+  await expect(hero).toContainText('Showing the newest 2 of 20 events.');
 });
 
 test('R3-C5: Changes and Audit call a failed change by one word', async ({ page }) => {
@@ -58,6 +55,7 @@ test('R3-C5: Changes and Audit call a failed change by one word', async ({ page 
   await expect(feed.locator('[data-flag="failed"]')).toHaveCount(1);
   expect(await page.locator('main').innerText()).not.toMatch(/refused/i);
   await page.goto('/#audit');
+  await page.getByRole('tab', { name: /^Portal audit/ }).click();
   const portal = panel(page, 'audit-csp-portal');
   await expect(portal.getByRole('cell', { name: 'Failed', exact: true })).toBeVisible();
   expect(await portal.innerText()).not.toMatch(/Refused/);
@@ -66,6 +64,7 @@ test('R3-C5: Changes and Audit call a failed change by one word', async ({ page 
 test('R3-C7: Portal audit failure has a Try again button and no "Try again in a moment"', async ({ page }) => {
   await page.route('**/api/csp-audit**', (r) => r.fulfill({ status: 503, body: '' }));
   await page.goto('/#audit');
+  await page.getByRole('tab', { name: /^Portal audit/ }).click();
   const portal = panel(page, 'audit-csp-portal');
   await expect(portal.getByRole('button', { name: /Try again/ })).toBeVisible();
   expect(await portal.innerText()).not.toContain('in a moment');
@@ -98,6 +97,7 @@ test('Codex review of r3y round 2: clicking Time after another column starts new
 test('Final check: the hour chart legend says what its extra entry counts', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/#security');
+  await page.getByRole('tab', { name: /^Threats/ }).click();
   const hero = panel(page, 'security-threat-events');
   await expect(hero).toContainText('events');
   // "Other" alone read like a fifth severity; the entry names what it holds.

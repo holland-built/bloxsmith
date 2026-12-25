@@ -1,10 +1,11 @@
+import PanelTabs from '../components/PanelFold.jsx'
 import TextInput from '../components/ax/TextInput.jsx'
-import { Component, useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { SLOW_COLD_TIMEOUT_MS, useApi } from '../lib/api.js'
 import { mergeStateKey, nextMergeState } from '../lib/assetColumns.js'
 import { UNCLASSIFIED, parseSeen, rankTypes, seenAgo, shareText, typeTotal, unclassifiedCount } from '../lib/assetTypes.js'
-import { setHashParams, useHashParams } from '../lib/hash.js'
+import { setHashParams, usePageRequest } from '../lib/hash.js'
 import { Card, CardGrid, Empty, FeedUnavailable, FIELD_CLS, Skeleton, useChartTheme } from '../components/ui.jsx'
 import AssetTable from '../components/ax/AssetTable.jsx'
 import AssetCoverage from '../components/AssetCoverage.jsx'
@@ -15,19 +16,16 @@ import { selectionCounts } from '../lib/assetManage.js'
 import AssetDetail from '../components/AssetDetail.jsx'
 import { StatusTag } from '../components/EvidenceList.jsx'
 import IPHistory from '../components/IPHistory.jsx'
-import { Fold } from '../components/PageFolds.jsx'
 import { historyAddress } from '../lib/historyAddress.js'
 import { periodLine } from '../lib/ipHistory.js'
-import { jumpToPanel } from '../lib/jumpToPanel.js'
-import { HeadlineStrip, PageTitle } from '../components/kit.jsx'
+import { PageTitle } from '../components/kit.jsx'
 import UpdatedPill from './UpdatedPill.jsx'
 import { MACHINE_TEXT } from '../lib/machineText.js'
 import { formatTime, formatWhen } from '../lib/dates.js'
 import { countOf } from '../lib/plainWords.js'
-import { setView, useView } from '../lib/view.js'
 import { useReadOnly } from '../lib/writeTarget.js'
 // Overview.css: the pill the Updated label wears (ov-pill, ov-live).
-// Network.css: the list as a whole panel, and Novice's folds.
+// Network.css supplies the full-width list.
 import './Overview.css'
 import './Network.css'
 import './Assets.css'
@@ -90,7 +88,6 @@ const failedRead = (api) => !api.loading && (!!api.error || api.data?.availabili
 const reasonOf = (api) => (api.error ? api.error.message : api.data?.reason)
 
 export default function Assets() {
-  const advanced = useView() === 'advanced'
   // `input` is what is being typed; `q` is the last query actually searched.
   // Same split Audit.jsx's CSP panel uses, and for the same reason: it is the
   // only way to tell "you have not searched yet" apart from "your search
@@ -98,14 +95,18 @@ export default function Assets() {
   const [input, setInput] = useState('')
   const [q, setQ] = useState('')
   const historyIP = historyAddress(q)
-  // The type filter lives in the address (#assets?type=Unclassified), so the
-  // Unclassified tile at the top is a plain link to "show them", and a
-  // filtered view can be shared or bookmarked.
-  const hp = useHashParams()
+  const [hp, repeat] = usePageRequest()
+  // A filter picked here should show its results. A bookmarked filter
+  // still opens the coverage panel that explains it.
+  const [picked, setPicked] = useState(null)
+  if (picked && picked !== location.hash) setPicked(null)
   const type = hp.type ?? ''
   // A coverage-gap tile filters the list the same way (#assets?gap=<source>).
   const gap = hp.gap ?? ''
-  const setType = (t) => setHashParams('assets', { type: t, gap: hp.gap, managed: hp.managed })
+  const setType = (t) => {
+    setHashParams('assets', { type: t, gap: hp.gap, managed: hp.managed })
+    setPicked(location.hash)
+  }
   const [sort, setSort] = useState({ key: 'last_seen', dir: 'desc' })
   const [page, setPage] = useState(0)
   // How many of the page's 50 rows are on screen. "Show 25 more" asks nothing.
@@ -152,8 +153,7 @@ export default function Assets() {
   // fault, and a wait should be waited for rather than reported as a failure.
   const list = useApi(url, { coldMs: SLOW_COLD_TIMEOUT_MS })
   const filters = useApi('/api/csp/asset-filters', { coldMs: SLOW_COLD_TIMEOUT_MS })
-  // Read here, not in their panels, so opening one in Novice or switching the
-  // view asks for nothing again.
+  // Switching tabs must not repeat either slow read.
   const coverage = useApi('/api/csp/asset-coverage', { coldMs: SLOW_COLD_TIMEOUT_MS })
   const connections = useApi('/api/csp/asset-connectors', { coldMs: SLOW_COLD_TIMEOUT_MS })
 
@@ -168,16 +168,6 @@ export default function Assets() {
     return () => window.removeEventListener('bx:tenant-changed', changed)
   }, [])
 
-  // A type or a gap picked further down the page filters a list that may be off
-  // the screen, so the list comes to the reader.
-  const filter = `${type}|${gap}`
-  const filteredBy = useRef(filter)
-  useEffect(() => {
-    if (filteredBy.current === filter) return
-    filteredBy.current = filter
-    const box = document.querySelector('[data-panel-id="assets-list"]')?.getBoundingClientRect()
-    if (box && (box.top < 0 || box.top > window.innerHeight - 120)) jumpToPanel('assets-list')
-  }, [filter])
 
   function refresh() {
     list.refetch()
@@ -188,7 +178,6 @@ export default function Assets() {
     <AssetList
       key="assets-list"
       panelId="assets-list"
-      advanced={advanced}
       historyIP={historyIP}
       search={(
         <SearchRow
@@ -201,7 +190,7 @@ export default function Assets() {
           busy={list.loading || filters.loading}
         />
       )}
-      headline={advanced ? null : headlineWords(filters, type)}
+      headline={headlineWords(filters, type)}
       list={list}
       managed={managed}
       onManaged={(value) => setHashParams('assets', { ...hp, managed: value })}
@@ -222,134 +211,41 @@ export default function Assets() {
     />
   )
   const types = <FilterBar key="assets-filter-bar" panelId="assets-filter-bar" filters={filters} type={type} onType={setType} />
-  const gaps = <AssetCoverage key="assets-coverage" panelId="assets-coverage" gap={gap} read={coverage} />
+  const gaps = <AssetCoverage key="assets-coverage" panelId="assets-coverage" gap={gap} read={coverage} onPick={setPicked} />
   const connectors = <AssetConnectors key="assets-connectors" panelId="assets-connectors" read={connections} />
   const missing = (api) => (failedRead(api) ? "Couldn't read it" : null)
 
   return (
-    <KeepRow view={advanced}>
     <div className="w-full px-6 py-5">
       {/* An answer that says it failed is not an update. */}
       <PageTitle className="mb-4" end={<UpdatedPill
         api={list.data?.availability === 'error' ? { ...list, data: null, error: list.error ?? new Error(list.data.reason) } : list} />}>Devices</PageTitle>
-      {advanced && <HeadlineStrip label="Headline numbers" items={headlines(filters, type)} />}
-      {/* The panelIds sit on the call sites, not only on the Card each wrapper
-          returns: CardGrid reads panelId off its OWN direct children to apply a
-          saved order, and a wrapper that keeps the id inside is invisible to
-          that read. Each wrapper forwards it to its Card unchanged. One grid in
-          both views, so the list is the same list after a switch. */}
-      <CardGrid layoutKey="assets" plain={!advanced}>
-        {devices}
-        {advanced && types}
-        {advanced && gaps}
-        {advanced && connectors}
-      </CardGrid>
-      {!advanced && (
-        <div className="net-folds">
-          <Fold name="Device types" asked={type} failed={missing(filters)}>{types}</Fold>
-          <Fold name="Discovery connections" failed={missing(connections)}>{connectors}</Fold>
-          <Fold name="Coverage gaps" asked={gap} failed={missing(coverage)}>{gaps}</Fold>
-          <p className="net-more">
-            To manage or unmanage devices, list the unmanaged ones, sort the list or arrange the panels,{' '}
-            <button type="button" className="text-link underline underline-offset-2" onClick={() => setView('advanced')}>show every panel</button>.
-          </p>
-        </div>
-      )}
+      <PanelTabs label="Devices" request={JSON.stringify([hp, repeat])}
+        target={picked === location.hash || hp.managed ? 'assets-list' : gap ? 'assets-coverage' : type ? 'assets-filter-bar' : null} tabs={[
+          { id: 'devices', name: 'Devices', panels: [devices] },
+          { id: 'coverage', name: 'Coverage', failed: missing(coverage) || missing(filters), panels: [gaps, types] },
+          { id: 'connections', name: 'Connections', failed: missing(connections), panels: [connectors] },
+        ]} />
     </div>
-    </KeepRow>
   )
-}
-
-// Novice draws the devices as rows and Advanced as a table, so after a switch
-// the open device (or the list itself) is put back where it was on the screen.
-// At the top of the page, the top stays in view.
-const openRow = () => document.querySelector('[data-panel-id="assets-list"] [data-open-device]')
-class KeepRow extends Component {
-  getSnapshotBeforeUpdate(was) {
-    if (was.view === this.props.view || window.scrollY === 0) return null
-    const row = openRow()
-    const el = row ?? document.querySelector('[data-panel-id="assets-list"]')
-    return el && { row: !!row, top: el.getBoundingClientRect().top }
-  }
-
-  componentDidUpdate(_props, _state, place) {
-    if (!place) return
-    const put = () => {
-      const el = place.row ? openRow() : document.querySelector('[data-panel-id="assets-list"]')
-      if (!el) return
-      // The table has a scroll of its own, so the row is brought into that first.
-      if (place.row) el.scrollIntoView({ block: 'nearest', behavior: 'instant' })
-      const top = place.row ? Math.min(place.top, window.innerHeight - 80) : place.top
-      window.scrollBy({ top: el.getBoundingClientRect().top - top, behavior: 'instant' })
-    }
-    put()
-    // The grid, the table and the headline numbers find their sizes over the next
-    // moments, so it is held there for half a second, or until the reader moves.
-    const until = performance.now() + 500
-    const stop = new AbortController()
-    for (const kind of ['wheel', 'touchstart', 'pointerdown', 'keydown']) window.addEventListener(kind, () => stop.abort(), { signal: stop.signal, passive: true })
-    const hold = () => {
-      if (stop.signal.aborted) return
-      if (performance.now() > until) { stop.abort(); return }
-      put()
-      requestAnimationFrame(hold)
-    }
-    requestAnimationFrame(hold)
-  }
-
-  render() { return this.props.children }
 }
 
 // ---------- filter bar: search + the types, largest first ----------
 
-// The default view is deliberately NOT a blank table waiting for a search.
-// It is the types this tenant has, largest first with each one's share, so the
-// first thing on screen tells you the size and shape of what was found — and
-// every row is a one-click way to ask a question, which a search box the
-// operator has to guess at is not.
-//
-// The counts across the top come from the filter feed: the whole inventory,
-// not the searched or filtered list. A feed that is down or loading is a dash,
-// never zero. Unclassified is a tile of its own because it is the gap on this
-// page: assets discovery found and could not name (29% of them on the live
-// tenant in the 2026-11 review, shown then as one grey chip among 37). The
-// total is printed here only, not again in the panel below.
-function headlines(filters, type) {
-  const d = filters.data
-  const ok = !filters.loading && !filters.error && d?.availability !== 'error'
-  const total = ok ? typeTotal(d) : null
-  const unc = ok ? unclassifiedCount(d) : null
-  const share = unc != null ? shareText(unc, total) : ''
-  return [
-    { panelId: 'assets-filter-bar', label: 'Devices', value: ok && typeof d?.total === 'number' ? d.total.toLocaleString() : null },
-    {
-      panelId: 'assets-filter-bar',
-      label: 'Unclassified',
-      value: unc != null ? unc.toLocaleString() : null,
-      note: share ? `${share} of all` : undefined,
-      tone: unc > 0 ? 'warn' : undefined,
-      // A link that shows them, unless they are already shown (then the tile
-      // jumps to the list like the others).
-      href: unc > 0 && type !== UNCLASSIFIED ? `#assets?type=${encodeURIComponent(UNCLASSIFIED)}` : undefined,
-    },
-    // "Types", not "Asset types": on a phone the longer label wrapped and
-    // dropped its number below the others (GUI audit R2-B8).
-    { panelId: 'assets-filter-bar', label: 'Types', value: ok && Array.isArray(d?.types) ? d.types.length.toLocaleString() : null },
-  ]
-}
-
-// The same numbers in one line, for Novice. Nothing is said while they load or
-// when they could not be read; the fold below then says so.
+// The filter feed counts the whole inventory, even while the list is filtered.
 function headlineWords(filters, type) {
-  const [all, unknown, types] = headlines(filters, type)
-  if (all.value == null) return null
-  const kinds = types.value == null ? '' : `, ${countOf(filters.data.types.length, 'type')}`
+  const d = filters.data
+  if (filters.loading || filters.error || d?.availability === 'error' || typeof d?.total !== 'number') return null
+  const kinds = Array.isArray(d.types) ? `, ${countOf(d.types.length, 'type')}` : ''
+  const unknown = unclassifiedCount(d)
+  const share = unknown > 0 && shareText(unknown, typeTotal(d))
+  const words = unknown > 0 && `${unknown.toLocaleString()} with no known type`
   return (
     <>
-      {all.value} found in all{kinds}.{' '}
-      {unknown.value != null && unknown.value !== '0' && (unknown.href
-        ? <a className="text-link underline underline-offset-2" href={unknown.href}>{unknown.value} with no known type</a>
-        : `${unknown.value} with no known type`)}{unknown.value != null && unknown.value !== '0' && '.'}
+      {d.total.toLocaleString()} found in all{kinds}.
+      {words && <> {type === UNCLASSIFIED ? words : (
+        <a className="text-link underline underline-offset-2" href={`#assets?type=${encodeURIComponent(UNCLASSIFIED)}`}>{words}{share && ` (${share} of all)`}</a>
+      )}.</>}
     </>
   )
 }
@@ -491,7 +387,7 @@ function SearchRow({ input, onInput, onSearch, onClear, searched, onRefresh, bus
 const SEPARATE = 'The two numbers come from separate reads and can differ for a while.'
 const managedTag = (managed) => (managed === true ? { word: 'Managed', tone: 'ok' } : managed === false ? { word: 'Unmanaged', tone: 'warn' } : null)
 
-function AssetList({ list, allTotal, advanced, managed, onManaged, onShowAll, onChanged, searched, type, gap, sort, onSort, page, onPage, shown, onShown, selected, onSelect, panelId, search, headline, historyIP }) {
+function AssetList({ list, allTotal, managed, onManaged, onShowAll, onChanged, searched, type, gap, sort, onSort, page, onPage, shown, onShown, selected, onSelect, panelId, search, headline, historyIP }) {
   const [ticks, setTicks] = useState(new Map())
   const [change, setChange] = useState(null)
   const ticked = [...ticks.values()]
@@ -661,14 +557,14 @@ function AssetList({ list, allTotal, advanced, managed, onManaged, onShowAll, on
   const pager = (
     <>
       {!allShown && <button type="button" className="ev-more" onClick={showMore}>Show {Math.min(SHOWN_AT_FIRST, rows.length - visible.length)} more</button>}
-      <Pager page={page} onPage={onPage} hasMore={hasMore} total={total} loading={list.loading} rest={!allShown} always={advanced} />
+      <Pager page={page} onPage={onPage} hasMore={hasMore} total={total} loading={list.loading} rest={!allShown} always />
     </>
   )
 
   return (
     // Full width: the box holds the list and the device beside it, so the table's
     // own width must not narrow it.
-    <Card panelId={panelId} span={6} fit={false} className={`net-list as-list${advanced ? ' as-wide' : ''}`} panelName="Device list"
+    <Card panelId={panelId} span={6} fit={false} className="net-list as-list as-wide" panelName="Device list"
       // The open device has no info button of its own; its words are in this one.
       aboutExtra={selected && <p>In a device&apos;s details, &ldquo;not recorded&rdquo; means nobody filled that field in, not that the device has none.</p>}>
       <div className="ev" data-open={selected ? '' : undefined}>
@@ -679,7 +575,6 @@ function AssetList({ list, allTotal, advanced, managed, onManaged, onShowAll, on
               {count && <span className="ev-count" data-ev-count="">{count}</span>}
             </div>
             <div className={change ? 'as-manage-open' : undefined}>{search}</div>
-            {advanced && (
               <div ref={switchRef} className="as-managed-switch" role="group" aria-label="Managed devices filter">
                 {[['true', 'Managed', 'managed'], ['false', 'Unmanaged', 'unmanaged'], ['all', 'All', 'all']].map(([value, label, key]) => (
                   <button key={value} type="button" aria-pressed={managed === value} disabled={!!change} onClick={() => onManaged(value)}>
@@ -687,11 +582,10 @@ function AssetList({ list, allTotal, advanced, managed, onManaged, onShowAll, on
                   </button>
                 ))}
               </div>
-            )}
             {headline && <p className="ev-summary" data-asset-headline="">{headline}</p>}
             {!byAddress && <p className="ev-summary" data-asset-line="">
-              {listLine({ managed, type, gap, searched, sort })}{advanced && managed !== 'all' ? ' Headline numbers include all devices.' : ''}
-              {(type || gap || (!advanced && managed !== 'true')) && <>{' '}<button type="button" className="text-link underline underline-offset-2" onClick={() => { heading.current?.focus({ preventScroll: true }); if (widest) onManaged('true'); else onShowAll() }}>{widest ? 'Show managed devices' : 'Show all devices'}</button></>}
+              {listLine({ managed, type, gap, searched, sort })}
+              {(type || gap) && <>{' '}<button type="button" className="text-link underline underline-offset-2" onClick={() => { heading.current?.focus({ preventScroll: true }); if (widest) onManaged('true'); else onShowAll() }}>{widest ? 'Show managed devices' : 'Show all devices'}</button></>}
             </p>}
             {byAddress && rows.length > 0 && <p className="ev-summary">
               Managed devices with {d.address} seen in the last {d.window_days} days.
@@ -745,7 +639,6 @@ function AssetList({ list, allTotal, advanced, managed, onManaged, onShowAll, on
                   Infoblox listed {countOf(listed, 'device')} but counted {expectedTotal.toLocaleString()}. {SEPARATE}
                 </p>
               )}
-              {advanced ? (
                 <div className="as-asset-list">
                   <AssetTable
                     ticks={ticks}
@@ -764,11 +657,6 @@ function AssetList({ list, allTotal, advanced, managed, onManaged, onShowAll, on
                     rowStyle={(r) => (selected && r.cqid === selected.cqid ? { background: 'var(--color-pick-bg)', '--color-ok': 'var(--color-ok-on-pick)' } : undefined)}
                   />
                 </div>
-              ) : (
-                <ul className="ev-rows" aria-label="Devices">
-                  {visible.map((r, i) => <li key={r.cqid ?? i}><DeviceRow row={r} address={byAddress && d.matched !== 'mac' ? d.address : null} open={!!selected && selected.cqid === r.cqid} onOpen={openDevice} /></li>)}
-                </ul>
-              )}
               {pager}
             </>
           )}
@@ -796,24 +684,6 @@ function AssetList({ list, allTotal, advanced, managed, onManaged, onShowAll, on
   )
 }
 
-// One device in Novice. Infoblox's list does not say which address each device
-// has, so the line has its type and when it was last seen; opening it reads the
-// addresses.
-function DeviceRow({ row, address, open, onOpen }) {
-  const tag = managedTag(row.managed)
-  const seen = row.last_seen && parseSeen(row.last_seen)
-  return (
-    <button type="button" className="ev-row" data-ev-row={row.cqid} data-open-device={open ? '' : undefined} aria-current={open || undefined} onClick={() => onOpen(row)}>
-      <svg className="as-glyph" viewBox="0 0 18 18" aria-hidden="true"><path d="M6.5 2.5h5v4h-5zM2 11.5h5v4H2zM11 11.5h5v4h-5zM9 6.5V9M4.5 11.5V9h9v2.5" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" strokeLinecap="round" /></svg>
-      <span className="ev-row-name">
-        <b className="ev-name">{row.name || row.cqid}</b>
-        <small className="ev-note" title={seen ? formatWhen(seen) : undefined}>{[row.type || 'Type not recorded', address, seen ? `seen ${seenAgo(row.last_seen)}` : 'last seen not recorded'].filter(Boolean).join(' · ')}</small>
-      </span>
-      {tag && <StatusTag status={tag} />}
-      <svg className="ev-go" viewBox="0 0 16 16" aria-hidden="true"><path d="m6 3.5 4.5 4.5L6 12.5" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" /></svg>
-    </button>
-  )
-}
 
 // Paging is server-side and offset-based. `hasMore` is what drives Next when
 // the total is unknown (a failed count query still leaves a usable list); when

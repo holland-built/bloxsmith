@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from 'react'
 import { authFetch } from '../lib/authFetch.js'
 import { writeFailureText } from '../lib/writeFailure.js'
 import { GROUP_SWITCHES, lastOn, setGroups, useGroups } from '../lib/groups.js'
-import { setView, useView } from '../lib/view.js'
 import { FOCUSABLE } from '../lib/focusTrap.js'
 import { NavIcon } from './JobNav.jsx'
 import ThemeSwitch from './ThemeSwitch.jsx'
@@ -44,7 +43,6 @@ export function PartTicks() {
 export default function PartsMenu({ note, onSettings, buttonRef, open, setOpen }) {
   const box = useRef(null)
   const panel = useRef(null)
-  const all = useView() === 'advanced'
   useEffect(() => {
     if (!open) return undefined
     panel.current?.querySelector(FOCUSABLE)?.focus({ preventScroll: true })
@@ -76,7 +74,6 @@ export default function PartsMenu({ note, onSettings, buttonRef, open, setOpen }
           <PartTicks />
           <hr />
           <div className="parts-row parts-look">Look<ThemeSwitch /></div>
-          <label className="parts-row"><input type="checkbox" className="ax-choice" checked={all} onChange={(e) => setView(e.target.checked ? 'advanced' : 'novice')} />Show every panel</label>
           <hr />
           <button type="button" className="parts-row" onClick={(e) => { setOpen(false); onSettings(e) }}>Settings{note && <small>{note}</small>}</button>
         </div>

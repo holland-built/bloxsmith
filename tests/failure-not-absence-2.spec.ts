@@ -34,6 +34,7 @@ test.describe('Search result → threat details (DossierPanel)', () => {
     await page.route('**/api/dossier*', (route) => fulfillJson(route, VAULT_LOCKED_503, 503));
     await page.route('**/api/threat-lookup*', (route) => fulfillJson(route, { entities: [], availability: 'ok' }));
     await page.goto('/#dossier?q=evil.example.com');
+    await page.locator('#sr-lookup button[aria-controls="sr-lookup-body"]').click();
     const card = page.locator('[data-dossier-panel]');
     await expect(card.getByText("Couldn't load Dossier", { exact: true })).toBeVisible();
     await expect(card.getByText('CLEAN', { exact: true })).toHaveCount(0);
@@ -44,6 +45,7 @@ test.describe('Search result → threat details (DossierPanel)', () => {
     await page.route('**/api/dossier*', (route) => fulfillJson(route, GENUINE_CLEAN));
     await page.route('**/api/threat-lookup*', (route) => fulfillJson(route, { entities: [], availability: 'ok' }));
     await page.goto('/#dossier?q=benign.example.com');
+    await page.locator('#sr-lookup button[aria-controls="sr-lookup-body"]').click();
     const card = page.locator('[data-dossier-panel]');
     await expect(card.getByText('CLEAN', { exact: true })).toBeVisible();
     await expect(card.getByText("Couldn't load Dossier", { exact: true })).toHaveCount(0);
@@ -59,6 +61,7 @@ test.describe('Security → IQ for Threat Defense panel (InsightsPanel)', () => 
   test('dead feed shows unavailable wording, not "no data"', async ({ page }) => {
     await page.route('**/api/insights*', (route) => fulfillJson(route, DEAD));
     await page.goto('/#security');
+    await page.getByRole('tab', { name: /^Threats/ }).click();
     const card = page.locator('[data-panel-id="security-soc-insights"]');
     await expect(card.getByText(/^Couldn't load threat insights$/i)).toBeVisible();
     await expect(card.getByText(/^(No .* (found|yet)|Nothing to show|No rows to show)$/i)).toHaveCount(0);
@@ -67,6 +70,7 @@ test.describe('Security → IQ for Threat Defense panel (InsightsPanel)', () => 
   test('a genuinely empty tenant still renders "no data"', async ({ page }) => {
     await page.route('**/api/insights*', (route) => fulfillJson(route, EMPTY_OK));
     await page.goto('/#security');
+    await page.getByRole('tab', { name: /^Threats/ }).click();
     const card = page.locator('[data-panel-id="security-soc-insights"]');
     await expect(card.getByText(/^No threat insights found$/i)).toBeVisible();
     await expect(card.getByText(/^Couldn't load threat insights$/i)).toHaveCount(0);
@@ -79,6 +83,7 @@ test.describe('Security → Threat List Activity panel', () => {
   test('status:"error" shows unavailable wording, not "no data"', async ({ page }) => {
     await page.route('**/api/csp/threats*', (route) => fulfillJson(route, { rows: [], status: 'error' }));
     await page.goto('/#security');
+    await page.getByRole('tab', { name: /^Threats/ }).click();
     const card = page.locator('text=Threat List Activity').locator('..').locator('..');
     await expect(card.getByText(/Couldn't load threat list activity/i)).toBeVisible();
     await expect(card.getByText(/^(No .* (found|yet)|Nothing to show|No rows to show)$/i)).toHaveCount(0);
@@ -87,6 +92,7 @@ test.describe('Security → Threat List Activity panel', () => {
   test('a genuinely empty response still renders "no data"', async ({ page }) => {
     await page.route('**/api/csp/threats*', (route) => fulfillJson(route, { rows: [], status: 'ok' }));
     await page.goto('/#security');
+    await page.getByRole('tab', { name: /^Threats/ }).click();
     const card = page.locator('text=Threat List Activity').locator('..').locator('..');
     await expect(card.getByText(/^No threat list activity found$/i)).toBeVisible();
     await expect(card.getByText(/Couldn't load threat list activity/i)).toHaveCount(0);
@@ -104,6 +110,7 @@ test.describe('Security → Threat Events by Severity panel (hub.error transport
   test('a non-2xx transport failure shows unavailable wording and no zeroed count', async ({ page }) => {
     await page.route('**/api/hub/security*', (route) => route.fulfill({ status: 500, contentType: 'application/json', body: '{}' }));
     await page.goto('/#security');
+    await page.getByRole('tab', { name: /^Threats/ }).click();
     const card = page.locator('[data-panel-id="security-threat-events"]');
     await expect(card.locator('[data-not-read]')).toBeVisible();
     await expect(page.locator('[data-shared-read]')).toContainText(/Threat events by hour.* could not be read\./);
@@ -113,6 +120,7 @@ test.describe('Security → Threat Events by Severity panel (hub.error transport
   test('a genuinely empty read still renders the real "0 events" count', async ({ page }) => {
     await page.route('**/api/hub/security*', (route) => fulfillJson(route, EMPTY_OK));
     await page.goto('/#security');
+    await page.getByRole('tab', { name: /^Threats/ }).click();
     const card = page.locator('text=Threat Events by hour').locator('..').locator('..');
     await expect(card.getByText('0 events', { exact: true })).toBeVisible();
     await expect(page.locator('[data-shared-read], [data-not-read]')).toHaveCount(0);

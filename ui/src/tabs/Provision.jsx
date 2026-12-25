@@ -299,7 +299,7 @@ function SubnetMode({ seed }) {
   const subnet = flow.result?.subnet
 
   return (
-    <CardGrid layoutKey="provision-subnet">
+    <CardGrid>
       <Card key="provision-subnet-request" title="Request" panelId="provision-subnet-request" span={6}>
         <div data-form-cols="" className="flex flex-col gap-3">
           <Field group label="IP space">

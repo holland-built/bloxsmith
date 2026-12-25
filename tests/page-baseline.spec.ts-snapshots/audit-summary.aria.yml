@@ -1,0 +1,5 @@
+- tabpanel "Summary":
+  - heading "Activity summary" [level=2]
+  - text: 5 recorded events
+  - 'button "About: Activity summary"': "About: ⓘ"
+  - text: Couldn't delete a DNS record 1 Network created 1 App updated 1 Change allowed 1 Change blocked (look only) 1

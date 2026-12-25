@@ -1,0 +1,5 @@
+- tabpanel "Setup":
+  - heading "Security inventory" [level=2]
+  - text: what is configured
+  - 'button "About: Security inventory"': "About: ⓘ"
+  - text: Security policies 2 Threat lists 4 Named lists 3 Devices with the Infoblox app status unknown 9 Servers sharing one address none configured 0

@@ -79,8 +79,10 @@ for (const overlaps of [
   await reserve.click()
   await expect(page.locator('.inline-change h3')).toHaveText('Reserve next free in 10.30.0.0/24 (IP space not known)')
   await page.getByRole('button',{name:'Cancel'}).click()
+  await page.getByRole('tab', { name: /^All networks/ }).click();
   await page.locator(`[data-ev-row="${subnet.id}"]`).click()
   await page.getByRole('button',{name:'Show',exact:true}).click()
+  await page.getByRole('tab', { name: /^Networks/ }).click();
   await reserve.click()
   await expect(page.locator('.inline-change h3')).toHaveText('Reserve next free in 10.30.0.0/24 (Office)')
 })
@@ -108,16 +110,15 @@ test('Addresses is one table, fullest first, with Reserve next free on each row'
 })
 
 test.describe('in the short view', () => {
-  test.use({ view: 'novice' })
   test('Addresses has no tiles, no Arrange panels and no side panel, and the full list opens from its link', async ({ page }) => {
     await installBaselineWorld(page)
     await page.goto('/#network')
     await expect(page.locator('.quick-nets tbody tr')).toHaveCount(3)
     await expect(page.locator('.kpi-strip, [data-layout-arrange]')).toHaveCount(0)
-    // The full list and its side panel are behind Every network until it is pressed.
+    // The full list and its side panel are behind All networks until it is pressed.
     await expect(page.locator('.ev-detail')).toBeHidden()
     await page.getByRole('link', {name:/Show unused networks/}).click()
-    await expect(page.getByRole('button', {name:'Every network'})).toHaveAttribute('aria-expanded', 'true')
+    await expect(page.getByRole('tab', {name:'All networks'})).toHaveAttribute('aria-selected', 'true')
     await expect(page.locator('[data-panel-id="network-exhaustion"]')).toBeVisible()
   })
 })
@@ -217,13 +218,12 @@ test('Tiny networks with free addresses can be shown, each with Reserve next fre
 })
 
 test.describe('old links in the short view', () => {
-  test.use({ view: 'novice' })
-  test('#network?site=…&subnet=… filters the table at the top and leaves Every network closed', async ({ page }) => {
+  test('#network?site=…&subnet=… filters the table at the top and leaves All networks closed', async ({ page }) => {
     await installBaselineWorld(page)
     await page.goto('/#network?site=baseline-site&subnet=10.20')
     await expect(page.locator('.quick-nets tbody tr td:first-child')).toHaveText(['10.20.0.0/24'])
     await expect(page.getByLabel('Filter networks')).toHaveValue('baseline-site 10.20')
-    await expect(page.getByRole('button', {name:'Every network'})).toHaveAttribute('aria-expanded', 'false')
+    await expect(page.getByRole('tab', {name:'All networks'})).toHaveAttribute('aria-selected', 'false')
     expect(await page.evaluate(() => window.scrollY)).toBe(0)
     await page.goto('/#network?subnet=10.10')
     await expect(page.locator('.quick-nets tbody tr td:first-child')).toHaveText(['10.10.0.0/24'])

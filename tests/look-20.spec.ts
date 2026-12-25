@@ -1,4 +1,4 @@
-import { test, expect, openSideMore, showEveryPanel } from './fixtures';
+import { test, expect, openSideMore } from './fixtures';
 import type { Page, Route } from '@playwright/test';
 import { pickOption } from './pick-option';
 import { nextStep, pickNetwork, wizard } from './wizard-helpers';
@@ -13,7 +13,7 @@ import { resizeTo } from './layout-helpers';
 
 // Midnight in New York is 05:00 UTC, so a day cut in UTC would fail here. It is
 // 7:00 AM there on January 1, 2026.
-test.use({ timezoneId: 'America/New_York', locale: 'en-US', view: 'novice' });
+test.use({ timezoneId: 'America/New_York', locale: 'en-US' });
 
 const HERE = 'baseline-tenant/-';
 const json = (r: Route, body: unknown, status = 200) => r.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
@@ -72,7 +72,6 @@ const openPage = async (page: Page, name: string) => {
   await page.locator('.calm-side').getByRole('link', { name, exact: true }).click();
 };
 const again = (page: Page) => page.getByRole('button', { name: 'Refresh now' }).first().click();
-const view = (page: Page, name: 'Novice' | 'Advanced') => showEveryPanel(page, name === 'Advanced');
 const openYesterday = async (page: Page) => { await page.goto('/#changes?day=yesterday'); await expect(rows(page).first()).toBeVisible({ timeout: 20_000 }); };
 const noSideways = async (page: Page) => expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
 
@@ -195,7 +194,7 @@ test('9: the real Open history link, after a finished job, shows that job first'
   await expect(first).toBeInViewport();
 });
 
-const shoot = async (page: Page, name: string) => { if (process.env.LOOK20_SHOTS) await page.screenshot({ path: `${process.env.LOOK20_SHOTS}/${name}-1440-light-novice.png`, fullPage: true }); };
+const shoot = async (page: Page, name: string) => { if (process.env.LOOK20_SHOTS) await page.screenshot({ path: `${process.env.LOOK20_SHOTS}/${name}-1440-light.png`, fullPage: true }); };
 
 test('review 1: a change still running says so and offers no Undo, and the finished one below keeps its own', async ({ page }) => {
   const copy = { id: 'copy', title: 'Copy corp.example', source: 'dns', created: '2026-01-01T11:58:00Z', tenant: HERE, status: 'building', note: 'About 300 records.', objects: [{ kind: 'dns_zone', id: 'z/1', label: 'corp.example', state: 'created' }] };
@@ -458,7 +457,7 @@ test('5, H: a refused read says why, points to Settings and offers no Try again'
   await expect(gaps(page)).toContainText('no permission to see changes in the Infoblox Portal, so they are missing here. Check the key in Settings.');
 });
 
-test('C, D, F: a refresh and a switch of view keep the row, the search and the page, and the read time is true', async ({ page }) => {
+test('C, D, F: a refresh keeps the row, the search and the page, and the read time is true', async ({ page }) => {
   let more = false;
   await world(page, { day: () => answer(more ? [change('new', '2026-01-01T04:59:59Z', { user: 'new.person', who_kind: 'user' }), ...DAY] : DAY) });
   await openYesterday(page);
@@ -466,7 +465,6 @@ test('C, D, F: a refresh and a switch of view keep the row, the search and the p
   await rows(page).filter({ hasText: 'sam.rivera' }).click();
   await day(page).getByRole('searchbox').fill('r');
   const before = reads.length;
-  await view(page, 'Advanced');
   await expect(day(page).locator('[aria-current]')).toContainText('sam.rivera');
   await expect(day(page).getByRole('searchbox')).toHaveValue('r');
   await page.waitForTimeout(500);
@@ -493,19 +491,18 @@ test('G: a link to yesterday works, again after leaving it, and with Back', asyn
   await expect(rows(page).first()).toBeVisible();
 });
 
-test('8, I: what people deleted is said beside the days, and Show every panel adds the four counts without a new read', async ({ page }) => {
+test('8, I: what people deleted is said beside the days, and the four counts stay visible without a new read', async ({ page }) => {
   const rolling = [change('d', '2026-01-01T10:00:00Z', { user: 'sam.rivera', who_kind: 'user', action: 'DELETE' })];
   await world(page, { rolling });
   await page.goto('/#changes');
   await expect(page.locator('[data-changes-worth]')).toHaveText('1 deleted by people');
-  await expect(page.locator('[data-changes-band]')).toHaveCount(0);
+  await expect(page.locator('[data-changes-band]')).toBeVisible();
   const before = reads.length;
-  await view(page, 'Advanced');
   await expect(page.locator('[data-changes-band]')).toBeVisible();
   expect(reads.length).toBe(before);
 });
 
-test('7, 8, D: Activity keeps its log first, its searches through a switch, and lists a change with no clear result', async ({ page }) => {
+test('7, 8, D: Activity keeps its log first, its searches across tabs, and lists a change with no clear result', async ({ page }) => {
   await world(page);
   const verdict = { chain_valid: true, broken_index: null, chain_verify_error: null, append_failures: 0 };
   const entries = [{ seq: 0, ts: 1767261600, actor: 'sam', event: 'dns-record-create-unreadable', detail: { name_in_zone: 'lost-record' }, hash: 'h', prev_hash: '' }];
@@ -516,32 +513,34 @@ test('7, 8, D: Activity keeps its log first, its searches through a switch, and 
   await expect(page.locator('[data-verdict="ok"]')).toContainText('Intact');
   await expect(page.locator('[data-panel-id="audit-csp-portal"]')).toHaveCount(0);
   await page.getByRole('textbox', { name: 'Filter audit entries' }).fill('lost');
-  await page.locator('.net-fold > summary', { hasText: 'Infoblox Portal audit' }).click();
+  await page.getByRole('tab', { name: /^Portal audit/ }).click();
   await page.getByRole('textbox', { name: 'Search user or resource' }).fill('sam');
   const before = reads.length;
-  await view(page, 'Advanced');
-  await expect(page.getByRole('textbox', { name: 'Search user or resource' })).toHaveValue('sam');
-  await expect(page.getByRole('textbox', { name: 'Filter audit entries' })).toHaveValue('lost');
+  await page.getByRole('tab', { name: /^Summary/ }).click();
   await expect(page.locator('[data-panel-id="audit-activity-summary"]')).toBeVisible();
+  await page.getByRole('tab', { name: /^Portal audit/ }).click();
+  await expect(page.getByRole('textbox', { name: 'Search user or resource' })).toHaveValue('sam');
+  await page.getByRole('tab', { name: /^Log/ }).click();
+  await expect(page.getByRole('textbox', { name: 'Filter audit entries' })).toHaveValue('lost');
+  await expect(page.locator('[data-panel-id="audit-activity-summary"]')).toBeHidden();
   await page.waitForTimeout(300);
   expect(reads.slice(before).filter((u) => u.pathname === '/api/csp-audit')).toEqual([]);
 });
 
-for (const theme of ['light', 'dark']) test(`J: every page of changes fits at every width, ${theme}, both views`, async ({ page }) => {
+for (const theme of ['light', 'dark']) test(`J: every page of changes fits at every width, ${theme}`, async ({ page }) => {
   test.setTimeout(90_000);
   await page.addInitScript((t) => localStorage.setItem('theme', t), theme);
   await world(page);
-  for (const mode of ['Novice', 'Advanced'] as const) await test.step(mode, async () => {
+  await test.step('page widths', async () => {
     const fits = async (name: string) => {
       for (const width of [1440, 1000]) {
         await resizeTo(page, width, 900);
         await noSideways(page);
-        if (process.env.LOOK20_SHOTS) await page.screenshot({ path: `${process.env.LOOK20_SHOTS}/${name}-${width}-${theme}-${mode.toLowerCase()}.png`, fullPage: true });
+        if (process.env.LOOK20_SHOTS) await page.screenshot({ path: `${process.env.LOOK20_SHOTS}/${name}-${width}-${theme}.png`, fullPage: true });
       }
       await resizeTo(page, 1440, 900);
     };
     await page.goto('/#changes');
-    await view(page, mode);
     await expect(page.locator('[data-changes-group]').first()).toBeVisible();
     await fits('history');
     await press(page, 'Yesterday');

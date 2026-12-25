@@ -75,19 +75,3 @@ test('a Settings file that never arrives can be cancelled', async ({ page }) => 
   await page.locator('.calm-more').getByRole('link', { name: 'Made in Bloxsmith', exact: true }).click();
   await expect(page).toHaveURL(/#made/);
 });
-
-// The Arrange panels window comes the same way, and fails the same way.
-test('an Arrange panels file that cannot be fetched leaves a way out', async ({ page }) => {
-  const asked: string[] = [];
-  await page.route('**/assets/ArrangeDialog-*.js', (route) => { asked.push(route.request().url()); return route.abort(); });
-  await page.goto('/#network');
-  const button = page.getByRole('button', { name: 'Arrange panels', exact: true });
-  await expect(button).toBeVisible();
-  expect(asked).toEqual([]);
-  await button.click();
-  await expect(page.getByRole('alert').filter({ hasText: 'Arrange panels could not load.' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Reload the page' })).toBeFocused();
-  await page.getByRole('button', { name: 'Close', exact: true }).click();
-  await expect(page.getByText('Arrange panels could not load.')).toHaveCount(0);
-  await expect(button).toBeFocused();
-});

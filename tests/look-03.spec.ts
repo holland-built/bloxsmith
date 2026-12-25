@@ -39,6 +39,8 @@ async function openReport(page: Page, data: unknown = REPORT) {
   await page.route('**/api/health-report', r => json(r, data));
   await page.goto('/#health-report');
   await expect(report(page).getByRole('button', { name: 'Print report', exact: true })).toBeEnabled(SLOW);
+  await page.getByRole('button', { name: /^Your Grid/ }).click();
+  await page.getByRole('button', { name: /^More facts/ }).click();
   return world;
 }
 

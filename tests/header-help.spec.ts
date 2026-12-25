@@ -1,4 +1,5 @@
 import { test, expect, openSettings as clickSettings } from './fixtures';
+import { installBaselineWorld } from './page-fixtures';
 
 // The help layer for the top bar. Reported symptom: "I didn't know what the
 // compact was at the top" — a row of small controls, each explaining itself
@@ -33,7 +34,6 @@ const TERMS = [
   'Help',
   'Parts and settings: the four ticks',
   'Parts and settings: Look',
-  'Parts and settings: Show every panel',
   'Parts and settings: Settings',
   'Settings: the two row icons',
   'The bottom line: Updated and Refresh',
@@ -52,6 +52,7 @@ const EXPLANATIONS = [
 const WIDTHS = [[1920, 1000]] as const;
 
 async function openSheet(page: import('@playwright/test').Page, width = 1280, height = 800) {
+  await installBaselineWorld(page);
   await page.setViewportSize({ width, height });
   await page.goto('/#overview');
   await expect(page.locator('h1').first()).toBeVisible();
@@ -151,19 +152,4 @@ test('the settings sheet holds controls, not explanations', async ({ page }) => 
   for (const sentence of EXPLANATIONS) {
     await expect(sheet).not.toContainText(sentence);
   }
-});
-
-test('Networks says how to rearrange it, and that nothing needs saving', async ({ page }) => {
-  await page.goto('/#network');
-  await expect(page.locator('h1').first()).toBeVisible();
-
-  // "How do I save my layout?" has no button as its answer — every drop and
-  // resize writes itself. Overview's intro line used to say so; it went with the
-  // panel wall (2026-11-09), and the Arrange window is now where it is said.
-  await page.locator('[data-layout-arrange]').first().click();
-  const dialog = page.locator('[data-arrange-dialog]');
-  await expect(dialog).toBeVisible();
-  await expect(dialog).toContainText('drag Move');
-  await expect(dialog).toContainText('right edge');
-  await expect(dialog).toContainText('there is no Save button');
 });

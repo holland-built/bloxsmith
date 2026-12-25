@@ -20,7 +20,8 @@ Not checked means Bloxsmith could not establish the answer. It does not mean the
 
 1. Press the last button at the top, Parts and settings.
 2. Untick a part you do not need: Dashboard, Automation or Reports.
-3. Tick Show every panel if you want every panel of a page open.
+
+Use the tabs along the top of a page to switch between groups of panels.
 
 Unticking a part takes it off the screen and deletes nothing. Tick it again to get it back.
 

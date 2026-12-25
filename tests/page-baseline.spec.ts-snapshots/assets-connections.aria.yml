@@ -1,0 +1,14 @@
+- tabpanel "Connections":
+  - heading "Discovery connections" [level=2]
+  - text: look only
+  - 'button "About: Discovery connections"': "About: ⓘ"
+  - paragraph: 1 failing · 1 partly working · 1 working
+  - list:
+    - listitem:
+      - text: /baseline-aws Amazon Web Services Failing last sync [\d,.]+[bkmBKM]+ ago/
+      - paragraph: Access denied to resource. Please check your permissions.
+    - listitem:
+      - text: /baseline-azure Microsoft Azure Partly working last sync \d+[hmsp]+ ago/
+      - paragraph: Some items didn't sync.
+      - group: Details
+  - button "Show 1 working or turned off"

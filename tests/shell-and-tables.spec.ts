@@ -8,6 +8,7 @@ test('on a wide screen a table that fits has no fade', async ({ page }) => {
   await installFixtures(page, 'network');
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/#network');
+  await page.getByRole('tab', { name: /^Leases/ }).click();
   const scroller = page.locator('[data-panel-id="network-dhcp-leases"] table').first().locator('xpath=..');
   await expect(scroller).toBeVisible();
   await page.waitForTimeout(300);
@@ -22,6 +23,7 @@ for (const width of [1440]) {
     await installFixtures(page, 'assets');
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/#assets');
+    await page.getByRole('tab', { name: /^Coverage/ }).click();
     const strip = page.locator('[data-panel-id="assets-coverage"] ul[aria-label="Coverage gaps"]');
     await expect(strip.locator(':scope > li')).toHaveCount(1);
     const [s, t] = await Promise.all([strip.boundingBox(), strip.locator(':scope > li').boundingBox()]);

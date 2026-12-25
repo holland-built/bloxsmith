@@ -192,8 +192,6 @@ const SHELL: Handler[] = [
     },
     required: true,
   },
-  // No saved layouts. A saved view reorders panels, so an empty list is the
-  // only arrangement that means "the order the code ships with".
   { method: 'GET', path: '/api/views', body: { views: [] }, required: true },
   // Which tenant a write lands in and whether it may be changed. The tenant
   // chip in the header asks on every page, so it belongs to the shell. Writable
@@ -1049,28 +1047,8 @@ const PER_PAGE: Record<string, Handler[]> = {
   ],
 };
 
-// Shell endpoints a given page legitimately does not call. Without this, the
-// "required fixture never requested" check would fail every dossier run.
-// Measured by probe: #dossier issues no /api/views request because it has no
-// panel grid to arrange. The same holds for the four two-column form pages
-// since 2026-11-11.
-const SHELL_EXEMPT: Record<string, string[]> = {
-  'health-report': ['GET /api/views'],
-  dossier: ['GET /api/views'],
-  // Automate's panel grid is only its made list, fetched once it scrolls into view.
-  automate: ['GET /api/views'],
-  // One table of changes: no grid to arrange.
-  changes: ['GET /api/views'],
-  drift: ['GET /api/views'],
-  chart: ['GET /api/views'],
-  // One chat, no panel grid to arrange.
-  ai: ['GET /api/views'],
-  // Site lists is a form page too: no panel grid to arrange.
-  lists: ['GET /api/views'],
-  // Visibility's panels sit under their categories in a fixed order: no grid to arrange.
-  visibility: ['GET /api/views'],
-};
-
+// Only pages with saved charts need to read views.
+const CHART_PAGES = new Set(['overview', 'dns', 'infra', 'network', 'security']);
 export const HAS_FIXTURES = Object.keys(PER_PAGE);
 
 export type FixtureSession = {
@@ -1156,16 +1134,8 @@ export async function installFixtures(page: Page, pageId: string, { via }: { via
     const pathname = new URL(req.url()).pathname;
     const key = `${req.method()} ${pathname}`;
 
-    // Saved-view storage is REAL STATE and is passed through to the server, not
-    // faked. tests/layout-drag.spec.ts and tests/layout-persist.spec.ts save a
-    // layout and read it back — a round trip that only means something if it
-    // reaches storage. Faking it made the save vanish and the read-back 404,
-    // which is what kept layout-drag looking like a platform failure. Safe to
-    // pass through: scripts/e2e.sh points VAULT_DIR at a temp dir, so the
-    // server starts with no saved views and the operator's real ones are never
-    // touched. The GET handler below still exists for pages that only READ the
-    // list — it is simply never reached now, and is kept as documentation of
-    // the shape.
+    // Saved charts must round-trip through the test server's temporary store.
+    // Counting the request here also lets the baseline catch a missing read.
     if (pathname === '/api/views' || pathname.startsWith('/api/views/')) {
       hit.add('GET /api/views');
       return route.fallback();
@@ -1188,7 +1158,7 @@ export async function installFixtures(page: Page, pageId: string, { via }: { via
     return json(route, h.body, h.status ?? 200);
   });
 
-  const exempt = new Set(SHELL_EXEMPT[pageId] ?? []);
+  const exempt = new Set(CHART_PAGES.has(pageId) ? [] : ['GET /api/views']);
   return {
     unmatched: () => [...new Set(unmatched)].sort(),
     // Meaningless in merged mode and deliberately switched off there: a test that

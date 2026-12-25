@@ -11,7 +11,6 @@ import { openEvent } from './block-helpers';
 test.beforeEach(async ({ page }) => {
   await page.clock.setFixedTime(FIXED_NOW);
   await installFixtures(page, 'security');
-  await page.request.delete('/api/views/__layout_security').catch(() => {});
 });
 
 const list = (page: import('@playwright/test').Page) => page.locator('[data-sec-list]');
@@ -59,8 +58,9 @@ test('a feed that answers without its counts says not known, not 0', async ({ pa
 test('an empty exposures answer reads No exposures reported, matching the panel', async ({ page }) => {
   // The fixture's /api/csp/exposures is ok with data: {}.
   await page.goto('/#security');
+  await other(page).getByRole('button', { name: 'No exposures reported' }).click();
+  await expect(page.locator('[data-panel-id="security-exposures"]')).toBeFocused();
   await expect(page.locator('[data-panel-id="security-exposures"]')).toContainText('No exposures found');
-  await expect(other(page).getByRole('button', { name: 'No exposures reported' })).toBeVisible();
 });
 
 for (const theme of ['light', 'dark']) {
@@ -68,10 +68,46 @@ for (const theme of ['light', 'dark']) {
     await page.addInitScript(t => localStorage.setItem('theme', t), theme);
     await page.goto('/#security');
     for (const [name, light, dark] of [
-      ['bad.baseline.example', 'rgb(175, 40, 31)', 'rgb(255, 155, 146)'],
-      ['watch.baseline.example', 'rgb(133, 67, 9)', 'rgb(255, 203, 130)'],
+      ['bad.baseline.example', 'rgb(197, 0, 0)', 'rgb(255, 97, 102)'],
+      ['watch.baseline.example', 'rgb(163, 83, 9)', 'rgb(245, 166, 35)'],
     ]) {
       await expect(list(page).locator(`tr[data-sec-row="${name}"] td`).nth(1)).toHaveCSS('color', theme === 'light' ? light : dark);
     }
   });
 }
+
+test('a replacement stays in Charts until Restore original, even across tab changes', async ({ page }) => {
+  const name = '__chart_testsecurity';
+  const chart = { v: 1, title: 'Saved activity', tab: 'security', replaces: 'security-threat-feed-activity',
+    picks: { count: 'dns', split: 'qtype', window: '7d', over: 'none', top: 10 } };
+  let saved = true;
+  await page.route('**/api/views', r => r.fulfill({ json: { views: saved ? [{ name }] : [] } }));
+  await page.route('**/api/views/' + name, r => {
+    if (r.request().method() === 'DELETE') saved = false;
+    return r.fulfill({ json: { name, chart } });
+  });
+  await page.route('**/api/chart?*', r => r.fulfill({ json: { status: 'empty' } }));
+  await page.goto('/#security');
+  const charts = page.getByRole('tab', { name: 'Charts' });
+  await expect(charts).toBeVisible();
+  const threats = page.getByRole('tab', { name: /^Threats/ });
+  await threats.click();
+  const original = page.locator('[data-panel-id="security-threat-feed-activity"]');
+  await expect(original).toHaveCount(0);
+  await charts.click();
+  await page.getByRole('button', { name: 'About: Saved activity' }).click();
+  await page.getByRole('button', { name: 'Restore original' }).click();
+  await expect(charts).toHaveCount(0);
+  await expect(page.getByRole('tab', { name: 'Requests' })).toHaveAttribute('aria-selected', 'true');
+  await threats.click();
+  await expect(original).toBeVisible();
+});
+
+test('the hourly chart fills the whole row at desktop width', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/#security');
+  await page.getByRole('tab', { name: /^Threats/ }).click();
+  const hero = page.locator('[data-panel-id="security-threat-events"]');
+  await expect(hero.getByRole('heading')).toBeVisible();
+  await expect.poll(() => hero.evaluate(el => el.getBoundingClientRect().width === el.closest('[data-card-grid]')!.getBoundingClientRect().width)).toBe(true);
+});

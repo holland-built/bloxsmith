@@ -82,6 +82,7 @@ test('a refused report gives the reason and points to Settings, with no Try agai
 test('one failed section gives its reason alone and preserves the rest', async ({ page }) => {
   await world(page); await page.route('**/api/health-report', r => json(r, { ...HEALTH_REPORT, services: { status: 'error', reason: 'Failed feed', data: [{ name: 'stale service' }] } }));
   await page.goto('/#health-report');
+  await page.getByRole('button', { name: /^More facts/ }).click();
   await expect(report(page).getByRole('region', { name: 'Service summary', exact: true }).locator('p')).toHaveText("Couldn't tell: Failed feed");
   await expect(report(page)).not.toContainText('stale service'); await expect(report(page)).toContainText('gm01.corp.example');
   await expect(print(page)).toBeEnabled();
@@ -141,8 +142,8 @@ for (const theme of ['light', 'dark']) {
     await expect(page.locator('.calm-more')).not.toBeVisible();
     await expect(page.locator('.frame-foot')).not.toBeVisible();
     await expect(page.locator('[data-tab-live]')).not.toBeVisible();
-    await expect(report(page)).toHaveCSS('color', 'rgb(29, 29, 31)');
-    await expect(report(page).locator('.hr-muted').first()).toHaveCSS('color', 'rgb(102, 102, 107)');
+    await expect(report(page)).toHaveCSS('color', 'rgb(23, 23, 23)');
+    await expect(report(page).locator('.hr-muted').first()).toHaveCSS('color', 'rgb(77, 77, 77)');
     await expect(report(page).locator('.hr-grid')).toHaveCSS('break-inside', 'auto');
     await expect(report(page).locator('.hr-problem').first()).toHaveCSS('break-inside', 'avoid');
     await expect(report(page).locator('tr').first()).toHaveCSS('break-inside', 'avoid');
@@ -154,8 +155,8 @@ for (const theme of ['light', 'dark']) {
     await expect(report(page)).toHaveCSS('background-color', 'rgb(255, 255, 255)');
     // The parts of the report have no fill of their own, so they print on that white.
     await expect(report(page).locator('.hr-card').first()).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
-    await expect(report(page).locator('.hr-card').first()).toHaveCSS('border-top-color', 'rgb(134, 134, 139)');
-    await expect(report(page).locator('.hr-table th').first()).toHaveCSS('border-bottom-color', 'rgb(134, 134, 139)');
+    await expect(report(page).locator('.hr-card').first()).toHaveCSS('border-top-color', 'rgb(125, 125, 125)');
+    await expect(report(page).locator('.hr-table th').first()).toHaveCSS('border-bottom-color', 'rgb(125, 125, 125)');
     await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(255, 255, 255)');
     fs.mkdirSync('mockups', { recursive: true }); await page.screenshot({ path: `mockups/health-report-print-${theme}.png`, fullPage: true });
   });
@@ -219,7 +220,8 @@ for (const status of ['unknown', 'partial', 'error']) {
     await page.route('**/api/health-report', r => json(r, { ...HEALTH_REPORT, [section]: { status, reason: 'Incomplete host list', data: HEALTH_REPORT[section].data } }));
     await page.goto('/#health-report');
     await expect(print(page)).toBeEnabled();
-    const grid = report(page).locator('section').filter({ has: page.getByRole('heading', { name: 'Your Grid', exact: true }) });
+    await page.getByRole('button', { name: /^Your Grid/ }).click();
+    const grid = report(page).locator('section').filter({ has: page.getByRole('heading', { name: /^Your Grid/ }) });
     await expect(grid).toContainText("Couldn't tell: Incomplete host list");
     await expect(grid.locator('table')).toHaveCount(0);
     await expect(grid).not.toContainText('gm01.corp.example');
@@ -257,6 +259,7 @@ for (const status of ['unknown', 'partial', 'error']) test(`More facts ${status}
   for (const key of factSections) data[key] = { ...data[key], status, reason: `${key} failed` };
   await page.route('**/api/health-report', r => json(r, data));
   await page.goto('/#health-report');
+  await page.getByRole('button', { name: /^More facts/ }).click();
   for (const [i, name] of factNames.entries()) {
     const part = report(page).getByRole('region', { name, exact: true });
     await expect(part).toContainText(`Couldn't tell: ${factSections[i]} failed`);
@@ -267,6 +270,7 @@ for (const status of ['unknown', 'partial', 'error']) test(`More facts ${status}
 test('More facts presents each backend shape, keeps zero, and labels missing use', async ({ page }) => {
   await world(page); await page.goto('/#health-report');
   await expect(print(page)).toBeEnabled();
+  await page.getByRole('button', { name: /^More facts/ }).click();
   const expected = ['DNS', 'dns', 'DDI licence', 'Production', 'Production', 'Office'];
   for (const [i, name] of factNames.entries()) {
     const part = report(page).getByRole('region', { name, exact: true });

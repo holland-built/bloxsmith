@@ -150,6 +150,7 @@ test.describe('Ask', () => {
   test('a failed lookup is announced', async ({ page }) => {
     await page.route('**/api/threat-lookup*', (r) => r.fulfill({ status: 500, contentType: 'application/json', body: '{"error":"lookup failed"}' }));
     await page.goto('/#dossier?q=bad.example');
+    await page.locator('#sr-lookup button[aria-controls="sr-lookup-body"]').click();
     await expect(page.getByRole('alert').filter({ hasText: 'lookup failed' })).toBeVisible({ timeout: 15_000 });
   });
 });
@@ -215,6 +216,7 @@ test('links are underlined in the light theme too', async ({ page }) => {
 
 test('Security: the events panel is by hour, with plain totals and no colour key', async ({ page }) => {
   await open(page, 'security');
+  await page.getByRole('tab', { name: /^Threats/ }).click();
   const card = page.locator('[data-panel-id="security-threat-events"]');
   await expect(card.getByRole('heading', { name: 'Threat Events by hour' })).toBeVisible({ timeout: 20_000 });
   await expect(card.getByText('High', { exact: false }).first()).toBeVisible();
@@ -223,6 +225,7 @@ test('Security: the events panel is by hour, with plain totals and no colour key
 
 test('Security: Threat List Activity prints its two totals, with their colours, above the chart', async ({ page }) => {
   await open(page, 'security');
+  await page.getByRole('tab', { name: /^Threats/ }).click();
   const card = page.locator('[data-panel-id="security-threat-feed-activity"]');
   await expect(card.getByText('Last 7 days', { exact: true })).toBeVisible({ timeout: 20_000 });
   await expect(card.locator('.chart-totals i')).toHaveCount(2);

@@ -1,0 +1,76 @@
+- tabpanel "Threats":
+  - heading "Threat events by hour" [level=2]
+  - text: /\d+ events/
+  - 'button "About: Threat events by hour"': "About: ⓘ"
+  - text: /critical 1 high 2 medium 3 low 4 Info or no severity \d+/
+  - application "Threat events by hour chart": /\d+ AM 3 AM 6 AM 9 AM \d+ PM 3 PM 6 PM 9 PM 1 1/
+  - text: /Showing the newest 2 of \d+ events\./
+  - heading "Threat list activity" [level=2]
+  - text: Last 7 days
+  - 'button "About: Threat list activity"': "About: ⓘ"
+  - strong: /\d+/
+  - text: blocked
+  - strong: "0"
+  - text: allowed
+  - application "Threat list activity chart": /Dec \d+ Dec \d+ \d+ 0/
+  - heading "Threat insights" [level=2]
+  - text: "1"
+  - 'button "About: Threat insights"': "About: ⓘ"
+  - table:
+    - rowgroup:
+      - row "Threat Severity Status Events Last seen":
+        - columnheader "Threat":
+          - button "Threat"
+        - columnheader "Severity":
+          - button "Severity"
+        - columnheader "Status":
+          - button "Status"
+        - columnheader "Events":
+          - button "Events"
+        - columnheader "Last seen":
+          - button "Last seen"
+    - rowgroup:
+      - row /Baseline Insight High Active 9 Jan 1, \d+/:
+        - cell "Baseline Insight"
+        - cell "High"
+        - cell "Active"
+        - cell "9"
+        - cell /Jan 1, \d+/
+  - heading "Lookalike domains" [level=2]
+  - text: 1 detected
+  - 'button "About: Lookalike domains"': "About: ⓘ"
+  - table:
+    - rowgroup:
+      - row "Lookalike Target Suspicious":
+        - columnheader "Lookalike":
+          - button "Lookalike"
+        - columnheader "Target":
+          - button "Target"
+        - columnheader "Suspicious":
+          - button "Suspicious"
+    - rowgroup:
+      - row "baselíne.example baseline.example yes":
+        - cell "baselíne.example"
+        - cell "baseline.example"
+        - cell "yes"
+  - heading "Axur supplier risk" [level=2]
+  - text: 9 credentials · 2 suppliers
+  - 'button "About: Axur supplier risk"': "About: ⓘ"
+  - table:
+    - rowgroup:
+      - row "Supplier Credentials exposed Types affected":
+        - columnheader "Supplier":
+          - button "Supplier"
+        - columnheader "Credentials exposed":
+          - button "Credentials exposed"
+        - columnheader "Types affected":
+          - button "Types affected"
+    - rowgroup:
+      - row "baseline-supplier-a 7 3":
+        - cell "baseline-supplier-a"
+        - cell "7"
+        - cell "3"
+      - row "baseline-supplier-b 2 1":
+        - cell "baseline-supplier-b"
+        - cell "2"
+        - cell "1"

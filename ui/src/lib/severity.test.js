@@ -19,7 +19,11 @@ test('no tile writes its own severity word or grade', () => {
   assert.doesNotMatch(dns, /\['Needs action'|\['Review'/)
   const changes = read('Changes')
   assert.doesNotMatch(changes, /alarm \? 'Review'/)
-  for (const f of ['Daily', 'Dns', 'Changes', 'Network']) {
+  // Addresses now uses the distribution's bands for both counts, with no severity tiles.
+  assert.match(read('Network'), /utilBand\(u\) === 'crit'/)
+  assert.match(read('Network'), /utilBand\(u\) === 'warn'/)
+  assert.doesNotMatch(read('Network'), /alarmTone|HeadlineStrip/)
+  for (const f of ['Daily', 'Dns', 'Changes']) {
     assert.match(read(f), /from '\.\.\/lib\/severity\.js'/, f)
   }
 })

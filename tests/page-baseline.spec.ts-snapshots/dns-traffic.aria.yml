@@ -1,0 +1,41 @@
+- tabpanel "Traffic":
+  - heading /DNS Query Rate, \d+[hmsp]+/ [level=2]
+  - text: queries per second
+  - 'button /About: DNS Query Rate, \d+[hmsp]+/': "About: ⓘ"
+  - text: /\d+/
+  - application /DNS Query Rate, \d+[hmsp]+ chart/: /9 AM \d+ AM \d+ AM \d+ \d+ \d+/
+  - heading /DNS Answers, \d+[hmsp]+/ [level=2]
+  - 'button /About: DNS Answers, \d+[hmsp]+/': "About: ⓘ"
+  - text: Average time to answer
+  - term: All answers
+  - definition: /\d+ ms/
+  - term: From your own zones
+  - definition: no readings
+  - term: Asked elsewhere
+  - definition: /\d+ ms/
+  - text: How lookups ended
+  - term: Answered from cache
+  - definition: /\d+%/
+  - term: Failed
+  - definition: 1.6%
+  - term: Name not found
+  - definition: /\d+%/
+  - term: Timeouts
+  - definition: /\d+ a second/
+  - heading "Query Volume, 7d" [level=2]
+  - 'button "About: Query Volume, 7d"': "About: ⓘ"
+  - application "Query Volume, 7d chart": /Dec \d+ Dec \d+ Dec \d+ Dec \d+ Dec \d+ Dec \d+ Jan 1 \d+,\d+ \d+,\d+ \d+,\d+ \d+,\d+ \d+,\d+ \d+,\d+ \d+,\d+/
+  - heading "DNS Services" [level=2]
+  - text: 1 service
+  - 'button "About: DNS Services"': "About: ⓘ"
+  - table:
+    - rowgroup:
+      - row "Name Comment Server group":
+        - columnheader "Name"
+        - columnheader "Comment"
+        - columnheader "Server group"
+    - rowgroup:
+      - row "baseline-dns-service baseline pool/baseline-1":
+        - cell "baseline-dns-service"
+        - cell "baseline"
+        - cell "pool/baseline-1"

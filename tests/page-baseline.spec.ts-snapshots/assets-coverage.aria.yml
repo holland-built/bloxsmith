@@ -1,0 +1,16 @@
+- tabpanel "Coverage":
+  - heading "Coverage gaps" [level=2]
+  - text: devices a tool has not reported
+  - 'button "About: Coverage gaps"': "About: ⓘ"
+  - list "Coverage gaps":
+    - listitem:
+      - link "Seen on the network, not by the Infoblox agent 1 · Infoblox Endpoint · seen by DHCP logs or your Infoblox servers":
+        - /url: "#assets?gap=Infoblox%20Endpoint"
+  - heading "Device Inventory" [level=2]
+  - text: found by Infoblox
+  - 'button "About: Device Inventory"': "About: ⓘ"
+  - list "Device types, largest first":
+    - listitem:
+      - button /Router 1 \d+%/
+    - listitem:
+      - button /Server 1 \d+%/

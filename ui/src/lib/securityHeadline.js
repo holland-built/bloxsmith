@@ -54,7 +54,7 @@ function blocked(hub) {
   const state = feedState(hub, (!!hub.error && !hub.data) || d.availability === 'error', fin(d.blocked))
   return {
     key: 'blocked',
-    panelId: 'security-response-summary',
+    panelId: 'security-list',
     label: 'Blocked',
     value: state === 'ok' ? d.blocked : null,
     unit: 'events',

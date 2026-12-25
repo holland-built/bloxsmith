@@ -83,7 +83,7 @@ test.describe('Infra → Host Status bar (hosts reported as "unknown")', () => {
   test('unknown hosts get their own slice, and Other stops counting them', async ({ page }) => {
     await page.route('**/api/data*', (route) => fulfillJson(route, dataPayload(MIXED_HOSTS)));
     await page.goto('/#infra');
-
+await page.getByRole('tab', { name: /^Health/ }).click();
     const card = hostStatusCard(page);
     await expect(legendRow(page, 'Unknown')).toBeVisible();
 
@@ -116,7 +116,7 @@ test.describe('Infra → Host Status bar (hosts reported as "unknown")', () => {
     // that actually hold hosts.
     await page.route('**/api/data*', (route) => fulfillJson(route, dataPayload(NO_UNKNOWN_HOSTS)));
     await page.goto('/#infra');
-
+await page.getByRole('tab', { name: /^Health/ }).click();
     const card = hostStatusCard(page);
     await expect(legendRow(page, 'Active')).toBeVisible();
     await expect(card.getByText('Unknown', { exact: true })).toHaveCount(0);
