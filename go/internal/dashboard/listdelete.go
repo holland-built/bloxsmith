@@ -155,25 +155,6 @@ func statusOr(st int) int {
 	return st
 }
 
-// ListItems is one custom list with its sites, in the order Infoblox keeps
-// them, for Site lists' "Sites in this list".
-func (s *Service) ListItems(id int) (map[string]any, int, error) {
-	l, st, err := s.readList(id)
-	if err != nil {
-		return nil, st, err
-	}
-	if fmt.Sprint(l["type"]) != "custom_list" {
-		return nil, 400, fmt.Errorf("that list is not a custom list")
-	}
-	items := []string{}
-	for _, it := range asSlice(l["items"]) {
-		if x, ok := it.(string); ok {
-			items = append(items, canonDomain(x))
-		}
-	}
-	return map[string]any{"id": id, "name": l["name"], "items": items, "policies": asSlice(l["policies"])}, 200, nil
-}
-
 // ListItemState reads one site in a custom list before it is removed: the
 // list's name, whether the site is in it, the policies using the list, and
 // ver, the same hash of the list's contents ListState gives. status is
