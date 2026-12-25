@@ -14,8 +14,12 @@ export async function stepTotal(box: Locator, timeout = 5_000) {
 
 export async function expectStep(box: Locator, number: number, title: string) {
   // Step 1 is the first sight of a page that is still loading.
-  const total = await stepTotal(box, number === 1 ? 20_000 : 5_000);
-  await expect(box.locator('.wizard-count strong')).toHaveText(`${number} of ${total}`, { timeout: number === 1 ? 20_000 : 5_000 });
+  const wait = number === 1 ? 20_000 : 5_000;
+  // The title first. The count is read off whichever job is on screen, and
+  // right after a job is picked that can still be the chooser, which has five.
+  await expect(box.getByRole('heading', { level: 2, name: title, exact: true })).toBeVisible({ timeout: wait });
+  const total = await stepTotal(box, wait);
+  await expect(box.locator('.wizard-count strong')).toHaveText(`${number} of ${total}`, { timeout: wait });
   const steps = box.getByRole('list', { name: 'Steps', exact: true });
   await expect(steps.locator(':scope > li')).toHaveCount(total);
   await expect(steps.locator('[aria-current="step"]')).toHaveCount(1);
