@@ -165,7 +165,10 @@ export default function Security({ pages = [] }) {
     group('threats', 'Threats', [
       [hubFailed, hero],
       [failedWord(threats, threats.data?.status === 'error'), <ThreatFeed key="security-threat-feed-activity" panelId="security-threat-feed-activity" threats={threats} />],
+<<<<<<< HEAD
       [failedWord(currentInsights, !!currentInsights.data?.unavailable), <ThreatInsights key="security-threat-insights" panelId="security-threat-insights" feed={currentInsights} />],
+=======
+>>>>>>> origin/master
       [failedWord(insights, insights.data?.availability === 'error'), <InsightsPanel key="security-soc-insights" panelId="security-soc-insights" insights={insights} />],
       [failedWord(lookalikes, !!lookalikes.data?.unavailable && !lookalikes.data.not_entitled), <LookalikeTable key="security-lookalike-domains" panelId="security-lookalike-domains" lookalikes={lookalikes} />],
       [failedWord(axur, !!axur.data?.unavailable), <AxurPanel key="security-axur-incidents" panelId="security-axur-incidents" axur={axur} />],
