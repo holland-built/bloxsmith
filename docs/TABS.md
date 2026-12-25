@@ -708,7 +708,9 @@ What it can change: Look only. It reads your Infoblox Portal and changes nothing
 1. Open Settings > Allow changes and turn on Show the Grid health report for the current account. This switch works for look only accounts too.
 2. Leave Reports ticked in Settings > Parts, then open Grid health in the Reports row.
 3. Read the five counts, the verdict and the problems, highest first. Each problem lists the first 50 affected items and says how many more there are.
-4. Open the passed checks and read What this report could not see. Not read means that section failed, not that it passed.
-5. Use Print report for a light, letter-sized copy, or Download network map (.drawio) to open the map in diagrams.net.
+4. Review older or mixed NIOS releases for all Grids. Under Grid checks, pick one connected Grid. A single Grid opens automatically. A Grid with no online member says Not connected. Use the account’s API key for these checks.
+5. Look for failed services, database use, backup settings, DNS and sign-in risks, time and log settings, and expired licenses or renewals due within 90 days. An idle backup does not tell you when one last worked. The Portal’s normal API carries these reads because the MCP does not offer Grid WAPI pass-through.
+6. Open the passed checks and read What this report could not see. Not read means that section failed, not that it passed.
+7. Use Print report for a light, letter-sized copy including the selected Grid, or Download network map (.drawio) to open the map in diagrams.net.
 
 The account name and time read identify this report. The map button is off when no NIOS grids are connected. Loading disables both buttons. A failed report shows the reason and Try again. Turning the report off for the account, or Reports off, hides the page and stops its reads; a saved page address explains which one is off.

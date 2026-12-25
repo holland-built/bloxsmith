@@ -77,6 +77,20 @@ func (d *Deps) registerHealthReportRoutes(mux router) {
 		d.json(w, r, http.StatusOK, report)
 	})
 
+	mux.HandleFunc("GET /api/grid-health", func(w http.ResponseWriter, r *http.Request) {
+		if !d.healthReportGate(w, r) {
+			return
+		}
+		s := d.dash(r)
+		if s == nil {
+			d.json(w, r, http.StatusServiceUnavailable, map[string]any{"ok": false, "error": "report unavailable"})
+			return
+		}
+		q := r.URL.Query()
+		w.Header().Set("Cache-Control", "no-store")
+		d.json(w, r, http.StatusOK, s.GridHealth(r.Context(), q.Get("grid"), q.Get("auto") == "1"))
+	})
+
 	mux.HandleFunc("GET /api/topology", func(w http.ResponseWriter, r *http.Request) {
 		if !d.healthReportGate(w, r) {
 			return

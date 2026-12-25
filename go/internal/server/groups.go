@@ -83,7 +83,7 @@ var routeGroups = map[group][]string{
 		"/api/protected-names", "/api/protected-names/preview", "/api/protected-names/apply", "/api/protected-names/undo", "/api/protected-names/demo",
 		"/api/csp/value-security", "/api/csp/value-platform", "/api/csp/value-daily",
 		"/api/chart/values", "/api/chart/cubes", "/api/chart/fields", "/api/chart/any",
-		"/api/health-report", "/api/topology",
+		"/api/health-report", "/api/grid-health", "/api/topology",
 		"/api/best-practices", "/api/drift/check", "/api/protected-names/comparison", "/api/protected-names/comparison/dhcp",
 	},
 	grpDashboard | grpAutomation: {"/api/lists/proposals", "/api/lists/items"},

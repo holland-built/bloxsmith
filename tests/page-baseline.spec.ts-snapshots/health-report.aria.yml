@@ -39,6 +39,41 @@
       - term: Affected
       - definition:
         - group: 63 affected (open to see them)
+    - heading "NIOS versions to review" [level=2]
+    - table "NIOS versions to review":
+      - rowgroup:
+        - row "Where Check Finding":
+          - columnheader "Where"
+          - columnheader "Check"
+          - columnheader "Finding"
+      - rowgroup:
+        - row "corp-grid · gm01.corp.example NIOS 9.0.4 Medium Support ended March 30, 2026":
+          - cell "corp-grid · gm01.corp.example"
+          - cell "NIOS 9.0.4"
+          - cell "Medium Support ended March 30, 2026"
+        - row "corp-grid · dns01.corp.example NIOS 9.0.1 Medium Support ended March 30, 2026":
+          - cell "corp-grid · dns01.corp.example"
+          - cell "NIOS 9.0.1"
+          - cell "Medium Support ended March 30, 2026"
+        - row "corp-grid Different NIOS versions Medium 9.0.4, 9.0.1":
+          - cell "corp-grid"
+          - cell "Different NIOS versions"
+          - cell "Medium 9.0.4, 9.0.1"
+    - region "Grid checks":
+      - heading "Grid checks · corp-grid (10.0.0.1)" [level=2]
+      - paragraph: These checks are separate from the Portal counts above. Review backups, database use, service alerts, DNS, sign-in settings and licenses due within 90 days. An idle backup does not confirm success.
+      - paragraph: Read from the Grid through the Portal’s normal API. The MCP does not offer Grid WAPI pass-through.
+      - table "Grid checks":
+        - rowgroup:
+          - row "Where Check Finding":
+            - columnheader "Where"
+            - columnheader "Check"
+            - columnheader "Finding"
+        - rowgroup:
+          - row "Grid Scheduled backups On":
+            - cell "Grid"
+            - cell "Scheduled backups"
+            - cell "On"
     - heading "Checks that could not tell" [level=2]
     - heading "Couldn't tell Backup status" [level=3]
     - paragraph: The Portal did not report backups.

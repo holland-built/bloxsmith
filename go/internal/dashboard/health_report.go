@@ -198,8 +198,11 @@ func (s *Service) HealthReport(ctx context.Context) HealthReportModel {
 		}
 		gr := grids[key]
 		if gr == nil {
-			gr = map[string]any{"key": key, "name": member["grid"], "gridmaster_ip": member["gridmaster_ip"], "members": 0, "members_not_online": 0}
+			gr = map[string]any{"key": key, "name": member["grid"], "gridmaster_ip": member["gridmaster_ip"], "members": 0, "members_not_online": 0, "connected": false}
 			grids[key] = gr
+		}
+		if status == "online" || status == "active" {
+			gr["connected"] = true
 		}
 		gr["members"] = gr["members"].(int) + 1
 		if status != "online" && status != "active" && status != "unknown" {
@@ -282,8 +285,7 @@ func (s *Service) HealthReport(ctx context.Context) HealthReportModel {
 	if overlaps["names_unavailable"] == true {
 		out.Appendix = append(out.Appendix, "Overlapping address space: IP space names were not read; identifiers are shown.")
 	}
-	out.Appendix = append(out.Appendix,
-		"Bloxsmith does not read grid settings, capacity and database percent, backup schedule, grid licenses, or feature use. These are not assessed.")
+	out.Appendix = append(out.Appendix, gridAppendix(nil))
 	return out
 }
 

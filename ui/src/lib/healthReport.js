@@ -26,3 +26,32 @@ export function reportSummary(report) {
   return { read: false, high: '—', medium: '—', low: '—', passed: '—', unknown: '—', sentence: 'Checks could not be read.' }
 }
 export const sectionReason = section => `Couldn't tell: ${section?.reason || 'This data could not be read.'}`
+
+// Build and revision suffixes can differ on the same NIOS release.
+export function versionIssues(report) {
+  if (report?.grids?.status !== 'ok' || report.members?.status !== 'ok') return []
+  const issues = []
+  for (const grid of report.grids.data) {
+    const versions = new Set()
+    for (const member of gridMembers(grid, report.members.data)) {
+      const release = member.version?.match(/\b(\d+)\.(\d+)\.(\d+)\b/)?.[0]
+      if (!release) continue
+      versions.add(release)
+      let value
+      if (/^9\.0\.[0-5]$/.test(release)) value = 'Support ended March 30, 2026'
+      else if (release.startsWith('8.6.')) value = 'Support ended April 30, 2025'
+      else if (/^8\.[2345]\./.test(release)) value = 'Past the end of support'
+      else if (release.startsWith('8.')) value = 'Older than 9.0'
+      if (value) issues.push({ where: [grid.name, member.name].join(' · '), check: 'NIOS ' + release, value, severity: 'medium' })
+    }
+    if (versions.size > 1) issues.push({ where: grid.name, check: 'Different NIOS versions', value: [...versions].join(', '), severity: 'medium' })
+  }
+  return issues
+}
+
+export function gridLimits(appendix = [], detail) {
+  return {
+    limits: LIMITS.filter(([name]) => !detail?.read?.[name]),
+    notes: appendix.map(line => detail?.appendix && line.startsWith('Bloxsmith does not read grid settings') ? detail.appendix : line),
+  }
+}

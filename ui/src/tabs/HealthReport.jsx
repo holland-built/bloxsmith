@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
+import Select from '../components/ax/Select.jsx'
 import { PageTitle } from '../components/kit.jsx'
 import { FOCUS_RING, Skeleton } from '../components/ui.jsx'
 import { ReportFacts, ReportSection } from '../components/Report.jsx'
 import { authFetch, tokenFetch } from '../lib/authFetch.js'
 import { formatWhen } from '../lib/dates.js'
 import { useGroups } from '../lib/groups.js'
-import { gridMembers, LIMITS, problemItems, reportChecks, reportSummary, sectionReason, reportState } from '../lib/healthReport.js'
+import { gridMembers, gridLimits, versionIssues, problemItems, reportChecks, reportSummary, sectionReason, reportState } from '../lib/healthReport.js'
 import { useReportAccount, useReportRun } from '../lib/reportRun.js'
 import './HealthReport.css'
 
@@ -72,7 +73,7 @@ const MEMBER_COLUMNS = [
 function Grid({ grid, members }) {
   const rows = gridMembers(grid, members?.status === 'ok' ? members.data : [])
   return <section className="hr-grid" aria-label={`Grid ${grid.name}`}>
-    <h3>{grid.name}</h3>
+    <h3>{grid.name}{grid.connected === false && ' · Not connected'}</h3>
     <div className="hr-grid-summary">
       <div className="hr-card"><p className="hr-muted">Grid Master</p><strong>{grid.gridmaster_ip || 'Not reported'}</strong></div>
       <div className="hr-card"><p className="hr-muted">High availability</p><Mark status="unknown" /><p className="hr-muted">The Portal does not say whether a standby is ready.</p></div>
@@ -121,11 +122,12 @@ function MoreFacts({ report, fold }) {
   </ReportSection>
 }
 
-function Limits({ appendix = [], fold }) {
+function Limits({ appendix = [], fold, detail }) {
+  const { limits, notes } = gridLimits(appendix, detail)
   return <ReportSection name="What this report could not see" fold={fold}><div className="hr-limits">
     <p className="hr-muted">This report only reads what the Portal shows. A clean result here does not cover these.</p>
-    <ul>{LIMITS.map(([name, help]) => <li key={name}><span className="hr-tag">Not read</span><span><strong>{name}.</strong> <span className="hr-muted">{help}</span></span></li>)}</ul>
-    {appendix.length > 0 && <ul className="hr-appendix">{appendix.map((line, i) => <li key={i}>{line}</li>)}</ul>}
+    <ul>{limits.map(([name, help]) => <li key={name}><span className="hr-tag">Not read</span><span><strong>{name}.</strong> <span className="hr-muted">{help}</span></span></li>)}</ul>
+    {notes.length > 0 && <ul className="hr-appendix">{notes.map((line, i) => <li key={i}>{line}</li>)}</ul>}
   </div></ReportSection>
 }
 
@@ -143,6 +145,50 @@ function Passed({ checks }) {
 // seconds in all, and the longest line of reads is the checks' seven, one after
 // the other (go/internal/dashboard/best_practices.go): eight and a half minutes.
 const WAIT_MS = 10 * 60 * 1000
+
+const GRID_COLUMNS = [
+  ['Where', row => row.where], ['Check', row => row.check],
+  ['Finding', row => <>{row.severity && <Mark status={row.severity} />} {row.value}</>],
+]
+
+function useGridRead(report, account) {
+  const grids = report?.grids.status === 'ok' ? report.grids.data : []
+  const [pick, setPick] = useState(null)
+  const [answer, setAnswer] = useState(null)
+  const auto = grids.length === 1
+  const key = auto ? grids[0].key : pick && pick.account === account ? pick.key : ''
+  const selected = grids.find(g => g.connected && g.key === key)
+  useEffect(() => {
+    if (!selected) return
+    const controller = new AbortController()
+    const query = new URLSearchParams({ grid: key, auto: auto ? '1' : '0' })
+    authFetch('/api/grid-health?' + query, { signal: controller.signal, cache: 'no-store' }).then(({ ok, data }) => {
+      if (!controller.signal.aborted) setAnswer({ report, account, key, data: ok && (data?.rows || data?.reason) ? data : { reason: 'The Grid request failed.' } })
+    })
+    return () => controller.abort()
+  }, [selected, report, account, key, auto])
+  const detail = selected && answer?.report === report && answer.account === account && answer.key === key ? answer.data : null
+  return { grids, selected, detail, choose: key => { setAnswer(null); setPick({ account, key }) } }
+}
+
+function GridChecks({ read }) {
+  const { grids, selected, detail, choose } = read
+  if (!grids.length) return null
+  return <section aria-label="Grid checks">
+    <h2>Grid checks{selected && ' · ' + selected.name + ' (' + selected.gridmaster_ip + ')'}</h2>
+    <p className="hr-muted">These checks are separate from the Portal counts above. Review backups, database use, service alerts, DNS, sign-in settings and licenses due within 90 days. An idle backup does not confirm success.</p>
+    {grids.length > 1 ? <label className="hr-actions">Read one Grid
+      <Select disabled={!!selected && !detail} value={selected?.key || ''} onChange={e => choose(e.target.value)}>
+        <option value="">Pick a Grid</option>
+        {grids.map(g => <option key={g.key} value={g.key} disabled={!g.connected}>{g.name} ({g.gridmaster_ip}){!g.connected && ' — Not connected'}</option>)}
+      </Select>
+    </label> : !selected && <p>Not connected</p>}
+    {selected && (!detail ? <p role="status">Reading the Grid…</p> : detail.reason ? <p>Not read — {detail.reason}</p> : <>
+      <p className="hr-muted">Read from the Grid through the Portal’s normal API. The MCP does not offer Grid WAPI pass-through.</p>
+      <ReportTable label="Grid checks" columns={GRID_COLUMNS} data={detail.rows} />
+    </>)}
+  </section>
+}
 
 async function readReport(signal) {
   const r = await authFetch('/api/health-report', { signal, cache: 'no-store' })
@@ -179,6 +225,8 @@ export default function HealthReport({ healthReport: setting, onOpenSettings }) 
   const state = result ? reportState(result) : ''
   const ready = enabled && !!result && !loading && !failure
   const canMap = ready && result.grids.status === 'ok' && result.grids.data.length > 0
+  const read = useGridRead(ready ? result : null, account)
+  const versions = versionIssues(result)
   const summary = reportSummary(result)
   const checks = reportChecks(summary.read ? result?.checks : [])
   const download = async () => {
@@ -208,7 +256,7 @@ export default function HealthReport({ healthReport: setting, onOpenSettings }) 
     <PageTitle end={<div className="hr-actions">
         <button className={`hr-button ${FOCUS_RING}`} disabled={!canMap || mapBusy} aria-describedby={state === 'empty' ? 'hr-no-map' : undefined} onClick={download}>{mapBusy ? 'Downloading network map…' : 'Download network map (.drawio)'}</button>
         {ready && <button className={`hr-button ${FOCUS_RING}`} disabled={run.loading} onClick={run.refetch}>{run.loading ? 'Reading…' : 'Read again'}</button>}
-        <button className={`hr-button hr-primary ${FOCUS_RING}`} disabled={!ready} onClick={() => window.print()}>Print report</button>
+        <button className={`hr-button hr-primary ${FOCUS_RING}`} disabled={!ready || (!!read.selected && !read.detail)} onClick={() => window.print()}>Print report</button>
       </div>}>Grid health</PageTitle>
     <ReportFacts reads="Grids, members, services, licenses, address space and the checks on them" account={facts}
       at={result?.read_at ? formatWhen(result.read_at) : null} took={result ? run.took : null}
@@ -224,7 +272,9 @@ export default function HealthReport({ healthReport: setting, onOpenSettings }) 
         {state === 'empty' ? <div className="hr-card"><h2>No NIOS grids are connected to this account</h2><p className="hr-muted">The report reads NIOS grids. When one is connected to {setting.name}, it shows up here.</p><p id="hr-no-map" className="hr-muted">The map button is off because there is no grid to draw.</p></div> : <>
           <ul className="hr-tiles" aria-label="Checks at a glance">{Object.keys(STATUS).map(key => <li className="hr-card" key={key}><span className="kpi-num hr-number">{summary[key] ?? '—'}</span><Mark status={key} />{!summary.read && <span className="hr-muted block">Not read</span>}</li>)}</ul>
           <p className="hr-verdict">{summary.sentence}</p>
-          <section><h2>Problems, highest first</h2>{result.checks_status !== 'ok' ? <p>Not read</p> : checks.problems.length ? checks.problems.map(check => <Problem key={check.id} check={check} />) : <p>No problems found in the checks we could read.</p>}</section>
+          <section><h2>Problems, highest first</h2>{result.checks_status !== 'ok' ? <p>Not read</p> : checks.problems.length ? checks.problems.map(check => <Problem key={check.id} check={check} />) : <p>No problems found in the Portal checks we could read.</p>}</section>
+          {versions.length > 0 && <section><h2>NIOS versions to review</h2><ReportTable label="NIOS versions to review" columns={GRID_COLUMNS} data={versions} /></section>}
+          <GridChecks read={read} />
           {checks.unknown.length > 0 && <section><h2>Checks that could not tell</h2>{checks.unknown.map(check => <div className="hr-card" key={check.id}><h3><Mark status="unknown" /> {check.title}</h3><p className="hr-muted">{check.reason}</p></div>)}</section>}
           {checks.passed.length > 0 && <Passed checks={checks.passed} />}
         </>}
@@ -232,7 +282,7 @@ export default function HealthReport({ healthReport: setting, onOpenSettings }) 
     <div className="hr-rest rp-folds">
       {ready && state !== 'empty' && <ReportSection name="Your Grid" fold note={unread(grid)}>{result.grids.status !== 'ok' ? <p>{sectionReason(result.grids)}</p> : result.grids.data.map(g => <Grid key={g.key || `${g.name}|${g.gridmaster_ip}`} grid={g} members={result.members} />)}</ReportSection>}
       {ready && <MoreFacts report={result} fold />}
-      <Limits appendix={ready ? result.appendix || [] : []} fold />
+      <Limits detail={read.detail} appendix={ready ? result.appendix || [] : []} fold />
     </div>
   </article>
 }

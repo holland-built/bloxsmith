@@ -14,6 +14,10 @@ import (
 // WAPIBase is the passthrough address for a portal address:
 // https://csp.infoblox.com gives https://wapi.csp.infoblox.com/wapi/v2.12/.
 func WAPIBase(portal string) string {
+	return wapiBase(portal, "2.12")
+}
+
+func wapiBase(portal, version string) string {
 	u, err := url.Parse(portal)
 	if err != nil || u.Host == "" {
 		return ""
@@ -22,7 +26,7 @@ func WAPIBase(portal string) string {
 	if strings.HasPrefix(host, "csp.") {
 		host = "wapi." + host
 	}
-	return u.Scheme + "://" + host + "/wapi/v2.12/"
+	return u.Scheme + "://" + host + "/wapi/v" + version + "/"
 }
 
 // wapi talks to one Grid through the portal's passthrough.
@@ -116,6 +120,49 @@ func (w wapi) all(ctx context.Context, typ string, filter map[string]string, fie
 		q.Set("_page_id", r.Next)
 	}
 	return nil, fmt.Errorf("the Grid's %s list did not end", typ)
+}
+
+var gridRetryWait = time.Second // tests shorten it
+
+// GridReader exposes only a GET search. Older Grids require 2.11. Never
+// return an upstream error body here: it can echo sensitive settings.
+func GridReader(portal, auth, uid string) func(context.Context, string, map[string]string, string) ([]map[string]any, string) {
+	w := wapi{base: wapiBase(portal, "2.11"), auth: auth, license: uid}
+	return func(ctx context.Context, object string, filters map[string]string, fields string) ([]map[string]any, string) {
+		rows, err := w.all(ctx, object, filters, fields)
+		// The Portal turns away reads that come too fast (429, seen live).
+		for wait := gridRetryWait; wait <= 8*gridRetryWait; wait *= 2 {
+			if e, ok := err.(*wapiError); !ok || e.status != http.StatusTooManyRequests {
+				break
+			}
+			select {
+			case <-ctx.Done():
+			case <-time.After(wait):
+				rows, err = w.all(ctx, object, filters, fields)
+			}
+		}
+		if err == nil {
+			return rows, ""
+		}
+		if ctx.Err() != nil {
+			return nil, "The Grid took too long to answer."
+		}
+		if e, ok := err.(*wapiError); ok {
+			switch e.status {
+			case 0:
+				return nil, "The Grid did not answer."
+			case 401, 403:
+				return nil, "The Grid refused this read."
+			case http.StatusTooManyRequests:
+				return nil, "The Portal is limiting how fast it can be asked. Read again in a minute."
+			case 400, 404:
+				return nil, "The Grid did not accept this WAPI 2.11 request."
+			default:
+				return nil, fmt.Sprintf("The Grid returned HTTP %d.", e.status)
+			}
+		}
+		return nil, "The Grid returned an incomplete list."
+	}
 }
 
 // remove deletes by _ref. Already gone counts as done.
