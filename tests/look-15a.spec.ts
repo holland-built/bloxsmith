@@ -15,7 +15,7 @@ const more = (page: Page) => table(page).locator('.ov-more');
 const failed = (page: Page, id: string) => page.locator(`[data-failed-source="${id}"]`);
 const status = (page: Page) => page.locator('[data-verdict]');
 const beside = (page: Page) => page.locator('[data-beside]');
-const section = (page: Page) => page.locator('.ov-fold > summary').first();
+const section = (page: Page) => page.locator('.ov-fold > summary', { hasText: /^Charts/ });
 const today = (page: Page, name: string) => page.locator('.ov-fact').filter({ has: page.getByText(name, { exact: true }) }).locator('dd');
 const NETWORK = 'id=ipam%2Fsubnet%2Fbaseline-3';
 const keys = (page: Page) => table(page).locator('[data-problem]').evaluateAll((els) => els.map((e) => e.getAttribute('data-problem')!));

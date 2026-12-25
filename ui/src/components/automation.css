@@ -1,18 +1,5 @@
 /* Automation: what stands at the right end of the title, and the parts
    of the shared table (.calm in frame.css) that only these pages have. */
-.new-menu { position: relative; }
-.new-button {
-  min-height: 42px; padding: 0 16px; border-radius: var(--radius-control); white-space: nowrap; cursor: pointer;
-  background: var(--color-accent); color: var(--color-on-accent); font-size: var(--text-body); font-weight: 600;
-}
-/* The browser's own ring is near-black, so it cannot be seen on this button. */
-.new-button:focus-visible { outline: 2px solid var(--color-accent-mark); outline-offset: 2px; }
-@media (hover: hover) { .new-button:hover { background: var(--color-accent-hover); } }
-.new-button:active { background: var(--color-accent-pressed); }
-.new-list { width: 240px; }
-.new-list .parts-row { text-decoration: none; min-height: 40px; }
-.new-list .parts-row:focus-visible { background: var(--frame-hover); outline-offset: -2px; }
-
 .find-change { position: relative; display: block; width: 244px; }
 .find-change .ax-field { width: 100%; height: 42px; padding-inline: 12px; font-size: var(--text-body); }
 .find-change input::-webkit-search-cancel-button { display: none; }

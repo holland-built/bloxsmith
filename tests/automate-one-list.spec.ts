@@ -81,17 +81,11 @@ test('an old link followed while the app is open opens its job too', async ({ pa
   await expect(page).toHaveURL(/#overview$/);
 });
 
-test('the New menu names each job once and links to it', async ({ page }) => {
+test('History keeps the old New menu and editor links out of the way', async ({ page }) => {
   await fakeLists(page);
   await page.goto('/#made');
-  await page.getByRole('button', { name: 'New', exact: true }).click();
-  const items = page.getByRole('menu', { name: 'New' }).getByRole('menuitem');
-  expect(await items.evaluateAll((els) => els.map((el) => [el.textContent, el.getAttribute('href')]))).toEqual([
-    ['IP address', '#automate?job=ip'], ['DNS record', '#automate?job=dns&step=2'], ['Network', '#automate?job=network'],
-    ['Blocked website', '#lists'], ['Describe it to AI', '#automate?job=describe'],
-    ['Return an IP', '#automate?job=giveback'], ['Edit a DNS record', '#automate?job=records'],
-    ['Create or edit any item', '#automate?job=edit'], ['Delete any item', '#made?other=1'],
-  ]);
+  await expect(page.getByRole('tab', { name: 'Made in Bloxsmith' })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByRole('button', { name: 'New', exact: true })).toHaveCount(0);
   for (const name of ['Provision', 'Editor']) {
     await expect(page.getByRole('link', { name, exact: true })).toHaveCount(0);
     await expect(page.getByRole('button', { name, exact: true })).toHaveCount(0);

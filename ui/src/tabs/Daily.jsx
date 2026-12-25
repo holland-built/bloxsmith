@@ -3,7 +3,6 @@ import { itemCell } from '../components/itemCell.jsx'
 import { useMemo } from 'react'
 import { useChartTheme, Card, CardGrid, Empty, FeedUnavailable, Skeleton, utilStatus } from '../components/ui.jsx'
 import { DataTable } from '../components/DataTable.jsx'
-import { useApi } from '../lib/api.js'
 import { dataVia } from '../lib/via.js'
 import { sliceState } from '../lib/data.js'
 import { sampleCountLabel, sampleScopeNote, sampleSince } from '../lib/sampleCount.js'
@@ -22,7 +21,6 @@ import { morningAnswer, morningBoard, morningCounts } from './daily/morning.js'
 import { Answer, PaperCopy, ShareButtons } from './daily/Morning.jsx'
 import { useNewSince } from './daily/useNewSince.js'
 import { formatWhen } from '../lib/dates.js'
-import { PageTitle } from '../components/kit.jsx'
 import UpdatedPill from './UpdatedPill.jsx'
 // Panels without a box (.ov-flat).
 import './Overview.css'
@@ -53,10 +51,12 @@ function feedStatus(api, name) {
 // is in a tip that opens on hover, keyboard focus or a click, never a sentence
 // under every number.
 
-export default function Daily({ onOpenSettings }) {
+// The two feeds come from Overview, which this review sits inside, so they are
+// read once and a refresh that fails there marks the rows here as old.
+export default function Daily({ onOpenSettings, data: dataFeed, sec: secFeed }) {
   // Nothing from the account before is shown, counted, copied or kept.
-  const data = useAccountFeed(useApi('/api/data', { poll: 30000 }))
-  const sec = useAccountFeed(useApi('/api/hub/security', { poll: 30000 }))
+  const data = useAccountFeed(dataFeed)
+  const sec = useAccountFeed(secFeed)
 
   const subnets = data.data?.subnets ?? []
   const hosts = data.data?.hosts ?? []
@@ -78,7 +78,10 @@ export default function Daily({ onOpenSettings }) {
 
   // Overview's own rules, over the two reads this page makes.
   const events = useLastGood(sec)
-  const fetchedAt = useMemo(() => (data.data ? new Date() : null), [data.data])
+  // When the inventory was read, from the feed itself. Overview reads it, and
+  // this review can be opened long after: the time it opened is not the time
+  // of the reading, and across midnight it is not even the same day.
+  const fetchedAt = useMemo(() => (data.data ? data.readAtRef.current ?? new Date() : null), [data.data]) // eslint-disable-line react-hooks/exhaustive-deps
   const board = morningBoard({ data, sec, events, fetchedAt })
   const counts = morningCounts(board)
   const answer = morningAnswer(board)
@@ -89,8 +92,8 @@ export default function Daily({ onOpenSettings }) {
   const sections = () => (!ready ? STILL_CHECKING : reviewSections({ none, zonesCut: board.inventory.zonesCut, answer, since, counts, meta, totals, sec, subnets, hosts, zones, stale, at: fetchedAt }))
 
   return (
-    <div className="ov-flat w-full px-6 py-5" data-tip-align="start">
-      <PageTitle end={<><UpdatedPill api={data} /><ShareButtons ready={ready} sections={sections} /></>}>Morning review</PageTitle>
+    <div className="ov-flat w-full pb-5" data-tip-align="start">
+      <div className="page-end"><UpdatedPill api={data} /><ShareButtons ready={ready} sections={sections} /></div>
       <Answer answer={answer} since={since} onOpenSettings={onOpenSettings} />
       {/* The panelIds sit on the call sites, not only on the Card each wrapper
           returns: CardGrid reads panelId off its OWN direct children to apply a

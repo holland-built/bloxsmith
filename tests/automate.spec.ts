@@ -1,4 +1,4 @@
-import { test, expect, openSideMore } from './fixtures';
+import { test, expect } from './fixtures';
 import { installBaselineWorld, openJob, shownJob } from './page-fixtures';
 import { chosen, expectStep, goToWizardStep, NETWORK, nextStep, pickBlock, pickIn, pickNetwork, startJob } from './wizard-helpers';
 
@@ -98,7 +98,7 @@ test('make a new network: preview, build, then remove it', async ({ page }) => {
   // The job's line goes once nothing is left; the things it made are now under Deleted.
   await expect(row).toHaveCount(0);
   await expect(page.locator('[data-made-item]')).toHaveCount(0);
-  await page.locator('.calm-more').getByRole('link', { name: 'Deleted', exact: true }).click();
+  await page.getByRole('tab', { name: 'Deleted', exact: true }).click();
   await expect(page.locator('[data-made-list="gone"] [data-made-item]').filter({ hasText: '10.9.4.0/26' })).toHaveAttribute('data-status', 'gone');
 });
 
@@ -166,17 +166,22 @@ test('a failed Undo says which items are unknown, refused or never sent', async 
   }
 });
 
-test('New on Automation opens the job alone on its page', async ({ page }) => {
+test('Search from History opens Addresses for Reserve an IP, on its own page and not the form', async ({ page }) => {
   await page.route('**/api/desk/runs', (route) => json(route, { runs: [] }));
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/#overview');
-  await openSideMore(page);
-  await page.locator('.calm-more').getByRole('link', { name: 'Made in Bloxsmith', exact: true }).click();
-  await page.getByRole('button', { name: 'New', exact: true }).click();
-  await page.getByRole('menuitem', { name: 'IP address', exact: true }).click();
-  await expect(page).toHaveURL(/#automate\?job=ip$/);
-  await expect(shownJob(page)).toHaveAttribute('data-automate-job', 'ip');
-  await expect(page.getByRole('heading', { name: 'Reserve an IP', level: 1 })).toBeVisible();
+  await page.locator('.calm-side').getByRole('link', { name: 'History', exact: true }).click();
+  await page.getByRole('tab', { name: 'Made in Bloxsmith', exact: true }).click();
+  await page.locator('.calm-side').waitFor();
+  await page.keyboard.press('ControlOrMeta+k');
+  const palette = page.getByRole('dialog', { name: 'Command palette' });
+  await palette.getByRole('combobox').fill('Reserve an IP');
+  await expect(palette.getByRole('option', { name: 'Reserve an IP', exact: true })).toHaveCount(0);
+  await palette.getByRole('option', { name: 'Networks', exact: true }).click();
+  await expect(page).toHaveURL(/#network$/);
+  await expect(page.getByRole('heading', { name: 'Addresses', level: 1 })).toBeVisible();
+  await expect(page.getByRole('tab', { name: 'Made in Bloxsmith', exact: true })).toHaveCount(0);
+  await expect(page.locator('[data-automate-job]:not([hidden])')).toHaveCount(0);
 });
 
 test('your IP space is first and picked for you, with the reason shown', async ({ page }) => {
@@ -426,7 +431,7 @@ test('an older demo server is removed only on its own account, and an unrecorded
   await page.reload();
   await expect(page.locator('[data-older-demos]')).toBeVisible();
   await expect(page.locator('[data-run="r-kit"]')).toHaveCount(0);
-  await page.locator('.calm-more').getByRole('link', { name: 'Deleted', exact: true }).click();
+  await page.getByRole('tab', { name: 'Deleted', exact: true }).click();
   const gone = page.locator('[data-made-list="gone"] [data-made-item]');
   await expect(gone).toContainText('Account not recorded');
   await expect(gone.getByRole('button')).toHaveCount(0);

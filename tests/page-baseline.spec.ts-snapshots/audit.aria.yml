@@ -1,63 +1,69 @@
 - main "History page":
-  - heading "History" [level=1]
-  - region "Can you trust this log": /Audit log Intact 5 entries checked; none changed or removed How to check it yourself Last entry \d+:\d+ AM Jan 1, \d+ Couldn't delete a DNS record Couldn't be saved 0 log entries, since the app started/
-  - tablist "Audit log":
-    - tab "Log" [selected]
-    - tab "Summary"
-    - tab "Portal audit"
-  - tabpanel "Log":
-    - heading "Audit log" [level=2]
-    - text: Bloxsmith actions
-    - textbox "Filter audit entries":
-      - /placeholder: Filter…
-    - combobox "Filter by event":
-      - option "All events" [selected]
-      - option "Couldn't delete a DNS record"
-      - option "Network created"
-      - option "App updated"
-      - option "Change allowed"
-      - option "Change blocked (look only)"
-    - text: "5"
-    - 'button "About: Audit log"': "About: ⓘ"
-    - table:
-      - rowgroup:
-        - row "Time Actor Event Detail":
-          - columnheader "Time":
-            - button "Time"
-          - columnheader "Actor":
-            - button "Actor"
-          - columnheader "Event":
-            - button "Event"
-          - columnheader "Detail":
-            - button "Detail"
-      - rowgroup:
-        - 'row /1\/1\/\d+, \d+:\d+:\d+ AM baseline-operator Couldn''t delete a DNS record Error: request refused · Item: DNS record baseline-1/':
-          - cell /1\/1\/\d+, \d+:\d+:\d+ AM/
-          - cell "baseline-operator":
-            - button "baseline-operator"
-          - cell "Couldn't delete a DNS record"
-          - 'cell "Error: request refused · Item: DNS record baseline-1"'
-        - row /1\/1\/\d+, \d+:\d+:\d+ AM baseline-operator Change blocked \(look only\) Tried to create a DNS record; changes are turned off/:
-          - cell /1\/1\/\d+, \d+:\d+:\d+ AM/
-          - cell "baseline-operator":
-            - button "baseline-operator"
-          - cell "Change blocked (look only)"
-          - cell "Tried to create a DNS record; changes are turned off"
-        - 'row /1\/1\/\d+, 8:\d+:\d+ AM baseline-operator Network created Network: \d+\.\d+\.0\.0\/\d+/':
-          - cell /1\/1\/\d+, 8:\d+:\d+ AM/
-          - cell "baseline-operator":
-            - button "baseline-operator"
-          - cell "Network created"
-          - 'cell /Network: \d+\.\d+\.0\.0\/\d+/'
-        - row /1\/1\/\d+, 7:\d+:\d+ AM baseline-operator Change allowed Create a network/:
-          - cell /1\/1\/\d+, 7:\d+:\d+ AM/
-          - cell "baseline-operator":
-            - button "baseline-operator"
-          - cell "Change allowed"
-          - cell "Create a network"
-        - row /1\/1\/\d+, 6:\d+:\d+ AM baseline-operator App updated Was version 0\.0\.0-baseline/:
-          - cell /1\/1\/\d+, 6:\d+:\d+ AM/
-          - cell "baseline-operator":
-            - button "baseline-operator"
-          - cell "App updated"
-          - cell "Was version 0.0.0-baseline"
+  - tablist "History":
+    - tab "History"
+    - tab "Made in Bloxsmith"
+    - tab "Deleted"
+    - tab "Audit log" [selected]
+  - tabpanel "Audit log":
+    - heading "History" [level=1]
+    - region "Can you trust this log": /Audit log Intact 5 entries checked; none changed or removed How to check it yourself Last entry \d+:\d+ AM Jan 1, \d+ Couldn't delete a DNS record Couldn't be saved 0 log entries, since the app started/
+    - tablist "Audit log":
+      - tab "Log" [selected]
+      - tab "Summary"
+      - tab "Portal audit"
+    - tabpanel "Log":
+      - heading "Audit log" [level=2]
+      - text: Bloxsmith actions
+      - textbox "Filter audit entries":
+        - /placeholder: Filter…
+      - combobox "Filter by event":
+        - option "All events" [selected]
+        - option "Couldn't delete a DNS record"
+        - option "Network created"
+        - option "App updated"
+        - option "Change allowed"
+        - option "Change blocked (look only)"
+      - text: "5"
+      - 'button "About: Audit log"': "About: ⓘ"
+      - table:
+        - rowgroup:
+          - row "Time Actor Event Detail":
+            - columnheader "Time":
+              - button "Time"
+            - columnheader "Actor":
+              - button "Actor"
+            - columnheader "Event":
+              - button "Event"
+            - columnheader "Detail":
+              - button "Detail"
+        - rowgroup:
+          - 'row /1\/1\/\d+, \d+:\d+:\d+ AM baseline-operator Couldn''t delete a DNS record Error: request refused · Item: DNS record baseline-1/':
+            - cell /1\/1\/\d+, \d+:\d+:\d+ AM/
+            - cell "baseline-operator":
+              - button "baseline-operator"
+            - cell "Couldn't delete a DNS record"
+            - 'cell "Error: request refused · Item: DNS record baseline-1"'
+          - row /1\/1\/\d+, \d+:\d+:\d+ AM baseline-operator Change blocked \(look only\) Tried to create a DNS record; changes are turned off/:
+            - cell /1\/1\/\d+, \d+:\d+:\d+ AM/
+            - cell "baseline-operator":
+              - button "baseline-operator"
+            - cell "Change blocked (look only)"
+            - cell "Tried to create a DNS record; changes are turned off"
+          - 'row /1\/1\/\d+, 8:\d+:\d+ AM baseline-operator Network created Network: \d+\.\d+\.0\.0\/\d+/':
+            - cell /1\/1\/\d+, 8:\d+:\d+ AM/
+            - cell "baseline-operator":
+              - button "baseline-operator"
+            - cell "Network created"
+            - 'cell /Network: \d+\.\d+\.0\.0\/\d+/'
+          - row /1\/1\/\d+, 7:\d+:\d+ AM baseline-operator Change allowed Create a network/:
+            - cell /1\/1\/\d+, 7:\d+:\d+ AM/
+            - cell "baseline-operator":
+              - button "baseline-operator"
+            - cell "Change allowed"
+            - cell "Create a network"
+          - row /1\/1\/\d+, 6:\d+:\d+ AM baseline-operator App updated Was version 0\.0\.0-baseline/:
+            - cell /1\/1\/\d+, 6:\d+:\d+ AM/
+            - cell "baseline-operator":
+              - button "baseline-operator"
+            - cell "App updated"
+            - cell "Was version 0.0.0-baseline"

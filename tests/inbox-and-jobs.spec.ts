@@ -98,7 +98,11 @@ test('unsigned public zones are a grey Note below warnings, and each issue has "
   await expect(dns.nth(0)).toContainText('Warning');
   await expect(dns.nth(1)).toContainText('Note: 3 of 4 DNS zones with public names not signed (DNSSEC)');
 
-  await expect(page.locator('[data-problem="dnssec-unsigned"]')).toHaveCount(0);
+  // Incidents left the menu, so its notes show in the problem list too: last, marked Note.
+  const note = page.locator('[data-problem="dnssec-unsigned"]');
+  await expect(note).toHaveCount(1);
+  await expect(page.locator('[data-problem]').last()).toHaveAttribute('data-problem', 'dnssec-unsigned');
+  await expect(note.getByLabel('Note', { exact: true })).toBeVisible();
 
   // Said on both, with no hover needed, so the keyboard finds it too.
   for (const i of [0, 1]) await expect(dns.nth(i).getByRole('link', { name: /^Ask AI:/ })).toBeVisible();

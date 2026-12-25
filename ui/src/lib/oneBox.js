@@ -12,8 +12,8 @@ const isDeviceWord = (q) => /^[a-z0-9][\w-]{0,61}[a-z0-9]$/i.test(q) && /[\d-]/.
 /**
  * Where the search-or-ask box sends what was typed, as a hash (no '#').
  * An IP, a CIDR or a host name is looked up, and so is one word that reads like
- * a device (a digit or a hyphen in it, as in printer-02); asking for an address opens the
- * address form; asking for a chart opens the chart builder; anything else is a
+ * a device (a digit or a hyphen in it, as in printer-02); asking for an address opens
+ * Addresses, where each network's row reserves one; asking for a chart opens the chart builder; anything else is a
  * question for the AI, which arrives typed in but not sent. A network that is
  * not valid goes nowhere: its hash is null and `says` is the reason.
  * `opens` says whether an address is switched on (Settings); one that is off is
@@ -25,7 +25,7 @@ export function oneBoxTarget(input, opens = () => true) {
   const routes = []
   if (classifyIndicator(q) || isDeviceWord(q)) routes.push({ hash: `dossier?q=${encodeURIComponent(q)}`, says: 'Look it up' })
   else if (isBadNetwork(q)) return { hash: null, says: isIPv4(q.split('/')[1]) ? 'Use a size such as /24' : 'Not a valid network' }
-  if (WANTS_ADDRESS.test(q)) routes.push({ hash: 'automate?job=ip', says: 'Reserve an IP' })
+  if (WANTS_ADDRESS.test(q)) routes.push({ hash: 'network', says: 'Open Addresses' })
   if (WANTS_CHART.test(q)) routes.push({ hash: 'chart', says: 'Open Build a chart' })
   routes.push({ hash: `ai?q=${encodeURIComponent(q)}`, says: 'Ask the AI' })
   return routes.find((r) => opens(r.hash)) ?? { hash: null, says: 'No match' }

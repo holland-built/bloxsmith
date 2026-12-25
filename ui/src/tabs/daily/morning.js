@@ -120,12 +120,19 @@ const keptDays = (kept, day) => [kept?.today, kept?.before].filter((d) => d?.day
 /** The last earlier day there is something to compare with, or null. */
 export const earlierDay = (kept, ms) => keptDays(kept, dayOf(ms)).find((d) => d.day !== dayOf(ms)) ?? null
 
-/** Today's reading beside the last one from an earlier day. Nothing read whole changes nothing kept. */
-export function keepToday(kept, now, ms) {
-  const read = Object.fromEntries(Object.entries(now).map(([kind, rows]) => [kind, { at: ms, ids: rows.map((r) => r.id) }]))
-  if (!Object.keys(read).length) return kept
+/**
+ * Today's reading beside the last one from an earlier day. Nothing read whole changes nothing kept.
+ * `ms` is when the rows were read, and `clock` is the time now. A page left open can show a reading
+ * older than one another tab of this browser has kept since: the older one never replaces the newer.
+ */
+export function keepToday(kept, now, ms, clock = ms) {
   const day = dayOf(ms)
+  // A later day is kept already, and by the clock that day has come.
+  if (keptDays(kept, dayOf(Math.max(ms, clock))).some((d) => d.day > day)) return kept
   const same = keptDays(kept, day).find((d) => d.day === day)
+  const read = Object.fromEntries(Object.entries(now).filter(([kind]) => !(same?.read[kind]?.at > ms))
+    .map(([kind, rows]) => [kind, { at: ms, ids: rows.map((r) => r.id) }]))
+  if (!Object.keys(read).length) return kept
   return { today: { day, read: { ...same?.read, ...read } }, before: earlierDay(kept, ms) }
 }
 

@@ -109,7 +109,8 @@ test('with the backend unreachable, no check claims to have passed', async ({ pa
   // The e2e server points at an address that never answers, so every read fails.
   await page.goto('/#best-practices');
   const rows = rowsOf(page);
-  await expect(rows).toHaveCount(9);
+  // The server allows 12 seconds for an unreachable upstream.
+  await expect(rows).toHaveCount(9, { timeout: 20_000 });
   await expect(rows.filter({ hasText: 'Passed' })).toHaveCount(0);
   await expect(rows.filter({ hasText: "Couldn't tell" })).toHaveCount(9);
   const glance = page.getByRole('region', { name: 'Checks at a glance' });

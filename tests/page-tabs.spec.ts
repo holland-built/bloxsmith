@@ -18,7 +18,9 @@ for (const [hash, first, destination, panel] of [
   test(hash + ' opens its tab from another page and again after switching away', async ({ page }) => {
     await installBaselineWorld(page);
     await page.goto('/#audit');
-    await expect(page.getByRole('tab', { name: 'Log' })).toBeVisible();
+    // Audit log is now a tab on History, so its own Log tab sits inside that one.
+    await expect(page.getByRole('tab', { name: 'Audit log', exact: true })).toHaveAttribute('aria-selected', 'true');
+    await expect(page.getByRole('tab', { name: 'Log', exact: true })).toBeVisible();
     for (let i = 0; i < 2; i++) {
       await page.evaluate(h => {
         const link = document.createElement('a');
@@ -41,7 +43,8 @@ test('Audit log opens on Log and keeps Summary and Portal audit separate', async
     const tab = page.getByRole('tab', { name: new RegExp('^' + name) });
     if (name !== 'Log') await tab.click();
     await expect(tab).toHaveAttribute('aria-selected', 'true');
-    await expect(page.getByRole('tabpanel').locator('[data-panel-id]')).toHaveAttribute('data-panel-id', panel);
+    // The History tab's own panel holds this one; read the Audit log tab's panel.
+    await expect(page.getByRole('tabpanel', { name: new RegExp('^' + name) }).locator('[data-panel-id]')).toHaveAttribute('data-panel-id', panel);
   }
 });
 

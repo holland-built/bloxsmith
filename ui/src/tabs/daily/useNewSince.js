@@ -31,10 +31,14 @@ export function useNewSince(board) {
   const old = board.inventoryStale
   const read = useMemo(() => {
     if (!sure) return null
-    const ms = Date.now()
+    // A reading is kept under the time it was read, not the time this page
+    // opened: Overview may have read it before midnight. One that could not be
+    // read, or is an earlier copy, keeps nothing and is compared as of now.
+    const ms = (!old && board.fetchedAt?.getTime()) || Date.now()
     const now = wrongNow(board)
     const was = load(tenant)
-    const kept = keepToday(was, now, ms)
+    // Another tab may have kept a newer reading since this one was read.
+    const kept = keepToday(was, now, ms, Date.now())
     return { tenant, kept: kept === was ? null : kept, since: newSince(earlierDay(was, ms), now, ms) }
     // One reading is compared once: a render caused by the clock is not a reading.
   }, [sure, tenant, payload, old]) // eslint-disable-line react-hooks/exhaustive-deps

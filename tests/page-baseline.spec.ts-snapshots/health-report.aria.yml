@@ -1,89 +1,96 @@
 - main "Grid health page":
-  - article:
-    - heading "Grid health" [level=1]
-    - button "Download network map (.drawio)"
-    - button "Read again"
-    - button "Print report"
-    - term: What it reads
-    - definition: Grids, members, services, licenses, address space and the checks on them
-    - term: Account
-    - definition: Baseline Tenant
-    - term: Last read
-    - definition: Dec 10, 2026, 11:42 AM
-    - term: How long it takes
-    - definition: /^Took (\d+\.\d|less than 0\.1) seconds\. It stops after 10 minutes\.$/
-    - list "Checks at a glance":
-      - listitem: 1 High
-      - listitem: 1 Medium
-      - listitem: 0 Low
-      - listitem: 1 Passed
-      - listitem: 1 Couldn't tell
-    - paragraph: One high problem needs attention; one more needs review.
-    - heading "Problems, highest first" [level=2]
+  - tablist "Reports":
+    - tab "Setup check"
+    - tab "Grid health" [selected]
+    - tab "Results"
+    - tab "Coverage gaps"
+    - tab "Charts"
+  - tabpanel "Grid health":
     - article:
-      - heading "High The Grid has no standby for the Grid Master" [level=3]
-      - term: What we found
-      - definition: The Grid has no standby for the Grid Master
-      - term: Why it matters
-      - definition: If the Grid Master stops, changes must wait.
-      - term: Affected
-      - definition:
-        - list:
-          - listitem: corp-grid · No candidate found
-    - article:
-      - heading "Medium Zones need another name server" [level=3]
-      - term: What we found
-      - definition: Zones need another name server
-      - term: Why it matters
-      - definition: A single server can stop answering.
-      - term: Affected
-      - definition:
-        - group: 63 affected (open to see them)
-    - heading "NIOS versions to review" [level=2]
-    - table "NIOS versions to review":
-      - rowgroup:
-        - row "Where Check Finding":
-          - columnheader "Where"
-          - columnheader "Check"
-          - columnheader "Finding"
-      - rowgroup:
-        - row "corp-grid · gm01.corp.example NIOS 9.0.4 Medium Support ended March 30, 2026":
-          - cell "corp-grid · gm01.corp.example"
-          - cell "NIOS 9.0.4"
-          - cell "Medium Support ended March 30, 2026"
-        - row "corp-grid · dns01.corp.example NIOS 9.0.1 Medium Support ended March 30, 2026":
-          - cell "corp-grid · dns01.corp.example"
-          - cell "NIOS 9.0.1"
-          - cell "Medium Support ended March 30, 2026"
-        - row "corp-grid Different NIOS versions Medium 9.0.4, 9.0.1":
-          - cell "corp-grid"
-          - cell "Different NIOS versions"
-          - cell "Medium 9.0.4, 9.0.1"
-    - region "Grid checks":
-      - heading "Grid checks · corp-grid (10.0.0.1)" [level=2]
-      - paragraph: These checks are separate from the Portal counts above. Review backups, database use, service alerts, DNS, sign-in settings and licenses due within 90 days. An idle backup does not confirm success.
-      - paragraph: Read from the Grid through the Portal’s normal API. The MCP does not offer Grid WAPI pass-through.
-      - table "Grid checks":
+      - heading "Grid health" [level=1]
+      - button "Download network map (.drawio)"
+      - button "Read again"
+      - button "Print report"
+      - term: What it reads
+      - definition: Grids, members, services, licenses, address space and the checks on them
+      - term: Account
+      - definition: Baseline Tenant
+      - term: Last read
+      - definition: Dec 10, 2026, 11:42 AM
+      - term: How long it takes
+      - definition: /^Took (\d+\.\d|less than 0\.1) seconds\. It stops after 10 minutes\.$/
+      - list "Checks at a glance":
+        - listitem: 1 High
+        - listitem: 1 Medium
+        - listitem: 0 Low
+        - listitem: 1 Passed
+        - listitem: 1 Couldn't tell
+      - paragraph: One high problem needs attention; one more needs review.
+      - heading "Problems, highest first" [level=2]
+      - article:
+        - heading "High The Grid has no standby for the Grid Master" [level=3]
+        - term: What we found
+        - definition: The Grid has no standby for the Grid Master
+        - term: Why it matters
+        - definition: If the Grid Master stops, changes must wait.
+        - term: Affected
+        - definition:
+          - list:
+            - listitem: corp-grid · No candidate found
+      - article:
+        - heading "Medium Zones need another name server" [level=3]
+        - term: What we found
+        - definition: Zones need another name server
+        - term: Why it matters
+        - definition: A single server can stop answering.
+        - term: Affected
+        - definition:
+          - group: 63 affected (open to see them)
+      - heading "NIOS versions to review" [level=2]
+      - table "NIOS versions to review":
         - rowgroup:
           - row "Where Check Finding":
             - columnheader "Where"
             - columnheader "Check"
             - columnheader "Finding"
         - rowgroup:
-          - row "Grid Scheduled backups On":
-            - cell "Grid"
-            - cell "Scheduled backups"
-            - cell "On"
-    - heading "Checks that could not tell" [level=2]
-    - heading "Couldn't tell Backup status" [level=3]
-    - paragraph: The Portal did not report backups.
-    - group: 1 check passed (open to see them)
-    - region "Your Grid":
-      - heading "Your Grid" [level=2]:
-        - button "Your Grid"
-    - region "More facts":
-      - heading "More facts" [level=2]:
-        - button "More facts"
-    - region "What this report could not see":
-      - heading "What this report could not see" [level=2]:
-        - button "What this report could not see"
+          - row "corp-grid · gm01.corp.example NIOS 9.0.4 Medium Support ended March 30, 2026":
+            - cell "corp-grid · gm01.corp.example"
+            - cell "NIOS 9.0.4"
+            - cell "Medium Support ended March 30, 2026"
+          - row "corp-grid · dns01.corp.example NIOS 9.0.1 Medium Support ended March 30, 2026":
+            - cell "corp-grid · dns01.corp.example"
+            - cell "NIOS 9.0.1"
+            - cell "Medium Support ended March 30, 2026"
+          - row "corp-grid Different NIOS versions Medium 9.0.4, 9.0.1":
+            - cell "corp-grid"
+            - cell "Different NIOS versions"
+            - cell "Medium 9.0.4, 9.0.1"
+      - region "Grid checks":
+        - heading "Grid checks · corp-grid (10.0.0.1)" [level=2]
+        - paragraph: These checks are separate from the Portal counts above. Review backups, database use, service alerts, DNS, sign-in settings and licenses due within 90 days. An idle backup does not confirm success.
+        - paragraph: Read from the Grid through the Portal’s normal API. The MCP does not offer Grid WAPI pass-through.
+        - table "Grid checks":
+          - rowgroup:
+            - row "Where Check Finding":
+              - columnheader "Where"
+              - columnheader "Check"
+              - columnheader "Finding"
+          - rowgroup:
+            - row "Grid Scheduled backups On":
+              - cell "Grid"
+              - cell "Scheduled backups"
+              - cell "On"
+      - heading "Checks that could not tell" [level=2]
+      - heading "Couldn't tell Backup status" [level=3]
+      - paragraph: The Portal did not report backups.
+      - group: 1 check passed (open to see them)
+      - region "Your Grid":
+        - heading "Your Grid" [level=2]:
+          - button "Your Grid"
+      - region "More facts":
+        - heading "More facts" [level=2]:
+          - button "More facts"
+      - region "What this report could not see":
+        - heading "What this report could not see" [level=2]:
+          - button "What this report could not see"

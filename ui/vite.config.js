@@ -6,16 +6,6 @@ import { missingClasses, trimAstryx, usedClasses } from './trimAstryx.js'
 // Dev: proxy API to the running Go server (:8090 launchd dev copy)
 export default defineConfig({
   plugins: [react(), tailwindcss(), {
-    name: 'present-page-alone',
-    // Vite adds its preload helper to every page. Shared by two pages it would
-    // move out of the app's entry into a file every app chunk then imports, and
-    // it calls fetch. The presentation loads nothing lazily, so it goes without.
-    enforce: 'post',
-    transform(code, id) {
-      if (!id.endsWith('/present.html')) return null
-      return { code: code.replace(/import\s*["'][^"']*modulepreload-polyfill[^"']*["'];?/, ''), map: null }
-    },
-  }, {
     name: 'trim-astryx',
     // After Tailwind has put every import of index.css in one file, before Vite
     // names that file by what is in it.
@@ -47,9 +37,6 @@ export default defineConfig({
         : deps.filter((file) => !/(^|\/)(index|rolldown-runtime|vendor-react|vendor-astryx|preload-helper)-[^/]+\.js$/.test(file))),
     },
     rollupOptions: {
-      // Two pages. present.html is the customer presentation: made-up data
-      // only, sharing nothing with the app but React and the font file.
-      input: { index: 'index.html', present: 'present.html' },
       output: {
         // Named vendor chunks, on top of the per-tab chunks that
         // `lazy(() => import(...))` in src/App.jsx already produces.

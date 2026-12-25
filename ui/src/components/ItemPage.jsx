@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useRef, useState } from 'react'
 import { isNoPermission, useApi } from '../lib/api.js'
-import { copyText, itemActions } from '../lib/itemActions.js'
+import { copyText, deleteHref, editRecordHref, itemActions } from '../lib/itemActions.js'
 import { useGroups } from '../lib/groups.js'
 import { heldState, holdFirst, holdNext, NOTHING_HELD } from '../lib/itemPaging.js'
 import { ITEM_WORDS, itemHref } from '../lib/itemHref.js'
@@ -118,10 +118,14 @@ function ServerFacts({ r, name, checked }) {
 
 // The same list the right-click menu offers (lib/itemActions.js), less Open:
 // this is the page Open goes to. `children` is a link shown after the first.
-export function Actions({ kind, q, id, space, children }) {
+export function Actions({ kind, q, id, space, record, children }) {
   const [copied, setCopied] = useState('')
   useGroups() // drawn again when a part is ticked on or off
   const actions = itemActions({ kind, q, id, space }).filter((a) => a.key !== 'open')
+  const edit = editRecordHref(record)
+  if (edit) actions.push({ key: 'edit', label: 'Edit', href: edit })
+  const remove = deleteHref({ kind, q, id })
+  if (remove) actions.push({ key: 'delete', label: 'Delete', href: remove })
   if (!actions.length) return null
   return (
     <div data-item-actions className="item-actions">
@@ -367,7 +371,7 @@ function Item({ kind, q, space, view, id, url, api }) {
     content = (
       <div className="item-card">
         <DetailList rows={details(kind, only)} />
-        <Actions kind={kind} q={name} id={only.id} />
+        <Actions kind={kind} q={name} id={only.id} record={kind === 'record' ? only : null} />
       </div>
     )
   }

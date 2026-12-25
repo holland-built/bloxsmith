@@ -10,16 +10,17 @@ test('an IP, a CIDR and a host name are looked up', () => {
   assert.equal(oneBoxTarget('2001:db8::1').hash, 'dossier?q=2001%3Adb8%3A%3A1')
 })
 
-test('asking for an address opens the address form', () => {
-  assert.equal(oneBoxTarget('Give me an address in default-Cummings').hash, 'automate?job=ip')
-  assert.equal(oneBoxTarget('I need 2 addresses').hash, 'automate?job=ip')
+// Reserve next free is on each network's row there. Search never opens the form.
+test('asking for an address opens Addresses', () => {
+  assert.equal(oneBoxTarget('Give me an address in default-Cummings').hash, 'network')
+  assert.equal(oneBoxTarget('I need 2 addresses').hash, 'network')
 })
 
 test('asking to reserve an IP goes where asking for an address goes', () => {
   for (const q of ['Reserve an IP for a printer', 'Get an IP for a printer', 'I need 2 IPs', 'give me a free ip', 'Get an IP address for a printer']) {
     assert.deepEqual(oneBoxTarget(q), oneBoxTarget('Get an address for a printer'), q)
   }
-  assert.equal(oneBoxTarget('Reserve an IP').hash, 'automate?job=ip')
+  assert.deepEqual(oneBoxTarget('Reserve an IP'), { hash: 'network', says: 'Open Addresses' })
 })
 
 test('a question about one IP, or about IP spaces, still goes to the AI', () => {

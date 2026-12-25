@@ -123,7 +123,7 @@ test('markup in a doc arrives as data, never as HTML to be trusted', () => {
 })
 
 test('the docs explain the three parts and use the page names shown in the app', () => {
-  assert.ok(TABS.includes('three parts, side by side at the top: Dashboard, Automation and Reports.'))
+  assert.ok(TABS.includes('Tick or untick Dashboard, Automation and Reports.'))
   assert.ok(sectionFor(TABS, 'morning-review'))
   assert.ok(sectionFor(TABS, 'build-a-chart'))
 })

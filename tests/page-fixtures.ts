@@ -1128,8 +1128,9 @@ export async function installBaselineWorld(page: Page): Promise<FixtureSession> 
 // it to replies that called Infoblox (tests/via-line.spec.ts).
 export async function installFixtures(page: Page, pageId: string, { via }: { via?: unknown } = {}): Promise<FixtureSession> {
   const shell = pageId === 'health-report' ? SHELL.map(h => h.path === '/api/vault/write-target' ? { ...h, body: { ...(h.body as object), health_report: true } } : h) : SHELL;
+  const overview = ['daily', 'incidents'].includes(pageId) ? PER_PAGE.overview : [];
   const handlers =
-    pageId === ALL_PAGES ? [...shell, ...mergedHandlers()] : [...shell, ...(PER_PAGE[pageId] ?? [])];
+    pageId === ALL_PAGES ? [...shell, ...mergedHandlers()] : [...shell, ...overview, ...(PER_PAGE[pageId] ?? [])];
   const unmatched: string[] = [];
   const hit = new Set<string>();
 

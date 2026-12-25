@@ -27,5 +27,6 @@
     - link "All history":
       - /url: "#history"
   - text: /\d+:\d+ AM Automatic jobs changed IP addresses, networks and more 5 changes since \d+:\d+ AM Automatic 1 failed/
+  - group: Morning review New problems, capacity and security
   - group: Charts DNS lookups, address use, server uptime
   - group: Details 2 zones, 3 networks, 3 servers, 0 licenses

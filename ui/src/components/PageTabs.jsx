@@ -1,4 +1,4 @@
-import { useId, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import './PageTabs.css'
 
 // Keep the panel shell for aria-controls, and its contents after the first visit.
@@ -8,7 +8,7 @@ function TabPanel({ active, children, ...props }) {
   return <div role="tabpanel" tabIndex={0} hidden={!active} {...props}>{visited && children}</div>
 }
 
-export default function PageTabs({ tabs, label }) {
+export default function PageTabs({ tabs, label, value, onChange, children: page }) {
   const prefix = useId()
   const [selected, select] = useState(tabs[0]?.id)
   const [previous, remember] = useState({})
@@ -18,30 +18,48 @@ export default function PageTabs({ tabs, label }) {
     remember(Object.fromEntries(tabs.map(({ id, asked }) => [id, asked])))
     if (target) select(target.id)
   }
-  const active = tabs.some(t => t.id === selected) ? selected : tabs[0]?.id
-  if (active !== selected) select(active)
+  const active = value ?? (tabs.some(t => t.id === selected) ? selected : tabs[0]?.id)
+  if (!value && active !== selected) select(active)
+  // A lazy route can briefly hide the tablist and drop keyboard focus.
+  // Restore it only for a choice made here, never for a bookmark or Back.
+  const pending = useRef(null)
+  const list = useRef(null)
+  function choose(id) {
+    if (!onChange) return select(id)
+    pending.current = id === active ? null : id
+    onChange(id)
+  }
+  useEffect(() => {
+    if (pending.current === active) list.current?.querySelector('[aria-selected=true]')?.focus()
+    pending.current = null
+  }, [active])
+
+  // Routed tabs share one panel. In particular, Made and Deleted share
+  // the same live restore operation and its focus target.
+  const panelId = id => value ? prefix + '-page' : prefix + '-panel-' + id
 
   function move(e, index) {
     const last = tabs.length - 1
     const next = { ArrowLeft: index ? index - 1 : last, ArrowRight: index === last ? 0 : index + 1, Home: 0, End: last }[e.key]
     if (next === undefined) return
     e.preventDefault()
-    select(tabs[next].id)
+    choose(tabs[next].id)
     e.currentTarget.parentElement.children[next].focus()
   }
 
   return (
     <>
-      <div role="tablist" className="page-tabs" aria-label={label}>
+      <div ref={list} role="tablist" className="page-tabs" aria-label={label}>
         {tabs.map(({ id, name, failed }, index) => (
-          <button key={id} type="button" role="tab" id={`${prefix}-tab-${id}`} aria-controls={`${prefix}-panel-${id}`}
+          <button key={id} type="button" role="tab" id={`${prefix}-tab-${id}`} aria-controls={panelId(id)}
             aria-selected={active === id} tabIndex={active === id ? 0 : -1}
-            onClick={() => select(id)} onKeyDown={e => move(e, index)}>
+            onClick={() => choose(id)} onKeyDown={e => move(e, index)}>
             {name}{failed && <span> {failed === true ? "Couldn't read it" : failed}</span>}
           </button>
         ))}
       </div>
-      {tabs.map(({ id, children }) => (
+      {value ? <div role="tabpanel" tabIndex={0} id={panelId(active)} aria-labelledby={`${prefix}-tab-${active}`}>{page}</div>
+        : tabs.map(({ id, children }) => (
         <TabPanel key={id} id={`${prefix}-panel-${id}`} aria-labelledby={`${prefix}-tab-${id}`} active={active === id}>{children}</TabPanel>
       ))}
     </>

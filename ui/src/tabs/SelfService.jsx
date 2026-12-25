@@ -14,7 +14,7 @@ import TextInput from '../components/ax/TextInput.jsx'
 // that is what carries the notice.
 import ItemLink from '../components/ItemLink.jsx'
 import ScrollBox from '../components/ScrollBox.jsx'
-import { lazy, Suspense, useEffect, useId, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useEffectEvent, useId, useMemo, useRef, useState } from 'react'
 import { failureText, isNoPermission, NO_PERMISSION, SHARE_PICKER, useApi } from '../lib/api.js'
 import { isUnclear, WRITE_UNKNOWN, writeFailureText } from '../lib/writeFailure.js'
 import { useSpaceOptions } from '../lib/spaceOptions.js'
@@ -25,6 +25,7 @@ const CopyRecipe = lazy(() => import('../components/CopyRecipe.jsx'))
 import { COLORS, deletedMsg, Empty, FetchError, FieldError, FIELD_CLS, FormHint, PreviewApply } from '../components/ui.jsx'
 import { MACHINE_TEXT } from '../lib/machineText.js'
 import FilterSelect from '../components/FilterSelect.jsx'
+import { EDITABLE_RTYPES } from '../lib/itemActions.js'
 import { isReverseZone, pickedZone, zoneName, zoneOptions } from '../lib/zoneOptions.js'
 import { readLast, saveLast, stillThere } from '../lib/lastAllocate.js'
 import { tokenFetch } from '../lib/authFetch.js'
@@ -45,7 +46,6 @@ const inputCls = FIELD_CLS
 const RTYPES = ['A', 'AAAA', 'CNAME', 'MX', 'TXT', 'SRV', 'PTR', 'NS', 'CAA']
 // The four most people need, listed first; the rest sit under "More types".
 const COMMON_RTYPES = ['A', 'AAAA', 'CNAME', 'TXT']
-const EDITABLE_RTYPES = ['A', 'AAAA', 'CNAME', 'PTR', 'NS', 'DNAME', 'TXT', 'MX', 'SRV', 'CAA']
 
 // A search box plus its dropdown is two controls, so that field is a named
 // group rather than one <label> wrapped around both (as in Provision).
@@ -714,6 +714,25 @@ export function ManageRecordsPanel({ start = {}, ro = false }) {
     setStatus('idle'); setStale(false); setPreview(null); setMessage(null); setError(null)
     setDeleteError(null); setPanelMessage(null); change.clear()
   }
+
+  // A record page knows the zone name and view. Use the picker's id only
+  // for one matching zone, and open only the record with the same id.
+  const fromRecord = useRef(start.record_id)
+  const editFromLink = useEffectEvent(startEdit)
+  useEffect(() => {
+    if (!fromRecord.current || !zonesApi.data || zonesApi.kept) return
+    if (!zoneId) {
+      const matches = (zonesApi.data.zones ?? []).filter((z) => bare(zoneName(z)).toLowerCase() === bare(start.zone_name).toLowerCase()
+        && (!start.view || z.view === start.view))
+      if (matches.length === 1 && matches[0].id) setZoneId(matches[0].id)
+      else fromRecord.current = null
+      return
+    }
+    if (!recordsApi.data || recordsApi.kept || change.sending) return
+    const row = recordsApi.data.records?.find((r) => r.id === fromRecord.current)
+    fromRecord.current = null
+    if (row && EDITABLE_RTYPES.includes(row.type)) editFromLink(row)
+  }, [zonesApi.data, zonesApi.kept, zoneId, recordsApi.data, recordsApi.kept, change.sending, start.zone_name, start.view])
 
   // The list as it is now. Rows past the first page are dropped and can be loaded again.
   async function readAgain() {

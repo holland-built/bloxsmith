@@ -9,7 +9,9 @@ const json = (r: Route, data: unknown, status = 200) => r.fulfill({ status, cont
 // The five key numbers were a panel here once, so a saved layout can still name them.
 const GONE = 'overview-key-numbers';
 const PANELS = ['dns-hero', 'overview-hosts', 'overview-subnets', 'overview-threat-lookups', 'overview-dns-days', 'overview-services', 'license-inventory', 'licence-use'];
-const fold = (page: Page) => page.locator('.ov-fold summary').first();
+const fold = (page: Page) => page.locator('.ov-fold summary', { hasText: /^Charts/ });
+// Morning review is a third, closed section with its own panels; these tests are about the other two.
+const folds = (page: Page) => page.locator('.ov-fold summary', { hasText: /^(Charts|Details)/ });
 const panel = (page: Page, id: string) => page.locator(`[data-panel-id="${id}"]`);
 const rows = (page: Page) => page.locator('[data-problem]');
 
@@ -22,8 +24,9 @@ async function world(page: Page) {
 }
 async function open(page: Page) {
   await page.goto('/#overview');
-  await expect(page.locator('.ov-fold summary')).toHaveCount(2);
-  for (const summary of await page.locator('.ov-fold summary').all()) await summary.click();
+  await expect(page.locator('.ov-fold summary')).toHaveCount(3);
+  await expect(page.locator('.ov-fold', { hasText: /^Morning review/ })).not.toHaveAttribute('open');
+  for (const summary of await folds(page).all()) await summary.click();
   await expect(page.locator('[data-verdict]')).toHaveAttribute('data-verdict', 'need', SLOW);
   await expect(rows(page).first()).toBeVisible(SLOW);
 }
@@ -146,7 +149,7 @@ for (const initiallyOpen of [false, true]) test.describe(!initiallyOpen ? 'opene
 test('Charts and Details remember independent choices across reloads', async ({ page }) => {
   await world(page); await views(page);
   await page.goto('/#overview');
-  await expect(page.locator('.ov-fold summary')).toHaveCount(2);
+  await expect(page.locator('.ov-fold summary')).toHaveCount(3);
   await expect(page.locator('[data-panel-id]')).toHaveCount(0);
   await fold(page).click();
   await expect(panel(page, 'dns-hero')).toBeVisible();

@@ -2,23 +2,26 @@
 
 ### Moving around
 
-Bloxsmith has three parts, side by side at the top: Dashboard, Automation and Reports. Click a part to open it. Its other pages stand in one row beside the page title.
+The left menu opens Overview, DNS, Addresses, Servers, Security and History. More opens Devices, Reports, Ask AI and Risky names. Your account and Settings are at the bottom.
 
-| Part | Pages in the row | Also in this part |
-|---|---|---|
-| Dashboard | Overview, Networks, DNS, Devices, Servers, Security | Morning review, Incidents and Ask AI |
-| Automation | Made in Bloxsmith, History, Deleted | Activity, and every job under New |
-| Reports | Setup check, Results, Compare a site, Coverage gaps, Risky names, Charts, Grid health | Practice with a risky name, Present a demo and Check readiness |
+| Page | Where to look |
+|---|---|
+| Overview | Review problems at the top or expand Morning review. |
+| DNS | Add a record from its zone's row. Edit or delete a record from its own page (search for it). |
+| Addresses | Reserve an IP or return one from its network's row. |
+| History | Switch between History, Made in Bloxsmith, Deleted and Audit log. |
+| Reports | Choose Setup check, Grid health (when enabled), Results, Coverage gaps or Charts. |
+| Risky names | Open Practice to try a risky name. |
 
-New, on Automation, starts a job: an IP address, a DNS record, a network, a blocked website, or one you describe to the AI. Under the line are the jobs that change or remove one thing.
+Open an item from search to edit or delete it where supported.
 
-Search, the magnifying glass at the top, finds pages, jobs, addresses, networks and names. It also takes a question for the AI. Type the name of a page or job and press Enter to open it; older names such as Provision and Editor work too.
+Search, the magnifying glass at the top, finds pages, addresses, networks and names. It also takes a question for the AI. Type the name of a page and press Enter to open it. A job's name, such as Reserve an IP, opens the page where that job starts, not a form; older names such as Provision work too.
 
 ### Parts and settings
 
 The last button at the top opens Parts and settings.
 
-1. Tick or untick Dashboard, Automation and Reports. Unticked, a part goes from the top, and the server refuses its reads and changes. Nothing is deleted. The last one left cannot be unticked.
+1. Tick or untick Dashboard, Automation and Reports. Unticked, a part leaves the menu, and the server refuses its reads and changes. Nothing is deleted. The last one left cannot be unticked.
 2. Look picks light, dark, or Auto, which follows your computer.
 3. Settings holds everything else. Settings > Parts has the same ticks.
 
@@ -73,6 +76,17 @@ Bloxsmith checks where a change came from before accepting it.
 | Compare a site | Look only |
 | Charts | Look only |
 | Coverage gaps | Look only |
+
+## Reports
+
+What it is for: Check setup, review results and explore coverage gaps.
+When to use it: Open More and choose Reports to review the account.
+What it can change: Look only. You can save charts in Bloxsmith.
+
+### How do I open a report?
+
+1. Open More and choose Reports.
+2. Choose Setup check, Results, Coverage gaps or Charts. Grid health appears when enabled for this account.
 
 ## Overview
 
@@ -623,7 +637,7 @@ Undo all checks the remaining items and shows one summary. Each item is checked 
 
 A network or zone that now holds items the job did not make stays. An address block must be empty before it can be deleted. Remove those contents first, then try again. An existing zone reused by a job is never removed with the job.
 
-To delete an item that is not in the list, press New, then Delete any item. It opens its own page, where you find the item by name or address. Policies cannot be deleted here. Use the Infoblox Portal for those.
+To delete another item, search for its name or address. Open the matching result, choose Delete and check the item before confirming. Policies cannot be deleted here. Use the Infoblox Portal for those.
 
 For earlier work outside Undo all, open **Older labs and personal examples** or **Older demo servers** under Made in Bloxsmith. Review what will be removed before confirming. Old jobs with no recorded account may not be removable here; the row says why.
 

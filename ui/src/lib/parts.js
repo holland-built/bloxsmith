@@ -18,7 +18,7 @@ export const PARTS = [
   {
     id: 'reports', label: 'Reports',
     pages: [['best-practices', 'Setup check'], ['value', 'Results'], ['drift', 'Compare a site'], ['visibility', 'Coverage gaps'], ['protected-names', 'Risky names'], ['chart', 'Charts'], ['health-report', 'Grid health']],
-    under: { 'protected-demo': 'protected-names' },
+    under: { reports: 'best-practices', 'protected-demo': 'protected-names' },
   },
 ]
 
@@ -53,15 +53,3 @@ export const movedPart = (hash) => {
   }
   return Object.hasOwn(OLD_LISTS, id) ? [OLD_LISTS[id], ...rest].join('?') : ''
 }
-
-// "+ New" on Automation: everything that makes something, then the jobs that
-// change or remove one thing.
-export const NEW_JOBS = [
-  ['ip', 'IP address'], ['dns', 'DNS record'], ['network', 'Network'],
-  ['lists', 'Blocked website', '#lists'], ['describe', 'Describe it to AI'],
-]
-export const CHANGE_JOBS = [
-  ['giveback', 'Return an IP'], ['records', 'Edit a DNS record'], ['edit', 'Create or edit any item'],
-  ['other', 'Delete any item', '#made?other=1'],
-]
-export const jobHref = ([id, , href]) => href ?? `#automate?job=${id}`

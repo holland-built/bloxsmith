@@ -21,14 +21,14 @@ async function world(page: Page, groups: Parts) {
   });
 }
 const links = {
-  dashboard: ['#overview', '#dns', '#network', '#infra', '#security', '#assets', '#ai', '#daily', '#incidents'],
-  automation: ['#history', '#history?view=audit', '#made', '#made?show=deleted', '#made?other=1', '#lists', '#automate', '#automate?job=ip', '#automate?job=dns', '#automate?job=network&more=1', '#automate?job=giveback', '#automate?job=records', '#automate?job=edit', '#automate?job=describe'],
-  reports: ['#best-practices', '#value', '#drift', '#visibility', '#protected-names', '#protected-demo', '#chart', 'present.html', 'present.html#readiness'],
+  dashboard: ['#overview', '#dns', '#network', '#infra', '#security', '#assets', '#ai'],
+  automation: ['#history'],
+  reports: ['#reports', '#protected-names'],
 };
 const menu = (page: Page) => page.getByRole('dialog', { name: 'Parts and settings' });
 const tick = (page: Page, name: string) => menu(page).getByRole('checkbox', { name: new RegExp(`^${name}`) });
 
-const FIRST: Record<string, string> = { dashboard: '', automation: '#made', reports: '#best-practices' };
+const FIRST: Record<string, string> = { dashboard: '', automation: '#history', reports: '#reports' };
 for (let i = 1; i < 8; i++) {
   const on = NAMES.filter((_, n) => i & (1 << n));
   test(`with ${on.join(', ')} on, those tabs show and a plain address opens the first`, async ({ page }) => {
@@ -36,10 +36,10 @@ for (let i = 1; i < 8; i++) {
     await page.goto('/');
     const side = page.locator('.calm-side');
     await expect(side.locator('[aria-current="page"]')).toHaveAttribute('href', FIRST[on[0]] || '#overview');
-    await openSideMore(page);
+    if (on.includes("dashboard") || on.includes("reports")) await openSideMore(page);
     await expect.poll(() => side.getByRole('link').evaluateAll(els => els.map(el => el.getAttribute('href')).sort()))
       .toEqual(on.flatMap(part => links[part]).sort());
-    await expect.poll(() => new URL(page.url()).hash).toBe(FIRST[on[0]]);
+    await expect.poll(() => new URL(page.url()).hash).toBe(on[0] === 'automation' ? '#made' : on[0] === 'reports' ? '#best-practices' : '');
     await expect(page.locator('main [data-group-off]')).toHaveCount(0);
   });
 }
@@ -61,14 +61,14 @@ test('a tick changes the open page at once, and comes back', async ({ page }) =>
   await world(page, only(...NAMES));
   await page.goto('/#overview');
   await page.locator('.calm-side').getByRole('button', { name: 'More', exact: true }).click();
-  await page.locator('.calm-side a[href="#drift"]').click();
+  await page.locator('.calm-side a[href="#reports"]').click();
   await openPartsMenu(page);
   await tick(page, 'Reports').click();
   await expect(tick(page, 'Reports')).not.toBeChecked();
   await expect(page.locator('main [data-group-off]')).toContainText('Turn on Reports');
-  await expect(page.locator('.calm-side a[href="#drift"]')).toHaveCount(0);
+  await expect(page.locator('.calm-side a[href="#reports"]')).toHaveCount(0);
   await tick(page, 'Reports').click();
-  await expect(page.locator('.calm-side a[href="#drift"]')).toBeVisible();
+  await expect(page.locator('.calm-side a[href="#reports"]')).toBeVisible();
   await expect(page.locator('main [data-group-off]')).toHaveCount(0);
   await page.keyboard.press('Escape');
   await expect(menu(page)).toHaveCount(0);

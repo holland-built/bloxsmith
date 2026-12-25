@@ -3,7 +3,7 @@ import { test, expect } from './fixtures';
 
 // Made in Bloxsmith (owner, 2026-12-09): "all over the place, no sorting, no
 // filtering, no collapsing". One line per thing or job under its day, a search,
-// a kind filter, a sort, jobs that open, and Deleted on a page of its own. Every call is faked; nothing reaches Infoblox.
+// a kind filter, a sort, jobs that open, and Deleted on a tab of its own. Every call is faked; nothing reaches Infoblox.
 
 const json = (body: unknown, status = 200) => ({ status, contentType: 'application/json', body: JSON.stringify(body) });
 const HERE = 'tenant-a/-';
@@ -82,7 +82,7 @@ test('a job opens and closes to show its items', async ({ page }) => {
 test('nothing is hidden: Deleted shows every deleted thing', async ({ page }) => {
   await stub(page);
   await page.goto('/#made');
-  await page.locator('.calm-more').getByRole('link', { name: 'Deleted', exact: true }).click();
+  await page.getByRole('tab', { name: 'Deleted', exact: true }).click();
   await expect(rows(page)).toHaveCount(4);
   await expect(rows(page, 'gone')).toHaveCount(4);
   for (const name of ['10.250.0.1', 'lab.example.test.', 'custom-list', 'printer.example.com']) {
@@ -196,7 +196,7 @@ test('the kind filter lists only kinds in the data, and the search matches names
   await expect(find).toHaveValue('');
   await openAll(page);
   await expect(rows(page)).toHaveCount(4);
-  await page.locator('.calm-more').getByRole('link', { name: 'Deleted', exact: true }).click();
+  await page.getByRole('tab', { name: 'Deleted', exact: true }).click();
   await expect(rows(page)).toHaveCount(4);
   await expect(kind.locator('option')).toHaveText(['Kind', 'Custom list', 'DNS name', 'DNS zone', 'IP address']);
 });
@@ -255,9 +255,12 @@ test('every old control is still reachable: item Undo, whole-job Undo, demo serv
   const older = page.locator('[data-older-demos]');
   await older.getByRole('button', { name: 'Remove' }).click();
   expect(removes.at(-1)).toEqual({ demo_change: 'c-older', dry: true });
-  // And the finder, in the New menu.
-  await page.getByRole('button', { name: 'New', exact: true }).click();
-  await page.getByRole('menuitem', { name: 'Delete any item', exact: true }).click();
+  // The finder is available in search.
+  await page.locator('.calm-side').waitFor();
+  await page.keyboard.press('ControlOrMeta+k');
+  const palette = page.getByRole('dialog', { name: 'Command palette' });
+  await palette.getByRole('combobox').fill('Delete any item');
+  await palette.getByRole('option', { name: 'Delete any item', exact: true }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Delete any item' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Find item' })).toBeVisible();
 });

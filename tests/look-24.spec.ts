@@ -74,7 +74,7 @@ for (const [id, path, held, shown] of [
 test('2: More opens Setup check, also from the old address, and starts none of the other reports', async ({ page }) => {
   const w = await world(page, 'overview');
   await openSideMore(page);
-  await page.locator('.calm-more').getByRole('link', { name: 'Setup check', exact: true }).click();
+  await page.locator('.calm-more').getByRole('link', { name: 'Reports', exact: true }).click();
   for (const again of [false, true]) {
     if (again) await go(page, '#reports');
     await expect(page.getByRole('heading', { level: 1, name: 'Setup check', exact: true })).toBeVisible(SLOW);

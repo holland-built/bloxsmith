@@ -182,6 +182,30 @@ test('a failed reading on the next day says Not compared and keeps what was kept
   assert.equal(keepToday(null, {}, JAN1), null)
 })
 
+// A page left open shows the reading it took. Another tab can have kept a newer one since.
+test('an older reading never replaces a newer one that is kept', () => {
+  const early = wrongNow(morning(payload()))
+  const late = wrongNow(morning(payload({ hosts: [...HOSTS, { id: 'h4', name: 'd', status: 'offline' }] })))
+  const kept = keepToday(null, late, JAN1 + 2 * HOUR)
+  // The same day: nothing is kept again, so nothing is saved over it.
+  assert.equal(keepToday(kept, early, JAN1 + HOUR, JAN1 + 3 * HOUR), kept)
+  assert.equal(keepToday(kept, early, JAN1 + HOUR), kept)
+  // A newer one still moves the reading on.
+  assert.equal(keepToday(kept, early, JAN1 + 3 * HOUR).today.read.hosts.at, JAN1 + 3 * HOUR)
+  // An older one adds only the kinds the newer one could not read whole.
+  const part = keepToday(null, { networks: late.networks }, JAN1 + 2 * HOUR)
+  const filled = keepToday(part, early, JAN1 + HOUR, JAN1 + 3 * HOUR)
+  assert.deepEqual(Object.fromEntries(Object.entries(filled.today.read).map(([kind, r]) => [kind, r.at])),
+    { networks: JAN1 + 2 * HOUR, hosts: JAN1 + HOUR, zones: JAN1 + HOUR })
+  // The next day is kept, and a tab still showing last night's reading opens the review.
+  const next = keepToday(kept, late, JAN1 + 24 * HOUR)
+  assert.deepEqual([next.today.day, next.before.day], ['2026-01-02', '2026-01-01'])
+  assert.equal(keepToday(next, early, JAN1 + 15 * HOUR, JAN1 + 25 * HOUR), next)
+  // A day the clock has not reached is still dropped, not taken for a newer reading.
+  const ahead = { today: { day: '2026-03-01', read: { hosts: { at: JAN1, ids: [] } } }, before: null }
+  assert.equal(keepToday(ahead, early, JAN1 + HOUR, JAN1 + 3 * HOUR).today.day, '2026-01-01')
+})
+
 test('a kept day that has not come yet is dropped', () => {
   const later = { day: '2026-03-01', read: { hosts: { at: JAN1, ids: [] } } }
   const past = { day: '2025-12-31', read: { hosts: { at: JAN1 - 24 * HOUR, ids: [] } } }

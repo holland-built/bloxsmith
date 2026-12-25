@@ -236,7 +236,10 @@ test.describe('Daily → loading, stale rows, and the Hosts drill-down', () => {
       subnets: [{ id: 's1', addr: '10.1.0.0', cidr: 24, total: 256, used: 250, util: 98, site: 'x' }],
     }))));
     await page.goto('/#daily');
-    await expect(page.getByText('host-down')).toBeVisible();
+    // The review opens inside Overview, whose own problem list names the host
+    // too, and sooner: wait for the review's row, so the good read is the review's.
+    const down = card(page, 'Hosts needing attention').getByText('host-down');
+    await expect(down).toBeVisible();
     await expect(page.getByText('The last refresh failed.', { exact: false })).toHaveCount(0);
 
     fail = true;
@@ -244,7 +247,7 @@ test.describe('Daily → loading, stale rows, and the Hosts drill-down', () => {
     for (const title of ['Networks with the least room', 'Hosts needing attention', 'DNS zone issues']) {
       await expect(card(page, title).getByText(/The last refresh failed\. These rows are from the previous read\./)).toBeVisible();
     }
-    await expect(page.getByText('host-down')).toBeVisible();
+    await expect(down).toBeVisible();
   });
 
   test('current rows from a slice read only in part are not called old', async ({ page }) => {

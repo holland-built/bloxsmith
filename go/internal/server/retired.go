@@ -15,6 +15,9 @@ var retiredPaths = []string{
 	// Removed 2026-12-24: copying or moving a zone, and address blocks made or
 	// torn down from a template.
 	"/api/dns/zone-copy/", "/api/provision/block", "/api/teardown/block",
+	// Both the demo and its #readiness link used this file. URL fragments
+	// stay in the browser, so the server sees the same path for both.
+	"/present.html",
 }
 
 func isRetired(path string) bool {

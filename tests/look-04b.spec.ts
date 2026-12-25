@@ -30,14 +30,14 @@ test('5: Grid health leaves the Reports pages when the account does not allow it
   const reads: string[] = [];
   page.on('request', (r) => { if (/\/api\/(health-report|topology)/.test(r.url())) reads.push(r.url()); });
   await page.goto('/#value');
-  const pages = page.locator('.calm-more');
-  const link = pages.getByRole('link', { name: 'Grid health', exact: true });
+  const pages = page.getByRole('tablist', { name: 'Reports' });
+  const link = pages.getByRole('tab', { name: 'Grid health', exact: true });
   await expect(link).toBeVisible(); // a look-only account still has it
   for (const next of [{ report: false, known: true }, { report: true, known: true }, { report: true, known: false }]) {
     Object.assign(now, next, { tenant: now.tenant === 'second' ? 'baseline-tenant' : 'second' });
     await page.evaluate(() => window.dispatchEvent(new Event('bx:write-target')));
     await expect(link).toHaveCount(next.report && next.known ? 1 : 0);
-    await expect(pages.getByRole('link', { name: 'Setup check', exact: true })).toBeVisible();
+    await expect(pages.getByRole('tab', { name: 'Setup check', exact: true })).toBeVisible();
   }
   Object.assign(now, { known: true, report: false });
   await page.goto('about:blank');
@@ -234,8 +234,9 @@ test('R5: search opens a page by its new or old name', async ({ page }) => {
   await world(page);
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/#overview');
+  // A job's old name opens the page its row is on, never the form; the item form has no page.
   for (const [typed, says, url] of [
-    ['Provision', 'Create a network', /#automate\?job=network&more=1$/], ['Editor', 'Create or edit an item', /#automate\?job=edit$/],
+    ['Provision', 'Networks', /#network$/], ['Editor', 'Ask the AI', /#ai(\?q=Editor)?$/],
   ] as const) await test.step(typed, async () => {
     await expect(page.getByRole('heading', { level: 1 }).first()).toHaveText('Overview');
     await page.keyboard.press('ControlOrMeta+k');
@@ -243,6 +244,8 @@ test('R5: search opens a page by its new or old name', async ({ page }) => {
     await expect(palette(page).getByRole('option').first()).toContainText(says);
     await page.keyboard.press('Enter');
     await expect(page).toHaveURL(url);
+    // Ask AI takes the question out of the address once it is waiting in the box.
+    if (says === 'Ask the AI') await expect(chat(page)).toHaveValue(typed);
     await page.evaluate(() => { location.hash = '#overview'; });
   });
 });

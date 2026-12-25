@@ -1,7 +1,7 @@
 // Run with: npm test  (node --test, no test framework dependency)
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { itemActions, MENU_KINDS } from './itemActions.js'
+import { deleteHref, editRecordHref, itemActions, MENU_KINDS } from './itemActions.js'
 
 const labels = (a) => a.map((x) => x.label)
 const hrefOf = (a, key) => a.find((x) => x.key === key)?.href
@@ -82,4 +82,20 @@ test('a site keeps Open and Copy; nothing named gets nothing', () => {
 
 test('the menu opens on every kind of name, a site included', () => {
   assert.deepEqual([...MENU_KINDS].sort(), ['address', 'block', 'network', 'site', 'space', 'zone'])
+})
+
+test('the item page sends the finder the exact id and a searchable name', () => {
+  assert.equal(deleteHref({ kind: 'network', q: '10.1.0.0/24', id: 'ipam/subnet/n1' }), '#made?other=1&kind=subnet&id=ipam%2Fsubnet%2Fn1&q=10.1.0.0')
+  assert.equal(deleteHref({ kind: 'zone', q: 'example.org.', id: 'dns/auth_zone/z' }), '#made?other=1&kind=dns_zone&id=dns%2Fauth_zone%2Fz&q=example.org')
+  assert.equal(deleteHref({ kind: 'space', q: 'North & South' }), '#made?other=1&kind=ip_space&q=North%20%26%20South')
+  assert.equal(deleteHref({ kind: 'address', q: '192.0.2.1' }), '#made?other=1&kind=address&q=192.0.2.1')
+  assert.equal(deleteHref({ kind: 'address', q: 'example.org' }), null)
+  assert.equal(deleteHref({ kind: 'server', q: 'example.org' }), null)
+})
+
+test('the record editor gets the DNS view, exact id and name within the zone', () => {
+  const row = { absolute_name_spec: 'app.dev.example.org.', absolute_zone_name: 'example.org.', view: 'dns/view/v', id: 'dns/record/r', type: 'A' }
+  assert.equal(editRecordHref(row), '#automate?job=records&zone=example.org&view=dns%2Fview%2Fv&record_id=dns%2Frecord%2Fr&q=app.dev')
+  assert.equal(editRecordHref({ ...row, type: 'SOA' }), null)
+  assert.equal(deleteHref({ kind: 'record', q: row.absolute_name_spec, id: row.id }), '#made?other=1&kind=dns_record&id=dns%2Frecord%2Fr&q=app.dev.example.org')
 })

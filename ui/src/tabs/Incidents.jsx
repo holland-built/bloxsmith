@@ -12,7 +12,7 @@ import { getRef, getRefTenant, setRefTenant, subscribeRef, validRef } from '../l
 import { useRefGate } from '../lib/refGate.js'
 import { getGroups, useGroups } from '../lib/groups.js'
 import { authFetch, tokenFetch } from '../lib/authFetch.js'
-import { PageTitle, ReadOnlyNote } from '../components/kit.jsx'
+import { ReadOnlyNote } from '../components/kit.jsx'
 import UpdatedPill from './UpdatedPill.jsx'
 import Badge from '../components/ax/Badge.jsx'
 import { Card, CardGrid, Empty, FeedUnavailable, FIELD_CLS, Skeleton, useChartTheme } from '../components/ui.jsx'
@@ -103,8 +103,15 @@ function saveAcks(acks) {
 
 // ---------- main ----------
 
-export default function Incidents() {
-  const incApi = useApi('/api/incidents', { poll: 20000 })
+export default function Incidents({ incApi }) {
+  const title = useRef(null)
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => {
+      title.current?.focus()
+      title.current?.scrollIntoView({ block: 'center' })
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [])
   const account = useListAccount()
   const actionsApi = useApi(account.current ? '/api/actions' : null, { poll: 30000, waitForRefetch: true })
 
@@ -151,8 +158,11 @@ export default function Incidents() {
   }
 
   return (
-    <div data-layout="record" className="ov-flat w-full px-6 py-5">
-      <PageTitle className="inc-head" end={<UpdatedPill api={incApi} />}>Incidents</PageTitle>
+    <div data-layout="record" className="ov-flat w-full py-5">
+      <div className="page-head inc-head">
+        <h2 className="page-title" ref={title} tabIndex={-1}>Incidents</h2>
+        <UpdatedPill api={incApi} />
+      </div>
       <CardGrid>
         {/* The severity counts lead (owner, 2026-11-10): they sat under the
             whole Triage table, so the page's answer was the last thing on it.

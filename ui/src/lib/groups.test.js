@@ -1,7 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { getGroups, lastOn, linkOn, offNames, pageOn, partsFor, setGroups } from './groups.js'
-import { CHANGE_JOBS, jobHref, movedPart, NEW_JOBS, pagesIn, partOf, PARTS } from './parts.js'
+import { JOB_TITLES } from './automateJobs.js'
+import { movedPart, pagesIn, partOf, PARTS } from './parts.js'
 
 const IDS = PARTS.map((p) => p.id)
 const only = (...on) => Object.fromEntries(IDS.map((id) => [id, on.includes(id)]))
@@ -30,9 +31,10 @@ test('with any of the 7 ways to tick, each tab shown opens a page that is on', (
 })
 
 test('all jobs use Automation', () => {
-  for (const job of [...NEW_JOBS, ...CHANGE_JOBS]) {
-    assert.ok(linkOn(only('automation'), jobHref(job)), job[0])
-    assert.ok(!linkOn(only('dashboard', 'reports'), jobHref(job)), job[0])
+  for (const job of Object.keys(JOB_TITLES)) {
+    const href = '#automate?job=' + job
+    assert.ok(linkOn(only('automation'), href), job)
+    assert.ok(!linkOn(only('dashboard', 'reports'), href), job)
   }
 })
 

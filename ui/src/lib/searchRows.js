@@ -4,32 +4,29 @@ import { oneBoxTarget } from './oneBox.js'
 const matches = (row, s) => row.label.toLowerCase().includes(s) || row.words?.includes(s)
 
 /**
- * The pages and jobs the Cmd+K search lists for what was typed, by today's name
- * or an older one. A job and a page can share a name. When both open the same
- * address (Reserve an IP) they are one row. Create a network does not: the job
- * is the short guided form and the page is the long one, so both stay, the long
- * one says so, and typing the name offers the guided form first.
+ * The pages search may list. A job form (Reserve an IP, Create a network,
+ * Create or edit an item) is not one: each job starts from the row it changes,
+ * so a job's name and its older words find the page that holds that row
+ * (lib/pageNames.js), and search never opens a form.
  */
-export function searchRows(tabs, jobs, query) {
+export const searchTabs = (tabs) => tabs.filter((t) => !t.href?.startsWith('#automate?job='))
+
+/**
+ * The pages the Cmd+K search lists for what was typed, by today's name or an
+ * older one, then the views of a page (`more`: Audit log, Deleted) that match.
+ */
+export function searchRows(tabs, more, query) {
   const s = String(query ?? '').trim().toLowerCase()
-  const twinOf = (t) => jobs.find((j) => j.label === t.label)
-  const samePlace = (t, j) => t.href === `#${j.id}`
-  const jobHits = s ? jobs.filter((j) => matches(j, s)) : []
-  const rows = []
-  for (const t of tabs.filter((t) => !s || matches(t, s) || t.id.includes(s))) {
-    const twin = twinOf(t)
-    if (!twin || samePlace(t, twin)) { rows.push(t); continue }
-    if (s && twin.label.toLowerCase().includes(s)) rows.push(twin)
-    rows.push({ ...t, note: 'More options' })
-  }
-  return [...rows, ...jobHits.filter((j) => !rows.includes(j) && !rows.some((t) => samePlace(t, j)))]
+  const pages = searchTabs(tabs).filter((t) => !s || matches(t, s) || t.id.includes(s))
+  return [...pages, ...(s ? more.filter((m) => matches(m, s)) : [])]
 }
 
 /**
- * What both searches offer for what was typed, best first: the pages and jobs
- * with that name, then the one place lib/oneBox.js would send it. Cmd+K lists
- * them all; Enter in the header box opens the first. With no hits, `says` is
- * the reason to show. `opens` says whether an address is switched on.
+ * What both searches offer for what was typed, best first: the pages with that
+ * name, then the one place lib/oneBox.js would send it, unless a page listed
+ * above is that place already. Cmd+K lists them all; Enter in the header box
+ * opens the first. With no hits, `says` is the reason to show. `opens` says
+ * whether an address is switched on.
  */
 export function searchHits(tabs, jobs, query, opens, data) {
   const raw = String(query ?? '').trim()
@@ -40,7 +37,8 @@ export function searchHits(tabs, jobs, query, opens, data) {
     const first = rows.findIndex((row) => row.label.toLowerCase() !== raw.toLowerCase())
     rows.splice(first < 0 ? rows.length : first, 0, ...items)
   }
-  const to = oneBoxTarget(raw, opens)
+  const listed = new Set(rows.map((row) => row.hash || row.href?.slice(1) || row.id))
+  const to = oneBoxTarget(raw, (hash) => (!opens || opens(hash)) && !listed.has(hash))
   if (!to?.hash) return { hits: rows, says: to?.says }
   return { hits: [...rows, {
     id: 'search-everything',

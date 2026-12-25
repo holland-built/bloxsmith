@@ -31,9 +31,9 @@ for (const groupOff of [false, true]) test(`off (${groupOff ? 'group' : 'account
 });
 test('ready is listed with the other reports, with problems highest first and first 50 items', async ({ page }) => {
   await world(page); await page.goto('/#health-report'); await expect(print(page)).toBeEnabled();
-  const nav = page.locator('.calm-more');
-  await expect(nav.locator('a[href="#health-report"]')).toBeVisible();
-  await expect(nav.locator('a[href="#best-practices"]')).toBeVisible();
+  const nav = page.getByRole('tablist', { name: 'Reports' });
+  await expect(nav.getByRole('tab', { name: 'Grid health' })).toBeVisible();
+  await expect(nav.getByRole('tab', { name: 'Setup check' })).toBeVisible();
   await expect(report(page).locator('.hr-problem').first()).toContainText('The Grid has no standby');
   // A long list starts folded under its count, then shows the same first 50.
   const long = report(page).locator('.hr-problem').nth(1).locator('.hr-affected');

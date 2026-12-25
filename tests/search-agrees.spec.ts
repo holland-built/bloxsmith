@@ -23,7 +23,8 @@ async function openByButton(page: import('@playwright/test').Page) {
 
 const SAME: [string, string, RegExp][] = [
   ['Which hosts are offline?', 'Ask the AI', /#ai/],
-  ['give me an address in Dublin', 'Reserve an IP', /#automate\?job=ip$/],
+  // Addresses, where each network's row reserves one: search never opens the form.
+  ['give me an address in Dublin', 'Open Addresses', /#network$/],
   ['10.80.0.0/24', 'Look it up', /#dossier\?q=10\.80\.0\.0%2F24$/],
 ];
 

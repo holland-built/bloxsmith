@@ -56,10 +56,12 @@ const finder = (page: Page) => page.getByRole('region', { name: 'Find an item' }
 const history = (page: Page) => page.getByRole('table', { name: 'Made in Bloxsmith' });
 const row = (page: Page, id: string) => page.locator(`[data-delete-check="${id}"]`);
 const title = (page: Page, name: string) => page.getByRole('heading', { level: 1, name, exact: true });
-// The last line of the New menu.
 async function openOther(page: Page) {
-  await page.getByRole('button', { name: 'New', exact: true }).click();
-  await page.getByRole('menuitem', { name: 'Delete any item', exact: true }).click();
+  await page.locator('.calm-side').waitFor();
+  await page.keyboard.press('ControlOrMeta+k');
+  const palette = page.getByRole('dialog', { name: 'Command palette' });
+  await palette.getByRole('combobox').fill('Delete any item');
+  await palette.getByRole('option', { name: 'Delete any item', exact: true }).click();
 }
 
 async function find(page: Page, text = 'example') {
@@ -69,10 +71,10 @@ async function find(page: Page, text = 'example') {
 }
 
 for (const [name, runs] of [['recorded work', RUNS], ['nothing recorded', { tenant: HERE, runs: [] }]] as const) {
-  test(`Undo with ${name} has no finder, asks for nothing to find, and links to it`, async ({ page }) => {
+  test(`Undo with ${name} has no finder, asks for nothing to find, and keeps it in search`, async ({ page }) => {
     const w = await world(page, { runs });
     await page.goto('/#made');
-    await expect(title(page, 'Automation')).toBeVisible();
+    await expect(title(page, 'History')).toBeVisible();
     if (runs.runs.length) await expect(history(page)).toContainText('10.251.0.0/24');
     else await expect(page.locator('main')).toContainText('Nothing made in Bloxsmith yet.');
     await expect(finder(page)).toHaveCount(0);
@@ -94,7 +96,7 @@ test('other address fields survive, and Back, Forward and reload show the right 
   await find(page);
   await row(page, PRINTER.id).getByRole('button', { name: /^Delete/ }).click();
   await expect(row(page, PRINTER.id)).toContainText('Not made by Bloxsmith. Are you sure?');
-  await page.locator('.calm-more').getByRole('link', { name: 'Made in Bloxsmith' }).click();
+  await page.getByRole('tab', { name: 'Made in Bloxsmith' }).click();
   await expect(page).toHaveURL(/#made$/);
   await expect(history(page)).toBeVisible();
   await expect(finder(page)).toHaveCount(0);
@@ -114,7 +116,7 @@ test('other address fields survive, and Back, Forward and reload show the right 
   expect(w.deletes).toEqual([]);
 });
 
-test('Automation reaches the finder from its New menu on every one of its lists', async ({ page }) => {
+test('Search reaches the finder from each History list', async ({ page }) => {
   await world(page);
   for (const list of ['made', 'made?show=deleted', 'changes']) {
     await page.goto(`/#${list}`);

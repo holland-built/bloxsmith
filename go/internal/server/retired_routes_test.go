@@ -14,6 +14,7 @@ var retiredRequests = []struct{ method, path string }{
 	{"GET", "/api/dns/zone-copy/targets"}, {"POST", "/api/dns/zone-copy/check"},
 	{"GET", "/api/dns/zone-copy/stream?zone=example.com"}, {"POST", "/api/dns/zone-copy/remove"},
 	{"POST", "/api/provision/block"}, {"POST", "/api/teardown/block"},
+	{"GET", "/present.html"}, {"GET", "/present.html?stop=2"},
 }
 
 func TestRetiredRoutesStayRemoved(t *testing.T) {
@@ -37,7 +38,7 @@ func TestRetiredRoutesStayRemoved(t *testing.T) {
 }
 
 // The real answer of each retired URL through the whole server, on a writable
-// account: 410 with a reason when the vault is open, the vault's own 503 when
+// account: 410 with a reason when the vault is open, the vault's own 503 for APIs when
 // it is locked, and never a call to Infoblox either way.
 func TestRetiredRoutesAnswerGoneAndSendNothing(t *testing.T) {
 	for _, locked := range []bool{false, true} {
@@ -55,16 +56,16 @@ func TestRetiredRoutesAnswerGoneAndSendNothing(t *testing.T) {
 			rr := httptest.NewRecorder()
 			h.ServeHTTP(rr, r)
 			want := 410
-			if locked {
+			if locked && strings.HasPrefix(req.path, "/api/") {
 				want = 503
 			}
 			if rr.Code != want {
 				t.Errorf("locked=%v %s %s = %d, want %d: %s", locked, req.method, req.path, rr.Code, want, rr.Body.String())
 				continue
 			}
-			if !locked {
+			if want == 410 {
 				var body map[string]any
-				if err := json.Unmarshal(rr.Body.Bytes(), &body); err != nil || !strings.Contains(body["error"].(string), "no longer") {
+				if err := json.Unmarshal(rr.Body.Bytes(), &body); err != nil || body["error"] != "Bloxsmith no longer does this, so nothing was sent to Infoblox." {
 					t.Errorf("%s %s body = %s", req.method, req.path, rr.Body.String())
 				}
 			}

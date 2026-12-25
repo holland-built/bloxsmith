@@ -47,7 +47,8 @@ const PAGES: [string, string[]][] = [
   ['overview', ['DNS queries, last 24 hours chart', 'Threat lookups chart', 'DNS queries by day chart']],
   ['dns', ['DNS Query Rate, 24h chart', 'Query Volume, 7d chart']],
   ['security', ['Threat events by hour chart', 'Threat list activity chart']],
-  ['incidents', ['Action volume chart']],
+  // Incidents open inside Overview, whose Charts section these tests keep open.
+  ['incidents', ['Action volume chart', 'DNS queries, last 24 hours chart', 'Threat lookups chart', 'DNS queries by day chart']],
 ];
 
 for (const [tab, names] of PAGES) {

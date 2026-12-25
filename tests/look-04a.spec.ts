@@ -14,18 +14,18 @@ const ROWS: Row[] = [
   ['#overview', '#overview', 'Overview', 'Dashboard'],
   ['#home', '#home', 'Overview', 'Dashboard'],
   ['#no-such-page', '#no-such-page', 'Moved', 'Dashboard'],
-  ['#daily', '#daily', 'Morning review', 'Dashboard'],
+  ['#daily', '#daily', 'Overview', 'Dashboard'],
   ['#network', '#network', 'Addresses', 'Dashboard'],
   ['#network?minUtil=90&links=1', '#network?minUtil=90&links=1', 'Addresses', 'Dashboard'],
   ['#dns', '#dns', 'DNS', 'Dashboard'],
   ['#assets', '#assets', 'Devices', 'Dashboard'],
   ['#infra', '#infra', 'Servers', 'Dashboard'],
   ['#security', '#security', 'Security', 'Dashboard'],
-  ['#incidents', '#incidents', 'Incidents', 'Dashboard'],
+  ['#incidents', '#incidents', 'Overview', 'Dashboard'],
   ['#ai', '#ai', 'Ask AI', 'Dashboard'],
   ['#changes', '#history', 'History', 'Automation'],
   ['#audit', '#history?view=audit', 'History', 'Automation'],
-  ['#made', '#made', 'Automation', 'Automation'],
+  ['#made', '#made', 'History', 'Automation'],
   ['#automate', '#automate', 'Make a change', 'Automation'],
   ['#automate?job=describe', '#automate?job=describe', 'Describe a job', 'Automation'],
   ['#automate?job=ip', '#automate?job=ip', 'Reserve an IP', 'Automation'],
@@ -65,7 +65,8 @@ async function firstVisit(page: Page) {
 
 // The two lists on Automation share its heading; the browser title names the list.
 // Addresses keeps its older name, Networks, in the browser title and its Help.
-const TITLE: Record<string, string> = { '#made': 'Made in Bloxsmith', '#network': 'Networks', '#network?minUtil=90&links=1': 'Networks' };
+const TITLE: Record<string, string> = { '#network': 'Networks', '#network?minUtil=90&links=1': 'Networks' };
+const HISTORY_TAB: Record<string, string> = { '#history': 'History', '#history?view=audit': 'Audit log', '#made': 'Made in Bloxsmith' };
 async function expectPlace(page: Page, [, to, name]: Row) {
   const own = TITLE[to] ?? name;
   await expect.poll(() => page.evaluate(() => location.hash)).toBe(to);
@@ -77,10 +78,16 @@ async function expectPlace(page: Page, [, to, name]: Row) {
   await expect(page.getByRole('heading', { level: 1 }).first()).toHaveText(name);
   await expect(page).toHaveTitle(`${own} — Bloxsmith`);
   await expect(page.locator('main')).toHaveAccessibleName(`${own} page`);
+  // History's tabs share its heading and title, so the selected tab is what tells them apart.
+  if (HISTORY_TAB[to]) await expect(page.getByRole('tab', { name: HISTORY_TAB[to], exact: true })).toHaveAttribute('aria-selected', 'true');
   const current = page.locator('.calm-side a[aria-current="page"]');
-  const address = to.startsWith('#automate?job=') ? to.split('&')[0] : to.split('?')[0];
-  if (address === '#automate?job=network') await expect(current).toHaveAttribute('href', '#automate?job=network&more=1');
-  else await expect(current).toHaveAttribute('href', name === 'Overview' ? '#overview' : to === '#history?view=audit' ? to : address);
+  const id = to.split('?')[0];
+  const parent = name === 'Overview' ? '#overview'
+    : ['#history', '#made'].includes(id) ? '#history'
+    : ['#best-practices', '#health-report', '#value', '#visibility', '#chart'].includes(id) ? '#reports'
+    : id === '#protected-demo' ? '#protected-names' : id;
+  if (['#automate', '#lists', '#drift'].includes(id)) await expect(current).toHaveCount(0);
+  else await expect(current).toHaveAttribute('href', parent);
 }
 
 // One test opens up to eight addresses of one part, each in its own step.
@@ -123,10 +130,10 @@ test('#made?other=1 keeps its own view under Automation', async ({ page }) => {
   await world(page);
   await page.goto('/#made?other=1');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Delete any item');
-  await expect(page.locator('.calm-more [aria-current="page"]')).toHaveAttribute('href', '#made?other=1');
-  await page.locator('.calm-more').getByRole('link', { name: 'Made in Bloxsmith' }).click();
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Automation');
-  await expect(page.locator('.calm-more [aria-current="page"]')).toHaveText('Made in Bloxsmith');
+  await expect(page.getByRole('tab', { name: 'Delete any item' })).toHaveAttribute('aria-selected', 'true');
+  await page.getByRole('tab', { name: 'Made in Bloxsmith' }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('History');
+  await expect(page.getByRole('tab', { name: 'Made in Bloxsmith' })).toHaveAttribute('aria-selected', 'true');
 });
 
 test('a search result is under no part and keeps its address', async ({ page }) => {
@@ -154,14 +161,17 @@ test('an old address keeps every answer it carried', async ({ page }) => {
   }
 });
 
+// A job's own words find the page that holds the row it starts from: Addresses,
+// which keeps its older name, Networks, in search and in the browser title.
 const TYPED = [
-  ['daily report', 'Morning review', /#daily$/], ['get an address', 'Reserve an IP', /#automate\?job=ip$/],
-  ['get an ip address', 'Reserve an IP', /#automate\?job=ip$/], ['what changed', 'History', /#history$/],
-  ['editor', 'Create or edit an item', /#automate\?job=edit$/],
+  ['daily report', 'Morning review', /#daily$/], ['get an address', 'Networks', /#network$/],
+  ['get an ip address', 'Networks', /#network$/], ['Reserve an IP', 'Networks', /#network$/], ['what changed', 'History', /#history$/],
+  ['provision', 'Networks', /#network$/], ['Create a network', 'Networks', /#network$/],
   ['protected names', 'Risky names', /#protected-names$/],
   ['health check report', 'Grid health', null], ['compare a site', 'Compare a site', /#drift$/],
 ] as const;
-test('search finds a page by its everyday and its old words, and "provision" offers the network job', async ({ page }) => {
+const FORMS = ['Reserve an IP', 'Create a network', 'Create or edit an item'];
+test('search finds a page by its everyday and its old words, and never offers a job form', async ({ page }) => {
   test.setTimeout(60_000);
   await world(page);
   await page.goto('/#overview');
@@ -182,18 +192,26 @@ test('search finds a page by its everyday and its old words, and "provision" off
       return;
     }
     await expect(hit).toHaveCount(1);
+    for (const form of FORMS) await expect(search.getByRole('option', { name: form, exact: true })).toHaveCount(0);
     await hit.click();
     await expect(page).toHaveURL(to);
-    await expect(page).toHaveTitle(`${name} — Bloxsmith`);
+    await expect(page).toHaveTitle(`${name === "Morning review" ? "Overview" : name} — Bloxsmith`);
     await page.evaluate(() => { location.hash = '#overview'; });
   });
-  await test.step('"provision" offers Create a network', async () => {
-    await type('provision');
-    await expect(search.getByRole('option', { name: 'Create a network', exact: true })).toHaveCount(1);
+  // An item is edited from its own page, so the item form's words find no page: the one row asks the AI.
+  for (const typed of ['editor', 'Create or edit an item']) await test.step(`"${typed}" offers no form`, async () => {
+    await type(typed);
+    await expect(search.getByRole('option')).toHaveCount(1);
+    await expect(search.getByRole('option')).toContainText('Ask the AI');
+    await page.keyboard.press('Enter');
+    // Ask AI takes the question out of the address once it is waiting in the box.
+    await expect(page).toHaveURL(/#ai(\?q=.*)?$/);
+    await expect(page.getByRole('textbox', { name: 'Ask a question or describe a job' })).toHaveValue(typed);
+    await page.evaluate(() => { location.hash = '#overview'; });
   });
 });
 
-test('Create a network in search opens the guided form, and its Preview posts the network job', async ({ page }) => {
+test('"make a new network" in search opens Addresses, where Add network opens the guided form, and its Preview posts the network job', async ({ page }) => {
   await world(page);
   const runs: unknown[] = [];
   await page.route('**/api/vault/status*', (r) => r.fulfill({ json: { vaultMode: false, ready: true, active: 'look-account/-', tenants: [] } }));
@@ -203,12 +221,18 @@ test('Create a network in search opens the guided form, and its Preview posts th
   await page.route('**/api/desk/run', (r) => { runs.push(r.request().postDataJSON()); return r.fulfill({ json: { ok: true, dry_run: true, would_create: { address: '10.30.1.0', cidr: 26 } } }); });
   const streams: string[] = [];
   page.on('request', (r) => { if (r.url().includes('/api/provision/stream')) streams.push(r.url()); });
+  // Search opens pages, not job forms: the old words open Addresses, and the form is reached from its list.
   await page.goto('/#overview');
   await expect(page.getByRole('heading', { level: 1 }).first()).toHaveText('Overview');
   await page.keyboard.press('ControlOrMeta+k');
   const search = page.getByRole('dialog');
   await search.getByRole('combobox').fill('make a new network');
-  await search.getByRole('option', { name: 'Create a network', exact: true }).click();
+  await expect(search.getByRole('option', { name: 'Create a network', exact: true })).toHaveCount(0);
+  await expect(search.getByRole('option').first()).toHaveText('Networks');
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(/#network$/);
+  await expect(page.getByRole('heading', { level: 1 }).first()).toHaveText('Addresses');
+  await page.getByRole('link', { name: 'Add network', exact: true }).click();
   await expect(page).toHaveURL(/#automate\?job=network$/);
   const box = wizard(page);
   await expectStep(box, 1, 'Choose an address block');
@@ -265,7 +289,7 @@ for (const theme of ['light', 'dark']) for (const [width, height] of [[1440, 900
     await page.setViewportSize({ width, height });
     await page.addInitScript((mode) => localStorage.setItem('theme', mode), theme);
     const shot = async (name: string) => { if (PICTURES) await page.screenshot({ path: `${PICTURES}/${name}-${width}-${theme}.png` }); };
-    for (const [hash, name] of [['overview', 'Overview'], ['network', 'Addresses'], ['made', 'Automation'], ['value', 'Results']]) {
+    for (const [hash, name] of [['overview', 'Overview'], ['network', 'Addresses'], ['made', 'History'], ['value', 'Results']]) {
       await page.goto(`/#${hash}`);
       await expect(page.getByRole('heading', { level: 1 }).first()).toHaveText(name);
       await page.waitForTimeout(PICTURES ? 1200 : 0);

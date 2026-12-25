@@ -1,6 +1,5 @@
-// One job, alone on its page. The New menu on Automation (NewMenu.jsx) lists the
-// jobs; Self-Service, Provision and the Editor used to be pages of their own, and
-// their forms are jobs here. Each job's form is fetched when its job
+// One job per page. Self-Service, Provision and the Editor used to be pages
+// of their own. Their forms are jobs here. Each job's form is fetched when its job
 // is first opened, and stays, hidden, while another is open, so nothing typed
 // is lost by looking at another job.
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'

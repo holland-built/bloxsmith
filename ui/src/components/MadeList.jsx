@@ -79,6 +79,13 @@ export default function MadeList({ ro, view, find, onClear, onShowMade }) {
   const [restore, setRestore] = useState(null)
   const feed = useRef(api)
   feed.current = api
+  // Undo may finish after the user has left History and come back.
+  // Refresh the list that is mounted when the response arrives.
+  useEffect(() => {
+    const refresh = () => feed.current.refetch()
+    window.addEventListener('bx:undo-finished', refresh)
+    return () => window.removeEventListener('bx:undo-finished', refresh)
+  }, [])
   const reload = () => reloadList(feed)
   const restoreButton = useRef(null)
   const listRef = useRef(null)
@@ -217,7 +224,7 @@ export default function MadeList({ ro, view, find, onClear, onShowMade }) {
           jobs.add(job.id)
           inDay++
           lines.push(
-            <JobRow key={`job-${job.id}`} run={job} ro={ro} tenant={tenant} demo={demo} kind={jobWord(job)} time={time(it)} onChanged={api.refetch}
+            <JobRow key={`job-${job.id}`} run={job} ro={ro} tenant={tenant} demo={demo} kind={jobWord(job)} time={time(it)} onChanged={() => window.dispatchEvent(new Event('bx:undo-finished'))}
               more={<button type="button" className="calm-more" aria-expanded={open} aria-label={`${mine.length === 1 ? '1 item' : `${mine.length} items`} in ${job.title}`} onClick={() => setOpened((x) => ({ ...x, [job.id]: !open }))}>{mine.length === 1 ? '1 item' : `${mine.length} items`}</button>} />,
           )
         }

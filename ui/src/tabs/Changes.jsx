@@ -34,7 +34,7 @@ import { formatDay, formatTime } from '../lib/dates.js'
 import { dayWord } from '../lib/madeItems.js'
 import { PageTitle } from '../components/kit.jsx'
 import FindChange from '../components/FindChange.jsx'
-import NewMenu from '../components/NewMenu.jsx'
+
 import { useHashParams } from '../lib/hash.js'
 import { dropWaiting, whenFree } from '../lib/wizardState.js'
 import { DaySwitch, Yesterday } from './History.jsx'
@@ -129,7 +129,7 @@ function History({ who }) {
 
   return (
     <div className="w-full px-6 py-5 flex flex-col gap-4">
-      <PageTitle end={<>{!yesterday && <FindChange value={find} onChange={v => { setActor(''); setFind(v) }} />}<NewMenu /></>}>History</PageTitle>
+      <PageTitle end={<>{!yesterday && <FindChange value={find} onChange={v => { setActor(''); setFind(v) }} />}</>}>History</PageTitle>
       <div className="chg-line-top">
         <DaySwitch yesterday={yesterday} />
         {!yesterday && <>

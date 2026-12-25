@@ -1,5 +1,5 @@
-- main "Morning review page":
-  - heading "Morning review" [level=1]
+- group:
+  - text: Morning review New problems, capacity and security
   - button "Copy":
     - text: ""
     - status

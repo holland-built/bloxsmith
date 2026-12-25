@@ -3,57 +3,67 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { readFileSync } from 'node:fs'
 import { JOB_TITLES } from './automateJobs.js'
-import { JOB_WORDS, PAGE_NAMES, PAGE_WORDS } from './pageNames.js'
-import { searchHits, searchRows } from './searchRows.js'
+import { PAGE_NAMES, PAGE_WORDS } from './pageNames.js'
+import { searchHits, searchRows, searchTabs } from './searchRows.js'
 
-// The app's own pages and jobs, as App.jsx hands them to the search.
+// The app's own pages, as App.jsx hands them to the search.
 const app = readFileSync(new URL('../App.jsx', import.meta.url), 'utf8')
 const tabs = [...app.match(/const TABS = \[([\s\S]*?)\n\]/)[1].matchAll(/\{ id: '([^']+)'[^\n]*/g)]
   .map(([line, id]) => ({ id, label: PAGE_NAMES[id], words: PAGE_WORDS[id], href: line.match(/href: '([^']+)'/)?.[1] }))
-const jobs = Object.entries(JOB_TITLES).map(([id, label]) => ({ id: `automate?job=${id}`, label, words: JOB_WORDS[id] || '' }))
-// What each row opens: a job's own address, or the page's, which may be an old one.
-const opens = (q) => searchRows(tabs, jobs, q).map((r) => [r.label, r.href || `#${r.id}`, r.note])
+// The views of History that App.jsx adds beside the pages.
+const more = [{ id: 'history?view=audit', label: 'Audit log' }, { id: 'made?show=deleted', label: 'Deleted' }]
+// What each row opens.
+const opens = (q) => searchRows(tabs, more, q).map((r) => r.href || `#${r.id}`)
+const FORM = /^#?automate\?job=/
 
-const GUIDED = ['Create a network', '#automate?job=network', undefined]
-const FULL = ['Create a network', '#automate?job=network&more=1', 'More options']
-
-test('the old and new network names open the guided form first', () => {
-  assert.deepEqual(opens('make a new network'), [GUIDED])
-  assert.deepEqual(opens('Create a network'), [GUIDED, FULL])
+test('the app still has its three job forms, and search lists none of them', () => {
+  assert.deepEqual(tabs.filter((t) => FORM.test(t.href ?? '')).map((t) => t.id), ['selfservice', 'provision', 'editor'])
+  assert.deepEqual(searchTabs(tabs).filter((t) => t.href), [])
+  assert.deepEqual(searchRows(tabs, more, '').map((r) => r.id), searchTabs(tabs).map((t) => t.id))
 })
 
-test('the full form keeps its own row, and says it is the one with more options', () => {
-  assert.deepEqual(opens('build a network')[0], FULL)
-  const rows = opens('provision')
-  assert.deepEqual(rows[0], FULL)
-  for (const job of ['network']) assert.ok(rows.some(([, to]) => to === `#automate?job=${job}`), job)
-})
-
-test('a job that opens the same address as its page is one row', () => {
-  for (const [q, to] of [['reserve an ip', 'ip'], ['get an ip address', 'ip'], ['editor', 'edit']]) {
-    const rows = opens(q).filter(([, href]) => href === `#automate?job=${to}`)
-    assert.equal(rows.length, 1, q)
+test('a network or address job, by any name it has had, finds Addresses', () => {
+  for (const q of ['Create a network', 'make a new network', 'build a network', 'provision', 'Provision',
+    'Reserve an IP', 'get an address', 'get an ip address', 'self-service', 'allocate',
+    'Return an IP', 'give back an address', 'release an address']) {
+    assert.deepEqual(opens(q), ['#network'], q)
   }
 })
 
-test('every job is found by its own name at its own guided address', () => {
-  for (const [id, label] of Object.entries(JOB_TITLES)) {
-    assert.equal(opens(label).find(([name]) => name === label)?.[1], `#automate?job=${id}`, label)
+test('a DNS record job finds DNS', () => {
+  for (const q of ['add a dns record', 'add a dns name', 'change a dns record', 'edit dns record']) assert.deepEqual(opens(q), ['#dns'], q)
+})
+
+test('the item form has no page of its own to find: an item is edited from its own page', () => {
+  for (const q of ['editor', 'Editor', 'edit one item', 'edit anything else', 'Create or edit an item']) assert.deepEqual(opens(q), [], q)
+})
+
+test('no name of a job, and no word a job had, opens a form', () => {
+  const said = [...Object.values(JOB_TITLES), ...Object.values(PAGE_WORDS).flatMap((w) => w.split('\n')), 'provision', 'editor', 'selfservice',
+    'Give me an address in Dublin', 'I need 2 IPs', 'Reserve an IP for a printer']
+  for (const q of said) {
+    for (const hit of searchHits(tabs, more, q).hits) assert.doesNotMatch(hit.hash || hit.href || hit.id, FORM, q)
   }
 })
 
-test('an empty search lists every page once', () => {
-  assert.deepEqual(searchRows(tabs, jobs, '').map((r) => r.id), tabs.map((t) => t.id))
+test('a view of History is found by its name', () => {
+  assert.deepEqual(opens('audit log'), ['#history?view=audit'])
+  assert.deepEqual(opens('deleted'), ['#made?show=deleted'])
 })
 
-const first = (q, on) => { const h = searchHits(tabs, jobs, q, on).hits[0]; return h && (h.hash || h.href?.slice(1) || h.id) }
+const first = (q, on) => { const h = searchHits(tabs, more, q, on).hits[0]; return h && (h.hash || h.href?.slice(1) || h.id) }
 
-test('a page or job name comes before a question, old words included', () => {
-  assert.equal(first('Provision'), 'automate?job=network&more=1')
-  assert.equal(first('Editor'), 'automate?job=edit')
+test('a page name comes before a question, old words included', () => {
+  assert.equal(first('Provision'), 'network')
   assert.equal(first('dns'), 'dns')
   assert.equal(first('Which hosts are offline?'), 'ai?q=Which%20hosts%20are%20offline%3F')
   assert.equal(first('10.80.0.5'), 'dossier?q=10.80.0.5')
+})
+
+test('asking for an address opens Addresses once, and its page name is not listed twice', () => {
+  assert.deepEqual(searchHits(tabs, more, 'give me an address in Dublin').hits.map((h) => [h.hash, h.note]), [['network', 'Open Addresses']])
+  // The page is listed by name, so the row after it is the question, not Addresses again.
+  assert.deepEqual(searchHits(tabs, more, 'Reserve an IP').hits.map((h) => h.hash || h.id), ['network', 'ai?q=Reserve%20an%20IP'])
 })
 
 test('nothing leads to a page that is switched off', () => {

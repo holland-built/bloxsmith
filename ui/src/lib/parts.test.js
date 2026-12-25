@@ -1,8 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { JOB_TITLES } from './automateJobs.js'
 import { PAGE_NAMES } from './pageNames.js'
-import { CHANGE_JOBS, litPage, movedPart, NEW_JOBS, pagesIn, partOf, PARTS } from './parts.js'
+import { litPage, movedPart, pagesIn, partOf, PARTS } from './parts.js'
 
 const held = PARTS.flatMap((p) => [...p.pages.map(([id]) => id), ...Object.keys(p.under)])
 
@@ -41,10 +40,4 @@ test('a part lists only the pages that are on, with their own addresses', () => 
   assert.deepEqual(pagesIn(automation, () => true).map((p) => p.href), ['#made', '#history', '#made?show=deleted'])
   assert.deepEqual(pagesIn(automation, (id) => id !== 'made').map((p) => p.id), ['history'])
   assert.ok(!pagesIn(reports, (id) => id !== 'health-report').some((p) => p.id === 'health-report'))
-})
-
-test('New holds every job once: what makes something, then what changes one thing', () => {
-  const jobs = [...NEW_JOBS, ...CHANGE_JOBS].map(([id]) => id)
-  assert.equal(new Set(jobs).size, jobs.length)
-  assert.deepEqual(Object.keys(JOB_TITLES).filter((id) => !jobs.includes(id)), [])
 })
