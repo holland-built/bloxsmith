@@ -744,3 +744,24 @@ func unknownField(path, fields string) string {
 	}
 	return ""
 }
+
+func TestMadeFindDossierOnlyReturnsTheRequestedItem(t *testing.T) {
+	d, _ := newListsDeps(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != "GET" || !strings.HasPrefix(r.URL.Path, "/api/ddi/v1/dns/record/") {
+			t.Errorf("unexpected request %s %s", r.Method, r.URL.Path)
+		}
+		io.WriteString(w, `{"result":{"id":"dns/record/123","absolute_name_spec":"example.org.","type":"A"}}`)
+	})
+	rr := httptest.NewRecorder()
+	d.madeFind(rr, httptest.NewRequest("GET", "/api/made/find?kind=list_item&q=test&id=x", nil))
+	if rr.Code != 400 {
+		t.Fatalf("unexpected list item lookup: %d", rr.Code)
+	}
+	for id, want := range map[string]int{"dns/record/123": 200, "dns/record/124": 502} {
+		rr := httptest.NewRecorder()
+		d.madeFind(rr, httptest.NewRequest("GET", "/api/made/find?kind=dns_record&q=example.org&id="+id, nil))
+		if rr.Code != want || (want == 200 && !strings.Contains(rr.Body.String(), id)) {
+			t.Fatalf("%s: %d %s", id, rr.Code, rr.Body.String())
+		}
+	}
+}

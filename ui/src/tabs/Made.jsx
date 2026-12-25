@@ -82,7 +82,9 @@ function FindOther({ ro, start }) {
     e.preventDefault()
     if (!q.trim()) return
     setGone('')
-    search(`/api/made/find?kind=${encodeURIComponent(kind)}&q=${encodeURIComponent(q.trim())}`)
+    const params = new URLSearchParams({ kind, q: q.trim() })
+    if (target) params.set('id', target)
+    search('/api/made/find?' + params)
   }
 
   async function search(url, again = false) {

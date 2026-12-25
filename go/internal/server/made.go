@@ -590,7 +590,7 @@ func (d *Deps) deleteOne(r *http.Request, kind, id, look string) (map[string]any
 func (d *Deps) madeFind(w http.ResponseWriter, r *http.Request) {
 	kind := r.URL.Query().Get("kind")
 	q := strings.TrimSpace(r.URL.Query().Get("q"))
-	if _, ok := madeKinds[kind]; !ok || q == "" {
+	if _, ok := madeKinds[kind]; !ok || q == "" || (r.URL.Query().Get("id") != "" && madeKinds[kind] == "") {
 		d.json(w, r, 400, map[string]any{"ok": false, "error": "pick a kind and type a name or address"})
 		return
 	}
@@ -624,6 +624,26 @@ func (d *Deps) findObjects(r *http.Request, kind, q string) ([]map[string]any, e
 	switch kind {
 	case "custom_list", "policy_rule":
 		return d.findListsAndRules(r, kind, q)
+	}
+	// A dossier already identifies one object. A partial name search could
+	// miss it entirely when more than 25 objects share the name.
+	if id := r.URL.Query().Get("id"); id != "" {
+		path, err := edit.ObjectPath(madeKinds[kind], id)
+		if err != nil {
+			return nil, fmt.Errorf("invalid item ID")
+		}
+		body, status, _ := d.editFor(r).Rest.GetEx(path, nil)
+		if status == 404 {
+			return []map[string]any{}, nil
+		}
+		obj, _ := body.(map[string]any)
+		if result, ok := obj["result"].(map[string]any); ok {
+			obj = result
+		}
+		if status != 200 || anyStr(obj["id"]) != id {
+			return nil, fmt.Errorf("could not verify this item in Infoblox")
+		}
+		return []map[string]any{{"id": id, "label": lookOf(kind, obj)}}, nil
 	}
 	esc, err := rest.CSPQ(q)
 	if err != nil {

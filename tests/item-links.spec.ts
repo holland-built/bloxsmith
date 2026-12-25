@@ -39,6 +39,10 @@ test('a network name opens the network page, read by its id', async ({ page }) =
   await expect(item.locator('[data-item-details]')).toContainText('98% full');
   await expect(item.getByRole('link', { name: 'Edit', exact: true })).toHaveAttribute('href', '#automate?job=edit&type=subnet&id=ipam%2Fsubnet%2Fbaseline-3&q=10.30.0.0');
   await expect(item.getByRole('button', { name: 'Copy' })).toBeVisible();
+  await item.getByRole('link', { name: 'Delete', exact: true }).click();
+  await expect(page).toHaveURL(/#made\?other=1&kind=subnet&id=ipam%2Fsubnet%2Fbaseline-3&q=10\.30\.0\.0$/);
+  await expect(page.getByRole('textbox', { name: 'Name or address' })).toHaveValue('10.30.0.0');
+  await expect(page.getByRole('button', { name: 'Delete it' })).toHaveCount(0);
   expect(seen.some((u) => u.pathname === '/api/item/network' && u.searchParams.get('id') === 'ipam/subnet/baseline-3')).toBe(true);
 });
 
