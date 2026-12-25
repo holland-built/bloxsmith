@@ -22,7 +22,6 @@ import { morningAnswer, morningBoard, morningCounts } from './daily/morning.js'
 import { Answer, PaperCopy, ShareButtons } from './daily/Morning.jsx'
 import { useNewSince } from './daily/useNewSince.js'
 import { formatWhen } from '../lib/dates.js'
-import { PageTitle } from '../components/kit.jsx'
 import UpdatedPill from './UpdatedPill.jsx'
 // Panels without a box (.ov-flat).
 import './Overview.css'
@@ -89,8 +88,8 @@ export default function Daily({ onOpenSettings }) {
   const sections = () => (!ready ? STILL_CHECKING : reviewSections({ none, zonesCut: board.inventory.zonesCut, answer, since, counts, meta, totals, sec, subnets, hosts, zones, stale, at: fetchedAt }))
 
   return (
-    <div className="ov-flat w-full px-6 py-5" data-tip-align="start">
-      <PageTitle end={<><UpdatedPill api={data} /><ShareButtons ready={ready} sections={sections} /></>}>Morning review</PageTitle>
+    <div className="ov-flat w-full pb-5" data-tip-align="start">
+      <div className="page-end"><UpdatedPill api={data} /><ShareButtons ready={ready} sections={sections} /></div>
       <Answer answer={answer} since={since} onOpenSettings={onOpenSettings} />
       {/* The panelIds sit on the call sites, not only on the Card each wrapper
           returns: CardGrid reads panelId off its OWN direct children to apply a

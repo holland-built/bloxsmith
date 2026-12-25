@@ -102,3 +102,13 @@ test('named events without a server count still make the one security line', () 
   const rows = attentionRows(board, [], [], [], Date.now())
   assert.deepEqual(rows.map((r) => [r.key, r.title, r.sub]), [['security', '1 critical or high security event', 'example.test']])
 })
+
+test('Overview lists all four incident kinds, with unsigned zones after warnings', () => {
+  const incidents = ['dnssec-unsigned', 'dhcp-expired-lease', 'subnet-utilization', 'dns-ttl-anomaly']
+    .map(category => ({ category, count: 1, severity: category === 'dnssec-unsigned' ? 'info' : 'warn' }))
+  const board = { inventory: { hosts: [], zones: [] } }
+  const rows = attentionRows(board, inboxRows({ incidents, sitelists: [{ list_id: 3 }] }), [], [], Date.now())
+  assert.deepEqual(rows.map(row => row.key), ['dhcp-expired-lease', 'subnet-utilization', 'dns-ttl-anomaly', 'dnssec-unsigned'])
+  assert.equal(rows.at(-1).sev, 'note')
+  assert.equal(rows.at(-1).href, '#dns?issues=dnssec')
+})

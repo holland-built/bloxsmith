@@ -2,7 +2,7 @@ import { hostBuckets, subnetBands } from '../lib/inventoryCharts.js'
 import { dnsQueryRows, dnsVolumeRows, threatDays, trafficTotal } from '../lib/trafficCharts.js'
 import { fmtShortDay } from '../lib/chartFormat.js'
 import { dataVia } from '../lib/via.js'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { SLOW_COLD_TIMEOUT_MS, useApi } from '../lib/api.js'
 import { healthMetric } from '../lib/dnsHealth.js'
 import { Card, CardGrid, Empty, FeedUnavailable, Skeleton, useChartTheme } from '../components/ui.jsx'
@@ -18,6 +18,7 @@ import { useLastGood } from './overview/useLastGood.js'
 import { boardFrom, HEALTH_LINE, shown, tiles, verdict } from './overview/board.js'
 import { inventorySummary, dnsTrend, openProblems, securityWords, vsWords, worst } from './overview/model.js'
 import './Overview.css'
+import { usePageRequest } from '../lib/hash.js'
 import { formatDay } from '../lib/dates.js'
 import { linkOn, useGroups } from '../lib/groups.js'
 import { FailedSource } from './overview/Evidence.jsx'
@@ -56,13 +57,21 @@ const n0 = (v) => (typeof v === 'number' ? v.toLocaleString() : '—')
 const seenDay = (t) => new Date(t * 1000).toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' })
 const TONE_WORD = { crit: 'Critical', warn: 'Warning', note: 'Note' }
 
-export default function Overview() {
+const Incidents = lazy(() => import('./Incidents.jsx'))
+const Daily = lazy(() => import('./Daily.jsx'))
+
+export default function Overview({ onOpenSettings }) {
+  const [, repeat] = usePageRequest()
+  const destination = location.hash.split('?')[0]
+  const morning = destination === '#daily'
+  const incidents = destination === '#incidents'
   const licenses = useApi('/api/csp/license-alerts', { poll: 30000 })
   const dns = useApi('/api/csp/dns-qps', { poll: 30000 })
   // The share of lookups that failed, over the last 24 hours. Read once a
   // minute: a day's average barely moves in 30 seconds.
   const health = useApi('/api/csp/dns-health', { poll: 60000, waitForRefetch: true })
-  const board = useBoard(dns, health)
+  const inc = useApi('/api/incidents', { poll: incidents ? 20000 : 60000, waitForRefetch: true })
+  const board = useBoard(dns, health, inc)
   const threats = useApi('/api/csp/threats', { poll: 30000 })
   const services = tiles(board)
 
@@ -72,7 +81,15 @@ export default function Overview() {
     : licenses.error ? 'licenses not fully checked' : (licenses.data?.licenses?.length ?? '—') + ' licenses'
   return (
     <div className="ov-calm">
-      <Briefing board={board} services={services} licenses={licenses} summary={summary} />
+      <Briefing key={incidents ? 'incidents' : 'briefing'} board={board} services={services} licenses={licenses} summary={summary}
+        incidentDetails={incidents && <Suspense fallback={<Skeleton h={220} />}>
+          <Incidents incApi={inc} />
+        </Suspense>} />
+      <Fold key={morning ? `daily-${repeat}` : 'morning'} title="Morning review" hint="New problems, capacity and security" initiallyOpen={morning}>
+        <Suspense fallback={<Skeleton h={220} />}>
+          <Daily onOpenSettings={onOpenSettings} />
+        </Suspense>
+      </Fold>
       <Fold title="Charts" hint="DNS lookups, address use, server uptime">
         <Rest board={board} dns={dns} health={health} threats={threats} />
       </Fold>
@@ -83,18 +100,30 @@ export default function Overview() {
   )
 }
 
-function Fold({ title, hint, children }) {
+function Fold({ title, hint, initiallyOpen, children }) {
+  // Morning review opens only on request. Charts and Details remember their state.
+  const ref = useRef(null)
+  useEffect(() => {
+    if (!initiallyOpen) return
+    const frame = requestAnimationFrame(() => {
+      ref.current?.focus()
+      ref.current?.scrollIntoView({ block: 'center' })
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [initiallyOpen])
   const key = 'overview.' + title
   const [open, setOpen] = useState(() => {
+    if (initiallyOpen !== undefined) return initiallyOpen
     try { return localStorage.getItem(key) === 'open' } catch { return false }
   })
   return <details className="ov-fold" open={open} onToggle={e => {
     const next = e.currentTarget.open
     if (next === open) return
     setOpen(next)
+    if (initiallyOpen !== undefined) return
     try { localStorage.setItem(key, next ? 'open' : 'closed') } catch { /* storage disabled */ }
   }}>
-    <summary>{title}<small>{hint}</small></summary>
+    <summary ref={ref}>{title}<small>{hint}</small></summary>
     {open && children}
   </details>
 }
@@ -153,14 +182,13 @@ function Rest({ board, dns, health, threats }) {
 
 // ---------- the board's data ----------
 
-function useBoard(dns, dnsHealth) {
+function useBoard(dns, dnsHealth, inc) {
   // The other half of the pair described in ConnStatus.jsx: the header's
   // status dot polls this same url, and whichever asks second adopts the
   // first's result instead of fetching 294KB again.
   const data = useApi('/api/data', { poll: 30000, adoptIfFresherThan: 2000, waitForRefetch: true })
   // Each is retried from its own line in the list, which waits for the answer.
   const sec = useApi('/api/hub/security', { poll: 30000, waitForRefetch: true })
-  const inc = useApi('/api/incidents', { poll: 60000, waitForRefetch: true })
   const health = useApi('/api/hub/health', { poll: 30000, waitForRefetch: true })
   const sitelists = useApi('/api/lists/proposals', { poll: 3600000, waitForRefetch: true })
 

@@ -24,7 +24,7 @@ function Problem({ row, now }) {
   // Nothing when the data has no time: a dash would read as a value.
   const age = row.until ? ageWords(row.until - now / 1000) : row.seen ? ageWords(now / 1000 - row.seen) : ''
   const label = <>
-    <Sign critical={row.sev === 'crit'} />
+    {row.sev === 'note' ? <span className="text-muted" aria-label="Note">ⓘ</span> : <Sign critical={row.sev === 'crit'} />}
     <span><strong>{row.title}</strong>{row.sub && <small>{row.sub}</small>}</span>
     <small data-age="">{age}</small>
     <span className="ov-go">{row.action}</span>
@@ -63,12 +63,12 @@ function Recent() {
 // Up to this many problems show at once; the rest open in place.
 const SHOWN = 5
 
-export default function Briefing({ board, services, licenses, summary }) {
+export default function Briefing({ board, services, licenses, summary, incidentDetails }) {
   useTick()
-  const [all, setAll] = useState(false)
+  const [all, setAll] = useState(!!incidentDetails)
   const [account, setAccount] = useState(0)
   useOnAccountChange(() => {
-    setAll(false)
+    setAll(!!incidentDetails)
     setAccount(n => n + 1)
   })
   const now = Date.now()
@@ -95,6 +95,7 @@ export default function Briefing({ board, services, licenses, summary }) {
       {rows.length > SHOWN && <button type="button" className="ov-more" aria-expanded={all} onClick={() => setAll(!all)}>
         {all ? 'Show fewer' : `Show ${rows.length - SHOWN} more`}</button>}
     </section>}
+    {incidentDetails}
     <Recent />
   </>
 }

@@ -125,11 +125,12 @@ export function attentionRows(board, problems, networks, licenses, now) {
     item(3, 'zone', z.fqdn, z, String(z.fqdn).replace(/\.$/, ''), z.issues.map(issueWord).join(', '), 'warn', board.firstSeen?.[z.id])
   }
   for (const r of problems) {
-    if (r.sev === 'note' || (r.key === 'hosts-offline' && rows.some(x => x.action === 'Open server')) ||
+    // Informational incidents belong here too. List proposals stay in Details.
+    if (r.key.startsWith('security-sitelist-') || (r.key === 'hosts-offline' && rows.some(x => x.action === 'Open server')) ||
         (r.key === 'dns-ttl-anomaly' && zonesWithIssues(zones).length) ||
         (r.service === 'IPAM' && rows.some(x => x.action === 'Open network') && (r.key === 'subnet-full' || r.key === 'subnet-utilization' || r.entity === 'subnet'))) continue
     const sec = r.key === 'security' ? { sub: [domains, r.sub].filter(Boolean).join(' · '), seen: secSeen } : {}
-    add(r.service === 'Security' || r.key === 'security' ? 1 : r.sev === 'crit' ? 0 : 3, { ...r, ...problemLink(r, hosts), ...sec })
+    add(r.sev === 'note' ? 4 : r.service === 'Security' || r.key === 'security' ? 1 : r.sev === 'crit' ? 0 : 3, { ...r, ...problemLink(r, hosts), ...sec })
   }
   for (const l of licenses) {
     const days = Math.ceil((Date.parse(l.expiry) - now) / 86400000)
