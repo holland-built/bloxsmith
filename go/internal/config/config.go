@@ -182,7 +182,6 @@ type Config struct {
 	VaultDir            string // VAULT_DIR, default "/vault" (server.py:2405)
 	VaultPassphrase     string // VAULT_PASSPHRASE (server.py:2766)
 	VaultPassphraseFile string // VAULT_PASSPHRASE_FILE (server.py:2759)
-	TemplatesDir        string // TEMPLATES_DIR (server.py:1017)
 
 	// The audit chain's trust root. AuditTrustDir holds the HMAC key and the
 	// sealed head record, and must NOT be the state directory that holds
@@ -329,7 +328,6 @@ func Load(dir string) *Config {
 	c.VaultDir = getDefault("VAULT_DIR", "/vault")
 	c.VaultPassphrase = os.Getenv("VAULT_PASSPHRASE")
 	c.VaultPassphraseFile = strings.TrimSpace(os.Getenv("VAULT_PASSPHRASE_FILE"))
-	c.TemplatesDir = getDefault("TEMPLATES_DIR", filepath.Join(dir, "templates"))
 
 	c.AuditTrustDir = strings.TrimSpace(os.Getenv("AUDIT_TRUST_DIR"))
 	c.AuditKey = strings.TrimSpace(os.Getenv("AUDIT_KEY"))

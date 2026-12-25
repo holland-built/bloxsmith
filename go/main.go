@@ -782,7 +782,7 @@ func buildServer() (*http.Server, net.Listener, *config.Config, error) {
 		Dashboard: dash,
 		StateDir:  stateDir,
 		Edit:      edit.New(restClient),
-		Provision: provision.New(restClient, cfg.TemplatesDir),
+		Provision: provision.New(restClient),
 		AI:        ai.New(llmCreds{cfg: cfg, v: v}, dash, st),
 		Account:   acct,
 		// The lock on the vault's front door. POST /api/vault/unlock is

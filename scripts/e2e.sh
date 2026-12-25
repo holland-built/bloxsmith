@@ -27,10 +27,6 @@
 #                    tree on every test run. The two are byte-identical when
 #                    go/web is current -- CI's "UI dist up to date" step is
 #                    exactly that assertion.
-#   TEMPLATES_DIR    go/templates. config.go defaults this relative to the
-#                    BINARY's directory, and the binary is built into a temp
-#                    dir, so without this the Drift pickers silently
-#                    find no templates.
 #   VAULT_DIR        a temp dir. main.go derives stateDir from the vault file's
 #                    location, so this one variable also moves vault.json,
 #                    audit_log.jsonl and the saved-view store (views/) off the
@@ -107,7 +103,6 @@ echo "e2e: building the Go binary from the current tree"
 
 export PORT HOST=localhost
 export WEB_DIR="$ROOT/ui/dist"
-export TEMPLATES_DIR="$ROOT/go/templates"
 export VAULT_DIR="$STATE"
 export AUDIT_TRUST_DIR="$TRUST"
 export DISABLE_UPDATE_CHECK=1

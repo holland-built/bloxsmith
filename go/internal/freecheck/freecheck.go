@@ -602,19 +602,6 @@ func PrefixOf(m map[string]any) (netip.Prefix, bool) {
 	return p, err == nil
 }
 
-// FirstFreePrefix returns the lowest /bits inside block, aligned to its own
-// size, that overlaps none of used. Addresses are handled as big integers so
-// IPv4 and IPv6 blocks take the same path. It knows nothing of spaces, ranges
-// or hosts; NextFreePrefix is the full check.
-func FirstFreePrefix(block netip.Prefix, used []netip.Prefix, bits int) (netip.Prefix, bool) {
-	var items []Used
-	for _, u := range used {
-		items = append(items, Network(KindSubnet, "other", "", u))
-	}
-	p, _, _, ok := NewSnapshot(nil, items...).NextFreePrefix("", block, bits)
-	return p, ok
-}
-
 // PrefixRange is p's first and last address as integers.
 func PrefixRange(p netip.Prefix) (lo, hi *big.Int) {
 	p = p.Masked()

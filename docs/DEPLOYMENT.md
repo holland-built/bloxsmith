@@ -236,14 +236,6 @@ OpenAI-compatible gateway for Claude.
 
 ---
 
-## Provisioning templates
-
-The provisioning tools read their YAML and JSON templates from `TEMPLATES_DIR`. They ship with
-Bloxsmith: inside the container image at `/templates`, and next to the program in the release
-download. Set `TEMPLATES_DIR` only to use your own templates instead.
-
----
-
 ## Environment variables
 
 | Var                | Required | Default                  | Notes                                        |

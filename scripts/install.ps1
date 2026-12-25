@@ -408,8 +408,7 @@ failing, open an issue at https://github.com/$REPO/issues
         Move-Item -LiteralPath $srcExe -Destination $dest -Force
     }
 
-    # The zip bundles a templates\ dir next to the exe; the default TemplatesDir
-    # is <exe-dir>\templates, so copy it beside the installed exe or Compare a site will report "templates not installed".
+    # Keep any bundled templates beside the executable.
     $templatesSrc = Join-Path (Split-Path -Parent $srcExe) 'templates'
     if (Test-Path -LiteralPath $templatesSrc) {
         $templatesDest = Join-Path $Prefix 'templates'
@@ -417,7 +416,7 @@ failing, open an issue at https://github.com/$REPO/issues
         try {
             Copy-Item -LiteralPath $templatesSrc -Destination $templatesDest -Recurse -Force
         } catch {
-            Write-Warning "could not install templates -> $templatesDest (Compare a site will be unavailable). $($_.Exception.Message)"
+            Write-Warning "could not install templates -> $templatesDest. $($_.Exception.Message)"
         }
     }
 

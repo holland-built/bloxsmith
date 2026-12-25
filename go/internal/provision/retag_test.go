@@ -5,7 +5,16 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+
+	"bloxsmith/internal/rest"
 )
+
+// newTestEngine wires an Engine to a rest.Client pointed at the given
+// httptest server, mirroring edit package's newTestClient helper.
+func newTestEngine(srv *httptest.Server) *Engine {
+	auth := rest.NewAuth("test-key", func() string { return "" })
+	return New(rest.New(srv.URL, auth))
+}
 
 // The address and size are masked before they are looked up, so 10.0.1.5/24
 // finds the block stored at 10.0.1.0/24 (finding B-F1), and a bad size refuses.
