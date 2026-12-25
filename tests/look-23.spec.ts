@@ -263,9 +263,47 @@ test('Copy and Print keep every line, and opening, copying and printing send not
   expect(sent.slice(before).filter((s) => !s.startsWith('GET'))).toEqual([]);
   // The review now opens inside Overview, whose own board reads these once.
   // The review adds no read of its own, and Copy and Print read none of them.
-  const board = sent.filter((s) => /incidents|hub\/health|dns-health|licenses/.test(s));
+  // By the paths the app asks for: /api/csp/license-alerts and /api/csp/licence-use.
+  const BOARD = /\/api\/(?:incidents|hub\/health|csp\/dns-health|csp\/licen[cs]e)/;
+  const board = sent.filter((s) => BOARD.test(s));
+  expect(board.some((s) => s.includes('licen')), 'the license read is one of those watched').toBe(true);
   expect(new Set(board).size, board.join(', ')).toBe(board.length);
-  expect(sent.slice(before).filter((s) => /incidents|hub\/health|dns-health|licenses/.test(s))).toEqual([]);
+  expect(sent.slice(before).filter((s) => BOARD.test(s))).toEqual([]);
+});
+
+// Overview reads the inventory; the review inside it can be opened much later.
+// What it prints and keeps is the time of that reading, not of the opening.
+test('a reading from before midnight, opened after it, keeps its own time and day', async ({ page }) => {
+  await page.addInitScript(() => {
+    // Automatic refresh off, so Overview's only reading is the one from before
+    // midnight. (The header's own connection check still reads; it is not this page's.)
+    localStorage.setItem('refreshEvery', 'off');
+    (window as any).copied = '';
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async (t: string) => { (window as any).copied = t; } } });
+  });
+  await installBaselineWorld(page);
+  const READ = Date.parse('2026-01-01T23:59:00Z');
+  await page.clock.install({ time: READ });
+  await page.goto('/#overview');
+  await expect(page.locator('[data-verdict]')).toContainText(/Checked .*3 servers/, SLOW);
+  await page.clock.runFor(120_000); // 12:01 AM the next day
+  expect(new Date(await page.evaluate(() => Date.now())).toISOString().slice(0, 16)).toBe('2026-01-02T00:01');
+
+  await page.locator('.ov-fold summary', { hasText: /^Morning review/ }).click();
+  await expect(fresh(page)).toContainText('Nothing to compare with yet', SLOW);
+  await page.getByRole('button', { name: 'Copy', exact: true }).click();
+  await expect(page.getByText('Copied.')).toBeVisible();
+  const text: string = await page.evaluate(() => (window as any).copied);
+  // Soft, so a wrong time on the page and a wrong day in what is kept are both reported.
+  expect.soft(text).toMatch(/Inventory read Jan 1, .*11:59\sPM/);
+  expect.soft(text).not.toMatch(/12:0\d\sAM/);
+
+  const kept = JSON.parse((await page.evaluate((k) => localStorage.getItem(k), KEY))!);
+  expect(kept.today.day).toBe('2026-01-01');
+  for (const kind of ['hosts', 'networks', 'zones']) {
+    expect(kept.today.read[kind].at, kind).toBeGreaterThanOrEqual(READ);
+    expect(kept.today.read[kind].at, kind).toBeLessThan(READ + 60_000);
+  }
 });
 
 const SIG = (n: number, over: object = {}) => ({ category: 'dns-ttl-anomaly', entity_id: `dns/auth_zone/s${n}`, entity_type: 'zone', severity: 'warn', message: `zone-${n}.example: TTL too low`, detected_at: FIXED_NOW.getTime() / 1000 - n * 3600, ...over });

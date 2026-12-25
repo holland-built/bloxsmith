@@ -78,7 +78,10 @@ export default function Daily({ onOpenSettings, data: dataFeed, sec: secFeed }) 
 
   // Overview's own rules, over the two reads this page makes.
   const events = useLastGood(sec)
-  const fetchedAt = useMemo(() => (data.data ? new Date() : null), [data.data])
+  // When the inventory was read, from the feed itself. Overview reads it, and
+  // this review can be opened long after: the time it opened is not the time
+  // of the reading, and across midnight it is not even the same day.
+  const fetchedAt = useMemo(() => (data.data ? data.readAtRef.current ?? new Date() : null), [data.data]) // eslint-disable-line react-hooks/exhaustive-deps
   const board = morningBoard({ data, sec, events, fetchedAt })
   const counts = morningCounts(board)
   const answer = morningAnswer(board)
