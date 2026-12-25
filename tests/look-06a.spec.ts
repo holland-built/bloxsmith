@@ -77,7 +77,6 @@ const FILLED: Record<string, (page: Page) => Promise<Locator>> = {
     return page.locator('[data-health-report]').getByRole('button', { name: 'Print report', exact: true });
   },
   'asset Search': async (page) => { await open(page, 'assets'); return page.locator('[data-asset-search]'); },
-  'Automation New': async (page) => { await open(page, 'made'); return page.locator('.new-button'); },
   'Value print': async (page) => { await open(page, 'value'); return page.locator('.vl-print'); },
   'Astryx Block this website': async (page) => { await stubBlockCheck(page); await open(page, 'dossier?q=games.example.com'); return page.locator('.astryx-button', { hasText: 'Block this website' }); },
   'stand-in Block this website': async (page) => {

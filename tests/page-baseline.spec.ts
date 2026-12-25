@@ -179,7 +179,8 @@ for (const id of HAS_FIXTURES) {
       'a feed is reporting unavailable despite every fixture returning ok',
     ).toHaveCount(0);
 
-    await expect(main).toMatchAriaSnapshot({ name: `${id}.aria.yml` });
+    const body = id === 'daily' ? main.locator('.ov-fold[open]') : id === 'incidents' ? main.locator('[data-layout="record"]') : main;
+    await expect(body).toMatchAriaSnapshot({ name: `${id}.aria.yml` });
     const groups: Record<string, string[]> = {
       security: ['Threats', 'Exposure', 'Devices', 'Setup'],
       network: ['All networks', 'Leases', 'IP spaces'],

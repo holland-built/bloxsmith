@@ -1,145 +1,151 @@
 - main "Coverage gaps page":
-  - heading "Coverage gaps" [level=1]
-  - text: /Baseline Tenant · Report Jan 1, \d+/
-  - link "Glean report file":
-    - /url: /api/visibility-counts
-  - link "Counts (CSV)":
-    - /url: /api/visibility-counts?format=csv
-  - term: What it reads
-  - definition: 19 counts of assets, subnets and DNS records
-  - term: Account
-  - definition: Baseline Tenant
-  - term: Last read
-  - definition: Jan 1, 2026, 12:00 PM
-  - term: How long it takes
-  - definition: /^Took (\d+\.\d|less than 0\.1) seconds\. It can take up to 25 seconds\.$/
-  - paragraph:
-    - text: "All assets:"
-    - strong: Not read
-    - text: "· Managed:"
-    - strong: Not read
-    - text: "· Unmanaged:"
-    - strong: Not read
-  - region "Findings":
-    - heading "Findings" [level=2]
-    - text: /\d+ of \d+/
-    - paragraph: 16 of 19 checks found something · 1 not read · 2 found none
-    - searchbox "Find a check"
-    - combobox "All groups":
-      - option "All groups" [selected]
-      - option "Cost"
-      - option "Effort"
-      - option "Exposure"
-      - option "Security risk"
-    - list:
-      - listitem:
-        - button /Dangling DNS records Security risk Found \d+/:
-          - text: ""
-          - strong: /\d+/
-      - listitem:
-        - button "Abandoned DNS records Security risk Found 4":
-          - text: ""
-          - strong: "4"
-      - listitem:
-        - button /Untrusted DNS records Security risk Found \d+/:
-          - text: ""
-          - strong: /\d+/
-      - listitem:
-        - button "Overlapping cloud DNS zones Security risk Found 2":
-          - text: ""
-          - strong: "2"
-      - listitem:
-        - button /Public access assets Exposure Found \d+/:
-          - text: ""
-          - strong: /\d+/
-      - listitem:
-        - button /Unencrypted assets Exposure Found \d+/:
-          - text: ""
-          - strong: /\d+/
-      - listitem:
-        - button /Detached storage volumes Cost Found \d+/:
-          - text: ""
-          - strong: /\d+/
-      - listitem:
-        - button "Orphan public IPs Cost Found 9":
-          - text: ""
-          - strong: "9"
-      - listitem:
-        - button "Underutilized virtual machines Cost Found 3":
-          - text: ""
-          - strong: "3"
-      - listitem:
-        - button /Orphan load balancers Cost Found \d+/:
-          - text: ""
-          - strong: /\d+/
-      - listitem:
-        - button /Assets missing from CMDB Effort Found \d+,\d+/:
-          - text: ""
-          - strong: /\d+,\d+/
-      - listitem:
-        - button /Assets orphaned in CMDB Effort Found \d+,\d+/:
-          - text: ""
-          - strong: /\d+,\d+/
-      - listitem:
-        - button /Underutilized subnets Effort Found \d+/:
-          - text: ""
-          - strong: /\d+/
-      - listitem:
-        - button "Overutilized subnets Effort Found 2":
-          - text: ""
-          - strong: "2"
-      - listitem:
-        - button /Missing DNS forward records Effort Found \d+/:
-          - text: ""
-          - strong: /\d+/
-      - listitem:
-        - button /Missing DNS pointer records Effort Found \d+/:
-          - text: ""
-          - strong: /\d+/
-      - listitem:
-        - button "Stale DNS records Security risk Not read"
-      - listitem:
-        - button "Other high-risk DNS records Security risk None found 0":
-          - text: ""
-          - strong: "0"
-      - listitem:
-        - button "Overlapping subnets Effort None found 0":
-          - text: ""
-          - strong: "0"
-    - status: /\d+ of \d+\./
-  - region "Dangling DNS records details":
-    - button "Back to the list"
-    - heading "Dangling DNS records" [level=2]
-    - paragraph: Security risk
-    - text: Found
-    - paragraph: 55found
-    - heading "What fixing it brings" [level=4]
-    - paragraph: Takeover path closed. No route to phishing or malware on your domain.
-    - heading "Why it matters" [level=4]
-    - paragraph: When a resource is deleted but a DNS record still points at it, someone else may be able to claim it and serve content on your domain. Check where each record points to confirm. The same zone name in different clouds can give different answers.
-    - heading "How to fix it" [level=4]
-    - list:
-      - listitem: Open the Ghost assets link and press Apply. It lists deleted assets that leave dangling and untrusted records.
-      - listitem: For each dangling record, remove the CNAME or point it at a live resource.
-      - listitem: In UDDI DDI DNS Zones, compare cloud providers for each zone name. Check which cloud should host it before removing a duplicate.
+  - tablist "Reports":
+    - tab "Setup check"
+    - tab "Results"
+    - tab "Coverage gaps" [selected]
+    - tab "Charts"
+  - tabpanel "Coverage gaps":
+    - heading "Coverage gaps" [level=1]
+    - text: /Baseline Tenant · Report Jan 1, \d+/
+    - link "Glean report file":
+      - /url: /api/visibility-counts
+    - link "Counts (CSV)":
+      - /url: /api/visibility-counts?format=csv
+    - term: What it reads
+    - definition: 19 counts of assets, subnets and DNS records
+    - term: Account
+    - definition: Baseline Tenant
+    - term: Last read
+    - definition: Jan 1, 2026, 12:00 PM
+    - term: How long it takes
+    - definition: /^Took (\d+\.\d|less than 0\.1) seconds\. It can take up to 25 seconds\.$/
     - paragraph:
-      - text: "Portal: UDDI DDI: DNS Record Classifications."
-      - link "Open the Portal":
-        - /url: https://csp.infoblox.com
-    - paragraph: "Partly from the Infoblox MCP. Used the Infoblox API for the rest: the MCP didn't answer"
-  - button /Security risk \d+ items found · 6 checks · 1 not read/ [pressed]
-  - button /Exposure \d+ items found · 2 checks/
-  - button /Cost \d+ items found · 4 checks/
-  - button /Effort \d+,\d+ items found · 7 checks/
-  - region "Security risk 1 not read":
-    - heading "Security risk 1 not read" [level=2]:
-      - button "Security risk 1 not read"
-  - region "Exposure":
-    - heading "Exposure" [level=2]:
-      - button "Exposure"
-  - region "Cost":
-    - heading "Cost" [level=2]:
-      - button "Cost"
-  - region "Effort":
-    - heading "Effort" [level=2]:
-      - button "Effort"
+      - text: "All assets:"
+      - strong: Not read
+      - text: "· Managed:"
+      - strong: Not read
+      - text: "· Unmanaged:"
+      - strong: Not read
+    - region "Findings":
+      - heading "Findings" [level=2]
+      - text: /\d+ of \d+/
+      - paragraph: 16 of 19 checks found something · 1 not read · 2 found none
+      - searchbox "Find a check"
+      - combobox "All groups":
+        - option "All groups" [selected]
+        - option "Cost"
+        - option "Effort"
+        - option "Exposure"
+        - option "Security risk"
+      - list:
+        - listitem:
+          - button /Dangling DNS records Security risk Found \d+/:
+            - text: ""
+            - strong: /\d+/
+        - listitem:
+          - button "Abandoned DNS records Security risk Found 4":
+            - text: ""
+            - strong: "4"
+        - listitem:
+          - button /Untrusted DNS records Security risk Found \d+/:
+            - text: ""
+            - strong: /\d+/
+        - listitem:
+          - button "Overlapping cloud DNS zones Security risk Found 2":
+            - text: ""
+            - strong: "2"
+        - listitem:
+          - button /Public access assets Exposure Found \d+/:
+            - text: ""
+            - strong: /\d+/
+        - listitem:
+          - button /Unencrypted assets Exposure Found \d+/:
+            - text: ""
+            - strong: /\d+/
+        - listitem:
+          - button /Detached storage volumes Cost Found \d+/:
+            - text: ""
+            - strong: /\d+/
+        - listitem:
+          - button "Orphan public IPs Cost Found 9":
+            - text: ""
+            - strong: "9"
+        - listitem:
+          - button "Underutilized virtual machines Cost Found 3":
+            - text: ""
+            - strong: "3"
+        - listitem:
+          - button /Orphan load balancers Cost Found \d+/:
+            - text: ""
+            - strong: /\d+/
+        - listitem:
+          - button /Assets missing from CMDB Effort Found \d+,\d+/:
+            - text: ""
+            - strong: /\d+,\d+/
+        - listitem:
+          - button /Assets orphaned in CMDB Effort Found \d+,\d+/:
+            - text: ""
+            - strong: /\d+,\d+/
+        - listitem:
+          - button /Underutilized subnets Effort Found \d+/:
+            - text: ""
+            - strong: /\d+/
+        - listitem:
+          - button "Overutilized subnets Effort Found 2":
+            - text: ""
+            - strong: "2"
+        - listitem:
+          - button /Missing DNS forward records Effort Found \d+/:
+            - text: ""
+            - strong: /\d+/
+        - listitem:
+          - button /Missing DNS pointer records Effort Found \d+/:
+            - text: ""
+            - strong: /\d+/
+        - listitem:
+          - button "Stale DNS records Security risk Not read"
+        - listitem:
+          - button "Other high-risk DNS records Security risk None found 0":
+            - text: ""
+            - strong: "0"
+        - listitem:
+          - button "Overlapping subnets Effort None found 0":
+            - text: ""
+            - strong: "0"
+      - status: /\d+ of \d+\./
+    - region "Dangling DNS records details":
+      - button "Back to the list"
+      - heading "Dangling DNS records" [level=2]
+      - paragraph: Security risk
+      - text: Found
+      - paragraph: 55found
+      - heading "What fixing it brings" [level=4]
+      - paragraph: Takeover path closed. No route to phishing or malware on your domain.
+      - heading "Why it matters" [level=4]
+      - paragraph: When a resource is deleted but a DNS record still points at it, someone else may be able to claim it and serve content on your domain. Check where each record points to confirm. The same zone name in different clouds can give different answers.
+      - heading "How to fix it" [level=4]
+      - list:
+        - listitem: Open the Ghost assets link and press Apply. It lists deleted assets that leave dangling and untrusted records.
+        - listitem: For each dangling record, remove the CNAME or point it at a live resource.
+        - listitem: In UDDI DDI DNS Zones, compare cloud providers for each zone name. Check which cloud should host it before removing a duplicate.
+      - paragraph:
+        - text: "Portal: UDDI DDI: DNS Record Classifications."
+        - link "Open the Portal":
+          - /url: https://csp.infoblox.com
+      - paragraph: "Partly from the Infoblox MCP. Used the Infoblox API for the rest: the MCP didn't answer"
+    - button /Security risk \d+ items found · 6 checks · 1 not read/ [pressed]
+    - button /Exposure \d+ items found · 2 checks/
+    - button /Cost \d+ items found · 4 checks/
+    - button /Effort \d+,\d+ items found · 7 checks/
+    - region "Security risk 1 not read":
+      - heading "Security risk 1 not read" [level=2]:
+        - button "Security risk 1 not read"
+    - region "Exposure":
+      - heading "Exposure" [level=2]:
+        - button "Exposure"
+    - region "Cost":
+      - heading "Cost" [level=2]:
+        - button "Cost"
+    - region "Effort":
+      - heading "Effort" [level=2]:
+        - button "Effort"

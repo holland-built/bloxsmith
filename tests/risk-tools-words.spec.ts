@@ -87,7 +87,7 @@ test('C8 C13 C14 C15 C20: Changes says its rows, limits and actions in plain wor
 
 test('E8: Made, AI and Site lists say who and what in plain words', async ({ page }) => {
   await page.goto('/#made');
-  await expect(page.getByRole('heading', { level: 1, name: 'Automation' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'History' })).toBeVisible();
   expect(await visibleText(page)).not.toContain('made_by=bloxsmith');
   await openMore(page);
   await page.getByRole('button', { name: 'Help for this page' }).click();

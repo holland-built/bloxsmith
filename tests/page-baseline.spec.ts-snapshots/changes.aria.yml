@@ -1,79 +1,84 @@
 - main "History page":
-  - heading "History" [level=1]
-  - search:
-    - searchbox "Find a change"
-  - button "New"
-  - group "Which changes":
-    - button /Last \d+ hours/ [pressed]
-    - button "Yesterday"
-  - text: Last 6 hours only
-  - status: /Newest \d+ only \. Showing only the \d+ most recent changes in the last \d+ hours, newest first\. Older changes from these \d+ hours exist but aren't on this screen\./
-  - text: 5 of these 5 are automated 1+ deleted, 1+ failed by people · Older changes by people not checked
-  - link "History in Bloxsmith":
-    - /url: "#audit"
-  - region "Changes by people":
-    - text: /Deletions by people Needs action 1\+ at least 1; older changes not checked Check it was meant Failed by people Needs action 1\+ at least 1; older changes not checked See why it failed Out of hours by people 2\+ \d+:\d+–\d+:\d+ local New people Unknown Not answered older changes not checked/
-    - status: /Based on the newest 5 changes by people; older ones weren't checked \. Older changes by people from these \d+ hours may exist, but they aren't counted here\./
-  - table "All changes, by kind of item":
-    - rowgroup:
-      - row "Who Account Change Result When":
-        - columnheader "Who"
-        - columnheader "Account"
-        - columnheader "Change"
-        - columnheader "Result"
-        - columnheader "When"
-    - rowgroup "IP address":
-      - row "IP address2 · 1 failed":
-        - rowheader "IP address2 · 1 failed":
-          - heading "IP address" [level=2]
-          - text: ""
-      - row /Automatic job Automated account Changed Failed \d+:\d+ AM/:
-        - rowheader "Automatic job":
-          - button "Automatic job"
-        - cell "Automated account"
-        - cell "Changed"
-        - cell "Failed"
-        - cell /\d+:\d+ AM/
-      - row /Automatic job Automated account Changed Worked 7:\d+ AM Out of hours/:
-        - rowheader "Automatic job":
-          - button "Automatic job"
-        - cell "Automated account"
-        - cell "Changed"
-        - cell "Worked"
-        - cell /7:\d+ AM Out of hours/
-    - rowgroup "Network":
-      - row "Network1":
-        - rowheader "Network1":
-          - heading "Network" [level=2]
-          - text: ""
-      - row /Automatic job Automated account Changed Worked \d+:\d+ AM/:
-        - rowheader "Automatic job":
-          - button "Automatic job"
-        - cell "Automated account"
-        - cell "Changed"
-        - cell "Worked"
-        - cell /\d+:\d+ AM/
-    - rowgroup "DNS record":
-      - row "DNS record1 · 1 deleted":
-        - rowheader "DNS record1 · 1 deleted":
-          - heading "DNS record" [level=2]
-          - text: ""
-      - row /Automatic job Automated account Deleted Worked 8:\d+ AM/:
-        - rowheader "Automatic job":
-          - button "Automatic job"
-        - cell "Automated account"
-        - cell "Deleted"
-        - cell "Worked"
-        - cell /8:\d+ AM/
-    - rowgroup "DNS zone":
-      - row "DNS zone1":
-        - rowheader "DNS zone1":
-          - heading "DNS zone" [level=2]
-          - text: ""
-      - row /Automatic job Automated account Changed Worked 6:\d+ AM Out of hours/:
-        - rowheader "Automatic job":
-          - button "Automatic job"
-        - cell "Automated account"
-        - cell "Changed"
-        - cell "Worked"
-        - cell /6:\d+ AM Out of hours/
+  - tablist "History":
+    - tab "History" [selected]
+    - tab "Made in Bloxsmith"
+    - tab "Deleted"
+    - tab "Audit log"
+  - tabpanel "History":
+    - heading "History" [level=1]
+    - search:
+      - searchbox "Find a change"
+    - group "Which changes":
+      - button /Last \d+ hours/ [pressed]
+      - button "Yesterday"
+    - text: Last 6 hours only
+    - status: /Newest \d+ only \. Showing only the \d+ most recent changes in the last \d+ hours, newest first\. Older changes from these \d+ hours exist but aren't on this screen\./
+    - text: 5 of these 5 are automated 1+ deleted, 1+ failed by people · Older changes by people not checked
+    - link "History in Bloxsmith":
+      - /url: "#audit"
+    - region "Changes by people":
+      - text: /Deletions by people Needs action 1\+ at least 1; older changes not checked Check it was meant Failed by people Needs action 1\+ at least 1; older changes not checked See why it failed Out of hours by people 2\+ \d+:\d+–\d+:\d+ local New people Unknown Not answered older changes not checked/
+      - status: /Based on the newest 5 changes by people; older ones weren't checked \. Older changes by people from these \d+ hours may exist, but they aren't counted here\./
+    - table "All changes, by kind of item":
+      - rowgroup:
+        - row "Who Account Change Result When":
+          - columnheader "Who"
+          - columnheader "Account"
+          - columnheader "Change"
+          - columnheader "Result"
+          - columnheader "When"
+      - rowgroup "IP address":
+        - row "IP address2 · 1 failed":
+          - rowheader "IP address2 · 1 failed":
+            - heading "IP address" [level=2]
+            - text: ""
+        - row /Automatic job Automated account Changed Failed \d+:\d+ AM/:
+          - rowheader "Automatic job":
+            - button "Automatic job"
+          - cell "Automated account"
+          - cell "Changed"
+          - cell "Failed"
+          - cell /\d+:\d+ AM/
+        - row /Automatic job Automated account Changed Worked 7:\d+ AM Out of hours/:
+          - rowheader "Automatic job":
+            - button "Automatic job"
+          - cell "Automated account"
+          - cell "Changed"
+          - cell "Worked"
+          - cell /7:\d+ AM Out of hours/
+      - rowgroup "Network":
+        - row "Network1":
+          - rowheader "Network1":
+            - heading "Network" [level=2]
+            - text: ""
+        - row /Automatic job Automated account Changed Worked \d+:\d+ AM/:
+          - rowheader "Automatic job":
+            - button "Automatic job"
+          - cell "Automated account"
+          - cell "Changed"
+          - cell "Worked"
+          - cell /\d+:\d+ AM/
+      - rowgroup "DNS record":
+        - row "DNS record1 · 1 deleted":
+          - rowheader "DNS record1 · 1 deleted":
+            - heading "DNS record" [level=2]
+            - text: ""
+        - row /Automatic job Automated account Deleted Worked 8:\d+ AM/:
+          - rowheader "Automatic job":
+            - button "Automatic job"
+          - cell "Automated account"
+          - cell "Deleted"
+          - cell "Worked"
+          - cell /8:\d+ AM/
+      - rowgroup "DNS zone":
+        - row "DNS zone1":
+          - rowheader "DNS zone1":
+            - heading "DNS zone" [level=2]
+            - text: ""
+        - row /Automatic job Automated account Changed Worked 6:\d+ AM Out of hours/:
+          - rowheader "Automatic job":
+            - button "Automatic job"
+          - cell "Automated account"
+          - cell "Changed"
+          - cell "Worked"
+          - cell /6:\d+ AM Out of hours/
