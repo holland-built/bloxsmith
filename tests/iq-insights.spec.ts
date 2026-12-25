@@ -49,3 +49,25 @@ test('a refused description and empty indicators leave affected devices visible'
   await panel.getByText('Device finding', { exact: true }).click();
   for (const text of ['sample-device', 'Infoblox denied access.', 'No indicators listed.']) await expect(panel).toContainText(text);
 });
+
+test('open details stay open when the list is read again', async ({ page }) => {
+  await installBaselineWorld(page);
+  let reads = 0;
+  await page.route('**/api/insights-v2*', r => {
+    const part = new URL(r.request().url()).searchParams.get('part');
+    if (part) return r.fulfill({ json: { data: [] } });
+    reads++;
+    return r.fulfill({ json: { data: [{ insight_id: 'abc', name: 'New finding', severity: 'High', total_events: reads }] } });
+  });
+  await page.clock.install();
+  await page.goto('/#security');
+  await page.getByRole('tab', { name: /^Threats/ }).click();
+  const panel = page.locator('[data-panel-id="security-threat-insights"]');
+  await panel.getByText('New finding', { exact: true }).click();
+  await expect(panel.getByRole('button', { name: 'Close details' })).toBeVisible();
+  const before = reads;
+  await page.clock.runFor(10 * 60_000);
+  await expect.poll(() => reads).toBeGreaterThan(before);
+  await expect(panel.getByRole('row').last()).toBeVisible();
+  await expect(panel.getByRole('button', { name: 'Close details' })).toBeVisible();
+});
