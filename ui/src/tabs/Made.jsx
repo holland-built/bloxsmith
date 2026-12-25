@@ -215,6 +215,7 @@ export default function Made() {
   useEffect(() => {
     if (shown.current === view) return
     shown.current = view
+    if (document.activeElement?.matches('.page-tabs [role=tab]')) return
     focusPageHeading(page.current?.querySelector('h1'))
   }, [view])
 

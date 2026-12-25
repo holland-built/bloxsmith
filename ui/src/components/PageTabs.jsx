@@ -1,4 +1,4 @@
-import { useId, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import './PageTabs.css'
 
 // Keep the panel shell for aria-controls, and its contents after the first visit.
@@ -20,7 +20,19 @@ export default function PageTabs({ tabs, label, value, onChange, children: page 
   }
   const active = value ?? (tabs.some(t => t.id === selected) ? selected : tabs[0]?.id)
   if (!value && active !== selected) select(active)
-  const choose = onChange ?? select
+  // A lazy route can briefly hide the tablist and drop keyboard focus.
+  // Restore it only for a choice made here, never for a bookmark or Back.
+  const pending = useRef(null)
+  const list = useRef(null)
+  function choose(id) {
+    if (!onChange) return select(id)
+    pending.current = id === active ? null : id
+    onChange(id)
+  }
+  useEffect(() => {
+    if (pending.current === active) list.current?.querySelector('[aria-selected=true]')?.focus()
+    pending.current = null
+  }, [active])
 
   // Routed tabs share one panel. In particular, Made and Deleted share
   // the same live restore operation and its focus target.
@@ -37,7 +49,7 @@ export default function PageTabs({ tabs, label, value, onChange, children: page 
 
   return (
     <>
-      <div role="tablist" className="page-tabs" aria-label={label}>
+      <div ref={list} role="tablist" className="page-tabs" aria-label={label}>
         {tabs.map(({ id, name, failed }, index) => (
           <button key={id} type="button" role="tab" id={`${prefix}-tab-${id}`} aria-controls={panelId(id)}
             aria-selected={active === id} tabIndex={active === id ? 0 : -1}

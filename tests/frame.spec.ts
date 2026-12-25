@@ -151,3 +151,32 @@ test('on a phone More leaves the selected page readable', async ({ page }) => {
   await expect(more).toBeFocused();
   await expect(more).toHaveAttribute('aria-expanded', 'false');
 });
+
+test('Morning review starts closed and old incident links keep the full review', async ({ page }) => {
+  await page.goto('/#overview');
+  const morning = page.locator('.ov-fold', { hasText: 'Morning review' });
+  await expect(morning).toBeVisible();
+  await expect(morning).not.toHaveAttribute('open');
+  await morning.locator('summary').click();
+  await expect(morning.locator('[data-daily-tile="zones"]')).toBeVisible();
+  await page.goto('/#incidents');
+  await expect(page.getByRole('heading', { name: 'Incidents', level: 2, exact: true })).toBeVisible();
+  await expect(page.locator('.calm-side [aria-current]')).toHaveAccessibleName('Overview');
+});
+
+test('Reports and Practice open from More and keep the selected tab on Back', async ({ page }) => {
+  await page.goto('/#overview');
+  const menu = page.locator('.calm-side');
+  await menu.getByRole('button', { name: 'More', exact: true }).click();
+  await menu.getByRole('link', { name: 'Reports' }).click();
+  const reports = page.getByRole('tablist', { name: 'Reports' });
+  await expect(reports.getByRole('tab')).toHaveText(['Setup check', 'Results', 'Coverage gaps', 'Charts']);
+  await reports.getByRole('tab', { name: 'Setup check' }).press('ArrowRight');
+  await expect(reports.getByRole('tab', { name: 'Results', selected: true })).toBeFocused();
+  await expect(page).toHaveURL(/#value$/);
+  await menu.getByRole('link', { name: 'Risky names' }).click();
+  await page.getByRole('tab', { name: 'Practice', exact: true }).click();
+  await expect(page).toHaveURL(/#protected-demo$/);
+  await page.goBack();
+  await expect(page.getByRole('tab', { name: 'Risky names', selected: true })).toBeVisible();
+});
