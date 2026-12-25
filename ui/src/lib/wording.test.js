@@ -198,7 +198,7 @@ const OLD_WORDS = [
 ]
 // Text kept on purpose. Each one must still be there, so this list cannot rot.
 const KEPT = [
-  ['lib/pageNames.js', /^(?:networks and dhcp ipam subnet leases|devices and ip history assets asset inventory|build a network provision|make a new network provision|set up a branch office build a network provision)$/, 'older names the search box still finds'],
+  ['lib/pageNames.js', /^(?:addresses networks and dhcp ipam subnet leases|devices and ip history assets asset inventory|build a network provision|make a new network provision|set up a branch office build a network provision)$/, 'older names the search box still finds'],
   ['lib/panelHelp.js', /from the Visibility Assessment\.$|^Assets with no DNS forward record|^Cloud assets left behind|^Assets on the network that the CMDB/, "Infoblox's own words on Coverage gaps"],
   ['tabs/Visibility.jsx', /^19 counts of assets, subnets and DNS records$/, "Infoblox's own words on Coverage gaps"],
   ['lib/protectedNamesComparison.js', /^DHCP subnet $/, 'read from the server to tell the kind, never shown'],

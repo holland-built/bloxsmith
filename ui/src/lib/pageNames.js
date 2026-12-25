@@ -2,6 +2,7 @@
 // the tab title, the search and the chart builder's page list.
 export const PAGE_NAMES = {
   overview: 'Overview',
+  reports: 'Reports',
   daily: 'Morning review',
   'best-practices': 'Setup check',
   'health-report': 'Grid health',
@@ -32,9 +33,10 @@ export const PAGE_NAMES = {
 // still finds the page. Old Help headings are kept as anchors in docs/TABS.md.
 export const PAGE_WORDS = {
   overview: 'dashboard\nhome\ninbox',
+  reports: 'reports',
   daily: 'daily report\nmorning check',
   ai: 'ask ai\nassistant\nchat',
-  network: 'networks and dhcp\nipam\nsubnet\nleases',
+  network: 'addresses\nnetworks and dhcp\nipam\nsubnet\nleases',
   dns: 'zones\nfailed lookups',
   assets: 'devices and ip history\nassets\nasset inventory',
   infra: 'servers and services\ninfrastructure\nhosts',
@@ -45,10 +47,10 @@ export const PAGE_WORDS = {
   selfservice: 'get an address\nget an ip address\nself-service\nallocate',
   provision: 'build a network\nprovision',
   editor: 'edit one item\nedit anything else\neditor',
-  lists: 'block or allow sites\nsite lists\nblock domain',
-  history: 'all changes by item\nwhat changed\nactivity log\naudit log',
+  lists: 'block or allow sites\nsite lists\nblock domain\nblock websites',
+  history: 'all changes by item\nwhat changed\nactivity log',
   made: 'undo a job\nundo and history\nmade with bloxsmith\nrestore',
-  'protected-demo': 'demo sandbox',
+  'protected-demo': 'practice\ndemo sandbox',
   'best-practices': 'check setup\nhealth check\nbest practices',
   'health-report': 'grid health report\nhealth check report',
   value: 'monthly results\nresults\nvalue',

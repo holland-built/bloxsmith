@@ -8,7 +8,7 @@ function TabPanel({ active, children, ...props }) {
   return <div role="tabpanel" tabIndex={0} hidden={!active} {...props}>{visited && children}</div>
 }
 
-export default function PageTabs({ tabs, label }) {
+export default function PageTabs({ tabs, label, value, onChange }) {
   const prefix = useId()
   const [selected, select] = useState(tabs[0]?.id)
   const [previous, remember] = useState({})
@@ -18,15 +18,16 @@ export default function PageTabs({ tabs, label }) {
     remember(Object.fromEntries(tabs.map(({ id, asked }) => [id, asked])))
     if (target) select(target.id)
   }
-  const active = tabs.some(t => t.id === selected) ? selected : tabs[0]?.id
-  if (active !== selected) select(active)
+  const active = value ?? (tabs.some(t => t.id === selected) ? selected : tabs[0]?.id)
+  if (!value && active !== selected) select(active)
+  const choose = onChange ?? select
 
   function move(e, index) {
     const last = tabs.length - 1
     const next = { ArrowLeft: index ? index - 1 : last, ArrowRight: index === last ? 0 : index + 1, Home: 0, End: last }[e.key]
     if (next === undefined) return
     e.preventDefault()
-    select(tabs[next].id)
+    choose(tabs[next].id)
     e.currentTarget.parentElement.children[next].focus()
   }
 
@@ -36,7 +37,7 @@ export default function PageTabs({ tabs, label }) {
         {tabs.map(({ id, name, failed }, index) => (
           <button key={id} type="button" role="tab" id={`${prefix}-tab-${id}`} aria-controls={`${prefix}-panel-${id}`}
             aria-selected={active === id} tabIndex={active === id ? 0 : -1}
-            onClick={() => select(id)} onKeyDown={e => move(e, index)}>
+            onClick={() => choose(id)} onKeyDown={e => move(e, index)}>
             {name}{failed && <span> {failed === true ? "Couldn't read it" : failed}</span>}
           </button>
         ))}

@@ -18,7 +18,7 @@ export const PARTS = [
   {
     id: 'reports', label: 'Reports',
     pages: [['best-practices', 'Setup check'], ['value', 'Results'], ['drift', 'Compare a site'], ['visibility', 'Coverage gaps'], ['protected-names', 'Risky names'], ['chart', 'Charts'], ['health-report', 'Grid health']],
-    under: { 'protected-demo': 'protected-names' },
+    under: { reports: 'best-practices', 'protected-demo': 'protected-names' },
   },
 ]
 

@@ -17,7 +17,7 @@ const { code, errors } = transformSync('Overview.jsx', source.replace(/^import .
 assert.deepEqual(errors, [])
 const components = vm.runInNewContext(`${code}\n({ DnsHero, OverviewHosts, OverviewSubnets, ThreatLookups, DnsDays, Strip })`, {
   ...traffic, ...dates, ...overviewModel, hostBuckets, subnetBands, dnsReading, fmtShortDay, chartType, dataVia,
-  React: { Fragment: 'fragment' }, Card: 'card', Chart: 'chart', ChartLoading: 'loading', Empty: 'empty', FeedUnavailable: 'failed', Tip: 'tip',
+  lazy: () => null, React: { Fragment: 'fragment' }, Card: 'card', Chart: 'chart', ChartLoading: 'loading', Empty: 'empty', FeedUnavailable: 'failed', Tip: 'tip',
   useMemo: fn => fn(), useEffect() {}, useRef: () => ({}), useState: init => [typeof init === 'function' ? init() : init, () => {}],
   element: (type, props, ...children) => ({type, props:{...props, children}}),
 })

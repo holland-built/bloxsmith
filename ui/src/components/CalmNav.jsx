@@ -1,7 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { JOB_TITLES } from '../lib/automateJobs.js'
 import { PAGE_NAMES } from '../lib/pageNames.js'
-import { PRESENT, READINESS } from '../lib/presentLink.js'
 import { useProblemCount } from '../lib/problemCount.js'
 import './CalmNav.css'
 
@@ -21,37 +19,10 @@ function Icon({ name }) {
   return <svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{icons[name]}</svg>
 }
 
-const mainIds = new Set(Object.values(routes))
 const saved = 'bloxsmith.more'
-const pageLink = (id) => ({ id, href: '#' + id, label: PAGE_NAMES[id] })
-const jobs = Object.entries(JOB_TITLES).map(([job, label]) => ({
-  id: 'job-' + job, label, href: '#automate?job=' + job + (job === 'network' ? '&more=1' : ''),
+const more = ['assets', 'reports', 'ai', 'protected-names'].map(id => ({
+  id, href: '#' + id, label: PAGE_NAMES[id],
 }))
-
-function moreLinks({ id, links }) {
-  const extra = links.filter(link => !mainIds.has(link.id))
-  switch (id) {
-    case 'dashboard': return [...extra, ...['ai', 'daily', 'incidents'].map(pageLink)]
-    case 'automation': return [
-      pageLink('automate'), { ...pageLink('lists'), label: 'Block websites' }, ...extra,
-      { id: 'audit', label: 'Audit log', href: '#history?view=audit' },
-      ...jobs,
-      { id: 'other', label: 'Delete any item', href: '#made?other=1' },
-    ]
-    case 'reports': return [
-      ...extra, pageLink('protected-demo'),
-      ...[PRESENT, READINESS].map(link => ({ ...link, href: link.url })),
-    ]
-    default: return extra
-  }
-}
-
-function currentPage(tab, params) {
-  if (tab === 'history' && params.view === 'audit') return 'audit'
-  if (tab === 'made') return params.show === 'deleted' ? 'deleted' : params.other === '1' ? 'other' : tab
-  if (tab === 'automate' && Object.hasOwn(JOB_TITLES, params.job)) return 'job-' + params.job
-  return tab
-}
 
 function More({ links, current }) {
   const [remember, setRemember] = useState(() => {
@@ -118,11 +89,10 @@ function More({ links, current }) {
   </>
 }
 
-export default function CalmNav({ tab, params, parts, allowed, settings, settingsRef, logo, brand, children }) {
+export default function CalmNav({ current, allowed, settings, settingsRef, logo, brand, children }) {
   // Hidden while Overview is still checking, and when nothing needs a look.
   const problems = useProblemCount()
-  const current = currentPage(tab, params)
-  const links = parts.flatMap(moreLinks)
+  const links = more.filter(link => allowed(link.id))
   return <nav aria-label="Parts" className="calm-side">
     <button className="brand" onClick={brand} title="Edit brand" aria-label="Edit brand">
       {logo || <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true"><path d="M4 6.5 10 3l6 3.5v7L10 17l-6-3.5zM4 6.5 10 10l6-3.5M10 10v7"/></svg>}<span className="side-label">Bloxsmith</span>

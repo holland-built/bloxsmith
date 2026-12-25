@@ -13,13 +13,11 @@ import { Component, Suspense, lazy, useEffect, useRef, useState } from 'react'
 // The TABS entries below keep exactly the shape they had (`{ id, label, el }`),
 // so the DEV completeness check and the Palette are untouched by this.
 const Overview = lazy(() => import('./tabs/Overview.jsx'))
-const Daily = lazy(() => import('./tabs/Daily.jsx'))
 const Network = lazy(() => import('./tabs/Network.jsx'))
 const Dns = lazy(() => import('./tabs/Dns.jsx'))
 const Security = lazy(() => import('./tabs/Security.jsx'))
 const Infra = lazy(() => import('./tabs/Infra.jsx'))
 const Assets = lazy(() => import('./tabs/Assets.jsx'))
-const Incidents = lazy(() => import('./tabs/Incidents.jsx'))
 const Audit = lazy(() => import('./tabs/Audit.jsx'))
 const Changes = lazy(() => import('./tabs/Changes.jsx'))
 const Drift = lazy(() => import('./tabs/Drift.jsx'))
@@ -71,7 +69,7 @@ const BrandEdit = lazy(() => import('./components/BrandEdit.jsx'))
 // to be opened.
 import './lib/density.js'
 import { JOB_TITLES, jobPageTitle } from './lib/automateJobs.js'
-import { PRESENT } from './lib/presentLink.js'
+import PageTabs from './components/PageTabs.jsx'
 import { JOB_WORDS, PAGE_NAMES, PAGE_WORDS } from './lib/pageNames.js'
 const HeaderHelp = lazy(() => import('./components/HeaderHelp.jsx'))
 import { useHashParams } from './lib/hash.js'
@@ -89,7 +87,8 @@ import { offNames, partsFor, pageOn, useGroups } from './lib/groups.js'
 
 const TABS = [
   { id: 'overview', label: PAGE_NAMES.overview, el: Overview },
-  { id: 'daily', label: PAGE_NAMES.daily, el: Daily },
+  { id: 'daily', label: PAGE_NAMES.daily, el: Overview },
+  { id: 'reports', label: PAGE_NAMES.reports, el: BestPractices },
   { id: 'best-practices', label: PAGE_NAMES['best-practices'], el: BestPractices },
   { id: 'health-report', label: PAGE_NAMES['health-report'], el: HealthReport },
   { id: 'value', label: PAGE_NAMES.value, el: Value },
@@ -103,7 +102,7 @@ const TABS = [
   // answers the next question. A read-only tab appended after the write-capable
   // ones would also break the read-then-write ordering the nav already has.
   { id: 'assets', label: PAGE_NAMES.assets, el: Assets },
-  { id: 'incidents', label: PAGE_NAMES.incidents, el: Incidents },
+  { id: 'incidents', label: PAGE_NAMES.incidents, el: Overview },
   { id: 'history', label: PAGE_NAMES.history, el: HistoryPage },
   { id: 'automate', label: PAGE_NAMES.automate, el: Automate },
   { id: 'selfservice', label: PAGE_NAMES.selfservice, el: Automate, href: '#automate?job=ip', gate: 'made' },
@@ -136,6 +135,26 @@ function HistoryPage() {
   return audit ? <Audit /> : <Changes key={who} who={who} />
 }
 
+// Keep each saved address as the source of truth, including Back and Forward.
+// Mount only the current page so hidden tabs never poll or follow another hash.
+const sections = [
+  { id: 'history', tabs: [
+    ['history', 'History'], ['made', 'Made in Bloxsmith'],
+    ['made?show=deleted', 'Deleted'], ['history?view=audit', 'Audit log'],
+  ] },
+  { id: 'reports', tabs: ['best-practices', 'health-report', 'value', 'visibility', 'chart'].map(id => [id, PAGE_NAMES[id]]) },
+  { id: 'protected-names', tabs: [['protected-names', 'Risky names'], ['protected-demo', 'Practice']] },
+]
+
+function Section({ section, value, allowed, children }) {
+  if (!section || !allowed(value.split('?')[0])) return children
+  const tabs = section.tabs.filter(([id]) => allowed(id.split('?')[0])).map(([id, name]) => ({
+    id, name, children: id === value ? children : null,
+  }))
+  if (value === 'made?other=1') tabs.push({ id: value, name: 'Delete any item', children })
+  return <PageTabs label={PAGE_NAMES[section.id]} tabs={tabs} value={value} onChange={id => { location.hash = id }} />
+}
+
 function Moved() {
   return <p className="p-5">This page moved. <a className="text-link underline" href="#overview">Open Overview</a></p>
 }
@@ -145,7 +164,7 @@ function hashTab() {
   const h = location.hash.replace('#', '').split('?')[0]
   // #home was the Inbox page (v3.108); old links and bookmarks land on Overview.
   if (h === 'changes' || h === 'audit') return 'history'
-  if (!h || h === 'home') return 'overview'
+  if (!h || ['home', 'daily', 'incidents'].includes(h)) return 'overview'
   return PAGES.some((t) => t.id === h) ? h : 'moved'
 }
 
@@ -365,7 +384,11 @@ export default function App() {
   useEffect(() => {
     if (landing && !location.hash) location.replace(landing)
   }, [landing])
-  const searchable = [...shownJobs, PRESENT]
+  const searchable = switches.automation ? [...shownJobs,
+    { id: 'history?view=audit', label: 'Audit log' },
+    { id: 'made?show=deleted', label: 'Deleted' },
+    { id: 'made?other=1', label: 'Delete any item' },
+  ] : []
   const Active = PAGES.find((t) => t.id === tab)?.el ?? Moved
 
   // A part switched off while one of its changes is on its way, or its result is
@@ -392,6 +415,10 @@ export default function App() {
     setShowAccounts(true)
   }
   const focusSettings = () => (fromSide.current || !settingsBtnRef.current?.getClientRects().length ? sideSettings : settingsBtnRef).current?.focus({ preventScroll: true })
+  const section = sections.find(group => group.tabs.some(([id]) => id === tab))
+  const selected = tab === 'history' && params.view === 'audit' ? 'history?view=audit'
+    : tab === 'made' && params.show === 'deleted' ? 'made?show=deleted'
+    : tab === 'made' && params.other === '1' ? 'made?other=1' : tab
   const activeLabel = tab === 'automate' ? jobPageTitle(params.job) : PAGES.find((t) => t.id === tab)?.label ?? ''
   // WCAG 2.4.2. The tabs are a hash router, so the title is the only thing the
   // browser history and the window list say about where you are.
@@ -411,7 +438,7 @@ export default function App() {
       navigated.current = true
       return
     }
-    mainRef.current?.focus()
+    if (!document.activeElement?.matches('.page-tabs [aria-selected=true]')) mainRef.current?.focus()
   }, [tab])
 
   // Closing the settings sheet returns focus to the Settings button that opened it. Done
@@ -476,7 +503,7 @@ export default function App() {
           <div className="frame-root calm-frame">
             {/* A button, not a link: the address hash is the router. */}
             <button type="button" className="frame-skip" onClick={() => mainRef.current?.focus()}>Skip to content</button>
-            <CalmNav tab={tab} params={params} parts={shownParts} allowed={allowed} logo={logo} settingsRef={sideSettings}
+            <CalmNav current={section?.id ?? tab} allowed={allowed} logo={logo} settingsRef={sideSettings}
               settings={() => { fromSide.current = true; setShowAccounts(true) }} brand={() => setShowBrand(true)}>
               <ConnStatus write={write} foot={foot[0]} />
             </CalmNav>
@@ -500,7 +527,7 @@ export default function App() {
                   <Suspense fallback={<TabLoading />}>
                     {/* Commit the heading with its page. Keep the old heading while a lazy page loads. */}
                     {calm && titleSlot && createPortal(<h1>{calmTitle}</h1>, titleSlot)}
-                    {shown || tab === 'health-report' ? <Active page={tab} title={activeLabel} pages={shownTabs} healthReport={healthReport} onOpenSettings={section => setShowAccounts(section)} /> : (
+                    {shown || tab === 'health-report' ? <Section section={section} value={selected} allowed={allowed}><Active page={tab} title={activeLabel} pages={shownTabs} healthReport={healthReport} onOpenSettings={section => setShowAccounts(section)} /></Section> : (
                       <p className="p-5 text-copy text-txt" data-group-off="">This page is switched off. Turn on {offNames(partsFor(TABS.find((t) => t.id === tab)?.gate || tab))} in Parts and settings.</p>
                     )}
                   </Suspense>

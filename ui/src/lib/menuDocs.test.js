@@ -14,7 +14,7 @@ const docs = read('../../../docs/TABS.md')
 const sections = [...docs.matchAll(/^## (.+)\n([\s\S]*?)(?=^## |$(?![\s\S]))/gm)]
 
 test('the three parts hold every page of the app exactly once', () => {
-  assert.equal(tabs.length, 24)
+  assert.equal(tabs.length, 25)
   const ids = PARTS.flatMap((p) => [...p.pages.map(([id]) => id), ...Object.keys(p.under)]).filter((id) => id !== 'deleted')
   assert.deepEqual(ids.toSorted(), tabs.map((t) => t.id).toSorted())
   assert.doesNotMatch(app, /hidden: true/)
@@ -24,12 +24,10 @@ test('the three parts hold every page of the app exactly once', () => {
 
 test('Help says which pages stand in each part, by the names on screen, and what each is called in full', () => {
   const top = docs.slice(0, docs.indexOf('### Preview and changes'))
-  for (const part of PARTS) assert.ok(top.includes(`| ${part.label} | ${part.pages.map(([, label]) => label).join(', ')} |`), part.label)
-  for (const part of PARTS) for (const [id, label] of part.pages) {
-    const name = PAGE_NAMES[id === 'deleted' ? 'made' : id]
-    if (name && name !== label) assert.ok(top.includes(name), `${label}: ${name}`)
-  }
-  for (const words of ['Parts and settings', 'tabs along the top', 'New, on Automation', 'The line at the bottom', 'computer screen, not a phone']) assert.ok(top.includes(words), words)
+  assert.ok(top.includes('Overview, DNS, Addresses, Servers, Security and History'))
+  assert.ok(top.includes('Devices, Reports, Ask AI and Risky names'))
+  for (const name of ['Morning review', 'Made in Bloxsmith', 'Deleted', 'Audit log', 'Practice']) assert.ok(top.includes(name), name)
+  for (const words of ['Parts and settings', 'tabs along the top', 'Open an item from search', 'The line at the bottom', 'computer screen, not a phone']) assert.ok(top.includes(words), words)
   assert.doesNotMatch(docs + read('../../../README.md') + read('../../../docs/GETTING_STARTED.md'), /Novice|\*\*Advanced\*\*|In Advanced|All pages/)
 })
 
@@ -91,8 +89,10 @@ test('every job has a Help section named like its title', () => {
 
 test('a page has its title and no intro: what it is for is in Help', () => {
   // Overview, DNS, Addresses (Network), Servers (Infra) and Security have their title in the top bar (App.jsx).
+  assert.match(read('../tabs/Overview.jsx'), /title="Morning review"/)
+  assert.match(read('../tabs/Incidents.jsx'), /<h2 [^>]+>Incidents<\/h2>/)
   const pages = {
-    Daily: 'Daily', Assets: 'Assets', Incidents: 'Incidents',
+    Assets: 'Assets',
     BestPractices: 'BestPractices', Value: 'Value', Drift: 'Drift', ChartBuilder: 'ChartBuilder', Ai: 'Ai', Visibility: 'Visibility', HealthReport: 'HealthReport', ProtectedNames: 'ProtectedNames',
   }
   for (const [page, file] of Object.entries(pages)) {
