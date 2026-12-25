@@ -131,7 +131,7 @@ export default function Security({ pages = [] }) {
     children: [
       <SecurityList key="security-list" hub={landing ? landingHub : hub} events={landing ? serious : events} ids={landing ? seriousIds : ids}
         landing={landing} acks={acks} setAcks={setAcks} checked={at ? whenRead(at) : null} covered={eventsCovered((landing ? landingHub : hub).data)}
-        links={[['Block websites', '#lists'], ['Risky names', '#protected-names']].filter(([, href]) => pages.some((p) => p.id === href.slice(1)))} />,
+        links={[['Risky names', '#protected-names']].filter(([, href]) => pages.some((p) => p.id === href.slice(1)))} />,
       <SeverityHero key="security-threat-events" panelId="security-threat-events" hub={hub} events={events} />,
     ],
   })

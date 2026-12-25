@@ -12,8 +12,8 @@ const PAGES: [string, string, string][] = [
   ['infra', 'Servers', 'Dashboard'], ['security', 'Security', 'Dashboard'], ['ai', 'Ask AI', 'Dashboard'],
   ['made', 'History', 'Automation'], ['changes', 'History', 'Automation'], ['made?show=deleted', 'History', 'Automation'],
   ['audit', 'History', 'Automation'], ['automate?job=ip', 'Reserve an IP', 'Automation'], ['automate?job=edit', 'Create or edit an item', 'Automation'],
-  ['lists', 'Block or allow websites', 'Automation'], ['selfservice', 'Reserve an IP', 'Automation'], ['provision', 'Create a network', 'Automation'],
-  ['best-practices', 'Setup check', 'Reports'], ['value', 'Results', 'Reports'], ['drift', 'Compare a site', 'Reports'],
+  ['selfservice', 'Reserve an IP', 'Automation'],
+  ['best-practices', 'Setup check', 'Reports'], ['value', 'Results', 'Reports'],
   ['visibility', 'Coverage gaps', 'Reports'], ['protected-names', 'Risky names', 'Reports'], ['chart', 'Charts', 'Reports'],
   ['protected-demo', 'Practice with a risky name', 'Reports'],
 ];
@@ -33,8 +33,8 @@ for (const [hash, title, part] of PAGES) {
     } as Record<string, string>)[hash];
     if (selected) await expect(page.getByRole('tab', { selected: true, name: selected, exact: true })).toBeVisible();
     if (hash === 'daily') await expect(page.locator('details').filter({ has: page.locator('summary', { hasText: 'Morning review' }) }).first()).toHaveAttribute('open');
-    // Two old addresses open the same job on Make a change.
-    const stays = { selfservice: 'automate', provision: 'automate', audit: 'history', changes: 'history' }[hash] ?? hash.split('?')[0];
+    // An old address opens the same job on Make a change.
+    const stays = { selfservice: 'automate', audit: 'history', changes: 'history' }[hash] ?? hash.split('?')[0];
     expect(new URL(page.url()).hash.split('?')[0]).toBe(`#${stays}`);
     const twice = await page.evaluate(() => [...document.querySelectorAll('[id]')].map((e) => e.id).filter((id, i, all) => all.indexOf(id) !== i));
     expect(twice).toEqual([]);

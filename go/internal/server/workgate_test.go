@@ -48,8 +48,9 @@ func TestGateStaysClosedUntilReopened(t *testing.T) {
 	}
 }
 
-// A provisioning stream is a GET that lasts minutes. It must count for its
-// whole lifetime, and a dry-run preview must not count.
+// A stream that writes is a GET that lasts minutes. It must count for its whole
+// lifetime. The path is made up: no registered route is one today, and the lock
+// still treats this shape as one.
 func TestStreamCountsForItsFullLifetime(t *testing.T) {
 	d := gateDeps(t)
 	entered, finish := make(chan struct{}), make(chan struct{})
@@ -60,7 +61,7 @@ func TestStreamCountsForItsFullLifetime(t *testing.T) {
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		h.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest("GET", "/api/provision/stream?dry=0", nil))
+		h.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest("GET", "/api/edit/provision/stream?dry=0", nil))
 	}()
 	<-entered
 	if why := d.CloseForUpdate(); why == "" {
@@ -81,7 +82,7 @@ func TestTeardownStreamRefusedWhileClosed(t *testing.T) {
 	reached := false
 	h := d.withWorkGate(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { reached = true }))
 	rr := httptest.NewRecorder()
-	h.ServeHTTP(rr, httptest.NewRequest("GET", "/api/provision/stream?dry=0", nil))
+	h.ServeHTTP(rr, httptest.NewRequest("GET", "/api/edit/provision/stream?dry=0", nil))
 	if reached || rr.Code != http.StatusServiceUnavailable {
 		t.Fatalf("closed gate: reached=%v code=%d", reached, rr.Code)
 	}
@@ -90,12 +91,16 @@ func TestTeardownStreamRefusedWhileClosed(t *testing.T) {
 func TestReadsAndPreviewsPassAClosedGate(t *testing.T) {
 	d := gateDeps(t)
 	d.CloseForUpdate()
-	for _, target := range []string{"/api/data", "/api/provision/stream?dry=1", "/api/update/status"} {
+	for _, tc := range []struct{ method, target, body string }{
+		{"GET", "/api/data", ""},
+		{"POST", "/api/selfservice/allocate", `{"dry":true}`},
+		{"GET", "/api/update/status", ""},
+	} {
 		reached := false
 		h := d.withWorkGate(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { reached = true }))
-		h.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest("GET", target, nil))
+		h.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(tc.method, tc.target, strings.NewReader(tc.body)))
 		if !reached {
-			t.Errorf("%s was refused by a closed gate", target)
+			t.Errorf("%s %s was refused by a closed gate", tc.method, tc.target)
 		}
 	}
 }

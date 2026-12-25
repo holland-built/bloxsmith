@@ -340,8 +340,8 @@ func TestResources_TableIsExactlyTheFiveKnownResources(t *testing.T) {
 		if res.Kind != want.Kind {
 			t.Errorf("%s: Kind = %q, want %q (DELETE ids are validated against this)", name, res.Kind, want.Kind)
 		}
-		if res.Create == nil {
-			t.Errorf("%s: Create is nil — POST /api/edit/%s would 404", name, name)
+		if (res.Create == nil) != (name == "subnet") {
+			t.Errorf("%s: only networks should lack a create handler", name)
 		}
 		if want.HasUpdate && res.Update == nil {
 			t.Errorf("%s: Update is nil — PATCH /api/edit/%s would 404", name, name)
@@ -437,7 +437,6 @@ func TestResources_CreateIsWiredToTheBuilderForThatResource(t *testing.T) {
 	// which builder actually ran — with no request leaving the process.
 	wantFirstError := map[string]string{
 		"dns_zone":      "fqdn is required",
-		"subnet":        "block_id is required",
 		"address_block": "address is required",
 		"dhcp_range":    "start is required",
 		"host":          "name is required",
@@ -448,6 +447,9 @@ func TestResources_CreateIsWiredToTheBuilderForThatResource(t *testing.T) {
 	})
 
 	for name, res := range f.client().Resources() {
+		if name == "subnet" {
+			continue
+		}
 		out, status := res.Create(M{})
 		if status != 400 {
 			t.Errorf("%s: empty body should be refused with 400, got %d (%+v)", name, status, out)
@@ -478,6 +480,9 @@ func TestResources_ResultKeyNamesTheKeyItsCreateBuilderActuallyReturns(t *testin
 	}
 
 	for name, res := range resources {
+		if name == "subnet" {
+			continue
+		}
 		t.Run(name, func(t *testing.T) {
 			body := dispatchCreateBody(name)
 			out, status := res.Create(body)
@@ -507,8 +512,6 @@ func dispatchCreateBody(resource string) M {
 	switch resource {
 	case "dns_zone":
 		return M{"fqdn": "dispatch.example.com.", "view": "dns/view/v-1", "dry": false}
-	case "subnet":
-		return M{"block_id": "ipam/address_block/b-1", "cidr": float64(24), "dry": false}
 	case "address_block":
 		return M{"address": "10.9.0.0", "cidr": float64(16), "space": "ipam/ip_space/sp-1", "dry": false}
 	case "dhcp_range":
@@ -520,9 +523,7 @@ func dispatchCreateBody(resource string) M {
 	return M{}
 }
 
-// dispatchCreateRoutes answers the create call each builder makes. Method first,
-// then path — a substring-keyed handler would feed the network fixture to the
-// address_block POST, since one path is a prefix of the other.
+// dispatchCreateRoutes answers the create call each builder makes.
 func dispatchCreateRoutes(t *testing.T) func(dispatchReq) (int, string) {
 	t.Helper()
 	return func(r dispatchReq) (int, string) {
@@ -531,19 +532,12 @@ func dispatchCreateRoutes(t *testing.T) func(dispatchReq) (int, string) {
 			switch r.Path {
 			case "/api/ddi/v1/dns/auth_zone":
 				return 201, `{"result":{"id":"dns/auth_zone/z-1"}}`
-			case "/api/ddi/v1/ipam/address_block/b-1/nextavailablesubnet":
-				return 201, `{"results":[{"id":"ipam/subnet/s-1","address":"10.9.1.0"}]}`
 			case "/api/ddi/v1/ipam/address_block":
 				return 201, `{"result":{"id":"ipam/address_block/ab-1"}}`
 			case "/api/ddi/v1/ipam/range":
 				return 201, `{"result":{"id":"ipam/range/r-1"}}`
 			case "/api/ddi/v1/ipam/host":
 				return 201, `{"result":{"id":"ipam/host/h-1"}}`
-			}
-		case http.MethodPatch:
-			// SubnetCreate tags the network it just carved out (resources.go:173).
-			if r.Path == "/api/ddi/v1/ipam/subnet/s-1" {
-				return 200, `{"result":{"id":"ipam/subnet/s-1","address":"10.9.1.0"}}`
 			}
 		}
 		t.Errorf("unrouted request on the dispatch fake: %s %s", r.Method, r.Path)
@@ -656,12 +650,15 @@ func TestWith_KeepsThePinnedTenantKeyAcrossAMidRequestAccountSwitch(t *testing.T
 	}
 }
 
-// Guard on the fixtures themselves: every resource in the table must have a
+// Guard on the fixtures themselves: every creatable resource must have a
 // create fixture, and it must be JSON-encodable. rest.Client.Write marshals the
 // body and returns early on a marshal error (rest.go:347-350), so a bad fixture
 // would make a "live create" test pass without a request ever being sent.
 func TestDispatchFixturesCoverEveryResource(t *testing.T) {
 	for _, name := range dispatchNames((&Client{}).Resources()) {
+		if name == "subnet" {
+			continue
+		}
 		body := dispatchCreateBody(name)
 		if len(body) == 0 {
 			t.Errorf("%s: no create fixture", name)

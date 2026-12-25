@@ -2,18 +2,6 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { attentionRows, inboxRows } from './inboxRows.js'
 
-test('a waiting site-list proposal is a Security note linking to Site lists', () => {
-  const rows = inboxRows({ sitelists: [
-    { list_id: 9, list_name: 'top-sites', proposal: { add: ['a.com', 'b.com'], drop: ['c.com'] } },
-    { list_id: 10, list_name: 'other', proposal: { add: [], drop: [], error: 'could not read the list' } },
-  ] })
-  assert.deepEqual(rows.map((r) => [r.key, r.sev, r.title, r.href]), [
-    ['security-sitelist-9', 'note', 'Site list top-sites: 2 to add, 1 to drop', '#lists'],
-    ['security-sitelist-10', 'note', "Site list other: could not work out today's changes", '#lists'],
-  ])
-  assert.equal(rows[1].sub, 'could not read the list')
-})
-
 test('every attention row links to its failing items', () => {
   const incidents = ['subnet-utilization', 'dns-ttl-anomaly', 'dnssec-unsigned'].map((category) => ({ category, count: 1, severity: 'warn' }))
   const rows = inboxRows({ hosts: [{ status: 'offline' }], incidents, sec: { critical: 1, high: 0 } })
@@ -107,7 +95,7 @@ test('Overview lists all four incident kinds, with unsigned zones after warnings
   const incidents = ['dnssec-unsigned', 'dhcp-expired-lease', 'subnet-utilization', 'dns-ttl-anomaly']
     .map(category => ({ category, count: 1, severity: category === 'dnssec-unsigned' ? 'info' : 'warn' }))
   const board = { inventory: { hosts: [], zones: [] } }
-  const rows = attentionRows(board, inboxRows({ incidents, sitelists: [{ list_id: 3 }] }), [], [], Date.now())
+  const rows = attentionRows(board, inboxRows({ incidents }), [], [], Date.now())
   assert.deepEqual(rows.map(row => row.key), ['dhcp-expired-lease', 'subnet-utilization', 'dns-ttl-anomaly', 'dnssec-unsigned'])
   assert.equal(rows.at(-1).sev, 'note')
   assert.equal(rows.at(-1).href, '#dns?issues=dnssec')

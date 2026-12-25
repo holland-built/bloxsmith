@@ -1,11 +1,11 @@
 import type { Page } from '@playwright/test';
 import { test, expect, openSideMore } from './fixtures';
 import { installBaselineWorld } from './page-fixtures';
-import { expectStep, nextStep, pickBlock, wizard } from './wizard-helpers';
 
 // Every destination has one everyday name, under one of the four parts. Each row
 // of this table of addresses, old ones included, opens cold, from an open page and
 // by Back, and lands on its page, heading, browser title and place in the side menu.
+// The addresses of the jobs that moved to Proxblox are in moved-pages.spec.ts.
 
 // [address, address it settles on, heading, part]
 type Row = [string, string, string, string];
@@ -30,7 +30,6 @@ const ROWS: Row[] = [
   ['#automate?job=describe', '#automate?job=describe', 'Describe a job', 'Automation'],
   ['#automate?job=ip', '#automate?job=ip', 'Reserve an IP', 'Automation'],
   ['#automate?job=dns', '#automate?job=dns', 'Add a DNS record', 'Automation'],
-  ['#automate?job=network', '#automate?job=network', 'Create a network', 'Automation'],
   ['#automate?job=giveback', '#automate?job=giveback', 'Return an IP', 'Automation'],
   ['#automate?job=records', '#automate?job=records', 'Edit DNS record', 'Automation'],
   ['#automate?job=edit', '#automate?job=edit', 'Create or edit an item', 'Automation'],
@@ -39,13 +38,10 @@ const ROWS: Row[] = [
   ['#selfservice?task=record', '#automate?job=dns', 'Add a DNS record', 'Automation'],
   ['#selfservice?task=records', '#automate?job=records', 'Edit DNS record', 'Automation'],
   ['#selfservice?task=addresses', '#automate?job=giveback', 'Return an IP', 'Automation'],
-  ['#provision', '#automate?job=network&more=1', 'Create a network', 'Automation'],
   ['#editor', '#automate?job=edit', 'Create or edit an item', 'Automation'],
-  ['#lists', '#lists', 'Block or allow websites', 'Automation'],
   ['#best-practices', '#best-practices', 'Setup check', 'Reports'],
   ['#health-report', '#health-report', 'Grid health', 'Reports'],
   ['#value', '#value', 'Results', 'Reports'],
-  ['#drift', '#drift', 'Compare a site', 'Reports'],
   ['#chart', '#chart', 'Charts', 'Reports'],
   ['#visibility', '#visibility', 'Coverage gaps', 'Reports'],
   ['#protected-names', '#protected-names', 'Risky names', 'Reports'],
@@ -86,7 +82,7 @@ async function expectPlace(page: Page, [, to, name]: Row) {
     : ['#history', '#made'].includes(id) ? '#history'
     : ['#best-practices', '#health-report', '#value', '#visibility', '#chart'].includes(id) ? '#reports'
     : id === '#protected-demo' ? '#protected-names' : id;
-  if (['#automate', '#lists', '#drift'].includes(id)) await expect(current).toHaveCount(0);
+  if (id === '#automate') await expect(current).toHaveCount(0);
   else await expect(current).toHaveAttribute('href', parent);
 }
 
@@ -151,7 +147,6 @@ test('an old address keeps every answer it carried', async ({ page }) => {
   await world(page);
   for (const [from, to] of [
     ['#selfservice?space=s1&subnet=n1&network=10.0.42.0%2F24&reserve=1', '#automate?job=ip&space=s1&subnet=n1&network=10.0.42.0%2F24&reserve=1'],
-    ['#provision?space=s1&block=b1', '#automate?job=network&space=s1&block=b1&more=1'],
     ['#selfservice?task=record&zone=corp.example&zone_id=z1&view=v1', '#automate?job=dns&zone=corp.example&zone_id=z1&view=v1'],
     ['#editor?type=subnet&id=n1&q=10.0.42.0', '#automate?job=edit&type=subnet&id=n1&q=10.0.42.0'],
   ]) {
@@ -166,11 +161,10 @@ test('an old address keeps every answer it carried', async ({ page }) => {
 const TYPED = [
   ['daily report', 'Morning review', /#daily$/], ['get an address', 'Networks', /#network$/],
   ['get an ip address', 'Networks', /#network$/], ['Reserve an IP', 'Networks', /#network$/], ['what changed', 'History', /#history$/],
-  ['provision', 'Networks', /#network$/], ['Create a network', 'Networks', /#network$/],
   ['protected names', 'Risky names', /#protected-names$/],
-  ['health check report', 'Grid health', null], ['compare a site', 'Compare a site', /#drift$/],
+  ['health check report', 'Grid health', null],
 ] as const;
-const FORMS = ['Reserve an IP', 'Create a network', 'Create or edit an item'];
+const FORMS = ['Reserve an IP', 'Create a network', 'Create or edit an item', 'Compare a site', 'Block or allow websites'];
 test('search finds a page by its everyday and its old words, and never offers a job form', async ({ page }) => {
   test.setTimeout(60_000);
   await world(page);
@@ -211,39 +205,6 @@ test('search finds a page by its everyday and its old words, and never offers a 
   });
 });
 
-test('"make a new network" in search opens Addresses, where Add network opens the guided form, and its Preview posts the network job', async ({ page }) => {
-  await world(page);
-  const runs: unknown[] = [];
-  await page.route('**/api/vault/status*', (r) => r.fulfill({ json: { vaultMode: false, ready: true, active: 'look-account/-', tenants: [] } }));
-  await page.route('**/api/desk/runs*', (r) => r.fulfill({ json: { tenant: 'look-account/-', runs: [] } }));
-  await page.route('**/api/desk/spaces*', (r) => r.fulfill({ json: { spaces: [{ id: 's1', name: 'Example space' }] } }));
-  await page.route('**/api/ipam/blocks*', (r) => r.fulfill({ json: { blocks: [{ id: 'b1', address: '10.30.0.0', cidr: 16, space: 's1' }] } }));
-  await page.route('**/api/desk/run', (r) => { runs.push(r.request().postDataJSON()); return r.fulfill({ json: { ok: true, dry_run: true, would_create: { address: '10.30.1.0', cidr: 26 } } }); });
-  const streams: string[] = [];
-  page.on('request', (r) => { if (r.url().includes('/api/provision/stream')) streams.push(r.url()); });
-  // Search opens pages, not job forms: the old words open Addresses, and the form is reached from its list.
-  await page.goto('/#overview');
-  await expect(page.getByRole('heading', { level: 1 }).first()).toHaveText('Overview');
-  await page.keyboard.press('ControlOrMeta+k');
-  const search = page.getByRole('dialog');
-  await search.getByRole('combobox').fill('make a new network');
-  await expect(search.getByRole('option', { name: 'Create a network', exact: true })).toHaveCount(0);
-  await expect(search.getByRole('option').first()).toHaveText('Networks');
-  await page.keyboard.press('Enter');
-  await expect(page).toHaveURL(/#network$/);
-  await expect(page.getByRole('heading', { level: 1 }).first()).toHaveText('Addresses');
-  await page.getByRole('link', { name: 'Add network', exact: true }).click();
-  await expect(page).toHaveURL(/#automate\?job=network$/);
-  const box = wizard(page);
-  await expectStep(box, 1, 'Choose an address block');
-  await pickBlock(box, 's1', 'b1');
-  await nextStep(box, 3, 'Name the network');
-  await nextStep(box, 4, 'Check what will be made');
-  await expect.poll(() => runs.length).toBe(1);
-  expect(runs[0]).toMatchObject({ job: 'network', dry: true, input: { space: 's1', block_id: 'b1' } });
-  expect(streams).toEqual([]);
-});
-
 test('a job opened by its address has focus on its title, with no box round it until a key is pressed', async ({ page }) => {
   await world(page);
   // The page reports the ring itself: to the browser, a look from a test counts as a key press.
@@ -252,7 +213,7 @@ test('a job opened by its address has focus on its title, with no box round it u
     if (el.tagName === 'H2') requestAnimationFrame(() => console.log('ring', getComputedStyle(el).outlineStyle));
   }));
   const said = page.waitForEvent('console', (m) => m.text().startsWith('ring'));
-  await page.goto('/#automate?job=network');
+  await page.goto('/#automate?job=ip');
   expect((await said).text()).toBe('ring none');
   const title = page.locator('main h2[tabindex="-1"]').first();
   await expect(title).toBeFocused();

@@ -576,8 +576,8 @@ const AA_BOUNDARY = 3;
 const FIELD_BORDER_SURFACES = ['--color-field', '--color-card', '--color-bg'];
 
 // Pages with fields of every kind: filter boxes and dropdowns in panel headers,
-// whole forms, date inputs, a textarea.
-const FIELD_ROUTES = ['#network', '#dns', '#automate?job=network&more=1', '#audit', '#assets'];
+// whole forms, date inputs.
+const FIELD_ROUTES = ['#network', '#dns', '#automate?job=ip&more=1', '#audit', '#assets'];
 
 type Edge = { hex: string; bg: string; exact: number };
 type FieldBorder = { what: string; inside: Edge; outside: Edge };

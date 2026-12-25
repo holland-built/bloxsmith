@@ -41,7 +41,7 @@ const ROW_OF = [['dns', 'DNS'], ['dhcp', 'DHCP'], ['subnet', 'IPAM'], ['hosts', 
 const rowOf = (r) => (r.entity === 'subnet' ? 'IPAM' : (ROW_OF.find(([p]) => String(r.key).startsWith(p)) ?? [null, 'Other'])[1])
 
 /** `events` is the last good answer of `sec`; `fetchedAt` is when `data` arrived. */
-export function boardFrom({ data, sec, inc, health, sitelists, dns, dnsHealth, events, fetchedAt }) {
+export function boardFrom({ data, sec, inc, health, dns, dnsHealth, events, fetchedAt }) {
   const totals = data.data?._totals ?? {}
   const meta = data.data?._meta ?? {}
   // A failed /api/data has no payload at all, so every slice would read as
@@ -63,7 +63,7 @@ export function boardFrom({ data, sec, inc, health, sitelists, dns, dnsHealth, e
   // The day each single finding was first seen, by the id of the thing it is about.
   const firstSeen = Object.fromEntries(signals.filter((sg) => !sg.first_seen_unknown && typeof sg.detected_at === 'number').map((sg) => [sg.entity_id, sg.detected_at]))
   const now = Date.now() / 1000
-  const issues = inboxRows({ hosts: sliceOk('hosts') ? hosts : undefined, zones: data.data?.zones, incidents, signals: inc.data?.signals, sec: secCounts, sitelists: sitelists.data?.proposals }).map((r) => {
+  const issues = inboxRows({ hosts: sliceOk('hosts') ? hosts : undefined, zones: data.data?.zones, incidents, signals: inc.data?.signals, sec: secCounts }).map((r) => {
     const group = groups[r.key]
     const t = group?.first_detected_at
     // What the sentence was made from, for the table's short words.
@@ -160,7 +160,7 @@ export function boardFrom({ data, sec, inc, health, sitelists, dns, dnsHealth, e
   }
   // Whether the briefing may say no issue is new: every source answered, in
   // full. A partial service list or a sampled feed could be hiding one.
-  const reading = health.loading || sitelists.loading || Object.values(issuesChecked).includes('loading')
+  const reading = health.loading || Object.values(issuesChecked).includes('loading')
   // Only a failure of the inventory itself makes the inventory old.
   const inventoryStale = older || (!!data.error && !!data.data && !data.loading)
   // Every read the list of problems is worked out from, by the name a person
@@ -182,15 +182,13 @@ export function boardFrom({ data, sec, inc, health, sitelists, dns, dnsHealth, e
       without: 'Whether the DNS, DHCP and Security services are running is not known.', kept: svcRows.map((s) => `${s.name} ${s.statusLabel || s.status || 'unknown'}`).join(', ') },
     { id: 'incidents', title: 'Incidents', feed: inc, bad: !Array.isArray(inc.data?.incidents), without: 'DNS, DHCP and network problems may be missing from this list.',
       partial: (inc.data?.signals_degraded === true || inc.data?.signals_truncated === true) && ['some of its readings'], kept: `${n0(incidents.length)} ${noun(incidents.length, 'incident')}` },
-    { id: 'lists', title: 'Website list changes', feed: sitelists, bad: !Array.isArray(sitelists.data?.proposals), without: 'A change waiting for your approval may be missing.',
-      kept: `${n0(sitelists.data?.proposals?.length)} waiting` },
     { id: 'lookups', title: 'DNS answers', feed: dnsHealth, bad: servfail.state === 'error', without: 'The share of failed lookups is not known.',
       kept: servfail.state === 'ok' ? `${servfail.text} failed` : '', none: noShare,
       partial: noShare && !dns.loading && !quietDns && ['the share of failed lookups'] },
   ].map((s) => ({ ...s, state: s.none && dns.loading ? 'loading' : sourceState(s) }))
-  const allRead = (!health.error || !!health.data) && (!sitelists.error || !!sitelists.data) && [...HAS_HEALTH].every((name) => svc[name]?.availability === 'ok')
+  const allRead = (!health.error || !!health.data) && [...HAS_HEALTH].every((name) => svc[name]?.availability === 'ok')
     && Object.values(issuesChecked).every((c) => c === true) && !board.some((b) => b.partial)
-  return { board, older, firstSeen, coverage, issuesChecked, sources, data: data.data, events, proposals: sitelists.data?.proposals,
+  return { board, older, firstSeen, coverage, issuesChecked, sources, data: data.data, events,
     lookups: HEALTH_LINE.map(([key, label]) => [label, shown(healthMetric(dnsHealth, key))]), noneLabel, feedDown, fetchedAt, security, allRead, reading, inventoryStale,
     // Every read the service states and issues are worked out from.
     via: mergeVia([health.via, inc.via, sec.via, dnsHealth.via, dataVia(data.via, 'hosts', 'subnets')]),

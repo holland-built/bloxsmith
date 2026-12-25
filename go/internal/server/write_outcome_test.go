@@ -53,15 +53,3 @@ func TestOutcomeStatus_NotSentKeeps502(t *testing.T) {
 		t.Fatalf("status = %d", got)
 	}
 }
-
-func TestLocalSavesWithNowhereToKeepThemAreNotSent(t *testing.T) {
-	d, _ := newListsDeps(t, listsUpstream(200))
-	code, res := neverAddPost(t, d, "a.example.com")
-	if code != 500 || res["outcome"] != "not-sent" || !strings.Contains(fmt.Sprint(res["error"]), "nothing was changed") {
-		t.Errorf("never-add: %d %v", code, res)
-	}
-	code, res = syncPost(t, d, d.listsWatchSet, "/api/lists/watch", map[string]any{"list_id": 901, "on": false})
-	if code != 500 || res["outcome"] != "not-sent" || !strings.Contains(fmt.Sprint(res["error"]), "nothing was changed") {
-		t.Errorf("watch: %d %v", code, res)
-	}
-}

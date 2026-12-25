@@ -9,7 +9,7 @@ test.beforeEach(async ({ page }) => {
   await installBaselineWorld(page);
 });
 
-for (const [hash, heading] of [['#editor', 'Create or edit an item'], ['#ai', 'Ask AI'], ['#drift', 'Compare a site'], ['#overview', 'Overview']] as const) {
+for (const [hash, heading] of [['#editor', 'Create or edit an item'], ['#ai', 'Ask AI'], ['#selfservice', 'Reserve an IP'], ['#overview', 'Overview']] as const) {
   test(`${heading}: Help opens this page's help`, async ({ page }) => {
     await page.goto('/' + hash);
     await expect(page.getByRole('button', { name: 'Docs' })).toHaveCount(0);

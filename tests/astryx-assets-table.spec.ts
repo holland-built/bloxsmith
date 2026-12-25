@@ -180,8 +180,8 @@ test('report the budget route download bytes', async ({ page }) => {
     const path = new URL(response.url()).pathname;
     if (/\.(js|css)$/.test(path)) pending.push(response.body().then(body => bytes.set(path, body.length)));
   });
-  await page.goto('/#automate?job=network');
-  await expect(page.locator('[data-wizard="job-network"] .wizard-count strong')).toHaveText('1 of 5');
+  await page.goto('/#automate?job=ip');
+  await expect(page.locator('[data-wizard="job-ip"] .wizard-count strong')).toHaveText('1 of 4');
   await page.waitForLoadState('networkidle');
   await Promise.all(pending);
   console.log('Budget route bytes', JSON.stringify(Object.fromEntries(['js', 'css'].map(ext => [ext,

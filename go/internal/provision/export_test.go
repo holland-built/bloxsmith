@@ -118,7 +118,7 @@ func newExportHarness(t *testing.T, dir string) (*Engine, *fakeTenant, *httptest
 	t.Cleanup(srv.Close)
 
 	auth := rest.NewAuth("test-key", func() string { return "" })
-	e := New(rest.New(srv.URL, auth), "")
+	e := New(rest.New(srv.URL, auth))
 	e = e.WithExport(&ExportWriter{
 		Dir:         dir,
 		Tenant:      "conn-abc/-",

@@ -250,7 +250,6 @@ for (const [page, name, feedName, data, badData] of [
 test('Overview allRead accepts held complete sources', () => {
   const check = (data) => pageExpression('overview/board', /const allRead = ([^]*?)\n  return/, {
     health: { data, error: new Error('refresh failed') },
-    sitelists: { data, error: new Error('refresh failed') },
     HAS_HEALTH: ['DNS'], svc: { DNS: { availability: 'ok' } },
     issuesChecked: { DNS: true }, board: [],
   })
@@ -278,7 +277,7 @@ test('each Overview source says so when its last refresh failed', async () => {
   const good = {
     data: { hosts: [], subnets: [], leases: [], _totals: { hosts: 0, subnets: 0 }, _meta: { hosts: 'empty', subnets: 'empty', leases: 'empty' } },
     sec: { availability: 'ok', complete: true, counts: { critical: 0, high: 0 }, events: [] },
-    inc: { incidents: [], signals: [] }, health: [], sitelists: { proposals: [] },
+    inc: { incidents: [], signals: [] }, health: [],
     dnsHealth: { metrics: { servfail: { status: 'ok', value: 1, unit: 'percent' } } }, dns: { status: 'ok', rows: [] },
   }
   const feeds = (broken) => Object.fromEntries(Object.entries(good).map(([name, data]) => [name, { data, loading: false, error: name === broken ? new Error('refresh failed') : null }]))
@@ -287,7 +286,7 @@ test('each Overview source says so when its last refresh failed', async () => {
     return Object.fromEntries(boardFrom({ ...all, events: all.sec.data, fetchedAt: new Date() }).sources.map((s) => [s.id, s.state]))
   }
   assert.ok(Object.values(states()).every((s) => s !== 'stale' && s !== 'failed'), JSON.stringify(states()))
-  for (const [feed, id] of [['data', 'inventory'], ['sec', 'security'], ['inc', 'incidents'], ['health', 'health'], ['sitelists', 'lists'], ['dnsHealth', 'lookups']]) assert.equal(states(feed)[id], 'stale', feed)
+  for (const [feed, id] of [['data', 'inventory'], ['sec', 'security'], ['inc', 'incidents'], ['health', 'health'], ['dnsHealth', 'lookups']]) assert.equal(states(feed)[id], 'stale', feed)
   assert.equal(states(null, { data: { data: { ...good.data, _totals: { ...good.data._totals, stale: true } } } }).inventory, 'stale')
   assert.equal(states(null, { data: { data: null, error: new Error('first read failed') } }).inventory, 'failed')
 })

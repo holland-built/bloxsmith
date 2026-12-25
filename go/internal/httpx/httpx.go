@@ -27,7 +27,6 @@ type AuditFn func(event, actor, method, path string)
 // IsMutating, not listed here.
 func DefaultMutatingPaths() map[string]bool {
 	return map[string]bool{
-		"/api/provision/stream":     true,
 		"/api/selfservice/allocate": true,
 		"/api/dns/records":          true,
 		"/api/retag/block":          true,
@@ -222,7 +221,7 @@ func (g *Guard) SameOrigin(r *http.Request) bool {
 //
 // The fallback is the vulnerability: a hostile page the operator visits can fire
 //
-//	fetch("http://127.0.0.1:8080/api/provision/stream?confirm=DELETE&dry=0",
+//	fetch("http://127.0.0.1:8080/api/example/stream?confirm=DELETE&dry=0",
 //	      {mode:"no-cors", referrerPolicy:"no-referrer"})
 //
 // which sends no Origin (no-cors GET) and no Referer (policy), so the old

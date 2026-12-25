@@ -26,8 +26,7 @@ which Chris means, and `NOTICE.md` reproduces both.
 
 ## Why it is here
 
-Bloxsmith's `go/internal/provision/` is a derivative work of this toolkit, and
-`go/templates/` follows its template schema and directory layout. See
+Bloxsmith’s `go/internal/provision/` is a derivative work of this toolkit. See
 [`NOTICE.md`](../../NOTICE.md) at the repo root for the attribution and the upstream
 copyright notice.
 

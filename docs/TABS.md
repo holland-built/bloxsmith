@@ -15,7 +15,7 @@ The left menu opens Overview, DNS, Addresses, Servers, Security and History. Mor
 
 Open an item from search to edit or delete it where supported.
 
-Search, the magnifying glass at the top, finds pages, addresses, networks and names. It also takes a question for the AI. Type the name of a page and press Enter to open it. A job's name, such as Reserve an IP, opens the page where that job starts, not a form; older names such as Provision work too.
+Search, the magnifying glass at the top, finds pages, addresses, networks and names. It also takes a question for the AI. Type the name of a page and press Enter to open it. A job's name, such as Reserve an IP, opens the page where that job starts, not a form.
 
 ### Parts and settings
 
@@ -39,7 +39,7 @@ Bloxsmith is made for a computer screen, not a phone.
 
 ### Preview and changes
 
-Preview checks a proposed change without making it. Read every line before pressing Apply or the job's build button. Changing an answer clears the preview. The longer network form checks the plan again when you apply it, so changes in Infoblox can change that plan.
+Preview checks a proposed change without making it. Read every line before pressing Apply or the job's build button. Changing an answer clears the preview.
 
 Delete has its own confirmation. It permanently removes the items named in that confirmation. On a look only account, write buttons are off. Use Settings > Allow changes to allow changes to the account you intend to use.
 
@@ -58,22 +58,19 @@ Bloxsmith checks where a change came from before accepting it.
 | Servers | Look only |
 | Security | Changes your Infoblox |
 | Incidents | Changes your Infoblox |
-| Risky names | Look only |
+| Risky names | Edit the local never-add list |
 | Make a change | Changes your Infoblox |
 | Reserve an IP | Changes your Infoblox |
 | Add a DNS record | Changes your Infoblox |
-| Create a network | Changes your Infoblox |
 | Return an IP | Changes your Infoblox |
 | Edit DNS record | Changes your Infoblox |
 | Create or edit an item | Changes your Infoblox |
-| Block or allow websites | Changes your Infoblox |
 | History | Look only |
 | Made in Bloxsmith | Changes your Infoblox |
 | Practice with a risky name | Look only |
 | Setup check | Look only |
 | Grid health | Look only |
 | Results | Look only |
-| Compare a site | Look only |
 | Charts | Look only |
 | Coverage gaps | Look only |
 
@@ -369,22 +366,6 @@ What it can change: Look only. Printing saves or prints a copy of the report.
 
 Time saved is an estimate of 10 minutes per completed job. Deleted jobs and jobs later removed are not counted. Jobs from another account, or old jobs with no account recorded, are left out and counted separately in the note. A missing measurement never becomes zero.
 
-<a id="compare-to-template"></a>
-
-## Compare a site
-
-What it is for: Compare a saved template with what exists in Infoblox.
-When to use it: Use it when a site should match a known setup.
-What it can change: Look only. It lists differences and does not fix them.
-
-### How do I compare a site?
-
-1. Pick a template.
-2. Check the IP space.
-3. Press Compare.
-
-Missing means the template has an item that Infoblox does not. Changed means a value differs. Extra means an item exists only in Infoblox. Changing the template or space clears the result. Use Create or edit an item for a specific change.
-
 <a id="build-a-chart"></a>
 
 ## Charts
@@ -448,13 +429,13 @@ Some teams need a ticket number on every change. In **Settings**, under **Allow 
 
 With it on, a **Change reference** box appears next to every **Apply** button. **Apply** stays off until the box holds a ticket number such as CHG0012345. Use letters, numbers, dashes and underscores, up to 64 characters, with no spaces. Bloxsmith keeps the last number you typed until you close the browser window, so a run of changes under one ticket asks once. **Preview** never asks, and changes nothing.
 
-Bloxsmith saves the number on what it makes, as a tag called `change_ref` and at the start of the comment in square brackets. An edit adds the number to the tags and comment already there and keeps everything else. If Bloxsmith cannot read the item first, it does not make the edit. Deleting and tearing down need a number too, but nothing is left to tag, so the number goes only into **Activity**. These jobs tag the number on what they make: every job on Make a change and Create or edit an item. For website lists, risky names, block and unblock domain, and the retag in Create or edit an item, the number goes only into **Activity**. Those changes still need a number.
+Bloxsmith saves the number on what it makes, as a tag called `change_ref` and at the start of the comment in square brackets. An edit adds the number to the tags and comment already there and keeps everything else. If Bloxsmith cannot read the item first, it does not make the edit. Deleting and tearing down need a number too, but nothing is left to tag, so the number goes only into **Activity**. These jobs tag the number on what they make: every job on Make a change and Create or edit an item. For risky names, block and unblock domain, and the retag in Create or edit an item, the number goes only into **Activity**. Those changes still need a number.
 
 If a change reaches the server without a valid number, the server refuses it and the page says "needs a change reference. Nothing was changed." With the switch off, nothing changes anywhere.
 
 ### How do I run a job?
 
-1. **What do you want to do:** choose a job and press Next. Reserve an IP and Create a network skip this step when you open them by name, and have steps of their own.
+1. **What do you want to do:** choose a job and press Next. Reserve an IP starts with its own questions when you open it by name.
 2. **Where:** choose the IP space or DNS zone.
 3. **Details:** fill in the name and other answers, then press Next.
 4. **Check what will be made:** the preview opens automatically. Read every proposed change before pressing the last button, which is named after the job.
@@ -466,11 +447,9 @@ Preview works on a look only account. The last button then reads "Preview only, 
 
 Other things you can do, on the first step, opens Describe a job, Return an IP or Edit DNS record. Describe a job suggests jobs from one sentence and fills what it can. Check the answers before writing anything.
 
-More options opens the longer network form. It checks the plan again when you apply it.
-
 Safe answers are remembered for the same account. Passwords, keys and previews are never saved. Start another clears the finished job's answers.
 
-The check step offers Ansible and Terraform recipes for one address, one DNS name or one network when the recipe can make every requested change. Extra DNS names, device reservations, a custom lifetime, reverse records and cloud reservations may make a recipe unavailable.
+The check step offers Ansible and Terraform recipes for one address or one DNS name when the recipe can make every requested change. Extra DNS names, device reservations, a custom lifetime, and reverse records may make a recipe unavailable.
 
 Made in Bloxsmith lists completed work and items left by failed jobs.
 
@@ -522,26 +501,6 @@ What it can change: Changes your Infoblox. It adds one record, and its reverse r
 
 A reverse DNS record is offered only when a reverse zone covers the address.
 
-<a id="build-a-network-or-site"></a>
-
-## Create a network
-
-What it is for: Make one new network from free space.
-When to use it: Use it when devices need a network of their own.
-What it can change: Changes your Infoblox. It makes one network, and a DNS zone if you ask for one.
-
-<a id="how-do-i-build-a-network-or-site"></a>
-
-### How do I create a network?
-
-1. **Choose an address block:** pick an IP space, then the block to take the network from. Your only or usual IP space is already picked, and the page says why.
-2. **How big should it be?** Say how many devices need an address, and whether the network is for AWS, Azure or Google Cloud. Those keep a few addresses for themselves, so Bloxsmith holds them back.
-3. **Name the network:** a name is optional. Press Preview.
-4. **Check what will be made:** read the network you would get, then press Create network. If the block has no free network of that size, pick another block or a smaller size.
-5. **Network created:** read what was made and how to undo it. Start another opens a fresh job.
-
-More options opens the full form, with any size, a comment or a matching DNS zone. The full form checks the plan again when you apply it.
-
 ## Return an IP
 
 What it is for: Give back an address nobody uses any more.
@@ -588,33 +547,9 @@ What it can change: Changes your Infoblox. Preview comes first, then Make this c
 4. Review the Preview in Check, then press Make this change.
 5. Read the result in Done.
 
-Choose Make a new one in the second step to create an item. Enter an ID is a fallback when you cannot find it by name. Tags changes the Status tag of one address block: pick its IP space, then the block by its address and size. Setting it back to available also resets its other tags, and the preview lists every tag it changes. Apply changes only the block the preview showed. Updating sends only the fields you changed. Address blocks can only be deleted here.
+For an existing network, use Edit or Delete on its page. Create networks in Proxblox. For other items, choose Make a new one in the second step. Enter an ID is a fallback when you cannot find it by name. Tags changes the Status tag of one address block: pick its IP space, then the block by its address and size. Setting it back to available also resets its other tags, and the preview lists every tag it changes. Apply changes only the block the preview showed. Updating sends only the fields you changed. Address blocks can only be deleted here.
 
 Delete is separate from Preview. It names the item and waits for Permanently delete. Deleting a network or zone can remove what it contains. Check those contents first.
-
-<a id="block-or-allow-sites"></a>
-
-## Block or allow websites
-
-What it is for: Add websites to a policy in five steps.
-When to use it: Use it to block, allow or record visits to a list of websites.
-What it can change: Changes your Infoblox. Preview comes before Apply. Added websites affect every policy that uses the list.
-
-<a id="how-do-i-add-sites-to-a-policy"></a>
-
-### How do I add websites to a policy?
-
-1. Paste the websites in, or choose a CSV file or Top websites.
-2. Choose an existing list or name a new one.
-3. Choose the policy, action and rule position.
-4. In Check, review the Preview and any threat choices, then press the button under the preview.
-5. Read the result in Done.
-
-Top websites compares Infoblox's popular-website list with websites used by your network; you pick which go in. Repeats, lines that are not a website and names left out are counted, and each count opens to the names. Websites never to add excludes names from every source. Save never-add list saves it for this account.
-
-Threat checks leave out dangerous websites and websites they could not check. The preview explains the choices for including them. Adding websites affects every policy that uses the list. A changed policy stops the write and requires another preview.
-
-Daily proposals checks for changes once a day while Bloxsmith runs. It proposes removals only for websites it added itself. Nothing changes until you preview and approve a proposal. Stop turns proposals off.
 
 <a id="undo-and-history"></a>
 
@@ -676,7 +611,11 @@ Counts are findings, not unique devices. One device can appear more than once. N
 
 What it is for: Check DNS names that can cause problems on a network.
 When to use it: Use it to find risky names and the settings that refer to them.
-What it can change: Look only. The results do not prove a name is blocked.
+What it can change: Look only. You can edit the never-add list locally without changing Infoblox. The results do not prove a name is blocked.
+
+### How do I keep a name off the block list?
+
+Under Never-add list, enter a domain and press Add name. Press Remove beside a name to take it off. Risky names skips matches, and Block this website warns you before blocking a match. This includes parent domains and subdomains. Editing the list leaves existing Infoblox rules alone.
 
 ### How do I check risky names?
 

@@ -33,7 +33,7 @@ import (
 //
 // It also does NOT cover the six variables config.go reads that appear in
 // neither file — AUDIT_KEY, AUDIT_KEY_FILE, AUDIT_TRUST_DIR,
-// BLOCK_LIST_ID, DISABLE_UPDATE_CHECK, TEMPLATES_DIR. Those are
+// BLOCK_LIST_ID, DISABLE_UPDATE_CHECK. Those are
 // unsupported by the stock compose deploy (an override file or `docker compose run
 // -e` can still supply them). Which of them belong in a supported deploy is a
 // product decision, not a defect, so it is not asserted here.

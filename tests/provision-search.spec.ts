@@ -1,8 +1,7 @@
 import { test, expect } from './fixtures';
 import { installBaselineWorld } from './page-fixtures';
 
-// Provision's space and block lists are one box each. A tenant can have hundreds
-// of IP spaces (801 on the live one), and the plain dropdown was a long scroll.
+// The full Reserve an IP form can have hundreds of spaces.
 // Typing in the box narrows the list under it. The box itself is covered in
 // tests/one-box.spec.ts; these tests are about the forms that use it.
 
@@ -10,7 +9,7 @@ const SPACES = {
   spaces: [
     { id: 'ipam/ip_space/a', name: 'Amsterdam Lab' },
     { id: 'ipam/ip_space/b', name: 'Berlin Office' },
-    { id: 'ipam/ip_space/c', name: 'jbriante-IP-Space' },
+    { id: 'ipam/ip_space/c', name: 'Lab-IP-Space' },
     { id: 'ipam/ip_space/d', name: 'Brussels Office' },
     // Nine in all: a list of eight or fewer is a plain dropdown.
     ...['Cairo DC', 'Dublin DC', 'Lisbon DC', 'Madrid DC', 'Oslo DC'].map((name, i) => ({ id: `ipam/ip_space/x${i}`, name })),
@@ -42,7 +41,7 @@ async function pick(page: Page, label: string, name: string) {
 }
 
 test('typing narrows the space list, ignoring case, and says how many match', async ({ page }) => {
-  await page.goto('/#provision');
+  await page.goto('/#automate?job=ip&more=1');
   await box(page, 'IP space').click();
   await expect(rows(page, 'IP space')).toHaveCount(9);
 
@@ -60,19 +59,19 @@ test('typing narrows the space list, ignoring case, and says how many match', as
 });
 
 test('a chosen space stays chosen when the search no longer matches it', async ({ page }) => {
-  await page.goto('/#provision');
-  await pick(page, 'IP space', 'jbriante-IP-Space');
+  await page.goto('/#automate?job=ip&more=1');
+  await pick(page, 'IP space', 'Lab-IP-Space');
 
   await box(page, 'IP space').fill('berlin');
   await expect(rows(page, 'IP space')).toHaveText(['Berlin Office']);
   await page.keyboard.press('Tab');
-  await expect(box(page, 'IP space')).toHaveValue('jbriante-IP-Space');
+  await expect(box(page, 'IP space')).toHaveValue('Lab-IP-Space');
   await box(page, 'IP space').click();
-  await expect(rows(page, 'IP space').filter({ hasText: 'jbriante-IP-Space' })).toHaveAttribute('aria-selected', 'true');
+  await expect(rows(page, 'IP space').filter({ hasText: 'Lab-IP-Space' })).toHaveAttribute('aria-selected', 'true');
 });
 
 test('a search with no match says so', async ({ page }) => {
-  await page.goto('/#provision');
+  await page.goto('/#automate?job=ip&more=1');
   await expect(box(page, 'IP space')).toHaveAttribute('aria-autocomplete', 'list');
   await box(page, 'IP space').fill('tokyo');
   await expect(count(page)).toHaveText('No IP space matches “tokyo”.');

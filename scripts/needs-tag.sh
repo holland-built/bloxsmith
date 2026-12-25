@@ -174,14 +174,6 @@ exempt() {
     # It is a SUFFIX rule and not a directory rule. The selftest pins that with
     # a go/internal/dashboard/tiles.go row that must keep tagging, because
     # widening this to go/internal/* would exempt the server.
-    #
-    # THE FIRST ARM IS WHERE THE GUARANTEE STOPS. The archive `files:` list in
-    # go/.goreleaser.yaml bundles `templates/**/*` by GLOB, so a _test.go under
-    # go/templates would be copied into every release archive as a data file
-    # without the compiler ever looking at it — exempt by suffix, shipped by
-    # glob. No such file exists today. The arm is here so that the day somebody
-    # adds one, this script says `tag` instead of quietly agreeing with itself.
-    go/templates/*_test.go)                  return 1 ;;
     *_test.go)                               return 0 ;;
     # UI unit tests. #147 exempted the Go half of this and stopped there, so a
     # commit touching only ui/src/**/*.test.js still said `tag` -- measured on
@@ -232,14 +224,7 @@ selftest() {
   # and docs/logo.svg is a real tracked file — so is docs/dashboard.png, which is
   # exempt today by nothing else.
   #
-  # THE THREE _test.go ROWS ARE A SET AND MUST STAY ONE. tiles_test.go proves the
-  # suffix is exempt; tiles.go — same directory, one word shorter — proves the arm
-  # is about the suffix and not about go/internal/, which is the only way it could
-  # be widened into exempting the server; go/templates/foo_test.go proves the
-  # guard arm still fires, i.e. that a file the release archive picks up by glob
-  # tags even though its name says test. Delete any one of the three and the other
-  # two stop proving anything. foo_test.go is deliberately a path that does not
-  # exist — it is the case this table is defending against, not a file to create.
+  # A Go test is exempt. Its production counterpart still needs a tag.
   #
   # THE UI ROWS ARE THE SAME KIND OF SET. capLabels.test.js and api.test.js are
   # real tracked files; Thing.test.jsx does not exist and is there because the
@@ -287,8 +272,6 @@ tag scripts/dev-serve.sh
 tag go/main.go
 tag go/Dockerfile.goreleaser
 tag go/internal/dashboard/tiles.go
-tag go/templates/foo_test.go
-tag go/templates/subnet.json
 tag ui/src/App.jsx
 tag ui/src/lib/api.js
 tag ui/src/lib/testing.js

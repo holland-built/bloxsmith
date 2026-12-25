@@ -236,7 +236,7 @@ test('R5: search opens a page by its new or old name', async ({ page }) => {
   await page.goto('/#overview');
   // A job's old name opens the page its row is on, never the form; the item form has no page.
   for (const [typed, says, url] of [
-    ['Provision', 'Networks', /#network$/], ['Editor', 'Ask the AI', /#ai(\?q=Editor)?$/],
+    ['Self-Service', 'Networks', /#network$/], ['Editor', 'Ask the AI', /#ai(\?q=Editor)?$/],
   ] as const) await test.step(typed, async () => {
     await expect(page.getByRole('heading', { level: 1 }).first()).toHaveText('Overview');
     await page.keyboard.press('ControlOrMeta+k');

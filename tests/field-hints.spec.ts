@@ -1,5 +1,6 @@
 import { test, expect, openSettings } from './fixtures';
 import { installBaselineWorld } from './page-fixtures';
+import { newEditorItem } from './wizard-helpers';
 
 // Every /api/ response is faked from tests/page-fixtures.ts.
 //
@@ -25,8 +26,9 @@ test('a filter box is marked as machine text', async ({ page }) => {
 });
 
 test('a form box for a name is machine text, and the comment box beside it is not', async ({ page }) => {
-  await page.goto('/#provision');
-  const name = page.getByPlaceholder('e.g. branch-office');
+  await page.goto('/#editor');
+  await newEditorItem(page);
+  const name = page.getByPlaceholder('e.g. zone.example.com.');
   await expect(name).toBeVisible({ timeout: 20_000 });
   await expect(name).toHaveAttribute('spellcheck', 'false');
   await expect(name).toHaveAttribute('autocomplete', 'off');

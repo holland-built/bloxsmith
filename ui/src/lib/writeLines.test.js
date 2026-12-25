@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { allocateLines, changesLabel, editorLines, networkLines, ptrLine, recordLines, tickedCount } from './writeLines.js'
+import { allocateLines, changesLabel, editorLines, ptrLine, recordLines, tickedCount } from './writeLines.js'
 
 test('the button counts the ticked writes', () => {
   assert.equal(changesLabel(1), 'Make this change')
@@ -90,22 +90,12 @@ test('a failed check leaves the line tickable with a warning', () => {
   assert.match(l.warn, /Could not check whether a reverse zone covers 10\.0\.0\.5/)
 })
 
-test('Make a new network lists the network and, for a cloud, the held addresses', () => {
-  const held = [{ address: '10.9.4.33', label: 'Kept by AWS: router' }]
-  const p = networkLines({ res: { would_create: { address: '10.9.4.32', held } }, cidr: 28, name: 'lab', blockText: '10.9.0.0/16', size: '16 addresses', cloudName: 'AWS' })
-  assert.deepEqual(p.lines.map((l) => l.title), ['Make network 10.9.4.32/28 named lab', 'Hold back 1 address for AWS'])
-  assert.equal(p.lines[1].sub, '10.9.4.33 (router)')
-  assert.equal(tickedCount(p.lines), 2)
-  assert.deepEqual(p.about, { what: '10.9.4.32/28', where: '10.9.0.0/16' })
-  // No free network: nothing to list, so no button.
-  assert.equal(networkLines({ res: { would_create: { address_preview: 'none-available' } }, cidr: 24 }).lines.length, 0)
-})
-
 test('Edit anything else lists its one write in words, never as JSON', () => {
   const p = editorLines({ type: 'dhcp_range', noun: 'DHCP range', res: { dry_run: true }, body: { dry: true, start: '10.0.0.10', end: '10.0.0.50', comment: 'lab' }, labels: { start: 'Start', end: 'End', comment: 'Comment' } })
   assert.deepEqual(p.lines.map((l) => [l.title, l.sub]), [['Add DHCP range 10.0.0.10 to 10.0.0.50', 'Comment: lab.']])
   assert.deepEqual(p.tech, ['Create DHCP range', 'Start: 10.0.0.10', 'End: 10.0.0.50', 'Comment: lab'])
   assert.ok(!JSON.stringify(p.tech).includes('{'))
+  assert.deepEqual(editorLines({ type: 'subnet', res: { would_create: { address: '10.1.0.0', cidr: 24 } } }).lines, [])
   const u = editorLines({ type: 'subnet', noun: 'network', isUpdate: true, res: {}, body: { comment: '', tags: { a: 'b' } }, labels: { comment: 'Comment', tags: 'Tags' }, itemName: '10.1.0.0/24' })
   assert.deepEqual(u.lines.map((l) => [l.title, l.sub]), [['Change network 10.1.0.0/24', 'Clear comment. Set tags to a=b.']])
   const t = editorLines({ type: 'tags', res: { changed: [{ address: '10.0.0.0/8', status: 'Active' }] } })

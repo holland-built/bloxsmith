@@ -22,24 +22,6 @@ test('R2-D1: Reserve an IP puts "Could not load IP spaces" inside the IP space b
   await expect(card.getByRole('group', { name: 'IP space', exact: true }).getByText(/Could not load IP spaces/)).toBeVisible();
 });
 
-test('R2-D1: Compare a site puts each load error inside its own box', async ({ page }) => {
-  await page.route('**/api/templates*', (r) => r.fulfill(json({ error: 'x' }, 500)));
-  await page.route('**/api/ipam/spaces*', (r) => r.fulfill(json({ error: 'x' }, 502)));
-  await page.goto('/#drift');
-  const form = page.locator('[data-drift-form]');
-  await expect(form.getByRole('group', { name: 'Template' }).getByText(/Could not load site templates/)).toBeVisible();
-  await expect(form.getByRole('group', { name: /^IP space/ }).getByText(/Could not load IP spaces/)).toBeVisible();
-  await expect(form.getByRole('group', { name: 'Template' }).getByText(/Could not load IP spaces/)).toHaveCount(0);
-});
-
-// R2-D2: plain name for the Drift page.
-test('R2-D2: the Drift page is called "Compare a site", with a Compare button', async ({ page }) => {
-  await page.goto('/#drift');
-  await expect(page.locator('h1').first()).toHaveText(/^Compare a site/);
-  await expect(page.getByRole('button', { name: 'Compare', exact: true })).toBeVisible();
-  await expect(page.getByText(/drift/i)).toHaveCount(0);
-});
-
 // R2-D3: the Tags form picks one block from a list, sized in plain words. A
 // site template or a site (every block of a site at once) is not offered:
 // that left Bloxsmith on 2026-12-24.
@@ -66,7 +48,7 @@ test('R2-D3: Editor Tags picks one address block from a list, never a site', asy
 });
 
 // R2-D4 and D6: one name per thing.
-test('R2-D4: Reserve an IP and Provision label the box "IP space"', async ({ page }) => {
+test('R2-D4: Reserve an IP labels the box "IP space"', async ({ page }) => {
   await page.goto('/#selfservice');
   const card = await openTask(page, 'address');
   await expect(card.getByRole('combobox', { name: 'IP space', exact: true })).toBeVisible();
@@ -75,43 +57,14 @@ test('R2-D4: Reserve an IP and Provision label the box "IP space"', async ({ pag
   await expect(card.getByRole('combobox', { name: 'Address block', exact: true })).toBeVisible();
   await expect(card.getByText('Select space…')).toHaveCount(0);
   await expect(card.getByText(/DHCP reservation/)).toHaveCount(0);
-  await page.goto('/#provision');
-  await expect(page.getByRole('combobox', { name: 'IP space', exact: true })).toBeVisible();
-  await expect(page.getByRole('combobox', { name: 'Address block', exact: true })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Seed demo', exact: true })).toHaveCount(0);
-  await page.goto('/#drift');
-  await expect(page.getByText('IP space (override)')).toHaveCount(0);
-  await expect(page.getByText('— template default —')).toHaveCount(0);
 });
 
 // R2-D6: an account with no IP spaces says so in a sentence.
 test('R2-D6: no IP spaces reads "No IP spaces yet."', async ({ page }) => {
   await page.route('**/api/ipam/spaces*', (r) => r.fulfill(json({ spaces: [] })));
-  await page.goto('/#drift');
+  await page.goto('/#automate?job=ip&more=1');
   await expect(page.getByText('No IP spaces yet.')).toBeVisible();
   await expect(page.getByText('no IP spaces', { exact: true })).toHaveCount(0);
-});
-
-// R2-D9, R2-D10: Compare is the step's one main button, with its hint in the same footer.
-test('R2-D9/D10: Compare is the size of the other steps\' main button, with its hint right above it', async ({ page }) => {
-  await page.goto('/#drift');
-  const btn = page.getByRole('button', { name: 'Compare', exact: true });
-  const b = (await btn.boundingBox())!;
-  const h = (await page.locator('#drift-needs').boundingBox())!;
-  expect(b.height).toBeGreaterThanOrEqual(40);
-  expect(b.height).toBeLessThan(48);
-  expect(b.y - (h.y + h.height)).toBeGreaterThanOrEqual(0);
-  expect(b.y - (h.y + h.height)).toBeLessThan(24);
-});
-
-// R2-D11: counts read "1 subnet", not "1 subnets".
-test('R2-D11: one network reads "1 network"', async ({ page }) => {
-  await page.route('**/api/templates*', (r) => r.fulfill(json([{ name: 'dal', type: 'site' }])));
-  await page.route('**/api/drift/check', (r) => r.fulfill(json({ found: true, drifted: false, drifts: [], subnet_count: 1, site: 'dal' })));
-  await page.goto('/#drift');
-  await pickOption(page.getByRole('combobox', { name: 'Template' }), 'dal');
-  await page.getByRole('button', { name: 'Compare', exact: true }).click();
-  await expect(page.getByText('1 network', { exact: true })).toBeVisible();
 });
 
 // R2-D12: the Tags hint is a plain sentence.
@@ -121,23 +74,6 @@ test('R2-D12: the Tags hint explains tags in plain words', async ({ page }) => {
   const form = wizard(page);
   await expect(form.getByText('Each tag is a name and a value, like env=prod. Separate tags with commas.')).toBeVisible();
   await expect(form.getByText('name=value, separated by commas')).toHaveCount(0);
-});
-
-// R2-E5: the Site lists hint does not ask for a policy that cannot be picked.
-test('R2-E5: with policies failed, Site lists says to wait for them, not to pick one', async ({ page }) => {
-  await page.route('**/api/lists/targets', (r) => r.fulfill(json({ error: 'x' }, 502)));
-  await page.goto('/#lists');
-  await page.getByRole('radio', { name: 'Paste them in' }).check();
-  await page.getByRole('textbox', { name: 'One website per line, or separated by commas' }).fill('example.com');
-  await goToWizardStep(page, 2);
-  await page.getByRole('textbox', { name: 'New list name' }).fill('test-sites');
-  await goToWizardStep(page, 3);
-  await expect(page.getByText('Could not load security policies.')).toBeVisible();
-  await expect(page.getByText(/pick a policy/)).toHaveCount(0);
-  await expect(wizard(page).getByText(/wait for the security policies to load/)).toBeVisible();
-  await expect(page.locator('[data-daily]').getByText(/wait for the security policies to load/)).toBeVisible();
-  await expect(page.locator('[data-daily]').getByRole('button', { name: 'Propose changes every day' })).toBeDisabled();
-  await expect(wizard(page).getByRole('button', { name: 'Next', exact: true })).toBeDisabled();
 });
 
 // R2-E7: no keyboard tip on a phone.

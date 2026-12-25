@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import vm from 'node:vm'
-import { quickDetailsNeeds, sizeNeeds } from './quickJobDetails.js'
+import { quickDetailsNeeds } from './quickJobDetails.js'
 import { reserveNeeds } from './reserveNeeds.js'
 
 const answers = { name: '', mac: '', device: false, dnsOn: false, dnsZone: '', value: '', ttl: '' }
@@ -15,11 +15,9 @@ test('A: visible requirements still reject a bad MAC and a missing DNS zone', ()
   assert.deepEqual(needs({ ...answers, dnsOn: true, name: 'printer' }, { id: 'z' }), [])
 })
 
-test('DNS and network keep their existing Details requirements', () => {
+test('DNS keeps its existing Details requirements', () => {
   assert.deepEqual(quickDetailsNeeds({ ...answers, value: '10.0.0.8', ttl: '0' }).filter(Boolean), [])
   assert.equal(quickDetailsNeeds({ ...answers, ttl: '-1' }).filter(Boolean).length, 2)
-  assert.deepEqual(sizeNeeds({ cidr: '' }).filter(Boolean), ['enter how many devices need an address'])
-  assert.deepEqual(sizeNeeds({ cidr: '28' }).filter(Boolean), [])
 })
 
 // Execute both production body builders. SelfService.jsx is the unchanged

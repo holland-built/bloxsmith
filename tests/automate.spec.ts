@@ -1,12 +1,13 @@
 import { test, expect } from './fixtures';
-import { installBaselineWorld, openJob, shownJob } from './page-fixtures';
-import { chosen, expectStep, goToWizardStep, NETWORK, nextStep, pickBlock, pickIn, pickNetwork, startJob } from './wizard-helpers';
+import { installBaselineWorld, shownJob } from './page-fixtures';
+import { pickOption } from './pick-option';
+import { chosen, expectStep, nextStep, pickIn, pickNetwork, startJob } from './wizard-helpers';
 
-// A job on Automation: Preview, Build, and the item appears under Made in
-// Bloxsmith. Reserve an IP and Add a DNS record are Get an
-// address's forms since 2026-12-01; their specs are selfservice-*.spec.ts,
-// dhcp-reservation.spec.ts and automate-one-list.spec.ts. This checks Create a network. Remove for the whole job is on Made with
-// Bloxsmith, where it lists what is still there before deleting it.
+// A job on Automation: Preview, Reserve, and the items appear under Made in
+// Bloxsmith. More about Reserve an IP and Add a DNS record is in
+// selfservice-*.spec.ts, dhcp-reservation.spec.ts and automate-one-list.spec.ts.
+// Undo for the whole job is on Made in Bloxsmith, where it lists what is still
+// there before deleting it.
 // The server side (recording exact IDs, removing only those) is pinned by
 // go/internal/server/desk_test.go; this pins what a person sees and clicks.
 
@@ -29,8 +30,6 @@ const RUN = {
 const undo = (row: import('@playwright/test').Locator) => row.getByRole('button', { name: /^Undo / });
 const itemsOf = (row: import('@playwright/test').Locator) => row.getByRole('button', { name: /^\d+ items? in / });
 
-const BLOCKS = { blocks: [{ id: 'ipam/address_block/b1', address: '10.9.0.0', cidr: 16, name: 'lab-block' }] };
-
 test.beforeEach(async ({ page }) => {
   await installBaselineWorld(page);
   await page.route('**/api/desk/spaces', (route) => json(route, { spaces: [
@@ -39,90 +38,94 @@ test.beforeEach(async ({ page }) => {
   await page.route('**/api/ipam/subnets*', (route) => json(route, { subnets: [
     { id: 'ipam/subnet/s2', address: '10.2.1.0', cidr: 24, name: 'office-b' },
   ] }));
-  await page.route('**/api/ipam/blocks*', (route) => json(route, BLOCKS));
+  await page.route('**/api/ipam/blocks*', (route) => json(route, { blocks: [
+    { id: 'ipam/address_block/b1', address: '10.2.0.0', cidr: 16, name: 'lab-block' },
+  ] }));
 });
 
-// Create a network up to its Preview button: a space, a block and a size.
-async function fillNetwork(page: import('@playwright/test').Page) {
-  const job = await startJob(page, 'network');
-  await pickBlock(job, 'ipam/ip_space/a', 'ipam/address_block/b1');
-  await job.getByRole('spinbutton', { name: 'How many devices need an address?' }).fill('50');
-  await nextStep(job, 3, 'Name the network');
+// Reserve an IP up to its Preview button: a space, a network and a name.
+async function fillAddress(page: import('@playwright/test').Page) {
+  const job = await startJob(page, 'ip');
+  await pickNetwork(job, 'ipam/ip_space/a', 'ipam/subnet/s2');
+  await job.getByRole('textbox', { name: 'Name (optional)', exact: true }).fill('printer-02');
   return job;
 }
 
-test('make a new network: preview, build, then remove it', async ({ page }) => {
-  const NET = { ...RUN, job: 'network', title: 'Network 10.9.4.0/26', objects: [
-    { id: 'ipam/subnet/n1', kind: 'subnet', label: '10.9.4.0/26', state: 'created' },
-    { id: 'ipam/address/h1', kind: 'address', label: '10.9.4.1', state: 'created' }] };
+test('Reserve an IP with a DNS name: preview, reserve, then undo it from History', async ({ page }) => {
+  const MADE = { ...RUN, objects: [...RUN.objects,
+    { id: 'dns/record/r1', kind: 'dns_record', label: 'printer-02.corp.example', state: 'created' }] };
   let runs: unknown[] = [];
   const posted: Record<string, unknown>[] = [];
+  await page.route('**/api/dns/zones*', (route) => json(route, { zones: [{ id: 'dns/auth_zone/z1', fqdn: 'corp.example.' }] }));
   await page.route('**/api/desk/runs', (route) => json(route, { tenant: HERE, runs }));
-  await page.route('**/api/desk/run', async (route) => {
+  await page.route('**/api/selfservice/allocate', async (route) => {
     const body = JSON.parse(route.request().postData() || '{}');
     posted.push(body);
-    if (body.dry) return json(route, { ok: true, dry_run: true, would_create: { address: '10.9.4.0', cidr: 26 } });
-    runs = [NET];
-    return json(route, { ok: true, run: NET });
+    if (body.dry) return json(route, { ok: true, dry_run: true, addresses: [{ address: '10.2.1.7' }] });
+    runs = [MADE];
+    return json(route, { ok: true, addresses: [{ address: '10.2.1.7' }], record: { ok: true } });
   });
   await page.route('**/api/desk/remove', async (route) => {
     const body = JSON.parse(route.request().postData() || '{}');
-    if (body.dry) return json(route, { dry_run: true, run: NET, would_remove: NET.objects.map((o) => ({ id: o.id, label: o.label, exists: true })) });
-    runs = [{ ...NET, status: 'removed', objects: NET.objects.map((o) => ({ ...o, state: 'removed' })) }];
+    if (body.dry) return json(route, { dry_run: true, run: MADE, would_remove: MADE.objects.map((o) => ({ id: o.id, label: o.label, exists: true })) });
+    runs = [{ ...MADE, status: 'removed', objects: MADE.objects.map((o) => ({ ...o, state: 'removed' })) }];
     return json(route, { ok: true, run: runs[0] });
   });
 
-  const job = await fillNetwork(page);
+  const job = await fillAddress(page);
+  await job.getByRole('checkbox', { name: 'Also give it a DNS name' }).check();
+  await pickOption(job.getByRole('combobox', { name: 'Zone', exact: true }), 'dns/auth_zone/z1');
   await job.getByRole('button', { name: 'Preview', exact: true }).click();
   const preview = job.locator('[data-write-preview]');
   await expect(preview).toContainText('Preview. Nothing has been changed yet.');
-  await expect(preview).toContainText('Make network 10.9.4.0/26');
-  await expect(preview).toContainText('64 addresses, in 10.9.0.0/16 (65,536 addresses), lab-block.');
-  expect(posted[0]).toEqual({ job: 'network', dry: true, input: { space: 'ipam/ip_space/a', block_id: 'ipam/address_block/b1', cidr: 26, name: '' } });
+  await expect(preview).toContainText('Take 10.2.1.7 and name it printer-02');
+  await expect(preview).toContainText('Add DNS name printer-02.corp.example pointing to 10.2.1.7');
+  expect(posted[0]).toEqual({ dry: true, subnet_id: 'ipam/subnet/s2', count: 1, name: 'printer-02',
+    dns: { zone_id: 'dns/auth_zone/z1', name: 'printer-02', type: 'A' } });
 
-  await job.getByRole('button', { name: NETWORK, exact: true }).click();
-  await expect(job.getByText('Done. 10.9.4.0/26 is made.', { exact: true })).toBeVisible();
+  await job.getByRole('button', { name: 'Reserve an IP', exact: true }).click();
+  await expect(job.getByText('Done. 10.2.1.7 is yours, and printer-02.corp.example now points to it.', { exact: true })).toBeVisible();
   await expect(job.getByRole('heading', { name: 'How to undo this job' })).toBeVisible();
   await expect(job.getByRole('link', { name: 'Open history' })).toHaveAttribute('href', '#made');
-  expect(posted[1]).toMatchObject({ job: 'network', dry: false });
+  expect(posted[1]).toMatchObject({ dry: false, subnet_id: 'ipam/subnet/s2' });
 
   await job.getByRole('link', { name: 'Open history' }).click();
-  const row = page.locator(`[data-run="${NET.id}"]`);
-  await expect(row).toContainText('Network 10.9.4.0/26');
+  const row = page.locator(`[data-run="${MADE.id}"]`);
+  await expect(row).toContainText('IP address for printer-02: 10.2.1.7');
 
   await undo(row).click();
   const plan = row.locator('[data-remove-plan]');
   await expect(plan).toContainText('Preview. Nothing has been changed yet.');
-  await expect(plan).toContainText('Delete 10.9.4.0/26');
+  await expect(plan).toContainText('Delete 10.2.1.7');
   await plan.getByRole('button', { name: 'Make these 2 changes' }).click();
   // The job's line goes once nothing is left; the things it made are now under Deleted.
   await expect(row).toHaveCount(0);
   await expect(page.locator('[data-made-item]')).toHaveCount(0);
   await page.getByRole('tab', { name: 'Deleted', exact: true }).click();
-  await expect(page.locator('[data-made-list="gone"] [data-made-item]').filter({ hasText: '10.9.4.0/26' })).toHaveAttribute('data-status', 'gone');
+  await expect(page.locator('[data-made-list="gone"] [data-made-item]').filter({ hasText: 'printer-02.corp.example' })).toHaveAttribute('data-status', 'gone');
 });
 
-test('changing an answer after Preview takes the Build button away', async ({ page }) => {
+test('changing an answer after Preview takes the Reserve button away', async ({ page }) => {
   await page.route('**/api/desk/runs', (route) => json(route, { runs: [] }));
-  await page.route('**/api/desk/run', (route) => json(route, { ok: true, dry_run: true, would_create: { address: '10.9.4.0', cidr: 26 } }));
-  const job = await fillNetwork(page);
+  await page.route('**/api/selfservice/allocate', (route) => json(route, { ok: true, dry_run: true, addresses: [{ address: '10.2.1.7' }] }));
+  const job = await fillAddress(page);
   await job.getByRole('button', { name: 'Preview', exact: true }).click();
-  await expect(job.getByRole('button', { name: NETWORK, exact: true })).toBeVisible();
+  await expect(job.getByRole('button', { name: 'Reserve an IP', exact: true })).toBeVisible();
   await job.getByRole('button', { name: 'Back', exact: true }).click();
-  await expectStep(job, 3, 'Name the network');
-  await job.getByLabel('Name (optional)').fill('changed');
-  await expect(job.getByRole('button', { name: NETWORK, exact: true })).toHaveCount(0);
+  await expectStep(job, 2, 'Name the device');
+  await job.getByRole('textbox', { name: 'Name (optional)', exact: true }).fill('changed');
+  await expect(job.getByRole('button', { name: 'Reserve an IP', exact: true })).toHaveCount(0);
 });
 
 test('a slow Preview from a job left behind never appears in the new job', async ({ page }) => {
   await page.route('**/api/desk/runs', (route) => json(route, { runs: [] }));
   let release: () => void = () => {};
   const held = new Promise<void>((r) => { release = r; });
-  await page.route('**/api/desk/run', async (route) => {
+  await page.route('**/api/selfservice/allocate', async (route) => {
     await held;
-    return json(route, { ok: true, dry_run: true, would_create: { address: '10.9.4.0', cidr: 26 } });
+    return json(route, { ok: true, dry_run: true, addresses: [{ address: '10.2.1.7' }] });
   });
-  const job = await fillNetwork(page);
+  const job = await fillAddress(page);
   await job.getByRole('button', { name: 'Preview', exact: true }).click();
   await expect(job.getByRole('button', { name: 'Back', exact: true })).toBeDisabled();
   await page.evaluate(() => { window.location.hash = 'automate?job=dns'; });
@@ -131,7 +134,7 @@ test('a slow Preview from a job left behind never appears in the new job', async
   release();
   await expectStep(other, 1, 'What do you want to do');
   await expect(other.locator('[data-write-preview]')).toHaveCount(0);
-  await expect(other.getByRole('button', { name: NETWORK, exact: true })).toHaveCount(0);
+  await expect(other.getByRole('button', { name: 'Reserve an IP', exact: true })).toHaveCount(0);
 });
 
 test('a run that could not be fully removed says so and offers Undo again', async ({ page }) => {
@@ -190,7 +193,7 @@ test('your IP space is first and picked for you, with the reason shown', async (
     { id: 'ipam/ip_space/mine', name: 'team-lab', yours: true, reason: 'Named for you' },
     { id: 'ipam/ip_space/big', name: 'Big Lab', yours: false, reason: '5,000 of 6,000 addresses free' },
   ] }));
-  const job = await startJob(page, 'network');
+  const job = await startJob(page, 'ip');
   // A short list is cards, each with its reason; a long one is one search box.
   const space = job.getByRole('group', { name: 'IP space', exact: true });
   await expect(space.getByRole('button')).toHaveText([/team-lab.*Named for you/, /Big Lab.*5,000 of 6,000 addresses free/]);
@@ -201,103 +204,6 @@ test('your IP space is first and picked for you, with the reason shown', async (
   await expect(job.getByText(/Picked for you/)).toHaveCount(0);
   // There is one control for it, with no suggestion buttons above.
   await expect(job.getByText('Suggested:')).toHaveCount(0);
-});
-
-test('make a new network: pick a block and say how many devices need an address', async ({ page }) => {
-  await page.route('**/api/desk/runs', (route) => json(route, { runs: [] }));
-  const posted: Record<string, unknown>[] = [];
-  await page.route('**/api/desk/run', async (route) => {
-    const body = JSON.parse(route.request().postData() || '{}');
-    posted.push(body);
-    return json(route, { ok: true, dry_run: true, would_create: { address: '10.9.4.0', cidr: 26 } });
-  });
-  await page.goto('/#automate');
-  const job = await openJob(page, 'Create a network');
-  await pickBlock(job, 'ipam/ip_space/a', 'ipam/address_block/b1');
-  await job.getByRole('button', { name: 'Back', exact: true }).click();
-  await expect(chosen(job, 'Address block')).toContainText('10.9.0.0/16');
-  await expect(chosen(job, 'Address block')).toContainText('lab-block');
-  await nextStep(job, 2, 'How big should it be?');
-  const devices = job.getByRole('spinbutton', { name: 'How many devices need an address?' });
-  // 300 devices is more than the biggest network this form makes (/24), so it
-  // says so and there is nothing to preview.
-  await devices.fill('300');
-  await expect(job.locator('[data-size-words]')).toHaveText('That is more than this form can make. The biggest network here holds 254 devices (/24).');
-  await expect(job.getByRole('button', { name: 'Next', exact: true })).toBeDisabled();
-  // 180 devices needs a /24.
-  await devices.fill('180');
-  await expect(job.locator('[data-size-words]')).toHaveText('256 addresses, 254 usable by devices');
-  // 1 device still gets the smallest network offered, a /29.
-  await devices.fill('1');
-  await expect(job.locator('[data-size-words]')).toHaveText('8 addresses, 6 usable by devices');
-  await devices.fill('50');
-  await expect(job.locator('[data-size-words]')).toHaveText('64 addresses, 62 usable by devices');
-  await nextStep(job, 3, 'Name the network');
-  await nextStep(job, 4, 'Check what will be made');
-  await expect(job.locator('[data-write-preview]')).toContainText('Make network 10.9.4.0/2664 addresses, in 10.9.0.0/16 (65,536 addresses), lab-block.');
-  expect(posted[0]).toEqual({ job: 'network', dry: true, input: { space: 'ipam/ip_space/a', block_id: 'ipam/address_block/b1', cidr: 26, name: '' } });
-});
-
-test('make a new network for AWS: preview lists the held addresses, fewer devices, no /29', async ({ page }) => {
-  await page.route('**/api/desk/runs', (route) => json(route, { runs: [] }));
-  await page.route('**/api/ipam/blocks*', (route) => json(route, { blocks: [
-    { id: 'ipam/address_block/b1', address: '10.9.0.0', cidr: 16, name: 'lab-block' } ] }));
-  const posted: Record<string, unknown>[] = [];
-  await page.route('**/api/desk/run', async (route) => {
-    const body = JSON.parse(route.request().postData() || '{}');
-    posted.push(body);
-    const held = body.input.cloud === 'aws' ? [
-      { address: '10.9.4.33', label: 'Kept by AWS: router' },
-      { address: '10.9.4.34', label: 'Kept by AWS: DNS' },
-      { address: '10.9.4.35', label: 'Kept by AWS: future use' }] : undefined;
-    return json(route, { ok: true, dry_run: true, would_create: { address: '10.9.4.32', cidr: body.input.cidr, held } });
-  });
-  await page.goto('/#automate');
-  const job = await openJob(page, 'Create a network');
-  await pickBlock(job, 'ipam/ip_space/a', 'ipam/address_block/b1');
-  const devices = job.getByRole('spinbutton', { name: 'How many devices need an address?' });
-  const forWhat = job.getByRole('group', { name: 'This network is for' });
-  await expect(forWhat.getByRole('radio', { name: 'None' })).toBeChecked();
-
-  // None: 1 device still gets a /29 and nothing is held.
-  await devices.fill('1');
-  await expect(job.locator('[data-size-words]')).toHaveText('8 addresses, 6 usable by devices');
-  await nextStep(job, 3, 'Name the network');
-  await nextStep(job, 4, 'Check what will be made');
-  await expect(job.locator('[data-write-preview]')).toContainText('Make network 10.9.4.32/298 addresses');
-  await expect(job.locator('[data-held]')).toHaveCount(0);
-  expect(posted[0].input).toEqual({ space: 'ipam/ip_space/a', block_id: 'ipam/address_block/b1', cidr: 29, name: '' });
-
-  await goToWizardStep(page, 2);
-  // AWS: the /29 becomes a /28, the smallest AWS allows, and 1 device cannot get a /29.
-  // The size line counts the 3 addresses AWS keeps.
-  await forWhat.getByRole('radio', { name: 'AWS' }).check();
-  await expect(job.locator('[data-size-words]')).toHaveText('16 addresses, 11 usable by devices after 3 held back');
-  // 12 devices plus AWS's 3 do not fit a /28 (14), so the size goes up to /27.
-  await devices.fill('12');
-  await expect(job.locator('[data-size-words]')).toHaveText('32 addresses, 27 usable by devices after 3 held back');
-  await devices.fill('1');
-  await expect(job.locator('[data-size-words]')).toHaveText('16 addresses, 11 usable by devices after 3 held back');
-  // An empty box is no size, cloud or not.
-  await devices.fill('');
-  await expect(job.getByRole('button', { name: 'Next', exact: true })).toBeDisabled();
-  // A count typed before picking the cloud is kept, and the size grows to fit it.
-  await forWhat.getByRole('radio', { name: 'None' }).check();
-  await devices.fill('12');
-  await expect(job.locator('[data-size-words]')).toHaveText('16 addresses, 14 usable by devices');
-  await forWhat.getByRole('radio', { name: 'AWS' }).check();
-  await expect(devices).toHaveValue('12');
-  await expect(job.locator('[data-size-words]')).toHaveText('32 addresses, 27 usable by devices after 3 held back');
-  await devices.fill('1');
-  await expect(job.getByText('AWS does not allow a network smaller than /28')).toBeVisible();
-  await nextStep(job, 3, 'Name the network');
-  await nextStep(job, 4, 'Check what will be made');
-  const line = job.locator('[data-write-line="held"]');
-  await expect(line).toContainText('Hold back 3 addresses for AWS');
-  await expect(line).toContainText('10.9.4.33 (router), 10.9.4.34 (DNS), 10.9.4.35 (future use)');
-  await expect(job.locator('[data-held]')).toHaveText('AWS keeps these in every network. That leaves 11 for devices.');
-  await expect(job.getByRole('button', { name: NETWORK, exact: true })).toBeVisible();
-  expect(posted[1].input).toEqual({ space: 'ipam/ip_space/a', block_id: 'ipam/address_block/b1', cidr: 28, name: '', cloud: 'aws' });
 });
 
 // Remove sends the preview's ticked list, so an item it could not check, or

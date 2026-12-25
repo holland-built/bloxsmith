@@ -185,11 +185,14 @@ test.describe('palette: indicator search', () => {
   test('an empty query still lists every tab and offers no indicator row', async ({ page }) => {
     await page.goto('/#overview');
     const dialog = await openPalette(page);
-    // History now combines Audit and Changes. The 20 named pages include hidden tools, and no job form:
-    // Reserve an IP, Create a network and Create or edit an item start from a row or an item's page.
-    // Search result itself stays outside the page list.
-    await expect(dialog.getByRole('option')).toHaveCount(20);
-    for (const form of ['Make a change', 'Reserve an IP', 'Create a network', 'Create or edit an item']) await expect(dialog.getByRole('option', { name: form, exact: true })).toHaveCount(0);
+    // Grid health is off for this account. Check every page by name so a
+    // retired job cannot silently take a remaining page's place.
+    await expect(dialog.getByRole('option')).toHaveText([
+      'Overview', 'Morning review', 'Reports', 'Setup check', 'Results', 'Coverage gaps',
+      'Networks', 'DNS', 'Security', 'Servers', 'Devices', 'Incidents', 'History',
+      'Risky names', 'Practice with a risky name', 'Made in Bloxsmith', 'Ask AI', 'Charts',
+    ]);
+    for (const form of ['Make a change', 'Reserve an IP', 'Create or edit an item', 'Create a network', 'Compare a site', 'Block websites', 'Block or allow websites', 'Moved']) await expect(dialog.getByRole('option', { name: form, exact: true })).toHaveCount(0);
     await expect(dialog.getByRole('option', { name: 'Reports', exact: true })).toBeVisible();
     await expect(dialog.getByRole('option', { name: 'History', exact: true })).toBeVisible();
     await expect(dialog.getByRole('option', { name: 'Risky names', exact: true })).toBeVisible();

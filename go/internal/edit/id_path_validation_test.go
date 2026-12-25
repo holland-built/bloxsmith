@@ -1,8 +1,8 @@
 package edit
 
 // Tests for the two builders that paste a CALLER-SUPPLIED id into an upstream
-// path: SelfserviceAllocate (subnet_id -> .../nextavailableip) and SubnetCreate
-// (block_id -> .../nextavailablesubnet). Issues #73 and #74.
+// path: SelfserviceAllocate (subnet_id -> .../nextavailableip) and RestoreSubnet
+// (block_id -> address block lookup). Issues #73 and #74.
 //
 // Two separate promises are proved here, and they need each other:
 //
@@ -146,60 +146,10 @@ func TestAllocateValidatesTheIDTheTagLookupReturned(t *testing.T) {
 	}
 }
 
-// --- SubnetCreate: the allocation path ---------------------------------------
-
-// TestSubnetCreateLivePathForBothIDShapes. Unlike allocate, this builder never
-// added a kind prefix, so a full-form block_id was already correct and must stay
-// BYTE-IDENTICAL — that is the compatibility half of the change. A bare id is
-// the half that moves: it used to build /api/ddi/v1/<id>/nextavailablesubnet,
-// which names no CSP object at all, and now gets its kind prefix. block_id is
-// hand-typed free text in the Editor tab, so both shapes really do arrive.
-func TestSubnetCreateLivePathForBothIDShapes(t *testing.T) {
-	const wantPath = "/api/ddi/v1/ipam/address_block/b-1/nextavailablesubnet"
-	for _, blockID := range []string{"ipam/address_block/b-1", "b-1"} {
-		t.Run(blockID, func(t *testing.T) {
-			f := builderFakeServer(t, func(r builderReq) (int, string) {
-				if r.Method == http.MethodPost {
-					return 201, `{"results":[{"id":"ipam/subnet/s1","address":"10.0.5.0"}]}`
-				}
-				return 200, `{"result":{"id":"ipam/subnet/s1"}}`
-			})
-			res, status := f.client().SubnetCreate(M{
-				"block_id": blockID, "cidr": float64(24), "dry": false,
-			})
-			if status != 200 || res["ok"] != true {
-				t.Fatalf("SubnetCreate = (%v, %d), want ok:true 200", res, status)
-			}
-			builderWantMethodPath(t, f.calls()[0], http.MethodPost, wantPath)
-		})
-	}
-}
-
-// TestSubnetCreateDryPreviewUsesTheSameValidatedPath. The dry-run preview is a
-// real upstream GET made with the tenant key, so it carries the same escape risk
-// as the live POST and must resolve to the same path.
-func TestSubnetCreateDryPreviewUsesTheSameValidatedPath(t *testing.T) {
-	f := builderFakeServer(t, func(r builderReq) (int, string) {
-		return 200, `{"results":[{"address":"10.0.5.0"}]}`
-	})
-	res, status := f.client().SubnetCreate(M{
-		"block_id": "ipam/address_block/b-1", "cidr": float64(24), "dry": true,
-	})
-	if status != 200 || res["dry_run"] != true {
-		t.Fatalf("= (%v, %d), want a 200 preview", res, status)
-	}
-	calls := f.calls()
-	if len(calls) != 1 {
-		t.Fatalf("%d upstream requests, want exactly 1 preview GET: %+v", len(calls), calls)
-	}
-	builderWantMethodPath(t, calls[0], http.MethodGet,
-		"/api/ddi/v1/ipam/address_block/b-1/nextavailablesubnet")
-}
-
-// TestSubnetCreateRefusesIDsThatEscapeTheirPath, on the live AND the preview
+// TestRestoreSubnetRefusesIDsThatEscapeTheirPath, on the live AND the preview
 // half. The preview is included because a read done with the tenant key against
 // an attacker-chosen path is still a request this server should never make.
-func TestSubnetCreateRefusesIDsThatEscapeTheirPath(t *testing.T) {
+func TestRestoreSubnetRefusesIDsThatEscapeTheirPath(t *testing.T) {
 	ids := []string{"../../../atlas/v1/pwn", "b-1%2f..%2fadmin", "ipam/subnet/s-1", `b-1\..`}
 	for _, dry := range []bool{false, true} {
 		for _, id := range ids {
@@ -209,8 +159,8 @@ func TestSubnetCreateRefusesIDsThatEscapeTheirPath(t *testing.T) {
 			}
 			t.Run(name, func(t *testing.T) {
 				f := builderRefuseAll(t)
-				res, status := f.client().SubnetCreate(M{
-					"block_id": id, "cidr": float64(24), "dry": dry,
+				res, status := f.client().RestoreSubnet(M{
+					"block_id": id, "address": "10.0.0.0", "cidr": float64(24), "dry": dry,
 				})
 				if status != 400 {
 					t.Fatalf("status = %d, want 400 for %q", status, id)

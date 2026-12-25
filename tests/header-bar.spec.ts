@@ -1,13 +1,15 @@
 import type { Page, Route } from '@playwright/test';
 import { test, expect, openMore, openSettings } from './fixtures';
 import { installBaselineWorld } from './page-fixtures';
+import { pickOption } from './pick-option';
+import { nextStep, startJob } from './wizard-helpers';
 
 // The top bar names the account and what is wrong with its data; the bottom line
 // says what a change would do in it; "Parts and settings" carries the update
 // notes and the look. What is in the bar, part by part, is frame.spec.ts.
 //
 // THE WRITE WORDS ARE THE ONE PART WORTH BREAKING ON PURPOSE. They are the fact
-// an operator needs before pressing Provision, which makes a stale or invented answer worse than none:
+// an operator needs before making a change, which makes a stale or invented answer worse than none:
 // "Changes allowed" left on screen after a revoke, or "Read-only" painted when
 // the read failed, would each be a false statement about a tenant. So the tests
 // below drive every outcome — read-only, allowed, unknown, a failed read, a
@@ -215,18 +217,25 @@ test('an older answer cannot land after a newer one', async ({ page }) => {
   await expect(chip(page)).toHaveText('Look only');
 });
 
-test('switching to read-write from the Provision page updates the chip', async ({ page }) => {
+test('allowing changes from a job’s preview updates the chip', async ({ page }) => {
   let writable = false;
+  await page.route('**/api/dns/zones*', (route) => json(route, { zones: [{ id: 'dns/auth_zone/a', fqdn: 'a.example.' }] }));
+  await page.route('**/api/dns/records', (route) => json(route, { ok: true, dry_run: true, record: { name_in_zone: 'www', type: 'A' } }));
   await page.route('**/api/vault/write-target*', (route) => json(route, writeTarget({ writable })));
   await page.route('**/api/vault/tenant-writable', (route) => {
     writable = true;
     return json(route, { ok: true });
   });
-  await page.goto('/#provision');
+  const job = await startJob(page, 'dns');
   await expect(chip(page)).toHaveText('Look only');
 
-  await page.getByRole('button', { name: 'Allow changes' }).click();
-  await page.getByRole('button', { name: 'Yes, allow changes' }).click();
+  await pickOption(job.getByRole('combobox', { name: 'Zone', exact: true }), 'dns/auth_zone/a');
+  await nextStep(job, 3, 'Details');
+  await job.getByRole('textbox', { name: 'Name', exact: true }).fill('www');
+  await job.getByRole('textbox', { name: 'Value', exact: true }).fill('192.0.2.10');
+  await nextStep(job, 4, 'Check what will be made');
+  await job.getByRole('switch', { name: 'Allow changes' }).click();
+  await job.getByRole('button', { name: 'Yes, allow changes' }).click();
   await expect(chip(page)).toHaveText('Changes allowed');
 });
 

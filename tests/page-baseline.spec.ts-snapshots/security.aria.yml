@@ -8,8 +8,6 @@
   - tabpanel "Requests":
     - textbox "Filter names or devices"
     - text: "/Last hour: \\d+ blocked · 3 critical or high/"
-    - link "Block websites":
-      - /url: "#lists"
     - link "Risky names":
       - /url: "#protected-names"
     - table "Latest requests":

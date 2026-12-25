@@ -123,20 +123,22 @@ func TestChangeRef_DeleteNeedsRefAndIsAudited(t *testing.T) {
 }
 
 // Streams carry the ref in the query, because EventSource cannot set headers.
+// No registered route is a stream that writes since Create a network moved to
+// Proxblox, so these use a made-up path the lock still treats as one.
 func TestChangeRef_StreamUsesQuery(t *testing.T) {
 	_, h, s := refGate(t, true)
 	rr := httptest.NewRecorder()
-	h.ServeHTTP(rr, refReq("GET", "/api/provision/stream?template=a&dry=0", "", ""))
+	h.ServeHTTP(rr, refReq("GET", "/api/edit/provision/stream?template=a&dry=0", "", ""))
 	if rr.Code != 428 || s.called {
 		t.Fatalf("stream without ref: %d called=%v", rr.Code, s.called)
 	}
 	rr = httptest.NewRecorder()
-	h.ServeHTTP(rr, refReq("GET", "/api/provision/stream?template=a&dry=0&change_ref=CHG9", "", ""))
+	h.ServeHTTP(rr, refReq("GET", "/api/edit/provision/stream?template=a&dry=0&change_ref=CHG9", "", ""))
 	if rr.Code != 200 || !strings.Contains(s.query, "change_ref=CHG9") {
 		t.Fatalf("stream with ref: %d query=%q", rr.Code, s.query)
 	}
 	rr = httptest.NewRecorder()
-	h.ServeHTTP(rr, refReq("GET", "/api/provision/stream?template=a&dry=0&change_ref=bad%20ref", "", ""))
+	h.ServeHTTP(rr, refReq("GET", "/api/edit/provision/stream?template=a&dry=0&change_ref=bad%20ref", "", ""))
 	if rr.Code != 428 {
 		t.Fatalf("malformed stream ref: %d", rr.Code)
 	}
@@ -150,11 +152,6 @@ func TestChangeRef_PreviewNeverAsks(t *testing.T) {
 	h.ServeHTTP(rr, refReq("POST", "/api/selfservice/allocate", body, ""))
 	if rr.Code != 200 || s.body != body {
 		t.Fatalf("form preview: %d body=%q", rr.Code, s.body)
-	}
-	rr = httptest.NewRecorder()
-	h.ServeHTTP(rr, refReq("GET", "/api/provision/stream?template=a&dry=1", "", ""))
-	if rr.Code != 200 || s.query != "template=a&dry=1" {
-		t.Fatalf("stream preview: %d query=%q", rr.Code, s.query)
 	}
 }
 
@@ -173,7 +170,7 @@ func TestChangeRef_OffChangesNothing(t *testing.T) {
 		t.Fatalf("without header, off: %d body=%q", rr.Code, s.body)
 	}
 	rr = httptest.NewRecorder()
-	h.ServeHTTP(rr, refReq("GET", "/api/provision/stream?template=a&dry=0", "", ""))
+	h.ServeHTTP(rr, refReq("GET", "/api/edit/provision/stream?template=a&dry=0", "", ""))
 	if rr.Code != 200 || s.query != "template=a&dry=0" {
 		t.Fatalf("stream, off: %d query=%q", rr.Code, s.query)
 	}
@@ -191,7 +188,7 @@ func TestChangeRef_OffDropsASmuggledRef(t *testing.T) {
 	if strings.Contains(s.body, "change_ref") {
 		t.Fatalf("body kept it: %s", s.body)
 	}
-	h.ServeHTTP(httptest.NewRecorder(), refReq("GET", "/api/provision/stream?template=a&dry=0&change_ref=X", "", ""))
+	h.ServeHTTP(httptest.NewRecorder(), refReq("GET", "/api/edit/provision/stream?template=a&dry=0&change_ref=X", "", ""))
 	if strings.Contains(s.query, "change_ref") {
 		t.Fatalf("query kept it: %s", s.query)
 	}

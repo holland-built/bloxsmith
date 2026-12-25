@@ -5,12 +5,11 @@ import (
 	"testing"
 )
 
-// Two questions Ask AI cannot look up, so it names the page that answers them.
-// The page names are the ones in the menu.
+// Direct people to the tool that can answer each question.
 func TestPromptNamesThePagesForMadeAndTemplate(t *testing.T) {
-	for _, want := range []string{"Made in Bloxsmith", "Compare a site"} {
+	for _, want := range []string{"Made in Bloxsmith", "Proxblox"} {
 		if !strings.Contains(aiSystem, want) {
-			t.Errorf("the prompt never names the page %q", want)
+			t.Errorf("the prompt never names %q", want)
 		}
 	}
 }

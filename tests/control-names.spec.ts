@@ -34,7 +34,7 @@ import { installBaselineWorld } from './page-fixtures';
 
 const TABS = [
   'overview', 'daily', 'network', 'dns', 'security', 'infra', 'incidents',
-  'audit', 'assets', 'automate?job=network&more=1', 'automate', 'drift', 'changes', 'automate?job=edit', 'ai',
+  'audit', 'assets', 'automate?job=ip&more=1', 'automate', 'automate?job=dns&more=1', 'changes', 'automate?job=edit', 'ai',
   // Risky names, and Charts on Reports: two more pages that carry controls.
   'protected-names', 'chart',
 ];
@@ -46,8 +46,8 @@ const TABS = [
 // page, the two pages added above take the sweep to 22.
 const HEADING: Record<string, string> = {
   overview: 'Overview', daily: 'Overview', network: 'Addresses', dns: 'DNS', security: 'Security', infra: 'Servers',
-  incidents: 'Overview', audit: 'History', assets: 'Devices', 'automate?job=network&more=1': 'Create a network',
-  automate: 'Make a change', drift: 'Compare a site', changes: 'History', 'automate?job=edit': 'Create or edit an item',
+  incidents: 'Overview', audit: 'History', assets: 'Devices', 'automate?job=ip&more=1': 'Reserve an IP',
+  automate: 'Make a change', 'automate?job=dns&more=1': 'Add a DNS record', changes: 'History', 'automate?job=edit': 'Create or edit an item',
   ai: 'Ask AI', 'protected-names': 'Risky names', chart: 'Charts',
 };
 // What three addresses open inside the page their heading names.
@@ -193,9 +193,9 @@ test('every select and input on every tab has an accessible name', async ({ page
     await openTab(page, tab);
     const res = await page.evaluate(() => {
       // The four routes to an accessible name that this app actually uses. An
-      // implicit wrapper counts: the Field component in Provision and
-      // SelfService renders a real <label> around its children, which is why
-      // those two tabs were already clean and are not touched by the fix.
+      // implicit wrapper counts: the Field component in SelfService renders a
+      // real <label> around its children, which is why it was already clean and
+      // is not touched by the fix.
       const named = (el: Element) =>
         !!(
           el.getAttribute('aria-label') ||

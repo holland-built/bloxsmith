@@ -1,22 +1,14 @@
 import { pickOption } from './pick-option';
 import { goToWizardStep, newEditorItem, checkWizard, wizard } from './wizard-helpers';
-import { test, expect, type Page, type Locator } from './fixtures';
+import { test, expect, type Locator } from './fixtures';
 import { installBaselineWorld } from './page-fixtures';
 
-// The change forms (Editor, Provision, Automate, Made, Drift, Reserve an IP),
-// from the 2026-11-25 screen audit. Each test names its finding (D1-D19, E7,
-// E11; "codex" for the extras from the second reviewer).
+// The change forms (Editor, Automate, Made, Reserve an IP), from the
+// 2026-11-25 screen audit. Each test names its finding (D1-D19, E7, E11).
 
 test.beforeEach(async ({ page }) => {
   await installBaselineWorld(page);
 });
-
-const SHELL = new Set(['/api/brand', '/api/update/check', '/api/vault/status', '/api/views', '/api/vault/write-target']);
-async function failReads(page: Page) {
-  await page.route('**/api/**', (r) => (SHELL.has(new URL(r.request().url()).pathname) || r.request().method() !== 'GET'
-    ? r.fallback()
-    : r.fulfill({ status: 502, contentType: 'application/json', body: '{"error":"upstream timeout"}' })));
-}
 
 // A disabled button must look disabled: not the bright accent fill, and the
 // not-allowed pointer. Its words must stay readable (3:1 against its fill).
@@ -49,7 +41,7 @@ async function looksDisabled(btn: Locator) {
 
 // ---------- Editor ----------
 
-test('D1: the Editor asks for a DNS view, address block and IP space by name, never an internal ID', async ({ page }) => {
+test('D1: the Editor asks for a DNS view and IP space by name, never an internal ID', async ({ page }) => {
   let sent: Record<string, unknown> | null = null;
   await page.route('**/api/edit/dns_zone', (r) => { sent = r.request().postDataJSON(); return r.fulfill({ json: { ok: true, dry_run: true, would_create: {} } }); });
   await page.goto('/#editor');
@@ -63,13 +55,6 @@ test('D1: the Editor asks for a DNS view, address block and IP space by name, ne
   await checkWizard(page);
   await expect.poll(() => sent).not.toBeNull();
   expect(sent).toMatchObject({ fqdn: 'lab.example.', view: 'dns/view/baseline-1' });
-
-  await goToWizardStep(page, 1);
-  await page.getByRole('button', { name: 'Network', exact: true }).click();
-  await newEditorItem(page);
-  await expect(form.getByRole('textbox', { name: /Address block ID/ })).toHaveCount(0);
-  await pickOption(form.getByRole('combobox', { name: 'IP space' }), { label: 'Baseline Space' });
-  await expect(form.getByRole('combobox', { name: 'Address block' }).locator('option', { hasText: '10.10.0.0/16' })).toHaveCount(1);
 
   await goToWizardStep(page, 1);
   await page.getByRole('button', { name: 'Address block', exact: true }).click();
@@ -102,70 +87,6 @@ test('D15: Editor titles are in sentence case and optional fields say so', async
   await expect(form.getByRole('textbox', { name: 'Comment (optional)' })).toBeVisible();
 });
 
-// ---------- Provision ----------
-
-test('D3: Provision shows no role until it is known, and then in sentence case', async ({ page }) => {
-  let answer: (() => void) | null = null;
-  const held = new Promise<void>((res) => { answer = res; });
-  await page.route('**/api/whoami', async (r) => { await held; return r.fulfill({ json: { actor: 'a', role: 'admin', tenant: 't', token_auth: false } }); });
-  await page.goto('/#provision');
-  await expect(page.locator('main h1')).toHaveText('Create a network');
-  await expect(page.getByText(/viewer/i)).toHaveCount(0);
-  answer!();
-  const badge = page.locator('[data-role-badge]');
-  await expect(badge).toHaveText('Admin');
-  const { rad, h } = await badge.evaluate((el) => ({ rad: parseFloat(getComputedStyle(el).borderTopLeftRadius), h: el.getBoundingClientRect().height }));
-  expect(rad).toBeLessThan(h / 2);
-});
-
-test('D3: a failed role check never shows Viewer', async ({ page }) => {
-  await page.route('**/api/whoami', (r) => r.fulfill({ status: 502, json: { error: 'x' } }));
-  await page.goto('/#provision');
-  await expect(page.locator('main h1')).toHaveText('Create a network');
-  await page.waitForTimeout(500);
-  await expect(page.getByText(/viewer/i)).toHaveCount(0);
-});
-
-test('D9: the device count lines up with the other rows on a wide screen', async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto('/#provision');
-  const devices = page.locator('[data-devices-input]');
-  const name = page.getByRole('textbox', { name: 'Name' });
-  await expect(devices).toBeVisible();
-  const d = (await devices.boundingBox())!;
-  const n = (await name.boundingBox())!;
-  expect(Math.abs(d.x - n.x)).toBeLessThan(2);
-  expect(Math.abs(d.width - n.width)).toBeLessThan(2);
-});
-
-test('D9: each load error sits under its own field', async ({ page }) => {
-  await failReads(page);
-  await page.goto('/#provision');
-  const space = page.getByRole('group', { name: 'IP space', exact: true });
-  await expect(space.getByText(/Could not load IP spaces/)).toBeVisible({ timeout: 20_000 });
-});
-
-// Beside Automate's job list since 2026-12-01: the full form fills the job's column.
-test('D10: Provision uses the page width', async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto('/#provision');
-  const job = page.locator('[data-automate-job="network"]');
-  await expect(job.locator('[data-provision-page]')).toBeVisible();
-  const [w, col] = await job.evaluate((el) => [el.querySelector('[data-provision-page]')!.getBoundingClientRect().width, el.getBoundingClientRect().width]);
-  expect(w).toBeGreaterThan(col - 2);
-  // One column down the middle of the page: far wider than half the screen, and never past it.
-  expect(w).toBeGreaterThan(900);
-  expect(w).toBeLessThanOrEqual(col);
-});
-
-test('codex D12: the Live log says nothing can run while the IP spaces failed to load', async ({ page }) => {
-  await failReads(page);
-  await page.goto('/#provision');
-  await expect(page.getByText(/Could not load IP spaces/)).toBeVisible({ timeout: 20_000 });
-  await expect(page.getByText('Output appears here when you preview or apply.')).toHaveCount(0);
-  await expect(page.getByText('Nothing can run until the IP spaces load.')).toBeVisible();
-});
-
 // ---------- Automate ----------
 
 // Find item left Automate on 2026-12-01 (the header box looks things up).
@@ -177,13 +98,13 @@ test('D5, D18: Plan it looks disabled while empty', async ({ page }) => {
 test('D19: a failed Plan it is announced', async ({ page }) => {
   await page.route('**/api/desk/plan', (r) => r.fulfill({ status: 500, json: { error: 'The AI did not answer.' } }));
   await page.goto('/#automate?job=describe');
-  await page.getByRole('textbox', { name: 'Describe the job' }).fill('make a network');
+  await page.getByRole('textbox', { name: 'Describe the job' }).fill('reserve an IP for a printer');
   await page.getByRole('button', { name: 'Plan it' }).click();
   await expect(page.getByRole('alert').filter({ hasText: 'The AI did not answer.' })).toBeVisible();
 });
 
 test('the IP space question is one control, with no suggestion buttons over it', async ({ page }) => {
-  await page.goto('/#provision');
+  await page.goto('/#automate?job=ip&more=1');
   const field = page.locator('[data-automate-job]:not([hidden])').getByRole('group', { name: 'IP space', exact: true });
   await expect(field.getByRole('combobox', { name: 'IP space' })).toBeVisible({ timeout: 20_000 });
   await expect(field.getByRole('button')).toHaveCount(0);
@@ -207,43 +128,6 @@ test('E11: Made\'s find fields line up with the panel title', async ({ page }) =
   const t = (await title.boundingBox())!;
   const w = (await what.boundingBox())!;
   expect(Math.abs(w.x - t.x)).toBeLessThan(2);
-});
-
-// ---------- Drift ----------
-
-test('D12: Compare a site says why Compare is greyed', async ({ page }) => {
-  await page.goto('/#drift');
-  await expect(page.getByRole('button', { name: 'Compare', exact: true })).toBeDisabled();
-  await expect(page.getByText('To compare, pick a template.')).toBeVisible();
-});
-
-test('D16: the greyed Compare is readable in the light theme', async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem('theme', 'light'));
-  await page.goto('/#drift');
-  await looksDisabled(page.getByRole('button', { name: 'Compare', exact: true }));
-});
-
-test('D14: Drift results use plain sentence-case words', async ({ page }) => {
-  await page.route('**/api/templates', (r) => r.fulfill({ json: [
-    { name: 'baseline-site', type: 'site', site: 'baseline-site', region: 'baseline-region', environment: 'test', valid: true },
-    { name: 'bare', type: 'site', site: 'bare', valid: true },
-  ] }));
-  const drifts = Array.from({ length: 7 }, (_, i) => ({ category: 'subnets', severity: 'warning', message: `subnet ${i} missing from Infoblox` }));
-  let reply: Record<string, unknown> = { found: true, site: 'baseline-site', drifted: true, drifts };
-  await page.route('**/api/drift/check', (r) => r.fulfill({ json: reply }));
-  await page.goto('/#drift');
-  const tpl = page.getByRole('combobox', { name: 'Template' });
-  await expect(tpl.locator('option', { hasText: 'bare' })).toHaveText('bare');
-  await pickOption(tpl, 'baseline-site');
-  await page.getByRole('button', { name: 'Compare', exact: true }).click();
-  await expect(page.getByText('7 differences')).toBeVisible();
-  await expect(page.getByText('Networks', { exact: true })).toBeVisible();
-  await page.getByRole('button', { name: '+1 more' }).click();
-  await expect(page.getByRole('button', { name: 'Show less' })).toBeVisible();
-  reply = { found: true, site: 'baseline-site', drifted: false, drifts: [] };
-  await page.getByRole('button', { name: 'Compare again', exact: true }).click();
-  await expect(page.getByText('Matches the template')).toBeVisible();
-  await expect(page.getByText(/in-sync|no drift items/)).toHaveCount(0);
 });
 
 // ---------- Reserve an IP ----------
@@ -271,50 +155,6 @@ test('D6: the retained address form says its button appears after Preview', asyn
 
 test('D16: the shared greyed Next is readable in the light theme', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('theme', 'light'));
-  await page.goto('/#automate?job=network');
+  await page.goto('/#automate?job=ip');
   await looksDisabled(page.locator('[data-automate-job]:not([hidden])').getByRole('button', { name: 'Next', exact: true }));
-});
-
-test('D6: the size line under the device count has no "/24:" in front', async ({ page }) => {
-  await page.goto('/#provision');
-  await expect(page.locator('[data-size-words]')).toHaveText('256 addresses, 254 usable by devices');
-});
-
-// ---------- Same-address blocks in two IP spaces (review, round 3) ----------
-
-test('D1: a subnet\'s address block is picked within one IP space, so same-address blocks cannot be confused', async ({ page }) => {
-  await page.route('**/api/ipam/spaces*', (r) => r.fulfill({ json: { spaces: [
-    { id: 'ipam/ip_space/a', name: 'Space A' }, { id: 'ipam/ip_space/b', name: 'Space B' }] } }));
-  const A = { id: 'ipam/address_block/in-a', address: '10.0.0.0', cidr: 16, name: 'lab' };
-  const B = { id: 'ipam/address_block/in-b', address: '10.0.0.0', cidr: 16, name: 'lab' };
-  await page.route('**/api/ipam/blocks*', (r) => {
-    const space = new URL(r.request().url()).searchParams.get('space');
-    return r.fulfill({ json: { blocks: space === 'ipam/ip_space/a' ? [A] : space === 'ipam/ip_space/b' ? [B] : [A, B] } });
-  });
-  let sent: Record<string, unknown> | null = null;
-  await page.route('**/api/edit/subnet', (r) => { sent = r.request().postDataJSON(); return r.fulfill({ json: { ok: true, dry_run: true, would_create: {} } }); });
-  await page.goto('/#editor?type=subnet');
-  await newEditorItem(page);
-  const form = page.locator('[data-editor-form]');
-  const blocks = form.getByRole('combobox', { name: 'Address block' });
-  await expect(blocks).toBeDisabled();
-  await pickOption(form.getByRole('combobox', { name: 'IP space' }), { label: 'Space A' });
-  await expect(blocks.locator('option')).toHaveCount(2);
-  await pickOption(blocks, 'ipam/address_block/in-a');
-  // Every option that can be picked reads differently from the others.
-  const labels = (await blocks.locator('option').allTextContents()).slice(1);
-  expect(new Set(labels).size).toBe(labels.length);
-
-  await pickOption(form.getByRole('combobox', { name: 'IP space' }), { label: 'Space B' });
-  await expect(blocks).toHaveValue('');
-  await expect(blocks.locator('option[value="ipam/address_block/in-a"]')).toHaveCount(0);
-  await expect(blocks.locator('option')).toHaveCount(2);
-  await pickOption(blocks, 'ipam/address_block/in-b');
-  await form.getByRole('spinbutton', { name: 'How many devices need an address?' }).fill('50');
-  await checkWizard(page);
-  await expect.poll(() => sent).not.toBeNull();
-  expect(sent).toMatchObject({ block_id: 'ipam/address_block/in-b', cidr: 26 });
-  // The space only narrows the list; the network create does not take it.
-  expect(sent).not.toHaveProperty('space');
-  expect(sent).not.toHaveProperty('block_space');
 });

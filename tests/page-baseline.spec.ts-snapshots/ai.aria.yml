@@ -10,7 +10,6 @@
   - group "Do a job":
     - heading "Do a job" [level=4]
     - button /Get an IP address for printer-\d+/
-    - button /Make a network for \d+ devices called lab-cameras/
   - group "Ask about your network":
     - heading "Ask about your network" [level=4]
     - button /Which subnets are over \d+% full\?/

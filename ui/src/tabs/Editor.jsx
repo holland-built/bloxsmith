@@ -46,10 +46,6 @@ const FIELD_SPECS = {
   },
   subnet: {
     label: 'Network', endpoint: '/api/edit/subnet', fields: [
-      // The IP space only narrows the block list (listOnly: never sent). Two
-      // blocks can share an address in different spaces, and the block list
-      // does not say which space each is in, so blocks are picked within one.
-      { key: 'block_space', label: 'IP space', kind: 'space', required: true, listOnly: true },
       { key: 'block_id', label: 'Address block', kind: 'block', required: true },
       { key: 'cidr', label: 'How many devices need an address?', kind: 'devices', required: true },
       { key: 'name', label: 'Name', kind: 'text' },
@@ -109,7 +105,7 @@ const PICK_ONE = { view: 'a DNS view', block: 'an address block', space: 'an IP 
 
 // A list picker for one ID field. A value the list does not hold (the list
 // failed, or an item from a search) stays shown as itself, never dropped.
-function PickField({ f, value, onChange, api, options, error, disabled, title, optional, placeholder }) {
+function PickField({ f, value, onChange, api, options, error, disabled, title, optional }) {
   const lid = `ed-l-${f.key}`
   const eid = `ed-missing-${f.key}`
   const opts = value && !options.some((o) => o.value === value) ? [...options, { value, label: value }] : options
@@ -130,7 +126,7 @@ function PickField({ f, value, onChange, api, options, error, disabled, title, o
       <span id={lid}>{f.label}{optional ? ' (optional)' : ''}</span>
       <div className="flex flex-col gap-1">
         <FilterSelect label={f.label} value={value} onChange={onChange} options={opts} disabled={disabled}
-          placeholder={placeholder || (api.loading ? 'Loading…' : `Pick ${PICK_ONE[f.kind]}`)} />
+          placeholder={api.loading ? 'Loading…' : `Pick ${PICK_ONE[f.kind]}`} />
         {error && <FieldError id={eid}>{error}</FieldError>}
         <FetchError error={api.error} stale={options.length > 0} what={PICK_WORDS[f.kind]} />
       </div>
@@ -142,7 +138,7 @@ const EDIT_UPDATE_TYPES = ['dns_zone', 'subnet', 'dhcp_range', 'host']
 
 // Fields Infoblox won't change on an existing item through this form (the
 // server's update ignores them), so they are read-only while updating.
-const UPDATE_FIXED = { dns_zone: ['fqdn', 'view'], subnet: ['block_space', 'block_id', 'cidr'], dhcp_range: ['space'] }
+const UPDATE_FIXED = { dns_zone: ['fqdn', 'view'], subnet: ['block_id', 'cidr'], dhcp_range: ['space'] }
 
 // What each type's search actually matches; Infoblox refuses a partial match
 // on subnet and range addresses, so those take a full IP.
@@ -376,13 +372,9 @@ export default function Editor({ start: params = {}, ro = false, tenant }) {
   // Each list is read only while a form that needs it is open.
   const needs = (kind) => !!spec?.fields.some((f) => f.kind === kind)
   const viewsApi = useApi(needs('view') ? '/api/dns/zones' : null, SHARE_PICKER)
-  // A new subnet's blocks come from the IP space picked above them. An existing
-  // subnet's block cannot change, so all blocks are read only to name it.
   const isUpdate = !!editId.trim() && EDIT_UPDATE_TYPES.includes(type)
-  const blockSpace = fields.block_space || ''
-  const blocksApi = useApi(!needs('block') ? null
-    : blockSpace ? `/api/ipam/blocks?space=${encodeURIComponent(blockSpace)}`
-    : isUpdate ? '/api/ipam/blocks' : null)
+  // The parent block is read-only on an existing network.
+  const blocksApi = useApi(type === 'subnet' && isUpdate ? '/api/ipam/blocks' : null)
   const spacesApi = useApi(needs('space') || needs('space_name') ? '/api/ipam/spaces' : null, SHARE_PICKER)
   // The block-tags form: the picked IP space's blocks, for their addresses.
   // Only that space's: two spaces can hold the same address, and the server
@@ -451,7 +443,6 @@ export default function Editor({ start: params = {}, ro = false, tenant }) {
         // A field emptied on purpose is sent empty, which clears it.
         if (raw == null || raw === '') { body[f.key] = f.key === 'tags' ? {} : ''; return }
       } else if (raw == null || raw === '') return
-      if (f.listOnly) return
       if (f.key === 'tags') body.tags = parseTags(raw)
       else if (f.key === 'addresses') body.addresses = hostAddresses(raw, fields.spaces)
       else if (f.kind === 'block_addr') {
@@ -492,7 +483,7 @@ export default function Editor({ start: params = {}, ro = false, tenant }) {
   }
 
   function send(dry) {
-    if (!spec || status === 'busy' || (editId && type === 'address_block')) return
+    if (!spec || status === 'busy' || (type === 'subnet' && !isUpdate) || (editId && type === 'address_block')) return
     if (!dry && (ro || status !== 'previewed' || stale || writeKey !== previewedKey.current)) return
     if (mark.check()) return
     if (!isUpdate) {
@@ -736,7 +727,7 @@ export default function Editor({ start: params = {}, ro = false, tenant }) {
               onChange={(v) => { setField(f.key, v); if (f.key === 'ip_space') setFields((prev) => ({ ...prev, address: '' })) }} />)}
         </> : <>
           {editId && <p>Item selected. Press Next to see its details.</p>}
-          {creating ? <p>You are making a new {nounOf(spec.label)}.</p> :
+          {type === 'subnet' ? <p>To create a network, use Proxblox.</p> : creating ? <p>You are making a new {nounOf(spec.label)}.</p> :
             <button type="button" className="text-link underline self-start" onClick={() => {
               reset(); if (editId) setFields({}); setEditId(''); setLoaded(null); setCreating(true)
             }}>Make a new one</button>}
@@ -752,18 +743,10 @@ export default function Editor({ start: params = {}, ro = false, tenant }) {
           )}
           {spec.fields.filter((f) => type !== 'tags' || !['ip_space', 'address'].includes(f.key)).map((f) => (f.kind in PICK_WORDS ? (
             <PickField key={`${type}-${f.key}`} f={f} value={fields[f.key] || ''}
-              onChange={(v) => {
-                setField(f.key, v)
-                // A block from the old space is not in the new one.
-                if (f.key === 'block_space') setFields((prev) => ({ ...prev, block_id: '' }))
-              }}
+              onChange={(v) => setField(f.key, v)}
               api={pickApi[f.kind]} options={pickOptions[f.kind]} optional={anyRequired && !f.required}
               error={missingKey === f.key ? MISSING : ''}
-              // While a new space's blocks load, or after that load fails, the
-              // list may still hold the old space's blocks, so it cannot be picked from.
-              placeholder={f.kind === 'block' && !isUpdate && !blockSpace ? 'Pick an IP space first' : undefined}
-              disabled={(isUpdate && (UPDATE_FIXED[type] || []).includes(f.key)) ||
-                (f.kind === 'block' && !isUpdate && (!blockSpace || blocksApi.loading || !!blocksApi.error))}
+              disabled={isUpdate && (UPDATE_FIXED[type] || []).includes(f.key)}
               title={isUpdate && (UPDATE_FIXED[type] || []).includes(f.key) ? "Can't be changed on an existing one" : undefined} />
           ) : f.kind === 'devices' && !isUpdate && !isV6 ? (
             // A device count is only for making a new IPv4 network. It is a

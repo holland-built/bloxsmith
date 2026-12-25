@@ -38,7 +38,7 @@ test('counts jobs and objects made, by page', () => {
   }, RANGE)
   assert.equal(w.jobs, 4)
   assert.equal(w.objects, 6)
-  assert.deepEqual(w.bySource, [['Make a change', 1, 3, 'object', undefined], ['Block or allow websites', 2, 3, 'object', undefined], ['Create or edit an item', 1, 0, 'object', undefined]])
+  assert.deepEqual(w.bySource, [['Make a change', 1, 3, 'object', undefined], ['Website list changes', 2, 3, 'object', undefined], ['Create or edit an item', 1, 0, 'object', undefined]])
 })
 
 test('a runs list that failed to load is null (not checked), never 0', () => {

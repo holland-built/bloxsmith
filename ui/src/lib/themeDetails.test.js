@@ -119,7 +119,7 @@ test('tab styles no longer hard-code 8px or 9px corners', () => {
   for (const file of css) assert.doesNotMatch(read(file), /border(?:-[a-z]+)*-radius\s*:[^;}]*\b[89](?:\.0)?px\b/, file)
 })
 
-for (const file of ['components/DossierPage.jsx', 'components/DossierPanel.jsx', 'components/Palette.jsx', 'tabs/Incidents.jsx', 'tabs/Drift.jsx']) {
+for (const file of ['components/DossierPage.jsx', 'components/DossierPanel.jsx', 'components/Palette.jsx', 'tabs/Incidents.jsx']) {
   test(`${file}: small labels keep their written case`, () => {
     assert.doesNotMatch(read(file), /\buppercase\b|text-transform:\s*uppercase|textTransform:\s*['"]uppercase['"]/)
   })

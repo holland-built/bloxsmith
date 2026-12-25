@@ -6,7 +6,7 @@ import { writeFailureText } from '../lib/writeFailure.js'
 const ReadOnlySwitch = lazy(() => import('./ReadOnlySwitch.jsx'))
 
 // again: shown over a review, where allowing changes means previewing again.
-// The named account is carried through the confirmation, just as on Provision.
+// The named account is carried through the confirmation.
 // named: say which account it is, where nothing else on screen does.
 export default function WizardAccess({ onChanged, again = false, named = false }) {
   const [target, setTarget] = useState(null)

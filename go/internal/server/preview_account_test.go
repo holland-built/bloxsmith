@@ -34,8 +34,6 @@ var previewedWrites = map[string]previewedWrite{
 		func(d *Deps) func(http.ResponseWriter, *http.Request, map[string]any) { return d.editCreate }, nil},
 	"change an item": {"PATCH", "/api/edit/host/ipam/host/h-1", `{"comment":"new"}`,
 		func(d *Deps) func(http.ResponseWriter, *http.Request, map[string]any) { return d.editUpdate }, nil},
-	"block or allow websites": {"POST", "/api/lists/apply", `{"domains":["google.com"],"list":{"name":"top-sites"},"policy_id":7,"action":"action_block_nolog","position":0}`,
-		func(d *Deps) func(http.ResponseWriter, *http.Request, map[string]any) { return d.listsApply }, func() http.HandlerFunc { return listsUpstream(200) }},
 }
 
 // one record or host that can be read and changed, and any create.
@@ -80,7 +78,7 @@ func newPreviewedRun(t *testing.T, job previewedWrite) *previewedRun {
 		p.mu.Unlock()
 		up(w, r)
 	})
-	p.d.Provision = provision.New(p.d.Rest, "../../templates")
+	p.d.Provision = provision.New(p.d.Rest)
 	p.d.Dashboard = &dashboard.Service{Rest: p.d.Rest, Cache: cache.New()}
 	return p
 }

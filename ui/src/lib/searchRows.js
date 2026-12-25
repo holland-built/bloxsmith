@@ -4,7 +4,7 @@ import { oneBoxTarget } from './oneBox.js'
 const matches = (row, s) => row.label.toLowerCase().includes(s) || row.words?.includes(s)
 
 /**
- * The pages search may list. A job form (Reserve an IP, Create a network,
+ * The pages search may list. A job form (Reserve an IP,
  * Create or edit an item) is not one: each job starts from the row it changes,
  * so a job's name and its older words find the page that holds that row
  * (lib/pageNames.js), and search never opens a form.

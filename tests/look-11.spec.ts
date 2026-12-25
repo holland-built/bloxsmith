@@ -441,20 +441,20 @@ test('10: an item change with no clear answer cannot be sent again, also after a
 });
 
 for (const [what, status, answer, said] of [
-  ['made, but not read back', 201, { created_unreadable: true, accepted: true, resource: 'subnet', error: 'Infoblox made this subnet' }, 'The change was made, but Bloxsmith could not read it back.'],
-  ['answered without naming a network', 502, { created_unreadable: true, resource: 'subnet', error: 'Infoblox did not confirm this subnet (status 200): the network MAY EXIST. Look for it in this account' }, 'MAY EXIST'],
-] as const) test(`10: a network ${what} cannot be made a second time, also after a reload`, async ({ page }) => {
+  ['made, but not read back', 201, { created_unreadable: true, accepted: true, resource: 'address_block', error: 'Infoblox made this address block' }, 'The change was made, but Bloxsmith could not read it back.'],
+  ['answered without naming an address block', 502, { created_unreadable: true, resource: 'address_block', error: 'Infoblox did not confirm this address block (status 200): the address block MAY EXIST. Look for it in this account' }, 'MAY EXIST'],
+] as const) test(`10: an address block ${what} cannot be made a second time, also after a reload`, async ({ page }) => {
   await world(page);
   await page.unroute('**/api/ipam/spaces*');
   const posts: Record<string, unknown>[] = [];
-  await page.route('**/api/edit/subnet', (r) => {
+  await page.route('**/api/edit/address_block', (r) => {
     const b = r.request().postDataJSON(); posts.push(b);
     return r.fulfill(b.dry ? json({ ok: true, dry_run: true, account: HERE, would_create: {} }) : json(answer, status));
   });
-  await page.goto('/#editor?type=subnet');
+  await page.goto('/#editor?type=address_block');
   await newEditorItem(page);
   await pickOption(page.getByRole('combobox', { name: 'IP space' }), { label: 'Baseline Space' });
-  await pickOption(page.locator('[data-editor-form]').getByRole('combobox', { name: 'Address block' }), 'ipam/address_block/baseline-1');
+  await page.getByRole('textbox', { name: 'Address', exact: true }).fill('10.16.9.0');
   await page.getByRole('spinbutton', { name: 'How many devices need an address?' }).fill('50');
   await goToWizardStep(page, 4);
   const box = wizard(page);

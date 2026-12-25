@@ -1,10 +1,8 @@
 package edit
 
 import (
-	"errors"
 	"fmt"
 	"net/netip"
-	"strconv"
 	"strings"
 
 	"bloxsmith/internal/freecheck"
@@ -109,7 +107,8 @@ func (c *Client) ZoneUpdate(body M) (M, int) {
 
 // --- subnet ------------------------------------------------------------------
 
-func (c *Client) SubnetCreate(body M) (M, int) {
+// RestoreSubnet restores only the exact network saved in History.
+func (c *Client) RestoreSubnet(body M) (M, int) {
 	blockID := strOr(body, "block_id")
 	if blockID == "" {
 		return M{"ok": false, "error": "block_id is required"}, 400
@@ -129,382 +128,52 @@ func (c *Client) SubnetCreate(body M) (M, int) {
 		}
 	}
 	comment := strOr(body, "comment")
-	// cloud is the network job's "This network is for" choice. A cloud's own
-	// addresses are held back after the network is made, never in a preview.
-	cloud := strings.ToLower(strOr(body, "cloud"))
-	if msg := CloudSizeCheck(cloud, cidr); msg != "" {
-		return M{"ok": false, "error": msg}, 400
+	address := strOr(body, "address")
+	if address == "" {
+		return M{"ok": false, "error": "The saved network address is required."}, 400
 	}
-
-	// block_id is the one id in this package a human types by hand: the Editor
-	// tab renders it as a free-text field (ui/src/tabs/Editor.jsx, "Address
-	// Block ID"), and whatever is typed went straight into the outgoing path.
-	// Go's transport does not clean ".." out of a request path, so an id like
-	// "../../../atlas/v1/<something>" left this process intact and reached an
-	// arbitrary CSP path under the server's own tenant key — the same escape
-	// already closed for the DELETE routes (server/edit.go's editDelete).
-	//
-	// ObjectPath is the existing validator for exactly this and accepts both id
-	// shapes, so a full-form "ipam/address_block/<uuid>" produces a
-	// byte-identical path to before. A BARE id changes: it used to build
-	// /api/ddi/v1/<uuid>/nextavailablesubnet, which names no CSP object, and now
-	// gets its kind prefix like every other id in this package.
-	//
-	// Validated once, ahead of the dry branch, so the preview and the live
-	// create agree about which requests are acceptable and neither can be aimed
-	// somewhere else.
 	blockPath, err := ObjectPath("ipam/address_block", blockID)
 	if err != nil {
 		return M{"ok": false, "error": "invalid block id"}, 400
 	}
 
-	// Infoblox's nextavailablesubnet looks only inside the block's own
-	// space, so its pick is checked against everything in use, in the
-	// preview and again on the live run.
 	block, space, msg, bstatus := c.blockOf(blockPath)
 	if bstatus != 0 {
 		return M{"ok": false, "error": msg}, bstatus
 	}
 
-	// Restore supplies an exact address. Never substitute the next free one.
-	if address := strOr(body, "address"); address != "" {
-		pick, err := netip.ParsePrefix(fmt.Sprintf("%s/%d", address, cidr))
-		if err != nil || pick != pick.Masked() || pick.Bits() < block.Bits() || !block.Contains(pick.Addr()) {
-			return M{"ok": false, "error": "The saved network address must be inside its address block."}, 400
-		}
-		if requested := strOr(body, "space"); requested != "" && requested != space {
-			return M{"ok": false, "error": "The address block is no longer in the saved IP space."}, 409
-		}
-		lo, hi := freecheck.Bounds(pick)
-		snap, fail, status := c.inUse(freecheck.All, false, lo, hi)
-		if fail != nil {
-			return fail, status
-		}
-		check := snap.CheckPrefix(space, pick, block)
-		if !check.Free {
-			return notFree(snap, pick.String(), check.Reason, truthyDry(body["dry"])), 409
-		}
-		create := M{"address": address, "cidr": cidr, "space": space, "name": name, "comment": comment, "tags": tags}
-		if disabled, ok := body["disabled"].(bool); ok {
-			create["disabled"] = disabled
-		}
-		if truthyDry(body["dry"]) {
-			return M{"ok": true, "dry_run": true, "would_create": create}, 200
-		}
-		stampLive(create, refOf(body))
-		resp, status, _ := c.Rest.Write("POST", "/api/ddi/v1/ipam/subnet", create, nil)
-		if writeUnreadable(resp, status) {
-			return createdUnreadable("subnet", status, ""), status
-		}
-		if status != 200 && status != 201 {
-			return M{"ok": false, "error": writeFailed("create", status), "detail": resp}, statusOr(status, 502)
-		}
-		return M{"ok": true, "subnet": resultOrSelf(resp)}, status
+	pick, err := netip.ParsePrefix(fmt.Sprintf("%s/%d", address, cidr))
+	if err != nil || pick != pick.Masked() || pick.Bits() < block.Bits() || !block.Contains(pick.Addr()) {
+		return M{"ok": false, "error": "The saved network address must be inside its address block."}, 400
 	}
-
+	if requested := strOr(body, "space"); requested != "" && requested != space {
+		return M{"ok": false, "error": "The address block is no longer in the saved IP space."}, 409
+	}
+	lo, hi := freecheck.Bounds(pick)
+	snap, fail, status := c.inUse(freecheck.All, false, lo, hi)
+	if fail != nil {
+		return fail, status
+	}
+	check := snap.CheckPrefix(space, pick, block)
+	if !check.Free {
+		return notFree(snap, pick.String(), check.Reason, truthyDry(body["dry"])), 409
+	}
+	create := M{"address": address, "cidr": cidr, "space": space, "name": name, "comment": comment, "tags": tags}
+	if disabled, ok := body["disabled"].(bool); ok {
+		create["disabled"] = disabled
+	}
 	if truthyDry(body["dry"]) {
-		blo, bhi := freecheck.Bounds(block.Masked())
-		snap, fail, fstatus := c.inUse(freecheck.All, true, blo, bhi)
-		if fail != nil {
-			return fail, fstatus
-		}
-		// GetStrict so a failed preview is DETECTABLE — but it must still
-		// never abort the dry run: the real creation path below uses
-		// Rest.Write with its own status check, so nothing here can create a
-		// false duplicate. What changes is that a failed preview is now
-		// reported as "unavailable" (with an operator-safe reason) instead of
-		// leaving subnetAddr blank, which used to be indistinguishable from a
-		// genuine "no address available in this block" result.
-		preview, err := c.Rest.GetStrict(blockPath+"/nextavailablesubnet",
-			map[string]string{"cidr": strconv.Itoa(cidr), "count": "1"})
-		subnetAddr := ""
-		var skipped []freecheck.Skip
-		var warns []freecheck.Warning
-		would := M{"cidr": cidr, "name": name, "comment": comment, "tags": tags}
-		switch {
-		case err != nil:
-			// Case 3: the lookup failed outright — "address" gets an
-			// obviously-not-real placeholder, never a blank value that could
-			// be mistaken for a genuine (if empty) result.
-			subnetAddr = "(unavailable)"
-			reason := err.Error()
-			if ue, ok := err.(*rest.UpstreamError); ok {
-				reason = ue.Public()
-			}
-			would["address_preview"] = "unavailable"
-			would["reason"] = reason
-		case len(preview) == 0:
-			// Case 2: the lookup succeeded but found nothing — a legitimate
-			// "block is full", kept distinct from a broken lookup.
-			would["address_preview"] = "none-available"
-		default:
-			// Case 1: Infoblox's pick, if it is free in every space. If not,
-			// the lowest free one instead, and skipped says why.
-			subnetAddr = pyStr(asMap(preview[0])["address"])
-			pick, perr := netip.ParsePrefix(fmt.Sprintf("%s/%d", subnetAddr, cidr))
-			if perr != nil {
-				break
-			}
-			// Infoblox's pick when it is free here and nothing in another IP
-			// space overlaps it. Otherwise the clean-first search's pick: a
-			// clean one whenever one exists (the live run then replaces a
-			// warned pick of Infoblox's with it), else the warned one.
-			r := snap.CheckPrefix(space, pick, block)
-			warns = r.Warnings
-			if !r.Free || len(r.Warnings) > 0 {
-				// With no clean one, Infoblox's warned pick stands.
-				if ours, w, more, ok := snap.NextFreePrefix(space, block, cidr); !r.Free || (ok && len(w) == 0) {
-					reason := r.Reason
-					if r.Free {
-						reason = freecheck.SharedReason(r.Warnings)
-					}
-					skipped = append(skipped, freecheck.Skip{Candidate: pick.String(), Reason: reason})
-					skipped = append(skipped, more...)
-					if !ok {
-						subnetAddr = ""
-						would["address_preview"] = "none-available"
-						break
-					}
-					subnetAddr, warns = ours.Addr().String(), w
-				}
-			}
-		}
-		would["address"] = subnetAddr
-		if pfx, err := netip.ParsePrefix(fmt.Sprintf("%s/%d", subnetAddr, cidr)); err == nil && CloudHeld(cloud, pfx) != nil {
-			would["cloud"], would["held"] = cloud, CloudHeld(cloud, pfx)
-		}
-		return M{"ok": true, "dry_run": true, "would_create": would,
-			"checked": snap.Counts.MapWith(warns), "skipped": freecheck.SkipList(skipped), "warnings": freecheck.WarnList(warns)}, 200
+		return M{"ok": true, "dry_run": true, "would_create": create}, 200
 	}
-
-	resp, status, _ := c.Rest.Write("POST", blockPath+"/nextavailablesubnet",
-		nil, map[string]string{"cidr": strconv.Itoa(cidr), "count": "1"})
+	stampLive(create, refOf(body))
+	resp, status, _ := c.Rest.Write("POST", "/api/ddi/v1/ipam/subnet", create, nil)
 	if writeUnreadable(resp, status) {
-		// nextavailablesubnet carved a subnet out of the block and we cannot
-		// read which one. No id means the tagging PATCH below cannot run
-		// either, so the subnet is invisible to teardown as well — both facts
-		// go in the message rather than being flattened into "create failed".
-		return createdUnreadable("subnet", status,
-			"Its teardown tags could not be applied either, so no tag filter will find it"), status
+		return createdUnreadable("subnet", status, ""), status
 	}
 	if status != 200 && status != 201 {
 		return M{"ok": false, "error": writeFailed("create", status), "detail": resp}, statusOr(status, 502)
 	}
-	rows := respAddresses(resp) // same results/result unwrap shape
-	var subnet M
-	if len(rows) > 0 {
-		subnet = asMap(rows[0])
-	}
-	sid := ""
-	if subnet != nil {
-		sid = pyStr(subnet["id"])
-	}
-	if sid == "" {
-		// A 2xx naming no subnet says nothing about whether one was carved out.
-		return createdMaybe("subnet", status,
-			"Its teardown tags could not be applied either, so no tag filter will find it"), unclearStatus(status)
-	}
-	scidr := cidr
-	if v, ok := intCoerce(subnet["cidr"]); ok {
-		scidr = v
-	}
-	// A fresh read of only what overlaps the pick. It also reads back the
-	// new subnet itself, which is not a clash. A pick that clashes, or that
-	// cannot be checked, was made a moment ago by this request and is removed
-	// rather than left on the network.
-	made, perr := netip.ParsePrefix(fmt.Sprintf("%s/%d", pyStr(subnet["address"]), scidr))
-	out := M{"ok": false}
-	reason, warns := c.recheckSubnet(out, space, made, perr, sid, block)
-	if reason == "" && len(warns) > 0 {
-		// Infoblox's pick is shared with another IP space. When a clean one
-		// exists (the one the preview offered), it is made instead: Infoblox
-		// would pick the same shared one again, so the clean one is created
-		// by its address, and the shared pick is removed first.
-		if res, st, done := c.replaceSharedSubnet(space, block, made, sid); done {
-			if st != 0 {
-				return res, st
-			}
-			subnet, sid = res, pyStr(res["id"])
-		}
-	}
-	if reason != "" {
-		label := fmt.Sprintf("%s/%d", pyStr(subnet["address"]), scidr)
-		out["error"] = fmt.Sprintf("Infoblox picked %s, but %s, so it was removed. Preview again", label, reason)
-		if dpath, derr := ObjectPath("ipam/subnet", sid); derr != nil {
-			out["id"], out["error"] = sid, fmt.Sprintf("Infoblox picked %s, but %s. Remove it under Create or edit an item", label, reason)
-		} else if _, dst, _ := c.Rest.Write("DELETE", dpath, nil, nil); dst != 200 && dst != 204 && dst != 404 {
-			out["id"], out["error"] = sid, fmt.Sprintf("Infoblox picked %s, but %s, and %s", label, reason, cleanupLeft(dst))
-		}
-		return out, 409
-	}
-
-	ref := refOf(body)
-	patchBody := M{"tags": withMadeTagRef(tags, ref)}
-	if name != "" {
-		patchBody["name"] = name
-	}
-	if comment != "" || ref != "" {
-		patchBody["comment"] = stampComment(comment, ref)
-	}
-	// The subnet now EXISTS on the live tenant. This PATCH is what makes it
-	// findable again: site teardown selects subnets by tag filter
-	// (_tfilter Site=="<site>", provision/decommission.go), so a subnet that
-	// never gets its tags matches no teardown query, ever.
-	//
-	// Exactly ONE extra attempt, no loop and no backoff. Why one: the PATCH is
-	// idempotent (writing the same tags twice ends in the same state), and the
-	// most plausible failure here is a transient upstream blip, which a single
-	// immediate retry clears. Why not more: this runs inside an operator's
-	// synchronous HTTP request, so a loop or a sleep would hold that request
-	// open against a tenant that is already misbehaving; if two consecutive
-	// writes fail, the fault is not transient and further attempts only delay
-	// the honest error. Note the real failure rate of this path is UNKNOWN — no
-	// occurrence has been observed in production, so the retry is bounded to
-	// the cheapest useful size rather than tuned to evidence we do not have.
-	//
-	// Deliberately NOT done: deleting the just-created subnet. A code-fired
-	// destructive DELETE at the exact moment the tenant is already failing is
-	// the wrong reflex — and the same compensating-delete pattern in
-	// SelfserviceAllocate was broken for its entire life before being fixed.
-	presp, pstatus, perr := c.Rest.Write("PATCH", "/api/ddi/v1/"+sid, patchBody, nil)
-	// A refused retry does not undo a first write that may have landed.
-	tagUnclear := false
-	// An MCP approval that ended unclear or turned down is never sent again
-	// (mcp/write.go): a second PATCH could make it twice.
-	mcpEnded := errors.Is(perr, rest.ErrWriteUnclear) || errors.Is(perr, rest.ErrFormDiffers) || errors.Is(perr, rest.ErrApprovalMayWait)
-	if mcpEnded {
-		tagUnclear = !errors.Is(perr, rest.ErrFormDiffers)
-	} else if pstatus != 200 && pstatus != 201 {
-		tagUnclear = rest.UnclearFailure(pstatus)
-		presp, pstatus, _ = c.Rest.Write("PATCH", "/api/ddi/v1/"+sid, patchBody, nil)
-	}
-	if pstatus != 200 && pstatus != 201 {
-		// Still ok:false — a subnet that teardown cannot see is not a success.
-		// tagging_failed marks the one failure shape that nonetheless left a
-		// live object behind, so the route layer can audit the id instead of
-		// writing nothing at all (an orphan with no record it was created).
-		out := M{"ok": false, "error": fmt.Sprintf("network created but tagging failed (needed for teardown): %s", statusPhrase(pstatus)),
-			"detail": presp, "id": sid, "tagging_failed": true}
-		code := statusOr(pstatus, 502)
-		holdReason := "the network's tags failed first"
-		if tagUnclear || rest.UnclearFailure(pstatus) {
-			holdReason = "the network's tags got no clear answer first"
-			code = unclearStatus(pstatus)
-			out["error"] = "network created, but the tagging needed for teardown got no clear answer and may or may not have worked. Check its tags in Infoblox"
-		}
-		if held := CloudHeld(cloud, made.Masked()); perr == nil && held != nil {
-			notHeld := []any{}
-			for _, h := range held {
-				notHeld = append(notHeld, M{"address": h.Address, "label": h.Label, "reason": holdReason})
-			}
-			out["not_held"] = notHeld
-		}
-		return out, code
-	}
-	if r := asMap(presp); r != nil && asMap(r["result"]) != nil {
-		subnet = asMap(r["result"])
-	}
-	out = M{"ok": true, "subnet": subnet}
-	if cloud != "" && cloud != "none" {
-		// Counted from the network Infoblox made, which can differ from the
-		// one the preview showed.
-		got, err := netip.ParsePrefix(fmt.Sprintf("%s/%v", pyStr(subnet["address"]), subnet["cidr"]))
-		if err != nil {
-			got, err = made, perr
-		}
-		hspace := pyStr(subnet["space"])
-		if hspace == "" {
-			hspace = space
-		}
-		if err != nil {
-			out["hold_error"] = "Infoblox did not say which network it made, so none of " + cloudNames[cloud] + "'s addresses were held back"
-		} else {
-			out["held"], out["not_held"] = c.holdCloudAddresses(cloud, got, hspace, ref)
-		}
-	}
-	return out, 200
-}
-
-// recheckSubnet checks made, the subnet sid just created in space inside block,
-// against a fresh read around it. reason is why it must be removed, or "";
-// warns is what overlaps it only in another IP space. out gets checked and
-// skipped when it clashes.
-func (c *Client) recheckSubnet(out M, space string, made netip.Prefix, perr error, sid string, block netip.Prefix) (reason string, warns []freecheck.Warning) {
-	if perr != nil {
-		return "its address cannot be checked", nil
-	}
-	snap, err := freecheck.AroundPrefix(c.Rest, freecheck.All, made)
-	if err != nil {
-		return "what is already in use could not be read (" + freecheck.Public(err) + ")", nil
-	}
-	r := snap.Without(sid).CheckPrefix(space, made, block)
-	if !r.Free {
-		out["checked"] = snap.Counts.Map()
-		out["skipped"] = freecheck.SkipList([]freecheck.Skip{{Candidate: made.String(), Reason: r.Reason}})
-		return r.Reason, nil
-	}
-	return "", r.Warnings
-}
-
-// replaceSharedSubnet swaps made (sid), a subnet Infoblox picked that another
-// IP space also uses, for the lowest clean one in block, when one exists. done
-// is false when nothing changed: no clean one, it could not be looked for, or
-// the shared pick could not be removed; the shared pick then stands, warned.
-// Otherwise the shared pick is gone and res is the clean subnet (status 0), or
-// the failure (status set) with nothing left behind except where it says so.
-func (c *Client) replaceSharedSubnet(space string, block, made netip.Prefix, sid string) (res M, status int, done bool) {
-	clean, w, _, _, ok, err := freecheck.NextFreePrefixIn(c.Rest, false, space, block, made.Bits())
-	if err != nil || !ok || len(w) > 0 || clean == made {
-		return nil, 0, false
-	}
-	dpath, derr := ObjectPath("ipam/subnet", sid)
-	if derr != nil {
-		return nil, 0, false
-	}
-	if _, dst, _ := c.Rest.Write("DELETE", dpath, nil, nil); dst != 200 && dst != 204 && dst != 404 {
-		if !rest.UnclearFailure(dst) {
-			return nil, 0, false
-		}
-		// The shared pick may be gone or may not, so nothing is built on it.
-		return M{CreatedUnreadableKey: true, "pick_unknown": true, "id": sid, "address": made.String(), "error": fmt.Sprintf("Infoblox picked %s, which another IP space also uses, "+
-			"but it may or may not have been removed (%s). The clean %s was not made. Check it under Create or edit an item",
-			made, statusPhrase(dst), clean)}, unclearStatus(dst), true
-	}
-	label := clean.String()
-	resp, st, _ := c.Rest.Write("POST", "/api/ddi/v1/ipam/subnet",
-		M{"address": clean.Addr().String(), "cidr": clean.Bits(), "space": space}, nil)
-	if writeUnreadable(resp, st) {
-		return createdUnreadable("subnet", st, "Its teardown tags could not be applied either, so no tag filter will find it"), st, true
-	}
-	if st != 200 && st != 201 && rest.UnclearFailure(st) {
-		return M{"ok": false, "error": fmt.Sprintf("Infoblox picked %s, which another IP space also uses, so it was removed; "+
-			"%s may have been created, but Infoblox's answer was lost (%s). Check for it under Create or edit an item before trying again",
-			made, label, statusPhrase(st)), "detail": resp}, unclearStatus(st), true
-	}
-	if st != 200 && st != 201 {
-		return M{"ok": false, "error": fmt.Sprintf("Infoblox picked %s, which another IP space also uses, so it was removed; "+
-			"creating %s instead failed (%s). Preview again", made, label, statusPhrase(st)), "detail": resp}, statusOr(st, 502), true
-	}
-	sub := asMap(resultOrSelf(resp))
-	nid := pyStr(sub["id"])
-	out := M{"ok": false}
-	reason, _ := c.recheckSubnet(out, space, clean, nil, nid, block)
-	if nid == "" {
-		reason = "its id did not come back"
-	}
-	if reason != "" {
-		out["error"] = fmt.Sprintf("%s was made in place of %s, but %s, so it was removed. Preview again", label, made, reason)
-		if dp, e := ObjectPath("ipam/subnet", nid); e != nil {
-			out["id"], out["error"] = nid, fmt.Sprintf("%s was made in place of %s, but %s. Remove it under Create or edit an item", label, made, reason)
-		} else if _, dst, _ := c.Rest.Write("DELETE", dp, nil, nil); dst != 200 && dst != 204 && dst != 404 {
-			out["id"], out["error"] = nid, fmt.Sprintf("%s was made in place of %s, but %s, and %s", label, made, reason, cleanupLeft(dst))
-		}
-		return out, 409, true
-	}
-	if sub["address"] == nil {
-		sub["address"], sub["cidr"] = clean.Addr().String(), clean.Bits()
-	}
-	return sub, 0, true
+	return M{"ok": true, "subnet": resultOrSelf(resp)}, status
 }
 
 func (c *Client) SubnetUpdate(body M) (M, int) {
@@ -811,8 +480,7 @@ func (c *Client) applyUpdate(body M, id, objPath string, up M, fields, noun, key
 // --- dispatch (server.py:_EDIT_RESOURCES / _EDIT_RESULT_KEY) ------------------
 
 // Resource pairs each /api/edit/<resource> with its create/update builders.
-// address_block has no update (create/delete only). A nil field means the verb
-// is unsupported for that resource -> 404.
+// Networks are update/delete only. Address blocks are create/delete only.
 type Resource struct {
 	Create    func(M) (M, int)
 	Update    func(M) (M, int)
@@ -836,8 +504,7 @@ func (c *Client) Resources() map[string]Resource {
 	return map[string]Resource{
 		"dns_zone": {Create: c.ZoneCreate, Update: c.ZoneUpdate, ResultKey: "zone", Kind: "dns/auth_zone",
 			Identity: []string{"fqdn", "view"}},
-		"subnet": {Create: c.SubnetCreate, Update: c.SubnetUpdate, ResultKey: "subnet", Kind: "ipam/subnet",
-			Identity: []string{"block_id", "cidr", "name"}},
+		"subnet": {Update: c.SubnetUpdate, ResultKey: "subnet", Kind: "ipam/subnet"},
 		"address_block": {Create: c.BlockCreate, ResultKey: "block", Kind: "ipam/address_block",
 			Identity: []string{"address", "cidr", "space"}},
 		"dhcp_range": {Create: c.RangeCreate, Update: c.RangeUpdate, ResultKey: "range", Kind: "ipam/range",

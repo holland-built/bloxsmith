@@ -3,8 +3,8 @@
 //
 // Only jobs checked against that collection's module source get one
 // (github.com/infobloxopen/universal-ddi-ansible, plugins/modules, read
-// 2026-11-04): ipam_address and ipam_subnet take next_available_id, and
-// dns_record takes rdata keyed address, cname or text.
+// 2026-11-04): ipam_address takes next_available_id, and dns_record takes
+// rdata keyed address, cname or text.
 
 const q = (v) => JSON.stringify(String(v ?? '')) // a JSON string is a valid YAML string
 
@@ -46,22 +46,6 @@ export function playbookFor(job, input) {
         `        type: ${q(input.type)}`,
         '        rdata:',
         `          ${key}: ${q(input.value)}`,
-        '        state: present',
-      ]
-      break
-    }
-    case 'network': {
-      const cidr = Number(input.cidr)
-      if (!Number.isInteger(cidr) || cidr < 8 || cidr > 30) return ''
-      title = input.name ? `Make the network ${input.name}` : 'Create a network'
-      task = [
-        '    # Each run makes another network.',
-        `    - name: ${q(`Make the next free /${cidr} in the address block`)}`,
-        '      infoblox.universal_ddi.ipam_subnet:',
-        `        space: ${q(input.space)}`,
-        `        next_available_id: ${q(input.block_id)}`,
-        `        cidr: ${cidr}`,
-        ...(input.name ? [`        name: ${q(input.name)}`, '        tags:', `          Name: ${q(input.name)}`] : []),
         '        state: present',
       ]
       break

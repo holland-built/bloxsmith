@@ -21,6 +21,7 @@ const dhcp = { ok: true, errors: [], names: { wpad: [{ where: 'DHCP subnet 10.1.
 
 async function prepare(page, dhcpBody: unknown = dhcp) {
   await installBaselineWorld(page);
+  await page.route('**/api/lists/never-add', r => r.fulfill(json({ ok: true, tenant: 'lab/-', sites: [] })));
   const requests: { path: string; method: string }[] = [];
   await page.route('**/api/protected-names/comparison**', async route => {
     const request = route.request();
@@ -160,4 +161,37 @@ for (const theme of ['light', 'dark']) test(`DNS system field has the house fiel
   await page.goto('/#protected-names');
   await page.evaluate(t => document.documentElement.dataset.theme = t, theme);
   await expect(page.getByLabel('DNS system')).toHaveCSS('border-color', theme === 'light' ? 'rgb(125, 125, 125)' : 'rgb(143, 143, 143)');
+});
+
+test('Risky names adds and removes a name on this account and remembers each change', async ({ page }) => {
+  await prepare(page);
+  // Only suite.sh runs a disposable server with an isolated list. Other runs
+  // use a local fixture so this test never edits a user's safety list.
+  const isolated = process.env.VAULT_DIR === '/tmp/state' && process.env.INFOBLOX_API_KEY === 'e2e-no-upstream'
+    && process.env.NOC_BASE === 'http://localhost:8091';
+  let sites: string[] = [];
+  const edits: { tenant: string; action: string; site: string }[] = [];
+  await page.route('**/api/lists/never-add', async route => {
+    const req = route.request();
+    if (req.method() === 'POST') {
+      const body = req.postDataJSON();
+      edits.push(body);
+      sites = body.action === 'add' ? [...sites, body.site] : sites.filter(s => s !== body.site);
+    }
+    if (isolated) return route.continue();
+    await route.fulfill(json({ ok: true, tenant: 'lab/-', sites }));
+  });
+  await page.goto('/#protected-names');
+  const list = page.getByRole('region', { name: 'Never-add list' });
+  await list.getByLabel('Domain name').fill('keep.example.com');
+  await list.getByRole('button', { name: 'Add name' }).click();
+  const remove = list.getByRole('button', { name: 'Remove keep.example.com' });
+  await expect(remove).toBeVisible();
+  await page.reload();
+  await remove.click();
+  await expect(list).toContainText('No names on this list.');
+  await page.reload();
+  await expect(list).toContainText('No names on this list.');
+  expect(edits[0].tenant).toBeTruthy();
+  expect(edits).toEqual(['add', 'remove'].map(action => ({ action, site: 'keep.example.com', tenant: edits[0].tenant })));
 });

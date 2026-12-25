@@ -11,8 +11,6 @@
       - /url: "#network?focus=leases"
     - link "IP spaces":
       - /url: "#network?focus=spaces"
-    - link "Add network":
-      - /url: "#automate?job=network"
     - table:
       - rowgroup:
         - row "Network Name Site Use Free":

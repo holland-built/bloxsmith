@@ -151,7 +151,7 @@ func TestNextFreeAddr_SkipsTheRangeInOneStep(t *testing.T) {
 	}
 }
 
-func TestFirstFreePrefix(t *testing.T) {
+func TestNextFreePrefixAlignment(t *testing.T) {
 	cases := []struct {
 		name  string
 		block string
@@ -169,11 +169,11 @@ func TestFirstFreePrefix(t *testing.T) {
 		{"ipv6", "fd00::/8", []string{"fd00::/64"}, 64, "fd00:0:0:1::/64"},
 	}
 	for _, tc := range cases {
-		var used []netip.Prefix
+		var used []Used
 		for _, u := range tc.used {
-			used = append(used, pfx(u))
+			used = append(used, Network(KindSubnet, "other", "", pfx(u)))
 		}
-		got, ok := FirstFreePrefix(pfx(tc.block), used, tc.bits)
+		got, _, _, ok := NewSnapshot(nil, used...).NextFreePrefix("", pfx(tc.block), tc.bits)
 		if tc.want == "" {
 			if ok {
 				t.Errorf("%s: got %s, want none free", tc.name, got)

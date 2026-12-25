@@ -83,8 +83,7 @@ func (p *program) Stop(s service.Service) error {
 // never call svc.Run().
 func newService() (service.Service, *program, error) {
 	// The service manager gives the process no useful cwd, so pin it to the
-	// binary's own directory: that is what resolves templates/ and the vault
-	// fallback exactly as the foreground run does.
+	// binary's directory so the vault fallback matches a foreground run.
 	wd := "."
 	if exe, err := os.Executable(); err == nil {
 		wd = filepath.Dir(exe)

@@ -1,27 +1,13 @@
 import { pickOption } from './pick-option';
 import { test, expect } from './fixtures';
 import { openTask, installBaselineWorld } from './page-fixtures';
-import { pickIn, startJob } from './wizard-helpers';
+import { startJob } from './wizard-helpers';
 import type { Page, Route } from '@playwright/test';
 
 // These checks need every page available and a writable, synthetic account.
 test.beforeEach(async ({ page }) => { await installBaselineWorld(page); });
 
-// Sibling of tests/selfservice-picker-failure.spec.ts, which proved the same
-// distinction for SelfService's pickers.
-//
-// Part 1 — Provision.jsx and Drift.jsx read their pickers with useApi() and then
-// `data?.spaces ?? []` / `Array.isArray(data) ? data : []`. /api/ipam/spaces and
-// /api/ipam/blocks answer 502 on an upstream failure and /api/templates answers
-// 500, and every one of those collapses into the SAME empty array a tenant that
-// genuinely owns nothing produces. Unread, the select showed its placeholder and
-// Apply sat disabled with no reason given — a dead backend rendered as a tenant
-// that owns nothing. Each picker is asserted BOTH ways: failed read shows the
-// fetch-error and NOT the "no X" wording, genuine empty shows "no X" and NOT the
-// fetch-error. Without the second half these specs would pass on code that
-// screams "could not load" at an empty tenant.
-//
-// Part 2 — go/internal/edit/resources.go:Delete maps an upstream 404 to
+// Delete maps an upstream 404 to
 // {ok:true, already_gone:true} and a real 200/204 to {ok:true,
 // already_gone:false}, deliberately, so a real deletion and a no-op cannot be
 // confused in the audit log. Editor.jsx and SelfService.jsx both threw that away
@@ -29,12 +15,9 @@ test.beforeEach(async ({ page }) => { await installBaselineWorld(page); });
 // colleague had already removed. Both arms are asserted, and the wording must
 // differ.
 
-const FETCH_ERROR = /could not load (IP spaces|site templates|address blocks)\./i;
+const FETCH_ERROR = /could not load (IP spaces|address blocks)\./i;
 
 const SPACE = { id: 'space1', name: 'Default' };
-const BLOCK = { id: 'block1', name: 'core', address: '10.0.0.0', cidr: 16 };
-const TEMPLATE = { name: 'amer-site-1', region: 'amer', environment: 'prod', type: 'site' };
-
 type Json = Record<string, unknown> | unknown[];
 
 /** Stub one endpoint with either a payload or an upstream failure status. */
@@ -48,24 +31,15 @@ function stub(page: Page, glob: string, body: Json | number) {
 
 const SPACES = '**/api/ipam/spaces*';
 const BLOCKS = '**/api/ipam/blocks*';
-const TEMPLATES = '**/api/templates*';
-
-// ---------------------------------------------------------------------------
-// Make a change — network Where step (spaces + blocks). The space picker now
-// reads /api/desk/spaces; the old #provision address opens More options.
-// ---------------------------------------------------------------------------
-
-test.describe('Make a change / Network — failed read vs genuine empty', () => {
+test.describe('Reserve an IP — failed read vs genuine empty', () => {
   const spaces = '**/api/desk/spaces*';
   const noSpaces = 'You have no IP spaces yet. Create one in Infoblox first, then come back.';
-  const noBlocks = 'You have no address blocks here yet. Create one in Infoblox first, then come back.';
 
   test('a failed /api/desk/spaces read shows a fetch-error, not "no IP spaces"', async ({ page }) => {
     await stub(page, spaces, 502);
     await stub(page, BLOCKS, { blocks: [] });
-    await stub(page, TEMPLATES, []);
 
-    const request = await startJob(page, 'network');
+    const request = await startJob(page, 'ip');
     await expect(request.getByText(FETCH_ERROR)).toBeVisible();
     await expect(request.getByText('Could not load IP spaces. upstream failed.')).toBeVisible();
     await expect(request.getByText(noSpaces, { exact: true })).toHaveCount(0);
@@ -75,91 +49,14 @@ test.describe('Make a change / Network — failed read vs genuine empty', () => 
   test('a genuinely empty /api/desk/spaces read still shows "no IP spaces"', async ({ page }) => {
     await stub(page, spaces, { spaces: [] });
     await stub(page, BLOCKS, { blocks: [] });
-    await stub(page, TEMPLATES, []);
 
-    const request = await startJob(page, 'network');
+    const request = await startJob(page, 'ip');
     await expect(request.getByText(noSpaces, { exact: true })).toBeVisible();
     await expect(request.getByText(FETCH_ERROR)).toHaveCount(0);
     await expect(request.getByRole('button', { name: 'Next', exact: true })).toBeDisabled();
   });
 
-  test('a failed /api/ipam/blocks read shows a fetch-error, not "no address blocks"', async ({ page }) => {
-    await stub(page, spaces, { spaces: [SPACE] });
-    await stub(page, BLOCKS, 502);
-    await stub(page, TEMPLATES, []);
-
-    const request = await startJob(page, 'network');
-    await pickIn(request, 'IP space', SPACE.id);
-
-    await expect(request.getByText(FETCH_ERROR)).toBeVisible();
-    await expect(request.getByText('Could not load address blocks. upstream failed.')).toBeVisible();
-    await expect(request.getByText(noBlocks, { exact: true })).toHaveCount(0);
-    await expect(request.getByRole('button', { name: 'Next', exact: true })).toBeDisabled();
-  });
-
-  test('a genuinely empty /api/ipam/blocks read still shows "no address blocks"', async ({ page }) => {
-    await stub(page, spaces, { spaces: [SPACE] });
-    await stub(page, BLOCKS, { blocks: [] });
-    await stub(page, TEMPLATES, []);
-
-    const request = await startJob(page, 'network');
-    await pickIn(request, 'IP space', SPACE.id);
-
-    await expect(request.getByText(noBlocks, { exact: true })).toBeVisible();
-    await expect(request.getByText(FETCH_ERROR)).toHaveCount(0);
-    await expect(request.getByRole('button', { name: 'Next', exact: true })).toBeDisabled();
-  });
 });
-
-test.describe('Drift pickers — failed read vs genuine empty', () => {
-  test('a failed /api/templates read shows a fetch-error, not "no site templates are installed"', async ({ page }) => {
-    await stub(page, TEMPLATES, 500);
-    await stub(page, SPACES, { spaces: [SPACE] });
-
-    await page.goto('/#drift');
-
-    const check = page.locator('[data-drift-form]');
-    await expect(check.getByText('Could not load site templates. upstream failed.')).toBeVisible();
-    await expect(check.getByText("No site templates are installed. They come with the app's full release download.", { exact: true })).toHaveCount(0);
-  });
-
-  test('a genuinely empty /api/templates read still says no site templates are installed', async ({ page }) => {
-    await stub(page, TEMPLATES, []);
-    await stub(page, SPACES, { spaces: [SPACE] });
-
-    await page.goto('/#drift');
-
-    const check = page.locator('[data-drift-form]');
-    await expect(check.getByText("No site templates are installed. They come with the app's full release download.", { exact: true })).toBeVisible();
-    await expect(check.getByText(FETCH_ERROR)).toHaveCount(0);
-  });
-
-  test('a failed /api/ipam/spaces read shows a fetch-error, not "no IP spaces"', async ({ page }) => {
-    await stub(page, TEMPLATES, [TEMPLATE]);
-    await stub(page, SPACES, 502);
-
-    await page.goto('/#drift');
-
-    const check = page.locator('[data-drift-form]');
-    await expect(check.getByText('Could not load IP spaces. upstream failed.')).toBeVisible();
-    await expect(check.getByText('No IP spaces yet.', { exact: true })).toHaveCount(0);
-  });
-
-  test('a genuinely empty /api/ipam/spaces read still shows "no IP spaces"', async ({ page }) => {
-    await stub(page, TEMPLATES, [TEMPLATE]);
-    await stub(page, SPACES, { spaces: [] });
-
-    await page.goto('/#drift');
-
-    const check = page.locator('[data-drift-form]');
-    await expect(check.getByText('No IP spaces yet.', { exact: true })).toBeVisible();
-    await expect(check.getByText(FETCH_ERROR)).toHaveCount(0);
-  });
-});
-
-// ---------------------------------------------------------------------------
-// already_gone — a delete that removed something vs one that found nothing
-// ---------------------------------------------------------------------------
 
 /** Since 2026-11-13 deletes go through Made with Bloxsmith: a check, then the
  *  delete. The check passes; the delete answers with `body`. */

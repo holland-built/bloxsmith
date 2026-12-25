@@ -50,15 +50,7 @@ func isDry(res map[string]any) bool { b, _ := res["dry_run"].(bool); return b }
 // resultOK reports the builder's ok flag.
 func resultOK(res map[string]any) bool { b, _ := res["ok"].(bool); return b }
 
-// taggingFailed reports the single ok:false shape that still left a live object
-// behind: edit.SubnetCreate's "subnet created but tagging failed" arm. Every
-// other create failure means nothing was written, so it correctly gets no audit
-// row; this one means a real subnet exists on the tenant that no teardown tag
-// filter can see, so its id has to be recorded (see editCreate).
-func taggingFailed(res map[string]any) bool { b, _ := res["tagging_failed"].(bool); return b }
-
-// createdUnreadable is taggingFailed's wider sibling and closes the same hole one
-// step earlier: edit's create builders now return edit.CreatedUnreadableKey when
+// createdUnreadable reports when
 // upstream ACCEPTED the write (200/201) and the response body could not be read
 // back, so the object is LIVE on the tenant and no id for it exists anywhere.
 //
@@ -383,15 +375,11 @@ func (d *Deps) ipamAddressDelete(w http.ResponseWriter, r *http.Request) {
 
 func (d *Deps) editCreate(w http.ResponseWriter, r *http.Request, b map[string]any) {
 	resource := strings.Trim(strings.TrimPrefix(r.URL.Path, "/api/edit/"), "/")
+	if resource == "subnet" {
+		d.goneToProxblox(w, r)
+		return
+	}
 	res, ok := d.editOneFor(r).Resources()[resource]
-	// `res.Create == nil` is UNREACHABLE today — stated so it is not mistaken for
-	// a live control: all five entries in the dispatch table define a Create
-	// (edit/resources.go:455-464). It is kept rather than deleted because the
-	// table already contains the same shape one field over — address_block has no
-	// Update, which is what makes editUpdate's identical nil check a live one — so
-	// a create-less resource is a plausible next entry, and without this the call
-	// below would be a nil dereference (a 500 through recoverEdit) instead of the
-	// 404 the route promises.
 	if !ok || res.Create == nil {
 		d.json(w, r, 404, map[string]any{"ok": false, "error": "unknown resource: " + resource})
 		return
@@ -407,13 +395,7 @@ func (d *Deps) editCreate(w http.ResponseWriter, r *http.Request, b map[string]a
 	result, status := res.Create(b)
 	d.namePreviewed(r, isDry(result), result)
 	d.json(w, r, status, result)
-	if result["pick_unknown"] == true {
-		// Whether this subnet still exists is not known, but its id is, so it
-		// can be found and Remove can act on it.
-		label := anyStr(result["address"])
-		d.recordMade(r, "editor", strings.ReplaceAll(resource, "_", " ")+" "+label, []runs.Object{{ID: anyStr(result["id"]), Kind: resource,
-			Label: label, State: runs.Error, Error: anyStr(result["error"]), Outcome: outcomeUnknown}}, "", false)
-	} else if !isDry(result) && (resultOK(result) || taggingFailed(result)) {
+	if !isDry(result) && resultOK(result) {
 		obj, _ := result[res.ResultKey].(map[string]any)
 		id := anyStr(obj["id"])
 		if id == "" {
@@ -438,21 +420,8 @@ func (d *Deps) editCreate(w http.ResponseWriter, r *http.Request, b map[string]a
 		// "edit-<resource>-create" rows are read for — filing it under that name
 		// would put an idless row among rows whose id is the point.
 		detail := unreadableDetail(resource, res.Identity, b)
-		if result["pick_unknown"] == true {
-			detail["id"], detail["outcome"] = result["id"], "unknown"
-		}
 		d.auditAppend("edit-"+resource+"-create-unreadable", httpx.Actor(r), detail)
-	case taggingFailed(result):
-		// The audit-only-when-ok rule leaves exactly one hole: SubnetCreate can
-		// fail AFTER the subnet exists upstream, when only its teardown tags
-		// failed to attach. That used to write no row at all, so a live subnet
-		// existed with nothing recording that this system created it AND no tag
-		// for teardown to find it by — invisible twice over. This row makes the
-		// orphan recoverable. It does not claim success: the outcome stayed
-		// ok:false in the response, and the row carries tagging_failed so it can
-		// never be read as a clean create.
-		d.auditAppend("edit-"+resource+"-create", httpx.Actor(r),
-			map[string]any{"id": result["id"], "tagging_failed": true})
+
 	}
 }
 

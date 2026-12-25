@@ -130,7 +130,7 @@ go/NOTICE.md
 go/version.json
 go/web/app.bundle.js
 
-# root-level templates/ is a fetched third-party copy — never commit (our own set lives in go/templates/)
+# root-level templates/ is a fetched third-party copy — never commit
 /templates/
 
 # Local screenshots and agent-tool config

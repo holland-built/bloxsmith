@@ -516,7 +516,7 @@ func loadForegroundEnv() {
 // place where the app is assembled. Environment loading happens BEFORE this is
 // called and differs per path — that is the only difference between the two.
 func buildServer() (*http.Server, net.Listener, *config.Config, error) {
-	// Binary's own directory — vault fallback + templates default.
+	// Use the binary's directory as the vault fallback.
 	dir := "."
 	if exe, err := os.Executable(); err == nil {
 		dir = filepath.Dir(exe)
@@ -782,7 +782,7 @@ func buildServer() (*http.Server, net.Listener, *config.Config, error) {
 		Dashboard: dash,
 		StateDir:  stateDir,
 		Edit:      edit.New(restClient),
-		Provision: provision.New(restClient, cfg.TemplatesDir),
+		Provision: provision.New(restClient),
 		AI:        ai.New(llmCreds{cfg: cfg, v: v}, dash, st),
 		Account:   acct,
 		// The lock on the vault's front door. POST /api/vault/unlock is

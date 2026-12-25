@@ -13,11 +13,11 @@ export const PARTS = [
   {
     id: 'automation', label: 'Automation',
     pages: [['made', 'Made in Bloxsmith'], ['history', 'History'], ['deleted', 'Deleted', '#made?show=deleted']],
-    under: { automate: '', selfservice: '', provision: '', editor: '', lists: '' },
+    under: { automate: '', selfservice: '', editor: '' },
   },
   {
     id: 'reports', label: 'Reports',
-    pages: [['best-practices', 'Setup check'], ['value', 'Results'], ['drift', 'Compare a site'], ['visibility', 'Coverage gaps'], ['protected-names', 'Risky names'], ['chart', 'Charts'], ['health-report', 'Grid health']],
+    pages: [['best-practices', 'Setup check'], ['value', 'Results'], ['visibility', 'Coverage gaps'], ['protected-names', 'Risky names'], ['chart', 'Charts'], ['health-report', 'Grid health']],
     under: { reports: 'best-practices', 'protected-demo': 'protected-names' },
   },
 ]

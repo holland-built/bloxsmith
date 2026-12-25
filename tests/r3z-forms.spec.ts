@@ -1,9 +1,9 @@
 import { pickOption } from './pick-option';
-import { goToWizardStep, newEditorItem, wizard } from './wizard-helpers';
+import { newEditorItem, wizard } from './wizard-helpers';
 import { test, expect } from './fixtures';
 import { installBaselineWorld, openTask } from './page-fixtures';
 
-// Round 3 audit, change forms and Site lists (findings R3-D1 to R3-D4, R3-E1).
+// Round 3 audit, change forms (findings R3-D1 and R3-D4).
 
 const json = (body: unknown, status = 200) => ({ status, contentType: 'application/json', body: JSON.stringify(body) });
 
@@ -28,41 +28,6 @@ test('Automate: Reserve an IP asks for a network after its IP space', async ({ p
   await expect(job.getByText('To preview, pick an IP space.')).toBeVisible();
   await pickOption(job.getByRole('combobox', { name: 'IP space' }), 'ipam/ip_space/a');
   await expect(job.getByRole('combobox', { name: 'Network' })).toBeEnabled();
-});
-
-// R3-D2: the policies load error sits under the Policy box, above Preview.
-test('Site lists: "Could not load security policies" sits under the Policy box', async ({ page }) => {
-  await page.route('**/api/lists/targets', (r) => r.fulfill({ status: 503, body: '' }));
-  await page.route('**/api/lists/never-add', (r) => r.fulfill(json({ ok: true, sites: [] })));
-  await page.goto('/#lists');
-  await page.getByRole('radio', { name: 'Paste them in' }).check();
-  await page.getByRole('textbox', { name: 'One website per line, or separated by commas' }).fill('example.com');
-  await goToWizardStep(page, 2);
-  await page.getByRole('textbox', { name: 'New list name' }).fill('test-sites');
-  await goToWizardStep(page, 3);
-  const err = page.getByText('Could not load security policies.');
-  await expect(err).toBeVisible({ timeout: 30_000 });
-  const policy = await page.getByRole('combobox', { name: 'Policy', exact: true }).boundingBox();
-  const action = await page.getByRole('combobox', { name: 'What the policy does with these websites' }).boundingBox();
-  const at = await err.boundingBox();
-  expect(at!.y).toBeGreaterThan(policy!.y);
-  expect(at!.y).toBeLessThan(action!.y);
-});
-
-// R3-D3 / R3-E1: a disabled button looks like the disabled Preview beside it.
-test('Site lists: disabled Save never-add list and Propose look like disabled Preview', async ({ page }) => {
-  await page.route('**/api/lists/targets', (r) => r.fulfill(json({ ok: true, lists: [], policies: [], redirects: [] })));
-  await page.route('**/api/lists/never-add', (r) => r.fulfill(json({ ok: true, sites: [] })));
-  await page.goto('/#lists');
-  const preview = wizard(page).getByRole('button', { name: 'Next', exact: true });
-  await expect(preview).toBeDisabled({ timeout: 20_000 });
-  const dimColor = await preview.evaluate((b) => getComputedStyle(b).color);
-  for (const name of ['Save never-add list', 'Propose changes every day']) {
-    const b = page.getByRole('button', { name, exact: true });
-    await expect(b).toBeDisabled();
-    expect(await b.evaluate((el) => getComputedStyle(el).color), name).toBe(dimColor);
-    expect(await b.evaluate((el) => getComputedStyle(el).cursor), name).toBe('not-allowed');
-  }
 });
 
 // R3-D4: Editor's Preview is grey with a hint until the required boxes are filled.

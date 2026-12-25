@@ -16,13 +16,13 @@ import (
 //
 // The fix is a verb, not a deletion. /api/dns/records has to stay in
 // tenantWritePaths because edit.go registers POST and PATCH on the same path,
-// and the five provision/teardown SSE streams have to stay gated on GET because
+// and a provision/teardown SSE stream has to stay gated on GET because
 // EventSource cannot issue anything else. So the interesting cases are all on
 // the boundary, and all four are here:
 //
 //	GET  /api/dns/records          read   -> through
 //	POST/PATCH /api/dns/records    write  -> refused
-//	GET  /api/{provision,teardown}/*/stream  write -> refused (the CSRF/SSE case)
+//	GET  a /provision/ or /teardown/ stream  write -> refused (the CSRF/SSE case)
 //	DELETE /api/dns/records/{id} and the other prefixes -> refused
 //
 // Mutation-tested both ways: reverting the fix fails the first, and widening it
@@ -125,16 +125,17 @@ func TestWritesOnTheRecordPathAreStillRefused(t *testing.T) {
 	}
 }
 
-// TestSSEStreamsStillRefusedAsGET is the case that must never regress. All five
-// provision/teardown streams arrive as GETs because EventSource cannot issue
-// anything else, and they are the routes that destroy live sites and demo data.
-// A verb rule that let GETs through would unlock exactly these. Each is sent as
-// a live run (dry=0): the dry Preview of the same stream changes nothing and is
-// let through, see TestDryPreviewPassesReadOnlyLock.
+// TestSSEStreamsStillRefusedAsGET is the case that must never regress. A
+// provision/teardown stream arrives as a GET because EventSource cannot issue
+// anything else, and a verb rule that let GETs through would unlock exactly it.
+// The last registered one, Create a network, moved to Proxblox, so the path here
+// is made up: a stream added later must start out locked, dry flag or not.
 func TestSSEStreamsStillRefusedAsGET(t *testing.T) {
 	h, d, hits := lockedTestServer(t)
 	for _, path := range []string{
-		"/api/provision/stream?dry=0",
+		"/api/edit/provision/stream?dry=0",
+		"/api/edit/provision/stream?dry=1",
+		"/api/edit/teardown/stream",
 	} {
 		t.Run(path, func(t *testing.T) {
 			assertLockRefused(t, h, d, hits, "GET", path)

@@ -9,7 +9,6 @@ settings, and how the security pieces work.
 - [Build from source (dev)](#build-from-source-dev)
 - [Getting the keys](#getting-the-keys)
 - [Using a different LLM provider](#using-a-different-llm-provider)
-- [Provisioning templates](#provisioning-templates)
 - [Environment variables](#environment-variables)
 - [Auto-unlock after an upgrade](#auto-unlock-after-an-upgrade)
 - [Backup & restore](#backup--restore)
@@ -233,14 +232,6 @@ The provider must support OpenAI-style **function/tool calling** — the query b
 routes through tools (`get_subnets`, `get_hosts`, `search_entity`, …). The native
 Anthropic API uses a different tool-call shape and is not drop-in; use an
 OpenAI-compatible gateway for Claude.
-
----
-
-## Provisioning templates
-
-The provisioning tools read their YAML and JSON templates from `TEMPLATES_DIR`. They ship with
-Bloxsmith: inside the container image at `/templates`, and next to the program in the release
-download. Set `TEMPLATES_DIR` only to use your own templates instead.
 
 ---
 

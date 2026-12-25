@@ -26,7 +26,7 @@ test('jobs not checked against the collection get no playbook', () => {
   assert.equal(playbookFor('dns', { type: 'NS' }), '')
 })
 
-test('a network size that is not a whole number in range makes no playbook', () => {
-  assert.equal(playbookFor('network', { space: 's', block_id: 'b', cidr: '24\n- shell: rm -rf /' }), '')
+test('Create a network left the app, and a made-up record type makes no playbook', () => {
+  assert.equal(playbookFor('network', { space: 's', block_id: 'b', cidr: '24' }), '')
   assert.equal(playbookFor('dns', { zone_id: 'z', name_in_zone: 'x', type: 'constructor', value: 'v' }), '')
 })

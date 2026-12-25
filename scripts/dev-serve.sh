@@ -34,10 +34,7 @@ PORT="${1:-8090}"
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT" || exit 1
 BIN="/tmp/bloxsmith-dev"
-# BIN is built to /tmp, and config.go defaults TemplatesDir relative to the
-# binary's own directory (not the repo) — without TEMPLATES_DIR set here the
-# dev server silently finds no templates, breaking Drift dropdowns.
-export WEB_DIR="$ROOT/go/web" DISABLE_UPDATE_CHECK=1 PORT TEMPLATES_DIR="$ROOT/go/templates"
+export WEB_DIR="$ROOT/go/web" DISABLE_UPDATE_CHECK=1 PORT
 
 command -v node   >/dev/null 2>&1 || { echo "dev-serve: node not found"   >&2; exit 1; }
 command -v go     >/dev/null 2>&1 || { echo "dev-serve: go not found"     >&2; exit 1; }

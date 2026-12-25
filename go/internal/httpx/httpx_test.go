@@ -10,7 +10,7 @@ import (
 // These cover the CSRF hole in the five GET-verb SSE mutating streams and the
 // DNS-rebinding gate. The exploit under test:
 //
-//	fetch("http://127.0.0.1:8080/api/provision/stream?confirm=DELETE&dry=0",
+//	fetch("http://127.0.0.1:8080/api/example/stream?confirm=DELETE&dry=0",
 //	      {mode:"no-cors", referrerPolicy:"no-referrer"})
 //
 // sends NO Origin (no-cors GET) and NO Referer (policy), from the victim's own
@@ -20,7 +20,10 @@ import (
 const testPort = "8080"
 
 func testGuard() *Guard {
-	return &Guard{Port: testPort, Host: "localhost", MutatingPaths: DefaultMutatingPaths()}
+	paths := DefaultMutatingPaths()
+	// Use a fixture now that the last mutating GET has moved to Proxblox.
+	paths["/api/example/stream"] = true
+	return &Guard{Port: testPort, Host: "localhost", MutatingPaths: paths}
 }
 
 // req builds a loopback request with the given headers. Loopback is the point:
@@ -41,7 +44,7 @@ func guarded(g *Guard, r *http.Request) bool {
 	return !g.WriteGuard(w, r)
 }
 
-const teardownStream = "/api/provision/stream?confirm=DELETE&dry=0"
+const teardownStream = "/api/example/stream?confirm=DELETE&dry=0"
 
 // --- the exploit -------------------------------------------------------------
 
@@ -124,7 +127,7 @@ func TestWriteGuard_RealUIEventSource_Allowed(t *testing.T) {
 	// What Chrome/Firefox/Safari actually send for `new EventSource('/api/...')`
 	// from the dashboard's own page: no Origin (safe verb), Sec-Fetch-Site
 	// same-origin.
-	r := req("GET", "/api/provision/stream?dry=1", map[string]string{
+	r := req("GET", "/api/example/stream?dry=1", map[string]string{
 		"Sec-Fetch-Site": "same-origin", "Sec-Fetch-Mode": "cors", "Sec-Fetch-Dest": "empty"})
 	if !guarded(g, r) {
 		t.Fatal("the dashboard's own EventSource was rejected — provisioning is broken")
@@ -134,7 +137,7 @@ func TestWriteGuard_RealUIEventSource_Allowed(t *testing.T) {
 // All GET-verb mutating streams behave identically.
 func TestWriteGuard_AllSSEStreams_ExploitRejectedUIAllowed(t *testing.T) {
 	streams := []string{
-		"/api/provision/stream",
+		"/api/example/stream",
 	}
 	for _, p := range streams {
 		g := testGuard()
@@ -172,7 +175,7 @@ func TestWriteGuard_AllowlistedReferer_Allowed(t *testing.T) {
 func TestWriteGuard_QueryTokenNoFetchMetadata_Allowed(t *testing.T) {
 	g := testGuard()
 	g.Token = "s3cret"
-	r := req("GET", "/api/provision/stream?dry=1&token=s3cret", nil)
+	r := req("GET", "/api/example/stream?dry=1&token=s3cret", nil)
 	if !guarded(g, r) {
 		t.Fatal("a valid ?token= on a mutating GET was rejected — curl/EventSource token path is broken")
 	}
@@ -184,7 +187,7 @@ func TestWriteGuard_QueryTokenBeatsCrossSite_False(t *testing.T) {
 	// alone, exactly as before.
 	g := testGuard()
 	g.Token = "s3cret"
-	if guarded(g, req("GET", "/api/provision/stream?dry=1&token=wrong", nil)) {
+	if guarded(g, req("GET", "/api/example/stream?dry=1&token=wrong", nil)) {
 		t.Fatal("a wrong ?token= was authorized")
 	}
 }
@@ -192,7 +195,7 @@ func TestWriteGuard_QueryTokenBeatsCrossSite_False(t *testing.T) {
 func TestWriteGuard_HeaderTokenOnMutatingGET_Allowed(t *testing.T) {
 	g := testGuard()
 	g.Token = "s3cret"
-	r := req("GET", "/api/provision/stream?dry=1", map[string]string{"X-Auth-Token": "s3cret"})
+	r := req("GET", "/api/example/stream?dry=1", map[string]string{"X-Auth-Token": "s3cret"})
 	if !guarded(g, r) {
 		t.Fatal("X-Auth-Token on a mutating GET was rejected")
 	}

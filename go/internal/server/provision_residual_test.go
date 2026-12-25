@@ -2,6 +2,8 @@ package server
 
 import (
 	"encoding/json"
+	"fmt"
+	"io"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -13,23 +15,17 @@ import (
 	"bloxsmith/internal/provision"
 )
 
-// --- rollback report survival, at the HTTP/SSE boundary ----------------------
-//
-// Provision now returns M{"rollback": {outcome, attempted, deleted, residual}}
-// alongside its error. These tests pin that the report actually REACHES the two
-// places an operator can read it — the SSE/HTTP error payload and the signed
-// audit log — because until now it was built and then dropped on the floor, and
-// the failure mode of dropping it again is completely silent.
+// --- shared wiring for write tests that check the audit log ------------------
 //
 // The audit assertions read the temp audit_log.jsonl from disk on purpose. A
-// wrong detail type (a []map[string]any residual, say) makes canonicalJSON
-// reject the entry, and auditAppend only LOGS that: the HTTP response still
-// succeeds while nothing is recorded. Asserting on the call site alone would
-// stay green through exactly that.
+// wrong detail type (a []map[string]any, say) makes canonicalJSON reject the
+// entry, and auditAppend only LOGS that: the HTTP response still succeeds while
+// nothing is recorded. Asserting on the call site alone would stay green through
+// exactly that.
 
-// newResidualDeps wires a Deps with the repo's real bundled templates, a
-// tokenless Guard (loopback -> admin, satisfying the "operator" gate) and a real
-// audit.Log on a scratch file, whose path it returns for on-disk assertions.
+// newResidualDeps wires a Deps with a tokenless Guard (loopback -> admin,
+// satisfying the "operator" gate) and a real audit.Log on a scratch file, whose
+// path it returns for on-disk assertions.
 //
 // The upstream sees none of freecheck's inventory reads: they are answered as
 // an empty tenant (emptyInventory). newInventoryDeps passes them through.
@@ -45,10 +41,7 @@ func newInventoryDeps(t *testing.T, upstream http.HandlerFunc) (*Deps, string) {
 	d, closeSrv := newTestDeps(t, upstream)
 	t.Cleanup(closeSrv)
 	d.Guard = &httpx.Guard{Port: "8080"}
-	d.Provision = provision.New(d.Rest, "../../templates")
-	if state, _ := d.Provision.TemplatesDirState(); state != provision.DirPresent {
-		t.Fatalf("templates not found at ../../templates — check the relative path from go/internal/server")
-	}
+	d.Provision = provision.New(d.Rest)
 	logPath := filepath.Join(t.TempDir(), "audit_log.jsonl")
 	// Trust root in its own directory, as in production — the key must never sit
 	// beside the log it signs.
@@ -56,6 +49,41 @@ func newInventoryDeps(t *testing.T, upstream http.HandlerFunc) (*Deps, string) {
 	return d, logPath
 }
 
+// emptyInventory answers the free-address check's reads as a tenant holding
+// only block 10.0.0.0/8 in ipam/ip_space/sp-1, so a fake built for one create
+// path need not know every list: freecheck's full inventory reads (the only
+// requests that send _order_by) see an empty tenant, and a create's read of
+// its block (_fields address,cidr,space) gets that block. Everything else goes
+// to h.
+func emptyInventory(h http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		q := r.URL.Query()
+		switch {
+		case r.Method == http.MethodGet && q.Get("_order_by") != "":
+			w.Header().Set("Content-Type", "application/json")
+			io.WriteString(w, `{"results":[]}`)
+		case r.Method == http.MethodGet && strings.Contains(r.URL.Path, "/ipam/address_block/") && q.Get("_fields") == "address,cidr,space":
+			w.Header().Set("Content-Type", "application/json")
+			io.WriteString(w, `{"result":{"address":"10.0.0.0","cidr":8,"space":"ipam/ip_space/sp-1"}}`)
+		default:
+			h(w, r)
+		}
+	}
+}
+
+// subnetRow is one subnet in the list: in sp-1 and a child of the block
+// unless space says otherwise.
+func subnetRow(id, address, space string) string {
+	parent := uaBlockID
+	if space == "" {
+		space = "ipam/ip_space/sp-1"
+	} else {
+		parent = "ipam/address_block/elsewhere"
+	}
+	return fmt.Sprintf(`{"id":"ipam/subnet/%s","address":%q,"cidr":24,"space":%q,"parent":%q}`, id, address, space, parent)
+}
+
+// auditEntries returns the entries of the audit log at path that carry this
 // event name (or every entry when event == ""). A log file that was never
 // created means zero entries, which is a legitimate assertion (T9).
 func auditEntries(t *testing.T, path, event string) []map[string]any {
@@ -90,16 +118,4 @@ func residualAuditDetail(t *testing.T, entry map[string]any) map[string]any {
 		t.Fatalf("audit entry has no detail object: %v", entry)
 	}
 	return det
-}
-
-// errorFrame returns the single error-bearing frame of a stream body.
-func errorFrame(t *testing.T, frames []map[string]any) map[string]any {
-	t.Helper()
-	for _, f := range frames {
-		if _, ok := f["error"]; ok {
-			return f
-		}
-	}
-	t.Fatalf("no error frame among %d frames", len(frames))
-	return nil
 }

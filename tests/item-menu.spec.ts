@@ -73,7 +73,7 @@ test('right-click shows each kind its own menu', async ({ page }) => {
   await page.goto('/#network');
   await page.getByRole('tab', { name: /^IP spaces/ }).click();
   await rightClick(spaceLink(page));
-  await expect(names(page)).toHaveText(['Open', 'Create a network here', 'Show overlaps']);
+  await expect(names(page)).toHaveText(['Open', 'Show overlaps']);
   await page.keyboard.press('Escape');
 
   await page.getByRole('tab', { name: /^All networks/ }).click();
@@ -88,7 +88,7 @@ test('right-click shows each kind its own menu', async ({ page }) => {
 
   await page.getByRole('tab', { name: /^IP spaces/ }).click();
   await rightClick(await blockLink(page));
-  await expect(names(page)).toHaveText(['Open', 'Create a network inside', 'Copy']);
+  await expect(names(page)).toHaveText(['Open', 'Copy']);
   await page.keyboard.press('Escape');
 
   await page.goto('/#dns');
@@ -180,21 +180,6 @@ test('a long press opens it on a touch screen', async ({ page }) => {
   await expect(names(page).first()).toHaveText('Open');
 });
 
-test('IP space: Create a network here opens the job on that space', async ({ page }) => {
-  await page.goto('/#network');
-  await page.getByRole('tab', { name: /^IP spaces/ }).click();
-  await pick(page, spaceLink(page), 'Create a network here');
-  await expect(page).toHaveURL(/#automate\?job=network&space=ipam%2Fip_space%2Fbaseline-1$/);
-  const job = page.locator('[data-automate-job]:not([hidden])');
-  await expect(job).toContainText('Create a network');
-  await expect(chosen(job, 'IP space')).toHaveAttribute('data-value', 'ipam/ip_space/baseline-1');
-  await expect(job.getByRole('button', { name: 'Next', exact: true })).toBeDisabled();
-  await pickIn(job, 'Address block', 'ipam/address_block/a1');
-  await expectStep(wizard(page), 2, 'How big should it be?');
-  await expect(job.getByRole('button', { name: 'Next', exact: true })).toBeEnabled();
-  await expect(job.locator('[data-desk-preview]')).toHaveCount(0);
-});
-
 test('IP space: Show overlaps lists only the ranges that space shares', async ({ page }) => {
   await page.route('**/api/ipam/overlaps', (r) => r.fulfill(json({ status: 'ok', portal: 'https://csp.infoblox.com', groups: [
     { range: '10.0.0.0/8', spaces: 2, members: [
@@ -219,15 +204,7 @@ test('IP space: Show overlaps lists only the ranges that space shares', async ({
   await expect(panel.getByRole('button', { name: /spaces$/ })).toHaveCount(2);
 });
 
-test('address block: Create a network inside opens Create a network on its space and block', async ({ page }) => {
-  await page.goto('/#network');
-  await page.getByRole('tab', { name: /^IP spaces/ }).click();
-  await pick(page, await blockLink(page), 'Create a network inside');
-  await expect(page).toHaveURL(/#automate\?job=network&space=ipam%2Fip_space%2Fa&block=ipam%2Faddress_block%2Fa1$/);
-  const job = page.locator('[data-automate-job]:not([hidden])');
-  await expect(chosen(job, 'IP space')).toHaveAttribute('data-value', 'ipam/ip_space/a');
-  await expect(chosen(job, 'Address block')).toHaveAttribute('data-value', 'ipam/address_block/a1');
-
+test('address block: Open goes to its form', async ({ page }) => {
   await page.goto('/#network');
   await page.getByRole('tab', { name: /^IP spaces/ }).click();
   await pick(page, await blockLink(page), 'Open');
@@ -322,33 +299,31 @@ test('Copy puts the name on the clipboard and says Copied', async ({ page, conte
 const setHash = (page: Page, h: string) => page.evaluate((x) => { location.hash = x; }, h);
 
 test('Automate: returning to a job keeps its saved place and details, and a new link still fills the place', async ({ page }) => {
-  await page.goto('/#automate?job=network&space=ipam%2Fip_space%2Fa&block=ipam%2Faddress_block%2Fa1');
+  await page.goto('/#automate?job=ip&space=ipam%2Fip_space%2Fa&subnet=ipam%2Fsubnet%2Fother');
   const job = page.locator('[data-automate-job]:not([hidden])');
   await expect(chosen(job, 'IP space')).toHaveAttribute('data-value', 'ipam/ip_space/a');
-  await expect(chosen(job, 'Address block')).toHaveAttribute('data-value', 'ipam/address_block/a1');
-  await nextStep(wizard(page), 2, 'How big should it be?');
-  await nextStep(wizard(page), 3, 'Name the network');
-  await job.getByRole('textbox', { name: /Name/ }).fill('lab-1');
+  await expect(chosen(job, 'Network')).toHaveAttribute('data-value', 'ipam/subnet/other');
+  await toDevice(wizard(page));
+  await job.getByRole('textbox', { name: 'Name (optional)' }).fill('lab-1');
 
   await page.goto('/#overview');
-  await page.goto('/#automate?job=network');
+  await page.goto('/#automate?job=ip');
   await expect(chosen(job, 'IP space')).toHaveAttribute('data-value', 'ipam/ip_space/a');
-  await expect(chosen(job, 'Address block')).toHaveAttribute('data-value', 'ipam/address_block/a1');
-  await nextStep(wizard(page), 2, 'How big should it be?');
-  await nextStep(wizard(page), 3, 'Name the network');
-  await expect(job.getByRole('textbox', { name: /Name/ })).toHaveValue('lab-1');
+  await expect(chosen(job, 'Network')).toHaveAttribute('data-value', 'ipam/subnet/other');
+  await toDevice(wizard(page));
+  await expect(job.getByRole('textbox', { name: 'Name (optional)' })).toHaveValue('lab-1');
 
-  await setHash(page, '#automate?job=network&space=ipam%2Fip_space%2Fa&block=ipam%2Faddress_block%2Fa1');
-  await expect(chosen(job, 'IP space')).toHaveAttribute('data-value', 'ipam/ip_space/a');
-  await expect(chosen(job, 'Address block')).toHaveAttribute('data-value', 'ipam/address_block/a1');
+  await setHash(page, '#automate?job=ip&space=ipam%2Fip_space%2Fbaseline-1&subnet=ipam%2Fsubnet%2Fbaseline-3');
+  await expect(chosen(job, 'IP space')).toHaveAttribute('data-value', 'ipam/ip_space/baseline-1');
+  await expect(chosen(job, 'Network')).toHaveAttribute('data-value', 'ipam/subnet/baseline-3');
 });
 
 test('Automate: a space picked by hand after the prefill stays when the prefill goes', async ({ page }) => {
-  await page.goto('/#automate?job=network&space=ipam%2Fip_space%2Fa');
+  await page.goto('/#automate?job=ip&space=ipam%2Fip_space%2Fa');
   const job = page.locator('[data-automate-job]:not([hidden])');
   await expect(chosen(job, 'IP space')).toHaveAttribute('data-value', 'ipam/ip_space/a');
   await pickIn(job, 'IP space', 'ipam/ip_space/baseline-1');
-  await setHash(page, '#automate?job=network');
+  await setHash(page, '#automate?job=ip');
   await expect(chosen(job, 'IP space')).toHaveAttribute('data-value', 'ipam/ip_space/baseline-1');
 });
 

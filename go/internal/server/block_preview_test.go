@@ -6,6 +6,8 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
@@ -53,7 +55,14 @@ func TestBlockCheck_NamesTheListItsPoliciesAndTheAccount(t *testing.T) {
 	if _, res = p.check(t, "OLD.example.com"); res["listed"] != true {
 		t.Fatalf("a website on the list said listed=%v", res["listed"])
 	}
-	if _, err := p.d.siteState().SetNeverAdd(accountNow(t, p.d), []string{"keep.example.com"}); err != nil {
+	// A previous version could save both exclusions and daily watches.
+	saved, err := json.Marshal(map[string]any{accountNow(t, p.d): map[string]any{
+		"never_add": []string{"keep.example.com"}, "watches": map[string]any{"77": map[string]any{"list_id": 77}},
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(p.d.StateDir, "site_lists.json"), saved, 0600); err != nil {
 		t.Fatal(err)
 	}
 	if _, res = p.check(t, "www.keep.example.com"); res["never_add"] != true {
@@ -159,5 +168,46 @@ func TestBlock_RefusesAnotherAccountOrList(t *testing.T) {
 		if wrote != 1 {
 			t.Errorf("%s sent %d writes: %v", path, wrote, after)
 		}
+	}
+}
+
+func TestNeverAddEditsStayLocalAndAccountBound(t *testing.T) {
+	_, d, hits := lockedTestServer(t)
+	d.StateDir = t.TempDir()
+	tenant, _ := d.writeIdentity()
+	d.Vault.SetWritable(tenant, false)
+	h := New(d)
+	request := func(method, account, action, site string, want int, sites ...string) {
+		t.Helper()
+		data, _ := json.Marshal(map[string]string{"tenant": account, "action": action, "site": site})
+		r := refReq(method, "/api/lists/never-add", string(data), "")
+		r.Header.Set("Sec-Fetch-Site", "same-origin")
+		rr := httptest.NewRecorder()
+		h.ServeHTTP(rr, r)
+		if rr.Code != want {
+			t.Fatalf("%s %s: got %d, want %d: %s", method, action, rr.Code, want, rr.Body.String())
+		}
+		if want == 200 {
+			var got struct{ Sites []string }
+			if err := json.Unmarshal(rr.Body.Bytes(), &got); err != nil || got.Sites == nil || strings.Join(got.Sites, ",") != strings.Join(sites, ",") {
+				t.Fatalf("want %v, got %s", sites, rr.Body.String())
+			}
+		}
+	}
+	legacy, _ := json.Marshal(map[string]any{tenant: map[string]any{"never_add": []string{"Old.Example."}}})
+	if err := os.WriteFile(filepath.Join(d.StateDir, "site_lists.json"), legacy, 0600); err != nil {
+		t.Fatal(err)
+	}
+	request("GET", "", "", "", 200, "Old.Example.")
+	request("POST", tenant, "remove", "Old.Example.", 200)
+	request("POST", tenant, "add", "KEEP.example.com.", 200, "keep.example.com")
+	request("POST", tenant, "add", "keep.example.com", 200, "keep.example.com")
+	request("POST", "another", "remove", "keep.example.com", 409)
+	request("POST", tenant, "add", "not a name", 400)
+	request("GET", "", "", "", 200, "keep.example.com")
+	request("POST", tenant, "remove", "keep.example.com", 200)
+	request("GET", "", "", "", 200)
+	if *hits != 0 {
+		t.Fatalf("sent %d upstream requests", *hits)
 	}
 }

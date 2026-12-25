@@ -94,9 +94,7 @@ jobs:
       #
       # LICENSE and NOTICE.md ride along for the same reason, and are not
       # optional. Bloxsmith's provisioning engine is a derivative work of Chris
-      # Marrison's BSD-2-Clause uddi_automation_toolkit, and the templates this
-      # release bundles follow its schema — go/.goreleaser.yaml's own archive
-      # comment calls them "the fetched third-party templates". BSD-2-Clause
+      # Marrison's BSD-2-Clause uddi_automation_toolkit. BSD-2-Clause
       # clause 2 requires a binary redistribution to reproduce the copyright
       # notice, and until this line existed every archive and every image
       # shipped that derived work with no notice in it at all. NOTICE.md living

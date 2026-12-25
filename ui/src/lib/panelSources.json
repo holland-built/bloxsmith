@@ -599,33 +599,6 @@
     "why": "it is a list, not a chart"
   },
   {
-    "id": "provision-subnet-request",
-    "page": "Make a change",
-    "name": "Create a network: Request",
-    "kind": "rest",
-    "source": "the Infoblox API",
-    "builder": "no",
-    "why": "it is a form, not a chart"
-  },
-  {
-    "id": "provision-subnet-log",
-    "page": "Make a change",
-    "name": "Create a network: Live log",
-    "kind": "rest",
-    "source": "the Infoblox API",
-    "builder": "no",
-    "why": "it is a live log, not a chart"
-  },
-  {
-    "id": "provision-subnet-result",
-    "page": "Make a change",
-    "name": "Create a network: Result",
-    "kind": "rest",
-    "source": "the Infoblox API",
-    "builder": "no",
-    "why": "it reports what a change did, not a chart"
-  },
-  {
     "id": "bp-checks",
     "page": "Setup check",
     "name": "Checks",

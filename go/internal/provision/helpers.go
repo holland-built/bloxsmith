@@ -1,21 +1,11 @@
-// Package provision ports server.py's Phase-1 provisioning engines and their
-// lifecycle counterparts (block/site create + compensating rollback, teardown,
-// retag, drift) — a faithful, function-by-function port of the ~1,400-line
-// orchestration block in server.py (1006-2395), itself a port of Chris
-// Marrison's UDDI Automation Toolkit. Every ordered create/rollback step and
-// every fail-forward teardown ordering is preserved verbatim; Python is the
-// reference and its quirks are matched, not "improved".
+// Package provision supports single-block tag updates and export records.
+// It is based on Chris Marrison’s UDDI Automation Toolkit.
 //
 // That toolkit is BSD-2-Clause and this package is a derivative work of it.
 // Attribution and the upstream copyright notice live in NOTICE.md at the repo
 // root, which ships inside the release archive and the container image — this
 // comment is a signpost for whoever is reading the code, not the notice itself.
 // The pinned upstream source is vendored at third_party/uddi_automation_toolkit.
-//
-// Go has no exceptions, so Python's ProvisionError-vs-Exception control flow
-// becomes error returns: any non-nil error out of a create step triggers the
-// same rollback the Python except-block runs (unless dry-run). Emit-based SSE
-// progress is preserved via an Emitter callback the HTTP layer supplies.
 package provision
 
 import (
@@ -28,19 +18,11 @@ import (
 	"bloxsmith/internal/rest"
 )
 
-// Emitter is server.py's emit() SSE callback: it takes one JSON-able object per
-// progress event. Non-stream routes pass a no-op (Python's `lambda _obj: None`).
-type Emitter func(map[string]any)
-
-// ipNetT aliases net.IPNet so the recursive block builders can name a parent
-// network without importing net in every file.
-type ipNetT = net.IPNet
-
 // M is the map shape used throughout, matching the edit package.
 type M = map[string]any
 
 // Error is the port of ProvisionError (server.py:1011): a controlled failure
-// (bad template / failed API call) the HTTP layer turns into a JSON/SSE error
+// (failed API call) the HTTP layer turns into a JSON error
 // rather than a 500. Callers distinguish it from an unexpected error exactly as
 // Python distinguishes `except ProvisionError` from `except Exception`.
 type Error struct {
@@ -69,7 +51,7 @@ func perrWrap(err error, format string, a ...any) *Error {
 }
 
 // IsError reports whether err is (or wraps) a *Error — the analogue of Python's
-// `except ProvisionError`. The HTTP layer maps it to a 400/SSE-error; anything
+// `except ProvisionError`. The HTTP layer maps it to a 400; anything
 // else is an unexpected 500 (Python's `except Exception`).
 func IsError(err error) bool {
 	var e *Error
@@ -92,10 +74,9 @@ func upstreamPublic(err error) string {
 	return err.Error()
 }
 
-// Engine holds the shared REST proxy + the templates directory. One per process.
+// Engine holds the shared REST proxy. One per process.
 type Engine struct {
-	Rest         *rest.Client
-	TemplatesDir string
+	Rest *rest.Client
 
 	// Export records what a teardown is about to delete, before it deletes it.
 	// A nil Export makes every teardown REFUSE rather than run unrecorded — see
@@ -105,8 +86,8 @@ type Engine struct {
 }
 
 // New builds the Engine.
-func New(r *rest.Client, templatesDir string) *Engine {
-	return &Engine{Rest: r, TemplatesDir: templatesDir}
+func New(r *rest.Client) *Engine {
+	return &Engine{Rest: r}
 }
 
 // WithExport rebinds the engine to a request-scoped export writer. Request-scoped
@@ -137,38 +118,15 @@ func asMap(v any) M {
 	return nil
 }
 
-func asList(v any) []any {
-	if l, ok := v.([]any); ok {
-		return l
-	}
-	return nil
-}
-
 // The Python-style coercions, shared with internal/edit (internal/pyconv).
 var (
 	pyStr     = pyconv.Str
-	isFalsy   = pyconv.IsFalsy
 	truthy    = pyconv.Truthy
 	intCoerce = pyconv.Int
 )
 
-// TruthyDry is _truthy_dry (server.py:1355): preview unless explicitly disabled.
-//
-// AN EMPTY VALUE IS NOT A DECISION, and that is the whole of this function's
-// difference from truthy(v, true). The safe default lives in truthy's `v == nil`
-// branch, but queryM (server/provision.go) sets a key only when it is PRESENT —
-// so `?dry=` arrives as a present, empty string, misses the nil branch, and
-// lands in `case "0", "false", "no", "":`. It used to return false there: a live
-// teardown of a customer's DNS zones, subnets, ranges and hosts, from a
-// parameter that switched nothing off.
-//
-// "0", "false" and "no" all say turn the preview off. `dry=` says nothing, and
-// nothing means the default everywhere else here. The asymmetry this removes is
-// the dangerous one: a typo in the truthy direction (`dry=ture`) already failed
-// safe to a preview, while the empty value failed towards deletion. See #59.
-//
-// Deliberately NOT fixed in truthy() itself: empty-is-falsy is correct for an
-// ordinary boolean, and resolveBool and the other callers rely on it.
+// TruthyDry keeps a preview safe when dry is absent or blank. A blank
+// string is normally false in truthy, but it must never cause a live write.
 func TruthyDry(v any) bool {
 	if s, ok := v.(string); ok && strings.TrimSpace(s) == "" {
 		return true
@@ -176,27 +134,12 @@ func TruthyDry(v any) bool {
 	return truthy(v, true)
 }
 
-// resolve is the params>yaml>fallback precedence helper shared by the config
-// builders (server.py:1552/2001): a non-empty param wins, then a non-empty yaml
-// value, then the fallback.
-func resolve(paramVal, yamlVal any, fallback string) string {
-	if paramVal != nil && pyStr(paramVal) != "" {
-		return pyStr(paramVal)
-	}
-	if yamlVal != nil && pyStr(yamlVal) != "" {
-		return pyStr(yamlVal)
-	}
-	return fallback
-}
-
-// getMap/getList read a template section as Python's `template.get(k) or {}`.
 func getMap(t M, k string) M {
 	if m := asMap(t[k]); m != nil {
 		return m
 	}
 	return M{}
 }
-func getList(t M, k string) []any { return asList(t[k]) }
 
 // --- filter-value escaping (propagates _cspq's ValueError as *Error) ---------
 
@@ -224,23 +167,3 @@ func ipNet(address string, cidr int) (*net.IPNet, error) {
 
 // networkAddr returns the network address as a string (net.network_address).
 func networkAddr(n *net.IPNet) string { return n.IP.String() }
-
-// prefixLen returns the mask prefix length.
-func prefixLen(n *net.IPNet) int { ones, _ := n.Mask.Size(); return ones }
-
-// isProperSubnet is Python `net.subnet_of(parent) and net != parent`.
-func isProperSubnet(child, parent *net.IPNet) bool {
-	cOnes := prefixLen(child)
-	pOnes := prefixLen(parent)
-	if cOnes < pOnes {
-		return false
-	}
-	if !parent.Contains(child.IP) {
-		return false
-	}
-	// equal networks: same prefix and same base address
-	if cOnes == pOnes && child.IP.Equal(parent.IP) {
-		return false
-	}
-	return true
-}

@@ -282,7 +282,6 @@ const INCIDENTS = 'ui/src/tabs/Incidents.jsx'
 const AUDIT = 'ui/src/tabs/Audit.jsx'
 // Pages give the series order; the approved chart list gives their colours.
 const CHART_LIST = 'ui/src/charts/chartList.js'
-const PROVISION = 'ui/src/tabs/Provision.jsx'
 const GO_DATA = 'go/internal/server/data.go'
 const GO_CSP = 'go/internal/dashboard/csp.go'
 const GO_ANALYTICS = 'go/internal/dashboard/analytics.go'
@@ -316,10 +315,7 @@ const UTIL_STATUS_PROOFS = [
   },
 ]
 
-// `PreviewApply` is one component behind every Provision and Editor flow, so
-// the "appears only after a preview" and "red when it destroys something"
-// claims are the same two lines for all of them. Written once so a flip there
-// reds every row that leans on it.
+// The shared editor still requires a fresh preview before Apply.
 const APPLY_BUTTON_PROOFS = [
   {
     re: /const showApply = status === 'previewed' && !stale && !busy/,
@@ -332,6 +328,11 @@ const APPLY_BUTTON_PROOFS = [
     expect: 'Apply is destructive (red) on a panel that declares itself destructive, primary (blue) otherwise',
   },
 ]
+
+test('Apply requires a fresh preview and marks destructive changes', () => {
+  const src = fs.readFileSync(new URL('../components/ui.jsx', import.meta.url), 'utf8')
+  for (const { re, expect } of APPLY_BUTTON_PROOFS) assert.match(src, re, expect)
+})
 
 const SEV_COLOUR_PROOFS = [
   { re: /critical: COLORS\.crit/, expect: 'critical painted COLORS.crit (red)' },
@@ -815,17 +816,6 @@ const CLAIMS = [
     proofs: [{ re: /!v \? COLORS\.otherText : \/fail\/i\.test\(v\) \? COLORS\.crit : COLORS\.ok/, expect: 'a failing result is COLORS.crit (red), any other result COLORS.ok (green), and a missing one neither' }],
   },
   {
-    panel: 'provision-subnet-log',
-    says: /Grey is progress, red is a failure, green is the finish/,
-    file: PROVISION,
-    proofs: [
-      {
-        re: /color: l\.error \? 'var\(--color-crit\)' : l\.done \? 'var\(--color-ok\)' : 'var\(--color-muted\)'/,
-        expect: 'a log line is crit (red) on error, ok (green) when done, muted (grey) while running',
-      },
-    ],
-  },
-  {
     panel: 'incidents-severity',
     says: /across the four seriousness levels/,
     file: INCIDENTS,
@@ -1003,21 +993,6 @@ const CLAIMS = [
         re: /result\?\.truncated \? `\$\{rows\.length\.toLocaleString\(\)\} shown, more not listed`/,
         expect: "the chip is sampleCount's wording, fed the server's own truncated flag",
       },
-    ],
-  },
-  {
-    panel: 'provision-subnet-request',
-    says: /the blue Create network button appears only after that, and disappears again the moment you edit a field/,
-    file: UI,
-    proofs: APPLY_BUTTON_PROOFS,
-  },
-  {
-    panel: 'provision-subnet-request',
-    says: /the blue Create network button appears only after that, and disappears again the moment you edit a field/,
-    file: PROVISION,
-    proofs: [
-      { re: /applyLabel="Create network"/, expect: 'the button on this panel is the one labelled Create network' },
-      { re: /setSpace\(v\); setBlock\(''\); flow\.markStale\(\)/, expect: 'editing the Space field marks the preview stale, which is what withdraws the button' },
     ],
   },
   {

@@ -2,6 +2,7 @@ package ai
 
 import (
 	"context"
+	"reflect"
 	"strings"
 	"testing"
 )
@@ -14,6 +15,11 @@ func TestFillJobToolIsOffered(t *testing.T) {
 		if fn["name"] == "fill_job" {
 			if !strings.Contains(fn["description"].(string), "changes nothing") {
 				t.Fatalf("fill_job description = %q", fn["description"])
+			}
+			props := fn["parameters"].(map[string]any)["properties"].(map[string]any)
+			jobs := props["job"].(map[string]any)["enum"]
+			if !reflect.DeepEqual(jobs, []any{"ip", "dns"}) || strings.Contains(fn["description"].(string), "network:") {
+				t.Fatalf("fill_job must offer only IP and DNS forms: %v", fn)
 			}
 			return
 		}

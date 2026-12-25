@@ -25,7 +25,7 @@ Options:
   --prefix DIR       Install directory (default: \$HOME/.local/bin)
   --service          Also register the login service (no prompt)
   --no-service       Skip the login-service step (no prompt)
-  --uninstall        Remove bloxsmith (binary, templates, login service)
+  --uninstall        Remove bloxsmith (binary, legacy templates, login service)
   --purge            With --uninstall, also delete config + encrypted vault
   --help             Show this help
 
@@ -385,16 +385,6 @@ mkdir -p "$PREFIX" || { echo "error: could not create ${PREFIX}" >&2; exit 1; }
 install -m 0755 "$BIN" "$PREFIX/bloxsmith" 2>/dev/null \
     || { cp "$BIN" "$PREFIX/bloxsmith" && chmod 0755 "$PREFIX/bloxsmith"; } \
     || { echo "error: could not write to ${PREFIX} (choose another with --prefix DIR)" >&2; exit 1; }
-
-# The archive bundles a templates/ dir next to the binary; the default
-# TemplatesDir is <binary-dir>/templates, so copy it beside the installed
-# binary or Compare a site will report "templates not installed".
-TEMPLATES_SRC="$(dirname "$BIN")/templates"
-if [ -d "$TEMPLATES_SRC" ]; then
-    rm -rf "$PREFIX/templates"
-    cp -R "$TEMPLATES_SRC" "$PREFIX/templates" \
-        || echo "warning: could not install templates -> ${PREFIX}/templates (Compare a site will be unavailable)" >&2
-fi
 
 echo ""
 echo "Installed bloxsmith ${NUM} -> ${PREFIX}/bloxsmith"

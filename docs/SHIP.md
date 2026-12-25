@@ -48,7 +48,7 @@ The app is a self-updating Go binary (embedded UI, `bloxsmith update` / in-app
 download, and nothing else:
 
 - one archive per system: `macOS_universal.tar.gz`, `linux_amd64.tar.gz`,
-  `linux_arm64.tar.gz`, `windows_amd64.zip`, each with the `templates` folder,
+  `linux_arm64.tar.gz`, `windows_amd64.zip`, each with the executable,
   `LICENSE` and `NOTICE.md`
 - `checksums.txt`, and its two signatures: `checksums.txt.ed25519` (checked by the
   app) and `checksums.txt.sshsig` (checked by the installers)

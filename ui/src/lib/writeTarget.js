@@ -61,7 +61,7 @@ export const isAccount = (target, tenant) => !!tenant && !!target && target.spli
 //     good one looking current.
 //   - So does no answer within WAIT_MS of the first read nothing has answered.
 //     A newer read does not start that wait again. A late answer still counts.
-//   - `bx:write-target` (Settings or Provision just changed it) hides the verdict
+//   - `bx:write-target` (a permission switch just changed it) hides the verdict
 //     in the header until the new answer (`data`), while the page keeps the last
 //     one (`was`), so a half-filled form or an open switch stays.
 //   - A change in another browser tab is read at once, and what is on screen

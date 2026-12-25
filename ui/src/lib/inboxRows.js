@@ -33,7 +33,7 @@ export const zonesWithIssues = (zones) => (zones ?? []).filter((z) => Array.isAr
 
 const ZONES = 'dns-ttl-anomaly'
 
-export function inboxRows({ hosts, zones, incidents, signals, sec, sitelists }) {
+export function inboxRows({ hosts, zones, incidents, signals, sec }) {
   const rows = []
   // Counted from the zones themselves, whether or not an incident was raised yet.
   const badZones = zonesWithIssues(zones).length
@@ -56,15 +56,6 @@ export function inboxRows({ hosts, zones, incidents, signals, sec, sitelists }) 
     // one that does not still gets it, so the row never loses the number.
     if (text !== own[0]?.message && !/^\d/.test(text)) text = `${i.count} ${text}`
     rows.push({ key: i.key || i.category, entity: i.entity_type, sev: i.severity === 'crit' ? 'crit' : i.severity === 'info' ? 'note' : 'warn', title: i.category === ZONES && badZones ? zonesTitle : plainMessage(text).replace(/^\d+/, (n) => fmt(n)), sub: '', ...(FIX[i.category] ?? { href: '#incidents', ask: '' }) })
-  }
-  // Site lists' daily proposals wait here for approval (owner, 2026-11-13).
-  // The "security" key puts them on the board's Security row.
-  for (const p of sitelists ?? []) {
-    const pr = p.proposal ?? {}
-    const title = pr.error
-      ? `Site list ${p.list_name}: could not work out today's changes`
-      : `Site list ${p.list_name}: ${fmt(pr.add?.length ?? 0)} to add, ${fmt(pr.drop?.length ?? 0)} to drop`
-    rows.push({ key: `security-sitelist-${p.list_id}`, sev: 'note', title, sub: pr.error ? pr.error : 'waiting for you to approve', href: '#lists', ask: '' })
   }
   // Critical first, then warnings, then notes (minor items such as unsigned
   // public zones, which the owner rates as low priority).
@@ -125,8 +116,8 @@ export function attentionRows(board, problems, networks, licenses, now) {
     item(3, 'zone', z.fqdn, z, String(z.fqdn).replace(/\.$/, ''), z.issues.map(issueWord).join(', '), 'warn', board.firstSeen?.[z.id])
   }
   for (const r of problems) {
-    // Informational incidents belong here too. List proposals stay in Details.
-    if (r.key.startsWith('security-sitelist-') || (r.key === 'hosts-offline' && rows.some(x => x.action === 'Open server')) ||
+    // Informational incidents belong here too.
+    if ((r.key === 'hosts-offline' && rows.some(x => x.action === 'Open server')) ||
         (r.key === 'dns-ttl-anomaly' && zonesWithIssues(zones).length) ||
         (r.service === 'IPAM' && rows.some(x => x.action === 'Open network') && (r.key === 'subnet-full' || r.key === 'subnet-utilization' || r.entity === 'subnet'))) continue
     const sec = r.key === 'security' ? { sub: [domains, r.sub].filter(Boolean).join(' · '), seen: secSeen } : {}

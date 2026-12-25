@@ -90,7 +90,8 @@ test('2: a list whose policies are not known says so, one no policy uses says th
   await press(page, 'Cancel');
   now = { configured: false };
   await card(page).getByRole('button', { name: 'Block this website' }).click();
-  await expect(box.getByRole('link', { name: 'Block or allow websites' })).toHaveAttribute('href', '#lists');
+  await expect(box).toContainText('Manage website lists in Proxblox.');
+  await expect(box.locator('a[href^="#lists"]')).toHaveCount(0);
   await expect(box.getByRole('button', { name: 'Add it to the list' })).toHaveCount(0);
   expect(writes).toEqual([]);
 });
@@ -439,14 +440,6 @@ test('unblocking says what happens to the names under the website', async ({ pag
   await press(page, 'Unblock this website');
   await expect(siteReview(page)).toContainText('Names under it come off too, unless they have their own entry on the list.');
   await expect(siteReview(page)).not.toContainText('This also covers every name under it.');
-});
-
-test('10: the long page is still at its old address with its parts', async ({ page }) => {
-  await world(page);
-  await page.goto('/#lists');
-  await expect(page.getByRole('heading', { name: 'Block or allow websites', level: 1 })).toBeVisible();
-  for (const name of [/Top sites|Top websites/, /CSV file/, /Paste/]) await expect(page.getByRole('radio', { name })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Daily proposals' })).toBeVisible();
 });
 
 test('11: opening a search result or Security asks nothing about the list', async ({ page }) => {

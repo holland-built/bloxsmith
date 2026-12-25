@@ -101,8 +101,11 @@ test.describe('FilterSelect', () => {
     await page.route('**/api/desk/runs', (r) => r.fulfill(json({ runs: [] })));
     await page.route('**/api/desk/spaces*', (r) => r.fulfill(json({ spaces })));
     await page.route('**/api/ipam/spaces*', (r) => r.fulfill(json({ spaces })));
-    await page.goto('/#provision');
+    await page.goto('/#automate?job=ip&more=1');
     const field = page.locator('[data-automate-job]:not([hidden])').getByRole('combobox', { name: 'IP space', exact: true });
+    await expect(field).toHaveAttribute('aria-autocomplete', 'list');
+    await field.fill('lab-IP-Space');
+    await page.getByRole('option').filter({ hasText: 'lab-IP-Space' }).click();
     await expect(field).toHaveValue('lab-IP-Space');
     return field;
   };

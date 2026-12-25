@@ -66,20 +66,6 @@ export function terraformFor(job, input) {
       ]
       break
     }
-    case 'network': {
-      const cidr = Number(input.cidr)
-      if (!Number.isInteger(cidr) || cidr < 8 || cidr > 30) return ''
-      body = [
-        `# The next free /${cidr} in the address block. Terraform keeps this one network.`,
-        'resource "bloxone_ipam_subnet" "this" {',
-        `  space             = ${q(input.space)}`,
-        `  next_available_id = ${q(input.block_id)}`,
-        `  cidr              = ${cidr}`,
-        ...(input.name ? [`  name              = ${q(input.name)}`, '  tags = {', `    Name = ${q(input.name)}`, '  }'] : []),
-        '}',
-      ]
-      break
-    }
     default:
       return ''
   }

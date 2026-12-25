@@ -191,8 +191,6 @@ func TestEditUpdate_PathTraversalID_Rejected(t *testing.T) {
 	}
 }
 
-// --- D2: a subnet created but never tagged must not be invisible ------------
-
 // auditRows reads the whole chain back off disk. Nothing else in these tests
 // touches the log, so every row present was written by the handler under test.
 func auditRows(t *testing.T, d *Deps) []map[string]any {
@@ -224,64 +222,14 @@ func auditDetail(t *testing.T, rows []map[string]any, event string) map[string]a
 	return found[0]
 }
 
-// TestEditCreate_SubnetTaggingFailure_AuditsTheOrphanId is the D2 route proof.
-// The upstream creates the network and then refuses every tag PATCH, so the
-// network is live but carries no Site tag — invisible to every teardown query.
-// Before this change the route audited only ok results, so this left NO record
-// at all that the network had ever been created. The row below is the only thing
-// that makes the orphan recoverable.
-// Mutation: drop the taggingFailed arm in editCreate -> no row -> red.
-func TestEditCreate_SubnetTaggingFailure_AuditsTheOrphanId(t *testing.T) {
-	patches := 0
-	d := newEditTestDeps(t, func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
-		if r.Method == http.MethodPost {
-			w.Write([]byte(`{"results":[{"id":"ipam/subnet/s-orphan","address":"10.0.5.0","cidr":24}]}`))
-			return
-		}
-		patches++
-		w.WriteHeader(500)
-		w.Write([]byte(`{"error":"tag write rejected"}`))
-	})
-
-	r := editRequest("POST", "/api/edit/subnet")
-	rr := httptest.NewRecorder()
-	d.editCreate(rr, r, map[string]any{
-		"block_id": "block-1", "cidr": float64(24), "name": "n",
-		"tags": map[string]any{"Site": "hq"}, "dry": false,
-	})
-
-	// The operator still gets the honest failure — this is not a success.
-	if rr.Code != 500 {
-		t.Fatalf("status = %d, want 500: body=%s", rr.Code, rr.Body.String())
-	}
-	if body := decodeBody(t, rr); body["ok"] != false {
-		t.Fatalf("ok = %v, want false — an untagged network is not a completed create", body["ok"])
-	}
-	if patches != 2 {
-		t.Fatalf("%d tag PATCHes, want exactly 2 (one attempt + one bounded retry)", patches)
-	}
-
-	detail := auditDetail(t, auditRows(t, d), "edit-subnet-create")
-	if detail["id"] != "ipam/subnet/s-orphan" {
-		t.Fatalf("audit id = %v, want the created subnet's id so teardown can find the orphan", detail["id"])
-	}
-	if detail["tagging_failed"] != true {
-		t.Fatalf("tagging_failed = %v, want true — this row must never read as a clean create", detail["tagging_failed"])
-	}
-}
-
-// TestEditCreate_UpstreamCreateFailure_WritesNoAuditRow keeps the new arm
-// narrow: when the create itself fails, nothing exists upstream, so there is no
-// orphan and no row to write. Only the created-but-untagged shape is audited.
 func TestEditCreate_UpstreamCreateFailure_WritesNoAuditRow(t *testing.T) {
 	d := newEditTestDeps(t, func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(503)
 	})
 
 	rr := httptest.NewRecorder()
-	d.editCreate(rr, editRequest("POST", "/api/edit/subnet"), map[string]any{
-		"block_id": "block-1", "cidr": float64(24), "dry": false,
+	d.editCreate(rr, editRequest("POST", "/api/edit/dns_zone"), map[string]any{
+		"fqdn": "lab.example.", "view": "dns/view/v1", "dry": false,
 	})
 
 	if rr.Code != 503 {

@@ -12,11 +12,10 @@ const fact = (page: Page, label: string) => page.locator('.ov-fact', { hasText: 
 const subnets = (page: Page) => page.locator('[data-board-row="IPAM"]');
 const SLOW = { timeout: 30_000 };
 
-// Step 0: the four pages the test data did not answer now render working.
+// Step 0: the pages the test data did not answer now render working.
 for (const [id, ready] of [
   ['best-practices', 'Grid Masters with no HA'],
   ['value', 'DNS lookups blocked'],
-  ['lists', 'Block or allow websites'],
 ] as const) {
   test(`the test data answers every request "${id}" makes on load`, async ({ page }) => {
     const fx = await installBaselineWorld(page);
@@ -55,7 +54,7 @@ test('A4: a subnet incident opens networks, and Details labels what it counts', 
 
 test('A14: with the feeds down, New issues says Not checked', async ({ page }) => {
   await installBaselineWorld(page);
-  for (const p of ['**/api/data*', '**/api/incidents*', '**/api/hub/health*', '**/api/hub/security*', '**/api/lists/proposals*']) await page.route(p, down);
+  for (const p of ['**/api/data*', '**/api/incidents*', '**/api/hub/health*', '**/api/hub/security*']) await page.route(p, down);
   await page.goto('/#overview');
   await expect(fact(page, 'New issues')).toContainText('Not checked', SLOW);
   await expect(fact(page, 'New issues')).not.toContainText('No dated issues');

@@ -59,7 +59,7 @@ bash scripts/release-local.sh vX.Y.Z
 
 `docs/SHIP.md` lists what it checks before anything is public. GitHub only stores
 the files; the GitHub Actions workflows are disabled. A release contains:
-- per-OS archives (`.tar.gz`, Windows `.zip`), each with the `templates` folder,
+- per-OS archives (`.tar.gz`, Windows `.zip`), each with the executable,
   `LICENSE` and `NOTICE.md`
 - `checksums.txt`, signed as `checksums.txt.ed25519` (checked by the app) and
   `checksums.txt.sshsig` (checked by the installers)

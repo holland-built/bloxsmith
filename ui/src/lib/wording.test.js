@@ -129,7 +129,6 @@ test('every write failure goes through the shared helper', () => {
     '../components/TenantManager.jsx': "'switch account'",
     // Block this website, on Search and Security both.
     './websiteBlock.js': "'change this list'",
-    '../tabs/SiteLists.jsx': "'save the watch setting'",
     '../tabs/Incidents.jsx': "'update this action'",
     '../components/RunRow.jsx': "'remove these items'",
     '../tabs/Editor.jsx': "'complete this change'",
@@ -138,9 +137,6 @@ test('every write failure goes through the shared helper', () => {
     const src = readFileSync(new URL(file, import.meta.url), 'utf8')
     assert.match(src, new RegExp(`writeFailureText\\([^\\n]*${what}`), file)
   }
-  assert.ok(readFileSync(new URL('../tabs/Provision.jsx', import.meta.url), 'utf8').includes(`const WRITE_UNKNOWN = '${WRITE_UNKNOWN}'`))
-  const lists = readFileSync(new URL('../tabs/SiteLists.jsx', import.meta.url), 'utf8')
-  assert.match(lists, /writeFailureText\([^\n]*'save the never-add list'/)
 })
 
 test('a reply the server marks as refused or not sent keeps its message, even on a 5xx', () => {
@@ -198,7 +194,7 @@ const OLD_WORDS = [
 ]
 // Text kept on purpose. Each one must still be there, so this list cannot rot.
 const KEPT = [
-  ['lib/pageNames.js', /^(?:networks networks and dhcp ipam subnet leases reserve an ip return an ip get an ip address get an address self-service allocate give back an address release an address create a network make a new network build a network provision|devices and ip history assets asset inventory|build a network provision|make a new network provision|set up a branch office build a network provision)$/, 'older names the search box still finds'],
+  ['lib/pageNames.js', /^(?:networks networks and dhcp ipam subnet leases reserve an ip return an ip get an ip address get an address self-service allocate give back an address release an address|devices and ip history assets asset inventory)$/, 'older names the search box still finds'],
   ['lib/panelHelp.js', /from the Visibility Assessment\.$|^Assets with no DNS forward record|^Cloud assets left behind|^Assets on the network that the CMDB/, "Infoblox's own words on Coverage gaps"],
   ['tabs/Visibility.jsx', /^19 counts of assets, subnets and DNS records$/, "Infoblox's own words on Coverage gaps"],
   ['lib/protectedNamesComparison.js', /^DHCP subnet $/, 'read from the server to tell the kind, never shown'],

@@ -10,18 +10,16 @@ import { wizardStep } from './wizardState.js'
 import * as wizardState from './wizardState.js'
 import { focusPageHeading } from './focusTrap.js'
 import { editorLines, changesLabel, tickedCount } from './writeLines.js'
-import { compareTop, neverAdd, parseCsv, parsePasted, partialRun } from './siteList.js'
-import * as siteList from './siteList.js'
 import { JOB_TITLES } from './automateJobs.js'
 const read = (file) => readFileSync(new URL(file, import.meta.url), 'utf8')
 function mount(file, name, supplied = {}, initialProps = {}) {
   let cursor = 0, dirty = false, props = initialProps, current
   const slots = [], effects = []
   const context = {
-    ...rules, focusPageHeading, JOB_TITLES, MAX_SITES: siteList.MAX_SITES,
+    ...rules, focusPageHeading, JOB_TITLES,
     TextInput: 'text-input', React: { Fragment: 'fragment' }, Suspense: 'suspense', lazy: () => 'lazy',
     ColumnHeading: 'h2', PreviewApply: 'preview', FOCUS_RING: '',
-    Select: 'select', Button: 'button', useHold() {}, useOnPartOff() {}, useHeld: (api) => ({ ...api, kept: false }),
+    Select: 'select', Button: 'button', useHold() {}, useOnPartOff() {},
     needsSentence: (needs = []) => needs.filter(Boolean).join(', '),
     localStorage: { getItem: () => null, setItem() {} },
     element: (type, props, ...children) => ({ type: type === 'text-input' ? (props.multiline ? 'textarea' : 'input') : type, props: { ...props, children } }),
@@ -71,21 +69,6 @@ function nodes(node, match) {
   return [...(match(node) ? [node] : []), ...nodes(node.props.children, match)]
 }
 const settle = async (page) => { await new Promise(resolve => setImmediate(resolve)); page.render() }
-
-test('failed policies keep both the wizard and daily proposals waiting for policies', () => {
-  const page = mount('../tabs/SiteLists.jsx', 'SiteLists', {
-    ...base, compareTop, neverAdd, parseCsv, parsePasted, partialRun, readDraft: wizardState.readDraft, saveDraft: wizardState.saveDraft, changesLabel, tickedCount,
-    useReadOnly: () => ({ readOnly: false }), useWriteFlow: () => ({ status: 'idle' }),
-    useApi: path => path.endsWith('targets') ? { error: { message: 'offline' } } : { data: { sites: [] } },
-    PageTitle: 'h1', ReadOnlyNote: 'readonly', FilterSelect: 'picker', FetchError: 'error',
-  })
-  const wizard = nodes(page.current, n => n.type === 'wizard')[0]
-  assert.ok(wizard.props.steps[2].needs.includes('wait for the security policies to load'))
-  const daily = nodes(page.current, n => n.type?.name === 'DailyProposals')[0]
-  assert.match(daily.props.why, /wait for the security policies to load/)
-  assert.doesNotMatch(daily.props.why, /pick a policy/)
-  assert.equal(daily.props.setup, null)
-})
 
 test('lookalike outages, missing subscription and a genuinely empty answer stay distinct', () => {
   const supplied = { useChartTheme: () => ({ COLORS: {} }), Card: 'card', Empty: 'empty', Skeleton: 'skeleton', FeedUnavailable: 'failure', DataTable: 'table' }
@@ -215,39 +198,6 @@ test('Editor discards an old preview after Back, even when its reply arrives las
   requests[0]({ ok: false, status: 500, json: async () => ({ error: 'old failure' }) }); await settle(page)
   assert.equal(page.current.props.flow.status, 'previewed')
   assert.equal(page.current.props.flow.error, null)
-})
-
-test('sites require every step before Preview, keep threat choices stale, and restart at the source', () => {
-  const calls = []
-  const flow = { status: 'idle', stale: false, reset() { this.status = 'idle' }, markStale() { this.stale = true },
-    runPreview: (body) => calls.push({ dry: true, body }), runApply: (body) => calls.push({ dry: false, body }) }
-  const page = mount('../tabs/SiteLists.jsx', 'SiteLists', {
-    ...base, compareTop, neverAdd, parseCsv, parsePasted, partialRun, readDraft: wizardState.readDraft, saveDraft: wizardState.saveDraft, changesLabel, tickedCount,
-    useReadOnly: () => ({ readOnly: false }), useWriteFlow: () => flow,
-    useApi: (path) => ({ data: path.endsWith('targets') ? { lists: [], policies: [{ id: 7, name: 'Office', rules: [] }] } : { sites: [] } }),
-    PageTitle: 'h1', ReadOnlyNote: 'readonly', FilterSelect: 'picker', FetchError: 'error',
-    setHashParams: (route, params) => calls.push({ route, params }),
-  })
-  const getWizard = () => nodes(page.current, n => n.type === 'wizard')[0]
-  let w = getWizard()
-  w.props.flow.onPreview(); assert.equal(calls.length, 0)
-  // It starts with paste: the box is there without a choice.
-  assert.equal(nodes(w.props.steps[0].body, n => n.props.value === 'paste')[0].props.checked, true)
-  nodes(w.props.steps[0].body, n => n.type === 'textarea' && n.props.rows === 6)[0].props.onChange({ target: { value: 'example.com' } }); page.render()
-  w = getWizard()
-  nodes(w.props.steps[1].body, n => n.type === 'input')[0].props.onChange({ target: { value: 'test-sites' } }); page.render()
-  w = getWizard()
-  nodes(w.props.steps[2].body, n => n.type === 'picker' && n.props.label === 'Policy')[0].props.onChange('7'); page.render()
-  w = getWizard(); w.props.flow.onPreview()
-  assert.equal(calls.length, 1)
-  assert.deepEqual(Array.from(calls[0].body.domains), ['example.com'])
-  flow.status = 'previewed'; flow.stale = true; page.render()
-  getWizard().props.flow.onApply(); assert.equal(calls.length, 1)
-  flow.stale = false; page.render(); getWizard().props.flow.onApply(); assert.equal(calls.length, 2)
-  getWizard().props.onFinish(); page.render()
-  assert.ok(getWizard().props.steps[0].needs.length)
-  assert.equal(calls.at(-1).route, 'lists')
-  assert.equal(calls.at(-1).params.step, 1)
 })
 
 test('an ID lookup for the previous kind cannot select an item in the new kind', async () => {
@@ -419,17 +369,6 @@ test('a failed Editor preview has one error, while deletion errors stay visible 
   nodes(page.current.props.footer, n => n.type === 'button')[0].props.onClick(); await settle(page)
   assert.equal(errorsAt(2).length, 1)
   assert.equal(errorsAt(4).length, 1)
-})
-
-test('site-list entry and wizard use one shared 50,000-site limit', () => {
-  assert.equal(siteList.MAX_SITES, 50000)
-  for (const [file, from] of [['../tabs/SiteLists.jsx', '../lib/siteList.js'], ['./moreWizardRules.js', './siteList.js']]) {
-    assert.ok(read(file).split('\n').some(line => line.startsWith('import ') && line.includes('MAX_SITES') && line.includes(from)), file)
-    assert.doesNotMatch(read(file), /\b50000\b/)
-  }
-  const options = { source: 'paste', listMode: 'new', listName: 'sites', policyId: '1', policy: { rules: [] }, position: '0' }
-  assert.equal(rules.siteListNeeds({ ...options, domains: Array(siteList.MAX_SITES).fill('example.com') })[0].length, 0)
-  assert.deepEqual(rules.siteListNeeds({ ...options, domains: Array(siteList.MAX_SITES + 1).fill('example.com') })[0], ['use at most 50,000 websites'])
 })
 
 test('old examples offer only removal, with the confirmation returned by the preview', async () => {
