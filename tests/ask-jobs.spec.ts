@@ -19,7 +19,6 @@ const SITE = {
   subnet: { id: 'ipam/subnet/demo', cidr: '10.250.1.0/24' },
 };
 const PRINTER = 'Get an IP address for printer-02';
-const CAMERAS = 'Make a network for 14 devices called lab-cameras';
 
 type World = { writable?: boolean; noKey?: boolean };
 
@@ -76,7 +75,7 @@ test('the two example groups render under the box: Do a job, then Ask about your
   const box = page.getByPlaceholder('Ask a question or describe a job');
   const jobs = page.getByRole('group', { name: 'Do a job' });
   const questions = page.getByRole('group', { name: 'Ask about your network' });
-  await expect(jobs.getByRole('button')).toHaveText([PRINTER, CAMERAS]);
+  await expect(jobs.getByRole('button')).toHaveText([PRINTER]);
   await expect(questions.getByRole('button')).toHaveText([
     'Which subnets are over 80% full?', 'Which sites are on known-bad lists?',
     'Any lookalike domains of my brand?', 'Are any of my DNS zones set up wrong?',
@@ -118,7 +117,7 @@ test('after a chat starts, both example groups stay under the box and the conver
   expect(await y(log)).toBeGreaterThan(await y(questions));
   // The conversation scrolls inside itself; the page does not grow past the window.
   expect(await log.evaluate((el) => getComputedStyle(el).overflowY)).toBe('auto');
-  await page.getByRole('button', { name: 'Make a network for 14 devices called lab-cameras' }).click();
+  await page.getByRole('button', { name: PRINTER }).click();
   await expect(log.locator('[data-chat-job]')).toHaveCount(2);
   await page.getByRole('button', { name: 'New chat' }).click();
   await expect(log).toHaveCount(0);
@@ -260,7 +259,7 @@ test('the keyboard reaches every example, opens a job, and reaches its form and 
   const box = page.getByRole('textbox', { name: 'Ask a question or describe a job' });
   await box.focus();
   const names: string[] = [];
-  for (let i = 0; i < 14 && names.length < 8; i++) {
+  for (let i = 0; i < 14 && names.length < 7; i++) {
     await page.keyboard.press('Tab');
     const t = await page.evaluate(() => {
       const a = document.activeElement as HTMLElement | null;
@@ -268,7 +267,7 @@ test('the keyboard reaches every example, opens a job, and reaches its form and 
     });
     if (t) names.push(t);
   }
-  expect(names).toEqual([PRINTER, CAMERAS, 'Which subnets are over 80% full?', 'Which sites are on known-bad lists?',
+  expect(names).toEqual([PRINTER, 'Which subnets are over 80% full?', 'Which sites are on known-bad lists?',
     'Any lookalike domains of my brand?', 'Are any of my DNS zones set up wrong?',
     'Which hosts are offline?', 'What changed in the last 24 hours?']);
   await page.getByRole('button', { name: PRINTER }).focus();

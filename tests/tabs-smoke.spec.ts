@@ -7,7 +7,7 @@ import { installFixtures, ALL_PAGES, FIXED_NOW } from './page-fixtures';
 //
 const TABS = [
   'overview', 'daily', 'network', 'dns', 'security', 'infra', 'assets', 'incidents',
-  'audit', 'changes', 'automate', 'drift', 'ai', 'chart',
+  'audit', 'changes', 'automate', 'made', 'ai', 'chart',
 ];
 
 function isNoise(text: string) {

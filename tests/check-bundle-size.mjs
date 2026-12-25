@@ -33,30 +33,19 @@ function imports(roots) {
 }
 const bytes = (paths) => paths.reduce((n, p) => n + statSync(p).size, 0);
 const spec = readFileSync(new URL('./bundle-budget.spec.ts', import.meta.url), 'utf8');
-const match = spec.match(/const BUDGET_BYTES = (\d+) \* 1024/);
+const match = spec.match(/const BUDGET_BYTES = ([0-9_]+);/);
 assert.ok(match, 'Read the existing budget, never introduce a second limit');
-const budget = Number(match[1]) * 1024;
+const budget = Number(match[1].replaceAll('_', ''));
 
 test('built quick-job imports fit the existing browser download budget', (t) => {
-  const initial = imports(['index', 'AutomatePage', 'Wizard', 'AutomateRecent'].map(chunk));
+  const initial = imports(['index', 'AutomatePage', 'Wizard', 'ReserveIp'].map(chunk));
   const total = bytes(initial);
   t.diagnostic(`${total} B / ${budget} B; ${budget - total} B remaining`);
   assert.ok(total <= budget, initial.map((p) => `${statSync(p).size} ${p}`).join('\n'));
   assert.ok(!initial.includes(chunk('charts')), 'Charts must stay off the quick-job route');
-  assert.ok(!initial.includes(chunk('Automate')), 'Job forms load when Where opens');
+  assert.ok(!initial.includes(chunk('Automate')), 'The DNS form stays out of Reserve an IP');
 });
 
-test('built entry and Provision imports still fit the existing budget', (t) => {
-  const provision = imports(['index', 'Provision'].map(chunk));
-  const total = bytes(provision);
-  t.diagnostic(`${total} B / ${budget} B; ${budget - total} B remaining`);
-  assert.ok(total <= budget, provision.map((p) => `${statSync(p).size} ${p}`).join('\n'));
-  assert.ok(!provision.includes(chunk('charts')), 'Charts must stay out of Provision imports');
-});
-
-test('the wizard stays out of the eager entry and Provision imports', (t) => {
-  for (const name of ['index', 'Provision']) {
-    assert.ok(!imports([chunk(name)]).includes(chunk('Wizard')), `${name} eagerly imports Wizard`);
-  }
-  t.diagnostic(`Provision chunk: ${statSync(chunk('Provision')).size} B; no eager Wizard dependency`);
+test('the wizard stays out of the eager entry', () => {
+  assert.ok(!imports([chunk('index')]).includes(chunk('Wizard')), 'index eagerly imports Wizard');
 });

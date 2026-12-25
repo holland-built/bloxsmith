@@ -246,6 +246,30 @@ for (const role of ['viewer', 'operator']) test(`${role} cannot change the repor
   expect(w.writes).toEqual([]);
 });
 
+// The server answers "admin" only when X-Auth-Token matches DASHBOARD_TOKEN
+// (httpx.ResolveRole), so whoami must carry the token. Settings is the only
+// reader of the role since Create a network moved to Proxblox.
+for (const when of ['saved before', 'typed in Settings'] as const) test(`with a dashboard token ${when}, the admin can change the report setting`, async ({ page }) => {
+  await world(page, { on: false });
+  await page.route('**/api/whoami', r => json(r, { role: r.request().headers()['x-auth-token'] === 's3cret' ? 'admin' : 'viewer' }));
+  if (when === 'saved before') await page.addInitScript(() => localStorage.setItem('dashToken', 's3cret'));
+  await page.goto('/#health-report');
+  await openSettings(page);
+  const dialog = page.getByRole('dialog', { name: 'Settings' });
+  const area = (name: string) => dialog.getByRole('button', { name, exact: true }).click();
+  await area('Allow changes');
+  const toggle = dialog.getByRole('switch', { name: 'Show the Grid health report' });
+  if (when === 'typed in Settings') {
+    await expect(dialog).toContainText('Only an admin can change this');
+    await expect(toggle).toBeDisabled();
+    await area('Security');
+    await dialog.getByLabel('Dashboard token').fill('s3cret');
+    await area('Allow changes');
+  }
+  await expect(toggle).toBeEnabled();
+  await expect(dialog).not.toContainText('Only an admin can change this');
+});
+
 test('Open Settings selects the relevant settings area', async ({ page }) => {
   await world(page, { on: false }); await page.goto('/#health-report');
   await report(page).getByRole('button', { name: 'Open Settings', exact: true }).click();

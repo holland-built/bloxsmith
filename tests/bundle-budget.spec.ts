@@ -165,7 +165,11 @@ const BUDGET_BYTES = 562_000;
 // added under Status: 425,163 B. The entry chunk 160,836 -> 162,480 B
 // (+1,644: the page's nav entry, title and its six panels' help text). The
 // page itself is its own lazy chunk and is not on this route.
-const ROUTE = '/#automate?job=network';
+//
+// MOVED, NOT RAISED, after v3.260.0. Create a network left for Proxblox, so the
+// chart-free form this budget watches is now Reserve an IP. Both budgets are
+// the ones Create a network had.
+const ROUTE = '/#automate?job=ip';
 
 // CSS gets its own budget: Astryx's complete component stylesheet grew the
 // entry CSS from 73,586 B to 488,646 B, outside the JavaScript-only guard.
@@ -189,7 +193,7 @@ for (const [kind, extension, budget] of [
   ['JavaScript', '.js', BUDGET_BYTES],
   ['CSS', '.css', CSS_BUDGET_BYTES],
 ] as const) {
-  test(`Create a network on Automate downloads less ${kind} than the committed budget`, async ({ page }) => {
+  test(`Reserve an IP on Automate downloads less ${kind} than the committed budget`, async ({ page }) => {
     const bytes = new Map<string, number>();
     const pending: Promise<unknown>[] = [];
     const unreadable: string[] = [];
@@ -210,12 +214,12 @@ for (const [kind, extension, budget] of [
 
     await page.goto(ROUTE);
     // The tab's own chunk is fetched after the entry chunk parses, so waiting for
-    // the heading is what makes this a measurement of "everything #provision
+    // the heading is what makes this a measurement of "everything the route
     // needed", not "everything that happened to arrive first".
     await expect(page.locator('h1')).toBeVisible();
-    // The quick route now opens the chooser before loading the job forms.
+    // The job's form is a lazy chunk of its own.
     // Wait for that lazy chunk too, not merely the page title above it.
-    await expect(page.locator('[data-wizard="job-network"] .wizard-count strong')).toHaveText('1 of 5');
+    await expect(page.locator('[data-wizard="job-ip"] .wizard-count strong')).toHaveText('1 of 4');
     await page.waitForLoadState('networkidle');
     await Promise.all(pending);
 

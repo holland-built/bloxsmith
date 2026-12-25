@@ -3,7 +3,7 @@ import { test, expect } from './fixtures';
 // A chart tab must be readable before its charting library arrives.
 //
 // THE COMPANION TO bundle-budget.spec.ts, NOT A DUPLICATE OF IT. That file
-// guards the chart-FREE route (#provision) against the charts chunk leaking
+// guards a chart-FREE route (Reserve an IP) against the charts chunk leaking
 // onto it. This one guards the seven chart tabs against the opposite failure:
 // there the chunk is legitimately needed, and the question is whether the
 // reader has to wait for all 392 kB of it before any of the page appears.

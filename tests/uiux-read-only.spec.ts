@@ -49,6 +49,7 @@ for (const [tab, name] of [['automate?job=ip&more=1', 'Full form: Reserve an IP'
     await expect(note).toBeVisible({ timeout: 20_000 });
     await expect(note).toContainText('Lab is look only');
     await expect(note).toContainText('Preview works');
+    await expect(note).toContainText('An admin can allow changes in Settings.');
   });
 }
 

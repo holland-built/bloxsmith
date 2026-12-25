@@ -5,7 +5,6 @@ export const ACCOUNT = 'baseline-tenant/2001';
 export const NAME = 'Baseline Tenant';
 export const SPACE = 'ipam/ip_space/look';
 export const json = (r: Route, body: unknown, status = 200) => r.fulfill({ status, json: body });
-export const sse = (...frames: object[]) => ({ status: 200, contentType: 'text/event-stream', body: frames.map((f) => `data: ${JSON.stringify(f)}\n\n`).join('') });
 
 export type World = {
   target: { known: boolean; tenant?: string; label?: string; writable?: boolean; require_ref?: boolean; reason?: string };

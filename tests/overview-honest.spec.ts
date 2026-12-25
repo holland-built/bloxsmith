@@ -12,7 +12,7 @@ const today = (page: Page, name: string) => page.locator('[data-panel-id="overvi
 
 test('with every feed down, the attention list says nothing could be checked', async ({ page }) => {
   await installBaselineWorld(page);
-  for (const p of ['**/api/data*', '**/api/hub/**', '**/api/incidents*', '**/api/csp/**', '**/api/lists/**']) await page.route(p, down);
+  for (const p of ['**/api/data*', '**/api/hub/**', '**/api/incidents*', '**/api/csp/**']) await page.route(p, down);
   await page.addInitScript(() => { localStorage.setItem('overview.Charts', 'open'); localStorage.setItem('overview.Details', 'open'); });
   await page.goto('/#overview');
   await expect(page.locator('[data-verdict]')).toContainText('Not fully checked', { timeout: 20_000 });

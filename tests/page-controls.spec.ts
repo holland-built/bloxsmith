@@ -26,7 +26,7 @@ test('Plan it still submits when the Astryx button file fails', async ({ page })
   let asked = false;
   await page.route('**/api/desk/plan', (r) => { asked = true; return r.fulfill({ json: { jobs: [] } }); });
   await page.goto('/#automate?job=describe');
-  await page.getByRole('textbox', { name: 'Describe the job' }).fill('make a network');
+  await page.getByRole('textbox', { name: 'Describe the job' }).fill('reserve an IP for a printer');
   const plan = page.getByRole('button', { name: 'Plan it', exact: true });
   await expect(plan).toHaveClass(/\bax-button-plain\b/);
   await expect(plan).toHaveAttribute('type', 'submit');

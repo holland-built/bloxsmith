@@ -2,7 +2,7 @@ import { test, expect, openMore, type Page } from './fixtures';
 import { installBaselineWorld } from './page-fixtures';
 
 // GUI audit round 1, job w4: plain words on Security, Audit, Changes, Made,
-// AI, and Site lists (findings C8, C13-C16, C20, C21, E8, E10).
+// and AI (findings C8, C13-C16, C20, C21, E8, E10).
 // Every page is served from the fixed baseline world, so nothing here reaches
 // a tenant.
 
@@ -85,7 +85,7 @@ test('C8 C13 C14 C15 C20: Changes says its rows, limits and actions in plain wor
   expect(await titleCaseHeadings(page)).toEqual([]);
 });
 
-test('E8: Made, AI and Site lists say who and what in plain words', async ({ page }) => {
+test('E8: Made and AI say who and what in plain words', async ({ page }) => {
   await page.goto('/#made');
   await expect(page.getByRole('heading', { level: 1, name: 'History' })).toBeVisible();
   expect(await visibleText(page)).not.toContain('made_by=bloxsmith');
@@ -97,9 +97,4 @@ test('E8: Made, AI and Site lists say who and what in plain words', async ({ pag
   await page.goto('/#ai');
   await expect(page.getByText(/Groq/).first()).toBeVisible();
   expect(await visibleText(page)).not.toMatch(/tenant/i);
-
-  await page.goto('/#lists');
-  await expect(page.getByText('kept for this account', { exact: false })).toBeVisible();
-  // The job names the account, and the made-up one is called Baseline Tenant.
-  expect((await visibleText(page)).replaceAll('Baseline Tenant', '')).not.toMatch(/tenant/i);
 });

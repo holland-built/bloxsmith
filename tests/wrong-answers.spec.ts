@@ -3,7 +3,7 @@ import { test, expect } from './fixtures';
 import { dataPayload, installBaselineWorld } from './page-fixtures';
 import { pickOption } from './pick-option';
 
-// Seven places where the screen said something the data did not. Each was found
+// Six places where the screen said something the data did not. Each was found
 // by reading the code in the 2026-10-03 review, confirmed, and fixed; each test
 // here fails on the commit before the fix.
 //
@@ -16,8 +16,6 @@ import { pickOption } from './pick-option';
 //   5. Addresses sorted as text: 10.1.2.10 before 10.1.2.9.
 //   6. Infra's heading carried a green "Operational" pill that only knew
 //      maintenance mode was off; it said so beside offline hosts.
-//   7. Provision painted the role badge in status colours, so a viewer was
-//      shown in the red this app uses for a failure.
 
 const fulfillJson = (route: Route, body: unknown) =>
   route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
@@ -193,19 +191,3 @@ test('Infra: maintenance being on is still said', async ({ page }) => {
   await page.goto('/#infra');
   await expect(page.getByText('Maintenance ON', { exact: true })).toBeVisible({ timeout: 20_000 });
 });
-
-for (const role of ['viewer', 'operator', 'admin']) {
-  test(`Provision: the ${role} role is said without a status colour`, async ({ page }) => {
-    await page.route('**/api/whoami*', (route) =>
-      fulfillJson(route, { actor: 'baseline', role, tenant: 'baseline-tenant', token_auth: false }),
-    );
-    await page.goto('/#provision');
-    const badge = page.getByText(role.charAt(0).toUpperCase() + role.slice(1), { exact: true });
-    await expect(badge).toBeVisible({ timeout: 20_000 });
-
-    // No role is good or bad news, so none is painted like a status.
-    const look = await badge.evaluate((el) => { const c = getComputedStyle(el); return { back: c.backgroundColor, ink: c.color }; });
-    for (const t of ['--pill-ok-bg', '--pill-warn-bg', '--pill-crit-bg']) expect(look.back).not.toBe(await tokenColour(page, t));
-    for (const t of ['--pill-ok-fg', '--pill-warn-fg', '--pill-crit-fg']) expect(look.ink).not.toBe(await tokenColour(page, t, 'color'));
-  });
-}
