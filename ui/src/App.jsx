@@ -68,9 +68,9 @@ const BrandEdit = lazy(() => import('./components/BrandEdit.jsx'))
 // late, it has to be asked for here or a saved Compact would wait for Settings
 // to be opened.
 import './lib/density.js'
-import { JOB_TITLES, jobPageTitle } from './lib/automateJobs.js'
+import { jobPageTitle } from './lib/automateJobs.js'
 import PageTabs from './components/PageTabs.jsx'
-import { JOB_WORDS, PAGE_NAMES, PAGE_WORDS } from './lib/pageNames.js'
+import { PAGE_NAMES, PAGE_WORDS } from './lib/pageNames.js'
 const HeaderHelp = lazy(() => import('./components/HeaderHelp.jsx'))
 import { useHashParams } from './lib/hash.js'
 import { followHeader } from './lib/headerHeight.js'
@@ -185,9 +185,6 @@ function ReadBy() {
   const line = !via.api ? 'Read with the Infoblox MCP' : via.mcp ? 'Read with the Infoblox MCP, some with the API' : 'Read with the Infoblox API'
   return via.api ? <details className="frame-via"><summary>{line}</summary><p>{viaSentence(via)}</p></details> : <span>{line}</span>
 }
-
-// Cmd+K finds pages and jobs by today's name and by the names they used to have.
-const JOB_PICKS = Object.entries(JOB_TITLES).map(([id, label]) => ({ id: `automate?job=${id}`, label, words: JOB_WORDS[id] || '' }))
 
 // What fills <main> on a COLD first load, while the landing tab's chunk is
 // still downloading. It is not reachable on a tab switch: React keeps the
@@ -375,9 +372,6 @@ export default function App() {
   // search, and its address says so instead of drawing the page.
   const switches = useGroups()
   const shownTabs = TABS.filter((t) => allowed(t.id)).map((t) => ({ ...t, words: PAGE_WORDS[t.id] || '' }))
-  // Jobs are started from the row they change (one way to do each), so search
-  // opens the page that holds that row instead of a job form.
-  const shownJobs = []
   // Whether an address the search would open is switched on.
   const opens = (hash) => allowed(hash.split('?')[0])
   const shownParts = PARTS.filter((p) => switches[p.id]).map((p) => ({ ...p, links: pagesIn(p, allowed) }))
@@ -387,7 +381,10 @@ export default function App() {
   useEffect(() => {
     if (landing && !location.hash) location.replace(landing)
   }, [landing])
-  const searchable = switches.automation ? [...shownJobs,
+  // Jobs are started from the row they change (one way to do each), so search
+  // opens the page that holds that row, never a job form (lib/searchRows.js).
+  // These are views of History, not jobs.
+  const searchable = switches.automation ? [
     { id: 'history?view=audit', label: 'Audit log' },
     { id: 'made?show=deleted', label: 'Deleted' },
     { id: 'made?other=1', label: 'Delete any item' },

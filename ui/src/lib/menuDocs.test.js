@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { readFileSync } from 'node:fs'
 import { JOB_TITLES, movedAddress } from './automateJobs.js'
-import { JOB_WORDS, PAGE_NAMES, PAGE_WORDS } from './pageNames.js'
+import { PAGE_NAMES, PAGE_WORDS } from './pageNames.js'
 import { PARTS } from './parts.js'
 import * as help from './panelHelp.js'
 
@@ -69,16 +69,19 @@ test('the requested messages give a plain result or a next step', () => {
   assert.ok(read('../tabs/Network.jsx').includes('Infoblox has not reported how full these networks are.'))
 })
 
-test('every page and job is still found by its old name', () => {
-  for (const [id, old] of Object.entries({ daily: 'daily report', network: 'network', assets: 'devices', infra: 'servers', security: 'security', history: 'what changed', 'best-practices': 'health check', 'health-report': 'health check report', value: 'results', drift: 'compare to template', chart: 'charts', automate: 'quick jobs', selfservice: 'get an address', provision: 'build a network', editor: 'edit one item', lists: 'block or allow sites', made: 'undo and history', visibility: 'visibility', 'protected-names': 'protected names', 'protected-demo': 'demo sandbox' })) {
+// Search lists pages, never a job form (lib/searchRows.js), so a job's old
+// names are kept on the page that holds the row it starts from.
+const FORMS = ['selfservice', 'provision', 'editor']
+test('every page is still found by its old name, and a job by the page it starts from', () => {
+  for (const [id, old] of Object.entries({ daily: 'daily report', network: 'network', assets: 'devices', infra: 'servers', security: 'security', history: 'what changed', 'best-practices': 'health check', 'health-report': 'health check report', value: 'results', drift: 'compare to template', chart: 'charts', automate: 'quick jobs', lists: 'block or allow sites', made: 'undo and history', visibility: 'visibility', 'protected-names': 'protected names', 'protected-demo': 'demo sandbox' })) {
     const { label } = tabs.find((t) => t.id === id)
     assert.ok(label.toLowerCase().includes(old) || PAGE_WORDS[id]?.includes(old), `${id}: ${old}`)
   }
-  assert.deepEqual(Object.keys(PAGE_WORDS).toSorted(), tabs.map((t) => t.id).toSorted())
-  for (const [id, old] of Object.entries({ ip: 'get an ip address', dns: 'add a dns name', network: 'make a new network', giveback: 'give back an address', records: 'change a dns record', edit: 'edit anything else' })) {
-    assert.ok(JOB_WORDS[id].includes(old), `${id}: ${old}`)
-  }
-  for (const id of ['network']) assert.ok(JOB_WORDS[id].includes('provision'), id)
+  assert.deepEqual(Object.keys(PAGE_WORDS).toSorted(), tabs.map((t) => t.id).filter((id) => !FORMS.includes(id)).toSorted())
+  for (const [id, words] of Object.entries({
+    network: ['get an address', 'get an ip address', 'make a new network', 'build a network', 'provision', 'give back an address'],
+    dns: ['add a dns name', 'change a dns record'],
+  })) for (const old of words) assert.ok(PAGE_WORDS[id].split('\n').includes(old), `${id}: ${old}`)
 })
 
 test('every job has a Help section named like its title', () => {

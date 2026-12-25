@@ -15,7 +15,7 @@ The left menu opens Overview, DNS, Addresses, Servers, Security and History. Mor
 
 Open an item from search to edit or delete it where supported.
 
-Search, the magnifying glass at the top, finds pages, jobs, addresses, networks and names. It also takes a question for the AI. Type the name of a page or job and press Enter to open it; older names such as Provision and Editor work too.
+Search, the magnifying glass at the top, finds pages, addresses, networks and names. It also takes a question for the AI. Type the name of a page and press Enter to open it. A job's name, such as Reserve an IP, opens the page where that job starts, not a form; older names such as Provision work too.
 
 ### Parts and settings
 

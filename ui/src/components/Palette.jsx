@@ -10,8 +10,8 @@ import { MACHINE_TEXT } from '../lib/machineText.js'
  * do. Fixed overlay, escapes all card clipping.
  *
  * An empty query lists every tab. Anything typed lists the tabs whose name
- * or an older name matches, then one row for where lib/oneBox.js sends it (look it up, a form,
- * or the AI), so this and the header box always agree. A network that is not
+ * or an older name matches, then one row for where lib/oneBox.js sends it (look it up, a page,
+ * or the AI), so this and the header box always agree. It opens pages, never a job form. A network that is not
  * valid has no row; the list says why instead.
  */
 // It loads when it is first opened (lib/openSearch.js). `search` carries what was
