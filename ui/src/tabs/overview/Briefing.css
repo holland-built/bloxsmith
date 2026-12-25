@@ -66,13 +66,6 @@
    remaining space, so the license columns fit beside license use. */
 .ov-calm > :is(.ov-status, .ov-lines, .ov-recent, .ov-fold:not([open])),
 .ov-calm > .ov-fold > summary { max-width: 900px; }
-[data-theme="light"] .ov-calm {
-  --ov-edge: #d2d2d7;
-  --ov-soft: #66666b;
-  --ov-link: #0066cc;
-  color: #1d1d1f;
-}
-[data-theme="light"] .ov-calm :is(.ov-status,.ov-line) { --color-crit: #c9303a; --color-warn: #8a6a00; }
 .ov-status { display:flex; align-items:center; gap:12px; font-size:var(--text-title); line-height:28px; font-weight:600; margin:0 0 20px; }
 .ov-status small { font-size:var(--text-body); font-weight:400; color:var(--ov-soft); }
 .ov-lines { border:1px solid var(--ov-edge); border-radius:12px; overflow:hidden; }

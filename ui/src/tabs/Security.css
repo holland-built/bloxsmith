@@ -3,7 +3,7 @@
 
 .sec-calm { font-size: var(--text-body); line-height: 22px; margin-bottom: 12px }
 .sec-bar { display: flex; align-items: center; gap: 16px; margin-bottom: 16px; color: var(--color-muted) }
-.sec-bar input { width: 320px; height: 36px; padding: 0 12px; border: 1px solid #86868b; border-radius: 10px; color: inherit }
+.sec-bar input { width: 320px; height: 36px; padding: 0 12px; border: 1px solid var(--color-field-border); border-radius: 10px; color: inherit }
 .sec-bar > span { margin-right: auto }
 .sec-calm :is(a, button:not(.sec-block):not([class*="ax-"])), .sec-other button { color: var(--color-link); cursor: pointer; background: none; border: 0; padding: 0; font: inherit }
 .sec-calm a { text-decoration: none }

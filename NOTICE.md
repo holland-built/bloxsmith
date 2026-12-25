@@ -147,12 +147,19 @@ not claimed.
 
 ---
 
-## Inter typeface
+## Geist and Geist Mono
 
-The dark theme's typeface is [Inter](https://github.com/rsms/inter) by Rasmus Andersson,
-version 4.1, licensed under the SIL Open Font License 1.1. The font is bundled as two
-subsets of the original file, `ui/src/assets/fonts/Inter-latin.woff2` and
-`Inter-other.woff2`; the original and its source are recorded in
+Both themes bundle subsets of [Geist and Geist Mono](https://github.com/vercel/geist-font)
+from Wayfinder, Geist 1.800 and Geist Mono 1.700. Copyright 2024 The Geist Project Authors.
+The supplied licence reads "Copyright 2026 The Geist Project Authors (https://github.com/vercel/geist-font)".
+The SIL Open Font License 1.1 below covers both families. The originals and
+licence are in [third_party/geist/](third_party/geist/).
+
+## Inter fallback
+
+[Inter](https://github.com/rsms/inter) by Rasmus Andersson, version 4.1,
+supplies missing symbols and scripts in Inter-symbols.woff2 and Inter-other.woff2.
+The original and its source are recorded in
 [`third_party/inter/`](third_party/inter/). The licence is reproduced in full below,
 because this file is what ships inside every release archive and image.
 

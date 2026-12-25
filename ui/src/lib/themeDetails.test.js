@@ -14,7 +14,7 @@ const dark = css.match(/@theme\s*\{([^}]+)\}/)?.[1] ?? ''
 const light = css.match(/:root\[data-theme="light"\]\s*\{([^}]+)\}/)?.[1] ?? ''
 
 test('light row hovers use the picked solid fill', () => {
-  assert.match(light, /--color-fill-row-hover:\s*#F4F2F4;/i)
+  assert.match(light, /--color-fill-row-hover:\s*#F2F2F2;/i)
 })
 
 test('dark row hovers retain the quiet fill colour', () => {
@@ -25,7 +25,7 @@ test('dark row hovers retain the quiet fill colour', () => {
 })
 
 test('quiet and other hover fill roles use the picked colours', () => {
-  for (const [block, quiet, hover] of [[dark, '#141516', '#24262A'], [light, '#F4F2F4', '#EEEDEF']]) {
+  for (const [block, quiet, hover] of [[dark, '#1A1A1A', '#1F1F1F'], [light, '#F2F2F2', '#EBEBEB']]) {
     assert.ok(block.includes(`--color-fill-quiet: ${quiet};`))
     assert.ok(block.includes(`--color-fill-hover: ${hover};`))
   }

@@ -102,7 +102,7 @@ test('Health and Value print on white with field edges and readable text', () =>
     const print = read(file).split('@media print {')[1]
     assert.match(print, /--color-card: #FFFFFF;/)
     for (const match of print.matchAll(/--color-(?:card-border|border|line-2|grid): (#[\da-f]{6});/gi)) {
-      assert.equal(match[1], '#86868B')
+      assert.equal(match[1], '#7D7D7D')
     }
     for (const [, token, hex] of print.matchAll(/--color-(txt|muted|crit|warn|ok|link|chart-tick): (#[\da-f]{6});/gi)) {
       const rgb = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16))

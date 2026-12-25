@@ -69,20 +69,20 @@ function contrast(fg, bg) {
 }
 
 const HOUSE = {
-  dark: ['#050607', '#050607', '#fcfcfd', '#aeb6c2', '#414347', '#e2e3e5', '#131416', '#21312f', '#838891', '#9ebeea', '#64af4c', '#ff9b92', '#e9b798'],
-  light: ['#ffffff', '#ffffff', '#282a30', '#61616b', '#e4e2e4', '#181d26', '#ffffff', '#e1f3eb', '#797983', '#1756ad', '#198100', '#af281f', '#952b05'],
+  dark: ['#0a0a0a', '#111111', '#ededed', '#a1a1a1', '#2e2e2e', '#ededed', '#0a0a0a', '#1a1a1a', '#8f8f8f', '#52a8ff', '#62c073', '#ff6166', '#f5a623'],
+  light: ['#fafafa', '#ffffff', '#171717', '#4d4d4d', '#ebebeb', '#171717', '#ffffff', '#f2f2f2', '#7d7d7d', '#0761d1', '#287338', '#c50000', '#a35309'],
 }
 const HOUSE_NAMES = ['background-body', 'background-card', 'text-primary', 'text-secondary', 'border', 'accent', 'on-accent', 'accent-muted', 'field-border', 'link', 'ok', 'crit', 'warn']
 const CHART_PALETTE = {
   dark: {
-    series: ['#a8e7cb', '#f0883e', '#d9e8ff', '#1e8a96', '#ffb86b', '#5e6ad2', '#f472b6', '#2cc5c5'],
-    sequential: ['#21312f', '#3a564c', '#55796a', '#a8e7cb', '#ddf7eb'],
-    diverging: ['#ffc79a', '#f0883e', '#8a4e22', '#3a3d44', '#1c5fa8', '#2997ff', '#a9d4ff'],
+    series: ['#52a8ff', '#e08322', '#d9e8ff', '#1b8e94', '#ffb86b', '#7969e0', '#ce4982', '#4eddbc'],
+    sequential: ['#316da4', '#327ec2', '#3f90dd', '#52a8ff', '#cce7ff'],
+    diverging: ['#ffc79a', '#e08322', '#8a4e22', '#3a3d44', '#1c5fa8', '#2997ff', '#a9d4ff'],
   },
   light: {
-    series: ['#10583e', '#c2570c', '#12305f', '#0a7e8c', '#7a5230', '#c2338b', '#8250df', '#5b6b7f'],
-    sequential: ['#e1f3eb', '#b9d6c9', '#8fb5a5', '#10583e', '#08301f'],
-    diverging: ['#8a3c06', '#c2570c', '#ebb088', '#d2d2d7', '#a9cef5', '#0071e3', '#00458f'],
+    series: ['#0070f3', '#c2570c', '#12305f', '#007482', '#704220', '#eb1393', '#6931b6', '#535b56'],
+    sequential: ['#568bbb', '#4187c8', '#277dd1', '#0070f3', '#003c88'],
+    diverging: ['#8a3c06', '#c2570c', '#ebb088', '#ebebeb', '#a9cef5', '#0071e3', '#00458f'],
   },
 }
 
@@ -96,7 +96,7 @@ for (const [name, block] of [['dark', dark], ['light', light]]) {
   })
 
   test(`${name}: primary button states use the house colours and readable text`, () => {
-    for (const [state, hex] of name === 'dark' ? [['hover', '#c9cbcf'], ['pressed', '#b4b7bc']] : [['hover', '#333a47'], ['pressed', '#0b0e13']]) {
+    for (const [state, hex] of name === 'dark' ? [['hover', '#cccccc'], ['pressed', '#a1a1a1']] : [['hover', '#383838'], ['pressed', '#4d4d4d']]) {
       assert.equal(value(block, `--color-accent-${state}`), hex)
       assert.ok(contrast(value(block, '--color-on-accent'), value(block, `--color-accent-${state}`)) >= 4.5)
     }
@@ -112,7 +112,7 @@ for (const [name, block] of [['dark', dark], ['light', light]]) {
     for (const [tokens, source] of [
       [['card-border', 'line', 'line-2', 'grid', 'chart-grid', 'chart-axis'], 'border'],
       [['border-hover'], 'field-border'],
-      [['field'], 'background-body'],
+      [['field'], 'background-card'],
       [['txt', 'field-txt', 'chart-tooltip-text'], 'text-primary'],
       [['muted', 'dim', 'tick', 'chart-tick', 'chart-tooltip-muted', 'other-text'], 'text-secondary'],
       [['pick-bg'], 'accent-muted'],
@@ -121,20 +121,20 @@ for (const [name, block] of [['dark', dark], ['light', light]]) {
     ]) for (const token of tokens) assert.equal(value(block, `--color-${token}`), expected[source], token)
     // State and neutral chart colours, and the two charts add for the latest period and full networks.
     const chart = name === 'dark'
-      ? { other: '#62666d', 'chart-time-quiet': '#55796a', 'address-used': '#e67749', 'chart-other': '#62666d', 'chart-no-data': '#1c1d21', 'chart-no-data-edge': '#62666d', 'status-error': '#ff705d', 'status-warning': '#ffce2f', 'status-warning-edge': '#ffce2f' }
-      : { other: '#86868b', 'chart-time-quiet': '#6f9a88', 'address-used': '#e27244', 'chart-other': '#86868b', 'chart-no-data': '#e8e8ed', 'chart-no-data-edge': '#86868b', 'status-error': '#c9303a', 'status-warning': '#8a6a00', 'status-warning-edge': '#8a6a00' }
+      ? { other: '#777777', 'chart-time-quiet': '#3f90dd', 'address-used': '#f5a623', 'chart-other': '#777777', 'chart-no-data': '#1a1a1a', 'chart-no-data-edge': '#777777', 'status-error': '#ff6166', 'status-warning': '#f5a623', 'status-warning-edge': '#f5a623' }
+      : { other: '#808080', 'chart-time-quiet': '#417bb0', 'address-used': '#ab570a', 'chart-other': '#808080', 'chart-no-data': '#ebebeb', 'chart-no-data-edge': '#808080', 'status-error': '#ee0000', 'status-warning': '#ab570a', 'status-warning-edge': '#ab570a' }
     for (const [token, hex] of Object.entries(chart)) assert.equal(value(block, `--color-${token}`), hex, token)
     assert.equal(value(block, '--color-series'), CHART_PALETTE[name].series[0])
     assert.equal(value(block, '--color-purple'), CHART_PALETTE[name].series[3])
-    assert.equal(value(block, '--color-purple-text'), name === 'dark' ? '#4fb3be' : '#097480')
-    assert.equal(value(block, '--color-fill-quiet'), name === 'dark' ? '#141516' : '#f4f2f4')
+    assert.equal(value(block, '--color-purple-text'), name === 'dark' ? '#66ced3' : '#066770')
+    assert.equal(value(block, '--color-fill-quiet'), name === 'dark' ? '#1a1a1a' : '#f2f2f2')
     for (const family of ['series', 'sequential', 'diverging']) {
       CHART_PALETTE[name][family].forEach((hex, i) => assert.equal(value(block, `--color-${family}-${i + 1}`), hex))
     }
-    assert.equal(value(block, '--color-status-warning-fill'), '#ffce2f')
-    assert.equal(value(block, '--color-chart-tooltip'), name === 'dark' ? '#1c1d21' : '#ffffff')
-    assert.equal(value(block, '--color-chart-tooltip-border'), name === 'dark' ? '#62666d' : '#d2d2d7')
-    for (const token of ['on-ok', 'on-crit']) assert.equal(value(block, `--color-${token}`), name === 'dark' ? '#050607' : '#ffffff')
+    assert.equal(value(block, '--color-status-warning-fill'), name === 'dark' ? '#f5a623' : '#ab570a')
+    assert.equal(value(block, '--color-chart-tooltip'), name === 'dark' ? '#1a1a1a' : '#ffffff')
+    assert.equal(value(block, '--color-chart-tooltip-border'), name === 'dark' ? '#777777' : '#ebebeb')
+    for (const token of ['on-ok', 'on-crit']) assert.equal(value(block, `--color-${token}`), name === 'dark' ? '#0a0a0a' : '#ffffff')
     assert.equal(value(block, '--color-pick-ring'), 'transparent')
     assert.equal(value(block, '--shadow-surface'), 'none')
     assert.equal(value(block, '--shadow-chart-tooltip'), value(block, '--shadow-overlay'))
@@ -183,7 +183,7 @@ for (const [name, block] of [['dark', dark], ['light', light]]) {
     assert.equal(track, '--color-chart-other')
     assert.equal(value(block, track), value(block, '--color-chart-other'))
     assert.ok(contrast(value(block, track), value(block, '--color-card')) >= 3)
-    // The picked row is the grey band; the green edge beside it is what sets it apart from a hover.
+    // The picked row is the grey band; the blue edge beside it is what sets it apart from a hover.
     assert.equal(value(block, selected), value(block, '--color-fill-quiet'))
     assert.match(list, /\.ev-row\[aria-current\][^}]*box-shadow: inset 3px 0 var\(--color-accent-mark\)/)
     assert.ok(contrast(value(block, '--color-accent-mark'), value(block, selected)) >= 3)
@@ -201,7 +201,7 @@ for (const [name, block] of [['dark', dark], ['light', light]]) {
 }
 
 for (const [name, block] of [['dark', dark], ['light', light]]) {
-  test(`${name}: the lit tab is green that reads, on the page and on its grey band`, () => {
+  test(`${name}: the lit tab is blue that reads, on the page and on its grey band`, () => {
     for (const bg of ['bg', 'fill-quiet']) assert.ok(contrast(value(block, '--color-accent-mark'), value(block, `--color-${bg}`)) >= 4.5, bg)
   })
 

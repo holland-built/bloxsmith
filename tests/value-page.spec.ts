@@ -191,13 +191,13 @@ for (const theme of ['light', 'dark']) test(`house print colours stay light from
   await page.evaluate(t => document.documentElement.dataset.theme = t, theme);
   await page.emulateMedia({ media: 'print' });
   const report = page.locator('[data-value-report]');
-  await expect(report).toHaveCSS('color', 'rgb(29, 29, 31)');
+  await expect(report).toHaveCSS('color', 'rgb(23, 23, 23)');
   await expect(report).toHaveCSS('background-color', 'rgb(255, 255, 255)');
-  await expect(report.locator('h3').first()).toHaveCSS('border-bottom-color', 'rgb(134, 134, 139)');
-  await expect(report.locator('tr + tr').first()).toHaveCSS('border-top-color', 'rgb(134, 134, 139)');
-  await expect(report.locator('header')).toHaveCSS('border-bottom-color', 'rgb(134, 134, 139)');
-  await expect(report.locator('.vl-bar:not(.is-missing)').first()).toHaveCSS('background-color', 'rgb(16, 88, 62)');
-  await expect(report.locator('.vl-bar.is-missing').first()).toHaveCSS('border-color', 'rgb(134, 134, 139)');
+  await expect(report.locator('h3').first()).toHaveCSS('border-bottom-color', 'rgb(125, 125, 125)');
+  await expect(report.locator('tr + tr').first()).toHaveCSS('border-top-color', 'rgb(125, 125, 125)');
+  await expect(report.locator('header')).toHaveCSS('border-bottom-color', 'rgb(125, 125, 125)');
+  await expect(report.locator('.vl-bar:not(.is-missing)').first()).toHaveCSS('background-color', 'rgb(0, 112, 243)');
+  await expect(report.locator('.vl-bar.is-missing').first()).toHaveCSS('border-color', 'rgb(125, 125, 125)');
 });
 
 for (const theme of ['light', 'dark']) test(`Print button has house hover and pressed colours in ${theme}`, async ({ page }) => {
