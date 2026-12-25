@@ -228,12 +228,6 @@ const DNS_ZONES_PICKER = {
   zones: [{ id: 'dns/auth_zone/baseline-1', fqdn: 'baseline.example.', name: 'baseline.example.' }],
 };
 
-// Shape from the live server: a bare array of template objects.
-const TEMPLATES = [
-  { name: 'baseline-subnet', type: 'subnet', site: 'baseline-site', region: 'baseline-region', environment: 'test', valid: true },
-  { name: 'baseline-site', type: 'site', site: 'baseline-site', region: 'baseline-region', environment: 'test', valid: true },
-];
-
 const WHOAMI = { actor: 'baseline-operator', role: 'admin', tenant: 'baseline-tenant', token_auth: false };
 
 // /api/csp/dns-health: one tenant-wide average per metric over 24 hours, in the
@@ -796,15 +790,6 @@ const VALUE_DAILY = {
   window: 'last 30 days',
   days: Array.from({ length: 30 }, (_, i) => ({ day: `2025-12-${String(i + 2).padStart(2, '0')}`, value: 1200 + ((i * 37) % 500) })),
 };
-const LIST_TARGETS = {
-  ok: true,
-  lists: [{ id: 5, name: 'baseline-allow', item_count: 3, policies: ['Baseline office'] }],
-  policies: [{ id: 7, name: 'Baseline office', rules: [
-    { type: 'named_feed', data: 'Base', action: 'action_block' },
-    { type: 'custom_list', data: 'baseline-allow', action: 'action_allow' },
-  ] }],
-  redirects: ['baseline-page'],
-};
 // counts in data.json's shape, plus which way each finding group's reads went
 // (go/internal/dashboard/visibility_counts.go VisPage). Every number is
 // invented. Count 18 was not read and count 13 is a real 0, so the page shows
@@ -882,12 +867,6 @@ const PER_PAGE: Record<string, Handler[]> = {
     // Bloxsmith's own record on this computer, read only for Yesterday.
     { method: 'GET', path: '/api/desk/runs', body: { tenant: '', runs: [] } },
   ],
-  drift: [
-    { method: 'GET', path: '/api/ipam/spaces', body: SPACES, required: true },
-    { method: 'GET', path: '/api/templates', body: TEMPLATES, required: true },
-  ],
-  // Automate opens on Reserve an IP (2026-12-01): Reserve an IP,
-  // Provision and the Editor are jobs on it now, and their addresses open it.
   automate: [
     // The wizard reads the IP spaces only when the Where step opens, so the first
     // screen (What do you want to do) does not ask for them.
@@ -914,8 +893,6 @@ const PER_PAGE: Record<string, Handler[]> = {
     { method: 'GET', path: '/api/hub/security', body: HUB_SECURITY, required: true },
     { method: 'GET', path: '/api/hub/health', body: HUB_HEALTH, required: true },
     { method: 'GET', path: '/api/incidents', body: INCIDENTS, required: true },
-    // Site lists' daily proposals waiting on the Security row (2026-11-13).
-    { method: 'GET', path: '/api/lists/proposals', body: { ok: true, proposals: [] }, required: true },
   ],
   daily: [{ method: 'GET', path: '/api/hub/security', body: HUB_SECURITY, required: true }],
   'best-practices': [{ method: 'GET', path: '/api/best-practices', body: BEST_PRACTICES, required: true }],
@@ -930,12 +907,6 @@ const PER_PAGE: Record<string, Handler[]> = {
     { method: 'GET', path: '/api/csp/value-platform', body: VALUE_PLATFORM, required: true },
     { method: 'GET', path: '/api/csp/value-daily', body: VALUE_DAILY, required: true },
     { method: 'GET', path: '/api/desk/runs', body: { tenant: '', runs: [] }, required: true },
-  ],
-  lists: [
-    { method: 'GET', path: '/api/lists/targets', body: LIST_TARGETS, required: true },
-    { method: 'GET', path: '/api/lists/never-add', body: { ok: true, sites: [] }, required: true },
-    { method: 'GET', path: '/api/lists/watches', body: { ok: true, watches: {} }, required: true },
-    { method: 'GET', path: '/api/lists/proposals', body: { ok: true, proposals: [] }, required: true },
   ],
   network: [
     { method: 'GET', path: '/api/csp/dhcp-leases', body: DHCP_LEASES, required: true },
@@ -1209,7 +1180,7 @@ export async function openTask(page: Page, task: keyof typeof TASK_JOB) {
 }
 
 const QUICK_JOB: Record<string, string> = {
-  'Reserve an IP': 'ip', 'Add a DNS record': 'dns', 'Create a network': 'network',
+  'Reserve an IP': 'ip', 'Add a DNS record': 'dns',
 };
 
 /** Picks a quick job and opens its first question, or opens one of the existing full forms. */
@@ -1218,7 +1189,7 @@ export async function openJob(page: Page, title: string) {
   if (quick) {
     await page.evaluate((job) => { window.location.hash = `automate?job=${job}&step=1`; }, quick);
     const box = page.locator(`[data-wizard="job-${quick}"]:visible`);
-    const first = { ip: 'Choose a network', network: 'Choose an address block' }[quick];
+    const first = { ip: 'Choose a network' }[quick];
     if (first) {
       await box.getByRole('heading', { name: first, exact: true }).waitFor();
       return page.locator(`[data-automate-job="${quick}"]:visible`);

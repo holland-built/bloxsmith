@@ -24,8 +24,6 @@
           - text: Reserve an IP
           - radio "Add a DNS record"
           - text: Add a DNS record
-          - radio "Create a network"
-          - text: Create a network
         - navigation "Other things you can do":
           - paragraph: Other things you can do
           - link "Describe a job":
