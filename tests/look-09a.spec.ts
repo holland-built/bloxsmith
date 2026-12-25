@@ -27,12 +27,14 @@ const NETWORKS = [
   { id: DESKS, address: '10.0.41.0', cidr: 24, name: 'desks', utilization: { free: 90 } },
   { id: PRINTERS, address: '10.0.42.0', cidr: 24, name: 'printers', utilization: { free: 200 } },
 ];
-const answer = (b: Body) => {
-  const addresses = Array.from({ length: b.count }, (_, i) => ({ address: `10.0.42.${7 + i}` }));
+/** The answer for a network: its addresses from .7 up. `net` is the network's first three numbers. */
+const answerIn = (net: string) => (b: Body) => {
+  const addresses = Array.from({ length: b.count }, (_, i) => ({ address: `${net}.${7 + i}` }));
   const dry = { ...(b.dry ? { dry_run: true } : { ok: true }) };
-  return { ok: true, dry_run: b.dry, addresses, ...(b.dhcp ? { fixed_address: { ...dry, address: '10.0.42.7', mac: MAC, name: b.name } } : {}),
+  return { ok: true, dry_run: b.dry, addresses, ...(b.dhcp ? { fixed_address: { ...dry, address: `${net}.7`, mac: MAC, name: b.name } } : {}),
     ...(b.dns ? { record: { ...dry, name_in_zone: b.dns.name, type: b.dns.type } } : {}) };
 };
+const answer = answerIn('10.0.42');
 
 /** Made-up data: two spaces, neither of them usual, so nothing is preselected. */
 async function world(page: Page, w: World = {}) {
@@ -687,8 +689,9 @@ const finish = async (c: Counter, box: Locator) => {
 // network's own row carries on to the job. That is two presses more than the
 // menu's nine (the next test), and the same job, count and result.
 test('9: searching for Reserve an IP opens Addresses, and an address for a printer takes eleven presses that way', async ({ page }) => {
-  await world(page, { spaces: [SPACES[0], { id: 'ipam/ip_space/baseline-1', name: 'Baseline Space', yours: false }],
-    networks: [{ id: 'ipam/subnet/baseline-3', address: '10.30.0.0', cidr: 24, name: 'baseline-net-c', utilization: { free: 5 } }] });
+  // The address that comes back is one of the picked network's own.
+  const posts = await world(page, { spaces: [SPACES[0], { id: 'ipam/ip_space/baseline-1', name: 'Baseline Space', yours: false }],
+    networks: [{ id: 'ipam/subnet/baseline-3', address: '10.30.0.0', cidr: 24, name: 'baseline-net-c', utilization: { free: 5 } }], reply: answerIn('10.30.0') });
   for (const [width, height] of [[1440, 900]]) await test.step(`${width}px`, async () => {
     await page.setViewportSize({ width, height });
     await page.goto('/#overview');
@@ -708,8 +711,11 @@ test('9: searching for Reserve an IP opens Addresses, and an address for a print
     await expect(chosen(box, 'Network')).toHaveAttribute('data-value', 'ipam/subnet/baseline-3');
     await c.click(button(box, 'Next'));
     await expectStep(box, 2, 'Name the device');
+    // One address, never asked about.
+    await expect(box.getByText('1 address from 10.30.0.0/24')).toBeVisible();
     await finish(c, box);
-    await expect(box.locator('.ip-got')).toHaveText('10.0.42.7');
+    await expect(box.locator('.ip-got')).toHaveText('10.30.0.7');
+    expect(posts.map((p) => [p.subnet_id, p.count])).toEqual([['ipam/subnet/baseline-3', 1], ['ipam/subnet/baseline-3', 1]]);
     await expect(box.getByRole('heading', { name: 'What to do next' })).toBeVisible();
     await expect(box.getByRole('link', { name: 'Open history' })).toHaveAttribute('href', '#made');
     expect(c.presses).toBe(11);
