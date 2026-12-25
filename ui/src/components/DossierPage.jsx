@@ -8,7 +8,8 @@ import { PageTitle } from './kit.jsx'
 import ItemLink from './ItemLink.jsx'
 import ItemPage from './ItemPage.jsx'
 import WebsiteCheck from './WebsiteCheck.jsx'
-import { itemActions } from '../lib/itemActions.js'
+import { useGroups } from '../lib/groups.js'
+import { deleteHref, itemActions } from '../lib/itemActions.js'
 import { itemHref, parseItem } from '../lib/itemHref.js'
 import { Empty, FeedUnavailable, Skeleton, useChartTheme } from './ui.jsx'
 import { abortAfter, failureText, isNoPermission, useApi } from '../lib/api.js'
@@ -957,13 +958,16 @@ export default function DossierPage() {
 }
 
 // What you can do next with the thing searched for: the same actions an item
-// page offers. An address has no Editor form, so this is Copy.
+// page offers. An IP can be looked up in the delete finder.
 function SearchActions({ q }) {
+  useGroups()
+  const remove = deleteHref({ kind: 'address', q })
   const [copied, setCopied] = useState(false)
   const copy = itemActions({ kind: 'address', q }).find((a) => a.key === 'copy')
   if (!copy) return null
   return (
-    <div data-item-actions>
+    <div data-item-actions className="flex items-center gap-4">
+      {remove && <a href={remove} className="text-copy text-link underline underline-offset-2">Delete</a>}
       <button
         type="button"
         className="text-copy text-link underline underline-offset-2"

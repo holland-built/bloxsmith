@@ -88,6 +88,27 @@ function allActions({ kind, q, id, space } = {}) {
   return []
 }
 
+// Delete is offered on a resolved item's page, never in the right-click
+// menu. The finder verifies the id before showing a confirmation.
+export function deleteHref({ kind, q, id }) {
+  const type = { network: 'subnet', zone: 'dns_zone', space: 'ip_space', record: 'dns_record', address: 'address' }[kind]
+  if (!type || BLANKS.has(clean(q)) || (kind === 'address' && !isIP(q))) return null
+  const query = kind === 'network' ? bareAddress(q) : ['zone', 'record'].includes(kind) ? bareZone(q) : q
+  const href = hashFor('made', { other: '1', kind: type, id, q: query })
+  return linkOn(getGroups(), href) ? href : null
+}
+
+export const EDITABLE_RTYPES = ['A', 'AAAA', 'CNAME', 'PTR', 'NS', 'DNAME', 'TXT', 'MX', 'SRV', 'CAA']
+
+export function editRecordHref(row) {
+  if (!EDITABLE_RTYPES.includes(row?.type) || !row.absolute_zone_name || !row.id) return null
+  const zone = bareZone(row.absolute_zone_name)
+  const name = bareZone(row.absolute_name_spec || '')
+  const q = name.toLowerCase().endsWith('.' + zone.toLowerCase()) ? name.slice(0, -zone.length - 1) : ''
+  const href = hashFor('automate', { job: 'records', zone, view: row.view, record_id: row.id, q })
+  return linkOn(getGroups(), href) ? href : null
+}
+
 // Puts text on the clipboard. navigator.clipboard needs a secure page (https
 // or localhost); on plain http, as on a LAN install, the old copy command is
 // the fallback. Resolves true when the text was copied.

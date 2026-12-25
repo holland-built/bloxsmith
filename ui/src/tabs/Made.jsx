@@ -11,7 +11,6 @@ import { setHashParams, useHashParams } from '../lib/hash.js'
 import { focusPageHeading } from '../lib/focusTrap.js'
 import { PageTitle } from '../components/kit.jsx'
 import FindChange from '../components/FindChange.jsx'
-import NewMenu from '../components/NewMenu.jsx'
 import { COLORS, FIELD_CLS } from '../components/ui.jsx'
 import { MACHINE_TEXT } from '../lib/machineText.js'
 import MadeList from '../components/MadeList.jsx'
@@ -49,9 +48,9 @@ const HINTS = {
   policy_rule: 'e.g. Office or blocked-sites',
 }
 
-function FindOther({ ro }) {
-  const [kind, setKind] = useState('dns_record')
-  const [q, setQ] = useState('')
+function FindOther({ ro, start }) {
+  const [kind, setKind] = useState(FIND_KINDS.includes(start.kind) ? start.kind : 'dns_record')
+  const [q, setQ] = useState(start.q || '')
   const [found, setFound] = useState(null)
   const [error, setError] = useState(null)
   const [busy, setBusy] = useState(false)
@@ -75,6 +74,10 @@ function FindOther({ ro }) {
     setBusy(false)
   }
 
+  // A dossier link only narrows the search. Keep the normal Find, check
+  // and confirmation steps, even if the link carries an exact id.
+  const target = kind === start.kind && q === start.q ? start.id : ''
+
   function find(e) {
     e.preventDefault()
     if (!q.trim()) return
@@ -92,7 +95,8 @@ function FindOther({ ro }) {
     setBusy(false)
     // A refresh that fails keeps the rows: one may hold the result of a delete.
     if (!r.ok) { if (!again) setFound(null); setError(r.data?.error || failureText(r.status, 'find that item')); return }
-    setFound(r.data?.results ?? [])
+    const matches = r.data?.results ?? []
+    setFound(target ? matches.filter((row) => row.id === target) : matches)
   }
 
   // A row leaves only when its own item was deleted. DeleteCheck also reports
@@ -158,7 +162,7 @@ function List({ gone }) {
   if (was !== gone) { setWas(gone); setFind('') }
   return (
     <>
-      <PageTitle end={<><FindChange value={find} onChange={setFind} /><NewMenu /></>}>Automation</PageTitle>
+      <PageTitle end={<FindChange value={find} onChange={setFind} />}>History</PageTitle>
       <MadeList ro={ro.off} view={gone ? 'gone' : 'there'} find={find} onClear={() => setFind('')} onShowMade={() => { setFind(''); setHashParams('made') }} />
       {!gone && <EarlierRuns key={ro.id} />}
     </>
@@ -167,7 +171,7 @@ function List({ gone }) {
 
 // onAccount: the Infoblox account changed under the same saved connection. The
 // page then starts this view afresh, which reads the permission again too.
-function DeleteAnother({ onAccount, left }) {
+function DeleteAnother({ onAccount, left, start }) {
   const { checking, data } = useWriteTarget()
   const account = useReadOnly()
   const tenant = data?.tenant || ''
@@ -183,7 +187,7 @@ function DeleteAnother({ onAccount, left }) {
     <>
       <PageTitle>Delete any item</PageTitle>
       {/* Off until the permission is known for this account. */}
-      <FindOther ro={left ? 'The Infoblox account was switched' : ro.off} />
+      <FindOther start={start} ro={left ? 'The Infoblox account was switched' : ro.off} />
     </>
   )
 }
@@ -214,7 +218,7 @@ export default function Made() {
 
   return (
     <div ref={page} className="w-full px-6 py-5 flex flex-col gap-4">
-      {other ? <DeleteAnother key={account} onAccount={moved} left={left} /> : <List gone={view === 'gone'} />}
+      {other ? <DeleteAnother key={JSON.stringify([account, params.kind, params.q, params.id])} start={params} onAccount={moved} left={left} /> : <List gone={view === 'gone'} />}
     </div>
   )
 }
