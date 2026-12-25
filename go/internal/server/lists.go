@@ -8,10 +8,12 @@ import (
 	"bloxsmith/internal/sitelists"
 )
 
-// registerListRoutes wires the check before Block this website. Block websites,
+// registerListRoutes wires the safety list and the check before Block this website. Block websites,
 // the job that made and filled whole lists, moved to Proxblox; its paths answer
 // 410 (retired.go).
 func (d *Deps) registerListRoutes(mux router) {
+	mux.HandleFunc("GET /api/lists/never-add", d.listsNeverAddGet)
+	mux.HandleFunc("POST /api/lists/never-add", d.body(d.listsNeverAddSet))
 	mux.HandleFunc("GET /api/lists/items", d.listsItems)
 }
 
@@ -37,6 +39,66 @@ func (d *Deps) neverAddOf(tenant string) ([]string, error) {
 		return nil, nil
 	}
 	return st.NeverAdd(tenant)
+}
+
+// listsNeverAddGet is GET /api/lists/never-add. tenant is the account the list
+// belongs to; a save sends it back (listsNeverAddSet).
+func (d *Deps) listsNeverAddGet(w http.ResponseWriter, r *http.Request) {
+	tenant, unknown := d.requestIdentity(r)
+	if unknown != "" || tenant == "" {
+		d.json(w, r, 409, map[string]any{"ok": false, "error": "Could not identify the selected account. Reload and try again."})
+		return
+	}
+	never, err := d.neverAddOf(tenant)
+	if err != nil {
+		d.json(w, r, 500, map[string]any{"ok": false, "error": "could not read the never-add list"})
+		return
+	}
+	if never == nil {
+		never = []string{}
+	}
+	d.json(w, r, 200, map[string]any{"ok": true, "sites": never, "tenant": tenant})
+}
+
+// Edit one name against the latest saved list so two tabs cannot overwrite each other.
+func (d *Deps) listsNeverAddSet(w http.ResponseWriter, r *http.Request, b map[string]any) {
+	if !d.roleGate(r, "operator") {
+		d.json(w, r, 403, map[string]any{"ok": false, "error": "operator required"})
+		return
+	}
+	st := d.siteState()
+	if st == nil {
+		d.json(w, r, 500, map[string]any{"ok": false, "outcome": "not-sent", "error": "there is nowhere to keep the list, so nothing was changed"})
+		return
+	}
+	tenant, unknown := d.requestIdentity(r)
+	switch sent, _ := b["tenant"].(string); {
+	case unknown != "":
+		d.json(w, r, 409, map[string]any{"ok": false, "outcome": "not-sent", "error": "Bloxsmith cannot tell which account is in use, so nothing was changed. Reload this page and try again."})
+		return
+	case sent == "":
+		d.json(w, r, 409, map[string]any{"ok": false, "outcome": "not-sent", "error": "Bloxsmith cannot tell which account this list is for, so nothing was changed. Reload this page and try again."})
+		return
+	case sent != tenant:
+		d.json(w, r, 409, map[string]any{"ok": false, "outcome": "not-sent", "error": "You switched accounts, so nothing was changed. Reload this page to see this account's list."})
+		return
+	}
+	action, _ := b["action"].(string)
+	site, _ := b["site"].(string)
+	if (action != "add" && action != "remove") || !dashboard.IsDomain(site) {
+		d.json(w, r, 400, map[string]any{"ok": false, "error": "Enter a domain name such as example.com."})
+		return
+	}
+	saved, err := st.ChangeNeverAdd(tenant, dashboard.CanonDomain(site), action == "add")
+	if err == sitelists.ErrFull {
+		d.json(w, r, 400, map[string]any{"ok": false, "error": err.Error()})
+		return
+	}
+	if err != nil {
+		d.json(w, r, 500, map[string]any{"ok": false, "error": "Could not save the never-add list."})
+		return
+	}
+	d.json(w, r, 200, map[string]any{"ok": true, "sites": saved, "tenant": tenant})
 }
 
 // listsItems is GET /api/lists/items?id=blocked&site=: the check before Block

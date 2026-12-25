@@ -45,14 +45,16 @@ var retiredRequests = []retiredRequest{
 	// Block websites.
 	{"GET", "/api/lists/inforank?top=10", wantInProxblox},
 	{"GET", "/api/lists/busiest?top=10", wantInProxblox},
-	{"GET", "/api/lists/never-add", wantInProxblox},
-	{"POST", "/api/lists/never-add", wantInProxblox},
 	{"GET", "/api/lists/targets", wantInProxblox},
 	{"POST", "/api/lists/apply", wantInProxblox},
 	{"GET", "/api/lists/watches", wantInProxblox},
 	{"POST", "/api/lists/watch", wantInProxblox},
 	{"GET", "/api/lists/proposals", wantInProxblox},
 	{"POST", "/api/lists/proposal/apply", wantInProxblox},
+}
+
+func isRetired(path string) bool {
+	return onPathList(retiredPaths, path) || onPathList(proxbloxPaths, path)
 }
 
 func TestRetiredRoutesStayRemoved(t *testing.T) {
@@ -76,7 +78,7 @@ func TestRetiredRoutesStayRemoved(t *testing.T) {
 		}
 	}
 	// Kept: the check before Block this website and Tags on one address block.
-	for _, kept := range []string{"/api/lists/items", "/api/retag/block", "/api/dns/zones", "/api/sourcesx"} {
+	for _, kept := range []string{"/api/lists/never-add", "/api/lists/items", "/api/retag/block", "/api/dns/zones", "/api/sourcesx"} {
 		if isRetired(kept) {
 			t.Errorf("%s is called retired", kept)
 		}

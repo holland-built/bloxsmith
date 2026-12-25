@@ -122,6 +122,7 @@ var tenantWritePrefixes = []string{
 //	                     AI call and no tools. It never calls Infoblox; the
 //	                     person still presses Build, which is gated.
 var nonTenantWritePaths = map[string]bool{
+	"/api/lists/never-add":         true, // Local safety list, including on read-only accounts.
 	"/api/csp/assets/preview":      true, // Resolves and saves a preview; no tenant write.
 	"/api/protected-names/preview": true, // Reads only.
 	"/api/protected-names/demo":    true, // In-memory sample objects only.

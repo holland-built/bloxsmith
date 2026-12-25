@@ -78,7 +78,7 @@ var routeGroups = map[group][]string{
 		"/api/block-domain", "/api/unblock-domain", "/api/made/find", "/api/made/delete", "/api/made/restore",
 	},
 	grpReports: {
-		"/api/protected-names", "/api/protected-names/preview", "/api/protected-names/apply", "/api/protected-names/undo", "/api/protected-names/demo",
+		"/api/lists/never-add", "/api/protected-names", "/api/protected-names/preview", "/api/protected-names/apply", "/api/protected-names/undo", "/api/protected-names/demo",
 		"/api/csp/value-security", "/api/csp/value-platform", "/api/csp/value-daily",
 		"/api/chart/values", "/api/chart/cubes", "/api/chart/fields", "/api/chart/any",
 		"/api/health-report", "/api/grid-health", "/api/topology",

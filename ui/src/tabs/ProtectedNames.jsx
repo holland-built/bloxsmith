@@ -8,6 +8,8 @@ import { writeFailureText } from '../lib/writeFailure.js'
 import { reportCsv, reportSummary, ruleText, stateText, tileText, rowNames, selectedNames, undoResult } from '../lib/protectedNames.js'
 import ProtectedNamesComparison from './ProtectedNamesComparison.jsx'
 import './ProtectedNames.css'
+import TextInput from '../components/ax/TextInput.jsx'
+import { MACHINE_TEXT } from '../lib/machineText.js'
 import Select from '../components/ax/Select.jsx'
 import '../components/ax/choices.css'
 
@@ -53,6 +55,65 @@ export default function ProtectedNames() {
     : <ProtectedNamesProduction />
 }
 
+const NEVER_ADD = '/api/lists/never-add'
+
+function NeverAddList() {
+  const [list, setList] = useState(null)
+  const [name, setName] = useState('')
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState('')
+  const [notice, setNotice] = useState('')
+
+  useEffect(() => {
+    let active = true
+    authFetch(NEVER_ADD).then(({ ok, data }) => {
+      if (!active) return
+      if (ok && data?.tenant && Array.isArray(data.sites)) setList(data)
+      else setError('Could not read the never-add list. Reload the page to try again.')
+    })
+    return () => { active = false }
+  }, [])
+
+  async function change(action, site) {
+    if (saving || !site || !list) return
+    setSaving(true)
+    setError('')
+    setNotice('')
+    const { ok, data } = await authFetch(NEVER_ADD, {
+      method: 'POST', body: JSON.stringify({ tenant: list.tenant, action, site }),
+    })
+    setSaving(false)
+    if (!ok || data?.tenant !== list.tenant || !Array.isArray(data.sites)) {
+      setError(data?.error || 'Could not confirm the change. Reload to check the list.')
+      return
+    }
+    setList(data)
+    if (action === 'add') setName('')
+    setNotice(action === 'add' ? `${site} is on the list.` : `Removed ${site}.`)
+  }
+
+  return <section className="pn-box" aria-labelledby="never-add-title">
+    <h2 id="never-add-title">Never-add list</h2>
+    <p>Risky names skips these domains when blocking lookups. Block this website warns you before blocking one. This list stays in Bloxsmith for this account.</p>
+    {error && <p role="alert">{error}</p>}
+    {list ? <>
+      <form className="pn-row mt-2" onSubmit={(e) => { e.preventDefault(); change('add', name.trim()) }}>
+        <label htmlFor="never-add-name">Domain name</label>
+        <TextInput {...MACHINE_TEXT} id="never-add-name" className="max-w-xs" placeholder="example.com"
+          value={name} disabled={saving} onChange={(e) => setName(e.target.value)} />
+        <button className="pn-primary" type="submit" disabled={saving || !name.trim()}>Add name</button>
+      </form>
+      <p role="status">{saving ? 'Saving…' : notice}</p>
+      {list.sites.length ? <ul className="max-h-60 overflow-auto">
+        {list.sites.map((site) => <li className="pn-row mb-1" key={site}>
+          <span>{site}</span>
+          <button type="button" disabled={saving} aria-label={`Remove ${site}`} onClick={() => change('remove', site)}>Remove</button>
+        </li>)}
+      </ul> : <p>No names on this list.</p>}
+    </> : !error && <p role="status">Loading names…</p>}
+  </section>
+}
+
 function ProtectedNamesProduction() {
   const [account, setAccount] = useState(0)
   useEffect(() => {
@@ -63,6 +124,7 @@ function ProtectedNamesProduction() {
   return <div className="pn-page"><div className="pn-screen">
     <PageTitle>Risky names</PageTitle>
     <ProtectedNamesComparison key={account} />
+    <NeverAddList key={`list-${account}`} />
   </div></div>
 }
 

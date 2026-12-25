@@ -161,3 +161,30 @@ for (const theme of ['light', 'dark']) test(`DNS system field has the house fiel
   await page.evaluate(t => document.documentElement.dataset.theme = t, theme);
   await expect(page.getByLabel('DNS system')).toHaveCSS('border-color', theme === 'light' ? 'rgb(125, 125, 125)' : 'rgb(143, 143, 143)');
 });
+
+test('Risky names adds and removes a name on this account and remembers each change', async ({ page }) => {
+  await prepare(page);
+  let sites: string[] = [];
+  const edits: unknown[] = [];
+  await page.route('**/api/lists/never-add', async route => {
+    const req = route.request();
+    if (req.method() === 'POST') {
+      const body = req.postDataJSON();
+      edits.push(body);
+      sites = body.action === 'add' ? [...sites, body.site] : sites.filter(s => s !== body.site);
+    }
+    await route.fulfill(json({ ok: true, tenant: 'lab/-', sites }));
+  });
+  await page.goto('/#protected-names');
+  const list = page.getByRole('region', { name: 'Never-add list' });
+  await list.getByLabel('Domain name').fill('keep.example.com');
+  await list.getByRole('button', { name: 'Add name' }).click();
+  const remove = list.getByRole('button', { name: 'Remove keep.example.com' });
+  await expect(remove).toBeVisible();
+  await page.reload();
+  await remove.click();
+  await expect(list).toContainText('No names on this list.');
+  await page.reload();
+  await expect(list).toContainText('No names on this list.');
+  expect(edits).toEqual(['add', 'remove'].map(action => ({ action, site: 'keep.example.com', tenant: 'lab/-' })));
+});

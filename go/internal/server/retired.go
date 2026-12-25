@@ -22,15 +22,15 @@ var retiredPaths = []string{
 
 // proxbloxPaths are routes whose job moved to Proxblox on 2026-12-25. They
 // answer 410 the same way, and the sentence says where the job went. Listed one
-// by one, not as /api/lists/, because Block this website still reads
-// /api/lists/items.
+// by one, not as /api/lists/, because the local safety list and the
+// preview for Block this website stay.
 var proxbloxPaths = []string{
 	// Create a network.
 	"/api/provision/stream",
 	// Compare a site, and the site templates it read.
 	"/api/templates", "/api/templates/validate", "/api/drift/check",
 	// Block websites: the lists, their watches and their suggestions.
-	"/api/lists/inforank", "/api/lists/busiest", "/api/lists/never-add",
+	"/api/lists/inforank", "/api/lists/busiest",
 	"/api/lists/targets", "/api/lists/apply", "/api/lists/watches",
 	"/api/lists/watch", "/api/lists/proposals", "/api/lists/proposal/apply",
 }
@@ -49,10 +49,6 @@ func onPathList(list []string, path string) bool {
 		}
 	}
 	return false
-}
-
-func isRetired(path string) bool {
-	return onPathList(retiredPaths, path) || onPathList(proxbloxPaths, path)
 }
 
 // goneToProxblox answers a request for a job that is now in Proxblox.

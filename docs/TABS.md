@@ -58,7 +58,7 @@ Bloxsmith checks where a change came from before accepting it.
 | Servers | Look only |
 | Security | Changes your Infoblox |
 | Incidents | Changes your Infoblox |
-| Risky names | Look only |
+| Risky names | Edit the local never-add list |
 | Make a change | Changes your Infoblox |
 | Reserve an IP | Changes your Infoblox |
 | Add a DNS record | Changes your Infoblox |
@@ -611,7 +611,11 @@ Counts are findings, not unique devices. One device can appear more than once. N
 
 What it is for: Check DNS names that can cause problems on a network.
 When to use it: Use it to find risky names and the settings that refer to them.
-What it can change: Look only. The results do not prove a name is blocked.
+What it can change: The never-add list for this account in Bloxsmith. The results do not prove a name is blocked.
+
+### How do I keep a name off the block list?
+
+Under Never-add list, enter a domain and press Add name. Press Remove beside a name to take it off. Risky names skips matches, and Block this website warns you before blocking a match. This includes parent domains and subdomains. Editing the list leaves existing Infoblox rules alone.
 
 ### How do I check risky names?
 
