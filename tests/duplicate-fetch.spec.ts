@@ -106,3 +106,26 @@ test('a feed that nothing shares still fetches exactly once', async ({ page }) =
 
   expect(seen.length, 'the DNS feed is not shared with anything and must fetch normally').toBe(1);
 });
+
+// Morning review opens inside Overview, which already reads the inventory and
+// the security events for its own list. The review takes those two reads from
+// the page it sits in: opening it must not ask for either a second time.
+test('Morning review opened on Overview reads the inventory and security once', async ({ page }) => {
+  await installBaselineWorld(page);
+
+  const seen: string[] = [];
+  for (const path of ['/api/data', '/api/hub/security']) {
+    await page.route('**' + path, async (route) => {
+      seen.push(path);
+      await route.fallback();
+    });
+  }
+
+  await page.goto('/#daily');
+  // The review's own panel, drawn from the inventory, so the review has mounted and has its rows.
+  await expect(page.locator('[data-panel-id="daily-hosts-attention"] tbody tr').first()).toBeVisible({ timeout: 20_000 });
+  await expect(page.locator('[data-panel-id="daily-security-today"]')).toContainText('critical');
+  await page.waitForTimeout(1000);
+
+  expect(seen.sort(), 'one read each for the whole page').toEqual(['/api/data', '/api/hub/security']);
+});

@@ -3,7 +3,6 @@ import { itemCell } from '../components/itemCell.jsx'
 import { useMemo } from 'react'
 import { useChartTheme, Card, CardGrid, Empty, FeedUnavailable, Skeleton, utilStatus } from '../components/ui.jsx'
 import { DataTable } from '../components/DataTable.jsx'
-import { useApi } from '../lib/api.js'
 import { dataVia } from '../lib/via.js'
 import { sliceState } from '../lib/data.js'
 import { sampleCountLabel, sampleScopeNote, sampleSince } from '../lib/sampleCount.js'
@@ -52,10 +51,12 @@ function feedStatus(api, name) {
 // is in a tip that opens on hover, keyboard focus or a click, never a sentence
 // under every number.
 
-export default function Daily({ onOpenSettings }) {
+// The two feeds come from Overview, which this review sits inside, so they are
+// read once and a refresh that fails there marks the rows here as old.
+export default function Daily({ onOpenSettings, data: dataFeed, sec: secFeed }) {
   // Nothing from the account before is shown, counted, copied or kept.
-  const data = useAccountFeed(useApi('/api/data', { poll: 30000 }))
-  const sec = useAccountFeed(useApi('/api/hub/security', { poll: 30000 }))
+  const data = useAccountFeed(dataFeed)
+  const sec = useAccountFeed(secFeed)
 
   const subnets = data.data?.subnets ?? []
   const hosts = data.data?.hosts ?? []

@@ -71,7 +71,15 @@ export default function Overview({ onOpenSettings }) {
   // minute: a day's average barely moves in 30 seconds.
   const health = useApi('/api/csp/dns-health', { poll: 60000, waitForRefetch: true })
   const inc = useApi('/api/incidents', { poll: incidents ? 20000 : 60000, waitForRefetch: true })
-  const board = useBoard(dns, health, inc)
+  // The other half of the pair described in ConnStatus.jsx: the header's
+  // status dot polls this same url, and whichever asks second adopts the
+  // first's result instead of fetching 294KB again. Morning review reads these
+  // two from here too, so opening it fetches nothing twice and a failed
+  // refresh reaches it.
+  const data = useApi('/api/data', { poll: 30000, adoptIfFresherThan: 2000, waitForRefetch: true })
+  // Each is retried from its own line in the list, which waits for the answer.
+  const sec = useApi('/api/hub/security', { poll: 30000, waitForRefetch: true })
+  const board = useBoard(data, sec, dns, health, inc)
   const threats = useApi('/api/csp/threats', { poll: 30000 })
   const services = tiles(board)
 
@@ -87,7 +95,7 @@ export default function Overview({ onOpenSettings }) {
         </Suspense>} />
       <Fold key={morning ? `daily-${repeat}` : 'morning'} title="Morning review" hint="New problems, capacity and security" initiallyOpen={morning}>
         <Suspense fallback={<Skeleton h={220} />}>
-          <Daily onOpenSettings={onOpenSettings} />
+          <Daily onOpenSettings={onOpenSettings} data={data} sec={sec} />
         </Suspense>
       </Fold>
       <Fold title="Charts" hint="DNS lookups, address use, server uptime">
@@ -182,13 +190,7 @@ function Rest({ board, dns, health, threats }) {
 
 // ---------- the board's data ----------
 
-function useBoard(dns, dnsHealth, inc) {
-  // The other half of the pair described in ConnStatus.jsx: the header's
-  // status dot polls this same url, and whichever asks second adopts the
-  // first's result instead of fetching 294KB again.
-  const data = useApi('/api/data', { poll: 30000, adoptIfFresherThan: 2000, waitForRefetch: true })
-  // Each is retried from its own line in the list, which waits for the answer.
-  const sec = useApi('/api/hub/security', { poll: 30000, waitForRefetch: true })
+function useBoard(data, sec, dns, dnsHealth, inc) {
   const health = useApi('/api/hub/health', { poll: 30000, waitForRefetch: true })
   const sitelists = useApi('/api/lists/proposals', { poll: 3600000, waitForRefetch: true })
 
