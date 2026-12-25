@@ -43,7 +43,8 @@ Infoblox offers 32 actions through the MCP; the table below lists the ones Bloxs
 | Count and chart activity and assets | **Devices**, **Security**, **Charts** and other charts, for the last 30 days | `infoblox-portal_query_cube` |
 | See Infoblox IQ's suggested actions | **Incidents** > **Suggested actions** | `iq-actions_list_actions` |
 | Read one action in full | Click its row in **Suggested actions** | `iq-actions_get_action` |
-| Close an action, or open it again | **Resolve** or **Reopen** in **Suggested actions**. This changes it in Infoblox | `iq-actions_update_action` |
+| See allowed statuses | **Incidents** > **Suggested actions** > **Change status** | `iq-actions_list_action_states`, `iq-actions_list_allowed_transitions` |
+| Change an action in Infoblox | Choose an allowed status and confirm. If the choices cannot be read, only Resolve or Reopen may be available | `iq-actions_update_action` |
 | See the DNS or DHCP settings an on-prem host loaded | **Servers** > **Host Inventory**, click the host | `infoblox-hosts_get_host_config` |
 | Look up a domain, IP or host in threat records | The search box at the top of any page. **Ask AI** uses the same search | `infoblox-portal_entity_search` |
 | Make one change: a network, an address, a DNS record, an object | **Make a change**, **Reserve an IP**, **Create or edit an item**. The MCP first, the API if Infoblox refuses the approval | `infoblox-portal_make_post_request`, `infoblox-portal_make_patch_request`, `infoblox-portal_make_put_request` or `infoblox-portal_make_delete_request`, then `infoblox-portal_submit_approval` |
@@ -56,7 +57,6 @@ The rest are not used:
 
 - **Approve every change from now on:** `infoblox-portal_always_allow_approval`. Bloxsmith never calls it: each change is checked and approved on its own.
 - **Describe Infoblox's catalog:** `infoblox-portal_list_all_available_services`, `infoblox-portal_get_service_info`, `infoblox-portal_get_method_info`, `infoblox-portal_search_available_cubes`, `infoblox-portal_list_all_cubes`, `infoblox-portal_get_cube_info`, `infoblox-portal_read_resource`. Bloxsmith keeps its own copy, and a nightly check compares it with Infoblox's.
-- **Action states:** `iq-actions_list_action_states`, `iq-actions_list_allowed_transitions`. Bloxsmith only moves an action between open and resolved.
 - **For Infoblox's own chat app:** `infoblox-portal_show_table`, `infoblox-portal_get_table_page`, `infoblox-portal_export_table_data`, `infoblox-portal_get_dashboard`, `infoblox-portal_user_action`. They drive its tables and dashboards.
 
 ## How each panel is built
@@ -106,7 +106,8 @@ Every panel's About (ⓘ) ends with a line saying where its numbers come from an
 | Security | Axur Supplier Risk | Axur's supplier risk service | No | it comes from Axur, not Infoblox |
 | Security | Exposure by severity | Infoblox's attack surface service | No | it comes from the ordinary Infoblox API, not the activity records Build a chart reads |
 | Security | Threat List Activity | Infoblox's security hit records | As a copy | the blocked and allowed totals above the bars are worked out in the app |
-| Security | Threat insights | Infoblox IQ for Threat Defense insights | No | it comes from the ordinary Infoblox API, not the activity records Build a chart reads |
+| Security | Threat insights | Infoblox IQ for Threat Defense v2 insights | No | it comes from the ordinary Infoblox API, not the activity records Build a chart reads |
+| Security | Earlier threat insights | Infoblox IQ for Threat Defense insights | No | it comes from the ordinary Infoblox API, not the activity records Build a chart reads |
 | Security | Device Insights | Infoblox's device insight records | No | it counts a different set of device records from the ones Build a chart reads |
 | Security | Exposures | Infoblox's attack surface service | No | it comes from the ordinary Infoblox API, not the activity records Build a chart reads |
 | Security | Device Risk | Infoblox's attack surface service | No | it comes from the ordinary Infoblox API, not the activity records Build a chart reads |

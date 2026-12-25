@@ -238,6 +238,8 @@ What it is for: Review threats and devices exposed to risk.
 When to use it: Use it when a security event needs a closer look.
 What it can change: Changes your Infoblox. Block and Unblock change a website list, after you review the change.
 
+On Threats, select a row in Threat insights for its description, affected devices and top indicators. Each section can have different permissions. Infoblox produces Earlier threat insights separately. The counts stay separate.
+
 ### How do I review a threat?
 
 1. Start at the top of the list. Each row is one name, critical or high first, then newest.
@@ -256,7 +258,7 @@ The exposure panels show devices and names reachable from the internet. Unknown 
 
 What it is for: Review incidents and suggested actions.
 When to use it: Use it to decide what needs attention next.
-What it can change: Changes your Infoblox. Resolve and Reopen change an action in Infoblox.
+What it can change: Changes your Infoblox. Changing the status updates an action in Infoblox.
 
 ### How do I work through incidents?
 
@@ -268,7 +270,7 @@ A filter says how many open incidents it hides. Show all brings them back. When 
 
 Seen is saved in this browser for 14 days. It does not close an action in Infoblox.
 
-Suggested actions lists Infoblox actions, open ones first. Resolve closes an action in Infoblox. Reopen opens it again. Both need permission to make changes. Open an action to see its status and priority in words. Infoblox does not say who owns an action. Action volume shows how many actions there were each day. The page normally refreshes every 20 seconds.
+Suggested actions lists Infoblox actions, open ones first. Choose Change status to see the choices Infoblox allows. If the choices cannot be read, only Resolve or Reopen may be available. Review the change before sending it. You need permission to make changes. Open an action to see its status and priority in words. Infoblox does not say who owns an action. Action volume shows how many actions there were each day. The page normally refreshes every 20 seconds.
 
 <a id="what-changed"></a>
 

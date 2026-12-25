@@ -64,7 +64,7 @@ var routeGroups = map[group][]string{
 	grpDashboard: {
 		"/api/csp/licence-use", "/api/csp/host-triage", "/api/csp-audit-count", "/api/alerts/snooze",
 		"/api/hub/health", "/api/hub/domains", "/api/hub/security", "/api/service-inventory", "/api/actions", "/api/actions/{id}",
-		"/api/incidents", "/api/incidents/{cat}", "/api/insights", "/api/dns-analytics",
+		"/api/incidents", "/api/incidents/{cat}", "/api/insights", "/api/insights-v2", "/api/actions/{id}/states", "/api/dns-analytics",
 		"/api/host-metrics", "/api/host-config", "/api/assets", "/api/lookalikes", "/api/axur", "/api/query",
 		"/api/ipam/overlaps", "/api/ipam/cloud-plan", "/api/ipam/cloud-plan/spaces", "/api/ipam/subnets/unused", "/api/dns/zone-compare",
 	},

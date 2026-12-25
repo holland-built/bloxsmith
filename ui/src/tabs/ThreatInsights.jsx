@@ -1,0 +1,60 @@
+import { useState } from 'react'
+import { useApi } from '../lib/api.js'
+import { insightCount } from '../lib/iq.js'
+import { Card, Empty, Skeleton, FeedUnavailable } from '../components/ui.jsx'
+import { DataTable } from '../components/DataTable.jsx'
+import Button from '../components/ax/Button.jsx'
+
+const columns = [
+  { key: 'name', label: 'Name', grow: true, sortable: true },
+  { key: 'severity', label: 'Severity', sortable: true },
+  { key: 'status', label: 'Status', sortable: true },
+  { key: 'total_assets', label: 'Devices', align: 'right', sortable: true, render: insightCount },
+  { key: 'total_events', label: 'Events', align: 'right', sortable: true, render: insightCount },
+  { key: 'date_created', label: 'Found on', sortable: true, render: v => Number.isFinite(Date.parse(v)) ? new Date(v).toLocaleDateString() : 'Unknown' },
+]
+
+function Section({ id, part }) {
+  const { loading, error, data } = useApi(`/api/insights-v2?id=${encodeURIComponent(id)}&part=${part}`)
+  if (loading) return <Skeleton h={40} />
+  if (error || data?.unavailable) return <p>{data?.unavailable || 'Could not load this section.'}</p>
+  if (part === 'description') return <p>{data?.description || 'No description provided.'}</p>
+  const devices = part === 'assets'
+  const rows = data?.data
+  if (!Array.isArray(rows)) return <p>Could not read this section.</p>
+  if (!rows.length) return <p>{devices ? 'No devices listed.' : 'No indicators listed.'}</p>
+  return <DataTable rows={rows} maxHeight={200} columns={[
+    { key: devices ? 'device_name' : 'threat_indicator', label: devices ? 'Device' : 'Indicator', grow: true },
+    { key: devices ? 'description' : 'threat_level', label: devices ? 'Description' : 'Threat level' },
+    { key: 'total_events', label: 'Events', align: 'right', sortable: true, render: insightCount },
+  ]} />
+}
+
+export default function ThreatInsights({ panelId, feed }) {
+  const [selected, select] = useState(null)
+  const rows = feed.data?.data
+  // By id: each refresh brings new row objects, and open details must stay open.
+  const keyOf = r => r.insight_id ?? r.name
+  const row = selected == null ? undefined : rows?.find?.(r => keyOf(r) === selected)
+  const id = row?.insight_id
+  const valid = id != null && /^[a-zA-Z0-9_-]{1,256}$/.test(id)
+  return (
+    <Card panelId={panelId} span={3} title="Threat insights" via={feed.via}>
+      {feed.loading ? <Skeleton h={220} /> : feed.error || !Array.isArray(rows) ? (
+        <FeedUnavailable label="Couldn't load Threat insights" reason={feed.data?.unavailable || feed.error?.message} onRetry={() => feed.refetch()} />
+      ) : !rows.length ? <Empty>No threat insights found</Empty> : (
+        <DataTable rows={rows} columns={columns} maxHeight={320} onRowClick={r => select(row === r ? null : keyOf(r))} />
+      )}
+      {row && <div key={id} className="text-copy space-y-2 mt-3 break-words">
+        <div className="flex justify-between gap-2"><strong>{row.name}</strong><Button label="Close details" onClick={() => select(null)} /></div>
+        {row.description ? <p>{row.description}</p> : valid && <Section id={id} part="description" />}
+        {valid ? <>
+          <h3 className="font-semibold">Affected devices</h3>
+          <Section id={id} part="assets" />
+          <h3 className="font-semibold">Top indicators</h3>
+          <Section id={id} part="indicators" />
+        </> : <p>Cannot load details without a valid insight ID.</p>}
+      </div>}
+    </Card>
+  )
+}

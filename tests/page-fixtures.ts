@@ -965,6 +965,7 @@ const PER_PAGE: Record<string, Handler[]> = {
     { method: 'GET', path: '/api/csp/threats', body: THREATS, required: true },
     { method: 'GET', path: '/api/hub/domains', body: HUB_DOMAINS, required: true },
     { method: 'GET', path: '/api/hub/security', body: HUB_SECURITY, required: true },
+    { method: 'GET', path: '/api/insights-v2', body: { data: [] }, required: true },
     { method: 'GET', path: '/api/insights', body: INSIGHTS, required: true },
     { method: 'GET', path: '/api/axur', body: AXUR, required: true },
     { method: 'GET', path: '/api/lookalikes', body: LOOKALIKES, required: true },

@@ -94,7 +94,8 @@ const EVENT = {
   'desk-build': 'Built on Make a change',
   'desk-remove': 'Removed on Make a change',
   'retag-block': 'Block tags changed',
-  'iq-action-resolve': 'Insight resolved',
+  'iq-action-resolve': 'Action status changed',
+  'iq-action-resolve-unknown': 'Action status change unconfirmed',
   'stream-aborted': 'Run stopped early',
 }
 
@@ -108,7 +109,7 @@ const TRIED = {
   'dns-record-delete': 'delete a DNS record',
   'ipam-address-delete': 'release an address',
   'retag-block': 'change block tags',
-  'iq-action-resolve': 'resolve an insight',
+  'iq-action-resolve': 'change an action status',
 }
 
 /**
