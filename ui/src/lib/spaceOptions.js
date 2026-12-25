@@ -1,4 +1,4 @@
-// IP space choices for the older pages (Provision, Self-Service), in the same
+// IP space choices for the full address form, in the same
 // order the Automate page suggests them: yours first, then the most room, each
 // with its reason. When the ranked list cannot be had, it is the plain list,
 // so these pages work exactly as before.

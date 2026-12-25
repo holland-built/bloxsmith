@@ -9,7 +9,6 @@ settings, and how the security pieces work.
 - [Build from source (dev)](#build-from-source-dev)
 - [Getting the keys](#getting-the-keys)
 - [Using a different LLM provider](#using-a-different-llm-provider)
-- [Provisioning templates](#provisioning-templates)
 - [Environment variables](#environment-variables)
 - [Auto-unlock after an upgrade](#auto-unlock-after-an-upgrade)
 - [Backup & restore](#backup--restore)

@@ -1206,13 +1206,7 @@ export function PageHelp({ anchor }) {
 
 // ---------- write flow ----------
 //
-// One Preview -> Apply flow for every surface that writes to Infoblox
-// (Provision, Self-Service, Editor). Before this, each tab had its own model:
-// Editor previewed then revealed Apply, Provision made you untick a checkbox
-// and re-run, and Self-Service's two cards used one label ("Dry Run") for two
-// different behaviours — one called the server, one only echoed the typed
-// values back in a success-styled box.
-//
+// Shared Preview and Apply controls for changes to Infoblox.
 // The rules this encodes:
 //   - Preview always runs server-side. A preview that never left the browser
 //     validates nothing but still reads as confirmation.
@@ -1223,8 +1217,7 @@ export function PageHelp({ anchor }) {
 //     whole flow exists to prevent.
 //
 // This owns the button state machine and the framing only — each tab keeps its
-// own fetch/stream logic and renders its own preview body as children, because
-// Provision streams SSE while the others are request/response.
+// own request logic and renders its own preview body as children.
 
 // `part` splits it across a two-column form page (FormColumns): 'start' is the
 // Preview button and the stale warning, under the inputs; 'outcome' is Apply,
@@ -1426,10 +1419,6 @@ export function PreviewBox({ data, note = 'preview — nothing applied yet', sum
   )
 }
 
-// Lives here because SelfService.jsx, Provision.jsx and Drift.jsx all have the
-// identical problem — a picker whose useApi failed renders byte-identically to a
-// tenant that owns nothing — and the answer must be the identical component in
-// one shared place, not three that drift away from this wording.
 // A DELETE that upstream answered 404 for is still a success, but it is NOT the
 // same success as one this system carried out: the object was already gone, so
 // nothing here removed anything, and telling the operator "deleted." claims an

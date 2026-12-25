@@ -1,5 +1,4 @@
-// The confirm step for switching a read-only tenant to read-write on Provision.
-// Its own file so #provision downloads it only after the switch is pressed.
+// Load the confirmation only when someone asks to allow changes.
 import { useState } from 'react'
 import { authFetch } from '../lib/authFetch.js'
 import { writeFailureText } from '../lib/writeFailure.js'

@@ -48,7 +48,7 @@ const RTYPES = ['A', 'AAAA', 'CNAME', 'MX', 'TXT', 'SRV', 'PTR', 'NS', 'CAA']
 const COMMON_RTYPES = ['A', 'AAAA', 'CNAME', 'TXT']
 
 // A search box plus its dropdown is two controls, so that field is a named
-// group rather than one <label> wrapped around both (as in Provision).
+// group rather than one <label> wrapped around both.
 function Field({ label, group = false, children }) {
   const id = useId()
   const cls = 'flex flex-col gap-1 text-note text-muted'
