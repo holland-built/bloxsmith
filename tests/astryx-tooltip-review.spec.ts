@@ -42,9 +42,12 @@ test.describe('open and closed by hand', () => {
     });
 
     test(`Escape on the tip closes it only until the pointer leaves (${name})`, async ({ page }) => {
-      const { trigger, tip } = await setUp(page);
+      const { trigger, tip: anyTip } = await setUp(page);
       await trigger.hover();
-      await expect(tip).toBeVisible();
+      await expect(anyTip).toBeVisible();
+      // This count's own tip: once it closes, the pointer can rest on the next
+      // count, which then opens its own.
+      const tip = anyTip.filter({ hasText: (await anyTip.textContent())! });
       const t = (await tip.boundingBox())!;
       await page.mouse.move(t.x + t.width / 2, t.y + t.height / 2);
       await page.keyboard.press('Escape');

@@ -413,7 +413,10 @@ test('the contrast reader measures a tinted button as painted, and still catches
     const tinted = document.createElement('span');
     tinted.textContent = 'Open server';
     tinted.style.cssText = 'color: #005fc5; background: color-mix(in srgb, #6d9cfe 12%, transparent); font-size: 13px';
-    real.parentElement!.appendChild(tinted);
+    const white = document.createElement('span');
+    white.style.background = '#fff';
+    white.appendChild(tinted);
+    real.parentElement!.appendChild(white);
     // The same blue label on a heavy tint: painted, about 3.1:1.
     const bad = document.createElement('span');
     bad.textContent = 'Too faint';
@@ -421,7 +424,7 @@ test('the contrast reader measures a tinted button as painted, and still catches
     real.parentElement!.appendChild(bad);
     const out = { viewHosts: ratio(fgOf(real), bgOf(real)), tinted: ratio(fgOf(tinted), bgOf(tinted)), faint: ratio(fgOf(bad), bgOf(bad)) };
     bad.remove();
-    tinted.remove();
+    white.remove();
     return out;
   });
   expect(read.viewHosts, '"Open server" as painted').toBeGreaterThan(4.5);

@@ -93,6 +93,7 @@ for (const [hash, label, widths] of HINTS) {
     test(`${hash} "${label}" hint fits at ${width} wide`, async ({ page }) => {
       await page.setViewportSize({ width, height: 800 });
       await page.goto(`/${hash}`);
+      if (hash === '#network') await page.getByRole('tab', { name: /^Leases/ }).click({ timeout: 20_000 });
       const box = page.getByLabel(label, { exact: true });
       await expect(box).toBeVisible({ timeout: 20_000 });
       const { need, room, hint } = await box.evaluate((el: HTMLInputElement) => {

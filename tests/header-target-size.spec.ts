@@ -36,6 +36,8 @@ test.beforeEach(async ({ page }) => {
 });
 
 const TABS = ['overview', 'network', 'infra', 'security', 'audit'];
+// The first tab of these pages is one plain list, without a help button.
+const HELP_TAB: Record<string, RegExp> = { network: /^IP spaces/, infra: /^Health/, security: /^Threats/ };
 // Both sides of the fitted-grid breakpoints, since the header is measured into
 // each panel's width floor and a narrow track is where a control gets squeezed.
 const WIDTHS = [1920, 1280, 1024];
@@ -75,7 +77,7 @@ test('the panel header controls are 24x24 on a mouse, in both densities', async 
       for (const tab of TABS) {
         await page.goto(`/#${tab}`);
         await expect(page.locator('h1').first()).toBeVisible();
-        if (tab === 'security') await page.getByRole('tab', { name: /^Threats/ }).click();
+        if (HELP_TAB[tab]) await page.getByRole('tab', { name: HELP_TAB[tab] }).click();
         await expect(page.locator('[data-panel-help-toggle]').first()).toBeVisible();
         await page.waitForTimeout(800);
 
