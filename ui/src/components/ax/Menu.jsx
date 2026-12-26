@@ -5,9 +5,11 @@ import './Menu.css'
 
 const AstryxMenu = lazy(() => import('./MenuControl.jsx'))
 
-function PlainItem({ icon, label, description, href, endContent, hasCloseOnSelect: _hasCloseOnSelect, ...props }) {
+function PlainItem({ icon, label, description, href, endContent, isDisabled, hasCloseOnSelect: _hasCloseOnSelect, ...props }) {
   const Tag = href ? 'a' : 'button'
-  return <Tag {...props} href={href} type={href ? undefined : 'button'} role="menuitem">
+  // A disabled entry stays focusable, as Astryx's does, so its reason is read out.
+  return <Tag {...props} href={href} type={href ? undefined : 'button'} role="menuitem"
+    aria-disabled={isDisabled ? 'true' : undefined} onClick={isDisabled ? undefined : props.onClick}>
     {icon}<span>{label}{description && <small>{description}</small>}</span>{endContent}
   </Tag>
 }

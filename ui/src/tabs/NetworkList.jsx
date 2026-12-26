@@ -1,6 +1,7 @@
 import { Fragment, useMemo, useState } from 'react'
 import TextInput from '../components/ax/TextInput.jsx'
 import InlineChange from '../components/InlineChange.jsx'
+import RowMenu from '../components/RowMenu.jsx'
 import { Empty, FeedUnavailable, Skeleton } from '../components/ui.jsx'
 import { useReadOnly } from '../lib/writeTarget.js'
 import { MACHINE_TEXT } from '../lib/machineText.js'
@@ -10,7 +11,7 @@ import { COULD_NOT_READ } from '../lib/plainWords.js'
 import './NetworkList.css'
 
 // The Addresses page's first answer: every network, fullest first, in one plain
-// table, with Reserve next free on each row. The full list with its sorts,
+// table, with Reserve next free and Return an IP in each row's ••• menu. The full list with its sorts,
 // sites and unused networks is under it ("Every network", Network.jsx).
 // `asked` is the site and text an old link (#network?site=…&subnet=…) names.
 
@@ -81,7 +82,7 @@ export default function NetworkList({ subnets, totals, subnetsStatus, loading, r
       <a href="#network?focus=spaces">IP spaces</a>
     </div>
     {nothing || <table>
-      <thead><tr><th>Network</th><th>Name</th><th>Site</th><th>Use</th><th>Free</th><th /></tr></thead>
+      <thead><tr><th>Network</th><th>Name</th><th>Site</th><th>Use</th><th>Free</th><th>Actions</th></tr></thead>
       <tbody>{visible.map((r) => {
         const space = r.space?.name?.trim()
         // Only a range seen in more than one space blocks Reserve. The request
@@ -102,15 +103,14 @@ export default function NetworkList({ subnets, totals, subnetsStatus, loading, r
             <td>{r.group ? <a className="net-site" href={itemHref({ kind: 'site', value: r.group })}>{r.group}</a> : ''}</td>
             <td><Use use={r.use} /></td>
             <td>{r.use.known ? `${n(r.use.free)} free` : 'Not known'}</td>
-            <td>{r.raw.id && !target.partOff && <>
-              {/* One above the other, so the row is no wider than Reserve next free. */}
-              <span className="net-acts">
-                <button type="button" disabled={applying || guarded.blocked} title={guarded.off} aria-expanded={open}
-                  onClick={() => setReserve(open ? null : r.id)}>Reserve next free</button>
-                <a href={`#automate?job=giveback&space=${encodeURIComponent(r.raw.space || '')}&subnet=${encodeURIComponent(r.raw.id)}&network=${encodeURIComponent(r.title)}`}>Return an IP</a>
-              </span>
+            <td>{r.raw.id && !target.partOff && <span className="net-acts">
               {reason && <span className="net-why" title={`${reason}.`}>Shared space<span className="sr-only">: </span><span className="sr-only">{reason}.</span></span>}
-            </>}</td>
+              {/* One menu per row (owner's pick, UX round 3, A 1). */}
+              <RowMenu label={`Actions for ${r.title}`} disabled={applying} items={[
+                { key: 'reserve', label: 'Reserve next free', disabled: !!guarded.blocked, note: guarded.blocked ? guarded.off : undefined, onClick: () => setReserve(open ? null : r.id) },
+                { key: 'giveback', label: 'Return an IP', href: `#automate?job=giveback&space=${encodeURIComponent(r.raw.space || '')}&subnet=${encodeURIComponent(r.raw.id)}&network=${encodeURIComponent(r.title)}` },
+              ]} />
+            </span>}</td>
           </tr>
           {open && <tr className="net-panel"><td colSpan={6}>
             <NextFree onApplying={setApplying} key={target.id} row={r} named={space ? `${r.title} (${space})` : complete ? r.title : `${r.title} (IP space not known)`} target={guarded} close={() => setReserve(null)} />
