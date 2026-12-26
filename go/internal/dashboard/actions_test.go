@@ -603,9 +603,9 @@ func TestUpdateActionUnparseableResponseIsNotSuccess(t *testing.T) {
 // upstream result attached.
 func TestUpdateActionSuccessFieldTrueYieldsOk(t *testing.T) {
 	f := &fakeMCP{
-		getBody: map[string]any{"action": map[string]any{"id": "427de4b8-9b32-4ce8-9492-ad88a70662cd", "status": "resolved"}},
+		getBody: map[string]any{"action": map[string]any{"id": "44444444-5555-6666-7777-888888888888", "status": "resolved"}},
 		updateBody: map[string]any{
-			"action_id":  "427de4b8-9b32-4ce8-9492-ad88a70662cd",
+			"action_id":  "44444444-5555-6666-7777-888888888888",
 			"message":    "Action status updated successfully to: resolved",
 			"new_status": "resolved",
 			"old_status": "resolved",
@@ -613,14 +613,14 @@ func TestUpdateActionSuccessFieldTrueYieldsOk(t *testing.T) {
 		},
 	}
 	s := newTestService(t, f)
-	res, err := s.UpdateAction(context.Background(), "427de4b8-9b32-4ce8-9492-ad88a70662cd", "resolved")
+	res, err := s.UpdateAction(context.Background(), "44444444-5555-6666-7777-888888888888", "resolved")
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
 	if ok, _ := res["ok"].(bool); !ok {
 		t.Fatalf("ok: got %v, want true for success:true payload", res["ok"])
 	}
-	assertUpdateWire(t, f, "427de4b8-9b32-4ce8-9492-ad88a70662cd", "resolved")
+	assertUpdateWire(t, f, "44444444-5555-6666-7777-888888888888", "resolved")
 }
 
 // TestUpdateActionForbiddenIsNotSuccess is the core fix under test: an

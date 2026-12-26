@@ -258,14 +258,14 @@ func (d *Deps) searchIPAM(w http.ResponseWriter, r *http.Request) {
 //	absolute_name_in_zone   400 Unknown field
 //
 // THE TRAILING DOT IS LOAD-BEARING. absolute_name_spec holds the fully
-// qualified name WITH its root dot, and CSP's == is exact: "app-dc1-prod.acme.corp."
-// matches, "app-dc1-prod.acme.corp" returns zero rows. Nobody types the dot, and
+// qualified name WITH its root dot, and CSP's == is exact: "app-01-prod.acme.corp."
+// matches, "app-01-prod.acme.corp" returns zero rows. Nobody types the dot, and
 // a zero-row answer to a name that exists is precisely the "reads as no DNS
 // record when the truth is we asked the wrong question" failure this endpoint is
 // supposed to prevent. So an unterminated query gets both of its clauses
 // repeated with the dot appended — same single request, two more or-terms. Both,
 // not just the name one: a PTR record's rdata is a dotted FQDN too, so
-// "app-dc1-prod.acme.corp" would otherwise find the A record and silently miss
+// "app-01-prod.acme.corp" would otherwise find the A record and silently miss
 // the PTR pointing back at it (verified live — the dotted form returns both, the
 // bare form returned only the A before this clause existed).
 func (d *Deps) searchDNS(w http.ResponseWriter, r *http.Request) {

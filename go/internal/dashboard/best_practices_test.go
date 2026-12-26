@@ -341,14 +341,14 @@ var dnsRecIDs = []string{"dns-dangling", "dns-abandoned", "dns-untrusted", "dns-
 
 func TestBestPractices_DNSRecordsEachFlagCounted(t *testing.T) {
 	s := dnsRecService(t, []map[string]any{
-		dnsRec("info", "aws.public.", "CNAME", "gone.s3-website.amazonaws.com.", "", "['Dangling']"),
-		dnsRec("app2", "aws.public.", "A", "18.18.11.1", "", "['Abandoned']"),
+		dnsRec("info", "cloud.example.", "CNAME", "gone.s3-website.amazonaws.com.", "", "['Dangling']"),
+		dnsRec("app2", "cloud.example.", "A", "192.0.2.11", "", "['Abandoned']"),
 		dnsRec("www", "acme.com.", "A", "10.10.0.10", "", "['Untrusted']"),
-		dnsRec("old", "blox.corp.", "A", "10.61.10.49", "2025-06-06T18:40:10.000", "['Stale']"),
-		dnsRec("", "blox.corp.", "MX", "5 mail.blox.corp.", "", "['Stale']"),
+		dnsRec("old", "corp.example.", "A", "10.0.0.49", "2025-06-06T18:40:10.000", "['Stale']"),
+		dnsRec("", "corp.example.", "MX", "5 mail.corp.example.", "", "['Stale']"),
 	}, nil)
 	out := s.BestPractices(context.Background())
-	want := map[string]string{"dns-dangling": "info.aws.public", "dns-abandoned": "app2.aws.public", "dns-untrusted": "www.acme.com", "dns-stale": "blox.corp,old.blox.corp"}
+	want := map[string]string{"dns-dangling": "info.cloud.example", "dns-abandoned": "app2.cloud.example", "dns-untrusted": "www.acme.com", "dns-stale": "corp.example,old.corp.example"}
 	sev := map[string]string{"dns-dangling": "high", "dns-abandoned": "high", "dns-untrusted": "medium", "dns-stale": "low"}
 	for _, id := range dnsRecIDs {
 		c := findCheck(t, out, id)
@@ -370,10 +370,10 @@ func TestBestPractices_DNSRecordsEachFlagCounted(t *testing.T) {
 		m := it.(map[string]any)
 		details[m["name"].(string)] = m["detail"].(string)
 	}
-	if got := details["old.blox.corp"]; got != "A record in blox.corp, points to 10.61.10.49, last looked up 2025-06-06" {
+	if got := details["old.corp.example"]; got != "A record in corp.example, points to 10.0.0.49, last looked up 2025-06-06" {
 		t.Fatalf("detail line: %q", got)
 	}
-	if got := details["blox.corp"]; !strings.Contains(got, "no lookup on record") {
+	if got := details["corp.example"]; !strings.Contains(got, "no lookup on record") {
 		t.Fatalf("a blank last-queried must say so, got %q", got)
 	}
 }

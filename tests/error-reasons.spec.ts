@@ -9,7 +9,7 @@ import type { Route } from '@playwright/test';
 // these tests hold that the panel shows them and the button runs the read again.
 
 const REFUSED =
-  "Infoblox refused the call (HTTP 403). This key's user probably needs the ib-mcp-server-user group (Infoblox ticket PTCI-4674).";
+  "Infoblox refused the call (HTTP 403). This key's user probably needs the ib-mcp-server-user group.";
 
 function json(route: Route, body: unknown, status = 200) {
   return route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });

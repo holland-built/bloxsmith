@@ -24,7 +24,7 @@ import {
 // it accepts things no resolver would.
 
 test('isIPv4 matches the Go four-1-to-3-digit-octets rule', () => {
-  assert.equal(isIPv4('172.16.128.1'), true)
+  assert.equal(isIPv4('10.20.30.1'), true)
   assert.equal(isIPv4('10.4.0.53'), true)
   assert.equal(isIPv4('0.0.0.0'), true)
   assert.equal(isIPv4('255.255.255.255'), true)
@@ -37,7 +37,7 @@ test('isIPv4 matches the Go four-1-to-3-digit-octets rule', () => {
   assert.equal(isIPv4('1234.1.1.1'), false)
   assert.equal(isIPv4('10.4..53'), false)
   assert.equal(isIPv4('10.4.0.5x'), false)
-  assert.equal(isIPv4('app-dc1-prod.acme.corp'), false)
+  assert.equal(isIPv4('app-01-prod.acme.corp'), false)
   assert.equal(isIPv4(null), false)
 })
 
@@ -48,7 +48,7 @@ test('isIPv6 matches the Go loose colon-and-hex rule', () => {
   assert.equal(isIPv6('FE80::A'), true)
 
   assert.equal(isIPv6('2001:db8::g'), false) // g is not hex
-  assert.equal(isIPv6('172.16.128.1'), false) // no colon
+  assert.equal(isIPv6('10.20.30.1'), false) // no colon
   assert.equal(isIPv6(':'), false) // length 1, below the Go minimum of 2
   assert.equal(isIPv6('a'.repeat(46)), false)
   assert.equal(isIPv6('2001:db8::1%eth0'), false) // zone id is not accepted
@@ -56,14 +56,14 @@ test('isIPv6 matches the Go loose colon-and-hex rule', () => {
 })
 
 test('isFQDN matches the Go label/TLD rule', () => {
-  assert.equal(isFQDN('app-dc1-prod.acme.corp'), true)
+  assert.equal(isFQDN('app-01-prod.acme.corp'), true)
   assert.equal(isFQDN('acme.corp'), true)
   assert.equal(isFQDN('ns1.demo.infoblox.internal'), true)
   assert.equal(isFQDN('_dmarc.acme.corp'), true) // underscore label is allowed
   assert.equal(isFQDN('53.0.4.10.in-addr.arpa'), true)
 
   assert.equal(isFQDN('corp'), false) // one label
-  assert.equal(isFQDN('172.16.128.1'), false) // numeric TLD
+  assert.equal(isFQDN('10.20.30.1'), false) // numeric TLD
   assert.equal(isFQDN('acme.c'), false) // TLD shorter than 2
   assert.equal(isFQDN('acme.c0rp'), false) // TLD must be alphabetic
   assert.equal(isFQDN('-lead.acme.corp'), false) // hyphen at label start
@@ -75,16 +75,16 @@ test('isFQDN matches the Go label/TLD rule', () => {
 })
 
 // The trailing dot is how DNS actually stores a name (absolute_name_spec on the
-// live tenant is "app-dc1-prod.acme.corp."), so a user pasting one out of a
+// live tenant is "app-01-prod.acme.corp."), so a user pasting one out of a
 // record view must still get a dossier offer. Go's isFQDN rejects it — the
 // final label after the split is empty — so the client strips one trailing dot
 // before classifying, and that strip is asserted here and nowhere else.
 test('classifyIndicator names the kind the query bar prints', () => {
-  assert.deepEqual(classifyIndicator('172.16.128.1'), { kind: 'ipv4', label: 'IPv4 address' })
-  assert.deepEqual(classifyIndicator('  172.16.128.1  '), { kind: 'ipv4', label: 'IPv4 address' })
+  assert.deepEqual(classifyIndicator('10.20.30.1'), { kind: 'ipv4', label: 'IPv4 address' })
+  assert.deepEqual(classifyIndicator('  10.20.30.1  '), { kind: 'ipv4', label: 'IPv4 address' })
   assert.deepEqual(classifyIndicator('2001:db8::1'), { kind: 'ipv6', label: 'IPv6 address' })
-  assert.deepEqual(classifyIndicator('app-dc1-prod.acme.corp'), { kind: 'fqdn', label: 'Hostname' })
-  assert.deepEqual(classifyIndicator('app-dc1-prod.acme.corp.'), { kind: 'fqdn', label: 'Hostname' })
+  assert.deepEqual(classifyIndicator('app-01-prod.acme.corp'), { kind: 'fqdn', label: 'Hostname' })
+  assert.deepEqual(classifyIndicator('app-01-prod.acme.corp.'), { kind: 'fqdn', label: 'Hostname' })
 
   // Everything the palette must keep treating as a tab-name query.
   assert.equal(classifyIndicator('overview'), null)
@@ -122,16 +122,16 @@ test('classifyIndicator recognises a network written as address/size', () => {
 // page painted "Unavailable", which is a lie about a healthy system. Every
 // expectation below is written from that rule, not from running the function.
 test('isIPQuery is true only for the shapes IPAM can be asked about', () => {
-  assert.equal(isIPQuery('172.16.128.1'), true)
-  assert.equal(isIPQuery('  172.16.128.1  '), true)
+  assert.equal(isIPQuery('10.20.30.1'), true)
+  assert.equal(isIPQuery('  10.20.30.1  '), true)
   assert.equal(isIPQuery('10.4.0.53'), true)
   assert.equal(isIPQuery('2001:db8::1'), true)
   assert.equal(isIPQuery('::1'), true)
 
   // A hostname is the measured 500. A trailing-dot hostname is the same
   // hostname, and must not sneak through as "not an FQDN, so maybe an IP".
-  assert.equal(isIPQuery('app-dc1-prod.acme.corp'), false)
-  assert.equal(isIPQuery('app-dc1-prod.acme.corp.'), false)
+  assert.equal(isIPQuery('app-01-prod.acme.corp'), false)
+  assert.equal(isIPQuery('app-01-prod.acme.corp.'), false)
   // Free text is not an address either, so IPAM cannot be asked about it.
   assert.equal(isIPQuery('debug-vpcflow'), false)
   assert.equal(isIPQuery('10.4.0'), false)
@@ -155,11 +155,11 @@ test('isIPQuery is true only for the shapes IPAM can be asked about', () => {
 // which is why the expectations below are false for every shape rather than
 // false for some of them.
 test('canAuditAnswer is false for every query shape — the filter never sees the object', () => {
-  assert.equal(canAuditAnswer('172.16.128.1'), false)
+  assert.equal(canAuditAnswer('10.20.30.1'), false)
   assert.equal(canAuditAnswer('10.4.12.7'), false)
   assert.equal(canAuditAnswer('2001:db8::1'), false)
-  assert.equal(canAuditAnswer('app-dc1-prod.acme.corp'), false)
-  assert.equal(canAuditAnswer('app-dc1-prod.acme.corp.'), false)
+  assert.equal(canAuditAnswer('app-01-prod.acme.corp'), false)
+  assert.equal(canAuditAnswer('app-01-prod.acme.corp.'), false)
   // Free text is not an exception: matching resource_type~"auth_zone" answers a
   // different question than the one the row prints.
   assert.equal(canAuditAnswer('auth_zone'), false)

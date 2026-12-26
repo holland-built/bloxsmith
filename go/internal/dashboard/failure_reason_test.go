@@ -31,7 +31,7 @@ func refusedService(t *testing.T) *Service {
 
 func wantGroupNamed(t *testing.T, what, got string) {
 	t.Helper()
-	if !strings.Contains(got, "ib-mcp-server-user") || !strings.Contains(got, "PTCI-4674") {
+	if !strings.Contains(got, "ib-mcp-server-user") {
 		t.Errorf("%s: want the missing group and ticket named, got %q", what, got)
 	}
 }

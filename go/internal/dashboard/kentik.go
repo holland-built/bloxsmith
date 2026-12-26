@@ -75,8 +75,8 @@ func kentikQuery(bucket, field, ip string, dims []string) map[string]any {
 				"filterGroups": []any{map[string]any{
 					"connector": "All", "not": false,
 					// ILIKE, not "=": Kentik rejects "=" on address fields. ILIKE
-					// with no wildcard is an exact match (10.67.44.1 does not
-					// match 10.67.44.11, checked).
+					// with no wildcard is an exact match (10.20.44.1 does not
+					// match 10.20.44.11, checked).
 					"filters": []any{map[string]any{"filterField": field, "operator": "ILIKE", "filterValue": ip}},
 				}},
 			},
@@ -233,7 +233,7 @@ func kentikNum(v any) float64 {
 	return f
 }
 
-// Kentik writes addresses as CIDR ("10.67.70.10/32"); the page shows the address.
+// Kentik writes addresses as CIDR ("10.20.70.10/32"); the page shows the address.
 func stripPrefixLen(s string) string {
 	if i := strings.IndexByte(s, '/'); i > 0 {
 		return s[:i]

@@ -740,8 +740,7 @@ var dnsHealthMetrics = []struct{ Key, Metric, Unit string }{
 // rows, or only null readings, is "empty", also null, never 0.
 //
 // On the demo tenant every one of these series has a single account-wide row
-// (blank host), so "hosts" is empty there; Infoblox's own evals note the same
-// for dns_timeout_rate_iq (IBIQ-6480).
+// (blank host), so "hosts" is empty there.
 func (s *Service) CSPDNSHealth() map[string]any {
 	results := make([][]map[string]any, len(dnsHealthMetrics))
 	tasks := make([]func(), len(dnsHealthMetrics))

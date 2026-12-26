@@ -351,7 +351,7 @@ const deferred = () => {
   return { held, release: () => release() };
 };
 const NO_PERM = "You don't have permission to see this. Check the key in Settings.";
-const REFUSED = "Infoblox refused the call (HTTP 403). This key's user probably needs the ib-mcp-server-user group (Infoblox ticket PTCI-4674).";
+const REFUSED = "Infoblox refused the call (HTTP 403). This key's user probably needs the ib-mcp-server-user group.";
 const REC_A = { ...RECORD, id: 'rec-a', name_in_zone: 'alpha', dns_rdata: '192.0.2.21' };
 const REC_B = { ...RECORD, id: 'rec-b', name_in_zone: 'beta', dns_rdata: '192.0.2.22' };
 const ADDR_A = { ...ADDRESS, id: 'addr-a', address: '10.0.0.21', name: 'alpha' };

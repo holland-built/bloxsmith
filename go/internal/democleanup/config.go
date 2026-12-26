@@ -7,7 +7,7 @@ import (
 )
 
 type Config struct {
-	PVE       string `json:"pve"`       // SSH target, e.g. root@192.168.100.2
+	PVE       string `json:"pve"`       // SSH target, e.g. root@pve1
 	Bridge    string `json:"bridge"`    // the demo bridge, e.g. vmbr9
 	JoinToken string `json:"joinToken"` // NIOS-X join token; never shown back
 }

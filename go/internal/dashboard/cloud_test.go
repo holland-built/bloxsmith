@@ -2,7 +2,7 @@ package dashboard
 
 import "testing"
 
-// Tag shapes copied from the live tenant on 2026-11-17 (subnets carry
+// Tag shapes as the Portal returns them; every name and ID is made up (subnets carry
 // external_provider/<cloud>: "true" plus discovery_<cloud>/* tags; zones carry
 // external_provider_<connection name>/* tags, where the connection name is
 // whatever the admin typed, so the cloud is read from the tag's shape).
@@ -12,20 +12,20 @@ func TestCloudOfSubnet(t *testing.T) {
 		name, cloud, detail string
 		row                 map[string]any
 	}{
-		{"aws", "AWS", "Zone us-east-1a · subnet-0b9b8e950df11095c", map[string]any{
+		{"aws", "AWS", "Zone us-east-1a · subnet-0123456789abcdef0", map[string]any{
 			"tags": map[string]any{"external_provider/aws": "true", "discovery_aws/availability_zone": "us-east-1a",
-				"discovery_aws/subnet_id": "subnet-0b9b8e950df11095c", "discovery_aws/provider_id": "kokf26uhkpmk3fvl5oneq3xicwmnazbk"},
+				"discovery_aws/subnet_id": "subnet-0123456789abcdef0", "discovery_aws/provider_id": "exampleprovider"},
 			"discovery_metadata": map[string]any{"discoverer": "Amazon Web Services"}}},
-		{"azure", "Azure", "Subscription e4c1fa5d-21a9-498b-b32c-921112f89dd9 · resource group tbrown1-rg", map[string]any{
+		{"azure", "Azure", "Subscription 11111111-2222-3333-4444-555555555555 · resource group team-a-rg", map[string]any{
 			"tags": map[string]any{"external_provider/azure": "true", "discovery_azure/location": ""},
 			"discovery_metadata": map[string]any{"discoverer": "Microsoft Azure",
-				"id": "/subscriptions/e4c1fa5d-21a9-498b-b32c-921112f89dd9/resourceGroups/tbrown1-rg/providers/Microsoft.Network/virtualNetworks/vnet-eastus-5/subnets/snet-eastus-1"}}},
-		{"gcp", "GCP", "Project gcp-sa-coreddi · region us-west1", map[string]any{
+				"id": "/subscriptions/11111111-2222-3333-4444-555555555555/resourceGroups/team-a-rg/providers/Microsoft.Network/virtualNetworks/vnet-eastus-5/subnets/snet-eastus-1"}}},
+		{"gcp", "GCP", "Project example-project · region us-west1", map[string]any{
 			"tags": map[string]any{"external_provider/gcp": "true",
-				"discovery_gcp/self_link": "https://www.googleapis.com/compute/v1/projects/gcp-sa-coreddi/regions/us-west1/subnetworks/pnguyen1-subnet1",
-				"discovery_gcp/region":    "https://www.googleapis.com/compute/v1/projects/gcp-sa-coreddi/regions/us-west1"}}},
+				"discovery_gcp/self_link": "https://www.googleapis.com/compute/v1/projects/example-project/regions/us-west1/subnetworks/team-a-subnet1",
+				"discovery_gcp/region":    "https://www.googleapis.com/compute/v1/projects/example-project/regions/us-west1"}}},
 		{"discoverer only", "Azure", "", map[string]any{"discovery_metadata": map[string]any{"discoverer": "Microsoft Azure"}}},
-		{"nios import", "", "", map[string]any{"tags": map[string]any{"nios/grid_name": "Infoblox-69b3", "nios_ea/Site": "FAY"},
+		{"nios import", "", "", map[string]any{"tags": map[string]any{"nios/grid_name": "grid-a", "nios_ea/Site": "HQ"},
 			"discovery_metadata": map[string]any{"discoverer": "Network Insight"}}},
 		{"no tags", "", "", map[string]any{}},
 	}
@@ -42,28 +42,28 @@ func TestCloudOfZone(t *testing.T) {
 		name, cloud, detail string
 		tags                map[string]any
 	}{
-		{"aws, own connection name", "AWS", "Hosted zone Z0374616L3S29TWJPZR1", map[string]any{
-			"external_provider_rcuadra_aws/caller_reference": "8424ab76-31b7-437b-bd16-0053330705eb",
-			"external_provider_rcuadra_aws/nameservers":      `["ns-1684.awsdns-18.co.uk","ns-1337.awsdns-39.org"]`,
-			"external_provider_rcuadra_aws/zone_id":          "Z0374616L3S29TWJPZR1"}},
-		{"aws, name servers only", "AWS", "Hosted zone Z0199693V92DXB1B2V87", map[string]any{
-			"external_provider_x/nameservers": `["ns-392.awsdns-49.com"]`,
-			"external_provider_x/zone_id":     "Z0199693V92DXB1B2V87"}},
-		{"azure private zone", "Azure", "Subscription e4c1fa5d-21a9-498b-b32c-921112f89dd9 · resource group ctetrick-rg", map[string]any{
-			"external_provider_Azure_AMS/resource_record_set_count": "2",
-			"external_provider_Azure_AMS/zone_id":                   "/subscriptions/e4c1fa5d-21a9-498b-b32c-921112f89dd9/resourceGroups/ctetrick-rg/providers/Microsoft.Network/privateDnsZones/azr.ctetrick.private"}},
-		{"gcp", "GCP", "Project gcp-sa-coreddi", map[string]any{
-			"external_provider_GCP_AMS/nameservers": `["ns-gcp-private.googledomains.com."]`,
-			"external_provider_GCP_AMS/project_id":  "gcp-sa-coreddi",
-			"external_provider_GCP_AMS/zone_id":     "2775401451156925539"}},
+		{"aws, own connection name", "AWS", "Hosted zone Z0000000000EXAMPLE01", map[string]any{
+			"external_provider_team_b_aws/caller_reference": "22222222-3333-4444-5555-666666666666",
+			"external_provider_team_b_aws/nameservers":      `["ns-1001.awsdns-01.co.uk","ns-1002.awsdns-02.org"]`,
+			"external_provider_team_b_aws/zone_id":          "Z0000000000EXAMPLE01"}},
+		{"aws, name servers only", "AWS", "Hosted zone Z0000000000EXAMPLE02", map[string]any{
+			"external_provider_x/nameservers": `["ns-1003.awsdns-03.com"]`,
+			"external_provider_x/zone_id":     "Z0000000000EXAMPLE02"}},
+		{"azure private zone", "Azure", "Subscription 11111111-2222-3333-4444-555555555555 · resource group team-b-rg", map[string]any{
+			"external_provider_Azure_main/resource_record_set_count": "2",
+			"external_provider_Azure_main/zone_id":                   "/subscriptions/11111111-2222-3333-4444-555555555555/resourceGroups/team-b-rg/providers/Microsoft.Network/privateDnsZones/azr.example.private"}},
+		{"gcp", "GCP", "Project example-project", map[string]any{
+			"external_provider_GCP_main/nameservers": `["ns-gcp-private.googledomains.com."]`,
+			"external_provider_GCP_main/project_id":  "example-project",
+			"external_provider_GCP_main/zone_id":     "1234567890123456789"}},
 		{"microsoft AD is not a cloud", "", "", map[string]any{
-			"external_provider/msad":           "true",
-			"external_provider_ked23k/zone_id": "ked23k_peterp.local"}},
+			"external_provider/msad":          "true",
+			"external_provider_conn1/zone_id": "conn1_lab.example"}},
 		{"cloudflare is not one of the three", "", "", map[string]any{
-			"external_provider_LAYER8cf/nameservers": `["amber.ns.cloudflare.com"]`,
-			"external_provider_LAYER8cf/zone_id":     "c42d68243890cdac3ec61ae8984d901e"}},
+			"external_provider_example_cf/nameservers": `["amber.ns.cloudflare.com"]`,
+			"external_provider_example_cf/zone_id":     "0123456789abcdef0123456789abcdef"}},
 		{"oci tag", "OCI", "", map[string]any{"external_provider/oci": "true"}},
-		{"plain zone", "", "", map[string]any{"Owner": "jbrockway", "nios/grid_name": "x"}},
+		{"plain zone", "", "", map[string]any{"Owner": "network-team", "nios/grid_name": "x"}},
 	}
 	for _, c := range cases {
 		cloud, detail := cloudOfZone(c.tags)
@@ -81,7 +81,7 @@ func TestNormCarriesCloud(t *testing.T) {
 		t.Fatalf("subnet cloud = %v / %v", s[0]["cloud"], s[0]["cloud_detail"])
 	}
 	z := normZones([]any{map[string]any{"id": "z", "fqdn": "a.", "tags": map[string]any{
-		"external_provider_GCP_AMS/project_id": "p1"}}}, nil)
+		"external_provider_GCP_main/project_id": "p1"}}}, nil)
 	if z[0]["cloud"] != "GCP" || z[0]["cloud_detail"] != "Project p1" {
 		t.Fatalf("zone cloud = %v / %v", z[0]["cloud"], z[0]["cloud_detail"])
 	}
@@ -95,7 +95,7 @@ func TestCloudOfZone_AWSNameServersMustBeReal(t *testing.T) {
 			t.Errorf("%s: got %q, want blank", ns, cloud)
 		}
 	}
-	for _, ns := range []string{`["ns-1684.awsdns-18.co.uk","ns-1337.awsdns-39.org"]`, `["ns-956.awsdns-55.net."]`} {
+	for _, ns := range []string{`["ns-1001.awsdns-01.co.uk","ns-1002.awsdns-02.org"]`, `["ns-1004.awsdns-04.net."]`} {
 		if cloud, _ := cloudOfZone(map[string]any{"external_provider_x/nameservers": ns}); cloud != "AWS" {
 			t.Errorf("%s: got %q, want AWS", ns, cloud)
 		}

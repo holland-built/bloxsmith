@@ -70,7 +70,7 @@ func newDemo(t *testing.T, run *fakeRun, api *fakeAPI) *Demo {
 	t.Setenv("PATH", fakeTofuPath(t))
 	now := time.Date(2026, 10, 30, 15, 0, 0, 0, time.UTC)
 	return &Demo{Store: Store{Dir: t.TempDir()}, Run: run, API: api, Key: apiKey, BaseURL: "https://csp.example",
-		Cfg: Config{PVE: "root@192.168.100.2", Bridge: "vmbr9", JoinToken: token}, Now: func() time.Time { now = now.Add(time.Second); return now }}
+		Cfg: Config{PVE: "root@192.0.2.10", Bridge: "vmbr9", JoinToken: token}, Now: func() time.Time { now = now.Add(time.Second); return now }}
 }
 
 // fakeTofuPath puts an executable named tofu on PATH so TerraformBin finds one.
@@ -114,7 +114,7 @@ func TestTeardownRefusesStateHoldingSomethingElse(t *testing.T) {
 	_ = os.MkdirAll(d.Store.stageDir(r.Change, "dns"), 0o700)
 	state := `{"values":{"root_module":{"resources":[
 	 {"mode":"managed","address":"bloxone_dns_auth_zone.demo","values":{"tags":{"bloxsmith_change":"c-20261030-150000"}}},
-	 {"mode":"managed","address":"bloxone_dns_auth_zone.someone_else","values":{"tags":{"owner":"rgibson"}}}]}}}`
+	 {"mode":"managed","address":"bloxone_dns_auth_zone.someone_else","values":{"tags":{"owner":"someone-else"}}}]}}}`
 	d.Run = &fakeRun{rules: []rule{{match: "show -json", out: []string{state}}}}
 	_, err := d.Teardown(context.Background(), r.Change, func(Event) {})
 	if err == nil || !strings.Contains(err.Error(), "someone_else") {

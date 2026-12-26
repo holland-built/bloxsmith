@@ -92,7 +92,7 @@ function fmtTime(v) {
   return formatWhen(t)
 }
 
-// CSP object ids read "ipam/ip_space/78d386a0-3b18-11f0-…". The lane is 226px
+// CSP object ids read "ipam/ip_space/22222222-3b18-11f0-…". The lane is 226px
 // and the prefix is the same on every row, so the discriminating tail is what
 // gets shown; the whole id stays in the title for anyone who needs to paste it.
 function shortId(v) {
@@ -254,7 +254,7 @@ const SOURCES = [
   //
   // — who made the change, or what kind of object it was. The changed object's
   // own name and address are in neither field, so both sides of the `or` are
-  // dead for "10.4.12.7" and for "app-dc1-prod.acme.corp" alike. The route then
+  // dead for "10.4.12.7" and for "app-01-prod.acme.corp" alike. The route then
   // answers 200 with zero rows, stateOf read that as `none`, and this row
   // printed "we asked, and the log holds none" — a confident negative about a
   // question that was never asked, on every single search.

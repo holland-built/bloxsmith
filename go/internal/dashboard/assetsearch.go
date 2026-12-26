@@ -14,10 +14,9 @@
 //     device, 2001:DB8:A42:CAFE:100:0:0:123 found nothing. So every address is
 //     rewritten in its standard short spelling before it is sent.
 //   - A value that is not an address answers 400 INVALID_SYNTAX.
-//   - The search returns only managed assets synced in the last 7 days
-//     (uddi-mock's csp-api.service.ts:1023-1026 says the same), so "no hits"
-//     means "not seen in the last 7 days", and the page says exactly that.
-//   - A hit's id is the cube's cqid (checked on echo-master), so a row found
+//   - The search returns only managed assets synced in the last 7 days, so
+//     "no hits" means "not seen in the last 7 days", and the page says exactly that.
+//   - A hit's id is the cube's cqid (checked on a real asset), so a row found
 //     here opens the same detail panel as a row from the name search.
 package dashboard
 

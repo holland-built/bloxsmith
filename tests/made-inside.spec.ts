@@ -21,13 +21,13 @@ async function world(page: Page, opts: { writable?: boolean; inside?: Record<str
   await page.route('**/api/vault/write-target*', (r) => r.fulfill(json({ known: true, tenant: HERE, label: 'T', writable: opts.writable !== false })));
   await page.route('**/api/desk/runs', (r) => r.fulfill(json({ tenant: HERE, runs: [
     { id: 'r1', title: 'Demo data', created: '2026-12-09T09:00:00Z', tenant: HERE, status: 'built', source: 'address',
-      objects: [o('ip_space', SPACE, 'bloxsmith-demo-sholland')] }] })));
+      objects: [o('ip_space', SPACE, 'bloxsmith-demo-jsmith')] }] })));
   await page.route('**/api/made/delete', (r) => {
     const b = r.request().postDataJSON();
     const left = inside.filter((x) => !gone.has(String(x.id)));
     if (b.id === SPACE) {
       const blocked = left.length ? HELD : '';
-      if (b.dry) return r.fulfill(json({ ok: true, dry_run: true, kind: b.kind, id: b.id, gone: false, blocked, inside: left, more: 0, changed: false, made: true, confirm: 'cs', label: 'bloxsmith-demo-sholland' }));
+      if (b.dry) return r.fulfill(json({ ok: true, dry_run: true, kind: b.kind, id: b.id, gone: false, blocked, inside: left, more: 0, changed: false, made: true, confirm: 'cs', label: 'bloxsmith-demo-jsmith' }));
       deletes.push(b.id);
       return r.fulfill(json({ ok: true }));
     }
@@ -42,14 +42,14 @@ async function world(page: Page, opts: { writable?: boolean; inside?: Record<str
   return { deletes };
 }
 
-const spaceRow = (page: Page) => page.locator('[data-made-item]').filter({ hasText: 'bloxsmith-demo-sholland' }).first();
+const spaceRow = (page: Page) => page.locator('[data-made-item]').filter({ hasText: 'bloxsmith-demo-jsmith' }).first();
 
 test('a refused IP space lists the block inside with who made it, and its Delete opens its own confirm; deleting it lets the space show Delete', async ({ page }) => {
   const w = await world(page);
   await page.goto('/#made');
   const row = spaceRow(page);
-  await row.getByRole('button', { name: 'Undo bloxsmith-demo-sholland' }).click();
-  const list = row.getByRole('list', { name: 'What is inside bloxsmith-demo-sholland' });
+  await row.getByRole('button', { name: 'Undo bloxsmith-demo-jsmith' }).click();
+  const list = row.getByRole('list', { name: 'What is inside bloxsmith-demo-jsmith' });
   await expect(list).toContainText('Address block 10.250.0.0/16');
   await expect(list).toContainText('Made by Bloxsmith');
   await expect(list).not.toContainText('Not made by Bloxsmith');
@@ -74,8 +74,8 @@ test('an item not made by Bloxsmith says so in the warning colour, and a nested 
   await world(page, { inside: [{ kind: 'address_block', id: BLOCK, label: '10.250.0.0/16', made: false }], blockHoldsNetwork: true });
   await page.goto('/#made');
   const row = spaceRow(page);
-  await row.getByRole('button', { name: 'Undo bloxsmith-demo-sholland' }).click();
-  const outer = row.getByRole('list', { name: 'What is inside bloxsmith-demo-sholland' });
+  await row.getByRole('button', { name: 'Undo bloxsmith-demo-jsmith' }).click();
+  const outer = row.getByRole('list', { name: 'What is inside bloxsmith-demo-jsmith' });
   await expect(outer).toContainText('Not made by Bloxsmith');
   await outer.getByRole('button', { name: 'Delete Address block 10.250.0.0/16' }).click();
   const nested = outer.getByRole('list', { name: 'What is inside Address block 10.250.0.0/16' });
@@ -88,7 +88,7 @@ test('the inside Delete is reachable and labelled by keyboard, and no Delete all
   await world(page);
   await page.goto('/#made');
   const row = spaceRow(page);
-  const open = row.getByRole('button', { name: 'Undo bloxsmith-demo-sholland' });
+  const open = row.getByRole('button', { name: 'Undo bloxsmith-demo-jsmith' });
   await open.focus();
   await page.keyboard.press('Enter');
   const inner = row.getByRole('button', { name: 'Delete Address block 10.250.0.0/16' });
@@ -103,15 +103,15 @@ test('the inside Delete is reachable and labelled by keyboard, and no Delete all
 test('a list longer than the cap says how many more, and the check lists nothing it could not read', async ({ page }) => {
   await page.route('**/api/vault/write-target*', (r) => r.fulfill(json({ known: true, tenant: HERE, label: 'T', writable: true })));
   await page.route('**/api/desk/runs', (r) => r.fulfill(json({ tenant: HERE, runs: [
-    { id: 'r1', title: 'Demo data', created: '2026-12-09T09:00:00Z', tenant: HERE, status: 'built', source: 'address', objects: [o('ip_space', SPACE, 'bloxsmith-demo-sholland')] }] })));
+    { id: 'r1', title: 'Demo data', created: '2026-12-09T09:00:00Z', tenant: HERE, status: 'built', source: 'address', objects: [o('ip_space', SPACE, 'bloxsmith-demo-jsmith')] }] })));
   await page.route('**/api/made/delete', (r) => {
     const b = r.request().postDataJSON();
     const inside = Array.from({ length: 10 }, (_, i) => ({ kind: 'address_block', id: `ipam/address_block/c${i}`, label: `10.250.${i}.0/24`, made: true }));
-    return r.fulfill(json({ ok: true, dry_run: true, kind: b.kind, id: b.id, gone: false, blocked: HELD, inside, more: 3, more_at_least: true, changed: false, made: true, confirm: 'c', label: 'bloxsmith-demo-sholland' }));
+    return r.fulfill(json({ ok: true, dry_run: true, kind: b.kind, id: b.id, gone: false, blocked: HELD, inside, more: 3, more_at_least: true, changed: false, made: true, confirm: 'c', label: 'bloxsmith-demo-jsmith' }));
   });
   await page.goto('/#made');
   const row = spaceRow(page);
-  await row.getByRole('button', { name: 'Undo bloxsmith-demo-sholland' }).click();
+  await row.getByRole('button', { name: 'Undo bloxsmith-demo-jsmith' }).click();
   await expect(row.getByRole('list', { name: /What is inside/ }).getByRole('listitem')).toHaveCount(10);
   await expect(row).toContainText('And at least 3 more');
 });
@@ -120,7 +120,7 @@ test('a read-only account sees the rows, and the inside item cannot be deleted',
   const w = await world(page, { writable: false });
   await page.goto('/#made');
   const row = spaceRow(page);
-  await row.getByRole('button', { name: 'Undo bloxsmith-demo-sholland' }).click();
+  await row.getByRole('button', { name: 'Undo bloxsmith-demo-jsmith' }).click();
   const list = row.getByRole('list', { name: /What is inside/ });
   await list.getByRole('button', { name: 'Delete Address block 10.250.0.0/16' }).click();
   await expect(list.getByRole('button', { name: 'Delete it' })).toBeDisabled();
@@ -132,15 +132,15 @@ test('Undo all: a Stays row lists what is inside, each with its own Delete, and 
   await page.goto('/#made');
   await page.getByRole('button', { name: 'Undo all (1)' }).click();
   const box = page.getByRole('group', { name: 'Undo all' });
-  await expect(box.getByRole('row', { name: /IP space bloxsmith-demo-sholland.*Stays: it still holds 1 address block\(s\)\./ })).toBeVisible();
-  const list = box.getByRole('list', { name: 'What is inside IP space bloxsmith-demo-sholland' });
+  await expect(box.getByRole('row', { name: /IP space bloxsmith-demo-jsmith.*Stays: it still holds 1 address block\(s\)\./ })).toBeVisible();
+  const list = box.getByRole('list', { name: 'What is inside IP space bloxsmith-demo-jsmith' });
   await expect(list).toContainText('Address block 10.250.0.0/16');
   await expect(list).toContainText('Made by Bloxsmith');
   await expect(box).toContainText('Delete what is inside, then run Undo all again.');
   // Delete it from its own Delete; the space is then checked again and will be deleted.
   await list.getByRole('button', { name: 'Delete Address block 10.250.0.0/16' }).click();
   await list.getByRole('button', { name: 'Delete it' }).click();
-  await expect(box.getByRole('row', { name: /IP space bloxsmith-demo-sholland.*Will be deleted/ })).toBeVisible();
+  await expect(box.getByRole('row', { name: /IP space bloxsmith-demo-jsmith.*Will be deleted/ })).toBeVisible();
   expect(w.deletes).toEqual([BLOCK]);
 });
 
@@ -149,7 +149,7 @@ test('at 1024 wide the refused panel stays inside the page, with no sideways scr
   await world(page);
   await page.goto('/#made');
   const row = spaceRow(page);
-  await row.getByRole('button', { name: 'Undo bloxsmith-demo-sholland' }).click();
+  await row.getByRole('button', { name: 'Undo bloxsmith-demo-jsmith' }).click();
   await expect(row.getByRole('list', { name: /What is inside/ })).toBeVisible();
   const over = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   expect(over).toBeLessThanOrEqual(0);

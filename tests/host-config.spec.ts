@@ -8,11 +8,11 @@ import { dataPayload, installFixtures } from './page-fixtures';
 // failure, and shows no secret.
 
 const SECRET = 'test-only-not-a-real-tsig';
-const OPHID = '96d9195bd3a4a56368520a0091a72623';
+const OPHID = '0123456789abcdef0123456789abcde3';
 
 const HOSTS = [
   { id: 'infra/host/x1', name: 'nios-x-east', ip: '10.10.0.2', status: 'ok', type: 'DNS', ophid: OPHID, host_type: '3' },
-  { id: 'infra/host/g1', name: 'grid-member-1', ip: '10.20.0.2', status: 'ok', type: 'Host', ophid: '4cddc25663851bf076b51609af0e5d2b', host_type: '6' },
+  { id: 'infra/host/g1', name: 'grid-member-1', ip: '10.20.0.2', status: 'ok', type: 'Host', ophid: 'fedcba9876543210fedcba9876543210', host_type: '6' },
 ];
 
 const DNS = {

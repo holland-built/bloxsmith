@@ -16,10 +16,10 @@ type container struct {
 	obj             map[string]any
 }
 
-var spaceC = container{"ip_space", "ipam/ip_space/sp-1", "bloxsmith-demo-sholland",
-	map[string]any{"id": "ipam/ip_space/sp-1", "name": "bloxsmith-demo-sholland"}}
-var viewC = container{"dns_view", "dns/view/v-1", "bloxsmith-demo-sholland",
-	map[string]any{"id": "dns/view/v-1", "name": "bloxsmith-demo-sholland"}}
+var spaceC = container{"ip_space", "ipam/ip_space/sp-1", "bloxsmith-demo-jsmith",
+	map[string]any{"id": "ipam/ip_space/sp-1", "name": "bloxsmith-demo-jsmith"}}
+var viewC = container{"dns_view", "dns/view/v-1", "bloxsmith-demo-jsmith",
+	map[string]any{"id": "dns/view/v-1", "name": "bloxsmith-demo-jsmith"}}
 
 func containerWorld(t *testing.T, c container, made bool) (*Deps, *madeFake) {
 	t.Helper()
