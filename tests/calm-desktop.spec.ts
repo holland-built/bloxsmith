@@ -208,8 +208,12 @@ test('Tiny networks with free addresses can be shown, each with Reserve next fre
   await page.goto('/#network')
   const firsts = page.locator('.quick-nets tbody tr td:first-child')
   await expect(firsts).toHaveCount(3)
+  // UX round 1, item 14: the count says the list leaves some out, so it does not
+  // read as a different total from Overview's.
+  await expect(page.locator('.net-bar')).toContainText('3 shown of 4 networks')
   await page.getByRole('button',{name:'Show tiny networks (1)'}).click()
   await expect(firsts).toHaveCount(4)
+  await expect(page.locator('.net-bar')).toContainText(/(^|\s)4 networks/)
   const row = page.locator('.quick-nets tbody tr', {hasText:'10.40.0.0/29'})
   await expect(row).toContainText(/\d+ free/)
   await expect(row.getByRole('button',{name:'Reserve next free'})).toBeEnabled()

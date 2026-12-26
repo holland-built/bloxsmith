@@ -125,6 +125,17 @@ export function readLine(subnets, totals) {
   return `${n(subnets.length)} of ${n(all)} networks read. ${everyFullOne ? `Every network ${UTIL_WARN}% full or more is here.` : 'Some of the fullest may be missing.'}`
 }
 
+/**
+ * The Addresses count. When the list leaves some networks out (tiny ones are
+ * hidden until asked for), it says how many are shown of how many, so it does
+ * not read as a different total from Overview's.
+ */
+export function networkCount({ shown, total, full }) {
+  const all = Number.isFinite(total) && total > shown ? total : null
+  const head = all !== null ? `${n(shown)} shown of ${n(all)} networks` : `${n(shown)} ${shown === 1 ? 'network' : 'networks'}`
+  return full ? `${head} · ${n(full)} nearly full` : head
+}
+
 /** How many networks at 90% or more the list leaves out because they are tiny. */
 export function tinyFullLine(subnets, listed) {
   const full = (list) => list.filter((s) => (num(s.util) ?? -1) >= UTIL_CRIT).length
