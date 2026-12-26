@@ -1186,6 +1186,20 @@ func auditReadFailed(st int) map[string]any {
 	return out
 }
 
+// isAccountCheck reports a Portal audit row for an account check
+// ("Validateaccount API"). The Portal logs one under the signed-in person each
+// time the account is checked, so it read as that person's change. It changes
+// nothing: change lists and counts leave it out, the raw Portal audit keeps it.
+func isAccountCheck(resourceType string) bool {
+	var b strings.Builder
+	for _, c := range strings.ToLower(resourceType) {
+		if c >= 'a' && c <= 'z' {
+			b.WriteRune(c)
+		}
+	}
+	return strings.HasPrefix(b.String(), "validateaccount")
+}
+
 // auditPeoplePages bounds how far auditPeople looks for people.
 const auditPeoplePages = 10
 
@@ -1214,7 +1228,7 @@ func (s *Service) auditPeople(filter string) map[string]any {
 			return auditReadFailed(st)
 		}
 		for _, r := range normAudit(raw) {
-			if kind := r["who_kind"]; kind != "service" && kind != "device" {
+			if kind := r["who_kind"]; kind != "service" && kind != "device" && !isAccountCheck(getStr(r["resource"])) {
 				rows = append(rows, r)
 			}
 		}

@@ -194,6 +194,15 @@ export function isAutomatic(row) {
   return kind === 'service' || user.startsWith('provider_id.')
 }
 
+/**
+ * A Portal account check ("Validateaccount API"). The Portal logs one under the
+ * signed-in person each time the account is checked, so it read as that
+ * person's change. It changes nothing: change lists leave it out (the server's
+ * counts and people read do too, isAccountCheck in dashboard/csp.go), and the
+ * raw Portal audit keeps it.
+ */
+export const isAccountCheck = (row) => String(row?.resource ?? '').toLowerCase().replace(/[^a-z]/g, '').startsWith('validateaccount')
+
 /** A read ("GET", "list…"), which changes nothing. */
 export const isRead = (row) => /^(get|read|list)/i.test(String(row?.action ?? '').trim())
 

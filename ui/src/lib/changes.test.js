@@ -575,3 +575,18 @@ test("Overview's list keeps people's changes and folds every automatic one into 
   assert.equal(fold([{ ...auto(0, 'auth_zone'), result: 'unknown' }]).unknown, true)
   assert.equal(fold([{ ...auto(0, 'auth_zone'), result: 'failed: denied' }]).failed, 1)
 })
+
+// UX round 1, item 2: the Portal logs each account check ("Validateaccount
+// API") as the signed-in person's own row. It changes nothing, so History and
+// Overview's Latest changes leave it out.
+test('an account check is not a change', async () => {
+  const { isAccountCheck } = await import('./auditWords.js')
+  const now = Date.parse('2026-12-01T12:00:00Z')
+  const row = (resource, ts = '2026-12-01T11:00:00Z') => ({ id: resource + ts, ts, user: 'someone@example.com', who_kind: 'person', action: 'CREATE', resource, result: 'success' })
+  const rows = [row('Validateaccount API'), row('subnet'), row('validateaccount', '2026-12-01T11:30:00Z')]
+  assert.equal(isAccountCheck(rows[0]), true)
+  assert.equal(isAccountCheck(rows[1]), false)
+  assert.deepEqual(withinWindow(rows, now).map((r) => r.resource), ['subnet'])
+  const { recentLines } = await import("./changes.js")
+  assert.deepEqual(recentLines(rows).map((l) => l.row.resource), ['subnet'])
+})
