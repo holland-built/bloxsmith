@@ -107,6 +107,30 @@ func (d *Deps) searchFetch(r *http.Request, path string, params map[string]strin
 	return fetchRows, map[string]any{"truncated": truncated, "limit": searchLimit}, nil
 }
 
+// searchBrief is searchFetch without the page total: one request for
+// searchLimit+1 rows, so the read goes to the Infoblox MCP first (a paged read
+// with a total cannot), and "truncated" comes from the extra row.
+func (d *Deps) searchBrief(r *http.Request, path string, params map[string]string) (rows []any, extra map[string]any, ue *rest.UpstreamError) {
+	p := map[string]string{}
+	for k, v := range params {
+		p[k] = v
+	}
+	p["_limit"] = strconv.Itoa(searchLimit + 1)
+	got, err := d.restFor(r).GetStrictCtx(r.Context(), path, p)
+	if err != nil {
+		e, isUE := err.(*rest.UpstreamError)
+		if !isUE {
+			e = &rest.UpstreamError{Path: path}
+		}
+		return nil, nil, e
+	}
+	truncated := len(got) > searchLimit
+	if truncated {
+		got = got[:searchLimit]
+	}
+	return got, map[string]any{"truncated": truncated, "limit": searchLimit}, nil
+}
+
 // searchUnavailable turns a failed upstream read into the 200 body a dossier
 // section renders. It logs the full redacted snippet server-side (the same
 // logUpstreamError line every other upstream failure in this package writes)
@@ -288,8 +312,19 @@ func (d *Deps) searchDNS(w http.ResponseWriter, r *http.Request) {
 	if shortName.MatchString(esc) {
 		clauses = append(clauses, `name_in_zone=="`+esc+`"`)
 	}
-	rows, extra, ue := d.searchFetch(r, "/api/ddi/v1/dns/record",
-		map[string]string{"_filter": strings.Join(clauses, " or ")})
+	filter := map[string]string{"_filter": strings.Join(clauses, " or ")}
+	var (
+		rows  []any
+		extra map[string]any
+		ue    *rest.UpstreamError
+	)
+	if r.URL.Query().Get("brief") == "1" {
+		// The palette needs only the first few matches, not the total, so it
+		// asks for one short list, which the Infoblox MCP can answer.
+		rows, extra, ue = d.searchBrief(r, "/api/ddi/v1/dns/record", filter)
+	} else {
+		rows, extra, ue = d.searchFetch(r, "/api/ddi/v1/dns/record", filter)
+	}
 	if ue != nil {
 		d.json(w, r, 200, searchUnavailable(ue))
 		return

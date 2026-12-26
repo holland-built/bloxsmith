@@ -5,6 +5,7 @@ import { recordQuery, searchHits } from '../lib/searchRows.js'
 import { FOCUS_RING } from './ui.jsx'
 import Dialog from './ax/Dialog.jsx'
 import { MACHINE_TEXT } from '../lib/machineText.js'
+import ViaLine from './ViaLine.jsx'
 
 /**
  * ⌘K command palette — tab jump, plus what the header's search-or-ask box would
@@ -44,8 +45,12 @@ export default function Palette({ tabs, jobs = [], opens, onPick, search, onClos
     const t = setTimeout(() => setName(want), want ? 300 : 0)
     return () => clearTimeout(t)
   }, [q, opens])
-  const found = useApi(name ? `/api/search/dns?q=${encodeURIComponent(name)}` : null)
-  const records = name && name === recordQuery(q) && Array.isArray(found.data?.rows) ? found.data.rows : NO_RECORDS
+  // brief: one short list, read through the Infoblox MCP first.
+  const found = useApi(name ? `/api/search/dns?q=${encodeURIComponent(name)}&brief=1` : null)
+  const current = !!name && name === recordQuery(q)
+  const records = current && Array.isArray(found.data?.rows) ? found.data.rows : NO_RECORDS
+  // When that read went to the Infoblox API instead, the palette says so and why.
+  const fellBack = current && Number(found.data?._via?.api) > 0 ? found.data._via : null
   const { hits, says } = useMemo(() => searchHits(tabs, jobs, q, opens, data, actions, records), [tabs, jobs, q, opens, data, actions, records])
 
   // The highlighted row stays in view as ↑/↓ move through a long list.
@@ -123,6 +128,7 @@ export default function Palette({ tabs, jobs = [], opens, onPick, search, onClos
             </button>
           ))}
         </div>
+        {fellBack && <ViaLine via={fellBack} className="px-4 pb-2 mt-0" />}
     </Dialog>
   )
 }
