@@ -145,7 +145,7 @@ for (const otherRow of [false, true]) test(`one reference box when Self-Service 
   await expect(confirm).toBeDisabled();
   await box.fill(REF);
   await expect(confirm).toBeEnabled();
-  await panel.getByRole('group').filter({ has: confirm }).getByRole('button', { name: 'Cancel', exact: true }).click();
+  await panel.getByRole('group').filter({ has: page.getByRole('button', { name: 'Confirm delete', exact: true }) }).getByRole('button', { name: 'Cancel', exact: true }).click();
   await expect(confirm).toHaveCount(0);
   // The next preview's one box keeps the reference typed in the confirm.
   await row(otherRow ? 1 : 0).getByRole('button', { name: 'Edit', exact: true }).click();
