@@ -78,3 +78,19 @@ func TestAuditServiceIdentity(t *testing.T) {
 		}
 	}
 }
+
+// TestNormAuditItemDescription: the Portal's audit log names a changed item in
+// resource_desc, so History can say which item changed. The description is sent
+// on its own, and never as a name.
+func TestNormAuditItemDescription(t *testing.T) {
+	out := normAudit([]any{
+		map[string]any{"id": "1", "resource_desc": "10.0.0.5"},
+		map[string]any{"id": "2", "resource_name": "web.example.", "resource_desc": "other"},
+	})
+	if got := out[0]["resource_desc"]; got != "10.0.0.5" {
+		t.Fatalf("resource_desc: got %v, want 10.0.0.5", got)
+	}
+	if got := out[1]["resource_name"]; got != "web.example." {
+		t.Fatalf("resource_name: got %v, want web.example.", got)
+	}
+}

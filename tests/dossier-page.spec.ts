@@ -810,3 +810,91 @@ test('every ledger cell paints the same inset, and it is the token', async ({ pa
     `Ledger cells not painting --sp-ledger-inset (${seen.token}):\n  ${seen.wrong.join('\n  ')}`,
   ).toEqual([]);
 });
+
+// UX round 2: a DNS record is found by its short name, and an internal name
+// leads with its DNS answer instead of Block this website.
+test.describe('search: internal names', () => {
+  test('a short record name is found in the palette, ahead of asking the AI', async ({ page }) => {
+    await page.route('**/api/search/dns?*', (route) => fulfillJson(route, { availability: 'ok', rows: [
+      { id: 'dns/record/r1', absolute_name_spec: 'fileshare.corp.example.', name_in_zone: 'fileshare', type: 'A', dns_rdata: { address: '10.1.2.3' } },
+    ] }));
+    await page.goto('/#overview');
+    const dialog = await openPalette(page);
+    await dialog.locator('input').fill('fileshare');
+    const options = dialog.getByRole('option');
+    await expect(options.first()).toContainText('fileshare.corp.example.');
+    await expect(options.first()).toContainText('DNS record · A');
+    await expect(options.last()).toContainText('Ask the AI');
+    await options.first().click();
+    await expect(page).toHaveURL(/#dossier\?kind=record&q=fileshare\.corp\.example\.&id=dns%2Frecord%2Fr1/);
+  });
+
+  test('the palette asks the MCP first, and says why when it used the API', async ({ page }) => {
+    const asked: string[] = [];
+    const why = "the MCP didn't answer";
+    await page.route('**/api/search/dns?*', (route) => {
+      asked.push(route.request().url());
+      return fulfillJson(route, { availability: 'ok', rows: [
+        { id: 'dns/record/r1', absolute_name_spec: 'fileshare.corp.example.', name_in_zone: 'fileshare', type: 'A', dns_rdata: { address: '10.1.2.3' } },
+      ], _via: { mcp: 0, api: 1, why, by: [{ path: '/api/ddi/v1/dns/record', what: 'DNS records', mcp: 0, api: 1, why }] } });
+    });
+    await page.goto('/#overview');
+    const dialog = await openPalette(page);
+    await dialog.locator('input').fill('fileshare');
+    await expect(dialog.getByRole('option').first()).toContainText('fileshare.corp.example.');
+    await expect(dialog.locator('[data-via]')).toHaveText("Used the Infoblox API: the MCP didn't answer");
+    expect(asked.every((u) => new URL(u).searchParams.get('brief') === '1')).toBe(true);
+  });
+
+  test('an internal name leads with its DNS answer, and Block is not the main button', async ({ page }) => {
+    await routeAll(page, { bodies: { dns: { availability: 'ok', rows: [
+      { id: 'dns/record/r1', absolute_name_spec: 'awsns1.acme.corp.', type: 'A', dns_rdata: { address: '10.1.2.3' }, absolute_zone_name: 'acme.corp.' },
+    ] } } });
+    await page.goto('/#dossier?q=awsns1.acme.corp');
+    const main = page.locator('.sr-main');
+    await expect(main.locator('.site-tag').first()).toHaveText('Internal name');
+    await expect(main.getByRole('heading', { level: 2 }).first()).toHaveText('awsns1.acme.corp');
+    const block = main.getByRole('button', { name: 'Block this website' });
+    await expect(block).toBeVisible();
+    await expect(block).not.toHaveAttribute('data-variant', 'primary');
+    // The answer comes before the offer to block.
+    const [answer, offer] = await Promise.all([main.locator('[data-dossier-summary]').boundingBox(), block.boundingBox()]);
+    expect(answer!.y).toBeLessThan(offer!.y);
+    await expect(main).not.toContainText(/^Website/);
+  });
+
+  test('a private host under a public suffix is internal, and Block never leads while DNS is reading', async ({ page }) => {
+    await routeAll(page, { bodies: { dns: { availability: 'ok', rows: [
+      { id: 'dns/record/r2', absolute_name_spec: 'fileshare.example.com.', type: 'A', dns_rdata: '10.1.2.3', absolute_zone_name: 'example.com.' },
+    ] } }, delays: { dns: 1500 } });
+    await page.goto('/#dossier?q=fileshare.example.com');
+    const main = page.locator('.sr-main');
+    const block = main.getByRole('button', { name: 'Block this website' });
+    // While DNS is reading, the name is not known to be public, so Block is not offered yet.
+    await expect(main.locator('[data-dossier-summary], .site-tag').first()).toBeVisible();
+    await expect(block).toHaveCount(0);
+    await expect(main.locator('.site-tag').first()).toHaveText('Internal name');
+    await expect(block).toBeVisible();
+    await expect(block).not.toHaveAttribute('data-variant', 'primary');
+  });
+
+  test('after an account switch, Block does not lead until DNS answers again', async ({ page }) => {
+    await routeAll(page);
+    let reads = 0;
+    await page.route('**/api/search/dns?*', (route) => (reads++ ? delayThen(route, 1500, FAKE.dns) : fulfillJson(route, FAKE.dns)));
+    await page.goto('/#dossier?q=watch.example.com');
+    const block = page.locator('.sr-main').getByRole('button', { name: 'Block this website' });
+    await expect(block).toHaveAttribute('data-variant', 'primary');
+    await page.evaluate(() => window.dispatchEvent(new Event('bx:tenant-changed')));
+    await expect(block).toHaveAttribute('data-variant', 'secondary');
+    await expect(block).toHaveAttribute('data-variant', 'primary');
+    expect(reads).toBeGreaterThan(1);
+  });
+
+  test('a public name keeps Block this website as its main button', async ({ page }) => {
+    await routeAll(page);
+    await page.goto('/#dossier?q=watch.example.com');
+    const block = page.locator('.sr-main').getByRole('button', { name: 'Block this website' });
+    await expect(block).toHaveAttribute('data-variant', 'primary');
+  });
+});

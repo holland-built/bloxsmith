@@ -23,9 +23,9 @@ test('itemHref links nothing for a blank value or an unknown kind', () => {
 })
 
 test('parseItem reads the new hash and keeps old #dossier?q= links working', () => {
-  assert.deepEqual(parseItem({ kind: 'space', q: 'Corp' }), { kind: 'space', q: 'Corp', space: '', view: '', id: '', ip: '' })
+  assert.deepEqual(parseItem({ kind: 'space', q: 'Corp' }), { kind: 'space', q: 'Corp', space: '', view: '', id: '', ip: '', pick: '', at: null })
   assert.deepEqual(parseItem({ kind: 'network', q: '10.1.0.0/24', space: 'Corp', id: 'ipam/subnet/n1' }), {
-    kind: 'network', q: '10.1.0.0/24', space: 'Corp', view: '', id: 'ipam/subnet/n1', ip: '',
+    kind: 'network', q: '10.1.0.0/24', space: 'Corp', view: '', id: 'ipam/subnet/n1', ip: '', pick: '', at: null,
   })
   // Old links: no kind.
   assert.equal(parseItem({ q: '10.1.0.5' }).kind, 'address')
@@ -40,7 +40,8 @@ test('parseItem reads the new hash and keeps old #dossier?q= links working', () 
 // is not the id of a server". The link carried an id the item page cannot
 // read; an id of the wrong shape is now left out, so the page finds it by name.
 test('a server id the page cannot read is left out, and its address tells two of a name apart', () => {
-  assert.equal(itemHref({ kind: 'server', value: 'ns2', id: 'Demo-Grid_ns2_11A447' }), '#dossier?kind=server&q=ns2')
+  // The page is not asked for that id; it only picks the row that has it.
+  assert.equal(itemHref({ kind: 'server', value: 'ns2', id: 'Demo-Grid_ns2_11A447' }), '#dossier?kind=server&q=ns2&pick=Demo-Grid_ns2_11A447')
   assert.equal(itemHref({ kind: 'server', value: 'ns2', id: 'infra/host/abc1', ip: '10.0.0.1' }), '#dossier?kind=server&q=ns2&id=infra%2Fhost%2Fabc1')
   // Codex review: two servers with one name and unusable ids had one link, so
   // picking either reopened the chooser.
@@ -56,4 +57,37 @@ test('a server id the page cannot read is left out, and its address tells two of
 test('ids of other kinds are kept as given', () => {
   assert.equal(itemHref({ kind: 'zone', value: 'acme.corp', id: 'dns/view/v1' }), '#dossier?kind=zone&q=acme.corp&id=dns%2Fview%2Fv1')
   assert.equal(itemHref({ kind: 'network', value: '10.0.0.0/24', id: '7', ip: '10.0.0.1' }), '#dossier?kind=network&q=10.0.0.0%2F24&id=7')
+})
+
+// UX round 2: two servers of one name, with no address and an id the page
+// cannot read, each get a link of their own, so the chooser never reopens itself.
+test('every choice of two same-named servers opens its own page', async () => {
+  const { distinctHrefs } = await import('./itemHref.js')
+  const a = itemHref({ kind: 'server', value: 'twin', id: 'odd-a' })
+  const b = itemHref({ kind: 'server', value: 'twin', id: 'odd-b' })
+  assert.notEqual(a, b)
+  assert.equal(a, '#dossier?kind=server&q=twin&pick=odd-a')
+  assert.equal(parseItem({ kind: 'server', q: 'twin', pick: 'odd-a' }).pick, 'odd-a')
+  // No id and no address at all: told apart by their place in the list, and
+  // none of them is the chooser's own address.
+  const self = '#dossier?kind=server&q=twin'
+  const same = [self, self, '#dossier?kind=server&q=twin&id=infra%2Fhost%2Fh1']
+  const out = distinctHrefs(same, self)
+  assert.equal(new Set(out).size, 3)
+  assert.ok(!out.includes(self))
+  assert.equal(out[2], same[2])
+  assert.equal(out[0], `${self}&at=0`)
+  // Rows that differ in a lasting field are told apart by it, not by place.
+  const { rowPrint } = await import('./itemHref.js')
+  const dallas = { display_name: 'twin', location: 'Dallas', status: 'online' }
+  const austin = { display_name: 'twin', location: 'Austin' }
+  assert.equal(rowPrint(dallas), rowPrint({ ...dallas, status: 'offline' }))
+  assert.notEqual(rowPrint(dallas), rowPrint(austin))
+  // Two servers alike but for their NAT IP, or a location given as an object.
+  assert.notEqual(rowPrint({ display_name: 'twin', nat_ip: '203.0.113.1' }), rowPrint({ display_name: 'twin', nat_ip: '203.0.113.2' }))
+  assert.notEqual(rowPrint({ location: { city: 'Dallas' } }), rowPrint({ location: { city: 'Austin' } }))
+  const marked = distinctHrefs([self, self], self, [rowPrint(dallas), rowPrint(austin)])
+  assert.deepEqual(marked, [`${self}&pick=${rowPrint(dallas)}`, `${self}&pick=${rowPrint(austin)}`])
+  assert.equal(parseItem({ kind: 'server', q: 'twin', at: '1' }).at, 1)
+  assert.equal(parseItem({ kind: 'server', q: 'twin', at: 'x' }).at, null)
 })

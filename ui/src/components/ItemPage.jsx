@@ -4,7 +4,7 @@ import { isNoPermission, useApi, useViaScope, ViaScope } from '../lib/api.js'
 import { copyText, deleteHref, editRecordHref, itemActions } from '../lib/itemActions.js'
 import { useGroups } from '../lib/groups.js'
 import { heldState, holdFirst, holdNext, NOTHING_HELD } from '../lib/itemPaging.js'
-import { ITEM_WORDS, itemHref } from '../lib/itemHref.js'
+import { distinctHrefs, ITEM_WORDS, itemHref, rowPrint } from '../lib/itemHref.js'
 import { DASH } from '../lib/measured.js'
 import { formatTime, formatWhen } from '../lib/dates.js'
 import { fullWord, networkUse } from '../lib/networkUse.js'
@@ -18,6 +18,13 @@ import { Empty, FeedUnavailable, plainReason, Skeleton } from './ui.jsx'
 import Button from './ax/Button.jsx'
 import HostConfigViewer from './HostConfigViewer.jsx'
 import { hostWord, troubleshootHost } from '../lib/hostTriage.js'
+import { cacheTime, ISSUE_WHY, issueWord } from '../lib/plainWords.js'
+import { hasIssues, recordsHref, ttlChecked, ttlValue } from '../lib/dnsRows.js'
+import { PROBLEM_SEV } from '../lib/severity.js'
+import { useReadOnly } from '../lib/writeTarget.js'
+
+// The zone-issue colour the DNS zone list uses.
+const ZONE_ISSUE_COLOR = `var(--color-${PROBLEM_SEV.zoneIssues}, var(--color-muted))`
 
 // One network, IP space, DNS zone or site: its details and what you can do
 // next. Reached from a name in any table (ItemLink) as #dossier?kind=…; an
@@ -84,6 +91,11 @@ function details(kind, r) {
     ['DNSSEC', signingWord(r.dnssec_status)],
     ...(hasZoneKeys(r) ? [['DNSSEC keys', <ZoneKeys key={r.id} zone={r} />]] : []),
     ['DNS view', r.view_name || r.view],
+    // The cache-time checks, as on the DNS zone list: a warning on Overview
+    // opens this page, so the page says what the warning is about.
+    ['Issues', hasIssues(r) ? <span key="i" style={{ color: ZONE_ISSUE_COLOR }}>{r.issues.map(issueWord).join(', ')}</span> : ttlChecked(r) ? 'None' : null],
+    ['Default TTL', ttlValue(r.ttl) === null ? null : cacheTime(ttlValue(r.ttl))],
+    ['Negative TTL', ttlValue(r.neg_ttl) === null ? null : cacheTime(ttlValue(r.neg_ttl))],
     ['Type', r.primary_type],
     ['Turned on', r.disabled === true ? 'No' : r.disabled === false ? 'Yes' : null],
     ['Comment', r.comment],
@@ -118,6 +130,22 @@ function ServerFacts({ r, name, checked }) {
       {model.settings && <p ref={settingsRow}><Button onClick={() => setSettings(true)} label="View settings for this server" /> <span className="text-copy text-muted">DNS and DHCP settings, passwords hidden.</span></p>}
       <Actions kind="server" q={name} id={r.id} />
       {settings && model.settings && <HostConfigViewer host={model.settings.host} onClose={closeSettings} />}
+    </div>
+  )
+}
+
+// One zone: its facts, why any issue matters, and its records one click away
+// with the zone and view already picked.
+function ZoneFacts({ r, name }) {
+  const { partOff } = useReadOnly()
+  const why = hasIssues(r) ? [...new Set(r.issues)].map((i) => ISSUE_WHY[i]).filter(Boolean) : []
+  return (
+    <div className="item-card">
+      <DetailList rows={details('zone', r)} />
+      {why.map((w) => <p key={w} data-zone-why="" className="text-copy text-muted">{w}</p>)}
+      <Actions kind="zone" q={name} id={r.id}>
+        {r.id && !partOff && <a className="text-copy text-link underline underline-offset-2" href={recordsHref({ fqdn: r.fqdn, view: r.view_name || r.view, id: r.id })}>Edit its records</a>}
+      </Actions>
     </div>
   )
 }
@@ -269,7 +297,7 @@ export default function ItemPage(item) {
   return <Item key={account.n} {...item} url={url} api={{ data: mine, error: problem, loading: loading || (!mine && !problem), refetch }} />
 }
 
-function Item({ kind, q, space, view, id, url, api }) {
+function Item({ kind, q, space, view, id, pick, at, url, api }) {
   // Every row held, each with the time it was read. A later read that fails
   // keeps them on screen, with that time.
   const [held, setHeld] = useState(NOTHING_HELD)
@@ -309,7 +337,15 @@ function Item({ kind, q, space, view, id, url, api }) {
   const [viaScope, keyVias] = useViaScope()
   const word = ITEM_WORDS[kind]
   const scope = space || view
-  const only = kind !== 'site' && rows.length === 1 && !paging.more ? rows[0] : null
+  // A choice made in the chooser: the row with that unreadable id or that mark
+  // (rowPrint), which holds however the rows come back ordered. Only rows
+  // alike in every way are told apart by their place.
+  const chosen = kind === 'site' ? null : (() => {
+    const matches = pick ? rows.filter((r) => r.id === pick || rowPrint(r) === pick) : rows
+    if (at != null && matches.includes(rows[at])) return rows[at]
+    return pick ? matches[0] ?? null : null
+  })()
+  const only = chosen || (kind !== 'site' && rows.length === 1 && !paging.more ? rows[0] : null)
   const name = (only && rowName(kind, only)) || q || id
 
   let content
@@ -351,15 +387,16 @@ function Item({ kind, q, space, view, id, url, api }) {
           label="Pick one"
           summary={`There is more than one ${word.toLowerCase()} called ${q}.`}
           findLabel={kind === 'record' ? 'Find a record' : kind === 'server' ? 'Find a server' : kind === 'zone' ? 'Find a DNS view' : 'Find an IP space'}
-          rows={rows.map((r) => ({
-            id: r.id,
+          rows={((links) => rows.map((r, i) => ({
+            id: r.id ?? `row-${i}`,
             title: rowName(kind, r) || q,
             note: kind === 'server' ? r.ip_address : kind === 'record'
               ? [r.type, r.dns_rdata, rowScope(kind, r)].filter(Boolean).join(' · ')
               : rowScope(kind, r) ? `in ${rowScope(kind, r)}` : null,
             find: [r.name, r.comment, r.ip_address, r.type, r.dns_rdata],
-            href: itemHref({ kind, value: rowName(kind, r) || q, id: r.id, ip: r.ip_address, space: kind === 'network' ? r.space_name || r.space : '', view: kind === 'zone' ? r.view_name || r.view : '' }),
-          }))}
+            // Each choice opens its own page, never this list again.
+            href: links[i],
+          })))(distinctHrefs(rows.map((r) => itemHref({ kind, value: rowName(kind, r) || q, id: r.id, ip: r.ip_address, space: kind === 'network' ? r.space_name || r.space : '', view: kind === 'zone' ? r.view_name || r.view : '' })), window.location.hash, rows.map(rowPrint)))}
         />
       </div>
     )
@@ -375,6 +412,8 @@ function Item({ kind, q, space, view, id, url, api }) {
     )
   } else if (kind === 'server') {
     content = <ServerFacts r={only} name={name} checked={whenRead(held.rows[0].at)} />
+  } else if (kind === 'zone') {
+    content = <ZoneFacts r={only} name={name} />
   } else {
     content = (
       <div className="item-card">

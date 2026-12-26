@@ -152,6 +152,8 @@ for (const status of [401, 403]) {
   test(`the delete re-check reads a ${status} as no permission and says nothing was deleted`, async ({ page }) => {
     const card = await openRecords(page);
     await page.route('**/api/dns/records*', (r) => r.fulfill({ status, json: {} }));
+    // A record's Delete is inside its Edit.
+    await card.getByRole('button', { name: 'Edit', exact: true }).first().click();
     await card.getByRole('button', { name: /^Delete/ }).first().click();
     await expect(card).toContainText("You don't have permission to see this.");
     await expect(card).toContainText('The record was not deleted.');
@@ -298,6 +300,7 @@ for (const [what, panelTask, url] of [['record', 'records', 'dns'], ['address', 
       await pickOption(card.locator('select').first(), 'space1');
       await pickOption(card.locator('select').nth(1), 'subnet1');
     }
+    if (url === 'dns') await card.getByRole('button', { name: 'Edit', exact: true }).first().click();
     await card.getByRole('button', { name: /^(Delete|Release)/ }).first().click();
     await card.getByRole('button', { name: /^Confirm/ }).click();
     await expect(card).toContainText(`Mark this tenant writable. ${what === 'record' ? 'The record was not deleted.' : 'The address was not released.'}`);
@@ -392,6 +395,7 @@ test('a generic 403 on a record delete reads as no permission', async ({ page })
   await page.goto('/#selfservice');
   const card = await openTask(page, 'records');
   await pickOption(card.locator('select'), ZONE.id);
+  await card.getByRole('button', { name: 'Edit', exact: true }).first().click();
   await card.getByRole('button', { name: /^Delete/ }).first().click();
   await card.getByRole('button', { name: /^Confirm/ }).click();
   await expect(card).toContainText("You don't have permission to see this. Check the key in Settings. The record was not deleted.");

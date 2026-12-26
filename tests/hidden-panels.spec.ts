@@ -1,6 +1,9 @@
 import { test, expect } from './fixtures';
 import { installBaselineWorld } from './page-fixtures';
 
+// The hour chart's title says how many events it draws when it draws fewer than were counted.
+const HOUR_CHART = /^(Threat|Latest [\d,]+) events by hour$/;
+
 // Every /api/ response is faked from tests/page-fixtures.ts.
 //
 // This file sat in playwright.config.ts's LINUX_CI_UNPROVEN_SPECS, described as
@@ -92,7 +95,7 @@ test.describe('a service the tenant does not own', () => {
     await expect(row).toHaveCount(1);
     await expect(row).toContainText('2 panels hidden');
     await expect(row).toContainText('no threat-defense service detected');
-    await expect(page.getByText('Threat events by hour')).toHaveCount(0);
+    await expect(page.getByText(HOUR_CHART)).toHaveCount(0);
     await expect(page.getByText('Response summary')).toHaveCount(0);
     await expect(page.getByRole('table', { name: 'Latest requests' })).toHaveCount(0);
 
@@ -118,7 +121,7 @@ test.describe('a service the tenant does not own', () => {
     await page.getByRole('tab', { name: /^Requests/ }).click();
     await showAnyway(page).click();
     await page.getByRole('tab', { name: /^Threats/ }).click();
-    await expect(page.getByText('Threat events by hour')).toBeVisible();
+    await expect(page.getByText(HOUR_CHART)).toBeVisible();
     await expect(page.getByText('Response summary')).toHaveCount(0);
     await page.getByRole('tab', { name: /^Requests/ }).click();
     await expect(page.getByRole('table', { name: 'Latest requests' })).toBeVisible();
@@ -164,7 +167,7 @@ test.describe('fail open — every non-authoritative answer hides nothing', () =
 
     await page.goto('/#security');
     await page.getByRole('tab', { name: /^Threats/ }).click();
-    await expect(page.getByText('Threat events by hour')).toBeVisible();
+    await expect(page.getByText(HOUR_CHART)).toBeVisible();
     await expect(hiddenRow(page)).toHaveCount(0);
 
     await page.goto('/#network');

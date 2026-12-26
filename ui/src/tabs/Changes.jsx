@@ -9,6 +9,7 @@ import {
   OOH_START_HOUR,
   ROW_CAP,
   automatedLine,
+  bandRows,
   capNotice,
   emptyFeedWords,
   feedState,
@@ -114,7 +115,11 @@ function History({ who }) {
   const peopleOld = !!people.error && (peopleState === 'ok' || peopleState === 'empty')
   const peopleRefused = !people.error && people.data?.permission_denied === true
   const peopleCap = peopleCapNotice(people.data, peopleRows.length)
-  const groups = useMemo(() => groupByResource(actor ? rows.filter(r => actorOf(r) === actor) : matching(rows, find)), [rows, find, actor])
+  // A count tile that was pressed lists the changes it counted, from the same
+  // read as the count, so the list and the number agree.
+  const [pick, setPick] = useState('')
+  const picked = pick ? bandRows(band, pick) : null
+  const groups = useMemo(() => groupByResource(picked ?? (actor ? rows.filter(r => actorOf(r) === actor) : matching(rows, find))), [rows, find, actor, picked])
   const state = feedState({ payload: data, loading, rowsInWindow: rows })
   const refused = !error && data?.permission_denied === true
   const win = windowLabel({ truncated, rows, nowMs })
@@ -159,16 +164,24 @@ function History({ who }) {
           <section aria-label="Changes by people" className="ov-look chg">
             {peopleState === 'loading' ? <Skeleton h={96} />
               : peopleState === 'unavailable' ? <FeedUnavailable label="Couldn't load Changes by people" reason={peopleRefused ? NO_PERMISSION : "These counts aren't known until they can be read."} />
-                : <NotabilityBand band={band} listed={peopleRows.length} />}
+                : <NotabilityBand band={band} listed={peopleRows.length} pick={pick} onPick={setPick} />}
             <div data-changes-people-cap-region="" role="status" aria-live="polite">
               {peopleCap.capped && <CapNote data-changes-people-cap="" text={peopleCap.text}>{peopleCap.short}</CapNote>}
             </div>
           </section>
-        {state === 'loading' ? <Skeleton h={250} />
+        {/* A pressed count lists the rows of the read it counted, whatever the
+            main list's own read is doing, so a count never opens an empty list. */}
+        {picked ? (groups.length === 0
+          ? <p className="calm-none">None left in the list. <button type="button" className="text-link" onClick={() => setPick('')}>Show everything</button></p>
+          : <>
+            <p data-changes-picked=""><button type="button" className="text-link" onClick={() => setPick('')}>Showing {PICK_WORDS[pick]} · Show everything</button></p>
+            <Feed onWho={v => { setPick(''); setActor(v); setFind(v) }} groups={groups} whole />
+          </>)
+          : state === 'loading' ? <Skeleton h={250} />
           : state === 'unavailable' ? <FeedUnavailable label="Couldn't load The list of changes" reason={refused ? NO_PERMISSION : undefined} />
             : state === 'empty' ? <p className="calm-none">{emptyFeedWords(data)}</p>
               : groups.length === 0 ? <p className="calm-none">Nothing matches. <button type="button" className="text-link" onClick={() => setFind('')}>Show everything</button></p>
-                : <Feed onWho={v => { setActor(v); setFind(v) }} groups={groups} whole={!!find.trim()} />}
+                : <Feed onWho={v => { setPick(''); setActor(v); setFind(v) }} groups={groups} whole={!!find.trim()} />}
       </>}
     </div>
   )
@@ -206,15 +219,19 @@ function plainSpan(text) {
 // ---------- changes by people ----------
 
 // Each count keeps its explanation and any action to take.
-function NotabilityBand({ band, listed }) {
+function NotabilityBand({ band, listed, pick, onPick }) {
   return (
     <div data-changes-band="" className="chg-counts">
       {band.map((cell) => (
-        <BandCell key={cell.key} cell={cell} listed={listed} />
+        <BandCell key={cell.key} cell={cell} listed={listed} on={pick === cell.key} onPick={(key) => onPick(pick === key ? '' : key)} />
       ))}
     </div>
   )
 }
+
+// What the list says it shows once a count is pressed.
+const PICK_WORDS = { deletions: 'deletions by people', failures: 'failed changes by people', outOfHours: 'changes by people out of hours' }
+const PICK_ONE = { deletions: 'deletion by people', failures: 'failed change by people', outOfHours: 'change by people out of hours' }
 
 const TILE_LABEL = {
   deletions: 'Deletions by people',
@@ -242,7 +259,7 @@ function tileLine(cell, listed) {
   return `of ${listed} by people in 24 hours`
 }
 
-function BandCell({ cell, listed }) {
+function BandCell({ cell, listed, on, onPick }) {
   const unknown = cell.state === 'unknown'
   const populated = cell.state === 'populated'
   const alarm = populated && ALARM.has(cell.key)
@@ -272,6 +289,11 @@ function BandCell({ cell, listed }) {
             <span aria-hidden="true">—</span>
             <span className="sr-only">Not answered</span>
           </>
+        ) : populated && PICK_WORDS[cell.key] ? (
+          // Pressing the count lists those changes; pressing it again shows everything.
+          <button type="button" className="chg-pick" aria-pressed={on} aria-label={`${on ? 'Showing' : 'Show'} the ${cell.count}${cell.atLeast ? '+' : ''} ${(cell.count === 1 && !cell.atLeast ? PICK_ONE : PICK_WORDS)[cell.key]}`} onClick={() => onPick(cell.key)}>
+            {`${cell.count}${cell.atLeast ? '+' : ''}`}
+          </button>
         ) : (
           `${cell.count}${cell.atLeast ? '+' : ''}`
         )}
@@ -312,7 +334,7 @@ function Feed({ onWho, groups, whole }) {
   return (
     <table className="calm chg-table" aria-label="All changes, by kind of item">
       <thead><tr>
-        <th scope="col">Who</th><th scope="col" className="chg-kind">Account</th><th scope="col" className="chg-did">Change</th><th scope="col" className="chg-result">Result</th><th scope="col" className="chg-when">When</th>
+        <th scope="col">Who</th><th scope="col" className="chg-kind">Account</th><th scope="col" className="chg-did">Change</th><th scope="col" className="chg-item">Item</th><th scope="col" className="chg-result">Result</th><th scope="col" className="chg-when">When</th>
       </tr></thead>
       {groups.map((group, at) => {
         const all = whole || open[group.resource]
@@ -321,11 +343,11 @@ function Feed({ onWho, groups, whole }) {
         return (
           <tbody key={group.resource} data-changes-group={group.resource} aria-labelledby={`chg-group-${at}`}>
             <tr className="calm-group">
-              <th scope="rowgroup" colSpan={5} title={group.resource}><h2 id={`chg-group-${at}`} className="inline">{name}</h2><span>{groupCounts(group)}</span></th>
+              <th scope="rowgroup" colSpan={6} title={group.resource}><h2 id={`chg-group-${at}`} className="inline">{name}</h2><span>{groupCounts(group)}</span></th>
             </tr>
             {rows.map((row, i) => <FeedRow onWho={onWho} key={row.id ?? `${group.resource}-${i}`} row={row} />)}
             {!whole && (open[group.resource] || rows.length < group.rows.length) && (
-              <tr className="chg-more"><td colSpan={5}>
+              <tr className="chg-more"><td colSpan={6}>
                 <button type="button" className="text-link" aria-expanded={!!open[group.resource]} onClick={() => setOpen((o) => ({ ...o, [group.resource]: !o[group.resource] }))}>
                   {open[group.resource] ? 'Show fewer' : `Show all ${group.rows.length}`}<span className="sr-only"> changes to {name}</span>
                 </button>
@@ -348,7 +370,8 @@ function FeedRow({ onWho, row }) {
     <tr>
       <th scope="row" title={`${isAutomatic(row) ? whoName(row) : row.user || '—'}${row.who_role ? ` · ${row.who_role}` : ''}`}>{row.user ? <button className="text-link" onClick={() => onWho(actorOf(row))}>{shortActor(whoName(row))}</button> : '—'}</th>
       <td>{cap(whoKindWord(row.who_kind)) || '—'}</td>
-      <td data-flag={del ? 'deleted' : undefined} className={del ? 'chg-bad' : undefined} title={row.action}>{actionWord(row.action) || '—'}<HistoryItem row={row} /></td>
+      <td data-flag={del ? 'deleted' : undefined} className={del ? 'chg-bad' : undefined} title={row.action}>{actionWord(row.action) || '—'}</td>
+      <td className="chg-name"><HistoryItem row={row} alone /></td>
       {/* Success is the normal case, so it stays grey; only a failure is coloured. */}
       <td data-flag={failed ? 'failed' : noResult ? 'no-result' : undefined} className={failed ? 'chg-bad' : undefined} title={row.result}>{resultWord(row.result) || 'Not reported'}</td>
       <td title={`${formatDay(row.ts)}, ${formatClock(row.ts)}`}>

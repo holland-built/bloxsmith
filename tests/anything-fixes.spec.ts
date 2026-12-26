@@ -48,6 +48,8 @@ test('Delete does not arm when the record cannot be re-checked', async ({ page }
   await page.goto('/#selfservice');
   const card = await openTask(page, 'records');
   await pickOption(card.locator('select'), ZONE.id);
+  // A record's Delete is inside its Edit.
+  await card.getByRole('button', { name: 'Edit', exact: true }).click();
   await card.getByRole('button', { name: 'Delete', exact: true }).click();
   await expect(card.getByText("Couldn't re-check that record, so it wasn't deleted. Try again.")).toBeVisible();
   await expect(card.getByRole('button', { name: 'Confirm delete' })).toHaveCount(0);

@@ -28,3 +28,18 @@ export function statusOptions(row, data) {
 export function insightCount(n) {
   return Number.isFinite(n) ? n.toLocaleString() : 'Unknown'
 }
+
+// A threat insight is still waiting on someone until it is resolved, closed,
+// dismissed or its risk accepted.
+const SETTLED = /resolved|closed|dismiss|accept|false.?positive/i
+export const insightPending = (r) => !SETTLED.test(String(r?.status ?? r?.currentStatus ?? ''))
+
+const RISK = { critical: 0, high: 1, medium: 2, low: 3, info: 5 }
+const risk = (s) => RISK[String(s ?? '').trim().toLowerCase()] ?? 4
+const when = (r) => Date.parse(r?.date_created ?? '') || 0
+
+/** Pending insights first, Critical before High, then newest; the rows themselves, reordered. */
+export function insightOrder(rows) {
+  if (!Array.isArray(rows)) return []
+  return [...rows].sort((a, b) => (insightPending(b) - insightPending(a)) || (risk(a.severity) - risk(b.severity)) || (when(b) - when(a)))
+}

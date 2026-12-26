@@ -117,3 +117,18 @@ test('only open IQ actions match a title, name or affected IP, even without inve
   const many = Array.from({ length: 15 }, (_, i) => ({ ...action, id: i, affected: '192.0.2.40' }))
   assert.equal(searchHits([], [], action.affected, undefined, null, [...many, action]).hits[0].hash, 'incidents?action=a-1')
 })
+
+test('a short DNS record name is found by its name, ahead of asking the AI', async () => {
+  const { recordQuery } = await import('./searchRows.js')
+  assert.equal(recordQuery('fileshare'), 'fileshare')
+  assert.equal(recordQuery(' FileShare.corp '), 'FileShare.corp')
+  for (const q of ['why is dns slow', '10.0.0.1', '10.0.0.0/24', 'a', '']) assert.equal(recordQuery(q), '', q)
+  const records = [{ id: 'dns/record/r1', absolute_name_spec: 'fileshare.corp.example.', type: 'A' }]
+  const { hits } = searchHits([], [], 'fileshare', undefined, {}, [], records)
+  assert.equal(hits[0].label, 'fileshare.corp.example.')
+  assert.equal(hits[0].note, 'DNS record · A')
+  assert.equal(hits[0].hash, 'dossier?kind=record&q=fileshare.corp.example.&id=dns%2Frecord%2Fr1')
+  assert.equal(hits.at(-1).note, 'Ask the AI')
+  // Switched off with the search page, like every account item.
+  assert.equal(searchHits([], [], 'fileshare', (h) => !h.startsWith('dossier'), {}, [], records).hits.some((h) => h.hash?.startsWith('dossier')), false)
+})

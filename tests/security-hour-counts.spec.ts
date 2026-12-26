@@ -20,6 +20,18 @@ const row = (page: Page) => page.locator('[data-board] [data-board-row="Security
 const issue = (page: Page) => page.locator('[data-problem="security"]');
 const card = (page: Page, title: string) => page.locator('[data-panel-id], section, article').filter({ has: page.getByText(title, { exact: true }) }).last();
 
+test('Security: events with no time are not counted in the chart title', async ({ page }) => {
+  await installBaselineWorld(page);
+  const timeless = events.map((e, i) => (i < 10 ? { ...e, event_time: '' } : e));
+  await useHub(page, { ...WHOLE_HOUR, events: timeless });
+  await page.goto('/#security');
+  await page.getByRole('tab', { name: /^Threats/ }).click();
+  const hero = page.locator('[data-panel-id="security-threat-events"]');
+  await expect(hero.getByRole('heading', { name: 'Latest 40 events by hour' })).toBeVisible({ timeout: 20_000 });
+  // The note under the bars counts the same 40.
+  await expect(hero).toContainText('Showing the newest 40 of 354 events.');
+});
+
 test('Overview: a complete hour reads as the last hour', async ({ page }) => {
   await installBaselineWorld(page);
   await useHub(page, WHOLE_HOUR);
@@ -60,8 +72,9 @@ test('Security: a complete hour counts the hour and says what the list shows', a
   await page.goto('/#security');
   await expect(page.locator('[data-sec-list]')).toContainText('Showing the newest 50 of 354 events.');
   await page.getByRole('tab', { name: /^Threats/ }).click();
-  await expect(card(page, 'Threat events by hour')).toContainText('354 events');
-  await expect(card(page, 'Threat events by hour')).toContainText('Showing the newest 50 of 354 events.');
+  // The bars draw 50 of the 354, so the chart is named for what it draws.
+  await expect(card(page, 'Latest 50 events by hour')).toContainText('354 events');
+  await expect(card(page, 'Latest 50 events by hour')).toContainText('Showing the newest 50 of 354 events.');
 });
 
 test('Security: a capped read keeps its caveat with the real number', async ({ page }) => {

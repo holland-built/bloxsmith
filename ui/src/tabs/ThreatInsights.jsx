@@ -1,6 +1,6 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useApi } from '../lib/api.js'
-import { insightCount } from '../lib/iq.js'
+import { insightCount, insightOrder } from '../lib/iq.js'
 import { Card, Empty, FIELD_CLS, Skeleton, FeedUnavailable } from '../components/ui.jsx'
 import { DataTable } from '../components/DataTable.jsx'
 import Button from '../components/ax/Button.jsx'
@@ -35,7 +35,9 @@ function Section({ id, part }) {
 export default function ThreatInsights({ panelId, feed }) {
   const [selected, select] = useState(null)
   const [filter, setFilter] = useState('')
-  const rows = feed.data?.data
+  // What still needs a look leads: pending first, Critical before High.
+  const raw = feed.data?.data
+  const rows = useMemo(() => (Array.isArray(raw) ? insightOrder(raw) : raw), [raw])
   // By id: each refresh brings new row objects, and open details must stay open.
   const keyOf = r => r.insight_id ?? r.name
   const row = selected == null ? undefined : rows?.find?.(r => keyOf(r) === selected)

@@ -108,6 +108,8 @@ test.describe('SelfService delete — already_gone must not read as "deleted"', 
     await page.goto('/#selfservice');
     const manage = await openTask(page, 'records');
     await pickOption(manage.locator('select'), ZONE.id);
+    // A record's Delete is inside its Edit.
+    await manage.getByRole('button', { name: 'Edit', exact: true }).click();
     await manage.getByRole('button', { name: 'Delete' }).click();
     await manage.getByRole('button', { name: 'Confirm delete' }).click();
     return manage;

@@ -129,35 +129,7 @@ func normZones(raw []any, viewMap map[string]string) []map[string]any {
 		// report a default_ttl, and the 121 sitting at exactly 3600 were
 		// checked — they really do report 3600, which is the standard default.
 		// Nothing on screen today changes; this guards the unreported case.
-		rawTTL, ttlReported := firstPresent(za, "default_ttl")
-		rawNegTTL, negTTLReported := firstPresent(za, "negative_ttl")
-		// Each TTL is judged only if it was reported. An unreported one is not
-		// evidence of a healthy value, so it contributes no issue and no
-		// all-clear; a zone that reported neither is left entirely unjudged,
-		// with issues/anomaly nil rather than an empty list that reads as
-		// "checked and found clean".
-		var ttlV, negTTLV, issuesV, anomalyV any
-		issues := []any{}
-		if ttlReported {
-			ttl := toInt(rawTTL)
-			ttlV = ttl
-			if ttl < 60 {
-				issues = append(issues, "TTL Too Low")
-			}
-			if ttl > 86400 {
-				issues = append(issues, "TTL Too High")
-			}
-		}
-		if negTTLReported {
-			negTTL := toInt(rawNegTTL)
-			negTTLV = negTTL
-			if negTTL > 3600 {
-				issues = append(issues, "High Neg-TTL")
-			}
-		}
-		if ttlReported || negTTLReported {
-			issuesV, anomalyV = issues, len(issues) > 0
-		}
+		ttlV, negTTLV, issuesV, anomalyV := ZoneTTLs(za)
 		out = append(out, map[string]any{
 			"id":            idOf(z["id"]),
 			"fqdn":          fqdn,
@@ -411,6 +383,7 @@ func normAudit(raw []any) []map[string]any {
 			"resource":      orStr(l["resource_type"], ""),
 			"resource_name": orStr(l["resource_name"], ""),
 			"resource_id":   orStr(l["resource_id"], ""),
+			"resource_desc": orStr(l["resource_desc"], ""),
 			"result":        result,
 		})
 	}
@@ -435,4 +408,39 @@ func ZoneKeySchedule(raw any) []map[string]any {
 		}
 	}
 	return out
+}
+
+// ZoneTTLs judges a zone's cache times from its zone_authority: the TTL, the
+// "not found" TTL, the issues they raise and whether any did. Each is nil when
+// the zone did not report it, so an unreported time is never called healthy.
+func ZoneTTLs(za map[string]any) (ttlV, negTTLV, issuesV, anomalyV any) {
+	rawTTL, ttlReported := firstPresent(za, "default_ttl")
+	rawNegTTL, negTTLReported := firstPresent(za, "negative_ttl")
+	// Each TTL is judged only if it was reported. An unreported one is not
+	// evidence of a healthy value, so it contributes no issue and no
+	// all-clear; a zone that reported neither is left entirely unjudged,
+	// with issues/anomaly nil rather than an empty list that reads as
+	// "checked and found clean".
+	issues := []any{}
+	if ttlReported {
+		ttl := toInt(rawTTL)
+		ttlV = ttl
+		if ttl < 60 {
+			issues = append(issues, "TTL Too Low")
+		}
+		if ttl > 86400 {
+			issues = append(issues, "TTL Too High")
+		}
+	}
+	if negTTLReported {
+		negTTL := toInt(rawNegTTL)
+		negTTLV = negTTL
+		if negTTL > 3600 {
+			issues = append(issues, "High Neg-TTL")
+		}
+	}
+	if ttlReported || negTTLReported {
+		issuesV, anomalyV = issues, len(issues) > 0
+	}
+	return ttlV, negTTLV, issuesV, anomalyV
 }

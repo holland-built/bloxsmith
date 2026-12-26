@@ -25,6 +25,7 @@ import { searchAddress } from '../lib/historyAddress.js'
 import { countOf } from '../lib/plainWords.js'
 import { checkedLine, cutShort, readingOf, refused } from '../lib/searchReadings.js'
 import { isWebsite } from '../lib/websiteBlock.js'
+import { internalName } from '../lib/internalName.js'
 import './SearchResult.css'
 
 // Everything about one thing — the page a palette search lands on.
@@ -945,7 +946,7 @@ export default function DossierPage() {
   if (item.kind !== 'address') {
     return (
       <>
-        <ItemPage key={`${item.kind}|${item.q}|${item.space}|${item.view}|${item.id}|${item.ip}`} {...item} />
+        <ItemPage key={`${item.kind}|${item.q}|${item.space}|${item.view}|${item.id}|${item.ip}|${item.pick}|${item.at}`} {...item} />
         {item.kind === 'network' && isCIDR(item.q) && (
           <a href={itemHref({ kind: 'address', value: item.q })} className="inline-block px-6 pb-5 text-copy text-link underline underline-offset-2">
             Look for {item.q} in threat records
@@ -1070,6 +1071,19 @@ function SearchPage({ params }) {
     address ? seenOn(past) : null,
   )
   const checked = checkedLine(SOURCES.map((s) => mine[s.key]))
+  const inside = isWebsite(q) && internalName(q, mine.dns?.state === 'ok' ? rowsOf(mine.dns.body) : [])
+  // Where Block this website goes. It leads only once DNS has answered and the
+  // name is not inside the network; a DNS read that failed leaves it second.
+  // Until that is known it is not shown. After another account is switched to,
+  // it is not known again: the card keeps its place, so an open check is not
+  // thrown away, but Block does not lead until DNS has answered for that account.
+  const settled = inside || ['ok', 'none', 'error', 'unsupported', 'na'].includes(mine.dns?.state)
+  const decided = !isWebsite(q) ? null : !settled ? undefined : !inside && ['ok', 'none'].includes(mine.dns?.state) ? 'main' : 'minor'
+  const [placed, setPlaced] = useState({ q: null, at: null, account: 0 })
+  if (decided !== undefined && (placed.q !== q || placed.at !== decided || placed.account !== account)) setPlaced({ q, at: decided, account })
+  const blockAt = placed.q === q ? placed.at : null
+  const publicSite = blockAt === 'main' && placed.account === account
+  const blockOff = kept ? 'Off while an earlier result is shown. Look it up again first.' : ''
 
   // Which sources are open. A reading opens its own and goes to it.
   const [open, setOpen] = useState({})
@@ -1115,8 +1129,10 @@ function SearchPage({ params }) {
       {q && (
         <div className="sr-top">
           <div className="sr-main">
-            <WebsiteCheck q={q} off={kept ? 'Off while an earlier result is shown. Look it up again first.' : ''} />
-            {!isWebsite(q) && <><span className="site-tag">{tagOf(q, address)}</span><h2>{q}</h2></>}
+            {/* A name inside the network leads with its DNS answer; blocking it
+                as a website is offered below, not as the main button. */}
+            {blockAt === 'main' && <WebsiteCheck q={q} off={blockOff} minor={!publicSite} />}
+            {!publicSite && <><span className="site-tag">{inside ? 'Internal name' : tagOf(q, address)}</span><h2>{q}</h2></>}
             {summary && !placing && (
               <p data-dossier-summary className="sr-answer">
                 {summary}
@@ -1129,6 +1145,7 @@ function SearchPage({ params }) {
                 {checked.at && ` · Times on this page are in ${zoneName()}.`}
               </p>
             )}
+            {blockAt === 'minor' && <WebsiteCheck q={q} off={blockOff} minor />}
             {address && <AddressSpaces key={historyFor} ipam={mine.ipam} subnet={subnet} />}
           </div>
           <div className="sr-side">

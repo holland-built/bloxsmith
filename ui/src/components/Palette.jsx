@@ -1,10 +1,11 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useApi } from '../lib/api.js'
 import { actionRows } from '../lib/iq.js'
-import { searchHits } from '../lib/searchRows.js'
+import { recordQuery, searchHits } from '../lib/searchRows.js'
 import { FOCUS_RING } from './ui.jsx'
 import Dialog from './ax/Dialog.jsx'
 import { MACHINE_TEXT } from '../lib/machineText.js'
+import ViaLine from './ViaLine.jsx'
 
 /**
  * ⌘K command palette — tab jump, plus what the header's search-or-ask box would
@@ -17,6 +18,8 @@ import { MACHINE_TEXT } from '../lib/machineText.js'
  */
 // It loads when it is first opened (lib/openSearch.js). `search` carries what was
 // typed, and whether Enter was pressed, before it arrived.
+const NO_RECORDS = []
+
 export default function Palette({ tabs, jobs = [], opens, onPick, search, onClose }) {
   const [q, setQ] = useState(search.text)
   const [idx, setIdx] = useState(0)
@@ -35,7 +38,20 @@ export default function Palette({ tabs, jobs = [], opens, onPick, search, onClos
     : iq.error || iq.data?.availability === 'error' ? "Couldn't read IQ actions."
     : iq.data?.actions_truncated ? 'Only some IQ actions were read.' : ''
   const actions = useMemo(() => actionRows(iq.data), [iq.data])
-  const { hits, says } = useMemo(() => searchHits(tabs, jobs, q, opens, data, actions), [tabs, jobs, q, opens, data, actions])
+  // A DNS record is found by its name ("fileshare"), asked for once typing pauses.
+  const [name, setName] = useState('')
+  useEffect(() => {
+    const want = !opens || opens('dossier') ? recordQuery(q) : ''
+    const t = setTimeout(() => setName(want), want ? 300 : 0)
+    return () => clearTimeout(t)
+  }, [q, opens])
+  // brief: one short list, read through the Infoblox MCP first.
+  const found = useApi(name ? `/api/search/dns?q=${encodeURIComponent(name)}&brief=1` : null)
+  const current = !!name && name === recordQuery(q)
+  const records = current && Array.isArray(found.data?.rows) ? found.data.rows : NO_RECORDS
+  // When that read went to the Infoblox API instead, the palette says so and why.
+  const fellBack = current && Number(found.data?._via?.api) > 0 ? found.data._via : null
+  const { hits, says } = useMemo(() => searchHits(tabs, jobs, q, opens, data, actions, records), [tabs, jobs, q, opens, data, actions, records])
 
   // The highlighted row stays in view as ↑/↓ move through a long list.
   useEffect(() => {
@@ -112,6 +128,7 @@ export default function Palette({ tabs, jobs = [], opens, onPick, search, onClos
             </button>
           ))}
         </div>
+        {fellBack && <ViaLine via={fellBack} className="px-4 pb-2 mt-0" />}
     </Dialog>
   )
 }

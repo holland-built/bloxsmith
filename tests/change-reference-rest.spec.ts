@@ -134,18 +134,29 @@ for (const otherRow of [false, true]) test(`one reference box when Self-Service 
   await panel.getByLabel('Comment', { exact: true }).fill('changed');
   await panel.getByRole('button', { name: 'Preview', exact: true }).click();
   await expect(box).toHaveCount(1);
-  await panel.getByRole('button', { name: 'Delete', exact: true }).nth(otherRow ? 1 : 0).click();
+  // A record's Delete is inside its Edit (UX round 2). For another row, its Edit
+  // opens first, which closes this one; on the same row the form stays open.
+  const row = (i: number) => panel.locator('[data-record-row]').nth(i);
+  if (otherRow) await row(1).getByRole('button', { name: 'Edit', exact: true }).click();
+  const del = panel.getByRole('button', { name: 'Delete', exact: true });
+  await del.click();
   const confirm = panel.getByRole('button', { name: 'Confirm delete', exact: true });
   await expect(confirm).toBeVisible();
   await expect(box).toHaveCount(1);
   // The open edit keeps what was typed; only its box steps aside.
-  await expect(panel.getByLabel('Comment', { exact: true })).toHaveValue('changed');
+  if (!otherRow) await expect(panel.getByLabel('Comment', { exact: true })).toHaveValue('changed');
   await expect(confirm).toBeDisabled();
   await box.fill(REF);
   await expect(confirm).toBeEnabled();
-  await panel.getByRole('button', { name: 'Delete', exact: true }).nth(otherRow ? 1 : 0).click();
+  await del.click();
   await expect(confirm).toHaveCount(0);
-  await expect(panel.getByLabel('Comment', { exact: true })).toHaveValue('changed');
+  if (otherRow) {
+    // The next preview's one box keeps the reference typed in the confirm.
+    await panel.getByLabel('Comment', { exact: true }).fill('again');
+    await panel.getByRole('button', { name: 'Preview', exact: true }).click();
+  } else {
+    await expect(panel.getByLabel('Comment', { exact: true })).toHaveValue('changed');
+  }
   await expect(box).toHaveCount(1);
   await expect(box).toBeVisible();
   await expect(box).toHaveValue(REF);
@@ -253,6 +264,8 @@ for (const required of [true, false]) {
     const panel = await openTask(page, release ? 'addresses' : 'records');
     await pickOption(panel.locator('select').first(), release ? 'space1' : 'zone1');
     if (release) await pickOption(panel.locator('select').nth(1), 'subnet1');
+    // A record's Delete is inside its Edit.
+    if (!release) await panel.getByRole('button', { name: 'Edit', exact: true }).click();
     await panel.getByRole('button', { name: release ? 'Release' : 'Delete', exact: true }).click();
     await gate(panel, release ? 'Confirm release' : 'Confirm delete', required, release ? 'release' : 'delete');
     await expect.poll(() => writes.length).toBe(1);
