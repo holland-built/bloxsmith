@@ -53,7 +53,21 @@ export function itemHref({ kind, value, id, space, view, ip } = {}) {
   const unusable = kind === 'server' && clean(id) && !clean(id).startsWith(SERVER_ID)
   if (clean(id) && !unusable) p.set('id', clean(id))
   else if (kind === 'server' && clean(ip)) p.set('ip', clean(ip))
+  // With no address either, the unreadable id still tells two servers of one
+  // name apart: the page is not asked for it, it only picks that row.
+  else if (unusable) p.set('pick', clean(id))
   return `#dossier?${p.toString()}`
+}
+
+/**
+ * A chooser's links, each one different and none of them the chooser's own
+ * address (`self`), so picking a row can never open the same list again. A
+ * link that would is told apart by the row's place in the list (`at`).
+ */
+export function distinctHrefs(hrefs, self) {
+  const count = new Map()
+  for (const h of hrefs) count.set(h, (count.get(h) ?? 0) + 1)
+  return hrefs.map((h, i) => (h && (h === self || count.get(h) > 1) ? `${h}&at=${i}` : h))
 }
 
 /** An address block has no item page; its link opens it in Edit anything else. */
@@ -74,5 +88,6 @@ export function parseItem(params = {}) {
   const q = clean(params.q)
   let kind = ITEM_KINDS.includes(params.kind) ? params.kind : null
   if (!kind) kind = classifyIndicator(q)?.kind === 'cidr' ? 'network' : 'address'
-  return { kind, q, space: clean(params.space), view: clean(params.view), id: clean(params.id), ip: clean(params.ip) }
+  const at = /^\d+$/.test(clean(params.at)) ? Number(clean(params.at)) : null
+  return { kind, q, space: clean(params.space), view: clean(params.view), id: clean(params.id), ip: clean(params.ip), pick: clean(params.pick), at }
 }

@@ -946,7 +946,7 @@ export default function DossierPage() {
   if (item.kind !== 'address') {
     return (
       <>
-        <ItemPage key={`${item.kind}|${item.q}|${item.space}|${item.view}|${item.id}|${item.ip}`} {...item} />
+        <ItemPage key={`${item.kind}|${item.q}|${item.space}|${item.view}|${item.id}|${item.ip}|${item.pick}|${item.at}`} {...item} />
         {item.kind === 'network' && isCIDR(item.q) && (
           <a href={itemHref({ kind: 'address', value: item.q })} className="inline-block px-6 pb-5 text-copy text-link underline underline-offset-2">
             Look for {item.q} in threat records

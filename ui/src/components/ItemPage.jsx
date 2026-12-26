@@ -4,7 +4,7 @@ import { isNoPermission, useApi, useViaScope, ViaScope } from '../lib/api.js'
 import { copyText, deleteHref, editRecordHref, itemActions } from '../lib/itemActions.js'
 import { useGroups } from '../lib/groups.js'
 import { heldState, holdFirst, holdNext, NOTHING_HELD } from '../lib/itemPaging.js'
-import { ITEM_WORDS, itemHref } from '../lib/itemHref.js'
+import { distinctHrefs, ITEM_WORDS, itemHref } from '../lib/itemHref.js'
 import { DASH } from '../lib/measured.js'
 import { formatTime, formatWhen } from '../lib/dates.js'
 import { fullWord, networkUse } from '../lib/networkUse.js'
@@ -297,7 +297,7 @@ export default function ItemPage(item) {
   return <Item key={account.n} {...item} url={url} api={{ data: mine, error: problem, loading: loading || (!mine && !problem), refetch }} />
 }
 
-function Item({ kind, q, space, view, id, url, api }) {
+function Item({ kind, q, space, view, id, pick, at, url, api }) {
   // Every row held, each with the time it was read. A later read that fails
   // keeps them on screen, with that time.
   const [held, setHeld] = useState(NOTHING_HELD)
@@ -337,7 +337,10 @@ function Item({ kind, q, space, view, id, url, api }) {
   const [viaScope, keyVias] = useViaScope()
   const word = ITEM_WORDS[kind]
   const scope = space || view
-  const only = kind !== 'site' && rows.length === 1 && !paging.more ? rows[0] : null
+  // A choice made in the chooser: the row with that unreadable id, or the row
+  // at that place when nothing else told the rows apart.
+  const chosen = kind === 'site' ? null : at != null ? rows[at] ?? null : pick ? rows.find((r) => r.id === pick) ?? null : null
+  const only = chosen || (kind !== 'site' && rows.length === 1 && !paging.more ? rows[0] : null)
   const name = (only && rowName(kind, only)) || q || id
 
   let content
@@ -379,15 +382,16 @@ function Item({ kind, q, space, view, id, url, api }) {
           label="Pick one"
           summary={`There is more than one ${word.toLowerCase()} called ${q}.`}
           findLabel={kind === 'record' ? 'Find a record' : kind === 'server' ? 'Find a server' : kind === 'zone' ? 'Find a DNS view' : 'Find an IP space'}
-          rows={rows.map((r) => ({
-            id: r.id,
+          rows={((links) => rows.map((r, i) => ({
+            id: r.id ?? `row-${i}`,
             title: rowName(kind, r) || q,
             note: kind === 'server' ? r.ip_address : kind === 'record'
               ? [r.type, r.dns_rdata, rowScope(kind, r)].filter(Boolean).join(' · ')
               : rowScope(kind, r) ? `in ${rowScope(kind, r)}` : null,
             find: [r.name, r.comment, r.ip_address, r.type, r.dns_rdata],
-            href: itemHref({ kind, value: rowName(kind, r) || q, id: r.id, ip: r.ip_address, space: kind === 'network' ? r.space_name || r.space : '', view: kind === 'zone' ? r.view_name || r.view : '' }),
-          }))}
+            // Each choice opens its own page, never this list again.
+            href: links[i],
+          })))(distinctHrefs(rows.map((r) => itemHref({ kind, value: rowName(kind, r) || q, id: r.id, ip: r.ip_address, space: kind === 'network' ? r.space_name || r.space : '', view: kind === 'zone' ? r.view_name || r.view : '' })), window.location.hash))}
         />
       </div>
     )

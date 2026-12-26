@@ -179,3 +179,24 @@ test('two servers with one name and unusable ids each open their own page', asyn
   await expect(chooser).toHaveCount(0);
   expect(asked.at(-1)).toBe('10.20.4.51');
 });
+
+// UX round 2: two servers of one name with no address, by an unusable id or
+// none at all, still each open their own page (ui/src/lib/itemHref.js).
+for (const [what, ids] of [['unusable ids', ['odd-a', 'odd-b']], ['no ids', [undefined, undefined]]] as const) {
+  test(`two servers with one name, no address and ${what} each open their own page`, async ({ page }) => {
+    await installBaselineWorld(page);
+    const twin = (id: string | undefined, loc: string) => ({ ...SERVER, id, display_name: 'twin-host', ip_address: '', location: loc });
+    await page.route('**/api/item/server?*', (r) => json(r, { availability: 'ok', rows: [twin(ids[0], 'Dallas'), twin(ids[1], 'Austin')] }));
+    await page.goto('/#dossier?kind=server&q=twin-host');
+    const chooser = page.locator('[data-item-chooser]');
+    const links = chooser.getByRole('link');
+    await expect(links).toHaveCount(2);
+    const hrefs = await links.evaluateAll((els) => els.map((el) => el.getAttribute('href')));
+    expect(new Set(hrefs).size).toBe(2);
+    expect(hrefs).not.toContain('#dossier?kind=server&q=twin-host');
+    await links.nth(1).click();
+    await expect(page.locator('[data-server-facts]')).toBeVisible();
+    await expect(page.locator('[data-server-facts]')).toContainText('Austin');
+    await expect(chooser).toHaveCount(0);
+  });
+}
