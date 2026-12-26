@@ -214,7 +214,9 @@ export function isAutomatic(row) {
  * counts and people read do too, isAccountCheck in dashboard/csp.go), and the
  * raw Portal audit keeps it.
  */
-export const isAccountCheck = (row) => String(row?.resource ?? '').toLowerCase().replace(/[^a-z]/g, '').startsWith('validateaccount')
+const letters = (v) => String(v ?? '').toLowerCase().replace(/[^a-z]/g, '')
+// A real row names the check in its action (VALIDATEACCOUNT on resource apiservice).
+export const isAccountCheck = (row) => letters(row?.action) === 'validateaccount' || ['validateaccount', 'validateaccountapi'].includes(letters(row?.resource))
 
 /** A read ("GET", "list…"), which changes nothing. */
 export const isRead = (row) => /^(get|read|list)/i.test(String(row?.action ?? '').trim())

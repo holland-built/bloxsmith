@@ -41,7 +41,26 @@ func auditLog(t *testing.T, rows []map[string]any, failFrom int) (*Service, *int
 			}
 		}
 		kept = kept[min(off, len(kept)):]
-		_ = json.NewEncoder(w).Encode(map[string]any{"results": kept[:min(limit, len(kept))]})
+		page := kept[:min(limit, len(kept))]
+		// Like the Portal, send back only the fields asked for.
+		if f := q.Get("_fields"); f != "" {
+			want := map[string]bool{"created_at": true}
+			for _, k := range strings.Split(f, ",") {
+				want[k] = true
+			}
+			trimmed := make([]map[string]any, 0, len(page))
+			for _, row := range page {
+				out := map[string]any{}
+				for k, v := range row {
+					if want[k] {
+						out[k] = v
+					}
+				}
+				trimmed = append(trimmed, out)
+			}
+			page = trimmed
+		}
+		_ = json.NewEncoder(w).Encode(map[string]any{"results": page})
 	}))
 	t.Cleanup(srv.Close)
 	return &Service{Rest: rest.New(srv.URL, rest.NewAuth("k", nil))}, &calls

@@ -1186,18 +1186,25 @@ func auditReadFailed(st int) map[string]any {
 	return out
 }
 
-// isAccountCheck reports a Portal audit row for an account check
-// ("Validateaccount API"). The Portal logs one under the signed-in person each
-// time the account is checked, so it read as that person's change. It changes
-// nothing: change lists and counts leave it out, the raw Portal audit keeps it.
-func isAccountCheck(resourceType string) bool {
+// isAccountCheck reports a Portal audit row for an account check. The Portal
+// logs one under the signed-in person each time the account is checked, so it
+// read as that person's change. It changes nothing: change lists and counts
+// leave it out, the raw Portal audit keeps it. A real row carries it as the
+// action VALIDATEACCOUNT on the resource apiservice; the screen shows
+// "Validateaccount API". Either field is enough.
+func isAccountCheck(action, resourceType string) bool {
+	r := letters(resourceType)
+	return letters(action) == "validateaccount" || r == "validateaccount" || r == "validateaccountapi"
+}
+
+func letters(s string) string {
 	var b strings.Builder
-	for _, c := range strings.ToLower(resourceType) {
+	for _, c := range strings.ToLower(s) {
 		if c >= 'a' && c <= 'z' {
 			b.WriteRune(c)
 		}
 	}
-	return strings.HasPrefix(b.String(), "validateaccount")
+	return b.String()
 }
 
 // auditPeoplePages bounds how far auditPeople looks for people.
@@ -1228,7 +1235,7 @@ func (s *Service) auditPeople(filter string) map[string]any {
 			return auditReadFailed(st)
 		}
 		for _, r := range normAudit(raw) {
-			if kind := r["who_kind"]; kind != "service" && kind != "device" && !isAccountCheck(getStr(r["resource"])) {
+			if kind := r["who_kind"]; kind != "service" && kind != "device" && !isAccountCheck(getStr(r["action"]), getStr(r["resource"])) {
 				rows = append(rows, r)
 			}
 		}

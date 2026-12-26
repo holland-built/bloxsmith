@@ -83,11 +83,11 @@ func (s *Service) CSPAuditCount(ctx context.Context, now time.Time) map[string]a
 	wg.Add(2)
 	go func() {
 		defer wg.Done()
-		all = s.countAudit(ctx, bctx, slots, window, "subject_type,http_code,resource_type", true)
+		all = s.countAudit(ctx, bctx, slots, window, "subject_type,http_code,resource_type,action", true)
 	}()
 	go func() {
 		defer wg.Done()
-		ppl = s.countAudit(ctx, bctx, slots, people, "user_name,resource_type", false)
+		ppl = s.countAudit(ctx, bctx, slots, people, "user_name,resource_type,action", false)
 	}()
 	wg.Wait()
 
@@ -174,7 +174,7 @@ func (s *Service) countAudit(ctx, bctx context.Context, slots chan struct{}, fil
 			for _, item := range p.rows {
 				l := asMap(item)
 				// An account check changes nothing (isAccountCheck).
-				if isAccountCheck(getStr(l["resource_type"])) {
+				if isAccountCheck(getStr(l["action"]), getStr(l["resource_type"])) {
 					continue
 				}
 				t.total++
