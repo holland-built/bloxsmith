@@ -406,7 +406,7 @@ test.describe('page tabs', () => {
     await page.route('**/api/csp/asset-risk*', (r) => r.fulfill({ json: { status: 'error' } }));
     await open(page);
     await expect(summary(page)).toHaveText('Last hour: 12 blocked · 3 critical or high');
-    await expect(page.getByRole('tablist', { name: 'Security' }).getByRole('tab')).toHaveText(['Requests', 'Threats', 'Exposure', "Devices Couldn't read it", 'Setup']);
+    await expect(page.getByRole('tablist', { name: 'Security' }).getByRole('tab')).toHaveText(['Requests', 'Threats', 'Exposure', "Devices Couldn't read it", 'Website suggestions', 'Setup']);
     for (const [name, ids] of Object.entries(PANELS)) {
       for (const id of ids) await expect(panel(page, 'security-' + id)).toHaveCount(0);
       await tab(page, name).click();

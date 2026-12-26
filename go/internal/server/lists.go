@@ -1,20 +1,191 @@
 package server
 
 import (
+	"fmt"
 	"net/http"
+	"strconv"
 	"strings"
 
 	"bloxsmith/internal/dashboard"
+	"bloxsmith/internal/httpx"
 	"bloxsmith/internal/sitelists"
 )
 
-// registerListRoutes wires the safety list and the check before Block this website. Block websites,
-// the job that made and filled whole lists, moved to Proxblox; its paths answer
-// 410 (retired.go).
+// Website suggestions can update existing lists only.
 func (d *Deps) registerListRoutes(mux router) {
+	d.registerSyncRoutes(mux)
+	mux.HandleFunc("GET /api/lists/suggestions", d.listsSuggestions)
+	mux.HandleFunc("GET /api/lists/inforank", d.listsInfoRank)
+	mux.HandleFunc("GET /api/lists/busiest", d.listsBusiest)
 	mux.HandleFunc("GET /api/lists/never-add", d.listsNeverAddGet)
 	mux.HandleFunc("POST /api/lists/never-add", d.body(d.listsNeverAddSet))
+	mux.HandleFunc("GET /api/lists/targets", d.listsTargets)
 	mux.HandleFunc("GET /api/lists/items", d.listsItems)
+	mux.HandleFunc("POST /api/lists/apply", d.body(d.listsApply))
+}
+
+// listsInfoRank is GET /api/lists/inforank?top=N: the N most popular domains.
+func (d *Deps) listsInfoRank(w http.ResponseWriter, r *http.Request) {
+	defer d.recover500(w, r, "/api/lists/inforank")
+	n, err := strconv.Atoi(r.URL.Query().Get("top"))
+	if err != nil {
+		d.json(w, r, 400, map[string]any{"ok": false, "error": "top must be a number"})
+		return
+	}
+	res, err := d.dash(r).InfoRankTop(n)
+	if err != nil {
+		d.json(w, r, 502, map[string]any{"ok": false, "error": err.Error()})
+		return
+	}
+	res["ok"] = true
+	d.json(w, r, 200, res)
+}
+
+// listsTargets is GET /api/lists/targets: existing custom lists.
+func (d *Deps) listsTargets(w http.ResponseWriter, r *http.Request) {
+	defer d.recover500(w, r, "/api/lists/targets")
+	lists, err := d.dash(r).CustomLists()
+	if err != nil {
+		d.json(w, r, 502, map[string]any{"ok": false, "error": "could not read custom lists from Infoblox"})
+		return
+	}
+	d.json(w, r, 200, map[string]any{"ok": true, "lists": lists})
+}
+
+// listsApply is POST /api/lists/apply: preview with dry:true, then apply.
+// Every live run that sent anything to Infoblox gets an audit row, whatever
+// its outcome, because a half-done change is the one most worth finding later.
+func (d *Deps) listsApply(w http.ResponseWriter, r *http.Request, b map[string]any) {
+	if !d.roleGate(r, "operator") {
+		d.json(w, r, 403, map[string]any{"ok": false, "error": "operator required"})
+		return
+	}
+	defer d.recoverEdit(w, r, "/api/lists/apply")
+	if d.refusePreviewed(w, r, b) {
+		return
+	}
+	p, err := dashboard.ParseListPlan(b)
+	if err != nil {
+		d.json(w, r, 400, map[string]any{"ok": false, "error": err.Error()})
+		return
+	}
+	if b["drop"] != nil || b["policy"] != nil || b["policy_id"] != nil {
+		d.json(w, r, 400, map[string]any{"ok": false, "error": "Choose an existing list and suggested websites."})
+		return
+	}
+	tenant, unknown := d.requestIdentity(r)
+	if unknown != "" || tenant == "" || tenant != anyStr(b["tenant"]) {
+		d.json(w, r, 409, map[string]any{"ok": false, "error": "Reload suggestions for the selected account."})
+		return
+	}
+	// Serialize manual changes with watch approvals so a concurrent manual
+	// addition cannot be claimed by the watch.
+	if !p.Dry {
+		d.syncMu.Lock()
+		defer d.syncMu.Unlock()
+	}
+	ir, nw, _, err := d.topLists(r)
+	if err != nil {
+		d.json(w, r, 502, map[string]any{"ok": false, "error": err.Error()})
+		return
+	}
+	allowed := map[string]bool{}
+	for _, site := range pickTop("either", ir, nw) {
+		allowed[site] = true
+	}
+	for _, site := range p.Domains {
+		if !allowed[site] {
+			d.json(w, r, 409, map[string]any{"ok": false, "error": "Suggestions changed. Reload and preview again."})
+			return
+		}
+	}
+	res, status := d.listWriter(r).ApplyList(p)
+	d.namePreviewed(r, p.Dry, res)
+	d.json(w, r, status, res)
+	if !p.Dry && res["outcome"] != nil && res["nothing_to_do"] != true {
+		list, _ := res["list"].(map[string]any)
+		name := anyStr(list["name"])
+		added, _ := res["to_add"].([]string)
+		d.recordMade(r, "lists", "Website suggestions for "+name, addedSites(p.ListID, name, added), anyStr(res["error"]), res["ok"] == true)
+		d.auditAppend("site-list-apply", httpx.Actor(r), map[string]any{"outcome": res["outcome"], "list": res["list"], "domains": len(p.Domains)})
+	}
+}
+
+func (d *Deps) listWriter(r *http.Request) *dashboard.Service {
+	svc := d.dash(r)
+	return svc.With(svc.Rest.WithMCPWrites(r.Context()))
+}
+
+// topLists reads InfoRank and this network's busiest sites. One that fails is
+// named in missing and does not hide the other.
+func (d *Deps) topLists(r *http.Request) (ir, nw []string, missing string, err error) {
+	never, err := d.neverAdd(r)
+	if err != nil {
+		return nil, nil, "", fmt.Errorf("could not read the never-add list")
+	}
+	svc := d.dash(r)
+	rank, rankErr := svc.InfoRankTop(100)
+	busy, busyErr := svc.BusiestSites(100)
+	if rankErr != nil && busyErr != nil {
+		return nil, nil, "", fmt.Errorf("%v. %v", rankErr, busyErr)
+	}
+	if rankErr != nil {
+		missing = "Only this network's busiest sites are shown. " + rankErr.Error() + "."
+	} else {
+		ir, _ = dashboard.NeverAdd(rank["domains"].([]string), never)
+	}
+	if busyErr != nil {
+		missing = "Only InfoRank is shown. " + busyErr.Error() + "."
+	} else {
+		nw, _ = dashboard.NeverAdd(busy["domains"].([]string), never)
+	}
+	return ir, nw, missing, nil
+}
+
+func (d *Deps) listsSuggestions(w http.ResponseWriter, r *http.Request) {
+	defer d.recover500(w, r, "/api/lists/suggestions")
+	tenant, unknown := d.requestIdentity(r)
+	if unknown != "" || tenant == "" {
+		d.json(w, r, 409, map[string]any{"ok": false, "error": "Could not identify the selected account."})
+		return
+	}
+	ir, nw, missing, err := d.topLists(r)
+	if err != nil {
+		d.json(w, r, 502, map[string]any{"ok": false, "error": err.Error()})
+		return
+	}
+	risky, unchecked, reason := d.dash(r).CheckSites(pickTop("either", ir, nw))
+	if risky == nil {
+		risky = []dashboard.SiteThreat{}
+	}
+	if unchecked == nil {
+		unchecked = []string{}
+	}
+	if ir == nil {
+		ir = []string{}
+	}
+	if nw == nil {
+		nw = []string{}
+	}
+	d.json(w, r, 200, map[string]any{"ok": true, "tenant": tenant, "inforank": ir, "busiest": nw, "risky": risky, "unchecked": unchecked, "reason": reason, "missing": missing})
+}
+
+// listsBusiest is GET /api/lists/busiest?top=N: the N sites this tenant looked
+// up most in the last 7 days.
+func (d *Deps) listsBusiest(w http.ResponseWriter, r *http.Request) {
+	defer d.recover500(w, r, "/api/lists/busiest")
+	n, err := strconv.Atoi(r.URL.Query().Get("top"))
+	if err != nil {
+		d.json(w, r, 400, map[string]any{"ok": false, "error": "top must be a number"})
+		return
+	}
+	res, err := d.dash(r).BusiestSites(n)
+	if err != nil {
+		d.json(w, r, 502, map[string]any{"ok": false, "error": err.Error()})
+		return
+	}
+	res["ok"] = true
+	d.json(w, r, 200, res)
 }
 
 // siteState opens site_lists.json beside vault.json on first use.

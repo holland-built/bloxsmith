@@ -1,3 +1,4 @@
+import WebsiteSuggestions from './WebsiteSuggestions.jsx'
 import ThreatInsights from './ThreatInsights.jsx'
 import { threatDays } from '../lib/trafficCharts.js'
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
@@ -180,6 +181,7 @@ export default function Security({ pages = [] }) {
       [failedWord(assetInsights, assetInsights.data?.status === 'error'), <AssetInsights key="security-asset-insights" panelId="security-asset-insights" assetInsights={assetInsights} />],
       [failedWord(ctemAssets, ctemAssets.data?.status === 'error'), <CtemAssetsPanel key="security-ctem-assets" panelId="security-ctem-assets" ctemAssets={ctemAssets} />],
     ]),
+    { id: 'suggestions', name: 'Website suggestions', asked: (params.tab === 'suggestions' || /^#(lists|site-lists)(\?|$)/.test(location.hash)) && params, children: <WebsiteSuggestions /> },
     group('setup', 'Setup', [
       [failedWord(hubDomains, hubDomains.data?.availability === 'error'), <SecurityInventory key="security-inventory" panelId="security-inventory" hub={hubDomains} />],
     ]),

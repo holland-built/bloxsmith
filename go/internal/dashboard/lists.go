@@ -15,11 +15,16 @@ const (
 	atcfw          = "/api/atcfw/v1"
 )
 
+// CustomLists reads only the choices needed for website suggestions.
+func (s *Service) CustomLists() ([]any, error) {
+	return s.Rest.GetStrict(atcfw+"/named_lists", map[string]string{
+		"_filter": `type=="custom_list"`, "_fields": "id,name,item_count,policies", "_limit": "1000"})
+}
+
 // ListTargets is what the page offers to pick from: custom lists, policies
 // (with their rules, so the position can be shown) and custom redirect pages.
 func (s *Service) ListTargets() (map[string]any, error) {
-	lists, err := s.Rest.GetStrict(atcfw+"/named_lists", map[string]string{
-		"_filter": `type=="custom_list"`, "_fields": "id,name,item_count,policies", "_limit": "1000"})
+	lists, err := s.CustomLists()
 	if err != nil {
 		return nil, err
 	}

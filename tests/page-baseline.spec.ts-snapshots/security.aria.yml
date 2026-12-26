@@ -4,6 +4,7 @@
     - tab "Threats"
     - tab "Exposure"
     - tab "Devices"
+    - tab "Website suggestions"
     - tab "Setup"
   - tabpanel "Requests":
     - textbox "Filter names or devices"
