@@ -1,6 +1,6 @@
 import type { Page, Route } from '@playwright/test';
 import { test, expect } from './fixtures';
-import { FIXED_NOW, installBaselineWorld } from './page-fixtures';
+import { FIXED_NOW, installBaselineWorld, quietElsewhere } from './page-fixtures';
 
 // What the morning briefing may say to a customer. Each test sets up a state
 // where a careless summary would overstate the result: a headline that misses
@@ -23,6 +23,7 @@ const HEALTHY = [
 // Every service healthy and every feed read, with only the given incidents open.
 async function healthyWorld(page: Page, incidents: unknown[]) {
   await installBaselineWorld(page);
+  await quietElsewhere(page);
   await page.route('**/api/hub/health*', (r) => json(r, HEALTHY));
   await page.route('**/api/hub/security*', (r) => json(r, { availability: 'ok', counts: { critical: 0, high: 0 } }));
   await page.route('**/api/incidents', (r) => json(r, { incidents, signals: [] }));

@@ -84,6 +84,8 @@ test('each Overview problem opens its own item or filtered list', async ({ page 
     ['10.30.0.0/24', '#dossier?kind=network&q=10.30.0.0%2F24&id=ipam%2Fsubnet%2Fbaseline-3'],
     ['10.20.0.0/24', '#dossier?kind=network&q=10.20.0.0%2F24&id=ipam%2Fsubnet%2Fbaseline-2'],
     ['other.example', '#dossier?kind=zone&q=other.example.&view=baseline-view&id=dns%2Fauth_zone%2Fbaseline-2'],
+    ['1 device sync failing', '#assets?tab=connections'],
+    ['1 high setup problem', '#best-practices?severity=high'],
   ];
   for (const [name, address] of destinations) {
     await page.goto('/#overview');
@@ -97,6 +99,8 @@ test('each Overview problem opens its own item or filtered list', async ({ page 
     const kind = new URLSearchParams(address.split('?')[1]).get('kind');
     if (kind) await expect(page.locator(`[data-item-page="${kind}"]`)).toBeVisible();
     else if (address.startsWith('#security')) await expect(page.locator('[data-sec-list]')).toBeVisible();
+    else if (address.startsWith('#assets')) await expect(page.getByRole('tab', { name: 'Connections' })).toHaveAttribute('aria-selected', 'true');
+    else if (address.startsWith('#best-practices')) await expect(page.locator('[data-check-row="problem"]')).toHaveCount(1);
     else await expect(page.getByRole('main')).toContainText(name);
   }
 });

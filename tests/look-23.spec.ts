@@ -1,6 +1,6 @@
 import type { Page, Route } from '@playwright/test';
 import { test, expect } from './fixtures';
-import { dataPayload, FIXED_NOW, installBaselineWorld } from './page-fixtures';
+import { dataPayload, FIXED_NOW, installBaselineWorld, quietOverview } from './page-fixtures';
 import { resizeTo } from './layout-helpers';
 
 // New look, step 23: Morning review counts by Overview's own rules, says what is
@@ -25,6 +25,7 @@ const at = FIXED_NOW.getTime() - DAY;
 
 test('All clear in the morning follows Overview: only what was read, whole and fresh', async ({ page }) => {
   await installBaselineWorld(page);
+  await quietOverview(page);
   let data: unknown = quiet();
   let sec: unknown = QUIET_SEC;
   await page.route('**/api/data*', (r) => json(r, data));
@@ -51,6 +52,7 @@ const browserPrint = (page: Page) => page.evaluate(() => { window.dispatchEvent(
 
 test("the browser's own print says only that it is still checking until both readings are in", async ({ page }) => {
   await installBaselineWorld(page);
+  await quietOverview(page);
   const release: Record<string, () => void> = {};
   for (const [name, body] of [['data', quiet()], ['hub/security', QUIET_SEC]] as const) {
     const open = new Promise<void>((done) => { release[name] = done; });
@@ -75,6 +77,7 @@ test("the browser's own print says only that it is still checking until both rea
 
 test('an empty list speaks only for what was loaded, on screen and on paper', async ({ page }) => {
   await installBaselineWorld(page);
+  await quietOverview(page);
   let data: any = { ...quiet(), _cut: { zones: 5000 } };
   data._totals = { ...data._totals, hosts: 1200 };
   await page.route('**/api/data*', (r) => json(r, data));
@@ -127,6 +130,7 @@ test('a failed refresh marks the counts and the security numbers as old too, on 
 
 test('an answer marked ok without its counts is not four zeros', async ({ page }) => {
   await installBaselineWorld(page);
+  await quietOverview(page);
   await page.route('**/api/data*', (r) => json(r, quiet()));
   await page.route('**/api/hub/security*', (r) => json(r, { availability: 'ok', events: [] }));
   await page.goto('/#daily');
@@ -150,11 +154,13 @@ test('what was found is listed first, and each line opens its page', async ({ pa
   await page.goto('/#daily');
   await expect(answer(page)).toHaveText(/^\d things to look at$/, SLOW);
   await expect(page.locator('[data-morning-problem]')).toHaveCount(Number((await answer(page).textContent())!.split(' ')[0]));
+  // The lines are Overview's own: the host that is not online opens its page.
+  const host = page.locator('[data-morning-problem] a', { hasText: 'baseline-host-c' });
   for (let i = 0; i < 2; i++) {
-    await page.locator('[data-morning-problem="hosts-offline"] a').click();
-    await expect(page).toHaveURL(/#infra\?status=offline/);
+    await host.click();
+    await expect(page).toHaveURL(/#dossier\?kind=server&q=baseline-host-c/);
     await page.goBack();
-    await expect(page.locator('[data-morning-problem="hosts-offline"]')).toBeVisible(SLOW);
+    await expect(host).toBeVisible(SLOW);
   }
 });
 
