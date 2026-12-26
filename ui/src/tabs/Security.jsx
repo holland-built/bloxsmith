@@ -162,10 +162,11 @@ export default function Security({ pages = [] }) {
   const reading = landing ? landingHub : hub
   const tabs = [
     { id: 'requests', name: 'Requests', children: requests, asked: landing, failed: hero && (reading.dead ? NOT_READ : reading.old ? 'Older reading' : null) },
+    // The insights waiting on a review lead; the charts follow.
     group('threats', 'Threats', [
+      [failedWord(currentInsights, !!currentInsights.data?.unavailable), <ThreatInsights key="security-threat-insights" panelId="security-threat-insights" feed={currentInsights} />],
       [hubFailed, hero],
       [failedWord(threats, threats.data?.status === 'error'), <ThreatFeed key="security-threat-feed-activity" panelId="security-threat-feed-activity" threats={threats} />],
-      [failedWord(currentInsights, !!currentInsights.data?.unavailable), <ThreatInsights key="security-threat-insights" panelId="security-threat-insights" feed={currentInsights} />],
       [failedWord(insights, insights.data?.availability === 'error'), <InsightsPanel key="security-soc-insights" panelId="security-soc-insights" insights={insights} />],
       [failedWord(lookalikes, !!lookalikes.data?.unavailable && !lookalikes.data.not_entitled), <LookalikeTable key="security-lookalike-domains" panelId="security-lookalike-domains" lookalikes={lookalikes} />],
       [failedWord(axur, !!axur.data?.unavailable), <AxurPanel key="security-axur-incidents" panelId="security-axur-incidents" axur={axur} />],
@@ -282,12 +283,15 @@ function SeverityHero({ panelId, hub, events }) {
   // The legend or the total can cover more events than the rows listed (an
   // older payload counts over the whole window). The heading then gives that
   // number, so heading, legend, the note under the bars and Total events agree.
+  // Named for what the bars draw: when they hold fewer events than were
+  // counted, the title says how many.
+  const title = !unavailable && events.length > 0 && events.length < covered ? `Latest ${events.length.toLocaleString()} events by hour` : 'Threat events by hour'
   const headCount = !hub.data?.truncated && covered > countedOf(hub.data)
     ? `${covered.toLocaleString()} events`
     : sampleCountLabel(hub.data, 'events')
 
   return (
-    <Card panelId={panelId} span={6} fit={false} title="Threat events by hour" right={unavailable || !eventsKnown(hub.data) ? null : <span className="text-note text-muted">{headCount}</span>}>
+    <Card panelId={panelId} span={6} fit={false} title={title} right={unavailable || !eventsKnown(hub.data) ? null : <span className="text-note text-muted">{headCount}</span>}>
       {hub.loading ? (
         <ChartLoading type="timeBars" />
       ) : unavailable ? (
@@ -321,7 +325,7 @@ function SeverityHero({ panelId, hub, events }) {
                right-hand count uses. Recharts' default said `value : 0`. */
             <Chart
               type="timeBars"
-              label="Threat events by hour"
+              label={title}
               data={hourly.map(({ hour, ...row }) => ({ name: hour, ...row }))}
               unit="events"
             />
