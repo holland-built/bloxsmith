@@ -94,3 +94,23 @@ test('a long list keeps whole names on one line and can be filtered', async ({ p
   await panel.getByLabel('Filter threat insights').fill('nothing like this');
   await expect(panel).toContainText('No threat insights match');
 });
+
+// UX round 2: what needs a look leads the Threats tab.
+test('Threats opens on pending insights, Critical before High, above the charts', async ({ page }) => {
+  await installBaselineWorld(page);
+  const data = [
+    { insight_id: 'h', name: 'High one', severity: 'High', status: 'Needs Review', total_events: 1, date_created: '2026-12-26T00:00:00Z' },
+    { insight_id: 'd', name: 'Done one', severity: 'Critical', status: 'Resolved', total_events: 1, date_created: '2026-12-26T00:00:00Z' },
+    { insight_id: 'c', name: 'Critical one', severity: 'Critical', status: 'Needs Review', total_events: 1, date_created: '2026-12-25T00:00:00Z' },
+  ];
+  await page.route('**/api/insights-v2*', r => r.fulfill({ json: { data } }));
+  await page.goto('/#security');
+  await page.getByRole('tab', { name: /^Threats/ }).click();
+  const panel = page.locator('[data-panel-id="security-threat-insights"]');
+  await expect(panel.locator('tbody tr')).toHaveCount(3);
+  await expect(panel.locator('tbody tr').nth(0)).toContainText('Critical one');
+  await expect(panel.locator('tbody tr').nth(1)).toContainText('High one');
+  await expect(panel.locator('tbody tr').nth(2)).toContainText('Done one');
+  const ids = await page.getByRole('tabpanel').locator('[data-panel-id]').evaluateAll(all => all.map(el => el.getAttribute('data-panel-id')));
+  expect(ids[0]).toBe('security-threat-insights');
+});

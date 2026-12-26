@@ -160,3 +160,13 @@ test('old read rows are their own kind everywhere the log is counted', async () 
   assert.equal(eventWord(LOGGED_READ), 'Looked, no change')
   assert.equal(asLoggedReads(null), null)
 })
+
+test('a change names its item, or says the name was not recorded', async () => {
+  const { itemName } = await import('./auditWords.js')
+  assert.equal(itemName({ resource_name: 'app.example.', resource_id: 'dns/record/1' }), 'app.example.')
+  // The Portal's description stands in when it gave no name.
+  assert.equal(itemName({ resource_name: '', resource_desc: '10.0.0.5', resource_id: 'ipam/fixed_address/2f34e1ed-e8cb-4a1b-9c2d-0123456789ab' }), '10.0.0.5')
+  // A bare id is no name, wherever it sits.
+  assert.equal(itemName({ resource_name: '2f34e1ed-e8cb-4a1b-9c2d-0123456789ab', resource_id: 'ipam/fixed_address/2f34e1ed-e8cb-4a1b-9c2d-0123456789ab' }), '')
+  assert.equal(itemName({}), '')
+})

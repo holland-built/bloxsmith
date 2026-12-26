@@ -11,6 +11,7 @@ import EvidenceList, { StatusTag } from '../components/EvidenceList.jsx'
 import { ReportFacts } from '../components/Report.jsx'
 import { useReportAccount, useTook } from '../lib/reportRun.js'
 import { formatWhen } from '../lib/dates.js'
+import { useHashParams } from '../lib/hash.js'
 // How the shared list sits in a panel (.net-list), the same here as on Networks.
 import './Network.css'
 
@@ -155,6 +156,11 @@ function CheckSetup({ account }) {
   // no answer: unavailable, never "0 of 0".
   const checks = api.data?.checks?.length ? order(api.data.checks) : null
   const noneRan = !api.loading && !api.error && api.data != null && !checks
+  // Overview's "high setup problems" line opens the high ones to fix.
+  const params = useHashParams()
+  const high = params.severity === 'high'
+  // "Show every check" opens the whole list with no search left from before.
+  const fresh = params.all === '1'
   return (
     <div className="w-full px-6 py-5">
       <div className="ov-look">
@@ -169,10 +175,12 @@ function CheckSetup({ account }) {
           <Card key="bp-checks" panelId="bp-checks" via={api.via} span={6} className="net-list bp-list" panelName="Checks">
             {checks ? (
               <EvidenceList
-                stateKey="best-practices"
+                key={high ? 'high' : 'all'}
+                stateKey={high ? 'best-practices-high' : 'best-practices'}
+                start={fresh ? { find: '', group: '' } : undefined}
                 label="Checks"
-                summary="Problems first, then the checks that couldn't tell, then what passed."
-                rows={checkRows(checks)}
+                summary={high ? <>High problems to fix only. <a className="text-link underline" href="#best-practices?all=1">Show every check</a></> : "Problems first, then the checks that couldn't tell, then what passed."}
+                rows={checkRows(high ? checks.filter((c) => c.status === 'problem' && c.severity === 'high') : checks)}
                 alwaysFind
                 findLabel="Find a check or an affected item"
                 groupLabel="All results"

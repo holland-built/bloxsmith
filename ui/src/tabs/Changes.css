@@ -5,9 +5,11 @@
 
 .chg-table { table-layout: fixed; }
 .chg-table tbody tr:not(.chg-more, .calm-group) :is(th, td) { padding-block: 6px; }
-.chg-table .chg-kind, .chg-table .chg-did { width: 17%; }
-.chg-table .chg-result { width: 14%; }
-.chg-table .chg-when { width: 19%; }
+.chg-table .chg-kind, .chg-table .chg-did { width: 14%; }
+.chg-table .chg-item { width: 22%; }
+.chg-table .chg-result { width: 11%; }
+.chg-table .chg-when { width: 16%; }
+.chg-table .chg-name { overflow-wrap: anywhere; }
 .chg-table .chg-bad { color: var(--color-crit); font-weight: 500; }
 .chg-table .chg-more td { height: 40px; padding-block: 0; }
 
@@ -17,6 +19,9 @@
 .chg-counts .chg-count .chg-alarm { color: var(--ov-crit); }
 .chg-line { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
 .chg-do { color: var(--ov-muted) }
+/* A count that lists its changes: the number itself, underlined as a link. */
+.chg-pick { font: inherit; color: inherit; text-decoration: underline; text-underline-offset: 2px; cursor: pointer }
+.chg-pick[aria-pressed="true"] { text-decoration-thickness: 2px }
 
 /* The row limit: a grey note, never a warning colour. */
 .chg-cap { display: inline-flex; align-items: center; gap: 6px }

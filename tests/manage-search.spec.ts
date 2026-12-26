@@ -40,6 +40,8 @@ test('a record past the first 200 can be shown, re-checked and deleted', async (
   await expect(card.getByRole('button', { name: 'Show 200 more' })).toHaveCount(0);
 
   const row = card.locator('.rounded-surface.border.border-border.p-2').filter({ hasText: '10.0.1.0' });
+  // A record's Delete is inside its Edit.
+  await row.getByRole('button', { name: 'Edit' }).click();
   await row.getByRole('button', { name: 'Delete' }).click();
   await expect(row.getByText('This deletes A host250 -> 10.0.1.0')).toBeVisible();
   const reread = seen.find((u) => u.searchParams.get('name'));

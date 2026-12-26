@@ -7,8 +7,7 @@ import { useApi } from '../../lib/api.js'
 import { changeWords, isAutomatic, resultWord, whoName } from '../../lib/auditWords.js'
 import { isFailure, recentLines, ROW_CAP, shortActor } from '../../lib/changes.js'
 import { formatTime, formatDay, updatedWords } from '../../lib/dates.js'
-import { ageWords, attentionRows } from '../../lib/inboxRows.js'
-import { allClear, headingWords, measuredNetworks, pageVerdict, rankProblems, uncheckedServices, unsureHosts } from './model.js'
+import { ageWords } from '../../lib/inboxRows.js'
 import { useTick } from './useTick.js'
 import './Briefing.css'
 
@@ -19,10 +18,33 @@ function Sign({ critical, size = 20 }) {
   </svg>
 }
 
+// Zones shown before "Show N more", which opens the rest in place.
+const ZONES_SHOWN = 10
+
+/** Many zones with one issue: one line, then each zone with its DNS view, one click away. */
+function Group({ row, age }) {
+  const [all, setAll] = useState(false)
+  const zones = all ? row.zones : row.zones.slice(0, ZONES_SHOWN)
+  return <div data-problem={row.key} data-group="">
+    <div className="ov-line ov-group-head">
+      <Sign critical={row.sev === 'crit'} />
+      <span><strong>{row.title}</strong>{row.sub && <small>{row.sub}</small>}</span>
+      <small data-age="">{age}</small>
+      <a className="ov-go" href={row.href}>{row.action}</a>
+    </div>
+    <ul className="ov-group" style={{ gridTemplateRows: `repeat(${Math.ceil(zones.length / 2)}, auto)` }}>
+      {zones.map(z => <li key={z.href ?? z.name}><a href={z.href}>{z.name}</a>{z.view && <small>{z.view}</small>}</li>)}
+    </ul>
+    {row.zones.length > ZONES_SHOWN && <button type="button" className="ov-more" aria-expanded={all} onClick={() => setAll(!all)}>
+      {all ? 'Show fewer' : `Show ${(row.zones.length - ZONES_SHOWN).toLocaleString()} more`}</button>}
+  </div>
+}
+
 function Problem({ row, now }) {
   const [open, setOpen] = useState(false)
   // Nothing when the data has no time: a dash would read as a value.
   const age = row.until ? ageWords(row.until - now / 1000) : row.seen ? ageWords(now / 1000 - row.seen) : ''
+  if (row.zones) return <Group row={row} age={age} />
   const label = <>
     {row.sev === 'note' ? <span className="text-muted" aria-label="Note">ⓘ</span> : <Sign critical={row.sev === 'crit'} />}
     <span><strong>{row.title}</strong>{row.sub && <small>{row.sub}</small>}</span>
@@ -63,7 +85,7 @@ function Recent() {
 // Up to this many problems show at once; the rest open in place.
 const SHOWN = 5
 
-export default function Briefing({ board, services, licenses, summary, incidentDetails }) {
+export default function Briefing({ board, list, incidentDetails }) {
   useTick()
   const [all, setAll] = useState(!!incidentDetails)
   const [account, setAccount] = useState(0)
@@ -72,17 +94,10 @@ export default function Briefing({ board, services, licenses, summary, incidentD
     setAccount(n => n + 1)
   })
   const now = Date.now()
-  const problems = rankProblems(board, now / 1000)
-  const rows = attentionRows(board, problems, measuredNetworks(board.inventory.subnets), licenses.data?.licenses ?? [], now)
-  const verdict = pageVerdict(services, board.board.find(b => b.name === 'Other')?.issues)
-  const clear = allClear({ verdict, problems, board })
-  const unchecked = uncheckedServices(services)
-  if (!unchecked.includes('Hosts') && unsureHosts(board.inventory.hosts).length) unchecked.push('Hosts')
-  const head = headingWords({ board, rows, clear, unchecked, licenses, summary })
+  const { rows, head, count: menuCount } = list
   const at = board.inventory.readAtRef.current
   const header = document.getElementById('calm-time')
   const shown = all ? rows : rows.slice(0, SHOWN)
-  const menuCount = head.state === 'checking' ? null : head.count ?? 0
   useEffect(() => setProblemCount(menuCount), [menuCount])
   return <>
     {header && at && createPortal(board.inventory.stale ? 'Earlier inventory' : updatedWords(at, now), header)}

@@ -224,3 +224,33 @@ func TestWriteStatusSaysWhichWayAWriteWouldGo(t *testing.T) {
 		t.Fatalf("after a refusal the write goes by the API with the reason, got %v", got)
 	}
 }
+
+// The palette's record lookup (GET /api/search/dns?q=…&brief=1) is read
+// through the MCP first, like every other read: it asks for one short list
+// with no page totals, which the MCP can answer. The search page's own
+// lookup still needs the total, so it says why it used the API.
+func TestPaletteRecordLookupTriesTheMCPFirst(t *testing.T) {
+	var refuse atomic.Bool
+	srv := viaUpstream(t, &refuse)
+	d := viaDeps(srv)
+	d.Rest = d.Rest.WithRouter(mcp.NewRouter(srv.URL+"/mcp").WithChecked("/api/ddi/v1/dns/record"))
+	h := d.withPinnedTenant(http.HandlerFunc(d.searchDNS))
+
+	rr := httptest.NewRecorder()
+	h.ServeHTTP(rr, httptest.NewRequest("GET", "/api/search/dns?q=fileshare&brief=1", nil))
+	if v := viaOf(t, rr); v["mcp"] != float64(1) || v["api"] != float64(0) {
+		t.Fatalf("the palette lookup must go through the MCP, got %v (%s)", v, rr.Body.String())
+	}
+	var body map[string]any
+	_ = json.Unmarshal(rr.Body.Bytes(), &body)
+	if body["availability"] != "ok" {
+		t.Fatalf("want availability ok, got %s", rr.Body.String())
+	}
+
+	refuse.Store(true)
+	rr = httptest.NewRecorder()
+	h.ServeHTTP(rr, httptest.NewRequest("GET", "/api/search/dns?q=other&brief=1", nil))
+	if v := viaOf(t, rr); v["api"] != float64(1) || v["why"] == "" {
+		t.Fatalf("a fallback must say why, got %v", v)
+	}
+}

@@ -13,6 +13,7 @@
 // (csp.go `_order_by: created_at desc`) and never appears on a row, so no rule
 // below may read it.
 
+import { formatTime } from './dates.js'
 import { isAccountCheck, isAutomatic, isRead, jobName, pluralWord, resourceWord } from './auditWords.js'
 
 export const DAY_MS = 24 * 60 * 60 * 1000
@@ -123,7 +124,7 @@ export function capNotice(payload) {
     capped,
     cap: ROW_CAP,
     text: capped
-      ? `Showing only ${FEED_PROMISE}. Older changes from these 24 hours exist but aren't on this screen.`
+      ? `Showing only ${FEED_PROMISE}. Older changes from these 24 hours, if there are any, weren't read.`
       : '',
   }
 }
@@ -135,7 +136,7 @@ export function capNotice(payload) {
  */
 export function emptyFeedWords(payload) {
   return payload?.truncated === true
-    ? `No changes in the latest ${ROW_CAP} events. Older events from these 24 hours weren't read.`
+    ? `No changes in the newest ${ROW_CAP} entries. Older changes from these 24 hours, if any, weren't read.`
     : 'Nothing changed in the last 24 hours.'
 }
 
@@ -392,13 +393,21 @@ export function formatSpanShort(ms) {
  * last 24 hours. Capped at ROW_CAP, it read only back to the oldest row it got,
  * so the label names that real reach instead of "last 24 hours".
  */
+const sameDay = (a, b) => new Date(a).toDateString() === new Date(b).toDateString()
+
+/** The changes a count tile counted ([] for a tile that counts people, or none). */
+export function bandRows(band, key) {
+  return (Array.isArray(band) ? band : []).find((c) => c.key === key)?.rows ?? []
+}
+
 export function windowLabel({ truncated = false, rows = [], nowMs } = {}) {
   if (!truncated) return { capped: false, text: 'Last 24 hours', tip: `Every change in the last 24 hours, up to ${ROW_CAP}.` }
   const span = dataSpan(rows)
   if (span.earliestMs == null) return { capped: true, text: 'Window unknown', tip: capNotice({ truncated: true }).text }
   return {
     capped: true,
-    text: `Last ${formatSpanShort(nowMs - span.earliestMs)} only`,
+    // The clock time it starts at, so the reader sees where the list stops.
+    text: `Since ${sameDay(span.earliestMs, nowMs) ? '' : 'yesterday '}${formatTime(span.earliestMs)} only (last ${formatSpanShort(nowMs - span.earliestMs)})`,
     tip: `The list goes back to ${formatClock(span.earliestTs)}. ${capNotice({ truncated: true }).text}`,
   }
 }

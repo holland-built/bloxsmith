@@ -79,7 +79,26 @@ test.describe('ManageRecordsPanel', () => {
 
     const aRow = rowLocator(page, a.dns_rdata);
     await expect(aRow.getByRole('button', { name: 'Edit' })).toBeVisible();
+    // Delete is inside Edit, never beside it.
+    await expect(aRow.getByRole('button', { name: 'Delete' })).toHaveCount(0);
+    await aRow.getByRole('button', { name: 'Edit' }).click();
     await expect(aRow.getByRole('button', { name: 'Delete' })).toBeVisible();
+  });
+
+  // UX round 2: the list names its columns, and a long SRV name wraps.
+  test('the record list names its columns and wraps a long name instead of cutting it off', async ({ page }) => {
+    await stubZones(page);
+    await stubIpamPickers(page);
+    const srv = { id: 'rec-srv', type: 'SRV', name_in_zone: '_ldap._tcp.24cbd7ee-1a2b-4c5d-8e9f-0123456789ab._sites.dc', ttl: 600, dns_rdata: '0 100 389 dc2.example.com.', comment: '' };
+    await page.route('**/api/dns/records*', (route) => route.fulfill({ json: { records: [srv] } }));
+    await page.goto('/#selfservice');
+    await selectZone(page);
+    await expect(page.locator('[data-record-heads]')).toHaveText(/Name\s*Type\s*TTL\s*Value\s*Comment/);
+    const name = rowLocator(page, srv.dns_rdata).locator('[data-record-name]');
+    await expect(name).toHaveText(srv.name_in_zone);
+    // Wrapped, not clipped: every letter is painted inside the box.
+    const [scroll, client] = await name.evaluate((el) => [el.scrollWidth, el.clientWidth]);
+    expect(scroll).toBeLessThanOrEqual(client);
   });
 
   test('truncation note shown for {truncated:true}', async ({ page }) => {
@@ -229,6 +248,7 @@ test.describe('ManageRecordsPanel', () => {
     await selectZone(page);
 
     const row = rowLocator(page, rec.dns_rdata);
+    await row.getByRole('button', { name: 'Edit', exact: true }).click();
     await row.getByRole('button', { name: 'Delete', exact: true }).click();
 
     await expect(row.getByRole('button', { name: 'Confirm delete' })).toBeVisible();
@@ -253,14 +273,39 @@ test.describe('ManageRecordsPanel', () => {
     await selectZone(page);
 
     const row = rowLocator(page, rec.dns_rdata);
+    await row.getByRole('button', { name: 'Edit', exact: true }).click();
     await row.getByRole('button', { name: 'Delete', exact: true }).click();
     await expect(row.getByRole('button', { name: 'Confirm delete' })).toBeVisible();
 
     await page.waitForTimeout(4300); // a real wait: there used to be a 4000ms auto-disarm timer
 
     await expect(row.getByRole('button', { name: 'Confirm delete' })).toBeVisible();
-    await row.getByRole('button', { name: 'Cancel' }).click();
+    // The confirm's own Cancel; the open Edit form's button also says Cancel.
+    await row.getByRole('group', { name: /This deletes/ }).getByRole('button', { name: 'Cancel', exact: true }).click();
     await expect(row.getByRole('button', { name: 'Confirm delete' })).toHaveCount(0);
+    expect(deletes).toHaveLength(0);
+  });
+
+  test('cancelling a Delete keeps what was typed in Edit', async ({ page }) => {
+    await stubZones(page);
+    await stubIpamPickers(page);
+    const rec = { id: 'rec-keep', type: 'A', name_in_zone: 'www', ttl: 300, dns_rdata: '192.0.2.12', comment: 'old' };
+    await page.route('**/api/dns/records*', (route) => route.fulfill({ json: { records: [rec] } }));
+    const deletes = await stubMadeDelete(page);
+
+    await page.goto('/#selfservice');
+    await selectZone(page);
+    const row = rowLocator(page, rec.dns_rdata);
+    await row.getByRole('button', { name: 'Edit', exact: true }).click();
+    await row.getByLabel('Comment', { exact: true }).fill('typed, not saved');
+    const del = row.getByRole('button', { name: 'Delete', exact: true });
+    await del.click();
+    const box = row.getByRole('group', { name: /This deletes/ });
+    await expect(box).toBeVisible();
+    await box.getByRole('button', { name: 'Cancel', exact: true }).click();
+    await expect(box).toHaveCount(0);
+    await expect(del).toBeFocused();
+    await expect(row.getByLabel('Comment', { exact: true })).toHaveValue('typed, not saved');
     expect(deletes).toHaveLength(0);
   });
 });

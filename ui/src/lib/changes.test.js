@@ -4,6 +4,7 @@ import test from 'node:test'
 import {
   automatedLine,
   capNotice,
+  emptyFeedWords as emptyFeedWordsSync,
   peopleCapNotice,
   dataSpan,
   feedState,
@@ -531,7 +532,7 @@ test('a capped feed names the window it really covers, never "last 24 hours"', (
   const rows = [{ ts: new Date(NOW - 49 * 60 * 1000).toISOString() }, { ts: new Date(NOW - 60 * 1000).toISOString() }]
   const w = windowLabel({ truncated: true, rows, nowMs: NOW })
   assert.equal(w.capped, true)
-  assert.equal(w.text, 'Last 49 min only')
+  assert.match(w.text, /^Since \d{1,2}:\d\d\s?[AP]M only \(last 49 min\)$/)
   assert.doesNotMatch(w.text, /24 hours/)
   assert.match(w.tip, /500/)
 })
@@ -600,5 +601,36 @@ test('an account check is not a change', async () => {
 test('an empty list says nothing changed only when nothing was cut off', async () => {
   const { emptyFeedWords } = await import('./changes.js')
   assert.equal(emptyFeedWords({ truncated: false }), 'Nothing changed in the last 24 hours.')
-  assert.equal(emptyFeedWords({ truncated: true }), "No changes in the latest 500 events. Older events from these 24 hours weren't read.")
+  assert.equal(emptyFeedWords({ truncated: true }), "No changes in the newest 500 entries. Older changes from these 24 hours, if any, weren't read.")
+})
+
+// ---------- UX round 2 (2026-12-26) ----------
+
+test('the cap note never claims older changes exist: it cannot know', () => {
+  for (const text of [capNotice({ truncated: true }).text, emptyFeedWordsSync({ truncated: true })]) {
+    assert.doesNotMatch(text, /\bexist\b(?! )|exist but/i)
+    assert.doesNotMatch(text, /\brows?\b|capped|events?\b/i)
+    assert.match(text, /if (there are|any)/i)
+  }
+})
+
+test('a capped feed names the time it starts at, not only how long it covers', () => {
+  const start = new Date(NOW - (2 * 60 + 14) * 60 * 1000)
+  const rows = [{ ts: start.toISOString() }, { ts: new Date(NOW - 60 * 1000).toISOString() }]
+  const w = windowLabel({ truncated: true, rows, nowMs: NOW })
+  assert.match(w.text, new RegExp(`^Since .*${start.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} only`))
+  assert.match(w.text, /2 h 14 min/)
+})
+
+test('a count tile picks the changes it counted', async () => {
+  const { bandRows } = await import('./changes.js')
+  const rows = [
+    { ts: localTs(12, 0), user: 'u1', action: 'DELETE', result: 'success', resource: 'z' },
+    { ts: localTs(12, 1), user: 'u1', action: 'UPDATE', result: 'failed: denied', resource: 'z' },
+    { ts: localTs(13, 0), user: 'u2', action: 'UPDATE', result: 'success', resource: 'z' },
+  ]
+  const band = notability(rows, { truncated: false })
+  assert.deepEqual(bandRows(band, 'deletions').map((r) => r.action), ['DELETE'])
+  assert.deepEqual(bandRows(band, 'failures').map((r) => r.result), ['failed: denied'])
+  assert.deepEqual(bandRows(band, 'nope'), [])
 })

@@ -9,7 +9,7 @@ import { formatDay, formatTime, formatWhen, parseHour } from '../../lib/dates.js
 import { reading } from '../../lib/dnsCompare.js'
 import { fmtShare } from '../../lib/dnsHealth.js'
 import { itemHref } from '../../lib/itemHref.js'
-import { zonesWithIssues } from '../../lib/inboxRows.js'
+import { attentionRows, zonesWithIssues } from '../../lib/inboxRows.js'
 import { networkUse } from '../../lib/networkUse.js'
 import { categoryWord, hostStatusWord, issueWord } from '../../lib/plainWords.js'
 import { PROBLEM_SEV, SEV_WORD } from '../../lib/severity.js'
@@ -696,7 +696,7 @@ const said = (names, words, noun = 'readings') => (names.length > 2 ? `${names.l
  * shows a tick before every read has answered. `scope` is what was read and
  * `beside` what was not.
  */
-export function headingWords({ board, rows, clear, unchecked = [], licenses, summary }) {
+export function headingWords({ board, rows, clear, unchecked = [], licenses, summary, others = [] }) {
   const sources = board.sources ?? []
   const licensesDown = !!licenses && !licenses.loading && (!licenses.data || licenses.data.status === 'error')
   const staleLicenses = !licensesDown && !!licenses?.data && !!licenses.error
@@ -710,12 +710,30 @@ export function headingWords({ board, rows, clear, unchecked = [], licenses, sum
   const scope = board.inventory?.stale ? 'Earlier inventory' : board.feedDown ? 'Inventory unavailable' : board.data && checked ? 'Checked ' + checked : ''
   const beside = [failed.length && said(failed, 'not checked'),
     short.length ? said(short, 'not fully checked', 'services') : shortReads.length && said(shortReads, 'not fully checked'),
-    staleLicenses && 'Licenses not fully checked'].filter(Boolean).join(' · ')
-  const unsure = !!(failed.length || short.length || shortReads.length || staleLicenses)
+    staleLicenses && 'Licenses not fully checked', others.length && said(others, 'not fully checked')].filter(Boolean).join(' · ')
+  const unsure = !!(failed.length || short.length || shortReads.length || staleLicenses || others.length)
   if (loading) return { state: 'checking', title: 'Checking…', scope, beside }
   const count = rows.filter(row => row.sev !== 'note').length
   if (count) return { state: 'need', title: count === 1 ? '1 thing needs you' : `${count} things need you`, count, scope, beside }
   if (rows.length) return { state: 'note', title: rows.length === 1 ? '1 note' : `${rows.length} notes`, scope, beside }
   if (clear && !unsure) return { state: 'clear', title: '✓ All clear', scope, beside }
   return { state: 'unsure', title: 'Not fully checked', scope, beside }
+}
+
+/**
+ * Overview's "needs you" list and its count, worked out once: the side menu's
+ * number, the heading and Morning review all read this, so they cannot differ.
+ * `extra` holds the rows from other pages (otherPageRows), and `others` the
+ * names of those pages not read whole (otherPageReads). `count` is null
+ * while a reading is still on its way.
+ */
+export function overviewList({ board, services, licenses, summary, extra = [], others = [], now = Date.now() }) {
+  const problems = rankProblems(board, now / 1000)
+  const rows = attentionRows(board, problems, measuredNetworks(board.inventory.subnets), licenses.data?.licenses ?? [], now, extra)
+  const verdict = pageVerdict(services, board.board.find((b) => b.name === 'Other')?.issues)
+  const clear = allClear({ verdict, problems, board })
+  const unchecked = uncheckedServices(services)
+  if (!unchecked.includes('Hosts') && unsureHosts(board.inventory.hosts).length) unchecked.push('Hosts')
+  const head = headingWords({ board, rows, clear, unchecked, licenses, summary, others })
+  return { rows, head, count: head.state === 'checking' ? null : head.count ?? 0 }
 }

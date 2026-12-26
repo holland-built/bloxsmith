@@ -100,7 +100,15 @@ func (d *Deps) registerCSPRoutes(mux router) {
 
 	mux.HandleFunc("GET /api/best-practices", func(w http.ResponseWriter, r *http.Request) {
 		defer d.recover500(w, r, "/api/best-practices")
-		d.json(w, r, 200, d.dash(r).BestPractices(r.Context()))
+		// Overview asks with cached=1 on every refresh: the setup check runs many
+		// reads, so it shares one result for five minutes. The Setup check page
+		// itself reads fresh.
+		svc := d.dash(r)
+		if r.URL.Query().Get("cached") == "1" {
+			d.json(w, r, 200, svc.CachedReadFor("/api/best-practices", 5*time.Minute, dashboard.SetupCheckWhole, func() map[string]any { return svc.BestPractices(r.Context()) }))
+			return
+		}
+		d.json(w, r, 200, svc.BestPractices(r.Context()))
 	})
 
 	mux.HandleFunc("GET /api/csp/discovery-status", func(w http.ResponseWriter, r *http.Request) {
@@ -168,7 +176,13 @@ func (d *Deps) registerCSPRoutes(mux router) {
 	// worked (dashboard/connectors.go). Read-only.
 	mux.HandleFunc("GET /api/csp/asset-connectors", func(w http.ResponseWriter, r *http.Request) {
 		defer d.recover500(w, r, "/api/csp/asset-connectors")
-		d.json(w, r, 200, d.dash(r).FetchConnectorHealth(r.Context()))
+		// Overview asks with cached=1 on every refresh, and shares one read a minute.
+		svc := d.dash(r)
+		if r.URL.Query().Get("cached") == "1" {
+			d.json(w, r, 200, svc.CachedReadFor("/api/csp/asset-connectors", time.Minute, nil, func() map[string]any { return svc.FetchConnectorHealth(r.Context()) }))
+			return
+		}
+		d.json(w, r, 200, svc.FetchConnectorHealth(r.Context()))
 	})
 
 	// The Visibility Assessment's data.json, as a file to save and upload to

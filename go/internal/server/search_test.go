@@ -517,6 +517,13 @@ func TestSearchDNSFilterFieldsAndNoZoneClause(t *testing.T) {
 			want: `absolute_name_spec=="app-01-prod.acme.corp." or dns_rdata=="app-01-prod.acme.corp."`,
 		},
 		{
+			// A short name ("fileshare") is the record's name in its zone, so
+			// it is matched there too, in every zone.
+			name: "short-name-matches-the-name-in-its-zone",
+			q:    "fileshare",
+			want: `absolute_name_spec=="fileshare" or dns_rdata=="fileshare" or absolute_name_spec=="fileshare." or dns_rdata=="fileshare." or name_in_zone=="fileshare"`,
+		},
+		{
 			name: "ip-query-searches-rdata-too",
 			q:    "10.4.0.53",
 			want: `absolute_name_spec=="10.4.0.53" or dns_rdata=="10.4.0.53" or absolute_name_spec=="10.4.0.53." or dns_rdata=="10.4.0.53."`,
@@ -541,7 +548,8 @@ func TestSearchDNSFilterFieldsAndNoZoneClause(t *testing.T) {
 			if gotFilter != tc.want {
 				t.Fatalf("_filter = %q, want %q", gotFilter, tc.want)
 			}
-			if strings.Contains(gotFilter, "zone==") {
+			// name_in_zone is a record's own name, not a zone: only a bare zone== clause is one.
+			if strings.HasPrefix(gotFilter, "zone==") || strings.Contains(gotFilter, " zone==") {
 				t.Fatalf("_filter contains a zone clause (%q) — that turns the estate-wide search back into a zone listing", gotFilter)
 			}
 			if strings.Contains(gotFilter, "absolute_name_in_zone") {

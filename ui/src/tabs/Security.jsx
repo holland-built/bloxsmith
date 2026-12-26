@@ -163,10 +163,11 @@ export default function Security({ pages = [] }) {
   const reading = landing ? landingHub : hub
   const tabs = [
     { id: 'requests', name: 'Requests', children: requests, asked: landing, failed: hero && (reading.dead ? NOT_READ : reading.old ? 'Older reading' : null) },
+    // The insights waiting on a review lead; the charts follow.
     group('threats', 'Threats', [
+      [failedWord(currentInsights, !!currentInsights.data?.unavailable), <ThreatInsights key="security-threat-insights" panelId="security-threat-insights" feed={currentInsights} />],
       [hubFailed, hero],
       [failedWord(threats, threats.data?.status === 'error'), <ThreatFeed key="security-threat-feed-activity" panelId="security-threat-feed-activity" threats={threats} />],
-      [failedWord(currentInsights, !!currentInsights.data?.unavailable), <ThreatInsights key="security-threat-insights" panelId="security-threat-insights" feed={currentInsights} />],
       [failedWord(insights, insights.data?.availability === 'error'), <InsightsPanel key="security-soc-insights" panelId="security-soc-insights" insights={insights} />],
       [failedWord(lookalikes, !!lookalikes.data?.unavailable && !lookalikes.data.not_entitled), <LookalikeTable key="security-lookalike-domains" panelId="security-lookalike-domains" lookalikes={lookalikes} />],
       [failedWord(axur, !!axur.data?.unavailable), <AxurPanel key="security-axur-incidents" panelId="security-axur-incidents" axur={axur} />],
@@ -280,16 +281,22 @@ function SeverityHero({ panelId, hub, events }) {
   const legend = SEV_ORDER.reduce((n, s) => n + (Number(counts[s]) || 0), 0)
   const covered = eventsCovered(hub.data)
   const otherSev = covered - legend
-  const barsNote = shownNote(hub.data, 'events', covered)
   // The legend or the total can cover more events than the rows listed (an
   // older payload counts over the whole window). The heading then gives that
   // number, so heading, legend, the note under the bars and Total events agree.
+  // Named for what the bars draw: when they hold fewer events than were
+  // counted, the title says how many.
+  // Only events with a time are drawn, so only those are counted here.
+  const placed = hourly.reduce((n, b) => n + b.value, 0)
+  // The note under the bars counts the same drawn events as the title.
+  const barsNote = shownNote(hub.data && { ...hub.data, returned: placed }, 'events', covered)
+  const drawn = !unavailable && placed > 0 && placed < covered ? placed : 0
   const headCount = !hub.data?.truncated && covered > countedOf(hub.data)
     ? `${covered.toLocaleString()} events`
     : sampleCountLabel(hub.data, 'events')
 
   return (
-    <Card panelId={panelId} span={6} fit={false} title="Threat events by hour" right={unavailable || !eventsKnown(hub.data) ? null : <span className="text-note text-muted">{headCount}</span>}>
+    <Card panelId={panelId} span={6} fit={false} title={drawn ? `Latest ${drawn.toLocaleString()} events by hour` : 'Threat events by hour'} right={unavailable || !eventsKnown(hub.data) ? null : <span className="text-note text-muted">{headCount}</span>}>
       {hub.loading ? (
         <ChartLoading type="timeBars" />
       ) : unavailable ? (

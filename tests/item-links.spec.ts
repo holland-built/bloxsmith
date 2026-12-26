@@ -164,3 +164,20 @@ test('the chooser says it is cut off and loads the rest', async ({ page }) => {
   await expect(chooser.getByRole('link')).toHaveCount(3);
   await expect(chooser.getByRole('button', { name: 'Load more' })).toHaveCount(0);
 });
+
+// UX round 2: a zone's own page explains its cache-time warning and opens its
+// records with the zone and view already picked.
+test('a zone page says why its cache time is a problem and opens its records', async ({ page }) => {
+  await page.route('**/api/item/zone?*', (r) => r.fulfill({ json: { availability: 'ok', offset: 0, rows: [{
+    id: 'dns/auth_zone/z9', fqdn: 'aws.private.', view: 'dns/view/v1', view_name: 'Internal DNS', primary_type: 'cloud', disabled: false,
+    ttl: 28800, neg_ttl: 86400, issues: ['High Neg-TTL'], anomaly: true,
+  }] } }));
+  await page.goto('/#dossier?kind=zone&q=aws.private.&id=dns%2Fauth_zone%2Fz9');
+  const zone = page.locator('[data-item-page="zone"]');
+  const details = zone.locator('[data-item-details]');
+  await expect(details).toContainText('remembers "not found" too long');
+  await expect(details).toContainText('Negative TTL1 day');
+  await expect(details).toContainText('Default TTL8 hours');
+  await expect(zone.locator('[data-zone-why]')).toContainText('Over 1 hour counts as too long.');
+  await expect(zone.getByRole('link', { name: 'Edit its records' })).toHaveAttribute('href', /job=records&zone=aws\.private&view=Internal\+DNS&zone_id=dns%2Fauth_zone%2Fz9/);
+});

@@ -10,7 +10,11 @@ function TabPanel({ active, children, ...props }) {
 
 export default function PageTabs({ tabs, label, value, onChange, children: page }) {
   const prefix = useId()
-  const [selected, select] = useState(tabs[0]?.id)
+  // A link can open one tab: #assets?tab=connections.
+  const [selected, select] = useState(() => {
+    const asked = new URLSearchParams(location.hash.split('?')[1] ?? '').get('tab')
+    return tabs.some(t => t.id === asked) ? asked : tabs[0]?.id
+  })
   const [previous, remember] = useState({})
   // A repeated link to the same panel carries a fresh request, as in Fold.
   if (tabs.some(({ id, asked }) => asked !== previous[id])) {

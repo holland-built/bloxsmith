@@ -755,7 +755,7 @@ const BEST_PRACTICES = {
     {
       id: 'hosts-down', severity: 'high', status: 'problem', title: '1 on-prem host is offline or in error',
       why: "A host that's down serves nothing.", link: '#infra',
-      items: [{ name: 'baseline-host-c', detail: 'offline' }],
+      items: [{ id: 'infra/host/baseline-3', name: 'baseline-host-c', detail: 'offline' }],
     },
     {
       id: 'gm-resilience', severity: 'high', status: 'unknown', title: 'Grid Masters with no HA and no candidate', why: 'A lone Grid Master is a single point of failure.', items: [],
@@ -894,6 +894,10 @@ const PER_PAGE: Record<string, Handler[]> = {
     { method: 'GET', path: '/api/hub/security', body: HUB_SECURITY, required: true },
     { method: 'GET', path: '/api/hub/health', body: HUB_HEALTH, required: true },
     { method: 'GET', path: '/api/incidents', body: INCIDENTS, required: true },
+    // What other pages show as broken, which Overview lists too.
+    { method: 'GET', path: '/api/csp/asset-connectors', body: ASSET_CONNECTORS },
+    { method: 'GET', path: '/api/best-practices', body: BEST_PRACTICES },
+    { method: 'GET', path: '/api/insights-v2', body: { data: [] } },
   ],
   daily: [{ method: 'GET', path: '/api/hub/security', body: HUB_SECURITY, required: true }],
   'best-practices': [{ method: 'GET', path: '/api/best-practices', body: BEST_PRACTICES, required: true }],
@@ -1092,6 +1096,25 @@ export const ALL_PAGES = '*';
  * purpose — just calls page.route for that path inside the test body; Playwright
  * matches handlers newest-first, so the specific one wins over this catch-all.
  */
+/**
+ * Nothing wrong on the other pages Overview lists from: no failing device sync,
+ * no high setup problem, no critical threat insight. The baseline has the first
+ * two, so a test that counts Overview's lines for one cause quiets them.
+ */
+export async function quietElsewhere(page: Page) {
+  await page.route('**/api/csp/asset-connectors*', (r) => json(r, { availability: 'ok', counts: {}, connectors: [] }));
+  // A reply with no checks proves nothing, so one check that passed.
+  await page.route('**/api/best-practices*', (r) => json(r, { checks: [{ id: 'quiet', severity: 'high', status: 'passed', title: 'Nothing to fix', items: [] }] }));
+  await page.route('**/api/insights-v2*', (r) => json(r, { data: [] }));
+}
+
+/** Overview with nothing open but what the inventory and the events say: Morning review counts its list. */
+export async function quietOverview(page: Page) {
+  await quietElsewhere(page);
+  await page.route('**/api/incidents', (r) => json(r, { incidents: [], signals: [] }));
+  await page.route('**/api/hub/health*', (r) => json(r, ['DNS', 'DHCP', 'Security'].map((name) => ({ name, status: 'ok', statusLabel: 'healthy', meta: '2/2 online', availability: 'ok' }))));
+}
+
 export async function installBaselineWorld(page: Page): Promise<FixtureSession> {
   await page.clock.setFixedTime(FIXED_NOW);
   return installFixtures(page, ALL_PAGES);

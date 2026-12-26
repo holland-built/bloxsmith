@@ -24,3 +24,17 @@ test('an unreported insight count differs from a measured zero', () => {
   assert.equal(insightCount(null), 'Unknown')
   assert.equal(insightCount(undefined), 'Unknown')
 })
+
+test('pending threat insights come first, worst severity first, then newest', async () => {
+  const { insightOrder } = await import('./iq.js')
+  const rows = [
+    { name: 'high old', severity: 'High', status: 'Needs Review', date_created: '2026-12-20T00:00:00Z' },
+    { name: 'critical done', severity: 'Critical', status: 'Resolved', date_created: '2026-12-26T00:00:00Z' },
+    { name: 'high new', severity: 'High', status: 'Needs Review', date_created: '2026-12-26T00:00:00Z' },
+    { name: 'critical', severity: 'CRITICAL', status: 'Needs Review', date_created: '2026-12-25T00:00:00Z' },
+    { name: 'medium', severity: 'Medium', status: 'In progress', date_created: '2026-12-26T00:00:00Z' },
+  ]
+  assert.deepEqual(insightOrder(rows).map((r) => r.name), ['critical', 'high new', 'high old', 'medium', 'critical done'])
+  assert.equal(insightOrder(rows)[0], rows[3], 'rows are reordered, not copied')
+  assert.deepEqual(insightOrder(undefined), [])
+})

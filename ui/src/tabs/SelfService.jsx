@@ -882,6 +882,7 @@ export function ManageRecordsPanel({ start = {}, ro = false }) {
   // Delete opens a confirm box after re-reading the row, so the box shows the
   // current identity. The button itself only opens and closes the box.
   const [armedId, setArmedId] = useState(null)
+  const [deleting, setDeleting] = useState(false)
   const [armLabel, setArmLabel] = useState('')
   const [armed, setArmed] = useState(null) // the record as the check found it
   const confirmRef = useRef(null)
@@ -943,11 +944,14 @@ export function ManageRecordsPanel({ start = {}, ro = false }) {
     const what = `Delete DNS record ${recordSaid(row)}`
     closeConfirm()
     setDeleteError(null)
+    // The Edit form can still be open, so the "Deleting" line asks this, not it.
+    setDeleting(true)
     change.begin(what, zoneId)
     confirmDelete('dns_record', row.id, confirmRef.current)
       .catch(() => ({ ok: false, status: 0, data: null }))
       .then(({ ok, status: code, data }) => {
         const j = data || {}
+        setDeleting(false)
         if (!ok || !data || j.error || j.ok === false) {
           const text = deleteFailure(code, data, 'delete the record', 'The record was not deleted.')
           setDeleteError(text)
@@ -1014,11 +1018,21 @@ export function ManageRecordsPanel({ start = {}, ro = false }) {
         <>
           <FetchError error={recordsApi.error} stale={records.length > 0} what="DNS records" />
           {deleteError && <div role="alert" className="text-note mb-2" style={{ color: toneOf(change) }}>{deleteError}</div>}
-          {change.sending && !editingId && <p role="status" className="text-note mb-2">Deleting the record…</p>}
+          {change.sending && (deleting || !editingId) && <p role="status" className="text-note mb-2">Deleting the record…</p>}
           {!deleteError && panelMessage && <div role="status" className="text-note mb-2" style={{ color: COLORS.ok }}>{panelMessage}</div>}
           {note && <div className="text-note text-dim mb-2">{note}</div>}
           {!recordsApi.loading && !recordsApi.error && records.length === 0 && <Empty>{search.term ? 'no records match that search' : 'no records in this zone'}</Empty>}
           {records.length > 0 && (
+            <>
+            {/* Column names, on the same widths as the rows below, and above the
+                scrolling list so they stay in view. */}
+            <div data-record-heads="" className="flex flex-wrap items-center gap-2 px-2 pb-1 text-note text-muted">
+              <span className="w-[110px] shrink-0">Name</span>
+              <span className="w-[50px] shrink-0">Type</span>
+              <span className="w-[45px] shrink-0">TTL</span>
+              <span className="flex-[2] min-w-0">Value</span>
+              <span className="flex-1 min-w-0">Comment</span>
+            </div>
             <ScrollBox label="Scrollable records" className={editingId || armedId ? OPEN_BOX : undefined}>
             <div className="flex flex-col gap-1.5">
               {records.map((row) => {
@@ -1026,17 +1040,19 @@ export function ManageRecordsPanel({ start = {}, ro = false }) {
                 const isEditing = editingId === row.id
                 const isArmed = armedId === row.id
                 return (
-                  <div key={row.id} className="rounded-surface border border-border p-2">
+                  <div key={row.id} data-record-row="" className="rounded-surface border border-border p-2">
                     <div className="flex flex-wrap items-center gap-2 text-copy">
-                      <span className="font-mono text-note w-[110px] shrink-0 truncate" title={row.name_in_zone || '@'}>{row.name_in_zone || '@'}</span>
+                      {/* A long name (an SRV record's) wraps rather than being cut off. */}
+                      <span data-record-name="" className="font-mono text-note w-[110px] shrink-0 break-all" title={row.name_in_zone || '@'}>{row.name_in_zone || '@'}</span>
                       <span className="text-note text-muted w-[50px] shrink-0">{row.type}</span>
                       <span className="text-note text-muted w-[45px] shrink-0">{row.ttl}</span>
                       <span className="text-note flex-[2] basis-full sm:basis-0 min-w-0 truncate" title={row.dns_rdata}>{row.dns_rdata}</span>
                       <span className="text-note text-dim flex-1 min-w-0 truncate" title={row.comment}>{row.comment}</span>
                       {editable ? (
+                        // Delete is inside Edit, so it never sits beside Edit to be pressed by mistake.
                         <div className="flex items-center gap-1.5">
-                          <Button disabled={change.sending || paged.api.kept} onClick={() => (isEditing ? closeEdit() : startEdit(row))} label={isEditing ? 'Cancel' : 'Edit'} />
-                          <Button disabled={change.sending || paged.api.kept} aria-expanded={isArmed} onClick={() => handleDeleteClick(row)} label="Delete" />
+                          {/* Closing the form also stops a Delete started from it. */}
+                          <Button disabled={change.sending || paged.api.kept} onClick={() => { if (isEditing) { closeConfirm(); closeEdit() } else startEdit(row) }} label={isEditing ? 'Cancel' : 'Edit'} />
                         </div>
                       ) : (
                         <span className="text-note text-dim">look only type</span>
@@ -1100,6 +1116,10 @@ export function ManageRecordsPanel({ start = {}, ro = false }) {
                           })()}
                         </PreviewApply>
                         {conflict && !change.sending && <div><Button disabled={status === 'busy'} onClick={() => readRecord(row)} label="Read this record again" /></div>}
+                        <div className="border-t border-border pt-2">
+                          {/* The form stays open, so cancelling the Delete keeps what was typed. */}
+                          <Button disabled={change.sending || paged.api.kept || status === 'busy'} aria-expanded={isArmed} onClick={() => handleDeleteClick(row)} label="Delete" />
+                        </div>
                       </div>
                     )}
                   </div>
@@ -1107,6 +1127,7 @@ export function ManageRecordsPanel({ start = {}, ro = false }) {
               })}
             </div>
             </ScrollBox>
+            </>
           )}
           <ShowMore list={list} />
         </>

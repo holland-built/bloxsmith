@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { attentionRows, inboxRows } from './inboxRows.js'
+import { attentionRows, inboxRows, otherPageReads, otherPageRows } from './inboxRows.js'
 
 test('every attention row links to its failing items', () => {
   const incidents = ['subnet-utilization', 'dns-ttl-anomaly', 'dnssec-unsigned'].map((category) => ({ category, count: 1, severity: 'warn' }))
@@ -99,4 +99,83 @@ test('Overview lists all four incident kinds, with unsigned zones after warnings
   assert.deepEqual(rows.map(row => row.key), ['dhcp-expired-lease', 'subnet-utilization', 'dns-ttl-anomaly', 'dnssec-unsigned'])
   assert.equal(rows.at(-1).sev, 'note')
   assert.equal(rows.at(-1).href, '#dns?issues=dnssec')
+})
+
+const tenZones = Array.from({ length: 10 }, (_, i) => ({ id: `dns/auth_zone/z${i}`, fqdn: `z${i}.example.test.`, view: i % 2 ? 'Cloud-DNS' : 'Internal DNS', issues: ['High Neg-TTL'] }))
+
+test('ten zones with the same warning are one row, with each zone one click away beside its view', () => {
+  const zones = [...tenZones, { id: 'dns/auth_zone/lone', fqdn: 'lone.example.test.', view: 'default', issues: ['TTL Too Low'] }]
+  const rows = attentionRows({ inventory: { hosts: [], zones }, firstSeen: { 'dns/auth_zone/z3': 100, 'dns/auth_zone/z7': 50 } }, [], [], [], Date.now())
+  const group = rows.filter((r) => r.zones)
+  assert.equal(group.length, 1)
+  assert.equal(group[0].title, '10 DNS zones remember "not found" too long')
+  assert.equal(group[0].sub, 'High negative TTL on each zone')
+  assert.equal(group[0].href, '#dns?issues=1')
+  assert.equal(group[0].seen, 50)
+  assert.deepEqual(group[0].zones.map((z) => z.name), tenZones.map((z) => z.fqdn.slice(0, -1)))
+  for (const [i, z] of group[0].zones.entries()) {
+    assert.equal(z.view, tenZones[i].view)
+    assert.match(z.href, new RegExp(`^#dossier\\?kind=zone&q=z${i}\\.example\\.test.*view=${encodeURIComponent(tenZones[i].view).replace(/%20/g, '\\+')}`))
+  }
+  // A zone alone with its issue keeps its own line.
+  assert.deepEqual(rows.filter((r) => !r.zones).map((r) => r.title), ['lone.example.test'])
+})
+
+test('failed device syncs, high setup problems and critical threat insights each get a line that opens its list', () => {
+  const rows = otherPageRows({
+    connectors: { connectors: [{ name: 'AD one', state: 'failing' }, { name: 'AD two', state: 'failing' }, { name: 'Cloud', state: 'partial' }, { name: 'Fine', state: 'ok' }] },
+    setup: { checks: [{ title: 'No DHCP failover', status: 'problem', severity: 'high' }, { title: 'Low one', status: 'problem', severity: 'low' }, { title: 'Passed high', status: 'passed', severity: 'high' }] },
+    insights: { data: [{ name: 'C2 to bad.test', severity: 'Critical', status: 'Needs Review' }, { name: 'Closed one', severity: 'Critical', status: 'Closed' }, { name: 'High one', severity: 'High', status: 'Needs Review' }] },
+  })
+  assert.deepEqual(rows.map((r) => [r.key, r.sev, r.title, r.sub, r.href]), [
+    ['device-syncs', 'warn', '2 device syncs failing', 'AD one, AD two', '#assets?tab=connections'],
+    ['setup-high', 'warn', '1 high setup problem', 'No DHCP failover', '#best-practices?severity=high'],
+    ['insights-critical', 'crit', '1 critical threat insight', 'C2 to bad.test', '#security?tab=threats'],
+  ])
+  // A read that failed adds nothing.
+  assert.deepEqual(otherPageRows({ connectors: { availability: 'error', connectors: [{ name: 'x', state: 'failing' }] }, insights: { unavailable: 'denied' } }), [])
+  // On Overview they rank with the rest: the critical one beside security, the others with warnings.
+  const listed = attentionRows({ inventory: { hosts: [{ name: 'ns1', status: 'offline' }], zones: [] } }, [], [], [], Date.now(), rows)
+  assert.deepEqual(listed.map((r) => r.key.split('?')[0]), ['#dossier', 'insights-critical', 'device-syncs', 'setup-high'])
+})
+
+test('twelve zones with one warning are one line holding all twelve, and a zone with two warnings is on each of its lines', () => {
+  const zones = Array.from({ length: 12 }, (_, i) => ({ id: `z${i}`, fqdn: `z${i}.example.test.`, view: 'default', issues: ['High Neg-TTL'] }))
+  zones.push({ id: 'two', fqdn: 'two.example.test.', view: 'default', issues: ['High Neg-TTL', 'TTL Too Low'] }, { id: 'low', fqdn: 'low.example.test.', view: 'default', issues: ['TTL Too Low'] },
+    { id: 'odd', fqdn: 'odd.example.test.', view: 'default', issues: ['High Neg-TTL', 'TTL Too High'] })
+  const rows = attentionRows({ inventory: { hosts: [], zones } }, [], [], [], Date.now())
+  const neg = rows.find((r) => r.key === 'zones:High Neg-TTL')
+  assert.equal(neg.title, '14 DNS zones remember "not found" too long')
+  assert.deepEqual(neg.zones.map((z) => z.name), [...zones.slice(0, 12).map((z) => z.fqdn.slice(0, -1)), 'two.example.test', 'odd.example.test'])
+  assert.ok(neg.zones.every((z) => /kind=zone/.test(z.href)))
+  assert.deepEqual(rows.find((r) => r.key === 'zones:TTL Too Low').zones.map((z) => z.name), ['two.example.test', 'low.example.test'])
+  // An issue only one zone has stays on that zone's own line.
+  assert.deepEqual(rows.filter((r) => !r.zones).map((r) => [r.title, r.sub]), [['odd.example.test', 'cache time too long']])
+})
+
+test('an offline host the inventory already lists is not counted again by the setup check', () => {
+  const setup = { checks: [{ id: 'hosts-down', title: '1 on-prem host is offline or in error', status: 'problem', severity: 'high', items: [{ id: 'infra/host/c', name: 'c' }] }] }
+  assert.deepEqual(otherPageRows({ setup, offline: [{ id: 'infra/host/c', name: 'c' }] }), [])
+  assert.equal(otherPageRows({ setup })[0].title, '1 high setup problem')
+})
+
+test('a page Overview lists from that is loading, failed, refused or cut short is named as not read whole', () => {
+  const ok = (data) => ({ loading: false, error: null, data })
+  const whole = { connectors: ok({ availability: 'ok', connectors: [] }), setup: ok({ checks: [{ severity: 'high', status: 'passed' }] }), insights: ok({ data: [] }) }
+  assert.deepEqual(otherPageReads(whole), [])
+  assert.deepEqual(otherPageReads({ ...whole, connectors: false, setup: null }), [])
+  assert.deepEqual(otherPageReads({ connectors: { loading: true, data: null }, setup: { error: new Error('down'), data: null }, insights: ok({ unavailable: 'Infoblox denied access.' }) }),
+    ['Device connections', 'Setup check', 'Threat insights'])
+  assert.deepEqual(otherPageReads({ ...whole, connectors: ok({ availability: 'ok', truncated: true, connectors: [] }), setup: ok({ checks: [{ severity: 'high', status: 'unknown' }] }) }),
+    ['Device connections', 'Setup check'])
+})
+
+test('the setup check line stays when its offline host is not one the inventory lists', () => {
+  const setup = { checks: [{ id: 'hosts-down', title: '1 on-prem host is offline or in error', status: 'problem', severity: 'high', items: [{ id: 'infra/host/gm', name: 'gm' }] }] }
+  // The inventory lists a different offline host, and one with the same name but another id.
+  const offline = [{ id: 'infra/host/other', name: 'other' }, { id: 'infra/host/gm-2', name: 'gm' }]
+  assert.equal(otherPageRows({ setup, offline }).length, 1)
+  // An item with no id cannot be matched, so it is not dropped either.
+  assert.equal(otherPageRows({ setup: { checks: [{ ...setup.checks[0], items: [{ name: 'gm' }] }] }, offline }).length, 1)
+  assert.deepEqual(otherPageRows({ setup, offline: [{ id: 'infra/host/gm', name: 'gm' }] }), [])
 })

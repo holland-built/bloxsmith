@@ -232,6 +232,15 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 export const isBareId = (s) => UUID.test(String(s ?? '').trim())
 
 /**
+ * The changed item's name: the Portal's name for it, its description, or its
+ * path when that is not a bare id. '' when none of them names it.
+ */
+export function itemName(row) {
+  return [row?.resource_name, row?.resource_desc, row?.resource_id].map((v) => String(v ?? '').trim())
+    .find((v) => v && !isBareId(v.split('/').at(-1))) || ''
+}
+
+/**
  * Who made a change, in words: a person's sign-in name, or for a program
  * "Cloud discovery (automatic)", or "Automatic job". A program's account id
  * ("provider_id.7z23…") is never shown.

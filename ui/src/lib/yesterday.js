@@ -4,7 +4,7 @@
 //
 // Plain data in, data out, so yesterday.test.js proves it without a browser.
 import { isDeletion, isFailure, isSuccess, tsMs } from './changes.js'
-import { actionWord, isAccountCheck, PROGRAM_NAMES, resourceWord, whoKindWord, whoName, withArticle } from './auditWords.js'
+import { actionWord, isAccountCheck, itemName, PROGRAM_NAMES, resourceWord, whoKindWord, whoName, withArticle } from './auditWords.js'
 import { isNoPermission } from './api.js'
 import { formatTime } from './dates.js'
 import { JOB_STATE as JOB } from './latestJob.js'
@@ -77,11 +77,15 @@ export function whoGroup(kind) {
 const VERB = { create: 'create', update: 'change', delete: 'delete' }
 
 /**
- * What happened, in words. Infoblox gives the kind of item and not its name, so
- * neither does this. A change it refused, or gave no result for, is not said to
- * have been made.
+ * What happened, in words, with the item's name when Infoblox recorded one. A
+ * change it refused, or gave no result for, is not said to have been made.
  */
 export function changeTitle(row) {
+  const name = itemName(row)
+  return name ? `${titleOf(row)}: ${name}` : titleOf(row)
+}
+
+function titleOf(row) {
   const what = row.resource ? withArticle(resourceWord(row.resource)) : 'something'
   const verb = VERB[String(row.action ?? '').trim().toLowerCase()]
   if (!verb) {

@@ -8,13 +8,15 @@ const WebsiteReview = lazy(() => import('./WebsiteReview.jsx'))
 
 // The website card on a search result. It asks Infoblox nothing until Block this
 // website is pressed, then shows the list and its policies before anything is
-// sent. `off` says why blocking is not offered on this result.
-export default function WebsiteCheck({ q, off }) {
+// sent. `off` says why blocking is not offered on this result. `minor` is for a
+// name inside the network: the page has already named it, so the card is only
+// the offer, and not the main button.
+export default function WebsiteCheck({ q, off, minor = false }) {
   const site = siteOf(q)
-  return isWebsite(q) ? <WebsiteCard key={site.toLowerCase()} site={site} off={off} /> : null
+  return isWebsite(q) ? <WebsiteCard key={site.toLowerCase()} site={site} off={off} minor={minor} /> : null
 }
 
-function WebsiteCard({ site, off: older }) {
+function WebsiteCard({ site, off: older, minor }) {
   const [open, setOpen] = useState(false)
   const entry = useBlock(site)
   const { name, partOff, off: why } = useReadOnly()
@@ -31,8 +33,8 @@ function WebsiteCard({ site, off: older }) {
   }, [shown])
   return (
     <section ref={card} className="site-card" data-website-check="" aria-label={`Website ${site}`}>
-      <span className="site-tag">Website</span>
-      <h2>{site}</h2>
+      {!minor && <><span className="site-tag">Website</span>
+      <h2>{site}</h2></>}
       {shown ? (
         <Suspense fallback={<p role="status" className="site-start">Loading the check…</p>}>
           <WebsiteReview site={site} focusFirst={open} inline onCheck={() => setOpen(true)} onClose={() => { closed.current = true; setOpen(false) }} />
@@ -40,7 +42,7 @@ function WebsiteCard({ site, off: older }) {
       ) : (
         <div className="site-start">
           {name && name !== 'This tenant' && <p className="site-account">{name}</p>}
-          <Button variant="primary" disabled={!!off} onClick={() => setOpen(true)} label="Block this website" data-site-open="" />
+          <Button variant={minor ? 'secondary' : 'primary'} disabled={!!off} onClick={() => setOpen(true)} label="Block this website" data-site-open="" />
           <p>{off || 'You see the list and the policies that use it first. Nothing changes until you confirm.'}</p>
         </div>
       )}
