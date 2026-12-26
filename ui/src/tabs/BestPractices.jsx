@@ -11,6 +11,7 @@ import EvidenceList, { StatusTag } from '../components/EvidenceList.jsx'
 import { ReportFacts } from '../components/Report.jsx'
 import { useReportAccount, useTook } from '../lib/reportRun.js'
 import { formatWhen } from '../lib/dates.js'
+import { useHashParams } from '../lib/hash.js'
 // How the shared list sits in a panel (.net-list), the same here as on Networks.
 import './Network.css'
 
@@ -155,6 +156,8 @@ function CheckSetup({ account }) {
   // no answer: unavailable, never "0 of 0".
   const checks = api.data?.checks?.length ? order(api.data.checks) : null
   const noneRan = !api.loading && !api.error && api.data != null && !checks
+  // Overview's "high setup problems" line opens the high ones to fix.
+  const high = useHashParams().severity === 'high'
   return (
     <div className="w-full px-6 py-5">
       <div className="ov-look">
@@ -170,6 +173,7 @@ function CheckSetup({ account }) {
             {checks ? (
               <EvidenceList
                 stateKey="best-practices"
+                start={high ? { find: 'high', group: GROUP.problem } : undefined}
                 label="Checks"
                 summary="Problems first, then the checks that couldn't tell, then what passed."
                 rows={checkRows(checks)}
