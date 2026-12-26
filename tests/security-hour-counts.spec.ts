@@ -26,7 +26,10 @@ test('Security: events with no time are not counted in the chart title', async (
   await useHub(page, { ...WHOLE_HOUR, events: timeless });
   await page.goto('/#security');
   await page.getByRole('tab', { name: /^Threats/ }).click();
-  await expect(page.locator('[data-panel-id="security-threat-events"]').getByRole('heading', { name: 'Latest 40 events by hour' })).toBeVisible({ timeout: 20_000 });
+  const hero = page.locator('[data-panel-id="security-threat-events"]');
+  await expect(hero.getByRole('heading', { name: 'Latest 40 events by hour' })).toBeVisible({ timeout: 20_000 });
+  // The note under the bars counts the same 40.
+  await expect(hero).toContainText('Showing the newest 40 of 354 events.');
 });
 
 test('Overview: a complete hour reads as the last hour', async ({ page }) => {

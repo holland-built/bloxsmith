@@ -279,7 +279,6 @@ function SeverityHero({ panelId, hub, events }) {
   const legend = SEV_ORDER.reduce((n, s) => n + (Number(counts[s]) || 0), 0)
   const covered = eventsCovered(hub.data)
   const otherSev = covered - legend
-  const barsNote = shownNote(hub.data, 'events', covered)
   // The legend or the total can cover more events than the rows listed (an
   // older payload counts over the whole window). The heading then gives that
   // number, so heading, legend, the note under the bars and Total events agree.
@@ -287,6 +286,8 @@ function SeverityHero({ panelId, hub, events }) {
   // counted, the title says how many.
   // Only events with a time are drawn, so only those are counted here.
   const placed = hourly.reduce((n, b) => n + b.value, 0)
+  // The note under the bars counts the same drawn events as the title.
+  const barsNote = shownNote(hub.data && { ...hub.data, returned: placed }, 'events', covered)
   const drawn = !unavailable && placed > 0 && placed < covered ? placed : 0
   const headCount = !hub.data?.truncated && covered > countedOf(hub.data)
     ? `${covered.toLocaleString()} events`

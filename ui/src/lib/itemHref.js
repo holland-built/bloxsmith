@@ -61,11 +61,13 @@ export function itemHref({ kind, value, id, space, view, ip } = {}) {
 
 // The fields that say which object a row is, and do not change as it runs
 // (not its status or when it was last seen).
-const STABLE = ['id', 'ip_address', 'display_name', 'name', 'location', 'comment', 'created_at', 'serial_number', 'ophid', 'legacy_id', 'host_type', 'site_id']
+const STABLE = ['id', 'ip_address', 'nat_ip', 'mac_address', 'display_name', 'name', 'location', 'comment', 'created_at', 'serial_number', 'ophid', 'legacy_id', 'host_type', 'site_id']
+// A field can be an object (a location with its parts): its whole text counts.
+const fieldText = (v) => (v != null && typeof v === 'object' ? JSON.stringify(v) : clean(v))
 
 /** A short mark for one row, the same however the rows are ordered. */
 export function rowPrint(row) {
-  const text = STABLE.map((k) => clean(row?.[k])).join('\u0001')
+  const text = STABLE.map((k) => fieldText(row?.[k])).join('\u0001')
   let h = 5381
   for (let i = 0; i < text.length; i++) h = ((h * 33) ^ text.charCodeAt(i)) >>> 0
   return `r-${h.toString(36)}`

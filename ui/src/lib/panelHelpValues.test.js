@@ -649,7 +649,7 @@ const CLAIMS = [
     says: /They and the bars count the events fetched; a line underneath says when that is only part of the hour/,
     file: SECURITY,
     proofs: [
-      { re: /const barsNote = shownNote\(hub\.data, 'events', covered\)/, expect: 'the severity panel computes the line under the bars that says how much of the hour they cover' },
+      { re: /const barsNote = shownNote\(hub\.data && \{ \.\.\.hub\.data, returned: placed \}, 'events', covered\)/, expect: 'the severity panel computes the line under the bars, from the events they draw, that says how much of the hour they cover' },
       { re: /right=\{unavailable \|\| !eventsKnown\(hub\.data\) \? null : <span className="[^"]*">\{headCount\}<\/span>\}/, expect: 'its heading shows headCount' },
       { re: /const headCount = !hub\.data\?\.truncated && covered > countedOf\(hub\.data\)\n\s+\? `\$\{covered\.toLocaleString\(\)\} events`\n\s+: sampleCountLabel\(hub\.data, 'events'\)/, expect: 'and headCount is the sample-aware label, or the legend or whole-window total when that is larger' },
     ],

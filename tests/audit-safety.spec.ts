@@ -373,10 +373,10 @@ const ADDR_B = { ...ADDRESS, id: 'addr-b', address: '10.0.0.22', name: 'beta' };
 
 // The dry check for one id waits until released; the others answer at once.
 async function holdCheck(page: Page, id: string) {
-  const gate = deferred();
+  const gate = { ...deferred(), started: 0 };
   await page.route('**/api/made/delete', async (route) => {
     const b = route.request().postDataJSON();
-    if (b.id === id) await gate.held;
+    if (b.id === id) { gate.started++; await gate.held; }
     return json(route, { ok: true, dry_run: true, label: b.id, made: false, changed: false, gone: false, blocked: '', confirm: `code-${b.id}` });
   });
   return gate;
@@ -422,8 +422,9 @@ test('R1. Cancel stops a record check that is still running', async ({ page }) =
   await askDelete(a);
   await expect(a.getByRole('button', { name: 'Confirm delete' })).toBeVisible();
   await askDelete(b);
-  await page.waitForTimeout(150);
-  // B's check is still running; B's form's Cancel is what stops it.
+  // B's check has reached the held request and is still running; B's form's
+  // Cancel is what stops it.
+  await expect.poll(() => gate.started).toBe(1);
   await expect(b.getByRole('button', { name: 'Confirm delete' })).toHaveCount(0);
   await b.getByRole('button', { name: 'Cancel', exact: true }).click();
   gate.release();

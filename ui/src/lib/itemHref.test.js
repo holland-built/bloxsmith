@@ -83,6 +83,9 @@ test('every choice of two same-named servers opens its own page', async () => {
   const austin = { display_name: 'twin', location: 'Austin' }
   assert.equal(rowPrint(dallas), rowPrint({ ...dallas, status: 'offline' }))
   assert.notEqual(rowPrint(dallas), rowPrint(austin))
+  // Two servers alike but for their NAT IP, or a location given as an object.
+  assert.notEqual(rowPrint({ display_name: 'twin', nat_ip: '203.0.113.1' }), rowPrint({ display_name: 'twin', nat_ip: '203.0.113.2' }))
+  assert.notEqual(rowPrint({ location: { city: 'Dallas' } }), rowPrint({ location: { city: 'Austin' } }))
   const marked = distinctHrefs([self, self], self, [rowPrint(dallas), rowPrint(austin)])
   assert.deepEqual(marked, [`${self}&pick=${rowPrint(dallas)}`, `${self}&pick=${rowPrint(austin)}`])
   assert.equal(parseItem({ kind: 'server', q: 'twin', at: '1' }).at, 1)
