@@ -567,7 +567,10 @@ function AssetList({ list, allTotal, managed, onManaged, onShowAll, onChanged, s
     <Card panelId={panelId} span={6} fit={false} className="net-list as-list as-wide" panelName="Device list"
       // The open device has no info button of its own; its words are in this one.
       aboutExtra={selected && <p>In a device&apos;s details, &ldquo;not recorded&rdquo; means nobody filled that field in, not that the device has none.</p>}>
-      <div className="ev" data-open={selected ? '' : undefined}>
+      {/* Nothing picked: the table has the whole width, and the details pane
+          comes back with the device (UX round 1: names clipped beside an
+          empty pane). */}
+      <div className="ev" data-open={selected ? '' : undefined} data-detail-empty={!selected && !historyIP ? '' : undefined}>
         <section className="ev-list" aria-labelledby="as-devices">
           <div className="ev-head">
             <div className="ev-title">
