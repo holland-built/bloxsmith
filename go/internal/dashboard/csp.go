@@ -1255,6 +1255,10 @@ func (s *Service) auditPeople(filter string) map[string]any {
 	defer cancel()
 	rows := []map[string]any{}
 	truncated := true
+	// doubt: a change with no time, or a page edge inside one second, where
+	// offset paging may repeat or miss a change. The read is then never whole.
+	doubt := false
+	prevLast := ""
 	for page := 0; page < auditPeoplePages && len(rows) <= 500; page++ {
 		body, st, err := s.Rest.GetExCtx(ctx, "/api/auditlog/v1/logs", map[string]string{
 			"_filter": filter, "_limit": strconv.Itoa(auditCountPage),
@@ -1266,6 +1270,18 @@ func (s *Service) auditPeople(filter string) map[string]any {
 		raw, ok := auditResults(body)
 		if errored(st, err) || !ok {
 			return auditReadFailed(st)
+		}
+		for i, item := range raw {
+			at := getStr(asMap(item)["created_at"])
+			if _, err := time.Parse(time.RFC3339, at); err != nil {
+				doubt = true
+			}
+			if i == 0 && prevLast != "" && at == prevLast {
+				doubt = true
+			}
+			if i == len(raw)-1 {
+				prevLast = at
+			}
 		}
 		for _, r := range normAudit(raw) {
 			if kind := r["who_kind"]; kind != "service" && kind != "device" && !isAccountCheck(getStr(r["action"]), getStr(r["resource"])) {
@@ -1280,5 +1296,5 @@ func (s *Service) auditPeople(filter string) map[string]any {
 	if len(rows) > 500 {
 		rows, truncated = rows[:500], true
 	}
-	return map[string]any{"rows": rows, "count": len(rows), "truncated": truncated, "status": "ok"}
+	return map[string]any{"rows": rows, "count": len(rows), "truncated": truncated || doubt, "status": "ok"}
 }

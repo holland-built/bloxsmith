@@ -72,6 +72,13 @@ func auditRow(user, subject, action string, code int) map[string]any {
 		"created_at": "2026-12-01T10:00:00Z", "resource_type": "subnet"}
 }
 
+// spread gives rows, newest first, times a second apart.
+func spread(rows []map[string]any) {
+	for i, r := range rows {
+		r["created_at"] = time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC).Add(-time.Duration(i) * time.Second).Format(time.RFC3339)
+	}
+}
+
 func auditRows(out map[string]any) []map[string]any {
 	rows, _ := out["rows"].([]map[string]any)
 	return rows
@@ -120,6 +127,9 @@ func TestCSPAuditPeopleLeavesOutServiceAndDeviceSubjects(t *testing.T) {
 		rows = append(rows, auditRow("nightly-runner", []string{"Service", "Device"}[i%2], "UPDATE", 200))
 	}
 	rows = append(rows, auditRow("someone@example.com", "User", "DELETE", 200))
+	// A second apart, as a real log's are: a page edge inside one second is a
+	// read in doubt (TestAuditPeopleTieAtAPageEdgeIsNotWhole).
+	spread(rows)
 	s, _ := auditLog(t, rows, -1)
 	out := s.CSPAudit("", "people", "", "")
 	got := auditRows(out)
@@ -303,5 +313,35 @@ func TestCSPAuditPagesByOffsetUnderAFixedEnd(t *testing.T) {
 	}
 	if len(seen) != 1200 {
 		t.Fatalf("read %d different changes, want all 1200", len(seen))
+	}
+}
+
+// Review round 2: the people read pages by offset too. When the edge between
+// two pages falls inside one second, a change there may repeat or be missed,
+// so the read cannot say it is whole; nor can it when a change has no time.
+func TestAuditPeopleTieAtAPageEdgeIsNotWhole(t *testing.T) {
+	rows := []map[string]any{}
+	for i := 0; i < auditCountPage+10; i++ {
+		// Few people among many service accounts, so the read stays under 500.
+		r := auditRow("svc@example.com", "Service", "UPDATE", 200)
+		if i%100 == 0 || i == auditCountPage-1 || i == auditCountPage {
+			r = auditRow("someone@example.com", "User", "UPDATE", 200)
+		}
+		r["id"] = "row-" + strconv.Itoa(i)
+		r["created_at"] = time.Date(2026, 12, 26, 10, 0, 0, 0, time.UTC).Add(-time.Duration(i) * time.Minute).Format(time.RFC3339)
+		rows = append(rows, r)
+	}
+	s, _ := auditLog(t, rows, -1)
+	if got := s.CSPAudit("", "people", "", ""); got["truncated"] != false {
+		t.Fatalf("clean edge: truncated = %v, want false", got["truncated"])
+	}
+	rows[auditCountPage]["created_at"] = rows[auditCountPage-1]["created_at"]
+	if got := s.CSPAudit("", "people", "", ""); got["truncated"] != true {
+		t.Fatalf("tie at the page edge: truncated = %v, want true", got["truncated"])
+	}
+	rows[auditCountPage]["created_at"] = rows[auditCountPage+1]["created_at"]
+	delete(rows[3], "created_at")
+	if got := s.CSPAudit("", "people", "", ""); got["truncated"] != true {
+		t.Fatalf("a change with no time: truncated = %v, want true", got["truncated"])
 	}
 }
