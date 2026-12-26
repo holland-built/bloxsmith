@@ -27,7 +27,10 @@ export default function Palette({ tabs, jobs = [], opens, onPick, search, onClos
 
   const { data } = useApi('/api/data')
   const showIQ = !opens || opens('incidents')
-  const iq = useApi(showIQ ? '/api/actions' : null)
+  const [asked, setAsked] = useState(false)
+  const needsIQ = showIQ && !!q.trim()
+  useEffect(() => { if (needsIQ) setAsked(true) }, [needsIQ])
+  const iq = useApi(showIQ && (asked || needsIQ) ? '/api/actions' : null)
   const iqNote = !showIQ || !q.trim() ? '' : iq.loading ? 'Checking IQ actions…'
     : iq.error || iq.data?.availability === 'error' ? "Couldn't read IQ actions."
     : iq.data?.actions_truncated ? 'Only some IQ actions were read.' : ''

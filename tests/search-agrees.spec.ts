@@ -146,3 +146,19 @@ test('a closed IQ action from a stale search does not open', async ({ page }) =>
   await expect(page.getByText('This IQ action is no longer in the open list.')).toBeVisible();
   await expect(page.getByRole('dialog', { name: 'Action detail' })).toHaveCount(0);
 });
+
+test('the palette waits for text and keeps one IQ list through clearing and retyping', async ({ page }) => {
+  let reads = 0;
+  await page.route('**/api/actions', r => { reads++; return r.fallback(); });
+  await page.goto('/#dns');
+  const dialog = await openPalette(page);
+  const input = dialog.getByRole('combobox');
+  await input.fill('  ');
+  await expect(dialog.getByRole('option', { name: 'DNS', exact: true })).toBeVisible();
+  expect(reads).toBe(0);
+  for (const query of ['baseline.example', '', 'baseline.example']) {
+    await input.fill(query);
+    await expect(dialog.getByRole('option', { name: /IQ action/ })).toHaveCount(query ? 1 : 0);
+  }
+  expect(reads).toBe(1);
+});
