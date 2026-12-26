@@ -115,3 +115,5 @@
   .vl-report-cols { grid-template-columns: repeat(2, minmax(0, 1fr)) !important }
   .vl-report section, .vl-report tr { break-inside: avoid }
 }
+/* The report facts sit under the figures (UX round 4). */
+.vl-page > .rp-facts { margin: 18px 0 0; }
