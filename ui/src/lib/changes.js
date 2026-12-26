@@ -29,13 +29,12 @@ export function tsMs(row) {
 }
 
 /**
- * Rows whose `ts` falls inside the last 24 h, newest edge included.
+ * Rows no older than 24 h before `nowMs`.
  *
- * Both edges are enforced. The server already filters on `since`, so the lower
- * edge is usually a no-op — but P4 promises every rendered row is inside the
- * window, and a row stamped ahead of the browser clock breaks that promise on
- * the upper edge exactly as an old row breaks it on the lower one. Keep an
- * unidentified change with no usable time visible. The read is partial.
+ * Only the old edge is enforced. A change stamped ahead of this clock (the
+ * Portal's clock can run a little fast) is a change made now, and one with no
+ * usable time is still a change: hiding either let the screen say nothing
+ * changed. Both stay listed; the one with no time makes its read partial.
  */
 export function withinWindow(rows, nowMs) {
   if (!Array.isArray(rows)) return []
@@ -44,20 +43,8 @@ export function withinWindow(rows, nowMs) {
     // An account check changes nothing (isAccountCheck), so no change list shows it.
     if (!isRecord(r) || isAccountCheck(r)) return false
     const t = tsMs(r)
-    return Number.isFinite(t) ? t >= floor && t <= nowMs : !hasId(r)
+    return !Number.isFinite(t) || t >= floor
   })
-}
-
-/**
- * The read's rows inside the last 24 hours as of now: the later of the
- * screen's last clock tick and `readMs`, the moment this is worked out, so a
- * change made since the tick is listed. `ahead` is true when a change stamped
- * later than that was left out: the list then cannot be called whole.
- */
-export function listedNow(rows, tickMs, readMs = tickMs) {
-  const nowMs = Math.max(tickMs, readMs)
-  const list = Array.isArray(rows) ? rows : []
-  return { rows: withinWindow(list, nowMs), ahead: list.some((r) => tsMs(r) > nowMs) }
 }
 
 export const UNKNOWN_RESOURCE = '(unknown resource)'

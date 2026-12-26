@@ -56,8 +56,9 @@ export function portalChanges(range, ...payloads) {
   for (const p of payloads) for (const r of Array.isArray(p?.rows) ? p.rows : []) {
     if (!r || typeof r !== 'object' || Array.isArray(r) || isAccountCheck(r)) continue
     const t = tsMs(r)
+    // A change with no usable time may be that day's, so it stays, with or without an ID.
     // Real IDs are strings. A numeric position keeps each unidentified row separate.
-    if (inside(range, t) || (!Number.isFinite(t) && !hasId(r))) byKey.set(hasId(r) ? r.id : byKey.size, r)
+    if (inside(range, t) || !Number.isFinite(t)) byKey.set(hasId(r) ? r.id : byKey.size, r)
   }
   return [...byKey.values()].sort((a, b) => (tsMs(b) || 0) - (tsMs(a) || 0))
 }
@@ -184,6 +185,9 @@ export function yesterdayGaps(range, { all, people, allRead, peopleRead, runsRea
   const out = []
   if (portalChanges(range, all, people).some(r => !hasId(r))) {
     out.push({ key: 'unidentified', text: 'History is partial. Changes without IDs may appear more than once.' })
+  }
+  if (portalChanges(range, all, people).some(r => !Number.isFinite(tsMs(r)))) {
+    out.push({ key: 'untimed', text: 'Some changes have no time recorded, so they may be from another day.' })
   }
   const oldest = (p) => {
     const row = portalChanges(range, p).findLast(r => Number.isFinite(tsMs(r)))

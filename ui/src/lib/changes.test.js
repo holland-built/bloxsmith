@@ -14,7 +14,6 @@ import {
   formatDuration,
   groupByResource,
   historyFeed,
-  listedNow,
   readRows,
   isDeletion,
   isFailure,
@@ -58,25 +57,28 @@ test('rows older than the window are dropped, rows inside it are kept', () => {
   )
 })
 
-test('a row stamped in the future is not "within the last 24 hours"', () => {
-  // P4 says every rendered row's ts is inside the last 24 h. A row ahead of the
-  // browser clock fails that on its upper edge just as an old row fails it on
-  // its lower edge, so it is dropped rather than quietly shown.
-  const rows = [{ id: 'future', ts: '2026-08-06T12:00:01.000Z' }]
-  assert.deepEqual(withinWindow(rows, NOW), [])
+// Astra's review: the Portal's clock can run ahead of this one. A change
+// stamped a little in the future is still a change made now, so it is listed.
+// Hidden, it let the screen say nothing changed.
+test('a row stamped ahead of this clock is kept as a change made now', () => {
+  const rows = [{ id: 'skew', ts: '2026-08-06T12:00:01.000Z' }, { id: 'far', ts: '2026-08-06T13:00:00.000Z' }]
+  assert.deepEqual(withinWindow(rows, NOW).map((r) => r.id), ['skew', 'far'])
 })
 
-test('a row with a missing or unparseable ts is dropped, never assumed recent', () => {
+test('a row with a missing or unparseable ts is kept, never silently dropped', () => {
   const rows = [
     { id: 'no-ts' },
     { id: 'empty-ts', ts: '' },
     { id: 'junk-ts', ts: 'yesterday-ish' },
     { id: 'real', ts: '2026-08-06T09:00:00.000Z' },
+    { id: 'too-old', ts: '2026-08-05T11:00:00.000Z' },
   ]
   assert.deepEqual(
     withinWindow(rows, NOW).map((r) => r.id),
-    ['real'],
+    ['no-ts', 'empty-ts', 'junk-ts', 'real'],
   )
+  // Its read cannot be called whole, so the list never says it is.
+  assert.equal(historyFeed({ page: { status: 'ok', count: 1, truncated: false, rows: [rows[0]] } }).complete, false)
 })
 
 test('a non-array payload shapes to an empty window instead of throwing', () => {
@@ -757,15 +759,7 @@ test('a read names no end, and a change newer than the last clock tick is listed
   const fresh = { id: 'new', ts: new Date(tick + 20000).toISOString() }
   const feed = read({ status: 'ok', count: 2, truncated: false, rows: [fresh, { id: 'old', ts: at(60) }] })
   assert.equal(feed.complete, true)
-  // Read 25 seconds after the tick: the change is inside the window as of the read.
-  assert.deepEqual(listedNow(feed.rows, tick, tick + 25000), { rows: feed.rows, ahead: false })
-  // The clock tick alone would have hidden it.
-  assert.deepEqual(withinWindow(feed.rows, tick).map(r => r.id), ['old'])
-  // A change stamped after the read itself stays out, and the list says so.
-  const later = listedNow(feed.rows, tick, tick + 5000)
-  assert.deepEqual(later.rows.map(r => r.id), ['old'])
-  assert.equal(later.ahead, true)
-  assert.deepEqual(listedNow(null, tick, tick), { rows: [], ahead: false })
+  assert.deepEqual(withinWindow(feed.rows, tick), feed.rows)
 })
 
 test('an unidentified change with an impossible date stays visible', () => {

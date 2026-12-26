@@ -83,11 +83,11 @@ const feedTable = (page: import('@playwright/test').Page) =>
 test.describe('#changes — what changed in the last 24 hours', () => {
   test.use({ timezoneId: BROWSER_TZ });
 
-  test('(a) a row outside the 24 h window never reaches the page', async ({ page }) => {
+  test('(a) a row older than the 24 h window never reaches the page, and one stamped ahead of the clock stays', async ({ page }) => {
     const payload = liveWindow();
     payload.rows.push(
       row({ id: 'too-old', ts: agoIso(30 * HOUR), resource: 'resource-from-last-week' }),
-      // Ahead of the browser clock, so also not "within the last 24 hours".
+      // Ahead of the browser clock: the Portal's clock can run fast, and it is still a change.
       row({ id: 'future', ts: new Date(Date.now() + HOUR).toISOString(), resource: 'resource-from-the-future' }),
     );
     await page.route('**/api/csp-audit*', (route) => fulfillJson(route, payload));
@@ -95,9 +95,9 @@ test.describe('#changes — what changed in the last 24 hours', () => {
 
     await expect(page.locator('[data-changes-group]').first()).toBeVisible();
     await expect(page.getByText('resource-from-last-week')).toHaveCount(0);
-    await expect(page.getByText('resource-from-the-future')).toHaveCount(0);
-    // The six inside the window are listed, and nothing else.
-    await expect(feedTable(page).locator('th[scope="row"]')).toHaveCount(6);
+    await expect(page.locator('[data-changes-group="resource-from-the-future"]')).toHaveCount(1);
+    // The six inside the window and the one ahead of the clock are listed, and nothing else.
+    await expect(feedTable(page).locator('th[scope="row"]')).toHaveCount(7);
   });
 
   test('a long feed does not stretch the page: each kind of item starts at five changes', async ({ page }) => {
@@ -758,6 +758,22 @@ test('a change made since the last clock tick is listed, never hidden behind not
   await expect(feedTable(page).getByRole('cell', { name: 'fresh.example.' })).toBeVisible();
   await expect(page.getByText(/nothing changed in the last 24 hours/i)).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Last 24 hours', exact: true })).toBeVisible();
+});
+
+// Astra's review: the main read is empty and only the people read sees a
+// change, stamped ahead of this clock. It is listed; "Nothing changed" shows
+// only when neither read has a change.
+test('a change only the people read sees, stamped ahead of the clock, is never nothing changed', async ({ page }) => {
+  await page.route('**/api/csp-audit*', async (route) => {
+    if (!new URL(route.request().url()).searchParams.has('kind')) return fulfillJson(route, { count: 0, rows: [], status: 'ok', truncated: false });
+    const ahead = new Date((await page.evaluate(() => Date.now())) + 2 * 60 * 1000).toISOString();
+    return fulfillJson(route, { count: 1, rows: [row({ id: 'skew', ts: ahead, user: 'pat@example.com', who_kind: 'person', who_role: '', action: 'DELETE', resource_name: 'skew.example.' })], status: 'ok', truncated: false });
+  });
+  await page.goto('/#history');
+  await expect(feedTable(page).getByRole('cell', { name: 'skew.example.' })).toBeVisible();
+  await expect(page.getByText(/nothing changed in the last 24 hours/i)).toHaveCount(0);
+  await expect(band(page, 'deletions')).toHaveAttribute('data-state', 'populated');
+  await expect(page.getByRole('button', { name: 'Last 24 hours (partial)', exact: true })).toBeVisible();
 });
 
 // Every change with no ID is its own row, listed once from the main read. The
