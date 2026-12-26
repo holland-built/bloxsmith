@@ -195,7 +195,7 @@ test('step 12: Passed shows no tick until the checks have answered', async ({ pa
 test('A15: Daily and Overview titles are in sentence case, in plain words', async ({ page }) => {
   await installBaselineWorld(page);
   await page.goto('/#daily');
-  for (const t of ['Open issues', 'Security, last hour', 'Networks with the least room', 'Hosts needing attention', 'DNS zone issues']) {
+  for (const t of ['Open issues', 'Security, last hour', 'Networks with the fewest free addresses', 'Hosts needing attention', 'DNS zone issues']) {
     await expect(page.getByRole('heading', { name: t, exact: true })).toBeVisible(SLOW);
   }
   await expect(page.locator('[data-panel-id="daily-top-capacity-risks"]').getByRole('columnheader', { name: 'Used %' })).toBeVisible();
