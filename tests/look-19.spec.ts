@@ -279,7 +279,7 @@ test('6: an IPv6 address typed the long way is asked about in its short spelling
   expect(asked.filter((a) => /[?&](q|ip)=/.test(a)).every((a) => a.includes('=2001%3Adb8%3A%3Aa1'))).toBe(true);
 });
 
-test('7: one address in two IP spaces shows both, and their names come when asked for', async ({ page }) => {
+test('7: one address in two IP spaces shows both, each by its name', async ({ page }) => {
   const { asked } = await world(page, {
     ipam: ok([{ id: 'a', address: IP, state: 'used', space: SPACE_A }, { id: 'b', address: IP, state: 'free', space: SPACE_B }]),
     subnet: ok([{ id: 's1', address: '10.1.2.0', cidr: 24, name: 'branch-lan', space: SPACE_A }, { id: 's2', address: '10.1.0.0', cidr: 16, name: 'lab-lan', space: SPACE_B }]),
@@ -289,9 +289,10 @@ test('7: one address in two IP spaces shows both, and their names come when aske
   const spaces = page.locator('[data-address-spaces]');
   await expect(spaces).toContainText('This address is in 2 IP spaces.');
   const items = spaces.getByRole('listitem');
-  await expect(items).toHaveText([/10\.1\.2\.0\/24 \(branch-lan\) · used.*aaaaaaaa…/, /10\.1\.0\.0\/16 \(lab-lan\) · free.*bbbbbbbb…/]);
-  expect(asked.filter((a) => a.includes('/api/item/'))).toEqual([]);
-  for (const i of [0, 1]) await items.nth(i).getByRole('button', { name: 'Show its name' }).click();
+  // The names are read by themselves: a shortened id cannot tell two spaces apart.
+  await expect(items).toHaveText([/10\.1\.2\.0\/24 \(branch-lan\) · used.*IP space Branches/, /10\.1\.0\.0\/16 \(lab-lan\) · free.*IP space Lab/]);
+  expect(asked.filter((a) => a.includes('/api/item/space')).length).toBe(2);
+  await expect(spaces.getByRole('button', { name: 'Show its name' })).toHaveCount(0);
   await expect(items.nth(0).getByRole('link')).toHaveText('Branches');
   await expect(items.nth(1).getByRole('link')).toHaveText('Lab');
   await expect(items.nth(0).getByRole('link')).toHaveAttribute('href', /kind=space.*id=ipam%2Fip_space%2Faaaaaaaa/);

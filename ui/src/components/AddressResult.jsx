@@ -132,8 +132,8 @@ function when({ period }, now, ip, count) {
 }
 
 // The same address can be one device in one IP space and another in the next, so
-// each space it is in is listed. No reading on this page carries a space's name:
-// that is asked for only when somebody presses the button.
+// each space it is in is listed. No reading on this page carries a space's name,
+// so each one is read by itself: a shortened id cannot tell two spaces apart.
 // `subnet` says how the subnet read went: { state, truncated, rows, retry }.
 export function AddressSpaces({ ipam, subnet }) {
   const spaces = spacesOf(ipam?.rows && ipam.body?.rows, subnet.rows ?? undefined)
@@ -152,16 +152,14 @@ export function AddressSpaces({ ipam, subnet }) {
 
 function Space({ id, subnet, subnetName, state, none }) {
   const short = id.split('/').pop()
-  const [asked, setAsked] = useState(false)
-  const api = useApi(asked ? `/api/item/space?${new URLSearchParams({ q: short, id })}` : null)
+  const api = useApi(`/api/item/space?${new URLSearchParams({ q: short, id })}`)
   const name = api.data?.rows?.find((r) => r.id === id)?.name
   return (
     <li>
       <span>{[subnet ? `${subnet}${subnetName ? ` (${subnetName})` : ''}` : none, state].filter(Boolean).join(' · ')}</span>
       <span>
         IP space <ItemLink kind="space" value={name || short} id={id}>{name || (short.length > 12 ? `${short.slice(0, 8)}…` : short)}</ItemLink>{' '}
-        {!asked ? <button type="button" className="text-link underline underline-offset-2" onClick={() => setAsked(true)}>Show its name</button>
-          : name ? null
+        {name ? null
             : api.loading ? <span role="status">Checking…</span>
               : api.error || api.data?.availability !== 'ok' ? <span role="status">Couldn&apos;t read its name. <button type="button" className="text-link underline underline-offset-2" onClick={api.refetch}>Try again</button></span>
                 : <span>Name not known</span>}
