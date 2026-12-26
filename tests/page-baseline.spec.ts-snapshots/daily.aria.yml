@@ -24,7 +24,7 @@
         - link "10.20.0.0/24 is 85% full":
           - /url: "#dossier?kind=network&q=10.20.0.0%2F24&id=ipam%2Fsubnet%2Fbaseline-2"
       - listitem:
-        - link "other.example: cache time too short":
+        - 'link "other.example: cache time too short"':
           - /url: "#dossier?kind=zone&q=other.example.&view=baseline-view&id=dns%2Fauth_zone%2Fbaseline-2"
       - listitem:
         - link "1 device sync failing":
