@@ -567,3 +567,21 @@ func TestWriteGuard_ReadOnMutatingPath_NotAudited(t *testing.T) {
 		t.Fatalf("changes not logged once each: %v", got)
 	}
 }
+
+// Codex review of UX round 1: the DNS record Preview is PATCH /api/dns/records
+// with "dry": true. It sends nothing, so it must not be logged as a change.
+func TestWriteGuard_PreviewNotAudited(t *testing.T) {
+	var got []string
+	g := testGuard()
+	g.Audit = func(event, actor, method, path string) { got = append(got, method+" "+path) }
+	g.Preview = func(r *http.Request, path string) bool { return r.Header.Get("X-Test-Dry") == "1" }
+	if !guarded(g, req("PATCH", "/api/dns/records", map[string]string{"X-Test-Dry": "1"})) {
+		t.Fatal("a loopback preview was rejected")
+	}
+	if len(got) != 0 {
+		t.Fatalf("a preview was audit-logged as a change: %v", got)
+	}
+	if !guarded(g, req("PATCH", "/api/dns/records", nil)) || len(got) != 1 {
+		t.Fatalf("a real change was not logged once: %v", got)
+	}
+}

@@ -112,6 +112,12 @@ func New(d *Deps) http.Handler {
 		d.UnlockThrottle = httpx.NewUnlockThrottle()
 	}
 
+	// A Preview sends nothing, so the write guard does not log it as a change.
+	// The same test the write lock uses decides what a Preview is.
+	if d.Guard != nil && d.Guard.Preview == nil {
+		d.Guard.Preview = isDryPreview
+	}
+
 	d.registerAll(mux)
 	// Routes Bloxsmith no longer has answer 410 (retired.go); the rest is the UI.
 	mux.Handle("/", d.retiredOr(d.Static))
