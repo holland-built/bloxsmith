@@ -118,12 +118,18 @@ test('failing device syncs, high setup problems and critical threat insights eac
   await expect(page.getByRole('tab', { name: 'Connections' })).toHaveAttribute('aria-selected', 'true', { timeout: 20_000 });
   await expect(page.getByText('ad-one')).toBeVisible();
 
+  // A search left on the whole list earlier is not brought back by "Show every check".
+  await page.goto('/#best-practices');
+  await page.getByRole('searchbox', { name: 'Find a check or an affected item' }).fill('nothing-matches-this');
   await page.goto('/#overview');
   await row('setup-high').click();
   // By severity, not by the word: the low check on high-site is not listed.
   await expect(page.locator('[data-check-row]')).toHaveCount(1, { timeout: 20_000 });
   await expect(page.locator('[data-check-row]')).toContainText('A DHCP pair with no failover');
-  await expect(page.getByRole('link', { name: 'Show every check' })).toHaveAttribute('href', '#best-practices');
+  await expect(page.getByRole('link', { name: 'Show every check' })).toHaveAttribute('href', '#best-practices?all=1');
+  await page.getByRole('link', { name: 'Show every check' }).click();
+  await expect(page.getByRole('searchbox', { name: 'Find a check or an affected item' })).toHaveValue('');
+  await expect(page.locator('[data-check-row]')).not.toHaveCount(1);
 
   await page.goto('/#overview');
   await row('insights-critical').click();
