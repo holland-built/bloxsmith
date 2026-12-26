@@ -732,13 +732,14 @@ test('older pages stay across a refresh only while nothing is missing between th
 // read for the counts are listed even when the newest 500 of everything did
 // not reach them.
 test('changes with no ID all show, and people the counts found are listed', async ({ page }) => {
-  const blank = (n: number) => row({ id: '', ts: agoIso((n + 1) * 60 * 1000), user: 'sam@example.com', who_kind: 'person', who_role: '', resource_name: `blank-${n}.example.` });
-  const general = [blank(0), blank(1), blank(2), ...Array.from({ length: 497 }, (_, i) => row({ id: `a${i}`, ts: agoIso(10 * 60 * 1000 + i * 1000) }))];
+  // Both reads hold the same three, as the server sends them.
+  const blanks = [0, 1, 2].map((n) => row({ id: '', ts: agoIso((n + 1) * 60 * 1000), user: 'sam@example.com', who_kind: 'person', who_role: '', resource_name: `blank-${n}.example.` }));
+  const general = [...blanks, ...Array.from({ length: 497 }, (_, i) => row({ id: `a${i}`, ts: agoIso(10 * 60 * 1000 + i * 1000) }))];
   const person = row({ id: 'p-old', ts: agoIso(6 * HOUR), user: 'pat@example.com', who_kind: 'person', who_role: '', resource_name: 'older.example.' });
   await page.route('**/api/csp-audit*', (route) => {
     const people = new URL(route.request().url()).searchParams.get('kind') === 'people';
     return people
-      ? fulfillJson(route, { count: 4, rows: [blank(0), blank(1), blank(2), person], status: 'ok', truncated: false })
+      ? fulfillJson(route, { count: 4, rows: [...blanks, person], status: 'ok', truncated: false })
       : fulfillJson(route, { count: 500, rows: general, status: 'ok', truncated: true });
   });
   await page.goto('/#history');

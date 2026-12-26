@@ -1034,7 +1034,7 @@ export function ManageRecordsPanel({ start = {}, ro = false }) {
             {/* Column names, on the same widths as the rows below, and above the
                 scrolling list so they stay in view. */}
             <div data-record-heads="" className="flex flex-wrap items-center gap-2 px-2 pb-1 text-note text-muted">
-              <span className="w-[220px] shrink-0">Name</span>
+              <span className="w-[240px] shrink-0">Name</span>
               <span className="w-[50px] shrink-0">Type</span>
               <span className="w-[45px] shrink-0">TTL</span>
               <span className="flex-[2] min-w-0">Value</span>
@@ -1051,7 +1051,7 @@ export function ManageRecordsPanel({ start = {}, ro = false }) {
                     <div className="flex flex-wrap items-center gap-2 text-copy">
                       {/* A long name (an SRV record's) wraps at its dots first, in a
                           column wide enough for most (UX round 3). */}
-                      <span data-record-name="" className="font-mono text-note w-[220px] shrink-0 [overflow-wrap:anywhere]" title={row.name_in_zone || '@'}>{dotParts(row.name_in_zone || '@').map((part, i) => <span key={i} className="inline-block max-w-full">{part}</span>)}</span>
+                      <span data-record-name="" className="font-mono text-note w-[240px] shrink-0 [overflow-wrap:anywhere]" title={row.name_in_zone || '@'}>{dotParts(row.name_in_zone || '@').map((part, i) => <span key={i} className="inline-block max-w-full">{part}</span>)}</span>
                       <span className="text-note text-muted w-[50px] shrink-0">{row.type}</span>
                       <span className="text-note text-muted w-[45px] shrink-0">{row.ttl}</span>
                       <span className="text-note flex-[2] basis-full sm:basis-0 min-w-0 truncate" title={row.dns_rdata}>{row.dns_rdata}</span>
