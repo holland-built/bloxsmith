@@ -378,3 +378,51 @@ test.describe('long lists', () => {
     await expectBoundedScroll(addressList, addressList.locator(':scope > div').last(), 420);
   });
 });
+
+// UX round 3, item 11: a zone's records opened under the title Edit DNS record.
+test('a zone opened for its records is titled Records in the zone until Edit is pressed', async ({ page }) => {
+  await stubZones(page);
+  await stubIpamPickers(page);
+  const rec = { id: 'rec-a', type: 'A', name_in_zone: 'www', ttl: 300, dns_rdata: '192.0.2.10', comment: '' };
+  await page.route('**/api/dns/records*', (route) => route.fulfill({ json: { records: [rec] } }));
+  await page.goto('/#automate?job=records&zone=example.com&zone_id=zone1');
+  const title = page.locator('main h1');
+  await expect(title).toHaveText('Records in example.com');
+  await rowLocator(page, rec.dns_rdata).getByRole('button', { name: 'Edit', exact: true }).click();
+  await expect(title).toHaveText('Edit DNS record');
+  await rowLocator(page, rec.dns_rdata).getByRole('button', { name: 'Cancel', exact: true }).click();
+  await expect(title).toHaveText('Records in example.com');
+});
+
+// UX round 3, item 14: SRV names broke mid-word across four lines.
+test('a long SRV name wraps at its dots, in two lines at most', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await stubZones(page);
+  await stubIpamPickers(page);
+  const srv = { id: 'rec-srv', type: 'SRV', name_in_zone: '_ldap._tcp.Default-First-Site-Name._sites.gc', ttl: 600, dns_rdata: '0 100 3268 dc2.example.com.', comment: '' };
+  await page.route('**/api/dns/records*', (route) => route.fulfill({ json: { records: [srv] } }));
+  await page.goto('/#selfservice');
+  await selectZone(page);
+  const name = rowLocator(page, srv.dns_rdata).locator('[data-record-name]');
+  await expect(name).toHaveText(srv.name_in_zone);
+  // Each line ends at a dot or at the end of the name, never inside a label.
+  const lines = await name.evaluate((el) => {
+    const text = el.textContent ?? '';
+    const range = document.createRange();
+    const ends: number[] = [];
+    let top = -1;
+    let at = 0;
+    for (const node of el.childNodes) {
+      if (node.nodeType !== Node.TEXT_NODE) continue;
+      for (let i = 0; i < (node.textContent ?? '').length; i++, at++) {
+        range.setStart(node, i); range.setEnd(node, i + 1);
+        const y = Math.round(range.getBoundingClientRect().top);
+        if (top !== -1 && y > top) ends.push(at - 1);
+        top = y;
+      }
+    }
+    return { count: ends.length + 1, breaks: ends.map((i) => text[i]) };
+  });
+  expect(lines.count).toBeLessThanOrEqual(2);
+  for (const ch of lines.breaks) expect(ch).toBe('.');
+});

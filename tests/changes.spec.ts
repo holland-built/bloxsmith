@@ -606,3 +606,60 @@ test('a count lists its changes even when the main list failed to load', async (
   await expect(table.getByRole('cell', { name: 'old.corp.example.' })).toBeVisible();
   await expect(page.getByText("Couldn't load The list of changes")).toHaveCount(0);
 });
+
+// UX round 3. People's changes lead, newest first; the Portal's Auto deleted
+// job is automatic; an unnamed item shows its ID; nothing recorded says Unknown.
+test("History lists people's changes first and never counts Auto deleted as a person", async ({ page }) => {
+  const automatic = Array.from({ length: 30 }, (_, i) => row({ id: `a${i}`, ts: agoIso((i + 1) * 60 * 1000) }));
+  const rows = [
+    ...automatic,
+    row({ id: 'gone', ts: agoIso(40 * 60 * 1000), user: 'Auto deleted', who_kind: 'user', who_role: '', action: 'DELETE', resource: 'roamingdevice', resource_name: 'old-laptop' }),
+    row({ id: 'pat', ts: agoIso(50 * 60 * 1000), user: 'pat@example.com', who_kind: 'person', who_role: '', resource: 'roamingdevice', resource_id: 'roaming/device/2f34e1ed-e8cb-4a1b-9c2d-0123456789ab' }),
+    row({ id: 'nobody', ts: agoIso(55 * 60 * 1000), user: '', who_kind: 'other', who_role: '', resource: 'dnsrecord', resource_name: 'www.example.' }),
+  ];
+  await page.route('**/api/csp-audit*', (route) => {
+    const people = route.request().url().includes('kind=people');
+    const list = people ? rows.filter((r) => r.who_kind !== 'service') : rows;
+    return fulfillJson(route, { count: list.length, rows: list, status: 'ok', truncated: false });
+  });
+  await page.goto('/#history');
+  const table = feedTable(page);
+  const people = table.locator('[data-changes-people-list]');
+  // The first two changes listed are the people's, newest first, above every automatic group.
+  await expect(people.locator('th[scope="row"]')).toHaveText(['pat@example.com', 'Unknown']);
+  await expect(table.locator('tbody').first()).toHaveAttribute('data-changes-people-list', '');
+  await expect(people).toContainText('Changed Roaming device');
+  await expect(people.getByRole('cell', { name: /Name not recorded · ID 2f34e1ed-e8cb-4a1b-9c2d-0123456789ab/ })).toBeVisible();
+  // Auto deleted is an automatic job, listed below with the others.
+  const gone = table.getByRole('row').filter({ hasText: 'old-laptop' });
+  await expect(gone.locator('th')).toHaveText('Auto delete (automatic)');
+  await expect(gone.locator('td').first()).toHaveText('Automated account');
+  await expect(people).not.toContainText('old-laptop');
+  // The deletions tile counts no one: the only deletion was automatic.
+  await expect(band(page, 'deletions')).toHaveAttribute('data-state', 'none');
+});
+
+test('a cut-off History leads with what it read and loads earlier changes', async ({ page }) => {
+  const newest = Array.from({ length: 500 }, (_, i) => row({ id: `n${i}`, ts: agoIso((i + 1) * 10 * 1000) }));
+  const older = [row({ id: 'n499', ts: newest[499].ts }), row({ id: 'old-1', ts: agoIso(5 * HOUR), user: 'pat@example.com', who_kind: 'person', who_role: '', resource_name: 'early.example.' })];
+  let until = '';
+  await page.route('**/api/csp-audit*', (route) => {
+    const url = new URL(route.request().url());
+    if (url.searchParams.get('kind') === 'people') return fulfillJson(route, { count: 0, rows: [], status: 'ok', truncated: false });
+    if (url.searchParams.get('until')) { until = url.searchParams.get('until')!; return fulfillJson(route, { count: older.length, rows: older, status: 'ok', truncated: false }); }
+    return fulfillJson(route, { count: 500, rows: newest, status: 'ok', truncated: true });
+  });
+  await page.goto('/#history');
+  const top = page.locator('.chg-line-top');
+  // The real reach comes first on the line, and the day choice says it is partial.
+  await expect(top.locator(':scope > *').first()).toHaveAttribute('data-changes-window', '');
+  await expect(page.getByRole('button', { name: 'Last 24 hours (partial)', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('[data-changes-group="addressservice"]')).toContainText('500+');
+  await page.getByRole('button', { name: 'Load earlier', exact: true }).click();
+  await expect(feedTable(page).getByRole('cell', { name: 'early.example.' })).toBeVisible();
+  expect(Date.parse(until)).toBe(Date.parse(newest[499].ts));
+  // Read back to the start of the 24 hours: no cut-off words remain.
+  await expect(page.locator('[data-changes-window]')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Last 24 hours', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('[data-changes-group="addressservice"]')).not.toContainText('+');
+});
