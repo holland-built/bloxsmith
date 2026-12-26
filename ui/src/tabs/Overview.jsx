@@ -17,7 +17,7 @@ import LicenceUse from './overview/LicenceUse.jsx'
 import { useLastGood } from './overview/useLastGood.js'
 import { boardFrom, HEALTH_LINE, shown, tiles, verdict } from './overview/board.js'
 import { inventorySummary, dnsTrend, openProblems, overviewList, securityWords, vsWords, worst } from './overview/model.js'
-import { otherPageRows } from '../lib/inboxRows.js'
+import { otherPageReads, otherPageRows } from '../lib/inboxRows.js'
 import './Overview.css'
 import { usePageRequest } from '../lib/hash.js'
 import { formatDay } from '../lib/dates.js'
@@ -84,15 +84,20 @@ export default function Overview({ onOpenSettings }) {
   const threats = useApi('/api/csp/threats', { poll: 30000 })
   const services = tiles(board)
   // What other pages show as broken: failing device syncs, high setup
-  // problems and critical threat insights. Each is slow or rarely changes, and
-  // the setup check runs many reads, so it is read once a visit.
+  // problems and critical threat insights. cached=1 shares one server-side
+  // read (the setup check runs many), so each refresh costs little.
   const groups = useGroups()
-  const connectors = useApi(linkOn(groups, '#assets') ? '/api/csp/asset-connectors' : null, { poll: 300000, coldMs: SLOW_COLD_TIMEOUT_MS })
-  const setup = useApi(linkOn(groups, '#best-practices') ? '/api/best-practices' : null, { coldMs: SLOW_COLD_TIMEOUT_MS })
-  const insights = useApi(linkOn(groups, '#security') ? '/api/insights-v2' : null, { poll: 60000 })
+  const on = { connectors: linkOn(groups, '#assets'), setup: linkOn(groups, '#best-practices'), insights: linkOn(groups, '#security') }
+  const connectors = useApi(on.connectors ? '/api/csp/asset-connectors?cached=1' : null, { poll: 60000, coldMs: SLOW_COLD_TIMEOUT_MS })
+  const setup = useApi(on.setup ? '/api/best-practices?cached=1' : null, { poll: 60000, coldMs: SLOW_COLD_TIMEOUT_MS })
+  const insights = useApi(on.insights ? '/api/insights-v2' : null, { poll: 60000 })
 
   const summary = inventorySummary(board.data)
-  const list = overviewList({ board, services, licenses, summary, extra: otherPageRows({ connectors: connectors.data, setup: setup.data, insights: insights.data }) })
+  const elsewhere = { connectors: on.connectors && connectors, setup: on.setup && setup, insights: on.insights && insights }
+  // Offline hosts have lines of their own when the inventory was read.
+  const hostsRead = Number.isFinite(board.board.find(b => b.name === 'Hosts')?.n)
+  const list = overviewList({ board, services, licenses, summary, others: otherPageReads(elsewhere),
+    extra: otherPageRows({ connectors: connectors.data, setup: setup.data, insights: insights.data, hostsRead }) })
   const licenseHint = licenses.data?.status === 'error' || (!licenses.data && licenses.error)
     ? 'licenses not checked'
     : licenses.error ? 'licenses not fully checked' : (licenses.data?.licenses?.length ?? '—') + ' licenses'
