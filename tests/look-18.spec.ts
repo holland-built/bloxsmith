@@ -80,7 +80,7 @@ test('1 B: the list leads, and blocked and logged are told apart in words', asyn
   await expect(row(page, SITE).locator('td').nth(2)).toHaveText('Logged');
   await expect(row(page, SITE).locator('td').nth(3)).toHaveText('1 request');
   await expect(panel(page)).toContainText('Showing 10 of 20 names.');
-  await panel(page).getByRole('button', { name: 'Show all', exact: true }).click();
+  await panel(page).getByRole('button', { name: 'Show all 20 names', exact: true }).click();
   await expect(rows(page)).toHaveCount(20);
   // The list agrees with its own headline.
   await expect(rows(page).locator('td:nth-child(3)').getByText('Blocked', { exact: true })).toHaveCount(12);
@@ -173,7 +173,7 @@ test('3 A: empty, unknown and capped each have their own words, never 0', async 
   await expect(panel(page)).toContainText('Showing the newest 50 of the 5,000 events counted.');
   // What the headline counts and the list leaves out, with a way to all of it.
   await expect(panel(page).locator('[data-sec-left-out]')).toContainText('0 of the 5 critical or high events are in this list.');
-  await panel(page).getByRole('button', { name: 'Show all 5', exact: true }).click();
+  await panel(page).getByRole('button', { name: 'Show all 5 critical or high events', exact: true }).click();
   await expect(page).toHaveURL(/#security\?severity=high$/);
 });
 
@@ -291,7 +291,7 @@ test('review 7: the critical or high count under the table counts what the table
   await panel(page).getByLabel('Filter names or devices').fill('nothing-matches-this');
   await expect(leftOut).toContainText('0 of the 10 critical or high events are in this list.');
   // Show all clears the search, so the list it opens is not empty.
-  await panel(page).getByRole('button', { name: 'Show all 10', exact: true }).click();
+  await panel(page).getByRole('button', { name: 'Show all 10 critical or high events', exact: true }).click();
   await expect(page).toHaveURL(/#security\?severity=high$/);
   await expect(panel(page).getByLabel('Filter names or devices')).toHaveValue('');
   await expect(rows(page).first()).toBeVisible();

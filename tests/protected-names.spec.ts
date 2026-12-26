@@ -105,7 +105,7 @@ test('the separate demo sandbox only sends sample actions to its demo endpoint',
     return route.fulfill(json({ ok: true }));
   });
   await page.goto('/#protected-demo');
-  await expect(page.locator('.pn-screen h1').first()).toHaveText('Practice with a risky name');
+  await expect(page.locator('.calm-top h1')).toHaveText('Practice with a risky name');
   await expect(page.locator('.pn-note')).toContainText('Uses sample objects only');
   await expect(page.getByText('Showing sample data.')).toBeVisible();
   await page.getByRole('button', { name: 'Create sample conflict' }).click();
@@ -194,4 +194,16 @@ test('Risky names adds and removes a name on this account and remembers each cha
   await expect(list).toContainText('No names on this list.');
   expect(edits[0].tenant).toBeTruthy();
   expect(edits).toEqual(['add', 'remove'].map(action => ({ action, site: 'keep.example.com', tenant: edits[0].tenant })));
+});
+
+// UX round 3, item 8: a bare Critical on a real autodiscover record read as an incident.
+test('a risk level says it is the cost if the name is misdirected, in the list and the details', async ({ page }) => {
+  await prepare(page);
+  await page.goto('/#protected-names');
+  const screen = page.getByRole('region', { name: 'Risky names on this account' });
+  const line = screen.locator('.ev-row').filter({ hasText: 'autodiscover' });
+  await expect(line).toContainText('Critical if misdirected');
+  await line.click();
+  await expect(screen.locator('.ev-detail')).toContainText('Critical if misdirected');
+  await expect(screen.locator('.ev-row').filter({ hasText: 'proxy' })).toContainText('High if misdirected');
 });

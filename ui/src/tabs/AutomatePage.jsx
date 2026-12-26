@@ -7,7 +7,7 @@ import { useApi } from '../lib/api.js'
 import { useReadOnly } from '../lib/writeTarget.js'
 import { setHashParams, useHashParams } from '../lib/hash.js'
 import { useGroups } from '../lib/groups.js'
-import { firstStep, JOB_TITLES, jobPageTitle } from '../lib/automateJobs.js'
+import { firstStep, JOB_TITLES, jobPageTitle, RECORDS_TITLE_EVENT, recordsTitle } from '../lib/automateJobs.js'
 import { dropWaiting, pageHeld, quickJobAccount, saveDraft, scopeWizardAccount, whenFree } from '../lib/wizardState.js'
 import { PageTitle, ReadOnlyNote } from '../components/kit.jsx'
 import { focusPageHeading, visibleJobHeading } from '../lib/focusTrap.js'
@@ -141,7 +141,15 @@ export default function AutomatePage() {
       </section>
   )
 
-  const pageTitle = jobPageTitle(hp.job)
+  // The records page names its zone until editing starts (recordsTitle); the
+  // panel says when that changes. Opened from a zone, the zone is known at once.
+  const [recordsSaid, setRecordsSaid] = useState(null)
+  useEffect(() => {
+    const said = (e) => setRecordsSaid(e.detail)
+    window.addEventListener(RECORDS_TITLE_EVENT, said)
+    return () => window.removeEventListener(RECORDS_TITLE_EVENT, said)
+  }, [])
+  const pageTitle = jobPageTitle(hp.job) === JOB_TITLES.records ? recordsSaid ?? recordsTitle({ zone: hp.zone }) : jobPageTitle(hp.job)
 
   return (
     <div className="w-full px-6 py-5 flex flex-col gap-4">
@@ -151,7 +159,7 @@ export default function AutomatePage() {
         {!quickForm && <ReadOnlyNote ro={ro} what="Preview works, because it changes nothing. Build, Apply, Delete and Remove are off." />}
         {/* The longer forms: not fetched while only step-by-step jobs were open. */}
         {(!quickForm || Object.entries(slots).some(isLong)) && <div hidden={!!quickForm}>
-          <Suspense fallback={Wait}><AutomateForms {...{ job, slots, isLong, hidden: !!quickForm, moved: opened.current !== job, drawn, ro, pageTitle, openPlanned, focusJob }} onBuilt={runsApi.refetch} /></Suspense>
+          <Suspense fallback={Wait}><AutomateForms {...{ job, slots, isLong, hidden: !!quickForm, moved: opened.current !== job, drawn, ro, pageTitle: jobPageTitle(hp.job), openPlanned, focusJob }} onBuilt={runsApi.refetch} /></Suspense>
         </div>}
       </div>
     </div>

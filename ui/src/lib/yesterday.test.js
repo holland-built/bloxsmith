@@ -47,8 +47,9 @@ test('a change in both reads is listed once, and nothing outside the day is list
   const all = { rows: [row('a', '10:00:00'), { ...row('b', '00:00:00') }, { ...row('next', '10:00:00'), ts: '2026-01-01T00:00:00Z' }, { ...row('x', '10:00:00'), ts: '' }] }
   const people = { rows: [row('a', '10:00:00'), row('c', '09:00:00')] }
   const { rows, counts } = yesterdayRows(RANGE, { all, people, runs: [], tenant: 't' })
-  assert.deepEqual(rows.map((r) => r.id), ['portal:a', 'portal:c', 'portal:b'])
-  assert.equal(counts.People, 3)
+  // The one with no time may be that day's, so it stays, last.
+  assert.deepEqual(rows.map((r) => r.id), ['portal:a', 'portal:c', 'portal:b', 'portal:x'])
+  assert.equal(counts.People, 4)
 })
 
 test('who: people, programs and nobody-recorded are three things', () => {
@@ -124,4 +125,35 @@ test('yesterday leaves out account checks', () => {
   const range = { startMs: Date.parse('2026-12-01T00:00:00Z'), endMs: Date.parse('2026-12-02T00:00:00Z') }
   const rows = [{ id: 'a', ts: '2026-12-01T10:00:00Z', resource: 'Validateaccount API' }, { id: 'b', ts: '2026-12-01T09:00:00Z', resource: 'subnet' }]
   assert.deepEqual(day.portalChanges(range, { rows }).map((r) => r.id), ['b'])
+})
+
+test('Yesterday keeps each unidentified change from both History reads', () => {
+  const blank = row('', '10:00:00')
+  const all = { rows: [blank, { ...blank }] }
+  const people = { rows: [{ ...blank }, { ...blank, id: ' ' }, { ...blank, id: ' ' }] }
+  const { rows } = yesterdayRows(RANGE, { all, people, runs: [], tenant: 't' })
+  assert.equal(rows.length, 5)
+  assert.equal(new Set(rows.map(r => r.id)).size, 5)
+})
+
+test('Yesterday keeps an unidentified change with no time and warns about coverage', () => {
+  const all = { rows: [{ ...row('', '10:00:00'), ts: '' }] }
+  const { rows } = yesterdayRows(RANGE, { all, runs: [], tenant: 't' })
+  assert.equal(rows.length, 1)
+  assert.equal(rows[0].number, 'Unknown')
+  const gaps = yesterdayGaps(RANGE, { all, allRead: 'whole', peopleRead: 'whole', runsRead: 'whole' })
+  assert.match(gaps[0].text, /partial/i)
+})
+
+// Astra's review: a change with an ID but no usable time was dropped, and the
+// day could then say there were no changes.
+test('Yesterday keeps a change whose time cannot be read, and says so', () => {
+  const all = { rows: [{ ...row('bad', '10:00:00'), ts: 'not-a-time' }, { ...row('none', '10:00:00'), ts: undefined }] }
+  const { rows } = yesterdayRows(RANGE, { all, people: all, runs: [], tenant: 't' })
+  assert.deepEqual(rows.map((r) => [r.id, r.number]), [['portal:bad', 'Unknown'], ['portal:none', 'Unknown']])
+  const gaps = yesterdayGaps(RANGE, { all, allRead: 'whole', peopleRead: 'whole', runsRead: 'whole' })
+  assert.deepEqual(gaps.map((g) => g.key), ['untimed'])
+  assert.match(gaps[0].text, /no time/i)
+  // A whole day with every time readable still has nothing to say.
+  assert.deepEqual(yesterdayGaps(RANGE, { all: { rows: [row('a', '10:00:00')] }, allRead: 'whole', peopleRead: 'whole', runsRead: 'whole' }), [])
 })

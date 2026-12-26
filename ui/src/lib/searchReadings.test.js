@@ -94,3 +94,15 @@ test('finding 4: "No network on record" is only said after a read that worked', 
   for (const s of [{ state: 'reading' }, { state: 'failed' }, { state: 'refused' }, { state: 'v6' }, { state: 'ok', truncated: true }]) assert.notEqual(noSubnetWords(s), 'No network on record')
   assert.equal(noSubnetWords({ state: 'v6' }), 'Network not looked up for IPv6')
 })
+
+// UX round 3, item 2: a green dot beside "Not assessed" read as a clean check.
+test('threat information nobody graded gets the hollow grey dot, not the green one', async () => {
+  const { dotOf } = await import('./searchReadings.js')
+  const body = (summary, sources = [{}]) => ({ state: 'ok', body: { summary, sources } })
+  assert.equal(dotOf('threat', body({ malicious: false })), 'unassessed')
+  assert.equal(dotOf('threat', body({ malicious: false, assessed: true })), 'ok')
+  assert.equal(dotOf('threat', body({ malicious: true })), 'ok')
+  assert.equal(dotOf('dns', { state: 'ok', body: { rows: [{}] } }), 'ok')
+  assert.equal(dotOf('dns', undefined), 'loading')
+  assert.equal(dotOf('changes', { state: 'na' }), 'na')
+})

@@ -83,6 +83,17 @@ function counts(values) {
   return Object.fromEntries(by)
 }
 
+/**
+ * CPU and memory at or over their limits, as the Servers list says them
+ * ("Memory 85%"). A load nobody read is never a warning.
+ */
+export function loadWarnings(load, thresholds = DEFAULT_THRESHOLDS) {
+  const limits = { ...DEFAULT_THRESHOLDS, ...thresholds }
+  return [['cpu', 'CPU'], ['memory', 'Memory']]
+    .filter(([key]) => load?.[key]?.value != null && load[key].value >= limits[key])
+    .map(([key, word]) => `${word} ${load[key].text}`)
+}
+
 /** Merge host inventory, /api/hub/health and /api/host-metrics. */
 export function mergeHostTriage({ triage, services, metrics } = {}) {
   const data = triage?.data
@@ -102,8 +113,7 @@ export function mergeHostTriage({ triage, services, metrics } = {}) {
     const stopped = issues.filter((issue) => issue.state !== 'unknown')
     for (const issue of stopped) reasons.push(`A service on it is not running: ${issue.name}`)
     if (bucket === 'degraded') reasons.push('Review')
-    if (load.cpu.value >= thresholds.cpu) reasons.push(`CPU ${load.cpu.text}`)
-    if (load.memory.value >= thresholds.memory) reasons.push(`Memory ${load.memory.text}`)
+    reasons.push(...loadWarnings(load, thresholds))
     if (bucket === 'unknown' || !words(host.status)) reasons.push('Status not reported')
     for (const issue of issues.filter((issue) => issue.state === 'unknown')) reasons.push(`Service status not reported: ${issue.name}`)
     const rank = reasons.some((r) => r === 'Not online' || r === 'Waiting to be set up') ? 0 : stopped.length ? 1 : bucket === 'degraded' ? 2

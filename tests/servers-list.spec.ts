@@ -205,3 +205,21 @@ for (const [what, ids] of [['unusable ids', ['odd-a', 'odd-b']], ['no ids', [und
     await expect(chooser).toHaveCount(0);
   });
 }
+
+// UX round 3, item 4: the list said Memory 85%, the server's page only Active.
+test("the server's page keeps the memory warning the list shows", async ({ page }) => {
+  await installBaselineWorld(page);
+  await page.route('**/api/item/server?*', (r) => json(r, { availability: 'ok', rows: [{ ...SERVER, composite_status: 'online' }] }));
+  await page.route('**/api/csp/host-triage*', (r) => json(r, HOST_TRIAGE));
+  await page.route('**/api/host-metrics*', (r) => json(r, { availability: 'ok', metrics: [
+    { host: 'infra/host/triage-1', host_name: 'nios-x-dal-2', metric_name: 'host_memory', avg_value: 85 },
+    { host: 'infra/host/triage-1', host_name: 'nios-x-dal-2', metric_name: 'host_cpu', avg_value: 12 },
+  ] }));
+  await page.goto('/#dossier?kind=server&q=nios-x-dal-2');
+  const facts = page.locator('[data-server-facts]');
+  const fact = (k: string) => facts.locator('div', { has: page.locator('dt', { hasText: new RegExp(`^${k}$`) }) }).locator('dd');
+  await expect(fact('Status')).toHaveText('Active · Memory 85%');
+  await expect(fact('Status').locator('[data-server-warning]')).toHaveClass(/text-warn/);
+  await expect(fact('Memory')).toHaveText('85%');
+  await expect(fact('CPU')).toHaveText('12%');
+});

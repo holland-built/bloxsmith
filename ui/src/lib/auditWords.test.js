@@ -15,6 +15,7 @@ test('Portal actions read as past-tense words', () => {
 test('Portal object names read as everyday names', () => {
   assert.equal(resourceWord('dnsrecord'), 'DNS record')
   assert.equal(resourceWord('auth_zone'), 'DNS zone')
+  assert.equal(resourceWord('roamingdevice'), 'Roaming device')
   assert.equal(resourceWord('addressservice'), 'IP address')
   assert.equal(resourceWord('subnetservice'), 'Network')
   // Unknown names lose their underscores and are still shown.
@@ -169,4 +170,38 @@ test('a change names its item, or says the name was not recorded', async () => {
   // A bare id is no name, wherever it sits.
   assert.equal(itemName({ resource_name: '2f34e1ed-e8cb-4a1b-9c2d-0123456789ab', resource_id: 'ipam/fixed_address/2f34e1ed-e8cb-4a1b-9c2d-0123456789ab' }), '')
   assert.equal(itemName({}), '')
+})
+
+// UX round 3, item 1: the Portal's own clean-up job is recorded under the user
+// name "Auto deleted". It is automatic, never a person.
+test('"Auto deleted" is an automatic job, named as recorded', async () => {
+  const { whoName, isAutomatic } = await import('./auditWords.js')
+  const row = { user: 'Auto deleted', who_kind: 'user', action: 'DELETE' }
+  assert.equal(isAutomatic(row), true)
+  assert.equal(whoName(row), 'Auto delete (automatic)')
+  assert.equal(isAutomatic({ user: 'pat@example.com', who_kind: 'person' }), false)
+})
+
+// Review round: only the clean-up itself, a delete by exactly "Auto deleted"
+// (case and spacing aside), as dashboard/norm.go portalJob decides.
+test('only a delete by exactly "Auto deleted" is the clean-up job', async () => {
+  const { whoName, isAutomatic } = await import('./auditWords.js')
+  assert.equal(isAutomatic({ user: '  auto   DELETED ', who_kind: 'user', action: 'DELETEROAMINGDEVICE' }), true)
+  for (const row of [
+    { user: 'auto-deleted2', who_kind: 'user', action: 'DELETE' },
+    { user: 'autodeleted', who_kind: 'user', action: 'DELETE' },
+    { user: 'Auto deleted', who_kind: 'user', action: 'UPDATE' },
+  ]) {
+    assert.equal(isAutomatic(row), false, JSON.stringify(row))
+    assert.equal(whoName(row), row.user)
+  }
+})
+
+// UX round 3, item 5: a change with no name still says which item it was.
+test('an unnamed item falls back to its ID', async () => {
+  const { itemId } = await import('./auditWords.js')
+  assert.equal(itemId({ resource_id: 'ipam/fixed_address/2f34e1ed-e8cb-4a1b-9c2d-0123456789ab' }), '2f34e1ed-e8cb-4a1b-9c2d-0123456789ab')
+  assert.equal(itemId({ resource_id: '2f34e1ed-e8cb-4a1b-9c2d-0123456789ab' }), '2f34e1ed-e8cb-4a1b-9c2d-0123456789ab')
+  assert.equal(itemId({ resource_id: '' }), '')
+  assert.equal(itemId({}), '')
 })

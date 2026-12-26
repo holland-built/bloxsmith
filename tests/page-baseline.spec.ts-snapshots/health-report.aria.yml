@@ -7,7 +7,6 @@
     - tab "Charts"
   - tabpanel "Grid health":
     - article:
-      - heading "Grid health" [level=1]
       - button "Download network map (.drawio)"
       - button "Read again"
       - button "Print report"

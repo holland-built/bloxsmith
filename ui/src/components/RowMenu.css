@@ -1,0 +1,9 @@
+/* The ••• button that opens a table row's actions (RowMenu.jsx). */
+.row-menu-btn { display:inline-grid; place-items:center; min-width:32px; height:32px; padding:0 6px; border:0; border-radius:8px; background:transparent; color:var(--color-txt); font-size:var(--text-copy); font-weight:700; letter-spacing:1px; line-height:1; cursor:pointer }
+.row-menu-btn:hover, .row-menu-btn[aria-expanded="true"] { background:var(--color-fill-row-hover) }
+.row-menu-btn:focus-visible { outline:2px solid var(--focus-outline-color, var(--color-link)); outline-offset:1px }
+.row-menu-btn:disabled { opacity:.55; cursor:default; background:transparent }
+@media (pointer: coarse) { .row-menu-btn { min-width:44px; height:44px } }
+/* A greyed entry says why under its name. */
+.ax-menu-host[data-item-menu="row"] .ax-menu-row[aria-disabled="true"] { height:auto; min-height:32px; padding-block:6px; color:var(--color-muted); cursor:default; align-items:flex-start }
+.ax-menu-host[data-item-menu="row"] .ax-menu-row small { display:block; font-size:var(--text-hint); color:var(--color-muted); white-space:normal; max-width:260px }

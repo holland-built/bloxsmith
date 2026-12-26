@@ -104,6 +104,19 @@ export function zoneRows(zones, { notSigned = false } = {}) {
     })
 }
 
+/**
+ * The Zones tab's list: zones with issues first, then unusual settings, then
+ * not checked, then fine, A to Z within each (UX round 3). `filter` keeps the
+ * zones whose name or view holds it.
+ */
+export function zoneListRows(zones, filter = '') {
+  const q = filter.trim().toLowerCase()
+  const kind = (r) => Math.floor(r.sort.issues / 1000)
+  return zoneRows(zones)
+    .filter(({ raw: z }) => [z.fqdn, z.view].some((s) => String(s || '').toLowerCase().includes(q)))
+    .sort((a, b) => kind(b) - kind(a))
+}
+
 /** Zone ids whose name is in two or more views. */
 export function sharedZones(zones) {
   const byName = new Map()

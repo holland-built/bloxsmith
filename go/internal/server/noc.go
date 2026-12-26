@@ -254,7 +254,12 @@ func (d *Deps) dnsAnalytics(w http.ResponseWriter, r *http.Request) {
 // hostMetrics is GET /api/host-metrics (server.py:5215).
 func (d *Deps) hostMetrics(w http.ResponseWriter, r *http.Request) {
 	defer d.recover500(w, r, "/api/host-metrics")
-	d.json(w, r, 200, d.dash(r).FetchHostMetrics(r.Context()))
+	// Kept like the other page reads: every server page reads it, and it is a
+	// period's average, so a fresh read on each visit adds nothing.
+	svc := d.dash(r)
+	d.json(w, r, 200, svc.CachedRead("/api/host-metrics", func() map[string]any {
+		return svc.FetchHostMetrics(r.Context())
+	}))
 }
 
 // hostConfig is GET /api/host-config?ophid=<32 hex>&type=dns|dhcp: the DNS or

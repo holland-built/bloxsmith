@@ -66,6 +66,15 @@ export function summarize(views) {
   return total
 }
 
+/**
+ * A name's risk level in words: what it costs if the name is misdirected, not
+ * an incident (UX round 3). "Critical" -> "Critical if misdirected".
+ */
+export function riskWord(risk) {
+  const level = String(risk ?? '').trim()
+  return level ? `${level} if misdirected` : ''
+}
+
 // Failed reads stay in view whatever the filter says. A search shows every
 // match, so a clear name can still be looked up.
 export function visibleNames(views, query, onlyFound) {

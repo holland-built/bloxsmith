@@ -12,8 +12,9 @@ import {
   formatClock,
   formatDate,
   formatDuration,
-  formatSpanShort,
   groupByResource,
+  historyFeed,
+  readRows,
   isDeletion,
   isFailure,
   isSuccess,
@@ -56,25 +57,28 @@ test('rows older than the window are dropped, rows inside it are kept', () => {
   )
 })
 
-test('a row stamped in the future is not "within the last 24 hours"', () => {
-  // P4 says every rendered row's ts is inside the last 24 h. A row ahead of the
-  // browser clock fails that on its upper edge just as an old row fails it on
-  // its lower edge, so it is dropped rather than quietly shown.
-  const rows = [{ id: 'future', ts: '2026-08-06T12:00:01.000Z' }]
-  assert.deepEqual(withinWindow(rows, NOW), [])
+// Astra's review: the Portal's clock can run ahead of this one. A change
+// stamped a little in the future is still a change made now, so it is listed.
+// Hidden, it let the screen say nothing changed.
+test('a row stamped ahead of this clock is kept as a change made now', () => {
+  const rows = [{ id: 'skew', ts: '2026-08-06T12:00:01.000Z' }, { id: 'far', ts: '2026-08-06T13:00:00.000Z' }]
+  assert.deepEqual(withinWindow(rows, NOW).map((r) => r.id), ['skew', 'far'])
 })
 
-test('a row with a missing or unparseable ts is dropped, never assumed recent', () => {
+test('a row with a missing or unparseable ts is kept, never silently dropped', () => {
   const rows = [
     { id: 'no-ts' },
     { id: 'empty-ts', ts: '' },
     { id: 'junk-ts', ts: 'yesterday-ish' },
     { id: 'real', ts: '2026-08-06T09:00:00.000Z' },
+    { id: 'too-old', ts: '2026-08-05T11:00:00.000Z' },
   ]
   assert.deepEqual(
     withinWindow(rows, NOW).map((r) => r.id),
-    ['real'],
+    ['no-ts', 'empty-ts', 'junk-ts', 'real'],
   )
+  // Its read cannot be called whole, so the list never says it is.
+  assert.equal(historyFeed({ page: { status: 'ok', count: 1, truncated: false, rows: [rows[0]] } }).complete, false)
 })
 
 test('a non-array payload shapes to an empty window instead of throwing', () => {
@@ -516,13 +520,6 @@ test('when the feed was capped, a zero is Unknown and a count is a floor, never 
 
 // ---------- the restyled screen's short words (2026-11-10) ----------
 
-test('a span reads in everyday words, hand-checked', () => {
-  assert.equal(formatSpanShort(20 * 1000), 'under a minute')
-  assert.equal(formatSpanShort(49 * 60 * 1000 + 36 * 1000), '49 min')
-  assert.equal(formatSpanShort(5 * 3600 * 1000), '5 h')
-  assert.equal(formatSpanShort(5 * 3600 * 1000 + 12 * 60 * 1000), '5 h 12 min')
-})
-
 test('an uncapped feed claims the last 24 hours', () => {
   assert.equal(windowLabel({ truncated: false, rows: [], nowMs: NOW }).text, 'Last 24 hours')
 })
@@ -530,9 +527,9 @@ test('an uncapped feed claims the last 24 hours', () => {
 test('a capped feed names the window it really covers, never "last 24 hours"', () => {
   // 500 rows reaching back 49 minutes: the review's live case of 2026-11-10.
   const rows = [{ ts: new Date(NOW - 49 * 60 * 1000).toISOString() }, { ts: new Date(NOW - 60 * 1000).toISOString() }]
-  const w = windowLabel({ truncated: true, rows, nowMs: NOW })
+  const w = windowLabel({ truncated: true, rows, nowMs: NOW, read: 500 })
   assert.equal(w.capped, true)
-  assert.match(w.text, /^Since \d{1,2}:\d\d\s?[AP]M only \(last 49 min\)$/)
+  assert.match(w.text, /^Newest 500, back to \d{1,2}:\d\d\s?[AP]M \(partial\)$/)
   assert.doesNotMatch(w.text, /24 hours/)
   assert.match(w.tip, /500/)
 })
@@ -614,12 +611,16 @@ test('the cap note never claims older changes exist: it cannot know', () => {
   }
 })
 
-test('a capped feed names the time it starts at, not only how long it covers', () => {
+test('a capped feed names how many it read and the time they go back to', () => {
   const start = new Date(NOW - (2 * 60 + 14) * 60 * 1000)
   const rows = [{ ts: start.toISOString() }, { ts: new Date(NOW - 60 * 1000).toISOString() }]
   const w = windowLabel({ truncated: true, rows, nowMs: NOW })
-  assert.match(w.text, new RegExp(`^Since .*${start.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} only`))
-  assert.match(w.text, /2 h 14 min/)
+  assert.equal(w.text, `Newest 2, back to ${start.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })} (partial)`)
+  // A list that reaches into the day before says so.
+  const old = windowLabel({ truncated: true, rows: [{ ts: new Date(NOW - 23.9 * 3600 * 1000).toISOString() }], nowMs: NOW, read: 500 })
+  assert.match(old.text, /^Newest 500, back to yesterday .* \(partial\)$/)
+  // Nothing listed has a time: no reach is claimed.
+  assert.equal(windowLabel({ truncated: true, rows: [{ id: '' }], nowMs: NOW }).text, 'Window unknown')
 })
 
 test('a count tile picks the changes it counted', async () => {
@@ -633,4 +634,141 @@ test('a count tile picks the changes it counted', async () => {
   assert.deepEqual(bandRows(band, 'deletions').map((r) => r.action), ['DELETE'])
   assert.deepEqual(bandRows(band, 'failures').map((r) => r.result), ['failed: denied'])
   assert.deepEqual(bandRows(band, 'nope'), [])
+})
+
+// UX round 3, item 9: people's changes come first, newest to oldest, and
+// automatic jobs follow, grouped by kind of item.
+test("people's changes lead the list, automatic jobs follow", async () => {
+  const { feedParts } = await import('./changes.js')
+  const at = (h) => new Date(NOW - h * 3600000).toISOString()
+  const rows = [
+    { id: 'a1', ts: at(0.1), user: 'provider_id.x', who_kind: 'service', resource: 'addressservice' },
+    { id: 'p2', ts: at(3), user: 'pat@example.com', who_kind: 'person', resource: 'dnsrecord' },
+    { id: 'a2', ts: at(0.2), user: 'Auto deleted', who_kind: 'user', resource: 'roamingdevice', action: 'DELETE' },
+    { id: 'p1', ts: at(1), user: 'sam@example.com', who_kind: 'person', resource: 'subnet' },
+  ]
+  const { people, automatic } = feedParts(rows)
+  assert.deepEqual(people.map((r) => r.id), ['p1', 'p2'])
+  assert.deepEqual(automatic.flatMap((g) => g.rows.map((r) => r.id)), ['a1', 'a2'])
+  assert.deepEqual(feedParts([]), { people: [], automatic: [] })
+})
+
+// The list of changes is one read. A refresh replaces it; nothing is carried
+// over from an earlier read or joined from another. A row with no ID is never
+// merged with another, and the read is complete only when it shows it is.
+const T0 = Date.parse('2026-08-06T12:00:00Z')
+const at = (s) => new Date(T0 - s * 1000).toISOString()
+const pg = (ids, secs, extra = {}) => ({ status: 'ok', count: ids.length, rows: ids.map((id, i) => ({ id, ts: at(secs[i]) })), truncated: ids.length >= 3, ...extra })
+const read = (page) => historyFeed({ page, cap: 3 })
+const last = pg(['d'], [40])
+
+test('a single read is complete only when it says so and every change has a time', () => {
+  assert.equal(read(pg(['a', 'b'], [1, 2])).complete, true)
+  assert.equal(read(pg(['a', 'b'], [1, 2], { truncated: undefined })).complete, false)
+  assert.equal(read(pg(['a', 'b'], [1, 2], { truncated: true })).complete, false)
+  assert.equal(read(pg(['a', 'b', 'c'], [1, 2, 3])).complete, false)
+  // A full page that says nothing older is left still cannot show it.
+  assert.equal(read(pg(['a', 'b', 'c'], [1, 2, 3], { truncated: false })).complete, false)
+  assert.equal(read({ ...pg(['a', 'b'], [1, 2]), rows: [{ id: 'a', ts: at(1) }, { id: 'b' }] }).complete, false)
+  assert.equal(read(null).complete, false)
+  assert.deepEqual(read(null).rows, [])
+})
+
+test('a read with nothing in it is a quiet account, complete', () => {
+  assert.deepEqual(read(pg([], [])), { rows: [], complete: true })
+  for (const [name, page] of Object.entries({
+    'cut off': pg([], [], { truncated: true }),
+    'no flag': pg([], [], { truncated: undefined }),
+    failed: pg([], [], { status: 'error' }),
+    damaged: pg([], [], { partial: true }),
+    'wrong count': pg([], [], { count: 2 }),
+    'no rows list': { status: 'ok', count: 0, truncated: false },
+  })) assert.equal(read(page).complete, false, name)
+})
+
+test('a refresh replaces the list: nothing is kept from the read before', () => {
+  const before = read(pg(['a', ''], [10, 20]))
+  const after = read(pg(['b'], [5]))
+  assert.deepEqual(before.rows.map(r => r.id), ['a', ''])
+  assert.deepEqual(after.rows.map(r => r.id), ['b'])
+  assert.equal(after.complete, true)
+})
+
+test('within a read every change with no ID is kept, and the read is partial', () => {
+  const same = { id: '', ts: at(2), user: 'pat' }
+  const page = { status: 'ok', count: 5, truncated: false, rows: [{ id: 'a', ts: at(1) }, same, { ...same }, { id: '  ', ts: at(2) }, { ts: at(3) }] }
+  const feed = historyFeed({ page })
+  assert.deepEqual(feed.rows, page.rows)
+  assert.equal(feed.complete, false)
+  assert.deepEqual(readRows(page), page.rows)
+})
+
+test('a change listed twice under one ID shows once, and the read is partial', () => {
+  const feed = read(pg(['a', 'a'], [10, 20]))
+  assert.deepEqual(feed.rows.map(r => r.id), ['a'])
+  assert.equal(feed.complete, false)
+  // Anything that is not a change is left out, and the read is partial.
+  const odd = read({ ...last, count: 3, rows: [null, 'x', ...last.rows] })
+  assert.deepEqual(odd.rows, last.rows)
+  assert.equal(odd.complete, false)
+})
+
+for (const [name, page] of Object.entries({
+  unordered: pg(['a', 'b'], [20, 10]),
+  duplicate: pg(['a', 'a'], [10, 20]),
+  'missing status': { ...last, status: undefined },
+  'unknown status': { ...last, status: 'failed' },
+  'error response': { ...last, status: 'error' },
+  'damaged response': { ...last, partial: true },
+  'wrong count': { ...last, count: 0 },
+  'invalid rows': { ...last, rows: {} },
+  'blank ID': pg(['  '], [10]),
+  'missing ID': { ...last, rows: [{ ts: at(40) }] },
+})) {
+  test('a read stays partial for ' + name, () => assert.equal(read(page).complete, false))
+}
+
+test('even a missing timestamp cannot silently remove an unidentified change', () => {
+  const unknown = { id: ' ', user: 'pat' }
+  assert.deepEqual(withinWindow([unknown], NOW), [unknown])
+})
+
+test('an impossible calendar date is malformed', () => {
+  const page = { ...last, rows: [{ id: 'a', ts: '2026-02-31T10:00:00Z' }] }
+  assert.equal(read(page).complete, false)
+})
+
+test('an inversion smaller than a millisecond is still unordered', () => {
+  const page = pg(['a', 'b'], [10, 10])
+  page.rows[0].ts = '2026-08-06T11:59:50.000100Z'
+  page.rows[1].ts = '2026-08-06T11:59:50.000900Z'
+  assert.equal(read(page).complete, false)
+  // The same two the right way round are in order: newest first.
+  page.rows.reverse()
+  assert.equal(read(page).complete, true)
+  // Two changes stamped the same instant are in order too.
+  page.rows[1].ts = page.rows[0].ts
+  assert.equal(read(page).complete, true)
+})
+
+// Astra's review: the read is asked for the newest changes with no end, so
+// its answer names none, and a change made since the screen's last clock tick
+// is listed, not hidden behind "nothing changed".
+test('a read names no end, and a change newer than the last clock tick is listed', () => {
+  const tick = T0
+  const fresh = { id: 'new', ts: new Date(tick + 20000).toISOString() }
+  const feed = read({ status: 'ok', count: 2, truncated: false, rows: [fresh, { id: 'old', ts: at(60) }] })
+  assert.equal(feed.complete, true)
+  assert.deepEqual(withinWindow(feed.rows, tick), feed.rows)
+})
+
+test('an unidentified change with an impossible date stays visible', () => {
+  const row = { id: '', ts: '2026-02-31T10:00:00Z' }
+  assert.deepEqual(withinWindow([row], NOW), [row])
+})
+
+test('an impossible date cannot set the coverage window or count as out of hours', () => {
+  const unknown = { id: '', ts: '2026-02-31T00:00:00Z' }
+  assert.equal(dataSpan([unknown]).earliestMs, null)
+  assert.equal(isOutOfHours(unknown), false)
 })

@@ -265,3 +265,13 @@ test('a mixed service can still match its member without an ID by a unique name'
   ]) }
   assert.equal(troubleshootHost(selected, inputs).services.rows.length, 1)
 })
+
+// UX round 3, item 4: the server's own page keeps the warning the list showed.
+test('a server over its memory or CPU limit says so, in the words the list uses', async () => {
+  const { loadWarnings } = await import('./hostTriage.js')
+  const load = (cpu, memory) => ({ cpu: { value: cpu, text: cpu == null ? 'Not checked' : `${cpu}%` }, memory: { value: memory, text: memory == null ? 'Not checked' : `${memory}%` } })
+  assert.deepEqual(loadWarnings(load(12, 85)), ['Memory 85%'])
+  assert.deepEqual(loadWarnings(load(95, 85), { cpu: 90, memory: 90 }), ['CPU 95%'])
+  assert.deepEqual(loadWarnings(load(null, null)), [])
+  assert.deepEqual(loadWarnings(load(10, 20)), [])
+})

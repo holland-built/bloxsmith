@@ -195,3 +195,18 @@ test('a late vault lock reply cannot disable key reads after refresh', async ({ 
   await expect(page.locator('.quick-zones tbody tr')).toContainText('KSK 105 Active');
   expect(reads).toBe(2);
 });
+
+// UX round 3, item 6: the Zones tab opened A to Z on reverse zones saying Fine
+// while other zones had problems. Flagged zones come first, A to Z within.
+test('the Zones tab lists flagged zones before fine ones', async ({ page }) => {
+  await installBaselineWorld(page);
+  const zone = (id: string, fqdn: string, more = {}) => ({ id: `dns/auth_zone/${id}`, fqdn, view: 'default', dnssec_status: 'UNSIGNED', ttl: 3600, neg_ttl: 900, issues: [], anomaly: false, ...more });
+  const zones = [
+    zone('r1', '0.10.in-addr.arpa.'), zone('r2', '0.11.in-addr.arpa.'), zone('f1', 'apple.example.'),
+    zone('z1', 'zulu.example.', { issues: ['High Neg-TTL'], anomaly: true }), zone('b1', 'bravo.example.', { issues: ['High Neg-TTL'], anomaly: true }),
+  ];
+  await page.route('**/api/data*', r => r.fulfill({ json: { ...dataPayload(), zones } }));
+  await page.goto('/#dns');
+  const names = page.locator('.quick-zones tbody tr td:first-child');
+  await expect(names).toHaveText(['bravo.example', 'zulu.example', '0.10.in-addr.arpa', '0.11.in-addr.arpa', 'apple.example']);
+});

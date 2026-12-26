@@ -236,14 +236,14 @@ test('4: the risk, the two answers and not checked stay apart, in the shared lis
   await expect(row(page, 'wpad')).toHaveCSS('border-top-width', '0px');
   expect(await names(page).locator('.ev-rows').evaluate((el) => { const a = el.getBoundingClientRect(), b = el.querySelector('.ev-row')!.getBoundingClientRect(); return Math.abs(a.left - b.left) + Math.abs(a.right - b.right); })).toBeLessThan(1);
   const facts = async (name: string) => (await row(page, name).locator('.pn-facts').innerText()).replace(/\s+/g, ' ').trim();
-  expect(await facts('wpad')).toBe('Critical DNS records 2 records In DHCP Option 252 on 1 network');
-  expect(await facts('ldap')).toBe('Medium DNS records Could not check In DHCP Not by DHCP');
+  expect(await facts('wpad')).toBe('Critical if misdirected DNS records 2 records In DHCP Option 252 on 1 network');
+  expect(await facts('ldap')).toBe('Medium if misdirected DNS records Could not check In DHCP Not by DHCP');
   await expect(names(page)).toContainText('1 could not be checked');
   await expect(names(page)).toContainText('3 other names are hidden.');
   await names(page).getByLabel('Only names found').uncheck();
   await expect(names(page).locator('.ev-row')).toHaveCount(7);
-  expect(await facts('isatap')).toBe('Critical DNS records Not found In DHCP Not by DHCP');
-  expect(await facts('CAA records')).toBe('High DNS records Not checked by this screen In DHCP Not checked by this screen');
+  expect(await facts('isatap')).toBe('Critical if misdirected DNS records Not found In DHCP Not by DHCP');
+  expect(await facts('CAA records')).toBe('High if misdirected DNS records Not checked by this screen In DHCP Not checked by this screen');
 });
 
 test('4: picking a name shows where it is used; Search reaches hidden names; the DNS system narrows the list', async ({ page }) => {

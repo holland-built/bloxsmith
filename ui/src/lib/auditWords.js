@@ -47,6 +47,8 @@ export function whoKindWord(kind) {
 const RESOURCE = {
   dnsrecord: 'DNS record',
   dns_record: 'DNS record',
+  roamingdevice: 'Roaming device',
+  roaming_device: 'Roaming device',
   auth_zone: 'DNS zone',
   dns_zone: 'DNS zone',
   addressservice: 'IP address',
@@ -204,8 +206,16 @@ export const PROGRAM_NAMES = ['provider_id', 'ngp.device', 'service.', 'federati
 export function isAutomatic(row) {
   const kind = String(row?.who_kind ?? '').trim().toLowerCase()
   const user = String(row?.user ?? '').trim().toLowerCase()
-  return kind === 'service' || user.startsWith('provider_id.')
+  return kind === 'service' || user.startsWith('provider_id.') || isPortalJob(row)
 }
+
+// The Portal's own clean-up of old roaming devices. It is logged as a delete by
+// the user "Auto deleted" with a person's subject type (UX round 3), so it
+// looked like someone deleted them. Only that exact name (case and spacing
+// aside) on a delete counts: "auto-deleted2" is somebody's name (review round).
+// Kept in step with portalJob in go/internal/dashboard/norm.go.
+const isPortalJob = (row) => String(row?.user ?? '').trim().split(/\s+/).join(' ').toLowerCase() === 'auto deleted'
+  && String(row?.action ?? '').toLowerCase().replace(/[^a-z]/g, '').startsWith('delete')
 
 /**
  * A Portal account check ("Validateaccount API"). The Portal logs one under the
@@ -225,7 +235,7 @@ export const isRead = (row) => /^(get|read|list)/i.test(String(row?.action ?? ''
 const JOB = { 'ib-x-cloud-discovery-admin': 'Cloud discovery', 'ib-x-dns-admin': 'DNS automation' }
 
 /** The automatic job's plain name ("Cloud discovery"), or null for one this map does not know. */
-export const jobName = (row) => JOB[String(row?.who_role ?? '').trim().toLowerCase()] ?? null
+export const jobName = (row) => JOB[String(row?.who_role ?? '').trim().toLowerCase()] ?? (isPortalJob(row) ? 'Auto delete' : null)
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 /** True for a bare id ("2f34e1ed-e8cb-…"), which means nothing to a reader. */
@@ -238,6 +248,14 @@ export const isBareId = (s) => UUID.test(String(s ?? '').trim())
 export function itemName(row) {
   return [row?.resource_name, row?.resource_desc, row?.resource_id].map((v) => String(v ?? '').trim())
     .find((v) => v && !isBareId(v.split('/').at(-1))) || ''
+}
+
+/**
+ * The changed item's ID, for a change Infoblox recorded no name for: the last
+ * part of its path ("ipam/fixed_address/2f34…" -> "2f34…"). '' when none.
+ */
+export function itemId(row) {
+  return String(row?.resource_id ?? '').trim().split('/').filter(Boolean).at(-1) ?? ''
 }
 
 /**

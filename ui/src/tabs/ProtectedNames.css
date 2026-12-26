@@ -1,4 +1,4 @@
-.pn-page { padding: 20px 24px; color: var(--color-txt); background: var(--color-bg); font-size: var(--text-copy); line-height: 1.45; min-width: 0 }
+.pn-page { padding: 0 32px 20px; color: var(--color-txt); background: var(--color-bg); font-size: var(--text-copy); line-height: 1.45; min-width: 0 }
 .pn-page * { box-sizing: border-box }
 /* The shared list (.ev) brings its own headings, rows and buttons; only what this page puts in its detail (.pn-body) is styled here. */
 .pn-page h2:where(:not(.ev *), .pn-body *) { font-size: var(--text-copy); font-weight: 600; margin: 0 0 8px }

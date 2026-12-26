@@ -338,6 +338,17 @@ func auditClass(userName, subjectType string) string {
 	return "other"
 }
 
+// portalJob reports the Portal's own clean-up. It deletes old roaming devices
+// itself and logs each as a delete by the user "Auto deleted" with a User
+// subject, so it read as a person deleting them. Only that exact name (case
+// and spacing aside) on a delete counts: "auto-deleted2" is somebody's name,
+// and an update under it is not the clean-up. Kept in step with isPortalJob in
+// ui/src/lib/auditWords.js.
+func portalJob(userName, action string) bool {
+	return strings.EqualFold(strings.Join(strings.Fields(userName), " "), "auto deleted") &&
+		strings.HasPrefix(letters(action), "delete")
+}
+
 // normAudit is norm_audit (server.py:3348).
 func normAudit(raw []any) []map[string]any {
 	out := make([]map[string]any, 0, len(raw))
@@ -364,6 +375,11 @@ func normAudit(raw []any) []map[string]any {
 		if a := orStr(l["action"], l["http_method"], ""); a != "" {
 			action = strings.ToUpper(a)
 		}
+		// The Portal's own clean-up is automatic, whatever subject it carries.
+		whoKind := auditClass(userName, subjectType)
+		if portalJob(userName, action) {
+			whoKind = "service"
+		}
 		result := "unknown"
 		if isDigit(l["http_code"]) {
 			code := toInt(l["http_code"])
@@ -377,7 +393,7 @@ func normAudit(raw []any) []map[string]any {
 			"id":            orStr(l["id"], ""),
 			"ts":            orStr(l["created_at"], ""),
 			"user":          orStr(l["user_name"], l["user_email"], l["subject_type"], ""),
-			"who_kind":      auditClass(userName, subjectType),
+			"who_kind":      whoKind,
 			"who_role":      whoRole,
 			"action":        action,
 			"resource":      orStr(l["resource_type"], ""),

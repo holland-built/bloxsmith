@@ -1152,29 +1152,48 @@ func (s *Service) CSPAudit(q, kind, since, until string) map[string]any {
 	if v := isoAllowed(since); v != "" {
 		clauses = append(clauses, "created_at>="+rest.Lit(v))
 	}
-	until = isoAllowed(until)
-	if until == "" && kind == "people" {
-		// Pages are read one after another, so the window's end is fixed first:
-		// rows written meanwhile cannot shift them.
-		until = time.Now().UTC().Format(time.RFC3339)
-	}
-	if until != "" {
-		clauses = append(clauses, "created_at<="+rest.Lit(until))
+	// An end only when the caller names one (Yesterday). The newest changes are
+	// asked for with no end: an end set here stops at the last whole second,
+	// and leaves out a change made later in that second.
+	if v := isoAllowed(until); v != "" {
+		clauses = append(clauses, "created_at<="+rest.Lit(v))
 	}
 	if kind == "people" {
 		return s.auditPeople(strings.Join(clauses, " and "))
 	}
+	return s.auditPage(clauses)
+}
+
+// Keep usable changes from a damaged response, but never treat it as whole.
+func historyResults(body any) ([]any, bool) {
+	raw, ok := auditResults(body)
+	rows := make([]any, 0, len(raw))
+	for _, row := range raw {
+		if _, record := row.(map[string]any); record {
+			rows = append(rows, row)
+		}
+	}
+	return rows, ok && len(rows) == len(raw)
+}
+
+// auditPage is the newest 500 changes the clauses match, newest first.
+func (s *Service) auditPage(clauses []string) map[string]any {
 	params := map[string]string{"_limit": "500", "_order_by": "created_at desc"}
 	if len(clauses) > 0 {
 		params["_filter"] = strings.Join(clauses, " and ")
 	}
 	body, st, err := s.Rest.GetEx("/api/auditlog/v1/logs", params)
-	if errored(st, err) {
+	raw, ok := historyResults(body)
+	if errored(st, err) || (!ok && len(raw) == 0) {
 		return auditReadFailed(st)
 	}
-	rows := normAudit(rest.Unwrap(body))
-	return map[string]any{"rows": rows, "count": len(rows),
-		"truncated": len(rows) >= 500, "status": "ok"}
+	rows := normAudit(raw)
+	out := map[string]any{"rows": rows, "count": len(rows),
+		"truncated": !ok || len(rows) >= 500, "status": "ok"}
+	if !ok {
+		out["partial"] = true
+	}
+	return out
 }
 
 func auditReadFailed(st int) map[string]any {
@@ -1206,45 +1225,41 @@ func letters(s string) string {
 	return b.String()
 }
 
-// auditPeoplePages bounds how far auditPeople looks for people.
-const auditPeoplePages = 10
-
-// auditPeople is CSPAudit's kind=people read: the newest 500 changes by people.
-// The username filter goes upstream (auditKindClauses), but an automated
-// account can have any name and is then known only by its subject type. The
-// audit log has never been seen to filter on subject_type, so those rows are
-// dropped here, before the 500 are counted, over at most auditPeoplePages pages
-// and auditCountBudget. "truncated" is true whenever an older change by a
-// person may not have been read. A failed page is an error, never fewer rows.
+// auditPeople is CSPAudit's kind=people read: what people changed among the
+// newest auditCountPage entries. The username filter goes upstream
+// (auditKindClauses), but an automated account can have any name and is then
+// known only by its subject type. The audit log has never been seen to filter
+// on subject_type, so those rows are dropped here.
+//
+// It is one read. Pages joined by offset can hand back the same change on both
+// sides of the join, and one with no ID is then counted twice. "truncated" is
+// true whenever an older change by a person may not have been read: the read
+// came back full, or an entry in it is damaged, has no time or is out of order.
+// The screen then says "at least". A failed read is an error, never fewer rows.
 func (s *Service) auditPeople(filter string) map[string]any {
 	ctx, cancel := context.WithTimeout(context.Background(), auditCountBudget)
 	defer cancel()
-	rows := []map[string]any{}
-	truncated := true
-	for page := 0; page < auditPeoplePages && len(rows) <= 500; page++ {
-		body, st, err := s.Rest.GetExCtx(ctx, "/api/auditlog/v1/logs", map[string]string{
-			"_filter": filter, "_limit": strconv.Itoa(auditCountPage),
-			"_offset": strconv.Itoa(page * auditCountPage), "_order_by": "created_at desc",
-		})
-		if page > 0 && st == 0 && ctx.Err() != nil {
-			break // out of time: what was read still stands
-		}
-		raw, ok := auditResults(body)
-		if errored(st, err) || !ok {
-			return auditReadFailed(st)
-		}
-		for _, r := range normAudit(raw) {
-			if kind := r["who_kind"]; kind != "service" && kind != "device" && !isAccountCheck(getStr(r["action"]), getStr(r["resource"])) {
-				rows = append(rows, r)
-			}
-		}
-		if len(raw) < auditCountPage {
-			truncated = false
-			break
-		}
+	body, st, err := s.Rest.GetExCtx(ctx, "/api/auditlog/v1/logs", map[string]string{
+		"_filter": filter, "_limit": strconv.Itoa(auditCountPage), "_order_by": "created_at desc",
+	})
+	raw, ok := historyResults(body)
+	if errored(st, err) || (!ok && len(raw) == 0) {
+		return auditReadFailed(st)
 	}
-	if len(rows) > 500 {
-		rows, truncated = rows[:500], true
+	truncated := !ok || len(raw) >= auditCountPage
+	var previous time.Time
+	for _, item := range raw {
+		at, err := time.Parse(time.RFC3339Nano, getStr(asMap(item)["created_at"]))
+		if err != nil || (!previous.IsZero() && at.After(previous)) {
+			truncated = true
+		}
+		previous = at
+	}
+	rows := []map[string]any{}
+	for _, r := range normAudit(raw) {
+		if kind := r["who_kind"]; kind != "service" && kind != "device" && !isAccountCheck(getStr(r["action"]), getStr(r["resource"])) {
+			rows = append(rows, r)
+		}
 	}
 	return map[string]any{"rows": rows, "count": len(rows), "truncated": truncated, "status": "ok"}
 }

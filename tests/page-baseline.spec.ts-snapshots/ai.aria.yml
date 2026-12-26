@@ -1,5 +1,4 @@
 - main "Ask AI page":
-  - heading "Ask AI" [level=1]
   - heading "Ask AI" [level=2]
   - 'button "About: Ask AI"': "About: ⓘ"
   - heading "What do you want to know or do?" [level=3]

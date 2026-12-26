@@ -4,10 +4,9 @@
     - tab "Setup check"
     - tab "Coverage gaps"
     - tab "Charts" [selected]
+  - switch "Show technical names"
+  - text: Show technical names
   - tabpanel "Charts":
-    - heading "Charts" [level=1]
-    - switch "Show technical names"
-    - text: Show technical names
     - region "Charts":
       - list "Steps":
         - listitem:

@@ -216,3 +216,13 @@ test('production search and demo sandbox are separate pages', () => {
   assert.doesNotMatch(source, /Use sample data|setDemo/)
   assert.match(source, /bx:tenant-changed/)
 })
+
+// UX round 3, item 8: "Critical" on a real autodiscover record read as an
+// incident. The level is what a misdirected name would cost, and says so.
+test('a risk level says it is the cost if the name is misdirected', async () => {
+  const { riskWord } = await import('./protectedNamesComparison.js')
+  assert.equal(riskWord('Critical'), 'Critical if misdirected')
+  assert.equal(riskWord('High'), 'High if misdirected')
+  assert.equal(riskWord(''), '')
+  assert.equal(riskWord(undefined), '')
+})

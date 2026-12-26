@@ -5,7 +5,6 @@
     - tab "Deleted"
     - tab "Audit log" [selected]
   - tabpanel "Audit log":
-    - heading "History" [level=1]
     - region "Can you trust this log": /Audit log Intact 5 entries checked; none changed or removed How to check it yourself Last entry \d+:\d+ AM Jan 1, \d+ Couldn't delete a DNS record Couldn't be saved 0 log entries, since the app started/
     - tablist "Audit log":
       - tab "Log" [selected]

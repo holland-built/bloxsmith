@@ -147,7 +147,7 @@ export default function Audit() {
   const portalAudit = <CspAuditTable key="audit-csp-portal" panelId="audit-csp-portal" portal={portal} />
 
   return (
-    <div data-layout="record" className="w-full px-6 py-5">
+    <div data-layout="record" className="w-full px-8 pb-5">
       <PageTitle className="mb-4" end={<UpdatedPill api={chain} />}>History</PageTitle>
       <TrustStrip chain={chain} entries={entries} />
       <PanelTabs label="Audit log" tabs={[

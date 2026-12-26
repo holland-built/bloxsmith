@@ -26,6 +26,20 @@ export const firstStep = (job) => (job === 'ip' ? 1 : 2)
 /** The page's title, about block and Help heading while this job is open. */
 export const jobPageTitle = (job) => (Object.hasOwn(JOB_TITLES, job ?? '') ? JOB_TITLES[job] : 'Make a change')
 
+/**
+ * The records page's title (UX round 3): looking at a zone's records is not an
+ * edit, so it says "Records in acme.corp" until a record's Edit is pressed.
+ * With no zone picked it keeps the job's own name.
+ */
+export function recordsTitle({ zone = '', editing = false } = {}) {
+  if (editing) return JOB_TITLES.records
+  const name = String(zone ?? '').trim().replace(/\.$/, '')
+  return name ? `Records in ${name}` : JOB_TITLES.records
+}
+
+/** Sent by the records page when its title changes: { detail: title }. */
+export const RECORDS_TITLE_EVENT = 'bx:records-title'
+
 const OLD_JOB = { selfservice: 'ip', editor: 'edit' }
 const OLD_TASK = { record: 'dns', records: 'records', addresses: 'giveback' }
 

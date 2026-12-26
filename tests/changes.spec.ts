@@ -71,7 +71,7 @@ function liveWindow(over: { truncated?: boolean } = {}) {
     row({ id: 'r5', ts: agoIso(1 * HOUR), user: 'actor-new', result: 'failed: denied', resource: 'addressservice' }),
     row({ id: 'r6', ts: agoIso(2 * 60 * 1000), user: 'actor-both', resource: 'addressservice' }),
   ];
-  return { count: rows.length, rows, status: 'ok', truncated: over.truncated ?? false };
+  return { count: rows.length, rows: rows.reverse(), status: 'ok', truncated: over.truncated ?? false };
 }
 
 const band = (page: import('@playwright/test').Page, key: string) =>
@@ -83,11 +83,11 @@ const feedTable = (page: import('@playwright/test').Page) =>
 test.describe('#changes — what changed in the last 24 hours', () => {
   test.use({ timezoneId: BROWSER_TZ });
 
-  test('(a) a row outside the 24 h window never reaches the page', async ({ page }) => {
+  test('(a) a row older than the 24 h window never reaches the page, and one stamped ahead of the clock stays', async ({ page }) => {
     const payload = liveWindow();
     payload.rows.push(
       row({ id: 'too-old', ts: agoIso(30 * HOUR), resource: 'resource-from-last-week' }),
-      // Ahead of the browser clock, so also not "within the last 24 hours".
+      // Ahead of the browser clock: the Portal's clock can run fast, and it is still a change.
       row({ id: 'future', ts: new Date(Date.now() + HOUR).toISOString(), resource: 'resource-from-the-future' }),
     );
     await page.route('**/api/csp-audit*', (route) => fulfillJson(route, payload));
@@ -95,9 +95,9 @@ test.describe('#changes — what changed in the last 24 hours', () => {
 
     await expect(page.locator('[data-changes-group]').first()).toBeVisible();
     await expect(page.getByText('resource-from-last-week')).toHaveCount(0);
-    await expect(page.getByText('resource-from-the-future')).toHaveCount(0);
-    // The six inside the window are listed, and nothing else.
-    await expect(feedTable(page).locator('th[scope="row"]')).toHaveCount(6);
+    await expect(page.locator('[data-changes-group="resource-from-the-future"]')).toHaveCount(1);
+    // The six inside the window and the one ahead of the clock are listed, and nothing else.
+    await expect(feedTable(page).locator('th[scope="row"]')).toHaveCount(7);
   });
 
   test('a long feed does not stretch the page: each kind of item starts at five changes', async ({ page }) => {
@@ -271,13 +271,17 @@ test.describe('#changes — what changed in the last 24 hours', () => {
     await expect(page.getByText(/Validateaccount/i)).toHaveCount(0);
   });
 
-  test('a healthy but silent window is empty, not unavailable', async ({ page }) => {
+  test('a healthy but silent window is empty, not unavailable or partial', async ({ page }) => {
     await page.route('**/api/csp-audit*', (route) =>
       fulfillJson(route, { count: 0, rows: [], status: 'ok', truncated: false }),
     );
     await page.goto('/#changes');
 
     await expect(page.getByText(/nothing changed in the last 24 hours/i)).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Last 24 hours', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('[data-changes-window]')).toHaveCount(0);
+    // The counts by people agree: a quiet account, not an unanswered question.
+    await expect(band(page, 'deletions')).toHaveAttribute('data-state', 'none');
     await expect(page.getByText(/Couldn't load the list of changes/i)).toHaveCount(0);
   });
 
@@ -370,8 +374,8 @@ test.describe('#changes — what changed in the last 24 hours', () => {
     await expect(pill).toBeVisible();
     // innerText: the pill's tip is in the DOM but not on screen.
     const shown = await pill.evaluate((el) => (el.firstChild?.textContent ?? '').trim());
-    // The clock time it starts at, then how long that is.
-    expect(shown).toMatch(/^Since (yesterday )?\d{1,2}:\d\d\s?[AP]M only \(last \d+ (minutes?|hours?)( \d+ minutes?)?\)$/);
+    // How many it read, then the clock time they go back to.
+    expect(shown).toMatch(/^Newest 6, back to (yesterday )?\d{1,2}:\d\d\s?[AP]M \(partial\)$/);
     expect(shown).not.toMatch(/24 hours/);
     await expect(page.locator('h1')).not.toContainText(/24/);
   });
@@ -606,3 +610,215 @@ test('a count lists its changes even when the main list failed to load', async (
   await expect(table.getByRole('cell', { name: 'old.corp.example.' })).toBeVisible();
   await expect(page.getByText("Couldn't load The list of changes")).toHaveCount(0);
 });
+
+// UX round 3. People's changes lead, newest first; the Portal's Auto deleted
+// job is automatic; an unnamed item shows its ID; nothing recorded says Unknown.
+test("History lists people's changes first and never counts Auto deleted as a person", async ({ page }) => {
+  const automatic = Array.from({ length: 30 }, (_, i) => row({ id: `a${i}`, ts: agoIso((i + 1) * 60 * 1000) }));
+  const rows = [
+    ...automatic,
+    row({ id: 'gone', ts: agoIso(40 * 60 * 1000), user: 'Auto deleted', who_kind: 'user', who_role: '', action: 'DELETE', resource: 'roamingdevice', resource_name: 'old-laptop' }),
+    row({ id: 'pat', ts: agoIso(50 * 60 * 1000), user: 'pat@example.com', who_kind: 'person', who_role: '', resource: 'roamingdevice', resource_id: 'roaming/device/2f34e1ed-e8cb-4a1b-9c2d-0123456789ab' }),
+    row({ id: 'nobody', ts: agoIso(55 * 60 * 1000), user: '', who_kind: 'other', who_role: '', resource: 'dnsrecord', resource_name: 'www.example.' }),
+  ];
+  await page.route('**/api/csp-audit*', (route) => {
+    const people = route.request().url().includes('kind=people');
+    // As the server's people read does (auditPeople): no automatic accounts, Auto deleted included.
+    const list = people ? rows.filter((r) => r.who_kind !== 'service' && r.user !== 'Auto deleted') : rows;
+    return fulfillJson(route, { count: list.length, rows: list, status: 'ok', truncated: false });
+  });
+  await page.goto('/#history');
+  const table = feedTable(page);
+  const people = table.locator('[data-changes-people-list]');
+  // The first two changes listed are the people's, newest first, above every automatic group.
+  await expect(people.locator('th[scope="row"]')).toHaveText(['pat@example.com', 'Unknown']);
+  await expect(table.locator('tbody').first()).toHaveAttribute('data-changes-people-list', '');
+  await expect(people).toContainText('Changed Roaming device');
+  // No name: its ID is one press from the clipboard, and never printed as the item.
+  const copy = people.getByRole('button', { name: /Copy the item's ID/ });
+  await expect(copy).toHaveText('Copy ID');
+  await expect(copy).toHaveAttribute('data-item-id', 'roaming/device/2f34e1ed-e8cb-4a1b-9c2d-0123456789ab');
+  await expect(people).not.toContainText('2f34e1ed');
+  // Auto deleted is an automatic job, listed below with the others.
+  const gone = table.getByRole('row').filter({ hasText: 'old-laptop' });
+  await expect(gone.locator('th')).toHaveText('Auto delete (automatic)');
+  await expect(gone.locator('td').first()).toHaveText('Automated account');
+  await expect(people).not.toContainText('old-laptop');
+});
+
+// The list is one read. A full one says how many it read and how far back they
+// go, and nothing on the page offers or asks for an earlier page.
+test('a cut-off History leads with what its one read reached', async ({ page }) => {
+  const newest = Array.from({ length: 500 }, (_, i) => row({ id: `n${i}`, ts: agoIso(HOUR + i * 1000) }));
+  const asked: string[] = [];
+  await page.route('**/api/csp-audit*', (route) => {
+    const url = new URL(route.request().url());
+    asked.push(url.search);
+    if (url.searchParams.get('kind') === 'people') return fulfillJson(route, { count: 0, rows: [], status: 'ok', truncated: false });
+    return fulfillJson(route, { count: 500, rows: newest, status: 'ok', truncated: true });
+  });
+  await page.goto('/#history');
+  const top = page.locator('.chg-line-top');
+  // The real reach comes first on the line, and the day choice says it is partial.
+  const reach = top.locator(':scope > *').first();
+  await expect(reach).toHaveAttribute('data-changes-window', '');
+  expect(await reach.evaluate((el) => (el.firstChild?.textContent ?? '').trim())).toMatch(/^Newest 500, back to (yesterday )?\d{1,2}:\d\d\s?[AP]M \(partial\)$/);
+  await expect(page.getByRole('button', { name: 'Last 24 hours (partial)', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('[data-changes-group="addressservice"]')).toContainText('500+');
+  await expect(page.getByRole('button', { name: /earlier/i })).toHaveCount(0);
+  expect(asked.length).toBeGreaterThan(0);
+  expect(asked.filter((q) => /offset/.test(q))).toEqual([]);
+});
+
+// A first page that does not say whether more is left is not called whole.
+test('a page that does not say it is the last stays partial', async ({ page }) => {
+  await page.route('**/api/csp-audit*', (route) => fulfillJson(route, { count: 2, rows: [row({ id: 'a', ts: agoIso(HOUR) }), row({ id: 'b', ts: agoIso(2 * HOUR) })], status: 'ok' }));
+  await page.goto('/#history');
+  await expect(page.getByRole('button', { name: 'Last 24 hours (partial)', exact: true })).toBeVisible();
+});
+
+// Each refresh replaces the list with that read's rows. Nothing is kept from
+// the read before, so a change is never repeated, and a failed refresh says so.
+test('a refresh replaces the list with the new read', async ({ page }) => {
+  await page.clock.install();
+  let reads = 0;
+  await page.route('**/api/csp-audit*', (route) => {
+    if (new URL(route.request().url()).searchParams.has('kind')) return fulfillJson(route, { count: 0, rows: [], status: 'ok', truncated: false });
+    reads += 1;
+    if (reads === 1) return fulfillJson(route, { count: 2, rows: [row({ id: '', ts: agoIso(HOUR), resource_name: 'blank.example.' }), row({ id: 'a', ts: agoIso(2 * HOUR), resource_name: 'first.example.' })], status: 'ok', truncated: false });
+    if (reads === 2) return fulfillJson(route, { count: 1, rows: [row({ id: 'b', ts: agoIso(HOUR), resource_name: 'second.example.' })], status: 'ok', truncated: false });
+    if (reads === 3) return fulfillJson(route, { count: 0, rows: [], status: 'ok', truncated: false });
+    return fulfillJson(route, { count: 0, rows: [], status: 'error', truncated: false });
+  });
+  await page.goto('/#history');
+  const table = feedTable(page);
+  await expect(table.getByRole('cell', { name: 'blank.example.' })).toHaveCount(1);
+  await expect(table.getByRole('cell', { name: 'first.example.' })).toHaveCount(1);
+  // A change with no ID makes the read partial.
+  await expect(page.getByRole('button', { name: 'Last 24 hours (partial)', exact: true })).toBeVisible();
+  const refresh = async () => {
+    const before = reads;
+    for (let n = 0; n < 70 && reads === before; n++) {
+      await page.clock.runFor(1000);
+      await page.waitForTimeout(20);
+    }
+    expect(reads).toBe(before + 1);
+  };
+  await refresh();
+  await expect(table.getByRole('cell', { name: 'second.example.' })).toHaveCount(1);
+  await expect(table.getByRole('cell', { name: 'blank.example.' })).toHaveCount(0);
+  await expect(table.getByRole('cell', { name: 'first.example.' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Last 24 hours', exact: true })).toBeVisible();
+  await refresh();
+  await expect(page.getByText(/nothing changed in the last 24 hours/i)).toBeVisible();
+  await expect(table).toHaveCount(0);
+  await refresh();
+  await expect(page.getByText("Couldn't load The list of changes")).toBeVisible();
+  await expect(page.getByText(/nothing changed in the last 24 hours/i)).toHaveCount(0);
+});
+
+// However many times the same answer comes back, a change with no ID is listed once.
+test('a change with no ID is listed once across identical refreshes', async ({ page }) => {
+  await page.clock.install();
+  const event = row({ id: '', ts: agoIso(HOUR), user: 'pat@example.com', who_kind: 'person', who_role: '', resource_name: 'same.example.' });
+  let reads = 0;
+  await page.route('**/api/csp-audit*', (route) => {
+    if (!new URL(route.request().url()).searchParams.has('kind')) reads += 1;
+    // Both reads hold it, and every answer is the same, byte for byte.
+    return fulfillJson(route, { rows: [event], count: 1, status: 'ok', truncated: false });
+  });
+  await page.goto('/#history');
+  const cells = feedTable(page).getByRole('cell', { name: 'same.example.' });
+  await expect(cells).toHaveCount(1);
+  for (let poll = 0; poll < 3; poll++) {
+    const before = reads;
+    for (let n = 0; n < 70 && reads === before; n++) {
+      await page.clock.runFor(1000);
+      await page.waitForTimeout(20);
+    }
+    expect(reads).toBe(before + 1);
+    await expect(cells).toHaveCount(1);
+  }
+  await expect(feedTable(page).locator('[data-changes-people-list]')).toContainText('Changes by people1+');
+});
+
+// Astra's review: the screen's clock ticks every half minute, and a change made
+// after the last tick was hidden until the next one, behind "Nothing changed".
+// A change is listed as of the moment its read arrives.
+test('a change made since the last clock tick is listed, never hidden behind nothing changed', async ({ page }) => {
+  await page.route('**/api/csp-audit*', async (route) => {
+    if (new URL(route.request().url()).searchParams.has('kind')) return fulfillJson(route, { count: 0, rows: [], status: 'ok', truncated: false });
+    // The page's own clock, a moment after it opened: later than its first tick.
+    await new Promise((done) => setTimeout(done, 300));
+    const now = await page.evaluate(() => Date.now());
+    const ts = new Date(now).toISOString();
+    return fulfillJson(route, { count: 1, rows: [row({ id: 'fresh', ts, resource_name: 'fresh.example.' })], status: 'ok', truncated: false });
+  });
+  await page.goto('/#history');
+  await expect(feedTable(page).getByRole('cell', { name: 'fresh.example.' })).toBeVisible();
+  await expect(page.getByText(/nothing changed in the last 24 hours/i)).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Last 24 hours', exact: true })).toBeVisible();
+});
+
+// Astra's review: the main read is empty and only the people read sees a
+// change, stamped ahead of this clock. It is listed; "Nothing changed" shows
+// only when neither read has a change.
+test('a change only the people read sees, stamped ahead of the clock, is never nothing changed', async ({ page }) => {
+  await page.route('**/api/csp-audit*', async (route) => {
+    if (!new URL(route.request().url()).searchParams.has('kind')) return fulfillJson(route, { count: 0, rows: [], status: 'ok', truncated: false });
+    const ahead = new Date((await page.evaluate(() => Date.now())) + 2 * 60 * 1000).toISOString();
+    return fulfillJson(route, { count: 1, rows: [row({ id: 'skew', ts: ahead, user: 'pat@example.com', who_kind: 'person', who_role: '', action: 'DELETE', resource_name: 'skew.example.' })], status: 'ok', truncated: false });
+  });
+  await page.goto('/#history');
+  await expect(feedTable(page).getByRole('cell', { name: 'skew.example.' })).toBeVisible();
+  await expect(page.getByText(/nothing changed in the last 24 hours/i)).toHaveCount(0);
+  await expect(band(page, 'deletions')).toHaveAttribute('data-state', 'populated');
+  await expect(page.getByRole('button', { name: 'Last 24 hours (partial)', exact: true })).toBeVisible();
+});
+
+// Every change with no ID is its own row, listed once from the main read. The
+// people read is never joined into the list: a count lists its own rows.
+test('changes with no ID each show once, and a count lists the people read\'s own rows', async ({ page }) => {
+  const blanks = [0, 1, 2].map((n) => row({ id: '', ts: agoIso((n + 1) * 60 * 1000), user: 'sam@example.com', who_kind: 'person', who_role: '', resource_name: `blank-${n}.example.` }));
+  const general = [...blanks, ...Array.from({ length: 497 }, (_, i) => row({ id: `a${i}`, ts: agoIso(10 * 60 * 1000 + i * 1000) }))];
+  // Older than the newest 500 of everything: only the people read reached it.
+  const person = row({ id: 'p-old', ts: agoIso(6 * HOUR), user: 'pat@example.com', who_kind: 'person', who_role: '', action: 'DELETE', resource_name: 'older.example.' });
+  await page.route('**/api/csp-audit*', (route) => {
+    const people = new URL(route.request().url()).searchParams.get('kind') === 'people';
+    return people
+      ? fulfillJson(route, { count: 4, rows: [...blanks, person], status: 'ok', truncated: false })
+      : fulfillJson(route, { count: 500, rows: general, status: 'ok', truncated: true });
+  });
+  await page.goto('/#history');
+  const table = feedTable(page);
+  const people = table.locator('[data-changes-people-list]');
+  for (const n of [0, 1, 2]) await expect(people.getByRole('cell', { name: `blank-${n}.example.` })).toHaveCount(1);
+  await expect(people.locator('th[scope="row"]')).toHaveCount(3);
+  await expect(table.getByRole('cell', { name: 'older.example.' })).toHaveCount(0);
+  // The tally counts the rows on screen: the main list's, then the one row the count lists.
+  await expect(page.locator('[data-changes-automated]')).toHaveText('497 of these 500 are automated');
+  await band(page, 'deletions').getByRole('button', { name: 'Show the 1 deletion by people' }).click();
+  await expect(page.locator('[data-changes-automated]')).toHaveCount(0);
+  await expect(table.locator('th[scope="row"]')).toHaveCount(1);
+  await expect(table.getByRole('cell', { name: 'older.example.' })).toBeVisible();
+});
+
+// Review round 2: people's changes read for the counts still show when the
+// main list failed or holds nothing, beside what went wrong.
+for (const main of ['failed', 'empty'] as const) {
+  test(`people's changes show when the main list ${main === 'failed' ? 'failed' : 'is empty'}`, async ({ page }) => {
+    const person = row({ id: '', ts: agoIso(HOUR), user: 'pat@example.com', who_kind: 'person', who_role: '', resource_name: 'kept.example.' });
+    await page.route('**/api/csp-audit*', (route) => {
+      if (new URL(route.request().url()).searchParams.get('kind') === 'people') return fulfillJson(route, { count: 1, rows: [person], status: 'ok', truncated: false });
+      return main === 'failed'
+        ? fulfillJson(route, { status: 'error', rows: [], count: 0, truncated: false })
+        : fulfillJson(route, { status: 'ok', rows: [], count: 0, truncated: false });
+    });
+    await page.goto('/#history');
+    const people = feedTable(page).locator('[data-changes-people-list]');
+    await expect(people.getByRole('cell', { name: 'kept.example.' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Last 24 hours (partial)', exact: true })).toBeVisible();
+    if (main === 'failed') await expect(page.getByText("Couldn't load The list of changes")).toBeVisible();
+    else await expect(page.getByText(/nothing changed in the last 24 hours/i)).toHaveCount(0);
+  });
+}

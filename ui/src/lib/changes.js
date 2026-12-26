@@ -25,27 +25,25 @@ export function sinceIso(nowMs) {
 
 /** A row's `ts` in ms, or NaN if it is missing or unparseable. */
 export function tsMs(row) {
-  return Date.parse(row?.ts ?? '')
+  return validTime(row?.ts) ? Date.parse(row.ts) : NaN
 }
 
 /**
- * Rows whose `ts` falls inside the last 24 h, newest edge included.
+ * Rows no older than 24 h before `nowMs`.
  *
- * Both edges are enforced. The server already filters on `since`, so the lower
- * edge is usually a no-op — but P4 promises every rendered row is inside the
- * window, and a row stamped ahead of the browser clock breaks that promise on
- * the upper edge exactly as an old row breaks it on the lower one. A row with
- * no usable `ts` cannot be shown to be inside the window, so it is dropped
- * rather than assumed recent.
+ * Only the old edge is enforced. A change stamped ahead of this clock (the
+ * Portal's clock can run a little fast) is a change made now, and one with no
+ * usable time is still a change: hiding either let the screen say nothing
+ * changed. Both stay listed; the one with no time makes its read partial.
  */
 export function withinWindow(rows, nowMs) {
   if (!Array.isArray(rows)) return []
   const floor = nowMs - DAY_MS
   return rows.filter((r) => {
     // An account check changes nothing (isAccountCheck), so no change list shows it.
-    if (isAccountCheck(r)) return false
+    if (!isRecord(r) || isAccountCheck(r)) return false
     const t = tsMs(r)
-    return Number.isFinite(t) && t >= floor && t <= nowMs
+    return !Number.isFinite(t) || t >= floor
   })
 }
 
@@ -105,8 +103,8 @@ export function groupByResource(rows) {
 
 /**
  * The hard cap. CSPAudit sends `_limit: "500"` and reports
- * `truncated: len(rows) >= 500` (go/internal/dashboard/csp.go). There is no
- * paging parameter on the route, so this screen cannot fetch past it.
+ * `truncated: len(rows) >= 500` (go/internal/dashboard/csp.go). The screen
+ * lists that one read and cannot fetch past it.
  */
 export const ROW_CAP = 500
 
@@ -260,8 +258,8 @@ export function isOutOfHours(row) {
 export function dataSpan(rows) {
   const stamps = (Array.isArray(rows) ? rows : []).map(tsMs).filter(Number.isFinite)
   if (stamps.length === 0) return { earliestTs: null, latestTs: null, earliestMs: null, latestMs: null, spanMs: 0, count: 0 }
-  const earliestMs = Math.min(...stamps)
-  const latestMs = Math.max(...stamps)
+  const earliestMs = stamps.reduce((a, b) => Math.min(a, b))
+  const latestMs = stamps.reduce((a, b) => Math.max(a, b))
   return {
     earliestTs: new Date(earliestMs).toISOString(),
     latestTs: new Date(latestMs).toISOString(),
@@ -375,23 +373,9 @@ export function notability(rows, { truncated = false } = {}) {
 // ---------- short words for the restyled screen (2026-11-10) ----------
 
 /**
- * A length of time in the words a person says: "under a minute", "49 min",
- * "5 h", "5 h 12 min". The span bar and the window pill use it; the exact
- * hh:mm:ss stays in their tips.
- */
-export function formatSpanShort(ms) {
-  const mins = Math.floor(Math.max(0, Number(ms) || 0) / 60000)
-  if (mins < 1) return 'under a minute'
-  if (mins < 60) return `${mins} min`
-  const h = Math.floor(mins / 60)
-  const m = mins % 60
-  return m ? `${h} h ${m} min` : `${h} h`
-}
-
-/**
- * The window this page can honestly claim. Uncapped, the server read the whole
- * last 24 hours. Capped at ROW_CAP, it read only back to the oldest row it got,
- * so the label names that real reach instead of "last 24 hours".
+ * The window this page can honestly claim. A read shown to be whole covers the
+ * last 24 hours. A full or doubtful one reached only back to the oldest row it
+ * got, so the label names how many it read and that real reach instead.
  */
 const sameDay = (a, b) => new Date(a).toDateString() === new Date(b).toDateString()
 
@@ -400,14 +384,14 @@ export function bandRows(band, key) {
   return (Array.isArray(band) ? band : []).find((c) => c.key === key)?.rows ?? []
 }
 
-export function windowLabel({ truncated = false, rows = [], nowMs } = {}) {
+export function windowLabel({ truncated = false, rows = [], nowMs, read = rows.length } = {}) {
   if (!truncated) return { capped: false, text: 'Last 24 hours', tip: `Every change in the last 24 hours, up to ${ROW_CAP}.` }
   const span = dataSpan(rows)
   if (span.earliestMs == null) return { capped: true, text: 'Window unknown', tip: capNotice({ truncated: true }).text }
   return {
     capped: true,
-    // The clock time it starts at, so the reader sees where the list stops.
-    text: `Since ${sameDay(span.earliestMs, nowMs) ? '' : 'yesterday '}${formatTime(span.earliestMs)} only (last ${formatSpanShort(nowMs - span.earliestMs)})`,
+    // How many were read and the clock time they go back to, so the reader sees where the list stops.
+    text: `Newest ${read}, back to ${sameDay(span.earliestMs, nowMs) ? '' : 'yesterday '}${formatTime(span.earliestMs)} (partial)`,
     tip: `The list goes back to ${formatClock(span.earliestTs)}. ${capNotice({ truncated: true }).text}`,
   }
 }
@@ -449,4 +433,78 @@ export function recentLines(rows, shown = 5) {
   const at = people.findIndex((l) => tsMs(l.row) < tsMs({ ts: auto.newestTs }))
   people.splice(at < 0 ? people.length : at, 0, { auto })
   return people
+}
+
+// ---------- the order of the list ----------
+
+/**
+ * The list in two parts (UX round 3): every change by people, newest first,
+ * then automatic jobs grouped by kind of item. A busy account's hundreds of
+ * automatic changes no longer push people's changes screens down.
+ */
+export function feedParts(rows) {
+  const list = Array.isArray(rows) ? rows : []
+  // A device's own changes are automatic too, as automatedLine counts them.
+  const machine = (r) => isAutomatic(r) || r?.who_kind === 'device'
+  return {
+    people: list.filter((r) => !machine(r)).sort((a, b) => (tsMs(b) || 0) - (tsMs(a) || 0)),
+    automatic: groupByResource(list.filter(machine)),
+  }
+}
+
+// ---------- one read ----------
+
+const isRecord = r => r != null && typeof r === 'object' && !Array.isArray(r)
+export const hasId = r => typeof r?.id === 'string' && r.id.trim() !== ''
+// Date.parse alone accepts non-dates and rolls February 31 into March.
+function validTime(t) {
+  if (typeof t !== 'string' || !/^\d{4}-\d\d-\d\dT[0-2]\d:\d\d:\d\d(?:\.\d{1,9})?(?:Z|[+-]\d\d:\d\d)$/.test(t)) return false
+  const day = t.slice(0, 10)
+  return Number.isFinite(Date.parse(t)) && t.slice(11, 13) < '24' && new Date(day).toISOString().startsWith(day)
+}
+// Date.parse drops the digits past the millisecond, so those are compared as text.
+const fraction = t => (/\.(\d+)/.exec(t)?.[1] ?? '').padEnd(9, '0')
+const isNewer = (a, b) => Date.parse(a) > Date.parse(b) || (Date.parse(a) === Date.parse(b) && fraction(a) > fraction(b))
+
+/**
+ * One read's rows, each change once. Only a real ID shows that two rows are
+ * the same change, so a row with no ID is never merged with another.
+ */
+export function readRows(page) {
+  const ids = new Set()
+  return (Array.isArray(page?.rows) ? page.rows : []).filter(r => {
+    if (!isRecord(r)) return false
+    if (!hasId(r)) return true
+    if (ids.has(r.id)) return false
+    ids.add(r.id)
+    return true
+  })
+}
+
+// The read covers its whole window only when the answer shows it: it says
+// nothing older is left, holds less than a full page, and every change has an
+// ID and a time, newest first. The read asks for the newest changes with no
+// end, so there is none to check against. An answer with no changes at all is
+// whole too: nothing happened.
+function wholeRead(p, cap) {
+  if (p?.status !== 'ok' || p.partial || p.truncated !== false || !Array.isArray(p.rows)) return false
+  const n = p.rows.length
+  if (p.count !== n || n >= cap) return false
+  let previous = null
+  for (const row of p.rows) {
+    if (!hasId(row) || !validTime(row.ts) || (previous && isNewer(row.ts, previous))) return false
+    previous = row.ts
+  }
+  return true
+}
+
+/**
+ * The list of changes from one read. Each refresh replaces the list with that
+ * read's rows: nothing is carried over from an earlier read or joined from
+ * another one, so a change is never repeated or lost between reads.
+ * `complete` is true only when the read is shown to cover its whole window.
+ */
+export function historyFeed({ page, cap = ROW_CAP } = {}) {
+  const rows = readRows(page)
+  return { rows, complete: wholeRead(page, cap) && rows.length === page.rows.length }
 }

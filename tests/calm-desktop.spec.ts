@@ -28,7 +28,8 @@ test('Desktop dashboard and inline record preview', async ({ page }) => {
   if (process.env.EXPORT_MOCK_SCREENS) console.log('SNAPoverview='+(await page.screenshot()).toString('base64'))
   await page.getByRole('navigation',{name:'Parts'}).getByText('DNS',{exact:true}).click()
   await expect(page.locator('.quick-zones thead')).not.toContainText(/Served by|Last change|Records/)
-  await page.locator('.quick-zones button').first().click()
+  // Flagged zones are listed first (UX round 3), so the zone is picked by name.
+  await page.locator('.quick-zones tr', { hasText: 'branch.example' }).getByRole('button').first().click()
   const panel = page.locator('.inline-change')
   await expect(panel.locator('h3')).toHaveText('New record in branch.example')
   await expect(panel.locator('.zone-owner')).toContainText('.branch.example')
@@ -51,9 +52,14 @@ test('Shared zones name the view and shared networks require a known IP space', 
   await page.locator('.quick-zones button').first().click()
   await expect(page.locator('.inline-change h3')).toHaveText('New record in corp.example (external)')
   await page.goto('/#network')
-  const reserve = page.getByRole('button',{name:'Reserve next free'})
-  await expect(reserve).toHaveCount(2)
-  for (const button of await reserve.all()) await expect(button).toBeDisabled()
+  // Reserve is in each row's ••• menu (UX round 3, A 1), greyed in both.
+  const menus = page.getByRole('button',{name:/^Actions for/})
+  await expect(menus).toHaveCount(2)
+  for (const menu of await menus.all()) {
+    await menu.click()
+    await expect(page.getByRole('menuitem',{name:/Reserve next free/})).toHaveAttribute('aria-disabled','true')
+    await page.keyboard.press('Escape')
+  }
   await expect(page.getByText('This network is in more than one IP space. Check the IP space before reserving.')).toHaveCount(2)
 })
 
@@ -75,9 +81,11 @@ for (const overlaps of [
   const checked = page.waitForResponse('**/api/ipam/overlaps*')
   await page.goto('/#network')
   await checked
-  const reserve = page.getByRole('button',{name:'Reserve next free'})
+  const reserve = page.getByRole('menuitem',{name:'Reserve next free'})
+  const menu = page.getByRole('button',{name:'Actions for 10.30.0.0/24'})
   // Only a range seen in two spaces blocks Reserve; the request names this network by its id.
-  await expect(reserve).toBeEnabled()
+  await menu.click()
+  await expect(reserve).not.toHaveAttribute('aria-disabled','true')
   await reserve.click()
   await expect(page.locator('.inline-change h3')).toHaveText('Reserve next free in 10.30.0.0/24 (IP space not known)')
   await page.getByRole('button',{name:'Cancel'}).click()
@@ -85,11 +93,12 @@ for (const overlaps of [
   await page.locator(`[data-ev-row="${subnet.id}"]`).click()
   await page.getByRole('button',{name:'Show',exact:true}).click()
   await page.getByRole('tab', { name: /^Networks/ }).click();
+  await menu.click()
   await reserve.click()
   await expect(page.locator('.inline-change h3')).toHaveText('Reserve next free in 10.30.0.0/24 (Office)')
 })
 
-test('Addresses is one table, fullest first, with Reserve next free on each row', async ({ page }) => {
+test('Addresses is one table, fullest first, with Reserve next free in each row\'s menu', async ({ page }) => {
   await installBaselineWorld(page)
   await page.addInitScript(() => localStorage.setItem('theme','light'))
   await page.route('**/api/mcp/write-status*', route => route.fulfill({json:{mcp:true}}))
@@ -103,7 +112,8 @@ test('Addresses is one table, fullest first, with Reserve next free on each row'
   // No tiles, no Arrange panels and no side panel on the first screen.
   for (const below of ['.kpi-strip', '[data-layout-arrange]', '.ev-detail']) await expect(page.locator(below).first()).not.toBeInViewport()
   await expect(page.getByRole('link', {name:/Show unused networks/})).toBeVisible()
-  await page.getByRole('button',{name:'Reserve next free'}).first().click()
+  await page.getByRole('button',{name:/^Actions for/}).first().click()
+  await page.getByRole('menuitem',{name:'Reserve next free'}).click()
   await expect(page.locator('.inline-change h3')).toHaveText(/^Reserve next free in 10\.30\.0\.0\/24/)
   await page.getByRole('button',{name:'Cancel'}).click()
   await expect(page.locator('#calm-time')).toContainText('Updated')
@@ -160,7 +170,8 @@ test('Look-only accounts cannot start either inline change', async ({ page }) =>
   await page.goto('/#dns')
   await expect(page.locator('.quick-zones button').first()).toBeDisabled()
   await page.goto('/#network')
-  await expect(page.getByRole('button',{name:'Reserve next free'}).first()).toBeDisabled()
+  await page.getByRole('button',{name:/^Actions for/}).first().click()
+  await expect(page.getByRole('menuitem',{name:/Reserve next free/})).toHaveAttribute('aria-disabled','true')
 })
 
 for (const where of ['network', 'dns']) test(`A ${where} refresh that fails after a good preview stops the open form too`, async ({ page }) => {
@@ -178,7 +189,8 @@ for (const where of ['network', 'dns']) test(`A ${where} refresh that fails afte
   const panel = page.locator('.inline-change')
   let send
   if (where === 'network') {
-    await page.getByRole('button',{name:'Reserve next free'}).first().click()
+    await page.getByRole('button',{name:/^Actions for/}).first().click()
+    await page.getByRole('menuitem',{name:'Reserve next free'}).click()
     await expect(panel).toContainText('10.30.0.250 offered')
     send = panel.getByRole('button',{name:'Reserve',exact:true})
   } else {
@@ -200,7 +212,7 @@ for (const where of ['network', 'dns']) test(`A ${where} refresh that fails afte
   expect(previews).toBeGreaterThan(before)
 })
 
-test('Tiny networks with free addresses can be shown, each with Reserve next free', async ({ page }) => {
+test('Tiny networks with free addresses can be shown, each with Reserve next free in its menu', async ({ page }) => {
   await installBaselineWorld(page)
   await page.route('**/api/vault/write-target*', r => r.fulfill({json:{known:true,writable:true,tenant:'baseline-tenant/-'}}))
   await page.route('**/api/mcp/write-status*', route => route.fulfill({json:{mcp:true}}))
@@ -218,7 +230,9 @@ test('Tiny networks with free addresses can be shown, each with Reserve next fre
   await expect(page.locator('.net-bar')).toContainText(/(^|\s)4 networks/)
   const row = page.locator('.quick-nets tbody tr', {hasText:'10.40.0.0/29'})
   await expect(row).toContainText(/\d+ free/)
-  await expect(row.getByRole('button',{name:'Reserve next free'})).toBeEnabled()
+  await row.getByRole('button',{name:/^Actions for/}).click()
+  await expect(page.getByRole('menuitem',{name:'Reserve next free'})).not.toHaveAttribute('aria-disabled','true')
+  await page.keyboard.press('Escape')
   await page.getByRole('button',{name:'Hide tiny networks'}).click()
   await expect(firsts).toHaveCount(3)
 })

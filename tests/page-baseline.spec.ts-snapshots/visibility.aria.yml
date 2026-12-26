@@ -4,13 +4,12 @@
     - tab "Setup check"
     - tab "Coverage gaps" [selected]
     - tab "Charts"
+  - text: /Baseline Tenant · Report Jan 1, \d+/
+  - link "Glean report file":
+    - /url: /api/visibility-counts
+  - link "Counts (CSV)":
+    - /url: /api/visibility-counts?format=csv
   - tabpanel "Coverage gaps":
-    - heading "Coverage gaps" [level=1]
-    - text: /Baseline Tenant · Report Jan 1, \d+/
-    - link "Glean report file":
-      - /url: /api/visibility-counts
-    - link "Counts (CSV)":
-      - /url: /api/visibility-counts?format=csv
     - term: What it reads
     - definition: 19 counts of assets, subnets and DNS records
     - term: Account

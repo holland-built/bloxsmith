@@ -132,7 +132,7 @@ export default function Infra() {
   const svcHealth = useApi('/api/hub/health', { poll: 30000 })
   const hostTriage = useApi('/api/csp/host-triage', { poll: 30000 })
   // Per-host CPU and memory, and DNS answer time and timeouts, for Host
-  // Status. A minute apart: these are averages, and host-metrics is not cached.
+  // Status. A minute apart: these are averages (the server keeps host-metrics 30s).
   const hostMetrics = useApi('/api/host-metrics', { poll: 60000 })
   const dnsHealth = useApi('/api/csp/dns-health', { poll: 60000 })
 

@@ -1,5 +1,5 @@
 import { test, expect } from './fixtures';
-import { installBaselineWorld } from './page-fixtures';
+import { dataPayload, installBaselineWorld } from './page-fixtures';
 
 // Every /api/ response is faked from tests/page-fixtures.ts, which is what
 // took this file off playwright.config.ts's LIVE_TENANT_SPECS list on
@@ -897,4 +897,39 @@ test.describe('search: internal names', () => {
     const block = page.locator('.sr-main').getByRole('button', { name: 'Block this website' });
     await expect(block).toHaveAttribute('data-variant', 'primary');
   });
+});
+
+// UX round 3, item 2: a green dot beside "Not assessed" read as a clean check.
+test('threat information nobody graded gets the hollow grey dot', async ({ page }) => {
+  await routeAll(page, { bodies: { threat: { ...FAKE.threat, summary: { ...FAKE.threat.summary, assessed: false } } } });
+  await page.goto('/#dossier?q=10.20.30.1');
+  const reading = page.locator('[data-dossier-ribbon="threat"]');
+  await expect(reading).toContainText('Not assessed');
+  const dot = reading.getByRole('img');
+  await expect(dot).toHaveAttribute('aria-label', 'Not assessed');
+  // Hollow: the inner fill is transparent, never the green of a clean read.
+  const fill = await dot.locator('span').evaluate((el) => getComputedStyle(el).backgroundColor);
+  expect(fill).toBe('rgba(0, 0, 0, 0)');
+  // A graded clean answer keeps its filled dot.
+  await expect(page.locator('[data-dossier-ribbon="dns"]').getByRole('img')).toHaveAttribute('aria-label', 'Loaded');
+});
+
+// UX round 3, item 7: a server suggestion cut both its name and its IP short.
+test('search suggestions show the whole server name and IP', async ({ page }) => {
+  const name = 'Demo-Grid_demo-ns2.lab-east.corp.example.com_11A447';
+  const ip = '172.16.130.242';
+  const data = structuredClone(dataPayload());
+  data.hosts = [...data.hosts, { name, ip, id: 'infra/host/ux-r3' }];
+  await page.route('**/api/data', (route) => fulfillJson(route, data));
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/#overview');
+  const dialog = await openPalette(page);
+  await dialog.locator('input').fill(ip);
+  const server = dialog.getByRole('option').filter({ has: page.locator('[data-palette-label]', { hasText: name }) });
+  await expect(server).toContainText(`Server · ${ip}`);
+  for (const part of [server.locator('[data-palette-label]'), server.locator('[data-palette-note]')]) {
+    const [scroll, client, cut] = await part.evaluate((el) => [el.scrollWidth, el.clientWidth, getComputedStyle(el).textOverflow]);
+    expect(cut).not.toBe('ellipsis');
+    expect(scroll).toBeLessThanOrEqual(client);
+  }
 });

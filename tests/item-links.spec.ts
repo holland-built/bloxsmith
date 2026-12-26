@@ -179,5 +179,5 @@ test('a zone page says why its cache time is a problem and opens its records', a
   await expect(details).toContainText('Negative TTL1 day');
   await expect(details).toContainText('Default TTL8 hours');
   await expect(zone.locator('[data-zone-why]')).toContainText('Over 1 hour counts as too long.');
-  await expect(zone.getByRole('link', { name: 'Edit its records' })).toHaveAttribute('href', /job=records&zone=aws\.private&view=Internal\+DNS&zone_id=dns%2Fauth_zone%2Fz9/);
+  await expect(zone.getByRole('link', { name: 'View records' })).toHaveAttribute('href', /job=records&zone=aws\.private&view=Internal\+DNS&zone_id=dns%2Fauth_zone%2Fz9/);
 });

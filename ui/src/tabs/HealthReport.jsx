@@ -253,7 +253,7 @@ export default function HealthReport({ healthReport: setting, onOpenSettings }) 
   }
   const grid = result && result.grids.status === 'ok' ? [result.grids, result.members] : [result?.grids]
   return <article className="health-report" data-health-report="" aria-busy={loading || run.loading}>
-    <PageTitle end={<div className="hr-actions">
+    <PageTitle endOnLine end={<div className="hr-actions">
         <button className={`hr-button ${FOCUS_RING}`} disabled={!canMap || mapBusy} aria-describedby={state === 'empty' ? 'hr-no-map' : undefined} onClick={download}>{mapBusy ? 'Downloading network map…' : 'Download network map (.drawio)'}</button>
         {ready && <button className={`hr-button ${FOCUS_RING}`} disabled={run.loading} onClick={run.refetch}>{run.loading ? 'Reading…' : 'Read again'}</button>}
         <button className={`hr-button hr-primary ${FOCUS_RING}`} disabled={!ready || (!!read.selected && !read.detail)} onClick={() => window.print()}>Print report</button>

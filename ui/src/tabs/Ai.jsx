@@ -932,7 +932,7 @@ function EgressNotice({ egress, accepted, onAccept }) {
 // Threat lookup sat beside it could otherwise hide or squeeze the chat.
 export default function Ai() {
   return (
-    <div className="w-full px-6 py-5">
+    <div className="w-full px-8 pt-7 pb-5">
       <PageTitle className="mb-4">Ask AI</PageTitle>
       <CardGrid>
         <ChatCard panelId="ai-ask" />

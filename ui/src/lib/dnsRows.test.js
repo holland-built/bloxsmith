@@ -102,3 +102,12 @@ test('a count that may not be the whole list says so', () => {
   assert.equal(countLine({ shown: 25, matching: 5000, loaded: 5000, more: 'maybe' }), '25 of 5,000 loaded, may be more')
   assert.equal(countLine({ shown: 2, matching: 2, loaded: 5000, more: 'maybe' }), '2 of 2 that match, may be more')
 })
+
+// UX round 3, item 6: the Zones tab opened A to Z on reverse zones that said
+// Fine while ten zones had problems. Flagged zones come first, A to Z within.
+test('the Zones tab lists flagged zones first, A to Z within each kind', async () => {
+  const { zoneListRows } = await import('./dnsRows.js')
+  const zones = [z('1', 'b-fine.'), z('2', '0.10.in-addr.arpa.'), never('3', 'never.'), z('4', 'odd.', { anomaly: true }), z('5', 'zz.', { issues: ['TTL Too Low'] }), z('6', 'aa.', { issues: ['High Neg-TTL'] })]
+  assert.deepEqual(zoneListRows(zones).map((r) => r.title), ['aa.', 'zz.', 'odd.', 'never.', '0.10.in-addr.arpa.', 'b-fine.'])
+  assert.deepEqual(zoneListRows(zones, 'fine').map((r) => r.title), ['b-fine.'])
+})

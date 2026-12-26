@@ -5,7 +5,6 @@
     - tab "Coverage gaps"
     - tab "Charts"
   - tabpanel "Setup check":
-    - heading "Setup check" [level=1]
     - term: What it reads
     - definition: Servers, DHCP pairs, DNS settings and risky DNS records
     - term: Account

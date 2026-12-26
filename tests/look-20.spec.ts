@@ -188,7 +188,7 @@ test('9: the real Open history link, after a finished job, shows that job first'
   await box.locator('.wizard-nav').getByRole('button', { name: 'Reserve an IP', exact: true }).click();
   await expect(box.locator('.ip-got')).toHaveText('10.0.42.7');
   await box.getByRole('link', { name: 'Open history' }).click();
-  await expect(page.locator('main h1').first()).toHaveText('History');
+  await expect(page.locator('.calm-top h1').first()).toHaveText('History');
   const first = page.locator('[data-made-item]').first();
   await expect(first).toContainText('10.0.42.7');
   await expect(first).toBeInViewport();

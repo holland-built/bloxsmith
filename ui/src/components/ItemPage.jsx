@@ -17,7 +17,7 @@ import ItemLink from './ItemLink.jsx'
 import { Empty, FeedUnavailable, plainReason, Skeleton } from './ui.jsx'
 import Button from './ax/Button.jsx'
 import HostConfigViewer from './HostConfigViewer.jsx'
-import { hostWord, troubleshootHost } from '../lib/hostTriage.js'
+import { hostWord, loadWarnings, troubleshootHost } from '../lib/hostTriage.js'
 import { cacheTime, ISSUE_WHY, issueWord } from '../lib/plainWords.js'
 import { hasIssues, recordsHref, ttlChecked, ttlValue } from '../lib/dnsRows.js'
 import { PROBLEM_SEV } from '../lib/severity.js'
@@ -110,6 +110,8 @@ function details(kind, r) {
 function ServerFacts({ r, name, checked }) {
   const services = useApi('/api/hub/health')
   const triage = useApi('/api/csp/host-triage')
+  // CPU and memory, so a warning on the Servers list is still here (UX round 3).
+  const metrics = useApi('/api/host-metrics')
   const [settings, setSettings] = useState(false)
   const settingsRow = useRef(null)
   function closeSettings() {
@@ -118,14 +120,18 @@ function ServerFacts({ r, name, checked }) {
     requestAnimationFrame(() => settingsRow.current?.querySelector('button')?.focus({ preventScroll: true }))
   }
   const host = { id: r.id, name: r.display_name, ip: r.ip_address, ophid: r.ophid, host_type: r.host_type }
-  const model = troubleshootHost(host, { triage, services })
+  const model = troubleshootHost(host, { triage, services, metrics })
+  const warnings = loadWarnings(model.load, triage.data?.thresholds)
+  const facts = details('server', r).map(([name, value]) => name === 'Status' && warnings.length
+    ? [name, <span key="s" className="text-warn" data-server-warning="">{[value, ...warnings].filter(Boolean).join(' · ')}</span>] : [name, value])
+  const loadRows = [['CPU', model.load.cpu], ['Memory', model.load.memory]].filter(([, v]) => v.value != null).map(([name, v]) => [name, v.text])
   const stopped = model.services.rows
   const serviceText = (services.loading && !services.data) || (triage.loading && !triage.data) ? 'Checking…'
     : model.services.state === 'error' ? <span className="text-muted font-normal">Not checked</span>
       : stopped.length ? stopped.map((s) => `${s.name}${s.state === 'unknown' ? ' (status not reported)' : ''}`).join(', ') : 'None reported'
   return (
     <div className="item-card" data-server-facts="">
-      <DetailList rows={[...details('server', r), ['Last checked', checked], ['Services not running', serviceText]]} />
+      <DetailList rows={[...facts, ...loadRows, ['Last checked', checked], ['Services not running', serviceText]]} />
       <p className="text-copy text-muted">Infoblox lists only services that are not running, so this is not a full service list.</p>
       {model.settings && <p ref={settingsRow}><Button onClick={() => setSettings(true)} label="View settings for this server" /> <span className="text-copy text-muted">DNS and DHCP settings, passwords hidden.</span></p>}
       <Actions kind="server" q={name} id={r.id} />
@@ -144,7 +150,7 @@ function ZoneFacts({ r, name }) {
       <DetailList rows={details('zone', r)} />
       {why.map((w) => <p key={w} data-zone-why="" className="text-copy text-muted">{w}</p>)}
       <Actions kind="zone" q={name} id={r.id}>
-        {r.id && !partOff && <a className="text-copy text-link underline underline-offset-2" href={recordsHref({ fqdn: r.fqdn, view: r.view_name || r.view, id: r.id })}>Edit its records</a>}
+        {r.id && !partOff && <a className="text-copy text-link underline underline-offset-2" href={recordsHref({ fqdn: r.fqdn, view: r.view_name || r.view, id: r.id })}>View records</a>}
       </Actions>
     </div>
   )

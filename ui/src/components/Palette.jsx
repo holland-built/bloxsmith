@@ -121,9 +121,10 @@ export default function Palette({ tabs, jobs = [], opens, onPick, search, onClos
               onMouseEnter={() => setIdx(i)}
               className={`w-full flex items-center justify-between gap-3 text-left px-4 py-2 text-copy ${i === idx ? 'bg-pick-bg text-txt' : 'text-muted'}`}
             >
-              <span className="truncate">{t.label}</span>
+              {/* Both wrap in full: a cut-off server name or IP hid the match (UX round 3). */}
+              <span className="min-w-0 [overflow-wrap:anywhere]" data-palette-label="">{t.label}</span>
               {t.note && (
-                <span className="max-w-[50%] truncate text-note text-dim">{t.note}</span>
+                <span className="max-w-[50%] shrink-0 text-right [overflow-wrap:anywhere] text-note text-dim" data-palette-note="">{t.note}</span>
               )}
             </button>
           ))}

@@ -84,6 +84,8 @@ main .as-managed-switch button[aria-pressed="true"] { background: var(--as-choic
 .as-list { z-index: 1 }
 .as-list .ev-head > * + * { margin-top: 10px }
 .as-list .ev-title h2 { outline-offset: 4px }
+/* The count stops short of the card's ⓘ button, pinned in the corner above it (UX round 3). */
+.as-list .ev-title { padding-inline-end: 36px }
 .as-search { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0 }
 .as-search > .as-search-box { flex: 1 1 180px; min-width: 0 }
 .as-list .as-managed-switch { width: fit-content }

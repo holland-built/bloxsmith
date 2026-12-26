@@ -46,7 +46,7 @@
             - button "Details for watch.baseline.example": Details
     - paragraph:
       - text: "/Showing the newest 2 of \\d+ events\\. 1 of the 3 critical or high events is in this list\\./"
-      - button "Show all 3"
+      - button "Show all 3 critical or high events"
     - paragraph:
       - button "1 suspicious lookalike"
       - text: ·

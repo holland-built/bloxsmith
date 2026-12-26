@@ -38,7 +38,7 @@ for (const [from, job, title] of OLD) {
     await expect(page).toHaveURL(new RegExp(`#automate\\?job=${job}(&|$)`));
     await expect(shownJob(page)).toHaveAttribute('data-automate-job', job);
     if (job === 'ip') {
-      await expect(page.locator('main h1')).toHaveText(title);
+      await expect(page.locator('.calm-top h1')).toHaveText(title);
       await expectStep(shownJob(page), 1, 'Choose a network');
     } else if (job === 'dns') {
       await expectStep(shownJob(page), 1, 'What do you want to do');
@@ -47,7 +47,7 @@ for (const [from, job, title] of OLD) {
       await expectStep(wizard(page), 1, 'What kind of thing');
     } else {
       await expect(shownJob(page).getByRole('heading', { level: 2, name: title, exact: true })).toBeVisible();
-      await expect(page.locator('main h1')).toHaveText(title);
+      await expect(page.locator('.calm-top h1')).toHaveText(title);
     }
   });
 }

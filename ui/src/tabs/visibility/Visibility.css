@@ -1,6 +1,6 @@
 /* The Visibility page, to the owner's pick A1 + B2 in mockups/visibility.html.
    Sizes and colours are the mockup's, through the app's own colour tokens. */
-.ov-look.vis-page { display: block; padding: 20px 24px; min-width: 0; font-size: var(--text-copy); line-height: 1.45 }
+.ov-look.vis-page { display: block; padding: 0 32px 20px; min-width: 0; font-size: var(--text-copy); line-height: 1.45 }
 
 /* Beside the title: who and when, then the downloads. */
 .vis-who { color: var(--color-muted) }

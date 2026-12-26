@@ -708,7 +708,7 @@ function ZoneDetail({ row, gone, checked, shared, onCompare }) {
         ['Last checked', checked ? whenRead(checked) : null],
       ]} />
       {!gone && <><Actions key={row.id} kind="zone" q={z.fqdn} id={z.id}>
-        {z.id && !partOff && <a className="text-copy text-link underline underline-offset-2" href={recordsHref(z)}>Edit its records</a>}
+        {z.id && !partOff && <a className="text-copy text-link underline underline-offset-2" href={recordsHref(z)}>View records</a>}
         <ItemLink kind="zone" value={z.fqdn} id={z.id} view={z.view} className="text-copy underline">Open {z.fqdn}</ItemLink>
       </Actions>
       {shared && <div className="item-actions">

@@ -116,14 +116,14 @@ test('suggestions are square-cornered buttons, not pills', async ({ page }) => {
 // panel "Ask AI", for one page.
 test('the search, the page title and the panel all say Ask AI, and #ai opens it', async ({ page }) => {
   await page.goto('/#ai');
-  await expect(page.getByRole('main').getByRole('heading', { level: 1 })).toHaveText('Ask AI');
+  await expect(page.locator('.calm-top').getByRole('heading', { level: 1 })).toHaveText('Ask AI');
   await expect(page.locator('[data-panel-id="ai-ask"]').getByRole('heading', { level: 2 })).toHaveText('Ask AI');
   await page.goto('/#network');
   await page.getByRole('button', { name: 'Search', exact: true }).click();
   await page.getByRole('combobox', { name: 'Search tabs, IP or hostname' }).fill('Ask AI');
   await page.getByRole('option', { name: 'Ask AI', exact: true }).click();
   await expect(page).toHaveURL(/#ai$/);
-  await expect(page.getByRole('main').getByRole('heading', { level: 1 })).toHaveText('Ask AI');
+  await expect(page.locator('.calm-top').getByRole('heading', { level: 1 })).toHaveText('Ask AI');
 });
 
 for (const theme of ['light', 'dark']) {

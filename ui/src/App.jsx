@@ -68,6 +68,7 @@ const BrandEdit = lazy(() => import('./components/BrandEdit.jsx'))
 import './lib/density.js'
 import { jobPageTitle } from './lib/automateJobs.js'
 import PageTabs from './components/PageTabs.jsx'
+import { TitleSlot } from './components/pageSlots.js'
 import { PAGE_NAMES, PAGE_WORDS } from './lib/pageNames.js'
 const HeaderHelp = lazy(() => import('./components/HeaderHelp.jsx'))
 import { useHashParams } from './lib/hash.js'
@@ -534,6 +535,7 @@ export default function App() {
                   named region on the page: its name is the tab, so a screen
                   reader that lands here is told which tab it landed on. */}
               <main ref={mainRef} tabIndex={-1} aria-label={`${activeLabel} page`} className="frame-main">
+                <TitleSlot value={calm ? null : titleSlot}>
                 <TabErrorBoundary tab={tab}>
                   <Suspense fallback={<TabLoading />}>
                     {/* Commit the heading with its page. Keep the old heading while a lazy page loads. */}
@@ -543,6 +545,7 @@ export default function App() {
                     )}
                   </Suspense>
                 </TabErrorBoundary>
+                </TitleSlot>
               </main>
               <footer className="frame-foot">
                 <div className="frame-read"><LastRead /><RefreshControl /></div>
