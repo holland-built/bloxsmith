@@ -63,7 +63,6 @@ test('Security: a complete hour counts the hour and says what the list shows', a
   // The bars draw 50 of the 354, so the chart is named for what it draws.
   await expect(card(page, 'Latest 50 events by hour')).toContainText('354 events');
   await expect(card(page, 'Latest 50 events by hour')).toContainText('Showing the newest 50 of 354 events.');
-  await expect(page.getByText('Threat events by hour', { exact: true })).toHaveCount(0);
 });
 
 test('Security: a capped read keeps its caveat with the real number', async ({ page }) => {

@@ -285,13 +285,13 @@ function SeverityHero({ panelId, hub, events }) {
   // number, so heading, legend, the note under the bars and Total events agree.
   // Named for what the bars draw: when they hold fewer events than were
   // counted, the title says how many.
-  const title = !unavailable && events.length > 0 && events.length < covered ? `Latest ${events.length.toLocaleString()} events by hour` : 'Threat events by hour'
+  const drawn = !unavailable && events.length > 0 && events.length < covered ? events.length : 0
   const headCount = !hub.data?.truncated && covered > countedOf(hub.data)
     ? `${covered.toLocaleString()} events`
     : sampleCountLabel(hub.data, 'events')
 
   return (
-    <Card panelId={panelId} span={6} fit={false} title={title} right={unavailable || !eventsKnown(hub.data) ? null : <span className="text-note text-muted">{headCount}</span>}>
+    <Card panelId={panelId} span={6} fit={false} title={drawn ? `Latest ${drawn.toLocaleString()} events by hour` : 'Threat events by hour'} right={unavailable || !eventsKnown(hub.data) ? null : <span className="text-note text-muted">{headCount}</span>}>
       {hub.loading ? (
         <ChartLoading type="timeBars" />
       ) : unavailable ? (
@@ -325,7 +325,7 @@ function SeverityHero({ panelId, hub, events }) {
                right-hand count uses. Recharts' default said `value : 0`. */
             <Chart
               type="timeBars"
-              label={title}
+              label="Threat events by hour"
               data={hourly.map(({ hour, ...row }) => ({ name: hour, ...row }))}
               unit="events"
             />
