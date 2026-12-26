@@ -639,7 +639,7 @@ test.describe('live tenant', () => {
   // An address and a DNS name that exist in the account under test. They are
   // set on the machine that runs this, because this repo is public.
   const LIVE_IP = process.env.E2E_LIVE_IP ?? '';
-  const LIVE_HOST = process.env.E2E_LIVE_HOST ?? '';
+  const LIVE_HOST = (process.env.E2E_LIVE_HOST ?? '').replace(/\.$/, '');
 
   // The file-level beforeEach fakes every /api/ response, which is right for the
   // eight blocks above and WRONG here — this block exists to prove the real
@@ -655,7 +655,6 @@ test.describe('live tenant', () => {
       !!process.env.E2E_SKIP_LIVE,
       'proves the real Infoblox endpoints answer — there is no tenant on CI, and fixtures would defeat the purpose',
     );
-    test.skip(!LIVE_IP || !LIVE_HOST, 'set E2E_LIVE_IP and E2E_LIVE_HOST to names in the account under test');
     await page.unrouteAll({ behavior: 'ignoreErrors' });
   });
 
@@ -668,6 +667,7 @@ test.describe('live tenant', () => {
   test.setTimeout(120_000);
 
   test('every source answers 200 and reaches a state of its own', async ({ page }) => {
+    test.skip(!LIVE_IP, 'set E2E_LIVE_IP to one in the account under test');
     const statuses: Record<string, number> = {};
     page.on('response', (res) => {
       const u = res.url();
@@ -703,6 +703,7 @@ test.describe('live tenant', () => {
   });
 
   test('a real IPAM address is found and shown', async ({ page }) => {
+    test.skip(!LIVE_IP, 'set E2E_LIVE_IP to one in the account under test');
     await page.goto(`/#dossier?q=${LIVE_IP}`);
     await expect
       .poll(async () => row(page, 'ipam').getAttribute('data-dossier-state'), { timeout: 60_000 })
@@ -714,6 +715,7 @@ test.describe('live tenant', () => {
   // puts IPAM in the na state, so the ribbon cell shows its short label beside
   // the word "N/A" and a truncated label is visible rather than theoretical.
   test('the ribbon carries the mockup’s five short labels', async ({ page }) => {
+    test.skip(!LIVE_HOST, 'set E2E_LIVE_HOST to one in the account under test');
     await page.goto(`/#dossier?q=${LIVE_HOST}`);
     for (const s of SOURCES) {
       const cell = page.locator(`[data-dossier-ribbon="${s}"]`);
@@ -723,6 +725,7 @@ test.describe('live tenant', () => {
   });
 
   test('a real hostname finds its DNS records across zones', async ({ page }) => {
+    test.skip(!LIVE_HOST, 'set E2E_LIVE_HOST to one in the account under test');
     // Nothing is faked here, so this is also the live half of the IPAM gate:
     // before the gate, this same navigation put a real HTTP 500 in the network
     // log and a red "Unavailable" on the row.

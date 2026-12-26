@@ -14,7 +14,7 @@ for (const width of [1024, 1280, 1600]) {
   test(`the search result page does not scroll sideways at ${width}px`, async ({ page }) => {
     await page.route('**/api/search/dns?*', (r) => r.fulfill({ json: {
       availability: 'ok', truncated: false,
-      rows: [dnsRow('dns/record/1', 'app-01-prod'), dnsRow('dns/record/2', 'app-dc2-prod')],
+      rows: [dnsRow('dns/record/1', 'app-01-prod'), dnsRow('dns/record/2', 'app-02-prod')],
     } }));
     await page.route('**/api/search/ipam?*', (r) => r.fulfill({ json: { availability: 'ok', rows: [], total: 0 } }));
     await page.route('**/api/csp/assets?*', (r) => r.fulfill({ json: { availability: 'ok', rows: [], total: 0 } }));

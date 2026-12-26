@@ -7,7 +7,7 @@
 //
 // FACTS MEASURED against the live tenant on 2026-11-17:
 //
-//   - POST /api/v1/assets/search {"sync":{"mode":"FULL"},"filter":"ip_addresses = '172.17.0.4'"}
+//   - POST /api/v1/assets/search {"sync":{"mode":"FULL"},"filter":"ip_addresses = '10.0.0.4'"}
 //     answered 200 in about 1 s with 3 devices; "mac_addresses = '...'" works
 //     too, in upper or lower case.
 //   - IPv6 matches only in its short form: 2001:db8:a42:cafe:100::123 found a
