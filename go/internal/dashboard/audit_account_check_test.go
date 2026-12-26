@@ -54,7 +54,7 @@ func TestCSPAuditCountLeavesOutAccountChecks(t *testing.T) {
 }
 
 func TestIsAccountCheck(t *testing.T) {
-	for in, want := range map[string]bool{"Validateaccount API": true, "validateaccount": true, "ValidateAccountAPI": true, "subnet": false, "": false, "account": false} {
+	for in, want := range map[string]bool{"Validateaccount API": true, "validateaccount": true, "ValidateAccountAPI": true, "subnet": false, "": false, "account": false, "ValidateAccountPolicy": false} {
 		if got := isAccountCheck("POST", in); got != want {
 			t.Errorf("isAccountCheck(%q) = %v, want %v", in, got, want)
 		}

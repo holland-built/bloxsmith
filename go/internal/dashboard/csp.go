@@ -1193,7 +1193,8 @@ func auditReadFailed(st int) map[string]any {
 // action VALIDATEACCOUNT on the resource apiservice; the screen shows
 // "Validateaccount API". Either field is enough.
 func isAccountCheck(action, resourceType string) bool {
-	return letters(action) == "validateaccount" || strings.HasPrefix(letters(resourceType), "validateaccount")
+	r := letters(resourceType)
+	return letters(action) == "validateaccount" || r == "validateaccount" || r == "validateaccountapi"
 }
 
 func letters(s string) string {

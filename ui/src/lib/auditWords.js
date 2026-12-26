@@ -216,7 +216,7 @@ export function isAutomatic(row) {
  */
 const letters = (v) => String(v ?? '').toLowerCase().replace(/[^a-z]/g, '')
 // A real row names the check in its action (VALIDATEACCOUNT on resource apiservice).
-export const isAccountCheck = (row) => letters(row?.action) === 'validateaccount' || letters(row?.resource).startsWith('validateaccount')
+export const isAccountCheck = (row) => letters(row?.action) === 'validateaccount' || ['validateaccount', 'validateaccountapi'].includes(letters(row?.resource))
 
 /** A read ("GET", "list…"), which changes nothing. */
 export const isRead = (row) => /^(get|read|list)/i.test(String(row?.action ?? '').trim())
