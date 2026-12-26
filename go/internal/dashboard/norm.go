@@ -323,6 +323,9 @@ func normFeeds(raw []any) []map[string]any {
 // auditClass is _audit_class (server.py:3335).
 func auditClass(userName, subjectType string) string {
 	u := strings.ToLower(strings.TrimSpace(userName))
+	if portalJob(userName) {
+		return "service"
+	}
 	if strings.HasPrefix(u, "ngp.device") || subjectType == "Device" {
 		return "device"
 	}
@@ -337,6 +340,14 @@ func auditClass(userName, subjectType string) string {
 	}
 	return "other"
 }
+
+// portalJobs are user names the Portal records for its own jobs. It deletes old
+// roaming devices itself and logs that as "Auto deleted" with a User subject,
+// so it read as a person deleting them. Kept in step with PORTAL_JOB in
+// ui/src/lib/auditWords.js.
+var portalJobs = map[string]bool{"autodeleted": true}
+
+func portalJob(userName string) bool { return portalJobs[letters(userName)] }
 
 // normAudit is norm_audit (server.py:3348).
 func normAudit(raw []any) []map[string]any {

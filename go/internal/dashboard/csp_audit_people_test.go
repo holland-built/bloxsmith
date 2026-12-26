@@ -1,6 +1,7 @@
 package dashboard
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -210,5 +211,29 @@ func TestCSPAuditPeopleNeverTurnsAFailureIntoZero(t *testing.T) {
 		if out["status"] != "error" || out["permission_denied"] != true {
 			t.Errorf("%d: %v, want a refusal", code, out)
 		}
+	}
+}
+
+// UX round 3: the Portal deletes old roaming devices itself and logs it under
+// the user name "Auto deleted" with a User subject. It is automatic: the list
+// calls it a service account, and neither the people read nor the Overview's
+// count of changes by people counts it.
+func TestAuditAutoDeletedIsNotAPerson(t *testing.T) {
+	if got := auditClass("Auto deleted", "User"); got != "service" {
+		t.Fatalf("auditClass(Auto deleted) = %q, want service", got)
+	}
+	rows := []map[string]any{
+		auditRow("Auto deleted", "User", "DELETE", 200),
+		auditRow("Auto deleted", "User", "DELETE", 200),
+		auditRow("someone@example.com", "User", "UPDATE", 200),
+	}
+	s, _ := auditLog(t, rows, -1)
+	got := auditRows(s.CSPAudit("", "people", "", ""))
+	if len(got) != 1 || got[0]["user"] != "someone@example.com" {
+		t.Fatalf("people read kept %d rows, want only the person's", len(got))
+	}
+	count := s.CSPAuditCount(context.Background(), time.Now())
+	if count["people"] != 1 || count["total"] != 3 {
+		t.Fatalf("count people=%v total=%v, want 1 and 3", count["people"], count["total"])
 	}
 }
