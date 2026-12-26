@@ -181,15 +181,18 @@ test('the setup check line stays when its offline host is not one the inventory 
 })
 
 // UX round 4, item 4: "Show 2 more" hid two high setup problems below the
-// cutoff. Folding hides notes only; everything that needs you stays in view.
-test('folding the Overview list never hides a warning, only notes', async () => {
+// cutoff. The folded list keeps its length, but a critical or high line takes
+// a place in it ahead of an ordinary one, and the lines keep their order.
+test('folding the Overview list puts critical and high lines before the cutoff', async () => {
   const { foldProblems } = await import('./inboxRows.js')
-  const rows = ['crit', 'warn', 'warn', 'warn', 'warn', 'warn', 'note', 'note'].map((sev, i) => ({ key: `r${i}`, sev }))
+  const rows = ['crit', 'warn', 'warn', 'warn', 'warn', 'warn', 'warn', 'crit', 'note'].map((sev, i) => ({ key: `r${i}`, sev, ...(i === 6 ? { high: true } : {}) }))
   const { shown, hidden } = foldProblems(rows, 5)
-  assert.deepEqual(shown.map((r) => r.key), ['r0', 'r1', 'r2', 'r3', 'r4', 'r5'])
-  assert.deepEqual(hidden.map((r) => r.key), ['r6', 'r7'])
-  const few = foldProblems([{ key: 'a', sev: 'warn' }, { key: 'b', sev: 'note' }], 5)
-  assert.deepEqual([few.shown.length, few.hidden.length], [2, 0])
-  const notes = foldProblems(['note', 'note', 'note', 'note', 'note', 'note'].map((sev, i) => ({ key: `n${i}`, sev })), 5)
-  assert.deepEqual([notes.shown.length, notes.hidden.length], [5, 1])
+  assert.deepEqual(shown.map((r) => r.key), ['r0', 'r1', 'r2', 'r6', 'r7'])
+  assert.deepEqual(hidden.map((r) => r.key), ['r3', 'r4', 'r5', 'r8'])
+  const all = foldProblems(Array.from({ length: 7 }, (_, i) => ({ key: `c${i}`, sev: 'crit' })), 5)
+  assert.deepEqual(all.shown.map((r) => r.key), ['c0', 'c1', 'c2', 'c3', 'c4'])
+  const many = foldProblems(Array.from({ length: 300 }, (_, i) => ({ key: `m${i}`, sev: 'warn' })), 5)
+  assert.deepEqual([many.shown.length, many.hidden.length], [5, 295])
+  const setup = otherPageRows({ setup: { checks: [{ id: 'c1', title: 'Records point nowhere', status: 'problem', severity: 'high' }] } })
+  assert.equal(setup.find((r) => r.key === 'setup-high').high, true)
 })

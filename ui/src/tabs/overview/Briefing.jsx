@@ -82,7 +82,7 @@ function Recent() {
   </section>
 }
 
-// Up to this many lines show at once; further notes open in place.
+// Up to this many lines show at once, critical and high ones first; the rest open in place.
 const SHOWN = 5
 
 export default function Briefing({ board, list, incidentDetails }) {
@@ -97,7 +97,7 @@ export default function Briefing({ board, list, incidentDetails }) {
   const { rows, head, count: menuCount } = list
   const at = board.inventory.readAtRef.current
   const header = document.getElementById('calm-time')
-  // Folded, only notes go behind "Show N more": a warning is never hidden.
+  // Folded, critical and high lines take the places first; the rest go behind "Show N more".
   const folded = foldProblems(rows, SHOWN)
   const shown = all ? rows : folded.shown
   useEffect(() => setProblemCount(menuCount), [menuCount])

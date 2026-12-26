@@ -185,7 +185,7 @@ export function otherPageRows({ connectors, setup, insights, offline = [] } = {}
   const listed = new Set(offline.map((h) => h.id).filter(Boolean))
   const covered = (c) => c.id === 'hosts-down' && c.items?.length > 0 && c.items.every((it) => it.id && listed.has(it.id))
   const high = (setup?.checks ?? []).filter((c) => c.status === 'problem' && c.severity === 'high' && !covered(c))
-  if (high.length) rows.push({ key: 'setup-high', sev: 'warn', title: `${fmt(high.length)} high setup ${high.length === 1 ? 'problem' : 'problems'}`,
+  if (high.length) rows.push({ key: 'setup-high', sev: 'warn', high: true, title: `${fmt(high.length)} high setup ${high.length === 1 ? 'problem' : 'problems'}`,
     sub: named(high.map((c) => c.title)), href: '#best-practices?severity=high', action: 'Open setup check' })
   const open = (Array.isArray(insights?.data) ? insights.data : []).filter((i) => /^critical$/i.test(i.severity ?? '') && !/closed|resolved|ignored|false/i.test(i.status ?? ''))
   if (open.length) rows.push({ key: 'insights-critical', sev: 'crit', title: `${fmt(open.length)} critical threat ${open.length === 1 ? 'insight' : 'insights'}`,
@@ -209,12 +209,14 @@ function problemLink(r, hosts) {
 }
 
 /**
- * The Overview list folded to `limit` lines. Only notes fold: a warning or a
- * critical line always shows, so the count above the list matches what is in
- * view (UX round 4: "Show 2 more" hid two high setup problems).
+ * The Overview list folded to `limit` lines. Critical lines and lines marked
+ * `high` take their places first, then the others in order, so a high one is
+ * never behind "Show N more" while an ordinary one shows (UX round 4: two
+ * high setup problems were). The lines shown keep the list's order.
  */
 export function foldProblems(rows, limit) {
   const list = Array.isArray(rows) ? rows : []
-  const shown = list.filter((r, i) => i < limit || r.sev !== 'note')
-  return { shown, hidden: list.filter((r) => !shown.includes(r)) }
+  const first = (r) => r.sev === 'crit' || r.high === true
+  const kept = new Set([...list.filter(first), ...list.filter((r) => !first(r))].slice(0, limit))
+  return { shown: list.filter((r) => kept.has(r)), hidden: list.filter((r) => !kept.has(r)) }
 }
