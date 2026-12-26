@@ -176,10 +176,25 @@ test('a change names its item, or says the name was not recorded', async () => {
 // name "Auto deleted". It is automatic, never a person.
 test('"Auto deleted" is an automatic job, named as recorded', async () => {
   const { whoName, isAutomatic } = await import('./auditWords.js')
-  const row = { user: 'Auto deleted', who_kind: 'user' }
+  const row = { user: 'Auto deleted', who_kind: 'user', action: 'DELETE' }
   assert.equal(isAutomatic(row), true)
   assert.equal(whoName(row), 'Auto delete (automatic)')
   assert.equal(isAutomatic({ user: 'pat@example.com', who_kind: 'person' }), false)
+})
+
+// Review round: only the clean-up itself, a delete by exactly "Auto deleted"
+// (case and spacing aside), as dashboard/norm.go portalJob decides.
+test('only a delete by exactly "Auto deleted" is the clean-up job', async () => {
+  const { whoName, isAutomatic } = await import('./auditWords.js')
+  assert.equal(isAutomatic({ user: '  auto   DELETED ', who_kind: 'user', action: 'DELETEROAMINGDEVICE' }), true)
+  for (const row of [
+    { user: 'auto-deleted2', who_kind: 'user', action: 'DELETE' },
+    { user: 'autodeleted', who_kind: 'user', action: 'DELETE' },
+    { user: 'Auto deleted', who_kind: 'user', action: 'UPDATE' },
+  ]) {
+    assert.equal(isAutomatic(row), false, JSON.stringify(row))
+    assert.equal(whoName(row), row.user)
+  }
 })
 
 // UX round 3, item 5: a change with no name still says which item it was.

@@ -209,12 +209,13 @@ export function isAutomatic(row) {
   return kind === 'service' || user.startsWith('provider_id.') || isPortalJob(row)
 }
 
-// The Portal's own jobs, known by the user name it records for them. Its
-// clean-up of old roaming devices is logged under "Auto deleted" with a person's
-// subject type (UX round 3), so it looked like someone deleted them. Kept in
-// step with portalJobs in go/internal/dashboard/norm.go.
-const PORTAL_JOB = { autodeleted: 'Auto delete' }
-const isPortalJob = (row) => Object.hasOwn(PORTAL_JOB, String(row?.user ?? '').toLowerCase().replace(/[^a-z]/g, ''))
+// The Portal's own clean-up of old roaming devices. It is logged as a delete by
+// the user "Auto deleted" with a person's subject type (UX round 3), so it
+// looked like someone deleted them. Only that exact name (case and spacing
+// aside) on a delete counts: "auto-deleted2" is somebody's name (review round).
+// Kept in step with portalJob in go/internal/dashboard/norm.go.
+const isPortalJob = (row) => String(row?.user ?? '').trim().split(/\s+/).join(' ').toLowerCase() === 'auto deleted'
+  && String(row?.action ?? '').toLowerCase().replace(/[^a-z]/g, '').startsWith('delete')
 
 /**
  * A Portal account check ("Validateaccount API"). The Portal logs one under the
@@ -234,7 +235,7 @@ export const isRead = (row) => /^(get|read|list)/i.test(String(row?.action ?? ''
 const JOB = { 'ib-x-cloud-discovery-admin': 'Cloud discovery', 'ib-x-dns-admin': 'DNS automation' }
 
 /** The automatic job's plain name ("Cloud discovery"), or null for one this map does not know. */
-export const jobName = (row) => JOB[String(row?.who_role ?? '').trim().toLowerCase()] ?? PORTAL_JOB[String(row?.user ?? '').toLowerCase().replace(/[^a-z]/g, '')] ?? null
+export const jobName = (row) => JOB[String(row?.who_role ?? '').trim().toLowerCase()] ?? (isPortalJob(row) ? 'Auto delete' : null)
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 /** True for a bare id ("2f34e1ed-e8cb-…"), which means nothing to a reader. */
