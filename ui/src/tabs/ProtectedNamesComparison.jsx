@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { authFetch } from '../lib/authFetch.js'
-import { nameView, summarize, visibleNames, fixText, inSystem } from '../lib/protectedNamesComparison.js'
+import { nameView, summarize, visibleNames, fixText, inSystem, riskWord } from '../lib/protectedNamesComparison.js'
 import EvidenceList, { StatusTag } from '../components/EvidenceList.jsx'
 import './ProtectedNamesComparison.css'
 import Select from '../components/ax/Select.jsx'
@@ -43,7 +43,7 @@ function wildcardRow(wildcards) {
   return { id: WILDCARD, title: '* wildcard', status, wildcards, extra: <Facts status={status} records={{ text, tone: 'pn-warn' }} /> }
 }
 function nameRow(view) {
-  const status = { word: view.risk, tone: RISK_TONE[view.risk] ?? 'neutral' }
+  const status = { word: riskWord(view.risk), tone: RISK_TONE[view.risk] ?? 'neutral' }
   return {
     id: view.name, title: view.name, status, view, find: [view.usedBy],
     extra: <Facts status={status} records={{ text: view.recordText, tone: tone(view.recordStatus) }} dhcp={{ text: view.dhcpText, tone: tone(view.dhcpStatus) }} />,
