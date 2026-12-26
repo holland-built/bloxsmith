@@ -170,3 +170,22 @@ test('a change names its item, or says the name was not recorded', async () => {
   assert.equal(itemName({ resource_name: '2f34e1ed-e8cb-4a1b-9c2d-0123456789ab', resource_id: 'ipam/fixed_address/2f34e1ed-e8cb-4a1b-9c2d-0123456789ab' }), '')
   assert.equal(itemName({}), '')
 })
+
+// UX round 3, item 1: the Portal's own clean-up job is recorded under the user
+// name "Auto deleted". It is automatic, never a person.
+test('"Auto deleted" is an automatic job, named as recorded', async () => {
+  const { whoName, isAutomatic } = await import('./auditWords.js')
+  const row = { user: 'Auto deleted', who_kind: 'user' }
+  assert.equal(isAutomatic(row), true)
+  assert.equal(whoName(row), 'Auto delete (automatic)')
+  assert.equal(isAutomatic({ user: 'pat@example.com', who_kind: 'person' }), false)
+})
+
+// UX round 3, item 5: a change with no name still says which item it was.
+test('an unnamed item falls back to its ID', async () => {
+  const { itemId } = await import('./auditWords.js')
+  assert.equal(itemId({ resource_id: 'ipam/fixed_address/2f34e1ed-e8cb-4a1b-9c2d-0123456789ab' }), '2f34e1ed-e8cb-4a1b-9c2d-0123456789ab')
+  assert.equal(itemId({ resource_id: '2f34e1ed-e8cb-4a1b-9c2d-0123456789ab' }), '2f34e1ed-e8cb-4a1b-9c2d-0123456789ab')
+  assert.equal(itemId({ resource_id: '' }), '')
+  assert.equal(itemId({}), '')
+})

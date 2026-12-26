@@ -11,10 +11,12 @@ import {
   automatedLine,
   bandRows,
   capNotice,
+  earlierUrl,
+  feedParts,
+  joinEarlier,
   emptyFeedWords,
   feedState,
   formatClock,
-  groupByResource,
   isDeletion,
   hasNoResult,
   isFailure,
@@ -27,7 +29,8 @@ import {
   withinWindow,
 } from '../lib/changes.js'
 import Tip from '../components/Tip.jsx'
-import { actionWord, isAutomatic, resourceWord, resultWord, whoKindWord, whoName } from '../lib/auditWords.js'
+import { actionWord, changeWords, isAutomatic, resourceWord, resultWord, whoKindWord, whoName } from '../lib/auditWords.js'
+import { authFetch } from '../lib/authFetch.js'
 import { PROBLEM_SEV, SEV_WORD } from '../lib/severity.js'
 import './Overview.css'
 import '../components/automation.css'
@@ -104,11 +107,24 @@ function History({ who }) {
   const { data, error, loading } = useApi(yesterday ? null : url, { poll: POLL_MS })
   const people = useApi(yesterday ? null : `/api/csp-audit?kind=people&since=${encodeURIComponent(since)}`, { poll: POLL_MS, coldMs: SLOW_COLD_TIMEOUT_MS })
 
-  const rows = useMemo(() => withinWindow(data?.rows, nowMs), [data, nowMs])
-  const truncated = data?.truncated === true
-  const cap = capNotice(data)
+  // "Load earlier" reads the changes before the oldest one listed (UX round 3).
+  // What it read stays below the list as the list refreshes.
+  const [earlier, setEarlier] = useState({ rows: [], truncated: null, busy: false, failed: false })
+  const rows = useMemo(() => withinWindow(joinEarlier(data?.rows, earlier.rows), nowMs), [data, earlier.rows, nowMs])
+  const truncated = earlier.truncated ?? data?.truncated === true
+  const cap = capNotice({ truncated })
+  const loadEarlier = async () => {
+    const url = earlierUrl(since, rows)
+    if (!url) return
+    setEarlier((e) => ({ ...e, busy: true, failed: false }))
+    const { ok, data: more } = await authFetch(url, { cache: 'no-store' })
+    setEarlier((e) => ok && more?.status !== 'error' && Array.isArray(more?.rows)
+      ? { rows: joinEarlier(e.rows, more.rows), truncated: more.truncated === true, busy: false, failed: false }
+      : { ...e, busy: false, failed: true })
+  }
   const automated = useMemo(() => automatedLine(rows), [rows])
-  const peopleRows = useMemo(() => withinWindow(people.data?.rows, nowMs), [people.data, nowMs])
+  // The Portal's own jobs are not people, even from a server that says so.
+  const peopleRows = useMemo(() => withinWindow(people.data?.rows, nowMs).filter((r) => !isAutomatic(r)), [people.data, nowMs])
   const peopleCut = people.data?.truncated === true
   const band = useMemo(() => notability(peopleRows, { truncated: peopleCut }), [peopleRows, peopleCut])
   const peopleState = feedState({ payload: people.data, loading: people.loading, rowsInWindow: peopleRows })
@@ -119,7 +135,8 @@ function History({ who }) {
   // read as the count, so the list and the number agree.
   const [pick, setPick] = useState('')
   const picked = pick ? bandRows(band, pick) : null
-  const groups = useMemo(() => groupByResource(picked ?? (actor ? rows.filter(r => actorOf(r) === actor) : matching(rows, find))), [rows, find, actor, picked])
+  const parts = useMemo(() => feedParts(picked ?? (actor ? rows.filter(r => actorOf(r) === actor) : matching(rows, find))), [rows, find, actor, picked])
+  const listed = parts.people.length + parts.automatic.length
   const state = feedState({ payload: data, loading, rowsInWindow: rows })
   const refused = !error && data?.permission_denied === true
   const win = windowLabel({ truncated, rows, nowMs })
@@ -137,18 +154,22 @@ function History({ who }) {
     <div className="w-full px-6 py-5 flex flex-col gap-4">
       <PageTitle end={<>{!yesterday && <FindChange value={find} onChange={v => { setActor(''); setFind(v) }} />}</>}>History</PageTitle>
       <div className="chg-line-top">
-        <DaySwitch yesterday={yesterday} />
+        {/* The window the page can honestly claim leads the line: "Last 24 hours"
+            only when the feed was not cut off at its row limit, and no claim at
+            all until a read has established what it covers (UX round 3). */}
+        {!yesterday && state !== 'loading' && state !== 'unavailable' && win.capped && <>
+          <Tip tip={win.tip} data-changes-window="" className="chg-window">{plainSpan(win.text)}</Tip>
+          <button type="button" className="text-link" data-changes-earlier="" disabled={earlier.busy} onClick={loadEarlier}>{earlier.busy ? 'Loading earlier…' : 'Load earlier'}</button>
+          {earlier.failed && <span className="text-warn" data-changes-earlier-failed="">Couldn't load earlier changes</span>}
+        </>}
+        <DaySwitch yesterday={yesterday} partial={!yesterday && win.capped && state !== 'loading' && state !== 'unavailable'} />
         {!yesterday && <>
-          {/* The window the page can honestly claim: "Last 24 hours" only when the
-              feed was not cut off at its row limit, and no claim at all until a
-              read has established what it covers. */}
-          {state !== 'loading' && state !== 'unavailable' && win.capped && <Tip tip={win.tip} data-changes-window="">{plainSpan(win.text)}</Tip>}
           {/* The live regions are rendered in every state, empty, and filled when
               the answer lands: one inserted already carrying its text is
               announced unreliably, and this text says they are NOT seeing
               everything that changed. */}
           <span data-changes-cap-region="" role="status" aria-live="polite">
-            {cap.capped && <CapNote data-changes-cap="" text={cap.text}>Newest {ROW_CAP} only</CapNote>}
+            {cap.capped && <CapNote data-changes-cap="" text={cap.text}>Newest {Math.max(ROW_CAP, rows.length)} only</CapNote>}
           </span>
           {automated && <span data-changes-automated="">{automated}</span>}
           {worth && <span data-changes-worth="">{worth}</span>}
@@ -171,17 +192,17 @@ function History({ who }) {
           </section>
         {/* A pressed count lists the rows of the read it counted, whatever the
             main list's own read is doing, so a count never opens an empty list. */}
-        {picked ? (groups.length === 0
+        {picked ? (listed === 0
           ? <p className="calm-none">None left in the list. <button type="button" className="text-link" onClick={() => setPick('')}>Show everything</button></p>
           : <>
             <p data-changes-picked=""><button type="button" className="text-link" onClick={() => setPick('')}>Showing {PICK_WORDS[pick]} · Show everything</button></p>
-            <Feed onWho={v => { setPick(''); setActor(v); setFind(v) }} groups={groups} whole />
+            <Feed onWho={v => { setPick(''); setActor(v); setFind(v) }} parts={parts} whole />
           </>)
           : state === 'loading' ? <Skeleton h={250} />
           : state === 'unavailable' ? <FeedUnavailable label="Couldn't load The list of changes" reason={refused ? NO_PERMISSION : undefined} />
             : state === 'empty' ? <p className="calm-none">{emptyFeedWords(data)}</p>
-              : groups.length === 0 ? <p className="calm-none">Nothing matches. <button type="button" className="text-link" onClick={() => setFind('')}>Show everything</button></p>
-                : <Feed onWho={v => { setPick(''); setActor(v); setFind(v) }} groups={groups} whole={!!find.trim()} />}
+              : listed === 0 ? <p className="calm-none">Nothing matches. <button type="button" className="text-link" onClick={() => setFind('')}>Show everything</button></p>
+                : <Feed onWho={v => { setPick(''); setActor(v); setFind(v) }} parts={parts} whole={!!find.trim()} partial={truncated} />}
       </>}
     </div>
   )
@@ -322,20 +343,44 @@ function CapNote({ text, children, ...rest }) {
 
 // Counts describe the rows listed under this header. The tiles count changes by
 // people, from their own read.
-function groupCounts(group) {
-  const parts = [`${group.total}`]
+// A cut-off list says its counts may be short ("110+"): older changes weren't read.
+function groupCounts(group, partial) {
+  const parts = [`${group.total}${partial ? '+' : ''}`]
   if (group.failures) parts.push(`${group.failures} failed`)
   if (group.deletions) parts.push(`${group.deletions} deleted`)
   return parts.join(' · ')
 }
 
-function Feed({ onWho, groups, whole }) {
+// How many of people's changes show before "Show all". What was deleted or failed always shows.
+const FIRST_PEOPLE = 20
+
+function Feed({ onWho, parts, whole, partial = false }) {
   const [open, setOpen] = useState({})
+  const { people, automatic: groups } = parts
+  const peopleOpen = whole || open['\0people']
+  const peopleRows = peopleOpen ? people : people.filter((r, i) => i < FIRST_PEOPLE || isDeletion(r) || isFailure(r))
   return (
     <table className="calm chg-table" aria-label="All changes, by kind of item">
       <thead><tr>
         <th scope="col">Who</th><th scope="col" className="chg-kind">Account</th><th scope="col" className="chg-did">Change</th><th scope="col" className="chg-item">Item</th><th scope="col" className="chg-result">Result</th><th scope="col" className="chg-when">When</th>
       </tr></thead>
+      {/* People's changes first, newest to oldest, each naming its kind of item
+          (UX round 3); automatic jobs follow, grouped by kind of item. */}
+      {people.length > 0 && (
+        <tbody data-changes-people-list="" aria-labelledby="chg-group-people">
+          <tr className="calm-group">
+            <th scope="rowgroup" colSpan={6}><h2 id="chg-group-people" className="inline">Changes by people</h2><span>{groupCounts({ total: people.length, failures: people.filter(isFailure).length, deletions: people.filter(isDeletion).length }, partial)}</span></th>
+          </tr>
+          {peopleRows.map((row, i) => <FeedRow onWho={onWho} key={row.id ?? `people-${i}`} row={row} kind />)}
+          {!whole && (open['\0people'] || peopleRows.length < people.length) && (
+            <tr className="chg-more"><td colSpan={6}>
+              <button type="button" className="text-link" aria-expanded={!!open['\0people']} onClick={() => setOpen((o) => ({ ...o, '\0people': !o['\0people'] }))}>
+                {open['\0people'] ? 'Show fewer' : `Show all ${people.length}`}<span className="sr-only"> changes by people</span>
+              </button>
+            </td></tr>
+          )}
+        </tbody>
+      )}
       {groups.map((group, at) => {
         const all = whole || open[group.resource]
         const rows = all ? group.rows : group.rows.filter((r, i) => i < FIRST || isDeletion(r) || isFailure(r))
@@ -343,7 +388,7 @@ function Feed({ onWho, groups, whole }) {
         return (
           <tbody key={group.resource} data-changes-group={group.resource} aria-labelledby={`chg-group-${at}`}>
             <tr className="calm-group">
-              <th scope="rowgroup" colSpan={6} title={group.resource}><h2 id={`chg-group-${at}`} className="inline">{name}</h2><span>{groupCounts(group)}</span></th>
+              <th scope="rowgroup" colSpan={6} title={group.resource}><h2 id={`chg-group-${at}`} className="inline">{name}{people.length > 0 && <span className="ov-muted"> · automatic</span>}</h2><span>{groupCounts(group, partial)}</span></th>
             </tr>
             {rows.map((row, i) => <FeedRow onWho={onWho} key={row.id ?? `${group.resource}-${i}`} row={row} />)}
             {!whole && (open[group.resource] || rows.length < group.rows.length) && (
@@ -360,7 +405,7 @@ function Feed({ onWho, groups, whole }) {
   )
 }
 
-function FeedRow({ onWho, row }) {
+function FeedRow({ onWho, row, kind = false }) {
   const del = isDeletion(row)
   const failed = isFailure(row)
   const noResult = hasNoResult(row)
@@ -368,9 +413,11 @@ function FeedRow({ onWho, row }) {
   const day = dayWord(formatDay(row.ts))
   return (
     <tr>
-      <th scope="row" title={`${isAutomatic(row) ? whoName(row) : row.user || '—'}${row.who_role ? ` · ${row.who_role}` : ''}`}>{row.user ? <button className="text-link" onClick={() => onWho(actorOf(row))}>{shortActor(whoName(row))}</button> : '—'}</th>
-      <td>{cap(whoKindWord(row.who_kind)) || '—'}</td>
-      <td data-flag={del ? 'deleted' : undefined} className={del ? 'chg-bad' : undefined} title={row.action}>{actionWord(row.action) || '—'}</td>
+      {/* Nothing recorded is said in words: Unknown (UX round 3). */}
+      <th scope="row" title={`${isAutomatic(row) ? whoName(row) : row.user || 'Unknown'}${row.who_role ? ` · ${row.who_role}` : ''}`}>{row.user ? <button className="text-link" onClick={() => onWho(actorOf(row))}>{shortActor(whoName(row))}</button> : 'Unknown'}</th>
+      <td>{isAutomatic(row) ? 'Automated account' : cap(whoKindWord(row.who_kind)) || 'Unknown'}</td>
+      {/* Under people's changes the kind of item is said too ("Deleted DNS record"). */}
+      <td data-flag={del ? 'deleted' : undefined} className={del ? 'chg-bad' : undefined} title={row.action}>{(kind ? changeWords(row) : actionWord(row.action)) || '—'}</td>
       <td className="chg-name"><HistoryItem row={row} alone /></td>
       {/* Success is the normal case, so it stays grey; only a failure is coloured. */}
       <td data-flag={failed ? 'failed' : noResult ? 'no-result' : undefined} className={failed ? 'chg-bad' : undefined} title={row.result}>{resultWord(row.result) || 'Not reported'}</td>

@@ -634,3 +634,31 @@ test('a count tile picks the changes it counted', async () => {
   assert.deepEqual(bandRows(band, 'failures').map((r) => r.result), ['failed: denied'])
   assert.deepEqual(bandRows(band, 'nope'), [])
 })
+
+// UX round 3, item 9: people's changes come first, newest to oldest, and
+// automatic jobs follow, grouped by kind of item.
+test("people's changes lead the list, automatic jobs follow", async () => {
+  const { feedParts } = await import('./changes.js')
+  const at = (h) => new Date(NOW - h * 3600000).toISOString()
+  const rows = [
+    { id: 'a1', ts: at(0.1), user: 'provider_id.x', who_kind: 'service', resource: 'addressservice' },
+    { id: 'p2', ts: at(3), user: 'pat@example.com', who_kind: 'person', resource: 'dnsrecord' },
+    { id: 'a2', ts: at(0.2), user: 'Auto deleted', who_kind: 'user', resource: 'roamingdevice', action: 'DELETE' },
+    { id: 'p1', ts: at(1), user: 'sam@example.com', who_kind: 'person', resource: 'subnet' },
+  ]
+  const { people, automatic } = feedParts(rows)
+  assert.deepEqual(people.map((r) => r.id), ['p1', 'p2'])
+  assert.deepEqual(automatic.flatMap((g) => g.rows.map((r) => r.id)), ['a1', 'a2'])
+  assert.deepEqual(feedParts([]), { people: [], automatic: [] })
+})
+
+// UX round 3, item 3: "Load earlier" reads the changes before the oldest one
+// listed, and the two reads join without repeating the change they share.
+test('an earlier read joins the list once, oldest edge not repeated', async () => {
+  const { joinEarlier, earlierUrl } = await import('./changes.js')
+  const first = [{ id: 'b', ts: '2026-08-06T11:00:00Z' }, { id: 'c', ts: '2026-08-06T10:00:00Z' }]
+  const more = [{ id: 'c', ts: '2026-08-06T10:00:00Z' }, { id: 'd', ts: '2026-08-06T09:00:00Z' }]
+  assert.deepEqual(joinEarlier(first, more).map((r) => r.id), ['b', 'c', 'd'])
+  assert.equal(earlierUrl('2026-08-05T12:00:00.000Z', first), '/api/csp-audit?since=2026-08-05T12%3A00%3A00.000Z&until=2026-08-06T10%3A00%3A00.000Z')
+  assert.equal(earlierUrl('2026-08-05T12:00:00.000Z', []), null)
+})

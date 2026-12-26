@@ -450,3 +450,42 @@ export function recentLines(rows, shown = 5) {
   people.splice(at < 0 ? people.length : at, 0, { auto })
   return people
 }
+
+// ---------- the order of the list ----------
+
+/**
+ * The list in two parts (UX round 3): every change by people, newest first,
+ * then automatic jobs grouped by kind of item. A busy account's hundreds of
+ * automatic changes no longer push people's changes screens down.
+ */
+export function feedParts(rows) {
+  const list = Array.isArray(rows) ? rows : []
+  // A device's own changes are automatic too, as automatedLine counts them.
+  const machine = (r) => isAutomatic(r) || r?.who_kind === 'device'
+  return {
+    people: list.filter((r) => !machine(r)).sort((a, b) => (tsMs(b) || 0) - (tsMs(a) || 0)),
+    automatic: groupByResource(list.filter(machine)),
+  }
+}
+
+// ---------- load earlier ----------
+
+/** The read for the changes before the oldest one listed, or null when nothing is listed. */
+export function earlierUrl(since, rows) {
+  const oldest = dataSpan(Array.isArray(rows) ? rows : []).earliestTs
+  if (!oldest) return null
+  return `/api/csp-audit?since=${encodeURIComponent(since)}&until=${encodeURIComponent(oldest)}`
+}
+
+/** The list with an earlier read added below it; a change both reads hold is kept once. */
+export function joinEarlier(rows, more) {
+  const seen = new Set()
+  const out = []
+  for (const r of [...(rows ?? []), ...(more ?? [])]) {
+    const key = r?.id ?? `${r?.ts}|${r?.user}|${r?.action}|${r?.resource}|${r?.resource_id}`
+    if (seen.has(key)) continue
+    seen.add(key)
+    out.push(r)
+  }
+  return out
+}

@@ -1,5 +1,5 @@
 import { itemHref } from '../lib/itemHref.js'
-import { itemName } from '../lib/auditWords.js'
+import { itemId, itemName } from '../lib/auditWords.js'
 
 const kinds = {
   dnsrecord: 'record', dns_record: 'record', dns_zone: 'zone', addressservice: 'address', subnetservice: 'network', addressblockservice: 'block',
@@ -16,6 +16,9 @@ export default function HistoryItem({ row, alone = false }) {
   // A bare id ("2f34e1ed-…") is no name, wherever Infoblox put it, so nothing
   // is shown in its place.
   const value = itemName(row)
+  // No name: its ID still says which item it was, to search for or quote (UX round 3).
+  const id = value ? '' : itemId(row)
+  if (!value && id) return <>{alone ? <span className="ov-muted">Name not recorded</span> : null}<span className="hist-id" data-item-id="" title={row.resource_id}> · ID {id}</span></>
   if (!value) return alone ? <span className="ov-muted">Name not recorded</span> : null
   const href = kind === 'server' && row.resource_id && !row.resource_id.startsWith('infra/host/') ? null : itemHref({ kind, value, id: row.resource_id, space: row.space, view: row.view })
   const shown = href ? <a className="text-link underline" href={href}>{value}</a> : value

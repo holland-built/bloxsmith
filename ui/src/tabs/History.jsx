@@ -13,11 +13,12 @@ import './History.css'
 const LINK = 'text-link underline underline-offset-2'
 const cap = (s) => s[0].toUpperCase() + s.slice(1)
 
-export function DaySwitch({ yesterday }) {
+// partial: the list was cut off before 24 hours back, so the choice says so.
+export function DaySwitch({ yesterday, partial = false }) {
   const pick = (day) => { if ((day === 'yesterday') !== yesterday) setHashParams('history', { day }) }
   return (
     <div className="hist-days" role="group" aria-label="Which changes">
-      <button type="button" aria-pressed={!yesterday} onClick={() => pick('')}>Last 24 hours</button>
+      <button type="button" aria-pressed={!yesterday} onClick={() => pick('')}>{partial ? 'Last 24 hours (partial)' : 'Last 24 hours'}</button>
       <button type="button" aria-pressed={yesterday} onClick={() => pick('yesterday')}>Yesterday</button>
     </div>
   )
