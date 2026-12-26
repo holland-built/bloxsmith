@@ -67,7 +67,7 @@ export default function NetworkList({ subnets, totals, subnetsStatus, loading, r
   const partial = subnets.length ? readLine(subnets, totals) : null
   const unusedTotal = Number.isFinite(totals?.subnetsUnused) ? totals.subnetsUnused : null
   const count = listFailed ? 'Could not refresh networks' : loading && !subnets.length ? 'Checking networks…'
-    : networkCount({ shown: rows.length, total: Number.isFinite(totals?.subnets) ? totals.subnets : subnets.length, full })
+    : networkCount({ shown: visible.length, matching: found.length, total: Number.isFinite(totals?.subnets) ? totals.subnets : subnets.length, full })
 
   const nothing = loading && !subnets.length ? <Skeleton h={250} />
     : listFailed && !subnets.length ? <FeedUnavailable label="Couldn't load Networks" reason={COULD_NOT_READ} />

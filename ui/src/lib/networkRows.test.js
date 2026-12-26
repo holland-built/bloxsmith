@@ -139,11 +139,15 @@ test('Addresses keeps the overlapping subnet warning on one line with the full r
 
 // UX round 1, item 14: Addresses said "793 networks" beside Overview's 1,094,
 // with nothing to say tiny networks were left out of the list.
+// UX round 4, item 12: "793 shown" sat over seven rows. The count says how
+// many rows are on screen, how many the list matches and how many there are.
 test('the network count says how many are shown of how many', async () => {
   const { networkCount } = await import('./networkRows.js')
-  assert.equal(networkCount({ shown: 793, total: 1094, full: 0 }), '793 shown of 1,094 networks')
-  assert.equal(networkCount({ shown: 3, total: 3, full: 1 }), '3 networks · 1 nearly full')
-  assert.equal(networkCount({ shown: 1, total: 1, full: 0 }), '1 network')
-  assert.equal(networkCount({ shown: 2, total: 5, full: 2 }), '2 shown of 5 networks · 2 nearly full')
-  assert.equal(networkCount({ shown: 4, total: null, full: 0 }), '4 networks')
+  assert.equal(networkCount({ shown: 7, matching: 793, total: 1094, full: 0 }), '7 shown · 793 matching · 1,094 total')
+  assert.equal(networkCount({ shown: 3, matching: 3, total: 3, full: 1 }), '3 networks · 1 nearly full')
+  assert.equal(networkCount({ shown: 1, matching: 1, total: 1, full: 0 }), '1 network')
+  assert.equal(networkCount({ shown: 2, matching: 2, total: 5, full: 2 }), '2 shown · 5 total · 2 nearly full')
+  assert.equal(networkCount({ shown: 4, matching: 4, total: null, full: 0 }), '4 networks')
+  assert.equal(networkCount({ shown: 7, matching: 20, total: null, full: 0 }), '7 shown · 20 matching')
+  assert.equal(networkCount({ shown: 0, matching: 0, total: 1094, full: 0 }), '0 shown · 1,094 total')
 })
