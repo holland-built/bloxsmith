@@ -148,11 +148,11 @@ test('a server whose id the page cannot read still opens by its name', async ({ 
   });
   await page.goto('/#infra');
   const link = rows(page).first().getByRole('link', { name: 'ns2.example.com' });
-  await expect(link).toHaveAttribute('href', '#dossier?kind=server&q=ns2.example.com');
+  await expect(link).toHaveAttribute('href', `#dossier?kind=server&q=ns2.example.com&ip=${odd.ip}`);
   await link.click();
   await expect(page.locator('[data-server-facts]')).toBeVisible();
   await expect(page.getByText('that is not the id of a server')).toHaveCount(0);
-  expect(asked.every((u) => !u.includes('id='))).toBe(true);
+  expect(asked.every((u) => !new URL(u).searchParams.has('id'))).toBe(true);
 });
 
 // Codex review of UX round 1: two servers with one name and ids the page

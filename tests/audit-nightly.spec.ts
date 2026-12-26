@@ -117,11 +117,13 @@ test('an old logged read is a read in the table, the summary, the last entry and
     detail: { method, path: '/api/dns/records' }, hash: `w${seq}`, prev_hash: seq ? `w${seq - 1}` : '', seq,
   });
   await open(page, [entry(0, 'POST'), entry(1, 'GET')]);
+  await expect(rows(page).filter({ hasText: 'Looked at DNS records (nothing changed)' })).toContainText('Looked, no change');
+  await page.getByRole('tab', { name: /^Summary/ }).click();
   const summary = page.locator('[data-panel-id="audit-activity-summary"]');
   await expect(summary).toContainText('Looked, no change');
   await expect(summary).toContainText('Change allowed');
-  await expect(rows(page).filter({ hasText: 'Looked at DNS records (nothing changed)' })).toContainText('Looked, no change');
   await expect(page.locator('.au-tile').filter({ hasText: 'Last entry' })).toContainText('Looked, no change');
+  await page.getByRole('tab', { name: /^Log/ }).click();
   await pickOption(card(page).getByLabel('Filter by event'), 'write-authorized-read');
   await expect(rows(page)).toHaveCount(1);
   await expect(rows(page)).toContainText('Looked at DNS records (nothing changed)');
