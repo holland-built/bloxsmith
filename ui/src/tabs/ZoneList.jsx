@@ -6,6 +6,11 @@ import InlineChange from '../components/InlineChange.jsx'
 import { useReadOnly } from '../lib/writeTarget.js'
 import { isReverseZone, sharedZones, zoneRows } from '../lib/dnsRows.js'
 import { itemHref } from '../lib/itemHref.js'
+import { useViaScope, ViaScope } from '../lib/api.js'
+import { mergeVia } from '../lib/via.js'
+import ViaLine from '../components/ViaLine.jsx'
+import { signingWord, hasZoneKeys } from '../lib/zoneSigning.js'
+import ZoneKeys from '../components/ZoneKeys.jsx'
 import './ZoneList.css'
 
 // A zone name as people write it, without the root dot the API keeps.
@@ -28,7 +33,8 @@ function NewRecord({ zone, named, target, close, onApplying }) {
   </InlineChange>
 }
 
-export default function ZoneList({ zones, failed, loading, cut }) {
+export default function ZoneList({ zones, failed, loading, cut, via }) {
+  const [scope, keyVias] = useViaScope()
   const target = useReadOnly()
   const [applying, setApplying] = useState(false)
   const [filter, setFilter] = useState('')
@@ -42,7 +48,7 @@ export default function ZoneList({ zones, failed, loading, cut }) {
   const counted = rows.some(r => r.number)
   const shared = sharedZones(zones)
   const named = (z) => bare(z.fqdn) + (shared.has(z.id) && z.view ? ` (${z.view})` : '')
-  const heads = ['Zone','View', ...(counted ? ['Records'] : []), 'State','']
+  const heads = ['Zone','View', ...(counted ? ['Records'] : []), 'DNSSEC','Cache time','']
   // A failed refresh also stops a form that is already open.
   const guarded = failed ? { ...target, blocked: true, off: 'Could not refresh zones. Try again once they load' } : target
   return <div className="quick-zones" data-records={counted ? '' : undefined}>
@@ -51,12 +57,14 @@ export default function ZoneList({ zones, failed, loading, cut }) {
       <span>{failed ? 'Could not refresh zones' : loading && !zones.length ? 'Checking zones…' : `${rows.length}${cut ? '+' : ''} zones`}</span>
       {!target.partOff && <><a href="#automate?job=records">Records</a><a href="#automate?job=edit&type=dns_view">Views</a><a href="#automate?job=edit&type=dns_zone">Add zone</a></>}
     </div>
+    <ViaScope.Provider value={scope}>
     <table><thead><tr>{heads.map(h => <th key={h}>{h}</th>)}</tr></thead>
       <tbody>{visible.map(({id,raw:z,status,number}) => <Fragment key={id}>
         <tr className={open === id ? 'selected' : ''}>
           <td><a href={itemHref({kind:'zone', value:z.fqdn, id:z.id, view:z.view})}>{bare(z.fqdn)}</a></td>
           <td>{z.view || 'Not known'}</td>
           {counted && <td>{number ? Number(z.records).toLocaleString() : ''}</td>}
+          <td className="text-muted">{signingWord(z.dnssec_status)}{hasZoneKeys(z) && <ZoneKeys zone={z} compact />}</td>
           <td className={status && status.tone !== 'neutral' ? 'text-warn' : 'text-muted'}>{status?.word || 'Fine'}</td>
           <td><button disabled={applying || target.blocked || !z.id || failed} title={target.off} aria-expanded={open === id}
             onClick={() => setOpen(open === id ? null : id)}>Add record</button></td>
@@ -64,6 +72,8 @@ export default function ZoneList({ zones, failed, loading, cut }) {
         {open === id && <tr className="zone-panel"><td colSpan={heads.length}><NewRecord onApplying={setApplying} key={target.id} zone={z} named={named(z)} target={guarded} close={() => setOpen(null)} /></td></tr>}
       </Fragment>)}</tbody>
     </table>
+    </ViaScope.Provider>
+    <ViaLine via={mergeVia([via, ...keyVias])} />
     {rows.length > 7 && <p>Showing {visible.length} of {rows.length} zones. <button disabled={applying} onClick={() => setAll(!all)}>{all ? 'Show fewer' : 'Show all'}</button></p>}
   </div>
 }

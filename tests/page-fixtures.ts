@@ -922,6 +922,7 @@ const PER_PAGE: Record<string, Handler[]> = {
     { method: 'GET', path: '/api/csp/dns-health', body: DNS_HEALTH, required: true },
     { method: 'GET', path: '/api/csp/dns-failures', body: DNS_FAILURES, required: true },
     { method: 'GET', path: '/api/csp/dns-services', body: DNS_SERVICES, required: true },
+    { method: 'GET', path: '/api/item/zone-keys', body: { availability: 'ok', rows: [{ type: 'KSK', key_id: 42, status: 'ACTIVE' }] } },
     { method: 'GET', path: '/api/csp/dnssec', body: DNSSEC, required: true },
     { method: 'GET', path: '/api/csp/dtc-lbdn', body: DTC_LBDN, required: true },
     { method: 'GET', path: '/api/csp/rpz', body: RPZ, required: true },

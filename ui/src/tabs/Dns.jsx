@@ -6,7 +6,7 @@ import Button from '../components/ax/Button.jsx'
 import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { itemCell } from '../components/itemCell.jsx'
-import { isNoPermission, noPermissionText, useApi } from '../lib/api.js'
+import { isNoPermission, noPermissionText, useApi, useViaScope } from '../lib/api.js'
 import { dataVia, mergeVia } from '../lib/via.js'
 import { useData } from '../lib/data.js'
 import { Card, Empty, FeedUnavailable, FIELD_CLS, hiddenPanelGroup, Skeleton, useChartTheme } from '../components/ui.jsx'
@@ -17,6 +17,8 @@ import { usePageRequest, useHashParams } from '../lib/hash.js'
 import { SERVICE_GROUPS, useOwnedServices } from '../lib/services.js'
 import { useSavedChartPanels } from '../components/useSavedChartPanels.jsx'
 import { cacheTime, COULD_NOT_READ, countOf, failReason, issueWord } from '../lib/plainWords.js'
+import ZoneKeys from '../components/ZoneKeys.jsx'
+import { hasZoneKeys } from '../lib/zoneSigning.js'
 import { cutNote, failureRows, failureShare, hasIssues, recordsHref, restLine, sharedZones, ttlChecked, ttlValue, zoneCounts, zoneRows } from '../lib/dnsRows.js'
 import { useAccountFeed, useKeptRow, useLastGood, useOnAccountChange } from '../lib/useKept.js'
 import { useGroups } from '../lib/groups.js'
@@ -267,7 +269,7 @@ export default function Dns() {
       <PanelTabs label="DNS" charts={savedCharts} request={JSON.stringify([hp, repeat, again])}
         target={issuesOnly ? 'dns-zones' : hp.failed === '1' ? 'dns-failed-lookups' : null} tabs={[
           { id: 'zones', name: 'Zones', hiddenTarget: 'dns-failed-lookups', failed: zonesFailed,
-            children: <><ZoneList zones={held.value?.zones ?? zones} loading={data.loading} failed={zonesFailed} cut={zonesCut} /><HeadlineLine items={numbers} /></>,
+            children: <><ZoneList via={dataVia(data.via, 'zones')} zones={held.value?.zones ?? zones} loading={data.loading} failed={zonesFailed} cut={zonesCut} /><HeadlineLine items={numbers} /></>,
             panels: hiddenPanelGroup({ ...SERVICE_GROUPS.dns, state: owned, children: [<FailedLookups key="dns-failed-lookups" panelId="dns-failed-lookups" />] }) },
           { id: 'details', name: 'Zone details', asked: !hp.failed && (comparing || reading), failed: zonesFailed || feedFailed(dnssec), panels: [zoneList, problems, signingPanel] },
           { id: 'traffic', name: 'Traffic', failed: [qps, health, analytics, services].some(feedFailed),
@@ -697,6 +699,7 @@ function ZoneDetail({ row, gone, checked, shared, onCompare }) {
     <div className="dns-zone">
       <DetailList rows={[
         ['DNS view', z.view],
+        ...(hasZoneKeys(z) && !gone ? [['DNSSEC keys', <ZoneKeys key={z.id} zone={z} />]] : []),
         ['Issues', hasIssues(z) ? <span key="i" style={{ color: ZONE_ISSUE_COLOR }}>{z.issues.map(issueWord).join(', ')}</span> : z.anomaly ? 'Unusual settings' : ttlChecked(z) ? 'None' : 'Not checked: it publishes no cache time'],
         ['Cache time', ttl === null ? null : cacheTime(ttl)],
         ['Remembers “not found” for', neg === null ? null : cacheTime(neg)],
@@ -715,8 +718,9 @@ function ZoneDetail({ row, gone, checked, shared, onCompare }) {
   )
 }
 
-function ZoneTable({ panelId, held, failed, issuesOnly, landing, jumpedFor, loading, readError, dnssec, signed, signingFailed, comparing, setComparing, host, onRetry }) {
+function ZoneTable({ panelId, via, held, failed, issuesOnly, landing, jumpedFor, loading, readError, dnssec, signed, signingFailed, comparing, setComparing, host, onRetry }) {
   const { zones, cut } = held.value
+  const [, keyVias] = useViaScope()
   const { reports } = useGroups()
   // `issues=1` lists every zone with an issue; `issues=<kind>` (from Zone
   // problems) lists the zones with that one kind.
@@ -735,8 +739,14 @@ function ZoneTable({ panelId, held, failed, issuesOnly, landing, jumpedFor, load
     return issuesOnly ? zones.filter((z) => hasIssues(z) && (!kind || z.issues.includes(kind))) : zones
   }, [zones, issuesOnly, kind, notSigned, signed.value])
   const shared = useMemo(() => sharedZones(zones), [zones])
-  const read = useMemo(() => zoneRows(base, { notSigned }).map((r) => (
-    r.raw.cloud ? { ...r, extra: <span title={r.raw.cloud_detail || undefined}>{r.raw.cloud}</span> } : r)), [base, notSigned])
+  const read = useMemo(() => zoneRows(base, { notSigned }).map(r => {
+    const z = r.raw
+    if (!z.cloud && !hasZoneKeys(z)) return r
+    return { ...r, extra: <>
+      {z.cloud && <span title={z.cloud_detail || undefined}>{z.cloud}</span>}
+      {hasZoneKeys(z) && <ZoneKeys zone={z} compact />}
+    </> }
+  }), [base, notSigned])
   const [rows, onShown, left] = useKeptRow(read, { scope: issuesOnly })
 
   // Arriving on a filtered address: the list in view once its feed has loaded.
@@ -803,7 +813,7 @@ function ZoneTable({ panelId, held, failed, issuesOnly, landing, jumpedFor, load
     : !rows.length ? <Empty>{zones.length ? 'no zones match' : 'No DNS zones found'}</Empty> : null
 
   return (
-    <Card panelId={panelId} span={6} className="dns-list" panelName="DNS Zones">
+    <Card panelId={panelId} span={6} className="dns-list" panelName="DNS Zones" via={mergeVia([via, ...keyVias])}>
       <ToolSlot host={host} />
       {nothing ? (
         <div className="ev" data-solo="">
