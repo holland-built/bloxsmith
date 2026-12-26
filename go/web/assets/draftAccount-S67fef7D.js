@@ -1,1 +1,0 @@
-import{Tt as e,gr as t}from"./index-6YCeMoc0.js";function n(){let n=t(`/api/vault/status`).data,r=t(n&&!n.active?`/api/desk/runs`:null).data;return e(n,r)}export{n as t};

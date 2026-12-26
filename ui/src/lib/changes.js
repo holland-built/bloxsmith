@@ -110,7 +110,7 @@ export function groupByResource(rows) {
 export const ROW_CAP = 500
 
 /** What this screen is allowed to promise, capped or not. */
-export const FEED_PROMISE = `changes from the ${ROW_CAP} most recent events in the last 24 hours, newest first`
+export const FEED_PROMISE = `the latest ${ROW_CAP} history entries from the last 24 hours, newest first`
 
 /**
  * The truncation banner. Deliberately worded as a limit, not a total: with the
@@ -123,7 +123,7 @@ export function capNotice(payload) {
     capped,
     cap: ROW_CAP,
     text: capped
-      ? `Showing only ${FEED_PROMISE}. Older events from these 24 hours aren't on this screen.`
+      ? `Showing only ${FEED_PROMISE}. Older entries from these 24 hours aren't on this screen.`
       : '',
   }
 }
