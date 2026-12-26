@@ -208,13 +208,15 @@ test('part of the hosts, or short whole-network counts, do not read as all healt
   await expect(verdict(page)).toContainText('Not fully checked');
 });
 
-test('Overview no longer checks for website list proposals', async ({ page }) => {
+test('Overview links to pending website suggestions', async ({ page }) => {
   await healthyWorld(page, [oldIncident()]);
+  await page.route('**/api/lists/proposals', r => r.fulfill({ json: { ok: true, proposals: [{ list_id: 42 }] } }));
   const proposals: string[] = [];
   page.on('request', (r) => { if (r.url().includes('/api/lists/proposals')) proposals.push(r.url()); });
   await page.addInitScript(() => { localStorage.setItem('overview.Charts', 'open'); localStorage.setItem('overview.Details', 'open'); });
   await page.goto('/#overview');
   await expect(page.locator('[data-problem="dns-ttl-anomaly"]')).toBeVisible({ timeout: 20_000 });
   await expect(fact(page, 'New issues')).toContainText('None in the last 24 hours');
-  expect(proposals).toEqual([]);
+  await expect(page.getByRole('link', { name: 'Website suggestions · 1 list to review' })).toHaveAttribute('href', '#security?tab=suggestions');
+  expect(proposals).toHaveLength(1);
 });

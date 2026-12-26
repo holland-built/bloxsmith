@@ -78,6 +78,9 @@ import (
 // assembled at run time from the resource in the path, and a declaration that
 // pretended otherwise would be naming an event that never exists.
 var tenantWriteAuditEvents = map[string][]string{
+	"POST /api/lists/apply":          {"site-list-apply"},
+	"POST /api/lists/proposal/apply": {"site-list-sync"},
+
 	"POST /api/csp/assets/apply": {"asset-manage", "asset-unmanage"},
 	"POST /api/csp/assets/undo":  {"asset-undo"},
 

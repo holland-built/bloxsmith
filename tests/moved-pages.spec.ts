@@ -17,8 +17,6 @@ const MOVED = [
   '#provision?space=ipam%2Fip_space%2Fa',
   '#drift',
   '#drift?step=2',
-  '#lists',
-  '#lists?step=2',
 ];
 
 // What the three forms were made of, and what they asked the server for.
@@ -59,7 +57,7 @@ for (const hash of MOVED) {
   });
 }
 
-for (const hash of ['#automate?job=network', '#provision', '#drift', '#lists']) {
+for (const hash of ['#automate?job=network', '#provision', '#drift']) {
   test(`${hash} says so from an open page and by Back too`, async ({ page }) => {
     await page.goto('/#automate?job=ip');
     await expect(page.locator('[data-automate-job="ip"]')).toBeVisible();

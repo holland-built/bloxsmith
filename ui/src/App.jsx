@@ -168,7 +168,8 @@ function Moved({ page }) {
 function hashTab() {
   // '#automate?job=ip' deep-links: tab id is the part before '?'
   const [h, query] = location.hash.slice(1).split('?', 2)
-  if (['drift', 'lists', 'provision'].includes(h) ||
+  if (['lists', 'site-lists'].includes(h)) return 'security'
+  if (['drift', 'provision'].includes(h) ||
       (h === 'automate' && new URLSearchParams(query).get('job') === 'network')) return 'proxblox'
   // #home was the Inbox page (v3.108); old links and bookmarks land on Overview.
   if (h === 'changes' || h === 'audit') return 'history'
