@@ -23,7 +23,7 @@ import { formatTime, formatWhen, zoneName } from '../lib/dates.js'
 import { seenOn } from '../lib/ipHistory.js'
 import { searchAddress } from '../lib/historyAddress.js'
 import { countOf } from '../lib/plainWords.js'
-import { checkedLine, cutShort, readingOf, refused } from '../lib/searchReadings.js'
+import { checkedLine, cutShort, dotOf, readingOf, refused } from '../lib/searchReadings.js'
 import { isWebsite } from '../lib/websiteBlock.js'
 import { internalName } from '../lib/internalName.js'
 import './SearchResult.css'
@@ -614,6 +614,8 @@ const JACK = {
   // apart, exactly as the mockup already tells "None" from "No query".
   // Spelled out for a screen reader, since "N/A" is read as two letters.
   na: { border: 'var(--color-dim)', fill: 'transparent', label: 'N/A', aria: 'Not applicable' },
+  // Read, but nobody graded it: hollow and grey, never the green of a clean check.
+  unassessed: { border: 'var(--color-dim)', fill: 'transparent', label: 'Not assessed' },
 }
 
 function Jack({ state }) {
@@ -831,7 +833,7 @@ function SourceSection({ src, q, run, onResult, onRetry, open, onToggle }) {
 // judge and wrong for one that simply has not arrived. Left undefaulted the
 // ribbon opened with five warn rings labelled "Unavailable" beside five blank
 // state words: one frame to an eye, the whole story to a screen reader.
-const ribbonState = (results, key) => results[key]?.state ?? 'loading'
+// dotOf (searchReadings.js) keeps that default.
 
 function Ribbon({ results, onOpen }) {
   return (
@@ -841,7 +843,7 @@ function Ribbon({ results, onOpen }) {
         return (
           <li key={s.key} data-dossier-ribbon={s.key}>
             <button type="button" onClick={() => onOpen(s.key)}>
-              <Jack state={ribbonState(results, s.key)} />
+              <Jack state={dotOf(s.key, results[s.key])} />
               <span>{s.label}</span>
               <strong data-tone={tone}>{word}</strong>
             </button>

@@ -26,6 +26,16 @@ export function readingOf(key, res) {
 }
 
 /**
+ * The dot beside a source: its read state, except that threat information
+ * nobody graded is 'unassessed', the hollow grey dot. A green dot there read
+ * as a clean check (UX round 3).
+ */
+export function dotOf(key, res) {
+  const state = res?.state ?? 'loading'
+  return key === 'threat' && state === 'ok' && readingOf(key, res).word === 'Not assessed' ? 'unassessed' : state
+}
+
+/**
  * Is this answer less than all there is? The server leaves `truncated` out when
  * Infoblox gives a total, and then the total against the limit says it. Never
  * against the rows, which may be fewer than were read.
