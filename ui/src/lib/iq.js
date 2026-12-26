@@ -1,3 +1,10 @@
+export const actionTitle = (r) => r.title || r.name || r.message || r.display_id || r.id || '—'
+
+export function actionRows(data) {
+  const rows = Array.isArray(data) ? data : data?.actions ?? data?.results ?? data?.data
+  return Array.isArray(rows) && data?.availability !== 'error' ? rows : []
+}
+
 export const rawStatus = r => String(r?.status_key || r?.status || '').toLowerCase()
 const STATUS_WORD = { active: 'Open', resolved: 'Resolved' }
 

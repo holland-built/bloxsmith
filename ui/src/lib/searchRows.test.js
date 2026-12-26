@@ -96,3 +96,22 @@ test('account items open their scoped pages and respect the search switch', () =
   assert.equal(top('laptop'), 'dossier?kind=address&q=192.0.2.12')
   assert.equal(searchHits([], [], 'lab', () => false, data).hits.length, 0)
 })
+
+test('only open IQ actions match a title, name or affected IP, even without inventory', () => {
+  const action = { id: 'a-1', title: 'Check resolver', name: 'edge.example', affected: '192.0.2.4', status: 'active' }
+  const actions = [
+    { ...action, id: 'closed', status_category: 'closed' },
+    { ...action, id: 'unknown', status: '' },
+    { ...action, id: null }, action,
+  ]
+  for (const q of ['CHECK resolv', 'EDGE.example', '192.0.2.4']) {
+    const { hits } = searchHits(tabs, more, q, undefined, null, actions)
+    assert.deepEqual(hits.filter(h => h.note?.startsWith('IQ action')).map(h => h.hash), ['incidents?action=a-1'])
+    assert.equal(hits[0].label, action.title)
+    assert.ok(hits.every(h => !FORM.test(h.hash || h.href || h.id)))
+  }
+  assert.equal(searchHits([], [], 'edge', () => false, null, actions).hits.length, 0)
+  assert.equal(searchHits([], [], '', undefined, null, actions).hits.length, 0)
+  const many = Array.from({ length: 15 }, (_, i) => ({ ...action, id: i, affected: '192.0.2.40' }))
+  assert.equal(searchHits([], [], action.affected, undefined, null, [...many, action]).hits[0].hash, 'incidents?action=a-1')
+})

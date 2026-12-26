@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useApi } from '../lib/api.js'
+import { actionRows } from '../lib/iq.js'
 import { searchHits } from '../lib/searchRows.js'
 import { FOCUS_RING } from './ui.jsx'
 import Dialog from './ax/Dialog.jsx'
@@ -25,7 +26,9 @@ export default function Palette({ tabs, jobs = [], opens, onPick, search, onClos
   const pickedRef = useRef(false)
 
   const { data } = useApi('/api/data')
-  const { hits, says } = useMemo(() => searchHits(tabs, jobs, q, opens, data), [tabs, jobs, q, opens, data])
+  const iq = useApi(opens && !opens('incidents') ? null : '/api/actions')
+  const actions = useMemo(() => actionRows(iq.data), [iq.data])
+  const { hits, says } = useMemo(() => searchHits(tabs, jobs, q, opens, data, actions), [tabs, jobs, q, opens, data, actions])
 
   // The highlighted row stays in view as ↑/↓ move through a long list.
   useEffect(() => {
@@ -44,7 +47,7 @@ export default function Palette({ tabs, jobs = [], opens, onPick, search, onClos
   // Take over from the box App.jsx showed until now. People type in that one
   // right up to the moment this one is drawn, so its words are read again here.
   useLayoutEffect(() => {
-    const [first] = searchHits(tabs, jobs, search.text, opens, data).hits
+    const [first] = searchHits(tabs, jobs, search.text, opens, data, actions).hits
     if (search.enter && first) return pick(first)
     setQ(search.text)
     inputRef.current?.focus()
@@ -96,7 +99,7 @@ export default function Palette({ tabs, jobs = [], opens, onPick, search, onClos
             >
               <span className="truncate">{t.label}</span>
               {t.note && (
-                <span className="shrink-0 text-note text-dim">{t.note}</span>
+                <span className="max-w-[50%] truncate text-note text-dim">{t.note}</span>
               )}
             </button>
           ))}

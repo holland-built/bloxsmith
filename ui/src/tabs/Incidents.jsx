@@ -1,5 +1,6 @@
 import Select from '../components/ax/Select.jsx'
-import { actionState, rawStatus, statusOptions } from '../lib/iq.js'
+import { useHashParams } from '../lib/hash.js'
+import { actionRows, actionTitle, actionState, rawStatus, statusOptions } from '../lib/iq.js'
 import TextInput from '../components/ax/TextInput.jsx'
 import Button from '../components/ax/Button.jsx'
 import '../components/ax/choices.css'
@@ -135,9 +136,16 @@ export default function Incidents({ incApi }) {
   const signalsDegraded = !!incApi.data?.signals_degraded
   const incidentsMeta = incApi.data?._meta ?? {}
 
-  const actionsRows = Array.isArray(actionsApi.data)
-    ? actionsApi.data
-    : actionsApi.data?.actions || actionsApi.data?.results || actionsApi.data?.data || []
+  const actionsRows = actionRows(actionsApi.data)
+  // A search pick opens the same drawer as a row click. Only accept an open
+  // action in this account's list. Consume the pick once so closing sticks.
+  const params = useHashParams()
+  useEffect(() => {
+    if (!params.action || !location.hash.startsWith('#incidents?') || !account.current || !actionsApi.data) return
+    const row = actionRows(actionsApi.data).find(r => String(r.id) === params.action && actionState(r).open)
+    history.replaceState(history.state, '', '#incidents')
+    if (row) setOpenAction({ id: row.id, tenant: account.tenant })
+  }, [params, account.current, account.tenant, actionsApi.data])
   // FetchActions degrades to {actions:[], availability:"error"} on a
   // dead upstream — a genuinely empty tenant stays availability:"ok" with its
   // own "unavailable" NOTE string, so only the availability flag disambiguates.
@@ -571,7 +579,7 @@ function SocQueue({ rows, loading, error, unavailable, reason, onRetry, statusRe
         .sort((a, b) => Number(actionState(a.r).resolved) - Number(actionState(b.r).resolved) || sevRank(mcpSeverity(a.r), COLORS) - sevRank(mcpSeverity(b.r), COLORS) || a.i - b.i)
         // The name as its own field, so a phone's stacked row finds it as the
         // row's heading and draws it first (GUI audit R3-C3).
-        .map(({ r }) => ({ ...r, actionName: r.title || r.name || r.message || r.display_id || r.id || '—' })),
+        .map(({ r }) => ({ ...r, actionName: actionTitle(r) })),
     [rows, COLORS],
   )
   const open = rows.filter((r) => actionState(r).open).length
@@ -674,7 +682,6 @@ function SocQueue({ rows, loading, error, unavailable, reason, onRetry, statusRe
 // the account, the incident row and the change reference. If any of the three
 // is no longer what was read, the review closes, so an old one never sends.
 // Phases: confirm -> checking -> saving -> done | failed.
-const actionTitle = (r) => r.title || r.name || r.message || r.display_id || r.id || '—'
 const sentRef = (ref) => (validRef(ref) ? ref.trim() : '')
 
 // Why an open review no longer matches what is there now, or '' while it does.
@@ -963,7 +970,7 @@ const OWNER_UNKNOWN = 'Not recorded by Infoblox'
 // the page but took no focus: Tab kept walking the queue behind the scrim, and
 // Escape did nothing.
 function ActionDetailDrawer({ actionId, onClose }) {
-  const detail = useApi(`/api/actions/${actionId}`)
+  const detail = useApi(`/api/actions/${encodeURIComponent(actionId)}`)
   const panelRef = useRef(null)
 
   const action = detail.data?.action || detail.data
