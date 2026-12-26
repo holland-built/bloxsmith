@@ -119,7 +119,7 @@ test('Cmd+K opens an open IQ action by title and IP without offering a job or ch
   }
   const dialog = await openPalette(page);
   await dialog.getByRole('combobox').fill('Reserve an IP');
-  await expect(dialog.getByRole('option').first()).toContainText('Addresses');
+  await expect(dialog.getByRole('option').first()).toHaveText('Networks');
   await expect(dialog.getByRole('option', { name: /Reserve an IP/, exact: true }).filter({ hasNotText: 'Ask the AI' })).toHaveCount(0);
   await dialog.getByRole('combobox').press('Enter');
   await expect(page).toHaveURL(/#network$/);
