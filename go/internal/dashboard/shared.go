@@ -30,19 +30,21 @@ const TileTTL = 30 * time.Second
 //
 // route must already carry any query parameters the read depends on.
 func (s *Service) CachedRead(route string, fn func() map[string]any) map[string]any {
-	return s.CachedReadFor(route, TileTTL, fn)
+	return s.CachedReadFor(route, TileTTL, nil, fn)
 }
 
 // CachedReadFor is CachedRead with its own keep time, for a read that is slow
-// to make and slow to change (Overview's look at the setup check).
-func (s *Service) CachedReadFor(route string, ttl time.Duration, fn func() map[string]any) map[string]any {
+// to make and slow to change (Overview's look at the setup check). keep, when
+// given, says whether a result is good enough to keep; one it refuses goes
+// back to the caller and the next caller reads again.
+func (s *Service) CachedReadFor(route string, ttl time.Duration, keep func(map[string]any) bool, fn func() map[string]any) map[string]any {
 	if s == nil || s.Cache == nil {
 		return fn()
 	}
 	key := TileCachePrefix + s.Rest.TenantTag() + "|" + route
 	v, _ := s.Cache.DoTTL(key, ttl, func() (any, error) {
 		res := fn()
-		if res["status"] == "error" || res["availability"] == "error" || res["names_unavailable"] == true {
+		if res["status"] == "error" || res["availability"] == "error" || res["names_unavailable"] == true || (keep != nil && !keep(res)) {
 			return res, errReadFailed
 		}
 		return res, nil
