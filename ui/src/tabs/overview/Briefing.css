@@ -92,3 +92,13 @@
 .ov-lines .ov-more { display:block; width:100%; text-align:left; padding:10px 16px 10px 50px; font:inherit; font-size:var(--text-copy); color:var(--ov-link); cursor:pointer; }
 .ov-lines .ov-more:hover { background:var(--color-fill-quiet); }
 .ov-lines [data-age] { white-space:nowrap; text-align:right; }
+/* Many zones with one issue: one line, then the zones in two columns. */
+.ov-lines .ov-group-head { cursor:default; }
+.ov-group-head:hover { background:none; }
+.ov-group { list-style:none; margin:0; padding:0 16px 14px 50px; display:grid; grid-template-columns:1fr 1fr; column-gap:40px; grid-auto-flow:column; }
+.ov-group li { display:flex; align-items:baseline; gap:10px; padding:3px 0; min-width:0; }
+.ov-group a, .ov-group-head .ov-go { color:var(--ov-link); font-weight:500; text-decoration:none; }
+.ov-lines .ov-group small { display:inline; white-space:nowrap; }
+@media (hover: hover) { .ov-group a:hover, .ov-group-head .ov-go:hover { text-decoration:underline; } }
+.ov-group a:focus-visible, .ov-group-head .ov-go:focus-visible { outline:2px solid var(--color-accent-mark); outline-offset:2px; border-radius:var(--radius-mark); }
+@media (max-width: 640px) { .ov-group { grid-template-columns:1fr; grid-auto-flow:row; grid-template-rows:none !important; } }

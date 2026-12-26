@@ -81,7 +81,7 @@ const isoSeconds = (t) => { const ms = Date.parse(t ?? ''); return Number.isFini
 
 // A service alarm can cover many objects. Only offer a direct link when we
 // have the object's name. An aggregate gets its own evidence in place.
-export function attentionRows(board, problems, networks, licenses, now) {
+export function attentionRows(board, problems, networks, licenses, now, extra = []) {
   const { hosts, zones } = board.inventory
   const rows = []
   const add = (rank, row) => rows.push({ rank, ...row })
@@ -112,9 +112,16 @@ export function attentionRows(board, problems, networks, licenses, now) {
     item(use.state === 'crit' ? 2 : 3, 'network', value, n, value + ' is ' + use.pct + '% full',
       [n.name, use.known && use.free + ' addresses left'].filter(Boolean).join('. '), 'warn', board.firstSeen?.[n.id])
   }
-  for (const z of zonesWithIssues(zones)) {
-    item(3, 'zone', z.fqdn, z, String(z.fqdn).replace(/\.$/, ''), z.issues.map(issueWord).join(', '), 'warn', board.firstSeen?.[z.id])
+  // Zones with the same issue are one line, each zone a link beside its view.
+  const same = new Map()
+  for (const z of zonesWithIssues(zones)) same.set(z.issues.join(', '), [...same.get(z.issues.join(', ')) ?? [], z])
+  for (const [issues, zs] of same) {
+    if (zs.length === 1) item(3, 'zone', zs[0].fqdn, zs[0], noDot(zs[0].fqdn), zs[0].issues.map(issueWord).join(', '), 'warn', board.firstSeen?.[zs[0].id])
+    else add(3, { key: 'zones:' + issues, title: zonesTitle(zs.length, zs[0].issues), sub: issues.replace(/Neg-TTL/g, 'negative TTL') + ' on each zone', sev: 'warn',
+      seen: Math.min(...zs.map((z) => board.firstSeen?.[z.id] ?? Infinity)), href: FIX[ZONES].href, action: 'Open in DNS',
+      zones: zs.map((z) => ({ name: noDot(z.fqdn), view: z.view, href: itemHref({ kind: 'zone', value: z.fqdn, id: z.id, view: z.view }) })) })
   }
+  for (const r of extra) add(r.sev === 'crit' ? 1 : 3, r)
   for (const r of problems) {
     // Informational incidents belong here too.
     if ((r.key === 'hosts-offline' && rows.some(x => x.action === 'Open server')) ||
@@ -128,7 +135,37 @@ export function attentionRows(board, problems, networks, licenses, now) {
     if (days <= 30) add(3, { key: 'license-' + (l.id || rows.length), title: l.name, sub: days < 0 ? 'License expired' : 'License expires in ' + days + ' days', sev: 'warn', license: l, action: 'Open license',
       until: Number.isFinite(days) ? Date.parse(l.expiry) / 1000 : null })
   }
+  for (const r of rows) if (r.seen === Infinity) r.seen = null
   return rows.sort((a,b) => a.rank - b.rank)
+}
+
+const noDot = (v) => String(v ?? '').replace(/\.$/, '')
+// "10 DNS zones remember "not found" too long".
+function zonesTitle(n, issues) {
+  const words = issues.map(issueWord).join(', ')
+  return `${fmt(n)} DNS zones ${/^remembers /.test(words) ? words.replace(/^remembers /, 'remember ') : 'with ' + words}`
+}
+
+const named = (names) => names.length > 3 ? `${names.slice(0, 3).join(', ')} and ${fmt(names.length - 3)} more` : names.join(', ')
+
+/**
+ * What other pages show as broken and Overview reads too: discovery
+ * connections that are failing (Devices, Connections), high setup check
+ * problems (Reports, Setup check) and critical threat insights still open
+ * (Security, Threats). A read that failed adds nothing.
+ */
+export function otherPageRows({ connectors, setup, insights } = {}) {
+  const rows = []
+  const failing = (connectors?.availability === 'error' ? [] : connectors?.connectors ?? []).filter((c) => c.state === 'failing')
+  if (failing.length) rows.push({ key: 'device-syncs', sev: 'warn', title: `${fmt(failing.length)} device ${failing.length === 1 ? 'sync' : 'syncs'} failing`,
+    sub: named(failing.map((c) => c.name || c.type || 'No name')), href: '#assets?tab=connections', action: 'Open connections' })
+  const high = (setup?.checks ?? []).filter((c) => c.status === 'problem' && c.severity === 'high')
+  if (high.length) rows.push({ key: 'setup-high', sev: 'warn', title: `${fmt(high.length)} high setup ${high.length === 1 ? 'problem' : 'problems'}`,
+    sub: named(high.map((c) => c.title)), href: '#best-practices?severity=high', action: 'Open setup check' })
+  const open = (Array.isArray(insights?.data) ? insights.data : []).filter((i) => /^critical$/i.test(i.severity ?? '') && !/closed|resolved|ignored|false/i.test(i.status ?? ''))
+  if (open.length) rows.push({ key: 'insights-critical', sev: 'crit', title: `${fmt(open.length)} critical threat ${open.length === 1 ? 'insight' : 'insights'}`,
+    sub: named(open.map((i) => i.name || 'No name')), href: '#security?tab=threats', action: 'Open insights' })
+  return rows
 }
 
 /**

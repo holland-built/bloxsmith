@@ -16,7 +16,8 @@ import Briefing from './overview/Briefing.jsx'
 import LicenceUse from './overview/LicenceUse.jsx'
 import { useLastGood } from './overview/useLastGood.js'
 import { boardFrom, HEALTH_LINE, shown, tiles, verdict } from './overview/board.js'
-import { inventorySummary, dnsTrend, openProblems, securityWords, vsWords, worst } from './overview/model.js'
+import { inventorySummary, dnsTrend, openProblems, overviewList, securityWords, vsWords, worst } from './overview/model.js'
+import { otherPageRows } from '../lib/inboxRows.js'
 import './Overview.css'
 import { usePageRequest } from '../lib/hash.js'
 import { formatDay } from '../lib/dates.js'
@@ -82,20 +83,27 @@ export default function Overview({ onOpenSettings }) {
   const board = useBoard(data, sec, dns, health, inc)
   const threats = useApi('/api/csp/threats', { poll: 30000 })
   const services = tiles(board)
+  // What other pages show as broken: failing device syncs, high setup
+  // problems and critical threat insights. Each is slow or rarely changes.
+  const groups = useGroups()
+  const connectors = useApi(linkOn(groups, '#assets') ? '/api/csp/asset-connectors' : null, { poll: 300000, coldMs: SLOW_COLD_TIMEOUT_MS })
+  const setup = useApi(linkOn(groups, '#best-practices') ? '/api/best-practices' : null, { poll: 300000, coldMs: SLOW_COLD_TIMEOUT_MS })
+  const insights = useApi(linkOn(groups, '#security') ? '/api/insights-v2' : null, { poll: 60000 })
 
   const summary = inventorySummary(board.data)
+  const list = overviewList({ board, services, licenses, summary, extra: otherPageRows({ connectors: connectors.data, setup: setup.data, insights: insights.data }) })
   const licenseHint = licenses.data?.status === 'error' || (!licenses.data && licenses.error)
     ? 'licenses not checked'
     : licenses.error ? 'licenses not fully checked' : (licenses.data?.licenses?.length ?? '—') + ' licenses'
   return (
     <div className="ov-calm">
-      <Briefing key={incidents ? 'incidents' : 'briefing'} board={board} services={services} licenses={licenses} summary={summary}
+      <Briefing key={incidents ? 'incidents' : 'briefing'} board={board} list={list}
         incidentDetails={incidents && <Suspense fallback={<Skeleton h={220} />}>
           <Incidents incApi={inc} />
         </Suspense>} />
-      <Fold key={morning ? `daily-${repeat}` : 'morning'} title="Morning review" hint="New problems, capacity and security" initiallyOpen={morning}>
+      <Fold key={morning ? `daily-${repeat}` : 'morning'} title="Morning review" hint={list.count ? `${list.count.toLocaleString()} ${list.count === 1 ? 'thing' : 'things'} to look at` : 'New problems, capacity and security'} initiallyOpen={morning}>
         <Suspense fallback={<Skeleton h={220} />}>
-          <Daily onOpenSettings={onOpenSettings} data={data} sec={sec} />
+          <Daily onOpenSettings={onOpenSettings} data={data} sec={sec} list={list} />
         </Suspense>
       </Fold>
       <Fold title="Charts" hint="DNS lookups, address use, server uptime">

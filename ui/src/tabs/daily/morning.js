@@ -2,7 +2,7 @@
 // pages cannot count or word the same reading differently. Plain data in, plain
 // data out, so morning.test.js proves it without a browser.
 import { boardFrom, verdict } from '../overview/board.js'
-import { allClear, cidrOf, countedFull, isRefused, itemCount, measuredNetworks, rankProblems, roundedFullCount, unsureHostWords, usageOf, whereOf, withNetworks } from '../overview/model.js'
+import { allClear, cidrOf, countedFull, isRefused, measuredNetworks, roundedFullCount, unsureHostWords, whereOf } from '../overview/model.js'
 import { sliceState } from '../../lib/data.js'
 import { formatWhen } from '../../lib/dates.js'
 import { noun } from '../../lib/plainWords.js'
@@ -34,16 +34,11 @@ export function morningCounts(board) {
   }
 }
 
-const found = (board, nowS = Date.now() / 1000) => withNetworks(rankProblems(board, nowS), board)
-// One line per thing, with what Overview puts beside it: which of two networks
-// with one address, and the time the events were counted over.
-function line(r) {
-  if (r.network) return `${r.title}${r.where ? ` (${r.where})` : ''} is ${usageOf(r.network).pct >= 100 ? 'full' : 'nearly full'}`
-  if (r.key === 'security') return `${r.title} ${/^in /.test(r.sub) ? `${r.sub}, within the last hour` : 'in the last hour'}`
-  return r.title.replace(/\bsubnet(s?)\b/g, 'network$1')
-}
-/** What this page found, in Overview's order. */
-export const morningProblems = (board, nowS) => found(board, nowS).map((r) => ({ key: r.key, title: line(r), href: r.href }))
+/**
+ * What this page found: Overview's own list, less its notes, so the two pages
+ * name and count the same things. `list` is what overviewList gives.
+ */
+export const morningProblems = (list) => (list?.rows ?? []).filter((r) => r.sev !== 'note').map((r) => ({ key: r.key, title: r.title, href: r.href }))
 
 const SOURCE_WORDS = {
   failed: (s) => (isRefused(s) ? `${s.title}: this account is not allowed to read it.` : `${s.title} could not be read.`),
@@ -55,9 +50,9 @@ const SOURCE_WORDS = {
  * The page's answer. "Nothing found" follows Overview's own rule for all clear,
  * over what this page reads, and never speaks for what only Overview reads.
  */
-export function morningAnswer(board, nowS) {
-  const problems = morningProblems(board, nowS)
-  if (board.sources.some((s) => s.state === 'loading')) return { state: 'checking', words: 'Checking…', problems, notes: [] }
+export function morningAnswer(board, list) {
+  const problems = morningProblems(list)
+  if (list?.count == null || board.sources.some((s) => s.state === 'loading')) return { state: 'checking', words: 'Checking…', problems, notes: [] }
   const zonesRead = sliceState(board.data, 'zones').status !== 'error'
   const cut = board.inventory.zonesCut
   const part = !!cut || ['Hosts', 'IPAM', 'Security'].some((name) => row(board, name)?.partial)
@@ -73,8 +68,8 @@ export function morningAnswer(board, nowS) {
   const unsure = unsureHostWords(board.inventory.hosts)
   if (unsure) notes.push(unsure)
   const clear = zonesRead && allClear({ verdict: { tone: part ? 'none' : 'ok' }, problems, board })
-  // Counted as Overview's heading counts them.
-  const count = itemCount(found(board, nowS), board.inventory.totals.subnetsCrit)
+  // Overview's heading's own count.
+  const count = list.count
   if (count) return { state: 'found', words: `${n0(count)} ${noun(count, 'thing')} to look at`, problems, notes, refused }
   if (clear) return { state: 'clear', words: 'Nothing found in hosts, networks, DNS zones and the last hour of security events', problems, notes }
   return { state: 'unsure', words: 'Nothing found so far, but not everything could be checked', problems, refused, notes: notes.length ? notes : ['Infoblox did not say how many hosts or networks there are.'] }

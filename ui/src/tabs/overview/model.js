@@ -9,7 +9,7 @@ import { formatDay, formatTime, formatWhen, parseHour } from '../../lib/dates.js
 import { reading } from '../../lib/dnsCompare.js'
 import { fmtShare } from '../../lib/dnsHealth.js'
 import { itemHref } from '../../lib/itemHref.js'
-import { zonesWithIssues } from '../../lib/inboxRows.js'
+import { attentionRows, zonesWithIssues } from '../../lib/inboxRows.js'
 import { networkUse } from '../../lib/networkUse.js'
 import { categoryWord, hostStatusWord, issueWord } from '../../lib/plainWords.js'
 import { PROBLEM_SEV, SEV_WORD } from '../../lib/severity.js'
@@ -718,4 +718,21 @@ export function headingWords({ board, rows, clear, unchecked = [], licenses, sum
   if (rows.length) return { state: 'note', title: rows.length === 1 ? '1 note' : `${rows.length} notes`, scope, beside }
   if (clear && !unsure) return { state: 'clear', title: '✓ All clear', scope, beside }
   return { state: 'unsure', title: 'Not fully checked', scope, beside }
+}
+
+/**
+ * Overview's "needs you" list and its count, worked out once: the side menu's
+ * number, the heading and Morning review all read this, so they cannot differ.
+ * `extra` holds the rows from other pages (otherPageRows). `count` is null
+ * while a reading is still on its way.
+ */
+export function overviewList({ board, services, licenses, summary, extra = [], now = Date.now() }) {
+  const problems = rankProblems(board, now / 1000)
+  const rows = attentionRows(board, problems, measuredNetworks(board.inventory.subnets), licenses.data?.licenses ?? [], now, extra)
+  const verdict = pageVerdict(services, board.board.find((b) => b.name === 'Other')?.issues)
+  const clear = allClear({ verdict, problems, board })
+  const unchecked = uncheckedServices(services)
+  if (!unchecked.includes('Hosts') && unsureHosts(board.inventory.hosts).length) unchecked.push('Hosts')
+  const head = headingWords({ board, rows, clear, unchecked, licenses, summary })
+  return { rows, head, count: head.state === 'checking' ? null : head.count ?? 0 }
 }

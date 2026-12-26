@@ -53,7 +53,7 @@ function feedStatus(api, name) {
 
 // The two feeds come from Overview, which this review sits inside, so they are
 // read once and a refresh that fails there marks the rows here as old.
-export default function Daily({ onOpenSettings, data: dataFeed, sec: secFeed }) {
+export default function Daily({ onOpenSettings, data: dataFeed, sec: secFeed, list }) {
   // Nothing from the account before is shown, counted, copied or kept.
   const data = useAccountFeed(dataFeed)
   const sec = useAccountFeed(secFeed)
@@ -84,7 +84,7 @@ export default function Daily({ onOpenSettings, data: dataFeed, sec: secFeed }) 
   const fetchedAt = useMemo(() => (data.data ? data.readAtRef.current ?? new Date() : null), [data.data]) // eslint-disable-line react-hooks/exhaustive-deps
   const board = morningBoard({ data, sec, events, fetchedAt })
   const counts = morningCounts(board)
-  const answer = morningAnswer(board)
+  const answer = morningAnswer(board, list)
   const since = useNewSince(board)
   const ready = !data.loading && !sec.loading
   const none = { hosts: noHostsWords(hosts, totals, meta.hosts), zones: noZonesWords(zones, board.inventory.zonesCut, meta.zones) }
