@@ -1047,7 +1047,8 @@ export function ManageRecordsPanel({ start = {}, ro = false }) {
                       {editable ? (
                         // Delete is inside Edit, so it never sits beside Edit to be pressed by mistake.
                         <div className="flex items-center gap-1.5">
-                          <Button disabled={change.sending || paged.api.kept} onClick={() => (isEditing ? closeEdit() : startEdit(row))} label={isEditing ? 'Cancel' : 'Edit'} />
+                          {/* Closing the form also stops a Delete started from it. */}
+                          <Button disabled={change.sending || paged.api.kept} onClick={() => { if (isEditing) { closeConfirm(); closeEdit() } else startEdit(row) }} label={isEditing ? 'Cancel' : 'Edit'} />
                         </div>
                       ) : (
                         <span className="text-note text-dim">look only type</span>
@@ -1112,12 +1113,8 @@ export function ManageRecordsPanel({ start = {}, ro = false }) {
                         </PreviewApply>
                         {conflict && !change.sending && <div><Button disabled={status === 'busy'} onClick={() => readRecord(row)} label="Read this record again" /></div>}
                         <div className="border-t border-border pt-2">
-                          <Button disabled={change.sending || paged.api.kept || status === 'busy'} onClick={(e) => {
-                            // Focus moves to the row's Edit first, so the box's Cancel
-                            // has a button to hand it back to once this form closes.
-                            e.currentTarget.closest('[data-record-row]')?.querySelector('button')?.focus()
-                            closeEdit(); handleDeleteClick(row)
-                          }} label="Delete" />
+                          {/* The form stays open, so cancelling the Delete keeps what was typed. */}
+                          <Button disabled={change.sending || paged.api.kept || status === 'busy'} aria-expanded={isArmed} onClick={() => handleDeleteClick(row)} label="Delete" />
                         </div>
                       </div>
                     )}

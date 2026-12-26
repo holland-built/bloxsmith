@@ -280,8 +280,32 @@ test.describe('ManageRecordsPanel', () => {
     await page.waitForTimeout(4300); // a real wait: there used to be a 4000ms auto-disarm timer
 
     await expect(row.getByRole('button', { name: 'Confirm delete' })).toBeVisible();
-    await row.getByRole('button', { name: 'Cancel' }).click();
+    // The confirm's own Cancel; the open Edit form's button also says Cancel.
+    await row.getByRole('group').filter({ has: page.getByRole('button', { name: 'Confirm delete' }) }).getByRole('button', { name: 'Cancel', exact: true }).click();
     await expect(row.getByRole('button', { name: 'Confirm delete' })).toHaveCount(0);
+    expect(deletes).toHaveLength(0);
+  });
+
+  test('cancelling a Delete keeps what was typed in Edit', async ({ page }) => {
+    await stubZones(page);
+    await stubIpamPickers(page);
+    const rec = { id: 'rec-keep', type: 'A', name_in_zone: 'www', ttl: 300, dns_rdata: '192.0.2.12', comment: 'old' };
+    await page.route('**/api/dns/records*', (route) => route.fulfill({ json: { records: [rec] } }));
+    const deletes = await stubMadeDelete(page);
+
+    await page.goto('/#selfservice');
+    await selectZone(page);
+    const row = rowLocator(page, rec.dns_rdata);
+    await row.getByRole('button', { name: 'Edit', exact: true }).click();
+    await row.getByLabel('Comment', { exact: true }).fill('typed, not saved');
+    const del = row.getByRole('button', { name: 'Delete', exact: true });
+    await del.click();
+    const box = row.getByRole('group').filter({ has: page.getByRole('button', { name: 'Confirm delete' }) });
+    await expect(box).toBeVisible();
+    await box.getByRole('button', { name: 'Cancel', exact: true }).click();
+    await expect(box).toHaveCount(0);
+    await expect(del).toBeFocused();
+    await expect(row.getByLabel('Comment', { exact: true })).toHaveValue('typed, not saved');
     expect(deletes).toHaveLength(0);
   });
 });

@@ -208,9 +208,9 @@ test('2: a late preview cannot arm another record, and a late delete check canno
   await button(box, 'Delete').click();
   await expect.poll(() => w.deletes.length).toBe(1);
   await page.getByRole('searchbox', { name: 'Find a record' }).fill('wiki');
-  await expect(button(box, 'Edit')).toHaveCount(1);
+  await expect(box.locator('[data-record-row]')).toHaveCount(1);
   await page.getByRole('searchbox', { name: 'Find a record' }).fill('');
-  await expect(button(box, 'Edit')).toHaveCount(2);
+  await expect(box.locator('[data-record-row]')).toHaveCount(2);
   w.release();
   await page.waitForTimeout(400);
   await expect(button(box, 'Confirm delete')).toHaveCount(0);
@@ -366,12 +366,13 @@ test('4: deleting a DNS record shows that record in full and sends only its id',
   // Delete is inside Edit; Cancel hands focus back to Edit.
   await button(box, 'Edit').click();
   await button(box, 'Delete').click();
-  await expect(button(box, 'Cancel')).toBeFocused();
+  // The confirm's own Cancel; the open Edit form's button also says Cancel.
+  const cancel = box.locator('[role="group"]').filter({ has: button(page, 'Confirm delete') }).getByRole('button', { name: 'Cancel', exact: true });
+  await expect(cancel).toBeFocused();
   for (const text of ['corp.example', 'Inside', 'intranet', '10.0.41.51', '300 seconds', 'Only this DNS record']) await expect(box.locator('[data-review-facts]')).toContainText(text);
-  await button(box, 'Cancel').click();
-  await expect(button(box, 'Edit')).toBeFocused();
+  await cancel.click();
+  await expect(button(box, 'Delete')).toBeFocused();
   expect(live(w.deletes)).toEqual([]);
-  await button(box, 'Edit').click();
   await button(box, 'Delete').click();
   await button(box, 'Confirm delete').click();
   await expect(box.getByText('DNS record deleted.')).toBeVisible();

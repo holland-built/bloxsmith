@@ -23,6 +23,9 @@ async function askDelete(row: ReturnType<Page['locator']>) {
   await row.getByRole('button', { name: 'Edit', exact: true }).click();
   await row.getByRole('button', { name: 'Delete', exact: true }).click();
 }
+// The confirm box's own Cancel; the open Edit form's button also says Cancel.
+const confirmCancel = (row: ReturnType<Page['locator']>) =>
+  row.locator('[role="group"]').filter({ has: row.page().getByRole('button', { name: /^Confirm / }) }).getByRole('button', { name: 'Cancel', exact: true });
 
 async function stubDelete(page: Page) {
   const live: Record<string, unknown>[] = [];
@@ -93,13 +96,13 @@ test('2. deleting a DNS record: separate red confirm, Cancel, and no timer', asy
   await askDelete(row);
   const yes = row.getByRole('button', { name: 'Confirm delete' });
   await expect(yes).toBeVisible();
-  await expect(row.getByRole('button', { name: 'Edit', exact: true })).toBeVisible();
   await page.waitForTimeout(4300);
   await expect(yes, 'the confirm must not time out').toBeVisible();
-  await row.getByRole('button', { name: 'Cancel' }).click();
+  await confirmCancel(row).click();
   await expect(yes).toHaveCount(0);
   expect(live).toHaveLength(0);
-  await askDelete(row);
+  // Cancelling the Delete keeps the Edit form open, so Delete is right there.
+  await row.getByRole('button', { name: 'Delete', exact: true }).click();
   await row.getByRole('button', { name: 'Confirm delete' }).click();
   await expect.poll(() => live.length).toBe(1);
 });
@@ -110,8 +113,9 @@ test('2. pressing Delete twice never deletes', async ({ page }) => {
   const row = rowOf(card, RECORD.dns_rdata);
   await askDelete(row);
   await expect(row.getByRole('button', { name: 'Confirm delete' })).toBeVisible();
-  // Delete closes the form it sits in, so it cannot be pressed a second time.
-  await expect(row.getByRole('button', { name: 'Delete', exact: true })).toHaveCount(0);
+  // The second press closes the confirm; it never deletes.
+  await row.getByRole('button', { name: 'Delete', exact: true }).click();
+  await expect(row.getByRole('button', { name: 'Confirm delete' })).toHaveCount(0);
   await page.waitForTimeout(200);
   expect(live).toHaveLength(0);
 });
@@ -291,7 +295,7 @@ test('11. a failed tenant switch says why', async ({ page }) => {
 });
 
 for (const [name, open, text, action] of [
-  ['DNS record', (p: Page) => openRecords(p), RECORD.dns_rdata, 'Edit'],
+  ['DNS record', (p: Page) => openRecords(p), RECORD.dns_rdata, 'Delete'],
   ['address', (p: Page) => openAddresses(p), ADDRESS.address, 'Release'],
 ] as const) {
   test(`12. a ${name} row fits a 1024px window`, async ({ page }) => {
@@ -302,10 +306,15 @@ for (const [name, open, text, action] of [
     const value = row.getByText(text, { exact: true }).first();
     await expect(value).toBeVisible();
     const v = (await value.boundingBox())!;
-    const b = (await row.getByRole('button', { name: action, exact: true }).boundingBox())!;
     expect(v.width, 'the value has room').toBeGreaterThan(40);
     expect(v.x + v.width).toBeLessThanOrEqual(1024);
-    expect(b.x + b.width, 'the button is on screen').toBeLessThanOrEqual(1024);
+    // A record's Delete is inside its Edit: both must be on screen.
+    const buttons = action === 'Delete' ? ['Edit', 'Delete'] : [action];
+    for (const name of buttons) {
+      if (name === 'Delete') await row.getByRole('button', { name: 'Edit', exact: true }).click();
+      const b = (await row.getByRole('button', { name, exact: true }).boundingBox())!;
+      expect(b.x + b.width, `${name} is on screen`).toBeLessThanOrEqual(1024);
+    }
   });
 }
 
@@ -409,13 +418,14 @@ test('R1. Cancel stops a record check that is still running', async ({ page }) =
   const gate = await holdCheck(page, REC_B.id);
   const card = await openTwoRecords(page);
   const a = rowOf(card, REC_A.dns_rdata);
+  const b = rowOf(card, REC_B.dns_rdata);
   await askDelete(a);
   await expect(a.getByRole('button', { name: 'Confirm delete' })).toBeVisible();
-  await askDelete(rowOf(card, REC_B.dns_rdata));
+  await askDelete(b);
   await page.waitForTimeout(150);
-  // Opening another row's Edit is the way away from a check still running.
-  await a.getByRole('button', { name: 'Edit', exact: true }).click();
-  await a.getByRole('button', { name: 'Cancel', exact: true }).click();
+  // B's check is still running; B's form's Cancel is what stops it.
+  await expect(b.getByRole('button', { name: 'Confirm delete' })).toHaveCount(0);
+  await b.getByRole('button', { name: 'Cancel', exact: true }).click();
   gate.release();
   await page.waitForTimeout(300);
   await expect(card.getByRole('button', { name: 'Confirm delete' })).toHaveCount(0);
