@@ -52,9 +52,19 @@ export function isShown(s) {
   return !(s.state === 'unavailable' && (s.key === 'uptime' || s.key === 'dhcp_assigned'))
 }
 
-/** The panel's one failure sentence, when any of its figures failed to read. */
+/**
+ * The panel's one failure sentence, when every figure in it failed to read.
+ * One failure among numbers that were read is named beside its own figure
+ * (figureMissed): a panel-wide line over good numbers made them look wrong.
+ */
 export function missedNote(stats) {
-  return stats.some((s) => s?.state === 'error') ? NOT_RESPONDING : null
+  const read = stats.some((s) => s?.state === 'ok' || s?.state === 'none')
+  return !read && stats.some((s) => s?.state === 'error') ? NOT_RESPONDING : null
+}
+
+/** True when figure `s` failed and the panel does not already say so for all of `stats`. */
+export function figureMissed(stats, s) {
+  return s?.state === 'error' && !missedNote(stats)
 }
 
 /**
