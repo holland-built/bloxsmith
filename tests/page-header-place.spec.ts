@@ -60,3 +60,14 @@ test('Devices says when it was read beside the search, and its count is clear of
   const apart = a!.x + a!.width <= b!.x || b!.x + b!.width <= a!.x || a!.y + a!.height <= b!.y || b!.y + b!.height <= a!.y
   expect(apart).toBe(true)
 })
+
+test('at 1024 wide too, the top-bar title starts where the page below it starts', async ({ page }) => {
+  await installBaselineWorld(page)
+  await page.setViewportSize({ width: 1024, height: 900 })
+  for (const hash of ['dns', 'history', 'assets']) {
+    await page.goto('/#' + hash)
+    const title = await page.locator('.calm-top h1').boundingBox()
+    const tab = await page.locator('main [role=tablist]').first().locator('[role=tab]').first().boundingBox()
+    expect(Math.round(tab!.x), hash).toBe(Math.round(title!.x))
+  }
+})

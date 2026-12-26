@@ -85,7 +85,7 @@ test('the Assets table never overflows its wrapper, at any width', async ({ page
 
   await page.setViewportSize({ width: 1279, height: 900 });
   await page.goto('/#assets');
-  await expect(page.locator('main h1')).toBeVisible();
+  await expect(page.locator('.calm-top h1')).toBeVisible();
   await page.locator('main table').first().waitFor({ state: 'visible', timeout: 20000 });
 
   const offenders: string[] = [];

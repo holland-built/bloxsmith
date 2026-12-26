@@ -218,7 +218,7 @@ test('6: turning the report off or switching account in another tab is right her
   await expect(page.locator('.hr-verdict')).toBeVisible(SLOW);
   const other = await secondTab(context, state);
   await other.goto(`${baseURL}/#protected-names`);
-  await expect(other.locator('main h1')).toBeVisible(SLOW);
+  await expect(other.locator('.calm-top h1')).toBeVisible(SLOW);
   // Settings in the other tab turns the report off.
   state.gate = false;
   await other.evaluate(() => window.dispatchEvent(new Event('bx:write-target')));

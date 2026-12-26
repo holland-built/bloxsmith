@@ -5,11 +5,11 @@
     - tab "Grid health" [selected]
     - tab "Coverage gaps"
     - tab "Charts"
-  - button "Download network map (.drawio)"
-  - button "Read again"
-  - button "Print report"
   - tabpanel "Grid health":
     - article:
+      - button "Download network map (.drawio)"
+      - button "Read again"
+      - button "Print report"
       - term: What it reads
       - definition: Grids, members, services, licenses, address space and the checks on them
       - term: Account

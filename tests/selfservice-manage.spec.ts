@@ -386,7 +386,7 @@ test('a zone opened for its records is titled Records in the zone until Edit is 
   const rec = { id: 'rec-a', type: 'A', name_in_zone: 'www', ttl: 300, dns_rdata: '192.0.2.10', comment: '' };
   await page.route('**/api/dns/records*', (route) => route.fulfill({ json: { records: [rec] } }));
   await page.goto('/#automate?job=records&zone=example.com&zone_id=zone1');
-  const title = page.locator('main h1');
+  const title = page.locator('.calm-top h1');
   await expect(title).toHaveText('Records in example.com');
   await rowLocator(page, rec.dns_rdata).getByRole('button', { name: 'Edit', exact: true }).click();
   await expect(title).toHaveText('Edit DNS record');

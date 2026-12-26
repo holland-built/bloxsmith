@@ -102,7 +102,9 @@ export function HeadlineStrip({ items, label }) {
 // In the app the title goes up into the top bar (owner's pick, UX round 3, B 1),
 // as the five main pages' titles do, and `end` goes to the right end of the
 // page's tab row when the page has one; otherwise it keeps a line of its own.
-export function PageTitle({ children, className = '', id, end }) {
+// `endOnLine` keeps `end` on a line of its own in the page, for controls that
+// belong inside the page's own region (Grid health's print and map buttons).
+export function PageTitle({ children, className = '', id, end, endOnLine = false }) {
   const slot = useContext(TitleSlot)
   const tabsEnd = useContext(TabsEndSlot)
   const h1 = <h1 id={id} className="page-title">{children}</h1>
@@ -110,7 +112,7 @@ export function PageTitle({ children, className = '', id, end }) {
   const tail = end && <div className="page-end" data-page-end="">{end}</div>
   return <>
     {createPortal(h1, slot)}
-    {tail && (tabsEnd ? createPortal(tail, tabsEnd) : <div className={`page-head page-head-end ${className}`}>{tail}</div>)}
+    {tail && (tabsEnd && !endOnLine ? createPortal(tail, tabsEnd) : <div className={`page-head page-head-end ${className}`}>{tail}</div>)}
   </>
 }
 

@@ -122,7 +122,7 @@ test('E11: Made\'s find fields line up with the panel title', async ({ page }) =
   await page.setViewportSize({ width: 1024, height: 900 });
   await page.goto('/#made?other=1');
   // The form is the page now, so the page's own title is the panel's title.
-  const title = page.locator('main h1');
+  const title = page.locator('.calm-top h1');
   const what = page.getByRole('combobox', { name: 'What' });
   await expect(what).toBeVisible();
   const t = (await title.boundingBox())!;

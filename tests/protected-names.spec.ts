@@ -105,7 +105,7 @@ test('the separate demo sandbox only sends sample actions to its demo endpoint',
     return route.fulfill(json({ ok: true }));
   });
   await page.goto('/#protected-demo');
-  await expect(page.locator('.pn-screen h1').first()).toHaveText('Practice with a risky name');
+  await expect(page.locator('.calm-top h1')).toHaveText('Practice with a risky name');
   await expect(page.locator('.pn-note')).toContainText('Uses sample objects only');
   await expect(page.getByText('Showing sample data.')).toBeVisible();
   await page.getByRole('button', { name: 'Create sample conflict' }).click();

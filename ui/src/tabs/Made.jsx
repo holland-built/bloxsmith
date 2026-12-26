@@ -216,7 +216,8 @@ export default function Made() {
     if (shown.current === view) return
     shown.current = view
     if (document.activeElement?.matches('.page-tabs [role=tab]')) return
-    focusPageHeading(page.current?.querySelector('h1'))
+    // The title sits in the top bar (UX round 3, B 1).
+    focusPageHeading(page.current?.querySelector('h1') || document.querySelector('.calm-top h1'))
   }, [view])
 
   return (
