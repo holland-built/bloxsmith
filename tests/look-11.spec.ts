@@ -367,7 +367,7 @@ test('4: deleting a DNS record shows that record in full and sends only its id',
   await button(box, 'Edit').click();
   await button(box, 'Delete').click();
   // The confirm's own Cancel; the open Edit form's button also says Cancel.
-  const cancel = box.locator('[role="group"]').filter({ has: button(page, 'Confirm delete') }).getByRole('button', { name: 'Cancel', exact: true });
+  const cancel = box.getByRole('group', { name: /This deletes/ }).getByRole('button', { name: 'Cancel', exact: true });
   await expect(cancel).toBeFocused();
   for (const text of ['corp.example', 'Inside', 'intranet', '10.0.41.51', '300 seconds', 'Only this DNS record']) await expect(box.locator('[data-review-facts]')).toContainText(text);
   await cancel.click();

@@ -281,7 +281,7 @@ test.describe('ManageRecordsPanel', () => {
 
     await expect(row.getByRole('button', { name: 'Confirm delete' })).toBeVisible();
     // The confirm's own Cancel; the open Edit form's button also says Cancel.
-    await row.getByRole('group').filter({ has: page.getByRole('button', { name: 'Confirm delete' }) }).getByRole('button', { name: 'Cancel', exact: true }).click();
+    await row.getByRole('group', { name: /This deletes/ }).getByRole('button', { name: 'Cancel', exact: true }).click();
     await expect(row.getByRole('button', { name: 'Confirm delete' })).toHaveCount(0);
     expect(deletes).toHaveLength(0);
   });
@@ -300,7 +300,7 @@ test.describe('ManageRecordsPanel', () => {
     await row.getByLabel('Comment', { exact: true }).fill('typed, not saved');
     const del = row.getByRole('button', { name: 'Delete', exact: true });
     await del.click();
-    const box = row.getByRole('group').filter({ has: page.getByRole('button', { name: 'Confirm delete' }) });
+    const box = row.getByRole('group', { name: /This deletes/ });
     await expect(box).toBeVisible();
     await box.getByRole('button', { name: 'Cancel', exact: true }).click();
     await expect(box).toHaveCount(0);

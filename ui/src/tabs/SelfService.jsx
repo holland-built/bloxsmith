@@ -882,6 +882,7 @@ export function ManageRecordsPanel({ start = {}, ro = false }) {
   // Delete opens a confirm box after re-reading the row, so the box shows the
   // current identity. The button itself only opens and closes the box.
   const [armedId, setArmedId] = useState(null)
+  const [deleting, setDeleting] = useState(false)
   const [armLabel, setArmLabel] = useState('')
   const [armed, setArmed] = useState(null) // the record as the check found it
   const confirmRef = useRef(null)
@@ -943,11 +944,14 @@ export function ManageRecordsPanel({ start = {}, ro = false }) {
     const what = `Delete DNS record ${recordSaid(row)}`
     closeConfirm()
     setDeleteError(null)
+    // The Edit form can still be open, so the "Deleting" line asks this, not it.
+    setDeleting(true)
     change.begin(what, zoneId)
     confirmDelete('dns_record', row.id, confirmRef.current)
       .catch(() => ({ ok: false, status: 0, data: null }))
       .then(({ ok, status: code, data }) => {
         const j = data || {}
+        setDeleting(false)
         if (!ok || !data || j.error || j.ok === false) {
           const text = deleteFailure(code, data, 'delete the record', 'The record was not deleted.')
           setDeleteError(text)
@@ -1014,7 +1018,7 @@ export function ManageRecordsPanel({ start = {}, ro = false }) {
         <>
           <FetchError error={recordsApi.error} stale={records.length > 0} what="DNS records" />
           {deleteError && <div role="alert" className="text-note mb-2" style={{ color: toneOf(change) }}>{deleteError}</div>}
-          {change.sending && !editingId && <p role="status" className="text-note mb-2">Deleting the record…</p>}
+          {change.sending && (deleting || !editingId) && <p role="status" className="text-note mb-2">Deleting the record…</p>}
           {!deleteError && panelMessage && <div role="status" className="text-note mb-2" style={{ color: COLORS.ok }}>{panelMessage}</div>}
           {note && <div className="text-note text-dim mb-2">{note}</div>}
           {!recordsApi.loading && !recordsApi.error && records.length === 0 && <Empty>{search.term ? 'no records match that search' : 'no records in this zone'}</Empty>}

@@ -25,7 +25,7 @@ async function askDelete(row: ReturnType<Page['locator']>) {
 }
 // The confirm box's own Cancel; the open Edit form's button also says Cancel.
 const confirmCancel = (row: ReturnType<Page['locator']>) =>
-  row.locator('[role="group"]').filter({ has: row.page().getByRole('button', { name: /^Confirm / }) }).getByRole('button', { name: 'Cancel', exact: true });
+  row.getByRole('group', { name: /This deletes/ }).getByRole('button', { name: 'Cancel', exact: true });
 
 async function stubDelete(page: Page) {
   const live: Record<string, unknown>[] = [];
