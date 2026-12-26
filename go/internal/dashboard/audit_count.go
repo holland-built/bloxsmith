@@ -81,8 +81,14 @@ func (s *Service) CSPAuditCount(ctx context.Context, now time.Time) map[string]a
 	var all, ppl auditTally
 	var wg sync.WaitGroup
 	wg.Add(2)
-	go func() { defer wg.Done(); all = s.countAudit(ctx, bctx, slots, window, "subject_type,http_code,resource_type", true) }()
-	go func() { defer wg.Done(); ppl = s.countAudit(ctx, bctx, slots, people, "user_name,resource_type", false) }()
+	go func() {
+		defer wg.Done()
+		all = s.countAudit(ctx, bctx, slots, window, "subject_type,http_code,resource_type", true)
+	}()
+	go func() {
+		defer wg.Done()
+		ppl = s.countAudit(ctx, bctx, slots, people, "user_name,resource_type", false)
+	}()
 	wg.Wait()
 
 	for _, t := range []auditTally{all, ppl} {
