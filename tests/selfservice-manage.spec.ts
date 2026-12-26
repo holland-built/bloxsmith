@@ -79,7 +79,26 @@ test.describe('ManageRecordsPanel', () => {
 
     const aRow = rowLocator(page, a.dns_rdata);
     await expect(aRow.getByRole('button', { name: 'Edit' })).toBeVisible();
+    // Delete is inside Edit, never beside it.
+    await expect(aRow.getByRole('button', { name: 'Delete' })).toHaveCount(0);
+    await aRow.getByRole('button', { name: 'Edit' }).click();
     await expect(aRow.getByRole('button', { name: 'Delete' })).toBeVisible();
+  });
+
+  // UX round 2: the list names its columns, and a long SRV name wraps.
+  test('the record list names its columns and wraps a long name instead of cutting it off', async ({ page }) => {
+    await stubZones(page);
+    await stubIpamPickers(page);
+    const srv = { id: 'rec-srv', type: 'SRV', name_in_zone: '_ldap._tcp.24cbd7ee-1a2b-4c5d-8e9f-0123456789ab._sites.dc', ttl: 600, dns_rdata: '0 100 389 dc2.example.com.', comment: '' };
+    await page.route('**/api/dns/records*', (route) => route.fulfill({ json: { records: [srv] } }));
+    await page.goto('/#selfservice');
+    await selectZone(page);
+    await expect(page.locator('[data-record-heads]')).toHaveText(/Name\s*Type\s*TTL\s*Value\s*Comment/);
+    const name = rowLocator(page, srv.dns_rdata).locator('[data-record-name]');
+    await expect(name).toHaveText(srv.name_in_zone);
+    // Wrapped, not clipped: every letter is painted inside the box.
+    const [scroll, client] = await name.evaluate((el) => [el.scrollWidth, el.clientWidth]);
+    expect(scroll).toBeLessThanOrEqual(client);
   });
 
   test('truncation note shown for {truncated:true}', async ({ page }) => {
@@ -229,6 +248,7 @@ test.describe('ManageRecordsPanel', () => {
     await selectZone(page);
 
     const row = rowLocator(page, rec.dns_rdata);
+    await row.getByRole('button', { name: 'Edit', exact: true }).click();
     await row.getByRole('button', { name: 'Delete', exact: true }).click();
 
     await expect(row.getByRole('button', { name: 'Confirm delete' })).toBeVisible();
@@ -253,6 +273,7 @@ test.describe('ManageRecordsPanel', () => {
     await selectZone(page);
 
     const row = rowLocator(page, rec.dns_rdata);
+    await row.getByRole('button', { name: 'Edit', exact: true }).click();
     await row.getByRole('button', { name: 'Delete', exact: true }).click();
     await expect(row.getByRole('button', { name: 'Confirm delete' })).toBeVisible();
 

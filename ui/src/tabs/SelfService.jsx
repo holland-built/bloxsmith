@@ -1021,6 +1021,14 @@ export function ManageRecordsPanel({ start = {}, ro = false }) {
           {records.length > 0 && (
             <ScrollBox label="Scrollable records" className={editingId || armedId ? OPEN_BOX : undefined}>
             <div className="flex flex-col gap-1.5">
+              {/* Column names, on the same widths as the rows below. */}
+              <div data-record-heads="" className="flex flex-wrap items-center gap-2 px-2 text-note text-muted">
+                <span className="w-[110px] shrink-0">Name</span>
+                <span className="w-[50px] shrink-0">Type</span>
+                <span className="w-[45px] shrink-0">TTL</span>
+                <span className="flex-[2] min-w-0">Value</span>
+                <span className="flex-1 min-w-0">Comment</span>
+              </div>
               {records.map((row) => {
                 const editable = EDITABLE_RTYPES.includes(row.type)
                 const isEditing = editingId === row.id
@@ -1028,15 +1036,16 @@ export function ManageRecordsPanel({ start = {}, ro = false }) {
                 return (
                   <div key={row.id} className="rounded-surface border border-border p-2">
                     <div className="flex flex-wrap items-center gap-2 text-copy">
-                      <span className="font-mono text-note w-[110px] shrink-0 truncate" title={row.name_in_zone || '@'}>{row.name_in_zone || '@'}</span>
+                      {/* A long name (an SRV record's) wraps rather than being cut off. */}
+                      <span data-record-name="" className="font-mono text-note w-[110px] shrink-0 break-all" title={row.name_in_zone || '@'}>{row.name_in_zone || '@'}</span>
                       <span className="text-note text-muted w-[50px] shrink-0">{row.type}</span>
                       <span className="text-note text-muted w-[45px] shrink-0">{row.ttl}</span>
                       <span className="text-note flex-[2] basis-full sm:basis-0 min-w-0 truncate" title={row.dns_rdata}>{row.dns_rdata}</span>
                       <span className="text-note text-dim flex-1 min-w-0 truncate" title={row.comment}>{row.comment}</span>
                       {editable ? (
+                        // Delete is inside Edit, so it never sits beside Edit to be pressed by mistake.
                         <div className="flex items-center gap-1.5">
                           <Button disabled={change.sending || paged.api.kept} onClick={() => (isEditing ? closeEdit() : startEdit(row))} label={isEditing ? 'Cancel' : 'Edit'} />
-                          <Button disabled={change.sending || paged.api.kept} aria-expanded={isArmed} onClick={() => handleDeleteClick(row)} label="Delete" />
                         </div>
                       ) : (
                         <span className="text-note text-dim">look only type</span>
@@ -1100,6 +1109,9 @@ export function ManageRecordsPanel({ start = {}, ro = false }) {
                           })()}
                         </PreviewApply>
                         {conflict && !change.sending && <div><Button disabled={status === 'busy'} onClick={() => readRecord(row)} label="Read this record again" /></div>}
+                        <div className="border-t border-border pt-2">
+                          <Button disabled={change.sending || paged.api.kept || status === 'busy'} onClick={() => { closeEdit(); handleDeleteClick(row) }} label="Delete" />
+                        </div>
                       </div>
                     )}
                   </div>

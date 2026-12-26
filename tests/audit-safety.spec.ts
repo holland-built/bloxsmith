@@ -18,6 +18,11 @@ const RECORD = { id: 'rec-1', type: 'A', name_in_zone: 'www', ttl: 300, dns_rdat
 const ADDRESS = { id: 'ipam/address/1', address: '10.0.0.5', state: 'used', name: 'host-1', comment: 'lab' };
 const rowOf = (scope: ReturnType<Page['locator']>, text: string) =>
   scope.locator('.rounded-surface.border.border-border.p-2').filter({ hasText: text });
+// A DNS record's Delete is inside its Edit.
+async function askDelete(row: ReturnType<Page['locator']>) {
+  await row.getByRole('button', { name: 'Edit', exact: true }).click();
+  await row.getByRole('button', { name: 'Delete', exact: true }).click();
+}
 
 async function stubDelete(page: Page) {
   const live: Record<string, unknown>[] = [];
@@ -85,16 +90,16 @@ test('2. deleting a DNS record: separate red confirm, Cancel, and no timer', asy
   const live = await stubDelete(page);
   const card = await openRecords(page);
   const row = rowOf(card, RECORD.dns_rdata);
-  await row.getByRole('button', { name: 'Delete', exact: true }).click();
+  await askDelete(row);
   const yes = row.getByRole('button', { name: 'Confirm delete' });
   await expect(yes).toBeVisible();
-  await expect(row.getByRole('button', { name: 'Delete', exact: true })).toBeVisible();
+  await expect(row.getByRole('button', { name: 'Edit', exact: true })).toBeVisible();
   await page.waitForTimeout(4300);
   await expect(yes, 'the confirm must not time out').toBeVisible();
   await row.getByRole('button', { name: 'Cancel' }).click();
   await expect(yes).toHaveCount(0);
   expect(live).toHaveLength(0);
-  await row.getByRole('button', { name: 'Delete', exact: true }).click();
+  await askDelete(row);
   await row.getByRole('button', { name: 'Confirm delete' }).click();
   await expect.poll(() => live.length).toBe(1);
 });
@@ -338,7 +343,7 @@ test('14. record results and errors are announced', async ({ page }) => {
   await stubDelete(page);
   const card = await openRecords(page);
   const row = rowOf(card, RECORD.dns_rdata);
-  await row.getByRole('button', { name: 'Delete', exact: true }).click();
+  await askDelete(row);
   await row.getByRole('button', { name: 'Confirm delete' }).click();
   await expect(card.getByRole('status').filter({ hasText: 'DNS record deleted.' })).toBeVisible();
 });
@@ -391,8 +396,8 @@ async function openTwoAddresses(page: Page) {
 test('R1. a late record check cannot move the open confirm to another row', async ({ page }) => {
   const gate = await holdCheck(page, REC_A.id);
   const card = await openTwoRecords(page);
-  await rowOf(card, REC_A.dns_rdata).getByRole('button', { name: 'Delete', exact: true }).click();
-  await rowOf(card, REC_B.dns_rdata).getByRole('button', { name: 'Delete', exact: true }).click();
+  await askDelete(rowOf(card, REC_A.dns_rdata));
+  await askDelete(rowOf(card, REC_B.dns_rdata));
   await expect(rowOf(card, REC_B.dns_rdata).getByRole('button', { name: 'Confirm delete' })).toBeVisible();
   gate.release();
   await page.waitForTimeout(300);
@@ -404,11 +409,13 @@ test('R1. Cancel stops a record check that is still running', async ({ page }) =
   const gate = await holdCheck(page, REC_B.id);
   const card = await openTwoRecords(page);
   const a = rowOf(card, REC_A.dns_rdata);
-  await a.getByRole('button', { name: 'Delete', exact: true }).click();
+  await askDelete(a);
   await expect(a.getByRole('button', { name: 'Confirm delete' })).toBeVisible();
-  await rowOf(card, REC_B.dns_rdata).getByRole('button', { name: 'Delete', exact: true }).click();
+  await askDelete(rowOf(card, REC_B.dns_rdata));
   await page.waitForTimeout(150);
-  await a.getByRole('button', { name: 'Cancel' }).click();
+  // Opening another row's Edit is the way away from a check still running.
+  await a.getByRole('button', { name: 'Edit', exact: true }).click();
+  await a.getByRole('button', { name: 'Cancel', exact: true }).click();
   gate.release();
   await page.waitForTimeout(300);
   await expect(card.getByRole('button', { name: 'Confirm delete' })).toHaveCount(0);
@@ -417,7 +424,7 @@ test('R1. Cancel stops a record check that is still running', async ({ page }) =
 test('R1. changing the zone stops a record check that is still running', async ({ page }) => {
   const gate = await holdCheck(page, REC_A.id);
   const card = await openTwoRecords(page);
-  await rowOf(card, REC_A.dns_rdata).getByRole('button', { name: 'Delete', exact: true }).click();
+  await askDelete(rowOf(card, REC_A.dns_rdata));
   await page.waitForTimeout(150);
   await pickOption(card.locator('select'), 'zone2');
   await expect(rowOf(card, REC_A.dns_rdata)).toBeVisible();
