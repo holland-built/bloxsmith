@@ -1074,14 +1074,15 @@ function SearchPage({ params }) {
   const inside = isWebsite(q) && internalName(q, mine.dns?.state === 'ok' ? rowsOf(mine.dns.body) : [])
   // Where Block this website goes. It leads only once DNS has answered and the
   // name is not inside the network; a DNS read that failed leaves it second.
-  // Until that is known it is not shown, and a later re-read (another account)
-  // keeps the place already given, so an open check is not thrown away.
+  // Until that is known it is not shown. After another account is switched to,
+  // it is not known again: the card keeps its place, so an open check is not
+  // thrown away, but Block does not lead until DNS has answered for that account.
   const settled = inside || ['ok', 'none', 'error', 'unsupported', 'na'].includes(mine.dns?.state)
   const decided = !isWebsite(q) ? null : !settled ? undefined : !inside && ['ok', 'none'].includes(mine.dns?.state) ? 'main' : 'minor'
-  const [placed, setPlaced] = useState({ q: null, at: null })
-  if (decided !== undefined && (placed.q !== q || placed.at !== decided) && !(placed.q === q && mine.dns?.state === 'loading')) setPlaced({ q, at: decided })
+  const [placed, setPlaced] = useState({ q: null, at: null, account: 0 })
+  if (decided !== undefined && (placed.q !== q || placed.at !== decided || placed.account !== account)) setPlaced({ q, at: decided, account })
   const blockAt = placed.q === q ? placed.at : null
-  const publicSite = blockAt === 'main'
+  const publicSite = blockAt === 'main' && placed.account === account
   const blockOff = kept ? 'Off while an earlier result is shown. Look it up again first.' : ''
 
   // Which sources are open. A reading opens its own and goes to it.
@@ -1130,7 +1131,7 @@ function SearchPage({ params }) {
           <div className="sr-main">
             {/* A name inside the network leads with its DNS answer; blocking it
                 as a website is offered below, not as the main button. */}
-            {publicSite && <WebsiteCheck q={q} off={blockOff} />}
+            {blockAt === 'main' && <WebsiteCheck q={q} off={blockOff} minor={!publicSite} />}
             {!publicSite && <><span className="site-tag">{inside ? 'Internal name' : tagOf(q, address)}</span><h2>{q}</h2></>}
             {summary && !placing && (
               <p data-dossier-summary className="sr-answer">
