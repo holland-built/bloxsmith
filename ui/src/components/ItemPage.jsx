@@ -4,7 +4,7 @@ import { isNoPermission, useApi, useViaScope, ViaScope } from '../lib/api.js'
 import { copyText, deleteHref, editRecordHref, itemActions } from '../lib/itemActions.js'
 import { useGroups } from '../lib/groups.js'
 import { heldState, holdFirst, holdNext, NOTHING_HELD } from '../lib/itemPaging.js'
-import { distinctHrefs, ITEM_WORDS, itemHref } from '../lib/itemHref.js'
+import { distinctHrefs, ITEM_WORDS, itemHref, rowPrint } from '../lib/itemHref.js'
 import { DASH } from '../lib/measured.js'
 import { formatTime, formatWhen } from '../lib/dates.js'
 import { fullWord, networkUse } from '../lib/networkUse.js'
@@ -94,8 +94,8 @@ function details(kind, r) {
     // The cache-time checks, as on the DNS zone list: a warning on Overview
     // opens this page, so the page says what the warning is about.
     ['Issues', hasIssues(r) ? <span key="i" style={{ color: ZONE_ISSUE_COLOR }}>{r.issues.map(issueWord).join(', ')}</span> : ttlChecked(r) ? 'None' : null],
-    ['Cache time', ttlValue(r.ttl) === null ? null : cacheTime(ttlValue(r.ttl))],
-    ['Remembers “not found” for', ttlValue(r.neg_ttl) === null ? null : cacheTime(ttlValue(r.neg_ttl))],
+    ['Default TTL', ttlValue(r.ttl) === null ? null : cacheTime(ttlValue(r.ttl))],
+    ['Negative TTL', ttlValue(r.neg_ttl) === null ? null : cacheTime(ttlValue(r.neg_ttl))],
     ['Type', r.primary_type],
     ['Turned on', r.disabled === true ? 'No' : r.disabled === false ? 'Yes' : null],
     ['Comment', r.comment],
@@ -337,9 +337,14 @@ function Item({ kind, q, space, view, id, pick, at, url, api }) {
   const [viaScope, keyVias] = useViaScope()
   const word = ITEM_WORDS[kind]
   const scope = space || view
-  // A choice made in the chooser: the row with that unreadable id, or the row
-  // at that place when nothing else told the rows apart.
-  const chosen = kind === 'site' ? null : at != null ? rows[at] ?? null : pick ? rows.find((r) => r.id === pick) ?? null : null
+  // A choice made in the chooser: the row with that unreadable id or that mark
+  // (rowPrint), which holds however the rows come back ordered. Only rows
+  // alike in every way are told apart by their place.
+  const chosen = kind === 'site' ? null : (() => {
+    const matches = pick ? rows.filter((r) => r.id === pick || rowPrint(r) === pick) : rows
+    if (at != null && matches.includes(rows[at])) return rows[at]
+    return pick ? matches[0] ?? null : null
+  })()
   const only = chosen || (kind !== 'site' && rows.length === 1 && !paging.more ? rows[0] : null)
   const name = (only && rowName(kind, only)) || q || id
 
@@ -391,7 +396,7 @@ function Item({ kind, q, space, view, id, pick, at, url, api }) {
             find: [r.name, r.comment, r.ip_address, r.type, r.dns_rdata],
             // Each choice opens its own page, never this list again.
             href: links[i],
-          })))(distinctHrefs(rows.map((r) => itemHref({ kind, value: rowName(kind, r) || q, id: r.id, ip: r.ip_address, space: kind === 'network' ? r.space_name || r.space : '', view: kind === 'zone' ? r.view_name || r.view : '' })), window.location.hash))}
+          })))(distinctHrefs(rows.map((r) => itemHref({ kind, value: rowName(kind, r) || q, id: r.id, ip: r.ip_address, space: kind === 'network' ? r.space_name || r.space : '', view: kind === 'zone' ? r.view_name || r.view : '' })), window.location.hash, rows.map(rowPrint)))}
         />
       </div>
     )

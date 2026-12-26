@@ -59,15 +59,35 @@ export function itemHref({ kind, value, id, space, view, ip } = {}) {
   return `#dossier?${p.toString()}`
 }
 
+// The fields that say which object a row is, and do not change as it runs
+// (not its status or when it was last seen).
+const STABLE = ['id', 'ip_address', 'display_name', 'name', 'location', 'comment', 'created_at', 'serial_number', 'ophid', 'legacy_id', 'host_type', 'site_id']
+
+/** A short mark for one row, the same however the rows are ordered. */
+export function rowPrint(row) {
+  const text = STABLE.map((k) => clean(row?.[k])).join('\u0001')
+  let h = 5381
+  for (let i = 0; i < text.length; i++) h = ((h * 33) ^ text.charCodeAt(i)) >>> 0
+  return `r-${h.toString(36)}`
+}
+
 /**
  * A chooser's links, each one different and none of them the chooser's own
  * address (`self`), so picking a row can never open the same list again. A
- * link that would is told apart by the row's place in the list (`at`).
+ * link that would is told apart by its row's mark (`prints`, from rowPrint),
+ * which still finds that row when the list comes back in another order. Only
+ * rows alike in every one of those fields fall back to their place (`at`).
  */
-export function distinctHrefs(hrefs, self) {
-  const count = new Map()
-  for (const h of hrefs) count.set(h, (count.get(h) ?? 0) + 1)
-  return hrefs.map((h, i) => (h && (h === self || count.get(h) > 1) ? `${h}&at=${i}` : h))
+export function distinctHrefs(hrefs, self, prints = []) {
+  const count = (list) => {
+    const m = new Map()
+    for (const h of list) m.set(h, (m.get(h) ?? 0) + 1)
+    return m
+  }
+  const first = count(hrefs)
+  const marked = hrefs.map((h, i) => (h && (h === self || first.get(h) > 1) && prints[i] && !/[?&]pick=/.test(h) ? `${h}&pick=${encodeURIComponent(prints[i])}` : h))
+  const second = count(marked)
+  return marked.map((h, i) => (h && (h === self || second.get(h) > 1) ? `${h}&at=${i}` : h))
 }
 
 /** An address block has no item page; its link opens it in Edit anything else. */

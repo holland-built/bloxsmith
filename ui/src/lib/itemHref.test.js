@@ -77,6 +77,14 @@ test('every choice of two same-named servers opens its own page', async () => {
   assert.ok(!out.includes(self))
   assert.equal(out[2], same[2])
   assert.equal(out[0], `${self}&at=0`)
+  // Rows that differ in a lasting field are told apart by it, not by place.
+  const { rowPrint } = await import('./itemHref.js')
+  const dallas = { display_name: 'twin', location: 'Dallas', status: 'online' }
+  const austin = { display_name: 'twin', location: 'Austin' }
+  assert.equal(rowPrint(dallas), rowPrint({ ...dallas, status: 'offline' }))
+  assert.notEqual(rowPrint(dallas), rowPrint(austin))
+  const marked = distinctHrefs([self, self], self, [rowPrint(dallas), rowPrint(austin)])
+  assert.deepEqual(marked, [`${self}&pick=${rowPrint(dallas)}`, `${self}&pick=${rowPrint(austin)}`])
   assert.equal(parseItem({ kind: 'server', q: 'twin', at: '1' }).at, 1)
   assert.equal(parseItem({ kind: 'server', q: 'twin', at: 'x' }).at, null)
 })

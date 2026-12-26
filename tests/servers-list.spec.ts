@@ -186,7 +186,12 @@ for (const [what, ids] of [['unusable ids', ['odd-a', 'odd-b']], ['no ids', [und
   test(`two servers with one name, no address and ${what} each open their own page`, async ({ page }) => {
     await installBaselineWorld(page);
     const twin = (id: string | undefined, loc: string) => ({ ...SERVER, id, display_name: 'twin-host', ip_address: '', location: loc });
-    await page.route('**/api/item/server?*', (r) => json(r, { availability: 'ok', rows: [twin(ids[0], 'Dallas'), twin(ids[1], 'Austin')] }));
+    // The second read comes back in the other order: the choice must still hold.
+    let reads = 0;
+    await page.route('**/api/item/server?*', (r) => {
+      const rows = [twin(ids[0], 'Dallas'), twin(ids[1], 'Austin')];
+      return json(r, { availability: 'ok', rows: reads++ ? rows.reverse() : rows });
+    });
     await page.goto('/#dossier?kind=server&q=twin-host');
     const chooser = page.locator('[data-item-chooser]');
     const links = chooser.getByRole('link');

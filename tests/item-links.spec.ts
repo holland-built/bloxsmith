@@ -176,8 +176,8 @@ test('a zone page says why its cache time is a problem and opens its records', a
   const zone = page.locator('[data-item-page="zone"]');
   const details = zone.locator('[data-item-details]');
   await expect(details).toContainText('remembers "not found" too long');
-  await expect(details).toContainText('Remembers “not found” for1 day');
-  await expect(details).toContainText('Cache time8 hours');
+  await expect(details).toContainText('Negative TTL1 day');
+  await expect(details).toContainText('Default TTL8 hours');
   await expect(zone.locator('[data-zone-why]')).toContainText('Over 1 hour counts as too long.');
   await expect(zone.getByRole('link', { name: 'Edit its records' })).toHaveAttribute('href', /job=records&zone=aws\.private&view=Internal\+DNS&zone_id=dns%2Fauth_zone%2Fz9/);
 });
