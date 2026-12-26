@@ -158,7 +158,7 @@ test.describe('Changes', () => {
     await installBaselineWorld(page);
     await page.goto('/#changes');
     const cap = page.locator('[data-changes-cap]');
-    await expect(cap).toContainText("Showing only changes from the 500 most recent events in the last 24 hours, newest first. Older events from these 24 hours aren't on this screen.");
+    await expect(cap).toContainText("Showing only the 500 most recent changes in the last 24 hours, newest first. Older changes from these 24 hours exist but aren't on this screen.");
     await expect(page.getByText('older rows not read')).toHaveCount(0);
     await expect(page.getByText(/Only the 500 most recent/)).toHaveCount(0);
   });
