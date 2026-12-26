@@ -7,7 +7,7 @@ import { useApi } from '../../lib/api.js'
 import { changeWords, isAutomatic, resultWord, whoName } from '../../lib/auditWords.js'
 import { isFailure, recentLines, ROW_CAP, shortActor } from '../../lib/changes.js'
 import { formatTime, formatDay, updatedWords } from '../../lib/dates.js'
-import { ageWords } from '../../lib/inboxRows.js'
+import { ageWords, foldProblems } from '../../lib/inboxRows.js'
 import { useTick } from './useTick.js'
 import './Briefing.css'
 
@@ -82,7 +82,7 @@ function Recent() {
   </section>
 }
 
-// Up to this many problems show at once; the rest open in place.
+// Up to this many lines show at once; further notes open in place.
 const SHOWN = 5
 
 export default function Briefing({ board, list, incidentDetails }) {
@@ -97,7 +97,9 @@ export default function Briefing({ board, list, incidentDetails }) {
   const { rows, head, count: menuCount } = list
   const at = board.inventory.readAtRef.current
   const header = document.getElementById('calm-time')
-  const shown = all ? rows : rows.slice(0, SHOWN)
+  // Folded, only notes go behind "Show N more": a warning is never hidden.
+  const folded = foldProblems(rows, SHOWN)
+  const shown = all ? rows : folded.shown
   useEffect(() => setProblemCount(menuCount), [menuCount])
   return <>
     {header && at && createPortal(board.inventory.stale ? 'Earlier inventory' : updatedWords(at, now), header)}
@@ -107,8 +109,8 @@ export default function Briefing({ board, list, incidentDetails }) {
     </p>
     {!!rows.length && <section className="ov-lines" aria-label="Needs attention">
       {shown.map(r => <Problem key={account + ':' + r.key} row={r} now={now} />)}
-      {rows.length > SHOWN && <button type="button" className="ov-more" aria-expanded={all} onClick={() => setAll(!all)}>
-        {all ? 'Show fewer' : `Show ${rows.length - SHOWN} more`}</button>}
+      {folded.hidden.length > 0 && <button type="button" className="ov-more" aria-expanded={all} onClick={() => setAll(!all)}>
+        {all ? 'Show fewer' : `Show ${folded.hidden.length} more`}</button>}
     </section>}
     {incidentDetails}
     <Recent />

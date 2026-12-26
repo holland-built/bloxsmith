@@ -179,3 +179,17 @@ test('the setup check line stays when its offline host is not one the inventory 
   assert.equal(otherPageRows({ setup: { checks: [{ ...setup.checks[0], items: [{ name: 'gm' }] }] }, offline }).length, 1)
   assert.deepEqual(otherPageRows({ setup, offline: [{ id: 'infra/host/gm', name: 'gm' }] }), [])
 })
+
+// UX round 4, item 4: "Show 2 more" hid two high setup problems below the
+// cutoff. Folding hides notes only; everything that needs you stays in view.
+test('folding the Overview list never hides a warning, only notes', async () => {
+  const { foldProblems } = await import('./inboxRows.js')
+  const rows = ['crit', 'warn', 'warn', 'warn', 'warn', 'warn', 'note', 'note'].map((sev, i) => ({ key: `r${i}`, sev }))
+  const { shown, hidden } = foldProblems(rows, 5)
+  assert.deepEqual(shown.map((r) => r.key), ['r0', 'r1', 'r2', 'r3', 'r4', 'r5'])
+  assert.deepEqual(hidden.map((r) => r.key), ['r6', 'r7'])
+  const few = foldProblems([{ key: 'a', sev: 'warn' }, { key: 'b', sev: 'note' }], 5)
+  assert.deepEqual([few.shown.length, few.hidden.length], [2, 0])
+  const notes = foldProblems(['note', 'note', 'note', 'note', 'note', 'note'].map((sev, i) => ({ key: `n${i}`, sev })), 5)
+  assert.deepEqual([notes.shown.length, notes.hidden.length], [5, 1])
+})

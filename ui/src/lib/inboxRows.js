@@ -207,3 +207,14 @@ function problemLink(r, hosts) {
   if (svc) return { href: `#infra?service=${encodeURIComponent(svc)}&status=down`, action: 'Open servers' }
   return r.href ? { href: r.href, action: r.action && r.action !== 'Open' ? r.action.replace(/^View /, 'Open ') : 'Open' } : { href: null, action: 'Open issue' }
 }
+
+/**
+ * The Overview list folded to `limit` lines. Only notes fold: a warning or a
+ * critical line always shows, so the count above the list matches what is in
+ * view (UX round 4: "Show 2 more" hid two high setup problems).
+ */
+export function foldProblems(rows, limit) {
+  const list = Array.isArray(rows) ? rows : []
+  const shown = list.filter((r, i) => i < limit || r.sev !== 'note')
+  return { shown, hidden: list.filter((r) => !shown.includes(r)) }
+}
