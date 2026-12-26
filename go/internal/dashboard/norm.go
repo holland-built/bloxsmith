@@ -168,6 +168,7 @@ func normZones(raw []any, viewMap map[string]string) []map[string]any {
 			"issues":        issuesV,
 			"anomaly":       anomalyV,
 			"dnssec_status": getStr(z["dnssec_status"]),
+			"dnssec_keys":   ZoneKeySchedule(z["dnssec_keys"]),
 			"cloud":         cloud,
 			"cloud_detail":  cloudDetail,
 		})
@@ -412,6 +413,22 @@ func normAudit(raw []any) []map[string]any {
 			"resource_id":   orStr(l["resource_id"], ""),
 			"result":        result,
 		})
+	}
+	return out
+}
+
+// ZoneKeySchedule keeps just the metadata needed to match the rollover
+// schedule to a key status. Never forward the Portal's public_key.
+func ZoneKeySchedule(raw any) []map[string]any {
+	var out []map[string]any
+	for _, entry := range asSlice(raw) {
+		key := asMap(entry)
+		id, ok := key["key_id"].(float64)
+		kind, _ := key["type"].(string)
+		when, _ := key["next_rollover_event"].(string)
+		if ok && (kind == "KSK" || kind == "ZSK") {
+			out = append(out, map[string]any{"type": kind, "key_id": id, "next_rollover_event": when})
+		}
 	}
 	return out
 }
