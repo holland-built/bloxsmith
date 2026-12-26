@@ -214,7 +214,7 @@ export default function Infra() {
         target={servicesAsked ? 'infra-service-health' : hostStatus ? 'infra-host-inventory' : null} tabs={[
           { id: 'servers', name: 'Servers', asked: downService && JSON.stringify([hp, repeat]), children: <>
             {downService && <ServicesDown key={downService} service={downService} feed={svcHealth} />}
-            <ServerList triage={hostTriage} services={svcHealth} metrics={hostMetrics} maintenance={maintOk && maintEnabled}
+            <ServerList triage={hostTriage} services={svcHealth} metrics={hostMetrics} maintenance={maintOk && maintEnabled} find={hp.find || ''}
               links={<><a href="#assets">Discovered devices</a><a href="#infra?focus=service-status">Service health</a></>} />
             <p className="text-copy"><Discovered feed={discovery} /></p>
           </> },

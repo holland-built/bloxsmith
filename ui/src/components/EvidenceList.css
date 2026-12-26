@@ -74,6 +74,9 @@
 .item-head .item-actions { margin-top: 0; }
 .item-head h1 { min-width: 0; overflow-wrap: anywhere; }
 .item-head p { flex-basis: 100%; color: var(--color-muted); font-size: var(--text-copy); }
+.item-head .item-back { flex-basis: 100%; text-decoration: none; }
+.item-head .item-back::before { content: "\2190\00a0" / ""; }
+.item-head .item-back:hover { text-decoration: underline; }
 .item-card { border-top: 1px solid var(--color-card-border); padding: 20px 0; }
 .item-panes { display: grid; grid-template-columns: minmax(0, 1.28fr) minmax(0, 1fr); gap: 24px 48px; align-items: start; }
 .item-left { display: flex; align-items: baseline; gap: 7px; margin-top: 18px; color: var(--color-muted); }
