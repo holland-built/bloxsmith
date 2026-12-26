@@ -331,7 +331,7 @@ function EventPill({ event, read }) {
       className="inline-block rounded-full px-2.5 py-0.5 text-note font-medium"
       style={{ background: `var(--pill-${routine ? 'neutral' : pill}-bg)`, color: `var(--pill-${routine ? 'neutral' : pill}-fg)` }}
     >
-      {read ? 'Read only' : event ? eventWord(event) : '—'}
+      {read ? 'Looked, no change' : event ? eventWord(event) : '—'}
     </span>
   )
 }
