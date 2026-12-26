@@ -5,7 +5,7 @@ import { setProblemCount } from '../../lib/problemCount.js'
 import { createPortal } from 'react-dom'
 import { useApi } from '../../lib/api.js'
 import { changeWords, isAutomatic, resultWord, whoName } from '../../lib/auditWords.js'
-import { isFailure, recentLines, shortActor } from '../../lib/changes.js'
+import { isFailure, recentLines, ROW_CAP, shortActor } from '../../lib/changes.js'
 import { formatTime, formatDay, updatedWords } from '../../lib/dates.js'
 import { ageWords, attentionRows } from '../../lib/inboxRows.js'
 import { allClear, headingWords, measuredNetworks, pageVerdict, rankProblems, uncheckedServices, unsureHosts } from './model.js'
@@ -43,7 +43,7 @@ function Recent() {
   return <section className="ov-recent">
     <h2>Latest changes <a href="#history">All history</a></h2>
     {audit.error || audit.data?.status === 'error' || audit.data?.permission_denied ? <p>Couldn’t read changes</p> :
-      !lines.length ? <p>{audit.loading ? 'Checking…' : 'No recent changes'}</p> :
+      !lines.length ? <p>{audit.loading ? 'Checking…' : audit.data?.truncated ? `No changes in the latest ${ROW_CAP} events` : 'No recent changes'}</p> :
         <div className="ov-lines">{lines.map(({ row: r, auto }, i) => auto ?
           <div className="ov-change" data-automatic="" key="auto">
             <small title={formatDay(auto.newestTs)}>{formatTime(auto.newestTs)}</small>

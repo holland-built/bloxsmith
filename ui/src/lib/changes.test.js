@@ -590,3 +590,12 @@ test('an account check is not a change', async () => {
   const { recentLines } = await import("./changes.js")
   assert.deepEqual(recentLines(rows).map((l) => l.row.resource), ['subnet'])
 })
+
+// Codex review of UX round 1: account checks are left out after the server's
+// 500-row limit, so a full page of them used to say "Nothing changed" when an
+// older change could be past the limit.
+test('an empty list says nothing changed only when nothing was cut off', async () => {
+  const { emptyFeedWords } = await import('./changes.js')
+  assert.equal(emptyFeedWords({ truncated: false }), 'Nothing changed in the last 24 hours.')
+  assert.equal(emptyFeedWords({ truncated: true }), "No changes in the latest 500 events. Older events from these 24 hours weren't read.")
+})

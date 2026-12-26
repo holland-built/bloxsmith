@@ -128,6 +128,17 @@ export function capNotice(payload) {
   }
 }
 
+/**
+ * What an empty list says. Account checks are left out after the server's
+ * ROW_CAP (isAccountCheck), so when the read was cut off an empty list cannot
+ * say nothing changed: an older change may be past the limit.
+ */
+export function emptyFeedWords(payload) {
+  return payload?.truncated === true
+    ? `No changes in the latest ${ROW_CAP} events. Older events from these 24 hours weren't read.`
+    : 'Nothing changed in the last 24 hours.'
+}
+
 /** The same limit on the people read behind the tiles, in its own words. */
 export function peopleCapNotice(payload, listed) {
   const capped = payload?.truncated === true
