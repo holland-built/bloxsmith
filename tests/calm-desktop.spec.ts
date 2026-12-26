@@ -19,9 +19,10 @@ test('Desktop dashboard and inline record preview', async ({ page }) => {
   await expect(page.locator('.ov-change[data-automatic]')).toContainText('5 changes since')
   // The side menu's amber count is the heading's count. The named security
   // event sits inside the one security line, not a line of its own. The
-  // baseline's failing device sync and high setup problem are two of them.
-  await expect(page.locator('.ov-status')).toContainText('8 things need you')
-  await expect(page.locator('.calm-side [data-menu-count]')).toHaveText('8')
+  // baseline's failing device sync is one of them; its high setup problem is
+  // the offline host already listed, so it is not counted twice.
+  await expect(page.locator('.ov-status')).toContainText('7 things need you')
+  await expect(page.locator('.calm-side [data-menu-count]')).toHaveText('7')
   await expect(page.locator('#calm-time')).toContainText('Updated')
   await page.evaluate(() => document.fonts.ready)
   if (process.env.EXPORT_MOCK_SCREENS) console.log('SNAPoverview='+(await page.screenshot()).toString('base64'))

@@ -1,5 +1,5 @@
 - group:
-  - text: Morning review 8 things to look at
+  - text: Morning review 7 things to look at
   - button "Copy":
     - text: ""
     - status
@@ -9,16 +9,16 @@
   - status
   - region "This morning":
     - status:
-      - heading "8 things to look at" [level=2]
+      - heading "7 things to look at" [level=2]
     - list:
       - listitem:
         - link "baseline-host-c is not online":
           - /url: "#dossier?kind=server&q=baseline-host-c&id=infra%2Fhost%2Fbaseline-3"
       - listitem:
-        - link "3 critical or high security events":
+        - link "3 critical or high security events in the last hour":
           - /url: "#security?severity=high"
       - listitem:
-        - link "10.30.0.0/24 is 98% full":
+        - link "10.30.0.0/24 is nearly full":
           - /url: "#dossier?kind=network&q=10.30.0.0%2F24&id=ipam%2Fsubnet%2Fbaseline-3"
       - listitem:
         - link "10.20.0.0/24 is 85% full":
@@ -29,9 +29,6 @@
       - listitem:
         - link "1 device sync failing":
           - /url: "#assets?tab=connections"
-      - listitem:
-        - link "1 high setup problem":
-          - /url: "#best-practices?severity=high"
       - listitem:
         - 'link "DHCP services: 1 of 2 up"':
           - /url: "#infra?service=DHCP&status=down"
