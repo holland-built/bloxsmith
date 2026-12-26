@@ -25,7 +25,7 @@ const ok = (rows: object[], more = {}) => ({ availability: 'ok', rows, truncated
 type Reply = object | ((r: Route, url: URL) => unknown);
 const PATHS: Record<string, string> = {
   devices: '**/api/csp/assets?*', dns: '**/api/search/dns?*', ipam: '**/api/search/ipam?*', subnet: '**/api/search/subnet?*', threat: '**/api/dossier?*',
-  kentik: '**/api/kentik/traffic?*', history: '**/api/csp/ip-history?*', detail: '**/api/csp/asset-detail?*', space: '**/api/item/space?*', matches: '**/api/threat-lookup?*',
+  kentik: '**/api/kentik/traffic?*', history: '**/api/csp/ip-history?*', detail: '**/api/csp/asset-detail?*', space: '**/api/ipam/spaces*', matches: '**/api/threat-lookup?*',
 };
 async function world(page: Page, over: Record<string, Reply> = {}) {
   const fx = await installBaselineWorld(page);
@@ -283,15 +283,18 @@ test('7: one address in two IP spaces shows both, each by its name', async ({ pa
   const { asked } = await world(page, {
     ipam: ok([{ id: 'a', address: IP, state: 'used', space: SPACE_A }, { id: 'b', address: IP, state: 'free', space: SPACE_B }]),
     subnet: ok([{ id: 's1', address: '10.1.2.0', cidr: 24, name: 'branch-lan', space: SPACE_A }, { id: 's2', address: '10.1.0.0', cidr: 16, name: 'lab-lan', space: SPACE_B }]),
-    space: (_r, u) => ok([{ id: u.searchParams.get('id'), name: u.searchParams.get('id') === SPACE_A ? 'Branches' : 'Lab' }]),
+    space: { spaces: [{ id: SPACE_A, name: 'Branches' }, { id: SPACE_B, name: 'Lab' }, { id: 'ipam/ip_space/other', name: 'Other' }] },
   });
+  const lists: string[] = [];
+  page.on('request', (r) => { if (new URL(r.url()).pathname === '/api/ipam/spaces') lists.push(r.url()); });
   await open(page);
   const spaces = page.locator('[data-address-spaces]');
   await expect(spaces).toContainText('This address is in 2 IP spaces.');
   const items = spaces.getByRole('listitem');
-  // The names are read by themselves: a shortened id cannot tell two spaces apart.
+  // The names come from one read of the account's IP spaces: a shortened id cannot tell two spaces apart.
   await expect(items).toHaveText([/10\.1\.2\.0\/24 \(branch-lan\) · used.*IP space Branches/, /10\.1\.0\.0\/16 \(lab-lan\) · free.*IP space Lab/]);
-  expect(asked.filter((a) => a.includes('/api/item/space')).length).toBe(2);
+  expect(lists).toHaveLength(1);
+  expect(asked.filter((a) => a.includes('/api/item/space')).length).toBe(0);
   await expect(spaces.getByRole('button', { name: 'Show its name' })).toHaveCount(0);
   await expect(items.nth(0).getByRole('link')).toHaveText('Branches');
   await expect(items.nth(1).getByRole('link')).toHaveText('Lab');
