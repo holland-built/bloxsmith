@@ -427,7 +427,11 @@ func ZoneKeySchedule(raw any) []map[string]any {
 		kind, _ := key["type"].(string)
 		when, _ := key["next_rollover_event"].(string)
 		if ok && (kind == "KSK" || kind == "ZSK") {
-			out = append(out, map[string]any{"type": kind, "key_id": id, "next_rollover_event": when})
+			meta := map[string]any{"type": kind, "key_id": id, "next_rollover_event": when}
+			if status, ok := key["status"].(string); ok {
+				meta["status"] = status
+			}
+			out = append(out, meta)
 		}
 	}
 	return out

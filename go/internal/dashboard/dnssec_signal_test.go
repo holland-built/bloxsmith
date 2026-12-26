@@ -195,10 +195,10 @@ func TestPublicName(t *testing.T) {
 func TestZoneKeySchedule(t *testing.T) {
 	rows := normZones([]any{map[string]any{
 		"dnssec_status": "SIGNED", "fqdn": "signed.example.",
-		"dnssec_keys": []any{map[string]any{"type": "ZSK", "key_id": float64(12), "public_key": "omit", "next_rollover_event": "2027-01-02T03:04:05Z"}},
+		"dnssec_keys": []any{map[string]any{"type": "ZSK", "key_id": float64(12), "status": "ACTIVE", "public_key": "omit", "next_rollover_event": "2027-01-02T03:04:05Z"}},
 	}}, nil)
 	keys, _ := rows[0]["dnssec_keys"].([]map[string]any)
-	if len(keys) != 1 || len(keys[0]) != 3 || keys[0]["next_rollover_event"] != "2027-01-02T03:04:05Z" || keys[0]["key_id"] != float64(12) || keys[0]["type"] != "ZSK" {
+	if len(keys) != 1 || len(keys[0]) != 4 || keys[0]["status"] != "ACTIVE" || keys[0]["next_rollover_event"] != "2027-01-02T03:04:05Z" || keys[0]["key_id"] != float64(12) || keys[0]["type"] != "ZSK" {
 		t.Fatalf("wrong key metadata %v", keys)
 	}
 }
