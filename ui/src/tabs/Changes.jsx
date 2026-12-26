@@ -169,15 +169,19 @@ function History({ who }) {
               {peopleCap.capped && <CapNote data-changes-people-cap="" text={peopleCap.text}>{peopleCap.short}</CapNote>}
             </div>
           </section>
-        {state === 'loading' ? <Skeleton h={250} />
+        {/* A pressed count lists the rows of the read it counted, whatever the
+            main list's own read is doing, so a count never opens an empty list. */}
+        {picked ? (groups.length === 0
+          ? <p className="calm-none">None left in the list. <button type="button" className="text-link" onClick={() => setPick('')}>Show everything</button></p>
+          : <>
+            <p data-changes-picked=""><button type="button" className="text-link" onClick={() => setPick('')}>Showing {PICK_WORDS[pick]} · Show everything</button></p>
+            <Feed onWho={v => { setPick(''); setActor(v); setFind(v) }} groups={groups} whole />
+          </>)
+          : state === 'loading' ? <Skeleton h={250} />
           : state === 'unavailable' ? <FeedUnavailable label="Couldn't load The list of changes" reason={refused ? NO_PERMISSION : undefined} />
             : state === 'empty' ? <p className="calm-none">{emptyFeedWords(data)}</p>
-              : picked && groups.length === 0 ? <p className="calm-none">None left in the list. <button type="button" className="text-link" onClick={() => setPick('')}>Show everything</button></p>
               : groups.length === 0 ? <p className="calm-none">Nothing matches. <button type="button" className="text-link" onClick={() => setFind('')}>Show everything</button></p>
-                : <>
-                  {picked && <p data-changes-picked=""><button type="button" className="text-link" onClick={() => setPick('')}>Showing {PICK_WORDS[pick]} · Show everything</button></p>}
-                  <Feed onWho={v => { setPick(''); setActor(v); setFind(v) }} groups={groups} whole={!!find.trim() || !!picked} />
-                </>}
+                : <Feed onWho={v => { setPick(''); setActor(v); setFind(v) }} groups={groups} whole={!!find.trim()} />}
       </>}
     </div>
   )
@@ -227,6 +231,7 @@ function NotabilityBand({ band, listed, pick, onPick }) {
 
 // What the list says it shows once a count is pressed.
 const PICK_WORDS = { deletions: 'deletions by people', failures: 'failed changes by people', outOfHours: 'changes by people out of hours' }
+const PICK_ONE = { deletions: 'deletion by people', failures: 'failed change by people', outOfHours: 'change by people out of hours' }
 
 const TILE_LABEL = {
   deletions: 'Deletions by people',
@@ -286,7 +291,7 @@ function BandCell({ cell, listed, on, onPick }) {
           </>
         ) : populated && PICK_WORDS[cell.key] ? (
           // Pressing the count lists those changes; pressing it again shows everything.
-          <button type="button" className="chg-pick" aria-pressed={on} aria-label={`${on ? 'Showing' : 'Show'} the ${cell.count}${cell.atLeast ? '+' : ''} ${PICK_WORDS[cell.key]}`} onClick={() => onPick(cell.key)}>
+          <button type="button" className="chg-pick" aria-pressed={on} aria-label={`${on ? 'Showing' : 'Show'} the ${cell.count}${cell.atLeast ? '+' : ''} ${(cell.count === 1 && !cell.atLeast ? PICK_ONE : PICK_WORDS)[cell.key]}`} onClick={() => onPick(cell.key)}>
             {`${cell.count}${cell.atLeast ? '+' : ''}`}
           </button>
         ) : (

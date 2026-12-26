@@ -590,3 +590,19 @@ test('each change names its item, and a count of deletions lists only those', as
   await page.getByRole('button', { name: /Showing deletions by people · Show everything/ }).click();
   await expect(table.locator('th[scope="row"]')).toHaveCount(4);
 });
+
+// Review round: the count and the list it opens come from the same read, so a
+// count still lists its changes when the main list could not be read.
+test('a count lists its changes even when the main list failed to load', async ({ page }) => {
+  const people = [row({ id: 'd1', user: 'pat@example.com', who_kind: 'person', ts: agoIso(10 * 60 * 1000), action: 'DELETE', resource: 'dnsrecord', resource_name: 'old.corp.example.' })];
+  await page.route('**/api/csp-audit*', (route) => route.request().url().includes('kind=people')
+    ? fulfillJson(route, { count: 1, rows: people, status: 'ok', truncated: false })
+    : fulfillJson(route, { status: 'error', rows: [], reason: 'timed out' }));
+  await page.goto('/#history');
+  await expect(page.getByText("Couldn't load The list of changes")).toBeVisible();
+  await band(page, 'deletions').getByRole('button', { name: 'Show the 1 deletion by people' }).click();
+  const table = feedTable(page);
+  await expect(table.locator('th[scope="row"]')).toHaveCount(1);
+  await expect(table.getByRole('cell', { name: 'old.corp.example.' })).toBeVisible();
+  await expect(page.getByText("Couldn't load The list of changes")).toHaveCount(0);
+});
