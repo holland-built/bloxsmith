@@ -1,5 +1,5 @@
 - main "Overview page":
-  - paragraph: 8 things need you Checked 2 zones, 3 networks, 3 servers · Security and Hosts not fully checked
+  - paragraph: 8 things need you Checked 2 zones, 3 networks, 3 servers · Security and Hosts not fully checked · Setup check not fully checked
   - region "Needs attention":
     - link /baseline-host-c is not online \d+\.\d+\.0\.2 Open server/:
       - /url: "#dossier?kind=server&q=baseline-host-c&id=infra%2Fhost%2Fbaseline-3"

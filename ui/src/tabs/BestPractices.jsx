@@ -172,11 +172,10 @@ function CheckSetup({ account }) {
           <Card key="bp-checks" panelId="bp-checks" via={api.via} span={6} className="net-list bp-list" panelName="Checks">
             {checks ? (
               <EvidenceList
-                stateKey="best-practices"
-                start={high ? { find: 'high', group: GROUP.problem } : undefined}
+                stateKey={high ? 'best-practices-high' : 'best-practices'}
                 label="Checks"
-                summary="Problems first, then the checks that couldn't tell, then what passed."
-                rows={checkRows(checks)}
+                summary={high ? <>High problems to fix only. <a className="text-link underline" href="#best-practices">Show every check</a></> : "Problems first, then the checks that couldn't tell, then what passed."}
+                rows={checkRows(high ? checks.filter((c) => c.status === 'problem' && c.severity === 'high') : checks)}
                 alwaysFind
                 findLabel="Find a check or an affected item"
                 groupLabel="All results"

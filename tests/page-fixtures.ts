@@ -1101,9 +1101,10 @@ export const ALL_PAGES = '*';
  * two, so a test that counts Overview's lines for one cause quiets them.
  */
 export async function quietElsewhere(page: Page) {
-  await page.route('**/api/csp/asset-connectors', (r) => json(r, { availability: 'ok', counts: {}, connectors: [] }));
-  await page.route('**/api/best-practices', (r) => json(r, { checks: [] }));
-  await page.route('**/api/insights-v2', (r) => json(r, { data: [] }));
+  await page.route('**/api/csp/asset-connectors*', (r) => json(r, { availability: 'ok', counts: {}, connectors: [] }));
+  // A reply with no checks proves nothing, so one check that passed.
+  await page.route('**/api/best-practices*', (r) => json(r, { checks: [{ id: 'quiet', severity: 'high', status: 'passed', title: 'Nothing to fix', items: [] }] }));
+  await page.route('**/api/insights-v2*', (r) => json(r, { data: [] }));
 }
 
 /** Overview with nothing open but what the inventory and the events say: Morning review counts its list. */

@@ -38,9 +38,24 @@ export function morningCounts(board) {
  * What this page found: Overview's own list, less its notes, so the two pages
  * name and count the same things. `list` is what overviewList gives.
  */
-export const morningProblems = (list) => (list?.rows ?? []).filter((r) => r.sev !== 'note')
+export function morningProblems(list) {
+  const rows = (list?.rows ?? []).filter((r) => r.sev !== 'note')
+  const where = whereOf(rows.filter((r) => r.network).map((r) => r.network))
+  return rows.map((r) => ({ key: r.key, title: line(r, where), href: r.href }))
+}
+// Each line whole on its own, as it reads when copied or printed: which of two
+// networks with one address, and the time the events were counted over.
+function line(r, where) {
+  if (r.network) {
+    const said = where(r.network)
+    const cidr = `${cidrOf(r.network)}${said ? ` (${said})` : ''}`
+    return r.use.state === 'crit' ? `${cidr} is ${r.use.pct >= 100 ? 'full' : 'nearly full'}` : `${cidr} is ${r.use.pct}% full`
+  }
+  if (r.key === 'security') return `${r.title} ${/^in /.test(r.window ?? '') ? `${r.window}, within the last hour` : 'in the last hour'}`
   // A zone's line is its name: what is wrong with it is said beside it.
-  .map((r) => ({ key: r.key, title: r.action === 'Open zone' && r.sub ? `${r.title}: ${r.sub}` : r.title, href: r.href }))
+  if (r.action === 'Open zone' && r.sub) return `${r.title}: ${r.sub}`
+  return r.title.replace(/\bsubnet(s?)\b/g, 'network$1')
+}
 
 const SOURCE_WORDS = {
   failed: (s) => (isRefused(s) ? `${s.title}: this account is not allowed to read it.` : `${s.title} could not be read.`),

@@ -18,12 +18,13 @@ function Sign({ critical, size = 20 }) {
   </svg>
 }
 
-// Shown in a folded line before "and N more" links to the whole list.
+// Zones shown before "Show N more", which opens the rest in place.
 const ZONES_SHOWN = 10
 
 /** Many zones with one issue: one line, then each zone with its DNS view, one click away. */
 function Group({ row, age }) {
-  const zones = row.zones.slice(0, ZONES_SHOWN)
+  const [all, setAll] = useState(false)
+  const zones = all ? row.zones : row.zones.slice(0, ZONES_SHOWN)
   return <div data-problem={row.key} data-group="">
     <div className="ov-line ov-group-head">
       <Sign critical={row.sev === 'crit'} />
@@ -31,10 +32,11 @@ function Group({ row, age }) {
       <small data-age="">{age}</small>
       <a className="ov-go" href={row.href}>{row.action}</a>
     </div>
-    <ul className="ov-group" style={{ gridTemplateRows: `repeat(${Math.ceil((zones.length + (row.zones.length > zones.length)) / 2)}, auto)` }}>
+    <ul className="ov-group" style={{ gridTemplateRows: `repeat(${Math.ceil(zones.length / 2)}, auto)` }}>
       {zones.map(z => <li key={z.href ?? z.name}><a href={z.href}>{z.name}</a>{z.view && <small>{z.view}</small>}</li>)}
-      {row.zones.length > zones.length && <li><a href={row.href}>and {(row.zones.length - zones.length).toLocaleString()} more</a></li>}
     </ul>
+    {row.zones.length > ZONES_SHOWN && <button type="button" className="ov-more" aria-expanded={all} onClick={() => setAll(!all)}>
+      {all ? 'Show fewer' : `Show ${(row.zones.length - ZONES_SHOWN).toLocaleString()} more`}</button>}
   </div>
 }
 
