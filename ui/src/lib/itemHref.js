@@ -29,6 +29,14 @@ export const MENU_KINDS = ['space', 'block', 'network', 'address', 'zone', 'site
 
 const clean = (v) => (v == null ? '' : String(v).trim())
 
+// The object kind an id must carry for the item page to read it, the same
+// list as itemIDPrefix in go/internal/server/item.go. A server row's id is not
+// always one: the Servers list linked one that is not, and every name there
+// opened "that is not the id of a server". An id of another shape is left out,
+// so the page finds the item by its name.
+const ID_PREFIX = { server: 'infra/host/', record: 'dns/record/', network: 'ipam/subnet/', space: 'ipam/ip_space/', zone: 'dns/auth_zone/' }
+const usableId = (kind, id) => (ID_PREFIX[kind] && !id.startsWith(ID_PREFIX[kind]) ? '' : id)
+
 // A placeholder a table prints for "nothing here" is not a name to link.
 const BLANKS = new Set(['', '—', '–', '-'])
 
@@ -41,7 +49,7 @@ export function itemHref({ kind, value, id, space, view } = {}) {
   p.set('q', q)
   if (clean(space)) p.set('space', clean(space))
   if (clean(view)) p.set('view', clean(view))
-  if (clean(id)) p.set('id', clean(id))
+  if (usableId(kind, clean(id))) p.set('id', clean(id))
   return `#dossier?${p.toString()}`
 }
 

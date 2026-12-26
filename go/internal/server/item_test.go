@@ -3,6 +3,7 @@ package server
 import (
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"strings"
 	"testing"
 )
@@ -216,6 +217,30 @@ func TestServerAndRecordItems(t *testing.T) {
 		d.itemGet(rr, req)
 		if body := decodeBody(t, rr); body["availability"] != "ok" {
 			t.Errorf("%s: %v", c.kind, body)
+		}
+	}
+}
+
+// UX round 1, item 3: a server link that carried an id the page cannot read
+// opened "that is not the id of a server". With a name given, an unusable id
+// is set aside and the server is found by its name.
+func TestItemServerBadIDFallsBackToName(t *testing.T) {
+	var filter string
+	d, closeSrv := newTestDeps(t, func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		filter = r.URL.Query().Get("_filter")
+		w.Write([]byte(`{"results":[{"id":"infra/host/7","display_name":"ns2.example.com"}]}`))
+	})
+	defer closeSrv()
+	for _, id := range []string{"Demo-Grid_ns2.example.com_11A447", "infra/host/a:b"} {
+		rr := httptest.NewRecorder()
+		req := httptest.NewRequest("GET", "/api/item/server?q=ns2.example.com&id="+url.QueryEscape(id), nil)
+		req.SetPathValue("kind", "server")
+		d.itemGet(rr, req)
+		body := decodeBody(t, rr)
+		rows, _ := body["rows"].([]any)
+		if len(rows) != 1 || filter != `(display_name=="ns2.example.com")` {
+			t.Fatalf("id %q: filter %q, body %+v", id, filter, body)
 		}
 	}
 }

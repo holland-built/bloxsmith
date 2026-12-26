@@ -121,15 +121,24 @@ func (d *Deps) itemGet(w http.ResponseWriter, r *http.Request) {
 		params["_offset"] = v
 	}
 
-	if id := strings.TrimSpace(qs.Get("id")); id != "" && itemIDPrefix[kind] != "" {
+	id := strings.TrimSpace(qs.Get("id"))
+	idFilter, idOK := "", false
+	if id != "" && itemIDPrefix[kind] != "" {
 		prefix := itemIDPrefix[kind]
 		_, err := edit.ObjectPath(prefix, id)
 		esc, qerr := rest.CSPQ(id)
-		if err != nil || qerr != nil || !strings.HasPrefix(id, prefix+"/") {
+		idOK = err == nil && qerr == nil && strings.HasPrefix(id, prefix+"/")
+		idFilter = `id=="` + esc + `"`
+		// A link that also names the item is found by that name instead: the
+		// Servers list linked ids the page cannot read, and every server name
+		// there opened this refusal.
+		if !idOK && strings.TrimSpace(qs.Get("q")) == "" {
 			d.json(w, r, 200, itemEmpty("that is not the id of a "+kind))
 			return
 		}
-		params["_filter"] = `id=="` + esc + `"`
+	}
+	if idOK {
+		params["_filter"] = idFilter
 	} else {
 		esc, bad := searchQuery(r)
 		if bad != nil {

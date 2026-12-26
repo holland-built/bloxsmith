@@ -133,3 +133,24 @@ test('picture of the Servers page', async ({ page }) => {
   await page.evaluate(() => document.fonts.ready);
   if (process.env.EXPORT_MOCK_SCREENS) console.log('SNAPservers=' + (await page.screenshot()).toString('base64'));
 });
+
+// UX round 1, item 3: every server name on Servers opened "that is not the id
+// of a server" when its row carried an id the server page cannot read. The
+// link now names the server alone, and the page opens it.
+test('a server whose id the page cannot read still opens by its name', async ({ page }) => {
+  await installBaselineWorld(page);
+  const odd = { ...HOST_TRIAGE.rows[0], id: 'Demo-Grid_ns2.example.com_11A447', name: 'ns2.example.com' };
+  await page.route('**/api/csp/host-triage*', (r) => json(r, { ...HOST_TRIAGE, total: 1, rows: [odd] }));
+  const asked: string[] = [];
+  await page.route('**/api/item/server?*', (r) => {
+    asked.push(r.request().url());
+    return json(r, { availability: 'ok', rows: [{ ...SERVER, display_name: 'ns2.example.com' }] });
+  });
+  await page.goto('/#infra');
+  const link = rows(page).first().getByRole('link', { name: 'ns2.example.com' });
+  await expect(link).toHaveAttribute('href', '#dossier?kind=server&q=ns2.example.com');
+  await link.click();
+  await expect(page.locator('[data-server-facts]')).toBeVisible();
+  await expect(page.getByText('that is not the id of a server')).toHaveCount(0);
+  expect(asked.every((u) => !u.includes('id='))).toBe(true);
+});
