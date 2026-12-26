@@ -5,6 +5,7 @@
 // the server sends ttl, issues and anomaly as null and skips the checks. An
 // unknown cache time is not a number, not a zero, and not a clean result.
 
+import { signingWord } from './zoneSigning.js'
 import { cacheTime, countOf, issueWord } from './plainWords.js'
 import { PROBLEM_SEV } from './severity.js'
 
@@ -85,11 +86,12 @@ export function zoneRows(zones, { notSigned = false } = {}) {
       const n = seen.get(base) ?? 0
       seen.set(base, n + 1)
       const ttl = ttlValue(z.ttl)
-      const status = notSigned ? { word: 'Not signed', tone: 'warn' } : verdict(z)
+      const status = notSigned ? { word: 'Not signed', tone: 'neutral' } : verdict(z)
       return {
         id: n ? `${base}#${n}` : base,
         title: z.fqdn || 'Name not known',
-        note: [status?.word ?? 'No issues', ttl !== null ? cacheTime(ttl) : notSigned ? null : 'no cache time published'].filter(Boolean).join(' · '),
+        note: [status?.word ?? 'No issues', ttl !== null ? cacheTime(ttl) : notSigned ? null : 'no cache time published',
+          notSigned ? null : 'DNSSEC ' + signingWord(z.dnssec_status).toLowerCase()].filter(Boolean).join(' · '),
         // What tells the same name in two views apart.
         where: views.size > 1 ? z.view || 'View not known' : null,
         find: [z.view, z.cloud, z.cloud_detail],

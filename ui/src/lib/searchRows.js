@@ -1,3 +1,4 @@
+import { actionState, actionTitle } from './iq.js'
 import { itemHref, ITEM_WORDS } from './itemHref.js'
 import { oneBoxTarget } from './oneBox.js'
 
@@ -28,7 +29,7 @@ export function searchRows(tabs, more, query) {
  * opens the first. With no hits, `says` is the reason to show. `opens` says
  * whether an address is switched on.
  */
-export function searchHits(tabs, jobs, query, opens, data) {
+export function searchHits(tabs, jobs, query, opens, data, actions = []) {
   const raw = String(query ?? '').trim()
   const rows = searchRows(tabs, jobs, raw)
   if (raw && data && (!opens || opens('dossier'))) {
@@ -36,6 +37,9 @@ export function searchHits(tabs, jobs, query, opens, data) {
     // Exact item names outrank incidental page matches. Keep exact page shortcuts.
     const first = rows.findIndex((row) => row.label.toLowerCase() !== raw.toLowerCase())
     rows.splice(first < 0 ? rows.length : first, 0, ...items)
+  }
+  if (raw && (!opens || opens('incidents'))) {
+    rows.push(...matchingActions(actions, raw.toLowerCase()))
   }
   const listed = new Set(rows.map((row) => row.hash || row.href?.slice(1) || row.id))
   const to = oneBoxTarget(raw, (hash) => (!opens || opens(hash)) && !listed.has(hash))
@@ -81,4 +85,24 @@ function matchingItems(data, query) {
   }
   for (const l of rows(data.leases)) add('address', l.addr, l.host)
   return [...exact, ...aliases, ...partial].slice(0, 12)
+}
+
+// Keep IQ results separate from the inventory cap. An exact IP must survive
+// even when the first dozen matches are longer addresses with the same prefix.
+function matchingActions(actions, query) {
+  const exact = [], partial = []
+  for (const action of actions) {
+    if (!action?.id || !actionState(action).open) continue
+    const title = actionTitle(action)
+    const targets = [action.affected, action].flat()
+      .flatMap(v => typeof v === 'string' ? v : [v?.name, v?.ip, v?.ip_address, v?.hostname, v?.fqdn])
+      .filter(v => typeof v === 'string' && v && v !== title)
+    const fields = [String(title), ...targets].map(v => v.toLowerCase())
+    if (!fields.some(v => v.includes(query))) continue
+    const target = targets.find(v => v.toLowerCase().includes(query)) || targets[0]
+    const id = encodeURIComponent(action.id)
+    const hits = fields.includes(query) ? exact : partial
+    hits.push({ id: 'iq-' + id, label: title, note: target ? 'IQ action · ' + target : 'IQ action', hash: 'incidents?action=' + id })
+  }
+  return [...exact, ...partial].slice(0, 12)
 }

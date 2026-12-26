@@ -70,11 +70,19 @@ func (f *fakeInfoblox) start(t *testing.T) *httptest.Server {
 		case req.Method != "tools/call":
 			w.WriteHeader(http.StatusAccepted)
 		case req.Params.Name == "infoblox-portal_make_get_request":
+			if req.Params.Args["endpoint"] == "/dns/auth_zone/abc/dnssec_key_status" && req.Params.Args["service_name"] == "DnsConfig" {
+				reply(text(f.mcpMode))
+				return
+			}
 			if req.Params.Args["service_name"] != "Ipamsvc" || req.Params.Args["endpoint"] != "/ipam/subnet" {
 				t.Errorf("want Ipamsvc /ipam/subnet, got %v", req.Params.Args)
 			}
 			reply(text(`{"table_name":"ipamsvc_subnet.parquet","row_count":2}`))
 		case req.Params.Name == "infoblox-portal_query_stored_data":
+			if req.Params.Args["sql_query"] == `SELECT * FROM "zone.parquet" LIMIT 100 OFFSET 0` {
+				reply(text(`{"columns":["aggregate_key_statuses"],"data":[[[{"type":"KSK","key_id":17,"status":"ACTIVE"}]]]}`))
+				return
+			}
 			reply(text(`{"columns":["id","address"],"data":[["mcp-1","10.0.0.0"],["mcp-2","10.0.1.0"]]}`))
 		case req.Params.Name == "infoblox-portal_app_ping":
 			reply(text(`{"ok":true}`))
@@ -375,6 +383,42 @@ func TestCubeWhy(t *testing.T) {
 	} {
 		if got := cubeWhy(tc.opts); got != tc.want {
 			t.Errorf("%v: want %q, got %q", tc.opts, tc.want, got)
+		}
+	}
+}
+
+func TestZoneKeyRoute(t *testing.T) {
+	for _, tc := range []struct {
+		reply string
+		count int
+	}{
+		{`{"aggregate_key_statuses":[{"type":"ZSK","key_id":42,"status":"PUBLISHED"}]}`, 1},
+		{`{"aggregate_key_statuses":[]}`, 0},
+		{`{"results":[{"aggregate_key_statuses":[]}]}`, 0},
+		{`{"table_name":"zone.parquet","row_count":1}`, 1},
+		{`{"table_name":"keys.parquet","row_count":2}`, -1},
+		{`{"host_key_statuses":[]}`, -1},
+		{`{"aggregate_key_statuses":[{"key_id":42}]}`, -1},
+		{`{"aggregate_key_statuses":[{"type":"KSK","key_id":"42","status":"ACTIVE"}]}`, -1},
+	} {
+		f := &fakeInfoblox{mcpMode: tc.reply}
+		srv := f.start(t)
+		tr := via.New()
+		c := rest.New(srv.URL, rest.NewAuth("Token zones", nil)).WithRouter(NewRouter(srv.URL + "/mcp")).WithTrace(tr)
+		body, _, err := c.GetEx("/api/ddi/v1/dns/auth_zone/abc/dnssec_key_status", nil)
+		s := tr.Summary()
+		if err != nil || f.mcpCalls == 0 || s == nil {
+			t.Fatalf("MCP not tried: %+v %v", s, err)
+		}
+		if tc.count < 0 {
+			if f.apiCalls != 1 || s.API != 1 || s.MCP != 0 {
+				t.Errorf("want fallback: %+v", s)
+			}
+			continue
+		}
+		keys, ok := body.(map[string]any)["aggregate_key_statuses"].([]any)
+		if !ok || len(keys) != tc.count || f.apiCalls != 0 || s.MCP != 1 || s.API != 0 {
+			t.Errorf("want MCP aggregate, got %v %+v", body, s)
 		}
 	}
 }

@@ -55,7 +55,10 @@ func TestItemZoneByID(t *testing.T) {
 		w.Header().Set("Content-Type", "application/json")
 		if strings.HasSuffix(r.URL.Path, "/dns/auth_zone") {
 			filter = r.URL.Query().Get("_filter")
-			w.Write([]byte(`{"results":[{"id":"dns/auth_zone/z1","fqdn":"acme.corp.","view":"dns/view/v1"}]}`))
+			if !strings.Contains(r.URL.Query().Get("_fields"), "dnssec_status,dnssec_keys") {
+				t.Error("missing DNSSEC fields")
+			}
+			w.Write([]byte(`{"results":[{"id":"dns/auth_zone/z1","fqdn":"acme.corp.","view":"dns/view/v1","dnssec_status":"SIGNED","dnssec_keys":[{"type":"KSK","key_id":9,"public_key":"omit","next_rollover_event":"2030-02-01T12:00:00Z"}]}]}`))
 			return
 		}
 		w.Write([]byte(`{"results":[{"id":"dns/view/v1","name":"default"}]}`))
@@ -67,6 +70,9 @@ func TestItemZoneByID(t *testing.T) {
 	req.SetPathValue("kind", "zone")
 	d.itemGet(rr, req)
 	body := decodeBody(t, rr)
+	if strings.Contains(rr.Body.String(), "omit") || !strings.Contains(rr.Body.String(), "2030-02-01") || !strings.Contains(rr.Body.String(), "SIGNED") {
+		t.Errorf("unexpected signing details %s", rr.Body.String())
+	}
 	if filter != `id=="dns/auth_zone/z1"` {
 		t.Fatalf("filter = %q", filter)
 	}
@@ -216,6 +222,45 @@ func TestServerAndRecordItems(t *testing.T) {
 		d.itemGet(rr, req)
 		if body := decodeBody(t, rr); body["availability"] != "ok" {
 			t.Errorf("%s: %v", c.kind, body)
+		}
+	}
+}
+
+func TestZoneKeys(t *testing.T) {
+	for _, tc := range []struct {
+		id, reply, want string
+		code            int
+	}{
+		{"dns/auth_zone/a", `{"aggregate_key_statuses":[{"key_id":17,"type":"KSK","status":"INACTIVE","public_key":"omit"}],"host_key_statuses":["omit"]}`, "INACTIVE", 200},
+		{"dns/auth_zone/a", `{"aggregate_key_statuses":[]}`, "ok", 200},
+		{"dns/auth_zone/a", `{}`, "error", 200},
+		{"dns/auth_zone/a", `{}`, "permission", 403},
+		{"dns/auth_zone/a", `{}`, "permission", 401},
+		{"dns/auth_zone/../a", "", "empty", 0},
+		{"dns/view/a", "", "empty", 0},
+	} {
+		d, closeSrv := newTestDeps(t, func(w http.ResponseWriter, r *http.Request) {
+			if tc.code == 0 || r.Method != "GET" || r.URL.Path != "/api/ddi/v1/dns/auth_zone/a/dnssec_key_status" {
+				t.Errorf("unexpected request %s %s", r.Method, r.URL)
+				return
+			}
+			w.WriteHeader(tc.code)
+			w.Write([]byte(tc.reply))
+		})
+		r := httptest.NewRequest("GET", "/api/item/zone-keys?id="+tc.id, nil)
+		r.SetPathValue("kind", "zone-keys")
+		w := httptest.NewRecorder()
+		d.itemGet(w, r)
+		closeSrv()
+		if tc.want == "permission" {
+			body := decodeBody(t, w)
+			if body["availability"] != "error" || body["status"] != float64(tc.code) || body["reason"] != "You don't have permission to see this. Check the key in Settings." {
+				t.Errorf("missing permission details: %v", body)
+			}
+			continue
+		}
+		if body := w.Body.String(); !strings.Contains(body, tc.want) || strings.Contains(body, "omit") {
+			t.Errorf("want %s without key material, got %s", tc.want, body)
 		}
 	}
 }
