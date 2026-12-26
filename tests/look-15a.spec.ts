@@ -1,7 +1,7 @@
 import type { Page, Route } from '@playwright/test';
 import { test, expect } from './fixtures';
 import { faults } from './network-world';
-import { dataPayload, FIXED_NOW, installBaselineWorld } from './page-fixtures';
+import { dataPayload, FIXED_NOW, installBaselineWorld, quietElsewhere } from './page-fixtures';
 import { eachLook } from './wizard-helpers';
 
 // Overview names the problems directly. An incomplete read must never look clear.
@@ -47,6 +47,7 @@ function calmData() {
 }
 async function calm(page: Page, data: unknown = calmData()) {
   const world = await installBaselineWorld(page);
+  await quietElsewhere(page);
   await page.route('**/api/data', (r) => json(r, data));
   await page.route('**/api/hub/security*', (r) => json(r, QUIET));
   await page.route('**/api/hub/health*', (r) => json(r, UP));

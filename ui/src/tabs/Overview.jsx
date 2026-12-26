@@ -84,10 +84,11 @@ export default function Overview({ onOpenSettings }) {
   const threats = useApi('/api/csp/threats', { poll: 30000 })
   const services = tiles(board)
   // What other pages show as broken: failing device syncs, high setup
-  // problems and critical threat insights. Each is slow or rarely changes.
+  // problems and critical threat insights. Each is slow or rarely changes, and
+  // the setup check runs many reads, so it is read once a visit.
   const groups = useGroups()
   const connectors = useApi(linkOn(groups, '#assets') ? '/api/csp/asset-connectors' : null, { poll: 300000, coldMs: SLOW_COLD_TIMEOUT_MS })
-  const setup = useApi(linkOn(groups, '#best-practices') ? '/api/best-practices' : null, { poll: 300000, coldMs: SLOW_COLD_TIMEOUT_MS })
+  const setup = useApi(linkOn(groups, '#best-practices') ? '/api/best-practices' : null, { coldMs: SLOW_COLD_TIMEOUT_MS })
   const insights = useApi(linkOn(groups, '#security') ? '/api/insights-v2' : null, { poll: 60000 })
 
   const summary = inventorySummary(board.data)
