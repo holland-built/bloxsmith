@@ -71,16 +71,17 @@ for (const [id, path, held, shown] of [
   expect(w.calls[path]).toBe(1);
 });
 
-test('2: More opens Setup check, also from the old address, and starts none of the other reports', async ({ page }) => {
+// UX round 1, item 15: Reports opens on the Monthly report, the one a manager comes for.
+test('2: More opens the Monthly report, also from the old address, and starts none of the other reports', async ({ page }) => {
   const w = await world(page, 'overview');
   await openSideMore(page);
   await page.locator('.calm-more').getByRole('link', { name: 'Reports', exact: true }).click();
   for (const again of [false, true]) {
     if (again) await go(page, '#reports');
-    await expect(page.getByRole('heading', { level: 1, name: 'Setup check', exact: true })).toBeVisible(SLOW);
+    await expect(page.getByRole('heading', { level: 1, name: 'Monthly report', exact: true })).toBeVisible(SLOW);
     await page.waitForTimeout(500);
   }
-  for (const path of ['/api/health-report', '/api/visibility-counts', '/api/csp/value-security']) expect(w.calls[path], path).toBeUndefined();
+  for (const path of ['/api/health-report', '/api/visibility-counts', '/api/best-practices']) expect(w.calls[path], path).toBeUndefined();
 });
 
 test('3: Monthly report names the figures it could not read, on screen and on paper', async ({ page }) => {
