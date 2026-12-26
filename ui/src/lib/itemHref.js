@@ -29,19 +29,20 @@ export const MENU_KINDS = ['space', 'block', 'network', 'address', 'zone', 'site
 
 const clean = (v) => (v == null ? '' : String(v).trim())
 
-// The object kind an id must carry for the item page to read it, the same
-// list as itemIDPrefix in go/internal/server/item.go. A server row's id is not
-// always one: the Servers list linked one that is not, and every name there
-// opened "that is not the id of a server". An id of another shape is left out,
-// so the page finds the item by its name.
-const ID_PREFIX = { server: 'infra/host/', record: 'dns/record/', network: 'ipam/subnet/', space: 'ipam/ip_space/', zone: 'dns/auth_zone/' }
-const usableId = (kind, id) => (ID_PREFIX[kind] && !id.startsWith(ID_PREFIX[kind]) ? '' : id)
+// A server row's id is not always one the item page can read (itemIDPrefix in
+// go/internal/server/item.go): the Servers list linked one that is not, and
+// every name there opened "that is not the id of a server". Such an id is left
+// out, so the page finds the server by its name, and its address goes with
+// the name to tell two servers of one name apart. Only servers: a wrong id of
+// any other kind stays, and is refused, rather than open another object of
+// the same name.
+const SERVER_ID = 'infra/host/'
 
 // A placeholder a table prints for "nothing here" is not a name to link.
 const BLANKS = new Set(['', '—', '–', '-'])
 
 /** The hash for one item, or null when there is nothing to link to. */
-export function itemHref({ kind, value, id, space, view } = {}) {
+export function itemHref({ kind, value, id, space, view, ip } = {}) {
   const q = clean(value)
   if (!ITEM_KINDS.includes(kind) || BLANKS.has(q)) return null
   const p = new URLSearchParams()
@@ -49,7 +50,9 @@ export function itemHref({ kind, value, id, space, view } = {}) {
   p.set('q', q)
   if (clean(space)) p.set('space', clean(space))
   if (clean(view)) p.set('view', clean(view))
-  if (usableId(kind, clean(id))) p.set('id', clean(id))
+  const unusable = kind === 'server' && clean(id) && !clean(id).startsWith(SERVER_ID)
+  if (clean(id) && !unusable) p.set('id', clean(id))
+  else if (kind === 'server' && clean(ip)) p.set('ip', clean(ip))
   return `#dossier?${p.toString()}`
 }
 
@@ -71,5 +74,5 @@ export function parseItem(params = {}) {
   const q = clean(params.q)
   let kind = ITEM_KINDS.includes(params.kind) ? params.kind : null
   if (!kind) kind = classifyIndicator(q)?.kind === 'cidr' ? 'network' : 'address'
-  return { kind, q, space: clean(params.space), view: clean(params.view), id: clean(params.id) }
+  return { kind, q, space: clean(params.space), view: clean(params.view), id: clean(params.id), ip: clean(params.ip) }
 }

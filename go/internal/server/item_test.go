@@ -244,3 +244,55 @@ func TestItemServerBadIDFallsBackToName(t *testing.T) {
 		}
 	}
 }
+
+// Codex review of UX round 1: two servers with one name are told apart by
+// address, so a picked one opens instead of the chooser again.
+func TestItemServerNameAndAddress(t *testing.T) {
+	var filter string
+	d, closeSrv := newTestDeps(t, func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		filter = r.URL.Query().Get("_filter")
+		w.Write([]byte(`{"results":[]}`))
+	})
+	defer closeSrv()
+	get := func(query string) string {
+		filter = ""
+		rr := httptest.NewRecorder()
+		req := httptest.NewRequest("GET", "/api/item/server?"+query, nil)
+		req.SetPathValue("kind", "server")
+		d.itemGet(rr, req)
+		return filter
+	}
+	if f := get("q=twin&ip=10.0.0.2"); f != `(display_name=="twin") and ip_address=="10.0.0.2"` {
+		t.Fatalf("filter = %q", f)
+	}
+	if f := get("q=twin&ip=not-an-ip"); f != `(display_name=="twin")` {
+		t.Fatalf("a bad address was used: %q", f)
+	}
+}
+
+// Codex review of UX round 1: only a server falls back to its name. A bad
+// network, zone or record id is refused, so it never opens another object of
+// the same name with its own Edit and Delete.
+func TestItemBadIDOfOtherKindsIsRefused(t *testing.T) {
+	called := false
+	d, closeSrv := newTestDeps(t, func(w http.ResponseWriter, r *http.Request) { called = true })
+	defer closeSrv()
+	for _, c := range []struct{ kind, query string }{
+		{"network", "q=10.0.0.0/24&id=7"},
+		{"zone", "q=acme.corp&id=dns/view/v1"},
+		{"record", "q=www.acme.corp&id=x"},
+		{"space", "q=default&id=x"},
+	} {
+		rr := httptest.NewRecorder()
+		req := httptest.NewRequest("GET", "/api/item/"+c.kind+"?"+c.query, nil)
+		req.SetPathValue("kind", c.kind)
+		d.itemGet(rr, req)
+		if !strings.Contains(rr.Body.String(), "that is not the id of a") {
+			t.Fatalf("%s?%s: got %s", c.kind, c.query, rr.Body.String())
+		}
+	}
+	if called {
+		t.Fatal("upstream was asked about an id that was refused")
+	}
+}

@@ -154,3 +154,28 @@ test('a server whose id the page cannot read still opens by its name', async ({ 
   await expect(page.getByText('that is not the id of a server')).toHaveCount(0);
   expect(asked.every((u) => !u.includes('id='))).toBe(true);
 });
+
+// Codex review of UX round 1: two servers with one name and ids the page
+// cannot read had the same link, so picking either reopened the chooser. Each
+// link carries its server's address, and the pick opens that server.
+test('two servers with one name and unusable ids each open their own page', async ({ page }) => {
+  await installBaselineWorld(page);
+  const twin = (ip: string) => ({ ...SERVER, id: `odd-${ip}`, display_name: 'twin-host', ip_address: ip });
+  const asked: string[] = [];
+  await page.route('**/api/item/server?*', (r) => {
+    const ip = new URL(r.request().url()).searchParams.get('ip');
+    asked.push(ip ?? '');
+    return json(r, { availability: 'ok', rows: ip ? [twin(ip)] : [twin('10.20.4.50'), twin('10.20.4.51')] });
+  });
+  await page.goto('/#dossier?kind=server&q=twin-host');
+  const chooser = page.locator('[data-item-chooser]');
+  const links = chooser.getByRole('link');
+  await expect(links).toHaveCount(2);
+  const hrefs = await links.evaluateAll((els) => els.map((el) => el.getAttribute('href')));
+  expect(new Set(hrefs).size).toBe(2);
+  await chooser.getByRole('link').filter({ hasText: '10.20.4.51' }).click();
+  await expect(page.locator('[data-server-facts]')).toBeVisible();
+  await expect(page.locator('[data-server-facts]')).toContainText('10.20.4.51');
+  await expect(chooser).toHaveCount(0);
+  expect(asked.at(-1)).toBe('10.20.4.51');
+});

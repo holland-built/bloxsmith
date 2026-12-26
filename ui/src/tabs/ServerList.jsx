@@ -87,7 +87,7 @@ export default function ServerList({ triage, services, metrics, maintenance, lin
           <tbody>{visible.map((h) => {
             const s = state(h)
             return <tr key={h.id || h.name || h.ip} data-server-row={h.name}>
-              <td><a href={itemHref({ kind: 'server', value: h.name, id: h.id })}>{h.name || h.ip || 'No name'}</a></td>
+              <td><a href={itemHref({ kind: 'server', value: h.name, id: h.id, ip: h.ip })}>{h.name || h.ip || 'No name'}</a></td>
               <td>{blank(h.location)}</td>
               <td>{blank(h.ip)}</td>
               <td className={s.cls}>{s.word}</td>

@@ -501,7 +501,7 @@ function ipCompare(a, b) {
 }
 
 const HOST_COLUMNS = [
-  { key: 'name', label: 'Name', sortable: true, keep: true, render: itemCell('server', (r) => ({ id: r.id?.startsWith('infra/host/') ? r.id : undefined })) },
+  { key: 'name', label: 'Name', sortable: true, keep: true, render: itemCell('server', (r) => ({ id: r.id, ip: r.ip })) },
   { key: 'ip', label: 'IP', mono: true, sortable: true, comparator: (a, b) => ipCompare(a.ip, b.ip), render: itemCell('address', undefined, { mono: true }) },
   // badge stays set so the column keeps its badge width measurement; render
   // takes precedence over it for the actual cell.
