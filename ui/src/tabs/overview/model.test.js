@@ -421,7 +421,8 @@ test('a network with no reading, and a link network, are never called full or fu
 })
 
 test('two full networks with one address are told apart, in words and by link', () => {
-  const twins = [net(1, 249, { addr: '10.9.0.0' }), net(2, 240, { addr: '10.9.0.0', site: '\u2013', name: 'twin' })]
+  // Real network ids: a link carries only an id of the kind it opens (itemHref).
+  const twins = [net(1, 249, { addr: '10.9.0.0', id: 'ipam/subnet/1' }), net(2, 240, { addr: '10.9.0.0', site: '\u2013', name: 'twin', id: 'ipam/subnet/2' })]
   const board = boardOf(twins)
   const rows = withNetworks([], board)
   assert.deepEqual(rows.map(r => problemCells(r, board).where), ['net-1', 'twin'])
