@@ -266,7 +266,7 @@ test.describe('#changes — what changed in the last 24 hours', () => {
       row({ id: `chk-${i}`, ts: agoIso((i + 1) * 60 * 1000), resource: 'Validateaccount API', user: 'someone@example.com', who_kind: 'person' }));
     await page.route('**/api/csp-audit*', (route) => fulfillJson(route, { count: rows.length, rows, status: 'ok', truncated: true }));
     await page.goto('/#changes');
-    await expect(page.getByText("No changes in the latest 500 events. Older events from these 24 hours weren't read.")).toBeVisible();
+    await expect(page.getByText("No changes in the newest 500 entries. Older changes from these 24 hours, if any, weren't read.")).toBeVisible();
     await expect(page.getByText(/nothing changed in the last 24 hours/i)).toHaveCount(0);
     await expect(page.getByText(/Validateaccount/i)).toHaveCount(0);
   });
@@ -370,7 +370,8 @@ test.describe('#changes — what changed in the last 24 hours', () => {
     await expect(pill).toBeVisible();
     // innerText: the pill's tip is in the DOM but not on screen.
     const shown = await pill.evaluate((el) => (el.firstChild?.textContent ?? '').trim());
-    expect(shown).toMatch(/^Last \d+ (minutes?|hours?)( \d+ minutes?)? only$/);
+    // The clock time it starts at, then how long that is.
+    expect(shown).toMatch(/^Since (yesterday )?\d{1,2}:\d\d\s?[AP]M only \(last \d+ (minutes?|hours?)( \d+ minutes?)?\)$/);
     expect(shown).not.toMatch(/24 hours/);
     await expect(page.locator('h1')).not.toContainText(/24/);
   });
@@ -426,7 +427,7 @@ test.describe('#changes — what changed in the last 24 hours', () => {
     await page.goto('/#changes');
 
     await expect(feedTable(page)).toBeVisible();
-    await expect(feedTable(page).getByRole('columnheader')).toHaveText(['Who', 'Account', 'Change', 'Result', 'When']);
+    await expect(feedTable(page).getByRole('columnheader')).toHaveText(['Who', 'Account', 'Change', 'Item', 'Result', 'When']);
   });
 
   test('(e) each value in a row sits under its own column header', async ({ page }) => {
@@ -446,6 +447,7 @@ test.describe('#changes — what changed in the last 24 hours', () => {
     await expect(await under('Who')).toHaveText('Cloud discovery (automatic)');
     await expect(await under('Account')).toHaveText('Automated account');
     await expect(await under('Change')).toHaveText('Deleted');
+    await expect(await under('Item')).toHaveText('Name not recorded');
     await expect(await under('Result')).toHaveText('Worked');
     await expect(await under('When')).toHaveText(/\d{1,2}:\d\d/);
   });
@@ -558,3 +560,33 @@ test('History opens old links, filters by person and opens the named record', as
   await page.goto('/#missing-screen')
   await expect(page.getByText('This page moved.', {exact:false})).toBeVisible()
 })
+
+// UX round 2: each change names its item, and a count lists what it counted.
+test('each change names its item, and a count of deletions lists only those', async ({ page }) => {
+  const people = [
+    row({ id: 'd1', user: 'pat@example.com', who_kind: 'person', ts: agoIso(10 * 60 * 1000), action: 'DELETE', resource: 'dnsrecord', resource_name: 'old.corp.example.' }),
+    row({ id: 'd2', user: 'pat@example.com', who_kind: 'person', ts: agoIso(20 * 60 * 1000), action: 'DELETE', resource: 'addressservice', resource_desc: '10.0.0.5' }),
+    row({ id: 'u1', user: 'sam@example.com', who_kind: 'person', ts: agoIso(30 * 60 * 1000), resource: 'auth_zone', resource_name: 'corp.example.' }),
+  ];
+  const automatic = [row({ id: 'a1', ts: agoIso(5 * 60 * 1000), resource_id: 'ipam/fixed_address/2f34e1ed-e8cb-4a1b-9c2d-0123456789ab' })];
+  await page.route('**/api/csp-audit*', (route) => {
+    const all = [...automatic, ...people];
+    const rows = route.request().url().includes('kind=people') ? people : all;
+    return fulfillJson(route, { count: rows.length, rows, status: 'ok', truncated: false });
+  });
+  await page.goto('/#history');
+  const table = feedTable(page);
+  await expect(table.getByRole('cell', { name: 'old.corp.example.' })).toBeVisible();
+  await expect(table.getByRole('cell', { name: '10.0.0.5' })).toBeVisible();
+  await expect(table.getByRole('cell', { name: 'Name not recorded' })).toHaveCount(1);
+  await expect(table.locator('th[scope="row"]')).toHaveCount(4);
+
+  const count = band(page, 'deletions').getByRole('button', { name: 'Show the 2 deletions by people' });
+  await count.click();
+  await expect(count).toHaveAttribute('aria-pressed', 'true');
+  await expect(table.locator('th[scope="row"]')).toHaveCount(2);
+  await expect(table).not.toContainText('sam@example.com');
+  await expect(table.locator('[data-flag="deleted"]')).toHaveCount(2);
+  await page.getByRole('button', { name: /Showing deletions by people · Show everything/ }).click();
+  await expect(table.locator('th[scope="row"]')).toHaveCount(4);
+});

@@ -68,6 +68,9 @@ test('a title never claims what Infoblox refused or did not report', () => {
   assert.equal(changeTitle(row('a', '10:00:00', { action: 'DELETE', result: 'failure' })), 'Tried to delete a DNS zone')
   assert.equal(changeTitle(row('a', '10:00:00', { action: 'CREATE', result: 'unknown' })), 'Asked to create a DNS zone')
   assert.equal(changeTitle(row('a', '10:00:00', { action: 'unknown', resource: '' })), 'Action not recorded: something')
+  // The item's name, when Infoblox recorded one.
+  assert.equal(changeTitle(row('a', '10:00:00', { action: 'DELETE', resource: 'addressservice', resource_name: '10.0.0.5' })), 'Deleted an IP address: 10.0.0.5')
+  assert.equal(changeTitle(row('a', '10:00:00', { resource_id: 'dns/auth_zone/2f34e1ed-e8cb-4a1b-9c2d-0123456789ab' })), 'Changed a DNS zone')
 })
 
 test("Bloxsmith's own jobs: this account only, and a refused delete is not called a delete", () => {

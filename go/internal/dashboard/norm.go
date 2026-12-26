@@ -411,6 +411,7 @@ func normAudit(raw []any) []map[string]any {
 			"resource":      orStr(l["resource_type"], ""),
 			"resource_name": orStr(l["resource_name"], ""),
 			"resource_id":   orStr(l["resource_id"], ""),
+			"resource_desc": orStr(l["resource_desc"], ""),
 			"result":        result,
 		})
 	}
