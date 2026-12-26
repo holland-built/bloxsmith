@@ -4,7 +4,7 @@ import { MACHINE_TEXT } from '../lib/machineText.js'
 import { Fragment, useState } from 'react'
 import InlineChange from '../components/InlineChange.jsx'
 import { useReadOnly } from '../lib/writeTarget.js'
-import { isReverseZone, sharedZones, zoneRows } from '../lib/dnsRows.js'
+import { isReverseZone, sharedZones, zoneListRows } from '../lib/dnsRows.js'
 import { itemHref } from '../lib/itemHref.js'
 import { useViaScope, ViaScope } from '../lib/api.js'
 import { mergeVia } from '../lib/via.js'
@@ -40,7 +40,8 @@ export default function ZoneList({ zones, failed, loading, cut, via }) {
   const [filter, setFilter] = useState('')
   const [open, setOpen] = useState(null)
   const [all, setAll] = useState(false)
-  const rows = zoneRows(zones).filter(({raw:z}) => [z.fqdn,z.view].some(s => String(s || '').toLowerCase().includes(filter.trim().toLowerCase())))
+  // Flagged zones first, so the first screen never reads all Fine while some are not.
+  const rows = zoneListRows(zones, filter)
   const visible = all ? rows : rows.slice(0,7)
   // The zone read has no record counts, servers or change times (normZones),
   // so those columns are not drawn rather than filled with dashes. Records
