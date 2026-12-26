@@ -172,7 +172,7 @@ test('3 4 DNS-12 DNS-13: the same name in two views is two rows, and each opens 
     await row.click();
     const d = detail(zones(page));
     await expect(d).toContainText(view);
-    const href = new URLSearchParams((await d.getByRole('link', { name: 'Edit its records' }).getAttribute('href'))!.split('?')[1]);
+    const href = new URLSearchParams((await d.getByRole('link', { name: 'View records' }).getAttribute('href'))!.split('?')[1]);
     expect([href.get('zone'), href.get('view'), href.get('zone_id')]).toEqual(['lab.example', view, `dns/auth_zone/${id}`]);
     for (const link of await d.locator('a[data-item-link="zone"], .item-actions a').all()) expect(decodeURIComponent((await link.getAttribute('href'))!)).toContain(`dns/auth_zone/${id}`);
   }
@@ -219,7 +219,7 @@ test('4: task 10 previews the exact record in seven presses from Overview, for t
   await go(page.locator('.calm-side a[href="#dns"]').first());
   await go(page.getByRole('tab', { name: /^Zone details/ }));
   await go(rows(zones(page)).filter({ hasText: 'lab.example.' }).filter({ hasText: 'outside' }));
-  await go(zones(page).getByRole('link', { name: 'Edit its records' }));
+  await go(zones(page).getByRole('link', { name: 'View records' }));
   await go(page.getByRole('button', { name: 'Edit', exact: true }).first());
   const value = page.getByLabel('Value', { exact: true }).first();
   await go(value);
@@ -240,7 +240,7 @@ test('4: a reverse zone opens its own records, picked in the reverse list', asyn
   await open(page);
   await page.getByRole('tab', { name: /^Zone details/ }).click();
   await rows(zones(page)).filter({ hasText: '41.0.10.in-addr.arpa.' }).click();
-  await zones(page).getByRole('link', { name: 'Edit its records' }).click();
+  await zones(page).getByRole('link', { name: 'View records' }).click();
   await expect.poll(() => reads.filter((r) => r.startsWith('/api/dns/records')).map((r) => new URLSearchParams(r.split('?')[1]).get('zone'))).toContain('dns/auth_zone/rev');
   await expect(page.getByRole('radio', { name: 'Reverse zones' })).toBeChecked();
   await expect(page.getByRole('combobox', { name: 'Zone', exact: true })).toHaveValue('dns/auth_zone/rev');
@@ -358,7 +358,7 @@ test('R1: after an account switch whose read fails, nothing of the old account i
     await expect(rows(failed(page))).toHaveCount(0);
     await expect(rows(zones(page))).toHaveCount(0);
     await expect(page.locator('.dns-page')).not.toContainText(/shop\.example|printer\.corp|1,290/);
-    await expect(page.getByRole('link', { name: 'Edit its records' })).toHaveCount(0);
+    await expect(page.getByRole('link', { name: 'View records' })).toHaveCount(0);
     await expect(tile).not.toContainText('of 5');
     await expect(kpis).not.toContainText('Forward');
     await expect(page.locator('.dns-page')).not.toContainText(/No zones|None found|No DNS zones/);
@@ -468,7 +468,7 @@ test('R7: the same zone name in two views says its view in Edit DNS record', asy
   await open(page);
   await page.getByRole('tab', { name: /^Zone details/ }).click();
   await rows(zones(page)).filter({ hasText: 'lab.example.' }).filter({ hasText: 'outside' }).click();
-  await zones(page).getByRole('link', { name: 'Edit its records' }).click();
+  await zones(page).getByRole('link', { name: 'View records' }).click();
   const box = page.getByRole('combobox', { name: 'Zone', exact: true });
   await expect(box).toHaveValue('dns/auth_zone/out');
   const labels = await box.evaluate((el) => [...(el as HTMLSelectElement).options ?? []].map((o) => o.textContent));
@@ -498,7 +498,7 @@ test('R: a zone that leaves the list during a refresh stays open and says so', a
   await page.clock.runFor(31_000);
   await expect(zones(page).locator('[data-row-left]')).toContainText('app.example. is no longer in this list', { timeout: 20_000 });
   await expect(detail(zones(page)).getByRole('heading', { name: 'app.example.' })).toBeVisible();
-  await expect(detail(zones(page)).getByRole('link', { name: 'Edit its records' })).toHaveCount(0);
+  await expect(detail(zones(page)).getByRole('link', { name: 'View records' })).toHaveCount(0);
   await rows(zones(page)).filter({ hasText: 'shop.example.' }).click();
   await expect(rows(zones(page))).toHaveCount(ZONES.length - 1);
 });

@@ -47,7 +47,7 @@
     - definition: Today, 12:00 PM
     - link "Add a DNS record":
       - /url: "#automate?job=dns&zone=other.example&zone_id=dns%2Fauth_zone%2Fbaseline-2"
-    - link "Edit its records":
+    - link "View records":
       - /url: "#automate?job=records&zone=other.example&view=baseline-view&zone_id=dns%2Fauth_zone%2Fbaseline-2"
     - link "Open other.example.":
       - /url: "#dossier?kind=zone&q=other.example.&view=baseline-view&id=dns%2Fauth_zone%2Fbaseline-2"

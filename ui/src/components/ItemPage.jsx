@@ -150,7 +150,7 @@ function ZoneFacts({ r, name }) {
       <DetailList rows={details('zone', r)} />
       {why.map((w) => <p key={w} data-zone-why="" className="text-copy text-muted">{w}</p>)}
       <Actions kind="zone" q={name} id={r.id}>
-        {r.id && !partOff && <a className="text-copy text-link underline underline-offset-2" href={recordsHref({ fqdn: r.fqdn, view: r.view_name || r.view, id: r.id })}>Edit its records</a>}
+        {r.id && !partOff && <a className="text-copy text-link underline underline-offset-2" href={recordsHref({ fqdn: r.fqdn, view: r.view_name || r.view, id: r.id })}>View records</a>}
       </Actions>
     </div>
   )

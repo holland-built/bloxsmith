@@ -5,7 +5,7 @@ import vm from 'node:vm'
 import { transformSync } from 'rolldown/experimental'
 import * as wizardState from './wizardState.js'
 import * as quickJobs from './quickJobs.js'
-import { firstStep, JOB_GROUPS, JOB_TITLES, jobPageTitle } from './automateJobs.js'
+import { firstStep, JOB_GROUPS, JOB_TITLES, jobPageTitle, RECORDS_TITLE_EVENT, recordsTitle } from './automateJobs.js'
 import { focusPageHeading, visibleJobHeading } from './focusTrap.js'
 import { quickDetailsNeeds } from './quickJobDetails.js'
 import { reserveNeeds } from './reserveNeeds.js'
@@ -24,7 +24,7 @@ function mount(file, name, supplied = {}, initialProps = {}) {
   let cursor = 0, dirty = false, props = initialProps, current
   const slots = [], effects = []
   const context = {
-    ...wizardState, ...quickJobs, firstStep, JOB_GROUPS, JOB_TITLES, jobPageTitle, focusPageHeading, visibleJobHeading,
+    ...wizardState, ...quickJobs, firstStep, JOB_GROUPS, JOB_TITLES, jobPageTitle, RECORDS_TITLE_EVENT, recordsTitle, focusPageHeading, visibleJobHeading,
     TextInput: 'text-input', React: { Fragment: 'fragment' }, Suspense: 'suspense', lazy: () => 'lazy',
     ColumnHeading: 'h2', PreviewApply: 'preview', FetchError: 'fetch-error', FOCUS_RING: '',
     Select: 'select', Button: 'button', JobStop: 'job-stop', DOUBT: '', useDraftAccount: () => '',

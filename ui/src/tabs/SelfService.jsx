@@ -15,6 +15,7 @@ import TextInput from '../components/ax/TextInput.jsx'
 import ItemLink from '../components/ItemLink.jsx'
 import ScrollBox from '../components/ScrollBox.jsx'
 import { lazy, Suspense, useEffect, useEffectEvent, useId, useMemo, useRef, useState } from 'react'
+import { RECORDS_TITLE_EVENT, recordsTitle } from '../lib/automateJobs.js'
 import { failureText, isNoPermission, NO_PERMISSION, SHARE_PICKER, useApi } from '../lib/api.js'
 import { isUnclear, WRITE_UNKNOWN, writeFailureText } from '../lib/writeFailure.js'
 import { useSpaceOptions } from '../lib/spaceOptions.js'
@@ -662,6 +663,11 @@ export function ManageRecordsPanel({ start = {}, ro = false }) {
 
   // edit state — one row editable at a time
   const [editingId, setEditingId] = useState(null)
+  // The page's title: Records in the zone, and Edit DNS record only once a
+  // record's Edit is pressed (UX round 3).
+  const titleSaid = recordsTitle({ zone: !zoneId ? '' : zoneRow ? zoneSaid : start.zone_name || start.zone || '', editing: editingId != null })
+  useEffect(() => { window.dispatchEvent(new CustomEvent(RECORDS_TITLE_EVENT, { detail: titleSaid })) }, [titleSaid])
+  useEffect(() => () => window.dispatchEvent(new CustomEvent(RECORDS_TITLE_EVENT, { detail: null })), [])
   const [value, setValue] = useState('')
   const [ttl, setTtl] = useState('')
   const [comment, setComment] = useState('')
