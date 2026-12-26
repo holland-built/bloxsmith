@@ -4,7 +4,7 @@ import { installFixtures, FIXED_NOW, VISIBILITY } from './page-fixtures';
 import { themeColour } from './theme-helpers';
 
 // The Visibility page (owner's pick A1 + B2, mockups/visibility.html): the
-// Glean "Visibility Assessment Tech Debt" findings, live, with no dollar
+// Glean "Visibility Assessment" findings, live, with no dollar
 // values. Served from the fixture world (tests/page-fixtures.ts VISIBILITY),
 // whose count 18 was not read and count 13 is a real 0.
 

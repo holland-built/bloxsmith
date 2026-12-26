@@ -30,7 +30,7 @@ for (const width of [1440]) {
   test(`host settings viewer is an Astryx drawer at ${width}px`, async ({ page }) => {
     await installFixtures(page, 'infra');
     await page.setViewportSize({ width, height: 900 });
-    const hosts = [{ id: 'infra/host/x1', name: 'nios-x-east', ip: '10.10.0.2', status: 'ok', type: 'DNS', ophid: '96d9195bd3a4a56368520a0091a72623', host_type: '3' }];
+    const hosts = [{ id: 'infra/host/x1', name: 'nios-x-east', ip: '10.10.0.2', status: 'ok', type: 'DNS', ophid: '0123456789abcdef0123456789abcde3', host_type: '3' }];
     await page.route('**/api/data*', (route) => route.fulfill({ json: { ...dataPayload(), hosts, _totals: { hosts: 1 } } }));
     await page.route('**/api/host-config*', (route) => route.fulfill({ json: { status: 'ok', hidden: 0, files: [{ name: 'named.conf', text: 'options {};\n' }] } }));
     await page.goto('/#infra');

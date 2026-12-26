@@ -493,7 +493,7 @@ for (const theme of ['dark', 'light'] as const) {
       // 10 since the calm look: one plain table with its values in ink, so a
       // loaded #changes on the page fixture holds 15 quiet-text elements, by design.
       ['#changes', 10],
-      ['#dossier?q=172.16.128.1', 40],
+      ['#dossier?q=10.20.30.1', 40],
     ];
     const failures: string[] = [];
 

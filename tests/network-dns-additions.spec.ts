@@ -20,11 +20,11 @@ const dataPayload = (over: Record<string, unknown>) => ({
 const SUBNETS = [
   { id: 's1', name: 'empty-24', addr: '10.0.0.0', cidr: 24, total: 256, used: 2, util: 1, site: 'HQ' },
   { id: 's2', name: 'busy-24', addr: '10.0.1.0', cidr: 24, total: 256, used: 50, util: 20, site: 'HQ',
-    cloud: 'AWS', cloud_detail: 'Zone us-east-1a · subnet-0b9b8e950df11095c' },
+    cloud: 'AWS', cloud_detail: 'Zone us-east-1a · subnet-0123456789abcdef0' },
   { id: 's3', name: 'empty-30', addr: '10.0.2.0', cidr: 30, total: 4, used: 2, util: 50, site: 'HQ',
-    cloud: 'Azure', cloud_detail: 'Subscription e4c1fa5d-21a9-498b-b32c-921112f89dd9 · resource group tbrown1-rg' },
+    cloud: 'Azure', cloud_detail: 'Subscription 11111111-2222-3333-4444-555555555555 · resource group team-a-rg' },
   { id: 's4', name: 'link-31', addr: '10.1.2.4', cidr: 31, total: 2, used: 2, util: 100, site: 'HQ' },
-  { id: 's5', name: 'v6', addr: '2400:4800:80a0::', cidr: 44, total: 0, used: 0, util: 0, site: 'HQ' },
+  { id: 's5', name: 'v6', addr: '2001:db8:80a0::', cidr: 44, total: 0, used: 0, util: 0, site: 'HQ' },
 ];
 
 async function network(page: import('@playwright/test').Page, totals = { subnets: 72599, subnetsUnused: 47661 }) {
@@ -106,17 +106,17 @@ test('networks show which cloud they came from, with the account in the hover', 
   const rows = table(page).locator('[data-ev-row]');
   await rows.filter({ hasText: '10.0.1.0' }).click({ timeout: 20_000 });
   const aws = table(page).locator('.ev-detail').getByText('AWS', { exact: true });
-  await expect(aws).toHaveAttribute('title', 'Zone us-east-1a · subnet-0b9b8e950df11095c');
+  await expect(aws).toHaveAttribute('title', 'Zone us-east-1a · subnet-0123456789abcdef0');
   await table(page).getByRole('checkbox', { name: /Tiny networks/ }).click();
   await expect(page).toHaveURL(/links=1/);
   await rows.filter({ hasText: '10.0.2.0' }).click();
   const azure = table(page).locator('.ev-detail').getByText('Azure', { exact: true });
-  await expect(azure).toHaveAttribute('title', /Subscription e4c1fa5d/);
+  await expect(azure).toHaveAttribute('title', /Subscription 11111111/);
 });
 
 const ZONES = [
   { id: 'dns/auth_zone/a', fqdn: 'lab.example.', view: 'inside', records: 0, ttl: 3600, neg_ttl: 900, issues: [], anomaly: false,
-    cloud: 'GCP', cloud_detail: 'Project gcp-sa-coreddi' },
+    cloud: 'GCP', cloud_detail: 'Project example-project' },
   { id: 'dns/auth_zone/b', fqdn: 'lab.example.', view: 'outside', records: 0, ttl: 3600, neg_ttl: 900, issues: [], anomaly: false },
   { id: 'dns/auth_zone/c', fqdn: 'solo.example.', view: 'inside', records: 0, ttl: 3600, neg_ttl: 900, issues: [], anomaly: false },
 ];
@@ -133,7 +133,7 @@ const zoneCard = (page: import('@playwright/test').Page) => page.locator('[data-
 test('zones show which cloud they came from', async ({ page }) => {
   await dns(page);
   const gcp = zoneCard(page).locator('[data-ev-row]').filter({ hasText: 'inside' }).getByText('GCP', { exact: true });
-  await expect(gcp.first()).toHaveAttribute('title', 'Project gcp-sa-coreddi');
+  await expect(gcp.first()).toHaveAttribute('title', 'Project example-project');
 });
 
 const COMPARE = {

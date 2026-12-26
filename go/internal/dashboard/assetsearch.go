@@ -7,17 +7,16 @@
 //
 // FACTS MEASURED against the live tenant on 2026-11-17:
 //
-//   - POST /api/v1/assets/search {"sync":{"mode":"FULL"},"filter":"ip_addresses = '172.17.0.4'"}
+//   - POST /api/v1/assets/search {"sync":{"mode":"FULL"},"filter":"ip_addresses = '10.0.0.4'"}
 //     answered 200 in about 1 s with 3 devices; "mac_addresses = '...'" works
 //     too, in upper or lower case.
 //   - IPv6 matches only in its short form: 2001:db8:a42:cafe:100::123 found a
 //     device, 2001:DB8:A42:CAFE:100:0:0:123 found nothing. So every address is
 //     rewritten in its standard short spelling before it is sent.
 //   - A value that is not an address answers 400 INVALID_SYNTAX.
-//   - The search returns only managed assets synced in the last 7 days
-//     (uddi-mock's csp-api.service.ts:1023-1026 says the same), so "no hits"
-//     means "not seen in the last 7 days", and the page says exactly that.
-//   - A hit's id is the cube's cqid (checked on echo-master), so a row found
+//   - The search returns only managed assets synced in the last 7 days, so
+//     "no hits" means "not seen in the last 7 days", and the page says exactly that.
+//   - A hit's id is the cube's cqid (checked on a real asset), so a row found
 //     here opens the same detail panel as a row from the name search.
 package dashboard
 

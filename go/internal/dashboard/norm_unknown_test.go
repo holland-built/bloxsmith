@@ -37,7 +37,7 @@ func TestNormSubnetsUnknownCapacity(t *testing.T) {
 			// subnet there reports a total — so this pins the guard, not a
 			// current symptom.
 			name:                    "utilization present but reports no total",
-			row:                     map[string]any{"address": "2400:4800:fb19:2000::", "utilization": map[string]any{"used": float64(0)}},
+			row:                     map[string]any{"address": "2001:db8:fb19:2000::", "utilization": map[string]any{"used": float64(0)}},
 			wantNilTotalUsedAndUtil: true,
 		},
 		{

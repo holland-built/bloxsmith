@@ -40,9 +40,9 @@ const (
 	Write = "this makes many changes, and the MCP needs an approval for each one"
 
 	// The MCP made an approval form, but Infoblox refused the approval (seen
-	// live 2026-12-02). Why is not known from here: Infoblox's MCP access
-	// ticket (PTCI-4674) says MCP writes come after general release, and they
-	// also need the MCP Server Write permission, so the screen names both.
+	// live 2026-12-02). Why is not known from here: writes may not be open to
+	// this account yet, and they also need the MCP Server Write permission, so
+	// the screen names both.
 	// Remembered for an hour per account (mcp/write.go).
 	WriteDenied = "Infoblox refused MCP writes for this key"
 	// The same refusal for a key in the MCP Server Admin group, which has MCP

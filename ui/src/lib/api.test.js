@@ -1824,7 +1824,7 @@ test('isNoPermission spots a 401 or 403, and nothing that merely contains the nu
 })
 
 test('isNoPermission reads the server refusal sentence, and not other text with 403 in it', () => {
-  const refused = "Infoblox refused the call (HTTP 403). This key's user probably needs the ib-mcp-server-user group (Infoblox ticket PTCI-4674)."
+  const refused = "Infoblox refused the call (HTTP 403). This key's user probably needs the ib-mcp-server-user group."
   assert.equal(isNoPermission(refused), true)
   assert.equal(isNoPermission(`Sources failed: ${refused}`), true)
   assert.equal(isNoPermission("You don't have permission to see this. Check the key in Settings."), true)

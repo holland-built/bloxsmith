@@ -1,9 +1,8 @@
 package dashboard
 
 // visibility_counts: the 19 counts of the IT Visibility Assessment, in the
-// exact data.json shape the Glean "Visibility Assessment Tech Debt" agent
-// takes (build-report SKILL.md section 3, Portal variant in the
-// visibility-collect skill). Built here in Go from the typed readers, never
+// exact data.json shape the Glean "Visibility Assessment" agent
+// takes. Built here in Go from the typed readers, never
 // by the AI: the model only gets a short summary, because a 19-row file is
 // longer than its answer budget and a copied number could drift. The Ask AI
 // page shows the download link (/api/visibility-counts) itself.
@@ -13,7 +12,7 @@ package dashboard
 // why and which Portal screen to read instead. A null is never turned into 0.
 //
 // customer and region are left blank: the agent fills both from its own form
-// when the upload is a .json file (SKILL.md section 1b).
+// when the upload is a .json file.
 
 import (
 	"context"
@@ -414,7 +413,7 @@ func (s *Service) visibilityCountsTool(ctx context.Context) string {
 	return jstr(map[string]any{
 		"summary": summary,
 		"how_to_use": "The page shows a Download link under your answer, so never write a link or an address. They upload the file to the Glean Visibility " +
-			"Assessment Tech Debt agent and enter the customer name and region there. Do not list the counts.",
+			"Assessment agent and enter the customer name and region there. Do not list the counts.",
 	})
 }
 

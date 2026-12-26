@@ -14,19 +14,19 @@ for (const width of [1024, 1280, 1600]) {
   test(`the search result page does not scroll sideways at ${width}px`, async ({ page }) => {
     await page.route('**/api/search/dns?*', (r) => r.fulfill({ json: {
       availability: 'ok', truncated: false,
-      rows: [dnsRow('dns/record/1', 'app-dc1-prod'), dnsRow('dns/record/2', 'app-dc2-prod')],
+      rows: [dnsRow('dns/record/1', 'app-01-prod'), dnsRow('dns/record/2', 'app-02-prod')],
     } }));
     await page.route('**/api/search/ipam?*', (r) => r.fulfill({ json: { availability: 'ok', rows: [], total: 0 } }));
     await page.route('**/api/csp/assets?*', (r) => r.fulfill({ json: { availability: 'ok', rows: [], total: 0 } }));
     await page.route('**/api/csp-audit?*', (r) => r.fulfill({ json: { count: 0, rows: [], status: 'ok', truncated: false } }));
     await page.route('**/api/kentik/traffic?*', (r) => r.fulfill({ json: { availability: 'ok', rows: [] } }));
     await page.route('**/api/dossier?*', (r) => r.fulfill({ json: {
-      query: 'app-dc1-prod.acme.corp', type: 'host',
+      query: 'app-01-prod.acme.corp', type: 'host',
       summary: { actor: '', assessed: true, country: 'US', malicious: false, max_threat_level: 0, properties: [], registrar: '', threat_classes: [] },
       sources: [{ source: 'whois', whois: '{}' }, { source: 'geo', geo: {} }],
     } }));
     await page.setViewportSize({ width, height: 900 });
-    await page.goto('/#dossier?q=app-dc1-prod.acme.corp');
+    await page.goto('/#dossier?q=app-01-prod.acme.corp');
     await page.locator('#sr-dns .sr-fold button').click();
     await expect(page.locator('[data-dossier-extra="dns"]').first()).toBeVisible();
     expect(await sideways(page)).toBeLessThanOrEqual(0);

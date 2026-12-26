@@ -126,12 +126,12 @@ test('an IP space and a DNS view each have Undo and no note, and a refused one s
   await stub(page);
   const why = 'This IP space still holds 1 address block(s), so it was not deleted. Delete the address blocks, networks and other things inside it first, then try again.';
   await page.route('**/api/desk/runs', (r) => r.fulfill(json({ ...RUNS, runs: [
-    { id: 'sp', title: 'Demo data', created: '2026-12-09T09:00:00Z', tenant: HERE, status: 'built', source: 'address', objects: [o('ip_space', 'ipam/ip_space/sp1', 'bloxsmith-demo-sholland'), o('dns_view', 'dns/view/v1', 'bloxsmith-demo-sholland')] },
+    { id: 'sp', title: 'Demo data', created: '2026-12-09T09:00:00Z', tenant: HERE, status: 'built', source: 'address', objects: [o('ip_space', 'ipam/ip_space/sp1', 'bloxsmith-demo-jsmith'), o('dns_view', 'dns/view/v1', 'bloxsmith-demo-jsmith')] },
     ...RUNS.runs] })));
   await page.route('**/api/made/delete', (r) => {
     const b = r.request().postDataJSON();
     const blocked = b.kind === 'ip_space' ? why : '';
-    return r.fulfill(json({ ok: true, dry_run: true, kind: b.kind, id: b.id, gone: false, blocked, changed: false, made: true, confirm: 'c', label: 'bloxsmith-demo-sholland' }));
+    return r.fulfill(json({ ok: true, dry_run: true, kind: b.kind, id: b.id, gone: false, blocked, changed: false, made: true, confirm: 'c', label: 'bloxsmith-demo-jsmith' }));
   });
   await page.goto('/#made');
   const space = page.locator('[data-made-id="ipam/ip_space/sp1"]');
@@ -141,10 +141,10 @@ test('an IP space and a DNS view each have Undo and no note, and a refused one s
   for (const row of [space, view]) {
     await expect(row.locator('[data-no-delete]')).toHaveCount(0);
   }
-  await space.getByRole('button', { name: 'Undo bloxsmith-demo-sholland' }).click();
+  await space.getByRole('button', { name: 'Undo bloxsmith-demo-jsmith' }).click();
   await expect(space.locator('[data-delete-check]')).toContainText('1 address block(s)');
   await expect(space.getByRole('button', { name: 'Delete it' })).toHaveCount(0);
-  await view.getByRole('button', { name: 'Undo bloxsmith-demo-sholland' }).click();
+  await view.getByRole('button', { name: 'Undo bloxsmith-demo-jsmith' }).click();
   await expect(view.locator('[data-delete-check]')).toContainText('Safe to delete.');
 });
 

@@ -103,7 +103,7 @@ export function isFQDN(q) {
  *
  * The one place this is stricter than a straight port: a single trailing dot is
  * stripped first. DNS stores names WITH the root dot (the live tenant's
- * absolute_name_spec reads "app-dc1-prod.acme.corp."), so a name pasted out of a
+ * absolute_name_spec reads "app-01-prod.acme.corp."), so a name pasted out of a
  * record view has one; Go's isFQDN would see an empty final label and reject it.
  * The server's own search handler already appends the dot when it is missing
  * (server/search.go), so stripping it here only ever widens what we recognise —

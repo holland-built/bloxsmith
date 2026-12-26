@@ -58,25 +58,25 @@ test('an IP space and a DNS view are offered by Undo all, are Grid kinds, and st
     ['ip_space', 'ipam/ip_space/sp1', 'IP space', 'This IP space still holds 1 address block(s), so it was not deleted. Delete the address blocks, networks and other things inside it first, then try again.'],
     ['dns_view', 'dns/view/v1', 'DNS view', 'This DNS view still holds 2 zone(s), so it was not deleted. Delete the zones inside it first, then try again.'],
   ]) {
-    const runs = [{ id: 'a', created: '2026-12-07T10:00:00Z', tenant: 't/-', source: 'address', objects: [{ kind, id, label: 'bloxsmith-demo-sholland', state: 'created' }] }]
+    const runs = [{ id: 'a', created: '2026-12-07T10:00:00Z', tenant: 't/-', source: 'address', objects: [{ kind, id, label: 'bloxsmith-demo-jsmith', state: 'created' }] }]
     const { items } = collectItems(runs, 't/-')
     assert.deepEqual(items.map((i) => i.kind), [kind])
-    const [row] = await checkAll(items, async () => ({ ok: true, status: 200, data: { ok: true, made: true, blocked: why, label: 'bloxsmith-demo-sholland', confirm: 'c' } }))
+    const [row] = await checkAll(items, async () => ({ ok: true, status: 200, data: { ok: true, made: true, blocked: why, label: 'bloxsmith-demo-jsmith', confirm: 'c' } }))
     assert.equal(row.fate, 'stays')
     assert.match(row.why, /Then run Undo all again\.$/)
     assert.equal(row.inGrid, true)
-    assert.equal(shownName(row), `${word} bloxsmith-demo-sholland`)
-    const [ok] = await checkAll(items, async () => ({ ok: true, status: 200, data: { ok: true, made: true, blocked: '', label: 'bloxsmith-demo-sholland', confirm: 'c' } }))
+    assert.equal(shownName(row), `${word} bloxsmith-demo-jsmith`)
+    const [ok] = await checkAll(items, async () => ({ ok: true, status: 200, data: { ok: true, made: true, blocked: '', label: 'bloxsmith-demo-jsmith', confirm: 'c' } }))
     assert.equal(ok.fate, 'will')
   }
 })
 
 test('a container that stays says what it holds, lists what is inside, and the same check can be read again once it is empty', async () => {
-  const runs = [{ id: 'a', created: '2026-12-07T10:00:00Z', tenant: 't/-', source: 'address', objects: [{ kind: 'ip_space', id: 'ipam/ip_space/sp1', label: 'bloxsmith-demo-sholland', state: 'created' }] }]
+  const runs = [{ id: 'a', created: '2026-12-07T10:00:00Z', tenant: 't/-', source: 'address', objects: [{ kind: 'ip_space', id: 'ipam/ip_space/sp1', label: 'bloxsmith-demo-jsmith', state: 'created' }] }]
   const { items } = collectItems(runs, 't/-')
   const blocked = 'This IP space still holds 1 address block(s), so it was not deleted. Delete the address blocks, networks and other things inside it first, then try again.'
   const inside = [{ kind: 'address_block', id: 'ipam/address_block/b1', label: '10.250.0.0/16', made: true }]
-  const [row] = await checkAll(items, async () => ({ ok: true, status: 200, data: { ok: true, made: true, blocked, inside, more: 2, more_at_least: true, label: 'bloxsmith-demo-sholland', confirm: 'c' } }))
+  const [row] = await checkAll(items, async () => ({ ok: true, status: 200, data: { ok: true, made: true, blocked, inside, more: 2, more_at_least: true, label: 'bloxsmith-demo-jsmith', confirm: 'c' } }))
   assert.equal(row.fate, 'stays')
   assert.equal(row.why, 'it still holds 1 address block(s).')
   assert.deepEqual(insideRows(row).items.map((i) => [i.name, i.tag]), [['Address block 10.250.0.0/16', 'Made by Bloxsmith']])
@@ -87,7 +87,7 @@ test('a container that stays says what it holds, lists what is inside, and the s
   assert.match(bare.why, /Then run Undo all again\.$/)
   assert.deepEqual(bare.inside, [])
   // Checked again after the block inside was deleted: it will be deleted now.
-  const again = rowFor(row, { ok: true, status: 200, data: { ok: true, made: true, blocked: '', label: 'bloxsmith-demo-sholland', confirm: 'c2' } })
+  const again = rowFor(row, { ok: true, status: 200, data: { ok: true, made: true, blocked: '', label: 'bloxsmith-demo-jsmith', confirm: 'c2' } })
   assert.equal(again.fate, 'will')
   assert.equal(again.code, 'c2')
   assert.deepEqual(again.inside, [])

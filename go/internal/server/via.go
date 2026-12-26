@@ -50,7 +50,7 @@ func (d *Deps) mcpWriteStatus(w http.ResponseWriter, r *http.Request) {
 	d.json(w, r, 200, map[string]any{"mcp": why == "", "why": why})
 }
 
-// The Infoblox groups that grant the MCP (Infoblox ticket PTCI-4674): MCP
+// The Infoblox groups that grant the MCP: MCP
 // Server Write, which includes read, and MCP Server Read. Custom roles can
 // grant them too, and this list cannot see those.
 const (
