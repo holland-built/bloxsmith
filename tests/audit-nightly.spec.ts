@@ -107,3 +107,22 @@ for (const [w, h] of [[1440, 900]]) {
     expect(await line(page, 2).evaluate((e) => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(1);
   });
 }
+
+// UX round 1 and its Codex review: an old row that logged a read of DNS
+// records as an allowed change is called a read everywhere the log is
+// counted: the table, the summary, the latest entry and the event filter.
+test('an old logged read is a read in the table, the summary, the last entry and the filter', async ({ page }) => {
+  const entry = (seq: number, method: string) => ({
+    actor: 'local', event: 'write-authorized', ts: 1785200000 + seq * 60,
+    detail: { method, path: '/api/dns/records' }, hash: `w${seq}`, prev_hash: seq ? `w${seq - 1}` : '', seq,
+  });
+  await open(page, [entry(0, 'POST'), entry(1, 'GET')]);
+  const summary = page.locator('[data-panel-id="audit-activity-summary"]');
+  await expect(summary).toContainText('Looked, no change');
+  await expect(summary).toContainText('Change allowed');
+  await expect(rows(page).filter({ hasText: 'Looked at DNS records (nothing changed)' })).toContainText('Looked, no change');
+  await expect(page.locator('.au-tile').filter({ hasText: 'Last entry' })).toContainText('Looked, no change');
+  await pickOption(card(page).getByLabel('Filter by event'), 'write-authorized-read');
+  await expect(rows(page)).toHaveCount(1);
+  await expect(rows(page)).toContainText('Looked at DNS records (nothing changed)');
+});

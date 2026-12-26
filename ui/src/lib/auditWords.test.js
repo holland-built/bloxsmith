@@ -146,3 +146,17 @@ test('a read on a write path says nothing changed', async () => {
   // The old network job ran on GET and did change things.
   assert.equal(isLoggedRead({ event: 'write-authorized', detail: { method: 'GET', path: '/api/provision/stream' } }), false)
 })
+
+// Codex review: an old read row was only relabelled in the table. It is its
+// own kind for the summary, the latest entry and the event filter too.
+test('old read rows are their own kind everywhere the log is counted', async () => {
+  const { asLoggedReads, LOGGED_READ } = await import('./auditWords.js')
+  const { eventWord } = await import('./plainWords.js')
+  const read = { event: 'write-authorized', detail: { method: 'GET', path: '/api/dns/records' } }
+  const change = { event: 'write-authorized', detail: { method: 'POST', path: '/api/dns/records' } }
+  const out = asLoggedReads([read, change])
+  assert.deepEqual(out.map((e) => e.event), [LOGGED_READ, 'write-authorized'])
+  assert.equal(out[1], change)
+  assert.equal(eventWord(LOGGED_READ), 'Looked, no change')
+  assert.equal(asLoggedReads(null), null)
+})

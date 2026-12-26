@@ -147,6 +147,19 @@ export function isLoggedRead(entry) {
   return READ_VERB.has(String(d.method ?? '').toUpperCase()) && routeOf(String(d.path))?.reads === true
 }
 
+/** The kind an old logged read is shown as (isLoggedRead), in place of write-authorized. */
+export const LOGGED_READ = 'write-authorized-read'
+
+/**
+ * The log's entries with each old logged read given its own kind, so the
+ * table, the summary, the latest entry and the event filter all call it a read.
+ * Other entries are passed through untouched.
+ */
+export function asLoggedReads(entries) {
+  if (!Array.isArray(entries)) return entries
+  return entries.map((e) => (isLoggedRead(e) ? { ...e, event: LOGGED_READ } : e))
+}
+
 export function plainRequest(detail) {
   if (!detail || typeof detail !== 'object' || !detail.path) return null
   const path = String(detail.path)

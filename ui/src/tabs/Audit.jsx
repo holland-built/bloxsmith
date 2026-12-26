@@ -10,7 +10,7 @@ import { Card, Empty, FeedUnavailable, FIELD_CLS, Skeleton, useChartTheme } from
 import { DataTable } from '../components/DataTable.jsx'
 import { MACHINE_TEXT } from '../lib/machineText.js'
 import { eventWord } from '../lib/plainWords.js'
-import { actionWord, isLoggedRead, plainRequest, resourceWord, resultWord, whoKindWord, whoName } from '../lib/auditWords.js'
+import { actionWord, asLoggedReads, plainRequest, resourceWord, resultWord, whoKindWord, whoName } from '../lib/auditWords.js'
 import Tip from '../components/Tip.jsx'
 // The look the owner picked for dashboards (2026-11-09) lives in Overview.css;
 // this page borrows its tokens and tiles so the two read as one product.
@@ -93,10 +93,14 @@ export default function Audit() {
 
   // The view can lag the newest poll by one render, until the effect above runs;
   // joining here too means the newest entries never disappear in that render.
+  // An old row that logged a read as an allowed change is its own kind here
+  // (asLoggedReads), so the summary, the latest entry and the event filter
+  // call it a read as the table does. Display only: the chain is checked on
+  // the server, from the file.
   const raw = useMemo(() => {
     const page = pageOf(chain.data)
-    if (!older.view || !page) return chain.data?.entries
-    return (joinPages(older.view, page) ?? page).entries
+    if (!older.view || !page) return asLoggedReads(chain.data?.entries)
+    return asLoggedReads((joinPages(older.view, page) ?? page).entries)
   }, [older.view, chain.data])
   // A logged request reads as a sentence ("Tried to change a DNS record;
   // changes are turned off"). The record as written stays in the cell's title
@@ -105,8 +109,7 @@ export default function Audit() {
     () =>
       chainRows(raw).map((r, i) => {
         const plain = plainRequest(raw[i]?.detail)
-        const read = isLoggedRead(raw[i]) ? { _read: true } : {}
-        return plain ? { ...r, ...read, detail: plain, _record: r._record ?? r.detail, _search: `${r._search} ${plain.toLowerCase()}` } : r
+        return plain ? { ...r, detail: plain, _record: r._record ?? r.detail, _search: `${r._search} ${plain.toLowerCase()}` } : r
       }),
     [raw],
   )
@@ -318,8 +321,7 @@ function ActivitySummary({ raw, entries, chain, panelId }) {
 
 // ---------- local audit log table ----------
 
-// `read` marks an older row that logged a read as an allowed change (isLoggedRead).
-function EventPill({ event, read }) {
+function EventPill({ event }) {
   const { COLORS } = useChartTheme()
   const color = eventColor(event || '', COLORS)
   // Routine kinds are a plain grey chip; only a refusal or a failure is tinted.
@@ -331,7 +333,7 @@ function EventPill({ event, read }) {
       className="inline-block rounded-full px-2.5 py-0.5 text-note font-medium"
       style={{ background: `var(--pill-${routine ? 'neutral' : pill}-bg)`, color: `var(--pill-${routine ? 'neutral' : pill}-fg)` }}
     >
-      {read ? 'Looked, no change' : event ? eventWord(event) : '—'}
+      {event ? eventWord(event) : '—'}
     </span>
   )
 }
@@ -569,7 +571,7 @@ function AuditTable({ raw, entries, chain, panelId, more }) {
         <span className="block truncate max-w-[140px]" title={v}>{v ? <button className="text-link" onClick={() => { setFilter(v); setActor(v) }}>{v}</button> : '—'}</span>
       ),
     },
-    { key: 'event', label: 'Event', sortable: true, render: (v, row) => <EventPill event={v} read={row?._read} /> },
+    { key: 'event', label: 'Event', sortable: true, render: (v) => <EventPill event={v} /> },
     {
       key: 'detail',
       label: 'Detail',
