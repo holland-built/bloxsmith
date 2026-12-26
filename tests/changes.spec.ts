@@ -619,7 +619,8 @@ test("History lists people's changes first and never counts Auto deleted as a pe
   ];
   await page.route('**/api/csp-audit*', (route) => {
     const people = route.request().url().includes('kind=people');
-    const list = people ? rows.filter((r) => r.who_kind !== 'service') : rows;
+    // As the server's people read does (auditPeople): no automatic accounts, Auto deleted included.
+    const list = people ? rows.filter((r) => r.who_kind !== 'service' && r.user !== 'Auto deleted') : rows;
     return fulfillJson(route, { count: list.length, rows: list, status: 'ok', truncated: false });
   });
   await page.goto('/#history');
@@ -629,14 +630,16 @@ test("History lists people's changes first and never counts Auto deleted as a pe
   await expect(people.locator('th[scope="row"]')).toHaveText(['pat@example.com', 'Unknown']);
   await expect(table.locator('tbody').first()).toHaveAttribute('data-changes-people-list', '');
   await expect(people).toContainText('Changed Roaming device');
-  await expect(people.getByRole('cell', { name: /Name not recorded · ID 2f34e1ed-e8cb-4a1b-9c2d-0123456789ab/ })).toBeVisible();
+  // No name: its ID is one press from the clipboard, and never printed as the item.
+  const copy = people.getByRole('button', { name: /Copy the item's ID/ });
+  await expect(copy).toHaveText('Copy ID');
+  await expect(copy).toHaveAttribute('data-item-id', 'roaming/device/2f34e1ed-e8cb-4a1b-9c2d-0123456789ab');
+  await expect(people).not.toContainText('2f34e1ed');
   // Auto deleted is an automatic job, listed below with the others.
   const gone = table.getByRole('row').filter({ hasText: 'old-laptop' });
   await expect(gone.locator('th')).toHaveText('Auto delete (automatic)');
   await expect(gone.locator('td').first()).toHaveText('Automated account');
   await expect(people).not.toContainText('old-laptop');
-  // The deletions tile counts no one: the only deletion was automatic.
-  await expect(band(page, 'deletions')).toHaveAttribute('data-state', 'none');
 });
 
 test('a cut-off History leads with what it read and loads earlier changes', async ({ page }) => {

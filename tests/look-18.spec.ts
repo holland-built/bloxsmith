@@ -173,7 +173,7 @@ test('3 A: empty, unknown and capped each have their own words, never 0', async 
   await expect(panel(page)).toContainText('Showing the newest 50 of the 5,000 events counted.');
   // What the headline counts and the list leaves out, with a way to all of it.
   await expect(panel(page).locator('[data-sec-left-out]')).toContainText('0 of the 5 critical or high events are in this list.');
-  await panel(page).getByRole('button', { name: 'Show all 5', exact: true }).click();
+  await panel(page).getByRole('button', { name: 'Show all 5 critical or high events', exact: true }).click();
   await expect(page).toHaveURL(/#security\?severity=high$/);
 });
 
