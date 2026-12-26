@@ -1,0 +1,1 @@
+import{Sr as e,kt as t}from"./index-BWeWNW3t.js";function n(){let n=e(`/api/vault/status`).data,r=e(n&&!n.active?`/api/desk/runs`:null).data;return t(n,r)}export{n as t};
