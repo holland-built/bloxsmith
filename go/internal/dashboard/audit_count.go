@@ -174,7 +174,7 @@ func (s *Service) countAudit(ctx, bctx context.Context, slots chan struct{}, fil
 			for _, item := range p.rows {
 				l := asMap(item)
 				// An account check changes nothing (isAccountCheck).
-				if isAccountCheck(getStr(l["resource_type"])) {
+				if isAccountCheck(getStr(l["action"]), getStr(l["resource_type"])) {
 					continue
 				}
 				t.total++

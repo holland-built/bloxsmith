@@ -586,6 +586,9 @@ test('an account check is not a change', async () => {
   const rows = [row('Validateaccount API'), row('subnet'), row('validateaccount', '2026-12-01T11:30:00Z')]
   assert.equal(isAccountCheck(rows[0]), true)
   assert.equal(isAccountCheck(rows[1]), false)
+  // The shape a real account sends.
+  assert.equal(isAccountCheck({ ...row('apiservice'), action: 'VALIDATEACCOUNT' }), true)
+  assert.equal(isAccountCheck(row('apiservice')), false)
   assert.deepEqual(withinWindow(rows, now).map((r) => r.resource), ['subnet'])
   const { recentLines } = await import("./changes.js")
   assert.deepEqual(recentLines(rows).map((l) => l.row.resource), ['subnet'])
