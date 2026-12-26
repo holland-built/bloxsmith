@@ -26,7 +26,7 @@ import (
 //     path, the filter reaches inside a field or uses tags, the caller needs
 //     the API's ETag or page totals, the list is longer than maxMCPRows, or a
 //     Cube.js range starts more than 30 days back;
-//   - the path is not on the checked list (mcp_paths.json), which only
+//   - a list path is not on the checked list (mcp_paths.json), which only
 //     scripts/mcp-parity.py adds to, after comparing the MCP's rows with the
 //     API's rows on a live account;
 //   - the MCP is skipped for this key just now (health.go): no permission,
@@ -161,7 +161,10 @@ func (r *Router) Read(ctx context.Context, auth, path string, params map[string]
 	if svc == "" {
 		return nil, false, via.NoService
 	}
-	if !r.checked[path] {
+	// Zone key status is a per-zone object, outside the list parity table.
+	// Accept only its exact route and validate its envelope before crediting MCP.
+	_, zoneKeys := matchEndpoint("/api/ddi/v1/dns/auth_zone/{id}/dnssec_key_status", path)
+	if !zoneKeys && !r.checked[path] {
 		return nil, false, via.NotChecked
 	}
 	if w := paramsWhy(params); w != "" {
@@ -179,7 +182,7 @@ func (r *Router) Read(ctx context.Context, auth, path string, params map[string]
 	var rows []map[string]any
 	err := c.tryRead(ctx, func(ctx context.Context) error {
 		var err error
-		rows, err = c.getRows(ctx, svc, endpoint, qp, !limited, maxMCPRows)
+		rows, err = c.getRows(ctx, svc, endpoint, qp, !limited, maxMCPRows, zoneKeys)
 		return err
 	})
 	if errors.Is(err, ErrTooManyRows) {
@@ -189,7 +192,28 @@ func (r *Router) Read(ctx context.Context, auth, path string, params map[string]
 	if w := c.Note(err); w != "" {
 		return nil, false, w
 	}
+	if zoneKeys {
+		if len(rows) == 1 {
+			if keys, ok := rows[0]["aggregate_key_statuses"].([]any); ok && usableZoneKeys(keys) {
+				return map[string]any{"aggregate_key_statuses": keys}, true, ""
+			}
+		}
+		return nil, false, via.Quiet
+	}
 	return map[string]any{"results": anyRows(rows)}, true, ""
+}
+
+// A malformed key would disappear in the UI. An empty list is a real answer.
+func usableZoneKeys(keys []any) bool {
+	for _, entry := range keys {
+		key, _ := entry.(map[string]any)
+		id, ok := key["key_id"].(float64)
+		status, _ := key["status"].(string)
+		if !ok || id != float64(uint16(id)) || (key["type"] != "KSK" && key["type"] != "ZSK") || status == "" {
+			return false
+		}
+	}
+	return true
 }
 
 // readCube runs a Cube.js GET (params["query"] holds the query as JSON) with
@@ -263,7 +287,7 @@ func (c *Client) tryRead(ctx context.Context, read func(context.Context) error) 
 
 // getRows is Get that says why it failed, and refuses a list longer than cap
 // with ErrTooManyRows before paging any of it.
-func (c *Client) getRows(ctx context.Context, service, endpoint string, params map[string]any, fetchAll bool, cap int) ([]map[string]any, error) {
+func (c *Client) getRows(ctx context.Context, service, endpoint string, params map[string]any, fetchAll bool, cap int, zoneKeys bool) ([]map[string]any, error) {
 	args := map[string]any{
 		"task_description": fmt.Sprintf("Read %s %s for the Bloxsmith dashboard", service, endpoint),
 		"service_name":     service,
@@ -277,7 +301,21 @@ func (c *Client) getRows(ctx context.Context, service, endpoint string, params m
 	if err != nil {
 		return nil, err
 	}
-	if rows, ok := parseInline(text); ok {
+	if zoneKeys {
+		// A direct object or one stored row can contain nested key lists.
+		// The flat inline parser would discard their enclosing field names.
+		var obj map[string]any
+		if json.Unmarshal([]byte(text), &obj) == nil {
+			if _, ok := obj["aggregate_key_statuses"]; ok {
+				return []map[string]any{obj}, nil
+			}
+			if results := asList(obj["results"]); len(results) == 1 {
+				if row, ok := results[0].(map[string]any); ok {
+					return []map[string]any{row}, nil
+				}
+			}
+		}
+	} else if rows, ok := parseInline(text); ok {
 		if len(rows) > cap {
 			return nil, ErrTooManyRows
 		}
@@ -286,6 +324,9 @@ func (c *Client) getRows(ctx context.Context, service, endpoint string, params m
 	table, rowCount, why := storedMeta(text)
 	if why != "" {
 		return nil, errors.New("unusable stored result: " + why)
+	}
+	if zoneKeys && rowCount != 1 {
+		return nil, ErrIncompleteRows
 	}
 	if rowCount > cap {
 		return nil, ErrTooManyRows

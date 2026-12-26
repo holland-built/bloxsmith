@@ -299,6 +299,12 @@ func (d *Deps) zoneKeys(w http.ResponseWriter, r *http.Request) {
 	path += "/dnssec_key_status"
 	reply := d.dash(r).CachedRead(path, func() map[string]any {
 		body, code, err := d.restFor(r).GetEx(path, nil)
+		if code == http.StatusUnauthorized || code == http.StatusForbidden {
+			return map[string]any{
+				"availability": "error", "status": code,
+				"reason": "You don't have permission to see this. Check the key in Settings.",
+			}
+		}
 		keys, ok := getMap(body)["aggregate_key_statuses"].([]any)
 		if err != nil || code != http.StatusOK || !ok {
 			return map[string]any{"availability": "error"}

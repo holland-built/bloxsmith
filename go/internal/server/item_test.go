@@ -234,7 +234,8 @@ func TestZoneKeys(t *testing.T) {
 		{"dns/auth_zone/a", `{"aggregate_key_statuses":[{"key_id":17,"type":"KSK","status":"INACTIVE","public_key":"omit"}],"host_key_statuses":["omit"]}`, "INACTIVE", 200},
 		{"dns/auth_zone/a", `{"aggregate_key_statuses":[]}`, "ok", 200},
 		{"dns/auth_zone/a", `{}`, "error", 200},
-		{"dns/auth_zone/a", `{}`, "error", 403},
+		{"dns/auth_zone/a", `{}`, "permission", 403},
+		{"dns/auth_zone/a", `{}`, "permission", 401},
 		{"dns/auth_zone/../a", "", "empty", 0},
 		{"dns/view/a", "", "empty", 0},
 	} {
@@ -251,6 +252,13 @@ func TestZoneKeys(t *testing.T) {
 		w := httptest.NewRecorder()
 		d.itemGet(w, r)
 		closeSrv()
+		if tc.want == "permission" {
+			body := decodeBody(t, w)
+			if body["availability"] != "error" || body["status"] != float64(tc.code) || body["reason"] != "You don't have permission to see this. Check the key in Settings." {
+				t.Errorf("missing permission details: %v", body)
+			}
+			continue
+		}
 		if body := w.Body.String(); !strings.Contains(body, tc.want) || strings.Contains(body, "omit") {
 			t.Errorf("want %s without key material, got %s", tc.want, body)
 		}
