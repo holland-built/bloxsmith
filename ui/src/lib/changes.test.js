@@ -583,7 +583,7 @@ test('an account check is not a change', async () => {
   const { isAccountCheck } = await import('./auditWords.js')
   const now = Date.parse('2026-12-01T12:00:00Z')
   const row = (resource, ts = '2026-12-01T11:00:00Z') => ({ id: resource + ts, ts, user: 'someone@example.com', who_kind: 'person', action: 'CREATE', resource, result: 'success' })
-  const rows = [row('Validateaccount API'), row('subnet'), row('validateaccount', '2026-12-01T11:30:00Z')]
+  const rows = [row('Validateaccount API'), row('subnet'), row('validateaccount', '2026-12-01T11:30:00Z'), { ...row('apiservice', '2026-12-01T11:45:00Z'), action: 'VALIDATEACCOUNT' }]
   assert.equal(isAccountCheck(rows[0]), true)
   assert.equal(isAccountCheck(rows[1]), false)
   // The shape a real account sends.

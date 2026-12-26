@@ -1193,17 +1193,17 @@ func auditReadFailed(st int) map[string]any {
 // action VALIDATEACCOUNT on the resource apiservice; the screen shows
 // "Validateaccount API". Either field is enough.
 func isAccountCheck(action, resourceType string) bool {
-	return lettersStart(action, "validateaccount") || lettersStart(resourceType, "validateaccount")
+	return letters(action) == "validateaccount" || strings.HasPrefix(letters(resourceType), "validateaccount")
 }
 
-func lettersStart(s, prefix string) bool {
+func letters(s string) string {
 	var b strings.Builder
 	for _, c := range strings.ToLower(s) {
 		if c >= 'a' && c <= 'z' {
 			b.WriteRune(c)
 		}
 	}
-	return strings.HasPrefix(b.String(), prefix)
+	return b.String()
 }
 
 // auditPeoplePages bounds how far auditPeople looks for people.
