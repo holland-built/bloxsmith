@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/netip"
+	"regexp"
 	"sort"
 	"strconv"
 	"strings"
@@ -268,6 +269,9 @@ func (d *Deps) searchIPAM(w http.ResponseWriter, r *http.Request) {
 // "app-dc1-prod.acme.corp" would otherwise find the A record and silently miss
 // the PTR pointing back at it (verified live — the dotted form returns both, the
 // bare form returned only the A before this clause existed).
+// shortName is one DNS label: what a record is called inside its zone.
+var shortName = regexp.MustCompile(`^[A-Za-z0-9_][A-Za-z0-9_-]{0,62}$`)
+
 func (d *Deps) searchDNS(w http.ResponseWriter, r *http.Request) {
 	defer d.recover500(w, r, "/api/search/dns")
 	esc, bad := searchQuery(r)
@@ -281,7 +285,7 @@ func (d *Deps) searchDNS(w http.ResponseWriter, r *http.Request) {
 			`absolute_name_spec=="`+esc+`."`, `dns_rdata=="`+esc+`."`)
 	}
 	// A name with no dot ("fileshare") is a record's name inside its zone.
-	if !strings.Contains(esc, ".") {
+	if shortName.MatchString(esc) {
 		clauses = append(clauses, `name_in_zone=="`+esc+`"`)
 	}
 	rows, extra, ue := d.searchFetch(r, "/api/ddi/v1/dns/record",
