@@ -3,7 +3,7 @@
 // different thing and has its own rules (changes.js).
 //
 // Plain data in, data out, so yesterday.test.js proves it without a browser.
-import { isDeletion, isFailure, isSuccess, tsMs } from './changes.js'
+import { hasId, isDeletion, isFailure, isSuccess, tsMs } from './changes.js'
 import { actionWord, isAccountCheck, itemName, PROGRAM_NAMES, resourceWord, whoKindWord, whoName, withArticle } from './auditWords.js'
 import { isNoPermission } from './api.js'
 import { formatTime } from './dates.js'
@@ -48,14 +48,18 @@ export function readOf({ data, error, loading }) {
 export const needsPeople = (all) => all === 'cut' || all === 'failed'
 
 const inside = (range, t) => Number.isFinite(t) && t >= range.startMs && t < range.endMs
-const keyOf = (r) => r.id || [r.ts, r.user, r.action, r.resource].join('|')
 
 /** Both reads as one list, each change once, newest first, that day only. */
 export function portalChanges(range, ...payloads) {
   const byKey = new Map()
   // An account check changes nothing (isAccountCheck), so it is left out.
-  for (const p of payloads) for (const r of p?.rows ?? []) if (inside(range, tsMs(r)) && !isAccountCheck(r)) byKey.set(keyOf(r), r)
-  return [...byKey.values()].sort((a, b) => tsMs(b) - tsMs(a))
+  for (const p of payloads) for (const r of Array.isArray(p?.rows) ? p.rows : []) {
+    if (!r || typeof r !== 'object' || Array.isArray(r) || isAccountCheck(r)) continue
+    const t = tsMs(r)
+    // Real IDs are strings. A numeric position keeps each unidentified row separate.
+    if (inside(range, t) || (!Number.isFinite(t) && !hasId(r))) byKey.set(hasId(r) ? r.id : byKey.size, r)
+  }
+  return [...byKey.values()].sort((a, b) => (tsMs(b) || 0) - (tsMs(a) || 0))
 }
 
 // The names the server's people read leaves out (kept in auditWords.js). The
@@ -109,14 +113,14 @@ export const SORTS = [
   { key: 'time', label: 'Time', desc: 'newest first', asc: 'oldest first', first: 'desc' },
 ]
 
-function portalRow(row) {
+function portalRow(row, index) {
   const t = tsMs(row)
   const account = kindOf(row)
   const group = whoGroup(account)
   const who = whoName(row) || 'Name not recorded'
   return {
-    id: `portal:${keyOf(row)}`, title: changeTitle(row), where: `${who} · Infoblox Portal`, number: formatTime(t), status: tag(row), group,
-    find: [row.user, row.who_role, row.resource, row.action, group, whoKindWord(account)], sort: order(group, t),
+    id: hasId(row) ? `portal:${row.id}` : `unknown:${index}`, title: changeTitle(row), where: `${who} · Infoblox Portal`, number: Number.isFinite(t) ? formatTime(t) : 'Unknown', status: tag(row), group,
+    find: [row.user, row.who_role, row.resource, row.action, group, whoKindWord(account)], sort: order(group, t || 0),
     source: 'portal', t, who, kind: whoKindWord(account) || 'not known', row,
   }
 }
@@ -178,7 +182,13 @@ export function countsLine(c) {
  */
 export function yesterdayGaps(range, { all, people, allRead, peopleRead, runsRead, elsewhere = 0, tenant }) {
   const out = []
-  const oldest = (p) => { const rows = portalChanges(range, p); return rows.length ? formatTime(tsMs(rows.at(-1))) : null }
+  if (portalChanges(range, all, people).some(r => !hasId(r))) {
+    out.push({ key: 'unidentified', text: 'History is partial. Changes without IDs may appear more than once.' })
+  }
+  const oldest = (p) => {
+    const row = portalChanges(range, p).findLast(r => Number.isFinite(tsMs(r)))
+    return row ? formatTime(tsMs(row)) : null
+  }
   const before = (p) => { const t = oldest(p); return t ? ` before ${t}` : '' }
   if (allRead === 'refused') out.push({ key: 'refused', text: 'This key has no permission to see changes in the Infoblox Portal, so they are missing here.', settings: true })
   if (allRead === 'failed') {

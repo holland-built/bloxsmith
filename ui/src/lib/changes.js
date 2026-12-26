@@ -25,7 +25,7 @@ export function sinceIso(nowMs) {
 
 /** A row's `ts` in ms, or NaN if it is missing or unparseable. */
 export function tsMs(row) {
-  return Date.parse(row?.ts ?? '')
+  return validTime(row?.ts) ? Date.parse(row.ts) : NaN
 }
 
 /**
@@ -34,18 +34,17 @@ export function tsMs(row) {
  * Both edges are enforced. The server already filters on `since`, so the lower
  * edge is usually a no-op — but P4 promises every rendered row is inside the
  * window, and a row stamped ahead of the browser clock breaks that promise on
- * the upper edge exactly as an old row breaks it on the lower one. A row with
- * no usable `ts` cannot be shown to be inside the window, so it is dropped
- * rather than assumed recent.
+ * the upper edge exactly as an old row breaks it on the lower one. Keep an
+ * unidentified change with no usable time visible. The read is partial.
  */
 export function withinWindow(rows, nowMs) {
   if (!Array.isArray(rows)) return []
   const floor = nowMs - DAY_MS
   return rows.filter((r) => {
     // An account check changes nothing (isAccountCheck), so no change list shows it.
-    if (isAccountCheck(r)) return false
+    if (!isRecord(r) || isAccountCheck(r)) return false
     const t = tsMs(r)
-    return Number.isFinite(t) && t >= floor && t <= nowMs
+    return Number.isFinite(t) ? t >= floor && t <= nowMs : !hasId(r)
   })
 }
 
@@ -105,8 +104,7 @@ export function groupByResource(rows) {
 
 /**
  * The hard cap. CSPAudit sends `_limit: "500"` and reports
- * `truncated: len(rows) >= 500` (go/internal/dashboard/csp.go). There is no
- * paging parameter on the route, so this screen cannot fetch past it.
+ * `truncated: len(rows) >= 500` on a normal page. Earlier pages use an offset.
  */
 export const ROW_CAP = 500
 
@@ -260,8 +258,8 @@ export function isOutOfHours(row) {
 export function dataSpan(rows) {
   const stamps = (Array.isArray(rows) ? rows : []).map(tsMs).filter(Number.isFinite)
   if (stamps.length === 0) return { earliestTs: null, latestTs: null, earliestMs: null, latestMs: null, spanMs: 0, count: 0 }
-  const earliestMs = Math.min(...stamps)
-  const latestMs = Math.max(...stamps)
+  const earliestMs = stamps.reduce((a, b) => Math.min(a, b))
+  const latestMs = stamps.reduce((a, b) => Math.max(a, b))
   return {
     earliestTs: new Date(earliestMs).toISOString(),
     latestTs: new Date(latestMs).toISOString(),
@@ -472,85 +470,105 @@ export function feedParts(rows) {
 
 /**
  * The read for the next page of changes: the ones after the first `offset`,
- * in the window that ends at `until`, the end the first page named. Paging by
- * offset under a fixed end cannot repeat a page, even one whose changes all
- * share one second (review round). Null when there is nothing to page from.
+ * under the first page’s fixed window end. A tied edge still leaves coverage
+ * uncertain even though the offset advances.
  */
 export function earlierUrl(since, until, offset) {
   if (!until || !(offset > 0)) return null
   return `/api/csp-audit?since=${encodeURIComponent(since)}&until=${encodeURIComponent(until)}&offset=${offset}`
 }
 
-const hasId = (r) => typeof r?.id === 'string' ? r.id.trim() !== '' : r?.id != null
-const timed = (rows) => rows.every((r) => Number.isFinite(tsMs(r)))
-// Newest first, as the server orders them; anything else is a page to doubt.
-const ordered = (rows) => rows.every((r, i) => i === 0 || tsMs(rows[i - 1]) >= tsMs(r))
-// Complete on its own: it says nothing older is left, holds fewer than a full
-// page, and every change has a time.
-const whole = (page, cap) => !!page && page.status !== 'error' && Array.isArray(page.rows)
-  && page.truncated === false && page.rows.length < cap && timed(page.rows)
-
-/**
- * The list of changes from its reads (review rounds 1 and 2). `page` is the
- * newest read. `earlier`, after Load earlier, is { until, base, pages }: the
- * rows of the read it started from, read under the window end `until`, then
- * each page read after them by offset under that same end.
- *
- * The pages are laid end to end. A refresh read under a later end adds only
- * its changes newer than `until`, which the pages cannot hold, and only when
- * it reaches back to `until`; otherwise changes between them were never read,
- * and `keep` is false: the list goes back to the newest read alone. A row with
- * no ID is never merged with anything; a row whose ID is already listed is
- * left out, and the list is then in doubt.
- *
- * `complete` is true only when it can be shown: every change has a time, each
- * page before the last is full and says there is more, the last says there is
- * none, and each edge between pages falls between two different seconds (a
- * tie there may repeat or miss a change). Any doubt is partial.
- */
-export function historyFeed({ page, earlier = null, cap = ROW_CAP } = {}) {
-  const newest = page && page.status !== 'error' && Array.isArray(page.rows) ? page.rows : []
-  if (!earlier?.until || whole(page, cap)) return { rows: newest, complete: whole(page, cap), keep: false }
-  const until = Date.parse(earlier.until)
-  const reaches = !!page && Array.isArray(page.rows) && timed(newest) && Number.isFinite(until)
-    && (page.until === earlier.until || newest.length === 0 || tsMs(newest.at(-1)) <= until)
-  if (!reaches) return { rows: newest, complete: false, keep: false }
-  const fresh = page.until === earlier.until ? [] : newest.filter((r) => tsMs(r) > until)
-  const chain = [{ rows: earlier.base ?? [], truncated: true }, ...(earlier.pages ?? [])]
-  let complete = chain.at(-1).truncated === false
-  const seen = new Set()
-  const rows = []
-  let last = null
-  chain.forEach((p, i) => {
-    const list = Array.isArray(p.rows) ? p.rows : []
-    if (!timed(list) || !ordered(list)) complete = false
-    if (i < chain.length - 1 && (p.truncated !== true || list.length !== cap)) complete = false
-    if (i === chain.length - 1 && list.length >= cap) complete = false
-    if (last && list.length && !(tsMs(last) > tsMs(list[0]))) complete = false
-    if (list.length) last = list.at(-1)
-  })
-  for (const r of [...fresh, ...chain.flatMap((p) => p.rows ?? [])]) {
-    if (hasId(r)) {
-      if (seen.has(r.id)) { complete = false; continue }
-      seen.add(r.id)
-    }
-    rows.push(r)
-  }
-  return { rows, complete, keep: true }
+const isRecord = r => r != null && typeof r === 'object' && !Array.isArray(r)
+export const hasId = r => typeof r?.id === 'string' && r.id.trim() !== ''
+const pageRows = p => Array.isArray(p?.rows) ? p.rows.filter(isRecord) : []
+const second = r => Math.floor(tsMs(r) / 1000)
+// Date.parse alone accepts non-dates and rolls February 31 into March.
+function validTime(t) {
+  if (typeof t !== 'string' || !/^\d{4}-\d\d-\d\dT[0-2]\d:\d\d:\d\d(?:\.\d{1,9})?(?:Z|[+-]\d\d:\d\d)$/.test(t)) return false
+  const day = t.slice(0, 10)
+  return Number.isFinite(Date.parse(t)) && t.slice(11, 13) < '24' && new Date(day).toISOString().startsWith(day)
 }
 
-/**
- * The list with the people read for the counts added where the main list did
- * not reach: its changes older than the oldest listed, and at that same second
- * only those with an ID not listed. A row with no ID is never merged. When the
- * main list failed or holds nothing, every change of the people read shows.
- */
+// Check the actual response, including the first page saved before polling.
+// A missing flag, an empty reply or an unidentified change can't prove coverage.
+function validPage(p, cap) {
+  if (p?.status !== 'ok' || p.partial || !validTime(p.until) || !Array.isArray(p.rows)) return false
+  const n = p.rows.length
+  if (!n || p.count !== n || n > cap || p.truncated !== (n === cap)) return false
+  let previous = p.until
+  for (const row of p.rows) {
+    if (!hasId(row) || !validTime(row.ts)) return false
+    // Different fractions within one millisecond lose precision in Date.parse.
+    if (row.ts !== previous && Date.parse(row.ts) >= Date.parse(previous)) return false
+    previous = row.ts
+  }
+  return true
+}
+
+// Only a real ID can establish that two observations are the same change.
+function uniqueChanges(rows) {
+  const ids = new Set()
+  return rows.filter(r => {
+    if (!hasId(r)) return true
+    if (ids.has(r.id)) return false
+    ids.add(r.id)
+    return true
+  })
+}
+
+// A full refresh must overlap the saved page by ID and time, in order.
+// Neither the window end nor the offset boundary can split a second.
+function verifiedOverlap(page, first) {
+  const end = Date.parse(first.until)
+  if (!(Date.parse(page.until) > end)) return 0
+  const overlap = page.rows.filter(r => tsMs(r) <= end)
+  if (!overlap.length || page.rows.some(r => second(r) === Math.floor(end / 1000))) return 0
+  const next = first.rows[overlap.length]
+  if (next && second(next) === second(overlap.at(-1))) return 0
+  return overlap.every((r, i) => r.id === first.rows[i]?.id && r.ts === first.rows[i].ts) ? overlap.length : 0
+}
+
+export function historyFeed({ page, earlier = null, cap = ROW_CAP } = {}) {
+  const newest = pageRows(page)
+  // A saved row array without its response metadata can supply rows, not proof.
+  const first = earlier?.first ?? (earlier?.base && { rows: earlier.base, until: earlier.until })
+  const pages = Array.isArray(earlier?.pages) ? earlier.pages : []
+  const saved = [first, ...pages]
+  const prior = saved.flatMap(pageRows)
+  const sameRead = page?.rows === first?.rows
+  const keep = !!first && (sameRead || (page?.truncated === true && newest.length > 0
+    && tsMs(newest.at(-1)) <= Date.parse(first.until)))
+  const last = keep ? saved.at(-1) : page
+  let complete = validPage(page, cap) && last?.truncated === false
+  let overlap = 0
+  let candidates = newest
+  if (keep) {
+    complete &&= Array.isArray(earlier.pages) && first.until === earlier.until
+    for (const [i, p] of saved.entries()) {
+      complete &&= validPage(p, cap) && p.until === first.until && p.truncated === (i < saved.length - 1)
+      if (i) complete &&= second(saved[i - 1].rows.at(-1)) > second(p.rows[0])
+    }
+    if (complete && !sameRead) {
+      overlap = verifiedOverlap(page, first)
+      complete = overlap > 0
+    }
+    candidates = sameRead ? prior : [...newest, ...prior]
+  } else if (first) {
+    // A gap restarts paging, but cannot identify or discard any blank-ID rows.
+    candidates = [...newest, ...prior.filter(r => !hasId(r))]
+  }
+  const rows = uniqueChanges(candidates)
+  complete &&= rows.length === candidates.length - overlap && (keep || candidates.length === newest.length)
+  const offset = keep ? prior.length : newest.length
+  // The server accepts offsets up to auditPageMaxOffset, independent of coverage.
+  const canLoadEarlier = last?.status === 'ok' && !last.partial && last.truncated === true
+    && Array.isArray(last.rows) && last.rows.length === cap && last.count === cap
+    && validTime(last.until) && (!keep || last.until === first.until) && offset <= 20000
+  return { rows, complete, keep, canLoadEarlier }
+}
+
 export function withPeople(mainRows, peopleRows, { mainOk = true } = {}) {
-  const main = mainOk && Array.isArray(mainRows) ? mainRows : []
+  const main = Array.isArray(mainRows) ? mainRows.filter(r => mainOk || !hasId(r)) : []
   const people = Array.isArray(peopleRows) ? peopleRows : []
-  const stamps = main.map(tsMs).filter(Number.isFinite)
-  if (!stamps.length) return [...main, ...people]
-  const oldest = Math.min(...stamps)
-  const ids = new Set(main.filter(hasId).map((r) => r.id))
-  return [...main, ...people.filter((r) => tsMs(r) < oldest || (tsMs(r) === oldest && hasId(r) && !ids.has(r.id)))]
+  return uniqueChanges([...main, ...people])
 }

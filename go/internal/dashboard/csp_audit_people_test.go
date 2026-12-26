@@ -130,6 +130,7 @@ func TestCSPAuditPeopleLeavesOutServiceAndDeviceSubjects(t *testing.T) {
 	// A second apart, as a real log's are: a page edge inside one second is a
 	// read in doubt (TestAuditPeopleTieAtAPageEdgeIsNotWhole).
 	spread(rows)
+	rows[auditCountPage-1]["id"], rows[auditCountPage]["id"] = "before", "after"
 	s, _ := auditLog(t, rows, -1)
 	out := s.CSPAudit("", "people", "", "")
 	got := auditRows(out)
@@ -143,6 +144,7 @@ func TestCSPAuditPeopleSaysWhenItIsCutOff(t *testing.T) {
 	var many, machines []map[string]any
 	for i := 0; i < 501; i++ {
 		many = append(many, auditRow("someone@example.com", "User", "UPDATE", 200))
+		many[i]["id"] = strconv.Itoa(i)
 	}
 	for i := 0; i < auditPeoplePages*auditCountPage+1; i++ {
 		machines = append(machines, auditRow("nightly-runner", "Service", "UPDATE", 200))
@@ -343,5 +345,95 @@ func TestAuditPeopleTieAtAPageEdgeIsNotWhole(t *testing.T) {
 	delete(rows[3], "created_at")
 	if got := s.CSPAudit("", "people", "", ""); got["truncated"] != true {
 		t.Fatalf("a change with no time: truncated = %v, want true", got["truncated"])
+	}
+}
+
+func TestHistoryRejectsMalformedResults(t *testing.T) {
+	for _, body := range []string{`{}`, `{"results":null}`, `{"results":{}}`, `{"results":[null]}`, `{"results":["bad"]}`, `[]`, `not-json`} {
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte(body)) }))
+		s := &Service{Rest: rest.New(srv.URL, rest.NewAuth("k", nil))}
+		for name, out := range map[string]map[string]any{
+			"first":   s.CSPAudit("", "", "", ""),
+			"earlier": s.CSPAuditPage("", "", "2026-12-26T10:00:00Z", 500),
+			"people":  s.CSPAudit("", "people", "", ""),
+		} {
+			if out["status"] != "error" {
+				t.Errorf("%s accepted %s", name, body)
+			}
+		}
+		srv.Close()
+	}
+}
+
+func TestHistoryPeopleKeepsBlankIDsPastCutoff(t *testing.T) {
+	var rows []map[string]any
+	for i := 0; i < 503; i++ {
+		r := auditRow("pat@example.com", "User", "UPDATE", 200)
+		r["id"] = strconv.Itoa(i)
+		rows = append(rows, r)
+	}
+	delete(rows[500], "id")
+	rows[502]["id"] = "  "
+	s, _ := auditLog(t, rows, -1)
+	out := s.CSPAudit("", "people", "", "")
+	if got := auditRows(out); len(got) != 502 || out["count"] != 502 || out["truncated"] != true || got[500]["id"] != "" || got[501]["id"] != "  " {
+		t.Fatalf("got %d rows, want the first 500 and both unidentified changes", len(got))
+	}
+}
+
+func TestHistoryPeopleUncertainPages(t *testing.T) {
+	for _, tc := range []string{"fractions", "unordered", "blank before", "blank after", "empty last"} {
+		t.Run(tc, func(t *testing.T) {
+			rows := make([]map[string]any, auditCountPage+1)
+			for i := range rows {
+				rows[i] = auditRow("runner", "Service", "UPDATE", 200)
+				rows[i]["id"] = strconv.Itoa(i)
+			}
+			spread(rows)
+			switch tc {
+			case "fractions":
+				rows[auditCountPage-1]["created_at"] = "2026-12-01T09:40:00.900Z"
+				rows[auditCountPage]["created_at"] = "2026-12-01T09:40:00.100Z"
+			case "unordered":
+				rows[1], rows[2] = rows[2], rows[1]
+			case "blank before":
+				delete(rows[auditCountPage-1], "id")
+			case "blank after":
+				rows[auditCountPage]["id"] = " "
+			case "empty last":
+				rows = rows[:auditCountPage]
+			}
+			s, _ := auditLog(t, rows, -1)
+			if got := s.CSPAudit("", "people", "", ""); got["truncated"] != true {
+				t.Errorf("%s reported whole", tc)
+			}
+		})
+	}
+}
+
+func TestHistoryPeopleKeepsReadChangesAfterPageFailure(t *testing.T) {
+	rows := make([]map[string]any, auditCountPage)
+	for i := range rows {
+		rows[i] = auditRow("runner", "Service", "UPDATE", 200)
+	}
+	rows[0] = auditRow("pat@example.com", "User", "UPDATE", 200)
+	s, _ := auditLog(t, rows, auditCountPage)
+	out := s.CSPAudit("", "people", "", "")
+	if got := auditRows(out); len(got) != 1 || got[0]["user"] != "pat@example.com" || out["truncated"] != true {
+		t.Fatalf("failed second page lost the first change: %v", out)
+	}
+}
+
+func TestHistoryMixedResultsKeepUnidentifiedChanges(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_ = json.NewEncoder(w).Encode(map[string]any{"results": []any{nil, auditRow("pat@example.com", "User", "UPDATE", 200)}})
+	}))
+	defer srv.Close()
+	s := &Service{Rest: rest.New(srv.URL, rest.NewAuth("k", nil))}
+	for _, kind := range []string{"", "people"} {
+		out := s.CSPAudit("", kind, "", "")
+		if got := auditRows(out); len(got) != 1 || got[0]["user"] != "pat@example.com" || out["truncated"] != true {
+			t.Errorf("%q lost an unidentified change or reported complete: %v", kind, out)
+		}
 	}
 }

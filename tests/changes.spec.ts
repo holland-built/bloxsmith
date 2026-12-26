@@ -71,7 +71,7 @@ function liveWindow(over: { truncated?: boolean } = {}) {
     row({ id: 'r5', ts: agoIso(1 * HOUR), user: 'actor-new', result: 'failed: denied', resource: 'addressservice' }),
     row({ id: 'r6', ts: agoIso(2 * 60 * 1000), user: 'actor-both', resource: 'addressservice' }),
   ];
-  return { count: rows.length, rows, status: 'ok', truncated: over.truncated ?? false };
+  return { count: rows.length, rows: rows.reverse(), status: 'ok', truncated: over.truncated ?? false, until: agoIso(0) };
 }
 
 const band = (page: import('@playwright/test').Page, key: string) =>
@@ -271,13 +271,15 @@ test.describe('#changes — what changed in the last 24 hours', () => {
     await expect(page.getByText(/Validateaccount/i)).toHaveCount(0);
   });
 
-  test('a healthy but silent window is empty, not unavailable', async ({ page }) => {
+  test('an empty read cannot prove that nothing changed', async ({ page }) => {
     await page.route('**/api/csp-audit*', (route) =>
       fulfillJson(route, { count: 0, rows: [], status: 'ok', truncated: false }),
     );
     await page.goto('/#changes');
 
-    await expect(page.getByText(/nothing changed in the last 24 hours/i)).toBeVisible();
+    await expect(page.getByText(/nothing changed in the last 24 hours/i)).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Last 24 hours (partial)' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Load earlier' })).toBeDisabled();
     await expect(page.getByText(/Couldn't load the list of changes/i)).toHaveCount(0);
   });
 
@@ -672,6 +674,8 @@ test('a cut-off History leads with what it read and loads earlier changes by off
   await more.click();
   await expect(feedTable(page).getByRole('cell', { name: 'early.example.' })).toBeVisible();
   expect(asked).toEqual([`500|${end}`, `1000|${end}`]);
+  await expect(more).toBeDisabled();
+  await expect(more).toHaveAccessibleDescription('No earlier pages to load.');
   // Read back to the start of the 24 hours: no cut-off words remain.
   await expect(page.locator('[data-changes-window]')).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Last 24 hours', exact: true })).toHaveAttribute('aria-pressed', 'true');
@@ -697,6 +701,8 @@ test('pages that meet inside one second stay partial, even read to the end', asy
   await expect(page.locator('[data-changes-group="addressservice"]')).toContainText('501+');
   await expect(page.getByRole('button', { name: 'Last 24 hours (partial)', exact: true })).toBeVisible();
   await expect(page.locator('[data-changes-window]')).toHaveCount(1);
+  await expect(page.getByRole('button', { name: 'Load earlier' })).toBeDisabled();
+  await expect(page.getByText('No earlier pages to load.')).toBeVisible();
 });
 
 // A first page that does not say whether more is left is not called whole.
@@ -758,7 +764,7 @@ test('older pages stay across a refresh only while nothing is missing between th
 // read for the counts are listed even when the newest 500 of everything did
 // not reach them.
 test('changes with no ID all show, and people the counts found are listed', async ({ page }) => {
-  // Both reads hold the same three, as the server sends them.
+  // Even identical rows from separate reads cannot be identified as the same change.
   const blanks = [0, 1, 2].map((n) => row({ id: '', ts: agoIso((n + 1) * 60 * 1000), user: 'sam@example.com', who_kind: 'person', who_role: '', resource_name: `blank-${n}.example.` }));
   const general = [...blanks, ...Array.from({ length: 497 }, (_, i) => row({ id: `a${i}`, ts: agoIso(10 * 60 * 1000 + i * 1000) }))];
   const person = row({ id: 'p-old', ts: agoIso(6 * HOUR), user: 'pat@example.com', who_kind: 'person', who_role: '', resource_name: 'older.example.' });
@@ -770,9 +776,9 @@ test('changes with no ID all show, and people the counts found are listed', asyn
   });
   await page.goto('/#history');
   const people = feedTable(page).locator('[data-changes-people-list]');
-  for (const n of [0, 1, 2]) await expect(people.getByRole('cell', { name: `blank-${n}.example.` })).toBeVisible();
+  for (const n of [0, 1, 2]) await expect(people.getByRole('cell', { name: `blank-${n}.example.` })).toHaveCount(2);
   await expect(people.getByRole('cell', { name: 'older.example.' })).toBeVisible();
-  await expect(people.locator('th[scope="row"]')).toHaveCount(4);
+  await expect(people.locator('th[scope="row"]')).toHaveCount(7);
 });
 
 // Review round: Load earlier says which way it was read, and why not the MCP.
@@ -819,3 +825,58 @@ for (const main of ['failed', 'empty'] as const) {
     if (main === 'failed') await expect(page.getByText("Couldn't load The list of changes")).toBeVisible();
   });
 }
+
+test('polling keeps unidentified changes from both reads when the next reply is short', async ({ page }) => {
+  await page.clock.install();
+  const reads = { main: 0, people: 0 };
+  await page.route('**/api/csp-audit*', route => {
+    const source = new URL(route.request().url()).searchParams.get('kind') ? 'people' : 'main';
+    const n = ++reads[source];
+    const event = row({ id: n === 1 ? ' ' : source, ts: agoIso(HOUR), user: 'pat@example.com', who_kind: 'person', resource_name: source + n + '.example.' });
+    return fulfillJson(route, { rows: [event], count: 1, until: agoIso(0), status: 'ok', truncated: false });
+  });
+  await page.goto('/#history');
+  const table = feedTable(page);
+  await expect(table).toContainText('people1.example.');
+  await expect(table).toContainText('main1.example.');
+  await page.clock.runFor(61000);
+  await expect(table).toContainText('main2.example.');
+  await expect(table).toContainText('people2.example.');
+  await expect(table).toContainText('people1.example.');
+  await expect(table).toContainText('main1.example.');
+  await expect(page.getByRole('button', { name: 'Last 24 hours (partial)' })).toBeVisible();
+});
+
+for (const status of ['ok', 'error']) {
+  test(`a blank-ID automatic change survives an empty ${status} refresh`, async ({ page }) => {
+    await page.clock.install();
+    let reads = 0;
+    await page.route('**/api/csp-audit*', route => {
+      const people = new URL(route.request().url()).searchParams.has('kind');
+      const rows = !people && ++reads === 1 ? [row({ id: '', ts: agoIso(HOUR), resource_name: 'machine.example.' })] : [];
+      return fulfillJson(route, { rows, count: rows.length, until: agoIso(0), status: people || rows.length ? 'ok' : status, truncated: false });
+    });
+    await page.goto('/#history');
+    await expect(feedTable(page)).toContainText('machine.example.');
+    await page.clock.runFor(61000);
+    await expect.poll(() => reads).toBe(2);
+    await expect(page.locator('[data-changes-automated]')).toHaveCount(0);
+    await expect(feedTable(page)).toContainText('machine.example.');
+    await expect(page.getByRole('button', { name: 'Last 24 hours (partial)' })).toBeVisible();
+  });
+}
+
+test('identical refresh replies cannot identify a change with no ID', async ({ page }) => {
+  await page.clock.install();
+  const event = row({ id: '', ts: agoIso(HOUR), resource_name: 'same.example.' });
+  const until = agoIso(0);
+  await page.route('**/api/csp-audit*', route => {
+    const rows = new URL(route.request().url()).searchParams.has('kind') ? [] : [event];
+    return fulfillJson(route, { rows, count: rows.length, until, status: 'ok', truncated: false });
+  });
+  await page.goto('/#history');
+  const cells = feedTable(page).getByRole('cell', { name: 'same.example.' });
+  await expect(cells).toHaveCount(1);
+  await page.clock.runFor(61000);
+  await expect(cells).toHaveCount(2);
+});

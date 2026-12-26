@@ -676,7 +676,7 @@ function startAfresh() {
  * `live: true` marks a feed that reports connection state or a job in progress.
  * It keeps its own poll whatever the header's refresh choice says, including Off.
  */
-export function useApi(url, { poll, coldMs, adoptIfFresherThan, live: liveFeed = false, waitForRefetch = false } = {}) {
+export function useApi(url, { poll, coldMs, adoptIfFresherThan, live: liveFeed = false, waitForRefetch = false, keepEveryRead = false } = {}) {
   useViaScopeUrl(url)
   const [data, setData] = useState(null)
   const [error, setError] = useState(null)
@@ -894,7 +894,8 @@ export function useApi(url, { poll, coldMs, adoptIfFresherThan, live: liveFeed =
         // A poll that brings back what the screen already shows keeps the old
         // object, so React has nothing to re-render. Most 30-second polls are
         // identical: the server caches for five minutes.
-        setData((prev) => (poll && prev != null && sameJson(prev, json) ? prev : json))
+        // History needs each observation, even when unidentified events look identical.
+        setData((prev) => (poll && !keepEveryRead && prev != null && sameJson(prev, json) ? prev : json))
         setError(null)
         setLoading(false)
         setRetrying(false)
@@ -935,7 +936,7 @@ export function useApi(url, { poll, coldMs, adoptIfFresherThan, live: liveFeed =
     // Safe to add: every caller passes a module constant
     // (tabs/Assets.jsx: SLOW_COLD_TIMEOUT_MS), so `load` does not churn identity
     // and the effect at the bottom of this hook does not refire.
-  }, [url, poll, coldMs, adoptIfFresherThan, waitForRefetch])
+  }, [url, poll, coldMs, adoptIfFresherThan, waitForRefetch, keepEveryRead])
 
   /** Start over: full attempt budget, optionally after a spreading delay. */
   const retry = useCallback(

@@ -15,6 +15,7 @@ import {
   earlierUrl,
   feedParts,
   historyFeed,
+  hasId,
   withPeople,
   emptyFeedWords,
   feedState,
@@ -26,6 +27,7 @@ import {
   notability,
   peopleCapNotice,
   shortActor,
+  tsMs,
   sinceIso,
   windowLabel,
   withinWindow,
@@ -61,11 +63,6 @@ import { DaySwitch, Yesterday } from './History.jsx'
 // on a busy tenant the newest 500 rows are mostly one automated account, so
 // counting the list's rows left every tile Unknown.
 //
-// The one promise the list makes is FEED_PROMISE: the 500 most recent events
-// in the last 24 hours, newest first. It is NOT "everything that changed" —
-// CSPAudit caps at 500 rows with no paging parameter, so on a busy tenant the
-// oldest events inside the window are simply not fetchable from this route.
-
 // The tape re-reads its own window every half minute so a row that ages past
 // 24 h leaves the screen without a refetch. The `since` parameter is seeded
 // once instead, so the URL stays stable and useApi's poll never blanks the
@@ -106,26 +103,20 @@ function History({ who }) {
   }, [])
 
   const url = `/api/csp-audit?since=${encodeURIComponent(since)}`
-  const { data, error, loading, readAtRef } = useApi(yesterday ? null : url, { poll: POLL_MS })
-  const people = useApi(yesterday ? null : `/api/csp-audit?kind=people&since=${encodeURIComponent(since)}`, { poll: POLL_MS, coldMs: SLOW_COLD_TIMEOUT_MS })
+  const { data, error, loading, readAtRef } = useApi(yesterday ? null : url, { poll: POLL_MS, keepEveryRead: true })
+  const people = useApi(yesterday ? null : `/api/csp-audit?kind=people&since=${encodeURIComponent(since)}`, { poll: POLL_MS, keepEveryRead: true, coldMs: SLOW_COLD_TIMEOUT_MS })
 
-  // "Load earlier" reads the next 500 changes by offset, under the window end
-  // the first page named (UX round 3, review rounds). historyFeed lays the
-  // pages end to end, adds a refresh's newer changes, and says complete only
-  // when it can show it; when a refresh no longer reaches the pages, the list
-  // goes back to the newest page alone, partial.
-  const NONE = { until: '', base: [], pages: [], via: null, busy: false, failed: false }
+  // Keep the entire first response so a poll cannot hide missing page metadata.
+  const NONE = { until: '', first: null, pages: [], via: null, busy: false, failed: false }
   const [earlier, setEarlier] = useState(NONE)
   const feed = useMemo(() => historyFeed({ page: data, earlier: earlier.until ? earlier : null }), [data, earlier])
   if (earlier.until && !earlier.busy && data && !feed.keep) setEarlier(NONE)
   const joined = !!earlier.until && feed.keep
   const rows = useMemo(() => withinWindow(feed.rows, nowMs), [feed, nowMs])
-  // An answer not yet in, or a failed one, says nothing about the window.
-  const truncated = !!data && data.status !== 'error' && Array.isArray(data.rows) && !feed.complete
-  const cap = capNotice({ truncated })
   const loadEarlier = async () => {
-    const from = earlier.until ? earlier : { ...NONE, until: data?.until || '', base: data?.rows || [] }
-    const offset = from.base.length + from.pages.reduce((n, p) => n + p.rows.length, 0)
+    if (earlier.busy || !feed.canLoadEarlier) return
+    const from = earlier.until ? earlier : { ...NONE, until: data.until, first: data }
+    const offset = from.first.rows.length + from.pages.reduce((n, p) => n + p.rows.length, 0)
     const url = earlierUrl(since, from.until, offset)
     if (!url) return
     setEarlier({ ...from, busy: true, failed: false })
@@ -154,7 +145,12 @@ function History({ who }) {
   // the newest 500 of everything is still listed among people's (review round).
   // An older good read still counts; only a failed or missing one does not.
   const mainOk = !!data && data.status !== 'error' && Array.isArray(data.rows)
-  const listRows = useMemo(() => withPeople(rows, peopleRows, { mainOk }), [rows, peopleRows, mainOk])
+  const current = useMemo(() => withPeople(rows, peopleRows, { mainOk }), [rows, peopleRows, mainOk])
+  const listRows = useHistoryRows(current, nowMs)
+  const truncated = !loading && (!feed.complete || !!error || listRows.length > rows.length)
+  const cap = capNotice({ truncated: truncated && data?.truncated === true && !data.partial && !joined })
+  const stopReason = feed.canLoadEarlier ? '' : (earlier.pages.at(-1) ?? data)?.truncated === false
+    ? 'No earlier pages to load.' : 'No next page available.'
   const parts = useMemo(() => feedParts(picked ?? (actor ? listRows.filter(r => actorOf(r) === actor) : matching(listRows, find))), [listRows, find, actor, picked])
   const listed = parts.people.length + parts.automatic.length
   const state = feedState({ payload: data, loading, rowsInWindow: rows })
@@ -179,12 +175,13 @@ function History({ who }) {
         {/* The window the page can honestly claim leads the line: "Last 24 hours"
             only when the feed was not cut off at its row limit, and no claim at
             all until a read has established what it covers (UX round 3). */}
-        {!yesterday && state !== 'loading' && state !== 'unavailable' && win.capped && <>
-          <Tip tip={win.tip} data-changes-window="" className="chg-window">{plainSpan(win.text)}</Tip>
-          <button type="button" className="text-link" data-changes-earlier="" disabled={earlier.busy} onClick={loadEarlier}>{earlier.busy ? 'Loading earlier…' : 'Load earlier'}</button>
+        {!yesterday && state !== 'loading' && state !== 'unavailable' && (win.capped || joined) && <>
+          {win.capped && <Tip tip={cap.capped ? win.tip : 'Some changes may be missing.'} data-changes-window="" className="chg-window">{plainSpan(win.text)}</Tip>}
+          <button type="button" className="text-link" data-changes-earlier="" disabled={earlier.busy || !feed.canLoadEarlier} aria-describedby={stopReason ? 'earlier-reason' : undefined} onClick={loadEarlier}>{earlier.busy ? 'Loading earlier…' : 'Load earlier'}</button>
+          {stopReason && <span id="earlier-reason">{stopReason}</span>}
           {earlier.failed && <span className="text-warn" data-changes-earlier-failed="">Couldn't load earlier changes</span>}
         </>}
-        <DaySwitch yesterday={yesterday} partial={!yesterday && win.capped && state !== 'loading' && state !== 'unavailable'} />
+        <DaySwitch yesterday={yesterday} partial={!yesterday && win.capped && state !== 'loading'} />
         {!yesterday && <>
           {/* The live regions are rendered in every state, empty, and filled when
               the answer lands: one inserted already carrying its text is
@@ -223,15 +220,28 @@ function History({ who }) {
           : state === 'loading' ? <Skeleton h={250} />
           : state === 'unavailable' ? <>
             <FeedUnavailable label="Couldn't load The list of changes" reason={refused ? NO_PERMISSION : undefined} />
-            {/* People's changes read for the counts still show (review round 2). */}
-            {parts.people.length > 0 && <Feed onWho={v => { setPick(''); setActor(v); setFind(v) }} parts={{ people: parts.people, automatic: [] }} whole={!!find.trim()} partial />}
+            {/* Keep both the people read and unidentified changes from prior polls. */}
+            {listed > 0 && <Feed onWho={v => { setPick(''); setActor(v); setFind(v) }} parts={parts} whole={!!find.trim()} partial />}
           </>
-            : state === 'empty' && parts.people.length === 0 ? <p className="calm-none">{emptyFeedWords(data)}</p>
+            : state === 'empty' && listRows.length === 0 ? <p className="calm-none">{truncated && !cap.capped ? 'No changes returned. History may be incomplete.' : emptyFeedWords(data)}</p>
               : listed === 0 ? <p className="calm-none">Nothing matches. <button type="button" className="text-link" onClick={() => setFind('')}>Show everything</button></p>
                 : <Feed onWho={v => { setPick(''); setActor(v); setFind(v) }} parts={parts} whole={!!find.trim()} partial={truncated} />}
       </>}
     </div>
   )
+}
+
+// A poll replaces both reads. Keep unidentified observations until they age
+// out. Object identity distinguishes a rerender from a new response, even
+// when every field in two separate records is identical.
+function useHistoryRows(current, nowMs) {
+  const [previous, setPrevious] = useState({ current, retained: [] })
+  if (previous.current !== current) {
+    const present = new Set(current)
+    const replaced = previous.current.filter(r => !hasId(r) && !present.has(r))
+    setPrevious({ current, retained: withinWindow([...previous.retained, ...replaced], nowMs) })
+  }
+  return previous.retained.length ? [...current, ...previous.retained] : current
 }
 
 // Who a row is filtered by: a person's sign-in, or for an automatic job the
@@ -397,7 +407,7 @@ function Feed({ onWho, parts, whole, partial = false }) {
           <tr className="calm-group">
             <th scope="rowgroup" colSpan={6}><h2 id="chg-group-people" className="inline">Changes by people</h2><span>{groupCounts({ total: people.length, failures: people.filter(isFailure).length, deletions: people.filter(isDeletion).length }, partial)}</span></th>
           </tr>
-          {peopleRows.map((row, i) => <FeedRow onWho={onWho} key={row.id || `people-${i}`} row={row} kind />)}
+          {peopleRows.map((row, i) => <FeedRow onWho={onWho} key={hasId(row) ? `id-${row.id}` : `blank-${i}`} row={row} kind />)}
           {!whole && (open['\0people'] || peopleRows.length < people.length) && (
             <tr className="chg-more"><td colSpan={6}>
               <button type="button" className="text-link" aria-expanded={!!open['\0people']} onClick={() => setOpen((o) => ({ ...o, '\0people': !o['\0people'] }))}>
@@ -416,7 +426,7 @@ function Feed({ onWho, parts, whole, partial = false }) {
             <tr className="calm-group">
               <th scope="rowgroup" colSpan={6} title={group.resource}><h2 id={`chg-group-${at}`} className="inline">{name}{people.length > 0 && <span className="ov-muted"> · automatic</span>}</h2><span>{groupCounts(group, partial)}</span></th>
             </tr>
-            {rows.map((row, i) => <FeedRow onWho={onWho} key={row.id || `${group.resource}-${i}`} row={row} />)}
+            {rows.map((row, i) => <FeedRow onWho={onWho} key={hasId(row) ? `id-${row.id}` : `blank-${i}`} row={row} />)}
             {!whole && (open[group.resource] || rows.length < group.rows.length) && (
               <tr className="chg-more"><td colSpan={6}>
                 <button type="button" className="text-link" aria-expanded={!!open[group.resource]} onClick={() => setOpen((o) => ({ ...o, [group.resource]: !o[group.resource] }))}>
@@ -436,7 +446,8 @@ function FeedRow({ onWho, row, kind = false }) {
   const failed = isFailure(row)
   const noResult = hasNoResult(row)
   // The same clock as the 20:00 to 08:00 rule: this browser's.
-  const day = dayWord(formatDay(row.ts))
+  const time = tsMs(row)
+  const day = dayWord(formatDay(time))
   return (
     <tr>
       {/* Nothing recorded is said in words: Unknown (UX round 3). */}
@@ -447,10 +458,10 @@ function FeedRow({ onWho, row, kind = false }) {
       <td className="chg-name"><HistoryItem row={row} alone /></td>
       {/* Success is the normal case, so it stays grey; only a failure is coloured. */}
       <td data-flag={failed ? 'failed' : noResult ? 'no-result' : undefined} className={failed ? 'chg-bad' : undefined} title={row.result}>{resultWord(row.result) || 'Not reported'}</td>
-      <td title={`${formatDay(row.ts)}, ${formatClock(row.ts)}`}>
-        {day === 'Today' ? '' : `${day}, `}{formatTime(row.ts)}
+      {Number.isFinite(time) ? <td title={`${formatDay(time)}, ${formatClock(time)}`}>
+        {day === 'Today' ? '' : `${day}, `}{formatTime(time)}
         {isOutOfHours(row) && <small data-flag="ooh">Out of hours</small>}
-      </td>
+      </td> : <td>Unknown</td>}
     </tr>
   )
 }

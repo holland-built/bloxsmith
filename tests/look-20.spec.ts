@@ -44,7 +44,7 @@ async function world(page: Page, w: World = {}) {
   if (w.now) await page.clock.setFixedTime(w.now);
   await page.route('**/api/csp-audit?*', async (r) => {
     const q = new URL(r.request().url()).searchParams;
-    if (!q.get('until')) return json(r, answer(w.rolling ?? [change('now', '2026-01-01T11:00:00Z')]));
+    if (!q.get('until')) return json(r, answer(w.rolling ?? [change('now', '2026-01-01T11:00:00Z')], { until: FIXED_NOW.toISOString() }));
     const out = w.day ? await w.day(q.get('kind') ?? '', r) : answer(DAY);
     return out === undefined ? undefined : json(r, out);
   });

@@ -1190,18 +1190,35 @@ func (s *Service) CSPAuditPage(q, since, until string, offset int) map[string]an
 	return withUntil(s.auditPage(clauses, offset), until)
 }
 
+// Keep usable changes from a damaged response, but never treat it as whole.
+func historyResults(body any) ([]any, bool) {
+	raw, ok := auditResults(body)
+	rows := make([]any, 0, len(raw))
+	for _, row := range raw {
+		if _, record := row.(map[string]any); record {
+			rows = append(rows, row)
+		}
+	}
+	return rows, ok && len(rows) == len(raw)
+}
+
 func (s *Service) auditPage(clauses []string, offset int) map[string]any {
 	params := map[string]string{"_limit": "500", "_order_by": "created_at desc", "_filter": strings.Join(clauses, " and ")}
 	if offset > 0 {
 		params["_offset"] = strconv.Itoa(offset)
 	}
 	body, st, err := s.Rest.GetEx("/api/auditlog/v1/logs", params)
-	if errored(st, err) {
+	raw, ok := historyResults(body)
+	if errored(st, err) || (!ok && len(raw) == 0) {
 		return auditReadFailed(st)
 	}
-	rows := normAudit(rest.Unwrap(body))
-	return map[string]any{"rows": rows, "count": len(rows),
-		"truncated": len(rows) >= 500, "status": "ok"}
+	rows := normAudit(raw)
+	out := map[string]any{"rows": rows, "count": len(rows),
+		"truncated": !ok || len(rows) >= 500, "status": "ok"}
+	if !ok {
+		out["partial"] = true
+	}
+	return out
 }
 
 func withUntil(out map[string]any, until string) map[string]any {
@@ -1255,10 +1272,9 @@ func (s *Service) auditPeople(filter string) map[string]any {
 	defer cancel()
 	rows := []map[string]any{}
 	truncated := true
-	// doubt: a change with no time, or a page edge inside one second, where
-	// offset paging may repeat or miss a change. The read is then never whole.
 	doubt := false
-	prevLast := ""
+	var previous time.Time
+	var previousID string
 	for page := 0; page < auditPeoplePages && len(rows) <= 500; page++ {
 		body, st, err := s.Rest.GetExCtx(ctx, "/api/auditlog/v1/logs", map[string]string{
 			"_filter": filter, "_limit": strconv.Itoa(auditCountPage),
@@ -1267,26 +1283,37 @@ func (s *Service) auditPeople(filter string) map[string]any {
 		if page > 0 && st == 0 && ctx.Err() != nil {
 			break // out of time: what was read still stands
 		}
-		raw, ok := auditResults(body)
-		if errored(st, err) || !ok {
-			return auditReadFailed(st)
+		raw, ok := historyResults(body)
+		if errored(st, err) || (!ok && len(raw) == 0) {
+			failed := auditReadFailed(st)
+			if len(rows) > 0 {
+				failed["rows"], failed["count"], failed["truncated"] = rows, len(rows), true
+			}
+			return failed
+		}
+		if len(raw) == 0 || len(raw) > auditCountPage {
+			doubt = true
 		}
 		for i, item := range raw {
-			at := getStr(asMap(item)["created_at"])
-			if _, err := time.Parse(time.RFC3339, at); err != nil {
+			row := asMap(item)
+			at, err := time.Parse(time.RFC3339Nano, getStr(row["created_at"]))
+			id := strings.TrimSpace(getStr(row["id"]))
+			if err != nil || (!previous.IsZero() && at.After(previous)) {
 				doubt = true
 			}
-			if i == 0 && prevLast != "" && at == prevLast {
+			// Offset paging can miss or repeat changes within one second.
+			if page > 0 && i == 0 && (previous.Unix() <= at.Unix() || previousID == "" || id == "") {
 				doubt = true
 			}
-			if i == len(raw)-1 {
-				prevLast = at
-			}
+			previous, previousID = at, id
 		}
 		for _, r := range normAudit(raw) {
 			if kind := r["who_kind"]; kind != "service" && kind != "device" && !isAccountCheck(getStr(r["action"]), getStr(r["resource"])) {
 				rows = append(rows, r)
 			}
+		}
+		if !ok {
+			break // an invalid entry makes the next offset uncertain
 		}
 		if len(raw) < auditCountPage {
 			truncated = false
@@ -1294,7 +1321,15 @@ func (s *Service) auditPeople(filter string) map[string]any {
 		}
 	}
 	if len(rows) > 500 {
-		rows, truncated = rows[:500], true
+		// Keep every unidentified change already read, even past the cutoff.
+		truncated = true
+		kept := rows[:500]
+		for _, r := range rows[500:] {
+			if strings.TrimSpace(getStr(r["id"])) == "" {
+				kept = append(kept, r)
+			}
+		}
+		rows = kept
 	}
 	return map[string]any{"rows": rows, "count": len(rows), "truncated": truncated || doubt, "status": "ok"}
 }

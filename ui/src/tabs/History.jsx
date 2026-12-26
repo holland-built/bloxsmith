@@ -52,7 +52,7 @@ function detail(r, pick) {
       <dl className="item-facts">
         <Fact name="Changed by">{r.row.user ? <button className={LINK} onClick={() => pick(r.row.user)}>{r.who}</button> : r.who}</Fact>
         <Fact name="Kind of account">{cap(r.kind)}</Fact>
-        <Fact name="Time">{exact(r.t)}</Fact>
+        <Fact name="Time">{Number.isFinite(r.t) ? exact(r.t) : 'Unknown'}</Fact>
         <Fact name="Kind of item">{resourceWord(r.row.resource) || 'Not recorded'}<HistoryItem row={r.row} /></Fact>
         <Fact name="Result">{['', 'Unknown'].includes(resultWord(r.row.result)) ? 'Not recorded' : resultWord(r.row.result)}</Fact>
         <Fact name="Recorded in">Infoblox Portal</Fact>
