@@ -9,5 +9,3 @@ main .hist-days[role="group"] > button[aria-pressed="true"] { color: var(--color
 
 /* Links here look like links; .ov-look draws its own plain. */
 .ov-look [data-yesterday] a:not(.ev-row) { color: var(--color-link); text-decoration: underline; text-underline-offset: 2px; }
-/* An unnamed item's ID, after "Name not recorded" (UX round 3). */
-.hist-id { color: var(--color-muted); overflow-wrap: anywhere; }

@@ -123,8 +123,7 @@ function History({ who }) {
       : { ...e, busy: false, failed: true })
   }
   const automated = useMemo(() => automatedLine(rows), [rows])
-  // The Portal's own jobs are not people, even from a server that says so.
-  const peopleRows = useMemo(() => withinWindow(people.data?.rows, nowMs).filter((r) => !isAutomatic(r)), [people.data, nowMs])
+  const peopleRows = useMemo(() => withinWindow(people.data?.rows, nowMs), [people.data, nowMs])
   const peopleCut = people.data?.truncated === true
   const band = useMemo(() => notability(peopleRows, { truncated: peopleCut }), [peopleRows, peopleCut])
   const peopleState = feedState({ payload: people.data, loading: people.loading, rowsInWindow: peopleRows })
