@@ -470,22 +470,59 @@ export function feedParts(rows) {
 
 // ---------- load earlier ----------
 
-/** The read for the changes before the oldest one listed, or null when nothing is listed. */
-export function earlierUrl(since, rows) {
-  const oldest = dataSpan(Array.isArray(rows) ? rows : []).earliestTs
-  if (!oldest) return null
-  return `/api/csp-audit?since=${encodeURIComponent(since)}&until=${encodeURIComponent(oldest)}`
+/**
+ * The read for the next page of changes: the ones after the first `offset`,
+ * in the window that ends at `until`, the end the first page named. Paging by
+ * offset under a fixed end cannot repeat a page, even one whose changes all
+ * share one second (review round). Null when there is nothing to page from.
+ */
+export function earlierUrl(since, until, offset) {
+  if (!until || !(offset > 0)) return null
+  return `/api/csp-audit?since=${encodeURIComponent(since)}&until=${encodeURIComponent(until)}&offset=${offset}`
 }
 
-/** The list with an earlier read added below it; a change both reads hold is kept once. */
-export function joinEarlier(rows, more) {
-  const seen = new Set()
+const sameRow = (r) => `${r?.ts}|${r?.user}|${r?.action}|${r?.resource}|${r?.resource_id}|${r?.resource_name}|${r?.result}`
+const hasId = (r) => typeof r?.id === 'string' ? r.id.trim() !== '' : r?.id != null
+
+/**
+ * Two reads joined, each change once. Rows join by their id. A row with no id
+ * is never merged with another of the same read: two changes can look alike.
+ * One from the second read is left out only when an identical id-less row of
+ * the first is not yet matched, one for one (review round).
+ */
+export function joinRows(rows, more) {
+  const ids = new Set()
+  const loose = new Map()
   const out = []
-  for (const r of [...(rows ?? []), ...(more ?? [])]) {
-    const key = r?.id ?? `${r?.ts}|${r?.user}|${r?.action}|${r?.resource}|${r?.resource_id}`
-    if (seen.has(key)) continue
-    seen.add(key)
+  for (const r of rows ?? []) {
+    if (hasId(r)) {
+      if (ids.has(r.id)) continue
+      ids.add(r.id)
+    } else loose.set(sameRow(r), (loose.get(sameRow(r)) ?? 0) + 1)
+    out.push(r)
+  }
+  for (const r of more ?? []) {
+    if (hasId(r)) {
+      if (ids.has(r.id)) continue
+      ids.add(r.id)
+    } else {
+      const n = loose.get(sameRow(r)) ?? 0
+      if (n > 0) { loose.set(sameRow(r), n - 1); continue }
+    }
     out.push(r)
   }
   return out
+}
+
+/**
+ * Whether the pages read earlier still join the newest page. They were read
+ * under the window end `until`; the newest page covers everything from its
+ * oldest change to its own end. They join when it was read under the same end,
+ * or reaches back to it. Otherwise changes between them were never read.
+ */
+export function reachesEarlier(page, until) {
+  if (!page || !until || !Array.isArray(page.rows)) return false
+  if (page.until === until || page.truncated !== true) return true
+  const oldest = dataSpan(page.rows).earliestTs
+  return !!oldest && Date.parse(oldest) <= Date.parse(until)
 }

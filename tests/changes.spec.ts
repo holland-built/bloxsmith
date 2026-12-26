@@ -642,15 +642,25 @@ test("History lists people's changes first and never counts Auto deleted as a pe
   await expect(people).not.toContainText('old-laptop');
 });
 
-test('a cut-off History leads with what it read and loads earlier changes', async ({ page }) => {
-  const newest = Array.from({ length: 500 }, (_, i) => row({ id: `n${i}`, ts: agoIso((i + 1) * 10 * 1000) }));
-  const older = [row({ id: 'n499', ts: newest[499].ts }), row({ id: 'old-1', ts: agoIso(5 * HOUR), user: 'pat@example.com', who_kind: 'person', who_role: '', resource_name: 'early.example.' })];
-  let until = '';
+// Review round: the first page names the window end it read; Load earlier
+// asks for the next 500 by offset under that same end, so a page whose
+// changes all share one second cannot come back again.
+test('a cut-off History leads with what it read and loads earlier changes by offset', async ({ page }) => {
+  const end = agoIso(0);
+  const same = agoIso(2 * HOUR);
+  const newest = Array.from({ length: 500 }, (_, i) => row({ id: `n${i}`, ts: same }));
+  const middle = Array.from({ length: 500 }, (_, i) => row({ id: `m${i}`, ts: same }));
+  const last = [row({ id: 'old-1', ts: agoIso(5 * HOUR), user: 'pat@example.com', who_kind: 'person', who_role: '', resource_name: 'early.example.' })];
+  const asked: string[] = [];
   await page.route('**/api/csp-audit*', (route) => {
     const url = new URL(route.request().url());
     if (url.searchParams.get('kind') === 'people') return fulfillJson(route, { count: 0, rows: [], status: 'ok', truncated: false });
-    if (url.searchParams.get('until')) { until = url.searchParams.get('until')!; return fulfillJson(route, { count: older.length, rows: older, status: 'ok', truncated: false }); }
-    return fulfillJson(route, { count: 500, rows: newest, status: 'ok', truncated: true });
+    const offset = url.searchParams.get('offset');
+    if (!offset) return fulfillJson(route, { count: 500, rows: newest, status: 'ok', truncated: true, until: end });
+    asked.push(`${offset}|${url.searchParams.get('until')}`);
+    return offset === '500'
+      ? fulfillJson(route, { count: 500, rows: middle, status: 'ok', truncated: true, until: end })
+      : fulfillJson(route, { count: 1, rows: last, status: 'ok', truncated: false, until: end });
   });
   await page.goto('/#history');
   const top = page.locator('.chg-line-top');
@@ -658,11 +668,102 @@ test('a cut-off History leads with what it read and loads earlier changes', asyn
   await expect(top.locator(':scope > *').first()).toHaveAttribute('data-changes-window', '');
   await expect(page.getByRole('button', { name: 'Last 24 hours (partial)', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('[data-changes-group="addressservice"]')).toContainText('500+');
-  await page.getByRole('button', { name: 'Load earlier', exact: true }).click();
+  const more = page.getByRole('button', { name: 'Load earlier', exact: true });
+  await more.click();
+  await expect(page.locator('[data-changes-group="addressservice"]')).toContainText('1000+');
+  await more.click();
   await expect(feedTable(page).getByRole('cell', { name: 'early.example.' })).toBeVisible();
-  expect(Date.parse(until)).toBe(Date.parse(newest[499].ts));
+  expect(asked).toEqual([`500|${end}`, `1000|${end}`]);
   // Read back to the start of the 24 hours: no cut-off words remain.
   await expect(page.locator('[data-changes-window]')).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Last 24 hours', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('[data-changes-group="addressservice"]')).toContainText('1000');
   await expect(page.locator('[data-changes-group="addressservice"]')).not.toContainText('+');
+});
+
+// Review round: a refresh replaces the newest page. The older pages stay while
+// the new page still reaches back to them; once it does not, the list goes back
+// to the newest page and says it is partial, never complete with a gap.
+test('older pages stay across a refresh only while nothing is missing between them', async ({ page }) => {
+  await page.clock.install();
+  const end = agoIso(0);
+  const first = Array.from({ length: 500 }, (_, i) => row({ id: `n${i}`, ts: agoIso(HOUR + i * 1000) }));
+  const older = [row({ id: 'old-1', ts: agoIso(5 * HOUR), user: 'pat@example.com', who_kind: 'person', who_role: '', resource_name: 'early.example.' })];
+  // The first refresh overlaps the first page; the second holds only newer changes.
+  let reads = 0;
+  await page.route('**/api/csp-audit*', (route) => {
+    const url = new URL(route.request().url());
+    if (url.searchParams.get('kind') === 'people') return fulfillJson(route, { count: 0, rows: [], status: 'ok', truncated: false });
+    if (url.searchParams.get('offset')) return fulfillJson(route, { count: 1, rows: older, status: 'ok', truncated: false, until: end });
+    reads += 1;
+    const later = new Date(Date.now()).toISOString();
+    if (reads === 1) return fulfillJson(route, { count: 500, rows: first, status: 'ok', truncated: true, until: end });
+    if (reads === 2) return fulfillJson(route, { count: 500, rows: [row({ id: 'new-1', ts: agoIso(60 * 1000) }), ...first.slice(0, 499)], status: 'ok', truncated: true, until: later });
+    const flood = Array.from({ length: 500 }, (_, i) => row({ id: `f${i}`, ts: agoIso(1000 + i) }));
+    return fulfillJson(route, { count: 500, rows: flood, status: 'ok', truncated: true, until: later });
+  });
+  await page.goto('/#history');
+  await page.getByRole('button', { name: 'Load earlier', exact: true }).click();
+  const early = feedTable(page).getByRole('cell', { name: 'early.example.' });
+  await expect(early).toBeVisible();
+  await expect(page.locator('[data-changes-window]')).toHaveCount(0);
+  const refresh = async () => {
+    const before = reads;
+    for (let n = 0; n < 70 && reads === before; n++) {
+      await page.clock.runFor(1000);
+      await page.waitForTimeout(20);
+    }
+    expect(reads).toBe(before + 1);
+  };
+  await refresh();
+  // Overlaps the end the older page was read under: still whole.
+  await expect(page.locator('[data-changes-group="addressservice"]')).toContainText('501');
+  await expect(early).toBeVisible();
+  await expect(page.locator('[data-changes-window]')).toHaveCount(0);
+  await refresh();
+  // 500 newer changes: what lay between them was never read, so back to partial.
+  await expect(early).toHaveCount(0);
+  await expect(page.locator('[data-changes-window]')).toHaveCount(1);
+  await expect(page.getByRole('button', { name: 'Last 24 hours (partial)', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Load earlier', exact: true })).toBeVisible();
+});
+
+// Review round: every change with no ID is its own row, and people's changes
+// read for the counts are listed even when the newest 500 of everything did
+// not reach them.
+test('changes with no ID all show, and people the counts found are listed', async ({ page }) => {
+  const blank = (n: number) => row({ id: '', ts: agoIso((n + 1) * 60 * 1000), user: 'sam@example.com', who_kind: 'person', who_role: '', resource_name: `blank-${n}.example.` });
+  const general = [blank(0), blank(1), blank(2), ...Array.from({ length: 497 }, (_, i) => row({ id: `a${i}`, ts: agoIso(10 * 60 * 1000 + i * 1000) }))];
+  const person = row({ id: 'p-old', ts: agoIso(6 * HOUR), user: 'pat@example.com', who_kind: 'person', who_role: '', resource_name: 'older.example.' });
+  await page.route('**/api/csp-audit*', (route) => {
+    const people = new URL(route.request().url()).searchParams.get('kind') === 'people';
+    return people
+      ? fulfillJson(route, { count: 4, rows: [blank(0), blank(1), blank(2), person], status: 'ok', truncated: false })
+      : fulfillJson(route, { count: 500, rows: general, status: 'ok', truncated: true });
+  });
+  await page.goto('/#history');
+  const people = feedTable(page).locator('[data-changes-people-list]');
+  for (const n of [0, 1, 2]) await expect(people.getByRole('cell', { name: `blank-${n}.example.` })).toBeVisible();
+  await expect(people.getByRole('cell', { name: 'older.example.' })).toBeVisible();
+  await expect(people.locator('th[scope="row"]')).toHaveCount(4);
+});
+
+// Review round: Load earlier says which way it was read, and why not the MCP.
+test('Load earlier says when it used the API, and why', async ({ page }) => {
+  const end = agoIso(0);
+  const newest = Array.from({ length: 500 }, (_, i) => row({ id: `n${i}`, ts: agoIso(HOUR + i * 1000) }));
+  const why = "the MCP's answer here hasn't been checked against the API yet";
+  await page.route('**/api/csp-audit*', (route) => {
+    const url = new URL(route.request().url());
+    if (url.searchParams.get('kind') === 'people') return fulfillJson(route, { count: 0, rows: [], status: 'ok', truncated: false, _via: { mcp: 1, api: 0 } });
+    if (url.searchParams.get('offset')) return fulfillJson(route, { count: 0, rows: [], status: 'ok', truncated: false, until: end, _via: { mcp: 0, api: 1, why } });
+    return fulfillJson(route, { count: 500, rows: newest, status: 'ok', truncated: true, until: end, _via: { mcp: 1, api: 0 } });
+  });
+  await page.goto('/#history');
+  await expect(page.locator('.frame-via')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Load earlier', exact: true }).click();
+  const line = page.locator('.frame-via');
+  await expect(line.locator('summary')).toHaveText('Read with the Infoblox MCP, some with the API');
+  await line.locator('summary').click();
+  await expect(line).toContainText(why);
 });

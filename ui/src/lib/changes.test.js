@@ -652,13 +652,41 @@ test("people's changes lead the list, automatic jobs follow", async () => {
   assert.deepEqual(feedParts([]), { people: [], automatic: [] })
 })
 
-// UX round 3, item 3: "Load earlier" reads the changes before the oldest one
-// listed, and the two reads join without repeating the change they share.
-test('an earlier read joins the list once, oldest edge not repeated', async () => {
-  const { joinEarlier, earlierUrl } = await import('./changes.js')
-  const first = [{ id: 'b', ts: '2026-08-06T11:00:00Z' }, { id: 'c', ts: '2026-08-06T10:00:00Z' }]
-  const more = [{ id: 'c', ts: '2026-08-06T10:00:00Z' }, { id: 'd', ts: '2026-08-06T09:00:00Z' }]
-  assert.deepEqual(joinEarlier(first, more).map((r) => r.id), ['b', 'c', 'd'])
-  assert.equal(earlierUrl('2026-08-05T12:00:00.000Z', first), '/api/csp-audit?since=2026-08-05T12%3A00%3A00.000Z&until=2026-08-06T10%3A00%3A00.000Z')
-  assert.equal(earlierUrl('2026-08-05T12:00:00.000Z', []), null)
+// UX round 3, item 3, and its review: "Load earlier" asks for the next page by
+// offset under the window end the first page named, so it cannot repeat a page.
+test('Load earlier asks for the next page by offset under the first page\'s end', async () => {
+  const { earlierUrl } = await import('./changes.js')
+  assert.equal(earlierUrl('2026-08-05T12:00:00.000Z', '2026-08-06T12:00:00Z', 500),
+    '/api/csp-audit?since=2026-08-05T12%3A00%3A00.000Z&until=2026-08-06T12%3A00%3A00Z&offset=500')
+  assert.equal(earlierUrl('2026-08-05T12:00:00.000Z', '', 500), null)
+  assert.equal(earlierUrl('2026-08-05T12:00:00.000Z', '2026-08-06T12:00:00Z', 0), null)
+})
+
+// Review round: rows join by their id. A row with no id is never merged with
+// another in the same read; one from the other read is dropped only when an
+// identical id-less row is already listed, one for one.
+test('joining reads keeps every row without an id', async () => {
+  const { joinRows } = await import('./changes.js')
+  const blank = (ts) => ({ id: '', ts, user: 'pat', action: 'UPDATE', resource: 'dnsrecord' })
+  const first = [{ id: 'b', ts: '2026-08-06T11:00:00Z' }, blank('2026-08-06T10:30:00Z'), blank('2026-08-06T10:30:00Z'), { ts: '2026-08-06T10:20:00Z', user: 'sam' }, { id: 'c', ts: '2026-08-06T10:00:00Z' }]
+  assert.equal(joinRows(first, []).length, 5)
+  const more = [{ id: 'c', ts: '2026-08-06T10:00:00Z' }, blank('2026-08-06T10:30:00Z'), blank('2026-08-06T10:30:00Z'), blank('2026-08-06T10:30:00Z'), { id: 'd', ts: '2026-08-06T09:00:00Z' }]
+  // c is shared; two of the three blank rows are the two already listed; the third is new.
+  assert.equal(joinRows(first, more).length, 7)
+  assert.deepEqual(joinRows(first, more).filter((r) => r.id).map((r) => r.id), ['b', 'c', 'd'])
+})
+
+// Review round: a refresh replaces the newest page. The pages read earlier
+// still join it only when the new page reaches back to the end they were read
+// under; otherwise something between them was never read, and the list goes
+// back to the newest page alone, said to be partial.
+test('earlier pages stay only while the newest page still reaches them', async () => {
+  const { reachesEarlier } = await import('./changes.js')
+  const end = '2026-08-06T12:00:00Z'
+  const page = (oldest, until = '2026-08-06T12:05:00Z', truncated = true) => ({ until, truncated, rows: [{ id: 'n', ts: '2026-08-06T12:04:00Z' }, { id: 'o', ts: oldest }] })
+  assert.equal(reachesEarlier(page('2026-08-06T11:59:00Z'), end), true)
+  assert.equal(reachesEarlier(page('2026-08-06T12:00:00Z'), end), true)
+  assert.equal(reachesEarlier(page('2026-08-06T12:01:00Z'), end), false)
+  assert.equal(reachesEarlier(page('2026-08-06T12:01:00Z', end), end), true)
+  assert.equal(reachesEarlier(null, end), false)
 })

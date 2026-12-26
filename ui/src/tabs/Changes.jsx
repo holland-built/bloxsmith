@@ -3,7 +3,7 @@ import CalmTime from '../components/CalmTime.jsx'
 import StatusDot from '../components/ax/StatusDot.jsx'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { FeedUnavailable, Skeleton } from '../components/ui.jsx'
-import { NO_PERMISSION, SLOW_COLD_TIMEOUT_MS, useApi } from '../lib/api.js'
+import { NO_PERMISSION, SLOW_COLD_TIMEOUT_MS, useApi, useReadVia } from '../lib/api.js'
 import {
   NOT_ENOUGH_HISTORY,
   OOH_END_HOUR,
@@ -14,7 +14,8 @@ import {
   capNotice,
   earlierUrl,
   feedParts,
-  joinEarlier,
+  joinRows,
+  reachesEarlier,
   emptyFeedWords,
   feedState,
   formatClock,
@@ -108,21 +109,32 @@ function History({ who }) {
   const { data, error, loading, readAtRef } = useApi(yesterday ? null : url, { poll: POLL_MS })
   const people = useApi(yesterday ? null : `/api/csp-audit?kind=people&since=${encodeURIComponent(since)}`, { poll: POLL_MS, coldMs: SLOW_COLD_TIMEOUT_MS })
 
-  // "Load earlier" reads the changes before the oldest one listed (UX round 3).
-  // What it read stays below the list as the list refreshes.
-  const [earlier, setEarlier] = useState({ rows: [], truncated: null, busy: false, failed: false })
-  const rows = useMemo(() => withinWindow(joinEarlier(data?.rows, earlier.rows), nowMs), [data, earlier.rows, nowMs])
-  const truncated = earlier.truncated ?? data?.truncated === true
+  // "Load earlier" reads the next 500 changes by offset, under the window end
+  // the first page named (UX round 3, review round). The pages it read stay
+  // joined to the list while each refresh of the newest page still reaches
+  // back to them; once one does not, changes between them were never read, so
+  // the list goes back to the newest page alone and says it is partial.
+  const NONE = { until: '', base: [], rows: [], offset: 0, truncated: null, via: null, busy: false, failed: false }
+  const [earlier, setEarlier] = useState(NONE)
+  const joined = !!earlier.until && reachesEarlier(data, earlier.until)
+  if (earlier.until && !earlier.busy && data && !joined) setEarlier(NONE)
+  const rows = useMemo(() => withinWindow(joined ? joinRows(data?.rows, joinRows(earlier.base, earlier.rows)) : data?.rows, nowMs), [data, joined, earlier.base, earlier.rows, nowMs])
+  // Complete only once a page says nothing older is left; while one loads, still partial.
+  const truncated = data?.truncated === true && !(joined && earlier.truncated === false)
   const cap = capNotice({ truncated })
   const loadEarlier = async () => {
-    const url = earlierUrl(since, rows)
+    const from = earlier.until ? earlier : { ...NONE, until: data?.until || '', base: data?.rows || [], offset: data?.rows?.length || 0 }
+    const url = earlierUrl(since, from.until, from.offset)
     if (!url) return
-    setEarlier((e) => ({ ...e, busy: true, failed: false }))
+    setEarlier({ ...from, busy: true, failed: false })
     const { ok, data: more } = await authFetch(url, { cache: 'no-store' })
-    setEarlier((e) => ok && more?.status !== 'error' && Array.isArray(more?.rows)
-      ? { rows: joinEarlier(e.rows, more.rows), truncated: more.truncated === true, busy: false, failed: false }
-      : { ...e, busy: false, failed: true })
+    setEarlier(ok && more?.status !== 'error' && Array.isArray(more?.rows)
+      ? { ...from, rows: [...from.rows, ...more.rows], offset: from.offset + more.rows.length, truncated: more.truncated === true, via: more._via ?? null, busy: false, failed: false }
+      : { ...from, busy: false, failed: true })
   }
+  // Which way the earlier pages were read, and why not the MCP, on the bottom line.
+  // One key for every earlier page, so going back to the newest page clears it.
+  useReadVia('/api/csp-audit#earlier', joined ? earlier.via : null)
   const automated = useMemo(() => automatedLine(rows), [rows])
   const peopleRows = useMemo(() => withinWindow(people.data?.rows, nowMs), [people.data, nowMs])
   const peopleCut = people.data?.truncated === true
@@ -135,7 +147,10 @@ function History({ who }) {
   // read as the count, so the list and the number agree.
   const [pick, setPick] = useState('')
   const picked = pick ? bandRows(band, pick) : null
-  const parts = useMemo(() => feedParts(picked ?? (actor ? rows.filter(r => actorOf(r) === actor) : matching(rows, find))), [rows, find, actor, picked])
+  // People's changes read for the counts join the list too, so one older than
+  // the newest 500 of everything is still listed among people's (review round).
+  const listRows = useMemo(() => joinRows(rows, peopleRows), [rows, peopleRows])
+  const parts = useMemo(() => feedParts(picked ?? (actor ? listRows.filter(r => actorOf(r) === actor) : matching(listRows, find))), [listRows, find, actor, picked])
   const listed = parts.people.length + parts.automatic.length
   const state = feedState({ payload: data, loading, rowsInWindow: rows })
   const refused = !error && data?.permission_denied === true
@@ -373,7 +388,7 @@ function Feed({ onWho, parts, whole, partial = false }) {
           <tr className="calm-group">
             <th scope="rowgroup" colSpan={6}><h2 id="chg-group-people" className="inline">Changes by people</h2><span>{groupCounts({ total: people.length, failures: people.filter(isFailure).length, deletions: people.filter(isDeletion).length }, partial)}</span></th>
           </tr>
-          {peopleRows.map((row, i) => <FeedRow onWho={onWho} key={row.id ?? `people-${i}`} row={row} kind />)}
+          {peopleRows.map((row, i) => <FeedRow onWho={onWho} key={row.id || `people-${i}`} row={row} kind />)}
           {!whole && (open['\0people'] || peopleRows.length < people.length) && (
             <tr className="chg-more"><td colSpan={6}>
               <button type="button" className="text-link" aria-expanded={!!open['\0people']} onClick={() => setOpen((o) => ({ ...o, '\0people': !o['\0people'] }))}>
@@ -392,7 +407,7 @@ function Feed({ onWho, parts, whole, partial = false }) {
             <tr className="calm-group">
               <th scope="rowgroup" colSpan={6} title={group.resource}><h2 id={`chg-group-${at}`} className="inline">{name}{people.length > 0 && <span className="ov-muted"> · automatic</span>}</h2><span>{groupCounts(group, partial)}</span></th>
             </tr>
-            {rows.map((row, i) => <FeedRow onWho={onWho} key={row.id ?? `${group.resource}-${i}`} row={row} />)}
+            {rows.map((row, i) => <FeedRow onWho={onWho} key={row.id || `${group.resource}-${i}`} row={row} />)}
             {!whole && (open[group.resource] || rows.length < group.rows.length) && (
               <tr className="chg-more"><td colSpan={6}>
                 <button type="button" className="text-link" aria-expanded={!!open[group.resource]} onClick={() => setOpen((o) => ({ ...o, [group.resource]: !o[group.resource] }))}>
