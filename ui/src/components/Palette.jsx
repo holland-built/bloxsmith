@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useApi } from '../lib/api.js'
+import { actionRows } from '../lib/iq.js'
 import { searchHits } from '../lib/searchRows.js'
 import { FOCUS_RING } from './ui.jsx'
 import Dialog from './ax/Dialog.jsx'
@@ -25,7 +26,16 @@ export default function Palette({ tabs, jobs = [], opens, onPick, search, onClos
   const pickedRef = useRef(false)
 
   const { data } = useApi('/api/data')
-  const { hits, says } = useMemo(() => searchHits(tabs, jobs, q, opens, data), [tabs, jobs, q, opens, data])
+  const showIQ = !opens || opens('incidents')
+  const [asked, setAsked] = useState(false)
+  const needsIQ = showIQ && !!q.trim()
+  useEffect(() => { if (needsIQ) setAsked(true) }, [needsIQ])
+  const iq = useApi(showIQ && (asked || needsIQ) ? '/api/actions' : null)
+  const iqNote = !showIQ || !q.trim() ? '' : iq.loading ? 'Checking IQ actions…'
+    : iq.error || iq.data?.availability === 'error' ? "Couldn't read IQ actions."
+    : iq.data?.actions_truncated ? 'Only some IQ actions were read.' : ''
+  const actions = useMemo(() => actionRows(iq.data), [iq.data])
+  const { hits, says } = useMemo(() => searchHits(tabs, jobs, q, opens, data, actions), [tabs, jobs, q, opens, data, actions])
 
   // The highlighted row stays in view as ↑/↓ move through a long list.
   useEffect(() => {
@@ -44,7 +54,7 @@ export default function Palette({ tabs, jobs = [], opens, onPick, search, onClos
   // Take over from the box App.jsx showed until now. People type in that one
   // right up to the moment this one is drawn, so its words are read again here.
   useLayoutEffect(() => {
-    const [first] = searchHits(tabs, jobs, search.text, opens, data).hits
+    const [first] = searchHits(tabs, jobs, search.text, opens, data, actions).hits
     if (search.enter && first) return pick(first)
     setQ(search.text)
     inputRef.current?.focus()
@@ -81,6 +91,7 @@ export default function Palette({ tabs, jobs = [], opens, onPick, search, onClos
           aria-activedescendant={hits[idx] ? `palette-opt-${hits[idx].id}` : undefined}
           className={`w-full px-4 py-3 bg-transparent text-txt text-copy outline-none border-b border-line-2 ${FOCUS_RING}`}
         />
+        {iqNote && <p role="status" className="px-4 py-1 text-note text-muted">{iqNote}</p>}
         <div id="palette-list" role="listbox" aria-label="Results" className="max-h-[300px] overflow-auto py-1">
           {hits.length === 0 && <div className="px-4 py-3 text-muted text-copy">{says ?? 'No match'}</div>}
           {hits.map((t, i) => (
@@ -96,7 +107,7 @@ export default function Palette({ tabs, jobs = [], opens, onPick, search, onClos
             >
               <span className="truncate">{t.label}</span>
               {t.note && (
-                <span className="shrink-0 text-note text-dim">{t.note}</span>
+                <span className="max-w-[50%] truncate text-note text-dim">{t.note}</span>
               )}
             </button>
           ))}

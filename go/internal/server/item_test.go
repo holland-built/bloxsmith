@@ -296,3 +296,42 @@ func TestItemBadIDOfOtherKindsIsRefused(t *testing.T) {
 		t.Fatal("upstream was asked about an id that was refused")
 	}
 }
+
+func TestZoneKeys(t *testing.T) {
+	for _, tc := range []struct {
+		id, reply, want string
+		code            int
+	}{
+		{"dns/auth_zone/a", `{"aggregate_key_statuses":[{"key_id":17,"type":"KSK","status":"INACTIVE","public_key":"omit"}],"host_key_statuses":["omit"]}`, "INACTIVE", 200},
+		{"dns/auth_zone/a", `{"aggregate_key_statuses":[]}`, "ok", 200},
+		{"dns/auth_zone/a", `{}`, "error", 200},
+		{"dns/auth_zone/a", `{}`, "permission", 403},
+		{"dns/auth_zone/a", `{}`, "permission", 401},
+		{"dns/auth_zone/../a", "", "empty", 0},
+		{"dns/view/a", "", "empty", 0},
+	} {
+		d, closeSrv := newTestDeps(t, func(w http.ResponseWriter, r *http.Request) {
+			if tc.code == 0 || r.Method != "GET" || r.URL.Path != "/api/ddi/v1/dns/auth_zone/a/dnssec_key_status" {
+				t.Errorf("unexpected request %s %s", r.Method, r.URL)
+				return
+			}
+			w.WriteHeader(tc.code)
+			w.Write([]byte(tc.reply))
+		})
+		r := httptest.NewRequest("GET", "/api/item/zone-keys?id="+tc.id, nil)
+		r.SetPathValue("kind", "zone-keys")
+		w := httptest.NewRecorder()
+		d.itemGet(w, r)
+		closeSrv()
+		if tc.want == "permission" {
+			body := decodeBody(t, w)
+			if body["availability"] != "error" || body["status"] != float64(tc.code) || body["reason"] != "You don't have permission to see this. Check the key in Settings." {
+				t.Errorf("missing permission details: %v", body)
+			}
+			continue
+		}
+		if body := w.Body.String(); !strings.Contains(body, tc.want) || strings.Contains(body, "omit") {
+			t.Errorf("want %s without key material, got %s", tc.want, body)
+		}
+	}
+}

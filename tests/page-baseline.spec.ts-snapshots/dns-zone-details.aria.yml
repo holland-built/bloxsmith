@@ -20,18 +20,18 @@
       - 'option "Cache time: longest first"'
     - list:
       - listitem:
-        - button "other.example. Cache time too short · 5 minutes 3 records":
-          - text: other.example. Cache time too short · 5 minutes
+        - button "other.example. Cache time too short · 5 minutes · DNSSEC not signed 3 records":
+          - text: other.example. Cache time too short · 5 minutes · DNSSEC not signed
           - strong: 3 records
       - listitem:
-        - button "baseline.example. No issues · 1 hour 12 records":
-          - text: baseline.example. No issues · 1 hour
+        - button "baseline.example. No issues · 1 hour · DNSSEC signed KSK 42 Active 12 records":
+          - text: baseline.example. No issues · 1 hour · DNSSEC signed KSK 42 Active
           - strong: 12 records
     - status: 2 of 2, sorted by Issues, most first.
   - region "other.example. details":
     - button "Back to the list"
     - heading "other.example." [level=2]
-    - paragraph: Cache time too short · 5 minutes
+    - paragraph: Cache time too short · 5 minutes · DNSSEC not signed
     - text: Cache time too short
     - term: DNS view
     - definition: baseline-view

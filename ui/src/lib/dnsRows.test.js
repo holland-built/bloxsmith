@@ -29,9 +29,9 @@ test('zone rows: issues first, then unusual, then not checked, then fine, A to Z
   const zones = [z('1', 'b-fine.'), z('2', 'a-fine.'), never('3', 'never.'), z('4', 'odd.', { anomaly: true }), z('5', 'one.', { issues: ['TTL Too Low'] }), z('6', 'two.', { issues: ['TTL Too Low', 'High Neg-TTL'] })]
   assert.deepEqual(order(zones, { key: 'issues', dir: 'desc' }), ['two.', 'one.', 'odd.', 'never.', 'a-fine.', 'b-fine.'])
   const [, , never3] = zoneRows(zones).sort((a, b) => a.raw.id - b.raw.id)
-  assert.equal(never3.note, 'Not checked · no cache time published')
+  assert.equal(never3.note, 'Not checked · no cache time published · DNSSEC unknown')
   assert.equal(never3.status.word, 'Not checked')
-  assert.equal(zoneRows([z('1', 'a.')])[0].note, 'No issues · 1 hour')
+  assert.equal(zoneRows([z('1', 'a.')])[0].note, 'No issues · 1 hour · DNSSEC unknown')
 })
 
 test('zone rows: a cache time nobody published sorts last both ways, never as 0', () => {

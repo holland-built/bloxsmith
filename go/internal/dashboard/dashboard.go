@@ -662,7 +662,7 @@ func (s *Service) buildAggregate(ss sliceSet) map[string]any {
 	})
 	want("zones", func() {
 		zonesD, zonesStatus = fetchStrict(s.Rest, "/api/ddi/v1/dns/auth_zone",
-			map[string]string{"_fields": "id,fqdn,view,zone_authority,primary_type,dnssec_status,tags", "_limit": "5000"})
+			map[string]string{"_fields": "id,fqdn,view,zone_authority,primary_type,dnssec_status,dnssec_keys,tags", "_limit": "5000"})
 	})
 	want("feeds", func() {
 		feedsD, feedsStatus = fetchStrict(s.Rest, "/api/atcfw/v1/named_lists", map[string]string{"_limit": "200"})

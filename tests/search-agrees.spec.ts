@@ -89,3 +89,76 @@ test('Cmd+K opens the matching server with Enter', async ({ page }) => {
   await dialog.locator('input').press('Enter');
   await expect(page.locator('[data-item-page="server"]')).toContainText('192.0.2.1');
 });
+
+test('Cmd+K opens an open IQ action by title and IP without offering a job or changing state', async ({ page }) => {
+  const action = { id: 'check-1', title: 'Inspect resolver traffic', affected: '192.0.2.44', status_category: 'open' };
+  const writes: string[] = [];
+  await page.route('**/api/actions**', route => {
+    const request = route.request();
+    if (request.method() !== 'GET') writes.push(request.method());
+    return route.fulfill({ json: request.url().endsWith('/check-1') ? { action } : { actions: [
+      { ...action, id: 'closed', status: 'active', status_category: 'closed' }, action,
+    ] } });
+  });
+  await page.goto('/#dns');
+  for (const query of [action.title, action.affected]) {
+    const dialog = await openPalette(page);
+    const input = dialog.getByRole('combobox');
+    await input.fill(query);
+    const hit = dialog.getByRole('option', { name: /IQ action/ });
+    await expect(hit).toHaveCount(1);
+    await expect(hit).toContainText(action.title);
+    await expect(hit).toContainText(action.affected);
+    if (query === action.title) await input.press('Enter');
+    else await hit.click();
+    const drawer = page.getByRole('dialog', { name: 'Action detail' });
+    await expect(drawer).toContainText(action.id);
+    await expect(drawer).toContainText(action.affected);
+    await drawer.getByRole('button', { name: 'Close' }).click();
+    await expect(drawer).toBeHidden();
+  }
+  const dialog = await openPalette(page);
+  await dialog.getByRole('combobox').fill('Reserve an IP');
+  await expect(dialog.getByRole('option').first()).toHaveText('Networks');
+  await expect(dialog.getByRole('option', { name: /Reserve an IP/, exact: true }).filter({ hasNotText: 'Ask the AI' })).toHaveCount(0);
+  await dialog.getByRole('combobox').press('Enter');
+  await expect(page).toHaveURL(/#network$/);
+  expect(writes).toEqual([]);
+});
+
+test('an IQ pick survives a failed list read and a retry', async ({ page }) => {
+  let reads = 0;
+  await page.route('**/api/actions', route => {
+    if (++reads === 2) return route.fulfill({ json: { availability: 'error', actions: [] } });
+    return route.fallback();
+  });
+  await page.goto('/#dns');
+  const dialog = await openPalette(page);
+  await dialog.getByRole('combobox').fill('baseline.example');
+  await dialog.getByRole('option', { name: /IQ action/ }).click();
+  const queue = page.locator('[data-panel-id="incidents-soc-queue"]');
+  await queue.getByRole('button', { name: 'Try again' }).click();
+  await expect(page.getByRole('dialog', { name: 'Action detail' })).toContainText('baseline-action-1');
+});
+
+test('a closed IQ action from a stale search does not open', async ({ page }) => {
+  await page.goto('/#incidents?action=baseline-action-2');
+  await expect(page.getByText('This IQ action is no longer in the open list.')).toBeVisible();
+  await expect(page.getByRole('dialog', { name: 'Action detail' })).toHaveCount(0);
+});
+
+test('the palette waits for text and keeps one IQ list through clearing and retyping', async ({ page }) => {
+  let reads = 0;
+  await page.route('**/api/actions', r => { reads++; return r.fallback(); });
+  await page.goto('/#dns');
+  const dialog = await openPalette(page);
+  const input = dialog.getByRole('combobox');
+  await input.fill('  ');
+  await expect(dialog.getByRole('option', { name: 'DNS', exact: true })).toBeVisible();
+  expect(reads).toBe(0);
+  for (const query of ['baseline.example', '', 'baseline.example']) {
+    await input.fill(query);
+    await expect(dialog.getByRole('option', { name: /IQ action/ })).toHaveCount(query ? 1 : 0);
+  }
+  expect(reads).toBe(1);
+});

@@ -1,5 +1,6 @@
 import { Fragment, useEffect, useRef, useState } from 'react'
-import { isNoPermission, useApi } from '../lib/api.js'
+import { mergeVia } from '../lib/via.js'
+import { isNoPermission, useApi, useViaScope, ViaScope } from '../lib/api.js'
 import { copyText, deleteHref, editRecordHref, itemActions } from '../lib/itemActions.js'
 import { useGroups } from '../lib/groups.js'
 import { heldState, holdFirst, holdNext, NOTHING_HELD } from '../lib/itemPaging.js'
@@ -7,6 +8,9 @@ import { ITEM_WORDS, itemHref } from '../lib/itemHref.js'
 import { DASH } from '../lib/measured.js'
 import { formatTime, formatWhen } from '../lib/dates.js'
 import { fullWord, networkUse } from '../lib/networkUse.js'
+import { signingWord, hasZoneKeys } from '../lib/zoneSigning.js'
+import ZoneKeys from './ZoneKeys.jsx'
+import ViaLine from './ViaLine.jsx'
 import Chart from './Chart.jsx'
 import EvidenceList, { StatusTag } from './EvidenceList.jsx'
 import ItemLink from './ItemLink.jsx'
@@ -77,6 +81,8 @@ function details(kind, r) {
   }
   return [
     ['Zone', r.fqdn],
+    ['DNSSEC', signingWord(r.dnssec_status)],
+    ...(hasZoneKeys(r) ? [['DNSSEC keys', <ZoneKeys key={r.id} zone={r} />]] : []),
     ['DNS view', r.view_name || r.view],
     ['Type', r.primary_type],
     ['Turned on', r.disabled === true ? 'No' : r.disabled === false ? 'Yes' : null],
@@ -300,6 +306,7 @@ function Item({ kind, q, space, view, id, url, api }) {
       .catch((e) => setMore({ busy: false, error: e?.message || 'Infoblox did not answer. Try again in a moment.' }))
   }
   const list = { total: paging.total, more: paging.more, loadingMore: more.busy, moreError: more.error, onLoadMore: loadMore, stale, stateKey: url }
+  const [viaScope, keyVias] = useViaScope()
   const word = ITEM_WORDS[kind]
   const scope = space || view
   const only = kind !== 'site' && rows.length === 1 && !paging.more ? rows[0] : null
@@ -386,7 +393,7 @@ function Item({ kind, q, space, view, id, url, api }) {
         <p>{word}{only && rowScope(kind, only) ? ` in ${rowScope(kind, only)}` : ''}</p>
         {stale && only && <p role="status">{stale}</p>}
       </div>
-      {content}
+      {kind === 'zone' ? <ViaScope.Provider value={viaScope}>{content}<ViaLine via={mergeVia([body?._via, ...keyVias])} /></ViaScope.Provider> : content}
     </div>
   )
 }

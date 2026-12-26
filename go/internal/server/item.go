@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"strings"
 
+	"bloxsmith/internal/dashboard"
 	"bloxsmith/internal/edit"
 	"bloxsmith/internal/rest"
 )
@@ -66,7 +67,7 @@ var itemSpecs = map[string]itemSpec{
 	},
 	"zone": {
 		path:   "/api/ddi/v1/dns/auth_zone",
-		fields: []string{"id", "fqdn", "view", "comment", "tags", "primary_type", "disabled"},
+		fields: []string{"id", "fqdn", "view", "comment", "tags", "primary_type", "disabled", "dnssec_status", "dnssec_keys"},
 		// fqdn is stored with its root dot ("acme.corp."); nobody types it.
 		filter: func(q string) (string, string) {
 			bare := strings.TrimSuffix(q, ".")
@@ -101,6 +102,10 @@ func itemEmpty(reason string) map[string]any {
 func (d *Deps) itemGet(w http.ResponseWriter, r *http.Request) {
 	defer d.recover500(w, r, "/api/item")
 	kind := r.PathValue("kind")
+	if kind == "zone-keys" {
+		d.zoneKeys(w, r)
+		return
+	}
 	spec, ok := itemSpecs[kind]
 	if !ok {
 		d.json(w, r, 404, map[string]any{"error": "unknown kind"})
@@ -188,6 +193,12 @@ func (d *Deps) itemGet(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	rows = pick(rows, spec.fields...)
+	if kind == "zone" {
+		for _, raw := range rows {
+			row := getMap(raw)
+			row["dnssec_keys"] = dashboard.ZoneKeySchedule(row["dnssec_keys"])
+		}
+	}
 	switch spec.scope {
 	case "space":
 		d.itemNames(r, rows, "space", "space_name", "/api/ddi/v1/ipam/ip_space")
@@ -290,4 +301,31 @@ func (d *Deps) itemNames(r *http.Request, rows []any, field, nameField, path str
 			m[nameField] = n
 		}
 	}
+}
+
+// The Portal exposes aggregate state only for one zone at a time. Share
+// reads of that zone across the list and detail pane, scoped to the tenant.
+func (d *Deps) zoneKeys(w http.ResponseWriter, r *http.Request) {
+	id := r.URL.Query().Get("id")
+	path, err := edit.ObjectPath("dns/auth_zone", id)
+	if err != nil || path != "/api/ddi/v1/"+id || strings.HasSuffix(id, "/.") {
+		d.json(w, r, 200, itemEmpty("Invalid zone ID"))
+		return
+	}
+	path += "/dnssec_key_status"
+	reply := d.dash(r).CachedRead(path, func() map[string]any {
+		body, code, err := d.restFor(r).GetEx(path, nil)
+		if code == http.StatusUnauthorized || code == http.StatusForbidden {
+			return map[string]any{
+				"availability": "error", "status": code,
+				"reason": "You don't have permission to see this. Check the key in Settings.",
+			}
+		}
+		keys, ok := getMap(body)["aggregate_key_statuses"].([]any)
+		if err != nil || code != http.StatusOK || !ok {
+			return map[string]any{"availability": "error"}
+		}
+		return map[string]any{"availability": "ok", "rows": pick(keys, "key_id", "type", "status")}
+	})
+	d.json(w, r, 200, reply)
 }
