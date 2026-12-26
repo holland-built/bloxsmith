@@ -178,7 +178,7 @@ func (s *Service) countAudit(ctx, bctx context.Context, slots chan struct{}, fil
 					continue
 				}
 				// The Portal's own jobs are not people (portalJob).
-				if !outcomes && portalJob(getStr(l["user_name"])) {
+				if !outcomes && portalJob(getStr(l["user_name"]), orStr(l["action"], l["http_method"], "")) {
 					continue
 				}
 				t.total++

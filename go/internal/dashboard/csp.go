@@ -1153,20 +1153,47 @@ func (s *Service) CSPAudit(q, kind, since, until string) map[string]any {
 		clauses = append(clauses, "created_at>="+rest.Lit(v))
 	}
 	until = isoAllowed(until)
-	if until == "" && kind == "people" {
+	if until == "" {
 		// Pages are read one after another, so the window's end is fixed first:
-		// rows written meanwhile cannot shift them.
+		// rows written meanwhile cannot shift them. The answer names it, so the
+		// next page ("Load earlier", CSPAuditPage) asks for the same end.
 		until = time.Now().UTC().Format(time.RFC3339)
 	}
-	if until != "" {
-		clauses = append(clauses, "created_at<="+rest.Lit(until))
-	}
+	clauses = append(clauses, "created_at<="+rest.Lit(until))
 	if kind == "people" {
-		return s.auditPeople(strings.Join(clauses, " and "))
+		return withUntil(s.auditPeople(strings.Join(clauses, " and ")), until)
 	}
-	params := map[string]string{"_limit": "500", "_order_by": "created_at desc"}
-	if len(clauses) > 0 {
-		params["_filter"] = strings.Join(clauses, " and ")
+	return withUntil(s.auditPage(clauses, 0), until)
+}
+
+// auditPageMaxOffset bounds how far back "Load earlier" can page: 40 pages.
+const auditPageMaxOffset = 20000
+
+// CSPAuditPage is one more page of the changes list for "Load earlier": the
+// 500 changes after the first `offset`, newest first, in the window that
+// ends at `until`, the end the first page named. Paging by offset under a
+// fixed end means a page full of changes made in the same second cannot come
+// back again, and changes written meanwhile land after `until`, outside it.
+func (s *Service) CSPAuditPage(q, since, until string, offset int) map[string]any {
+	q, since, until = strings.TrimSpace(q), isoAllowed(strings.TrimSpace(since)), isoAllowed(strings.TrimSpace(until))
+	if until == "" || offset < 0 || offset > auditPageMaxOffset {
+		return map[string]any{"rows": []any{}, "count": 0, "truncated": false, "status": "error", "reason": "bad page"}
+	}
+	var clauses []string
+	if q != "" {
+		clauses = append(clauses, "(user_name~"+rest.Lit(q)+" or resource_type~"+rest.Lit(q)+")")
+	}
+	if since != "" {
+		clauses = append(clauses, "created_at>="+rest.Lit(since))
+	}
+	clauses = append(clauses, "created_at<="+rest.Lit(until))
+	return withUntil(s.auditPage(clauses, offset), until)
+}
+
+func (s *Service) auditPage(clauses []string, offset int) map[string]any {
+	params := map[string]string{"_limit": "500", "_order_by": "created_at desc", "_filter": strings.Join(clauses, " and ")}
+	if offset > 0 {
+		params["_offset"] = strconv.Itoa(offset)
 	}
 	body, st, err := s.Rest.GetEx("/api/auditlog/v1/logs", params)
 	if errored(st, err) {
@@ -1175,6 +1202,13 @@ func (s *Service) CSPAudit(q, kind, since, until string) map[string]any {
 	rows := normAudit(rest.Unwrap(body))
 	return map[string]any{"rows": rows, "count": len(rows),
 		"truncated": len(rows) >= 500, "status": "ok"}
+}
+
+func withUntil(out map[string]any, until string) map[string]any {
+	if out["status"] != "error" {
+		out["until"] = until
+	}
+	return out
 }
 
 func auditReadFailed(st int) map[string]any {

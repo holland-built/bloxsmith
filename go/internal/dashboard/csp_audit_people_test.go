@@ -219,9 +219,6 @@ func TestCSPAuditPeopleNeverTurnsAFailureIntoZero(t *testing.T) {
 // calls it a service account, and neither the people read nor the Overview's
 // count of changes by people counts it.
 func TestAuditAutoDeletedIsNotAPerson(t *testing.T) {
-	if got := auditClass("Auto deleted", "User"); got != "service" {
-		t.Fatalf("auditClass(Auto deleted) = %q, want service", got)
-	}
 	rows := []map[string]any{
 		auditRow("Auto deleted", "User", "DELETE", 200),
 		auditRow("Auto deleted", "User", "DELETE", 200),
@@ -235,5 +232,76 @@ func TestAuditAutoDeletedIsNotAPerson(t *testing.T) {
 	count := s.CSPAuditCount(context.Background(), time.Now())
 	if count["people"] != 1 || count["total"] != 3 {
 		t.Fatalf("count people=%v total=%v, want 1 and 3", count["people"], count["total"])
+	}
+}
+
+// Review round: only the cleanup itself is the Portal's job. The name must be
+// exactly "Auto deleted" (spacing and case aside) and the change a delete; a
+// person called "auto-deleted2", or an update under that name, is not it.
+func TestPortalJobMatchesTheCleanupExactly(t *testing.T) {
+	for _, tc := range []struct {
+		user, action string
+		want         bool
+	}{
+		{"Auto deleted", "DELETE", true},
+		{"  auto   DELETED ", "DeleteRoamingDevice", true},
+		{"auto-deleted2", "DELETE", false},
+		{"Auto deleted", "UPDATE", false},
+		{"autodeleted", "DELETE", false},
+	} {
+		if got := portalJob(tc.user, tc.action); got != tc.want {
+			t.Errorf("portalJob(%q, %q) = %v, want %v", tc.user, tc.action, got, tc.want)
+		}
+	}
+	rows := normAudit([]any{
+		map[string]any{"user_name": "Auto deleted", "subject_type": "User", "action": "DELETE", "http_code": 200.0},
+		map[string]any{"user_name": "Auto deleted", "subject_type": "User", "action": "UPDATE", "http_code": 200.0},
+	})
+	if rows[0]["who_kind"] != "service" || rows[1]["who_kind"] == "service" {
+		t.Fatalf("who_kind = %v, %v; want service for the delete only", rows[0]["who_kind"], rows[1]["who_kind"])
+	}
+}
+
+// Review round: "Load earlier" pages by offset under a fixed window end, so a
+// page full of changes made in the same second cannot come back again, and
+// changes written meanwhile cannot shift the pages. Each answer says the end
+// it used, and the next page asks for that end again.
+func TestCSPAuditPagesByOffsetUnderAFixedEnd(t *testing.T) {
+	same := "2026-12-26T10:00:00Z"
+	rows := []map[string]any{}
+	for i := 0; i < 1200; i++ {
+		r := auditRow("someone@example.com", "User", "UPDATE", 200)
+		r["id"] = "row-" + strconv.Itoa(i)
+		r["created_at"] = same
+		rows = append(rows, r)
+	}
+	s, _ := auditLog(t, rows, -1)
+	first := s.CSPAudit("", "", "2026-12-25T10:00:00Z", "")
+	end, _ := first["until"].(string)
+	if end == "" {
+		t.Fatalf("the first page names no window end: %v", first["until"])
+	}
+	seen := map[string]bool{}
+	page, offset := first, 0
+	for n := 0; n < 5; n++ {
+		got := auditRows(page)
+		for _, r := range got {
+			id := getStr(r["id"])
+			if seen[id] {
+				t.Fatalf("page %d repeats %s", n, id)
+			}
+			seen[id] = true
+		}
+		offset += len(got)
+		if page["truncated"] != true {
+			break
+		}
+		page = s.CSPAuditPage("", "2026-12-25T10:00:00Z", end, offset)
+		if page["until"] != end {
+			t.Fatalf("page %d moved the window end to %v", n, page["until"])
+		}
+	}
+	if len(seen) != 1200 {
+		t.Fatalf("read %d different changes, want all 1200", len(seen))
 	}
 }
