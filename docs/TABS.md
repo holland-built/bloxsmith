@@ -10,7 +10,7 @@ The left menu opens Overview, DNS, Addresses, Servers, Security and History. Mor
 | DNS | Add a record from its zone's row. Edit or delete a record from its own page (search for it). |
 | Addresses | Reserve an IP or return one from its network's row. |
 | History | Switch between History, Made in Bloxsmith, Deleted and Audit log. |
-| Reports | Choose Setup check, Grid health (when enabled), Results, Coverage gaps or Charts. |
+| Reports | Opens on Monthly report. Choose Setup check, Grid health (when enabled), Coverage gaps or Charts for the others. |
 | Risky names | Open Practice to try a risky name. |
 
 Open an item from search to edit or delete it where supported.
@@ -70,20 +70,20 @@ Bloxsmith checks where a change came from before accepting it.
 | Practice with a risky name | Look only |
 | Setup check | Look only |
 | Grid health | Look only |
-| Results | Look only |
+| Monthly report | Look only |
 | Charts | Look only |
 | Coverage gaps | Look only |
 
 ## Reports
 
-What it is for: Check setup, review results and explore coverage gaps.
+What it is for: Review the monthly report, check setup and explore coverage gaps.
 When to use it: Open More and choose Reports to review the account.
 What it can change: Look only. You can save charts in Bloxsmith.
 
 ### How do I open a report?
 
-1. Open More and choose Reports.
-2. Choose Setup check, Results, Coverage gaps or Charts. Grid health appears when enabled for this account.
+1. Open More and choose Reports. It opens on Monthly report.
+2. Choose Setup check, Coverage gaps or Charts for the others. Grid health appears when enabled for this account.
 
 ## Overview
 
@@ -219,7 +219,7 @@ The Coverage gaps panel compares devices seen on your network with the tools tha
 4. Enter a change reference if needed, then press the button under the preview. Cancel leaves everything unchanged. Viewers cannot make changes, and the account must allow writes.
 5. Bloxsmith reads the inventory for up to 60 seconds. Three matching reads confirm the change; otherwise it says how many are not confirmed yet. Undo reverses only devices confirmed changed by this run.
 
-These changes use the Infoblox API because the MCP has no manage or unmanage tool. Each manage, unmanage and undo has its own Activity entry with its device count and change reference. Coverage gaps reports managed and unmanaged counts; Build a chart can split devices by Managed; Results counts confirmed device changes under their own names.
+These changes use the Infoblox API because the MCP has no manage or unmanage tool. Each manage, unmanage and undo has its own Activity entry with its device count and change reference. Coverage gaps reports managed and unmanaged counts; Build a chart can split devices by Managed; Monthly report counts confirmed device changes under their own names.
 
 Address searches use a managed-only list covering the last seven days. The page states that limit; choosing Unmanaged for an address search cannot provide an unmanaged inventory.
 
@@ -350,8 +350,9 @@ Passed means the whole list was checked and no problem was found. Couldn't tell 
 Checks include offline servers, Grid Masters without a backup, older DHCP pair settings, DNS update settings and risky DNS records. A record may appear under several findings. A finding can show the first 50 records with a count of the rest.
 
 <a id="monthly-results"></a>
+<a id="results"></a>
 
-## Results
+## Monthly report
 
 What it is for: See security results and completed work over the last 30 days.
 When to use it: Use it for a monthly review or a printed report.

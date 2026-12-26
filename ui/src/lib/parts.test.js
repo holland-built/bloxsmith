@@ -29,9 +29,10 @@ test('old addresses move with everything they carried', () => {
   assert.equal(movedPart('#audit'), '#history?view=audit')
   assert.equal(movedPart('#changes?day=yesterday'), '#history?day=yesterday')
   assert.equal(movedPart('#investigate'), '#network')
-  assert.equal(movedPart('#reports'), '#best-practices')
+  // Reports opens on the Monthly report (UX round 1, item 15).
+  assert.equal(movedPart('#reports'), '#value')
   assert.equal(movedPart('#investigate?space=one&q=10.0.0.0%2F8'), '#network?space=one&q=10.0.0.0%2F8')
-  assert.equal(movedPart('#reports?back=a?b'), '#best-practices?back=a?b')
+  assert.equal(movedPart('#reports?back=a?b'), '#value?back=a?b')
   for (const hash of ['', '#', undefined, '#network?space=one', '#constructor', '#toString']) assert.equal(movedPart(hash), '', String(hash))
 })
 

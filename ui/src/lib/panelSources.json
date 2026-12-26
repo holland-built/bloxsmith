@@ -609,7 +609,7 @@
   },
   {
     "id": "value-security",
-    "page": "Results",
+    "page": "Monthly report",
     "name": "Security results, last 30 days",
     "kind": "cube",
     "source": "Infoblox security activity: blocked lookups, zero-day DNS and suspicious-to-malicious records",
@@ -618,7 +618,7 @@
   },
   {
     "id": "value-platform",
-    "page": "Results",
+    "page": "Monthly report",
     "name": "Platform performance, last 30 days",
     "kind": "cube",
     "source": "Infoblox host metrics and endpoint records",
@@ -627,7 +627,7 @@
   },
   {
     "id": "value-work",
-    "page": "Results",
+    "page": "Monthly report",
     "name": "Bloxsmith activity, last 30 days",
     "kind": "local",
     "source": "Bloxsmith's own record of what it made",

@@ -133,9 +133,9 @@ Every panel's About (ⓘ) ends with a line saying where its numbers come from an
 | Activity | Audit Log | this app's own audit log | No | it is a list, not a chart |
 | Activity | Infoblox Portal Audit | the Infoblox audit log | No | it is a list, not a chart |
 | Setup check | Checks | the Infoblox API | No | it checks design rules against what is there, worked out in the app |
-| Results | Security results, last 30 days | Infoblox security activity: blocked lookups, zero-day DNS and suspicious-to-malicious records | No | it adds up 30 days into a few totals, worked out in the app |
-| Results | Platform performance, last 30 days | Infoblox host metrics and endpoint records | No | it adds up 30 days into a few totals, worked out in the app |
-| Results | Bloxsmith activity, last 30 days | Bloxsmith's own record of what it made | No | it counts the app's own records, not a chart |
+| Monthly report | Security results, last 30 days | Infoblox security activity: blocked lookups, zero-day DNS and suspicious-to-malicious records | No | it adds up 30 days into a few totals, worked out in the app |
+| Monthly report | Platform performance, last 30 days | Infoblox host metrics and endpoint records | No | it adds up 30 days into a few totals, worked out in the app |
+| Monthly report | Bloxsmith activity, last 30 days | Bloxsmith's own record of what it made | No | it counts the app's own records, not a chart |
 | Coverage gaps | High-risk DNS records | Infoblox's DNS record classifications and DNS zones | No | it counts the Visibility Assessment's findings, worked out in the app |
 | Coverage gaps | Non-compliant assets | Infoblox's device records | No | it counts the Visibility Assessment's findings, worked out in the app |
 | Coverage gaps | Zombie cloud assets | Infoblox's device records | No | it counts the Visibility Assessment's findings, worked out in the app |

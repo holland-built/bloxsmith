@@ -69,7 +69,7 @@ function MonthlyResults({ account }) {
       <PageTitle className="mb-4" end={<>
         <UpdatedPill api={security} />
         <button type="button" className="vl-print" disabled={stillLoading || empty} onClick={() => window.print()}>Print report</button>
-      </>}>Results</PageTitle>
+      </>}>Monthly report</PageTitle>
       <ReportFacts reads="30 days of security, DNS and DHCP totals from Infoblox, and the jobs Bloxsmith recorded" account={account}
         at={at ? formatWhen(at) : null} took={took} since={stillLoading ? since : null} limit="Each try stops after 12 seconds." />
       {!stillLoading || m.range ? <p className="vl-range">{m.range ?? 'Period not known'}</p> : null}

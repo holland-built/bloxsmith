@@ -6,7 +6,7 @@ export const PAGE_NAMES = {
   daily: 'Morning review',
   'best-practices': 'Setup check',
   'health-report': 'Grid health',
-  value: 'Results',
+  value: 'Monthly report',
   visibility: 'Coverage gaps',
   network: 'Networks',
   dns: 'DNS',
@@ -48,7 +48,7 @@ export const PAGE_WORDS = {
   'protected-demo': 'practice\ndemo sandbox',
   'best-practices': 'check setup\nhealth check\nbest practices',
   'health-report': 'grid health report\nhealth check report',
-  value: 'monthly results\nresults\nvalue',
+  value: 'monthly results\nresults\nvalue\nmanager report',
   chart: 'build a chart\ncharts\nchart builder\ngraph',
   visibility: 'visibility\nassessment',
 }
