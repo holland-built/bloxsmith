@@ -14,8 +14,8 @@ import {
   capNotice,
   earlierUrl,
   feedParts,
-  joinRows,
-  reachesEarlier,
+  historyFeed,
+  withPeople,
   emptyFeedWords,
   feedState,
   formatClock,
@@ -110,31 +110,34 @@ function History({ who }) {
   const people = useApi(yesterday ? null : `/api/csp-audit?kind=people&since=${encodeURIComponent(since)}`, { poll: POLL_MS, coldMs: SLOW_COLD_TIMEOUT_MS })
 
   // "Load earlier" reads the next 500 changes by offset, under the window end
-  // the first page named (UX round 3, review round). The pages it read stay
-  // joined to the list while each refresh of the newest page still reaches
-  // back to them; once one does not, changes between them were never read, so
-  // the list goes back to the newest page alone and says it is partial.
-  const NONE = { until: '', base: [], rows: [], offset: 0, truncated: null, via: null, busy: false, failed: false }
+  // the first page named (UX round 3, review rounds). historyFeed lays the
+  // pages end to end, adds a refresh's newer changes, and says complete only
+  // when it can show it; when a refresh no longer reaches the pages, the list
+  // goes back to the newest page alone, partial.
+  const NONE = { until: '', base: [], pages: [], via: null, busy: false, failed: false }
   const [earlier, setEarlier] = useState(NONE)
-  const joined = !!earlier.until && reachesEarlier(data, earlier.until)
-  if (earlier.until && !earlier.busy && data && !joined) setEarlier(NONE)
-  const rows = useMemo(() => withinWindow(joined ? joinRows(data?.rows, joinRows(earlier.base, earlier.rows)) : data?.rows, nowMs), [data, joined, earlier.base, earlier.rows, nowMs])
-  // Complete only once a page says nothing older is left; while one loads, still partial.
-  const truncated = data?.truncated === true && !(joined && earlier.truncated === false)
+  const feed = useMemo(() => historyFeed({ page: data, earlier: earlier.until ? earlier : null }), [data, earlier])
+  if (earlier.until && !earlier.busy && data && !feed.keep) setEarlier(NONE)
+  const joined = !!earlier.until && feed.keep
+  const rows = useMemo(() => withinWindow(feed.rows, nowMs), [feed, nowMs])
+  // An answer not yet in, or a failed one, says nothing about the window.
+  const truncated = !!data && data.status !== 'error' && Array.isArray(data.rows) && !feed.complete
   const cap = capNotice({ truncated })
   const loadEarlier = async () => {
-    const from = earlier.until ? earlier : { ...NONE, until: data?.until || '', base: data?.rows || [], offset: data?.rows?.length || 0 }
-    const url = earlierUrl(since, from.until, from.offset)
+    const from = earlier.until ? earlier : { ...NONE, until: data?.until || '', base: data?.rows || [] }
+    const offset = from.base.length + from.pages.reduce((n, p) => n + p.rows.length, 0)
+    const url = earlierUrl(since, from.until, offset)
     if (!url) return
     setEarlier({ ...from, busy: true, failed: false })
     const { ok, data: more } = await authFetch(url, { cache: 'no-store' })
     setEarlier(ok && more?.status !== 'error' && Array.isArray(more?.rows)
-      ? { ...from, rows: [...from.rows, ...more.rows], offset: from.offset + more.rows.length, truncated: more.truncated === true, via: more._via ?? null, busy: false, failed: false }
+      ? { ...from, pages: [...from.pages, more], via: more._via ?? null, busy: false, failed: false }
       : { ...from, busy: false, failed: true })
   }
-  // Which way the earlier pages were read, and why not the MCP, on the bottom line.
-  // One key for every earlier page, so going back to the newest page clears it.
-  useReadVia('/api/csp-audit#earlier', joined ? earlier.via : null)
+  // Which way the earlier pages were read, and why not the MCP, on the bottom
+  // line. One key for every earlier page, cleared when the list goes back to
+  // the newest page and when History closes.
+  useReadVia('/api/csp-audit#earlier', joined ? earlier.via : null, { clearOnLeave: true })
   const automated = useMemo(() => automatedLine(rows), [rows])
   const peopleRows = useMemo(() => withinWindow(people.data?.rows, nowMs), [people.data, nowMs])
   const peopleCut = people.data?.truncated === true
@@ -149,7 +152,9 @@ function History({ who }) {
   const picked = pick ? bandRows(band, pick) : null
   // People's changes read for the counts join the list too, so one older than
   // the newest 500 of everything is still listed among people's (review round).
-  const listRows = useMemo(() => joinRows(rows, peopleRows), [rows, peopleRows])
+  // An older good read still counts; only a failed or missing one does not.
+  const mainOk = !!data && data.status !== 'error' && Array.isArray(data.rows)
+  const listRows = useMemo(() => withPeople(rows, peopleRows, { mainOk }), [rows, peopleRows, mainOk])
   const parts = useMemo(() => feedParts(picked ?? (actor ? listRows.filter(r => actorOf(r) === actor) : matching(listRows, find))), [listRows, find, actor, picked])
   const listed = parts.people.length + parts.automatic.length
   const state = feedState({ payload: data, loading, rowsInWindow: rows })
@@ -216,8 +221,12 @@ function History({ who }) {
             <Feed onWho={v => { setPick(''); setActor(v); setFind(v) }} parts={parts} whole />
           </>)
           : state === 'loading' ? <Skeleton h={250} />
-          : state === 'unavailable' ? <FeedUnavailable label="Couldn't load The list of changes" reason={refused ? NO_PERMISSION : undefined} />
-            : state === 'empty' ? <p className="calm-none">{emptyFeedWords(data)}</p>
+          : state === 'unavailable' ? <>
+            <FeedUnavailable label="Couldn't load The list of changes" reason={refused ? NO_PERMISSION : undefined} />
+            {/* People's changes read for the counts still show (review round 2). */}
+            {parts.people.length > 0 && <Feed onWho={v => { setPick(''); setActor(v); setFind(v) }} parts={{ people: parts.people, automatic: [] }} whole={!!find.trim()} partial />}
+          </>
+            : state === 'empty' && parts.people.length === 0 ? <p className="calm-none">{emptyFeedWords(data)}</p>
               : listed === 0 ? <p className="calm-none">Nothing matches. <button type="button" className="text-link" onClick={() => setFind('')}>Show everything</button></p>
                 : <Feed onWho={v => { setPick(''); setActor(v); setFind(v) }} parts={parts} whole={!!find.trim()} partial={truncated} />}
       </>}

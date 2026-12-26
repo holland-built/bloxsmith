@@ -481,48 +481,76 @@ export function earlierUrl(since, until, offset) {
   return `/api/csp-audit?since=${encodeURIComponent(since)}&until=${encodeURIComponent(until)}&offset=${offset}`
 }
 
-const sameRow = (r) => `${r?.ts}|${r?.user}|${r?.action}|${r?.resource}|${r?.resource_id}|${r?.resource_name}|${r?.result}`
 const hasId = (r) => typeof r?.id === 'string' ? r.id.trim() !== '' : r?.id != null
+const timed = (rows) => rows.every((r) => Number.isFinite(tsMs(r)))
+// Newest first, as the server orders them; anything else is a page to doubt.
+const ordered = (rows) => rows.every((r, i) => i === 0 || tsMs(rows[i - 1]) >= tsMs(r))
+// Complete on its own: it says nothing older is left, holds fewer than a full
+// page, and every change has a time.
+const whole = (page, cap) => !!page && page.status !== 'error' && Array.isArray(page.rows)
+  && page.truncated === false && page.rows.length < cap && timed(page.rows)
 
 /**
- * Two reads joined, each change once. Rows join by their id. A row with no id
- * is never merged with another of the same read: two changes can look alike.
- * One from the second read is left out only when an identical id-less row of
- * the first is not yet matched, one for one (review round).
+ * The list of changes from its reads (review rounds 1 and 2). `page` is the
+ * newest read. `earlier`, after Load earlier, is { until, base, pages }: the
+ * rows of the read it started from, read under the window end `until`, then
+ * each page read after them by offset under that same end.
+ *
+ * The pages are laid end to end. A refresh read under a later end adds only
+ * its changes newer than `until`, which the pages cannot hold, and only when
+ * it reaches back to `until`; otherwise changes between them were never read,
+ * and `keep` is false: the list goes back to the newest read alone. A row with
+ * no ID is never merged with anything; a row whose ID is already listed is
+ * left out, and the list is then in doubt.
+ *
+ * `complete` is true only when it can be shown: every change has a time, each
+ * page before the last is full and says there is more, the last says there is
+ * none, and each edge between pages falls between two different seconds (a
+ * tie there may repeat or miss a change). Any doubt is partial.
  */
-export function joinRows(rows, more) {
-  const ids = new Set()
-  const loose = new Map()
-  const out = []
-  for (const r of rows ?? []) {
+export function historyFeed({ page, earlier = null, cap = ROW_CAP } = {}) {
+  const newest = page && page.status !== 'error' && Array.isArray(page.rows) ? page.rows : []
+  if (!earlier?.until || whole(page, cap)) return { rows: newest, complete: whole(page, cap), keep: false }
+  const until = Date.parse(earlier.until)
+  const reaches = !!page && Array.isArray(page.rows) && timed(newest) && Number.isFinite(until)
+    && (page.until === earlier.until || newest.length === 0 || tsMs(newest.at(-1)) <= until)
+  if (!reaches) return { rows: newest, complete: false, keep: false }
+  const fresh = page.until === earlier.until ? [] : newest.filter((r) => tsMs(r) > until)
+  const chain = [{ rows: earlier.base ?? [], truncated: true }, ...(earlier.pages ?? [])]
+  let complete = chain.at(-1).truncated === false
+  const seen = new Set()
+  const rows = []
+  let last = null
+  chain.forEach((p, i) => {
+    const list = Array.isArray(p.rows) ? p.rows : []
+    if (!timed(list) || !ordered(list)) complete = false
+    if (i < chain.length - 1 && (p.truncated !== true || list.length !== cap)) complete = false
+    if (i === chain.length - 1 && list.length >= cap) complete = false
+    if (last && list.length && !(tsMs(last) > tsMs(list[0]))) complete = false
+    if (list.length) last = list.at(-1)
+  })
+  for (const r of [...fresh, ...chain.flatMap((p) => p.rows ?? [])]) {
     if (hasId(r)) {
-      if (ids.has(r.id)) continue
-      ids.add(r.id)
-    } else loose.set(sameRow(r), (loose.get(sameRow(r)) ?? 0) + 1)
-    out.push(r)
-  }
-  for (const r of more ?? []) {
-    if (hasId(r)) {
-      if (ids.has(r.id)) continue
-      ids.add(r.id)
-    } else {
-      const n = loose.get(sameRow(r)) ?? 0
-      if (n > 0) { loose.set(sameRow(r), n - 1); continue }
+      if (seen.has(r.id)) { complete = false; continue }
+      seen.add(r.id)
     }
-    out.push(r)
+    rows.push(r)
   }
-  return out
+  return { rows, complete, keep: true }
 }
 
 /**
- * Whether the pages read earlier still join the newest page. They were read
- * under the window end `until`; the newest page covers everything from its
- * oldest change to its own end. They join when it was read under the same end,
- * or reaches back to it. Otherwise changes between them were never read.
+ * The list with the people read for the counts added where the main list did
+ * not reach: its changes older than the oldest listed, and at that same second
+ * only those with an ID not listed. A row with no ID is never merged. When the
+ * main list failed or holds nothing, every change of the people read shows.
  */
-export function reachesEarlier(page, until) {
-  if (!page || !until || !Array.isArray(page.rows)) return false
-  if (page.until === until || page.truncated !== true) return true
-  const oldest = dataSpan(page.rows).earliestTs
-  return !!oldest && Date.parse(oldest) <= Date.parse(until)
+export function withPeople(mainRows, peopleRows, { mainOk = true } = {}) {
+  const main = mainOk && Array.isArray(mainRows) ? mainRows : []
+  const people = Array.isArray(peopleRows) ? peopleRows : []
+  const stamps = main.map(tsMs).filter(Number.isFinite)
+  if (!stamps.length) return [...main, ...people]
+  const oldest = Math.min(...stamps)
+  const ids = new Set(main.filter(hasId).map((r) => r.id))
+  return [...main, ...people.filter((r) => tsMs(r) < oldest || (tsMs(r) === oldest && hasId(r) && !ids.has(r.id)))]
 }

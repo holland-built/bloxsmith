@@ -240,9 +240,12 @@ function useViaScopeUrl(url) {
   }, [scope, url])
 }
 // For reads scheduled outside useApi, report the same source in the panel.
-export function useReadVia(url, via) {
+// clearOnLeave forgets it when the component goes, so a page that is closed
+// does not leave its reason on the next page's bottom line.
+export function useReadVia(url, via, { clearOnLeave = false } = {}) {
   useViaScopeUrl(url)
   useEffect(() => { noteVia(url, via) }, [url, via])
+  useEffect(() => clearOnLeave ? () => noteVia(url, null) : undefined, [url, clearOnLeave])
 }
 
 export function useWatcherCount(url) {
