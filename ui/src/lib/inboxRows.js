@@ -85,9 +85,9 @@ export function attentionRows(board, problems, networks, licenses, now, extra = 
   const { hosts, zones } = board.inventory
   const rows = []
   const add = (rank, row) => rows.push({ rank, ...row })
-  const item = (rank, kind, value, obj, title, sub, sev, seen) => {
+  const item = (rank, kind, value, obj, title, sub, sev, seen, more = {}) => {
     const href = itemHref({ kind, value, id: kind === 'server' ? serverId(obj.id) : obj.id, space: obj.space, view: obj.view })
-    if (href) add(rank, { key: href, href, title, sub, sev, seen, action: 'Open ' + kind })
+    if (href) add(rank, { key: href, href, title, sub, sev, seen, action: 'Open ' + kind, ...more })
   }
   for (const h of hosts.filter(h => isOffline(h.status))) {
     item(0, 'server', h.name || h.ip, h, (h.name || h.ip) + ' is not online', h.ip || h.status, 'crit', board.firstSeen?.[h.id])
@@ -110,16 +110,22 @@ export function attentionRows(board, problems, networks, licenses, now, extra = 
     if (use.state === 'ok') continue
     const value = n.addr + '/' + n.cidr
     item(use.state === 'crit' ? 2 : 3, 'network', value, n, value + ' is ' + use.pct + '% full',
-      [n.name, use.known && use.free + ' addresses left'].filter(Boolean).join('. '), 'warn', board.firstSeen?.[n.id])
+      [n.name, use.known && use.free + ' addresses left'].filter(Boolean).join('. '), 'warn', board.firstSeen?.[n.id], { network: n, use })
   }
-  // Zones with the same issue are one line, each zone a link beside its view.
+  // Zones that share an issue are one line for it, each zone a link beside its
+  // view; a zone with two shared issues is on both lines. An issue only one
+  // zone has stays on that zone's own line.
+  const bad = zonesWithIssues(zones)
   const same = new Map()
-  for (const z of zonesWithIssues(zones)) same.set(z.issues.join(', '), [...same.get(z.issues.join(', ')) ?? [], z])
-  for (const [issues, zs] of same) {
-    if (zs.length === 1) item(3, 'zone', zs[0].fqdn, zs[0], noDot(zs[0].fqdn), zs[0].issues.map(issueWord).join(', '), 'warn', board.firstSeen?.[zs[0].id])
-    else add(3, { key: 'zones:' + issues, title: zonesTitle(zs.length, zs[0].issues), sub: issues.replace(/Neg-TTL/g, 'negative TTL') + ' on each zone', sev: 'warn',
+  for (const z of bad) for (const issue of z.issues) same.set(issue, [...same.get(issue) ?? [], z])
+  for (const [issue, zs] of same) {
+    if (zs.length > 1) add(3, { key: 'zones:' + issue, title: zonesTitle(zs.length, issue), sub: issue.replace(/Neg-TTL/g, 'negative TTL') + ' on each zone', sev: 'warn',
       seen: Math.min(...zs.map((z) => board.firstSeen?.[z.id] ?? Infinity)), href: FIX[ZONES].href, action: 'Open in DNS',
       zones: zs.map((z) => ({ name: noDot(z.fqdn), view: z.view, href: itemHref({ kind: 'zone', value: z.fqdn, id: z.id, view: z.view }) })) })
+  }
+  for (const z of bad) {
+    const own = z.issues.filter((issue) => same.get(issue).length === 1)
+    if (own.length) item(3, 'zone', z.fqdn, z, noDot(z.fqdn), own.map(issueWord).join(', '), 'warn', board.firstSeen?.[z.id])
   }
   for (const r of extra) add(r.sev === 'crit' ? 1 : 3, r)
   for (const r of problems) {
@@ -127,7 +133,8 @@ export function attentionRows(board, problems, networks, licenses, now, extra = 
     if ((r.key === 'hosts-offline' && rows.some(x => x.action === 'Open server')) ||
         (r.key === 'dns-ttl-anomaly' && zonesWithIssues(zones).length) ||
         (r.service === 'IPAM' && rows.some(x => x.action === 'Open network') && (r.key === 'subnet-full' || r.key === 'subnet-utilization' || r.entity === 'subnet'))) continue
-    const sec = r.key === 'security' ? { sub: [domains, r.sub].filter(Boolean).join(' · '), seen: secSeen } : {}
+    // `window` keeps what the count covers ("in the latest 5,000 events") for Morning review.
+    const sec = r.key === 'security' ? { sub: [domains, r.sub].filter(Boolean).join(' · '), seen: secSeen, window: r.sub } : {}
     add(r.sev === 'note' ? 4 : r.service === 'Security' || r.key === 'security' ? 1 : r.sev === 'crit' ? 0 : 3, { ...r, ...problemLink(r, hosts), ...sec })
   }
   for (const l of licenses) {
@@ -141,12 +148,26 @@ export function attentionRows(board, problems, networks, licenses, now, extra = 
 
 const noDot = (v) => String(v ?? '').replace(/\.$/, '')
 // "10 DNS zones remember "not found" too long".
-function zonesTitle(n, issues) {
-  const words = issues.map(issueWord).join(', ')
+function zonesTitle(n, issue) {
+  const words = issueWord(issue)
   return `${fmt(n)} DNS zones ${/^remembers /.test(words) ? words.replace(/^remembers /, 'remember ') : 'with ' + words}`
 }
 
 const named = (names) => names.length > 3 ? `${names.slice(0, 3).join(', ')} and ${fmt(names.length - 3)} more` : names.join(', ')
+
+/**
+ * The other pages' reads that did not come back whole: still on their way,
+ * failed, refused, cut short, or a high check the setup check could not tell.
+ * Each feed is a useApi result, or null when its page is switched off.
+ */
+export function otherPageReads({ connectors, setup, insights } = {}) {
+  const short = (feed, whole) => feed && (feed.error || !feed.data || !whole(feed.data))
+  return [
+    short(connectors, (d) => d.availability !== 'error' && !d.truncated && Array.isArray(d.connectors)) && 'Device connections',
+    short(setup, (d) => d.checks?.length > 0 && !d.checks.some((c) => c.severity === 'high' && !['problem', 'passed'].includes(c.status))) && 'Setup check',
+    short(insights, (d) => !d.unavailable && Array.isArray(d.data)) && 'Threat insights',
+  ].filter(Boolean)
+}
 
 /**
  * What other pages show as broken and Overview reads too: discovery
@@ -154,12 +175,13 @@ const named = (names) => names.length > 3 ? `${names.slice(0, 3).join(', ')} and
  * problems (Reports, Setup check) and critical threat insights still open
  * (Security, Threats). A read that failed adds nothing.
  */
-export function otherPageRows({ connectors, setup, insights } = {}) {
+export function otherPageRows({ connectors, setup, insights, hostsRead = false } = {}) {
   const rows = []
   const failing = (connectors?.availability === 'error' ? [] : connectors?.connectors ?? []).filter((c) => c.state === 'failing')
   if (failing.length) rows.push({ key: 'device-syncs', sev: 'warn', title: `${fmt(failing.length)} device ${failing.length === 1 ? 'sync' : 'syncs'} failing`,
     sub: named(failing.map((c) => c.name || c.type || 'No name')), href: '#assets?tab=connections', action: 'Open connections' })
-  const high = (setup?.checks ?? []).filter((c) => c.status === 'problem' && c.severity === 'high')
+  // Offline hosts already have lines of their own when the inventory was read.
+  const high = (setup?.checks ?? []).filter((c) => c.status === 'problem' && c.severity === 'high' && !(hostsRead && c.id === 'hosts-down'))
   if (high.length) rows.push({ key: 'setup-high', sev: 'warn', title: `${fmt(high.length)} high setup ${high.length === 1 ? 'problem' : 'problems'}`,
     sub: named(high.map((c) => c.title)), href: '#best-practices?severity=high', action: 'Open setup check' })
   const open = (Array.isArray(insights?.data) ? insights.data : []).filter((i) => /^critical$/i.test(i.severity ?? '') && !/closed|resolved|ignored|false/i.test(i.status ?? ''))

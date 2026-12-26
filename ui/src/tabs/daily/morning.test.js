@@ -154,9 +154,20 @@ test('an answer marked ok without its counts is not an all clear on Overview eit
   assert.equal(tiles(ov).find((t) => t.name === 'Security').v.word, 'Not checked')
 })
 
+test('each line says its period, "network", and "full" at 100%', () => {
+  const titles = (data, sec) => answer(morning(data, sec)).problems.map((p) => p.title)
+  assert.ok(titles(payload()).includes('3 critical or high security events in the last hour'))
+  assert.ok(titles(payload(), { ...SEC, truncated: true, complete: false, counted: 50 }).includes('3 critical or high security events in the latest 50 events, within the last hour'))
+  assert.deepEqual(titles(payload({ subnets: [net(1, 1000, 100), net(2, 950, 95)], totals: { subnetsCrit: 2 } })).filter((t) => /full/.test(t)), ['10.1.0.0/24 is full', '10.2.0.0/24 is nearly full'])
+  const links = payload({ subnets: [{ ...net(1, 8, 100), cidr: 29, total: 8 }], totals: { subnetsCrit: 1 } })
+  assert.ok(titles(links).includes('1 network is 90% full or more'))
+  assert.doesNotMatch(titles(links).join(), /subnet/)
+})
+
 test('one address twice is told apart by the name or the site given to each', () => {
   const data = payload({ subnets: [{ ...net(1, 950, 95), name: 'Lab' }, { ...net(1, 950, 95), id: 2, name: '10.1.0.0', site: 'Leeds' }], totals: { subnetsCrit: 2 } })
   const board = morning(data)
+  assert.deepEqual(answer(board).problems.filter((p) => p.key.includes('kind=network')).map((p) => p.title), ['10.1.0.0/24 (Lab) is nearly full', '10.1.0.0/24 (Leeds) is nearly full'])
   assert.deepEqual(wrongNow(board).networks.map((n) => n.name), ['10.1.0.0/24 (Lab)', '10.1.0.0/24 (Leeds)'])
 })
 
@@ -230,4 +241,18 @@ test('a network 70 to 89% full, which Overview lists, is counted by Morning revi
   const list = listFor(overview(data, QUIET_SEC))
   assert.ok(list.rows.some((r) => r.title === '10.3.0.0/24 is 79% full'))
   assert.equal(morningAnswer(morning(data, QUIET_SEC), list).words, `${list.count} ${list.count === 1 ? 'thing' : 'things'} to look at`)
+})
+
+test('Overview is never all clear while a page it lists from was not read whole', () => {
+  const metric = (value) => ({ metric: 'm', unit: 'percent', status: 'ok', value, hosts: [] })
+  const ov = boardFrom({ data: feed(payload(QUIET)), sec: feed(QUIET_SEC), events: QUIET_SEC, fetchedAt: new Date(), inc: feed({ incidents: [], signals: [] }),
+    health: feed(['DNS', 'DHCP', 'Security'].map((name) => ({ name, status: 'ok', meta: '2/2 online', availability: 'ok' }))), dns: feed({ status: 'ok', rows: [] }),
+    dnsHealth: feed({ status: 'ok', window: 'last 24 hours', metrics: { answer_time: metric(0.05), success: metric(99), servfail: metric(0.1), nxdomain: metric(1) } }) })
+  const list = (others) => overviewList({ board: ov, services: tiles(ov), licenses: feed({ licenses: [] }), summary: inventorySummary(ov.data), now: 0, others })
+  assert.equal(list([]).head.state, 'clear')
+  for (const others of [['Setup check'], ['Device connections', 'Threat insights']]) {
+    const { head } = list(others)
+    assert.equal(head.state, 'unsure', others.join())
+    assert.match(head.beside, new RegExp(`${others.join(' and ')} not fully checked`))
+  }
 })
