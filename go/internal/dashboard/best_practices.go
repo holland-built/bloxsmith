@@ -51,6 +51,19 @@ func plural(n int, one, many string) string {
 }
 
 // BestPractices runs every check and returns them in a fixed order.
+// SetupCheckWhole says whether a setup check is worth keeping: it has checks,
+// and none of them failed to read its list. A failed one is read again on the
+// next refresh instead of being kept for minutes.
+func SetupCheckWhole(res map[string]any) bool {
+	checks, _ := res["checks"].([]bpCheck)
+	for _, c := range checks {
+		if strings.HasPrefix(c.Reason, "Couldn't read") {
+			return false
+		}
+	}
+	return len(checks) > 0
+}
+
 func (s *Service) BestPractices(ctx context.Context) map[string]any {
 	return shared(s, "best-practices", func() map[string]any { return s.bestPractices(ctx) })
 }
@@ -190,7 +203,8 @@ func hostsDownCheck(hosts []any, readOK, whole bool) bpCheck {
 		h := asMap(r)
 		st := strings.ToLower(getStr(h["composite_status"]))
 		if st == "offline" || st == "error" {
-			items = append(items, map[string]any{"name": getStr(h["display_name"]), "detail": st})
+			// The id lets Overview tell whether its own list already names this host.
+			items = append(items, map[string]any{"name": getStr(h["display_name"]), "detail": st, "id": idOf(h["id"])})
 		}
 	}
 	sort.Slice(items, func(i, j int) bool { return items[i]["name"].(string) < items[j]["name"].(string) })

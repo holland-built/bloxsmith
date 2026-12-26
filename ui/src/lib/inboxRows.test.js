@@ -154,9 +154,9 @@ test('twelve zones with one warning are one line holding all twelve, and a zone 
 })
 
 test('an offline host the inventory already lists is not counted again by the setup check', () => {
-  const setup = { checks: [{ id: 'hosts-down', title: '1 on-prem host is offline or in error', status: 'problem', severity: 'high' }] }
-  assert.deepEqual(otherPageRows({ setup, hostsRead: true }), [])
-  assert.equal(otherPageRows({ setup, hostsRead: false })[0].title, '1 high setup problem')
+  const setup = { checks: [{ id: 'hosts-down', title: '1 on-prem host is offline or in error', status: 'problem', severity: 'high', items: [{ id: 'infra/host/c', name: 'c' }] }] }
+  assert.deepEqual(otherPageRows({ setup, offline: [{ id: 'infra/host/c', name: 'c' }] }), [])
+  assert.equal(otherPageRows({ setup })[0].title, '1 high setup problem')
 })
 
 test('a page Overview lists from that is loading, failed, refused or cut short is named as not read whole', () => {
@@ -168,4 +168,14 @@ test('a page Overview lists from that is loading, failed, refused or cut short i
     ['Device connections', 'Setup check', 'Threat insights'])
   assert.deepEqual(otherPageReads({ ...whole, connectors: ok({ availability: 'ok', truncated: true, connectors: [] }), setup: ok({ checks: [{ severity: 'high', status: 'unknown' }] }) }),
     ['Device connections', 'Setup check'])
+})
+
+test('the setup check line stays when its offline host is not one the inventory lists', () => {
+  const setup = { checks: [{ id: 'hosts-down', title: '1 on-prem host is offline or in error', status: 'problem', severity: 'high', items: [{ id: 'infra/host/gm', name: 'gm' }] }] }
+  // The inventory lists a different offline host, and one with the same name but another id.
+  const offline = [{ id: 'infra/host/other', name: 'other' }, { id: 'infra/host/gm-2', name: 'gm' }]
+  assert.equal(otherPageRows({ setup, offline }).length, 1)
+  // An item with no id cannot be matched, so it is not dropped either.
+  assert.equal(otherPageRows({ setup: { checks: [{ ...setup.checks[0], items: [{ name: 'gm' }] }] }, offline }).length, 1)
+  assert.deepEqual(otherPageRows({ setup, offline: [{ id: 'infra/host/gm', name: 'gm' }] }), [])
 })

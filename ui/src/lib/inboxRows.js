@@ -175,13 +175,16 @@ export function otherPageReads({ connectors, setup, insights } = {}) {
  * problems (Reports, Setup check) and critical threat insights still open
  * (Security, Threats). A read that failed adds nothing.
  */
-export function otherPageRows({ connectors, setup, insights, hostsRead = false } = {}) {
+export function otherPageRows({ connectors, setup, insights, offline = [] } = {}) {
   const rows = []
   const failing = (connectors?.availability === 'error' ? [] : connectors?.connectors ?? []).filter((c) => c.state === 'failing')
   if (failing.length) rows.push({ key: 'device-syncs', sev: 'warn', title: `${fmt(failing.length)} device ${failing.length === 1 ? 'sync' : 'syncs'} failing`,
     sub: named(failing.map((c) => c.name || c.type || 'No name')), href: '#assets?tab=connections', action: 'Open connections' })
-  // Offline hosts already have lines of their own when the inventory was read.
-  const high = (setup?.checks ?? []).filter((c) => c.status === 'problem' && c.severity === 'high' && !(hostsRead && c.id === 'hosts-down'))
+  // Offline hosts the inventory lists have lines of their own. The setup check's
+  // line goes only when every host it names is one of them, matched by id.
+  const listed = new Set(offline.map((h) => h.id).filter(Boolean))
+  const covered = (c) => c.id === 'hosts-down' && c.items?.length > 0 && c.items.every((it) => it.id && listed.has(it.id))
+  const high = (setup?.checks ?? []).filter((c) => c.status === 'problem' && c.severity === 'high' && !covered(c))
   if (high.length) rows.push({ key: 'setup-high', sev: 'warn', title: `${fmt(high.length)} high setup ${high.length === 1 ? 'problem' : 'problems'}`,
     sub: named(high.map((c) => c.title)), href: '#best-practices?severity=high', action: 'Open setup check' })
   const open = (Array.isArray(insights?.data) ? insights.data : []).filter((i) => /^critical$/i.test(i.severity ?? '') && !/closed|resolved|ignored|false/i.test(i.status ?? ''))

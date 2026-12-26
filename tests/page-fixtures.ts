@@ -755,7 +755,7 @@ const BEST_PRACTICES = {
     {
       id: 'hosts-down', severity: 'high', status: 'problem', title: '1 on-prem host is offline or in error',
       why: "A host that's down serves nothing.", link: '#infra',
-      items: [{ name: 'baseline-host-c', detail: 'offline' }],
+      items: [{ id: 'infra/host/baseline-3', name: 'baseline-host-c', detail: 'offline' }],
     },
     {
       id: 'gm-resilience', severity: 'high', status: 'unknown', title: 'Grid Masters with no HA and no candidate', why: 'A lone Grid Master is a single point of failure.', items: [],

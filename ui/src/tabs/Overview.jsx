@@ -18,6 +18,7 @@ import { useLastGood } from './overview/useLastGood.js'
 import { boardFrom, HEALTH_LINE, shown, tiles, verdict } from './overview/board.js'
 import { inventorySummary, dnsTrend, openProblems, overviewList, securityWords, vsWords, worst } from './overview/model.js'
 import { otherPageReads, otherPageRows } from '../lib/inboxRows.js'
+import { statusBucket } from '../lib/statusBucket.js'
 import './Overview.css'
 import { usePageRequest } from '../lib/hash.js'
 import { formatDay } from '../lib/dates.js'
@@ -94,10 +95,10 @@ export default function Overview({ onOpenSettings }) {
 
   const summary = inventorySummary(board.data)
   const elsewhere = { connectors: on.connectors && connectors, setup: on.setup && setup, insights: on.insights && insights }
-  // Offline hosts have lines of their own when the inventory was read.
-  const hostsRead = Number.isFinite(board.board.find(b => b.name === 'Hosts')?.n)
+  // Offline hosts the inventory lists, which have lines of their own.
+  const offline = board.inventory.hosts.filter(h => statusBucket(h.status) === 'offline')
   const list = overviewList({ board, services, licenses, summary, others: otherPageReads(elsewhere),
-    extra: otherPageRows({ connectors: connectors.data, setup: setup.data, insights: insights.data, hostsRead }) })
+    extra: otherPageRows({ connectors: connectors.data, setup: setup.data, insights: insights.data, offline }) })
   const licenseHint = licenses.data?.status === 'error' || (!licenses.data && licenses.error)
     ? 'licenses not checked'
     : licenses.error ? 'licenses not fully checked' : (licenses.data?.licenses?.length ?? '—') + ' licenses'
