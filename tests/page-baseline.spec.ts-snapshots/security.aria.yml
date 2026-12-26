@@ -8,6 +8,10 @@
     - tab "Setup"
   - tabpanel "Requests":
     - textbox "Filter names or devices"
+    - combobox "Response":
+      - option "Blocked and logged" [selected]
+      - option "Blocked only"
+      - option "Logged only"
     - text: "/Last hour: \\d+ blocked · 3 critical or high/"
     - link "Risky names":
       - /url: "#protected-names"
@@ -24,8 +28,7 @@
       - rowgroup:
         - row "bad.baseline.example High Blocked 1 request baseline-device-a 10:00 AM Details for bad.baseline.example":
           - cell "bad.baseline.example":
-            - link "bad.baseline.example":
-              - /url: "#dossier?kind=address&q=bad.baseline.example"
+            - button "bad.baseline.example"
           - cell "High"
           - cell "Blocked"
           - cell "1 request"
@@ -35,8 +38,7 @@
             - button "Details for bad.baseline.example": Details
         - row "watch.baseline.example Medium Logged 1 request baseline-device-b 8:00 AM Details for watch.baseline.example":
           - cell "watch.baseline.example":
-            - link "watch.baseline.example":
-              - /url: "#dossier?kind=address&q=watch.baseline.example"
+            - button "watch.baseline.example"
           - cell "Medium"
           - cell "Logged"
           - cell "1 request"

@@ -123,7 +123,7 @@ async function history(page: Page) {
 
 test('5: the automated tally says the time it covers, and the people read can be listed on its own', async ({ page }) => {
   await history(page);
-  await expect(page.locator('[data-changes-automated]')).toHaveText(/^30 of the 30 changes since \d{1,2}:\d\d\s?[AP]M are automated$/);
+  await expect(page.locator('[data-changes-automated]')).toHaveText(/^30 of the 30 changes since (yesterday )?\d{1,2}:\d\d\s?[AP]M are automated$/);
   const pick = page.locator('[data-changes-people-pick]');
   await expect(pick).toHaveText('Show the 2 changes by people in 24 hours');
   await pick.click();
