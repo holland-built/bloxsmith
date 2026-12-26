@@ -837,6 +837,20 @@ test.describe('search: internal names', () => {
     await expect(main).not.toContainText(/^Website/);
   });
 
+  test('a private host under a public suffix is internal, and Block never leads while DNS is reading', async ({ page }) => {
+    await routeAll(page, { bodies: { dns: { availability: 'ok', rows: [
+      { id: 'dns/record/r2', absolute_name_spec: 'fileshare.example.com.', type: 'A', dns_rdata: '10.1.2.3', absolute_zone_name: 'example.com.' },
+    ] } }, delays: { dns: 1500 } });
+    await page.goto('/#dossier?q=fileshare.example.com');
+    const main = page.locator('.sr-main');
+    const block = main.getByRole('button', { name: 'Block this website' });
+    // While DNS is reading, the name is not known to be public.
+    await expect(block).toBeVisible();
+    await expect(block).not.toHaveAttribute('data-variant', 'primary');
+    await expect(main.locator('.site-tag').first()).toHaveText('Internal name');
+    await expect(block).not.toHaveAttribute('data-variant', 'primary');
+  });
+
   test('a public name keeps Block this website as its main button', async ({ page }) => {
     await routeAll(page);
     await page.goto('/#dossier?q=watch.example.com');

@@ -19,3 +19,8 @@ test('private addresses, v4 and v6', () => {
   for (const ip of ['10.0.0.1', '172.16.5.4', '172.31.255.255', '192.168.1.1', '127.0.0.1', '169.254.1.1', '100.64.0.1', 'fd00::1', 'fe80::1', '::1']) assert.equal(isPrivateAddress(ip), true, ip)
   for (const ip of ['172.32.0.1', '8.8.8.8', '2001:db8::1', '', undefined]) assert.equal(isPrivateAddress(ip), false, String(ip))
 })
+
+test('an answer given as plain address text counts too', () => {
+  assert.equal(internalName('fileshare.acme.com', [{ absolute_name_spec: 'fileshare.acme.com.', type: 'A', dns_rdata: '10.1.2.3' }]), true)
+  assert.equal(internalName('fileshare.acme.com', [{ absolute_name_spec: 'fileshare.acme.com.', type: 'A', dns_rdata: '93.184.216.34' }]), false)
+})

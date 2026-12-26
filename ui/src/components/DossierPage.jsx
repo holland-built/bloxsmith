@@ -1072,6 +1072,9 @@ function SearchPage({ params }) {
   )
   const checked = checkedLine(SOURCES.map((s) => mine[s.key]))
   const inside = isWebsite(q) && internalName(q, mine.dns?.state === 'ok' ? rowsOf(mine.dns.body) : [])
+  // Block leads only once DNS has answered and the name is not inside the
+  // network: while DNS is still reading (or could not be read) it is not known.
+  const publicSite = isWebsite(q) && !inside && ['ok', 'none'].includes(mine.dns?.state)
   const blockOff = kept ? 'Off while an earlier result is shown. Look it up again first.' : ''
 
   // Which sources are open. A reading opens its own and goes to it.
@@ -1120,8 +1123,8 @@ function SearchPage({ params }) {
           <div className="sr-main">
             {/* A name inside the network leads with its DNS answer; blocking it
                 as a website is offered below, not as the main button. */}
-            {!inside && <WebsiteCheck q={q} off={blockOff} />}
-            {(!isWebsite(q) || inside) && <><span className="site-tag">{inside ? 'Internal name' : tagOf(q, address)}</span><h2>{q}</h2></>}
+            {publicSite && <WebsiteCheck q={q} off={blockOff} />}
+            {!publicSite && <><span className="site-tag">{inside ? 'Internal name' : tagOf(q, address)}</span><h2>{q}</h2></>}
             {summary && !placing && (
               <p data-dossier-summary className="sr-answer">
                 {summary}
@@ -1134,7 +1137,7 @@ function SearchPage({ params }) {
                 {checked.at && ` · Times on this page are in ${zoneName()}.`}
               </p>
             )}
-            {inside && <WebsiteCheck q={q} off={blockOff} minor />}
+            {isWebsite(q) && !publicSite && <WebsiteCheck q={q} off={blockOff} minor />}
             {address && <AddressSpaces key={historyFor} ipam={mine.ipam} subnet={subnet} />}
           </div>
           <div className="sr-side">

@@ -24,5 +24,11 @@ export function internalName(q, rows = []) {
   const name = bare(q)
   if (!name) return false
   if (PRIVATE_SUFFIX.some((s) => name === s || name.endsWith(`.${s}`))) return true
-  return (Array.isArray(rows) ? rows : []).some((r) => bare(r?.absolute_name_spec) === name && isPrivateAddress(r?.dns_rdata?.address))
+  return (Array.isArray(rows) ? rows : []).some((r) => bare(r?.absolute_name_spec) === name && isPrivateAddress(answerAddress(r?.dns_rdata)))
+}
+
+// A record's answer comes as { address } from the API, or as the plain
+// address text once a list has shaped it.
+function answerAddress(rdata) {
+  return typeof rdata === 'string' ? rdata : rdata?.address
 }
