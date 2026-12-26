@@ -133,7 +133,7 @@ test('Morning review and Overview count the same number of things', () => {
     const said = morningAnswer(morning(data), list)
     assert.equal(said.words, `${list.count} things to look at`)
     assert.equal(said.problems.length, list.count)
-    assert.deepEqual(said.problems.map((p) => p.title), list.rows.filter((r) => r.sev !== 'note').map((r) => r.title))
+    assert.deepEqual(said.problems.map((p) => p.href), list.rows.filter((r) => r.sev !== 'note').map((r) => r.href))
   }
 })
 
@@ -144,7 +144,7 @@ test("a zone with issues is an open issue on Overview's DNS row, once, as Mornin
   assert.equal(tiles(ov).find((t) => t.name === 'DNS').v.word, 'Review')
   const raised = overview(payload(), SEC, { incidents: [{ category: 'dns-ttl-anomaly', entity_type: 'zone', severity: 'warn', count: 1, message: '1 dns ttl anomaly' }], signals: [] })
   assert.deepEqual(dns(raised).issues.map((r) => r.title), ['1 DNS zone with issues'])
-  assert.ok(answer(morning(payload())).problems.some((p) => p.title === 'bad.example'))
+  assert.ok(answer(morning(payload())).problems.some((p) => p.title === 'bad.example: remembers "not found" too long'))
   assert.equal(dns(overview(payload({ zones: [] }))).issues.length, 0)
   assert.equal(overview({ ...payload(QUIET), _cut: { zones: 5000 } }).noneLabel.DNS, 'none among the first 5,000 zones')
 })

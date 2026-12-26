@@ -38,7 +38,9 @@ export function morningCounts(board) {
  * What this page found: Overview's own list, less its notes, so the two pages
  * name and count the same things. `list` is what overviewList gives.
  */
-export const morningProblems = (list) => (list?.rows ?? []).filter((r) => r.sev !== 'note').map((r) => ({ key: r.key, title: r.title, href: r.href }))
+export const morningProblems = (list) => (list?.rows ?? []).filter((r) => r.sev !== 'note')
+  // A zone's line is its name: what is wrong with it is said beside it.
+  .map((r) => ({ key: r.key, title: r.action === 'Open zone' && r.sub ? `${r.title}: ${r.sub}` : r.title, href: r.href }))
 
 const SOURCE_WORDS = {
   failed: (s) => (isRefused(s) ? `${s.title}: this account is not allowed to read it.` : `${s.title} could not be read.`),

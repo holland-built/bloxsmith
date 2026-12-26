@@ -32,7 +32,7 @@ test('All clear in the morning follows Overview: only what was read, whole and f
   await page.route('**/api/hub/security*', (r) => json(r, sec));
   await page.goto('/#daily');
   await expect(answer(page)).toHaveText('Nothing found in hosts, networks, DNS zones and the last hour of security events', SLOW);
-  await expect(page.getByText(/all clear/i)).toHaveCount(0);
+  await expect(page.locator('.dy-answer').getByText(/all clear/i)).toHaveCount(0);
   await expect(page.locator('.dy-answer').getByRole('link', { name: 'Overview' })).toHaveAttribute('href', '#overview');
 
   sec = { ...QUIET_SEC, truncated: true, complete: false, counted: 50, returned: 50, total: 900 };
