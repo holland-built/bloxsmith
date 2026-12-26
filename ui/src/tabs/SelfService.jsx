@@ -14,8 +14,9 @@ import TextInput from '../components/ax/TextInput.jsx'
 // that is what carries the notice.
 import ItemLink from '../components/ItemLink.jsx'
 import ScrollBox from '../components/ScrollBox.jsx'
-import { lazy, Suspense, useEffect, useEffectEvent, useId, useMemo, useRef, useState } from 'react'
+import { Fragment, lazy, Suspense, useEffect, useEffectEvent, useId, useMemo, useRef, useState } from 'react'
 import { RECORDS_TITLE_EVENT, recordsTitle } from '../lib/automateJobs.js'
+import { dotParts } from '../lib/dotBreaks.js'
 import { failureText, isNoPermission, NO_PERMISSION, SHARE_PICKER, useApi } from '../lib/api.js'
 import { isUnclear, WRITE_UNKNOWN, writeFailureText } from '../lib/writeFailure.js'
 import { useSpaceOptions } from '../lib/spaceOptions.js'
@@ -1033,7 +1034,7 @@ export function ManageRecordsPanel({ start = {}, ro = false }) {
             {/* Column names, on the same widths as the rows below, and above the
                 scrolling list so they stay in view. */}
             <div data-record-heads="" className="flex flex-wrap items-center gap-2 px-2 pb-1 text-note text-muted">
-              <span className="w-[110px] shrink-0">Name</span>
+              <span className="w-[220px] shrink-0">Name</span>
               <span className="w-[50px] shrink-0">Type</span>
               <span className="w-[45px] shrink-0">TTL</span>
               <span className="flex-[2] min-w-0">Value</span>
@@ -1048,8 +1049,9 @@ export function ManageRecordsPanel({ start = {}, ro = false }) {
                 return (
                   <div key={row.id} data-record-row="" className="rounded-surface border border-border p-2">
                     <div className="flex flex-wrap items-center gap-2 text-copy">
-                      {/* A long name (an SRV record's) wraps rather than being cut off. */}
-                      <span data-record-name="" className="font-mono text-note w-[110px] shrink-0 break-all" title={row.name_in_zone || '@'}>{row.name_in_zone || '@'}</span>
+                      {/* A long name (an SRV record's) wraps at its dots first, in a
+                          column wide enough for most (UX round 3). */}
+                      <span data-record-name="" className="font-mono text-note w-[220px] shrink-0 [overflow-wrap:anywhere]" title={row.name_in_zone || '@'}>{dotParts(row.name_in_zone || '@').map((part, i) => <Fragment key={i}>{i > 0 && <wbr />}{part}</Fragment>)}</span>
                       <span className="text-note text-muted w-[50px] shrink-0">{row.type}</span>
                       <span className="text-note text-muted w-[45px] shrink-0">{row.ttl}</span>
                       <span className="text-note flex-[2] basis-full sm:basis-0 min-w-0 truncate" title={row.dns_rdata}>{row.dns_rdata}</span>
