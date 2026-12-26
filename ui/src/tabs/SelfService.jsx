@@ -14,7 +14,7 @@ import TextInput from '../components/ax/TextInput.jsx'
 // that is what carries the notice.
 import ItemLink from '../components/ItemLink.jsx'
 import ScrollBox from '../components/ScrollBox.jsx'
-import { Fragment, lazy, Suspense, useEffect, useEffectEvent, useId, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useEffectEvent, useId, useMemo, useRef, useState } from 'react'
 import { RECORDS_TITLE_EVENT, recordsTitle } from '../lib/automateJobs.js'
 import { dotParts } from '../lib/dotBreaks.js'
 import { failureText, isNoPermission, NO_PERMISSION, SHARE_PICKER, useApi } from '../lib/api.js'
@@ -1051,7 +1051,7 @@ export function ManageRecordsPanel({ start = {}, ro = false }) {
                     <div className="flex flex-wrap items-center gap-2 text-copy">
                       {/* A long name (an SRV record's) wraps at its dots first, in a
                           column wide enough for most (UX round 3). */}
-                      <span data-record-name="" className="font-mono text-note w-[220px] shrink-0 [overflow-wrap:anywhere]" title={row.name_in_zone || '@'}>{dotParts(row.name_in_zone || '@').map((part, i) => <Fragment key={i}>{i > 0 && <wbr />}{part}</Fragment>)}</span>
+                      <span data-record-name="" className="font-mono text-note w-[220px] shrink-0 [overflow-wrap:anywhere]" title={row.name_in_zone || '@'}>{dotParts(row.name_in_zone || '@').map((part, i) => <span key={i} className="inline-block max-w-full">{part}</span>)}</span>
                       <span className="text-note text-muted w-[50px] shrink-0">{row.type}</span>
                       <span className="text-note text-muted w-[45px] shrink-0">{row.ttl}</span>
                       <span className="text-note flex-[2] basis-full sm:basis-0 min-w-0 truncate" title={row.dns_rdata}>{row.dns_rdata}</span>
