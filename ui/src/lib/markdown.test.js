@@ -133,7 +133,7 @@ test('an old Help link opens the renamed section, and its anchor is never shown'
     'daily-report': 'Morning review', network: 'Networks', devices: 'Devices',
     servers: 'Servers', security: 'Security', 'what-changed': 'History',
     'activity-log': 'History', 'health-check': 'Setup check', 'health-check-report': 'Grid health',
-    results: 'Results', charts: 'Charts',
+    results: 'Monthly report', 'monthly-results': 'Monthly report', charts: 'Charts',
     'quick-jobs': 'Make a change', 'get-an-address': 'Reserve an IP',
     'edit-one-item': 'Create or edit an item',
     'undo-and-history': 'Made in Bloxsmith',

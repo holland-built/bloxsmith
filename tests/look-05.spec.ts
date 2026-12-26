@@ -394,8 +394,9 @@ test('6: search opens pages that are on and never offers one that is switched of
   await box.fill('undo a job');
   await expect(palette(page).getByRole('option')).toHaveCount(1);
   await expect(palette(page).getByRole('option')).toContainText('Ask the AI');
+  // The page's old name still finds it under its new one.
   await box.fill('Results');
-  await expect(palette(page).getByRole('option').first()).toContainText('Results');
+  await expect(palette(page).getByRole('option').first()).toContainText('Monthly report');
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL(/#value$/);
 });

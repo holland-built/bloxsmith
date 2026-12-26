@@ -288,7 +288,9 @@ test('Assets: opening a row moves focus to its detail', async ({ page }) => {
   await expect.poll(() => detail.evaluate((el) => el.contains(document.activeElement))).toBe(true);
   await page.keyboard.press('Enter');
   await expect(detail).toHaveCount(0);
-  expect(await page.evaluate(() => !!document.activeElement?.closest('table'))).toBe(true);
+  // Focus goes back a tick after the panel goes (AssetPanel's cleanup timer),
+  // so it is polled: read at once it failed 2 of 20 runs on master as well.
+  await expect.poll(() => page.evaluate(() => !!document.activeElement?.closest('table'))).toBe(true);
 });
 
 test('Incidents: each acknowledge box names its item', async ({ page }) => {

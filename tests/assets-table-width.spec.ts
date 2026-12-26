@@ -144,3 +144,24 @@ test('the Assets table never overflows its wrapper, at any width', async ({ page
       `instead of as a set.\n${offenders.slice(0, 15).join('\n')}`,
   ).toEqual([]);
 });
+
+// UX round 1, extra fix: with no device picked, an empty details pane took a
+// third of the box and the names clipped ("Manag…"). The table now has the
+// width until a row is picked, and the pane comes back with the device.
+test('the device table uses the whole box until a device is picked', async ({ page }) => {
+  await page.route('**/api/csp/assets*', (r) =>
+    r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(assetsStub()) }));
+  await page.route('**/api/csp/asset-filters*', (r) =>
+    r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ availability: 'ok', total: 2375, types: [] }) }));
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/#assets');
+  const box = page.locator('.as-wide > .ev');
+  const list = box.locator('> .ev-list');
+  await page.locator('main table').first().waitFor({ state: 'visible', timeout: 20000 });
+  await expect(box.locator('> .ev-detail')).toBeHidden();
+  const boxWidth = (await box.boundingBox())!.width;
+  expect((await list.boundingBox())!.width).toBeGreaterThan(boxWidth - 2);
+  await page.locator('main table tbody tr').first().locator('td').nth(1).click();
+  await expect(box.locator('> .ev-detail')).toBeVisible();
+  expect((await list.boundingBox())!.width).toBeLessThan(boxWidth * 0.8);
+});

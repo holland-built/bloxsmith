@@ -74,6 +74,8 @@ const EVENT = {
   'asset-unmanage': 'Devices unmanaged',
   'asset-undo': 'Device changes undone',
   'write-authorized': 'Change allowed',
+  // An old row that logged a read as an allowed change (asLoggedReads).
+  'write-authorized-read': 'Looked, no change',
   'write-refused-read-only': 'Change blocked (look only)',
   'tenant-write-granted': 'Changes turned on',
   'tenant-write-revoked': 'Changes turned off',

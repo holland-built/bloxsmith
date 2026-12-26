@@ -39,7 +39,7 @@ for (let i = 1; i < 8; i++) {
     if (on.includes("dashboard") || on.includes("reports")) await openSideMore(page);
     await expect.poll(() => side.getByRole('link').evaluateAll(els => els.map(el => el.getAttribute('href')).sort()))
       .toEqual(on.flatMap(part => links[part]).sort());
-    await expect.poll(() => new URL(page.url()).hash).toBe(on[0] === 'automation' ? '#made' : on[0] === 'reports' ? '#best-practices' : '');
+    await expect.poll(() => new URL(page.url()).hash).toBe(on[0] === 'automation' ? '#made' : on[0] === 'reports' ? '#value' : '');
     await expect(page.locator('main [data-group-off]')).toHaveCount(0);
   });
 }

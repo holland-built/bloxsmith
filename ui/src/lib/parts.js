@@ -17,8 +17,8 @@ export const PARTS = [
   },
   {
     id: 'reports', label: 'Reports',
-    pages: [['best-practices', 'Setup check'], ['value', 'Results'], ['visibility', 'Coverage gaps'], ['protected-names', 'Risky names'], ['chart', 'Charts'], ['health-report', 'Grid health']],
-    under: { reports: 'best-practices', 'protected-demo': 'protected-names' },
+    pages: [['value', 'Monthly report'], ['best-practices', 'Setup check'], ['visibility', 'Coverage gaps'], ['protected-names', 'Risky names'], ['chart', 'Charts'], ['health-report', 'Grid health']],
+    under: { reports: 'value', 'protected-demo': 'protected-names' },
   },
 ]
 
@@ -40,7 +40,8 @@ export const pagesIn = (part, allowed) => part.pages
   .map(([id, label, href]) => ({ id, label, href: href ?? `#${id}` }))
 
 // Addresses of the lists of pages that the tabs replaced.
-const OLD_LISTS = { investigate: '#network', reports: '#best-practices' }
+// Reports opens on the Monthly report, the one a manager comes for.
+const OLD_LISTS = { investigate: '#network', reports: '#value' }
 /** The address that took an old one's place, with what the old one carried, or ''. */
 export const movedPart = (hash) => {
   const [id, ...rest] = String(hash ?? '').replace(/^#/, '').split('?')

@@ -41,7 +41,7 @@ const ROWS: Row[] = [
   ['#editor', '#automate?job=edit', 'Create or edit an item', 'Automation'],
   ['#best-practices', '#best-practices', 'Setup check', 'Reports'],
   ['#health-report', '#health-report', 'Grid health', 'Reports'],
-  ['#value', '#value', 'Results', 'Reports'],
+  ['#value', '#value', 'Monthly report', 'Reports'],
   ['#chart', '#chart', 'Charts', 'Reports'],
   ['#visibility', '#visibility', 'Coverage gaps', 'Reports'],
   ['#protected-names', '#protected-names', 'Risky names', 'Reports'],
@@ -250,7 +250,7 @@ for (const theme of ['light', 'dark']) for (const [width, height] of [[1440, 900
     await page.setViewportSize({ width, height });
     await page.addInitScript((mode) => localStorage.setItem('theme', mode), theme);
     const shot = async (name: string) => { if (PICTURES) await page.screenshot({ path: `${PICTURES}/${name}-${width}-${theme}.png` }); };
-    for (const [hash, name] of [['overview', 'Overview'], ['network', 'Addresses'], ['made', 'History'], ['value', 'Results']]) {
+    for (const [hash, name] of [['overview', 'Overview'], ['network', 'Addresses'], ['made', 'History'], ['value', 'Monthly report']]) {
       await page.goto(`/#${hash}`);
       await expect(page.getByRole('heading', { level: 1 }).first()).toHaveText(name);
       await page.waitForTimeout(PICTURES ? 1200 : 0);

@@ -256,7 +256,11 @@ test('4: picking a name shows where it is used; Search reaches hidden names; the
   await expect(detail.locator('tbody tr')).toHaveCount(50);
   await detail.getByRole('button', { name: 'Show all 60' }).click();
   await expect(detail.locator('tbody tr')).toHaveCount(60);
-  await expect(detail).toContainText('Codes from the source list: A + B + E');
+  // UX round 1, extra fix: the source list's A to F codes mean nothing on this
+  // page, which cannot explain them, so they are not shown.
+  await expect(detail).not.toContainText('A + B + E');
+  await expect(detail).not.toContainText('Codes from the source list');
+  await expect(page.locator('main')).not.toContainText('A to F codes');
   await row(page, 'wpad').focus();
   await page.keyboard.press('Enter');
   const wpad = names(page).getByRole('region', { name: 'wpad details' });

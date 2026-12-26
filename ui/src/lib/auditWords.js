@@ -99,14 +99,14 @@ const REASON = {
 const EDIT_VERB = { POST: 'create', PATCH: 'change', DELETE: 'delete' }
 const ROUTES = [
   // No method is recorded on a role refusal, so "edit" is all that is known.
-  { prefix: '/api/edit/', verb: (m) => EDIT_VERB[m] ?? 'edit', named: true },
+  { prefix: '/api/edit/', verb: (m) => EDIT_VERB[m] ?? 'edit', named: true, reads: true },
   // The subnet job's stream names no object in its path (provisionSubnetStream).
   { prefix: '/api/provision/stream', verb: () => 'create', what: 'subnet' },
   { prefix: '/api/provision/', verb: () => 'create', named: true },
   { prefix: '/api/teardown/', verb: () => 'remove', named: true },
   { prefix: '/api/selfservice/allocate', verb: () => 'reserve', what: 'address' },
   { prefix: '/api/ipam/addresses/', verb: () => 'give back', what: 'address' },
-  { prefix: '/api/dns/records', verb: (m) => EDIT_VERB[m] ?? 'edit', what: 'dnsrecord' },
+  { prefix: '/api/dns/records', verb: (m) => EDIT_VERB[m] ?? 'edit', what: 'dnsrecord', reads: true },
   { prefix: '/api/block-domain', verb: () => 'block', what: 'domain' },
   { prefix: '/api/unblock-domain', verb: () => 'unblock', what: 'domain' },
   { prefix: '/api/lists/apply', verb: () => 'change', what: 'site list' },
@@ -131,13 +131,48 @@ export function withArticle(word) {
  * object the word map does not know, and the role a refusal needed. Null when
  * the detail holds no request, so the caller keeps its own text.
  */
+const routeOf = (path) => ROUTES.find((r) => path.startsWith(r.prefix))
+const READ_VERB = new Set(['GET', 'HEAD'])
+
+/**
+ * An audit row that logged a read as an allowed change. Listing a zone's
+ * records (GET /api/dns/records) and the editor's find were logged as
+ * "write-authorized" before v3.262; the server logs only changes now, and these
+ * older rows are named for what they were. The old network job ran on GET and
+ * did change things, so only routes whose GET is a read count.
+ */
+export function isLoggedRead(entry) {
+  const d = entry?.detail
+  if (entry?.event !== 'write-authorized' || !d?.path) return false
+  return READ_VERB.has(String(d.method ?? '').toUpperCase()) && routeOf(String(d.path))?.reads === true
+}
+
+/** The kind an old logged read is shown as (isLoggedRead), in place of write-authorized. */
+export const LOGGED_READ = 'write-authorized-read'
+
+/**
+ * The log's entries with each old logged read given its own kind, so the
+ * table, the summary, the latest entry and the event filter all call it a read.
+ * Other entries are passed through untouched.
+ */
+export function asLoggedReads(entries) {
+  if (!Array.isArray(entries)) return entries
+  return entries.map((e) => (isLoggedRead(e) ? { ...e, event: LOGGED_READ } : e))
+}
+
 export function plainRequest(detail) {
   if (!detail || typeof detail !== 'object' || !detail.path) return null
   const path = String(detail.path)
   const method = String(detail.method ?? '').toUpperCase()
-  const route = ROUTES.find((r) => path.startsWith(r.prefix))
+  const route = routeOf(path)
   const facts = []
   let action = null
+  if (route?.reads && READ_VERB.has(method)) {
+    const raw = route.named ? path.slice(route.prefix.length).split('/')[0] : route.what
+    const known = raw && (RESOURCE[raw.toLowerCase()] || MORE[raw])
+    const many = known ? pluralWord(known) : 'records'
+    return `Looked at ${many} (nothing changed)`
+  }
   if (route?.sentence) action = route.sentence
   else if (route) {
     // The editor, provision and teardown name the object in the path.
@@ -171,6 +206,15 @@ export function isAutomatic(row) {
   const user = String(row?.user ?? '').trim().toLowerCase()
   return kind === 'service' || user.startsWith('provider_id.')
 }
+
+/**
+ * A Portal account check ("Validateaccount API"). The Portal logs one under the
+ * signed-in person each time the account is checked, so it read as that
+ * person's change. It changes nothing: change lists leave it out (the server's
+ * counts and people read do too, isAccountCheck in dashboard/csp.go), and the
+ * raw Portal audit keeps it.
+ */
+export const isAccountCheck = (row) => String(row?.resource ?? '').toLowerCase().replace(/[^a-z]/g, '').startsWith('validateaccount')
 
 /** A read ("GET", "list…"), which changes nothing. */
 export const isRead = (row) => /^(get|read|list)/i.test(String(row?.action ?? '').trim())

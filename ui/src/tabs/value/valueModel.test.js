@@ -148,14 +148,25 @@ test('the account name is the active label, never an id', () => {
 })
 
 // A9 (gui audit, 2026-11-25): "Infoblox did not respond…" sat under nine
-// figures. It is said once per panel; each figure keeps only "Not checked".
-test('a failed read is said once per panel, not under every figure', async () => {
-  const { missedNote, NOT_RESPONDING } = await import('./valueModel.js')
+// figures. A panel whose every figure failed says it once, for the panel.
+// UX round 1, item 13: one failed figure put that line over a panel of good
+// numbers, so a single failure is named beside its own figure instead.
+test('a panel-wide failure line only when every figure in it failed', async () => {
+  const { missedNote, figureMissed, NOT_RESPONDING } = await import('./valueModel.js')
   const m = model()
   assert.equal(m.cache_hit.text, 'Not checked')
   assert.equal(m.cache_hit.note, null)
-  assert.equal(missedNote([m.queries, m.cache_hit, m.roaming]), NOT_RESPONDING)
+  assert.equal(missedNote([m.queries, m.cache_hit, m.roaming]), null)
+  assert.equal(figureMissed([m.queries, m.cache_hit, m.roaming], m.cache_hit), true)
+  assert.equal(figureMissed([m.queries, m.cache_hit, m.roaming], m.queries), false)
+  assert.equal(missedNote([m.cache_hit]), NOT_RESPONDING)
+  assert.equal(figureMissed([m.cache_hit], m.cache_hit), false)
   assert.equal(missedNote([m.queries, m.roaming]), null)
+  // Codex review: an empty reading is an answer too, so one failure beside it
+  // is named beside itself, not over the panel.
+  assert.equal(m.roaming.state, 'empty')
+  assert.equal(missedNote([m.cache_hit, m.roaming]), null)
+  assert.equal(figureMissed([m.cache_hit, m.roaming], m.cache_hit), true)
   assert.equal(missedNote([m.daily]), null)
   assert.equal(missedNote([model({ daily: { error: new Error('x') } }).daily]), NOT_RESPONDING)
 })

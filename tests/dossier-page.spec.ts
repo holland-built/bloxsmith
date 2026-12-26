@@ -188,7 +188,7 @@ test.describe('palette: indicator search', () => {
     // Grid health is off for this account. Check every page by name so a
     // retired job cannot silently take a remaining page's place.
     await expect(dialog.getByRole('option')).toHaveText([
-      'Overview', 'Morning review', 'Reports', 'Setup check', 'Results', 'Coverage gaps',
+      'Overview', 'Morning review', 'Reports', 'Setup check', 'Monthly report', 'Coverage gaps',
       'Networks', 'DNS', 'Security', 'Servers', 'Devices', 'Incidents', 'History',
       'Risky names', 'Practice with a risky name', 'Made in Bloxsmith', 'Ask AI', 'Charts',
     ]);

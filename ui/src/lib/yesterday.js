@@ -4,7 +4,7 @@
 //
 // Plain data in, data out, so yesterday.test.js proves it without a browser.
 import { isDeletion, isFailure, isSuccess, tsMs } from './changes.js'
-import { actionWord, PROGRAM_NAMES, resourceWord, whoKindWord, whoName, withArticle } from './auditWords.js'
+import { actionWord, isAccountCheck, PROGRAM_NAMES, resourceWord, whoKindWord, whoName, withArticle } from './auditWords.js'
 import { isNoPermission } from './api.js'
 import { formatTime } from './dates.js'
 import { JOB_STATE as JOB } from './latestJob.js'
@@ -53,7 +53,8 @@ const keyOf = (r) => r.id || [r.ts, r.user, r.action, r.resource].join('|')
 /** Both reads as one list, each change once, newest first, that day only. */
 export function portalChanges(range, ...payloads) {
   const byKey = new Map()
-  for (const p of payloads) for (const r of p?.rows ?? []) if (inside(range, tsMs(r))) byKey.set(keyOf(r), r)
+  // An account check changes nothing (isAccountCheck), so it is left out.
+  for (const p of payloads) for (const r of p?.rows ?? []) if (inside(range, tsMs(r)) && !isAccountCheck(r)) byKey.set(keyOf(r), r)
   return [...byKey.values()].sort((a, b) => tsMs(b) - tsMs(a))
 }
 

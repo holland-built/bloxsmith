@@ -136,3 +136,14 @@ test('Addresses keeps the shared space warning on one line with the full reason 
   assert.match(source('css'), /td:last-child\s*\{[^}]*white-space:\s*nowrap/)
   assert.doesNotMatch(source('css'), /\.net-why\s*\{[^}]*display:\s*block/)
 })
+
+// UX round 1, item 14: Addresses said "793 networks" beside Overview's 1,094,
+// with nothing to say tiny networks were left out of the list.
+test('the network count says how many are shown of how many', async () => {
+  const { networkCount } = await import('./networkRows.js')
+  assert.equal(networkCount({ shown: 793, total: 1094, full: 0 }), '793 shown of 1,094 networks')
+  assert.equal(networkCount({ shown: 3, total: 3, full: 1 }), '3 networks · 1 nearly full')
+  assert.equal(networkCount({ shown: 1, total: 1, full: 0 }), '1 network')
+  assert.equal(networkCount({ shown: 2, total: 5, full: 2 }), '2 shown of 5 networks · 2 nearly full')
+  assert.equal(networkCount({ shown: 4, total: null, full: 0 }), '4 networks')
+})

@@ -86,7 +86,7 @@ import { offNames, partsFor, pageOn, useGroups } from './lib/groups.js'
 const TABS = [
   { id: 'overview', label: PAGE_NAMES.overview, el: Overview },
   { id: 'daily', label: PAGE_NAMES.daily, el: Overview },
-  { id: 'reports', label: PAGE_NAMES.reports, el: BestPractices },
+  { id: 'reports', label: PAGE_NAMES.reports, el: Value },
   { id: 'best-practices', label: PAGE_NAMES['best-practices'], el: BestPractices },
   { id: 'health-report', label: PAGE_NAMES['health-report'], el: HealthReport },
   { id: 'value', label: PAGE_NAMES.value, el: Value },
@@ -141,7 +141,7 @@ const sections = [
     ['history', 'History'], ['made', 'Made in Bloxsmith'],
     ['made?show=deleted', 'Deleted'], ['history?view=audit', 'Audit log'],
   ] },
-  { id: 'reports', tabs: ['best-practices', 'health-report', 'value', 'visibility', 'chart'].map(id => [id, PAGE_NAMES[id]]) },
+  { id: 'reports', tabs: ['value', 'best-practices', 'health-report', 'visibility', 'chart'].map(id => [id, PAGE_NAMES[id]]) },
   { id: 'protected-names', tabs: [['protected-names', 'Risky names'], ['protected-demo', 'Practice']] },
 ]
 

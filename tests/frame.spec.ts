@@ -13,7 +13,7 @@ const PAGES: [string, string, string][] = [
   ['made', 'History', 'Automation'], ['changes', 'History', 'Automation'], ['made?show=deleted', 'History', 'Automation'],
   ['audit', 'History', 'Automation'], ['automate?job=ip', 'Reserve an IP', 'Automation'], ['automate?job=edit', 'Create or edit an item', 'Automation'],
   ['selfservice', 'Reserve an IP', 'Automation'],
-  ['best-practices', 'Setup check', 'Reports'], ['value', 'Results', 'Reports'],
+  ['value', 'Monthly report', 'Reports'], ['best-practices', 'Setup check', 'Reports'],
   ['visibility', 'Coverage gaps', 'Reports'], ['protected-names', 'Risky names', 'Reports'], ['chart', 'Charts', 'Reports'],
   ['protected-demo', 'Practice with a risky name', 'Reports'],
 ];
@@ -28,7 +28,7 @@ for (const [hash, title, part] of PAGES) {
     await expect(page.locator('.frame-sub, .calm-top nav a')).toHaveCount(0);
     const selected = ({
       made: 'Made in Bloxsmith', 'made?show=deleted': 'Deleted', changes: 'History', audit: 'Audit log',
-      'best-practices': 'Setup check', value: 'Results', visibility: 'Coverage gaps', chart: 'Charts',
+      'best-practices': 'Setup check', value: 'Monthly report', visibility: 'Coverage gaps', chart: 'Charts',
       'protected-names': 'Risky names', 'protected-demo': 'Practice',
     } as Record<string, string>)[hash];
     if (selected) await expect(page.getByRole('tab', { selected: true, name: selected, exact: true })).toBeVisible();
@@ -78,7 +78,7 @@ test('More remembers a choice but only opens temporarily for a deep link', async
   await expect(more).toHaveAttribute('aria-expanded', 'false');
 });
 
-for (const [from, to] of [['investigate', '#network'], ['reports', '#best-practices']]) {
+for (const [from, to] of [['investigate', '#network'], ['reports', '#value']]) {
   test(`the old #${from} list opens ${to}`, async ({ page }) => {
     await page.goto(`/#${from}`);
     await expect.poll(() => new URL(page.url()).hash).toBe(to);
@@ -170,10 +170,14 @@ test('Reports and Practice open from More and keep the selected tab on Back', as
   await menu.getByRole('button', { name: 'More', exact: true }).click();
   await menu.getByRole('link', { name: 'Reports' }).click();
   const reports = page.getByRole('tablist', { name: 'Reports' });
-  await expect(reports.getByRole('tab')).toHaveText(['Setup check', 'Results', 'Coverage gaps', 'Charts']);
-  await reports.getByRole('tab', { name: 'Setup check' }).press('ArrowRight');
-  await expect(reports.getByRole('tab', { name: 'Results', selected: true })).toBeFocused();
+  // UX round 1, item 15: Reports opens on the Monthly report, the one a manager comes for.
   await expect(page).toHaveURL(/#value$/);
+  await expect(reports.getByRole('tab')).toHaveText(['Monthly report', 'Setup check', 'Coverage gaps', 'Charts']);
+  await expect(reports.getByRole('tab', { name: 'Monthly report', selected: true })).toBeVisible();
+  await expect(page.locator('h1:visible')).toHaveText('Monthly report');
+  await reports.getByRole('tab', { name: 'Monthly report' }).press('ArrowRight');
+  await expect(reports.getByRole('tab', { name: 'Setup check', selected: true })).toBeFocused();
+  await expect(page).toHaveURL(/#best-practices$/);
   await menu.getByRole('link', { name: 'Risky names' }).click();
   await page.getByRole('tab', { name: 'Practice', exact: true }).click();
   await expect(page).toHaveURL(/#protected-demo$/);

@@ -10,7 +10,7 @@ import { Card, Empty, FeedUnavailable, FIELD_CLS, Skeleton, useChartTheme } from
 import { DataTable } from '../components/DataTable.jsx'
 import { MACHINE_TEXT } from '../lib/machineText.js'
 import { eventWord } from '../lib/plainWords.js'
-import { actionWord, plainRequest, resourceWord, resultWord, whoKindWord, whoName } from '../lib/auditWords.js'
+import { actionWord, asLoggedReads, plainRequest, resourceWord, resultWord, whoKindWord, whoName } from '../lib/auditWords.js'
 import Tip from '../components/Tip.jsx'
 // The look the owner picked for dashboards (2026-11-09) lives in Overview.css;
 // this page borrows its tokens and tiles so the two read as one product.
@@ -93,10 +93,14 @@ export default function Audit() {
 
   // The view can lag the newest poll by one render, until the effect above runs;
   // joining here too means the newest entries never disappear in that render.
+  // An old row that logged a read as an allowed change is its own kind here
+  // (asLoggedReads), so the summary, the latest entry and the event filter
+  // call it a read as the table does. Display only: the chain is checked on
+  // the server, from the file.
   const raw = useMemo(() => {
     const page = pageOf(chain.data)
-    if (!older.view || !page) return chain.data?.entries
-    return (joinPages(older.view, page) ?? page).entries
+    if (!older.view || !page) return asLoggedReads(chain.data?.entries)
+    return asLoggedReads((joinPages(older.view, page) ?? page).entries)
   }, [older.view, chain.data])
   // A logged request reads as a sentence ("Tried to change a DNS record;
   // changes are turned off"). The record as written stays in the cell's title

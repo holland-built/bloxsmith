@@ -1,8 +1,10 @@
 import ScrollBox from '../../components/ScrollBox.jsx'
+import FigureMissed from './FigureMissed.jsx'
 
 // One number on the Value page: the figure, what it is, and any note under it.
-// A number that could not be read arrives here as a word.
-export default function ValueStat({ s }) {
+// A number that could not be read arrives here as a word. `onRetry` is given
+// when this one failed among numbers that were read, so it says so itself.
+export default function ValueStat({ s, onRetry }) {
   // "Not available" stands alone, as it does on the printed report.
   const alone = s.state === 'unavailable'
   return (
@@ -12,6 +14,7 @@ export default function ValueStat({ s }) {
       {s.share != null && <dd className="vl-meter" aria-hidden="true"><i style={{ width: `${s.share * 100}%` }} /></dd>}
       {!alone && s.line && <dd className="vl-note">{s.line}</dd>}
       {!alone && s.note && <dd className="vl-note">{s.note}</dd>}
+      {onRetry && <FigureMissed onRetry={onRetry} />}
       {s.hosts?.length > 0 && (
         <dd>
           <details>

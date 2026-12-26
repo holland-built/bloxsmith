@@ -16,11 +16,11 @@ const LONG_PRESS_MS = 550
 // what you can do with it (ItemMenu): right-click, Shift+F10 or the Menu key,
 // or a long press on a touch screen. Shift+right-click keeps the browser's own
 // menu, for "open in new tab" and the like.
-export default function ItemLink({ kind, value, id, space, view, className = '', title, label, children }) {
+export default function ItemLink({ kind, value, id, space, view, ip, className = '', title, label, children }) {
   // An address block opens in Make a change, so it is plain text with that switched off.
   const block = kind === 'block' ? blockHref({ value, id }) : null
   const groups = useGroups()
-  const href = itemHref({ kind, value, id, space, view }) ?? (block && linkOn(groups, block) ? block : null)
+  const href = itemHref({ kind, value, id, space, view, ip }) ?? (block && linkOn(groups, block) ? block : null)
   const text = children ?? (value == null || value === '' ? '—' : value)
   const [menuAt, setMenuAt] = useState(null)
   const linkRef = useRef(null)

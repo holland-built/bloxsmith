@@ -228,3 +228,18 @@ for (const theme of ['light', 'dark']) test(`shared primary utilities have house
   await button.evaluate(el => el.classList.add('hover:bg-fill-row-hover'));
   await expect(button).toHaveCSS('background-color', await themeColour(page, '--color-fill-row-hover'));
 });
+
+// UX round 1, item 13: one failed security read put "Could not load security
+// results" over the whole panel, beside numbers that had been read. Only the
+// missing number says it could not be read, beside itself.
+test('one failed figure is named beside itself, not over the panel', async ({ page }) => {
+  const grid = page.locator('[data-card-grid]');
+  const panel = grid.locator('[data-panel-id="value-security"]');
+  await expect(panel.locator('[data-panel-missed]')).toHaveCount(0);
+  const missed = panel.locator('[data-stat="sus_to_mal"] [data-stat-missed]');
+  await expect(missed).toContainText('Infoblox did not answer.');
+  await expect(missed.getByRole('button', { name: 'Try again' })).toBeVisible();
+  await expect(panel.locator('[data-stat-missed]')).toHaveCount(1);
+  await expect(grid.locator('[data-panel-id="value-platform"] [data-panel-missed]')).toHaveCount(0);
+  await expect(grid.locator('[data-panel-id="value-platform"] [data-stat="cache_hit"] [data-stat-missed]')).toBeVisible();
+});

@@ -81,8 +81,14 @@ func (s *Service) CSPAuditCount(ctx context.Context, now time.Time) map[string]a
 	var all, ppl auditTally
 	var wg sync.WaitGroup
 	wg.Add(2)
-	go func() { defer wg.Done(); all = s.countAudit(ctx, bctx, slots, window, "subject_type,http_code", true) }()
-	go func() { defer wg.Done(); ppl = s.countAudit(ctx, bctx, slots, people, "user_name", false) }()
+	go func() {
+		defer wg.Done()
+		all = s.countAudit(ctx, bctx, slots, window, "subject_type,http_code,resource_type", true)
+	}()
+	go func() {
+		defer wg.Done()
+		ppl = s.countAudit(ctx, bctx, slots, people, "user_name,resource_type", false)
+	}()
 	wg.Wait()
 
 	for _, t := range []auditTally{all, ppl} {
@@ -142,6 +148,7 @@ func (s *Service) countAudit(ctx, bctx context.Context, slots chan struct{}, fil
 	}
 
 	var t auditTally
+	read := 0 // rows read, account checks included: the pages and the ceiling go by this
 	for off := 0; ; off += auditCountWorkers * auditCountPage {
 		pages := make([]auditPage, auditCountWorkers)
 		var wg sync.WaitGroup
@@ -158,31 +165,37 @@ func (s *Service) countAudit(ctx, bctx context.Context, slots chan struct{}, fil
 		}
 		for _, p := range pages {
 			if p.timeout {
-				if t.total == 0 {
+				if read == 0 {
 					return auditTally{failCode: -1}
 				}
 				t.stoppedBy = "time"
 				return t
 			}
-			if outcomes {
-				for _, item := range p.rows {
-					l := asMap(item)
-					switch {
-					case !isDigit(l["http_code"]):
-						t.noResult++
-					case toInt(l["http_code"]) >= 400:
-						t.failed++
-					}
+			for _, item := range p.rows {
+				l := asMap(item)
+				// An account check changes nothing (isAccountCheck).
+				if isAccountCheck(getStr(l["resource_type"])) {
+					continue
+				}
+				t.total++
+				if !outcomes {
+					continue
+				}
+				switch {
+				case !isDigit(l["http_code"]):
+					t.noResult++
+				case toInt(l["http_code"]) >= 400:
+					t.failed++
 				}
 			}
-			t.total += len(p.rows)
+			read += len(p.rows)
 			if len(p.rows) < auditCountPage {
 				t.complete = true
 				return t
 			}
-			if t.total >= auditCountCeiling {
+			if read >= auditCountCeiling {
 				// Full up to the ceiling: read one row past it to prove more.
-				next := get(t.total, 1)
+				next := get(read, 1)
 				switch {
 				case next.bad:
 					return failed(next)

@@ -116,3 +116,9 @@ test("review 6: the accounts the server's people read leaves out are not counted
   const { counts } = yesterdayRows(RANGE, { all: { rows: [row('a', '10:00:00', { user: 'greatest.hits@example.com', who_kind: 'person' })] }, runs: [], tenant: 't' })
   assert.equal(counts.People, 1)
 })
+
+test('yesterday leaves out account checks', () => {
+  const range = { startMs: Date.parse('2026-12-01T00:00:00Z'), endMs: Date.parse('2026-12-02T00:00:00Z') }
+  const rows = [{ id: 'a', ts: '2026-12-01T10:00:00Z', resource: 'Validateaccount API' }, { id: 'b', ts: '2026-12-01T09:00:00Z', resource: 'subnet' }]
+  assert.deepEqual(day.portalChanges(range, { rows }).map((r) => r.id), ['b'])
+})

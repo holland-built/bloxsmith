@@ -10,6 +10,7 @@ import {
   ROW_CAP,
   automatedLine,
   capNotice,
+  emptyFeedWords,
   feedState,
   formatClock,
   groupByResource,
@@ -165,7 +166,7 @@ function History({ who }) {
           </section>
         {state === 'loading' ? <Skeleton h={250} />
           : state === 'unavailable' ? <FeedUnavailable label="Couldn't load The list of changes" reason={refused ? NO_PERMISSION : undefined} />
-            : state === 'empty' ? <p className="calm-none">Nothing changed in the last 24 hours.</p>
+            : state === 'empty' ? <p className="calm-none">{emptyFeedWords(data)}</p>
               : groups.length === 0 ? <p className="calm-none">Nothing matches. <button type="button" className="text-link" onClick={() => setFind('')}>Show everything</button></p>
                 : <Feed onWho={v => { setActor(v); setFind(v) }} groups={groups} whole={!!find.trim()} />}
       </>}

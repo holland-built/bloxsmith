@@ -29,7 +29,7 @@ async function world(p: Page, page: string, route: (p: Page) => Promise<unknown>
 const PAGES = [
   ['best-practices', 'Setup check', 'Servers, DHCP pairs'],
   ['health-report', 'Grid health', 'Grids, members'],
-  ['value', 'Results', '30 days of security'],
+  ['value', 'Monthly report', '30 days of security'],
   ['visibility', 'Coverage gaps', '19 counts'],
 ] as const;
 
@@ -71,19 +71,20 @@ for (const [id, path, held, shown] of [
   expect(w.calls[path]).toBe(1);
 });
 
-test('2: More opens Setup check, also from the old address, and starts none of the other reports', async ({ page }) => {
+// UX round 1, item 15: Reports opens on the Monthly report, the one a manager comes for.
+test('2: More opens the Monthly report, also from the old address, and starts none of the other reports', async ({ page }) => {
   const w = await world(page, 'overview');
   await openSideMore(page);
   await page.locator('.calm-more').getByRole('link', { name: 'Reports', exact: true }).click();
   for (const again of [false, true]) {
     if (again) await go(page, '#reports');
-    await expect(page.getByRole('heading', { level: 1, name: 'Setup check', exact: true })).toBeVisible(SLOW);
+    await expect(page.getByRole('heading', { level: 1, name: 'Monthly report', exact: true })).toBeVisible(SLOW);
     await page.waitForTimeout(500);
   }
-  for (const path of ['/api/health-report', '/api/visibility-counts', '/api/csp/value-security']) expect(w.calls[path], path).toBeUndefined();
+  for (const path of ['/api/health-report', '/api/visibility-counts', '/api/best-practices']) expect(w.calls[path], path).toBeUndefined();
 });
 
-test('3: Results names the figures it could not read, on screen and on paper', async ({ page }) => {
+test('3: Monthly report names the figures it could not read, on screen and on paper', async ({ page }) => {
   await world(page, 'value', async (p) => {
     await p.route('**/api/csp/value-platform', (r) => json(r, { status: 'ok', metrics: { queries: { status: 'ok', unit: 'queries', value: 1250000 }, cache_hit: { status: 'error', value: null }, uptime: { status: 'error', value: null } } }));
     await p.route('**/api/csp/value-daily', (r) => json(r, { status: 'error' }));
@@ -181,7 +182,7 @@ test('5: paper holds every folded section of the Grid health report, in light', 
 });
 
 const JOBS = [1, 2, 3].map(() => ({ source: 'address', status: 'built', tenant: 't', created: '2025-12-15T12:00:00Z', objects: [{}, {}] }));
-test('5: the Results paper holds each server, the sum behind the hours and when it was read', async ({ page }) => {
+test('5: the Monthly report paper holds each server, the sum behind the hours and when it was read', async ({ page }) => {
   await world(page, 'value', (p) => p.route('**/api/desk/runs', (r) => json(r, { tenant: 't', runs: JOBS })));
   await expect(page.locator('[data-value-work] [data-stat="jobs"] .vl-num')).toHaveText('3', SLOW);
   await page.emulateMedia({ media: 'print' });
@@ -438,7 +439,7 @@ test('review 7: a failed reply gives no time of reading, and jobs with no period
   await expect(facts(page)).not.toContainText('2026');
 });
 
-test('review 8: the Results paper lists asset jobs beside the others', async ({ page }) => {
+test('review 8: the Monthly report paper lists asset jobs beside the others', async ({ page }) => {
   await world(page, 'value', async (p) => {
     await p.route('**/api/desk/runs', (r) => json(r, { tenant: 't', runs: JOBS }));
     await p.route('**/api/audit/log*', (r) => json(r, { entries: ['asset-manage', 'asset-undo'].map((event, i) => ({ event, ts: '2025-12-15T12:00:00Z', detail: { tenant: 't', plan_id: `plan-${i}`, count: i + 1, outcome: 'verified' } })), truncated: false }));

@@ -126,15 +126,26 @@ func (d *Deps) itemGet(w http.ResponseWriter, r *http.Request) {
 		params["_offset"] = v
 	}
 
-	if id := strings.TrimSpace(qs.Get("id")); id != "" && itemIDPrefix[kind] != "" {
+	id := strings.TrimSpace(qs.Get("id"))
+	idFilter, idOK := "", false
+	if id != "" && itemIDPrefix[kind] != "" {
 		prefix := itemIDPrefix[kind]
 		_, err := edit.ObjectPath(prefix, id)
 		esc, qerr := rest.CSPQ(id)
-		if err != nil || qerr != nil || !strings.HasPrefix(id, prefix+"/") {
+		idOK = err == nil && qerr == nil && strings.HasPrefix(id, prefix+"/")
+		idFilter = `id=="` + esc + `"`
+		// A server link that also names the server is found by that name
+		// instead: the Servers list linked ids the page cannot read, and every
+		// server name there opened this refusal. Only a server: a wrong network,
+		// zone or record id is refused, so it never opens another object of the
+		// same name with that object's Edit and Delete.
+		if !idOK && (kind != "server" || strings.TrimSpace(qs.Get("q")) == "") {
 			d.json(w, r, 200, itemEmpty("that is not the id of a "+kind))
 			return
 		}
-		params["_filter"] = `id=="` + esc + `"`
+	}
+	if idOK {
+		params["_filter"] = idFilter
 	} else {
 		esc, bad := searchQuery(r)
 		if bad != nil {
@@ -150,6 +161,11 @@ func (d *Deps) itemGet(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 			params["_filter"] = "(" + f + ")"
+			// Two servers can share a name; the link carries the address to tell
+			// them apart (itemHref), so a picked one opens, not the chooser again.
+			if ip, err := netip.ParseAddr(strings.TrimSpace(qs.Get("ip"))); kind == "server" && err == nil {
+				params["_filter"] += ` and ip_address=="` + ip.String() + `"`
+			}
 		}
 		if spec.scope != "" {
 			scope, found, ue := d.itemScope(r, spec.scope, qs.Get(spec.scope))

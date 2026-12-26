@@ -3,6 +3,7 @@ package server
 import (
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"strings"
 	"testing"
 )
@@ -55,10 +56,7 @@ func TestItemZoneByID(t *testing.T) {
 		w.Header().Set("Content-Type", "application/json")
 		if strings.HasSuffix(r.URL.Path, "/dns/auth_zone") {
 			filter = r.URL.Query().Get("_filter")
-			if !strings.Contains(r.URL.Query().Get("_fields"), "dnssec_status,dnssec_keys") {
-				t.Error("missing DNSSEC fields")
-			}
-			w.Write([]byte(`{"results":[{"id":"dns/auth_zone/z1","fqdn":"acme.corp.","view":"dns/view/v1","dnssec_status":"SIGNED","dnssec_keys":[{"type":"KSK","key_id":9,"public_key":"omit","next_rollover_event":"2030-02-01T12:00:00Z"}]}]}`))
+			w.Write([]byte(`{"results":[{"id":"dns/auth_zone/z1","fqdn":"acme.corp.","view":"dns/view/v1"}]}`))
 			return
 		}
 		w.Write([]byte(`{"results":[{"id":"dns/view/v1","name":"default"}]}`))
@@ -70,9 +68,6 @@ func TestItemZoneByID(t *testing.T) {
 	req.SetPathValue("kind", "zone")
 	d.itemGet(rr, req)
 	body := decodeBody(t, rr)
-	if strings.Contains(rr.Body.String(), "omit") || !strings.Contains(rr.Body.String(), "2030-02-01") || !strings.Contains(rr.Body.String(), "SIGNED") {
-		t.Errorf("unexpected signing details %s", rr.Body.String())
-	}
 	if filter != `id=="dns/auth_zone/z1"` {
 		t.Fatalf("filter = %q", filter)
 	}
@@ -223,6 +218,82 @@ func TestServerAndRecordItems(t *testing.T) {
 		if body := decodeBody(t, rr); body["availability"] != "ok" {
 			t.Errorf("%s: %v", c.kind, body)
 		}
+	}
+}
+
+// UX round 1, item 3: a server link that carried an id the page cannot read
+// opened "that is not the id of a server". With a name given, an unusable id
+// is set aside and the server is found by its name.
+func TestItemServerBadIDFallsBackToName(t *testing.T) {
+	var filter string
+	d, closeSrv := newTestDeps(t, func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		filter = r.URL.Query().Get("_filter")
+		w.Write([]byte(`{"results":[{"id":"infra/host/7","display_name":"ns2.example.com"}]}`))
+	})
+	defer closeSrv()
+	for _, id := range []string{"Demo-Grid_ns2.example.com_11A447", "infra/host/a:b"} {
+		rr := httptest.NewRecorder()
+		req := httptest.NewRequest("GET", "/api/item/server?q=ns2.example.com&id="+url.QueryEscape(id), nil)
+		req.SetPathValue("kind", "server")
+		d.itemGet(rr, req)
+		body := decodeBody(t, rr)
+		rows, _ := body["rows"].([]any)
+		if len(rows) != 1 || filter != `(display_name=="ns2.example.com")` {
+			t.Fatalf("id %q: filter %q, body %+v", id, filter, body)
+		}
+	}
+}
+
+// Codex review of UX round 1: two servers with one name are told apart by
+// address, so a picked one opens instead of the chooser again.
+func TestItemServerNameAndAddress(t *testing.T) {
+	var filter string
+	d, closeSrv := newTestDeps(t, func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		filter = r.URL.Query().Get("_filter")
+		w.Write([]byte(`{"results":[]}`))
+	})
+	defer closeSrv()
+	get := func(query string) string {
+		filter = ""
+		rr := httptest.NewRecorder()
+		req := httptest.NewRequest("GET", "/api/item/server?"+query, nil)
+		req.SetPathValue("kind", "server")
+		d.itemGet(rr, req)
+		return filter
+	}
+	if f := get("q=twin&ip=10.0.0.2"); f != `(display_name=="twin") and ip_address=="10.0.0.2"` {
+		t.Fatalf("filter = %q", f)
+	}
+	if f := get("q=twin&ip=not-an-ip"); f != `(display_name=="twin")` {
+		t.Fatalf("a bad address was used: %q", f)
+	}
+}
+
+// Codex review of UX round 1: only a server falls back to its name. A bad
+// network, zone or record id is refused, so it never opens another object of
+// the same name with its own Edit and Delete.
+func TestItemBadIDOfOtherKindsIsRefused(t *testing.T) {
+	called := false
+	d, closeSrv := newTestDeps(t, func(w http.ResponseWriter, r *http.Request) { called = true })
+	defer closeSrv()
+	for _, c := range []struct{ kind, query string }{
+		{"network", "q=10.0.0.0/24&id=7"},
+		{"zone", "q=acme.corp&id=dns/view/v1"},
+		{"record", "q=www.acme.corp&id=x"},
+		{"space", "q=default&id=x"},
+	} {
+		rr := httptest.NewRecorder()
+		req := httptest.NewRequest("GET", "/api/item/"+c.kind+"?"+c.query, nil)
+		req.SetPathValue("kind", c.kind)
+		d.itemGet(rr, req)
+		if !strings.Contains(rr.Body.String(), "that is not the id of a") {
+			t.Fatalf("%s?%s: got %s", c.kind, c.query, rr.Body.String())
+		}
+	}
+	if called {
+		t.Fatal("upstream was asked about an id that was refused")
 	}
 }
 

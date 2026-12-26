@@ -42,6 +42,10 @@ type Guard struct {
 	Port          string          // PORT — builds the same-origin allowlist
 	MutatingPaths map[string]bool // MUTATING_PATHS (server.py:145)
 	Audit         AuditFn         // write-authorized audit hook (1c)
+	// Preview reports a request that only previews a change ("dry": true), so
+	// sends nothing. It is not logged as a change. The server sets it to the
+	// write lock's own test (server.isDryPreview); nil logs every write.
+	Preview func(r *http.Request, path string) bool
 
 	// Host is the interface the server bound (HOST env, default "localhost").
 	// It seeds the Host-header allowlist used by HostGuard; a wildcard bind
@@ -303,7 +307,8 @@ func (g *Guard) IsMutating(path string) bool {
 
 // WriteGuard is _write_guard (server.py:4956): for a mutating path, 403 the
 // unauthorized caller (returns true, caller must stop); otherwise audit-log the
-// authorized write and return false. Read-only routes never match.
+// authorized write and return false. Read-only routes never match, and a safe
+// verb on a mutating path is gated but not logged.
 //
 // CSRF hardening: besides the explicit mutating set, every state-changing verb
 // on any /api/ route (unsafeAPIWrite) must pass WriteOK — this covers the
@@ -333,7 +338,11 @@ func (g *Guard) WriteGuard(w http.ResponseWriter, r *http.Request) bool {
 			return true
 		}
 	}
-	if mutating && g.Audit != nil {
+	// Only a request that can change something is logged. A GET or HEAD on a
+	// mutating path is a read (listing a zone's records is GET
+	// /api/dns/records), and logging it put "Change allowed" rows in the audit
+	// log for someone who only looked.
+	if mutating && !safeVerb(r.Method) && g.Audit != nil && (g.Preview == nil || !g.Preview(r, path)) {
 		g.Audit("write-authorized", actor(r), r.Method, path)
 	}
 	return false

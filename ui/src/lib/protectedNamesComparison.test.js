@@ -17,7 +17,7 @@ test('comparison preserves all 213 workbook rows, including duplicate names and 
     '14a2afdb7b176e4044dec4a6bf1ec73baac7d3b66e75fcad6f90ae01459c9a4e')
 })
 
-test('comparison searches every workbook entry and reference field, preserving duplicates', async () => {
+test('comparison searches every workbook entry and the fields it shows, preserving duplicates', async () => {
   const { workbookNames, searchNames } = await import('./protectedNamesComparison.js')
   assert.deepEqual(searchNames('   '), workbookNames)
   for (const row of workbookNames) {
@@ -26,7 +26,8 @@ test('comparison searches every workbook entry and reference field, preserving d
   assert.equal(searchNames('mail').filter(row => row.name === 'mail').length, 2)
   assert.equal(searchNames('intranet').filter(row => row.name === 'intranet').length, 2)
   assert.ok(searchNames('WinHTTP').some(row => row.name === 'wpad'))
-  assert.ok(searchNames('A + B + E').some(row => row.name === 'isatap'))
+  // The A to F codes are not on screen, so a search never matches by them.
+  assert.deepEqual(searchNames('A + B + E'), [])
   assert.ok(searchNames('Cloud & container').some(row => row.name === 'metadata.google.internal'))
   assert.deepEqual(searchNames('no-such-workbook-name'), [])
 })

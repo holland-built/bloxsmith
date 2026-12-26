@@ -134,3 +134,29 @@ test('automatic jobs are named by their role, and their account ids never show',
   assert.equal(changeWords({ action: 'GETTAGSV2', resource: 'taggingservicev2' }), 'Read Tag')
   assert.equal(resourceWord('ipamhostservice'), 'Ipamhost')
 })
+
+// UX round 1, item 1: viewing a zone's records was logged as
+// "Change allowed / Edit a DNS record". Rows already in the log say they were reads.
+test('a read on a write path says nothing changed', async () => {
+  const { isLoggedRead } = await import('./auditWords.js')
+  assert.equal(plainRequest({ method: 'GET', path: '/api/dns/records' }), 'Looked at DNS records (nothing changed)')
+  assert.equal(plainRequest({ method: 'GET', path: '/api/edit/subnet/find' }), 'Looked at networks (nothing changed)')
+  assert.equal(isLoggedRead({ event: 'write-authorized', detail: { method: 'GET', path: '/api/dns/records' } }), true)
+  assert.equal(isLoggedRead({ event: 'write-authorized', detail: { method: 'POST', path: '/api/dns/records' } }), false)
+  // The old network job ran on GET and did change things.
+  assert.equal(isLoggedRead({ event: 'write-authorized', detail: { method: 'GET', path: '/api/provision/stream' } }), false)
+})
+
+// Codex review: an old read row was only relabelled in the table. It is its
+// own kind for the summary, the latest entry and the event filter too.
+test('old read rows are their own kind everywhere the log is counted', async () => {
+  const { asLoggedReads, LOGGED_READ } = await import('./auditWords.js')
+  const { eventWord } = await import('./plainWords.js')
+  const read = { event: 'write-authorized', detail: { method: 'GET', path: '/api/dns/records' } }
+  const change = { event: 'write-authorized', detail: { method: 'POST', path: '/api/dns/records' } }
+  const out = asLoggedReads([read, change])
+  assert.deepEqual(out.map((e) => e.event), [LOGGED_READ, 'write-authorized'])
+  assert.equal(out[1], change)
+  assert.equal(eventWord(LOGGED_READ), 'Looked, no change')
+  assert.equal(asLoggedReads(null), null)
+})

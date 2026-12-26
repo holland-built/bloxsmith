@@ -259,6 +259,18 @@ test.describe('#changes — what changed in the last 24 hours', () => {
     await expect(page.locator('[data-changes-window]')).toHaveCount(0);
   });
 
+  // Codex review of UX round 1: account checks are left out after the 500-row
+  // limit, so a full page of them must not claim nothing changed.
+  test('a cut-off page of account checks says only the latest events were read', async ({ page }) => {
+    const rows = Array.from({ length: 500 }, (_, i) =>
+      row({ id: `chk-${i}`, ts: agoIso((i + 1) * 60 * 1000), resource: 'Validateaccount API', user: 'someone@example.com', who_kind: 'person' }));
+    await page.route('**/api/csp-audit*', (route) => fulfillJson(route, { count: rows.length, rows, status: 'ok', truncated: true }));
+    await page.goto('/#changes');
+    await expect(page.getByText("No changes in the latest 500 events. Older events from these 24 hours weren't read.")).toBeVisible();
+    await expect(page.getByText(/nothing changed in the last 24 hours/i)).toHaveCount(0);
+    await expect(page.getByText(/Validateaccount/i)).toHaveCount(0);
+  });
+
   test('a healthy but silent window is empty, not unavailable', async ({ page }) => {
     await page.route('**/api/csp-audit*', (route) =>
       fulfillJson(route, { count: 0, rows: [], status: 'ok', truncated: false }),

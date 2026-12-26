@@ -8,7 +8,7 @@ export function itemCell(kind, props = () => ({}), { mono = false } = {}) {
     const p = props(r) || {}
     return (
       <span className={'block overflow-hidden whitespace-nowrap text-ellipsis' + (mono ? ' font-mono' : '')} title={v == null ? undefined : String(v)}>
-        <ItemLink kind={kind} value={p.value ?? v} id={p.id} space={p.space} view={p.view}>
+        <ItemLink kind={kind} value={p.value ?? v} id={p.id} space={p.space} view={p.view} ip={p.ip}>
           {v == null || v === '' ? '—' : v}
         </ItemLink>
       </span>

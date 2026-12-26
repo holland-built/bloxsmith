@@ -534,3 +534,54 @@ func TestStartupNote(t *testing.T) {
 		}
 	}
 }
+
+// Reading a zone's records is GET /api/dns/records, a path in the mutating set
+// because POST/PATCH on it change records. The read used to add a
+// "write-authorized" row to the audit log, so the log said a record was edited
+// when someone only looked. Only a request that can change something is logged.
+func TestWriteGuard_ReadOnMutatingPath_NotAudited(t *testing.T) {
+	var got []string
+	g := testGuard()
+	g.Audit = func(event, actor, method, path string) { got = append(got, method+" "+path) }
+	same := map[string]string{"Sec-Fetch-Site": "same-origin"}
+	for _, target := range []string{"/api/dns/records?zone=z1", "/api/edit/subnet/find?q=x", "/api/dns/records"} {
+		for _, m := range []string{"GET", "HEAD"} {
+			if !guarded(g, req(m, target, same)) {
+				t.Fatalf("%s %s from the UI was rejected", m, target)
+			}
+		}
+	}
+	if len(got) != 0 {
+		t.Fatalf("reads were audit-logged as changes: %v", got)
+	}
+	for _, m := range []string{"POST", "PATCH", "DELETE"} {
+		path := "/api/dns/records"
+		if m == "DELETE" {
+			path = "/api/dns/records/r1"
+		}
+		if !guarded(g, req(m, path, nil)) {
+			t.Fatalf("loopback %s was rejected", m)
+		}
+	}
+	if len(got) != 3 {
+		t.Fatalf("changes not logged once each: %v", got)
+	}
+}
+
+// Codex review of UX round 1: the DNS record Preview is PATCH /api/dns/records
+// with "dry": true. It sends nothing, so it must not be logged as a change.
+func TestWriteGuard_PreviewNotAudited(t *testing.T) {
+	var got []string
+	g := testGuard()
+	g.Audit = func(event, actor, method, path string) { got = append(got, method+" "+path) }
+	g.Preview = func(r *http.Request, path string) bool { return r.Header.Get("X-Test-Dry") == "1" }
+	if !guarded(g, req("PATCH", "/api/dns/records", map[string]string{"X-Test-Dry": "1"})) {
+		t.Fatal("a loopback preview was rejected")
+	}
+	if len(got) != 0 {
+		t.Fatalf("a preview was audit-logged as a change: %v", got)
+	}
+	if !guarded(g, req("PATCH", "/api/dns/records", nil)) || len(got) != 1 {
+		t.Fatalf("a real change was not logged once: %v", got)
+	}
+}

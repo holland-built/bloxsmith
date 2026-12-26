@@ -51,4 +51,3 @@
       - text: Page 1 of 1
       - button "Previous" [disabled]
       - button "Next" [disabled]
-    - region "Device details": Pick a device to see its details and the addresses it has had.

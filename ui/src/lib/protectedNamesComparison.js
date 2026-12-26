@@ -3,9 +3,10 @@
 import names from '../../../go/internal/dashboard/protected_names.json' with { type: 'json' }
 export const workbookNames = names
 
+// The source list's A to F codes are not searched: the page does not show them.
 export function searchNames(query) {
   const needle = query.trim().toLowerCase()
-  return workbookNames.filter(row => [row.name, row.category, row.risk, row.riskType, row.usedBy, row.mitigation]
+  return workbookNames.filter(row => [row.name, row.category, row.risk, row.riskType, row.usedBy]
     .some(value => value.toLowerCase().includes(needle)))
 }
 

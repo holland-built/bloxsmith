@@ -133,3 +133,49 @@ test('picture of the Servers page', async ({ page }) => {
   await page.evaluate(() => document.fonts.ready);
   if (process.env.EXPORT_MOCK_SCREENS) console.log('SNAPservers=' + (await page.screenshot()).toString('base64'));
 });
+
+// UX round 1, item 3: every server name on Servers opened "that is not the id
+// of a server" when its row carried an id the server page cannot read. The
+// link now names the server alone, and the page opens it.
+test('a server whose id the page cannot read still opens by its name', async ({ page }) => {
+  await installBaselineWorld(page);
+  const odd = { ...HOST_TRIAGE.rows[0], id: 'Demo-Grid_ns2.example.com_11A447', name: 'ns2.example.com' };
+  await page.route('**/api/csp/host-triage*', (r) => json(r, { ...HOST_TRIAGE, total: 1, rows: [odd] }));
+  const asked: string[] = [];
+  await page.route('**/api/item/server?*', (r) => {
+    asked.push(r.request().url());
+    return json(r, { availability: 'ok', rows: [{ ...SERVER, display_name: 'ns2.example.com' }] });
+  });
+  await page.goto('/#infra');
+  const link = rows(page).first().getByRole('link', { name: 'ns2.example.com' });
+  await expect(link).toHaveAttribute('href', `#dossier?kind=server&q=ns2.example.com&ip=${odd.ip}`);
+  await link.click();
+  await expect(page.locator('[data-server-facts]')).toBeVisible();
+  await expect(page.getByText('that is not the id of a server')).toHaveCount(0);
+  expect(asked.every((u) => !new URL(u).searchParams.has('id'))).toBe(true);
+});
+
+// Codex review of UX round 1: two servers with one name and ids the page
+// cannot read had the same link, so picking either reopened the chooser. Each
+// link carries its server's address, and the pick opens that server.
+test('two servers with one name and unusable ids each open their own page', async ({ page }) => {
+  await installBaselineWorld(page);
+  const twin = (ip: string) => ({ ...SERVER, id: `odd-${ip}`, display_name: 'twin-host', ip_address: ip });
+  const asked: string[] = [];
+  await page.route('**/api/item/server?*', (r) => {
+    const ip = new URL(r.request().url()).searchParams.get('ip');
+    asked.push(ip ?? '');
+    return json(r, { availability: 'ok', rows: ip ? [twin(ip)] : [twin('10.20.4.50'), twin('10.20.4.51')] });
+  });
+  await page.goto('/#dossier?kind=server&q=twin-host');
+  const chooser = page.locator('[data-item-chooser]');
+  const links = chooser.getByRole('link');
+  await expect(links).toHaveCount(2);
+  const hrefs = await links.evaluateAll((els) => els.map((el) => el.getAttribute('href')));
+  expect(new Set(hrefs).size).toBe(2);
+  await chooser.getByRole('link').filter({ hasText: '10.20.4.51' }).click();
+  await expect(page.locator('[data-server-facts]')).toBeVisible();
+  await expect(page.locator('[data-server-facts]')).toContainText('10.20.4.51');
+  await expect(chooser).toHaveCount(0);
+  expect(asked.at(-1)).toBe('10.20.4.51');
+});

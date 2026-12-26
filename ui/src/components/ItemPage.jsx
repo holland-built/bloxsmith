@@ -249,12 +249,13 @@ function readLine(rows) {
 // and only an answer that came later is shown. The shared reader asks again by
 // itself (noteTenant in lib/api.js).
 export default function ItemPage(item) {
-  const { kind, q, space, view, id } = item
+  const { kind, q, space, view, id, ip } = item
   const qs = new URLSearchParams()
   if (q) qs.set('q', q)
   if (space) qs.set('space', space)
   if (view) qs.set('view', view)
   if (id) qs.set('id', id)
+  if (ip) qs.set('ip', ip)
   const url = q || id ? `/api/item/${kind}?${qs.toString()}` : null
   const { data, error, loading, refetch } = useApi(url)
   const [account, setAccount] = useState({ n: 0, data: null, error: null })
@@ -357,7 +358,7 @@ function Item({ kind, q, space, view, id, url, api }) {
               ? [r.type, r.dns_rdata, rowScope(kind, r)].filter(Boolean).join(' · ')
               : rowScope(kind, r) ? `in ${rowScope(kind, r)}` : null,
             find: [r.name, r.comment, r.ip_address, r.type, r.dns_rdata],
-            href: itemHref({ kind, value: rowName(kind, r) || q, id: r.id, space: kind === 'network' ? r.space_name || r.space : '', view: kind === 'zone' ? r.view_name || r.view : '' }),
+            href: itemHref({ kind, value: rowName(kind, r) || q, id: r.id, ip: r.ip_address, space: kind === 'network' ? r.space_name || r.space : '', view: kind === 'zone' ? r.view_name || r.view : '' }),
           }))}
         />
       </div>

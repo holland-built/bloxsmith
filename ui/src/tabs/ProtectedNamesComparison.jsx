@@ -60,7 +60,6 @@ function NameDetail({ row }) {
     {view.policy?.status === 'found' && <p>Block rule configured: {view.policy.items.map(item => item.name).join(', ')}.</p>}
     {view.policy?.status === 'none' && <p>No Universal DDI block rule.</p>}
     {(view.state === 'found' || view.state === 'account_wide') && <p className="pn-fix"><b>Fix:</b> {fixText(view)}</p>}
-    <p>Codes from the source list: {view.mitigation}</p>
   </div>
 }
 
@@ -142,7 +141,8 @@ export default function ProtectedNamesComparison() {
         {total.unchecked > 0 && <b className="pn-warn">{` · ${total.unchecked} could not be checked`}</b>}
       </p>
       <p>{views.filter(view => ['found', 'none'].includes(view.records.status)).length} of {report.distinct_names} names checked in {report.errors.length ? '' : 'all '}{(report.zones_checked || 0).toLocaleString('en-US')} zones (reverse zones left out) · {total.not_checked} not checked by this screen</p>
-      <p>Could not check: NIOS RPZ rules{policyUnread ? ' and Universal DDI block rules' : ''}. The A to F codes come from the list of names this page uses. Bloxsmith does not hold their meanings.</p>
+      {/* The source list's A to F codes are not shown: this page cannot say what they mean. */}
+      <p>Could not check: NIOS RPZ rules{policyUnread ? ' and Universal DDI block rules' : ''}.</p>
       <EvidenceList stateKey="protected-names" label="Names" findLabel="Search names" alwaysFind rows={rows} address={listen} hold
         emptyText={dhcp && !errors.length ? 'No names found.' : 'No names found so far.'}
         renderDetail={row => <NameDetail key={row.id} row={row} />} />

@@ -13,7 +13,7 @@
 // (csp.go `_order_by: created_at desc`) and never appears on a row, so no rule
 // below may read it.
 
-import { isAutomatic, isRead, jobName, pluralWord, resourceWord } from './auditWords.js'
+import { isAccountCheck, isAutomatic, isRead, jobName, pluralWord, resourceWord } from './auditWords.js'
 
 export const DAY_MS = 24 * 60 * 60 * 1000
 
@@ -41,6 +41,8 @@ export function withinWindow(rows, nowMs) {
   if (!Array.isArray(rows)) return []
   const floor = nowMs - DAY_MS
   return rows.filter((r) => {
+    // An account check changes nothing (isAccountCheck), so no change list shows it.
+    if (isAccountCheck(r)) return false
     const t = tsMs(r)
     return Number.isFinite(t) && t >= floor && t <= nowMs
   })
@@ -124,6 +126,17 @@ export function capNotice(payload) {
       ? `Showing only ${FEED_PROMISE}. Older changes from these 24 hours exist but aren't on this screen.`
       : '',
   }
+}
+
+/**
+ * What an empty list says. Account checks are left out after the server's
+ * ROW_CAP (isAccountCheck), so when the read was cut off an empty list cannot
+ * say nothing changed: an older change may be past the limit.
+ */
+export function emptyFeedWords(payload) {
+  return payload?.truncated === true
+    ? `No changes in the latest ${ROW_CAP} events. Older events from these 24 hours weren't read.`
+    : 'Nothing changed in the last 24 hours.'
 }
 
 /** The same limit on the people read behind the tiles, in its own words. */
@@ -408,7 +421,7 @@ export function shortActor(user) {
  * Lines: { row } for a person's change, or { auto: { who, what, count, failed, newestTs, sinceTs } }.
  */
 export function recentLines(rows, shown = 5) {
-  const list = (Array.isArray(rows) ? rows : []).filter((r) => Number.isFinite(tsMs(r))).sort((a, b) => tsMs(b) - tsMs(a))
+  const list = (Array.isArray(rows) ? rows : []).filter((r) => Number.isFinite(tsMs(r)) && !isAccountCheck(r)).sort((a, b) => tsMs(b) - tsMs(a))
   // The folded line is about changes: an automatic job's reads are left out.
   const autos = list.filter((r) => isAutomatic(r) && !isRead(r))
   const people = list.filter((r) => !isAutomatic(r)).slice(0, autos.length ? shown - 1 : shown).map((row) => ({ row }))

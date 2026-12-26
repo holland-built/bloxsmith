@@ -1,8 +1,8 @@
 - main "Grid health page":
   - tablist "Reports":
+    - tab "Monthly report"
     - tab "Setup check"
     - tab "Grid health" [selected]
-    - tab "Results"
     - tab "Coverage gaps"
     - tab "Charts"
   - tabpanel "Grid health":
