@@ -17,6 +17,13 @@ const ISSUE = {
   'TTL Too High': 'cache time too long',
 }
 
+/** Why one zone issue matters, in a sentence, with the limit it was checked against. */
+export const ISSUE_WHY = {
+  'High Neg-TTL': 'A name asked for before it existed keeps failing for as long as other servers remember "not found". Over 1 hour counts as too long.',
+  'TTL Too Low': 'Other servers ask again almost every time, which adds load and slows lookups. Under 1 minute counts as too short.',
+  'TTL Too High': 'A change to a record takes a long time to reach everyone. Over 1 day counts as too long.',
+}
+
 /**
  * A host-status bucket as shown on screen. The "Offline" bucket holds hosts
  * Infoblox reports as offline, down OR error, so it is shown as "Not online"

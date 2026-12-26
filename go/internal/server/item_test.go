@@ -77,6 +77,41 @@ func TestItemZoneByID(t *testing.T) {
 	}
 }
 
+// A zone's own page says its cache times and what is wrong with them, as the
+// DNS zone list does, so Overview's "Open zone" lands where a warning is explained.
+func TestItemZoneCacheTimes(t *testing.T) {
+	var fields string
+	d, closeSrv := newTestDeps(t, func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		if strings.HasSuffix(r.URL.Path, "/dns/auth_zone") {
+			fields = r.URL.Query().Get("_fields")
+			w.Write([]byte(`{"results":[{"id":"dns/auth_zone/z1","fqdn":"aws.private.","view":"dns/view/v1","zone_authority":{"default_ttl":28800,"negative_ttl":86400,"mname":"ns.example."}}]}`))
+			return
+		}
+		w.Write([]byte(`{"results":[{"id":"dns/view/v1","name":"Internal"}]}`))
+	})
+	defer closeSrv()
+
+	rr := httptest.NewRecorder()
+	req := httptest.NewRequest("GET", "/api/item/zone?id=dns/auth_zone/z1", nil)
+	req.SetPathValue("kind", "zone")
+	d.itemGet(rr, req)
+	if !strings.Contains(fields, "zone_authority") {
+		t.Fatalf("_fields = %q, want zone_authority read", fields)
+	}
+	rows, _ := decodeBody(t, rr)["rows"].([]any)
+	row := rows[0].(map[string]any)
+	if row["ttl"] != float64(28800) || row["neg_ttl"] != float64(86400) {
+		t.Fatalf("row = %+v", row)
+	}
+	if issues, _ := row["issues"].([]any); len(issues) != 1 || issues[0] != "High Neg-TTL" {
+		t.Fatalf("issues = %+v", row["issues"])
+	}
+	if _, kept := row["zone_authority"]; kept {
+		t.Fatalf("zone_authority is passed on whole: %+v", row)
+	}
+}
+
 // An id of another kind, or a network that is not a CIDR, is refused without
 // asking Infoblox anything, and still answers 200.
 func TestItemRefusesBadInputWithoutAsking(t *testing.T) {

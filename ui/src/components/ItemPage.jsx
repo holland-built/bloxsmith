@@ -18,6 +18,13 @@ import { Empty, FeedUnavailable, plainReason, Skeleton } from './ui.jsx'
 import Button from './ax/Button.jsx'
 import HostConfigViewer from './HostConfigViewer.jsx'
 import { hostWord, troubleshootHost } from '../lib/hostTriage.js'
+import { cacheTime, ISSUE_WHY, issueWord } from '../lib/plainWords.js'
+import { hasIssues, recordsHref, ttlChecked, ttlValue } from '../lib/dnsRows.js'
+import { PROBLEM_SEV } from '../lib/severity.js'
+import { useReadOnly } from '../lib/writeTarget.js'
+
+// The zone-issue colour the DNS zone list uses.
+const ZONE_ISSUE_COLOR = `var(--color-${PROBLEM_SEV.zoneIssues}, var(--color-muted))`
 
 // One network, IP space, DNS zone or site: its details and what you can do
 // next. Reached from a name in any table (ItemLink) as #dossier?kind=…; an
@@ -84,6 +91,11 @@ function details(kind, r) {
     ['DNSSEC', signingWord(r.dnssec_status)],
     ...(hasZoneKeys(r) ? [['DNSSEC keys', <ZoneKeys key={r.id} zone={r} />]] : []),
     ['DNS view', r.view_name || r.view],
+    // The cache-time checks, as on the DNS zone list: a warning on Overview
+    // opens this page, so the page says what the warning is about.
+    ['Issues', hasIssues(r) ? <span key="i" style={{ color: ZONE_ISSUE_COLOR }}>{r.issues.map(issueWord).join(', ')}</span> : ttlChecked(r) ? 'None' : null],
+    ['Cache time', ttlValue(r.ttl) === null ? null : cacheTime(ttlValue(r.ttl))],
+    ['Remembers “not found” for', ttlValue(r.neg_ttl) === null ? null : cacheTime(ttlValue(r.neg_ttl))],
     ['Type', r.primary_type],
     ['Turned on', r.disabled === true ? 'No' : r.disabled === false ? 'Yes' : null],
     ['Comment', r.comment],
@@ -118,6 +130,22 @@ function ServerFacts({ r, name, checked }) {
       {model.settings && <p ref={settingsRow}><Button onClick={() => setSettings(true)} label="View settings for this server" /> <span className="text-copy text-muted">DNS and DHCP settings, passwords hidden.</span></p>}
       <Actions kind="server" q={name} id={r.id} />
       {settings && model.settings && <HostConfigViewer host={model.settings.host} onClose={closeSettings} />}
+    </div>
+  )
+}
+
+// One zone: its facts, why any issue matters, and its records one click away
+// with the zone and view already picked.
+function ZoneFacts({ r, name }) {
+  const { partOff } = useReadOnly()
+  const why = hasIssues(r) ? [...new Set(r.issues)].map((i) => ISSUE_WHY[i]).filter(Boolean) : []
+  return (
+    <div className="item-card">
+      <DetailList rows={details('zone', r)} />
+      {why.map((w) => <p key={w} data-zone-why="" className="text-copy text-muted">{w}</p>)}
+      <Actions kind="zone" q={name} id={r.id}>
+        {r.id && !partOff && <a className="text-copy text-link underline underline-offset-2" href={recordsHref({ fqdn: r.fqdn, view: r.view_name || r.view, id: r.id })}>Edit its records</a>}
+      </Actions>
     </div>
   )
 }
@@ -375,6 +403,8 @@ function Item({ kind, q, space, view, id, url, api }) {
     )
   } else if (kind === 'server') {
     content = <ServerFacts r={only} name={name} checked={whenRead(held.rows[0].at)} />
+  } else if (kind === 'zone') {
+    content = <ZoneFacts r={only} name={name} />
   } else {
     content = (
       <div className="item-card">

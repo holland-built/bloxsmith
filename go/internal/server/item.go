@@ -67,7 +67,7 @@ var itemSpecs = map[string]itemSpec{
 	},
 	"zone": {
 		path:   "/api/ddi/v1/dns/auth_zone",
-		fields: []string{"id", "fqdn", "view", "comment", "tags", "primary_type", "disabled", "dnssec_status", "dnssec_keys"},
+		fields: []string{"id", "fqdn", "view", "comment", "tags", "primary_type", "disabled", "dnssec_status", "dnssec_keys", "zone_authority"},
 		// fqdn is stored with its root dot ("acme.corp."); nobody types it.
 		filter: func(q string) (string, string) {
 			bare := strings.TrimSuffix(q, ".")
@@ -197,6 +197,10 @@ func (d *Deps) itemGet(w http.ResponseWriter, r *http.Request) {
 		for _, raw := range rows {
 			row := getMap(raw)
 			row["dnssec_keys"] = dashboard.ZoneKeySchedule(row["dnssec_keys"])
+			// Its cache times, judged as on the DNS zone list; the rest of the
+			// zone's authority settings are not passed on.
+			row["ttl"], row["neg_ttl"], row["issues"], row["anomaly"] = dashboard.ZoneTTLs(getMap(row["zone_authority"]))
+			delete(row, "zone_authority")
 		}
 	}
 	switch spec.scope {
