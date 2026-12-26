@@ -285,7 +285,9 @@ function SeverityHero({ panelId, hub, events }) {
   // number, so heading, legend, the note under the bars and Total events agree.
   // Named for what the bars draw: when they hold fewer events than were
   // counted, the title says how many.
-  const drawn = !unavailable && events.length > 0 && events.length < covered ? events.length : 0
+  // Only events with a time are drawn, so only those are counted here.
+  const placed = hourly.reduce((n, b) => n + b.value, 0)
+  const drawn = !unavailable && placed > 0 && placed < covered ? placed : 0
   const headCount = !hub.data?.truncated && covered > countedOf(hub.data)
     ? `${covered.toLocaleString()} events`
     : sampleCountLabel(hub.data, 'events')

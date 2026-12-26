@@ -20,6 +20,15 @@ const row = (page: Page) => page.locator('[data-board] [data-board-row="Security
 const issue = (page: Page) => page.locator('[data-problem="security"]');
 const card = (page: Page, title: string) => page.locator('[data-panel-id], section, article').filter({ has: page.getByText(title, { exact: true }) }).last();
 
+test('Security: events with no time are not counted in the chart title', async ({ page }) => {
+  await installBaselineWorld(page);
+  const timeless = events.map((e, i) => (i < 10 ? { ...e, event_time: '' } : e));
+  await useHub(page, { ...WHOLE_HOUR, events: timeless });
+  await page.goto('/#security');
+  await page.getByRole('tab', { name: /^Threats/ }).click();
+  await expect(page.locator('[data-panel-id="security-threat-events"]').getByRole('heading', { name: 'Latest 40 events by hour' })).toBeVisible({ timeout: 20_000 });
+});
+
 test('Overview: a complete hour reads as the last hour', async ({ page }) => {
   await installBaselineWorld(page);
   await useHub(page, WHOLE_HOUR);
