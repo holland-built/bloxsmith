@@ -15,21 +15,21 @@
       - /url: "#automate?job=edit&type=dns_zone"
     - table:
       - rowgroup:
-        - row "Zone View Records DNSSEC Cache time":
+        - row "Zone View Records DNSSEC State Action":
           - columnheader "Zone"
           - columnheader "View"
           - columnheader "Records"
           - columnheader "DNSSEC"
-          - columnheader "Cache time"
-          - columnheader
+          - columnheader "State"
+          - columnheader "Action"
       - rowgroup:
-        - row /baseline\.example baseline-view \d+ Signed KSK \d+ active Fine Add record/:
+        - row /baseline\.example baseline-view \d+ Signed KSK \d+ Active Fine Add record/:
           - cell "baseline.example":
             - link "baseline.example":
               - /url: "#dossier?kind=zone&q=baseline.example.&view=baseline-view&id=dns%2Fauth_zone%2Fbaseline-1"
           - cell "baseline-view"
           - cell /\d+/
-          - cell /Signed KSK \d+ active/
+          - cell /Signed KSK \d+ Active/
           - cell "Fine"
           - cell "Add record":
             - button "Add record"

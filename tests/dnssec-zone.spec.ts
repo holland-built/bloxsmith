@@ -20,7 +20,8 @@ const keys = [
 ];
 
 for (const failed of [false, true]) {
-  test('DNSSEC in the list and on the zone page with ' + (failed ? 'a failed key read' : 'due and expired keys'), async ({ page }) => {
+  test('DNSSEC in the list and on the zone page with ' + (failed ? 'a failed key read' : 'overdue changes and retired keys'), async ({ page }) => {
+    await page.clock.install();
     await installBaselineWorld(page);
     const reads: string[] = [];
     await page.route('**/api/data*', r => r.fulfill({ json: { ...dataPayload(), zones: [signed, unsigned] } }));
@@ -33,18 +34,23 @@ for (const failed of [false, true]) {
     });
     await page.goto('/#dns');
     const list = page.locator('.quick-zones');
+    await expect(list.getByRole('columnheader')).toHaveText(['Zone', 'View', 'DNSSEC', 'State', 'Action']);
     const row = list.getByRole('row').filter({ hasText: 'External' });
     const other = list.getByRole('row').filter({ hasText: 'Internal' });
     await expect(other.getByRole('cell', { name: 'Not signed' })).toBeVisible();
     await expect(other).not.toContainText('KSK');
     const check = async (part: typeof row) => {
       await expect(part).toContainText('Signed');
-      await expect(part).toContainText('Roll due Dec 31, 2025');
-      await expect(part).toContainText('Rolls Jan 15, 2026');
-      await expect(part).toContainText(failed ? "Couldn't read key status" : 'ZSK 198 expired');
-      if (!failed) await expect(part).toContainText('KSK 105 active');
+      await expect(part).toContainText('Key change overdue since Dec 31, 2025');
+      await expect(part).toContainText('Next key change Jan 15, 2026');
+      await expect(part).toContainText(failed ? "Couldn't read key status" : 'ZSK 198 Retired');
+      if (!failed) {
+        await expect(part).toContainText('KSK 105 Active');
+        await expect(part).toContainText('ZSK 214 Ready, not yet used');
+      }
     };
     await check(row);
+    await page.clock.fastForward(61_000);
     await expect(list.locator('[data-via]')).toContainText(via.why);
     await row.getByRole('link').click();
     const item = page.locator('[data-item-page="zone"]');
@@ -56,12 +62,121 @@ for (const failed of [false, true]) {
     const external = details.locator('[data-ev-row]').filter({ hasText: 'External' });
     await expect(external).toContainText('DNSSEC signed');
     await external.click();
-    await expect(details.locator('.dns-zone')).toContainText(failed ? "Couldn't read key status" : 'ZSK 198 expired');
+    await expect(details.locator('.dns-zone')).toContainText(failed ? "Couldn't read key status" : 'ZSK 198 Retired');
     await expect(details.locator('[data-via]')).toContainText(via.why);
     await page.getByRole('tab', { name: 'Zones', exact: true }).click();
     await other.getByRole('link').click();
     await expect(item).toContainText('Not signed');
     await expect(item).not.toContainText('KSK');
-    expect([...new Set(reads)]).toEqual(['GET ' + signed.id]);
+    expect(reads).toEqual(['GET ' + signed.id]);
   });
 }
+
+test('605 signed zones only read settled rows, twice at most in parallel and once per refresh', async ({ page }) => {
+  await installBaselineWorld(page);
+  const zones = Array.from({ length: 605 }, (_, i) => ({
+    ...signed, id: 'dns/auth_zone/' + i, fqdn: 'zone-' + String(i).padStart(3, '0') + '.example.',
+  }));
+  await page.route('**/api/data*', r => r.fulfill({ json: { ...dataPayload(), zones } }));
+  const reads: number[] = [];
+  let active = 0, peak = 0;
+  await page.route('**/api/item/zone-keys?*', async r => {
+    const id = new URL(r.request().url()).searchParams.get('id')!;
+    reads.push(Number(id.split('/').pop()));
+    peak = Math.max(peak, ++active);
+    await new Promise(resolve => setTimeout(resolve, 80));
+    active--;
+    await r.fulfill({ json: { availability: 'ok', rows: keys } });
+  });
+  await page.goto('/#dns');
+  const list = page.locator('.quick-zones');
+  const rows = list.locator('tbody tr');
+  await expect(rows.first()).toContainText('KSK 105 Active');
+  await list.getByRole('button', { name: 'Show all' }).click();
+  await expect(rows).toHaveCount(605);
+  await rows.evaluateAll(async rows => {
+    for (let i = 15; i < rows.length; i += 15) {
+      rows[i].scrollIntoView({ block: 'center', behavior: 'instant' });
+      await new Promise(requestAnimationFrame);
+    }
+    rows.at(-1)!.scrollIntoView({ block: 'center', behavior: 'instant' });
+  });
+  await expect(rows.last()).toContainText('KSK 105 Active');
+  await rows.first().scrollIntoViewIfNeeded();
+  await expect(rows.first()).toContainText('KSK 105 Active');
+  await expect.poll(() => active).toBe(0);
+  expect(reads.filter(i => i > 15 && i < 585)).toEqual([]);
+  expect(peak).toBeLessThanOrEqual(2);
+  expect(reads.filter((id, i) => reads.indexOf(id) !== i)).toEqual([]);
+  // Refresh is in the footer. Bring the same zone back on screen before
+  // requiring its next read, since clicking the footer can scroll the page.
+  await page.getByRole('button', { name: 'Refresh now' }).click();
+  await rows.first().scrollIntoViewIfNeeded();
+  await expect.poll(() => reads.filter(id => id === 0).length).toBe(2);
+  expect(peak).toBeLessThanOrEqual(2);
+});
+
+test('a complete key list needs no extra read and a denied read names the permission problem', async ({ page }) => {
+  await installBaselineWorld(page);
+  const reads: string[] = [];
+  const complete = { ...signed, id: 'dns/auth_zone/complete', fqdn: 'complete.example.', dnssec_keys: keys };
+  await page.route('**/api/data*', r => r.fulfill({ json: { ...dataPayload(), zones: [complete, signed] } }));
+  await page.route('**/api/item/zone-keys?*', r => {
+    reads.push(new URL(r.request().url()).searchParams.get('id')!);
+    return r.fulfill({ json: { availability: 'error', status: 403 } });
+  });
+  await page.goto('/#dns');
+  const rows = page.locator('.quick-zones tbody tr');
+  await expect(rows.first()).toContainText('KSK 105 Active');
+  await expect(rows.last()).toContainText("You don't have permission to see this. Check the key in Settings.");
+  expect(reads).toEqual([signed.id]);
+});
+
+test('automatic key refresh keeps the last state until the new answer and respects Off', async ({ page }) => {
+  await page.clock.install();
+  await installBaselineWorld(page);
+  await page.route('**/api/data*', r => r.fulfill({ json: { ...dataPayload(), zones: [signed] } }));
+  let reads = 0;
+  let release!: () => void;
+  const pending = new Promise<void>(resolve => { release = resolve; });
+  await page.route('**/api/item/zone-keys?*', async r => {
+    const status = ++reads === 1 ? 'ACTIVE' : 'INACTIVE';
+    if (reads > 1) await pending;
+    await r.fulfill({ json: { availability: 'ok', rows: [{ ...keys[0], status }] } });
+  });
+  await page.goto('/#dns');
+  const row = page.locator('.quick-zones tbody tr');
+  await expect(row).toContainText('KSK 105 Active');
+  await page.clock.fastForward(301_000);
+  await expect.poll(() => reads).toBe(2);
+  await expect(row).toContainText('KSK 105 Active');
+  release();
+  await expect(row).toContainText('KSK 105 Retired');
+  await page.getByLabel('Automatic refresh').selectOption('off');
+  await page.clock.fastForward(301_000);
+  await page.waitForTimeout(400);
+  expect(reads).toBe(2);
+});
+
+test('an account switch drops key answers, including a read still in flight', async ({ page }) => {
+  await installBaselineWorld(page);
+  await page.route('**/api/data*', r => r.fulfill({ json: { ...dataPayload(), zones: [signed] } }));
+  let reads = 0;
+  let release!: () => void;
+  const pending = new Promise<void>(resolve => { release = resolve; });
+  await page.route('**/api/item/zone-keys?*', async r => {
+    const first = ++reads === 1;
+    if (first) await pending;
+    await r.fulfill({ json: { availability: 'ok', rows: first ? keys : [{ ...keys[0], status: 'INACTIVE' }] } });
+  });
+  await page.goto('/#dns');
+  await expect.poll(() => reads).toBe(1);
+  await page.evaluate(() => window.dispatchEvent(new Event('bx:tenant-changed')));
+  release();
+  // The account feed stays blank until the replacement dashboard has answered.
+  await page.getByRole('button', { name: 'Refresh now' }).click();
+  const row = page.locator('.quick-zones tbody tr');
+  await expect(row).toContainText('KSK 105 Retired');
+  await expect(row).not.toContainText('KSK 105 Active');
+  expect(reads).toBe(2);
+});

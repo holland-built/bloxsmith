@@ -48,7 +48,7 @@ export default function ZoneList({ zones, failed, loading, cut, via }) {
   const counted = rows.some(r => r.number)
   const shared = sharedZones(zones)
   const named = (z) => bare(z.fqdn) + (shared.has(z.id) && z.view ? ` (${z.view})` : '')
-  const heads = ['Zone','View', ...(counted ? ['Records'] : []), 'DNSSEC','Cache time','']
+  const heads = ['Zone','View', ...(counted ? ['Records'] : []), 'DNSSEC','State','Action']
   // A failed refresh also stops a form that is already open.
   const guarded = failed ? { ...target, blocked: true, off: 'Could not refresh zones. Try again once they load' } : target
   return <div className="quick-zones" data-records={counted ? '' : undefined}>
@@ -64,7 +64,7 @@ export default function ZoneList({ zones, failed, loading, cut, via }) {
           <td><a href={itemHref({kind:'zone', value:z.fqdn, id:z.id, view:z.view})}>{bare(z.fqdn)}</a></td>
           <td>{z.view || 'Not known'}</td>
           {counted && <td>{number ? Number(z.records).toLocaleString() : ''}</td>}
-          <td className="text-muted">{signingWord(z.dnssec_status)}{hasZoneKeys(z) && <ZoneKeys zone={z} compact />}</td>
+          <td className="text-muted">{signingWord(z.dnssec_status)}{hasZoneKeys(z) && <ZoneKeys zone={z} />}</td>
           <td className={status && status.tone !== 'neutral' ? 'text-warn' : 'text-muted'}>{status?.word || 'Fine'}</td>
           <td><button disabled={applying || target.blocked || !z.id || failed} title={target.off} aria-expanded={open === id}
             onClick={() => setOpen(open === id ? null : id)}>Add record</button></td>

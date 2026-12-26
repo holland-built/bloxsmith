@@ -239,6 +239,12 @@ function useViaScopeUrl(url) {
     }
   }, [scope, url])
 }
+// For reads scheduled outside useApi, report the same source in the panel.
+export function useReadVia(url, via) {
+  useViaScopeUrl(url)
+  useEffect(() => { noteVia(url, via) }, [url, via])
+}
+
 export function useWatcherCount(url) {
   return useSyncExternalStore(
     subscribeFeeds,

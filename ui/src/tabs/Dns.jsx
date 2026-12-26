@@ -744,7 +744,7 @@ function ZoneTable({ panelId, via, held, failed, issuesOnly, landing, jumpedFor,
     if (!z.cloud && !hasZoneKeys(z)) return r
     return { ...r, extra: <>
       {z.cloud && <span title={z.cloud_detail || undefined}>{z.cloud}</span>}
-      {hasZoneKeys(z) && <ZoneKeys zone={z} compact />}
+      {hasZoneKeys(z) && <ZoneKeys zone={z} />}
     </> }
   }), [base, notSigned])
   const [rows, onShown, left] = useKeptRow(read, { scope: issuesOnly })
