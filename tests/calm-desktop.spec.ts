@@ -28,7 +28,8 @@ test('Desktop dashboard and inline record preview', async ({ page }) => {
   if (process.env.EXPORT_MOCK_SCREENS) console.log('SNAPoverview='+(await page.screenshot()).toString('base64'))
   await page.getByRole('navigation',{name:'Parts'}).getByText('DNS',{exact:true}).click()
   await expect(page.locator('.quick-zones thead')).not.toContainText(/Served by|Last change|Records/)
-  await page.locator('.quick-zones button').first().click()
+  // Flagged zones are listed first (UX round 3), so the zone is picked by name.
+  await page.locator('.quick-zones tr', { hasText: 'branch.example' }).getByRole('button').first().click()
   const panel = page.locator('.inline-change')
   await expect(panel.locator('h3')).toHaveText('New record in branch.example')
   await expect(panel.locator('.zone-owner')).toContainText('.branch.example')

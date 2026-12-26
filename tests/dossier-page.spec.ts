@@ -925,7 +925,7 @@ test('search suggestions show the whole server name and IP', async ({ page }) =>
   await page.goto('/#overview');
   const dialog = await openPalette(page);
   await dialog.locator('input').fill(ip);
-  const server = dialog.getByRole('option').filter({ hasText: name });
+  const server = dialog.getByRole('option').filter({ has: page.locator('[data-palette-label]', { hasText: name }) });
   await expect(server).toContainText(`Server · ${ip}`);
   for (const part of [server.locator('[data-palette-label]'), server.locator('[data-palette-note]')]) {
     const [scroll, client, cut] = await part.evaluate((el) => [el.scrollWidth, el.clientWidth, getComputedStyle(el).textOverflow]);
