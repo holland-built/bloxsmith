@@ -16,7 +16,7 @@ export const hasZoneKeys = zone => ['SIGNED', 'ROLLOVER_IN_PROGRESS', 'UNSIGN_IN
 
 // A past change date alone never means the key was retired.
 const state = new Map([
-  ['INACTIVE', 'Retired'], ['EXPIRED', 'Retired'], ['ACTIVE', 'Active'], ['PUBLISHED', 'Ready, not yet used'],
+  ['INACTIVE', 'Retired'], ['EXPIRED', 'Retired'], ['ACTIVE', 'Active'], ['PUBLISHED', 'Published'],
 ])
 export const hasKeyStates = zone => !!zone.dnssec_keys?.length && zone.dnssec_keys.every(k => state.has(k.status))
 const tag = k => k.type + ' ' + k.key_id
@@ -36,7 +36,7 @@ export function keyLines(zone, feed, now = Date.now()) {
   for (const [name, key] of keys) {
     const at = Date.parse(key.next_rollover_event)
     const word = state.get(key.status) || (known ? 'Unknown' : '')
-    const roll = at > 0 && word !== 'Retired' ? (at <= now ? 'Key change overdue since ' : 'Next key change ') + formatDay(at) : ''
+    const roll = at > 0 && word !== 'Retired' ? (at <= now ? 'Rollover date ' : 'Next rollover ') + formatDay(at) : ''
     if (word || roll) lines.push([name + (word ? ' ' + word : ''), roll].filter(Boolean).join(' · '))
   }
   return lines.length ? lines : ['Key status unknown']

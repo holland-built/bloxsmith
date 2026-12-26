@@ -41,12 +41,12 @@ for (const failed of [false, true]) {
     await expect(other).not.toContainText('KSK');
     const check = async (part: typeof row) => {
       await expect(part).toContainText('Signed');
-      await expect(part).toContainText('Key change overdue since Dec 31, 2025');
-      await expect(part).toContainText('Next key change Jan 15, 2026');
+      await expect(part).toContainText('Rollover date Dec 31, 2025');
+      await expect(part).toContainText('Next rollover Jan 15, 2026');
       await expect(part).toContainText(failed ? "Couldn't read key status" : 'ZSK 198 Retired');
       if (!failed) {
         await expect(part).toContainText('KSK 105 Active');
-        await expect(part).toContainText('ZSK 214 Ready, not yet used');
+        await expect(part).toContainText('ZSK 214 Published');
       }
     };
     await check(row);
