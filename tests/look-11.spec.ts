@@ -159,7 +159,7 @@ for (const [what, target, why] of [['look-only', { writable: false }, 'This acco
     await expect(box.locator('[data-change-of="value"]')).toBeVisible();
     await expect(button(box, 'Make this change')).toBeDisabled();
     await expect(box.getByText(`${why}, so this change is off.`)).toBeVisible();
-    await button(box, 'Cancel').click();
+    // Delete is inside the open Edit.
     await button(box, 'Delete').click();
     await expect(button(box, 'Confirm delete')).toBeDisabled();
     await expect(box.getByText(`${why}, so the final Delete is off.`)).toBeVisible();
@@ -204,12 +204,13 @@ test('2: a late preview cannot arm another record, and a late delete check canno
   await button(box, 'Cancel').click();
 
   w.wait();
-  await button(box, 'Delete').first().click();
+  await button(box, 'Edit').first().click();
+  await button(box, 'Delete').click();
   await expect.poll(() => w.deletes.length).toBe(1);
   await page.getByRole('searchbox', { name: 'Find a record' }).fill('wiki');
-  await expect(button(box, 'Delete')).toHaveCount(1);
+  await expect(button(box, 'Edit')).toHaveCount(1);
   await page.getByRole('searchbox', { name: 'Find a record' }).fill('');
-  await expect(button(box, 'Delete')).toHaveCount(2);
+  await expect(button(box, 'Edit')).toHaveCount(2);
   w.release();
   await page.waitForTimeout(400);
   await expect(button(box, 'Confirm delete')).toHaveCount(0);
@@ -226,7 +227,8 @@ test('2: pressing twice while the answer is on its way sends one change, one del
   for (const b of await button(box, 'Delete').all()) await expect(b).toBeDisabled();
   w.release();
   await expect(box.getByText('DNS record updated.')).toBeVisible();
-  await button(box, 'Delete').first().click();
+  await button(box, 'Edit').first().click();
+  await button(box, 'Delete').click();
   await expect(button(box, 'Confirm delete')).toBeVisible();
   w.wait();
   await button(box, 'Confirm delete').dblclick();
@@ -361,12 +363,15 @@ test('4: a release shows the holder, the maker and what goes, and asks about DNS
 test('4: deleting a DNS record shows that record in full and sends only its id', async ({ page }) => {
   const w = await world(page);
   const box = await openRecords(page);
+  // Delete is inside Edit; Cancel hands focus back to Edit.
+  await button(box, 'Edit').click();
   await button(box, 'Delete').click();
   await expect(button(box, 'Cancel')).toBeFocused();
   for (const text of ['corp.example', 'Inside', 'intranet', '10.0.41.51', '300 seconds', 'Only this DNS record']) await expect(box.locator('[data-review-facts]')).toContainText(text);
   await button(box, 'Cancel').click();
-  await expect(button(box, 'Delete')).toBeFocused();
+  await expect(button(box, 'Edit')).toBeFocused();
   expect(live(w.deletes)).toEqual([]);
+  await button(box, 'Edit').click();
   await button(box, 'Delete').click();
   await button(box, 'Confirm delete').click();
   await expect(box.getByText('DNS record deleted.')).toBeVisible();

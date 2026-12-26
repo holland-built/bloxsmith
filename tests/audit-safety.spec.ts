@@ -108,10 +108,10 @@ test('2. pressing Delete twice never deletes', async ({ page }) => {
   const live = await stubDelete(page);
   const card = await openRecords(page);
   const row = rowOf(card, RECORD.dns_rdata);
-  const del = row.getByRole('button', { name: 'Delete', exact: true });
-  await del.click();
+  await askDelete(row);
   await expect(row.getByRole('button', { name: 'Confirm delete' })).toBeVisible();
-  await del.click();
+  // Delete closes the form it sits in, so it cannot be pressed a second time.
+  await expect(row.getByRole('button', { name: 'Delete', exact: true })).toHaveCount(0);
   await page.waitForTimeout(200);
   expect(live).toHaveLength(0);
 });
@@ -291,7 +291,7 @@ test('11. a failed tenant switch says why', async ({ page }) => {
 });
 
 for (const [name, open, text, action] of [
-  ['DNS record', (p: Page) => openRecords(p), RECORD.dns_rdata, 'Delete'],
+  ['DNS record', (p: Page) => openRecords(p), RECORD.dns_rdata, 'Edit'],
   ['address', (p: Page) => openAddresses(p), ADDRESS.address, 'Release'],
 ] as const) {
   test(`12. a ${name} row fits a 1024px window`, async ({ page }) => {

@@ -1019,22 +1019,24 @@ export function ManageRecordsPanel({ start = {}, ro = false }) {
           {note && <div className="text-note text-dim mb-2">{note}</div>}
           {!recordsApi.loading && !recordsApi.error && records.length === 0 && <Empty>{search.term ? 'no records match that search' : 'no records in this zone'}</Empty>}
           {records.length > 0 && (
+            <>
+            {/* Column names, on the same widths as the rows below, and above the
+                scrolling list so they stay in view. */}
+            <div data-record-heads="" className="flex flex-wrap items-center gap-2 px-2 pb-1 text-note text-muted">
+              <span className="w-[110px] shrink-0">Name</span>
+              <span className="w-[50px] shrink-0">Type</span>
+              <span className="w-[45px] shrink-0">TTL</span>
+              <span className="flex-[2] min-w-0">Value</span>
+              <span className="flex-1 min-w-0">Comment</span>
+            </div>
             <ScrollBox label="Scrollable records" className={editingId || armedId ? OPEN_BOX : undefined}>
             <div className="flex flex-col gap-1.5">
-              {/* Column names, on the same widths as the rows below. */}
-              <div data-record-heads="" className="flex flex-wrap items-center gap-2 px-2 text-note text-muted">
-                <span className="w-[110px] shrink-0">Name</span>
-                <span className="w-[50px] shrink-0">Type</span>
-                <span className="w-[45px] shrink-0">TTL</span>
-                <span className="flex-[2] min-w-0">Value</span>
-                <span className="flex-1 min-w-0">Comment</span>
-              </div>
               {records.map((row) => {
                 const editable = EDITABLE_RTYPES.includes(row.type)
                 const isEditing = editingId === row.id
                 const isArmed = armedId === row.id
                 return (
-                  <div key={row.id} className="rounded-surface border border-border p-2">
+                  <div key={row.id} data-record-row="" className="rounded-surface border border-border p-2">
                     <div className="flex flex-wrap items-center gap-2 text-copy">
                       {/* A long name (an SRV record's) wraps rather than being cut off. */}
                       <span data-record-name="" className="font-mono text-note w-[110px] shrink-0 break-all" title={row.name_in_zone || '@'}>{row.name_in_zone || '@'}</span>
@@ -1110,7 +1112,12 @@ export function ManageRecordsPanel({ start = {}, ro = false }) {
                         </PreviewApply>
                         {conflict && !change.sending && <div><Button disabled={status === 'busy'} onClick={() => readRecord(row)} label="Read this record again" /></div>}
                         <div className="border-t border-border pt-2">
-                          <Button disabled={change.sending || paged.api.kept || status === 'busy'} onClick={() => { closeEdit(); handleDeleteClick(row) }} label="Delete" />
+                          <Button disabled={change.sending || paged.api.kept || status === 'busy'} onClick={(e) => {
+                            // Focus moves to the row's Edit first, so the box's Cancel
+                            // has a button to hand it back to once this form closes.
+                            e.currentTarget.closest('[data-record-row]')?.querySelector('button')?.focus()
+                            closeEdit(); handleDeleteClick(row)
+                          }} label="Delete" />
                         </div>
                       </div>
                     )}
@@ -1119,6 +1126,7 @@ export function ManageRecordsPanel({ start = {}, ro = false }) {
               })}
             </div>
             </ScrollBox>
+            </>
           )}
           <ShowMore list={list} />
         </>

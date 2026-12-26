@@ -581,8 +581,8 @@ test('each change names its item, and a count of deletions lists only those', as
   await expect(table.getByRole('cell', { name: 'Name not recorded' })).toHaveCount(1);
   await expect(table.locator('th[scope="row"]')).toHaveCount(4);
 
-  const count = band(page, 'deletions').getByRole('button', { name: 'Show the 2 deletions by people' });
-  await count.click();
+  await band(page, 'deletions').getByRole('button', { name: 'Show the 2 deletions by people' }).click();
+  const count = band(page, 'deletions').getByRole('button', { name: 'Showing the 2 deletions by people' });
   await expect(count).toHaveAttribute('aria-pressed', 'true');
   await expect(table.locator('th[scope="row"]')).toHaveCount(2);
   await expect(table).not.toContainText('sam@example.com');
