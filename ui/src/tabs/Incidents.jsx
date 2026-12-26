@@ -1,4 +1,5 @@
 import Select from '../components/ax/Select.jsx'
+import { useOnAccountChange } from '../lib/useKept.js'
 import { useHashParams } from '../lib/hash.js'
 import { actionRows, actionTitle, actionState, rawStatus, statusOptions } from '../lib/iq.js'
 import TextInput from '../components/ax/TextInput.jsx'
@@ -140,12 +141,28 @@ export default function Incidents({ incApi }) {
   // A search pick opens the same drawer as a row click. Only accept an open
   // action in this account's list. Consume the pick once so closing sticks.
   const params = useHashParams()
+  const [checked, setChecked] = useState(null)
+  const [missing, setMissing] = useState(false)
+  useOnAccountChange(() => {
+    setMissing(false)
+    if (params.action && location.hash.startsWith('#incidents?')) history.replaceState(history.state, '', '#incidents')
+  })
+  const { data: list, refetch: refreshActions } = actionsApi
   useEffect(() => {
-    if (!params.action || !location.hash.startsWith('#incidents?') || !account.current || !actionsApi.data) return
-    const row = actionRows(actionsApi.data).find(r => String(r.id) === params.action && actionState(r).open)
+    if (!params.action || !location.hash.startsWith('#incidents?')) return
+    setMissing(false)
+    if (!account.current || actionsApi.error || !list || list.availability === 'error') return
+    const row = actionRows(list).find(r => String(r.id) === params.action)
+    // The palette may have read a newer list than this already-open page.
+    if (!row && checked !== params) {
+      let cancelled = false
+      Promise.resolve(refreshActions()).then(() => { if (!cancelled) setChecked(params) })
+      return () => { cancelled = true }
+    }
     history.replaceState(history.state, '', '#incidents')
-    if (row) setOpenAction({ id: row.id, tenant: account.tenant })
-  }, [params, account.current, account.tenant, actionsApi.data])
+    if (row && actionState(row).open) setOpenAction({ id: row.id, tenant: account.tenant })
+    else setMissing(true)
+  }, [params, account.current, account.tenant, actionsApi.error, list, checked, refreshActions])
   // FetchActions degrades to {actions:[], availability:"error"} on a
   // dead upstream — a genuinely empty tenant stays availability:"ok" with its
   // own "unavailable" NOTE string, so only the availability flag disambiguates.
@@ -171,6 +188,7 @@ export default function Incidents({ incApi }) {
         <h2 className="page-title" ref={title} tabIndex={-1}>Incidents</h2>
         <UpdatedPill api={incApi} />
       </div>
+      {missing && <p role="status" className="text-copy text-muted">This IQ action is no longer in the open list.</p>}
       <CardGrid>
         {/* The severity counts lead (owner, 2026-11-10): they sat under the
             whole Triage table, so the page's answer was the last thing on it.
@@ -986,8 +1004,8 @@ function ActionDetailDrawer({ actionId, onClose }) {
         </div>
         {detail.loading ? (
           <Skeleton h={200} />
-        ) : detail.error ? (
-          <FeedUnavailable label="Couldn't load Action detail" reason={detail.error.message || undefined} />
+        ) : detail.error || detail.data?.unavailable ? (
+          <FeedUnavailable label="Couldn't load Action detail" reason={detail.error?.message || detail.data.unavailable} onRetry={detail.refetch} />
         ) : !action ? (
           <Empty>action not found</Empty>
         ) : (

@@ -26,7 +26,11 @@ export default function Palette({ tabs, jobs = [], opens, onPick, search, onClos
   const pickedRef = useRef(false)
 
   const { data } = useApi('/api/data')
-  const iq = useApi(opens && !opens('incidents') ? null : '/api/actions')
+  const showIQ = !opens || opens('incidents')
+  const iq = useApi(showIQ ? '/api/actions' : null)
+  const iqNote = !showIQ || !q.trim() ? '' : iq.loading ? 'Checking IQ actions…'
+    : iq.error || iq.data?.availability === 'error' ? "Couldn't read IQ actions."
+    : iq.data?.actions_truncated ? 'Only some IQ actions were read.' : ''
   const actions = useMemo(() => actionRows(iq.data), [iq.data])
   const { hits, says } = useMemo(() => searchHits(tabs, jobs, q, opens, data, actions), [tabs, jobs, q, opens, data, actions])
 
@@ -84,6 +88,7 @@ export default function Palette({ tabs, jobs = [], opens, onPick, search, onClos
           aria-activedescendant={hits[idx] ? `palette-opt-${hits[idx].id}` : undefined}
           className={`w-full px-4 py-3 bg-transparent text-txt text-copy outline-none border-b border-line-2 ${FOCUS_RING}`}
         />
+        {iqNote && <p role="status" className="px-4 py-1 text-note text-muted">{iqNote}</p>}
         <div id="palette-list" role="listbox" aria-label="Results" className="max-h-[300px] overflow-auto py-1">
           {hits.length === 0 && <div className="px-4 py-3 text-muted text-copy">{says ?? 'No match'}</div>}
           {hits.map((t, i) => (

@@ -24,8 +24,8 @@
           - text: other.example. Cache time too short · 5 minutes · DNSSEC not signed
           - strong: 3 records
       - listitem:
-        - button "baseline.example. 1 hour · DNSSEC signed KSK 42 active 12 records":
-          - text: baseline.example. 1 hour · DNSSEC signed KSK 42 active
+        - button "baseline.example. No issues · 1 hour · DNSSEC signed KSK 42 active 12 records":
+          - text: baseline.example. No issues · 1 hour · DNSSEC signed KSK 42 active
           - strong: 12 records
     - status: 2 of 2, sorted by Issues, most first.
   - region "other.example. details":

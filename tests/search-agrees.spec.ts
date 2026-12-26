@@ -125,3 +125,24 @@ test('Cmd+K opens an open IQ action by title and IP without offering a job or ch
   await expect(page).toHaveURL(/#network$/);
   expect(writes).toEqual([]);
 });
+
+test('an IQ pick survives a failed list read and a retry', async ({ page }) => {
+  let reads = 0;
+  await page.route('**/api/actions', route => {
+    if (++reads === 2) return route.fulfill({ json: { availability: 'error', actions: [] } });
+    return route.fallback();
+  });
+  await page.goto('/#dns');
+  const dialog = await openPalette(page);
+  await dialog.getByRole('combobox').fill('baseline.example');
+  await dialog.getByRole('option', { name: /IQ action/ }).click();
+  const queue = page.locator('[data-panel-id="incidents-soc-queue"]');
+  await queue.getByRole('button', { name: 'Try again' }).click();
+  await expect(page.getByRole('dialog', { name: 'Action detail' })).toContainText('baseline-action-1');
+});
+
+test('a closed IQ action from a stale search does not open', async ({ page }) => {
+  await page.goto('/#incidents?action=baseline-action-2');
+  await expect(page.getByText('This IQ action is no longer in the open list.')).toBeVisible();
+  await expect(page.getByRole('dialog', { name: 'Action detail' })).toHaveCount(0);
+});

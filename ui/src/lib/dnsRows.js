@@ -90,7 +90,7 @@ export function zoneRows(zones, { notSigned = false } = {}) {
       return {
         id: n ? `${base}#${n}` : base,
         title: z.fqdn || 'Name not known',
-        note: [status?.word ?? (z.dnssec_status ? null : 'No issues'), ttl !== null ? cacheTime(ttl) : notSigned ? null : 'no cache time published',
+        note: [status?.word ?? 'No issues', ttl !== null ? cacheTime(ttl) : notSigned ? null : 'no cache time published',
           notSigned ? null : 'DNSSEC ' + signingWord(z.dnssec_status).toLowerCase()].filter(Boolean).join(' · '),
         // What tells the same name in two views apart.
         where: views.size > 1 ? z.view || 'View not known' : null,

@@ -87,7 +87,6 @@ function matchingItems(data, query) {
   return [...exact, ...aliases, ...partial].slice(0, 12)
 }
 
-
 // Keep IQ results separate from the inventory cap. An exact IP must survive
 // even when the first dozen matches are longer addresses with the same prefix.
 function matchingActions(actions, query) {
@@ -95,7 +94,8 @@ function matchingActions(actions, query) {
   for (const action of actions) {
     if (!action?.id || !actionState(action).open) continue
     const title = actionTitle(action)
-    const targets = [action.affected, action.name, action.ip, action.ip_address, action.hostname].flat()
+    const targets = [action.affected, action].flat()
+      .flatMap(v => typeof v === 'string' ? v : [v?.name, v?.ip, v?.ip_address, v?.hostname, v?.fqdn])
       .filter(v => typeof v === 'string' && v && v !== title)
     const fields = [String(title), ...targets].map(v => v.toLowerCase())
     if (!fields.some(v => v.includes(query))) continue

@@ -112,6 +112,8 @@ test('only open IQ actions match a title, name or affected IP, even without inve
   }
   assert.equal(searchHits([], [], 'edge', () => false, null, actions).hits.length, 0)
   assert.equal(searchHits([], [], '', undefined, null, actions).hits.length, 0)
+  const nested = { ...action, affected: [{ name: 'ns.example', ip: '192.0.2.5' }] }
+  for (const q of ['ns.example', '192.0.2.5']) assert.equal(searchHits([], [], q, undefined, null, [nested]).hits[0].hash, 'incidents?action=a-1')
   const many = Array.from({ length: 15 }, (_, i) => ({ ...action, id: i, affected: '192.0.2.40' }))
   assert.equal(searchHits([], [], action.affected, undefined, null, [...many, action]).hits[0].hash, 'incidents?action=a-1')
 })

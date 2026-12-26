@@ -51,6 +51,14 @@ for (const failed of [false, true]) {
     await check(item);
     await expect(item.locator('[data-via]')).toContainText(via.why);
     await page.goBack();
+    await page.getByRole('tab', { name: 'Zone details' }).click();
+    const details = page.locator('[data-panel-id="dns-zones"]');
+    const external = details.locator('[data-ev-row]').filter({ hasText: 'External' });
+    await expect(external).toContainText('DNSSEC signed');
+    await external.click();
+    await expect(details.locator('.dns-zone')).toContainText(failed ? "Couldn't read key status" : 'ZSK 198 expired');
+    await expect(details.locator('[data-via]')).toContainText(via.why);
+    await page.getByRole('tab', { name: 'Zones', exact: true }).click();
     await other.getByRole('link').click();
     await expect(item).toContainText('Not signed');
     await expect(item).not.toContainText('KSK');
