@@ -1,5 +1,6 @@
 import { Fragment, lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import TextInput from '../components/ax/TextInput.jsx'
+import Select from '../components/ax/Select.jsx'
 import { MACHINE_TEXT } from '../lib/machineText.js'
 import { Drawer } from '../components/ax/Dialog.jsx'
 import Button from '../components/ax/Button.jsx'
@@ -9,7 +10,7 @@ import { ReadOnlyNote } from '../components/kit.jsx'
 import { useChartTheme } from '../components/ui.jsx'
 import { useReadOnly } from '../lib/writeTarget.js'
 import { isWebsite, siteOf, useBlock } from '../lib/websiteBlock.js'
-import { eventRows, leadOf, nameGroups, nothingLine, riskRank, seriousLeftOut, showAllWords, summaryLine } from '../lib/securityEvents.js'
+import { eventRows, filterGroups, filterPlaceholder, leadOf, nameGroups, nothingLine, responseWords, riskRank, rowMatches, seriousLeftOut, showAllWords, summaryLine } from '../lib/securityEvents.js'
 import { countedOf, sampleScopeNote, shownNote } from '../lib/sampleCount.js'
 import { setHashParams } from '../lib/hash.js'
 import './Security.css'
@@ -32,6 +33,7 @@ const isBlockedAction = (v) => String(v ?? '').toLowerCase() === 'block'
 export default function SecurityList({ hub, events, ids, landing, acks, setAcks, checked, links, covered }) {
   const ro = useReadOnly()
   const [filter, setFilter] = useState('')
+  const [response, setResponse] = useState('') // Blocked, Logged: '' is every response
   const [open, setOpen] = useState(null) // the name whose details are open
   const [picked, setPicked] = useState(null) // the request in it somebody chose
   const [all, setAll] = useState(false)
@@ -43,13 +45,16 @@ export default function SecurityList({ hub, events, ids, landing, acks, setAcks,
     return nameGroups(eventRows(events, { ids, keep, seen: acks }))
   }, [events, ids, landing, acks])
   const q = filter.trim().toLowerCase()
-  const hit = (r) => [r.title, ...r.find].some((s) => String(s || '').toLowerCase().includes(q))
-  const rows = q ? groups.filter((g) => g.rows.some(hit)) : groups
+  // The text also matches the response ("blocked"), and Blocked or Logged can be picked on its own.
+  const hit = (r) => rowMatches(r, { q, response })
+  const narrowed = !!q || !!response
+  const rows = filterGroups(groups, { q, response })
+  const answers = responseWords(groups)
   const visible = all ? rows : rows.slice(0, FIRST)
   // The request the details describe: the one picked, else the most serious
   // newest one the search matched (a device search opens that device's).
   // A pick holds for the search it was made under; a new search drops it.
-  const shownOf = (g) => g.rows.find((r) => r.id === picked?.id && picked.q === q) ?? (q ? leadOf(g.rows.filter(hit)) : g.lead)
+  const shownOf = (g) => g.rows.find((r) => r.id === picked?.id && picked.q === q) ?? (narrowed ? leadOf(g.rows.filter(hit)) : g.lead)
   const toggle = (id) => { setOpen(open === id ? null : id); setPicked(null) }
 
   // Seen marks the one request on screen, not every request for the name.
@@ -83,7 +88,7 @@ export default function SecurityList({ hub, events, ids, landing, acks, setAcks,
   const shown = !dead && shownNote(d, 'events', covered)
   const scope = !dead && sampleScopeNote(d, 'events')
   // On a landing the line on top already says why there are none.
-  const empty = groups.length ? `No names match “${filter.trim()}”.` : landing ? null : nothingLine(d)
+  const empty = groups.length ? `No names match${q ? ` “${filter.trim()}”` : ''}${response ? `${q ? ',' : ''} ${response.toLowerCase()} only` : ''}.` : landing ? null : nothingLine(d)
 
   // Overview's link lands here: once per arrival, after the list has loaded,
   // the focus moves to it, so a later read never moves the page.
@@ -99,7 +104,14 @@ export default function SecurityList({ hub, events, ids, landing, acks, setAcks,
   return (
     <div className="sec-calm" data-sec-list="" ref={boxRef} tabIndex={-1}>
       <div className="sec-bar">
-        <TextInput {...MACHINE_TEXT} placeholder="Filter names or devices" aria-label="Filter names or devices" value={filter} onChange={(e) => setFilter(e.target.value)} />
+        {/* The box names its scope: on a busy hour it looks only at the newest events listed (UX round 4). */}
+        <TextInput {...MACHINE_TEXT} placeholder={filterPlaceholder(d)} aria-label="Filter names or devices" value={filter} onChange={(e) => setFilter(e.target.value)} />
+        {answers.length > 1 && (
+          <Select aria-label="Response" value={response} onChange={(e) => setResponse(e.target.value)} data-sec-response="">
+            <option value="">Blocked and logged</option>
+            {answers.map((w) => <option key={w} value={w}>{w} only</option>)}
+          </Select>
+        )}
         <span role={landing ? 'status' : undefined} data-sec-summary="" data-landing-filter={landing ? '' : undefined}>
           {line}
           {landing && <>{' · '}<button type="button" onClick={() => setHashParams('security', {})}>Show all</button></>}
@@ -119,7 +131,8 @@ export default function SecurityList({ hub, events, ids, landing, acks, setAcks,
               <Fragment key={g.id}>
                 <tr className={open === g.id ? 'selected' : undefined} data-sec-row={g.title}
                   onClick={(e) => { if (!e.target.closest('a,button')) toggle(g.id) }}>
-                  <td><ItemLink kind="address" value={g.lead.event.qname || null}>{g.title}</ItemLink></td>
+                  {/* The name opens its details here; looking it up is a link inside them (UX round 4). */}
+                  <td><button type="button" className="sec-name" data-sec-name={g.id} aria-expanded={open === g.id} onClick={() => toggle(g.id)}>{g.title}</button></td>
                   <td className={`sec-risk-${tone(g.rank)}`}>{g.risk}</td>
                   <td>{g.response}{g.seen ? <span className="sec-seen"> · Seen</span> : null}</td>
                   <td>{g.count}</td>
@@ -212,9 +225,10 @@ function EventDetail({ group, row, onPick, checked, ro, onSeen, onOpen }) {
       ]} />
       <div className="sec-actions">
         <Button onClick={() => onSeen(row)} aria-pressed={row.seen} label={row.seen ? 'Mark as not seen' : 'Mark as seen'} />
-        <BlockCell domain={name} policyBlocked={stopped} account={ro} onOpen={onOpen} />
         {name && <ItemLink kind="address" value={name}>Look up {website ? 'this website' : 'this address'}</ItemLink>}
         {row.device && <ItemLink kind="address" value={row.device}>Look up the device now</ItemLink>}
+        {/* Block changes Infoblox, so it stands apart from the lookups (UX round 4). */}
+        <span className="sec-change" data-sec-change=""><BlockCell domain={name} policyBlocked={stopped} account={ro} onOpen={onOpen} /></span>
       </div>
       {!website && <p className="sec-small">This event has no website name, so there is nothing to block.</p>}
       <p className="sec-small">Seen is for this visit only. It changes nothing in Infoblox and does not block anything.{row.device ? ' “Now” opens what has that device name or address today, which may be another device.' : ''}</p>

@@ -12,7 +12,9 @@
 .sec-calm th { text-align: left; font-weight: 500; color: var(--color-muted); font-size: var(--text-copy); padding: 10px 16px; background: var(--color-card, #f5f5f7) }
 .sec-calm td { padding: 11px 16px; border-top: 1px solid var(--color-card-border); vertical-align: middle }
 .sec-calm tbody tr:not(.sec-panel) { cursor: pointer }
-.sec-calm tr:not(.sec-panel) > td:first-child a { font-weight: 500; overflow-wrap: anywhere }
+.sec-calm tr:not(.sec-panel) > td:first-child :is(a, button) { font-weight: 500; overflow-wrap: anywhere; text-align: left }
+.sec-calm .sec-name { display: inline-flex; align-items: center; min-height: 24px }
+.sec-calm .sec-name:hover { text-decoration: underline }
 .sec-calm tr:not(.sec-panel) > td:nth-child(4) { white-space: nowrap; font-variant-numeric: tabular-nums }
 .sec-calm tr:not(.sec-panel) > td:last-child { width: 1%; text-align: right; white-space: nowrap }
 .sec-calm tr:not(.sec-panel) > td:last-child button { font-weight: 500; min-height: 24px }
@@ -37,6 +39,9 @@
 .sec-others { display: flex; flex-wrap: wrap; gap: 2px 12px; font-weight: 400 }
 .sec-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; margin-top: 14px }
 .sec-actions > a, .sec-actions .sec-block { display: inline-flex; align-items: center; min-height: 24px }
+/* Block sits apart at the end, after a rule, away from the lookups. */
+.sec-change { margin-left: auto; padding-left: 20px; border-left: 1px solid var(--color-card-border) }
+.sec-change:empty { display: none }
 .sec-small { margin-top: 10px; color: var(--color-muted); font-size: var(--text-hint) }
 .sec-open [data-read-only-note] { margin-top: 10px }
 

@@ -198,3 +198,31 @@ export function nothingLine(d) {
 
 /** "Latest requests and Threat events by hour". */
 export const sayList = (names) => (names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`)
+
+/**
+ * Whether one request matches the Requests filter: the text in its name,
+ * device, network, threat list, indicator, risk or response ("blocked"), and
+ * the one response picked, if any (UX round 4).
+ */
+export function rowMatches(r, { q = '', response = '' } = {}) {
+  const needle = String(q).trim().toLowerCase()
+  if (response && r.response.word !== response) return false
+  return !needle || [r.title, r.response.word, ...r.find].some((s) => String(s || '').toLowerCase().includes(needle))
+}
+
+/** The names with at least one request that matches. */
+export function filterGroups(groups, filter = {}) {
+  return (groups ?? []).filter((g) => g.rows.some((r) => rowMatches(r, filter)))
+}
+
+/** The responses the listed requests have, for the response filter: "Blocked", "Logged". */
+export function responseWords(groups) {
+  return [...new Set((groups ?? []).flatMap((g) => g.rows.map((r) => r.response.word)))].sort()
+}
+
+/** The filter box's words: a sample says it looks only at the events listed. */
+export function filterPlaceholder(d) {
+  if (!isSample(d)) return 'Filter names or devices'
+  const listed = Number.isFinite(d?.returned) ? d.returned : Array.isArray(d?.events) ? d.events.length : 0
+  return `Filter the newest ${n(listed)} events`
+}
