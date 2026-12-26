@@ -55,6 +55,8 @@
 
 /* What sits at the right end of the title line: a search box, one button, one status. */
 .page-end { margin-inline-start: auto; display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+/* With the title in the top bar, a title line whose controls drew nothing takes no room. */
+.page-head-end:not(:has(.page-end > *)) { display: none; }
 
 /* ---------- the one table every list page uses: hairlines, grey group rows, no card ---------- */
 .calm { width: 100%; border-collapse: collapse; font-size: var(--text-body); font-variant-numeric: tabular-nums; }

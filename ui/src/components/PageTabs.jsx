@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import './PageTabs.css'
+import { TabsEndSlot } from './pageSlots.js'
 
 // Keep the panel shell for aria-controls, and its contents after the first visit.
 function TabPanel({ active, children, ...props }) {
@@ -27,6 +28,7 @@ export default function PageTabs({ tabs, label, value, onChange, children: page 
   // A lazy route can briefly hide the tablist and drop keyboard focus.
   // Restore it only for a choice made here, never for a bookmark or Back.
   const pending = useRef(null)
+  const [end, setEnd] = useState(null)
   const list = useRef(null)
   function choose(id) {
     if (!onChange) return select(id)
@@ -53,6 +55,7 @@ export default function PageTabs({ tabs, label, value, onChange, children: page 
 
   return (
     <>
+      <div className="page-tabs-row">
       <div ref={list} role="tablist" className="page-tabs" aria-label={label}>
         {tabs.map(({ id, name, failed }, index) => (
           <button key={id} type="button" role="tab" id={`${prefix}-tab-${id}`} aria-controls={panelId(id)}
@@ -62,10 +65,15 @@ export default function PageTabs({ tabs, label, value, onChange, children: page 
           </button>
         ))}
       </div>
+      {/* The page's own title-line controls land here (PageTitle's `end`). */}
+      <div ref={setEnd} className="page-tabs-end" />
+      </div>
+      <TabsEndSlot value={end}>
       {value ? <div role="tabpanel" tabIndex={0} id={panelId(active)} aria-labelledby={`${prefix}-tab-${active}`}>{page}</div>
         : tabs.map(({ id, children }) => (
         <TabPanel key={id} id={`${prefix}-panel-${id}`} aria-labelledby={`${prefix}-tab-${id}`} active={active === id}>{children}</TabPanel>
       ))}
+      </TabsEndSlot>
     </>
   )
 }

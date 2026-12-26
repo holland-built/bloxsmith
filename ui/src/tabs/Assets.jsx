@@ -20,6 +20,7 @@ import { historyAddress } from '../lib/historyAddress.js'
 import { periodLine } from '../lib/ipHistory.js'
 import { PageTitle } from '../components/kit.jsx'
 import UpdatedPill from './UpdatedPill.jsx'
+import CalmTime from '../components/CalmTime.jsx'
 import { MACHINE_TEXT } from '../lib/machineText.js'
 import { formatTime, formatWhen } from '../lib/dates.js'
 import { countOf } from '../lib/plainWords.js'
@@ -216,10 +217,13 @@ export default function Assets() {
   const missing = (api) => (failedRead(api) ? "Couldn't read it" : null)
 
   return (
-    <div className="w-full px-6 py-5">
+    <div className="w-full px-8 pt-7 pb-5">
       {/* An answer that says it failed is not an update. */}
       <PageTitle className="mb-4" end={<UpdatedPill
         api={list.data?.availability === 'error' ? { ...list, data: null, error: list.error ?? new Error(list.data.reason) } : list} />}>Devices</PageTitle>
+      {/* "Updated just now" beside the search, as on the five main pages (UX round 3, B 1).
+          Only for a read that worked: a failed one is said on the page instead. */}
+      <CalmTime at={!list.error && list.data && list.data.availability !== 'error' ? list.readAtRef.current : null} />
       <PanelTabs label="Devices" request={JSON.stringify([hp, repeat])}
         target={picked === location.hash || hp.managed ? 'assets-list' : gap ? 'assets-coverage' : type ? 'assets-filter-bar' : null} tabs={[
           { id: 'devices', name: 'Devices', panels: [devices] },

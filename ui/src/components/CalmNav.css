@@ -25,6 +25,12 @@
 .calm-frame .search span { flex: 1; }
 .calm-frame kbd { font-size:var(--text-hint);font-weight:500;line-height:18px; color: var(--quiet); border: 1px solid var(--line); border-radius: 6px; padding: 0 6px; background: var(--card); }
 .calm-frame .updated { color: var(--quiet); font-size:var(--text-copy); white-space: nowrap; }
+/* The search box lands in the same place on every page (UX round 3, B 1):
+   the time beside it keeps one width whether a page says it or not, and a
+   longer time wraps inside it rather than pushing the search left. */
+@media (min-width: 640px) {
+  .calm-frame .updated { flex: 0 0 150px; white-space: normal; line-height: 18px; }
+}
 
 .calm-frame .brand, .inline-change h3 { --text-body:16px }
 

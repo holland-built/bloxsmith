@@ -1,5 +1,4 @@
 - main "Devices page":
-  - heading "Devices" [level=1]
   - tablist "Devices":
     - tab "Devices" [selected]
     - tab "Coverage"

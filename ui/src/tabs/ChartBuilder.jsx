@@ -602,7 +602,7 @@ export default function ChartBuilder() {
   }
   const restart = (p) => { anew.current = true; own.current = ''; setHashParams('chart', p) }
   return (
-    <div className="w-full px-6 py-5">
+    <div className="w-full px-8 pb-5">
       <PageTitle className="mb-4" end={<Switch checked={cube} onChange={setCubeNames} label="Show technical names" />}>Charts</PageTitle>
       {left?.n === form.n && <p role={left.failed ? 'alert' : 'status'} className={`mb-4 ${left.failed ? 'text-crit' : ''}`}>{left.text}</p>}
       {!shown && (options.loading ? <Skeleton h={220} /> : <FeedUnavailable label="The chart menus could not be loaded" />)}

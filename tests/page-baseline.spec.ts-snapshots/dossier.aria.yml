@@ -1,5 +1,4 @@
 - main "Search result page":
-  - heading "Search result — everything about baseline.example" [level=1]
   - status: "Devices: loaded. DNS records: loaded. IP address management: not applicable. Threat intel: loaded. Recent changes: not applicable. Traffic (Kentik): not applicable. All sources have answered."
   - text: Search everything
   - textbox "Search everything": baseline.example

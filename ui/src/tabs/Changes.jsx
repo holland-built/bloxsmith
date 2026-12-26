@@ -1,4 +1,5 @@
 import HistoryItem from '../components/HistoryItem.jsx'
+import CalmTime from '../components/CalmTime.jsx'
 import StatusDot from '../components/ax/StatusDot.jsx'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { FeedUnavailable, Skeleton } from '../components/ui.jsx'
@@ -104,7 +105,7 @@ function History({ who }) {
   }, [])
 
   const url = `/api/csp-audit?since=${encodeURIComponent(since)}`
-  const { data, error, loading } = useApi(yesterday ? null : url, { poll: POLL_MS })
+  const { data, error, loading, readAtRef } = useApi(yesterday ? null : url, { poll: POLL_MS })
   const people = useApi(yesterday ? null : `/api/csp-audit?kind=people&since=${encodeURIComponent(since)}`, { poll: POLL_MS, coldMs: SLOW_COLD_TIMEOUT_MS })
 
   // "Load earlier" reads the changes before the oldest one listed (UX round 3).
@@ -150,8 +151,10 @@ function History({ who }) {
   const worth = worthNote(peopleState, peopleRefused, band, peopleCap.capped)
 
   return (
-    <div className="w-full px-6 py-5 flex flex-col gap-4">
+    <div className="w-full px-8 pb-5 flex flex-col gap-4">
       <PageTitle end={<>{!yesterday && <FindChange value={find} onChange={v => { setActor(''); setFind(v) }} />}</>}>History</PageTitle>
+      {/* "Updated just now" beside the search, as on the five main pages (UX round 3, B 1). */}
+      {!yesterday && <CalmTime at={!error && data && data.status !== 'error' ? readAtRef.current : null} />}
       <div className="chg-line-top">
         {/* The window the page can honestly claim leads the line: "Last 24 hours"
             only when the feed was not cut off at its row limit, and no claim at

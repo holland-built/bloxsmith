@@ -220,7 +220,7 @@ export default function Made() {
   }, [view])
 
   return (
-    <div ref={page} className="w-full px-6 py-5 flex flex-col gap-4">
+    <div ref={page} className="w-full px-8 pb-5 flex flex-col gap-4">
       {other ? <DeleteAnother key={JSON.stringify([account, params.kind, params.q, params.id])} start={params} onAccount={moved} left={left} /> : <List gone={view === 'gone'} />}
     </div>
   )

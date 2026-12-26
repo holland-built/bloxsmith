@@ -1,4 +1,4 @@
-.health-report { padding: 20px 24px; color: var(--color-txt); font-size: var(--text-copy); line-height: 1.5; overflow-wrap: anywhere; min-width: 0 }
+.health-report { padding: 0 32px 20px; color: var(--color-txt); font-size: var(--text-copy); line-height: 1.5; overflow-wrap: anywhere; min-width: 0 }
 .health-report h2, .health-report h3 { font-size: var(--text-copy); font-weight: 600 }
 .health-report h2 { margin-bottom: 8px }
 .health-report > section, .health-report > div:not(.page-head), .hr-rest:not(.rp-folds) > *, .hr-verdict { margin-top: 24px }

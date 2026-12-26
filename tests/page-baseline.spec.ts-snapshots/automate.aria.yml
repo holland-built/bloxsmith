@@ -1,5 +1,4 @@
 - main "Make a change page":
-  - heading "Make a change" [level=1]
   - region "Reserve an IP":
     - region "Do a job":
       - list "Steps":

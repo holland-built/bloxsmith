@@ -162,7 +162,7 @@ function CheckSetup({ account }) {
   // "Show every check" opens the whole list with no search left from before.
   const fresh = params.all === '1'
   return (
-    <div className="w-full px-6 py-5">
+    <div className="w-full px-8 pb-5">
       <div className="ov-look">
         <PageTitle end={<UpdatedPill api={api} />}>Setup check</PageTitle>
         <ReportFacts reads="Servers, DHCP pairs, DNS settings and risky DNS records" account={account}

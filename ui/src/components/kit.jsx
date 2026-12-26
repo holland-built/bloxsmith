@@ -5,7 +5,9 @@ import TextInput from './ax/TextInput.jsx'
 // Colours come only from tokens in index.css, so both themes and the contrast
 // tests cover them. Red means critical, amber means warning and green means
 // healthy, the same meaning the charts already use.
-import { useEffect, useId, useRef, useState } from 'react'
+import { useContext, useEffect, useId, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
+import { TabsEndSlot, TitleSlot } from './pageSlots.js'
 import { FieldError, FIELD_CLS, FOCUS_RING } from './ui.jsx'
 import { jumpToPanel } from '../lib/jumpToPanel.js'
 import { MACHINE_TEXT } from '../lib/machineText.js'
@@ -97,8 +99,19 @@ export function HeadlineStrip({ items, label }) {
 // important so no page's own stylesheet can move it again; spacing stays the
 // page's (className). The other pages of the same part are links beside it.
 // `end` goes at the right end of the line: a search box, one button, one status.
+// In the app the title goes up into the top bar (owner's pick, UX round 3, B 1),
+// as the five main pages' titles do, and `end` goes to the right end of the
+// page's tab row when the page has one; otherwise it keeps a line of its own.
 export function PageTitle({ children, className = '', id, end }) {
-  return <div className={`page-head ${className}`}><h1 id={id} className="page-title">{children}</h1>{end && <div className="page-end">{end}</div>}</div>
+  const slot = useContext(TitleSlot)
+  const tabsEnd = useContext(TabsEndSlot)
+  const h1 = <h1 id={id} className="page-title">{children}</h1>
+  if (!slot) return <div className={`page-head ${className}`}>{h1}{end && <div className="page-end">{end}</div>}</div>
+  const tail = end && <div className="page-end" data-page-end="">{end}</div>
+  return <>
+    {createPortal(h1, slot)}
+    {tail && (tabsEnd ? createPortal(tail, tabsEnd) : <div className={`page-head page-head-end ${className}`}>{tail}</div>)}
+  </>
 }
 
 /** One line saying the tenant is read-only and what still works. */

@@ -1,10 +1,21 @@
+/* The tabs and, at the row's right end, the page's own search box (PageTitle's `end`). */
+.page-tabs-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px 24px;
+  margin-bottom: 24px;
+  border-bottom: 1px solid var(--color-card-border);
+}
 .page-tabs {
   display: flex;
   flex-wrap: wrap;
   gap: 4px 28px;
-  margin-bottom: 24px;
-  border-bottom: 1px solid var(--color-card-border);
+  margin-right: auto;
 }
+/* As tall as a tab, so a search box here never makes the row taller than DNS's. */
+.page-tabs-end { display: flex; align-items: center; height: 42px }
+.page-tabs-end:empty { display: none }
 .page-tabs button {
   min-height: 42px;
   font-size: var(--text-copy);
@@ -23,7 +34,7 @@
 .page-tabs span { color: var(--color-crit); font-size: var(--text-hint) }
 .page-panels > * { grid-column: 1 / -1 !important }
 
-.frame-main > .page-tabs { margin: 12px 32px 0 }
-@media (max-width: 1199px) { .frame-main > .page-tabs { margin-inline: 20px } }
-@media (max-width: 639px) { .frame-main > .page-tabs { margin-inline: 8px } }
-@media print { .frame-main > .page-tabs { display: none } }
+/* The tab row starts where the five main pages' own tabs start (px-8 pt-7). */
+.frame-main > .page-tabs-row { margin: 28px 32px 24px }
+@media (max-width: 639px) { .frame-main > .page-tabs-row { margin-inline: 8px } }
+@media print { .frame-main > .page-tabs-row { display: none } }

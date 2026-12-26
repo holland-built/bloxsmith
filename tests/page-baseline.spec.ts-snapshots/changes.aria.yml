@@ -4,10 +4,9 @@
     - tab "Made in Bloxsmith"
     - tab "Deleted"
     - tab "Audit log"
+  - search:
+    - searchbox "Find a change"
   - tabpanel "History":
-    - heading "History" [level=1]
-    - search:
-      - searchbox "Find a change"
     - text: /Since \d+:\d+ [AP]M only \(last 6 hours\)/
     - button "Load earlier"
     - group "Which changes":
