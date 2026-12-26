@@ -218,7 +218,8 @@ test('Security: the events panel is by hour, with plain totals and no colour key
   await open(page, 'security');
   await page.getByRole('tab', { name: /^Threats/ }).click();
   const card = page.locator('[data-panel-id="security-threat-events"]');
-  await expect(card.getByRole('heading', { name: 'Threat Events by hour' })).toBeVisible({ timeout: 20_000 });
+  // Titled for what it draws: "Latest 2 events by hour" when it draws fewer than were counted.
+  await expect(card.getByRole('heading', { name: /events by hour/i })).toBeVisible({ timeout: 20_000 });
   await expect(card.getByText('High', { exact: false }).first()).toBeVisible();
   await expect(card.locator('i.rounded-mark')).toHaveCount(0);
 });
