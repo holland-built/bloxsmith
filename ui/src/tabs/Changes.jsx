@@ -3,20 +3,18 @@ import CalmTime from '../components/CalmTime.jsx'
 import StatusDot from '../components/ax/StatusDot.jsx'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { FeedUnavailable, Skeleton } from '../components/ui.jsx'
-import { NO_PERMISSION, SLOW_COLD_TIMEOUT_MS, useApi, useReadVia } from '../lib/api.js'
+import { NO_PERMISSION, SLOW_COLD_TIMEOUT_MS, useApi } from '../lib/api.js'
 import {
   NOT_ENOUGH_HISTORY,
   OOH_END_HOUR,
   OOH_START_HOUR,
-  ROW_CAP,
   automatedLine,
   bandRows,
   capNotice,
-  earlierUrl,
   feedParts,
   historyFeed,
   hasId,
-  withPeople,
+  readRows,
   emptyFeedWords,
   feedState,
   formatClock,
@@ -34,7 +32,6 @@ import {
 } from '../lib/changes.js'
 import Tip from '../components/Tip.jsx'
 import { actionWord, changeWords, isAutomatic, resourceWord, resultWord, whoKindWord, whoName } from '../lib/auditWords.js'
-import { authFetch } from '../lib/authFetch.js'
 import { PROBLEM_SEV, SEV_WORD } from '../lib/severity.js'
 import './Overview.css'
 import '../components/automation.css'
@@ -103,34 +100,16 @@ function History({ who }) {
   }, [])
 
   const url = `/api/csp-audit?since=${encodeURIComponent(since)}`
-  const { data, error, loading, readAtRef } = useApi(yesterday ? null : url, { poll: POLL_MS, keepEveryRead: true })
-  const people = useApi(yesterday ? null : `/api/csp-audit?kind=people&since=${encodeURIComponent(since)}`, { poll: POLL_MS, keepEveryRead: true, coldMs: SLOW_COLD_TIMEOUT_MS })
+  const { data, error, loading, readAtRef } = useApi(yesterday ? null : url, { poll: POLL_MS })
+  const people = useApi(yesterday ? null : `/api/csp-audit?kind=people&since=${encodeURIComponent(since)}`, { poll: POLL_MS, coldMs: SLOW_COLD_TIMEOUT_MS })
 
-  // Keep the entire first response so a poll cannot hide missing page metadata.
-  const NONE = { until: '', first: null, pages: [], via: null, busy: false, failed: false }
-  const [earlier, setEarlier] = useState(NONE)
-  const feed = useMemo(() => historyFeed({ page: data, earlier: earlier.until ? earlier : null }), [data, earlier])
-  if (earlier.until && !earlier.busy && data && !feed.keep) setEarlier(NONE)
-  const joined = !!earlier.until && feed.keep
+  // Each refresh replaces the list with that read's rows. Nothing is kept from
+  // an earlier read or joined from the people read, so no change is repeated
+  // or lost between reads.
+  const feed = useMemo(() => historyFeed({ page: data }), [data])
   const rows = useMemo(() => withinWindow(feed.rows, nowMs), [feed, nowMs])
-  const loadEarlier = async () => {
-    if (earlier.busy || !feed.canLoadEarlier) return
-    const from = earlier.until ? earlier : { ...NONE, until: data.until, first: data }
-    const offset = from.first.rows.length + from.pages.reduce((n, p) => n + p.rows.length, 0)
-    const url = earlierUrl(since, from.until, offset)
-    if (!url) return
-    setEarlier({ ...from, busy: true, failed: false })
-    const { ok, data: more } = await authFetch(url, { cache: 'no-store' })
-    setEarlier(ok && more?.status !== 'error' && Array.isArray(more?.rows)
-      ? { ...from, pages: [...from.pages, more], via: more._via ?? null, busy: false, failed: false }
-      : { ...from, busy: false, failed: true })
-  }
-  // Which way the earlier pages were read, and why not the MCP, on the bottom
-  // line. One key for every earlier page, cleared when the list goes back to
-  // the newest page and when History closes.
-  useReadVia('/api/csp-audit#earlier', joined ? earlier.via : null, { clearOnLeave: true })
   const automated = useMemo(() => automatedLine(rows), [rows])
-  const peopleRows = useMemo(() => withinWindow(people.data?.rows, nowMs), [people.data, nowMs])
+  const peopleRows = useMemo(() => withinWindow(readRows(people.data), nowMs), [people.data, nowMs])
   const peopleCut = people.data?.truncated === true
   const band = useMemo(() => notability(peopleRows, { truncated: peopleCut }), [peopleRows, peopleCut])
   const peopleState = feedState({ payload: people.data, loading: people.loading, rowsInWindow: peopleRows })
@@ -141,21 +120,18 @@ function History({ who }) {
   // read as the count, so the list and the number agree.
   const [pick, setPick] = useState('')
   const picked = pick ? bandRows(band, pick) : null
-  // People's changes read for the counts join the list too, so one older than
-  // the newest 500 of everything is still listed among people's (review round).
-  // An older good read still counts; only a failed or missing one does not.
-  const mainOk = !!data && data.status !== 'error' && Array.isArray(data.rows)
-  const current = useMemo(() => withPeople(rows, peopleRows, { mainOk }), [rows, peopleRows, mainOk])
-  const listRows = useHistoryRows(current, nowMs)
-  const truncated = !loading && (!feed.complete || !!error || listRows.length > rows.length)
-  const cap = capNotice({ truncated: truncated && data?.truncated === true && !data.partial && !joined })
-  const stopReason = feed.canLoadEarlier ? '' : (earlier.pages.at(-1) ?? data)?.truncated === false
-    ? 'No earlier pages to load.' : 'No next page available.'
+  // When the main read has nothing to list (it failed, or came back empty), the
+  // people read's own rows are listed in its place. The two are never joined.
+  const standIn = rows.length === 0 && peopleRows.length > 0
+  const listRows = standIn ? peopleRows : rows
+  // Partial unless the read shows it covers the whole window, and it is the newest read.
+  const truncated = !loading && (!feed.complete || !!error || standIn)
+  const cap = capNotice({ truncated: truncated && data?.truncated === true && !data.partial })
   const parts = useMemo(() => feedParts(picked ?? (actor ? listRows.filter(r => actorOf(r) === actor) : matching(listRows, find))), [listRows, find, actor, picked])
   const listed = parts.people.length + parts.automatic.length
   const state = feedState({ payload: data, loading, rowsInWindow: rows })
   const refused = !error && data?.permission_denied === true
-  const win = windowLabel({ truncated, rows, nowMs })
+  const win = windowLabel({ truncated, rows: listRows, nowMs, read: standIn ? peopleRows.length : feed.rows.length })
   // When the payload arrived, not when this render ran: the half-minute
   // window tick must not make an old read look fresh.
   // A 200 that carries {status: "error"} is a failed read, so it keeps the
@@ -175,20 +151,16 @@ function History({ who }) {
         {/* The window the page can honestly claim leads the line: "Last 24 hours"
             only when the feed was not cut off at its row limit, and no claim at
             all until a read has established what it covers (UX round 3). */}
-        {!yesterday && state !== 'loading' && state !== 'unavailable' && (win.capped || joined) && <>
-          {win.capped && <Tip tip={cap.capped ? win.tip : 'Some changes may be missing.'} data-changes-window="" className="chg-window">{plainSpan(win.text)}</Tip>}
-          <button type="button" className="text-link" data-changes-earlier="" disabled={earlier.busy || !feed.canLoadEarlier} aria-describedby={stopReason ? 'earlier-reason' : undefined} onClick={loadEarlier}>{earlier.busy ? 'Loading earlier…' : 'Load earlier'}</button>
-          {stopReason && <span id="earlier-reason">{stopReason}</span>}
-          {earlier.failed && <span className="text-warn" data-changes-earlier-failed="">Couldn't load earlier changes</span>}
-        </>}
-        <DaySwitch yesterday={yesterday} partial={!yesterday && win.capped && state !== 'loading'} />
+        {!yesterday && state !== 'loading' && state !== 'unavailable' && win.capped
+          && <Tip tip={cap.capped ? win.tip : 'Some changes may be missing.'} data-changes-window="" className="chg-window">{win.text}</Tip>}
+        <DaySwitch yesterday={yesterday} partial={!yesterday && win.capped && state !== 'loading' && (state !== 'unavailable' || standIn)} />
         {!yesterday && <>
           {/* The live regions are rendered in every state, empty, and filled when
               the answer lands: one inserted already carrying its text is
               announced unreliably, and this text says they are NOT seeing
               everything that changed. */}
           <span data-changes-cap-region="" role="status" aria-live="polite">
-            {cap.capped && <CapNote data-changes-cap="" text={cap.text}>Newest {Math.max(ROW_CAP, rows.length)} only</CapNote>}
+            {cap.capped && <CapNote data-changes-cap="" text={cap.text}>Older changes weren&apos;t read</CapNote>}
           </span>
           {automated && <span data-changes-automated="">{automated}</span>}
           {worth && <span data-changes-worth="">{worth}</span>}
@@ -220,7 +192,7 @@ function History({ who }) {
           : state === 'loading' ? <Skeleton h={250} />
           : state === 'unavailable' ? <>
             <FeedUnavailable label="Couldn't load The list of changes" reason={refused ? NO_PERMISSION : undefined} />
-            {/* Keep both the people read and unidentified changes from prior polls. */}
+            {/* People's changes read for the counts still show, from their own read. */}
             {listed > 0 && <Feed onWho={v => { setPick(''); setActor(v); setFind(v) }} parts={parts} whole={!!find.trim()} partial />}
           </>
             : state === 'empty' && listRows.length === 0 ? <p className="calm-none">{truncated && !cap.capped ? 'No changes returned. History may be incomplete.' : emptyFeedWords(data)}</p>
@@ -229,19 +201,6 @@ function History({ who }) {
       </>}
     </div>
   )
-}
-
-// A poll replaces both reads. Keep unidentified observations until they age
-// out. Object identity distinguishes a rerender from a new response, even
-// when every field in two separate records is identical.
-function useHistoryRows(current, nowMs) {
-  const [previous, setPrevious] = useState({ current, retained: [] })
-  if (previous.current !== current) {
-    const present = new Set(current)
-    const replaced = previous.current.filter(r => !hasId(r) && !present.has(r))
-    setPrevious({ current, retained: withinWindow([...previous.retained, ...replaced], nowMs) })
-  }
-  return previous.retained.length ? [...current, ...previous.retained] : current
 }
 
 // Who a row is filtered by: a person's sign-in, or for an automatic job the
@@ -263,14 +222,6 @@ function worthNote(state, refused, band, capped) {
     return cell?.state === 'populated' ? `${cell.count}${cell.atLeast ? '+' : ''} ${word}` : null
   }).filter(Boolean)
   return [said.length > 0 && `${said.join(', ')} by people`, capped && 'Older changes by people not checked'].filter(Boolean).join(' · ') || null
-}
-
-// "Last 6 h only" -> "Last 6 hours only": the shared span words are short for
-// tight spaces, and the pill has room for the whole word (GUI audit R2-C4).
-function plainSpan(text) {
-  return String(text)
-    .replace(/(\d+) h\b/g, (_, n) => `${n} ${n === '1' ? 'hour' : 'hours'}`)
-    .replace(/(\d+) min\b/g, (_, n) => `${n} ${n === '1' ? 'minute' : 'minutes'}`)
 }
 
 // ---------- changes by people ----------

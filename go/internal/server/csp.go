@@ -82,16 +82,6 @@ func (d *Deps) registerCSPRoutes(mux router) {
 	mux.HandleFunc("GET /api/csp-audit", func(w http.ResponseWriter, r *http.Request) {
 		defer d.recover500(w, r, "/api/csp-audit")
 		q := r.URL.Query()
-		// "Load earlier" asks for the next page by offset, under the end the
-		// first page named (dashboard.CSPAuditPage).
-		if o := q.Get("offset"); o != "" {
-			n, err := strconv.Atoi(o)
-			if err != nil {
-				n = -1
-			}
-			d.json(w, r, 200, d.dash(r).CSPAuditPage(q.Get("q"), q.Get("since"), q.Get("until"), n))
-			return
-		}
 		d.json(w, r, 200, d.dash(r).CSPAudit(
 			q.Get("q"), q.Get("kind"), q.Get("since"), q.Get("until")))
 	})

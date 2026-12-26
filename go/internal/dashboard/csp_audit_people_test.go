@@ -274,47 +274,19 @@ func TestPortalJobMatchesTheCleanupExactly(t *testing.T) {
 	}
 }
 
-// Review round: "Load earlier" pages by offset under a fixed window end, so a
-// page full of changes made in the same second cannot come back again, and
-// changes written meanwhile cannot shift the pages. Each answer says the end
-// it used, and the next page asks for that end again.
-func TestCSPAuditPagesByOffsetUnderAFixedEnd(t *testing.T) {
-	same := "2026-12-26T10:00:00Z"
-	rows := []map[string]any{}
-	for i := 0; i < 1200; i++ {
-		r := auditRow("someone@example.com", "User", "UPDATE", 200)
-		r["id"] = "row-" + strconv.Itoa(i)
-		r["created_at"] = same
-		rows = append(rows, r)
-	}
-	s, _ := auditLog(t, rows, -1)
-	first := s.CSPAudit("", "", "2026-12-25T10:00:00Z", "")
-	end, _ := first["until"].(string)
-	if end == "" {
-		t.Fatalf("the first page names no window end: %v", first["until"])
-	}
-	seen := map[string]bool{}
-	page, offset := first, 0
-	for n := 0; n < 5; n++ {
-		got := auditRows(page)
-		for _, r := range got {
-			id := getStr(r["id"])
-			if seen[id] {
-				t.Fatalf("page %d repeats %s", n, id)
-			}
-			seen[id] = true
+// Each answer names the window end it read under, so the screen can check
+// that no change it lists falls after it. A read with nothing in it is a
+// quiet account: whole, never cut off.
+func TestCSPAuditNamesItsWindowEndAndAnEmptyReadIsWhole(t *testing.T) {
+	s, _ := auditLog(t, nil, -1)
+	for _, kind := range []string{"", "people"} {
+		got := s.CSPAudit("", kind, "2026-12-25T10:00:00Z", "")
+		if end, _ := got["until"].(string); end == "" {
+			t.Errorf("%q names no window end: %v", kind, got["until"])
 		}
-		offset += len(got)
-		if page["truncated"] != true {
-			break
+		if got["status"] != "ok" || got["count"] != 0 || got["truncated"] != false {
+			t.Errorf("%q empty read = %v, want ok, 0 and not cut off", kind, got)
 		}
-		page = s.CSPAuditPage("", "2026-12-25T10:00:00Z", end, offset)
-		if page["until"] != end {
-			t.Fatalf("page %d moved the window end to %v", n, page["until"])
-		}
-	}
-	if len(seen) != 1200 {
-		t.Fatalf("read %d different changes, want all 1200", len(seen))
 	}
 }
 
@@ -353,9 +325,8 @@ func TestHistoryRejectsMalformedResults(t *testing.T) {
 		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte(body)) }))
 		s := &Service{Rest: rest.New(srv.URL, rest.NewAuth("k", nil))}
 		for name, out := range map[string]map[string]any{
-			"first":   s.CSPAudit("", "", "", ""),
-			"earlier": s.CSPAuditPage("", "", "2026-12-26T10:00:00Z", 500),
-			"people":  s.CSPAudit("", "people", "", ""),
+			"first":  s.CSPAudit("", "", "", ""),
+			"people": s.CSPAudit("", "people", "", ""),
 		} {
 			if out["status"] != "error" {
 				t.Errorf("%s accepted %s", name, body)

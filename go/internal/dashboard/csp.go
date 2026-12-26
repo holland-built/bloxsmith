@@ -1156,38 +1156,14 @@ func (s *Service) CSPAudit(q, kind, since, until string) map[string]any {
 	if until == "" {
 		// Pages are read one after another, so the window's end is fixed first:
 		// rows written meanwhile cannot shift them. The answer names it, so the
-		// next page ("Load earlier", CSPAuditPage) asks for the same end.
+		// screen can check that no change it lists falls after it.
 		until = time.Now().UTC().Format(time.RFC3339)
 	}
 	clauses = append(clauses, "created_at<="+rest.Lit(until))
 	if kind == "people" {
 		return withUntil(s.auditPeople(strings.Join(clauses, " and ")), until)
 	}
-	return withUntil(s.auditPage(clauses, 0), until)
-}
-
-// auditPageMaxOffset bounds how far back "Load earlier" can page: 40 pages.
-const auditPageMaxOffset = 20000
-
-// CSPAuditPage is one more page of the changes list for "Load earlier": the
-// 500 changes after the first `offset`, newest first, in the window that
-// ends at `until`, the end the first page named. Paging by offset under a
-// fixed end means a page full of changes made in the same second cannot come
-// back again, and changes written meanwhile land after `until`, outside it.
-func (s *Service) CSPAuditPage(q, since, until string, offset int) map[string]any {
-	q, since, until = strings.TrimSpace(q), isoAllowed(strings.TrimSpace(since)), isoAllowed(strings.TrimSpace(until))
-	if until == "" || offset < 0 || offset > auditPageMaxOffset {
-		return map[string]any{"rows": []any{}, "count": 0, "truncated": false, "status": "error", "reason": "bad page"}
-	}
-	var clauses []string
-	if q != "" {
-		clauses = append(clauses, "(user_name~"+rest.Lit(q)+" or resource_type~"+rest.Lit(q)+")")
-	}
-	if since != "" {
-		clauses = append(clauses, "created_at>="+rest.Lit(since))
-	}
-	clauses = append(clauses, "created_at<="+rest.Lit(until))
-	return withUntil(s.auditPage(clauses, offset), until)
+	return withUntil(s.auditPage(clauses), until)
 }
 
 // Keep usable changes from a damaged response, but never treat it as whole.
@@ -1202,11 +1178,9 @@ func historyResults(body any) ([]any, bool) {
 	return rows, ok && len(rows) == len(raw)
 }
 
-func (s *Service) auditPage(clauses []string, offset int) map[string]any {
+// auditPage is the newest 500 changes the clauses match, newest first.
+func (s *Service) auditPage(clauses []string) map[string]any {
 	params := map[string]string{"_limit": "500", "_order_by": "created_at desc", "_filter": strings.Join(clauses, " and ")}
-	if offset > 0 {
-		params["_offset"] = strconv.Itoa(offset)
-	}
 	body, st, err := s.Rest.GetEx("/api/auditlog/v1/logs", params)
 	raw, ok := historyResults(body)
 	if errored(st, err) || (!ok && len(raw) == 0) {
@@ -1291,7 +1265,8 @@ func (s *Service) auditPeople(filter string) map[string]any {
 			}
 			return failed
 		}
-		if len(raw) == 0 || len(raw) > auditCountPage {
+		// A first page with nothing in it is a quiet account, not a doubtful read.
+		if (page > 0 && len(raw) == 0) || len(raw) > auditCountPage {
 			doubt = true
 		}
 		for i, item := range raw {

@@ -12,10 +12,9 @@ import {
   formatClock,
   formatDate,
   formatDuration,
-  formatSpanShort,
   groupByResource,
   historyFeed,
-  withPeople,
+  readRows,
   isDeletion,
   isFailure,
   isSuccess,
@@ -518,13 +517,6 @@ test('when the feed was capped, a zero is Unknown and a count is a floor, never 
 
 // ---------- the restyled screen's short words (2026-11-10) ----------
 
-test('a span reads in everyday words, hand-checked', () => {
-  assert.equal(formatSpanShort(20 * 1000), 'under a minute')
-  assert.equal(formatSpanShort(49 * 60 * 1000 + 36 * 1000), '49 min')
-  assert.equal(formatSpanShort(5 * 3600 * 1000), '5 h')
-  assert.equal(formatSpanShort(5 * 3600 * 1000 + 12 * 60 * 1000), '5 h 12 min')
-})
-
 test('an uncapped feed claims the last 24 hours', () => {
   assert.equal(windowLabel({ truncated: false, rows: [], nowMs: NOW }).text, 'Last 24 hours')
 })
@@ -532,9 +524,9 @@ test('an uncapped feed claims the last 24 hours', () => {
 test('a capped feed names the window it really covers, never "last 24 hours"', () => {
   // 500 rows reaching back 49 minutes: the review's live case of 2026-11-10.
   const rows = [{ ts: new Date(NOW - 49 * 60 * 1000).toISOString() }, { ts: new Date(NOW - 60 * 1000).toISOString() }]
-  const w = windowLabel({ truncated: true, rows, nowMs: NOW })
+  const w = windowLabel({ truncated: true, rows, nowMs: NOW, read: 500 })
   assert.equal(w.capped, true)
-  assert.match(w.text, /^Since \d{1,2}:\d\d\s?[AP]M only \(last 49 min\)$/)
+  assert.match(w.text, /^Newest 500, back to \d{1,2}:\d\d\s?[AP]M \(partial\)$/)
   assert.doesNotMatch(w.text, /24 hours/)
   assert.match(w.tip, /500/)
 })
@@ -616,12 +608,16 @@ test('the cap note never claims older changes exist: it cannot know', () => {
   }
 })
 
-test('a capped feed names the time it starts at, not only how long it covers', () => {
+test('a capped feed names how many it read and the time they go back to', () => {
   const start = new Date(NOW - (2 * 60 + 14) * 60 * 1000)
   const rows = [{ ts: start.toISOString() }, { ts: new Date(NOW - 60 * 1000).toISOString() }]
   const w = windowLabel({ truncated: true, rows, nowMs: NOW })
-  assert.match(w.text, new RegExp(`^Since .*${start.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} only`))
-  assert.match(w.text, /2 h 14 min/)
+  assert.equal(w.text, `Newest 2, back to ${start.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })} (partial)`)
+  // A list that reaches into the day before says so.
+  const old = windowLabel({ truncated: true, rows: [{ ts: new Date(NOW - 23.9 * 3600 * 1000).toISOString() }], nowMs: NOW, read: 500 })
+  assert.match(old.text, /^Newest 500, back to yesterday .* \(partial\)$/)
+  // Nothing listed has a time: no reach is claimed.
+  assert.equal(windowLabel({ truncated: true, rows: [{ id: '' }], nowMs: NOW }).text, 'Window unknown')
 })
 
 test('a count tile picks the changes it counted', async () => {
@@ -654,202 +650,118 @@ test("people's changes lead the list, automatic jobs follow", async () => {
   assert.deepEqual(feedParts([]), { people: [], automatic: [] })
 })
 
-// UX round 3, item 3, and its review: "Load earlier" asks for the next page by
-// offset under the window end the first page named, so it cannot repeat a page.
-test('Load earlier asks for the next page by offset under the first page\'s end', async () => {
-  const { earlierUrl } = await import('./changes.js')
-  assert.equal(earlierUrl('2026-08-05T12:00:00.000Z', '2026-08-06T12:00:00Z', 500),
-    '/api/csp-audit?since=2026-08-05T12%3A00%3A00.000Z&until=2026-08-06T12%3A00%3A00Z&offset=500')
-  assert.equal(earlierUrl('2026-08-05T12:00:00.000Z', '', 500), null)
-  assert.equal(earlierUrl('2026-08-05T12:00:00.000Z', '2026-08-06T12:00:00Z', 0), null)
-})
-
-// Review round 2: the list of changes from its reads. Pages read by offset
-// under one window end are laid end to end; a refresh adds only what is newer
-// than that end. A row with no ID is never merged with anything; a row whose
-// ID was already listed is left out. Complete only when it can be shown to be.
+// The list of changes is one read. A refresh replaces it; nothing is carried
+// over from an earlier read or joined from another. A row with no ID is never
+// merged with another, and the read is complete only when it shows it is.
 const T0 = Date.parse('2026-08-06T12:00:00Z')
 const at = (s) => new Date(T0 - s * 1000).toISOString()
 const pg = (ids, secs, extra = {}) => ({ status: 'ok', count: ids.length, until: at(0), rows: ids.map((id, i) => ({ id, ts: at(secs[i]) })), truncated: ids.length >= 3, ...extra })
+const read = (page) => historyFeed({ page, cap: 3 })
+const last = pg(['d'], [40])
 
 test('a single read is complete only when it says so and every change has a time', () => {
-  const cap = 3
-  assert.equal(historyFeed({ page: pg(['a', 'b'], [1, 2], { truncated: false }), cap }).complete, true)
-  assert.equal(historyFeed({ page: pg(['a', 'b'], [1, 2], { truncated: undefined }), cap }).complete, false)
-  assert.equal(historyFeed({ page: { ...pg(['a', 'b'], [1, 2], { truncated: false }), rows: [{ id: 'a', ts: at(1) }, { id: 'b' }] }, cap }).complete, false)
-  assert.equal(historyFeed({ page: pg(['a', 'b', 'c'], [1, 2, 3], { truncated: false }), cap }).complete, false)
-  assert.equal(historyFeed({ page: null, cap }).complete, false)
+  assert.equal(read(pg(['a', 'b'], [1, 2])).complete, true)
+  assert.equal(read(pg(['a', 'b'], [1, 2], { truncated: undefined })).complete, false)
+  assert.equal(read(pg(['a', 'b'], [1, 2], { truncated: true })).complete, false)
+  assert.equal(read(pg(['a', 'b', 'c'], [1, 2, 3])).complete, false)
+  // A full page that says nothing older is left still cannot show it.
+  assert.equal(read(pg(['a', 'b', 'c'], [1, 2, 3], { truncated: false })).complete, false)
+  assert.equal(read({ ...pg(['a', 'b'], [1, 2]), rows: [{ id: 'a', ts: at(1) }, { id: 'b' }] }).complete, false)
+  assert.equal(read(null).complete, false)
+  assert.deepEqual(read(null).rows, [])
 })
 
-test('pages laid end to end keep every change with no ID, and stay partial', () => {
-  const cap = 3
-  const first = pg(['a', '', ''], [1, 2, 2])
-  const clean = { until: at(0), first, pages: [pg(['', 'd'], [3, 4], { truncated: false })] }
-  const feed = historyFeed({ page: first, earlier: clean, cap })
-  assert.equal(feed.rows.length, 5)
-  assert.equal(feed.rows.filter((r) => !r.id).length, 3)
+test('a read with nothing in it is a quiet account, complete', () => {
+  assert.deepEqual(read(pg([], [])), { rows: [], complete: true })
+  // The server's own empty answer names no end it needs checking against.
+  assert.equal(historyFeed({ page: { status: 'ok', count: 0, rows: [], truncated: false } }).complete, true)
+  for (const [name, page] of Object.entries({
+    'cut off': pg([], [], { truncated: true }),
+    'no flag': pg([], [], { truncated: undefined }),
+    failed: pg([], [], { status: 'error' }),
+    damaged: pg([], [], { partial: true }),
+    'wrong count': pg([], [], { count: 2 }),
+    'no rows list': { status: 'ok', count: 0, truncated: false },
+  })) assert.equal(read(page).complete, false, name)
+})
+
+test('a refresh replaces the list: nothing is kept from the read before', () => {
+  const before = read(pg(['a', ''], [10, 20]))
+  const after = read(pg(['b'], [5], { until: at(-60) }))
+  assert.deepEqual(before.rows.map(r => r.id), ['a', ''])
+  assert.deepEqual(after.rows.map(r => r.id), ['b'])
+  assert.equal(after.complete, true)
+})
+
+test('within a read every change with no ID is kept, and the read is partial', () => {
+  const same = { id: '', ts: at(2), user: 'pat' }
+  const page = { status: 'ok', count: 5, until: at(0), truncated: false, rows: [{ id: 'a', ts: at(1) }, same, { ...same }, { id: '  ', ts: at(2) }, { ts: at(3) }] }
+  const feed = historyFeed({ page })
+  assert.deepEqual(feed.rows, page.rows)
   assert.equal(feed.complete, false)
-  // The edge between pages falls inside one second: something may repeat or be missed.
-  const tied = { until: at(0), first, pages: [pg(['', 'd'], [2, 4], { truncated: false })] }
-  assert.equal(historyFeed({ page: first, earlier: tied, cap }).complete, false)
-  assert.equal(historyFeed({ page: first, earlier: tied, cap }).rows.length, 5)
-  // A short page that says there is more, or a page with a change and no time.
-  assert.equal(historyFeed({ page: first, earlier: { ...clean, pages: [pg(['', 'd'], [3, 4], { truncated: true }), pg([], [], { truncated: false })] }, cap }).complete, false)
-  assert.equal(historyFeed({ page: first, earlier: { ...clean, pages: [{ ...clean.pages[0], rows: [{ id: '' }, { id: 'd', ts: at(4) }] }] }, cap }).complete, false)
-  // A change listed twice by its ID: once only, and no longer provably complete.
-  const twice = historyFeed({ page: first, earlier: { ...clean, pages: [pg(['a', 'd'], [3, 4], { truncated: false })] }, cap })
-  assert.deepEqual(twice.rows.map((r) => r.id), ['a', '', '', 'd'])
-  assert.equal(twice.complete, false)
-  // Still loading: the last page read said there is more.
-  assert.equal(historyFeed({ page: first, earlier: { until: at(0), first, pages: [] }, cap }).complete, false)
+  assert.deepEqual(readRows(page), page.rows)
 })
 
-const first = pg(['a', 'b', 'c'], [10, 20, 30])
-const last = pg(['d'], [40])
-const chain = (start = first, end = last) => ({ until: start.until, first: start, pages: [end] })
-const read = (page, earlier = chain()) => historyFeed({ page, earlier, cap: 3 })
-const refresh = (ids, secs, extra) => pg(ids, secs, { until: at(-60), ...extra })
-
-test('a clean chain stays complete across a verified overlap, and restarts after a gap', () => {
-  assert.equal(read(first).complete, true)
-  const joined = read(refresh(['x', 'a', 'b'], [-20, 10, 20]))
-  assert.equal(joined.keep, true)
-  assert.equal(joined.complete, true)
-  assert.deepEqual(joined.rows.map(r => r.id), ['x', 'a', 'b', 'c', 'd'])
-  const gap = read(refresh(['x', 'y', 'z'], [-50, -40, -30]))
-  assert.equal(gap.keep, false)
-  assert.deepEqual(gap.rows.map(r => r.id), ['x', 'y', 'z'])
-  assert.equal(gap.complete, false)
-  const whole = read(refresh(['x', 'y'], [-50, -40]))
-  assert.equal(whole.keep, false)
-  assert.equal(whole.complete, true)
+test('a change listed twice under one ID shows once, and the read is partial', () => {
+  const feed = read(pg(['a', 'a'], [10, 20]))
+  assert.deepEqual(feed.rows.map(r => r.id), ['a'])
+  assert.equal(feed.complete, false)
+  // Anything that is not a change is left out, and the read is partial.
+  const odd = read({ ...last, count: 3, rows: [null, 'x', ...last.rows] })
+  assert.deepEqual(odd.rows, last.rows)
+  assert.equal(odd.complete, false)
 })
 
 for (const [name, page] of Object.entries({
-  empty: pg([], []),
   unordered: pg(['a', 'b'], [20, 10]),
   duplicate: pg(['a', 'a'], [10, 20]),
   'missing status': { ...last, status: undefined },
   'unknown status': { ...last, status: 'failed' },
+  'error response': { ...last, status: 'error' },
+  'damaged response': { ...last, partial: true },
   'missing end': { ...last, until: undefined },
   'invalid end': { ...last, until: 'bad' },
   'wrong count': { ...last, count: 0 },
+  'invalid rows': { ...last, rows: {} },
   'after end': pg(['a'], [-1]),
   'blank ID': pg(['  '], [10]),
+  'missing ID': { ...last, rows: [{ ts: at(40) }] },
 })) {
-  test('standalone read stays partial for ' + name, () => assert.equal(read(page, null).complete, false))
+  test('a read stays partial for ' + name, () => assert.equal(read(page).complete, false))
 }
-
-for (const [name, page] of Object.entries({
-  empty: refresh([], []),
-  'empty truncated': refresh([], [], { truncated: true }),
-  unordered: refresh(['x', 'y', 'a'], [-20, -30, 10]),
-  'missing time': { ...refresh(['x', 'a', 'b'], [-20, 10, 20]), rows: [{ id: 'x' }, ...first.rows.slice(0, 2)] },
-  'missing status': refresh(['x', 'a', 'b'], [-20, 10, 20], { status: undefined }),
-  'missing truncation flag': refresh(['x', 'a', 'b'], [-20, 10, 20], { truncated: undefined }),
-  'short truncated': refresh(['x', 'a'], [-20, 10], { truncated: true }),
-  'tie at old end': refresh(['x', 'y', 'a'], [-20, 0, 10]),
-  'duplicate across refresh and earlier page': refresh(['d', 'a', 'b'], [-20, 10, 20]),
-  'different overlap': refresh(['x', 'y', 'b'], [-20, 10, 20]),
-  'older end': refresh(['a', 'b', 'c'], [10, 20, 30], { until: at(1) }),
-})) {
-  test('refresh stays partial for ' + name, () => assert.equal(read(page).complete, false))
-}
-
-for (const [name, page] of Object.entries({
-  'empty last page': pg([], []),
-  'wrong end': { ...last, until: at(1) },
-  'missing status': { ...last, status: undefined },
-  'error response': { ...last, status: 'error' },
-  'invalid rows': { ...last, rows: {} },
-  'null page': null,
-  'blank ID': pg([''], [40]),
-  'same second, different fractions': pg(['d'], [29.9]),
-})) {
-  test('page edge stays partial for ' + name, () => {
-    const start = pg(['a', 'b', 'c'], [10, 20, 29.1])
-    assert.equal(read(start, chain(start, page)).complete, false)
-  })
-}
-
-test('Load earlier stops at a final page even if the edge is doubtful', () => {
-  assert.equal(read(first, null).canLoadEarlier, true)
-  for (const end of [pg([], []), pg(['d'], [30]), pg([''], [40])]) {
-    const feed = read(first, chain(first, end))
-    assert.equal(feed.canLoadEarlier, false)
-    assert.equal(feed.complete, false)
-  }
-})
-
-for (const [name, page] of Object.entries({
-  'before and at the end': refresh(['', ' ', ''], [-30, 0, 10]),
-  'same end, different response': pg(['', '', ''], [10, 20, 30]),
-  gap: refresh(['', 'x', 'y'], [-30, -20, -10]),
-  'short replacement': refresh(['x'], [-30]),
-  'missing time': { ...last, rows: [{ id: '' }] },
-})) {
-  test('blank IDs survive a refresh with ' + name, () => {
-    const start = pg(['a', '', 'c'], [10, 20, 30])
-    const end = pg([' '], [40])
-    const feed = read(page, chain(start, end))
-    const blanks = rows => rows.filter(r => !r.id?.trim())
-    const expected = blanks([...page.rows, ...start.rows, ...end.rows])
-    assert.equal(blanks(feed.rows).length, expected.length)
-    for (const row of expected) assert.ok(feed.rows.includes(row))
-    assert.equal(feed.complete, false)
-  })
-}
-
-test('only a real ID can remove a people event, at any side of the cutoff', () => {
-  const main = [{ id: '', ts: at(10) }, { id: 'm', ts: at(20) }]
-  const people = [{ id: '', ts: at(10) }, { id: ' ', ts: at(20) }, { ts: at(30) }, { id: '' }, { id: 'p', ts: at(20) }]
-  assert.deepEqual(withPeople(main, [...people, { id: 'm', ts: at(30) }]), [...main, ...people])
-  assert.deepEqual(withPeople(main, people, { mainOk: false }), [main[0], ...people])
-  assert.deepEqual(withPeople([], people), people)
-})
 
 test('even a missing timestamp cannot silently remove an unidentified change', () => {
   const unknown = { id: ' ', user: 'pat' }
   assert.deepEqual(withinWindow([unknown], NOW), [unknown])
 })
 
-test('a bad first page cannot be repaired by a clean last page', () => {
-  const bad = { ...first, truncated: undefined }
-  assert.equal(read(bad, chain(bad)).complete, false)
-})
-
-test('ties where the refresh stops within the original page are partial', () => {
-  const start = pg(['a', 'b', 'c'], [10, 19.1, 19.9])
-  assert.equal(read(refresh(['x', 'a', 'b'], [-30, 10, 19.1]), chain(start)).complete, false)
-})
-
 test('an impossible calendar date is malformed', () => {
   const page = { ...last, rows: [{ id: 'a', ts: '2026-02-31T10:00:00Z' }] }
-  assert.equal(read(page, null).complete, false)
+  assert.equal(read(page).complete, false)
 })
 
 test('an inversion smaller than a millisecond is still unordered', () => {
   const page = pg(['a', 'b'], [10, 10])
   page.rows[0].ts = '2026-08-06T11:59:50.000100Z'
   page.rows[1].ts = '2026-08-06T11:59:50.000900Z'
-  assert.equal(read(page, null).complete, false)
+  assert.equal(read(page).complete, false)
+  // The same two the right way round are in order: newest first.
+  page.rows.reverse()
+  assert.equal(read(page).complete, true)
+  // Two changes stamped the same instant are in order too.
+  page.rows[1].ts = page.rows[0].ts
+  assert.equal(read(page).complete, true)
 })
 
 test('a change after the cutoff by less than a millisecond is still outside', () => {
   const page = { ...last, until: '2026-08-06T11:59:50.000100Z', rows: [{ id: 'a', ts: '2026-08-06T11:59:50.000900Z' }] }
-  assert.equal(read(page, null).complete, false)
+  assert.equal(read(page).complete, false)
+  assert.equal(read({ ...page, until: '2026-08-06T11:59:50.000900Z' }).complete, true)
 })
 
 test('an unidentified change with an impossible date stays visible', () => {
   const row = { id: '', ts: '2026-02-31T10:00:00Z' }
   assert.deepEqual(withinWindow([row], NOW), [row])
-})
-
-test('saved rows without their original metadata are retained but cannot prove coverage', () => {
-  const base = pg(['a', '', 'c'], [10, 20, 30])
-  const feed = read(refresh(['x', 'a', ''], [-10, 10, 20]), { until: base.until, base: base.rows, pages: [last] })
-  assert.equal(feed.rows.filter(r => !r.id).length, 2)
-  assert.equal(feed.complete, false)
 })
 
 test('an impossible date cannot set the coverage window or count as out of hours', () => {

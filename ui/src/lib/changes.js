@@ -104,7 +104,8 @@ export function groupByResource(rows) {
 
 /**
  * The hard cap. CSPAudit sends `_limit: "500"` and reports
- * `truncated: len(rows) >= 500` on a normal page. Earlier pages use an offset.
+ * `truncated: len(rows) >= 500` (go/internal/dashboard/csp.go). The screen
+ * lists that one read and cannot fetch past it.
  */
 export const ROW_CAP = 500
 
@@ -373,23 +374,9 @@ export function notability(rows, { truncated = false } = {}) {
 // ---------- short words for the restyled screen (2026-11-10) ----------
 
 /**
- * A length of time in the words a person says: "under a minute", "49 min",
- * "5 h", "5 h 12 min". The span bar and the window pill use it; the exact
- * hh:mm:ss stays in their tips.
- */
-export function formatSpanShort(ms) {
-  const mins = Math.floor(Math.max(0, Number(ms) || 0) / 60000)
-  if (mins < 1) return 'under a minute'
-  if (mins < 60) return `${mins} min`
-  const h = Math.floor(mins / 60)
-  const m = mins % 60
-  return m ? `${h} h ${m} min` : `${h} h`
-}
-
-/**
- * The window this page can honestly claim. Uncapped, the server read the whole
- * last 24 hours. Capped at ROW_CAP, it read only back to the oldest row it got,
- * so the label names that real reach instead of "last 24 hours".
+ * The window this page can honestly claim. A read shown to be whole covers the
+ * last 24 hours. A full or doubtful one reached only back to the oldest row it
+ * got, so the label names how many it read and that real reach instead.
  */
 const sameDay = (a, b) => new Date(a).toDateString() === new Date(b).toDateString()
 
@@ -398,14 +385,14 @@ export function bandRows(band, key) {
   return (Array.isArray(band) ? band : []).find((c) => c.key === key)?.rows ?? []
 }
 
-export function windowLabel({ truncated = false, rows = [], nowMs } = {}) {
+export function windowLabel({ truncated = false, rows = [], nowMs, read = rows.length } = {}) {
   if (!truncated) return { capped: false, text: 'Last 24 hours', tip: `Every change in the last 24 hours, up to ${ROW_CAP}.` }
   const span = dataSpan(rows)
   if (span.earliestMs == null) return { capped: true, text: 'Window unknown', tip: capNotice({ truncated: true }).text }
   return {
     capped: true,
-    // The clock time it starts at, so the reader sees where the list stops.
-    text: `Since ${sameDay(span.earliestMs, nowMs) ? '' : 'yesterday '}${formatTime(span.earliestMs)} only (last ${formatSpanShort(nowMs - span.earliestMs)})`,
+    // How many were read and the clock time they go back to, so the reader sees where the list stops.
+    text: `Newest ${read}, back to ${sameDay(span.earliestMs, nowMs) ? '' : 'yesterday '}${formatTime(span.earliestMs)} (partial)`,
     tip: `The list goes back to ${formatClock(span.earliestTs)}. ${capNotice({ truncated: true }).text}`,
   }
 }
@@ -466,49 +453,28 @@ export function feedParts(rows) {
   }
 }
 
-// ---------- load earlier ----------
-
-/**
- * The read for the next page of changes: the ones after the first `offset`,
- * under the first page’s fixed window end. A tied edge still leaves coverage
- * uncertain even though the offset advances.
- */
-export function earlierUrl(since, until, offset) {
-  if (!until || !(offset > 0)) return null
-  return `/api/csp-audit?since=${encodeURIComponent(since)}&until=${encodeURIComponent(until)}&offset=${offset}`
-}
+// ---------- one read ----------
 
 const isRecord = r => r != null && typeof r === 'object' && !Array.isArray(r)
 export const hasId = r => typeof r?.id === 'string' && r.id.trim() !== ''
-const pageRows = p => Array.isArray(p?.rows) ? p.rows.filter(isRecord) : []
-const second = r => Math.floor(tsMs(r) / 1000)
 // Date.parse alone accepts non-dates and rolls February 31 into March.
 function validTime(t) {
   if (typeof t !== 'string' || !/^\d{4}-\d\d-\d\dT[0-2]\d:\d\d:\d\d(?:\.\d{1,9})?(?:Z|[+-]\d\d:\d\d)$/.test(t)) return false
   const day = t.slice(0, 10)
   return Number.isFinite(Date.parse(t)) && t.slice(11, 13) < '24' && new Date(day).toISOString().startsWith(day)
 }
+// Date.parse drops the digits past the millisecond, so those are compared as text.
+const fraction = t => (/\.(\d+)/.exec(t)?.[1] ?? '').padEnd(9, '0')
+const isNewer = (a, b) => Date.parse(a) > Date.parse(b) || (Date.parse(a) === Date.parse(b) && fraction(a) > fraction(b))
 
-// Check the actual response, including the first page saved before polling.
-// A missing flag, an empty reply or an unidentified change can't prove coverage.
-function validPage(p, cap) {
-  if (p?.status !== 'ok' || p.partial || !validTime(p.until) || !Array.isArray(p.rows)) return false
-  const n = p.rows.length
-  if (!n || p.count !== n || n > cap || p.truncated !== (n === cap)) return false
-  let previous = p.until
-  for (const row of p.rows) {
-    if (!hasId(row) || !validTime(row.ts)) return false
-    // Different fractions within one millisecond lose precision in Date.parse.
-    if (row.ts !== previous && Date.parse(row.ts) >= Date.parse(previous)) return false
-    previous = row.ts
-  }
-  return true
-}
-
-// Only a real ID can establish that two observations are the same change.
-function uniqueChanges(rows) {
+/**
+ * One read's rows, each change once. Only a real ID shows that two rows are
+ * the same change, so a row with no ID is never merged with another.
+ */
+export function readRows(page) {
   const ids = new Set()
-  return rows.filter(r => {
+  return (Array.isArray(page?.rows) ? page.rows : []).filter(r => {
+    if (!isRecord(r)) return false
     if (!hasId(r)) return true
     if (ids.has(r.id)) return false
     ids.add(r.id)
@@ -516,59 +482,31 @@ function uniqueChanges(rows) {
   })
 }
 
-// A full refresh must overlap the saved page by ID and time, in order.
-// Neither the window end nor the offset boundary can split a second.
-function verifiedOverlap(page, first) {
-  const end = Date.parse(first.until)
-  if (!(Date.parse(page.until) > end)) return 0
-  const overlap = page.rows.filter(r => tsMs(r) <= end)
-  if (!overlap.length || page.rows.some(r => second(r) === Math.floor(end / 1000))) return 0
-  const next = first.rows[overlap.length]
-  if (next && second(next) === second(overlap.at(-1))) return 0
-  return overlap.every((r, i) => r.id === first.rows[i]?.id && r.ts === first.rows[i].ts) ? overlap.length : 0
-}
-
-export function historyFeed({ page, earlier = null, cap = ROW_CAP } = {}) {
-  const newest = pageRows(page)
-  // A saved row array without its response metadata can supply rows, not proof.
-  const first = earlier?.first ?? (earlier?.base && { rows: earlier.base, until: earlier.until })
-  const pages = Array.isArray(earlier?.pages) ? earlier.pages : []
-  const saved = [first, ...pages]
-  const prior = saved.flatMap(pageRows)
-  const sameRead = page?.rows === first?.rows
-  const keep = !!first && (sameRead || (page?.truncated === true && newest.length > 0
-    && tsMs(newest.at(-1)) <= Date.parse(first.until)))
-  const last = keep ? saved.at(-1) : page
-  let complete = validPage(page, cap) && last?.truncated === false
-  let overlap = 0
-  let candidates = newest
-  if (keep) {
-    complete &&= Array.isArray(earlier.pages) && first.until === earlier.until
-    for (const [i, p] of saved.entries()) {
-      complete &&= validPage(p, cap) && p.until === first.until && p.truncated === (i < saved.length - 1)
-      if (i) complete &&= second(saved[i - 1].rows.at(-1)) > second(p.rows[0])
-    }
-    if (complete && !sameRead) {
-      overlap = verifiedOverlap(page, first)
-      complete = overlap > 0
-    }
-    candidates = sameRead ? prior : [...newest, ...prior]
-  } else if (first) {
-    // A gap restarts paging, but cannot identify or discard any blank-ID rows.
-    candidates = [...newest, ...prior.filter(r => !hasId(r))]
+// The read covers its whole window only when the answer shows it: it says
+// nothing older is left, holds less than a full page, and every change has an
+// ID and a time, newest first, none after the window end the answer names.
+// An answer with no changes at all is whole too: nothing happened.
+function wholeRead(p, cap) {
+  if (p?.status !== 'ok' || p.partial || p.truncated !== false || !Array.isArray(p.rows)) return false
+  const n = p.rows.length
+  if (p.count !== n || n >= cap) return false
+  if (n === 0) return true
+  if (!validTime(p.until)) return false
+  let previous = p.until
+  for (const row of p.rows) {
+    if (!hasId(row) || !validTime(row.ts) || isNewer(row.ts, previous)) return false
+    previous = row.ts
   }
-  const rows = uniqueChanges(candidates)
-  complete &&= rows.length === candidates.length - overlap && (keep || candidates.length === newest.length)
-  const offset = keep ? prior.length : newest.length
-  // The server accepts offsets up to auditPageMaxOffset, independent of coverage.
-  const canLoadEarlier = last?.status === 'ok' && !last.partial && last.truncated === true
-    && Array.isArray(last.rows) && last.rows.length === cap && last.count === cap
-    && validTime(last.until) && (!keep || last.until === first.until) && offset <= 20000
-  return { rows, complete, keep, canLoadEarlier }
+  return true
 }
 
-export function withPeople(mainRows, peopleRows, { mainOk = true } = {}) {
-  const main = Array.isArray(mainRows) ? mainRows.filter(r => mainOk || !hasId(r)) : []
-  const people = Array.isArray(peopleRows) ? peopleRows : []
-  return uniqueChanges([...main, ...people])
+/**
+ * The list of changes from one read. Each refresh replaces the list with that
+ * read's rows: nothing is carried over from an earlier read or joined from
+ * another one, so a change is never repeated or lost between reads.
+ * `complete` is true only when the read is shown to cover its whole window.
+ */
+export function historyFeed({ page, cap = ROW_CAP } = {}) {
+  const rows = readRows(page)
+  return { rows, complete: wholeRead(page, cap) && rows.length === page.rows.length }
 }
