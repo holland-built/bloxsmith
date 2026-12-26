@@ -15,6 +15,7 @@ test('Portal actions read as past-tense words', () => {
 test('Portal object names read as everyday names', () => {
   assert.equal(resourceWord('dnsrecord'), 'DNS record')
   assert.equal(resourceWord('auth_zone'), 'DNS zone')
+  assert.equal(resourceWord('roamingdevice'), 'Roaming device')
   assert.equal(resourceWord('addressservice'), 'IP address')
   assert.equal(resourceWord('subnetservice'), 'Network')
   // Unknown names lose their underscores and are still shown.

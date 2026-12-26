@@ -47,6 +47,8 @@ export function whoKindWord(kind) {
 const RESOURCE = {
   dnsrecord: 'DNS record',
   dns_record: 'DNS record',
+  roamingdevice: 'Roaming device',
+  roaming_device: 'Roaming device',
   auth_zone: 'DNS zone',
   dns_zone: 'DNS zone',
   addressservice: 'IP address',
