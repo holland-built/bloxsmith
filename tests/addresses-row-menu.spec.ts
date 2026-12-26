@@ -36,10 +36,23 @@ test('each network row has one ••• menu, and no Reserve or Return link of 
   const [b, m] = await Promise.all([button.boundingBox(), menu.boundingBox()])
   expect(m!.y).toBeGreaterThanOrEqual(b!.y + b!.height)
   expect(Math.abs(m!.x + m!.width - (b!.x + b!.width))).toBeLessThan(16)
-  await expect(menu.getByRole('menuitem', { name: 'Return an IP' })).toHaveAttribute('href', /#automate\?job=giveback&.*subnet=/)
   await menu.getByRole('menuitem', { name: 'Reserve next free' }).click()
   await expect(page.getByRole('menu')).toHaveCount(0)
   await expect(page.locator('.inline-change h3')).toHaveText(/^Reserve next free in 10\.20\.0\.0\/24/)
+})
+
+test('Return an IP opens the Return an IP job for that network', async ({ page }) => {
+  await world(page)
+  const row = page.locator('.quick-nets tbody tr').nth(1)
+  await row.getByRole('button', { name: /^Actions for/ }).click()
+  await page.getByRole('menuitem', { name: 'Return an IP' }).click()
+  await expect(page.getByRole('menu')).toHaveCount(0)
+  await expect(page).toHaveURL(/#automate\?job=giveback&/)
+  const hash = new URLSearchParams(new URL(page.url()).hash.split('?')[1])
+  expect(hash.get('subnet')).toBe('ipam/subnet/baseline-2')
+  expect(hash.get('network')).toBe('10.20.0.0/24')
+  await expect(page.locator('.quick-nets')).toHaveCount(0)
+  await expect(page.locator('[data-automate-job="giveback"]')).toBeVisible()
 })
 
 test('the menu works from the keyboard: Enter opens it, the arrows move, Escape closes it', async ({ page }) => {
@@ -74,7 +87,7 @@ test('a network in more than one IP space keeps Reserve greyed in its menu, with
   await world(page, (data) => [data.subnets[0], { ...data.subnets[0], id: 'ipam/subnet/twin' }])
   const rows = page.locator('.quick-nets tbody tr')
   await expect(rows).toHaveCount(2)
-  await expect(rows.first()).toContainText('Shared space')
+  await expect(rows.first()).toContainText('Overlapping network')
   await rows.first().getByRole('button', { name: /^Actions for/ }).click()
   const reserve = page.getByRole('menuitem', { name: /Reserve next free/ })
   await expect(reserve).toHaveAttribute('aria-disabled', 'true')

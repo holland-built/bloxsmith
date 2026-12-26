@@ -104,7 +104,7 @@ export default function NetworkList({ subnets, totals, subnetsStatus, loading, r
             <td><Use use={r.use} /></td>
             <td>{r.use.known ? `${n(r.use.free)} free` : 'Not known'}</td>
             <td>{r.raw.id && !target.partOff && <span className="net-acts">
-              {reason && <span className="net-why" title={`${reason}.`}>Shared space<span className="sr-only">: </span><span className="sr-only">{reason}.</span></span>}
+              {reason && <span className="net-why" title={`${reason}.`}>Overlapping network<span className="sr-only">: </span><span className="sr-only">{reason}.</span></span>}
               {/* One menu per row (owner's pick, UX round 3, A 1). */}
               <RowMenu label={`Actions for ${r.title}`} disabled={applying} items={[
                 { key: 'reserve', label: 'Reserve next free', disabled: !!guarded.blocked, note: guarded.blocked ? guarded.off : undefined, onClick: () => setReserve(open ? null : r.id) },

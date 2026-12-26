@@ -406,14 +406,15 @@ test('a long SRV name wraps at its dots, in two lines at most', async ({ page })
   const name = rowLocator(page, srv.dns_rdata).locator('[data-record-name]');
   await expect(name).toHaveText(srv.name_in_zone);
   // Each line ends at a dot or at the end of the name, never inside a label.
+  // Every character is measured, in whatever element holds it.
   const lines = await name.evaluate((el) => {
     const text = el.textContent ?? '';
     const range = document.createRange();
     const ends: number[] = [];
     let top = -1;
     let at = 0;
-    for (const node of el.childNodes) {
-      if (node.nodeType !== Node.TEXT_NODE) continue;
+    const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    for (let node = walk.nextNode(); node; node = walk.nextNode()) {
       for (let i = 0; i < (node.textContent ?? '').length; i++, at++) {
         range.setStart(node, i); range.setEnd(node, i + 1);
         const y = Math.round(range.getBoundingClientRect().top);
@@ -421,8 +422,10 @@ test('a long SRV name wraps at its dots, in two lines at most', async ({ page })
         top = y;
       }
     }
-    return { count: ends.length + 1, breaks: ends.map((i) => text[i]) };
+    return { measured: at, count: ends.length + 1, breaks: ends.map((i) => text[i]) };
   });
-  expect(lines.count).toBeLessThanOrEqual(2);
+  expect(lines.measured).toBe(srv.name_in_zone.length);
+  // Too long for the column: it does wrap, in two lines, at a dot.
+  expect(lines.count).toBe(2);
   for (const ch of lines.breaks) expect(ch).toBe('.');
 });
