@@ -22,13 +22,13 @@ func TestAddressQuery_SpotsAddressesAndSpellsThemTheWayTheSearchMatches(t *testi
 		{"  10.0.1.4  ", "ip_addresses", "10.0.1.4"},
 		// IPv6 is matched only in its short form: measured 2026-11-17, the long
 		// form 2001:DB8:A42:CAFE:100:0:0:123 found nothing while the short form
-		// of the same address found nd-v6.
+		// of the same address found the device.
 		{"2001:DB8:A42:CAFE:100:0:0:123", "ip_addresses", "2001:db8:a42:cafe:100::123"},
 		{"2001:db8:a42:cafe:100::123", "ip_addresses", "2001:db8:a42:cafe:100::123"},
-		{"::ffff:192.168.1.199", "ip_addresses", "192.168.1.199"},
-		{"6c:56:97:9d:8c:bc", "mac_addresses", "6c:56:97:9d:8c:bc"},
-		{"6C-56-97-9D-8C-BC", "mac_addresses", "6c:56:97:9d:8c:bc"},
-		{"6c56.979d.8cbc", "mac_addresses", "6c:56:97:9d:8c:bc"},
+		{"::ffff:192.0.2.199", "ip_addresses", "192.0.2.199"},
+		{"00:00:5e:00:53:af", "mac_addresses", "00:00:5e:00:53:af"},
+		{"00-00-5E-00-53-AF", "mac_addresses", "00:00:5e:00:53:af"},
+		{"0000.5e00.53af", "mac_addresses", "00:00:5e:00:53:af"},
 	}
 	for _, c := range cases {
 		f, v, ok := addressQuery(c.in)
@@ -40,8 +40,8 @@ func TestAddressQuery_SpotsAddressesAndSpellsThemTheWayTheSearchMatches(t *testi
 
 func TestAddressQuery_LeavesEverythingElseToTheNameSearch(t *testing.T) {
 	for _, in := range []string{
-		"", "web-01", "echo-master", "10.0.1", "172.17.999.4", "fe80::1%eth0",
-		"10.0.0.0/24", "1.2.3.4' or name = 'x", "6c:56:97:9d:8c", "00:00:00:00:fe:80:00:00:00:00:00:00:02:00:5e:10:00:00:00:01",
+		"", "web-01", "web-master", "10.0.1", "172.17.999.4", "fe80::1%eth0",
+		"10.0.0.0/24", "1.2.3.4' or name = 'x", "00:00:5e:00:53", "00:00:00:00:fe:80:00:00:00:00:00:00:02:00:5e:10:00:00:00:01",
 	} {
 		if f, v, ok := addressQuery(in); ok {
 			t.Errorf("addressQuery(%q) = %q, %q, true; want a name search", in, f, v)
@@ -54,8 +54,8 @@ func TestAddressFilter_QuotesTheValueAndRefusesAnythingButAnAddress(t *testing.T
 	if err != nil || got != "ip_addresses = '172.17.0.4'" {
 		t.Fatalf("got %q, %v", got, err)
 	}
-	got, err = addressFilter("mac_addresses", "6c:56:97:9d:8c:bc")
-	if err != nil || got != "mac_addresses = '6c:56:97:9d:8c:bc'" {
+	got, err = addressFilter("mac_addresses", "00:00:5e:00:53:af")
+	if err != nil || got != "mac_addresses = '00:00:5e:00:53:af'" {
 		t.Fatalf("got %q, %v", got, err)
 	}
 	for _, bad := range [][2]string{
@@ -97,9 +97,9 @@ func searchServer(t *testing.T, status int, reply string) (*Service, func() []ma
 
 func TestFetchAssetInventory_AnIPGoesToTheAddressSearch(t *testing.T) {
 	s, bodies := searchServer(t, 200, `{"data":[
-		{"id":"5860e843-ef0c-5b0b-959e-9bbae336426a","name":"echo-master","type":[{"id":"server","label":"Server"}],
+		{"id":"33333333-4444-5555-6666-777777777777","name":"web-master","type":[{"id":"server","label":"Server"}],
 		 "providers":[{"id":"DHCP Logs","label":"DHCP Logs"},{"id":"NIOS Grid","label":"NIOS Grid"}],
-		 "vendor":"Dell","last_seen":"2026-11-18T01:31:27Z","ip_addresses":["192.168.1.199"],"mac_addresses":["6c:56:97:9d:8c:bc"]}
+		 "vendor":"Dell","last_seen":"2026-11-18T01:31:27Z","ip_addresses":["192.0.2.199"],"mac_addresses":["00:00:5e:00:53:af"]}
 	],"pagination":{"next_page_token":null,"returned":1}}`)
 
 	got := s.FetchAssetInventory(context.Background(), " 2001:DB8::1 ", "", "", "", 0, "")
@@ -126,7 +126,7 @@ func TestFetchAssetInventory_AnIPGoesToTheAddressSearch(t *testing.T) {
 	}
 	r := rows[0].(map[string]any)
 	want := map[string]string{
-		"cqid": "5860e843-ef0c-5b0b-959e-9bbae336426a", "name": "echo-master", "type": "Server",
+		"cqid": "33333333-4444-5555-6666-777777777777", "name": "web-master", "type": "Server",
 		"provider": "DHCP Logs, NIOS Grid", "vendor": "Dell", "last_seen": "2026-11-18T01:31:27Z",
 	}
 	for k, v := range want {
@@ -138,8 +138,8 @@ func TestFetchAssetInventory_AnIPGoesToTheAddressSearch(t *testing.T) {
 
 func TestFetchAssetInventory_AMACGoesToTheAddressSearch(t *testing.T) {
 	s, bodies := searchServer(t, 200, `{"data":[],"pagination":{"next_page_token":null}}`)
-	got := s.FetchAssetInventory(context.Background(), "6C-56-97-9D-8C-BC", "", "", "", 0, "")
-	if b := bodies(); len(b) != 1 || b[0]["filter"] != "mac_addresses = '6c:56:97:9d:8c:bc'" {
+	got := s.FetchAssetInventory(context.Background(), "00-00-5E-00-53-AF", "", "", "", 0, "")
+	if b := bodies(); len(b) != 1 || b[0]["filter"] != "mac_addresses = '00:00:5e:00:53:af'" {
 		t.Fatalf("bodies %v", b)
 	}
 	// No hits is a real answer, not a failure: the page says "not seen in the
@@ -154,7 +154,7 @@ func TestFetchAssetInventory_AMACGoesToTheAddressSearch(t *testing.T) {
 
 func TestFetchAssetInventory_ANameStaysOnTheNameSearch(t *testing.T) {
 	s, bodies := searchServer(t, 200, `{"data":[]}`)
-	got := s.FetchAssetInventory(context.Background(), "echo-master", "", "", "", 0, "")
+	got := s.FetchAssetInventory(context.Background(), "web-master", "", "", "", 0, "")
 	if n := len(bodies()); n != 0 {
 		t.Errorf("%d address searches for a name", n)
 	}

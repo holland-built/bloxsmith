@@ -60,6 +60,8 @@ var tenantWritePaths = map[string]bool{
 	"/api/selfservice/allocate": true,
 	"/api/dns/records":          true,
 
+	"/api/lists/apply":           true,
+	"/api/lists/proposal/apply":  true,
 	"/api/protected-names/apply": true,
 	"/api/protected-names/undo":  true,
 
@@ -122,6 +124,7 @@ var tenantWritePrefixes = []string{
 //	                     AI call and no tools. It never calls Infoblox; the
 //	                     person still presses Build, which is gated.
 var nonTenantWritePaths = map[string]bool{
+	"/api/lists/watch":             true,
 	"/api/lists/never-add":         true, // Local safety list, including on read-only accounts.
 	"/api/csp/assets/preview":      true, // Resolves and saves a preview; no tenant write.
 	"/api/protected-names/preview": true, // Reads only.
@@ -216,6 +219,8 @@ var dryPreviewPosts = map[string]bool{
 	"/api/selfservice/allocate": true,
 	"/api/dns/records":          true,
 
+	"/api/lists/apply":           true,
+	"/api/lists/proposal/apply":  true,
 	"/api/protected-names/apply": true,
 	"/api/protected-names/undo":  true,
 

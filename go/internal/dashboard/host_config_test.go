@@ -45,7 +45,7 @@ const fakeTSIG = "test-only-not-a-real-tsig"
 func hostConfigReply(t *testing.T, files map[string]string) string {
 	t.Helper()
 	b, err := json.Marshal(map[string]any{
-		"ophid": "96d9195bd3a4a56368520a0091a72623", "platform": "nios-x",
+		"ophid": "0123456789abcdef0123456789abcde3", "platform": "nios-x",
 		"config_type": "dns", "variant": "default", "version": "v4.5",
 		"source": "config-cache", "selection_reason": "s3://internal/path",
 		"retrieved_at": "2026-11-10T09:48:09Z", "files": files,
@@ -116,13 +116,13 @@ func TestHostConfigNoConfigIsEmptyNotError(t *testing.T) {
 }
 
 func TestValidOphid(t *testing.T) {
-	for _, ok := range []string{"96d9195bd3a4a56368520a0091a72623", "96D9195BD3A4A56368520A0091A72623"} {
+	for _, ok := range []string{"0123456789abcdef0123456789abcde3", "0123456789ABCDEF0123456789ABCDE3"} {
 		if !ValidOphid(ok) {
 			t.Errorf("ValidOphid(%q) = false", ok)
 		}
 	}
-	for _, bad := range []string{"", "96d9195bd3a4a56368520a0091a7262", "96d9195bd3a4a56368520a0091a726233",
-		"96d9195bd3a4a56368520a0091a7262g", "96d9195bd3a4a56368520a0091a7262\n", "../../etc/passwd"} {
+	for _, bad := range []string{"", "0123456789abcdef0123456789abcde", "0123456789abcdef0123456789abcde33",
+		"0123456789abcdef0123456789abcdeg", "0123456789abcdef0123456789abcde\n", "../../etc/passwd"} {
 		if ValidOphid(bad) {
 			t.Errorf("ValidOphid(%q) = true", bad)
 		}
@@ -130,9 +130,9 @@ func TestValidOphid(t *testing.T) {
 }
 
 func TestWithHostConfigKeys(t *testing.T) {
-	raw := []any{map[string]any{"display_name": "g", "ophid": "4cddc25663851bf076b51609af0e5d2b", "host_type": "6"}}
+	raw := []any{map[string]any{"display_name": "g", "ophid": "fedcba9876543210fedcba9876543210", "host_type": "6"}}
 	rows := withHostConfigKeys(normHosts(raw), raw)
-	if rows[0]["ophid"] != "4cddc25663851bf076b51609af0e5d2b" || rows[0]["host_type"] != "6" {
+	if rows[0]["ophid"] != "fedcba9876543210fedcba9876543210" || rows[0]["host_type"] != "6" {
 		t.Fatalf("row = %v", rows[0])
 	}
 }

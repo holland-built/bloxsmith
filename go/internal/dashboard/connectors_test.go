@@ -8,8 +8,8 @@ import (
 	"testing"
 )
 
-// Rows in the shape GET /api/cloud_discovery/v2/providers returned on the live
-// tenant (2026-11-17), cut down to the fields the panel reads.
+// Rows in the shape GET /api/cloud_discovery/v2/providers returns,
+// cut down to the fields the panel reads. Every name is made up.
 func connectorRows() []any {
 	row := func(name, typ, status string, disabled bool, last, msg string) any {
 		return map[string]any{
@@ -18,13 +18,13 @@ func connectorRows() []any {
 		}
 	}
 	return []any{
-		row("Azure_AMS", "Microsoft Azure", "Synced", false, "2026-11-18T04:09:08.602008Z", "Sync completed successfully"),
-		row("jm_AWS_discovery", "Amazon Web Services", "Disabled", true, "2024-03-04T15:46:49.381267Z", ""),
-		row("rcuadra_azure", "Microsoft Azure", "partiallysynced", false, "2026-11-18T04:07:13Z",
+		row("Azure_main", "Microsoft Azure", "Synced", false, "2026-11-18T04:09:08.602008Z", "Sync completed successfully"),
+		row("old_AWS_discovery", "Amazon Web Services", "Disabled", true, "2024-03-04T15:46:49.381267Z", ""),
+		row("team_b_azure", "Microsoft Azure", "partiallysynced", false, "2026-11-18T04:07:13Z",
 			"Asset Discovery and sync completed successfully\nDNS sync has failed partially:Errors occurred"),
-		row("cw_aws_demo", "Amazon Web Services", "Error", false, "2026-11-18T03:43:12Z",
+		row("cloud_aws_demo", "Amazon Web Services", "Error", false, "2026-11-18T03:43:12Z",
 			"The provided credentials have expired. Please update the credentials."),
-		row("AWS_DJT", "Amazon Web Services", "Error", false, "2026-11-18T03:13:51Z", "Access denied to resource. Please check your permissions."),
+		row("AWS_first", "Amazon Web Services", "Error", false, "2026-11-18T03:13:51Z", "Access denied to resource. Please check your permissions."),
 		row("new_one", "Google Cloud Platform", "InProgress", false, "", ""),
 		row("odd_one", "Meraki", "SomethingNew", false, "", ""),
 	}
@@ -66,7 +66,7 @@ func TestAssembleConnectors_FailingFirstThenByName(t *testing.T) {
 	for _, c := range list {
 		order = append(order, c["name"].(string))
 	}
-	want := "AWS_DJT,cw_aws_demo,rcuadra_azure,odd_one,new_one,Azure_AMS,jm_AWS_discovery"
+	want := "AWS_first,cloud_aws_demo,team_b_azure,odd_one,new_one,Azure_main,old_AWS_discovery"
 	if strings.Join(order, ",") != want {
 		t.Errorf("order %s\nwant  %s", strings.Join(order, ","), want)
 	}

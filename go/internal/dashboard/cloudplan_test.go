@@ -33,8 +33,8 @@ func planUpstream(spaces, subnets []map[string]any, total int) http.HandlerFunc 
 
 var planSpaces = []map[string]any{
 	{"id": "plan", "name": "NIOS Plan"},
-	{"id": "v1", "name": "AWS_SA_AMS_vpc-1"},
-	{"id": "v2", "name": "AWS_SA_AMS_vpc-2"},
+	{"id": "v1", "name": "AWS_main_vpc-1"},
+	{"id": "v2", "name": "AWS_main_vpc-2"},
 	{"id": "other", "name": "Office"},
 }
 
@@ -92,14 +92,14 @@ func TestCloudPlan_StatesMatchingAndNames(t *testing.T) {
 		}
 	}
 	// Account and VPC are named; no account detail is "Unknown".
-	if r := got["c1"]; r.Account != "123456789012" || r.Network != "AWS_SA_AMS_vpc-1" || r.CloudName != "web-a" || r.Cloud != "AWS" {
+	if r := got["c1"]; r.Account != "123456789012" || r.Network != "AWS_main_vpc-1" || r.CloudName != "web-a" || r.Cloud != "AWS" {
 		t.Errorf("c1 = %+v", r)
 	}
 	if r := got["c6"]; r.Account != "Unknown" || r.Owner != "pat" || r.Prefix != "2001:db8:0:1::/64" {
 		t.Errorf("c6 = %+v", r)
 	}
 	// Same range in two VPCs: two rows, both flagged.
-	if got["c1"].Matches != 2 || got["c2"].Matches != 2 || got["c6"].Matches != 1 || got["c2"].Network != "AWS_SA_AMS_vpc-2" {
+	if got["c1"].Matches != 2 || got["c2"].Matches != 2 || got["c6"].Matches != 1 || got["c2"].Network != "AWS_main_vpc-2" {
 		t.Errorf("matches: c1 %+v c2 %+v c6 %+v", got["c1"], got["c2"], got["c6"])
 	}
 	if tot := res["totals"].(CloudPlanTotals); tot != (CloudPlanTotals{Built: 3, NotBuilt: 3, NotPlanned: 3, Ambiguous: 2}) {
@@ -192,10 +192,10 @@ func TestCloudPlan_ReadsThroughMCPFirstAndOnlyReads(t *testing.T) {
 // 2026-12-07). It wins over the Owner tag, and the field has to be asked for.
 func TestCloudPlan_AccountFromDiscoveryAttrs(t *testing.T) {
 	c := awsRow("c1", "v1", "10.0.1.0", 24, map[string]any{"discovery_aws/Owner": "123456789012"})
-	c["discovery_attrs"] = map[string]any{"account_id": "180055168084", "region": "us-east-1"}
+	c["discovery_attrs"] = map[string]any{"account_id": "210987654321", "region": "us-east-1"}
 	rows := []map[string]any{c}
 	s, paths := newAIToolsTestService(t, planUpstream(planSpaces, rows, len(rows)))
-	if got := planRows(t, s.FetchCloudPlan("plan"))["c1"].Account; got != "180055168084" {
+	if got := planRows(t, s.FetchCloudPlan("plan"))["c1"].Account; got != "210987654321" {
 		t.Errorf("account = %q", got)
 	}
 	if !strings.Contains(strings.Join(*paths, " "), "discovery_attrs") {

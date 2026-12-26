@@ -1,4 +1,4 @@
-// Visibility: the Glean "Visibility Assessment Tech Debt" findings, read live
+// Visibility: the Glean "Visibility Assessment" findings, read live
 // from this tenant, with no dollar values (owner's pick A1 + B2 in
 // mockups/visibility.html). Four category tiles, then one panel per finding
 // group under its category; each row has its count and the outcome the fix

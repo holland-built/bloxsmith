@@ -67,6 +67,8 @@ export default function Overview({ onOpenSettings }) {
   const destination = location.hash.split('?')[0]
   const morning = destination === '#daily'
   const incidents = destination === '#incidents'
+  const watches = useApi('/api/lists/proposals', { poll: 3600000, waitForRefetch: true })
+  const pending = watches.data?.proposals?.length
   const licenses = useApi('/api/csp/license-alerts', { poll: 30000 })
   const dns = useApi('/api/csp/dns-qps', { poll: 30000 })
   // The share of lookups that failed, over the last 24 hours. Read once a
@@ -108,6 +110,7 @@ export default function Overview({ onOpenSettings }) {
         incidentDetails={incidents && <Suspense fallback={<Skeleton h={220} />}>
           <Incidents incApi={inc} />
         </Suspense>} />
+      {pending > 0 && <a className="text-link underline" href="#security?tab=suggestions">Website suggestions · {pending} {pending === 1 ? 'list' : 'lists'} to review</a>}
       <Fold key={morning ? `daily-${repeat}` : 'morning'} title="Morning review" hint={list.count ? `${list.count.toLocaleString()} ${list.count === 1 ? 'thing' : 'things'} to look at` : 'New problems, capacity and security'} initiallyOpen={morning}>
         <Suspense fallback={<Skeleton h={220} />}>
           <Daily onOpenSettings={onOpenSettings} data={data} sec={sec} list={list} />

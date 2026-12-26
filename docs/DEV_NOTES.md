@@ -65,7 +65,12 @@ Run `scripts/needs-tag.sh` after that rebuild is committed, not before: it skips
 Use the tabs along the top of a page to switch between groups of panels. In browser tests, select the tab before checking its panels.
 
 The suite below sets `E2E_SKIP_LIVE=1` and uses temporary storage for saved charts.
-Keep that flag set so browser checks never need a real tenant.
+Keep that flag set so browser checks never need a real tenant. The few live checks in
+`tests/dossier-page.spec.ts` need `E2E_LIVE_IP` and `E2E_LIVE_HOST`, an address and a DNS name in
+the account under test; without them they skip.
+
+This repo is public. Test data copied from an account keeps its shape and gets made-up names, IDs
+and addresses. Internal ticket numbers stay out of comments and messages.
 
 ## Before pushing a UI change
 

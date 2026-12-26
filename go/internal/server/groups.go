@@ -62,6 +62,7 @@ var routeGroups = map[group][]string{
 		"/api/dossier", "/api/threat-lookup", "/api/kentik/traffic", "/api/csp/assets", "/api/csp/ip-history", "/api/csp/asset-detail",
 	},
 	grpDashboard: {
+		"/api/lists/suggestions", "/api/lists/inforank", "/api/lists/busiest", "/api/lists/targets", "/api/lists/watches", "/api/lists/proposals",
 		"/api/csp/licence-use", "/api/csp/host-triage", "/api/csp-audit-count", "/api/alerts/snooze",
 		"/api/hub/health", "/api/hub/domains", "/api/hub/security", "/api/service-inventory", "/api/actions", "/api/actions/{id}",
 		"/api/incidents", "/api/incidents/{cat}", "/api/insights", "/api/insights-v2", "/api/actions/{id}/states", "/api/dns-analytics",
@@ -69,6 +70,7 @@ var routeGroups = map[group][]string{
 		"/api/ipam/overlaps", "/api/ipam/cloud-plan", "/api/ipam/cloud-plan/spaces", "/api/ipam/subnets/unused", "/api/dns/zone-compare",
 	},
 	grpAutomation: {
+		"/api/lists/apply", "/api/lists/watch", "/api/lists/proposal/apply",
 		"/api/demo-data", "/api/demo-data/remove", "/api/lab/state", "/api/lab/teardown", "/api/desk/plan", "/api/desk/run", "/api/desk/remove",
 		"/api/csp-audit", "/api/audit/export", "/api/actions/{id}/status",
 		"/api/csp/assets/preview", "/api/csp/assets/apply", "/api/csp/assets/undo",

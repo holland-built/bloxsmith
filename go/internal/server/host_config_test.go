@@ -13,7 +13,7 @@ func TestHostConfigValidatesInput(t *testing.T) {
 		t.Errorf("no upstream call expected, got %s", r.URL)
 	})
 	defer closeSrv()
-	const good = "96d9195bd3a4a56368520a0091a72623"
+	const good = "0123456789abcdef0123456789abcde3"
 	cases := []struct {
 		query string
 		want  int

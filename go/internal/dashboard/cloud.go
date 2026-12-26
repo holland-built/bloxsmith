@@ -65,7 +65,7 @@ func cloudOfSubnet(s map[string]any) (string, string) {
 
 // cloudOfZone reads an auth_zone's tags. Cloud-synced zones carry
 // external_provider_<connection name>/<field> tags, and the connection name is
-// whatever the admin typed ("rcuadra_aws", "Azure_AMS"), so the cloud is read
+// whatever the admin typed ("team_b_aws", "Azure_main"), so the cloud is read
 // from each connection's fields: an Azure zone_id is a /subscriptions/... path,
 // a GCP zone has a project_id, an AWS zone has a caller_reference or real AWS
 // name servers. The hover detail comes from that same connection only, so a
@@ -129,7 +129,7 @@ func connCloud(f map[string]string) string {
 }
 
 // awsNS is a Route 53 name server: a host under awsdns-NN.com, .net, .org or
-// .co.uk, such as ns-1684.awsdns-18.co.uk.
+// .co.uk, such as ns-1001.awsdns-01.co.uk.
 var awsNS = regexp.MustCompile(`(?i)^(?:[a-z0-9-]+\.)+awsdns-\d+\.(?:com|net|org|co\.uk)\.?$`)
 
 // awsNameServers reads the nameservers tag (a JSON list in a string) and says

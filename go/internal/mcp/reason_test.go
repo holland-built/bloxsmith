@@ -22,7 +22,7 @@ func TestReasonNamesTheMissingGroupOn403(t *testing.T) {
 
 	err := c.Initialize(t.Context())
 	got := Reason(err)
-	if !strings.Contains(got, "ib-mcp-server-user") || !strings.Contains(got, "PTCI-4674") {
+	if !strings.Contains(got, "ib-mcp-server-user") {
 		t.Fatalf("want the group and the ticket named, got %q (error: %v)", got, err)
 	}
 
@@ -85,7 +85,7 @@ func TestReasonOn401IsARefusalWithoutBlamingTheGroup(t *testing.T) {
 	if !strings.Contains(got, "Infoblox refused the call (HTTP 401).") {
 		t.Fatalf("want a refusal naming HTTP 401, got %q", got)
 	}
-	if strings.Contains(got, "ib-mcp-server-user") || strings.Contains(got, "PTCI-4674") {
+	if strings.Contains(got, "ib-mcp-server-user") {
 		t.Fatalf("a 401 must not claim the group is the cause, got %q", got)
 	}
 	if !strings.Contains(got, "key") {

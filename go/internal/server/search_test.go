@@ -478,12 +478,12 @@ func TestSearchIPAMFilterHasNoParentClause(t *testing.T) {
 	defer closeSrv()
 
 	rr := httptest.NewRecorder()
-	d.searchIPAM(rr, httptest.NewRequest("GET", "/api/search/ipam?q=172.16.128.1", nil))
+	d.searchIPAM(rr, httptest.NewRequest("GET", "/api/search/ipam?q=10.20.30.1", nil))
 
 	if gotPath != "/api/ddi/v1/ipam/address" {
 		t.Fatalf("upstream path = %q, want /api/ddi/v1/ipam/address", gotPath)
 	}
-	if want := `address=="172.16.128.1"`; gotFilter != want {
+	if want := `address=="10.20.30.1"`; gotFilter != want {
 		t.Fatalf("_filter = %q, want %q", gotFilter, want)
 	}
 	if strings.Contains(gotFilter, "parent") {
@@ -508,13 +508,13 @@ func TestSearchDNSFilterFieldsAndNoZoneClause(t *testing.T) {
 	cases := []struct{ name, q, want string }{
 		{
 			name: "bare-name-gets-the-dotted-clauses",
-			q:    "app-dc1-prod.acme.corp",
-			want: `absolute_name_spec=="app-dc1-prod.acme.corp" or dns_rdata=="app-dc1-prod.acme.corp" or absolute_name_spec=="app-dc1-prod.acme.corp." or dns_rdata=="app-dc1-prod.acme.corp."`,
+			q:    "app-01-prod.acme.corp",
+			want: `absolute_name_spec=="app-01-prod.acme.corp" or dns_rdata=="app-01-prod.acme.corp" or absolute_name_spec=="app-01-prod.acme.corp." or dns_rdata=="app-01-prod.acme.corp."`,
 		},
 		{
 			name: "already-dotted-is-not-doubled",
-			q:    "app-dc1-prod.acme.corp.",
-			want: `absolute_name_spec=="app-dc1-prod.acme.corp." or dns_rdata=="app-dc1-prod.acme.corp."`,
+			q:    "app-01-prod.acme.corp.",
+			want: `absolute_name_spec=="app-01-prod.acme.corp." or dns_rdata=="app-01-prod.acme.corp."`,
 		},
 		{
 			name: "ip-query-searches-rdata-too",
@@ -555,12 +555,12 @@ func TestSearchDNSFilterFieldsAndNoZoneClause(t *testing.T) {
 
 func TestSearchIPAMHitShape(t *testing.T) {
 	d, closeSrv := newTestDeps(t, func(w http.ResponseWriter, r *http.Request) {
-		w.Write([]byte(`{"results":[{"id":"ipam/address/2e305a93","address":"172.16.128.1","name":null,"comment":"Auto-created by vdiscovery","state":"used","space":"ipam/ip_space/78d386a0","dhcp_info":{"secret":"drop me"}}],"page":{"total_size":"1"}}`))
+		w.Write([]byte(`{"results":[{"id":"ipam/address/11111111","address":"10.20.30.1","name":null,"comment":"Auto-created by vdiscovery","state":"used","space":"ipam/ip_space/22222222","dhcp_info":{"secret":"drop me"}}],"page":{"total_size":"1"}}`))
 	})
 	defer closeSrv()
 
 	rr := httptest.NewRecorder()
-	d.searchIPAM(rr, httptest.NewRequest("GET", "/api/search/ipam?q=172.16.128.1", nil))
+	d.searchIPAM(rr, httptest.NewRequest("GET", "/api/search/ipam?q=10.20.30.1", nil))
 
 	if rr.Code != 200 {
 		t.Fatalf("status = %d, want 200; body=%s", rr.Code, rr.Body.String())
@@ -597,22 +597,22 @@ func TestSearchIPAMHitShape(t *testing.T) {
 			t.Fatalf("ipam row missing key %q: %v", k, row)
 		}
 	}
-	if row["address"] != "172.16.128.1" {
-		t.Fatalf("address = %v, want 172.16.128.1", row["address"])
+	if row["address"] != "10.20.30.1" {
+		t.Fatalf("address = %v, want 10.20.30.1", row["address"])
 	}
-	if row["space"] != "ipam/ip_space/78d386a0" {
+	if row["space"] != "ipam/ip_space/22222222" {
 		t.Fatalf("space = %v, want the space id (results span spaces, so the row must say which)", row["space"])
 	}
 }
 
 func TestSearchDNSHitShape(t *testing.T) {
 	d, closeSrv := newTestDeps(t, func(w http.ResponseWriter, r *http.Request) {
-		w.Write([]byte(`{"results":[{"id":"dns/record/22954b5b","absolute_name_spec":"app-dc1-prod.acme.corp.","name_in_zone":"app-dc1-prod","absolute_zone_name":"acme.corp.","type":"A","ttl":28800,"dns_rdata":"10.4.0.53","zone":"dns/auth_zone/909cf607","comment":"","disabled":false,"internal":"drop me"}]}`))
+		w.Write([]byte(`{"results":[{"id":"dns/record/33333333","absolute_name_spec":"app-01-prod.acme.corp.","name_in_zone":"app-01-prod","absolute_zone_name":"acme.corp.","type":"A","ttl":28800,"dns_rdata":"10.4.0.53","zone":"dns/auth_zone/44444444","comment":"","disabled":false,"internal":"drop me"}]}`))
 	})
 	defer closeSrv()
 
 	rr := httptest.NewRecorder()
-	d.searchDNS(rr, httptest.NewRequest("GET", "/api/search/dns?q=app-dc1-prod.acme.corp", nil))
+	d.searchDNS(rr, httptest.NewRequest("GET", "/api/search/dns?q=app-01-prod.acme.corp", nil))
 
 	if rr.Code != 200 {
 		t.Fatalf("status = %d, want 200; body=%s", rr.Code, rr.Body.String())
@@ -641,13 +641,13 @@ func TestSearchDNSHitShape(t *testing.T) {
 			t.Fatalf("dns row missing key %q: %v", k, row)
 		}
 	}
-	if row["absolute_name_spec"] != "app-dc1-prod.acme.corp." {
-		t.Fatalf("absolute_name_spec = %v, want app-dc1-prod.acme.corp.", row["absolute_name_spec"])
+	if row["absolute_name_spec"] != "app-01-prod.acme.corp." {
+		t.Fatalf("absolute_name_spec = %v, want app-01-prod.acme.corp.", row["absolute_name_spec"])
 	}
 	if row["dns_rdata"] != "10.4.0.53" {
 		t.Fatalf("dns_rdata = %v, want 10.4.0.53", row["dns_rdata"])
 	}
-	if row["zone"] != "dns/auth_zone/909cf607" {
+	if row["zone"] != "dns/auth_zone/44444444" {
 		t.Fatalf("zone = %v, want the zone id (results span zones)", row["zone"])
 	}
 }

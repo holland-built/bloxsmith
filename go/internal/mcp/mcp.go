@@ -134,10 +134,9 @@ func (e *StatusError) Error() string {
 
 // RefusedReason is what an operator is told when Infoblox answers 403. The
 // gateway's "Authorization denied" has meant one thing so far: the signed-in
-// user is not in the ib-mcp-server-user group (Jira PTCI-4674, enforced from
-// 2026-09-17). Another cause of a 403 is possible, so the sentence says
-// "probably".
-const RefusedReason = "Infoblox refused the call (HTTP 403). This key's user probably needs the ib-mcp-server-user group (Infoblox ticket PTCI-4674)."
+// user is not in the ib-mcp-server-user group. Another cause of a 403 is
+// possible, so the sentence says "probably".
+const RefusedReason = "Infoblox refused the call (HTTP 403). This key's user probably needs the ib-mcp-server-user group."
 
 // UnauthorizedReason is the 401 wording. A 401 says the key was not accepted and
 // nothing about groups, so it names only the key.

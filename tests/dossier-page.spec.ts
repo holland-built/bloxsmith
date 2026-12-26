@@ -62,15 +62,15 @@ async function delayThen(route: import('@playwright/test').Route, ms: number, bo
   return fulfillJson(route, body);
 }
 
-// Row shapes copied from the live server on 2026-08-06, not invented:
-//   /api/search/ipam?q=172.16.128.1  -> {availability, limit, rows:[{address, comment, id, name, space, state}], total}
-//   /api/search/dns?q=app-dc1-prod.acme.corp -> {availability, rows:[{absolute_name_spec, absolute_zone_name, dns_rdata, id, name_in_zone, ttl, type, zone, comment, disabled}], truncated}
+// Row shapes as the server sends them; the values are made up:
+//   /api/search/ipam?q=10.20.30.1  -> {availability, limit, rows:[{address, comment, id, name, space, state}], total}
+//   /api/search/dns?q=app-01-prod.acme.corp -> {availability, rows:[{absolute_name_spec, absolute_zone_name, dns_rdata, id, name_in_zone, ttl, type, zone, comment, disabled}], truncated}
 //   /api/csp/assets?q=debug-vpcflow  -> {availability, rows:[{cqid, last_seen, name, provider, type, vendor}], ...}
 //   /api/csp-audit?q=…               -> {count, rows:[{action, id, resource, result, ts, user, who_kind, who_role}], status, truncated}
 const FAKE = {
   kentik: {
     availability: 'ok',
-    ip: '172.16.128.1',
+    ip: '10.20.30.1',
     bps_out: 1200,
     bps_in: 800,
     rows: [{ direction: 'out', peer: '10.4.0.53', protocol: 'UDP (17)', port: 53, bps: 1200 }],
@@ -83,14 +83,14 @@ const FAKE = {
   dns: {
     availability: 'ok',
     rows: [{
-      absolute_name_spec: 'app-dc1-prod.acme.corp.', absolute_zone_name: 'acme.corp.', dns_rdata: '10.4.0.53',
-      id: 'dns/record/1', name_in_zone: 'app-dc1-prod', ttl: 28800, type: 'A', zone: 'dns/auth_zone/1', comment: '', disabled: false,
+      absolute_name_spec: 'app-01-prod.acme.corp.', absolute_zone_name: 'acme.corp.', dns_rdata: '10.4.0.53',
+      id: 'dns/record/1', name_in_zone: 'app-01-prod', ttl: 28800, type: 'A', zone: 'dns/auth_zone/1', comment: '', disabled: false,
     }],
     truncated: false,
   },
   ipam: {
     availability: 'ok',
-    rows: [{ address: '172.16.128.1', comment: 'Auto-created by vdiscovery', id: 'ipam/address/1', name: null, space: 'ipam/ip_space/78d386a0', state: 'used' }],
+    rows: [{ address: '10.20.30.1', comment: 'Auto-created by vdiscovery', id: 'ipam/address/1', name: null, space: 'ipam/ip_space/22222222', state: 'used' }],
     total: 1,
   },
   changes: {
@@ -103,7 +103,7 @@ const FAKE = {
   // Both halves matter — DossierPanel.jsx:282-293 refuses a verdict without an
   // examined source, and the ledger row mirrors that same refusal.
   threat: {
-    query: '172.16.128.1',
+    query: '10.20.30.1',
     type: 'ip',
     // assessed: true — #89 made a clean verdict opt-in, so a fixture that means
     // "somebody graded this and found nothing" has to say so.
@@ -161,10 +161,10 @@ test.describe('palette: indicator search', () => {
   test('a literal IP offers a result that is not a tab name', async ({ page }) => {
     await page.goto('/#overview');
     const dialog = await openPalette(page);
-    await dialog.locator('input').fill('172.16.128.1');
+    await dialog.locator('input').fill('10.20.30.1');
 
     const options = dialog.getByRole('option');
-    await expect(options.first()).toContainText('Search everything for 172.16.128.1');
+    await expect(options.first()).toContainText('Search everything for 10.20.30.1');
     // Not a tab name: no tab is called this, and it is the ONLY hit, because
     // an IP matches no tab label.
     await expect(options).toHaveCount(1);
@@ -174,10 +174,10 @@ test.describe('palette: indicator search', () => {
     await routeAll(page);
     await page.goto('/#overview');
     const dialog = await openPalette(page);
-    await dialog.locator('input').fill('app-dc1-prod.acme.corp');
+    await dialog.locator('input').fill('app-01-prod.acme.corp');
     await dialog.getByRole('option').first().click();
 
-    await expect(page).toHaveURL(/#dossier\?q=app-dc1-prod\.acme\.corp/);
+    await expect(page).toHaveURL(/#dossier\?q=app-01-prod\.acme\.corp/);
     await page.locator('#sr-dns .sr-fold button').click();
     await expect(row(page, 'dns')).toBeVisible();
   });
@@ -218,7 +218,7 @@ test.describe('palette: indicator search', () => {
 
 test('all five sources are on screen while every fetch is still in flight', async ({ page }) => {
   await routeAll(page, { delays: { assets: 9000, dns: 9000, ipam: 9000, threat: 9000, changes: 9000, kentik: 9000 } });
-  await page.goto('/#dossier?q=172.16.128.1');
+  await page.goto('/#dossier?q=10.20.30.1');
 
   // Four are in flight. "Recent changes" is the fifth row and is on screen with
   // the rest, but it is never in flight for ANY query — see the audit gate test
@@ -239,7 +239,7 @@ test('all five sources are on screen while every fetch is still in flight', asyn
 
 test('one stalled source does not hold up the other four', async ({ page }) => {
   await routeAll(page, { delays: { threat: 8000 } });
-  await page.goto('/#dossier?q=172.16.128.1');
+  await page.goto('/#dossier?q=10.20.30.1');
 
   for (const s of ['assets', 'dns', 'ipam']) {
     await expect(row(page, s)).toHaveAttribute('data-dossier-state', 'ok', { timeout: 5000 });
@@ -257,19 +257,19 @@ test('one stalled source does not hold up the other four', async ({ page }) => {
 test.describe('availability states', () => {
   test('ok with rows shows the row identity and its fields', async ({ page }) => {
     await routeAll(page);
-    await page.goto('/#dossier?q=172.16.128.1');
+    await page.goto('/#dossier?q=10.20.30.1');
     await expect(row(page, 'ipam')).toHaveAttribute('data-dossier-state', 'ok');
-    await expect(row(page, 'ipam')).toContainText('172.16.128.1');
+    await expect(row(page, 'ipam')).toContainText('10.20.30.1');
     await expect(row(page, 'ipam')).toContainText('used');
     await expect(row(page, 'assets')).toContainText('nios-demo-ns1');
     await expect(row(page, 'assets')).toContainText('Virtual Machine');
-    await expect(row(page, 'dns')).toContainText('app-dc1-prod.acme.corp.');
+    await expect(row(page, 'dns')).toContainText('app-01-prod.acme.corp.');
     await expect(row(page, 'dns')).toContainText('28800');
   });
 
   test('ok with zero rows says we asked and found none — and says nothing else', async ({ page }) => {
     await routeAll(page, { bodies: { dns: { availability: 'ok', rows: [], truncated: false } } });
-    await page.goto('/#dossier?q=172.16.128.1');
+    await page.goto('/#dossier?q=10.20.30.1');
     await expect(row(page, 'dns')).toHaveAttribute('data-dossier-state', 'none');
     await expect(row(page, 'dns')).toContainText(/no matching DNS records/i);
     await expect(row(page, 'dns')).not.toContainText(/could not|unavailable/i);
@@ -285,7 +285,7 @@ test.describe('availability states', () => {
         },
       },
     });
-    await page.goto('/#dossier?q=172.16.128.1');
+    await page.goto('/#dossier?q=10.20.30.1');
     const dns = row(page, 'dns');
     await expect(dns).toHaveAttribute('data-dossier-state', 'unsupported');
     // The page sets a typographic apostrophe (U+2019); both forms are accepted
@@ -323,7 +323,7 @@ test.describe('availability states', () => {
     await routeAll(page, {
       bodies: { assets: { count: 0, rows: [], status: 'error', truncated: false } },
     });
-    await page.goto('/#dossier?q=172.16.128.1');
+    await page.goto('/#dossier?q=10.20.30.1');
     const assets = row(page, 'assets');
     await expect(assets).toHaveAttribute('data-dossier-state', 'error');
     await expect(assets).toContainText(/could not be read/i);
@@ -353,7 +353,7 @@ test.describe('availability states', () => {
       if (r.url().includes('/api/search/ipam')) asked.push(r.url());
     });
     await routeAll(page);
-    await page.goto('/#dossier?q=app-dc1-prod.acme.corp');
+    await page.goto('/#dossier?q=app-01-prod.acme.corp');
 
     const ipam = row(page, 'ipam');
     await expect(ipam).toHaveAttribute('data-dossier-state', 'na');
@@ -379,7 +379,7 @@ test.describe('availability states', () => {
       if (r.url().includes('/api/search/ipam')) asked.push(r.url());
     });
     await routeAll(page);
-    await page.goto('/#dossier?q=172.16.128.1');
+    await page.goto('/#dossier?q=10.20.30.1');
     await expect(row(page, 'ipam')).toHaveAttribute('data-dossier-state', 'ok');
     expect(asked).toHaveLength(1);
   });
@@ -394,7 +394,7 @@ test.describe('availability states', () => {
       if (r.url().includes('/api/search/dns')) asked.push(r.url());
     });
     await routeAll(page, { bodies: { dns: { availability: 'ok', rows: [], truncated: false } } });
-    await page.goto('/#dossier?q=172.16.128.1');
+    await page.goto('/#dossier?q=10.20.30.1');
     await expect(row(page, 'dns')).toHaveAttribute('data-dossier-state', 'none');
     expect(asked).toHaveLength(1);
   });
@@ -404,13 +404,13 @@ test.describe('availability states', () => {
   // go/internal/dashboard/csp.go:824 — the only clause the route ever builds
   // from q is `(user_name~q or resource_type~q)`, i.e. WHO made the change and
   // WHAT KIND of object it was. The changed object's own name or address is in
-  // neither field, so for "10.4.12.7" and for "app-dc1-prod.acme.corp" alike
+  // neither field, so for "10.4.12.7" and for "app-01-prod.acme.corp" alike
   // both sides of the `or` are dead. The route then answers `{rows:[],
   // status:"ok"}`, which the page read as `none` and printed as "no change
   // touching this in the audit window — we asked, and the log holds none": a
   // proven negative for a question the endpoint was never able to ask. That
   // sentence fired on every single indicator search, not on a failure.
-  for (const q of ['172.16.128.1', 'app-dc1-prod.acme.corp']) {
+  for (const q of ['10.20.30.1', 'app-01-prod.acme.corp']) {
     test(`the audit log is never asked about ${q} — it cannot search by the thing that changed`, async ({ page }) => {
       const asked: string[] = [];
       page.on('request', (r) => {
@@ -442,9 +442,9 @@ test.describe('availability states', () => {
     // Mirrors DossierPanel.jsx:282-293. sources: [] is an array, and a summary
     // is present — the exact body that once painted a false CLEAN.
     await routeAll(page, {
-      bodies: { threat: { query: '172.16.128.1', summary: { malicious: false, assessed: true }, sources: [] } },
+      bodies: { threat: { query: '10.20.30.1', summary: { malicious: false, assessed: true }, sources: [] } },
     });
-    await page.goto('/#dossier?q=172.16.128.1');
+    await page.goto('/#dossier?q=10.20.30.1');
     const threat = row(page, 'threat');
     await expect(threat).toHaveAttribute('data-dossier-state', 'error');
     // No verdict is offered at all — the Verdict field only exists on an `ok`
@@ -508,14 +508,14 @@ test.describe('announcements', () => {
 
   test('a burst of resolutions is one announcement, and a straggler gets its own', async ({ page }) => {
     await routeAll(page, { delays: { threat: 4000 } });
-    await page.goto('/#dossier?q=172.16.128.1');
+    await page.goto('/#dossier?q=10.20.30.1');
 
     const seen = await collectAnnouncements(page, 20_000);
     const texts = seen.map((s) => s.text);
 
     // 1. the search itself, 2. the four that settle at once, 3. the straggler.
     expect(texts, `announcements were: ${JSON.stringify(texts)}`).toHaveLength(3);
-    expect(texts[0]).toBe('Searching everything for 172.16.128.1.');
+    expect(texts[0]).toBe('Searching everything for 10.20.30.1.');
     expect(texts[1]).toMatch(/^Devices: loaded\./);
     expect(texts[1]).toContain('Recent changes: not applicable.');
     expect(texts[1]).toContain('1 source still loading.');
@@ -529,13 +529,13 @@ test.describe('announcements', () => {
 
   test('pressing Enter announces the new search', async ({ page }) => {
     await routeAll(page, { delays: { threat: 9000 } });
-    await page.goto('/#dossier?q=172.16.128.1');
-    await expect(live(page)).toHaveText('Searching everything for 172.16.128.1.');
+    await page.goto('/#dossier?q=10.20.30.1');
+    await expect(live(page)).toHaveText('Searching everything for 10.20.30.1.');
 
     const box = page.getByLabel('Search everything');
-    await box.fill('app-dc1-prod.acme.corp');
+    await box.fill('app-01-prod.acme.corp');
     await box.press('Enter');
-    await expect(live(page)).toHaveText('Searching everything for app-dc1-prod.acme.corp.');
+    await expect(live(page)).toHaveText('Searching everything for app-01-prod.acme.corp.');
   });
 });
 
@@ -566,7 +566,7 @@ test('the ribbon never paints Unavailable before a source has reported', async (
     new MutationObserver(snap).observe(document, { childList: true, subtree: true, attributes: true });
   });
   await routeAll(page, { delays: { assets: 9000, dns: 9000, ipam: 9000, threat: 9000, changes: 9000, kentik: 9000 } });
-  await page.goto('/#dossier?q=172.16.128.1');
+  await page.goto('/#dossier?q=10.20.30.1');
   await expect(row(page, 'assets')).toHaveAttribute('data-dossier-state', 'loading');
 
   const labels = Object.keys(
@@ -598,7 +598,7 @@ test.describe('network discipline', () => {
     // Registered after routeAll so it wins: this handler never fulfills.
     await page.route('**/api/dossier?*', () => {});
     await page.clock.install();
-    await page.goto('/#dossier?q=172.16.128.1');
+    await page.goto('/#dossier?q=10.20.30.1');
 
     await expect(row(page, 'threat')).toHaveAttribute('data-dossier-state', 'loading');
     await page.clock.runFor(46_000);
@@ -620,7 +620,7 @@ test.describe('network discipline', () => {
     await page.route('**/api/search/dns?*', (route) =>
       route.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ error: 'vault locked', locked: true }) }),
     );
-    await page.goto('/#dossier?q=172.16.128.1');
+    await page.goto('/#dossier?q=10.20.30.1');
 
     await expect(row(page, 'dns')).toHaveAttribute('data-dossier-state', 'error');
     await expect(row(page, 'dns')).toContainText(/could not be read/i);
@@ -636,6 +636,11 @@ test.describe('network discipline', () => {
 // ---------------------------------------------------------------------------
 
 test.describe('live tenant', () => {
+  // An address and a DNS name that exist in the account under test. They are
+  // set on the machine that runs this, because this repo is public.
+  const LIVE_IP = process.env.E2E_LIVE_IP ?? '';
+  const LIVE_HOST = (process.env.E2E_LIVE_HOST ?? '').replace(/\.$/, '');
+
   // The file-level beforeEach fakes every /api/ response, which is right for the
   // eight blocks above and WRONG here — this block exists to prove the real
   // endpoints answer, so serving it fixtures would leave it green while proving
@@ -662,6 +667,7 @@ test.describe('live tenant', () => {
   test.setTimeout(120_000);
 
   test('every source answers 200 and reaches a state of its own', async ({ page }) => {
+    test.skip(!LIVE_IP, 'set E2E_LIVE_IP to one in the account under test');
     const statuses: Record<string, number> = {};
     page.on('response', (res) => {
       const u = res.url();
@@ -676,7 +682,7 @@ test.describe('live tenant', () => {
       }
     });
 
-    await page.goto('/#dossier?q=172.16.128.1');
+    await page.goto(`/#dossier?q=${LIVE_IP}`);
     for (const s of SOURCES) {
       await expect
         .poll(async () => row(page, s).getAttribute('data-dossier-state'), { timeout: 60_000 })
@@ -697,18 +703,20 @@ test.describe('live tenant', () => {
   });
 
   test('a real IPAM address is found and shown', async ({ page }) => {
-    await page.goto('/#dossier?q=172.16.128.1');
+    test.skip(!LIVE_IP, 'set E2E_LIVE_IP to one in the account under test');
+    await page.goto(`/#dossier?q=${LIVE_IP}`);
     await expect
       .poll(async () => row(page, 'ipam').getAttribute('data-dossier-state'), { timeout: 60_000 })
       .toBe('ok');
-    await expect(row(page, 'ipam')).toContainText('172.16.128.1');
+    await expect(row(page, 'ipam')).toContainText(LIVE_IP);
   });
 
   // Read off the real page, with the query that exposed the defect: a hostname
   // puts IPAM in the na state, so the ribbon cell shows its short label beside
   // the word "N/A" and a truncated label is visible rather than theoretical.
   test('the ribbon carries the mockup’s five short labels', async ({ page }) => {
-    await page.goto('/#dossier?q=app-dc1-prod.acme.corp');
+    test.skip(!LIVE_HOST, 'set E2E_LIVE_HOST to one in the account under test');
+    await page.goto(`/#dossier?q=${LIVE_HOST}`);
     for (const s of SOURCES) {
       const cell = page.locator(`[data-dossier-ribbon="${s}"]`);
       await expect(cell.locator('> span:not([role="img"])').first()).toHaveText(RIBBON_LABELS[s]);
@@ -717,6 +725,7 @@ test.describe('live tenant', () => {
   });
 
   test('a real hostname finds its DNS records across zones', async ({ page }) => {
+    test.skip(!LIVE_HOST, 'set E2E_LIVE_HOST to one in the account under test');
     // Nothing is faked here, so this is also the live half of the IPAM gate:
     // before the gate, this same navigation put a real HTTP 500 in the network
     // log and a red "Unavailable" on the row.
@@ -725,11 +734,11 @@ test.describe('live tenant', () => {
       if (res.url().includes('/api/search/ipam')) ipamStatuses.push(res.status());
     });
 
-    await page.goto('/#dossier?q=app-dc1-prod.acme.corp');
+    await page.goto(`/#dossier?q=${LIVE_HOST}`);
     await expect
       .poll(async () => row(page, 'dns').getAttribute('data-dossier-state'), { timeout: 60_000 })
       .toBe('ok');
-    await expect(page.locator('[data-dossier-section="dns"]')).toContainText('app-dc1-prod.acme.corp.');
+    await expect(page.locator('[data-dossier-section="dns"]')).toContainText(`${LIVE_HOST}.`);
 
     await expect(row(page, 'ipam')).toHaveAttribute('data-dossier-state', 'na');
     expect(ipamStatuses, `IPAM was asked and answered ${ipamStatuses.join(', ')}`).toHaveLength(0);
@@ -740,7 +749,7 @@ test.describe('live tenant', () => {
 // Measure every field at the width where its padding uses the shared token.
 // This catches missing generated CSS that the source test cannot see.
 test('every ledger cell paints the same inset, and it is the token', async ({ page }) => {
-  await page.goto('/#dossier?q=172.16.128.1');
+  await page.goto('/#dossier?q=10.20.30.1');
   await expect(page.locator('.sr-fold button')).toHaveCount(SOURCES.length + 1);
   for (const button of await page.locator('.sr-fold button').all()) await button.click();
   await expect(page.locator('[data-dossier-panel]')).toBeVisible({ timeout: 10_000 });

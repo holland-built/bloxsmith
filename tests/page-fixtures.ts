@@ -880,6 +880,7 @@ const PER_PAGE: Record<string, Handler[]> = {
     { method: 'GET', path: '/api/whoami', body: WHOAMI },
   ],
   overview: [
+    { method: 'GET', path: '/api/lists/proposals', body: { ok: true, proposals: [] }, required: true },
     { method: 'GET', path: '/api/csp-audit', body: CSP_AUDIT, required: true },
     { method: 'GET', path: '/api/csp-audit-count', body: CSP_AUDIT_COUNT },
     { method: 'GET', path: '/api/csp/dns-qps', body: DNS_QPS, required: true },

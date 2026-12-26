@@ -12,7 +12,7 @@ const HERE = 'tenant-a/-';
 const SPACE = 'ipam/ip_space/sp1';
 const BLOCK = 'ipam/address_block/b1';
 const NEWB = 'ipam/address_block/b2';
-const LABEL = { [SPACE]: 'bloxsmith-demo-sholland', [BLOCK]: '10.241.0.0/16', [NEWB]: '10.242.0.0/16' } as Record<string, string>;
+const LABEL = { [SPACE]: 'bloxsmith-demo-jsmith', [BLOCK]: '10.241.0.0/16', [NEWB]: '10.242.0.0/16' } as Record<string, string>;
 const MADE = { [SPACE]: true, [BLOCK]: false, [NEWB]: false } as Record<string, boolean>;
 
 type Opts = { more?: number; unlisted?: number; failBlockDelete?: { status: number; body?: unknown } | 'network'; staleBlockCode?: boolean; bumpSpaceCode?: boolean };

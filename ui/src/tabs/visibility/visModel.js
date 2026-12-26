@@ -1,6 +1,6 @@
 // The Visibility page's words and sums (owner's pick A1 + B2 in
 // mockups/visibility.html). The groups, categories, outcomes, "Why it matters"
-// and "How to fix it" are the Glean "Visibility Assessment Tech Debt" report's
+// and "How to fix it" are the Glean "Visibility Assessment" report's
 // (build-report/content.py), with every dollar figure taken out: this page
 // shows counts only. Finding names follow go/internal/dashboard
 // visibility_counts.go (visFindings); the group keys match its visGroups, so

@@ -333,9 +333,9 @@ func TestDemoData_LoginIsCachedPerKeyAndAFailedLookupBlocks(t *testing.T) {
 	}
 	calls := f.userCalls
 	f.mu.Lock()
-	f.users["Token C"] = "cwu@example.com"
+	f.users["Token C"] = "cdoe@example.com"
 	f.mu.Unlock()
-	if _, body := ddCall(t, d, "GET", "/api/demo-data", ""); body["who"] != "cwu" || f.userCalls != calls+1 {
+	if _, body := ddCall(t, d, "GET", "/api/demo-data", ""); body["who"] != "cdoe" || f.userCalls != calls+1 {
 		t.Fatalf("a failed lookup was cached: %v (calls %d -> %d)", body, calls, f.userCalls)
 	}
 }

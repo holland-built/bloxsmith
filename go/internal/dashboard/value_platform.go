@@ -31,7 +31,7 @@ var valuePlatformMetrics = []struct{ Key, Metric, Field, Unit string }{
 // What the demo tenant returned on 2026-11-20: only one row per host per day
 // (granularity "day"; no hourly or 5-minute rows to show whether it resets
 // within a day). Tenant-wide 30-day sum 5,744 over 185 rows from 9 hosts. The
-// busiest host (03d0ff19...) read, by day: 0 0 0 1 0 175 341 359 368 339 334
+// busiest host read, by day: 0 0 0 1 0 175 341 359 368 339 334
 // 348 328 342 333 321 291 264 277 296 190 0 0 0 0 1 0 0 0 0. dhcp_discover_iq
 // for the same host was 3,600-6,014 a day (about 3,940 while assignments were
 // about 340). The series falls as well as rises, so it is not a lifetime
