@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useApi } from '../lib/api.js'
 import { actionRows } from '../lib/iq.js'
-import { searchHits } from '../lib/searchRows.js'
+import { recordQuery, searchHits } from '../lib/searchRows.js'
 import { FOCUS_RING } from './ui.jsx'
 import Dialog from './ax/Dialog.jsx'
 import { MACHINE_TEXT } from '../lib/machineText.js'
@@ -17,6 +17,8 @@ import { MACHINE_TEXT } from '../lib/machineText.js'
  */
 // It loads when it is first opened (lib/openSearch.js). `search` carries what was
 // typed, and whether Enter was pressed, before it arrived.
+const NO_RECORDS = []
+
 export default function Palette({ tabs, jobs = [], opens, onPick, search, onClose }) {
   const [q, setQ] = useState(search.text)
   const [idx, setIdx] = useState(0)
@@ -35,7 +37,16 @@ export default function Palette({ tabs, jobs = [], opens, onPick, search, onClos
     : iq.error || iq.data?.availability === 'error' ? "Couldn't read IQ actions."
     : iq.data?.actions_truncated ? 'Only some IQ actions were read.' : ''
   const actions = useMemo(() => actionRows(iq.data), [iq.data])
-  const { hits, says } = useMemo(() => searchHits(tabs, jobs, q, opens, data, actions), [tabs, jobs, q, opens, data, actions])
+  // A DNS record is found by its name ("fileshare"), asked for once typing pauses.
+  const [name, setName] = useState('')
+  useEffect(() => {
+    const want = !opens || opens('dossier') ? recordQuery(q) : ''
+    const t = setTimeout(() => setName(want), want ? 300 : 0)
+    return () => clearTimeout(t)
+  }, [q, opens])
+  const found = useApi(name ? `/api/search/dns?q=${encodeURIComponent(name)}` : null)
+  const records = name && name === recordQuery(q) && Array.isArray(found.data?.rows) ? found.data.rows : NO_RECORDS
+  const { hits, says } = useMemo(() => searchHits(tabs, jobs, q, opens, data, actions, records), [tabs, jobs, q, opens, data, actions, records])
 
   // The highlighted row stays in view as ↑/↓ move through a long list.
   useEffect(() => {

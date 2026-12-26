@@ -25,6 +25,7 @@ import { searchAddress } from '../lib/historyAddress.js'
 import { countOf } from '../lib/plainWords.js'
 import { checkedLine, cutShort, readingOf, refused } from '../lib/searchReadings.js'
 import { isWebsite } from '../lib/websiteBlock.js'
+import { internalName } from '../lib/internalName.js'
 import './SearchResult.css'
 
 // Everything about one thing — the page a palette search lands on.
@@ -1070,6 +1071,8 @@ function SearchPage({ params }) {
     address ? seenOn(past) : null,
   )
   const checked = checkedLine(SOURCES.map((s) => mine[s.key]))
+  const inside = isWebsite(q) && internalName(q, mine.dns?.state === 'ok' ? rowsOf(mine.dns.body) : [])
+  const blockOff = kept ? 'Off while an earlier result is shown. Look it up again first.' : ''
 
   // Which sources are open. A reading opens its own and goes to it.
   const [open, setOpen] = useState({})
@@ -1115,8 +1118,10 @@ function SearchPage({ params }) {
       {q && (
         <div className="sr-top">
           <div className="sr-main">
-            <WebsiteCheck q={q} off={kept ? 'Off while an earlier result is shown. Look it up again first.' : ''} />
-            {!isWebsite(q) && <><span className="site-tag">{tagOf(q, address)}</span><h2>{q}</h2></>}
+            {/* A name inside the network leads with its DNS answer; blocking it
+                as a website is offered below, not as the main button. */}
+            {!inside && <WebsiteCheck q={q} off={blockOff} />}
+            {(!isWebsite(q) || inside) && <><span className="site-tag">{inside ? 'Internal name' : tagOf(q, address)}</span><h2>{q}</h2></>}
             {summary && !placing && (
               <p data-dossier-summary className="sr-answer">
                 {summary}
@@ -1129,6 +1134,7 @@ function SearchPage({ params }) {
                 {checked.at && ` · Times on this page are in ${zoneName()}.`}
               </p>
             )}
+            {inside && <WebsiteCheck q={q} off={blockOff} minor />}
             {address && <AddressSpaces key={historyFor} ipam={mine.ipam} subnet={subnet} />}
           </div>
           <div className="sr-side">

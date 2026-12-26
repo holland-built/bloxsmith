@@ -801,3 +801,46 @@ test('every ledger cell paints the same inset, and it is the token', async ({ pa
     `Ledger cells not painting --sp-ledger-inset (${seen.token}):\n  ${seen.wrong.join('\n  ')}`,
   ).toEqual([]);
 });
+
+// UX round 2: a DNS record is found by its short name, and an internal name
+// leads with its DNS answer instead of Block this website.
+test.describe('search: internal names', () => {
+  test('a short record name is found in the palette, ahead of asking the AI', async ({ page }) => {
+    await page.route('**/api/search/dns?*', (route) => fulfillJson(route, { availability: 'ok', rows: [
+      { id: 'dns/record/r1', absolute_name_spec: 'fileshare.corp.example.', name_in_zone: 'fileshare', type: 'A', dns_rdata: { address: '10.1.2.3' } },
+    ] }));
+    await page.goto('/#overview');
+    const dialog = await openPalette(page);
+    await dialog.locator('input').fill('fileshare');
+    const options = dialog.getByRole('option');
+    await expect(options.first()).toContainText('fileshare.corp.example.');
+    await expect(options.first()).toContainText('DNS record · A');
+    await expect(options.last()).toContainText('Ask the AI');
+    await options.first().click();
+    await expect(page).toHaveURL(/#dossier\?kind=record&q=fileshare\.corp\.example\.&id=dns%2Frecord%2Fr1/);
+  });
+
+  test('an internal name leads with its DNS answer, and Block is not the main button', async ({ page }) => {
+    await routeAll(page, { bodies: { dns: { availability: 'ok', rows: [
+      { id: 'dns/record/r1', absolute_name_spec: 'awsns1.acme.corp.', type: 'A', dns_rdata: { address: '10.1.2.3' }, absolute_zone_name: 'acme.corp.' },
+    ] } } });
+    await page.goto('/#dossier?q=awsns1.acme.corp');
+    const main = page.locator('.sr-main');
+    await expect(main.locator('.site-tag').first()).toHaveText('Internal name');
+    await expect(main.getByRole('heading', { level: 2 }).first()).toHaveText('awsns1.acme.corp');
+    const block = main.getByRole('button', { name: 'Block this website' });
+    await expect(block).toBeVisible();
+    await expect(block).not.toHaveAttribute('data-variant', 'primary');
+    // The answer comes before the offer to block.
+    const [answer, offer] = await Promise.all([main.locator('[data-dossier-summary]').boundingBox(), block.boundingBox()]);
+    expect(answer!.y).toBeLessThan(offer!.y);
+    await expect(main).not.toContainText(/^Website/);
+  });
+
+  test('a public name keeps Block this website as its main button', async ({ page }) => {
+    await routeAll(page);
+    await page.goto('/#dossier?q=watch.example.com');
+    const block = page.locator('.sr-main').getByRole('button', { name: 'Block this website' });
+    await expect(block).toHaveAttribute('data-variant', 'primary');
+  });
+});

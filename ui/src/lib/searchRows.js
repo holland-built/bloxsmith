@@ -29,11 +29,11 @@ export function searchRows(tabs, more, query) {
  * opens the first. With no hits, `says` is the reason to show. `opens` says
  * whether an address is switched on.
  */
-export function searchHits(tabs, jobs, query, opens, data, actions = []) {
+export function searchHits(tabs, jobs, query, opens, data, actions = [], records = []) {
   const raw = String(query ?? '').trim()
   const rows = searchRows(tabs, jobs, raw)
-  if (raw && data && (!opens || opens('dossier'))) {
-    const items = matchingItems(data, raw.toLowerCase())
+  if (raw && (data || records?.length) && (!opens || opens('dossier'))) {
+    const items = [...(data ? matchingItems(data, raw.toLowerCase()) : []), ...recordItems(records)]
     // Exact item names outrank incidental page matches. Keep exact page shortcuts.
     const first = rows.findIndex((row) => row.label.toLowerCase() !== raw.toLowerCase())
     rows.splice(first < 0 ? rows.length : first, 0, ...items)
@@ -50,6 +50,26 @@ export function searchHits(tabs, jobs, query, opens, data, actions = []) {
     note: to.says,
     hash: to.hash,
   }], says: to.says }
+}
+
+/**
+ * What to ask the DNS record search for: one name-like word ("fileshare",
+ * "nas01.corp"), '' for a question, an address or a network.
+ */
+export function recordQuery(query) {
+  const q = String(query ?? '').trim()
+  return /^[a-z0-9][a-z0-9_.-]{1,252}$/i.test(q) && /[a-z]/i.test(q) ? q : ''
+}
+
+// The DNS records whose name matched (GET /api/search/dns), each opening its own page.
+function recordItems(records) {
+  const out = []
+  for (const r of Array.isArray(records) ? records : []) {
+    const value = r?.absolute_name_spec || r?.name_in_zone
+    const href = value && itemHref({ kind: 'record', value, id: String(r.id ?? '').startsWith('dns/record/') ? r.id : undefined })
+    if (href && !out.some((o) => o.hash === href.slice(1))) out.push({ id: `record-${out.length + 1}`, label: value, note: ['DNS record', r.type].filter(Boolean).join(' · '), hash: href.slice(1) })
+  }
+  return out.slice(0, 12)
 }
 
 // Search the current account's dashboard snapshot locally, without sending a

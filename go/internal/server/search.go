@@ -280,6 +280,10 @@ func (d *Deps) searchDNS(w http.ResponseWriter, r *http.Request) {
 		clauses = append(clauses,
 			`absolute_name_spec=="`+esc+`."`, `dns_rdata=="`+esc+`."`)
 	}
+	// A name with no dot ("fileshare") is a record's name inside its zone.
+	if !strings.Contains(esc, ".") {
+		clauses = append(clauses, `name_in_zone=="`+esc+`"`)
+	}
 	rows, extra, ue := d.searchFetch(r, "/api/ddi/v1/dns/record",
 		map[string]string{"_filter": strings.Join(clauses, " or ")})
 	if ue != nil {
