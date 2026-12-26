@@ -485,9 +485,11 @@ for (const theme of ['dark', 'light'] as const) {
     // all four routes to fix one on #assets.
     const routes: Array<[route: string, floor: number]> = [
       ['#overview', 40],
-      // Devices and Coverage together hold 18 on the page fixture, and 16 with
-      // every /api/csp/asset read aborted, which must fail.
-      ['#assets', 17],
+      // Devices and Coverage together held 18 on the page fixture, and 16 with
+      // every /api/csp/asset read aborted, which must fail. The empty details
+      // pane's line left the page on 2026-12-26 (the table takes the width
+      // until a device is picked), so both are one fewer: 17 and 15.
+      ['#assets', 16],
       // 10 since the calm look: one plain table with its values in ink, so a
       // loaded #changes on the page fixture holds 15 quiet-text elements, by design.
       ['#changes', 10],
