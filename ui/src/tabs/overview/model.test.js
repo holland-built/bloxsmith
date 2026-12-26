@@ -680,3 +680,14 @@ test('notes stay visible without raising the alert count', () => {
   rows.push({ sev: 'warn' })
   assert.equal(headingWords({ board: {}, rows }).count, 1)
 })
+
+// UX round 3, item 13: "6 things need you" opened onto seven lines, one of
+// them a note. The heading counts the note apart.
+test('the Overview heading counts notes apart from what needs you', () => {
+  const board = { reading: false, sources: [], inventory: {}, data: {} }
+  const words = (rows) => headingWords({ board, rows, clear: false, licenses: { data: { licenses: [] } }, summary: '3 zones' }).title
+  assert.equal(words([{}, {}, {}, {}, {}, {}, { sev: 'note' }]), '6 things need you and 1 note')
+  assert.equal(words([{}, { sev: 'note' }, { sev: 'note' }]), '1 thing needs you and 2 notes')
+  assert.equal(words([{}, {}]), '2 things need you')
+  assert.equal(words([{ sev: 'note' }]), '1 note')
+})

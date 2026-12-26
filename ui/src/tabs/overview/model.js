@@ -714,7 +714,10 @@ export function headingWords({ board, rows, clear, unchecked = [], licenses, sum
   const unsure = !!(failed.length || short.length || shortReads.length || staleLicenses || others.length)
   if (loading) return { state: 'checking', title: 'Checking…', scope, beside }
   const count = rows.filter(row => row.sev !== 'note').length
-  if (count) return { state: 'need', title: count === 1 ? '1 thing needs you' : `${count} things need you`, count, scope, beside }
+  // Notes are counted apart, so the number matches the lines it opens onto (UX round 3).
+  const notes = rows.length - count
+  const noteWords = notes ? ` and ${notes === 1 ? '1 note' : `${notes} notes`}` : ''
+  if (count) return { state: 'need', title: (count === 1 ? '1 thing needs you' : `${count} things need you`) + noteWords, count, scope, beside }
   if (rows.length) return { state: 'note', title: rows.length === 1 ? '1 note' : `${rows.length} notes`, scope, beside }
   if (clear && !unsure) return { state: 'clear', title: '✓ All clear', scope, beside }
   return { state: 'unsure', title: 'Not fully checked', scope, beside }
