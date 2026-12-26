@@ -48,6 +48,18 @@ export function withinWindow(rows, nowMs) {
   })
 }
 
+/**
+ * The read's rows inside the last 24 hours as of now: the later of the
+ * screen's last clock tick and `readMs`, the moment this is worked out, so a
+ * change made since the tick is listed. `ahead` is true when a change stamped
+ * later than that was left out: the list then cannot be called whole.
+ */
+export function listedNow(rows, tickMs, readMs = tickMs) {
+  const nowMs = Math.max(tickMs, readMs)
+  const list = Array.isArray(rows) ? rows : []
+  return { rows: withinWindow(list, nowMs), ahead: list.some((r) => tsMs(r) > nowMs) }
+}
+
 export const UNKNOWN_RESOURCE = '(unknown resource)'
 
 /** True when `result` is the literal success the server reports. */
@@ -484,17 +496,16 @@ export function readRows(page) {
 
 // The read covers its whole window only when the answer shows it: it says
 // nothing older is left, holds less than a full page, and every change has an
-// ID and a time, newest first, none after the window end the answer names.
-// An answer with no changes at all is whole too: nothing happened.
+// ID and a time, newest first. The read asks for the newest changes with no
+// end, so there is none to check against. An answer with no changes at all is
+// whole too: nothing happened.
 function wholeRead(p, cap) {
   if (p?.status !== 'ok' || p.partial || p.truncated !== false || !Array.isArray(p.rows)) return false
   const n = p.rows.length
   if (p.count !== n || n >= cap) return false
-  if (n === 0) return true
-  if (!validTime(p.until)) return false
-  let previous = p.until
+  let previous = null
   for (const row of p.rows) {
-    if (!hasId(row) || !validTime(row.ts) || isNewer(row.ts, previous)) return false
+    if (!hasId(row) || !validTime(row.ts) || (previous && isNewer(row.ts, previous))) return false
     previous = row.ts
   }
   return true

@@ -71,7 +71,7 @@ function liveWindow(over: { truncated?: boolean } = {}) {
     row({ id: 'r5', ts: agoIso(1 * HOUR), user: 'actor-new', result: 'failed: denied', resource: 'addressservice' }),
     row({ id: 'r6', ts: agoIso(2 * 60 * 1000), user: 'actor-both', resource: 'addressservice' }),
   ];
-  return { count: rows.length, rows: rows.reverse(), status: 'ok', truncated: over.truncated ?? false, until: agoIso(0) };
+  return { count: rows.length, rows: rows.reverse(), status: 'ok', truncated: over.truncated ?? false };
 }
 
 const band = (page: import('@playwright/test').Page, key: string) =>
@@ -655,7 +655,7 @@ test('a cut-off History leads with what its one read reached', async ({ page }) 
     const url = new URL(route.request().url());
     asked.push(url.search);
     if (url.searchParams.get('kind') === 'people') return fulfillJson(route, { count: 0, rows: [], status: 'ok', truncated: false });
-    return fulfillJson(route, { count: 500, rows: newest, status: 'ok', truncated: true, until: agoIso(0) });
+    return fulfillJson(route, { count: 500, rows: newest, status: 'ok', truncated: true });
   });
   await page.goto('/#history');
   const top = page.locator('.chg-line-top');
@@ -681,14 +681,13 @@ test('a page that does not say it is the last stays partial', async ({ page }) =
 // the read before, so a change is never repeated, and a failed refresh says so.
 test('a refresh replaces the list with the new read', async ({ page }) => {
   await page.clock.install();
-  const until = agoIso(0);
   let reads = 0;
   await page.route('**/api/csp-audit*', (route) => {
     if (new URL(route.request().url()).searchParams.has('kind')) return fulfillJson(route, { count: 0, rows: [], status: 'ok', truncated: false });
     reads += 1;
-    if (reads === 1) return fulfillJson(route, { count: 2, rows: [row({ id: '', ts: agoIso(HOUR), resource_name: 'blank.example.' }), row({ id: 'a', ts: agoIso(2 * HOUR), resource_name: 'first.example.' })], status: 'ok', truncated: false, until });
-    if (reads === 2) return fulfillJson(route, { count: 1, rows: [row({ id: 'b', ts: agoIso(HOUR), resource_name: 'second.example.' })], status: 'ok', truncated: false, until });
-    if (reads === 3) return fulfillJson(route, { count: 0, rows: [], status: 'ok', truncated: false, until });
+    if (reads === 1) return fulfillJson(route, { count: 2, rows: [row({ id: '', ts: agoIso(HOUR), resource_name: 'blank.example.' }), row({ id: 'a', ts: agoIso(2 * HOUR), resource_name: 'first.example.' })], status: 'ok', truncated: false });
+    if (reads === 2) return fulfillJson(route, { count: 1, rows: [row({ id: 'b', ts: agoIso(HOUR), resource_name: 'second.example.' })], status: 'ok', truncated: false });
+    if (reads === 3) return fulfillJson(route, { count: 0, rows: [], status: 'ok', truncated: false });
     return fulfillJson(route, { count: 0, rows: [], status: 'error', truncated: false });
   });
   await page.goto('/#history');
@@ -725,8 +724,8 @@ test('a change with no ID is listed once across identical refreshes', async ({ p
   let reads = 0;
   await page.route('**/api/csp-audit*', (route) => {
     if (!new URL(route.request().url()).searchParams.has('kind')) reads += 1;
-    // Both reads hold it, as the server sends them, each with a new window end.
-    return fulfillJson(route, { rows: [event], count: 1, until: new Date(Date.now()).toISOString(), status: 'ok', truncated: false });
+    // Both reads hold it, and every answer is the same, byte for byte.
+    return fulfillJson(route, { rows: [event], count: 1, status: 'ok', truncated: false });
   });
   await page.goto('/#history');
   const cells = feedTable(page).getByRole('cell', { name: 'same.example.' });
@@ -741,6 +740,24 @@ test('a change with no ID is listed once across identical refreshes', async ({ p
     await expect(cells).toHaveCount(1);
   }
   await expect(feedTable(page).locator('[data-changes-people-list]')).toContainText('Changes by people1+');
+});
+
+// Astra's review: the screen's clock ticks every half minute, and a change made
+// after the last tick was hidden until the next one, behind "Nothing changed".
+// A change is listed as of the moment its read arrives.
+test('a change made since the last clock tick is listed, never hidden behind nothing changed', async ({ page }) => {
+  await page.route('**/api/csp-audit*', async (route) => {
+    if (new URL(route.request().url()).searchParams.has('kind')) return fulfillJson(route, { count: 0, rows: [], status: 'ok', truncated: false });
+    // The page's own clock, a moment after it opened: later than its first tick.
+    await new Promise((done) => setTimeout(done, 300));
+    const now = await page.evaluate(() => Date.now());
+    const ts = new Date(now).toISOString();
+    return fulfillJson(route, { count: 1, rows: [row({ id: 'fresh', ts, resource_name: 'fresh.example.' })], status: 'ok', truncated: false });
+  });
+  await page.goto('/#history');
+  await expect(feedTable(page).getByRole('cell', { name: 'fresh.example.' })).toBeVisible();
+  await expect(page.getByText(/nothing changed in the last 24 hours/i)).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Last 24 hours', exact: true })).toBeVisible();
 });
 
 // Every change with no ID is its own row, listed once from the main read. The
@@ -762,7 +779,10 @@ test('changes with no ID each show once, and a count lists the people read\'s ow
   for (const n of [0, 1, 2]) await expect(people.getByRole('cell', { name: `blank-${n}.example.` })).toHaveCount(1);
   await expect(people.locator('th[scope="row"]')).toHaveCount(3);
   await expect(table.getByRole('cell', { name: 'older.example.' })).toHaveCount(0);
+  // The tally counts the rows on screen: the main list's, then the one row the count lists.
+  await expect(page.locator('[data-changes-automated]')).toHaveText('497 of these 500 are automated');
   await band(page, 'deletions').getByRole('button', { name: 'Show the 1 deletion by people' }).click();
+  await expect(page.locator('[data-changes-automated]')).toHaveCount(0);
   await expect(table.locator('th[scope="row"]')).toHaveCount(1);
   await expect(table.getByRole('cell', { name: 'older.example.' })).toBeVisible();
 });

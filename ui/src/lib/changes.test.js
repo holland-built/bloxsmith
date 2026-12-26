@@ -14,6 +14,7 @@ import {
   formatDuration,
   groupByResource,
   historyFeed,
+  listedNow,
   readRows,
   isDeletion,
   isFailure,
@@ -655,7 +656,7 @@ test("people's changes lead the list, automatic jobs follow", async () => {
 // merged with another, and the read is complete only when it shows it is.
 const T0 = Date.parse('2026-08-06T12:00:00Z')
 const at = (s) => new Date(T0 - s * 1000).toISOString()
-const pg = (ids, secs, extra = {}) => ({ status: 'ok', count: ids.length, until: at(0), rows: ids.map((id, i) => ({ id, ts: at(secs[i]) })), truncated: ids.length >= 3, ...extra })
+const pg = (ids, secs, extra = {}) => ({ status: 'ok', count: ids.length, rows: ids.map((id, i) => ({ id, ts: at(secs[i]) })), truncated: ids.length >= 3, ...extra })
 const read = (page) => historyFeed({ page, cap: 3 })
 const last = pg(['d'], [40])
 
@@ -673,8 +674,6 @@ test('a single read is complete only when it says so and every change has a time
 
 test('a read with nothing in it is a quiet account, complete', () => {
   assert.deepEqual(read(pg([], [])), { rows: [], complete: true })
-  // The server's own empty answer names no end it needs checking against.
-  assert.equal(historyFeed({ page: { status: 'ok', count: 0, rows: [], truncated: false } }).complete, true)
   for (const [name, page] of Object.entries({
     'cut off': pg([], [], { truncated: true }),
     'no flag': pg([], [], { truncated: undefined }),
@@ -687,7 +686,7 @@ test('a read with nothing in it is a quiet account, complete', () => {
 
 test('a refresh replaces the list: nothing is kept from the read before', () => {
   const before = read(pg(['a', ''], [10, 20]))
-  const after = read(pg(['b'], [5], { until: at(-60) }))
+  const after = read(pg(['b'], [5]))
   assert.deepEqual(before.rows.map(r => r.id), ['a', ''])
   assert.deepEqual(after.rows.map(r => r.id), ['b'])
   assert.equal(after.complete, true)
@@ -695,7 +694,7 @@ test('a refresh replaces the list: nothing is kept from the read before', () => 
 
 test('within a read every change with no ID is kept, and the read is partial', () => {
   const same = { id: '', ts: at(2), user: 'pat' }
-  const page = { status: 'ok', count: 5, until: at(0), truncated: false, rows: [{ id: 'a', ts: at(1) }, same, { ...same }, { id: '  ', ts: at(2) }, { ts: at(3) }] }
+  const page = { status: 'ok', count: 5, truncated: false, rows: [{ id: 'a', ts: at(1) }, same, { ...same }, { id: '  ', ts: at(2) }, { ts: at(3) }] }
   const feed = historyFeed({ page })
   assert.deepEqual(feed.rows, page.rows)
   assert.equal(feed.complete, false)
@@ -719,11 +718,8 @@ for (const [name, page] of Object.entries({
   'unknown status': { ...last, status: 'failed' },
   'error response': { ...last, status: 'error' },
   'damaged response': { ...last, partial: true },
-  'missing end': { ...last, until: undefined },
-  'invalid end': { ...last, until: 'bad' },
   'wrong count': { ...last, count: 0 },
   'invalid rows': { ...last, rows: {} },
-  'after end': pg(['a'], [-1]),
   'blank ID': pg(['  '], [10]),
   'missing ID': { ...last, rows: [{ ts: at(40) }] },
 })) {
@@ -753,10 +749,23 @@ test('an inversion smaller than a millisecond is still unordered', () => {
   assert.equal(read(page).complete, true)
 })
 
-test('a change after the cutoff by less than a millisecond is still outside', () => {
-  const page = { ...last, until: '2026-08-06T11:59:50.000100Z', rows: [{ id: 'a', ts: '2026-08-06T11:59:50.000900Z' }] }
-  assert.equal(read(page).complete, false)
-  assert.equal(read({ ...page, until: '2026-08-06T11:59:50.000900Z' }).complete, true)
+// Astra's review: the read is asked for the newest changes with no end, so
+// its answer names none, and a change made since the screen's last clock tick
+// is listed, not hidden behind "nothing changed".
+test('a read names no end, and a change newer than the last clock tick is listed', () => {
+  const tick = T0
+  const fresh = { id: 'new', ts: new Date(tick + 20000).toISOString() }
+  const feed = read({ status: 'ok', count: 2, truncated: false, rows: [fresh, { id: 'old', ts: at(60) }] })
+  assert.equal(feed.complete, true)
+  // Read 25 seconds after the tick: the change is inside the window as of the read.
+  assert.deepEqual(listedNow(feed.rows, tick, tick + 25000), { rows: feed.rows, ahead: false })
+  // The clock tick alone would have hidden it.
+  assert.deepEqual(withinWindow(feed.rows, tick).map(r => r.id), ['old'])
+  // A change stamped after the read itself stays out, and the list says so.
+  const later = listedNow(feed.rows, tick, tick + 5000)
+  assert.deepEqual(later.rows.map(r => r.id), ['old'])
+  assert.equal(later.ahead, true)
+  assert.deepEqual(listedNow(null, tick, tick), { rows: [], ahead: false })
 })
 
 test('an unidentified change with an impossible date stays visible', () => {

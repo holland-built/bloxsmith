@@ -120,17 +120,14 @@ func TestCSPAuditPeopleReachesPastTheNewest500(t *testing.T) {
 }
 
 // An account whose name looks like a person's but whose subject is Service or
-// Device is not a person, and it must go before the 500 limit, not after.
+// Device is not a person.
 func TestCSPAuditPeopleLeavesOutServiceAndDeviceSubjects(t *testing.T) {
 	rows := []map[string]any{auditRow("nightly-runner", "Service", "UPDATE", 500)}
-	for i := 0; i < 1400; i++ {
+	for i := 0; i < 900; i++ {
 		rows = append(rows, auditRow("nightly-runner", []string{"Service", "Device"}[i%2], "UPDATE", 200))
 	}
 	rows = append(rows, auditRow("someone@example.com", "User", "DELETE", 200))
-	// A second apart, as a real log's are: a page edge inside one second is a
-	// read in doubt (TestAuditPeopleTieAtAPageEdgeIsNotWhole).
 	spread(rows)
-	rows[auditCountPage-1]["id"], rows[auditCountPage]["id"] = "before", "after"
 	s, _ := auditLog(t, rows, -1)
 	out := s.CSPAudit("", "people", "", "")
 	got := auditRows(out)
@@ -139,60 +136,68 @@ func TestCSPAuditPeopleLeavesOutServiceAndDeviceSubjects(t *testing.T) {
 	}
 }
 
-// Stopping early says so: at 500 people, or at the last page it may read.
-func TestCSPAuditPeopleSaysWhenItIsCutOff(t *testing.T) {
-	var many, machines []map[string]any
-	for i := 0; i < 501; i++ {
+// The people read is one read. A full one says it was cut off, so the screen
+// says "at least"; it never asks for a second page to join on.
+func TestCSPAuditPeopleIsOneReadAndSaysWhenItIsCutOff(t *testing.T) {
+	var many []map[string]any
+	for i := 0; i < auditCountPage+1; i++ {
 		many = append(many, auditRow("someone@example.com", "User", "UPDATE", 200))
 		many[i]["id"] = strconv.Itoa(i)
 	}
-	for i := 0; i < auditPeoplePages*auditCountPage+1; i++ {
-		machines = append(machines, auditRow("nightly-runner", "Service", "UPDATE", 200))
+	spread(many)
+	s, calls := auditLog(t, many, -1)
+	if out := s.CSPAudit("", "people", "", ""); out["truncated"] != true || out["status"] != "ok" || len(auditRows(out)) != auditCountPage || atomic.LoadInt32(calls) != 1 {
+		t.Errorf("a full read: truncated=%v rows=%d after %d reads, want true, %d and 1", out["truncated"], len(auditRows(out)), *calls, auditCountPage)
 	}
-	s, _ := auditLog(t, many, -1)
-	if out := s.CSPAudit("", "people", "", ""); out["truncated"] != true || len(auditRows(out)) != 500 {
-		t.Errorf("501 people: truncated=%v rows=%d, want true and 500", out["truncated"], len(auditRows(out)))
-	}
-	s, _ = auditLog(t, many[:500], -1)
-	if out := s.CSPAudit("", "people", "", ""); out["truncated"] != false || len(auditRows(out)) != 500 {
-		t.Errorf("500 people: truncated=%v rows=%d, want false and 500", out["truncated"], len(auditRows(out)))
-	}
-	s, calls := auditLog(t, machines, -1)
-	if out := s.CSPAudit("", "people", "", ""); out["truncated"] != true || out["status"] != "ok" || atomic.LoadInt32(calls) != auditPeoplePages {
-		t.Errorf("page limit: %v %v after %d pages", out["truncated"], out["status"], *calls)
+	s, calls = auditLog(t, many[:auditCountPage-1], -1)
+	if out := s.CSPAudit("", "people", "", ""); out["truncated"] != false || len(auditRows(out)) != auditCountPage-1 || atomic.LoadInt32(calls) != 1 {
+		t.Errorf("a short read: truncated=%v rows=%d after %d reads, want false, %d and 1", out["truncated"], len(auditRows(out)), *calls, auditCountPage-1)
 	}
 }
 
-// Out of time after a first page is cut off; before one, it is a failed read.
+// Astra's review: joining pages by offset can hand back the same change on
+// both sides of a tie. With no ID it cannot be told apart, so it was counted
+// twice. One read counts each change it returned once.
+func TestCSPAuditPeopleNeverRepeatsAChangeWithNoID(t *testing.T) {
+	var calls int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		atomic.AddInt32(&calls, 1)
+		tied := auditRow("pat@example.com", "User", "DELETE", 200) // no ID
+		if r.URL.Query().Get("_offset") != "" && r.URL.Query().Get("_offset") != "0" {
+			// The page after: the tied change comes back again.
+			_ = json.NewEncoder(w).Encode(map[string]any{"results": []any{tied}})
+			return
+		}
+		page := make([]any, 0, auditCountPage)
+		for i := 0; i < auditCountPage-1; i++ {
+			page = append(page, auditRow("nightly-runner", "Service", "UPDATE", 200))
+		}
+		_ = json.NewEncoder(w).Encode(map[string]any{"results": append(page, tied)})
+	}))
+	defer srv.Close()
+	out := (&Service{Rest: rest.New(srv.URL, rest.NewAuth("k", nil))}).CSPAudit("", "people", "", "")
+	if got := auditRows(out); len(got) != 1 || out["count"] != 1 || out["truncated"] != true || atomic.LoadInt32(&calls) != 1 {
+		t.Fatalf("%d rows, count %v, truncated %v after %d reads; want the change once, cut off, from one read", len(got), out["count"], out["truncated"], calls)
+	}
+}
+
+// No answer inside the time budget is a failed read.
 func TestCSPAuditPeopleOutOfTime(t *testing.T) {
 	old := auditCountBudget
 	auditCountBudget = 250 * time.Millisecond
 	defer func() { auditCountBudget = old }()
-	for _, slowFrom := range []int{0, 1000} {
-		done := make(chan struct{})
-		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			if off, _ := strconv.Atoi(r.URL.Query().Get("_offset")); off >= slowFrom {
-				select {
-				case <-r.Context().Done():
-				case <-done:
-				}
-				return
-			}
-			page := make([]any, 1000)
-			for i := range page {
-				page[i] = auditRow("nightly-runner", "Service", "UPDATE", 200)
-			}
-			_ = json.NewEncoder(w).Encode(map[string]any{"results": page})
-		}))
-		out := (&Service{Rest: rest.New(srv.URL, rest.NewAuth("k", nil))}).CSPAudit("", "people", "", "")
-		close(done)
-		srv.Close()
-		if slowFrom == 0 && out["status"] != "error" {
-			t.Errorf("no page arrived: %v, want error", out)
+	done := make(chan struct{})
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		select {
+		case <-r.Context().Done():
+		case <-done:
 		}
-		if slowFrom > 0 && (out["status"] != "ok" || out["truncated"] != true) {
-			t.Errorf("out of time after a page: %v, want ok and truncated", out)
-		}
+	}))
+	out := (&Service{Rest: rest.New(srv.URL, rest.NewAuth("k", nil))}).CSPAudit("", "people", "", "")
+	close(done)
+	srv.Close()
+	if out["status"] != "error" {
+		t.Errorf("no answer arrived: %v, want error", out)
 	}
 }
 
@@ -202,11 +207,9 @@ func TestCSPAuditPeopleNeverTurnsAFailureIntoZero(t *testing.T) {
 	for i := 0; i < 1500; i++ {
 		rows = append(rows, auditRow("nightly-runner", "Service", "UPDATE", 200))
 	}
-	for _, from := range []int{0, 1000} {
-		s, _ := auditLog(t, rows, from)
-		if out := s.CSPAudit("", "people", "", ""); out["status"] != "error" {
-			t.Errorf("page at %d failed: %v, want error", from, out["status"])
-		}
+	s, _ := auditLog(t, rows, 0)
+	if out := s.CSPAudit("", "people", "", ""); out["status"] != "error" {
+		t.Errorf("the read failed: %v, want error", out["status"])
 	}
 	for _, body := range []string{`{}`, `{"results":null}`, ``} {
 		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte(body)) }))
@@ -274,49 +277,75 @@ func TestPortalJobMatchesTheCleanupExactly(t *testing.T) {
 	}
 }
 
-// Each answer names the window end it read under, so the screen can check
-// that no change it lists falls after it. A read with nothing in it is a
-// quiet account: whole, never cut off.
-func TestCSPAuditNamesItsWindowEndAndAnEmptyReadIsWhole(t *testing.T) {
-	s, _ := auditLog(t, nil, -1)
+// Astra's review: the read asked for changes up to the last whole second, so
+// one made later in that second was left out and the list could say nothing
+// changed. The newest changes are asked for with no end. Only a caller that
+// names an end (Yesterday) gets one. A read with nothing in it is a quiet
+// account: whole, never cut off.
+func TestCSPAuditAsksForTheNewestWithNoEnd(t *testing.T) {
+	var filters []string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		filters = append(filters, r.URL.Query().Get("_filter"))
+		_, _ = w.Write([]byte(`{"results":[]}`))
+	}))
+	defer srv.Close()
+	s := &Service{Rest: rest.New(srv.URL, rest.NewAuth("k", nil))}
 	for _, kind := range []string{"", "people"} {
+		filters = nil
 		got := s.CSPAudit("", kind, "2026-12-25T10:00:00Z", "")
-		if end, _ := got["until"].(string); end == "" {
-			t.Errorf("%q names no window end: %v", kind, got["until"])
+		if len(filters) != 1 || !strings.Contains(filters[0], "created_at>=") || strings.Contains(filters[0], "created_at<=") {
+			t.Errorf("%q asked %q, want a start and no end", kind, filters)
 		}
 		if got["status"] != "ok" || got["count"] != 0 || got["truncated"] != false {
 			t.Errorf("%q empty read = %v, want ok, 0 and not cut off", kind, got)
 		}
+		filters = nil
+		s.CSPAudit("", kind, "2026-12-25T10:00:00Z", "2026-12-26T10:00:00Z")
+		if len(filters) != 1 || !strings.Contains(filters[0], "created_at<=") || !strings.Contains(filters[0], "2026-12-26T10:00:00Z") {
+			t.Errorf("%q with an end asked %q, want that end", kind, filters)
+		}
+	}
+	filters = nil
+	if got := s.CSPAudit("", "", "", ""); len(filters) != 1 || filters[0] != "" || got["status"] != "ok" {
+		t.Errorf("no window asked %q (%v), want no filter", filters, got["status"])
 	}
 }
 
-// Review round 2: the people read pages by offset too. When the edge between
-// two pages falls inside one second, a change there may repeat or be missed,
-// so the read cannot say it is whole; nor can it when a change has no time.
-func TestAuditPeopleTieAtAPageEdgeIsNotWhole(t *testing.T) {
-	rows := []map[string]any{}
-	for i := 0; i < auditCountPage+10; i++ {
-		// Few people among many service accounts, so the read stays under 500.
-		r := auditRow("svc@example.com", "Service", "UPDATE", 200)
-		if i%100 == 0 || i == auditCountPage-1 || i == auditCountPage {
-			r = auditRow("someone@example.com", "User", "UPDATE", 200)
+// A change with no time, or one out of order, means the read cannot say it is
+// whole. A change with no ID is kept, once, like any other.
+func TestCSPAuditPeopleDoubtfulReadIsNotWhole(t *testing.T) {
+	fresh := func() []map[string]any {
+		rows := make([]map[string]any, 6)
+		for i := range rows {
+			rows[i] = auditRow("pat@example.com", "User", "UPDATE", 200)
+			rows[i]["id"] = strconv.Itoa(i)
 		}
-		r["id"] = "row-" + strconv.Itoa(i)
-		r["created_at"] = time.Date(2026, 12, 26, 10, 0, 0, 0, time.UTC).Add(-time.Duration(i) * time.Minute).Format(time.RFC3339)
-		rows = append(rows, r)
+		spread(rows)
+		return rows
 	}
-	s, _ := auditLog(t, rows, -1)
-	if got := s.CSPAudit("", "people", "", ""); got["truncated"] != false {
-		t.Fatalf("clean edge: truncated = %v, want false", got["truncated"])
+	read := func(rows []map[string]any) map[string]any {
+		s, _ := auditLog(t, rows, -1)
+		return s.CSPAudit("", "people", "", "")
 	}
-	rows[auditCountPage]["created_at"] = rows[auditCountPage-1]["created_at"]
-	if got := s.CSPAudit("", "people", "", ""); got["truncated"] != true {
-		t.Fatalf("tie at the page edge: truncated = %v, want true", got["truncated"])
+	if got := read(fresh()); got["truncated"] != false || got["count"] != 6 {
+		t.Fatalf("a clean read: %v, want whole with 6", got)
 	}
-	rows[auditCountPage]["created_at"] = rows[auditCountPage+1]["created_at"]
+	rows := fresh()
 	delete(rows[3], "created_at")
-	if got := s.CSPAudit("", "people", "", ""); got["truncated"] != true {
-		t.Fatalf("a change with no time: truncated = %v, want true", got["truncated"])
+	if got := read(rows); got["truncated"] != true || got["count"] != 6 {
+		t.Errorf("a change with no time: truncated=%v count=%v, want true and 6", got["truncated"], got["count"])
+	}
+	rows = fresh()
+	rows[1], rows[2] = rows[2], rows[1]
+	if got := read(rows); got["truncated"] != true {
+		t.Errorf("out of order reported whole")
+	}
+	rows = fresh()
+	delete(rows[2], "id")
+	rows[4]["id"] = "  "
+	got := read(rows)
+	if list := auditRows(got); len(list) != 6 || list[2]["id"] != "" || list[4]["id"] != "  " || got["truncated"] != false {
+		t.Errorf("changes with no ID: %d rows, truncated=%v; want all 6 kept, whole", len(list), got["truncated"])
 	}
 }
 
@@ -333,65 +362,6 @@ func TestHistoryRejectsMalformedResults(t *testing.T) {
 			}
 		}
 		srv.Close()
-	}
-}
-
-func TestHistoryPeopleKeepsBlankIDsPastCutoff(t *testing.T) {
-	var rows []map[string]any
-	for i := 0; i < 503; i++ {
-		r := auditRow("pat@example.com", "User", "UPDATE", 200)
-		r["id"] = strconv.Itoa(i)
-		rows = append(rows, r)
-	}
-	delete(rows[500], "id")
-	rows[502]["id"] = "  "
-	s, _ := auditLog(t, rows, -1)
-	out := s.CSPAudit("", "people", "", "")
-	if got := auditRows(out); len(got) != 502 || out["count"] != 502 || out["truncated"] != true || got[500]["id"] != "" || got[501]["id"] != "  " {
-		t.Fatalf("got %d rows, want the first 500 and both unidentified changes", len(got))
-	}
-}
-
-func TestHistoryPeopleUncertainPages(t *testing.T) {
-	for _, tc := range []string{"fractions", "unordered", "blank before", "blank after", "empty last"} {
-		t.Run(tc, func(t *testing.T) {
-			rows := make([]map[string]any, auditCountPage+1)
-			for i := range rows {
-				rows[i] = auditRow("runner", "Service", "UPDATE", 200)
-				rows[i]["id"] = strconv.Itoa(i)
-			}
-			spread(rows)
-			switch tc {
-			case "fractions":
-				rows[auditCountPage-1]["created_at"] = "2026-12-01T09:40:00.900Z"
-				rows[auditCountPage]["created_at"] = "2026-12-01T09:40:00.100Z"
-			case "unordered":
-				rows[1], rows[2] = rows[2], rows[1]
-			case "blank before":
-				delete(rows[auditCountPage-1], "id")
-			case "blank after":
-				rows[auditCountPage]["id"] = " "
-			case "empty last":
-				rows = rows[:auditCountPage]
-			}
-			s, _ := auditLog(t, rows, -1)
-			if got := s.CSPAudit("", "people", "", ""); got["truncated"] != true {
-				t.Errorf("%s reported whole", tc)
-			}
-		})
-	}
-}
-
-func TestHistoryPeopleKeepsReadChangesAfterPageFailure(t *testing.T) {
-	rows := make([]map[string]any, auditCountPage)
-	for i := range rows {
-		rows[i] = auditRow("runner", "Service", "UPDATE", 200)
-	}
-	rows[0] = auditRow("pat@example.com", "User", "UPDATE", 200)
-	s, _ := auditLog(t, rows, auditCountPage)
-	out := s.CSPAudit("", "people", "", "")
-	if got := auditRows(out); len(got) != 1 || got[0]["user"] != "pat@example.com" || out["truncated"] != true {
-		t.Fatalf("failed second page lost the first change: %v", out)
 	}
 }
 

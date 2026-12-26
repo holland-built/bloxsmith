@@ -22,13 +22,13 @@ import {
   hasNoResult,
   isFailure,
   isOutOfHours,
+  listedNow,
   notability,
   peopleCapNotice,
   shortActor,
   tsMs,
   sinceIso,
   windowLabel,
-  withinWindow,
 } from '../lib/changes.js'
 import Tip from '../components/Tip.jsx'
 import { actionWord, changeWords, isAutomatic, resourceWord, resultWord, whoKindWord, whoName } from '../lib/auditWords.js'
@@ -107,15 +107,16 @@ function History({ who }) {
   // an earlier read or joined from the people read, so no change is repeated
   // or lost between reads.
   const feed = useMemo(() => historyFeed({ page: data }), [data])
-  const rows = useMemo(() => withinWindow(feed.rows, nowMs), [feed, nowMs])
-  const automated = useMemo(() => automatedLine(rows), [rows])
-  const peopleRows = useMemo(() => withinWindow(readRows(people.data), nowMs), [people.data, nowMs])
-  const peopleCut = people.data?.truncated === true
+  // As of now, not of the last half-minute tick: a change made since is listed.
+  const { rows, ahead } = useMemo(() => listedNow(feed.rows, nowMs, Date.now()), [feed, nowMs])
+  const peopleRead = useMemo(() => listedNow(readRows(people.data), nowMs, Date.now()), [people.data, nowMs])
+  const peopleRows = peopleRead.rows
+  const peopleCut = people.data?.truncated === true || peopleRead.ahead
   const band = useMemo(() => notability(peopleRows, { truncated: peopleCut }), [peopleRows, peopleCut])
   const peopleState = feedState({ payload: people.data, loading: people.loading, rowsInWindow: peopleRows })
   const peopleOld = !!people.error && (peopleState === 'ok' || peopleState === 'empty')
   const peopleRefused = !people.error && people.data?.permission_denied === true
-  const peopleCap = peopleCapNotice(people.data, peopleRows.length)
+  const peopleCap = peopleCapNotice({ truncated: peopleCut }, peopleRows.length)
   // A count tile that was pressed lists the changes it counted, from the same
   // read as the count, so the list and the number agree.
   const [pick, setPick] = useState('')
@@ -125,9 +126,12 @@ function History({ who }) {
   const standIn = rows.length === 0 && peopleRows.length > 0
   const listRows = standIn ? peopleRows : rows
   // Partial unless the read shows it covers the whole window, and it is the newest read.
-  const truncated = !loading && (!feed.complete || !!error || standIn)
+  const truncated = !loading && (!feed.complete || !!error || standIn || ahead)
   const cap = capNotice({ truncated: truncated && data?.truncated === true && !data.partial })
-  const parts = useMemo(() => feedParts(picked ?? (actor ? listRows.filter(r => actorOf(r) === actor) : matching(listRows, find))), [listRows, find, actor, picked])
+  // The rows on screen. The automated tally counts these, so it matches what is shown.
+  const shown = useMemo(() => picked ?? (actor ? listRows.filter(r => actorOf(r) === actor) : matching(listRows, find)), [listRows, find, actor, picked])
+  const parts = useMemo(() => feedParts(shown), [shown])
+  const automated = useMemo(() => automatedLine(shown), [shown])
   const listed = parts.people.length + parts.automatic.length
   const state = feedState({ payload: data, loading, rowsInWindow: rows })
   const refused = !error && data?.permission_denied === true
