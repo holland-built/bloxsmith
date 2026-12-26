@@ -1,7 +1,7 @@
 - main "Setup check page":
   - tablist "Reports":
+    - tab "Monthly report"
     - tab "Setup check" [selected]
-    - tab "Results"
     - tab "Coverage gaps"
     - tab "Charts"
   - tabpanel "Setup check":

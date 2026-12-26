@@ -1,7 +1,7 @@
 - main "Charts page":
   - tablist "Reports":
+    - tab "Monthly report"
     - tab "Setup check"
-    - tab "Results"
     - tab "Coverage gaps"
     - tab "Charts" [selected]
   - tabpanel "Charts":

@@ -1,11 +1,11 @@
-- main "Results page":
+- main "Monthly report page":
   - tablist "Reports":
+    - tab "Monthly report" [selected]
     - tab "Setup check"
-    - tab "Results" [selected]
     - tab "Coverage gaps"
     - tab "Charts"
-  - tabpanel "Results":
-    - heading "Results" [level=1]
+  - tabpanel "Monthly report":
+    - heading "Monthly report" [level=1]
     - button "Print report"
     - term: What it reads
     - definition: 30 days of security, DNS and DHCP totals from Infoblox, and the jobs Bloxsmith recorded

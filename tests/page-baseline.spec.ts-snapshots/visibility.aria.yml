@@ -1,7 +1,7 @@
 - main "Coverage gaps page":
   - tablist "Reports":
+    - tab "Monthly report"
     - tab "Setup check"
-    - tab "Results"
     - tab "Coverage gaps" [selected]
     - tab "Charts"
   - tabpanel "Coverage gaps":
