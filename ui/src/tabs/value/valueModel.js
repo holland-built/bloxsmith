@@ -58,7 +58,8 @@ export function isShown(s) {
  * (figureMissed): a panel-wide line over good numbers made them look wrong.
  */
 export function missedNote(stats) {
-  const read = stats.some((s) => s?.state === 'ok' || s?.state === 'none')
+  // Any answer counts, an empty or unavailable one too: only failures are not.
+  const read = stats.some((s) => s && s.state !== 'error')
   return !read && stats.some((s) => s?.state === 'error') ? NOT_RESPONDING : null
 }
 

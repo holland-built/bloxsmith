@@ -162,6 +162,11 @@ test('a panel-wide failure line only when every figure in it failed', async () =
   assert.equal(missedNote([m.cache_hit]), NOT_RESPONDING)
   assert.equal(figureMissed([m.cache_hit], m.cache_hit), false)
   assert.equal(missedNote([m.queries, m.roaming]), null)
+  // Codex review: an empty reading is an answer too, so one failure beside it
+  // is named beside itself, not over the panel.
+  assert.equal(m.roaming.state, 'empty')
+  assert.equal(missedNote([m.cache_hit, m.roaming]), null)
+  assert.equal(figureMissed([m.cache_hit, m.roaming], m.cache_hit), true)
   assert.equal(missedNote([m.daily]), null)
   assert.equal(missedNote([model({ daily: { error: new Error('x') } }).daily]), NOT_RESPONDING)
 })
