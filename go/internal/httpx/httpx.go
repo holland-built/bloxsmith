@@ -303,7 +303,8 @@ func (g *Guard) IsMutating(path string) bool {
 
 // WriteGuard is _write_guard (server.py:4956): for a mutating path, 403 the
 // unauthorized caller (returns true, caller must stop); otherwise audit-log the
-// authorized write and return false. Read-only routes never match.
+// authorized write and return false. Read-only routes never match, and a safe
+// verb on a mutating path is gated but not logged.
 //
 // CSRF hardening: besides the explicit mutating set, every state-changing verb
 // on any /api/ route (unsafeAPIWrite) must pass WriteOK — this covers the
@@ -333,7 +334,11 @@ func (g *Guard) WriteGuard(w http.ResponseWriter, r *http.Request) bool {
 			return true
 		}
 	}
-	if mutating && g.Audit != nil {
+	// Only a request that can change something is logged. A GET or HEAD on a
+	// mutating path is a read (listing a zone's records is GET
+	// /api/dns/records), and logging it put "Change allowed" rows in the audit
+	// log for someone who only looked.
+	if mutating && !safeVerb(r.Method) && g.Audit != nil {
 		g.Audit("write-authorized", actor(r), r.Method, path)
 	}
 	return false

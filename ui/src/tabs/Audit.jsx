@@ -10,7 +10,7 @@ import { Card, Empty, FeedUnavailable, FIELD_CLS, Skeleton, useChartTheme } from
 import { DataTable } from '../components/DataTable.jsx'
 import { MACHINE_TEXT } from '../lib/machineText.js'
 import { eventWord } from '../lib/plainWords.js'
-import { actionWord, plainRequest, resourceWord, resultWord, whoKindWord, whoName } from '../lib/auditWords.js'
+import { actionWord, isLoggedRead, plainRequest, resourceWord, resultWord, whoKindWord, whoName } from '../lib/auditWords.js'
 import Tip from '../components/Tip.jsx'
 // The look the owner picked for dashboards (2026-11-09) lives in Overview.css;
 // this page borrows its tokens and tiles so the two read as one product.
@@ -105,7 +105,8 @@ export default function Audit() {
     () =>
       chainRows(raw).map((r, i) => {
         const plain = plainRequest(raw[i]?.detail)
-        return plain ? { ...r, detail: plain, _record: r._record ?? r.detail, _search: `${r._search} ${plain.toLowerCase()}` } : r
+        const read = isLoggedRead(raw[i]) ? { _read: true } : {}
+        return plain ? { ...r, ...read, detail: plain, _record: r._record ?? r.detail, _search: `${r._search} ${plain.toLowerCase()}` } : r
       }),
     [raw],
   )
@@ -317,7 +318,8 @@ function ActivitySummary({ raw, entries, chain, panelId }) {
 
 // ---------- local audit log table ----------
 
-function EventPill({ event }) {
+// `read` marks an older row that logged a read as an allowed change (isLoggedRead).
+function EventPill({ event, read }) {
   const { COLORS } = useChartTheme()
   const color = eventColor(event || '', COLORS)
   // Routine kinds are a plain grey chip; only a refusal or a failure is tinted.
@@ -329,7 +331,7 @@ function EventPill({ event }) {
       className="inline-block rounded-full px-2.5 py-0.5 text-note font-medium"
       style={{ background: `var(--pill-${routine ? 'neutral' : pill}-bg)`, color: `var(--pill-${routine ? 'neutral' : pill}-fg)` }}
     >
-      {event ? eventWord(event) : '—'}
+      {read ? 'Read only' : event ? eventWord(event) : '—'}
     </span>
   )
 }
@@ -567,7 +569,7 @@ function AuditTable({ raw, entries, chain, panelId, more }) {
         <span className="block truncate max-w-[140px]" title={v}>{v ? <button className="text-link" onClick={() => { setFilter(v); setActor(v) }}>{v}</button> : '—'}</span>
       ),
     },
-    { key: 'event', label: 'Event', sortable: true, render: (v) => <EventPill event={v} /> },
+    { key: 'event', label: 'Event', sortable: true, render: (v, row) => <EventPill event={v} read={row?._read} /> },
     {
       key: 'detail',
       label: 'Detail',
