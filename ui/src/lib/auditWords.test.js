@@ -205,3 +205,13 @@ test('an unnamed item falls back to its ID', async () => {
   assert.equal(itemId({ resource_id: '' }), '')
   assert.equal(itemId({}), '')
 })
+
+// UX round 4, item 6: roaming-device changes came with no resource ID. The ID
+// at the end of the address the change was sent to stands in for it.
+test('an unnamed item without a resource ID takes the ID from the address it was sent to', async () => {
+  const { itemId } = await import('./auditWords.js')
+  const id = '2f34e1ed-e8cb-4a1b-9c2d-0123456789ab'
+  assert.equal(itemId({ resource_id: '', resource_path: `/api/atcep/v1/roaming_devices/${id}` }), id)
+  assert.equal(itemId({ resource_path: '/api/atcep/v1/roaming_devices' }), '')
+  assert.equal(itemId({ resource_id: 'ipam/host/abc', resource_path: `/api/x/${id}` }), 'abc')
+})

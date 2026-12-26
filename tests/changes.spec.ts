@@ -330,7 +330,7 @@ test.describe('#changes — what changed in the last 24 hours', () => {
     await expect(band(page, 'failures')).toContainText('Failed by people');
     await expect(band(page, 'failures')).toHaveAttribute('data-state', 'none');
     await expect(band(page, 'failures').locator('.ov-num')).toHaveText('0');
-    await expect(page.locator('[data-changes-automated]')).toHaveText('434 of these 500 are automated');
+    await expect(page.locator('[data-changes-automated]')).toHaveText(/^434 of the 500 changes since (yesterday )?\d{1,2}:\d\d\s?[AP]M are automated$/);
     await expect(page.locator('[data-changes-people-cap]')).toHaveCount(0);
     // The list keeps its own limit, on the line above it.
     await expect(page.locator('[data-changes-cap]')).toBeVisible();
@@ -357,7 +357,7 @@ test.describe('#changes — what changed in the last 24 hours', () => {
     await expect(page.getByText("Couldn't load Changes by people")).toBeVisible();
     await expect(page.locator('[data-changes-band]')).toHaveCount(0);
     // The list still has its own good read.
-    await expect(page.locator('[data-changes-automated]')).toHaveText('434 of these 500 are automated');
+    await expect(page.locator('[data-changes-automated]')).toHaveText(/^434 of the 500 changes since (yesterday )?\d{1,2}:\d\d\s?[AP]M are automated$/);
   });
 
   // ---- the dashboard restyle, 2026-11-10 ----
@@ -451,7 +451,8 @@ test.describe('#changes — what changed in the last 24 hours', () => {
     await expect(await under('Who')).toHaveText('Cloud discovery (automatic)');
     await expect(await under('Account')).toHaveText('Automated account');
     await expect(await under('Change')).toHaveText('Deleted');
-    await expect(await under('Item')).toHaveText('Name not recorded');
+    // No name and no item ID: its audit entry's ID is one press away (UX round 4).
+    await expect(await under('Item')).toHaveText('Name not recorded · Copy audit ID');
     await expect(await under('Result')).toHaveText('Worked');
     await expect(await under('When')).toHaveText(/\d{1,2}:\d\d/);
   });
@@ -796,7 +797,7 @@ test('changes with no ID each show once, and a count lists the people read\'s ow
   await expect(people.locator('th[scope="row"]')).toHaveCount(3);
   await expect(table.getByRole('cell', { name: 'older.example.' })).toHaveCount(0);
   // The tally counts the rows on screen: the main list's, then the one row the count lists.
-  await expect(page.locator('[data-changes-automated]')).toHaveText('497 of these 500 are automated');
+  await expect(page.locator('[data-changes-automated]')).toHaveText(/^497 of the 500 changes since (yesterday )?\d{1,2}:\d\d\s?[AP]M are automated$/);
   await band(page, 'deletions').getByRole('button', { name: 'Show the 1 deletion by people' }).click();
   await expect(page.locator('[data-changes-automated]')).toHaveCount(0);
   await expect(table.locator('th[scope="row"]')).toHaveCount(1);
