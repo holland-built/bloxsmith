@@ -5,8 +5,9 @@ import { plainReason } from '../components/ui.jsx'
 import { isNoPermission } from '../lib/api.js'
 import { MACHINE_TEXT } from '../lib/machineText.js'
 import { itemHref } from '../lib/itemHref.js'
-import { hostWord, mergeHostTriage } from '../lib/hostTriage.js'
-import { isWaiting, statusBucket } from '../lib/statusBucket.js'
+import { mergeHostTriage } from '../lib/hostTriage.js'
+import { serverState as state } from '../lib/serverState.js'
+import { statusBucket } from '../lib/statusBucket.js'
 import { updatedWords } from '../lib/dates.js'
 import { useTick } from './overview/useTick.js'
 // The DNS zone list's look: filter box, count, links, one plain table.
@@ -20,27 +21,6 @@ import './ServerList.css'
 const SHOWN = 10
 const blank = (v) => (v && v !== '-' ? v : '')
 
-// A reason short enough for the State column: "DNS not running".
-function short(reason) {
-  if (!reason) return 'Review'
-  const stopped = reason.match(/^A service on it is not running: (.+)$/)
-  if (stopped) return `${stopped[1]} not running`
-  const quiet = reason.match(/^Service status not reported: (.+)$/)
-  return quiet ? `${quiet[1]} status not reported` : reason
-}
-
-// The State word and its colour: red for not online, amber for anything to
-// check, grey for a server that is fine.
-function state(h) {
-  const bucket = statusBucket(h.status)
-  // Waiting to be set up is not a fault: grey, by its own name.
-  if (isWaiting(h.status)) return { word: hostWord(h.status), cls: 'text-muted' }
-  if (bucket === 'offline') return { word: hostWord(h.status), cls: 'text-crit' }
-  if (bucket === 'active') return h.reasons.length ? { word: short(h.reasons[0]), cls: 'text-warn' } : { word: hostWord(h.status), cls: 'text-muted' }
-  if (bucket === 'degraded' || bucket === 'unknown' || h.reasons.length) return { word: hostWord(h.status), cls: 'text-warn' }
-  return { word: hostWord(h.status), cls: 'text-muted' }
-}
-
 function ReadTime({ feed }) {
   useTick()
   const header = document.getElementById('calm-time')
@@ -49,8 +29,11 @@ function ReadTime({ feed }) {
   return header && text ? createPortal(<span data-updated="">{text}</span>, header) : null
 }
 
-export default function ServerList({ triage, services, metrics, maintenance, links }) {
-  const [filter, setFilter] = useState('')
+// `find` is the text a link asked for (#infra?find=…), as a server's own page links back.
+export default function ServerList({ triage, services, metrics, maintenance, links, find = '' }) {
+  const [filter, setFilter] = useState(find)
+  const [seen, setSeen] = useState(find)
+  if (seen !== find) { setSeen(find); setFilter(find) }
   const [all, setAll] = useState(false)
   const model = mergeHostTriage({ triage, services, metrics })
   const loading = triage.loading && !triage.data

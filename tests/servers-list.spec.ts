@@ -30,8 +30,9 @@ test.describe('list', () => {
     await expect(rows(page).nth(0)).toContainText('nios-x-dal-2');
     await expect(rows(page).nth(0).locator('td').last()).toHaveText('Not online');
     await expect(rows(page).nth(0).locator('td').last()).toHaveClass(/text-crit/);
-    await expect(rows(page).nth(3).locator('td').last()).toHaveText('DNS not running');
-    await expect(list(page).locator('tr', { hasText: 'bloxone-lon-02' }).locator('td').last()).toHaveText('CPU 94%');
+    // A working server says it is working and what to check (UX round 4).
+    await expect(rows(page).nth(3).locator('td').last()).toHaveText('Active · DNS not running');
+    await expect(list(page).locator('tr', { hasText: 'bloxone-lon-02' }).locator('td').last()).toHaveText('Active · CPU 94%');
     await expect(list(page).locator('tr', { hasText: 'bloxone-syd-01' }).locator('td').last()).toHaveText('Unknown');
     await expect(list(page).locator('tr', { hasText: 'bloxone-syd-01' }).locator('td').last()).toHaveClass(/text-warn/);
     await expect(list(page).locator('tr', { hasText: 'nios-x-dal-4' }).locator('td').last()).toHaveClass(/text-muted/);
