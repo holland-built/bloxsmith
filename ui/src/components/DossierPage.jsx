@@ -1072,9 +1072,16 @@ function SearchPage({ params }) {
   )
   const checked = checkedLine(SOURCES.map((s) => mine[s.key]))
   const inside = isWebsite(q) && internalName(q, mine.dns?.state === 'ok' ? rowsOf(mine.dns.body) : [])
-  // Block leads only once DNS has answered and the name is not inside the
-  // network: while DNS is still reading (or could not be read) it is not known.
-  const publicSite = isWebsite(q) && !inside && ['ok', 'none'].includes(mine.dns?.state)
+  // Where Block this website goes. It leads only once DNS has answered and the
+  // name is not inside the network; a DNS read that failed leaves it second.
+  // Until that is known it is not shown, and a later re-read (another account)
+  // keeps the place already given, so an open check is not thrown away.
+  const settled = inside || ['ok', 'none', 'error', 'unsupported', 'na'].includes(mine.dns?.state)
+  const decided = !isWebsite(q) ? null : !settled ? undefined : !inside && ['ok', 'none'].includes(mine.dns?.state) ? 'main' : 'minor'
+  const [placed, setPlaced] = useState({ q: null, at: null })
+  if (decided !== undefined && (placed.q !== q || placed.at !== decided) && !(placed.q === q && mine.dns?.state === 'loading')) setPlaced({ q, at: decided })
+  const blockAt = placed.q === q ? placed.at : null
+  const publicSite = blockAt === 'main'
   const blockOff = kept ? 'Off while an earlier result is shown. Look it up again first.' : ''
 
   // Which sources are open. A reading opens its own and goes to it.
@@ -1137,7 +1144,7 @@ function SearchPage({ params }) {
                 {checked.at && ` · Times on this page are in ${zoneName()}.`}
               </p>
             )}
-            {isWebsite(q) && !publicSite && <WebsiteCheck q={q} off={blockOff} minor />}
+            {blockAt === 'minor' && <WebsiteCheck q={q} off={blockOff} minor />}
             {address && <AddressSpaces key={historyFor} ipam={mine.ipam} subnet={subnet} />}
           </div>
           <div className="sr-side">

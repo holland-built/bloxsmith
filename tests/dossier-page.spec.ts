@@ -844,10 +844,11 @@ test.describe('search: internal names', () => {
     await page.goto('/#dossier?q=fileshare.example.com');
     const main = page.locator('.sr-main');
     const block = main.getByRole('button', { name: 'Block this website' });
-    // While DNS is reading, the name is not known to be public.
-    await expect(block).toBeVisible();
-    await expect(block).not.toHaveAttribute('data-variant', 'primary');
+    // While DNS is reading, the name is not known to be public, so Block is not offered yet.
+    await expect(main.locator('[data-dossier-summary], .site-tag').first()).toBeVisible();
+    await expect(block).toHaveCount(0);
     await expect(main.locator('.site-tag').first()).toHaveText('Internal name');
+    await expect(block).toBeVisible();
     await expect(block).not.toHaveAttribute('data-variant', 'primary');
   });
 
