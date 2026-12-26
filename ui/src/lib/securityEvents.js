@@ -177,6 +177,16 @@ export function seriousLeftOut(d, shown) {
   return all !== null && all > here ? { all, here } : null
 }
 
+/**
+ * The words on each Show all under Requests (UX round 3): what it shows and how
+ * many, so the names link and the critical or high link are told apart.
+ */
+export function showAllWords(kind, count) {
+  const many = Number(count).toLocaleString('en-US')
+  if (kind === 'names') return `Show all ${many} names`
+  return count === 1 ? 'Show the 1 critical or high event' : `Show all ${many} critical or high events`
+}
+
 /** Why the list has no rows. "None" only when the whole hour was read and held none. */
 export function nothingLine(d) {
   const counts = Object.values(d?.counts ?? {}).reduce((sum, v) => sum + (Number(v) || 0), 0)

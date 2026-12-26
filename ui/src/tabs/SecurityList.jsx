@@ -9,7 +9,7 @@ import { ReadOnlyNote } from '../components/kit.jsx'
 import { useChartTheme } from '../components/ui.jsx'
 import { useReadOnly } from '../lib/writeTarget.js'
 import { isWebsite, siteOf, useBlock } from '../lib/websiteBlock.js'
-import { eventRows, leadOf, nameGroups, nothingLine, riskRank, seriousLeftOut, summaryLine } from '../lib/securityEvents.js'
+import { eventRows, leadOf, nameGroups, nothingLine, riskRank, seriousLeftOut, showAllWords, summaryLine } from '../lib/securityEvents.js'
 import { countedOf, sampleScopeNote, shownNote } from '../lib/sampleCount.js'
 import { setHashParams } from '../lib/hash.js'
 import './Security.css'
@@ -139,14 +139,14 @@ export default function SecurityList({ hub, events, ids, landing, acks, setAcks,
         </table>
       )}
       <div className="sec-foot">
-        {rows.length > FIRST && <p>Showing {visible.length} of {rows.length.toLocaleString()} names. <button type="button" onClick={() => setAll(!all)}>{all ? 'Show fewer' : 'Show all'}</button></p>}
+        {rows.length > FIRST && <p>Showing {visible.length} of {rows.length.toLocaleString()} names. <button type="button" onClick={() => setAll(!all)}>{all ? 'Show fewer names' : showAllWords('names', rows.length)}</button></p>}
         {(shown || leftOut || scope) && (
           <p>
             {shown && <span data-sec-shown="">{shown} </span>}
             {leftOut && (
               <span data-sec-left-out="">
                 {leftOut.here.toLocaleString()} of the {leftOut.all.toLocaleString()} critical or high events {leftOut.here === 1 ? 'is' : 'are'} in this list.{' '}
-                <button type="button" onClick={() => { setFilter(''); setAll(true); setHashParams('security', { severity: 'high' }) }}>Show all {leftOut.all.toLocaleString()}</button>{' '}
+                <button type="button" onClick={() => { setFilter(''); setAll(true); setHashParams('security', { severity: 'high' }) }}>{showAllWords('serious', leftOut.all)}</button>{' '}
               </span>
             )}
             {scope && <span>{scope}</span>}
