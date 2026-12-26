@@ -10,6 +10,7 @@ const visible = new Set()
 const answers = new Map()
 let observer, timer, refreshTimer
 let active = 0
+let locked = false
 
 // One clock for the whole list, at the dashboard cache lifetime (cache.TTL)
 // or the user's slower interval. Off leaves only Refresh now.
@@ -28,7 +29,7 @@ function settle() {
 }
 
 function pump() {
-  if (timer || document.hidden) return
+  if (timer || locked || document.hidden) return
   for (const el of visible) {
     if (active >= 2) break
     const row = rows.get(el)
@@ -72,14 +73,11 @@ function reset(event) {
   for (const answer of answers.values()) answer.abort?.()
   answers.clear()
   // Keep lines during a refresh, never across accounts or a vault lock.
-  if (event?.type === 'bx:tenant-changed' || event?.type === 'bx:vault-locked') {
-    for (const row of rows.values()) row.show(null)
-  }
-  if (event?.type === 'bx:vault-locked') {
-    // VaultGate remounts these rows after unlock.
-    observer?.disconnect()
-    visible.clear()
-    return
+  // A late lock reply may leave the page mounted. Keep observing so that
+  // Refresh now can resume it even when no unlock screen was needed.
+  locked = event?.type === 'bx:vault-locked'
+  if (locked || event?.type === 'bx:tenant-changed') {
+    for (const row of rows.values()) row.show(locked ? { error: true } : null)
   }
   settle()
 }
@@ -93,6 +91,7 @@ if (typeof window !== 'undefined') {
 
 function watch(el, url, show) {
   if (!observer) {
+    locked = false
     observer = new IntersectionObserver(entries => {
       for (const entry of entries) {
         if (entry.isIntersecting && rows.has(entry.target)) visible.add(entry.target)

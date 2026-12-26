@@ -180,3 +180,18 @@ test('an account switch drops key answers, including a read still in flight', as
   await expect(row).not.toContainText('KSK 105 Active');
   expect(reads).toBe(2);
 });
+
+test('a late vault lock reply cannot disable key reads after refresh', async ({ page }) => {
+  await installBaselineWorld(page);
+  let reads = 0;
+  await page.route('**/api/data*', r => r.fulfill({ json: { ...dataPayload(), zones: [signed] } }));
+  await page.route('**/api/item/zone-keys?*', r => ++reads === 1
+    ? r.fulfill({ status: 503, json: { locked: true } })
+    : r.fulfill({ json: { availability: 'ok', rows: keys } }));
+  await page.goto('/#dns');
+  await expect(page.locator('.quick-zones tbody tr')).toContainText("Couldn't read key status");
+  expect(reads).toBe(1);
+  await page.getByRole('button', { name: 'Refresh now' }).click();
+  await expect(page.locator('.quick-zones tbody tr')).toContainText('KSK 105 Active');
+  expect(reads).toBe(2);
+});
