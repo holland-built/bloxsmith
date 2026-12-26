@@ -66,8 +66,11 @@ test('at 1024 wide too, the top-bar title starts where the page below it starts'
   await page.setViewportSize({ width: 1024, height: 900 })
   for (const hash of ['dns', 'history', 'assets']) {
     await page.goto('/#' + hash)
-    const title = await page.locator('.calm-top h1').boundingBox()
-    const tab = await page.locator('main [role=tablist]').first().locator('[role=tab]').first().boundingBox()
+    const h1 = page.locator('.calm-top h1')
+    const first = page.locator('main [role=tablist]').first().locator('[role=tab]').first()
+    await expect(h1, hash).toBeVisible()
+    await expect(first, hash).toBeVisible()
+    const [title, tab] = await Promise.all([h1.boundingBox(), first.boundingBox()])
     expect(Math.round(tab!.x), hash).toBe(Math.round(title!.x))
   }
 })
