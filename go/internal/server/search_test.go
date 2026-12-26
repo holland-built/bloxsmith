@@ -548,7 +548,8 @@ func TestSearchDNSFilterFieldsAndNoZoneClause(t *testing.T) {
 			if gotFilter != tc.want {
 				t.Fatalf("_filter = %q, want %q", gotFilter, tc.want)
 			}
-			if strings.Contains(gotFilter, "zone==") {
+			// name_in_zone is a record's own name, not a zone: only a bare zone== clause is one.
+			if strings.HasPrefix(gotFilter, "zone==") || strings.Contains(gotFilter, " zone==") {
 				t.Fatalf("_filter contains a zone clause (%q) — that turns the estate-wide search back into a zone listing", gotFilter)
 			}
 			if strings.Contains(gotFilter, "absolute_name_in_zone") {
