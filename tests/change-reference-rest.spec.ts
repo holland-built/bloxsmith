@@ -134,8 +134,10 @@ for (const otherRow of [false, true]) test(`one reference box when Self-Service 
   await panel.getByLabel('Comment', { exact: true }).fill('changed');
   await panel.getByRole('button', { name: 'Preview', exact: true }).click();
   await expect(box).toHaveCount(1);
-  // A record's Delete is inside its Edit (UX round 2): the other row's Edit opens first.
-  if (otherRow) await panel.getByRole('button', { name: 'Edit', exact: true }).nth(1).click();
+  // A record's Delete is inside its Edit (UX round 2), and pressing it closes that
+  // form, so the confirm's box is the only one. For another row, its Edit opens first.
+  const row = (i: number) => panel.locator('[data-record-row]').nth(i);
+  if (otherRow) await row(1).getByRole('button', { name: 'Edit', exact: true }).click();
   await panel.getByRole('button', { name: 'Delete', exact: true }).click();
   const confirm = panel.getByRole('button', { name: 'Confirm delete', exact: true });
   await expect(confirm).toBeVisible();
@@ -143,9 +145,12 @@ for (const otherRow of [false, true]) test(`one reference box when Self-Service 
   await expect(confirm).toBeDisabled();
   await box.fill(REF);
   await expect(confirm).toBeEnabled();
-  // Edit again closes the confirm; the one box keeps the reference.
-  await panel.getByRole('button', { name: 'Edit', exact: true }).nth(otherRow ? 1 : 0).click();
+  await panel.getByRole('group').filter({ has: confirm }).getByRole('button', { name: 'Cancel', exact: true }).click();
   await expect(confirm).toHaveCount(0);
+  // The next preview's one box keeps the reference typed in the confirm.
+  await row(otherRow ? 1 : 0).getByRole('button', { name: 'Edit', exact: true }).click();
+  await panel.getByLabel('Comment', { exact: true }).fill('again');
+  await panel.getByRole('button', { name: 'Preview', exact: true }).click();
   await expect(box).toHaveCount(1);
   await expect(box).toBeVisible();
   await expect(box).toHaveValue(REF);
