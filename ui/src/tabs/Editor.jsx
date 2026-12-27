@@ -15,6 +15,7 @@ import WritePreview from '../components/WritePreview.jsx'
 import { changesLabel, editorLines, tickedCount } from '../lib/writeLines.js'
 import { useNetworkPrefill } from '../lib/prefill.js'
 import { checkDelete, confirmDelete, whoMade } from '../lib/madeDelete.js'
+import { checkedName, noNameText } from '../lib/deleteWords.js'
 import { failureText } from '../lib/api.js'
 import { isUnclear, writeFailureText } from '../lib/writeFailure.js'
 import BeforeAfter from '../components/BeforeAfter.jsx'
@@ -571,8 +572,12 @@ export default function Editor({ start: params = {}, ro = false, tenant }) {
         setResult({ ok: false, action: 'delete', msg: c.data?.blocked || (c.data?.gone ? 'That item is already gone.' : c.data?.error || 'could not check it, so nothing was deleted') })
         return
       }
+      // Named by the check that gave the code, not by the list it was picked from.
+      const name = checkedName(type, id, c.data)
+      if (!name) { setResult({ ok: false, action: 'delete', msg: noNameText(type) }); return }
+      const where = c.data.item?.scope ? ` in ${c.data.item.where} ${c.data.item.scope}` : ''
       delConfirmRef.current = c.data
-      setDelSay(whoMade(c.data))
+      setDelSay(`This permanently deletes ${name.replace(/\.$/, '')}${where}. ${whoMade(c.data)}`)
       setDelArmed(true)
     })
   }
@@ -659,7 +664,7 @@ export default function Editor({ start: params = {}, ro = false, tenant }) {
           {canDelete && ro && <p className="text-note text-warn">{ro}, so Delete is off.</p>}
           {canDelete && delArmed && (
             <ConfirmStep warn takeFocus yesLabel="Permanently delete" yesDisabled={status === 'busy' || ro} onYes={confirmDel} onCancel={disarmDelete}>
-              {delSay || `This permanently deletes this ${spec.label}.`}
+              {delSay}
             </ConfirmStep>
           )}
     </>}

@@ -103,3 +103,16 @@ test('the step says who made it in a sentence of its own', () => {
   assert.equal(madeLine({ gone: true }), 'It is already gone.')
   assert.equal(madeLine({ made: false, blocked: 'Still holds 2 networks.' }), 'It was not made by Bloxsmith.')
 })
+
+test('checkedEntry: a release stops when the check finds another holder, address or IP space', () => {
+  const entry = deleteEntry({ kind: 'address', q: '10.30.0.25', id: 'ipam/address/a1', scope: 'Corporate', scopeId: 'ipam/ip_space/corp', name: 'printer-2f' })
+  const item = { value: '10.30.0.25', name: 'printer-2f', scope: 'Corporate', scope_id: 'ipam/ip_space/corp' }
+  assert.equal(checkedEntry(entry, { item }).stop, undefined)
+  assert.match(checkedEntry(entry, { item: { ...item, name: 'badge-reader' } }).stop, /its name is now badge-reader, not printer-2f/)
+  assert.match(checkedEntry(entry, { item: { ...item, name: '' } }).stop, /its name is now blank, not printer-2f/)
+  assert.match(checkedEntry(entry, { item: { ...item, value: '10.30.0.99' } }).stop, /it is now 10\.30\.0\.99, not 10\.30\.0\.25/)
+  assert.match(checkedEntry(entry, { item: { ...item, scope: 'Lab' } }).stop, /its IP space is now Lab, not Corporate/)
+  // The IP search does not know the holder, so it is told rather than compared.
+  const search = deleteEntry({ kind: 'address', q: '10.30.0.25', id: 'ipam/address/a1', scope: 'Corporate', scopeId: 'ipam/ip_space/corp' })
+  assert.equal(checkedEntry(search, { item }).entry.ask.lead, 'Delete IP address 10.30.0.25 (printer-2f)')
+})

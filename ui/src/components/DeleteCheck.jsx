@@ -10,7 +10,7 @@ import { KIND_WORDS } from '../lib/kindWords.js'
 import DeleteInside from './DeleteInside.jsx'
 import { useOneCheck } from '../lib/oneCheck.js'
 import { checkDelete, confirmDelete, whoMade } from '../lib/madeDelete.js'
-import { checkedEntry, madeLine } from '../lib/deleteWords.js'
+import { checkedEntry, checkedName, madeLine } from '../lib/deleteWords.js'
 import { failureText } from '../lib/api.js'
 import { isUnclear, writeFailureText } from '../lib/writeFailure.js'
 import { useRefGate } from '../lib/refGate.js'
@@ -82,8 +82,8 @@ export function InsideList({ inside, more, moreAtLeast, ro, onDeleted, label }) 
   )
 }
 
-// `title` names the item in its confirmation (with its kind word) when the
-// caller knows it; a nested item says Deleting cannot be undone, as the
+// `title` asks for the kind word before the name in the confirmation. The name
+// itself is the check's, never the caller's; a nested item says Deleting cannot be undone, as the
 // mockup shows, since it is deleted on its own.
 // `word` names the button (Undo, on Made in Bloxsmith); `onShown` says when the
 // box opens and closes, so a table can give it the room.
@@ -183,6 +183,8 @@ export default function DeleteCheck({ kind, id, what, ro, onDone, asLink, title,
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [boxed])
 
+  // Named by the check that gave the code. One already gone has no name but the caller's.
+  const said = (title && checkedName(kind, id, check).replace(/^./, (c) => c.toUpperCase())) || (check?.gone && title) || check?.label
   const safe = check?.made && !check?.blocked
   const { stop = '', entry: named } = entry && check && !check.gone ? checkedEntry(entry, check) : { entry }
   const listed = !stop && !!check?.blocked && Array.isArray(check?.inside) && check.inside.length > 0
@@ -201,7 +203,7 @@ export default function DeleteCheck({ kind, id, what, ro, onDone, asLink, title,
       )}
       {stop && <ConfirmStep warn showYes={false} cancelLabel="Close" onCancel={cancel} takeFocus={auto}><span data-delete-stopped="">{stop}</span></ConfirmStep>}
       {check && !stop && all && (
-        <DeleteInside container={{ kind, id }} what={title || what || check.label} ro={ro} onClose={closeAll} onRefresh={() => onDone?.()} />
+        <DeleteInside container={{ kind, id }} what={said} ro={ro} onClose={closeAll} onRefresh={() => onDone?.()} />
       )}
       {check && !stop && !all && (
         <ConfirmStep warn={!safe} note={check.blocked} showYes={!check.gone && (!check.blocked || oneGo)} off={!check.gone && !check.blocked && ro ? `${ro}, so the final Delete is off.` : ''} cancelLabel={listed ? 'Close' : 'Cancel'}
@@ -218,7 +220,7 @@ export default function DeleteCheck({ kind, id, what, ro, onDone, asLink, title,
           {named ? <>
             {named.ask.lead}{named.ask.where ? <> in {named.ask.where} <b>{named.ask.scope}</b></> : null}? {madeLine(check)}
           </> : <>
-            <span className="font-medium">{title || check.label}</span>
+            <span className="font-medium">{said}</span>
             <span className="block" style={{ color: safe || check.gone ? undefined : COLORS.warn }}>{whoMade(check)}{warnUndo && !check.gone && !check.blocked ? ' Deleting cannot be undone in Infoblox.' : ''}</span>
           </>}
         </ConfirmStep>

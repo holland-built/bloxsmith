@@ -31,8 +31,9 @@ export default function OldExamples() {
   const ro = useReadOnly()
   const refGate = useRefGate()
   const d = api.data
-  const name = d?.name
   const [step, setStep] = useState(null)
+  // While the step is open, the name in the answer that gave its confirm code.
+  const name = step?.name || d?.name
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [done, setDone] = useState('')

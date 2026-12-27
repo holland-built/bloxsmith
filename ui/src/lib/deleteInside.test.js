@@ -290,3 +290,22 @@ test('replanInside: an item whose made flag flipped since the confirmation comes
   assert.deepEqual(re.extra.map((r) => r.id), [w.B])
   assert.equal(w.calls.filter((c) => c.startsWith('delete ')).length, before)
 })
+
+// What is confirmed is what the code covers: the name in the answer that gave it.
+const answers = (more) => async (kind, id) => ({ ok: true, status: 200, data: { ok: true, gone: false, made: true, changed: false, confirm: `c-${id}`, ...(id === 'ipam/ip_space/sp'
+  ? { label: 'demo', blocked: 'This IP space still holds 1 network(s), so it was not deleted.', inside: [{ kind: 'subnet', id: 'ipam/subnet/n1', label: '10.1.0.0/24', made: true }] } : more) } })
+
+test('planInside: a row shows the name its own check gave with the code, not the one the list had', async () => {
+  const p = await planInside({ kind: 'ip_space', id: 'ipam/ip_space/sp' }, answers({ label: '10.9.0.0/24', item: { value: '10.9.0.0/24', name: 'servers' }, blocked: '' }))
+  assert.deepEqual([p.rows[0].name, p.rows[0].code, p.rows[0].fate], ['Network 10.9.0.0/24 (servers)', 'c-ipam/subnet/n1', 'will'])
+})
+
+test('planInside: an item its own check gives no name for stays, says why, and has no code', async () => {
+  for (const label of ['', undefined, 'ipam/subnet/n1']) {
+    const p = await planInside({ kind: 'ip_space', id: 'ipam/ip_space/sp' }, answers({ label, blocked: '' }))
+    assert.deepEqual([p.stays.length, p.rows[0].fate, p.rows[0].code], [1, 'stays', ''])
+    assert.equal(p.rows[0].why, 'Infoblox did not say what this network is called, so it cannot be deleted here.')
+  }
+  const p = await planInside({ kind: 'dns_view', id: 'dns/view/v1' }, async () => ({ ok: true, status: 200, data: { ok: true, label: 'dns/view/v1', blocked: '', confirm: 'c' } }))
+  assert.deepEqual([p.stays.length, p.rows[0].code], [1, ''])
+})

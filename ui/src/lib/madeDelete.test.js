@@ -36,7 +36,7 @@ async function withServer(items, run) {
     const left = (items[b.id].holds || []).filter((id) => server.alive.has(id))
     const gone = !server.alive.has(b.id)
     if (b.dry) {
-      return reply(200, { ok: true, dry_run: true, made: true, gone, label: b.id, confirm: `code-${b.id}`, account: server.account,
+      return reply(200, { ok: true, dry_run: true, made: true, gone, label: gone ? b.id : `name of ${b.id}`, confirm: `code-${b.id}`, account: server.account,
         blocked: left.length ? 'It still holds 1 address block(s), so it was not deleted.' : '', inside: left.map((id) => ({ kind: items[id].kind, id, label: id, made: true })), more: 0 })
     }
     posts.push(b)
