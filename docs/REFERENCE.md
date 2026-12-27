@@ -45,7 +45,7 @@ Infoblox offers 32 actions through the MCP; the table below lists the ones Bloxs
 | Read one action in full | Click its row in **Suggested actions** | `iq-actions_get_action` |
 | See allowed statuses | **Incidents** > **Suggested actions** > **Change status** | `iq-actions_list_action_states`, `iq-actions_list_allowed_transitions` |
 | Change an action in Infoblox | Choose an allowed status and confirm. If the choices cannot be read, only Resolve or Reopen may be available | `iq-actions_update_action` |
-| See the DNS or DHCP settings an on-prem host loaded | **Servers** > **Host Inventory**, click the host | `infoblox-hosts_get_host_config` |
+| See the DNS or DHCP settings an on-prem host loaded | **Servers**, click the server, then **View settings for this server** | `infoblox-hosts_get_host_config` |
 | Look up a domain, IP or host in threat records | The search box at the top of any page. **Ask AI** uses the same search | `infoblox-portal_entity_search` |
 | Make one change: a network, an address, a DNS record, an object | **Make a change**, **Reserve an IP**, **Create or edit an item**. The MCP first, the API if Infoblox refuses the approval | `infoblox-portal_make_post_request`, `infoblox-portal_make_patch_request`, `infoblox-portal_make_put_request` or `infoblox-portal_make_delete_request`, then `infoblox-portal_submit_approval` |
 | Check an approval went through, or turn down a form that does not match the preview | After each change above | `infoblox-portal_get_approval_form`, `infoblox-portal_deny_approval` |
@@ -89,7 +89,7 @@ Every panel's About (ⓘ) ends with a line saying where its numbers come from an
 | Networks | Cloud: planned vs built | the network list and the IP space list | No | it matches planned networks to discovered cloud networks, worked out in the app |
 | Networks | DHCP Leases | the DHCP lease list | No | it is a searchable list, not a chart |
 | Networks | DHCP Requests | Infoblox's DHCP server metrics | No | it adds up two DHCP server measures for two windows, one read each |
-| Networks | Which Networks Run Out First? | the network list | No | how full each network is, and its colour band, is worked out in the app |
+| Networks | Networks | the network list | No | how full each network is, and its colour band, is worked out in the app |
 | DNS | DNS Query Rate, 24h | Infoblox's DNS server metrics | As a copy | the latest-hour figure and the comparison beside it are worked out in the app |
 | DNS | DNS Answers, 24h | Infoblox's DNS server metrics | No | it puts eight separate DNS server measures side by side, one read each |
 | DNS | Failed Lookups | Infoblox's DNS failure records, or the DNS query logs for windows older than 3 days | No | it chooses which records to read by how far back the window goes, and groups failures by response code |
@@ -113,7 +113,7 @@ Every panel's About (ⓘ) ends with a line saying where its numbers come from an
 | Security | Device Risk | Infoblox's attack surface service | No | it comes from the ordinary Infoblox API, not the activity records Build a chart reads |
 | Security | Exposed Surface | Infoblox's attack surface service | No | it comes from the ordinary Infoblox API, not the activity records Build a chart reads |
 | Security | Devices checked for exposure | Infoblox's attack surface service | No | it comes from the ordinary Infoblox API, not the activity records Build a chart reads |
-| Servers | Host Inventory | the host list | No | it is a list, not a chart |
+| Servers | Servers | the host list | No | it is a list, not a chart |
 | Servers | Host Status | the host list | No | the hosts are counted by status in the app |
 | Servers | Service Health | the service list | No | each group's health is rolled up in the app |
 | Servers | Host Apps | the on-prem host list | No | it is a list, not a chart |

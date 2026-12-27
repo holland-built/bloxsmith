@@ -957,8 +957,6 @@ const PER_PAGE: Record<string, Handler[]> = {
     { method: 'GET', path: '/api/csp/host-triage', body: { ...HOST_TRIAGE, rows: HOST_TRIAGE.rows.map((h) => ({ ...h, name: `baseline-${h.name}` })) }, required: true },
     { method: 'GET', path: '/api/csp/dfp', body: DFP, required: true },
     { method: 'GET', path: '/api/hub/health', body: HUB_HEALTH, required: true },
-    // The Discovered devices tile reads the Assets page's own count (GUI audit R3-B3).
-    { method: 'GET', path: '/api/csp/asset-filters', body: ASSET_FILTERS, required: true },
     { method: 'GET', path: '/api/csp/jobs', body: JOBS, required: true },
     { method: 'GET', path: '/api/csp/maintenance', body: MAINTENANCE, required: true },
     { method: 'GET', path: '/api/csp/onprem-hosts', body: ONPREM_HOSTS, required: true },

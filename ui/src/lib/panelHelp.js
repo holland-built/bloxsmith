@@ -119,7 +119,7 @@ export const PANEL_HELP = {
     look: 'Last 30 days ends with yesterday. With servers in HA pairs both answer each request, so a count can be up to twice the devices asking. A number not read says "not checked".',
   },
   'network-exhaustion': {
-    what: 'The networks closest to running out of addresses, how full each one is and how many are still free. It shows 25 at a time, and Show 25 more brings the rest.',
+    what: 'Every network that loaded, how full each one is, and how many of its addresses are used and free. The fullest come first until you press a heading.',
     look: 'Amber from 70% full, red from 90%. A network nobody measured says Not known, gets no bar, and sorts to the bottom whichever way you sort.',
   },
 
@@ -157,8 +157,8 @@ export const PANEL_HELP = {
     look: 'If this cannot be read, the heading says "unavailable" and no line is drawn.',
   },
   'dns-zones': {
-    what: 'Every DNS zone that loaded, with its problem and how long answers are cached. Zones with a problem come first. Open one for what you can do with it.',
-    look: 'The line under a name says its problem. "Not checked" means the zone publishes no cache time, so the checks never ran, not that the zone is clean.',
+    what: 'Every DNS zone that loaded, with its problem and how long answers are cached. Zones with a problem come first until you press a heading.',
+    look: 'State says what the problem is. "Not checked" means the zone publishes no cache time, so the checks never ran, not that the zone is clean.',
   },
   'dns-dnssec-health': {
     what: 'How many zones with public names, such as .com, are signed against tampering, and the share signed. Internal zones (reverse, .local) are counted apart.',
@@ -247,8 +247,8 @@ export const PANEL_HELP = {
     look: 'An empty panel means none are configured. A failed read says "unavailable".',
   },
   'infra-host-inventory': {
-    what: 'Every machine that loaded, with its address, what state it is in, and what type of machine it is.',
-    look: 'Search by name or address, or narrow by type. Sorting by Status puts offline first, then struggling, then the ones with no state reported — worst first, not A to Z.',
+    what: 'Every server that loaded, with the state it is in, its site, its address and what type of server it is.',
+    look: 'Servers with a problem come first until you press a heading. A warning, such as high memory, is counted apart from the servers that are not online.',
   },
 
   // ---- Assets ----

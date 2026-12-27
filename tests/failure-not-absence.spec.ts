@@ -213,7 +213,7 @@ test.describe('DNS → DNSSEC Health panel (CSPDnssec status field)', () => {
   test('status:"error" renders unavailable wording, not "no DNSSEC data"', async ({ page }) => {
     await page.route('**/api/csp/dnssec*', (route) => fulfillJson(route, { rows: [], count: 0, status: 'error' }));
     await page.goto('/#dns');
-    await page.getByRole('tab', { name: /^Zone details/ }).click();
+    await page.getByRole('tab', { name: /^Other lists/ }).click();
     const card = page.locator('text=Zone signing').locator('..').locator('..');
     await expect(card.getByText(/Couldn't load zone signing/i)).toBeVisible();
     await expect(card.getByText(/no zone signing information/i)).toHaveCount(0);
@@ -222,7 +222,7 @@ test.describe('DNS → DNSSEC Health panel (CSPDnssec status field)', () => {
   test('a genuinely empty response renders "no DNSSEC data"', async ({ page }) => {
     await page.route('**/api/csp/dnssec*', (route) => fulfillJson(route, { rows: [], count: 0, status: 'ok' }));
     await page.goto('/#dns');
-    await page.getByRole('tab', { name: /^Zone details/ }).click();
+    await page.getByRole('tab', { name: /^Other lists/ }).click();
     const card = page.locator('text=Zone signing').locator('..').locator('..');
     await expect(card.getByText(/no zone signing information/i)).toBeVisible();
     await expect(card.getByText(/Couldn't load zone signing/i)).toHaveCount(0);

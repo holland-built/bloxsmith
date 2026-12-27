@@ -54,7 +54,7 @@ const PAGES: [string, string[]][] = [
 for (const [tab, names] of PAGES) {
   test(`every chart on "${tab}" has a name and says what it shows`, async ({ page }) => {
     await page.goto(`/#${tab}`);
-    const group = ({ dns: 'Traffic', infra: 'Health', network: 'All networks' } as Record<string, string>)[tab];
+    const group = ({ dns: 'Traffic', infra: 'Health', network: 'IP spaces' } as Record<string, string>)[tab];
     if (group) await page.getByRole('tab', { name: new RegExp('^' + group) }).click();
     if (tab === 'security') await page.getByRole('tab', { name: /^Threats/ }).click();
     await expect(page.locator(CHART)).toHaveCount(names.length, { timeout: 20_000 });
@@ -93,7 +93,7 @@ for (const [tab, name, says] of [
 ] as const) {
   test(`a state bar says each part: ${name} on "${tab}"`, async ({ page }) => {
     await page.goto(`/#${tab}`);
-    const group = ({ dns: 'Traffic', infra: 'Health', network: 'All networks' } as Record<string, string>)[tab];
+    const group = ({ dns: 'Traffic', infra: 'Health', network: 'IP spaces' } as Record<string, string>)[tab];
     if (group) await page.getByRole('tab', { name: new RegExp('^' + group) }).click();
     const bar = page.getByRole('group', { name, exact: true });
     await expect(bar).toHaveAttribute('aria-description', says, { timeout: 20_000 });

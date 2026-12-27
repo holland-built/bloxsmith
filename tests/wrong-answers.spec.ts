@@ -1,6 +1,6 @@
 import type { Page, Route } from '@playwright/test';
 import { test, expect } from './fixtures';
-import { dataPayload, installBaselineWorld } from './page-fixtures';
+import { dataPayload, HOST_TRIAGE, installBaselineWorld } from './page-fixtures';
 import { pickOption } from './pick-option';
 
 // Six places where the screen said something the data did not. Each was found
@@ -47,24 +47,24 @@ test('a status that merely contains a healthy word is not painted green', async 
     { id: 'h3', ip: '10.0.0.3', name: 'host-online', status: 'online', type: 'onprem' },
   ];
   await page.route('**/api/data', (route) => fulfillJson(route, payload));
+  await page.route('**/api/csp/host-triage*', (route) => fulfillJson(route, { ...HOST_TRIAGE, total: 3, rows: payload.hosts.map((h) => ({ ...h, location: '', reasons: [] })) }));
   await page.goto('/#infra');
 
-  await page.getByRole('tab', { name: /^Hosts/ }).click();
   const inventory = page.locator('[data-panel-id="infra-host-inventory"]');
   const pill = (text: string) => inventory.getByText(text, { exact: true });
   await expect(pill('Setup failed')).toBeVisible({ timeout: 20_000 });
 
-  const bg = (text: string) => pill(text).evaluate((el) => getComputedStyle(el).backgroundColor);
-  const crit = await tokenColour(page, '--pill-crit-bg');
-  const ok = await tokenColour(page, '--pill-ok-bg');
-  const neutral = await tokenColour(page, '--pill-neutral-bg');
+  const ink = (text: string) => pill(text).evaluate((el) => getComputedStyle(el).color);
+  const crit = await tokenColour(page, '--color-crit');
+  const ok = await tokenColour(page, '--color-ok');
+  const quiet = await tokenColour(page, '--color-muted');
   // Guard the comparison itself: three tokens that resolved to one colour would
   // make every assertion below pass against anything.
-  expect(new Set([crit, ok, neutral]).size).toBe(3);
+  expect(new Set([crit, ok, quiet]).size).toBe(3);
 
-  expect(await bg('Setup failed'), '"Setup failed" is a failure').toBe(crit);
-  expect(await bg('Inactive'), '"Inactive" is not a claim of health').toBe(neutral);
-  expect(await bg('Active'), 'a plain healthy status keeps its colour').toBe(ok);
+  expect(await ink('Setup failed'), '"Setup failed" is a failure').toBe(crit);
+  expect(await ink('Inactive'), '"Inactive" is not a claim of health').toBe(crit);
+  expect(await ink('Active'), 'a plain healthy status is quiet').toBe(quiet);
 });
 
 test('Daily: a subnet nobody measured is Unknown and last, not 0% and first', async ({ page }) => {
@@ -155,12 +155,11 @@ test('addresses sort by their numbers when the Network heading is clicked', asyn
   // own and were already right.)
   await page.goto('/#network');
 
-  await page.getByRole('tab', { name: /^All networks/ }).click();
   const table = page.locator('[data-panel-id="network-exhaustion"]');
-  await expect(table.locator('[data-ev-row]')).toHaveCount(4, { timeout: 20_000 });
-  const firstColumn = async () => (await table.locator('[data-ev-row] .ev-name').allInnerTexts()).map((t) => t.trim().split('/')[0]);
+  await expect(table.locator('tbody tr')).toHaveCount(4, { timeout: 20_000 });
+  const firstColumn = async () => (await table.locator('tbody tr td:first-child > a').allInnerTexts()).map((t) => t.trim().split('/')[0]);
   expect(await firstColumn()).toEqual(['10.1.2.9', '10.1.2.20', '10.1.2.10', '10.1.2.100']);
-  await pickOption(table.getByLabel('Sort by'), { label: 'Network: lowest first' });
+  await table.getByRole('columnheader', { name: 'Network', exact: true }).getByRole('button').click();
   const order = await firstColumn();
   // Either direction is fine for the first click; what must hold is that the
   // order is numeric, so 10.1.2.9 and 10.1.2.10 are neighbours in counting order.
@@ -179,8 +178,7 @@ test('Infra: maintenance being off is not reported as "Operational"', async ({ p
   const answered = page.waitForResponse('**/api/csp/maintenance');
   await page.goto('/#infra');
   await (await answered).finished();
-  await page.getByRole('tab', { name: /^Hosts/ }).click();
-  await expect(page.getByRole('tabpanel')).toContainText('1 not online', { timeout: 20_000 });
+  await expect(page.getByRole('tabpanel')).toContainText('3 not online', { timeout: 20_000 });
   await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
 
   await expect(page.getByText('Operational', { exact: true })).toHaveCount(0);

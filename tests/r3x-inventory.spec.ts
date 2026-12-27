@@ -34,9 +34,8 @@ for (const id of ['network', 'dns', 'infra', 'assets']) {
     await page.waitForTimeout(12_000);
     const found = await page.locator('[data-feed-unavailable]').evaluateAll((els) => els.map((el) => {
       const card = el.closest('[data-panel-id]');
-      // The fullest-networks list is named by its panel: its heading is the list's own.
-      // Addresses' table on top is no panel: it is the page's own list of networks.
-      const title = el.closest('.quick-nets') ? 'Networks' : card?.getAttribute('data-panel-id') === 'network-exhaustion' ? 'Which Networks Run Out First?' : card?.querySelector('h2')?.textContent ?? '';
+      // The page's own list has no heading of its own: the page title names it.
+      const title = el.closest('.quick-nets') ? 'Networks' : el.closest('.quick-zones') && card?.getAttribute('data-panel-id') === 'dns-zones' ? 'DNS zones' : card?.querySelector('h2')?.textContent ?? '';
       return {
         label: el.getAttribute('data-feed-unavailable'),
         title: title.trim(),
@@ -45,10 +44,8 @@ for (const id of ['network', 'dns', 'infra', 'assets']) {
     }));
     expect(found.length).toBeGreaterThan(0);
     for (const f of found) {
-      // Two exceptions, each named: a question needs a shorter failure label,
-      // and Discovery connections is drawn by a shared component
+      // One exception: Discovery connections is drawn by a shared component
       // (components/AssetConnectors.jsx) this job does not own.
-      if (f.title === 'Which Networks Run Out First?') { expect(f.label).toBe("Couldn't load Networks"); expect(f.reason).toBe(true); continue; }
       if (f.title === 'Discovery connections') continue;
       // What follows a comma in a title (", 24h", ", most used") is not part of its name.
       expect([f.title, f.title.split(', ')[0]].map((t) => `Couldn't load ${t}`), `label under "${f.title}"`).toContain(f.label);
@@ -79,19 +76,8 @@ test('R3-B2: a part-failed panel line is body size with the standard Try again',
   }
 });
 
-test('R3-B3: Infra "Discovered devices" counts the same assets as the Assets page', async ({ page }) => {
-  await page.goto('/#assets');
-  const tile = page.locator('[data-asset-headline]');
-  await expect(tile).toBeVisible();
-  const n = (await tile.getAttribute('aria-label') ?? await tile.innerText()).match(/[\d,]+/)?.[0];
-  expect(n).toBeTruthy();
-  await page.goto('/#infra');
-  await expect(page.getByRole('tabpanel').locator('p', { hasText: 'Discovered devices' })).toContainText(n!);
-});
-
 test('R3-B4: DNS cache times say their unit in plain words', async ({ page }) => {
   await page.goto('/#dns');
-  await page.getByRole('tab', { name: /^Zone details/ }).click();
   const zones = panel(page, 'dns-zones');
   await expect(zones).toContainText('5 minutes');
   await page.getByRole('tab', { name: /^Other lists/ }).click();

@@ -5,7 +5,7 @@ import { test, expect } from './fixtures';
 //     only the network and broadcast address in use, paged from the server
 //     across the whole tenant (2026-11-18); /31, /32 and IPv6 are said to be
 //     not checked;
-//  4. a "Cloud" column on networks and zones (AWS / Azure / GCP);
+//  4. the cloud beside the name on networks and zones (AWS / Azure / GCP);
 //  8. "Compare views" on the DNS tab for a zone that lives in two views.
 
 function fulfillJson(route: import('@playwright/test').Route, body: unknown, status = 200) {
@@ -33,7 +33,6 @@ async function network(page: import('@playwright/test').Page, totals = { subnets
     subnets: SUBNETS, _totals: totals,
   })));
   await page.goto('/#network');
-  await page.getByRole('tab', { name: /^All networks/ }).click();
 }
 
 const table = (page: import('@playwright/test').Page) => page.locator('[data-panel-id="network-exhaustion"]');
@@ -60,23 +59,20 @@ async function unusedPages(page: import('@playwright/test').Page) {
 test('Show unused networks pages through every unused network in the tenant, not just the loaded ones', async ({ page }) => {
   const asked = await unusedPages(page);
   await network(page);
-  const box = table(page).getByRole('checkbox', { name: 'Show unused networks (47,661)' });
+  const box = table(page).getByRole('link', { name: 'Show unused networks (47,661)' });
   await expect(box).toBeVisible({ timeout: 20_000 });
   await box.click();
   await expect(page).toHaveURL(/unused=1/);
-  const rows = table(page).locator('[data-ev-row]');
+  const rows = table(page).locator('tbody tr');
   await expect(table(page)).toContainText('Page 1');
-  await expect(rows).toHaveCount(25);
-  await expect(table(page).locator('[data-ev-count]')).toHaveText('25 of 50');
-  await table(page).getByRole('button', { name: 'Show 25 more' }).click();
   await expect(rows).toHaveCount(50);
   await expect(rows.first()).toContainText('10.50.0.0');
   // The loaded networks are not what is listed: 10.0.0.0 is unused and loaded.
   await expect(rows.filter({ hasText: '10.0.0.0/' })).toHaveCount(0);
   await expect(table(page)).toContainText('47,661 unused across all networks');
-  await expect(table(page)).toContainText('Find looks at this page only');
+  await expect(table(page)).toContainText('The filter looks at this page only');
   await expect(table(page)).toContainText('/31, /32 and IPv6 networks were not checked');
-  await expect(table(page).getByRole('searchbox', { name: 'Find on this page' })).toBeVisible();
+  await expect(table(page).getByRole('textbox', { name: 'Filter this page' })).toBeVisible();
   await expect(table(page).getByRole('combobox')).toHaveCount(0);
   await expect(table(page).getByRole('button', { name: 'Previous' })).toBeDisabled();
 
@@ -91,26 +87,27 @@ test('Show unused networks pages through every unused network in the tenant, not
   await expect(table(page)).toContainText('Page 1');
   await expect(rows.first()).toContainText('10.50.0.0');
 
-  // Box off: today's table of loaded networks comes back, search and all.
-  await box.click();
+  // Back to every network: the table of loaded networks returns, filter and all.
+  await table(page).getByRole('link', { name: 'Show all networks' }).click();
   await expect(page).not.toHaveURL(/unused=1/);
   await expect(rows).toHaveCount(2);
   await expect(rows.filter({ hasText: '10.0.0.0' })).toHaveCount(1);
   await expect(rows.filter({ hasText: '10.0.1.0' })).toHaveCount(1);
-  await expect(table(page).getByRole('searchbox', { name: 'Find a network' })).toBeVisible();
+  await expect(table(page).getByRole('textbox', { name: 'Filter networks' })).toBeVisible();
   await expect(table(page).getByRole('button', { name: 'Next', exact: true })).toHaveCount(0);
 });
 
 test('networks show which cloud they came from, with the account in the hover', async ({ page }) => {
   await network(page);
-  const rows = table(page).locator('[data-ev-row]');
-  await rows.filter({ hasText: '10.0.1.0' }).click({ timeout: 20_000 });
-  const aws = table(page).locator('.ev-detail').getByText('AWS', { exact: true });
+  const rows = table(page).locator('tbody tr');
+  const aws = rows.filter({ hasText: '10.0.1.0' }).getByText('AWS', { exact: true });
   await expect(aws).toHaveAttribute('title', 'Zone us-east-1a · subnet-0123456789abcdef0');
-  await table(page).getByRole('checkbox', { name: /Tiny networks/ }).click();
+  await table(page).getByRole('button', { name: /^Show tiny networks/ }).click();
+  // The address keeps them, so Back, a reload and a shared link do too.
   await expect(page).toHaveURL(/links=1/);
-  await rows.filter({ hasText: '10.0.2.0' }).click();
-  const azure = table(page).locator('.ev-detail').getByText('Azure', { exact: true });
+  await page.reload();
+  await expect(table(page).getByRole('button', { name: 'Hide tiny networks' })).toBeVisible({ timeout: 20_000 });
+  const azure = rows.filter({ hasText: '10.0.2.0' }).getByText('Azure', { exact: true });
   await expect(azure).toHaveAttribute('title', /Subscription 11111111/);
 });
 
@@ -125,14 +122,13 @@ async function dns(page: import('@playwright/test').Page) {
   await page.route('**/api/vault/status*', (route) => fulfillJson(route, { vaultMode: false, ready: true }));
   await page.route('**/api/data*', (route) => fulfillJson(route, dataPayload({ zones: ZONES })));
   await page.goto('/#dns');
-  await page.getByRole('tab', { name: /^Zone details/ }).click();
 }
 
 const zoneCard = (page: import('@playwright/test').Page) => page.locator('[data-panel-id="dns-zones"]');
 
 test('zones show which cloud they came from', async ({ page }) => {
   await dns(page);
-  const gcp = zoneCard(page).locator('[data-ev-row]').filter({ hasText: 'inside' }).getByText('GCP', { exact: true });
+  const gcp = zoneCard(page).locator('tbody tr').filter({ hasText: 'inside' }).getByText('GCP', { exact: true });
   await expect(gcp.first()).toHaveAttribute('title', 'Project example-project');
 });
 
@@ -190,7 +186,6 @@ test('DNS inline Create waits for the edited value and uses its preview account'
     return fulfillJson(route, { ok: true, record: body, account: 'mock/-' });
   });
   await dns(page);
-  await page.getByRole('tab', { name: /^Zones/ }).click();
   await page.getByRole('button', { name: 'Add record', exact: true }).first().click();
   const panel = page.locator('.inline-change');
   const create = panel.getByRole('button', { name: 'Create' });
@@ -223,7 +218,6 @@ test('network offers the next free address before reserving it', async ({ page }
   });
   await network(page, { subnets: SUBNETS.length, subnetsUnused: 2 });
   // Reserve next free is in each network row's ••• menu on the Addresses table.
-  await page.getByRole('tab', { name: /^Networks/ }).click();
   const nets = page.locator('.quick-nets');
   const networkRow = nets.locator('tbody tr:not(.net-panel)').filter({ hasText: '10.0.0.0' }).last();
   await networkRow.getByRole('button', { name: /^Actions for/ }).click();

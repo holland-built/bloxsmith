@@ -16,7 +16,7 @@ test('zones with issues get the same word and colour on Daily and DNS', async ({
   const dailyColour = await daily.evaluate(el => getComputedStyle(el).color);
   await page.goto('/#dns');
   await expect(page.locator('[data-dns-summary]')).toContainText('Review');
-  await page.getByRole('tab', { name: /^Zone details/ }).click();
+  await page.getByRole('tab', { name: /^Other lists/ }).click();
   const count = page.locator('.dns-kind-n').first();
   await expect(count).toBeVisible();
   await expect(count).toHaveCSS('color', dailyColour);
@@ -28,7 +28,7 @@ test('a subnet 90% full or more is red on Daily, as on Network', async ({ page }
   await expect(daily).toHaveText('Needs action');
   await expect(daily).toHaveClass(/\bcrit\b/);
   await page.goto('/#network');
-  await page.getByRole('tab', { name: /^All networks/ }).click();
+  await page.getByRole('tab', { name: /^IP spaces/ }).click();
   await expect(page.locator('.chart-split-part[data-state="crit"]')).toHaveCount(1);
 });
 
@@ -46,8 +46,9 @@ test('a host whose status is ok is online: not on Daily\'s list, not Other on In
   await expect(card).not.toContainText('baseline-host-a');
   await expect(card).toContainText('2 listed');
   await page.goto('/#infra?status=not-online');
-  await expect(page.getByText('baseline-host-c').first()).toBeVisible();
-  await expect(page.getByText('baseline-host-a')).toHaveCount(0);
+  const list = page.locator('[data-panel-id="infra-host-inventory"]');
+  await expect(list.getByText('baseline-nios-x-east')).toBeVisible();
+  await expect(list.getByText('baseline-bloxone-sj-01')).toHaveCount(0);
 });
 
 test('the category chips match the rows Triage lists', async ({ page }) => {
@@ -73,11 +74,9 @@ test('Threat Events by hour says its bars come from fewer rows than its legend c
 
 test('a network is labelled with the count Infoblox reports, which Used plus Free add up to', async ({ page }) => {
   await page.goto('/#network');
-  await page.getByRole('tab', { name: /^All networks/ }).click();
-  // The details give the server's count, never one worked out from the prefix.
-  await page.locator('.net-list [data-ev-row]').filter({ hasText: '10.30.0.0/24' }).click();
-  const detail = page.locator('.net-list .ev-detail');
-  await expect(detail).toContainText('249 of 254 used');
-  await expect(detail).toContainText('5 free');
+  // The row gives the server's count, never one worked out from the prefix.
+  const row = page.locator('.quick-nets tbody tr').filter({ hasText: '10.30.0.0/24' });
+  await expect(row.locator('td').nth(4)).toHaveText('249');
+  await expect(row).toContainText('5 free');
   await expect(page.getByText(/\b256\b/)).toHaveCount(0);
 });

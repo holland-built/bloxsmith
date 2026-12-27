@@ -7,10 +7,10 @@ for (const [hash, first, destination, panel] of [
   ['network?lease=10.10.0.5', 'Networks', 'Leases', 'network-dhcp-leases'],
   ['network?plan=baseline', 'Networks', 'IP spaces', 'network-cloud-plan'],
   ['network?focus=leases', 'Networks', 'Leases', 'network-dhcp-leases'],
-  ['network?focus=subnets', 'Networks', 'All networks', 'network-exhaustion'],
-  ['dns?issues=1', 'Zones', 'Zone details', 'dns-zones'],
+  ['network?focus=subnets', 'Leases', 'Networks', 'network-exhaustion'],
+  ['dns?issues=1', 'Traffic', 'Zones', 'dns-zones'],
   ['dns?failed=1', 'Traffic', 'Zones', 'dns-failed-lookups'],
-  ['infra?status=offline', 'Servers', 'Hosts', 'infra-host-inventory'],
+  ['infra?status=offline', 'Health', 'Servers', 'infra-host-inventory'],
   ['infra?focus=service-status', 'Servers', 'Health', 'infra-service-health'],
   ['assets?type=Unclassified', 'Devices', 'Coverage', 'assets-filter-bar'],
   ['assets?gap=aws', 'Devices', 'Coverage', 'assets-coverage'],
@@ -53,7 +53,7 @@ for (const [id, hash, destination] of [['network', 'focus=leases', 'Leases'], ['
     await installBaselineWorld(page);
     await page.route('**/api/service-inventory', route => route.fulfill({ json: { availability: 'ok', service_types: [] } }));
     await page.goto('/#' + id);
-    await page.getByRole('tab', { name: /^(IP spaces|Zone details)/ }).click();
+    await page.getByRole('tab', { name: /^(IP spaces|Other lists)/ }).click();
     await page.goto('/#' + id + '?' + hash);
     await expect(page.getByRole('tab', { name: new RegExp('^' + destination) })).toHaveAttribute('aria-selected', 'true');
     await expect(page.getByRole('tabpanel').getByRole('button', { name: 'Show anyway' })).toBeInViewport();

@@ -29,6 +29,12 @@ const OK_META = {
   hosts: 'ok', secPolicies: 'ok', feeds: 'ok', auditLogs: 'ok',
 };
 
+// The Servers list has a read of its own; /api/data only says each one's type.
+const triage = (hosts: { id: string; name: string; ip?: string; status: string }[]) => ({
+  status: 'ok', total: hosts.length, truncated: false, reason: '', thresholds: { cpu: 90, memory: 80 },
+  rows: hosts.map((h) => ({ location: '', reasons: [], ip: '', ...h })),
+});
+
 function dataPayload(o: {
   subnets?: unknown[]; leases?: unknown[]; hosts?: unknown[]; zones?: unknown[];
   totals?: Record<string, unknown>; meta?: Record<string, string>;
@@ -101,17 +107,17 @@ test.describe('Network → Utilization Distribution + exhaustion table (/api/dat
   test('a dead /api/data shows "Couldn\'t load Utilization Distribution" and no loaded count, not "0 loaded"', async ({ page }) => {
     await page.route('**/api/data*', dead);
     await page.goto('/#network');
-    await page.getByRole('tab', { name: /^All networks/ }).click();
 
+    const list = page.locator('[data-panel-id="network-exhaustion"]');
+    await expect(list.getByText("Couldn't load Networks")).toBeVisible();
+    await expect(list.locator('tbody tr')).toHaveCount(0);
+
+    await page.getByRole('tab', { name: /^IP spaces/ }).click();
     const bands = card(page, 'Utilization Distribution');
     await expect(bands.getByText("Couldn't load Utilization Distribution")).toBeVisible();
     // No count at all beside the error (GUI audit round 2, B15).
     await expect(bands.getByText(/loaded/)).toHaveCount(0);
     await expect(bands.getByText(/\b0 loaded\b/)).toHaveCount(0);
-
-    const exhaustion = page.locator('[data-panel-id="network-exhaustion"]');
-    await expect(exhaustion.getByText("Couldn't load Networks")).toBeVisible();
-    await expect(exhaustion.locator('[data-ev-row]')).toHaveCount(0);
   });
 
   test('a genuinely empty tenant still shows "0 loaded of 0 total"', async ({ page }) => {
@@ -119,7 +125,7 @@ test.describe('Network → Utilization Distribution + exhaustion table (/api/dat
       fulfillJson(route, dataPayload({ totals: { subnets: 0 }, meta: { subnets: 'empty' } })),
     );
     await page.goto('/#network');
-    await page.getByRole('tab', { name: /^All networks/ }).click();
+    await page.getByRole('tab', { name: /^IP spaces/ }).click();
 
     const bands = card(page, 'Utilization Distribution');
     await expect(bands.getByText('0 loaded of 0 total', { exact: true })).toBeVisible();
@@ -130,33 +136,34 @@ test.describe('Network → Utilization Distribution + exhaustion table (/api/dat
 
 // ---------- 3. Infra ← /api/data ----------
 
-test.describe('Infra → Host Status + Host Inventory (/api/data down)', () => {
-  test('a dead /api/data shows "Couldn\'t load Host Status", "Couldn\'t load Host Inventory" and "— hosts", not "0 hosts"', async ({ page }) => {
+test.describe('Infra → Host Status + the Servers list (their reads down)', () => {
+  test('dead reads show "Couldn\'t load Host Status" and "Couldn\'t read servers", not "0 servers"', async ({ page }) => {
     await page.route('**/api/data*', dead);
+    await page.route('**/api/csp/host-triage*', dead);
     await page.goto('/#infra');
 
     await page.getByRole('tab', { name: /^Health/ }).click();
     await expect(card(page, 'Host Status').getByText("Couldn't load Host Status")).toBeVisible();
 
-    await page.getByRole('tab', { name: /^Hosts/ }).click();
-    const inventory = card(page, 'Host Inventory');
-    await expect(inventory.getByText("Couldn't load Host Inventory")).toBeVisible();
-    await expect(inventory.getByText('— hosts', { exact: true })).toBeVisible();
-    await expect(inventory.getByText('0 hosts', { exact: true })).toHaveCount(0);
-    await expect(inventory.locator('tbody tr')).toHaveCount(0);
+    await page.getByRole('tab', { name: /^Servers/ }).click();
+    const list = page.locator('[data-panel-id="infra-host-inventory"]');
+    await expect(list.getByRole('alert')).toContainText("Couldn't read servers.");
+    await expect(list.locator('[data-server-count]')).toHaveText("Couldn't read servers");
+    await expect(list.getByText(/\b0 servers\b/)).toHaveCount(0);
+    await expect(list.locator('tbody tr')).toHaveCount(0);
   });
 
-  test('a genuinely empty tenant still shows "0 hosts"', async ({ page }) => {
+  test('a genuinely empty tenant still shows "0 servers"', async ({ page }) => {
+    await page.route('**/api/csp/host-triage*', (route) => fulfillJson(route, triage([])));
     await page.route('**/api/data*', (route) =>
       fulfillJson(route, dataPayload({ meta: { hosts: 'empty' } })),
     );
     await page.goto('/#infra');
 
-    await page.getByRole('tab', { name: /^Hosts/ }).click();
-    const inventory = card(page, 'Host Inventory');
-    await expect(inventory.getByText('0 hosts', { exact: true })).toBeVisible();
-    await expect(inventory.getByText('— hosts', { exact: true })).toHaveCount(0);
-    await expect(page.getByText(/Couldn't load Host (Status|Inventory)/)).toHaveCount(0);
+    const list = page.locator('[data-panel-id="infra-host-inventory"]');
+    await expect(list.locator('[data-server-count]')).toHaveText('0 servers');
+    await expect(list).toContainText('Infoblox listed no servers.');
+    await expect(list.getByRole('alert')).toHaveCount(0);
   });
 });
 
@@ -263,21 +270,21 @@ test.describe('Daily → loading, stale rows, and the Hosts drill-down', () => {
   // Since 2026-11-10 it counts offline or error hosts only, the rule Overview
   // and Best practices use, so degraded and pending hosts are not in it.
   test('the Hosts tile opens Infra filtered to the same hosts it counted', async ({ page }) => {
-    await page.route('**/api/data*', (route) => fulfillJson(route, dataPayload({
-      hosts: [
-        { id: 'a', name: 'up-1', status: 'online', type: 'Host' },
-        { id: 'b', name: 'off-1', status: 'offline', type: 'Host' },
-        { id: 'c', name: 'deg-1', status: 'degraded', type: 'Host' },
-        { id: 'd', name: 'pend-1', status: 'pending', type: 'Host' },
-      ],
-    })));
+    const hosts = [
+      { id: 'a', name: 'up-1', status: 'online', type: 'Host' },
+      { id: 'b', name: 'off-1', status: 'offline', type: 'Host' },
+      { id: 'c', name: 'deg-1', status: 'degraded', type: 'Host' },
+      { id: 'd', name: 'pend-1', status: 'pending', type: 'Host' },
+    ];
+    await page.route('**/api/data*', (route) => fulfillJson(route, dataPayload({ hosts })));
+    await page.route('**/api/csp/host-triage*', (route) => fulfillJson(route, triage(hosts)));
     await page.goto('/#daily');
     await expect(kpi(page, 'hosts').getByText('1', { exact: true })).toBeVisible();
 
     await kpi(page, 'hosts').getByRole('link', { name: 'Hosts', exact: true }).click();
     await expect(page).toHaveURL(/#infra\?status=offline/);
-    const inventory = card(page, /Host Inventory/);
-    await expect(inventory.getByText('status: offline')).toBeVisible();
+    const inventory = page.locator('[data-panel-id="infra-host-inventory"]');
+    await expect(inventory.locator('[data-landing-filter]')).toContainText('1 server not online.');
     await expect(inventory.locator('tbody tr')).toHaveCount(1);
     await expect(inventory.getByText('off-1')).toBeVisible();
     await expect(inventory.getByText('up-1')).toHaveCount(0);
@@ -415,26 +422,20 @@ test.describe('Network → exhaustion table (subnet with util:null)', () => {
       fulfillJson(route, dataPayload({ subnets: SUBNETS, totals: { subnets: 2 } })),
     );
     await page.goto('/#network');
-    await page.getByRole('tab', { name: /^All networks/ }).click();
 
     const list = page.locator('[data-panel-id="network-exhaustion"]');
-    const unmeasured = list.locator('[data-ev-row]', { hasText: '10.9.0.0' });
-    await expect(unmeasured.locator('.ev-number')).toHaveText('Not known');
-    await expect(unmeasured.locator('.ev-extra')).toHaveText('—');
-    await expect(unmeasured.locator('.h-full')).toHaveCount(0);
-    await unmeasured.click();
-    const detail = list.locator('.ev-detail');
-    await expect(list.locator('.ev-tag')).toHaveText('Not known');
-    await expect(detail.locator('[data-addresses="unknown"]')).toBeVisible();
-    await expect(detail).not.toContainText(/0%|Room available|0 addresses left/);
+    const unmeasured = list.locator('tbody tr', { hasText: '10.9.0.0' });
+    // Use, Used and Free.
+    for (const n of [3, 4, 5]) await expect(unmeasured.locator('td').nth(n)).toHaveText('Not known');
+    await expect(unmeasured.locator('.net-use-bar')).toHaveCount(0);
+    await expect(unmeasured).not.toContainText(/0%|0 free/);
 
     // The measured row proves the words are not simply painted on every row: a
     // subnet that WAS measured still gets its real number and grade.
-    const measured = list.locator('[data-ev-row]', { hasText: '10.9.1.0' });
+    const measured = list.locator('tbody tr', { hasText: '10.9.1.0' });
     await expect(measured).toContainText('50%');
-    await expect(measured.locator('.ev-number')).toHaveText('128 free');
-    await measured.click();
-    await expect(list.locator('.ev-tag')).toHaveText('Room available');
+    await expect(measured.locator('td').nth(5)).toHaveText('128 free');
+    await expect(measured.locator('[data-state]')).toHaveAttribute('data-state', 'ok');
   });
 });
 
@@ -453,29 +454,26 @@ test.describe('DNS → zone table (zone with ttl:null)', () => {
   test('an unpublished TTL renders "—" and is not counted as a checked zone', async ({ page }) => {
     await page.route('**/api/data*', (route) => fulfillJson(route, dataPayload({ zones: ZONES })));
     await page.goto('/#dns');
-    await page.getByRole('tab', { name: /^Zone details/ }).click();
 
-    // A list row since 2026-12-13: the cache time is on the row and in its details.
+    // One list since UX round 5: the cache time is a column.
     const table = page.locator('[data-panel-id="dns-zones"]');
-    const cacheTime = table.locator('.ev-detail dt', { hasText: 'Cache time' }).locator('xpath=following-sibling::dd[1]');
-    const unknown = table.locator('[data-ev-row]', { hasText: 'no-authority.example.com' });
-    await expect(unknown).toContainText('no cache time published');
+    const cacheTime = (row: typeof table) => row.locator('td').nth(3);
+    const unknown = table.locator('tbody tr', { hasText: 'no-authority.example.com' });
     await expect(unknown).toContainText(/not checked/i);
     // 3600 (shown as "1 hour" since GUI audit R3-B4) was the invented default this fix removed.
     await expect(unknown).not.toContainText('1 hour');
-    await unknown.click();
-    await expect(cacheTime).toHaveText('—');
+    await expect(cacheTime(unknown)).toHaveText('Not set');
 
-    const checked = table.locator('[data-ev-row]', { hasText: /^checked\.example\.com/ });
+    const checked = table.locator('tbody tr', { hasText: /^checked\.example\.com/ });
     await expect(checked).toContainText('1 hour');
     await expect(checked).not.toContainText(/not checked/i);
-    await checked.click();
-    await expect(cacheTime).toHaveText('1 hour');
+    await expect(cacheTime(checked)).toHaveText('1 hour');
 
     // The verdict must name the population it actually covers: 3 zones, only
     // 2 of them examined. The headline says so, and Zone Counts counts the
     // unexamined one as not checked.
     await expect(page.locator('[data-dns-summary]')).toContainText('of 2 checked');
+    await page.getByRole('tab', { name: /^Other lists/ }).click();
     await expect(page.locator('[data-panel-id="dns-zone-kpis"]')).toContainText('Not checked1');
   });
 });
@@ -492,16 +490,13 @@ test.describe('Infra → host inventory (host with status "unknown")', () => {
     await page.route('**/api/data*', (route) =>
       fulfillJson(route, dataPayload({ hosts: HOSTS, totals: { hosts: 2 } })),
     );
+    await page.route('**/api/csp/host-triage*', (route) => fulfillJson(route, triage(HOSTS)));
     await page.goto('/#infra');
 
-    await page.getByRole('tab', { name: /^Hosts/ }).click();
-    const inventory = card(page, 'Host Inventory');
+    const inventory = page.locator('[data-panel-id="infra-host-inventory"]');
     const unknownRow = inventory.locator('tbody tr', { hasText: 'nostatus-host' });
-    // Its OWN badge — the generic status pill carries no explanation, so the
-    // tooltip is what separates "we were not told" from any lifecycle state.
-    await expect(
-      unknownRow.locator('[title="Infoblox reported no status for this host"]'),
-    ).toHaveText('Unknown');
+    // Its OWN word, which separates "we were not told" from any lifecycle state.
+    await expect(unknownRow.locator('td').nth(1)).toHaveText('Unknown');
     await expect(unknownRow.getByText(/pending|waiting/i)).toHaveCount(0);
 
     const pendingRow = inventory.locator('tbody tr', { hasText: 'pending-host' });

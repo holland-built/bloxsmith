@@ -95,7 +95,6 @@ test.describe('a hosts failure', () => {
     await installBaselineWorld(page);
     await hostsFailed(page);
     await page.goto('/#network');
-    await page.getByRole('tab', { name: /^All networks/ }).click();
     await expect(page.locator('[data-panel-id="network-exhaustion"]')).toBeVisible({ timeout: 20_000 });
     await page.waitForTimeout(1500);
     await expect(page.locator('.calm-side [data-state]')).toHaveCount(0);

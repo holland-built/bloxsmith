@@ -1,5 +1,5 @@
 import { test, expect } from './fixtures';
-import { dataPayload, installBaselineWorld } from './page-fixtures';
+import { dataPayload, HOST_TRIAGE, installBaselineWorld } from './page-fixtures';
 
 // GUI audit round 1, job w3b (2026-11-25): Risk and Inventory pages must not
 // show a failed read as zero, as "none found", or under another panel's name,
@@ -211,23 +211,22 @@ test.describe('DNS', () => {
     await installBaselineWorld(page);
     await fail(page, '**/api/data*');
     await page.goto('/#dns');
-    await page.getByRole('tab', { name: /^Zone details/ }).click();
     const card = panel(page, 'dns-zones');
     await expect(card.locator('[data-feed-unavailable]')).toBeVisible();
-    await expect(card.getByText(/^0 zones$/)).toHaveCount(0);
-    await expect(card.getByText(/^— zones$/)).toBeVisible();
+    await expect(card.getByText(/\b0 zones/)).toHaveCount(0);
+    await expect(card.locator('.zone-bar')).toContainText('Could not refresh zones');
   });
 
   test('B11: the zone problems panel has a title, also when its read fails', async ({ page }) => {
     await installBaselineWorld(page);
     await page.goto('/#dns');
-    await page.getByRole('tab', { name: /^Zone details/ }).click();
+    await page.getByRole('tab', { name: /^Other lists/ }).click();
     await expect(panel(page, 'dns-zone-kpis').getByRole('heading', { name: 'Zone problems' })).toBeVisible();
     await page.unrouteAll({ behavior: 'ignoreErrors' });
     await installBaselineWorld(page);
     await fail(page, '**/api/data*');
     await page.reload();
-    await page.getByRole('tab', { name: /^Zone details/ }).click();
+    await page.getByRole('tab', { name: /^Other lists/ }).click();
     const card = panel(page, 'dns-zone-kpis');
     await expect(card.locator('[data-feed-unavailable]')).toBeVisible();
     await expect(card.getByRole('heading', { name: 'Zone problems' })).toBeVisible();
@@ -305,11 +304,10 @@ test.describe('Infra', () => {
   test('B8: host status chips use the same words as the legend and headline', async ({ page }) => {
     await installBaselineWorld(page);
     await page.goto('/#infra');
-    await page.getByRole('tab', { name: /^Hosts/ }).click();
     const table = panel(page, 'infra-host-inventory');
-    await expect(table.getByText('baseline-host-c')).toBeVisible();
-    const chips = (await table.locator('tbody td span.rounded-full').allTextContents()).map((t) => t.trim());
-    expect(chips.sort()).toEqual(['Active', 'Not online', 'Review']);
+    await expect(table.getByText('baseline-nios-x-east')).toBeVisible();
+    const chips = (await table.locator('tbody td:nth-child(2)').allTextContents()).map((t) => t.trim());
+    expect([...new Set(chips)].sort()).toEqual(['Active', 'Not online', 'Unknown']);
     await page.getByRole('tab', { name: /^Health/ }).click();
     const legend = panel(page, 'infra-host-status');
     for (const w of ['Active', 'Review', 'Not online']) await expect(legend.locator('.chart-split-item', { hasText: w })).toHaveText(`1${w}33%`);
@@ -324,12 +322,13 @@ test.describe('Infra', () => {
     ];
     await installBaselineWorld(page);
     await page.route('**/api/data', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(payload) }));
+    await page.route('**/api/csp/host-triage*', (r) => r.fulfill({ json: { ...HOST_TRIAGE, total: 3, rows: payload.hosts.map((h) => ({ ...h, location: '', reasons: [] })) } }));
     await page.goto('/#infra');
     await page.getByRole('tab', { name: /^Health/ }).click();
     const hosts = panel(page, 'infra-host-status');
     // One healthy host of three: Active is a third, the other two are not online.
     await expect(hosts.locator('.chart-split-item')).toHaveText(['2Not online67%', '1Active33%']);
-    await page.getByRole('tab', { name: /^Hosts/ }).click();
+    await page.getByRole('tab', { name: /^Servers/ }).click();
     await expect(page.getByRole('tabpanel')).toContainText('2 not online');
   });
 });

@@ -343,7 +343,6 @@ test('Network names what is missing from the list', async ({ page }) => {
   await page.route('**/api/data', (r) => r.fulfill({ json: tinyOnly() }));
   await page.route('**/api/ipam/subnets/unused*', (r) => r.fulfill({ json: { subnets: [], more: false } }));
   await page.goto('/#network');
-  await page.getByRole('tab', { name: /^All networks/ }).click();
   const card = page.locator('[data-panel-id="network-exhaustion"]');
   await expect(card).toContainText('No networks of /28 or larger');
   await page.goto('/#network?unused=1');
@@ -373,10 +372,12 @@ test('first load shows neither an empty network list nor an empty connection', a
   const held = new Promise<void>((done) => { release = done; });
   await page.route('**/api/data', async (r) => { await held; await r.fulfill({ json: dataPayload() }).catch(() => {}); });
   await page.goto('/#network');
-  await page.getByRole('tab', { name: /^All networks/ }).click();
+  await page.getByRole('tab', { name: /^IP spaces/ }).click();
   const bands = page.locator('[data-panel-id="network-utilization-distribution"]');
   await expect(bands).toBeVisible();
   await expect(bands).not.toContainText('No networks found');
+  await page.getByRole('tab', { name: /^Networks/ }).click();
+  await expect(page.locator('[data-panel-id="network-exhaustion"]')).toBeVisible();
   await expect(page.locator('[data-panel-id="network-exhaustion"]')).not.toContainText('No networks found');
   await expect(page.locator('.frame-conn-body [data-state]')).toHaveText('checking');
   release();

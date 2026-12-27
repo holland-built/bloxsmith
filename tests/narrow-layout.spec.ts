@@ -67,13 +67,12 @@ for (const width of NARROW) {
     expect(off).toBe(0);
   });
 
-  test(`dns at ${width}px: the zone panel's controls stay inside the card`, async ({ page }) => {
+  test(`dns at ${width}px: the zone list's controls stay inside it`, async ({ page }) => {
     await installBaselineWorld(page);
     const zone = (id: string, view: string) => ({ id, fqdn: 'lab.example.', view, records: 1, ttl: 3600, neg_ttl: 900, issues: [], anomaly: false });
     await page.route('**/api/data*', (r) => r.fulfill(json({ ...dataPayload(), zones: [zone('a', 'inside'), zone('b', 'outside')] })));
     await page.setViewportSize({ width, height: 800 });
     await page.goto('/#dns');
-    await page.getByRole('tab', { name: /^Zone details/ }).click();
     const card = page.locator('[data-panel-id="dns-zones"]');
     const compare = card.getByRole('button', { name: 'Compare views' });
     await expect(compare).toBeVisible({ timeout: 20_000 });
@@ -83,12 +82,6 @@ for (const width of NARROW) {
       expect(b.x, 'left edge inside the card').toBeGreaterThanOrEqual(c.x);
       expect(b.x + b.width, 'right edge inside the card').toBeLessThanOrEqual(c.x + c.width);
     }
-    // The standalone About control replaces the old layout menu.
-    const about = card.getByRole('button', { name: 'About DNS Zones', exact: true });
-    await expect(about).toBeVisible();
-    const box = (await about.boundingBox())!;
-    expect(box.x).toBeGreaterThanOrEqual(c.x);
-    expect(box.x + box.width).toBeLessThanOrEqual(c.x + c.width);
     await expect(card.locator('[data-layout-handle]')).toHaveCount(0);
   });
 

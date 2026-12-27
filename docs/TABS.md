@@ -171,7 +171,11 @@ What it can change: Changes your Infoblox. Choose Reserve next free on a network
 
 1. Type part of a name, address or site in Filter networks. The fullest networks come first.
 2. Press a network's address to open its own page: how full it is, its site and IP space, and Reserve an IP, Add a DHCP range and Edit.
-3. For sorts, sites and tiny networks, open Every network under the table.
+3. Press a heading to sort by it, and again to turn the order round. The box beside the filter keeps one site or cloud. Show 25 more, Show all, Show tiny networks and Show unused networks are under the table.
+
+The ••• at the end of a row reserves the next free address or returns one. To see a network's IP space, open the network. Overlapping network means the same range is in more than one IP space: open it to see which one, and choose Reserve an IP there.
+
+Use is amber from 70% full and red from 90%. A network nobody measured says Not known and stays at the bottom whichever way you sort.
 
 The menu calls this page Addresses. Show unused networks lists networks with no addresses taken apart from the first and last address. It checks IPv4 networks with at least four addresses. While it is on, the list uses its own Next and Previous buttons.
 
@@ -181,7 +185,7 @@ Cloud: planned vs built compares a planned network with discovered cloud network
 
 DHCP Leases lists the addresses devices have borrowed. DHCP Requests counts requests for today and the last 30 complete days. Two servers in a pair can both answer a request, so the count can be higher than the number of devices.
 
-The small /29 to /32 links are hidden unless you tick their box. Full-network warning counts still include them.
+Tiny networks, 8 addresses or fewer (/29 to /32), are hidden until you press Show tiny networks. The button says how many of them are nearly full.
 
 ## DNS
 
@@ -191,17 +195,17 @@ What it can change: Changes your Infoblox. Choose Add record beside a zone, ente
 
 ### How do I check a DNS problem?
 
-1. Read Failed lookups and DNS Answers.
+1. Read Failed lookups under Zones and DNS Answers under Traffic.
 2. Pick the time period you need in Failed lookups.
-3. Find the zone in DNS zones and open it. Edit its records opens Edit DNS record on that zone.
+3. Find the zone in the list and press View records to see its records in that DNS view. The zone's name opens its settings.
 
-Open Zones for Failed lookups and Traffic for DNS Answers.
+Zones with a problem come first. State says what the problem is. Not checked means the zone publishes no cache time, so the checks never ran. Press a heading to sort by it, and again to turn the order round. The box beside the filter keeps one DNS view or cloud.
 
-Compare views appears when a zone exists in more than one view. Choose the zone and two views. Press Compare to see missing records and different values or cache times.
+Compare views, under the list, appears when a zone exists in more than one view. Choose the zone and two views. Press Compare to see missing records and different values or cache times.
 
 Failed lookups leads the page with the names that failed most. Open a name to see how often it failed, and the reasons. The reasons cover every name in the period, because Infoblox gives no reason for a single name. A note says which records were counted. No readings means Infoblox had no measurements for the period; it does not prove there were no failures.
 
-Zone problems counts each kind of problem, and pressing one lists its zones. Zone signing checks public names. Internal and reverse zones are counted separately. DNS Services, Blocklist zones and Load-balanced names show the related services and settings.
+Zone problems, under Other lists, counts each kind of problem, and pressing one lists its zones. Zone signing checks public names. Internal and reverse zones are counted separately. DNS Services, Blocklist zones and Load-balanced names show the related services and settings.
 
 Bloxsmith reads up to 5,000 zones at once. On a larger account the page says there may be more.
 
@@ -249,11 +253,13 @@ What it can change: Look only. It shows health, recent jobs and loaded settings.
 
 ### How do I check a server?
 
-1. Look at the list. Servers with a problem come first: Not online in red, Review, Unknown or a stopped service in amber.
+1. Look at the list. Servers with a problem come first: Not online in red, Review, Unknown or a stopped service in amber. The count keeps warnings, such as high memory, apart from servers that are not online.
 2. Select a server's name to open its own page: location, IP, NAT IP, version, when it was checked, services not running and its saved settings.
-3. Check Host Status and Service Health for related problems. Open them by name under the list.
+3. Check Host Status and Service Health for related problems. They are under Health.
 
-Host Status shows CPU and memory when Infoblox reports them. A missing reading says Not checked. Host Apps lists the apps on each server. Jobs lists recent work. DFP Services lists DNS forwarding services and their reported state.
+Press a heading to sort by it, and again to turn the order round. The box beside the filter keeps one type of server. A server's IP address looks up that address.
+
+Host Status shows CPU and memory when Infoblox reports them. A missing reading says Not checked. Host Apps counts the apps on each server. Jobs lists recent work. DNS forwarding proxies lists those services and their reported state. All of these are under Health.
 
 <a id="security-events"></a>
 
