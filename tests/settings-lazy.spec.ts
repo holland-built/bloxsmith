@@ -1,4 +1,4 @@
-import { test, expect, openMore, openSettings as openSheet } from './fixtures';
+import { test, expect, openSettings as openSheet } from './fixtures';
 import { installBaselineWorld } from './page-fixtures';
 
 // The Settings sheet is fetched the first time it is opened (App.jsx), which is
@@ -8,7 +8,7 @@ import { installBaselineWorld } from './page-fixtures';
 //   - the wait is on screen and announced, not a dead page;
 //   - a fetch that fails leaves a way out that does not need a reload.
 
-const SETTINGS = { name: 'Parts and settings', exact: true };
+const settingsButton = (page: import('@playwright/test').Page) => page.locator('.calm-side').getByRole('button', { name: 'Settings', exact: true });
 const SHEET_FILE = '**/assets/TenantManager-*.js';
 
 test.beforeEach(async ({ page }) => {
@@ -21,8 +21,7 @@ test('the Settings sheet is not fetched until Settings is opened', async ({ page
     if (/TenantManager-[^/]*\.js$/.test(r.url())) fetched.push(r.url());
   });
   await page.goto('/#overview');
-  await openMore(page);
-  await expect(page.getByRole('button', SETTINGS)).toBeVisible();
+  await expect(settingsButton(page)).toBeVisible();
   expect(fetched).toEqual([]);
   await openSheet(page);
   await expect(page.getByRole('dialog', { name: 'Settings' })).toBeVisible();
@@ -54,7 +53,7 @@ test('a Settings file that cannot be fetched leaves a way out', async ({ page })
   await expect(page.getByRole('button', { name: 'Reload the page' })).toBeFocused();
   await page.getByRole('button', { name: 'Close', exact: true }).click();
   await expect(page.getByText('Settings could not load.')).toHaveCount(0);
-  await expect(page.getByRole('button', SETTINGS)).toBeFocused();
+  await expect(settingsButton(page)).toBeFocused();
   // The page is usable again: a nav link works, which it would not inside
   // an inert tree.
   await page.locator('.calm-side').getByRole('link', { name: 'History', exact: true }).click();
@@ -70,7 +69,7 @@ test('a Settings file that never arrives can be cancelled', async ({ page }) => 
   await expect(page.getByRole('status').filter({ hasText: 'Loading settings…' })).toBeVisible();
   await page.getByRole('button', { name: 'Cancel', exact: true }).click();
   await expect(page.getByText('Loading settings…')).toHaveCount(0);
-  await expect(page.getByRole('button', SETTINGS)).toBeFocused();
+  await expect(settingsButton(page)).toBeFocused();
   await page.locator('.calm-side').getByRole('link', { name: 'History', exact: true }).click();
   await page.getByRole('tab', { name: 'Made in Bloxsmith', exact: true }).click();
   await expect(page).toHaveURL(/#made/);

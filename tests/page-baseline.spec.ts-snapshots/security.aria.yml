@@ -13,8 +13,6 @@
       - option "Blocked only"
       - option "Logged only"
     - text: "/Last hour: \\d+ blocked · 3 critical or high/"
-    - link "Risky names":
-      - /url: "#protected-names"
     - table "Latest requests":
       - rowgroup:
         - row "Name Risk Response Count Device Last seen Details":

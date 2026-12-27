@@ -79,7 +79,7 @@ function otherWords(t) {
   return null
 }
 
-export default function Security({ pages = [] }) {
+export default function Security() {
   const savedCharts = useSavedChartPanels('security')
   const hub = useHeld(useApi('/api/hub/security'))
   // Overview's "critical or high" link, #security?severity=high (risk=high
@@ -142,8 +142,7 @@ export default function Security({ pages = [] }) {
     children: [
       <SecurityList key="security-list" hub={landing ? landingHub : shownHub} events={landing ? serious : whole ?? events} ids={landing ? seriousIds : wholeIds ?? ids}
         onFilter={setFiltering} part={!landing && listsPart(shownHub.data)} reading={!whole && !restFailed}
-        landing={landing} acks={acks} setAcks={setAcks} checked={listAt ? whenRead(listAt) : null} covered={eventsCovered((landing ? landingHub : shownHub).data)}
-        links={[['Risky names', '#protected-names']].filter(([, href]) => pages.some((p) => p.id === href.slice(1)))} />,
+        landing={landing} acks={acks} setAcks={setAcks} checked={listAt ? whenRead(listAt) : null} covered={eventsCovered((landing ? landingHub : shownHub).data)} />,
       <SeverityHero key="security-threat-events" panelId="security-threat-events" hub={shownHub} events={whole ?? events} />,
     ],
   })

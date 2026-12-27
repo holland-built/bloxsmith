@@ -32,7 +32,7 @@ const isBlockedAction = (v) => String(v ?? '').toLowerCase() === 'block'
  * `onFilter`: told when a filter is on, so the page reads every counted event.
  * `part`: only some of them are listed; `reading`: the rest are on their way.
  */
-export default function SecurityList({ hub, events, ids, landing, acks, setAcks, checked, links, covered, onFilter, part, reading }) {
+export default function SecurityList({ hub, events, ids, landing, acks, setAcks, checked, covered, onFilter, part, reading }) {
   const ro = useReadOnly()
   const [filter, setFilter] = useState('')
   const [response, setResponse] = useState('') // Blocked, Logged: '' is every response
@@ -127,7 +127,6 @@ export default function SecurityList({ hub, events, ids, landing, acks, setAcks,
           {line}
           {landing && <>{' · '}<button type="button" onClick={() => setHashParams('security', {})}>Show all</button></>}
         </span>
-        {links.map(([label, href]) => <a key={href} href={href}>{label}</a>)}
       </div>
       {dead ? (
         <p data-not-read="" className="sec-note">Not known, because the security events could not be read.</p>

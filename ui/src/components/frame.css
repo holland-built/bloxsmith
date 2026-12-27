@@ -29,16 +29,6 @@
   color: var(--color-txt); font-size: var(--text-body); font-weight: 500; text-decoration: none;
 }
 .frame-parts a[aria-current='page'] { color: var(--color-accent-mark); border-bottom-color: var(--color-accent-mark); }
-.frame-tools { flex: 1; min-width: 0; display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
-
-.frame-icon {
-  position: relative; width: 36px; height: 36px; flex: none; display: inline-grid; place-items: center;
-  border-radius: var(--radius-control); color: var(--color-txt); cursor: pointer;
-}
-.frame-dot {
-  position: absolute; top: 4px; right: 4px; width: 8px; height: 8px; border-radius: 50%;
-  background: var(--color-warn); border: 2px solid var(--color-bg); box-sizing: content-box;
-}
 .frame-root :is(.frame-top, .frame-foot) :is(a, button, select, summary, input):focus-visible { outline: 2px solid var(--color-accent-mark); outline-offset: 1px; }
 
 /* The account. It wraps and is never cut. */
@@ -77,48 +67,29 @@
 .calm .calm-warn { color: var(--color-warn); }
 @media (hover: hover) { .calm tbody tr:not(.calm-group):hover { background: var(--frame-hover); } .calm .calm-act :is(a, button):hover { text-decoration: underline; } }
 
-/* ---------- parts and settings ---------- */
-.parts { position: relative; flex: none; }
-.parts-menu {
-  position: absolute; inset-inline-end: 0; top: calc(100% + 6px); width: 320px; padding: 8px; z-index: 30;
-  background: var(--color-bg); border: 1px solid var(--color-field-border); border-radius: var(--radius-surface); box-shadow: var(--shadow-overlay);
-}
-.parts-menu h2 { margin: 6px 10px; font-size: var(--text-body); font-weight: 600; }
-.parts-menu hr { margin: 6px 0; border: 0; border-top: 1px solid var(--color-border); }
-.parts-row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 44px; padding: 0 10px; border-radius: var(--radius-control); font-size: var(--text-body); color: var(--color-txt); text-align: start; cursor: pointer; }
+/* ---------- the part ticks, in Settings ---------- */
+.parts-row { display: flex; align-items: center; gap: 12px; min-height: 44px; margin: 0 -10px; padding: 0 10px; border-radius: var(--radius-control); font-size: var(--text-body); color: var(--color-txt); text-align: start; cursor: pointer; }
 .parts-row small { margin-inline-start: auto; font-size: var(--text-copy); color: var(--color-muted); }
-.parts-look { justify-content: space-between; cursor: default; }
-.parts-note { margin: 4px 10px 8px; font-size: var(--text-copy); color: var(--color-warn); }
+.parts-note { margin: 4px 0 8px; font-size: var(--text-copy); color: var(--color-warn); }
 .parts-row input[type='checkbox'] { width: 20px; height: 20px; flex: none; accent-color: var(--color-accent-mark); }
 .parts-row input[aria-disabled='true'] { opacity: .55; }
 
 /* ---------- the bottom line ---------- */
 .frame-foot {
-  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 16px; min-height: 52px;
+  display: flex; align-items: center; min-height: 52px;
   padding: 8px var(--frame-gutter); border-top: 1px solid var(--color-border); color: var(--color-muted); font-size: var(--text-copy);
 }
-.frame-foot-end, .frame-read, .drawer-refresh, .frame-may { display: flex; align-items: center; gap: 16px; }
-.frame-read, .drawer-refresh { gap: 8px; }
-.frame-updated { white-space: nowrap; }
-.frame-permission { display: inline-flex; align-items: center; gap: 5px; color: var(--color-txt); font-weight: 500; }
-.frame-permission.text-crit { color: var(--color-crit); }
-.frame-permission svg { flex: none; }
+.frame-foot:empty { display: none; }
 .frame-via { position: relative; }
 .frame-via summary { cursor: pointer; color: var(--color-link); list-style: none; }
 .frame-via summary::-webkit-details-marker { display: none; }
 .frame-via p {
-  position: absolute; inset-inline-end: 0; bottom: calc(100% + 10px); width: min(560px, 80vw); max-height: 50vh; overflow: auto; padding: 12px 16px; z-index: 15;
+  position: absolute; inset-inline-start: 0; bottom: calc(100% + 10px); width: min(560px, 80vw); max-height: 50vh; overflow: auto; padding: 12px 16px; z-index: 15;
   background: var(--color-bg); color: var(--color-txt); border: 1px solid var(--color-field-border); border-radius: var(--radius-surface); box-shadow: var(--shadow-overlay);
 }
-/* Refresh: the timer and the button read as one control. */
-.frame-refresh { display: inline-flex; align-items: center; gap: 2px; flex: none; }
-.frame-refresh select { width: auto; height: 30px; padding: 0 2px; border-radius: var(--radius-control); background: transparent; border-color: transparent; color: var(--color-txt); font-size: var(--text-copy); cursor: pointer; }
-.frame-refresh-off { color: var(--color-warn); white-space: nowrap; margin-inline-end: 4px; }
-.frame-refresh[data-off] button { color: var(--color-warn); }
-
 @media (hover: hover) {
   .frame-parts a:not([aria-current]):hover { background: var(--frame-hover); }
-  .frame-icon:not(:disabled):hover, .frame-conn:hover, .parts-row:not(.parts-look):hover { background: var(--frame-hover); }
+  .frame-conn:hover, .parts-row:hover { background: var(--frame-hover); }
 }
 @media (forced-colors: active) { :is(.frame-parts) a[aria-current='page'] { border-bottom-color: Highlight; } }
 /* A narrow window: the header gives up room between things before anything wraps. */

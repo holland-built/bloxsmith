@@ -4,8 +4,8 @@ import Dialog from './ax/Dialog.jsx'
 
 const DocsPanel = lazy(() => import('./DocsPanel.jsx'))
 
-// One dialog naming every control in the app header, and the two switches
-// (theme, spacing) that now live in Settings.
+// One dialog naming every control in the frame, and the choices in Settings,
+// General.
 //
 // WHY A DIALOG AND NOT TOOLTIPS. Tooltips is what shipped — every control in
 // the header carries a `title=`, and the reported symptom ("I didn't
@@ -45,9 +45,8 @@ export default function HeaderHelp({ onClose }) {
         </div>
 
         {/* A description list, because that is what this is: a term and what it
-            means, once per control. The dictionary's key order is the header's own
-            left-to-right order, then the two Settings switches (held there by
-            controlHelp.test.js), so the list can be read against the row it
+            means, once per control. The dictionary's key order is the order on
+            screen (held there by controlHelp.test.js), so the list can be read against the row it
             describes without hunting. */}
         <dl className="m-0">
           {Object.entries(CONTROL_HELP).map(([id, { label, what }]) => (

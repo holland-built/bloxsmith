@@ -1,5 +1,4 @@
 import { lazy, Suspense, createContext, isValidElement, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, Children } from 'react'
-import { NavIcon } from './JobNav.jsx'
 import { createPortal } from 'react-dom'
 import { useFontsLoaded } from '../lib/fonts.js'
 import { isNoPermission, noPermissionText, retryFailedFeeds, useFeedRecovery, useViaScope, ViaScope } from '../lib/api.js'
@@ -1160,8 +1159,7 @@ export function TabIntro({ children }) {
   return <p className="text-copy text-muted mb-4 max-w-[80ch]">{children}</p>
 }
 
-// Help at the foot of the side menu: the page's section of docs/TABS.md in the
-// side panel.
+// Help in the top bar: the page's section of docs/TABS.md in the side panel.
 export function PageHelp({ anchor }) {
   const [open, setOpen] = useState(false)
   // Focus goes back to the control that opened the panel, which the panel
@@ -1170,7 +1168,7 @@ export function PageHelp({ anchor }) {
   const btnRef = useRef(null)
   const close = () => {
     setOpen(false)
-    btnRef.current?.focus()
+    btnRef.current?.focus({ preventScroll: true })
   }
   return (
     <>
@@ -1182,16 +1180,16 @@ export function PageHelp({ anchor }) {
         aria-expanded={open}
         aria-label="Help for this page"
         title="Help for this page"
-        className="frame-icon"
+        className="top-btn"
       >
-        <NavIcon name="help" size={18} />
+        Help
       </button>
       {open && createPortal(
         // No fallback element: the panel is the only thing on screen that would
         // change, and a skeleton the size of a full-height sheet flashing in
         // and out is more movement than the wait it covers. The chunk is ~14 KB.
-        // On document.body because this button sits in the page bar, whose
-        // stacking level is below the side rail and the phone navigation.
+        // On document.body because this button sits in the top bar, whose
+        // stacking level is below the left menu.
         // Help that cannot load says so and leaves the page as it is.
         <LoadBoundary what="Help" onClose={close}>
           <Suspense fallback={null}>

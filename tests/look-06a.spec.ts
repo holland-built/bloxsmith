@@ -225,7 +225,7 @@ test('a tick that is on shows against the page, and its mark against the box, in
   await page.evaluate(MEASURE);
   await openSettings(page);
   const sheet = page.getByRole('dialog', { name: 'Settings' });
-  await sheet.getByRole('button', { name: 'Parts', exact: true }).click();
+  await sheet.getByRole('button', { name: 'General', exact: true }).click();
   const ticks = sheet.locator('[data-group-switches]').getByRole('checkbox');
   await expect(ticks).toHaveCount(3);
   await expect(ticks.last()).toBeChecked();

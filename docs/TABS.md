@@ -17,23 +17,37 @@ Open an item from search to edit or delete it where supported.
 
 Search, the magnifying glass at the top, finds pages, addresses, networks and names. It also takes a question for the AI. Type the name of a page and press Enter to open it. A job's name, such as Reserve an IP, opens the page where that job starts, not a form.
 
-### Parts and settings
+### The top bar
 
-The last button at the top opens Parts and settings.
+The same on every page, left to right.
 
-1. Tick or untick Dashboard, Automation and Reports. Unticked, a part leaves the menu, and the server refuses its reads and changes. Nothing is deleted. The last one left cannot be unticked.
-2. Look picks light, dark, or Auto, which follows your computer.
-3. Settings holds everything else. Settings > Parts has the same ticks.
+| Item | What it does |
+|---|---|
+| Search | Looks up an address, a network or a name. |
+| Updated | Says when data last arrived. |
+| Refresh | Reloads the page's data now. |
+| The arrow beside Refresh | Sets how often it reloads by itself: 30 sec, 1 min, 5 min, 15 min or Off. |
+| Help | Explains the page you are reading. |
 
 Use the tabs along the top of a page to switch between groups of panels.
 
-With Automation unticked, the buttons that change Infoblox on the other pages are off too, and say so.
+### Account and Settings
+
+Press your account name in the left menu to see every account you can switch to. A long list has a box to filter it. Under the name is whether this account takes changes: Changes allowed, Look only, or Can't tell.
+
+Settings opens on General.
+
+1. Look picks light, dark, or Auto, which follows your computer.
+2. Density picks Comfortable, or Compact to fit more rows on screen.
+3. Settings > General > Parts turns whole parts on or off. Tick or untick Dashboard, Automation and Reports. Unticked, a part leaves the menu, and the server refuses its reads and changes. Nothing is deleted. The last one left cannot be unticked.
+
+With Automation unticked, the buttons that change Infoblox on the other pages are off too, and say so. When an update is ready or did not finish, Settings says so in the left menu.
+
+Settings > General > What these controls do names every control and links to Your first 10 minutes and Words used in Bloxsmith.
 
 ### The line at the bottom
 
-On the left is when data last arrived, with the choice of how often a page reloads and a round arrow that reloads it now. On the right is how the page was read, with the Infoblox MCP or the normal API and why, and whether this account takes changes: Changes allowed, Look only, or Can't tell.
-
-The question mark at the top explains the page you are reading. Settings > Appearance > What these controls do names every control and links to Your first 10 minutes and Words used in Bloxsmith.
+It says how the page was read, with the Infoblox MCP or the normal API, and why.
 
 Bloxsmith is made for a computer screen, not a phone.
 
@@ -223,7 +237,7 @@ These changes use the Infoblox API because the MCP has no manage or unmanage too
 
 Address searches use a managed-only list covering the last seven days. The page states that limit; choosing Unmanaged for an address search cannot provide an unmanaged inventory.
 
-This page refreshes when you ask, so the table stays still while you read it. Use the round arrow at the bottom for a new reading.
+This page refreshes when you ask, so the table stays still while you read it. Use Refresh in the top bar for a new reading.
 
 <a id="servers-and-services"></a>
 
@@ -663,7 +677,7 @@ What it can change: Look only. It reads your Infoblox Portal and changes nothing
 ### How do I read a report?
 
 1. Open Settings > Allow changes and turn on Show the Grid health report for the current account. This switch works for look only accounts too.
-2. Leave Reports ticked in Settings > Parts, then open Grid health in the Reports row.
+2. Leave Reports ticked in Settings > General, then open Grid health in the Reports row.
 3. Read the five counts, the verdict and the problems, highest first. Each problem lists the first 50 affected items and says how many more there are.
 4. Review older or mixed NIOS releases for all Grids. Under Grid checks, pick one connected Grid. A single Grid opens automatically. A Grid with no online member says Not connected. Use the account’s API key for these checks.
 5. Look for failed services, database use, backup settings, DNS and sign-in risks, time and log settings, and expired licenses or renewals due within 90 days. An idle backup does not tell you when one last worked. The Portal’s normal API carries these reads because the MCP does not offer Grid WAPI pass-through.

@@ -1,5 +1,5 @@
 import type { Page, Route } from '@playwright/test';
-import { test, expect, openMore } from './fixtures';
+import { test, expect } from './fixtures';
 import { dataPayload, installBaselineWorld } from './page-fixtures';
 
 // The Status pages (Overview, Daily, Best practices, Value) say only what is
@@ -177,7 +177,6 @@ test('A9: Print report is greyed when every figure failed inside a 200 reply', a
 test('A10: Setup check says it only reads and cannot fix findings in its Help', async ({ page }) => {
   await installBaselineWorld(page);
   await page.goto('/#best-practices');
-  await openMore(page);
   await page.getByRole('button', { name: 'Help for this page' }).click();
   await expect(page.getByRole('dialog')).toContainText('Look only. It lists findings and does not fix them.', SLOW);
 });

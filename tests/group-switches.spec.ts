@@ -1,10 +1,10 @@
 import type { Page, Route } from '@playwright/test';
-import { test, expect, openSideMore, openPartsMenu, openSettings } from './fixtures';
+import { test, expect, openSideMore, openSettings } from './fixtures';
 import { installBaselineWorld } from './page-fixtures';
 import { nextStep, startJob } from './wizard-helpers';
 import { pickOption } from './pick-option';
 
-// The three ticks under Parts and settings: a part that is off is gone everywhere.
+// The three ticks in Settings, General: a part that is off is gone everywhere.
 const json = (route: Route, body: unknown, status = 200) =>
   route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
 type Parts = { dashboard: boolean; automation: boolean; reports: boolean };
@@ -25,7 +25,7 @@ const links = {
   automation: ['#history'],
   reports: ['#reports', '#protected-names'],
 };
-const menu = (page: Page) => page.getByRole('dialog', { name: 'Parts and settings' });
+const menu = (page: Page) => page.getByRole('dialog', { name: 'Settings', exact: true });
 const tick = (page: Page, name: string) => menu(page).getByRole('checkbox', { name: new RegExp(`^${name}`) });
 
 const FIRST: Record<string, string> = { dashboard: '', automation: '#history', reports: '#reports' };
@@ -62,7 +62,7 @@ test('a tick changes the open page at once, and comes back', async ({ page }) =>
   await page.goto('/#overview');
   await page.locator('.calm-side').getByRole('button', { name: 'More', exact: true }).click();
   await page.locator('.calm-side a[href="#reports"]').click();
-  await openPartsMenu(page);
+  await openSettings(page);
   await tick(page, 'Reports').click();
   await expect(tick(page, 'Reports')).not.toBeChecked();
   await expect(page.locator('main [data-group-off]')).toContainText('Turn on Reports');
@@ -72,7 +72,7 @@ test('a tick changes the open page at once, and comes back', async ({ page }) =>
   await expect(page.locator('main [data-group-off]')).toHaveCount(0);
   await page.keyboard.press('Escape');
   await expect(menu(page)).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Parts and settings' })).toBeFocused();
+  await expect(page.locator('.calm-side').getByRole('button', { name: 'Settings', exact: true })).toBeFocused();
 });
 
 test('the last part on stays on and says why', async ({ page }) => {
@@ -80,7 +80,7 @@ test('the last part on stays on and says why', async ({ page }) => {
   let sent = 0;
   page.on('request', (r) => { if (r.url().endsWith('/api/groups') && r.method() === 'POST') sent++; });
   await page.goto('/');
-  await openPartsMenu(page);
+  await openSettings(page);
   await expect(menu(page)).toContainText('Keep one on');
   await tick(page, 'Reports').click({ force: true }); // aria-disabled, so it stays reachable and says why
   await expect(tick(page, 'Reports')).toBeChecked();
@@ -91,18 +91,17 @@ test('a choice that is not saved says so and keeps the tick', async ({ page }) =
   await world(page, only(...NAMES));
   await page.route('**/api/groups', (route) => json(route, { ok: false, error: 'disk full' }, 500));
   await page.goto('/#network');
-  await openPartsMenu(page);
+  await openSettings(page);
   await tick(page, 'Reports').click();
   await expect(menu(page).getByRole('alert')).toBeVisible();
   await expect(tick(page, 'Reports')).toBeChecked();
 });
 
-test('Settings holds the same three ticks', async ({ page }) => {
+test('Settings opens on the three ticks', async ({ page }) => {
   await world(page, only(...NAMES));
   await page.goto('/#network');
   await openSettings(page);
-  const sheet = page.getByRole('dialog', { name: 'Settings' });
-  await sheet.getByRole('button', { name: 'Parts', exact: true }).click();
+  const sheet = menu(page);
   await expect(sheet.locator('[data-group-switches]').getByRole('checkbox')).toHaveCount(3);
 });
 
@@ -123,7 +122,7 @@ test('a preview made before Automation was switched off cannot be sent once it i
   await nextStep(box, 4, 'Check what will be made');
   await expect(box.locator('[data-write-preview]')).toBeVisible();
   const checks = sent.length;
-  await openPartsMenu(page);
+  await openSettings(page);
   await tick(page, 'Automation').click();
   await expect(tick(page, 'Automation')).not.toBeChecked();
   await expect(box.locator('[data-write-preview]')).toHaveCount(0);

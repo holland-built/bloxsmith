@@ -89,7 +89,7 @@ function More({ links, current }) {
   </>
 }
 
-export default function CalmNav({ current, allowed, settings, settingsRef, logo, brand, children }) {
+export default function CalmNav({ current, allowed, settings, settingsRef, note, logo, brand, children }) {
   // Hidden while Overview is still checking, and when nothing needs a look.
   const problems = useProblemCount()
   const links = more.filter(link => allowed(link.id))
@@ -103,7 +103,10 @@ export default function CalmNav({ current, allowed, settings, settingsRef, logo,
       {links.length > 0 && <More links={links} current={current} />}
     </div>
     <div className="foot">{children}
-      <button ref={settingsRef} title="Settings" className="calm-settings" onClick={settings}><Icon name="Settings"/><span className="side-label">Settings</span></button>
+      {/* The note is the button's description, so its name stays Settings. */}
+      <button ref={settingsRef} title={note ? `Settings. ${note}` : 'Settings'} aria-label="Settings" aria-description={note || undefined} className="calm-settings" onClick={settings}>
+        <span className="calm-gear"><Icon name="Settings"/>{note && <span aria-hidden="true" className="calm-dot" />}</span><span className="side-label">Settings{note && <small>{note}</small>}</span>
+      </button>
     </div>
   </nav>
 }

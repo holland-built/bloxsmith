@@ -94,7 +94,7 @@ test('tapping the connection chip shows its full name inside the window', async 
   const chip = page.locator('.calm-side').getByRole('button', { name: /This connection|connected/ }).first();
   await expect(chip).toBeVisible({ timeout: 10_000 });
   await chip.click();
-  const details = page.locator('#conn-details');
+  const details = page.locator('.frame-tenant-list');
   await expect(details).toBeVisible();
   await expect(details).toContainText(/This connection|connected/);
   const box = await details.boundingBox();

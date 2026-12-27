@@ -152,7 +152,7 @@ test('Test MCP in Settings asks the MCP again and says how it went', async ({ pa
       access: 'Read and write (MCP Server Admin group)' });
   });
   await page.goto('/#overview');
-  await openSettings(page);
+  await openSettings(page, 'Connections');
   await page.getByRole('button', { name: 'Test MCP' }).click();
   const result = page.getByRole('status').filter({ hasText: 'The Infoblox MCP answered.' });
   await expect(result).toBeVisible();

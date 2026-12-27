@@ -23,7 +23,7 @@ const JARGON = /\btenants?\b|\bCSP\b|\bestate\b|\bworkbook\b|\bpayload\b|\bendpo
 
 test('look 25: Ask AI, Help, Settings and Risky names use everyday words', () => {
   const files = ['../tabs/Ai.jsx', '../tabs/ProtectedNames.jsx', '../tabs/ProtectedNamesComparison.jsx', './protectedNamesComparison.js', './protectedNames.js',
-    '../components/TenantManager.jsx', '../components/AiProviderForm.jsx', '../components/PartsMenu.jsx', '../components/GroupSwitches.jsx', '../components/UpdateCheck.jsx',
+    '../components/TenantManager.jsx', '../components/AiProviderForm.jsx', '../components/TenantList.jsx', '../components/RefreshControl.jsx', '../components/GroupSwitches.jsx', '../components/UpdateCheck.jsx',
     '../components/OvernightUpdates.jsx', '../components/ThemeSwitch.jsx', '../components/DensitySwitch.jsx', '../components/DocsPanel.jsx', '../components/HeaderHelp.jsx', './controlHelp.js']
   const found = files.flatMap((file) => wordsOnScreen(read(file)).filter((s) => JARGON.test(s)).map((s) => `${file}: ${s.trim()}`))
   assert.deepEqual(found, [])
@@ -48,7 +48,7 @@ test('look 25: every menu and Settings path that Help names is there', () => {
   }
   // Controls that a pane draws from a file of its own.
   sections.Connections += settings.split('function McpTest')[1].split('\n}\n')[0]
-  sections.Parts += read('./parts.js')
+  sections.General += read('./parts.js')
   let checked = 0
   for (const name of GUIDES) {
     for (const [path] of guide(name).matchAll(/(?:Settings|Dashboard|Automation|Demos|Reports|Overview|Investigate|Make a change|History)(?: > [A-Z][\w' ()]*)+/g)) {

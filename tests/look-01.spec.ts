@@ -453,7 +453,7 @@ test('step 24 recheck: a permission read that is never answered turns the button
   await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
   await page.clock.runFor(4500);
   await expect(on).toHaveCount(0, { timeout: 2000 }); // 8 seconds from the first ask, not from the return
-  await expect(page.locator('.frame-foot [data-write]')).toContainText("Can't tell");
+  await expect(page.locator('.calm-side [data-write]')).toContainText("Can't tell");
 });
 
 test('a look-only account opens no review', async ({ page }) => {

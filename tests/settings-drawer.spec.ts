@@ -15,8 +15,7 @@ import { installBaselineWorld } from './page-fixtures';
 const json = (route: Route, body: unknown, status = 200) =>
   route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
 
-const SECTIONS = ['Connections', 'Parts', 'Allow changes', 'Integrations', 'Appearance', 'Updates', 'Security'];
-const SETTINGS = { name: 'Parts and settings', exact: true };
+const SECTIONS = ['General', 'Connections', 'Allow changes', 'Integrations', 'Updates', 'Security'];
 
 test.beforeEach(async ({ page }) => {
   await installBaselineWorld(page);
@@ -50,10 +49,10 @@ test.beforeEach(async ({ page }) => {
   );
 });
 
-async function openSheet(page: Page, width = 1280, height = 800) {
+async function openSheet(page: Page, width = 1280, height = 800, section?: string) {
   await page.setViewportSize({ width, height });
   await page.goto('/#overview');
-  await clickSettings(page);
+  await clickSettings(page, section);
   const sheet = page.getByRole('dialog', { name: 'Settings' });
   await expect(sheet).toBeVisible();
   return sheet;
@@ -77,10 +76,10 @@ test('it is a drawer on the right edge with the six sections listed', async ({ p
   await expect(nav.getByRole('button')).toHaveText(SECTIONS);
 });
 
-test('Connections is showing when it opens, and only one section shows at a time', async ({ page }) => {
+test('General is showing when it opens, and only one section shows at a time', async ({ page }) => {
   const sheet = await openSheet(page);
   const nav = sheet.getByRole('navigation', { name: 'Settings sections' });
-  await expect(nav.getByRole('button', { name: 'Connections', exact: true })).toHaveAttribute('aria-current', 'true');
+  await expect(nav.getByRole('button', { name: 'General', exact: true })).toHaveAttribute('aria-current', 'true');
 
   for (const name of SECTIONS) {
     await nav.getByRole('button', { name, exact: true }).click();
@@ -97,17 +96,18 @@ test('each section holds what it should, and nothing from the others', async ({ 
   const sheet = await openSheet(page);
   const go = (name: string) => sheet.getByRole('button', { name, exact: true }).click();
 
+  await expect(sheet.getByRole('radio', { name: 'Dark theme' })).toBeVisible();
+  await expect(sheet.getByRole('radio', { name: 'Compact density' })).toBeVisible();
+  await expect(sheet.locator('[data-group-switches]').getByRole('checkbox')).toHaveCount(3);
+  await go('Connections');
   await expect(sheet.getByRole('button', { name: 'Test active connection' })).toBeVisible();
-  await expect(sheet.getByLabel('Active Infoblox account')).toBeVisible();
   await expect(sheet.getByLabel('Axur API key')).toBeHidden();
+  await expect(sheet.getByRole('radio', { name: 'Dark theme' })).toBeHidden();
 
   await go('Allow changes');
   await expect(sheet.getByText('Changing this account')).toBeVisible();
   await go('Integrations');
   await expect(sheet.getByLabel('Axur API key')).toBeVisible();
-  await go('Appearance');
-  await expect(sheet.getByRole('radio', { name: 'Dark theme' })).toBeVisible();
-  await expect(sheet.getByRole('radio', { name: 'Compact density' })).toBeVisible();
   await go('Updates');
   await expect(sheet.getByRole('button', { name: 'Check for updates' })).toBeVisible();
   await go('Security');
@@ -116,7 +116,7 @@ test('each section holds what it should, and nothing from the others', async ({ 
 });
 
 test('the buttons say what they do: Change key and Remove, not chg and a cross', async ({ page }) => {
-  const sheet = await openSheet(page);
+  const sheet = await openSheet(page, 1280, 800, 'Connections');
 
   await expect(sheet.getByRole('button', { name: 'chg', exact: true })).toHaveCount(0);
   for (const tenant of ['Example Lab', 'Example Sales']) {
@@ -131,7 +131,7 @@ test('the buttons say what they do: Change key and Remove, not chg and a cross',
 });
 
 test('removing a connection asks first, in words, and Keep puts it back', async ({ page }) => {
-  const sheet = await openSheet(page);
+  const sheet = await openSheet(page, 1280, 800, 'Connections');
   await sheet.getByRole('button', { name: 'Remove Example Lab' }).click();
 
   await expect(sheet.getByText('Remove Example Lab?')).toBeVisible();
@@ -163,7 +163,7 @@ test('no heading or label in the drawer is capitals or monospace', async ({ page
 });
 
 test('adding a connection happens inside Connections, with the section list still there', async ({ page }) => {
-  const sheet = await openSheet(page);
+  const sheet = await openSheet(page, 1280, 800, 'Connections');
   const nav = sheet.getByRole('navigation', { name: 'Settings sections' });
 
   await sheet.getByRole('button', { name: '+ Add connection' }).click();
@@ -173,7 +173,7 @@ test('adding a connection happens inside Connections, with the section list stil
 });
 
 test('what you typed is still there after you look at another section', async ({ page }) => {
-  const sheet = await openSheet(page);
+  const sheet = await openSheet(page, 1280, 800, 'Connections');
   const go = (name: string) => sheet.getByRole('button', { name, exact: true }).click();
 
   // A half-typed new connection.
@@ -225,8 +225,8 @@ test('an update check in progress is still in progress, and still lands, after y
 
 test('Tab stays inside the drawer whichever section is showing, and Escape closes it', async ({ page }) => {
   const sheet = await openSheet(page);
-  const trigger = page.getByRole('button', SETTINGS);
-  await sheet.getByRole('button', { name: 'Appearance', exact: true }).click();
+  const trigger = page.locator('.calm-side').getByRole('button', { name: 'Settings', exact: true });
+  await sheet.getByRole('button', { name: 'General', exact: true }).click();
 
   for (let i = 0; i < 40; i++) {
     await page.keyboard.press('Tab');

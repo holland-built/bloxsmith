@@ -1,5 +1,5 @@
 import type { Locator, Page, Route } from '@playwright/test';
-import { test, expect, openSettings, openSideMore } from './fixtures';
+import { test, expect, openSettings, openSideMore, setRefreshEvery } from './fixtures';
 import { installBaselineWorld } from './page-fixtures';
 import { expectStep, nextStep, pickNetwork, startJob, wizard } from './wizard-helpers';
 
@@ -151,7 +151,7 @@ for (const [name, w] of [['changes allowed', {}], ['look only', { writable: fals
     const box = await printer(page);
     await nextStep(box, 3, 'Check what will be made');
     await expect(box.locator('[data-write-preview]')).toContainText('10.30.1.7');
-    const state = async () => ({ on: await box.locator('button:enabled', { hasText: 'Reserve an IP' }).count(), words: (await box.innerText()).replace(/\s+/g, ' '), chip: await page.locator('.frame-foot [data-write]').innerText() });
+    const state = async () => ({ on: await box.locator('button:enabled', { hasText: 'Reserve an IP' }).count(), words: (await box.innerText()).replace(/\s+/g, ' '), chip: await page.locator('.calm-side [data-write]').innerText() });
     const initial = await state();
     // On only when the account is known to allow changes (lib/writeTarget.js).
     expect(initial.on).toBe(name === 'changes allowed' ? 1 : 0);
@@ -265,13 +265,9 @@ test('12: account, refresh, theme and spacing keep working, and a failed read st
   await page.goto('/#network');
   const header = page.locator('.calm-side');
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
-  const foot = page.locator('.frame-foot');
-  const refresh = foot.getByRole('combobox', { name: 'Automatic refresh' });
-  const choices = await refresh.locator('option').allInnerTexts();
-  expect(choices).toHaveLength(5);
   const chip = header.getByRole('button', { name: /Baseline Tenant/ });
-  for (const i of [0, 1]) {
-    await expect(foot.locator('[data-write]')).toHaveText('Look only');
+  for (const every of ['5 min', '15 min']) {
+    await expect(header.locator('[data-write]')).toHaveText('Look only');
     await expect(header.locator('[data-state]')).toContainText("didn't load");
     await chip.click();
     const list = header.locator('.frame-tenant-list');
@@ -286,16 +282,15 @@ test('12: account, refresh, theme and spacing keep working, and a failed read st
     await page.keyboard.press('Escape');
     await expect(list).toHaveCount(0);
     await expect(chip).toBeFocused();
-    await refresh.selectOption({ index: 2 + i });
-    const value = await refresh.inputValue();
+    await setRefreshEvery(page, every);
     await page.reload();
-    await expect(refresh).toHaveValue(value);
+    await expect(page.getByRole('button', { name: `Automatic refresh: ${every}`, exact: true })).toBeVisible();
   }
   await page.emulateMedia({ colorScheme: 'light' });
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
   await openSettings(page);
   const sheet = page.getByRole('dialog', { name: 'Settings' });
-  await sheet.getByRole('button', { name: 'Appearance', exact: true }).click();
+  await sheet.getByRole('button', { name: 'General', exact: true }).click();
   await sheet.getByRole('radio', { name: 'Compact density' }).click();
   await sheet.getByRole('radio', { name: 'Dark theme' }).click();
   await page.keyboard.press('Escape');

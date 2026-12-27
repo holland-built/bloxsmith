@@ -68,7 +68,7 @@ const VAULT = {
 async function openSettings(page: Page, status: unknown = VAULT) {
   await page.route('**/api/vault/status*', (r) => json(r, status));
   await page.goto('/#overview');
-  await openSheet(page);
+  await openSheet(page, 'Connections');
   const sheet = page.getByRole('dialog', { name: 'Settings' });
   await expect(sheet).toBeVisible();
   return sheet;
@@ -289,9 +289,11 @@ test('11. a failed tenant remove says why', async ({ page }) => {
 
 test('11. a failed tenant switch says why', async ({ page }) => {
   await page.route('**/api/vault/active', (r) => json(r, { ok: false, error: 'that key no longer works' }));
-  const sheet = await openSettings(page);
-  await sheet.getByRole('button', { name: /○\s*Example Lab/ }).click();
-  await expect(sheet.getByRole('alert').filter({ hasText: 'that key no longer works' })).toBeVisible();
+  await page.route('**/api/vault/status*', (r) => json(r, VAULT));
+  await page.goto('/#overview');
+  await page.locator('.calm-side button.frame-conn').click();
+  await page.getByRole('option', { name: 'Example Lab', exact: true }).click();
+  await expect(page.locator('.calm-side').getByRole('alert').filter({ hasText: 'that key no longer works' })).toBeVisible();
 });
 
 for (const [name, open, text, action] of [
@@ -336,8 +338,6 @@ test('14. form results are announced', async ({ page }) => {
   const sheet = await openSettings(page);
   await sheet.getByRole('button', { name: 'Test active connection' }).click();
   await expect(sheet.getByRole('status').filter({ hasText: 'Connected' })).toBeVisible();
-  await pickOption(sheet.getByLabel('Active Infoblox account'), 'a2');
-  await expect(sheet.getByRole('alert').filter({ hasText: 'refused' })).toBeVisible();
   await sheet.getByRole('button', { name: 'Integrations', exact: true }).click();
   await sheet.getByLabel('Axur API key').fill('token');
   await sheet.getByRole('button', { name: 'Save Axur key' }).click();
@@ -346,6 +346,11 @@ test('14. form results are announced', async ({ page }) => {
   await sheet.getByLabel('Kentik API token').fill('token');
   await sheet.getByRole('button', { name: 'Save Kentik login' }).click();
   await expect(sheet.getByRole('status').filter({ hasText: 'Kentik login saved.' })).toBeVisible();
+  // An Infoblox account that will not switch, from the left menu's account button.
+  await page.keyboard.press('Escape');
+  await page.locator('.calm-side button.frame-conn').click();
+  await page.getByRole('option', { name: 'Two', exact: true }).click();
+  await expect(page.locator('.calm-side').getByRole('alert').filter({ hasText: 'Two: refused' })).toBeVisible();
 });
 
 test('14. record results and errors are announced', async ({ page }) => {

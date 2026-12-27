@@ -67,7 +67,7 @@ test('Unlock: an empty passphrase says so under the box', async ({ page }) => {
 
 test('Settings: a greyed-out Add says a key is needed', async ({ page }) => {
   await page.goto('/#overview');
-  await openSettings(page);
+  await openSettings(page, 'Connections');
   const sheet = page.getByRole('dialog', { name: 'Settings' });
   await sheet.getByRole('button', { name: '+ Add connection' }).click();
   const add = sheet.getByRole('button', { name: 'Add', exact: true });

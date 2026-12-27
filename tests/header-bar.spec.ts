@@ -1,12 +1,11 @@
 import type { Page, Route } from '@playwright/test';
-import { test, expect, openMore, openSettings } from './fixtures';
+import { test, expect, openSettings } from './fixtures';
 import { installBaselineWorld } from './page-fixtures';
 import { pickOption } from './pick-option';
 import { nextStep, startJob } from './wizard-helpers';
 
-// The top bar names the account and what is wrong with its data; the bottom line
-// says what a change would do in it; "Parts and settings" carries the update
-// notes and the look. What is in the bar, part by part, is frame.spec.ts.
+// The left menu names the account, what is wrong with its data and what a change
+// would do in it; its Settings button carries the update notes. What is in the bar, part by part, is frame.spec.ts.
 //
 // THE WRITE WORDS ARE THE ONE PART WORTH BREAKING ON PURPOSE. They are the fact
 // an operator needs before making a change, which makes a stale or invented answer worse than none:
@@ -27,7 +26,8 @@ const writeTarget = (over: Record<string, unknown> = {}) => ({
   ...over,
 });
 
-const chip = (page: Page) => page.locator('.frame-foot [data-write]');
+const settingsButton = (page: Page) => page.locator('.calm-side').getByRole('button', { name: 'Settings', exact: true });
+const chip = (page: Page) => page.locator('.calm-side [data-write]');
 
 test.beforeEach(async ({ page }) => {
   await installBaselineWorld(page);
@@ -189,7 +189,7 @@ test('the old verdict is not shown while a grant or revoke is being re-read', as
   // One reading, not a retrying expect: the point is what is on screen DURING
   // the wait, and a retry would pass in the instant after it ends.
   await page.waitForTimeout(300);
-  await expect(page.locator('.frame-foot').getByText('Changes allowed')).toHaveCount(0);
+  await expect(page.getByText('Changes allowed')).toHaveCount(0);
   await expect(chip(page)).toHaveText('Look only');
 });
 
@@ -270,12 +270,13 @@ async function headerFits(page: Page) {
     return {
       scrollWidth: h.scrollWidth,
       clientWidth: h.clientWidth,
-      settings: right(h.querySelector('summary[aria-label="Help and settings"]')),
+      help: right(h.querySelector('[aria-label="Help for this page"]')),
       viewport: window.innerWidth,
     };
   });
   expect(m.scrollWidth, `header overflows: ${JSON.stringify(m)}`).toBeLessThanOrEqual(m.clientWidth);
-  expect(m.settings, `Settings pushed off screen: ${JSON.stringify(m)}`).toBeLessThanOrEqual(m.viewport);
+  expect(m.help, `Help is not in the bar: ${JSON.stringify(m)}`).toBeGreaterThan(0);
+  expect(m.help, `Help pushed off screen: ${JSON.stringify(m)}`).toBeLessThanOrEqual(m.viewport);
 }
 
 for (const [w, h] of [[1920, 1080], [1024, 768]] as const) {
@@ -286,8 +287,7 @@ for (const [w, h] of [[1920, 1080], [1024, 768]] as const) {
     await expect(chip(page)).toHaveText('Changes allowed');
     await expect(page.getByRole('button', { name: 'Update v3.81.0' })).toBeVisible();
     // Settings is where the Install button is, so the way there says so too.
-    await openMore(page);
-    await expect(page.getByRole('button', { name: 'Parts and settings', exact: true })).toHaveAttribute('aria-description', 'An update is ready to install');
+    await expect(settingsButton(page)).toHaveAttribute('aria-description', 'An update is ready to install');
     await headerFits(page);
   });
 }
@@ -308,7 +308,7 @@ for (const [w, h] of [[1024, 900]] as const) {
     // All three facts are there AND readable: the name is in the bar, and neither
     // the state word nor the write words are clipped by their own box.
     await expect(pill(page)).toContainText('Infoblox Professional Services EMEA Sandbox');
-    for (const hook of ['.calm-side [data-state]', '.frame-foot [data-write]']) {
+    for (const hook of ['.calm-side [data-state]', '.calm-side [data-write]']) {
       const clipped = await page.locator(hook).evaluate((el) => ({
         across: el.scrollWidth > el.clientWidth + 1,
         down: el.scrollHeight > el.clientHeight + 1,
@@ -351,7 +351,7 @@ async function installFromSettings(page: Page) {
   await page.getByRole('dialog', { name: 'Settings' }).getByRole('button', { name: 'Install v3.81.0 and restart' }).click();
 }
 
-test('a failed install fits the bar, and Parts and settings says so', async ({ page }) => {
+test('a failed install fits the bar, and Settings says so', async ({ page }) => {
   await page.setViewportSize({ width: 1024, height: 900 });
   await widestWorld(page, READY);
   await page.route('**/api/update/apply', (route) => json(route, { error: LONG_ERROR }, 500));
@@ -359,9 +359,7 @@ test('a failed install fits the bar, and Parts and settings says so', async ({ p
   await installFromSettings(page);
   await expect(page.getByRole('dialog', { name: 'Settings' }).getByRole('status').filter({ hasText: /\S/ })).toContainText(LONG_ERROR);
   await page.keyboard.press('Escape');
-
-  await openMore(page);
-  await expect(page.getByRole('button', { name: 'Parts and settings', exact: true })).toHaveAttribute(
+  await expect(settingsButton(page)).toHaveAttribute(
     'aria-description',
     'The last update failed',
   );
@@ -404,8 +402,7 @@ test('an install in progress fits the bar and is said there', async ({ page }) =
   await page.keyboard.press('Escape');
 
   await expect(page.locator('header').getByText('Updating…')).toBeVisible();
-  await openMore(page);
-  await expect(page.getByRole('button', { name: 'Parts and settings', exact: true })).toHaveAttribute(
+  await expect(settingsButton(page)).toHaveAttribute(
     'aria-description',
     'An update is installing',
   );
@@ -423,8 +420,7 @@ test('a failed update check fits the bar and is said there', async ({ page }) =>
   await page.goto('/#overview');
   await expect(chip(page)).toHaveText('Changes allowed');
   await expect(page.locator('header').getByText(/update check failed/)).toBeVisible();
-  await openMore(page);
-  await expect(page.getByRole('button', { name: 'Parts and settings', exact: true })).toHaveAttribute(
+  await expect(settingsButton(page)).toHaveAttribute(
     'aria-description',
     'The last update check failed',
   );
@@ -437,7 +433,7 @@ for (const [w, h] of [[1920, 1080]] as const) {
     await page.goto('/#overview');
     await openSettings(page);
     const sheet = page.getByRole('dialog', { name: 'Settings' });
-    await sheet.getByRole('button', { name: 'Appearance', exact: true }).click();
+    await sheet.getByRole('button', { name: 'General', exact: true }).click();
 
     await expect(sheet.getByRole('radio', { name: 'Dark theme' })).toBeVisible();
     await expect(sheet.getByRole('radio', { name: 'Compact density' })).toBeVisible();
@@ -446,16 +442,15 @@ for (const [w, h] of [[1920, 1080]] as const) {
   });
 }
 
-// Parts and settings offers each look directly; so does Settings.
-test('Look in Parts and settings sets Dark, Auto and Light, and remembers', async ({ page }) => {
+// Settings opens on General, which offers each look directly.
+test('Look in Settings sets Dark, Auto and Light, and remembers', async ({ page }) => {
   await page.emulateMedia({ colorScheme: 'light' });
   await page.goto('/#overview');
   await page.evaluate(() => localStorage.setItem('theme', 'dark'));
   await page.reload();
   const html = page.locator('html');
-  await openMore(page);
-  await page.getByRole('button', { name: 'Parts and settings', exact: true }).click();
-  const look = page.getByRole('dialog', { name: 'Parts and settings' });
+  await settingsButton(page).click();
+  const look = page.getByRole('dialog', { name: 'Settings' });
   await expect(html).toHaveAttribute('data-theme', 'dark');
   await expect(look.getByRole('radio', { name: 'Dark theme' })).toBeChecked();
 
@@ -467,7 +462,6 @@ test('Look in Parts and settings sets Dark, Auto and Light, and remembers', asyn
   }
   await page.reload();
   await expect(html).toHaveAttribute('data-theme', 'light');
-  await openMore(page);
-  await page.getByRole('button', { name: 'Parts and settings', exact: true }).click();
+  await settingsButton(page).click();
   await expect(look.getByRole('radio', { name: 'Light theme' })).toBeChecked();
 });

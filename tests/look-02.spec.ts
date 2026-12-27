@@ -129,7 +129,7 @@ test('Search reaches the finder from each History list', async ({ page }) => {
 test('with Automation off the finder is gone, the address says how to turn it on', async ({ page }) => {
   await world(page, { groups: { dashboard: true, automation: false, reports: false } });
   await page.goto('/#made?other=1');
-  await expect(page.locator('main [data-group-off]')).toHaveText('This page is switched off. Turn on Automation in Parts and settings.');
+  await expect(page.locator('main [data-group-off]')).toHaveText('This page is switched off. Turn on Automation in Settings.');
   await expect(finder(page)).toHaveCount(0);
 });
 
@@ -227,7 +227,7 @@ test('another Infoblox account under the same connection clears the finder and r
   // Coming back to this browser tab reads the write target again.
   await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
   await expect(page.locator('[data-found]')).toHaveCount(0);
-  await expect(page.locator('.frame-foot [data-write]')).toContainText('Look only');
+  await expect(page.locator('.calm-side [data-write]')).toContainText('Look only');
   await find(page);
   await printer.getByRole('button', { name: /^Delete/ }).click();
   await expect(printer.getByRole('button', { name: 'Delete it' })).toBeDisabled();
@@ -235,7 +235,7 @@ test('another Infoblox account under the same connection clears the finder and r
   // Another saved connection: the event alone must bring its permission too.
   w.target = { ...w.target, tenant: 'tenant-b/-', label: 'Example three', writable: true };
   await page.evaluate(() => window.dispatchEvent(new Event('bx:tenant-changed')));
-  await expect(page.locator('.frame-foot [data-write]')).toHaveText('Changes allowed');
+  await expect(page.locator('.calm-side [data-write]')).toHaveText('Changes allowed');
   await find(page);
   await printer.getByRole('button', { name: /^Delete/ }).click();
   await expect(printer.getByRole('button', { name: 'Delete it' })).toBeEnabled();
@@ -339,7 +339,7 @@ test('a screen reader hears the count, an empty result and what blocks a delete'
 test('on a look-only account the check runs and only the final Delete is off', async ({ page }) => {
   await world(page, { writable: false });
   await page.goto('/#made?other=1');
-  await expect(page.locator('.frame-foot [data-write]')).toHaveText('Look only');
+  await expect(page.locator('.calm-side [data-write]')).toHaveText('Look only');
   await find(page);
   await row(page, PRINTER.id).getByRole('button', { name: /^Delete/ }).click();
   await expect(row(page, PRINTER.id).getByRole('button', { name: 'Delete it' })).toBeDisabled();

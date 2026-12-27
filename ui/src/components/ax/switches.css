@@ -6,6 +6,12 @@
 .ax-switch .astryx-switch-label, .ax-switch-label { font-size: var(--text-copy); }
 .ax-switch > div:first-child { align-items: flex-start; }
 
+/* Each choice is its picture and its word; the picture's own box is sized for a picture alone.
+   One size and weight for both the stand-in and the control, so nothing moves when it loads. */
+.ax-segments [role='radio'] { height: 24px; padding-inline: 10px; font-size: var(--text-copy); font-weight: 500; line-height: 20px; }
+.ax-segments [role='radio'] > span { display: inline-flex; align-items: center; gap: 6px; width: auto; height: auto; }
+.ax-segments [role='radio'] svg { flex: none; }
+
 @layer components {
   .ax-switch-row { display: flex; align-items: flex-start; gap: var(--spacing-2); cursor: pointer; }
   .ax-switch-hit { position: relative; display: flex; flex: none; }
@@ -21,7 +27,7 @@
   .ax-switch-hit input[aria-disabled="true"] + .ax-switch-track { opacity: .5; }
   .ax-switch-fallback:has(input[aria-disabled="true"]) .ax-switch-label { color: var(--color-text-disabled); }
   .ax-segments-fallback { display: inline-flex; width: fit-content; align-items: center; gap: var(--spacing-0-5); padding: var(--spacing-1); border-radius: var(--radius-element); background: var(--color-neutral); }
-  .ax-segments-fallback button { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; height: max(calc(var(--size-element-sm) - 8px), 1lh); padding: 0 var(--spacing-2); border: 0; border-radius: calc(var(--radius-element) - var(--spacing-1)); font-size: var(--text-note); line-height: 1; color: var(--color-text-secondary); background: transparent; cursor: pointer; }
+  .ax-segments-fallback button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; flex-shrink: 0; height: max(calc(var(--size-element-sm) - 8px), 1lh); padding: 0 var(--spacing-2); border: 0; border-radius: calc(var(--radius-element) - var(--spacing-1)); font-size: var(--text-note); line-height: 1; color: var(--color-text-secondary); background: transparent; cursor: pointer; }
   .ax-segments-fallback button[aria-checked="true"] { color: var(--color-text-primary); background: var(--color-background-surface); }
   .ax-segments-fallback button:focus-visible, .ax-switch-hit input:focus-visible + .ax-switch-track { outline: 2px solid var(--focus-outline-color); outline-offset: 2px; }
   @media (pointer: coarse) {

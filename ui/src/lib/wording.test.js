@@ -126,7 +126,7 @@ test('saved charts word a write with no answer as unknown', async () => {
 test('every write failure goes through the shared helper', () => {
   const uses = {
     '../components/ReadOnlySwitch.jsx': "'change the write permission'",
-    '../components/TenantManager.jsx': "'switch account'",
+    '../components/TenantList.jsx': "'switch account'",
     // Block this website, on Search and Security both.
     './websiteBlock.js': "'change this list'",
     '../tabs/Incidents.jsx': "'update this action'",

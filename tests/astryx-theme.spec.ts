@@ -1,4 +1,4 @@
-import { test, expect, openPartsMenu, openSettings } from './fixtures';
+import { test, expect, openSettings } from './fixtures';
 import { installBaselineWorld } from './page-fixtures';
 
 test.beforeEach(async ({ page }) => {
@@ -61,7 +61,7 @@ test('html and Astryx keep the effective theme through Auto, light and dark', as
   const html = page.locator('html');
   const wrapper = page.locator('#root > [data-astryx-theme="bloxsmith-house"]');
   const look = async (name: string) => {
-    await openPartsMenu(page);
+    await openSettings(page);
     await page.getByRole('radio', { name: `${name} theme`, exact: true }).click();
     await page.keyboard.press('Escape');
   };

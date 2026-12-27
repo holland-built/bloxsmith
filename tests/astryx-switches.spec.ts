@@ -38,16 +38,16 @@ for (const width of [1440]) for (const theme of ['light', 'dark']) {
     await page.goto('/#overview');
     await openSettings(page);
     const sheet = page.getByRole('dialog', { name: 'Settings' });
-    await sheet.getByRole('button', { name: 'Appearance', exact: true }).click();
+    await sheet.getByRole('button', { name: 'General', exact: true }).click();
     await page.evaluate(() => document.fonts.ready);
     const phase = process.env.SWITCH_SHOTS_PHASE;
     if (phase !== 'before') await expect(sheet.locator('.astryx-segmented-control')).toHaveCount(2);
     if (phase) await page.screenshot({ path: `/private/tmp/astryx-switches-shots/${phase}-${theme}-${width}-appearance.png` });
-    await sheet.getByRole('button', { name: 'Parts', exact: true }).click();
+    await sheet.getByRole('button', { name: 'General', exact: true }).click();
     if (phase) await page.screenshot({ path: `/private/tmp/astryx-switches-shots/${phase}-${theme}-${width}-groups.png` });
     await expect(sheet.locator('[data-group-switches]').getByRole('checkbox')).toHaveCount(3);
     await expect(sheet.getByRole('checkbox', { name: 'Dashboard', exact: true })).toBeChecked();
-    await sheet.getByRole('button', { name: 'Appearance', exact: true }).click();
+    await sheet.getByRole('button', { name: 'General', exact: true }).click();
     await expect(sheet.locator('.astryx-segmented-control')).toHaveCount(2);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 
@@ -86,7 +86,7 @@ test.describe('touch controls', () => {
       return { label: getComputedStyle(label).fontSize, copy: getComputedStyle(field).getPropertyValue('--text-copy').trim(), width: track.width, height: track.height, hit: el.getBoundingClientRect().height };
     });
     expect(sizes).toEqual({ label: sizes.copy, copy: sizes.copy, width: 32, height: 20, hit: 44 });
-    await sheet.getByRole('button', { name: 'Appearance', exact: true }).tap();
+    await sheet.getByRole('button', { name: 'General', exact: true }).tap();
     await sheet.getByRole('radio', { name: 'Dark theme' }).tap();
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);

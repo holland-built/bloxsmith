@@ -399,7 +399,7 @@ test('border greys are never used as fills and mark greys are never used as text
   assert.match(theme, /otherText: cssVar\('--color-other-text'\)/)
 })
 
-test('Settings Appearance keeps the selected-row fill separate from hover fills', () => {
+test('Settings keeps the selected-row fill separate from hover fills', () => {
   const settings = fs.readFileSync(path.join(SRC, 'components/TenantManager.jsx'), 'utf8')
   assert.match(settings, /section === s\.id \? 'bg-pick-bg text-txt font-medium' : 'text-muted hover:bg-fill-row-hover hover:text-txt'/)
 })

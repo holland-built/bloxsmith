@@ -343,11 +343,11 @@ for (const way of ['Escape', 'Finish'])
     await checklist(page);
     await page.goto('/#overview');
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Overview', { timeout: 20_000 });
-    const opener = page.getByRole('button', { name: 'Parts and settings' });
+    const opener = page.locator('.calm-side').getByRole('button', { name: 'Settings', exact: true });
     const box = page.getByRole('dialog', { name: 'Finish setting up' });
     // The second time, the checklist is already loaded and opens at once.
     for (let i = 0; i < 2; i++) {
-      await openSettings(page);
+      await openSettings(page, 'Connections');
       await page.getByRole('button', { name: 'Setup checklist' }).click();
       await expect(box).toBeFocused();
       if (way === 'Escape') await page.keyboard.press('Escape');

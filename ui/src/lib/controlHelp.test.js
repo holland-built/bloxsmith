@@ -25,22 +25,22 @@ const LABEL_MAX = 40
 const WHAT_MAX = 200
 const ALLOWED_KEYS = new Set(['label', 'what'])
 
-// The controls in the header, its menu and the bottom line today (ui/src/App.jsx). Listed here rather
+// The controls in the left menu, the top bar, Settings and the bottom line today (ui/src/App.jsx). Listed here rather
 // than derived, so removing a control from the header without removing it from
 // this dictionary is a red test and a decision, not a silent orphan.
 const EXPECTED = [
   'parts',
   'connection-status',
+  'permission',
+  'settings',
   'updates',
   'search-box',
-  'help',
-  'turn-parts',
-  'theme',
-  'settings',
-  'density',
   'refresh',
+  'help',
+  'theme',
+  'density',
+  'turn-parts',
   'read-with',
-  'permission',
 ]
 
 test('CONTROL_HELP is a plain object', () => {
@@ -53,7 +53,7 @@ test('it covers exactly the header controls that exist, and no others', () => {
   assert.deepEqual(Object.keys(CONTROL_HELP).sort(), [...EXPECTED].sort())
 })
 
-test('key order is the order on screen: the header, its menu, then the bottom line', () => {
+test('key order is the order on screen: the left menu, the top bar, Settings, then the bottom line', () => {
   // The dialog renders Object.keys in order, so the list a reader sees has to
   // match the row they are looking at. Alphabetical would put Provision second.
   assert.deepEqual(Object.keys(CONTROL_HELP), EXPECTED)

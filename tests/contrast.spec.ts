@@ -109,9 +109,6 @@ const PROBE = `
       if (skip.includes(el.getAttribute('type') || '')) continue;
       if (el.offsetParent === null) continue;
       if (el === document.activeElement) continue;
-      // "Automatic refresh" on the bottom line reads as a sentence, not a box:
-      // it has no outline to see in either theme, on purpose.
-      if (el.closest('.frame-foot')) continue;
       const cs = getComputedStyle(el);
       // A field with no outline of its own (the palette's search row, the
       // Dossier query bar) is bounded by its container, not by this rule.

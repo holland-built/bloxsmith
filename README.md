@@ -43,7 +43,7 @@ Bloxsmith shows your Infoblox Portal (CSP) account on one page: what needs atten
 
 ## What people use it for
 
-Open a page from the left menu. Select **More** for Devices, Reports, Ask AI and Risky names. Start a change from the item you want to change. The line at the bottom says when data last arrived, whether it came through the Infoblox MCP or the API, and whether this account takes changes.
+Open a page from the left menu. Select **More** for Devices, Reports, Ask AI and Risky names. Start a change from the item you want to change. The top bar says when data last arrived and reloads it. The line at the bottom says whether it came through the Infoblox MCP or the API. The account button in the left menu says whether this account takes changes and lists every account you can switch to.
 
 Jobs that change Infoblox show you a preview first and change nothing until you press **Apply** or **Build it**. Bloxsmith is made for a computer screen, not a phone.
 

@@ -193,6 +193,8 @@ const SHELL: Handler[] = [
     required: true,
   },
   { method: 'GET', path: '/api/views', body: { views: [] }, required: true },
+  // Asked when the account list opens. One key, one account: nothing more to list.
+  { method: 'GET', path: '/api/accounts', body: { accounts: [], active: '' } },
   // Which tenant a write lands in and whether it may be changed. The tenant
   // chip in the header asks on every page, so it belongs to the shell. Writable
   // in the baseline world, so the Provision stream specs run as before;

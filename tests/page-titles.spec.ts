@@ -29,7 +29,7 @@ async function open(page, id: string) {
 }
 
 for (const id of [...DATA_PAGES, ...NO_DATA_PAGES]) {
-  test(`"${id}": the one page-title size, and the bottom line says when it was read`, async ({ page }) => {
+  test(`"${id}": the one page-title size, and the top bar says when it was read`, async ({ page }) => {
     await installBaselineWorld(page);
     await feedsWithoutFixtures(page);
     const h1 = await open(page, id);
@@ -38,9 +38,8 @@ for (const id of [...DATA_PAGES, ...NO_DATA_PAGES]) {
       await expect(h1, `${width}px`).toHaveCSS('font-size', '20px');
     }
     // FIXED_NOW is 12:00 UTC; the fixtures answer at once, so the read lands then.
-    const read = page.locator('.frame-foot [data-last-read]');
-    await expect(read).toHaveText(/Updated 12:00/, { timeout: 15000 });
-    await expect(read).toBeVisible();
+    await expect(page.locator('.calm-top [data-last-read]')).toHaveAttribute('title', /12:00/, { timeout: 15000 });
+    await expect(page.locator('.calm-top .updated')).toHaveText(/^Updated just now/);
     await expect(page.locator('main [data-updated]')).toHaveCount(0);
   });
 }
@@ -53,12 +52,12 @@ for (const id of DATA_PAGES) {
     await installFixtures(page, ALL_PAGES);
     await feedsWithoutFixtures(page);
     await open(page, id);
-    const pill = page.locator('.frame-foot [data-last-read]');
-    await expect(pill).toHaveText(/Updated 12:00/, { timeout: 15000 });
+    const read = page.locator('.calm-top [data-last-read]');
+    await expect(read).toHaveAttribute('title', /12:00/, { timeout: 15000 });
     await page.route('**/api/**', (r) => r.abort('failed'));
     await page.clock.runFor(10 * 60 * 1000);
-    await expect(pill).not.toHaveText(/12:10/);
-    await expect(pill).toContainText('12:00');
+    await expect(read).toHaveText(/^Updated (9|10) min ago$/); // It counts whole minutes since the read.
+    await expect(read).toHaveAttribute('title', /12:00/);
   });
 }
 
@@ -69,7 +68,7 @@ test('"changes": an error reply keeps the last good time', async ({ page }) => {
   await installFixtures(page, ALL_PAGES);
   await open(page, 'changes');
   const pill = page.locator('main [data-updated]');
-  await expect(page.locator('.frame-foot [data-last-read]')).toHaveText(/Updated 12:00/, { timeout: 15000 });
+  await expect(page.locator('.calm-top [data-last-read]')).toHaveAttribute('title', /12:00/, { timeout: 15000 });
   await expect(pill).toHaveCount(0);
   await page.route('**/api/csp-audit**', (r) => r.fulfill({ json: { status: 'error', error: 'upstream' } }));
   await page.clock.runFor(10 * 60 * 1000);
