@@ -378,3 +378,21 @@ func TestHistoryMixedResultsKeepUnidentifiedChanges(t *testing.T) {
 		}
 	}
 }
+
+// UX round 4: a roaming-device change came with no resource ID, so History
+// said only "Name not recorded". The address the change was sent to is passed
+// on, without its query, so the screen can offer the ID at its end.
+func TestAuditKeepsTheAddressAChangeWasSentTo(t *testing.T) {
+	rows := normAudit([]any{
+		map[string]any{"user_name": "pat@example.com", "subject_type": "User", "action": "UPDATE", "http_code": 200.0,
+			"http_url": "https://csp.example.com/api/atcep/v1/roaming_devices/2f34e1ed-e8cb-4a1b-9c2d-0123456789ab?_fields=name"},
+		map[string]any{"user_name": "pat@example.com", "subject_type": "User", "action": "UPDATE", "http_code": 200.0,
+			"http_url": "/api/atcep/v1/roaming_devices/abc"},
+		map[string]any{"user_name": "pat@example.com", "subject_type": "User", "action": "UPDATE", "http_code": 200.0},
+	})
+	for i, want := range []string{"/api/atcep/v1/roaming_devices/2f34e1ed-e8cb-4a1b-9c2d-0123456789ab", "/api/atcep/v1/roaming_devices/abc", ""} {
+		if got := rows[i]["resource_path"]; got != want {
+			t.Errorf("row %d resource_path = %q, want %q", i, got, want)
+		}
+	}
+}

@@ -6,14 +6,6 @@
     - tab "Charts"
   - button "Print report"
   - tabpanel "Monthly report":
-    - term: What it reads
-    - definition: 30 days of security, DNS and DHCP totals from Infoblox, and the jobs Bloxsmith recorded
-    - term: Account
-    - definition: Baseline Tenant
-    - term: Last read
-    - definition: Jan 1, 2026, 12:00 PM
-    - term: How long it takes
-    - definition: /^Took (\d+\.\d|less than 0\.1) seconds\. Each try stops after 12 seconds\.$/
     - paragraph: /Dec 2 to Dec \d+, \d+/
     - heading /Security results, last \d+ days/ [level=2]
     - 'button /About: Security results, last \d+ days/': "About: ⓘ"
@@ -55,3 +47,11 @@
     - heading /Bloxsmith activity, last \d+ days/ [level=2]
     - 'button /About: Bloxsmith activity, last \d+ days/': "About: ⓘ"
     - paragraph: No Bloxsmith jobs are recorded for this account in this period.
+    - term: What it reads
+    - definition: 30 days of security, DNS and DHCP totals from Infoblox, and the jobs Bloxsmith recorded
+    - term: Account
+    - definition: Baseline Tenant
+    - term: Last read
+    - definition: Jan 1, 2026, 12:00 PM
+    - term: How long it takes
+    - definition: /^Took (\d+\.\d|less than 0\.1) seconds\. Each try stops after 12 seconds\.$/

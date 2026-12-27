@@ -59,7 +59,8 @@ export default function NetworkList({ subnets, totals, subnetsStatus, loading, r
     .sort((a, b) => (b.use.pct ?? -1) - (a.use.pct ?? -1)), [base, subnets, spaces, shared])
   const found = filterNetworks(rows, filter, site, subnet)
   const visible = all ? found : found.slice(0, SHOWN)
-  const full = rows.filter((r) => r.use.state === 'crit').length
+  // Nearly full counts the networks that match, as the other numbers do.
+  const full = found.filter((r) => r.use.state === 'crit').length
   const listFailed = !!readFailed || subnetsStatus === 'error'
   // A filtered view cannot prove that another space does not hold the same CIDR.
   const complete = subnetsStatus === 'ok' && !totals?.degraded &&
@@ -67,7 +68,7 @@ export default function NetworkList({ subnets, totals, subnetsStatus, loading, r
   const partial = subnets.length ? readLine(subnets, totals) : null
   const unusedTotal = Number.isFinite(totals?.subnetsUnused) ? totals.subnetsUnused : null
   const count = listFailed ? 'Could not refresh networks' : loading && !subnets.length ? 'Checking networks…'
-    : networkCount({ shown: rows.length, total: Number.isFinite(totals?.subnets) ? totals.subnets : subnets.length, full })
+    : networkCount({ shown: visible.length, matching: found.length, total: Number.isFinite(totals?.subnets) ? totals.subnets : null, full })
 
   const nothing = loading && !subnets.length ? <Skeleton h={250} />
     : listFailed && !subnets.length ? <FeedUnavailable label="Couldn't load Networks" reason={COULD_NOT_READ} />

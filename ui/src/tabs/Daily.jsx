@@ -148,7 +148,7 @@ function reviewSections({ none, zonesCut, answer, since, counts, meta, totals, s
       `DNS zones: ${count(meta.zones, zonesWithIssues(zones).length, zones.length, `with issues${zonesCut ? `, counted in the first ${zonesCut.toLocaleString()} only` : ''}`)}`,
     ] },
     { title: 'Security, last hour', lines: secDown(sec) ? [NOT_READ] : [...(secStale(sec) ? [OLD_READ] : []), ...secCounts(sec).map((c) => `${c.label[0].toUpperCase()}${c.label.slice(1)}: ${c.value.toLocaleString()}`), ...[sampleScopeNote(sec.data, 'events')].filter(Boolean)] },
-    { title: 'Networks with the least room', lines: all(meta.subnets, capacityRows(subnets).slice(0, 10), 'No networks to list', (s) => `${cidr(s)}${s.where ? ` (${s.where})` : ''}${s.site ? `, ${s.site}` : ''}: ${s.util === null ? 'fullness unknown' : `${s.util}% full`}, ${s.free === null ? 'free addresses unknown' : `${s.free.toLocaleString()} free`}`) },
+    { title: 'Networks with the fewest free addresses', lines: all(meta.subnets, capacityRows(subnets).slice(0, 10), 'No networks to list', (s) => `${cidr(s)}${s.where ? ` (${s.where})` : ''}${s.site ? `, ${s.site}` : ''}: ${s.util === null ? 'fullness unknown' : `${s.util}% full`}, ${s.free === null ? 'free addresses unknown' : `${s.free.toLocaleString()} free`}`) },
     { title: 'Hosts needing attention', lines: all(meta.hosts, attentionRows(hosts), none.hosts, (h) => `${h.name || h.ip || DASH}: ${hostStatusWord(h.status) || h.status || 'state unknown'}`) },
     { title: 'DNS zone issues', lines: all(meta.zones, zonesWithIssues(zones), none.zones, (z) => `${z.fqdn}: ${z.issues.map(issueWord).join(', ')}`) },
   ]
@@ -365,7 +365,9 @@ function SecurityToday({ sec, panelId }) {
   )
 }
 
-// ---------- networks with the least room ----------
+// ---------- networks with the fewest free addresses ----------
+// Ranked by free addresses, not by how full: the title says so, so a 25% full
+// /16 above a 79% full /24 is not read as a contradiction (UX round 4).
 
 // A refresh that fails after a good one leaves the last rows in place (useApi
 // keeps its data on error). Those rows are still worth seeing, but not as if
@@ -425,7 +427,7 @@ function TopCapacityRisks({ subnets, loading, subnetsStatus, stale, panelId }) {
     <Card
       span={2}
       panelId={panelId}
-      title="Networks with the least room"
+      title="Networks with the fewest free addresses"
       right={<Tip tip="The 10 with the fewest free addresses. Tiny networks (8 addresses or fewer) are left out." prefix="dy" className="text-note text-muted" data-tip-align="end"><span>top 10</span></Tip>}
     >
       {!loading && stale && !feedDead && <StaleNote />}

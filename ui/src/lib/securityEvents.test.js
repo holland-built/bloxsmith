@@ -147,3 +147,27 @@ test('each Show all on Requests names what it shows and how many', async () => {
   assert.equal(showAllWords('serious', 1138), 'Show all 1,138 critical or high events')
   assert.equal(showAllWords('serious', 1), 'Show the 1 critical or high event')
 })
+
+// UX round 4, item 8: typing "Blocked" found nothing, and the filter did not
+// say it looks only at the events listed. Blocked and Logged are a filter of
+// their own, the text also matches the response, and the box names its scope.
+test('the requests filter matches the response and can keep one response only', () => {
+  const NOW4 = new Date('2026-12-26T17:00:00Z')
+  const ev = (id, qname, policy_action) => ({ id, qname, policy_action, severity: 'High', event_time: '2026-12-26T16:59:00Z', device: 'laptop-a' })
+  const groups = nameGroups(eventRows([ev('1', 'bad.top.', 'Block'), ev('2', 'logged.top.', 'Log'), ev('3', 'both.top.', 'Block'), ev('4', 'both.top.', 'Log')], { now: NOW4 }))
+  const names = (gs) => gs.map((g) => g.title).sort()
+  assert.deepEqual(names(events.filterGroups(groups, { q: 'blocked' })), ['bad.top.', 'both.top.'])
+  assert.deepEqual(names(events.filterGroups(groups, { response: 'Logged' })), ['both.top.', 'logged.top.'])
+  assert.deepEqual(names(events.filterGroups(groups, { q: 'bad', response: 'Logged' })), [])
+  assert.deepEqual(names(events.filterGroups(groups, {})), ['bad.top.', 'both.top.', 'logged.top.'])
+  assert.deepEqual(events.responseWords(groups), ['Blocked', 'Logged'])
+  // Blocked or Logged picks requests, not names: a name with both keeps only
+  // the requests picked, and its row and details say only those (UX round 4 review).
+  const logged = events.byResponse(groups, 'Logged')
+  assert.deepEqual(names(logged), ['both.top.', 'logged.top.'])
+  const both = logged.find((g) => g.title === 'both.top.')
+  assert.deepEqual([both.response, both.count, both.rows.map((r) => r.event.policy_action)], ['Logged', '1 request', ['Log']])
+  assert.equal(events.byResponse(groups, ''), groups)
+  assert.equal(events.filterPlaceholder({ truncated: true, counted: 5000, returned: 50 }), 'Filter the newest 50 events')
+  assert.equal(events.filterPlaceholder({ truncated: false, events: [{}, {}] }), 'Filter names or devices')
+})

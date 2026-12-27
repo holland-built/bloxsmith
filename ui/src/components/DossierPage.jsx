@@ -1140,13 +1140,15 @@ function SearchPage({ params }) {
                 {summary}
               </p>
             )}
-            {checked && (
+            {/* The line keeps its place while sources are still read, so what is
+                under it does not jump as the last one answers (UX round 4). */}
+            {checked ? (
               <p className="sr-checked" data-checked="">
                 {checked.at ? `Checked ${formatTime(checked.at)}` : 'Nothing could be read'}
                 {checked.at && checked.missing > 0 && <span data-tone="warn"> · {countOf(checked.missing, 'source')} could not be read</span>}
                 {checked.at && ` · Times on this page are in ${zoneName()}.`}
               </p>
-            )}
+            ) : <p className="sr-checked" data-checked="pending">Checking…</p>}
             {blockAt === 'minor' && <WebsiteCheck q={q} off={blockOff} minor />}
             {address && <AddressSpaces key={historyFor} ipam={mine.ipam} subnet={subnet} />}
           </div>

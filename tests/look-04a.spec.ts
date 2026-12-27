@@ -132,14 +132,18 @@ test('#made?other=1 keeps its own view under Automation', async ({ page }) => {
   await expect(page.getByRole('tab', { name: 'Made in Bloxsmith' })).toHaveAttribute('aria-selected', 'true');
 });
 
-test('a search result is under no part and keeps its address', async ({ page }) => {
+// A search result is under no part. A network's or a zone's own page lights the
+// menu page it belongs to (UX round 4, item 11). Each keeps its address.
+test('a search result is under no part, an item page under its own, and each keeps its address', async ({ page }) => {
   await world(page);
-  for (const hash of ['#dossier?q=printer-02', '#dossier?q=10.0.42.0%2F24', '#dossier?q=corp.example&kind=zone&id=dns%2Fauth_zone%2F1&view=v1']) {
+  for (const [hash, part] of [['#dossier?q=printer-02', ''], ['#dossier?q=10.0.42.0%2F24', 'Addresses'], ['#dossier?q=corp.example&kind=zone&id=dns%2Fauth_zone%2F1&view=v1', 'DNS']]) {
     await page.goto(`/${hash}`);
     await expect(page).toHaveTitle('Search result — Bloxsmith');
     expect(await page.evaluate(() => location.hash)).toBe(hash);
     await expect(page.locator('.calm-side .menu > a')).toHaveCount(6);
-    await expect(page.locator('.calm-top [aria-current], .calm-side [aria-current]')).toHaveCount(0);
+    const current = page.locator('.calm-top [aria-current], .calm-side [aria-current]');
+    if (part) await expect(current).toHaveText([part]);
+    else await expect(current).toHaveCount(0);
   }
 });
 

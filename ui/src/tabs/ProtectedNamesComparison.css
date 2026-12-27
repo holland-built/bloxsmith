@@ -3,8 +3,10 @@
 .pn-page .pn-sum { font-size: var(--text-title); color: var(--color-txt); margin: 10px 0 4px }
 .pn-compare .ev { margin-top: 14px; border-top: 1px solid var(--color-card-border) }
 .pn-compare .ev-row .ev-extra { flex: 0 1 auto; text-align: left }
-.pn-facts { display: grid; grid-template-columns: 76px 104px 132px; gap: 14px; align-items: center }
-.pn-facts .ev-tag { justify-self: start }
+/* The risk tag wraps inside its own column and the row grows, so "Critical
+   if misdirected" never prints over the record count (UX round 4). */
+.pn-facts { display: grid; grid-template-columns: 100px 104px 132px; gap: 14px; align-items: center }
+.pn-facts .ev-tag { justify-self: start; white-space: normal; max-width: 100%; overflow-wrap: break-word; line-height: 1.25 }
 .pn-facts i { display: block; font-style: normal }
 .pn-facts b { font-weight: 600; overflow-wrap: anywhere }
 .pn-body { margin-top: 14px }

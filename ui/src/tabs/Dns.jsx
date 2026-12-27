@@ -269,7 +269,7 @@ export default function Dns() {
       <PanelTabs label="DNS" charts={savedCharts} request={JSON.stringify([hp, repeat, again])}
         target={issuesOnly ? 'dns-zones' : hp.failed === '1' ? 'dns-failed-lookups' : null} tabs={[
           { id: 'zones', name: 'Zones', hiddenTarget: 'dns-failed-lookups', failed: zonesFailed,
-            children: <><ZoneList via={dataVia(data.via, 'zones')} zones={held.value?.zones ?? zones} loading={data.loading} failed={zonesFailed} cut={zonesCut} /><HeadlineLine items={numbers} /></>,
+            children: <><ZoneList via={dataVia(data.via, 'zones')} zones={held.value?.zones ?? zones} loading={data.loading} failed={zonesFailed} cut={zonesCut} find={hp.find || ''} /><HeadlineLine items={numbers} /></>,
             panels: hiddenPanelGroup({ ...SERVICE_GROUPS.dns, state: owned, children: [<FailedLookups key="dns-failed-lookups" panelId="dns-failed-lookups" />] }) },
           { id: 'details', name: 'Zone details', asked: !hp.failed && (comparing || reading), failed: zonesFailed || feedFailed(dnssec), panels: [zoneList, problems, signingPanel] },
           { id: 'traffic', name: 'Traffic', failed: [qps, health, analytics, services].some(feedFailed),
@@ -707,8 +707,7 @@ function ZoneDetail({ row, gone, checked, shared, onCompare }) {
         ...(z.cloud ? [['Cloud', <span key="c" title={z.cloud_detail || undefined}>{z.cloud}</span>]] : []),
         ['Last checked', checked ? whenRead(checked) : null],
       ]} />
-      {!gone && <><Actions key={row.id} kind="zone" q={z.fqdn} id={z.id}>
-        {z.id && !partOff && <a className="text-copy text-link underline underline-offset-2" href={recordsHref(z)}>View records</a>}
+      {!gone && <><Actions key={row.id} kind="zone" q={z.fqdn} id={z.id} lead={z.id && !partOff ? { label: 'View records', href: recordsHref(z) } : null}>
         <ItemLink kind="zone" value={z.fqdn} id={z.id} view={z.view} className="text-copy underline">Open {z.fqdn}</ItemLink>
       </Actions>
       {shared && <div className="item-actions">

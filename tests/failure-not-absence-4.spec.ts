@@ -178,7 +178,7 @@ test.describe('Daily → Hosts Needing Attention / capacity / zones (/api/data d
     const zones = card(page, 'DNS zone issues');
     await expect(zones.getByText("Couldn't load DNS zone information")).toBeVisible();
 
-    await expect(card(page, 'Networks with the least room').getByText("Couldn't load Network information")).toBeVisible();
+    await expect(card(page, 'Networks with the fewest free addresses').getByText("Couldn't load Network information")).toBeVisible();
 
     // All three counts dead: one message with Try again in place of three
     // red words, and still no 0 and no Healthy (screen audit A11).
@@ -244,7 +244,7 @@ test.describe('Daily → loading, stale rows, and the Hosts drill-down', () => {
 
     fail = true;
     await page.clock.runFor(31_000); // past the 30s poll
-    for (const title of ['Networks with the least room', 'Hosts needing attention', 'DNS zone issues']) {
+    for (const title of ['Networks with the fewest free addresses', 'Hosts needing attention', 'DNS zone issues']) {
       await expect(card(page, title).getByText(/The last refresh failed\. These rows are from the previous read\./)).toBeVisible();
     }
     await expect(down).toBeVisible();
@@ -256,7 +256,7 @@ test.describe('Daily → loading, stale rows, and the Hosts drill-down', () => {
       meta: { subnets: 'error' },
     })));
     await page.goto('/#daily');
-    await expect(card(page, 'Networks with the least room').getByText('10.1.0.0')).toBeVisible();
+    await expect(card(page, 'Networks with the fewest free addresses').getByText('10.1.0.0')).toBeVisible();
     await expect(page.getByText('The last refresh failed.', { exact: false })).toHaveCount(0);
   });
 

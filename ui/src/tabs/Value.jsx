@@ -70,8 +70,6 @@ function MonthlyResults({ account }) {
         <UpdatedPill api={security} />
         <button type="button" className="vl-print" disabled={stillLoading || empty} onClick={() => window.print()}>Print report</button>
       </>}>Monthly report</PageTitle>
-      <ReportFacts reads="30 days of security, DNS and DHCP totals from Infoblox, and the jobs Bloxsmith recorded" account={account}
-        at={at ? formatWhen(at) : null} took={took} since={stillLoading ? since : null} limit="Each try stops after 12 seconds." />
       {!stillLoading || m.range ? <p className="vl-range">{m.range ?? 'Period not known'}</p> : null}
       {notes.length > 0 && <div role="status" className="vl-missed" data-report-missing="">{notes.map((n) => <p key={n}>{n}</p>)}</div>}
       <CardGrid>
@@ -81,6 +79,10 @@ function MonthlyResults({ account }) {
         <ValuePlatform key="value-platform" panelId="value-platform" via={platform.via} m={m} loading={platformLoading} onRetry={platform.refetch} />
         <ValueWork key="value-work" panelId="value-work" runs={runs} w={m.workCount} loading={securityLoading || (runs.loading && !runs.data) || audit.loading} />
       </CardGrid>
+      {/* What was read and how long it took go under the figures, so the headline
+          leads; anything that could not be read is said above them (UX round 4). */}
+      <ReportFacts reads="30 days of security, DNS and DHCP totals from Infoblox, and the jobs Bloxsmith recorded" account={account}
+        at={at ? formatWhen(at) : null} took={took} since={stillLoading ? since : null} limit="Each try stops after 12 seconds." />
       <ValueReport m={m} notes={notes} readAt={at ? formatWhen(at) : null} />
     </div>
   )

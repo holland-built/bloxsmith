@@ -141,7 +141,7 @@ What it can change: Look only. It shows the latest network and security readings
 
 The counts follow the same rules as Overview. Services, incidents and licenses are checked on Overview, so this page never says they are fine. New since yesterday compares today with the last full reading this browser kept on an earlier day. The first time, it says Nothing to compare with yet. It says Not compared when a list could not be read in full. Copy and Print include every line, also the ones a table on the screen leaves out.
 
-Security, last hour shows the last hour of threat events. A count may cover a sample; the note says how many events were read. Small, nearly full network links are left out of Networks with the least room. The page normally refreshes every 30 seconds.
+Security, last hour shows the last hour of threat events. A count may cover a sample; the note says how many events were read. Small, nearly full network links are left out of Networks with the fewest free addresses. The page normally refreshes every 30 seconds.
 
 <a id="network"></a>
 

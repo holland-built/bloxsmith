@@ -153,10 +153,14 @@ export function peopleCapNotice(payload, listed) {
 }
 
 /** "434 of these 500 are automated", about the listed rows only; '' when none are. */
-export function automatedLine(rows) {
+export function automatedLine(rows, range = '') {
   const list = Array.isArray(rows) ? rows : []
   const n = list.filter((r) => r?.who_kind === 'service' || r?.who_kind === 'device').length
-  return n === 0 ? '' : `${n} of these ${list.length} ${n === 1 ? 'is' : 'are'} automated`
+  if (n === 0) return ''
+  const verb = n === 1 ? 'is' : 'are'
+  // The time range the rows cover, so it is not read as the 24 hours the
+  // counts of people's changes cover (UX round 4).
+  return range ? `${n} of the ${list.length} changes ${range} ${verb} automated` : `${n} of these ${list.length} ${verb} automated`
 }
 
 // ---------- the span bar ----------
@@ -385,11 +389,13 @@ export function bandRows(band, key) {
 }
 
 export function windowLabel({ truncated = false, rows = [], nowMs, read = rows.length } = {}) {
-  if (!truncated) return { capped: false, text: 'Last 24 hours', tip: `Every change in the last 24 hours, up to ${ROW_CAP}.` }
+  if (!truncated) return { capped: false, text: 'Last 24 hours', range: 'in the last 24 hours', tip: `Every change in the last 24 hours, up to ${ROW_CAP}.` }
   const span = dataSpan(rows)
-  if (span.earliestMs == null) return { capped: true, text: 'Window unknown', tip: capNotice({ truncated: true }).text }
+  if (span.earliestMs == null) return { capped: true, text: 'Window unknown', range: '', tip: capNotice({ truncated: true }).text }
   return {
     capped: true,
+    // The same reach, said so a count can carry it: "since 3:03 PM".
+    range: `since ${sameDay(span.earliestMs, nowMs) ? '' : 'yesterday '}${formatTime(span.earliestMs)}`,
     // How many were read and the clock time they go back to, so the reader sees where the list stops.
     text: `Newest ${read}, back to ${sameDay(span.earliestMs, nowMs) ? '' : 'yesterday '}${formatTime(span.earliestMs)} (partial)`,
     tip: `The list goes back to ${formatClock(span.earliestTs)}. ${capNotice({ truncated: true }).text}`,

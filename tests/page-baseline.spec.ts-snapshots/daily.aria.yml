@@ -65,9 +65,9 @@
   - definition: /\d+/
   - term: logged
   - definition: "8"
-  - heading "Networks with the least room" [level=2]
+  - heading "Networks with the fewest free addresses" [level=2]
   - text: /top \d+/
-  - 'button "About: Networks with the least room"': "About: ⓘ"
+  - 'button "About: Networks with the fewest free addresses"': "About: ⓘ"
   - table:
     - rowgroup:
       - row "Network Site Used % Used Free":

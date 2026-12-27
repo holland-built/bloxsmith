@@ -4,7 +4,8 @@ import { isNoPermission, useApi, useViaScope, ViaScope } from '../lib/api.js'
 import { copyText, deleteHref, editRecordHref, itemActions } from '../lib/itemActions.js'
 import { useGroups } from '../lib/groups.js'
 import { heldState, holdFirst, holdNext, NOTHING_HELD } from '../lib/itemPaging.js'
-import { distinctHrefs, ITEM_WORDS, itemHref, rowPrint } from '../lib/itemHref.js'
+import { distinctHrefs, ITEM_WORDS, itemHref, itemParent, rowPrint } from '../lib/itemHref.js'
+import { PageTitle } from './kit.jsx'
 import { DASH } from '../lib/measured.js'
 import { formatTime, formatWhen } from '../lib/dates.js'
 import { fullWord, networkUse } from '../lib/networkUse.js'
@@ -149,16 +150,16 @@ function ZoneFacts({ r, name }) {
     <div className="item-card">
       <DetailList rows={details('zone', r)} />
       {why.map((w) => <p key={w} data-zone-why="" className="text-copy text-muted">{w}</p>)}
-      <Actions kind="zone" q={name} id={r.id}>
-        {r.id && !partOff && <a className="text-copy text-link underline underline-offset-2" href={recordsHref({ fqdn: r.fqdn, view: r.view_name || r.view, id: r.id })}>View records</a>}
-      </Actions>
+      {/* Looking comes before changing: View records leads, Add a DNS record follows (UX round 4). */}
+      <Actions kind="zone" q={name} id={r.id} lead={r.id && !partOff ? { label: 'View records', href: recordsHref({ fqdn: r.fqdn, view: r.view_name || r.view, id: r.id }) } : null} />
     </div>
   )
 }
 
 // The same list the right-click menu offers (lib/itemActions.js), less Open:
 // this is the page Open goes to. `children` is a link shown after the first.
-export function Actions({ kind, q, id, space, record, children }) {
+// `lead` ({ label, href }), when given, is the main button, ahead of them all.
+export function Actions({ kind, q, id, space, record, lead, children }) {
   const [copied, setCopied] = useState('')
   useGroups() // drawn again when a part is ticked on or off
   const actions = itemActions({ kind, q, id, space }).filter((a) => a.key !== 'open')
@@ -166,6 +167,7 @@ export function Actions({ kind, q, id, space, record, children }) {
   if (edit) actions.push({ key: 'edit', label: 'Edit', href: edit })
   const remove = deleteHref({ kind, q, id })
   if (remove) actions.push({ key: 'delete', label: 'Delete', href: remove })
+  if (lead) actions.unshift({ key: 'lead', ...lead })
   if (!actions.length) return null
   return (
     <div data-item-actions className="item-actions">
@@ -353,6 +355,7 @@ function Item({ kind, q, space, view, id, pick, at, url, api }) {
   })()
   const only = chosen || (kind !== 'site' && rows.length === 1 && !paging.more ? rows[0] : null)
   const name = (only && rowName(kind, only)) || q || id
+  const back = itemParent({ kind, q: kind === 'record' ? name : (only && rowName(kind, only)) || q, zone: only?.absolute_zone_name })
 
   let content
   if (!q && !id) content = <div className="item-card"><Empty>Nothing to show: this link names no {word.toLowerCase()}.</Empty></div>
@@ -431,8 +434,11 @@ function Item({ kind, q, space, view, id, pick, at, url, api }) {
 
   return (
     <div data-item-page={kind} className="w-full px-6 py-5">
+      {/* The name is the title in the top bar, as on every page; a link goes back
+          to the list it belongs to, filtered to it (UX round 4). */}
+      <PageTitle>{name}</PageTitle>
       <div className="item-head">
-        <h1 className="page-title">{name}</h1>
+        {back && <a className="item-back text-copy text-link" href={back.href} data-item-back="">{back.label}</a>}
         {kind === 'site' && rows.length > 0 && <Actions kind={kind} q={q} />}
         {kind === 'network' && only && <StatusTag status={fullWord(networkUse(only.utilization).state)} />}
         <p>{word}{only && rowScope(kind, only) ? ` in ${rowScope(kind, only)}` : ''}</p>

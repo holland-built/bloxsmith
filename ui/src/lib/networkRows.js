@@ -130,9 +130,12 @@ export function readLine(subnets, totals) {
  * hidden until asked for), it says how many are shown of how many, so it does
  * not read as a different total from Overview's.
  */
-export function networkCount({ shown, total, full }) {
-  const all = Number.isFinite(total) && total > shown ? total : null
-  const head = all !== null ? `${n(shown)} shown of ${n(all)} networks` : `${n(shown)} ${shown === 1 ? 'network' : 'networks'}`
+export function networkCount({ shown, matching = shown, total, full }) {
+  // Each number only when it says something the one before it does not.
+  const parts = [`${n(shown)} shown`]
+  if (matching > shown) parts.push(`${n(matching)} matching`)
+  if (Number.isFinite(total) && total > Math.max(shown, matching)) parts.push(`${n(total)} total`)
+  const head = parts.length > 1 ? parts.join(' · ') : `${n(shown)} ${shown === 1 ? 'network' : 'networks'}`
   return full ? `${head} · ${n(full)} nearly full` : head
 }
 

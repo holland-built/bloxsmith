@@ -91,3 +91,18 @@ test('every choice of two same-named servers opens its own page', async () => {
   assert.equal(parseItem({ kind: 'server', q: 'twin', at: '1' }).at, 1)
   assert.equal(parseItem({ kind: 'server', q: 'twin', at: 'x' }).at, null)
 })
+
+// UX round 4, item 11: an item's own page had no title, no menu highlight and
+// no way back. Each kind names the menu page it belongs to and a link back to
+// that list, filtered to the item.
+test('an item page names its menu page and links back to the list, filtered to it', async () => {
+  const { itemParent } = await import('./itemHref.js')
+  assert.deepEqual(itemParent({ kind: 'zone', q: 'aws.private.' }), { nav: 'dns', label: 'Back to DNS zones', href: '#dns?find=aws.private' })
+  assert.deepEqual(itemParent({ kind: 'record', q: 'www.example.com.', zone: 'example.com.' }), { nav: 'dns', label: 'Back to DNS zones', href: '#dns?find=example.com' })
+  assert.deepEqual(itemParent({ kind: 'network', q: '10.1.0.0/24' }), { nav: 'network', label: 'Back to Networks', href: '#network?subnet=10.1.0.0%2F24' })
+  assert.deepEqual(itemParent({ kind: 'space', q: 'Corp' }), { nav: 'network', label: 'Back to IP spaces', href: '#network?focus=spaces' })
+  assert.deepEqual(itemParent({ kind: 'site', q: 'HQ' }), { nav: 'network', label: 'Back to Networks', href: '#network?site=HQ' })
+  assert.deepEqual(itemParent({ kind: 'server', q: 'ns1' }), { nav: 'infra', label: 'Back to Servers', href: '#infra?find=ns1' })
+  assert.equal(itemParent({ kind: 'address', q: '10.0.0.1' }), null)
+  assert.equal(itemParent({}), null)
+})

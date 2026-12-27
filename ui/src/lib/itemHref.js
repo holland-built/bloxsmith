@@ -113,3 +113,30 @@ export function parseItem(params = {}) {
   const at = /^\d+$/.test(clean(params.at)) ? Number(clean(params.at)) : null
   return { kind, q, space: clean(params.space), view: clean(params.view), id: clean(params.id), ip: clean(params.ip), pick: clean(params.pick), at }
 }
+
+// The menu page each kind of item belongs to, and the list it came from.
+const PARENTS = {
+  zone: ['dns', 'DNS zones'], record: ['dns', 'DNS zones'],
+  network: ['network', 'Networks'], site: ['network', 'Networks'], space: ['network', 'IP spaces'],
+  server: ['infra', 'Servers'],
+}
+
+/**
+ * Where an item's own page sits: `nav`, the side menu entry to highlight, and
+ * a link back to its list, filtered to the item (UX round 4). A record goes
+ * back to its zone. null for a kind with no list of its own.
+ */
+export function itemParent({ kind, q, zone } = {}) {
+  const parent = PARENTS[kind]
+  if (!parent) return null
+  const [nav, list] = parent
+  const bare = (v) => clean(v).replace(/\.$/, '')
+  const find = (tab, key, value) => (clean(value) ? `#${tab}?${key}=${encodeURIComponent(clean(value))}` : `#${tab}`)
+  const href = kind === 'zone' ? find('dns', 'find', bare(q))
+    : kind === 'record' ? find('dns', 'find', bare(zone))
+      : kind === 'network' ? find('network', 'subnet', q)
+        : kind === 'site' ? find('network', 'site', q)
+          : kind === 'space' ? '#network?focus=spaces'
+            : find('infra', 'find', q)
+  return { nav, label: `Back to ${list}`, href }
+}

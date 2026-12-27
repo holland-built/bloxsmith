@@ -255,7 +255,19 @@ export function itemName(row) {
  * part of its path ("ipam/fixed_address/2f34…" -> "2f34…"). '' when none.
  */
 export function itemId(row) {
-  return String(row?.resource_id ?? '').trim().split('/').filter(Boolean).at(-1) ?? ''
+  return copyId(row).split('/').filter(Boolean).at(-1) ?? ''
+}
+
+/**
+ * The ID to copy for an unnamed item: its resource ID, or, when Infoblox
+ * recorded none (roaming devices, UX round 4), the bare ID at the end of the
+ * address the change was sent to. '' when neither has one.
+ */
+export function copyId(row) {
+  const own = String(row?.resource_id ?? '').trim()
+  if (own) return own
+  const last = String(row?.resource_path ?? '').trim().split('/').filter(Boolean).at(-1) ?? ''
+  return isBareId(last) ? last : ''
 }
 
 /**

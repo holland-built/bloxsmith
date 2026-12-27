@@ -57,7 +57,8 @@ test('249 of 254 shows 98%, five left and one square for each address, at most 1
   await answer(page, 'network', () => ok([DALLAS]));
   await page.goto('/#dossier?kind=network&q=10.30.0.0/24&id=ipam/subnet/baseline-3');
   const item = page.locator('[data-item-page="network"]');
-  await expect(item.getByRole('heading', { level: 1 })).toHaveText('10.30.0.0/24');
+  // The name is the page title, in the top bar (UX round 4).
+  await expect(page.locator('.calm-top').getByRole('heading', { level: 1 })).toHaveText('10.30.0.0/24');
   await expect(item.locator('.ev-tag')).toHaveText('Nearly full');
   await expect(item.locator('[data-addresses="known"]')).toContainText('5 addresses left');
   await expect(item.locator('[data-item-details]')).toContainText('98% full');
@@ -301,7 +302,8 @@ test('a late answer for another network never replaces the one on screen', async
   await expect(item.locator('[data-addresses="known"]')).toContainText('200 addresses left');
   release();
   await page.waitForTimeout(300);
-  await expect(item.getByRole('heading', { level: 1 })).toHaveText('10.40.0.0/24');
+  // The name is the page title, in the top bar (UX round 4).
+  await expect(page.locator('.calm-top').getByRole('heading', { level: 1 })).toHaveText('10.40.0.0/24');
   await expect(item.locator('[data-addresses="known"]')).toContainText('200 addresses left');
 });
 

@@ -70,7 +70,7 @@ test.afterEach(() => expect(sent.filter((s) => !s.startsWith('GET '))).toEqual([
       await install(page);
       await open(page);
       await expect(names(page)).toHaveText(['dal-a', 'dal-b', 'new-a', 'aus-a', 'lon-a', 'syd-a', 'den-a']);
-      const said = { 'dal-a': 'Not online', 'dal-b': 'Not online', 'new-a': 'Waiting to be set up', 'aus-a': 'Review', 'lon-a': 'CPU 94%', 'syd-a': 'Unknown', 'den-a': 'Active' } as const;
+      const said = { 'dal-a': 'Not online', 'dal-b': 'Not online', 'new-a': 'Waiting to be set up', 'aus-a': 'Review', 'lon-a': 'Active · CPU 94%', 'syd-a': 'Unknown', 'den-a': 'Active' } as const;
       for (const [name, word] of Object.entries(said)) await expect(state(page, name)).toHaveText(word);
       await expect(panel(page).locator('[data-server-count]')).toHaveText('7 servers · 2 not online');
       await expect(panel(page).getByRole('note')).toHaveText("2 of 2 hosts at Dallas are not online. Check the site's link first.");

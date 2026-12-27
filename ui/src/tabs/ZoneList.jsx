@@ -33,11 +33,14 @@ function NewRecord({ zone, named, target, close, onApplying }) {
   </InlineChange>
 }
 
-export default function ZoneList({ zones, failed, loading, cut, via }) {
+// `find` is the text a link asked for (#dns?find=…), as a zone's own page links back.
+export default function ZoneList({ zones, failed, loading, cut, via, find = '' }) {
   const [scope, keyVias] = useViaScope()
   const target = useReadOnly()
   const [applying, setApplying] = useState(false)
-  const [filter, setFilter] = useState('')
+  const [filter, setFilter] = useState(find)
+  const [seen, setSeen] = useState(find)
+  if (seen !== find) { setSeen(find); setFilter(find) }
   const [open, setOpen] = useState(null)
   const [all, setAll] = useState(false)
   // Flagged zones first, so the first screen never reads all Fine while some are not.

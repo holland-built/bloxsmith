@@ -378,6 +378,15 @@ test('the automated line counts service and device rows among the listed rows on
   assert.equal(automatedLine(undefined), '')
 })
 
+// UX round 4, item 5: "495 of these 495 are automated" sat beside counts of
+// people's changes over 24 hours, and neither said its time range.
+test('the automated line names the time range it counts', () => {
+  const rows = [{ who_kind: 'service' }, { who_kind: 'service' }]
+  assert.equal(automatedLine(rows, 'since 3:03 PM'), '2 of the 2 changes since 3:03 PM are automated')
+  assert.equal(automatedLine([{ who_kind: 'device' }, { who_kind: 'person' }], 'in the last 24 hours'), '1 of the 2 changes in the last 24 hours is automated')
+  assert.equal(automatedLine([{ who_kind: 'person' }], 'since 3:03 PM'), '')
+})
+
 test('the people note appears only when the people read was cut off', () => {
   assert.equal(peopleCapNotice({ truncated: false }, 66).capped, false)
   assert.equal(peopleCapNotice(null, 0).capped, false)
@@ -532,6 +541,14 @@ test('a capped feed names the window it really covers, never "last 24 hours"', (
   assert.match(w.text, /^Newest 500, back to \d{1,2}:\d\d\s?[AP]M \(partial\)$/)
   assert.doesNotMatch(w.text, /24 hours/)
   assert.match(w.tip, /500/)
+})
+
+// UX round 4, item 5: each count says the time it covers.
+test('the window says its range in words a count can carry', () => {
+  assert.equal(windowLabel({ truncated: false, rows: [], nowMs: NOW }).range, 'in the last 24 hours')
+  const rows = [{ ts: new Date(NOW - 49 * 60 * 1000).toISOString() }]
+  assert.match(windowLabel({ truncated: true, rows, nowMs: NOW, read: 500 }).range, /^since \d{1,2}:\d\d\s?[AP]M$/)
+  assert.equal(windowLabel({ truncated: true, rows: [], nowMs: NOW }).range, '')
 })
 
 test('long machine account ids are shortened, short names are left alone', () => {

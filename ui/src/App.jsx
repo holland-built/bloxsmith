@@ -67,6 +67,7 @@ const BrandEdit = lazy(() => import('./components/BrandEdit.jsx'))
 // to be opened.
 import './lib/density.js'
 import { jobPageTitle } from './lib/automateJobs.js'
+import { itemParent, parseItem } from './lib/itemHref.js'
 import PageTabs from './components/PageTabs.jsx'
 import { TitleSlot } from './components/pageSlots.js'
 import { PAGE_NAMES, PAGE_WORDS } from './lib/pageNames.js'
@@ -425,6 +426,8 @@ export default function App() {
   }
   const focusSettings = () => (fromSide.current || !settingsBtnRef.current?.getClientRects().length ? sideSettings : settingsBtnRef).current?.focus({ preventScroll: true })
   const section = sections.find(group => group.tabs.some(([id]) => id === tab))
+  // An item's own page lights up the menu page it belongs to: a zone DNS, a server Servers (UX round 4).
+  const navTab = tab === 'dossier' ? itemParent(parseItem(params))?.nav ?? tab : tab
   const selected = tab === 'history' && params.view === 'audit' ? 'history?view=audit'
     : tab === 'made' && params.show === 'deleted' ? 'made?show=deleted'
     : tab === 'made' && params.other === '1' ? 'made?other=1' : tab
@@ -515,7 +518,7 @@ export default function App() {
           <div className="frame-root calm-frame">
             {/* A button, not a link: the address hash is the router. */}
             <button type="button" className="frame-skip" onClick={() => mainRef.current?.focus()}>Skip to content</button>
-            <CalmNav current={section?.id ?? tab} allowed={allowed} logo={logo} settingsRef={sideSettings}
+            <CalmNav current={section?.id ?? navTab} allowed={allowed} logo={logo} settingsRef={sideSettings}
               settings={() => { fromSide.current = true; setShowAccounts(true) }} brand={() => setShowBrand(true)}>
               <ConnStatus write={write} foot={foot[0]} />
             </CalmNav>

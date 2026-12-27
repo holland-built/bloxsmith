@@ -771,7 +771,8 @@ test.describe('Page tabs, round 3', () => {
     const link = page.locator('[data-problem*="id=ipam%2Fsubnet%2Fo40"] a');
     if (!await link.count()) await page.locator('.ov-more').click();
     await link.click();
-    await expect(page.locator('main h1')).toHaveText('10.40.0.0/24');
+    // The network's name is the page title, in the top bar (UX round 4).
+    await expect(page.locator('.calm-top h1')).toHaveText('10.40.0.0/24');
     await expect(page.locator('main')).toContainText('14 addresses left');
   });
 });

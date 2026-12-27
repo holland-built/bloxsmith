@@ -2,6 +2,7 @@ package dashboard
 
 import (
 	"math"
+	"net/url"
 	"strings"
 )
 
@@ -349,6 +350,23 @@ func portalJob(userName, action string) bool {
 		strings.HasPrefix(letters(action), "delete")
 }
 
+// urlPath is the path of the address a change was sent to, without the host
+// or the query. Some changes (roaming devices) carry no resource ID, and the ID
+// at the end of this path is all there is to find the item by.
+func urlPath(raw string) string {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return ""
+	}
+	if u, err := url.Parse(raw); err == nil {
+		return u.Path
+	}
+	if i := strings.IndexAny(raw, "?#"); i >= 0 {
+		raw = raw[:i]
+	}
+	return raw
+}
+
 // normAudit is norm_audit (server.py:3348).
 func normAudit(raw []any) []map[string]any {
 	out := make([]map[string]any, 0, len(raw))
@@ -400,6 +418,7 @@ func normAudit(raw []any) []map[string]any {
 			"resource_name": orStr(l["resource_name"], ""),
 			"resource_id":   orStr(l["resource_id"], ""),
 			"resource_desc": orStr(l["resource_desc"], ""),
+			"resource_path": urlPath(getStr(l["http_url"])),
 			"result":        result,
 		})
 	}
