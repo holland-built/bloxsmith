@@ -254,7 +254,7 @@ test('A zone name opens the records of that zone in its own view in one press, a
   await expect(zoneRows(page).first()).toContainText('outside');
 });
 
-test('4: task 10 previews the exact record in five presses from Overview, for the zone that was picked', async ({ page }) => {
+test('4: task 10 previews the exact record in four presses from Overview, for the zone that was picked', async ({ page }) => {
   await world(page);
   const asked: string[] = []; const sent: Record<string, unknown>[] = [];
   await page.route('**/api/dns/zones*', (r) => r.fulfill(json({ views: [], zones: ZONES.map((z) => ({ id: z.id, fqdn: z.fqdn, view: z.view })) })));
@@ -267,10 +267,10 @@ test('4: task 10 previews the exact record in five presses from Overview, for th
   await go(zoneRow(page, 'lab.example', 'outside').getByRole('link').first());
   await go(page.getByRole('button', { name: 'Edit or delete', exact: true }).first());
   const value = page.getByLabel('Value', { exact: true }).first();
-  await go(value);
-  await value.fill('192.0.2.20');
+  await expect(value).toBeFocused(); // no press into the box is needed
+  await page.keyboard.type('192.0.2.20');
   await go(page.getByRole('button', { name: 'Preview', exact: true }).first());
-  expect(presses).toBe(5);
+  expect(presses).toBe(4);
   await expect.poll(() => sent.length).toBe(1);
   expect(JSON.stringify(sent[0])).toMatch(/dry/); // a preview only
   expect(sent[0]).toMatchObject({ id: 'dns/record/www', value: '192.0.2.20' });

@@ -1,9 +1,12 @@
 import { test, expect } from './fixtures';
 import type { Locator, Page, Route } from '@playwright/test';
+import { pickOption } from './pick-option';
 import { addressItem, dataPayload, installBaselineWorld, recordItem } from './page-fixtures';
 
-// The owner's rule: two clicks at most to anything on DNS and Addresses. The
-// final button that makes the change is the safety confirm, and is not counted.
+// The owner's rule: two clicks at most to anything on DNS and Addresses, from
+// the page the thing is on. The final button that makes the change is the safety
+// confirm, and is not counted. Boxes are typed in with the keyboard only, and only
+// where the focus already is, so a click into a box would be counted.
 // Sample data only: every write is answered here.
 
 test.use({ viewport: { width: 1440, height: 900 } });
@@ -110,12 +113,15 @@ test('add another type of record: 2 clicks, and the arrow keys pick the type too
   await button(page, 'Add record').click();
   const type = (name: string) => form(page).getByRole('radio', { name, exact: true });
   await type('MX').click();
-  await box(form(page), 'Name').fill('@');
-  await box(form(page), 'Value').fill('10 mail.example.com.');
+  await expect(box(form(page), 'Name')).toBeFocused();
+  await page.keyboard.type('@');
+  await page.keyboard.press('Tab');
+  await page.keyboard.type('10 mail.example.com.');
   await within(page, 2, button(form(page), 'Create'));
   await type('MX').focus();
   await page.keyboard.press('ArrowRight');
   await expect(type('SRV')).toBeChecked();
+  await expect(type('SRV')).toBeFocused();
   // The ring is on the button a person sees, not on the hidden radio.
   expect(await type('SRV').evaluate((el) => getComputedStyle(el.closest('label')!).outlineStyle)).toBe('solid');
   await page.keyboard.press('ArrowLeft');
@@ -126,31 +132,80 @@ test('add another type of record: 2 clicks, and the arrow keys pick the type too
   expect(sent[0]).toMatchObject({ type: 'MX', name_in_zone: '@' });
 });
 
-test('edit a record: 2 clicks, then a confirm with the old and new value', async ({ page }) => {
+// The same job started one page earlier, on the list of zones, takes the click
+// that opens the zone as well.
+for (const [from, at, n] of [['the zone\'s page', ZONE_AT, 2], ['the zone list', '/#dns', 3]] as const) {
+  const openRow = async (page: Page) => {
+    await page.goto(at);
+    if (at === '/#dns') await page.locator('.quick-zones').getByRole('link', { name: 'corp.example.com', exact: true }).click();
+    const row = page.locator('[data-record-row]');
+    await button(row, 'Edit or delete').click();
+    await expect(row.getByLabel('Value')).toBeFocused();
+    return row;
+  };
+  test(`edit a record from ${from}: ${n} clicks, then a confirm with the old and new value`, async ({ page }) => {
+    const { sent } = await world(page);
+    const row = await openRow(page);
+    await page.keyboard.type('192.0.2.45'); // typed over the old value
+    await button(row, 'Preview').click();
+    await within(page, n, button(row, 'Make this change'));
+    const review = row.locator('[data-write-preview]');
+    for (const said of ['vpn', '192.0.2.44', '192.0.2.45', 'internal']) await expect(review).toContainText(said);
+    expect(sent).toEqual([]);
+    await button(row, 'Make this change').click();
+    await expect.poll(() => sent).toEqual([{ id: REC.id, expected: { value: '192.0.2.44', ttl: 300, comment: 'HQ gateway' }, value: '192.0.2.45', dry: false, account: HERE }]);
+  });
+
+  test(`delete a record from ${from}: ${n} clicks, then a confirm that names it and its DNS view`, async ({ page }) => {
+    const { sent } = await world(page);
+    const row = await openRow(page);
+    await button(row, 'Delete').click();
+    await within(page, n, button(row, 'Confirm delete'));
+    const step = row.getByRole('group', { name: /This deletes/ });
+    for (const said of ['A vpn', '192.0.2.44', 'internal']) await expect(step).toContainText(said);
+    expect(sent).toEqual([]);
+    await button(row, 'Confirm delete').click();
+    await expect.poll(() => sent).toEqual([{ kind: 'dns_record', id: REC.id, dry: false, confirm: 'code-1', account: HERE }]);
+  });
+}
+
+test('only one confirm is open: Delete closes the edit\'s, and Cancel brings back what was typed', async ({ page }) => {
   const { sent } = await world(page);
   await page.goto(ZONE_AT);
   const row = page.locator('[data-record-row]');
   await button(row, 'Edit or delete').click();
   await row.getByLabel('Value').fill('192.0.2.45');
   await button(row, 'Preview').click();
-  await within(page, 2, button(row, 'Make this change'));
-  const review = row.locator('[data-write-preview]');
-  for (const said of ['vpn', '192.0.2.44', '192.0.2.45', 'internal']) await expect(review).toContainText(said);
+  await expect(button(row, 'Make this change')).toBeEnabled();
+  await button(row, 'Delete').click();
+  await expect(button(row, 'Confirm delete')).toBeVisible();
+  await expect(button(row, 'Make this change')).toHaveCount(0);
+  await expect(row.locator('[data-write-preview]')).toHaveCount(0);
+  await expect(row.getByLabel('Value')).toBeHidden();
+  await row.getByRole('group', { name: /This deletes/ }).getByRole('button', { name: 'Cancel', exact: true }).click();
+  await expect(button(row, 'Confirm delete')).toHaveCount(0);
+  await expect(row.getByLabel('Value')).toHaveValue('192.0.2.45');
+  await expect(button(row, 'Delete')).toBeFocused();
+  // The edit's own confirm needs a fresh preview.
+  await expect(button(row, 'Make this change')).toHaveCount(0);
   expect(sent).toEqual([]);
 });
 
-test('delete a record: 2 clicks, then a confirm that names it and its DNS view', async ({ page }) => {
-  const { sent } = await world(page);
-  await page.goto(ZONE_AT);
-  const row = page.locator('[data-record-row]');
-  await button(row, 'Edit or delete').click();
-  await button(row, 'Delete').click();
-  await within(page, 2, button(row, 'Confirm delete'));
-  const step = row.getByRole('group', { name: /This deletes/ });
-  for (const said of ['A vpn', '192.0.2.44', 'internal']) await expect(step).toContainText(said);
-  expect(sent).toEqual([]);
-  await button(row, 'Confirm delete').click();
-  await expect.poll(() => sent).toEqual([{ kind: 'dns_record', id: REC.id, dry: false, confirm: 'code-1', account: HERE }]);
+test('another zone picked from a long list is checked again before Create can send it', async ({ page }) => {
+  const zones = Array.from({ length: 12 }, (_, i) => ({ id: `dns/auth_zone/n${i}`, fqdn: `zone-${i}.example.com.`, view: ZONE.view }));
+  const { sent, checks } = await world(page, { zones });
+  await page.goto('/#automate?job=dns&name_in_zone=www&value=192.0.2.9&ttl=600');
+  await expect(box(form(page), 'TTL in seconds (optional)')).toHaveValue('600');
+  const zone = form(page).getByRole('combobox', { name: 'Zone', exact: true });
+  await pickOption(zone, { value: zones[1].id });
+  await expect(button(form(page), 'Create')).toBeEnabled();
+  await pickOption(zone, { value: zones[2].id });
+  await expect.poll(() => checks.at(-1)?.zone_id).toBe(zones[2].id);
+  await expect(button(form(page), 'Create')).toBeEnabled();
+  await button(form(page), 'Create').dblclick();
+  await expect(form(page)).toContainText('Created the A record www.zone-2.example.com');
+  expect(sent).toEqual([{ zone_id: zones[2].id, name_in_zone: 'www', type: 'A', value: '192.0.2.9', ttl: 600, dry: false, account: HERE }]);
+  expect(checks.map((c) => c.zone_id)).toEqual([zones[1].id, zones[2].id]);
 });
 
 test('reserve an IP: 2 clicks', async ({ page }) => {

@@ -55,7 +55,7 @@ test('the full address form keeps Apply off for a read-only account', async () =
     const scope = {
       ro: true, flow: { runApply: () => { writes++ } }, target: 'subnet', space: 'space', dnsIncomplete: false,
       device: false, macOk: true, subnetsApi: {}, subnets: [], block: '', want: 1, name: 'printer', zone: 'zone', mac: '',
-      zoneId: 'zone', value: '10.0.0.1', owner: 'printer', ptr: false, plan: { lines: [] }, body: () => ({}),
+      zoneId: 'zone', value: '10.0.0.1', owner: 'printer', ptr: false, plan: { lines: [] }, stale: false, body: () => ({}),
       changesLabel: () => 'Apply', tickedCount: () => 1,
     }
     const props = runInNewContext(`(${object})`, scope)

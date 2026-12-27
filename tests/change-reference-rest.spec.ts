@@ -143,20 +143,23 @@ for (const otherRow of [false, true]) test(`one reference box when Self-Service 
   const confirm = panel.getByRole('button', { name: 'Confirm delete', exact: true });
   await expect(confirm).toBeVisible();
   await expect(box).toHaveCount(1);
-  // The open edit keeps what was typed; only its box steps aside.
-  if (!otherRow) await expect(panel.getByLabel('Comment', { exact: true })).toHaveValue('changed');
+  // One confirm at a time: the open edit steps aside with what was typed.
+  await expect(panel.getByLabel('Comment', { exact: true })).toBeHidden();
+  await expect(panel.getByRole('button', { name: 'Make this change', exact: true })).toHaveCount(0);
   await expect(confirm).toBeDisabled();
   await box.fill(REF);
   await expect(confirm).toBeEnabled();
-  await del.click();
+  await panel.getByRole('group', { name: /This deletes/ }).getByRole('button', { name: 'Cancel', exact: true }).click();
   await expect(confirm).toHaveCount(0);
   if (otherRow) {
     // The next preview's one box keeps the reference typed in the confirm.
     await panel.getByLabel('Comment', { exact: true }).fill('again');
-    await panel.getByRole('button', { name: 'Preview', exact: true }).click();
   } else {
+    // What was typed is back; its confirm needs a fresh preview.
     await expect(panel.getByLabel('Comment', { exact: true })).toHaveValue('changed');
+    await expect(box).toHaveCount(0);
   }
+  await panel.getByRole('button', { name: 'Preview', exact: true }).click();
   await expect(box).toHaveCount(1);
   await expect(box).toBeVisible();
   await expect(box).toHaveValue(REF);

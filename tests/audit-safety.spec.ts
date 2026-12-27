@@ -111,11 +111,14 @@ test('2. pressing Delete twice never deletes', async ({ page }) => {
   const live = await stubDelete(page);
   const card = await openRecords(page);
   const row = rowOf(card, RECORD.dns_rdata);
-  await askDelete(row);
+  await row.getByRole('button', { name: 'Edit or delete', exact: true }).click();
+  const at = (await row.getByRole('button', { name: 'Delete', exact: true }).boundingBox())!;
+  const press = () => page.mouse.click(at.x + at.width / 2, at.y + at.height / 2);
+  await press();
+  await press();
   await expect(row.getByRole('button', { name: 'Confirm delete' })).toBeVisible();
-  // The second press closes the confirm; it never deletes.
-  await row.getByRole('button', { name: 'Delete', exact: true }).click();
-  await expect(row.getByRole('button', { name: 'Confirm delete' })).toHaveCount(0);
+  // A press in the same place once the confirm is open does not land on it.
+  await press();
   await page.waitForTimeout(200);
   expect(live).toHaveLength(0);
 });

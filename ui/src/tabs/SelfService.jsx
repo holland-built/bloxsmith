@@ -16,6 +16,7 @@ import TextInput from '../components/ax/TextInput.jsx'
 import ItemLink from '../components/ItemLink.jsx'
 import ScrollBox from '../components/ScrollBox.jsx'
 import { lazy, Suspense, useEffect, useEffectEvent, useId, useMemo, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import { RECORDS_TITLE_EVENT, recordsTitle } from '../lib/automateJobs.js'
 import { dotParts } from '../lib/dotBreaks.js'
 import { failureText, isNoPermission, NO_PERMISSION, SHARE_PICKER, useApi } from '../lib/api.js'
@@ -127,6 +128,7 @@ export function AllocatePanel({ start = {}, ro = false, account, onRestart }) {
   }, [zones, start.dns_zone, zoneId])
 
   const flow = useWriteFlow('/api/selfservice/allocate', 'ip', account)
+  const macError = useId() // two of these forms can be on one page (Ask AI)
 
   const spaces = spacesApi.data?.spaces ?? []
   const blocks = blocksApi.data?.blocks ?? []
@@ -220,17 +222,7 @@ export function AllocatePanel({ start = {}, ro = false, account, onRestart }) {
   const device = deviceOn
   const macOk = /^([0-9a-f]{2}[:-]){5}[0-9a-f]{2}$/i.test(mac.trim())
   const macBad = mac.trim() !== '' && !macOk
-  // Reserve takes the exact address the preview showed, so what is reserved is
-  // what was previewed; the server refuses if it was taken meanwhile.
-  const previewed = flow.stale ? '' : flow.previewReply?.fixed_address?.address || ''
   const rtype = String(targetSubnet?.address || '').includes(':') ? 'AAAA' : 'A'
-  // A changed form hides the preview: it no longer says what would be sent.
-  const reply = flow.status === 'previewed' && !flow.stale ? flow.previewReply : null
-  // The preview's lines, and the same ticks decide what Make sends: an
-  // unticked DNS name is left out of the request, and the reverse record is
-  // asked for only when ticked and a reverse zone can hold it.
-  const plan = allocateLines({ reply, subnet: targetSubnet, name: name.trim(), mac: mac.trim(), dnsName, zone, rtype, ticks,
-    spaceName: (spaces.find((s) => s.id === space) || {}).name || space })
   // Preview always asks with the DNS name, so its line can be offered.
   const wantDns = (apply) => !!dnsName && (!apply || plan.dnsOn)
   const body = (apply) => ({
@@ -240,6 +232,18 @@ export function AllocatePanel({ start = {}, ro = false, account, onRestart }) {
     ...(wantDns(apply) ? { dns: { zone_id: zoneId, name: name.trim(), type: rtype, ...(apply && plan.ptrOn ? { create_ptr: true } : {}) } } : {}),
     ...(device ? { dhcp: { mac: mac.trim(), name: name.trim(), ...(apply && previewed ? { address: previewed } : {}) } } : {}),
   })
+  // A changed form hides the preview: it no longer says what would be sent. A
+  // link that fills in a field late changes it too.
+  const stale = flow.stale || (flow.status === 'previewed' && !flow.covers(body(false)))
+  const reply = flow.status === 'previewed' && !stale ? flow.previewReply : null
+  // Reserve takes the exact address the preview showed, so what is reserved is
+  // what was previewed; the server refuses if it was taken meanwhile.
+  const previewed = reply?.fixed_address?.address || ''
+  // The preview's lines, and the same ticks decide what Make sends: an
+  // unticked DNS name is left out of the request, and the reverse record is
+  // asked for only when ticked and a reverse zone can hold it.
+  const plan = allocateLines({ reply, subnet: targetSubnet, name: name.trim(), mac: mac.trim(), dnsName, zone, rtype, ticks,
+    spaceName: (spaces.find((s) => s.id === space) || {}).name || space })
 
   // One set of props for both halves of the Preview/Apply flow, so the button
   // under the inputs and the Allocate beside the preview never disagree.
@@ -247,7 +251,7 @@ export function AllocatePanel({ start = {}, ro = false, account, onRestart }) {
     applyDisabled: ro,
     applyNote: 'This account is look only, so Apply is off.',
     status: flow.status,
-    stale: flow.stale,
+    stale,
     disabled: !target || dnsIncomplete || (device && !macOk),
     needs: [
       !space && 'pick an IP space',
@@ -324,11 +328,11 @@ export function AllocatePanel({ start = {}, ro = false, account, onRestart }) {
                 onChange={(e) => { setMac(e.target.value); flow.markStale() }}
                 placeholder="e.g. aa:bb:cc:dd:ee:ff"
                 aria-invalid={macBad}
-                aria-describedby={macBad ? 'ss-mac-error' : undefined}
+                aria-describedby={macBad ? macError : undefined}
               />
             </Field>
             {/* A bad MAC says why under the box, in red, linked to it (DESIGN.md Fields). */}
-            {macBad && <FieldError id="ss-mac-error">Six pairs of letters or digits, like aa:bb:cc:dd:ee:ff.</FieldError>}
+            {macBad && <FieldError id={macError}>Six pairs of letters or digits, like aa:bb:cc:dd:ee:ff.</FieldError>}
             </div>
             {!macBad && <p className="text-note text-muted self-end">Preview checks this device has no reservation yet.</p>}
           </div>
@@ -379,7 +383,7 @@ export function AllocatePanel({ start = {}, ro = false, account, onRestart }) {
         ) : !flow.message && <FormHint missing={spacesApi.error && spaces.length === 0 && 'IP spaces'}>Pick a space and press Preview to see which address you would get. Nothing is taken until you press the button that appears after Preview.</FormHint>)}
       </PreviewApply>}
       {/* The recipes take one address and nothing else, so they are offered only for that. */}
-      {flow.status === 'previewed' && !flow.stale && !dnsOn && !device && (
+      {reply && !dnsOn && !device && (
         <div className="mt-3"><Suspense><CopyRecipe job="ip" input={{ space, subnet_id: target, name: name.trim() }} /></Suspense></div>
       )}
     </section>
@@ -566,6 +570,7 @@ export function ManageRecordsPanel({ start = {}, ro = false, zone: own, made = 0
   const [ttl, setTtl] = useState('')
   const [comment, setComment] = useState('')
   const [held, setHeld] = useState(null) // snapshot taken at Preview time
+  const checkedBody = useRef('') // what that Preview asked about
   const previewedOn = useRef() // the account that Preview was made for; the server refuses Update on any other
   const [status, setStatus] = useState('idle')
   const [stale, setStale] = useState(false)
@@ -591,15 +596,26 @@ export function ManageRecordsPanel({ start = {}, ro = false, zone: own, made = 0
     setStatus('idle'); setPreview(null); setStale(false); setHeld(null); setMessage(null)
   })
 
-  function closeEdit() {
+  function closePreview() {
     previewRef.current += 1
-    setEditingId(null)
-    setStatus('idle'); setPreview(null); setHeld(null); setConflict(false)
+    setStatus('idle'); setStale(false); setPreview(null); setHeld(null); setMessage(null)
+  }
+
+  function closeEdit() {
+    closePreview()
+    setEditingId(null); setConflict(false)
   }
 
   function markStale() {
     if (status === 'previewed') setStale(true)
     if (status === 'busy') editedWhileBusy.current = true
+  }
+
+  // Edit is one press, then typing: the value is ready to type over.
+  const valueBox = useRef(null)
+  function pressEdit(row) {
+    flushSync(() => startEdit(row))
+    valueBox.current?.querySelector('input')?.select()
   }
 
   function startEdit(row) {
@@ -685,14 +701,17 @@ export function ManageRecordsPanel({ start = {}, ro = false, zone: own, made = 0
     if (!row) return
     const snapshot = { value: row.dns_rdata, ttl: row.ttl, comment: row.comment }
     const mine = ++previewRef.current
+    const body = buildBody(snapshot)
+    checkRef.current += 1 // one confirm at a time: a Delete still being checked does not open
     change.clear()
     setHeld(snapshot)
+    checkedBody.current = JSON.stringify(body)
     editedWhileBusy.current = false
     setStatus('busy'); setError(null); setMessage(null)
     tokenFetch('/api/dns/records', {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ...buildBody(snapshot), dry: true }),
+      body: JSON.stringify({ ...body, dry: true }),
     })
       .then(async (r) => {
         const j = await r.json().catch(() => ({}))
@@ -719,6 +738,9 @@ export function ManageRecordsPanel({ start = {}, ro = false, zone: own, made = 0
   // silently committing against a record that moved under us.
   function runApply() {
     if (!held || ro) return
+    const body = buildBody(held)
+    // Only what the preview was made for goes out, however the fields changed.
+    if (JSON.stringify(body) !== checkedBody.current) { setStale(true); return }
     const editing = records.find((r) => r.id === editingId)
     if (!editing || !change.start()) return
     const what = `Change DNS record ${recordSaid(editing)}`
@@ -753,7 +775,7 @@ export function ManageRecordsPanel({ start = {}, ro = false, zone: own, made = 0
         return tokenFetch('/api/dns/records', {
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ ...buildBody(held), dry: false, account: previewedOn.current }),
+          body: JSON.stringify({ ...body, dry: false, account: previewedOn.current }),
         }).then(async (r) => {
           const sent = await r.json().catch(() => null)
           const j2 = sent ?? {}
@@ -766,11 +788,10 @@ export function ManageRecordsPanel({ start = {}, ro = false, zone: own, made = 0
           setEditingId(null)
           setPanelMessage('DNS record updated.')
           change.end({ what, tone: 'ok', text: 'DNS record updated.' }, { made: true })
-          const b = buildBody(held)
           patchMore(paged, editingId, {
-            ...(b.value !== undefined && { dns_rdata: b.value }),
-            ...(b.ttl !== undefined && { ttl: b.ttl === '' ? null : b.ttl }),
-            ...(b.comment !== undefined && { comment: b.comment }),
+            ...(body.value !== undefined && { dns_rdata: body.value }),
+            ...(body.ttl !== undefined && { ttl: body.ttl === '' ? null : body.ttl }),
+            ...(body.comment !== undefined && { comment: body.comment }),
           })
           recordsApi.refetch()
           // The update was already sent, so this is not a failed re-check.
@@ -799,9 +820,9 @@ export function ManageRecordsPanel({ start = {}, ro = false, zone: own, made = 0
   useOnPartOff('automation', closeConfirm)
 
   function handleDeleteClick(row) {
-    if (armedId === row.id) { closeConfirm(); return }
     {
-      // A box already open stays, with its Cancel, until this check has ended.
+      // One confirm at a time: the edit's goes, and what was typed stays for Cancel.
+      closePreview()
       setDeleteError(null)
       setPanelMessage(null)
       change.clear()
@@ -961,7 +982,7 @@ export function ManageRecordsPanel({ start = {}, ro = false, zone: own, made = 0
                       {editable ? (
                         // Delete is inside Edit, so it never sits beside Edit to be pressed by mistake.
                         // Closing the form also stops a Delete started from it.
-                        <Button disabled={change.sending || paged.api.kept} onClick={() => { if (isEditing) { closeConfirm(); closeEdit() } else startEdit(row) }} aria-expanded={isEditing} label={isEditing ? 'Cancel' : 'Edit or delete'} />
+                        <Button disabled={change.sending || paged.api.kept} onClick={() => { if (isEditing) { closeConfirm(); closeEdit() } else pressEdit(row) }} aria-expanded={isEditing} label={isEditing ? 'Cancel' : 'Edit or delete'} />
                       ) : (
                         <span className="text-note text-dim">look only type</span>
                       )}
@@ -972,14 +993,15 @@ export function ManageRecordsPanel({ start = {}, ro = false, zone: own, made = 0
                       <div className="flex flex-col">
                         <ConfirmStep warn takeFocus yesLabel="Confirm delete" yesDisabled={!!ro || change.stuck} note={ro ? `${ro}, so the final Delete is off.` : undefined}
                           extra={<Facts two items={[['DNS zone', zoneSaid], ['DNS view', armed.item.scope], ['Name', bare(armed.item.value)], ['Type', armed.item.type], ['Value', orNone(armed.item.data)], ['TTL', ttlSaid(armed.ttl)], ['Comment', orNone(armed.comment)], ['What is removed', 'Only this DNS record']]} />}
-                          onYes={() => confirmDeleteRow(row)} onCancel={() => closeConfirm()}>
+                          onYes={() => confirmDeleteRow(row)} onCancel={() => flushSync(closeConfirm)}>
                           {armLabel}
                         </ConfirmStep>
                       </div>
                     )}
+                    {/* While Delete asks, the edit is out of sight with what was typed. */}
                     {isEditing && (
-                      <div className="mt-2 flex flex-col gap-2">
-                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                      <div className="mt-2 flex flex-col gap-2" hidden={isArmed}>
+                        <div ref={valueBox} className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                           <Field label="Value">
                             <TextInput {...MACHINE_TEXT} className={inputCls} value={value} onChange={(e) => { setValue(e.target.value); markStale() }} />
                           </Field>
@@ -1027,8 +1049,7 @@ export function ManageRecordsPanel({ start = {}, ro = false, zone: own, made = 0
                         </PreviewApply>
                         {conflict && !change.sending && <div><Button disabled={status === 'busy'} onClick={() => readRecord(row)} label="Read this record again" /></div>}
                         <div className="border-t border-border pt-2">
-                          {/* The form stays open, so cancelling the Delete keeps what was typed. */}
-                          <Button disabled={change.sending || paged.api.kept || status === 'busy'} aria-expanded={isArmed} onClick={() => handleDeleteClick(row)} label="Delete" />
+                          <Button disabled={change.sending || paged.api.kept || status === 'busy'} onClick={() => handleDeleteClick(row)} label="Delete" />
                         </div>
                       </div>
                     )}
