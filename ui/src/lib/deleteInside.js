@@ -8,7 +8,7 @@
 import { insideRows } from './insideRows.js'
 import { KIND_WORDS } from './kindWords.js'
 import { authFetch } from './authFetch.js'
-import { checkedName, noNameText } from './deleteWords.js'
+import { checkedName, checkedPlace, noNameText } from './deleteWords.js'
 import { checkFailText, runBatch } from './undoAll.js'
 
 // The kinds that can hold things, and so get the button.
@@ -91,17 +91,17 @@ export async function planInside(container, check) {
     } else if (r.data.blocked) {
       // Kept for the check below: it may hold only things this plan deletes first.
       const held = completeInside(r.data) ? insideRows(r.data).items.map((x) => x.id) : null
-      rows.push({ ...base, name: said ? cap(said) : it.name, made: r.data.made === true, fate: 'stays', why: r.data.blocked, code: (said && r.data.confirm) || '', holds: held })
+      rows.push({ ...base, name: said ? cap(said + checkedPlace(it.kind, r.data)) : it.name, made: r.data.made === true, fate: 'stays', why: r.data.blocked, code: (said && r.data.confirm) || '', holds: held })
     } else if (!said) {
       rows.push({ ...base, fate: 'stays', why: noNameText(it.kind), code: '' })
     } else {
-      rows.push({ ...base, name: cap(said), made: r.data.made === true, changed: r.data.changed === true, fate: 'will', why: '', code: r.data.confirm || '' })
+      rows.push({ ...base, name: cap(said + checkedPlace(it.kind, r.data)), made: r.data.made === true, changed: r.data.changed === true, fate: 'will', why: '', code: r.data.confirm || '' })
     }
   }
   // The container goes last. Its own check still refuses while things are in
   // it; its code does not depend on that, and it is checked again at its turn.
   const cname = checkedName(container.kind, container.id, c.data)
-  rows.push({ key: `${container.kind}\u0000${container.id}`, kind: container.kind, id: container.id, name: cap(cname || KIND_WORDS[container.kind]),
+  rows.push({ key: `${container.kind}\u0000${container.id}`, kind: container.kind, id: container.id, name: cap((cname || KIND_WORDS[container.kind]) + checkedPlace(container.kind, c.data)),
     made: c.data.made === true, changed: c.data.changed === true, ...(cname ? { fate: 'will', why: '', code: c.data.confirm || '' } : { fate: 'stays', why: noNameText(container.kind), code: '' }), account: c.data.account, called: calledIn(c.data), container: true,
     holds: list.map((x) => x.id) })
   // A listed container whose contents are all in the plan (they go first) stays

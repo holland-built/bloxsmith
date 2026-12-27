@@ -359,6 +359,18 @@ func TestMadeDelete_RuleRemovalKeepsEveryOtherRuleAndRefusesAChangedPolicy(t *te
 	if len(f.wrote()) != 0 {
 		t.Fatalf("writes = %v, want none", f.wrote())
 	}
+	// The policy is renamed after the preview: the person confirmed another name.
+	_, pre = madePost(t, d, map[string]any{"kind": "policy_rule", "id": id, "dry": true})
+	f.mu.Lock()
+	was := f.policy["name"]
+	f.policy["name"] = "renamed"
+	f.mu.Unlock()
+	if code, _ := madePost(t, d, map[string]any{"kind": "policy_rule", "id": id, "dry": false, "confirm": pre["confirm"]}); code != 409 {
+		t.Fatalf("code %d, want 409 for a policy renamed since the preview", code)
+	}
+	f.mu.Lock()
+	f.policy["name"] = was
+	f.mu.Unlock()
 	_, pre = madePost(t, d, map[string]any{"kind": "policy_rule", "id": id, "dry": true})
 	code, res := madePost(t, d, map[string]any{"kind": "policy_rule", "id": id, "dry": false, "confirm": pre["confirm"]})
 	if code != 200 || res["ok"] != true {

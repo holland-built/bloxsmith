@@ -505,6 +505,9 @@ func (d *Deps) madeDelete(w http.ResponseWriter, r *http.Request, b map[string]a
 	// for a rule the ledger match alone decides.
 	made := found && (kind == "policy_rule" || obj.Look == "" || obj.Look == st.look)
 	bound := strings.Join([]string{st.look, st.ver, st.item.Value, st.item.Name, st.item.ScopeID, st.item.Scope}, "\x00")
+	if kind == "policy_rule" {
+		bound += "\x00" + st.label // the policy and list names shown: they can change while the ID does not
+	}
 	confirm := confirmCode(tenant, kind, id, bound, made)
 	out := map[string]any{"kind": kind, "id": id, "label": st.label, "made": made,
 		"changed": found && !made, "gone": st.gone, "blocked": st.blocked}

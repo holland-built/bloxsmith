@@ -300,6 +300,15 @@ test('planInside: a row shows the name its own check gave with the code, not the
   assert.deepEqual([p.rows[0].name, p.rows[0].code, p.rows[0].fate], ['Network 10.9.0.0/24 (servers)', 'c-ipam/subnet/n1', 'will'])
 })
 
+test('planInside: two zones of one name in two DNS views are told apart', async () => {
+  const zones = [['z1', 'corporate'], ['z2', 'lab']]
+  const check = async (kind, id) => ({ ok: true, status: 200, data: { ok: true, gone: false, made: true, changed: false, confirm: `c-${id}`, ...(kind === 'address_block'
+    ? { label: '10.1.0.0/16', item: { value: '10.1.0.0/16', scope: 'demo' }, blocked: 'This address block still holds 2 reverse DNS zone(s), so it was not deleted.', inside: zones.map(([z]) => ({ kind: 'dns_zone', id: `dns/auth_zone/${z}`, label: '1.10.in-addr.arpa', made: true })) }
+    : { label: '1.10.in-addr.arpa', item: { value: '1.10.in-addr.arpa', scope: zones.find(([z]) => id.endsWith(z))[1] }, blocked: '' }) } })
+  const p = await planInside({ kind: 'address_block', id: 'ipam/address_block/b' }, check)
+  assert.deepEqual(p.rows.map((r) => r.name), ['DNS zone 1.10.in-addr.arpa in DNS view corporate', 'DNS zone 1.10.in-addr.arpa in DNS view lab', 'Address block 10.1.0.0/16 in IP space demo'])
+})
+
 test('planInside: an item its own check gives no name for stays, says why, and has no code', async () => {
   for (const label of ['', undefined, 'ipam/subnet/n1']) {
     const p = await planInside({ kind: 'ip_space', id: 'ipam/ip_space/sp' }, answers({ label, blocked: '' }))
