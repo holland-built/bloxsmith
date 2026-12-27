@@ -9,7 +9,7 @@ import UpdatedPill from './UpdatedPill.jsx'
 import Button from '../components/ax/Button.jsx'
 import { KeepPlace } from '../components/PageFolds.jsx'
 import PageTabs from '../components/PageTabs.jsx'
-import { eventNames, nothingLine, riskRank as sevRank, sayList } from '../lib/securityEvents.js'
+import { eventNames, listsPart, nothingLine, riskRank as sevRank, sayList } from '../lib/securityEvents.js'
 import { useChartTheme, Card, CardGrid, Empty, hiddenPanelGroup, Skeleton, FeedUnavailable } from '../components/ui.jsx'
 import { fmtShortDay } from '../lib/chartFormat.js'
 import Chart, { ChartLoading } from '../components/Chart.jsx'
@@ -88,6 +88,10 @@ export default function Security({ pages = [] }) {
   const params = useHashParams()
   const landing = params.severity === 'high' || params.risk === 'high'
   const landingHub = useHeld(useApi(landing ? '/api/hub/security?severity=high' : null))
+  // The plain read lists only the newest 50 of up to 5,000 counted events. A
+  // filter on Requests has to look through them all, so it asks for them once.
+  const [filtering, setFiltering] = useState(false)
+  const allHub = useHeld(useApi(filtering && !landing && listsPart(hub.data) ? '/api/hub/security?list=all' : null))
   const threats = useApi('/api/csp/threats', { poll: 30000 })
   const lookalikes = useApi('/api/lookalikes')
   // Axur is a separate vendor, deliberately polled far slower than the CSP
@@ -122,16 +126,21 @@ export default function Security({ pages = [] }) {
   const serious = Array.isArray(landingHub.data?.events) ? landingHub.data.events : NO_ROWS
   const ids = useMemo(() => names.current('plain', events), [events])
   const seriousIds = useMemo(() => names.current('high', serious), [serious])
+  // An older copy is no use to a filter: the newest 50 are searched instead, and that is said.
+  const restFailed = allHub.dead || allHub.old
+  const whole = filtering && !landing && !restFailed && Array.isArray(allHub.data?.events) ? allHub.data.events : null
+  const wholeIds = useMemo(() => (whole ? names.current('all', whole) : null), [whole])
 
   const hubFailed = hub.dead ? NOT_READ : hub.old ? 'Older reading' : null
   const surfaceDead = [exposedHostnames, exposedIps].filter((f) => !f.loading && ((f.error && !f.data) || f.data?.availability === 'error')).length
-  const at = hub.readAtRef.current
+  const listAt = (whole ? allHub : hub).readAtRef.current
   const fromHub = hiddenPanelGroup({
     ...SERVICE_GROUPS.threatDefense,
     state: owned,
     children: [
-      <SecurityList key="security-list" hub={landing ? landingHub : hub} events={landing ? serious : events} ids={landing ? seriousIds : ids}
-        landing={landing} acks={acks} setAcks={setAcks} checked={at ? whenRead(at) : null} covered={eventsCovered((landing ? landingHub : hub).data)}
+      <SecurityList key="security-list" hub={landing ? landingHub : whole ? allHub : hub} events={landing ? serious : whole ?? events} ids={landing ? seriousIds : wholeIds ?? ids}
+        onFilter={setFiltering} part={!landing && listsPart((whole ? allHub : hub).data)} reading={!whole && !restFailed}
+        landing={landing} acks={acks} setAcks={setAcks} checked={listAt ? whenRead(listAt) : null} covered={eventsCovered((landing ? landingHub : whole ? allHub : hub).data)}
         links={[['Risky names', '#protected-names']].filter(([, href]) => pages.some((p) => p.id === href.slice(1)))} />,
       <SeverityHero key="security-threat-events" panelId="security-threat-events" hub={hub} events={events} />,
     ],

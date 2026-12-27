@@ -107,9 +107,9 @@ test('8: Blocked and Logged can be listed on their own, and typing blocked finds
   await expect(both.locator('td').nth(3)).toHaveText('2 requests');
 });
 
-test('8: on a busy hour the filter box says it looks at the newest events listed', async ({ page }) => {
+test('8: on a busy hour the filter box says how many events it looks through', async ({ page }) => {
   await security(page, hub(EVENTS, { truncated: true, counted: 5000, total: 5000 }));
-  await expect(secList(page).getByLabel('Filter names or devices')).toHaveAttribute('placeholder', 'Filter the newest 3 events');
+  await expect(secList(page).getByLabel('Filter names or devices')).toHaveAttribute('placeholder', 'Filter the newest 5,000 events');
 });
 
 // ---- History ----

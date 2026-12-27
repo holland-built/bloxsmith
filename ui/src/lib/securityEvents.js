@@ -230,9 +230,18 @@ export function responseWords(groups) {
   return [...new Set((groups ?? []).flatMap((g) => g.rows.map((r) => r.response.word)))].sort()
 }
 
-/** The filter box's words: a sample says it looks only at the events listed. */
+const listedOf = (d) => (Number.isFinite(d?.returned) ? d.returned : Array.isArray(d?.events) ? d.events.length : 0)
+
+/** The filter box's words: it looks through every event counted, and says how many when older ones were left out. */
 export function filterPlaceholder(d) {
-  if (!isSample(d)) return 'Filter names or devices'
-  const listed = Number.isFinite(d?.returned) ? d.returned : Array.isArray(d?.events) ? d.events.length : 0
-  return `Filter the newest ${n(listed)} events`
+  return isSample(d) ? `Filter the newest ${n(countedOf(d))} events` : 'Filter names or devices'
+}
+
+/** Whether the answer lists fewer events than its counts cover, so a filter needs the whole list (UX round 5). */
+export const listsPart = (d) => countedOf(d) > listedOf(d)
+
+/** What a filter looked in, when that is not every event counted: said beside the results, so none is not read as never. */
+export function searchedPart(d, loading) {
+  const listed = `the newest ${n(listedOf(d))} of ${n(countedOf(d))} events`
+  return loading ? `Searched ${listed} so far. Checking the rest…` : `Searched only ${listed}. The rest could not be read.`
 }
