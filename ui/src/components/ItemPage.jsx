@@ -17,6 +17,9 @@ import EvidenceList, { StatusTag } from './EvidenceList.jsx'
 import ItemLink from './ItemLink.jsx'
 import { Empty, FeedUnavailable, plainReason, Skeleton } from './ui.jsx'
 import Button from './ax/Button.jsx'
+import DeleteCheck from './DeleteCheck.jsx'
+import RowMenu from './RowMenu.jsx'
+import { deleteEntry } from '../lib/deleteWords.js'
 import HostConfigViewer from './HostConfigViewer.jsx'
 import { hostWord, loadWarnings, troubleshootHost } from '../lib/hostTriage.js'
 import { cacheTime, ISSUE_WHY, issueWord } from '../lib/plainWords.js'
@@ -151,7 +154,7 @@ function ZoneFacts({ r, name }) {
       <DetailList rows={details('zone', r)} />
       {why.map((w) => <p key={w} data-zone-why="" className="text-copy text-muted">{w}</p>)}
       {/* Looking comes before changing: View records leads, Add a DNS record follows (UX round 4). */}
-      <Actions kind="zone" q={name} id={r.id} lead={r.id && !partOff ? { label: 'View records', href: recordsHref({ fqdn: r.fqdn, view: r.view_name || r.view, id: r.id }) } : null} />
+      <Actions kind="zone" q={name} id={r.id} scope={rowScope('zone', r)} lead={r.id && !partOff ? { label: 'View records', href: recordsHref({ fqdn: r.fqdn, view: r.view_name || r.view, id: r.id }) } : null} />
     </div>
   )
 }
@@ -159,17 +162,24 @@ function ZoneFacts({ r, name }) {
 // The same list the right-click menu offers (lib/itemActions.js), less Open:
 // this is the page Open goes to. `children` is a link shown after the first.
 // `lead` ({ label, href }), when given, is the main button, ahead of them all.
-export function Actions({ kind, q, id, space, record, lead, children }) {
+// Delete is not one of the links: it is inside the ••• menu after them, its
+// entry naming the item and its IP space or DNS view (`scope`), and its step
+// opens under the links (UX round 5, A 1). `name` is a network's own name.
+export function Actions({ kind, q, id, space, scope, name, record, lead, children }) {
   const [copied, setCopied] = useState('')
+  const [del, setDel] = useState('') // '', 'open' or 'done'
+  const ro = useReadOnly()
   useGroups() // drawn again when a part is ticked on or off
   const actions = itemActions({ kind, q, id, space }).filter((a) => a.key !== 'open')
   const edit = editRecordHref(record)
   if (edit) actions.push({ key: 'edit', label: 'Edit', href: edit })
-  const remove = deleteHref({ kind, q, id })
-  if (remove) actions.push({ key: 'delete', label: 'Delete', href: remove })
+  // Off with Automation, as the finder it used to open.
+  const entry = deleteHref({ kind, q, id }) ? deleteEntry({ kind, q, id, scope, name }) : null
   if (lead) actions.unshift({ key: 'lead', ...lead })
-  if (!actions.length) return null
+  if (del === 'done' && entry) return <p role="status" data-item-deleted="" className="item-actions text-copy">{entry.done}</p>
+  if (!actions.length && !entry) return null
   return (
+    <>
     <div data-item-actions className="item-actions">
       {actions.map((a, i) => (
         <Fragment key={a.key}>
@@ -194,10 +204,21 @@ export function Actions({ kind, q, id, space, record, lead, children }) {
           {i === 0 && children}
         </Fragment>
       ))}
+      {entry && <RowMenu label={`Actions for ${q}`} items={[{ key: 'delete', label: entry.menu, onClick: () => setDel('open') }]} />}
       <span role="status" className="sr-only">{copied === 'Copied' ? `Copied ${q}` : copied}</span>
     </div>
+    {entry && del === 'open' && (
+      <div className="item-delete" data-item-delete="">
+        <DeleteCheck auto kind={entry.kind} id={entry.id} what={q} entry={entry} ro={ro.off}
+          onCancel={() => setDel('')} onDone={(r) => { if (ownDelete(r, entry.id)) setDel('done') }} />
+      </div>
+    )}
+    </>
   )
 }
+
+// A delete DeleteCheck reports that was this item's own, not one inside it.
+export const ownDelete = (r, id) => !!r?.ok && !!r.data && r.data.ok !== false && (!r.data.id || String(r.data.id).toLowerCase() === String(id).toLowerCase())
 
 export function DetailList({ rows }) {
   return (
@@ -378,7 +399,7 @@ function Item({ kind, q, space, view, id, pick, at, url, api }) {
             <>
               <AddressesLeft name={title} use={networkUse(r.utilization)} />
               <DetailList rows={networkFacts(r, whenRead(at))} />
-              <Actions key={r.id} kind="network" q={title} id={r.id} space={r.space}>
+              <Actions key={r.id} kind="network" q={title} id={r.id} space={r.space} scope={r.space_name || r.space} name={r.name}>
                 <ItemLink kind="network" value={title} id={r.id} space={r.space_name || r.space} className="text-copy underline">Open network</ItemLink>
               </Actions>
             </>
@@ -414,7 +435,7 @@ function Item({ kind, q, space, view, id, pick, at, url, api }) {
       <div className="item-card item-panes">
         <div>
           <AddressesLeft name={name} use={networkUse(only.utilization)} />
-          <Actions kind={kind} q={name} id={only.id} space={only.space} />
+          <Actions kind={kind} q={name} id={only.id} space={only.space} scope={rowScope(kind, only)} name={only.name} />
         </div>
         <DetailList rows={networkFacts(only, whenRead(held.rows[0].at), true)} />
       </div>
@@ -427,7 +448,7 @@ function Item({ kind, q, space, view, id, pick, at, url, api }) {
     content = (
       <div className="item-card">
         <DetailList rows={details(kind, only)} />
-        <Actions kind={kind} q={name} id={only.id} record={kind === 'record' ? only : null} />
+        <Actions kind={kind} q={name} id={only.id} scope={rowScope(kind, only)} record={kind === 'record' ? only : null} />
       </div>
     )
   }

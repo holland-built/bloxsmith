@@ -6,7 +6,11 @@ import DossierPanel from './DossierPanel.jsx'
 import Button from './ax/Button.jsx'
 import { PageTitle } from './kit.jsx'
 import ItemLink from './ItemLink.jsx'
-import ItemPage from './ItemPage.jsx'
+import ItemPage, { ownDelete } from './ItemPage.jsx'
+import DeleteCheck from './DeleteCheck.jsx'
+import RowMenu from './RowMenu.jsx'
+import { addressEntries } from '../lib/deleteWords.js'
+import { useReadOnly } from '../lib/writeTarget.js'
 import WebsiteCheck from './WebsiteCheck.jsx'
 import { useGroups } from '../lib/groups.js'
 import { deleteHref, itemActions } from '../lib/itemActions.js'
@@ -961,16 +965,23 @@ export default function DossierPage() {
 }
 
 // What you can do next with the thing searched for: the same actions an item
-// page offers. An IP can be looked up in the delete finder.
-function SearchActions({ q }) {
+// page offers. An IP's Delete is inside the ••• menu after Copy, one entry for
+// each IP space that holds it (UX round 5, A 1); `onPick` opens its step.
+function SearchActions({ q, ipam, onPick }) {
   useGroups()
   const remove = deleteHref({ kind: 'address', q })
   const [copied, setCopied] = useState(false)
+  const names = useApi(remove ? '/api/ipam/spaces' : null)
   const copy = itemActions({ kind: 'address', q }).find((a) => a.key === 'copy')
   if (!copy) return null
+  const entries = remove ? addressEntries(q, ipam?.body?.rows, names.data?.spaces) : []
+  // Until IPAM answers, or when it holds no address object, the menu says why it has nothing to delete.
+  const why = !remove || entries.length ? '' : !ipam || ipam.state === 'loading' ? 'Checking which IP spaces hold it'
+    : ipam.state === 'ok' || ipam.state === 'none' ? `No IP space holds ${q} as an IPAM address` : 'IPAM could not be read, so what to delete is not known'
+  const items = entries.length ? entries.map((e) => ({ key: e.key, label: e.menu, onClick: () => onPick(e) }))
+    : [{ key: 'delete', label: `Delete ${q}…`, disabled: true, note: why }]
   return (
     <div data-item-actions className="flex items-center gap-4">
-      {remove && <a href={remove} className="text-copy text-link underline underline-offset-2">Delete</a>}
       <button
         type="button"
         className="text-copy text-link underline underline-offset-2"
@@ -978,6 +989,21 @@ function SearchActions({ q }) {
       >
         {copied ? 'Copied' : copy.label}
       </button>
+      {remove && <RowMenu label={`Actions for ${q}`} className="sr-more-btn" items={items} />}
+    </div>
+  )
+}
+
+// The step a Delete in the ••• menu opens, under the search box, and what it
+// left. `onDeleted` reads IPAM again, so the address leaves the page.
+function SearchDelete({ entry, onClose, onDeleted }) {
+  const ro = useReadOnly()
+  const [done, setDone] = useState(false)
+  if (done) return <p role="status" className="sr-delete text-copy" data-item-deleted="">{entry.done}</p>
+  return (
+    <div className="sr-delete" data-item-delete="">
+      <DeleteCheck key={entry.id} auto kind={entry.kind} id={entry.id} what={entry.ask.lead} entry={entry} ro={ro.off}
+        onCancel={onClose} onDone={(r) => { if (ownDelete(r, entry.id)) { setDone(true); onDeleted() } }} />
     </div>
   )
 }
@@ -995,6 +1021,8 @@ function SearchPage({ params }) {
   const q = address || typed
   const [draft, setDraft] = useState(typed)
   const kind = classifyIndicator(q)
+  // A Delete picked in the ••• menu: its step shows until it is closed or the search changes.
+  const [del, setDel] = useState(null)
 
   // The hash is the source of truth: arriving from the palette, from the AI
   // tab, or from a pasted URL all have to fill the box the same way.
@@ -1125,8 +1153,9 @@ function SearchPage({ params }) {
           Recognised as <b>{kind ? kind.label : q ? 'Free text' : DASH}</b>
           {address && address !== typed && <> · searched as {address}</>}
         </span>
-        {q && <SearchActions key={q} q={q} />}
+        {q && <SearchActions key={q} q={q} ipam={mine.ipam} onPick={(entry) => setDel({ q, entry })} />}
       </div>
+      {del?.q === q && <SearchDelete key={del.entry.id} entry={del.entry} onClose={() => setDel(null)} onDeleted={() => retry('ipam')} />}
 
       {q && (
         <div className="sr-top">
