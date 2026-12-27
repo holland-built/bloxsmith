@@ -96,6 +96,7 @@ test('in Settings, the add and change key boxes, the integration key and the das
   await staysOut(page.locator('#tm-axur-key'));
   await staysOut(page.locator('#tm-dash-token'));
   // The change-key form opens on a click, for the one connection the fixture has.
+  await page.getByRole('button', { name: 'Connections', exact: true }).click();
   await page.getByRole('button', { name: 'Change key for Baseline Tenant' }).click();
   await staysOut(page.locator('#tm-edit-key'));
   await page.getByRole('button', { name: 'Cancel' }).first().click();

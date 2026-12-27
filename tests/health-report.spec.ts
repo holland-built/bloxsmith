@@ -25,7 +25,7 @@ const map = (p: Page) => report(p).getByRole('button', { name: 'Download network
 for (const groupOff of [false, true]) test(`off (${groupOff ? 'group' : 'account'}) hides menu and names its switch without a data call`, async ({ page }) => {
   const w = await world(page, { on: groupOff, health: !groupOff });
   await page.goto('/#health-report');
-  await expect(report(page)).toContainText(groupOff ? 'Tick Reports in Settings > Parts.' : 'Turn on “Show the Grid health report”');
+  await expect(report(page)).toContainText(groupOff ? 'Tick Reports in Settings > General.' : 'Turn on “Show the Grid health report”');
   await expect(page.locator('a[href="#health-report"]')).toHaveCount(0);
   await expect(print(page)).toBeDisabled(); await expect(map(page)).toBeDisabled(); expect(w.calls()).toBe(0);
 });

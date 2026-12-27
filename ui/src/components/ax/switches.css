@@ -6,7 +6,9 @@
 .ax-switch .astryx-switch-label, .ax-switch-label { font-size: var(--text-copy); }
 .ax-switch > div:first-child { align-items: flex-start; }
 
-/* Each choice is its picture and its word; the picture's own box is sized for a picture alone. */
+/* Each choice is its picture and its word; the picture's own box is sized for a picture alone.
+   One size and weight for both the stand-in and the control, so nothing moves when it loads. */
+.ax-segments [role='radio'] { height: 24px; padding-inline: 10px; font-size: var(--text-copy); font-weight: 500; line-height: 20px; }
 .ax-segments [role='radio'] > span { display: inline-flex; align-items: center; gap: 6px; width: auto; height: auto; }
 .ax-segments [role='radio'] svg { flex: none; }
 

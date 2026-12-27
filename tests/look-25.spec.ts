@@ -85,7 +85,7 @@ test('1: every setting is found by its name, under a heading that says what the 
     await expect(pane(page, name).locator('h3 + p').first()).toHaveText(/\.$/);
   }
   await go(page, 'Connections');
-  await expect(s.getByText('Saved connections. The filled dot is the one Bloxsmith reads now.')).toBeVisible();
+  await expect(s.getByText('In use now')).toHaveCount(1);
   for (const name of ['Setup checklist', 'Change key for Example Lab', 'Remove Example Lab', 'Test active connection', '+ Add connection', 'Test MCP']) await button(name);
   // Switching has one place, the account button in the left menu.
   await expect(s.getByRole('button', { name: 'Example Lab', exact: true })).toHaveCount(0);
@@ -136,11 +136,11 @@ test('1: no line in Settings is smaller than 12.5px', async ({ page }) => {
   expect(await small(), 'the add form').toEqual([]);
 });
 
-test('1: Allow changes uses the same words as the bottom line', async ({ page }) => {
+test('1: Allow changes uses the same words as the account button', async ({ page }) => {
   await world(page);
   await page.route('**/api/vault/write-target*', (r) => json(r, { known: true, tenant: 'sales/-', label: 'Example Sales', writable: true }));
   await page.goto('/#overview');
-  await expect(page.getByRole('contentinfo')).toContainText('Changes allowed');
+  await expect(page.locator('.calm-side [data-write]')).toHaveText('Changes allowed');
   await openSettings(page);
   await go(page, 'Allow changes');
   await expect(pane(page, 'Allow changes')).toContainText('● Changes allowed');

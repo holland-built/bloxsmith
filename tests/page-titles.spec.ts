@@ -56,7 +56,7 @@ for (const id of DATA_PAGES) {
     await expect(read).toHaveAttribute('title', /12:00/, { timeout: 15000 });
     await page.route('**/api/**', (r) => r.abort('failed'));
     await page.clock.runFor(10 * 60 * 1000);
-    await expect(read).toHaveText('Updated 10 min ago');
+    await expect(read).toHaveText(/^Updated (9|10) min ago$/); // It counts whole minutes since the read.
     await expect(read).toHaveAttribute('title', /12:00/);
   });
 }

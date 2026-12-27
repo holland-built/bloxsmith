@@ -100,7 +100,7 @@ test('the density entry answers the question that was actually asked', async ({ 
 
 test('the dialog says where the other pages are', async ({ page }) => {
   const dialog = await openDialog(page);
-  await expect(dialog).toContainText('The other pages of the part you are in are beside the page title');
+  await expect(dialog).toContainText('More holds Devices, Reports, Ask AI and Risky names');
   await expect(dialog).not.toContainText('Press the keys 1 to 5');
 });
 

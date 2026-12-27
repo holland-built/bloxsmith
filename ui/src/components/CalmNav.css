@@ -87,6 +87,18 @@
   .calm-frame :is(.menu a, .calm-settings, .search, .top-btn, .top-menu button, .brand) { min-height:44px }
   .calm-frame .top-btn { min-width:44px }
 }
+/* A narrower window drops the extras before it drops a word: the shortcut hint
+   and the Refresh picture first, then the words inside the search box. */
+@media screen and (min-width:900px) and (max-width:1199px) {
+  .calm-frame .calm-top { gap:8px }
+  .calm-frame .search kbd, .top-refresh .top-btn:first-child .inline-grid { display:none }
+  .calm-frame .updated { flex-basis:116px }
+  .top-btn { padding-inline:10px }
+}
+@media screen and (max-width:899px) {
+  .calm-frame .search { width:44px; flex:none; padding:0; justify-content:center }
+  .calm-frame .search :is(span,kbd), .top-refresh .top-word { display:none }
+}
 @media print { .calm-frame :is(.calm-side, .calm-top) { display:none } }
 
 /* Keep the same destinations on phones. The account button still opens
@@ -100,9 +112,6 @@
   .calm-frame .menu a.here::before { left:-4px }
   .calm-frame .menu .count { position:absolute; right:0; top:0; line-height:14px; background:var(--page) }
   .calm-frame .calm-top { flex-wrap:wrap; height:auto; min-height:64px; padding:8px; gap:4px }
-  .top-refresh .top-word { display:none }
-  .calm-frame .search { width:44px; padding:0; justify-content:center }
-  .calm-frame .search :is(span,kbd) { display:none }
   .calm-frame .updated { font-size:var(--text-hint); line-height:16px }
 }
 
