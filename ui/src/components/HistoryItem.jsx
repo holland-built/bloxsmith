@@ -28,7 +28,7 @@ function Unnamed({ row }) {
   const id = copyId(row)
   const entry = String(row.id ?? '').trim()
   // With no ID either, Infoblox did not say which item it was (UX round 5).
-  return <span className="ov-muted">{id ? <>Name not recorded · <CopyId id={id} /></> : <>Identity unavailable{entry && <> · <CopyId id={entry} audit /></>}</>}</span>
+  return <span className="ov-muted">{id ? <>Name not recorded · <CopyId id={id} /></> : <>Identity not recorded{entry && <> · <CopyId id={entry} audit /></>}</>}</span>
 }
 
 // The changed item, linked when it can be opened. `alone` shows it on its own,

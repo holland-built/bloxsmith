@@ -308,7 +308,7 @@ What it can change: Look only. To undo a job, open Made in Bloxsmith.
 2. Read who, what and when, and the result.
 3. Use Find a change for a name.
 
-Press **Today** for changes since midnight on your own clock. It says partial when the list does not go back that far. Identity unavailable means Infoblox recorded no name or ID for the item.
+Press **Today** for changes since midnight on your own clock. It says partial when the list does not go back that far. Identity not recorded means Infoblox recorded no name or ID for the item.
 
 Choose a person to filter their changes. Open an item by name when Infoblox supplies it. A line above the list says when part of the day could not be read. Activity in Bloxsmith opens the log of what was done here.
 

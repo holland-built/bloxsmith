@@ -28,13 +28,13 @@ test('1: a change whose item was not recorded says so, and opens everything the 
   await history(page, read([change('audit-1', 1), change('audit-2', 2)]));
   const row = table(page).locator('tr.chg-row').first();
   await expect(row).toContainText('Changed Roaming device');
-  await expect(row).toContainText('Identity unavailable · Copy audit ID');
+  await expect(row).toContainText('Identity not recorded · Copy audit ID');
   const open = row.getByRole('button', { name: 'Changed Roaming device' });
   await expect(open).toHaveAttribute('aria-expanded', 'false');
   await open.click();
   const facts = table(page).locator('[data-change-facts]');
   await expect(facts).toHaveCount(1);
-  await expect(facts).toContainText('Identity unavailable: no name or ID was recorded');
+  await expect(facts).toContainText('Identity not recorded: Infoblox gave no name or ID');
   await expect(facts).toContainText('UPDATE roamingdevice');
   await expect(facts).toContainText('Jan 1, 2026, 11:00:00 AM UTC');
   // The audit ID in full, to copy.

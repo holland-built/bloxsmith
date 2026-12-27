@@ -453,7 +453,7 @@ function EventFacts({ row, time }) {
   const text = (v) => String(v ?? '').trim()
   const facts = [
     ['Change', changeWords(row) || 'Not recorded'],
-    ['Item', name || (itemId ? 'Name not recorded' : 'Identity unavailable: no name or ID was recorded')],
+    ['Item', name || (itemId ? 'Name not recorded' : 'Identity not recorded: Infoblox gave no name or ID')],
     itemId && ['Item ID', <>{itemId} <CopyId id={itemId} /></>],
     text(row.resource_desc) && text(row.resource_desc) !== name && ['Description', text(row.resource_desc)],
     text(row.resource_path) && ['Sent to', text(row.resource_path)],
