@@ -2,9 +2,14 @@
 // menu entry names the item and its IP space or DNS view, and the confirm step
 // (DeleteCheck with `auto`) names both again before anything is sent.
 //
-// An entry is { key, kind, id, menu, ask: { lead, where, scope }, yes, done }:
-// `kind` and `id` are what /api/made/delete checks; the step reads
-// "{lead} in {where} {scope}?" with the scope in bold.
+// An entry is { key, kind, id, menu, ask: { lead, where, scope }, yes, done,
+// from }: `kind` and `id` are what /api/made/delete checks; the step reads
+// "{lead} in {where} {scope}?" with the scope in bold. `from` is what the page
+// showed when it was picked. The step's own words come from the server's check
+// (checkedEntry), and it stops when the two differ.
+//
+// An item whose IP space or DNS view is not known by name has `off`, the reason
+// Delete cannot be picked. Its ID is never shown as if it were the name.
 import { formatWhen } from './dates.js'
 import { KIND_WORDS } from './kindWords.js'
 
@@ -14,7 +19,7 @@ const BLANKS = new Set(['', '—', '–', '-'])
 const clean = (v) => (v == null ? '' : String(v).trim())
 const cap = (s) => s[0].toUpperCase() + s.slice(1)
 
-export function deleteEntry({ kind, q, id, scope, name }) {
+export function deleteEntry({ kind, q, id, scope, scopeId, name, off }) {
   const type = TYPES[kind]
   const value = clean(q)
   if (!type || !clean(id) || BLANKS.has(value)) return null
@@ -29,20 +34,42 @@ export function deleteEntry({ kind, q, id, scope, name }) {
     ask: { lead: `Delete ${word} ${value}${clean(name) ? ` (${clean(name)})` : ''}`, where, scope: said },
     yes: `Delete ${thing}${where ? ` in ${said}` : ''}`,
     done: `${cap(word)} ${value}${where ? ` in ${where} ${said}` : ''} was deleted.`,
+    from: { kind, value, scope: said, scopeId: clean(scopeId), name: clean(name) },
+    ...(WHERE[kind] && !where ? { off: off || `Its ${WHERE[kind]} is not known, so it cannot be deleted here` } : {}),
   }
+}
+
+// What the server's check says the item is now, against what was picked.
+// { entry } words the step from the check; { stop } says why there is no Delete.
+export function checkedEntry(entry, check) {
+  const { from } = entry
+  const word = KIND_WORDS[entry.kind]
+  const where = WHERE[from.kind]
+  const now = check?.item
+  if (!clean(now?.value)) return { stop: `Infoblox did not say what this ${word} is called, so it cannot be deleted here. Nothing was deleted.` }
+  if (where && !clean(now.scope)) return { stop: `Infoblox did not say which ${where} this ${word} is in, so it cannot be deleted here. Nothing was deleted.` }
+  const same = (a, b) => clean(a).replace(/\.$/, '').toLowerCase() === clean(b).replace(/\.$/, '').toLowerCase()
+  const changed = []
+  if (!same(now.value, from.value)) changed.push(`it is now ${clean(now.value)}, not ${from.value}`)
+  if (from.kind === 'network' && clean(now.name) !== from.name) changed.push(`its name is now ${clean(now.name) || 'blank'}, not ${from.name || 'blank'}`)
+  if (where && clean(now.scope) !== from.scope) changed.push(`its ${where} is now ${clean(now.scope)}, not ${from.scope}`)
+  else if (where && from.scopeId && clean(now.scope_id) !== from.scopeId) changed.push(`it is now in another ${where} called ${from.scope}`)
+  if (changed.length) return { stop: `This ${word} is not as you picked it: ${changed.join(', and ')}. Nothing was deleted. Refresh the page to see it as it is now.` }
+  return { entry: deleteEntry({ kind: from.kind, q: now.value, id: entry.id, scope: now.scope, scopeId: now.scope_id, name: from.kind === 'network' ? now.name : '' }) }
 }
 
 // One entry for each IP space that holds the address as an IPAM address, in
 // the order the search read them. `names` is the account's IP spaces, or null
-// until it is read: a space is then named by the end of its id.
-export function addressEntries(ip, rows, names) {
+// until it is read; `reading` says it is on its way. An address in a space with
+// no name known is listed with the reason it cannot be deleted.
+export function addressEntries(ip, rows, names, reading = false) {
   const seen = new Set()
   return (Array.isArray(rows) ? rows : [])
     .filter((r) => r?.cidr == null && r.address === ip && typeof r.id === 'string' && r.id.startsWith('ipam/address/') && !seen.has(r.id) && seen.add(r.id))
     .map((r) => {
       const space = typeof r.space === 'string' ? r.space : ''
-      const scope = (Array.isArray(names) ? names.find((s) => s.id === space)?.name : '') || space.split('/').pop()
-      return deleteEntry({ kind: 'address', q: ip, id: r.id, scope })
+      const scope = Array.isArray(names) ? names.find((s) => s.id === space)?.name : ''
+      return deleteEntry({ kind: 'address', q: ip, id: r.id, scope, scopeId: space, off: reading ? 'Checking which IP space it is in' : '' })
     })
     .filter(Boolean)
 }

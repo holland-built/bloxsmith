@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { addressEntries, deleteEntry, madeLine } from './deleteWords.js'
+import { addressEntries, checkedEntry, deleteEntry, madeLine } from './deleteWords.js'
 
 // UX round 5, the owner's pick A 1: Delete is inside a ••• menu, each entry
 // names the item and its IP space or DNS view, and the confirm step names both
@@ -50,9 +50,38 @@ test('an address gets one entry per IP space that holds it, named by the space',
   assert.deepEqual(out.map((e) => e.menu), ['Delete 10.30.0.25 in IP space Corporate…', 'Delete 10.30.0.25 in IP space Lab-East…'])
   assert.deepEqual(out.map((e) => [e.kind, e.id]), [['address', 'ipam/address/a1'], ['address', 'ipam/address/a2']])
   assert.equal(out[0].ask.lead, 'Delete IP address 10.30.0.25')
-  // A space whose name is not known yet is named by its id, never left out.
-  assert.equal(addressEntries('10.30.0.25', rows, null)[1].menu, 'Delete 10.30.0.25 in IP space lab…')
+  assert.equal(out[0].off, undefined)
+  // A space whose name is not known is never shown as its id, and Delete is off.
+  for (const e of [...addressEntries('10.30.0.25', rows, null), addressEntries('10.30.0.25', rows, [names[0]])[1]]) {
+    assert.equal(e.menu, 'Delete IP address 10.30.0.25…')
+    assert.equal(e.off, 'Its IP space is not known, so it cannot be deleted here')
+  }
+  assert.equal(addressEntries('10.30.0.25', rows, null, true)[0].off, 'Checking which IP space it is in')
   assert.deepEqual(addressEntries('10.30.0.25', null, names), [])
+})
+
+test('an item whose IP space or DNS view is not known cannot be picked', () => {
+  assert.equal(deleteEntry({ kind: 'network', q: '10.1.0.0/24', id: 'ipam/subnet/n1' }).off, 'Its IP space is not known, so it cannot be deleted here')
+  assert.equal(deleteEntry({ kind: 'zone', q: 'corp.example.com.', id: 'dns/auth_zone/z1', scope: ' ' }).off, 'Its DNS view is not known, so it cannot be deleted here')
+  assert.equal(deleteEntry({ kind: 'space', q: 'Lab', id: 'ipam/ip_space/s1' }).off, undefined)
+})
+
+test('the step is worded from the check, and stops when that is not what was picked', () => {
+  const picked = deleteEntry({ kind: 'network', q: '10.30.0.0/24', id: 'ipam/subnet/n1', scope: 'Corporate', scopeId: 'ipam/ip_space/corp', name: 'users' })
+  const item = { value: '10.30.0.0/24', name: 'users', where: 'IP space', scope: 'Corporate', scope_id: 'ipam/ip_space/corp' }
+  const ok = checkedEntry(picked, { item })
+  assert.equal(ok.stop, undefined)
+  assert.deepEqual(ok.entry.ask, picked.ask)
+  const stop = (over) => checkedEntry(picked, { item: { ...item, ...over } }).stop
+  assert.match(stop({ scope: 'Lab', scope_id: 'ipam/ip_space/lab' }), /its IP space is now Lab, not Corporate\. Nothing was deleted\./)
+  assert.match(stop({ scope_id: 'ipam/ip_space/other' }), /it is now in another IP space called Corporate/)
+  assert.match(stop({ value: '10.30.0.0/25', name: 'servers' }), /it is now 10\.30\.0\.0\/25, not 10\.30\.0\.0\/24, and its name is now servers, not users/)
+  assert.match(stop({ scope: '' }), /did not say which IP space this network is in/)
+  // An answer that does not name the item is no ground for a Delete.
+  assert.match(checkedEntry(picked, {}).stop, /did not say what this network is called/)
+  // The dot at the end of a zone, and its case, are not a change.
+  const zone = deleteEntry({ kind: 'zone', q: 'Corp.example.com', id: 'dns/auth_zone/z1', scope: 'internal' })
+  assert.equal(checkedEntry(zone, { item: { value: 'corp.example.com.', scope: 'internal', scope_id: 'dns/view/v1' } }).stop, undefined)
 })
 
 test('the step says who made it in a sentence of its own', () => {

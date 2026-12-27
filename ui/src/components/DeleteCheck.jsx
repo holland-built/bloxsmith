@@ -10,7 +10,7 @@ import { KIND_WORDS } from '../lib/kindWords.js'
 import DeleteInside from './DeleteInside.jsx'
 import { useOneCheck } from '../lib/oneCheck.js'
 import { checkDelete, confirmDelete, whoMade } from '../lib/madeDelete.js'
-import { madeLine } from '../lib/deleteWords.js'
+import { checkedEntry, madeLine } from '../lib/deleteWords.js'
 import { failureText } from '../lib/api.js'
 import { isUnclear, writeFailureText } from '../lib/writeFailure.js'
 import { useRefGate } from '../lib/refGate.js'
@@ -90,8 +90,9 @@ export function InsideList({ inside, more, moreAtLeast, ro, onDeleted, label }) 
 //
 // `auto`: opened from a ••• menu entry (DeleteMenu.jsx), so it has no button of
 // its own. The check starts at once, the step takes focus on Cancel, and
-// Cancel or Escape calls onCancel. `entry` (lib/deleteWords.js) then words the
-// question and the red button, naming the item and its IP space or DNS view.
+// Cancel or Escape calls onCancel. `entry` (lib/deleteWords.js) is what was
+// picked. The question and the red button name the item and its IP space or DNS
+// view from the check, and when that differs from `entry` there is no Delete.
 export default function DeleteCheck({ kind, id, what, ro, onDone, asLink, title, warnUndo, onActive, onShown, word = 'Delete', auto = false, entry, onCancel }) {
   const [check, setCheck] = useState(null)
   const [busy, setBusy] = useState(false)
@@ -183,12 +184,13 @@ export default function DeleteCheck({ kind, id, what, ro, onDone, asLink, title,
   }, [boxed])
 
   const safe = check?.made && !check?.blocked
-  const listed = !!check?.blocked && Array.isArray(check?.inside) && check.inside.length > 0
+  const { stop = '', entry: named } = entry && check && !check.gone ? checkedEntry(entry, check) : { entry }
+  const listed = !stop && !!check?.blocked && Array.isArray(check?.inside) && check.inside.length > 0
   return (
     <div ref={wrapRef} tabIndex={-1} className={`flex flex-col ${auto ? 'items-start' : 'items-end'} gap-1 outline-none ${check || auto ? 'w-full' : ''}`}
       onKeyDown={auto ? (e) => { if (e.key === 'Escape' && !sending) { e.preventDefault(); wrapRef.current?.querySelector('[data-confirm-cancel]')?.click() } } : undefined} data-delete-check={id} data-delete-open={check ? '' : undefined} data-delete-keep={check && (busy || fail || all) ? '' : undefined}>
       {/* Always here, so a screen reader hears why this cannot be deleted. */}
-      <span aria-live="polite" className="sr-only">{check?.blocked || ''}</span>
+      <span aria-live="polite" className="sr-only">{stop || check?.blocked || ''}</span>
       {auto && !check && busy && <p role="status" className="text-note text-muted">Checking {entry?.menu.replace(/^Delete |…$/g, '') || what}…</p>}
       {!check && !auto && (
         <button type="button" disabled={busy} onClick={ask} aria-label={what ? `${word} ${what}` : undefined}
@@ -197,10 +199,11 @@ export default function DeleteCheck({ kind, id, what, ro, onDone, asLink, title,
           {busy ? 'Checking…' : word}
         </button>
       )}
-      {check && all && (
+      {stop && <ConfirmStep warn showYes={false} cancelLabel="Close" onCancel={cancel} takeFocus={auto}><span data-delete-stopped="">{stop}</span></ConfirmStep>}
+      {check && !stop && all && (
         <DeleteInside container={{ kind, id }} what={title || what || check.label} ro={ro} onClose={closeAll} onRefresh={() => onDone?.()} />
       )}
-      {check && !all && (
+      {check && !stop && !all && (
         <ConfirmStep warn={!safe} note={check.blocked} showYes={!check.gone && (!check.blocked || oneGo)} off={!check.gone && !check.blocked && ro ? `${ro}, so the final Delete is off.` : ''} cancelLabel={listed ? 'Close' : 'Cancel'}
           refVerb={(oneGo && check.blocked) || fail?.again ? null : 'delete'}
           extra={listed && (
@@ -210,10 +213,10 @@ export default function DeleteCheck({ kind, id, what, ro, onDone, asLink, title,
             </>
           )}
           failure={fail?.text} unclear={fail?.unclear}
-          yesLabel={oneGo && check.blocked ? `Delete what is inside, then this ${KIND_WORDS[kind] || 'item'}` : busy ? (fail?.again ? 'Checking…' : 'Deleting…') : fail ? (fail.again ? 'Check again' : 'Try again') : entry?.yes || 'Delete it'}
+          yesLabel={oneGo && check.blocked ? `Delete what is inside, then this ${KIND_WORDS[kind] || 'item'}` : busy ? (fail?.again ? 'Checking…' : 'Deleting…') : fail ? (fail.again ? 'Check again' : 'Try again') : named?.yes || 'Delete it'}
           yesDisabled={oneGo && check.blocked ? busy : busy || ro} onYes={oneGo && check.blocked ? () => setAll(true) : fail?.again ? ask : del} onCancel={cancel} takeFocus={auto}>
-          {entry ? <>
-            {entry.ask.lead}{entry.ask.where ? <> in {entry.ask.where} <b>{entry.ask.scope}</b></> : null}? {madeLine(check)}
+          {named ? <>
+            {named.ask.lead}{named.ask.where ? <> in {named.ask.where} <b>{named.ask.scope}</b></> : null}? {madeLine(check)}
           </> : <>
             <span className="font-medium">{title || check.label}</span>
             <span className="block" style={{ color: safe || check.gone ? undefined : COLORS.warn }}>{whoMade(check)}{warnUndo && !check.gone && !check.blocked ? ' Deleting cannot be undone in Infoblox.' : ''}</span>

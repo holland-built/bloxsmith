@@ -62,6 +62,10 @@ function rowName(kind, r) {
   return null
 }
 
+// The same for a Delete: only a name Infoblox gave, with the id to check it by.
+const deleteScope = (kind, r) => (kind === 'network' ? { scope: r.space_name, scopeId: r.space }
+  : kind === 'zone' || kind === 'record' ? { scope: r.view_name, scopeId: r.view } : {})
+
 // Where a row sits, said in words: "in Corp", "in default".
 function rowScope(kind, r) {
   if (kind === 'network') return r.space_name || r.space || null
@@ -154,7 +158,7 @@ function ZoneFacts({ r, name }) {
       <DetailList near rows={details('zone', r)} />
       {why.map((w) => <p key={w} data-zone-why="" className="text-copy text-muted">{w}</p>)}
       {/* Looking comes before changing: View records leads, Add a DNS record follows (UX round 4). */}
-      <Actions kind="zone" q={name} id={r.id} scope={rowScope('zone', r)} lead={r.id && !partOff ? { label: 'View records', href: recordsHref({ fqdn: r.fqdn, view: r.view_name || r.view, id: r.id }) } : null} />
+      <Actions kind="zone" q={name} id={r.id} {...deleteScope('zone', r)} lead={r.id && !partOff ? { label: 'View records', href: recordsHref({ fqdn: r.fqdn, view: r.view_name || r.view, id: r.id }) } : null} />
     </div>
   )
 }
@@ -165,18 +169,20 @@ function ZoneFacts({ r, name }) {
 // Delete is not one of the links: it is inside the ••• menu after them, its
 // entry naming the item and its IP space or DNS view (`scope`), and its step
 // opens under the links (UX round 5, A 1). `name` is a network's own name.
-export function Actions({ kind, q, id, space, scope, name, record, lead, children }) {
+export function Actions({ kind, q, id, space, scope, scopeId, name, record, lead, children }) {
   const [copied, setCopied] = useState('')
-  const [del, setDel] = useState('') // '', 'open' or 'done'
+  // The entry that was picked, kept as it was then: a refresh may change the page's own.
+  const [del, setDel] = useState(null) // { entry, done }
   const ro = useReadOnly()
   useGroups() // drawn again when a part is ticked on or off
   const actions = itemActions({ kind, q, id, space }).filter((a) => a.key !== 'open')
   const edit = editRecordHref(record)
   if (edit) actions.push({ key: 'edit', label: 'Edit', href: edit })
   // Off with Automation, as the finder it used to open.
-  const entry = deleteHref({ kind, q, id }) ? deleteEntry({ kind, q, id, scope, name }) : null
+  const entry = deleteHref({ kind, q, id }) ? deleteEntry({ kind, q, id, scope, scopeId, name }) : null
   if (lead) actions.unshift({ key: 'lead', ...lead })
-  if (del === 'done' && entry) return <p role="status" data-item-deleted="" className="item-actions text-copy">{entry.done}</p>
+  const picked = entry && del?.entry.id === entry.id ? del.entry : null
+  if (picked && del.done) return <p role="status" data-item-deleted="" className="item-actions text-copy">{picked.done}</p>
   if (!actions.length && !entry) return null
   return (
     <>
@@ -204,13 +210,13 @@ export function Actions({ kind, q, id, space, scope, name, record, lead, childre
           {i === 0 && children}
         </Fragment>
       ))}
-      {entry && <RowMenu label={`Actions for ${q}`} items={[{ key: 'delete', label: entry.menu, onClick: () => setDel('open') }]} />}
+      {entry && <RowMenu label={`Actions for ${q}`} items={[{ key: 'delete', label: entry.menu, disabled: !!entry.off, note: entry.off, onClick: () => setDel({ entry }) }]} />}
       <span role="status" className="sr-only">{copied === 'Copied' ? `Copied ${q}` : copied}</span>
     </div>
-    {entry && del === 'open' && (
+    {picked && (
       <div className="item-delete" data-item-delete="">
-        <DeleteCheck auto kind={entry.kind} id={entry.id} what={q} entry={entry} ro={ro.off}
-          onCancel={() => setDel('')} onDone={(r) => { if (ownDelete(r, entry.id)) setDel('done') }} />
+        <DeleteCheck auto kind={picked.kind} id={picked.id} what={q} entry={picked} ro={ro.off}
+          onCancel={() => setDel(null)} onDone={(r) => { if (ownDelete(r, picked.id)) setDel({ entry: picked, done: true }) }} />
       </div>
     )}
     </>
@@ -401,7 +407,7 @@ function Item({ kind, q, space, view, id, pick, at, url, api }) {
             <>
               <AddressesLeft name={title} use={networkUse(r.utilization)} />
               <DetailList rows={networkFacts(r, whenRead(at))} />
-              <Actions key={r.id} kind="network" q={title} id={r.id} space={r.space} scope={r.space_name || r.space} name={r.name}>
+              <Actions key={r.id} kind="network" q={title} id={r.id} space={r.space} {...deleteScope('network', r)} name={r.name}>
                 <ItemLink kind="network" value={title} id={r.id} space={r.space_name || r.space} className="text-copy underline">Open network</ItemLink>
               </Actions>
             </>
@@ -437,7 +443,7 @@ function Item({ kind, q, space, view, id, pick, at, url, api }) {
       <div className="item-card item-panes">
         <div>
           <AddressesLeft name={name} use={networkUse(only.utilization)} />
-          <Actions kind={kind} q={name} id={only.id} space={only.space} scope={rowScope(kind, only)} name={only.name} />
+          <Actions kind={kind} q={name} id={only.id} space={only.space} {...deleteScope(kind, only)} name={only.name} />
         </div>
         <DetailList rows={networkFacts(only, whenRead(held.rows[0].at), true)} />
       </div>
@@ -450,7 +456,7 @@ function Item({ kind, q, space, view, id, pick, at, url, api }) {
     content = (
       <div className="item-card">
         <DetailList near rows={details(kind, only)} />
-        <Actions kind={kind} q={name} id={only.id} scope={rowScope(kind, only)} record={kind === 'record' ? only : null} />
+        <Actions kind={kind} q={name} id={only.id} {...deleteScope(kind, only)} record={kind === 'record' ? only : null} />
       </div>
     )
   }
