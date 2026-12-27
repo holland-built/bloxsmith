@@ -70,7 +70,8 @@ test('a Delete armed for one host is disarmed by picking another', async ({ page
   const deletes: Record<string, unknown>[] = [];
   await page.route('**/api/made/delete', (r) => {
     const b = r.request().postDataJSON();
-    if (b.dry) return r.fulfill({ json: { ok: true, dry_run: true, label: b.id, made: false, changed: false, gone: false, blocked: '', confirm: 'c' } });
+    // alpha was renamed since the search: the box names it as the check does.
+    if (b.dry) return r.fulfill({ json: { ok: true, dry_run: true, label: b.id === 'ipam/host/1' ? 'alpha-new' : 'beta', made: false, changed: false, gone: false, blocked: '', confirm: 'c' } });
     deletes.push(b);
     return r.fulfill({ json: { ok: true } });
   });
@@ -80,7 +81,7 @@ test('a Delete armed for one host is disarmed by picking another', async ({ page
   await page.getByRole('button', { name: 'alpha' }).click();
   await page.getByRole('button', { name: 'Delete Host' }).click();
   await expect(page.getByRole('button', { name: 'Permanently delete' })).toBeVisible();
-  await expect(page.getByText('Not made by Bloxsmith. Are you sure?')).toBeVisible();
+  await expect(page.getByText('This permanently deletes host alpha-new. Not made by Bloxsmith. Are you sure?')).toBeVisible();
   await page.getByRole('button', { name: 'beta' }).click();
   // Picking another host closes the confirm, so this press only opens a new one.
   await expect(page.getByRole('button', { name: 'Permanently delete' })).toHaveCount(0);

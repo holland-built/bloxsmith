@@ -84,6 +84,21 @@ test('an item not made by Bloxsmith says so in the warning colour, and a nested 
   await expect(nested.getByRole('button', { name: 'Delete Network 10.250.1.0/24' })).toBeVisible();
 });
 
+test('the confirmation of an inside item names it as its own check does, not as the list did', async ({ page }) => {
+  await world(page);
+  await page.route('**/api/made/delete', (r) => {
+    const b = r.request().postDataJSON();
+    if (b.id !== BLOCK) return r.fallback();
+    return r.fulfill(json({ ok: true, dry_run: true, kind: b.kind, id: b.id, gone: false, blocked: '', changed: false, made: true, confirm: 'c', label: '10.250.0.0/17' }));
+  });
+  await page.goto('/#made');
+  const row = spaceRow(page);
+  await row.getByRole('button', { name: 'Undo bloxsmith-demo-jsmith' }).click();
+  const list = row.getByRole('list', { name: 'What is inside bloxsmith-demo-jsmith' });
+  await list.getByRole('button', { name: 'Delete Address block 10.250.0.0/16' }).click();
+  await expect(list.locator('[data-delete-check]').first()).toContainText('Address block 10.250.0.0/17');
+});
+
 test('the inside Delete is reachable and labelled by keyboard, and no Delete all is offered', async ({ page }) => {
   await world(page);
   await page.goto('/#made');

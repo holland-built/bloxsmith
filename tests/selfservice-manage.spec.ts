@@ -1,6 +1,6 @@
 import { pickOption } from './pick-option';
 import { test, expect } from './fixtures';
-import { openTask, recordItem } from './page-fixtures';
+import { openTask, addressItem, recordItem } from './page-fixtures';
 import { expectBoundedScroll } from './scroll-box-helpers';
 import type { Page, Route } from '@playwright/test';
 
@@ -30,12 +30,12 @@ async function stubIpamPickers(page: Page) {
 
 // Deletes go through Made with Bloxsmith: a check (dry), whose confirm code the
 // delete must send back. Returns the live delete bodies.
-async function stubMadeDelete(page: Page, made = false, rec?: Parameters<typeof recordItem>[0]) {
+async function stubMadeDelete(page: Page, made = false, rec?: Parameters<typeof recordItem>[0] | Parameters<typeof addressItem>[0]) {
   const live: Record<string, unknown>[] = [];
   await page.route('**/api/made/delete', (route) => {
     const b = route.request().postDataJSON();
     if (b.dry) {
-      return route.fulfill({ json: { ok: true, dry_run: true, kind: b.kind, id: b.id, label: b.id, ...(rec && { item: recordItem(rec) }), made, changed: false,
+      return route.fulfill({ json: { ok: true, dry_run: true, kind: b.kind, id: b.id, label: b.id, ...(rec && { item: 'address' in rec ? addressItem(rec) : recordItem(rec) }), made, changed: false,
         gone: false, blocked: '', confirm: 'code-1', ...(made ? { made_on: '2026-11-13T10:00:00Z' } : {}) } });
     }
     live.push(b);
@@ -312,7 +312,7 @@ test.describe('ManageAddressesPanel', () => {
     await stubIpamPickers(page);
     const addr = { id: 'ipam/address/1', address: '10.0.0.5', state: 'used', name: 'host-1', comment: '' };
     await page.route('**/api/ipam/addresses*', (route) => route.fulfill({ json: { addresses: [addr] } }));
-    const deletes = await stubMadeDelete(page, true);
+    const deletes = await stubMadeDelete(page, true, addr);
 
     await page.goto('/#selfservice');
     await selectSpaceAndSubnet(page);
@@ -337,7 +337,7 @@ test('a release is off while the permission cannot be read, and comes back by it
   await page.route('**/api/vault/write-target*', (r) => (readable ? r.fallback() : r.fulfill({ status: 500, body: '' })));
   await stubIpamPickers(page);
   await page.route('**/api/ipam/addresses*', (r) => r.fulfill({ json: { addresses: [{ id: 'ipam/address/1', address: '10.0.0.5', state: 'used', name: 'host-1', comment: '' }] } }));
-  const deletes = await stubMadeDelete(page, true);
+  const deletes = await stubMadeDelete(page, true, { address: '10.0.0.5', name: 'host-1' });
   await page.goto('/#selfservice');
   await selectSpaceAndSubnet(page);
   const card = await openTask(page, 'addresses');

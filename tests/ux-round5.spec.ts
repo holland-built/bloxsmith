@@ -1,6 +1,6 @@
 import { test, expect } from './fixtures';
 import type { Page, Route } from '@playwright/test';
-import { FIXED_NOW, HOST_TRIAGE, installBaselineWorld, recordItem } from './page-fixtures';
+import { addressItem, FIXED_NOW, HOST_TRIAGE, installBaselineWorld, recordItem } from './page-fixtures';
 import { openEvent } from './block-helpers';
 
 // UX round 5, the owner's picks in mockups/r4: A 1 (Delete goes inside a •••
@@ -371,6 +371,54 @@ for (const [what, over, said] of [
     expect(sent.filter((b) => !b.dry)).toEqual([]);
   });
 }
+
+// Releasing an address follows the same rule as a record.
+const PRINTER = { id: 'ipam/address/p1', address: '10.30.0.40', name: 'printer-2f', state: 'used', comment: '' };
+async function releasePage(page: Page) {
+  await installBaselineWorld(page);
+  const items: Record<string, Item> = { [PRINTER.id]: addressItem(PRINTER, 'Corporate', 'ipam/ip_space/corp') };
+  const sent = await writable(page, { items });
+  await page.route('**/api/ipam/spaces*', (r) => json(r, { spaces: [{ id: 'ipam/ip_space/corp', name: 'Corporate' }] }));
+  await page.route('**/api/ipam/subnets*', (r) => json(r, { subnets: [{ id: 'ipam/subnet/n1', address: '10.30.0.0', cidr: 24, name: 'users' }] }));
+  await page.route('**/api/ipam/addresses*', (r) => json(r, { addresses: [PRINTER] }));
+  await page.goto('/#automate?job=giveback&space=ipam%2Fip_space%2Fcorp&subnet=ipam%2Fsubnet%2Fn1');
+  const list = page.getByRole('region', { name: 'Addresses', exact: true });
+  return { list, items, sent, ask: () => list.getByRole('button', { name: 'Release', exact: true }).click() };
+}
+
+test('a release is worded from its check: the address, who holds it and its IP space', async ({ page }) => {
+  const { list, sent, ask } = await releasePage(page);
+  await ask();
+  const step = list.getByRole('group', { name: /This releases/ });
+  await expect(step).toContainText('This releases 10.30.0.40 (printer-2f)');
+  await expect(step).toContainText('Corporate');
+  await step.getByRole('button', { name: 'Confirm release' }).click();
+  await expect(list.getByText('10.30.0.40 was released.')).toBeVisible();
+  expect(sent.filter((b) => !b.dry)).toHaveLength(1);
+});
+
+for (const [what, over, said] of [
+  ['holder', { name: 'badge-reader' }, 'its name is now badge-reader, not printer-2f'],
+  ['IP space', { scope: 'Lab-East', scope_id: 'ipam/ip_space/lab' }, 'its IP space is now Lab-East, not Corporate'],
+  ['address', { value: '10.30.0.99' }, 'it is now 10.30.0.99, not 10.30.0.40'],
+] as const) {
+  test(`an address whose ${what} is not the one pressed is not released, and says what changed`, async ({ page }) => {
+    const { list, items, sent, ask } = await releasePage(page);
+    Object.assign(items[PRINTER.id], over);
+    await ask();
+    await expect(list.getByText(said)).toBeVisible();
+    await expect(list.getByRole('button', { name: 'Confirm release' })).toHaveCount(0);
+    expect(sent.filter((b) => !b.dry)).toEqual([]);
+  });
+}
+
+test('an address that went between the list and its check is said to be gone, with no confirm step', async ({ page }) => {
+  const { list, items, ask } = await releasePage(page);
+  delete items[PRINTER.id];
+  await ask();
+  await expect(list.getByText('That address is no longer there. The list has been refreshed.')).toBeVisible();
+  await expect(list.getByRole('button', { name: 'Confirm release' })).toHaveCount(0);
+});
 
 test('a record that went between the list and its check is said to be gone, with no confirm step', async ({ page }) => {
   const { list, items, ask } = await recordsPage(page, 3);
