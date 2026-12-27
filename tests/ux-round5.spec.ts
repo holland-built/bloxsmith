@@ -1,6 +1,7 @@
 import { test, expect } from './fixtures';
 import type { Page, Route } from '@playwright/test';
-import { FIXED_NOW, installBaselineWorld } from './page-fixtures';
+import { FIXED_NOW, HOST_TRIAGE, installBaselineWorld } from './page-fixtures';
+import { openEvent } from './block-helpers';
 
 // UX round 5, the owner's picks in mockups/r4: A 1 (Delete goes inside a •••
 // menu on the IP search result, the zone page and the network page) and B 1
@@ -271,4 +272,55 @@ test('Security: Show all critical or high events turns the response filter off t
   await list.getByRole('button', { name: 'Show all 5 critical or high events', exact: true }).click();
   await expect(page).toHaveURL(/#security\?severity=high$/);
   await expect(response).toHaveValue('');
+});
+
+// ---- items 4 and 12 of the round 5 review ----
+
+test('4: a website looked up from a blocked request says it was blocked, by which policy and when, and Block is a plain button', async ({ page }) => {
+  await page.clock.setFixedTime(FIXED_NOW);
+  await installBaselineWorld(page);
+  const blocked = { ...ev('5243c6bf5eeac091.com.', 3, 'HIGH', 'BLOCK'), policy_name: 'CommercialPolicy' };
+  await page.route('**/api/hub/security*', (r) => json(r, { availability: 'ok', complete: true, truncated: false, total: 1, counted: 1, returned: 1, events: [blocked],
+    blocked: 1, logged: 0, counts: { critical: 0, high: 1, medium: 0, low: 0 } }));
+  await page.goto('/#security');
+  const detail = await openEvent(page, '5243c6bf5eeac091.com.');
+  const look = detail.getByRole('link', { name: 'Look up this website' });
+  const href = new URLSearchParams((await look.getAttribute('href'))!.split('?')[1]);
+  expect(href.get('blocked')).toBe(blocked.event_time);
+  expect(href.get('policy')).toBe('CommercialPolicy');
+  await look.click();
+  const card = page.locator('[data-website-check]');
+  const time = await page.evaluate((t) => new Date(t).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }), blocked.event_time);
+  await expect(card.locator('[data-site-prior]')).toHaveText(`Request blocked by CommercialPolicy at ${time}.`);
+  await expect(card.getByRole('button', { name: 'Block this website' })).toHaveAttribute('data-variant', 'secondary');
+  // A new search carries nothing over.
+  await page.getByRole('textbox', { name: 'Search everything' }).fill('other.example');
+  await page.getByRole('button', { name: 'Search again' }).click();
+  await expect(page).toHaveURL(/#dossier\?q=other\.example$/);
+  await expect(page.locator('[data-site-prior]')).toHaveCount(0);
+});
+
+async function besideLabels(page: Page, kind: string) {
+  const list = page.locator(`[data-item-page="${kind}"] [data-item-details]`);
+  await expect(list).toBeVisible();
+  const box = (await list.boundingBox())!;
+  expect(box.width).toBeLessThanOrEqual(600);
+  for (const row of await list.locator(':scope > div').all()) {
+    const [dt, dd] = await Promise.all([row.locator('dt').boundingBox(), row.locator('dd').boundingBox()]);
+    // The value starts right after its label, not across the page.
+    expect(dd!.x - (dt!.x)).toBeLessThan(220);
+  }
+}
+
+test('12: a zone page keeps each value beside its label, in rows about 600px wide', async ({ page }) => {
+  await zonePage(page);
+  await besideLabels(page, 'zone');
+});
+
+test('12: a server page keeps each value beside its label, in rows about 600px wide', async ({ page }) => {
+  await installBaselineWorld(page);
+  await page.route('**/api/csp/host-triage*', (r) => json(r, HOST_TRIAGE));
+  await page.route('**/api/item/server?*', (r) => json(r, { availability: 'ok', rows: [{ id: 'infra/host/triage-1', display_name: 'nios-x-dal-2', ip_address: '10.20.4.18', composite_status: 'online', host_version: '9.1.0' }] }));
+  await page.goto('/#dossier?kind=server&q=nios-x-dal-2');
+  await besideLabels(page, 'server');
 });
