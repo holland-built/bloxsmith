@@ -28,7 +28,8 @@ import (
 // when it was made. Something someone has changed since is not called safe.
 //
 // Every delete is a preview then a confirmed delete. The preview returns a
-// confirm code built from the tenant, the object and what it looks like now;
+// confirm code built from the tenant, the object, what it looks like now, and
+// its name and IP space or DNS view;
 // the delete reads the object again and refuses unless the code still
 // matches. So the "are you sure" step cannot be skipped, and a code for one
 // object, or for an object that changed, deletes nothing.
@@ -216,6 +217,63 @@ type madeState struct {
 	ver     string // Infoblox's version of it (updated_at, or a hash of a list's items); binds the confirm code too
 	blocked string
 	inside  *insideSet // what a refused container holds, for the screen; nil when nothing is listed
+	item    madeItem   // what the confirm step calls it; binds the confirm code too
+}
+
+// madeItem is what a DNS or IP item is called and which IP space or DNS view it
+// is in, as Infoblox answered just now. Scope is "" when its name is not known:
+// the ID is never put in its place.
+type madeItem struct {
+	Value   string `json:"value"`
+	Name    string `json:"name"` // a network's own name
+	Where   string `json:"where"`
+	Scope   string `json:"scope"`
+	ScopeID string `json:"scope_id"`
+}
+
+// itemOf reads the name of the item's IP space or DNS view. A key that may not
+// see it, or one that is gone, leaves the name out; a failed read is an error.
+func itemOf(cli *edit.Client, kind string, obj map[string]any, look string) (madeItem, error) {
+	it := madeItem{Value: look}
+	path := ""
+	switch kind {
+	case "subnet", "address", "address_block", "fixed_address", "dhcp_range":
+		it.Where, path = "IP space", "ipam/ip_space"
+		if it.ScopeID = anyStr(obj["space"]); it.ScopeID == "" {
+			it.ScopeID = anyStr(obj["ip_space"])
+		}
+	case "dns_zone", "dns_record":
+		it.Where, path = "DNS view", "dns/view"
+		it.ScopeID = anyStr(obj["view"])
+	}
+	switch kind {
+	case "subnet":
+		it.Name = anyStr(obj["name"])
+	case "dns_record":
+		it.Value = anyStr(obj["absolute_name_spec"])
+	case "fixed_address":
+		it.Value = anyStr(obj["address"])
+	}
+	if it.ScopeID == "" {
+		return it, nil
+	}
+	p, err := edit.ObjectPath(path, it.ScopeID)
+	if err != nil {
+		return it, nil
+	}
+	body, st, _ := cli.Rest.GetEx(p, nil)
+	switch st {
+	case 200:
+		m, _ := body.(map[string]any)
+		if res, ok := m["result"].(map[string]any); ok {
+			m = res
+		}
+		it.Scope = strings.TrimSpace(anyStr(m["name"]))
+	case 401, 403, 404:
+	default:
+		return it, fmt.Errorf("could not read which %s it is in from Infoblox (%d). Nothing was deleted. Try again", it.Where, st)
+	}
+	return it, nil
 }
 
 // inspect reads one object for a delete. A read that fails is an error, never
@@ -295,6 +353,9 @@ func (d *Deps) inspect(r *http.Request, kind, id string) (madeState, int, error)
 	m := madeState{label: look, look: look, ver: anyStr(obj["updated_at"]), before: before}
 	if m.label == "" {
 		m.label = id
+	}
+	if m.item, err = itemOf(cli, kind, obj, look); err != nil {
+		return madeState{}, 502, err
 	}
 	in := &insideSet{}
 	m.blocked = madeBlocker(cli, kind, id, in)
@@ -421,9 +482,13 @@ func (d *Deps) madeDelete(w http.ResponseWriter, r *http.Request, b map[string]a
 	// A rule's look is its policy's fingerprint, which other rules change, so
 	// for a rule the ledger match alone decides.
 	made := found && (kind == "policy_rule" || obj.Look == "" || obj.Look == st.look)
-	confirm := confirmCode(tenant, kind, id, st.look+"\x00"+st.ver, made)
+	bound := strings.Join([]string{st.look, st.ver, st.item.Value, st.item.Name, st.item.ScopeID, st.item.Scope}, "\x00")
+	confirm := confirmCode(tenant, kind, id, bound, made)
 	out := map[string]any{"kind": kind, "id": id, "label": st.label, "made": made,
 		"changed": found && !made, "gone": st.gone, "blocked": st.blocked}
+	if madeKinds[kind] != "" && !st.gone {
+		out["item"] = st.item
+	}
 	if st.blocked != "" && st.inside != nil {
 		out["inside"], out["more"], out["more_at_least"], out["unlisted"] = d.insideOut(tenant, st.inside), st.inside.more, st.inside.atLeast, st.inside.unlisted
 	}
@@ -436,7 +501,7 @@ func (d *Deps) madeDelete(w http.ResponseWriter, r *http.Request, b map[string]a
 		n, _, _ := parseItemID(id)
 		if lrun, _, ok := d.ledger().Find("custom_list", strconv.Itoa(n), tenant); ok {
 			made = true
-			confirm = confirmCode(tenant, kind, id, st.look+"\x00"+st.ver, made)
+			confirm = confirmCode(tenant, kind, id, bound, made)
 			out["made"], out["changed"], out["made_on"], out["made_page"], out["made_why"] = true, false, lrun.Created, lrun.Source, "list"
 		}
 	}
