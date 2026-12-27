@@ -94,10 +94,10 @@ async function expectPaintsOnFocus(target: Locator, where: string) {
 // seven the first draft covered: Editor and SelfService each define their own
 // `inputCls` from the same source and were missed.
 // Overview has no filter: its one control was the refresh menu in the footer, now a
-// button in the top bar (ux-round6.spec.ts). Edit shows its box once a kind is picked.
+// button in the top bar (ux-round6.spec.ts). Edit asks for the kind first.
 const FILTER_TABS = [
   'network', 'infra', 'assets', 'audit', 'incidents', 'dns',
-  'automate?job=edit&type=subnet', 'automate?job=ip&more=1', 'automate',
+  'automate?job=edit', 'automate?job=ip&more=1', 'automate',
 ];
 
 for (const tab of FILTER_TABS) {
@@ -105,6 +105,11 @@ for (const tab of FILTER_TABS) {
     await page.goto(`/#${tab}`);
     // The same second-fetch wait drilldown.spec.ts documents at length: a tab's
     // panels are not in the DOM until its own /api/data resolves.
+    if (tab === 'automate?job=edit') {
+      await page.getByRole('button', { name: 'DNS zone', exact: true }).click({ timeout: 20_000 });
+      const next = page.getByRole('button', { name: 'Next', exact: true });
+      if (await next.isVisible()) await next.click();
+    }
     const controls = page.locator('input:visible, select:visible');
     await expect(controls.first()).toBeVisible({ timeout: 20_000 });
 

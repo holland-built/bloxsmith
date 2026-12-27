@@ -1,4 +1,4 @@
-import type { Page, Route } from '@playwright/test';
+import type { Locator, Page, Route } from '@playwright/test';
 import { test, expect } from './fixtures';
 import { installBaselineWorld } from './page-fixtures';
 
@@ -123,13 +123,22 @@ test('the top bar is the same on every page: title, search, time, Refresh, Help,
   await expect(page.locator('.frame-foot').locator('button[aria-label="Refresh now"], select, [data-last-read]')).toHaveCount(0);
 });
 
+// Scrolled down a little on a finished page, with the control in view and focused.
+// Focusing one that is out of view brings it back by itself, which is not the menu's doing.
+async function scrolledDown(page: Page, control: Locator) {
+  await expect(page.locator('[data-problem]').first()).toBeVisible({ timeout: 20_000 });
+  await page.evaluate(() => { document.body.style.minHeight = '1600px'; });
+  await control.focus();
+  await page.evaluate(() => scrollTo(0, 8));
+  await expect.poll(() => page.evaluate(() => scrollY)).toBe(8);
+  return 8;
+}
+
 test('the refresh choices work by keyboard, and Escape gives focus back to the arrow without moving the page', async ({ page }) => {
   await world(page);
   await page.goto('/#overview');
   await expect(top(page).locator('h1')).toHaveText('Overview');
-  await page.evaluate(() => scrollTo(0, 200));
-  const before = await page.evaluate(() => scrollY);
-  await arrow(page).focus();
+  const before = await scrolledDown(page, arrow(page));
   await page.keyboard.press('Enter');
   const ticked = menu(page).getByRole('menuitemradio', { checked: true });
   await expect(ticked).toBeFocused();
@@ -177,9 +186,7 @@ test('a long account list has a filter, and Escape closes it, gives focus back a
   await world(page, { accounts: many(30) });
   await page.goto('/#overview');
   await expect(top(page).locator('h1')).toHaveText('Overview');
-  await page.evaluate(() => scrollTo(0, 200));
-  const before = await page.evaluate(() => scrollY);
-  await chip(page).focus();
+  const before = await scrolledDown(page, chip(page));
   await page.keyboard.press('Enter');
   const filter = page.getByRole('textbox', { name: 'Filter accounts' });
   await expect(filter).toBeFocused();
