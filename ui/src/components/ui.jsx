@@ -29,7 +29,7 @@ let panelAbout = null
 let panelAboutLoad = null
 let panelAboutFailed = false
 const ABOUT_FAILED = { help: { what: 'This help did not load. Reload the page to try again.' } }
-function usePanelAbout(panelId, helpKey, open) {
+export function usePanelAbout(panelId, helpKey, open) {
   // A count, not a flag: a retry that succeeds must render again.
   const [, setLoads] = useState(0)
   useEffect(() => {

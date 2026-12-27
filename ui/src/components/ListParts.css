@@ -1,0 +1,21 @@
+/* The headings look as they did before they sorted; only the arrow is new. */
+.list-sort { font:inherit; color:inherit; background:none; border:0; padding:0; cursor:pointer; white-space:nowrap }
+.list-sort:hover { color:var(--color-txt) }
+.list-sort:disabled { cursor:default }
+.list-sort > span { margin-left:5px; font-size:var(--text-note); line-height:0 }
+.list-pick { height:36px; max-width:200px; padding:0 10px; border-radius:10px }
+/* A cloud, or the IP space of a network, beside its name on the same line. */
+.list-tag { margin-left:10px; color:var(--color-muted); font-size:var(--text-copy); font-weight:400; white-space:nowrap }
+/* A finger needs 44px. Doubled, because index.css leaves buttons in tables small. */
+@media (pointer: coarse) { .list-sort.list-sort, .list-pick { min-height:44px } }
+.list-more > button { margin-left:10px }
+.list-links > * + * { margin-left:16px }
+.list-about { display:block; margin:8px 0 0; max-width:80ch }
+.list-about[hidden] { display:none }
+.list-about > span { display:block }
+.list-status { margin:0 0 12px; color:var(--color-txt) }
+.list-status button { margin-left:6px }
+@media (max-width: 900px) { .list-pick { max-width:100% } }
+/* A list's own names are links by colour, as before; the pointer underlines one. */
+:is(.quick-zones,.quick-nets) td a.text-link { text-decoration:none }
+@media (hover: hover) { :is(.quick-zones,.quick-nets) td a.text-link:hover { text-decoration:underline } }
