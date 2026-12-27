@@ -231,6 +231,28 @@ test('a typed job the AI filled opens its form; nothing is written by the answer
   expect(calls.records.every((b) => b.dry === true)).toBe(true);
 });
 
+test('two record forms in one chat keep their own type', async ({ page }) => {
+  await world(page);
+  const asked = [['www', 'A', '10.250.1.20'], ['app', 'AAAA', '2001:db8::20']];
+  await page.route('**/api/query', (r) => { const [name_in_zone, type, value] = asked[r.request().postDataJSON().question.includes('app') ? 1 : 0]; return json(r, {
+    answer: '', suggestions: [], job: { job: 'dns', answers: { name_in_zone, zone_name: 'office.example.test', type, value }, says: 'x' }, trace: [],
+  }); });
+  await page.goto('/#ai');
+  const box = page.getByRole('textbox', { name: 'Ask a question or describe a job' });
+  for (const [i, [name]] of asked.entries()) {
+    await box.fill(`Add ${name}`);
+    await box.press('Enter');
+    await expect(chatJob(page)).toHaveCount(i + 1);
+    await expect(chatJob(page).nth(i).getByRole('textbox', { name: 'Name', exact: true })).toHaveValue(name);
+  }
+  const type = (i: number, name: string) => chatJob(page).nth(i).getByRole('radio', { name, exact: true });
+  await expect(type(0, 'A')).toBeChecked();
+  await expect(type(1, 'AAAA')).toBeChecked();
+  await type(1, 'CNAME').click();
+  await expect(type(0, 'A')).toBeChecked();
+  await expect(type(1, 'CNAME')).toBeChecked();
+});
+
 test('a job value the server refused is said plainly, and no form opens', async ({ page }) => {
   const calls = await world(page);
   const refused = 'Add a DNS name cannot take "MX" as its Type, so the form was not filled in.';

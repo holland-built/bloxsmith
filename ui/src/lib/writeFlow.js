@@ -9,8 +9,9 @@ import { useOnPartOff } from './groups.js'
 // Shared Preview -> Apply driver for both cards. Preview posts with dry:true so
 // the server does the validating; apply re-posts the same body with dry:false
 // and the account the preview was made for, which the server refuses on any other.
-// Every field setter goes through markStale, so a preview can never outlive the
-// inputs that produced it.
+// Every field setter goes through markStale, and covers(body) says whether the
+// preview was made for exactly this body, however its fields were changed.
+// While a change is on its way nothing else starts here.
 // `job` and `draftAccount`: the job whose drafts remember a change that was sent
 // (sentMark.js). Pages with no such draft leave them out.
 export function useWriteFlow(url, job = '', draftAccount = '') {
@@ -36,8 +37,12 @@ export function useWriteFlow(url, job = '', draftAccount = '') {
   // or Apply would send fields the preview never checked.
   const editedWhileBusy = useRef(false)
   const generation = useRef(0)
+  // Refs, because a second press comes before the page is drawn again.
+  const checked = useRef(null)
+  const sending = useRef(false)
 
   function reset() {
+    if (sending.current) return
     generation.current++
     editedWhileBusy.current = false
     setStatus('idle')
@@ -103,7 +108,8 @@ export function useWriteFlow(url, job = '', draftAccount = '') {
   }
 
   function runPreview(body, applyVerb) {
-    if (sent.check()) return
+    if (sending.current || sent.check()) return
+    checked.current = JSON.stringify(body)
     post(body, true).then((j) => {
       if (!j) return
       // Allocate answers with addresses (and, with a DNS name, the record it
@@ -117,9 +123,11 @@ export function useWriteFlow(url, job = '', draftAccount = '') {
   }
 
   function runApply(body, doneMsg) {
-    if (sent.check()) return
+    if (sending.current || sent.check()) return
+    sending.current = true
     if (job) sent.begin()
     post({ ...body, account }, false).then((j) => {
+      sending.current = false
       if (!j) return
       setPreview(null)
       setStale(false)
@@ -129,7 +137,9 @@ export function useWriteFlow(url, job = '', draftAccount = '') {
     })
   }
 
-  return { status, applying, stale, preview, previewReply, account, message, error, failed, via, reset, markStale, runPreview, runApply,
+  const covers = (body) => status === 'previewed' && !stale && checked.current === JSON.stringify(body)
+
+  return { status, applying, stale, covers, preview, previewReply, account, message, error, failed, via, reset, markStale, runPreview, runApply,
     stuck: sent.stuck, doubt: sent.stuck ? DOUBT : doubt,
     // Start another: the change in doubt has been looked at.
     forget() { sent.forget(); setDoubt(null) } }

@@ -24,11 +24,13 @@ export default function InlineChange({ job, onApplying, target, url, input, titl
     return () => onApplying(false)
   }, [flow.applying, onApplying])
   const status = useRef(null)
+  const next = useRef(0) // the check waiting to start
   const gate = useRefGate()
   const body = JSON.stringify(input)
   const way = useApi('/api/mcp/write-status')
   const done = flow.status === 'applied'
-  const reply = flow.status === 'previewed' && !flow.stale ? flow.previewReply : null
+  // Only the check of exactly what Create would send counts, however the answers changed.
+  const reply = flow.covers(input) ? flow.previewReply : null
   const stop = changeStop(target, flow.account)
   const moved = stop && !target.blocked
   // The server words a refusal for the forms with a Preview button; here it is Try again.
@@ -46,8 +48,8 @@ export default function InlineChange({ job, onApplying, target, url, input, titl
   useEffect(() => { if (done) status.current?.focus() }, [done])
   useEffect(() => {
     if (!input || off || flow.doubt || flow.applying || done) return
-    const timer = setTimeout(() => flow.runPreview(input, verb), 300)
-    return () => clearTimeout(timer)
+    next.current = setTimeout(() => flow.runPreview(input, verb), 300)
+    return () => clearTimeout(next.current)
     // Depend on raw edits too. Whitespace can leave the normalized body unchanged.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [edit, body, off, target.blocked, target.id, flow.doubt])
@@ -68,7 +70,7 @@ export default function InlineChange({ job, onApplying, target, url, input, titl
     {!done && !stuck && gate.box}
     <div className="inline-buttons">
       {(unchecked || (error && !flow.doubt && !flow.applying)) && (!stop || moved) && <button type="button" onClick={() => { status.current?.focus(); flow.reset(); setEdit(n => n + 1) }}>Try again</button>}
-      {!done && !stuck && <button type="button" className="inline-go" disabled={!ready} onClick={() => { if (ready) flow.runApply(input, result) }}>{verb}</button>}
+      {!done && !stuck && <button type="button" className="inline-go" disabled={!ready} onClick={() => { if (!ready) return; clearTimeout(next.current); flow.runApply(input, result) }}>{verb}</button>}
       {done && onRestart && <button type="button" onClick={onRestart}>Add another</button>}
       {onClose && <button type="button" disabled={flow.applying} onClick={onClose}>{done ? 'Close' : 'Cancel'}</button>}
       <span>{done ? writeAfter(flow.via) : writeBefore(way.data)}</span>

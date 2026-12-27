@@ -28,7 +28,7 @@ function mount(file, name, supplied = {}, initialProps = {}) {
     TextInput: 'text-input', React: { Fragment: 'fragment' }, Suspense: 'suspense', lazy: () => 'lazy',
     ColumnHeading: 'h2', PreviewApply: 'preview', FetchError: 'fetch-error', FOCUS_RING: '',
     Select: 'select', Button: 'button', JobStop: 'job-stop', DOUBT: '', useDraftAccount: () => '',
-    useHold() {}, useOnPartOff() {},
+    useHold() {}, useOnPartOff() {}, useId: () => 'id',
     useSentMark: () => ({ stuck: false, check: () => false, begin() {}, end() {}, keep() {}, forget() {} }),
     needsSentence: (needs = []) => needs.filter(Boolean).join(', '),
     localStorage: { getItem: () => null, setItem() {} }, window: { location: { hash: '' } },
@@ -55,8 +55,8 @@ function mount(file, name, supplied = {}, initialProps = {}) {
     },
     ...supplied,
   }
-  const source = read(file).replace(/^(?:import .*|export \{.*\} from .*)\n/gm, '').replace(/export (?:default )?/g, '')
-  const { code, errors } = transformSync(file, source, { jsx: { runtime: 'classic', pragma: 'element' } })
+  const source = [file].flat().map((f) => read(f).replace(/^(?:import .*|export \{.*\} from .*)\n/gm, '').replace(/export (?:default )?/g, '')).join('\n')
+  const { code, errors } = transformSync([file].flat()[0], source, { jsx: { runtime: 'classic', pragma: 'element' } })
   assert.deepEqual(errors, [])
   const component = vm.runInNewContext(`${code}\n${name}`, context)
   function render(next = props) {
@@ -112,7 +112,7 @@ for (const unavailable of [false, true]) {
   test(`the record form ${unavailable ? 'keeps Create off after an unavailable duplicate check' : 'says what the duplicate check proved'}`, () => {
     const reply = { dry_run: true, account: 'a', record: {}, ...(unavailable ? { duplicate_check: 'unavailable' } : {}) }
     const page = mount('../components/InlineChange.jsx', 'InlineChange', {
-      useWriteFlow: () => ({ status: 'previewed', previewReply: reply, account: 'a', reset() {}, runPreview() {} }), changeStop: () => '', useRefGate: () => ({}),
+      useWriteFlow: () => ({ status: 'previewed', previewReply: reply, account: 'a', covers: () => true, reset() {}, runPreview() {} }), changeStop: () => '', useRefGate: () => ({}),
       useApi: () => ({ data: null }), writeAfter: () => '', writeBefore: () => '',
       setTimeout: () => 0, clearTimeout() {},
     }, { job: 'dns', target: { id: 'a' }, input: {}, verb: 'Create', children: ['fields'], check: (r) => !!r.record, onApplying() {}, onClose() {} })
@@ -123,11 +123,111 @@ for (const unavailable of [false, true]) {
   })
 }
 
+// The real form's button over the real write flow: only what was checked goes out.
+function inlineChange() {
+  const calls = [], timers = []
+  let input = { zone_id: 'a', name_in_zone: 'app' }
+  const props = () => ({ job: 'dns', url: '/api/dns/records', target: { id: 'a' }, input, verb: 'Create', children: ['fields'], check: (r) => !!r.record, result: () => 'Made it.', onApplying() {}, onClose() {} })
+  const page = mount(['../components/InlineChange.jsx', './writeFlow.js'], 'InlineChange', {
+    tokenFetch: (_url, o) => new Promise((done) => calls.push({ body: JSON.parse(o.body), answer: (j) => done({ ok: !j.error, status: j.error ? 409 : 200, json: async () => j }) })),
+    setTimeout: (fn) => timers.push(fn), clearTimeout: (n) => { if (n) timers[n - 1] = null },
+    isUnclear: () => false, WRITE_UNKNOWN: '', writeFailureText: (_s, j) => j.error, failureText: () => '',
+    changeStop: () => '', useRefGate: () => ({}), useApi: () => ({ data: null }), writeAfter: () => '', writeBefore: () => '',
+  }, props())
+  const draw = async () => { await new Promise((done) => setImmediate(done)); page.render(props()); return go() }
+  const go = () => nodes(page.current, (n) => n.type === 'button' && n.props.children[0] === 'Create')[0]?.props
+  return { calls, draw, go, said: () => words(page.current),
+    // Set from code: no input or change event comes from the page.
+    set(next) { input = next; page.render(props()) },
+    wait() { timers.splice(0, timers.length, ...timers.map((fn) => { fn?.(); return null })) } }
+}
+const OK = { ok: true, account: 'a', record: {} }
+for (const [what, next] of [['zone', { zone_id: 'b', name_in_zone: 'app' }], ['TTL', { zone_id: 'a', name_in_zone: 'app', ttl: 60 }], ['reverse record', { zone_id: 'a', name_in_zone: 'app', create_ptr: true }], ['type', { zone_id: 'a', name_in_zone: 'app', type: 'MX' }]]) {
+  test(`Create is off when the ${what} changed since the check, without an event from the page`, async () => {
+    const form = inlineChange()
+    form.wait(); form.calls[0].answer(OK)
+    assert.equal((await form.draw()).disabled, false)
+    form.set(next)
+    assert.equal(form.go().disabled, true, 'the old check is for other answers')
+    form.go().onClick()
+    assert.deepEqual(form.calls.map((c) => c.body.dry), [true])
+    form.wait(); form.calls[1].answer(OK)
+    const go = await form.draw()
+    assert.equal(go.disabled, false)
+    go.onClick()
+    assert.deepEqual(form.calls[2].body, { ...next, account: 'a', dry: false })
+  })
+}
+test('a check for the answers before a change does not turn Create on', async () => {
+  const form = inlineChange()
+  form.wait()
+  form.set({ zone_id: 'b', name_in_zone: 'app' })
+  form.calls[0].answer(OK)
+  assert.equal((await form.draw()).disabled, true)
+})
+test('a double press sends once, and no check starts or lands while it is sent', async () => {
+  const form = inlineChange(), first = { zone_id: 'a', name_in_zone: 'app' }
+  form.wait(); form.calls[0].answer(OK)
+  await form.draw()
+  // Another zone and back leaves a check waiting to start.
+  form.set({ zone_id: 'b', name_in_zone: 'app' }); form.set(first)
+  const go = form.go()
+  assert.equal(go.disabled, false)
+  go.onClick(); go.onClick()
+  await form.draw()
+  form.wait()
+  assert.deepEqual(form.calls.map((c) => c.body.dry), [true, false])
+  assert.equal((await form.draw()).disabled, true)
+  form.calls[1].answer({ ...OK, _via: {} })
+  assert.equal(await form.draw(), undefined, 'Create is gone once the record is made')
+  form.wait(); await form.draw()
+  assert.match(form.said(), /Made it\./)
+  assert.equal(form.calls.length, 2)
+})
+test('the write flow lets nothing in while a change is on its way', async () => {
+  const calls = []
+  const flow = mount('./writeFlow.js', 'useWriteFlow', { tokenFetch: (_u, o) => new Promise((done) => calls.push({ dry: JSON.parse(o.body).dry, done: () => done({ ok: true, json: async () => OK }) })) }, '/x')
+  const settle = async () => { await new Promise((done) => setImmediate(done)); flow.render() }
+  flow.current.runPreview({ n: 1 }, 'Create'); calls[0].done(); await settle()
+  flow.current.runPreview({ n: 1 }, 'Create')
+  flow.current.runApply({ n: 1 }, () => 'Made it.')
+  flow.current.runApply({ n: 1 }, () => 'Made it.')
+  flow.current.runPreview({ n: 2 }, 'Create')
+  flow.current.reset()
+  calls[1].done(); await settle()
+  assert.deepEqual(calls.map((c) => c.dry), [true, true, false])
+  assert.deepEqual([flow.current.status, flow.current.applying], ['busy', true])
+  calls[2].done(); await settle()
+  assert.equal(flow.current.message, 'Made it.')
+})
+test('Reserve an IP sends nothing for answers other than the checked ones', () => {
+  const reply = { addresses: [{ address: '10.0.0.5' }] }, sent = []
+  for (const held of [true, false]) {
+    const page = addressPage({ useWriteFlow: () => ({ status: 'previewed', previewReply: reply, covers: () => held, markStale() {}, runApply: (b) => sent.push(b) }) }, { start: { space: 's', subnet: 'n' } })
+    const { flow } = nodes(page.current, (n) => n.type === 'wizard')[0].props
+    flow.onApply()
+    assert.equal(flow.status, held ? 'previewed' : 'idle')
+  }
+  assert.deepEqual(sent.map((b) => b.subnet_id), ['n'])
+})
+test('two record forms on one page keep their types apart', () => {
+  let n = 0
+  const names = [1, 2].map(() => { const id = `form-${++n}`; return nodes(recordPage({}, {}, { useId: () => id }).current, (x) => x.props.type === 'radio')[0].props.name })
+  assert.notEqual(names[0], names[1])
+})
+test('a link fills in the TTL', () => {
+  for (const ttl of ['600', 600]) {
+    const page = recordPage({ start: { zone_id: 'z', name_in_zone: 'www', value: '192.0.2.1', ttl } })
+    page.render()
+    assert.equal(inline(page).input.ttl, 600)
+  }
+})
+
 test('ip wizard check retains the free check, skipped choices and shared-space warning', () => {
   const reply = { checked: { networks: 1, age_seconds: 30 }, addresses: [{ address: '10.0.0.5' }],
     skipped: [{ candidate: '10.0.0.1', reason: 'already used' }],
     warnings: [{ candidate: '10.0.0.5', object: 'host', space: 'Other space' }] }
-  const page = addressPage({ useWriteFlow: () => ({ status: 'previewed', previewReply: reply, markStale() {} }) }, { start: { space: 's', subnet: 'n' } })
+  const page = addressPage({ useWriteFlow: () => ({ status: 'previewed', previewReply: reply, covers: () => true, markStale() {} }) }, { start: { space: 's', subnet: 'n' } })
   const preview = page.current.props.flow.renderPreview(() => 'apply')
   const tree = writePreview(nodes(preview, (n) => n.props.lines)[0].props)
   const checks = previewNodes(tree).filter(n => n.props?.['data-checked-against'] !== undefined)
@@ -519,7 +619,7 @@ test('Reserve an IP opens a new form for every link, and never swaps the form th
 test('a picked IP space that is no longer listed voids the review and is not swapped', () => {
   let spaces = [{ id: 'a', name: 'Usual', yours: true, reason: 'You built here Dec 2' }, { id: 'b', name: 'Picked' }], stale = 0, hp
   const subnets = [{ id: 'n', address: '10.0.0.0', cidr: 24, utilization: { free: 9 } }]
-  const flow = { status: 'idle', reset() {}, markStale: () => stale++ }
+  const flow = { status: 'idle', covers: () => true, reset() {}, markStale: () => stale++ }
   const page = addressPage({ useWriteFlow: () => flow, setHashParams: (_route, params) => { hp = params },
     useApi: (path) => ({ data: path === '/api/desk/spaces' ? { spaces } : path?.startsWith('/api/ipam/subnets') ? { subnets } : null, loading: false }) })
   const step = () => page.current.props.steps[0]

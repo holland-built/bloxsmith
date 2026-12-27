@@ -3,7 +3,7 @@
 // (#automate?job=dns&…), Describe a job and Ask AI open AddRecordJob, which asks
 // for the zone too. Every answer is checked as it is typed (a dry run), and
 // Create sends what that check was made for.
-import { lazy, Suspense, useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useId, useRef, useState } from 'react'
 import InlineChange from './InlineChange.jsx'
 import FilterSelect from './FilterSelect.jsx'
 import TextInput from './ax/TextInput.jsx'
@@ -45,11 +45,12 @@ function RecordForm({ zone: given, named: called, start = {}, target, close, onA
   const [type, setType] = useState(start.type || (given && isReverseZone(given) ? 'PTR' : 'A'))
   const [name, setName] = useState(start.name_in_zone || '')
   const [value, setValue] = useState(start.value || '')
-  const [ttl, setTtl] = useState('')
+  const [ttl, setTtl] = useState(String(start.ttl ?? ''))
   const [ptr, setPtr] = useState(false)
   // Whether a reverse zone holds this address, as the last check found.
   const [reverse, setReverse] = useState({ of: '', kind: '' })
   const box = useRef(null)
+  const group = useId() // two of these forms can be on one page (Ask AI)
 
   // The zone a link names, once the list is here: by its id, or by its name when
   // only one zone has it. After that the pick is the person's.
@@ -119,7 +120,9 @@ function RecordForm({ zone: given, named: called, start = {}, target, close, onA
     </div>}
     <div role="radiogroup" aria-label="Type" className="add-record-types">
       <span aria-hidden="true">Type</span>
-      <span>{types.map((t) => <label key={t}><input type="radio" className="ax-choice" name="record-type" value={t} checked={type === t} onChange={() => pickType(t)} />{t}</label>)}</span>
+      <span>{types.map((t) => <label key={t}><input type="radio" className="ax-choice" name={group} value={t} checked={type === t} onChange={() => pickType(t)}
+        // A click moves on to the name; the arrow keys (no click count) stay on the types.
+        onClick={(e) => { if (e.detail && !name) box.current?.querySelector('[data-record-name-box]')?.focus() }} />{t}</label>)}</span>
     </div>
     {/* One box: what is typed, then the zone it lands in, as the full name reads. */}
     <label>Name<span className="zone-owner"><TextInput {...MACHINE_TEXT} data-record-name-box="" aria-label="Name" placeholder="host or @" value={name} onChange={(e) => setName(e.target.value)} />

@@ -35,13 +35,15 @@ export default function ReturnIp({ row, named, target, change, close, listHref }
   useEffect(() => { box.current?.querySelector('input')?.focus() }, [])
 
   // Every edit, a switched account and a list that failed to refresh retire the
-  // check before them: its code is only ever sent for what is in the box.
+  // check before them: its code is only ever sent for what is in the box. None
+  // starts while a return is on its way.
   const stopped = target.blocked && !(target.readOnly && !target.partOff)
   useEffect(() => {
     const run = ++asked.current
     setFound(null)
-    if (!isIP(ip) || stopped || change.stuck) return undefined
+    if (!isIP(ip) || stopped || change.stuck || change.sending) return undefined
     const timer = setTimeout(async () => {
+      if (run !== asked.current) return
       const read = await readAddress(subnet, ip)
       if (run !== asked.current) return
       if (read.none) { setFound({ of: ip, stop: `${ip} is not in use in ${named}, so there is nothing to return.` }); return }
