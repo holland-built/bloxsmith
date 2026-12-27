@@ -158,7 +158,8 @@ function History({ who }) {
         {/* The window the page can honestly claim leads the line: "Last 24 hours"
             only when the feed was not cut off at its row limit, and no claim at
             all until a read has established what it covers (UX round 3). */}
-        {!yesterday && state !== 'loading' && state !== 'unavailable' && win.capped
+        {/* A pressed count lists the people read's rows, so the main read's cutoff is not theirs. */}
+        {!yesterday && !picked && state !== 'loading' && state !== 'unavailable' && win.capped
           && <Tip tip={cap.capped ? win.tip : 'Some changes may be missing.'} data-changes-window="" className="chg-window">{win.text}</Tip>}
         <DaySwitch yesterday={yesterday} partial={!yesterday && win.capped && state !== 'loading' && (state !== 'unavailable' || standIn)} />
         {!yesterday && <>
@@ -167,11 +168,11 @@ function History({ who }) {
               announced unreliably, and this text says they are NOT seeing
               everything that changed. */}
           <span data-changes-cap-region="" role="status" aria-live="polite">
-            {cap.capped && <CapNote data-changes-cap="" text={cap.text}>Older changes weren&apos;t read</CapNote>}
+            {cap.capped && !picked && <CapNote data-changes-cap="" text={cap.text}>Older changes weren&apos;t read</CapNote>}
           </span>
           {automated && <span data-changes-automated="">{automated}</span>}
           {!pick && peopleState === 'ok' && peopleRows.length > 0 && <button type="button" className="text-link" data-changes-people-pick="" onClick={() => setPick('people')}>
-            Show the {peopleN} {peopleRows.length === 1 && !peopleCut ? 'change' : 'changes'} by people in 24 hours</button>}
+            Show the {peopleN} {peopleRows.length === 1 && !peopleCut ? 'change' : 'changes'} by people in the last 24 hours</button>}
           {worth && <span data-changes-worth="">{worth}</span>}
           {peopleOld && <span data-changes-people-old="" className="text-warn">Counts by people couldn't refresh and may be old</span>}
           {(error || state === 'loading' || state === 'unavailable') && <span data-updated="">
@@ -247,8 +248,8 @@ function NotabilityBand({ band, listed, pick, onPick }) {
 }
 
 // What the list says it shows once a count is pressed.
-const PICK_WORDS = { deletions: 'deletions by people', failures: 'failed changes by people', outOfHours: 'changes by people out of hours', people: 'changes by people in 24 hours' }
-const PICK_ONE = { deletions: 'deletion by people', failures: 'failed change by people', outOfHours: 'change by people out of hours', people: 'change by people in 24 hours' }
+const PICK_WORDS = { deletions: 'deletions by people', failures: 'failed changes by people', outOfHours: 'changes by people out of hours', people: 'changes by people in the last 24 hours' }
+const PICK_ONE = { deletions: 'deletion by people', failures: 'failed change by people', outOfHours: 'change by people out of hours', people: 'change by people in the last 24 hours' }
 
 const TILE_LABEL = {
   deletions: 'Deletions by people',
