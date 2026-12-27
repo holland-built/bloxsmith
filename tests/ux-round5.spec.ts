@@ -520,7 +520,8 @@ test('History: a failed read of changes by people never says none are left', asy
   await page.getByRole('button', { name: 'Refresh now' }).click();
   await expect(page.locator('[data-changes-people-old]')).toBeVisible();
   // The one change passes 24 hours, so the list empties while its read is failing.
-  await page.clock.runFor(5 * 60_000);
+  await page.clock.setFixedTime(new Date(FIXED_NOW.getTime() + 5 * 60_000));
+  await page.clock.runFor(31_000);
   await expect(page.locator('.calm-none')).toContainText("Changes by people couldn't be read.");
   await expect(page.getByText('None left in the list')).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Last 24 hours (partial)', exact: true })).toBeVisible();

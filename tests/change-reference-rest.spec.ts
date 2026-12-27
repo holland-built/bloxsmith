@@ -259,7 +259,7 @@ for (const required of [true, false]) {
     await page.route('**/api/ipam/subnets*', (r) => json(r, { subnets: [{ id: 'subnet1', address: '10.0.0.0', cidr: 24 }] }));
     await page.route('**/api/ipam/addresses*', (r) => json(r, { addresses: [{ id: 'ipam/address/ticket', address: '10.0.0.5', state: 'used', name: 'ticket' }] }));
     await page.route('**/api/made/delete', (r) => r.request().postDataJSON().dry
-      ? json(r, { ok: true, made: true, label: NAME, confirm: 'checked-code' }) : write(r));
+      ? json(r, { ok: true, made: true, label: NAME, ...(!release && { item: recordItem({ name_in_zone: 'ticket', type: 'A', dns_rdata: '192.0.2.10' }) }), confirm: 'checked-code' }) : write(r));
     await page.goto('/#selfservice');
     const panel = await openTask(page, release ? 'addresses' : 'records');
     await pickOption(panel.locator('select').first(), release ? 'space1' : 'zone1');
