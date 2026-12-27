@@ -45,7 +45,7 @@ test('the header does not warn on a page that shows none of what failed', async 
 test('"Changes allowed" is not in the warning colour', async ({ page }) => {
   await installBaselineWorld(page);
   await page.goto('/#overview');
-  const write = page.locator('.frame-foot [data-write]');
+  const write = page.locator('.calm-side [data-write]');
   await expect(write).toHaveText('Changes allowed', { timeout: 20_000 });
   const colour = await write.evaluate((el) => getComputedStyle(el).color);
   expect(colour).not.toBe(await tokenColour(page, 'text-warn'));

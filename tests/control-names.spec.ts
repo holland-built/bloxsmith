@@ -170,7 +170,11 @@ async function settle(page: import('@playwright/test').Page) {
 // hiding behind another tab's total. It does not try to pin how much each tab
 // carries, because that number is data-dependent and would be a maintenance tax
 // with no defect behind it.
-const MUST_RENDER_CONTROLS = ['overview', 'network', 'security', 'infra', 'incidents', 'audit', 'ai'];
+//
+// Overview and Ask AI are not here: neither has a select or input of its own.
+// The one that used to be counted on them was the bottom line's refresh list,
+// which every page had; it is a menu in the top bar now.
+const MUST_RENDER_CONTROLS = ['network', 'security', 'infra', 'incidents', 'audit'];
 
 type Finding = { tab: string; kind: string; detail: string };
 

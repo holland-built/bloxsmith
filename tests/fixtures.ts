@@ -270,33 +270,14 @@ export async function openSideMore(page: Page) {
   await expect(more).toHaveAttribute('aria-expanded', 'true');
 }
 
-/** Open the header tools to reach Help and Parts and settings. */
-export async function openMore(page: Page) {
-  // The header is drawn once the page knows which tab it is on.
-  await expect(page.locator('.calm-top')).toBeVisible({ timeout: 15_000 });
-  const more = page.locator('.calm-top details');
-  // The menu is drawn again when the tab settles, which shuts it, so open until it stays.
-  await expect(async () => {
-    if (!(await more.evaluate((d) => (d as HTMLDetailsElement).open))) {
-      // A normal locator click may scroll the page underneath the sticky header.
-      const summary = more.locator('summary');
-      await expect(summary).toBeInViewport();
-      const b = (await summary.boundingBox())!;
-      await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2);
-    }
-    await expect(more.locator('.more-pages')).toBeVisible({ timeout: 1000 });
-  }).toPass({ timeout: 10_000 });
+/** Settings is the last button in the left menu. It opens on General. */
+export async function openSettings(page: Page, section?: string) {
+  await page.locator('.calm-side').getByRole('button', { name: 'Settings', exact: true }).click();
+  if (section) await page.getByRole('dialog', { name: 'Settings' }).getByRole('button', { name: section, exact: true }).click();
 }
 
-/** Opens the "Parts and settings" menu, wherever the page puts its button. */
-export async function openPartsMenu(page: Page) {
-  await openMore(page);
-  await page.getByRole('button', { name: 'Parts and settings' }).click();
-}
-
-/** Settings is the last line of the header's "Parts and settings" menu. */
-export async function openSettings(page: Page) {
-  await openPartsMenu(page);
-  // With an update waiting the line says so after its name.
-  await page.getByRole('dialog', { name: 'Parts and settings' }).getByRole('button', { name: /^Settings/ }).click();
+/** The arrow beside Refresh: how often the page reloads by itself. */
+export async function setRefreshEvery(page: Page, label: string) {
+  await page.getByRole('button', { name: /^Automatic refresh: / }).click();
+  await page.getByRole('menuitemradio', { name: label, exact: true }).click();
 }

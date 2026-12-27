@@ -1,15 +1,14 @@
 import type { Page, Route } from '@playwright/test';
-import { test, expect, openSettings, openMore } from './fixtures';
+import { test, expect, openSettings, setRefreshEvery } from './fixtures';
 import { installBaselineWorld } from './page-fixtures';
 import { inBothThemes } from './theme-helpers';
 
-// The frame around every page: the account, the logo, Help, Search and Settings in
-// the header, and the refresh and what a change would do in the bottom line.
+// The frame around every page: the account, the logo and Settings in the left
+// menu, and Search, the time, Refresh and Help in the top bar.
 
 const json = (route: Route, body: unknown, status = 200) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
 const header = (page: Page) => page.locator('.calm-side, .calm-top');
-const foot = (page: Page) => page.locator('.frame-foot');
-const menuButton = (page: Page) => header(page).getByRole('button', { name: 'Parts and settings' });
+const menuButton = (page: Page) => header(page).getByRole('button', { name: 'Settings', exact: true });
 const help = (page: Page) => header(page).getByRole('button', { name: 'Help for this page' });
 const settings = (page: Page) => page.getByRole('dialog', { name: 'Settings', exact: true });
 const sideways = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
@@ -51,8 +50,8 @@ for (const [width, height] of SIZES) test(`13: ${width}px in light and dark: eve
   for (const id of ['overview', 'made', 'value']) {
     await page.goto(`/#${id}`);
     await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible();
-    await expect(foot(page).locator('[data-write]')).toHaveText('Look only');
-    await expect(foot(page).locator('[data-last-read]')).toContainText('Updated');
+    await expect(header(page).locator('[data-write]')).toHaveText('Look only');
+    await expect(page.locator('.calm-top .updated')).toContainText('Updated');
     await inBothThemes(page, async (theme) => {
       expect(await sideways(page)).toBeLessThanOrEqual(0);
       const read = await lowContrast(page);
@@ -123,9 +122,9 @@ test('8: Skip to content is the first stop, and a page change says its name', as
   await expect(page.getByRole('button', { name: 'Skip to content' })).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(page.locator('main')).toBeFocused();
-  await openMore(page);
-  await menuButton(page).focus();
-  await page.keyboard.press('Shift+Tab');
+  const arrow = page.getByRole('button', { name: /^Automatic refresh: / });
+  await arrow.focus();
+  await page.keyboard.press('Tab');
   await expect(help(page)).toBeFocused();
   expect(await help(page).evaluate((el) => { const s = getComputedStyle(el); return s.outlineStyle !== 'none' && parseFloat(s.outlineWidth) >= 2; })).toBe(true);
   await page.locator('.calm-side').getByRole('link', { name: 'DNS', exact: true }).click();
@@ -136,22 +135,16 @@ test('8: Skip to content is the first stop, and a page change says its name', as
 
 // ---------- 9: Settings ----------
 
-for (const [width, height] of SIZES) test(`9: ${width}px: the keyboard opens Settings from the frame and reaches all seven sections, and focus comes back`, async ({ page }) => {
+for (const [width, height] of SIZES) test(`9: ${width}px: the keyboard opens Settings from the frame and reaches all six sections, and focus comes back`, async ({ page }) => {
   await world(page);
   await page.setViewportSize({ width, height });
   await page.goto('/#network');
-  await openMore(page);
   const from = menuButton(page);
   await from.focus();
   await page.keyboard.press('Enter');
-  const line = page.getByRole('dialog', { name: 'Parts and settings' }).getByRole('button', { name: 'Settings', exact: true });
-  await expect(line).toBeVisible();
-  for (let i = 0; i < 15 && !(await line.evaluate((el) => el === document.activeElement)); i++) await page.keyboard.press('Tab');
-  await expect(line).toBeFocused();
-  await page.keyboard.press('Enter');
   const sections = settings(page).getByRole('navigation', { name: 'Settings sections' });
   await expect(sections).toBeVisible();
-  const names = ['Connections', 'Parts', 'Allow changes', 'Integrations', 'Appearance', 'Updates', 'Security'];
+  const names = ['General', 'Connections', 'Allow changes', 'Integrations', 'Updates', 'Security'];
   await expect(sections.getByRole('button')).toHaveText(names);
   await sections.getByRole('button').first().focus();
   for (const [i, name] of names.entries()) {
@@ -238,32 +231,32 @@ test('11: the logo opens its dialog; leaving keeps the old one and gives focus b
 
 // ---------- 12: refresh ----------
 
-test('12: the bottom line says when data last arrived; a failed refresh keeps that time and the choice survives a reload', async ({ page }) => {
+test('12: the top bar says when data last arrived; a failed refresh keeps that time and the choice survives a reload', async ({ page }) => {
   await world(page);
   await page.clock.install({ time: new Date('2026-01-01T12:00:00Z') });
   await page.goto('/#network');
-  const time = foot(page).locator('[data-last-read]');
-  await expect(time).toContainText(/Updated \d+:00/);
-  const first = await time.innerText();
-  const refresh = foot(page).getByRole('button', { name: 'Refresh now' });
+  const time = header(page).locator('[data-last-read]');
+  const when = () => time.getAttribute('title');
+  await expect(time).toHaveAttribute('title', /12:00/);
+  const first = (await when())!;
+  const refresh = header(page).getByRole('button', { name: 'Refresh now' });
   await page.clock.fastForward('02:00');
   await refresh.click();
   await page.clock.runFor(6000);
-  await expect(time).not.toHaveText(first);
-  const second = await time.innerText();
+  await expect(time).not.toHaveAttribute('title', first);
+  const second = await when();
   await page.route('**/api/data*', (r) => r.abort('failed'));
   await page.clock.fastForward('10:00');
   await refresh.click();
   await page.clock.runFor(2000);
   await expect(header(page).locator('[data-state]')).toContainText("didn't load");
-  expect(await time.innerText()).toBe(second);
-  const every = foot(page).getByRole('combobox', { name: 'Automatic refresh' });
+  expect(await when()).toBe(second);
   for (const label of ['30 sec', '1 min', '5 min', '15 min', 'Off']) {
-    await every.selectOption({ label });
+    await setRefreshEvery(page, label);
     await page.reload();
-    await expect(every.locator('option:checked')).toHaveText(label);
+    await expect(page.getByRole('button', { name: `Automatic refresh: ${label}`, exact: true })).toBeVisible();
   }
-  await expect(foot(page)).toContainText('Automatic refresh is off');
+  await expect(page.locator('.calm-top .updated')).toContainText('Automatic refresh is off');
   expect(await sideways(page)).toBeLessThanOrEqual(0);
 });
 
@@ -274,23 +267,23 @@ test('12: an account with nothing in it has been read; one that failed has not',
   await page.route('**/api/data*', (r) => json(r, answer));
   await page.goto('/#network');
   await expect(header(page).locator('[data-state]')).toContainText("didn't load");
-  await expect(foot(page).locator('[data-last-read]')).toHaveText('Not read yet');
+  await expect(header(page).locator('[data-last-read]')).toHaveText('Not read yet');
   answer = empty('ok');
   await page.reload();
   await expect(header(page).locator('[data-state]')).toHaveText('empty');
-  await expect(foot(page).locator('[data-last-read]')).toContainText('Updated');
+  await expect(page.locator('.calm-top .updated')).toContainText('Updated');
 });
 
 // The list of accounts loads when it is opened, so a lost file must not trap anyone.
-test('3: the account list that cannot load says where else to switch, and Escape closes it', async ({ page }) => {
+test('3: the account list that cannot load says what to do, and Escape closes it', async ({ page }) => {
   await world(page, { two: true });
   await page.route('**/assets/TenantList-*.js', (r) => r.abort('failed'));
   await page.goto('/#network');
   const chip = header(page).getByRole('button', { name: /Baseline Tenant/ });
   await chip.click();
-  await expect(header(page).getByRole('status')).toContainText('Settings can switch them too.');
+  await expect(header(page).getByRole('status')).toContainText('If this stays, reload the page.');
   await page.keyboard.press('Escape');
-  await expect(header(page).getByText('Settings can switch them too.')).toHaveCount(0);
+  await expect(header(page).getByText('If this stays, reload the page.')).toHaveCount(0);
   await expect(chip).toBeFocused();
 });
 
@@ -326,7 +319,6 @@ test('R2-1: a second account switch waits for the first, and a late refusal is s
 test('R2-2: Help closes when the page changes, and focus goes to the new page', async ({ page }) => {
   await world(page);
   await page.goto('/#network');
-  await openMore(page);
   await help(page).click();
   await expect(page.getByRole('dialog', { name: 'Help: Networks' })).toBeVisible();
   await page.evaluate(() => { location.hash = '#dns'; });
@@ -340,7 +332,6 @@ test('R2-6: Help that cannot load says so and leaves the page in place', async (
   await world(page);
   await page.route('**/assets/DocsPanel-*.js', (r) => r.abort('failed'));
   await page.goto('/#network');
-  await openMore(page);
   await help(page).click();
   await expect(page.getByRole('alert').filter({ hasText: 'Help could not load.' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Reload the page' })).toBeVisible();

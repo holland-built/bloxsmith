@@ -136,7 +136,7 @@ for (const theme of ['light', 'dark']) {
     await expect(page.locator('#root > [data-astryx-theme]')).toHaveAttribute('data-theme', theme);
     await page.emulateMedia({ media: 'print' });
     await expect(report(page)).toBeVisible(); await expect(print(page)).not.toBeVisible();
-    await expect(page.getByRole('button', { name: 'Parts and settings', exact: true })).not.toBeVisible();
+    await expect(page.getByRole('button', { name: 'Refresh now', exact: true })).not.toBeVisible();
     await expect(page.locator('.calm-top')).toBeHidden();
     await expect(page.locator('.calm-side')).toBeHidden();
     await expect(page.locator('.calm-more')).not.toBeVisible();

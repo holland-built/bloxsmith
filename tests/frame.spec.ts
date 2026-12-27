@@ -1,4 +1,4 @@
-import { test, expect, openMore, openSettings } from './fixtures';
+import { test, expect, openSettings } from './fixtures';
 import { installBaselineWorld } from './page-fixtures';
 
 test.beforeEach(async ({ page }) => { await installBaselineWorld(page); });
@@ -94,7 +94,7 @@ for (const width of [1920, 1440, 1024]) for (const theme of ['light', 'dark'] as
       await expect(page.locator('h1:visible')).toHaveCount(1);
       expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
       expect((await page.locator('.calm-top').boundingBox())!.height).toBeLessThanOrEqual(64);
-      await expect(page.locator('.frame-foot')).toContainText('Changes allowed');
+      await expect(page.locator('.calm-side [data-write]')).toHaveText('Changes allowed');
     }
   });
 }
@@ -118,7 +118,7 @@ test('Settings is a real dialog: focus goes in, stays in, and comes back', async
   expect(await inside()).toBe(true);
   await page.keyboard.press('Escape');
   await expect(dialog).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Parts and settings' })).toBeFocused();
+  await expect(page.locator('.calm-side').getByRole('button', { name: 'Settings', exact: true })).toBeFocused();
 });
 
 test('the same side menu follows every main destination and Settings', async ({ page }) => {

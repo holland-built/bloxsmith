@@ -1,4 +1,4 @@
-import { test, expect } from './fixtures';
+import { test, expect, setRefreshEvery } from './fixtures';
 import { dataPayload, installBaselineWorld } from './page-fixtures';
 
 test.use({ timezoneId: 'UTC', locale: 'en-US', viewport: { width: 1440, height: 900 } });
@@ -152,7 +152,7 @@ test('automatic key refresh keeps the last state until the new answer and respec
   await expect(row).toContainText('KSK 105 Active');
   release();
   await expect(row).toContainText('KSK 105 Retired');
-  await page.getByLabel('Automatic refresh').selectOption('off');
+  await setRefreshEvery(page, 'Off');
   await page.clock.fastForward(301_000);
   await page.waitForTimeout(400);
   expect(reads).toBe(2);

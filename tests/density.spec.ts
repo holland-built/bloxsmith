@@ -85,7 +85,7 @@ async function setDensity(
 ) {
   await openSettings(page);
   const sheet = page.getByRole('dialog', { name: 'Settings' });
-  await sheet.getByRole('button', { name: 'Appearance', exact: true }).click();
+  await sheet.getByRole('button', { name: 'General', exact: true }).click();
   await sheet.getByRole('radio', { name }).click();
   await page.keyboard.press('Escape');
   await expect(sheet).toHaveCount(0);
@@ -211,7 +211,7 @@ test('the spacing switch is in Settings at every width, and not in the top bar',
     await expect(page.locator('header').getByRole('radio', { name: 'Compact density' })).toHaveCount(0);
 
     await openSettings(page);
-    await page.getByRole('dialog', { name: 'Settings' }).getByRole('button', { name: 'Appearance', exact: true }).click();
+    await page.getByRole('dialog', { name: 'Settings' }).getByRole('button', { name: 'General', exact: true }).click();
     const inSheet = page.getByRole('dialog', { name: 'Settings' }).getByRole('radio', { name: 'Compact density' });
     await expect(inSheet).toBeVisible();
     await inSheet.click();

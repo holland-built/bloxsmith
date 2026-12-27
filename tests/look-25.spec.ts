@@ -1,5 +1,5 @@
 import { pickOption } from './pick-option';
-import { EGRESS_OK_KEY, test, expect, openSettings as openSheet, openMore } from './fixtures';
+import { EGRESS_OK_KEY, test, expect, openSettings as openSheet } from './fixtures';
 import type { Page, Route } from '@playwright/test';
 import { installBaselineWorld } from './page-fixtures';
 import { resizeTo } from './layout-helpers';
@@ -8,7 +8,7 @@ import { resizeTo } from './layout-helpers';
 // headings, the shared list and everyday words. Nothing they do changes.
 
 const json = (route: Route, body: unknown, status = 200) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
-const SECTIONS = ['Connections', 'Parts', 'Allow changes', 'Integrations', 'Appearance', 'Updates', 'Security'];
+const SECTIONS = ['General', 'Connections', 'Allow changes', 'Integrations', 'Updates', 'Security'];
 const sheet = (page: Page) => page.getByRole('dialog', { name: 'Settings', exact: true });
 const go = (page: Page, name: string) => sheet(page).getByRole('navigation').getByRole('button', { name, exact: true }).click();
 const pane = (page: Page, name: string) => sheet(page).locator(`section[aria-label="${name}"]`);
@@ -87,8 +87,9 @@ test('1: every setting is found by its name, under a heading that says what the 
   await go(page, 'Connections');
   await expect(s.getByText('Saved connections. The filled dot is the one Bloxsmith reads now.')).toBeVisible();
   for (const name of ['Setup checklist', 'Change key for Example Lab', 'Remove Example Lab', 'Test active connection', '+ Add connection', 'Test MCP']) await button(name);
-  await expect(s.getByRole('button', { name: /Example Lab$/ }).first()).toBeVisible();
-  await expect(s.getByRole('combobox', { name: 'Active Infoblox account' })).toBeVisible();
+  // Switching has one place, the account button in the left menu.
+  await expect(s.getByRole('button', { name: 'Example Lab', exact: true })).toHaveCount(0);
+  await expect(s.getByRole('combobox', { name: 'Active Infoblox account' })).toHaveCount(0);
   await button('Remove Example Lab');
   await s.getByRole('button', { name: 'Change key for Example Lab' }).click();
   await expect(s.getByLabel('New Infoblox API key')).toBeVisible();
@@ -97,8 +98,8 @@ test('1: every setting is found by its name, under a heading that says what the 
   await s.getByRole('button', { name: '+ Add connection' }).click();
   for (const name of ['Infoblox API key', 'Name (optional)', 'Groq API key (optional)']) await expect(s.getByLabel(name, { exact: true })).toBeVisible();
   await button('Test');
-  await go(page, 'Parts');
-  for (const name of ['Dashboard', 'Automation', 'Reports']) await expect(pane(page, 'Parts').getByRole('checkbox', { name })).toBeAttached();
+  await go(page, 'General');
+  for (const name of ['Dashboard', 'Automation', 'Reports']) await expect(pane(page, 'General').getByRole('checkbox', { name })).toBeAttached();
   await go(page, 'Allow changes');
   await expect(s.getByText('Changing this account')).toBeVisible();
   await expect(s.getByText('● Look only')).toBeVisible();
@@ -109,7 +110,7 @@ test('1: every setting is found by its name, under a heading that says what the 
   await go(page, 'Integrations');
   for (const name of ['Axur API key', 'Kentik login email', 'Kentik API token', 'Provider address', 'Model', 'Effort', 'API key']) await expect(pane(page, 'Integrations').getByLabel(name, { exact: true })).toBeVisible();
   for (const name of ['Save Axur key', 'Remove Axur key', 'Save Kentik login', 'Remove Kentik login', 'Find models', 'Save AI provider']) await button(name);
-  await go(page, 'Appearance');
+  await go(page, 'General');
   await button('What these controls do');
   for (const name of ['Light theme', 'Dark theme', 'Compact density']) await expect(s.getByRole('radio', { name })).toBeVisible();
   await go(page, 'Updates');
@@ -206,7 +207,6 @@ test('3: Help on each screen opens its own section, in readable text, and Escape
   await world(page);
   for (const [hash, name] of [['ai', 'Ask AI'], ['protected-names', 'Risky names'], ['protected-demo', 'Practice with a risky name']]) {
     await page.goto(`/#${hash}`);
-    await openMore(page);
     await page.getByRole('button', { name: 'Help for this page' }).click();
     const help = page.getByRole('dialog', { name: `Help: ${name}` });
     await expect(help.getByRole('heading', { level: 2 })).toHaveCSS('font-size', '20px');
@@ -220,7 +220,6 @@ test('3: Help whose file never arrives says so and links to the same page on Git
   await world(page);
   await page.route(/\/assets\/TABS-[^/]*\.js/, (r) => r.abort());
   await page.goto('/#protected-names');
-  await openMore(page);
   await page.getByRole('button', { name: 'Help for this page' }).click();
   await expect(page.getByRole('dialog')).toContainText('Help could not be loaded.');
   await expect(page.getByRole('link', { name: 'Read it on GitHub' })).toHaveAttribute('href', /docs\/TABS\.md$/);
@@ -392,7 +391,6 @@ for (const theme of ['light', 'dark'] as const) {
       await both('[role="dialog"]', ['Connections', 'Integrations', 'Allow changes'].includes(section) ? `settings-${section.toLowerCase().replace(' ', '-')}` : undefined);
     }
     await page.keyboard.press('Escape');
-    await openMore(page);
     await page.getByRole('button', { name: 'Help for this page' }).click();
     await expect(page.getByRole('dialog', { name: 'Help: Risky names' })).toBeVisible();
     expect(await faint(page, '[role="dialog"]')).toEqual([]);

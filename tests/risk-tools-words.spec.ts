@@ -1,4 +1,4 @@
-import { test, expect, openMore, type Page } from './fixtures';
+import { test, expect, type Page } from './fixtures';
 import { installBaselineWorld } from './page-fixtures';
 
 // GUI audit round 1, job w4: plain words on Security, Audit, Changes, Made,
@@ -89,7 +89,6 @@ test('E8: Made and AI say who and what in plain words', async ({ page }) => {
   await page.goto('/#made');
   await expect(page.getByRole('heading', { level: 1, name: 'History' })).toBeVisible();
   expect(await visibleText(page)).not.toContain('made_by=bloxsmith');
-  await openMore(page);
   await page.getByRole('button', { name: 'Help for this page' }).click();
   await expect(page.getByRole('dialog')).toContainText('Delete and Remove permanently delete the items you confirm.');
   await page.keyboard.press('Escape');

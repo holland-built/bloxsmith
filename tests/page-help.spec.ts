@@ -1,4 +1,4 @@
-import { test, expect, openMore, EGRESS_OK_KEY } from './fixtures';
+import { test, expect, EGRESS_OK_KEY } from './fixtures';
 import { installBaselineWorld } from './page-fixtures';
 
 // "This help stuff needs a way better way to display app wide." A Help button
@@ -13,7 +13,6 @@ for (const [hash, heading] of [['#editor', 'Create or edit an item'], ['#ai', 'A
   test(`${heading}: Help opens this page's help`, async ({ page }) => {
     await page.goto('/' + hash);
     await expect(page.getByRole('button', { name: 'Docs' })).toHaveCount(0);
-    await openMore(page);
     await page.getByRole('button', { name: 'Help for this page' }).click();
     const panel = page.getByRole('dialog');
     await expect(panel.getByRole('heading', { level: 2, name: `Help: ${heading}`, exact: true })).toBeVisible();
@@ -27,7 +26,6 @@ test('Help opens above the header', async ({ page }) => {
   await page.goto('/#overview');
   const nav = page.locator('.calm-top');
   await expect(nav).toBeVisible();
-  await openMore(page);
   await page.getByRole('button', { name: 'Help for this page' }).click();
   await expect(page.getByRole('dialog')).toBeVisible();
   const onTop = await nav.evaluate((el) => {
@@ -40,7 +38,7 @@ test('Help opens above the header', async ({ page }) => {
 
 test('Refresh now pauses, so repeated presses cannot keep emptying the cache', async ({ page }) => {
   await page.goto('/#overview');
-  const refresh = page.locator('.frame-foot').getByRole('button', { name: 'Refresh now' });
+  const refresh = page.locator('.calm-top').getByRole('button', { name: 'Refresh now' });
   await refresh.click();
   await expect(refresh).toBeDisabled();
   // One pause for the whole app, so another page does not lift it.
