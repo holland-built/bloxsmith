@@ -1,11 +1,12 @@
 - main "Networks page":
   - tablist "Addresses":
     - tab "Networks" [selected]
-    - tab "All networks"
     - tab "Leases Couldn't read all of it"
     - tab "IP spaces"
   - tabpanel "Networks":
     - textbox "Filter networks"
+    - combobox "Filter by site or cloud":
+      - option "All networks" [selected]
     - text: 3 networks · 1 nearly full
     - link "Leases":
       - /url: "#network?focus=leases"
@@ -13,15 +14,22 @@
       - /url: "#network?focus=spaces"
     - table:
       - rowgroup:
-        - row "Network Name Site Use Free Actions":
-          - columnheader "Network"
-          - columnheader "Name"
-          - columnheader "Site"
-          - columnheader "Use"
-          - columnheader "Free"
+        - row "Network Name Site Use Used Free Actions":
+          - columnheader "Network":
+            - button "Network"
+          - columnheader "Name":
+            - button "Name"
+          - columnheader "Site":
+            - button "Site"
+          - columnheader "Use":
+            - button "Use"
+          - columnheader "Used":
+            - button "Used"
+          - columnheader "Free":
+            - button "Free"
           - columnheader "Actions"
       - rowgroup:
-        - row /\d+\.\d+\.0\.0\/\d+ baseline-net-c other-site \d+% 5 free/:
+        - row /\d+\.\d+\.0\.0\/\d+ baseline-net-c other-site \d+% \d+ 5 free Actions for \d+\.\d+\.0\.0\/\d+/:
           - cell /\d+\.\d+\.0\.0\/\d+/:
             - link /\d+\.\d+\.0\.0\/\d+/:
               - /url: "#dossier?kind=network&q=10.30.0.0%2F24&id=ipam%2Fsubnet%2Fbaseline-3"
@@ -30,10 +38,11 @@
             - link "other-site":
               - /url: "#dossier?kind=site&q=other-site"
           - cell /\d+%/
+          - cell /\d+/
           - cell "5 free"
           - cell /Actions for \d+\.\d+\.0\.0\/\d+/:
             - button /Actions for \d+\.\d+\.0\.0\/\d+/
-        - row /\d+\.\d+\.0\.0\/\d+ baseline-net-b baseline-site \d+% \d+ free/:
+        - row /\d+\.\d+\.0\.0\/\d+ baseline-net-b baseline-site \d+% \d+ \d+ free Actions for \d+\.\d+\.0\.0\/\d+/:
           - cell /\d+\.\d+\.0\.0\/\d+/:
             - link /\d+\.\d+\.0\.0\/\d+/:
               - /url: "#dossier?kind=network&q=10.20.0.0%2F24&id=ipam%2Fsubnet%2Fbaseline-2"
@@ -42,10 +51,11 @@
             - link "baseline-site":
               - /url: "#dossier?kind=site&q=baseline-site"
           - cell /\d+%/
+          - cell /\d+/
           - cell /\d+ free/
           - cell /Actions for \d+\.\d+\.0\.0\/\d+/:
             - button /Actions for \d+\.\d+\.0\.0\/\d+/
-        - row /\d+\.\d+\.0\.0\/\d+ baseline-net-a baseline-site \d+% \d+ free/:
+        - row /\d+\.\d+\.0\.0\/\d+ baseline-net-a baseline-site \d+% \d+ \d+ free Actions for \d+\.\d+\.0\.0\/\d+/:
           - cell /\d+\.\d+\.0\.0\/\d+/:
             - link /\d+\.\d+\.0\.0\/\d+/:
               - /url: "#dossier?kind=network&q=10.10.0.0%2F24&id=ipam%2Fsubnet%2Fbaseline-1"
@@ -54,9 +64,12 @@
             - link "baseline-site":
               - /url: "#dossier?kind=site&q=baseline-site"
           - cell /\d+%/
+          - cell /\d+/
           - cell /\d+ free/
           - cell /Actions for \d+\.\d+\.0\.0\/\d+/:
             - button /Actions for \d+\.\d+\.0\.0\/\d+/
+    - paragraph: /3 networks · 1 at \d+% or more · 1 at \d+–\d+% · 2 DHCP leases/
     - paragraph:
       - link "Show unused networks":
         - /url: "#network?unused=1&focus=subnets"
+      - button "About this list"

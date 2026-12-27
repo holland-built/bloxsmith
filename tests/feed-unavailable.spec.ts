@@ -80,7 +80,7 @@ test.describe('Network → Utilization Distribution panel (subnets feed)', () =>
       fulfillJson(route, dataPayload({ subnets: [], meta: { subnets: 'error' } })),
     );
     await page.goto('/#network');
-    await page.getByRole('tab', { name: /^All networks/ }).click();
+    await page.getByRole('tab', { name: /^IP spaces/ }).click();
     const card = page.locator('text=Utilization Distribution').locator('..').locator('..');
     await expect(card.getByText(/Couldn't load Utilization Distribution/i)).toBeVisible();
     await expect(card.getByText(/^(No .* (found|yet)|Nothing to show|No rows to show)$/i)).toHaveCount(0);
@@ -91,7 +91,7 @@ test.describe('Network → Utilization Distribution panel (subnets feed)', () =>
       fulfillJson(route, dataPayload({ subnets: [], meta: { subnets: 'empty' } })),
     );
     await page.goto('/#network');
-    await page.getByRole('tab', { name: /^All networks/ }).click();
+    await page.getByRole('tab', { name: /^IP spaces/ }).click();
     const card = page.locator('text=Utilization Distribution').locator('..').locator('..');
     await expect(card.getByText(/^No networks found$/i)).toBeVisible();
     await expect(card.getByText(/Couldn't load Utilization Distribution/i)).toHaveCount(0);
@@ -105,7 +105,7 @@ test.describe('Network → Utilization Distribution panel (subnets feed)', () =>
       })),
     );
     await page.goto('/#network');
-    await page.getByRole('tab', { name: /^All networks/ }).click();
+    await page.getByRole('tab', { name: /^IP spaces/ }).click();
     const card = page.locator('text=Utilization Distribution').locator('..').locator('..');
     await expect(card.getByText(/2 loaded/i)).toBeVisible();
     await expect(card.getByText(/Couldn't load Utilization Distribution/i)).toHaveCount(0);

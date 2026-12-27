@@ -1,8 +1,8 @@
 import { test, expect } from './fixtures';
-import { dataPayload, installFixtures } from './page-fixtures';
+import { installFixtures } from './page-fixtures';
 
-// Infra → Host Inventory: a host row opens the DNS or DHCP settings that host
-// loaded (GET /api/host-config). The server hides secrets (Go tests prove
+// Servers → a server's own page: View settings for this server opens the DNS or
+// DHCP settings that server loaded (GET /api/host-config). The server hides secrets (Go tests prove
 // that); the route here is mocked with the server's redacted shape, and this
 // checks the viewer opens, switches, copies, copes with a grid member and a
 // failure, and shows no secret.
@@ -37,22 +37,21 @@ test.beforeEach(async ({ page }) => {
   await installFixtures(page, 'infra');
 });
 
-async function openInfra(page: import('@playwright/test').Page, hosts = HOSTS) {
-  await page.route('**/api/data*', (route) => json(route, { ...dataPayload(), hosts, _totals: { hosts: hosts.length } }));
-  await page.goto('/#infra');
-  await page.getByRole('tab', { name: /^Hosts/ }).click();
+async function openServer(page: import('@playwright/test').Page, name = 'nios-x-east') {
+  const h = HOSTS.find((x) => x.name === name)!;
+  await page.route('**/api/item/server?*', (route) => json(route, { availability: 'ok', rows: [{ id: h.id, display_name: h.name, ip_address: h.ip, composite_status: 'online', ophid: h.ophid, host_type: h.host_type }] }));
+  await page.goto(`/#dossier?kind=server&q=${name}`);
+  await page.getByRole('button', { name: 'View settings for this server' }).click();
 }
 
-test('a host row opens its settings, DNS then DHCP, with no secret on screen', async ({ page }) => {
+test('a server opens its settings, DNS then DHCP, with no secret on screen', async ({ page }) => {
   const asked: string[] = [];
   await page.route('**/api/host-config*', (route) => {
     const u = new URL(route.request().url());
     asked.push(`${u.searchParams.get('ophid')} ${u.searchParams.get('type')}`);
     return json(route, u.searchParams.get('type') === 'dhcp' ? DHCP : DNS);
   });
-  await openInfra(page);
-  // A mouse clicks anywhere on the row.
-  await page.locator('[data-panel-id="infra-host-inventory"]').getByRole('row', { name: /nios-x-east/ }).click();
+  await openServer(page);
 
   const dialog = page.getByRole('dialog', { name: 'Settings on nios-x-east' });
   await expect(dialog).toBeVisible();
@@ -72,8 +71,7 @@ test('a host row opens its settings, DNS then DHCP, with no secret on screen', a
 test('copy puts the shown settings on the clipboard', async ({ page, context }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   await page.route('**/api/host-config*', (route) => json(route, DNS));
-  await openInfra(page);
-  await page.getByRole('button', { name: 'View details for nios-x-east' }).press('Enter');
+  await openServer(page);
   const dialog = page.getByRole('dialog', { name: 'Settings on nios-x-east' });
   await dialog.getByRole('button', { name: 'Copy' }).click();
   await expect(dialog.getByText('Copied.')).toBeVisible();
@@ -84,8 +82,7 @@ test('copy puts the shown settings on the clipboard', async ({ page, context }) 
 test('a NIOS grid member says it has no settings here, and asks nothing', async ({ page }) => {
   let calls = 0;
   await page.route('**/api/host-config*', (route) => { calls++; return json(route, DNS); });
-  await openInfra(page);
-  await page.getByRole('button', { name: 'View details for grid-member-1' }).press('Enter');
+  await openServer(page, 'grid-member-1');
   const dialog = page.getByRole('dialog', { name: 'Settings on grid-member-1' });
   await expect(dialog).toContainText('This is a NIOS grid member');
   await expect(dialog.getByRole('button', { name: 'DNS' })).toHaveCount(0);
@@ -100,8 +97,7 @@ test('a failed read says so and can try again; an empty one is not a failure', a
       ? json(route, { status: 'error', files: [], reason: 'Could not reach Infoblox for this host\'s settings.' })
       : json(route, { status: 'empty', files: [] });
   });
-  await openInfra(page);
-  await page.getByRole('button', { name: 'View details for nios-x-east' }).press('Enter');
+  await openServer(page);
   const dialog = page.getByRole('dialog', { name: 'Settings on nios-x-east' });
   await expect(dialog).toContainText('DNS settings did not load');
   await dialog.getByRole('button', { name: 'Try again' }).click();
@@ -109,10 +105,11 @@ test('a failed read says so and can try again; an empty one is not a failure', a
   await expect(dialog).not.toContainText('did not load');
 });
 
-test('rows without an OPH ID open nothing', async ({ page }) => {
-  await openInfra(page, [{ id: 'infra/host/n', name: 'plain-host', ip: '10.0.0.9', status: 'ok', type: 'Host' }]);
-  await expect(page.getByText('plain-host')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'View details for plain-host' })).toHaveCount(0);
+test('a server without an OPH ID offers no settings', async ({ page }) => {
+  await page.route('**/api/item/server?*', (route) => json(route, { availability: 'ok', rows: [{ id: 'infra/host/n', display_name: 'plain-host', ip_address: '10.0.0.9', composite_status: 'online' }] }));
+  await page.goto('/#dossier?kind=server&q=plain-host');
+  await expect(page.locator('[data-server-facts]')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'View settings for this server' })).toHaveCount(0);
 });
 
 // Switching DNS → DHCP while the DNS body is still arriving aborts the DNS
@@ -144,8 +141,7 @@ test('switching while a read is in flight shows the new read, never a stale erro
     if (dhcp) await dhcpHeld;
     return json(route, dhcp ? DHCP : DNS);
   });
-  await openInfra(page);
-  await page.getByRole('button', { name: 'View details for nios-x-east' }).press('Enter');
+  await openServer(page);
   const dialog = page.getByRole('dialog', { name: 'Settings on nios-x-east' });
   await expect(dialog.getByText('Loading…')).toBeVisible();
 

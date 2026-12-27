@@ -40,7 +40,6 @@ test('Network: the band counts are the chart\'s own bands, from the same rows', 
     totals: { subnets: 40, subnetsCrit: 1, subnetsWarn: 3 },
   })));
   await page.goto('/#network');
-  await page.getByRole('tab', { name: /^All networks/ }).click();
   await expect(page.locator('[data-net-summary]')).toContainText('40 networks');
   // 91 is 90 or more; 88 and 72 are in 70–89, as the chart draws them. 88 is
   // the one that moved: it was "over 85", and red, until 2026-10-04.
@@ -55,7 +54,6 @@ test('Network: when the server capped its at-risk read, the bands say they count
     totals: { subnets: 40, subnetsCrit: 3, subnetsWarn: 5, degraded: true },
   })));
   await page.goto('/#network');
-  await page.getByRole('tab', { name: /^All networks/ }).click();
   await expect(page.locator('[data-net-summary]')).toContainText('1 at 90% or more of those read');
   await expect(page.locator('[data-net-summary]')).toContainText('0 at 70–89% of those read');
 });
@@ -63,10 +61,9 @@ test('Network: when the server capped its at-risk read, the bands say they count
 test('Network and Infra mark unread counts', async ({ page }) => {
   await page.route('**/api/data*', dead);
   await page.goto('/#network');
-  await page.getByRole('tab', { name: /^All networks/ }).click();
   await expect(page.locator('[data-net-summary]')).toContainText('Network counts not known');
   await page.goto('/#infra');
-  await expect(page.getByRole('tab', { name: /^Hosts/ })).toContainText("Couldn't read it");
+  await expect(page.getByRole('tab', { name: /^Health/ })).toContainText("Couldn't read it");
 });
 
 test('DNS: a dead /api/data says the zone count is not known, never 0', async ({ page }) => {

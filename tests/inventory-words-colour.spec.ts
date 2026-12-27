@@ -66,20 +66,19 @@ for (const theme of ['dark', 'light']) {
 
     test('B4: a zone problem graded Review is amber on DNS, count and zone alike', async ({ page }) => {
       await page.goto('/#dns');
-      await page.getByRole('tab', { name: /^Zone details/ }).click();
+      await page.getByRole('tab', { name: /^Other lists/ }).click();
       const n = panel(page, 'dns-zone-kpis').locator('.dns-kind-n').first();
       await expect(n).toBeVisible({ timeout: 20_000 });
       expect(await n.evaluate((el) => getComputedStyle(el).color)).toBe(await computed(page, 'color', 'var(--color-warn)'));
-      const row = panel(page, 'dns-zones').locator('[data-ev-row]').filter({ hasText: 'other.example.' });
-      await row.click();
-      // In the picked row's details the amber is the one measured for that fill.
-      const said = panel(page, 'dns-zones').getByRole('region', { name: 'other.example. details' }).getByText('cache time too short', { exact: true }).last();
-      expect(await said.evaluate((el) => getComputedStyle(el).color)).toBe(await computed(page, 'color', 'var(--color-warn-on-pick)'));
+      const row = panel(page, 'dns-zones').locator('tbody tr').filter({ hasText: 'other.example' });
+      await page.getByRole('tab', { name: /^Zones/ }).click();
+      const said = row.getByText('Cache time too short', { exact: true });
+      expect(await said.evaluate((el) => getComputedStyle(el).color)).toBe(await computed(page, 'color', 'var(--color-warn)'));
     });
 
     test('B13: healthy marks reach 3:1 on their surfaces, and table marks stay quiet', async ({ page }) => {
       await page.goto('/#network');
-      await page.getByRole('tab', { name: /^All networks/ }).click();
+      await page.getByRole('tab', { name: /^IP spaces/ }).click();
       const bar = panel(page, 'network-utilization-distribution').locator('.chart-split-part[data-state="ok"]');
       await expect(bar).toBeVisible({ timeout: 20_000 });
       // The big state bar is solid green (the picked look, 2026-12-12). The small
@@ -90,17 +89,17 @@ for (const theme of ['dark', 'light']) {
       const barContrast = await contrastOnSurface(page, barFill);
       expect(barContrast, `bar fill ${barFill}`).toBeGreaterThanOrEqual(3);
       const tracks = [
-        ['IP space', panel(page, 'network-ipam-spaces').locator('.bg-fill-quiet > .h-full').first()],
-        ['Subnet', panel(page, 'network-exhaustion').locator('[data-ev-row]').filter({ hasText: '10.10.0.0' }).locator('.h-full')],
+        ['IP space', panel(page, 'network-ipam-spaces').locator('.bg-fill-quiet > .h-full').first(), quiet],
+        ['Subnet', panel(page, 'network-exhaustion').locator('tbody tr').filter({ hasText: '10.10.0.0' }).locator('.net-use-bar > span'), await computed(page, 'backgroundColor', 'var(--color-series)')],
       ] as const;
-      for (const [name, mark] of tracks) {
-        await page.getByRole('tab', { name: name === 'IP space' ? /^IP spaces/ : /^All networks/ }).click();
+      for (const [name, mark, want] of tracks) {
+        await page.getByRole('tab', { name: name === 'IP space' ? /^IP spaces/ : /^Networks/ }).click();
         await expect(mark).toBeVisible();
         const { fill, surface } = await mark.evaluate(el => ({
           fill: getComputedStyle(el).backgroundColor,
           surface: getComputedStyle(el.parentElement!).backgroundColor,
         }));
-        expect(fill, `${name} must use the same quiet healthy mark`).toBe(quiet);
+        expect(fill, `${name} must use its quiet healthy mark`).toBe(want);
         const ratio = await contrastOnSurface(page, fill, surface);
         expect(ratio, `${name} fill ${fill} on ${surface}`).toBeGreaterThanOrEqual(3);
         console.log(`${theme} ${name} healthy contrast: ${ratio.toFixed(4)}:1`);
@@ -124,7 +123,7 @@ test.describe('ok state', () => {
   });
 
   test('B9: numbers stay in plain summaries with no headline strip', async ({ page }) => {
-    for (const [id, name, words] of [['network', 'All networks', '1 at 90% or more'], ['dns', 'Zones', 'Review'], ['infra', 'Hosts', 'not online']]) {
+    for (const [id, name, words] of [['network', 'Networks', '1 at 90% or more'], ['dns', 'Zones', 'Review'], ['infra', 'Servers', 'not online']]) {
       await page.goto('/#' + id);
       await page.getByRole('tab', { name: new RegExp('^' + name) }).click();
       await expect(page.getByRole('tabpanel')).toContainText(words);
@@ -244,7 +243,7 @@ test.describe('fail state', () => {
     for (const width of [1440, 1408]) for (const tab of ['network', 'dns']) {
       await page.setViewportSize({ width, height: 900 });
       const boxes = async () => {
-        await page.getByRole('tab', { name: tab === 'network' ? /^All networks/ : /^Zone details/ }).click();
+        await page.getByRole('tab', { name: tab === 'network' ? /^IP spaces/ : /^Other lists/ }).click();
         await page.waitForLoadState('networkidle');
         await page.waitForTimeout(800);
         return page.locator('[data-card-grid] > [data-panel-id]').evaluateAll((els) =>

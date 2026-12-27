@@ -15,24 +15,20 @@ test.beforeEach(async ({ page }) => {
 
 test('the full band is coloured, healthy is not', async ({ page }) => {
   await page.goto('/#network');
-  await page.getByRole('tab', { name: /^All networks/ }).click();
   await expect(page.locator('[data-net-summary]')).toContainText('1 at 90% or more');
   await expect(page.getByRole('list', { name: 'Headline numbers' })).toHaveCount(0);
   // In the list, a healthy bar is the quiet mark and a full one is the critical colour.
-  const rows = page.locator('[data-panel-id="network-exhaustion"] [data-ev-row]');
-  const bar = (addr: string) => rows.filter({ hasText: addr }).locator('.h-full').evaluate((el) => getComputedStyle(el).backgroundColor);
+  const rows = page.locator('[data-panel-id="network-exhaustion"] tbody tr');
+  const bar = (addr: string) => rows.filter({ hasText: addr }).locator('.net-use-bar > span').evaluate((el) => getComputedStyle(el).backgroundColor);
   const token = (value: string) => page.evaluate((v) => {
     const el = document.createElement('span'); el.style.backgroundColor = v; document.body.appendChild(el);
     const c = getComputedStyle(el).backgroundColor; el.remove(); return c;
   }, value);
-  expect(await bar('10.10.0.0')).toBe(await token('var(--color-status-success-quiet)'));
+  expect(await bar('10.10.0.0')).toBe(await token('var(--color-series)'));
   expect(await bar('10.30.0.0')).toBe(await token('var(--color-crit)'));
-  // The short row says the count; the status word is beside the open one.
   await expect(rows.filter({ hasText: '10.30.0.0' })).toContainText('5 free');
-  const tag = page.locator('[data-panel-id="network-exhaustion"] .ev-tag');
-  await expect(tag).toHaveText('Nearly full');
-  await rows.filter({ hasText: '10.10.0.0' }).click();
-  await expect(tag).toHaveText('Room available');
+  await expect(rows.filter({ hasText: '10.30.0.0' }).locator('[data-state]')).toHaveAttribute('data-state', 'crit');
+  await expect(rows.filter({ hasText: '10.10.0.0' }).locator('[data-state]')).toHaveAttribute('data-state', 'ok');
 });
 
 test('a lease that never ends says never, and names lose their quote marks', async ({ page }) => {

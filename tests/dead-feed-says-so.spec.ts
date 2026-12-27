@@ -64,7 +64,7 @@ test('Audit: a portal search that fails outright says the feed is unavailable', 
 test('Infra: a dead on-prem host feed draws the block, not a grey line', async ({ page }) => {
   await page.route('**/api/csp/onprem-hosts*', dead);
   await page.goto('/#infra');
-  await page.getByRole('tab', { name: /^Hosts/ }).click();
+  await page.getByRole('tab', { name: /^Health/ }).click();
   const block = unavailable(page, 'infra-onprem-hosts');
   await expect(block).toBeVisible({ timeout: 20_000 });
   // The panel's own name, not a generic word (GUI audit round 2, B3).

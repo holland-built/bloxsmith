@@ -106,9 +106,9 @@ for (const tab of TABS) {
 
 // Each group owns its entire row, even when the previous group had more panels.
 for (const [pageId, groups] of Object.entries({
-  network: ['Networks', 'All networks', 'Leases', 'IP spaces'],
-  dns: ['Zones', 'Zone details', 'Traffic', 'Other lists'],
-  infra: ['Servers', 'Health', 'Hosts'],
+  network: ['Networks', 'Leases', 'IP spaces'],
+  dns: ['Zones', 'Traffic', 'Other lists'],
+  infra: ['Servers', 'Health'],
   assets: ['Devices', 'Coverage', 'Connections'],
   audit: ['Log', 'Summary', 'Portal audit'],
 })) {

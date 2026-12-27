@@ -7,11 +7,11 @@
   - 'button "About: Host Status"': "About: ⓘ"
   - group "Host Status chart":
     - strong: "1"
-    - text: Not online 33%
+    - text: /Not online \d+%/
     - strong: "1"
-    - text: Review 33%
+    - text: /Review \d+%/
     - strong: "1"
-    - text: Active 33%
+    - text: /Active \d+%/
   - text: CPU and memory, latest reading
   - table:
     - rowgroup:
@@ -49,3 +49,31 @@
         - cell "discovery"
         - cell "Completed"
         - cell "baseline-operator"
+  - heading "Host Apps" [level=2]
+  - text: Infoblox Portal 1
+  - 'button "About: Host Apps"': "About: ⓘ"
+  - table:
+    - rowgroup:
+      - row "Name Host ID Apps":
+        - columnheader "Name"
+        - columnheader "Host ID"
+        - columnheader "Apps"
+    - rowgroup:
+      - row "baseline-onprem-a ophid-baseline-1 2":
+        - cell "baseline-onprem-a":
+          - link "baseline-onprem-a":
+            - /url: "#dossier?kind=server&q=baseline-onprem-a"
+        - cell "ophid-baseline-1"
+        - cell "2"
+  - heading "DNS forwarding proxies" [level=2]
+  - text: from the Infoblox Portal 1
+  - 'button "About: DNS forwarding proxies"': "About: ⓘ"
+  - table:
+    - rowgroup:
+      - row "Name Status":
+        - columnheader "Name"
+        - columnheader "Status"
+    - rowgroup:
+      - row "baseline-dfp Online":
+        - cell "baseline-dfp"
+        - cell "Online"

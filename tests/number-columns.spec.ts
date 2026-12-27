@@ -105,12 +105,10 @@ for (const [tab, expected] of Object.entries(EXPECTED)) {
 
     // The shared list draws its numbers the same way (DNS since 2026-12-13).
     if (tab === 'dns') {
-      for (const panel of ['dns-failed-lookups', 'dns-zones']) {
-        await page.getByRole('tab', { name: panel === 'dns-zones' ? /^Zone details/ : /^Zones/ }).click();
-        const number = page.locator(`[data-panel-id="${panel}"] .ev-number`).first();
-        await expect(number).toHaveText(/\d/);
-        await expect(number).toHaveCSS('font-variant-numeric', /tabular-nums/);
-      }
+      await page.getByRole('tab', { name: /^Zones/ }).click();
+      const number = page.locator('[data-panel-id="dns-failed-lookups"] .ev-number').first();
+      await expect(number).toHaveText(/\d/);
+      await expect(number).toHaveCSS('font-variant-numeric', /tabular-nums/);
     }
 
     const columns = await page.evaluate(readNumberColumns);
@@ -129,7 +127,7 @@ for (const [tab, expected] of Object.entries(EXPECTED)) {
       expect(col!.cells, `${panel} "${heading}" drew no numbers to check`).toBeGreaterThan(0);
     }
     if (tab === 'dns') {
-      const records = found('(no panel)', 'Records');
+      const records = found('dns-zones', 'Records');
       expect(records?.cells).toBeGreaterThan(0);
     }
     const loose = columns

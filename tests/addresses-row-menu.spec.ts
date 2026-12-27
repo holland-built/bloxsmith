@@ -27,12 +27,12 @@ test('each network row has one ••• menu, and no Reserve or Return link of 
     await expect(row.getByRole('button', { name: /^Actions for 10\.\d+\.0\.0\/24$/ })).toHaveCount(1)
     await expect(row.getByText(/Reserve next free|Return an IP/)).toHaveCount(0)
   }
-  // The menu opens under its button, right edges lined up, with the two jobs.
+  // The menu opens under its button, right edges lined up, with its three jobs.
   const button = rows.nth(1).getByRole('button', { name: /^Actions for/ })
   await button.click()
   await expect(button).toHaveAttribute('aria-expanded', 'true')
   const menu = page.getByRole('menu')
-  await expect(menu.getByRole('menuitem')).toHaveText(['Reserve next free', 'Return an IP'])
+  await expect(menu.getByRole('menuitem')).toHaveText(['Reserve next free', 'Return an IP', 'Show IP space'])
   const [b, m] = await Promise.all([button.boundingBox(), menu.boundingBox()])
   expect(m!.y).toBeGreaterThanOrEqual(b!.y + b!.height)
   expect(Math.abs(m!.x + m!.width - (b!.x + b!.width))).toBeLessThan(16)

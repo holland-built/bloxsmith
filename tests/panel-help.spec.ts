@@ -344,8 +344,8 @@ test('at 375px an open disclosure does not push the header outside its card', as
 // with a permit. All four tabs at all five widths are now held to zero.
 const BUSY_TABS = [
   ['#security', 'Threats'], ['#assets', 'Devices'], ['#assets', 'Coverage'], ['#assets', 'Connections'],
-  ['#network', 'All networks'], ['#network', 'Leases'], ['#network', 'IP spaces'],
-  ['#dns', 'Zones'], ['#dns', 'Zone details'], ['#dns', 'Traffic'], ['#dns', 'Other lists'],
+  ['#network', 'Networks'], ['#network', 'Leases'], ['#network', 'IP spaces'],
+  ['#dns', 'Zones'], ['#dns', 'Traffic'], ['#dns', 'Other lists'],
 ];
 const WIDTHS = [1920, 1280, 1024];
 

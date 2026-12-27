@@ -26,7 +26,7 @@ test('R2-B1 R2-B5 B4: DNS with every read down blames no one panel and shows bar
   await expect(page.locator('[data-updated]')).not.toContainText('Zone information');
   await expect(strip(page)).not.toContainText('Unavailable');
   // Zone problems: the message sits under the title, not at the panel's foot.
-  await page.getByRole('tab', { name: /^Zone details/ }).click();
+  await page.getByRole('tab', { name: /^Other lists/ }).click();
   const zp = panel(page, 'dns-zone-kpis');
   const msg = zp.getByText("Couldn't load Zone problems");
   await expect(msg).toBeVisible();
@@ -69,20 +69,15 @@ test('B10 B15: Network says IP spaces, not IPAM, and a failed count is not "Coul
 
 test('R2-B3 B8: Infra says each healthy state one way, in green, and Review for degraded', async ({ page }) => {
   await page.goto('/#infra');
-  await page.getByRole('tab', { name: /^Hosts/ }).click();
-  const hosts = panel(page, 'infra-host-inventory');
-  const active = hosts.getByText('Active', { exact: true }).first();
-  await expect(active).toBeVisible();
+  // On the list a healthy server is plain grey; its marks are on Health.
+  await expect(panel(page, 'infra-host-inventory').getByText('Active', { exact: true }).first()).toBeVisible();
   await page.getByRole('tab', { name: /^Health/ }).click();
   const completed = panel(page, 'infra-jobs').getByText('Completed', { exact: true });
   await expect(completed).toBeVisible();
-  const bg = (l: typeof active) => l.evaluate((e) => getComputedStyle(e).backgroundColor);
-  expect(await bg(active)).toBe(await bg(completed));
-  await page.getByRole('tab', { name: /^Hosts/ }).click();
+  const bg = (l: typeof completed) => l.evaluate((e) => getComputedStyle(e).backgroundColor);
   const dfp = panel(page, 'infra-dfp-services').getByText('Online', { exact: true });
   await expect(dfp).toBeVisible();
   expect(await bg(dfp)).toBe(await bg(completed));
-  await page.getByRole('tab', { name: /^Health/ }).click();
   const svc = panel(page, 'infra-service-health');
   await expect(svc.getByText('Healthy', { exact: true })).toBeVisible();
   await expect(svc.getByText('Review', { exact: true })).toBeVisible();

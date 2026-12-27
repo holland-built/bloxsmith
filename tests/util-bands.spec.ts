@@ -55,16 +55,14 @@ test('Status: the network cell counts by the same bands', async ({ page }) => {
   await expect(ipam).toContainText(/2 more at 70–89%/);
 });
 
-test('Network: the tiles, the chart labels and the table agree with Status', async ({ page }) => {
+test('Network: the headline and the table agree with Status', async ({ page }) => {
   await page.goto('/#network');
-  await page.getByRole('tab', { name: /^All networks/ }).click();
   await expect(page.locator('[data-net-summary]')).toContainText('1 at 90% or more · 2 at 70–89%');
 
-  // The list's own words for the same two bands.
+  // The list's own colours for the same two bands.
   const list = page.locator('[data-panel-id="network-exhaustion"]');
-  for (const [addr, word] of [['10.0.91.0', 'Nearly full'], ['10.0.88.0', 'Watch closely']]) {
-    await list.locator('[data-ev-row]').filter({ hasText: addr }).click();
-    await expect(list.locator('.ev-tag')).toHaveText(word);
+  for (const [addr, word] of [['10.0.91.0', 'crit'], ['10.0.88.0', 'warn']]) {
+    await expect(list.locator('tbody tr').filter({ hasText: addr }).locator('[data-state]')).toHaveAttribute('data-state', word);
   }
 });
 
@@ -80,7 +78,7 @@ test('Daily: the network count is the red band, and opens Network at it', async 
   await row.getByRole('link', { name: 'Networks', exact: true }).click();
   await expect(page).toHaveURL(/#network\?minUtil=90&links=1$/);
   // And the list it opens holds that one subnet and not the 88% one.
-  const rows = page.locator('[data-panel-id="network-exhaustion"] [data-ev-row]');
+  const rows = page.locator('[data-panel-id="network-exhaustion"] tbody tr');
   await expect(rows).toHaveCount(1);
   await expect(rows).toContainText('10.0.91.0');
 });

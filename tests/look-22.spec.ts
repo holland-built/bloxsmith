@@ -24,7 +24,7 @@ const METRICS = { availability: 'ok', metrics: [{ host: 'h6', host_name: 'lon-a'
 const panel = (page: Page) => page.locator('[data-server-list]');
 const rows = (page: Page) => panel(page).locator('tbody tr');
 const names = (page: Page) => rows(page).locator('td:first-child');
-const state = (page: Page, name: string) => panel(page).locator(`tr[data-server-row="${name}"] td:last-child`);
+const state = (page: Page, name: string) => panel(page).locator(`tr[data-server-row="${name}"] td:nth-child(2)`);
 const noSideways = async (page: Page) => expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
 
 type World = { triage?: unknown; services?: unknown; metrics?: unknown; data?: unknown; active?: string; account?: string };
@@ -72,23 +72,24 @@ test.afterEach(() => expect(sent.filter((s) => !s.startsWith('GET '))).toEqual([
       await expect(names(page)).toHaveText(['dal-a', 'dal-b', 'new-a', 'aus-a', 'lon-a', 'syd-a', 'den-a']);
       const said = { 'dal-a': 'Not online', 'dal-b': 'Not online', 'new-a': 'Waiting to be set up', 'aus-a': 'Review', 'lon-a': 'Active · CPU 94%', 'syd-a': 'Unknown', 'den-a': 'Active' } as const;
       for (const [name, word] of Object.entries(said)) await expect(state(page, name)).toHaveText(word);
-      await expect(panel(page).locator('[data-server-count]')).toHaveText('7 servers · 2 not online');
+      await expect(panel(page).locator('[data-server-count]')).toHaveText('7 servers · 2 not online · 1 Review · 1 waiting to be set up · 1 unknown · 1 with a warning');
       await expect(panel(page).getByRole('note')).toHaveText("2 of 2 hosts at Dallas are not online. Check the site's link first.");
       await noSideways(page);
     });
 
-    test('3: the status=offline link opens the hosts it counted, also the second time and with Back', async ({ page }) => {
+    test('3: the status=offline link opens the servers it counted, also the second time and with Back', async ({ page }) => {
       await install(page);
       await open(page, '#infra?status=offline');
       const list = page.locator('[data-panel-id="infra-host-inventory"]');
-      await expect(list.locator('[data-host-filter-line]')).toContainText('Showing 2 hosts not online');
+      const line = list.locator('[data-landing-filter]');
+      await expect(line).toContainText('Showing 2 servers not online.');
+      await expect(names(page)).toHaveText(['dal-a', 'dal-b']);
       await expect(list).toBeFocused();
-      await list.locator('[data-host-filter-line]').getByRole('button', { name: 'Show all' }).click();
-      await expect(list.locator('[data-host-filter-line]')).toHaveCount(0);
-      await page.getByRole('tab', { name: /^Servers/ }).click();
+      await line.getByRole('button', { name: 'Clear filter' }).click();
+      await expect(line).toHaveCount(0);
+      await expect(names(page)).toHaveCount(7);
       await page.goBack();
-      await expect(list.locator('[data-host-filter-line]')).toContainText('Showing 2 hosts not online');
-      await expect(list).toBeFocused();
+      await expect(line).toContainText('Showing 2 servers not online.');
       // Waiting has its word here too, and is not among those not online.
       await expect(list).not.toContainText('new-a');
       await page.evaluate(() => { location.hash = 'infra'; });
@@ -164,10 +165,6 @@ test(`fix 1: another Infoblox account never shows the hosts of the one before, w
   const own = held.pop()!;
   await json(own, { error: 'down' }, 500);
   await expect(panel(page).getByRole('alert')).toContainText("Couldn't read servers");
-  await page.getByRole('tab', { name: /^Hosts/ }).click();
-  await expect(page.locator('[data-panel-id="infra-host-inventory"]')).toContainText("Couldn't load Host Inventory");
-  await expect(main).not.toContainText('dal-a');
-  await page.getByRole('tab', { name: /^Servers/ }).click();
   // The new account answers, then the old one does.
   hold = false;
   Object.assign(world, { services: SERVICES, metrics: METRICS, triage: { ...HOST_TRIAGE, total: 1, rows: [host(9, 'osl-a', 'online', 'Oslo')] } });
@@ -217,54 +214,75 @@ test('fix 6: waiting to be set up is grey and counted by its own name', async ({
   await install(page);
   await open(page);
   await expect(state(page, 'new-a')).toHaveClass(/text-muted/);
-  await page.getByRole('tab', { name: /^Hosts/ }).click();
-  const badge = (name: string, word: string) => page.locator('[data-panel-id="infra-host-inventory"]').getByRole('row', { name: new RegExp(name) }).getByText(word, { exact: true }).evaluate((el) => getComputedStyle(el).backgroundColor);
-  expect(await badge('new-a', 'Waiting to be set up')).toBe(await badge('syd-a', 'Unknown'));
+  await expect(panel(page).locator('[data-server-count]')).toContainText('1 waiting to be set up');
   await page.getByRole('tab', { name: /^Health/ }).click();
   const parts = page.locator('[data-panel-id="infra-host-status"] .chart-split-item');
   await expect(parts.filter({ hasText: 'Waiting to be set up' })).toHaveText('1Waiting to be set up14%');
   await expect(parts.filter({ hasText: 'Other' })).toHaveCount(0);
-  await page.getByRole('tab', { name: /^Hosts/ }).click();
-  await expect(page.getByRole('tabpanel')).toContainText('1 waiting to be set up');
 });
 
-test('6: every server panel is in Health or Hosts', async ({ page }) => {
+test('6: every server panel is in Servers or Health', async ({ page }) => {
   await install(page);
   await open(page);
-  const PANELS = [['Service Health', 'infra-service-health'], ['Jobs', 'infra-jobs'], ['Host Inventory', 'infra-host-inventory'], ['Host Status', 'infra-host-status'], ['Host Apps', 'infra-onprem-hosts'], ['DNS forwarding proxies', 'infra-dfp-services']];
+  const PANELS = [['Service Health', 'infra-service-health'], ['Jobs', 'infra-jobs'], ['Servers', 'infra-host-inventory'], ['Host Status', 'infra-host-status'], ['Host Apps', 'infra-onprem-hosts'], ['DNS forwarding proxies', 'infra-dfp-services']];
   await expect(page.getByRole('list', { name: 'Headline numbers' })).toHaveCount(0);
   await expect(page.getByRole('link', { name: 'Discovered devices' }).first()).toHaveAttribute('href', '#assets');
-  await page.getByRole('tab', { name: /^Hosts/ }).click();
-  await expect(page.getByRole('tabpanel')).toContainText('7 hosts · 2 not online · 1 Review · 1 waiting to be set up · 1 unknown');
+  await expect(page.getByRole('tab')).toHaveText(['Servers', 'Health']);
   for (const [, id] of PANELS) {
-    const name = /health|status|jobs/.test(id) ? 'Health' : 'Hosts';
+    const name = id === 'infra-host-inventory' ? 'Servers' : 'Health';
     await page.getByRole('tab', { name: new RegExp('^' + name) }).click();
     await expect(page.locator(`[data-panel-id="${id}"]`)).toBeVisible();
   }
 });
 
-test('K: Host Inventory still searches, filters by type and sorts, and the Hosts tab opens it', async ({ page }) => {
+test('K: the one server list searches, filters by type, sorts by every heading and keeps it all in its address', async ({ page }) => {
   await install(page);
   await page.route('**/api/data*', (r) => json(r, { ...structuredClone(dataPayload()), hosts: HOSTS.map(({ id, ip, name, status, ophid }, i) => ({ id, ip, name, status, ophid, type: i % 2 ? 'VM' : 'onprem' })), _totals: { ...dataPayload()._totals, hosts: HOSTS.length } }));
   await open(page);
-  const list = page.locator('[data-panel-id="infra-host-inventory"]');
-  await page.getByRole('tab', { name: /^Hosts/ }).click();
-  await expect(page.getByRole('tab', { name: /^Hosts/ })).toBeFocused();
-  const names = () => list.locator('tbody tr');
-  await expect(names()).toHaveCount(7);
-  await list.getByRole('columnheader', { name: 'Status' }).getByRole('button').click();
-  await expect(names().first()).toContainText(/dal-[ab]/);
-  await list.getByRole('columnheader', { name: 'Name' }).getByRole('button').click();
-  await expect(names().first()).toContainText('aus-a');
-  await list.getByRole('columnheader', { name: 'IP' }).getByRole('button').click();
-  await expect(names().first()).toContainText('dal-a');
-  await list.getByRole('textbox', { name: 'Search name or IP' }).fill('10.30.0.1');
-  await expect(names()).toHaveCount(2);
-  await list.getByRole('textbox', { name: 'Search name or IP' }).fill('');
-  await pickOption(list.getByRole('combobox', { name: 'Filter by type' }), 'VM');
-  await expect(names()).toHaveCount(3);
+  await expect(panel(page).locator('thead th')).toHaveText(['Server', 'State', 'Site', 'IP', 'Type']);
+  await expect(rows(page).first().locator('td')).toHaveText(['dal-a', 'Not online', 'Dallas', '10.30.0.5', 'On site']);
+  // An IP address opens what is known about it.
+  await expect(rows(page).first().getByRole('link', { name: '10.30.0.5' })).toHaveAttribute('href', /kind=address&q=10\.30\.0\.5/);
+  const head = (name: string) => panel(page).getByRole('columnheader', { name, exact: true });
+  for (const [name, one, two] of [['State', /^dal-a$/, /^den-a$/], ['Server', /^aus-a$/, /^syd-a$/], ['Site', /^aus-a$/, /^syd-a$/], ['IP', /^dal-a$/, /^den-a$/], ['Type', /^(dal-a|aus-a|syd-a|den-a)$/, /^(dal-b|new-a|lon-a)$/]] as const) {
+    await head(name).getByRole('button').click();
+    await expect(names(page).first(), name).toHaveText(one);
+    await head(name).getByRole('button').click();
+    await expect(names(page).first(), `${name}, the other way`).toHaveText(two);
+    await expect(head(name)).toHaveAttribute('aria-sort', /./);
+  }
+  const box = panel(page).getByRole('textbox', { name: 'Filter servers' });
+  await box.fill('10.30.0.1');
+  await expect(rows(page)).toHaveCount(2);
+  await box.fill('');
+  await pickOption(panel(page).getByLabel('Filter by type'), 'type:VM');
+  await expect(rows(page)).toHaveCount(3);
+  await expect(panel(page).locator('[data-server-count]')).toContainText('3 shown · 7 servers');
+  await expect(page).toHaveURL(/#infra\?sort=type%3Adesc&type=VM$/);
+  await page.reload();
+  await expect(rows(page)).toHaveCount(3, { timeout: 20_000 });
+  await expect(head('Type')).toHaveAttribute('aria-sort', 'descending');
 });
 
+test('a refresh that fails keeps the servers and says when they are from', async ({ page }) => {
+  await install(page);
+  await page.clock.install({ time: FIXED_NOW });
+  await open(page);
+  world.triage = 500;
+  await page.clock.runFor(31_000);
+  await expect(panel(page).locator('[data-list-old]')).toContainText("Couldn't refresh, from ", { timeout: 20_000 });
+  await expect(names(page)).toHaveCount(7);
+  await expect(panel(page).getByRole('alert')).toHaveCount(0);
+});
+
+// UX round 5, item 8: blank sites sat between a server's name and its warning.
+test('state sits beside the server, and a site column no server fills is not drawn', async ({ page }) => {
+  await install(page, { triage: { ...HOST_TRIAGE, total: HOSTS.length, rows: HOSTS.map((h) => ({ ...h, location: '-' })) } });
+  await page.route('**/api/data*', (r) => json(r, { ...structuredClone(dataPayload()), hosts: [] }));
+  await open(page);
+  await expect(panel(page).locator('thead th')).toHaveText(['Server', 'State', 'IP']);
+  await expect(state(page, 'lon-a')).toHaveText('Active · CPU 94%');
+});
 
 test('7: Overview\'s ten-day service history tells a day nobody read from a day with no problem', async ({ page }) => {
   await install(page, { services: [{ name: 'DNS', status: 'ok', statusLabel: 'healthy', meta: '2/2 online', availability: 'ok' }, { name: 'DHCP', status: 'error', statusLabel: 'unavailable', meta: '', availability: 'error' }] });

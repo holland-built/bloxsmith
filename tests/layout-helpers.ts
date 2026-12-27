@@ -27,7 +27,8 @@ export const gridShape = (page: Page) =>
     if (!grid) return null;
     const cs = getComputedStyle(grid);
     const tracks = cs.gridTemplateColumns.split(' ').filter(Boolean);
-    const cards = [...document.querySelectorAll('[data-panel-id]')].map((el) => ({
+    // A page's own list (DNS, Addresses, Servers) sits above the grid, not in it.
+    const cards = [...document.querySelectorAll('[data-card-grid] [data-panel-id]')].map((el) => ({
       id: el.getAttribute('data-panel-id')!,
       // Rounded to whole pixels: sub-pixel jitter between two reads of a
       // stationary card is the browser's rounding, not an oscillation.

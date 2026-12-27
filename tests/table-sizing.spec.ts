@@ -327,7 +327,7 @@ test.describe('table column sizing', () => {
         const reports = await page.evaluate(measureTables, ESTIMATOR_TOLERANCE);
         if (tab === 'dns') {
           expect(reports.some(r => r.panel === 'Zone list')).toBe(true);
-          for (const [group, id] of [['Zone details', 'dns-dnssec-health'], ['Traffic', 'dns-services'], ['Other lists', 'dns-rpz']]) {
+          for (const [group, id] of [['Traffic', 'dns-services'], ['Other lists', 'dns-dnssec-health'], ['Other lists', 'dns-rpz']]) {
             await page.getByRole('tab', { name: new RegExp('^' + group) }).click();
             await expect(page.locator(`[data-panel-id="${id}"] tbody tr`).first()).toBeVisible();
             const more = await page.evaluate(measureTables, ESTIMATOR_TOLERANCE);
@@ -405,8 +405,8 @@ test.describe('breakpoint transitions', () => {
 
       await page.setViewportSize({ width: TRANSITION_STEPS[0].width, height: 2400 });
       await page.goto(`/#${tab}`);
-      if (tab === 'network') await page.getByRole('tab', { name: /^All networks/ }).click();
-      if (tab === 'infra') await page.getByRole('tab', { name: /^Hosts/ }).click();
+      if (tab === 'network') await page.getByRole('tab', { name: /^IP spaces/ }).click();
+      if (tab === 'infra') await page.getByRole('tab', { name: /^Health/ }).click();
       if (tab === 'security') await page.getByRole('tab', { name: /^Threats/ }).click();
       await expect(page.locator('h1').first()).toBeVisible();
       await page

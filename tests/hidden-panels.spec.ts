@@ -76,8 +76,8 @@ test.describe('a service the tenant does not own', () => {
     await expect(rows.last()).toContainText('3 panels hidden');
     await expect(rows.first()).toContainText('no DNS service detected');
 
-    await page.getByRole('tab', { name: /^Zone details/ }).click();
-    await expect(page.getByText('DNS Zones').first()).toBeVisible();
+    await page.getByRole('tab', { name: /^Zones/ }).click();
+    await expect(page.locator('[data-panel-id="dns-zones"]')).toBeVisible();
 
     await page.getByRole('tab', { name: /^Traffic/ }).click();
     await showAnyway(page).first().click();
@@ -134,9 +134,10 @@ test.describe('a service the tenant does not own', () => {
     await page.getByRole('tab', { name: /^Leases/ }).click();
     await expect(hiddenRow(page)).toContainText('no DHCP service detected');
     await expect(page.getByRole('heading', { name: 'DHCP Leases', exact: true })).toHaveCount(0);
-    await page.getByRole('tab', { name: /^All networks/ }).click();
-    await expect(page.getByText('Utilization Distribution')).toBeVisible();
+    await page.getByRole('tab', { name: /^Networks/ }).click();
+    await expect(page.locator('[data-panel-id="network-exhaustion"]')).toBeVisible();
     await page.getByRole('tab', { name: /^IP spaces/ }).click();
+    await expect(page.getByText('Utilization Distribution')).toBeVisible();
     await expect(page.getByText('IP spaces, most used')).toBeVisible();
   });
 

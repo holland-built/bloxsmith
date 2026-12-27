@@ -44,11 +44,10 @@ const zoneCard = (page: import('@playwright/test').Page) => page.locator('[data-
 test('zones with issues come first in the zone list, A to Z within', async ({ page }) => {
   await setup(page, qps(3, () => 10));
   await page.goto('/#dns');
-  await page.getByRole('tab', { name: /^Zone details/ }).click();
-  const first = zoneCard(page).locator('[data-ev-row] .ev-name');
-  await expect(first.first()).toHaveText('yyy.example.');
-  await expect(first.nth(1)).toHaveText('zzz.example.');
-  await expect(first.nth(2)).toHaveText('1.10.in-addr.arpa.');
+  const first = zoneCard(page).locator('tbody tr td:first-child > a');
+  await expect(first.first()).toHaveText('yyy.example');
+  await expect(first.nth(1)).toHaveText('zzz.example');
+  await expect(first.nth(2)).toHaveText('1.10.in-addr.arpa');
 });
 
 test('the zone headline counts zones with issues once and opens them', async ({ page }) => {
@@ -63,13 +62,13 @@ test('the zone headline counts zones with issues once and opens them', async ({ 
   await expect(page.getByText('Zones needing attention')).toHaveCount(0);
   await zones.click();
   await expect(page).toHaveURL(/#dns\?issues=1$/);
-  await expect(zoneCard(page).locator('[data-ev-row]')).toHaveCount(2);
+  await expect(zoneCard(page).locator('tbody tr')).toHaveCount(2);
 });
 
 test('Zone Counts lists issue kinds; a kind opens just those zones', async ({ page }) => {
   await setup(page, qps(3, () => 10));
   await page.goto('/#dns');
-  await page.getByRole('tab', { name: /^Zone details/ }).click();
+  await page.getByRole('tab', { name: /^Other lists/ }).click();
   const kpis = page.locator('[data-panel-id="dns-zone-kpis"]');
   await expect(kpis.getByRole('button', { name: /^cache time too short: 1 zone\. Show them/ })).toBeVisible();
   await expect(kpis).toContainText('Forward5');
@@ -78,8 +77,8 @@ test('Zone Counts lists issue kinds; a kind opens just those zones', async ({ pa
   await expect(kpis).toContainText('Unusual settings2');
   await kpis.getByRole('button', { name: /^remembers "not found" too long/ }).click();
   await expect(page).toHaveURL(/#dns\?issues=High%20Neg-TTL$/);
-  await expect(zoneCard(page).locator('[data-ev-row]')).toHaveCount(1);
-  await expect(zoneCard(page).locator('[data-ev-row]')).toContainText('zzz.example.');
+  await expect(zoneCard(page).locator('tbody tr')).toHaveCount(1);
+  await expect(zoneCard(page).locator('tbody tr')).toContainText('zzz.example');
 });
 
 test('query rate: a series with no hour from yesterday shows no change at all', async ({ page }) => {
@@ -129,7 +128,7 @@ for (const theme of ['light', 'dark']) {
     await page.addInitScript(t => localStorage.setItem('theme', t), theme);
     await setup(page, qps(3, () => 10));
     await page.goto('/#dns');
-    await page.getByRole('tab', { name: /^Zone details/ }).click();
+    await page.getByRole('tab', { name: /^Other lists/ }).click();
     const row = page.locator('.dns-kind').first();
     // Panels above can still be loading and push the row from under the mouse.
     await expect(async () => {
@@ -143,14 +142,11 @@ for (const theme of ['light', 'dark']) {
 }
 
 for (const theme of ['light', 'dark']) {
-  test(`Apple-Linear DNS: warning text stays readable beside an open zone in ${theme}`, async ({ page }) => {
+  test(`Apple-Linear DNS: warning text stays readable in the list in ${theme}`, async ({ page }) => {
     await page.addInitScript(t => localStorage.setItem('theme', t), theme);
     await setup(page, qps(3, () => 10));
     await page.goto('/#dns');
-    await page.getByRole('tab', { name: /^Zone details/ }).click();
-    const row = zoneCard(page).locator('[data-ev-row]').filter({ hasText: 'yyy.example.' });
-    await row.click();
-    const detail = zoneCard(page).getByRole('region', { name: 'yyy.example. details' });
-    await expect(detail.getByText('cache time too short', { exact: true }).last()).toHaveCSS('color', theme === 'light' ? 'rgb(163, 83, 9)' : 'rgb(245, 166, 35)');
+    const row = zoneCard(page).locator('tbody tr').filter({ hasText: 'yyy.example' });
+    await expect(row.getByText('Cache time too short', { exact: true })).toHaveCSS('color', theme === 'light' ? 'rgb(163, 83, 9)' : 'rgb(245, 166, 35)');
   });
 }

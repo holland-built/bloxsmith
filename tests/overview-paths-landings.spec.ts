@@ -82,9 +82,9 @@ async function expectLanded(page: Page, panel: string) {
 const CASES = [
   { name: 'subnets', hash: '#network?minUtil=70&links=1', panel: 'network-exhaustion', text: '3 networks are 70% full or more.', rows: ['10.3.0.0', '10.2.0.0', '10.1.0.0'], cleared: /#network$/ },
   { name: 'security', hash: '#security?severity=high', panel: 'security', text: 'Critical or high only: 3 events', rows: ['old-crit.example', 'new-high.example', 'old-high.example'], cleared: /#security$/ },
-  { name: 'timing kind', hash: '#dns?issues=TTL%20Too%20Low', panel: 'dns-zones', text: /Showing 1 zone with this problem/, rows: ['low.example.'], cleared: /#dns$/ },
-  { name: 'all timing', hash: '#dns?issues=1', panel: 'dns-zones', text: 'Showing 2 zones with DNS timing problems.', rows: ['low.example.', 'neg.example.'], cleared: /#dns$/ },
-  { name: 'not signed', hash: '#dns?issues=dnssec', panel: 'dns-zones', text: 'Showing 1 public zone not signed.', rows: ['low.example.'], cleared: /#dns$/ },
+  { name: 'timing kind', hash: '#dns?issues=TTL%20Too%20Low', panel: 'dns-zones', text: /Showing 1 zone with this problem/, rows: ['low.example'], cleared: /#dns$/ },
+  { name: 'all timing', hash: '#dns?issues=1', panel: 'dns-zones', text: 'Showing 2 zones with DNS timing problems.', rows: ['low.example', 'neg.example'], cleared: /#dns$/ },
+  { name: 'not signed', hash: '#dns?issues=dnssec', panel: 'dns-zones', text: 'Showing 1 public zone not signed.', rows: ['low.example'], cleared: /#dns$/ },
 ];
 
 for (const size of SIZES) {
@@ -103,7 +103,7 @@ for (const size of SIZES) {
       await expect(rowsOf(page, c.panel)).toHaveCount(c.rows.length);
       await expectLanded(page, c.panel);
 
-      await line(page, c.panel).getByRole('button', { name: 'Show all' }).click();
+      await line(page, c.panel).getByRole('button', { name: c.panel === 'security' ? 'Show all' : 'Clear filter' }).click();
       await expect(page).toHaveURL(c.cleared);
       await expect(line(page, c.panel)).toHaveCount(0);
 
@@ -233,6 +233,6 @@ for (const bad of ['abc', '150', '-5', '%20']) {
     await expect(rowsOf(page, 'network-exhaustion')).toHaveCount(SUBNETS.length);
     await expect(line(page, 'network-exhaustion')).toHaveCount(0);
     await expect(card).not.toContainText('NaN');
-    await expect(card.getByRole('button', { name: 'Show all' })).toHaveCount(0);
+    await expect(card.getByRole('button', { name: 'Clear filter' })).toHaveCount(0);
   });
 }

@@ -61,16 +61,16 @@ for (const width of [1440]) {
       });
     }
 
-    test('Hosts not online lands filtered, in view, with Show all', async ({ page }) => {
+    test('Hosts not online lands filtered, in view, with Clear filter', async ({ page }) => {
       await installBaselineWorld(page);
       await page.goto('/#infra?status=offline');
       const panel = page.locator('[data-panel-id="infra-host-inventory"]');
-      await expect(panel.locator('[data-host-filter-line]')).toContainText('Showing 1 host not online');
-      await expect(panel.getByText('baseline-host-c').first()).toBeVisible();
-      await expect(panel.getByText('baseline-host-a')).toHaveCount(0);
+      await expect(panel.locator('[data-landing-filter]')).toContainText('Showing 3 servers not online');
+      await expect(panel.getByText('baseline-nios-x-east').first()).toBeVisible();
+      await expect(panel.getByText('baseline-bloxone-sj-01')).toHaveCount(0);
       await expectInView(page, panel);
-      await panel.locator('[data-host-filter-line]').getByRole('button', { name: 'Show all' }).click();
-      await expect(panel.getByText('baseline-host-a').first()).toBeVisible();
+      await panel.locator('[data-landing-filter]').getByRole('button', { name: 'Clear filter' }).click();
+      await expect(panel.getByText('baseline-bloxone-sj-01').first()).toBeVisible();
     });
   });
 }
@@ -147,14 +147,14 @@ test.describe('the page never claims none are down without knowing', () => {
   });
 
   test('hosts feed failure is not "no hosts"', async ({ page }) => {
-    await page.route('**/api/data*', (r) => r.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ error: 'boom' }) }));
+    await page.route('**/api/csp/host-triage*', (r) => r.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ error: 'boom' }) }));
     await page.goto('/#infra?status=offline');
-    await expect(page.locator('[data-host-filter-line]')).toContainText('could not be loaded');
+    await expect(page.locator('[data-landing-filter]')).toContainText('could not be loaded');
   });
 });
 
 for (const width of [1440]) {
-  test.describe(`hosts landing with Host Inventory hidden, at ${width}px`, () => {
+  test.describe(`hosts landing with an old layout that hides the list, at ${width}px`, () => {
     test.use({ viewport: { width, height: 800 } });
 
     test('shows the hosts for this visit and leaves the saved layout alone', async ({ page }) => {
@@ -173,17 +173,17 @@ for (const width of [1440]) {
 
       await page.goto('/#infra?status=offline');
       const list = page.locator('[data-panel-id="infra-host-inventory"]');
-      await expect(list.locator('[data-host-filter-line]')).toContainText('Showing 1 host not online');
-      await expect(list.getByText('baseline-host-c').first()).toBeVisible();
-      await expect(list.getByText('baseline-host-a')).toHaveCount(0);
+      await expect(list.locator('[data-landing-filter]')).toContainText('Showing 3 servers not online');
+      await expect(list.getByText('baseline-nios-x-east').first()).toBeVisible();
+      await expect(list.getByText('baseline-bloxone-sj-01')).toHaveCount(0);
       await expectInView(page, list);
       await expect(page.locator('[data-layout-arrange]')).toHaveCount(0);
 
-      await list.locator('[data-host-filter-line]').getByRole('button', { name: 'Show all' }).click();
+      await list.locator('[data-landing-filter]').getByRole('button', { name: 'Clear filter' }).click();
       // Clearing the filter keeps the same panel and never writes a layout.
-      await expect(list.locator('[data-host-filter-line]')).toHaveCount(0);
-      await expect(list.getByText('baseline-host-a').first()).toBeVisible();
-      await expect(list.getByText('baseline-host-c').first()).toBeVisible();
+      await expect(list.locator('[data-landing-filter]')).toHaveCount(0);
+      await expect(list.getByText('baseline-bloxone-sj-01').first()).toBeVisible();
+      await expect(list.getByText('baseline-nios-x-east').first()).toBeVisible();
       await expect(list).toBeVisible();
       expect(writes).toEqual([]);
     });
