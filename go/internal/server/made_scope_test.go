@@ -23,10 +23,12 @@ func scopedFake(t *testing.T) (*Deps, *madeFake) {
 func TestMadeDelete_TheCheckNamesTheItemAndItsScope(t *testing.T) {
 	d, f := scopedFake(t)
 	f.objs["ipam/address/a1"] = map[string]any{"address": "10.30.0.25", "space": "ipam/ip_space/lab"}
+	f.objs["ipam/address/a2"] = map[string]any{"address": "10.30.0.26", "space": "ipam/ip_space/lab", "names": []any{map[string]any{"name": "printer-2f", "type": "user"}, map[string]any{"name": "scan-2f", "type": "dns"}}}
 	f.objs["dns/record/r-9"] = map[string]any{"absolute_name_spec": "web.example.com.", "name_in_zone": "web", "dns_rdata": "10.0.0.5", "type": "A", "view": "dns/view/v1", "rdata": map[string]any{"address": "10.0.0.5"}}
 	for _, tc := range []struct{ kind, id, value, name, where, scope, scopeID string }{
 		{"subnet", "ipam/subnet/n1", "10.30.0.0/24", "users", "IP space", "Corporate", "ipam/ip_space/corp"},
 		{"address", "ipam/address/a1", "10.30.0.25", "", "IP space", "Lab", "ipam/ip_space/lab"},
+		{"address", "ipam/address/a2", "10.30.0.26", "printer-2f, scan-2f", "IP space", "Lab", "ipam/ip_space/lab"},
 		{"dns_zone", "dns/auth_zone/z1", "corp.example.com.", "", "DNS view", "internal", "dns/view/v1"},
 		{"dns_record", "dns/record/r-9", "web.example.com.", "", "DNS view", "internal", "dns/view/v1"},
 		{"ip_space", "ipam/ip_space/lab", "Lab", "", "", "", ""},
@@ -101,5 +103,28 @@ func TestMadeDelete_AScopeThatCannotBeReadIsNotGuessed(t *testing.T) {
 	code, res := madePost(t, d, map[string]any{"kind": "subnet", "id": "ipam/subnet/n1", "dry": false, "confirm": pre["confirm"]})
 	if code != 502 || !strings.Contains(anyStr(res["error"]), "IP space") || len(f.wrote()) != 0 {
 		t.Errorf("code %d %v, writes %v; want 502 naming the IP space and no write", code, res, f.wrote())
+	}
+}
+
+// A released address is confirmed with who holds it, so the code dies with a change of holder.
+func TestMadeDelete_AnAddressThatChangedHolderIsNotReleased(t *testing.T) {
+	d, f := scopedFake(t)
+	f.objs["ipam/address/a1"] = map[string]any{"address": "10.30.0.25", "space": "ipam/ip_space/lab", "names": []any{map[string]any{"name": "printer-2f"}}}
+	_, pre := madePost(t, d, map[string]any{"kind": "address", "id": "ipam/address/a1", "dry": true})
+	f.objs["ipam/address/a1"]["names"] = []any{map[string]any{"name": "badge-reader"}}
+	code, _ := madePost(t, d, map[string]any{"kind": "address", "id": "ipam/address/a1", "dry": false, "confirm": pre["confirm"], "account": pre["account"]})
+	if code != 409 || len(f.wrote()) != 0 {
+		t.Errorf("code %d, writes %v; want 409 and none", code, f.wrote())
+	}
+}
+
+// The confirm step names the item from this answer, so with no name there is
+// no code either. The id is never sent as something that can be confirmed.
+func TestMadeDelete_AnItemWithNoNameCannotBeDeleted(t *testing.T) {
+	d, f := scopedFake(t)
+	f.objs["ipam/subnet/n1"] = map[string]any{"space": "ipam/ip_space/corp"}
+	_, pre := madePost(t, d, map[string]any{"kind": "subnet", "id": "ipam/subnet/n1", "dry": true})
+	if _, sent := pre["confirm"]; sent || !strings.Contains(anyStr(pre["blocked"]), "did not say what this network is called") {
+		t.Errorf("check = %v, want blocked with the reason and no code", pre)
 	}
 }

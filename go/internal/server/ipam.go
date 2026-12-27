@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"net/netip"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -395,6 +396,23 @@ func (d *Deps) dnsRecordsGet(w http.ResponseWriter, r *http.Request) {
 	d.json(w, r, 200, resp)
 }
 
+// addressHolder is who holds an address: its name, or the names Infoblox keeps
+// with it, each once. The list and the check before a release both use it, so
+// the two can be compared.
+func addressHolder(m map[string]any) string {
+	if n := strings.TrimSpace(anyStr(m["name"])); n != "" {
+		return n
+	}
+	var out []string
+	list, _ := m["names"].([]any)
+	for _, x := range list {
+		if n := strings.TrimSpace(anyStr(getMap(x)["name"])); n != "" && !slices.Contains(out, n) {
+			out = append(out, n)
+		}
+	}
+	return strings.Join(out, ", ")
+}
+
 func (d *Deps) ipamAddressesGet(w http.ResponseWriter, r *http.Request) {
 	defer d.recover500(w, r, "/api/ipam/addresses")
 	subnet := strings.TrimSpace(r.URL.Query().Get("subnet"))
@@ -433,8 +451,12 @@ func (d *Deps) ipamAddressesGet(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	rows := pick(addrs, "id", "address", "comment", "state")
+	for i, a := range addrs {
+		rows[i].(map[string]any)["name"] = addressHolder(getMap(a))
+	}
 	resp := map[string]any{
-		"addresses": pick(addrs, "id", "address", "name", "comment", "state"),
+		"addresses": rows,
 	}
 	for k, v := range extra {
 		resp[k] = v

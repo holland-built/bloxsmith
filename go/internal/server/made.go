@@ -252,6 +252,8 @@ func itemOf(cli *edit.Client, kind string, obj map[string]any, look string) (mad
 	switch kind {
 	case "subnet":
 		it.Name = anyStr(obj["name"])
+	case "address":
+		it.Name = addressHolder(obj)
 	case "dns_record":
 		it.Value, it.Type, it.Data = anyStr(obj["absolute_name_spec"]), anyStr(obj["type"]), anyStr(obj["dns_rdata"])
 	case "fixed_address":
@@ -364,6 +366,16 @@ func (d *Deps) inspect(r *http.Request, kind, id string) (madeState, int, error)
 	// say which of two alike items this is.
 	if m.item.Where != "" && m.item.Scope == "" {
 		m.blocked = "Bloxsmith could not read which " + m.item.Where + " this is in, so it cannot be deleted here. Check that this account may see that " + m.item.Where + ", then try again."
+		m.noCode = true
+		return m, 200, nil
+	}
+	// Nor one with no name of its own: the id would be all there is to confirm.
+	if look == "" {
+		word := kindWords[kind]
+		if word == "" {
+			word = "item"
+		}
+		m.blocked = "Infoblox did not say what this " + word + " is called, so it cannot be deleted here."
 		m.noCode = true
 		return m, 200, nil
 	}
