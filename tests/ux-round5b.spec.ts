@@ -82,7 +82,42 @@ test('5: a cut-off read is whole for Today when it goes back past midnight, and 
 test('5: Today says nothing changed only when the read covers it', async ({ page }) => {
   await history(page, read([change('y1', 13)]));
   await day(page, 'Today').click();
-  await expect(page.getByText('Nothing changed today.')).toBeVisible();
+  await expect(page.getByText('Nothing changed today, as of 12:00 PM.')).toBeVisible();
+});
+
+test('5: a read from before midnight never says nothing changed today; it says when it was read and offers Refresh', async ({ page }) => {
+  // Automatic refresh off, so nothing replaces that read by itself.
+  await page.addInitScript(() => localStorage.setItem('refreshEvery', 'off'));
+  await installBaselineWorld(page);
+  await page.clock.install({ time: Date.parse('2026-01-01T23:50:00Z') });
+  await page.route('**/api/csp-audit*', (r) => json(r, read([change('y1', -3)])));
+  await page.goto('/#history');
+  await expect(table(page)).toBeVisible({ timeout: 20_000 });
+  await page.clock.runFor(20 * 60_000); // 12:10 AM the next day
+  await day(page, 'Today').click();
+  const note = page.locator('[data-changes-before-today]');
+  await expect(note).toHaveText('Changes not read since midnight. Last read Jan 1, 2026, 11:50 PM. Refresh');
+  await expect(page.getByText(/Nothing changed today/)).toHaveCount(0);
+  await expect(page.locator('[data-changes-cell]')).toHaveCount(0);
+  // The same answer again, now read today, is one that can say it.
+  await note.getByRole('button', { name: 'Refresh' }).click();
+  await expect(page.getByText('Nothing changed today, as of 12:10 AM.')).toBeVisible();
+  await expect(note).toHaveCount(0);
+});
+
+test('1: open details close when a new read replaces a record that has no ID', async ({ page }) => {
+  await history(page, read([change('', 2, { action: 'UPDATE' }), change('kept', 3)]));
+  await page.unroute('**/api/csp-audit*');
+  await page.route('**/api/csp-audit*', (r) => json(r, read([change('', 1, { action: 'DELETE' }), change('', 2, { action: 'UPDATE' }), change('kept', 3)])));
+  const rows = table(page).locator('tr.chg-row');
+  await rows.nth(0).locator('.chg-open').click();
+  await rows.nth(1).locator('.chg-open').click();
+  await expect(table(page).locator('[data-change-facts]')).toHaveCount(2);
+  await page.getByRole('button', { name: 'Refresh now' }).click();
+  await expect(rows).toHaveCount(3);
+  // The one with an ID is still the same record, and stays open.
+  await expect(table(page).locator('[data-change-facts]')).toHaveCount(1);
+  await expect(table(page).locator('[data-change-facts]')).toContainText('kept');
 });
 
 test('2: a failing device sync shows before the fold, and the grouped zones stay on screen in two columns', async ({ page }) => {
@@ -99,6 +134,13 @@ test('2: a failing device sync shows before the fold, and the grouped zones stay
   await expect(group.locator('li')).toHaveCount(10);
   const lefts = await group.locator('li').evaluateAll((all) => new Set(all.map((li) => Math.round(li.getBoundingClientRect().left))).size);
   expect(lefts).toBe(2);
+});
+
+test('2: a partly working sync is listed, never All clear', async ({ page }) => {
+  await installBaselineWorld(page);
+  await page.route('**/api/csp/asset-connectors*', (r) => json(r, { availability: 'ok', truncated: false, connectors: [{ id: 'c1', name: 'Lab sync', state: 'partial' }] }));
+  await page.goto('/#overview');
+  await expect(page.locator('[data-problem="device-syncs"]')).toContainText('1 device sync partly working', { timeout: 20_000 });
 });
 
 // ---- Security, Requests ----
@@ -162,6 +204,16 @@ test('9: Morning review shows each network with its prefix, and Used % puts the 
   await panel.getByRole('button', { name: 'Used %' }).click();
   await expect(cells).toHaveText(['10.2.0.0/24', '10.1.0.0/28']);
   await expect(panel.getByRole('heading', { name: 'Fullest networks' })).toBeVisible();
+  await panel.getByRole('button', { name: 'Used %' }).click();
+  await expect(panel.getByRole('heading', { name: 'Emptiest networks' })).toBeVisible();
+  // More networks than were read: the list speaks only for those.
+  await page.unroute('**/api/data*');
+  await page.route('**/api/data*', (r) => json(r, { ...base, subnets, _totals: { ...base._totals, subnets: 9000, subnetsCrit: 0, subnetsWarn: 1 } }));
+  await page.reload();
+  await expect(panel).toContainText('top 10 of the networks read', { timeout: 20_000 });
+  await panel.getByRole('button', { name: 'Used %' }).click();
+  await panel.getByRole('button', { name: 'Used %' }).click();
+  await expect(panel.getByRole('heading', { name: 'Emptiest of the networks read' })).toBeVisible();
 });
 
 test('10: names with a record are ones to verify, with no red', async ({ page }) => {

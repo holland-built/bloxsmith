@@ -102,7 +102,8 @@ export default function Daily({ onOpenSettings, data: dataFeed, sec: secFeed, li
       <CardGrid>
         <IssueKpis panelId="daily-open-issues" via={dataVia(data.via, 'subnets', 'hosts', 'zones')} subnets={subnets} hosts={hosts} zones={zones} totals={totals} meta={meta} counts={counts} zonesCut={board.inventory.zonesCut} stale={stale} loading={data.loading} />
         <SecurityToday panelId="daily-security-today" sec={sec} />
-        <TopCapacityRisks panelId="daily-top-capacity-risks" via={dataVia(data.via, 'subnets')} subnets={subnets} loading={data.loading} subnetsStatus={meta.subnets} stale={stale} />
+        <TopCapacityRisks panelId="daily-top-capacity-risks" via={dataVia(data.via, 'subnets')} subnets={subnets} loading={data.loading} subnetsStatus={meta.subnets} stale={stale}
+          cut={meta.subnets !== 'ok' || totals?.degraded === true || !(subnets.length >= totals?.subnets)} />
         <HostsAttention panelId="daily-hosts-attention" via={dataVia(data.via, 'hosts')} hosts={hosts} loading={data.loading} hostsStatus={meta.hosts} none={none.hosts} stale={stale} />
         <DnsZoneIssues panelId="daily-dns-zone-issues" via={dataVia(data.via, 'zones')} zones={zones} loading={data.loading} zonesStatus={meta.zones} none={none.zones} stale={stale} />
       </CardGrid>
@@ -399,13 +400,14 @@ function capacityRows(subnets) {
   return rows.map((r) => ({ ...r, where: where(r) }))
 }
 
-function TopCapacityRisks({ subnets, loading, subnetsStatus, stale, panelId }) {
+// `cut`: the list is not shown to hold every network, so nothing here speaks for them all.
+function TopCapacityRisks({ subnets, loading, subnetsStatus, stale, panelId, cut }) {
   const feedDead = subnetsStatus === 'error' && subnets.length === 0
   const [sort, setSort] = useState({ key: 'free', dir: 'asc' })
   // Unmeasured networks stay last in either direction.
   const rows = capacityRows(subnets).map((r) => ({ ...r, network: cidr(r) })).sort((a, b) => cmpMaybe(a[sort.key], b[sort.key], sort.dir))
-  const ranked = { 'free asc': ['Networks with the fewest free addresses', 'The 10 with the fewest free addresses.'], 'free desc': ['Networks with the most free addresses', 'The 10 with the most free addresses.'],
-    'util desc': ['Fullest networks', 'The 10 with the highest use.'], 'util asc': ['Emptiest networks', 'The 10 with the lowest use.'] }[`${sort.key} ${sort.dir}`]
+  const ranked = { 'free asc': ['Networks with the fewest free addresses', 'The 10 with the fewest free addresses.'], 'free desc': [cut ? 'Most free addresses, of the networks read' : 'Networks with the most free addresses', 'The 10 with the most free addresses.'],
+    'util desc': ['Fullest networks', 'The 10 with the highest use.'], 'util asc': [cut ? 'Emptiest of the networks read' : 'Emptiest networks', 'The 10 with the lowest use.'] }[`${sort.key} ${sort.dir}`]
 
   const columns = [
     { key: 'network', label: 'Network', mono: true, render: itemCell('network', (r) => ({ id: r.id, value: r.addr && r.cidr != null && r.cidr !== '' ? `${r.addr}/${r.cidr}` : undefined }), { mono: true }) },
@@ -436,7 +438,7 @@ function TopCapacityRisks({ subnets, loading, subnetsStatus, stale, panelId }) {
       panelId={panelId}
       title={ranked[0]}
       panelName="Networks with the fewest free addresses"
-      right={<Tip tip={`${ranked[1]} Tiny networks (8 addresses or fewer) are left out.`} prefix="dy" className="text-note text-muted" data-tip-align="end"><span>top 10</span></Tip>}
+      right={<Tip tip={`${ranked[1]} Tiny networks (8 addresses or fewer) are left out.`} prefix="dy" className="text-note text-muted" data-tip-align="end"><span>{cut ? 'top 10 of the networks read' : 'top 10'}</span></Tip>}
     >
       {!loading && stale && !feedDead && <StaleNote />}
       {loading ? (
