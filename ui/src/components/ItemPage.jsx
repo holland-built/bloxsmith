@@ -143,12 +143,12 @@ function ServerFacts({ r, name, checked }) {
 
 // One zone: its facts, why any issue matters, and its records one click away
 // with the zone and view already picked.
-function ZoneFacts({ r, name }) {
+function ZoneFacts({ r, name, checked }) {
   const { partOff } = useReadOnly()
   const why = hasIssues(r) ? [...new Set(r.issues)].map((i) => ISSUE_WHY[i]).filter(Boolean) : []
   return (
     <div className="item-card">
-      <DetailList rows={details('zone', r)} />
+      <DetailList rows={[...details('zone', r), ['Last checked', checked]]} />
       {why.map((w) => <p key={w} data-zone-why="" className="text-copy text-muted">{w}</p>)}
       {/* Looking comes before changing: View records leads, Add a DNS record follows (UX round 4). */}
       <Actions kind="zone" q={name} id={r.id} lead={r.id && !partOff ? { label: 'View records', href: recordsHref({ fqdn: r.fqdn, view: r.view_name || r.view, id: r.id }) } : null} />
@@ -422,7 +422,7 @@ function Item({ kind, q, space, view, id, pick, at, url, api }) {
   } else if (kind === 'server') {
     content = <ServerFacts r={only} name={name} checked={whenRead(held.rows[0].at)} />
   } else if (kind === 'zone') {
-    content = <ZoneFacts r={only} name={name} />
+    content = <ZoneFacts r={only} name={name} checked={whenRead(held.rows[0].at)} />
   } else {
     content = (
       <div className="item-card">

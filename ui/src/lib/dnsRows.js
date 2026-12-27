@@ -5,6 +5,7 @@
 // the server sends ttl, issues and anomaly as null and skips the checks. An
 // unknown cache time is not a number, not a zero, and not a clean result.
 
+import { matchingRows } from './evidenceRows.js'
 import { signingWord } from './zoneSigning.js'
 import { cacheTime, countOf, issueWord } from './plainWords.js'
 import { PROBLEM_SEV } from './severity.js'
@@ -105,16 +106,30 @@ export function zoneRows(zones, { notSigned = false } = {}) {
 }
 
 /**
- * The Zones tab's list: zones with issues first, then unusual settings, then
- * not checked, then fine, A to Z within each (UX round 3). `filter` keeps the
- * zones whose name or view holds it.
+ * The zones an address asks for (#dns?issues=…): all of them, those with any
+ * problem (1) or one kind of problem, or the public ones not signed (dnssec),
+ * which `signing`, the rows of the signing read, names.
  */
-export function zoneListRows(zones, filter = '') {
+export function zonesAsked(zones, issues, signing) {
+  if (issues === 'dnssec') {
+    const byId = new Map(zones.map((z) => [z.id, z]))
+    return (signing ?? []).filter((r) => r.public_name && r.dnssec_status === 'UNSIGNED').map((r) => ({ ...r, ...byId.get(r.id) }))
+  }
+  return issues ? zones.filter((z) => hasIssues(z) && (issues === '1' || z.issues.includes(issues))) : zones
+}
+
+/**
+ * The zone list: zones with issues first, then unusual settings, then not
+ * checked, then fine, A to Z within each (UX round 3), until a heading sorts
+ * it. `filter` keeps the zones whose name, view, cloud or state holds it.
+ */
+export function zoneListRows(zones, filter = '', { view = '', cloud = '', sort = null, notSigned = false } = {}) {
   const q = filter.trim().toLowerCase()
   const kind = (r) => Math.floor(r.sort.issues / 1000)
-  return zoneRows(zones)
-    .filter(({ raw: z }) => [z.fqdn, z.view].some((s) => String(s || '').toLowerCase().includes(q)))
-    .sort((a, b) => kind(b) - kind(a))
+  const rows = zoneRows(zones, { notSigned })
+    .filter(({ raw: z, status }) => (!view || z.view === view) && (!cloud || z.cloud === cloud)
+      && [z.fqdn, z.view, z.cloud, z.cloud_detail, status?.word].some((s) => String(s || '').toLowerCase().includes(q)))
+  return sort ? matchingRows(rows, { sort }) : rows.sort((a, b) => kind(b) - kind(a))
 }
 
 /** Zone ids whose name is in two or more views. */

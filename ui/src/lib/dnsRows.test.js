@@ -111,3 +111,30 @@ test('the Zones tab lists flagged zones first, A to Z within each kind', async (
   assert.deepEqual(zoneListRows(zones).map((r) => r.title), ['aa.', 'zz.', 'odd.', 'never.', '0.10.in-addr.arpa.', 'b-fine.'])
   assert.deepEqual(zoneListRows(zones, 'fine').map((r) => r.title), ['b-fine.'])
 })
+
+// UX round 5: one list of zones, with what the second tab had.
+test('the one zone list narrows by view and cloud, and sorts both ways by each heading', async () => {
+  const { zoneListRows } = await import('./dnsRows.js')
+  const zones = [z('1', 'a.', { view: 'internal', ttl: 3600, cloud: 'AWS' }), z('2', 'b.', { view: 'external', ttl: 300 }), z('3', 'c.', { view: 'internal', ttl: null, issues: ['TTL Too Low'] })]
+  const ids = (more, find) => zoneListRows(zones, find, more).map((r) => r.id).join('')
+  assert.equal(ids({ view: 'internal' }), '31')
+  assert.equal(ids({ cloud: 'AWS' }), '1')
+  assert.equal(ids({}, 'aws'), '1')
+  for (const [key, asc, desc] of [['name', '123', '321'], ['ttl', '213', '123'], ['cloud', '123', '123']]) {
+    assert.equal(ids({ sort: { key, dir: 'asc' } }).slice(0, 2), asc.slice(0, 2), key)
+    assert.equal(ids({ sort: { key, dir: 'desc' } })[0], desc[0], key)
+  }
+  assert.equal(ids({ sort: { key: 'issues', dir: 'desc' } })[0], '3')
+  assert.equal(ids({ sort: { key: 'issues', dir: 'asc' } }).at(-1), '3')
+})
+
+test('an address asks for every problem, one kind of it, or the public zones not signed', async () => {
+  const { zonesAsked } = await import('./dnsRows.js')
+  const zones = [z('1', 'a.', { issues: ['TTL Too Low'] }), z('2', 'b.', { issues: ['High Neg-TTL'] }), z('3', 'c.com.')]
+  const ids = (issues, signing) => zonesAsked(zones, issues, signing).map((r) => r.id)
+  assert.deepEqual(ids(''), ['1', '2', '3'])
+  assert.deepEqual(ids('1'), ['1', '2'])
+  assert.deepEqual(ids('High Neg-TTL'), ['2'])
+  assert.deepEqual(ids('dnssec', [{ id: '3', fqdn: 'c.com.', public_name: true, dnssec_status: 'UNSIGNED' }, { id: '1', fqdn: 'a.', public_name: false, dnssec_status: 'UNSIGNED' }]), ['3'])
+  assert.deepEqual(ids('dnssec'), [])
+})

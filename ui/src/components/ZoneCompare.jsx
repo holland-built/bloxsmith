@@ -9,7 +9,7 @@ import Button from './ax/Button.jsx'
 // The server (go/internal/server/dns_compare.go) reads every page of both
 // zones and says when a read stopped early; this shows that sentence as is.
 //
-// Loaded on demand from Dns.jsx, so the DNS tab costs nothing extra until the
+// Loaded on demand from ZoneList.jsx, so the DNS tab costs nothing extra until the
 // button is pressed.
 
 // The most rows each list draws; the rest are counted, not dropped silently.
