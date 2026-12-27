@@ -1267,6 +1267,7 @@ export function ManageAddressesPanel({ start = {}, ro = false }) {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => closeConfirm(), [listUrl])
   useOnPartOff('automation', closeConfirm)
+  const subnetSaid = (() => { const n = subnets.find((x) => x.id === subnetId); return n ? subnetLabel(n) : start.network || subnetId })()
   // The list as it is now, for a change with no clear answer.
   async function readAgain() {
     if (!await change.reread(feed)) return
@@ -1416,7 +1417,7 @@ export function ManageAddressesPanel({ start = {}, ro = false }) {
                     {isArmed && (
                       <div className="flex flex-col mt-2">
                         <ConfirmStep warn takeFocus refVerb="release" yesLabel="Confirm release" yesDisabled={!!ro || change.stuck} note={ro ? `${ro}, so the final Release is off.` : undefined}
-                          extra={<><Facts items={[['IP address', armed.item.value], ['Held by', armed.item.name || 'No name recorded'], ['IP space', armed.item.scope], ['State', orNone(armed.state)], ['Comment', orNone(armed.comment)], ['What is removed', 'Only this address']]} /><LinkedRecords address={armed.item.value} /></>}
+                          extra={<><Facts items={[['IP address', armed.item.value], ['Held by', armed.item.name || 'No name recorded'], ['IP space', armed.item.scope], ['State', orNone(armed.state)], ['Comment', orNone(armed.comment)], ['Network', subnetSaid], ['What is removed', 'Only this address']]} /><LinkedRecords address={armed.item.value} /></>}
                           onYes={() => confirmRelease(row)} onCancel={() => closeConfirm()}>
                           {armLabel}
                         </ConfirmStep>

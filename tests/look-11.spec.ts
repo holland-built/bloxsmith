@@ -70,9 +70,9 @@ async function world(page: Page, opts: { target?: Record<string, unknown> | 'dow
     const b = r.request().postDataJSON();
     w.deletes.push(b); w.refs.push(r.request().headers()['x-change-ref']);
     await w.hold;
-    if (b.dry) return r.fulfill(json({ ok: true, dry_run: true, kind: b.kind, id: b.id, label: b.id, made: true, made_on: '2025-12-30T10:00:00Z', confirm: `code-${b.id}`, account: w.tenant,
+    if (b.dry) return r.fulfill(json({ ok: true, dry_run: true, kind: b.kind, id: b.id, label: JOB().objects.find((x) => x.id === b.id)?.label ?? w.addresses.find((x) => x.id === b.id)?.address ?? 'intranet.corp.example', made: true, made_on: '2025-12-30T10:00:00Z', confirm: `code-${b.id}`, account: w.tenant,
       ...(b.kind === 'dns_record' && { item: recordItem(w.records.find((x) => x.id === b.id)!, 'corp.example', 'Inside', 'v-in') }),
-      ...(b.kind === 'address' && { item: addressItem(w.addresses.find((x) => x.id === b.id)!, 'Office', 'sp') }) }));
+      ...(b.kind === 'address' && { item: addressItem(w.addresses.find((x) => x.id === b.id) ?? { address: JOB().objects.find((x) => x.id === b.id)!.label }, 'Office', 'sp') }) }));
     if (w.end === 'ok') { w.records = w.records.filter((x) => x.id !== b.id); w.addresses = w.addresses.filter((x) => x.id !== b.id); }
     return finish(r, w.end, { ok: true, already_gone: false });
   });
