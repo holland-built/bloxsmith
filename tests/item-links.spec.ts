@@ -52,8 +52,10 @@ test('a zone name opens the zone page with its DNS view', async ({ page }) => {
   await link.click();
 
   await expect(page).toHaveURL(/#dossier\?kind=zone&q=baseline\.example\./);
+  await expect(page.locator('[data-zone-line]')).toContainText('baseline-view');
   const details = page.locator('[data-item-page="zone"] [data-item-details]');
-  await expect(details).toContainText('baseline-view');
+  await page.getByText('Zone settings', { exact: true }).click();
+  await expect(details).toBeVisible();
   await expect(details).toContainText('baseline zone');
   await expect(page.locator('[data-item-page="zone"]').getByRole('link', { name: 'Edit', exact: true })).toHaveAttribute('href', /type=dns_zone&id=dns%2Fauth_zone%2Fbaseline-1/);
   expect(seen.some((u) => u.pathname === '/api/item/zone' && u.searchParams.get('id') === 'dns/auth_zone/baseline-1')).toBe(true);
@@ -157,19 +159,24 @@ test('the chooser says it is cut off and loads the rest', async ({ page }) => {
   await expect(chooser.getByRole('button', { name: 'Load more' })).toHaveCount(0);
 });
 
-// UX round 2: a zone's own page explains its cache-time warning and opens its
-// records with the zone and view already picked.
-test('a zone page says why its cache time is a problem and opens its records', async ({ page }) => {
+// A zone's own page shows its records, and explains its cache-time warning.
+test('a zone page says why its cache time is a problem and lists that zone\'s records', async ({ page }) => {
   await page.route('**/api/item/zone?*', (r) => r.fulfill({ json: { availability: 'ok', offset: 0, rows: [{
     id: 'dns/auth_zone/z9', fqdn: 'aws.private.', view: 'dns/view/v1', view_name: 'Internal DNS', primary_type: 'cloud', disabled: false,
     ttl: 28800, neg_ttl: 86400, issues: ['High Neg-TTL'], anomaly: true,
   }] } }));
+  const read: string[] = [];
+  await page.route('**/api/dns/records?*', (r) => { read.push(new URL(r.request().url()).searchParams.get('zone')!); return r.fulfill({ json: { records: [{ id: 'dns/record/w', type: 'A', name_in_zone: 'www', ttl: 300, dns_rdata: '192.0.2.10', comment: '' }], total: 1, limit: 200 } }); });
   await page.goto('/#dossier?kind=zone&q=aws.private.&id=dns%2Fauth_zone%2Fz9');
   const zone = page.locator('[data-item-page="zone"]');
+  await expect(zone.locator('[data-zone-line]')).toContainText('remembers "not found" too long');
+  await expect(zone.locator('[data-zone-why]')).toBeHidden();
+  await zone.getByText('Zone settings', { exact: true }).click();
   const details = zone.locator('[data-item-details]');
-  await expect(details).toContainText('remembers "not found" too long');
   await expect(details).toContainText('Negative TTL1 day');
   await expect(details).toContainText('Default TTL8 hours');
   await expect(zone.locator('[data-zone-why]')).toContainText('Over 1 hour counts as too long.');
-  await expect(zone.getByRole('link', { name: 'View records' })).toHaveAttribute('href', /job=records&zone=aws\.private&view=Internal\+DNS&zone_id=dns%2Fauth_zone%2Fz9/);
+  await expect(zone.locator('[data-record-row]')).toContainText('192.0.2.10');
+  expect(new Set(read)).toEqual(new Set(['dns/auth_zone/z9']));
+  await expect(zone.getByRole('link', { name: 'View records' })).toHaveCount(0);
 });

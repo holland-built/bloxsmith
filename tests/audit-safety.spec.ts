@@ -20,7 +20,7 @@ const rowOf = (scope: ReturnType<Page['locator']>, text: string) =>
   scope.locator('[data-record-row], .rounded-surface.border.border-border.p-2').filter({ hasText: text });
 // A DNS record's Delete is inside its Edit.
 async function askDelete(row: ReturnType<Page['locator']>) {
-  await row.getByRole('button', { name: 'Edit', exact: true }).click();
+  await row.getByRole('button', { name: 'Edit or delete', exact: true }).click();
   await row.getByRole('button', { name: 'Delete', exact: true }).click();
 }
 // The confirm box's own Cancel; the open Edit form's button also says Cancel.
@@ -111,11 +111,14 @@ test('2. pressing Delete twice never deletes', async ({ page }) => {
   const live = await stubDelete(page);
   const card = await openRecords(page);
   const row = rowOf(card, RECORD.dns_rdata);
-  await askDelete(row);
+  await row.getByRole('button', { name: 'Edit or delete', exact: true }).click();
+  const at = (await row.getByRole('button', { name: 'Delete', exact: true }).boundingBox())!;
+  const press = () => page.mouse.click(at.x + at.width / 2, at.y + at.height / 2);
+  await press();
+  await press();
   await expect(row.getByRole('button', { name: 'Confirm delete' })).toBeVisible();
-  // The second press closes the confirm; it never deletes.
-  await row.getByRole('button', { name: 'Delete', exact: true }).click();
-  await expect(row.getByRole('button', { name: 'Confirm delete' })).toHaveCount(0);
+  // A press in the same place once the confirm is open does not land on it.
+  await press();
   await page.waitForTimeout(200);
   expect(live).toHaveLength(0);
 });
@@ -124,10 +127,10 @@ test('2. releasing an address: separate confirm with no timer', async ({ page })
   const live = await stubDelete(page);
   const card = await openAddresses(page);
   const row = rowOf(card, ADDRESS.address);
-  await row.getByRole('button', { name: 'Release', exact: true }).click();
-  const yes = row.getByRole('button', { name: 'Confirm release' });
+  await row.getByRole('button', { name: 'Return', exact: true }).click();
+  const yes = row.getByRole('button', { name: 'Confirm return' });
   await expect(yes).toBeVisible();
-  await expect(row.getByRole('button', { name: 'Release', exact: true })).toBeVisible();
+  await expect(row.getByRole('button', { name: 'Return', exact: true })).toBeVisible();
   await page.waitForTimeout(4300);
   await expect(yes).toBeVisible();
   await row.getByRole('button', { name: 'Cancel' }).click();
@@ -298,7 +301,7 @@ test('11. a failed tenant switch says why', async ({ page }) => {
 
 for (const [name, open, text, action] of [
   ['DNS record', (p: Page) => openRecords(p), RECORD.dns_rdata, 'Delete'],
-  ['address', (p: Page) => openAddresses(p), ADDRESS.address, 'Release'],
+  ['address', (p: Page) => openAddresses(p), ADDRESS.address, 'Return'],
 ] as const) {
   test(`12. a ${name} row fits a 1024px window`, async ({ page }) => {
     await page.setViewportSize({ width: 1024, height: 900 });
@@ -311,9 +314,9 @@ for (const [name, open, text, action] of [
     expect(v.width, 'the value has room').toBeGreaterThan(40);
     expect(v.x + v.width).toBeLessThanOrEqual(1024);
     // A record's Delete is inside its Edit: both must be on screen.
-    const buttons = action === 'Delete' ? ['Edit', 'Delete'] : [action];
+    const buttons = action === 'Delete' ? ['Edit or delete', 'Delete'] : [action];
     for (const name of buttons) {
-      if (name === 'Delete') await row.getByRole('button', { name: 'Edit', exact: true }).click();
+      if (name === 'Delete') await row.getByRole('button', { name: 'Edit or delete', exact: true }).click();
       const b = (await row.getByRole('button', { name, exact: true }).boundingBox())!;
       expect(b.x + b.width, `${name} is on screen`).toBeLessThanOrEqual(1024);
     }
@@ -453,26 +456,26 @@ test('R1. Cancel and a subnet change stop an address check that is still running
   const gate = await holdCheck(page, ADDR_B.id);
   const card = await openTwoAddresses(page);
   const a = rowOf(card, ADDR_A.address);
-  await a.getByRole('button', { name: 'Release', exact: true }).click();
-  await expect(a.getByRole('button', { name: 'Confirm release' })).toBeVisible();
-  await rowOf(card, ADDR_B.address).getByRole('button', { name: 'Release', exact: true }).click();
+  await a.getByRole('button', { name: 'Return', exact: true }).click();
+  await expect(a.getByRole('button', { name: 'Confirm return' })).toBeVisible();
+  await rowOf(card, ADDR_B.address).getByRole('button', { name: 'Return', exact: true }).click();
   await page.waitForTimeout(150);
   await a.getByRole('button', { name: 'Cancel' }).click();
   gate.release();
   await page.waitForTimeout(300);
-  await expect(card.getByRole('button', { name: 'Confirm release' })).toHaveCount(0);
+  await expect(card.getByRole('button', { name: 'Confirm return' })).toHaveCount(0);
 });
 
 test('R1. changing the network stops an address check that is still running', async ({ page }) => {
   const gate = await holdCheck(page, ADDR_A.id);
   const card = await openTwoAddresses(page);
-  await rowOf(card, ADDR_A.address).getByRole('button', { name: 'Release', exact: true }).click();
+  await rowOf(card, ADDR_A.address).getByRole('button', { name: 'Return', exact: true }).click();
   await page.waitForTimeout(150);
   await pickOption(card.locator('select').nth(1), 'subnet2');
   await expect(rowOf(card, ADDR_A.address)).toBeVisible();
   gate.release();
   await page.waitForTimeout(300);
-  await expect(card.getByRole('button', { name: 'Confirm release' })).toHaveCount(0);
+  await expect(card.getByRole('button', { name: 'Confirm return' })).toHaveCount(0);
 });
 
 for (const status of [401, 403]) {

@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useRef, useState } from 'react'
+import { Fragment, lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { mergeVia } from '../lib/via.js'
 import { isNoPermission, useApi, useViaScope, ViaScope } from '../lib/api.js'
 import { copyText, deleteHref, editRecordHref, itemActions } from '../lib/itemActions.js'
@@ -23,9 +23,15 @@ import { deleteEntry } from '../lib/deleteWords.js'
 import HostConfigViewer from './HostConfigViewer.jsx'
 import { hostWord, loadWarnings, troubleshootHost } from '../lib/hostTriage.js'
 import { cacheTime, ISSUE_WHY, issueWord } from '../lib/plainWords.js'
-import { hasIssues, recordsHref, ttlChecked, ttlValue } from '../lib/dnsRows.js'
+import { hasIssues, ttlChecked, ttlValue } from '../lib/dnsRows.js'
 import { PROBLEM_SEV } from '../lib/severity.js'
 import { useReadOnly } from '../lib/writeTarget.js'
+import { useHeld } from '../lib/useHold.js'
+import { dropWaiting, whenFree } from '../lib/wizardState.js'
+
+// A zone's records and the form that adds one, fetched on a zone's page only.
+const ZoneRecords = lazy(() => import('../tabs/SelfService.jsx').then((m) => ({ default: m.ManageRecordsPanel })))
+const AddRecord = lazy(() => import('./AddRecord.jsx'))
 
 // The zone-issue colour the DNS zone list uses.
 const ZONE_ISSUE_COLOR = `var(--color-${PROBLEM_SEV.zoneIssues}, var(--color-muted))`
@@ -94,14 +100,10 @@ function details(kind, r) {
       ['Tags', tagsText(r.tags)],
     ]
   }
+  // Its DNS view, signing and issues are in the line above the fold (ZonePage).
   return [
     ['Zone', r.fqdn],
-    ['DNSSEC', signingWord(r.dnssec_status)],
     ...(hasZoneKeys(r) ? [['DNSSEC keys', <ZoneKeys key={r.id} zone={r} />]] : []),
-    ['DNS view', r.view_name || r.view],
-    // The cache-time checks, as on the DNS zone list: a warning on Overview
-    // opens this page, so the page says what the warning is about.
-    ['Issues', hasIssues(r) ? <span key="i" style={{ color: ZONE_ISSUE_COLOR }}>{r.issues.map(issueWord).join(', ')}</span> : ttlChecked(r) ? 'None' : null],
     ['Default TTL', ttlValue(r.ttl) === null ? null : cacheTime(ttlValue(r.ttl))],
     ['Negative TTL', ttlValue(r.neg_ttl) === null ? null : cacheTime(ttlValue(r.neg_ttl))],
     ['Type', r.primary_type],
@@ -148,52 +150,81 @@ function ServerFacts({ r, name, checked }) {
   )
 }
 
-// One zone: its facts, why any issue matters, and its records one click away
-// with the zone and view already picked.
-function ZoneFacts({ r, name, checked }) {
-  const { partOff } = useReadOnly()
+// One zone: its records, which are what the page is for. Above them one line
+// with its DNS view, signing and any issue (a warning on Overview opens this
+// page, so the page says what the warning is about), and the rest of its facts
+// in a closed fold.
+function ZonePage({ r, name, checked }) {
+  const target = useReadOnly()
+  const [adding, setAdding] = useState(false)
+  const [sending, setSending] = useState(false)
+  const [made, setMade] = useState(0)
+  const [gone, setGone] = useState(false)
+  const top = useRef(null)
+  // Switching Automation off while a change is on its way still shows how it ended.
+  const wasOn = useRef(false)
+  if (!target.partOff) wasOn.current = true
+  const view = r.view_name || r.view
   const why = hasIssues(r) ? [...new Set(r.issues)].map((i) => ISSUE_WHY[i]).filter(Boolean) : []
+  const close = () => { setAdding(false); top.current?.querySelector('[data-lead]')?.focus() }
   return (
-    <div className="item-card">
-      <DetailList near rows={[...details('zone', r), ['Last checked', checked]]} />
-      {why.map((w) => <p key={w} data-zone-why="" className="text-copy text-muted">{w}</p>)}
-      {/* Looking comes before changing: View records leads, Add a DNS record follows (UX round 4). */}
-      <Actions kind="zone" q={name} id={r.id} {...deleteScope('zone', r)} lead={r.id && !partOff ? { label: 'View records', href: recordsHref({ fqdn: r.fqdn, view: r.view_name || r.view, id: r.id }) } : null} />
+    <div className="zone-page" ref={top}>
+      <dl className="zone-line text-copy" data-zone-line="">
+        <div><dt>DNS view</dt><dd>{view || 'Not known'}</dd></div>
+        <div><dt>DNSSEC</dt><dd>{signingWord(r.dnssec_status)}</dd></div>
+        <div><dt>Issues</dt><dd>{hasIssues(r) ? <span style={{ color: ZONE_ISSUE_COLOR }}>{r.issues.map(issueWord).join(', ')}</span> : ttlChecked(r) ? 'None' : 'Not checked'}</dd></div>
+      </dl>
+      {!gone && <details className="zone-settings" data-zone-settings="">
+        <summary>Zone settings</summary>
+        {why.map((w) => <p key={w} data-zone-why="" className="text-copy text-muted">{w}</p>)}
+        <DetailList near rows={[...details('zone', r), ['Last checked', checked]]} />
+      </details>}
+      <Actions kind="zone" q={name} id={r.id} {...deleteScope('zone', r)} onDeleted={() => { setAdding(false); setGone(true) }}
+        lead={r.id && !target.partOff ? { replaces: 'record', label: 'Add a DNS record', expanded: adding, disabled: sending, onClick: () => setAdding(!adding) } : null} />
+      {!gone && adding && <div className="zone-add"><Suspense fallback={<Skeleton h={180} />}>
+        <AddRecord zone={r} named={`${name.replace(/\.$/, '')}${view ? ` (${view})` : ''}`} target={target} close={close} onApplying={setSending} onMade={() => setMade((n) => n + 1)} />
+      </Suspense></div>}
+      {!gone && (!r.id ? <Empty>Infoblox gave no ID for this zone, so its records cannot be read here.</Empty>
+        : !wasOn.current ? <p className="text-copy" data-group-off="">Records are not shown while Automation is switched off. Turn it on in Settings.</p>
+          : <Suspense fallback={<Skeleton h={250} />}><ZoneRecords key={r.id} zone={r} ro={target.off} made={made} /></Suspense>)}
     </div>
   )
 }
 
+const MAIN_CLS = 'px-3 py-1.5 rounded-control bg-accent text-on-accent text-copy font-medium no-underline'
+
 // The same list the right-click menu offers (lib/itemActions.js), less Open:
 // this is the page Open goes to. `children` is a link shown after the first.
-// `lead` ({ label, href }), when given, is the main button, ahead of them all.
+// `lead` ({ label, onClick, … }), when given, is the main button, ahead of them
+// all, in place of the link it `replaces`.
 // Delete is not one of the links: it is inside the ••• menu after them, its
 // entry naming the item and its IP space or DNS view (`scope`), and its step
 // opens under the links (UX round 5, A 1). `name` is a network's own name.
-export function Actions({ kind, q, id, space, scope, scopeId, name, record, lead, children }) {
+export function Actions({ kind, q, id, space, scope, scopeId, name, record, lead, onDeleted, children }) {
   const [copied, setCopied] = useState('')
   // The entry that was picked, kept as it was then: a refresh may change the page's own.
   const [del, setDel] = useState(null) // { entry, done }
   const ro = useReadOnly()
   useGroups() // drawn again when a part is ticked on or off
-  const actions = itemActions({ kind, q, id, space }).filter((a) => a.key !== 'open')
+  const actions = itemActions({ kind, q, id, space }).filter((a) => a.key !== 'open' && a.key !== lead?.replaces)
   const edit = editRecordHref(record)
   if (edit) actions.push({ key: 'edit', label: 'Edit', href: edit })
   // Off with Automation, as the finder it used to open.
   const entry = deleteHref({ kind, q, id }) ? deleteEntry({ kind, q, id, scope, scopeId, name }) : null
-  if (lead) actions.unshift({ key: 'lead', ...lead })
   const picked = entry && del?.entry.id === entry.id ? del.entry : null
   if (picked && del.done) return <p role="status" data-item-deleted="" className="item-actions text-copy">{picked.done}</p>
-  if (!actions.length && !entry) return null
+  if (!actions.length && !entry && !lead) return null
   return (
     <>
     <div data-item-actions className="item-actions">
+      {lead && <button type="button" data-lead="" className={MAIN_CLS} aria-expanded={lead.expanded} disabled={lead.disabled} onClick={lead.onClick}>{lead.label}</button>}
       {actions.map((a, i) => (
         <Fragment key={a.key}>
           {a.href ? (
             <a
               href={a.href}
-              className={i === 0
-                ? 'px-3 py-1.5 rounded-control bg-accent text-on-accent text-copy font-medium no-underline'
+              className={i === 0 && !lead
+                ? MAIN_CLS
                 : 'text-copy text-link underline underline-offset-2'}
             >
               {a.label}
@@ -216,7 +247,7 @@ export function Actions({ kind, q, id, space, scope, scopeId, name, record, lead
     {picked && (
       <div className="item-delete" data-item-delete="">
         <DeleteCheck auto kind={picked.kind} id={picked.id} what={q} entry={picked} ro={ro.off}
-          onCancel={() => setDel(null)} onDone={(r) => { if (ownDelete(r, picked.id)) setDel({ entry: picked, done: true }) }} />
+          onCancel={() => setDel(null)} onDone={(r) => { if (ownDelete(r, picked.id)) { setDel({ entry: picked, done: true }); onDeleted?.() } }} />
       </div>
     )}
     </>
@@ -322,13 +353,19 @@ export default function ItemPage(item) {
   if (id) qs.set('id', id)
   if (ip) qs.set('ip', ip)
   const url = q || id ? `/api/item/${kind}?${qs.toString()}` : null
-  const { data, error, loading, refetch } = useApi(url)
+  // A change being sent, and how it ended, stay on screen through a switch of account.
+  const { data, error: failed, loading, refetch, kept } = useHeld(useApi(url), url)
+  const error = kept ? null : failed
   const [account, setAccount] = useState({ n: 0, data: null, error: null })
+  const latest = useRef(null)
+  latest.current = { data, error }
+  const seen = useRef(null) // what was read before the switch
   useEffect(() => {
-    const changed = () => setAccount((a) => ({ n: a.n + 1, data, error }))
+    const fresh = () => setAccount((a) => ({ n: a.n + 1, ...seen.current }))
+    const changed = () => { seen.current = latest.current; whenFree(fresh) }
     window.addEventListener('bx:tenant-changed', changed)
-    return () => window.removeEventListener('bx:tenant-changed', changed)
-  }, [data, error])
+    return () => { window.removeEventListener('bx:tenant-changed', changed); dropWaiting(fresh) }
+  }, [])
   const mine = data === account.data ? null : data
   const problem = error === account.error ? null : error
   return <Item key={account.n} {...item} url={url} api={{ data: mine, error: problem, loading: loading || (!mine && !problem), refetch }} />
@@ -451,7 +488,7 @@ function Item({ kind, q, space, view, id, pick, at, url, api }) {
   } else if (kind === 'server') {
     content = <ServerFacts r={only} name={name} checked={whenRead(held.rows[0].at)} />
   } else if (kind === 'zone') {
-    content = <ZoneFacts r={only} name={name} checked={whenRead(held.rows[0].at)} />
+    content = <ZonePage key={only.id} r={only} name={name} checked={whenRead(held.rows[0].at)} />
   } else {
     content = (
       <div className="item-card">
@@ -470,7 +507,7 @@ function Item({ kind, q, space, view, id, pick, at, url, api }) {
         {back && <a className="item-back text-copy text-link" href={back.href} data-item-back="">{back.label}</a>}
         {kind === 'site' && rows.length > 0 && <Actions kind={kind} q={q} />}
         {kind === 'network' && only && <StatusTag status={fullWord(networkUse(only.utilization).state)} />}
-        <p>{word}{only && rowScope(kind, only) ? ` in ${rowScope(kind, only)}` : ''}</p>
+        {!(kind === 'zone' && only) && <p>{word}{only && rowScope(kind, only) ? ` in ${rowScope(kind, only)}` : ''}</p>}
         {stale && only && <p role="status">{stale}</p>}
       </div>
       {kind === 'zone' ? <ViaScope.Provider value={viaScope}>{content}<ViaLine via={mergeVia([body?._via, ...keyVias])} /></ViaScope.Provider> : content}

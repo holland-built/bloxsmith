@@ -58,13 +58,17 @@ function paintedFocus(el: Element) {
 // every position and the probe silently measured the wrong elements.
 async function focusReport(target: Locator) {
   return target.evaluate((el: HTMLElement, src: string) => {
-    const painted = new Function(`return (${src})`)() as (e: Element) => Record<string, string>;
+    const paintedOn = new Function(`return (${src})`)() as (e: Element) => Record<string, string>;
+    // Measured on what is drawn: a type button's radio is see-through, so its
+    // label; the record's name shares one box with its zone, so that box.
+    const drawn = getComputedStyle(el).opacity === '0' ? el.closest('label')! : el.closest('.zone-owner') ?? el;
+    const painted = () => paintedOn(drawn);
     el.blur();
-    const resting = painted(el);
+    const resting = painted();
     // A scripted .focus() on a text field or a select satisfies Chrome's
     // focus-visible heuristic; the heatmap and chip checks below use real keys.
     el.focus();
-    const focused = painted(el);
+    const focused = painted();
     const active = document.activeElement === el;
     el.blur();
     return {
@@ -97,7 +101,7 @@ async function expectPaintsOnFocus(target: Locator, where: string) {
 // button in the top bar (ux-round6.spec.ts). Edit asks for the kind first.
 const FILTER_TABS = [
   'network', 'infra', 'assets', 'audit', 'incidents', 'dns',
-  'automate?job=edit', 'automate?job=ip&more=1', 'automate',
+  'automate?job=edit', 'automate?job=ip&more=1', 'automate?job=dns',
 ];
 
 for (const tab of FILTER_TABS) {
@@ -113,6 +117,8 @@ for (const tab of FILTER_TABS) {
     const controls = page.locator('input:visible, select:visible');
     await expect(controls.first()).toBeVisible({ timeout: 20_000 });
 
+    // Zone, nine types, Name, Value, TTL and the reverse record tick.
+    if (tab === 'automate?job=dns') await expect(controls).toHaveCount(14);
     const count = await controls.count();
     expect(count, `${tab} should have at least one filter control`).toBeGreaterThan(0);
 
@@ -123,6 +129,15 @@ for (const tab of FILTER_TABS) {
     }
   });
 }
+
+test('automate: every job on the plain list paints a focus indicator', async ({ page }) => {
+  await page.goto('/#automate');
+  const jobs = page.locator('[data-job-choices] a');
+  await expect(jobs.first()).toBeVisible({ timeout: 20_000 });
+  const count = await jobs.count();
+  expect(count).toBeGreaterThan(1);
+  for (let i = 0; i < count; i++) await expectPaintsOnFocus(jobs.nth(i), `job #${i}`);
+});
 
 test('infra: the status filter clears from the keyboard', async ({ page }) => {
   await page.goto('/#infra?status=offline');

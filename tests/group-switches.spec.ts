@@ -1,8 +1,7 @@
 import type { Page, Route } from '@playwright/test';
 import { test, expect, openSideMore, openSettings } from './fixtures';
 import { installBaselineWorld } from './page-fixtures';
-import { nextStep, startJob } from './wizard-helpers';
-import { pickOption } from './pick-option';
+import { fillRecord } from './wizard-helpers';
 
 // The three ticks in Settings, General: a part that is off is gone everywhere.
 const json = (route: Route, body: unknown, status = 200) =>
@@ -112,26 +111,24 @@ test('a preview made before Automation was switched off cannot be sent once it i
   await page.route('**/api/dns/records', (r) => {
     if (r.request().method() !== 'POST') return json(r, { records: [] });
     sent.push(r.request().postDataJSON());
-    return json(r, { ok: true, dry_run: true, record: { name_in_zone: 'host1', type: 'A' } });
+    return json(r, { ok: true, account: 'baseline-tenant/-', dry_run: true, record: { name_in_zone: 'host1', type: 'A' } });
   });
-  const box = await startJob(page, 'dns');
-  await pickOption(box.getByRole('combobox', { name: 'Zone' }), 'dns/auth_zone/z1');
-  await nextStep(box, 3, 'Details');
-  await box.getByPlaceholder('host or @').fill('host1');
-  await box.getByRole('textbox', { name: 'Value', exact: true }).fill('10.0.0.5');
-  await nextStep(box, 4, 'Check what will be made');
-  await expect(box.locator('[data-write-preview]')).toBeVisible();
+  const form = await fillRecord(page, 'dns/auth_zone/z1', 'host1', '10.0.0.5');
+  const create = form.getByRole('button', { name: 'Create', exact: true });
+  await expect(create).toBeEnabled();
   const checks = sent.length;
   await openSettings(page);
   await tick(page, 'Automation').click();
   await expect(tick(page, 'Automation')).not.toBeChecked();
-  await expect(box.locator('[data-write-preview]')).toHaveCount(0);
+  await expect(create).toBeDisabled();
+  await expect(form.getByText('No duplicate record found.')).toHaveCount(0);
+  await page.waitForTimeout(600);
+  expect(sent).toHaveLength(checks);
   await tick(page, 'Automation').click();
   await expect(tick(page, 'Automation')).toBeChecked();
   await page.keyboard.press('Escape');
-  await expect(box.locator('[data-write-preview]')).toHaveCount(0);
-  await box.locator('.wizard-next').getByRole('button', { name: 'Preview', exact: true }).click();
-  await expect(box.locator('[data-write-preview]')).toBeVisible();
+  // On again, it is checked again before Create can be pressed.
+  await expect(create).toBeEnabled();
   expect(sent).toHaveLength(checks + 1);
   expect(sent.every((b) => b.dry === true)).toBe(true);
 });

@@ -53,7 +53,7 @@ test.describe('SelfService pickers — failed read vs genuine empty (DNS zones)'
 
     const dnsCard = await openTask(page, 'record');
     await expect(dnsCard.getByText(/could not load (IP spaces|DNS zones)\./i)).toBeVisible();
-    await expect(dnsCard.getByText('no DNS zones', { exact: true })).toHaveCount(0);
+    await expect(dnsCard.getByText('You have no DNS zones yet.')).toHaveCount(0);
 
     const manageRecordsCard = await openTask(page, 'records');
     await expect(manageRecordsCard.getByText(/could not load (IP spaces|DNS zones)\./i)).toBeVisible();
@@ -67,7 +67,7 @@ test.describe('SelfService pickers — failed read vs genuine empty (DNS zones)'
     await page.goto('/#selfservice');
 
     const dnsCard = await openTask(page, 'record');
-    await expect(dnsCard.getByText('no DNS zones', { exact: true })).toBeVisible();
+    await expect(dnsCard.getByText('You have no DNS zones yet. Create one in Infoblox first, then come back.')).toBeVisible();
     await expect(dnsCard.getByText(/could not load (IP spaces|DNS zones)\./i)).toHaveCount(0);
 
     const manageRecordsCard = await openTask(page, 'records');

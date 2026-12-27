@@ -1,0 +1,23 @@
+/* The one form that adds a DNS record (AddRecord.jsx), inside .inline-change. */
+.inline-change.add-record fieldset { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 210px; align-items: start; }
+.add-record-zone, .add-record-types, .add-record-note { grid-column: 1 / -1; min-width: 0; }
+.add-record-zone { display: grid; gap: 6px; max-width: 480px; }
+.add-record :is(.add-record-zone, .add-record-types) > span:first-child { font-weight: 500; }
+.add-record-types { display: grid; gap: 6px; }
+.add-record-types > span:last-child { display: flex; flex-wrap: wrap; gap: 8px; }
+.inline-change .add-record-types label { position: relative; display: inline-flex; align-items: center; justify-content: center; min-width: 58px; height: 36px; padding: 0 14px; border: 1px solid var(--color-field-border); border-radius: 10px; background: var(--color-field); font-weight: 500; cursor: pointer; }
+.inline-change .add-record-types label:hover { background: var(--color-fill-row-hover); }
+.inline-change .add-record-types input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.inline-change .add-record-types label:has(:checked) { background: var(--color-accent); border-color: var(--color-accent); color: var(--color-on-accent); }
+.inline-change .add-record-types label:has(:focus-visible) { outline: 2px solid var(--focus-outline-color); outline-offset: 2px; }
+.inline-change .add-record-note label { display: inline-flex; align-items: center; gap: 8px; font-weight: 400; }
+.inline-change .add-record-note input { width: auto; height: auto; }
+.add-record-note p { margin-top: 4px; color: var(--color-muted); }
+.zone-owner { display: flex; align-items: center; min-width: 0; height: 38px; color: var(--color-muted); background: var(--color-field, transparent); border: 1px solid var(--color-field-border); border-radius: 10px; padding: 0 12px; font-weight: 400; font-size: var(--text-body); cursor: text; overflow: hidden; white-space: nowrap; }
+.zone-owner:focus-within { outline: 2px solid var(--focus-outline-color); outline-offset: 1px; }
+.inline-change .zone-owner input { flex: 0 1 auto; width: auto; field-sizing: content; min-width: 1ch; max-width: 100%; border: 0; height: 36px; padding: 0; background: transparent; color: var(--color-txt); font: inherit; }
+.inline-change .zone-owner input:is(:focus, :focus-visible) { outline: 0; }
+.zone-owner > span { flex: none; }
+.add-record > p { margin-top: 12px; }
+.add-record > details { margin-top: 12px; }
+@media (max-width: 900px) { .inline-change.add-record fieldset { grid-template-columns: minmax(0, 1fr); } }

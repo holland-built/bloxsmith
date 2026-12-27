@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { pickedZone, zoneOptions } from './zoneOptions.js'
-import { allocateLines, recordLines } from './writeLines.js'
+import { allocateLines } from './writeLines.js'
 
 const DATA = {
   views: [{ id: 'dns/view/o', name: 'outside' }],
@@ -19,10 +19,10 @@ test('a zone name that is in two DNS views says its view, and no other does', ()
 })
 
 test('a preview names the DNS view only when the name is shared', () => {
-  const record = (id) => recordLines({ reply: {}, type: 'A', owner: 'www.lab.example', value: '192.0.2.1', zone: pickedZone(DATA, id) }).lines[0].sub
+  const record = (id) => allocateLines({ reply: { addresses: [{ address: '192.0.2.1' }] }, name: 'www', dnsName: 'www.lab.example', zone: pickedZone(DATA, id) })
+    .lines.find((l) => l.key === 'dns').sub
+  assert.equal(record('1'), 'An A record in lab.example, DNS view inside.')
   assert.equal(record('2'), 'An A record in lab.example, DNS view outside.')
   assert.equal(record('3'), 'An A record in app.example.')
-  const lines = allocateLines({ reply: { addresses: [{ address: '192.0.2.1' }] }, name: 'www', dnsName: 'www.lab.example', zone: pickedZone(DATA, '1') }).lines
-  assert.equal(lines.find((l) => l.key === 'dns').sub, 'An A record in lab.example, DNS view inside.')
   assert.equal(pickedZone(DATA, 'gone'), undefined)
 })

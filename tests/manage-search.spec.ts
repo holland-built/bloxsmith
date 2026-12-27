@@ -43,7 +43,7 @@ test('a record past the first 200 can be shown, re-checked and deleted', async (
 
   const row = card.locator('[data-record-row]').filter({ hasText: '10.0.1.0' });
   // A record's Delete is inside its Edit.
-  await row.getByRole('button', { name: 'Edit' }).click();
+  await row.getByRole('button', { name: 'Edit or delete' }).click();
   await row.getByRole('button', { name: 'Delete' }).click();
   await expect(row.getByText('This deletes A host250 -> 10.0.1.0')).toBeVisible();
   const reread = seen.find((u) => u.searchParams.get('name'));

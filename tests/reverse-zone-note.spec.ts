@@ -1,6 +1,7 @@
 import { pickOption } from './pick-option';
 import { test, expect } from './fixtures';
 import { openTask } from './page-fixtures';
+import { fillRecord } from './wizard-helpers';
 
 // Infoblox makes the reverse (PTR) record only when a reverse zone covers the
 // address. Every A or AAAA preview now says whether one does (reverse_zone,
@@ -9,7 +10,7 @@ import { openTask } from './page-fixtures';
 
 const json = (body: unknown, status = 200) => ({ status, contentType: 'application/json', body: JSON.stringify(body) });
 const ZONES = { zones: [{ id: 'dns/auth_zone/z1', fqdn: 'example.com.' }] };
-const OFF = (a: string, zone: string) => `No reverse zone covers ${a} yet, so this cannot be made. To offer it, add the reverse zone ${zone} under Create or edit an item, then preview again.`;
+const OFF = (a: string, zone: string) => `No reverse zone covers ${a} yet, so this cannot be made. To offer it, add the reverse zone ${zone} under Create or edit an item, then check again.`;
 
 test('Reserve an IP: the preview warns when no reverse zone covers the address', async ({ page }) => {
   await page.route('**/api/ipam/spaces*', (r) => r.fulfill(json({ spaces: [{ id: 'ipam/ip_space/1', name: 'acme-systems' }] })));
@@ -36,20 +37,14 @@ test('Reserve an IP: the preview warns when no reverse zone covers the address',
   await expect(panel.getByRole('button', { name: 'Make these 2 changes' })).toBeVisible();
 });
 
-test('Create a DNS record: the preview warns when no reverse zone covers the address, and drops it after an edit', async ({ page }) => {
+test('Add a DNS record: the check warns when no reverse zone covers the address, and drops it after an edit', async ({ page }) => {
   await page.route('**/api/dns/zones*', (r) => r.fulfill(json(ZONES)));
-  await page.route('**/api/dns/records', (r) =>
-    r.fulfill(json({ ok: true, dry_run: true, record: { name_in_zone: 'host1', type: 'A' },
-      reverse_zone: 'none' })),
-  );
-  await page.goto('/#selfservice');
-  const panel = await openTask(page, 'record');
-  await pickOption(panel.getByRole('combobox', { name: 'Zone' }), 'dns/auth_zone/z1');
-  await panel.getByPlaceholder('host or @').fill('host1');
-  await panel.getByPlaceholder('192.0.2.10').fill('10.0.0.5');
-  await panel.getByRole('button', { name: 'Preview' }).click();
-  const note = panel.locator('[data-write-line="ptr"] [data-line-off]');
+  await page.route('**/api/dns/records', (r) => (r.request().postDataJSON().value === '10.0.0.5'
+    ? r.fulfill(json({ ok: true, account: 'baseline-tenant/-', dry_run: true, record: { name_in_zone: 'host1', type: 'A' }, reverse_zone: 'none' })) : undefined));
+  const form = await fillRecord(page, 'dns/auth_zone/z1', 'host1', '10.0.0.5');
+  const note = form.locator('[data-line-off]');
   await expect(note).toHaveText(OFF('10.0.0.5', '0.0.10.in-addr.arpa'));
-  await panel.getByPlaceholder('192.0.2.10').fill('10.0.0.6');
+  await expect(form.getByRole('checkbox', { name: 'Also add the reverse record (PTR)' })).toBeDisabled();
+  await form.getByPlaceholder('192.0.2.10').fill('10.0.0.6');
   await expect(note).toHaveCount(0);
 });

@@ -45,17 +45,17 @@ for (const [theme, tokens] of [['light', light], ['dark', dark]]) {
     })
   }
 }
-test('full address and DNS forms keep Apply off for a read-only account', async () => {
+test('the full address form keeps Apply off for a read-only account', async () => {
   const { runInNewContext } = await import('node:vm')
   const source = read('../tabs/SelfService.jsx')
-  for (const name of ['AllocatePanel', 'DnsPanel']) {
+  for (const name of ['AllocatePanel']) {
     const section = source.slice(source.indexOf(`export function ${name}`))
     const object = section.match(/const applyProps = (\{[\s\S]*?\n  \})/)[1]
     let writes = 0
     const scope = {
       ro: true, flow: { runApply: () => { writes++ } }, target: 'subnet', space: 'space', dnsIncomplete: false,
       device: false, macOk: true, subnetsApi: {}, subnets: [], block: '', want: 1, name: 'printer', zone: 'zone', mac: '',
-      zoneId: 'zone', value: '10.0.0.1', owner: 'printer', ptr: false, plan: { lines: [] }, body: () => ({}),
+      zoneId: 'zone', value: '10.0.0.1', owner: 'printer', ptr: false, plan: { lines: [] }, stale: false, body: () => ({}),
       changesLabel: () => 'Apply', tickedCount: () => 1,
     }
     const props = runInNewContext(`(${object})`, scope)

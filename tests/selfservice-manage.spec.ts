@@ -71,15 +71,15 @@ test.describe('ManageRecordsPanel', () => {
 
     const soaRow = rowLocator(page, soa.dns_rdata);
     await expect(soaRow.getByText('look only type')).toBeVisible();
-    await expect(soaRow.getByRole('button', { name: 'Edit' })).toHaveCount(0);
-    await expect(soaRow.getByRole('button', { name: 'Delete' })).toHaveCount(0);
+    await expect(soaRow.getByRole('button', { name: 'Edit or delete' })).toHaveCount(0);
+    await expect(soaRow.getByRole('button', { name: 'Delete', exact: true })).toHaveCount(0);
 
     const aRow = rowLocator(page, a.dns_rdata);
-    await expect(aRow.getByRole('button', { name: 'Edit' })).toBeVisible();
+    await expect(aRow.getByRole('button', { name: 'Edit or delete' })).toBeVisible();
     // Delete is inside Edit, never beside it.
-    await expect(aRow.getByRole('button', { name: 'Delete' })).toHaveCount(0);
-    await aRow.getByRole('button', { name: 'Edit' }).click();
-    await expect(aRow.getByRole('button', { name: 'Delete' })).toBeVisible();
+    await expect(aRow.getByRole('button', { name: 'Delete', exact: true })).toHaveCount(0);
+    await aRow.getByRole('button', { name: 'Edit or delete' }).click();
+    await expect(aRow.getByRole('button', { name: 'Delete', exact: true })).toBeVisible();
   });
 
   // UX round 2: the list names its columns, and a long SRV name wraps.
@@ -167,7 +167,7 @@ test.describe('ManageRecordsPanel', () => {
     await selectZone(page);
 
     const row = rowLocator(page, original.dns_rdata);
-    await row.getByRole('button', { name: 'Edit' }).click();
+    await row.getByRole('button', { name: 'Edit or delete' }).click();
     const valueInput = row.locator('input').first();
     await valueInput.fill('203.0.113.5');
     await row.getByRole('button', { name: 'Preview' }).click();
@@ -192,7 +192,7 @@ test.describe('ManageRecordsPanel', () => {
     // Apply success closes the edit row (setEditingId(null) fires in the same
     // tick), and the confirmation now lives at panel level so it survives
     // that unmount instead of dying with the row.
-    await expect(row.getByRole('button', { name: 'Edit' })).toBeVisible();
+    await expect(row.getByRole('button', { name: 'Edit or delete' })).toBeVisible();
     await expect(row.getByRole('button', { name: 'Make this change' })).toHaveCount(0);
     await expect(page.getByText('DNS record updated.')).toBeVisible();
   });
@@ -222,7 +222,7 @@ test.describe('ManageRecordsPanel', () => {
     await selectZone(page);
 
     const row = rowLocator(page, original.dns_rdata);
-    await row.getByRole('button', { name: 'Edit' }).click();
+    await row.getByRole('button', { name: 'Edit or delete' }).click();
     await row.locator('input').first().fill('203.0.113.5');
     await row.getByRole('button', { name: 'Preview' }).click();
     await expect(row.getByRole('button', { name: 'Make this change' })).toBeVisible();
@@ -245,7 +245,7 @@ test.describe('ManageRecordsPanel', () => {
     await selectZone(page);
 
     const row = rowLocator(page, rec.dns_rdata);
-    await row.getByRole('button', { name: 'Edit', exact: true }).click();
+    await row.getByRole('button', { name: 'Edit or delete', exact: true }).click();
     await row.getByRole('button', { name: 'Delete', exact: true }).click();
 
     await expect(row.getByRole('button', { name: 'Confirm delete' })).toBeVisible();
@@ -270,7 +270,7 @@ test.describe('ManageRecordsPanel', () => {
     await selectZone(page);
 
     const row = rowLocator(page, rec.dns_rdata);
-    await row.getByRole('button', { name: 'Edit', exact: true }).click();
+    await row.getByRole('button', { name: 'Edit or delete', exact: true }).click();
     await row.getByRole('button', { name: 'Delete', exact: true }).click();
     await expect(row.getByRole('button', { name: 'Confirm delete' })).toBeVisible();
 
@@ -293,7 +293,7 @@ test.describe('ManageRecordsPanel', () => {
     await page.goto('/#selfservice');
     await selectZone(page);
     const row = rowLocator(page, rec.dns_rdata);
-    await row.getByRole('button', { name: 'Edit', exact: true }).click();
+    await row.getByRole('button', { name: 'Edit or delete', exact: true }).click();
     await row.getByLabel('Comment', { exact: true }).fill('typed, not saved');
     const del = row.getByRole('button', { name: 'Delete', exact: true });
     await del.click();
@@ -320,12 +320,12 @@ test.describe('ManageAddressesPanel', () => {
     const card = await openTask(page, 'addresses');
     const row = card.locator('.rounded-surface.border.border-border.p-2').filter({ hasText: addr.address });
 
-    await row.getByRole('button', { name: 'Release', exact: true }).click();
-    await expect(row.getByRole('button', { name: 'Confirm release' })).toBeVisible();
-    await expect(row.getByText(/^Made by Bloxsmith on .+\. Safe to delete\. This releases 10\.0\.0\.5/)).toBeVisible();
+    await row.getByRole('button', { name: 'Return', exact: true }).click();
+    await expect(row.getByRole('button', { name: 'Confirm return' })).toBeVisible();
+    await expect(row.getByText(/^Made by Bloxsmith on .+\. Safe to delete\. This returns 10\.0\.0\.5/)).toBeVisible();
     expect(deletes).toHaveLength(0);
 
-    await row.getByRole('button', { name: 'Confirm release' }).click();
+    await row.getByRole('button', { name: 'Confirm return' }).click();
 
     await expect.poll(() => deletes.length).toBe(1);
     expect(deletes[0]).toEqual({ kind: 'address', id: addr.id, dry: false, confirm: 'code-1' });
@@ -341,8 +341,8 @@ test('a release is off while the permission cannot be read, and comes back by it
   await page.goto('/#selfservice');
   await selectSpaceAndSubnet(page);
   const card = await openTask(page, 'addresses');
-  await card.getByRole('button', { name: 'Release', exact: true }).click();
-  const confirm = card.getByRole('button', { name: 'Confirm release' });
+  await card.getByRole('button', { name: 'Return', exact: true }).click();
+  const confirm = card.getByRole('button', { name: 'Confirm return' });
   await expect(confirm).toBeEnabled();
   readable = false;
   await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
@@ -389,7 +389,7 @@ test('a zone opened for its records is titled Records in the zone until Edit is 
   await page.goto('/#automate?job=records&zone=example.com&zone_id=zone1');
   const title = page.locator('.calm-top h1');
   await expect(title).toHaveText('Records in example.com');
-  await rowLocator(page, rec.dns_rdata).getByRole('button', { name: 'Edit', exact: true }).click();
+  await rowLocator(page, rec.dns_rdata).getByRole('button', { name: 'Edit or delete', exact: true }).click();
   await expect(title).toHaveText('Edit DNS record');
   await rowLocator(page, rec.dns_rdata).getByRole('button', { name: 'Cancel', exact: true }).click();
   await expect(title).toHaveText('Records in example.com');

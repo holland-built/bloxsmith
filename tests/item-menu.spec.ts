@@ -264,8 +264,8 @@ test('DNS zone: Add a DNS record opens Add a DNS record with the zone picked; Ed
   await expect(page).toHaveURL(/#automate\?job=dns&zone=baseline\.example&zone_id=dns%2Fauth_zone%2Fbaseline-1$/);
   const job = page.locator('[data-automate-job]:not([hidden])');
   await expect(job).toContainText('Add a DNS record');
-  await nextStep(wizard(page), 2, 'Where');
   await expect(job.getByRole('combobox', { name: 'Zone' })).toHaveValue('dns/auth_zone/baseline-1');
+  await expect(job.getByRole('textbox', { name: 'Name', exact: true })).toBeFocused();
 
   await page.goto('/#dns');
   await pick(page, zoneLink(page), 'Edit');
@@ -478,7 +478,7 @@ test('Reserve an IP: a link to another IP space after a preview hides its button
   await nextStep(wizard(page), 3, 'Check what will be made');
   await expect(job.getByRole('button', { name: 'Reserve an IP', exact: true })).toBeVisible();
   await setHash(page, '#automate?job=dns');
-  await expectStep(wizard(page), 1, 'What do you want to do');
+  await expect(page.locator('[data-add-record]')).toBeVisible();
   await setHash(page, '#automate?job=ip&space=ipam%2Fip_space%2Fbaseline-1&subnet=ipam%2Fsubnet%2Fbaseline-3');
   await expect(chosen(job, 'IP space')).toHaveAttribute('data-value', 'ipam/ip_space/baseline-1');
   await expect(job.getByRole('button', { name: 'Reserve an IP', exact: true })).toHaveCount(0);

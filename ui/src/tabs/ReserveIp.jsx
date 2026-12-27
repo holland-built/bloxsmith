@@ -162,17 +162,18 @@ export function ReserveForm({ start, account, ro, tenant, onBuilt, onRestart, se
   const name = a.name.trim()
   const dnsName = a.dnsOn && name && zone ? `${name}.${fqdn}` : ''
   const rtype = String(subnet?.address || '').includes(':') ? 'AAAA' : 'A'
-  const reply = flow.status === 'previewed' && !flow.stale ? flow.previewReply : null
-  const offered = (reply?.addresses || []).map((v) => v.address).filter(Boolean)
-  // Infoblox lists what is left, so a full network answers with fewer, or none.
-  const short = !!reply && offered.length < 1
-  const plan = allocateLines({ reply, subnet, name, dnsName, zone, rtype, ticks, spaceName: a.spaceName })
   const mac = a.mac.trim()
   const macBad = mac !== '' && !/^([0-9a-f]{2}[:-]){5}[0-9a-f]{2}$/i.test(mac)
 
   const body = (live = false) => ({ subnet_id: subnet?.id, count: 1, name: a.name,
     ...(dnsName && (!live || plan.dnsOn) ? { dns: { zone_id: a.dnsZone, name, type: rtype, ...(live && plan.ptrOn ? { create_ptr: true } : {}) } } : {}),
     ...(a.device ? { dhcp: { mac, name, ...(live && reply?.fixed_address?.address ? { address: reply.fixed_address.address } : {}) } } : {}) })
+  // Only the check of exactly these answers counts, however they were changed.
+  const reply = flow.status === 'previewed' && flow.covers(body()) ? flow.previewReply : null
+  const offered = (reply?.addresses || []).map((v) => v.address).filter(Boolean)
+  // Infoblox lists what is left, so a full network answers with fewer, or none.
+  const short = !!reply && offered.length < 1
+  const plan = allocateLines({ reply, subnet, name, dnsName, zone, rtype, ticks, spaceName: a.spaceName })
 
   const netNeeds = [!a.space && 'pick an IP space', a.space && !settled && 'wait until the network in the link is found',
     // subnet, not any network with room: the one the last Preview picked by
@@ -257,14 +258,14 @@ export function ReserveForm({ start, account, ro, tenant, onBuilt, onRestart, se
     flow.runPreview(body(), 'reserve it')
   }
   const onApply = () => {
-    if (ro || flow.status !== 'previewed' || flow.stale || !ready || short) return
+    if (ro || !reply || !ready || short) return
     const asked = { offered, network: rangeLabel(subnet), space: a.spaceName, dnsName: plan.dnsOn ? dnsName : '' }
     flow.runApply(body(true), (j) => {
       const got = (j.addresses || []).map((v) => v.address).filter(Boolean)
       setMade({ ...asked, got, mac: j.fixed_address?.mac || '', dnsMade: !!asked.dnsName && !!j.record?.ok,
         // The server's warning names a name that was refused, or may have been.
         name: /the name "/.test(j.warning || '') ? '' : name })
-      return quickJobMessage('ip', j, { dnsName: asked.dnsName })
+      return quickJobMessage(j, { dnsName: asked.dnsName })
     })
   }
   const applyLabel = 'Reserve an IP'
@@ -301,7 +302,7 @@ export function ReserveForm({ start, account, ro, tenant, onBuilt, onRestart, se
 
   return <Wizard id={DRAFT} title="Reserve an IP" route="automate" job="ip" tenant={tenant} maxStep={flow.status === 'applied' ? 4 : 3} openAt={1}
     onRestart={onRestart} onFinish={onRestart} finishLabel="Start another" applyLabel={applyLabel}
-    flow={{ ...flow, mcpWrite: true, readOnly: ro, onPreview, onApply, renderPreview, error: plainJobError(flow.error),
+    flow={{ ...flow, status: flow.status === 'previewed' && !reply ? 'idle' : flow.status, mcpWrite: true, readOnly: ro, onPreview, onApply, renderPreview, error: plainJobError(flow.error),
       recipe: recipe && <Suspense><CopyRecipe job="ip" input={recipe} /></Suspense> }}
     steps={[
       { title: 'Choose a network', short: 'Network', needs: kept ? [] : netNeeds, body: netStep },

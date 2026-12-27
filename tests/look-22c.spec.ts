@@ -2,7 +2,6 @@ import { test, expect } from './fixtures';
 import type { Page, Route } from '@playwright/test';
 import { installBaselineWorld, addressItem } from './page-fixtures';
 import { pickOption } from './pick-option';
-import { checkWizard, expectStep, goToWizardStep, wizard } from './wizard-helpers';
 
 // Another browser tab moves Bloxsmith to another Infoblox account while a
 // change is on its way here. What each page read for the old account goes at
@@ -111,30 +110,33 @@ test('5: Add a DNS record stays on the record being made, then shows it', async 
   await oldOnly(page, '**/api/dns/zones*', { zones: [{ id: 'z1', fqdn: 'example.com.' }] });
   const make = await held(page, '**/api/dns/records', { ok: true, account: OLD, record: { name: 'host' } });
   await page.goto('/#automate?job=dns&zone_id=z1');
-  await goToWizardStep(page, 3);
-  await wizard(page).getByRole('textbox', { name: 'Name', exact: true }).fill('host');
-  await wizard(page).getByRole('textbox', { name: 'Value', exact: true }).fill('192.0.2.10');
-  await checkWizard(page);
-  await wizard(page).getByRole('button', { name: 'Create', exact: true }).click();
+  const form = page.locator('[data-add-record]:visible');
+  await form.getByRole('textbox', { name: 'Name', exact: true }).fill('host');
+  await form.getByRole('textbox', { name: 'Value', exact: true }).fill('192.0.2.10');
+  await form.getByRole('button', { name: 'Create', exact: true }).click();
   await make.arrived();
   await switchAccount(page);
-  await expect(wizard(page).locator('.wizard-count strong')).toHaveText('4 of 5');
+  await expect(form).toContainText('Sending…');
+  await expect(form.getByRole('textbox', { name: 'Name', exact: true })).toHaveValue('host');
   await make.answer({ ok: true, record: { id: 'dns/record/new' } });
-  await expectStep(wizard(page), 5, 'Built');
+  await expect(form).toContainText('Created the A record host.example.com');
 });
 
-test('5: the one-page DNS form says how its change ended', async ({ page }) => {
+test('5: Add a DNS record from an older link says how a refused change ended', async ({ page }) => {
   await install(page);
   await oldOnly(page, '**/api/dns/zones*', { zones: [{ id: 'z1', fqdn: 'example.com.' }] });
   const make = await held(page, '**/api/dns/records', { ok: true, account: OLD, record: { name: 'host' } });
   await page.goto('/#automate?job=dns&more=1&zone_id=z1&name_in_zone=host&value=192.0.2.10');
   const form = page.locator('[data-automate-job="dns"]:visible');
-  await form.getByRole('button', { name: 'Preview' }).click();
-  await form.getByRole('button', { name: /^(Create|Make this)/ }).click();
+  await form.getByRole('button', { name: 'Create', exact: true }).click();
   await make.arrived();
   await switchAccount(page);
   await make.answer(REFUSED, 409);
   await expect(form).toContainText('Infoblox said no: this item is in use.');
+  // The press after it opens an empty form on the new account.
+  await form.getByRole('button', { name: 'Try again' }).click();
+  await expect(form).not.toContainText('Infoblox said no');
+  await expect(form.getByRole('textbox', { name: 'Name', exact: true })).toHaveValue('');
 });
 
 test('5: Return an IP says how the release ended', async ({ page }) => {
@@ -145,8 +147,8 @@ test('5: Return an IP says how the release ended', async ({ page }) => {
   const release = await held(page, '**/api/made/delete', { ...CHECK, label: '10.0.0.5', item: addressItem({ address: '10.0.0.5' }, 'Default', 's1') });
   await page.goto('/#automate?job=giveback&space=s1&subnet=n1');
   const form = page.locator('[data-automate-job="giveback"]');
-  await form.getByRole('button', { name: 'Release', exact: true }).click();
-  await form.getByRole('button', { name: 'Confirm release' }).click();
+  await form.getByRole('button', { name: 'Return', exact: true }).click();
+  await form.getByRole('button', { name: 'Confirm return' }).click();
   await release.arrived();
   await switchAccount(page);
   await release.answer(REFUSED, 409);
@@ -164,7 +166,7 @@ test('5: Edit a DNS record says how the delete and the update ended', async ({ p
   });
   await page.goto('/#automate?job=records&zone_id=z1');
   const form = page.locator('[data-automate-job="records"]');
-  await form.getByRole('button', { name: 'Edit', exact: true }).click();
+  await form.getByRole('button', { name: 'Edit or delete', exact: true }).click();
   await form.getByRole('textbox', { name: 'Value' }).fill('192.0.2.11');
   await form.getByRole('button', { name: 'Preview' }).click();
   await form.getByRole('button', { name: /^Make this/ }).click();

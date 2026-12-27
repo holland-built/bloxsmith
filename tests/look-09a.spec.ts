@@ -812,14 +812,10 @@ test('10: in a long list typing finds a network past the first rows, Enter picks
 test('11: Make a change still asks what to do, and its Reserve an IP opens the network question', async ({ page }) => {
   await world(page);
   await page.goto('/#automate');
-  const box = wizard(page);
-  await expectStep(box, 1, 'What do you want to do');
-  await expect(box.getByRole('radio', { name: 'Create a network', exact: true })).toHaveCount(0);
-  await box.getByRole('radio', { name: 'Add a DNS record', exact: true }).click();
-  await expectStep(wizard(page), 2, 'Where');
-  await page.goto('/#automate?job=dns&step=1');
-  await expectStep(wizard(page), 1, 'What do you want to do');
-  await wizard(page).getByRole('radio', { name: 'Reserve an IP', exact: true }).click();
+  const list = page.locator('[data-job-choices]');
+  await expect(list.getByRole('heading', { name: 'What do you want to do' })).toBeVisible();
+  await expect(list.getByRole('link', { name: 'Create a network', exact: true })).toHaveCount(0);
+  await list.getByRole('link', { name: 'Reserve an IP', exact: true }).click();
   await expectStep(wizard(page), 1, 'Choose a network');
   await page.keyboard.press('ControlOrMeta+k');
   const search = page.getByRole('dialog');

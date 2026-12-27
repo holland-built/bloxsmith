@@ -58,6 +58,8 @@ export function useListChange(job) {
     start() {
       if (pending.current || sent.check()) return false
       pending.current = true
+      moved.current = false
+      setSwitched(false)
       setSending(true)
       setResult(null)
       return true

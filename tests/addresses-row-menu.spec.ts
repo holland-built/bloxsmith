@@ -41,18 +41,15 @@ test('each network row has one ••• menu, and no Reserve or Return link of 
   await expect(page.locator('.inline-change h3')).toHaveText(/^Reserve next free in 10\.20\.0\.0\/24/)
 })
 
-test('Return an IP opens the Return an IP job for that network', async ({ page }) => {
+test('Return an IP opens in place under that network\'s row', async ({ page }) => {
   await world(page)
   const row = page.locator('.quick-nets tbody tr').nth(1)
   await row.getByRole('button', { name: /^Actions for/ }).click()
   await page.getByRole('menuitem', { name: 'Return an IP' }).click()
   await expect(page.getByRole('menu')).toHaveCount(0)
-  await expect(page).toHaveURL(/#automate\?job=giveback&/)
-  const hash = new URLSearchParams(new URL(page.url()).hash.split('?')[1])
-  expect(hash.get('subnet')).toBe('ipam/subnet/baseline-2')
-  expect(hash.get('network')).toBe('10.20.0.0/24')
-  await expect(page.locator('.quick-nets')).toHaveCount(0)
-  await expect(page.locator('[data-automate-job="giveback"]')).toBeVisible()
+  await expect(page).toHaveURL(/#network$/)
+  await expect(page.locator('.inline-change h3')).toHaveText(/^Return an IP to 10\.20\.0\.0\/24/)
+  await expect(page.locator('.quick-nets tbody tr').nth(2).locator('.inline-change')).toBeVisible()
 })
 
 test('the menu works from the keyboard: Enter opens it, the arrows move, Escape closes it', async ({ page }) => {

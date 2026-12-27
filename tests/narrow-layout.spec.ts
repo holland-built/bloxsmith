@@ -109,6 +109,9 @@ test('Do a job on a desktop: the job fills the page, with the steps beside the c
   await installBaselineWorld(page);
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/#automate');
+  const list = page.locator('[data-job-choices]');
+  await expect(list.getByRole('link')).toHaveCount(5);
+  await page.goto('/#automate?job=ip');
   const job = page.locator('[data-wizard]');
   await expect(job).toBeVisible();
   const form = (await job.boundingBox())!;
@@ -116,10 +119,8 @@ test('Do a job on a desktop: the job fills the page, with the steps beside the c
   expect(form.x).toBeCloseTo(container.x, 0);
   expect(form.width).toBeCloseTo(container.width, 0);
   const steps = (await job.getByRole('list', { name: 'Steps' }).boundingBox())!;
-  const choices = (await job.getByRole('radio').first().boundingBox())!;
-  expect(steps.x + steps.width).toBeLessThan(choices.x);
-  await expect(job.getByRole('radio')).toHaveCount(2);
-  for (const name of ['Reserve an IP', 'Add a DNS record']) await expect(job.getByRole('radio', { name, exact: true })).toBeVisible();
+  const question = (await job.locator('.wizard-question').boundingBox())!;
+  expect(steps.x + steps.width).toBeLessThanOrEqual(question.x);
   await expect(page.getByRole('navigation', { name: 'Jobs' })).toHaveCount(0);
 });
 

@@ -1,0 +1,1 @@
+.inline-change.return-ip fieldset{grid-template-columns:minmax(0,340px)}.return-ip [data-tone=ok]{color:var(--color-ok)}.return-ip [data-tone=warn]{color:var(--color-warn)}.return-ip [data-tone=crit]{color:var(--color-crit)}.return-ip-facts{gap:12px;max-width:760px;margin-top:10px;display:grid}.return-ip .inline-buttons a{color:var(--color-link);margin-left:auto}

@@ -162,11 +162,11 @@ test('the README and the Help directions name pages as the menu does', () => {
 })
 
 test('a finished job says where to undo it in the menu\'s own words', () => {
-  for (const file of ['../tabs/Automate.jsx', '../tabs/ReserveIp.jsx', './quickJobs.js', './writeLines.js', '../components/RunRow.jsx']) {
+  for (const file of ['../components/AddRecord.jsx', '../tabs/ReserveIp.jsx', './quickJobs.js', './writeLines.js', '../components/RunRow.jsx']) {
     const said = read(file).split('\n').filter((line) => !/^\s*(\/\/|\*|\/\*)/.test(line)).join('\n')
     assert.doesNotMatch(said, /Made with Bloxsmith|Edit anything else|Demos (?:>|&gt;) Server/, file)
   }
   // Both job results link to History.
   assert.match(read('../tabs/ReserveIp.jsx'), /How to undo this job[\s\S]*?href="#made">Open history/)
-  assert.match(read('../tabs/Automate.jsx'), /href="#made">Remove what was made/)
+  assert.match(read('../components/AddRecord.jsx'), /href="#made">Remove what was made/)
 })

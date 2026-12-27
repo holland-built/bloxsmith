@@ -236,18 +236,17 @@ test('Security: Threat List Activity prints its two totals, with their colours, 
   expect(legend!.y + legend!.height).toBeLessThanOrEqual(chart!.y);
 });
 
-// The picked wizard shows its selection with a checked radio as well as colour.
-test('Make a change: the chosen job has a checked radio and advances to Where', async ({ page }) => {
-  await open(page, 'automate');
-  const job = page.getByRole('radio', { name: 'Add a DNS record', exact: true });
-  // A pick moves straight on to the Where step.
-  await job.click();
-  await expect(page.getByRole('heading', { name: 'Where', exact: true })).toBeFocused();
-  await expect(page.locator('.wizard-bar [aria-current="step"]')).toContainText('Where');
-  // Going back shows the choice as a checked radio, and only that one.
-  await page.getByRole('button', { name: 'Back', exact: true }).click();
-  await expect(page.getByRole('radio', { name: 'Add a DNS record', exact: true })).toBeChecked();
-  await expect(page.getByRole('radio', { name: 'Reserve an IP', exact: true })).not.toBeChecked();
+// The picked type is a checked radio as well as a colour, and the keyboard's ring is on it.
+test('Add a DNS record: the chosen type is a checked radio with a visible ring', async ({ page }) => {
+  await open(page, 'automate?job=dns');
+  const type = (name: string) => page.getByRole('radio', { name, exact: true });
+  await expect(type('A')).toBeChecked();
+  await type('A').focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(type('AAAA')).toBeChecked();
+  await expect(type('AAAA')).toBeFocused();
+  await expect(type('A')).not.toBeChecked();
+  expect(await type('AAAA').evaluate((el) => getComputedStyle(el.closest('label')!).outlineStyle)).toBe('solid');
 });
 
 test('Assets: sorting keeps keyboard focus on the column heading', async ({ page }) => {

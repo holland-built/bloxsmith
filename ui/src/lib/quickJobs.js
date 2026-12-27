@@ -1,23 +1,26 @@
 // Asked for by every job page, so they live with the steps and not with the result's words.
 export { quickJobAccount } from './wizardState.js'
 
-// Result wording shared by the quick-job steps.
-export function quickJobMessage(job, reply, { owner, value = '', dnsName, ptr = false } = {}) {
+const withNote = (message, { warning }) => (warning ? `${message} Note: ${warning}${/[.!?]$/.test(warning) ? '' : '.'}` : message)
+
+// How Reserve an IP ended.
+export function quickJobMessage(reply, { dnsName } = {}) {
   let message
-  if (job === 'ip') {
-    const got = (reply.addresses || []).map((v) => v.address).filter(Boolean)
-    const fixed = reply.fixed_address
-    const named = dnsName && reply.record?.ok
-    if (fixed?.ok) message = `Done. ${fixed.address} is reserved for the device ${fixed.mac}${named ? `, and ${dnsName} now points to it` : ''}.`
-    else if (got.length === 1) message = `Done. ${got[0]} is yours${named ? `, and ${dnsName} now points to it` : ''}.`
-    else if (got.length > 1) message = `Done. These ${got.length} addresses are yours: ${got.join(', ')}.`
-    else message = 'The address is reserved.'
-  } else {
-    // The record and its requested reverse record are one server write.
-    const reverseMade = ptr && !reply.warning && reply.ptr?.ok !== false
-    message = `Done. ${owner} now points to ${value.trim()}${reverseMade ? ', and its reverse record is made' : ''}.`
-  }
-  return reply.warning ? `${message} Note: ${reply.warning}${/[.!?]$/.test(reply.warning) ? '' : '.'}` : message
+  const got = (reply.addresses || []).map((v) => v.address).filter(Boolean)
+  const fixed = reply.fixed_address
+  const named = dnsName && reply.record?.ok
+  if (fixed?.ok) message = `Done. ${fixed.address} is reserved for the device ${fixed.mac}${named ? `, and ${dnsName} now points to it` : ''}.`
+  else if (got.length === 1) message = `Done. ${got[0]} is yours${named ? `, and ${dnsName} now points to it` : ''}.`
+  else if (got.length > 1) message = `Done. These ${got.length} addresses are yours: ${got.join(', ')}.`
+  else message = 'The address is reserved.'
+  return withNote(message, reply)
+}
+
+// How Add a DNS record ended. The record and the reverse record asked for with
+// it are one server write.
+export function recordMade(reply, { type, owner, named, ptr = false }) {
+  const reverseMade = ptr && !reply.warning && reply.ptr?.ok !== false
+  return withNote(`Created the ${type} record ${owner} in ${named}${reverseMade ? ', and its reverse record' : ''}.`, reply)
 }
 
 export function networkWithRoom(networks, picked, count) {

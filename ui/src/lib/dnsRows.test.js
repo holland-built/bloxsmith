@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { failureRows, failureShare, recordsHref, restLine, sharedZones, zoneCounts, zoneRows } from './dnsRows.js'
+import { failureRows, failureShare, restLine, sharedZones, zoneCounts, zoneRows } from './dnsRows.js'
 import { countLine, matchingRows } from './evidenceRows.js'
 
 // What the DNS page's two lists and the Zone problems panel say (step 17).
@@ -43,7 +43,6 @@ test('zone rows: one name in two views is two rows, each keeping its own id', ()
   const rows = zoneRows(zones)
   assert.deepEqual(rows.map((r) => r.id), ['in', 'out', 'solo'])
   assert.deepEqual([...sharedZones(zones)], ['in', 'out'])
-  assert.equal(recordsHref(zones[1]), '#automate?job=records&zone=lab.example&view=outside&zone_id=out')
   // Two zones with no id still make two rows.
   assert.equal(new Set(zoneRows([z('', 'a.'), z('', 'a.')]).map((r) => r.id)).size, 2)
 })

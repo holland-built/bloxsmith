@@ -5,16 +5,16 @@ import vm from 'node:vm'
 import { transformSync } from 'rolldown/experimental'
 import * as wizardState from './wizardState.js'
 import * as quickJobs from './quickJobs.js'
-import { firstStep, JOB_GROUPS, JOB_TITLES, jobPageTitle, RECORDS_TITLE_EVENT, recordsTitle } from './automateJobs.js'
+import { JOB_GROUPS, JOB_TITLES, jobPageTitle, RECORDS_TITLE_EVENT, recordsTitle } from './automateJobs.js'
 import { focusPageHeading, visibleJobHeading } from './focusTrap.js'
-import { quickDetailsNeeds } from './quickJobDetails.js'
+import { lifetimeProblem, RECORD_TYPES, REVERSE_RECORD_TYPES, VALUE_LIKE } from './recordForm.js'
 import { reserveNeeds } from './reserveNeeds.js'
-import { allocateLines, recordLines } from './writeLines.js'
+import { allocateLines, ptrLine } from './writeLines.js'
 import { withSize } from './sizes.js'
 import { checkedWords } from './checkedWords.js'
 import { cidrText, findRange, findSpace } from './prefill.js'
 import { num } from './measured.js'
-import { pickedZone, zoneOptions } from './zoneOptions.js'
+import { isReverseZone, pickedZone, zoneName, zoneOptions } from './zoneOptions.js'
 
 const read = (file) => readFileSync(new URL(file, import.meta.url), 'utf8')
 
@@ -24,11 +24,11 @@ function mount(file, name, supplied = {}, initialProps = {}) {
   let cursor = 0, dirty = false, props = initialProps, current
   const slots = [], effects = []
   const context = {
-    ...wizardState, ...quickJobs, firstStep, JOB_GROUPS, JOB_TITLES, jobPageTitle, RECORDS_TITLE_EVENT, recordsTitle, focusPageHeading, visibleJobHeading,
+    ...wizardState, ...quickJobs, JOB_GROUPS, JOB_TITLES, jobPageTitle, RECORDS_TITLE_EVENT, recordsTitle, focusPageHeading, visibleJobHeading,
     TextInput: 'text-input', React: { Fragment: 'fragment' }, Suspense: 'suspense', lazy: () => 'lazy',
     ColumnHeading: 'h2', PreviewApply: 'preview', FetchError: 'fetch-error', FOCUS_RING: '',
     Select: 'select', Button: 'button', JobStop: 'job-stop', DOUBT: '', useDraftAccount: () => '',
-    useHold() {}, useOnPartOff() {},
+    useHold() {}, useOnPartOff() {}, useId: () => 'id',
     useSentMark: () => ({ stuck: false, check: () => false, begin() {}, end() {}, keep() {}, forget() {} }),
     needsSentence: (needs = []) => needs.filter(Boolean).join(', '),
     localStorage: { getItem: () => null, setItem() {} }, window: { location: { hash: '' } },
@@ -55,8 +55,8 @@ function mount(file, name, supplied = {}, initialProps = {}) {
     },
     ...supplied,
   }
-  const source = read(file).replace(/^(?:import .*|export \{.*\} from .*)\n/gm, '').replace(/export (?:default )?/g, '')
-  const { code, errors } = transformSync(file, source, { jsx: { runtime: 'classic', pragma: 'element' } })
+  const source = [file].flat().map((f) => read(f).replace(/^(?:import .*|export \{.*\} from .*)\n/gm, '').replace(/export (?:default )?/g, '')).join('\n')
+  const { code, errors } = transformSync([file].flat()[0], source, { jsx: { runtime: 'classic', pragma: 'element' } })
   assert.deepEqual(errors, [])
   const component = vm.runInNewContext(`${code}\n${name}`, context)
   function render(next = props) {
@@ -81,15 +81,14 @@ const QUICK_APIS = {
   '/api/ipam/subnets?space=s&block=b': { subnets: [{ id: 'n', address: '10.0.0.0', cidr: 24 }] },
   '/api/dns/zones': { zones: [{ id: 'z', fqdn: 'example.com.' }] },
 }
-function quickPage(job, reply = {}, apis = {}) {
-  return mount('../tabs/Automate.jsx', 'QuickJob', {
-    useWriteFlow: () => ({ status: 'previewed', previewReply: reply, markStale() {} }),
-    useApi: (path) => apis[path] || { data: QUICK_APIS[path] || {}, loading: false },
-    quickDetailsNeeds, pickedZone, optionsOf: zoneOptions, recordLines, MACHINE_TEXT: {}, FIELD_CLS: '',
-    FetchError: 'fetch-error', FilterSelect: 'select', Wizard: 'wizard',
-    JobChoices: 'choices', ViaLine: 'via', writeAfter: () => '',
-  }, { job, account: 'a', start: { zone: 'z', name: 'host', value: '10.0.0.5' } })
-}
+// Add a DNS record (components/AddRecord.jsx): the form, and what it hands InlineChange.
+const recordPage = (props = {}, apis = {}, supplied = {}, name = 'RecordForm') => mount('../components/AddRecord.jsx', name, {
+  useApi: (path) => apis[path] || { data: QUICK_APIS[path] || null, loading: false },
+  lifetimeProblem, RECORD_TYPES, REVERSE_RECORD_TYPES, VALUE_LIKE, ptrLine, isReverseZone, pickedZone, zoneName, zoneOptions, MACHINE_TEXT: {}, URLSearchParams,
+  InlineChange: 'inline', FilterSelect: 'select', SHARE_PICKER: {}, setTimeout: () => 0, clearTimeout() {}, useReadOnly: () => ({ id: 'a' }), ...supplied,
+}, { target: { id: 'a' }, ...props })
+const inline = (page) => nodes(page.current, (n) => n.type === 'inline')[0].props
+const typeIn = (page, label, value) => { nodes(page.current, (n) => n.type === 'input' && n.props['aria-label'] === label)[0].props.onChange({ target: { value } }); page.render() }
 // Reserve an IP has a form of its own (tabs/ReserveIp.jsx).
 const addressPage = (supplied = {}, props = {}, name = 'ReserveForm') => mount('../tabs/ReserveIp.jsx', name, {
   useWriteFlow: () => ({ status: 'idle', reset() {}, markStale() {} }), useApi: (path) => ({ data: { ...QUICK_APIS, '/api/ipam/subnets?space=s': QUICK_APIS['/api/ipam/subnets?space=s&block=b'] }[path] || null, loading: false }),
@@ -110,27 +109,125 @@ function writePreview(props) {
 }
 
 for (const unavailable of [false, true]) {
-  test(`DNS wizard check explains ${unavailable ? 'an unavailable duplicate check' : 'what the duplicate check proved'}`, () => {
-    const reply = { dry_run: true, ...(unavailable ? { duplicate_check: 'unavailable' } : {}) }
-    const page = quickPage('dns', reply)
-    const preview = page.current.props.flow.renderPreview(() => 'apply').props.children[0]
-    const tree = writePreview(preview.props)
-    const checks = previewNodes(tree).filter(n => n.props?.['data-checked-against'] !== undefined)
-    if (unavailable) {
-      assert.equal(checks.length, 0, 'a failed duplicate read must never get a green check')
-      assert.match(words(tree), /It could not check whether this record already exists\./)
-    } else {
-      assert.equal(checks.length, 1)
-      assert.match(words(checks), /No identical record exists in example\.com\./)
-    }
+  test(`the record form ${unavailable ? 'keeps Create off after an unavailable duplicate check' : 'says what the duplicate check proved'}`, () => {
+    const reply = { dry_run: true, account: 'a', record: {}, ...(unavailable ? { duplicate_check: 'unavailable' } : {}) }
+    const page = mount('../components/InlineChange.jsx', 'InlineChange', {
+      useWriteFlow: () => ({ status: 'previewed', previewReply: reply, account: 'a', covers: () => true, reset() {}, runPreview() {} }), changeStop: () => '', useRefGate: () => ({}),
+      useApi: () => ({ data: null }), writeAfter: () => '', writeBefore: () => '',
+      setTimeout: () => 0, clearTimeout() {},
+    }, { job: 'dns', target: { id: 'a' }, input: {}, verb: 'Create', children: ['fields'], check: (r) => !!r.record, onApplying() {}, onClose() {} })
+    const go = nodes(page.current, (n) => n.type === 'button' && n.props.children[0] === 'Create')[0]
+    assert.equal(go.props.disabled, unavailable)
+    if (unavailable) assert.match(words(page.current), /Could not check for duplicates\./)
+    else assert.match(words(page.current), /✓ No duplicate record found\./)
   })
 }
+
+// The real form's button over the real write flow: only what was checked goes out.
+function inlineChange() {
+  const calls = [], timers = []
+  let input = { zone_id: 'a', name_in_zone: 'app' }
+  const props = () => ({ job: 'dns', url: '/api/dns/records', target: { id: 'a' }, input, verb: 'Create', children: ['fields'], check: (r) => !!r.record, result: () => 'Made it.', onApplying() {}, onClose() {} })
+  const page = mount(['../components/InlineChange.jsx', './writeFlow.js'], 'InlineChange', {
+    tokenFetch: (_url, o) => new Promise((done) => calls.push({ body: JSON.parse(o.body), answer: (j) => done({ ok: !j.error, status: j.error ? 409 : 200, json: async () => j }) })),
+    setTimeout: (fn) => timers.push(fn), clearTimeout: (n) => { if (n) timers[n - 1] = null },
+    isUnclear: () => false, WRITE_UNKNOWN: '', writeFailureText: (_s, j) => j.error, failureText: () => '',
+    changeStop: () => '', useRefGate: () => ({}), useApi: () => ({ data: null }), writeAfter: () => '', writeBefore: () => '',
+  }, props())
+  const draw = async () => { await new Promise((done) => setImmediate(done)); page.render(props()); return go() }
+  const go = () => nodes(page.current, (n) => n.type === 'button' && n.props.children[0] === 'Create')[0]?.props
+  return { calls, draw, go, said: () => words(page.current),
+    // Set from code: no input or change event comes from the page.
+    set(next) { input = next; page.render(props()) },
+    wait() { timers.splice(0, timers.length, ...timers.map((fn) => { fn?.(); return null })) } }
+}
+const OK = { ok: true, account: 'a', record: {} }
+for (const [what, next] of [['zone', { zone_id: 'b', name_in_zone: 'app' }], ['TTL', { zone_id: 'a', name_in_zone: 'app', ttl: 60 }], ['reverse record', { zone_id: 'a', name_in_zone: 'app', create_ptr: true }], ['type', { zone_id: 'a', name_in_zone: 'app', type: 'MX' }]]) {
+  test(`Create is off when the ${what} changed since the check, without an event from the page`, async () => {
+    const form = inlineChange()
+    form.wait(); form.calls[0].answer(OK)
+    assert.equal((await form.draw()).disabled, false)
+    form.set(next)
+    assert.equal(form.go().disabled, true, 'the old check is for other answers')
+    form.go().onClick()
+    assert.deepEqual(form.calls.map((c) => c.body.dry), [true])
+    form.wait(); form.calls[1].answer(OK)
+    const go = await form.draw()
+    assert.equal(go.disabled, false)
+    go.onClick()
+    assert.deepEqual(form.calls[2].body, { ...next, account: 'a', dry: false })
+  })
+}
+test('a check for the answers before a change does not turn Create on', async () => {
+  const form = inlineChange()
+  form.wait()
+  form.set({ zone_id: 'b', name_in_zone: 'app' })
+  form.calls[0].answer(OK)
+  assert.equal((await form.draw()).disabled, true)
+})
+test('a double press sends once, and no check starts or lands while it is sent', async () => {
+  const form = inlineChange(), first = { zone_id: 'a', name_in_zone: 'app' }
+  form.wait(); form.calls[0].answer(OK)
+  await form.draw()
+  // Another zone and back leaves a check waiting to start.
+  form.set({ zone_id: 'b', name_in_zone: 'app' }); form.set(first)
+  const go = form.go()
+  assert.equal(go.disabled, false)
+  go.onClick(); go.onClick()
+  await form.draw()
+  form.wait()
+  assert.deepEqual(form.calls.map((c) => c.body.dry), [true, false])
+  assert.equal((await form.draw()).disabled, true)
+  form.calls[1].answer({ ...OK, _via: {} })
+  assert.equal(await form.draw(), undefined, 'Create is gone once the record is made')
+  form.wait(); await form.draw()
+  assert.match(form.said(), /Made it\./)
+  assert.equal(form.calls.length, 2)
+})
+test('the write flow lets nothing in while a change is on its way', async () => {
+  const calls = []
+  const flow = mount('./writeFlow.js', 'useWriteFlow', { tokenFetch: (_u, o) => new Promise((done) => calls.push({ dry: JSON.parse(o.body).dry, done: () => done({ ok: true, json: async () => OK }) })) }, '/x')
+  const settle = async () => { await new Promise((done) => setImmediate(done)); flow.render() }
+  flow.current.runPreview({ n: 1 }, 'Create'); calls[0].done(); await settle()
+  flow.current.runPreview({ n: 1 }, 'Create')
+  flow.current.runApply({ n: 1 }, () => 'Made it.')
+  flow.current.runApply({ n: 1 }, () => 'Made it.')
+  flow.current.runPreview({ n: 2 }, 'Create')
+  flow.current.reset()
+  calls[1].done(); await settle()
+  assert.deepEqual(calls.map((c) => c.dry), [true, true, false])
+  assert.deepEqual([flow.current.status, flow.current.applying], ['busy', true])
+  calls[2].done(); await settle()
+  assert.equal(flow.current.message, 'Made it.')
+})
+test('Reserve an IP sends nothing for answers other than the checked ones', () => {
+  const reply = { addresses: [{ address: '10.0.0.5' }] }, sent = []
+  for (const held of [true, false]) {
+    const page = addressPage({ useWriteFlow: () => ({ status: 'previewed', previewReply: reply, covers: () => held, markStale() {}, runApply: (b) => sent.push(b) }) }, { start: { space: 's', subnet: 'n' } })
+    const { flow } = nodes(page.current, (n) => n.type === 'wizard')[0].props
+    flow.onApply()
+    assert.equal(flow.status, held ? 'previewed' : 'idle')
+  }
+  assert.deepEqual(sent.map((b) => b.subnet_id), ['n'])
+})
+test('two record forms on one page keep their types apart', () => {
+  let n = 0
+  const names = [1, 2].map(() => { const id = `form-${++n}`; return nodes(recordPage({}, {}, { useId: () => id }).current, (x) => x.props.type === 'radio')[0].props.name })
+  assert.notEqual(names[0], names[1])
+})
+test('a link fills in the TTL', () => {
+  for (const ttl of ['600', 600]) {
+    const page = recordPage({ start: { zone_id: 'z', name_in_zone: 'www', value: '192.0.2.1', ttl } })
+    page.render()
+    assert.equal(inline(page).input.ttl, 600)
+  }
+})
 
 test('ip wizard check retains the free check, skipped choices and shared-space warning', () => {
   const reply = { checked: { networks: 1, age_seconds: 30 }, addresses: [{ address: '10.0.0.5' }],
     skipped: [{ candidate: '10.0.0.1', reason: 'already used' }],
     warnings: [{ candidate: '10.0.0.5', object: 'host', space: 'Other space' }] }
-  const page = addressPage({ useWriteFlow: () => ({ status: 'previewed', previewReply: reply, markStale() {} }) }, { start: { space: 's', subnet: 'n' } })
+  const page = addressPage({ useWriteFlow: () => ({ status: 'previewed', previewReply: reply, covers: () => true, markStale() {} }) }, { start: { space: 's', subnet: 'n' } })
   const preview = page.current.props.flow.renderPreview(() => 'apply')
   const tree = writePreview(nodes(preview, (n) => n.props.lines)[0].props)
   const checks = previewNodes(tree).filter(n => n.props?.['data-checked-against'] !== undefined)
@@ -149,8 +246,8 @@ for (const [job, path, noun] of [
     test(`${job} Where distinguishes ${failed ? 'a failed read' : 'an empty list'}`, () => {
       const bad = { loading: false, data: job === 'ip' ? { subnets: [] } : {}, error: failed ? 'upstream failed' : null }
       const page = job === 'ip' ? addressPage({ useApi: (p) => (p === path ? bad : { data: QUICK_APIS[p] || null, loading: false }) })
-        : quickPage(job, {}, { [path]: bad })
-      const where = page.current.props.steps[job === 'dns' ? 1 : 0].body
+        : recordPage({}, { [path]: bad })
+      const where = job === 'ip' ? page.current.props.steps[0].body : page.current
       const empty = new RegExp(`You have no ${noun}`)
       if (failed) {
         assert.doesNotMatch(words(where), empty)
@@ -162,21 +259,6 @@ for (const [job, path, noun] of [
     })
   }
 }
-
-test('B: a kept chooser follows Back to Details without a remount', () => {
-  let hp = { job: 'dns', step: '1' }
-  const page = mount('../components/Wizard.jsx', 'JobWizardStart', { useHashParams: () => hp }, { job: 'dns', account: 'a' })
-  assert.notEqual(page.current.type, 'suspense')
-  hp = { job: 'dns', step: '3' }
-  page.render()
-  assert.equal(page.current.type, 'suspense', 'the address must open the full job, not keep the chooser')
-  hp = { job: 'dns', step: '1' }
-  page.render()
-  assert.notEqual(page.current.type, 'suspense')
-  hp = { job: 'dns', step: '4' }
-  page.render()
-  assert.equal(page.current.type, 'suspense')
-})
 
 test('B: the rendered step never points at a placeholder with no body', () => {
   const page = mount('../components/Wizard.jsx', 'Wizard', { useHashParams: () => ({ step: '4' }) }, {
@@ -292,42 +374,10 @@ test('C: Reserve an IP wires navigation to reset, not markStale', () => {
   assert.equal(resets, 1)
   assert.equal(stale, 0)
 })
-for (const job of ['dns']) {
-  test(`C: the ${job} quick form wires navigation to reset, not markStale`, () => {
-    let resets = 0, stale = 0
-    const direct = { status: 'applied', reset: () => resets++, markStale: () => stale++ }
-    const page = mount('../tabs/Automate.jsx', 'QuickJob', {
-      useWriteFlow: () => direct, useApi: () => ({ data: {}, loading: false }),
-      quickDetailsNeeds, pickedZone, optionsOf: zoneOptions, recordLines, MACHINE_TEXT: {}, FIELD_CLS: '',
-      FilterSelect: 'select', Wizard: 'wizard',
-      JobChoices: 'choices', ViaLine: 'via', writeAfter: () => '',
-    }, { job, account: 'a' })
-    page.current.props.flow.reset()
-    assert.equal(resets, 1)
-    assert.equal(stale, 0)
-  })
-}
-
-test('a new job keeps its draft when returning through the chooser', () => {
-  let hp = { step: '5' }
-  const values = new Map([[wizardState.draftKey('job-dns', 'a'), JSON.stringify({ completed: true })]])
-  const storage = { getItem: (k) => values.get(k), setItem: (k, v) => values.set(k, v) }
-  const page = mount('../components/Wizard.jsx', 'JobWizardStart', {
-    useHashParams: () => hp, localStorage: storage, setHashParams: (_route, params) => { hp = params },
-  }, { job: 'dns', account: 'a' })
-  page.current.props.steps[0].onNext()
-  page.render()
-  wizardState.saveDraft(storage, 'job-dns', 'a', { name: 'new record' })
-  hp = { step: '1' }; page.render()
-  page.current.props.steps[0].onNext()
-  page.render()
-  assert.equal(wizardState.readDraft(storage, 'job-dns', 'a').name, 'new record')
-})
-
 test('the wizard key stays stable when the runs account arrives before or after vault status', () => {
-  const expression = read('../tabs/AutomatePage.jsx').match(/<JobWizardStart key=\{(`[^`]+`)\}/)[1]
+  const expression = read('../tabs/AutomatePage.jsx').match(/<ReserveIp key=\{(`[^`]+`)\}/)[1]
   const key = (vault, runs) => vm.runInNewContext(expression, {
-    job: 'ip', slots: { ip: { n: 0 } }, vaultApi: { data: vault }, runsApi: { data: runs },
+    slots: { ip: { n: 0 } }, vaultApi: { data: vault }, runsApi: { data: runs },
     account: quickJobs.quickJobAccount?.(vault, runs),
   })
   assert.equal(key({ active: 'vault-account' }, undefined), key({ active: 'vault-account' }, { tenant: 'runs-account' }))
@@ -372,8 +422,8 @@ test('switching to a quick job keeps the Editor mounted with its typed answers',
   forms.render(longForms(page).props)
   assert.equal(nodes(forms.current, n => n.type === 'editor-form').length, 1, 'the Editor must stay mounted while the wizard is open')
   assert.equal(nodes(forms.current, n => n.props['data-automate-job'] === 'edit')[0].props.hidden, true)
-  // Opened straight on a step-by-step job, the list and its forms are not fetched.
-  assert.equal(longForms(automatePage({ job: 'dns' }).page), undefined)
+  // Opened straight on the step-by-step job, the other forms are not fetched.
+  assert.equal(longForms(automatePage({ job: 'ip' }).page), undefined)
 })
 test('changing account leaves Check and clears the old account answers', () => {
   const hp = { job: 'ip', step: '4' }
@@ -479,42 +529,68 @@ test('a network the Preview picked by itself that has gone asks for a network, e
   assert.equal(page.current.props.steps[0].needs.filter(Boolean).join(), 'pick a network')
 })
 
-test('a job with a first question of its own opens it from a named link, and the chooser without one', () => {
-  for (const [hp, chooser] of [[{}, true], [{ job: 'ip' }, false], [{ job: 'ip', step: '1' }, false], [{ job: 'ip', space: 's' }, false], [{ job: 'dns' }, true]]) {
-    const page = mount('../components/Wizard.jsx', 'JobWizardStart', { useHashParams: () => hp }, { job: hp.job || 'ip', account: 'a' })
-    assert.equal(page.current.type !== 'suspense', chooser, JSON.stringify(hp))
-  }
+test('an address that names no job lists the jobs, whatever step it names, and a named one opens its form', () => {
+  const lists = (hp) => { const { page } = automatePage(hp, { JobChoices: 'choices', lazy: (load) => (String(load).includes('JobChoices') ? 'choices' : 'lazy') }); return nodes(page.current, (n) => n.type === 'choices').length === 1 }
+  for (const hp of [{}, { step: '2' }, { step: '4' }]) assert.equal(lists(hp), true, JSON.stringify(hp))
+  for (const hp of [{ job: 'ip' }, { job: 'ip', step: '1' }, { job: 'ip', space: 's' }, { job: 'dns' }, { job: 'dns', step: '3' }, { job: 'dns', more: '1' }]) assert.equal(lists(hp), false, JSON.stringify(hp))
 })
 
-test('an address that names a step but no job asks which job', () => {
-  for (const job of ['ip', 'dns']) for (const step of ['2', '4']) {
-    const page = mount('../components/Wizard.jsx', 'JobWizardStart', { useHashParams: () => ({ step }) }, { job, account: 'a' })
-    assert.equal(page.current.props.steps?.[0].title, 'What do you want to do', `${job} ${step}`)
-  }
+test('the record form sends the zone, the typed answers, a TTL only when typed, and the reverse record only when offered', () => {
+  const page = recordPage({ zone: { id: 'z', fqdn: 'example.com.' }, named: 'example.com (inside)', close() {} })
+  const sent = () => JSON.parse(JSON.stringify(inline(page).input))
+  assert.equal(inline(page).title, 'New record in example.com (inside)')
+  assert.equal(sent(), null, 'nothing is checked before it is filled in')
+  typeIn(page, 'Name', 'www'); typeIn(page, 'Value', '10.0.0.5')
+  assert.deepEqual(sent(), { zone_id: 'z', name_in_zone: 'www', type: 'A', value: '10.0.0.5' })
+  typeIn(page, 'TTL in seconds (optional)', '300')
+  assert.equal(sent().ttl, 300)
+  typeIn(page, 'TTL in seconds (optional)', '5m')
+  assert.equal(sent(), null, 'a TTL that is no number is never sent')
+  typeIn(page, 'TTL in seconds (optional)', '')
+  const box = () => nodes(page.current, (n) => n.props.type === 'checkbox')[0].props
+  box().onChange({ target: { checked: true } }); page.render()
+  assert.equal(sent().create_ptr, true)
+  inline(page).onReply({ reverse_zone: 'none' }); page.render()
+  assert.equal(box().disabled, true)
+  assert.equal(sent().create_ptr, undefined, 'no reverse zone covers it, so it is not asked for')
+  assert.match(words(page.current), /No reverse zone covers 10\.0\.0\.5 yet/)
+  nodes(page.current, (n) => n.props.value === 'TXT' && n.props.type === 'radio')[0].props.onChange(); page.render()
+  assert.equal(sent().type, 'TXT')
 })
 
-// The form JobWizardStart opened, or undefined while it still asks which job.
-const opened = (page) => nodes(page.current, (n) => n.props.start && n.props.onRestart)[0]
-// Reserve an IP keeps its own form per link (ReserveIp, tested below).
-test('dns: a link after a finished job still says where, and Start another leaves it behind', () => {
-  const job = 'dns', start = { zone_name: 'example.com' }
-  let hp = { job, ...start }
-  const values = new Map([[wizardState.draftKey(`job-${job}`, 'a'), JSON.stringify({ completed: true, name: 'last-job' })]])
-  const storage = { getItem: (k) => values.get(k), setItem: (k, v) => values.set(k, v) }
-  const page = mount('../components/Wizard.jsx', 'JobWizardStart', {
-    useHashParams: () => hp, localStorage: storage, setHashParams: (_route, params) => { hp = params },
-  }, { job, account: 'a', start })
-  assert.equal(opened(page), undefined)
-  page.current.props.steps[0].onNext()
+test('a link to a zone name that two DNS views share picks neither, and its id picks the one', () => {
+  const zones = { zones: [{ id: 'z1', fqdn: 'lab.example.', view: 'v1' }, { id: 'z2', fqdn: 'lab.example.', view: 'v2' }], views: [{ id: 'v1', name: 'inside' }, { id: 'v2', name: 'outside' }] }
+  const open = (start) => recordPage({ start }, { '/api/dns/zones': { data: zones, loading: false } })
+  const picker = (page) => nodes(page.current, (n) => n.type === 'select')[0].props
+  const byName = open({ zone_name: 'lab.example' })
+  assert.equal(picker(byName).value, '')
+  assert.match(words(byName.current), /lab\.example\s+is in more than one DNS view\. Pick the one you want\./)
+  const byId = open({ zone_name: 'lab.example', zone_id: 'z2', name_in_zone: 'www', value: '192.0.2.1' })
+  assert.equal(picker(byId).value, 'z2')
+  assert.equal(inline(byId).title, 'New record in lab.example (outside)')
+  assert.equal(inline(byId).input.zone_id, 'z2')
+})
+
+test('a record link opens a new form, waits while one is sending, and is opened by Add another', () => {
+  const at = { hash: '#automate?job=dns&zone=one' }
+  let hp
+  const page = recordPage({ start: { zone_name: 'one' } }, {}, { window: { location: at }, setHashParams: (_route, params) => { hp = params } }, 'AddRecordJob')
+  const form = () => [page.current.props.key, page.current.props.start.zone_name]
+  const first = form()
+  page.render({ start: { zone_name: 'two' } })
+  assert.deepEqual(form(), [first[0] + 1, 'two'])
+  page.current.props.onApplying(true)
+  page.render({ start: { zone_name: 'three' } })
+  assert.deepEqual(form(), [first[0] + 1, 'two'], 'a change on its way keeps its form')
+  page.current.props.onApplying(false)
   page.render()
-  assert.equal(wizardState.readDraft(storage, `job-${job}`, 'a').name, undefined, 'the finished answers are dropped')
-  assert.deepEqual({ ...opened(page).props.start }, start)
-  opened(page).props.onRestart()
-  hp = { job, step: '2' }
-  page.render()
-  page.current.props.steps?.[0].onNext()
-  page.render()
-  assert.deepEqual({ ...opened(page).props.start }, {})
+  assert.equal(form()[1], 'two', 'and its result')
+  page.current.props.onRestart(); page.render()
+  assert.equal(form()[1], 'three', 'Add another opens the link that waited')
+  assert.equal(hp, undefined, 'its address stays')
+  page.current.props.onRestart(); page.render()
+  assert.equal(form()[1], undefined, 'the next one starts empty')
+  assert.deepEqual({ ...hp }, { job: 'dns' }, 'so the same link opened again is a new address')
 })
 
 test('Reserve an IP opens a new form for every link, and never swaps the form that is sending', () => {
@@ -543,7 +619,7 @@ test('Reserve an IP opens a new form for every link, and never swaps the form th
 test('a picked IP space that is no longer listed voids the review and is not swapped', () => {
   let spaces = [{ id: 'a', name: 'Usual', yours: true, reason: 'You built here Dec 2' }, { id: 'b', name: 'Picked' }], stale = 0, hp
   const subnets = [{ id: 'n', address: '10.0.0.0', cidr: 24, utilization: { free: 9 } }]
-  const flow = { status: 'idle', reset() {}, markStale: () => stale++ }
+  const flow = { status: 'idle', covers: () => true, reset() {}, markStale: () => stale++ }
   const page = addressPage({ useWriteFlow: () => flow, setHashParams: (_route, params) => { hp = params },
     useApi: (path) => ({ data: path === '/api/desk/spaces' ? { spaces } : path?.startsWith('/api/ipam/subnets') ? { subnets } : null, loading: false }) })
   const step = () => page.current.props.steps[0]
@@ -584,51 +660,6 @@ test('a link lookup that failed is not called missing, and one in two spaces say
   assert.equal(picks(body(), 'Network').props.value, 'n', 'the later good answer is used')
 })
 
-test('picking a different job opens Where immediately', () => {
-  let hp = { step: '1' }
-  const page = mount('../components/Wizard.jsx', 'JobWizardStart', {
-    useHashParams: () => hp, setHashParams: (_route, params) => { hp = params },
-  }, { job: 'ip', account: 'a' })
-  nodes(page.current.props.steps[0].body, (n) => n.props.onPick)[0].props.onPick('dns')
-  assert.equal(hp.job, 'dns')
-  assert.equal(hp.step, 2)
-})
-
-test('Change the form returns from Check to editable Details', () => {
-  let hp
-  const page = mount('../tabs/Automate.jsx', 'QuickJob', {
-    setHashParams: (_route, params) => { hp = params },
-    useWriteFlow: () => ({ status: 'previewed', previewReply: { record: { name: 'printer' } }, reset() {}, markStale() {} }),
-    useApi: () => ({ data: {}, loading: false }),
-    quickDetailsNeeds, pickedZone, optionsOf: zoneOptions, recordLines, MACHINE_TEXT: {}, FIELD_CLS: '',
-    FilterSelect: 'select', Wizard: 'wizard',
-    JobChoices: 'choices', ViaLine: 'via', writeAfter: () => '',
-  }, { job: 'dns', account: 'a' })
-  const preview = page.current.props.flow.renderPreview(() => null)
-  preview.props.children[0].props.back.onClick()
-  assert.equal(hp.job, 'dns')
-  assert.equal(hp.step, 3)
-})
-
-
-test('choosing a completed job starts fresh at Where, while an unfinished draft is kept', () => {
-  for (const completed of [true, false]) {
-    let saved = JSON.stringify({ completed, name: 'last-job' })
-    let hp = { step: '1' }
-    const storage = { getItem: () => saved, setItem: (_key, value) => { saved = value } }
-    const choices = mount('../components/JobChoices.jsx', 'JobChoices', { localStorage: storage }, {
-      job: 'ip', account: 'a', onPick: (id) => { hp = { job: id, step: 2 } },
-    })
-    const dns = nodes(choices.current, (n) => n.type === 'input')[1]
-    dns.props.onChange()
-    const next = mount('../components/Wizard.jsx', 'JobWizardStart', {
-      localStorage: storage, useHashParams: () => hp,
-    }, { job: 'dns', account: 'a' })
-    assert.equal(next.current.type, 'suspense', 'the chosen job must open Where')
-    assert.equal(JSON.parse(saved).name, completed ? undefined : 'last-job')
-  }
-})
-
 test('opening a job moves focus to the heading a person can see', () => {
   const heading = (over = {}) => ({ hidden: false, classList: { contains: () => false }, closest: () => ({ hidden: false }), ...over })
   const title = { name: 'page title' }
@@ -656,7 +687,7 @@ test('Describe a job, opened from the job list, puts focus on the page title', (
   forms.render(longForms(page).props)
   assert.equal(title.focused, 1)
   // The same when the list arrives after the job was picked on a step-by-step one.
-  const late = { job: 'dns' }
+  const late = { job: 'ip' }
   const second = automatePage(late, { JOB_TITLES, document: { getElementById: (id) => (id === 'automate-page-title' ? title : own) } }).page
   late.job = 'describe'
   second.render()
@@ -664,46 +695,14 @@ test('Describe a job, opened from the job list, puts focus on the page title', (
   assert.equal(title.focused, 2)
 })
 
-test('a link for a job that is sending waits for the result, and is opened by Start another', () => {
-  for (const job of ['dns']) {
-    const at = { hash: `#automate?job=${job}&step=4` }
-    let hp = { job, step: '4' }
-    const props = (space) => ({ job, account: 'a', start: { space }, link: `#automate?job=${job}&space=${space}` })
-    const page = mount('../components/Wizard.jsx', 'JobWizardStart', { window: { location: at }, useHashParams: () => hp,
-      setHashParams: (_route, params) => { hp = params; at.hash = '#automate?job=' + params.job } }, props('one'))
-    const first = opened(page)
-    first.props.sending.current = true
-    page.render(props('two'))
-    assert.deepEqual([opened(page).key, opened(page).props.start.space], [first.key, 'one'], `${job} keeps the form that is sending`)
-    first.props.sending.current = false
-    page.render(props('two'))
-    assert.equal(opened(page).props.start.space, 'one', `${job} keeps its result on screen`)
-    opened(page).props.onRestart()
-    page.render(props('two'))
-    assert.equal(at.hash, `#automate?job=${job}&space=two`, `${job} opens the held link`)
-    hp = { job, space: 'two' }
-    page.render(props('two'))
-    if (!opened(page)) { page.current.props.steps[0].onNext(); hp = { job, step: '2' }; page.render(props('two')) }
-    assert.equal(opened(page).props.start.space, 'two')
-    // Started once more, nothing is left over, and the address has no step.
-    at.hash = `#automate?job=${job}&step=5`
-    opened(page).props.onRestart()
-    assert.deepEqual({ ...hp }, { job }, 'no step, so the same link opened again is a new address')
-  }
-})
-
-test('a link to the same job leaves the form to JobWizardStart, and a long form still opens afresh', () => {
-  const hp = { job: 'dns', space: 'one' }
+test('a new link to a record leaves its form in place, for the form to follow', () => {
+  const hp = { job: 'dns', zone: 'one' }
   const { page } = automatePage(hp)
-  const start = () => nodes(page.current, (n) => n.props.link)[0]
-  const key = () => `${start().props.job}:${start().props.link}`
-  const slots = () => key()
-  const before = slots()
-  hp.space = 'two'
+  const slot = () => longForms(page).props.slots.dns
+  const n = slot().n
+  hp.zone = 'two'
   page.render()
-  assert.notEqual(slots(), before, 'the new link is passed on')
-  assert.equal(start().props.start.space, 'two')
-  assert.match(read('../tabs/AutomatePage.jsx'), /if \(job === 'ip' \|\| \(QUICK\.has\(job\) && !was\.more && !now\.more\)\) return false/)
+  assert.deepEqual([slot().n, slot().answers.zone_name], [n, 'two'])
 })
 
 test('9b: the older reserve form asks for the IP space list once', () => {

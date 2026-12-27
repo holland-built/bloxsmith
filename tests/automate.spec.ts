@@ -132,7 +132,7 @@ test('a slow Preview from a job left behind never appears in the new job', async
   const other = shownJob(page);
   await expect(other).toHaveAttribute('data-automate-job', 'dns');
   release();
-  await expectStep(other, 1, 'What do you want to do');
+  await expect(other.locator('[data-add-record]')).toBeVisible();
   await expect(other.locator('[data-write-preview]')).toHaveCount(0);
   await expect(other.getByRole('button', { name: 'Reserve an IP', exact: true })).toHaveCount(0);
 });

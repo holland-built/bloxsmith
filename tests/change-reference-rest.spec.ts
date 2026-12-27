@@ -130,33 +130,36 @@ for (const otherRow of [false, true]) test(`one reference box when Self-Service 
   const panel = await openTask(page, 'records');
   await pickOption(panel.locator('select').first(), 'zone1');
   const box = page.getByLabel('Change reference', { exact: true });
-  await panel.getByRole('button', { name: 'Edit', exact: true }).first().click();
+  await panel.getByRole('button', { name: 'Edit or delete', exact: true }).first().click();
   await panel.getByLabel('Comment', { exact: true }).fill('changed');
   await panel.getByRole('button', { name: 'Preview', exact: true }).click();
   await expect(box).toHaveCount(1);
   // A record's Delete is inside its Edit (UX round 2). For another row, its Edit
   // opens first, which closes this one; on the same row the form stays open.
   const row = (i: number) => panel.locator('[data-record-row]').nth(i);
-  if (otherRow) await row(1).getByRole('button', { name: 'Edit', exact: true }).click();
+  if (otherRow) await row(1).getByRole('button', { name: 'Edit or delete', exact: true }).click();
   const del = panel.getByRole('button', { name: 'Delete', exact: true });
   await del.click();
   const confirm = panel.getByRole('button', { name: 'Confirm delete', exact: true });
   await expect(confirm).toBeVisible();
   await expect(box).toHaveCount(1);
-  // The open edit keeps what was typed; only its box steps aside.
-  if (!otherRow) await expect(panel.getByLabel('Comment', { exact: true })).toHaveValue('changed');
+  // One confirm at a time: the open edit steps aside with what was typed.
+  await expect(panel.getByLabel('Comment', { exact: true })).toBeHidden();
+  await expect(panel.getByRole('button', { name: 'Make this change', exact: true })).toHaveCount(0);
   await expect(confirm).toBeDisabled();
   await box.fill(REF);
   await expect(confirm).toBeEnabled();
-  await del.click();
+  await panel.getByRole('group', { name: /This deletes/ }).getByRole('button', { name: 'Cancel', exact: true }).click();
   await expect(confirm).toHaveCount(0);
   if (otherRow) {
     // The next preview's one box keeps the reference typed in the confirm.
     await panel.getByLabel('Comment', { exact: true }).fill('again');
-    await panel.getByRole('button', { name: 'Preview', exact: true }).click();
   } else {
+    // What was typed is back; its confirm needs a fresh preview.
     await expect(panel.getByLabel('Comment', { exact: true })).toHaveValue('changed');
+    await expect(box).toHaveCount(0);
   }
+  await panel.getByRole('button', { name: 'Preview', exact: true }).click();
   await expect(box).toHaveCount(1);
   await expect(box).toBeVisible();
   await expect(box).toHaveValue(REF);
@@ -265,9 +268,9 @@ for (const required of [true, false]) {
     await pickOption(panel.locator('select').first(), release ? 'space1' : 'zone1');
     if (release) await pickOption(panel.locator('select').nth(1), 'subnet1');
     // A record's Delete is inside its Edit.
-    if (!release) await panel.getByRole('button', { name: 'Edit', exact: true }).click();
-    await panel.getByRole('button', { name: release ? 'Release' : 'Delete', exact: true }).click();
-    await gate(panel, release ? 'Confirm release' : 'Confirm delete', required, release ? 'release' : 'delete');
+    if (!release) await panel.getByRole('button', { name: 'Edit or delete', exact: true }).click();
+    await panel.getByRole('button', { name: release ? 'Return' : 'Delete', exact: true }).click();
+    await gate(panel, release ? 'Confirm return' : 'Confirm delete', required, release ? 'return' : 'delete');
     await expect.poll(() => writes.length).toBe(1);
     expect(writes[0].body).toEqual({ kind: release ? 'address' : 'dns_record', id: release ? 'ipam/address/ticket' : ID, dry: false, confirm: 'checked-code' });
     headers(writes, required);

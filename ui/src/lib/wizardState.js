@@ -12,10 +12,6 @@ export function saveDraft(storage, id, account, answers) {
   if (!account) return
   try { storage.setItem(draftKey(id, account), JSON.stringify(cleanAnswers(answers))) } catch { /* Private browsing may refuse storage. */ }
 }
-// A finished job's answers are not the next one's.
-export function dropFinished(storage, job, account) {
-  if (readDraft(storage, `job-${job}`, account).completed) saveDraft(storage, `job-${job}`, account, {})
-}
 // Account data can arrive before the tenant-change event. Drop the old forms
 // before rendering a new account, so their answers cannot enter its drafts.
 export function scopeWizardAccount(state, account) {
@@ -79,10 +75,6 @@ export function resumeStep(requested, needs, max = needs.length, completed = fal
   const wanted = Number.isInteger(n) && n > 0 ? Math.min(n, max, needs.length) : 1
   const missing = needs.findIndex((n) => n.filter(Boolean).length)
   return missing < 0 ? wanted : Math.min(wanted, missing + 1)
-}
-export function opensJobStep(requested, started = true) {
-  const n = Number(requested)
-  return started && Number.isInteger(n) && n > 1
 }
 // A chooser lists the later steps without loading their bodies. A write's
 // result is available only after this visit has successfully made something.
