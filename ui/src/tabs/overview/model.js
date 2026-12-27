@@ -206,7 +206,7 @@ function healthProblem(b) {
   if (st !== 'crit' && st !== 'warn') return null
   const up = upCount(b.state.meta)
   const title = up ? `${b.name} services: ${up.up} of ${up.total} up` : `${b.name} services: ${b.state.statusLabel || 'not healthy'}`
-  return { key: `svc-${b.name}`, sev: st, title, sub: b.state.meta || '', href: `#infra?service=${encodeURIComponent(b.name)}&status=down`, ask: `Which ${b.name} services are not running?`, seen: null, health: true, partial: b.state.availability === 'partial' }
+  return { key: `svc-${b.name}`, sev: st, failed: true, title, sub: b.state.meta || '', href: `#infra?service=${encodeURIComponent(b.name)}&status=down`, ask: `Which ${b.name} services are not running?`, seen: null, health: true, partial: b.state.availability === 'partial' }
 }
 
 /**
@@ -228,7 +228,7 @@ export const DNS_FAILED_REVIEW = 5
 
 function lookupsProblem(b) {
   if (b.name !== 'DNS' || !(b.failShare >= DNS_FAILED_REVIEW)) return null
-  return { key: 'dns-lookups-failed', sev: 'warn', title: `${fmtShare(b.failShare)} of DNS lookups failed`, sub: 'last 24 hours', href: '#dns?failed=1', ask: 'Why are DNS lookups failing?', seen: null, health: true }
+  return { key: 'dns-lookups-failed', sev: 'warn', failed: true, title: `${fmtShare(b.failShare)} of DNS lookups failed`, sub: 'last 24 hours', href: '#dns?failed=1', ask: 'Why are DNS lookups failing?', seen: null, health: true }
 }
 
 /** The same shares the DNS row shows when it is a problem. */

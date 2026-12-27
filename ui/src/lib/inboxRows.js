@@ -179,7 +179,7 @@ export function otherPageReads({ connectors, setup, insights } = {}) {
 export function otherPageRows({ connectors, setup, insights, offline = [] } = {}) {
   const rows = []
   const failing = (connectors?.availability === 'error' ? [] : connectors?.connectors ?? []).filter((c) => c.state === 'failing')
-  if (failing.length) rows.push({ key: 'device-syncs', sev: 'warn', title: `${fmt(failing.length)} device ${failing.length === 1 ? 'sync' : 'syncs'} failing`,
+  if (failing.length) rows.push({ key: 'device-syncs', sev: 'warn', failed: true, title: `${fmt(failing.length)} device ${failing.length === 1 ? 'sync' : 'syncs'} failing`,
     sub: named(failing.map((c) => c.name || c.type || 'No name')), href: '#assets?tab=connections', action: 'Open connections' })
   // Offline hosts the inventory lists have lines of their own. The setup check's
   // line goes only when every host it names is one of them, matched by id.
@@ -213,12 +213,16 @@ function problemLink(r, hosts) {
  * The Overview list folded to `limit` lines. Critical lines and lines marked
  * `high` always show, however many there are, and the other lines fill the
  * places left, in order (UX round 4: "Show 2 more" hid two high setup
- * problems). The lines shown keep the list's order.
+ * problems). A line marked `failed` (something is not working now) always
+ * shows too, on top of the limit, so it never pushes the grouped zones behind
+ * the fold (UX round 5). The lines shown keep the list's order.
  */
 export function foldProblems(rows, limit) {
   const list = Array.isArray(rows) ? rows : []
   const first = (r) => r.sev === 'crit' || r.high === true
+  const failed = (r) => !first(r) && r.failed === true
   const top = list.filter(first)
-  const kept = new Set([...top, ...list.filter((r) => !first(r)).slice(0, Math.max(0, limit - top.length))])
+  const rest = list.filter((r) => !first(r) && !failed(r))
+  const kept = new Set([...top, ...list.filter(failed), ...rest.slice(0, Math.max(0, limit - top.length))])
   return { shown: list.filter((r) => kept.has(r)), hidden: list.filter((r) => !kept.has(r)) }
 }

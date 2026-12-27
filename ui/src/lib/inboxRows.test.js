@@ -207,3 +207,14 @@ test('folding the Overview list never hides a critical or high line', async () =
   const setup = otherPageRows({ setup: { checks: [{ id: 'c1', title: 'Records point nowhere', status: 'problem', severity: 'high' }] } })
   assert.equal(setup.find((r) => r.key === 'setup-high').high, true)
 })
+
+// UX round 5, item 2: "Show 2 more" hid two failing device syncs.
+test('folding the Overview list never hides a failure, and a failure takes no place from the zones', async () => {
+  const { foldProblems } = await import('./inboxRows.js')
+  const [syncs] = otherPageRows({ connectors: { connectors: [{ name: 'a', state: 'failing' }, { name: 'b', state: 'failing' }] } })
+  const rows = [{ key: 'insights', sev: 'crit' }, { key: 'security', sev: 'warn', high: true }, { key: 'network', sev: 'warn' }, { key: 'zones', sev: 'warn', zones: [] },
+    { key: 'setup', sev: 'warn', high: true }, syncs, { key: 'note', sev: 'note' }]
+  const { shown, hidden } = foldProblems(rows, 5)
+  assert.deepEqual(shown.map((r) => r.key), ['insights', 'security', 'network', 'zones', 'setup', 'device-syncs'])
+  assert.deepEqual(hidden.map((r) => r.key), ['note'])
+})
