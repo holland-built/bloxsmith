@@ -6,6 +6,7 @@
 .site-start { display: grid; justify-items: start; gap: 10px; margin-top: 14px; }
 .site-start p { color: var(--color-muted); }
 .site-start .site-account { color: var(--color-txt); }
+.site-start .site-prior { color: var(--color-txt); font-weight: 600; }
 /* The mockup's "no entry" sign, in the button's own colour. */
 .site-start .ax-button::before { content: ''; width: 18px; height: 18px; flex: none; background: currentColor; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round'%3E%3Cpath d='M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M6 6l12 12'/%3E%3C/svg%3E") center / contain no-repeat; }
 .site-start .ax-button { min-height: 36px; }

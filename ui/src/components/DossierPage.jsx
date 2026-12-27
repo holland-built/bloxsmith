@@ -967,14 +967,14 @@ export default function DossierPage() {
 // What you can do next with the thing searched for: the same actions an item
 // page offers. An IP's Delete is inside the ••• menu after Copy, one entry for
 // each IP space that holds it (UX round 5, A 1); `onPick` opens its step.
-function SearchActions({ q, ipam, onPick }) {
+// `names` is the account's IP spaces, the one read the IP space lines use too.
+function SearchActions({ q, ipam, names, onPick }) {
   useGroups()
   const remove = deleteHref({ kind: 'address', q })
   const [copied, setCopied] = useState(false)
-  const names = useApi(remove ? '/api/ipam/spaces' : null)
   const copy = itemActions({ kind: 'address', q }).find((a) => a.key === 'copy')
   if (!copy) return null
-  const entries = remove ? addressEntries(q, ipam?.body?.rows, names.data?.spaces) : []
+  const entries = remove ? addressEntries(q, ipam?.body?.rows, names?.data?.spaces) : []
   // Until IPAM answers, or when it holds no address object, the menu says why it has nothing to delete.
   const why = !remove || entries.length ? '' : !ipam || ipam.state === 'loading' ? 'Checking which IP spaces hold it'
     : ipam.state === 'ok' || ipam.state === 'none' ? `No IP space holds ${q} as an IPAM address` : 'IPAM could not be read, so what to delete is not known'
@@ -1021,6 +1021,9 @@ function SearchPage({ params }) {
   const q = address || typed
   const [draft, setDraft] = useState(typed)
   const kind = classifyIndicator(q)
+  // Opened from a blocked request on Security: when, and by which policy (UX round 5).
+  // A new search drops it, since the hash then holds only the search.
+  const prior = Number.isFinite(Date.parse(params.blocked)) ? { at: params.blocked, policy: (params.policy || '').trim() } : null
   // A Delete picked in the ••• menu: its step shows until it is closed or the search changes.
   const [del, setDel] = useState(null)
 
@@ -1051,6 +1054,10 @@ function SearchPage({ params }) {
   )
   // Right after the query changes these are still the query before's.
   const mine = Object.fromEntries(Object.entries(results).filter(([, r]) => r.q === undefined || r.q === q))
+  // The account's IP spaces, read once when IPAM holds the address: the Delete
+  // entries and the IP space lines both name the spaces from it.
+  const holds = address ? addressEntries(address, mine.ipam?.body?.rows, null).length > 0 : false
+  const spaceNames = useApi(holds ? '/api/ipam/spaces' : null)
 
   // Ask the same search again. Never while its lookup is still running.
   const [run, setRun] = useState(0)
@@ -1153,7 +1160,7 @@ function SearchPage({ params }) {
           Recognised as <b>{kind ? kind.label : q ? 'Free text' : DASH}</b>
           {address && address !== typed && <> · searched as {address}</>}
         </span>
-        {q && <SearchActions key={q} q={q} ipam={mine.ipam} onPick={(entry) => setDel({ q, entry })} />}
+        {q && <SearchActions key={q} q={q} ipam={mine.ipam} names={holds ? spaceNames : null} onPick={(entry) => setDel({ q, entry })} />}
       </div>
       {del?.q === q && <SearchDelete key={del.entry.id} entry={del.entry} onClose={() => setDel(null)} onDeleted={() => retry('ipam')} />}
 
@@ -1162,7 +1169,7 @@ function SearchPage({ params }) {
           <div className="sr-main">
             {/* A name inside the network leads with its DNS answer; blocking it
                 as a website is offered below, not as the main button. */}
-            {blockAt === 'main' && <WebsiteCheck q={q} off={blockOff} minor={!publicSite} />}
+            {blockAt === 'main' && <WebsiteCheck q={q} off={blockOff} minor={!publicSite} prior={prior} />}
             {!publicSite && <><span className="site-tag">{inside ? 'Internal name' : tagOf(q, address)}</span><h2>{q}</h2></>}
             {summary && !placing && (
               <p data-dossier-summary className="sr-answer">
@@ -1178,8 +1185,8 @@ function SearchPage({ params }) {
                 {checked.at && ` · Times on this page are in ${zoneName()}.`}
               </p>
             ) : <p className="sr-checked" data-checked="pending">Checking…</p>}
-            {blockAt === 'minor' && <WebsiteCheck q={q} off={blockOff} minor />}
-            {address && <AddressSpaces key={historyFor} ipam={mine.ipam} subnet={subnet} />}
+            {blockAt === 'minor' && <WebsiteCheck q={q} off={blockOff} minor prior={prior} />}
+            {address && <AddressSpaces key={historyFor} ipam={mine.ipam} subnet={subnet} names={holds ? spaceNames : null} />}
           </div>
           <div className="sr-side">
             <h2>Recent readings</h2>

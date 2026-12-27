@@ -230,7 +230,8 @@ function EventDetail({ group, row, onPick, checked, ro, onSeen, onOpen }) {
       ]} />
       <div className="sec-actions">
         <Button onClick={() => onSeen(row)} aria-pressed={row.seen} label={row.seen ? 'Mark as not seen' : 'Mark as seen'} />
-        {name && <ItemLink kind="address" value={name}>Look up {website ? 'this website' : 'this address'}</ItemLink>}
+        {/* A blocked request says so on the page the lookup opens (UX round 5). */}
+        {name && <ItemLink kind="address" value={name} more={stopped && row.event.event_time ? { blocked: row.event.event_time, policy: row.policy } : undefined}>Look up {website ? 'this website' : 'this address'}</ItemLink>}
         {row.device && <ItemLink kind="address" value={row.device}>Look up the device now</ItemLink>}
         {/* Block changes Infoblox, so it stands apart from the lookups (UX round 4). */}
         <span className="sec-change" data-sec-change=""><BlockCell domain={name} policyBlocked={stopped} account={ro} onOpen={onOpen} /></span>

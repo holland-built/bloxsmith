@@ -136,10 +136,12 @@ function when({ period }, now, ip, count) {
 // so the account's IP spaces are read once, the same list the pickers use: a
 // shortened id cannot tell two spaces apart.
 // `subnet` says how the subnet read went: { state, truncated, rows, retry }.
-export function AddressSpaces({ ipam, subnet }) {
+// `names`, when the page has read the IP spaces already, is that read.
+export function AddressSpaces({ ipam, subnet, names: given }) {
   const spaces = spacesOf(ipam?.rows && ipam.body?.rows, subnet.rows ?? undefined)
   const line = spacesLine(spaces.length, ipam, subnet)
-  const names = useApi(line ? '/api/ipam/spaces' : null)
+  const own = useApi(line && !given ? '/api/ipam/spaces' : null)
+  const names = given ?? own
   const again = subnet.state === 'failed'
     ? <> <button type="button" className="text-link underline underline-offset-2" onClick={subnet.retry}>Try again</button></>
     : subnet.state === 'refused' ? ' Check the key in Settings.' : null
