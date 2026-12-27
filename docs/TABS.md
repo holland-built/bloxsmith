@@ -420,7 +420,7 @@ Open these devices in Infoblox opens the Infoblox Portal with the chart's filter
 
 What it is for: Ask questions about your network in plain words.
 When to use it: Use it when you need help finding or understanding something.
-What it can change: Changes your Infoblox. Questions only read; job forms can make changes after Preview.
+What it can change: Changes your Infoblox. Questions only read; a job form changes something only when you press its last button.
 
 ### How do I ask a question?
 
@@ -434,7 +434,7 @@ Stop ends the current question. New chat clears the conversation. A follow-up ca
 
 Add an AI key through Settings > Integrations > AI provider. Questions and the readings used to answer them go to that provider.
 
-A request to do a job can open a filled form. Check the answers and press Preview before using its write button. The AI does not run the job on its own.
+A request to do a job can open a filled form. Check the answers first. For a DNS record, press Create. To reserve an IP, press Preview, then the button the preview shows. Nothing changes until you press that last button. The AI does not run the job on its own.
 
 Use Search to look up a domain, address or device. **Block this website** on a search result checks your block list first: it names the list, the policies that use it and the account, and nothing changes until you press **Add it to the list**. **Unblock this website** works the same way.
 
