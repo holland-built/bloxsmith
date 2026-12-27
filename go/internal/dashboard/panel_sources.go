@@ -93,7 +93,7 @@ var panelSources = []PanelSource{
 	restPanel("network-dhcp-leases", "Networks", "DHCP Leases", "the DHCP lease list", "it is a searchable list, not a chart"),
 	{ID: "network-dhcp-requests", Page: "Networks", Name: "DHCP Requests", Kind: "cube", Source: "Infoblox's DHCP server metrics", Builder: "no",
 		Why: "it adds up two DHCP server measures for two windows, one read each"},
-	restPanel("network-exhaustion", "Networks", "Which Networks Run Out First?", srcSubnets, whyFullness),
+	restPanel("network-exhaustion", "Networks", "Networks", srcSubnets, whyFullness),
 
 	// ---- DNS ----
 	{ID: "dns-query-rate", Page: "DNS", Name: "DNS Query Rate, 24h", Kind: "cube", Source: srcQps, Builder: "copy",
@@ -130,7 +130,7 @@ var panelSources = []PanelSource{
 	restPanel("security-ctem-assets", "Security", "Devices checked for exposure", srcASM, whyAPI),
 
 	// ---- Infra ----
-	restPanel("infra-host-inventory", "Servers", "Host Inventory", srcHosts, whyList),
+	restPanel("infra-host-inventory", "Servers", "Servers", srcHosts, whyList),
 	restPanel("infra-host-status", "Servers", "Host Status", srcHosts, "the hosts are counted by status in the app"),
 	restPanel("infra-service-health", "Servers", "Service Health", "the service list", "each group's health is rolled up in the app"),
 	restPanel("infra-onprem-hosts", "Servers", "Host Apps", "the on-prem host list", whyList),
