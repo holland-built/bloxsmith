@@ -68,7 +68,7 @@ func TestHubSecurityListAllRoute(t *testing.T) {
 		return true
 	}}
 	h, _ := newCachedChassis(t, up)
-	for path, want := range map[string]int{"/api/hub/security": 50, "/api/hub/security?list=all": 120} {
+	for path, want := range map[string]int{"/api/hub/security": 50, "/api/hub/security?list=all": 120, "/api/hub/security?severity=high": 0} {
 		rr := get(h, path)
 		var body struct {
 			Events   []map[string]any `json:"events"`
@@ -81,5 +81,9 @@ func TestHubSecurityListAllRoute(t *testing.T) {
 		if rr.Code != 200 || len(body.Events) != want || body.Returned != want || body.Counted != 120 {
 			t.Errorf("%s: HTTP %d, %d events, returned %d, counted %d; want %d of 120", path, rr.Code, len(body.Events), body.Returned, body.Counted, want)
 		}
+	}
+	// One read behind all three, so a filter searches the events that were counted.
+	if n := up.calls["/api/dnsdata/v2/dns_event"]; n != 1 {
+		t.Errorf("dns_event was read %d times, want 1", n)
 	}
 }
