@@ -27,3 +27,12 @@
 /* The row limit: a grey note, never a warning colour. */
 .chg-cap { display: inline-flex; align-items: center; gap: 6px }
 .chg-cap-i { display: inline-grid; place-items: center; width: 16px; height: 16px; @apply rounded-full; outline: 1px solid var(--color-chart-other); outline-offset: -1px; font-size: var(--text-note); font-style: italic }
+
+/* A change opens everything recorded about it, under its own row. */
+.chg-table .chg-row { cursor: pointer }
+.chg-table .chg-open { font: inherit; color: inherit; text-align: start; min-height: 24px; text-decoration: underline; text-decoration-color: var(--color-border); text-underline-offset: 3px; cursor: pointer }
+.chg-table .chg-open:is([aria-expanded="true"], :hover) { text-decoration-color: currentColor }
+.chg-table .chg-more td.calm-open { height: auto; padding-block: 12px 16px }
+.chg-facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 24px }
+.chg-facts > div { display: block; padding: 0; border: 0 }
+.chg-facts dd { text-align: start; font-weight: 500; margin-top: 2px; color: var(--color-txt) }

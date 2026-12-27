@@ -136,7 +136,7 @@ What it can change: Look only. It shows the latest network and security readings
 1. Read the first line. It says what was found, and what could not be checked.
 2. Read what is new since yesterday.
 3. Open a count under Open Issues.
-4. Review the networks with the fewest free addresses.
+4. Review the networks with the fewest free addresses. Press Used % to put the fullest first.
 5. Check servers and DNS zones that need attention.
 
 The counts follow the same rules as Overview. Services, incidents and licenses are checked on Overview, so this page never says they are fine. New since yesterday compares today with the last full reading this browser kept on an earlier day. The first time, it says Nothing to compare with yet. It says Not compared when a list could not be read in full. Copy and Print include every line, also the ones a table on the screen leaves out.
@@ -291,7 +291,7 @@ Suggested actions lists Infoblox actions, open ones first. Choose Change status 
 
 ## History
 
-What it is for: See who changed what, in the last 24 hours or yesterday.
+What it is for: See who changed what, in the last 24 hours, today or yesterday.
 When to use it: Use it when you need to trace a recent change.
 What it can change: Look only. To undo a job, open Made in Bloxsmith.
 
@@ -300,12 +300,15 @@ What it can change: Look only. To undo a job, open Made in Bloxsmith.
 1. Read the line above the list. It says how much of the day is covered and what people deleted.
 2. Find the kind of item, such as DNS zone. Changes stand under it, newest first.
 3. Press Show all to see the rest, or type a name in Find a change.
+4. Press a change to see everything recorded about it, with its audit ID to copy.
 
 ### Who changed something yesterday?
 
 1. Press **Yesterday**. It covers midnight to midnight on your own clock.
 2. Read who, what and when, and the result.
 3. Use Find a change for a name.
+
+Press **Today** for changes since midnight on your own clock. It says partial when the list does not go back that far. Identity unavailable means Infoblox recorded no name or ID for the item.
 
 Choose a person to filter their changes. Open an item by name when Infoblox supplies it. A line above the list says when part of the day could not be read. Activity in Bloxsmith opens the log of what was done here.
 

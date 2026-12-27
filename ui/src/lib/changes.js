@@ -35,10 +35,11 @@ export function tsMs(row) {
  * Portal's clock can run a little fast) is a change made now, and one with no
  * usable time is still a change: hiding either let the screen say nothing
  * changed. Both stay listed; the one with no time makes its read partial.
+ *
+ * `floor` is the old edge: 24 hours back, or midnight for Today.
  */
-export function withinWindow(rows, nowMs) {
+export function withinWindow(rows, nowMs, floor = nowMs - DAY_MS) {
   if (!Array.isArray(rows)) return []
-  const floor = nowMs - DAY_MS
   return rows.filter((r) => {
     // An account check changes nothing (isAccountCheck), so no change list shows it.
     if (!isRecord(r) || isAccountCheck(r)) return false
@@ -138,8 +139,13 @@ export function emptyFeedWords(payload) {
     : 'Nothing changed in the last 24 hours.'
 }
 
+/** The same for Today: "nothing" only when the read reaches midnight. */
+export function emptyTodayWords(whole) {
+  return whole ? 'Nothing changed today.' : "No changes today in the part that was read. Earlier changes today, if any, weren't read."
+}
+
 /** The same limit on the people read behind the tiles, in its own words. */
-export function peopleCapNotice(payload, listed) {
+export function peopleCapNotice(payload, listed, today = false) {
   const capped = payload?.truncated === true
   return {
     capped,
@@ -148,7 +154,7 @@ export function peopleCapNotice(payload, listed) {
         ? `Based on the newest ${listed} ${listed === 1 ? 'change' : 'changes'} by people; older ones weren't checked`
         : "Older changes by people weren't checked"
       : '',
-    text: capped ? "Older changes by people from these 24 hours may exist, but they aren't counted here." : '',
+    text: capped ? `Older changes by people from ${today ? 'today' : 'these 24 hours'} may exist, but they aren't counted here.` : '',
   }
 }
 
@@ -388,7 +394,8 @@ export function bandRows(band, key) {
   return (Array.isArray(band) ? band : []).find((c) => c.key === key)?.rows ?? []
 }
 
-export function windowLabel({ truncated = false, rows = [], nowMs, read = rows.length } = {}) {
+export function windowLabel({ truncated = false, rows = [], nowMs, read = rows.length, today = false } = {}) {
+  if (!truncated && today) return { capped: false, text: 'Today', range: 'today', tip: 'Every change since midnight, your local time.' }
   if (!truncated) return { capped: false, text: 'Last 24 hours', range: 'in the last 24 hours', tip: `Every change in the last 24 hours, up to ${ROW_CAP}.` }
   const span = dataSpan(rows)
   if (span.earliestMs == null) return { capped: true, text: 'Window unknown', range: '', tip: capNotice({ truncated: true }).text }
@@ -493,9 +500,13 @@ export function readRows(page) {
 // end, so there is none to check against. An answer with no changes at all is
 // whole too: nothing happened.
 function wholeRead(p, cap) {
-  if (p?.status !== 'ok' || p.partial || p.truncated !== false || !Array.isArray(p.rows)) return false
-  const n = p.rows.length
-  if (p.count !== n || n >= cap) return false
+  return p?.truncated === false && Array.isArray(p.rows) && p.rows.length < cap && unbroken(p)
+}
+
+// Every change has an ID and a time, newest first, and none is missing from the
+// answer, so nothing between the newest and the oldest was left out.
+function unbroken(p) {
+  if (p?.status !== 'ok' || p.partial || !Array.isArray(p.rows) || p.count !== p.rows.length) return false
   let previous = null
   for (const row of p.rows) {
     if (!hasId(row) || !validTime(row.ts) || (previous && isNewer(row.ts, previous))) return false
@@ -513,4 +524,22 @@ function wholeRead(p, cap) {
 export function historyFeed({ page, cap = ROW_CAP } = {}) {
   const rows = readRows(page)
   return { rows, complete: wholeRead(page, cap) && rows.length === page.rows.length }
+}
+
+// ---------- today ----------
+
+/** Local midnight of the day `nowMs` is in, from the calendar: a day can be 23 or 25 hours long. */
+export function midnightOf(nowMs) {
+  const d = new Date(nowMs)
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime()
+}
+
+/**
+ * Whether one read holds every change since `midnightMs`. Either it is whole
+ * and was asked for from midnight or earlier (`sinceMs`), or it was cut off at
+ * its row limit but its oldest change is from before midnight.
+ */
+export function reachesMidnight(page, { sinceMs, midnightMs, cap = ROW_CAP } = {}) {
+  if (sinceMs <= midnightMs && historyFeed({ page, cap }).complete) return true
+  return unbroken(page) && page.rows.length > 0 && tsMs(page.rows.at(-1)) < midnightMs
 }

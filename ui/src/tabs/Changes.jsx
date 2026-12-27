@@ -1,7 +1,7 @@
-import HistoryItem from '../components/HistoryItem.jsx'
+import HistoryItem, { CopyId } from '../components/HistoryItem.jsx'
 import CalmTime from '../components/CalmTime.jsx'
 import StatusDot from '../components/ax/StatusDot.jsx'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { FeedUnavailable, Skeleton } from '../components/ui.jsx'
 import { NO_PERMISSION, SLOW_COLD_TIMEOUT_MS, useApi } from '../lib/api.js'
 import {
@@ -14,8 +14,11 @@ import {
   feedParts,
   historyFeed,
   hasId,
+  midnightOf,
+  reachesMidnight,
   readRows,
   emptyFeedWords,
+  emptyTodayWords,
   feedState,
   formatClock,
   isDeletion,
@@ -31,7 +34,7 @@ import {
   withinWindow,
 } from '../lib/changes.js'
 import Tip from '../components/Tip.jsx'
-import { actionWord, changeWords, isAutomatic, resourceWord, resultWord, whoKindWord, whoName } from '../lib/auditWords.js'
+import { actionWord, changeWords, copyId, isAutomatic, itemName, resourceWord, resultWord, whoKindWord, whoName } from '../lib/auditWords.js'
 import { PROBLEM_SEV, SEV_WORD } from '../lib/severity.js'
 import './Overview.css'
 import '../components/automation.css'
@@ -43,7 +46,7 @@ import FindChange from '../components/FindChange.jsx'
 
 import { useHashParams } from '../lib/hash.js'
 import { dropWaiting, whenFree } from '../lib/wizardState.js'
-import { DaySwitch, Yesterday } from './History.jsx'
+import { DaySwitch, exact, Fact, Yesterday } from './History.jsx'
 
 // WHAT CHANGED (#changes)
 //
@@ -86,7 +89,10 @@ export default function Changes({ who = '' }) {
 }
 
 function History({ who }) {
-  const yesterday = useHashParams().day === 'yesterday'
+  const picks = useHashParams().day
+  const yesterday = picks === 'yesterday'
+  // Today is a filter from local midnight over the same reads. It sends nothing.
+  const today = picks === 'today'
   const [find, setFind] = useState(who)
   const [actor, setActor] = useState(who)
   // Bloxsmith's own record, on this computer, for yesterday's jobs.
@@ -108,14 +114,20 @@ function History({ who }) {
   // or lost between reads.
   const feed = useMemo(() => historyFeed({ page: data }), [data])
   // Only changes older than 24 hours leave the list: one stamped ahead of this clock stays.
-  const rows = useMemo(() => withinWindow(feed.rows, nowMs), [feed, nowMs])
-  const peopleRows = useMemo(() => withinWindow(readRows(people.data), nowMs), [people.data, nowMs])
-  const peopleCut = people.data?.truncated === true
+  // Today keeps those since midnight instead.
+  const midnightMs = midnightOf(nowMs)
+  const floor = today ? midnightMs : undefined
+  const rows = useMemo(() => withinWindow(feed.rows, nowMs, floor), [feed, nowMs, floor])
+  const peopleRows = useMemo(() => withinWindow(readRows(people.data), nowMs, floor), [people.data, nowMs, floor])
+  // A read cut off at its row limit still holds all of today when it goes back past midnight.
+  const reach = { sinceMs: Date.parse(since), midnightMs }
+  const wholeToday = today && reachesMidnight(data, reach)
+  const peopleCut = (people.data?.truncated === true || (today && reach.sinceMs > midnightMs)) && !(today && reachesMidnight(people.data, reach))
   const band = useMemo(() => notability(peopleRows, { truncated: peopleCut }), [peopleRows, peopleCut])
   const peopleState = feedState({ payload: people.data, loading: people.loading, rowsInWindow: peopleRows })
   const peopleOld = !!people.error && (peopleState === 'ok' || peopleState === 'empty')
   const peopleRefused = !people.error && people.data?.permission_denied === true
-  const peopleCap = peopleCapNotice(people.data, peopleRows.length)
+  const peopleCap = peopleCapNotice({ truncated: peopleCut }, peopleRows.length, today)
   // A count tile that was pressed lists the changes it counted, from the same
   // read as the count, so the list and the number agree.
   // "people" lists every row of the people read, on its own: it is never
@@ -127,7 +139,7 @@ function History({ who }) {
   const standIn = rows.length === 0 && peopleRows.length > 0
   const listRows = standIn ? peopleRows : rows
   // Partial unless the read shows it covers the whole window, and it is the newest read.
-  const truncated = !loading && (!feed.complete || !!error || standIn)
+  const truncated = !loading && (!(today ? wholeToday : feed.complete) || !!error || standIn)
   const cap = capNotice({ truncated: truncated && data?.truncated === true && !data.partial })
   // The rows on screen. The automated tally counts these, so it matches what is shown.
   const shown = useMemo(() => picked ?? (actor ? listRows.filter(r => actorOf(r) === actor) : matching(listRows, find)), [listRows, find, actor, picked])
@@ -135,7 +147,7 @@ function History({ who }) {
   const listed = parts.people.length + parts.automatic.length
   const state = feedState({ payload: data, loading, rowsInWindow: rows })
   const refused = !error && data?.permission_denied === true
-  const win = windowLabel({ truncated, rows: listRows, nowMs, read: standIn ? peopleRows.length : feed.rows.length })
+  const win = windowLabel({ truncated, rows: listRows, nowMs, read: standIn ? peopleRows.length : today ? rows.length : feed.rows.length, today })
   // The tally names the time its rows cover, apart from the 24 hours the counts of people's changes cover.
   const automated = useMemo(() => automatedLine(shown, picked ? '' : win.range), [shown, picked, win.range])
   const peopleN = `${peopleRows.length}${peopleCut ? '+' : ''}`
@@ -161,7 +173,7 @@ function History({ who }) {
         {/* A pressed count lists the people read's rows, so the main read's cutoff is not theirs. */}
         {!yesterday && !picked && state !== 'loading' && state !== 'unavailable' && win.capped
           && <Tip tip={cap.capped ? win.tip : 'Some changes may be missing.'} data-changes-window="" className="chg-window">{win.text}</Tip>}
-        <DaySwitch yesterday={yesterday} partial={!yesterday && win.capped && state !== 'loading' && (state !== 'unavailable' || standIn)} />
+        <DaySwitch day={yesterday ? 'yesterday' : today ? 'today' : ''} partial={!yesterday && win.capped && state !== 'loading' && (state !== 'unavailable' || standIn)} />
         {!yesterday && <>
           {/* The live regions are rendered in every state, empty, and filled when
               the answer lands: one inserted already carrying its text is
@@ -172,7 +184,7 @@ function History({ who }) {
           </span>
           {automated && <span data-changes-automated="">{automated}</span>}
           {!pick && peopleState === 'ok' && peopleRows.length > 0 && <button type="button" className="text-link" data-changes-people-pick="" onClick={() => setPick('people')}>
-            Show the {peopleN} {peopleRows.length === 1 && !peopleCut ? 'change' : 'changes'} by people in the last 24 hours</button>}
+            Show the {peopleN} {peopleRows.length === 1 && !peopleCut ? 'change' : 'changes'} by people {today ? 'today' : 'in the last 24 hours'}</button>}
           {worth && <span data-changes-worth="">{worth}</span>}
           {peopleOld && <span data-changes-people-old="" className="text-warn">Counts by people couldn't refresh and may be old</span>}
           {(error || state === 'loading' || state === 'unavailable') && <span data-updated="">
@@ -186,7 +198,7 @@ function History({ who }) {
           <section aria-label="Changes by people" className="ov-look chg">
             {peopleState === 'loading' ? <Skeleton h={96} />
               : peopleState === 'unavailable' ? <FeedUnavailable label="Couldn't load Changes by people" reason={peopleRefused ? NO_PERMISSION : "These counts aren't known until they can be read."} />
-                : <NotabilityBand band={band} listed={peopleRows.length} pick={pick} onPick={setPick} />}
+                : <NotabilityBand band={band} listed={peopleRows.length} pick={pick} onPick={setPick} today={today} />}
             <div data-changes-people-cap-region="" role="status" aria-live="polite">
               {peopleCap.capped && <CapNote data-changes-people-cap="" text={peopleCap.text}>{peopleCap.short}</CapNote>}
             </div>
@@ -196,7 +208,7 @@ function History({ who }) {
         {picked ? (listed === 0
           ? <p className="calm-none">None left in the list. <button type="button" className="text-link" onClick={() => setPick('')}>Show everything</button></p>
           : <>
-            <p data-changes-picked=""><button type="button" className="text-link" onClick={() => setPick('')}>Showing {PICK_WORDS[pick]} · Show everything</button></p>
+            <p data-changes-picked=""><button type="button" className="text-link" onClick={() => setPick('')}>Showing {today && pick === 'people' ? 'changes by people today' : PICK_WORDS[pick]}{today && pick !== 'people' ? ' today' : ''} · Show everything</button></p>
             <Feed onWho={v => { setPick(''); setActor(v); setFind(v) }} parts={parts} whole />
           </>)
           : state === 'loading' ? <Skeleton h={250} />
@@ -205,7 +217,7 @@ function History({ who }) {
             {/* People's changes read for the counts still show, from their own read. */}
             {listed > 0 && <Feed onWho={v => { setPick(''); setActor(v); setFind(v) }} parts={parts} whole={!!find.trim()} partial />}
           </>
-            : state === 'empty' && listRows.length === 0 ? <p className="calm-none">{truncated && !cap.capped ? 'No changes returned. History may be incomplete.' : emptyFeedWords(data)}</p>
+            : state === 'empty' && listRows.length === 0 ? <p className="calm-none">{truncated && !cap.capped ? 'No changes returned. History may be incomplete.' : today ? emptyTodayWords(wholeToday && !truncated) : emptyFeedWords(data)}</p>
               : listed === 0 ? <p className="calm-none">Nothing matches. <button type="button" className="text-link" onClick={() => setFind('')}>Show everything</button></p>
                 : <Feed onWho={v => { setPick(''); setActor(v); setFind(v) }} parts={parts} whole={!!find.trim()} partial={truncated} />}
       </>}
@@ -237,11 +249,11 @@ function worthNote(state, refused, band, capped) {
 // ---------- changes by people ----------
 
 // Each count keeps its explanation and any action to take.
-function NotabilityBand({ band, listed, pick, onPick }) {
+function NotabilityBand({ band, listed, pick, onPick, today }) {
   return (
     <div data-changes-band="" className="chg-counts">
       {band.map((cell) => (
-        <BandCell key={cell.key} cell={cell} listed={listed} on={pick === cell.key} onPick={(key) => onPick(pick === key ? '' : key)} />
+        <BandCell key={cell.key} cell={cell} listed={listed} today={today} on={pick === cell.key} onPick={(key) => onPick(pick === key ? '' : key)} />
       ))}
     </div>
   )
@@ -269,15 +281,15 @@ const TILE_DO = {
   failures: (n) => (n === 1 ? 'See why it failed' : 'See why they failed'),
 }
 
-function tileLine(cell, listed) {
+function tileLine(cell, listed, today) {
   if (cell.state === 'unknown') return cell.key === 'newActors' && !/older/.test(cell.reason) ? 'too little history' : 'older changes not checked'
   if (cell.key === 'outOfHours') return `${OOH_START_HOUR}:00–0${OOH_END_HOUR}:00 local`
   if (cell.key === 'newActors') return cell.state === 'populated' ? cell.actors.map((u) => shortActor(whoName({ user: u }))).join(', ') : 'none in the recent half'
   if (cell.atLeast) return `at least ${cell.count}; older changes not checked`
-  return `of ${listed} by people in 24 hours`
+  return `of ${listed} by people ${today ? 'today' : 'in 24 hours'}`
 }
 
-function BandCell({ cell, listed, on, onPick }) {
+function BandCell({ cell, listed, today, on, onPick }) {
   const unknown = cell.state === 'unknown'
   const populated = cell.state === 'populated'
   const alarm = populated && ALARM.has(cell.key)
@@ -316,7 +328,7 @@ function BandCell({ cell, listed, on, onPick }) {
           `${cell.count}${cell.atLeast ? '+' : ''}`
         )}
       </span>
-      <span className="ov-muted ov-small chg-line">{tileLine(cell, listed)}</span>
+      <span className="ov-muted ov-small chg-line">{tileLine(cell, listed, today)}</span>
       {alarm && <span className="ov-small chg-line chg-do" data-changes-do="">{TILE_DO[cell.key](cell.count)}</span>}
     </Tip>
   )
@@ -409,13 +421,18 @@ function FeedRow({ onWho, row, kind = false }) {
   // The same clock as the 20:00 to 08:00 rule: this browser's.
   const time = tsMs(row)
   const day = dayWord(formatDay(time))
-  return (
-    <tr>
+  // Pressing the change, or anywhere on its row, opens everything recorded about it.
+  const [open, setOpen] = useState(false)
+  const panel = useId()
+  return (<>
+    <tr className="chg-row" onClick={(e) => { if (!e.target.closest('a,button') && !String(window.getSelection())) setOpen(!open) }}>
       {/* Nothing recorded is said in words: Unknown (UX round 3). */}
       <th scope="row" title={`${isAutomatic(row) ? whoName(row) : row.user || 'Unknown'}${row.who_role ? ` · ${row.who_role}` : ''}`}>{row.user ? <button className="text-link" onClick={() => onWho(actorOf(row))}>{shortActor(whoName(row))}</button> : 'Unknown'}</th>
       <td>{isAutomatic(row) ? 'Automated account' : cap(whoKindWord(row.who_kind)) || 'Unknown'}</td>
       {/* Under people's changes the kind of item is said too ("Deleted DNS record"). */}
-      <td data-flag={del ? 'deleted' : undefined} className={del ? 'chg-bad' : undefined} title={row.action}>{(kind ? changeWords(row) : actionWord(row.action)) || '—'}</td>
+      <td data-flag={del ? 'deleted' : undefined} className={del ? 'chg-bad' : undefined} title={row.action}>
+        <button type="button" className="chg-open" aria-expanded={open} aria-controls={open ? panel : undefined} onClick={() => setOpen(!open)}>{(kind ? changeWords(row) : actionWord(row.action)) || 'Not recorded'}</button>
+      </td>
       <td className="chg-name"><HistoryItem row={row} alone /></td>
       {/* Success is the normal case, so it stays grey; only a failure is coloured. */}
       <td data-flag={failed ? 'failed' : noResult ? 'no-result' : undefined} className={failed ? 'chg-bad' : undefined} title={row.result}>{resultWord(row.result) || 'Not reported'}</td>
@@ -424,5 +441,29 @@ function FeedRow({ onWho, row, kind = false }) {
         {isOutOfHours(row) && <small data-flag="ooh">Out of hours</small>}
       </td> : <td>Unknown</td>}
     </tr>
-  )
+    {open && <tr className="chg-more"><td colSpan={6} className="calm-open" id={panel}><EventFacts row={row} time={time} /></td></tr>}
+  </>)
+}
+
+// Everything the Portal recorded about one change. What it left blank is said,
+// so an unnamed item is not mistaken for one this page failed to show.
+function EventFacts({ row, time }) {
+  const name = itemName(row)
+  const itemId = copyId(row)
+  const text = (v) => String(v ?? '').trim()
+  const facts = [
+    ['Change', changeWords(row) || 'Not recorded'],
+    ['Item', name || (itemId ? 'Name not recorded' : 'Identity unavailable: no name or ID was recorded')],
+    itemId && ['Item ID', <>{itemId} <CopyId id={itemId} /></>],
+    text(row.resource_desc) && text(row.resource_desc) !== name && ['Description', text(row.resource_desc)],
+    text(row.resource_path) && ['Sent to', text(row.resource_path)],
+    ['Who', whoName(row) || 'Not recorded'],
+    ['Account', isAutomatic(row) ? 'Automated account' : cap(whoKindWord(row.who_kind)) || 'Unknown'],
+    ['Role', text(row.who_role) || 'Not recorded'],
+    ['Time', Number.isFinite(time) ? exact(time) : 'Not recorded'],
+    ['Result', resultWord(row.result) === 'Failed' ? `Failed (${text(row.result)})` : resultWord(row.result) || 'Not recorded'],
+    ['Recorded as', [text(row.action), text(row.resource)].filter(Boolean).join(' ') || 'Not recorded'],
+    ['Audit ID', hasId(row) ? <>{row.id} <CopyId id={row.id} audit /></> : 'Not recorded'],
+  ].filter(Boolean)
+  return <dl className="item-facts chg-facts" data-change-facts="">{facts.map(([label, value]) => <Fact key={label} name={label}>{value}</Fact>)}</dl>
 }

@@ -1246,12 +1246,15 @@ func (s *Service) auditPeople(filter string) map[string]any {
 	if errored(st, err) || (!ok && len(raw) == 0) {
 		return auditReadFailed(st)
 	}
-	truncated := !ok || len(raw) >= auditCountPage
+	// damaged: an entry is missing or misplaced, so no part of the time read is
+	// known to be whole. A read that only came back full is whole back to its
+	// oldest entry, which is what lets the screen vouch for today.
+	damaged := !ok
 	var previous time.Time
 	for _, item := range raw {
 		at, err := time.Parse(time.RFC3339Nano, getStr(asMap(item)["created_at"]))
 		if err != nil || (!previous.IsZero() && at.After(previous)) {
-			truncated = true
+			damaged = true
 		}
 		previous = at
 	}
@@ -1261,5 +1264,10 @@ func (s *Service) auditPeople(filter string) map[string]any {
 			rows = append(rows, r)
 		}
 	}
-	return map[string]any{"rows": rows, "count": len(rows), "truncated": truncated, "status": "ok"}
+	out := map[string]any{"rows": rows, "count": len(rows),
+		"truncated": damaged || len(raw) >= auditCountPage, "status": "ok"}
+	if damaged {
+		out["partial"] = true
+	}
+	return out
 }

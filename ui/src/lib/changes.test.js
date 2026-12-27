@@ -789,3 +789,39 @@ test('an impossible date cannot set the coverage window or count as out of hours
   assert.equal(dataSpan([unknown]).earliestMs, null)
   assert.equal(isOutOfHours(unknown), false)
 })
+
+// ---------- today (UX round 5) ----------
+
+const { midnightOf, reachesMidnight, emptyTodayWords } = await import('./changes.js')
+const MID = new Date(2026, 0, 15).getTime()
+const page = (stamps, over = {}) => ({ status: 'ok', truncated: false, count: stamps.length, rows: stamps.map((ms, i) => ({ id: `t${i}`, ts: new Date(ms).toISOString() })), ...over })
+const H = 3600000
+
+test('Today starts at local midnight and keeps a change with no time', () => {
+  assert.equal(midnightOf(MID + 9 * H), MID)
+  const rows = [{ id: 'a', ts: new Date(MID).toISOString() }, { id: 'b', ts: new Date(MID - 1).toISOString() }, { id: 'c' }]
+  assert.deepEqual(withinWindow(rows, MID + 9 * H, MID).map((r) => r.id), ['a', 'c'])
+  // The last 24 hours still holds yesterday's.
+  assert.equal(withinWindow(rows, MID + 9 * H).length, 3)
+})
+
+test('a read covers today only when it is shown to reach midnight', () => {
+  const day = { sinceMs: MID - 15 * H, midnightMs: MID }
+  assert.equal(reachesMidnight(page([MID + H]), day), true)
+  // Cut off at its limit: whole for today only when its oldest change is from before midnight.
+  assert.equal(reachesMidnight(page([MID + H, MID - H], { truncated: true }), day), true)
+  assert.equal(reachesMidnight(page([MID + 2 * H, MID + H], { truncated: true }), day), false)
+  // A read asked for from after midnight (a 25-hour day) cannot cover it.
+  assert.equal(reachesMidnight(page([MID + 2 * H]), { sinceMs: MID + H / 2, midnightMs: MID }), false)
+  // Out of order, damaged, failed or absent proves nothing.
+  assert.equal(reachesMidnight(page([MID - H, MID + H, MID - 2 * H], { truncated: true }), day), false)
+  assert.equal(reachesMidnight(page([MID + H, MID - H], { truncated: true, partial: true }), day), false)
+  assert.equal(reachesMidnight({ status: 'error', rows: [], count: 0, truncated: false }, day), false)
+  assert.equal(reachesMidnight(null, day), false)
+})
+
+test('Today has its own words, and says nothing changed only over a whole read', () => {
+  assert.equal(emptyTodayWords(true), 'Nothing changed today.')
+  assert.match(emptyTodayWords(false), /weren't read/)
+  assert.equal(windowLabel({ today: true }).range, 'today')
+})

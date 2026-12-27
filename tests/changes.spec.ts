@@ -452,7 +452,7 @@ test.describe('#changes — what changed in the last 24 hours', () => {
     await expect(await under('Account')).toHaveText('Automated account');
     await expect(await under('Change')).toHaveText('Deleted');
     // No name and no item ID: its audit entry's ID is one press away (UX round 4).
-    await expect(await under('Item')).toHaveText('Name not recorded · Copy audit ID');
+    await expect(await under('Item')).toHaveText('Identity unavailable · Copy audit ID');
     await expect(await under('Result')).toHaveText('Worked');
     await expect(await under('When')).toHaveText(/\d{1,2}:\d\d/);
   });

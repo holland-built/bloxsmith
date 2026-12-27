@@ -146,7 +146,8 @@ func TestCSPAuditPeopleIsOneReadAndSaysWhenItIsCutOff(t *testing.T) {
 	}
 	spread(many)
 	s, calls := auditLog(t, many, -1)
-	if out := s.CSPAudit("", "people", "", ""); out["truncated"] != true || out["status"] != "ok" || len(auditRows(out)) != auditCountPage || atomic.LoadInt32(calls) != 1 {
+	// Only full, not damaged: it is whole back to its oldest entry, so no "partial".
+	if out := s.CSPAudit("", "people", "", ""); out["truncated"] != true || out["partial"] != nil || out["status"] != "ok" || len(auditRows(out)) != auditCountPage || atomic.LoadInt32(calls) != 1 {
 		t.Errorf("a full read: truncated=%v rows=%d after %d reads, want true, %d and 1", out["truncated"], len(auditRows(out)), *calls, auditCountPage)
 	}
 	s, calls = auditLog(t, many[:auditCountPage-1], -1)
@@ -332,12 +333,12 @@ func TestCSPAuditPeopleDoubtfulReadIsNotWhole(t *testing.T) {
 	}
 	rows := fresh()
 	delete(rows[3], "created_at")
-	if got := read(rows); got["truncated"] != true || got["count"] != 6 {
-		t.Errorf("a change with no time: truncated=%v count=%v, want true and 6", got["truncated"], got["count"])
+	if got := read(rows); got["truncated"] != true || got["partial"] != true || got["count"] != 6 {
+		t.Errorf("a change with no time: truncated=%v partial=%v count=%v, want true, true and 6", got["truncated"], got["partial"], got["count"])
 	}
 	rows = fresh()
 	rows[1], rows[2] = rows[2], rows[1]
-	if got := read(rows); got["truncated"] != true {
+	if got := read(rows); got["truncated"] != true || got["partial"] != true {
 		t.Errorf("out of order reported whole")
 	}
 	rows = fresh()
