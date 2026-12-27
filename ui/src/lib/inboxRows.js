@@ -140,7 +140,8 @@ export function attentionRows(board, problems, networks, licenses, now, extra = 
   }
   for (const l of licenses) {
     const days = Math.ceil((Date.parse(l.expiry) - now) / 86400000)
-    if (days <= 30) add(3, { key: 'license-' + (l.id || rows.length), title: l.name, sub: days < 0 ? 'License expired' : 'License expires in ' + days + ' days', sev: 'warn', license: l, action: 'Open license',
+    const expired = Date.parse(l.expiry) <= now
+    if (days <= 30) add(3, { key: 'license-' + (l.id || rows.length), title: l.name, failed: expired, sub: expired ? 'License expired' : 'License expires in ' + days + ' days', sev: 'warn', license: l, action: 'Open license',
       until: Number.isFinite(days) ? Date.parse(l.expiry) / 1000 : null })
   }
   for (const r of rows) if (r.seen === Infinity) r.seen = null
@@ -158,13 +159,14 @@ const named = (names) => names.length > 3 ? `${names.slice(0, 3).join(', ')} and
 
 /**
  * The other pages' reads that did not come back whole: still on their way,
- * failed, refused, cut short, or a high check the setup check could not tell.
+ * failed, refused, cut short, a sync in a state the Portal did not say, or a
+ * high check the setup check could not tell.
  * Each feed is a useApi result, or null when its page is switched off.
  */
 export function otherPageReads({ connectors, setup, insights } = {}) {
   const short = (feed, whole) => feed && (feed.error || !feed.data || !whole(feed.data))
   return [
-    short(connectors, (d) => d.availability !== 'error' && !d.truncated && Array.isArray(d.connectors)) && 'Device connections',
+    short(connectors, (d) => d.availability !== 'error' && !d.truncated && Array.isArray(d.connectors) && !d.connectors.some((c) => c.state === 'unknown')) && 'Device connections',
     short(setup, (d) => d.checks?.length > 0 && !d.checks.some((c) => c.severity === 'high' && !['problem', 'passed'].includes(c.status))) && 'Setup check',
     short(insights, (d) => !d.unavailable && Array.isArray(d.data)) && 'Threat insights',
   ].filter(Boolean)
@@ -172,15 +174,17 @@ export function otherPageReads({ connectors, setup, insights } = {}) {
 
 /**
  * What other pages show as broken and Overview reads too: discovery
- * connections that are failing (Devices, Connections), high setup check
+ * connections that are failing or partly working (Devices, Connections), high setup check
  * problems (Reports, Setup check) and critical threat insights still open
  * (Security, Threats). A read that failed adds nothing.
  */
 export function otherPageRows({ connectors, setup, insights, offline = [] } = {}) {
   const rows = []
-  const failing = (connectors?.availability === 'error' ? [] : connectors?.connectors ?? []).filter((c) => c.state === 'failing')
-  if (failing.length) rows.push({ key: 'device-syncs', sev: 'warn', failed: true, title: `${fmt(failing.length)} device ${failing.length === 1 ? 'sync' : 'syncs'} failing`,
-    sub: named(failing.map((c) => c.name || c.type || 'No name')), href: '#assets?tab=connections', action: 'Open connections' })
+  const syncs = (state) => (connectors?.availability === 'error' ? [] : connectors?.connectors ?? []).filter((c) => c.state === state)
+  const failing = syncs('failing'), partly = syncs('partial'), counted = failing.length || partly.length
+  if (counted) rows.push({ key: 'device-syncs', sev: 'warn', failed: true,
+    title: `${fmt(counted)} device ${counted === 1 ? 'sync' : 'syncs'} ${failing.length ? 'failing' : 'partly working'}${failing.length && partly.length ? `, ${fmt(partly.length)} partly working` : ''}`,
+    sub: named([...failing, ...partly].map((c) => c.name || c.type || 'No name')), href: '#assets?tab=connections', action: 'Open connections' })
   // Offline hosts the inventory lists have lines of their own. The setup check's
   // line goes only when every host it names is one of them, matched by id.
   const listed = new Set(offline.map((h) => h.id).filter(Boolean))

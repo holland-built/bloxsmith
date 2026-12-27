@@ -137,7 +137,7 @@ test('failed device syncs, high setup problems and critical threat insights each
     insights: { data: [{ name: 'C2 to bad.test', severity: 'Critical', status: 'Needs Review' }, { name: 'Closed one', severity: 'Critical', status: 'Closed' }, { name: 'High one', severity: 'High', status: 'Needs Review' }] },
   })
   assert.deepEqual(rows.map((r) => [r.key, r.sev, r.title, r.sub, r.href]), [
-    ['device-syncs', 'warn', '2 device syncs failing', 'AD one, AD two', '#assets?tab=connections'],
+    ['device-syncs', 'warn', '2 device syncs failing, 1 partly working', 'AD one, AD two, Cloud', '#assets?tab=connections'],
     ['setup-high', 'warn', '1 high setup problem', 'No DHCP failover', '#best-practices?severity=high'],
     ['insights-critical', 'crit', '1 critical threat insight', 'C2 to bad.test', '#security?tab=threats'],
   ])
@@ -217,4 +217,23 @@ test('folding the Overview list never hides a failure, and a failure takes no pl
   const { shown, hidden } = foldProblems(rows, 5)
   assert.deepEqual(shown.map((r) => r.key), ['insights', 'security', 'network', 'zones', 'setup', 'device-syncs'])
   assert.deepEqual(hidden.map((r) => r.key), ['note'])
+})
+
+// Codex review of round 5: a partly working sync could sit beside "All clear".
+test('a partly working sync is listed, and one in an unknown state is not read whole', () => {
+  const [row] = otherPageRows({ connectors: { connectors: [{ name: 'Cloud', state: 'partial' }, { name: 'Fine', state: 'ok' }] } })
+  assert.deepEqual([row.key, row.title, row.sub, row.failed], ['device-syncs', '1 device sync partly working', 'Cloud', true])
+  const ok = (data) => ({ loading: false, error: null, data })
+  assert.deepEqual(otherPageReads({ connectors: ok({ availability: 'ok', connectors: [{ name: 'x', state: 'unknown' }] }) }), ['Device connections'])
+})
+
+test('an expired license never folds away, and one that ended an hour ago is expired', async () => {
+  const { foldProblems } = await import('./inboxRows.js')
+  const now = Date.parse('2026-01-15T12:00:00Z')
+  const licenses = [['a', '2026-01-15T11:00:00Z'], ['b', '2026-01-20T00:00:00Z'], ['c', '2025-12-01T00:00:00Z']].map(([id, expiry]) => ({ id, name: id, expiry }))
+  const rows = attentionRows({ inventory: { hosts: [], zones: [] } }, [], [], licenses, now)
+  assert.deepEqual(rows.map((r) => r.sub), ['License expired', 'License expires in 5 days', 'License expired'])
+  const { shown, hidden } = foldProblems([...Array.from({ length: 5 }, (_, i) => ({ key: `w${i}`, sev: 'warn' })), ...rows], 5)
+  assert.deepEqual(shown.slice(5).map((r) => r.key), ['license-a', 'license-c'])
+  assert.deepEqual(hidden.map((r) => r.key), ['license-b'])
 })
