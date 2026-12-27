@@ -426,15 +426,6 @@ const CLAIMS = [
     ],
   },
   {
-    panel: 'network-exhaustion',
-    says: /It shows 25 at a time, and Show 25 more brings the rest/,
-    file: 'ui/src/lib/evidenceRows.js',
-    proofs: [
-      { re: /export const FIRST_ROWS = 25/, expect: 'the list starts at 25 rows' },
-      { re: /export const MORE_ROWS = 25/, expect: 'each press adds 25' },
-    ],
-  },
-  {
     panel: 'dns-dnssec-health',
     says: /lists only the zones with public names that are not signed, 150 at most/,
     file: DNS,
@@ -616,8 +607,8 @@ const CLAIMS = [
   {
     panel: 'network-exhaustion',
     says: /A network nobody measured says Not known, gets no bar/,
-    file: NETWORK,
-    proofs: [{ re: /if \(use\.pct === null\) return <span className="net-use">\{DASH\}<\/span>/, expect: 'an unmeasured subnet gets a dash and no bar; its word is pinned in networkRows.test.js' }],
+    file: 'ui/src/tabs/NetworkList.jsx',
+    proofs: [{ re: /if \(use\.pct === null\) return <span className="text-muted">Not known<\/span>/, expect: 'an unmeasured network says so and gets no bar' }],
   },
 
   // ---- time windows (Go) ----

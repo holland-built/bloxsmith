@@ -47,8 +47,8 @@ test('a panel Build a chart can draw opens there on its own picks', async ({ pag
   await expect(heading(page)).toHaveText('DNS queries by day, last 7 days');
   // A panel it can't draw offers neither link.
   await page.goto('/#dns');
-  await page.getByRole('tab', { name: /^Zone details/ }).click();
-  await page.getByRole('button', { name: 'About DNS Zones', exact: true }).click();
+  await page.getByRole('tab', { name: /^Other lists/ }).click();
+  await openAbout(page, 'Zone signing');
   await expect(page.getByRole('link', { name: 'Open in Build a chart' })).toHaveCount(0);
   await expect(page.getByRole('link', { name: 'Replace this panel' })).toHaveCount(0);
 });

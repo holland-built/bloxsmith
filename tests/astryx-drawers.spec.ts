@@ -31,11 +31,10 @@ for (const width of [1440]) {
     await installFixtures(page, 'infra');
     await page.setViewportSize({ width, height: 900 });
     const hosts = [{ id: 'infra/host/x1', name: 'nios-x-east', ip: '10.10.0.2', status: 'ok', type: 'DNS', ophid: '0123456789abcdef0123456789abcde3', host_type: '3' }];
-    await page.route('**/api/data*', (route) => route.fulfill({ json: { ...dataPayload(), hosts, _totals: { hosts: 1 } } }));
+    await page.route('**/api/item/server?*', (route) => route.fulfill({ json: { availability: 'ok', rows: hosts.map((h) => ({ id: h.id, display_name: h.name, ip_address: h.ip, composite_status: 'online', ophid: h.ophid, host_type: h.host_type })) } }));
     await page.route('**/api/host-config*', (route) => route.fulfill({ json: { status: 'ok', hidden: 0, files: [{ name: 'named.conf', text: 'options {};\n' }] } }));
-    await page.goto('/#infra');
-    await page.getByRole('tab', { name: /^Hosts/ }).click();
-    const opener = page.getByRole('button', { name: 'View details for nios-x-east' });
+    await page.goto('/#dossier?kind=server&q=nios-x-east');
+    const opener = page.getByRole('button', { name: 'View settings for this server' });
     await opener.focus();
     await page.keyboard.press('Enter');
     const dialog = page.getByRole('dialog', { name: 'Settings on nios-x-east' });

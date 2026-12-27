@@ -32,13 +32,15 @@ test('personal examples use the confirmation returned by the removal preview', a
   await page.route('**/api/demo-data/remove', r => {
     const body = r.request().postDataJSON();
     sent.push(body);
-    return json(r, body.dry ? { ok: true, dry_run: true, confirm: 'test-confirm', would_remove: [space] } : { ok: true, removed: [space] });
+    return json(r, body.dry ? { ok: true, dry_run: true, confirm: 'test-confirm', name: 'old-examples-now', would_remove: [space] } : { ok: true, removed: [space] });
   });
   await page.goto('/#made');
   await page.getByText('Older labs and personal examples', { exact: true }).click();
   const pane = page.locator('[data-demo-data]');
   await pane.getByRole('button', { name: 'Remove demo data' }).click();
   await expect(pane.getByText('Delete IP space old-examples', { exact: true })).toBeVisible();
+  // Its name is the one in the answer that gave the code.
+  await expect(pane.locator('strong').first()).toHaveText('old-examples-now');
   expect(sent).toEqual([{ dry: true }]);
   await pane.getByRole('button', { name: 'Make this change' }).click();
   await expect(page.getByText('Done. Your demo data is deleted.')).toBeVisible();

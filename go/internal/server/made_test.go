@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"path"
 	"path/filepath"
 	"reflect"
 	"strconv"
@@ -46,6 +47,29 @@ func newMadeFake() *madeFake {
 			map[string]any{"type": "custom_list", "data": "keep-me", "action": "action_block"},
 			map[string]any{"type": "custom_list", "data": "bloxsmith-test", "action": "action_log", "description": "Added by Bloxsmith"},
 		}}}
+}
+
+// inScope answers an item the way Infoblox does: always with its IP space or
+// DNS view. A test that gives none gets the one called "default".
+func inScope(id string, o map[string]any) map[string]any {
+	field, scope := "space", "ipam/ip_space/any"
+	switch path.Dir(id) {
+	case "dns/record", "dns/auth_zone":
+		field, scope = "view", "dns/view/any"
+	case "dhcp/fixed_address":
+		field = "ip_space"
+	case "ipam/subnet", "ipam/address", "ipam/address_block", "ipam/range":
+	default:
+		return o
+	}
+	if _, set := o[field]; set {
+		return o
+	}
+	full := map[string]any{field: scope}
+	for k, v := range o {
+		full[k] = v
+	}
+	return full
 }
 
 func (f *madeFake) handler(w http.ResponseWriter, r *http.Request) {
@@ -115,13 +139,16 @@ func (f *madeFake) handler(w http.ResponseWriter, r *http.Request) {
 	case strings.HasPrefix(p, "/api/ddi/v1/"):
 		id := strings.TrimPrefix(p, "/api/ddi/v1/")
 		o, ok := f.objs[id]
+		if !ok && (id == "ipam/ip_space/any" || id == "dns/view/any") {
+			o, ok = map[string]any{"id": id, "name": "default"}, true
+		}
 		if code := f.objStatus[id]; code != 0 && r.Method == "GET" {
 			w.WriteHeader(code)
 			return
 		}
 		switch {
 		case r.Method == "GET" && strings.Count(id, "/") == 2 && ok:
-			out(map[string]any{"result": o})
+			out(map[string]any{"result": inScope(id, o)})
 		case r.Method == "GET" && strings.Count(id, "/") == 2:
 			w.WriteHeader(404)
 		case r.Method == "GET":
@@ -332,6 +359,18 @@ func TestMadeDelete_RuleRemovalKeepsEveryOtherRuleAndRefusesAChangedPolicy(t *te
 	if len(f.wrote()) != 0 {
 		t.Fatalf("writes = %v, want none", f.wrote())
 	}
+	// The policy is renamed after the preview: the person confirmed another name.
+	_, pre = madePost(t, d, map[string]any{"kind": "policy_rule", "id": id, "dry": true})
+	f.mu.Lock()
+	was := f.policy["name"]
+	f.policy["name"] = "renamed"
+	f.mu.Unlock()
+	if code, _ := madePost(t, d, map[string]any{"kind": "policy_rule", "id": id, "dry": false, "confirm": pre["confirm"]}); code != 409 {
+		t.Fatalf("code %d, want 409 for a policy renamed since the preview", code)
+	}
+	f.mu.Lock()
+	f.policy["name"] = was
+	f.mu.Unlock()
 	_, pre = madePost(t, d, map[string]any{"kind": "policy_rule", "id": id, "dry": true})
 	code, res := madePost(t, d, map[string]any{"kind": "policy_rule", "id": id, "dry": false, "confirm": pre["confirm"]})
 	if code != 200 || res["ok"] != true {

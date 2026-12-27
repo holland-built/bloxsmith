@@ -194,7 +194,7 @@
   {
     "id": "network-exhaustion",
     "page": "Networks",
-    "name": "Which Networks Run Out First?",
+    "name": "Networks",
     "kind": "rest",
     "source": "the network list",
     "builder": "no",
@@ -430,7 +430,7 @@
   {
     "id": "infra-host-inventory",
     "page": "Servers",
-    "name": "Host Inventory",
+    "name": "Servers",
     "kind": "rest",
     "source": "the host list",
     "builder": "no",

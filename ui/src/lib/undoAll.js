@@ -5,6 +5,7 @@
 // arguments, so ui/src/lib/undoAll.test.js runs it with fakes.
 import { running } from './latestJob.js'
 import { canDelete, KIND_WORDS } from './kindWords.js'
+import { checkedPlace, noNameText } from './deleteWords.js'
 import { holdsText, insideRows } from './insideRows.js'
 import { writeFailureText, WRITE_UNKNOWN } from './writeFailure.js'
 
@@ -99,11 +100,13 @@ export function rowFor(it, r) {
     moreAtLeast = shown.moreAtLeast
     why = held && inside.length > 0 ? `it still holds ${held}.` : `${r.data.blocked} Then run Undo all again.`
   }
-  // The check names what it can read. When it has no name, or can only give
-  // the id (an item already gone), the name saved on the run is shown.
+  // The check names what it can read. When it can only give the id (an item
+  // already gone), or no name, the name saved on the run is shown.
   const given = r.data.label && r.data.label !== it.id ? r.data.label : ''
   const label = fate === 'gone' ? it.label || given : given || it.label
-  return { ...it, label, fate, why, code: r.data.confirm || '', account: r.data.account, inGrid: GRID_KINDS.has(it.kind), inside, more, moreAtLeast }
+  // The saved name is not the one the code covers, so nothing is deleted under it.
+  if (fate === 'will' && !given) return { ...it, fate: 'stays', why: noNameText(it.kind), code: '' }
+  return { ...it, label, place: checkedPlace(it.kind, r.data), fate, why, code: r.data.confirm || '', account: r.data.account, inGrid: GRID_KINDS.has(it.kind), inside, more, moreAtLeast }
 }
 
 // The words a row shows: the kind and the name, never the id. An item whose run
@@ -111,7 +114,7 @@ export function rowFor(it, r) {
 export function shownName(r) {
   const word = KIND_WORDS[r.kind] || r.kind
   const kind = word[0].toUpperCase() + word.slice(1)
-  return !r.label || r.label === r.id ? `${kind} (no name saved)` : `${kind} ${r.label}`
+  return !r.label || r.label === r.id ? `${kind} (no name saved)` : `${kind} ${r.label}${r.place || ''}`
 }
 
 // Tell the server an item is gone, so its record says so and the list stops

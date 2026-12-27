@@ -17,8 +17,7 @@ test.beforeEach(async ({ page }) => {
 
 test('a filter box is marked as machine text', async ({ page }) => {
   await page.goto('/#network');
-  await page.getByRole('tab', { name: /^All networks/ }).click();
-  const filter = page.getByLabel('Find a network');
+  const filter = page.getByLabel('Filter networks');
   await expect(filter).toBeVisible({ timeout: 20_000 });
   await expect(filter).toHaveAttribute('spellcheck', 'false');
   await expect(filter).toHaveAttribute('autocomplete', 'off');
@@ -96,6 +95,7 @@ test('in Settings, the add and change key boxes, the integration key and the das
   await staysOut(page.locator('#tm-axur-key'));
   await staysOut(page.locator('#tm-dash-token'));
   // The change-key form opens on a click, for the one connection the fixture has.
+  await page.getByRole('button', { name: 'Connections', exact: true }).click();
   await page.getByRole('button', { name: 'Change key for Baseline Tenant' }).click();
   await staysOut(page.locator('#tm-edit-key'));
   await page.getByRole('button', { name: 'Cancel' }).first().click();

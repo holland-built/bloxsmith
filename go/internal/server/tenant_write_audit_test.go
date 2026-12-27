@@ -97,11 +97,8 @@ var tenantWriteAuditEvents = map[string][]string{
 	"POST /api/desk/run":             {"desk-build"},
 	"POST /api/desk/remove":          {"desk-remove", "demo-remove", "demo-remove-error"},
 	"PATCH /api/dns/records":         {"dns-record-update", "dns-record-update-unreadable"},
-	"DELETE /api/dns/records/":       {"dns-record-delete", "dns-record-delete-error"},
-	"DELETE /api/ipam/addresses/":    {"ipam-address-delete", "ipam-address-delete-error"},
 	"POST /api/edit/":                {"edit-*-create", "edit-*-create-unreadable"},
 	"PATCH /api/edit/":               {"edit-*-update", "edit-*-update-unreadable"},
-	"DELETE /api/edit/":              {"edit-*-delete", "edit-*-delete-error"},
 
 	"POST /api/protected-names/apply": {"protected-names-apply"},
 	"POST /api/protected-names/undo":  {"protected-names-undo"},

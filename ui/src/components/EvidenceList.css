@@ -88,8 +88,16 @@
 .item-facts > div { display: flex; justify-content: space-between; gap: 16px; padding: 12px 0; border-bottom: 1px solid var(--color-card-border); }
 .item-facts dt { flex: none; color: var(--color-muted); font-size: var(--text-hint); }
 .item-facts dd { min-width: 0; text-align: right; font-weight: 600; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.item-facts-near { max-width: 600px; }
+.item-facts-near > div { display: grid; grid-template-columns: minmax(120px, 190px) minmax(0, 1fr); justify-content: start; }
+.item-facts-near dd { text-align: left; }
 .item-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-top: 16px; }
 .item-actions > a, .item-actions > button { display: inline-flex; align-items: center; min-height: 36px; }
+/* The ••• that holds Delete, and the step it opens under the links (UX round 5, A 1). */
+.item-actions > .row-menu-btn { justify-content: center; min-width: 36px; }
+.item-delete { margin-top: 16px; max-width: 760px; }
+.item-delete .ax-button, .sr-delete .ax-button { min-height: 36px; }
+.item-delete [role="group"] > p:first-child, .sr-delete [role="group"] > p:first-child { font-size: var(--text-copy); }
 @media (pointer: coarse) { .item-actions > a, .item-actions > button, .item-facts dd a { display: inline-flex; align-items: center; min-height: 44px; } }
 @media (max-width: 1160px) { .item-panes { gap: 18px 28px; } }
 @media (max-width: 740px) { .item-panes { grid-template-columns: minmax(0, 1fr); } }

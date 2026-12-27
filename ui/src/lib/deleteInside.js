@@ -8,6 +8,7 @@
 import { insideRows } from './insideRows.js'
 import { KIND_WORDS } from './kindWords.js'
 import { authFetch } from './authFetch.js'
+import { checkedName, checkedPlace, noNameText } from './deleteWords.js'
 import { checkFailText, runBatch } from './undoAll.js'
 
 // The kinds that can hold things, and so get the button.
@@ -47,11 +48,11 @@ export function whyNotComplete(check) {
   return ''
 }
 
-const word = (kind) => {
-  const w = KIND_WORDS[kind] || String(kind).replace(/_/g, ' ')
-  return w[0].toUpperCase() + w.slice(1)
-}
-const nameOf = (kind, label, id) => (label && label !== id ? `${word(kind)} ${label}` : word(kind))
+const cap = (s) => s[0].toUpperCase() + s.slice(1)
+
+// What the check called an item and where it is, as one string: a later check
+// of the same item must say the same, or the person confirmed something else.
+const calledIn = (d) => JSON.stringify([d.label, d.item?.value, d.item?.name, d.item?.scope, d.item?.scope_id].map((v) => v || ''))
 
 /** The account and whether it takes changes, read again before each step. */
 export async function writeState() {
@@ -80,7 +81,9 @@ export async function planInside(container, check) {
   const rows = []
   for (const it of deleteOrder(list)) {
     const r = await check(it.kind, it.id)
-    const base = { key: it.key, kind: it.kind, id: it.id, name: it.name, made: it.made, account: r.data?.account }
+    const base = { key: it.key, kind: it.kind, id: it.id, name: it.name, made: it.made, account: r.data?.account, called: r.data ? calledIn(r.data) : '' }
+    // The name comes from the check that gave the code: the list may be older.
+    const said = checkedName(it.kind, it.id, r.data)
     if (!r.ok || !r.data || r.data.ok === false) {
       rows.push({ ...base, fate: 'stays', why: `${checkFailText(r)}.`, code: '' })
     } else if (r.data.gone) {
@@ -88,16 +91,18 @@ export async function planInside(container, check) {
     } else if (r.data.blocked) {
       // Kept for the check below: it may hold only things this plan deletes first.
       const held = completeInside(r.data) ? insideRows(r.data).items.map((x) => x.id) : null
-      rows.push({ ...base, made: r.data.made === true, fate: 'stays', why: r.data.blocked, code: r.data.confirm || '', holds: held })
+      rows.push({ ...base, name: said ? cap(said + checkedPlace(it.kind, r.data)) : it.name, made: r.data.made === true, fate: 'stays', why: r.data.blocked, code: (said && r.data.confirm) || '', holds: held })
+    } else if (!said) {
+      rows.push({ ...base, fate: 'stays', why: noNameText(it.kind), code: '' })
     } else {
-      rows.push({ ...base, made: r.data.made === true, changed: r.data.changed === true, fate: 'will', why: '', code: r.data.confirm || '' })
+      rows.push({ ...base, name: cap(said + checkedPlace(it.kind, r.data)), made: r.data.made === true, changed: r.data.changed === true, fate: 'will', why: '', code: r.data.confirm || '' })
     }
   }
   // The container goes last. Its own check still refuses while things are in
   // it; its code does not depend on that, and it is checked again at its turn.
-  const cname = nameOf(container.kind, c.data.label, container.id)
-  rows.push({ key: `${container.kind}\u0000${container.id}`, kind: container.kind, id: container.id, name: cname,
-    made: c.data.made === true, changed: c.data.changed === true, fate: 'will', why: '', code: c.data.confirm || '', account: c.data.account, container: true,
+  const cname = checkedName(container.kind, container.id, c.data)
+  rows.push({ key: `${container.kind}\u0000${container.id}`, kind: container.kind, id: container.id, name: cap((cname || KIND_WORDS[container.kind]) + checkedPlace(container.kind, c.data)),
+    made: c.data.made === true, changed: c.data.changed === true, ...(cname ? { fate: 'will', why: '', code: c.data.confirm || '' } : { fate: 'stays', why: noNameText(container.kind), code: '' }), account: c.data.account, called: calledIn(c.data), container: true,
     holds: list.map((x) => x.id) })
   // A listed container whose contents are all in the plan (they go first) stays
   // in it; the server checks it again at its turn and decides. Repeated until
@@ -135,15 +140,17 @@ export async function runInsidePlan(rows, { check, del, canWrite, sameAccount, o
     }
     // A container's code binds its version, which can move when its listed
     // contents are deleted earlier in this run. Then, and only then, the code
-    // from its own turn is taken, provided it is still made the same way and not
-    // blocked or gone. Everything else must match the code the person confirmed.
+    // from its own turn is taken, provided it is still made the same way, called
+    // the same, in the same IP space or DNS view, and not blocked or gone. Everything else must match the code the person confirmed.
     if (out[i].holds && out[i].holds.length > 0 && out[i].holds.every((id) => out.some((x) => x.id === id && (x.result === 'deleted' || x.result === 'gone')))) {
       try {
         const f = await check(out[i].kind, out[i].id)
         const d = f.ok ? f.data : null
         if (d && d.ok !== false && !d.gone && !d.blocked && d.confirm) {
-          if ((d.made === true) !== (out[i].made === true) || (d.changed === true) !== (out[i].changed === true)) {
-            out[i] = { ...out[i], result: 'changed', note: 'It changed since the check: it is no longer shown as made the same way. Try the rest again re-checks it.' }
+          const why = calledIn(d) !== out[i].called ? 'its name, or the IP space or DNS view it is in, is not the one you confirmed'
+            : (d.made === true) !== (out[i].made === true) || (d.changed === true) !== (out[i].changed === true) ? 'it is no longer shown as made the same way' : ''
+          if (why) {
+            out[i] = { ...out[i], result: 'changed', note: `It changed since the check: ${why}. Try the rest again re-checks it.` }
             onRow?.(i, out[i])
             stopped = true
             continue
@@ -171,10 +178,10 @@ export async function replanInside(container, check, original) {
   if (p.error) return p
   const was = new Map(original.map((r) => [r.key, r]))
   // Not on the confirmation, or shown differently from what the person was
-  // told (made by Bloxsmith or not, changed or not): both need confirming again.
+  // told (its name, where it is, made by Bloxsmith or not, changed or not): both need confirming again.
   const differs = (r) => {
     const o = was.get(r.key)
-    return !o || (r.made === true) !== (o.made === true) || (r.changed === true) !== (o.changed === true)
+    return !o || (r.fate === 'will' && o.called && r.called !== o.called) || (r.made === true) !== (o.made === true) || (r.changed === true) !== (o.changed === true)
   }
   return { ...p, extra: p.rows.filter(differs) }
 }

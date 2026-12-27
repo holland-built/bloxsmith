@@ -1,4 +1,5 @@
 import { expect, openSettings, test } from './fixtures';
+import { HOST_TRIAGE, dataPayload } from './page-fixtures';
 
 // Every panel.
 
@@ -67,15 +68,17 @@ test('scrolling inside the Settings panel stays in the panel', async ({ page }) 
   )).toBe(true);
 });
 
-test('Host Inventory search and type filter stay inside the card at 1024px', async ({ page }) => {
+test('the Servers filter boxes stay inside the page at 1024px', async ({ page }) => {
   await page.setViewportSize({ width: 1024, height: 900 });
+  // Types come from the shared read, joined to the server by its id.
+  await page.route('**/api/csp/host-triage*', (r) => r.fulfill({ json: HOST_TRIAGE }));
+  await page.route('**/api/data*', (r) => r.fulfill({ json: { ...dataPayload(), hosts: HOST_TRIAGE.rows.map((h, i) => ({ id: h.id, ip: h.ip, name: h.name, status: h.status, type: i % 2 ? 'VM' : 'onprem' })) } }));
   await page.goto('/#infra');
-  await page.getByRole('tab', { name: /^Hosts/ }).click();
-  const search = page.getByLabel('Search name or IP');
+  const search = page.getByLabel('Filter servers');
   const type = page.getByLabel('Filter by type');
   await expect(search).toBeVisible({ timeout: 10_000 });
   await page.waitForLoadState('networkidle');
-  const card = search.locator('xpath=ancestor::div[contains(@class,"bg-card")][1]');
+  const card = page.locator('[data-panel-id="infra-host-inventory"]');
   const edges = await card.evaluate((el) => {
     const box = el.getBoundingClientRect();
     const cs = getComputedStyle(el);
@@ -94,7 +97,7 @@ test('tapping the connection chip shows its full name inside the window', async 
   const chip = page.locator('.calm-side').getByRole('button', { name: /This connection|connected/ }).first();
   await expect(chip).toBeVisible({ timeout: 10_000 });
   await chip.click();
-  const details = page.locator('#conn-details');
+  const details = page.locator('.frame-tenant-list');
   await expect(details).toBeVisible();
   await expect(details).toContainText(/This connection|connected/);
   const box = await details.boundingBox();

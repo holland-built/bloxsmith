@@ -193,6 +193,8 @@ const SHELL: Handler[] = [
     required: true,
   },
   { method: 'GET', path: '/api/views', body: { views: [] }, required: true },
+  // Asked when the account list opens. One key, one account: nothing more to list.
+  { method: 'GET', path: '/api/accounts', body: { accounts: [], active: '' } },
   // Which tenant a write lands in and whether it may be changed. The tenant
   // chip in the header asks on every page, so it belongs to the shell. Writable
   // in the baseline world, so the Provision stream specs run as before;
@@ -955,8 +957,6 @@ const PER_PAGE: Record<string, Handler[]> = {
     { method: 'GET', path: '/api/csp/host-triage', body: { ...HOST_TRIAGE, rows: HOST_TRIAGE.rows.map((h) => ({ ...h, name: `baseline-${h.name}` })) }, required: true },
     { method: 'GET', path: '/api/csp/dfp', body: DFP, required: true },
     { method: 'GET', path: '/api/hub/health', body: HUB_HEALTH, required: true },
-    // The Discovered devices tile reads the Assets page's own count (GUI audit R3-B3).
-    { method: 'GET', path: '/api/csp/asset-filters', body: ASSET_FILTERS, required: true },
     { method: 'GET', path: '/api/csp/jobs', body: JOBS, required: true },
     { method: 'GET', path: '/api/csp/maintenance', body: MAINTENANCE, required: true },
     { method: 'GET', path: '/api/csp/onprem-hosts', body: ONPREM_HOSTS, required: true },
@@ -1248,3 +1248,13 @@ export async function openJob(page: Page, title: string) {
 
 /** The job on screen now. */
 export const shownJob = (page: Page) => page.locator('[data-automate-job]:not([hidden])');
+
+/** The `item` a delete check answers for a DNS record, as the server sends it (made.go itemOf). */
+export const recordItem = (rec: { name_in_zone: string; type: string; dns_rdata: string }, zone = 'example.com', scope = 'internal', scope_id = 'dns/view/v1') => ({
+  value: [rec.name_in_zone, `${zone.replace(/\.$/, '')}.`].filter(Boolean).join('.'), name: '', type: rec.type, data: rec.dns_rdata, where: 'DNS view', scope, scope_id,
+});
+
+/** The same for an IP address, named by who holds it. */
+export const addressItem = (addr: { address: string; name?: string }, scope = 'Default', scope_id = 'space1') => ({
+  value: addr.address, name: addr.name ?? '', where: 'IP space', scope, scope_id,
+});

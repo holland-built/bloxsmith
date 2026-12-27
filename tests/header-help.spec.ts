@@ -21,24 +21,24 @@ import { installBaselineWorld } from './page-fixtures';
 const OPEN = { name: 'What these controls do', exact: true };
 const SHEET_LINK = { name: 'What these controls do', exact: true };
 // Settings is opened from here, so the keyboard goes back here.
-const SETTINGS = { name: 'Parts and settings', exact: true };
+const settingsButton = (page: import('@playwright/test').Page) => page.locator('.calm-side').getByRole('button', { name: 'Settings', exact: true });
 
-// The terms the dialog lists, in the order a reader meets the controls: the bar
-// left to right, the Parts and settings menu top to bottom, then the bottom line. Written out here
+// The terms the dialog lists, in the order a reader meets the controls: the left
+// menu, the top bar left to right, Settings, then the bottom line. Written out here
 // rather than imported so the test fails if the dictionary is edited to dodge it.
 const TERMS = [
-  'Dashboard · Automation · Reports',
+  'The left menu',
   'The account name',
+  'Under the account name',
+  'Settings',
   'Update v…',
   'Search',
+  'Updated, Refresh and its arrow',
   'Help',
-  'Parts and settings: the four ticks',
-  'Parts and settings: Look',
-  'Parts and settings: Settings',
-  'Settings: the two row icons',
-  'The bottom line: Updated and Refresh',
+  'Settings, General: Look',
+  'Settings, General: Density',
+  'Settings, General: Parts',
   'The bottom line: Read with',
-  'The bottom line: Changes allowed',
 ];
 
 // Verbatim out of CONTROL_HELP — the three paragraphs that used to sit in the
@@ -58,8 +58,8 @@ async function openSheet(page: import('@playwright/test').Page, width = 1280, he
   await expect(page.locator('h1').first()).toBeVisible();
   await clickSettings(page);
   const sheet = page.getByRole('dialog', { name: 'Settings' });
-  // The help link, theme and spacing are in the Appearance section.
-  await sheet.getByRole('button', { name: 'Appearance', exact: true }).click();
+  // The help link, theme and spacing are in the General section.
+  await sheet.getByRole('button', { name: 'General', exact: true }).click();
   return sheet;
 }
 
@@ -76,7 +76,7 @@ for (const [w, h] of WIDTHS) {
     const sheet = await openSheet(page, w, h);
 
     await expect(page.locator('header').getByRole('button', OPEN)).toHaveCount(0);
-    // ONE row, near the top of Appearance — not a link repeated under every
+    // ONE row, near the top of General — not a link repeated under every
     // switch, which is the same clutter in a new hat.
     await expect(sheet.getByRole('button', SHEET_LINK)).toHaveCount(1);
     await expect(sheet.getByRole('button', SHEET_LINK)).toHaveAttribute('aria-haspopup', 'dialog');
@@ -100,7 +100,7 @@ test('the density entry answers the question that was actually asked', async ({ 
 
 test('the dialog says where the other pages are', async ({ page }) => {
   const dialog = await openDialog(page);
-  await expect(dialog).toContainText('The other pages of the part you are in are beside the page title');
+  await expect(dialog).toContainText('More holds Devices, Reports, Ask AI and Risky names');
   await expect(dialog).not.toContainText('Press the keys 1 to 5');
 });
 
@@ -115,9 +115,9 @@ test('the link closes Settings and opens the dialog, rather than stacking two', 
   await expect(sheet).toBeHidden();
 });
 
-test('Escape closes the dialog and focus goes back to Parts and settings', async ({ page }) => {
+test('Escape closes the dialog and focus goes back to Settings', async ({ page }) => {
   const dialog = await openDialog(page);
-  const settings = page.getByRole('button', SETTINGS);
+  const settings = settingsButton(page);
 
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();
@@ -130,7 +130,7 @@ test('the ✕ takes the same route home', async ({ page }) => {
   const dialog = await openDialog(page);
   await dialog.getByRole('button', { name: 'Close' }).click();
   await expect(dialog).toBeHidden();
-  await expect(page.getByRole('button', SETTINGS)).toBeFocused();
+  await expect(settingsButton(page)).toBeFocused();
 });
 
 test('it is reachable with the keyboard alone', async ({ page }) => {
@@ -146,8 +146,7 @@ test('the settings sheet holds controls, not explanations', async ({ page }) => 
   const sheet = await openSheet(page);
 
   // The switches and their short labels stay — those are the controls.
-  await expect(sheet).toContainText('Light · Auto · Dark');
-  await expect(sheet).toContainText('Comfortable · Compact');
+  for (const word of ['Light', 'Dark', 'Auto', 'Comfortable', 'Compact']) await expect(sheet.getByText(word, { exact: true })).toBeVisible();
   // The three paragraphs do not. This is the complaint, asserted.
   for (const sentence of EXPLANATIONS) {
     await expect(sheet).not.toContainText(sentence);

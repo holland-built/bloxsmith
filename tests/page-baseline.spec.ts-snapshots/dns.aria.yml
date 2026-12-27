@@ -1,7 +1,6 @@
 - main "DNS page":
   - tablist "DNS":
     - tab "Zones" [selected]
-    - tab "Zone details"
     - tab "Traffic"
     - tab "Other lists"
   - tabpanel "Zones":
@@ -15,33 +14,47 @@
       - /url: "#automate?job=edit&type=dns_zone"
     - table:
       - rowgroup:
-        - row "Zone View Records DNSSEC State Action":
-          - columnheader "Zone"
-          - columnheader "View"
-          - columnheader "Records"
+        - row "Zone View Records Cache time DNSSEC State Actions":
+          - columnheader "Zone":
+            - button "Zone"
+          - columnheader "View":
+            - button "View"
+          - columnheader "Records":
+            - button "Records"
+          - columnheader "Cache time":
+            - button "Cache time"
           - columnheader "DNSSEC"
-          - columnheader "State"
-          - columnheader "Action"
+          - columnheader "State":
+            - button "State"
+          - columnheader "Actions"
       - rowgroup:
-        - row "other.example baseline-view 3 Not signed Cache time too short Add record":
+        - row "other.example baseline-view 3 5 minutes Not signed Cache time too short View records in other.example Add record":
           - cell "other.example":
             - link "other.example":
               - /url: "#dossier?kind=zone&q=other.example.&view=baseline-view&id=dns%2Fauth_zone%2Fbaseline-2"
           - cell "baseline-view"
           - cell "3"
+          - cell "5 minutes"
           - cell "Not signed"
           - cell "Cache time too short"
-          - cell "Add record":
+          - cell "View records in other.example Add record":
+            - link "View records in other.example":
+              - /url: "#automate?job=records&zone=other.example&view=baseline-view&zone_id=dns%2Fauth_zone%2Fbaseline-2"
+              - text: ""
             - button "Add record"
-        - row /baseline\.example baseline-view \d+ Signed KSK \d+ Active Fine Add record/:
+        - row /baseline\.example baseline-view \d+ 1 hour Signed KSK \d+ Active Fine View records in baseline\.example Add record/:
           - cell "baseline.example":
             - link "baseline.example":
               - /url: "#dossier?kind=zone&q=baseline.example.&view=baseline-view&id=dns%2Fauth_zone%2Fbaseline-1"
           - cell "baseline-view"
           - cell /\d+/
+          - cell "1 hour"
           - cell /Signed KSK \d+ Active/
           - cell "Fine"
-          - cell "Add record":
+          - cell "View records in baseline.example Add record":
+            - link "View records in baseline.example":
+              - /url: "#automate?job=records&zone=baseline.example&view=baseline-view&zone_id=dns%2Fauth_zone%2Fbaseline-1"
+              - text: ""
             - button "Add record"
     - paragraph:
       - text: "/DNS queries: \\d+ a second ·/"

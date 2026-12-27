@@ -133,7 +133,7 @@ test('stand-in and Astryx segments share horizontal and Home/End keys', async ({
   await page.goto('/#overview');
   await openSettings(page);
   const sheet = page.getByRole('dialog', { name: 'Settings' });
-  await sheet.getByRole('button', { name: 'Appearance', exact: true }).click();
+  await sheet.getByRole('button', { name: 'General', exact: true }).click();
   for (const phase of ['stand-in', 'loaded']) {
     if (phase === 'loaded') {
       release();
@@ -228,7 +228,7 @@ for (const fail of [false, true]) {
     await page.keyboard.press('Space');
     await expect(ref).not.toBeChecked();
     const switchBox = await fieldOf(ref).boundingBox();
-    await sheet.getByRole('button', { name: 'Appearance', exact: true }).click();
+    await sheet.getByRole('button', { name: 'General', exact: true }).click();
     const light = sheet.getByRole('radio', { name: 'Light theme' });
     await light.click();
     await page.keyboard.press('ArrowRight');
@@ -278,7 +278,7 @@ test('a pending or failed group save preserves its value and can be retried', as
   await page.goto('/#overview');
   await openSettings(page);
   const sheet = page.getByRole('dialog', { name: 'Settings' });
-  await sheet.getByRole('button', { name: 'Parts', exact: true }).click();
+  await sheet.getByRole('button', { name: 'General', exact: true }).click();
   const part = sheet.getByRole('checkbox', { name: 'Dashboard', exact: true });
   await part.click();
   await expect(part).toHaveAttribute('aria-disabled', 'true');

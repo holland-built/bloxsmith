@@ -1,37 +1,17 @@
 import { lazy, useEffect, useRef, useState, useSyncExternalStore } from 'react'
-import { createPortal } from 'react-dom'
 import { tokenFetch } from '../lib/authFetch.js'
-import { noteTenant, refreshFeeds, useApi, useWatcherCount } from '../lib/api.js'
+import { noteTenant, useApi, useWatcherCount } from '../lib/api.js'
 import { setGroups, useGroups } from '../lib/groups.js'
-import { REFRESH_CHOICES, setRefresh, useRefreshChoice } from '../lib/refresh.js'
-import { formatDay, formatTime } from '../lib/dates.js'
-import Select from './ax/Select.jsx'
+import { formatWhen, updatedWords } from '../lib/dates.js'
+import { useTick } from '../tabs/overview/useTick.js'
 import { NavIcon } from './JobNav.jsx'
 import ControlBoundary from './ax/ControlBoundary.jsx'
 
-// Only someone with two accounts ever opens it, so it loads when it is opened.
+// Loads when it is opened.
 const TenantList = lazy(() => import('./TenantList.jsx'))
 
-// Long enough that repeated presses cannot keep emptying the server's cache
-// while the slowest reads (3.5-7.5s cold) are still coming back.
-const REFRESH_PAUSE_MS = 5000
-const REFRESH_OFF = 'Automatic refresh is off'
-
-// One pause for the whole app: the page bar and the menu each draw this control,
-// and a pause kept per button would let the second one empty the cache again.
-let refreshPaused = false
-const pauseListeners = new Set()
-const setRefreshPaused = (value) => {
-  refreshPaused = value
-  pauseListeners.forEach((listen) => listen())
-}
-const onPauseChange = (listen) => {
-  pauseListeners.add(listen)
-  return () => pauseListeners.delete(listen)
-}
-
-// When the account's data last arrived, for the header and the phone menu. A
-// failed read leaves the last good time alone.
+// When the account's data last arrived, for the top bar. A failed read leaves
+// the last good time alone.
 let lastRead = null
 const readListeners = new Set()
 const noteRead = (at) => {
@@ -43,45 +23,11 @@ const onRead = (listen) => {
   readListeners.add(listen)
   return () => readListeners.delete(listen)
 }
+/** The top bar's time on a page that does not say its own (CalmTime.jsx). */
 export function LastRead() {
+  useTick()
   const at = useSyncExternalStore(onRead, () => lastRead)
-  return <span className="frame-updated" data-last-read="">{at ? <><span className="frame-updated-day">{formatDay(at)} · </span>Updated {formatTime(at)}</> : 'Not read yet'}</span>
-}
-
-/** How often the screen reloads by itself, and a button to reload it now. */
-export function RefreshControl() {
-  const choice = useRefreshChoice()
-  const paused = useSyncExternalStore(onPauseChange, () => refreshPaused)
-  const refreshNow = () => {
-    if (refreshPaused) return
-    setRefreshPaused(true)
-    refreshFeeds()
-    setTimeout(() => setRefreshPaused(false), REFRESH_PAUSE_MS)
-  }
-  return (
-    <span className="frame-refresh" data-off={choice === 'off' ? '' : undefined}>
-      {choice === 'off' && <span className="frame-refresh-off">{REFRESH_OFF}</span>}
-      <Select
-        aria-label="Automatic refresh"
-        title="How often this page reloads its data"
-        value={choice}
-        onChange={(e) => setRefresh(e.target.value)}
-        className="border"
-      >
-        {REFRESH_CHOICES.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
-      </Select>
-      <button
-        type="button"
-        onClick={refreshNow}
-        disabled={paused}
-        aria-label="Refresh now"
-        title="Refresh now"
-        className="frame-icon disabled:opacity-50 disabled:cursor-default"
-      >
-        <span className={paused ? 'inline-grid motion-safe:animate-spin' : 'inline-grid'}><NavIcon name="refresh" /></span>
-      </button>
-    </span>
-  )
+  return <span data-last-read="" title={at ? formatWhen(at) : undefined}>{at ? updatedWords(at) : 'Not read yet'}</span>
 }
 
 // The lists each /api/data page shows, read from its tab (see PAGE_FEEDS use).
@@ -92,8 +38,9 @@ const subscribeHash = (cb) => {
   return () => window.removeEventListener('hashchange', cb)
 }
 
-/** The account in the header. What a change to it would do goes to `foot`, the bottom bar. */
-export default function ConnStatus({ write, foot }) {
+/** The account at the foot of the left menu: its name, its state, what a change
+    would do in it, and the list to switch it. */
+export default function ConnStatus({ write }) {
   const parts = useGroups()
   const [locked, setLocked] = useState(false)
   const [open, setOpen] = useState(false)
@@ -103,12 +50,19 @@ export default function ConnStatus({ write, foot }) {
   const [switching, setSwitching] = useState(false)
   const [switchErr, setSwitchErr] = useState('')
   const [, forceTick] = useState(0)
+  // The account changed without a reload (another tab switched it): an open list starts again.
+  const [moves, setMoves] = useState(0)
+  useEffect(() => {
+    const moved = () => { setMoves((n) => n + 1); setSwitchErr('') }
+    window.addEventListener('bx:tenant-changed', moved)
+    return () => window.removeEventListener('bx:tenant-changed', moved)
+  }, [])
 
   // Adopts only within 2s, which in practice means only VaultGate's read: the
   // gate reads this url to decide whether to draw the app, and hands its answer
   // over (shareResult) just before this mounts. Every 30s poll after that still
   // asks for itself, so the lock check in lib/api.js stays this poll's own.
-  const { data: status, error: statusError, loading: statusLoading } = useApi('/api/vault/status', { poll: 30000, adoptIfFresherThan: 2000, live: true })
+  const { data: status, error: statusError, loading: statusLoading, refetch: readStatus } = useApi('/api/vault/status', { poll: 30000, adoptIfFresherThan: 2000, live: true })
   // Switches changed elsewhere reach an open page with this poll.
   useEffect(() => { setGroups(status?.groups) }, [status])
   // ADOPTS, because this dot and the Overview tab want the same 294KB and used
@@ -231,14 +185,11 @@ export default function ConnStatus({ write, foot }) {
   // The build version used to be spelled out here as `· v{version}`, which on a
   // dev build renders "· vdev-4244bde" — a git sha, next to a tenant name, in
   // the one badge that is supposed to say who you are connected as. It reads
-  // like part of the account. It is still in the "…" Settings sheet, which is
+  // like part of the account. It is still in Settings, Updates, which is
   // where a build number belongs.
 
   const tenants = status?.tenants ?? []
   const activeTenant = status?.active ?? null
-  // Only worth opening for a choice. One tenant is not a choice, and a locked
-  // vault has nothing to switch between.
-  const canSwitch = !isLocked && tenants.length > 1
 
   const switchTenant = async (id) => {
     if (id === activeTenant || switching) return
@@ -263,13 +214,32 @@ export default function ConnStatus({ write, foot }) {
     setSwitchErr(d.error || 'Could not switch account.')
   }
 
+  // An Infoblox account the key in use can reach. `why` words a refusal, naming
+  // the account that was tried, because the list goes on ticking the old one.
+  const switchAccount = async (id, why) => {
+    if (switching) return
+    setSwitching(true)
+    setSwitchErr('')
+    const r = await tokenFetch('/api/switch-account', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id }),
+    }).catch(() => null)
+    const d = r ? await r.json().catch(() => null) : null
+    if (d?.ok) {
+      window.location.reload()
+      return
+    }
+    setSwitching(false)
+    setSwitchErr(why(r?.status ?? 0, d))
+  }
+
   // What a write would do, in words. Nothing is said until there is an answer,
   // and a failed read or `known: false` is "Can't tell" — never the last good
   // verdict, and never read-only. A locked or offline tenant says so in its state
   // word already and gets no permission words at all.
   let writeWords = ''
   let writeTone = ''
-  let writeIcon = ''
   if (statusOk && !isLocked) {
     const writeTarget = write.data
     if (write.checking) {
@@ -282,13 +252,12 @@ export default function ConnStatus({ write, foot }) {
       // tenant named here: the write target's id is `<tenant>/<account>`, with
       // `-` for no switch. Its label is the base tenant's, so the id is what
       // tells them apart, and "Changes allowed" beside the wrong name would be
-      // a false statement. Settings names the account.
+      // a false statement. The account list ticks the account.
       const switched = typeof writeTarget.tenant === 'string' && !writeTarget.tenant.endsWith('/-')
       const elsewhere = switched ? ' in another account' : ''
       // With Automation off nothing here can change the account.
       const can = writeTarget.writable && parts.automation
       writeWords = writeTarget.writable && !can ? 'Automation is off' : (can ? 'Changes allowed' : 'Look only') + elsewhere
-      writeIcon = can ? 'check' : 'lock'
       // A permission is not a status (DESIGN.md), so neither verdict takes
       // the warning colour; only "Can't tell", above, is a problem.
     }
@@ -305,42 +274,35 @@ export default function ConnStatus({ write, foot }) {
     (write.data && write.data.label) ||
     (writeWords ? 'This connection' : stateWord ? '' : 'connected')
 
+  const details = `${title}${writeWords ? ` · ${writeWords}` : ''}`
+
   // The name and state wrap instead of truncating, however many lines it takes,
   // because "Changes allowed in another account" cut to "Changes…" would hide
   // the one part that matters before Provision is pressed.
   // The side menu's account row: initials, the name, and a quieter line under
-  // it with the state, what a change would do, or where the account lives.
+  // it with the state and what a change would do, or where the account lives.
   const initials = (shownName || 'Account').split(/[\s._/-]+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join('')
   const body = (
     <>
       <span className="calm-avatar" aria-hidden="true">{initials}</span>
-      <span className="frame-conn-body calm-account">
+      <span className="frame-conn-body calm-account" title={details}>
         <span>{shownName || 'Account'}</span>
-        {stateWord ? <span data-state className={stateTone}>{stateWord}</span> : <small>{writeWords || 'Infoblox Portal'}</small>}
+        {stateWord && <span data-state className={stateTone}>{stateWord}</span>}
+        {writeWords ? <small data-write="" className={writeTone}>{writeWords}</small> : !stateWord && <small>Infoblox Portal</small>}
       </span>
-      {canSwitch && <NavIcon name="caret" size={12} />}
+      {!isLocked && <NavIcon name="caret" size={12} />}
     </>
   )
-  const chipCls = 'frame-conn'
-  // What a change would do stands on its own at the other end of the row, so a
-  // long account name cannot push it out of sight. It wraps, and is never cut.
-  const permission = writeWords && foot && createPortal(
-    <span data-permission={writeIcon === 'check' ? 'allowed' : ''} className={`frame-permission ${writeTone}`}>
-      {writeIcon && <NavIcon name={writeIcon} size={14} />}<span data-write="">{writeWords}</span>
-    </span>, foot,
-  )
 
-  if (!canSwitch) {
+  // A locked vault has nothing to switch between, so the button only says so.
+  if (isLocked) {
     return (
-      <span className="frame-where" title={`${title}${writeWords ? ` · ${writeWords}` : ''}`}>
+      <span className="frame-where">
         {/* The browser's own popover: a tap opens it, Escape or a tap away closes it. */}
-        <button type="button" popoverTarget="conn-details" className={chipCls}>
+        <button type="button" popoverTarget="conn-details" className="frame-conn">
           {body}
         </button>
-        <div id="conn-details" popover="auto" onBeforeToggle={(e) => setOpen(e.newState === 'open')}>
-          {open && [shownName, stateWord, writeWords].filter(Boolean).join(' · ')}
-        </div>
-        {permission}
+        <div id="conn-details" popover="auto">{[shownName, stateWord].filter(Boolean).join(' · ')}</div>
       </span>
     )
   }
@@ -356,26 +318,27 @@ export default function ConnStatus({ write, foot }) {
 
   return (
     <span className="frame-where">
-    <span className="frame-tenant" onKeyDown={onMenuKey}>
-      <button
-        ref={chipRef}
-        type="button"
-        className={chipCls}
-        title={`${title}${writeWords ? ` · ${writeWords}` : ''} — click to switch account`}
-        aria-haspopup="listbox"
-        aria-expanded={open}
-        onClick={() => { setSwitchErr(''); setOpen((o) => !o) }}
-      >
-        {body}
-      </button>
-      {open && (
-        <ControlBoundary fallback={<span role="status" className="absolute top-full z-50 border bg-card p-2">Loading accounts… Settings can switch them too.</span>}>
-          <TenantList tenants={tenants} active={activeTenant} switching={switching} error={switchErr} onSwitch={switchTenant} onClose={() => setOpen(false)} />
-        </ControlBoundary>
-      )}
-      {switchErr && !open && <span role="alert" className="text-crit">{switchErr}</span>}
-    </span>
-    {permission}
+      <span className="frame-tenant" onKeyDown={onMenuKey}>
+        <button
+          ref={chipRef}
+          type="button"
+          className="frame-conn"
+          aria-haspopup="true"
+          aria-expanded={open}
+          // Read again, so a connection added a moment ago is in the list.
+          onClick={() => { setSwitchErr(''); if (!open) readStatus(); setOpen(!open) }}
+        >
+          {body}
+        </button>
+        {open && (
+          <ControlBoundary fallback={<span role="status" className="frame-tenant-wait">Loading accounts… If this stays, reload the page.</span>}>
+            {/* A server with one key and no saved connections still has the one it runs on. */}
+            <TenantList key={moves} tenants={tenants.length ? tenants : [{ id: activeTenant, label: shownName || 'This connection' }]} active={activeTenant} switching={switching} error={switchErr}
+              onSwitch={switchTenant} onSwitchAccount={switchAccount} onClose={() => setOpen(false)} />
+          </ControlBoundary>
+        )}
+        {switchErr && !open && <span role="alert" className="text-crit">{switchErr}</span>}
+      </span>
     </span>
   )
 }

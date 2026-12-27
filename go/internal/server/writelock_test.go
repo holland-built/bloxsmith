@@ -125,9 +125,8 @@ func TestWriteRefusedByDefault(t *testing.T) {
 	for _, tc := range []struct{ method, path string }{
 		{"POST", "/api/csp/assets/apply"},
 		{"POST", "/api/dns/records"},
-		{"DELETE", "/api/dns/records/some-id"},
-		{"DELETE", "/api/ipam/addresses/some-id"},
-		{"DELETE", "/api/edit/dns_zone/some-id"},
+		{"POST", "/api/made/delete"},
+		{"PATCH", "/api/edit/dns_zone/some-id"},
 		{"POST", "/api/selfservice/allocate"},
 		{"POST", "/api/block-domain"},
 		{"POST", "/api/actions/some-id/status"},
@@ -247,8 +246,7 @@ func TestDryFormPreviewPassesReadOnlyLock(t *testing.T) {
 		{"POST", "/api/desk/run", `{"dry":false}`},
 		{"PATCH", "/api/edit/subnet/some-id", `{"dry":false}`},
 		// Deletes, writes with no preview and blocking a domain stay locked.
-		{"DELETE", "/api/edit/subnet/some-id", `{"dry":true}`},
-		{"DELETE", "/api/dns/records/some-id", `{"dry":true}`},
+		{"POST", "/api/made/delete", `{"dry":false}`},
 		{"POST", "/api/csp/assets/apply", `{"dry":true}`},
 		{"POST", "/api/block-domain", `{"dry":true}`},
 	} {

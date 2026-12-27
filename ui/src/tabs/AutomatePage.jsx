@@ -154,7 +154,8 @@ export default function AutomatePage() {
   return (
     <div className="w-full px-6 py-5 flex flex-col gap-4">
       <PageTitle id="automate-page-title">{pageTitle}</PageTitle>
-      <div className="job-page flex flex-col gap-4">
+      {/* A zone's records are the page's main list, as wide as the page (UX round 5, B 1). */}
+      <div className={`job-page flex flex-col gap-4${hp.job === 'records' ? ' job-page-wide' : ''}`}>
         {quickForm}
         {!quickForm && <ReadOnlyNote ro={ro} what="Preview works, because it changes nothing. Build, Apply, Delete and Remove are off." />}
         {/* The longer forms: not fetched while only step-by-step jobs were open. */}

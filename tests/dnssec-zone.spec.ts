@@ -1,4 +1,4 @@
-import { test, expect } from './fixtures';
+import { test, expect, setRefreshEvery } from './fixtures';
 import { dataPayload, installBaselineWorld } from './page-fixtures';
 
 test.use({ timezoneId: 'UTC', locale: 'en-US', viewport: { width: 1440, height: 900 } });
@@ -34,7 +34,7 @@ for (const failed of [false, true]) {
     });
     await page.goto('/#dns');
     const list = page.locator('.quick-zones');
-    await expect(list.getByRole('columnheader')).toHaveText(['Zone', 'View', 'DNSSEC', 'State', 'Action']);
+    await expect(list.getByRole('columnheader')).toHaveText(['Zone', 'View', 'Cache time', 'DNSSEC', 'State', 'Actions']);
     const row = list.getByRole('row').filter({ hasText: 'External' });
     const other = list.getByRole('row').filter({ hasText: 'Internal' });
     await expect(other.getByRole('cell', { name: 'Not signed' })).toBeVisible();
@@ -52,20 +52,14 @@ for (const failed of [false, true]) {
     await check(row);
     await page.clock.fastForward(61_000);
     await expect(list.locator('[data-via]')).toContainText(via.why);
-    await row.getByRole('link').click();
+    await row.getByRole('link').first().click();
     const item = page.locator('[data-item-page="zone"]');
     await check(item);
     await expect(item.locator('[data-via]')).toContainText(via.why);
     await page.goBack();
-    await page.getByRole('tab', { name: 'Zone details' }).click();
-    const details = page.locator('[data-panel-id="dns-zones"]');
-    const external = details.locator('[data-ev-row]').filter({ hasText: 'External' });
-    await expect(external).toContainText('DNSSEC signed');
-    await external.click();
-    await expect(details.locator('.dns-zone')).toContainText(failed ? "Couldn't read key status" : 'ZSK 198 Retired');
-    await expect(details.locator('[data-via]')).toContainText(via.why);
-    await page.getByRole('tab', { name: 'Zones', exact: true }).click();
-    await other.getByRole('link').click();
+    await check(row);
+    await expect(list.locator('[data-via]')).toContainText(via.why);
+    await other.getByRole('link').first().click();
     await expect(item).toContainText('Not signed');
     await expect(item).not.toContainText('KSK');
     expect(reads).toEqual(['GET ' + signed.id]);
@@ -152,7 +146,7 @@ test('automatic key refresh keeps the last state until the new answer and respec
   await expect(row).toContainText('KSK 105 Active');
   release();
   await expect(row).toContainText('KSK 105 Retired');
-  await page.getByLabel('Automatic refresh').selectOption('off');
+  await setRefreshEvery(page, 'Off');
   await page.clock.fastForward(301_000);
   await page.waitForTimeout(400);
   expect(reads).toBe(2);

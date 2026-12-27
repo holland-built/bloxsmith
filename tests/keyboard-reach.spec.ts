@@ -93,8 +93,10 @@ async function expectPaintsOnFocus(target: Locator, where: string) {
 // Every tab whose filter controls came from the shared class string, not only the
 // seven the first draft covered: Editor and SelfService each define their own
 // `inputCls` from the same source and were missed.
+// Overview has no filter: its one control was the refresh menu in the footer, now a
+// button in the top bar (ux-round6.spec.ts). Edit asks for the kind first.
 const FILTER_TABS = [
-  'overview', 'network', 'infra', 'assets', 'audit', 'incidents', 'dns',
+  'network', 'infra', 'assets', 'audit', 'incidents', 'dns',
   'automate?job=edit', 'automate?job=ip&more=1', 'automate',
 ];
 
@@ -103,6 +105,11 @@ for (const tab of FILTER_TABS) {
     await page.goto(`/#${tab}`);
     // The same second-fetch wait drilldown.spec.ts documents at length: a tab's
     // panels are not in the DOM until its own /api/data resolves.
+    if (tab === 'automate?job=edit') {
+      await page.getByRole('button', { name: 'DNS zone', exact: true }).click({ timeout: 20_000 });
+      const next = page.getByRole('button', { name: 'Next', exact: true });
+      if (await next.isVisible()) await next.click();
+    }
     const controls = page.locator('input:visible, select:visible');
     await expect(controls.first()).toBeVisible({ timeout: 20_000 });
 
@@ -117,17 +124,16 @@ for (const tab of FILTER_TABS) {
   });
 }
 
-test('infra: the status-filter chip is a keyboard button and clears on Enter', async ({ page }) => {
+test('infra: the status filter clears from the keyboard', async ({ page }) => {
   await page.goto('/#infra?status=offline');
 
-  const chip = page.getByRole('button', { name: /^status: offline$/ });
+  const chip = page.locator('[data-landing-filter]').getByRole('button', { name: 'Clear filter' });
   await expect(chip).toBeVisible({ timeout: 20_000 });
 
-  // The chip carries `outline-none` like every other control here, so without
-  // FOCUS_RING it would be a perfectly reachable button that shows nothing when
+  // Without a focus ring it would be a perfectly reachable button that shows nothing when
   // you reach it. The first draft only checked reachability and passed either
   // way.
-  await expectPaintsOnFocus(chip, 'infra status chip');
+  await expectPaintsOnFocus(chip, 'infra status filter');
 
   await chip.focus();
   await page.keyboard.press('Enter');
@@ -186,7 +192,7 @@ const hostAppsBox = (page: import('@playwright/test').Page) =>
 test('infra: a table whose rows overflow is a tab stop, shows focus, and scrolls on End', async ({ page }) => {
   await page.route('**/api/csp/onprem-hosts', (route) => route.fulfill({ json: hostApps(40) }));
   await page.goto('/#infra');
-  await page.getByRole('tab', { name: /^Hosts/ }).click();
+  await page.getByRole('tab', { name: /^Health/ }).click();
   const box = hostAppsBox(page);
   await expect(box.getByText('baseline-host-00')).toBeVisible({ timeout: 20_000 });
   // The premise: 40 rows do not fit. Without this the rest proves nothing.
@@ -213,7 +219,7 @@ test('infra: a table that fits is not given a tab stop', async ({ page }) => {
   // One row, from the baseline world. Guards the other direction: a stop on
   // every table, scrolling or not, would be one more Tab press per panel.
   await page.goto('/#infra');
-  await page.getByRole('tab', { name: /^Hosts/ }).click();
+  await page.getByRole('tab', { name: /^Health/ }).click();
   const box = hostAppsBox(page);
   await expect(box.getByText('baseline-onprem-a')).toBeVisible({ timeout: 20_000 });
   expect(await box.evaluate((el) => el.getAttribute('tabindex'))).toBeNull();
@@ -229,7 +235,7 @@ test('infra: the tab stop follows the rows when spacing changes without a render
   // also passed here.
   await page.route('**/api/csp/onprem-hosts', (route) => route.fulfill({ json: hostApps(9) }));
   await page.goto('/#infra');
-  await page.getByRole('tab', { name: /^Hosts/ }).click();
+  await page.getByRole('tab', { name: /^Health/ }).click();
   const box = hostAppsBox(page);
   await expect(box.getByText('baseline-host-00')).toBeVisible({ timeout: 20_000 });
   const overflow = () => box.evaluate((el) => el.scrollHeight - el.clientHeight);

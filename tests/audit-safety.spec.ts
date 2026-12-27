@@ -1,7 +1,7 @@
 import { pickOption } from './pick-option';
 import type { Page, Route } from '@playwright/test';
 import { test, expect, openSettings as openSheet } from './fixtures';
-import { FIXED_NOW, installBaselineWorld, openTask } from './page-fixtures';
+import { FIXED_NOW, installBaselineWorld, openTask, addressItem, recordItem } from './page-fixtures';
 import { goToWizardStep } from './wizard-helpers';
 
 // The safety and honest-results audit: a destructive press always has a separate
@@ -17,7 +17,7 @@ const SUBNET = { id: 'subnet1', address: '10.0.0.0', cidr: 24, name: 'sub' };
 const RECORD = { id: 'rec-1', type: 'A', name_in_zone: 'www', ttl: 300, dns_rdata: '192.0.2.10', comment: 'web' };
 const ADDRESS = { id: 'ipam/address/1', address: '10.0.0.5', state: 'used', name: 'host-1', comment: 'lab' };
 const rowOf = (scope: ReturnType<Page['locator']>, text: string) =>
-  scope.locator('.rounded-surface.border.border-border.p-2').filter({ hasText: text });
+  scope.locator('[data-record-row], .rounded-surface.border.border-border.p-2').filter({ hasText: text });
 // A DNS record's Delete is inside its Edit.
 async function askDelete(row: ReturnType<Page['locator']>) {
   await row.getByRole('button', { name: 'Edit', exact: true }).click();
@@ -31,7 +31,7 @@ async function stubDelete(page: Page) {
   const live: Record<string, unknown>[] = [];
   await page.route('**/api/made/delete', (route) => {
     const b = route.request().postDataJSON();
-    if (b.dry) return json(route, { ok: true, dry_run: true, label: b.id, made: false, changed: false, gone: false, blocked: '', confirm: 'code-1' });
+    if (b.dry) return json(route, { ok: true, dry_run: true, label: b.kind === 'dns_zone' ? ZONE.fqdn : b.id, item: b.kind === 'address' ? addressItem(ADDRESS) : recordItem(RECORD), made: false, changed: false, gone: false, blocked: '', confirm: 'code-1' });
     live.push(b);
     return json(route, { ok: true, already_gone: false });
   });
@@ -68,7 +68,7 @@ const VAULT = {
 async function openSettings(page: Page, status: unknown = VAULT) {
   await page.route('**/api/vault/status*', (r) => json(r, status));
   await page.goto('/#overview');
-  await openSheet(page);
+  await openSheet(page, 'Connections');
   const sheet = page.getByRole('dialog', { name: 'Settings' });
   await expect(sheet).toBeVisible();
   return sheet;
@@ -157,7 +157,7 @@ test('2. a delete check that lands after switching item never arms the delete', 
   await page.route('**/api/made/delete', async (route) => {
     checks += 1;
     await held;
-    await json(route, { ok: true, dry_run: true, label: 'zone-1', made: true, changed: false, gone: false, blocked: '', confirm: 'code-1' });
+    await json(route, { ok: true, dry_run: true, label: 'lab.example.com.', made: true, changed: false, gone: false, blocked: '', confirm: 'code-1' });
   });
   await page.goto('/#editor?type=dns_zone&id=zone-1');
   await page.getByRole('button', { name: 'Delete DNS zone' }).click();
@@ -289,9 +289,11 @@ test('11. a failed tenant remove says why', async ({ page }) => {
 
 test('11. a failed tenant switch says why', async ({ page }) => {
   await page.route('**/api/vault/active', (r) => json(r, { ok: false, error: 'that key no longer works' }));
-  const sheet = await openSettings(page);
-  await sheet.getByRole('button', { name: /○\s*Example Lab/ }).click();
-  await expect(sheet.getByRole('alert').filter({ hasText: 'that key no longer works' })).toBeVisible();
+  await page.route('**/api/vault/status*', (r) => json(r, VAULT));
+  await page.goto('/#overview');
+  await page.locator('.calm-side button.frame-conn').click();
+  await page.getByRole('option', { name: 'Example Lab', exact: true }).click();
+  await expect(page.locator('.calm-side').getByRole('alert').filter({ hasText: 'that key no longer works' })).toBeVisible();
 });
 
 for (const [name, open, text, action] of [
@@ -336,8 +338,6 @@ test('14. form results are announced', async ({ page }) => {
   const sheet = await openSettings(page);
   await sheet.getByRole('button', { name: 'Test active connection' }).click();
   await expect(sheet.getByRole('status').filter({ hasText: 'Connected' })).toBeVisible();
-  await pickOption(sheet.getByLabel('Active Infoblox account'), 'a2');
-  await expect(sheet.getByRole('alert').filter({ hasText: 'refused' })).toBeVisible();
   await sheet.getByRole('button', { name: 'Integrations', exact: true }).click();
   await sheet.getByLabel('Axur API key').fill('token');
   await sheet.getByRole('button', { name: 'Save Axur key' }).click();
@@ -346,6 +346,11 @@ test('14. form results are announced', async ({ page }) => {
   await sheet.getByLabel('Kentik API token').fill('token');
   await sheet.getByRole('button', { name: 'Save Kentik login' }).click();
   await expect(sheet.getByRole('status').filter({ hasText: 'Kentik login saved.' })).toBeVisible();
+  // An Infoblox account that will not switch, from the left menu's account button.
+  await page.keyboard.press('Escape');
+  await page.locator('.calm-side button.frame-conn').click();
+  await page.getByRole('option', { name: 'Two', exact: true }).click();
+  await expect(page.locator('.calm-side').getByRole('alert').filter({ hasText: 'Two: refused' })).toBeVisible();
 });
 
 test('14. record results and errors are announced', async ({ page }) => {
@@ -377,7 +382,7 @@ async function holdCheck(page: Page, id: string) {
   await page.route('**/api/made/delete', async (route) => {
     const b = route.request().postDataJSON();
     if (b.id === id) { gate.started++; await gate.held; }
-    return json(route, { ok: true, dry_run: true, label: b.id, made: false, changed: false, gone: false, blocked: '', confirm: `code-${b.id}` });
+    return json(route, { ok: true, dry_run: true, label: b.id, item: b.kind === 'address' ? addressItem(b.id === ADDR_A.id ? ADDR_A : ADDR_B) : recordItem(b.id === REC_A.id ? REC_A : REC_B), made: false, changed: false, gone: false, blocked: '', confirm: `code-${b.id}` });
   });
   return gate;
 }

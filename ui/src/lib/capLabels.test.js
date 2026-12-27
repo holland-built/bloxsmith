@@ -44,14 +44,14 @@ import { fileURLToPath } from 'node:url'
 const HERE = path.dirname(fileURLToPath(import.meta.url))
 const NETWORK = fs.readFileSync(path.join(HERE, '..', 'tabs', 'Network.jsx'), 'utf8')
 
-test('the fullest-networks list is handed every matching row, so its count line is the true one', () => {
-  // The shared list (EvidenceList.jsx) shows 25 and says "25 of N" over the
-  // rows it is GIVEN, so a cut on the way to it is one nothing can label.
-  assert.match(NETWORK, /const rows = useMemo\(\(\) => networkRows\(filtered, /, 'the rows are every filtered network')
-  assert.match(NETWORK, /\n {10}rows=\{unused \? rows\.map\([^\n]*\) : rows\}/, 'and the list gets all of them')
-  // An assignment or a call, not the bare word: prose about the old code may quote it.
-  assert.doesNotMatch(NETWORK, /=\s*(?:filtered|base|subnets)\.slice\(/, 'nothing may cut the rows before the list counts them')
-  assert.doesNotMatch(NETWORK, /EXHAUSTION_CAP/, 'the old 150-row cut is gone')
+test('the network list counts every matching row, so its count line is the true one', () => {
+  // MoreRows says "Showing 7 of N" over the total it is GIVEN, so the total has
+  // to be taken before the list is cut to what is shown.
+  const LIST = fs.readFileSync(path.join(HERE, '..', 'tabs', 'NetworkList.jsx'), 'utf8')
+  assert.match(LIST, /const rows = useMemo\(\(\) => networkRows\(atLeast\(base, minUtil\), /, 'the rows are every network asked for')
+  assert.match(LIST, /<MoreRows [^\n]*total=\{found\.length\}/, 'and the count is of all that match')
+  assert.match(LIST, /const visible = unused \? found : found\.slice\(/, 'the one cut is what is on screen')
+  assert.equal(LIST.split('.slice(').length, 2, 'nothing else may cut the rows')
 })
 
 test('the IPAM spaces panel states the denominator its top-12 was taken from', () => {

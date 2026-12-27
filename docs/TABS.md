@@ -17,23 +17,37 @@ Open an item from search to edit or delete it where supported.
 
 Search, the magnifying glass at the top, finds pages, addresses, networks and names. It also takes a question for the AI. Type the name of a page and press Enter to open it. A job's name, such as Reserve an IP, opens the page where that job starts, not a form.
 
-### Parts and settings
+### The top bar
 
-The last button at the top opens Parts and settings.
+The same on every page, left to right.
 
-1. Tick or untick Dashboard, Automation and Reports. Unticked, a part leaves the menu, and the server refuses its reads and changes. Nothing is deleted. The last one left cannot be unticked.
-2. Look picks light, dark, or Auto, which follows your computer.
-3. Settings holds everything else. Settings > Parts has the same ticks.
+| Item | What it does |
+|---|---|
+| Search | Looks up an address, a network or a name. |
+| Updated | Says when data last arrived. |
+| Refresh | Reloads the page's data now. |
+| The arrow beside Refresh | Sets how often it reloads by itself: 30 sec, 1 min, 5 min, 15 min or Off. |
+| Help | Explains the page you are reading. |
 
 Use the tabs along the top of a page to switch between groups of panels.
 
-With Automation unticked, the buttons that change Infoblox on the other pages are off too, and say so.
+### Account and Settings
+
+Press your account name in the left menu to see every account you can switch to. A long list has a box to filter it. Under the name is whether this account takes changes: Changes allowed, Look only, or Can't tell.
+
+Settings opens on General.
+
+1. Look picks light, dark, or Auto, which follows your computer.
+2. Density picks Comfortable, or Compact to fit more rows on screen.
+3. Settings > General > Parts turns whole parts on or off. Tick or untick Dashboard, Automation and Reports. Unticked, a part leaves the menu, and the server refuses its reads and changes. Nothing is deleted. The last one left cannot be unticked.
+
+With Automation unticked, the buttons that change Infoblox on the other pages are off too, and say so. When an update is ready or did not finish, Settings says so in the left menu.
+
+Settings > General > What these controls do names every control and links to Your first 10 minutes and Words used in Bloxsmith.
 
 ### The line at the bottom
 
-On the left is when data last arrived, with the choice of how often a page reloads and a round arrow that reloads it now. On the right is how the page was read, with the Infoblox MCP or the normal API and why, and whether this account takes changes: Changes allowed, Look only, or Can't tell.
-
-The question mark at the top explains the page you are reading. Settings > Appearance > What these controls do names every control and links to Your first 10 minutes and Words used in Bloxsmith.
+It says how the page was read, with the Infoblox MCP or the normal API, and why.
 
 Bloxsmith is made for a computer screen, not a phone.
 
@@ -136,7 +150,7 @@ What it can change: Look only. It shows the latest network and security readings
 1. Read the first line. It says what was found, and what could not be checked.
 2. Read what is new since yesterday.
 3. Open a count under Open Issues.
-4. Review the networks with the fewest free addresses.
+4. Review the networks with the fewest free addresses. Press Used % to put the fullest first.
 5. Check servers and DNS zones that need attention.
 
 The counts follow the same rules as Overview. Services, incidents and licenses are checked on Overview, so this page never says they are fine. New since yesterday compares today with the last full reading this browser kept on an earlier day. The first time, it says Nothing to compare with yet. It says Not compared when a list could not be read in full. Copy and Print include every line, also the ones a table on the screen leaves out.
@@ -157,7 +171,11 @@ What it can change: Changes your Infoblox. Choose Reserve next free on a network
 
 1. Type part of a name, address or site in Filter networks. The fullest networks come first.
 2. Press a network's address to open its own page: how full it is, its site and IP space, and Reserve an IP, Add a DHCP range and Edit.
-3. For sorts, sites and tiny networks, open Every network under the table.
+3. Press a heading to sort by it, and again to turn the order round. The box beside the filter keeps one site or cloud. Show 25 more, Show all, Show tiny networks and Show unused networks are under the table.
+
+The ••• at the end of a row reserves the next free address or returns one. To see a network's IP space, open the network. Overlapping network means the same range is in more than one IP space: open it to see which one, and choose Reserve an IP there.
+
+Use is amber from 70% full and red from 90%. A network nobody measured says Not known and stays at the bottom whichever way you sort.
 
 The menu calls this page Addresses. Show unused networks lists networks with no addresses taken apart from the first and last address. It checks IPv4 networks with at least four addresses. While it is on, the list uses its own Next and Previous buttons.
 
@@ -167,7 +185,7 @@ Cloud: planned vs built compares a planned network with discovered cloud network
 
 DHCP Leases lists the addresses devices have borrowed. DHCP Requests counts requests for today and the last 30 complete days. Two servers in a pair can both answer a request, so the count can be higher than the number of devices.
 
-The small /29 to /32 links are hidden unless you tick their box. Full-network warning counts still include them.
+Tiny networks, 8 addresses or fewer (/29 to /32), are hidden until you press Show tiny networks. The button says how many of them are nearly full.
 
 ## DNS
 
@@ -177,17 +195,17 @@ What it can change: Changes your Infoblox. Choose Add record beside a zone, ente
 
 ### How do I check a DNS problem?
 
-1. Read Failed lookups and DNS Answers.
+1. Read Failed lookups under Zones and DNS Answers under Traffic.
 2. Pick the time period you need in Failed lookups.
-3. Find the zone in DNS zones and open it. Edit its records opens Edit DNS record on that zone.
+3. Find the zone in the list and press View records to see its records in that DNS view. The zone's name opens its settings.
 
-Open Zones for Failed lookups and Traffic for DNS Answers.
+Zones with a problem come first. State says what the problem is. Not checked means the zone publishes no cache time, so the checks never ran. Press a heading to sort by it, and again to turn the order round. The box beside the filter keeps one DNS view or cloud.
 
-Compare views appears when a zone exists in more than one view. Choose the zone and two views. Press Compare to see missing records and different values or cache times.
+Compare views, under the list, appears when a zone exists in more than one view. Choose the zone and two views. Press Compare to see missing records and different values or cache times.
 
 Failed lookups leads the page with the names that failed most. Open a name to see how often it failed, and the reasons. The reasons cover every name in the period, because Infoblox gives no reason for a single name. A note says which records were counted. No readings means Infoblox had no measurements for the period; it does not prove there were no failures.
 
-Zone problems counts each kind of problem, and pressing one lists its zones. Zone signing checks public names. Internal and reverse zones are counted separately. DNS Services, Blocklist zones and Load-balanced names show the related services and settings.
+Zone problems, under Other lists, counts each kind of problem, and pressing one lists its zones. Zone signing checks public names. Internal and reverse zones are counted separately. DNS Services, Blocklist zones and Load-balanced names show the related services and settings.
 
 Bloxsmith reads up to 5,000 zones at once. On a larger account the page says there may be more.
 
@@ -223,7 +241,7 @@ These changes use the Infoblox API because the MCP has no manage or unmanage too
 
 Address searches use a managed-only list covering the last seven days. The page states that limit; choosing Unmanaged for an address search cannot provide an unmanaged inventory.
 
-This page refreshes when you ask, so the table stays still while you read it. Use the round arrow at the bottom for a new reading.
+This page refreshes when you ask, so the table stays still while you read it. Use Refresh in the top bar for a new reading.
 
 <a id="servers-and-services"></a>
 
@@ -235,11 +253,13 @@ What it can change: Look only. It shows health, recent jobs and loaded settings.
 
 ### How do I check a server?
 
-1. Look at the list. Servers with a problem come first: Not online in red, Review, Unknown or a stopped service in amber.
+1. Look at the list. Servers with a problem come first: Not online in red, Review, Unknown or a stopped service in amber. The count keeps warnings, such as high memory, apart from servers that are not online.
 2. Select a server's name to open its own page: location, IP, NAT IP, version, when it was checked, services not running and its saved settings.
-3. Check Host Status and Service Health for related problems. Open them by name under the list.
+3. Check Host Status and Service Health for related problems. They are under Health.
 
-Host Status shows CPU and memory when Infoblox reports them. A missing reading says Not checked. Host Apps lists the apps on each server. Jobs lists recent work. DFP Services lists DNS forwarding services and their reported state.
+Press a heading to sort by it, and again to turn the order round. The box beside the filter keeps one type of server. A server's IP address looks up that address.
+
+Host Status shows CPU and memory when Infoblox reports them. A missing reading says Not checked. Host Apps counts the apps on each server. Jobs lists recent work. DNS forwarding proxies lists those services and their reported state. All of these are under Health.
 
 <a id="security-events"></a>
 
@@ -291,7 +311,7 @@ Suggested actions lists Infoblox actions, open ones first. Choose Change status 
 
 ## History
 
-What it is for: See who changed what, in the last 24 hours or yesterday.
+What it is for: See who changed what, in the last 24 hours, today or yesterday.
 When to use it: Use it when you need to trace a recent change.
 What it can change: Look only. To undo a job, open Made in Bloxsmith.
 
@@ -300,12 +320,15 @@ What it can change: Look only. To undo a job, open Made in Bloxsmith.
 1. Read the line above the list. It says how much of the day is covered and what people deleted.
 2. Find the kind of item, such as DNS zone. Changes stand under it, newest first.
 3. Press Show all to see the rest, or type a name in Find a change.
+4. Press a change to see everything recorded about it, with its audit ID to copy.
 
 ### Who changed something yesterday?
 
 1. Press **Yesterday**. It covers midnight to midnight on your own clock.
 2. Read who, what and when, and the result.
 3. Use Find a change for a name.
+
+Press **Today** for changes since midnight on your own clock. It says partial when the list does not go back that far. After midnight, a list read the day before says when it was read; press Refresh. Identity not recorded means Infoblox recorded no name or ID for the item.
 
 Choose a person to filter their changes. Open an item by name when Infoblox supplies it. A line above the list says when part of the day could not be read. Activity in Bloxsmith opens the log of what was done here.
 
@@ -660,7 +683,7 @@ What it can change: Look only. It reads your Infoblox Portal and changes nothing
 ### How do I read a report?
 
 1. Open Settings > Allow changes and turn on Show the Grid health report for the current account. This switch works for look only accounts too.
-2. Leave Reports ticked in Settings > Parts, then open Grid health in the Reports row.
+2. Leave Reports ticked in Settings > General, then open Grid health in the Reports row.
 3. Read the five counts, the verdict and the problems, highest first. Each problem lists the first 50 affected items and says how many more there are.
 4. Review older or mixed NIOS releases for all Grids. Under Grid checks, pick one connected Grid. A single Grid opens automatically. A Grid with no online member says Not connected. Use the account’s API key for these checks.
 5. Look for failed services, database use, backup settings, DNS and sign-in risks, time and log settings, and expired licenses or renewals due within 90 days. An idle backup does not tell you when one last worked. The Portal’s normal API carries these reads because the MCP does not offer Grid WAPI pass-through.

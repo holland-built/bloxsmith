@@ -1,6 +1,11 @@
 package server
 
-import "testing"
+import (
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"testing"
+)
 
 func TestOnlyCriticalHighKeepsMatchingEventsAndLeavesCacheAlone(t *testing.T) {
 	events := []map[string]any{
@@ -44,5 +49,41 @@ func TestOnlyCriticalHighKeepsAFailedReadFailed(t *testing.T) {
 func TestHubSecurityListAllCoversTheCountCap(t *testing.T) {
 	if hubSecurityListAll != 5000 {
 		t.Fatalf("hubSecurityListAll = %d; it must equal the 5,000 events FetchHubSecurity counts", hubSecurityListAll)
+	}
+}
+
+// The page lists the newest 50, and ?list=all lists every event counted, for
+// the Requests filter (UX round 5). Both say the same counts.
+func TestHubSecurityListAllRoute(t *testing.T) {
+	rows := make([]map[string]any, 120)
+	for i := range rows {
+		rows[i] = map[string]any{"qname": fmt.Sprintf("n%d.example.", i), "severity": "LOW", "policy_action": "BLOCK"}
+	}
+	up := &countingUpstream{calls: map[string]int{}, respond: func(w http.ResponseWriter, r *http.Request) bool {
+		if r.URL.Path != "/api/dnsdata/v2/dns_event" {
+			return false
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(map[string]any{"result": rows})
+		return true
+	}}
+	h, _ := newCachedChassis(t, up)
+	for path, want := range map[string]int{"/api/hub/security": 50, "/api/hub/security?list=all": 120, "/api/hub/security?severity=high": 0} {
+		rr := get(h, path)
+		var body struct {
+			Events   []map[string]any `json:"events"`
+			Returned int              `json:"returned"`
+			Counted  int              `json:"counted"`
+		}
+		if err := json.Unmarshal(rr.Body.Bytes(), &body); err != nil {
+			t.Fatal(err)
+		}
+		if rr.Code != 200 || len(body.Events) != want || body.Returned != want || body.Counted != 120 {
+			t.Errorf("%s: HTTP %d, %d events, returned %d, counted %d; want %d of 120", path, rr.Code, len(body.Events), body.Returned, body.Counted, want)
+		}
+	}
+	// One read behind all three, so a filter searches the events that were counted.
+	if n := up.calls["/api/dnsdata/v2/dns_event"]; n != 1 {
+		t.Errorf("dns_event was read %d times, want 1", n)
 	}
 }

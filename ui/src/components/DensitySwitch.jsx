@@ -5,10 +5,6 @@ import SegmentedControl from './ax/SegmentedControl.jsx'
 // that persist, so a second shape would imply a second kind of thing. Two cells
 // instead of three, because density has no "system" to defer to.
 //
-// Like ThemeSwitch it lives in its own file and has two homes — the header bar
-// at desk widths, and the Settings sheet below `lg` where the header folds it
-// away — so neither can be the "real" one that gets fixed while the other rots.
-//
 // The icons say what the control does rather than naming it: three rows with
 // air around them, three rows without. Same 24-box, same stroke weight, same
 // three lines — only the spacing differs, which is the only thing the setting
@@ -32,6 +28,6 @@ export default function DensitySwitch({ className = 'flex' }) {
   return <SegmentedControl className={className} label="Density" value={density} onChange={setDensity}
     options={DENSITIES.map(id => {
       const Icon = ICONS[id]
-      return { value: id, icon: <Icon />, label: `${LABELS[id]} density`, title: `${LABELS[id]} spacing` }
+      return { value: id, icon: <><Icon /><span>{LABELS[id]}</span></>, label: `${LABELS[id]} density`, title: `${LABELS[id]} spacing` }
     })} />
 }

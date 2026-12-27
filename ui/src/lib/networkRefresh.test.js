@@ -28,13 +28,15 @@ test('IP spaces only labels displayed held data as from before', () => {
   assert.equal(check(null), false)
   assert.equal(check({ status: 'ok' }, true), false)
 })
-test('a failed refresh over an empty subnet list shows the failure, not "No subnets" (#502)', () => {
-  const check = (subnetsStatus, readFailed) => expression(/const listFailed = ([^\n]+)/, { subnetsStatus, readFailed })
+test('a failed refresh over an empty network list shows the failure, not "No networks" (#502)', () => {
+  const list = readFileSync(new URL('../tabs/NetworkList.jsx', import.meta.url), 'utf8')
+  const failed = list.match(/const listFailed = unused \? !!unusedApi\.error : ([^\n]+)/)?.[1]
+  assert.ok(failed)
+  const check = (subnetsStatus, readFailed) => new Function('subnetsStatus', 'readFailed', `return !!(${failed})`)(subnetsStatus, readFailed)
   assert.equal(check('empty', true), true)
   assert.equal(check('ok', true), true)
   assert.equal(check('error', false), true)
   assert.equal(check('ok', false), false)
-})
-test('an empty subnet list after a failed refresh says unavailable in the body too, matching the top line', () => {
-  assert.match(source(), /\) : base\.length === 0 \? \(\n\s+listFailed && !unused \? <FeedUnavailable label="Couldn't load Networks"/)
+  // The body asks that before it asks whether there are any rows, so it matches the count line.
+  assert.match(list, /: listFailed && !listed\.length \? <FeedUnavailable [^\n]*\n\s+: !base\.length \? <Empty>/)
 })

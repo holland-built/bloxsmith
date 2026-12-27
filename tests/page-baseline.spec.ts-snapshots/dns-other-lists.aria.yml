@@ -1,4 +1,38 @@
 - tabpanel "Other lists":
+  - heading "Zone problems" [level=2]
+  - 'button "About: Zone problems"': "About: ⓘ"
+  - text: Issues by kind
+  - list "Zone issues by kind":
+    - listitem:
+      - 'button "cache time too short: 1 zone. Show them."'
+  - term: Forward
+  - definition: "2"
+  - term: Reverse
+  - definition: "0"
+  - term: Unusual settings
+  - definition: "1"
+  - heading "Zone signing" [level=2]
+  - text: 1 not signed
+  - 'button "About: Zone signing"': "About: ⓘ"
+  - term: Not signed
+  - definition: "1"
+  - term: Signed
+  - definition: "1"
+  - term: Signed share
+  - definition: /\d+\.\d+%/
+  - term: Internal
+  - definition: "1"
+  - table:
+    - rowgroup:
+      - row "Zone View":
+        - columnheader "Zone"
+        - columnheader "View"
+    - rowgroup:
+      - row "other.example. baseline-view":
+        - cell "other.example.":
+          - link "other.example.":
+            - /url: "#dossier?kind=zone&q=other.example.&id=dns%2Fauth_zone%2Fbaseline-2"
+        - cell "baseline-view"
   - heading "Blocklist zones" [level=2]
   - text: 1 zone
   - 'button "About: Blocklist zones"': "About: ⓘ"

@@ -48,10 +48,9 @@ const menu = (page: Page) => page.getByRole('menu');
 const names = (page: Page) => menu(page).getByRole('menuitem');
 
 const spaceLink = (page: Page) => page.locator('a[data-item-link="space"]', { hasText: 'Baseline Space' }).first();
-// The fullest network, 10.30.0.0/24, is the one beside the list on arrival.
-const networkLink = (page: Page) => page.getByRole('region', { name: '10.30.0.0/24 details' }).locator('a[data-item-link="network"]');
+const networkLink = (page: Page) => page.locator('.quick-nets a[data-item-link="network"]', { hasText: '10.30.0.0/24' });
 const addressLink = (page: Page) => page.locator('a[data-item-link="address"]', { hasText: '10.10.0.5' }).first();
-const zoneLink = (page: Page) => page.locator('a[data-item-link="zone"]', { hasText: 'baseline.example.' }).first();
+const zoneLink = (page: Page) => page.locator('a[data-item-link="zone"]', { hasText: 'baseline.example' }).first();
 
 async function blockLink(page: Page) {
   const panel = page.locator('[data-panel-id="network-overlaps"]');
@@ -76,7 +75,7 @@ test('right-click shows each kind its own menu', async ({ page }) => {
   await expect(names(page)).toHaveText(['Open', 'Show overlaps']);
   await page.keyboard.press('Escape');
 
-  await page.getByRole('tab', { name: /^All networks/ }).click();
+  await page.getByRole('tab', { name: /^Networks/ }).click();
   await rightClick(networkLink(page));
   await expect(names(page)).toHaveText(['Open', 'Reserve an IP', 'Reserve an IP for one device', 'Add a DHCP range', 'Edit', 'Copy']);
   await page.keyboard.press('Escape');
@@ -92,9 +91,6 @@ test('right-click shows each kind its own menu', async ({ page }) => {
   await page.keyboard.press('Escape');
 
   await page.goto('/#dns');
-  await page.getByRole('tab', { name: /^Zone details/ }).click();
-  // A zone's link is in its details since 2026-12-13: open its row first.
-  await page.locator('[data-panel-id="dns-zones"] [data-ev-row]', { hasText: 'baseline.example.' }).click();
   await rightClick(zoneLink(page));
   await expect(names(page)).toHaveText(['Open', 'Add a DNS record', 'Edit', 'Copy']);
 });
@@ -105,7 +101,7 @@ test('a held right-click stays open when released over a network link', async ({
   await rightClick(spaceLink(page));
   await expect(menu(page)).toBeVisible();
   await page.keyboard.press('Escape');
-  await page.getByRole('tab', { name: /^All networks/ }).click();
+  await page.getByRole('tab', { name: /^Networks/ }).click();
   await networkLink(page).click({ button: 'right', delay: 250 });
   await expect(names(page)).toHaveText(['Open', 'Reserve an IP', 'Reserve an IP for one device', 'Add a DHCP range', 'Edit', 'Copy']);
   await page.keyboard.press('Escape');
@@ -114,7 +110,7 @@ test('a held right-click stays open when released over a network link', async ({
 
 test('Shift+F10 opens it from the keyboard; arrows, Enter and Escape work, and Escape gives focus back', async ({ page }) => {
   await page.goto('/#network');
-  await page.getByRole('tab', { name: /^All networks/ }).click();
+  await page.getByRole('tab', { name: /^Networks/ }).click();
   const link = networkLink(page);
   await expect(link).toBeVisible();
   await link.focus();
@@ -213,7 +209,7 @@ test('address block: Open goes to its form', async ({ page }) => {
 
 test('network: Reserve an IP finds the space from the network and picks that network', async ({ page }) => {
   await page.goto('/#network');
-  await page.getByRole('tab', { name: /^All networks/ }).click();
+  await page.getByRole('tab', { name: /^Networks/ }).click();
   await pick(page, networkLink(page), 'Reserve an IP');
   const job = page.locator('[data-automate-job]:not([hidden])');
   await expect(job).toContainText('Reserve an IP');
@@ -225,7 +221,7 @@ test('network: Reserve an IP finds the space from the network and picks that net
 
 test('network: Reserve an IP for one device opens Reserve an IP on that network, locked to a device', async ({ page }) => {
   await page.goto('/#network');
-  await page.getByRole('tab', { name: /^All networks/ }).click();
+  await page.getByRole('tab', { name: /^Networks/ }).click();
   await pick(page, networkLink(page), 'Reserve an IP for one device');
   await expect(page).toHaveURL(/#automate\?job=ip&subnet=ipam%2Fsubnet%2Fbaseline-3&network=10\.30\.0\.0%2F24&reserve=1$/);
   const panel = page.locator('[data-automate-job="ip"]');
@@ -239,7 +235,7 @@ test('network: Reserve an IP for one device opens Reserve an IP on that network,
 
 test('network: Edit and Add a DHCP range open the Editor, filled in from the item page', async ({ page }) => {
   await page.goto('/#network');
-  await page.getByRole('tab', { name: /^All networks/ }).click();
+  await page.getByRole('tab', { name: /^Networks/ }).click();
   await pick(page, networkLink(page), 'Edit');
   await expect(page).toHaveURL(/#automate\?job=edit&type=subnet&id=ipam%2Fsubnet%2Fbaseline-3&q=10\.30\.0\.0$/);
 
@@ -264,9 +260,6 @@ test('address: Reserve it opens a new host in the Editor with the address filled
 
 test('DNS zone: Add a DNS record opens Add a DNS record with the zone picked; Edit opens the Editor', async ({ page }) => {
   await page.goto('/#dns');
-  await page.getByRole('tab', { name: /^Zone details/ }).click();
-  // A zone's link is in its details since 2026-12-13: open its row first.
-  await page.locator('[data-panel-id="dns-zones"] [data-ev-row]', { hasText: 'baseline.example.' }).click();
   await pick(page, zoneLink(page), 'Add a DNS record');
   await expect(page).toHaveURL(/#automate\?job=dns&zone=baseline\.example&zone_id=dns%2Fauth_zone%2Fbaseline-1$/);
   const job = page.locator('[data-automate-job]:not([hidden])');
@@ -275,9 +268,6 @@ test('DNS zone: Add a DNS record opens Add a DNS record with the zone picked; Ed
   await expect(job.getByRole('combobox', { name: 'Zone' })).toHaveValue('dns/auth_zone/baseline-1');
 
   await page.goto('/#dns');
-  await page.getByRole('tab', { name: /^Zone details/ }).click();
-  // A zone's link is in its details since 2026-12-13: open its row first.
-  await page.locator('[data-panel-id="dns-zones"] [data-ev-row]', { hasText: 'baseline.example.' }).click();
   await pick(page, zoneLink(page), 'Edit');
   await expect(page).toHaveURL(/#automate\?job=edit&type=dns_zone&id=dns%2Fauth_zone%2Fbaseline-1&q=baseline\.example$/);
 });
@@ -285,7 +275,7 @@ test('DNS zone: Add a DNS record opens Add a DNS record with the zone picked; Ed
 test('Copy puts the name on the clipboard and says Copied', async ({ page, context }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   await page.goto('/#network');
-  await page.getByRole('tab', { name: /^All networks/ }).click();
+  await page.getByRole('tab', { name: /^Networks/ }).click();
   await rightClick(networkLink(page));
   await menu(page).getByRole('menuitem', { name: 'Copy' }).click();
   await expect(menu(page).getByRole('menuitem', { name: 'Copied' })).toBeVisible();
@@ -353,7 +343,7 @@ test('Reserve an IP full form: a plain visit clears the link prefill, keeps type
 
 test('network: Add a DHCP range from a table finds the IP space from the network', async ({ page }) => {
   await page.goto('/#network');
-  await page.getByRole('tab', { name: /^All networks/ }).click();
+  await page.getByRole('tab', { name: /^Networks/ }).click();
   await pick(page, networkLink(page), 'Add a DHCP range');
   await expect(page).toHaveURL(/#automate\?job=edit&type=dhcp_range&subnet=ipam%2Fsubnet%2Fbaseline-3&network=10\.30\.0\.0%2F24$/);
   await newEditorItem(page);

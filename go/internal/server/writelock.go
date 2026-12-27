@@ -89,8 +89,6 @@ var tenantWritePaths = map[string]bool{
 // checks). Kept separate from the exact-match set because "/api/edit/" with an
 // empty id must be gated too, not fall through as a route miss.
 var tenantWritePrefixes = []string{
-	"/api/dns/records/",
-	"/api/ipam/addresses/",
 	"/api/edit/",
 }
 
@@ -238,7 +236,7 @@ var dryPreviewPosts = map[string]bool{
 // create (POST /api/edit/<type>) and update (PATCH /api/edit/<type>/<id>,
 // PATCH /api/dns/records): every Create and Update in edit.Resources, and
 // DNSRecordUpdate, return their preview before any Rest.Write (traced the same
-// day). DELETE never passes: no delete route has a preview.
+// day). DELETE never passes: the one delete is POST /api/made/delete.
 func isDryPreviewForm(method, path string) bool {
 	switch method {
 	case http.MethodPost:
@@ -284,8 +282,7 @@ func formBody(r *http.Request) map[string]any {
 // So: a state-changing verb at a tenant-write path is gated, and a GET or HEAD
 // is gated only at a path shaped like a stream (tenantWriteOnGet). Nothing that
 // can change anything is let through by this — that shape is the whole of the GET
-// exception, and every tenant-write route registered today is for POST, PATCH or
-// DELETE only.
+// exception, and every tenant-write route registered today is for POST or PATCH only.
 func requestChangesTenant(method, path string) bool {
 	if !isTenantWrite(path) {
 		return false
@@ -293,7 +290,8 @@ func requestChangesTenant(method, path string) bool {
 	if method == http.MethodGet || method == http.MethodHead {
 		return tenantWriteOnGet(path)
 	}
-	return true
+	// Answered 410 by retiredOr on every account; no handler is left to delete with.
+	return !(method == http.MethodDelete && onPathList(checkedDeletePaths, path))
 }
 
 // writeIdentity resolves WHERE a write from this request would land, as the

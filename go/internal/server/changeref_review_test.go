@@ -18,7 +18,7 @@ func TestChangeRef_QueryAcceptedOnlyOnStreams(t *testing.T) {
 		t.Fatalf("POST with query only: %d called=%v", rr.Code, s.called)
 	}
 	rr = httptest.NewRecorder()
-	h.ServeHTTP(rr, refReq("DELETE", "/api/edit/zone/z1?change_ref=CHG1", "", ""))
+	h.ServeHTTP(rr, refReq("DELETE", "/api/retag/block?change_ref=CHG1", "", ""))
 	if rr.Code != 428 {
 		t.Fatalf("DELETE with query only: %d", rr.Code)
 	}

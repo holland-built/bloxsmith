@@ -1,6 +1,6 @@
 import { pickOption } from './pick-option';
 import { test, expect } from './fixtures';
-import { openTask } from './page-fixtures';
+import { openTask, addressItem, recordItem } from './page-fixtures';
 import { expectBoundedScroll } from './scroll-box-helpers';
 import type { Page, Route } from '@playwright/test';
 
@@ -15,11 +15,8 @@ const SPACE = { id: 'space1', name: 'Default' };
 const SUBNET = { id: 'subnet1', address: '10.0.0.0', cidr: 24, name: 'sub' };
 
 function rowLocator(page: Page, rdata: string) {
-  // COUPLED TO A UTILITY CLASS, and that is a known cost. The row has no test
-  // id, so this is the only handle on it. `rounded-control` became `rounded-surface`
-  // when record cards took the surface radius, so browser locators must move
-  // with it. ui/src/lib/radiusRoles.test.js guards the source, not this file.
-  return page.locator('.rounded-surface.border.border-border.p-2').filter({ hasText: rdata });
+  // Each record is its own table body (UX round 5, B 1), with its Edit form under its row.
+  return page.locator('[data-record-row]').filter({ hasText: rdata });
 }
 
 async function stubZones(page: Page) {
@@ -33,12 +30,12 @@ async function stubIpamPickers(page: Page) {
 
 // Deletes go through Made with Bloxsmith: a check (dry), whose confirm code the
 // delete must send back. Returns the live delete bodies.
-async function stubMadeDelete(page: Page, made = false) {
+async function stubMadeDelete(page: Page, made = false, rec?: Parameters<typeof recordItem>[0] | Parameters<typeof addressItem>[0]) {
   const live: Record<string, unknown>[] = [];
   await page.route('**/api/made/delete', (route) => {
     const b = route.request().postDataJSON();
     if (b.dry) {
-      return route.fulfill({ json: { ok: true, dry_run: true, kind: b.kind, id: b.id, label: b.id, made, changed: false,
+      return route.fulfill({ json: { ok: true, dry_run: true, kind: b.kind, id: b.id, label: b.id, ...(rec && { item: 'address' in rec ? addressItem(rec) : recordItem(rec) }), made, changed: false,
         gone: false, blocked: '', confirm: 'code-1', ...(made ? { made_on: '2026-11-13T10:00:00Z' } : {}) } });
     }
     live.push(b);
@@ -113,7 +110,7 @@ test.describe('ManageRecordsPanel', () => {
     await page.goto('/#selfservice');
     await selectZone(page);
 
-    await expect(page.getByText('showing first 2, more may exist')).toBeVisible();
+    await expect(page.getByText('Showing 2 of at least 2 records')).toBeVisible();
   });
 
   test('shows "showing N of M" note when total is present', async ({ page }) => {
@@ -242,7 +239,7 @@ test.describe('ManageRecordsPanel', () => {
     await stubIpamPickers(page);
     const rec = { id: 'rec-del', type: 'A', name_in_zone: 'www', ttl: 300, dns_rdata: '192.0.2.10', comment: '' };
     await page.route('**/api/dns/records*', (route) => route.fulfill({ json: { records: [rec] } }));
-    const deletes = await stubMadeDelete(page);
+    const deletes = await stubMadeDelete(page, false, rec);
 
     await page.goto('/#selfservice');
     await selectZone(page);
@@ -267,7 +264,7 @@ test.describe('ManageRecordsPanel', () => {
     await stubIpamPickers(page);
     const rec = { id: 'rec-del2', type: 'A', name_in_zone: 'www', ttl: 300, dns_rdata: '192.0.2.11', comment: '' };
     await page.route('**/api/dns/records*', (route) => route.fulfill({ json: { records: [rec] } }));
-    const deletes = await stubMadeDelete(page);
+    const deletes = await stubMadeDelete(page, false, rec);
 
     await page.goto('/#selfservice');
     await selectZone(page);
@@ -291,7 +288,7 @@ test.describe('ManageRecordsPanel', () => {
     await stubIpamPickers(page);
     const rec = { id: 'rec-keep', type: 'A', name_in_zone: 'www', ttl: 300, dns_rdata: '192.0.2.12', comment: 'old' };
     await page.route('**/api/dns/records*', (route) => route.fulfill({ json: { records: [rec] } }));
-    const deletes = await stubMadeDelete(page);
+    const deletes = await stubMadeDelete(page, false, rec);
 
     await page.goto('/#selfservice');
     await selectZone(page);
@@ -315,7 +312,7 @@ test.describe('ManageAddressesPanel', () => {
     await stubIpamPickers(page);
     const addr = { id: 'ipam/address/1', address: '10.0.0.5', state: 'used', name: 'host-1', comment: '' };
     await page.route('**/api/ipam/addresses*', (route) => route.fulfill({ json: { addresses: [addr] } }));
-    const deletes = await stubMadeDelete(page, true);
+    const deletes = await stubMadeDelete(page, true, addr);
 
     await page.goto('/#selfservice');
     await selectSpaceAndSubnet(page);
@@ -340,7 +337,7 @@ test('a release is off while the permission cannot be read, and comes back by it
   await page.route('**/api/vault/write-target*', (r) => (readable ? r.fallback() : r.fulfill({ status: 500, body: '' })));
   await stubIpamPickers(page);
   await page.route('**/api/ipam/addresses*', (r) => r.fulfill({ json: { addresses: [{ id: 'ipam/address/1', address: '10.0.0.5', state: 'used', name: 'host-1', comment: '' }] } }));
-  const deletes = await stubMadeDelete(page, true);
+  const deletes = await stubMadeDelete(page, true, { address: '10.0.0.5', name: 'host-1' });
   await page.goto('/#selfservice');
   await selectSpaceAndSubnet(page);
   const card = await openTask(page, 'addresses');
@@ -357,7 +354,9 @@ test('a release is off while the permission cannot be read, and comes back by it
 });
 
 test.describe('long lists', () => {
-  test('records and addresses stop at a set height and scroll inside', async ({ page }) => {
+  // Zone records are the page's main list since UX round 5 (the owner's pick B 1):
+  // 25 rows that grow with the page, then Show 25 more. Addresses keep their box.
+  test('addresses stop at a set height and scroll inside, and records grow with the page 25 at a time', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 900 });
     await stubZones(page);
     await stubIpamPickers(page);
@@ -368,9 +367,11 @@ test.describe('long lists', () => {
     await page.goto('/#selfservice');
 
     await selectZone(page);
-    const recordList = page.locator('section[data-result-of="records"] .flex.flex-col.gap-1\\.5');
-    await expect(recordList.locator(':scope > div')).toHaveCount(60);
-    await expectBoundedScroll(recordList, recordList.locator(':scope > div').last(), 420);
+    const recordRows = page.locator('section[data-result-of="records"] [data-record-row]');
+    await expect(recordRows).toHaveCount(25);
+    await expect(page.locator('section[data-result-of="records"] [data-record-table]')).toHaveCSS('overflow-y', 'visible');
+    await page.locator('section[data-result-of="records"]').getByRole('button', { name: 'Show 25 more' }).click();
+    await expect(recordRows).toHaveCount(50);
 
     await selectSpaceAndSubnet(page);
     const addressList = page.locator('section[data-result-of="addresses"] .flex.flex-col.gap-1\\.5');

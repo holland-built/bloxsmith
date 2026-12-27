@@ -1,7 +1,7 @@
 import { mkdirSync, readFileSync } from 'node:fs';
 import { pickOption } from './pick-option';
 import { test, expect } from './fixtures';
-import { FIXED_NOW, installBaselineWorld } from './page-fixtures';
+import { FIXED_NOW, installBaselineWorld, recordItem } from './page-fixtures';
 import { eachLook, expectStep, FIRST, goToWizardStep, nextStep, pickNetwork, resultTitle, startJob, stepTotal, wizard } from './wizard-helpers';
 import type { Locator, Page } from '@playwright/test';
 
@@ -493,7 +493,7 @@ test('1, 2: Edit DNS record and its Delete send the account they were checked on
   const row = { id: 'dns/record/look', type: 'A', name_in_zone: 'www', ttl: 300, dns_rdata: '10.30.0.9', comment: '' };
   const posts = await boundTo(page, '**/api/dns/records', server.account, (b) => b.dry ? { ok: true, dry_run: true, would_update: { comment: 'new' } } : { ok: true });
   await page.route('**/api/dns/records?*', (r) => r.fulfill({ json: { records: [row] } }));
-  const deletes = await boundTo(page, '**/api/made/delete', server.account, (b) => b.dry ? { ok: true, dry_run: true, made: true, label: 'www', confirm: 'checked-code' } : { ok: true });
+  const deletes = await boundTo(page, '**/api/made/delete', server.account, (b) => b.dry ? { ok: true, dry_run: true, made: true, label: 'www', item: recordItem(row, 'baseline.example'), confirm: 'checked-code' } : { ok: true });
   await page.goto('/#automate?job=records');
   await pickOption(page.getByRole('combobox', { name: 'Zone', exact: true }), ZONE);
   const records = page.getByRole('region', { name: 'Records', exact: true });

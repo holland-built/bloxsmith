@@ -10,7 +10,7 @@ import { ReadOnlyNote } from '../components/kit.jsx'
 import { useChartTheme } from '../components/ui.jsx'
 import { useReadOnly } from '../lib/writeTarget.js'
 import { isWebsite, siteOf, useBlock } from '../lib/websiteBlock.js'
-import { byResponse, eventRows, filterGroups, filterPlaceholder, leadOf, nameGroups, nothingLine, responseWords, riskRank, rowMatches, seriousLeftOut, showAllWords, summaryLine } from '../lib/securityEvents.js'
+import { byResponse, eventRows, filterGroups, filterPlaceholder, leadOf, nameGroups, nothingLine, responseWords, riskRank, rowMatches, searchedPart, seriousLeftOut, showAllWords, summaryLine } from '../lib/securityEvents.js'
 import { countedOf, sampleScopeNote, shownNote } from '../lib/sampleCount.js'
 import { setHashParams } from '../lib/hash.js'
 import './Security.css'
@@ -29,8 +29,10 @@ const isBlockedAction = (v) => String(v ?? '').toLowerCase() === 'block'
  * critical or high first. A row opens its details in place, under it.
  * `landing`: Overview's "critical or high" link (#security?severity=high).
  * `covered`: how many events the counts speak for (Security.jsx eventsCovered).
+ * `onFilter`: told when a filter is on, so the page reads every counted event.
+ * `part`: only some of them are listed; `reading`: the rest are on their way.
  */
-export default function SecurityList({ hub, events, ids, landing, acks, setAcks, checked, links, covered }) {
+export default function SecurityList({ hub, events, ids, landing, acks, setAcks, checked, covered, onFilter, part, reading }) {
   const ro = useReadOnly()
   const [filter, setFilter] = useState('')
   const [response, setResponse] = useState('') // Blocked, Logged: '' is every response
@@ -51,10 +53,14 @@ export default function SecurityList({ hub, events, ids, landing, acks, setAcks,
   // The text also matches the response ("blocked").
   const hit = (r) => rowMatches(r, { q })
   const narrowed = !!q
+  const filtered = narrowed || !!response
+  useEffect(() => { onFilter(filtered) }, [onFilter, filtered])
   const rows = filterGroups(picks, { q })
   // A picked response stays in the choice even when a refresh has none of it,
   // so the filter that is on can always be seen and turned off.
-  const answers = [...new Set([...responseWords(groups), ...(response ? [response] : [])])].sort()
+  // While only part is listed, a response the counts hold is offered too.
+  const counted = part ? [hub.data?.blocked > 0 && 'Blocked', hub.data?.logged > 0 && 'Logged'].filter(Boolean) : []
+  const answers = [...new Set([...responseWords(groups), ...counted, ...(response ? [response] : [])])].sort()
   const visible = all ? rows : rows.slice(0, FIRST)
   // The request the details describe: the one picked, else the most serious
   // newest one the search matched (a device search opens that device's).
@@ -93,7 +99,7 @@ export default function SecurityList({ hub, events, ids, landing, acks, setAcks,
   const shown = !dead && shownNote(d, 'events', covered)
   const scope = !dead && sampleScopeNote(d, 'events')
   // On a landing the line on top already says why there are none.
-  const empty = groups.length ? `No names match${q ? ` “${filter.trim()}”` : ''}${response ? `${q ? ',' : ''} ${response.toLowerCase()} only` : ''}.` : landing ? null : nothingLine(d)
+  const empty = groups.length ? `No names match${q ? ` “${filter.trim()}”` : ''}${response ? `${q ? ',' : ''} ${response.toLowerCase()} only` : ''}${part ? ` in the newest ${events.length.toLocaleString()} events` : ''}.` : landing ? null : nothingLine(d)
 
   // Overview's link lands here: once per arrival, after the list has loaded,
   // the focus moves to it, so a later read never moves the page.
@@ -121,7 +127,6 @@ export default function SecurityList({ hub, events, ids, landing, acks, setAcks,
           {line}
           {landing && <>{' · '}<button type="button" onClick={() => setHashParams('security', {})}>Show all</button></>}
         </span>
-        {links.map(([label, href]) => <a key={href} href={href}>{label}</a>)}
       </div>
       {dead ? (
         <p data-not-read="" className="sec-note">Not known, because the security events could not be read.</p>
@@ -157,6 +162,7 @@ export default function SecurityList({ hub, events, ids, landing, acks, setAcks,
         </table>
       )}
       <div className="sec-foot">
+        <div role="status" data-sec-searched="">{filtered && part && !dead && <p>{searchedPart(d, reading)}</p>}</div>
         {rows.length > FIRST && <p>Showing {visible.length} of {rows.length.toLocaleString()} names. <button type="button" onClick={() => setAll(!all)}>{all ? 'Show fewer names' : showAllWords('names', rows.length)}</button></p>}
         {(shown || leftOut || scope) && (
           <p>
@@ -164,7 +170,7 @@ export default function SecurityList({ hub, events, ids, landing, acks, setAcks,
             {leftOut && (
               <span data-sec-left-out="">
                 {leftOut.here.toLocaleString()} of the {leftOut.all.toLocaleString()} critical or high events {leftOut.here === 1 ? 'is' : 'are'} in this list.{' '}
-                <button type="button" onClick={() => { setFilter(''); setAll(true); setHashParams('security', { severity: 'high' }) }}>{showAllWords('serious', leftOut.all)}</button>{' '}
+                <button type="button" onClick={() => { setFilter(''); setResponse(''); setAll(true); setHashParams('security', { severity: 'high' }) }}>{showAllWords('serious', leftOut.all)}</button>{' '}
               </span>
             )}
             {scope && <span>{scope}</span>}
@@ -230,7 +236,8 @@ function EventDetail({ group, row, onPick, checked, ro, onSeen, onOpen }) {
       ]} />
       <div className="sec-actions">
         <Button onClick={() => onSeen(row)} aria-pressed={row.seen} label={row.seen ? 'Mark as not seen' : 'Mark as seen'} />
-        {name && <ItemLink kind="address" value={name}>Look up {website ? 'this website' : 'this address'}</ItemLink>}
+        {/* A blocked request says so on the page the lookup opens (UX round 5). */}
+        {name && <ItemLink kind="address" value={name} more={stopped && row.event.event_time ? { blocked: row.event.event_time, policy: row.policy, account: ro.id } : undefined}>Look up {website ? 'this website' : 'this address'}</ItemLink>}
         {row.device && <ItemLink kind="address" value={row.device}>Look up the device now</ItemLink>}
         {/* Block changes Infoblox, so it stands apart from the lookups (UX round 4). */}
         <span className="sec-change" data-sec-change=""><BlockCell domain={name} policyBlocked={stopped} account={ro} onOpen={onOpen} /></span>

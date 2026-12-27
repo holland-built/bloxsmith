@@ -1,12 +1,7 @@
 import { useTheme } from '../lib/theme.jsx'
 import SegmentedControl from './ax/SegmentedControl.jsx'
 
-// The same three choices in the header and Settings: Light, Dark, Auto.
-//
-// It lives in its own file because it now has two homes: the header bar at
-// desk widths, and the Settings sheet below `lg`, where the header folds it
-// away. Both render the same component, so the two can never drift apart —
-// and neither can be the "real" one that got fixed while the other rotted.
+// Settings, General: Light, Dark, Auto.
 const SunIcon = () => (
   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
     <circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
@@ -31,5 +26,5 @@ export default function ThemeSwitch({ className = 'flex' }) {
     { id: 'system', Icon: MonitorIcon, label: 'Auto' },
   ]
   return <SegmentedControl className={className} label="Theme" value={mode} onChange={setMode}
-    options={opts.map(({ id, Icon, label }) => ({ value: id, icon: <Icon />, label: `${label} theme`, title: label }))} />
+    options={opts.map(({ id, Icon, label }) => ({ value: id, icon: <><Icon /><span>{label}</span></>, label: `${label} theme`, title: label }))} />
 }

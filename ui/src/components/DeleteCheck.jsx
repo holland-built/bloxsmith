@@ -10,6 +10,7 @@ import { KIND_WORDS } from '../lib/kindWords.js'
 import DeleteInside from './DeleteInside.jsx'
 import { useOneCheck } from '../lib/oneCheck.js'
 import { checkDelete, confirmDelete, whoMade } from '../lib/madeDelete.js'
+import { checkedEntry, checkedName, checkedPlace, madeLine } from '../lib/deleteWords.js'
 import { failureText } from '../lib/api.js'
 import { isUnclear, writeFailureText } from '../lib/writeFailure.js'
 import { useRefGate } from '../lib/refGate.js'
@@ -49,7 +50,7 @@ export function ConfirmStep({ warn, note, failure, unclear, yesLabel, showYes = 
             {yesLabel}
           </button>
         )}
-        <button ref={cancelRef} type="button" onClick={() => { onCancel(); backRef.current?.focus?.() }}
+        <button ref={cancelRef} type="button" data-confirm-cancel="" onClick={() => { onCancel(); backRef.current?.focus?.() }}
           className="ax-button ax-button-plain">{cancelLabel}</button>
       </div>
     </div>
@@ -81,12 +82,18 @@ export function InsideList({ inside, more, moreAtLeast, ro, onDeleted, label }) 
   )
 }
 
-// `title` names the item in its confirmation (with its kind word) when the
-// caller knows it; a nested item says Deleting cannot be undone, as the
+// `title` asks for the kind word before the name in the confirmation. The name
+// itself is the check's, never the caller's; a nested item says Deleting cannot be undone, as the
 // mockup shows, since it is deleted on its own.
 // `word` names the button (Undo, on Made in Bloxsmith); `onShown` says when the
 // box opens and closes, so a table can give it the room.
-export default function DeleteCheck({ kind, id, what, ro, onDone, asLink, title, warnUndo, onActive, onShown, word = 'Delete' }) {
+//
+// `auto`: opened from a ••• menu entry (DeleteMenu.jsx), so it has no button of
+// its own. The check starts at once, the step takes focus on Cancel, and
+// Cancel or Escape calls onCancel. `entry` (lib/deleteWords.js) is what was
+// picked. The question and the red button name the item and its IP space or DNS
+// view from the check, and when that differs from `entry` there is no Delete.
+export default function DeleteCheck({ kind, id, what, ro, onDone, asLink, title, warnUndo, onActive, onShown, word = 'Delete', auto = false, entry, onCancel }) {
   const [check, setCheck] = useState(null)
   const [busy, setBusy] = useState(false)
   const [sending, setSending] = useState(false)
@@ -134,6 +141,10 @@ export default function DeleteCheck({ kind, id, what, ro, onDone, asLink, title,
     onDone?.(r)
   }
 
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { if (auto) ask() }, [])
+  const cancel = () => { asked.current++; setBusy(false); setCheck(null); setFail(null); setError(null); if (auto) onCancel?.() }
+
   // Something inside was deleted: ask again what this one holds, so it offers
   // its own Delete once it is empty, and let the page reload its list.
   async function insideDeleted(r) {
@@ -172,23 +183,30 @@ export default function DeleteCheck({ kind, id, what, ro, onDone, asLink, title,
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [boxed])
 
+  // Named by the check that gave the code. One already gone has no name but the caller's.
+  const called = (title && checkedName(kind, id, check).replace(/^./, (c) => c.toUpperCase())) || (check?.gone && title) || check?.label
+  const said = called && called + checkedPlace(kind, check)
   const safe = check?.made && !check?.blocked
-  const listed = !!check?.blocked && Array.isArray(check?.inside) && check.inside.length > 0
+  const { stop = '', entry: named } = entry && check && !check.gone ? checkedEntry(entry, check) : { entry }
+  const listed = !stop && !!check?.blocked && Array.isArray(check?.inside) && check.inside.length > 0
   return (
-    <div ref={wrapRef} tabIndex={-1} className={`flex flex-col items-end gap-1 outline-none ${check ? 'w-full' : ''}`} data-delete-check={id} data-delete-open={check ? '' : undefined} data-delete-keep={check && (busy || fail || all) ? '' : undefined}>
+    <div ref={wrapRef} tabIndex={-1} className={`flex flex-col ${auto ? 'items-start' : 'items-end'} gap-1 outline-none ${check || auto ? 'w-full' : ''}`}
+      onKeyDown={auto ? (e) => { if (e.key === 'Escape' && !sending) { e.preventDefault(); wrapRef.current?.querySelector('[data-confirm-cancel]')?.click() } } : undefined} data-delete-check={id} data-delete-open={check ? '' : undefined} data-delete-keep={check && (busy || fail || all) ? '' : undefined}>
       {/* Always here, so a screen reader hears why this cannot be deleted. */}
-      <span aria-live="polite" className="sr-only">{check?.blocked || ''}</span>
-      {!check && (
+      <span aria-live="polite" className="sr-only">{stop || check?.blocked || ''}</span>
+      {auto && !check && busy && <p role="status" className="text-note text-muted">Checking {entry?.menu.replace(/^Delete |…$/g, '') || what}…</p>}
+      {!check && !auto && (
         <button type="button" disabled={busy} onClick={ask} aria-label={what ? `${word} ${what}` : undefined}
           className={asLink ? 'text-copy underline underline-offset-2' : 'text-note px-2 py-1 rounded-control border border-border text-txt hover:border-border-hover'}
           style={asLink ? { color: COLORS.link } : undefined}>
           {busy ? 'Checking…' : word}
         </button>
       )}
-      {check && all && (
-        <DeleteInside container={{ kind, id }} what={title || what || check.label} ro={ro} onClose={closeAll} onRefresh={() => onDone?.()} />
+      {stop && <ConfirmStep warn showYes={false} cancelLabel="Close" onCancel={cancel} takeFocus={auto}><span data-delete-stopped="">{stop}</span></ConfirmStep>}
+      {check && !stop && all && (
+        <DeleteInside container={{ kind, id }} what={said} ro={ro} onClose={closeAll} onRefresh={() => onDone?.()} />
       )}
-      {check && !all && (
+      {check && !stop && !all && (
         <ConfirmStep warn={!safe} note={check.blocked} showYes={!check.gone && (!check.blocked || oneGo)} off={!check.gone && !check.blocked && ro ? `${ro}, so the final Delete is off.` : ''} cancelLabel={listed ? 'Close' : 'Cancel'}
           refVerb={(oneGo && check.blocked) || fail?.again ? null : 'delete'}
           extra={listed && (
@@ -198,13 +216,23 @@ export default function DeleteCheck({ kind, id, what, ro, onDone, asLink, title,
             </>
           )}
           failure={fail?.text} unclear={fail?.unclear}
-          yesLabel={oneGo && check.blocked ? `Delete what is inside, then this ${KIND_WORDS[kind] || 'item'}` : busy ? (fail?.again ? 'Checking…' : 'Deleting…') : fail ? (fail.again ? 'Check again' : 'Try again') : 'Delete it'}
-          yesDisabled={oneGo && check.blocked ? busy : busy || ro} onYes={oneGo && check.blocked ? () => setAll(true) : fail?.again ? ask : del} onCancel={() => { setCheck(null); setFail(null) }}>
-          <span className="font-medium">{title || check.label}</span>
-          <span className="block" style={{ color: safe || check.gone ? undefined : COLORS.warn }}>{whoMade(check)}{warnUndo && !check.gone && !check.blocked ? ' Deleting cannot be undone in Infoblox.' : ''}</span>
+          yesLabel={oneGo && check.blocked ? `Delete what is inside, then this ${KIND_WORDS[kind] || 'item'}` : busy ? (fail?.again ? 'Checking…' : 'Deleting…') : fail ? (fail.again ? 'Check again' : 'Try again') : named?.yes || 'Delete it'}
+          yesDisabled={oneGo && check.blocked ? busy : busy || ro} onYes={oneGo && check.blocked ? () => setAll(true) : fail?.again ? ask : del} onCancel={cancel} takeFocus={auto}>
+          {named ? <>
+            {named.ask.lead}{named.ask.where ? <> in {named.ask.where} <b>{named.ask.scope}</b></> : null}? {madeLine(check)}
+          </> : <>
+            <span className="font-medium">{said}</span>
+            <span className="block" style={{ color: safe || check.gone ? undefined : COLORS.warn }}>{whoMade(check)}{warnUndo && !check.gone && !check.blocked ? ' Deleting cannot be undone in Infoblox.' : ''}</span>
+          </>}
         </ConfirmStep>
       )}
       {error && <p role="alert" className="text-note" style={{ color: COLORS.crit }}>{error}</p>}
+      {auto && error && !check && (
+        <div className="flex gap-2">
+          <button type="button" className="ax-button ax-button-plain" onClick={ask}>Try again</button>
+          <button type="button" className="ax-button ax-button-plain" data-confirm-cancel="" onClick={cancel}>Cancel</button>
+        </div>
+      )}
     </div>
   )
 }

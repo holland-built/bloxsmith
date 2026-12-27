@@ -1,6 +1,6 @@
 import { test, expect } from './fixtures';
 import type { Page, Route } from '@playwright/test';
-import { installBaselineWorld } from './page-fixtures';
+import { installBaselineWorld, addressItem } from './page-fixtures';
 import { pickOption } from './pick-option';
 import { checkWizard, expectStep, goToWizardStep, wizard } from './wizard-helpers';
 
@@ -142,7 +142,7 @@ test('5: Return an IP says how the release ended', async ({ page }) => {
   await oldOnly(page, '**/api/ipam/spaces*', { spaces: [{ id: 's1', name: 'Default' }] });
   await oldOnly(page, '**/api/ipam/subnets*', { subnets: [{ id: 'n1', address: '10.0.0.0', cidr: 24, name: 'sub' }] });
   await oldOnly(page, '**/api/ipam/addresses*', { addresses: [{ id: 'a1', address: '10.0.0.5', state: 'used', name: '', comment: '' }] });
-  const release = await held(page, '**/api/made/delete', CHECK);
+  const release = await held(page, '**/api/made/delete', { ...CHECK, label: '10.0.0.5', item: addressItem({ address: '10.0.0.5' }, 'Default', 's1') });
   await page.goto('/#automate?job=giveback&space=s1&subnet=n1');
   const form = page.locator('[data-automate-job="giveback"]');
   await form.getByRole('button', { name: 'Release', exact: true }).click();

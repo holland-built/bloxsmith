@@ -16,6 +16,16 @@
       - button /\d+\.\d+\.0\.0\/8 3 spaces/
     - listitem:
       - button /\d+\.\d+\.0\.0\/\d+ 2 spaces/
+  - heading "Utilization Distribution" [level=2]
+  - text: 3 loaded of 3 total
+  - 'button "About: Utilization Distribution"': "About: ⓘ"
+  - group "Utilization Distribution chart":
+    - strong: "1"
+    - text: /Under \d+% full \d+%/
+    - strong: "1"
+    - text: /\d+ to \d+% full \d+%/
+    - strong: "1"
+    - text: /\d+% full or more \d+%/
   - 'heading "Cloud: planned vs built" [level=2]'
   - 'button "About: Cloud: planned vs built"': "About: ⓘ"
   - text: Planned IP space

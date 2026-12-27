@@ -2,7 +2,7 @@ import { pickOption } from './pick-option';
 import { nextStep, pickNetwork, startJob } from './wizard-helpers';
 import { test, expect } from './fixtures';
 import { openEvent, confirmSite, siteReview, stubBlockCheck } from './block-helpers';
-import { dataPayload, installBaselineWorld, openTask } from './page-fixtures';
+import { dataPayload, installBaselineWorld, openTask, addressItem, recordItem } from './page-fixtures';
 import type { Page, Route } from '@playwright/test';
 
 // The words customers should never read, checked in the text each main page
@@ -290,7 +290,7 @@ for (const [what, panelTask, url] of [['record', 'records', 'dns'], ['address', 
     await page.route('**/api/ipam/addresses*', (r) => r.fulfill({ json: { addresses: [{ id: 'ipam/address/a1', address: '10.0.0.9', state: 'used', usage: ['IPAM RESERVED'] }] } }));
     await page.route('**/api/made/delete', (r) => {
       const b = r.request().postDataJSON();
-      if (b.dry) return r.fulfill({ json: { ok: true, dry_run: true, kind: b.kind, id: b.id, label: b.id, made: true, made_on: '2026-11-13T10:00:00Z', gone: false, blocked: '', confirm: 'c' } });
+      if (b.dry) return r.fulfill({ json: { ok: true, dry_run: true, kind: b.kind, id: b.id, label: b.id, item: b.kind === 'address' ? addressItem({ address: '10.0.0.9' }) : recordItem(RECORD), made: true, made_on: '2026-11-13T10:00:00Z', gone: false, blocked: '', confirm: 'c' } });
       return r.fulfill({ status: 403, json: { ok: false, error: 'Mark this tenant writable' } });
     });
     await page.goto('/#selfservice');
@@ -320,7 +320,7 @@ test('an empty 403 on a record update says nothing was changed', async ({ page }
   await page.goto('/#selfservice');
   const card = await openTask(page, 'records');
   await pickOption(card.locator('select'), ZONE.id);
-  const row = card.locator('.rounded-surface.border.border-border.p-2').filter({ hasText: RECORD.dns_rdata });
+  const row = card.locator('[data-record-row]').filter({ hasText: RECORD.dns_rdata });
   await row.getByRole('button', { name: 'Edit' }).click();
   await row.locator('input').first().fill('10.0.0.2');
   await row.getByRole('button', { name: 'Preview' }).click();
@@ -343,7 +343,6 @@ test('Network names what is missing from the list', async ({ page }) => {
   await page.route('**/api/data', (r) => r.fulfill({ json: tinyOnly() }));
   await page.route('**/api/ipam/subnets/unused*', (r) => r.fulfill({ json: { subnets: [], more: false } }));
   await page.goto('/#network');
-  await page.getByRole('tab', { name: /^All networks/ }).click();
   const card = page.locator('[data-panel-id="network-exhaustion"]');
   await expect(card).toContainText('No networks of /28 or larger');
   await page.goto('/#network?unused=1');
@@ -373,10 +372,12 @@ test('first load shows neither an empty network list nor an empty connection', a
   const held = new Promise<void>((done) => { release = done; });
   await page.route('**/api/data', async (r) => { await held; await r.fulfill({ json: dataPayload() }).catch(() => {}); });
   await page.goto('/#network');
-  await page.getByRole('tab', { name: /^All networks/ }).click();
+  await page.getByRole('tab', { name: /^IP spaces/ }).click();
   const bands = page.locator('[data-panel-id="network-utilization-distribution"]');
   await expect(bands).toBeVisible();
   await expect(bands).not.toContainText('No networks found');
+  await page.getByRole('tab', { name: /^Networks/ }).click();
+  await expect(page.locator('[data-panel-id="network-exhaustion"]')).toBeVisible();
   await expect(page.locator('[data-panel-id="network-exhaustion"]')).not.toContainText('No networks found');
   await expect(page.locator('.frame-conn-body [data-state]')).toHaveText('checking');
   release();
@@ -389,7 +390,7 @@ test('a generic 403 on a record delete reads as no permission', async ({ page })
   await page.route('**/api/dns/records*', (r) => r.fulfill({ json: { records: [RECORD] } }));
   await page.route('**/api/made/delete', (r) => {
     const b = r.request().postDataJSON();
-    if (b.dry) return r.fulfill({ json: { ok: true, dry_run: true, kind: b.kind, id: b.id, label: b.id, made: true, made_on: '2026-11-13T10:00:00Z', gone: false, blocked: '', confirm: 'c' } });
+    if (b.dry) return r.fulfill({ json: { ok: true, dry_run: true, kind: b.kind, id: b.id, label: b.id, item: recordItem(RECORD), made: true, made_on: '2026-11-13T10:00:00Z', gone: false, blocked: '', confirm: 'c' } });
     return r.fulfill({ status: 403, json: { ok: false, error: 'delete failed (status 403)' } });
   });
   await page.goto('/#selfservice');

@@ -24,15 +24,6 @@ export function readNote(data, things) {
   return cut === null ? '' : `Only the first ${cut.toLocaleString()} ${things} were read, which is the most the server reads at once.`
 }
 
-/** The Leases headline's figure and tip. `leases` is null when not known. */
-export function leasesHeadline(data, leases) {
-  const note = readNote(data, 'leases')
-  return {
-    value: leases == null ? null : plusIf(data, leases),
-    tip: `Leases on record from DHCP, in every state.${note ? ` ${note}` : ''}`,
-  }
-}
-
 /** The lease table's "N of M". */
 export function leasesShown(data, matched, loaded) {
   const cut = cutAt(data)

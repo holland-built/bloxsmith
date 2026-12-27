@@ -688,7 +688,7 @@ const finish = async (c: Counter, box: Locator) => {
 // Search opens pages, never a job form: Reserve an IP finds Addresses, and the
 // network's own row carries on to the job. That is two presses more than the
 // menu's nine (the next test), and the same job, count and result.
-test('9: searching for Reserve an IP opens Addresses, and an address for a printer takes eleven presses that way', async ({ page }) => {
+test('9: searching for Reserve an IP opens Addresses, and an address for a printer takes ten presses that way', async ({ page }) => {
   // The address that comes back is one of the picked network's own.
   const posts = await world(page, { spaces: [SPACES[0], { id: 'ipam/ip_space/baseline-1', name: 'Baseline Space', yours: false }],
     networks: [{ id: 'ipam/subnet/baseline-3', address: '10.30.0.0', cidr: 24, name: 'baseline-net-c', utilization: { free: 5 } }], reply: answerIn('10.30.0') });
@@ -704,9 +704,8 @@ test('9: searching for Reserve an IP opens Addresses, and an address for a print
     await c.click(search.getByRole('option', { name: 'Networks', exact: true }));
     await expect(page).toHaveURL(/#network$/);
     await expect(page.getByRole('heading', { level: 1 }).first()).toHaveText('Addresses');
-    await c.click(page.getByRole('tab', { name: /^All networks/ }));
-    await c.click(page.locator('.net-list [data-ev-row]', { hasText: '10.30.0.0' }));
-    await c.click(page.locator('.net-list .ev-detail').getByRole('link', { name: 'Reserve an IP', exact: true }));
+    await c.click(page.locator('.quick-nets').getByRole('link', { name: '10.30.0.0/24', exact: true }));
+    await c.click(page.locator('[data-item-page="network"]').getByRole('link', { name: 'Reserve an IP', exact: true }));
     const box = wizard(page);
     await expect(chosen(box, 'Network')).toHaveAttribute('data-value', 'ipam/subnet/baseline-3');
     await c.click(button(box, 'Next'));
@@ -718,27 +717,26 @@ test('9: searching for Reserve an IP opens Addresses, and an address for a print
     expect(posts.map((p) => [p.subnet_id, p.count])).toEqual([['ipam/subnet/baseline-3', 1], ['ipam/subnet/baseline-3', 1]]);
     await expect(box.getByRole('heading', { name: 'What to do next' })).toBeVisible();
     await expect(box.getByRole('link', { name: 'Open history' })).toHaveAttribute('href', '#made');
-    expect(c.presses).toBe(11);
+    expect(c.presses).toBe(10);
   });
 });
 
-test('9: the shortcut on a network opens the job with that network picked, in nine presses from Overview', async ({ page }) => {
+test('9: the shortcut on a network opens the job with that network picked, in eight presses from Overview', async ({ page }) => {
   await world(page, { spaces: [SPACES[0], { id: 'ipam/ip_space/baseline-1', name: 'Baseline Space', yours: false }],
     networks: [{ id: 'ipam/subnet/baseline-3', address: '10.30.0.0', cidr: 24, name: 'baseline-net-c', utilization: { free: 5 } }] });
   await page.goto('/#overview');
   const c = new Counter();
   await c.click(page.locator('.calm-side').getByRole('link', { name: 'Addresses', exact: true }));
-  await c.click(page.getByRole('tab', { name: /^All networks/ }));
-  await c.click(page.locator('.net-list [data-ev-row]', { hasText: '10.30.0.0' }));
-  await c.click(page.locator('.net-list .ev-detail').getByRole('link', { name: 'Reserve an IP', exact: true }));
+  await c.click(page.locator('.quick-nets').getByRole('link', { name: '10.30.0.0/24', exact: true }));
+  await c.click(page.locator('[data-item-page="network"]').getByRole('link', { name: 'Reserve an IP', exact: true }));
   const box = wizard(page);
   await expect(chosen(box, 'Network')).toHaveAttribute('data-value', 'ipam/subnet/baseline-3');
   await c.click(button(box, 'Next'));
   await expectStep(box, 2, 'Name the device');
   await finish(c, box);
   // It was 12 before the new look, and 9 while it asked how many addresses.
-  // One of the nine opens All networks, a tab since the page got tabs.
-  expect(c.presses).toBe(9);
+  // Eight since Addresses became one list: the name opens the network's own page.
+  expect(c.presses).toBe(8);
 });
 
 // ---------- 10: keyboard ----------

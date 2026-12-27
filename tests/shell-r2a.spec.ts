@@ -45,7 +45,7 @@ test('the header does not warn on a page that shows none of what failed', async 
 test('"Changes allowed" is not in the warning colour', async ({ page }) => {
   await installBaselineWorld(page);
   await page.goto('/#overview');
-  const write = page.locator('.frame-foot [data-write]');
+  const write = page.locator('.calm-side [data-write]');
   await expect(write).toHaveText('Changes allowed', { timeout: 20_000 });
   const colour = await write.evaluate((el) => getComputedStyle(el).color);
   expect(colour).not.toBe(await tokenColour(page, 'text-warn'));
@@ -95,7 +95,6 @@ test.describe('a hosts failure', () => {
     await installBaselineWorld(page);
     await hostsFailed(page);
     await page.goto('/#network');
-    await page.getByRole('tab', { name: /^All networks/ }).click();
     await expect(page.locator('[data-panel-id="network-exhaustion"]')).toBeVisible({ timeout: 20_000 });
     await page.waitForTimeout(1500);
     await expect(page.locator('.calm-side [data-state]')).toHaveCount(0);

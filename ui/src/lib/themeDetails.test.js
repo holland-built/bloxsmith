@@ -87,9 +87,8 @@ for (const file of ['components/ui.jsx', 'components/DocsPanel.jsx', 'components
 }
 
 test('Settings names the computer-following choice Auto', () => {
-  const settings = read('components/TenantManager.jsx')
-  assert.match(settings, /Light · Auto · Dark/)
-  assert.doesNotMatch(settings, /Light · System · Dark/)
+  const labels = [...read('components/ThemeSwitch.jsx').matchAll(/label: '([^']+)'/g)].map((m) => m[1])
+  assert.deepEqual(labels, ['Light', 'Dark', 'Auto'])
 })
 
 test('theme help explains Auto with the same name as the control', () => {

@@ -80,6 +80,12 @@ func (d *Deps) hubSecurity(w http.ResponseWriter, r *http.Request) {
 		d.json(w, r, 200, onlyCriticalHigh(d.dash(r).FetchHubSecurity(3600, hubSecurityListAll)))
 		return
 	}
+	// The Requests filter looks through every event the counts cover, so it asks
+	// for all of them once something is typed or picked (UX round 5).
+	if r.URL.Query().Get("list") == "all" {
+		d.json(w, r, 200, d.dash(r).FetchHubSecurity(3600, hubSecurityListAll))
+		return
+	}
 	// server.py:5246 fetch_hub_security() — the route uses the defaults (1h/50).
 	d.json(w, r, 200, d.dash(r).FetchHubSecurity(3600, 50))
 }

@@ -21,8 +21,8 @@ test("the board's IPAM row drills to Network with the minUtil filter line", asyn
   await expect(page).toHaveURL(/#network\?minUtil=90/);
   const line = page.locator('[data-panel-id="network-exhaustion"] [data-landing-filter]');
   await expect(line).toContainText('90% full or more');
-  // Show all clears the filter
-  await line.getByRole('button', { name: 'Show all' }).click();
+  // Clear filter clears it
+  await line.getByRole('button', { name: 'Clear filter' }).click();
   await expect(page).toHaveURL(/#network(?!\?minUtil)/);
 });
 
@@ -99,14 +99,14 @@ test("the board's Hosts issue drills to Infra with status chip", async ({ page }
   // Do not "fix" this by widening the locator or by raising the number again
   // until someone has actually captured which line fails on a cold run and
   // what the page contains at that moment.
-  await expect(page.getByText(/status: offline/)).toBeVisible({ timeout: 20_000 });
+  await expect(page.locator('[data-panel-id="infra-host-inventory"] [data-landing-filter]')).toContainText('not online', { timeout: 20_000 });
 });
 
 test('Daily zones-with-issues KPI drills to DNS issues-only view', async ({ page }) => {
   await page.goto('/#daily');
   await page.locator('[data-daily-tile="zones"]').getByRole('link', { name: 'DNS zones', exact: true }).click();
   await expect(page).toHaveURL(/#dns\?issues=1/);
-  await expect(page.getByText(/^Showing \d+ zones? with /)).toBeVisible();
+  await expect(page.getByText(/^\d+ zones? with /)).toBeVisible();
 });
 
 test.beforeEach(async ({ page }) => {

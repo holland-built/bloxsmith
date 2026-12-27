@@ -25,7 +25,7 @@ export default function UpdateButton() {
 
   // Everything this component draws in the bar is for 768px and up. Below that
   // there is no room beside the tenant chip, so each of these states reaches the
-  // reader through Settings instead (App.jsx puts a dot on the button), where
+  // reader through Settings instead (CalmNav.jsx says it on the left menu's button), where
   // UpdateCheck.jsx says the same thing in full: installing, restarting, the
   // install error, and a check that failed. The error is a whole sentence, so
   // even where it shows it is cut to one line; its full text is the title.

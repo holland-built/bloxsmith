@@ -1,0 +1,55 @@
+// Run with: npm test
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { filterServers, serverCounts, serverRows, serversAsked, statusLine } from './serverRows.js'
+
+const host = (name, status, rank, more = {}) => ({ id: `infra/host/${name}`, name, status, rank, reasons: [], ip: '', location: '', ...more })
+const HOSTS = [
+  host('down', 'offline', 0, { ip: '10.0.0.10', reasons: ['Not online'], location: 'Dallas' }),
+  host('new', 'pending', 0, { reasons: ['Waiting to be set up'] }),
+  host('tired', 'degraded', 2, { reasons: ['Review'] }),
+  host('hot', 'online', 3, { ip: '10.0.0.9', reasons: ['Memory 85%'] }),
+  host('quiet', 'unknown', 4, { reasons: ['Status not reported'] }),
+  host('fine', 'ok', 5),
+]
+const rows = serverRows(HOSTS, [{ id: 'infra/host/fine', type: 'onprem' }, { id: 'infra/host/hot', type: 'NIOS' }])
+const names = (list) => list.map((r) => r.raw.name)
+
+test('a server that is online with a warning is counted as a warning, never as down', () => {
+  assert.equal(serverCounts(rows), '6 servers · 1 not online · 1 Review · 1 waiting to be set up · 1 unknown · 1 with a warning')
+  assert.equal(serverCounts(rows.slice(-1)), '1 server')
+  assert.equal(serverCounts(rows.slice(3, 4), { total: 1200, more: true }), '1 shown · 1,200+ servers · 1 with a warning')
+  // Shown is the rows on screen, and the states are those of the servers that match.
+  assert.equal(serverCounts(rows.slice(0, 4), { shown: 2, total: 6 }), '2 shown · 4 matching · 6 servers · 1 not online · 1 Review · 1 waiting to be set up · 1 with a warning')
+  assert.equal(serverCounts(rows, { shown: 2 }), '2 shown · 6 servers · 1 not online · 1 Review · 1 waiting to be set up · 1 unknown · 1 with a warning')
+  assert.equal(serverCounts([], { total: 6 }), '0 shown · 6 servers')
+})
+
+test('the type is joined on by id, found by the word on screen, and narrows the list', () => {
+  assert.deepEqual(rows.map((r) => r.type), [null, null, null, 'NIOS', null, 'onprem'])
+  assert.deepEqual(names(filterServers(rows, 'on site')), ['fine'])
+  assert.deepEqual(names(filterServers(rows, '', { type: 'NIOS' })), ['hot'])
+})
+
+test('the filter box finds a server by the state on screen', () => {
+  assert.deepEqual(names(filterServers(rows, 'not online')), ['down'])
+  assert.deepEqual(names(filterServers(rows, 'memory 85')), ['hot'])
+  assert.deepEqual(names(filterServers(rows, 'waiting')), ['new'])
+})
+
+test('sorting by state puts trouble first, by IP counts in numbers, and blanks are last', () => {
+  assert.deepEqual(names(filterServers(rows, '')), ['down', 'new', 'tired', 'hot', 'quiet', 'fine'])
+  assert.equal(names(filterServers(rows, '', { sort: { key: 'state', dir: 'asc' } }))[0], 'fine')
+  assert.equal(names(filterServers(rows, '', { sort: { key: 'state', dir: 'desc' } })).at(-1), 'fine')
+  assert.deepEqual(names(filterServers(rows, '', { sort: { key: 'ip', dir: 'asc' } })).slice(0, 2), ['hot', 'down'])
+})
+
+test('old links to one state still list it, and say what is not known', () => {
+  assert.deepEqual(names(serversAsked(rows, 'offline')), ['down'])
+  assert.deepEqual(names(serversAsked(rows, 'error')), ['down'])
+  assert.deepEqual(names(serversAsked(rows, 'not-online')), ['down', 'new', 'tired', 'quiet'])
+  assert.equal(serversAsked(rows, undefined), rows)
+  assert.equal(statusLine('offline', 1, {}), '1 server not online.')
+  assert.equal(statusLine('error', 0, { short: true }), 'No loaded servers are not online.')
+  assert.equal(statusLine('offline', 0, { failed: true }), 'Servers could not be loaded, so it is not known which are not online.')
+})

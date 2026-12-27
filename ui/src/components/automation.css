@@ -37,3 +37,4 @@
 
 /* A job's form stands alone at the width it reads best. */
 .job-page { width: 100%; max-width: 980px; }
+.job-page.job-page-wide { max-width: none; }

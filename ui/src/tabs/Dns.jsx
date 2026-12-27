@@ -3,10 +3,9 @@ import PanelTabs from '../components/PanelFold.jsx'
 import { dnsQueryRows, dnsVolumeRows } from '../lib/trafficCharts.js'
 import { parseHour } from '../lib/dates.js'
 import Button from '../components/ax/Button.jsx'
-import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { createPortal } from 'react-dom'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { itemCell } from '../components/itemCell.jsx'
-import { isNoPermission, noPermissionText, useApi, useViaScope } from '../lib/api.js'
+import { isNoPermission, noPermissionText, useApi } from '../lib/api.js'
 import { dataVia, mergeVia } from '../lib/via.js'
 import { useData } from '../lib/data.js'
 import { Card, Empty, FeedUnavailable, FIELD_CLS, hiddenPanelGroup, Skeleton, useChartTheme } from '../components/ui.jsx'
@@ -14,18 +13,13 @@ import Chart, { ChartLoading } from '../components/Chart.jsx'
 import { DataTable } from '../components/DataTable.jsx'
 import { dnssecPanelLabel, fmtShortDay } from '../lib/chartFormat.js'
 import { usePageRequest, useHashParams } from '../lib/hash.js'
+import { cameBack } from '../lib/listPlace.js'
 import { SERVICE_GROUPS, useOwnedServices } from '../lib/services.js'
 import { useSavedChartPanels } from '../components/useSavedChartPanels.jsx'
 import { cacheTime, COULD_NOT_READ, countOf, failReason, issueWord } from '../lib/plainWords.js'
-import ZoneKeys from '../components/ZoneKeys.jsx'
-import { hasZoneKeys } from '../lib/zoneSigning.js'
-import { cutNote, failureRows, failureShare, hasIssues, recordsHref, restLine, sharedZones, ttlChecked, ttlValue, zoneCounts, zoneRows } from '../lib/dnsRows.js'
-import { useAccountFeed, useKeptRow, useLastGood, useOnAccountChange } from '../lib/useKept.js'
-import { useGroups } from '../lib/groups.js'
-import { useReadOnly } from '../lib/writeTarget.js'
+import { cutNote, failureRows, failureShare, hasIssues, restLine, ttlChecked, zoneCounts } from '../lib/dnsRows.js'
+import { useAccountFeed, useKeptRow, useLastGood } from '../lib/useKept.js'
 import EvidenceList from '../components/EvidenceList.jsx'
-import ItemLink from '../components/ItemLink.jsx'
-import { Actions, DetailList } from '../components/ItemPage.jsx'
 import { countPlus, cutAt, dnsSigningWords, plusIf, readNote } from '../lib/cappedLists.js'
 import { PROBLEM_SEV, SEV_WORD } from '../lib/severity.js'
 import { changeText, reading, vsYesterday } from '../lib/dnsCompare.js'
@@ -56,9 +50,6 @@ import Select from '../components/ax/Select.jsx'
 // server's dependency closure, not something this tab reads.)
 const SLICES = ['zones']
 const ZONE_ISSUE_COLOR = `var(--color-${PROBLEM_SEV.zoneIssues}-on-pick, var(--color-${PROBLEM_SEV.zoneIssues}, var(--color-muted)))`
-
-// "Compare views" loads only when it is opened.
-const ZoneCompare = lazy(() => import('../components/ZoneCompare.jsx'))
 
 // CSPDNSServices asks Infoblox for `_limit: 200` (go/internal/dashboard/csp.go),
 // so a list of exactly that many may have been cut there.
@@ -178,19 +169,6 @@ function HeadlineLine({ items }) {
 
 const feedFailed = (api) => !api.loading && ((!!api.error && !api.data) || api.data?.status === 'error' || api.data?.availability === 'error')
 
-// Where Compare views is drawn: inside the zones panel. It lives in an element
-// of its own that moves with it, so switching the view or refreshing neither
-// restarts it nor hides its result.
-function ToolSlot({ host }) {
-  const ref = useRef(null)
-  useLayoutEffect(() => { ref.current.appendChild(host) }, [host])
-  return <div className="dns-tool" ref={ref} />
-}
-
-// The zones list marks the browser's history with its name when a row is opened.
-const zonesKey = (issuesOnly) => `dns-zones:${issuesOnly}`
-const readingZone = (issuesOnly) => window.history.state?.evidence === zonesKey(issuesOnly) && window.history.state.evidenceRow != null
-
 export default function Dns() {
   // Charts added from Build a chart; they join the grid as ordinary panels.
   const savedCharts = useSavedChartPanels('dns')
@@ -225,12 +203,6 @@ export default function Dns() {
   const signingFailed = !dnssec.loading && (!!dnssec.error || dnssec.data?.status === 'error')
   const signed = useLastGood(dnssec.data, !dnssec.loading && !signingFailed, { readAt: dnssec.readAtRef.current })
 
-  // The zone Compare views was opened from; {} when it was opened for any zone.
-  const [comparing, setComparing] = useState(null)
-  const [host] = useState(() => document.createElement('div'))
-  // It was opened for one account, and holds its zones.
-  useOnAccountChange(() => setComparing(null))
-
   // Pressing a link to the filter that is already on changes nothing in the
   // address, so it is counted here: the zones open and come into view again.
   const [again, setAgain] = useState(0)
@@ -240,9 +212,8 @@ export default function Dns() {
     else window.location.hash = to
   }
 
-  const landing = issuesOnly ? `${issuesOnly}|${again}|${repeat}` : null
-  const jumpedFor = useRef(landing && window.history.state?.evidence === zonesKey(issuesOnly) ? landing : null)
-  const [reading] = useState(() => readingZone(issuesOnly))
+  // Back to a list that was left keeps the place it had on screen.
+  const back = useMemo(() => cameBack(), [hp]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const numbers = headlines({ qps, services, zones, zonesStatus, zonesFailed: !!data.error, zonesLoading: data.loading, zonesCut, dnssec })
   const rate = <QpsHero key="dns-query-rate" panelId="dns-query-rate" qps={qps} />
@@ -254,10 +225,6 @@ export default function Dns() {
   // panelHelp.test.js on the wrapper pattern.
   const problems = <ZoneKpis key="dns-zone-kpis" panelId="dns-zone-kpis" via={dataVia(data.via, 'zones')} held={held} failed={zonesFailed} loading={data.loading} onOpen={openKind} />
   const volume = <QueryVolume7d key="dns-query-volume-7d" panelId="dns-query-volume-7d" analytics={analytics} />
-  const zoneList = (
-    <ZoneTable key="dns-zones" panelId="dns-zones" via={mergeVia([dataVia(data.via, 'zones'), dnssec.via])} held={held} failed={zonesFailed} issuesOnly={issuesOnly} landing={landing} jumpedFor={jumpedFor} loading={data.loading} readError={data.error} dnssec={dnssec} signed={signed} signingFailed={signingFailed}
-      comparing={comparing} setComparing={setComparing} host={host} onRetry={data.refetch} />
-  )
   const signingPanel = <DnssecHealth key="dns-dnssec-health" panelId="dns-dnssec-health" dnssec={dnssec} signed={signed} failed={signingFailed} />
   const blocklists = <RpzPanel key="dns-rpz" panelId="dns-rpz" rpz={rpz} />
   const traffic = hiddenPanelGroup({ ...SERVICE_GROUPS.dns, state: owned, children: [rate, answers, servicesPanel] })
@@ -266,22 +233,19 @@ export default function Dns() {
   return (
     <div className="w-full px-8 pt-7 pb-10 ov-look dns-page">
       <CalmTime at={held.at} failed={zonesFailed} />
-      <PanelTabs label="DNS" charts={savedCharts} request={JSON.stringify([hp, repeat, again])}
-        target={issuesOnly ? 'dns-zones' : hp.failed === '1' ? 'dns-failed-lookups' : null} tabs={[
-          { id: 'zones', name: 'Zones', hiddenTarget: 'dns-failed-lookups', failed: zonesFailed,
-            children: <><ZoneList via={dataVia(data.via, 'zones')} zones={held.value?.zones ?? zones} loading={data.loading} failed={zonesFailed} cut={zonesCut} find={hp.find || ''} /><HeadlineLine items={numbers} /></>,
+      <PanelTabs label="DNS" charts={savedCharts} request={JSON.stringify([hp, repeat, again])} scroll={!back || repeat + again > 0}
+        target={hp.failed === '1' ? 'dns-failed-lookups' : issuesOnly ? 'dns-zones' : null} tabs={[
+          { id: 'zones', name: 'Zones', asked: (hp.find || hp.view || hp.cloud || hp.sort) && JSON.stringify([hp, repeat]), hiddenTarget: ['dns-zones', 'dns-failed-lookups'], failed: zonesFailed,
+            children: <>
+              <ZoneList panelId="dns-zones" hp={hp} held={held} failed={zonesFailed} loading={data.loading} readError={data.error} onRetry={data.refetch}
+                dnssec={dnssec} signed={signed} signingFailed={signingFailed} via={mergeVia([dataVia(data.via, 'zones'), issuesOnly === 'dnssec' ? dnssec.via : null])} oldLine={oldLine} />
+              <HeadlineLine items={numbers} />
+            </>,
             panels: hiddenPanelGroup({ ...SERVICE_GROUPS.dns, state: owned, children: [<FailedLookups key="dns-failed-lookups" panelId="dns-failed-lookups" />] }) },
-          { id: 'details', name: 'Zone details', asked: !hp.failed && (comparing || reading), failed: zonesFailed || feedFailed(dnssec), panels: [zoneList, problems, signingPanel] },
           { id: 'traffic', name: 'Traffic', failed: [qps, health, analytics, services].some(feedFailed),
             panels: [...traffic.slice(0, 2), volume, ...traffic.slice(2)] },
-          { id: 'other', name: 'Other lists', failed: feedFailed(rpz) || feedFailed(dtcLbdn), panels: [blocklists, balanced] },
+          { id: 'other', name: 'Other lists', failed: zonesFailed || [dnssec, rpz, dtcLbdn].some(feedFailed), panels: [problems, signingPanel, blocklists, balanced] },
         ]} />
-      {createPortal(
-        <>
-          {comparing && <Suspense fallback={<Skeleton h={80} />}>
-            <ZoneCompare key={comparing.id || 'choose'} zones={held.value.zones} start={comparing.id} onClose={() => setComparing(null)} />
-          </Suspense>}
-        </>, host)}
     </div>
   )
 }
@@ -669,179 +633,6 @@ function QueryVolume7d({ panelId, analytics }) {
           data={chartData}
           unit="queries"
           tickFormat={fmtShortDay}
-        />
-      )}
-    </Card>
-  )
-}
-
-// ---------- zone table ----------
-
-const ZONE_SORTS = [
-  { key: 'issues', label: 'Issues', desc: 'most first', asc: 'fewest first', first: 'desc' },
-  { key: 'name', label: 'Zone', asc: 'A to Z', desc: 'Z to A' },
-  { key: 'view', label: 'DNS view', asc: 'A to Z', desc: 'Z to A' },
-  { key: 'cloud', label: 'Cloud', asc: 'A to Z', desc: 'Z to A' },
-  { key: 'records', label: 'Records', desc: 'most first', asc: 'fewest first', first: 'desc' },
-  { key: 'ttl', label: 'Cache time', asc: 'shortest first', desc: 'longest first' },
-]
-const ISSUES_FIRST = { key: 'issues', dir: 'desc' }
-
-// One zone: what is known about it and what can be done. Every link carries the
-// zone's own id, so the same name in another view is never opened instead.
-// A zone that is not in the zone read any more offers nothing to do.
-function ZoneDetail({ row, gone, checked, shared, onCompare }) {
-  const { partOff } = useReadOnly()
-  const z = row.raw
-  const ttl = ttlValue(z.ttl)
-  const neg = ttlValue(z.neg_ttl)
-  return (
-    <div className="dns-zone">
-      <DetailList rows={[
-        ['DNS view', z.view],
-        ...(hasZoneKeys(z) && !gone ? [['DNSSEC keys', <ZoneKeys key={z.id} zone={z} />]] : []),
-        ['Issues', hasIssues(z) ? <span key="i" style={{ color: ZONE_ISSUE_COLOR }}>{z.issues.map(issueWord).join(', ')}</span> : z.anomaly ? 'Unusual settings' : ttlChecked(z) ? 'None' : 'Not checked: it publishes no cache time'],
-        ['Cache time', ttl === null ? null : cacheTime(ttl)],
-        ['Remembers “not found” for', neg === null ? null : cacheTime(neg)],
-        ...(row.number ? [['Records', row.number]] : []),
-        ...(z.cloud ? [['Cloud', <span key="c" title={z.cloud_detail || undefined}>{z.cloud}</span>]] : []),
-        ['Last checked', checked ? whenRead(checked) : null],
-      ]} />
-      {!gone && <><Actions key={row.id} kind="zone" q={z.fqdn} id={z.id} lead={z.id && !partOff ? { label: 'View records', href: recordsHref(z) } : null}>
-        <ItemLink kind="zone" value={z.fqdn} id={z.id} view={z.view} className="text-copy underline">Open {z.fqdn}</ItemLink>
-      </Actions>
-      {shared && <div className="item-actions">
-        <button type="button" className="text-copy text-link underline underline-offset-2" onClick={() => onCompare(z)}>Compare its views</button>
-      </div>}</>}
-    </div>
-  )
-}
-
-function ZoneTable({ panelId, via, held, failed, issuesOnly, landing, jumpedFor, loading, readError, dnssec, signed, signingFailed, comparing, setComparing, host, onRetry }) {
-  const { zones, cut } = held.value
-  const [, keyVias] = useViaScope()
-  const { reports } = useGroups()
-  // `issues=1` lists every zone with an issue; `issues=<kind>` (from Zone
-  // problems) lists the zones with that one kind.
-  // `issues=dnssec` lists public zones that are not signed, from the signing
-  // feed, because only that feed marks which names are public.
-  const notSigned = issuesOnly === 'dnssec'
-  const kind = issuesOnly && issuesOnly !== '1' && !notSigned ? issuesOnly : null
-
-  const base = useMemo(() => {
-    if (notSigned) {
-      const byId = new Map(zones.map((z) => [z.id, z]))
-      return signing({ data: signed.value }).publicRows
-        .filter((r) => r.dnssec_status === 'UNSIGNED')
-        .map((r) => ({ ...r, ...byId.get(r.id) }))
-    }
-    return issuesOnly ? zones.filter((z) => hasIssues(z) && (!kind || z.issues.includes(kind))) : zones
-  }, [zones, issuesOnly, kind, notSigned, signed.value])
-  const shared = useMemo(() => sharedZones(zones), [zones])
-  const read = useMemo(() => zoneRows(base, { notSigned }).map(r => {
-    const z = r.raw
-    if (!z.cloud && !hasZoneKeys(z)) return r
-    return { ...r, extra: <>
-      {z.cloud && <span title={z.cloud_detail || undefined}>{z.cloud}</span>}
-      {hasZoneKeys(z) && <ZoneKeys zone={z} />}
-    </> }
-  }), [base, notSigned])
-  const [rows, onShown, left] = useKeptRow(read, { scope: issuesOnly })
-
-  // Arriving on a filtered address: the list in view once its feed has loaded.
-  // Once per address, so neither a 30s poll nor a switch of the view moves the
-  // page. Coming back to it with Back, the list finds its own place.
-  const listLoading = notSigned ? dnssec.loading : loading
-  const stateKey = zonesKey(issuesOnly)
-  useEffect(() => {
-    if (!landing) { jumpedFor.current = null; return }
-    if (listLoading || jumpedFor.current === landing) return
-    jumpedFor.current = landing
-    jumpToPanel(panelId)
-  }, [landing, listLoading, panelId, jumpedFor])
-
-  const failedNow = notSigned ? signingFailed : failed
-  const landingWhat = notSigned ? 'public zones not signed' : kind ? `zones with this problem: ${issueWord(kind)}` : 'zones with DNS timing problems'
-  // Nothing on screen and the last read failed: not known, never "none".
-  const listFailed = read.length === 0 && failedNow
-  const uncheckedCount = notSigned ? 0 : zones.length - zones.filter(ttlChecked).length
-  const n = read.length
-  const landingLine = listLoading ? `Checking ${landingWhat}…`
-    : listFailed ? `Could not load zones, so the ${landingWhat} are not known.`
-    : n === 0 ? `${cut && !notSigned ? `Found no ${landingWhat} in the first ${cut.toLocaleString()} zones` : `No ${landingWhat}`}.${uncheckedCount ? ` ${countOf(uncheckedCount, 'zone')} could not be checked.` : ''}`
-    : `Showing ${n.toLocaleString()} ${n === 1 ? landingWhat.replace('zones', 'zone') : landingWhat}.${uncheckedCount && !kind ? ` ${countOf(uncheckedCount, 'zone')} could not be checked.` : ''}${failedNow ? ' The latest read failed, so this list may be out of date.' : ''}`
-  // The unsigned list comes from the signing feed, which can be cut short.
-  const landingNote = listLoading || listFailed ? '' : notSigned ? readNote(signed.value, 'zones') : cutNote(cut)
-  const at = notSigned ? signed.at : held.at
-
-  const showAll = () => {
-    window.location.hash = 'dns'
-    // The button goes away with the filter; the panel takes the focus.
-    const panel = document.querySelector(`[data-panel-id="${panelId}"]`)
-    panel?.setAttribute('tabindex', '-1')
-    panel?.focus({ preventScroll: true })
-  }
-  // A tool opens above the list, which can be well above the zone it is for.
-  const toTool = () => setTimeout(() => jumpToPanel(panelId), 0)
-  const why = notSigned ? failReason(dnssec) : readError || COULD_NOT_READ
-  const retry = notSigned ? dnssec.refetch : onRetry
-
-  const summary = (
-    <>
-      {issuesOnly && (
-        <span role="status" data-landing-filter className="dns-landing">
-          <span>{landingLine}{landingNote && ` ${landingNote}`}</span>{' '}
-          <button type="button" className="text-link underline whitespace-nowrap px-1 py-1.5" onClick={showAll}>Show all</button>
-        </span>
-      )}
-      {!issuesOnly && cut && <span className="block mt-1">{cutNote(cut)}</span>}
-      <span className="dns-links">
-        {/* Offered only when some zone name is in two or more views. */}
-        {shared.size > 0 && (
-          <button type="button" aria-expanded={!!comparing} onClick={() => setComparing(comparing ? null : {})}
-            title="The same zone name in two views: see which records differ">
-            Compare views
-          </button>
-        )}
-        {reports && <a href="#protected-names">Risky names</a>}
-      </span>
-    </>
-  )
-  const nothing = listLoading && !read.length ? <Skeleton h={250} />
-    : listFailed ? <FeedUnavailable label="Couldn't load DNS zones" reason={why} onRetry={retry} />
-    : !rows.length ? <Empty>{zones.length ? 'no zones match' : 'No DNS zones found'}</Empty> : null
-
-  return (
-    <Card panelId={panelId} span={6} className="dns-list" panelName="DNS Zones" via={mergeVia([via, ...keyVias])}>
-      <ToolSlot host={host} />
-      {nothing ? (
-        <div className="ev" data-solo="">
-          <section className="ev-list">
-            {/* A list that failed or has not arrived has no count: a dash, not 0 (B2). */}
-            <div className="ev-head"><div className="ev-title"><h2>DNS zones</h2><span className="ev-count">{countOf(listLoading || listFailed ? null : 0, 'zone')}</span></div><div className="ev-summary">{summary}</div></div>
-            <div className="ev-pad">{nothing}</div>
-          </section>
-        </div>
-      ) : (
-        <EvidenceList
-          key={issuesOnly}
-          stateKey={stateKey}
-          label="DNS zones"
-          summary={summary}
-          rows={rows}
-          sorts={ZONE_SORTS.filter((s) => rows.some((r) => r.sort[s.key] != null && r.sort[s.key] !== ''))}
-          firstSort={ISSUES_FIRST}
-          more={cut && !notSigned ? 'maybe' : false}
-          arriving
-          groupLabel="All DNS views"
-          alwaysFind
-          findLabel="Filter zones"
-          stale={failedNow ? <>{oldLine(at)} {isNoPermission(why) ? noPermissionText(why) : <button type="button" className="text-link underline underline-offset-2" onClick={retry}>Try again</button>}</> : null}
-          notices={left && <p className="dns-notice" role="status" data-row-left="">{left.title} is no longer in this list. It stays here until you pick another.</p>}
-          hold
-          onShown={onShown}
-          renderDetail={(row) => <ZoneDetail row={row} gone={row.left && !zones.some((z) => z.id === row.raw.id)} checked={at} shared={shared.has(row.raw.id)}
-            onCompare={(z) => { setComparing(z); toTool() }} />}
         />
       )}
     </Card>

@@ -1,33 +1,27 @@
 import PanelTabs from '../components/PanelFold.jsx'
 import { hostBuckets } from '../lib/inventoryCharts.js'
 import Button from '../components/ax/Button.jsx'
-import TextInput from '../components/ax/TextInput.jsx'
-import { useEffect, useId, useMemo, useRef, useState } from 'react'
+import { useEffect, useId, useMemo, useRef } from 'react'
 import { itemCell } from '../components/itemCell.jsx'
-import { COULD_NOT_READ, countOf, failReason, hostStatusWord } from '../lib/plainWords.js'
-import { SLOW_COLD_TIMEOUT_MS, useApi } from '../lib/api.js'
+import { COULD_NOT_READ, failReason, hostStatusWord } from '../lib/plainWords.js'
+import { useApi } from '../lib/api.js'
 import { dataVia, mergeVia } from '../lib/via.js'
 import { dnsHosts, healthMetric, hostLoadRows, hostMetricText, NOT_CHECKED, splitPerHost } from '../lib/dnsHealth.js'
 import { sliceState } from '../lib/data.js'
-import { Card, Empty, FeedUnavailable, FIELD_CLS, FOCUS_RING, Skeleton } from '../components/ui.jsx'
+import { Card, Empty, FeedUnavailable, FOCUS_RING, Skeleton } from '../components/ui.jsx'
 import Chart, { ChartLoading } from '../components/Chart.jsx'
 import { DataTable, FeedCard, statusBadgeColor } from '../components/DataTable.jsx'
 import { useThemeColors } from '../lib/theme.jsx'
 import { usePageRequest } from '../lib/hash.js'
+import { cameBack } from '../lib/listPlace.js'
 import { statusBucket } from '../lib/statusBucket.js'
 import { isWaiting } from '../lib/statusBucket.js'
-import { MACHINE_TEXT } from '../lib/machineText.js'
 import { useSavedChartPanels } from '../components/useSavedChartPanels.jsx'
-import HostConfigViewer from '../components/HostConfigViewer.jsx'
 import ServerList from './ServerList.jsx'
 import { formatWhen } from '../lib/dates.js'
 // Overview.css: the pill the Updated label wears (ov-pill, ov-live).
 import './Overview.css'
-// Network.css: the list that fills its panel (net-list).
-import './Network.css'
 import { staleText } from '../lib/staleRead.js'
-import { hostWord } from '../lib/hostTriage.js'
-import Select from '../components/ax/Select.jsx'
 
 // ---------- helpers ----------
 
@@ -119,11 +113,6 @@ export default function Infra() {
   const jobs = useFeedWords(useApi('/api/csp/jobs', { poll: 15000, live: true }))
   const dfp = useFeedWords(useApi('/api/csp/dfp', { poll: 30000 }))
   const maint = useApi('/api/csp/maintenance', { poll: 60000 })
-  // The Assets page's own count, so the tile and the page it opens say the
-  // same number. It read /api/csp/discovery-status, a different Infoblox
-  // table, and showed 7 beside the Assets page's 2 (GUI audit R3-B3). Same
-  // slow-read budget as the Assets page (see its comment).
-  const discovery = useApi('/api/csp/asset-filters', { poll: 60000, coldMs: SLOW_COLD_TIMEOUT_MS })
   // The DNS/DHCP/Security service rollup. Registered since the Go rewrite and
   // called by nothing until #152: no panel anywhere showed it, and
   // /api/service-inventory — the same underlying detail_services read — was used
@@ -147,17 +136,14 @@ export default function Infra() {
   // and is not a host status for the inventory to filter on.
   const downService = hp.service && hp.status === 'down' ? hp.service : null
   const hostStatus = downService ? undefined : hp.status
-  const hostFind = useState('')
-  const hostKind = useState('')
 
+  // Back to a list that was left keeps the place it had on screen.
+  const back = useMemo(() => cameBack(), [hp]) // eslint-disable-line react-hooks/exhaustive-deps
   // #infra?focus=service-status. ServiceHealth goes to itself.
   const servicesAsked = hp.focus === 'service-status'
 
   const statusPanel = <HostStatus key="infra-host-status" panelId="infra-host-status" stale={staleText(data)} via={mergeVia([dataVia(data.via, 'hosts'), hostMetrics.via, dnsHealth.via])} hosts={hosts} totalHosts={totalHosts} hostsStatus={hostsStatus} loading={dataLoading} hostMetrics={hostMetrics} dnsHealth={dnsHealth} />
-  const inventory = <HostTable key="infra-host-inventory" panelId="infra-host-inventory" via={dataVia(data.via, 'hosts')} stale={staleText(data)} hosts={hosts} status={hostStatus} totalHosts={totalHosts} hostsStatus={hostsStatus} loading={dataLoading} find={hostFind} only={hostKind} />
   const health = <ServiceHealth key="infra-service-health" panelId="infra-service-health" feed={svcHealth} />
-  // Host Health listed the same machines as Host Inventory, with a Version
-  // column the feed leaves empty, so it was merged away.
   const apps = (
     <FeedCard
       key="infra-onprem-hosts"
@@ -211,16 +197,12 @@ export default function Infra() {
   return (
     <div className="w-full px-8 pt-7 pb-10">
       <PanelTabs label="Servers" charts={savedCharts} request={JSON.stringify([hp, repeat])}
-        target={servicesAsked ? 'infra-service-health' : hostStatus ? 'infra-host-inventory' : null} tabs={[
-          { id: 'servers', name: 'Servers', asked: downService && JSON.stringify([hp, repeat]), children: <>
+        target={servicesAsked ? 'infra-service-health' : hostStatus ? 'infra-host-inventory' : null} scroll={!back || repeat > 0} tabs={[
+          { id: 'servers', name: 'Servers', failed: unread(hostTriage), hiddenTarget: 'infra-host-inventory', asked: !servicesAsked && (downService || hp.find || hp.type || hp.sort) && JSON.stringify([hp, repeat]), children: <>
             {downService && <ServicesDown key={downService} service={downService} feed={svcHealth} />}
-            <ServerList triage={hostTriage} services={svcHealth} metrics={hostMetrics} maintenance={maintOk && maintEnabled} find={hp.find || ''}
-              links={<><a href="#assets">Discovered devices</a><a href="#infra?focus=service-status">Service health</a></>} />
-            <p className="text-copy"><Discovered feed={discovery} /></p>
+            <ServerList panelId="infra-host-inventory" hp={hp} status={hostStatus} triage={hostTriage} services={svcHealth} metrics={hostMetrics} hosts={hosts} maintenance={maintOk && maintEnabled} via={mergeVia([hostTriage.via, dataVia(data.via, 'hosts')])} />
           </> },
-          { id: 'health', name: 'Health', failed: servicesUnread(svcHealth) || unread(jobs) || (hostsStatus === 'error' ? NOT_READ : staleText(data) ?? staleText(hostMetrics) ?? staleText(dnsHealth) ?? ((metricsUnread(hostMetrics) || unread(dnsHealth)) && PART_READ)), panels: [health, statusPanel, jobsPanel] },
-          { id: 'hosts', name: 'Hosts', failed: hostsStatus === 'error' ? NOT_READ : unread(onprem) || unread(dfp) || staleText(data),
-            children: <p className="text-copy">{countsLine(hosts, totalHosts, hostsStatus)}</p>, panels: [inventory, apps, proxies] },
+          { id: 'health', name: 'Health', failed: servicesUnread(svcHealth) || unread(jobs) || unread(onprem) || unread(dfp) || (hostsStatus === 'error' ? NOT_READ : staleText(data) ?? staleText(hostMetrics) ?? staleText(dnsHealth) ?? ((metricsUnread(hostMetrics) || unread(dnsHealth)) && PART_READ)), panels: [health, statusPanel, jobsPanel, apps, proxies] },
         ]} />
     </div>
   )
@@ -247,26 +229,7 @@ function servicesUnread(feed) {
   return staleText(feed) ?? (rows.some((b) => b.availability !== 'ok') ? PART_READ : null)
 }
 
-// The host headline numbers as words.
-function countsLine(hosts, totalHosts, hostsStatus) {
-  if (hostsStatus !== 'ok' && hostsStatus !== 'empty') return null
-  const counts = { active: 0, degraded: 0, offline: 0, unknown: 0, other: 0 }
-  for (const host of hosts) counts[statusBucket(host.status)]++
-  const of = typeof totalHosts !== 'number' || hosts.length < totalHosts ? ' of those loaded' : ''
-  const waiting = hosts.filter((h) => isWaiting(h.status)).length
-  const all = totalHosts?.toLocaleString() ?? 'Unknown number of'
-  return `${all} ${totalHosts === 1 ? 'host' : 'hosts'} · ${counts.offline.toLocaleString()} not online · ${counts.degraded.toLocaleString()} Review${waiting ? ` · ${waiting.toLocaleString()} waiting to be set up` : ''} · ${counts.unknown.toLocaleString()} unknown${of}`
-}
-
 // An unfinished read differs from both a failed read and an empty inventory.
-function Discovered({ feed }) {
-  const { data, error, loading } = feed
-  const stale = staleText(feed)
-  const count = loading && !data ? 'checking'
-    : error || data?.availability === 'error' || typeof data?.total !== 'number' ? 'not known' : data.total.toLocaleString()
-  return <><a data-inline-control="" className="text-link underline underline-offset-2" href="#assets">Discovered devices</a>: {count}{stale && `. ${stale}`}.</>
-}
-
 // ---------- services that are down (Overview's landing) ----------
 
 const SERVICE_DOWN_COLUMNS = [
@@ -448,25 +411,11 @@ function HostLoad({ hostMetrics, dnsHealth }) {
   )
 }
 
-// ---------- asset discovery tile ----------
-
-// ---------- host inventory table ----------
-
-// Severity rank for status sort: offline first, then degraded, then unknown,
-// then active, then other. Unknown sorts ABOVE healthy because "we could not
-// tell" is a thing to go and check, and BELOW degraded because it is not a
-// confirmed fault.
-const SEV_ORDER = { offline: 0, degraded: 1, unknown: 2, active: 3, other: 4 }
-function sevRank(s) {
-  return SEV_ORDER[statusBucket(s)] ?? 4
-}
-
-
 // Status badge. Same pill as DataTable's own `badge` renderer for every status
 // it knows; an unknown one is deliberately not one of those colours — neutral
 // grey and italic, so it never reads as the green of a healthy host, and it
 // carries why in its tooltip.
-function renderStatus(v, said) {
+function renderStatus(v) {
   if (statusBucket(v) === 'unknown') {
     return (
       <span
@@ -474,7 +423,7 @@ function renderStatus(v, said) {
         style={{ background: 'var(--pill-neutral-bg)', color: 'var(--pill-neutral-fg)' }}
         title="Infoblox reported no status for this host"
       >
-        {said ?? 'unknown'}
+        unknown
       </span>
     )
   }
@@ -482,187 +431,11 @@ function renderStatus(v, said) {
   const st = (!isWaiting(v) && statusPill(v)) || { bg: 'var(--pill-neutral-bg)', fg: 'var(--pill-neutral-fg)' }
   // The same words as the Host Status legend and the headline numbers, not
   // Infoblox's raw "ok" or "offline" (lib/plainWords.js hostStatusWord).
-  const word = said ?? hostStatusWord(v)
+  const word = hostStatusWord(v)
   return (
     <span className="inline-block rounded-full px-2.5 py-0.5 text-note font-medium" style={{ background: st.bg, color: st.fg }}>
       {word || v || '—'}
     </span>
-  )
-}
-
-// Octet-aware IP compare.
-function ipCompare(a, b) {
-  const av = String(a || '').split('.').map(Number)
-  const bv = String(b || '').split('.').map(Number)
-  for (let i = 0; i < 4; i++) {
-    if ((av[i] || 0) !== (bv[i] || 0)) return (av[i] || 0) - (bv[i] || 0)
-  }
-  return 0
-}
-
-const HOST_COLUMNS = [
-  { key: 'name', label: 'Name', sortable: true, keep: true, render: itemCell('server', (r) => ({ id: r.id, ip: r.ip })) },
-  { key: 'ip', label: 'IP', mono: true, sortable: true, comparator: (a, b) => ipCompare(a.ip, b.ip), render: itemCell('address', undefined, { mono: true }) },
-  // badge stays set so the column keeps its badge width measurement; render
-  // takes precedence over it for the actual cell.
-  { key: 'word', label: 'Status', badge: true, sortable: true, render: (word, h) => renderStatus(h.status, word), comparator: (a, b) => sevRank(a.status) - sevRank(b.status) },
-  { key: 'type', label: 'Type', priority: 'low', render: (v) => hostType(v) },
-]
-
-// Infoblox's own word for a host's kind, in everyday words where it has one
-// (GUI audit B10: "onprem").
-const HOST_TYPE_WORD = { onprem: 'On site' }
-const hostType = (t) => HOST_TYPE_WORD[t] ?? t
-
-function HostTable({ stale, hosts, status, totalHosts, hostsStatus, loading, panelId, find, only }) {
-  const theme = useThemeColors()
-  const [filter, setFilter] = find
-  const [type, setType] = only
-  const [configHost, setConfigHost] = useState(null)
-  // A row opens the host's settings only when the feed carries its OPH ID,
-  // which is what the settings read is keyed on.
-  const canOpen = useMemo(() => hosts.some((h) => /^[0-9a-f]{32}$/i.test(h.ophid || '')), [hosts])
-
-  const statusFilter = status === 'error' ? 'offline' : status
-
-  const types = useMemo(() => [...new Set(hosts.map((h) => h.type).filter(Boolean))].sort(), [hosts])
-
-  const filtered = useMemo(() => {
-    const q = filter.trim().toLowerCase()
-    return hosts.filter((h) => {
-      // 'not-online' (every host that is not online or active) is what Daily's
-      // "Hosts Not Online" linked to until 2026-11-10; it now links to
-      // 'offline'. Kept so old links still work.
-      if (statusFilter === 'not-online') {
-        if (statusBucket(h.status) === 'active') return false
-      } else if (statusFilter && statusBucket(h.status) !== statusFilter) return false
-      if (type && h.type !== type) return false
-      if (!q) return true
-      return [h.name, h.ip, h.status, h.type].filter(Boolean).some((v) => String(v).toLowerCase().includes(q))
-      // The word on screen, so the column is measured for what it shows.
-    }).map((h) => ({ ...h, word: hostWord(h.status) }))
-  }, [hosts, filter, type, statusFilter])
-
-  const feedDead = hostsStatus === 'error' && hosts.length === 0
-  const total = totalHosts ?? hosts.length
-
-  const statusWord = statusFilter === 'offline' ? 'not online' : String(statusFilter).replace('-', ' ')
-  const partialHosts = totalHosts != null && totalHosts !== hosts.length
-  const filterLine = feedDead
-    ? `Hosts could not be loaded, so it is not known which are ${statusWord}.`
-    : filtered.length === 0
-      ? `No ${partialHosts ? 'loaded ' : ''}hosts are ${statusWord}.`
-      : `Showing ${filtered.length.toLocaleString()} ${filtered.length === 1 ? 'host' : 'hosts'} ${statusWord}${partialHosts ? ` of ${hosts.length.toLocaleString()} loaded` : ''}.`
-  // A dead read knows no counts. "0 hosts" is a claim about the estate; "—" is
-  // the truth, which is that nothing came back to count.
-  const countLabel = feedDead
-    ? '— hosts'
-    : filtered.length === hosts.length
-      ? (totalHosts != null && totalHosts !== hosts.length
-          ? `${hosts.length.toLocaleString()} loaded of ${total.toLocaleString()} hosts`
-          : countOf(hosts.length, 'host'))
-      : `${filtered.length.toLocaleString()} of ${hosts.length.toLocaleString()} loaded (${total.toLocaleString()} total)`
-
-  const controls = (
-    <div className="flex flex-wrap items-center gap-2 min-w-0 max-w-full">
-          <span className="text-note text-muted">{countLabel}</span>
-          <TextInput {...MACHINE_TEXT}
-            aria-label="Search name or IP"
-            placeholder="Search name, IP…"
-            value={filter}
-            onChange={(e) => setFilter(e.target.value)}
-            className={`${FIELD_CLS} w-[170px] max-w-full`}
-          />
-          <Select
-            aria-label="Filter by type"
-            value={type}
-            onChange={(e) => setType(e.target.value)}
-            className={`${FIELD_CLS} max-w-full`}
-          >
-            <option value="">All types</option>
-            {types.map((t) => (
-              <option key={t} value={t}>{hostType(t)}</option>
-            ))}
-          </Select>
-        </div>
-  )
-  const body = (
-    <>
-      <Stale text={stale} />
-      {statusFilter && !loading && (
-        <div className="flex flex-wrap items-center justify-between gap-2 mt-1" data-host-filter-line="">
-          <span role="status" className="text-copy text-txt min-w-0">{filterLine}</span>
-          <button type="button" onClick={() => { location.hash = 'infra' }} className={`text-copy font-medium text-link px-2 py-1 rounded-control cursor-pointer outline-none ${FOCUS_RING}`}>
-            Show all
-          </button>
-        </div>
-      )}
-      {loading ? (
-        <Skeleton h={220} />
-      ) : feedDead ? (
-        <FeedUnavailable label="Couldn't load Host Inventory" reason={COULD_NOT_READ} />
-      ) : hosts.length === 0 ? (
-        <Empty>No hosts found</Empty>
-      ) : filtered.length === 0 ? (
-        <Empty>no hosts match</Empty>
-      ) : (
-        <div className="mt-2.5">
-          <DataTable
-            rows={filtered}
-            columns={HOST_COLUMNS}
-            maxHeight={420}
-            rowCap={150}
-            stickyHeader
-            rowKey={(h, i) => `${h.name}|${h.ip}|${i}`}
-            onRowClick={canOpen ? (h) => { if (h.ophid) setConfigHost(h) } : undefined}
-          />
-        </div>
-      )}
-      {configHost && <HostConfigViewer host={configHost} onClose={() => setConfigHost(null)} />}
-    </>
-  )
-
-  return (
-    <>
-      <Card
-        span={4}
-        panelId={panelId}
-        // Same shape as Dns.jsx's zone table: the heading turns into a React node
-        // while a status filter is on, so the popup's row for this panel flipped
-        // between "Host Inventory" and the raw "infra-host-inventory" depending
-        // on how the tab had been drilled into.
-        panelName="Host Inventory"
-        title={
-          statusFilter ? (
-            <span className="inline-flex items-center gap-2">
-              Host Inventory
-              {/* A <span onClick> with no role, no tabIndex and no key handler:
-                  the only way to clear the status filter was a mouse. A real
-                  <button> is the whole fix — it brings the role, the tab stop and
-                  Enter/Space with it, and the ✕ stops being the accessible name. */}
-              <button
-                type="button"
-                onClick={() => { location.hash = 'infra' }}
-                // NOT aria-label. The panel chrome's About/Hide/Move buttons are
-                // aria-labelledby the panel TITLE, and this button is inside it,
-                // so an aria-label here is hoisted into all three of their
-                // accessible names: measured, "Hide Host Inventory" became "Hide
-                // Host Inventory Clear the offline status filter". The visible
-                // text is the name instead, and `title` carries the verb.
-                title="Clear this filter"
-                className={`text-note font-medium px-2 py-0.5 rounded-full cursor-pointer outline-none ${FOCUS_RING}`}
-                style={{ background: theme.pillNeutralBg, color: theme.pillNeutralFg }}
-              >
-                status: {statusFilter.replace('-', ' ')} <span aria-hidden="true">✕</span>
-              </button>
-            </span>
-          ) : 'Host Inventory'
-        }
-        right={controls}
-      >
-        {body}
-      </Card>
-    </>
   )
 }
 

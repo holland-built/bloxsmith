@@ -63,7 +63,7 @@ func (f *restoreFake) serve(w http.ResponseWriter, r *http.Request) {
 		f.writes = append(f.writes, sent)
 		b["id"] = p + "/new-1"
 		if p == "dns/record" {
-			b["absolute_name_spec"] = "web.example.com."
+			b["absolute_name_spec"], b["view"] = "web.example.com.", "dns/view/v-1"
 		}
 		f.objects[p+"/new-1"] = b
 		w.WriteHeader(201)
@@ -78,7 +78,7 @@ func (f *restoreFake) serve(w http.ResponseWriter, r *http.Request) {
 func restoreSetup(t *testing.T) (*Deps, *restoreFake, http.Handler) {
 	t.Helper()
 	d, _ := newMadeDeps(t)
-	f := &restoreFake{objects: map[string]map[string]any{"dns/auth_zone/z-1": {"id": "dns/auth_zone/z-1", "fqdn": "example.com.", "view": "dns/view/v-1"}, "dns/view/v-1": {"id": "dns/view/v-1"}}, parentVersion: "v1"}
+	f := &restoreFake{objects: map[string]map[string]any{"dns/auth_zone/z-1": {"id": "dns/auth_zone/z-1", "fqdn": "example.com.", "view": "dns/view/v-1"}, "dns/view/v-1": {"id": "dns/view/v-1", "name": "internal"}}, parentVersion: "v1"}
 	srv := httptest.NewServer(http.HandlerFunc(f.serve))
 	t.Cleanup(srv.Close)
 	d.Rest = rest.New(srv.URL, rest.NewAuth("test-key", nil))

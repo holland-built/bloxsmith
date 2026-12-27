@@ -3,8 +3,8 @@ import { installBaselineWorld } from './page-fixtures';
 import { writeFile } from 'node:fs/promises';
 import type { Page } from '@playwright/test';
 
-// The header button Settings is opened from, and where focus comes back to.
-const settings = (page: Page) => page.getByRole('button', { name: 'Parts and settings', exact: true });
+// The left menu's Settings button, and where focus comes back to.
+const settings = (page: Page) => page.locator('.calm-side').getByRole('button', { name: 'Settings', exact: true });
 async function openPalette(page: Page) {
   await page.locator('.calm-top .search').focus();
   await page.keyboard.press('Control+k');
@@ -38,7 +38,7 @@ for (const width of [1440]) for (const theme of ['light', 'dark']) {
     };
     await openSheet(page);
     const sheet = page.getByRole('dialog', { name: 'Settings' });
-    await sheet.getByRole('button', { name: 'Appearance', exact: true }).click();
+    await sheet.getByRole('button', { name: 'General', exact: true }).click();
     await expect(sheet.getByRole('radio', { name: 'Light theme' })).toBeVisible();
     await shot('settings');
     await sheet.getByRole('button', { name: 'What these controls do', exact: true }).click();

@@ -1,6 +1,7 @@
 import { useOnPartOff } from '../lib/groups.js'
 import Button from '../components/ax/Button.jsx'
 import '../components/ax/choices.css'
+import './RecordTable.css'
 import TextInput from '../components/ax/TextInput.jsx'
 // This tab's feature set — next-available-subnet allocation from a tagged address
 // block, subnet plus forward/reverse DNS zones in one action, record editing, and
@@ -29,6 +30,7 @@ import { MACHINE_TEXT } from '../lib/machineText.js'
 import FilterSelect from '../components/FilterSelect.jsx'
 import { EDITABLE_RTYPES } from '../lib/itemActions.js'
 import { isReverseZone, pickedZone, zoneName, zoneOptions } from '../lib/zoneOptions.js'
+import { checkedEntry, deleteEntry } from '../lib/deleteWords.js'
 import { readLast, saveLast, stillThere } from '../lib/lastAllocate.js'
 import { tokenFetch } from '../lib/authFetch.js'
 import { useWriteFlow } from '../lib/writeFlow.js'
@@ -568,22 +570,31 @@ function pagedRows(list, key) {
   return [...(list.api.data?.[key] ?? []), ...list.extra.rows].filter((x) => !seen.has(x.id) && seen.add(x.id))
 }
 
+// The newest answer's total: only the first page is read again after a delete,
+// so its total then replaces the one a later page brought before it.
+function pagedTotal({ api, extra }) {
+  const newest = extra.data && extra.first === api.data ? extra.data : api.data ?? extra.data
+  return newest?.total != null ? Number(newest.total) : null
+}
+
 function pagedHasMore(list, shown) {
   const last = list.extra.data ?? list.api.data
   if (!last) return false
-  if (last.total != null) return shown < last.total
+  const total = pagedTotal(list)
+  if (total != null) return shown < total
   return last.truncated === true
 }
 
 function showMore(list, key, shown) {
   const { url, setMore } = list
+  const first = list.api.data // the first page as it was when this page was asked for
   setMore((m) => ({ ...(m.url === url ? m : { rows: [], data: null }), url, busy: true, error: null }))
   fetch(`${url}&_offset=${shown}`, { cache: 'no-store' })
     .then(async (r) => {
       const j = await r.json().catch(() => ({}))
       if (r.status === 401 || r.status === 403) throw new Error(NO_PERMISSION)
       if (!r.ok || j.error) throw new Error(j.error || failureText(r.status, 'load more rows'))
-      setMore((m) => (m.url === url ? { ...m, rows: [...m.rows, ...(j[key] ?? [])], data: j, busy: false } : m))
+      setMore((m) => (m.url === url ? { ...m, rows: [...m.rows, ...(j[key] ?? [])], data: j, first, busy: false } : m))
     })
     .catch((e) => setMore((m) => (m.url === url ? { ...m, busy: false, error: String(e?.message || e) } : m)))
 }
@@ -604,6 +615,40 @@ function ShowMore({ list }) {
       {list.canMore && (
         <Button onClick={list.more} disabled={list.extra.busy} label={list.extra.busy ? 'Loading…' : 'Show 200 more'} />
       )}
+      {list.extra.error && <span className="text-note" style={{ color: 'var(--color-crit)' }}>{list.extra.error === NO_PERMISSION ? `${NO_PERMISSION} No more rows were loaded.` : `Couldn't load more: ${list.extra.error}`}</span>}
+    </div>
+  )
+}
+
+// The first 25 rows of a list, and 25 more at each press. A new list starts again at 25.
+export const ROWS_AT_ONCE = 25
+function useRowCount(url) {
+  const [at, setAt] = useState({ url, count: ROWS_AT_ONCE })
+  if (at.url !== url) setAt({ url, count: ROWS_AT_ONCE })
+  const count = at.url === url ? at.count : ROWS_AT_ONCE
+  return { count, more: () => setAt((a) => ({ ...a, count: a.count + ROWS_AT_ONCE })) }
+}
+
+// "Show 25 more" and how many are on screen. Past the rows read, it reads the
+// next page as well.
+function RowsMore({ rows, list, shown, loaded, word }) {
+  const data = list.extra.data ?? list.api.data
+  const more = shown < loaded || list.canMore
+  // truncated: false is the server's word that the rows read are all of them.
+  const total = pagedTotal(list) ?? (data?.truncated === false ? loaded : null)
+  const n = total ?? loaded
+  const all = `${n.toLocaleString('en-US')} ${n === 1 ? word.replace(/s$/, '') : word}`
+  const said = total != null ? `Showing ${shown.toLocaleString('en-US')} of ${all}`
+    : more ? `Showing ${shown.toLocaleString('en-US')} of at least ${all}` : `At least ${all}`
+  const press = () => {
+    if (shown + ROWS_AT_ONCE > loaded && list.canMore && !list.extra.busy) list.more()
+    rows.more()
+  }
+  if (!loaded) return null
+  return (
+    <div className="rec-more">
+      {more && <Button onClick={press} disabled={list.extra.busy} label={list.extra.busy ? 'Loading…' : `Show ${ROWS_AT_ONCE} more`} />}
+      <span data-record-count="" className="text-muted">{said}</span>
       {list.extra.error && <span className="text-note" style={{ color: 'var(--color-crit)' }}>{list.extra.error === NO_PERMISSION ? `${NO_PERMISSION} No more rows were loaded.` : `Couldn't load more: ${list.extra.error}`}</span>}
     </div>
   )
@@ -655,7 +700,8 @@ export function ManageRecordsPanel({ start = {}, ro = false }) {
   const change = useListChange('records')
   const zoneRow = zones.find((z) => z.id === zoneId)
   const zoneSaid = zoneRow ? bare(zoneName(zoneRow)) : start.zone_name || zoneId
-  const viewSaid = zonesApi.data?.views?.find((v) => v.id === zoneRow?.view)?.name || zoneRow?.view
+  const viewName = zonesApi.data?.views?.find((v) => v.id === zoneRow?.view)?.name
+  const viewSaid = viewName || zoneRow?.view
   const recordSaid = (row) => `${row.name_in_zone || '@'} ${row.type} in ${zoneSaid}`
   const whereFacts = (row) => [['DNS zone', zoneSaid], viewSaid && ['DNS view', viewSaid], ['Name', row.name_in_zone || '@'], ['Type', row.type]]
   const list = { ...paged, canMore: pagedHasMore(paged, records.length), more: () => showMore(paged, 'records', records.length) }
@@ -922,13 +968,13 @@ export function ManageRecordsPanel({ start = {}, ro = false }) {
         .then((j) => {
           if (run !== checkRef.current) return
           const fresh = j && (j.records || []).find((x) => x.id === row.id)
+          const left = () => { closeConfirm(); setDeleteError('That record is no longer there. The list has been refreshed.'); patchMore(paged, row.id); recordsApi.refetch() }
+          if (j && !fresh) return left()
           if (!fresh) {
             closeConfirm()
-            setDeleteError(j ? 'That record is no longer there. The list has been refreshed.' : isNoPermission({ status: checkStatus }) ? `${NO_PERMISSION} The record was not deleted.` : "Couldn't re-check that record, so it wasn't deleted. Try again.")
-            if (j) { patchMore(paged, row.id); recordsApi.refetch() }
+            setDeleteError(isNoPermission({ status: checkStatus }) ? `${NO_PERMISSION} The record was not deleted.` : "Couldn't re-check that record, so it wasn't deleted. Try again.")
             return
           }
-          const nm = fresh.name_in_zone || '@'
           // The one "are you sure": says whether Bloxsmith made it.
           return checkDelete('dns_record', row.id).then((c) => {
             if (run !== checkRef.current) return
@@ -937,9 +983,17 @@ export function ManageRecordsPanel({ start = {}, ro = false }) {
               setDeleteError(c.data?.blocked || c.data?.error || "Couldn't check that record, so it wasn't deleted. Try again.")
               return
             }
+            if (c.data?.gone) return left()
+            // The words come from the check that gave the code, not the read
+            // before it, and a record that is not the one pressed stops here.
+            const is = c.data?.item
+            const zoneKnown = zoneRow || start.zone_name
+            const { stop } = checkedEntry(deleteEntry({ kind: 'record', q: zoneKnown ? [row.name_in_zone, zoneSaid].filter(Boolean).join('.') : is?.value || row.name_in_zone || '@',
+              id: row.id, scope: viewName, scopeId: zoneRow?.view, recordType: row.type }), c.data)
+            if (stop) { closeConfirm(); setDeleteError(stop); return }
             confirmRef.current = c.data
-            setArmLabel(`${whoMade(c.data)} This deletes ${fresh.type} ${nm} -> ${fresh.dns_rdata}`)
-            setArmed(fresh)
+            setArmLabel(`${whoMade(c.data)} This deletes ${is.type} ${row.name_in_zone || '@'} -> ${is.data}`)
+            setArmed({ ...fresh, item: is })
             setArmedId(row.id)
           })
         })
@@ -973,7 +1027,8 @@ export function ManageRecordsPanel({ start = {}, ro = false }) {
       })
   }
 
-  const note = truncNote(paged.extra.data ?? recordsApi.data, records)
+  // How many of the rows read are on screen: 25, then 25 more each time (B 1).
+  const rows = useRowCount(listUrl)
 
   const viewRef = useInView(status === 'previewed', '[data-write-preview]')
   if (change.switched) return <ChangeLeft change={change} onClose={change.clear} />
@@ -1027,49 +1082,49 @@ export function ManageRecordsPanel({ start = {}, ro = false }) {
           {deleteError && <div role="alert" className="text-note mb-2" style={{ color: toneOf(change) }}>{deleteError}</div>}
           {change.sending && (deleting || !editingId) && <p role="status" className="text-note mb-2">Deleting the record…</p>}
           {!deleteError && panelMessage && <div role="status" className="text-note mb-2" style={{ color: COLORS.ok }}>{panelMessage}</div>}
-          {note && <div className="text-note text-dim mb-2">{note}</div>}
           {!recordsApi.loading && !recordsApi.error && records.length === 0 && <Empty>{search.term ? 'no records match that search' : 'no records in this zone'}</Empty>}
           {records.length > 0 && (
             <>
-            {/* Column names, on the same widths as the rows below, and above the
-                scrolling list so they stay in view. */}
-            <div data-record-heads="" className="flex flex-wrap items-center gap-2 px-2 pb-1 text-note text-muted">
-              <span className="w-[240px] shrink-0">Name</span>
-              <span className="w-[50px] shrink-0">Type</span>
-              <span className="w-[45px] shrink-0">TTL</span>
-              <span className="flex-[2] min-w-0">Value</span>
-              <span className="flex-1 min-w-0">Comment</span>
-            </div>
-            <ScrollBox label="Scrollable records" className={editingId || armedId ? OPEN_BOX : undefined}>
-            <div className="flex flex-col gap-1.5">
-              {records.map((row) => {
+            {/* The list is the page's main thing: a table at normal text size that
+                grows with the page, 25 rows at a time, with no box of its own that
+                scrolls (UX round 5, the owner's pick B 1). Each record is its own
+                body, so an open Edit or Delete sits under its row. */}
+            <table className="rec-table" data-record-table="">
+              <thead>
+                <tr data-record-heads="">
+                  <th scope="col">Name</th><th scope="col">Type</th><th scope="col">TTL</th><th scope="col">Value</th><th scope="col">Comment</th>
+                  <th scope="col"><span className="sr-only">Actions</span></th>
+                </tr>
+              </thead>
+              {records.slice(0, rows.count).map((row) => {
                 const editable = EDITABLE_RTYPES.includes(row.type)
                 const isEditing = editingId === row.id
                 const isArmed = armedId === row.id
                 return (
-                  <div key={row.id} data-record-row="" className="rounded-surface border border-border p-2">
-                    <div className="flex flex-wrap items-center gap-2 text-copy">
+                  <tbody key={row.id} data-record-row="" data-open={isEditing || isArmed ? '' : undefined}>
+                    <tr>
                       {/* A long name (an SRV record's) wraps at its dots first, in a
                           column wide enough for most (UX round 3). */}
-                      <span data-record-name="" className="font-mono text-note w-[240px] shrink-0 [overflow-wrap:anywhere]" title={row.name_in_zone || '@'}>{dotParts(row.name_in_zone || '@').map((part, i) => <span key={i} className="inline-block max-w-full">{part}</span>)}</span>
-                      <span className="text-note text-muted w-[50px] shrink-0">{row.type}</span>
-                      <span className="text-note text-muted w-[45px] shrink-0">{row.ttl}</span>
-                      <span className="text-note flex-[2] basis-full sm:basis-0 min-w-0 truncate" title={row.dns_rdata}>{row.dns_rdata}</span>
-                      <span className="text-note text-dim flex-1 min-w-0 truncate" title={row.comment}>{row.comment}</span>
+                      <td data-record-name="" className="font-mono [overflow-wrap:anywhere]" title={row.name_in_zone || '@'}>{dotParts(row.name_in_zone || '@').map((part, i) => <span key={i} className="inline-block max-w-full">{part}</span>)}</td>
+                      <td>{row.type}</td>
+                      <td className="tabular-nums">{row.ttl}</td>
+                      <td data-record-value="" className="truncate" title={row.dns_rdata}>{row.dns_rdata}</td>
+                      <td className="truncate text-muted" title={row.comment}>{row.comment}</td>
+                      <td className="rec-act">
                       {editable ? (
                         // Delete is inside Edit, so it never sits beside Edit to be pressed by mistake.
-                        <div className="flex items-center gap-1.5">
-                          {/* Closing the form also stops a Delete started from it. */}
-                          <Button disabled={change.sending || paged.api.kept} onClick={() => { if (isEditing) { closeConfirm(); closeEdit() } else startEdit(row) }} label={isEditing ? 'Cancel' : 'Edit'} />
-                        </div>
+                        // Closing the form also stops a Delete started from it.
+                        <Button disabled={change.sending || paged.api.kept} onClick={() => { if (isEditing) { closeConfirm(); closeEdit() } else startEdit(row) }} label={isEditing ? 'Cancel' : 'Edit'} />
                       ) : (
                         <span className="text-note text-dim">look only type</span>
                       )}
-                    </div>
+                      </td>
+                    </tr>
+                    {(isArmed || isEditing) && <tr className="rec-open"><td colSpan={6}>
                     {isArmed && (
-                      <div className="flex flex-col mt-2">
+                      <div className="flex flex-col">
                         <ConfirmStep warn takeFocus yesLabel="Confirm delete" yesDisabled={!!ro || change.stuck} note={ro ? `${ro}, so the final Delete is off.` : undefined}
-                          extra={<Facts items={[...whereFacts(armed), ['Value', orNone(armed.dns_rdata)], ['TTL', ttlSaid(armed.ttl)], ['Comment', orNone(armed.comment)], ['What is removed', 'Only this DNS record']]} />}
+                          extra={<Facts items={[['DNS zone', zoneSaid], ['DNS view', armed.item.scope], ['Name', bare(armed.item.value)], ['Type', armed.item.type], ['Value', orNone(armed.item.data)], ['TTL', ttlSaid(armed.ttl)], ['Comment', orNone(armed.comment)], ['What is removed', 'Only this DNS record']]} />}
                           onYes={() => confirmDeleteRow(row)} onCancel={() => closeConfirm()}>
                           {armLabel}
                         </ConfirmStep>
@@ -1130,14 +1185,14 @@ export function ManageRecordsPanel({ start = {}, ro = false }) {
                         </div>
                       </div>
                     )}
-                  </div>
+                    </td></tr>}
+                  </tbody>
                 )
               })}
-            </div>
-            </ScrollBox>
+            </table>
             </>
           )}
-          <ShowMore list={list} />
+          <RowsMore rows={rows} list={list} shown={Math.min(rows.count, records.length)} loaded={records.length} word="records" />
         </>
       )}
     </section>
@@ -1235,10 +1290,11 @@ export function ManageAddressesPanel({ start = {}, ro = false }) {
         .then((j) => {
           if (run !== checkRef.current) return
           const fresh = j && (j.addresses || []).find((x) => x.id === row.id)
+          const left = () => { closeConfirm(); setReleaseError('That address is no longer there. The list has been refreshed.'); patchMore(paged, row.id); addressesApi.refetch() }
+          if (j && !fresh) return left()
           if (!fresh) {
             closeConfirm()
-            setReleaseError(j ? 'That address is no longer there. The list has been refreshed.' : isNoPermission({ status: checkStatus }) ? `${NO_PERMISSION} The address was not released.` : "Couldn't re-check that address, so it wasn't released. Try again.")
-            if (j) { patchMore(paged, row.id); addressesApi.refetch() }
+            setReleaseError(isNoPermission({ status: checkStatus }) ? `${NO_PERMISSION} The address was not released.` : "Couldn't re-check that address, so it wasn't released. Try again.")
             return
           }
           // The one "are you sure": says whether Bloxsmith made it.
@@ -1249,9 +1305,15 @@ export function ManageAddressesPanel({ start = {}, ro = false }) {
               setReleaseError(c.data?.blocked || c.data?.error || "Couldn't check that address, so it wasn't released. Try again.")
               return
             }
+            if (c.data?.gone) return left()
+            // As for a record: the words come from the check that gave the code,
+            // and an address that is not the one pressed stops here.
+            const { stop } = checkedEntry(deleteEntry({ kind: 'address', q: row.address, id: row.id, scope: spaces.find((s) => s.id === space)?.name, scopeId: space, name: row.name || '' }), c.data)
+            if (stop) { closeConfirm(); setReleaseError(stop); return }
+            const is = c.data.item
             confirmRef.current = c.data
-            setArmLabel(`${whoMade(c.data)} This releases ${fresh.address}${fresh.name ? ` (${fresh.name})` : ''}`)
-            setArmed(fresh)
+            setArmLabel(`${whoMade(c.data)} This releases ${is.value}${is.name ? ` (${is.name})` : ''}`)
+            setArmed({ ...fresh, item: is })
             setArmedId(row.id)
           })
         })
@@ -1282,7 +1344,7 @@ export function ManageAddressesPanel({ start = {}, ro = false }) {
       })
   }
 
-  const note = truncNote(paged.extra.data ?? addressesApi.data, addresses)
+  const note = truncNote(addressesApi.data && { ...(paged.extra.data ?? addressesApi.data), total: pagedTotal(paged) }, addresses)
 
   if (change.switched) return <ChangeLeft change={change} onClose={change.clear} />
 
@@ -1355,7 +1417,7 @@ export function ManageAddressesPanel({ start = {}, ro = false }) {
                     {isArmed && (
                       <div className="flex flex-col mt-2">
                         <ConfirmStep warn takeFocus refVerb="release" yesLabel="Confirm release" yesDisabled={!!ro || change.stuck} note={ro ? `${ro}, so the final Release is off.` : undefined}
-                          extra={<><Facts items={[['IP address', armed.address], ['Held by', armed.name || 'No name recorded'], ['State', orNone(armed.state)], ['Comment', orNone(armed.comment)], ['Network', subnetSaid], ['What is removed', 'Only this address']]} /><LinkedRecords address={armed.address} /></>}
+                          extra={<><Facts items={[['IP address', armed.item.value], ['Held by', armed.item.name || 'No name recorded'], ['IP space', armed.item.scope], ['State', orNone(armed.state)], ['Comment', orNone(armed.comment)], ['Network', subnetSaid], ['What is removed', 'Only this address']]} /><LinkedRecords address={armed.item.value} /></>}
                           onYes={() => confirmRelease(row)} onCancel={() => closeConfirm()}>
                           {armLabel}
                         </ConfirmStep>

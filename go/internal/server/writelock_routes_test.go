@@ -169,9 +169,8 @@ var knownDestructiveRoutes = []struct{ method, path string }{
 	{"POST", "/api/retag/block"},
 	{"POST", "/api/selfservice/allocate"},
 	{"POST", "/api/dns/records"},
-	{"DELETE", "/api/dns/records/some-record-id"},
-	{"DELETE", "/api/ipam/addresses/some-address-id"},
-	{"DELETE", "/api/edit/dns_zone/some-id"},
+	{"POST", "/api/made/delete"},
+	{"PATCH", "/api/edit/dns_zone/some-id"},
 	// Empty id: must be gated, not fall through as a route miss.
 	{"POST", "/api/edit/"},
 	{"POST", "/api/block-domain"},
@@ -247,13 +246,7 @@ func TestKnownDestructiveRoutesClassifiedAsTenantWrites(t *testing.T) {
 // deliberately supplies a real (empty) provision.Engine rather than nil, so that
 // removing the lock to prove these refusals are load-bearing does not simply
 // panic — the comment there says so. Deps.Edit was the same hole, unnoticed:
-// with the lock unwired, the three delete routes below
-//
-//	DELETE /api/dns/records/{id}
-//	DELETE /api/ipam/addresses/{id}
-//	DELETE /api/edit/{type}/{id}
-//
-// dereferenced a nil *edit.Client and came back 500 from recoverEdit, not from
+// with the lock unwired, the editor's routes dereferenced a nil *edit.Client and came back 500 from recoverEdit, not from
 // their handlers. Those cases therefore could not tell "the lock refused it"
 // from "it would have crashed regardless" — a guard test whose negative case is
 // a nil panic is not testing the guard. Wiring Edit makes the mutation answer a

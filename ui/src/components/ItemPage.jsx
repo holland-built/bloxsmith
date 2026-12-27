@@ -17,6 +17,9 @@ import EvidenceList, { StatusTag } from './EvidenceList.jsx'
 import ItemLink from './ItemLink.jsx'
 import { Empty, FeedUnavailable, plainReason, Skeleton } from './ui.jsx'
 import Button from './ax/Button.jsx'
+import DeleteCheck from './DeleteCheck.jsx'
+import RowMenu from './RowMenu.jsx'
+import { deleteEntry } from '../lib/deleteWords.js'
 import HostConfigViewer from './HostConfigViewer.jsx'
 import { hostWord, loadWarnings, troubleshootHost } from '../lib/hostTriage.js'
 import { cacheTime, ISSUE_WHY, issueWord } from '../lib/plainWords.js'
@@ -59,6 +62,10 @@ function rowName(kind, r) {
   return null
 }
 
+// The same for a Delete: only a name Infoblox gave, with the id to check it by.
+const deleteScope = (kind, r) => (kind === 'network' ? { scope: r.space_name, scopeId: r.space }
+  : kind === 'zone' || kind === 'record' ? { scope: r.view_name, scopeId: r.view } : {})
+
 // Where a row sits, said in words: "in Corp", "in default".
 function rowScope(kind, r) {
   if (kind === 'network') return r.space_name || r.space || null
@@ -68,7 +75,7 @@ function rowScope(kind, r) {
 
 function details(kind, r) {
   if (kind === 'server') return [
-    ['Status', hostWord(r.composite_status)],
+    ['Status', hostWord(r.composite_status || r.connectivity_monitor?.status)],
     ['Location', typeof r.location === 'string' ? r.location || null : null],
     ['IP address', <ItemLink key="ip" kind="address" value={r.ip_address} />],
     ['NAT IP', r.nat_ip], ['Version', r.host_version],
@@ -132,7 +139,7 @@ function ServerFacts({ r, name, checked }) {
       : stopped.length ? stopped.map((s) => `${s.name}${s.state === 'unknown' ? ' (status not reported)' : ''}`).join(', ') : 'None reported'
   return (
     <div className="item-card" data-server-facts="">
-      <DetailList rows={[...facts, ...loadRows, ['Last checked', checked], ['Services not running', serviceText]]} />
+      <DetailList near rows={[...facts, ...loadRows, ['Last checked', checked], ['Services not running', serviceText]]} />
       <p className="text-copy text-muted">Infoblox lists only services that are not running, so this is not a full service list.</p>
       {model.settings && <p ref={settingsRow}><Button onClick={() => setSettings(true)} label="View settings for this server" /> <span className="text-copy text-muted">DNS and DHCP settings, passwords hidden.</span></p>}
       <Actions kind="server" q={name} id={r.id} />
@@ -143,15 +150,15 @@ function ServerFacts({ r, name, checked }) {
 
 // One zone: its facts, why any issue matters, and its records one click away
 // with the zone and view already picked.
-function ZoneFacts({ r, name }) {
+function ZoneFacts({ r, name, checked }) {
   const { partOff } = useReadOnly()
   const why = hasIssues(r) ? [...new Set(r.issues)].map((i) => ISSUE_WHY[i]).filter(Boolean) : []
   return (
     <div className="item-card">
-      <DetailList rows={details('zone', r)} />
+      <DetailList near rows={[...details('zone', r), ['Last checked', checked]]} />
       {why.map((w) => <p key={w} data-zone-why="" className="text-copy text-muted">{w}</p>)}
       {/* Looking comes before changing: View records leads, Add a DNS record follows (UX round 4). */}
-      <Actions kind="zone" q={name} id={r.id} lead={r.id && !partOff ? { label: 'View records', href: recordsHref({ fqdn: r.fqdn, view: r.view_name || r.view, id: r.id }) } : null} />
+      <Actions kind="zone" q={name} id={r.id} {...deleteScope('zone', r)} lead={r.id && !partOff ? { label: 'View records', href: recordsHref({ fqdn: r.fqdn, view: r.view_name || r.view, id: r.id }) } : null} />
     </div>
   )
 }
@@ -159,17 +166,26 @@ function ZoneFacts({ r, name }) {
 // The same list the right-click menu offers (lib/itemActions.js), less Open:
 // this is the page Open goes to. `children` is a link shown after the first.
 // `lead` ({ label, href }), when given, is the main button, ahead of them all.
-export function Actions({ kind, q, id, space, record, lead, children }) {
+// Delete is not one of the links: it is inside the ••• menu after them, its
+// entry naming the item and its IP space or DNS view (`scope`), and its step
+// opens under the links (UX round 5, A 1). `name` is a network's own name.
+export function Actions({ kind, q, id, space, scope, scopeId, name, record, lead, children }) {
   const [copied, setCopied] = useState('')
+  // The entry that was picked, kept as it was then: a refresh may change the page's own.
+  const [del, setDel] = useState(null) // { entry, done }
+  const ro = useReadOnly()
   useGroups() // drawn again when a part is ticked on or off
   const actions = itemActions({ kind, q, id, space }).filter((a) => a.key !== 'open')
   const edit = editRecordHref(record)
   if (edit) actions.push({ key: 'edit', label: 'Edit', href: edit })
-  const remove = deleteHref({ kind, q, id })
-  if (remove) actions.push({ key: 'delete', label: 'Delete', href: remove })
+  // Off with Automation, as the finder it used to open.
+  const entry = deleteHref({ kind, q, id }) ? deleteEntry({ kind, q, id, scope, scopeId, name }) : null
   if (lead) actions.unshift({ key: 'lead', ...lead })
-  if (!actions.length) return null
+  const picked = entry && del?.entry.id === entry.id ? del.entry : null
+  if (picked && del.done) return <p role="status" data-item-deleted="" className="item-actions text-copy">{picked.done}</p>
+  if (!actions.length && !entry) return null
   return (
+    <>
     <div data-item-actions className="item-actions">
       {actions.map((a, i) => (
         <Fragment key={a.key}>
@@ -194,14 +210,27 @@ export function Actions({ kind, q, id, space, record, lead, children }) {
           {i === 0 && children}
         </Fragment>
       ))}
+      {entry && <RowMenu label={`Actions for ${q}`} items={[{ key: 'delete', label: entry.menu, disabled: !!entry.off, note: entry.off, onClick: () => setDel({ entry }) }]} />}
       <span role="status" className="sr-only">{copied === 'Copied' ? `Copied ${q}` : copied}</span>
     </div>
+    {picked && (
+      <div className="item-delete" data-item-delete="">
+        <DeleteCheck auto kind={picked.kind} id={picked.id} what={q} entry={picked} ro={ro.off}
+          onCancel={() => setDel(null)} onDone={(r) => { if (ownDelete(r, picked.id)) setDel({ entry: picked, done: true }) }} />
+      </div>
+    )}
+    </>
   )
 }
 
-export function DetailList({ rows }) {
+// A delete DeleteCheck reports that was this item's own, not one inside it.
+export const ownDelete = (r, id) => !!r?.ok && !!r.data && r.data.ok !== false && (!r.data.id || String(r.data.id).toLowerCase() === String(id).toLowerCase())
+
+// `near`: a page with one list of facts keeps each value beside its label, in
+// rows about 600px wide, rather than across the whole page (UX round 5).
+export function DetailList({ rows, near = false }) {
   return (
-    <dl data-item-details className="item-facts text-copy">
+    <dl data-item-details className={`item-facts text-copy${near ? ' item-facts-near' : ''}`}>
       {rows.map(([k, v]) => (
         <div key={k}>
           <dt>{k}</dt>
@@ -378,7 +407,7 @@ function Item({ kind, q, space, view, id, pick, at, url, api }) {
             <>
               <AddressesLeft name={title} use={networkUse(r.utilization)} />
               <DetailList rows={networkFacts(r, whenRead(at))} />
-              <Actions key={r.id} kind="network" q={title} id={r.id} space={r.space}>
+              <Actions key={r.id} kind="network" q={title} id={r.id} space={r.space} {...deleteScope('network', r)} name={r.name}>
                 <ItemLink kind="network" value={title} id={r.id} space={r.space_name || r.space} className="text-copy underline">Open network</ItemLink>
               </Actions>
             </>
@@ -414,7 +443,7 @@ function Item({ kind, q, space, view, id, pick, at, url, api }) {
       <div className="item-card item-panes">
         <div>
           <AddressesLeft name={name} use={networkUse(only.utilization)} />
-          <Actions kind={kind} q={name} id={only.id} space={only.space} />
+          <Actions kind={kind} q={name} id={only.id} space={only.space} {...deleteScope(kind, only)} name={only.name} />
         </div>
         <DetailList rows={networkFacts(only, whenRead(held.rows[0].at), true)} />
       </div>
@@ -422,12 +451,12 @@ function Item({ kind, q, space, view, id, pick, at, url, api }) {
   } else if (kind === 'server') {
     content = <ServerFacts r={only} name={name} checked={whenRead(held.rows[0].at)} />
   } else if (kind === 'zone') {
-    content = <ZoneFacts r={only} name={name} />
+    content = <ZoneFacts r={only} name={name} checked={whenRead(held.rows[0].at)} />
   } else {
     content = (
       <div className="item-card">
-        <DetailList rows={details(kind, only)} />
-        <Actions kind={kind} q={name} id={only.id} record={kind === 'record' ? only : null} />
+        <DetailList near rows={details(kind, only)} />
+        <Actions kind={kind} q={name} id={only.id} {...deleteScope(kind, only)} record={kind === 'record' ? only : null} />
       </div>
     )
   }

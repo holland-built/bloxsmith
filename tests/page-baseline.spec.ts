@@ -183,9 +183,9 @@ for (const id of HAS_FIXTURES) {
     await expect(body).toMatchAriaSnapshot({ name: `${id}.aria.yml` });
     const groups: Record<string, string[]> = {
       security: ['Threats', 'Exposure', 'Devices', 'Setup'],
-      network: ['All networks', 'Leases', 'IP spaces'],
-      dns: ['Zone details', 'Traffic', 'Other lists'],
-      infra: ['Health', 'Hosts'],
+      network: ['Leases', 'IP spaces'],
+      dns: ['Traffic', 'Other lists'],
+      infra: ['Health'],
       assets: ['Coverage', 'Connections'],
       audit: ['Summary', 'Portal audit'],
     };

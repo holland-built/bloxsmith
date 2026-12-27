@@ -6,7 +6,12 @@ import DossierPanel from './DossierPanel.jsx'
 import Button from './ax/Button.jsx'
 import { PageTitle } from './kit.jsx'
 import ItemLink from './ItemLink.jsx'
-import ItemPage from './ItemPage.jsx'
+import ItemPage, { ownDelete } from './ItemPage.jsx'
+import DeleteCheck from './DeleteCheck.jsx'
+import RowMenu from './RowMenu.jsx'
+import { addressEntries } from '../lib/deleteWords.js'
+import { useReadOnly } from '../lib/writeTarget.js'
+import { dropWaiting, whenFree } from '../lib/wizardState.js'
 import WebsiteCheck from './WebsiteCheck.jsx'
 import { useGroups } from '../lib/groups.js'
 import { deleteHref, itemActions } from '../lib/itemActions.js'
@@ -961,16 +966,23 @@ export default function DossierPage() {
 }
 
 // What you can do next with the thing searched for: the same actions an item
-// page offers. An IP can be looked up in the delete finder.
-function SearchActions({ q }) {
+// page offers. An IP's Delete is inside the ••• menu after Copy, one entry for
+// each IP space that holds it (UX round 5, A 1); `onPick` opens its step.
+// `names` is the account's IP spaces, the one read the IP space lines use too.
+function SearchActions({ q, ipam, names, onPick }) {
   useGroups()
   const remove = deleteHref({ kind: 'address', q })
   const [copied, setCopied] = useState(false)
   const copy = itemActions({ kind: 'address', q }).find((a) => a.key === 'copy')
   if (!copy) return null
+  const entries = remove ? addressEntries(q, ipam?.body?.rows, names?.data?.spaces, names?.loading) : []
+  // Until IPAM answers, or when it holds no address object, the menu says why it has nothing to delete.
+  const why = !remove || entries.length ? '' : !ipam || ipam.state === 'loading' ? 'Checking which IP spaces hold it'
+    : ipam.state === 'ok' || ipam.state === 'none' ? `No IP space holds ${q} as an IPAM address` : 'IPAM could not be read, so what to delete is not known'
+  const items = entries.length ? entries.map((e) => ({ key: e.key, label: e.menu, disabled: !!e.off, note: e.off, onClick: () => onPick(e) }))
+    : [{ key: 'delete', label: `Delete ${q}…`, disabled: true, note: why }]
   return (
     <div data-item-actions className="flex items-center gap-4">
-      {remove && <a href={remove} className="text-copy text-link underline underline-offset-2">Delete</a>}
       <button
         type="button"
         className="text-copy text-link underline underline-offset-2"
@@ -978,6 +990,21 @@ function SearchActions({ q }) {
       >
         {copied ? 'Copied' : copy.label}
       </button>
+      {remove && <RowMenu label={`Actions for ${q}`} className="sr-more-btn" items={items} />}
+    </div>
+  )
+}
+
+// The step a Delete in the ••• menu opens, under the search box, and what it
+// left. `onDeleted` reads IPAM again, so the address leaves the page.
+function SearchDelete({ entry, onClose, onDeleted }) {
+  const ro = useReadOnly()
+  const [done, setDone] = useState(false)
+  if (done) return <p role="status" className="sr-delete text-copy" data-item-deleted="">{entry.done}</p>
+  return (
+    <div className="sr-delete" data-item-delete="">
+      <DeleteCheck key={entry.id} auto kind={entry.kind} id={entry.id} what={entry.ask.lead} entry={entry} ro={ro.off}
+        onCancel={onClose} onDone={(r) => { if (ownDelete(r, entry.id)) { setDone(true); onDeleted() } }} />
     </div>
   )
 }
@@ -995,6 +1022,23 @@ function SearchPage({ params }) {
   const q = address || typed
   const [draft, setDraft] = useState(typed)
   const kind = classifyIndicator(q)
+  // Opened from a blocked request on Security: when, and by which policy (UX round 5).
+  // It is true of the account it was read on only, and any new search drops it:
+  // another name by its own hash, the same name through dropPrior.
+  const here = useReadOnly().id
+  const [dropped, setDropped] = useState(null)
+  const prior = params.blocked !== dropped && Number.isFinite(Date.parse(params.blocked)) && !!here && params.account === here
+    ? { at: params.blocked, policy: (params.policy || '').trim() } : null
+  function dropPrior() {
+    if (!params.blocked) return
+    setDropped(params.blocked)
+    // Out of the address too, so a reload does not bring it back.
+    window.history.replaceState(window.history.state, '', `#dossier?q=${encodeURIComponent(typed)}`)
+  }
+  // Another account is in use: the line goes for good, so switching back does not bring it back.
+  useEffect(() => { if (here && params.account !== here) dropPrior() }, [here]) // eslint-disable-line react-hooks/exhaustive-deps
+  // A Delete picked in the ••• menu: its step shows until it is closed, the search changes or another account is in use.
+  const [del, setDel] = useState(null)
 
   // The hash is the source of truth: arriving from the palette, from the AI
   // tab, or from a pasted URL all have to fill the box the same way.
@@ -1005,7 +1049,7 @@ function SearchPage({ params }) {
   const submit = () => {
     const v = draft.trim()
     // The address is already this search, so it would not ask again by itself.
-    if (v && v === typed) { again(); return }
+    if (v && v === typed) { dropPrior(); again(); return }
     window.location.hash = v ? `dossier?q=${encodeURIComponent(v)}` : 'dossier'
   }
 
@@ -1023,6 +1067,10 @@ function SearchPage({ params }) {
   )
   // Right after the query changes these are still the query before's.
   const mine = Object.fromEntries(Object.entries(results).filter(([, r]) => r.q === undefined || r.q === q))
+  // The account's IP spaces, read once when IPAM holds the address: the Delete
+  // entries and the IP space lines both name the spaces from it.
+  const holds = address ? addressEntries(address, mine.ipam?.body?.rows, null).length > 0 : false
+  const spaceNames = useApi(holds ? '/api/ipam/spaces' : null)
 
   // Ask the same search again. Never while its lookup is still running.
   const [run, setRun] = useState(0)
@@ -1055,7 +1103,10 @@ function SearchPage({ params }) {
     retry: () => subnetApi.refetch(),
   }
   useEffect(() => {
+    // A delete on its way, or how it ended, is read first.
+    const closeDelete = () => setDel(null)
     const changed = () => {
+      whenFree(closeDelete)
       // The page's own sources ask again on this. Its shared reads (the subnet,
       // the history and the open device) are asked by the shared refresh.
       setAccount((n) => n + 1)
@@ -1063,7 +1114,7 @@ function SearchPage({ params }) {
       setResults((s) => Object.fromEntries(Object.entries(s).filter(([, r]) => r.q === undefined)))
     }
     window.addEventListener('bx:tenant-changed', changed)
-    return () => window.removeEventListener('bx:tenant-changed', changed)
+    return () => { window.removeEventListener('bx:tenant-changed', changed); dropWaiting(closeDelete) }
   }, [])
   const summary = dossierSummary(
     q,
@@ -1125,15 +1176,16 @@ function SearchPage({ params }) {
           Recognised as <b>{kind ? kind.label : q ? 'Free text' : DASH}</b>
           {address && address !== typed && <> · searched as {address}</>}
         </span>
-        {q && <SearchActions key={q} q={q} />}
+        {q && <SearchActions key={q} q={q} ipam={mine.ipam} names={holds ? spaceNames : null} onPick={(entry) => setDel({ q, entry })} />}
       </div>
+      {del?.q === q && <SearchDelete key={del.entry.id} entry={del.entry} onClose={() => setDel(null)} onDeleted={() => retry('ipam')} />}
 
       {q && (
         <div className="sr-top">
           <div className="sr-main">
             {/* A name inside the network leads with its DNS answer; blocking it
                 as a website is offered below, not as the main button. */}
-            {blockAt === 'main' && <WebsiteCheck q={q} off={blockOff} minor={!publicSite} />}
+            {blockAt === 'main' && <WebsiteCheck q={q} off={blockOff} minor={!publicSite} prior={prior} />}
             {!publicSite && <><span className="site-tag">{inside ? 'Internal name' : tagOf(q, address)}</span><h2>{q}</h2></>}
             {summary && !placing && (
               <p data-dossier-summary className="sr-answer">
@@ -1149,8 +1201,8 @@ function SearchPage({ params }) {
                 {checked.at && ` · Times on this page are in ${zoneName()}.`}
               </p>
             ) : <p className="sr-checked" data-checked="pending">Checking…</p>}
-            {blockAt === 'minor' && <WebsiteCheck q={q} off={blockOff} minor />}
-            {address && <AddressSpaces key={historyFor} ipam={mine.ipam} subnet={subnet} />}
+            {blockAt === 'minor' && <WebsiteCheck q={q} off={blockOff} minor prior={prior} />}
+            {address && <AddressSpaces key={historyFor} ipam={mine.ipam} subnet={subnet} names={holds ? spaceNames : null} />}
           </div>
           <div className="sr-side">
             <h2>Recent readings</h2>

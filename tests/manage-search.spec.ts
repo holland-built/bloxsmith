@@ -1,9 +1,9 @@
 import { pickOption } from './pick-option';
 import { test, expect } from './fixtures';
-import { installBaselineWorld, openTask } from './page-fixtures';
+import { installBaselineWorld, openTask, recordItem } from './page-fixtures';
 
 // Manage Records and Manage Addresses used to show the first 200 rows with no
-// way to reach the rest. Now each has a search box and Show 200 more, and
+// way to reach the rest. Now each has a search box and a way to show more, and
 // Delete/Release re-check the exact item wherever it sits in the list.
 
 const ZONE = { id: 'zone1', fqdn: 'example.com' };
@@ -28,18 +28,20 @@ test('a record past the first 200 can be shown, re-checked and deleted', async (
     return r.fulfill({ json: { records: rows, total: 300, limit: 200 } });
   });
   // The delete check (Made with Bloxsmith) answers; nothing is deleted here.
-  await page.route('**/api/made/delete', (r) => r.fulfill({ json: { ok: true, dry_run: true, label: 'host250', made: false,
+  await page.route('**/api/made/delete', (r) => r.fulfill({ json: { ok: true, dry_run: true, label: 'host250', item: recordItem(rec(250)), made: false,
     changed: false, gone: false, blocked: '', confirm: 'c' } }));
   await page.goto('/#selfservice');
   const card = await openTask(page, 'records');
   await pickOption(card.locator('select'), ZONE.id);
-  await expect(card.getByText('showing 200 of 300')).toBeVisible();
-  await card.getByRole('button', { name: 'Show 200 more' }).click();
+  // 25 on screen at a time (UX round 5, B 1); past the 200 read, the next 200 are read.
+  await expect(card.getByText('Showing 25 of 300 records')).toBeVisible();
+  for (let shown = 25; shown < 300; shown += 25) await card.getByRole('button', { name: 'Show 25 more' }).click();
   await expect(card.getByText('10.0.1.0', { exact: true })).toBeVisible();
-  await expect(card.getByText('showing 300 of 300')).toBeVisible();
-  await expect(card.getByRole('button', { name: 'Show 200 more' })).toHaveCount(0);
+  await expect(card.getByText('Showing 300 of 300 records')).toBeVisible();
+  await expect(card.getByRole('button', { name: 'Show 25 more' })).toHaveCount(0);
+  expect(seen.filter((u) => u.searchParams.get('_offset')).map((u) => u.searchParams.get('_offset'))).toEqual(['200']);
 
-  const row = card.locator('.rounded-surface.border.border-border.p-2').filter({ hasText: '10.0.1.0' });
+  const row = card.locator('[data-record-row]').filter({ hasText: '10.0.1.0' });
   // A record's Delete is inside its Edit.
   await row.getByRole('button', { name: 'Edit' }).click();
   await row.getByRole('button', { name: 'Delete' }).click();

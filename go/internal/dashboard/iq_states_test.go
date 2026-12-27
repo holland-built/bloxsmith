@@ -44,6 +44,20 @@ func TestThreatInsightSections(t *testing.T) {
 	}
 }
 
+// One page of insights is not known to be all of them unless Infoblox says so.
+func TestThreatInsightsTotalOnlyFromInfoblox(t *testing.T) {
+	for body, want := range map[string]any{
+		`{"insight_list":[{"insight_id":"a"}]}`:                             nil,
+		`{"insight_list":[{"insight_id":"a"}],"page":{"total_size":"312"}}`: 312,
+		`{"insight_list":[{"insight_id":"a"}],"page":{"total_size":"0"}}`:   nil,
+	} {
+		s, _ := newRestTestService(t, func(w http.ResponseWriter, r *http.Request) { w.Write([]byte(body)) })
+		if got := s.ThreatInsights(context.Background(), "", "")["total"]; got != want {
+			t.Errorf("%s: total = %v, want %v", body, got, want)
+		}
+	}
+}
+
 func TestIQChoicesAndUnknownWrite(t *testing.T) {
 	ctx := context.Background()
 	f := &fakeMCP{

@@ -1374,3 +1374,17 @@ func TestDNSRecordsGet_EmptyNameMeansTheApex(t *testing.T) {
 		t.Fatalf("_filter = %q, want name_in_zone==\"\"", q["_filter"])
 	}
 }
+
+// Infoblox keeps who holds an address in "names", so the list reads it there.
+func TestIPAMAddressesGet_NamesTheHolder(t *testing.T) {
+	d, closeSrv := newTestDeps(t, func(w http.ResponseWriter, r *http.Request) {
+		w.Write([]byte(`{"results":[{"id":"1","address":"10.0.0.1","names":[{"name":"printer-2f","type":"user"},{"name":"printer-2f","type":"dns"}]},{"id":"2","address":"10.0.0.2","names":[]}]}`))
+	})
+	defer closeSrv()
+	rr := httptest.NewRecorder()
+	d.ipamAddressesGet(rr, httptest.NewRequest("GET", "/api/ipam/addresses?subnet=abc", nil))
+	rows, _ := decodeBody(t, rr)["addresses"].([]any)
+	if len(rows) != 2 || getMap(rows[0])["name"] != "printer-2f" || getMap(rows[1])["name"] != "" {
+		t.Fatalf("rows = %v, want the holder's name, then none", rows)
+	}
+}

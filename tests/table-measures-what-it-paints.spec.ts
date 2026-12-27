@@ -305,9 +305,7 @@ test('a pill column is no wider than the pill it paints', async ({ page }) => {
 
   // COUNTED, not guessed: across the tabs above there are exactly two
   // `badge: true` columns, both on Infra — DFP Services and Jobs (Host Health,
-  // the third, was merged into Host Inventory on 2026-11-10).
-  // Infra's host-inventory status column declares badge AND render and is
-  // correctly reported as `render`, which is why it is not a third. Two is
+  // the third, was merged into the Servers list on 2026-11-10). Two is
   // the floor rather than a target, so removing one panel does not fail this,
   // but the classification silently breaking does.
   expect(

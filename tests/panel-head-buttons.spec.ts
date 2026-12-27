@@ -34,8 +34,8 @@ for (const [hash, w, h] of [
     await installBaselineWorld(page);
     await page.setViewportSize({ width: w, height: h });
     await page.goto(`/#${hash}`);
-    if (hash === 'network') await page.getByRole('tab', { name: /^All networks/ }).click();
-    if (String(hash) === 'infra') await page.getByRole('tab', { name: /^Hosts/ }).click();
+    if (hash === 'network') await page.getByRole('tab', { name: /^IP spaces/ }).click();
+    if (String(hash) === 'infra') await page.getByRole('tab', { name: /^Health/ }).click();
     if (hash === 'security') await page.getByRole('tab', { name: /^Threats/ }).click();
     await expect(page.locator('[data-panel-id] h2').first()).toBeVisible();
     await page.waitForLoadState('networkidle');
@@ -51,8 +51,8 @@ for (const hash of ['assets', 'network', 'infra'] as const) {
     await installBaselineWorld(page);
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto(`/#${hash}`);
-    if (hash === 'network') await page.getByRole('tab', { name: /^All networks/ }).click();
-    if (String(hash) === 'infra') await page.getByRole('tab', { name: /^Hosts/ }).click();
+    if (hash === 'network') await page.getByRole('tab', { name: /^IP spaces/ }).click();
+    if (String(hash) === 'infra') await page.getByRole('tab', { name: /^Health/ }).click();
     await expect(page.locator('[data-panel-id] h2').first()).toBeVisible();
     await page.waitForLoadState('networkidle');
     const off = await page.evaluate(() => {

@@ -14,7 +14,8 @@ import { ConfirmStep } from '../components/DeleteCheck.jsx'
 import WritePreview from '../components/WritePreview.jsx'
 import { changesLabel, editorLines, tickedCount } from '../lib/writeLines.js'
 import { useNetworkPrefill } from '../lib/prefill.js'
-import { canDelete as madeKind, checkDelete, confirmDelete, whoMade } from '../lib/madeDelete.js'
+import { checkDelete, confirmDelete, whoMade } from '../lib/madeDelete.js'
+import { checkedName, noNameText } from '../lib/deleteWords.js'
 import { failureText } from '../lib/api.js'
 import { isUnclear, writeFailureText } from '../lib/writeFailure.js'
 import BeforeAfter from '../components/BeforeAfter.jsx'
@@ -561,9 +562,8 @@ export default function Editor({ start: params = {}, ro = false, tenant }) {
     if (!spec || !editId.trim() || status === 'busy' || ro) return
     if (delArmed) { disarmDelete(); return }
     const id = editId.trim()
-    // Kinds Made with Bloxsmith deletes go through it, so the one "are you
-    // sure" says whether Bloxsmith made the item and the delete is recorded.
-    if (!madeKind(type)) { setDelSay(''); setDelArmed(true); return }
+    // Every delete goes through Made with Bloxsmith, so the one "are you sure"
+    // says whether Bloxsmith made the item and the delete is recorded.
     setResult(null)
     const run = ++delCheckRef.current
     checkDelete(type, id).then((c) => {
@@ -572,8 +572,12 @@ export default function Editor({ start: params = {}, ro = false, tenant }) {
         setResult({ ok: false, action: 'delete', msg: c.data?.blocked || (c.data?.gone ? 'That item is already gone.' : c.data?.error || 'could not check it, so nothing was deleted') })
         return
       }
+      // Named by the check that gave the code, not by the list it was picked from.
+      const name = checkedName(type, id, c.data)
+      if (!name) { setResult({ ok: false, action: 'delete', msg: noNameText(type) }); return }
+      const where = c.data.item?.scope ? ` in ${c.data.item.where} ${c.data.item.scope}` : ''
       delConfirmRef.current = c.data
-      setDelSay(whoMade(c.data))
+      setDelSay(`This permanently deletes ${name.replace(/\.$/, '')}${where}. ${whoMade(c.data)}`)
       setDelArmed(true)
     })
   }
@@ -581,16 +585,11 @@ export default function Editor({ start: params = {}, ro = false, tenant }) {
     if (!spec || !editId.trim() || status === 'busy' || ro || mark.check()) return
     mark.begin()
     const id = editId.trim()
-    const tracked = madeKind(type)
     setDelArmed(false)
     setStatus('busy')
     setWriting(true)
     setResult(null)
-    const sent = tracked
-      ? confirmDelete(type, id, delConfirmRef.current)
-      : tokenFetch(`${spec.endpoint}/${encodeURIComponent(id)}`, { method: 'DELETE' })
-        .then(async (r) => ({ ok: r.ok, status: r.status, data: await r.json().catch(() => null) }))
-    sent
+    confirmDelete(type, id, delConfirmRef.current)
       .catch(() => ({ ok: false, status: 0, data: null }))
       .then(({ ok, status: code, data }) => {
         const j = data || {}
@@ -665,7 +664,7 @@ export default function Editor({ start: params = {}, ro = false, tenant }) {
           {canDelete && ro && <p className="text-note text-warn">{ro}, so Delete is off.</p>}
           {canDelete && delArmed && (
             <ConfirmStep warn takeFocus yesLabel="Permanently delete" yesDisabled={status === 'busy' || ro} onYes={confirmDel} onCancel={disarmDelete}>
-              {delSay || `This permanently deletes this ${spec.label}.`}
+              {delSay}
             </ConfirmStep>
           )}
     </>}

@@ -18,7 +18,7 @@ export default function PanelTabs({ label, tabs, charts = [], target, request, s
     const visible = Children.toArray(panels).filter(p => !replacements.has(p.props.panelId))
     return {
       ...tab,
-      asked: destination && (hiddenTarget === destination || visible.some(p => p.props.panelId === destination)) ? request : tab.asked,
+      asked: destination && ([hiddenTarget].flat().includes(destination) || visible.some(p => p.props.panelId === destination)) ? request : tab.asked,
       children: <>{children}{visible.length > 0 && <CardGrid className="page-panels">{visible}</CardGrid>}</>,
     }
   })
