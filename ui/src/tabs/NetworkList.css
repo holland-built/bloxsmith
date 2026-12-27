@@ -10,6 +10,8 @@
 .quick-nets :is(th,tr:not(.net-panel) > td):is(:nth-child(5),:nth-child(6)) { text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap }
 .quick-nets tr:not(.net-panel) > th:last-child, .quick-nets tr:not(.net-panel) > td:last-child { width:1%; text-align:right; white-space:nowrap }
 .quick-nets td:first-child > a { font-weight:500; white-space:nowrap }
+/* A long IP space name wraps; otherwise it pushes the row's menu off the screen. */
+.quick-nets .list-tag { white-space:normal; overflow-wrap:anywhere }
 .quick-nets .net-acts { display:inline-flex; align-items:center; justify-content:flex-end; gap:12px; vertical-align:middle }
 .quick-nets :is(a,p > button,.list-tag button) { color:var(--color-link); cursor:pointer }
 .quick-nets a.net-site { font-weight:400 }
