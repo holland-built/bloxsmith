@@ -8,8 +8,10 @@ import '../components/ax/choices.css'
 
 const URL_DNS = '/api/protected-names/comparison'
 const CAP = 50
-const RISK_TONE = { Critical: 'crit', High: 'warn' }
-const tone = status => ['found', 'unchecked', 'account_wide'].includes(status) ? 'pn-warn' : status === 'none' ? 'pn-ok' : 'pn-muted'
+// A name with a record is one to verify, not a fault, so neither its risk nor
+// its record count is coloured (UX round 5). Amber is for a check that failed.
+const SERIOUS = ['Critical', 'High']
+const tone = status => status === 'unchecked' ? 'pn-warn' : ['found', 'account_wide'].includes(status) ? undefined : status === 'none' ? 'pn-ok' : 'pn-muted'
 
 const foundIn = place => `${place.platform === 'nios' ? `NIOS Grid ${place.grid || '(name not returned)'}` : 'Universal DDI'}, view ${place.view}`
 const recordRow = (place, i) => ({ key: place.id || `r${i}`, where: foundIn(place), zone: place.zone, value: `${place.type || ''} ${place.value || ''}`.trim() })
@@ -38,12 +40,12 @@ const Facts = ({ status, records, dhcp }) => <span className="pn-facts">
 
 const WILDCARD = '*'
 function wildcardRow(wildcards) {
-  const status = { word: 'Check', tone: 'warn' }
+  const status = { word: 'Check', tone: 'neutral' }
   const text = `${wildcards.length} wildcard ${wildcards.length === 1 ? 'record' : 'records'}`
-  return { id: WILDCARD, title: '* wildcard', status, wildcards, extra: <Facts status={status} records={{ text, tone: 'pn-warn' }} /> }
+  return { id: WILDCARD, title: '* wildcard', status, wildcards, extra: <Facts status={status} records={{ text }} /> }
 }
 function nameRow(view) {
-  const status = { word: riskWord(view.risk), tone: RISK_TONE[view.risk] ?? 'neutral' }
+  const status = { word: riskWord(view.risk), tone: 'neutral' }
   return {
     id: view.name, title: view.name, status, view, find: [view.usedBy],
     extra: <Facts status={status} records={{ text: view.recordText, tone: tone(view.recordStatus) }} dhcp={{ text: view.dhcpText, tone: tone(view.dhcpStatus) }} />,
@@ -116,7 +118,7 @@ export default function ProtectedNamesComparison() {
   const searching = !!query.trim()
   // Worst first. A wildcard only needs a check, so it comes after Critical and High.
   const rows = shown.map(nameRow)
-  if (wildcards.length > 0 && !searching) rows.splice(shown.filter(view => RISK_TONE[view.risk]).length, 0, wildcardRow(wildcards))
+  if (wildcards.length > 0 && !searching) rows.splice(shown.filter(view => SERIOUS.includes(view.risk)).length, 0, wildcardRow(wildcards))
   // The list calls this with what is typed in its box; the address stays as it is.
   const listen = useCallback(({ find }) => { setQuery(find); return window.location.hash }, [])
 
@@ -134,8 +136,8 @@ export default function ProtectedNamesComparison() {
     {errors.length > 0 && <div role="alert" className="pn-notice"><strong>Could not check everything.</strong><ul>{errors.map((message, i) => <li key={i}>{message}</li>)}</ul></div>}
     {report && <>
       <p className="pn-sum" role="status">
-        <b className="pn-crit">{total.records} {total.records === 1 ? 'name has' : 'names have'} a record</b>
-        {' · '}<b className="pn-warn">{dhcp ? `${total.dhcp} configured in DHCP` : 'checking DHCP…'}</b>
+        <b>{total.found} {total.found === 1 ? 'name' : 'names'} to verify</b>
+        {` · ${total.records} with a DNS record · ${dhcp ? `${total.dhcp} configured in DHCP` : 'checking DHCP…'}`}
         {dhcp && ` · ${total.clear} clear`}
         {total.account_wide > 0 && ` · ${total.account_wide} in account-wide DHCP only`}
         {total.unchecked > 0 && <b className="pn-warn">{` · ${total.unchecked} could not be checked`}</b>}
