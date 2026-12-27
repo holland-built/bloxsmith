@@ -1,5 +1,6 @@
+import { classifyIndicator } from './indicator.js'
 import { num } from './measured.js'
-import { networkUse } from './networkUse.js'
+import { fullWord, networkUse } from './networkUse.js'
 import { UTIL_CRIT, UTIL_WARN, utilBand } from './utilBands.js'
 
 // What the list on Networks shows, worked out without a browser.
@@ -8,6 +9,12 @@ const n = (v) => v.toLocaleString('en-US')
 const said = (v) => (v && v !== '–' && v !== '—' ? v : null)
 
 const rangeOf = (s) => (s.addr ? (s.cidr != null && s.cidr !== '' ? `${s.addr}/${s.cidr}` : s.addr) : String(s.cidr ?? '') || '—')
+
+// A /31 or /32 (in IPv6, /127 or /128) joins two devices or names one. It has
+// no room for another, even when Infoblox counts nothing used in it.
+export const TOO_SMALL = 'Too small to add to'
+const isLink = (s) => Number(s.cidr) >= (classifyIndicator(s.addr)?.kind === 'ipv6' ? 127 : 31)
+const statusOf = (s, use) => (use.state === 'ok' && isLink(s) ? TOO_SMALL : fullWord(use.state).word)
 
 // Infoblox can count more addresses used than a network holds. How many are left
 // is then not known, but it is full: graded and sorted by Infoblox's own percentage.
@@ -59,6 +66,7 @@ export function networkRows(list, { all = list, spaces = new Map(), shared = new
       title,
       sharedRange,
       group: site,
+      status: statusOf(s, use),
       sort: { use: use.pct, network: title, name, site, cloud: said(s.cloud), status: URGENCY[use.state] ?? null, used, free: use.free },
       raw: s,
       use,
@@ -73,7 +81,7 @@ export function networkRows(list, { all = list, spaces = new Map(), shared = new
  * heading of its own, since the fullest are the most urgent, but old links ask
  * for it.
  */
-export const PLACE = { find: 'subnet', picks: ['site', 'cloud'], sorts: ['use', 'status', 'network', 'name', 'site', 'cloud', 'used', 'free'], first: { key: 'use', dir: 'desc' }, rows: 7 }
+export const PLACE = { find: 'subnet', picks: ['site', 'cloud'], sorts: ['use', 'status', 'network', 'name', 'site', 'cloud', 'used', 'free'], first: { key: 'use', dir: 'desc' }, rows: 7, flag: 'links' }
 
 /** The networks an address asks for: `minUtil` percent full or more. One nobody measured is not. */
 export function askedUtil(text) {
@@ -137,5 +145,5 @@ export function tinyLabel(subnets) {
 export function filterNetworks(rows, find, { site = '', cloud = '' } = {}) {
   const words = find.trim().toLowerCase().split(/\s+/).filter(Boolean)
   return rows.filter((r) => (!site || r.group === site) && (!cloud || r.raw.cloud === cloud) &&
-    words.every((w) => [r.title, r.name, r.group, r.raw.cloud, r.space?.name].some((v) => String(v || '').toLowerCase().includes(w))))
+    words.every((w) => [r.title, r.name, r.group, r.raw.cloud, r.space?.name, r.status].some((v) => String(v || '').toLowerCase().includes(w))))
 }

@@ -7,7 +7,7 @@ import { countLine, matchingRows } from './evidenceRows.js'
 
 const z = (id, fqdn, more = {}) => ({ id, fqdn, view: 'inside', records: 0, ttl: 3600, neg_ttl: 900, issues: [], anomaly: false, ...more })
 const never = (id, fqdn) => z(id, fqdn, { ttl: null, neg_ttl: null, issues: null, anomaly: null })
-const order = (zones, sort) => matchingRows(zoneRows(zones), { sort }).map((r) => r.title)
+const order = (zones, sort) => matchingRows(zoneRows(zones), { sort }).map((r) => r.raw.fqdn)
 
 test('zone counts: reverse, unusual and not checked are counted apart, and a kind once per zone', () => {
   const c = zoneCounts([
@@ -29,9 +29,7 @@ test('zone rows: issues first, then unusual, then not checked, then fine, A to Z
   const zones = [z('1', 'b-fine.'), z('2', 'a-fine.'), never('3', 'never.'), z('4', 'odd.', { anomaly: true }), z('5', 'one.', { issues: ['TTL Too Low'] }), z('6', 'two.', { issues: ['TTL Too Low', 'High Neg-TTL'] })]
   assert.deepEqual(order(zones, { key: 'issues', dir: 'desc' }), ['two.', 'one.', 'odd.', 'never.', 'a-fine.', 'b-fine.'])
   const [, , never3] = zoneRows(zones).sort((a, b) => a.raw.id - b.raw.id)
-  assert.equal(never3.note, 'Not checked · no cache time published · DNSSEC unknown')
   assert.equal(never3.status.word, 'Not checked')
-  assert.equal(zoneRows([z('1', 'a.')])[0].note, 'No issues · 1 hour · DNSSEC unknown')
 })
 
 test('zone rows: a cache time nobody published sorts last both ways, never as 0', () => {
@@ -40,25 +38,23 @@ test('zone rows: a cache time nobody published sorts last both ways, never as 0'
   assert.deepEqual(order(zones, { key: 'ttl', dir: 'desc' }), ['long.', 'short.', 'none.'])
 })
 
-test('zone rows: one name in two views is two rows, each saying its view and keeping its own id', () => {
+test('zone rows: one name in two views is two rows, each keeping its own id', () => {
   const zones = [z('in', 'lab.example.'), z('out', 'lab.example.', { view: 'outside' }), z('solo', 'solo.example.')]
   const rows = zoneRows(zones)
-  assert.deepEqual(rows.map((r) => [r.id, r.title, r.where]), [['in', 'lab.example.', 'inside'], ['out', 'lab.example.', 'outside'], ['solo', 'solo.example.', 'inside']])
+  assert.deepEqual(rows.map((r) => r.id), ['in', 'out', 'solo'])
   assert.deepEqual([...sharedZones(zones)], ['in', 'out'])
   assert.equal(recordsHref(zones[1]), '#automate?job=records&zone=lab.example&view=outside&zone_id=out')
-  // With one view in the account there is nothing to tell apart.
-  assert.equal(zoneRows([z('1', 'a.')])[0].where, null)
   // Two zones with no id still make two rows.
   assert.equal(new Set(zoneRows([z('', 'a.'), z('', 'a.')]).map((r) => r.id)).size, 2)
 })
 
 test('zone rows: the zone read sends 0 records for every zone, so no count is shown until one has one', () => {
-  assert.equal(zoneRows([z('1', 'a.')])[0].number, null)
-  assert.deepEqual(zoneRows([z('1', 'a.', { records: 12 }), z('2', 'b.')]).map((r) => r.number), ['12 records', '0 records'])
+  assert.equal(zoneRows([z('1', 'a.')])[0].records, null)
+  assert.deepEqual(zoneRows([z('1', 'a.', { records: 12 }), z('2', 'b.')]).map((r) => r.records), [12, 0])
 })
 
-test('zone rows: the not signed list says so, and nothing about a cache time nobody read', () => {
-  assert.equal(zoneRows([{ id: '1', fqdn: 'a.com.', dnssec_status: 'UNSIGNED' }], { notSigned: true })[0].note, 'Not signed')
+test('zone rows: the not signed list says so', () => {
+  assert.equal(zoneRows([{ id: '1', fqdn: 'a.com.', dnssec_status: 'UNSIGNED' }], { notSigned: true })[0].status.word, 'Not signed')
 })
 
 test('a share is only given when the count can be part of the total', () => {
@@ -108,8 +104,19 @@ test('a count that may not be the whole list says so', () => {
 test('the Zones tab lists flagged zones first, A to Z within each kind', async () => {
   const { zoneListRows } = await import('./dnsRows.js')
   const zones = [z('1', 'b-fine.'), z('2', '0.10.in-addr.arpa.'), never('3', 'never.'), z('4', 'odd.', { anomaly: true }), z('5', 'zz.', { issues: ['TTL Too Low'] }), z('6', 'aa.', { issues: ['High Neg-TTL'] })]
-  assert.deepEqual(zoneListRows(zones).map((r) => r.title), ['aa.', 'zz.', 'odd.', 'never.', '0.10.in-addr.arpa.', 'b-fine.'])
-  assert.deepEqual(zoneListRows(zones, 'fine').map((r) => r.title), ['b-fine.'])
+  assert.deepEqual(zoneListRows(zones).map((r) => r.raw.fqdn), ['aa.', 'zz.', 'odd.', 'never.', '0.10.in-addr.arpa.', 'b-fine.'])
+  assert.deepEqual(zoneListRows(zones, 'b-fine').map((r) => r.raw.fqdn), ['b-fine.'])
+})
+
+test('the filter box finds a zone by its state, DNSSEC and cache time, as they are on screen', async () => {
+  const { zoneListRows } = await import('./dnsRows.js')
+  const zones = [z('1', 'a.', { dnssec_status: 'SIGNED' }), z('2', 'b.', { ttl: 30, dnssec_status: 'UNSIGNED', issues: ['TTL Too Low'] }), never('3', 'c.')]
+  const ids = (find) => zoneListRows(zones, find).map((r) => r.id).join('')
+  assert.equal(ids('not signed'), '2')
+  assert.equal(ids('30 seconds'), '2')
+  assert.equal(ids('1 hour'), '1')
+  assert.equal(ids('not set'), '3')
+  assert.equal(ids('fine'), '1')
 })
 
 // UX round 5: one list of zones, with what the second tab had.

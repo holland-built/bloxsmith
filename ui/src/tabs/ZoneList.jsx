@@ -4,12 +4,12 @@ import { MACHINE_TEXT } from '../lib/machineText.js'
 import { Fragment, lazy, Suspense, useMemo, useState } from 'react'
 import InlineChange from '../components/InlineChange.jsx'
 import { useReadOnly } from '../lib/writeTarget.js'
-import { cutNote, isReverseZone, recordsHref, sharedZones, ttlChecked, ttlValue, zoneListRows, zonesAsked } from '../lib/dnsRows.js'
+import { cutNote, isReverseZone, recordsHref, sharedZones, stateWord, ttlChecked, ttlWord, zoneListRows, zonesAsked } from '../lib/dnsRows.js'
 import { picked, useListPlace, useListReturn } from '../lib/listPlace.js'
 import { ListPick, MoreRows, SortTh } from '../components/ListParts.jsx'
 import { Empty, FeedUnavailable, Skeleton } from '../components/ui.jsx'
 import { readNote } from '../lib/cappedLists.js'
-import { cacheTime, COULD_NOT_READ, countOf, failReason, issueWord } from '../lib/plainWords.js'
+import { COULD_NOT_READ, countOf, failReason, issueWord } from '../lib/plainWords.js'
 import { useOnAccountChange } from '../lib/useKept.js'
 import ItemLink from '../components/ItemLink.jsx'
 import { isNoPermission, noPermissionText, useViaScope, ViaScope } from '../lib/api.js'
@@ -73,7 +73,7 @@ export default function ZoneList({ panelId, hp, held, failed, loading, readError
   // The zone read has no record counts, servers or change times (normZones),
   // so those columns are not drawn rather than filled with dashes. Records
   // come back once any zone has a count.
-  const counted = rows.some(r => r.number)
+  const counted = rows.some(r => r.records !== null)
   const shared = sharedZones(zones)
   const named = (z) => bare(z.fqdn) + (shared.has(z.id) && z.view ? ` (${z.view})` : '')
   const width = counted ? 7 : 6
@@ -109,14 +109,14 @@ export default function ZoneList({ panelId, hp, held, failed, loading, readError
       {counted && <SortTh {...sort} by="records" first="desc">Records</SortTh>}
       <SortTh {...sort} by="ttl">Cache time</SortTh><th>DNSSEC</th><SortTh {...sort} by="issues" first="desc">State</SortTh><th>Actions</th>
     </tr></thead>
-      <tbody>{visible.map(({id,raw:z,status,number}) => <Fragment key={id}>
+      <tbody>{visible.map(({id,raw:z,status,records}) => <Fragment key={id}>
         <tr className={open === id ? 'selected' : ''} data-list-row={id}>
           <td><ItemLink kind="zone" value={z.fqdn} id={z.id} view={z.view}>{bare(z.fqdn)}</ItemLink>{z.cloud && <span className="list-tag" title={z.cloud_detail || undefined}>{z.cloud}</span>}</td>
           <td>{z.view || 'Not known'}</td>
-          {counted && <td>{number ? Number(z.records).toLocaleString() : ''}</td>}
-          <td className="text-muted">{ttlValue(z.ttl) === null ? 'Not set' : cacheTime(ttlValue(z.ttl))}</td>
+          {counted && <td>{records?.toLocaleString()}</td>}
+          <td className="text-muted">{ttlWord(z.ttl)}</td>
           <td className="text-muted">{signingWord(z.dnssec_status)}{hasZoneKeys(z) && <ZoneKeys zone={z} />}</td>
-          <td className={status && status.tone !== 'neutral' ? 'text-warn' : 'text-muted'}>{status?.word || 'Fine'}</td>
+          <td className={status && status.tone !== 'neutral' ? 'text-warn' : 'text-muted'}>{stateWord(status)}</td>
           <td>{z.id && !target.partOff && <a href={recordsHref(z)} aria-label={`View records in ${named(z)}`}>View records</a>}<button disabled={applying || target.blocked || !z.id || failed} title={target.off} aria-expanded={open === id}
             onClick={() => setOpen(open === id ? null : id)}>Add record</button></td>
         </tr>
@@ -143,5 +143,5 @@ function landingLine({ issues, n, waiting, unread, failedNow, cut, unchecked }) 
   if (waiting && !n) return `Checking ${what}…`
   if (unread) return `Could not load zones, so the ${what} are not known.`
   if (!n) return `${cut && issues !== 'dnssec' ? `Found no ${what} in the first ${cut.toLocaleString()} zones` : `No ${what}`}.${rest}`
-  return `Showing ${n.toLocaleString()} ${n === 1 ? what.replace('zones', 'zone') : what}.${kind ? '' : rest}${failedNow ? ' The latest read failed, so this list may be out of date.' : ''}`
+  return `${n.toLocaleString()} ${n === 1 ? what.replace('zones', 'zone') : what}.${kind ? '' : rest}${failedNow ? ' The latest read failed, so this list may be out of date.' : ''}`
 }

@@ -59,12 +59,11 @@ export default function ServerList({ panelId, hp, status = '', triage: feed, ser
   const rows = filterServers(asked, place.find, { type: picked(place.pick, 'type'), sort: place.sort })
   const visible = rows.slice(0, place.shown)
   useListReturn(hp, rows.length > 0)
-  const narrowed = rows.length < every.length
   // A column no server has anything for is not drawn: blank cells read as a gap.
   const has = { site: every.some((r) => r.sort.site), type: every.some((r) => r.type) }
   const n = model.total ?? model.rows.length
   const count = loading ? 'Checking servers…' : failed ? "Couldn't read servers"
-    : `${narrowed ? `${rows.length.toLocaleString()} shown · ` : ''}${serverCounts(every, { total: n, more: model.truncated })}`
+    : serverCounts(rows, { shown: visible.length, total: n, more: model.truncated })
   return (
     <div className="quick-zones quick-servers" data-server-list="" data-panel-id={panelId}>
       <ReadTime feed={feed} />

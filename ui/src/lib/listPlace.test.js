@@ -11,6 +11,14 @@ test('an address opens the list where it says, and Back opens as many rows as we
   assert.deepEqual(readPlace({ find: 'corp', cloud: 'AWS', sort: 'name:desc' }, OPTIONS, 32), { find: 'corp', pick: 'cloud:AWS', sort: { key: 'name', dir: 'desc' }, shown: 32 })
 })
 
+test('a switch the list has is in the address, and comes back from it', () => {
+  const links = { ...OPTIONS, flag: 'links' }
+  assert.equal(readPlace({ links: '1' }, links).on, true)
+  assert.equal(readPlace({}, links).on, false)
+  assert.equal(writePlace('#network?find=corp', links, place({ find: 'corp', on: true })), '#network?find=corp&links=1')
+  assert.equal(writePlace('#network?links=1', links, place({ on: false })), '#network')
+})
+
 test('the address keeps what the list does not own, and is left alone when nothing changed', () => {
   assert.equal(writePlace('#dns?issues=1&view=internal', OPTIONS, place({ pick: 'cloud:AWS' })), '#dns?issues=1&cloud=AWS')
   assert.equal(writePlace('#dns?find=a%20b', OPTIONS, place({ find: 'a b' })), '#dns?find=a%20b')

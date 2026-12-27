@@ -8,7 +8,9 @@ import (
 
 // HostTriage reads the host inventory once. It never changes a host.
 func (s *Service) HostTriage() map[string]any {
-	raw, total, totalOK, err := s.fetchHosts("id,ophid,display_name,composite_status,host_version,ip_address,nat_ip,location,host_type")
+	// connectivity_monitor is normHosts' second source of a status. Without it
+	// this list and Overview's count, which reads every field, can disagree.
+	raw, total, totalOK, err := s.fetchHosts("id,ophid,display_name,composite_status,connectivity_monitor,host_version,ip_address,nat_ip,location,host_type")
 	groups := map[string]map[string]int{"by_reason": {}, "by_location": {}, "by_version": {}}
 	resp := map[string]any{
 		"status": "ok", "rows": []map[string]any{}, "groups": groups,

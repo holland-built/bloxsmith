@@ -68,7 +68,7 @@ test('a partial read says how much was read, and whether the full ones are all t
 })
 
 test('the list is in its address and comes back from it', () => {
-  const at = { find: '10.1', pick: 'site:Dallas', sort: { key: 'free', dir: 'asc' }, shown: 7 }
+  const at = { find: '10.1', pick: 'site:Dallas', sort: { key: 'free', dir: 'asc' }, shown: 7, on: false }
   const hash = writePlace('#network?minUtil=70&subnet=old', PLACE, at)
   assert.equal(hash, '#network?minUtil=70&subnet=10.1&sort=free%3Aasc&site=Dallas')
   assert.deepEqual(readPlace(Object.fromEntries(new URLSearchParams(hash.split('?')[1])), PLACE), at)
@@ -141,6 +141,25 @@ test('Addresses keeps the linked site exact while searching the network text', (
   assert.deepEqual(filterNetworks(rows, '', { cloud: 'AWS' }), rows.slice(1))
   assert.deepEqual(filterNetworks(rows, 'New York link'), rows)
   assert.deepEqual(filterNetworks(rows, ''), rows)
+})
+
+test('the filter box finds a network by its status', () => {
+  const rows = networkRows([net('crit', '10.0.2.0', 24, 95, 100, 95), net('warn', '10.0.3.0', 24, 75, 100, 75), net('ok', '10.0.1.0', 24, 10, 100, 10), net('none', '10.0.0.0', 24, null, null, null), net('one', '10.0.4.1', 32, 0, 1, 0)])
+  const ids = (find) => filterNetworks(rows, find).map((r) => r.id)
+  assert.deepEqual(ids('nearly full'), ['crit'])
+  assert.deepEqual(ids('watch closely'), ['warn'])
+  assert.deepEqual(ids('room available'), ['ok'])
+  assert.deepEqual(ids('not known'), ['none'])
+  assert.deepEqual(ids('too small'), ['one'])
+})
+
+test('a /31 or /32 never offers room, but an IPv6 /32 does', () => {
+  const word = (...a) => one(net('x', ...a)).status
+  assert.equal(word('10.0.0.1', 32, 0, 1, 0), 'Too small to add to')
+  assert.equal(word('10.0.0.0', 31, 1, 2, 50), 'Too small to add to')
+  assert.equal(word('2400::', 127, 0, 2, 0), 'Too small to add to')
+  assert.equal(word('10.0.0.1', 32, 1, 1, 100), 'Nearly full')
+  assert.equal(word('2400::', 32, 0, 1000, 0), 'Room available')
 })
 
 test('Addresses keeps the overlapping subnet warning on one line with the full reason on hover', async () => {

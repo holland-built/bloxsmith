@@ -69,13 +69,16 @@ function verdict(z) {
   return ttlChecked(z) ? null : { word: 'Not checked', tone: 'neutral' }
 }
 
+/** What the State and Cache time columns say. */
+export const stateWord = (status) => status?.word || 'Fine'
+export const ttlWord = (v) => (ttlValue(v) === null ? 'Not set' : cacheTime(ttlValue(v)))
+
 /**
- * The zones as rows for EvidenceList, A to Z so that equal rows stay in name
+ * The zones as rows, A to Z so that equal rows stay in name
  * order. `notSigned` is the list from the signing read, whose rows may have no
  * cache time at all.
  */
 export function zoneRows(zones, { notSigned = false } = {}) {
-  const views = new Set(zones.map((z) => z.view).filter(Boolean))
   // The zone read carries no record counts (normZones sends 0 for every zone),
   // so a number is shown only once some zone has one.
   const counted = zones.some((z) => Number(z.records) > 0)
@@ -90,15 +93,8 @@ export function zoneRows(zones, { notSigned = false } = {}) {
       const status = notSigned ? { word: 'Not signed', tone: 'neutral' } : verdict(z)
       return {
         id: n ? `${base}#${n}` : base,
-        title: z.fqdn || 'Name not known',
-        note: [status?.word ?? 'No issues', ttl !== null ? cacheTime(ttl) : notSigned ? null : 'no cache time published',
-          notSigned ? null : 'DNSSEC ' + signingWord(z.dnssec_status).toLowerCase()].filter(Boolean).join(' · '),
-        // What tells the same name in two views apart.
-        where: views.size > 1 ? z.view || 'View not known' : null,
-        find: [z.view, z.cloud, z.cloud_detail],
         status,
-        number: counted && z.records != null ? countOf(Number(z.records), 'record') : null,
-        group: views.size > 1 ? z.view : null,
+        records: counted && z.records != null ? Number(z.records) : null,
         sort: { issues: urgency(z), name: z.fqdn, view: z.view, cloud: z.cloud, records: counted ? z.records : null, ttl },
         raw: z,
       }
@@ -121,14 +117,14 @@ export function zonesAsked(zones, issues, signing) {
 /**
  * The zone list: zones with issues first, then unusual settings, then not
  * checked, then fine, A to Z within each (UX round 3), until a heading sorts
- * it. `filter` keeps the zones whose name, view, cloud or state holds it.
+ * it. `filter` keeps the zones whose row, as it is on screen, holds it.
  */
 export function zoneListRows(zones, filter = '', { view = '', cloud = '', sort = null, notSigned = false } = {}) {
   const q = filter.trim().toLowerCase()
   const kind = (r) => Math.floor(r.sort.issues / 1000)
   const rows = zoneRows(zones, { notSigned })
     .filter(({ raw: z, status }) => (!view || z.view === view) && (!cloud || z.cloud === cloud)
-      && [z.fqdn, z.view, z.cloud, z.cloud_detail, status?.word].some((s) => String(s || '').toLowerCase().includes(q)))
+      && [z.fqdn, z.view, z.cloud, z.cloud_detail, stateWord(status), signingWord(z.dnssec_status), ttlWord(z.ttl)].some((s) => String(s || '').toLowerCase().includes(q)))
   return sort ? matchingRows(rows, { sort }) : rows.sort((a, b) => kind(b) - kind(a))
 }
 

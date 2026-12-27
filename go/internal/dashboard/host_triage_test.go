@@ -50,7 +50,7 @@ func TestHostTriage_GroupsThresholdsAndSingleRead(t *testing.T) {
 			t.Errorf("unexpected request: %s %s", r.Method, r.URL.Path)
 		}
 		q := r.URL.Query()
-		if q.Get("_fields") != "id,ophid,display_name,composite_status,host_version,ip_address,nat_ip,location,host_type" || q.Get("_limit") != "1000" || q.Get("_is_total_size_needed") != "true" {
+		if q.Get("_fields") != "id,ophid,display_name,composite_status,connectivity_monitor,host_version,ip_address,nat_ip,location,host_type" || q.Get("_limit") != "1000" || q.Get("_is_total_size_needed") != "true" {
 			t.Errorf("wrong host request: %v", q)
 		}
 		writeResultsWithPage(w, []map[string]any{
@@ -140,5 +140,33 @@ func TestHostTriage_TruncationAndUnknownTotal(t *testing.T) {
 				t.Fatalf("reason = %v, want %q", got["reason"], wantReason)
 			}
 		})
+	}
+}
+
+// Overview counts servers from the whole host read, Servers lists this one. A
+// host whose only status is its connectivity must be offline in both, so the
+// count and the list agree.
+func TestHostTriage_SameStatusAsTheWholeRead(t *testing.T) {
+	host := map[string]any{"id": "infra/host/1", "display_name": "edge", "connectivity_monitor": map[string]any{"status": "offline"}}
+	s := newDashboardTestService(t, func(w http.ResponseWriter, r *http.Request) {
+		sent := map[string]any{}
+		fields := r.URL.Query().Get("_fields")
+		for k, v := range host {
+			if fields == "" || strings.Contains(","+fields+",", ","+k+",") {
+				sent[k] = v
+			}
+		}
+		writeResultsWithPage(w, []map[string]any{sent}, map[string]any{"total_size": 1})
+	})
+	whole, _, _, err := s.fetchHosts("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := normHosts(whole)[0]["status"]
+	if want != "offline" {
+		t.Fatalf("whole read = %v, want offline", want)
+	}
+	if got := s.HostTriage()["rows"].([]map[string]any)[0]["status"]; got != want {
+		t.Errorf("Servers list says %v, Overview says %v", got, want)
 	}
 }

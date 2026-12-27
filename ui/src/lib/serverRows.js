@@ -1,5 +1,6 @@
 import { isWaiting, statusBucket } from './statusBucket.js'
 import { matchingRows } from './evidenceRows.js'
+import { serverState } from './serverState.js'
 
 // What the Servers list shows, worked out without a browser.
 
@@ -35,19 +36,22 @@ export function serversAsked(rows, status) {
 export function filterServers(rows, find, { type = '', sort = null } = {}) {
   const want = find.trim().toLowerCase()
   const found = rows.filter((r) => (!type || r.type === type) &&
-    [r.raw.name, r.raw.location, r.raw.ip, r.type && serverType(r.type)].some((s) => String(s || '').toLowerCase().includes(want)))
+    [r.raw.name, r.raw.location, r.raw.ip, r.type && serverType(r.type), serverState(r.raw).word].some((s) => String(s || '').toLowerCase().includes(want)))
   return sort ? matchingRows(found, { sort }) : found
 }
 
 /**
- * How many servers, and how many in each state. A warning is counted on its own:
+ * How many servers are on screen, match and there are, and how many of those
+ * that match are in each state. A warning is counted on its own:
  * a server that is online with memory at 85% is online.
  */
-export function serverCounts(rows, { total = rows.length, more = false } = {}) {
+export function serverCounts(rows, { shown = rows.length, total = rows.length, more = false } = {}) {
   const n = (test) => rows.filter(({ raw }) => test(raw)).length
   const is = (bucket) => n((h) => statusBucket(h.status) === bucket)
   const part = (count, words) => (count ? [`${count.toLocaleString('en-US')} ${words}`] : [])
   return [
+    ...(shown < total ? [`${shown.toLocaleString('en-US')} shown`] : []),
+    ...(rows.length > shown && rows.length < total ? [`${rows.length.toLocaleString('en-US')} matching`] : []),
     `${total.toLocaleString('en-US')}${more ? '+' : ''} ${total === 1 ? 'server' : 'servers'}`,
     ...part(is('offline'), 'not online'),
     ...part(is('degraded'), 'Review'),
@@ -62,5 +66,5 @@ export function statusLine(status, found, { failed, short }) {
   const word = ['offline', 'error'].includes(status) ? 'not online' : status.replace('-', ' ')
   if (failed) return `Servers could not be loaded, so it is not known which are ${word}.`
   if (!found) return `No ${short ? 'loaded ' : ''}servers are ${word}.`
-  return `Showing ${found.toLocaleString('en-US')} ${found === 1 ? 'server' : 'servers'} ${word}${short ? ' of those loaded' : ''}.`
+  return `${found.toLocaleString('en-US')} ${found === 1 ? 'server' : 'servers'} ${word}${short ? ' of those loaded' : ''}.`
 }

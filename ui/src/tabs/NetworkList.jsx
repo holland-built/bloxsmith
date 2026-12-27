@@ -11,7 +11,7 @@ import { matchingRows } from '../lib/evidenceRows.js'
 import { picked, useListPlace, useListReturn } from '../lib/listPlace.js'
 import { useReadOnly } from '../lib/writeTarget.js'
 import { MACHINE_TEXT } from '../lib/machineText.js'
-import { askedUtil, atLeast, filterNetworks, networkCount, networkRows, PLACE, readLine, tinyLabel, utilLine } from '../lib/networkRows.js'
+import { askedUtil, atLeast, filterNetworks, networkCount, networkRows, PLACE, readLine, tinyLabel, TOO_SMALL, utilLine } from '../lib/networkRows.js'
 import { COULD_NOT_READ, failReason } from '../lib/plainWords.js'
 import './NetworkList.css'
 
@@ -68,18 +68,17 @@ export default function NetworkList({ panelId, hp, subnets, totals, subnetsStatu
   const minUtil = unused ? null : askedUtil(hp.minUtil)
   // /29-/32 are mostly links and loopbacks, always nearly full, so they are
   // hidden until asked for. Shown, they get Reserve like any other network.
-  const links = hp.links === '1'
-  const [tiny, setTiny] = useState(links)
-  const [seen, setSeen] = useState(hp)
-  if (seen !== hp) { setSeen(hp); setTiny(links) }
+  const tiny = place.on
   const listed = unused ? unusedApi.data?.subnets ?? NO_ROWS : subnets
   const tinyWords = useMemo(() => tinyLabel(subnets), [subnets])
   const base = useMemo(() => tiny || unused ? listed : listed.filter((s) => (Number(s.cidr) || 0) <= 28), [listed, tiny, unused])
   const rows = useMemo(() => networkRows(atLeast(base, minUtil), { all: listed, spaces, shared }), [base, minUtil, listed, spaces, shared])
   const found = unused ? filterNetworks(rows, place.find)
     : matchingRows(filterNetworks(rows, place.find, { site: picked(place.pick, 'site'), cloud: picked(place.pick, 'cloud') }), { sort: place.sort })
-  // A link to one network shows the list as far as its row.
-  const linked = hp.row ? found.findIndex((r) => r.id === hp.row) + 1 : 0
+  // A link to one network shows the list as far as its row, until somebody
+  // asks for more rows or fewer.
+  const [resized, setResized] = useState(null)
+  const linked = hp.row && resized !== hp ? found.findIndex((r) => r.id === hp.row) + 1 : 0
   const visible = unused ? found : found.slice(0, Math.max(place.shown, linked))
   useListReturn(hp, found.length > 0)
   const listFailed = unused ? !!unusedApi.error : !!readFailed || subnetsStatus === 'error'
@@ -157,7 +156,7 @@ export default function NetworkList({ panelId, hp, subnets, totals, subnetsStatu
             <td>{r.group ? <ItemLink className="net-site" kind="site" value={r.group}>{r.group}</ItemLink> : ''}</td>
             <td><Use use={r.use} /></td>
             <td className="text-muted">{r.use.known ? n(r.use.used) : 'Not known'}</td>
-            <td>{r.use.known ? `${n(r.use.free)} free` : 'Not known'}</td>
+            <td>{r.status === TOO_SMALL ? TOO_SMALL : r.use.known ? `${n(r.use.free)} free` : 'Not known'}</td>
             <td>{r.raw.id && <span className="net-acts">
               {reason && !target.partOff && <span className="net-why" title={`${reason}.`}>Overlapping network<span className="sr-only">: </span><span className="sr-only">{reason}.</span></span>}
               {/* One menu per row (owner's pick, UX round 3, A 1). */}
@@ -178,8 +177,8 @@ export default function NetworkList({ panelId, hp, subnets, totals, subnetsStatu
       <button type="button" disabled={applying || unusedPage === 0} onClick={() => turnPage(unusedPage - 1)}>Previous</button>
       <span>Page {unusedPage + 1}</span>
       <button type="button" disabled={applying || !unusedApi.data?.more} onClick={() => turnPage(unusedPage + 1)}>Next</button>
-    </p> : <MoreRows place={place} shown={visible.length} total={found.length} what="networks" disabled={applying}>
-      {tinyWords && <button type="button" disabled={applying} aria-pressed={tiny} title="8 addresses or fewer" onClick={() => setTiny(!tiny)}>{tiny ? 'Hide tiny networks' : tinyWords}</button>}
+    </p> : <MoreRows place={{ ...place, set: (more) => { setResized(hp); place.set(more) } }} shown={visible.length} total={found.length} what="networks" disabled={applying}>
+      {tinyWords && <button type="button" disabled={applying} aria-pressed={tiny} title="8 addresses or fewer" onClick={() => place.set({ on: !tiny })}>{tiny ? 'Hide tiny networks' : tinyWords}</button>}
       <a href="#network?unused=1&focus=subnets">Show unused networks{unusedTotal == null ? '' : ` (${n(unusedTotal)})`}</a>
     </MoreRows>}
   </div>
