@@ -93,9 +93,11 @@ async function expectPaintsOnFocus(target: Locator, where: string) {
 // Every tab whose filter controls came from the shared class string, not only the
 // seven the first draft covered: Editor and SelfService each define their own
 // `inputCls` from the same source and were missed.
+// Overview has no filter: its one control was the refresh menu in the footer, now a
+// button in the top bar (ux-round6.spec.ts). Edit shows its box once a kind is picked.
 const FILTER_TABS = [
-  'overview', 'network', 'infra', 'assets', 'audit', 'incidents', 'dns',
-  'automate?job=edit', 'automate?job=ip&more=1', 'automate',
+  'network', 'infra', 'assets', 'audit', 'incidents', 'dns',
+  'automate?job=edit&type=subnet', 'automate?job=ip&more=1', 'automate',
 ];
 
 for (const tab of FILTER_TABS) {

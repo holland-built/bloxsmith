@@ -10,7 +10,7 @@ import { KIND_WORDS } from '../lib/kindWords.js'
 import DeleteInside from './DeleteInside.jsx'
 import { useOneCheck } from '../lib/oneCheck.js'
 import { checkDelete, confirmDelete, whoMade } from '../lib/madeDelete.js'
-import { checkedEntry, checkedName, madeLine } from '../lib/deleteWords.js'
+import { checkedEntry, checkedName, checkedPlace, madeLine } from '../lib/deleteWords.js'
 import { failureText } from '../lib/api.js'
 import { isUnclear, writeFailureText } from '../lib/writeFailure.js'
 import { useRefGate } from '../lib/refGate.js'
@@ -184,7 +184,8 @@ export default function DeleteCheck({ kind, id, what, ro, onDone, asLink, title,
   }, [boxed])
 
   // Named by the check that gave the code. One already gone has no name but the caller's.
-  const said = (title && checkedName(kind, id, check).replace(/^./, (c) => c.toUpperCase())) || (check?.gone && title) || check?.label
+  const called = (title && checkedName(kind, id, check).replace(/^./, (c) => c.toUpperCase())) || (check?.gone && title) || check?.label
+  const said = called && called + checkedPlace(kind, check)
   const safe = check?.made && !check?.blocked
   const { stop = '', entry: named } = entry && check && !check.gone ? checkedEntry(entry, check) : { entry }
   const listed = !stop && !!check?.blocked && Array.isArray(check?.inside) && check.inside.length > 0

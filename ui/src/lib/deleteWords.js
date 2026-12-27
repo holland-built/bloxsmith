@@ -32,7 +32,7 @@ export function checkedName(kind, id, check) {
 // name, and two IP spaces a network of one address.
 export function checkedPlace(kind, check) {
   const scope = clean(check?.item?.scope)
-  return scope ? ` in ${String(kind).startsWith('dns_') ? 'DNS view' : 'IP space'} ${scope}` : ''
+  return scope ? ` in ${clean(check.item.where) || (String(kind).startsWith('dns_') ? 'DNS view' : 'IP space')} ${scope}` : ''
 }
 export const noNameText = (kind) => `Infoblox did not say what this ${wordOf(kind)} is called, so it cannot be deleted here.`
 

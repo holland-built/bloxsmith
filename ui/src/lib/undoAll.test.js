@@ -94,6 +94,12 @@ test('a container that stays says what it holds, lists what is inside, and the s
   assert.deepEqual(again.inside, [])
 })
 
+test('checkAll: two zones of one name are told apart by their DNS view', async () => {
+  const items = ['a', 'b'].map((id) => ({ kind: 'dns_zone', id, label: 'x.example' }))
+  const rows = await checkAll(items, async (_, id) => ({ ok: true, status: 200, data: { ok: true, made: true, label: 'x.example', confirm: id, blocked: '', item: { value: 'x.example', where: 'DNS view', scope: `view-${id}` } } }))
+  assert.deepEqual(rows.map(shownName), ['DNS zone x.example in DNS view view-a', 'DNS zone x.example in DNS view view-b'])
+})
+
 test('shownName: an item with no saved name is not shown as its id', () => {
   const id = 'dns/record/74e2bd3f'
   assert.equal(shownName({ kind: 'dns_record', id, label: id }), 'DNS name (no name saved)')
