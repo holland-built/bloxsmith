@@ -215,6 +215,16 @@ export function filterGroups(groups, filter = {}) {
   return (groups ?? []).filter((g) => g.rows.some((r) => rowMatches(r, filter)))
 }
 
+/**
+ * Only the requests with this response ("Blocked", "Logged"), grouped by name
+ * again, so a name with both shows only the picked ones in its row and its
+ * details. '' keeps every request.
+ */
+export function byResponse(groups, response) {
+  if (!response) return groups
+  return nameGroups((groups ?? []).flatMap((g) => g.rows).filter((r) => r.response.word === response))
+}
+
 /** The responses the listed requests have, for the response filter: "Blocked", "Logged". */
 export function responseWords(groups) {
   return [...new Set((groups ?? []).flatMap((g) => g.rows.map((r) => r.response.word)))].sort()

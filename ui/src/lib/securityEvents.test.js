@@ -161,6 +161,13 @@ test('the requests filter matches the response and can keep one response only', 
   assert.deepEqual(names(events.filterGroups(groups, { q: 'bad', response: 'Logged' })), [])
   assert.deepEqual(names(events.filterGroups(groups, {})), ['bad.top.', 'both.top.', 'logged.top.'])
   assert.deepEqual(events.responseWords(groups), ['Blocked', 'Logged'])
+  // Blocked or Logged picks requests, not names: a name with both keeps only
+  // the requests picked, and its row and details say only those (UX round 4 review).
+  const logged = events.byResponse(groups, 'Logged')
+  assert.deepEqual(names(logged), ['both.top.', 'logged.top.'])
+  const both = logged.find((g) => g.title === 'both.top.')
+  assert.deepEqual([both.response, both.count, both.rows.map((r) => r.event.policy_action)], ['Logged', '1 request', ['Log']])
+  assert.equal(events.byResponse(groups, ''), groups)
   assert.equal(events.filterPlaceholder({ truncated: true, counted: 5000, returned: 50 }), 'Filter the newest 50 events')
   assert.equal(events.filterPlaceholder({ truncated: false, events: [{}, {}] }), 'Filter names or devices')
 })

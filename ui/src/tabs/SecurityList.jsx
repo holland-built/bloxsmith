@@ -10,7 +10,7 @@ import { ReadOnlyNote } from '../components/kit.jsx'
 import { useChartTheme } from '../components/ui.jsx'
 import { useReadOnly } from '../lib/writeTarget.js'
 import { isWebsite, siteOf, useBlock } from '../lib/websiteBlock.js'
-import { eventRows, filterGroups, filterPlaceholder, leadOf, nameGroups, nothingLine, responseWords, riskRank, rowMatches, seriousLeftOut, showAllWords, summaryLine } from '../lib/securityEvents.js'
+import { byResponse, eventRows, filterGroups, filterPlaceholder, leadOf, nameGroups, nothingLine, responseWords, riskRank, rowMatches, seriousLeftOut, showAllWords, summaryLine } from '../lib/securityEvents.js'
 import { countedOf, sampleScopeNote, shownNote } from '../lib/sampleCount.js'
 import { setHashParams } from '../lib/hash.js'
 import './Security.css'
@@ -44,17 +44,22 @@ export default function SecurityList({ hub, events, ids, landing, acks, setAcks,
     const keep = landing ? (e) => riskRank(e.severity) <= 1 : undefined
     return nameGroups(eventRows(events, { ids, keep, seen: acks }))
   }, [events, ids, landing, acks])
+  // Blocked or Logged keeps those requests only, so a name with both shows
+  // only the picked ones, in its row and in its details.
+  const picks = useMemo(() => byResponse(groups, response), [groups, response])
   const q = filter.trim().toLowerCase()
-  // The text also matches the response ("blocked"), and Blocked or Logged can be picked on its own.
-  const hit = (r) => rowMatches(r, { q, response })
-  const narrowed = !!q || !!response
-  const rows = filterGroups(groups, { q, response })
-  const answers = responseWords(groups)
+  // The text also matches the response ("blocked").
+  const hit = (r) => rowMatches(r, { q })
+  const narrowed = !!q
+  const rows = filterGroups(picks, { q })
+  // A picked response stays in the choice even when a refresh has none of it,
+  // so the filter that is on can always be seen and turned off.
+  const answers = [...new Set([...responseWords(groups), ...(response ? [response] : [])])].sort()
   const visible = all ? rows : rows.slice(0, FIRST)
   // The request the details describe: the one picked, else the most serious
   // newest one the search matched (a device search opens that device's).
   // A pick holds for the search it was made under; a new search drops it.
-  const shownOf = (g) => g.rows.find((r) => r.id === picked?.id && picked.q === q) ?? (narrowed ? leadOf(g.rows.filter(hit)) : g.lead)
+  const shownOf = (g) => g.rows.find((r) => r.id === picked?.id && picked.q === q && picked.response === response) ?? (narrowed ? leadOf(g.rows.filter(hit)) : g.lead)
   const toggle = (id) => { setOpen(open === id ? null : id); setPicked(null) }
 
   // Seen marks the one request on screen, not every request for the name.
@@ -106,7 +111,7 @@ export default function SecurityList({ hub, events, ids, landing, acks, setAcks,
       <div className="sec-bar">
         {/* The box names its scope: on a busy hour it looks only at the newest events listed (UX round 4). */}
         <TextInput {...MACHINE_TEXT} placeholder={filterPlaceholder(d)} aria-label="Filter names or devices" value={filter} onChange={(e) => setFilter(e.target.value)} />
-        {answers.length > 1 && (
+        {(answers.length > 1 || !!response) && (
           <Select aria-label="Response" value={response} onChange={(e) => setResponse(e.target.value)} data-sec-response="">
             <option value="">Blocked and logged</option>
             {answers.map((w) => <option key={w} value={w}>{w} only</option>)}
@@ -143,7 +148,7 @@ export default function SecurityList({ hub, events, ids, landing, acks, setAcks,
                 {open === g.id && (
                   // Escape closes it and gives the focus back to its row's button.
                   <tr className="sec-panel" onKeyDown={(e) => { if (e.key !== 'Escape' || review) return; setOpen(null); document.querySelector(`[data-sec-details="${CSS.escape(g.id)}"]`)?.focus() }}><td colSpan={HEADS.length}>
-                    <EventDetail group={g} row={shownOf(g)} onPick={(id) => setPicked({ id, q })} checked={checked} ro={ro} onSeen={toggleSeen} onOpen={(site, action) => setReview({ site, action })} />
+                    <EventDetail group={g} row={shownOf(g)} onPick={(id) => setPicked({ id, q, response })} checked={checked} ro={ro} onSeen={toggleSeen} onOpen={(site, action) => setReview({ site, action })} />
                   </td></tr>
                 )}
               </Fragment>
