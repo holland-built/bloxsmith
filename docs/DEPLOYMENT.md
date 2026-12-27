@@ -174,12 +174,12 @@ status and the version — no tenant data, no paths, no vault state.
 
 ### Account switching
 
-If your key's user belongs to more than one CSP account, the sidebar footer shows a
-**⇄ Switch account** menu with search. Switching mints a scoped session JWT via the
+If your key's user belongs to more than one CSP account, the account button at the
+bottom of the left menu lists them all, with a filter when the list is long. Switching mints a scoped session JWT via the
 CSP `account_switch` API — the dashboard reloads with that tenant's data and the JWT
 auto-refreshes before its ~1 h expiry. The home account always uses the long-lived
-key, so you can never be locked out. With a single-account key the footer shows
-`single-account key — switching off`.
+key, so you can never be locked out. With a single-account key the list
+holds only that connection.
 
 ---
 
