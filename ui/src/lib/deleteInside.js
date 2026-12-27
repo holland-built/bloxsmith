@@ -180,7 +180,7 @@ export async function replanInside(container, check, original) {
   // told (its name, where it is, made by Bloxsmith or not, changed or not): both need confirming again.
   const differs = (r) => {
     const o = was.get(r.key)
-    return !o || (o.called && r.called !== o.called) || (r.made === true) !== (o.made === true) || (r.changed === true) !== (o.changed === true)
+    return !o || (r.fate === 'will' && o.called && r.called !== o.called) || (r.made === true) !== (o.made === true) || (r.changed === true) !== (o.changed === true)
   }
   return { ...p, extra: p.rows.filter(differs) }
 }

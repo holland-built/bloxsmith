@@ -35,6 +35,7 @@ async function writable(page: Page, { ok = true, items = held() } = {}) {
     const body = r.request().postDataJSON() as Sent;
     sent.push(body);
     const item = items[body.id];
+    if (!item) return json(r, { id: body.id, label: body.id, made: false, changed: false, gone: true, blocked: '', ok: true, dry_run: body.dry, account: HERE });
     const out = { id: body.id, label: item.value, item, made: false, changed: false, gone: false, blocked: '' };
     if (body.dry) return json(r, { ...out, ok: true, dry_run: true, confirm: codeFor(body.id, item), account: HERE });
     if (body.account !== HERE || body.confirm !== codeFor(body.id, item))
@@ -370,6 +371,14 @@ for (const [what, over, said] of [
     expect(sent.filter((b) => !b.dry)).toEqual([]);
   });
 }
+
+test('a record that went between the list and its check is said to be gone, with no confirm step', async ({ page }) => {
+  const { list, items, ask } = await recordsPage(page, 3);
+  delete items['dns/record/r1'];
+  await ask('host-001');
+  await expect(list.getByText('That record is no longer there. The list has been refreshed.')).toBeVisible();
+  await expect(list.getByRole('button', { name: 'Confirm delete' })).toHaveCount(0);
+});
 
 test('the records total goes down after a delete, past the first page too', async ({ page }) => {
   const { list, ask } = await recordsPage(page, 230);

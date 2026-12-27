@@ -968,10 +968,11 @@ export function ManageRecordsPanel({ start = {}, ro = false }) {
         .then((j) => {
           if (run !== checkRef.current) return
           const fresh = j && (j.records || []).find((x) => x.id === row.id)
+          const left = () => { closeConfirm(); setDeleteError('That record is no longer there. The list has been refreshed.'); patchMore(paged, row.id); recordsApi.refetch() }
+          if (j && !fresh) return left()
           if (!fresh) {
             closeConfirm()
-            setDeleteError(j ? 'That record is no longer there. The list has been refreshed.' : isNoPermission({ status: checkStatus }) ? `${NO_PERMISSION} The record was not deleted.` : "Couldn't re-check that record, so it wasn't deleted. Try again.")
-            if (j) { patchMore(paged, row.id); recordsApi.refetch() }
+            setDeleteError(isNoPermission({ status: checkStatus }) ? `${NO_PERMISSION} The record was not deleted.` : "Couldn't re-check that record, so it wasn't deleted. Try again.")
             return
           }
           // The one "are you sure": says whether Bloxsmith made it.
@@ -982,6 +983,7 @@ export function ManageRecordsPanel({ start = {}, ro = false }) {
               setDeleteError(c.data?.blocked || c.data?.error || "Couldn't check that record, so it wasn't deleted. Try again.")
               return
             }
+            if (c.data?.gone) return left()
             // The words come from the check that gave the code, not the read
             // before it, and a record that is not the one pressed stops here.
             const is = c.data?.item
