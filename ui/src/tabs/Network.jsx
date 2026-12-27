@@ -2,26 +2,22 @@ import PanelTabs from '../components/PanelFold.jsx'
 import { subnetBands } from '../lib/inventoryCharts.js'
 import TextInput from '../components/ax/TextInput.jsx'
 import Button from '../components/ax/Button.jsx'
-import '../components/ax/choices.css'
 import Chart, { ChartLoading } from '../components/Chart.jsx'
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useMemo, useState } from 'react'
 import ItemLink from '../components/ItemLink.jsx'
 import { itemCell } from '../components/itemCell.jsx'
 import { SLOW_COLD_TIMEOUT_MS, useApi } from '../lib/api.js'
 import { dataVia } from '../lib/via.js'
 import { Card, Empty, FeedUnavailable, FIELD_CLS, hiddenPanelGroup, Skeleton, utilStatus } from '../components/ui.jsx'
 import { DataTable } from '../components/DataTable.jsx'
-import { KeepPlace } from '../components/PageFolds.jsx'
-import { onScreen } from '../lib/onScreen.js'
 import { withSize } from '../lib/sizes.js'
 import { SERVICE_GROUPS, useOwnedServices } from '../lib/services.js'
 import { usePageRequest, setHashParams } from '../lib/hash.js'
-import { DASH, num } from '../lib/measured.js'
-import { useTick } from './overview/useTick.js'
-import { FULLEST, headlineLine, listParams, listStart, networkRows, readLine, sharedRanges, sortsFor, spacesFromOverlaps, tinyFullLine } from '../lib/networkRows.js'
+import { cameBack } from '../lib/listPlace.js'
+import { num } from '../lib/measured.js'
+import { sharedRanges, spacesFromOverlaps } from '../lib/networkRows.js'
 import { UTIL_CRIT, UTIL_WARN, utilBand } from '../lib/utilBands.js'
 import { MACHINE_TEXT } from '../lib/machineText.js'
-import { jumpToPanel } from '../lib/jumpToPanel.js'
 import { useGroups } from '../lib/groups.js'
 import { useSavedChartPanels } from '../components/useSavedChartPanels.jsx'
 import Tip from '../components/Tip.jsx'
@@ -31,8 +27,6 @@ import { DHCP_REQUEST_ROWS, DHCP_REQUEST_WINDOWS, dhcpTotal, HA_NOTE } from '../
 import './Overview.css'
 import './Network.css'
 import { formatTime, formatWhen } from '../lib/dates.js'
-import EvidenceList from '../components/EvidenceList.jsx'
-import { Actions, AddressesLeft, DetailList } from '../components/ItemPage.jsx'
 import CalmTime from '../components/CalmTime.jsx'
 import NetworkList from './NetworkList.jsx'
 import CloudPlan from './CloudPlan.jsx'
@@ -61,31 +55,22 @@ function ipCompare(a, b) {
   return 0
 }
 
-// "Show unused networks" pages through every unused network in the tenant,
-// UNUSED_PAGE at a time, from GET /api/ipam/subnets/unused (server order:
-// address). The server cannot search inside an address or name (CSP answers
-// 500 to address~"..."), so there is no sorting, and the find box and the note
-// say they cover one page.
-const UNUSED_PAGE = 50
-
-// The line under the table heading while "Show unused networks" is on.
-function unusedNote(page, total) {
-  const all = total == null ? '' : ` ${total.toLocaleString()} unused across all networks.`
-  return `Only the first and last address in use. Page ${page + 1}, ${UNUSED_PAGE} a page, in address order.${all} Find looks at this page only. /31, /32 and IPv6 networks were not checked.`
-}
-
 // ---------- main ----------
 
-
-// When the list goes or comes back: what has the focus, or when the list starts
-// above the screen, the first panel after it.
-function besideList() {
-  const list = document.querySelector('.net-list')
-  const focused = document.activeElement
-  if (focused && focused !== document.body && !list?.contains(focused) && onScreen(focused)) return focused
-  return list && list.getBoundingClientRect().top < 0 ? [...document.querySelectorAll('[data-panel-id]')].find((el) => !list.contains(el) && onScreen(el)) : null
+// `page=2` is the second page of unused networks; anything else is the first.
+const pageAsked = (params) => (params.unused === '1' && /^[1-9]\d{0,5}$/.test(params.page ?? '') ? Number(params.page) - 1 : 0)
+// Changes the address with no new step in the history, and takes the linked row
+// out: it is not on another page of unused networks, nor in another account.
+function forgetRow(page) {
+  if (!/^#network(\?|$)/.test(window.location.hash)) return
+  const p = new URLSearchParams(window.location.hash.split('?')[1] ?? '')
+  p.delete('row')
+  if (page > 0) p.set('page', String(page + 1))
+  else p.delete('page')
+  window.history.replaceState(window.history.state, '', `#network?${p}`.replace(/\?$/, ''))
 }
-const readingList = () => String(window.history.state?.evidence ?? '').startsWith('network:') && window.history.state.evidenceRow != null
+const whenRead = (at) => (at.toDateString() === new Date().toDateString() ? `today, ${formatTime(at)}` : formatWhen(at))
+const oldLine = (at) => `Couldn't refresh. These numbers are from ${at ? whenRead(at) : 'an earlier read'}.`
 
 export default function Network() {
   // Charts added from Build a chart; they join the grid as ordinary panels.
@@ -106,7 +91,15 @@ export default function Network() {
   const [pagedFor, setPagedFor] = useState(asked)
   if (pagedFor !== asked) { setPagedFor(asked); setUnusedPage(pageAsked(asked)) }
   const hp = useMemo(() => ({ ...asked, page: asked.unused === '1' && unusedPage > 0 ? String(unusedPage + 1) : undefined }), [asked, unusedPage])
-  const [reading] = useState(readingList)
+  const turnPage = useCallback((to) => { forgetRow(to); setUnusedPage(to) }, [setUnusedPage])
+  // Another Infoblox account starts on its own first page.
+  useEffect(() => {
+    const changed = () => turnPage(0)
+    window.addEventListener('bx:tenant-changed', changed)
+    return () => window.removeEventListener('bx:tenant-changed', changed)
+  }, [turnPage])
+  // Back to a list that was left keeps the place it had on screen.
+  const back = useMemo(() => cameBack(), [asked]) // eslint-disable-line react-hooks/exhaustive-deps
   const plan = useCloudPlan(hp.plan || '')
   const leaseFind = useState(hp.lease || '')
   const leaseState = useState('')
@@ -141,16 +134,11 @@ export default function Network() {
   const shared = useMemo(() => sharedRanges(overlapsRead?.groups), [overlapsRead])
 
   const items = headlines(subnets, totals, subnetsStatus, dhcp)
-  const list = (
-    <ExhaustionTable key="network-exhaustion" panelId="network-exhaustion" via={dataVia(data.via, 'subnets')} subnets={subnets} totals={totals} hp={hp} subnetsStatus={subnetsStatus} loading={data.loading} readFailed={!!data.error} readAtRef={data.readAtRef} spaces={spaces} shared={shared} onSpace={onSpace} items={items} unusedPaging={unusedPaging} />
-  )
-  // An address that asks for something only the full list does opens it. A
-  // site or search text alone filters the table at the top instead.
   const target = hp.focus === 'leases' || hp.lease ? 'network-dhcp-leases'
     : hp.focus === 'overlaps' || hp.overlaps ? 'network-overlaps'
     : hp.focus === 'spaces' ? 'network-ipam-spaces'
     : hp.plan ? 'network-cloud-plan'
-    : hp.minUtil || hp.unused || hp.links || hp.row || hp.sort || hp.focus === 'subnets' || reading ? 'network-exhaustion' : null
+    : hp.minUtil || hp.unused || hp.links || hp.focus === 'subnets' ? 'network-exhaustion' : null
   const bands = <UtilBands key="network-utilization-distribution" panelId="network-utilization-distribution" via={dataVia(data.via, 'subnets')} subnets={subnets} totals={totals} subnetsStatus={subnetsStatus} loading={data.loading} />
   const ipSpaces = <IpamSpaces key="network-ipam-spaces" panelId="network-ipam-spaces" ipam={ipam} />
   const overlapping = <Overlaps key="network-overlaps" panelId="network-overlaps" overlaps={overlaps} only={hp.overlaps} hp={hp} opened={openOverlap} />
@@ -159,21 +147,18 @@ export default function Network() {
   const requests = <DhcpRequests key="network-dhcp-requests" panelId="network-dhcp-requests" requests={dhcpRequests} />
 
   return (
-    <KeepPlace when={subnets.length > 0} find={besideList}>
     <div className="w-full px-8 pt-7 pb-10">
       <CalmTime at={data.readAtRef.current} failed={feedDown || !!data.error} />
-      <PanelTabs label="Addresses" charts={savedCharts} target={target} request={JSON.stringify([asked, repeat])} scroll={!hp.row && !reading} tabs={[
-        { id: 'networks', name: 'Networks', asked: !target && (hp.site || hp.subnet) && JSON.stringify([asked, repeat]), failed: subnetsStatus === 'error',
-          children: <NetworkList subnets={subnets} totals={totals} subnetsStatus={subnetsStatus} loading={data.loading} readFailed={!!data.error} spaces={spaces} shared={shared}
-            site={hp.site} subnet={hp.subnet} links={hp.links === '1'} /> },
-        { id: 'all', name: 'All networks', failed: subnetsStatus === 'error', panels: [list, bands] },
+      <PanelTabs label="Addresses" charts={savedCharts} target={target} request={JSON.stringify([asked, repeat])} scroll={!back || repeat > 0} tabs={[
+        { id: 'networks', name: 'Networks', asked: !target && ['site', 'cloud', 'subnet', 'sort', 'row'].some((k) => hp[k]) && JSON.stringify([asked, repeat]), hiddenTarget: 'network-exhaustion', failed: subnetsStatus === 'error',
+          children: <NetworkList panelId="network-exhaustion" hp={asked} subnets={subnets} totals={totals} subnetsStatus={subnetsStatus} loading={data.loading} readFailed={!!data.error} onRetry={data.refetch}
+            at={data.readAtRef.current} oldLine={oldLine} via={dataVia(data.via, 'subnets')} spaces={spaces} shared={shared} onSpace={onSpace} items={items} unusedPaging={[unusedPage, turnPage]} /> },
         // Only leases and requests require a deployed DHCP service.
         { id: 'leases', name: 'Leases', hiddenTarget: 'network-dhcp-leases', failed: requestsFailed(dhcpRequests),
           panels: hiddenPanelGroup({ ...SERVICE_GROUPS.dhcp, state: owned, children: [leases, requests] }) },
-        { id: 'spaces', name: 'IP spaces', failed: overlapsFailed(overlaps), panels: [ipSpaces, overlapping, cloud] },
+        { id: 'spaces', name: 'IP spaces', failed: overlapsFailed(overlaps), panels: [ipSpaces, overlapping, bands, cloud] },
       ]} />
     </div>
-    </KeepPlace>
   )
 }
 
@@ -619,251 +604,6 @@ function DhcpRequests({ panelId, requests }) {
           ))}
           <p className="text-note text-muted mt-2">{HA_NOTE}</p>
         </>
-      )}
-    </Card>
-  )
-}
-
-// ---------- fullest networks ----------
-
-const isPercent = (n) => Number.isFinite(n) && n >= 0 && n <= 100
-const addressParams = () => Object.fromEntries(new URLSearchParams(window.location.hash.split('?')[1] ?? ''))
-// `page=2` is the second page of unused networks; anything else is the first.
-const pageAsked = (params) => (params.unused === '1' && /^[1-9]\d{0,5}$/.test(params.page ?? '') ? Number(params.page) - 1 : 0)
-// Changes the address with no new step in the history, and takes the open row
-// out: it is not on another page of unused networks, nor in another Infoblox
-// account. What the list had marked in this step goes too, so nothing moves the
-// focus back to that row.
-function forgetRow(change) {
-  if (!/^#network(\?|$)/.test(window.location.hash)) return
-  const rest = Object.entries({ ...addressParams(), ...change, row: undefined }).filter(([, v]) => v !== undefined)
-  window.history.replaceState({ ...window.history.state, evidence: undefined, evidenceRow: undefined, evidenceOpen: undefined }, '', `#network?${new URLSearchParams(rest)}`.replace(/\?$/, ''))
-}
-const whenRead = (at) => (at.toDateString() === new Date().toDateString() ? `Today, ${formatTime(at)}` : formatWhen(at))
-
-// How full a network is, beside its name: in All networks.
-// No bar for a network nobody measured: a bar of no length
-// and a bar at 0% look the same, and one of them is a lie.
-function UseBar({ use }) {
-  if (use.pct === null) return <span className="net-use">{DASH}</span>
-  return (
-    <span className="net-use">
-      <b>{use.pct}%</b>
-      <span className="block h-[5px] rounded-full bg-fill-quiet overflow-hidden"><span className="block h-full" style={{ width: `${use.pct}%`, background: barColor(utilStatus(use.pct)) }} /></span>
-      {use.known && <span>{use.used.toLocaleString()} used</span>}
-    </span>
-  )
-}
-
-// The space comes with the network's own read (GET /api/item/network), which is
-// sent only when somebody presses Show. The list's read does not name it.
-function SpaceFact({ space, asked, api, onAsk }) {
-  if (space) return <ItemLink kind="space" value={space.name || space.id} id={space.id}>{space.name || space.id}</ItemLink>
-  if (!asked) return <button type="button" className="text-link underline underline-offset-2" onClick={onAsk}>Show</button>
-  if (api.loading) return <span role="status">Checking…</span>
-  if (api.error || api.data?.availability !== 'ok') {
-    return <span role="status">Couldn&apos;t read it. <button type="button" className="text-link underline underline-offset-2" onClick={api.refetch}>Try again</button></span>
-  }
-  return <span>Not known</span>
-}
-
-function NetworkDetail({ row, checked, onSpace }) {
-  const { raw, title, use } = row
-  const [asked, setAsked] = useState(false)
-  const want = !row.space && !!raw.id && asked
-  const api = useApi(want ? `/api/item/network?${new URLSearchParams({ q: title, id: raw.id })}` : null)
-  // Only this very network's answer counts, never another with the same address.
-  const found = want ? api.data?.rows?.find((n) => n.id === raw.id && n.space) : null
-  const space = row.space ?? (found ? { id: found.space, name: found.space_name } : null)
-  const [spaceId, spaceName] = [found?.space, found?.space_name]
-  useEffect(() => { if (spaceId) onSpace(raw.id, { id: spaceId, name: spaceName }) }, [spaceId, spaceName, raw.id, onSpace])
-  return (
-    <>
-      <AddressesLeft name={title} use={use} />
-      <DetailList rows={[
-        ['Network use', use.pct === null ? null : `${use.pct}% full`],
-        ...(row.name && row.name !== row.group ? [['Name', row.name]] : []),
-        ...(row.group ? [['Site', <ItemLink key="site" kind="site" value={row.group}>{row.group}</ItemLink>]] : []),
-        ['IP space', raw.id ? <SpaceFact key="space" space={space} asked={want} api={api} onAsk={() => setAsked(true)} /> : null],
-        ...(raw.cloud ? [['Cloud', <span key="cloud" title={raw.cloud_detail || undefined}>{raw.cloud}</span>]] : []),
-        ['Last checked', checked],
-      ]} />
-      <Actions kind="network" q={title} id={raw.id} space={space?.id}>
-        <ItemLink kind="network" value={title} id={raw.id} space={space?.name || space?.id} className="text-copy underline">Open network</ItemLink>
-      </Actions>
-    </>
-  )
-}
-
-function ExhaustionTable({ panelId, via, subnets, totals, hp, subnetsStatus, loading, readFailed, readAtRef, spaces, shared, onSpace, items, unusedPaging }) {
-  useTick() // an identical read redraws nothing, and Last checked must still move on
-  // Only a real percentage is a filter. Anything else in the address is ignored.
-  const askedUtil = hp.minUtil?.trim() ? Number(hp.minUtil) : NaN
-  const minUtil = isPercent(askedUtil) ? askedUtil : null
-
-  // /29-/32 are infra links (point-to-point/loopback), always ~100%, so they
-  // are left out by default or they'd bury real exhaustion (old app: 67db14e).
-  // links=1 puts them back, so a "subnets ≥90%" count that includes them
-  // (Overview, Daily, the tile above) opens a list of the same length.
-  const links = hp.links === '1'
-  // "Show unused networks" (unused=1) pages through every network in the
-  // tenant with nothing in use but its network and broadcast address (see
-  // UNUSED_PAGE). It covers every size the rule can judge (/30 and up), so the
-  // tiny-networks switch and the util filter do not apply to it. The count in
-  // its label is the tenant-wide one (_totals.subnetsUnused).
-  const unused = hp.unused === '1'
-  const [unusedPage, setUnusedPage] = unusedPaging
-  const turnPage = (to) => { forgetRow({ page: to > 0 ? String(to + 1) : undefined }); setUnusedPage(to) }
-  // Another Infoblox account starts with nothing of the last one: not its row,
-  // its search or its site, and on the first page.
-  useEffect(() => {
-    const changed = () => { forgetRow({ subnet: undefined, site: undefined, page: undefined }); setUnusedPage(0) }
-    window.addEventListener('bx:tenant-changed', changed)
-    return () => window.removeEventListener('bx:tenant-changed', changed)
-  }, [setUnusedPage])
-  useEffect(() => { if (!unused) setUnusedPage(0) }, [unused, setUnusedPage])
-  const unusedApi = useApi(unused ? `/api/ipam/subnets/unused?offset=${unusedPage * UNUSED_PAGE}&limit=${UNUSED_PAGE}` : null)
-  const unusedTotal = Number.isFinite(totals?.subnetsUnused) ? totals.subnetsUnused : null
-  const base = useMemo(() => (unused ? unusedApi.data?.subnets ?? NO_ROWS : links ? subnets : subnets.filter((s) => (Number(s.cidr) || 0) <= 28)),
-    [subnets, links, unused, unusedApi.data])
-
-  // An unknown utilisation cannot satisfy "util >= N", so it is excluded
-  // explicitly. Counted as 0 it would pass a minUtil of 0 as if measured at
-  // zero, and fail every other threshold for the wrong reason.
-  const filtered = useMemo(() => (unused || minUtil === null ? base : base.filter((s) => { const u = num(s.util); return u !== null && u >= minUtil })), [base, minUtil, unused])
-
-  // Every matching row goes to the list, which shows 25 and says how many there
-  // are: a cut made here is one nothing on screen could admit to. Reserve next
-  // free is on the table above (NetworkList.jsx).
-  const rows = useMemo(() => networkRows(filtered, { all: unused ? filtered : subnets, spaces, shared })
-    .map((r) => ({ ...r, extra: <UseBar use={r.use} /> })), [filtered, unused, subnets, spaces, shared])
-
-  // Arriving on a "N% full or more" address: the list in view once it has
-  // loaded. Once per address, so a 30s poll never moves the page.
-  const landing = minUtil !== null && !unused ? `${minUtil}|${links}` : null
-  const jumpedFor = useRef(null)
-  useEffect(() => {
-    if (!landing) { jumpedFor.current = null; return }
-    if (loading || jumpedFor.current === landing) return
-    jumpedFor.current = landing
-    jumpToPanel(panelId)
-  }, [landing, loading, panelId])
-  const landingWhat = `networks ${minUtil}% full or more${links ? '' : ', not counting tiny networks'}`
-  const listFailed = !!readFailed || subnetsStatus === 'error'
-  // The rows hold every subnet at 70% or more only when the server's capped
-  // pager finished and they reach its count (the same test as the headlines).
-  const atRisk = subnets.filter((s) => { const u = num(s.util); return u !== null && u >= UTIL_WARN }).length
-  const listComplete = totals?.degraded !== true && (minUtil !== null && minUtil >= UTIL_WARN
-    ? Number.isFinite(totals?.subnetsWarn) && atRisk >= totals.subnetsWarn
-    : Number.isFinite(totals?.subnets) && subnets.length >= totals.subnets)
-  const landingLine = loading && !subnets.length ? `Checking ${landingWhat}…`
-    : rows.length === 0 && listFailed ? `Could not load networks, so the ${landingWhat} are not known.`
-    : rows.length === 0 ? (listComplete ? `No ${landingWhat}.`
-      : `None found in the networks loaded. Not every network could be read, so some may be ${minUtil}% full or more.`)
-    : `${rows.length.toLocaleString()} ${rows.length === 1 ? landingWhat.replace('networks', 'network is') : landingWhat.replace('networks', 'networks are')}.${listFailed ? ' The latest read failed, so this list may be out of date.' : ''}${listComplete ? '' : ' Not every network could be read, so there may be more.'}`
-
-  // Where the list starts is in the address (find, site, sort and the row that
-  // is open), so a reload, Back or a shared link opens the same place. The hash
-  // params change only when somebody goes somewhere; what is typed here is
-  // written straight to the address bar and does not come back through them.
-  const place = JSON.stringify([unused, unusedPage, minUtil, hp.subnet, hp.site, hp.sort, hp.row])
-  const listed = rows.length > 0
-  // Read again when the list comes back after a failed read: the address has what was
-  // typed and picked since.
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const start = useMemo(() => listStart(addressParams()), [place, listed])
-  // Only an arrival brings the open row back on screen: the first list of this
-  // visit, or an address that names another row. A list that comes back after a
-  // failed read moves neither the page nor the focus.
-  const arrivedAt = useRef(null)
-  const arriving = arrivedAt.current !== (hp.row ?? '')
-  useEffect(() => { if (listed) arrivedAt.current = hp.row ?? '' }, [listed, hp.row])
-  const address = useCallback((state) => `#network?${new URLSearchParams(listParams(hp, state))}`.replace(/\?$/, ''), [hp])
-
-  const at = (unused ? unusedApi.readAtRef : readAtRef).current
-  const failedNow = unused ? !!unusedApi.error : listFailed
-  const sortable = !unused
-  const title = unused ? 'Unused networks' : 'Address use'
-  const tinyFull = items && !unused && !links ? tinyFullLine(subnets, base) : null
-  const partial = unused || !subnets.length ? null : readLine(subnets, totals)
-  const summary = (
-    <>
-      {items && <span className="net-line" data-net-summary="">{headlineLine(items)}</span>}
-      {tinyFull && <span className="net-line" data-net-tiny="">{tinyFull}</span>}
-      {partial && <span className="net-line" data-net-partial="">{partial}</span>}
-      {unused && <span className="net-line">{unusedNote(unusedPage, unusedTotal)}</span>}
-      {landing && (
-        <span role="status" data-landing-filter className="net-line net-landing">
-          <span>{landingLine}</span>{' '}
-          <button type="button" className="text-link underline whitespace-nowrap px-1 py-1.5" onClick={() => setHashParams('network', {})}>Show all</button>
-        </span>
-      )}
-      <span className="net-switches">
-        <label title="Networks where nothing but the first and last address is taken">
-          <input type="checkbox" className="ax-choice" checked={unused}
-            onChange={(e) => setHashParams('network', { ...hp, plan: undefined, focus: undefined, row: undefined, site: undefined, sort: undefined, subnet: undefined, page: undefined, unused: e.target.checked ? '1' : undefined })} />
-          Show unused networks{unusedTotal == null ? '' : ` (${unusedTotal.toLocaleString()})`}
-        </label>
-        {!unused && <label title="Networks of 8 addresses or fewer">
-          <input type="checkbox" className="ax-choice" checked={links}
-            onChange={(e) => setHashParams('network', { ...hp, links: e.target.checked ? '1' : undefined })} />
-          Tiny networks (8 addresses or fewer)
-        </label>}
-      </span>
-    </>
-  )
-  const nothing = unused && !unusedApi.data ? (
-    unusedApi.error ? <FeedUnavailable label="Couldn't load Unused networks" reason={failReason(unusedApi)} onRetry={unusedApi.refetch} /> : <Skeleton />
-  ) : !unused && loading && subnets.length === 0 ? (
-    <Skeleton />
-  ) : base.length === 0 ? (
-    listFailed && !unused ? <FeedUnavailable label="Couldn't load Networks" reason={COULD_NOT_READ} />
-      : <Empty>{unused ? (unusedPage > 0 ? 'No more on this page' : 'No unused networks found') : subnets.length > 0 ? 'No networks of /28 or larger' : 'No networks found'}</Empty>
-  ) : rows.length === 0 ? (
-    landing && listFailed ? <FeedUnavailable label="Couldn't load Networks" reason={COULD_NOT_READ} />
-      : <Empty>{landing && !listComplete ? 'none in the networks loaded' : 'no networks match'}</Empty>
-  ) : null
-
-  return (
-    // No title of its own: the list's name is the heading, as in the picked
-    // design, and panelName names its About button.
-    <Card panelId={panelId} via={via} span={6} className="net-list" panelName="Which Networks Run Out First?">
-      {nothing ? (
-        <div className="ev" data-solo="">
-          <section className="ev-list">
-            <div className="ev-head"><div className="ev-title"><h2>{title}</h2></div><div className="ev-summary">{summary}</div></div>
-            <div className="ev-pad">{nothing}</div>
-          </section>
-        </div>
-      ) : (
-        <EvidenceList
-          key={place}
-          stateKey={`network:${unused ? `unused${unusedPage}` : minUtil ?? ''}`}
-          label={title}
-          summary={summary}
-          rows={unused ? rows.map((r) => ({ ...r, group: null })) : rows}
-          sorts={sortable ? sortsFor(rows) : []}
-          firstSort={unused ? null : FULLEST}
-          start={start}
-          arriving={arriving}
-          address={address}
-          groupLabel="All sites"
-          alwaysFind
-          findLabel={unused ? 'Find on this page' : 'Find a network'}
-          stale={failedNow && at ? `Couldn't refresh. These numbers are from ${whenRead(at).replace('Today', 'today')}.` : null}
-          hold
-          goneText="No longer in this list. Pick another network."
-          renderDetail={(row) => <NetworkDetail key={row.id} row={row} checked={at ? whenRead(at) : null} onSpace={onSpace} />}
-        />
-      )}
-      {unused && (
-        <div className="net-pages">
-          <button type="button" className="text-link disabled:opacity-40 disabled:cursor-not-allowed"
-            disabled={unusedPage === 0} onClick={() => turnPage(unusedPage - 1)}>Previous</button>
-          <span className="text-muted">Page {unusedPage + 1}</span>
-          <button type="button" className="text-link disabled:opacity-40 disabled:cursor-not-allowed"
-            disabled={!unusedApi.data?.more} onClick={() => turnPage(unusedPage + 1)}>Next</button>
-        </div>
       )}
     </Card>
   )
