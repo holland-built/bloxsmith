@@ -613,7 +613,7 @@ func TestAllocateReleaseSkipsAddressesWithNoID(t *testing.T) {
 // matters in production: CSP returns full-form ids ("ipam/address/<uuid>"), the
 // shape used throughout this repo. The release must build its path with
 // ObjectPath, exactly like the operator-facing delete route (see
-// internal/server/edit.go's ipamAddressDelete), NOT by concatenating the id onto
+// internal/server/made.go's deleteOne), NOT by concatenating the id onto
 // the type path — that yields /api/ddi/v1/ipam/address/ipam/address/<uuid>,
 // which CSP answers 501 (see ObjectPath's doc). While that was the behaviour,
 // every rollback against a real tenant failed and the addresses stayed reserved.

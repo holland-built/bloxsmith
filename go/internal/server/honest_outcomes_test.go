@@ -13,20 +13,6 @@ import (
 	"bloxsmith/internal/runs"
 )
 
-// Any delete with no clear answer is recorded as unknown, not only 502 and 504.
-func TestEditDelete_EveryNoClearAnswerIsRecorded(t *testing.T) {
-	for _, code := range []int{500, 501, 503, 505, 202} {
-		t.Run(fmt.Sprintf("%d", code), func(t *testing.T) {
-			d, logPath := editDeleteDeps(t, statusUpstream(code))
-			d.editDelete(httptest.NewRecorder(), editDeleteRequest("/api/edit/dns_zone/obj-123"))
-			detail := uaOnly(t, logPath, "edit-dns_zone-delete-error", "the delete got no clear answer")
-			if detail["outcome"] != "unknown" {
-				t.Fatalf("audit outcome = %v, want unknown", detail["outcome"])
-			}
-		})
-	}
-}
-
 func removeNetworkRun(t *testing.T, set func(*fakeTenant)) (string, runs.Object) {
 	t.Helper()
 	d, f, _ := newDeskDeps(t)

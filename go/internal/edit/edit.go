@@ -1104,7 +1104,7 @@ func (c *Client) releaseAddresses(addresses []any) (released, orphaned []any, no
 			continue
 		}
 		// Build the release path the same way every other delete in this
-		// repo does (see internal/server/edit.go's ipamAddressDelete).
+		// repo does (see internal/server/made.go's deleteOne).
 		// This used to be raw concatenation, "/api/ddi/v1/ipam/address/"
 		// + id. CSP ids are full-form ("ipam/address/<uuid>"), so that
 		// produced /api/ddi/v1/ipam/address/ipam/address/<uuid> — the

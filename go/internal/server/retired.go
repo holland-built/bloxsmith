@@ -29,9 +29,15 @@ var proxbloxPaths = []string{
 	"/api/templates", "/api/templates/validate", "/api/drift/check",
 }
 
+// checkedDeletePaths deleted an item straight by its id until 2026-12-26, with
+// no check and no confirm code. Only DELETE is gone: POST and PATCH on them
+// still run. The one delete is POST /api/made/delete (made.go).
+var checkedDeletePaths = []string{"/api/dns/records/", "/api/ipam/addresses/", "/api/edit/"}
+
 const (
 	noLongerDone    = "Bloxsmith no longer does this, so nothing was sent to Infoblox."
 	movedToProxblox = "This job is now in Proxblox, so nothing was sent to Infoblox."
+	deleteIsChecked = "Bloxsmith deletes an item only after checking it, so nothing was sent to Infoblox. Open the item in Bloxsmith and use its Delete."
 )
 
 // onPathList says whether path is on list. An entry ending in "/" covers what
@@ -58,6 +64,8 @@ func (d *Deps) retiredOr(next http.Handler) http.Handler {
 			d.goneToProxblox(w, r)
 		case onPathList(retiredPaths, path):
 			d.json(w, r, http.StatusGone, map[string]any{"ok": false, "error": noLongerDone})
+		case r.Method == http.MethodDelete && onPathList(checkedDeletePaths, path):
+			d.json(w, r, http.StatusGone, map[string]any{"ok": false, "error": deleteIsChecked})
 		default:
 			next.ServeHTTP(w, r)
 		}

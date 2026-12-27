@@ -11,7 +11,7 @@ import (
 	"bloxsmith/internal/httpx"
 )
 
-// newEditTestDeps wires a Deps for editDelete/editUpdate route tests: an
+// newEditTestDeps wires a Deps for editUpdate route tests: an
 // httptest upstream standing in for CSP, a tokenless Guard (loopback ->
 // admin, satisfying the "operator" gate), a real audit.Log on a scratch
 // file, and an edit.Client bound to the same Rest client as the upstream.
@@ -32,133 +32,13 @@ func newEditTestDeps(t *testing.T, upstream http.HandlerFunc) *Deps {
 // already-decoded form the real ServeMux would hand the handler — Go's
 // net/http decodes %2f in a request path before a handler ever sees
 // r.URL.Path, so a client sending
-// "DELETE /api/edit/dns_zone/..%2f..%2f..%2fatlas%2fv1%2f<id>" arrives here
+// "PATCH /api/edit/dns_zone/..%2f..%2f..%2fatlas%2fv1%2f<id>" arrives here
 // with literal ".." segments already in place.
 func editRequest(method, path string) *http.Request {
 	r := httptest.NewRequest(method, "/api/edit/", nil)
 	r.URL.Path = path
 	r.RemoteAddr = "127.0.0.1:12345" // loopback -> SameOrigin -> admin role
 	return r
-}
-
-// --- editDelete: path-traversal-escapes-the-allowlist regression ------------
-
-// TestEditDelete_PathTraversalID_Rejected is the regression test for the bug
-// this migration fixes: editDelete used to build
-// "/api/ddi/v1/" + objID directly with no validation, so a traversal id could
-// reach an arbitrary CSP API path under the server's own tenant key. It must
-// now 400 via edit.ObjectPath and must never reach the upstream at all.
-func TestEditDelete_PathTraversalID_Rejected(t *testing.T) {
-	calls := 0
-	d := newEditTestDeps(t, func(w http.ResponseWriter, r *http.Request) {
-		calls++
-		w.WriteHeader(200)
-	})
-
-	r := editRequest("DELETE", "/api/edit/dns_zone/../../../atlas/v1/some-id")
-	rr := httptest.NewRecorder()
-	d.editDelete(rr, r)
-
-	if rr.Code != 400 {
-		t.Fatalf("status = %d, want 400: body=%s", rr.Code, rr.Body.String())
-	}
-	body := decodeBody(t, rr)
-	if body["error"] != "invalid object id" {
-		t.Fatalf("error = %v, want %q", body["error"], "invalid object id")
-	}
-	if calls != 0 {
-		t.Fatalf("upstream calls = %d, want 0 (no DELETE issued for a rejected id)", calls)
-	}
-}
-
-// TestEditDelete_EncodedTraversalID_Rejected covers the id arriving still
-// percent-encoded (e.g. a proxy or client that doesn't pre-decode) — the
-// literal "%2f"/".." substring checks in edit.ObjectPath must catch this form
-// too, independent of Go's own request-path decoding.
-func TestEditDelete_EncodedTraversalID_Rejected(t *testing.T) {
-	calls := 0
-	d := newEditTestDeps(t, func(w http.ResponseWriter, r *http.Request) {
-		calls++
-		w.WriteHeader(200)
-	})
-
-	r := editRequest("DELETE", "/api/edit/dns_zone/..%2f..%2fatlas%2fv1%2fsome-id")
-	rr := httptest.NewRecorder()
-	d.editDelete(rr, r)
-
-	if rr.Code != 400 {
-		t.Fatalf("status = %d, want 400: body=%s", rr.Code, rr.Body.String())
-	}
-	if calls != 0 {
-		t.Fatalf("upstream calls = %d, want 0 (no DELETE issued for a rejected id)", calls)
-	}
-}
-
-// TestEditDelete_LegitimateFullFormID_UnchangedBehavior pins the working
-// case: a real full-form id (as returned by every list endpoint) must still
-// resolve to the same upstream path it always did.
-func TestEditDelete_LegitimateFullFormID_UnchangedBehavior(t *testing.T) {
-	var gotPath string
-	d := newEditTestDeps(t, func(w http.ResponseWriter, r *http.Request) {
-		gotPath = r.URL.Path
-		w.WriteHeader(200)
-	})
-
-	r := editRequest("DELETE", "/api/edit/dns_zone/dns/auth_zone/abc123")
-	rr := httptest.NewRecorder()
-	d.editDelete(rr, r)
-
-	if rr.Code != 200 {
-		t.Fatalf("status = %d, want 200: body=%s", rr.Code, rr.Body.String())
-	}
-	want := "/api/ddi/v1/dns/auth_zone/abc123"
-	if gotPath != want {
-		t.Fatalf("upstream path = %q, want %q", gotPath, want)
-	}
-}
-
-// TestEditDelete_BareUUID_UnchangedBehavior pins the other working case: a
-// bare id gets the resource's kind prefixed, exactly as before.
-func TestEditDelete_BareUUID_UnchangedBehavior(t *testing.T) {
-	var gotPath string
-	d := newEditTestDeps(t, func(w http.ResponseWriter, r *http.Request) {
-		gotPath = r.URL.Path
-		w.WriteHeader(200)
-	})
-
-	r := editRequest("DELETE", "/api/edit/dns_zone/abc123")
-	rr := httptest.NewRecorder()
-	d.editDelete(rr, r)
-
-	if rr.Code != 200 {
-		t.Fatalf("status = %d, want 200: body=%s", rr.Code, rr.Body.String())
-	}
-	want := "/api/ddi/v1/dns/auth_zone/abc123"
-	if gotPath != want {
-		t.Fatalf("upstream path = %q, want %q", gotPath, want)
-	}
-}
-
-// TestEditDelete_UnknownResource_404sBeforeTouchingID confirms the resource
-// lookup still gates first — an unknown resource must 404 regardless of id
-// shape, and never reach the upstream.
-func TestEditDelete_UnknownResource_404sBeforeTouchingID(t *testing.T) {
-	calls := 0
-	d := newEditTestDeps(t, func(w http.ResponseWriter, r *http.Request) {
-		calls++
-		w.WriteHeader(200)
-	})
-
-	r := editRequest("DELETE", "/api/edit/not_a_real_resource/abc123")
-	rr := httptest.NewRecorder()
-	d.editDelete(rr, r)
-
-	if rr.Code != 404 {
-		t.Fatalf("status = %d, want 404: body=%s", rr.Code, rr.Body.String())
-	}
-	if calls != 0 {
-		t.Fatalf("upstream calls = %d, want 0", calls)
-	}
 }
 
 // --- editUpdate: the same id-validation gap, reached via PATCH --------------
@@ -237,49 +117,6 @@ func TestEditCreate_UpstreamCreateFailure_WritesNoAuditRow(t *testing.T) {
 	}
 	if rows := auditRows(t, d); len(rows) != 0 {
 		t.Fatalf("%d audit rows, want 0 — nothing was created, so there is nothing to record: %+v", len(rows), rows)
-	}
-}
-
-// --- D3: an already-gone delete must not read like a deletion we performed --
-
-// TestEditDelete_AuditRowDistinguishesAlreadyGone is the D3 proof. Both cases
-// return ok (the 404 -> ok idempotency mapping is unchanged and deliberate),
-// but the rows they write must differ: already_gone true vs false, stated
-// explicitly on both arms so a missing field can only mean "unknown".
-// Mutation: drop the field copy in editDelete (or collapse edit.Delete's two ok
-// arms) -> the two rows become identical again -> red.
-func TestEditDelete_AuditRowDistinguishesAlreadyGone(t *testing.T) {
-	for _, tc := range []struct {
-		name     string
-		upstream int
-		want     bool
-	}{
-		{"upstream 404 — it was already gone", 404, true},
-		{"upstream 200 — we removed it", 200, false},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			d := newEditTestDeps(t, func(w http.ResponseWriter, r *http.Request) {
-				w.WriteHeader(tc.upstream)
-			})
-
-			rr := httptest.NewRecorder()
-			d.editDelete(rr, editRequest("DELETE", "/api/edit/host/ipam/host/h-1"))
-
-			if rr.Code != 200 {
-				t.Fatalf("status = %d, want 200 (404 -> ok is deliberate idempotency): body=%s", rr.Code, rr.Body.String())
-			}
-			detail := auditDetail(t, auditRows(t, d), "edit-host-delete")
-			if detail["id"] != "ipam/host/h-1" {
-				t.Fatalf("audit id = %v, want ipam/host/h-1", detail["id"])
-			}
-			gone, stated := detail["already_gone"].(bool)
-			if !stated {
-				t.Fatalf("audit row has no already_gone field: %+v — without it this row cannot be told from the other case", detail)
-			}
-			if gone != tc.want {
-				t.Fatalf("already_gone = %v, want %v", gone, tc.want)
-			}
-		})
 	}
 }
 

@@ -85,8 +85,8 @@ func (c *Client) ZoneUpdate(body M) (M, int) {
 	}
 	// The id here can arrive from the generic /api/edit/<resource>/<id> PATCH
 	// route (server/edit.go's editUpdate), which URL-decodes the path segment
-	// and previously passed it straight through to "/api/ddi/v1/"+id — the
-	// same traversal-escapes-the-allowlist gap fixed for editDelete. Route
+	// and previously passed it straight through to "/api/ddi/v1/"+id — an
+	// id with ".." in it could reach any Infoblox API path. Route
 	// through ObjectPath so a ".."/encoded-slash id is rejected here too.
 	objPath, err := ObjectPath("dns/auth_zone", id)
 	if err != nil {

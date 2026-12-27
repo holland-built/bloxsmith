@@ -23,7 +23,7 @@ import (
 //	GET  /api/dns/records          read   -> through
 //	POST/PATCH /api/dns/records    write  -> refused
 //	GET  a /provision/ or /teardown/ stream  write -> refused (the CSRF/SSE case)
-//	DELETE /api/dns/records/{id} and the other prefixes -> refused
+//	PATCH /api/edit/{type}/{id}            -> refused
 //
 // Mutation-tested both ways: reverting the fix fails the first, and widening it
 // to "a GET is never a tenant write" fails the third.
@@ -149,9 +149,7 @@ func TestSSEStreamsStillRefusedAsGET(t *testing.T) {
 func TestPrefixWriteRoutesStillRefused(t *testing.T) {
 	h, d, hits := gatedRouteServer(t)
 	for _, tc := range []struct{ method, path string }{
-		{"DELETE", "/api/dns/records/some-record-id"},
-		{"DELETE", "/api/ipam/addresses/some-address-id"},
-		{"DELETE", "/api/edit/dns_zone/some-id"},
+		{"PATCH", "/api/edit/dns_zone/some-id"},
 		{"POST", "/api/edit/"},
 	} {
 		t.Run(tc.method+" "+tc.path, func(t *testing.T) {

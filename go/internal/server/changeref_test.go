@@ -104,16 +104,17 @@ func TestChangeRef_ValidRefPassesAndIsStamped(t *testing.T) {
 	}
 }
 
-// Deletes have no body and nothing to tag: the ref is required and audited.
+// Deletes have no body and nothing to tag: the ref is required and audited. No
+// registered route is a DELETE that writes since 2026-12-26, so the pair here is made up.
 func TestChangeRef_DeleteNeedsRefAndIsAudited(t *testing.T) {
 	d, h, s := refGate(t, true)
 	rr := httptest.NewRecorder()
-	h.ServeHTTP(rr, refReq("DELETE", "/api/edit/zone/dns%2Fauth_zone%2Fz1", "", ""))
+	h.ServeHTTP(rr, refReq("DELETE", "/api/retag/block", "", ""))
 	if rr.Code != 428 || s.called {
 		t.Fatalf("delete without ref: %d called=%v", rr.Code, s.called)
 	}
 	rr = httptest.NewRecorder()
-	h.ServeHTTP(rr, refReq("DELETE", "/api/edit/zone/dns%2Fauth_zone%2Fz1", "", "CHG7"))
+	h.ServeHTTP(rr, refReq("DELETE", "/api/retag/block", "", "CHG7"))
 	if rr.Code != 200 || !s.called || s.body != "" {
 		t.Fatalf("delete with ref: %d called=%v body=%q", rr.Code, s.called, s.body)
 	}

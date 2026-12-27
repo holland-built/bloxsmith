@@ -14,7 +14,7 @@ import { ConfirmStep } from '../components/DeleteCheck.jsx'
 import WritePreview from '../components/WritePreview.jsx'
 import { changesLabel, editorLines, tickedCount } from '../lib/writeLines.js'
 import { useNetworkPrefill } from '../lib/prefill.js'
-import { canDelete as madeKind, checkDelete, confirmDelete, whoMade } from '../lib/madeDelete.js'
+import { checkDelete, confirmDelete, whoMade } from '../lib/madeDelete.js'
 import { failureText } from '../lib/api.js'
 import { isUnclear, writeFailureText } from '../lib/writeFailure.js'
 import BeforeAfter from '../components/BeforeAfter.jsx'
@@ -561,9 +561,8 @@ export default function Editor({ start: params = {}, ro = false, tenant }) {
     if (!spec || !editId.trim() || status === 'busy' || ro) return
     if (delArmed) { disarmDelete(); return }
     const id = editId.trim()
-    // Kinds Made with Bloxsmith deletes go through it, so the one "are you
-    // sure" says whether Bloxsmith made the item and the delete is recorded.
-    if (!madeKind(type)) { setDelSay(''); setDelArmed(true); return }
+    // Every delete goes through Made with Bloxsmith, so the one "are you sure"
+    // says whether Bloxsmith made the item and the delete is recorded.
     setResult(null)
     const run = ++delCheckRef.current
     checkDelete(type, id).then((c) => {
@@ -581,16 +580,11 @@ export default function Editor({ start: params = {}, ro = false, tenant }) {
     if (!spec || !editId.trim() || status === 'busy' || ro || mark.check()) return
     mark.begin()
     const id = editId.trim()
-    const tracked = madeKind(type)
     setDelArmed(false)
     setStatus('busy')
     setWriting(true)
     setResult(null)
-    const sent = tracked
-      ? confirmDelete(type, id, delConfirmRef.current)
-      : tokenFetch(`${spec.endpoint}/${encodeURIComponent(id)}`, { method: 'DELETE' })
-        .then(async (r) => ({ ok: r.ok, status: r.status, data: await r.json().catch(() => null) }))
-    sent
+    confirmDelete(type, id, delConfirmRef.current)
       .catch(() => ({ ok: false, status: 0, data: null }))
       .then(({ ok, status: code, data }) => {
         const j = data || {}

@@ -18,6 +18,9 @@ const (
 
 type retiredRequest struct{ method, path, want string }
 
+// The deletes that went straight to Infoblox by id, with no check and no confirm code.
+const wantCheckedDelete = "Bloxsmith deletes an item only after checking it, so nothing was sent to Infoblox. Open the item in Bloxsmith and use its Delete."
+
 // Routes that nothing in the app or its AI tools called, removed 2026-12-01.
 // Zone copy moved to Proxblox, and the address block template routes went, on 2026-12-24.
 // Create a network, Compare a site and Block websites moved to Proxblox on 2026-12-25.
@@ -35,6 +38,12 @@ var retiredRequests = []retiredRequest{
 	{"GET", "/present.html", wantNoLongerDone},
 	{"GET", "/present.html?stop=2", wantNoLongerDone},
 
+	{"DELETE", "/api/dns/records/dns/record/r-1", wantCheckedDelete},
+	{"DELETE", "/api/dns/records/", wantCheckedDelete},
+	{"DELETE", "/api/ipam/addresses/ipam/address/a-1", wantCheckedDelete},
+	{"DELETE", "/api/edit/dns_zone/z-1", wantCheckedDelete},
+	{"DELETE", "/api/edit/subnet/ipam/subnet/n-1", wantCheckedDelete},
+
 	// Create a network.
 	{"GET", "/api/provision/stream?dry=1", wantInProxblox},
 	{"GET", "/api/provision/stream?dry=0", wantInProxblox},
@@ -51,7 +60,8 @@ func isRetired(path string) bool {
 func TestRetiredRoutesStayRemoved(t *testing.T) {
 	for _, route := range allRoutes(t) {
 		_, path := splitPattern(route)
-		if isRetired(concretePath(path)) {
+		method, _ := splitPattern(route)
+		if isRetired(concretePath(path)) || (method == "DELETE" && onPathList(checkedDeletePaths, concretePath(path))) {
 			t.Errorf("%s is registered again", route)
 		}
 	}
@@ -59,7 +69,7 @@ func TestRetiredRoutesStayRemoved(t *testing.T) {
 	for _, req := range retiredRequests {
 		path := strings.Split(req.path, "?")[0]
 		asked[path] = true
-		if !isRetired(path) {
+		if !isRetired(path) && !(req.method == "DELETE" && onPathList(checkedDeletePaths, path)) {
 			t.Errorf("%s is not in retiredPaths or proxbloxPaths", req.path)
 		}
 	}

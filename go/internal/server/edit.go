@@ -7,7 +7,6 @@ import (
 
 	"bloxsmith/internal/edit"
 	"bloxsmith/internal/httpx"
-	"bloxsmith/internal/rest"
 	"bloxsmith/internal/runs"
 )
 
@@ -23,11 +22,8 @@ func (d *Deps) registerEditRoutes(mux router) {
 	// Subtree (trailing-slash) registrations mirror Python's path.startswith
 	// checks, so an empty id yields the same "id is required" 400 rather than a
 	// route miss.
-	mux.HandleFunc("DELETE /api/dns/records/", d.dnsRecordDelete)
-	mux.HandleFunc("DELETE /api/ipam/addresses/", d.ipamAddressDelete)
 	mux.HandleFunc("POST /api/edit/", d.body(d.editCreate))
 	mux.HandleFunc("PATCH /api/edit/", d.body(d.editUpdate))
-	mux.HandleFunc("DELETE /api/edit/", d.editDelete)
 	mux.HandleFunc("GET /api/edit/{type}/find", d.editFind)
 }
 
@@ -116,27 +112,6 @@ func unreadableDetail(resource string, identity []string, b map[string]any) map[
 	}
 	return detail
 }
-
-// deleteOutcomeUnknown reports whether a FAILED edit.Client.Delete left the
-// object's fate undecided rather than untouched, keyed to the status that
-// builder reports.
-//
-// edit.Client.Delete derives its status from statusOr(upstream, 502): every
-// real upstream status passes straight through, and the one case that has no
-// status to pass — rest.Client.Write reporting 0, i.e. no HTTP response was
-// ever received — becomes 502. Status 0 is what a client-side timeout or a
-// dropped connection produces, and by then the DELETE was already on the wire:
-// the object may well be gone from the customer's tenant. Recording nothing
-// there loses the only trace of a destructive call.
-//
-// A clear refusal (400/401/403/409 …) is upstream having answered and said no.
-// That is a genuine non-event and stays unrecorded, which is what keeps the
-// entry below from degenerating into "audit every failure".
-//
-// Any 5xx, and a 2xx the delete could not count as done, says nothing about
-// whether the object is gone, so they belong on the recorded side too. Nothing
-// upstream positively refused can land here.
-func deleteOutcomeUnknown(status int) bool { return rest.UnclearFailure(status) }
 
 // strandedReservations is taggingFailed's sibling for the allocate path, and
 // closes the same hole: edit.SelfserviceAllocate can return ok:false AFTER it
@@ -303,74 +278,6 @@ func (d *Deps) dnsRecordUpdate(w http.ResponseWriter, r *http.Request, b map[str
 	}
 }
 
-// --- DELETE /api/dns/records/<id> (server.py:6395) ----------------------------
-// No RBAC gate beyond the central write-guard, matching Python. Delete-by-id
-// only — never delete-by-filter.
-
-func (d *Deps) dnsRecordDelete(w http.ResponseWriter, r *http.Request) {
-	id := strings.Trim(strings.TrimPrefix(r.URL.Path, "/api/dns/records/"), "/")
-	if id == "" {
-		d.json(w, r, 400, map[string]any{"error": "id is required"})
-		return
-	}
-	objPath, err := edit.ObjectPath("dns/record", id)
-	if err != nil {
-		d.json(w, r, 400, map[string]any{"error": "invalid object id"})
-		return
-	}
-	defer d.recoverEdit(w, r, "/api/dns/records DELETE")
-	res, status := d.editOneFor(r).Delete(objPath)
-	d.json(w, r, status, res)
-	// This route removes a record from the customer's live DNS and wrote nothing
-	// at all — its sibling dnsRecordUpdate audits a mere field change, while the
-	// irreversible half of the pair left no trace. Same gate as the update path:
-	// a preview is not a deletion, and a failure deleted nothing.
-	if resultOK(res) && !isDry(res) {
-		d.auditAppend("dns-record-delete", httpx.Actor(r), map[string]any{"id": id})
-	} else if deleteOutcomeUnknown(status) {
-		// The ok-only gate above still lost one destructive case: a DELETE that
-		// was dispatched and then never answered (see deleteOutcomeUnknown). The
-		// record may be gone from the customer's live DNS with nothing anywhere
-		// saying this system asked for it. Same shape as teardown-site-error /
-		// teardown-block-error, and a separate event name on purpose — filing it
-		// as "dns-record-delete" would count an unknown outcome as a deletion.
-		// It claims nothing: outcome is "unknown" and the builder's own error
-		// text travels with it.
-		d.auditAppend("dns-record-delete-error", httpx.Actor(r),
-			map[string]any{"id": id, "outcome": "unknown", "error": res["error"]})
-	}
-}
-
-// --- DELETE /api/ipam/addresses/<id> (server.py:6409) -------------------------
-
-func (d *Deps) ipamAddressDelete(w http.ResponseWriter, r *http.Request) {
-	id := strings.Trim(strings.TrimPrefix(r.URL.Path, "/api/ipam/addresses/"), "/")
-	if id == "" {
-		d.json(w, r, 400, map[string]any{"error": "id is required"})
-		return
-	}
-	objPath, err := edit.ObjectPath("ipam/address", id)
-	if err != nil {
-		d.json(w, r, 400, map[string]any{"error": "invalid object id"})
-		return
-	}
-	defer d.recoverEdit(w, r, "/api/ipam/addresses DELETE")
-	res, status := d.editOneFor(r).Delete(objPath)
-	d.json(w, r, status, res)
-	// Identical gap to dnsRecordDelete: an IPAM address was released from the
-	// live tenant with no record of who released it or which one.
-	if resultOK(res) && !isDry(res) {
-		d.auditAppend("ipam-address-delete", httpx.Actor(r), map[string]any{"id": id})
-	} else if deleteOutcomeUnknown(status) {
-		// Identical unknown-outcome hole on the IPAM half: the address may have
-		// been released from the live tenant and the reply lost. See
-		// dnsRecordDelete above for the reasoning and deleteOutcomeUnknown for
-		// why a definite upstream refusal is still not recorded.
-		d.auditAppend("ipam-address-delete-error", httpx.Actor(r),
-			map[string]any{"id": id, "outcome": "unknown", "error": res["error"]})
-	}
-}
-
 // --- POST /api/edit/<resource> (server.py:6300) -------------------------------
 
 func (d *Deps) editCreate(w http.ResponseWriter, r *http.Request, b map[string]any) {
@@ -460,80 +367,6 @@ func (d *Deps) editUpdate(w http.ResponseWriter, r *http.Request, b map[string]a
 		// success nor failure, so the ok-gated row above skips it.
 		d.auditAppend("edit-"+resource+"-update-unreadable", httpx.Actor(r),
 			unreadableUpdateDetail(result, objID, nil))
-	}
-}
-
-// --- DELETE /api/edit/<resource>/<id> (server.py:6423) ------------------------
-
-func (d *Deps) editDelete(w http.ResponseWriter, r *http.Request) {
-	resource, objID := splitEditPath(r.URL.Path)
-	resDef, ok := d.editOneFor(r).Resources()[resource]
-	if !ok {
-		d.json(w, r, 404, map[string]any{"ok": false, "error": "unknown resource: " + resource})
-		return
-	}
-	if objID == "" {
-		d.json(w, r, 400, map[string]any{"error": "id is required"})
-		return
-	}
-	// objID came from the URL path via splitEditPath, which URL-decodes it —
-	// Go's HTTP transport does not normalize ".." out of an outgoing request
-	// path, so building "/api/ddi/v1/"+objID directly (the bug this closes)
-	// let a caller escape the resource allowlist entirely, e.g.
-	// DELETE /api/edit/dns_record/..%2f..%2f..%2fatlas%2fv1%2f<id> reaching an
-	// arbitrary CSP API path under the server's own tenant key. ObjectPath
-	// rejects "..", encoded/literal slashes, control characters, and any id
-	// that doesn't match this resource's kind — the same validator
-	// dnsRecordDelete/ipamAddressDelete already use.
-	objPath, err := edit.ObjectPath(resDef.Kind, objID)
-	if err != nil {
-		d.json(w, r, 400, map[string]any{"error": "invalid object id"})
-		return
-	}
-	if !d.roleGate(r, "operator") {
-		d.json(w, r, 403, map[string]any{"ok": false, "error": "operator role required"})
-		return
-	}
-	defer d.recoverEdit(w, r, "/api/edit/"+resource+" DELETE")
-	res, status := d.editOneFor(r).Delete(objPath)
-	d.json(w, r, status, res)
-	if resultOK(res) {
-		// edit.Delete maps upstream 404 -> ok (deliberate idempotency, unchanged
-		// here). Without this field both arms wrote a byte-identical row, so
-		// "we deleted X" and "X was already gone" were indistinguishable to
-		// anyone reading the Audit tab — an existence claim the log never
-		// checked. Copied only when the builder actually stated it: if it is
-		// ever missing, the row omits it, and an absent field honestly means
-		// UNKNOWN. Rows written before this change have no already_gone at all
-		// and stay ambiguous forever — this fix is not retroactive.
-		//
-		// The `stated` arm is UNREACHABLE today and this says so rather than
-		// letting it read as a live control: edit.Client.Delete sets the field
-		// explicitly on BOTH of its ok:true returns (edit/resources.go:490+493),
-		// and this is the only ok:true shape that reaches here, so the assertion
-		// always succeeds. Kept because the only alternative is assigning the
-		// zero value unconditionally, which would state already_gone:false — a
-		// positive existence claim — for a builder that never made it.
-		detail := map[string]any{"id": objID}
-		if gone, stated := res["already_gone"].(bool); stated {
-			detail["already_gone"] = gone
-		}
-		d.auditAppend("edit-"+resource+"-delete", httpx.Actor(r), detail)
-	} else if deleteOutcomeUnknown(status) {
-		// The same unknown-outcome hole dnsRecordDelete and ipamAddressDelete each
-		// closed, left open on the route with the widest blast radius: this one
-		// dispatches to all five editor resources, so the DELETE that went on the
-		// wire and was never answered could have removed a whole DNS zone or an
-		// address block. Both siblings recorded it; this wrote nothing at all.
-		//
-		// A distinct event name for the same reason they use one: filing it as
-		// "edit-<resource>-delete" would count an unknown outcome as a deletion.
-		// It claims nothing — outcome is "unknown" and the builder's own error text
-		// travels with it. A definite upstream refusal (400/403/409) is
-		// still not recorded; see deleteOutcomeUnknown for why that is not
-		// "audit every failure".
-		d.auditAppend("edit-"+resource+"-delete-error", httpx.Actor(r),
-			map[string]any{"id": objID, "outcome": "unknown", "error": res["error"]})
 	}
 }
 
