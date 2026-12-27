@@ -197,6 +197,7 @@ test('another zone picked from a long list is checked again before Create can se
   await page.goto('/#automate?job=dns&name_in_zone=www&value=192.0.2.9&ttl=600');
   await expect(box(form(page), 'TTL in seconds (optional)')).toHaveValue('600');
   const zone = form(page).getByRole('combobox', { name: 'Zone', exact: true });
+  await expect(zone).toHaveAttribute('aria-autocomplete', 'list'); // the long list is here: a box to search, not a dropdown
   await pickOption(zone, { value: zones[1].id });
   await expect(button(form(page), 'Create')).toBeEnabled();
   await pickOption(zone, { value: zones[2].id });
