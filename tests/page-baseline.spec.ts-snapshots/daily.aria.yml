@@ -77,10 +77,10 @@
         - columnheader "Used"
         - columnheader "Free"
     - rowgroup:
-      - row /View details for \d+\.\d+\.0\.0 \d+\.\d+\.0\.0 other-site \d+% \d+ \/ \d+ 5/:
-        - cell /View details for \d+\.\d+\.0\.0 \d+\.\d+\.0\.0/:
-          - button /View details for \d+\.\d+\.0\.0/
-          - link /\d+\.\d+\.0\.0/:
+      - row /View details for \d+\.\d+\.0\.0\/\d+ \d+\.\d+\.0\.0\/\d+ other-site \d+% \d+ \/ \d+ 5/:
+        - cell /View details for \d+\.\d+\.0\.0\/\d+ \d+\.\d+\.0\.0\/\d+/:
+          - button /View details for \d+\.\d+\.0\.0\/\d+/
+          - link /\d+\.\d+\.0\.0\/\d+/:
             - /url: "#dossier?kind=network&q=10.30.0.0%2F24&id=ipam%2Fsubnet%2Fbaseline-3"
         - cell "other-site":
           - link "other-site":
@@ -88,10 +88,10 @@
         - cell /\d+%/
         - cell /\d+ \/ \d+/
         - cell "5"
-      - row /View details for \d+\.\d+\.0\.0 \d+\.\d+\.0\.0 baseline-site \d+% \d+ \/ \d+ \d+/:
-        - cell /View details for \d+\.\d+\.0\.0 \d+\.\d+\.0\.0/:
-          - button /View details for \d+\.\d+\.0\.0/
-          - link /\d+\.\d+\.0\.0/:
+      - row /View details for \d+\.\d+\.0\.0\/\d+ \d+\.\d+\.0\.0\/\d+ baseline-site \d+% \d+ \/ \d+ \d+/:
+        - cell /View details for \d+\.\d+\.0\.0\/\d+ \d+\.\d+\.0\.0\/\d+/:
+          - button /View details for \d+\.\d+\.0\.0\/\d+/
+          - link /\d+\.\d+\.0\.0\/\d+/:
             - /url: "#dossier?kind=network&q=10.20.0.0%2F24&id=ipam%2Fsubnet%2Fbaseline-2"
         - cell "baseline-site":
           - link "baseline-site":
@@ -99,10 +99,10 @@
         - cell /\d+%/
         - cell /\d+ \/ \d+/
         - cell /\d+/
-      - row /View details for \d+\.\d+\.0\.0 \d+\.\d+\.0\.0 baseline-site \d+% \d+ \/ \d+ \d+/:
-        - cell /View details for \d+\.\d+\.0\.0 \d+\.\d+\.0\.0/:
-          - button /View details for \d+\.\d+\.0\.0/
-          - link /\d+\.\d+\.0\.0/:
+      - row /View details for \d+\.\d+\.0\.0\/\d+ \d+\.\d+\.0\.0\/\d+ baseline-site \d+% \d+ \/ \d+ \d+/:
+        - cell /View details for \d+\.\d+\.0\.0\/\d+ \d+\.\d+\.0\.0\/\d+/:
+          - button /View details for \d+\.\d+\.0\.0\/\d+/
+          - link /\d+\.\d+\.0\.0\/\d+/:
             - /url: "#dossier?kind=network&q=10.10.0.0%2F24&id=ipam%2Fsubnet%2Fbaseline-1"
         - cell "baseline-site":
           - link "baseline-site":

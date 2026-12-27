@@ -82,7 +82,7 @@ export const PANEL_HELP = {
   },
   'daily-top-capacity-risks': {
     what: 'A big network with only 40 addresses spare is a worse problem than a tiny one sitting at 99% full, so this ranks by addresses left, not by fullness.',
-    look: 'Click a row to open that network on Networks. The small always-full links, anything under 16 addresses, are left out on purpose.',
+    look: 'Press a column heading to rank by fullness instead. Click a row to open that network on Networks. The small always-full links, anything under 16 addresses, are left out on purpose.',
   },
   'daily-hosts-attention': {
     what: 'Machines whose state is anything other than online or active, including the ones that never reported a state at all.',

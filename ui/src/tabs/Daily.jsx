@@ -1,6 +1,6 @@
 import ItemLink from '../components/ItemLink.jsx'
 import { itemCell } from '../components/itemCell.jsx'
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { useChartTheme, Card, CardGrid, Empty, FeedUnavailable, Skeleton, utilStatus } from '../components/ui.jsx'
 import { DataTable } from '../components/DataTable.jsx'
 import { dataVia } from '../lib/via.js'
@@ -204,7 +204,7 @@ function IssueKpis({ counts, subnets, hosts, zones, totals, meta = {}, zonesCut,
   const unread = (status, n) => (n === null && status !== undefined ? 'error' : status)
   const cells = [
     {
-      key: 'subnets', name: 'Networks', unit: `${UTIL_CRIT}% full or more`, value: counts.subnets.n, ok: counts.subnets.partial ? PARTLY : undefined, note: counts.subnets.note, sev: PROBLEM_SEV.subnetsFull, hash: `network?minUtil=${UTIL_CRIT}&links=1`, status: unread(meta.subnets, counts.subnets.n),
+      key: 'subnets', name: 'Networks', unit: `${UTIL_CRIT}% full or more`, value: counts.subnets.n, ok: counts.subnets.partial ? PARTLY : `None ≥${UTIL_CRIT}% full`, note: counts.subnets.note, sev: PROBLEM_SEV.subnetsFull, hash: `network?minUtil=${UTIL_CRIT}&links=1`, status: unread(meta.subnets, counts.subnets.n),
       of: typeof totals?.subnets === 'number' ? totals.subnets : null,
       detail: `${critReal.length.toLocaleString()} without tiny networks (8 addresses or fewer).`,
     },
@@ -366,8 +366,9 @@ function SecurityToday({ sec, panelId }) {
 }
 
 // ---------- networks with the fewest free addresses ----------
-// Ranked by free addresses, not by how full: the title says so, so a 25% full
-// /16 above a 79% full /24 is not read as a contradiction (UX round 4).
+// Ranked by free addresses at first, not by how full: the title says so, so a
+// 25% full /16 above a 79% full /24 is not read as a contradiction (UX round
+// 4). Pressing Used % ranks by how full instead, and the title follows (round 5).
 
 // A refresh that fails after a good one leaves the last rows in place (useApi
 // keeps its data on error). Those rows are still worth seeing, but not as if
@@ -400,7 +401,11 @@ function capacityRows(subnets) {
 
 function TopCapacityRisks({ subnets, loading, subnetsStatus, stale, panelId }) {
   const feedDead = subnetsStatus === 'error' && subnets.length === 0
-  const rows = capacityRows(subnets)
+  const [sort, setSort] = useState({ key: 'free', dir: 'asc' })
+  // Unmeasured networks stay last in either direction.
+  const rows = capacityRows(subnets).map((r) => ({ ...r, network: cidr(r) })).sort((a, b) => cmpMaybe(a[sort.key], b[sort.key], sort.dir))
+  const ranked = { 'free asc': ['Networks with the fewest free addresses', 'The 10 with the fewest free addresses.'], 'free desc': ['Networks with the most free addresses', 'The 10 with the most free addresses.'],
+    'util desc': ['Fullest networks', 'The 10 with the highest use.'], 'util asc': ['Emptiest networks', 'The 10 with the lowest use.'] }[`${sort.key} ${sort.dir}`]
 
   const columns = [
     { key: 'network', label: 'Network', mono: true, render: itemCell('network', (r) => ({ id: r.id, value: r.addr && r.cidr != null && r.cidr !== '' ? `${r.addr}/${r.cidr}` : undefined }), { mono: true }) },
@@ -409,6 +414,8 @@ function TopCapacityRisks({ subnets, loading, subnetsStatus, stale, panelId }) {
       key: 'util',
       label: 'Used %',
       keep: true,
+      sortable: true,
+      firstDir: 'desc', // fullest first
       render: (v) => {
         // utilStatus(null) would answer Healthy. Not measured is its own word.
         const st = v === null ? { bg: 'var(--pill-neutral-bg)', fg: 'var(--pill-neutral-fg)' } : utilStatus(v)
@@ -420,15 +427,16 @@ function TopCapacityRisks({ subnets, loading, subnetsStatus, stale, panelId }) {
       },
     },
     { key: 'used', label: 'Used', align: 'right', render: (v, s) => <span className="text-muted tabular-nums">{num(v) === null || num(s.total) === null ? DASH : `${num(v).toLocaleString()} / ${num(s.total).toLocaleString()}`}</span> },
-    { key: 'free', label: 'Free', align: 'right', render: (v) => <span className="tabular-nums">{v === null ? DASH : v.toLocaleString()}</span> },
+    { key: 'free', label: 'Free', align: 'right', sortable: true, render: (v) => <span className="tabular-nums">{v === null ? DASH : v.toLocaleString()}</span> },
   ]
 
   return (
     <Card
       span={2}
       panelId={panelId}
-      title="Networks with the fewest free addresses"
-      right={<Tip tip="The 10 with the fewest free addresses. Tiny networks (8 addresses or fewer) are left out." prefix="dy" className="text-note text-muted" data-tip-align="end"><span>top 10</span></Tip>}
+      title={ranked[0]}
+      panelName="Networks with the fewest free addresses"
+      right={<Tip tip={`${ranked[1]} Tiny networks (8 addresses or fewer) are left out.`} prefix="dy" className="text-note text-muted" data-tip-align="end"><span>top 10</span></Tip>}
     >
       {!loading && stale && !feedDead && <StaleNote />}
       {loading ? (
@@ -442,7 +450,9 @@ function TopCapacityRisks({ subnets, loading, subnetsStatus, stale, panelId }) {
           rows={rows}
           columns={columns}
           limit={10}
-          onRowClick={(s) => { location.hash = 'network?subnet=' + encodeURIComponent(s.network || '') }}
+          sort={sort}
+          onSort={setSort}
+          onRowClick={(s) => { location.hash = 'network?subnet=' + encodeURIComponent(s.addr || s.cidr || '') }}
         />
       )}
     </Card>
