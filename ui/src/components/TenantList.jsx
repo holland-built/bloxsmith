@@ -44,7 +44,7 @@ export default function TenantList({ tenants, active, switching, error, onSwitch
   // Held to the screen, above its button. Inside the sticky menu, typing in the
   // filter made the browser scroll the page behind it.
   useLayoutEffect(() => {
-    const at = box.current.parentElement.getBoundingClientRect()
+    const at = box.current.closest('.frame-tenant').getBoundingClientRect()
     box.current.style.left = `${at.left}px`
     box.current.style.bottom = `${document.documentElement.clientHeight - at.top + 6}px`
   }, [])
