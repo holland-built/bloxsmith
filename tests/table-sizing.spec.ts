@@ -330,6 +330,7 @@ test.describe('table column sizing', () => {
           for (const [group, id] of [['Traffic', 'dns-services'], ['Other lists', 'dns-dnssec-health'], ['Other lists', 'dns-rpz']]) {
             await page.getByRole('tab', { name: new RegExp('^' + group) }).click();
             await expect(page.locator(`[data-panel-id="${id}"] tbody tr`).first()).toBeVisible();
+            await page.waitForTimeout(500); // the tab was hidden: its table is sized once it shows, as after a load
             const more = await page.evaluate(measureTables, ESTIMATOR_TOLERANCE);
             expect(more.some(r => r.panel !== 'Zone list')).toBe(true);
             reports.push(...more);

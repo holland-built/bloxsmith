@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { writeFailureText } from '../lib/writeFailure.js'
 import { MACHINE_TEXT } from '../lib/machineText.js'
 import TextInput from './ax/TextInput.jsx'
@@ -40,6 +40,14 @@ export default function TenantList({ tenants, active, switching, error, onSwitch
 
   const options = () => [...box.current.querySelectorAll('[role="option"]')]
   const current = () => options().find((o) => o === document.activeElement) || options().find((o) => o.getAttribute('aria-selected') === 'true') || options()[0]
+
+  // Held to the screen, above its button. Inside the sticky menu, typing in the
+  // filter made the browser scroll the page behind it.
+  useLayoutEffect(() => {
+    const at = box.current.parentElement.getBoundingClientRect()
+    box.current.style.left = `${at.left}px`
+    box.current.style.bottom = `${document.documentElement.clientHeight - at.top + 6}px`
+  }, [])
 
   // Focus goes in when the list opens, onto the account in use, or onto the
   // filter once there is one. It is never taken from where the reader moved it.

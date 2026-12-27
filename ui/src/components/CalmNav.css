@@ -36,7 +36,7 @@
 
 .calm-frame .brand, .inline-change h3 { --text-body:16px }
 
-.calm-side .frame-tenant-list, .calm-side .frame-tenant-wait { inset:auto auto 100% 0; margin-bottom:6px }
+.calm-side .frame-tenant-wait { inset:auto auto 100% 0; margin-bottom:6px }
 .calm-side .frame-tenant-wait { position:absolute; width:260px; padding:10px; border:1px solid var(--edge); border-radius:var(--radius-surface); background:var(--page) }
 .calm-side .frame-where { flex-wrap:wrap }
 .calm-side .frame-conn { max-width:185px }
