@@ -17,7 +17,7 @@ const SUBNET = { id: 'subnet1', address: '10.0.0.0', cidr: 24, name: 'sub' };
 const RECORD = { id: 'rec-1', type: 'A', name_in_zone: 'www', ttl: 300, dns_rdata: '192.0.2.10', comment: 'web' };
 const ADDRESS = { id: 'ipam/address/1', address: '10.0.0.5', state: 'used', name: 'host-1', comment: 'lab' };
 const rowOf = (scope: ReturnType<Page['locator']>, text: string) =>
-  scope.locator('.rounded-surface.border.border-border.p-2').filter({ hasText: text });
+  scope.locator('[data-record-row], .rounded-surface.border.border-border.p-2').filter({ hasText: text });
 // A DNS record's Delete is inside its Edit.
 async function askDelete(row: ReturnType<Page['locator']>) {
   await row.getByRole('button', { name: 'Edit', exact: true }).click();

@@ -385,9 +385,10 @@ test('11: a record on page two is changed in place, and only once the change is 
   const many = Array.from({ length: 205 }, (_, i) => ({ ...REC, id: `dns/record/${i}`, name_in_zone: `host-${i}`, dns_rdata: `10.9.0.${i}` }));
   const w = await world(page, { records: many });
   const box = await openRecords(page);
-  await expect(box).toContainText('showing 200 of 205');
-  await button(box, 'Show 200 more').click();
-  await expect(box).toContainText('showing 205 of 205');
+  // 25 on screen at a time (UX round 5, B 1); past the 200 read, the next page is read.
+  await expect(box).toContainText('Showing 25 of 205 records');
+  for (let shown = 25; shown < 205; shown += 25) await button(box, 'Show 25 more').click();
+  await expect(box).toContainText('Showing 205 of 205 records');
   expect(Object.fromEntries(new URLSearchParams(w.reads.at(-1)))).toEqual({ zone: 'z-in', _limit: '200', _offset: '200' });
   await button(box, 'Edit').last().click();
   await box.getByLabel('Value', { exact: true }).fill('10.9.9.9');

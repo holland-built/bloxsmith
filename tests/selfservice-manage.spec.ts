@@ -15,11 +15,8 @@ const SPACE = { id: 'space1', name: 'Default' };
 const SUBNET = { id: 'subnet1', address: '10.0.0.0', cidr: 24, name: 'sub' };
 
 function rowLocator(page: Page, rdata: string) {
-  // COUPLED TO A UTILITY CLASS, and that is a known cost. The row has no test
-  // id, so this is the only handle on it. `rounded-control` became `rounded-surface`
-  // when record cards took the surface radius, so browser locators must move
-  // with it. ui/src/lib/radiusRoles.test.js guards the source, not this file.
-  return page.locator('.rounded-surface.border.border-border.p-2').filter({ hasText: rdata });
+  // Each record is its own table body (UX round 5, B 1), with its Edit form under its row.
+  return page.locator('[data-record-row]').filter({ hasText: rdata });
 }
 
 async function stubZones(page: Page) {
@@ -357,7 +354,9 @@ test('a release is off while the permission cannot be read, and comes back by it
 });
 
 test.describe('long lists', () => {
-  test('records and addresses stop at a set height and scroll inside', async ({ page }) => {
+  // Zone records are the page's main list since UX round 5 (the owner's pick B 1):
+  // 25 rows that grow with the page, then Show 25 more. Addresses keep their box.
+  test('addresses stop at a set height and scroll inside, and records grow with the page 25 at a time', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 900 });
     await stubZones(page);
     await stubIpamPickers(page);
@@ -368,9 +367,11 @@ test.describe('long lists', () => {
     await page.goto('/#selfservice');
 
     await selectZone(page);
-    const recordList = page.locator('section[data-result-of="records"] .flex.flex-col.gap-1\\.5');
-    await expect(recordList.locator(':scope > div')).toHaveCount(60);
-    await expectBoundedScroll(recordList, recordList.locator(':scope > div').last(), 420);
+    const recordRows = page.locator('section[data-result-of="records"] [data-record-row]');
+    await expect(recordRows).toHaveCount(25);
+    await expect(page.locator('section[data-result-of="records"] [data-record-table]')).toHaveCSS('overflow-y', 'visible');
+    await page.locator('section[data-result-of="records"]').getByRole('button', { name: 'Show 25 more' }).click();
+    await expect(recordRows).toHaveCount(50);
 
     await selectSpaceAndSubnet(page);
     const addressList = page.locator('section[data-result-of="addresses"] .flex.flex-col.gap-1\\.5');

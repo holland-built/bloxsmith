@@ -1,0 +1,274 @@
+import { test, expect } from './fixtures';
+import type { Page, Route } from '@playwright/test';
+import { FIXED_NOW, installBaselineWorld } from './page-fixtures';
+
+// UX round 5, the owner's picks in mockups/r4: A 1 (Delete goes inside a •••
+// menu on the IP search result, the zone page and the network page) and B 1
+// (zone records and threat insights are the page's main list, 25 rows at a
+// time at normal text size, charts below). Plus two leftovers from round 4.
+// Every answer is made up, and no delete reaches an account: /api/made/delete
+// is answered here.
+
+test.use({ viewport: { width: 1440, height: 900 } });
+
+const json = (route: Route, body: unknown) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
+const HERE = 'baseline-tenant/-';
+
+type Sent = { kind: string; id: string; dry: boolean; confirm?: string; account?: string };
+async function writable(page: Page, { ok = true } = {}) {
+  const sent: Sent[] = [];
+  await page.route('**/api/vault/write-target*', (r) => json(r, { known: true, writable: ok, tenant: HERE }));
+  await page.route('**/api/mcp/write-status*', (r) => json(r, { mcp: true }));
+  await page.route('**/api/made/delete', (r) => {
+    const body = r.request().postDataJSON() as Sent;
+    sent.push(body);
+    return body.dry
+      ? json(r, { ok: true, dry_run: true, label: body.id, made: false, changed: false, gone: false, blocked: '', confirm: `code-${body.id}`, account: HERE })
+      : json(r, { ok: true, id: body.id, label: body.id });
+  });
+  return sent;
+}
+
+const NETWORK = { id: 'ipam/subnet/n1', address: '10.30.0.0', cidr: 24, name: 'hq-floor3-users', comment: 'HQ third floor, user VLAN 130', space: 'ipam/ip_space/corp', space_name: 'Corporate', tags: { site: 'HQ' }, utilization: { utilization: 91, total: 254, used: 231 } };
+const ZONE = { id: 'dns/auth_zone/z1', fqdn: 'corp.example.com.', view: 'dns/view/v1', view_name: 'internal', primary_type: 'cloud', disabled: false, comment: 'Internal names for HQ and the data centers' };
+
+async function networkPage(page: Page) {
+  await installBaselineWorld(page);
+  const sent = await writable(page);
+  await page.route('**/api/item/network?*', (r) => json(r, { availability: 'ok', offset: 0, rows: [NETWORK] }));
+  await page.goto('/#dossier?kind=network&q=10.30.0.0%2F24&id=ipam%2Fsubnet%2Fn1');
+  const item = page.locator('[data-item-page="network"]');
+  await expect(item.locator('[data-item-details]')).toContainText('hq-floor3-users');
+  return { item, sent };
+}
+
+async function zonePage(page: Page) {
+  await installBaselineWorld(page);
+  const sent = await writable(page);
+  await page.route('**/api/item/zone?*', (r) => json(r, { availability: 'ok', offset: 0, rows: [ZONE] }));
+  await page.goto('/#dossier?kind=zone&q=corp.example.com.&id=dns%2Fauth_zone%2Fz1');
+  const item = page.locator('[data-item-page="zone"]');
+  await expect(item.locator('[data-item-details]')).toContainText('internal');
+  return { item, sent };
+}
+
+test('A 1: the network page has no Delete beside Copy; the ••• menu names the network and its IP space, and the step names them again', async ({ page }) => {
+  const { item, sent } = await networkPage(page);
+  const actions = item.locator('[data-item-actions]');
+  await expect(actions.getByRole('link', { name: 'Delete', exact: true })).toHaveCount(0);
+  await expect(actions.getByRole('button', { name: 'Delete', exact: true })).toHaveCount(0);
+  await expect(actions.getByRole('button', { name: 'Copy' })).toBeVisible();
+  const more = actions.getByRole('button', { name: 'Actions for 10.30.0.0/24' });
+  // The ••• comes after Copy.
+  const [copy, dots] = await Promise.all([actions.getByRole('button', { name: 'Copy' }).boundingBox(), more.boundingBox()]);
+  expect(dots!.x).toBeGreaterThan(copy!.x);
+  await more.click();
+  const entry = page.getByRole('menu').getByRole('menuitem');
+  await expect(entry).toHaveText(['Delete 10.30.0.0/24 in IP space Corporate…']);
+  expect(sent).toEqual([]);
+  await entry.click();
+  await expect(page.getByRole('menu')).toHaveCount(0);
+
+  const step = item.locator('[data-item-delete]');
+  await expect(step).toContainText('Delete network 10.30.0.0/24 (hq-floor3-users) in IP space Corporate? It was not made by Bloxsmith. Deleting cannot be undone in Infoblox.');
+  await expect(step.locator('b')).toHaveText('Corporate');
+  // Only the check was asked: nothing is deleted before the red button.
+  expect(sent).toEqual([{ kind: 'subnet', id: 'ipam/subnet/n1', dry: true }]);
+  // Focus starts on Cancel, so a second Enter cannot delete.
+  await expect(step.getByRole('button', { name: 'Cancel' })).toBeFocused();
+  await step.getByRole('button', { name: 'Cancel' }).click();
+  await expect(step).toHaveCount(0);
+  await expect(more).toBeFocused();
+  expect(sent.filter((s) => !s.dry)).toEqual([]);
+
+  await more.click();
+  await page.getByRole('menuitem', { name: 'Delete 10.30.0.0/24 in IP space Corporate…' }).click();
+  await step.getByRole('button', { name: 'Delete 10.30.0.0/24 in Corporate' }).click();
+  await expect(item.locator('[data-item-deleted]')).toHaveText('Network 10.30.0.0/24 in IP space Corporate was deleted.');
+  expect(sent.filter((s) => !s.dry)).toEqual([{ kind: 'subnet', id: 'ipam/subnet/n1', dry: false, confirm: 'code-ipam/subnet/n1', account: HERE }]);
+});
+
+test('A 1: the zone page menu names the DNS view, and works from the keyboard', async ({ page }) => {
+  const { item, sent } = await zonePage(page);
+  const actions = item.locator('[data-item-actions]');
+  await expect(actions.getByRole('link', { name: 'Delete', exact: true })).toHaveCount(0);
+  const more = actions.getByRole('button', { name: 'Actions for corp.example.com.' });
+  await more.focus();
+  await page.keyboard.press('Enter');
+  const entry = page.getByRole('menuitem', { name: 'Delete corp.example.com. in DNS view internal…' });
+  await expect(entry).toBeFocused();
+  await page.keyboard.press('Enter');
+  const step = item.locator('[data-item-delete]');
+  await expect(step).toContainText('Delete DNS zone corp.example.com. in DNS view internal?');
+  await expect(step.getByRole('button', { name: 'Delete corp.example.com. in internal' })).toBeVisible();
+  await expect(step.getByRole('button', { name: 'Cancel' })).toBeFocused();
+  // Escape closes the step and gives the focus back to the •••.
+  await page.keyboard.press('Escape');
+  await expect(step).toHaveCount(0);
+  await expect(more).toBeFocused();
+  expect(sent).toEqual([{ kind: 'dns_zone', id: 'dns/auth_zone/z1', dry: true }]);
+});
+
+test('A 1: on a look-only account the step still names the item, and its red button is off', async ({ page }) => {
+  await installBaselineWorld(page);
+  const sent = await writable(page, { ok: false });
+  await page.route('**/api/item/network?*', (r) => json(r, { availability: 'ok', offset: 0, rows: [NETWORK] }));
+  await page.goto('/#dossier?kind=network&q=10.30.0.0%2F24&id=ipam%2Fsubnet%2Fn1');
+  const item = page.locator('[data-item-page="network"]');
+  await item.getByRole('button', { name: 'Actions for 10.30.0.0/24' }).click();
+  await page.getByRole('menuitem', { name: /^Delete 10\.30\.0\.0\/24/ }).click();
+  const step = item.locator('[data-item-delete]');
+  await expect(step).toContainText('This account is look only, so the final Delete is off.');
+  await expect(step.getByRole('button', { name: 'Delete 10.30.0.0/24 in Corporate' })).toBeDisabled();
+  expect(sent.filter((s) => !s.dry)).toEqual([]);
+});
+
+test.describe('on a touch screen', () => {
+  test.use({ hasTouch: true });
+  test('A 1: a tap opens the network page menu and a tap picks Delete', async ({ page }) => {
+    const { item } = await networkPage(page);
+    await item.getByRole('button', { name: 'Actions for 10.30.0.0/24' }).tap();
+    await page.getByRole('menuitem', { name: 'Delete 10.30.0.0/24 in IP space Corporate…' }).tap();
+    await expect(item.locator('[data-item-delete]')).toContainText('Delete network 10.30.0.0/24 (hq-floor3-users) in IP space Corporate?');
+  });
+});
+
+test('A 1: the IP search result has one Delete entry for each IP space, after Copy, and the step names the space', async ({ page }) => {
+  await installBaselineWorld(page);
+  const sent = await writable(page);
+  await page.route('**/api/search/ipam?*', (r) => json(r, { availability: 'ok', rows: [
+    { id: 'ipam/address/a1', address: '10.30.0.25', name: 'intranet', state: 'used', space: 'ipam/ip_space/corp' },
+    { id: 'ipam/address/a2', address: '10.30.0.25', name: 'bench-7', state: 'used', space: 'ipam/ip_space/lab' },
+  ] }));
+  await page.route('**/api/ipam/spaces*', (r) => json(r, { spaces: [{ id: 'ipam/ip_space/corp', name: 'Corporate' }, { id: 'ipam/ip_space/lab', name: 'Lab-East' }] }));
+  await page.goto('/#dossier?q=10.30.0.25');
+  const find = page.locator('.sr-find');
+  await expect(find.getByRole('link', { name: 'Delete', exact: true })).toHaveCount(0);
+  const more = find.getByRole('button', { name: 'Actions for 10.30.0.25' });
+  const [copy, dots] = await Promise.all([find.getByRole('button', { name: 'Copy' }).boundingBox(), more.boundingBox()]);
+  expect(dots!.x).toBeGreaterThan(copy!.x);
+  await more.click();
+  await expect(page.getByRole('menuitem')).toHaveText(['Delete 10.30.0.25 in IP space Corporate…', 'Delete 10.30.0.25 in IP space Lab-East…']);
+  await page.getByRole('menuitem', { name: 'Delete 10.30.0.25 in IP space Lab-East…' }).click();
+  const step = page.locator('[data-item-delete]');
+  await expect(step).toContainText('Delete IP address 10.30.0.25 in IP space Lab-East? It was not made by Bloxsmith.');
+  await expect(step.getByRole('button', { name: 'Delete 10.30.0.25 in Lab-East' })).toBeVisible();
+  expect(sent).toEqual([{ kind: 'address', id: 'ipam/address/a2', dry: true }]);
+});
+
+test('A 1: an address no IP space holds keeps the menu, with its one entry greyed and the reason', async ({ page }) => {
+  await installBaselineWorld(page);
+  await writable(page);
+  await page.route('**/api/search/ipam?*', (r) => json(r, { availability: 'ok', rows: [] }));
+  await page.goto('/#dossier?q=10.99.0.1');
+  await page.locator('.sr-find').getByRole('button', { name: 'Actions for 10.99.0.1' }).click();
+  const entry = page.getByRole('menuitem', { name: /^Delete 10\.99\.0\.1…/ });
+  await expect(entry).toHaveAttribute('aria-disabled', 'true');
+  await expect(entry).toContainText('No IP space holds 10.99.0.1 as an IPAM address');
+});
+
+// ---- B 1: the list is the main thing ----
+
+const rec = (i: number) => ({ id: `dns/record/r${i}`, type: 'A', name_in_zone: `host-${String(i).padStart(3, '0')}`, ttl: 300, dns_rdata: `10.50.${Math.floor(i / 250)}.${i % 250}`, comment: '', absolute_zone_name: 'corp.example.com.', view: 'dns/view/v1' });
+
+test('B 1: zone records are a full-height list at normal text size, 25 at a time', async ({ page }) => {
+  await installBaselineWorld(page);
+  await page.route('**/api/dns/zones*', (r) => json(r, { views: [{ id: 'dns/view/v1', name: 'internal' }], zones: [{ id: 'dns/auth_zone/z1', fqdn: 'corp.example.com.', name: 'corp.example.com.', view: 'dns/view/v1' }] }));
+  await page.route('**/api/dns/records?*', (r) => json(r, { records: Array.from({ length: 60 }, (_, i) => rec(i)), total: 60, limit: 200 }));
+  await page.goto('/#automate?job=records&zone=corp.example.com&view=dns%2Fview%2Fv1&zone_id=dns%2Fauth_zone%2Fz1');
+  const list = page.getByRole('region', { name: 'Records', exact: true });
+  const rows = list.locator('[data-record-row]');
+  await expect(rows).toHaveCount(25);
+  await expect(list.locator('[data-record-count]')).toHaveText('Showing 25 of 60 records');
+  // No box of its own that scrolls: the page grows with the list.
+  await expect(list.getByRole('group', { name: 'Scrollable records' })).toHaveCount(0);
+  const boxes = await list.evaluate((el) => [...el.querySelectorAll('*')].filter((n) => n.scrollHeight > n.clientHeight + 1 && ['auto', 'scroll'].includes(getComputedStyle(n).overflowY)).length);
+  expect(boxes).toBe(0);
+  // Normal table text, as the rest of the page.
+  const [value, body] = await page.evaluate(() => {
+    const cell = document.querySelector('[data-record-row] [data-record-value]')!;
+    const probe = document.createElement('span');
+    probe.className = 'text-copy';
+    document.body.append(probe);
+    return [getComputedStyle(cell).fontSize, getComputedStyle(probe).fontSize];
+  });
+  expect(value).toBe(body);
+  await list.getByRole('button', { name: 'Show 25 more' }).click();
+  await expect(rows).toHaveCount(50);
+  await expect(list.locator('[data-record-count]')).toHaveText('Showing 50 of 60 records');
+  await list.getByRole('button', { name: 'Show 25 more' }).click();
+  await expect(rows).toHaveCount(60);
+  await expect(list.locator('[data-record-count]')).toHaveText('Showing 60 of 60 records');
+  await expect(list.getByRole('button', { name: /^Show .* more$/ })).toHaveCount(0);
+});
+
+const insight = (i: number) => ({ insight_id: `ins-${i}`, name: `Baseline insight ${String(i).padStart(2, '0')}`, severity: i < 10 ? 'Critical' : 'High', status: 'Needs Review', total_assets: 1, total_events: 5 + i, date_created: '2025-12-30T00:00:00Z' });
+
+test('B 1: threat insights lead the Threats tab, 25 rows without a scroll box, with the charts below them', async ({ page }) => {
+  await page.clock.setFixedTime(FIXED_NOW);
+  await installBaselineWorld(page);
+  await page.route('**/api/insights-v2', (r) => json(r, { data: Array.from({ length: 60 }, (_, i) => insight(i)) }));
+  await page.goto('/#security?tab=threats');
+  await page.getByRole('tab', { name: /^Threats/ }).click();
+  const panel = page.locator('[data-panel-id="security-threat-insights"]');
+  const rows = panel.locator('tbody tr');
+  await expect(rows).toHaveCount(25);
+  await expect(panel.locator('[data-insight-count]')).toHaveText('Showing 25 of 60 threat insights');
+  const boxes = await panel.evaluate((el) => [...el.querySelectorAll('*')].filter((n) => n.scrollHeight > n.clientHeight + 1 && ['auto', 'scroll'].includes(getComputedStyle(n).overflowY)).length);
+  expect(boxes).toBe(0);
+  // The charts come after the list.
+  const chart = page.locator('[data-panel-id="security-threat-feed-activity"]');
+  const [list, below] = await Promise.all([panel.boundingBox(), chart.boundingBox()]);
+  expect(below!.y).toBeGreaterThanOrEqual(list!.y + list!.height);
+  await panel.getByRole('button', { name: 'Show 25 more' }).click();
+  await expect(rows).toHaveCount(50);
+  await expect(panel.locator('[data-insight-count]')).toHaveText('Showing 50 of 60 threat insights');
+  // A filter shows what it matched, from the first.
+  await panel.getByLabel('Filter threat insights').fill('insight 0');
+  await expect(rows).toHaveCount(10);
+  await expect(panel.locator('[data-insight-count]')).toHaveText('Showing 10 of 10 threat insights');
+});
+
+// ---- leftovers from round 4 ----
+
+const agoIso = (ms: number) => new Date(Date.now() - ms).toISOString();
+const change = (over: Record<string, string>) => ({ action: 'UPDATE', resource: 'addressservice', result: 'success', user: 'provider_id.aaaa', who_kind: 'service', who_role: 'ib-x-cloud-discovery-admin', ...over });
+
+test('History: the view of changes by people does not show the main read\'s partial mark', async ({ page }) => {
+  await installBaselineWorld(page);
+  const automatic = Array.from({ length: 30 }, (_, i) => change({ id: `a${i}`, ts: agoIso((i + 1) * 60_000), resource_name: `net-${i}` }));
+  const people = [change({ id: 'p1', ts: agoIso(5 * 3_600_000), user: 'pat@example.com', who_kind: 'person', who_role: '', resource: 'roamingdevice' })];
+  await page.route('**/api/csp-audit*', (route) => route.request().url().includes('kind=people')
+    ? json(route, { count: people.length, rows: people, status: 'ok', truncated: false })
+    : json(route, { count: automatic.length, rows: automatic, status: 'ok', truncated: true }));
+  await page.goto('/#history');
+  await expect(page.getByRole('button', { name: 'Last 24 hours (partial)', exact: true })).toBeVisible();
+  await page.locator('[data-changes-people-pick]').click();
+  await expect(page.locator('[data-changes-picked]')).toBeVisible();
+  // The people read was whole, so its view is not partial.
+  await expect(page.getByRole('button', { name: 'Last 24 hours', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('button', { name: 'Last 24 hours (partial)', exact: true })).toHaveCount(0);
+  await page.locator('[data-changes-picked]').getByRole('button').click();
+  await expect(page.getByRole('button', { name: 'Last 24 hours (partial)', exact: true })).toBeVisible();
+});
+
+const at = (min: number) => new Date(FIXED_NOW.getTime() - min * 60_000).toISOString();
+const ev = (qname: string, min: number, severity: string, policy_action: string) =>
+  ({ qname, event_time: at(min), severity, policy_action, device: `device-${min}`, network: 'Office network', feed_name: 'baseline-feed', threat_indicator: `seen-${min}` });
+
+test('Security: Show all critical or high events turns the response filter off too', async ({ page }) => {
+  await page.clock.setFixedTime(FIXED_NOW);
+  await installBaselineWorld(page);
+  const events = [ev('one.baseline.example', 1, 'HIGH', 'BLOCK'), ev('two.baseline.example', 2, 'HIGH', 'LOG'), ev('three.baseline.example', 3, 'LOW', 'LOG')];
+  await page.route('**/api/hub/security*', (r) => json(r, { availability: 'ok', complete: true, truncated: false, total: 3, counted: 3, returned: 3, events,
+    blocked: 1, logged: 2, counts: { critical: 0, high: 5, medium: 0, low: 1 } }));
+  await page.goto('/#security');
+  const list = page.locator('[data-sec-list]');
+  await expect(list.locator('tr[data-sec-row]').first()).toBeVisible({ timeout: 20_000 });
+  const response = list.locator('select[data-sec-response]');
+  await response.selectOption({ label: 'Logged only' });
+  await expect(list.locator('tr[data-sec-row]')).toHaveCount(2);
+  await list.getByRole('button', { name: 'Show all 5 critical or high events', exact: true }).click();
+  await expect(page).toHaveURL(/#security\?severity=high$/);
+  await expect(response).toHaveValue('');
+});
