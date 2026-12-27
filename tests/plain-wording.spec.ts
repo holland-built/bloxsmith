@@ -2,7 +2,7 @@ import { pickOption } from './pick-option';
 import { nextStep, pickNetwork, startJob } from './wizard-helpers';
 import { test, expect } from './fixtures';
 import { openEvent, confirmSite, siteReview, stubBlockCheck } from './block-helpers';
-import { dataPayload, installBaselineWorld, openTask, recordItem } from './page-fixtures';
+import { dataPayload, installBaselineWorld, openTask, addressItem, recordItem } from './page-fixtures';
 import type { Page, Route } from '@playwright/test';
 
 // The words customers should never read, checked in the text each main page
@@ -290,7 +290,7 @@ for (const [what, panelTask, url] of [['record', 'records', 'dns'], ['address', 
     await page.route('**/api/ipam/addresses*', (r) => r.fulfill({ json: { addresses: [{ id: 'ipam/address/a1', address: '10.0.0.9', state: 'used', usage: ['IPAM RESERVED'] }] } }));
     await page.route('**/api/made/delete', (r) => {
       const b = r.request().postDataJSON();
-      if (b.dry) return r.fulfill({ json: { ok: true, dry_run: true, kind: b.kind, id: b.id, label: b.id, ...(b.kind === 'dns_record' && { item: recordItem(RECORD) }), made: true, made_on: '2026-11-13T10:00:00Z', gone: false, blocked: '', confirm: 'c' } });
+      if (b.dry) return r.fulfill({ json: { ok: true, dry_run: true, kind: b.kind, id: b.id, label: b.id, item: b.kind === 'address' ? addressItem({ address: '10.0.0.9' }) : recordItem(RECORD), made: true, made_on: '2026-11-13T10:00:00Z', gone: false, blocked: '', confirm: 'c' } });
       return r.fulfill({ status: 403, json: { ok: false, error: 'Mark this tenant writable' } });
     });
     await page.goto('/#selfservice');

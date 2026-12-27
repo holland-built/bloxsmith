@@ -1267,7 +1267,6 @@ export function ManageAddressesPanel({ start = {}, ro = false }) {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => closeConfirm(), [listUrl])
   useOnPartOff('automation', closeConfirm)
-  const subnetSaid = (() => { const n = subnets.find((x) => x.id === subnetId); return n ? subnetLabel(n) : start.network || subnetId })()
   // The list as it is now, for a change with no clear answer.
   async function readAgain() {
     if (!await change.reread(feed)) return
@@ -1290,10 +1289,11 @@ export function ManageAddressesPanel({ start = {}, ro = false }) {
         .then((j) => {
           if (run !== checkRef.current) return
           const fresh = j && (j.addresses || []).find((x) => x.id === row.id)
+          const left = () => { closeConfirm(); setReleaseError('That address is no longer there. The list has been refreshed.'); patchMore(paged, row.id); addressesApi.refetch() }
+          if (j && !fresh) return left()
           if (!fresh) {
             closeConfirm()
-            setReleaseError(j ? 'That address is no longer there. The list has been refreshed.' : isNoPermission({ status: checkStatus }) ? `${NO_PERMISSION} The address was not released.` : "Couldn't re-check that address, so it wasn't released. Try again.")
-            if (j) { patchMore(paged, row.id); addressesApi.refetch() }
+            setReleaseError(isNoPermission({ status: checkStatus }) ? `${NO_PERMISSION} The address was not released.` : "Couldn't re-check that address, so it wasn't released. Try again.")
             return
           }
           // The one "are you sure": says whether Bloxsmith made it.
@@ -1304,9 +1304,15 @@ export function ManageAddressesPanel({ start = {}, ro = false }) {
               setReleaseError(c.data?.blocked || c.data?.error || "Couldn't check that address, so it wasn't released. Try again.")
               return
             }
+            if (c.data?.gone) return left()
+            // As for a record: the words come from the check that gave the code,
+            // and an address that is not the one pressed stops here.
+            const { stop } = checkedEntry(deleteEntry({ kind: 'address', q: row.address, id: row.id, scope: spaces.find((s) => s.id === space)?.name, scopeId: space, name: row.name || '' }), c.data)
+            if (stop) { closeConfirm(); setReleaseError(stop); return }
+            const is = c.data.item
             confirmRef.current = c.data
-            setArmLabel(`${whoMade(c.data)} This releases ${fresh.address}${fresh.name ? ` (${fresh.name})` : ''}`)
-            setArmed(fresh)
+            setArmLabel(`${whoMade(c.data)} This releases ${is.value}${is.name ? ` (${is.name})` : ''}`)
+            setArmed({ ...fresh, item: is })
             setArmedId(row.id)
           })
         })
@@ -1410,7 +1416,7 @@ export function ManageAddressesPanel({ start = {}, ro = false }) {
                     {isArmed && (
                       <div className="flex flex-col mt-2">
                         <ConfirmStep warn takeFocus refVerb="release" yesLabel="Confirm release" yesDisabled={!!ro || change.stuck} note={ro ? `${ro}, so the final Release is off.` : undefined}
-                          extra={<><Facts items={[['IP address', armed.address], ['Held by', armed.name || 'No name recorded'], ['State', orNone(armed.state)], ['Comment', orNone(armed.comment)], ['Network', subnetSaid], ['What is removed', 'Only this address']]} /><LinkedRecords address={armed.address} /></>}
+                          extra={<><Facts items={[['IP address', armed.item.value], ['Held by', armed.item.name || 'No name recorded'], ['IP space', armed.item.scope], ['State', orNone(armed.state)], ['Comment', orNone(armed.comment)], ['What is removed', 'Only this address']]} /><LinkedRecords address={armed.item.value} /></>}
                           onYes={() => confirmRelease(row)} onCancel={() => closeConfirm()}>
                           {armLabel}
                         </ConfirmStep>

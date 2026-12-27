@@ -55,6 +55,13 @@ test('Deleted rows offer Restore only when there is a saved copy', async ({ page
   await expect(old.getByRole('button', { name: /Restore/ })).toHaveCount(0);
 });
 
+test('the restore question names the item as its preview does', async ({ page }) => {
+  await setup(page);
+  await page.route('**/api/made/restore', (r) => json(r, { ...preview, label: 'app1-saved.example.com', not_restored: [] }));
+  await restore(page).click();
+  await expect(page.getByRole('dialog')).toContainText('Bring back app1-saved.example.com?');
+});
+
 test('gone rows without a delete record say they cannot be restored, not that a copy is missing', async ({ page }) => {
   await setup(page);
   const gone = page.locator('[data-made-item]').filter({ hasText: 'gone.example.com' });

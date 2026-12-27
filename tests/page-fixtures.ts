@@ -1255,3 +1255,8 @@ export const shownJob = (page: Page) => page.locator('[data-automate-job]:not([h
 export const recordItem = (rec: { name_in_zone: string; type: string; dns_rdata: string }, zone = 'example.com', scope = 'internal', scope_id = 'dns/view/v1') => ({
   value: [rec.name_in_zone, `${zone.replace(/\.$/, '')}.`].filter(Boolean).join('.'), name: '', type: rec.type, data: rec.dns_rdata, where: 'DNS view', scope, scope_id,
 });
+
+/** The same for an IP address, named by who holds it. */
+export const addressItem = (addr: { address: string; name?: string }, scope = 'Default', scope_id = 'space1') => ({
+  value: addr.address, name: addr.name ?? '', where: 'IP space', scope, scope_id,
+});

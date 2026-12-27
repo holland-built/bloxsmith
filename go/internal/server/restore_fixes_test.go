@@ -50,7 +50,7 @@ func TestRestoreDeleteStoresOnlyAllowedFields(t *testing.T) {
 	for _, desk := range []bool{false, true} {
 		t.Run(fmt.Sprint(desk), func(t *testing.T) {
 			d, f := newMadeDeps(t)
-			f.objs["dns/record/r-1"] = map[string]any{"id": "dns/record/r-1", "zone": "dns/auth_zone/z-1", "name_in_zone": "web", "type": "A", "rdata": map[string]any{"address": "10.0.0.5", "text": "secret-text"}, "tsig_key": "secret-key", "dhcp_options": []any{"secret-option"}}
+			f.objs["dns/record/r-1"] = map[string]any{"id": "dns/record/r-1", "zone": "dns/auth_zone/z-1", "name_in_zone": "web", "absolute_name_spec": "web.example.com.", "type": "A", "rdata": map[string]any{"address": "10.0.0.5", "text": "secret-text"}, "tsig_key": "secret-key", "dhcp_options": []any{"secret-option"}}
 			recordOne(t, d, runs.Object{ID: "dns/record/r-1", Kind: "dns_record", Label: "web"})
 			run := onlyRun(t, d)
 			var code int

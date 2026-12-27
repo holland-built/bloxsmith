@@ -36,7 +36,7 @@ async function stub(page: import('@playwright/test').Page) {
   });
   await page.route('**/api/made/delete', (r) => {
     const b = r.request().postDataJSON();
-    return r.fulfill(json({ ok: true, dry_run: true, kind: b.kind, id: b.id, gone: false, blocked: '', changed: false, made: true, confirm: 'c', label: b.id }));
+    return r.fulfill(json({ ok: true, dry_run: true, kind: b.kind, id: b.id, gone: false, blocked: '', changed: false, made: true, confirm: 'c', label: RUNS.runs.flatMap((x) => x.objects).find((x) => x.id === b.id)?.label ?? b.id }));
   });
   return removes;
 }

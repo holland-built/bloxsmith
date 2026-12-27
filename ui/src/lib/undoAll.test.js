@@ -15,11 +15,12 @@ test('checkAll: the saved name is used when the check can only give the id', asy
   assert.equal(shownName(row), 'DNS name app01.example-lab.test. A')
 })
 
-test('checkAll: a check that gives no label keeps the saved one; a real label from the check wins', async () => {
+test('checkAll: the name comes from the check that gave the code; with none the item stays and says why', async () => {
   const items = [{ kind: 'dns_record', id: 'x', label: 'saved name' }, { kind: 'dns_record', id: 'y', label: 'saved two' }]
   const check = async (k, id) => ({ ok: true, status: 200, data: { ok: true, made: true, label: id === 'y' ? 'fresh name' : '', confirm: 'c' } })
   const rows = await checkAll(items, check)
-  assert.deepEqual(rows.map((r) => r.label), ['saved name', 'fresh name'])
+  assert.deepEqual(rows.map((r) => [r.label, r.fate, r.code]), [['saved name', 'stays', ''], ['fresh name', 'will', 'c']])
+  assert.match(rows[0].why, /did not say what this DNS name is called/)
 })
 
 test('collectItems: an item a delete record says is deleted is not offered again', () => {
@@ -142,7 +143,7 @@ function fakeNet(state) {
       calls.push(['check', id])
       const s = state[id]
       if (s.checkFail) return { ok: false, status: 502, data: { error: 'x' } }
-      return { ok: true, status: 200, data: { ok: true, made: true, gone: !!s.gone, blocked: s.blocked || '', label: id, confirm: s.code } }
+      return { ok: true, status: 200, data: { ok: true, made: true, gone: !!s.gone, blocked: s.blocked || '', label: `name ${id}`, confirm: s.code } }
     },
     del: async (kind, id, { confirm: code }) => {
       calls.push(['del', id, code])

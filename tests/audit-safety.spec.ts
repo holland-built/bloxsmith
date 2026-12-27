@@ -1,7 +1,7 @@
 import { pickOption } from './pick-option';
 import type { Page, Route } from '@playwright/test';
 import { test, expect, openSettings as openSheet } from './fixtures';
-import { FIXED_NOW, installBaselineWorld, openTask, recordItem } from './page-fixtures';
+import { FIXED_NOW, installBaselineWorld, openTask, addressItem, recordItem } from './page-fixtures';
 import { goToWizardStep } from './wizard-helpers';
 
 // The safety and honest-results audit: a destructive press always has a separate
@@ -31,7 +31,7 @@ async function stubDelete(page: Page) {
   const live: Record<string, unknown>[] = [];
   await page.route('**/api/made/delete', (route) => {
     const b = route.request().postDataJSON();
-    if (b.dry) return json(route, { ok: true, dry_run: true, label: b.id, item: recordItem(RECORD), made: false, changed: false, gone: false, blocked: '', confirm: 'code-1' });
+    if (b.dry) return json(route, { ok: true, dry_run: true, label: b.kind === 'dns_zone' ? ZONE.fqdn : b.id, item: b.kind === 'address' ? addressItem(ADDRESS) : recordItem(RECORD), made: false, changed: false, gone: false, blocked: '', confirm: 'code-1' });
     live.push(b);
     return json(route, { ok: true, already_gone: false });
   });
@@ -157,7 +157,7 @@ test('2. a delete check that lands after switching item never arms the delete', 
   await page.route('**/api/made/delete', async (route) => {
     checks += 1;
     await held;
-    await json(route, { ok: true, dry_run: true, label: 'zone-1', made: true, changed: false, gone: false, blocked: '', confirm: 'code-1' });
+    await json(route, { ok: true, dry_run: true, label: 'lab.example.com.', made: true, changed: false, gone: false, blocked: '', confirm: 'code-1' });
   });
   await page.goto('/#editor?type=dns_zone&id=zone-1');
   await page.getByRole('button', { name: 'Delete DNS zone' }).click();
@@ -382,7 +382,7 @@ async function holdCheck(page: Page, id: string) {
   await page.route('**/api/made/delete', async (route) => {
     const b = route.request().postDataJSON();
     if (b.id === id) { gate.started++; await gate.held; }
-    return json(route, { ok: true, dry_run: true, label: b.id, item: recordItem(b.id === REC_A.id ? REC_A : REC_B), made: false, changed: false, gone: false, blocked: '', confirm: `code-${b.id}` });
+    return json(route, { ok: true, dry_run: true, label: b.id, item: b.kind === 'address' ? addressItem(b.id === ADDR_A.id ? ADDR_A : ADDR_B) : recordItem(b.id === REC_A.id ? REC_A : REC_B), made: false, changed: false, gone: false, blocked: '', confirm: `code-${b.id}` });
   });
   return gate;
 }

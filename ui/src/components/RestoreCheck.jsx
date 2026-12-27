@@ -77,6 +77,8 @@ export default function RestoreCheck({ item, ro, switched = false, onClose, onSh
     }
   }
 
+  // Named by the preview that gave the confirm code, once it answers.
+  const name = preview?.label || item.name
   const summary = restoreSummary(item.kind, preview?.would_create)
   const omissions = restoreOmissions(preview?.not_restored)
   const applying = busy && !!preview
@@ -87,7 +89,7 @@ export default function RestoreCheck({ item, ro, switched = false, onClose, onSh
     <div ref={panel} role="dialog" aria-labelledby={titleId} tabIndex={-1} data-restore-card=""
       onKeyDown={(e) => dialogKeyDown(e, panel.current, close)}
       className={`mt-4 max-w-xl min-w-0 rounded-surface border border-card-border bg-card shadow-[var(--shadow-overlay)] p-4 flex flex-col gap-3 text-copy break-words [overflow-wrap:anywhere] ${FOCUS_RING}`}>
-      <h2 id={titleId} className={result ? 'sr-only' : 'font-semibold text-copy'}>Bring back {item.name}?</h2>
+      <h2 id={titleId} className={result ? 'sr-only' : 'font-semibold text-copy'}>Bring back {name}?</h2>
       {switched && <p>The Infoblox account was switched. {result ? 'This is how the restore ended in the account it was made in.' : 'The restore in the account before is still on its way.'}</p>}
       {busy && !preview && <p role="status">Checking what can come back…</p>}
       {error && <div role="alert" className="flex items-start gap-2"><StatusIcon tone="crit" /><p><b>Cannot bring this back:</b> {error}</p></div>}
@@ -106,7 +108,7 @@ export default function RestoreCheck({ item, ro, switched = false, onClose, onSh
       </>}
       {result && <div role={result.ok ? 'status' : 'alert'} className="flex items-start gap-2">
         <StatusIcon tone={result.ok ? 'ok' : sure ? 'crit' : 'warn'} />
-        {result.ok ? <div><p><b>Done.</b> Brought back {item.name} with a new ID.</p>
+        {result.ok ? <div><p><b>Done.</b> Brought back {name} with a new ID.</p>
           <p className="mt-2"><span className="text-muted">New ID:</span> <span data-new-id="">{result.id}</span></p>
           <p className="mt-2 text-muted">Anything that pointed at the old item still points at the deleted ID. Change those links by hand.</p></div> : <div><p className="font-semibold">{result.heading}</p><p className="mt-2 text-muted">{result.serverReason ? 'Infoblox said: ' : ''}{result.reason}</p>{!sure && <p className="mt-2">Check Infoblox before trying again.</p>}</div>}
       </div>}

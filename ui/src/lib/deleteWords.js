@@ -17,7 +17,18 @@ const TYPES = { network: 'subnet', zone: 'dns_zone', space: 'ip_space', record: 
 const WHERE = { network: 'IP space', address: 'IP space', zone: 'DNS view', record: 'DNS view' }
 const BLANKS = new Set(['', '—', '–', '-'])
 const clean = (v) => (v == null ? '' : String(v).trim())
+const wordOf = (kind) => KIND_WORDS[kind] || String(kind).replace(/_/g, ' ')
 const cap = (s) => s[0].toUpperCase() + s.slice(1)
+
+// The item as the server's check names it, in the answer that gives the confirm
+// code: "network 10.30.0.0/24 (users)". '' when the check gave no name; its ID
+// is not one. A confirm step shows this, never a name from an earlier read.
+export function checkedName(kind, id, check) {
+  const label = clean(check?.label)
+  const name = clean(check?.item?.name)
+  return label && label !== id ? `${wordOf(kind)} ${label}${name ? ` (${name})` : ''}` : ''
+}
+export const noNameText = (kind) => `Infoblox did not say what this ${wordOf(kind)} is called, so it cannot be deleted here.`
 
 export function deleteEntry({ kind, q, id, scope, scopeId, name, recordType, off }) {
   const type = TYPES[kind]
@@ -34,7 +45,7 @@ export function deleteEntry({ kind, q, id, scope, scopeId, name, recordType, off
     ask: { lead: `Delete ${word} ${value}${clean(name) ? ` (${clean(name)})` : ''}`, where, scope: said },
     yes: `Delete ${thing}${where ? ` in ${said}` : ''}`,
     done: `${cap(word)} ${value}${where ? ` in ${where} ${said}` : ''} was deleted.`,
-    from: { kind, value, scope: said, scopeId: clean(scopeId), name: clean(name), recordType: clean(recordType) },
+    from: { kind, value, scope: said, scopeId: clean(scopeId), name: clean(name), named: kind === 'network' || name != null, recordType: clean(recordType) },
     ...(WHERE[kind] && !where ? { off: off || `Its ${WHERE[kind]} is not known, so it cannot be deleted here` } : {}),
   }
 }
@@ -46,17 +57,17 @@ export function checkedEntry(entry, check) {
   const word = KIND_WORDS[entry.kind]
   const where = WHERE[from.kind]
   const now = check?.item
-  if (!clean(now?.value)) return { stop: `Infoblox did not say what this ${word} is called, so it cannot be deleted here. Nothing was deleted.` }
+  if (!clean(now?.value)) return { stop: `${noNameText(entry.kind)} Nothing was deleted.` }
   if (where && !clean(now.scope)) return { stop: `Infoblox did not say which ${where} this ${word} is in, so it cannot be deleted here. Nothing was deleted.` }
   const same = (a, b) => clean(a).replace(/\.$/, '').toLowerCase() === clean(b).replace(/\.$/, '').toLowerCase()
   const changed = []
   if (!same(now.value, from.value)) changed.push(`it is now ${clean(now.value)}, not ${from.value}`)
-  if (from.kind === 'network' && clean(now.name) !== from.name) changed.push(`its name is now ${clean(now.name) || 'blank'}, not ${from.name || 'blank'}`)
+  if (from.named && clean(now.name) !== from.name) changed.push(`its name is now ${clean(now.name) || 'blank'}, not ${from.name || 'blank'}`)
   if (from.recordType && clean(now.type) !== from.recordType) changed.push(`its type is now ${clean(now.type) || 'blank'}, not ${from.recordType}`)
   if (where && from.scope && clean(now.scope) !== from.scope) changed.push(`its ${where} is now ${clean(now.scope)}, not ${from.scope}`)
   else if (where && from.scopeId && clean(now.scope_id) !== from.scopeId) changed.push(from.scope ? `it is now in another ${where} called ${from.scope}` : `it is now in ${where} ${clean(now.scope)}`)
   if (changed.length) return { stop: `This ${word} is not as you picked it: ${changed.join(', and ')}. Nothing was deleted. Refresh the page to see it as it is now.` }
-  return { entry: deleteEntry({ kind: from.kind, q: now.value, id: entry.id, scope: now.scope, scopeId: now.scope_id, name: from.kind === 'network' ? now.name : '' }) }
+  return { entry: deleteEntry({ kind: from.kind, q: now.value, id: entry.id, scope: now.scope, scopeId: now.scope_id, name: now.name }) }
 }
 
 // One entry for each IP space that holds the address as an IPAM address, in

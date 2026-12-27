@@ -1,6 +1,6 @@
 import { pickOption } from './pick-option';
 import { test, expect } from './fixtures';
-import { installBaselineWorld, openTask, recordItem } from './page-fixtures';
+import { installBaselineWorld, openTask, addressItem, recordItem } from './page-fixtures';
 import { checkWizard } from './wizard-helpers';
 import { openEvent, siteReview, stubBlockCheck } from './block-helpers';
 import type { Locator, Page, Route } from '@playwright/test';
@@ -231,7 +231,7 @@ for (const required of [true, false]) {
     let childAlive = true;
     await page.route('**/api/made/delete', (r) => {
       const b = r.request().postDataJSON();
-      if (b.dry) return json(r, { ok: true, made: true, label: b.id, confirm: `checked-${b.id}`,
+      if (b.dry) return json(r, { ok: true, made: true, label: b.kind === 'ip_space' ? NAME : '10.1.0.0/16', confirm: `checked-${b.id}`,
         blocked: b.kind === 'ip_space' && childAlive ? 'This IP space still holds an address block.' : '',
         inside: b.kind === 'ip_space' && childAlive ? [{ kind: 'address_block', id: 'ipam/address_block/ticket', label: '10.1.0.0/16', made: true }] : [],
         more: 0, unlisted: 0,
@@ -259,7 +259,7 @@ for (const required of [true, false]) {
     await page.route('**/api/ipam/subnets*', (r) => json(r, { subnets: [{ id: 'subnet1', address: '10.0.0.0', cidr: 24 }] }));
     await page.route('**/api/ipam/addresses*', (r) => json(r, { addresses: [{ id: 'ipam/address/ticket', address: '10.0.0.5', state: 'used', name: 'ticket' }] }));
     await page.route('**/api/made/delete', (r) => r.request().postDataJSON().dry
-      ? json(r, { ok: true, made: true, label: NAME, ...(!release && { item: recordItem({ name_in_zone: 'ticket', type: 'A', dns_rdata: '192.0.2.10' }) }), confirm: 'checked-code' }) : write(r));
+      ? json(r, { ok: true, made: true, label: NAME, item: release ? addressItem({ address: '10.0.0.5', name: 'ticket' }) : recordItem({ name_in_zone: 'ticket', type: 'A', dns_rdata: '192.0.2.10' }), confirm: 'checked-code' }) : write(r));
     await page.goto('/#selfservice');
     const panel = await openTask(page, release ? 'addresses' : 'records');
     await pickOption(panel.locator('select').first(), release ? 'space1' : 'zone1');
