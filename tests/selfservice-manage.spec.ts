@@ -110,7 +110,7 @@ test.describe('ManageRecordsPanel', () => {
     await page.goto('/#selfservice');
     await selectZone(page);
 
-    await expect(page.getByText('showing first 2, more may exist')).toBeVisible();
+    await expect(page.getByText('Showing 2 of at least 2 records')).toBeVisible();
   });
 
   test('shows "showing N of M" note when total is present', async ({ page }) => {
