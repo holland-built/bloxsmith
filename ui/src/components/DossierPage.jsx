@@ -11,6 +11,7 @@ import DeleteCheck from './DeleteCheck.jsx'
 import RowMenu from './RowMenu.jsx'
 import { addressEntries } from '../lib/deleteWords.js'
 import { useReadOnly } from '../lib/writeTarget.js'
+import { dropWaiting, whenFree } from '../lib/wizardState.js'
 import WebsiteCheck from './WebsiteCheck.jsx'
 import { useGroups } from '../lib/groups.js'
 import { deleteHref, itemActions } from '../lib/itemActions.js'
@@ -974,11 +975,11 @@ function SearchActions({ q, ipam, names, onPick }) {
   const [copied, setCopied] = useState(false)
   const copy = itemActions({ kind: 'address', q }).find((a) => a.key === 'copy')
   if (!copy) return null
-  const entries = remove ? addressEntries(q, ipam?.body?.rows, names?.data?.spaces) : []
+  const entries = remove ? addressEntries(q, ipam?.body?.rows, names?.data?.spaces, names?.loading) : []
   // Until IPAM answers, or when it holds no address object, the menu says why it has nothing to delete.
   const why = !remove || entries.length ? '' : !ipam || ipam.state === 'loading' ? 'Checking which IP spaces hold it'
     : ipam.state === 'ok' || ipam.state === 'none' ? `No IP space holds ${q} as an IPAM address` : 'IPAM could not be read, so what to delete is not known'
-  const items = entries.length ? entries.map((e) => ({ key: e.key, label: e.menu, onClick: () => onPick(e) }))
+  const items = entries.length ? entries.map((e) => ({ key: e.key, label: e.menu, disabled: !!e.off, note: e.off, onClick: () => onPick(e) }))
     : [{ key: 'delete', label: `Delete ${q}…`, disabled: true, note: why }]
   return (
     <div data-item-actions className="flex items-center gap-4">
@@ -1022,9 +1023,19 @@ function SearchPage({ params }) {
   const [draft, setDraft] = useState(typed)
   const kind = classifyIndicator(q)
   // Opened from a blocked request on Security: when, and by which policy (UX round 5).
-  // A new search drops it, since the hash then holds only the search.
-  const prior = Number.isFinite(Date.parse(params.blocked)) ? { at: params.blocked, policy: (params.policy || '').trim() } : null
-  // A Delete picked in the ••• menu: its step shows until it is closed or the search changes.
+  // It is true of the account it was read on only, and any new search drops it:
+  // another name by its own hash, the same name through dropPrior.
+  const here = useReadOnly().id
+  const [dropped, setDropped] = useState(null)
+  const prior = params.blocked !== dropped && Number.isFinite(Date.parse(params.blocked)) && !!here && params.account === here
+    ? { at: params.blocked, policy: (params.policy || '').trim() } : null
+  function dropPrior() {
+    if (!params.blocked) return
+    setDropped(params.blocked)
+    // Out of the address too, so a reload does not bring it back.
+    window.history.replaceState(window.history.state, '', `#dossier?q=${encodeURIComponent(typed)}`)
+  }
+  // A Delete picked in the ••• menu: its step shows until it is closed, the search changes or another account is in use.
   const [del, setDel] = useState(null)
 
   // The hash is the source of truth: arriving from the palette, from the AI
@@ -1036,7 +1047,7 @@ function SearchPage({ params }) {
   const submit = () => {
     const v = draft.trim()
     // The address is already this search, so it would not ask again by itself.
-    if (v && v === typed) { again(); return }
+    if (v && v === typed) { dropPrior(); again(); return }
     window.location.hash = v ? `dossier?q=${encodeURIComponent(v)}` : 'dossier'
   }
 
@@ -1090,7 +1101,10 @@ function SearchPage({ params }) {
     retry: () => subnetApi.refetch(),
   }
   useEffect(() => {
+    // A delete on its way, or how it ended, is read first.
+    const closeDelete = () => setDel(null)
     const changed = () => {
+      whenFree(closeDelete)
       // The page's own sources ask again on this. Its shared reads (the subnet,
       // the history and the open device) are asked by the shared refresh.
       setAccount((n) => n + 1)
@@ -1098,7 +1112,7 @@ function SearchPage({ params }) {
       setResults((s) => Object.fromEntries(Object.entries(s).filter(([, r]) => r.q === undefined)))
     }
     window.addEventListener('bx:tenant-changed', changed)
-    return () => window.removeEventListener('bx:tenant-changed', changed)
+    return () => { window.removeEventListener('bx:tenant-changed', changed); dropWaiting(closeDelete) }
   }, [])
   const summary = dossierSummary(
     q,
