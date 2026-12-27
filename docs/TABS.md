@@ -481,14 +481,14 @@ Made in Bloxsmith lists completed work and items left by failed jobs.
 
 What it is for: Say what you need in one sentence and get matching jobs.
 When to use it: Use it when you are not sure which job to pick.
-What it can change: Changes your Infoblox. Plan it changes nothing; the job it opens can make changes after Preview.
+What it can change: Changes your Infoblox. Plan it changes nothing; the job it opens can make changes once you confirm.
 
 ### How do I describe a job?
 
 1. Type one sentence in Describe the job.
 2. Press Plan it and read the jobs it suggests.
 3. Press Open this job, then check every answer it filled in.
-4. Preview the job before you build anything.
+4. Read the check it shows before you press the last button. A DNS record is checked as you type; other jobs have a Preview button.
 
 The sentence goes to your AI provider. Anything it could not match is listed as not planned.
 

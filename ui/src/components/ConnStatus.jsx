@@ -1,3 +1,4 @@
+import { flushSync } from 'react-dom'
 import { lazy, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { tokenFetch } from '../lib/authFetch.js'
 import { noteTenant, useApi, useWatcherCount } from '../lib/api.js'
@@ -312,7 +313,9 @@ export default function ConnStatus({ write }) {
   const onMenuKey = (e) => {
     if (!open || (e.key !== 'Escape' && e.key !== 'Tab')) return
     if (e.key === 'Escape') e.stopPropagation()
-    setOpen(false)
+    // Closed first: accounts that arrive with the key press would otherwise move
+    // focus into the list as it goes, and it would be lost with it.
+    flushSync(() => setOpen(false))
     chipRef.current?.focus({ preventScroll: true })
   }
 
