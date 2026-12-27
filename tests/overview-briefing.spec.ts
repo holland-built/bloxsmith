@@ -62,7 +62,9 @@ test('no healthy-services fact is shown when every service has an issue above', 
   await page.addInitScript(() => { localStorage.setItem('overview.Charts', 'open'); localStorage.setItem('overview.Details', 'open'); });
   await page.goto('/#overview');
   await expect(verdict(page)).toContainText('6 things need you');
-  await expect(page.locator('[data-problem]')).toHaveCount(5);
+  // Every line here is critical, and a critical line is never folded away (UX round 4).
+  await expect(page.locator('[data-problem]')).toHaveCount(6);
+  await expect(page.locator('.ov-more')).toHaveCount(0);
   await expect(fact(page, 'Healthy services')).toHaveCount(0);
 });
 
