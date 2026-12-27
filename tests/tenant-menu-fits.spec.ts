@@ -24,7 +24,7 @@ for (const [width, height] of [[1024, 900]] as const) {
     );
     await page.goto('/#overview');
 
-    const chip = page.locator('.calm-side button[aria-haspopup="listbox"]');
+    const chip = page.locator('.calm-side button.frame-conn');
     await chip.click();
     const list = page.getByRole('group', { name: 'Switch account' });
     await expect(list).toBeVisible();

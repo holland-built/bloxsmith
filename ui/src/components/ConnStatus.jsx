@@ -323,7 +323,7 @@ export default function ConnStatus({ write }) {
           ref={chipRef}
           type="button"
           className="frame-conn"
-          aria-haspopup="listbox"
+          aria-haspopup="true"
           aria-expanded={open}
           // Read again, so a connection added a moment ago is in the list.
           onClick={() => { setSwitchErr(''); if (!open) readStatus(); setOpen(!open) }}

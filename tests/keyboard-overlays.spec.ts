@@ -139,7 +139,7 @@ async function openTenantList(page: Page) {
     }),
   );
   await page.goto('/#overview');
-  const chip = page.locator('button[aria-haspopup="listbox"]');
+  const chip = page.locator('button.frame-conn');
   await expect(chip).toBeVisible();
   await chip.focus();
   await page.keyboard.press('Enter');
