@@ -8,10 +8,6 @@
     - combobox "Filter by site or cloud":
       - option "All networks" [selected]
     - text: 3 networks · 1 nearly full
-    - link "Leases":
-      - /url: "#network?focus=leases"
-    - link "IP spaces":
-      - /url: "#network?focus=spaces"
     - table:
       - rowgroup:
         - row "Network Name Site Use Used Free Actions":
@@ -68,8 +64,6 @@
           - cell /\d+ free/
           - cell /Actions for \d+\.\d+\.0\.0\/\d+/:
             - button /Actions for \d+\.\d+\.0\.0\/\d+/
-    - paragraph: /3 networks · 1 at \d+% or more · 1 at \d+–\d+% · 2 DHCP leases/
     - paragraph:
       - link "Show unused networks":
         - /url: "#network?unused=1&focus=subnets"
-      - button "About this list"

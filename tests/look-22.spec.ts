@@ -82,14 +82,14 @@ test.afterEach(() => expect(sent.filter((s) => !s.startsWith('GET '))).toEqual([
       await open(page, '#infra?status=offline');
       const list = page.locator('[data-panel-id="infra-host-inventory"]');
       const line = list.locator('[data-landing-filter]');
-      await expect(line).toContainText('Showing 2 servers not online.');
+      await expect(line).toContainText('2 servers not online.');
       await expect(names(page)).toHaveText(['dal-a', 'dal-b']);
       await expect(list).toBeFocused();
       await line.getByRole('button', { name: 'Clear filter' }).click();
       await expect(line).toHaveCount(0);
       await expect(names(page)).toHaveCount(7);
       await page.goBack();
-      await expect(line).toContainText('Showing 2 servers not online.');
+      await expect(line).toContainText('2 servers not online.');
       // Waiting has its word here too, and is not among those not online.
       await expect(list).not.toContainText('new-a');
       await page.evaluate(() => { location.hash = 'infra'; });
@@ -226,7 +226,8 @@ test('6: every server panel is in Servers or Health', async ({ page }) => {
   await open(page);
   const PANELS = [['Service Health', 'infra-service-health'], ['Jobs', 'infra-jobs'], ['Servers', 'infra-host-inventory'], ['Host Status', 'infra-host-status'], ['Host Apps', 'infra-onprem-hosts'], ['DNS forwarding proxies', 'infra-dfp-services']];
   await expect(page.getByRole('list', { name: 'Headline numbers' })).toHaveCount(0);
-  await expect(page.getByRole('link', { name: 'Discovered devices' }).first()).toHaveAttribute('href', '#assets');
+  // Health is a tab and Devices is under More, so the list repeats neither.
+  await expect(page.getByRole('tabpanel').locator('a[href="#assets"], a[href*="service-status"]')).toHaveCount(0);
   await expect(page.getByRole('tab')).toHaveText(['Servers', 'Health']);
   for (const [, id] of PANELS) {
     const name = id === 'infra-host-inventory' ? 'Servers' : 'Health';
@@ -254,6 +255,10 @@ test('K: the one server list searches, filters by type, sorts by every heading a
   const box = panel(page).getByRole('textbox', { name: 'Filter servers' });
   await box.fill('10.30.0.1');
   await expect(rows(page)).toHaveCount(2);
+  // What is on screen, how many there are, and the states of the ones that match.
+  await box.fill('review');
+  await expect(rows(page)).toHaveCount(1);
+  await expect(panel(page).locator('[data-server-count]')).toHaveText('1 shown · 7 servers · 1 Review');
   await box.fill('');
   await pickOption(panel(page).getByLabel('Filter by type'), 'type:VM');
   await expect(rows(page)).toHaveCount(3);

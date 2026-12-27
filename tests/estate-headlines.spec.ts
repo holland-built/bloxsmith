@@ -40,28 +40,27 @@ test('Network: the band counts are the chart\'s own bands, from the same rows', 
     totals: { subnets: 40, subnetsCrit: 1, subnetsWarn: 3 },
   })));
   await page.goto('/#network');
-  await expect(page.locator('[data-net-summary]')).toContainText('40 networks');
   // 91 is 90 or more; 88 and 72 are in 70–89, as the chart draws them. 88 is
   // the one that moved: it was "over 85", and red, until 2026-10-04.
-  await expect(page.locator('[data-net-summary]')).toContainText('1 at 90% or more');
-  await expect(page.locator('[data-net-summary]')).toContainText('2 at 70–89%');
+  await expect(page.locator('.net-bar')).toContainText('4 shown · 40 total · 1 nearly full');
+  await expect(page.locator('.quick-nets tbody [data-state="warn"]')).toHaveCount(2);
 });
 
-test('Network: when the server capped its at-risk read, the bands say they count loaded rows', async ({ page }) => {
+test('Network: when the server capped its at-risk read, the list says how many were read', async ({ page }) => {
   await page.route('**/api/data*', (route) => fulfillJson(route, dataPayload({
     subnets: [{ id: 'a', addr: '10.0.0.0', cidr: 24, total: 256, used: 233, util: 91 }],
     // The estate has 5 subnets at 70% or more; only one of them was loaded.
     totals: { subnets: 40, subnetsCrit: 3, subnetsWarn: 5, degraded: true },
   })));
   await page.goto('/#network');
-  await expect(page.locator('[data-net-summary]')).toContainText('1 at 90% or more of those read');
-  await expect(page.locator('[data-net-summary]')).toContainText('0 at 70–89% of those read');
+  await expect(page.locator('.net-bar')).toContainText('1 shown · 40 total · 1 nearly full');
+  await expect(page.locator('[data-net-partial]')).toHaveText('1 of 40 networks read. Some of the fullest may be missing.');
 });
 
 test('Network and Infra mark unread counts', async ({ page }) => {
   await page.route('**/api/data*', dead);
   await page.goto('/#network');
-  await expect(page.locator('[data-net-summary]')).toContainText('Network counts not known');
+  await expect(page.locator('.net-bar')).toContainText('Could not refresh networks');
   await page.goto('/#infra');
   await expect(page.getByRole('tab', { name: /^Health/ })).toContainText("Couldn't read it");
 });

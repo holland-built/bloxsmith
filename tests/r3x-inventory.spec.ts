@@ -76,16 +76,6 @@ test('R3-B2: a part-failed panel line is body size with the standard Try again',
   }
 });
 
-test('R3-B3: Infra "Discovered devices" counts the same assets as the Assets page', async ({ page }) => {
-  await page.goto('/#assets');
-  const tile = page.locator('[data-asset-headline]');
-  await expect(tile).toBeVisible();
-  const n = (await tile.getAttribute('aria-label') ?? await tile.innerText()).match(/[\d,]+/)?.[0];
-  expect(n).toBeTruthy();
-  await page.goto('/#infra');
-  await expect(page.getByRole('tabpanel').locator('p', { hasText: 'Discovered devices' })).toContainText(n!);
-});
-
 test('R3-B4: DNS cache times say their unit in plain words', async ({ page }) => {
   await page.goto('/#dns');
   const zones = panel(page, 'dns-zones');

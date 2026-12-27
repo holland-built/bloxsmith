@@ -57,7 +57,8 @@ test('Status: the network cell counts by the same bands', async ({ page }) => {
 
 test('Network: the headline and the table agree with Status', async ({ page }) => {
   await page.goto('/#network');
-  await expect(page.locator('[data-net-summary]')).toContainText('1 at 90% or more · 2 at 70–89%');
+  await expect(page.locator('.net-bar')).toContainText('1 nearly full');
+  await expect(page.locator('.quick-nets tbody [data-state="warn"]')).toHaveCount(2);
 
   // The list's own colours for the same two bands.
   const list = page.locator('[data-panel-id="network-exhaustion"]');

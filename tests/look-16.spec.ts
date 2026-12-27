@@ -31,10 +31,6 @@ const pick = (page: Page) => panel(page).getByLabel('Filter by site or cloud');
 const head = (page: Page, name: string) => panel(page).getByRole('columnheader', { name, exact: true });
 const sortBy = (page: Page, name: string) => head(page, name).getByRole('button').click();
 const press = (page: Page, name: string) => panel(page).getByRole('button', { name, exact: true }).click();
-async function show(page: Page, text: string) {
-  await row(page, text).getByRole('button', { name: /^Actions for/ }).click();
-  await page.getByRole('menuitem', { name: /^Show IP space/ }).click();
-}
 // Against the width that was asked for: on a phone innerWidth grows with a page that is too wide.
 const noSideways = async (page: Page) => expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize()!.width);
 
@@ -69,7 +65,7 @@ test.beforeEach(() => { asked = []; writes = []; });
 // Opening, finding, sorting and reading never change anything in Infoblox.
 test.afterEach(() => expect(writes).toEqual([]));
 
-test('1 5: fullest first, address then site then free count, and nothing extra is read until Show IP space is pressed', async ({ page }) => {
+test('1 5: fullest first, address then site then free count, and nothing extra is read until a network is opened', async ({ page }) => {
   await world(page, SIXTEEN);
   await open(page);
   await expect(rows(page)).toHaveCount(7);
@@ -81,55 +77,33 @@ test('1 5: fullest first, address then site then free count, and nothing extra i
   await expect(names(page).last()).toHaveText('10.10.0.0/24');
   await page.waitForLoadState('networkidle');
   expect(asked).toEqual([]);
-  // Show sends one read, by the network's id, and the space it names is a link.
-  await show(page, '10.40.0.0');
-  await expect(row(page, '10.40.0.0').getByRole('link', { name: 'Corp', exact: true })).toHaveAttribute('href', /space/);
-  expect(asked.map((u) => u.searchParams.get('id'))).toEqual(['ipam/subnet/o40']);
-  // Known now, so it is not offered again.
-  await row(page, '10.40.0.0').getByRole('button', { name: /^Actions for/ }).click();
-  await expect(page.getByRole('menuitem')).toHaveText([/^Reserve next free/, /^Return an IP/]);
   // The list is the first panel on the page.
   await expect(page.locator('[data-panel-id]').first()).toHaveAttribute('data-panel-id', 'network-exhaustion');
+  // The network's own page names its IP space, as a link.
+  await names(page).filter({ hasText: '10.40.0.0' }).click();
+  await expect(page.locator('[data-item-details]').getByRole('link', { name: 'Corp', exact: true })).toHaveAttribute('href', /kind=space/);
 });
 
-test('2: the same range in two IP spaces is two rows, each naming its own once asked', async ({ page }) => {
+test('2: the same range in two IP spaces is two rows, and each opens its own page with its IP space and Reserve', async ({ page }) => {
   await world(page, [net('corp', '10.9.0.0', 240), net('lab', '10.9.0.0', 100), net('solo', '10.8.0.0', 50)]);
   await open(page);
   await expect(rows(page)).toHaveCount(3);
   await expect(row(page, 'Overlapping network')).toHaveCount(2);
   await expect(rows(page).last()).not.toContainText('Overlapping');
-  // Reserve waits until the space is known, and the menu says why.
+  // Reserve waits when the list cannot tell the two apart, and the menu says why.
   await rows(page).nth(1).getByRole('button', { name: /^Actions for/ }).click();
   await expect(page.getByRole('menuitem', { name: /^Reserve next free/ })).toHaveAttribute('aria-disabled', 'true');
-  await page.getByRole('menuitem', { name: /^Show IP space/ }).click();
-  await expect(rows(page).nth(1).getByRole('link', { name: 'Lab', exact: true })).toBeVisible();
-  await expect(rows(page).nth(1)).not.toContainText('Overlapping');
-  await rows(page).nth(1).getByRole('button', { name: /^Actions for/ }).click();
-  await expect(page.getByRole('menuitem', { name: /^Reserve next free/ })).not.toHaveAttribute('aria-disabled', 'true');
   await page.keyboard.press('Escape');
-  // The other one still does not guess.
-  await expect(rows(page).first()).toContainText('Overlapping network');
-  expect(asked.map((u) => u.searchParams.get('id'))).toEqual(['ipam/subnet/lab']);
-});
-
-test('2: when the space cannot be read it says so, and Try again asks again', async ({ page }) => {
-  await world(page, SIXTEEN);
-  let down = true;
-  await page.route('**/api/item/network?**', (r) => (down ? r.fulfill(json({ availability: 'error', rows: [], reason: 'x' })) : r.fallback()));
-  await open(page);
-  await show(page, '10.30.0.0');
-  await expect(rows(page).first()).toContainText("Couldn't read the IP space.");
-  await expect(rows(page).first()).toContainText('5 free');
-  down = false;
-  await rows(page).first().getByRole('button', { name: 'Try again' }).click();
-  await expect(rows(page).first().getByRole('link', { name: 'Corp', exact: true })).toBeVisible();
+  await names(page).nth(1).click();
+  await expect(page.locator('[data-item-details]').getByRole('link', { name: 'Lab', exact: true })).toBeVisible();
+  await expect(page.locator('[data-item-actions]').getByRole('link', { name: 'Reserve an IP', exact: true })).toHaveAttribute('href', /subnet=ipam%2Fsubnet%2Flab/);
 });
 
 test('3: a partial read says how much was read, and the totals are the server\'s, not the rows\'', async ({ page }) => {
   await world(page, SIXTEEN, { subnets: 72414, subnetsWarn: 40 });
   await open(page);
   await expect(panel(page).locator('[data-net-partial]')).toHaveText('16 of 72,414 networks read. Some of the fullest may be missing.');
-  await expect(page.locator('[data-net-summary]')).toContainText('72,414 networks · 1 at 90% or more of those read');
+  await expect(page.locator('.net-bar')).toContainText('72,414 total · 1 nearly full');
 });
 
 test('3: a later read that fails keeps the rows and says when they are from', async ({ page }) => {
@@ -145,7 +119,7 @@ test('3: a later read that fails keeps the rows and says when they are from', as
   await expect(panel(page)).toContainText('Showing 7 of 16 networks.');
 });
 
-test('4: exactly 90% is in the 90% list; unknown counts are never a number', async ({ page }) => {
+test('4: exactly 90% is in the 90% list; unknown counts are never a number, and a /32 never offers room', async ({ page }) => {
   await world(page, [net('n', '10.1.0.0', 90, { total: 100, util: 90 }), net('u', '10.2.0.0', 89, { total: 100, util: 89 }), net('x', '10.3.0.0', null), net('l', '10.4.0.1', 0, { cidr: 32, total: 1, util: 0 })]);
   await open(page, '#network?minUtil=90&links=1');
   await expect(names(page)).toHaveText(['10.1.0.0/24']);
@@ -153,6 +127,9 @@ test('4: exactly 90% is in the 90% list; unknown counts are never a number', asy
   await expect(names(page)).toHaveText(['10.1.0.0/24', '10.2.0.0/24', '10.4.0.1/32', '10.3.0.0/24']);
   await expect(rows(page).last().locator('td')).toHaveText(['10.3.0.0/24', '', '', 'Not known', 'Not known', 'Not known', /^•••$/]);
   await expect(rows(page).last().locator('.net-use-bar')).toHaveCount(0);
+  await expect(cell(page, 6).nth(2)).toHaveText('Too small to add to');
+  await find(page).fill('too small');
+  await expect(names(page)).toHaveText(['10.4.0.1/32']);
 });
 
 test('5: the site filter is there only when a network has a site', async ({ page }) => {
@@ -192,6 +169,16 @@ test('6: every one of 300 networks can be reached, and old links still sort by s
   await page.goto('about:blank');
   await open(page, '#network?sort=status:asc');
   await expect(names(page)).toHaveText(['10.1.0.0/24', '10.4.0.0/24', '10.3.0.0/24', '10.2.0.0/24']);
+});
+
+test('6: Show fewer works past a network an old link points at', async ({ page }) => {
+  await world(page, SIXTEEN);
+  await open(page, '#network?row=ipam%2Fsubnet%2Fo10');
+  await expect(page.locator('[data-list-row="ipam/subnet/o10"]')).toBeInViewport();
+  expect(await rows(page).count()).toBeGreaterThan(7);
+  await press(page, 'Show fewer');
+  await expect(rows(page)).toHaveCount(7);
+  await expect(page.locator('.net-bar')).toContainText('7 shown · 16 matching');
 });
 
 test('7: Back, reload and a shared link return to the same sort, filter text and place', async ({ page, context }) => {
@@ -258,7 +245,10 @@ test.describe('page tabs', () => {
   test('9: the tabs group every panel and retain the lease search', async ({ page }) => {
     await world(page, SIXTEEN);
     await open(page);
-    await expect(panel(page).locator('[data-net-summary]')).toHaveText('16 networks · 1 at 90% or more · 5 at 70–89% · 2 DHCP leases');
+    await expect(page.locator('.net-bar')).toContainText('7 shown · 16 matching · 1 nearly full');
+    // The tabs are the way to Leases and IP spaces, so the list repeats neither. One line under it.
+    await expect(panel(page).getByRole('link', { name: /^(Leases|IP spaces)$/ })).toHaveCount(0);
+    await expect(panel(page).locator('table ~ p')).toHaveText([/^Showing 7 of 16 networks\.Show allShow unused networks/]);
     const PANELS = [['DHCP Leases', 'network-dhcp-leases'], ['DHCP Requests', 'network-dhcp-requests'], ['Utilization Distribution', 'network-utilization-distribution'],
       ['IP spaces, most used', 'network-ipam-spaces'], ['Overlapping ranges', 'network-overlaps'], ['Cloud: planned vs built', 'network-cloud-plan']];
     await expect(page.getByRole('tab')).toHaveText(['Networks', "Leases Couldn't read all of it", 'IP spaces']);
@@ -276,10 +266,6 @@ test.describe('page tabs', () => {
     await expect(page.getByLabel('Search address, hostname, MAC')).toHaveValue('baseline-host-b');
     await expect(page.getByRole('button', { name: 'Arrange panels' })).toHaveCount(0);
     await page.getByRole('tab', { name: /^Networks/ }).click();
-    const about = panel(page).getByRole('button', { name: 'About this list' });
-    await about.click();
-    await expect(about).toHaveAttribute('aria-expanded', 'true');
-    await expect(panel(page).locator('[data-panel-help]')).toContainText('The fullest come first until you press a heading.');
   });
 });
 
@@ -397,14 +383,14 @@ test.describe('Page tabs, round 2', () => {
     await expect(overlaps).toContainText('Only ranges Lab shares');
   });
 
-  test('R9: full tiny networks that are not listed are counted under the list', async ({ page }) => {
+  test('R9: full tiny networks that are not listed are counted on the button that shows them', async ({ page }) => {
     await world(page, [...SIXTEEN, net('t1', '10.99.0.0', 2, { cidr: 30, total: 2, util: 100 }), net('t2', '10.99.0.4', 2, { cidr: 30, total: 2, util: 100 })]);
     await open(page);
-    await expect(panel(page).locator('[data-net-summary]')).toContainText('3 at 90% or more');
-    await expect(panel(page).locator('[data-net-tiny]')).toHaveText('2 of the networks at 90% or more are tiny and are not listed.');
-    await press(page, 'Show tiny networks (2)');
+    await expect(page.locator('.net-bar')).toContainText('1 nearly full');
+    await press(page, 'Show tiny networks (2, nearly full)');
     await expect(panel(page)).toContainText('Showing 7 of 18 networks.');
-    await expect(panel(page).locator('[data-net-tiny]')).toHaveCount(0);
+    await expect(page.locator('.net-bar')).toContainText('3 nearly full');
+    await expect(first(page)).toHaveText('10.99.0.0/30');
   });
 
   test('a failed DHCP requests or overlaps read shows on its closed name', async ({ page }) => {

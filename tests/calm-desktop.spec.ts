@@ -60,7 +60,7 @@ test('Shared zones name the view and shared networks require a known IP space', 
     await expect(page.getByRole('menuitem',{name:/Reserve next free/})).toHaveAttribute('aria-disabled','true')
     await page.keyboard.press('Escape')
   }
-  await expect(page.getByText('This network is in more than one IP space. Check the IP space before reserving.')).toHaveCount(2)
+  await expect(page.getByText('This network is in more than one IP space. Open the network to see which one.')).toHaveCount(2)
 })
 
 for (const overlaps of [
@@ -68,16 +68,17 @@ for (const overlaps of [
   {status:'ok', blocks:2, subnets:0, spaces:2, groups:[{range:'10.0.0.0/8', spaces:2, members:['a','b'].map(id => ({
     id, name:id, prefixes:['10.0.0.0/8'], ranges:[{prefix:'10.0.0.0/8', kind:'address_block', id:'block/'+id}],
   }))}]},
-])  test('An incomplete list says the IP space is not known, and Show names it, with overlap status ' + overlaps.status, async ({ page }) => {
+])  test('An incomplete list says the IP space is not known, and the network page names it, with overlap status ' + overlaps.status, async ({ page }) => {
   await installBaselineWorld(page)
   const data = dataPayload()
   const subnet = data.subnets[2]
   await page.route('**/api/data*', r => r.fulfill({json:{...data, subnets:[subnet]}}))
   await page.route('**/api/ipam/overlaps*', r => r.fulfill({json:overlaps}))
-  await page.route('**/api/item/network?*', r => r.fulfill({json:{availability:'ok', rows:[
-    {id:'ipam/subnet/twin', space:'ipam/ip_space/wrong',space_name:'Other'},
-    {id:subnet.id, space:'ipam/ip_space/office',space_name:'Office'},
-  ]}}))
+  await page.route('**/api/item/network?*', r => r.fulfill({json:{availability:'ok', total:1, rows:[
+    {id:'ipam/subnet/twin', address:'10.30.0.0', cidr:24, space:'ipam/ip_space/wrong',space_name:'Other'},
+    {id:subnet.id, address:'10.30.0.0', cidr:24, space:'ipam/ip_space/office',space_name:'Office'},
+  // As the server does: the list's link names one network by its id.
+  ].filter(row => row.id === new URL(r.request().url()).searchParams.get('id'))}}))
   const checked = page.waitForResponse('**/api/ipam/overlaps*')
   await page.goto('/#network')
   await checked
@@ -89,12 +90,9 @@ for (const overlaps of [
   await reserve.click()
   await expect(page.locator('.inline-change h3')).toHaveText('Reserve next free in 10.30.0.0/24 (IP space not known)')
   await page.getByRole('button',{name:'Cancel'}).click()
-  await menu.click()
-  await page.getByRole('menuitem',{name:'Show IP space'}).click()
-  await expect(page.locator('.quick-nets [data-net-space]')).toHaveText('Office')
-  await menu.click()
-  await reserve.click()
-  await expect(page.locator('.inline-change h3')).toHaveText('Reserve next free in 10.30.0.0/24 (Office)')
+  // The network's own page names it, as a link.
+  await page.locator('.quick-nets a',{hasText:'10.30.0.0/24'}).click()
+  await expect(page.locator('[data-item-details]').getByRole('link',{name:'Office',exact:true})).toBeVisible()
 })
 
 test('Addresses is one table, fullest first, with Reserve next free in each row\'s menu', async ({ page }) => {

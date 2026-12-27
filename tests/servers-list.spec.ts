@@ -62,6 +62,7 @@ test.describe('list', () => {
     await page.goto('/#infra');
     await expect(rows(page)).toHaveCount(10);
     await expect(list(page)).toContainText('Showing 10 of 30 servers.');
+    await expect(list(page).locator('[data-server-count]')).toHaveText('10 shown · 30 servers · 30 not online');
     await list(page).getByRole('button', { name: 'Show all' }).click();
     await expect(rows(page)).toHaveCount(30);
   });
@@ -88,6 +89,14 @@ test('the server page shows what the side panel did, and only reads', async ({ p
 
 const SERVER = { id: 'infra/host/triage-1', display_name: 'nios-x-dal-2', ip_address: '10.20.4.18', composite_status: 'offline',
   host_version: '9.6.2', nat_ip: '203.0.113.41', location: 'Dallas', ophid: '1'.padStart(32, '0'), host_type: 3 };
+
+test('a server Infoblox knows only by its connectivity is Not online on its own page too', async ({ page }) => {
+  await installBaselineWorld(page);
+  await page.route('**/api/item/server?*', (r) => json(r, { availability: 'ok', rows: [{ ...SERVER, composite_status: '', connectivity_monitor: { status: 'offline' } }] }));
+  await page.goto('/#dossier?kind=server&q=nios-x-dal-2');
+  const status = page.locator('[data-server-facts] div', { has: page.locator('dt', { hasText: /^Status$/ }) });
+  await expect(status.locator('dd')).toContainText('Not online');
+});
 
 test('the server page opens its settings masked, copies them masked and keeps them out of the address', async ({ page, context }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);

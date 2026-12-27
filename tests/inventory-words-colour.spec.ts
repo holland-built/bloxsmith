@@ -123,7 +123,7 @@ test.describe('ok state', () => {
   });
 
   test('B9: numbers stay in plain summaries with no headline strip', async ({ page }) => {
-    for (const [id, name, words] of [['network', 'Networks', '1 at 90% or more'], ['dns', 'Zones', 'Review'], ['infra', 'Servers', 'not online']]) {
+    for (const [id, name, words] of [['network', 'Networks', '1 nearly full'], ['dns', 'Zones', 'Review'], ['infra', 'Servers', 'not online']]) {
       await page.goto('/#' + id);
       await page.getByRole('tab', { name: new RegExp('^' + name) }).click();
       await expect(page.getByRole('tabpanel')).toContainText(words);

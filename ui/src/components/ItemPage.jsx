@@ -68,7 +68,7 @@ function rowScope(kind, r) {
 
 function details(kind, r) {
   if (kind === 'server') return [
-    ['Status', hostWord(r.composite_status)],
+    ['Status', hostWord(r.composite_status || r.connectivity_monitor?.status)],
     ['Location', typeof r.location === 'string' ? r.location || null : null],
     ['IP address', <ItemLink key="ip" kind="address" value={r.ip_address} />],
     ['NAT IP', r.nat_ip], ['Version', r.host_version],

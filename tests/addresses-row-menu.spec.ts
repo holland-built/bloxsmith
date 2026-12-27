@@ -27,12 +27,12 @@ test('each network row has one ••• menu, and no Reserve or Return link of 
     await expect(row.getByRole('button', { name: /^Actions for 10\.\d+\.0\.0\/24$/ })).toHaveCount(1)
     await expect(row.getByText(/Reserve next free|Return an IP/)).toHaveCount(0)
   }
-  // The menu opens under its button, right edges lined up, with its three jobs.
+  // The menu opens under its button, right edges lined up, with its two jobs.
   const button = rows.nth(1).getByRole('button', { name: /^Actions for/ })
   await button.click()
   await expect(button).toHaveAttribute('aria-expanded', 'true')
   const menu = page.getByRole('menu')
-  await expect(menu.getByRole('menuitem')).toHaveText(['Reserve next free', 'Return an IP', 'Show IP space'])
+  await expect(menu.getByRole('menuitem')).toHaveText(['Reserve next free', 'Return an IP'])
   const [b, m] = await Promise.all([button.boundingBox(), menu.boundingBox()])
   expect(m!.y).toBeGreaterThanOrEqual(b!.y + b!.height)
   expect(Math.abs(m!.x + m!.width - (b!.x + b!.width))).toBeLessThan(16)
@@ -91,7 +91,7 @@ test('a network in more than one IP space keeps Reserve greyed in its menu, with
   await rows.first().getByRole('button', { name: /^Actions for/ }).click()
   const reserve = page.getByRole('menuitem', { name: /Reserve next free/ })
   await expect(reserve).toHaveAttribute('aria-disabled', 'true')
-  await expect(reserve).toContainText('This network is in more than one IP space. Check the IP space before reserving')
+  await expect(reserve).toContainText('This network is in more than one IP space. Open the network to see which one')
   await reserve.click({ force: true })
   await expect(page.locator('.inline-change')).toHaveCount(0)
   // Return an IP names the network by its own id, so it stays.

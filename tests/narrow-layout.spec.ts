@@ -82,12 +82,6 @@ for (const width of NARROW) {
       expect(b.x, 'left edge inside the card').toBeGreaterThanOrEqual(c.x);
       expect(b.x + b.width, 'right edge inside the card').toBeLessThanOrEqual(c.x + c.width);
     }
-    // The standalone About control replaces the old layout menu.
-    const about = card.getByRole('button', { name: 'About this list', exact: true });
-    await expect(about).toBeVisible();
-    const box = (await about.boundingBox())!;
-    expect(box.x).toBeGreaterThanOrEqual(c.x);
-    expect(box.x + box.width).toBeLessThanOrEqual(c.x + c.width);
     await expect(card.locator('[data-layout-handle]')).toHaveCount(0);
   });
 

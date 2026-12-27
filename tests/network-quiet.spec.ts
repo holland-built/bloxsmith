@@ -15,7 +15,7 @@ test.beforeEach(async ({ page }) => {
 
 test('the full band is coloured, healthy is not', async ({ page }) => {
   await page.goto('/#network');
-  await expect(page.locator('[data-net-summary]')).toContainText('1 at 90% or more');
+  await expect(page.locator('.net-bar')).toContainText('1 nearly full');
   await expect(page.getByRole('list', { name: 'Headline numbers' })).toHaveCount(0);
   // In the list, a healthy bar is the quiet mark and a full one is the critical colour.
   const rows = page.locator('[data-panel-id="network-exhaustion"] tbody tr');

@@ -1,6 +1,6 @@
 import { test, expect } from './fixtures';
 import type { Page } from '@playwright/test';
-import { installBaselineWorld } from './page-fixtures';
+import { dataPayload, installBaselineWorld } from './page-fixtures';
 
 // The full menu.
 
@@ -15,6 +15,13 @@ const bucket = (name: string, up: number, total: number) => ({
 const HEALTH = [bucket('DNS', 25, 28), bucket('DHCP', 10, 18), bucket('Security', 3, 5)];
 const health = (page: Page, body: unknown, status = 200) =>
   page.route('**/api/hub/health', (r) => r.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) }));
+
+// Both pages read the same servers from Infoblox; the baseline world's two
+// answers name different ones, so the list is given Overview's.
+async function oneSetOfServers(page: Page) {
+  const rows = dataPayload().hosts.map((h: { type: string }) => ({ ...h, ophid: '', location: 'Dallas', version: '9.6.2', nat_ip: '', host_type: '3', reasons: [] }));
+  await page.route('**/api/csp/host-triage*', (r) => r.fulfill({ json: { status: 'ok', total: rows.length, truncated: false, reason: '', thresholds: { cpu: 90, memory: 80 }, rows } }));
+}
 
 async function expectInView(page: Page, list: ReturnType<Page['locator']>) {
   await expect(list).toBeInViewport();
@@ -63,14 +70,20 @@ for (const width of [1440]) {
 
     test('Hosts not online lands filtered, in view, with Clear filter', async ({ page }) => {
       await installBaselineWorld(page);
+      await oneSetOfServers(page);
+      // Overview's servers that are down and the list of them are the same servers.
+      await page.goto('/#overview');
+      await expect(page.locator('[data-problem] a', { hasText: /baseline-host-/ })).toHaveCount(1, { timeout: 20_000 });
+      await expect(page.locator('[data-problem] a', { hasText: 'baseline-host-c' })).toBeVisible();
       await page.goto('/#infra?status=offline');
+      await expect(page.locator('[data-server-row]')).toHaveCount(1);
       const panel = page.locator('[data-panel-id="infra-host-inventory"]');
-      await expect(panel.locator('[data-landing-filter]')).toContainText('Showing 3 servers not online');
-      await expect(panel.getByText('baseline-nios-x-east').first()).toBeVisible();
-      await expect(panel.getByText('baseline-bloxone-sj-01')).toHaveCount(0);
+      await expect(panel.locator('[data-landing-filter]')).toContainText('1 server not online.');
+      await expect(panel.getByText('baseline-host-c').first()).toBeVisible();
+      await expect(panel.getByText('baseline-host-a')).toHaveCount(0);
       await expectInView(page, panel);
       await panel.locator('[data-landing-filter]').getByRole('button', { name: 'Clear filter' }).click();
-      await expect(panel.getByText('baseline-bloxone-sj-01').first()).toBeVisible();
+      await expect(panel.getByText('baseline-host-a').first()).toBeVisible();
     });
   });
 }
@@ -159,6 +172,7 @@ for (const width of [1440]) {
 
     test('shows the hosts for this visit and leaves the saved layout alone', async ({ page }) => {
       await installBaselineWorld(page);
+      await oneSetOfServers(page);
       const name = '__layout_infra';
       const saved = { name, order: ['infra-host-status', 'infra-service-health'], layout: { version: 1, spans: {}, hidden: ['infra-host-inventory'] } };
       const writes: string[] = [];
@@ -173,17 +187,17 @@ for (const width of [1440]) {
 
       await page.goto('/#infra?status=offline');
       const list = page.locator('[data-panel-id="infra-host-inventory"]');
-      await expect(list.locator('[data-landing-filter]')).toContainText('Showing 3 servers not online');
-      await expect(list.getByText('baseline-nios-x-east').first()).toBeVisible();
-      await expect(list.getByText('baseline-bloxone-sj-01')).toHaveCount(0);
+      await expect(list.locator('[data-landing-filter]')).toContainText('1 server not online.');
+      await expect(list.getByText('baseline-host-c').first()).toBeVisible();
+      await expect(list.getByText('baseline-host-a')).toHaveCount(0);
       await expectInView(page, list);
       await expect(page.locator('[data-layout-arrange]')).toHaveCount(0);
 
       await list.locator('[data-landing-filter]').getByRole('button', { name: 'Clear filter' }).click();
       // Clearing the filter keeps the same panel and never writes a layout.
       await expect(list.locator('[data-landing-filter]')).toHaveCount(0);
-      await expect(list.getByText('baseline-bloxone-sj-01').first()).toBeVisible();
-      await expect(list.getByText('baseline-nios-x-east').first()).toBeVisible();
+      await expect(list.getByText('baseline-host-a').first()).toBeVisible();
+      await expect(list.getByText('baseline-host-c').first()).toBeVisible();
       await expect(list).toBeVisible();
       expect(writes).toEqual([]);
     });

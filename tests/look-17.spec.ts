@@ -347,10 +347,12 @@ test('8 B: zone problems keep reverse, unusual and not checked apart, and their 
   for (const words of ['Forward5', 'Reverse1', 'Unusual settings2', 'Not checked1']) await expect(kpis).toContainText(words);
 });
 
-test('9: risky names keep their own page, one link away', async ({ page }) => {
+test('9: risky names keep their own page, under More and not repeated under the list', async ({ page }) => {
   await world(page);
   await open(page);
-  await zones(page).getByRole('link', { name: 'Risky names' }).click();
+  await expect(zones(page).getByRole('link', { name: 'Risky names' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'More', exact: true }).click();
+  await page.getByRole('link', { name: 'Risky names' }).click();
   await expect(page).toHaveURL(/#protected-names$/);
   await expect(page.locator('h1')).toHaveText(/risky names/i);
 });

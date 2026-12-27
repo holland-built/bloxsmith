@@ -103,6 +103,10 @@ test('networks show which cloud they came from, with the account in the hover', 
   const aws = rows.filter({ hasText: '10.0.1.0' }).getByText('AWS', { exact: true });
   await expect(aws).toHaveAttribute('title', 'Zone us-east-1a · subnet-0123456789abcdef0');
   await table(page).getByRole('button', { name: /^Show tiny networks/ }).click();
+  // The address keeps them, so Back, a reload and a shared link do too.
+  await expect(page).toHaveURL(/links=1/);
+  await page.reload();
+  await expect(table(page).getByRole('button', { name: 'Hide tiny networks' })).toBeVisible({ timeout: 20_000 });
   const azure = rows.filter({ hasText: '10.0.2.0' }).getByText('Azure', { exact: true });
   await expect(azure).toHaveAttribute('title', /Subscription 11111111/);
 });
