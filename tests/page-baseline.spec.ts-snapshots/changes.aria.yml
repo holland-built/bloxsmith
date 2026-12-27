@@ -12,8 +12,8 @@
       - button /Last \d+ hours \(partial\)/ [pressed]
       - button "Yesterday"
     - status: /Older changes weren't read \. Showing only the \d+ most recent changes in the last \d+ hours, newest first\. Older changes from these \d+ hours, if there are any, weren't read\./
-    - text: /\d+ of the \d+ changes since \d+:\d+ [AP]M are automated/
-    - button /Show the \d+\+ changes by people in \d+ hours/
+    - text: /^5 of the 5 changes since \d+:\d+ [AP]M are automated$/
+    - button "Show the 5+ changes by people in the last 24 hours"
     - text: 1+ deleted, 1+ failed by people · Older changes by people not checked
     - link "History in Bloxsmith":
       - /url: "#audit"

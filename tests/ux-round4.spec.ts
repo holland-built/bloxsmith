@@ -1,6 +1,6 @@
 import { test, expect } from './fixtures';
 import type { Page, Route } from '@playwright/test';
-import { FIXED_NOW, HOST_TRIAGE, installBaselineWorld } from './page-fixtures';
+import { dataPayload, FIXED_NOW, HOST_TRIAGE, installBaselineWorld } from './page-fixtures';
 
 // UX round 4: the blind usability fixes. The numbers in the names are the items
 // in that round's list. Every answer is made up; nothing here writes.
@@ -87,14 +87,24 @@ test('3: a name opens its details in place, and Block stands apart from the look
 });
 
 test('8: Blocked and Logged can be listed on their own, and typing blocked finds the blocked ones', async ({ page }) => {
-  await security(page);
+  // blocked-one was blocked once and logged once.
+  await security(page, hub([...EVENTS, ev('blocked-one.example.', 4, 'LOG')]));
   await secList(page).getByLabel('Filter names or devices').fill('blocked');
   await expect(secNames(page)).toHaveText(['blocked-one.example.', 'blocked-two.example.']);
   await secList(page).getByLabel('Filter names or devices').fill('');
   await secList(page).getByLabel('Response').selectOption({ label: 'Logged only' });
-  await expect(secNames(page)).toHaveText(['logged-one.example.']);
+  await expect(secNames(page)).toHaveText(['logged-one.example.', 'blocked-one.example.']);
+  // Logged only picks requests: the name with both shows its logged one alone, in its row and its details.
+  const both = secList(page).locator('tr[data-sec-row="blocked-one.example."]');
+  await expect(both.locator('td').nth(2)).toHaveText('Logged');
+  await expect(both.locator('td').nth(3)).toHaveText('1 request');
+  await secList(page).getByRole('button', { name: 'blocked-one.example.', exact: true }).click();
+  const detail = secList(page).getByRole('region', { name: 'blocked-one.example. details' });
+  await expect(detail.locator('[data-response]')).toHaveAttribute('data-response', 'Logged');
+  await expect(detail).not.toContainText('Other requests for this name');
   await secList(page).getByLabel('Response').selectOption({ label: 'Blocked and logged' });
   await expect(secNames(page)).toHaveCount(3);
+  await expect(both.locator('td').nth(3)).toHaveText('2 requests');
 });
 
 test('8: on a busy hour the filter box says it looks at the newest events listed', async ({ page }) => {
@@ -125,9 +135,14 @@ test('5: the automated tally says the time it covers, and the people read can be
   await history(page);
   await expect(page.locator('[data-changes-automated]')).toHaveText(/^30 of the 30 changes since (yesterday )?\d{1,2}:\d\d\s?[AP]M are automated$/);
   const pick = page.locator('[data-changes-people-pick]');
-  await expect(pick).toHaveText('Show the 2 changes by people in 24 hours');
+  await expect(pick).toHaveText('Show the 2 changes by people in the last 24 hours');
+  // The main read was cut off, and says so until the people read is listed in its place.
+  await expect(page.locator('[data-changes-window]')).toBeVisible();
+  await expect(page.locator('[data-changes-cap]')).toBeVisible();
   await pick.click();
-  await expect(page.locator('[data-changes-picked]')).toHaveText('Showing changes by people in 24 hours · Show everything');
+  await expect(page.locator('[data-changes-picked]')).toHaveText('Showing changes by people in the last 24 hours · Show everything');
+  await expect(page.locator('[data-changes-window]')).toHaveCount(0);
+  await expect(page.locator('[data-changes-cap]')).toHaveCount(0);
   const table = page.getByRole('table', { name: 'All changes, by kind of item' });
   await expect(table.locator('th[scope="row"]')).toHaveText(['pat@example.com', 'pat@example.com']);
   // Only the people read's own rows: no automatic change is joined in.
@@ -145,6 +160,25 @@ test("6: a roaming device change with no item ID offers the ID from its address,
   await expect(people.locator('[data-audit-id]')).toHaveAttribute('data-audit-id', 'p2');
   await expect(people.locator('[data-audit-id]')).toHaveText('Copy audit ID');
   await expect(people).not.toContainText(UUID);
+});
+
+// ---- Addresses ----
+
+test('12: the network count says only what the filter matches, and no total it does not know', async ({ page }) => {
+  await installBaselineWorld(page);
+  await page.goto('/#network');
+  const bar = page.locator('.net-bar');
+  await expect(bar).toContainText('3 networks · 1 nearly full');
+  // 10.20.0.0/24 is 85% full: the 98% one is outside the filter, so it is not counted.
+  await page.getByLabel('Filter networks').fill('10.20.0.0');
+  await expect(bar).toContainText('1 shown · 3 total');
+  await expect(bar).not.toContainText('nearly full');
+  // With no total in the answer, the count does not make one up from what was read.
+  const data = dataPayload();
+  await page.route('**/api/data*', (r) => r.fulfill({ json: { ...data, _totals: { ...data._totals, subnets: undefined } } }));
+  await page.reload();
+  await page.getByLabel('Filter networks').fill('10.20.0.0');
+  await expect(bar.getByText(/^1 network$/)).toBeVisible();
 });
 
 // ---- Risky names ----
