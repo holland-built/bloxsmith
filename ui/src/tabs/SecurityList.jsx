@@ -164,7 +164,7 @@ export default function SecurityList({ hub, events, ids, landing, acks, setAcks,
             {leftOut && (
               <span data-sec-left-out="">
                 {leftOut.here.toLocaleString()} of the {leftOut.all.toLocaleString()} critical or high events {leftOut.here === 1 ? 'is' : 'are'} in this list.{' '}
-                <button type="button" onClick={() => { setFilter(''); setAll(true); setHashParams('security', { severity: 'high' }) }}>{showAllWords('serious', leftOut.all)}</button>{' '}
+                <button type="button" onClick={() => { setFilter(''); setResponse(''); setAll(true); setHashParams('security', { severity: 'high' }) }}>{showAllWords('serious', leftOut.all)}</button>{' '}
               </span>
             )}
             {scope && <span>{scope}</span>}

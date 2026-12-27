@@ -161,7 +161,8 @@ function History({ who }) {
         {/* A pressed count lists the people read's rows, so the main read's cutoff is not theirs. */}
         {!yesterday && !picked && state !== 'loading' && state !== 'unavailable' && win.capped
           && <Tip tip={cap.capped ? win.tip : 'Some changes may be missing.'} data-changes-window="" className="chg-window">{win.text}</Tip>}
-        <DaySwitch yesterday={yesterday} partial={!yesterday && win.capped && state !== 'loading' && (state !== 'unavailable' || standIn)} />
+        {/* A pressed count lists the people read, so the day choice says whether that read was cut off, not the main one. */}
+        <DaySwitch yesterday={yesterday} partial={!yesterday && (picked ? peopleCut : win.capped && state !== 'loading' && (state !== 'unavailable' || standIn))} />
         {!yesterday && <>
           {/* The live regions are rendered in every state, empty, and filled when
               the answer lands: one inserted already carrying its text is
