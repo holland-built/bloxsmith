@@ -671,6 +671,7 @@ async function besideLabels(page: Page, kind: string) {
 
 test('12: a zone page keeps each value beside its label, in rows about 600px wide', async ({ page }) => {
   await zonePage(page);
+  await page.getByText('Zone settings', { exact: true }).click();
   await besideLabels(page, 'zone');
 });
 

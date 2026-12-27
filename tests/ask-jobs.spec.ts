@@ -224,9 +224,11 @@ test('a typed job the AI filled opens its form; nothing is written by the answer
   await expect(job.getByRole('heading', { name: 'Add a DNS record' })).toBeVisible();
   await expect(job.getByLabel('Value')).toHaveValue('10.250.1.20');
   await expect.poll(() => picked(job.getByRole('combobox', { name: 'Zone' }))).toContain('office.example.test');
+  // The filled answers are checked, a dry run; only a person's press on Create sends them.
+  await expect.poll(() => calls.records.length).toBeGreaterThan(0);
   // The model's own words never sit over the form, so it cannot say it is done.
   await expect(page.getByText('Done, www is live.')).toHaveCount(0);
-  expect(calls.records).toEqual([]);
+  expect(calls.records.every((b) => b.dry === true)).toBe(true);
 });
 
 test('a job value the server refused is said plainly, and no form opens', async ({ page }) => {

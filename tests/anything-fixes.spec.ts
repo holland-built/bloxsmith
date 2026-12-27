@@ -1,4 +1,5 @@
 import { pickOption } from './pick-option';
+import { fillRecord } from './wizard-helpers';
 import { test, expect } from './fixtures';
 import type { Page } from '@playwright/test';
 import { installBaselineWorld, openTask } from './page-fixtures';
@@ -17,24 +18,30 @@ async function zones(page: Page) {
   await page.route('**/api/ipam/spaces*', (r) => r.fulfill({ json: { spaces: [] } }));
 }
 
-test('an edit made while Preview is loading leaves no Create button for the old preview', async ({ page }) => {
+test('an edit made while a check is running never leaves Create on for the old answer', async ({ page }) => {
   await zones(page);
   let release!: () => void;
   const held = new Promise<void>((r) => { release = r; });
+  const checked: string[] = [];
+  let late = false;
   await page.route('**/api/dns/records', async (r) => {
     if (r.request().method() !== 'POST') return r.fallback();
+    const { value } = r.request().postDataJSON();
+    checked.push(value);
+    if (value !== '192.0.2.10') return; // the new answer's own check never comes back
     await held;
-    return r.fulfill({ json: { ok: true, dry_run: true, record: { name_in_zone: 'www', dns_rdata: '192.0.2.10' } } });
+    await r.fulfill({ json: { ok: true, account: 'baseline-tenant/-', dry_run: true, record: { name_in_zone: 'www', dns_rdata: value } } });
+    late = true;
   });
-  await page.goto('/#selfservice');
-  const card = await openTask(page, 'record');
-  await pickOption(card.getByRole('combobox', { name: 'Zone' }), ZONE.id);
-  await card.getByLabel('Value').fill('192.0.2.10');
-  await card.getByRole('button', { name: 'Preview' }).click();
-  await card.getByLabel('Value').fill('192.0.2.99');
+  const form = await fillRecord(page, ZONE.id, 'www', '192.0.2.10');
+  await expect.poll(() => checked).toContain('192.0.2.10');
+  await form.getByLabel('Value').fill('192.0.2.99');
+  await expect.poll(() => checked).toContain('192.0.2.99');
   release();
-  await expect(card.getByText(/changed since|out of date|Preview again/i).first()).toBeVisible();
-  await expect(card.getByRole('button', { name: 'Create', exact: true })).toHaveCount(0);
+  await expect.poll(() => late).toBe(true);
+  await page.waitForTimeout(300);
+  await expect(form).toContainText('Checking…');
+  await expect(form.getByRole('button', { name: 'Create', exact: true })).toBeDisabled();
 });
 
 test('Delete does not arm when the record cannot be re-checked', async ({ page }) => {

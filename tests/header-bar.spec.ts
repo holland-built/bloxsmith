@@ -1,8 +1,7 @@
 import type { Page, Route } from '@playwright/test';
 import { test, expect, openSettings } from './fixtures';
 import { installBaselineWorld } from './page-fixtures';
-import { pickOption } from './pick-option';
-import { nextStep, startJob } from './wizard-helpers';
+import { nextStep, pickNetwork, startJob } from './wizard-helpers';
 
 // The left menu names the account, what is wrong with its data and what a change
 // would do in it; its Settings button carries the update notes. What is in the bar, part by part, is frame.spec.ts.
@@ -219,21 +218,19 @@ test('an older answer cannot land after a newer one', async ({ page }) => {
 
 test('allowing changes from a job’s preview updates the chip', async ({ page }) => {
   let writable = false;
-  await page.route('**/api/dns/zones*', (route) => json(route, { zones: [{ id: 'dns/auth_zone/a', fqdn: 'a.example.' }] }));
-  await page.route('**/api/dns/records', (route) => json(route, { ok: true, dry_run: true, record: { name_in_zone: 'www', type: 'A' } }));
+  await page.route('**/api/desk/spaces*', (route) => json(route, { spaces: [{ id: 'ipam/ip_space/a', name: 'Office' }] }));
+  await page.route('**/api/ipam/subnets*', (route) => json(route, { subnets: [{ id: 'ipam/subnet/a', address: '192.0.2.0', cidr: 24, utilization: { free: 200 } }] }));
+  await page.route('**/api/selfservice/allocate', (route) => json(route, { ok: true, dry_run: true, addresses: [{ address: '192.0.2.10' }] }));
   await page.route('**/api/vault/write-target*', (route) => json(route, writeTarget({ writable })));
   await page.route('**/api/vault/tenant-writable', (route) => {
     writable = true;
     return json(route, { ok: true });
   });
-  const job = await startJob(page, 'dns');
+  const job = await startJob(page, 'ip');
   await expect(chip(page)).toHaveText('Look only');
 
-  await pickOption(job.getByRole('combobox', { name: 'Zone', exact: true }), 'dns/auth_zone/a');
-  await nextStep(job, 3, 'Details');
-  await job.getByRole('textbox', { name: 'Name', exact: true }).fill('www');
-  await job.getByRole('textbox', { name: 'Value', exact: true }).fill('192.0.2.10');
-  await nextStep(job, 4, 'Check what will be made');
+  await pickNetwork(job, 'ipam/ip_space/a', 'ipam/subnet/a');
+  await nextStep(job, 3, 'Check what will be made');
   await job.getByRole('switch', { name: 'Allow changes' }).click();
   await job.getByRole('button', { name: 'Yes, allow changes' }).click();
   await expect(chip(page)).toHaveText('Changes allowed');

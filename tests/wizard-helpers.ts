@@ -4,19 +4,17 @@ import { pickOption } from './pick-option';
 export const wizard = (page: Page) => page.locator('[data-wizard]:visible');
 
 // Reserve an IP has four steps (it reserves one address, so it asks no count);
-// every other job, and the job chooser (which shares its data-wizard id), has five.
+// every other job with steps has five.
 export async function stepTotal(box: Locator, timeout = 5_000) {
   const count = box.locator('.wizard-count strong');
   await expect(count).toBeVisible({ timeout });
-  const section = count.locator('xpath=ancestor::*[@data-wizard][1]');
-  return (await section.getAttribute('data-wizard')) === 'job-ip' && (await section.getAttribute('aria-label')) === 'Reserve an IP' ? 4 : 5;
+  return (await count.locator('xpath=ancestor::*[@data-wizard][1]').getAttribute('data-wizard')) === 'job-ip' ? 4 : 5;
 }
 
 export async function expectStep(box: Locator, number: number, title: string) {
   // Step 1 is the first sight of a page that is still loading.
   const wait = number === 1 ? 20_000 : 5_000;
-  // The title first. The count is read off whichever job is on screen, and
-  // right after a job is picked that can still be the chooser, which has five.
+  // The title first: the count is read off whichever job is on screen.
   await expect(box.getByRole('heading', { level: 2, name: title, exact: true })).toBeVisible({ timeout: wait });
   const total = await stepTotal(box, wait);
   await expect(box.locator('.wizard-count strong')).toHaveText(`${number} of ${total}`, { timeout: wait });
@@ -28,20 +26,21 @@ export async function expectStep(box: Locator, number: number, title: string) {
 }
 
 export const FIRST: Record<string, string> = { ip: 'Choose a network' };
-// Choosing a job and opening Where are separate actions. This helper never
-// fills an answer or jumps past a requirement.
-export async function startJob(page: Page, id: string) {
+/** Opens Reserve an IP on its first question. */
+export async function startJob(page: Page, id: 'ip') {
   await page.goto(`/#automate?job=${id}`);
-  const box = wizard(page);
-  // These open on a question of their own, without asking what to do again.
-  if (FIRST[id]) {
-    await expectStep(box, 1, FIRST[id]);
-    return page.locator(`[data-automate-job="${id}"]:visible`);
-  }
-  await expectStep(box, 1, 'What do you want to do');
-  await box.getByRole('button', { name: 'Next', exact: true }).click();
-  await expectStep(box, 2, 'Where');
+  await expectStep(wizard(page), 1, FIRST[id]);
   return page.locator(`[data-automate-job="${id}"]:visible`);
+}
+
+/** Add a DNS record: one form, with no steps. Its zone is picked and its answers are filled in. */
+export async function fillRecord(page: Page, zone: string, name: string, value: string) {
+  await page.goto('/#automate?job=dns');
+  const form = page.locator('[data-add-record]:visible');
+  await pickOption(form.getByRole('combobox', { name: 'Zone', exact: true }), zone);
+  await form.getByRole('textbox', { name: 'Name', exact: true }).fill(name);
+  await form.getByRole('textbox', { name: 'Value', exact: true }).fill(value);
+  return form;
 }
 
 export async function nextStep(box: Locator, number: number, title: string) {
@@ -49,11 +48,6 @@ export async function nextStep(box: Locator, number: number, title: string) {
   await box.locator('.wizard-next').getByRole('button', { name: title === 'Check what will be made' ? /^(Next|Preview)$/ : /^Next$/ }).click();
   await expectStep(box, number, title);
 }
-
-// What the jobs with steps of their own call their third and last ones, and
-// the button that makes it; the others share theirs.
-export const detailsTitle = (id: string) => ({ ip: 'Name the device' }[id] ?? 'Details');
-export const resultTitle = (id: string) => ({ ip: 'Address reserved' }[id] ?? 'Built');
 
 /** Presses a card, or picks from the search box that stands in for a longer list. */
 export async function pickIn(box: Locator, label: string, value: string) {

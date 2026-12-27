@@ -1,7 +1,7 @@
 import { pickOption } from './pick-option';
 import { test, expect } from './fixtures';
 import { openTask, installBaselineWorld } from './page-fixtures';
-import { expectStep, nextStep, pickNetwork, startJob } from './wizard-helpers';
+import { expectStep, fillRecord, pickNetwork, startJob } from './wizard-helpers';
 
 // These checks need every page available and a writable, synthetic account.
 test.beforeEach(async ({ page }) => { await installBaselineWorld(page); });
@@ -19,60 +19,50 @@ test('the DNS form says a record already exists, and offers no Create', async ({
   await page.route('**/api/dns/records', (r) =>
     r.fulfill(json({ ok: false, duplicate: true, error: 'That A record already exists: host1 10.0.0.5. Nothing was created.' }, 409)),
   );
-  await page.goto('/#selfservice');
-  const panel = await openTask(page, 'record');
-  await pickOption(panel.getByRole('combobox', { name: 'Zone' }), 'dns/auth_zone/z1');
-  await panel.getByPlaceholder('host or @').fill('host1');
-  await panel.getByPlaceholder('192.0.2.10').fill('10.0.0.5');
-  await panel.getByRole('button', { name: 'Preview' }).click();
-  await expect(panel.getByText('That A record already exists: host1 10.0.0.5. Nothing was created.')).toBeVisible();
-  // Create appears only after a clean preview.
-  await expect(panel.getByRole('button', { name: 'Create', exact: true })).toHaveCount(0);
+  const form = await fillRecord(page, 'dns/auth_zone/z1', 'host1', '10.0.0.5');
+  await expect(form.getByText('That A record already exists: host1 10.0.0.5. Nothing was created.')).toBeVisible();
+  await expect(form.getByRole('button', { name: 'Create', exact: true })).toBeDisabled();
 });
 
-test('the DNS form offers the reverse record in the preview, and sends it only when ticked', async ({ page }) => {
+test('the DNS form offers the reverse record, and sends it only when ticked', async ({ page }) => {
   await page.route('**/api/dns/zones*', (r) => r.fulfill(json(ZONES)));
   const sent: Record<string, unknown>[] = [];
   await page.route('**/api/dns/records', (r) => {
     const b = r.request().postDataJSON();
     sent.push(b);
-    return r.fulfill(json({ ok: true, dry_run: true, record: { name_in_zone: 'host1', type: 'A' }, reverse_zone: 'found' }));
+    return r.fulfill(json({ ok: true, account: 'baseline-tenant/-', dry_run: b.dry, record: { name_in_zone: 'host1', type: 'A' }, reverse_zone: 'found' }));
   });
-  const panel = await startJob(page, 'dns');
-  // The reverse record is offered in the preview now, not on the form.
-  await expect(panel.getByRole('checkbox', { name: 'Also create the reverse (PTR) record' })).toHaveCount(0);
-
-  await pickOption(panel.getByRole('combobox', { name: 'Zone' }), 'dns/auth_zone/z1');
-  await nextStep(panel, 3, 'Details');
-  await panel.getByPlaceholder('host or @').fill('host1');
-  await panel.getByRole('textbox', { name: 'Value', exact: true }).fill('10.0.0.5');
-  await nextStep(panel, 4, 'Check what will be made');
-  const preview = panel.locator('[data-write-preview]');
-  await expect(preview).toContainText('Add DNS name host1.example.com pointing to 10.0.0.5');
-  await expect(preview.locator('[data-checked-against]')).toHaveText(/No identical record exists in example\.com\./);
+  const form = await fillRecord(page, 'dns/auth_zone/z1', 'host1', '10.0.0.5');
+  const create = form.getByRole('button', { name: 'Create', exact: true });
+  const reverse = form.getByRole('checkbox', { name: 'Also add the reverse record (PTR)' });
+  await expect(form).toContainText('No duplicate record found.');
+  await expect(reverse).not.toBeChecked();
   expect(sent.at(-1)).toMatchObject({ dry: true, type: 'A' });
   expect(sent.at(-1)!.create_ptr).toBeUndefined();
-  await preview.getByRole('checkbox', { name: /^Add the reverse record \(PTR\) for 10\.0\.0\.5/ }).check();
-  await panel.getByRole('button', { name: 'Create', exact: true }).click();
-  await expectStep(panel, 5, 'Built');
-  await expect.poll(() => sent.length).toBe(2);
+  // Ticking it is another change, so it is checked again before Create.
+  await reverse.check();
+  await expect(create).toBeDisabled();
+  await expect.poll(() => sent.at(-1)).toMatchObject({ dry: true, create_ptr: true });
+  await create.click();
+  await expect(form).toContainText('Created the A record host1.example.com in example.com, and its reverse record.');
   expect(sent.at(-1)).toMatchObject({ dry: false, type: 'A', create_ptr: true });
+  expect(sent.filter((b) => !b.dry)).toHaveLength(1);
 });
 
-test('a DNS form edit after Preview takes the preview away', async ({ page }) => {
+test('a DNS form edit takes the last check away until the new one is back', async ({ page }) => {
   await page.route('**/api/dns/zones*', (r) => r.fulfill(json(ZONES)));
-  await page.route('**/api/dns/records', (r) => r.fulfill(json({ ok: true, dry_run: true, record: { name_in_zone: 'host1', type: 'A' } })));
-  await page.goto('/#selfservice');
-  const panel = await openTask(page, 'record');
-  await pickOption(panel.getByRole('combobox', { name: 'Zone' }), 'dns/auth_zone/z1');
-  await panel.getByPlaceholder('host or @').fill('host1');
-  await panel.getByPlaceholder('192.0.2.10').fill('10.0.0.5');
-  await panel.getByRole('button', { name: 'Preview' }).click();
-  await expect(panel.getByText(/No identical record exists/)).toBeVisible();
+  let hold: Promise<void> | undefined, release = () => {};
+  await page.route('**/api/dns/records', async (r) => { await hold; return r.fulfill(json({ ok: true, account: 'baseline-tenant/-', dry_run: true, record: { name_in_zone: 'host1', type: 'A' } })); });
+  const form = await fillRecord(page, 'dns/auth_zone/z1', 'host1', '10.0.0.5');
+  const create = form.getByRole('button', { name: 'Create', exact: true });
+  await expect(create).toBeEnabled();
+  hold = new Promise<void>((done) => { release = done; });
   // The sentence must not vouch for a record nobody checked.
-  await panel.getByPlaceholder('host or @').fill('host2');
-  await expect(panel.getByText(/No identical record exists/)).toHaveCount(0);
-  await expect(panel.getByText(/host2\.example\.com/)).toHaveCount(0);
+  await form.getByPlaceholder('host or @').fill('host2');
+  await expect(form.getByText('No duplicate record found.')).toHaveCount(0);
+  await expect(create).toBeDisabled();
+  release();
+  await expect(create).toBeEnabled();
 });
 
 test('Reserve an IP can give the address its DNS name in the same step', async ({ page }) => {
@@ -128,7 +118,7 @@ test('the DNS form lists forward zones, and only reverse zones for PTR', async (
   const zone = panel.getByRole('combobox', { name: 'Zone' });
   await expect.poll(() => optionValues(zone)).toEqual(['dns/auth_zone/f1', 'dns/auth_zone/f2']);
   await pickOption(zone, 'dns/auth_zone/f1');
-  await pickOption(panel.getByRole('combobox', { name: 'Type' }), 'PTR');
+  await panel.getByRole('radio', { name: 'PTR', exact: true }).click();
   // The forward zone no longer fits, so it is dropped rather than kept out of sight.
   await expect(zone).toHaveValue('');
   await expect.poll(() => optionValues(zone)).toEqual(['dns/auth_zone/r1', 'dns/auth_zone/r2']);

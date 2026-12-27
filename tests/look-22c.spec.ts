@@ -2,7 +2,6 @@ import { test, expect } from './fixtures';
 import type { Page, Route } from '@playwright/test';
 import { installBaselineWorld, addressItem } from './page-fixtures';
 import { pickOption } from './pick-option';
-import { checkWizard, expectStep, goToWizardStep, wizard } from './wizard-helpers';
 
 // Another browser tab moves Bloxsmith to another Infoblox account while a
 // change is on its way here. What each page read for the old account goes at
@@ -111,26 +110,25 @@ test('5: Add a DNS record stays on the record being made, then shows it', async 
   await oldOnly(page, '**/api/dns/zones*', { zones: [{ id: 'z1', fqdn: 'example.com.' }] });
   const make = await held(page, '**/api/dns/records', { ok: true, account: OLD, record: { name: 'host' } });
   await page.goto('/#automate?job=dns&zone_id=z1');
-  await goToWizardStep(page, 3);
-  await wizard(page).getByRole('textbox', { name: 'Name', exact: true }).fill('host');
-  await wizard(page).getByRole('textbox', { name: 'Value', exact: true }).fill('192.0.2.10');
-  await checkWizard(page);
-  await wizard(page).getByRole('button', { name: 'Create', exact: true }).click();
+  const form = page.locator('[data-add-record]:visible');
+  await form.getByRole('textbox', { name: 'Name', exact: true }).fill('host');
+  await form.getByRole('textbox', { name: 'Value', exact: true }).fill('192.0.2.10');
+  await form.getByRole('button', { name: 'Create', exact: true }).click();
   await make.arrived();
   await switchAccount(page);
-  await expect(wizard(page).locator('.wizard-count strong')).toHaveText('4 of 5');
+  await expect(form).toContainText('Sending…');
+  await expect(form.getByRole('textbox', { name: 'Name', exact: true })).toHaveValue('host');
   await make.answer({ ok: true, record: { id: 'dns/record/new' } });
-  await expectStep(wizard(page), 5, 'Built');
+  await expect(form).toContainText('Created the A record host.example.com');
 });
 
-test('5: the one-page DNS form says how its change ended', async ({ page }) => {
+test('5: Add a DNS record from an older link says how a refused change ended', async ({ page }) => {
   await install(page);
   await oldOnly(page, '**/api/dns/zones*', { zones: [{ id: 'z1', fqdn: 'example.com.' }] });
   const make = await held(page, '**/api/dns/records', { ok: true, account: OLD, record: { name: 'host' } });
   await page.goto('/#automate?job=dns&more=1&zone_id=z1&name_in_zone=host&value=192.0.2.10');
   const form = page.locator('[data-automate-job="dns"]:visible');
-  await form.getByRole('button', { name: 'Preview' }).click();
-  await form.getByRole('button', { name: /^(Create|Make this)/ }).click();
+  await form.getByRole('button', { name: 'Create', exact: true }).click();
   await make.arrived();
   await switchAccount(page);
   await make.answer(REFUSED, 409);

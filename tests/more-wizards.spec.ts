@@ -111,7 +111,7 @@ test('another job’s address step cannot preview the kept Editor or lose its an
 });
 
 for (const width of [1440]) {
-  for (const route of ['automate?job=dns', 'automate?job=edit']) {
+  for (const route of ['automate?job=ip', 'automate?job=edit']) {
     test(`${route} keeps one wide wizard without sideways scrolling at ${width}px`, async ({ page }) => {
       await page.setViewportSize({ width, height: 900 });
       await page.goto(`/#${route}`);
@@ -127,7 +127,7 @@ for (const width of [1440]) {
         expect(side.x + side.width).toBeLessThanOrEqual(question.x);
       } else expect(side.y + side.height).toBeLessThanOrEqual(question.y);
       expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
-      await expect(box.getByRole('list', { name: 'Steps', exact: true }).locator(':scope > li')).toHaveCount(5);
+      await expect(box.getByRole('list', { name: 'Steps', exact: true }).locator(':scope > li')).toHaveCount(route.endsWith('ip') ? 4 : 5);
     });
   }
 }

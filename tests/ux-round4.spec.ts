@@ -15,14 +15,20 @@ async function zonePage(page: Page) {
   return page.locator('[data-item-page="zone"]');
 }
 
-test('2: a zone page leads with View records, and Add a DNS record comes after it as a plain link', async ({ page }) => {
+test('2: a zone page is its records: one line and a closed fold above them, and Add a DNS record as its one button', async ({ page }) => {
   const zone = await zonePage(page);
-  const actions = zone.locator('[data-item-actions] a');
-  await expect(actions.first()).toHaveText('View records');
-  await expect(actions.first()).toHaveClass(/bg-accent/);
-  const add = zone.getByRole('link', { name: 'Add a DNS record' });
-  await expect(add).toBeVisible();
-  await expect(add).not.toHaveClass(/bg-accent/);
+  const add = zone.getByRole('button', { name: 'Add a DNS record', exact: true });
+  await expect(add).toHaveClass(/bg-accent/);
+  await expect(zone.getByText('View records')).toHaveCount(0);
+  await expect(zone.locator('[data-zone-line]')).toContainText('Internal DNS');
+  const fold = zone.locator('[data-zone-settings]');
+  await expect(fold).not.toHaveAttribute('open', '');
+  await expect(zone.locator('[data-item-details]')).toBeHidden();
+  const records = zone.getByRole('region', { name: 'Records', exact: true });
+  await expect(records).toBeVisible();
+  const y = async (l: typeof add) => (await l.boundingBox())!.y;
+  expect(await y(fold)).toBeLessThan(await y(records));
+  expect(await y(add)).toBeLessThan(await y(records));
 });
 
 test('11: a zone page has its name in the top bar, DNS lit in the menu, and a link back to the zone list filtered to it', async ({ page }) => {

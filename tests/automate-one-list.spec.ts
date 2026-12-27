@@ -4,8 +4,8 @@ import { test, expect } from './fixtures';
 import type { Page } from '@playwright/test';
 import { installBaselineWorld, openJob, shownJob } from './page-fixtures';
 
-// The two quick jobs share one wizard. Old addresses still open their
-// matching job; the existing full forms keep their explicit links.
+// Every job has one address. Old addresses still open their matching job; the
+// existing full forms keep their explicit links.
 
 const json = (body: unknown, status = 200) => ({ status, contentType: 'application/json', body: JSON.stringify(body) });
 const SPACE = 'ipam/ip_space/1';
@@ -41,8 +41,9 @@ for (const [from, job, title] of OLD) {
       await expect(page.locator('.calm-top h1')).toHaveText(title);
       await expectStep(shownJob(page), 1, 'Choose a network');
     } else if (job === 'dns') {
-      await expectStep(shownJob(page), 1, 'What do you want to do');
-      await expect(shownJob(page).getByRole('radio', { name: title, exact: true })).toBeChecked();
+      await expect(page.locator('.calm-top h1')).toHaveText(title);
+      await expect(shownJob(page).getByRole('heading', { name: 'New record', exact: true })).toBeVisible();
+      await expect(wizard(page)).toHaveCount(0);
     } else if (job === 'edit') {
       await expectStep(wizard(page), 1, 'What kind of thing');
     } else {
@@ -81,35 +82,28 @@ test('History keeps the old New menu and editor links out of the way', async ({ 
   }
 });
 
-test('two plain choices share one steps bar and a pick moves to Where', async ({ page }) => {
+test('Make a change lists every job, and one press opens it', async ({ page }) => {
   await fakeLists(page);
   await page.goto('/#automate');
-  const box = wizard(page);
-  await expectStep(box, 1, 'What do you want to do');
-  await expect(box.getByRole('radio')).toHaveCount(2);
-  for (const name of ['Reserve an IP', 'Add a DNS record']) {
-    await expect(box.getByRole('radio', { name, exact: true })).toBeVisible();
-  }
-  // A choice opens its Where step; the chooser is no longer on screen.
-  await box.getByRole('radio', { name: 'Add a DNS record' }).click();
-  await expect(page).toHaveURL(/#automate\?job=dns&step=2$/);
-  await expectStep(wizard(page), 2, 'Where');
-  await expect(wizard(page).getByRole('combobox', { name: 'Zone', exact: true })).toBeVisible();
-  await expect(wizard(page).getByRole('combobox', { name: 'IP space', exact: true })).toHaveCount(0);
-  await expect(wizard(page).getByRole('heading', { name: 'Where', exact: true })).toBeFocused();
+  const list = page.locator('[data-job-choices]');
+  await expect(list.getByRole('link')).toHaveText(['Reserve an IP', 'Add a DNS record', 'Return an IP', 'Edit DNS record', 'Describe a job']);
+  await list.getByRole('link', { name: 'Add a DNS record' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(/#automate\?job=dns$/);
+  await expect(list).toHaveCount(0);
+  const form = shownJob(page);
+  await expect(form.getByRole('combobox', { name: 'Zone', exact: true })).toBeFocused();
+  await expect(form.getByRole('combobox', { name: 'IP space', exact: true })).toHaveCount(0);
 });
 
-test('at 1024 wide the choices and steps stay in one column without sideways scroll', async ({ page }) => {
+test('at 1024 wide the job list and the record form fit without sideways scroll', async ({ page }) => {
   await page.setViewportSize({ width: 1024, height: 900 });
   await fakeLists(page);
-  await page.goto('/#automate?job=dns');
-  const box = wizard(page);
-  await expectStep(box, 1, 'What do you want to do');
-  await nextStep(box, 2, 'Where');
-  await box.getByRole('button', { name: 'Back', exact: true }).click();
-  await expectStep(box, 1, 'What do you want to do');
-  await expect(box.getByRole('radio', { name: 'Add a DNS record' })).toBeChecked();
-  expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)).toBe(false);
+  for (const [at, shown] of [['/#automate', '[data-job-choices]'], ['/#automate?job=dns', '[data-add-record]']]) {
+    await page.goto(at);
+    await expect(page.locator(shown)).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)).toBe(false);
+  }
 });
 
 // ---- the same preview, from the list and from an old link ----
@@ -159,24 +153,15 @@ async function previewRecord(page: Page, from: 'list' | 'link') {
     sent.push(r.request().postDataJSON());
     return r.fulfill(json({ ok: true, dry_run: true, record: { name_in_zone: 'printer-3', type: 'A', rdata: { address: '10.0.42.7' }, ttl: 600 } }));
   });
-  let job;
-  if (from === 'list') {
-    await page.goto('/#automate');
-    job = await openJob(page, 'Add a DNS record');
-  } else {
-    // A fresh load, as when the link is opened from a bookmark or another page.
-    await page.goto('about:blank');
-    await page.goto('/#selfservice?task=record');
-    job = shownJob(page);
-    await nextStep(job, 2, 'Where');
-  }
+  // A fresh load, as when the link is opened from a bookmark or another page.
+  await page.goto('about:blank');
+  await page.goto(from === 'list' ? '/#automate' : '/#selfservice?task=record');
+  const job = from === 'list' ? await openJob(page, 'Add a DNS record') : shownJob(page);
   await pickOption(job.getByRole('combobox', { name: 'Zone' }), 'dns/auth_zone/1');
-  await nextStep(job, 3, 'Details');
   await job.getByPlaceholder('host or @').fill('printer-3');
   await job.getByPlaceholder('e.g. 192.0.2.10').fill('10.0.42.7');
-  await job.getByLabel('Lifetime in seconds (optional)').fill('600');
-  await nextStep(job, 4, 'Check what will be made');
-  await expect.poll(() => sent.length).toBe(1);
+  await job.getByLabel('TTL in seconds (optional)').fill('600');
+  await expect.poll(() => sent.at(-1)?.ttl).toBe(600);
   return sent;
 }
 
@@ -185,8 +170,9 @@ test('a DNS record with its own TTL previews the same from the list and from an 
   const fromList = await previewRecord(page, 'list');
   await page.unroute('**/api/dns/records');
   const fromLink = await previewRecord(page, 'link');
-  expect(fromList[0]).toMatchObject({ dry: true, ttl: 600 });
-  expect(fromLink[0]).toEqual(fromList[0]);
+  expect(fromList.at(-1)).toMatchObject({ dry: true, ttl: 600 });
+  expect(fromLink.at(-1)).toEqual(fromList.at(-1));
+  expect([...fromList, ...fromLink].every((b) => b.dry === true)).toBe(true);
 });
 
 // ---- the search looks up a device name ----
@@ -204,10 +190,10 @@ test('printer-02 in the search is looked up, never asked', async ({ page }) => {
   expect(asked).toBe(0);
 });
 
-test('Describe a job keeps its direct link outside the two quick choices', async ({ page }) => {
+test('Describe a job keeps its direct link on the list of jobs', async ({ page }) => {
   await fakeLists(page);
   await page.goto('/#automate');
-  await expect(wizard(page).getByRole('radio')).toHaveCount(2);
+  await expect(page.locator('[data-job-choices]').getByRole('link', { name: 'Describe a job' })).toBeVisible();
   await expect(page.getByRole('textbox', { name: /^Find/ })).toHaveCount(0);
   await expect(page.getByRole('textbox', { name: 'Describe the job' })).toHaveCount(0);
   await page.goto('/#automate?job=describe');

@@ -260,6 +260,30 @@ test('a record being added on a zone\'s page while the account is switched still
   await expect(form(page)).toContainText('Created the A record app1.corp.example.com');
 });
 
+test('a record checked on one account is refused on another, says so, and is checked again there', async ({ page }) => {
+  const { sent, state } = await world(page);
+  await page.goto('/#dns');
+  await button(page, 'Add record').click();
+  await box(form(page), 'Name').fill('app1');
+  await box(form(page), 'Value').fill('10.30.0.60');
+  await expect(button(form(page), 'Create')).toBeEnabled();
+  // The server refuses a change checked on another account (refusePreviewed in go/internal/server/desk.go).
+  const refused: any[] = [];
+  await page.route('**/api/dns/records', (r) => {
+    const b = r.request().postDataJSON();
+    if (b.dry !== false || refused.length) return r.fallback();
+    refused.push(b);
+    return json(r, { ok: false, outcome: 'not-sent', error: 'This was previewed on another Infoblox account, so nothing was made. Press Preview again to check it on this one.' }, 409);
+  });
+  await button(form(page), 'Create').click();
+  await expect(form(page)).toContainText('previewed on another Infoblox account, so nothing was made. Try again to check it on this one.');
+  await expect(button(form(page), 'Create')).toBeDisabled();
+  expect(refused.map((b) => b.account)).toEqual([state.tenant]);
+  await button(form(page), 'Try again').click();
+  await expect(button(form(page), 'Create')).toBeEnabled();
+  expect(sent).toEqual([]);
+});
+
 for (const old of ['job=dns', 'job=dns&step=3', 'job=dns&more=1', `job=dns&zone=${ZONE.fqdn}&zone_id=${encodeURIComponent(ZONE.id)}`]) {
   test(`an old link to the steps opens the short form: ${old.slice(0, 24)}`, async ({ page }) => {
     await world(page);

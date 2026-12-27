@@ -128,27 +128,23 @@ test('14: the one-page form after a clear refusal can be tried again, and after 
   expect(posts.map((p) => p.dry)).toEqual([true, false, true, false]);
 });
 
-test('14: Add a DNS record: after Start another, the same link is followed again', async ({ page }) => {
+test('14: Add a DNS record: after Add another, the same link is followed again', async ({ page }) => {
   await world(page);
   await page.route('**/api/dns/zones*', (r) => r.fulfill({ json: { views: [], zones: [{ id: 'dns/auth_zone/a', fqdn: 'a.example.' }, { id: 'dns/auth_zone/b', fqdn: 'b.example.' }] } }));
-  await page.route('**/api/dns/records', (r) => r.fulfill({ json: { ok: true, record: { type: 'A' } } }));
+  await page.route('**/api/dns/records', (r) => r.fulfill({ json: { ok: true, account: ACCOUNT, record: { type: 'A' } } }));
   const link = '#automate?job=dns&zone=b.example';
   await page.goto(`/${link}`);
-  const box = wizard(page), zone = () => wizard(page).getByRole('combobox', { name: 'Zone', exact: true });
-  await nextStep(box, 2, 'Where');
-  await expect(zone()).toHaveValue('dns/auth_zone/b');
-  await nextStep(box, 3, 'Details');
-  await box.getByRole('textbox', { name: 'Name', exact: true }).fill('www');
-  await box.getByRole('textbox', { name: 'Value', exact: true }).fill('192.0.2.10');
-  await nextStep(box, 4, CHECK);
-  await foot(box, 'Create').click();
-  await expectStep(box, 5, 'Built');
-  await foot(box, 'Start another').click();
-  await expectStep(wizard(page), 1, 'What do you want to do');
+  const form = page.locator('[data-add-record]:visible'), zone = form.getByRole('combobox', { name: 'Zone', exact: true });
+  await expect(zone).toHaveValue('dns/auth_zone/b');
+  await form.getByRole('textbox', { name: 'Name', exact: true }).fill('www');
+  await form.getByRole('textbox', { name: 'Value', exact: true }).fill('192.0.2.10');
+  await button(form, 'Create').click();
+  await button(form, 'Add another').click();
+  await expect(zone).toHaveValue('');
+  await expect(form.getByRole('textbox', { name: 'Name', exact: true })).toHaveValue('');
   await bare(page, 'dns');
   await page.evaluate((h) => { location.hash = h; }, link);
-  await nextStep(wizard(page), 2, 'Where');
-  await expect(zone()).toHaveValue('dns/auth_zone/b');
+  await expect(zone).toHaveValue('dns/auth_zone/b');
 });
 
 test('14: the older Reserve an IP form reads the IP space list once', async ({ page }) => {
