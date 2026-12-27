@@ -91,6 +91,15 @@ test('named events without a server count still make the one security line', () 
   assert.deepEqual(rows.map((r) => [r.key, r.title, r.sub]), [['security', '1 critical or high security event', 'example.test']])
 })
 
+test('a security line with only high events is marked high, and one with a critical event is critical', () => {
+  const line = (sev) => attentionRows({ inventory: { hosts: [], zones: [] }, events: { events: [{ qname: 'example.test', severity: sev }] } }, [], [], [], Date.now())[0]
+  assert.deepEqual([line('high').sev, line('high').high], ['warn', true])
+  assert.equal(line('critical').sev, 'crit')
+  // The security line from the counts is high too.
+  const counted = attentionRows({ inventory: { hosts: [], zones: [] }, events: { events: [] } }, [{ key: 'security', title: '3 critical or high security events', sev: 'warn' }], [], [], Date.now())
+  assert.equal(counted.find((r) => r.key === 'security').high, true)
+})
+
 test('Overview lists all four incident kinds, with unsigned zones after warnings', () => {
   const incidents = ['dnssec-unsigned', 'dhcp-expired-lease', 'subnet-utilization', 'dns-ttl-anomaly']
     .map(category => ({ category, count: 1, severity: category === 'dnssec-unsigned' ? 'info' : 'warn' }))
@@ -183,14 +192,16 @@ test('the setup check line stays when its offline host is not one the inventory 
 // UX round 4, item 4: "Show 2 more" hid two high setup problems below the
 // cutoff. The folded list keeps its length, but a critical or high line takes
 // a place in it ahead of an ordinary one, and the lines keep their order.
-test('folding the Overview list puts critical and high lines before the cutoff', async () => {
+test('folding the Overview list never hides a critical or high line', async () => {
   const { foldProblems } = await import('./inboxRows.js')
   const rows = ['crit', 'warn', 'warn', 'warn', 'warn', 'warn', 'warn', 'crit', 'note'].map((sev, i) => ({ key: `r${i}`, sev, ...(i === 6 ? { high: true } : {}) }))
   const { shown, hidden } = foldProblems(rows, 5)
   assert.deepEqual(shown.map((r) => r.key), ['r0', 'r1', 'r2', 'r6', 'r7'])
   assert.deepEqual(hidden.map((r) => r.key), ['r3', 'r4', 'r5', 'r8'])
-  const all = foldProblems(Array.from({ length: 7 }, (_, i) => ({ key: `c${i}`, sev: 'crit' })), 5)
-  assert.deepEqual(all.shown.map((r) => r.key), ['c0', 'c1', 'c2', 'c3', 'c4'])
+  // More critical lines than places: every one still shows, and only they do.
+  const all = foldProblems([...Array.from({ length: 7 }, (_, i) => ({ key: `c${i}`, sev: 'crit' })), { key: 'w', sev: 'warn' }], 5)
+  assert.deepEqual(all.shown.map((r) => r.key), ['c0', 'c1', 'c2', 'c3', 'c4', 'c5', 'c6'])
+  assert.deepEqual(all.hidden.map((r) => r.key), ['w'])
   const many = foldProblems(Array.from({ length: 300 }, (_, i) => ({ key: `m${i}`, sev: 'warn' })), 5)
   assert.deepEqual([many.shown.length, many.hidden.length], [5, 295])
   const setup = otherPageRows({ setup: { checks: [{ id: 'c1', title: 'Records point nowhere', status: 'problem', severity: 'high' }] } })

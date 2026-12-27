@@ -103,7 +103,7 @@ export function attentionRows(board, problems, networks, licenses, now, extra = 
   const secSeen = Number.isFinite(newest) ? newest : null
   const crit = events.some(e => /critical/i.test(e.severity))
   if (events.length && !problems.some(r => r.key === 'security')) {
-    add(1, { key: 'security', title: `${fmt(events.length)} critical or high security ${events.length === 1 ? 'event' : 'events'}`, sub: domains, sev: crit ? 'crit' : 'warn', seen: secSeen,
+    add(1, { key: 'security', title: `${fmt(events.length)} critical or high security ${events.length === 1 ? 'event' : 'events'}`, sub: domains, sev: crit ? 'crit' : 'warn', high: true, seen: secSeen,
       href: '#security?severity=high', action: 'Open events' })
   }
   for (const { n, use } of networks) {
@@ -134,7 +134,8 @@ export function attentionRows(board, problems, networks, licenses, now, extra = 
         (r.key === 'dns-ttl-anomaly' && zonesWithIssues(zones).length) ||
         (r.service === 'IPAM' && rows.some(x => x.action === 'Open network') && (r.key === 'subnet-full' || r.key === 'subnet-utilization' || r.entity === 'subnet'))) continue
     // `window` keeps what the count covers ("in the latest 5,000 events") for Morning review.
-    const sec = r.key === 'security' ? { sub: [domains, r.sub].filter(Boolean).join(' · '), seen: secSeen, window: r.sub } : {}
+    // The security line counts critical or high events only, so it is high.
+    const sec = r.key === 'security' ? { sub: [domains, r.sub].filter(Boolean).join(' · '), seen: secSeen, window: r.sub, high: true } : {}
     add(r.sev === 'note' ? 4 : r.service === 'Security' || r.key === 'security' ? 1 : r.sev === 'crit' ? 0 : 3, { ...r, ...problemLink(r, hosts), ...sec })
   }
   for (const l of licenses) {
@@ -210,13 +211,14 @@ function problemLink(r, hosts) {
 
 /**
  * The Overview list folded to `limit` lines. Critical lines and lines marked
- * `high` take their places first, then the others in order, so a high one is
- * never behind "Show N more" while an ordinary one shows (UX round 4: two
- * high setup problems were). The lines shown keep the list's order.
+ * `high` always show, however many there are, and the other lines fill the
+ * places left, in order (UX round 4: "Show 2 more" hid two high setup
+ * problems). The lines shown keep the list's order.
  */
 export function foldProblems(rows, limit) {
   const list = Array.isArray(rows) ? rows : []
   const first = (r) => r.sev === 'crit' || r.high === true
-  const kept = new Set([...list.filter(first), ...list.filter((r) => !first(r))].slice(0, limit))
+  const top = list.filter(first)
+  const kept = new Set([...top, ...list.filter((r) => !first(r)).slice(0, Math.max(0, limit - top.length))])
   return { shown: list.filter((r) => kept.has(r)), hidden: list.filter((r) => !kept.has(r)) }
 }
