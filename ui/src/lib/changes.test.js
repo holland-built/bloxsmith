@@ -818,10 +818,22 @@ test('a read covers today only when it is shown to reach midnight', () => {
   assert.equal(reachesMidnight(page([MID + H, MID - H], { truncated: true, partial: true }), day), false)
   assert.equal(reachesMidnight({ status: 'error', rows: [], count: 0, truncated: false }, day), false)
   assert.equal(reachesMidnight(null, day), false)
+  // The same change twice: the answer is not what it says, so it proves nothing.
+  const twice = page([MID + H, MID + H, MID - H], { truncated: true })
+  twice.rows[1].id = twice.rows[0].id
+  assert.equal(reachesMidnight(twice, day), false)
+})
+
+test('a read made before midnight says nothing about today', () => {
+  const day = { sinceMs: MID - 15 * H, midnightMs: MID }
+  for (const read of [page([]), page([MID - H]), page([MID - H], { truncated: true })]) {
+    assert.equal(reachesMidnight(read, { ...day, readMs: MID - 1 }), false)
+    assert.equal(reachesMidnight(read, { ...day, readMs: MID }), true)
+  }
 })
 
 test('Today has its own words, and says nothing changed only over a whole read', () => {
-  assert.equal(emptyTodayWords(true), 'Nothing changed today.')
+  assert.equal(emptyTodayWords(true, new Date(2026, 0, 15, 9, 14)), 'Nothing changed today, as of 9:14 AM.')
   assert.match(emptyTodayWords(false), /weren't read/)
   assert.equal(windowLabel({ today: true }).range, 'today')
 })

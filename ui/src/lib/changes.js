@@ -140,8 +140,8 @@ export function emptyFeedWords(payload) {
 }
 
 /** The same for Today: "nothing" only when the read reaches midnight. */
-export function emptyTodayWords(whole) {
-  return whole ? 'Nothing changed today.' : "No changes today in the part that was read. Earlier changes today, if any, weren't read."
+export function emptyTodayWords(whole, at) {
+  return whole ? `Nothing changed today, as of ${formatTime(at)}.` : "No changes today in the part that was read. Earlier changes today, if any, weren't read."
 }
 
 /** The same limit on the people read behind the tiles, in its own words. */
@@ -503,10 +503,10 @@ function wholeRead(p, cap) {
   return p?.truncated === false && Array.isArray(p.rows) && p.rows.length < cap && unbroken(p)
 }
 
-// Every change has an ID and a time, newest first, and none is missing from the
+// Every change has its own ID and a time, newest first, and none is missing from the
 // answer, so nothing between the newest and the oldest was left out.
 function unbroken(p) {
-  if (p?.status !== 'ok' || p.partial || !Array.isArray(p.rows) || p.count !== p.rows.length) return false
+  if (p?.status !== 'ok' || p.partial || !Array.isArray(p.rows) || p.count !== p.rows.length || readRows(p).length !== p.rows.length) return false
   let previous = null
   for (const row of p.rows) {
     if (!hasId(row) || !validTime(row.ts) || (previous && isNewer(row.ts, previous))) return false
@@ -522,8 +522,7 @@ function unbroken(p) {
  * `complete` is true only when the read is shown to cover its whole window.
  */
 export function historyFeed({ page, cap = ROW_CAP } = {}) {
-  const rows = readRows(page)
-  return { rows, complete: wholeRead(page, cap) && rows.length === page.rows.length }
+  return { rows: readRows(page), complete: wholeRead(page, cap) }
 }
 
 // ---------- today ----------
@@ -537,9 +536,11 @@ export function midnightOf(nowMs) {
 /**
  * Whether one read holds every change since `midnightMs`. Either it is whole
  * and was asked for from midnight or earlier (`sinceMs`), or it was cut off at
- * its row limit but its oldest change is from before midnight.
+ * its row limit but its oldest change is from before midnight. A read made
+ * (`readMs`) before midnight holds nothing of today.
  */
-export function reachesMidnight(page, { sinceMs, midnightMs, cap = ROW_CAP } = {}) {
+export function reachesMidnight(page, { sinceMs, midnightMs, readMs = midnightMs, cap = ROW_CAP } = {}) {
+  if (!(readMs >= midnightMs)) return false
   if (sinceMs <= midnightMs && historyFeed({ page, cap }).complete) return true
   return unbroken(page) && page.rows.length > 0 && tsMs(page.rows.at(-1)) < midnightMs
 }

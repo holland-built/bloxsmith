@@ -39,7 +39,7 @@ import { PROBLEM_SEV, SEV_WORD } from '../lib/severity.js'
 import './Overview.css'
 import '../components/automation.css'
 import './Changes.css'
-import { formatDay, formatTime } from '../lib/dates.js'
+import { formatDay, formatTime, formatWhen } from '../lib/dates.js'
 import { dayWord } from '../lib/madeItems.js'
 import { PageTitle } from '../components/kit.jsx'
 import FindChange from '../components/FindChange.jsx'
@@ -106,8 +106,8 @@ function History({ who }) {
   }, [])
 
   const url = `/api/csp-audit?since=${encodeURIComponent(since)}`
-  const { data, error, loading, readAtRef } = useApi(yesterday ? null : url, { poll: POLL_MS })
-  const people = useApi(yesterday ? null : `/api/csp-audit?kind=people&since=${encodeURIComponent(since)}`, { poll: POLL_MS, coldMs: SLOW_COLD_TIMEOUT_MS })
+  const { data, error, loading, readAtRef, refetch } = useApi(yesterday ? null : url, { poll: POLL_MS, waitForRefetch: true })
+  const people = useApi(yesterday ? null : `/api/csp-audit?kind=people&since=${encodeURIComponent(since)}`, { poll: POLL_MS, coldMs: SLOW_COLD_TIMEOUT_MS, waitForRefetch: true })
 
   // Each refresh replaces the list with that read's rows. Nothing is kept from
   // an earlier read or joined from the people read, so no change is repeated
@@ -120,9 +120,15 @@ function History({ who }) {
   const rows = useMemo(() => withinWindow(feed.rows, nowMs, floor), [feed, nowMs, floor])
   const peopleRows = useMemo(() => withinWindow(readRows(people.data), nowMs, floor), [people.data, nowMs, floor])
   // A read cut off at its row limit still holds all of today when it goes back past midnight.
-  const reach = { sinceMs: Date.parse(since), midnightMs }
-  const wholeToday = today && reachesMidnight(data, reach)
-  const peopleCut = (people.data?.truncated === true || (today && reach.sinceMs > midnightMs)) && !(today && reachesMidnight(people.data, reach))
+  const sinceMs = Date.parse(since)
+  const wholeToday = today && reachesMidnight(data, { sinceMs, midnightMs, readMs: +readAtRef.current })
+  const peopleCut = (people.data?.truncated === true || (today && sinceMs > midnightMs)) && !(today && reachesMidnight(people.data, { sinceMs, midnightMs, readMs: +people.readAtRef.current }))
+  // Reads made before midnight, which hold nothing of today (automatic refresh can be off).
+  const before = (d, at) => today && !!d && d.status !== 'error' && !(+at >= midnightMs)
+  const oldList = before(data, readAtRef.current), oldPeople = before(people.data, people.readAtRef.current)
+  const oldAt = oldList ? readAtRef.current : people.readAtRef.current
+  // An unchanged answer draws nothing new, so the clock is moved on for it.
+  const readAgain = () => Promise.all([refetch(), people.refetch()]).then(() => setNowMs(Date.now()))
   const band = useMemo(() => notability(peopleRows, { truncated: peopleCut }), [peopleRows, peopleCut])
   const peopleState = feedState({ payload: people.data, loading: people.loading, rowsInWindow: peopleRows })
   const peopleOld = !!people.error && (peopleState === 'ok' || peopleState === 'empty')
@@ -159,7 +165,7 @@ function History({ who }) {
   if (data && data !== goodAt.current.data && data.status !== 'error') goodAt.current = { data, at: new Date() }
   const fetchedAt = goodAt.current.at
 
-  const worth = worthNote(peopleState, peopleRefused, band, peopleCap.capped)
+  const worth = worthNote(peopleState, peopleRefused, band, peopleCap.capped && !oldPeople)
 
   return (
     <div className="w-full px-8 pb-5 flex flex-col gap-4">
@@ -171,7 +177,7 @@ function History({ who }) {
             only when the feed was not cut off at its row limit, and no claim at
             all until a read has established what it covers (UX round 3). */}
         {/* A pressed count lists the people read's rows, so the main read's cutoff is not theirs. */}
-        {!yesterday && !picked && state !== 'loading' && state !== 'unavailable' && win.capped
+        {!yesterday && !picked && !oldList && state !== 'loading' && state !== 'unavailable' && win.capped
           && <Tip tip={cap.capped ? win.tip : 'Some changes may be missing.'} data-changes-window="" className="chg-window">{win.text}</Tip>}
         <DaySwitch day={yesterday ? 'yesterday' : today ? 'today' : ''} partial={!yesterday && win.capped && state !== 'loading' && (state !== 'unavailable' || standIn)} />
         {!yesterday && <>
@@ -180,7 +186,7 @@ function History({ who }) {
               announced unreliably, and this text says they are NOT seeing
               everything that changed. */}
           <span data-changes-cap-region="" role="status" aria-live="polite">
-            {cap.capped && !picked && <CapNote data-changes-cap="" text={cap.text}>Older changes weren&apos;t read</CapNote>}
+            {cap.capped && !picked && !oldList && <CapNote data-changes-cap="" text={cap.text}>Older changes weren&apos;t read</CapNote>}
           </span>
           {automated && <span data-changes-automated="">{automated}</span>}
           {!pick && peopleState === 'ok' && peopleRows.length > 0 && <button type="button" className="text-link" data-changes-people-pick="" onClick={() => setPick('people')}>
@@ -194,15 +200,16 @@ function History({ who }) {
         </>}
         <a href="#audit" className="chg-activity">History in Bloxsmith</a>
       </div>
+      {(oldList || oldPeople) && <p className="calm-none" data-changes-before-today="">{oldList && oldPeople ? 'Changes' : oldList ? 'The list of changes' : 'Changes by people'} not read since midnight. Last read {formatWhen(oldAt)}. <button type="button" className="text-link" onClick={readAgain}>Refresh</button></p>}
       {yesterday ? <div className="ov-look chg"><Yesterday nowMs={nowMs} runs={runs} /></div> : <>
-          <section aria-label="Changes by people" className="ov-look chg">
+          {!oldPeople && <section aria-label="Changes by people" className="ov-look chg">
             {peopleState === 'loading' ? <Skeleton h={96} />
               : peopleState === 'unavailable' ? <FeedUnavailable label="Couldn't load Changes by people" reason={peopleRefused ? NO_PERMISSION : "These counts aren't known until they can be read."} />
                 : <NotabilityBand band={band} listed={peopleRows.length} pick={pick} onPick={setPick} today={today} />}
             <div data-changes-people-cap-region="" role="status" aria-live="polite">
               {peopleCap.capped && <CapNote data-changes-people-cap="" text={peopleCap.text}>{peopleCap.short}</CapNote>}
             </div>
-          </section>
+          </section>}
         {/* A pressed count lists the rows of the read it counted, whatever the
             main list's own read is doing, so a count never opens an empty list. */}
         {picked ? (listed === 0
@@ -217,7 +224,8 @@ function History({ who }) {
             {/* People's changes read for the counts still show, from their own read. */}
             {listed > 0 && <Feed onWho={v => { setPick(''); setActor(v); setFind(v) }} parts={parts} whole={!!find.trim()} partial />}
           </>
-            : state === 'empty' && listRows.length === 0 ? <p className="calm-none">{truncated && !cap.capped ? 'No changes returned. History may be incomplete.' : today ? emptyTodayWords(wholeToday && !truncated) : emptyFeedWords(data)}</p>
+            : oldList && listRows.length === 0 ? null
+            : state === 'empty' && listRows.length === 0 ? <p className="calm-none">{truncated && !cap.capped ? 'No changes returned. History may be incomplete.' : today ? emptyTodayWords(wholeToday && !truncated, readAtRef.current) : emptyFeedWords(data)}</p>
               : listed === 0 ? <p className="calm-none">Nothing matches. <button type="button" className="text-link" onClick={() => setFind('')}>Show everything</button></p>
                 : <Feed onWho={v => { setPick(''); setActor(v); setFind(v) }} parts={parts} whole={!!find.trim()} partial={truncated} />}
       </>}
@@ -422,7 +430,11 @@ function FeedRow({ onWho, row, kind = false }) {
   const time = tsMs(row)
   const day = dayWord(formatDay(time))
   // Pressing the change, or anywhere on its row, opens everything recorded about it.
-  const [open, setOpen] = useState(false)
+  // A record with no ID cannot be found again in the next read, so it closes then:
+  // the row in its place may be another change.
+  const [openRow, setOpenRow] = useState(null)
+  const open = openRow === row || (!!openRow && hasId(row))
+  const setOpen = (on) => setOpenRow(on ? row : null)
   const panel = useId()
   return (<>
     <tr className="chg-row" onClick={(e) => { if (!e.target.closest('a,button') && !String(window.getSelection())) setOpen(!open) }}>
