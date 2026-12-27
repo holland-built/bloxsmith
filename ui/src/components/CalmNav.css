@@ -1,13 +1,15 @@
 .calm-frame { --text-body:15px; --text-label:13px; --text-hint:12px; --page:var(--color-bg); --text:var(--color-txt); --blue:var(--color-link); --quiet:var(--color-muted); --line:var(--color-border); --card:var(--color-card); --edge:var(--color-field-border); font-size:var(--text-body);line-height:22px }
 .calm-frame .frame-main { padding:0 }
 .calm-frame .calm-side { position:sticky; top:0; height:100vh; flex:0 0 216px; min-width:0; z-index:21 }
-.calm-settings { display:flex; gap:12px; align-items:center; padding:7px 10px }
+.calm-settings { position:relative; display:flex; gap:12px; align-items:center; width:100%; padding:7px 10px; border-radius:8px; text-align:start }
+.calm-settings:hover { background:var(--color-fill-hover) }
+.calm-settings svg { flex:none; color:var(--quiet) }
+.calm-gear { position:relative; display:inline-flex; flex:none }
+.calm-gear:has(.calm-dot) { align-self:flex-start; margin-top:2px }
+.calm-settings small { display:block; font-size:var(--text-label); line-height:18px; color:var(--color-warn) }
+.calm-dot { position:absolute; left:10px; top:-4px; width:8px; height:8px; border-radius:50%; background:var(--color-warn); border:2px solid var(--page); box-sizing:content-box }
 .calm-top { position:sticky; top:0; z-index:20; background:var(--color-bg) }
 .calm-top .search { text-align:left; font-size:var(--text-copy) }
-.calm-top .frame-tools { flex:0 }
-.calm-top details { position:relative }
-.calm-top summary { list-style:none; cursor:pointer; font-size:var(--text-title) }
-.calm-top .more-pages { position:absolute; right:0; top:34px; width:230px; background:var(--color-bg); border:1px solid var(--line); padding:12px; border-radius:10px }
 .calm-frame .calm-side { border-right: 1px solid var(--line); display: flex; flex-direction: column; padding: 16px 12px; background: var(--page); }
 .calm-frame .brand { display: flex; align-items: center; gap: 8px; font-weight: 600; font-size:var(--text-body); padding: 4px 8px 20px; }
 .calm-frame .brand svg { color: var(--blue); }
@@ -29,12 +31,13 @@
    the time beside it keeps one width whether a page says it or not, and a
    longer time wraps inside it rather than pushing the search left. */
 @media (min-width: 640px) {
-  .calm-frame .updated { flex: 0 0 150px; white-space: normal; line-height: 18px; }
+  .calm-frame .updated { flex: 0 0 150px; white-space: normal; line-height: 18px; text-align: end; }
 }
 
 .calm-frame .brand, .inline-change h3 { --text-body:16px }
 
-.calm-side .frame-tenant-list { inset:auto auto 100% 0; margin-bottom:6px }
+.calm-side .frame-tenant-list, .calm-side .frame-tenant-wait { inset:auto auto 100% 0; margin-bottom:6px }
+.calm-side .frame-tenant-wait { position:absolute; width:260px; padding:10px; border:1px solid var(--edge); border-radius:var(--radius-surface); background:var(--page) }
 .calm-side .frame-where { flex-wrap:wrap }
 .calm-side .frame-conn { max-width:185px }
 .calm-frame .quick-zones .zone-panel { --color-bg:var(--page) }
@@ -44,11 +47,10 @@
 .calm-side .calm-account { flex:1; display:grid; row-gap:0; line-height:20px }
 .calm-side .calm-account > span:first-child { font-weight:500 }
 .calm-side .calm-account > :is(small,[data-state]) { font-size:var(--text-label); font-weight:400; line-height:18px }
-.calm-side .calm-account > small { color:var(--quiet) }
+.calm-side .calm-account > small:not(.text-crit) { color:var(--quiet) }
 
 .calm-side .foot, .calm-side .frame-where, .calm-side .frame-tenant { min-width:0; width:100% }
 .calm-side .calm-account { overflow-wrap:anywhere }
-.calm-top .parts-menu { position:fixed; top:68px; right:24px; max-height:calc(100dvh - 80px); overflow:auto }
 .calm-top .search span { white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
 .calm-top .search { min-width:44px }
 @media (max-width:1199px) {
@@ -57,11 +59,33 @@
   .calm-frame .calm-top { gap:10px }
 }
 
-.calm-frame :is(.calm-top, .calm-side) :is(a, button, summary):focus-visible { outline:2px solid var(--color-accent-mark); outline-offset:1px }
-.calm-top summary { display:grid; place-items:center; min-width:36px; min-height:36px }
+.calm-frame :is(.calm-top, .calm-side) :is(a, button):focus-visible { outline:2px solid var(--color-accent-mark); outline-offset:1px }
+
+/* ---------- the top bar's right end: the time, Refresh and its arrow, Help ---------- */
+.calm-top .updated small { display:block; font-size:var(--text-hint); line-height:16px; color:var(--color-warn) }
+.calm-top #calm-time:not(:empty) + [data-last-read] { display:none }
+.top-btn { display:inline-flex; align-items:center; justify-content:center; gap:7px; flex:none; height:36px; padding:0 12px; border:1px solid var(--edge); border-radius:10px; background:var(--page); color:var(--text); font-size:var(--text-copy); font-weight:500; cursor:pointer }
+.top-btn:hover { background:var(--color-fill-hover) }
+.top-btn svg { color:var(--quiet) }
+.top-btn[aria-disabled] { cursor:default; color:var(--quiet) }
+.top-refresh { position:relative; display:flex; flex:none }
+.top-refresh .top-btn:first-child { border-start-end-radius:0; border-end-end-radius:0 }
+.top-refresh .top-arrow { width:32px; padding:0; margin-inline-start:-1px; border-start-start-radius:0; border-end-start-radius:0 }
+.top-refresh .top-btn:focus-visible { z-index:1 }
+.top-refresh[data-off] .top-arrow svg { color:var(--color-warn) }
+.top-menu { position:absolute; top:calc(100% + 6px); right:0; width:190px; padding:8px; z-index:30; border:1px solid var(--edge); border-radius:var(--radius-surface); background:var(--page); box-shadow:var(--shadow-overlay) }
+.top-menu p { margin:0; padding:4px 10px 6px; font-size:var(--text-label); line-height:18px; color:var(--quiet) }
+.top-menu button { display:flex; align-items:center; gap:8px; width:100%; min-height:36px; padding:0 10px; border-radius:var(--radius-control); font-size:var(--text-copy); text-align:start; cursor:pointer }
+.top-menu button > span { width:14px; flex:none; color:var(--color-accent-mark) }
+.top-menu button[aria-checked=true] { font-weight:500 }
+.top-menu button:hover { background:var(--color-fill-hover) }
+.calm-frame .top-menu button:focus-visible { outline-offset:-2px }
+.top-update:empty { display:none }
+.top-update:not(:empty) { margin-inline-start:auto; flex:none }
+.top-update:not(:empty) + .search { margin-inline-start:0 }
 @media (pointer:coarse) {
-  .calm-frame :is(.menu a, .calm-settings, .search, .frame-icon, .brand, summary) { min-height:44px }
-  .calm-frame :is(.frame-icon, summary) { min-width:44px }
+  .calm-frame :is(.menu a, .calm-settings, .search, .top-btn, .top-menu button, .brand) { min-height:44px }
+  .calm-frame .top-btn { min-width:44px }
 }
 @media print { .calm-frame :is(.calm-side, .calm-top) { display:none } }
 
@@ -71,14 +95,15 @@
   .calm-frame .calm-side { flex-basis:52px; padding:8px 4px }
   .calm-side :is(.side-label, .calm-account) { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap }
   .calm-frame .calm-side :is(.brand,.menu a,.calm-settings,.frame-conn) { width:44px; min-height:44px; padding:0; justify-content:center }
+  .calm-gear:has(.calm-dot) { align-self:center; margin-top:0 }
   .calm-side .frame-conn > svg { display:none }
   .calm-frame .menu a.here::before { left:-4px }
   .calm-frame .menu .count { position:absolute; right:0; top:0; line-height:14px; background:var(--page) }
-  .calm-frame .calm-top { padding-inline:8px; gap:4px }
+  .calm-frame .calm-top { flex-wrap:wrap; height:auto; min-height:64px; padding:8px; gap:4px }
+  .top-refresh .top-word { display:none }
   .calm-frame .search { width:44px; padding:0; justify-content:center }
   .calm-frame .search :is(span,kbd) { display:none }
-  .calm-frame .updated { white-space:normal; font-size:var(--text-hint); line-height:16px }
-  .calm-top .parts-menu { right:4px; max-width:calc(100vw - 8px) }
+  .calm-frame .updated { font-size:var(--text-hint); line-height:16px }
 }
 
 .calm-side .menu { overflow-y:auto; margin-inline:-12px; padding:4px 12px; min-height:0 }

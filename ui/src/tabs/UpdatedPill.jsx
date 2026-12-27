@@ -2,7 +2,7 @@ import { useMemo } from 'react'
 import { formatTime } from '../lib/dates.js'
 
 // Said on the title line only when a page's own read failed: "Couldn't refresh ·
-// 11:02 PM". The time a page was last read is on the bottom line
+// 11:02 PM". The time a page was last read is in the top bar
 // of every page. `api` is that read, from useApi, useData or useReportRun, whose
 // `at` is when it was read; the time is the read's, never the clock's.
 export default function UpdatedPill({ api, unavailable = 'Information is unavailable' }) {

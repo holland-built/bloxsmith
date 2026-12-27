@@ -33,18 +33,26 @@
 //   - Plain words. No jargon, no component names, no endpoint names.
 //   - Describe only what the control actually does. Saying more would be a
 //     promise the app does not keep.
-//   - Key order is the header's own left-to-right order, and the shape test
-//     holds it there. A reader is looking at the row while they read this.
+//   - Key order is the order on screen: the left menu, the top bar, Settings,
+//     then the bottom line, and the shape test holds it there. A reader is looking at the row while they read this.
 // ---------------------------------------------------------------------------
 
 export const CONTROL_HELP = {
   parts: {
-    label: 'Dashboard · Automation · Reports',
-    what: 'The three parts of Bloxsmith. The other pages of the part you are in are beside the page title. A part you switched off is not shown.',
+    label: 'The left menu',
+    what: 'Opens every page. More holds Devices, Reports, Ask AI and Risky names. A part you switched off in Settings is not shown.',
   },
   'connection-status': {
     label: 'The account name',
-    what: 'Press it to switch account. The dot: green is connected with data arriving, amber is connected but nothing came back, red is a locked vault or a failed load.',
+    what: 'Press it to see every account you can switch to, and pick one. Under the name it says when some data did not load.',
+  },
+  permission: {
+    label: 'Under the account name',
+    what: "Whether this account takes changes: Changes allowed, Look only, or Can't tell. Change it in Settings, under Allow changes.",
+  },
+  settings: {
+    label: 'Settings',
+    what: 'Look, density and parts first, then connections, allowing changes, other services, updates and security. It says here when an update is ready or failed.',
   },
   updates: {
     label: 'Update v…',
@@ -54,36 +62,28 @@ export const CONTROL_HELP = {
     label: 'Search',
     what: 'Type an IP address, a network or a name to look it up, a page or job to open it, or a question for the AI. Before you press Enter it says where Enter will take you.',
   },
+  refresh: {
+    label: 'Updated, Refresh and its arrow',
+    what: 'The time is when data last arrived. Refresh reloads it now. The arrow sets how often the page reloads by itself, or Off to stop. Connection and job progress keep updating.',
+  },
   help: {
     label: 'Help',
     what: 'Explains the page you are on.',
   },
-  'turn-parts': {
-    label: 'Parts and settings: the four ticks',
-    what: 'Turn a part on or off. Off, its tab goes and nothing in it is read or changed. Nothing is deleted. One part always stays on.',
-  },
   theme: {
-    label: 'Parts and settings: Look',
-    what: 'Light, Auto, or Dark colours. Auto follows your computer and changes whenever your computer does.',
-  },
-  settings: {
-    label: 'Parts and settings: Settings',
-    what: 'Connections, allowing changes, the Infoblox account, the Axur key, theme and spacing, updates, the dashboard token, and locking the vault.',
+    label: 'Settings, General: Look',
+    what: 'Light, Auto, or Dark colors. Auto follows your computer and changes whenever your computer does.',
   },
   density: {
-    label: 'Settings: the two row icons',
-    what: 'Under Appearance. Compact fits more rows on screen. Comfortable gives everything more space. Every column and panel stays available.',
+    label: 'Settings, General: Density',
+    what: 'Compact fits more rows on screen. Comfortable gives everything more space. Every column and panel stays available.',
   },
-  refresh: {
-    label: 'The bottom line: Updated and Refresh',
-    what: 'The time is when data last arrived. The list sets how often this page reloads its data, or Off to stop. The round arrow reloads it now. Connection and job progress keep updating.',
+  'turn-parts': {
+    label: 'Settings, General: Parts',
+    what: 'Turn a part on or off. Off, its pages leave the menu and nothing in it is read or changed. Nothing is deleted. One part always stays on.',
   },
   'read-with': {
     label: 'The bottom line: Read with',
     what: 'Which way this page was read, the Infoblox MCP or the normal API, and why. Press it for each source.',
-  },
-  permission: {
-    label: 'The bottom line: Changes allowed',
-    what: "Whether this account takes changes: Changes allowed, Look only, or Can't tell. Change it in Settings, under Allow changes.",
   },
 }

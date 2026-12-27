@@ -30,7 +30,7 @@ const isBlockedAction = (v) => String(v ?? '').toLowerCase() === 'block'
  * `landing`: Overview's "critical or high" link (#security?severity=high).
  * `covered`: how many events the counts speak for (Security.jsx eventsCovered).
  */
-export default function SecurityList({ hub, events, ids, landing, acks, setAcks, checked, links, covered }) {
+export default function SecurityList({ hub, events, ids, landing, acks, setAcks, checked, covered }) {
   const ro = useReadOnly()
   const [filter, setFilter] = useState('')
   const [response, setResponse] = useState('') // Blocked, Logged: '' is every response
@@ -121,7 +121,6 @@ export default function SecurityList({ hub, events, ids, landing, acks, setAcks,
           {line}
           {landing && <>{' · '}<button type="button" onClick={() => setHashParams('security', {})}>Show all</button></>}
         </span>
-        {links.map(([label, href]) => <a key={href} href={href}>{label}</a>)}
       </div>
       {dead ? (
         <p data-not-read="" className="sec-note">Not known, because the security events could not be read.</p>

@@ -34,7 +34,7 @@ export default function AutomateForms({ job, slots, isLong, hidden, moved, drawn
               <h2 hidden={id === 'edit'} id={`automate-job-${id}`} tabIndex={-1}
                 className={pageTitle === JOB_TITLES[id] ? 'sr-only' : 'text-copy font-semibold mb-3'}>{JOB_TITLES[id]}</h2>
               {!drawn(id)
-                ? <p className="text-copy text-txt" data-group-off="">This job is switched off. Turn on {offNames(['automation'])} in Parts and settings.</p>
+                ? <p className="text-copy text-txt" data-group-off="">This job is switched off. Turn on {offNames(['automation'])} in Settings.</p>
                 : id === DESCRIBE[0]
                 ? <Suspense fallback={Wait}><PlanBox onOpen={openPlanned} /></Suspense>
                 : <Suspense fallback={Wait}><Form key={slot.n} {...props} /></Suspense>}

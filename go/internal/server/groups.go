@@ -280,7 +280,7 @@ func (d *Deps) withGroups(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if strings.HasPrefix(r.URL.Path, "/api/") && !d.groups().allows(d.groupFor(r)) {
 			d.json(w, r, http.StatusForbidden, map[string]any{"ok": false, "group_off": true,
-				"error": "This is switched off. Tick its part under Parts and settings."})
+				"error": "This is switched off. Tick its part in Settings."})
 			return
 		}
 		next.ServeHTTP(w, r)

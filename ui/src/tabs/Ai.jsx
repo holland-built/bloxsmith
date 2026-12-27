@@ -85,7 +85,7 @@ function Message({ item, onRetry, onAsk }) {
     )
   }
   if (isAskJob(item.job)) return groups.automation ? <JobReply job={item.job} />
-    : <p data-chat-job-off="" className="text-copy text-warn">That is a job, and Automation is switched off. Turn it on under Parts and settings.</p>
+    : <p data-chat-job-off="" className="text-copy text-warn">That is a job, and Automation is switched off. Turn it on in Settings.</p>
   // A calm centred column, the way the Claude chat reads: the answer is the one
   // loud thing, its proof sits right under it, and what to ask next comes after
   // a rule.

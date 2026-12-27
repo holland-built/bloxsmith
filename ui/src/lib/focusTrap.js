@@ -46,7 +46,7 @@ export function dialogKeyDown(e, panel, onClose) {
 // A page that finishes loading underneath Help must leave focus in the dialog.
 export function focusPageHeading(heading) {
   if (!heading || heading.ownerDocument.querySelector('[aria-modal="true"]')) return
-  // So must a page that comes back while its own tick is being pressed in Parts and settings.
+  // So must a page that comes back while its own tick is being pressed in Settings.
   const inUse = heading.ownerDocument.activeElement?.closest?.('[role="dialog"]')
   if (inUse && !inUse.contains(heading)) return
   heading.tabIndex = -1

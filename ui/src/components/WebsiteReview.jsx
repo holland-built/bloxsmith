@@ -134,7 +134,7 @@ function Review({ site, action, reading, account, check, setAction, close, cance
     ) : <>
       {known && account.readOnly && <WizardAccess again />}
       {!account.readOnly && gate.box}
-      {account.partOff && <p role="status" className="site-note">{account.off}. Turn it on under Parts and settings to change the list.</p>}
+      {account.partOff && <p role="status" className="site-note">{account.off}. Turn it on in Settings to change the list.</p>}
       {account.read === 'failed' && <p role="alert">Could not check whether this account allows changes.</p>}
       <div className="site-buttons">
         {account.read === 'failed' ? <Button variant="primary" onClick={account.reload} label="Check again" />

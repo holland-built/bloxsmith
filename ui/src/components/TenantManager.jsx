@@ -12,21 +12,18 @@ import Switch from './Switch.jsx'
 import { Drawer } from './ax/Dialog.jsx'
 import { authFetch, tokenFetch, vpost } from '../lib/authFetch.js'
 import { failureText, refreshFeeds } from '../lib/api.js'
-import { writeFailureText } from '../lib/writeFailure.js'
-import Select from './ax/Select.jsx'
 import Button from './ax/Button.jsx'
+import './settings.css'
 
 const inCls =
   `${FIELD_CLS} w-full`
-const rowBtn = 'flex-1 min-w-0 flex items-center gap-2 px-2.5 py-1.5 rounded-control text-left text-copy text-field-txt hover:bg-fill-row-hover'
 
-// The seven sections of the drawer, in the order they are listed.
+// The six sections of the drawer, in the order they are listed.
 const SECTIONS = [
+  { id: 'general', label: 'General' },
   { id: 'connections', label: 'Connections' },
-  { id: 'pages', label: 'Parts' },
   { id: 'write', label: 'Allow changes' },
   { id: 'integrations', label: 'Integrations' },
-  { id: 'appearance', label: 'Appearance' },
   { id: 'updates', label: 'Updates' },
   { id: 'security', label: 'Security' },
 ]
@@ -76,8 +73,9 @@ function McpTest() {
   )
 }
 
-export default function TenantManager({ onClose, onOpenHelp, onOpenSetup, initialSection = 'connections' }) {
-  const [section, setSection] = useState(initialSection)
+export default function TenantManager({ onClose, onOpenHelp, onOpenSetup, initialSection }) {
+  // Opened with no section, or by an old link to one that is gone, it shows General.
+  const [section, setSection] = useState(SECTIONS.some((s) => s.id === initialSection) ? initialSection : 'general')
   const [role, setRole] = useState(null)
   const isAdmin = role === 'admin'
   useEffect(() => {
@@ -95,20 +93,10 @@ export default function TenantManager({ onClose, onOpenHelp, onOpenSetup, initia
   }, [])
   const [status, setStatus] = useState(null)
   const [statusError, setStatusError] = useState(false)
-  const [accounts, setAccounts] = useState([])
-  const [accountsError, setAccountsError] = useState(null)
-  // 401/403 from the server's account list: the key lacks the scope. Not a
-  // fault, so it is said calmly; any other failure keeps the red warning.
-  const [accountsNoScope, setAccountsNoScope] = useState(false)
-  // /api/accounts returns {accounts, active} and the active id was being
-  // dropped, which is why the picker could not show which one you were on.
-  const [activeAccount, setActiveAccount] = useState('')
-  const [acctSwitchErr, setAcctSwitchErr] = useState('')
   const [dashToken, setDashToken] = useState(() => localStorage.getItem('dashToken') || '')
   const [confirmRm, setConfirmRm] = useState(null)
   const [locking, setLocking] = useState(false)
   const [lockErr, setLockErr] = useState('')
-  const [switchingAcct, setSwitchingAcct] = useState(false)
   const [writeTarget, setWriteTarget] = useState(null)
   const [writeTargetError, setWriteTargetError] = useState(null)
   const [confirmGrant, setConfirmGrant] = useState(false)
@@ -150,28 +138,14 @@ export default function TenantManager({ onClose, onOpenHelp, onOpenSetup, initia
       .then((r) => { if (!r.ok) throw new Error(failureText(r.status, 'check where changes would go')); return r.json() })
       .then((d) => { setWriteTarget(d); setWriteTargetError(null) })
       .catch(() => setWriteTargetError('Could not read the write permission — retry.'))
-    // go/internal/server/account.go:51 already computes {error,status} on a CSP
-    // failure (HTTP 200, accounts:[]) — read and surface them instead of
-    // silently collapsing to an empty switcher indistinguishable from "no
-    // other accounts".
-    fetch('/api/accounts', { cache: 'no-store' })
-      .then((r) => r.json())
-      .then((d) => {
-        setAccounts(d.accounts || [])
-        setActiveAccount(d.active || '')
-        setAccountsError(d && d.error ? d.error : null)
-        setAccountsNoScope(!!(d && d.error && (d.status === 401 || d.status === 403)))
-      })
-      .catch(() => { setAccountsError('network error'); setAccountsNoScope(false) })
   }
 
   useEffect(() => { load() }, [])
 
   // ---- modal behaviour -----------------------------------------------------
   //
-  // This sheet is the only route to tenant switching, the version, the theme
-  // switch and the density switch below `lg`, and it shipped as a bare
-  // div.fixed: no dialog role, no focus move, no trap, and Escape did nothing.
+  // This sheet is the only route to the version, the theme switch and the
+  // density switch, and it shipped as a bare div.fixed: no dialog role, no focus move, no trap, and Escape did nothing.
   // Measured before this change: 177 Tab presses from the "…" that opens it to
   // its own ✕. On a phone that is not a slow route, it is no route.
   //
@@ -200,7 +174,7 @@ export default function TenantManager({ onClose, onOpenHelp, onOpenSetup, initia
   // an operator staring at a wall of "feed unavailable" panels had no way to
   // tell a broken tenant from a broken upstream.
   const [connTest, setConnTest] = useState({ busy: false, result: '' })
-  // Why the last remove or switch of a saved tenant failed.
+  // Why the last remove of a saved tenant failed.
   const [tenantErr, setTenantErr] = useState('')
   // Which saved integration login is waiting on Remove / Keep.
   const [confirmKey, setConfirmKey] = useState(null)
@@ -211,54 +185,6 @@ export default function TenantManager({ onClose, onOpenHelp, onOpenSetup, initia
     else localStorage.removeItem('dashToken')
     // Refresh the role-dependent settings when the token changes.
     window.dispatchEvent(new Event('bx:token-changed'))
-  }
-
-  const setActive = async (id) => {
-    if (id === activeId) return
-    setSwitchingAcct(true)
-    setTenantErr('')
-    const { ok, data } = await vpost('/api/vault/active', { id })
-    if (ok && data.ok) {
-      // RELOAD, not load(). load() refreshes this sheet's own state and nothing
-      // else, so every panel behind it kept the PREVIOUS tenant's rows until its
-      // own poll came round — 15s on some tabs, 60s on others. The server side
-      // was never the problem: main.go's authReset rotates the cache, so the
-      // next fetch is correct. It is the browser that goes on drawing the
-      // account you just left, which is indistinguishable from a frozen
-      // dashboard. Same reason ConnStatus reloads.
-      window.location.reload()
-      return
-    }
-    setTenantErr(data.error || 'Could not switch to that connection.')
-    setSwitchingAcct(false)
-  }
-
-  const switchCspAccount = async (id) => {
-    setAcctSwitchErr('')
-    const r = await tokenFetch('/api/switch-account', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ id }),
-    }).catch(() => null)
-    const d = r ? await r.json().catch(() => null) : null
-    if (d?.ok) {
-      window.location.reload()
-      return
-    }
-    // It used to be `if (d.ok) reload()` and nothing else, so a refusal did
-    // NOTHING AT ALL: no reload, no message, the dropdown snapping back to
-    // where it was. Measured against the live tenant on 2026-08-20, CSP answers
-    // this key with 403 "Account switching requires an interactive User API key
-    // with multi-account access" — so the common case was the silent one, and
-    // it reads exactly like the dashboard being frozen on stale numbers. The
-    // server already puts a plain-English reason in `error`; this shows it.
-    // Name the account that was attempted. The select is controlled on the
-    // ACTIVE id, so a refusal leaves it showing where you already were — and a
-    // bare "could not switch" under a control that looks untouched reads as a
-    // click that never registered.
-    const attempted = accounts.find((a) => a.id === id)?.name
-    const why = writeFailureText(r?.status ?? 0, d, 'switch account')
-    setAcctSwitchErr(attempted ? `${attempted}: ${why}` : why)
   }
 
   const remove = async (id) => {
@@ -505,8 +431,30 @@ export default function TenantManager({ onClose, onOpenHelp, onOpenSetup, initia
               so they are out of the Tab order (the trap below skips what is not
               displayed) and out of the accessibility tree. */}
           <div className="flex-1 min-w-0 overflow-y-auto p-5">
+            <section className={section === 'general' ? '' : 'hidden'} aria-label="General">
+            <SectionTitle says="Choose how Bloxsmith looks and which parts of it show.">General</SectionTitle>
+              <div className="set-row"><h4>Look</h4><ThemeSwitch /></div>
+              <div className="set-row"><h4>Density</h4><DensitySwitch /></div>
+              <h4 className="set-parts">Parts</h4>
+              <p className="text-note text-muted mb-1">Untick a part and its pages leave the menu, and the server refuses its reads and changes. Nothing is deleted.</p>
+              <GroupSwitches />
+              {/* The one door to the "What these controls do" dialog: a settings
+                  panel holds controls, and the manual is a click away. It closes
+                  this sheet and opens the dialog rather than stacking two; App.jsx
+                  sends focus back to the Settings button. */}
+              <button
+                type="button"
+                disabled={saving}
+                onClick={onOpenHelp}
+                aria-haspopup="dialog"
+                className="block mt-4 text-left text-note font-medium text-link hover:underline underline-offset-2"
+              >
+                What these controls do
+              </button>
+            </section>
+
             <section className={section === 'connections' ? '' : 'hidden'} aria-label="Connections">
-            <SectionTitle says="Choose and test a saved connection.">Connections</SectionTitle>
+            <SectionTitle says="Add, change, remove or test a saved connection.">Connections</SectionTitle>
             {onOpenSetup && (
               <p className="text-note text-muted mb-3">
                 AI answers and your logo are on one list:{' '}
@@ -600,7 +548,7 @@ export default function TenantManager({ onClose, onOpenHelp, onOpenSetup, initia
             </div>
               ) : (
                 <>
-                <div className="text-note text-dim mb-2">Saved connections. The filled dot is the one Bloxsmith reads now.</div>
+                <div className="text-note text-dim mb-2">To switch account, use the account button at the bottom of the left menu.</div>
                 {statusError ? (
                   <div className="mb-3">
                     <FeedUnavailable label="Saved connections unavailable" reason="Could not read the saved connections. Try again." onRetry={load} />
@@ -617,10 +565,10 @@ export default function TenantManager({ onClose, onOpenHelp, onOpenSetup, initia
                         </div>
                       ) : (
                         <>
-                          <button className={rowBtn} disabled={switchingAcct} onClick={() => setActive(t.id)}>
-                            <span>{t.id === activeId ? '●' : '○'}</span>
-                            <span className="min-w-0 break-words">{t.label}</span>
-                          </button>
+                          <span className="flex-1 min-w-0 py-1.5 text-copy text-field-txt">
+                            <span className="block break-words">{t.label}</span>
+                            {t.id === activeId && <span className="block text-note text-muted">In use now</span>}
+                          </span>
                           <Button aria-label={`Change key for ${t.label}`} onClick={() => openEdit(t)} label="Change key" />
                           <Button aria-label={`Remove ${t.label}`} onClick={() => setConfirmRm(t.id)} label="Remove" />
                         </>
@@ -639,72 +587,6 @@ export default function TenantManager({ onClose, onOpenHelp, onOpenSetup, initia
                   </div>
                 )}
                 <Button className="w-full mb-4" onClick={() => setAdd((a) => ({ ...a, open: true }))} label="+ Add connection" />
-
-                {accountsError ? (
-                  <div className="mb-4">
-                    {accountsNoScope ? (
-                      // Not red: the key simply lacks the scope, and switching
-                      // between the connections listed above still works.
-                      <p className="text-note text-muted">
-                        This key can't list the other Infoblox accounts it may reach, so you can't pick one of those here. Switching between the connections above still works.
-                      </p>
-                    ) : (
-                      <FeedUnavailable label="Account switching unavailable" reason={accountsError} onRetry={load} />
-                    )}
-                  </div>
-                ) : accounts.length > 0 && (
-                  <>
-                    <label htmlFor="tm-csp" className="block text-copy font-medium mb-2">Infoblox account</label>
-                    {/* CONTROLLED, on the active id. It was `defaultValue=""` over a
-                        disabled "Switch active account…" placeholder, so the list
-                        never showed which account you were actually on — the one
-                        thing a picker has to say. */}
-                    <Select
-                      id="tm-csp"
-                      aria-label="Active Infoblox account"
-                      className={inCls}
-                      value={activeAccount}
-                      onChange={(e) => e.target.value && e.target.value !== activeAccount && switchCspAccount(e.target.value)}
-                    >
-                      {!activeAccount && <option value="" disabled>Switch active account…</option>}
-                      {/* PLAIN NAMES. These rows are not dimmed, which was one
-                          correction, and they no longer carry " — no key saved",
-                          which is the other.
-
-                          That label was true and answered the wrong question. It
-                          said whether the vault holds a key labelled like this
-                          account; what stops a switch here is the CURRENT key
-                          lacking multi-account access, which CSP refuses with a 403
-                          regardless of what is saved — measured 2026-08-20 against
-                          both a keyed and an unkeyed account. So the picker was
-                          accurate about keys and silent about the blocker, and the
-                          one true-looking note on screen pointed away from the
-                          cause.
-
-                          It was also a guess: nothing links the two lists, so it
-                          matched CSP account names against vault labels. */}
-                      {accounts.map((a) => (
-                        <option key={a.id} value={a.id}>{a.name}</option>
-                      ))}
-                    </Select>
-                    {/* WHAT THIS SAYS AND WHAT IT REFUSES TO SAY. It states the
-                        requirement, which is always true, and it does NOT say this
-                        key fails it — that is not knowable here. /api/accounts
-                        returns `{id, name}` and no capability field, and listing
-                        accounts works on a key that cannot switch between them, so
-                        a standing "your key cannot do this" would be exactly the
-                        unmeasured claim this panel was fixed for. The measured
-                        version appears below, from CSP, once an attempt is made. */}
-                    <div className="text-note text-dim mt-1.5">
-                      Switching needs a User API key with multi-account access. Without it Infoblox refuses
-                      the change and the list stays where it was.
-                    </div>
-                    {acctSwitchErr && (
-                      <div role="alert" className="text-note mt-1.5 mb-3" style={{ color: 'var(--color-crit)' }}>{acctSwitchErr}</div>
-                    )}
-                    {!acctSwitchErr && <div className="mb-4" />}
-                  </>
-                )}
 
                 </>
               )}
@@ -898,45 +780,9 @@ export default function TenantManager({ onClose, onOpenHelp, onOpenSetup, initia
 
             </section>
 
-            <section className={section === 'pages' ? '' : 'hidden'} aria-label="Parts">
-            <SectionTitle says="Choose which parts of Bloxsmith show.">Parts</SectionTitle>
-              <GroupSwitches />
-            </section>
-
-            <section className={section === 'appearance' ? '' : 'hidden'} aria-label="Appearance">
-            <SectionTitle says="Choose the colours and the spacing.">Appearance</SectionTitle>
-              {/* Theme and spacing live only here: the top bar no longer carries
-                  them. ONE link to the "What these controls do" dialog, where
-                  explanation paragraphs under each switch used to be — a settings
-                  panel holds controls, and the manual is a click away. The
-                  sentences exist in exactly one place (lib/controlHelp.js),
-                  rendered by exactly one component (HeaderHelp.jsx). This row is
-                  that dialog's only door, at every width. It closes this sheet and
-                  opens the dialog rather than stacking two modals; App.jsx owns
-                  the other half and sends focus back to the Settings button. */}
-              <button
-                type="button"
-                disabled={saving}
-                onClick={onOpenHelp}
-                aria-haspopup="dialog"
-                className="block mb-3 text-left text-note font-medium text-link hover:underline underline-offset-2"
-              >
-                What these controls do
-              </button>
-              <div className="mb-3 flex items-center gap-2">
-                <ThemeSwitch />
-                <span className="text-note text-dim">Light · Auto · Dark</span>
-              </div>
-              <div className="mb-4 flex items-center gap-2">
-                <DensitySwitch />
-                <span className="text-note text-dim">Comfortable · Compact</span>
-              </div>
-
-            </section>
-
             <section className={section === 'updates' ? '' : 'hidden'} aria-label="Updates">
             <SectionTitle says="See which version is running and when it updates.">Updates</SectionTitle>
-              {/* Same shape as Appearance above — section label, then controls.
+              {/* Same shape as General — section label, then controls.
                   The running version lives HERE and nowhere else in this sheet:
                   it used to sit alone in the footer, and printing it twice inside
                   one 420px panel would invite the reader to check whether the two

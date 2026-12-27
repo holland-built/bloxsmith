@@ -35,7 +35,9 @@ import { MACHINE_TEXT } from './lib/machineText.js'
 import { closeSearch, leaveSearch, openSearch, useSearch } from './lib/openSearch.js'
 import UpdateButton from './components/UpdateButton.jsx'
 import { updateReady, useUpdate } from './lib/updateState.js'
-import ConnStatus, { LastRead, RefreshControl } from './components/ConnStatus.jsx'
+import ConnStatus, { LastRead } from './components/ConnStatus.jsx'
+import RefreshControl from './components/RefreshControl.jsx'
+import { useRefreshChoice } from './lib/refresh.js'
 import VaultGate from './components/VaultGate.jsx'
 import LoadBoundary from './components/LoadBoundary.jsx'
 import { sheetBtn } from './lib/sheetBtn.js'
@@ -75,7 +77,6 @@ const HeaderHelp = lazy(() => import('./components/HeaderHelp.jsx'))
 import { useHashParams } from './lib/hash.js'
 import { followHeader } from './lib/headerHeight.js'
 import { NavIcon } from './components/JobNav.jsx'
-import PartsMenu from './components/PartsMenu.jsx'
 import { movedPart, pagesIn, PARTS, partOf } from './lib/parts.js'
 import { usePageVias } from './lib/api.js'
 import { mergeVia, viaSentence } from './lib/via.js'
@@ -188,7 +189,7 @@ if (import.meta.env?.DEV) {
   if (lost.length) throw new Error(`lib/parts.js must hold every page. Missing: ${lost}`)
 }
 
-// The bottom line's last words: which way the page was read, and why not the MCP.
+// The bottom line: which way the page was read, and why not the MCP.
 function ReadBy() {
   const via = mergeVia(usePageVias())
   if (!via) return null
@@ -297,7 +298,6 @@ export default function App() {
       ? (target?.reason || target?.error || 'Could not read the report setting.') : '',
   }
   const allowed = (id) => (id !== 'health-report' || healthReport.enabled) && pageOn(switches, TABS.find((t) => t.id === id)?.gate || id)
-  const [partsOpen, setPartsOpen] = useState(false)
   const [showAccounts, setShowAccounts] = useState(false)
   const [showHeaderHelp, setShowHeaderHelp] = useState(false)
   const [showBrand, setShowBrand] = useState(false)
@@ -321,7 +321,7 @@ export default function App() {
     !!updateInfo.error &&
     !updateInfo.checkDisabled &&
     !String(updateInfo.current || '').startsWith('dev-')
-  // Something to look at in Settings. The install's own state comes first: a
+  // Something to look at in Settings, said on its button in the left menu. The install's own state comes first: a
   // failed or running install leaves the update still "available", and saying
   // "ready to install" over a failure would be the wrong sentence.
   const settingsNote =
@@ -381,11 +381,11 @@ export default function App() {
   // The Settings switches (lib/groups.js): what is off leaves the menu and the
   // search, and its address says so instead of drawing the page.
   const switches = useGroups()
+  const refresh = useRefreshChoice()
   const shownTabs = TABS.filter((t) => allowed(t.id)).map((t) => ({ ...t, words: PAGE_WORDS[t.id] || '' }))
   // Whether an address the search would open is switched on.
   const opens = (hash) => allowed(hash.split('?')[0])
   const shownParts = PARTS.filter((p) => switches[p.id]).map((p) => ({ ...p, links: pagesIn(p, allowed) }))
-  const foot = useState(null)
   // With Dashboard off, a plain address opens the first part there is.
   const landing = !switches.dashboard && shownParts[0]?.links[0]?.href
   useEffect(() => {
@@ -407,7 +407,7 @@ export default function App() {
   const [, redraw] = useState(0)
   const waits = !allowed(tab) && opened.current === tab && pageHeld()
   // Keep an open job mounted so switching Automation off clears its preview but keeps the answers.
-  const shown = allowed(tab) || waits || ((partsOpen || showAccounts) && tab === 'automate' && opened.current === tab)
+  const shown = allowed(tab) || waits || (showAccounts && tab === 'automate' && opened.current === tab)
   useEffect(() => { opened.current = shown ? tab : '' }, [shown, tab])
   useEffect(() => {
     if (!waits) return undefined
@@ -418,13 +418,7 @@ export default function App() {
 
   const mainRef = useRef(null)
   const settingsBtnRef = useRef(null)
-  const sideSettings = useRef(null)
-  const fromSide = useRef(false)
-  const openSettings = () => {
-    fromSide.current = false
-    setShowAccounts(true)
-  }
-  const focusSettings = () => (fromSide.current || !settingsBtnRef.current?.getClientRects().length ? sideSettings : settingsBtnRef).current?.focus({ preventScroll: true })
+  const focusSettings = () => settingsBtnRef.current?.focus({ preventScroll: true })
   const section = sections.find(group => group.tabs.some(([id]) => id === tab))
   // An item's own page lights up the menu page it belongs to: a zone DNS, a server Servers (UX round 4).
   const navTab = tab === 'dossier' ? itemParent(parseItem(params))?.nav ?? tab : tab
@@ -518,21 +512,19 @@ export default function App() {
           <div className="frame-root calm-frame">
             {/* A button, not a link: the address hash is the router. */}
             <button type="button" className="frame-skip" onClick={() => mainRef.current?.focus()}>Skip to content</button>
-            <CalmNav current={section?.id ?? navTab} allowed={allowed} logo={logo} settingsRef={sideSettings}
-              settings={() => { fromSide.current = true; setShowAccounts(true) }} brand={() => setShowBrand(true)}>
-              <ConnStatus write={write} foot={foot[0]} />
+            <CalmNav current={section?.id ?? navTab} allowed={allowed} logo={logo} settingsRef={settingsBtnRef} note={settingsNote}
+              settings={() => setShowAccounts(true)} brand={() => setShowBrand(true)}>
+              <ConnStatus write={write} />
             </CalmNav>
             <div className="frame-col">
               <header className="calm-top" ref={followHeader}>
                 <div ref={setTitleSlot} style={{ display: 'contents' }} />
+                <span className="top-update"><UpdateButton /></span>
                 <button type="button" className="search" aria-label="Search" aria-keyshortcuts="Meta+K Control+K" onClick={openSearch}><NavIcon name="search" size={16} /><span>Search names, IPs, networks, zones, servers</span><kbd>⌘K</kbd></button>
-                <span id="calm-time" className="updated" />
-                <UpdateButton />
-                <details key={tab}><summary aria-label="Help and settings">•••</summary>
-                  <div className="more-pages">
-                    <div className="frame-tools"><PageHelp anchor={helpAnchor} /><PartsMenu open={partsOpen} setOpen={setPartsOpen} buttonRef={settingsBtnRef} note={settingsNote} onSettings={openSettings} /></div>
-                  </div>
-                </details>
+                {/* One time: the page's own (CalmTime.jsx puts it in #calm-time), or when the account's data last arrived. */}
+                <div className="updated"><span id="calm-time" /><LastRead />{refresh === 'off' && <small>Automatic refresh is off</small>}</div>
+                <RefreshControl />
+                <PageHelp key={tab} anchor={helpAnchor} />
               </header>
               {/* The landing place for focus after a tab change, and the only
                   named region on the page: its name is the tab, so a screen
@@ -544,16 +536,13 @@ export default function App() {
                     {/* Commit the heading with its page. Keep the old heading while a lazy page loads. */}
                     {calm && titleSlot && createPortal(<h1>{calmTitle}</h1>, titleSlot)}
                     {shown || tab === 'health-report' ? <Section section={section} value={selected} allowed={allowed}><Active page={tab} title={activeLabel} pages={shownTabs} healthReport={healthReport} onOpenSettings={section => setShowAccounts(section)} /></Section> : (
-                      <p className="p-5 text-copy text-txt" data-group-off="">This page is switched off. Turn on {offNames(partsFor(TABS.find((t) => t.id === tab)?.gate || tab))} in Parts and settings.</p>
+                      <p className="p-5 text-copy text-txt" data-group-off="">This page is switched off. Turn on {offNames(partsFor(TABS.find((t) => t.id === tab)?.gate || tab))} in Settings.</p>
                     )}
                   </Suspense>
                 </TabErrorBoundary>
                 </TitleSlot>
               </main>
-              <footer className="frame-foot">
-                <div className="frame-read"><LastRead /><RefreshControl /></div>
-                <div className="frame-foot-end"><ReadBy /><span ref={foot[1]} className="frame-may" /></div>
-              </footer>
+              <footer className="frame-foot"><ReadBy /></footer>
             </div>
           </div>
           <Search tabs={shownTabs.filter((t) => !JOB_PAGES.has(t.id))} jobs={searchable} opens={opens} onPick={(id) => { location.hash = id }} />
@@ -581,7 +570,7 @@ export default function App() {
                 </div>
               }
             >
-              <TenantManager initialSection={typeof showAccounts === 'string' ? showAccounts : 'connections'} onClose={() => setShowAccounts(false)} onOpenHelp={openHelpFromSettings} onOpenSetup={() => { setShowAccounts(false); setShowSetup(true) }} />
+              <TenantManager initialSection={showAccounts} onClose={() => setShowAccounts(false)} onOpenHelp={openHelpFromSettings} onOpenSetup={() => { setShowAccounts(false); setShowSetup(true) }} />
             </Suspense>
           </LoadBoundary>
         )}
