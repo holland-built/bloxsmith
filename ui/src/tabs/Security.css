@@ -17,6 +17,7 @@
 .sec-calm .sec-name:hover { text-decoration: underline }
 .sec-calm tr:not(.sec-panel) > td:nth-child(4) { white-space: nowrap; font-variant-numeric: tabular-nums }
 .sec-calm tr:not(.sec-panel) > td:last-child { width: 1%; text-align: right; white-space: nowrap }
+.sec-calm tr:not(.sec-panel) > td.sec-empty:last-child { text-align: left; white-space: normal }
 .sec-calm tr:not(.sec-panel) > td:last-child button { font-weight: 500; min-height: 24px }
 .sec-calm .selected, .sec-calm .sec-panel { background: color-mix(in srgb, var(--color-muted) 5%, transparent) }
 .sec-calm .sec-panel td { padding: 0 16px 16px; border-top: 0; cursor: default }
@@ -52,7 +53,7 @@
 .sec-block:disabled { color: var(--color-muted); cursor: not-allowed; text-decoration: none }
 
 /* Quiet lines under the table. */
-.sec-foot > p, .sec-empty, .sec-note { font-size: var(--text-copy); margin-top: 12px; color: var(--color-muted) }
+.sec-foot > p, .sec-foot > [data-sec-searched] > p, .sec-empty, .sec-note { font-size: var(--text-copy); margin-top: 12px; color: var(--color-muted) }
 .sec-calm td.sec-empty { margin: 0 }
 .sec-other { font-size: var(--text-copy); color: var(--color-muted); margin: 4px 0 0 }
 
