@@ -8,11 +8,7 @@
 .list-tag { margin-left:10px; color:var(--color-muted); font-size:var(--text-copy); font-weight:400; white-space:nowrap }
 /* A finger needs 44px. Doubled, because index.css leaves buttons in tables small. */
 @media (pointer: coarse) { .list-sort.list-sort, .list-pick { min-height:44px } }
-.list-more > button { margin-left:10px }
-.list-links > * + * { margin-left:16px }
-.list-about { display:block; margin:8px 0 0; max-width:80ch }
-.list-about[hidden] { display:none }
-.list-about > span { display:block }
+:is(.list-more,.list-links) > * + * { margin-left:16px }
 .list-status { margin:0 0 12px; color:var(--color-txt) }
 .list-status button { margin-left:6px }
 @media (max-width: 900px) { .list-pick { max-width:100% } }

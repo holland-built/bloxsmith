@@ -14,9 +14,7 @@ import { withSize } from '../lib/sizes.js'
 import { SERVICE_GROUPS, useOwnedServices } from '../lib/services.js'
 import { usePageRequest, setHashParams } from '../lib/hash.js'
 import { cameBack } from '../lib/listPlace.js'
-import { num } from '../lib/measured.js'
 import { sharedRanges, spacesFromOverlaps } from '../lib/networkRows.js'
-import { UTIL_CRIT, UTIL_WARN, utilBand } from '../lib/utilBands.js'
 import { MACHINE_TEXT } from '../lib/machineText.js'
 import { useGroups } from '../lib/groups.js'
 import { useSavedChartPanels } from '../components/useSavedChartPanels.jsx'
@@ -32,7 +30,7 @@ import NetworkList from './NetworkList.jsx'
 import CloudPlan from './CloudPlan.jsx'
 import { useCloudPlan } from '../lib/cloudPlanReads.js'
 import { COULD_NOT_READ, failReason } from '../lib/plainWords.js'
-import { leaseNoMatch, leasesHeadline, leasesShown, readNote } from '../lib/cappedLists.js'
+import { leaseNoMatch, leasesShown, readNote } from '../lib/cappedLists.js'
 import Select from '../components/ax/Select.jsx'
 
 // A single frozen empty array, shared by every `?? NO_ROWS` fallback below.
@@ -125,15 +123,11 @@ export default function Network() {
   const feedDown = !data.loading && data.data == null
   const subnetsStatus = feedDown ? 'error' : meta.subnets
 
-  // Spaces the page already knows: from the overlaps read, and from each
-  // network somebody asked about since. Both lists name them.
+  // The IP spaces the page knows: the overlaps read names them.
   const overlapsRead = overlaps.error ? null : overlaps.data
-  const [learned, setLearned] = useState(NO_ROWS)
-  const onSpace = useCallback((id, space) => setLearned((l) => (l.some(([k]) => k === id) ? l : [...l, [id, space]])), [])
-  const spaces = useMemo(() => new Map([...spacesFromOverlaps(overlapsRead?.groups), ...learned]), [overlapsRead, learned])
+  const spaces = useMemo(() => spacesFromOverlaps(overlapsRead?.groups), [overlapsRead])
   const shared = useMemo(() => sharedRanges(overlapsRead?.groups), [overlapsRead])
 
-  const items = headlines(subnets, totals, subnetsStatus, dhcp)
   const target = hp.focus === 'leases' || hp.lease ? 'network-dhcp-leases'
     : hp.focus === 'overlaps' || hp.overlaps ? 'network-overlaps'
     : hp.focus === 'spaces' ? 'network-ipam-spaces'
@@ -152,7 +146,7 @@ export default function Network() {
       <PanelTabs label="Addresses" charts={savedCharts} target={target} request={JSON.stringify([asked, repeat])} scroll={!back || repeat > 0} tabs={[
         { id: 'networks', name: 'Networks', asked: !target && ['site', 'cloud', 'subnet', 'sort', 'row'].some((k) => hp[k]) && JSON.stringify([asked, repeat]), hiddenTarget: 'network-exhaustion', failed: subnetsStatus === 'error',
           children: <NetworkList panelId="network-exhaustion" hp={asked} subnets={subnets} totals={totals} subnetsStatus={subnetsStatus} loading={data.loading} readFailed={!!data.error} onRetry={data.refetch}
-            at={data.readAtRef.current} oldLine={oldLine} via={dataVia(data.via, 'subnets')} spaces={spaces} shared={shared} onSpace={onSpace} items={items} unusedPaging={[unusedPage, turnPage]} /> },
+            at={data.readAtRef.current} oldLine={oldLine} via={dataVia(data.via, 'subnets')} spaces={spaces} shared={shared} unusedPaging={[unusedPage, turnPage]} /> },
         // Only leases and requests require a deployed DHCP service.
         { id: 'leases', name: 'Leases', hiddenTarget: 'network-dhcp-leases', failed: requestsFailed(dhcpRequests),
           panels: hiddenPanelGroup({ ...SERVICE_GROUPS.dhcp, state: owned, children: [leases, requests] }) },
@@ -160,36 +154,6 @@ export default function Network() {
       ]} />
     </div>
   )
-}
-
-// ---------- headline numbers ----------
-
-// Use the same rows and thresholds as Utilization Distribution.
-// Those rows are meant to hold every subnet at 70% or more, but the server's
-// at-risk pager is capped (dashboard.go atRiskPageCap/RowCap/TimeCap) and sets
-// _totals.degraded when a cap trips. The bands are only called estate-wide
-// when the loaded >= 70 rows reach _totals.subnetsWarn and nothing was capped;
-// otherwise the labels say they count the loaded rows. A feed that is down or
-// loading is a dash, never zero.
-function headlines(subnets, totals, subnetsStatus, dhcp) {
-  const t = totals ?? {}
-  const subOk = subnetsStatus === 'ok' || subnetsStatus === 'empty'
-  const util = subOk ? subnets.map((s) => num(s.util)).filter((u) => u !== null) : []
-  const band = (test) => (subOk ? util.filter(test).length : null)
-  const complete = subOk && t.degraded !== true && Number.isFinite(t.subnetsWarn) &&
-    util.filter((u) => utilBand(u) !== 'ok').length >= t.subnetsWarn
-  const scope = subOk && !complete ? ' (of loaded)' : ''
-  const leases = dhcp.data?.count
-  const leasesOk = !dhcp.loading && (!dhcp.error || !!dhcp.data) && dhcp.data?.status !== 'error' && Number.isFinite(leases)
-  const fmt = (v) => (v == null ? null : v.toLocaleString())
-  const over = band((u) => utilBand(u) === 'crit')
-  const mid = band((u) => utilBand(u) === 'warn')
-  return [
-    { label: 'Networks', value: fmt(subOk && Number.isFinite(t.subnets) ? t.subnets : null) },
-    { label: `≥${UTIL_CRIT}%${scope}`, value: fmt(over) },
-    { label: `${UTIL_WARN}–${UTIL_CRIT - 1}%${scope}`, value: fmt(mid) },
-    { label: 'Leases', ...leasesHeadline(dhcp.data, leasesOk ? leases : null) },
-  ]
 }
 
 // ---------- utilization distribution ----------

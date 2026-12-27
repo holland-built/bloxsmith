@@ -7,7 +7,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import fs from 'node:fs'
 import { countOf } from './plainWords.js'
-import { countPlus, cutAt, dnsSigningWords, leaseNoMatch, leasesHeadline, leasesShown, plusIf } from './cappedLists.js'
+import { countPlus, cutAt, dnsSigningWords, leaseNoMatch, leasesShown, plusIf } from './cappedLists.js'
 
 const read = (p) => fs.readFileSync(new URL(`../tabs/${p}`, import.meta.url), 'utf8')
 const CUT = { status: 'ok', count: 5000, truncated: true, limit: 5000 }
@@ -16,14 +16,6 @@ const WHOLE = { status: 'ok', count: 4999 }
 test('cutAt trusts only a true flag with its limit', () => {
   assert.equal(cutAt(CUT), 5000)
   for (const d of [WHOLE, null, undefined, { truncated: true }, { limit: 5000 }, { truncated: 'yes', limit: 5000 }]) assert.equal(cutAt(d), null)
-})
-
-test('the leases figure is "5,000+" when the list was cut and plain when it was not', () => {
-  assert.equal(leasesHeadline(CUT, 5000).value, '5,000+')
-  assert.match(leasesHeadline(CUT, 5000).tip, /Only the first 5,000 leases were read/)
-  assert.equal(leasesHeadline(WHOLE, 4999).value, '4,999')
-  assert.equal(leasesHeadline(WHOLE, 4999).tip, 'Leases on record from DHCP, in every state.')
-  assert.equal(leasesHeadline(CUT, null).value, null)
 })
 
 test('a search with no match says only the first 5,000 leases were searched', () => {
@@ -65,13 +57,6 @@ async function headlinesOf(page, extra = {}) {
   }
   return pick('headlines', page === 'Dns.jsx' ? { ...libs, signing: pick('signing', {}) } : libs)
 }
-
-test('the Network headline shows "5,000+" leases when cut, "4,999" when not', async () => {
-  const headlines = await headlinesOf('Network.jsx')
-  const leases = (data) => headlines([], {}, 'empty', { data }).find((r) => r.label === 'Leases').value
-  assert.equal(leases(CUT), '5,000+')
-  assert.equal(leases(WHOLE), '4,999')
-})
 
 test('the Zone signing headline is partial when cut, and never Healthy', async () => {
   const headlines = await headlinesOf('Dns.jsx', { ttlChecked: () => true, hasIssues: () => false, SERVICES_LIMIT: 200 })

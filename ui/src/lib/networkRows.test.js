@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { matchingRows } from './evidenceRows.js'
-import { askedUtil, atLeast, filterNetworks, headlineLine, networkRows, PLACE, readLine, sharedRanges, spacesFromOverlaps, tinyFullLine, utilLine } from './networkRows.js'
+import { askedUtil, atLeast, filterNetworks, networkRows, PLACE, readLine, sharedRanges, spacesFromOverlaps, tinyLabel, utilLine } from './networkRows.js'
 import { readPlace, writePlace } from './listPlace.js'
 
 const net = (id, addr, cidr, used, total, util, more = {}) => ({ id, addr, cidr, name: addr, site: '–', used, total, util, cloud: '', ...more })
@@ -67,13 +67,6 @@ test('a partial read says how much was read, and whether the full ones are all t
   assert.equal(readLine(some, undefined), '2 networks read. How many there are in all is not known.')
 })
 
-test('the one-line headline keeps not known apart from none', () => {
-  const items = (a, b, c, d, scope = '') => [{ label: 'Subnets', value: a }, { label: `≥90%${scope}`, value: b }, { label: `70–89%${scope}`, value: c }, { label: 'Leases', value: d }]
-  assert.equal(headlineLine(items('72,414', '1', '0', '5,000+')), '72,414 networks · 1 at 90% or more · 0 at 70–89% · 5,000+ DHCP leases')
-  assert.equal(headlineLine(items('1', null, '2', '1', ' (of loaded)')), '1 network · at 90% or more not known · 2 at 70–89% of those read · 1 DHCP lease')
-  assert.equal(headlineLine(items(null, null, null, '2')), 'Network counts not known · 2 DHCP leases')
-})
-
 test('the list is in its address and comes back from it', () => {
   const at = { find: '10.1', pick: 'site:Dallas', sort: { key: 'free', dir: 'asc' }, shown: 7 }
   const hash = writePlace('#network?minUtil=70&subnet=old', PLACE, at)
@@ -129,12 +122,14 @@ test('a space is named whenever it is known, and a twin that was not loaded stil
   assert.deepEqual(where(net('solo', '10.8.0.0', 24, 1, 254, 0), { spaces, shared }), [undefined, false])
 })
 
-test('full tiny networks left out of the list are counted', () => {
+test('the tiny networks button counts them and says how many are nearly full', () => {
   const tiny = [net('a', '10.0.0.0', 30, 2, 2, 100), net('b', '10.0.0.4', 30, 2, 2, 100)]
   const big = net('c', '10.1.0.0', 24, 249, 254, 98)
-  assert.equal(tinyFullLine([...tiny, big], [big]), '2 of the networks at 90% or more are tiny and are not listed.')
-  assert.equal(tinyFullLine([tiny[0], big], [big]), '1 of the networks at 90% or more is tiny and is not listed.')
-  assert.equal(tinyFullLine([big], [big]), null)
+  const quiet = net('d', '10.0.0.8', 29, 1, 6, 17)
+  assert.equal(tinyLabel([...tiny, big]), 'Show tiny networks (2, nearly full)')
+  assert.equal(tinyLabel([...tiny, quiet, big]), 'Show tiny networks (3, 2 nearly full)')
+  assert.equal(tinyLabel([quiet, big]), 'Show tiny networks (1)')
+  assert.equal(tinyLabel([big]), null)
 })
 
 test('Addresses keeps the linked site exact while searching the network text', () => {

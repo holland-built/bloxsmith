@@ -175,18 +175,6 @@ test('held DNS headlines survive a failed refresh', async () => {
   assert.equal(rows.find((r) => r.key === 'services').value, '1')
 })
 
-test('held DHCP lease headline survives a failed refresh', async () => {
-  const headlines = pageReader('../tabs/Network.jsx', 'headlines', {
-    ...await import('./measured.js'), ...await import('./utilBands.js'), ...await import('./severity.js'),
-    ...await import('./cappedLists.js'),
-  })
-  const error = new Error('refresh failed')
-  const count = (data) => headlines([], {}, 'empty', { data, error }).find((r) => r.label === 'Leases').value
-  assert.equal(count({ status: 'ok', count: 12 }), '12')
-  assert.equal(count({ status: 'error', count: 12 }), null)
-  assert.equal(count(null), null)
-})
-
 // Evaluate the note's actual JSX condition, so an unavailable panel cannot
 // claim to be displaying a held result.
 for (const [page, feed, scope, good, bad] of [

@@ -1,7 +1,7 @@
 import { createPortal } from 'react-dom'
 import TextInput from '../components/ax/TextInput.jsx'
 import ItemLink from '../components/ItemLink.jsx'
-import { ListAbout, ListPick, MoreRows, SortTh } from '../components/ListParts.jsx'
+import { ListPick, MoreRows, SortTh } from '../components/ListParts.jsx'
 import { plainReason } from '../components/ui.jsx'
 import ViaLine from '../components/ViaLine.jsx'
 import { isNoPermission } from '../lib/api.js'
@@ -36,7 +36,7 @@ function ReadTime({ feed }) {
 // `hp` is the address: the text, type and sort asked for (lib/listPlace.js), and
 // `status`, which lists only the servers in one state. `hosts` is the shared
 // read, the only one that says what type each server is.
-export default function ServerList({ panelId, hp, status = '', triage: feed, services, metrics, hosts, maintenance, links, via }) {
+export default function ServerList({ panelId, hp, status = '', triage: feed, services, metrics, hosts, maintenance, via }) {
   const place = useListPlace('infra', PLACE, hp)
   // A refresh that fails keeps the servers being read, and says so.
   const good = !feed.error && ['ok', 'partial'].includes(feed.data?.status)
@@ -72,7 +72,6 @@ export default function ServerList({ panelId, hp, status = '', triage: feed, ser
         <TextInput {...MACHINE_TEXT} placeholder="Filter servers" aria-label="Filter servers" value={place.find} onChange={(e) => place.set({ find: e.target.value })} />
         <ListPick label="Filter by type" all="All types" rows={every} groups={PICKS} place={place} />
         <span data-server-count="">{count}{maintenance && <> · <span className="text-warn">Maintenance ON</span></>}</span>
-        {links}
       </div>
       {status && !loading && <p role="status" data-landing-filter="" className="list-status">{statusLine(status, asked.length, { failed, short: model.truncated || n > every.length })}
         <button type="button" onClick={() => { window.location.hash = 'infra' }}>Clear filter</button></p>}
@@ -101,7 +100,6 @@ export default function ServerList({ panelId, hp, status = '', triage: feed, ser
         <ViaLine via={via} />
         <MoreRows place={place} shown={visible.length} total={rows.length} what="servers" />
       </>}
-      <p className="list-links"><ListAbout panelId={panelId} /></p>
     </div>
   )
 }

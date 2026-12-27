@@ -157,9 +157,11 @@ What it can change: Changes your Infoblox. Choose Reserve next free on a network
 
 1. Type part of a name, address or site in Filter networks. The fullest networks come first.
 2. Press a network's address to open its own page: how full it is, its site and IP space, and Reserve an IP, Add a DHCP range and Edit.
-3. Press a heading to sort by it, and again to turn the order round. The box beside the filter keeps one site or cloud. Show 25 more, Show all and Show tiny networks are under the table.
+3. Press a heading to sort by it, and again to turn the order round. The box beside the filter keeps one site or cloud. Show 25 more, Show all, Show tiny networks and Show unused networks are under the table.
 
-The ••• at the end of a row reserves the next free address, returns one, or shows the network's IP space.
+The ••• at the end of a row reserves the next free address or returns one. To see a network's IP space, open the network. Overlapping network means the same range is in more than one IP space: open it to see which one, and choose Reserve an IP there.
+
+Use is amber from 70% full and red from 90%. A network nobody measured says Not known and stays at the bottom whichever way you sort.
 
 The menu calls this page Addresses. Show unused networks lists networks with no addresses taken apart from the first and last address. It checks IPv4 networks with at least four addresses. While it is on, the list uses its own Next and Previous buttons.
 
@@ -169,7 +171,7 @@ Cloud: planned vs built compares a planned network with discovered cloud network
 
 DHCP Leases lists the addresses devices have borrowed. DHCP Requests counts requests for today and the last 30 complete days. Two servers in a pair can both answer a request, so the count can be higher than the number of devices.
 
-The small /29 to /32 links are hidden unless you tick their box. Full-network warning counts still include them.
+Tiny networks, 8 addresses or fewer (/29 to /32), are hidden until you press Show tiny networks. The button says how many of them are nearly full.
 
 ## DNS
 
@@ -183,7 +185,7 @@ What it can change: Changes your Infoblox. Choose Add record beside a zone, ente
 2. Pick the time period you need in Failed lookups.
 3. Find the zone in the list and press View records to see its records in that DNS view. The zone's name opens its settings.
 
-Zones with a problem come first. Press a heading to sort by it, and again to turn the order round. The box beside the filter keeps one DNS view or cloud.
+Zones with a problem come first. State says what the problem is. Not checked means the zone publishes no cache time, so the checks never ran. Press a heading to sort by it, and again to turn the order round. The box beside the filter keeps one DNS view or cloud.
 
 Compare views, under the list, appears when a zone exists in more than one view. Choose the zone and two views. Press Compare to see missing records and different values or cache times.
 

@@ -6,11 +6,10 @@ import InlineChange from '../components/InlineChange.jsx'
 import { useReadOnly } from '../lib/writeTarget.js'
 import { cutNote, isReverseZone, recordsHref, sharedZones, ttlChecked, ttlValue, zoneListRows, zonesAsked } from '../lib/dnsRows.js'
 import { picked, useListPlace, useListReturn } from '../lib/listPlace.js'
-import { ListAbout, ListPick, MoreRows, SortTh } from '../components/ListParts.jsx'
+import { ListPick, MoreRows, SortTh } from '../components/ListParts.jsx'
 import { Empty, FeedUnavailable, Skeleton } from '../components/ui.jsx'
 import { readNote } from '../lib/cappedLists.js'
 import { cacheTime, COULD_NOT_READ, countOf, failReason, issueWord } from '../lib/plainWords.js'
-import { useGroups } from '../lib/groups.js'
 import { useOnAccountChange } from '../lib/useKept.js'
 import ItemLink from '../components/ItemLink.jsx'
 import { isNoPermission, noPermissionText, useViaScope, ViaScope } from '../lib/api.js'
@@ -53,7 +52,6 @@ function NewRecord({ zone, named, target, close, onApplying }) {
 export default function ZoneList({ panelId, hp, held, failed, loading, readError, onRetry, dnssec, signed, signingFailed, via, oldLine }) {
   const [scope, keyVias] = useViaScope()
   const target = useReadOnly()
-  const { reports } = useGroups()
   const [applying, setApplying] = useState(false)
   const place = useListPlace('dns', PLACE, hp)
   const [open, setOpen] = useState(null)
@@ -127,15 +125,12 @@ export default function ZoneList({ panelId, hp, held, failed, loading, readError
     </table>
     </ViaScope.Provider>}
     <ViaLine via={mergeVia([via, ...keyVias])} />
-    <MoreRows place={place} shown={visible.length} total={rows.length} what="zones" disabled={applying} />
-    {cut && !notSigned && <p>{cutNote(cut)}</p>}
-    <p className="list-links">
+    <MoreRows place={place} shown={visible.length} total={rows.length} what="zones" disabled={applying}>
       {/* Offered only when some zone name is in two or more views. It starts at the first of them in the list. */}
       {shared.size > 0 && <button type="button" aria-expanded={!!comparing} title="The same zone name in two views: see which records differ"
         onClick={() => setComparing(comparing ? null : { id: rows.find(r => shared.has(r.raw.id))?.raw.id })}>Compare views</button>}
-      {reports && <a href="#protected-names">Risky names</a>}
-      <ListAbout panelId={panelId} />
-    </p>
+    </MoreRows>
+    {cut && !notSigned && <p>{cutNote(cut)}</p>}
   </div>
 }
 

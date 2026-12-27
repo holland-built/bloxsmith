@@ -4,7 +4,7 @@ import Button from '../components/ax/Button.jsx'
 import { useEffect, useId, useMemo, useRef } from 'react'
 import { itemCell } from '../components/itemCell.jsx'
 import { COULD_NOT_READ, failReason, hostStatusWord } from '../lib/plainWords.js'
-import { SLOW_COLD_TIMEOUT_MS, useApi } from '../lib/api.js'
+import { useApi } from '../lib/api.js'
 import { dataVia, mergeVia } from '../lib/via.js'
 import { dnsHosts, healthMetric, hostLoadRows, hostMetricText, NOT_CHECKED, splitPerHost } from '../lib/dnsHealth.js'
 import { sliceState } from '../lib/data.js'
@@ -113,11 +113,6 @@ export default function Infra() {
   const jobs = useFeedWords(useApi('/api/csp/jobs', { poll: 15000, live: true }))
   const dfp = useFeedWords(useApi('/api/csp/dfp', { poll: 30000 }))
   const maint = useApi('/api/csp/maintenance', { poll: 60000 })
-  // The Assets page's own count, so the tile and the page it opens say the
-  // same number. It read /api/csp/discovery-status, a different Infoblox
-  // table, and showed 7 beside the Assets page's 2 (GUI audit R3-B3). Same
-  // slow-read budget as the Assets page (see its comment).
-  const discovery = useApi('/api/csp/asset-filters', { poll: 60000, coldMs: SLOW_COLD_TIMEOUT_MS })
   // The DNS/DHCP/Security service rollup. Registered since the Go rewrite and
   // called by nothing until #152: no panel anywhere showed it, and
   // /api/service-inventory — the same underlying detail_services read — was used
@@ -205,9 +200,7 @@ export default function Infra() {
         target={servicesAsked ? 'infra-service-health' : hostStatus ? 'infra-host-inventory' : null} scroll={!back || repeat > 0} tabs={[
           { id: 'servers', name: 'Servers', failed: unread(hostTriage), hiddenTarget: 'infra-host-inventory', asked: !servicesAsked && (downService || hp.find || hp.type || hp.sort) && JSON.stringify([hp, repeat]), children: <>
             {downService && <ServicesDown key={downService} service={downService} feed={svcHealth} />}
-            <ServerList panelId="infra-host-inventory" hp={hp} status={hostStatus} triage={hostTriage} services={svcHealth} metrics={hostMetrics} hosts={hosts} maintenance={maintOk && maintEnabled} via={mergeVia([hostTriage.via, dataVia(data.via, 'hosts')])}
-              links={<><a href="#assets">Discovered devices</a><a href="#infra?focus=service-status">Service health</a></>} />
-            <p className="text-copy"><Discovered feed={discovery} /></p>
+            <ServerList panelId="infra-host-inventory" hp={hp} status={hostStatus} triage={hostTriage} services={svcHealth} metrics={hostMetrics} hosts={hosts} maintenance={maintOk && maintEnabled} via={mergeVia([hostTriage.via, dataVia(data.via, 'hosts')])} />
           </> },
           { id: 'health', name: 'Health', failed: servicesUnread(svcHealth) || unread(jobs) || unread(onprem) || unread(dfp) || (hostsStatus === 'error' ? NOT_READ : staleText(data) ?? staleText(hostMetrics) ?? staleText(dnsHealth) ?? ((metricsUnread(hostMetrics) || unread(dnsHealth)) && PART_READ)), panels: [health, statusPanel, jobsPanel, apps, proxies] },
         ]} />
@@ -237,14 +230,6 @@ function servicesUnread(feed) {
 }
 
 // An unfinished read differs from both a failed read and an empty inventory.
-function Discovered({ feed }) {
-  const { data, error, loading } = feed
-  const stale = staleText(feed)
-  const count = loading && !data ? 'checking'
-    : error || data?.availability === 'error' || typeof data?.total !== 'number' ? 'not known' : data.total.toLocaleString()
-  return <><a data-inline-control="" className="text-link underline underline-offset-2" href="#assets">Discovered devices</a>: {count}{stale && `. ${stale}`}.</>
-}
-
 // ---------- services that are down (Overview's landing) ----------
 
 const SERVICE_DOWN_COLUMNS = [

@@ -124,27 +124,13 @@ export function networkCount({ shown, matching = shown, total, full }) {
   return full ? `${head} · ${n(full)} nearly full` : head
 }
 
-/** How many networks at 90% or more the list leaves out because they are tiny. */
-export function tinyFullLine(subnets, listed) {
-  const full = (list) => list.filter((s) => (num(s.util) ?? -1) >= UTIL_CRIT).length
-  const out = full(subnets) - full(listed)
-  if (out <= 0) return null
-  return `${n(out)} of the networks at ${UTIL_CRIT}% or more ${out === 1 ? 'is tiny and is' : 'are tiny and are'} not listed.`
-}
-
-const FULL = `at ${UTIL_CRIT}% or more`
-const FILLING = `at ${UTIL_WARN}–${UTIL_CRIT - 1}%`
-const WORDS = [['network', 'networks'], [FULL, FULL], [FILLING, FILLING], ['DHCP lease', 'DHCP leases']]
-/** The headline numbers (Network.jsx headlines) as one line. */
-export function headlineLine(items) {
-  // Nothing read: said once, not once for each of the three network counts.
-  const unread = items.slice(0, 3).every(({ value }) => value == null)
-  const line = (unread ? items.slice(3) : items).map(({ label, value }, i) => {
-    const [one, many] = WORDS[unread ? i + 3 : i]
-    if (value == null) return `${many} not known`
-    return `${value} ${value === '1' ? one : many}${label.includes('(of loaded)') ? ' of those read' : ''}`
-  })
-  return [...(unread ? ['Network counts not known'] : []), ...line].join(' · ')
+/** The button for the tiny networks the list leaves out, or null for none. It
+ *  says how many are nearly full: a full network is never hidden silently. */
+export function tinyLabel(subnets) {
+  const tiny = subnets.filter((s) => (Number(s.cidr) || 0) > 28)
+  if (!tiny.length) return null
+  const full = tiny.filter((s) => (num(s.util) ?? -1) >= UTIL_CRIT).length
+  return `Show tiny networks (${n(tiny.length)}${full ? `, ${full === tiny.length ? '' : `${n(full)} `}nearly full` : ''})`
 }
 
 /** The networks with every word typed, in one site or cloud when one is picked. */
