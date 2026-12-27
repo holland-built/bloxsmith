@@ -114,6 +114,8 @@ function History({ who }) {
   const band = useMemo(() => notability(peopleRows, { truncated: peopleCut }), [peopleRows, peopleCut])
   const peopleState = feedState({ payload: people.data, loading: people.loading, rowsInWindow: peopleRows })
   const peopleOld = !!people.error && (peopleState === 'ok' || peopleState === 'empty')
+  // A read that failed says nothing about what is left, even with an older answer still here.
+  const peopleFailed = peopleState === 'unavailable' || !!people.error
   const peopleRefused = !people.error && people.data?.permission_denied === true
   const peopleCap = peopleCapNotice(people.data, peopleRows.length)
   // A count tile that was pressed lists the changes it counted, from the same
@@ -162,7 +164,7 @@ function History({ who }) {
         {!yesterday && !picked && state !== 'loading' && state !== 'unavailable' && win.capped
           && <Tip tip={cap.capped ? win.tip : 'Some changes may be missing.'} data-changes-window="" className="chg-window">{win.text}</Tip>}
         {/* A pressed count lists the people read, so the day choice says whether that read was cut off, not the main one. */}
-        <DaySwitch yesterday={yesterday} partial={!yesterday && (picked ? peopleCut || peopleState === 'unavailable' : win.capped && state !== 'loading' && (state !== 'unavailable' || standIn))} />
+        <DaySwitch yesterday={yesterday} partial={!yesterday && (picked ? peopleCut || peopleFailed : win.capped && state !== 'loading' && (state !== 'unavailable' || standIn))} />
         {!yesterday && <>
           {/* The live regions are rendered in every state, empty, and filled when
               the answer lands: one inserted already carrying its text is
@@ -195,7 +197,7 @@ function History({ who }) {
         {/* A pressed count lists the rows of the read it counted, whatever the
             main list's own read is doing, so a count never opens an empty list. */}
         {picked ? (listed === 0
-          ? peopleState === 'unavailable' ? <p className="calm-none">Changes by people couldn&apos;t be read. <button type="button" className="text-link" onClick={() => setPick('')}>Show everything</button></p>
+          ? peopleFailed ? <p className="calm-none">Changes by people couldn&apos;t be read. <button type="button" className="text-link" onClick={() => setPick('')}>Show everything</button></p>
           : <p className="calm-none">None left in the list. <button type="button" className="text-link" onClick={() => setPick('')}>Show everything</button></p>
           : <>
             <p data-changes-picked=""><button type="button" className="text-link" onClick={() => setPick('')}>Showing {PICK_WORDS[pick]} · Show everything</button></p>

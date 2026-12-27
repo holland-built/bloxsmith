@@ -231,6 +231,22 @@ test('runInsidePlan: a container that changed for another reason (made flag flip
   assert.ok(!out[1].note.includes('Undo all'))
 })
 
+test('runInsidePlan: a container renamed, or moved to another IP space, after the confirmation is not deleted', async () => {
+  const was = { value: '10.241.0.0/16', name: 'lab', scope: 'Corporate', scope_id: 'ipam/ip_space/c' }
+  for (const now of [{ ...was, value: '10.241.0.0/17' }, { ...was, name: 'prod' }, { ...was, scope: 'Lab' }, { ...was, scope_id: 'ipam/ip_space/other' }]) {
+    const w = bumping()
+    const named = async (kind, id) => { const r = await w.check(kind, id); if (id === w.S) r.data.item = w.calls.includes(`delete ${w.B}`) ? now : was; return r }
+    const p = await planInside({ kind: 'ip_space', id: w.S }, named)
+    const out = await runInsidePlan(p.rows, deps(w, { check: named }))
+    assert.deepEqual(out.map((r) => r.result), ['deleted', 'changed'], JSON.stringify(now))
+    assert.match(out[1].note, /its name, or the IP space or DNS view it is in, is not the one you confirmed/)
+    assert.ok(!w.calls.includes(`delete ${w.S}`))
+    // Try the rest again shows it under its new name, to be confirmed again.
+    const re = await replanInside({ kind: 'ip_space', id: w.S }, named, out)
+    assert.deepEqual(re.extra.map((r) => r.id), [w.S])
+  }
+})
+
 test('runInsidePlan: the changed note points at Try the rest again, not Undo all', async () => {
   const w = bumping()
   const p = await planInside({ kind: 'ip_space', id: w.S }, w.check)

@@ -1,6 +1,6 @@
 import { test, expect } from './fixtures';
 import type { Page, Route } from '@playwright/test';
-import { FIXED_NOW, HOST_TRIAGE, installBaselineWorld } from './page-fixtures';
+import { FIXED_NOW, HOST_TRIAGE, installBaselineWorld, recordItem } from './page-fixtures';
 import { openEvent } from './block-helpers';
 
 // UX round 5, the owner's picks in mockups/r4: A 1 (Delete goes inside a •••
@@ -16,7 +16,7 @@ const json = (route: Route, body: unknown) => route.fulfill({ status: 200, conte
 const HERE = 'baseline-tenant/-';
 
 type Sent = { kind: string; id: string; dry: boolean; confirm?: string; account?: string };
-type Item = { value: string; name: string; where: string; scope: string; scope_id: string };
+type Item = { value: string; name: string; where: string; scope: string; scope_id: string; type?: string; data?: string };
 // What Infoblox holds, by id. A test changes an entry to make the item change.
 const held = (): Record<string, Item> => ({
   'ipam/subnet/n1': { value: '10.30.0.0/24', name: 'hq-floor3-users', where: 'IP space', scope: 'Corporate', scope_id: 'ipam/ip_space/corp' },
@@ -148,8 +148,8 @@ test('A 1: a network whose IP space has no known name cannot be deleted, and its
 });
 
 // Another browser tab moved Bloxsmith to another account.
-async function switchAccount(page: Page) {
-  await page.route('**/api/vault/write-target*', (r) => json(r, { known: true, writable: true, tenant: 'other-tenant/-', label: 'Other Tenant' }));
+async function switchAccount(page: Page, tenant = 'other-tenant/-') {
+  await page.route('**/api/vault/write-target*', (r) => json(r, { known: true, writable: true, tenant, label: tenant }));
   await page.evaluate(() => window.dispatchEvent(new Event('bx:tenant-changed')));
 }
 
@@ -318,6 +318,73 @@ test('B 1: without a total from Infoblox the records count says at least', async
   await expect(count).toHaveText('Showing 25 of 60 records');
 });
 
+const RECORDS_AT = '/#automate?job=records&zone=corp.example.com&view=dns%2Fview%2Fv1&zone_id=dns%2Fauth_zone%2Fz1';
+/** The zone's records with a Delete that works on made-up items: `count` of them, read 200 at a time. */
+async function recordsPage(page: Page, count: number) {
+  await installBaselineWorld(page);
+  let all = Array.from({ length: count }, (_, i) => rec(i));
+  const items: Record<string, Item> = Object.fromEntries(all.map((x) => [x.id, recordItem(x, 'corp.example.com', 'internal', 'dns/view/v1')]));
+  const sent = await writable(page, { items });
+  await page.route('**/api/dns/zones*', (r) => json(r, { views: [{ id: 'dns/view/v1', name: 'internal' }], zones: [{ id: 'dns/auth_zone/z1', fqdn: 'corp.example.com.', name: 'corp.example.com.', view: 'dns/view/v1' }] }));
+  await page.route('**/api/dns/records?*', (r) => {
+    const gone = new Set(sent.filter((b) => !b.dry).map((b) => b.id));
+    all = all.filter((x) => !gone.has(x.id));
+    const q = new URL(r.request().url()).searchParams;
+    const found = all.filter((x) => !q.get('name') || x.name_in_zone === q.get('name'));
+    const from = Number(q.get('_offset') || 0);
+    return json(r, { records: found.slice(from, from + 200), total: found.length, limit: 200 });
+  });
+  await page.goto(RECORDS_AT);
+  const list = page.getByRole('region', { name: 'Records', exact: true });
+  const ask = async (name: string) => {
+    const row = list.locator('[data-record-row]').filter({ hasText: name });
+    await row.getByRole('button', { name: 'Edit', exact: true }).click();
+    await row.getByRole('button', { name: 'Delete', exact: true }).click();
+    return row;
+  };
+  return { list, items, sent, ask };
+}
+
+test('a record\'s confirm step says the type, name and DNS view its check found', async ({ page }) => {
+  const { items, ask } = await recordsPage(page, 3);
+  // The value changed between the list and the check: the step shows the one the code is for.
+  items['dns/record/r1'].data = '10.99.0.1';
+  const row = await ask('host-001');
+  const step = row.getByRole('group', { name: /This deletes/ });
+  await expect(step).toContainText('This deletes A host-001 -> 10.99.0.1');
+  await expect(step).toContainText('host-001.corp.example.com');
+  await expect(step).toContainText('internal');
+});
+
+for (const [what, over, said] of [
+  ['name', { value: 'mail.corp.example.com.' }, 'it is now mail.corp.example.com., not host-001.corp.example.com'],
+  ['type', { type: 'CNAME' }, 'its type is now CNAME, not A'],
+  ['DNS view', { scope: 'external', scope_id: 'dns/view/v2' }, 'its DNS view is now external, not internal'],
+] as const) {
+  test(`a record whose ${what} is not the one pressed has no confirm step, and says what changed`, async ({ page }) => {
+    const { list, items, sent, ask } = await recordsPage(page, 3);
+    Object.assign(items['dns/record/r1'], over);
+    await ask('host-001');
+    await expect(list.getByText(said)).toBeVisible();
+    await expect(list.getByRole('button', { name: 'Confirm delete' })).toHaveCount(0);
+    expect(sent.filter((b) => !b.dry)).toEqual([]);
+  });
+}
+
+test('the records total goes down after a delete, past the first page too', async ({ page }) => {
+  const { list, ask } = await recordsPage(page, 230);
+  const count = list.locator('[data-record-count]');
+  const more = list.getByRole('button', { name: 'Show 25 more' });
+  await expect(count).toHaveText('Showing 25 of 230 records');
+  for (let shown = 50; shown <= 225; shown += 25) { await more.click(); await expect(count).toHaveText(`Showing ${shown} of 230 records`); }
+  const row = await ask('host-004');
+  await row.getByRole('button', { name: 'Confirm delete' }).click();
+  await expect(count).toHaveText('Showing 225 of 229 records');
+  await more.click();
+  await expect(count).toHaveText('Showing 229 of 229 records');
+  await expect(more).toHaveCount(0);
+});
+
 const insight = (i: number) => ({ insight_id: `ins-${i}`, name: `Baseline insight ${String(i).padStart(2, '0')}`, severity: i < 10 ? 'Critical' : 'High', status: 'Needs Review', total_assets: 1, total_events: 5 + i, date_created: '2025-12-30T00:00:00Z' });
 
 test('B 1: threat insights lead the Threats tab, 25 rows without a scroll box, with the charts below them', async ({ page }) => {
@@ -364,6 +431,26 @@ test('B 1: the threat insights count says at least when Infoblox gives no total,
   await expect(count).toHaveText('Showing 10 of at least 10 threat insights');
 });
 
+test('a threat insights search over part of the list says so instead of no match', async ({ page }) => {
+  await page.clock.setFixedTime(FIXED_NOW);
+  await installBaselineWorld(page);
+  let total: number | undefined = 312;
+  await page.route('**/api/insights-v2', (r) => json(r, { data: Array.from({ length: 60 }, (_, i) => insight(i)), total }));
+  const panel = page.locator('[data-panel-id="security-threat-insights"]');
+  for (const [given, said] of [
+    [312, 'No threat insights match in the 60 read. There may be more in Infoblox.'],
+    [undefined, 'No threat insights match in the 60 read. There may be more in Infoblox.'],
+    [60, 'No threat insights match'],
+  ] as const) {
+    total = given;
+    await page.goto('about:blank');
+    await page.goto('/#security?tab=threats');
+    await page.getByRole('tab', { name: /^Threats/ }).click();
+    await panel.getByLabel('Filter threat insights').fill('nothing like this');
+    await expect(panel.getByText(said, { exact: true })).toBeVisible();
+  }
+});
+
 // ---- leftovers from round 4 ----
 
 const agoIso = (ms: number) => new Date(Date.now() - ms).toISOString();
@@ -400,6 +487,31 @@ test('History: when changes by people cannot be read while their view is open, i
   await expect(page.locator('[data-changes-picked]')).toBeVisible();
   fail = true;
   await page.getByRole('button', { name: 'Refresh now' }).click();
+  await expect(page.locator('.calm-none')).toContainText("Changes by people couldn't be read.");
+  await expect(page.getByText('None left in the list')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Last 24 hours (partial)', exact: true })).toBeVisible();
+});
+
+test('History: a failed read of changes by people never says none are left', async ({ page }) => {
+  await page.clock.install({ time: FIXED_NOW });
+  await installBaselineWorld(page);
+  const ago = (min: number) => new Date(FIXED_NOW.getTime() - min * 60_000).toISOString();
+  const automatic = [change({ id: 'a1', ts: ago(5), resource_name: 'net-1' })];
+  // One change by a person, a few minutes before it is older than 24 hours.
+  const people = [change({ id: 'p1', ts: ago(24 * 60 - 3), user: 'pat@example.com', who_kind: 'person', who_role: '', resource: 'roamingdevice' })];
+  let fail = false;
+  await page.route('**/api/csp-audit*', (route) => {
+    if (!route.request().url().includes('kind=people')) return json(route, { count: 1, rows: automatic, status: 'ok', truncated: false });
+    return fail ? route.fulfill({ status: 502, json: { error: 'down' } }) : json(route, { count: 1, rows: people, status: 'ok', truncated: false });
+  });
+  await page.goto('/#history');
+  await page.locator('[data-changes-people-pick]').click();
+  await expect(page.locator('[data-changes-picked]')).toBeVisible();
+  fail = true;
+  await page.getByRole('button', { name: 'Refresh now' }).click();
+  await expect(page.locator('[data-changes-people-old]')).toBeVisible();
+  // The one change passes 24 hours, so the list empties while its read is failing.
+  await page.clock.runFor(5 * 60_000);
   await expect(page.locator('.calm-none')).toContainText("Changes by people couldn't be read.");
   await expect(page.getByText('None left in the list')).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Last 24 hours (partial)', exact: true })).toBeVisible();
@@ -461,6 +573,17 @@ test('4: the line about the blocked request goes when the account changes', asyn
   await page.reload();
   await expect(page.locator('[data-website-check]')).toBeVisible();
   await expect(page.locator('[data-site-prior]')).toHaveCount(0);
+});
+
+test('4: the line about the blocked request stays gone when the first account is picked again', async ({ page }) => {
+  await blockedLookup(page);
+  await switchAccount(page);
+  await expect(page.locator('[data-site-prior]')).toHaveCount(0);
+  await switchAccount(page, HERE);
+  await expect(page.locator('[data-website-check]')).toBeVisible();
+  await page.waitForTimeout(500);
+  await expect(page.locator('[data-site-prior]')).toHaveCount(0);
+  await expect(page).toHaveURL(/#dossier\?q=5243c6bf5eeac091\.com\.$/);
 });
 
 test('4: a website looked up from a blocked request says it was blocked, by which policy and when, and Block is a plain button', async ({ page }) => {

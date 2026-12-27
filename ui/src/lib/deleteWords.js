@@ -19,7 +19,7 @@ const BLANKS = new Set(['', '—', '–', '-'])
 const clean = (v) => (v == null ? '' : String(v).trim())
 const cap = (s) => s[0].toUpperCase() + s.slice(1)
 
-export function deleteEntry({ kind, q, id, scope, scopeId, name, off }) {
+export function deleteEntry({ kind, q, id, scope, scopeId, name, recordType, off }) {
   const type = TYPES[kind]
   const value = clean(q)
   if (!type || !clean(id) || BLANKS.has(value)) return null
@@ -34,7 +34,7 @@ export function deleteEntry({ kind, q, id, scope, scopeId, name, off }) {
     ask: { lead: `Delete ${word} ${value}${clean(name) ? ` (${clean(name)})` : ''}`, where, scope: said },
     yes: `Delete ${thing}${where ? ` in ${said}` : ''}`,
     done: `${cap(word)} ${value}${where ? ` in ${where} ${said}` : ''} was deleted.`,
-    from: { kind, value, scope: said, scopeId: clean(scopeId), name: clean(name) },
+    from: { kind, value, scope: said, scopeId: clean(scopeId), name: clean(name), recordType: clean(recordType) },
     ...(WHERE[kind] && !where ? { off: off || `Its ${WHERE[kind]} is not known, so it cannot be deleted here` } : {}),
   }
 }
@@ -52,8 +52,9 @@ export function checkedEntry(entry, check) {
   const changed = []
   if (!same(now.value, from.value)) changed.push(`it is now ${clean(now.value)}, not ${from.value}`)
   if (from.kind === 'network' && clean(now.name) !== from.name) changed.push(`its name is now ${clean(now.name) || 'blank'}, not ${from.name || 'blank'}`)
-  if (where && clean(now.scope) !== from.scope) changed.push(`its ${where} is now ${clean(now.scope)}, not ${from.scope}`)
-  else if (where && from.scopeId && clean(now.scope_id) !== from.scopeId) changed.push(`it is now in another ${where} called ${from.scope}`)
+  if (from.recordType && clean(now.type) !== from.recordType) changed.push(`its type is now ${clean(now.type) || 'blank'}, not ${from.recordType}`)
+  if (where && from.scope && clean(now.scope) !== from.scope) changed.push(`its ${where} is now ${clean(now.scope)}, not ${from.scope}`)
+  else if (where && from.scopeId && clean(now.scope_id) !== from.scopeId) changed.push(from.scope ? `it is now in another ${where} called ${from.scope}` : `it is now in ${where} ${clean(now.scope)}`)
   if (changed.length) return { stop: `This ${word} is not as you picked it: ${changed.join(', and ')}. Nothing was deleted. Refresh the page to see it as it is now.` }
   return { entry: deleteEntry({ kind: from.kind, q: now.value, id: entry.id, scope: now.scope, scopeId: now.scope_id, name: from.kind === 'network' ? now.name : '' }) }
 }

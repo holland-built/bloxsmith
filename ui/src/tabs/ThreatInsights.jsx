@@ -62,7 +62,7 @@ export default function ThreatInsights({ panelId, feed }) {
         onChange={e => { setFilter(e.target.value); setCount(AT_ONCE) }} className={`${FIELD_CLS} w-[150px]`} />}>
       {feed.loading ? <Skeleton h={220} /> : feed.error || !Array.isArray(rows) ? (
         <FeedUnavailable label="Couldn't load Threat insights" reason={feed.data?.unavailable || feed.error?.message} onRetry={() => feed.refetch()} />
-      ) : !rows.length ? <Empty>No threat insights found</Empty> : !shown.length ? <Empty>No threat insights match</Empty> : (
+      ) : !rows.length ? <Empty>No threat insights found</Empty> : !shown.length ? <Empty>No threat insights match{whole ? '' : ` in the ${rows.length.toLocaleString('en-US')} read. There may be more in Infoblox.`}</Empty> : (
         <>
           <DataTable rows={shown} columns={columns} maxHeight={null} limit={count} onRowClick={r => select(row === r ? null : keyOf(r))} />
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2 mt-3 text-copy">

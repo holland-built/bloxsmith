@@ -1,6 +1,6 @@
 import { pickOption } from './pick-option';
 import { test, expect } from './fixtures';
-import { openTask, installBaselineWorld } from './page-fixtures';
+import { openTask, installBaselineWorld, recordItem } from './page-fixtures';
 import { startJob } from './wizard-helpers';
 import type { Page, Route } from '@playwright/test';
 
@@ -64,7 +64,7 @@ function stubDelete(page: Page, body: Json) {
   return page.route('**/api/made/delete', (route: Route) => {
     const b = route.request().postDataJSON();
     return b.dry
-      ? route.fulfill({ json: { ok: true, dry_run: true, label: b.id, made: false, changed: false, gone: false, blocked: '', confirm: 'c' } })
+      ? route.fulfill({ json: { ok: true, dry_run: true, label: b.id, item: recordItem({ name_in_zone: 'www', type: 'A', dns_rdata: '192.0.2.10' }), made: false, changed: false, gone: false, blocked: '', confirm: 'c' } })
       : route.fulfill({ json: body });
   });
 }

@@ -30,6 +30,7 @@ import { MACHINE_TEXT } from '../lib/machineText.js'
 import FilterSelect from '../components/FilterSelect.jsx'
 import { EDITABLE_RTYPES } from '../lib/itemActions.js'
 import { isReverseZone, pickedZone, zoneName, zoneOptions } from '../lib/zoneOptions.js'
+import { checkedEntry, deleteEntry } from '../lib/deleteWords.js'
 import { readLast, saveLast, stillThere } from '../lib/lastAllocate.js'
 import { tokenFetch } from '../lib/authFetch.js'
 import { useWriteFlow } from '../lib/writeFlow.js'
@@ -569,22 +570,31 @@ function pagedRows(list, key) {
   return [...(list.api.data?.[key] ?? []), ...list.extra.rows].filter((x) => !seen.has(x.id) && seen.add(x.id))
 }
 
+// The newest answer's total: only the first page is read again after a delete,
+// so its total then replaces the one a later page brought before it.
+function pagedTotal({ api, extra }) {
+  const newest = extra.data && extra.first === api.data ? extra.data : api.data ?? extra.data
+  return newest?.total != null ? Number(newest.total) : null
+}
+
 function pagedHasMore(list, shown) {
   const last = list.extra.data ?? list.api.data
   if (!last) return false
-  if (last.total != null) return shown < last.total
+  const total = pagedTotal(list)
+  if (total != null) return shown < total
   return last.truncated === true
 }
 
 function showMore(list, key, shown) {
   const { url, setMore } = list
+  const first = list.api.data // the first page as it was when this page was asked for
   setMore((m) => ({ ...(m.url === url ? m : { rows: [], data: null }), url, busy: true, error: null }))
   fetch(`${url}&_offset=${shown}`, { cache: 'no-store' })
     .then(async (r) => {
       const j = await r.json().catch(() => ({}))
       if (r.status === 401 || r.status === 403) throw new Error(NO_PERMISSION)
       if (!r.ok || j.error) throw new Error(j.error || failureText(r.status, 'load more rows'))
-      setMore((m) => (m.url === url ? { ...m, rows: [...m.rows, ...(j[key] ?? [])], data: j, busy: false } : m))
+      setMore((m) => (m.url === url ? { ...m, rows: [...m.rows, ...(j[key] ?? [])], data: j, first, busy: false } : m))
     })
     .catch((e) => setMore((m) => (m.url === url ? { ...m, busy: false, error: String(e?.message || e) } : m)))
 }
@@ -625,7 +635,7 @@ function RowsMore({ rows, list, shown, loaded, word }) {
   const data = list.extra.data ?? list.api.data
   const more = shown < loaded || list.canMore
   // truncated: false is the server's word that the rows read are all of them.
-  const total = data?.total != null ? Number(data.total) : data?.truncated === false ? loaded : null
+  const total = pagedTotal(list) ?? (data?.truncated === false ? loaded : null)
   const n = total ?? loaded
   const all = `${n.toLocaleString('en-US')} ${n === 1 ? word.replace(/s$/, '') : word}`
   const said = total != null ? `Showing ${shown.toLocaleString('en-US')} of ${all}`
@@ -690,7 +700,8 @@ export function ManageRecordsPanel({ start = {}, ro = false }) {
   const change = useListChange('records')
   const zoneRow = zones.find((z) => z.id === zoneId)
   const zoneSaid = zoneRow ? bare(zoneName(zoneRow)) : start.zone_name || zoneId
-  const viewSaid = zonesApi.data?.views?.find((v) => v.id === zoneRow?.view)?.name || zoneRow?.view
+  const viewName = zonesApi.data?.views?.find((v) => v.id === zoneRow?.view)?.name
+  const viewSaid = viewName || zoneRow?.view
   const recordSaid = (row) => `${row.name_in_zone || '@'} ${row.type} in ${zoneSaid}`
   const whereFacts = (row) => [['DNS zone', zoneSaid], viewSaid && ['DNS view', viewSaid], ['Name', row.name_in_zone || '@'], ['Type', row.type]]
   const list = { ...paged, canMore: pagedHasMore(paged, records.length), more: () => showMore(paged, 'records', records.length) }
@@ -963,7 +974,6 @@ export function ManageRecordsPanel({ start = {}, ro = false }) {
             if (j) { patchMore(paged, row.id); recordsApi.refetch() }
             return
           }
-          const nm = fresh.name_in_zone || '@'
           // The one "are you sure": says whether Bloxsmith made it.
           return checkDelete('dns_record', row.id).then((c) => {
             if (run !== checkRef.current) return
@@ -972,9 +982,16 @@ export function ManageRecordsPanel({ start = {}, ro = false }) {
               setDeleteError(c.data?.blocked || c.data?.error || "Couldn't check that record, so it wasn't deleted. Try again.")
               return
             }
+            // The words come from the check that gave the code, not the read
+            // before it, and a record that is not the one pressed stops here.
+            const is = c.data?.item
+            const zoneKnown = zoneRow || start.zone_name
+            const { stop } = checkedEntry(deleteEntry({ kind: 'record', q: zoneKnown ? [row.name_in_zone, zoneSaid].filter(Boolean).join('.') : is?.value || row.name_in_zone || '@',
+              id: row.id, scope: viewName, scopeId: zoneRow?.view, recordType: row.type }), c.data)
+            if (stop) { closeConfirm(); setDeleteError(stop); return }
             confirmRef.current = c.data
-            setArmLabel(`${whoMade(c.data)} This deletes ${fresh.type} ${nm} -> ${fresh.dns_rdata}`)
-            setArmed(fresh)
+            setArmLabel(`${whoMade(c.data)} This deletes ${is.type} ${row.name_in_zone || '@'} -> ${is.data}`)
+            setArmed({ ...fresh, item: is })
             setArmedId(row.id)
           })
         })
@@ -1105,7 +1122,7 @@ export function ManageRecordsPanel({ start = {}, ro = false }) {
                     {isArmed && (
                       <div className="flex flex-col">
                         <ConfirmStep warn takeFocus yesLabel="Confirm delete" yesDisabled={!!ro || change.stuck} note={ro ? `${ro}, so the final Delete is off.` : undefined}
-                          extra={<Facts items={[...whereFacts(armed), ['Value', orNone(armed.dns_rdata)], ['TTL', ttlSaid(armed.ttl)], ['Comment', orNone(armed.comment)], ['What is removed', 'Only this DNS record']]} />}
+                          extra={<Facts items={[['DNS zone', zoneSaid], ['DNS view', armed.item.scope], ['Name', bare(armed.item.value)], ['Type', armed.item.type], ['Value', orNone(armed.item.data)], ['TTL', ttlSaid(armed.ttl)], ['Comment', orNone(armed.comment)], ['What is removed', 'Only this DNS record']]} />}
                           onYes={() => confirmDeleteRow(row)} onCancel={() => closeConfirm()}>
                           {armLabel}
                         </ConfirmStep>
@@ -1318,7 +1335,7 @@ export function ManageAddressesPanel({ start = {}, ro = false }) {
       })
   }
 
-  const note = truncNote(paged.extra.data ?? addressesApi.data, addresses)
+  const note = truncNote(addressesApi.data && { ...(paged.extra.data ?? addressesApi.data), total: pagedTotal(paged) }, addresses)
 
   if (change.switched) return <ChangeLeft change={change} onClose={change.clear} />
 

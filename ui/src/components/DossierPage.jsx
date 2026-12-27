@@ -1035,6 +1035,8 @@ function SearchPage({ params }) {
     // Out of the address too, so a reload does not bring it back.
     window.history.replaceState(window.history.state, '', `#dossier?q=${encodeURIComponent(typed)}`)
   }
+  // Another account is in use: the line goes for good, so switching back does not bring it back.
+  useEffect(() => { if (here && params.account !== here) dropPrior() }, [here]) // eslint-disable-line react-hooks/exhaustive-deps
   // A Delete picked in the ••• menu: its step shows until it is closed, the search changes or another account is in use.
   const [del, setDel] = useState(null)
 

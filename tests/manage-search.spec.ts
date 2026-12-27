@@ -1,6 +1,6 @@
 import { pickOption } from './pick-option';
 import { test, expect } from './fixtures';
-import { installBaselineWorld, openTask } from './page-fixtures';
+import { installBaselineWorld, openTask, recordItem } from './page-fixtures';
 
 // Manage Records and Manage Addresses used to show the first 200 rows with no
 // way to reach the rest. Now each has a search box and a way to show more, and
@@ -28,7 +28,7 @@ test('a record past the first 200 can be shown, re-checked and deleted', async (
     return r.fulfill({ json: { records: rows, total: 300, limit: 200 } });
   });
   // The delete check (Made with Bloxsmith) answers; nothing is deleted here.
-  await page.route('**/api/made/delete', (r) => r.fulfill({ json: { ok: true, dry_run: true, label: 'host250', made: false,
+  await page.route('**/api/made/delete', (r) => r.fulfill({ json: { ok: true, dry_run: true, label: 'host250', item: recordItem(rec(250)), made: false,
     changed: false, gone: false, blocked: '', confirm: 'c' } }));
   await page.goto('/#selfservice');
   const card = await openTask(page, 'records');

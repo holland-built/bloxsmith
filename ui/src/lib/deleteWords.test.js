@@ -84,6 +84,16 @@ test('the step is worded from the check, and stops when that is not what was pic
   assert.equal(checkedEntry(zone, { item: { value: 'corp.example.com.', scope: 'internal', scope_id: 'dns/view/v1' } }).stop, undefined)
 })
 
+test('a record is checked by its type, name and DNS view; an unread view is not called a change', () => {
+  const pick = (over = {}) => deleteEntry({ kind: 'record', q: 'www.corp.example.com', id: 'dns/record/r1', scope: 'internal', scopeId: 'dns/view/v1', recordType: 'A', ...over })
+  const item = { value: 'www.corp.example.com.', name: '', type: 'A', data: '10.0.0.5', where: 'DNS view', scope: 'internal', scope_id: 'dns/view/v1' }
+  assert.equal(checkedEntry(pick(), { item }).stop, undefined)
+  assert.match(checkedEntry(pick(), { item: { ...item, type: 'CNAME', value: 'old.corp.example.com.' } }).stop, /it is now old\.corp\.example\.com\., not www\.corp\.example\.com, and its type is now CNAME, not A/)
+  assert.match(checkedEntry(pick(), { item: { ...item, scope: 'external', scope_id: 'dns/view/v2' } }).stop, /its DNS view is now external, not internal/)
+  assert.equal(checkedEntry(pick({ scope: '', scopeId: '' }), { item }).stop, undefined)
+  assert.match(checkedEntry(pick({ scope: '', scopeId: 'dns/view/v9' }), { item }).stop, /it is now in DNS view internal/)
+})
+
 test('the step says who made it in a sentence of its own', () => {
   assert.equal(madeLine({ made: false }), 'It was not made by Bloxsmith. Deleting cannot be undone in Infoblox.')
   assert.equal(madeLine({ made: true }), 'Bloxsmith made it. Deleting cannot be undone in Infoblox.')

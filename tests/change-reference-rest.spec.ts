@@ -1,6 +1,6 @@
 import { pickOption } from './pick-option';
 import { test, expect } from './fixtures';
-import { installBaselineWorld, openTask } from './page-fixtures';
+import { installBaselineWorld, openTask, recordItem } from './page-fixtures';
 import { checkWizard } from './wizard-helpers';
 import { openEvent, siteReview, stubBlockCheck } from './block-helpers';
 import type { Locator, Page, Route } from '@playwright/test';
@@ -125,7 +125,7 @@ for (const otherRow of [false, true]) test(`one reference box when Self-Service 
   await page.route('**/api/dns/zones*', (r) => json(r, { zones: [{ id: 'zone1', fqdn: 'example.com' }] }));
   await page.route('**/api/dns/records*', (r) => json(r, r.request().method() === 'PATCH'
     ? { ok: true, would_update: { comment: 'changed' } } : { records }));
-  await page.route('**/api/made/delete', (r) => json(r, { ok: true, made: true, label: NAME, confirm: 'checked-code' }));
+  await page.route('**/api/made/delete', (r) => json(r, { ok: true, made: true, label: NAME, item: recordItem(records.find((x) => x.id === r.request().postDataJSON().id)!), confirm: 'checked-code' }));
   await page.goto('/#selfservice');
   const panel = await openTask(page, 'records');
   await pickOption(panel.locator('select').first(), 'zone1');

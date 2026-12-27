@@ -1,6 +1,6 @@
 import { pickOption } from './pick-option';
 import { test, expect } from './fixtures';
-import { openTask } from './page-fixtures';
+import { openTask, recordItem } from './page-fixtures';
 import { expectBoundedScroll } from './scroll-box-helpers';
 import type { Page, Route } from '@playwright/test';
 
@@ -30,12 +30,12 @@ async function stubIpamPickers(page: Page) {
 
 // Deletes go through Made with Bloxsmith: a check (dry), whose confirm code the
 // delete must send back. Returns the live delete bodies.
-async function stubMadeDelete(page: Page, made = false) {
+async function stubMadeDelete(page: Page, made = false, rec?: Parameters<typeof recordItem>[0]) {
   const live: Record<string, unknown>[] = [];
   await page.route('**/api/made/delete', (route) => {
     const b = route.request().postDataJSON();
     if (b.dry) {
-      return route.fulfill({ json: { ok: true, dry_run: true, kind: b.kind, id: b.id, label: b.id, made, changed: false,
+      return route.fulfill({ json: { ok: true, dry_run: true, kind: b.kind, id: b.id, label: b.id, ...(rec && { item: recordItem(rec) }), made, changed: false,
         gone: false, blocked: '', confirm: 'code-1', ...(made ? { made_on: '2026-11-13T10:00:00Z' } : {}) } });
     }
     live.push(b);
@@ -239,7 +239,7 @@ test.describe('ManageRecordsPanel', () => {
     await stubIpamPickers(page);
     const rec = { id: 'rec-del', type: 'A', name_in_zone: 'www', ttl: 300, dns_rdata: '192.0.2.10', comment: '' };
     await page.route('**/api/dns/records*', (route) => route.fulfill({ json: { records: [rec] } }));
-    const deletes = await stubMadeDelete(page);
+    const deletes = await stubMadeDelete(page, false, rec);
 
     await page.goto('/#selfservice');
     await selectZone(page);
@@ -264,7 +264,7 @@ test.describe('ManageRecordsPanel', () => {
     await stubIpamPickers(page);
     const rec = { id: 'rec-del2', type: 'A', name_in_zone: 'www', ttl: 300, dns_rdata: '192.0.2.11', comment: '' };
     await page.route('**/api/dns/records*', (route) => route.fulfill({ json: { records: [rec] } }));
-    const deletes = await stubMadeDelete(page);
+    const deletes = await stubMadeDelete(page, false, rec);
 
     await page.goto('/#selfservice');
     await selectZone(page);
@@ -288,7 +288,7 @@ test.describe('ManageRecordsPanel', () => {
     await stubIpamPickers(page);
     const rec = { id: 'rec-keep', type: 'A', name_in_zone: 'www', ttl: 300, dns_rdata: '192.0.2.12', comment: 'old' };
     await page.route('**/api/dns/records*', (route) => route.fulfill({ json: { records: [rec] } }));
-    const deletes = await stubMadeDelete(page);
+    const deletes = await stubMadeDelete(page, false, rec);
 
     await page.goto('/#selfservice');
     await selectZone(page);

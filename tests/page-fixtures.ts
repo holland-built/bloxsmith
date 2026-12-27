@@ -1248,3 +1248,8 @@ export async function openJob(page: Page, title: string) {
 
 /** The job on screen now. */
 export const shownJob = (page: Page) => page.locator('[data-automate-job]:not([hidden])');
+
+/** The `item` a delete check answers for a DNS record, as the server sends it (made.go itemOf). */
+export const recordItem = (rec: { name_in_zone: string; type: string; dns_rdata: string }, zone = 'example.com', scope = 'internal', scope_id = 'dns/view/v1') => ({
+  value: [rec.name_in_zone, `${zone.replace(/\.$/, '')}.`].filter(Boolean).join('.'), name: '', type: rec.type, data: rec.dns_rdata, where: 'DNS view', scope, scope_id,
+});
