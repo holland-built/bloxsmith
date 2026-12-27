@@ -135,7 +135,7 @@ function ServerFacts({ r, name, checked }) {
       : stopped.length ? stopped.map((s) => `${s.name}${s.state === 'unknown' ? ' (status not reported)' : ''}`).join(', ') : 'None reported'
   return (
     <div className="item-card" data-server-facts="">
-      <DetailList rows={[...facts, ...loadRows, ['Last checked', checked], ['Services not running', serviceText]]} />
+      <DetailList near rows={[...facts, ...loadRows, ['Last checked', checked], ['Services not running', serviceText]]} />
       <p className="text-copy text-muted">Infoblox lists only services that are not running, so this is not a full service list.</p>
       {model.settings && <p ref={settingsRow}><Button onClick={() => setSettings(true)} label="View settings for this server" /> <span className="text-copy text-muted">DNS and DHCP settings, passwords hidden.</span></p>}
       <Actions kind="server" q={name} id={r.id} />
@@ -151,7 +151,7 @@ function ZoneFacts({ r, name }) {
   const why = hasIssues(r) ? [...new Set(r.issues)].map((i) => ISSUE_WHY[i]).filter(Boolean) : []
   return (
     <div className="item-card">
-      <DetailList rows={details('zone', r)} />
+      <DetailList near rows={details('zone', r)} />
       {why.map((w) => <p key={w} data-zone-why="" className="text-copy text-muted">{w}</p>)}
       {/* Looking comes before changing: View records leads, Add a DNS record follows (UX round 4). */}
       <Actions kind="zone" q={name} id={r.id} scope={rowScope('zone', r)} lead={r.id && !partOff ? { label: 'View records', href: recordsHref({ fqdn: r.fqdn, view: r.view_name || r.view, id: r.id }) } : null} />
@@ -220,9 +220,11 @@ export function Actions({ kind, q, id, space, scope, name, record, lead, childre
 // A delete DeleteCheck reports that was this item's own, not one inside it.
 export const ownDelete = (r, id) => !!r?.ok && !!r.data && r.data.ok !== false && (!r.data.id || String(r.data.id).toLowerCase() === String(id).toLowerCase())
 
-export function DetailList({ rows }) {
+// `near`: a page with one list of facts keeps each value beside its label, in
+// rows about 600px wide, rather than across the whole page (UX round 5).
+export function DetailList({ rows, near = false }) {
   return (
-    <dl data-item-details className="item-facts text-copy">
+    <dl data-item-details className={`item-facts text-copy${near ? ' item-facts-near' : ''}`}>
       {rows.map(([k, v]) => (
         <div key={k}>
           <dt>{k}</dt>
@@ -447,7 +449,7 @@ function Item({ kind, q, space, view, id, pick, at, url, api }) {
   } else {
     content = (
       <div className="item-card">
-        <DetailList rows={details(kind, only)} />
+        <DetailList near rows={details(kind, only)} />
         <Actions kind={kind} q={name} id={only.id} scope={rowScope(kind, only)} record={kind === 'record' ? only : null} />
       </div>
     )
