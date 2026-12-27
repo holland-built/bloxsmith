@@ -191,13 +191,14 @@ Tiny networks, 8 addresses or fewer (/29 to /32), are hidden until you press Sho
 
 What it is for: See how DNS is answering and check your zones.
 When to use it: Use it when a name does not work or lookups are slow.
-What it can change: Changes your Infoblox. Choose Add record beside a zone, enter the name, type and value, then review the preview before choosing Create. Comparing DNS views changes nothing.
+What it can change: Changes your Infoblox. Choose Add record beside a zone, pick the type, enter the name and value, and read the check before choosing Create. Comparing DNS views changes nothing.
 
 ### How do I check a DNS problem?
 
 1. Read Failed lookups under Zones and DNS Answers under Traffic.
 2. Pick the time period you need in Failed lookups.
-3. Find the zone in the list and press View records to see its records in that DNS view. The zone's name opens its settings.
+3. Find the zone in the list and press its name. Its page shows the DNS view, signing and any issue, then its records. Zone settings, above the records, opens the rest.
+4. Press Edit or delete beside a record to change it, or Add a DNS record to add one.
 
 Zones with a problem come first. State says what the problem is. Not checked means the zone publishes no cache time, so the checks never ran. Press a heading to sort by it, and again to turn the order round. The box beside the filter keeps one DNS view or cloud.
 
@@ -459,21 +460,20 @@ If a change reaches the server without a valid number, the server refuses it and
 
 ### How do I run a job?
 
-1. **What do you want to do:** choose a job and press Next. Reserve an IP starts with its own questions when you open it by name.
-2. **Where:** choose the IP space or DNS zone.
-3. **Details:** fill in the name and other answers, then press Next.
-4. **Check what will be made:** the preview opens automatically. Read every proposed change before pressing the last button, which is named after the job.
-5. **Built:** read what was made and any notes about parts that could not be finished. Press Start another to begin a new job.
+1. **What do you want to do:** choose a job from the list. It opens straight away.
+2. Fill in the form. Add a DNS record is one short form; Reserve an IP asks in steps: **Network**, **Device**, **Check what will be made** and **Result**.
+3. Read what will change before pressing the last button, which is named after the job.
+4. Read what was made and any notes about parts that could not be finished. Press Start another, or Add another for a DNS record, to begin again.
 
-Numbered steps stand beside the question. Back and the next button stay at the foot of the question. Back takes you to an earlier step. Changing an answer clears the old preview. After Built, Back starts a new job at the first step, with no live write button.
+In a job with steps, the numbers stand beside the question. Back and the next button stay at the foot of the question. Changing an answer clears the old preview.
 
-Preview works on a look only account. The last button then reads "Preview only, changes are off". Allow changes appears at the check step; it names the account before you confirm, and you preview again before applying. The line beside the write button says whether the change will go through the Infoblox MCP or API. The result says which route was used.
+The check works on a look only account, and the last button is off. In a job with steps, Allow changes appears at the check step; it names the account before you confirm, and you preview again before applying. The line beside the write button says whether the change will go through the Infoblox MCP or API. The result says which route was used.
 
-Other things you can do, on the first step, opens Describe a job, Return an IP or Edit DNS record. Describe a job suggests jobs from one sentence and fills what it can. Check the answers before writing anything.
+Describe a job suggests jobs from one sentence and fills what it can. Check the answers before writing anything.
 
-Safe answers are remembered for the same account. Passwords, keys and previews are never saved. Start another clears the finished job's answers.
+Safe answers are remembered for the same account. Passwords, keys and previews are never saved. Start another clears the finished job's answers. What you type in Add a DNS record is not remembered.
 
-The check step offers Ansible and Terraform recipes for one address or one DNS name when the recipe can make every requested change. Extra DNS names, device reservations, a custom lifetime, and reverse records may make a recipe unavailable.
+The check offers Ansible and Terraform recipes for one address or one DNS name when the recipe can make every requested change. Extra DNS names, device reservations, a TTL, and reverse records may make a recipe unavailable.
 
 Made in Bloxsmith lists completed work and items left by failed jobs.
 
@@ -517,11 +517,12 @@ What it can change: Changes your Infoblox. It adds one record, and its reverse r
 
 ### How do I add a DNS record?
 
-1. Choose Add a DNS record on the first step and press Next.
-2. In Where, pick the DNS zone.
-3. In Details, enter the name, the kind of record and its value.
-4. Press Next to open the preview. Read it before pressing Create.
-5. In Built, read the result and any note about the reverse record.
+1. On DNS, press Add record beside the zone. A zone's own page has Add a DNS record. The form opens in place.
+2. Pick the type, then enter the name and value. Leave the TTL empty to use the zone's.
+3. Wait for the check under the fields. It says when the same record already exists.
+4. Press Create, then read the result.
+
+Make a change opens the same form and asks for the DNS zone first.
 
 A reverse DNS record is offered only when a reverse zone covers the address.
 
@@ -529,14 +530,15 @@ A reverse DNS record is offered only when a reverse zone covers the address.
 
 What it is for: Give back an address nobody uses any more.
 When to use it: Use it when a device has gone and its address should be free again.
-What it can change: Changes your Infoblox. It releases the address you confirm.
+What it can change: Changes your Infoblox. It returns the address you confirm.
 
 ### How do I return an IP?
 
-1. Pick the IP space and network.
-2. Find the address and check the name beside it is the device you expect.
-3. Press Release beside it.
-4. Read the question, then press Confirm release.
+1. On Addresses, open the ••• menu on the network's row and press Return an IP. The form opens under the row.
+2. Type the IP address. Bloxsmith reads it and shows who holds it, its IP space and who made it.
+3. Check it is the device you expect, then press Return.
+
+See the addresses in use opens the network's whole list. There, press Return beside an address, then Confirm return.
 
 Check that nothing still uses the address first.
 
@@ -548,12 +550,12 @@ What it can change: Changes your Infoblox. Preview comes first, then Make this c
 
 ### How do I edit a DNS record?
 
-1. Pick the DNS zone and find the record.
-2. Press Edit beside it.
-3. Change the value, lifetime or comment and press Preview.
+1. On DNS, press the zone's name and find the record.
+2. Press Edit or delete beside it.
+3. Change the value, TTL or comment and press Preview.
 4. Read the preview, then apply the change.
 
-Only what you changed is sent. To remove a record, press Delete beside it and then Confirm delete.
+Only what you changed is sent. To remove a record, press Edit or delete, then Delete and Confirm delete.
 
 <a id="edit-one-item"></a>
 

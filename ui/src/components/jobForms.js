@@ -12,7 +12,7 @@ const addressForms = () => import('../tabs/SelfService.jsx')
 
 export const FORMS = {
   ip: making(addressForms, 'AllocatePanel'),
-  dns: making(addressForms, 'DnsPanel'),
+  dns: form(() => import('./AddRecord.jsx'), 'AddRecordJob'),
   giveback: form(addressForms, 'ManageAddressesPanel'),
   records: form(addressForms, 'ManageRecordsPanel'),
   edit: lazy(() => import('../tabs/Editor.jsx')),

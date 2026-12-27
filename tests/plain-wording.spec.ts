@@ -153,7 +153,7 @@ for (const status of [401, 403]) {
     const card = await openRecords(page);
     await page.route('**/api/dns/records*', (r) => r.fulfill({ status, json: {} }));
     // A record's Delete is inside its Edit.
-    await card.getByRole('button', { name: 'Edit', exact: true }).first().click();
+    await card.getByRole('button', { name: 'Edit or delete', exact: true }).first().click();
     await card.getByRole('button', { name: /^Delete/ }).first().click();
     await expect(card).toContainText("You don't have permission to see this.");
     await expect(card).toContainText('The record was not deleted.');
@@ -300,10 +300,10 @@ for (const [what, panelTask, url] of [['record', 'records', 'dns'], ['address', 
       await pickOption(card.locator('select').first(), 'space1');
       await pickOption(card.locator('select').nth(1), 'subnet1');
     }
-    if (url === 'dns') await card.getByRole('button', { name: 'Edit', exact: true }).first().click();
-    await card.getByRole('button', { name: /^(Delete|Release)/ }).first().click();
+    if (url === 'dns') await card.getByRole('button', { name: 'Edit or delete', exact: true }).first().click();
+    await card.getByRole('button', { name: /^(Delete|Return)/ }).first().click();
     await card.getByRole('button', { name: /^Confirm/ }).click();
-    await expect(card).toContainText(`Mark this tenant writable. ${what === 'record' ? 'The record was not deleted.' : 'The address was not released.'}`);
+    await expect(card).toContainText(`Mark this tenant writable. ${what === 'record' ? 'The record was not deleted.' : 'The address was not returned.'}`);
   });
 }
 
@@ -321,7 +321,7 @@ test('an empty 403 on a record update says nothing was changed', async ({ page }
   const card = await openTask(page, 'records');
   await pickOption(card.locator('select'), ZONE.id);
   const row = card.locator('[data-record-row]').filter({ hasText: RECORD.dns_rdata });
-  await row.getByRole('button', { name: 'Edit' }).click();
+  await row.getByRole('button', { name: 'Edit or delete' }).click();
   await row.locator('input').first().fill('10.0.0.2');
   await row.getByRole('button', { name: 'Preview' }).click();
   await row.getByRole('button', { name: 'Make this change' }).click();
@@ -396,7 +396,7 @@ test('a generic 403 on a record delete reads as no permission', async ({ page })
   await page.goto('/#selfservice');
   const card = await openTask(page, 'records');
   await pickOption(card.locator('select'), ZONE.id);
-  await card.getByRole('button', { name: 'Edit', exact: true }).first().click();
+  await card.getByRole('button', { name: 'Edit or delete', exact: true }).first().click();
   await card.getByRole('button', { name: /^Delete/ }).first().click();
   await card.getByRole('button', { name: /^Confirm/ }).click();
   await expect(card).toContainText("You don't have permission to see this. Check the key in Settings. The record was not deleted.");

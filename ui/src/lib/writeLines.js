@@ -34,7 +34,7 @@ export function ptrLine({ address, name, kind, on }) {
       ...line,
       on: false,
       off: `No reverse zone covers ${address} yet, so this cannot be made. ` +
-        `To offer it, add the reverse zone${zone ? ` ${zone}` : ''} under Create or edit an item, then preview again.`,
+        `To offer it, add the reverse zone${zone ? ` ${zone}` : ''} under Create or edit an item, then check again.`,
     }
   }
   if (kind === 'unknown') {
@@ -143,27 +143,4 @@ export function editorLines({ type, noun, isUpdate, res, body = {}, labels = {},
     default: title = `Make ${noun}`
   }
   return { lines: [{ key: 'create', fixed: true, title, sub: body.comment ? `Comment: ${body.comment}.` : undefined }], tech: [`Create ${noun}`, ...tech], about }
-}
-
-// Add a DNS name (edit.go DNSRecordCreate): the record, and for an A or AAAA
-// record its reverse record (the create_ptr option on the same write).
-export function recordLines({ reply, type, owner, value, zone, ticks = {} }) {
-  if (!reply) return { lines: [], tech: [], ptrOn: false }
-  const z = bareZone(zone)
-  const isAddr = type === 'A' || type === 'AAAA'
-  const lines = [{
-    key: 'record', fixed: true,
-    title: isAddr ? `Add DNS name ${owner} pointing to ${value}` : `Add ${type} record ${owner}: ${value}`,
-    sub: `An ${type} record in ${zoneSaid(zone)}.`,
-  }]
-  const tech = [`Create a DNS ${type} record ${owner.endsWith(`.${z}`) ? owner.slice(0, -(z.length + 1)) : '@'} in ${z}, value ${value}`]
-  let ptrOn = false
-  if (isAddr) {
-    const label = owner.split('.')[0]
-    const ptr = ptrLine({ address: value, name: label, kind: reply.reverse_zone, on: !!ticks.ptr })
-    ptrOn = !!ptr.on && !ptr.off
-    lines.push(ptr)
-    tech.push('Ask Infoblox to make the PTR with it (only if ticked)')
-  }
-  return { lines, tech, ptrOn }
 }

@@ -1,10 +1,8 @@
-import Select from '../components/ax/Select.jsx'
 import TextInput from '../components/ax/TextInput.jsx'
 import { MACHINE_TEXT } from '../lib/machineText.js'
 import { Fragment, lazy, Suspense, useMemo, useState } from 'react'
-import InlineChange from '../components/InlineChange.jsx'
 import { useReadOnly } from '../lib/writeTarget.js'
-import { cutNote, isReverseZone, recordsHref, sharedZones, stateWord, ttlChecked, ttlWord, zoneListRows, zonesAsked } from '../lib/dnsRows.js'
+import { cutNote, sharedZones, stateWord, ttlChecked, ttlWord, zoneListRows, zonesAsked } from '../lib/dnsRows.js'
 import { picked, useListPlace, useListReturn } from '../lib/listPlace.js'
 import { ListPick, MoreRows, SortTh } from '../components/ListParts.jsx'
 import { Empty, FeedUnavailable, Skeleton } from '../components/ui.jsx'
@@ -21,6 +19,8 @@ import './ZoneList.css'
 
 // "Compare views" loads only when it is opened.
 const ZoneCompare = lazy(() => import('../components/ZoneCompare.jsx'))
+// So does the form that adds a record.
+const AddRecord = lazy(() => import('../components/AddRecord.jsx'))
 
 const PLACE = { find: 'find', picks: ['view', 'cloud'], sorts: ['issues', 'name', 'view', 'cloud', 'records', 'ttl'], rows: 7 }
 const PICKS = [{ key: 'view', label: 'DNS view', of: (z) => z.view }, { key: 'cloud', label: 'Cloud', of: (z) => z.cloud }]
@@ -28,24 +28,7 @@ const PICKS = [{ key: 'view', label: 'DNS view', of: (z) => z.view }, { key: 'cl
 // A zone name as people write it, without the root dot the API keeps.
 const bare = (fqdn) => String(fqdn ?? '').replace(/\.$/, '')
 
-function NewRecord({ zone, named, target, close, onApplying }) {
-  const [name, setName] = useState('')
-  const [type, setType] = useState(isReverseZone(zone) ? 'PTR' : 'A')
-  const [value, setValue] = useState('')
-  const input = name.trim() && value.trim() ? { zone_id: zone.id, name_in_zone: name.trim(), type, value, ttl: 3600 } : null
-  return <InlineChange job="dns" onApplying={onApplying} target={target} url="/api/dns/records" input={input} verb="Create" onClose={close}
-    title={`New record in ${named}`} check={reply => !!reply.record} result={() => `Created the ${type} record in ${named}.`}>
-    {/* One box: what is typed, then the zone it lands in, as the full name reads. */}
-    <label>Name<span className="zone-owner"><TextInput {...MACHINE_TEXT} aria-label="Name" aria-describedby={`zone-of-${zone.id}`} placeholder="host or @" value={name} onChange={e => setName(e.target.value)} />
-      <span id={`zone-of-${zone.id}`}>.{bare(zone.fqdn)}</span></span></label>
-    <label>Type<Select value={type} onChange={e => setType(e.target.value)}>
-      {(isReverseZone(zone) ? ['PTR','CNAME','NS'] : ['A','AAAA','CNAME','TXT','MX','SRV','NS','CAA']).map(t => <option key={t}>{t}</option>)}
-    </Select></label>
-    <label>Value<TextInput {...MACHINE_TEXT} value={value} onChange={e => setValue(e.target.value)} /></label>
-  </InlineChange>
-}
-
-// The one list of zones. `hp` is the address: the text, view, cloud and sort
+// The one list of zones. A zone's name opens its records. `hp` is the address: the text, view, cloud and sort
 // asked for (lib/listPlace.js), and `issues`, which lists only the zones with a
 // problem: 1 for any, a kind of problem, or `dnssec` for the public zones not
 // signed, which come from the signing read because only it marks public names.
@@ -59,6 +42,11 @@ export default function ZoneList({ panelId, hp, held, failed, loading, readError
   // opened for one account and holds its zones.
   const [comparing, setComparing] = useState(null)
   useOnAccountChange(() => setComparing(null))
+  // Closing the form puts the keyboard back on the button that opened it.
+  const close = (id) => {
+    setOpen(null)
+    document.querySelector(`[data-add-to="${CSS.escape(id)}"]`)?.focus()
+  }
   const { zones, cut } = held.value
   const issues = hp.issues || ''
   const notSigned = issues === 'dnssec'
@@ -117,10 +105,10 @@ export default function ZoneList({ panelId, hp, held, failed, loading, readError
           <td className="text-muted">{ttlWord(z.ttl)}</td>
           <td className="text-muted">{signingWord(z.dnssec_status)}{hasZoneKeys(z) && <ZoneKeys zone={z} />}</td>
           <td className={status && status.tone !== 'neutral' ? 'text-warn' : 'text-muted'}>{stateWord(status)}</td>
-          <td>{z.id && !target.partOff && <a href={recordsHref(z)} aria-label={`View records in ${named(z)}`}>View records</a>}<button disabled={applying || target.blocked || !z.id || failed} title={target.off} aria-expanded={open === id}
-            onClick={() => setOpen(open === id ? null : id)}>Add record</button></td>
+          <td><button disabled={applying || target.blocked || !z.id || failed} title={target.off} aria-expanded={open === id}
+            data-add-to={id} onClick={() => setOpen(open === id ? null : id)}>Add record</button></td>
         </tr>
-        {open === id && <tr className="zone-panel"><td colSpan={width}><NewRecord onApplying={setApplying} key={target.id} zone={z} named={named(z)} target={guarded} close={() => setOpen(null)} /></td></tr>}
+        {open === id && <tr className="zone-panel"><td colSpan={width}><Suspense fallback={<Skeleton h={180} />}><AddRecord onApplying={setApplying} zone={z} named={named(z)} target={guarded} close={() => close(id)} /></Suspense></td></tr>}
       </Fragment>)}</tbody>
     </table>
     </ViaScope.Provider>}

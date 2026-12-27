@@ -497,7 +497,7 @@ test('1, 2: Edit DNS record and its Delete send the account they were checked on
   await page.goto('/#automate?job=records');
   await pickOption(page.getByRole('combobox', { name: 'Zone', exact: true }), ZONE);
   const records = page.getByRole('region', { name: 'Records', exact: true });
-  await records.getByRole('button', { name: 'Edit', exact: true }).click();
+  await records.getByRole('button', { name: 'Edit or delete', exact: true }).click();
   await records.getByLabel('Comment', { exact: true }).fill('new');
   await records.getByRole('button', { name: 'Preview', exact: true }).click();
   const apply = records.getByRole('button', { name: 'Make this change', exact: true });

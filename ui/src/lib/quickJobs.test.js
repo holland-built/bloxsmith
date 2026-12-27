@@ -6,21 +6,20 @@ import { jobPageTitle, JOB_TITLES, movedAddress } from './automateJobs.js'
 import { resumeStep, setupRequired } from './wizardState.js'
 
 const read = (file) => readFileSync(new URL(file, import.meta.url), 'utf8')
-const quick = () => read('../tabs/Automate.jsx').split('export function QuickJob(')[1]
+const addRecord = () => read('../components/AddRecord.jsx')
 
 test('1: Built keeps partial-failure warnings and the address actually reserved', () => {
-  const msg = jobs.quickJobMessage('ip', { addresses: [{ address: '10.0.0.8' }], warning: 'The DNS name could not be made' })
+  const msg = jobs.quickJobMessage({ addresses: [{ address: '10.0.0.8' }], warning: 'The DNS name could not be made' })
   assert.match(msg, /10\.0\.0\.8 is yours/)
   assert.match(msg, /Note: The DNS name could not be made/)
-  assert.match(jobs.quickJobMessage('ip', { fixed_address: { ok: true, address: '10.0.0.9', mac: 'aa:bb:cc:dd:ee:ff' } }), /10\.0\.0\.9 is reserved for the device aa:bb:cc:dd:ee:ff/)
+  assert.match(jobs.quickJobMessage({ fixed_address: { ok: true, address: '10.0.0.9', mac: 'aa:bb:cc:dd:ee:ff' } }), /10\.0\.0\.9 is reserved for the device aa:bb:cc:dd:ee:ff/)
 })
 test('1: DNS Built names the reverse record only when made, and keeps warnings', () => {
-  const context = { owner: 'printer.example', value: '10.0.0.8', ptr: true }
-  assert.match(jobs.quickJobMessage('dns', { ok: true, record: { id: 'dns/record/1' } }, context), /its reverse record is made/)
-  assert.match(jobs.quickJobMessage('dns', { ptr: { ok: true } }, context), /its reverse record is made/)
-  assert.doesNotMatch(jobs.quickJobMessage('dns', { ok: true }, { ...context, ptr: false }), /its reverse record is made/)
-  assert.doesNotMatch(jobs.quickJobMessage('dns', { warning: 'Reverse record failed' }, context), /its reverse record is made/)
-  assert.match(jobs.quickJobMessage('dns', { warning: 'Reverse record failed' }, context), /Note: Reverse record failed/)
+  const context = { type: 'A', owner: 'printer.example', named: 'example (inside)', ptr: true }
+  assert.equal(jobs.recordMade({ ok: true, record: { id: 'dns/record/1' } }, context), 'Created the A record printer.example in example (inside), and its reverse record.')
+  assert.match(jobs.recordMade({ ptr: { ok: true } }, context), /and its reverse record/)
+  assert.equal(jobs.recordMade({ ok: true }, { ...context, ptr: false }), 'Created the A record printer.example in example (inside).')
+  assert.equal(jobs.recordMade({ warning: 'Reverse record failed' }, context), 'Created the A record printer.example in example (inside). Note: Reverse record failed.')
 })
 test('2: retired job links lead to Overview', () => {
   for (const hash of ['#demo-ready', '#demo-ready?customer=acme&step=2', '#automate?job=demo', '#automate?job=branch&more=1', '#provision?mode=site', '#provision?mode=seed']) {
@@ -32,7 +31,6 @@ test('2: retired job links lead to Overview', () => {
 test('3: history after Built starts over instead of reopening a live write step', () => {
   for (const step of ['1', '2', '3', '4']) assert.equal(resumeStep(step, [[], [], [], [], []], 5, true), 1)
   assert.equal(resumeStep('5', [[], [], [], [], []], 5, true), 5)
-  assert.match(quick(), /Start another/)
 })
 test('5: copy recipes cover only the changes their code actually makes', () => {
   const a = { space: 's', subnet: 'n', block: 'b', name: ' printer ', count: 1, dnsOn: false, device: false, zone: 'z', type: 'A', value: ' 10.0.0.8 ', ttl: '', cidr: '28', cloud: '' }
@@ -42,7 +40,7 @@ test('5: copy recipes cover only the changes their code actually makes', () => {
   assert.equal(jobs.quickRecipe('dns', { ...a, ttl: '60' }, {}), null)
   assert.equal(jobs.quickRecipe('dns', a, { ptrOn: true }), null)
   assert.equal(jobs.quickRecipe('network', a, {}), null)
-  assert.match(quick(), /<CopyRecipe/)
+  assert.match(addRecord(), /<CopyRecipe/)
 })
 test('5: automatic network selection uses room, respects an explicit choice, and stays pinned', () => {
   const networks = [{ id: 'a', utilization: { free: 2 } }, { id: 'b', utilization: { free: 9 } }]
@@ -56,13 +54,10 @@ test('5: automatic network selection uses room, respects an explicit choice, and
   assert.match(address, /setAuto\(subnet\.id\)/)
   assert.match(address, /networkWithRoom\(subnets \|\| \[\], a\.subnet \|\| auto, 1\)/)
 })
-test('5: the wizard restores related jobs, MAC errors and write-route lines', () => {
-  const wizard = read('../components/JobChoices.jsx')
-  assert.ok(wizard.includes('Other things you can do'))
-  assert.match(wizard, /\['describe', 'giveback', 'records'\][\s\S]*?\{JOB_TITLES\[id\]\}/)
+test('5: Reserve an IP keeps MAC errors and write-route lines, and the job list its names', () => {
   assert.deepEqual(['describe', 'giveback', 'records'].map((id) => JOB_TITLES[id]), ['Describe a job', 'Return an IP', 'Edit DNS record'])
   for (const text of ['FieldError', 'aria-invalid', 'mcpWrite', 'writeAfter']) assert.ok(read('../tabs/ReserveIp.jsx').includes(text), text)
-  for (const text of ['mcpWrite', 'writeAfter']) assert.ok(quick().includes(text), text)
+  assert.ok(read('../components/InlineChange.jsx').includes('writeAfter'))
 })
 test('8: a working connection never blocks the app for optional setup steps', () => {
   for (const setupStep of [undefined, 3, 4, 5]) assert.equal(setupRequired({ ready: true }, { setupStep }), false)
@@ -77,9 +72,9 @@ test('8: key testing is explicit and the first two setup steps accept Enter', ()
   assert.match(checklist, /<WizardAccess/)
   assert.match(checklist, /<AiProviderForm/)
 })
-test('9: Help describes the five steps and no longer links to the moved section', () => {
+test('9: Help describes the job list and the short record form, and no longer links to the moved section', () => {
   const docs = read('../../../docs/TABS.md').split('\n## Make a change\n')[1].split('\n## ')[0]
-  for (const title of ['What do you want to do', 'Where', 'Details', 'Check what will be made', 'Built', 'Start another', 'Other things you can do']) assert.ok(docs.includes(title), title)
+  for (const title of ['What do you want to do', 'Network', 'Device', 'Check what will be made', 'Start another', 'Add another']) assert.ok(docs.includes(title), title)
   assert.doesNotMatch(docs, /Pick the job from the list|Pick another job|longer network form/)
   assert.match(read('../../../README.md'), /docs\/REFERENCE\.md#infoblox-ai-connection-mcp/)
   assert.doesNotMatch(read('../../../docs/REFERENCE.md'), /\]\(DEPLOYMENT\.md#security-notes\)/)

@@ -95,6 +95,17 @@
 .item-actions > a, .item-actions > button { display: inline-flex; align-items: center; min-height: 36px; }
 /* The ••• that holds Delete, and the step it opens under the links (UX round 5, A 1). */
 .item-actions > .row-menu-btn { justify-content: center; min-width: 36px; }
+.zone-line { display: flex; flex-wrap: wrap; gap: 4px 28px; }
+.zone-line > div { display: flex; gap: 8px; min-width: 0; }
+.zone-line dt { color: var(--color-muted); }
+.zone-line dd { font-weight: 600; }
+.zone-settings { margin-top: 12px; font-size: var(--text-copy); }
+.zone-settings > summary { width: fit-content; min-height: 28px; color: var(--color-link); cursor: pointer; border-radius: 6px; }
+.zone-settings > summary:focus-visible, .item-actions > :is(a, button):focus-visible { outline: 2px solid var(--focus-outline-color); outline-offset: 2px; }
+.zone-settings > p { max-width: 600px; margin-top: 8px; }
+.zone-settings > dl { margin-top: 4px; }
+.zone-page > .item-actions { margin-bottom: 20px; }
+.zone-add, .zone-page > .item-delete { margin-bottom: 24px; }
 .item-delete { margin-top: 16px; max-width: 760px; }
 .item-delete .ax-button, .sr-delete .ax-button { min-height: 36px; }
 .item-delete [role="group"] > p:first-child, .sr-delete [role="group"] > p:first-child { font-size: var(--text-copy); }

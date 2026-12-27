@@ -7,7 +7,7 @@ import { useApi } from '../lib/api.js'
 import { useReadOnly } from '../lib/writeTarget.js'
 import { setHashParams, useHashParams } from '../lib/hash.js'
 import { useGroups } from '../lib/groups.js'
-import { firstStep, JOB_TITLES, jobPageTitle, RECORDS_TITLE_EVENT, recordsTitle } from '../lib/automateJobs.js'
+import { JOB_TITLES, jobPageTitle, RECORDS_TITLE_EVENT, recordsTitle } from '../lib/automateJobs.js'
 import { dropWaiting, pageHeld, quickJobAccount, saveDraft, scopeWizardAccount, whenFree } from '../lib/wizardState.js'
 import { PageTitle, ReadOnlyNote } from '../components/kit.jsx'
 import { focusPageHeading, visibleJobHeading } from '../lib/focusTrap.js'
@@ -15,8 +15,9 @@ import { FOCUS_RING } from '../components/ui.jsx'
 import '../components/automation.css'
 
 const AutomateForms = lazy(() => import('./AutomateForms.jsx'))
-const JobWizardStart = lazy(() => import('../components/Wizard.jsx').then((m) => ({ default: m.JobWizardStart })))
-const QUICK = new Set(['ip', 'dns'])
+// Reserve an IP is the one job here answered step by step.
+const ReserveIp = lazy(() => import('./ReserveIp.jsx'))
+const JobChoices = lazy(() => import('../components/JobChoices.jsx'))
 
 const isJob = (id) => Object.hasOwn(JOB_TITLES, id ?? '')
 const Wait = <p role="status" className="text-copy text-muted">Loading…</p>
@@ -30,12 +31,12 @@ function answersFor(job, given) {
   return Object.fromEntries(Object.entries({ ...rest, zone_name: zone }).filter(([, v]) => v))
 }
 
-// Whether new answers need a fresh form here. The step-by-step jobs take a new
-// link themselves (JobWizardStart), after any change they are sending. The long
+// Whether new answers need a fresh form here. Reserve an IP and Add a DNS record
+// take a new link themselves, after any change they are sending. The long
 // address form and the Editor's DHCP range follow their link in place and keep
 // what was typed by hand.
 function needsFresh(job, was, now) {
-  if (job === 'ip' || (QUICK.has(job) && !was.more && !now.more)) return false
+  if (job === 'ip' || job === 'dns') return false
   if (job !== 'edit') return true
   const same = ({ space: _s, subnet: _n, network: _w, ...rest }) => JSON.stringify(rest)
   return now.type === 'dhcp_range' ? same(was) !== same(now) : true
@@ -91,7 +92,7 @@ export default function AutomatePage() {
   // others are dropped. A preview still on its way lands in a form that is gone.
   const startAfresh = useRef(null)
   startAfresh.current = () => {
-    setHashParams('automate', { job, ...(hp.more ? { more: hp.more } : QUICK.has(job) ? { step: firstStep(job) } : {}) })
+    setHashParams('automate', { job, ...(hp.more ? { more: hp.more } : job === 'ip' ? { step: 1 } : {}) })
     setState((s) => ({ ...s, slots: { [s.job]: { n: (s.slots[s.job]?.n ?? 0) + 1, given: {}, answers: {} } } }))
   }
   useEffect(() => {
@@ -108,8 +109,8 @@ export default function AutomatePage() {
   if (switches.automation) wasOn.current.add(job)
   const drawn = (id) => switches.automation || wasOn.current.has(id)
   const opened = useRef(job) // the job the page came up with
-  // The jobs that are not answered step by step here are in AutomateForms.jsx.
-  const isLong = ([id, slot]) => !QUICK.has(id) || !!slot?.given.more || !drawn(id)
+  // The other jobs are in AutomateForms.jsx.
+  const isLong = ([id, slot]) => id !== 'ip' || !!slot?.given.more || !drawn(id)
   const focusJob = (id) => focusPageHeading(visibleJobHeading(document.getElementById(`automate-job-${id}`), document.getElementById('automate-page-title')))
   // The heading of a newly picked job takes focus, so it is read out.
   const shown = useRef(job)
@@ -122,22 +123,25 @@ export default function AutomatePage() {
 
   const openPlanned = (j) => {
     if (!isJob(j.job)) return
-    saveDraft(localStorage, `job-${j.job}`, account, {})
+    if (j.job === 'ip') saveDraft(localStorage, 'job-ip', account, {})
     setState((s) => ({ ...s, job: j.job, slots: { ...s.slots, [j.job]: { n: (s.slots[j.job]?.n ?? -1) + 1, given: {}, answers: j.answers || {} } } }))
     if (j.job === job) focusJob(job)
-    window.location.hash = hrefOf(j.job, QUICK.has(j.job) ? { step: firstStep(j.job) } : {})
+    window.location.hash = hrefOf(j.job, j.job === 'ip' ? { step: 1 } : {})
   }
 
-  const quick = QUICK.has(job) && !hp.more
+  const sending = useRef(false) // Reserve an IP's change is on its way
+  // An address that names no job asks which one, once no change needs the page.
+  const choose = !isJob(hp.job) && (job === 'ip' || job === 'dns') && !pageHeld()
   let quickForm = null
-  if (quick && drawn(job)) quickForm = (
+  if (choose && drawn(job)) quickForm = <Suspense fallback={Wait}><JobChoices /></Suspense>
+  else if (job === 'ip' && !hp.more && drawn(job)) quickForm = (
       <section data-automate-job={job} aria-label={JOB_TITLES[job]}>
         {!account ? vaultApi.error || runsApi.error
           ? <p role="alert">Could not check this account. <button type="button" className={`text-link underline ${FOCUS_RING}`} onClick={() => { vaultApi.refetch(); runsApi.refetch() }}>Retry</button></p>
           : Wait
-          : <Suspense fallback={Wait}><JobWizardStart key={`${job}:${slots[job]?.n}:${account}`}
-            job={job} start={slots[job]?.answers || {}} link={hrefOf(job, slots[job]?.given)} account={account}
-            ro={ro.off} tenant={ro} onBuilt={runsApi.refetch} allowed={() => switches.automation} /></Suspense>}
+          : <Suspense fallback={Wait}><ReserveIp key={`${slots.ip?.n}:${account}`}
+            start={slots.ip?.answers || {}} account={account} sending={sending}
+            ro={ro.off} tenant={ro} onBuilt={runsApi.refetch} /></Suspense>}
       </section>
   )
 
@@ -157,7 +161,7 @@ export default function AutomatePage() {
       {/* A zone's records are the page's main list, as wide as the page (UX round 5, B 1). */}
       <div className={`job-page flex flex-col gap-4${hp.job === 'records' ? ' job-page-wide' : ''}`}>
         {quickForm}
-        {!quickForm && <ReadOnlyNote ro={ro} what="Preview works, because it changes nothing. Build, Apply, Delete and Remove are off." />}
+        {!quickForm && <ReadOnlyNote ro={ro} what={job === 'dns' ? 'The check still works, because it changes nothing. Create is off.' : 'Preview works, because it changes nothing. Build, Apply, Delete and Remove are off.'} />}
         {/* The longer forms: not fetched while only step-by-step jobs were open. */}
         {(!quickForm || Object.entries(slots).some(isLong)) && <div hidden={!!quickForm}>
           <Suspense fallback={Wait}><AutomateForms {...{ job, slots, isLong, hidden: !!quickForm, moved: opened.current !== job, drawn, ro, pageTitle: jobPageTitle(hp.job), openPlanned, focusJob }} onBuilt={runsApi.refetch} /></Suspense>

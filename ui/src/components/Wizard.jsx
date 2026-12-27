@@ -2,65 +2,13 @@ import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { ColumnHeading } from './kit.jsx'
 import { FOCUS_RING, needsSentence } from './ui.jsx'
 import { setHashParams, useHashParams } from '../lib/hash.js'
-import { dropFinished, goBack, readDraft, saveDraft, opensJobStep, wizardStep, stepItems, stepName, wizardAction, needsFreshPreview, holdPage } from '../lib/wizardState.js'
-import { firstStep, JOB_TITLES } from '../lib/automateJobs.js'
+import { goBack, wizardStep, stepItems, stepName, wizardAction, needsFreshPreview, holdPage } from '../lib/wizardState.js'
+import { JOB_TITLES } from '../lib/automateJobs.js'
 import { focusPageHeading } from '../lib/focusTrap.js'
 import './wizard.css'
 import './ax/choices.css'
 
 const WizardReview = lazy(() => import('./WizardReview.jsx'))
-// Reserve an IP starts with its own question, so it has no Job step.
-const ReserveIp = lazy(() => import('../tabs/ReserveIp.jsx'))
-// The list of jobs, for an address that names none.
-const JobChoices = lazy(() => import('./JobChoices.jsx'))
-const QuickJob = lazy(() => import('../tabs/Automate.jsx').then((m) => ({ default: m.QuickJob })))
-
-// What an address fills in: everything in it but the job and the step.
-const linkIn = () => /[?&](?!job=|step=)[^&=]+=/.test(window.location.hash)
-
-// Only the chooser loads on a fresh visit. The forms and write flow arrive at
-// step two, keeping the chart-free route within its download budget.
-// Every new link, and Start another, opens a form of its own. One that is
-// sending a change stays, so its result is seen, and the link waits (held).
-// `link` is the address `start` came from. Reserve an IP does this itself.
-export function JobWizardStart({ job, start, link, allowed, account, ...props }) {
-  const hp = useHashParams()
-  const [started, setStarted] = useState(() => {
-    return !readDraft(localStorage, `job-${job}`, account).completed
-  })
-  // Set by the form while its change is on its way.
-  const sending = useRef(false)
-  const ip = job === 'ip'
-  const key = JSON.stringify(start)
-  const [form, setForm] = useState({ n: 0, key, start, held: false })
-  if (!ip && form.key !== key && sending.current) setForm({ ...form, key, held: true })
-  else if (!ip && !sending.current && (form.key !== key || (form.held && linkIn()))) {
-    dropFinished(localStorage, job, account)
-    setForm({ n: form.n + 1, key, start, held: false })
-  }
-  const restart = () => {
-    saveDraft(localStorage, `job-${job}`, account, {})
-    setStarted(false)
-    // A link opened after the job finished, or held until then, is where the
-    // next one starts. Otherwise the address keeps no step, so opening the
-    // same link again is a new address and is followed.
-    const linked = linkIn()
-    setForm((f) => ({ n: f.n + 1, key, start: linked || f.held ? start : {}, held: false }))
-    if (linked) return
-    if (form.held && link) window.location.hash = link
-    else setHashParams('automate', { job })
-  }
-  const go = (id) => setHashParams('automate', { job: id, step: firstStep(id) })
-  const Form = ip ? ReserveIp : QuickJob
-  // An address that names no job asks which one, whatever step it names.
-  if (sending.current || (hp.job && (ip || opensJobStep(hp.step, started)))) return <Suspense fallback={<p role="status">Loading your job…</p>}><Form key={`${job}:${form.n}`} job={job} start={ip ? start : form.start} account={account}
-    sending={sending} allowed={allowed} onRestart={restart} {...props} /></Suspense>
-  return <Wizard id={`job-${job}`} title="Do a job" route="automate" job={job} tenant={props.tenant} maxStep={1} steps={[
-    { title: 'What do you want to do', body: <Suspense fallback={<p role="status">Loading the jobs…</p>}><JobChoices job={job} account={account} allowed={allowed} onPick={go} /></Suspense>,
-      onNext: () => { dropFinished(localStorage, job, account); go(job); setStarted(true); return false } },
-    { title: 'Where' }, { title: 'Details' }, { title: 'Check what will be made' }, { title: 'Built' },
-  ]} />
-}
 
 export default function Wizard({ id, title, steps, flow, applyLabel = 'Apply', route, job, initialStep = 1, maxStep = steps.length, onFinish, finishLabel = 'Finish', onRestart, footer, tenant: inUse, openAt, params }) {
   const hp = useHashParams()

@@ -7,7 +7,7 @@
 .rec-table th:nth-child(2) { width: 84px; }
 .rec-table th:nth-child(3) { width: 84px; }
 .rec-table th:nth-child(5) { width: 18%; }
-.rec-table th:nth-child(6) { width: 96px; }
+.rec-table th:nth-child(6) { width: 148px; }
 .rec-table td { padding: 10px 12px; vertical-align: middle; border-top: 1px solid var(--color-card-border); }
 .rec-table tbody:first-of-type tr:first-child td { border-top: 0; }
 .rec-table .rec-open td { border-top: 0; padding-top: 0; }

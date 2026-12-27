@@ -135,14 +135,6 @@ export function sharedZones(zones) {
   return new Set([...byName.values()].filter((ids) => ids.length > 1).flat())
 }
 
-/** Edit DNS record for this very zone: its id, with its name and view to read. */
-export function recordsHref(z) {
-  const params = new URLSearchParams({ job: 'records', zone: String(z.fqdn ?? '').replace(/\.$/, '') })
-  if (z.view) params.set('view', z.view)
-  if (z.id) params.set('zone_id', z.id)
-  return `#automate?${params}`
-}
-
 /** "70% of all failures", or null when the two counts can't make a share. */
 export function failureShare(count, total) {
   if (!(count >= 0) || !(total > 0) || count == null || count > total) return null

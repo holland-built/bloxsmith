@@ -262,7 +262,7 @@ test('4: task 10 previews the exact record in five presses from Overview, for th
   const go = async (on: ReturnType<Page['locator']>) => { await on.click(); presses += 1; };
   await go(page.locator('.calm-side a[href="#dns"]').first());
   await go(zoneRow(page, 'lab.example', 'outside').getByRole('link', { name: /^View records/ }));
-  await go(page.getByRole('button', { name: 'Edit', exact: true }).first());
+  await go(page.getByRole('button', { name: 'Edit or delete', exact: true }).first());
   const value = page.getByLabel('Value', { exact: true }).first();
   await go(value);
   await value.fill('192.0.2.20');

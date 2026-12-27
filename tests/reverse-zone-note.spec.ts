@@ -9,7 +9,7 @@ import { openTask } from './page-fixtures';
 
 const json = (body: unknown, status = 200) => ({ status, contentType: 'application/json', body: JSON.stringify(body) });
 const ZONES = { zones: [{ id: 'dns/auth_zone/z1', fqdn: 'example.com.' }] };
-const OFF = (a: string, zone: string) => `No reverse zone covers ${a} yet, so this cannot be made. To offer it, add the reverse zone ${zone} under Create or edit an item, then preview again.`;
+const OFF = (a: string, zone: string) => `No reverse zone covers ${a} yet, so this cannot be made. To offer it, add the reverse zone ${zone} under Create or edit an item, then check again.`;
 
 test('Reserve an IP: the preview warns when no reverse zone covers the address', async ({ page }) => {
   await page.route('**/api/ipam/spaces*', (r) => r.fulfill(json({ spaces: [{ id: 'ipam/ip_space/1', name: 'acme-systems' }] })));

@@ -105,7 +105,7 @@ test('Reserve an IP: with no reverse zone the PTR line says so and cannot be tic
   await expect(ptr).toBeDisabled();
   await expect(ptr).not.toBeChecked();
   await expect(preview.locator('[data-write-line="ptr"] [data-line-off]')).toHaveText(
-    'No reverse zone covers 10.250.1.1 yet, so this cannot be made. To offer it, add the reverse zone 1.250.10.in-addr.arpa under Create or edit an item, then preview again.');
+    'No reverse zone covers 10.250.1.1 yet, so this cannot be made. To offer it, add the reverse zone 1.250.10.in-addr.arpa under Create or edit an item, then check again.');
   await expect(preview.getByRole('checkbox', { checked: true })).toHaveCount(2);
   await expect(panel.getByRole('button', { name: 'Reserve an IP', exact: true })).toBeEnabled();
 });

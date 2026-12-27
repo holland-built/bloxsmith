@@ -130,14 +130,14 @@ for (const otherRow of [false, true]) test(`one reference box when Self-Service 
   const panel = await openTask(page, 'records');
   await pickOption(panel.locator('select').first(), 'zone1');
   const box = page.getByLabel('Change reference', { exact: true });
-  await panel.getByRole('button', { name: 'Edit', exact: true }).first().click();
+  await panel.getByRole('button', { name: 'Edit or delete', exact: true }).first().click();
   await panel.getByLabel('Comment', { exact: true }).fill('changed');
   await panel.getByRole('button', { name: 'Preview', exact: true }).click();
   await expect(box).toHaveCount(1);
   // A record's Delete is inside its Edit (UX round 2). For another row, its Edit
   // opens first, which closes this one; on the same row the form stays open.
   const row = (i: number) => panel.locator('[data-record-row]').nth(i);
-  if (otherRow) await row(1).getByRole('button', { name: 'Edit', exact: true }).click();
+  if (otherRow) await row(1).getByRole('button', { name: 'Edit or delete', exact: true }).click();
   const del = panel.getByRole('button', { name: 'Delete', exact: true });
   await del.click();
   const confirm = panel.getByRole('button', { name: 'Confirm delete', exact: true });
@@ -265,9 +265,9 @@ for (const required of [true, false]) {
     await pickOption(panel.locator('select').first(), release ? 'space1' : 'zone1');
     if (release) await pickOption(panel.locator('select').nth(1), 'subnet1');
     // A record's Delete is inside its Edit.
-    if (!release) await panel.getByRole('button', { name: 'Edit', exact: true }).click();
-    await panel.getByRole('button', { name: release ? 'Release' : 'Delete', exact: true }).click();
-    await gate(panel, release ? 'Confirm release' : 'Confirm delete', required, release ? 'release' : 'delete');
+    if (!release) await panel.getByRole('button', { name: 'Edit or delete', exact: true }).click();
+    await panel.getByRole('button', { name: release ? 'Return' : 'Delete', exact: true }).click();
+    await gate(panel, release ? 'Confirm return' : 'Confirm delete', required, release ? 'return' : 'delete');
     await expect.poll(() => writes.length).toBe(1);
     expect(writes[0].body).toEqual({ kind: release ? 'address' : 'dns_record', id: release ? 'ipam/address/ticket' : ID, dry: false, confirm: 'checked-code' });
     headers(writes, required);

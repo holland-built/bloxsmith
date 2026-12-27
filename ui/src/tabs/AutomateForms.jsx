@@ -4,7 +4,6 @@ import { lazy, Suspense, useEffect, useRef } from 'react'
 import { offNames } from '../lib/groups.js'
 import { DESCRIBE, JOB_TITLES } from '../lib/automateJobs.js'
 import { FORMS } from '../components/jobForms.js'
-import { FOCUS_RING } from '../components/ui.jsx'
 
 const PlanBox = lazy(() => import('../components/PlanBox.jsx'))
 
@@ -17,11 +16,11 @@ export default function AutomateForms({ job, slots, isLong, hidden, moved, drawn
   // one counts as picked when the page opened on another.
   const shown = useRef(moved ? '' : job)
   useEffect(() => {
-    if (shown.current === job) return
-    shown.current = job
-    if (!hidden) focusJob(job)
+    const was = shown.current
+    shown.current = hidden ? '' : job
+    if (!hidden && was !== job) focusJob(job)
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [job])
+  }, [job, hidden])
   return (
       <div className="min-w-0">
         {Object.entries(slots).filter(isLong).map(([id, slot]) => {

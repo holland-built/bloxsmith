@@ -88,12 +88,12 @@ const live = (xs: Record<string, unknown>[]) => xs.filter((x) => x.dry === false
 async function openRecords(page: Page) {
   await page.goto('/#automate?job=records');
   await pickOption(page.getByRole('combobox', { name: 'Zone', exact: true }), 'z-in');
-  await expect(button(records(page), 'Edit').first()).toBeVisible({ timeout: 20_000 });
+  await expect(button(records(page), 'Edit or delete').first()).toBeVisible({ timeout: 20_000 });
   return records(page);
 }
 async function review(page: Page, value = '10.0.41.200') {
   const box = await openRecords(page);
-  await button(box, 'Edit').first().click();
+  await button(box, 'Edit or delete').first().click();
   await box.getByLabel('Value', { exact: true }).fill(value);
   await button(box, 'Preview').click();
   await expect(box.locator('[data-write-preview]')).toBeVisible();
@@ -101,13 +101,13 @@ async function review(page: Page, value = '10.0.41.200') {
 }
 async function openAddresses(page: Page) {
   await page.goto('/#automate?job=giveback&space=sp&subnet=net');
-  await expect(button(addresses(page), 'Release').first()).toBeVisible({ timeout: 20_000 });
+  await expect(button(addresses(page), 'Return').first()).toBeVisible({ timeout: 20_000 });
   return addresses(page);
 }
 async function checkRelease(page: Page) {
   const box = await openAddresses(page);
-  await button(box, 'Release').first().click();
-  await expect(button(box, 'Confirm release')).toBeVisible();
+  await button(box, 'Return').first().click();
+  await expect(button(box, 'Confirm return')).toBeVisible();
   return box;
 }
 
@@ -166,8 +166,8 @@ for (const [what, target, why] of [['look-only', { writable: false }, 'This acco
     await expect(button(box, 'Confirm delete')).toBeDisabled();
     await expect(box.getByText(`${why}, so the final Delete is off.`)).toBeVisible();
     const back = await checkRelease(page);
-    await expect(button(back, 'Confirm release')).toBeDisabled();
-    await expect(back.getByText(`${why}, so the final Release is off.`)).toBeVisible();
+    await expect(button(back, 'Confirm return')).toBeDisabled();
+    await expect(back.getByText(`${why}, so the final Return is off.`)).toBeVisible();
     expect([...live(w.patches), ...live(w.deletes)]).toEqual([]);
   });
 }
@@ -181,8 +181,8 @@ test('1: a required change reference blocks an edit and a release until it is va
   await expect(box.getByText('DNS record updated.')).toBeVisible();
   expect(w.refs.at(-1)).toBe('CHG-1042');
   const back = await checkRelease(page);
-  await button(back, 'Confirm release').click();
-  await expect(back.getByText('10.0.41.7 was released.')).toBeVisible();
+  await button(back, 'Confirm return').click();
+  await expect(back.getByText('10.0.41.7 was returned.')).toBeVisible();
   expect(w.refs.at(-1)).toBe('CHG-1042');
 });
 
@@ -192,12 +192,12 @@ const TWO = [{ ...REC }, { ...REC, id: 'dns/record/two', name_in_zone: 'wiki', d
 test('2: a late preview cannot arm another record, and a late delete check cannot arm another search', async ({ page }) => {
   const w = await world(page, { records: TWO });
   const box = await openRecords(page);
-  await button(box, 'Edit').first().click();
+  await button(box, 'Edit or delete').first().click();
   await box.getByLabel('Value', { exact: true }).fill('10.0.41.200');
   w.wait();
   await button(box, 'Preview').click();
   await expect.poll(() => w.patches.length).toBe(1);
-  await button(box, 'Edit').first().click(); // the other row; the open one says Cancel
+  await button(box, 'Edit or delete').first().click(); // the other row; the open one says Cancel
   await expect(box.getByLabel('Value', { exact: true })).toHaveValue('10.0.41.52');
   w.release();
   await page.waitForTimeout(400);
@@ -206,7 +206,7 @@ test('2: a late preview cannot arm another record, and a late delete check canno
   await button(box, 'Cancel').click();
 
   w.wait();
-  await button(box, 'Edit').first().click();
+  await button(box, 'Edit or delete').first().click();
   await button(box, 'Delete').click();
   await expect.poll(() => w.deletes.length).toBe(1);
   await page.getByRole('searchbox', { name: 'Find a record' }).fill('wiki');
@@ -225,11 +225,11 @@ test('2: pressing twice while the answer is on its way sends one change, one del
   w.wait();
   await button(box, 'Make this change').dblclick();
   await expect.poll(() => live(w.patches).length).toBe(1);
-  await expect(button(box, 'Edit')).toBeDisabled();
+  await expect(button(box, 'Edit or delete')).toBeDisabled();
   for (const b of await button(box, 'Delete').all()) await expect(b).toBeDisabled();
   w.release();
   await expect(box.getByText('DNS record updated.')).toBeVisible();
-  await button(box, 'Edit').first().click();
+  await button(box, 'Edit or delete').first().click();
   await button(box, 'Delete').click();
   await expect(button(box, 'Confirm delete')).toBeVisible();
   w.wait();
@@ -238,8 +238,8 @@ test('2: pressing twice while the answer is on its way sends one change, one del
   w.release();
   await expect(box.getByText('DNS record deleted.')).toBeVisible();
   const back = await checkRelease(page);
-  await button(back, 'Confirm release').dblclick();
-  await expect(back.getByText('10.0.41.7 was released.')).toBeVisible();
+  await button(back, 'Confirm return').dblclick();
+  await expect(back.getByText('10.0.41.7 was returned.')).toBeVisible();
   expect([live(w.patches).length, live(w.deletes).length]).toEqual([1, 2]);
 });
 
@@ -272,17 +272,17 @@ test('2, 9: an edit that ends after the account was switched still shows its res
 
 test('4: a release that ends after the account was switched still shows its result', async ({ page }) => {
   const w = await world(page);
-  for (const [end, said] of [['ok', '10.0.41.7 was released.'], ['server', UNSURE]] as const) await test.step(end, async () => {
+  for (const [end, said] of [['ok', '10.0.41.7 was returned.'], ['server', UNSURE]] as const) await test.step(end, async () => {
     w.deletes.length = 0; w.addresses = [{ ...ADDR }];
     const box = await checkRelease(page);
     w.end = end; w.wait();
-    await button(box, 'Confirm release').click();
+    await button(box, 'Confirm return').click();
     await expect.poll(() => live(w.deletes).length).toBe(1);
     await w.switch();
     w.release();
-    await expect(left(page)).toContainText('Release 10.0.41.7 (printer-2f)');
+    await expect(left(page)).toContainText('Return 10.0.41.7 (printer-2f)');
     await expect(left(page)).toContainText(said);
-    if (end === 'server') await expect(left(page)).not.toContainText(/was released|failed|not released/i);
+    if (end === 'server') await expect(left(page)).not.toContainText(/was returned|failed|not returned/i);
     await button(left(page), 'Close').click();
     await expect(left(page)).toHaveCount(0);
     expect(live(w.deletes)).toHaveLength(1);
@@ -317,11 +317,11 @@ test('9: no clear answer is never called done or failed, survives a reload, and 
   await expect(doubt.locator('[data-doubt-what]')).toHaveText('Change DNS record intranet A in corp.example');
   await expect(button(doubt, 'Read the list again')).toHaveCount(0); // no list picked yet
   await pickOption(page.getByRole('combobox', { name: 'Zone', exact: true }), 'z-out');
-  await expect(button(box, 'Edit').first()).toBeVisible();
+  await expect(button(box, 'Edit or delete').first()).toBeVisible();
   await expect(button(doubt, 'Read the list again')).toHaveCount(0); // another zone than the one it was made in
   await expect(doubt).toContainText('Pick its zone');
   await pickOption(page.getByRole('combobox', { name: 'Zone', exact: true }), 'z-in');
-  await button(box, 'Edit').click();
+  await button(box, 'Edit or delete').click();
   await box.getByLabel('Value', { exact: true }).fill('10.0.41.200');
   await button(box, 'Preview').click();
   await expect(button(box, 'Make this change')).toBeDisabled();
@@ -353,11 +353,11 @@ test('4: a release shows the holder, the maker and what goes, and asks about DNS
   expect(asked).toEqual(['10.0.41.7']);
   await button(box, 'Cancel').click();
   found = { availability: 'error' };
-  await button(box, 'Release').click();
+  await button(box, 'Return').click();
   await button(box, 'Check DNS records').click();
   await expect(box.locator('[data-linked-records]')).toContainText('Could not check which DNS records point at 10.0.41.7');
-  await button(box, 'Confirm release').click();
-  await expect(box.getByRole('status').filter({ hasText: '10.0.41.7 was released.' })).toBeVisible();
+  await button(box, 'Confirm return').click();
+  await expect(box.getByRole('status').filter({ hasText: '10.0.41.7 was returned.' })).toBeVisible();
   const id = ADDR.id;
   expect(w.deletes).toEqual([{ kind: 'address', id, dry: true }, { kind: 'address', id, dry: true }, { kind: 'address', id, dry: false, confirm: `code-${id}`, account: HERE }]);
 });
@@ -366,7 +366,7 @@ test('4: deleting a DNS record shows that record in full and sends only its id',
   const w = await world(page);
   const box = await openRecords(page);
   // Delete is inside Edit; Cancel hands focus back to Edit.
-  await button(box, 'Edit').click();
+  await button(box, 'Edit or delete').click();
   await button(box, 'Delete').click();
   // The confirm's own Cancel; the open Edit form's button also says Cancel.
   const cancel = box.getByRole('group', { name: /This deletes/ }).getByRole('button', { name: 'Cancel', exact: true });
@@ -392,7 +392,7 @@ test('11: a record on page two is changed in place, and only once the change is 
   for (let shown = 25; shown < 205; shown += 25) await button(box, 'Show 25 more').click();
   await expect(box).toContainText('Showing 205 of 205 records');
   expect(Object.fromEntries(new URLSearchParams(w.reads.at(-1)))).toEqual({ zone: 'z-in', _limit: '200', _offset: '200' });
-  await button(box, 'Edit').last().click();
+  await button(box, 'Edit or delete').last().click();
   await box.getByLabel('Value', { exact: true }).fill('10.9.9.9');
   await button(box, 'Preview').click();
   w.wait();
@@ -569,10 +569,10 @@ test('9: a delete with no clear answer is looked at again, never sent again', as
 test('4: the buttons of a release are one size, its last one solid red, and a single change says its own way', async ({ page }) => {
   await world(page);
   const box = await checkRelease(page);
-  const heights = await Promise.all(['Check DNS records', 'Confirm release', 'Cancel'].map(async (n) => Math.round((await button(box, n).boundingBox())!.height)));
+  const heights = await Promise.all(['Check DNS records', 'Confirm return', 'Cancel'].map(async (n) => Math.round((await button(box, n).boundingBox())!.height)));
   expect(new Set(heights).size, heights.join()).toBe(1);
   const red = await page.evaluate(() => { const p = document.createElement('p'); p.style.backgroundColor = 'var(--color-crit)'; document.body.append(p); const c = getComputedStyle(p).backgroundColor; p.remove(); return c; });
-  await expect(button(box, 'Confirm release')).toHaveCSS('background-color', red);
+  await expect(button(box, 'Confirm return')).toHaveCSS('background-color', red);
   await page.route('**/api/mcp/write-status', (r) => r.fulfill(json({ mcp: true })));
   const rec = await review(page);
   await expect(rec.locator('[data-write-preview] [data-via]')).toHaveText('Through the Infoblox MCP');
@@ -710,7 +710,7 @@ test('14: the new value is on screen as soon as the preview is, at every width',
   for (const [width, height] of SCREENS) await test.step(`${width}px`, async () => {
     await page.setViewportSize({ width, height });
     await page.evaluate(() => scrollTo(0, 0));
-    await button(box, 'Edit').first().click();
+    await button(box, 'Edit or delete').first().click();
     await box.getByLabel('Value', { exact: true }).fill('10.0.41.200');
     await button(box, 'Preview').click();
     await expect(box.locator('[data-write-preview]')).toBeVisible();
@@ -721,7 +721,7 @@ test('14: the new value is on screen as soon as the preview is, at every width',
 
 test('14: the edit and release reviews fit every screen, with every button in reach', async ({ page }) => {
   await world(page, { records: [{ ...REC, name_in_zone: LONG, comment: LONG }], addresses: [{ ...ADDR, name: LONG }], target: { require_ref: true } });
-  for (const [open, last] of [[() => review(page, `${LONG}.example`), 'Make this change'], [() => checkRelease(page), 'Confirm release']] as const) {
+  for (const [open, last] of [[() => review(page, `${LONG}.example`), 'Make this change'], [() => checkRelease(page), 'Confirm return']] as const) {
     const box = await open();
     for (const [width, height] of SCREENS) {
       await page.setViewportSize({ width, height });

@@ -145,8 +145,8 @@ test('5: Return an IP says how the release ended', async ({ page }) => {
   const release = await held(page, '**/api/made/delete', { ...CHECK, label: '10.0.0.5', item: addressItem({ address: '10.0.0.5' }, 'Default', 's1') });
   await page.goto('/#automate?job=giveback&space=s1&subnet=n1');
   const form = page.locator('[data-automate-job="giveback"]');
-  await form.getByRole('button', { name: 'Release', exact: true }).click();
-  await form.getByRole('button', { name: 'Confirm release' }).click();
+  await form.getByRole('button', { name: 'Return', exact: true }).click();
+  await form.getByRole('button', { name: 'Confirm return' }).click();
   await release.arrived();
   await switchAccount(page);
   await release.answer(REFUSED, 409);
@@ -164,7 +164,7 @@ test('5: Edit a DNS record says how the delete and the update ended', async ({ p
   });
   await page.goto('/#automate?job=records&zone_id=z1');
   const form = page.locator('[data-automate-job="records"]');
-  await form.getByRole('button', { name: 'Edit', exact: true }).click();
+  await form.getByRole('button', { name: 'Edit or delete', exact: true }).click();
   await form.getByRole('textbox', { name: 'Value' }).fill('192.0.2.11');
   await form.getByRole('button', { name: 'Preview' }).click();
   await form.getByRole('button', { name: /^Make this/ }).click();

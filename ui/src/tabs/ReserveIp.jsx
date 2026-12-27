@@ -264,7 +264,7 @@ export function ReserveForm({ start, account, ro, tenant, onBuilt, onRestart, se
       setMade({ ...asked, got, mac: j.fixed_address?.mac || '', dnsMade: !!asked.dnsName && !!j.record?.ok,
         // The server's warning names a name that was refused, or may have been.
         name: /the name "/.test(j.warning || '') ? '' : name })
-      return quickJobMessage('ip', j, { dnsName: asked.dnsName })
+      return quickJobMessage(j, { dnsName: asked.dnsName })
     })
   }
   const applyLabel = 'Reserve an IP'

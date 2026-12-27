@@ -1177,7 +1177,7 @@ export async function installFixtures(page: Page, pageId: string, { via }: { via
 }
 
 // Focused SelfService tests exercise the retained full forms (also used by
-// Ask AI). The default five-step jobs are covered by wizard.spec.ts and
+// Ask AI). Reserve an IP's steps are covered by wizard.spec.ts and
 // automate-one-list.spec.ts. Keep this helper on the full-form address so a
 // field/preview regression is still tested in its original shared component.
 const TASK_JOB = {
@@ -1208,22 +1208,15 @@ const QUICK_JOB: Record<string, string> = {
   'Reserve an IP': 'ip', 'Add a DNS record': 'dns',
 };
 
-/** Picks a quick job and opens its first question, or opens one of the existing full forms. */
+/** Opens Reserve an IP at its first question, or one of the one-page forms. */
 export async function openJob(page: Page, title: string) {
   const quick = QUICK_JOB[title];
   if (quick) {
     await page.evaluate((job) => { window.location.hash = `automate?job=${job}&step=1`; }, quick);
-    const box = page.locator(`[data-wizard="job-${quick}"]:visible`);
-    const first = { ip: 'Choose a network' }[quick];
-    if (first) {
-      await box.getByRole('heading', { name: first, exact: true }).waitFor();
-      return page.locator(`[data-automate-job="${quick}"]:visible`);
-    }
-    await box.getByRole('heading', { name: 'What do you want to do', exact: true }).waitFor();
-    await box.getByRole('radio', { name: title, exact: true }).check();
-    await box.getByRole('button', { name: 'Next', exact: true }).click();
-    await box.getByRole('heading', { name: 'Where', exact: true }).waitFor();
-    return page.locator(`[data-automate-job="${quick}"]:visible`);
+    const shown = page.locator(`[data-automate-job="${quick}"]:visible`);
+    if (quick === 'ip') await page.locator('[data-wizard="job-ip"]:visible').getByRole('heading', { name: 'Choose a network', exact: true }).waitFor();
+    else await shown.getByRole('group', { name: 'Zone' }).first().waitFor();
+    return shown;
   }
   // Full forms still have their own links. They can also be opened from a
   // quick wizard via the same public job address used by the main side list.

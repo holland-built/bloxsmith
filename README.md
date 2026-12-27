@@ -54,7 +54,7 @@ Jobs that change Infoblox show you a preview first and change nothing until you 
 | Reserve an IP | **Networks** | Choose **Reserve next free** on the network and review the address |
 | Add a DNS record | **DNS** | Open the zone and choose **Add record** |
 | Review a threat | **Security** | Open a security event to see the domain and what happened |
-| Return an IP | **Return an IP** | Find the address and review the change before releasing it |
+| Return an IP | **Networks** | Open the network's ••• menu, choose **Return an IP** and type the address |
 | See who changed what today | **History** | Recent changes, grouped by what was touched. **Audit log** goes further back |
 | See what Bloxsmith made, and delete it | **Made in Bloxsmith** | Press **Delete** on an item. It asks once, and says whether Bloxsmith made it |
 | Make your own chart | **Charts** | Pick DNS, security or DHCP data from the menus, then add the chart to Overview, Networks, DNS, Security events or Servers |

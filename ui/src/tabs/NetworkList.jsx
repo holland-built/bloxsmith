@@ -1,19 +1,24 @@
-import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
+import { Fragment, lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import TextInput from '../components/ax/TextInput.jsx'
 import InlineChange from '../components/InlineChange.jsx'
 import RowMenu from '../components/RowMenu.jsx'
+import { ChangeLeft } from '../components/ListChange.jsx'
 import { Empty, FeedUnavailable, Skeleton } from '../components/ui.jsx'
 import ItemLink from '../components/ItemLink.jsx'
 import { ListPick, MoreRows, SortTh } from '../components/ListParts.jsx'
 import ViaLine from '../components/ViaLine.jsx'
 import { useApi } from '../lib/api.js'
 import { matchingRows } from '../lib/evidenceRows.js'
+import { useListChange } from '../lib/listChange.js'
 import { picked, useListPlace, useListReturn } from '../lib/listPlace.js'
 import { useReadOnly } from '../lib/writeTarget.js'
 import { MACHINE_TEXT } from '../lib/machineText.js'
 import { askedUtil, atLeast, filterNetworks, networkCount, networkRows, PLACE, readLine, tinyLabel, TOO_SMALL, utilLine } from '../lib/networkRows.js'
 import { COULD_NOT_READ, failReason } from '../lib/plainWords.js'
 import './NetworkList.css'
+
+// Fetched when somebody opens it, like the form that adds a record.
+const ReturnIp = lazy(() => import('./ReturnIp.jsx'))
 
 // The one list of networks: every one loaded, fullest first until a heading
 // sorts it, with Reserve next free and Return an IP in each row's ••• menu.
@@ -59,8 +64,19 @@ function Use({ use }) {
 
 export default function NetworkList({ panelId, hp, subnets, totals, subnetsStatus, loading, readFailed, onRetry, at, oldLine, via, spaces, shared, unusedPaging }) {
   const target = useReadOnly()
-  const [applying, setApplying] = useState(false)
-  const [reserve, setReserve] = useState(null)
+  const [reserving, setApplying] = useState(false)
+  const [panel, setPanel] = useState({}) // the row with a form open under it: { id, what }
+  // Return an IP's change is the list's, so an account switched meanwhile does
+  // not take how it ended off the screen.
+  const giveback = useListChange('giveback')
+  const applying = reserving || giveback.sending
+  const show = (id, what) => { giveback.clear(); setPanel(panel.id === id && panel.what === what ? {} : { id, what }) }
+  // Closing a form puts the keyboard back on the menu that opened it.
+  const close = () => {
+    giveback.clear()
+    setPanel({})
+    document.querySelector(`[data-list-row="${CSS.escape(panel.id ?? '')}"] [data-row-menu]`)?.focus()
+  }
   const place = useListPlace('network', PLACE, hp)
   const [unusedPage, turnPage] = unusedPaging
   const unused = hp.unused === '1'
@@ -116,6 +132,7 @@ export default function NetworkList({ panelId, hp, subnets, totals, subnetsStatu
     // The line above says there are none; nothing here was narrowed further.
     : minUtil !== null && !rows.length ? <></> : <Empty>no networks match</Empty>
   const sort = { place: unused ? null : place, disabled: applying }
+  if (giveback.switched && (giveback.sending || giveback.result)) return <div className="quick-nets" data-panel-id={panelId}><ChangeLeft change={giveback} onClose={close} /></div>
 
   return <div className="quick-nets" data-panel-id={panelId}>
     <div className="net-bar">
@@ -143,9 +160,14 @@ export default function NetworkList({ panelId, hp, subnets, totals, subnetsStatu
         // A refresh can change the evidence. Block a new request without
         // unmounting an in-flight reservation or losing its result.
         // A failed refresh stops the open form too, not only the row's button.
-        const stop = reason || (listFailed ? 'Could not refresh networks. Try again once they load' : '')
-        const guarded = stop ? { ...target, blocked: true, off: stop } : target
-        const open = reserve === r.id
+        // Return an IP names one address by its id, so a shared range does not stop it.
+        const old = listFailed ? 'Could not refresh networks. Try again once they load' : ''
+        const stop = reason || old
+        const guard = (off) => (off ? { ...target, blocked: true, off } : target)
+        const guarded = guard(stop)
+        const open = panel.id === r.id && panel.what
+        const named = space ? `${r.title} (${space})` : complete ? r.title : `${r.title} (IP space not known)`
+        const listHref = `#automate?job=giveback&space=${encodeURIComponent(r.raw.space || '')}&subnet=${encodeURIComponent(r.raw.id)}&network=${encodeURIComponent(r.title)}`
         const row = hp.row === r.id
         return <Fragment key={r.id}>
           <tr ref={row ? rowRef : undefined} className={open || row ? 'selected' : ''} aria-current={row || undefined} data-list-row={r.id}>
@@ -161,13 +183,14 @@ export default function NetworkList({ panelId, hp, subnets, totals, subnetsStatu
               {reason && !target.partOff && <span className="net-why" title={`${reason}.`}>Overlapping network<span className="sr-only">: </span><span className="sr-only">{reason}.</span></span>}
               {/* One menu per row (owner's pick, UX round 3, A 1). */}
               {!target.partOff && <RowMenu label={`Actions for ${r.title}`} disabled={applying} items={[
-                { key: 'reserve', label: 'Reserve next free', disabled: !!guarded.blocked, note: guarded.blocked ? guarded.off : undefined, onClick: () => setReserve(open ? null : r.id) },
-                { key: 'giveback', label: 'Return an IP', href: `#automate?job=giveback&space=${encodeURIComponent(r.raw.space || '')}&subnet=${encodeURIComponent(r.raw.id)}&network=${encodeURIComponent(r.title)}` },
+                { key: 'reserve', label: 'Reserve next free', disabled: !!guarded.blocked, note: guarded.blocked ? guarded.off : undefined, onClick: () => show(r.id, 'reserve') },
+                { key: 'giveback', label: 'Return an IP', onClick: () => show(r.id, 'return') },
               ]} />}
             </span>}</td>
           </tr>
           {open && <tr className="net-panel"><td colSpan={7}>
-            <NextFree onApplying={setApplying} key={target.id} row={r} named={space ? `${r.title} (${space})` : complete ? r.title : `${r.title} (IP space not known)`} target={guarded} close={() => setReserve(null)} />
+            {open === 'reserve' ? <NextFree onApplying={setApplying} key={target.id} row={r} named={named} target={guarded} close={close} />
+              : <Suspense fallback={<Skeleton h={120} />}><ReturnIp key={target.id} row={r} named={named} target={guard(old)} change={giveback} close={close} listHref={listHref} /></Suspense>}
           </td></tr>}
         </Fragment>
       })}</tbody>

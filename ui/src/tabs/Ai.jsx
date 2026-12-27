@@ -47,11 +47,11 @@ function JobReply({ job }) {
       <p className="mb-2">That is a job, so here is its form, filled in.</p>
       <div className="border-t border-border py-3.5 min-w-0">
         <h3 className="text-copy font-semibold mb-1">{JOB_TITLES[job.job]}</h3>
-        <p className="rounded-control px-3 py-2 mb-2.5" style={{ background: 'var(--color-pick-bg)' }}>Filled from your ask. Check it, then press Preview. Nothing changes until you press the button the preview shows.</p>
+        <p className="rounded-control px-3 py-2 mb-2.5" style={{ background: 'var(--color-pick-bg)' }}>Filled from your ask. Check it, then press {job.job === 'dns' ? 'Create. Nothing changes until then.' : 'Preview. Nothing changes until you press the button the preview shows.'}</p>
         {cleared > 0 && <p role="status" className="text-warn mb-2">The Infoblox account changed, so this form was cleared. Fill it in again, or ask again.</p>}
-        <ReadOnlyNote ro={ro} what="Preview works, because it changes nothing. Build, Apply, Delete and Remove are off." />
+        <ReadOnlyNote ro={ro} what={job.job === 'dns' ? 'The check still works, because it changes nothing. Create is off.' : 'Preview works, because it changes nothing. Build, Apply, Delete and Remove are off.'} />
         <Suspense fallback={<p role="status" className="text-muted">Loading…</p>}>
-          <Form key={cleared} start={cleared ? {} : job.answers || {}} ro={ro.off} onBuilt={() => {}} />
+          <Form key={cleared} start={cleared ? {} : job.answers || {}} ro={ro.off} onBuilt={() => {}} focus={false} />
         </Suspense>
       </div>
     </div>

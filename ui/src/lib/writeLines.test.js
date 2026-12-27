@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { allocateLines, changesLabel, editorLines, ptrLine, recordLines, tickedCount } from './writeLines.js'
+import { allocateLines, changesLabel, editorLines, ptrLine, tickedCount } from './writeLines.js'
 
 test('the button counts the ticked writes', () => {
   assert.equal(changesLabel(1), 'Make this change')
@@ -71,17 +71,6 @@ test('no DNS name asked for: one line, no DNS or reverse lines', () => {
   const p = allocateLines({ reply: { addresses: [{ address: '10.0.0.5' }, { address: '10.0.0.6' }] }, subnet: { address: '10.0.0.0', cidr: 24 } })
   assert.equal(p.lines.length, 1)
   assert.equal(p.lines[0].title, 'Take 2 addresses: 10.0.0.5, 10.0.0.6')
-})
-
-test('Add a DNS name: the record, plus its reverse record for an address', () => {
-  const p = recordLines({ reply: { reverse_zone: 'found' }, type: 'A', owner: 'www.demo.test', value: '10.250.1.10', zone: ZONE, ticks: { ptr: true } })
-  assert.deepEqual(p.lines.map((l) => l.title), ['Add DNS name www.demo.test pointing to 10.250.1.10', 'Add the reverse record (PTR) for 10.250.1.10'])
-  assert.equal(p.lines[1].sub, 'So looking up 10.250.1.10 finds www.')
-  assert.equal(p.ptrOn, true)
-  assert.equal(p.tech[0], 'Create a DNS A record www in demo.test, value 10.250.1.10')
-  const cname = recordLines({ reply: {}, type: 'CNAME', owner: 'intranet.demo.test', value: 'www.demo.test', zone: ZONE })
-  assert.equal(cname.lines.length, 1)
-  assert.equal(cname.lines[0].title, 'Add CNAME record intranet.demo.test: www.demo.test')
 })
 
 test('a failed check leaves the line tickable with a warning', () => {

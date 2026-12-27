@@ -339,7 +339,7 @@ async function recordsPage(page: Page, count: number) {
   const list = page.getByRole('region', { name: 'Records', exact: true });
   const ask = async (name: string) => {
     const row = list.locator('[data-record-row]').filter({ hasText: name });
-    await row.getByRole('button', { name: 'Edit', exact: true }).click();
+    await row.getByRole('button', { name: 'Edit or delete', exact: true }).click();
     await row.getByRole('button', { name: 'Delete', exact: true }).click();
     return row;
   };
@@ -383,17 +383,17 @@ async function releasePage(page: Page) {
   await page.route('**/api/ipam/addresses*', (r) => json(r, { addresses: [PRINTER] }));
   await page.goto('/#automate?job=giveback&space=ipam%2Fip_space%2Fcorp&subnet=ipam%2Fsubnet%2Fn1');
   const list = page.getByRole('region', { name: 'Addresses', exact: true });
-  return { list, items, sent, ask: () => list.getByRole('button', { name: 'Release', exact: true }).click() };
+  return { list, items, sent, ask: () => list.getByRole('button', { name: 'Return', exact: true }).click() };
 }
 
 test('a release is worded from its check: the address, who holds it and its IP space', async ({ page }) => {
   const { list, sent, ask } = await releasePage(page);
   await ask();
-  const step = list.getByRole('group', { name: /This releases/ });
-  await expect(step).toContainText('This releases 10.30.0.40 (printer-2f)');
+  const step = list.getByRole('group', { name: /This returns/ });
+  await expect(step).toContainText('This returns 10.30.0.40 (printer-2f)');
   await expect(step).toContainText('Corporate');
-  await step.getByRole('button', { name: 'Confirm release' }).click();
-  await expect(list.getByText('10.30.0.40 was released.')).toBeVisible();
+  await step.getByRole('button', { name: 'Confirm return' }).click();
+  await expect(list.getByText('10.30.0.40 was returned.')).toBeVisible();
   expect(sent.filter((b) => !b.dry)).toHaveLength(1);
 });
 
@@ -407,7 +407,7 @@ for (const [what, over, said] of [
     Object.assign(items[PRINTER.id], over);
     await ask();
     await expect(list.getByText(said)).toBeVisible();
-    await expect(list.getByRole('button', { name: 'Confirm release' })).toHaveCount(0);
+    await expect(list.getByRole('button', { name: 'Confirm return' })).toHaveCount(0);
     expect(sent.filter((b) => !b.dry)).toEqual([]);
   });
 }
@@ -417,7 +417,7 @@ test('an address that went between the list and its check is said to be gone, wi
   delete items[PRINTER.id];
   await ask();
   await expect(list.getByText('That address is no longer there. The list has been refreshed.')).toBeVisible();
-  await expect(list.getByRole('button', { name: 'Confirm release' })).toHaveCount(0);
+  await expect(list.getByRole('button', { name: 'Confirm return' })).toHaveCount(0);
 });
 
 test('a record that went between the list and its check is said to be gone, with no confirm step', async ({ page }) => {
