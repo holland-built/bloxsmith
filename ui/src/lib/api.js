@@ -530,6 +530,7 @@ export function shareResult(url, json) {
 class RefreshRequest {
   constructor(response) {
     this.response = response
+    this.sentAt = new Date()
   }
 }
 
@@ -713,6 +714,9 @@ export function useApi(url, { poll, coldMs, adoptIfFresherThan, live: liveFeed =
   // identical poll still causes no render. A failure leaves it alone, and so does
   // a 200 whose own availability says the read behind it failed.
   const readAtRef = useRef(null)
+  // When the request behind that answer was sent. A slow answer can arrive
+  // after midnight and still hold nothing from after it.
+  const askedAtRef = useRef(null)
   const failuresRef = useRef(0) // consecutive failures for this url
   const retryTimerRef = useRef(null)
   // Requests are numbered so an older answer can never replace a newer one.
@@ -760,6 +764,7 @@ export function useApi(url, { poll, coldMs, adoptIfFresherThan, live: liveFeed =
         failuresRef.current = 0
         answeredAtRef.current = performance.now()
         if (hit.json?.availability !== 'error') readAtRef.current = new Date(Date.now() - (performance.now() - hit.at))
+        askedAtRef.current = null // only its arrival is known
         // Cloned, so two hooks never hold one mutable payload. Two fetches would
         // have produced two independent objects, and a panel that sorts or
         // splices its slice in place must not reach into another panel's copy.
@@ -814,6 +819,7 @@ export function useApi(url, { poll, coldMs, adoptIfFresherThan, live: liveFeed =
     const cancel = budget ? budget.cancel : () => {}
     const id = ++requestRef.current
     if (refresh) floorRef.current = id
+    const sentAt = refresh ? refresh.sentAt : new Date()
     const superseded = () => id < floorRef.current || id < landedRef.current
     const newest = () => live() && !superseded()
     const asked = refresh
@@ -890,7 +896,10 @@ export function useApi(url, { poll, coldMs, adoptIfFresherThan, live: liveFeed =
         landedRef.current = id
         failuresRef.current = 0
         answeredAtRef.current = performance.now()
-        if (json?.availability !== 'error') readAtRef.current = new Date()
+        if (json?.availability !== 'error') {
+          readAtRef.current = new Date()
+          askedAtRef.current = sentAt
+        }
         // A poll that brings back what the screen already shows keeps the old
         // object, so React has nothing to re-render. Most 30-second polls are
         // identical: the server caches for five minutes.
@@ -1013,6 +1022,7 @@ export function useApi(url, { poll, coldMs, adoptIfFresherThan, live: liveFeed =
       warmRef.current = false
       answeredAtRef.current = null
       readAtRef.current = null
+      askedAtRef.current = null
       setData(null)
       setError(null)
       setRetrying(false)
@@ -1043,6 +1053,7 @@ export function useApi(url, { poll, coldMs, adoptIfFresherThan, live: liveFeed =
       setRetrying(false)
       setForUrl(url)
       readAtRef.current = null
+      askedAtRef.current = null
     }
     warmRef.current = false // a new url is cold again
     answeredAtRef.current = null // and has answered nothing yet
@@ -1109,6 +1120,7 @@ export function useApi(url, { poll, coldMs, adoptIfFresherThan, live: liveFeed =
     loading: fresh ? loading : true,
     retrying: shownRetrying,
     readAtRef,
+    askedAtRef,
     refetch: load,
   }
 }

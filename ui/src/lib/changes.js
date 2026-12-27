@@ -494,6 +494,9 @@ export function readRows(page) {
   })
 }
 
+/** The answer holds the same change twice, so its count is not to be trusted. */
+export const repeats = (page) => Array.isArray(page?.rows) && readRows(page).length < page.rows.length
+
 // The read covers its whole window only when the answer shows it: it says
 // nothing older is left, holds less than a full page, and every change has an
 // ID and a time, newest first. The read asks for the newest changes with no

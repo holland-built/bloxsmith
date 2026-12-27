@@ -27,6 +27,7 @@ import {
   isOutOfHours,
   notability,
   peopleCapNotice,
+  repeats,
   shortActor,
   tsMs,
   sinceIso,
@@ -106,7 +107,7 @@ function History({ who }) {
   }, [])
 
   const url = `/api/csp-audit?since=${encodeURIComponent(since)}`
-  const { data, error, loading, readAtRef, refetch } = useApi(yesterday ? null : url, { poll: POLL_MS, waitForRefetch: true })
+  const { data, error, loading, readAtRef, askedAtRef, refetch } = useApi(yesterday ? null : url, { poll: POLL_MS, waitForRefetch: true })
   const people = useApi(yesterday ? null : `/api/csp-audit?kind=people&since=${encodeURIComponent(since)}`, { poll: POLL_MS, coldMs: SLOW_COLD_TIMEOUT_MS, waitForRefetch: true })
 
   // Each refresh replaces the list with that read's rows. Nothing is kept from
@@ -121,12 +122,12 @@ function History({ who }) {
   const peopleRows = useMemo(() => withinWindow(readRows(people.data), nowMs, floor), [people.data, nowMs, floor])
   // A read cut off at its row limit still holds all of today when it goes back past midnight.
   const sinceMs = Date.parse(since)
-  const wholeToday = today && reachesMidnight(data, { sinceMs, midnightMs, readMs: +readAtRef.current })
-  const peopleCut = (people.data?.truncated === true || (today && sinceMs > midnightMs)) && !(today && reachesMidnight(people.data, { sinceMs, midnightMs, readMs: +people.readAtRef.current }))
+  const wholeToday = today && reachesMidnight(data, { sinceMs, midnightMs, readMs: +askedAtRef.current })
+  const peopleCut = (people.data?.truncated === true || repeats(people.data) || (today && sinceMs > midnightMs)) && !(today && reachesMidnight(people.data, { sinceMs, midnightMs, readMs: +people.askedAtRef.current }))
   // Reads made before midnight, which hold nothing of today (automatic refresh can be off).
   const before = (d, at) => today && !!d && d.status !== 'error' && !(+at >= midnightMs)
-  const oldList = before(data, readAtRef.current), oldPeople = before(people.data, people.readAtRef.current)
-  const oldAt = oldList ? readAtRef.current : people.readAtRef.current
+  const oldList = before(data, askedAtRef.current), oldPeople = before(people.data, people.askedAtRef.current)
+  const oldAt = oldList ? askedAtRef.current : people.askedAtRef.current
   // An unchanged answer draws nothing new, so the clock is moved on for it.
   const readAgain = () => Promise.all([refetch(), people.refetch()]).then(() => setNowMs(Date.now()))
   const band = useMemo(() => notability(peopleRows, { truncated: peopleCut }), [peopleRows, peopleCut])

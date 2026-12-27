@@ -105,6 +105,29 @@ test('5: a read from before midnight never says nothing changed today; it says w
   await expect(note).toHaveCount(0);
 });
 
+test('5: a read sent before midnight that answers after it never says nothing changed today', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('refreshEvery', 'off'));
+  await installBaselineWorld(page);
+  await page.clock.install({ time: Date.parse('2026-01-01T23:59:58Z') });
+  const waiting: Array<() => void> = [];
+  await page.route('**/api/csp-audit*', async (r) => {
+    await new Promise<void>((go) => waiting.push(go));
+    await json(r, read([change('y1', -3)]));
+  });
+  await page.goto('/#history');
+  await expect.poll(() => waiting.length).toBeGreaterThanOrEqual(2);
+  await page.clock.runFor(5_000); // 12:00:03 AM or later, the next day
+  waiting.forEach((go) => go());
+  await day(page, 'Today').click();
+  await expect(page.locator('[data-changes-before-today]')).toContainText('Changes not read since midnight.');
+  await expect(page.getByText(/Nothing changed today/)).toHaveCount(0);
+});
+
+test('5: a people read that repeats a change does not claim an exact count', async ({ page }) => {
+  await history(page, read([change('a', 1), change('b', 2)]), read([change('a', 1), change('a', 1), change('b', 2)]));
+  await expect(page.locator('[data-changes-people-pick]')).toContainText('Show the 2+ changes by people');
+});
+
 test('1: open details close when a new read replaces a record that has no ID', async ({ page }) => {
   await history(page, read([change('', 2, { action: 'UPDATE' }), change('kept', 3)]));
   await page.unroute('**/api/csp-audit*');
@@ -186,6 +209,26 @@ test('3: when the rest cannot be read, an empty result says it covers only the n
   await list(page).getByLabel('Filter names or devices').fill('older');
   await expect(list(page)).toContainText('No names match “older” in the newest 50 events.');
   await expect(list(page).locator('[data-sec-searched]')).toHaveText('Searched only the newest 50 of 52 events. The rest could not be read.');
+});
+
+test('3: a filtered list from a good read is not called old when the short read fails', async ({ page }) => {
+  await security(page, (r) => json(r, hub(OLDER)));
+  await list(page).getByLabel('Filter names or devices').fill('older');
+  await expect(names(page)).toHaveText(['older.example.', 'older-logged.example.']);
+  await page.unroute('**/api/hub/security*');
+  let failed = 0;
+  await page.route('**/api/hub/security*', (r) => {
+    if (r.request().url().includes('list=all')) return json(r, hub(OLDER));
+    failed += 1;
+    return json(r, { availability: 'error', reason: 'Test reason', events: [], counts: {} });
+  });
+  await page.getByRole('button', { name: 'Refresh now' }).click();
+  await expect.poll(() => failed).toBeGreaterThan(0);
+  await expect(names(page)).toHaveText(['older.example.', 'older-logged.example.']);
+  await expect(page.locator('[data-shared-read]')).toHaveCount(0);
+  // The short list is on screen again once the filter goes, and says it is old.
+  await list(page).getByLabel('Filter names or devices').fill('');
+  await expect(page.locator('[data-shared-read="old"]')).toBeVisible();
 });
 
 // ---- Morning review, Risky names, Portal audit ----

@@ -133,7 +133,7 @@ export default function Security({ pages = [] }) {
   const shownHub = whole ? allHub : hub
   const wholeIds = useMemo(() => (whole ? names.current('all', whole) : null), [whole])
 
-  const hubFailed = hub.dead ? NOT_READ : hub.old ? 'Older reading' : null
+  const hubFailed = shownHub.dead ? NOT_READ : shownHub.old ? 'Older reading' : null
   const surfaceDead = [exposedHostnames, exposedIps].filter((f) => !f.loading && ((f.error && !f.data) || f.data?.availability === 'error')).length
   const listAt = shownHub.readAtRef.current
   const fromHub = hiddenPanelGroup({
@@ -171,7 +171,7 @@ export default function Security({ pages = [] }) {
       children: <CardGrid>{visible.map(([, panel]) => panel)}</CardGrid>,
     }
   }
-  const reading = landing ? landingHub : hub
+  const reading = landing ? landingHub : shownHub
   const tabs = [
     { id: 'requests', name: 'Requests', children: requests, asked: landing, failed: hero && (reading.dead ? NOT_READ : reading.old ? 'Older reading' : null) },
     // The insights waiting on a review lead; the charts follow.
@@ -207,8 +207,8 @@ export default function Security({ pages = [] }) {
   return (
     <KeepPlace when={[hub.dead, hub.old, landingHub.dead, landingHub.old].join()}>
     <div data-layout="record" className="w-full px-8 pt-5 pb-10 sec-page">
-      {header && createPortal(<UpdatedPill api={{ ...hub, data: hub.dead ? null : hub.data }} />, header)}
-      <SharedRead hub={hub} landingHub={landing ? landingHub : null} hidden={!hero} />
+      {header && createPortal(<UpdatedPill api={{ ...shownHub, data: shownHub.dead ? null : shownHub.data }} />, header)}
+      <SharedRead hub={shownHub} landingHub={landing ? landingHub : null} hidden={!hero} />
       <PageTabs label="Security" tabs={tabs} />
     </div>
     </KeepPlace>
