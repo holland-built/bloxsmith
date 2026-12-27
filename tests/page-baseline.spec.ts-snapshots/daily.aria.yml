@@ -27,7 +27,7 @@
         - 'link "other.example: cache time too short"':
           - /url: "#dossier?kind=zone&q=other.example.&view=baseline-view&id=dns%2Fauth_zone%2Fbaseline-2"
       - listitem:
-        - link "1 device sync failing":
+        - link "1 device sync failing, 1 partly working":
           - /url: "#assets?tab=connections"
       - listitem:
         - 'link "DHCP services: 1 of 2 up"':

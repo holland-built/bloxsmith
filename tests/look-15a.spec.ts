@@ -61,6 +61,10 @@ test.describe('with the section closed', () => {
 
   test('expanding the list reads nothing and each section reads only while open', async ({ page }) => {
     const world = await installBaselineWorld(page);
+    // Two more warnings than the baseline, so the list has something to fold: failures always show.
+    const data = structuredClone(dataPayload()) as any;
+    data.subnets.push(...[4, 5].map((n) => ({ ...data.subnets[1], id: `ipam/subnet/baseline-${n}`, addr: `10.${n}0.0.0` })));
+    await page.route('**/api/data', (r) => json(r, data));
     await page.clock.install({ time: FIXED_NOW });
     const sent = requests(page);
     const own = () => sent.filter((s) => /dns-analytics|csp-audit-count|\/views/.test(s)).length;

@@ -21,9 +21,9 @@
       - /url: "#dossier?kind=zone&q=other.example.&view=baseline-view&id=dns%2Fauth_zone%2Fbaseline-2"
       - strong: other.example
       - text: ""
-    - link "1 device sync failing baseline-aws Open connections":
+    - link "1 device sync failing, 1 partly working baseline-aws, baseline-azure Open connections":
       - /url: "#assets?tab=connections"
-      - strong: 1 device sync failing
+      - strong: 1 device sync failing, 1 partly working
       - text: ""
     - 'link "DHCP services: 1 of 2 up 1 stopped · 1/2 up Open servers"':
       - /url: "#infra?service=DHCP&status=down"
