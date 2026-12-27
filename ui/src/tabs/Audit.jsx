@@ -750,7 +750,8 @@ function CspAuditTable({ panelId, portal }) {
       label: 'Who',
       keep: true,
       render: (v, r) => (
-        <span className="block truncate max-w-[160px]" title={r.user}>
+        // The whole name, wrapped when the column is narrow (UX round 5).
+        <span className="block break-words" title={r.user}>
           {r.user ? <button className="text-link" onClick={() => { setPerson(r.user); setQ(r.user); runSearch(r.user) }}>{whoName(r)}</button> : '—'} {r.who_kind && <span className="text-dim text-note">({whoKindWord(r.who_kind)})</span>}
         </span>
       ),

@@ -5,7 +5,9 @@ test('attention links open the named server, indicator and network directly', as
   await installBaselineWorld(page);
   await page.goto('/#overview');
   const rows = page.locator('[data-problem]');
-  await expect(rows).toHaveCount(5);
+  // Five by rank, plus the two failures that used to sit behind "Show 2 more".
+  await expect(rows).toHaveCount(7);
+  await expect(page.locator('[data-problem="device-syncs"]')).toBeVisible();
   await expect(rows.first().getByRole('link')).toHaveAttribute('href', /kind=server&q=baseline-host-c/);
   // The named security event is inside the one security line, which opens Security.
   await expect(page.locator('[data-problem="security"]')).toContainText('bad.baseline.example');

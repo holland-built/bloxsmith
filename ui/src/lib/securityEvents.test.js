@@ -168,6 +168,14 @@ test('the requests filter matches the response and can keep one response only', 
   const both = logged.find((g) => g.title === 'both.top.')
   assert.deepEqual([both.response, both.count, both.rows.map((r) => r.event.policy_action)], ['Logged', '1 request', ['Log']])
   assert.equal(events.byResponse(groups, ''), groups)
-  assert.equal(events.filterPlaceholder({ truncated: true, counted: 5000, returned: 50 }), 'Filter the newest 50 events')
+  // UX round 5: the filter looks through every event counted, not only the 50 listed.
+  assert.equal(events.filterPlaceholder({ truncated: true, counted: 5000, returned: 50 }), 'Filter the newest 5,000 events')
   assert.equal(events.filterPlaceholder({ truncated: false, events: [{}, {}] }), 'Filter names or devices')
+})
+
+test('a filter over part of the counted events says what it looked in', () => {
+  assert.equal(events.listsPart({ counted: 5000, returned: 50 }), true)
+  assert.equal(events.listsPart({ counted: 354, events: Array(354).fill({}) }), false)
+  assert.equal(events.searchedPart({ counted: 5000, returned: 50 }, true), 'Searched the newest 50 of 5,000 events so far. Checking the rest…')
+  assert.equal(events.searchedPart({ counted: 5000, returned: 50 }, false), 'Searched only the newest 50 of 5,000 events. The rest could not be read.')
 })

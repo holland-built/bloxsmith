@@ -3,6 +3,7 @@ package dashboard
 import (
 	"fmt"
 	"log"
+	"maps"
 	"reflect"
 	"sort"
 	"strings"
@@ -321,15 +322,23 @@ func (s *Service) fetchServiceInventory() map[string]any {
 // and took about a second; that hour held 354 events.
 const hubSecurityCountCap = 5000
 
-// FetchHubSecurity is fetch_hub_security (server.py:3685).
+// FetchHubSecurity is fetch_hub_security (server.py:3685), listing the newest
+// limit events. Every limit is cut from one cached read, so a longer list holds
+// exactly the events the counts beside a shorter one cover (UX round 5).
 func (s *Service) FetchHubSecurity(windowSecs, limit int) map[string]any {
-	return shared(s, fmt.Sprintf("hub_security|%d|%d", windowSecs, limit), func() map[string]any { return s.fetchHubSecurity(windowSecs, limit) })
+	read := shared(s, fmt.Sprintf("hub_security|%d", windowSecs), func() map[string]any { return s.fetchHubSecurity(windowSecs) })
+	events, _ := read["events"].([]map[string]any)
+	if len(events) <= limit {
+		return read
+	}
+	out := maps.Clone(read)
+	out["events"], out["returned"] = events[:limit:limit], limit
+	return out
 }
 
-// fetchHubSecurity is FetchHubSecurity without the single-flight wrapper (shared.go).
-func (s *Service) fetchHubSecurity(windowSecs, limit int) map[string]any {
-	ck := cache.Key("hub_security", "",
-		map[string]string{"w": fmt.Sprint(windowSecs), "l": fmt.Sprint(limit)}, false)
+// fetchHubSecurity reads and lists every event it counts, without the single-flight wrapper (shared.go).
+func (s *Service) fetchHubSecurity(windowSecs int) map[string]any {
+	ck := cache.Key("hub_security", "", map[string]string{"w": fmt.Sprint(windowSecs)}, false)
 	if v, ok := s.Cache.Get(ck); ok {
 		return v.(map[string]any)
 	}
@@ -401,9 +410,9 @@ func (s *Service) fetchHubSecurity(windowSecs, limit int) map[string]any {
 
 	counts := map[string]int{"critical": 0, "high": 0, "medium": 0, "low": 0}
 	blocked, logged := 0, 0
-	events := make([]map[string]any, 0, min(limit, len(rows)))
+	events := make([]map[string]any, 0, len(rows))
 	countedSince := ""
-	for i, item := range rows {
+	for _, item := range rows {
 		e := asMap(item)
 		sev := strings.ToLower(getStr(e["severity"]))
 		if _, ok := counts[sev]; ok {
@@ -419,9 +428,6 @@ func (s *Service) fetchHubSecurity(windowSecs, limit int) map[string]any {
 		// event these counts cover.
 		if t := getStr(e["event_time"]); t != "" {
 			countedSince = t
-		}
-		if i >= limit {
-			continue
 		}
 		events = append(events, map[string]any{
 			"event_time":       getStr(e["event_time"]),

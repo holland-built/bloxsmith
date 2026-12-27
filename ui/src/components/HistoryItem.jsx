@@ -13,7 +13,7 @@ const kinds = {
 // Portal (UX round 3). A bare id means nothing to read, so it is not printed.
 // With no ID for the item at all, the audit entry's own ID is offered, so the
 // change can still be found in the Portal's audit log (UX round 4).
-function CopyId({ id, audit = false }) {
+export function CopyId({ id, audit = false }) {
   const [said, setSaid] = useState('')
   const copy = async () => setSaid((await copyText(id)) ? 'Copied' : "Couldn't copy")
   return (
@@ -27,7 +27,8 @@ function CopyId({ id, audit = false }) {
 function Unnamed({ row }) {
   const id = copyId(row)
   const entry = String(row.id ?? '').trim()
-  return <span className="ov-muted">Name not recorded{id ? <> · <CopyId id={id} /></> : entry && <> · <CopyId id={entry} audit /></>}</span>
+  // With no ID either, Infoblox did not say which item it was (UX round 5).
+  return <span className="ov-muted">{id ? <>Name not recorded · <CopyId id={id} /></> : <>Identity not recorded{entry && <> · <CopyId id={entry} audit /></>}</>}</span>
 }
 
 // The changed item, linked when it can be opened. `alone` shows it on its own,

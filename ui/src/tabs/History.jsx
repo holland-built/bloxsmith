@@ -13,21 +13,24 @@ import './History.css'
 const LINK = 'text-link underline underline-offset-2'
 const cap = (s) => s[0].toUpperCase() + s.slice(1)
 
-// partial: the list was cut off before 24 hours back, so the choice says so.
-export function DaySwitch({ yesterday, partial = false }) {
-  const pick = (day) => { if ((day === 'yesterday') !== yesterday) setHashParams('history', { day }) }
+const DAYS = [['', 'Last 24 hours'], ['today', 'Today'], ['yesterday', 'Yesterday']]
+
+// day: '' for the last 24 hours, 'today' or 'yesterday'.
+// partial: the list was cut off before its window starts, so the choice says so.
+export function DaySwitch({ day, partial = false }) {
   return (
     <div className="hist-days" role="group" aria-label="Which changes">
-      <button type="button" aria-pressed={!yesterday} onClick={() => pick('')}>{partial ? 'Last 24 hours (partial)' : 'Last 24 hours'}</button>
-      <button type="button" aria-pressed={yesterday} onClick={() => pick('yesterday')}>Yesterday</button>
+      {DAYS.map(([id, name]) => (
+        <button key={id} type="button" aria-pressed={day === id} onClick={() => { if (day !== id) setHashParams('history', { day: id }) }}>{day === id && partial ? `${name} (partial)` : name}</button>
+      ))}
     </div>
   )
 }
 
 // ---------- yesterday ----------
 
-const Fact = ({ name, children }) => <div><dt>{name}</dt><dd>{children}</dd></div>
-const exact = (t) => new Date(t).toLocaleString(undefined, { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit', second: '2-digit', timeZoneName: 'short' })
+export const Fact = ({ name, children }) => <div><dt>{name}</dt><dd>{children}</dd></div>
+export const exact = (t) => new Date(t).toLocaleString(undefined, { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit', second: '2-digit', timeZoneName: 'short' })
 
 function detail(r, pick) {
   if (r.source === 'bloxsmith') {
