@@ -50,6 +50,11 @@ export default function ThreatInsights({ panelId, feed }) {
   const id = row?.insight_id
   const find = filter.trim().toLowerCase()
   const shown = Array.isArray(rows) && find ? rows.filter(r => [r.name, r.severity, r.status].join('\n').toLowerCase().includes(find)) : rows
+  // Infoblox sends one page. It is known to be all of them only when its total says so.
+  const total = feed.data?.total
+  const whole = Array.isArray(rows) && total === rows.length
+  const known = whole || (total != null && !find)
+  const outOf = known && !find ? total : shown?.length ?? 0
   const valid = id != null && /^[a-zA-Z0-9_-]{1,256}$/.test(id)
   return (
     <Card panelId={panelId} span={6} title="Threat insights" via={feed.via}
@@ -62,7 +67,7 @@ export default function ThreatInsights({ panelId, feed }) {
           <DataTable rows={shown} columns={columns} maxHeight={null} limit={count} onRowClick={r => select(row === r ? null : keyOf(r))} />
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2 mt-3 text-copy">
             {shown.length > count && <Button label={`Show ${AT_ONCE} more`} onClick={() => setCount(count + AT_ONCE)} />}
-            <span data-insight-count="" className="text-muted">Showing {Math.min(count, shown.length).toLocaleString('en-US')} of {shown.length.toLocaleString('en-US')} threat insights</span>
+            <span data-insight-count="" className="text-muted">Showing {Math.min(count, shown.length).toLocaleString('en-US')} of {known ? '' : 'at least '}{outOf.toLocaleString('en-US')} threat insights</span>
           </div>
         </>
       )}

@@ -732,5 +732,10 @@ func (s *Service) ThreatInsights(ctx context.Context, id, part string) map[strin
 	if err != nil || !ok {
 		return map[string]any{"unavailable": "Could not read the Infoblox response."}
 	}
-	return map[string]any{"data": rows}
+	out := map[string]any{"data": rows}
+	// This is the one page Infoblox sent. Only its own total can say it is all of them.
+	if total := pageTotalSize(body, -1); total >= len(rows) {
+		out["total"] = total
+	}
+	return out
 }

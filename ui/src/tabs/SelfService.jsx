@@ -624,19 +624,21 @@ function useRowCount(url) {
 function RowsMore({ rows, list, shown, loaded, word }) {
   const data = list.extra.data ?? list.api.data
   const more = shown < loaded || list.canMore
-  const total = data?.total != null ? Number(data.total) : list.canMore ? null : loaded
-  const said = total != null ? `Showing ${shown.toLocaleString('en-US')} of ${total.toLocaleString('en-US')} ${total === 1 ? word.replace(/s$/, '') : word}` : `Showing first ${shown.toLocaleString('en-US')}, more may exist`
-  // A short list that is all on screen, with no total from Infoblox, needs no count.
-  const counted = data?.total != null || more
+  // truncated: false is the server's word that the rows read are all of them.
+  const total = data?.total != null ? Number(data.total) : data?.truncated === false ? loaded : null
+  const n = total ?? loaded
+  const all = `${n.toLocaleString('en-US')} ${n === 1 ? word.replace(/s$/, '') : word}`
+  const said = total != null ? `Showing ${shown.toLocaleString('en-US')} of ${all}`
+    : more ? `Showing ${shown.toLocaleString('en-US')} of at least ${all}` : `At least ${all}`
   const press = () => {
     if (shown + ROWS_AT_ONCE > loaded && list.canMore && !list.extra.busy) list.more()
     rows.more()
   }
-  if (!loaded || (!more && !counted)) return null
+  if (!loaded) return null
   return (
     <div className="rec-more">
       {more && <Button onClick={press} disabled={list.extra.busy} label={list.extra.busy ? 'Loading…' : `Show ${ROWS_AT_ONCE} more`} />}
-      {counted && <span data-record-count="" className="text-muted">{said}</span>}
+      <span data-record-count="" className="text-muted">{said}</span>
       {list.extra.error && <span className="text-note" style={{ color: 'var(--color-crit)' }}>{list.extra.error === NO_PERMISSION ? `${NO_PERMISSION} No more rows were loaded.` : `Couldn't load more: ${list.extra.error}`}</span>}
     </div>
   )
