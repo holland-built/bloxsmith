@@ -216,6 +216,7 @@ type madeState struct {
 	look    string // what the object looks like now; binds the confirm code
 	ver     string // Infoblox's version of it (updated_at, or a hash of a list's items); binds the confirm code too
 	blocked string
+	noCode  bool       // blocked for a reason a confirm code must not get past
 	inside  *insideSet // what a refused container holds, for the screen; nil when nothing is listed
 	item    madeItem   // what the confirm step calls it; binds the confirm code too
 }
@@ -225,7 +226,9 @@ type madeState struct {
 // the ID is never put in its place.
 type madeItem struct {
 	Value   string `json:"value"`
-	Name    string `json:"name"` // a network's own name
+	Name    string `json:"name"`           // a network's own name
+	Type    string `json:"type,omitempty"` // a DNS record's type and value
+	Data    string `json:"data,omitempty"`
 	Where   string `json:"where"`
 	Scope   string `json:"scope"`
 	ScopeID string `json:"scope_id"`
@@ -250,7 +253,7 @@ func itemOf(cli *edit.Client, kind string, obj map[string]any, look string) (mad
 	case "subnet":
 		it.Name = anyStr(obj["name"])
 	case "dns_record":
-		it.Value = anyStr(obj["absolute_name_spec"])
+		it.Value, it.Type, it.Data = anyStr(obj["absolute_name_spec"]), anyStr(obj["type"]), anyStr(obj["dns_rdata"])
 	case "fixed_address":
 		it.Value = anyStr(obj["address"])
 	}
@@ -356,6 +359,13 @@ func (d *Deps) inspect(r *http.Request, kind, id string) (madeState, int, error)
 	}
 	if m.item, err = itemOf(cli, kind, obj, look); err != nil {
 		return madeState{}, 502, err
+	}
+	// A name nobody could read is not deletable here: the confirm step could not
+	// say which of two alike items this is.
+	if m.item.Where != "" && m.item.Scope == "" {
+		m.blocked = "Bloxsmith could not read which " + m.item.Where + " this is in, so it cannot be deleted here. Check that this account may see that " + m.item.Where + ", then try again."
+		m.noCode = true
+		return m, 200, nil
 	}
 	in := &insideSet{}
 	m.blocked = madeBlocker(cli, kind, id, in)
@@ -507,7 +517,10 @@ func (d *Deps) madeDelete(w http.ResponseWriter, r *http.Request, b map[string]a
 	}
 
 	if dry, ok := b["dry"].(bool); !ok || dry {
-		out["ok"], out["dry_run"], out["confirm"] = true, true, confirm
+		out["ok"], out["dry_run"] = true, true
+		if !st.noCode {
+			out["confirm"] = confirm
+		}
 		d.namePreviewed(r, true, out)
 		d.json(w, r, 200, out)
 		return

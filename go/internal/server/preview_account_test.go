@@ -217,7 +217,7 @@ func TestMadeDelete_RefusesACheckFromAnotherAccount(t *testing.T) {
 					io.WriteString(w, `{"result":{"id":"ipam/address/a-1","address":"10.1.2.9","space":"ipam/ip_space/sp-1"}}`)
 					return
 				}
-				io.WriteString(w, `{"results":[],"result":{}}`)
+				io.WriteString(w, `{"results":[],"result":{"name":"corp"}}`)
 			}
 		}}
 	p := newPreviewedRun(t, job)
