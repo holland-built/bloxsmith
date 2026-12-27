@@ -297,7 +297,7 @@ test('R2-1: a second account switch waits for the first, and a late refusal is s
   await page.route('**/api/vault/active', async (r) => { sent += 1; await held; return json(r, { ok: false, error: 'That account was refused.' }); });
   await page.goto('/#network');
   const chip = header(page).getByRole('button', { name: /Baseline Tenant/ });
-  const second = page.getByRole('listbox', { name: 'Switch account' }).getByRole('option', { name: 'Second account' });
+  const second = page.getByRole('group', { name: 'Switch account' }).getByRole('option', { name: 'Second account' });
   await chip.click();
   await second.click();
   await expect.poll(() => sent).toBe(1);

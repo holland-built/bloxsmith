@@ -27,8 +27,9 @@ export default function TenantList({ tenants, active, switching, error, onSwitch
   }
   useEffect(load, [])
 
-  // One account is not a choice, and the connection above it is the same place.
-  const accounts = reach?.rows.length > 1 ? reach.rows : []
+  // The only account, when it is the one in use, is the same place as the connection above it.
+  const rows = reach?.rows ?? []
+  const accounts = rows.length === 1 && rows[0].id === reach.active ? [] : rows
   const long = tenants.length + accounts.length > LONG
   const wanted = find.trim().toLowerCase()
   const groups = [
@@ -37,7 +38,7 @@ export default function TenantList({ tenants, active, switching, error, onSwitch
       go: () => onSwitchAccount(a.id, (status, data) => `${a.name}: ${writeFailureText(status, data, 'switch account')}`) })) },
   ].map((g) => ({ ...g, rows: g.rows.filter((r) => r.label.toLowerCase().includes(wanted)) })).filter((g) => g.rows.length)
 
-  const options = () => [...box.current.querySelectorAll('[role="option"]:not([disabled])')]
+  const options = () => [...box.current.querySelectorAll('[role="option"]')]
   const current = () => options().find((o) => o === document.activeElement) || options().find((o) => o.getAttribute('aria-selected') === 'true') || options()[0]
 
   // Focus goes in when the list opens, onto the account in use, or onto the
@@ -76,14 +77,15 @@ export default function TenantList({ tenants, active, switching, error, onSwitch
       {/* Click-away, behind the menu. A menu that only closes by reselecting
           is a trap on a narrow screen. */}
       <button type="button" aria-label="Close account menu" className="fixed inset-0 z-40 cursor-default" onClick={onClose} />
-      <div ref={box} onKeyDown={onKeyDown} className="frame-tenant-list">
+      <div ref={box} role="group" aria-label="Switch account" onKeyDown={onKeyDown} className="frame-tenant-list">
         {long && <TextInput ref={input} {...MACHINE_TEXT} aria-label="Filter accounts" placeholder="Filter accounts" value={find} onChange={(e) => setFind(e.target.value)} />}
-        <div role="listbox" aria-label="Switch account">
+        <div className="frame-tenant-rows">
           {groups.map((g) => (
-            <div key={g.name} role="group" aria-label={g.name}>
+            <div key={g.name} role="listbox" aria-label={g.name}>
               {accounts.length > 0 && <p aria-hidden="true">{g.name}</p>}
               {g.rows.map((r) => (
-                <button key={r.id} type="button" role="option" aria-selected={r.here} disabled={switching} onClick={() => { if (!r.here) r.go() }}>
+                /* aria-disabled, not disabled: focus stays here while a switch is answered. */
+                <button key={r.id} type="button" role="option" aria-selected={r.here} aria-disabled={switching || undefined} onClick={() => { if (!r.here && !switching) r.go() }}>
                   {/* The mark, not just the color: the current row has to be
                       identifiable without relying on seeing a hue. */}
                   <span className="frame-tick" aria-hidden="true">{r.here ? '✓' : ''}</span>

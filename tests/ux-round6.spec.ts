@@ -14,7 +14,7 @@ const settings = (page: Page) => page.getByRole('dialog', { name: 'Settings', ex
 const arrow = (page: Page) => top(page).getByRole('button', { name: /^Automatic refresh: / });
 const menu = (page: Page) => page.getByRole('menu', { name: 'Automatic refresh' });
 const chip = (page: Page) => side(page).locator('button.frame-conn');
-const list = (page: Page) => page.getByRole('listbox', { name: 'Switch account' });
+const list = (page: Page) => page.getByRole('group', { name: 'Switch account' });
 
 // Real pointer clicks, counted by the page itself, so the number is what a person presses.
 async function countClicks(page: Page) {
@@ -219,6 +219,87 @@ test('accounts that could not be listed are not called none, and Try again reads
   await side(page).getByRole('button', { name: 'Try again' }).click();
   await expect(list(page).getByRole('option', { name: 'Site 03' })).toBeVisible();
 });
+
+test('a switch made in another tab replaces the accounts and the tick in an open list', async ({ page }) => {
+  await world(page, { accounts: many(3) });
+  let at = 'c0/a0';
+  await page.route('**/api/vault/write-target*', (r) => json(r, { known: true, tenant: at, label: 'Connection', writable: true }));
+  await page.goto('/#dns');
+  await expect(chip(page)).toContainText('Changes allowed');
+  await chip(page).click();
+  await expect(list(page).getByRole('option', { name: 'Site 01' })).toHaveAttribute('aria-selected', 'true');
+  await list(page).getByRole('option', { name: 'Site 03' }).focus();
+  at = 'c0/b1';
+  await page.route('**/api/accounts*', (r) => json(r, { accounts: [{ id: 'b0', name: 'Other 01' }, { id: 'b1', name: 'Other 02' }], active: 'b1' }));
+  await page.evaluate(() => window.dispatchEvent(new Event('bx:write-target')));
+  await expect(list(page).getByRole('option', { name: 'Other 02' })).toHaveAttribute('aria-selected', 'true');
+  await expect(list(page).getByRole('option', { name: /^Site/ })).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(list(page)).toHaveCount(0);
+  await expect(chip(page)).toBeFocused();
+});
+
+test('a lone Infoblox account is left out only when it is the one in use', async ({ page }) => {
+  await world(page, { tenants: 1, accounts: many(1) });
+  await page.goto('/#dns');
+  await chip(page).click();
+  await expect(list(page)).toContainText('No other account to switch to.');
+  await expect(list(page).getByRole('option')).toHaveCount(1);
+  await page.keyboard.press('Escape');
+  await page.route('**/api/accounts*', (r) => json(r, { accounts: many(1), active: 'elsewhere' }));
+  await chip(page).click();
+  await expect(list(page).getByRole('option', { name: 'Site 01' })).toHaveAttribute('aria-selected', 'false');
+  await expect(list(page)).not.toContainText('No other account');
+});
+
+test('connections and Infoblox accounts are two lists, and each says its own current one', async ({ page }) => {
+  await world(page, { accounts: many(3) });
+  await page.goto('/#dns');
+  await chip(page).click();
+  for (const [name, current] of [['Saved connections', 'Connection 1'], ['Infoblox accounts', 'Site 01']]) {
+    await expect(page.getByRole('listbox', { name, exact: true }).getByRole('option', { selected: true })).toHaveAccessibleName(current);
+  }
+});
+
+test('a refused switch keeps focus in the list, says why, and Escape still closes it', async ({ page }) => {
+  await world(page, { accounts: many(3) });
+  let answer = () => {};
+  const held = new Promise<void>((done) => { answer = done; });
+  await page.route('**/api/switch-account', async (r) => { await held; return json(r, { ok: false, error: 'That account was refused.' }, 403); });
+  await page.goto('/#dns');
+  await chip(page).click();
+  const second = list(page).getByRole('option', { name: 'Site 02' });
+  await second.focus();
+  await page.keyboard.press('Enter');
+  await expect(second).toBeDisabled();
+  await expect(second).toBeFocused();
+  answer();
+  await expect(list(page).getByRole('alert')).toHaveText('Site 02: That account was refused.');
+  await expect(second).toBeEnabled();
+  await expect(second).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(list(page)).toHaveCount(0);
+  await expect(chip(page)).toBeFocused();
+});
+
+for (const [what, name, url] of [['connection', 'Connection 2', '**/api/vault/active'], ['Infoblox account', 'Site 02', '**/api/switch-account']] as const) {
+  test(`switching ${what} takes the old account's data off the page`, async ({ page }) => {
+    await world(page, { accounts: many(3) });
+    let now = 'old';
+    await page.route('**/api/data*', (r) => json(r, {
+      subnets: [{ id: `ipam/subnet/${now}`, address: now === 'old' ? '10.1.0.0' : '10.2.0.0', cidr: 24, name: `${now}-net`, space: 'ipam/ip_space/1', utilization: { utilization: 50, total: '254', used: '127', free: '127' } }],
+      leases: [], hosts: [], zones: [], dnsViews: [], secPolicies: [], feeds: [], auditLogs: [],
+      _meta: { subnets: 'ok', leases: 'empty', hosts: 'empty', zones: 'empty', dnsViews: 'empty', secPolicies: 'empty', feeds: 'empty', auditLogs: 'empty' }, _totals: { subnets: 1 },
+    }));
+    await page.route(url, (r) => { now = 'new'; return json(r, { ok: true }); });
+    await page.goto('/#network');
+    await expect(page.locator('main')).toContainText('old-net');
+    await chip(page).click();
+    await list(page).getByRole('option', { name, exact: true }).click();
+    await expect(page.locator('main')).toContainText('new-net');
+    await expect(page.locator('body')).not.toContainText('old-net');
+  });
+}
 
 test('Security no longer links to Risky names; More still does', async ({ page }) => {
   await world(page);

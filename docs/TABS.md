@@ -237,7 +237,7 @@ These changes use the Infoblox API because the MCP has no manage or unmanage too
 
 Address searches use a managed-only list covering the last seven days. The page states that limit; choosing Unmanaged for an address search cannot provide an unmanaged inventory.
 
-This page refreshes when you ask, so the table stays still while you read it. Use the round arrow at the bottom for a new reading.
+This page refreshes when you ask, so the table stays still while you read it. Use Refresh in the top bar for a new reading.
 
 <a id="servers-and-services"></a>
 

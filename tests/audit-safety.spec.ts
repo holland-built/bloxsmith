@@ -350,7 +350,7 @@ test('14. form results are announced', async ({ page }) => {
   await page.keyboard.press('Escape');
   await page.locator('.calm-side button.frame-conn').click();
   await page.getByRole('option', { name: 'Two', exact: true }).click();
-  await expect(page.locator('.calm-side').getByRole('alert').filter({ hasText: 'Two: ' })).toBeVisible();
+  await expect(page.locator('.calm-side').getByRole('alert').filter({ hasText: 'Two: refused' })).toBeVisible();
 });
 
 test('14. record results and errors are announced', async ({ page }) => {

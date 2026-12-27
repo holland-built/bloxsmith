@@ -50,6 +50,13 @@ export default function ConnStatus({ write }) {
   const [switching, setSwitching] = useState(false)
   const [switchErr, setSwitchErr] = useState('')
   const [, forceTick] = useState(0)
+  // The account changed without a reload (another tab switched it): an open list starts again.
+  const [moves, setMoves] = useState(0)
+  useEffect(() => {
+    const moved = () => { setMoves((n) => n + 1); setSwitchErr('') }
+    window.addEventListener('bx:tenant-changed', moved)
+    return () => window.removeEventListener('bx:tenant-changed', moved)
+  }, [])
 
   // Adopts only within 2s, which in practice means only VaultGate's read: the
   // gate reads this url to decide whether to draw the app, and hands its answer
@@ -326,7 +333,7 @@ export default function ConnStatus({ write }) {
         {open && (
           <ControlBoundary fallback={<span role="status" className="frame-tenant-wait">Loading accounts… If this stays, reload the page.</span>}>
             {/* A server with one key and no saved connections still has the one it runs on. */}
-            <TenantList tenants={tenants.length ? tenants : [{ id: activeTenant, label: shownName || 'This connection' }]} active={activeTenant} switching={switching} error={switchErr}
+            <TenantList key={moves} tenants={tenants.length ? tenants : [{ id: activeTenant, label: shownName || 'This connection' }]} active={activeTenant} switching={switching} error={switchErr}
               onSwitch={switchTenant} onSwitchAccount={switchAccount} onClose={() => setOpen(false)} />
           </ControlBoundary>
         )}

@@ -100,7 +100,7 @@ anything fails before that, nothing is public and the draft stays for a look
   The public key is built into the program (`go/signing.go`) and pinned in both
   installer scripts. See **Code signing** in the [README](../README.md).
 - **Pin a version**: `install.sh --version vX.Y.Z` installs that release.
-- **Updating.** The Go binary self-updates: the ⋯ menu shows "Update now", which
+- **Updating.** The Go binary self-updates: the top bar shows an Update button with the new version, which
   downloads the release archive, verifies its checksum and signature, swaps the binary
   in one step and restarts (a stepped window shows check, download, verify, apply,
   restart). `bloxsmith update` does the download, verify and swap without a window,
