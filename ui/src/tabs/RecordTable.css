@@ -1,0 +1,27 @@
+/* Zone records (SelfService.jsx ManageRecordsPanel): the page's main list, a
+   table at normal text size that grows with the page (UX round 5, B 1). */
+.rec-table { width: 100%; table-layout: fixed; border-collapse: separate; border-spacing: 0; border: 1px solid var(--color-card-border); border-radius: var(--radius-surface, 12px); font-size: var(--text-copy); color: var(--color-txt); }
+.rec-table th { text-align: left; font-weight: 500; padding: 12px; border-bottom: 1px solid var(--color-card-border); }
+/* Wide enough that a long SRV name takes two lines at most, broken at its dots. */
+.rec-table th:nth-child(1) { width: 30%; }
+.rec-table th:nth-child(2) { width: 84px; }
+.rec-table th:nth-child(3) { width: 84px; }
+.rec-table th:nth-child(5) { width: 18%; }
+.rec-table th:nth-child(6) { width: 96px; }
+.rec-table td { padding: 10px 12px; vertical-align: middle; border-top: 1px solid var(--color-card-border); }
+.rec-table tbody:first-of-type tr:first-child td { border-top: 0; }
+.rec-table .rec-open td { border-top: 0; padding-top: 0; }
+.rec-table .rec-act { text-align: right; white-space: nowrap; }
+.rec-table tbody[data-open] > tr:first-child td { background: var(--color-fill-row-hover); }
+.rec-more { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-top: 12px; font-size: var(--text-copy); }
+/* A phone: each record is a block of its own, nothing to swipe sideways. */
+@media (max-width: 640px) {
+  .rec-table, .rec-table tbody, .rec-table tr, .rec-table td { display: block; width: auto; }
+  .rec-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .rec-table tbody > tr:first-child { display: flex; flex-wrap: wrap; gap: 4px 12px; padding: 10px 12px; border-top: 1px solid var(--color-card-border); }
+  .rec-table tbody:first-of-type > tr:first-child { border-top: 0; }
+  .rec-table tbody > tr:first-child td { padding: 0; border: 0; }
+  .rec-table tbody > tr:first-child td[data-record-name] { flex: 1 1 100%; }
+  .rec-table tbody > tr:first-child td[data-record-value] { flex: 1 1 100%; white-space: normal; overflow-wrap: anywhere; }
+  .rec-table .rec-open td { padding: 0 12px 12px; }
+}

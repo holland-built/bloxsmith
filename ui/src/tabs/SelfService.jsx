@@ -1,6 +1,7 @@
 import { useOnPartOff } from '../lib/groups.js'
 import Button from '../components/ax/Button.jsx'
 import '../components/ax/choices.css'
+import './RecordTable.css'
 import TextInput from '../components/ax/TextInput.jsx'
 // This tab's feature set — next-available-subnet allocation from a tagged address
 // block, subnet plus forward/reverse DNS zones in one action, record editing, and
@@ -609,6 +610,38 @@ function ShowMore({ list }) {
   )
 }
 
+// The first 25 rows of a list, and 25 more at each press. A new list starts again at 25.
+export const ROWS_AT_ONCE = 25
+function useRowCount(url) {
+  const [at, setAt] = useState({ url, count: ROWS_AT_ONCE })
+  if (at.url !== url) setAt({ url, count: ROWS_AT_ONCE })
+  const count = at.url === url ? at.count : ROWS_AT_ONCE
+  return { count, more: () => setAt((a) => ({ ...a, count: a.count + ROWS_AT_ONCE })) }
+}
+
+// "Show 25 more" and how many are on screen. Past the rows read, it reads the
+// next page as well.
+function RowsMore({ rows, list, shown, loaded, word }) {
+  const data = list.extra.data ?? list.api.data
+  const more = shown < loaded || list.canMore
+  const total = data?.total != null ? Number(data.total) : list.canMore ? null : loaded
+  const said = total != null ? `Showing ${shown.toLocaleString('en-US')} of ${total.toLocaleString('en-US')} ${total === 1 ? word.replace(/s$/, '') : word}` : `Showing first ${shown.toLocaleString('en-US')}, more may exist`
+  // A short list that is all on screen, with no total from Infoblox, needs no count.
+  const counted = data?.total != null || more
+  const press = () => {
+    if (shown + ROWS_AT_ONCE > loaded && list.canMore && !list.extra.busy) list.more()
+    rows.more()
+  }
+  if (!loaded || (!more && !counted)) return null
+  return (
+    <div className="rec-more">
+      {more && <Button onClick={press} disabled={list.extra.busy} label={list.extra.busy ? 'Loading…' : `Show ${ROWS_AT_ONCE} more`} />}
+      {counted && <span data-record-count="" className="text-muted">{said}</span>}
+      {list.extra.error && <span className="text-note" style={{ color: 'var(--color-crit)' }}>{list.extra.error === NO_PERMISSION ? `${NO_PERMISSION} No more rows were loaded.` : `Couldn't load more: ${list.extra.error}`}</span>}
+    </div>
+  )
+}
+
 // The search box over a managed list. It waits a moment after typing stops,
 // so each key press doesn't send a request.
 function useSearchTerm(initial = '') {
@@ -973,7 +1006,8 @@ export function ManageRecordsPanel({ start = {}, ro = false }) {
       })
   }
 
-  const note = truncNote(paged.extra.data ?? recordsApi.data, records)
+  // How many of the rows read are on screen: 25, then 25 more each time (B 1).
+  const rows = useRowCount(listUrl)
 
   const viewRef = useInView(status === 'previewed', '[data-write-preview]')
   if (change.switched) return <ChangeLeft change={change} onClose={change.clear} />
@@ -1027,47 +1061,47 @@ export function ManageRecordsPanel({ start = {}, ro = false }) {
           {deleteError && <div role="alert" className="text-note mb-2" style={{ color: toneOf(change) }}>{deleteError}</div>}
           {change.sending && (deleting || !editingId) && <p role="status" className="text-note mb-2">Deleting the record…</p>}
           {!deleteError && panelMessage && <div role="status" className="text-note mb-2" style={{ color: COLORS.ok }}>{panelMessage}</div>}
-          {note && <div className="text-note text-dim mb-2">{note}</div>}
           {!recordsApi.loading && !recordsApi.error && records.length === 0 && <Empty>{search.term ? 'no records match that search' : 'no records in this zone'}</Empty>}
           {records.length > 0 && (
             <>
-            {/* Column names, on the same widths as the rows below, and above the
-                scrolling list so they stay in view. */}
-            <div data-record-heads="" className="flex flex-wrap items-center gap-2 px-2 pb-1 text-note text-muted">
-              <span className="w-[240px] shrink-0">Name</span>
-              <span className="w-[50px] shrink-0">Type</span>
-              <span className="w-[45px] shrink-0">TTL</span>
-              <span className="flex-[2] min-w-0">Value</span>
-              <span className="flex-1 min-w-0">Comment</span>
-            </div>
-            <ScrollBox label="Scrollable records" className={editingId || armedId ? OPEN_BOX : undefined}>
-            <div className="flex flex-col gap-1.5">
-              {records.map((row) => {
+            {/* The list is the page's main thing: a table at normal text size that
+                grows with the page, 25 rows at a time, with no box of its own that
+                scrolls (UX round 5, the owner's pick B 1). Each record is its own
+                body, so an open Edit or Delete sits under its row. */}
+            <table className="rec-table" data-record-table="">
+              <thead>
+                <tr data-record-heads="">
+                  <th scope="col">Name</th><th scope="col">Type</th><th scope="col">TTL</th><th scope="col">Value</th><th scope="col">Comment</th>
+                  <th scope="col"><span className="sr-only">Actions</span></th>
+                </tr>
+              </thead>
+              {records.slice(0, rows.count).map((row) => {
                 const editable = EDITABLE_RTYPES.includes(row.type)
                 const isEditing = editingId === row.id
                 const isArmed = armedId === row.id
                 return (
-                  <div key={row.id} data-record-row="" className="rounded-surface border border-border p-2">
-                    <div className="flex flex-wrap items-center gap-2 text-copy">
+                  <tbody key={row.id} data-record-row="" data-open={isEditing || isArmed ? '' : undefined}>
+                    <tr>
                       {/* A long name (an SRV record's) wraps at its dots first, in a
                           column wide enough for most (UX round 3). */}
-                      <span data-record-name="" className="font-mono text-note w-[240px] shrink-0 [overflow-wrap:anywhere]" title={row.name_in_zone || '@'}>{dotParts(row.name_in_zone || '@').map((part, i) => <span key={i} className="inline-block max-w-full">{part}</span>)}</span>
-                      <span className="text-note text-muted w-[50px] shrink-0">{row.type}</span>
-                      <span className="text-note text-muted w-[45px] shrink-0">{row.ttl}</span>
-                      <span className="text-note flex-[2] basis-full sm:basis-0 min-w-0 truncate" title={row.dns_rdata}>{row.dns_rdata}</span>
-                      <span className="text-note text-dim flex-1 min-w-0 truncate" title={row.comment}>{row.comment}</span>
+                      <td data-record-name="" className="font-mono [overflow-wrap:anywhere]" title={row.name_in_zone || '@'}>{dotParts(row.name_in_zone || '@').map((part, i) => <span key={i} className="inline-block max-w-full">{part}</span>)}</td>
+                      <td>{row.type}</td>
+                      <td className="tabular-nums">{row.ttl}</td>
+                      <td data-record-value="" className="truncate" title={row.dns_rdata}>{row.dns_rdata}</td>
+                      <td className="truncate text-muted" title={row.comment}>{row.comment}</td>
+                      <td className="rec-act">
                       {editable ? (
                         // Delete is inside Edit, so it never sits beside Edit to be pressed by mistake.
-                        <div className="flex items-center gap-1.5">
-                          {/* Closing the form also stops a Delete started from it. */}
-                          <Button disabled={change.sending || paged.api.kept} onClick={() => { if (isEditing) { closeConfirm(); closeEdit() } else startEdit(row) }} label={isEditing ? 'Cancel' : 'Edit'} />
-                        </div>
+                        // Closing the form also stops a Delete started from it.
+                        <Button disabled={change.sending || paged.api.kept} onClick={() => { if (isEditing) { closeConfirm(); closeEdit() } else startEdit(row) }} label={isEditing ? 'Cancel' : 'Edit'} />
                       ) : (
                         <span className="text-note text-dim">look only type</span>
                       )}
-                    </div>
+                      </td>
+                    </tr>
+                    {(isArmed || isEditing) && <tr className="rec-open"><td colSpan={6}>
                     {isArmed && (
-                      <div className="flex flex-col mt-2">
+                      <div className="flex flex-col">
                         <ConfirmStep warn takeFocus yesLabel="Confirm delete" yesDisabled={!!ro || change.stuck} note={ro ? `${ro}, so the final Delete is off.` : undefined}
                           extra={<Facts items={[...whereFacts(armed), ['Value', orNone(armed.dns_rdata)], ['TTL', ttlSaid(armed.ttl)], ['Comment', orNone(armed.comment)], ['What is removed', 'Only this DNS record']]} />}
                           onYes={() => confirmDeleteRow(row)} onCancel={() => closeConfirm()}>
@@ -1130,14 +1164,14 @@ export function ManageRecordsPanel({ start = {}, ro = false }) {
                         </div>
                       </div>
                     )}
-                  </div>
+                    </td></tr>}
+                  </tbody>
                 )
               })}
-            </div>
-            </ScrollBox>
+            </table>
             </>
           )}
-          <ShowMore list={list} />
+          <RowsMore rows={rows} list={list} shown={Math.min(rows.count, records.length)} loaded={records.length} word="records" />
         </>
       )}
     </section>
