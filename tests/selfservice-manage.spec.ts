@@ -72,14 +72,14 @@ test.describe('ManageRecordsPanel', () => {
     const soaRow = rowLocator(page, soa.dns_rdata);
     await expect(soaRow.getByText('look only type')).toBeVisible();
     await expect(soaRow.getByRole('button', { name: 'Edit or delete' })).toHaveCount(0);
-    await expect(soaRow.getByRole('button', { name: 'Delete' })).toHaveCount(0);
+    await expect(soaRow.getByRole('button', { name: 'Delete', exact: true })).toHaveCount(0);
 
     const aRow = rowLocator(page, a.dns_rdata);
     await expect(aRow.getByRole('button', { name: 'Edit or delete' })).toBeVisible();
     // Delete is inside Edit, never beside it.
-    await expect(aRow.getByRole('button', { name: 'Delete' })).toHaveCount(0);
+    await expect(aRow.getByRole('button', { name: 'Delete', exact: true })).toHaveCount(0);
     await aRow.getByRole('button', { name: 'Edit or delete' }).click();
-    await expect(aRow.getByRole('button', { name: 'Delete' })).toBeVisible();
+    await expect(aRow.getByRole('button', { name: 'Delete', exact: true })).toBeVisible();
   });
 
   // UX round 2: the list names its columns, and a long SRV name wraps.

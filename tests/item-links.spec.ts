@@ -56,7 +56,6 @@ test('a zone name opens the zone page with its DNS view', async ({ page }) => {
   const details = page.locator('[data-item-page="zone"] [data-item-details]');
   await page.getByText('Zone settings', { exact: true }).click();
   await expect(details).toBeVisible();
-  await expect(details).toContainText('baseline-view');
   await expect(details).toContainText('baseline zone');
   await expect(page.locator('[data-item-page="zone"]').getByRole('link', { name: 'Edit', exact: true })).toHaveAttribute('href', /type=dns_zone&id=dns%2Fauth_zone%2Fbaseline-1/);
   expect(seen.some((u) => u.pathname === '/api/item/zone' && u.searchParams.get('id') === 'dns/auth_zone/baseline-1')).toBe(true);
@@ -174,7 +173,6 @@ test('a zone page says why its cache time is a problem and lists that zone\'s re
   await expect(zone.locator('[data-zone-why]')).toBeHidden();
   await zone.getByText('Zone settings', { exact: true }).click();
   const details = zone.locator('[data-item-details]');
-  await expect(details).toContainText('remembers "not found" too long');
   await expect(details).toContainText('Negative TTL1 day');
   await expect(details).toContainText('Default TTL8 hours');
   await expect(zone.locator('[data-zone-why]')).toContainText('Over 1 hour counts as too long.');

@@ -30,8 +30,10 @@ export default function InlineChange({ job, onApplying, target, url, input, titl
   const done = flow.status === 'applied'
   const reply = flow.status === 'previewed' && !flow.stale ? flow.previewReply : null
   const stop = changeStop(target, flow.account)
+  const moved = stop && !target.blocked
   // The server words a refusal for the forms with a Preview button; here it is Try again.
-  const error = plainJobError(flow.error)?.replace('Press Preview again', 'Try again')
+  const again = (words) => words?.replace('Press Preview again', 'Try again')
+  const error = again(plainJobError(flow.error))
   const off = target.blocked && !(checkOnly && target.readOnly && !target.partOff)
   // A failed refresh drops the old preview, so recovery waits for a fresh check.
   // So does a permission that changed: Create follows a check made with it.
@@ -59,13 +61,13 @@ export default function InlineChange({ job, onApplying, target, url, input, titl
     <h3>{title}</h3>
     {children && <fieldset disabled={flow.applying || done} onChangeCapture={() => { flow.reset(); setEdit(n => n + 1) }}>{children}</fieldset>}
     <div role="status" ref={status} tabIndex={-1}>
-      {done ? flow.message : flow.applying ? 'Sending…' : stuck ? null : flow.doubt || (stop ? <>{stop}{checkOnly && target.readOnly && (reply || error) ? <> {error || checked}</> : null}</>
+      {done ? flow.message : flow.applying ? 'Sending…' : stuck ? null : flow.doubt || (stop ? <>{error && <>{error} </>}{again(stop)}{checkOnly && target.readOnly && reply ? <> {checked}</> : null}</>
         : error || (reply ? checked : input && 'Checking…'))}
     </div>
     {stuck && <JobStop flow={flow} onRestart={onRestart} />}
     {!done && !stuck && gate.box}
     <div className="inline-buttons">
-      {(unchecked || (error && !flow.doubt && !flow.applying)) && !stop && <button type="button" onClick={() => { status.current?.focus(); flow.reset(); setEdit(n => n + 1) }}>Try again</button>}
+      {(unchecked || (error && !flow.doubt && !flow.applying)) && (!stop || moved) && <button type="button" onClick={() => { status.current?.focus(); flow.reset(); setEdit(n => n + 1) }}>Try again</button>}
       {!done && !stuck && <button type="button" className="inline-go" disabled={!ready} onClick={() => { if (ready) flow.runApply(input, result) }}>{verb}</button>}
       {done && onRestart && <button type="button" onClick={onRestart}>Add another</button>}
       {onClose && <button type="button" disabled={flow.applying} onClick={onClose}>{done ? 'Close' : 'Cancel'}</button>}

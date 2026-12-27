@@ -133,6 +133,10 @@ test('5: Add a DNS record from an older link says how a refused change ended', a
   await switchAccount(page);
   await make.answer(REFUSED, 409);
   await expect(form).toContainText('Infoblox said no: this item is in use.');
+  // The press after it opens an empty form on the new account.
+  await form.getByRole('button', { name: 'Try again' }).click();
+  await expect(form).not.toContainText('Infoblox said no');
+  await expect(form.getByRole('textbox', { name: 'Name', exact: true })).toHaveValue('');
 });
 
 test('5: Return an IP says how the release ended', async ({ page }) => {

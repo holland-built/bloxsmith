@@ -5,6 +5,8 @@ import { chosen, expectStep, fillRecord, nextStep, pickNetwork, startJob, wizard
 import type { Page } from '@playwright/test';
 
 const ACCOUNT = 'wizard-account/-';
+// The account the shared fixtures say changes go to; the record form checks that its answer names it.
+const FORM_ACCOUNT = 'baseline-tenant/-';
 const SPACE = 'ipam/ip_space/wizard';
 const BLOCK = 'ipam/address_block/wizard';
 const SUBNET = 'ipam/subnet/wizard';
@@ -84,20 +86,20 @@ test('a new record says when the reverse record it asked for was made', async ({
   const posts: Record<string, unknown>[] = [];
   await page.route('**/api/dns/records', (r) => {
     const body = r.request().postDataJSON(); posts.push(body);
-    return r.fulfill({ json: { ok: true, account: ACCOUNT, record: { type: 'A' }, ...(body.dry ? { reverse_zone: 'found' } : {}) } });
+    return r.fulfill({ json: { ok: true, account: FORM_ACCOUNT, record: { type: 'A' }, ...(body.dry ? { reverse_zone: 'found' } : {}) } });
   });
   const form = await record(page);
   await form.getByRole('checkbox', { name: 'Also add the reverse record (PTR)' }).check();
   await expect.poll(() => posts.at(-1)).toMatchObject({ dry: true, create_ptr: true });
   await form.getByRole('button', { name: 'Create', exact: true }).click();
-  await expect(form.getByRole('status').first()).toHaveText('Created the A record test-printer.wizard.example in wizard.example, and its reverse record.');
+  await expect(form.locator('.inline-change > [role="status"]')).toHaveText('Created the A record test-printer.wizard.example in wizard.example, and its reverse record.');
   expect(posts.at(-1)).toMatchObject({ dry: false, create_ptr: true });
   await expect(form.getByRole('link', { name: 'Remove what was made' })).toHaveAttribute('href', '#made');
 });
 
 for (const id of ['ip', 'dns']) {
   test(`${id}: the check offers both copy recipes`, async ({ page }) => {
-    await page.route(id === 'ip' ? ALLOCATE : '**/api/dns/records', (r) => r.fulfill({ json: { ...result(r.request().postDataJSON()), account: ACCOUNT } }));
+    await page.route(id === 'ip' ? ALLOCATE : '**/api/dns/records', (r) => r.fulfill({ json: { ...result(r.request().postDataJSON()), ...(id === 'dns' ? { account: FORM_ACCOUNT } : {}) } }));
     const box = id === 'ip' ? await details(page) : await record(page);
     if (id === 'ip') {
       await expect(box.locator('[data-terraform], [data-ansible]')).toHaveCount(0);
@@ -375,7 +377,7 @@ for (const id of ['ip', 'dns']) test(`${id}: a failed check uses plain words and
   const said = 'Bloxsmith could not reach the service. Check your connection. Try again.';
   if (id === 'dns') {
     const form = await record(page);
-    await expect(form.getByRole('status').first()).toHaveText(said);
+    await expect(form.locator('.inline-change > [role="status"]')).toHaveText(said);
     await expect(form.getByRole('button', { name: 'Create', exact: true })).toBeDisabled();
     const before = posts;
     await form.getByRole('button', { name: 'Try again' }).click();
@@ -479,7 +481,7 @@ test('dns: a link opened while a record is sent waits for its result, and Add an
   await page.route('**/api/dns/records', async (r) => {
     const body = r.request().postDataJSON();
     if (!body.dry) { writes++; await held; }
-    await r.fulfill({ json: { ...result(body), account: ACCOUNT } });
+    await r.fulfill({ json: { ...result(body), account: FORM_ACCOUNT } });
   });
   try {
     const form = await record(page);
@@ -555,7 +557,7 @@ for (const id of ['ip', 'dns']) {
   test(`${id} fits 1024px`, async ({ page }) => {
     await page.setViewportSize({ width: 1024, height: 900 });
     await page.route(ALLOCATE, (r) => r.fulfill({ json: result({ dry: true }) }));
-    await page.route('**/api/dns/records', (r) => r.fulfill({ json: { ...result({ dry: true }), account: ACCOUNT } }));
+    await page.route('**/api/dns/records', (r) => r.fulfill({ json: { ...result({ dry: true }), account: FORM_ACCOUNT } }));
     const box = id === 'ip' ? await details(page) : await record(page);
     const fits = async () => {
       expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);

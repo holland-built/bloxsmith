@@ -870,8 +870,7 @@ const PER_PAGE: Record<string, Handler[]> = {
     { method: 'GET', path: '/api/desk/runs', body: { tenant: '', runs: [] } },
   ],
   automate: [
-    // The wizard reads the IP spaces only when the Where step opens, so the first
-    // screen (What do you want to do) does not ask for them.
+    // A job reads its lists only once it is opened: the list of jobs asks for none of them.
     { method: 'GET', path: '/api/ipam/spaces', body: SPACES },
     { method: 'GET', path: '/api/desk/spaces', body: DESK_SPACES },
     // Its recorded jobs, for the made list under the form.

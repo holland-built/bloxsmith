@@ -543,8 +543,10 @@ test('1: the second tap of a double-tap on Next does nothing', async ({ browser,
     const posts = await record(page);
     // Every answer is given, so a second tap would reach a Preview that works.
     const box = await details(page);
-    // The setup click on Next is outside the double-tap under test.
+    // The setup click on the network is outside the double-tap under test. The
+    // sample world's clock stands still, so it is moved on by hand.
     await page.waitForTimeout(500);
+    await page.clock.setFixedTime(new Date(FIXED_NOW.getTime() + 1000));
     await button(box, 'Back').tap();
     await expectStep(box, 1, FIRST.ip);
     await page.waitForTimeout(500);

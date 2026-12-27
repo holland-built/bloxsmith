@@ -1,35 +1,13 @@
 - main "Make a change page":
-  - region "Reserve an IP":
-    - region "Do a job":
-      - list "Steps":
-        - listitem:
-          - button "1. Job, current step" [disabled]
-        - listitem:
-          - button "2. Where" [disabled]
-        - listitem:
-          - button "3. Details" [disabled]
-        - listitem:
-          - button "4. Preview" [disabled]
-        - listitem:
-          - button "5. Result" [disabled]
-      - 'region "Step 1: What do you want to do"':
-        - text: ""
-        - strong: 1 of 5
-        - heading "What do you want to do" [level=2]
-        - paragraph: Baseline Tenant
-        - group "What do you want to do":
-          - text: ""
-          - radio "Reserve an IP" [checked]
-          - text: Reserve an IP
-          - radio "Add a DNS record"
-          - text: Add a DNS record
-        - navigation "Other things you can do":
-          - paragraph: Other things you can do
-          - link "Describe a job":
-            - /url: "#automate?job=describe"
-          - link "Return an IP":
-            - /url: "#automate?job=giveback"
-          - link "Edit DNS record":
-            - /url: "#automate?job=records"
-      - button "Back" [disabled]
-      - button "Next"
+  - heading "What do you want to do" [level=2]
+  - navigation "What do you want to do":
+    - link "Reserve an IP":
+      - /url: "#automate?job=ip"
+    - link "Add a DNS record":
+      - /url: "#automate?job=dns"
+    - link "Return an IP":
+      - /url: "#automate?job=giveback"
+    - link "Edit DNS record":
+      - /url: "#automate?job=records"
+    - link "Describe a job":
+      - /url: "#automate?job=describe"

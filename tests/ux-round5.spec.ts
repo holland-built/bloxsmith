@@ -64,7 +64,7 @@ async function zonePage(page: Page) {
   await page.route('**/api/item/zone?*', (r) => json(r, { availability: 'ok', offset: 0, rows: [ZONE] }));
   await page.goto('/#dossier?kind=zone&q=corp.example.com.&id=dns%2Fauth_zone%2Fz1');
   const item = page.locator('[data-item-page="zone"]');
-  await expect(item.locator('[data-item-details]')).toContainText('internal');
+  await expect(item.locator('[data-zone-line]')).toContainText('internal');
   return { item, sent };
 }
 

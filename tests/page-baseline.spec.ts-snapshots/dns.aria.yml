@@ -28,7 +28,7 @@
             - button "State"
           - columnheader "Actions"
       - rowgroup:
-        - row "other.example baseline-view 3 5 minutes Not signed Cache time too short View records in other.example Add record":
+        - row "other.example baseline-view 3 5 minutes Not signed Cache time too short Add record":
           - cell "other.example":
             - link "other.example":
               - /url: "#dossier?kind=zone&q=other.example.&view=baseline-view&id=dns%2Fauth_zone%2Fbaseline-2"
@@ -37,12 +37,9 @@
           - cell "5 minutes"
           - cell "Not signed"
           - cell "Cache time too short"
-          - cell "View records in other.example Add record":
-            - link "View records in other.example":
-              - /url: "#automate?job=records&zone=other.example&view=baseline-view&zone_id=dns%2Fauth_zone%2Fbaseline-2"
-              - text: ""
+          - cell "Add record":
             - button "Add record"
-        - row /baseline\.example baseline-view \d+ 1 hour Signed KSK \d+ Active Fine View records in baseline\.example Add record/:
+        - row /baseline\.example baseline-view \d+ 1 hour Signed KSK \d+ Active Fine Add record/:
           - cell "baseline.example":
             - link "baseline.example":
               - /url: "#dossier?kind=zone&q=baseline.example.&view=baseline-view&id=dns%2Fauth_zone%2Fbaseline-1"
@@ -51,10 +48,7 @@
           - cell "1 hour"
           - cell /Signed KSK \d+ Active/
           - cell "Fine"
-          - cell "View records in baseline.example Add record":
-            - link "View records in baseline.example":
-              - /url: "#automate?job=records&zone=baseline.example&view=baseline-view&zone_id=dns%2Fauth_zone%2Fbaseline-1"
-              - text: ""
+          - cell "Add record":
             - button "Add record"
     - paragraph:
       - text: "/DNS queries: \\d+ a second ·/"

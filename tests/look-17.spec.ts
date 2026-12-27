@@ -527,8 +527,8 @@ test('R8: the chosen failed lookup order survives a menu switch', async ({ page 
 // The same zone name in two DNS views, as the jobs' zone list sends it.
 const TWO_VIEWS = { views: [{ id: 'dns/view/i', name: 'inside' }, { id: 'dns/view/o', name: 'outside' }], zones: [
   { id: 'dns/auth_zone/in', fqdn: 'lab.example.', view: 'dns/view/i' }, { id: 'dns/auth_zone/out', fqdn: 'lab.example.', view: 'dns/view/o' }, { id: 'dns/auth_zone/app', fqdn: 'app.example.', view: 'dns/view/i' }] };
-const zoneBox = (page: Page) => page.locator('[data-add-record]:visible').getByRole('combobox', { name: 'Zone', exact: true });
-const zoneLabels = (page: Page) => zoneBox(page).evaluate((el) => [...(el as HTMLSelectElement).options ?? []].map((o) => o.textContent));
+const zoneBox = (at: Locator) => at.getByRole('combobox', { name: 'Zone', exact: true });
+const zoneLabels = (at: Locator) => zoneBox(at).evaluate((el) => [...(el as HTMLSelectElement).options ?? []].map((o) => o.textContent));
 
 test('S3: Add a DNS record tells two zones of one name apart, and a link with only the name picks neither', async ({ page }) => {
   await world(page);
@@ -540,19 +540,19 @@ test('S3: Add a DNS record tells two zones of one name apart, and a link with on
   for (const more of ['', '&more=1']) {
     await page.goto('about:blank');
     await page.goto(`/#automate?job=dns${more}&zone=app.example`);
-    await expect(zoneBox(page)).toHaveValue('dns/auth_zone/app', { timeout: 20_000 });
+    await expect(zoneBox(box)).toHaveValue('dns/auth_zone/app', { timeout: 20_000 });
   }
   await expect(box).toBeVisible({ timeout: 20_000 });
-  await expect(zoneBox(page)).toHaveValue('dns/auth_zone/app');
+  await expect(zoneBox(box)).toHaveValue('dns/auth_zone/app');
   await expect(box).not.toContainText('more than one DNS view');
   // Two: the person picks.
   await page.goto('about:blank');
   await page.goto('/#automate?job=dns&zone=lab.example');
   await expect(box).toBeVisible({ timeout: 20_000 });
   await expect(box).toContainText('lab.example is in more than one DNS view. Pick the one you want.');
-  await expect(zoneBox(page)).toHaveValue('');
-  expect(await zoneLabels(page)).toEqual(expect.arrayContaining(['lab.example. (inside)', 'lab.example. (outside)', 'app.example.']));
-  await pickOption(zoneBox(page), 'dns/auth_zone/out');
+  await expect(zoneBox(box)).toHaveValue('');
+  expect(await zoneLabels(box)).toEqual(expect.arrayContaining(['lab.example. (inside)', 'lab.example. (outside)', 'app.example.']));
+  await pickOption(zoneBox(box), 'dns/auth_zone/out');
   await expect(box).not.toContainText('more than one DNS view');
   await box.getByLabel('Name', { exact: true }).fill('www');
   await box.getByLabel('Value', { exact: true }).fill('192.0.2.10');
@@ -577,8 +577,8 @@ test('S3: Reserve an IP tells two zones of one name apart', async ({ page }) => 
   await pickNetwork(box, 'ipam/ip_space/hq', net.id);
   await box.getByRole('textbox', { name: 'Name (optional)' }).fill('printer-3');
   await box.getByRole('checkbox', { name: /DNS name/ }).check();
-  await expect.poll(() => zoneLabels(page)).toEqual(expect.arrayContaining(['lab.example. (inside)', 'lab.example. (outside)', 'app.example.']));
-  await pickOption(zoneBox(page), 'dns/auth_zone/out');
+  await expect.poll(() => zoneLabels(box)).toEqual(expect.arrayContaining(['lab.example. (inside)', 'lab.example. (outside)', 'app.example.']));
+  await pickOption(zoneBox(box), 'dns/auth_zone/out');
   await nextStep(box, 3, 'Check what will be made');
   await expect(box).toContainText('An A record in lab.example, DNS view outside.');
   expect(sent).toHaveLength(1);
