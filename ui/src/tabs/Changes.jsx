@@ -110,6 +110,10 @@ function History({ who }) {
   const { data, error, loading, readAtRef, askedAtRef, refetch } = useApi(yesterday ? null : url, { poll: POLL_MS, waitForRefetch: true })
   const people = useApi(yesterday ? null : `/api/csp-audit?kind=people&since=${encodeURIComponent(since)}`, { poll: POLL_MS, coldMs: SLOW_COLD_TIMEOUT_MS, waitForRefetch: true })
 
+  // A new answer, or another choice of day, is judged by the clock as it is then,
+  // not as it was at the last half-minute tick: midnight may have passed.
+  useEffect(() => { setNowMs(Date.now()) }, [data, people.data, picks])
+
   // Each refresh replaces the list with that read's rows. Nothing is kept from
   // an earlier read or joined from the people read, so no change is repeated
   // or lost between reads.
