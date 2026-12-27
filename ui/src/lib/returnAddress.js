@@ -5,6 +5,7 @@
 import { isNoPermission, NO_PERMISSION } from './api.js'
 import { checkedEntry, deleteEntry } from './deleteWords.js'
 import { checkDelete } from './madeDelete.js'
+import { historyAddress } from './historyAddress.js'
 import { isUnclear, writeFailureText } from './writeFailure.js'
 
 /**
@@ -17,8 +18,9 @@ export async function readAddress(subnet, address, id) {
     .then((r) => { status = r.status; return r.ok ? r.json() : null })
     .catch(() => null)
   if (!j) return { status }
-  const same = (a) => String(a ?? '').toLowerCase() === String(address ?? '').toLowerCase()
-  const row = (j.addresses || []).find((x) => (id ? x.id === id : same(x.address)))
+  // An IPv6 address has many spellings. One that is no address is compared as typed.
+  const spell = (a) => historyAddress(String(a ?? '')) || String(a ?? '').toLowerCase()
+  const row = (j.addresses || []).find((x) => (id ? x.id === id : spell(x.address) === spell(address)))
   return row ? { row } : { none: true }
 }
 
