@@ -465,6 +465,8 @@ test('R3: Back from a zone keeps the expanded group and the zone on screen', asy
   await selected.click();
   await recordsLink(page).click();
   await expect(page).toHaveURL(/#dossier\?kind=zone/);
+  // Back is pressed on the zone's own page, once it has taken the list's place.
+  await expect(zones(page)).toHaveCount(0);
   await page.goBack();
   await expect(zoneRows(page)).toHaveCount(28, { timeout: 20_000 });
   await expect(selected).toHaveAttribute('aria-expanded', 'true');
