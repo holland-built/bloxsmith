@@ -51,7 +51,7 @@ Jobs that change Infoblox show you a preview first and change nothing until you 
 |---|---|---|
 | Check the network first thing in the morning | **Overview** | Read New since yesterday, then open each row under Needs a look |
 | Find a device | **Devices** | Type part of its name, address or MAC, or pick a type |
-| Reserve an IP | **Networks** | Choose **Reserve next free** on the network and review the address |
+| Reserve an IP | **Networks** | Open the network, choose **Reserve an IP** and review the address |
 | Add a DNS record | **DNS** | Open the zone and choose **Add record** |
 | Review a threat | **Security** | Open a security event to see the domain and what happened |
 | Return an IP | **Networks** | Open the network's ••• menu, choose **Return an IP** and type the address |
