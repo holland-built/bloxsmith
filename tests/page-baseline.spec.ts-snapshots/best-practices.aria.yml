@@ -22,7 +22,7 @@
     - button "About Checks": ⓘ
     - region "Checks":
       - heading "Checks" [level=2]
-      - text: 3 of 3
+      - text: "3"
       - paragraph: Problems first, then the checks that couldn't tell, then what passed.
       - searchbox "Find a check or an affected item"
       - combobox "All results":
@@ -39,7 +39,7 @@
           - 'button "Grid Masters with no HA and no candidate 1 grid couldn''t be checked: not all of its members are visible in the Portal. Couldn''t tell"'
         - listitem:
           - button "No DHCP HA group uses Advanced Active/Passive Passed"
-      - status: 3 of 3.
+      - status: "Checks: 3."
     - region "On-prem host is offline or in error details":
       - button "Back to the list"
       - heading "On-prem host is offline or in error" [level=2]

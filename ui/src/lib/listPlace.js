@@ -2,26 +2,28 @@ import { useEffect, useRef, useState } from 'react'
 import { filterChoices } from './evidenceRows.js'
 
 // Where a page's one list stands: the filter text, the choice beside it, the
-// sort and how many rows are shown. The first three are in the address, so
+// sort and which page is shown. The first three are in the address, so
 // Back, a reload and a shared link open the same list; the last is in this
 // step of the browser's history. Used by DNS, Addresses and Servers.
 //
 // `options` is a constant: { find: the address's name for the text, picks: its
 // names for the choices (one at a time), sorts: the keys that can be sorted by,
-// first: the sort with nothing asked for, rows: how many rows to start with,
-// flag: the address's name for a switch the list has (`on`), if it has one }.
+// first: the sort with nothing asked for, flag: the address's name for a switch
+// the list has (`on`), if it has one }.
 
 const text = (sort) => (sort ? `${sort.key}:${sort.dir}` : '')
 
-/** What an address asks of the list. A sort the list does not have is no sort. */
-export function readPlace(params, { find, picks, sorts, first = null, rows, flag }, shown) {
+/** What an address asks of the list. A sort the list does not have is no sort.
+ *  `page` is null until somebody turns a page, filters or sorts, so a link to one
+ *  row can open that row's page. */
+export function readPlace(params, { find, picks, sorts, first = null, flag }, page) {
   const [key, dir] = String(params.sort ?? '').split(':')
   const picked = picks.find((k) => params[k])
   return {
     find: params[find] ?? '',
     pick: picked ? `${picked}:${params[picked]}` : '',
     sort: sorts.includes(key) && ['asc', 'desc'].includes(dir) ? { key, dir } : first,
-    shown: shown ?? rows,
+    page: page ?? null,
     ...(flag && { on: params[flag] === '1' }),
   }
 }
@@ -57,7 +59,8 @@ export function pickGroups(rows, groups, pick) {
 
 export const picked = (pick, key) => (pick.startsWith(`${key}:`) ? pick.slice(key.length + 1) : '')
 
-const mark = (more) => { try { window.history.replaceState({ ...window.history.state, ...more }, '') } catch { /* too many at once */ } }
+/** Adds to what this step of the browser's history remembers. */
+export const mark = (more) => { try { window.history.replaceState({ ...window.history.state, ...more }, '') } catch { /* too many at once */ } }
 
 /** True on the way Back to a list somebody left by a link, which keeps its place on the page. */
 export const cameBack = () => window.history.state?.listY != null
@@ -85,23 +88,24 @@ export function useListReturn(params, ready) {
 
 /** `params` is what useHashParams gives: a new object each time somebody goes somewhere. */
 export function useListPlace(tab, options, params) {
-  const [at, setAt] = useState(() => readPlace(params, options, window.history.state?.listShown))
+  const [at, setAt] = useState(() => readPlace(params, options, window.history.state?.listPage))
   const [seen, setSeen] = useState(params)
   if (seen !== params) {
     setSeen(params)
-    setAt(readPlace(params, options, window.history.state?.listShown))
+    setAt(readPlace(params, options, window.history.state?.listPage))
   }
   useEffect(() => {
     if (window.location.hash.slice(1).split('?')[0] !== tab) return
     // Safari refuses after 100 of these in 30 seconds; the next one puts it right.
-    try { window.history.replaceState({ ...window.history.state, listShown: at.shown }, '', writePlace(window.location.hash, options, at)) } catch { /* too many at once */ }
+    try { window.history.replaceState({ ...window.history.state, listPage: at.page }, '', writePlace(window.location.hash, options, at)) } catch { /* too many at once */ }
   }, [tab, options, at])
   // What was typed or picked for one Infoblox account is not the next one's.
   useEffect(() => {
-    const changed = () => setAt((a) => ({ ...a, find: '', pick: '', shown: options.rows }))
+    const changed = () => setAt((a) => ({ ...a, find: '', pick: '', page: 0 }))
     window.addEventListener('bx:tenant-changed', changed)
     return () => window.removeEventListener('bx:tenant-changed', changed)
-  }, [options])
-  const set = (more) => setAt((a) => ({ ...a, ...more }))
-  return { ...at, first: options.rows, set, sortBy: (key, first) => set({ sort: nextSort(at.sort, key, first) }) }
+  }, [])
+  // A new filter, choice or sort starts at the first page.
+  const set = (more) => setAt((a) => ({ ...a, page: 0, ...more }))
+  return { ...at, set, sortBy: (key, first) => set({ sort: nextSort(at.sort, key, first) }) }
 }

@@ -140,10 +140,10 @@ async function openRecords(page: Page) {
 }
 
 for (const status of [401, 403]) {
-  test(`Show more reads a ${status} as no permission`, async ({ page }) => {
+  test(`Next past the rows read says a ${status} as no permission`, async ({ page }) => {
     const card = await openRecords(page);
     await page.route('**/api/dns/records*_offset=*', (r) => r.fulfill({ status, json: {} }));
-    await card.getByRole('button', { name: /^Show \d+ more$/ }).click();
+    await card.getByRole('button', { name: 'Next' }).click();
     await expect(card).toContainText("You don't have permission to see this.");
     await expect(card).toContainText('No more rows were loaded.');
     await expect(card).not.toContainText(`HTTP ${status}`);

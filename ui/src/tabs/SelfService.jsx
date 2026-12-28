@@ -14,7 +14,7 @@ import TextInput from '../components/ax/TextInput.jsx'
 // a user. NOTICE.md ships inside the release archive and the container image, and
 // that is what carries the notice.
 import ItemLink from '../components/ItemLink.jsx'
-import ScrollBox from '../components/ScrollBox.jsx'
+import { Pager } from '../components/ListParts.jsx'
 import { lazy, Suspense, useEffect, useEffectEvent, useId, useMemo, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { RECORDS_TITLE_EVENT, recordsTitle } from '../lib/automateJobs.js'
@@ -24,6 +24,8 @@ import { WRITE_UNKNOWN, writeFailureText } from '../lib/writeFailure.js'
 import { changeFailure, checkReturn, deleteFailure } from '../lib/returnAddress.js'
 import { useSpaceOptions } from '../lib/spaceOptions.js'
 import { withSize } from '../lib/sizes.js'
+import { nextPage, PAGE_ROWS, pageOf } from '../lib/evidenceRows.js'
+import { countOf } from '../lib/plainWords.js'
 import { FormColumns } from '../components/kit.jsx'
 // Fetched once a preview is shown.
 const CopyRecipe = lazy(() => import('../components/CopyRecipe.jsx'))
@@ -393,20 +395,13 @@ export function AllocatePanel({ start = {}, ro = false, account, onRestart }) {
 
 // ---------- manage records ----------
 
-function truncNote(data, rows) {
-  if (data == null) return null
-  if (data.total != null) return `showing ${rows.length} of ${data.total}`
-  if (data.truncated === true) return `showing first ${rows.length}, more may exist`
-  return null
-}
-
-// A list that starts with the first 200 rows and can load the next 200 on
-// request, so nothing past the first page is out of reach.
+// A list that starts with the first 200 rows and loads the next 200 when Next
+// goes past them, so nothing past the first page is out of reach.
 function usePagedList(url) {
   // The rows of a change on its way stay through a switch of account (useHold.js).
   const api = useHeld(useApi(url), url)
   const [more, setMore] = useState({ url: null, rows: [], data: null, busy: false, error: null })
-  // Rows loaded by "Show more" belong to the list they were loaded for.
+  // Rows loaded by Next belong to the list they were loaded for.
   const extra = more.url === url ? more : { rows: [], data: null, busy: false, error: null }
   return { api, extra, setMore, url }
 }
@@ -433,7 +428,7 @@ function pagedHasMore(list, shown) {
   return last.truncated === true
 }
 
-function showMore(list, key, shown) {
+function loadMore(list, key, shown) {
   const { url, setMore } = list
   const first = list.api.data // the first page as it was when this page was asked for
   setMore((m) => ({ ...(m.url === url ? m : { rows: [], data: null }), url, busy: true, error: null }))
@@ -447,7 +442,7 @@ function showMore(list, key, shown) {
     .catch((e) => setMore((m) => (m.url === url ? { ...m, busy: false, error: String(e?.message || e) } : m)))
 }
 
-// Keep rows loaded by "Show more" in step with a write: drop a deleted row,
+// Keep rows loaded by Next in step with a write: drop a deleted row,
 // or update an edited one in place, so the list doesn't show old details.
 function patchMore(list, id, fields) {
   list.setMore((m) => ({
@@ -456,50 +451,35 @@ function patchMore(list, id, fields) {
   }))
 }
 
-function ShowMore({ list }) {
-  if (!list.canMore && !list.extra.error) return null
-  return (
-    <div className="mt-2 flex items-center gap-2">
-      {list.canMore && (
-        <Button onClick={list.more} disabled={list.extra.busy} label={list.extra.busy ? 'Loading…' : 'Show 200 more'} />
-      )}
-      {list.extra.error && <span className="text-note" style={{ color: 'var(--color-crit)' }}>{list.extra.error === NO_PERMISSION ? `${NO_PERMISSION} No more rows were loaded.` : `Couldn't load more: ${list.extra.error}`}</span>}
-    </div>
-  )
+// The pages of a managed list. A new list starts at its first page. Next past the
+// rows read, or onto a page they do not fill, reads the next 200 as well.
+function useListPages(list, rows) {
+  const { url } = list
+  const [at, setAt] = useState({ url, page: 0 })
+  if (at.url !== url) setAt({ url, page: 0 })
+  const on = pageOf(rows, at.url === url ? at.page : 0)
+  return {
+    page: { ...on, next: on.next || list.canMore },
+    onPage: (to) => {
+      if (to < on.at) { setAt({ url, page: to }); return }
+      const next = nextPage(on.at, rows.length)
+      if (next.read && list.canMore) list.more()
+      setAt({ url, page: next.to })
+    },
+    openRow: (id) => setAt({ url, page: Math.floor(rows.findIndex((r) => r.id === id) / PAGE_ROWS) }),
+  }
 }
 
-// The first 25 rows of a list, and 25 more at each press. A new list starts again at 25.
-export const ROWS_AT_ONCE = 25
-function useRowCount(url) {
-  const [at, setAt] = useState({ url, count: ROWS_AT_ONCE })
-  if (at.url !== url) setAt({ url, count: ROWS_AT_ONCE })
-  const count = at.url === url ? at.count : ROWS_AT_ONCE
-  return { count, more: () => setAt((a) => ({ ...a, count: a.count + ROWS_AT_ONCE })) }
-}
-
-// "Show 25 more" and how many are on screen. Past the rows read, it reads the
-// next page as well.
-function RowsMore({ rows, list, shown, loaded, word }) {
+function ListPages({ pages, list, loaded, word, what, disabled }) {
+  if (!loaded) return null
   const data = list.extra.data ?? list.api.data
-  const more = shown < loaded || list.canMore
   // truncated: false is the server's word that the rows read are all of them.
   const total = pagedTotal(list) ?? (data?.truncated === false ? loaded : null)
   const n = total ?? loaded
-  const all = `${n.toLocaleString('en-US')} ${n === 1 ? word.replace(/s$/, '') : word}`
-  const said = total != null ? `Showing ${shown.toLocaleString('en-US')} of ${all}`
-    : more ? `Showing ${shown.toLocaleString('en-US')} of at least ${all}` : `At least ${all}`
-  const press = () => {
-    if (shown + ROWS_AT_ONCE > loaded && list.canMore && !list.extra.busy) list.more()
-    rows.more()
-  }
-  if (!loaded) return null
-  return (
-    <div className="rec-more">
-      {more && <Button onClick={press} disabled={list.extra.busy} label={list.extra.busy ? 'Loading…' : `Show ${ROWS_AT_ONCE} more`} />}
-      <span data-record-count="" className="text-muted">{said}</span>
-      {list.extra.error && <span className="text-note" style={{ color: 'var(--color-crit)' }}>{list.extra.error === NO_PERMISSION ? `${NO_PERMISSION} No more rows were loaded.` : `Couldn't load more: ${list.extra.error}`}</span>}
-    </div>
-  )
+  const failed = list.extra.error
+  return <Pager page={pages.page} onPage={pages.onPage} what={what} always busy={list.extra.busy} disabled={disabled}
+    of={`${total == null ? 'at least ' : ''}${countOf(n, word, what)}`}
+    error={failed && (failed === NO_PERMISSION ? `${NO_PERMISSION} No more rows were loaded.` : `Couldn't load more: ${failed}`)} />
 }
 
 // The search box over a managed list. It waits a moment after typing stops,
@@ -517,8 +497,6 @@ function useSearchTerm(initial = '') {
 const bare = (n) => String(n || '').replace(/\.$/, '')
 const orNone = (v) => (v === '' || v == null ? 'None' : String(v))
 const ttlSaid = (v) => (v === '' || v == null ? 'Set by the zone' : `${v} seconds`)
-// The list is taller while one row holds a form or a check, which comes into view as it opens.
-const OPEN_BOX = 'max-h-[max(420px,75dvh)]'
 function useInView(on, what) {
   const ref = useRef(null)
   useEffect(() => { if (on) ref.current?.querySelector(what)?.scrollIntoView({ block: 'nearest' }) }, [on, what])
@@ -552,7 +530,8 @@ export function ManageRecordsPanel({ start = {}, ro = false, zone: own, made = 0
   const viewSaid = viewName || zoneRow?.view
   const recordSaid = (row) => `${row.name_in_zone || '@'} ${row.type} in ${zoneSaid}`
   const whereFacts = (row) => [['DNS zone', zoneSaid], viewSaid && ['DNS view', viewSaid], ['Name', row.name_in_zone || '@'], ['Type', row.type]]
-  const list = { ...paged, canMore: pagedHasMore(paged, records.length), more: () => showMore(paged, 'records', records.length) }
+  const list = { ...paged, canMore: pagedHasMore(paged, records.length), more: () => loadMore(paged, 'records', records.length) }
+  const pages = useListPages(list, records)
   // Re-read one record by its exact name and type, wherever it sits in the list.
   const rereadUrl = (row) => `/api/dns/records?zone=${encodeURIComponent(zoneId)}&_limit=200&name=${encodeURIComponent(row.name_in_zone ?? '')}&type=${encodeURIComponent(row.type ?? '')}`
 
@@ -635,6 +614,7 @@ export function ManageRecordsPanel({ start = {}, ro = false, zone: own, made = 0
   // for one matching zone, and open only the record with the same id.
   const fromRecord = useRef(start.record_id)
   const editFromLink = useEffectEvent(startEdit)
+  const openPage = useEffectEvent(pages.openRow)
   useEffect(() => {
     if (!fromRecord.current || !zonesApi.data || zonesApi.kept) return
     if (!zoneId) {
@@ -647,7 +627,7 @@ export function ManageRecordsPanel({ start = {}, ro = false, zone: own, made = 0
     if (!recordsApi.data || recordsApi.kept || change.sending) return
     const row = recordsApi.data.records?.find((r) => r.id === fromRecord.current)
     fromRecord.current = null
-    if (row && EDITABLE_RTYPES.includes(row.type)) editFromLink(row)
+    if (row && EDITABLE_RTYPES.includes(row.type)) { openPage(row.id); editFromLink(row) }
   }, [zonesApi.data, zonesApi.kept, zoneId, recordsApi.data, recordsApi.kept, change.sending, start.zone_name, start.view])
 
   // The list as it is now. Rows past the first page are dropped and can be loaded again.
@@ -895,9 +875,6 @@ export function ManageRecordsPanel({ start = {}, ro = false, zone: own, made = 0
       })
   }
 
-  // How many of the rows read are on screen: 25, then 25 more each time (B 1).
-  const rows = useRowCount(listUrl)
-
   const viewRef = useInView(status === 'previewed', '[data-write-preview]')
   if (change.switched) return <ChangeLeft change={change} onClose={change.clear} />
 
@@ -964,7 +941,7 @@ export function ManageRecordsPanel({ start = {}, ro = false, zone: own, made = 0
                   <th scope="col"><span className="sr-only">Actions</span></th>
                 </tr>
               </thead>
-              {records.slice(0, rows.count).map((row) => {
+              {pages.page.rows.map((row) => {
                 const editable = EDITABLE_RTYPES.includes(row.type)
                 const isEditing = editingId === row.id
                 const isArmed = armedId === row.id
@@ -1060,7 +1037,7 @@ export function ManageRecordsPanel({ start = {}, ro = false, zone: own, made = 0
             </table>
             </>
           )}
-          <RowsMore rows={rows} list={list} shown={Math.min(rows.count, records.length)} loaded={records.length} word="records" />
+          <ListPages pages={pages} list={list} loaded={records.length} what="records" word="record" disabled={change.sending} />
         </>
       )}
     </section>
@@ -1088,7 +1065,8 @@ export function ManageAddressesPanel({ start = {}, ro = false }) {
   const spaces = spacesApi.data?.spaces ?? []
   const subnets = subnetsApi.data?.subnets ?? []
   const addresses = pagedRows(paged, 'addresses')
-  const list = { ...paged, canMore: pagedHasMore(paged, addresses.length), more: () => showMore(paged, 'addresses', addresses.length) }
+  const list = { ...paged, canMore: pagedHasMore(paged, addresses.length), more: () => loadMore(paged, 'addresses', addresses.length) }
+  const pages = useListPages(list, addresses)
   const [armedId, setArmedId] = useState(null)
   const [armLabel, setArmLabel] = useState('')
   const [armed, setArmed] = useState(null) // the address as the check found it
@@ -1161,8 +1139,6 @@ export function ManageAddressesPanel({ start = {}, ro = false }) {
       })
   }
 
-  const note = truncNote(addressesApi.data && { ...(paged.extra.data ?? addressesApi.data), total: pagedTotal(paged) }, addresses)
-
   if (change.switched) return <ChangeLeft change={change} onClose={change.clear} />
 
   return (
@@ -1215,12 +1191,10 @@ export function ManageAddressesPanel({ start = {}, ro = false }) {
           {releaseError && <div role="alert" className="text-note mb-2" style={{ color: toneOf(change) }}>{releaseError}</div>}
           {!releaseError && panelMessage && <div role="status" className="text-note mb-2" style={{ color: COLORS.ok }}>{panelMessage}</div>}
           {change.sending && <p role="status" className="text-note mb-2">Returning the address…</p>}
-          {note && <div className="text-note text-dim mb-2">{note}</div>}
           {!addressesApi.loading && !addressesApi.error && addresses.length === 0 && <Empty>{search.term ? 'no addresses match that search' : 'no addresses in this network'}</Empty>}
           {addresses.length > 0 && (
-            <ScrollBox label="Scrollable addresses" className={armedId ? OPEN_BOX : undefined}>
             <div className="flex flex-col gap-1.5">
-              {addresses.map((row) => {
+              {pages.page.rows.map((row) => {
                 const isArmed = armedId === row.id
                 return (
                   <div key={row.id} className="rounded-surface border border-border p-2">
@@ -1244,9 +1218,8 @@ export function ManageAddressesPanel({ start = {}, ro = false }) {
                 )
               })}
             </div>
-            </ScrollBox>
           )}
-          <ShowMore list={list} />
+          <ListPages pages={pages} list={list} loaded={addresses.length} what="addresses" word="address" disabled={change.sending} />
         </>
       )}
     </section>

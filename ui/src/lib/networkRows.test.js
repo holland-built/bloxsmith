@@ -68,7 +68,7 @@ test('a partial read says how much was read, and whether the full ones are all t
 })
 
 test('the list is in its address and comes back from it', () => {
-  const at = { find: '10.1', pick: 'site:Dallas', sort: { key: 'free', dir: 'asc' }, shown: 7, on: false }
+  const at = { find: '10.1', pick: 'site:Dallas', sort: { key: 'free', dir: 'asc' }, page: null, on: false }
   const hash = writePlace('#network?minUtil=70&subnet=old', PLACE, at)
   assert.equal(hash, '#network?minUtil=70&subnet=10.1&sort=free%3Aasc&site=Dallas')
   assert.deepEqual(readPlace(Object.fromEntries(new URLSearchParams(hash.split('?')[1])), PLACE), at)
@@ -172,15 +172,13 @@ test('Addresses keeps the overlapping subnet warning on one line with the full r
 
 // UX round 1, item 14: Addresses said "793 networks" beside Overview's 1,094,
 // with nothing to say tiny networks were left out of the list.
-// UX round 4, item 12: "793 shown" sat over seven rows. The count says how
-// many rows are on screen, how many the list matches and how many there are.
-test('the network count says how many are shown of how many', async () => {
+// The pages under the list say which rows are on screen; this says how many match.
+test('the network count says how many match of how many', async () => {
   const { networkCount } = await import('./networkRows.js')
-  assert.equal(networkCount({ shown: 7, matching: 793, total: 1094, full: 0 }), '7 shown · 793 matching · 1,094 total')
-  assert.equal(networkCount({ shown: 3, matching: 3, total: 3, full: 1 }), '3 networks · 1 nearly full')
-  assert.equal(networkCount({ shown: 1, matching: 1, total: 1, full: 0 }), '1 network')
-  assert.equal(networkCount({ shown: 2, matching: 2, total: 5, full: 2 }), '2 shown · 5 total · 2 nearly full')
-  assert.equal(networkCount({ shown: 4, matching: 4, total: null, full: 0 }), '4 networks')
-  assert.equal(networkCount({ shown: 7, matching: 20, total: null, full: 0 }), '7 shown · 20 matching')
-  assert.equal(networkCount({ shown: 0, matching: 0, total: 1094, full: 0 }), '0 shown · 1,094 total')
+  assert.equal(networkCount({ matching: 793, total: 1094, full: 0 }), '793 matching · 1,094 total')
+  assert.equal(networkCount({ matching: 3, total: 3, full: 1 }), '3 networks · 1 nearly full')
+  assert.equal(networkCount({ matching: 1, total: 1, full: 0 }), '1 network')
+  assert.equal(networkCount({ matching: 2, total: 5, full: 2 }), '2 matching · 5 total · 2 nearly full')
+  assert.equal(networkCount({ matching: 4, total: null, full: 0 }), '4 networks')
+  assert.equal(networkCount({ matching: 0, total: 1094, full: 0 }), '0 matching · 1,094 total')
 })

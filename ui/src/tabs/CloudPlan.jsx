@@ -9,6 +9,8 @@ import TextInput from '../components/ax/TextInput.jsx'
 // request shows as incomplete even when an earlier one worked.
 import { useId } from 'react'
 import { Card, Empty, FeedUnavailable, FIELD_CLS, FOCUS_RING, Skeleton } from '../components/ui.jsx'
+import { Pager } from '../components/ListParts.jsx'
+import { pageOf } from '../lib/evidenceRows.js'
 import { DataTable } from '../components/DataTable.jsx'
 import { setHashParams } from '../lib/hash.js'
 import { DASH } from '../lib/measured.js'
@@ -16,8 +18,6 @@ import { MACHINE_TEXT } from '../lib/machineText.js'
 import Select from '../components/ax/Select.jsx'
 
 const NO_ROWS = Object.freeze([])
-// Rows to a page; every row is reachable by Previous and Next or by the search.
-const PAGE = 100
 const SEARCHED = ['prefix', 'plan_name', 'cloud', 'account', 'network', 'cloud_name', 'owner']
 const UNAVAILABLE = 'Cloud: planned vs built unavailable'
 const incomplete = (api) => (api.error ? `Incomplete: ${api.error.message}. Nothing is compared.` : `Incomplete: ${api.data?.error}`)
@@ -67,10 +67,8 @@ function Report({ space, report, filtering }) {
   const want = q.trim().toLowerCase()
   const shown = rows.filter(FILTERS.find((f) => f.id === filter).keep)
     .filter((r) => !want || SEARCHED.some((k) => String(r[k] ?? '').toLowerCase().includes(want)))
-  const pages = Math.max(1, Math.ceil(shown.length / PAGE))
-  // A refresh can leave fewer pages than the one being read.
-  const at = Math.min(page, pages - 1)
-  const pageRows = shown.slice(at * PAGE, (at + 1) * PAGE)
+  const on = pageOf(shown, page)
+  const pageRows = on.rows
   return (
     <>
       {d.planned === 0 && <p className="text-copy mb-1">This IP space has no networks.</p>}
@@ -101,14 +99,8 @@ function Report({ space, report, filtering }) {
             onChange={(e) => change({ q: e.target.value, page: 0 })}
             className={`${FIELD_CLS} w-[260px] max-w-full mb-2`}
           />
-          <DataTable rows={pageRows} columns={COLUMNS} rowKey={(r) => r.id} rowCap={PAGE} maxHeight={420} emptyText="No networks match" />
-          {pages > 1 && (
-            <div className="mt-2 flex items-center justify-end gap-3 text-note">
-              <button type="button" className="text-link disabled:opacity-40 disabled:cursor-not-allowed" disabled={at === 0} onClick={() => change({ page: at - 1 })}>Previous</button>
-              <span className="text-muted">Page {at + 1} of {pages} · {shown.length.toLocaleString()} networks</span>
-              <button type="button" className="text-link disabled:opacity-40 disabled:cursor-not-allowed" disabled={at === pages - 1} onClick={() => change({ page: at + 1 })}>Next</button>
-            </div>
-          )}
+          <DataTable rows={pageRows} columns={COLUMNS} rowKey={(r) => r.id} maxHeight={null} emptyText="No networks match" />
+          <Pager page={on} onPage={(to) => change({ page: to })} what="networks" of={`${shown.length.toLocaleString()} networks`} />
         </>
       )}
       {rows.length === 0 && <Empty>Nothing to compare.</Empty>}

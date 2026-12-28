@@ -55,16 +55,17 @@ test.describe('list', () => {
     await expect(list(page)).not.toContainText('Infoblox listed no servers.');
   });
 
-  test('a long list shows 10, then all', async ({ page }) => {
+  test('a long list is pages of 12, and Next reaches the last server', async ({ page }) => {
     const base = HOST_TRIAGE.rows[0];
     const hosts = Array.from({ length: 30 }, (_, i) => ({ ...base, id: `infra/host/long-${i}`, name: `long-host-${String(i).padStart(3, '0')}` }));
     await page.route('**/api/csp/host-triage*', (r) => json(r, { ...HOST_TRIAGE, total: hosts.length, rows: hosts }));
     await page.goto('/#infra');
-    await expect(rows(page)).toHaveCount(10);
-    await expect(list(page)).toContainText('Showing 10 of 30 servers.');
-    await expect(list(page).locator('[data-server-count]')).toHaveText('10 shown · 30 servers · 30 not online');
-    await list(page).getByRole('button', { name: 'Show all' }).click();
-    await expect(rows(page)).toHaveCount(30);
+    await expect(rows(page)).toHaveCount(12);
+    await expect(list(page)).toContainText('1 to 12 of 30 servers');
+    await expect(list(page).locator('[data-server-count]')).toHaveText('30 servers · 30 not online');
+    for (let i = 0; i < 2; i++) await list(page).getByRole('button', { name: 'Next', exact: true }).click();
+    await expect(rows(page)).toHaveCount(6);
+    await expect(rows(page).last()).toContainText('long-host-029');
   });
 });
 

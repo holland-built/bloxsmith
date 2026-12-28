@@ -88,8 +88,8 @@ test('a long list keeps whole names on one line and can be filtered', async ({ p
     expect(card.width, `whole width at ${width}`).toBeGreaterThan(tab.width - 4);
   }
   const panel = page.locator('[data-panel-id="security-threat-insights"]');
-  // 25 at a time, the list leading the tab (UX round 5, B 1).
-  await expect(panel).toContainText('Showing 25 of at least 214 threat insights');
+  // 12 to a page, the list leading the tab (UX round 5, B 1).
+  await expect(panel).toContainText('1 to 12 of at least 214 threat insights');
   await panel.getByLabel('Filter threat insights').fill('device-213');
   await expect(panel.locator('tbody tr')).toHaveCount(1);
   await panel.getByLabel('Filter threat insights').fill('nothing like this');

@@ -5,10 +5,10 @@ import RowMenu from '../components/RowMenu.jsx'
 import { ChangeLeft } from '../components/ListChange.jsx'
 import { Empty, FeedUnavailable, Skeleton } from '../components/ui.jsx'
 import ItemLink from '../components/ItemLink.jsx'
-import { ListPick, MoreRows, SortTh } from '../components/ListParts.jsx'
+import { ListPick, Pager, SortTh } from '../components/ListParts.jsx'
 import ViaLine from '../components/ViaLine.jsx'
 import { useApi } from '../lib/api.js'
-import { matchingRows } from '../lib/evidenceRows.js'
+import { matchingRows, pageOf } from '../lib/evidenceRows.js'
 import { useListChange } from '../lib/listChange.js'
 import { picked, useListPlace, useListReturn } from '../lib/listPlace.js'
 import { useReadOnly } from '../lib/writeTarget.js'
@@ -27,17 +27,21 @@ const ReturnIp = lazy(() => import('./ReturnIp.jsx'))
 // ones too), `row` (one network) and `unused`, which pages through the networks
 // with nothing in use.
 //
-// GET /api/ipam/subnets/unused sends those UNUSED_PAGE at a time, in address
+// Networks to a page: their rows are taller than the other lists'.
+const ROWS = 10
+
+// GET /api/ipam/subnets/unused sends those UNUSED_READ at a time, in address
 // order. The server cannot search inside an address or name (CSP answers 500
-// to address~"..."), so they do not sort, and the filter covers one page.
-const UNUSED_PAGE = 50
+// to address~"..."), so they do not sort, and the filter covers one read.
+const READ_PAGES = 5
+const UNUSED_READ = READ_PAGES * ROWS
 const NO_ROWS = Object.freeze([])
 const PICKS = [{ key: 'site', label: 'Site', of: (r) => r.group }, { key: 'cloud', label: 'Cloud', of: (r) => r.raw.cloud }]
 
 // The line above the unused networks.
-function unusedNote(page, total) {
+function unusedNote(first, total) {
   const all = total == null ? '' : ` ${n(total)} unused across all networks.`
-  return `Only the first and last address in use. Page ${page + 1}, ${UNUSED_PAGE} a page, in address order.${all} The filter looks at this page only. /31, /32 and IPv6 networks were not checked.`
+  return `Only the first and last address in use, in address order.${all} The filter looks at networks ${n(first + 1)} to ${n(first + UNUSED_READ)} only. /31, /32 and IPv6 networks were not checked.`
 }
 const n = (v) => v.toLocaleString()
 
@@ -80,7 +84,9 @@ export default function NetworkList({ panelId, hp, subnets, totals, subnetsStatu
   const place = useListPlace('network', PLACE, hp)
   const [unusedPage, turnPage] = unusedPaging
   const unused = hp.unused === '1'
-  const unusedApi = useApi(unused ? `/api/ipam/subnets/unused?offset=${unusedPage * UNUSED_PAGE}&limit=${UNUSED_PAGE}` : null)
+  const read = Math.floor(unusedPage / READ_PAGES)
+  const unusedFrom = read * UNUSED_READ
+  const unusedApi = useApi(unused ? `/api/ipam/subnets/unused?offset=${unusedFrom}&limit=${UNUSED_READ}` : null)
   const minUtil = unused ? null : askedUtil(hp.minUtil)
   // /29-/32 are mostly links and loopbacks, always nearly full, so they are
   // hidden until asked for. Shown, they get Reserve like any other network.
@@ -91,11 +97,17 @@ export default function NetworkList({ panelId, hp, subnets, totals, subnetsStatu
   const rows = useMemo(() => networkRows(atLeast(base, minUtil), { all: listed, spaces, shared }), [base, minUtil, listed, spaces, shared])
   const found = unused ? filterNetworks(rows, place.find)
     : matchingRows(filterNetworks(rows, place.find, { site: picked(place.pick, 'site'), cloud: picked(place.pick, 'cloud') }), { sort: place.sort })
-  // A link to one network shows the list as far as its row, until somebody
-  // asks for more rows or fewer.
-  const [resized, setResized] = useState(null)
-  const linked = hp.row && resized !== hp ? found.findIndex((r) => r.id === hp.row) + 1 : 0
-  const visible = unused ? found : found.slice(0, Math.max(place.shown, linked))
+  // A link to one network opens the page its row is on, until somebody turns the page.
+  const linked = hp.row ? found.findIndex((r) => r.id === hp.row) : -1
+  // With no filter, the unused networks are pages of all of them, not of one read.
+  const everyUnused = unused && !place.find.trim()
+  const page = pageOf(found, everyUnused ? unusedPage % READ_PAGES : place.page ?? Math.floor(linked / ROWS), ROWS)
+  if (everyUnused) {
+    page.from += unusedFrom
+    page.to += unusedFrom
+    page.at += read * READ_PAGES
+    page.next ||= !!unusedApi.data?.more
+  }
   useListReturn(hp, found.length > 0)
   const listFailed = unused ? !!unusedApi.error : !!readFailed || subnetsStatus === 'error'
   const waiting = unused ? !unusedApi.data && !unusedApi.error : loading && !subnets.length
@@ -112,13 +124,13 @@ export default function NetworkList({ panelId, hp, subnets, totals, subnetsStatu
   const unusedTotal = Number.isFinite(totals?.subnetsUnused) ? totals.subnetsUnused : null
   const total = unused ? unusedTotal : Number.isFinite(totals?.subnets) ? totals.subnets : null
   const count = listFailed ? 'Could not refresh networks' : waiting ? 'Checking networks…'
-    : networkCount({ shown: visible.length, matching: found.length, total, full })
+    : networkCount({ matching: found.length, total, full })
 
   // The linked row comes into view once, when it is first there.
   const rowRef = useRef(null)
   const arrived = useRef(null)
   useEffect(() => {
-    if (!hp.row || !linked || arrived.current === hp) return
+    if (linked < 0 || arrived.current === hp) return
     arrived.current = hp
     rowRef.current?.scrollIntoView({ block: 'center' })
     rowRef.current?.querySelector('a')?.focus({ preventScroll: true })
@@ -136,11 +148,11 @@ export default function NetworkList({ panelId, hp, subnets, totals, subnetsStatu
 
   return <div className="quick-nets" data-panel-id={panelId}>
     <div className="net-bar">
-      <TextInput {...MACHINE_TEXT} disabled={applying} placeholder={unused ? 'Filter this page' : 'Filter networks'} aria-label={unused ? 'Filter this page' : 'Filter networks'} value={place.find} onChange={(e) => place.set({ find: e.target.value })} />
+      <TextInput {...MACHINE_TEXT} disabled={applying} placeholder={unused ? 'Filter these networks' : 'Filter networks'} aria-label={unused ? 'Filter these networks' : 'Filter networks'} value={place.find} onChange={(e) => place.set({ find: e.target.value })} />
       {!unused && <ListPick label="Filter by site or cloud" all="All networks" rows={rows} groups={PICKS} place={place} disabled={applying} />}
       <span>{count}</span>
     </div>
-    {unused && <p className="list-status">{unusedNote(unusedPage, unusedTotal)} <a href="#network">Show all networks</a></p>}
+    {unused && <p className="list-status">{unusedNote(unusedFrom, unusedTotal)} <a href="#network">Show all networks</a></p>}
     {minUtil !== null && <p role="status" data-landing-filter="" className="list-status">
       {utilLine({ min: minUtil, links: tiny, n: rows.length, subnets, totals, loading, failed: listFailed })}
       <button type="button" disabled={applying} onClick={() => { window.location.hash = 'network' }}>Clear filter</button>
@@ -150,7 +162,7 @@ export default function NetworkList({ panelId, hp, subnets, totals, subnetsStatu
     {nothing || <table>
       <thead><tr><SortTh {...sort} by="network">Network</SortTh><SortTh {...sort} by="name">Name</SortTh><SortTh {...sort} by="site">Site</SortTh>
         <SortTh {...sort} by="use" first="desc">Use</SortTh><SortTh {...sort} by="used" first="desc">Used</SortTh><SortTh {...sort} by="free">Free</SortTh><th>Actions</th></tr></thead>
-      <tbody>{visible.map((r) => {
+      <tbody>{page.rows.map((r) => {
         const space = r.space?.name?.trim()
         // Only a range seen in more than one space blocks Reserve. The request
         // names the network by its own id, so an unknown space alone cannot send
@@ -196,13 +208,11 @@ export default function NetworkList({ panelId, hp, subnets, totals, subnetsStatu
       })}</tbody>
     </table>}
     <ViaLine via={unused ? unusedApi.via : via} />
-    {unused ? <p className="list-links">
-      <button type="button" disabled={applying || unusedPage === 0} onClick={() => turnPage(unusedPage - 1)}>Previous</button>
-      <span>Page {unusedPage + 1}</span>
-      <button type="button" disabled={applying || !unusedApi.data?.more} onClick={() => turnPage(unusedPage + 1)}>Next</button>
-    </p> : <MoreRows place={{ ...place, set: (more) => { setResized(hp); place.set(more) } }} shown={visible.length} total={found.length} what="networks" disabled={applying}>
+    {unused ? <Pager page={page} onPage={everyUnused ? turnPage : (to) => place.set({ page: to })} what="unused networks" disabled={applying} busy={waiting}
+      of={everyUnused ? unusedTotal == null ? null : `${n(unusedTotal)} unused networks` : `${n(found.length)} that match`} />
+    : <Pager page={page} onPage={(to) => place.set({ page: to })} what="networks" of={`${n(found.length)} networks`} disabled={applying}>
       {tinyWords && <button type="button" disabled={applying} aria-pressed={tiny} title="8 addresses or fewer" onClick={() => place.set({ on: !tiny })}>{tiny ? 'Hide tiny networks' : tinyWords}</button>}
       <a href="#network?unused=1&focus=subnets">Show unused networks{unusedTotal == null ? '' : ` (${n(unusedTotal)})`}</a>
-    </MoreRows>}
+    </Pager>}
   </div>
 }

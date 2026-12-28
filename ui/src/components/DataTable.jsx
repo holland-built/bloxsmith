@@ -7,6 +7,8 @@ import { sortWords } from '../lib/sortWords.js'
 import { statusTone } from '../lib/statusWord.js'
 import { feedCountLabel, feedCountTitle } from '../lib/feedCount.js'
 import Select from './ax/Select.jsx'
+import { Pager } from './ListParts.jsx'
+import { pageOf } from '../lib/evidenceRows.js'
 
 // ---------- extracted shared helpers ----------
 
@@ -229,6 +231,10 @@ export function DataTable({
   // it, which is the property a reserved space actually needs.
   minHeight,
   rowCap = 150,
+  // Previous and Next in place of a cap, for a table that is its page's list:
+  // { what, of, always } for Pager, and `key`, which starts at the first page
+  // again when it changes (the caller's filter). A new sort does that too.
+  pages,
   sort,
   onSort,
   rowKey,
@@ -274,7 +280,11 @@ export function DataTable({
   }
 
   // 2. VISIBLE slice.
-  const visible = limit != null ? sorted.slice(0, limit) : sorted.slice(0, rowCap)
+  const turned = pages && [pages.key, activeSort?.key, activeSort?.dir].join('|')
+  const [asked, setAsked] = useState({ of: turned, page: 0 })
+  if (asked.of !== turned) setAsked({ of: turned, page: 0 })
+  const page = pages && pageOf(sorted, asked.page)
+  const visible = pages ? page.rows : limit != null ? sorted.slice(0, limit) : sorted.slice(0, rowCap)
 
   // 3 + 4. Auto-hide over full sorted rows.
   const cols = visibleColumns(columns, sorted)
@@ -966,7 +976,9 @@ export function DataTable({
 
   // 8. Footer.
   let footer = null
-  if (limit != null && viewAllHref && rows.length > limit) {
+  if (pages) {
+    footer = <Pager {...pages} page={page} onPage={(to) => setAsked({ of: turned, page: to })} />
+  } else if (limit != null && viewAllHref && rows.length > limit) {
     footer = (
       <a
         href={viewAllHref}

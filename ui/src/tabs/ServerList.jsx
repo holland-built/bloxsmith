@@ -1,13 +1,14 @@
 import { createPortal } from 'react-dom'
 import TextInput from '../components/ax/TextInput.jsx'
 import ItemLink from '../components/ItemLink.jsx'
-import { ListPick, MoreRows, SortTh } from '../components/ListParts.jsx'
+import { ListPick, Pager, SortTh } from '../components/ListParts.jsx'
 import { plainReason } from '../components/ui.jsx'
 import ViaLine from '../components/ViaLine.jsx'
 import { isNoPermission } from '../lib/api.js'
 import { MACHINE_TEXT } from '../lib/machineText.js'
 import { mergeHostTriage } from '../lib/hostTriage.js'
 import { serverState as state } from '../lib/serverState.js'
+import { pageOf } from '../lib/evidenceRows.js'
 import { picked, useListPlace, useListReturn } from '../lib/listPlace.js'
 import { filterServers, PLACE, serverCounts, serverRows, serversAsked, serverType, statusLine } from '../lib/serverRows.js'
 import { useLastGood } from '../lib/useKept.js'
@@ -57,13 +58,13 @@ export default function ServerList({ panelId, hp, status = '', triage: feed, ser
   const every = serverRows(model.rows, hosts)
   const asked = serversAsked(every, status)
   const rows = filterServers(asked, place.find, { type: picked(place.pick, 'type'), sort: place.sort })
-  const visible = rows.slice(0, place.shown)
+  const page = pageOf(rows, place.page)
   useListReturn(hp, rows.length > 0)
   // A column no server has anything for is not drawn: blank cells read as a gap.
   const has = { site: every.some((r) => r.sort.site), type: every.some((r) => r.type) }
   const n = model.total ?? model.rows.length
   const count = loading ? 'Checking servers…' : failed ? "Couldn't read servers"
-    : serverCounts(rows, { shown: visible.length, total: n, more: model.truncated })
+    : serverCounts(rows, { total: n, more: model.truncated })
   return (
     <div className="quick-zones quick-servers" data-server-list="" data-panel-id={panelId}>
       <ReadTime feed={feed} />
@@ -84,7 +85,7 @@ export default function ServerList({ panelId, hp, status = '', triage: feed, ser
           {has.site && <SortTh place={place} by="site">Site</SortTh>}<SortTh place={place} by="ip">IP</SortTh>
           {has.type && <SortTh place={place} by="type">Type</SortTh>}
         </tr></thead>
-          <tbody>{visible.map(({ id, raw: h, type }) => {
+          <tbody>{page.rows.map(({ id, raw: h, type }) => {
             const s = state(h)
             return <tr key={id} data-server-row={h.name}>
               <td><ItemLink kind="server" value={h.name} id={h.id} ip={h.ip}>{h.name || h.ip || 'No name'}</ItemLink></td>
@@ -97,7 +98,7 @@ export default function ServerList({ panelId, hp, status = '', triage: feed, ser
         </table>
         {!loading && !rows.length && <p>{every.length ? 'No servers match this filter.' : 'Infoblox listed no servers.'}</p>}
         <ViaLine via={via} />
-        <MoreRows place={place} shown={visible.length} total={rows.length} what="servers" />
+        <Pager page={page} onPage={(to) => place.set({ page: to })} what="servers" of={`${rows.length.toLocaleString()} servers`} />
       </>}
     </div>
   )

@@ -258,11 +258,11 @@ test('K: the one server list searches, filters by type, sorts by every heading a
   // What is on screen, how many there are, and the states of the ones that match.
   await box.fill('review');
   await expect(rows(page)).toHaveCount(1);
-  await expect(panel(page).locator('[data-server-count]')).toHaveText('1 shown · 7 servers · 1 Review');
+  await expect(panel(page).locator('[data-server-count]')).toHaveText('1 matching · 7 servers · 1 Review');
   await box.fill('');
   await pickOption(panel(page).getByLabel('Filter by type'), 'type:VM');
   await expect(rows(page)).toHaveCount(3);
-  await expect(panel(page).locator('[data-server-count]')).toContainText('3 shown · 7 servers');
+  await expect(panel(page).locator('[data-server-count]')).toContainText('3 matching · 7 servers');
   await expect(page).toHaveURL(/#infra\?sort=type%3Adesc&type=VM$/);
   await page.reload();
   await expect(rows(page)).toHaveCount(3, { timeout: 20_000 });

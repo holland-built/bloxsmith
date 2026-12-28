@@ -1,4 +1,5 @@
 import { test, expect } from './fixtures';
+import { allPages, forward, next, range } from './pager';
 import type { Page, Route } from '@playwright/test';
 import { addressItem, FIXED_NOW, HOST_TRIAGE, installBaselineWorld, recordItem } from './page-fixtures';
 import { openEvent } from './block-helpers';
@@ -331,16 +332,16 @@ test('an uncertain return still requires a new check', async ({ page }) => {
 
 const rec = (i: number) => ({ id: `dns/record/r${i}`, type: 'A', name_in_zone: `host-${String(i).padStart(3, '0')}`, ttl: 300, dns_rdata: `10.50.${Math.floor(i / 250)}.${i % 250}`, comment: '', absolute_zone_name: 'corp.example.com.', view: 'dns/view/v1' });
 
-test('B 1: zone records are a full-height list at normal text size, 25 at a time', async ({ page }) => {
+test('B 1: zone records are a full-height list at normal text size, 12 to a page', async ({ page }) => {
   await installBaselineWorld(page);
   await page.route('**/api/dns/zones*', (r) => json(r, { views: [{ id: 'dns/view/v1', name: 'internal' }], zones: [{ id: 'dns/auth_zone/z1', fqdn: 'corp.example.com.', name: 'corp.example.com.', view: 'dns/view/v1' }] }));
   await page.route('**/api/dns/records?*', (r) => json(r, { records: Array.from({ length: 60 }, (_, i) => rec(i)), total: 60, limit: 200 }));
   await page.goto('/#automate?job=records&zone=corp.example.com&view=dns%2Fview%2Fv1&zone_id=dns%2Fauth_zone%2Fz1');
   const list = page.getByRole('region', { name: 'Records', exact: true });
   const rows = list.locator('[data-record-row]');
-  await expect(rows).toHaveCount(25);
-  await expect(list.locator('[data-record-count]')).toHaveText('Showing 25 of 60 records');
-  // No box of its own that scrolls: the page grows with the list.
+  await expect(rows).toHaveCount(12);
+  await expect(range(list)).toHaveText('1 to 12 of 60 records');
+  // No box of its own that scrolls.
   await expect(list.getByRole('group', { name: 'Scrollable records' })).toHaveCount(0);
   const boxes = await list.evaluate((el) => [...el.querySelectorAll('*')].filter((n) => n.scrollHeight > n.clientHeight + 1 && ['auto', 'scroll'].includes(getComputedStyle(n).overflowY)).length);
   expect(boxes).toBe(0);
@@ -353,13 +354,10 @@ test('B 1: zone records are a full-height list at normal text size, 25 at a time
     return [getComputedStyle(cell).fontSize, getComputedStyle(probe).fontSize];
   });
   expect(value).toBe(body);
-  await list.getByRole('button', { name: 'Show 25 more' }).click();
-  await expect(rows).toHaveCount(50);
-  await expect(list.locator('[data-record-count]')).toHaveText('Showing 50 of 60 records');
-  await list.getByRole('button', { name: 'Show 25 more' }).click();
-  await expect(rows).toHaveCount(60);
-  await expect(list.locator('[data-record-count]')).toHaveText('Showing 60 of 60 records');
-  await expect(list.getByRole('button', { name: /^Show .* more$/ })).toHaveCount(0);
+  const names = await allPages(list, rows.locator('[data-record-name]'));
+  expect(names).toEqual(Array.from({ length: 60 }, (_, i) => rec(i).name_in_zone));
+  await expect(range(list)).toHaveText('49 to 60 of 60 records');
+  await expect(next(list)).toBeDisabled();
 });
 
 test('B 1: without a total from Infoblox the records count says at least', async ({ page }) => {
@@ -369,12 +367,12 @@ test('B 1: without a total from Infoblox the records count says at least', async
   await page.route('**/api/dns/records?*', (r) => json(r, { records: Array.from({ length: 60 }, (_, i) => rec(i)), truncated, limit: 60 }));
   const open = '/#automate?job=records&zone=corp.example.com&view=dns%2Fview%2Fv1&zone_id=dns%2Fauth_zone%2Fz1';
   await page.goto(open);
-  const count = page.getByRole('region', { name: 'Records', exact: true }).locator('[data-record-count]');
-  await expect(count).toHaveText('Showing 25 of at least 60 records');
+  const count = range(page.getByRole('region', { name: 'Records', exact: true }));
+  await expect(count).toHaveText('1 to 12 of at least 60 records');
   // The server read them all: that is the total.
   truncated = false;
   await page.reload();
-  await expect(count).toHaveText('Showing 25 of 60 records');
+  await expect(count).toHaveText('1 to 12 of 60 records');
 });
 
 const RECORDS_AT = '/#automate?job=records&zone=corp.example.com&view=dns%2Fview%2Fv1&zone_id=dns%2Fauth_zone%2Fz1';
@@ -488,21 +486,22 @@ test('a record that went between the list and its check is said to be gone, with
 
 test('the records total goes down after a delete, past the first page too', async ({ page }) => {
   const { list, ask } = await recordsPage(page, 230);
-  const count = list.locator('[data-record-count]');
-  const more = list.getByRole('button', { name: 'Show 25 more' });
-  await expect(count).toHaveText('Showing 25 of 230 records');
-  for (let shown = 50; shown <= 225; shown += 25) { await more.click(); await expect(count).toHaveText(`Showing ${shown} of 230 records`); }
-  const row = await ask('host-004');
+  const count = range(list);
+  await expect(count).toHaveText('1 to 12 of 230 records');
+  // Page 17 is past the 200 read first, so the next 200 are read.
+  await forward(list, 16);
+  await expect(count).toHaveText('193 to 204 of 230 records');
+  const row = await ask('host-194');
   await row.getByRole('button', { name: 'Confirm delete' }).click();
-  await expect(count).toHaveText('Showing 225 of 229 records');
-  await more.click();
-  await expect(count).toHaveText('Showing 229 of 229 records');
-  await expect(more).toHaveCount(0);
+  await expect(count).toHaveText('193 to 204 of 229 records');
+  await forward(list, 3);
+  await expect(count).toHaveText('229 of 229 records');
+  await expect(next(list)).toBeDisabled();
 });
 
 const insight = (i: number) => ({ insight_id: `ins-${i}`, name: `Baseline insight ${String(i).padStart(2, '0')}`, severity: i < 10 ? 'Critical' : 'High', status: 'Needs Review', total_assets: 1, total_events: 5 + i, date_created: '2025-12-30T00:00:00Z' });
 
-test('B 1: threat insights lead the Threats tab, 25 rows without a scroll box, with the charts below them', async ({ page }) => {
+test('B 1: threat insights lead the Threats tab, 12 rows to a page without a scroll box, with the charts below them', async ({ page }) => {
   await page.clock.setFixedTime(FIXED_NOW);
   await installBaselineWorld(page);
   await page.route('**/api/insights-v2', (r) => json(r, { data: Array.from({ length: 60 }, (_, i) => insight(i)), total: 60 }));
@@ -510,21 +509,20 @@ test('B 1: threat insights lead the Threats tab, 25 rows without a scroll box, w
   await page.getByRole('tab', { name: /^Threats/ }).click();
   const panel = page.locator('[data-panel-id="security-threat-insights"]');
   const rows = panel.locator('tbody tr');
-  await expect(rows).toHaveCount(25);
-  await expect(panel.locator('[data-insight-count]')).toHaveText('Showing 25 of 60 threat insights');
+  await expect(rows).toHaveCount(12);
+  await expect(range(panel)).toHaveText('1 to 12 of 60 threat insights');
   const boxes = await panel.evaluate((el) => [...el.querySelectorAll('*')].filter((n) => n.scrollHeight > n.clientHeight + 1 && ['auto', 'scroll'].includes(getComputedStyle(n).overflowY)).length);
   expect(boxes).toBe(0);
   // The charts come after the list.
   const chart = page.locator('[data-panel-id="security-threat-feed-activity"]');
   const [list, below] = await Promise.all([panel.boundingBox(), chart.boundingBox()]);
   expect(below!.y).toBeGreaterThanOrEqual(list!.y + list!.height);
-  await panel.getByRole('button', { name: 'Show 25 more' }).click();
-  await expect(rows).toHaveCount(50);
-  await expect(panel.locator('[data-insight-count]')).toHaveText('Showing 50 of 60 threat insights');
+  await forward(panel, 4);
+  await expect(range(panel)).toHaveText('49 to 60 of 60 threat insights');
   // A filter shows what it matched, from the first.
   await panel.getByLabel('Filter threat insights').fill('insight 0');
   await expect(rows).toHaveCount(10);
-  await expect(panel.locator('[data-insight-count]')).toHaveText('Showing 10 of 10 threat insights');
+  await expect(range(panel)).toHaveText('1 to 10 of 10 threat insights');
 });
 
 test('B 1: the threat insights count says at least when Infoblox gives no total, and the real total when it gives one', async ({ page }) => {
@@ -535,15 +533,15 @@ test('B 1: the threat insights count says at least when Infoblox gives no total,
   await page.goto('/#security?tab=threats');
   await page.getByRole('tab', { name: /^Threats/ }).click();
   const panel = page.locator('[data-panel-id="security-threat-insights"]');
-  const count = panel.locator('[data-insight-count]');
-  await expect(count).toHaveText('Showing 25 of at least 60 threat insights');
+  const count = range(panel);
+  await expect(count).toHaveText('1 to 12 of at least 60 threat insights');
   total = 312;
   await page.reload();
   await page.getByRole('tab', { name: /^Threats/ }).click();
-  await expect(count).toHaveText('Showing 25 of 312 threat insights');
+  await expect(count).toHaveText('1 to 12 of 312 threat insights');
   // The filter looks only in the rows that were read.
   await panel.getByLabel('Filter threat insights').fill('insight 0');
-  await expect(count).toHaveText('Showing 10 of at least 10 threat insights');
+  await expect(count).toHaveText('1 to 10 of at least 10 threat insights');
 });
 
 test('a threat insights search over part of the list says so instead of no match', async ({ page }) => {

@@ -4,10 +4,12 @@ import AssetDetail from './AssetDetail.jsx'
 import { StatusTag } from './EvidenceList.jsx'
 import IPHistory from './IPHistory.jsx'
 import ItemLink from './ItemLink.jsx'
+import { Pager } from './ListParts.jsx'
 import { Skeleton } from './ui.jsx'
 import { parseSeen } from '../lib/assetTypes.js'
 import { useApi } from '../lib/api.js'
 import { formatTime, formatWhen } from '../lib/dates.js'
+import { pageOf } from '../lib/evidenceRows.js'
 import { firstHolder, periodLine } from '../lib/ipHistory.js'
 import { countOf } from '../lib/plainWords.js'
 import { noSubnetWords, refused, spacesLine, spacesOf } from '../lib/searchReadings.js'
@@ -54,8 +56,8 @@ export default function AddressResult({ ip, account, devices, onRetryDevices, hi
   }
   const shownDevice = open && !open.left ? open : null
   const now = shownDevice && rows.find((r) => r.cqid === open.cqid)
-  const [all, setAll] = useState(false)
-  const shown = all ? rows : rows.slice(0, FEW)
+  const [asked, setPage] = useState(0)
+  const page = pageOf(rows, asked, FEW)
   const title = useRef(null)
   // Pressing a device takes the reader to it; on a phone it is further down.
   const pick = useCallback((device) => {
@@ -88,15 +90,15 @@ export default function AddressResult({ ip, account, devices, onRetryDevices, hi
         {held?.body?.truncated && <p className="sr-warn">There are more. Only the first {countOf(held.body.fetched ?? rows.length, 'device')} found can be shown.</p>}
         {listed && (
           <div className="sr-devices" role="group" aria-label={`Devices seen with ${ip}`}>
-            {shown.map((r) => (
+            {page.rows.map((r) => (
               <button key={r.cqid} type="button" aria-pressed={r.cqid === shownDevice?.cqid} onClick={() => pick({ cqid: r.cqid, name: r.name })}>
                 <b>{r.name || r.cqid}</b>
                 <span>{r.last_seen ? `Last seen ${formatWhen(parseSeen(r.last_seen))}` : 'Last seen: not recorded'}</span>
               </button>
             ))}
-            {rows.length > FEW && <button type="button" className="sr-all" aria-expanded={all} onClick={() => setAll(!all)}>{all ? 'Show fewer' : `Show all ${rows.length.toLocaleString()}`}</button>}
           </div>
         )}
+        {listed && <Pager page={page} onPage={setPage} what="devices" of={countOf(rows.length, 'device')} />}
         {later && (
           <p role="status" className="sr-warn">
             {later.period.stillSeen ? `The history shows ${later.name || later.cqid || 'a device with no name'} still seen on ${ip}.` : `The history shows ${later.name || later.cqid || 'a device with no name'} was the last one seen on ${ip}${later.period.lastSeen ? `, on ${later.period.lastSeen}` : ''}.`}

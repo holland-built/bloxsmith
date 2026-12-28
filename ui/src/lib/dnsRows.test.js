@@ -94,8 +94,8 @@ test('zones cut at the limit: no problem found is never said of the whole list',
 })
 
 test('a count that may not be the whole list says so', () => {
-  assert.equal(countLine({ shown: 25, matching: 5000, loaded: 5000, more: 'maybe' }), '25 of 5,000 loaded, may be more')
-  assert.equal(countLine({ shown: 2, matching: 2, loaded: 5000, more: 'maybe' }), '2 of 2 that match, may be more')
+  assert.equal(countLine({ matching: 5000, loaded: 5000, more: 'maybe' }), '5,000 loaded, may be more')
+  assert.equal(countLine({ matching: 2, loaded: 5000, more: 'maybe' }), '2 that match, may be more')
 })
 
 // UX round 3, item 6: the Zones tab opened A to Z on reverse zones that said

@@ -171,7 +171,7 @@ What it can change: Changes your Infoblox. Choose Reserve next free on a network
 
 1. Type part of a name, address or site in Filter networks. The fullest networks come first.
 2. Press a network's address to open its own page: how full it is, its site and IP space, and Reserve an IP, Add a DHCP range and Edit.
-3. Press a heading to sort by it, and again to turn the order round. The box beside the filter keeps one site or cloud. Show 25 more, Show all, Show tiny networks and Show unused networks are under the table.
+3. Press a heading to sort by it, and again to turn the order round. The box beside the filter keeps one site or cloud. Previous and Next, Show tiny networks and Show unused networks are under the table.
 
 The ••• at the end of a row reserves the next free address or returns one. To see a network's IP space, open the network. Overlapping network means the same range is in more than one IP space: open it to see which one, and choose Reserve an IP there.
 
@@ -322,7 +322,7 @@ What it can change: Look only. To undo a job, open Made in Bloxsmith.
 
 1. Read the line above the list. It says how much of the day is covered and what people deleted.
 2. Read Changes by people, which comes first. Automatic changes are under it, one closed line for each kind of item.
-3. Press a line, such as DNS zone, to open it. Press Show all to see the rest, or type a name in Find a change.
+3. Press a line, such as DNS zone, to open it. Press Next to see the rest, or type a name in Find a change.
 4. Press a change to see everything recorded about it, with its audit ID to copy.
 
 ### Who changed something yesterday?

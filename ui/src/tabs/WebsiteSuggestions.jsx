@@ -4,10 +4,12 @@ import Select from '../components/ax/Select.jsx'
 import TextInput from '../components/ax/TextInput.jsx'
 import '../components/ax/choices.css'
 import { ReadOnlyNote } from '../components/kit.jsx'
+import { Pager } from '../components/ListParts.jsx'
 import { FetchError, FIELD_CLS, PreviewApply } from '../components/ui.jsx'
 import ViaLine from '../components/ViaLine.jsx'
 import { useApi } from '../lib/api.js'
 import { authFetch } from '../lib/authFetch.js'
+import { pageOf } from '../lib/evidenceRows.js'
 import { MACHINE_TEXT } from '../lib/machineText.js'
 import { selectedSites, suggestedSites } from '../lib/siteList.js'
 import { useHold } from '../lib/useHold.js'
@@ -145,7 +147,8 @@ function Daily({ list, ro }) {
 }
 
 function SiteTable({ rows, list, tenant, ro }) {
-  const [all, setAll] = useState(false)
+  const [asked, setPage] = useState(0)
+  const page = pageOf(rows, asked)
   const [picked, setPicked] = useState([])
   const selected = rows.filter(r => picked.includes(r.domain))
   const request = list && selected.length ? { tenant, list: { id: Number(list.id) }, ...selectedSites(selected) } : null
@@ -158,7 +161,7 @@ function SiteTable({ rows, list, tenant, ro }) {
     <table aria-label="Suggested websites">
       <thead><tr><th>Website</th><th>Source</th><th style={{ textAlign: 'right' }}>Threat check</th></tr></thead>
       <tbody>
-        {(all ? rows : rows.slice(0, 10)).map(({ domain, source, threat, unchecked }) => (
+        {page.rows.map(({ domain, source, threat, unchecked }) => (
           <tr key={domain} className={picked.includes(domain) ? 'selected' : ''} onClick={() => toggle(domain)}>
             <td><label className="flex items-center gap-3 cursor-pointer break-all" onClick={e => e.stopPropagation()}>
               <input type="checkbox" className="ax-choice" checked={picked.includes(domain)} onChange={() => toggle(domain)} />
@@ -172,7 +175,7 @@ function SiteTable({ rows, list, tenant, ro }) {
         ))}
       </tbody>
     </table>
-    {rows.length > 10 && <button type="button" className="self-start" onClick={() => setAll(!all)}>{all ? 'Show fewer' : `Show all ${rows.length}`}</button>}
+    <Pager page={page} onPage={setPage} what="websites" of={`${rows.length} websites`} />
   </>
 }
 

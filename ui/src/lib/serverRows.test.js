@@ -18,11 +18,10 @@ const names = (list) => list.map((r) => r.raw.name)
 test('a server that is online with a warning is counted as a warning, never as down', () => {
   assert.equal(serverCounts(rows), '6 servers · 1 not online · 1 Review · 1 waiting to be set up · 1 unknown · 1 with a warning')
   assert.equal(serverCounts(rows.slice(-1)), '1 server')
-  assert.equal(serverCounts(rows.slice(3, 4), { total: 1200, more: true }), '1 shown · 1,200+ servers · 1 with a warning')
-  // Shown is the rows on screen, and the states are those of the servers that match.
-  assert.equal(serverCounts(rows.slice(0, 4), { shown: 2, total: 6 }), '2 shown · 4 matching · 6 servers · 1 not online · 1 Review · 1 waiting to be set up · 1 with a warning')
-  assert.equal(serverCounts(rows, { shown: 2 }), '2 shown · 6 servers · 1 not online · 1 Review · 1 waiting to be set up · 1 unknown · 1 with a warning')
-  assert.equal(serverCounts([], { total: 6 }), '0 shown · 6 servers')
+  assert.equal(serverCounts(rows.slice(3, 4), { total: 1200, more: true }), '1 matching · 1,200+ servers · 1 with a warning')
+  // The states are those of the servers that match.
+  assert.equal(serverCounts(rows.slice(0, 4), { total: 6 }), '4 matching · 6 servers · 1 not online · 1 Review · 1 waiting to be set up · 1 with a warning')
+  assert.equal(serverCounts([], { total: 6 }), '0 matching · 6 servers')
 })
 
 test('the type is joined on by id, found by the word on screen, and narrows the list', () => {

@@ -3,12 +3,12 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { nextSort, pickGroups, readPlace, writePlace } from './listPlace.js'
 
-const OPTIONS = { find: 'find', picks: ['view', 'cloud'], sorts: ['name', 'issues'], rows: 7 }
-const place = (more) => ({ find: '', pick: '', sort: null, shown: 7, ...more })
+const OPTIONS = { find: 'find', picks: ['view', 'cloud'], sorts: ['name', 'issues'] }
+const place = (more) => ({ find: '', pick: '', sort: null, page: null, ...more })
 
-test('an address opens the list where it says, and Back opens as many rows as were shown', () => {
+test('an address opens the list where it says, and Back opens the page it was on', () => {
   assert.deepEqual(readPlace({}, OPTIONS), place())
-  assert.deepEqual(readPlace({ find: 'corp', cloud: 'AWS', sort: 'name:desc' }, OPTIONS, 32), { find: 'corp', pick: 'cloud:AWS', sort: { key: 'name', dir: 'desc' }, shown: 32 })
+  assert.deepEqual(readPlace({ find: 'corp', cloud: 'AWS', sort: 'name:desc' }, OPTIONS, 3), { find: 'corp', pick: 'cloud:AWS', sort: { key: 'name', dir: 'desc' }, page: 3 })
 })
 
 test('a switch the list has is in the address, and comes back from it', () => {

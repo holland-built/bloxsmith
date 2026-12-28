@@ -264,6 +264,19 @@ export function isOutOfHours(row) {
   return hour >= OOH_START_HOUR || hour < OOH_END_HOUR
 }
 
+/**
+ * A group's rows in the order its pages take them: newest first, but what was
+ * deleted or failed is on the first page (or pages) whatever its time.
+ */
+export function leadRows(rows, size) {
+  const first = new Set(rows.filter((r) => isDeletion(r) || isFailure(r)))
+  for (const r of rows) {
+    if (first.size >= size) break
+    first.add(r)
+  }
+  return [...rows.filter((r) => first.has(r)), ...rows.filter((r) => !first.has(r))]
+}
+
 /** Earliest and latest `ts` actually present — the history this page really holds. */
 export function dataSpan(rows) {
   const stamps = (Array.isArray(rows) ? rows : []).map(tsMs).filter(Number.isFinite)

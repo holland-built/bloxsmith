@@ -42,7 +42,7 @@ test('Network: the band counts are the chart\'s own bands, from the same rows', 
   await page.goto('/#network');
   // 91 is 90 or more; 88 and 72 are in 70–89, as the chart draws them. 88 is
   // the one that moved: it was "over 85", and red, until 2026-10-04.
-  await expect(page.locator('.net-bar')).toContainText('4 shown · 40 total · 1 nearly full');
+  await expect(page.locator('.net-bar')).toContainText('4 matching · 40 total · 1 nearly full');
   await expect(page.locator('.quick-nets tbody [data-state="warn"]')).toHaveCount(2);
 });
 
@@ -53,7 +53,7 @@ test('Network: when the server capped its at-risk read, the list says how many w
     totals: { subnets: 40, subnetsCrit: 3, subnetsWarn: 5, degraded: true },
   })));
   await page.goto('/#network');
-  await expect(page.locator('.net-bar')).toContainText('1 shown · 40 total · 1 nearly full');
+  await expect(page.locator('.net-bar')).toContainText('1 matching · 40 total · 1 nearly full');
   await expect(page.locator('[data-net-partial]')).toHaveText('1 of 40 networks read. Some of the fullest may be missing.');
 });
 

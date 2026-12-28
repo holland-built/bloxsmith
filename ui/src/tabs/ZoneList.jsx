@@ -3,8 +3,9 @@ import { MACHINE_TEXT } from '../lib/machineText.js'
 import { Fragment, lazy, Suspense, useMemo, useState } from 'react'
 import { useReadOnly } from '../lib/writeTarget.js'
 import { cutNote, sharedZones, stateWord, ttlChecked, ttlWord, zoneListRows, zonesAsked } from '../lib/dnsRows.js'
+import { pageOf } from '../lib/evidenceRows.js'
 import { picked, useListPlace, useListReturn } from '../lib/listPlace.js'
-import { ListPick, MoreRows, SortTh } from '../components/ListParts.jsx'
+import { ListPick, Pager, SortTh } from '../components/ListParts.jsx'
 import { Empty, FeedUnavailable, Skeleton } from '../components/ui.jsx'
 import { readNote } from '../lib/cappedLists.js'
 import { COULD_NOT_READ, countOf, failReason, issueWord } from '../lib/plainWords.js'
@@ -22,7 +23,7 @@ const ZoneCompare = lazy(() => import('../components/ZoneCompare.jsx'))
 // So does the form that adds a record.
 const AddRecord = lazy(() => import('../components/AddRecord.jsx'))
 
-const PLACE = { find: 'find', picks: ['view', 'cloud'], sorts: ['issues', 'name', 'view', 'cloud', 'records', 'ttl'], rows: 7 }
+const PLACE = { find: 'find', picks: ['view', 'cloud'], sorts: ['issues', 'name', 'view', 'cloud', 'records', 'ttl'] }
 const PICKS = [{ key: 'view', label: 'DNS view', of: (z) => z.view }, { key: 'cloud', label: 'Cloud', of: (z) => z.cloud }]
 
 // A zone name as people write it, without the root dot the API keeps.
@@ -56,7 +57,7 @@ export default function ZoneList({ panelId, hp, held, failed, loading, readError
   const at = (notSigned ? signed : held).at
   // Flagged zones first, so the first screen never reads all Fine while some are not.
   const rows = zoneListRows(base, place.find, { view: picked(place.pick, 'view'), cloud: picked(place.pick, 'cloud'), sort: place.sort, notSigned })
-  const visible = rows.slice(0, place.shown)
+  const page = pageOf(rows, place.page)
   useListReturn(hp, rows.length > 0)
   // The zone read has no record counts, servers or change times (normZones),
   // so those columns are not drawn rather than filled with dashes. Records
@@ -97,7 +98,7 @@ export default function ZoneList({ panelId, hp, held, failed, loading, readError
       {counted && <SortTh {...sort} by="records" first="desc">Records</SortTh>}
       <SortTh {...sort} by="ttl">Cache time</SortTh><th>DNSSEC</th><SortTh {...sort} by="issues" first="desc">State</SortTh><th>Actions</th>
     </tr></thead>
-      <tbody>{visible.map(({id,raw:z,status,records}) => <Fragment key={id}>
+      <tbody>{page.rows.map(({id,raw:z,status,records}) => <Fragment key={id}>
         <tr className={open === id ? 'selected' : ''} data-list-row={id}>
           <td><ItemLink kind="zone" value={z.fqdn} id={z.id} view={z.view}>{bare(z.fqdn)}</ItemLink>{z.cloud && <span className="list-tag" title={z.cloud_detail || undefined}>{z.cloud}</span>}</td>
           <td>{z.view || 'Not known'}</td>
@@ -113,11 +114,11 @@ export default function ZoneList({ panelId, hp, held, failed, loading, readError
     </table>
     </ViaScope.Provider>}
     <ViaLine via={mergeVia([via, ...keyVias])} />
-    <MoreRows place={place} shown={visible.length} total={rows.length} what="zones" disabled={applying}>
+    <Pager page={page} onPage={(to) => place.set({ page: to })} what="zones" of={`${rows.length.toLocaleString()}${more} zones`} disabled={applying}>
       {/* Offered only when some zone name is in two or more views. It starts at the first of them in the list. */}
       {shared.size > 0 && <button type="button" aria-expanded={!!comparing} title="The same zone name in two views: see which records differ"
         onClick={() => setComparing(comparing ? null : { id: rows.find(r => shared.has(r.raw.id))?.raw.id })}>Compare views</button>}
-    </MoreRows>
+    </Pager>
     {cut && !notSigned && <p>{cutNote(cut)}</p>}
   </div>
 }

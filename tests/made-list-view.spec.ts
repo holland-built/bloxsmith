@@ -1,5 +1,6 @@
 import { pickOption } from './pick-option';
 import { test, expect } from './fixtures';
+import { everyPage, range } from './pager';
 
 // Made in Bloxsmith (owner, 2026-12-09): "all over the place, no sorting, no
 // filtering, no collapsing". One line per thing or job under its day, a search,
@@ -221,16 +222,22 @@ test('sorting: When puts the oldest day first and back, Item sorts by name with 
   await expect(rows(page).locator('th')).toContainText(['10.250.0.1', 'custom-list', 'lab.example.test.', 'printer.example.com']);
 });
 
-test('a long history opens with its newest days, and Show all brings the rest', async ({ page }) => {
+test('a long history opens with its newest days, and Next reaches the oldest', async ({ page }) => {
   await stub(page);
   const day = (id: string, created: string, n: number) => ({ id, title: id, created, source: 'address', tenant: HERE, status: 'built',
     objects: Array.from({ length: n }, (_, i) => o('address', `a/${id}${i}`, `${id}-${i}`)) });
   await page.route('**/api/desk/runs', (r) => r.fulfill(json({ tenant: HERE, runs: [day('many', '2026-12-07T12:00:00Z', 200), day('old', '2026-12-02T12:00:00Z', 5)] })));
   await page.goto('/#made');
-  await expect(rows(page)).toHaveCount(200);
-  await page.getByRole('button', { name: 'Show all', exact: true }).click();
-  await expect(rows(page)).toHaveCount(205);
-  await expect(page.getByRole('button', { name: 'Show all', exact: true })).toHaveCount(0);
+  const list = page.locator('main');
+  await expect(rows(page)).toHaveCount(12);
+  await expect(range(list)).toHaveText('1 to 12 of 205');
+  await expect(days(page)).toHaveCount(1);
+  let seen = 0;
+  await everyPage(list, async () => { seen += await rows(page).count(); });
+  expect(seen).toBe(205);
+  await expect(range(list)).toHaveText('205 of 205');
+  // The day is named again on a page it carries on to.
+  await expect(days(page)).toHaveCount(1);
 });
 
 test('every old control is still reachable: item Undo, whole-job Undo, demo server, older demo Remove', async ({ page }) => {

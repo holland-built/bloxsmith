@@ -1,3 +1,4 @@
+import { forward, range } from './pager';
 import { test, expect } from './fixtures';
 import type { Page, Route } from '@playwright/test';
 
@@ -181,17 +182,16 @@ test.describe('Assets → inventory list (availability:"error")', () => {
     await expect(list.locator('tbody tr')).toHaveCount(0);
   });
 
-  test('a healthy inventory read renders its 50 rows and claims no failure', async ({ page }) => {
+  test('a healthy inventory read lists its 50 rows, ten to a page, and claims no failure', async ({ page }) => {
     await routeAssets(page);
     await page.goto('/#assets');
 
     const list = panel(page, 'assets-list');
-    // 50 is the whole page: DataTable renders sorted.slice(0, rowCap) with
-    // rowCap = PAGE_SIZE and no virtualization, so every row is in the DOM.
-    await expect(list.locator('tbody tr')).toHaveCount(25);
-    await list.getByRole('button', { name: 'Show 25 more', exact: true }).click();
-    await expect(list.locator('tbody tr')).toHaveCount(50);
     await expect(list.getByText('host-0.example.internal', { exact: true })).toBeVisible();
+    await expect(list.locator('tbody tr')).toHaveCount(10);
+    await forward(list, 4);
+    await expect(range(list)).toHaveText('41 to 50 of 2,375 devices');
+    await expect(list.locator('tbody tr')).toHaveCount(10);
 
     await expect(list.locator('[data-feed-unavailable]')).toHaveCount(0);
     await expect(list.getByText('No devices found for this account')).toHaveCount(0);
@@ -280,51 +280,44 @@ test.describe('Assets → filter bar total (unknown is not zero)', () => {
 // ---------- 4. the inventory feed's total is unknown ----------
 
 // THE EXACT-MATCH toBeVisible LINES ARE THE DISCRIMINATOR — not the toHaveCount(0)
-// lines under them. Page 0 of 50 rows makes the range label's whole text `1–50`,
-// so `getByText('1–50', { exact: true })` fails the moment ` of 0` is appended.
-// A substring match would pass on both the correct render and the regression.
+// lines under them. The range's whole text is compared, so it fails the moment
+// ` of 0` is appended. A substring match would pass on both the correct render
+// and the regression.
 //
-// The `/1–50 of/` and `/Page 1 of/` counts below are IMPLIED by that: on a single
+// The `/of 0/` count below is IMPLIED by that: on a single
 // label element the bare and suffixed forms are mutually exclusive, so those lines
 // can only fire if the panel renders the label twice. They stay as a cheap guard
 // against exactly that — but if anyone ever trims this test, the exact-match
 // visibility assertions are the ones that must survive.
 test.describe('Assets → range label + pager (unknown is not zero)', () => {
-  test('an unreported total leaves the range and page bare, and never says "of 0"', async ({ page }) => {
+  test('an unreported total leaves the range bare, and never says "of 0"', async ({ page }) => {
     await routeAssets(page, { assets: ASSETS_NO_TOTAL });
     await page.goto('/#assets');
 
     const list = panel(page, 'assets-list');
-    await expect(list.getByText('25, more not counted', { exact: true })).toBeVisible();
-    await expect(list.getByText('Page 1', { exact: true })).toBeVisible();
+    await expect(range(list)).toHaveText('1 to 10, more not counted');
     // has_more on its own must keep paging alive (L409-410). A build that
     // needed a total to offer Next would strand the operator on page 1 of a
     // list it just told them has more.
-    await list.getByRole('button', { name: 'Show 25 more', exact: true }).click();
-    await expect(list.getByText('50, more not counted', { exact: true })).toBeVisible();
+    await forward(list, 4);
+    await expect(range(list)).toHaveText('41 to 50, more not counted');
     await expect(list.getByRole('button', { name: 'Next' })).toBeEnabled();
 
     await expect(list.getByText(/of 0/)).toHaveCount(0);
-    await expect(list.getByText(/^(25|50|1–50) of/)).toHaveCount(0);
-    await expect(list.getByText(/Page 1 of/)).toHaveCount(0);
   });
 
-  test('a known total is printed in both the range and the page count', async ({ page }) => {
+  test('a known total is printed in both the heading and the range', async ({ page }) => {
     await routeAssets(page);
     await page.goto('/#assets');
 
     const list = panel(page, 'assets-list');
-    await expect(list.getByText('25 of 2,375', { exact: true })).toBeVisible();
-    // 48 is hand-written: 2,375 assets at 50 a page is 48 pages, the last one
-    // partial. Deriving it with Math.ceil here would agree with the component
-    // even if the component's own arithmetic were wrong.
-    await expect(list.getByText('Page 1 of 48', { exact: true })).toBeVisible();
+    await expect(list.locator('[data-ev-count]')).toHaveText('2,375');
+    await expect(range(list)).toHaveText('1 to 10 of 2,375 devices');
 
     // Implied by the two exact-match assertions above, for the reason given at
     // the top of this describe: kept as a duplicate-label guard, not as the
     // thing that catches a dropped total.
     await expect(list.getByText(/not counted/)).toHaveCount(0);
-    await expect(list.getByText('Page 1', { exact: true })).toHaveCount(0);
   });
 });
 

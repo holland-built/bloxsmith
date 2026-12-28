@@ -1,7 +1,6 @@
 import PanelTabs from '../components/PanelFold.jsx'
 import TextInput from '../components/ax/TextInput.jsx'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { flushSync } from 'react-dom'
 import { SLOW_COLD_TIMEOUT_MS, useApi } from '../lib/api.js'
 import { mergeStateKey, nextMergeState } from '../lib/assetColumns.js'
 import { UNCLASSIFIED, parseSeen, rankTypes, seenAgo, shareText, typeTotal, unclassifiedCount } from '../lib/assetTypes.js'
@@ -10,8 +9,9 @@ import { Card, CardGrid, Empty, FeedUnavailable, FIELD_CLS, Skeleton, useChartTh
 import AssetTable from '../components/ax/AssetTable.jsx'
 import AssetCoverage from '../components/AssetCoverage.jsx'
 import AssetConnectors from '../components/AssetConnectors.jsx'
+import { Pager } from '../components/ListParts.jsx'
 import AssetManagePanel from '../components/AssetManagePanel.jsx'
-import { emptyWords, listCount, listLine, namesOf, PAGE_SIZE, SHOWN_AT_FIRST, tooManyLine, unknownLine } from '../lib/assetList.js'
+import { DEVICE_ROWS, devicePage, emptyWords, listLine, namesOf, PAGE_SIZE, tooManyLine, unknownLine } from '../lib/assetList.js'
 import { selectionCounts } from '../lib/assetManage.js'
 import AssetDetail from '../components/AssetDetail.jsx'
 import { StatusTag } from '../components/EvidenceList.jsx'
@@ -52,6 +52,9 @@ import './Assets.css'
 // keeps this component free of fetch orchestration: there is no "did the
 // filter change since the request went out" bookkeeping to get wrong, because
 // a stale response belongs to a url nobody is asking for any more.
+
+// Which of the server's reads holds a page of the list.
+const readOf = (page) => Math.floor((page * DEVICE_ROWS) / PAGE_SIZE)
 
 function buildUrl({ q, type, gap, managed, sort, dir, page }) {
   const p = new URLSearchParams()
@@ -109,9 +112,9 @@ export default function Assets() {
     setPicked(location.hash)
   }
   const [sort, setSort] = useState({ key: 'last_seen', dir: 'desc' })
+  // A page is DEVICE_ROWS devices. The server is asked for PAGE_SIZE at a time, so most pages ask nothing.
   const [page, setPage] = useState(0)
-  // How many of the page's 50 rows are on screen. "Show 25 more" asks nothing.
-  const [shown, setShown] = useState(SHOWN_AT_FIRST)
+  const read = readOf(page)
   const [selected, setSelected] = useState(null)
   const managed = ['true', 'false', 'all'].includes(hp.managed) ? hp.managed : gap ? 'all' : 'true'
 
@@ -122,12 +125,11 @@ export default function Assets() {
   // the old page of the new question is never asked for.
   const asked = [q, type, gap, managed, sort.key, sort.dir].join('|')
   const [askedFor, setAskedFor] = useState(asked)
-  if (askedFor !== asked) { setAskedFor(asked); setPage(0); setShown(SHOWN_AT_FIRST) }
-  const turnTo = (p) => { setPage(p); setShown(SHOWN_AT_FIRST) }
+  if (askedFor !== asked) { setAskedFor(asked); setPage(0) }
 
   const url = useMemo(
-    () => buildUrl({ q, type, gap, managed, sort: sort.key, dir: sort.dir, page }),
-    [q, type, gap, managed, sort, page],
+    () => buildUrl({ q, type, gap, managed, sort: sort.key, dir: sort.dir, page: read }),
+    [q, type, gap, managed, sort, read],
   )
   // THE TWO SLOWEST READS IN THE APP, AND WHY THEY GET A LONGER LEASH.
   //
@@ -163,7 +165,7 @@ export default function Assets() {
     const changed = () => {
       // An open device is a step of its own on a phone, so that step goes with it.
       if (window.history.state?.deviceOpen) window.history.back()
-      setSelected(null); setPage(0); setShown(SHOWN_AT_FIRST)
+      setSelected(null); setPage(0)
     }
     window.addEventListener('bx:tenant-changed', changed)
     return () => window.removeEventListener('bx:tenant-changed', changed)
@@ -204,9 +206,7 @@ export default function Assets() {
       sort={sort}
       onSort={setSort}
       page={page}
-      onPage={turnTo}
-      shown={shown}
-      onShown={setShown}
+      onPage={setPage}
       selected={selected}
       onSelect={setSelected}
     />
@@ -391,7 +391,7 @@ function SearchRow({ input, onInput, onSearch, onClear, searched, onRefresh, bus
 const SEPARATE = 'The two numbers come from separate reads and can differ for a while.'
 const managedTag = (managed) => (managed === true ? { word: 'Managed', tone: 'ok' } : managed === false ? { word: 'Unmanaged', tone: 'warn' } : null)
 
-function AssetList({ list, allTotal, managed, onManaged, onShowAll, onChanged, searched, type, gap, sort, onSort, page, onPage, shown, onShown, selected, onSelect, panelId, search, headline, historyIP }) {
+function AssetList({ list, allTotal, managed, onManaged, onShowAll, onChanged, searched, type, gap, sort, onSort, page, onPage, selected, onSelect, panelId, search, headline, historyIP }) {
   const [ticks, setTicks] = useState(new Map())
   const [change, setChange] = useState(null)
   const ticked = [...ticks.values()]
@@ -399,7 +399,6 @@ function AssetList({ list, allTotal, managed, onManaged, onShowAll, onChanged, s
   const actionFrom = useRef(null)
   const switchRef = useRef(null)
   const heading = useRef(null)
-  const rowsRef = useRef(null)
   const selection = useRef(null)
   useEffect(() => {
     if (!change && actionFrom.current) {
@@ -432,27 +431,26 @@ function AssetList({ list, allTotal, managed, onManaged, onShowAll, onChanged, s
     setChange({ action, rows: ticked.filter(row => row.managed === (action === 'unmanage')) })
   }
 
-  // A new sort order keeps the current rows up until it lands. Swapping the
-  // table for a skeleton would destroy the heading that holds keyboard focus.
-  // Only for a sort: rows from another search must never show under this one.
-  // The same page whose refresh failed keeps its rows too, with their age.
+  // A new sort order or the next read keeps the current rows up until it lands.
+  // Swapping the table for a skeleton would destroy the heading or the Next that
+  // holds keyboard focus. Rows from another search must never show under this one.
+  // The same rows whose refresh failed stay too, with their age.
   const scope = `${searched}|${type}|${gap}|${managed}`
   const good = list.data && list.data.availability !== 'error' ? list.data : null
   if (good) lastGood.current = { scope, sort, page, data: good, at: list.readAtRef.current }
   const held = lastGood.current?.scope === scope ? lastGood.current : null
-  const sameSort = !!held && held.sort.key === sort.key && held.sort.dir === sort.dir
-  const samePage = sameSort && held.page === page
+  const sameRead = !!held && readOf(held.page) === readOf(page)
   const failed = failedRead(list)
-  // Same page counts too: toggling a sort away and back before it loads returns
-  // to the held order, and those rows are still the right ones.
-  const resorting = !good && list.loading && !list.error && !!held && (!sameSort || samePage)
-  const stale = failed && samePage
-  const d = good ?? (resorting || stale ? held.data : list.data)
+  const waiting = !good && list.loading && !list.error && !!held
+  const stale = failed && sameRead && held.sort.key === sort.key && held.sort.dir === sort.dir
+  const d = good ?? (waiting || stale ? held.data : list.data)
   const unavailable = failed && !stale
   const rows = d?.rows ?? []
-  const visible = rows.slice(0, shown)
   const total = typeof d?.total === 'number' ? d.total : null
   const hasMore = d?.has_more === true
+  // While the next read is on its way, the page is the one its rows are from.
+  const on = devicePage(rows, waiting && !sameRead ? held.page : page, { total, more: hasMore })
+  const visible = on.rows
   // An IP or MAC was searched (assetsearch.go). That search only sees devices
   // synced in the last 7 days, so the page says so, and Provider becomes
   // "Seen by": which sources reported the device.
@@ -520,7 +518,7 @@ function AssetList({ list, allTotal, managed, onManaged, onShowAll, onChanged, s
   const widest = unfiltered && managed === 'all'
   const expectedTotal = managed === 'all' ? allTotal : d?.counts?.[managed === 'true' ? 'managed' : 'unmanaged']
   const mismatch = unfiltered && expectedTotal != null && listed != null && listed !== expectedTotal
-  const count = unavailable || !d ? '' : listCount({ page, shown: visible.length, total, more: hasMore })
+  const count = unavailable || total === null ? '' : total.toLocaleString()
   const elsewhere = ticked.filter((t) => !visible.some((r) => r.cqid === t.cqid)).length
   const cannotSend = [tooManyLine(actions.manage, 'manage'), tooManyLine(actions.unmanage, 'unmanage'), unknownLine(actions.unknown)].filter(Boolean)
   const { partOff, off } = useReadOnly()
@@ -551,19 +549,7 @@ function AssetList({ list, allTotal, managed, onManaged, onShowAll, onChanged, s
     return () => window.removeEventListener('popstate', onPop)
   }, [onSelect])
 
-  const showMore = () => {
-    const first = visible.length
-    flushSync(() => onShown(shown + SHOWN_AT_FIRST))
-    // The button goes when nothing is left to show; the first new row takes the focus.
-    if (document.activeElement === document.body || !document.activeElement) rowsRef.current?.querySelectorAll('[data-ev-row], [data-row-open]')[first]?.focus({ preventScroll: true })
-  }
-  const allShown = visible.length >= rows.length
-  const pager = (
-    <>
-      {!allShown && <button type="button" className="ev-more" onClick={showMore}>Show {Math.min(SHOWN_AT_FIRST, rows.length - visible.length)} more</button>}
-      <Pager page={page} onPage={onPage} hasMore={hasMore} total={total} loading={list.loading} rest={!allShown} always />
-    </>
-  )
+  const pager = <Pager page={on} onPage={onPage} what="devices" of={total === null ? null : countOf(total, 'device')} busy={list.loading} />
 
   return (
     // Full width: the box holds the list and the device beside it, so the table's
@@ -620,7 +606,7 @@ function AssetList({ list, allTotal, managed, onManaged, onShowAll, onChanged, s
             {change && <AssetManagePanel action={change.action} rows={change.rows} onClose={() => setChange(null)}
               onChanged={(confirmed) => { setTicks((current) => new Map([...current].filter(([id]) => !confirmed.some((r) => r.cqid === id)))); onChanged() }} />}
           </div>}
-          <div ref={rowsRef}>
+          <div>
           {list.loading && !d ? (
             <div className="ev-pad" role="status" aria-label="Checking devices"><Skeleton h={320} /></div>
           ) : unavailable ? (
@@ -631,7 +617,7 @@ function AssetList({ list, allTotal, managed, onManaged, onShowAll, onChanged, s
             // The pager stays, so Previous is still there to press.
             <>
               <Empty>Nothing more to show.</Empty>
-              <Pager page={page} onPage={onPage} hasMore={false} total={total} loading={list.loading} always />
+              {pager}
             </>
           ) : rows.length === 0 && missingRows > 0 ? (
             <p className="ev-pad text-muted">
@@ -654,8 +640,7 @@ function AssetList({ list, allTotal, managed, onManaged, onShowAll, onChanged, s
                     rows={visible}
                     // After an address search, Provider is which sources saw the device.
                     columns={byAddress ? columns.map((c) => (c.key === 'provider' ? { ...c, label: c.label.replace('Provider', 'Seen by') } : c)) : columns}
-                    rowCap={PAGE_SIZE}
-                    maxHeight={480}
+                    maxHeight={null}
                     stickyHeader
                     sort={sort}
                     onSort={handleSort}
@@ -691,31 +676,6 @@ function AssetList({ list, allTotal, managed, onManaged, onShowAll, onChanged, s
   )
 }
 
-
-// Paging is server-side and offset-based. `hasMore` is what drives Next when
-// the total is unknown (a failed count query still leaves a usable list); when
-// the total IS known, the last page is the one whose end reaches it. Both are
-// checked, so Next is offered when either says there is more. `rest` is rows of
-// this page still behind "Show 25 more": Next would step over them, so it waits.
-function Pager({ page, onPage, hasMore, total, loading, rest, always }) {
-  const knownMore = total != null && (page + 1) * PAGE_SIZE < total
-  const next = hasMore || knownMore
-  const pages = total != null ? Math.max(1, Math.ceil(total / PAGE_SIZE)) : null
-  if (!always && page === 0 && (rest || !next)) return null
-  const btn = 'px-2.5 py-1.5 rounded-control border border-border bg-field text-field-txt text-copy disabled:opacity-40 disabled:cursor-not-allowed'
-
-  return (
-    <div className="as-pager">
-      <span>Page {page + 1}{pages != null ? ` of ${pages.toLocaleString()}` : ''}</span>
-      <button type="button" className={btn} disabled={page === 0 || loading} onClick={() => onPage(page - 1)}>
-        Previous
-      </button>
-      {!rest && <button type="button" className={btn} disabled={!next || loading} onClick={() => onPage(page + 1)}>
-        Next
-      </button>}
-    </div>
-  )
-}
 
 // ---------- one device ----------
 

@@ -64,6 +64,5 @@
           - cell /\d+ free/
           - cell /Actions for \d+\.\d+\.0\.0\/\d+/:
             - button /Actions for \d+\.\d+\.0\.0\/\d+/
-    - paragraph:
-      - link "Show unused networks":
-        - /url: "#network?unused=1&focus=subnets"
+    - link "Show unused networks":
+      - /url: "#network?unused=1&focus=subnets"

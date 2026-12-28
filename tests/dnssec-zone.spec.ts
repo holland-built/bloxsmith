@@ -86,17 +86,14 @@ test('605 signed zones only read settled rows, twice at most in parallel and onc
   const list = page.locator('.quick-zones');
   const rows = list.locator('tbody tr');
   await expect(rows.first()).toContainText('KSK 105 Active');
-  await list.getByRole('button', { name: 'Show all' }).click();
-  await expect(rows).toHaveCount(605);
-  await rows.evaluateAll(async rows => {
-    for (let i = 15; i < rows.length; i += 15) {
-      rows[i].scrollIntoView({ block: 'center', behavior: 'instant' });
-      await new Promise(requestAnimationFrame);
-    }
-    rows.at(-1)!.scrollIntoView({ block: 'center', behavior: 'instant' });
+  // Turned through quickly, the pages in between are not read.
+  await list.evaluate(async list => {
+    const next = [...list.querySelectorAll('button')].find(b => b.textContent === 'Next')!;
+    while (!next.hasAttribute('aria-disabled')) { next.click(); await new Promise(requestAnimationFrame); }
   });
+  await expect(rows).toHaveCount(5);
+  await expect(rows.last()).toContainText('zone-604');
   await expect(rows.last()).toContainText('KSK 105 Active');
-  await rows.first().scrollIntoViewIfNeeded();
   await expect(rows.first()).toContainText('KSK 105 Active');
   await expect.poll(() => active).toBe(0);
   expect(reads.filter(i => i > 15 && i < 585)).toEqual([]);
@@ -106,7 +103,7 @@ test('605 signed zones only read settled rows, twice at most in parallel and onc
   // requiring its next read, since clicking the footer can scroll the page.
   await page.getByRole('button', { name: 'Refresh now' }).click();
   await rows.first().scrollIntoViewIfNeeded();
-  await expect.poll(() => reads.filter(id => id === 0).length).toBe(2);
+  await expect.poll(() => reads.filter(id => id === 600).length).toBe(2);
   expect(peak).toBeLessThanOrEqual(2);
 });
 

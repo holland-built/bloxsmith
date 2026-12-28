@@ -862,3 +862,12 @@ test('people from both reads, newest first, matching IDs before times and preser
   assert.deepEqual(mergePeople([], [auto, newer]), [newer])
   assert.equal(automatedLine([{ user: 'Auto deleted', action: 'DELETE' }, newer], 'today'), '1 of the 2 changes today is automated')
 })
+
+test('what was deleted or failed is on the first page of a long group, and every row is there once', async () => {
+  const { leadRows } = await import('./changes.js')
+  const rows = Array.from({ length: 200 }, (_, i) => ({ id: i, action: i === 100 ? 'DELETE' : 'UPDATE', result: i === 150 ? 'failed: denied' : 'success' }))
+  const led = leadRows(rows, 12)
+  assert.deepEqual(led.slice(0, 12).map((r) => r.id), [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 100, 150])
+  assert.deepEqual(led.slice(12, 14).map((r) => r.id), [10, 11])
+  assert.equal(new Set(led).size, 200)
+})

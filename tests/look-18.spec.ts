@@ -2,6 +2,7 @@ import { mkdirSync } from 'node:fs';
 import { test, expect } from './fixtures';
 import type { Page } from '@playwright/test';
 import { FIXED_NOW, installBaselineWorld } from './page-fixtures';
+import { allPages, previous, range } from './pager';
 import { confirmSite, openEvent, siteReview, stubBlockCheck } from './block-helpers';
 
 // Security leads with one table of names (2026-12-23, the calm look of DNS):
@@ -67,8 +68,8 @@ async function open(page: Page, hash = '#security') {
 }
 test.beforeEach(() => { asked = []; writes = []; });
 
-// The twenty, in the order the table shows them: critical, then high, then newest.
-const ORDER = ['store', 'bad', 'account', 'watch', 'pay', 'downloads', 'links', 'mirror', 'partner', 'office'].map((n) => `${n}.baseline.example`);
+// The first page of the twenty, in the order the table shows them: critical, then high, then newest.
+const ORDER = ['store', 'bad', 'account', 'watch', 'pay', 'downloads', 'links', 'mirror', 'partner', 'office', 'offers', 'guest'].map((n) => `${n}.baseline.example`);
 
 test('1 B: the list leads, and blocked and logged are told apart in words', async ({ page }) => {
   await world(page);
@@ -79,11 +80,12 @@ test('1 B: the list leads, and blocked and logged are told apart in words', asyn
   await expect(row(page, 'bad.baseline.example').locator('td').nth(2)).toHaveText('Blocked');
   await expect(row(page, SITE).locator('td').nth(2)).toHaveText('Logged');
   await expect(row(page, SITE).locator('td').nth(3)).toHaveText('1 request');
-  await expect(panel(page)).toContainText('Showing 10 of 20 names.');
-  await panel(page).getByRole('button', { name: 'Show all 20 names', exact: true }).click();
-  await expect(rows(page)).toHaveCount(20);
+  await expect(range(panel(page))).toHaveText('1 to 12 of 20 names');
   // The list agrees with its own headline.
-  await expect(rows(page).locator('td:nth-child(3)').getByText('Blocked', { exact: true })).toHaveCount(12);
+  const said = await allPages(panel(page), rows(page).locator('td:nth-child(3)'));
+  expect(said).toHaveLength(20);
+  expect(said.filter((word) => word.trim() === 'Blocked')).toHaveLength(12);
+  await previous(panel(page)).click();
   await openEvent(page, 'bad.baseline.example');
   await expect(detail(page).locator('.sec-said')).toHaveText('The request was stopped before the website could open.');
   await openEvent(page, SITE);
@@ -119,7 +121,7 @@ test('2 H: one failed shared read gives one Try again for its own reading, and t
   asked = [];
   answer = () => ({ json: hub(TWENTY) });
   await shared(page).getByRole('button', { name: 'Try again' }).click();
-  await expect(rows(page)).toHaveCount(10);
+  await expect(rows(page)).toHaveCount(12);
   await expect(page.locator('[data-shared-read], [data-not-read]')).toHaveCount(0);
   expect(asked.filter((u) => !u.startsWith('/api/vault') && u !== '/api/data')).toEqual(['/api/hub/security']);
 });
@@ -189,7 +191,7 @@ test('3 C F: a refresh that fails keeps the events and says when they are from',
     await page.getByRole('button', { name: /Refresh now/ }).first().click();
     await expect(shared(page)).toContainText(/^Latest requests and Threat events by hour could not be refreshed and show the reading from today, 7:00 AM\./);
     await expect(page.locator('[data-updated]').first()).toHaveText(/^Couldn't refresh · /);
-    await expect(rows(page)).toHaveCount(10);
+    await expect(rows(page)).toHaveCount(12);
     await expect(detail(page).getByRole('heading')).toHaveText('store.baseline.example');
     await expect(fact(page, 'Last checked')).toHaveText('today, 7:00 AM');
   }

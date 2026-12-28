@@ -1,5 +1,6 @@
 import path from 'node:path';
 import { test, expect } from './fixtures';
+import { next, previous, range } from './pager';
 import type { Page } from '@playwright/test';
 import { build } from '../ui/node_modules/vite/dist/node/index.js';
 
@@ -145,19 +146,19 @@ test('time stays upright; long names are complete above 8px sideways tracks and 
   await expect(page.getByRole('tooltip').filter({ hasText: '48,211' })).toBeVisible();
 });
 
-test('Show all preserves the first ten in their given order and works from the keyboard', async ({ page }) => {
+test('the pages keep the given order, ten bars to a page, and work from the keyboard', async ({ page }) => {
   await open(page, 'light', 390);
   const card = box(page, 'bars-many');
   const names = card.locator('.chart-sideways-heading > span');
   await expect(names).toHaveText(Array.from({ length: 10 }, (_, i) => `Site ${i + 1}`));
-  const toggle = card.locator('.chart-show-all');
-  await expect(toggle).toHaveAccessibleName('Show all 20');
-  await toggle.focus();
+  await expect(range(card)).toHaveText('1 to 10 of 20');
+  await next(card).focus();
   await page.keyboard.press('Enter');
-  await expect(names).toHaveText(Array.from({ length: 20 }, (_, i) => `Site ${i + 1}`));
-  await expect(toggle).toHaveAccessibleName('Show fewer');
+  await expect(names).toHaveText(Array.from({ length: 10 }, (_, i) => `Site ${i + 11}`));
+  await expect(next(card)).toBeFocused();
+  await previous(card).focus();
   await page.keyboard.press('Space');
-  await expect(names).toHaveCount(10);
+  await expect(names).toHaveText(Array.from({ length: 10 }, (_, i) => `Site ${i + 1}`));
 });
 
 test('every unfinished bar type is dashed and keeps the full value in its tip', async ({ page }) => {

@@ -5,7 +5,7 @@ import { serverState } from './serverState.js'
 // What the Servers list shows, worked out without a browser.
 
 /** The list's place in its address (lib/listPlace.js). With no sort asked for, trouble comes first. */
-export const PLACE = { find: 'find', picks: ['type'], sorts: ['name', 'state', 'site', 'ip', 'type'], rows: 10 }
+export const PLACE = { find: 'find', picks: ['type'], sorts: ['name', 'state', 'site', 'ip', 'type'] }
 
 const said = (v) => (v && v !== '-' && v !== '–' ? v : null)
 
@@ -41,17 +41,16 @@ export function filterServers(rows, find, { type = '', sort = null } = {}) {
 }
 
 /**
- * How many servers are on screen, match and there are, and how many of those
+ * How many servers match and there are, and how many of those
  * that match are in each state. A warning is counted on its own:
  * a server that is online with memory at 85% is online.
  */
-export function serverCounts(rows, { shown = rows.length, total = rows.length, more = false } = {}) {
+export function serverCounts(rows, { total = rows.length, more = false } = {}) {
   const n = (test) => rows.filter(({ raw }) => test(raw)).length
   const is = (bucket) => n((h) => statusBucket(h.status) === bucket)
   const part = (count, words) => (count ? [`${count.toLocaleString('en-US')} ${words}`] : [])
   return [
-    ...(shown < total ? [`${shown.toLocaleString('en-US')} shown`] : []),
-    ...(rows.length > shown && rows.length < total ? [`${rows.length.toLocaleString('en-US')} matching`] : []),
+    ...(rows.length < total ? [`${rows.length.toLocaleString('en-US')} matching`] : []),
     `${total.toLocaleString('en-US')}${more ? '+' : ''} ${total === 1 ? 'server' : 'servers'}`,
     ...part(is('offline'), 'not online'),
     ...part(is('degraded'), 'Review'),

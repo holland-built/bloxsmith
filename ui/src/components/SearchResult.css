@@ -57,7 +57,6 @@
 .sr-devices button b { font-weight: 600; }
 .sr-devices button span { color: var(--color-muted); font-size: var(--text-hint); }
 .sr-devices button[aria-pressed="true"] { background: var(--color-pick-bg); border-color: var(--color-accent-mark); }
-.sr-devices .sr-all { color: var(--color-link); font-weight: 600; }
 .sr-spaces { margin-top: 16px; }
 .sr-spaces ul { list-style: none; margin: 8px 0 0; padding: 0; }
 .sr-spaces li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 16px; padding: 10px 0; border-top: 1px solid var(--color-card-border); }

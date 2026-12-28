@@ -1,5 +1,7 @@
 import { useOnAccountChange } from '../../lib/useKept.js'
 import HistoryItem from '../../components/HistoryItem.jsx'
+import { Pager } from '../../components/ListParts.jsx'
+import { pageOf } from '../../lib/evidenceRows.js'
 import { useEffect, useState } from 'react'
 import { setProblemCount } from '../../lib/problemCount.js'
 import { createPortal } from 'react-dom'
@@ -18,13 +20,13 @@ function Sign({ critical, size = 20 }) {
   </svg>
 }
 
-// Zones shown before "Show N more", which opens the rest in place.
+// Zones to a page.
 const ZONES_SHOWN = 10
 
 /** Many zones with one issue: one line, then each zone with its DNS view, one click away. */
 function Group({ row, age }) {
-  const [all, setAll] = useState(false)
-  const zones = all ? row.zones : row.zones.slice(0, ZONES_SHOWN)
+  const [asked, setPage] = useState(0)
+  const page = pageOf(row.zones, asked, ZONES_SHOWN)
   return <div data-problem={row.key} data-group="">
     <div className="ov-line ov-group-head">
       <Sign critical={row.sev === 'crit'} />
@@ -32,11 +34,10 @@ function Group({ row, age }) {
       <small data-age="">{age}</small>
       <a className="ov-go" href={row.href}>{row.action}</a>
     </div>
-    <ul className="ov-group" style={{ gridTemplateRows: `repeat(${Math.ceil(zones.length / 2)}, auto)` }}>
-      {zones.map(z => <li key={z.href ?? z.name}><a href={z.href}>{z.name}</a>{z.view && <small>{z.view}</small>}</li>)}
+    <ul className="ov-group" style={{ gridTemplateRows: `repeat(${Math.ceil(page.rows.length / 2)}, auto)` }}>
+      {page.rows.map(z => <li key={z.href ?? z.name}><a href={z.href}>{z.name}</a>{z.view && <small>{z.view}</small>}</li>)}
     </ul>
-    {row.zones.length > ZONES_SHOWN && <button type="button" className="ov-more" aria-expanded={all} onClick={() => setAll(!all)}>
-      {all ? 'Show fewer' : `Show ${(row.zones.length - ZONES_SHOWN).toLocaleString()} more`}</button>}
+    <Pager page={page} onPage={setPage} what="zones" of={`${row.zones.length.toLocaleString()} zones`} />
   </div>
 }
 
