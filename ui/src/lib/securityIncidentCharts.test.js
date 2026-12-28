@@ -61,10 +61,14 @@ test('threat hours keep local hour labels and counts without an unfinished bar',
   const render = panel('Security', 'SeverityHero')
   const ms = Date.parse('2026-12-12T14:30:00Z')
   const events = [ms, ms / 1000, '2026-12-11T14:30:00Z', 'invalid', null].map(event_time => ({ event_time }))
-  const props = chart(render({ hub: { data: {} }, events }), 'timeBars', 'Threat events by hour')
+  assert.equal(render({ hub: { data: {} }, events }), null)
+  const earlier = [ms - 3600000, ms - 7200000]
+  const two = [...events, { event_time: earlier[0] }]
+  assert.equal(render({ hub: { data: {} }, events: two }), null)
+  const props = chart(render({ hub: { data: {} }, events: [...two, { event_time: earlier[1] }] }), 'timeBars', 'Threat events by hour')
   assert.equal(props.unit, 'events')
   assert.deepEqual(plain(props.data), Array.from({ length: 24 }, (_, hour) => ({
-    name: new Date(2000, 0, 1, hour).toLocaleTimeString(undefined, { hour: 'numeric' }), value: hour === new Date(ms).getHours() ? 3 : 0, ...(hour === new Date(ms).getHours() ? { latest: true } : {}),
+    name: new Date(2000, 0, 1, hour).toLocaleTimeString(undefined, { hour: 'numeric' }), value: hour === new Date(ms).getHours() ? 3 : earlier.some(t => new Date(t).getHours() === hour) ? 1 : 0, ...(hour === new Date(ms).getHours() ? { latest: true } : {}),
   })))
 })
 

@@ -62,7 +62,8 @@ const at = (panel: string) => (panel === 'security' ? '[data-sec-list]' : `[data
 const line = (page: Page, panel: string) => page.locator(`${at(panel)} [data-landing-filter]`);
 const rowsOf = (page: Page, panel: string) => panel === 'network-exhaustion'
   ? page.locator('.quick-nets tr[data-list-row]')
-  : page.locator(`${at(panel)} :is(tbody tr:not(.sec-panel), [data-ev-row])`);
+  : panel === 'security' ? page.locator('[data-sec-list] tr[data-list-row]')
+  : page.locator(`${at(panel)} :is(tbody tr, [data-ev-row])`);
 
 // In view, not under the sticky header, and holding keyboard focus.
 async function expectLanded(page: Page, panel: string) {
@@ -96,9 +97,13 @@ for (const size of SIZES) {
       await world(page);
       await page.goto(`/${c.hash}`);
       await expect(line(page, c.panel)).toContainText(c.text);
+      if (c.panel === 'security') {
+        await expectLanded(page, c.panel);
+        await page.locator(at(c.panel)).getByRole('button', { name: 'Matched f', exact: true }).click();
+      }
       await expect(rowsOf(page, c.panel)).toHaveCount(c.rows.length);
       for (const [i, r] of c.rows.entries()) await expect(rowsOf(page, c.panel).nth(i)).toContainText(r);
-      await expectLanded(page, c.panel);
+      if (c.panel !== 'security') await expectLanded(page, c.panel);
 
       await page.reload();
       await expect(line(page, c.panel)).toContainText(c.text);

@@ -9,23 +9,23 @@ function buckets(rows, by, ids, parent = '') {
     group.all.push(row)
     if (ids.has(row.id)) group.rows.push(row)
   }
-  return [...map.values()].filter(g => g.rows.length).sort((a, b) => b.rows.length - a.rows.length)
+  return [...map.values()].filter(g => g.rows.length).sort(by.compare || ((a, b) => b.rows.length - a.rows.length))
 }
 
 export function groupRows(rows, found, by, needs) {
   const ids = new Set(found.map(r => r.id))
   const groups = buckets(rows, by, ids, by.key)
   for (const g of groups) {
-    if (by.child && g.all.length > 25) g.children = buckets(g.all, by.child, ids, g.id)
+    if (by.child && (by.child.always || g.all.length > 25)) g.children = buckets(g.all, by.child, ids, g.id)
   }
   const urgent = needs ? rows.filter(needs) : []
   const look = { id: 'look', label: 'Needs a look', all: urgent, rows: urgent.filter(r => ids.has(r.id)) }
   return { groups, look }
 }
 
-export function foldGroups(groups, plural) {
+export function foldGroups(groups, plural, ranked = false) {
   if (groups.length <= 6) return groups
-  const shown = groups.filter(g => g.all.length > 4).slice(0, 6)
+  const shown = (ranked ? groups : groups.filter(g => g.all.length > 4)).slice(0, 6)
   const rest = groups.filter(g => !shown.includes(g))
   for (const small of [false, true]) {
     const children = rest.filter(g => (g.all.length <= 4) === small)
@@ -37,8 +37,8 @@ export function foldGroups(groups, plural) {
   return shown
 }
 
-export function visibleRows(group, limit, linked) {
-  const first = group.id === 'look' ? (group.rows.length > 4 ? 3 : 4) : 10
+export function visibleRows(group, limit, linked, initial = 10) {
+  const first = group.id === 'look' ? (group.rows.length > 4 ? 3 : 4) : initial
   const shown = group.rows.slice(0, Math.max(first, limit || 0))
   // A deep link to the last row must not paint the entire list.
   if (linked && !shown.some(r => r.id === linked)) {

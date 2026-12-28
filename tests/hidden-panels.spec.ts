@@ -1,5 +1,5 @@
 import { test, expect } from './fixtures';
-import { installBaselineWorld } from './page-fixtures';
+import { installSecurityHours, installBaselineWorld } from './page-fixtures';
 
 // The hour chart's title says how many events it draws when it draws fewer than were counted.
 const HOUR_CHART = /^(Threat|Latest [\d,]+) events by hour$/;
@@ -89,6 +89,7 @@ test.describe('a service the tenant does not own', () => {
 
   test('the two hub-backed Security panels hide as one group, and the rest of the tab stays', async ({ page }) => {
     await inventory(page, OWNS_NO_SECURITY);
+    await installSecurityHours(page);
     await page.goto('/#security');
 
     const row = hiddenRow(page);
@@ -166,6 +167,7 @@ test.describe('fail open — every non-authoritative answer hides nothing', () =
     await expect(page.getByText('DNS Services', { exact: true })).toBeVisible();
     await expect(hiddenRow(page)).toHaveCount(0);
 
+    await installSecurityHours(page);
     await page.goto('/#security');
     await page.getByRole('tab', { name: /^Threats/ }).click();
     await expect(page.getByText(HOUR_CHART)).toBeVisible();

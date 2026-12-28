@@ -2,7 +2,9 @@
 // request was, what the page may say about the last hour, and in what order.
 // An event is one row of GET /api/hub/security (go/internal/dashboard/hub.go).
 import { countedOf, isSample } from './sampleCount.js'
-import { formatTime, formatWhen } from './dates.js'
+// Reuse formatters across the full 5,000-event read.
+const time = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' })
+const dateTime = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' })
 
 const n = (v) => v.toLocaleString()
 const text = (v) => (typeof v === 'string' || typeof v === 'number' ? String(v).trim() : '')
@@ -95,8 +97,8 @@ export function eventRows(events, { ids = [], keep = () => true, seen = {}, now 
       id,
       event: e,
       title: text(e.qname) || 'No name in this event',
-      time: at === null ? text(e.event_time) || 'Time not reported' : new Date(at).toDateString() === now.toDateString() ? formatTime(at) : formatWhen(at),
-      when: at === null ? text(e.event_time) || null : formatWhen(at),
+      time: at === null ? text(e.event_time) || 'Time not reported' : new Date(at).toDateString() === now.toDateString() ? time.format(at) : dateTime.format(at),
+      when: at === null ? text(e.event_time) || null : dateTime.format(at),
       risk: riskWord(e.severity),
       response,
       status: { word: response.word, tone: response.tone },
@@ -131,43 +133,19 @@ export function summaryLine(d) {
   return `${isSample(d) ? `Newest ${n(countedOf(d))} events` : 'Last hour'}: ${[part(d?.blocked, 'blocked'), part(serious(d), 'critical or high')].join(' · ')}`
 }
 
-/**
- * One row per name for the Security table, out of eventRows' rows: critical
- * first, then high, then the rest, newest first within each. `lead` is the
- * newest of the most serious requests, the one the opened row describes. A
- * request without a name stays a row of its own.
- */
-export function nameGroups(rows) {
-  const by = new Map()
-  for (const r of rows) {
-    const key = text(r.event.qname) || r.id
-    if (!by.has(key)) by.set(key, [])
-    by.get(key).push(r)
-  }
-  const groups = [...by].map(([id, all]) => {
-    const lead = leadOf(all)
-    const rank = lead.sort.risk
-    const newest = all.reduce((a, b) => (at(b) > at(a) ? b : a))
-    const words = new Map()
-    for (const r of all) words.set(r.response.word, (words.get(r.response.word) ?? 0) + 1)
-    const devices = new Set(all.map((r) => r.device).filter(Boolean))
-    return {
-      id, rows: all, lead, rank, risk: lead.risk, title: lead.title, last: newest.time, time: at(newest),
-      response: words.size === 1 ? lead.response.word : [...words].map(([w, c]) => `${n(c)} ${w.toLowerCase()}`).join(', '),
-      count: `${n(all.length)} ${all.length === 1 ? 'request' : 'requests'}`,
-      device: devices.size > 1 ? `${n(devices.size)} devices` : [...devices][0] ?? 'Not reported',
-      seen: all.every((r) => r.seen),
-    }
-  })
-  return groups.sort((a, b) => Math.min(a.rank, 2) - Math.min(b.rank, 2) || b.time - a.time)
-}
+const feed = { key: 'feed', label: 'Threat list', plural: 'threat lists', of: r => r.feed || 'Threat list not reported' }
+export const requestChoices = [
+  { key: 'device', label: 'Device', plural: 'devices', first: true, groupDetail: true,
+    of: r => r.device || 'Device not reported',
+    child: { ...feed, always: true, limit: 4, name: r => r.feed ? 'Matched ' + r.feed : feed.of(r) } },
+  feed,
+  { key: 'name', label: 'Name', plural: 'names', of: r => r.title },
+]
 
-const at = (r) => r.sort.time ?? -Infinity
-/** The newest of the most serious requests in `rows`. */
-export function leadOf(rows) {
-  const rank = Math.min(...rows.map((r) => r.sort.risk))
-  return rows.filter((r) => r.sort.risk === rank).reduce((a, b) => (at(b) > at(a) ? b : a))
-}
+export const requestOrder = (a, b) => Math.min(a.sort.risk, 2) - Math.min(b.sort.risk, 2)
+  || (b.sort.time ?? -Infinity) - (a.sort.time ?? -Infinity)
+
+export const blockedCount = rows => rows.filter(r => ['Blocked', 'Redirected'].includes(r.response.word)).length
 
 /**
  * How many counted critical or high events the table leaves out, or null.
@@ -205,26 +183,11 @@ export function rowMatches(r, { q = '', response = '' } = {}) {
   return !needle || [r.title, r.response.word, ...r.find].some((s) => String(s || '').toLowerCase().includes(needle))
 }
 
-/** The names with at least one request that matches. */
-export function filterGroups(groups, filter = {}) {
-  return (groups ?? []).filter((g) => g.rows.some((r) => rowMatches(r, filter)))
-}
-
-/**
- * Only the requests with this response ("Blocked", "Logged"), grouped by name
- * again, so a name with both shows only the picked ones in its row and its
- * details. '' keeps every request.
- */
-export function byResponse(groups, response) {
-  if (!response) return groups
-  return nameGroups((groups ?? []).flatMap((g) => g.rows).filter((r) => r.response.word === response))
-}
-
 // Keep a pick even if the next read has none. Check the server counts against
 // requests, not names: the server counts redirects as blocked, this switch doesn't.
-export function responseChoices(groups, picked, data) {
+export function responseChoices(rows, picked, data) {
   const counts = new Map()
-  for (const group of groups) for (const { response: { word } } of group.rows) {
+  for (const { response: { word } } of rows) {
     counts.set(word, (counts.get(word) || 0) + 1)
   }
   const choices = new Set(['', 'Blocked', 'Logged', ...[...counts.keys()].sort(), picked])
@@ -235,12 +198,7 @@ export function responseChoices(groups, picked, data) {
   })
 }
 
-const listedOf = (d) => (Number.isFinite(d?.returned) ? d.returned : Array.isArray(d?.events) ? d.events.length : 0)
-
-/** The filter box's words: it looks through every event counted, and says how many when older ones were left out. */
-export function filterPlaceholder(d) {
-  return isSample(d) ? `Filter the newest ${n(countedOf(d))} events` : 'Filter names or devices'
-}
+const listedOf = (d) => (Array.isArray(d?.events) ? d.events.length : Number.isFinite(d?.returned) ? d.returned : 0)
 
 /** Whether the answer lists fewer events than its counts cover, so a filter needs the whole list (UX round 5). */
 export const listsPart = (d) => countedOf(d) > listedOf(d)

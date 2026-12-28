@@ -136,5 +136,5 @@ test('failing device syncs, high setup problems and critical threat insights eac
   await page.goto('/#overview');
   await row('insights-critical').click();
   await expect(page.getByRole('tab', { name: 'Threats' })).toHaveAttribute('aria-selected', 'true', { timeout: 20_000 });
-  await expect(page.getByText('C2 lookups from lab-a')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'C2 lookups from lab-a' })).toBeVisible();
 });

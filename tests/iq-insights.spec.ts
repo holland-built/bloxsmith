@@ -1,4 +1,5 @@
 import { test, expect } from './fixtures';
+import { stubBlockCheck } from './block-helpers';
 import { installBaselineWorld } from './page-fixtures';
 
 test('separate threat lists and independent details', async ({ page }) => {
@@ -14,12 +15,13 @@ test('separate threat lists and independent details', async ({ page }) => {
   await page.goto('/#security');
   await page.getByRole('tab', { name: /^Threats/ }).click();
   const panel = page.locator('[data-panel-id="security-threat-insights"]');
+  await panel.getByRole('button', { name: '1 earlier threat' }).click();
   await expect(page.locator('[data-panel-id="security-soc-insights"]')).toContainText('Earlier finding');
-  await expect(panel).not.toContainText('Earlier finding');
-  await expect(panel.getByRole('row').last()).toContainText('Unknown');
-  await panel.getByText('New finding', { exact: true }).click();
+  await expect(panel.locator('.group-details')).not.toContainText('Earlier finding');
+  await expect(panel.locator('.group-details')).toContainText('Unknown');
+  await panel.getByRole('button', { name: 'New finding' }).click();
   for (const text of ['Check this domain', 'Infoblox denied access.', 'test.example']) await expect(panel).toContainText(text);
-  await panel.getByRole('button', { name: 'Close details' }).click();
+  await panel.locator('.group-close').click();
   await expect(panel).not.toContainText('test.example');
 });
 
@@ -29,6 +31,7 @@ test('a denied list leaves the earlier list readable', async ({ page }) => {
   await page.goto('/#security');
   await page.getByRole('tab', { name: /^Threats/ }).click();
   await expect(page.locator('[data-panel-id="security-threat-insights"]')).toContainText("Couldn't load Threat insights");
+  await page.getByRole('button', { name: '1 earlier threat' }).click();
   await expect(page.locator('[data-panel-id="security-soc-insights"] tbody tr')).toHaveCount(1);
 });
 
@@ -46,7 +49,7 @@ test('a refused description and empty indicators leave affected devices visible'
   await page.goto('/#security');
   await page.getByRole('tab', { name: /^Threats/ }).click();
   const panel = page.locator('[data-panel-id="security-threat-insights"]');
-  await panel.getByText('Device finding', { exact: true }).click();
+  await panel.getByRole('button', { name: 'Device finding' }).click();
   for (const text of ['sample-device', 'Infoblox denied access.', 'No indicators listed.']) await expect(panel).toContainText(text);
 });
 
@@ -62,16 +65,16 @@ test('open details stay open when the list is read again', async ({ page }) => {
   await page.goto('/#security');
   await page.getByRole('tab', { name: /^Threats/ }).click();
   const panel = page.locator('[data-panel-id="security-threat-insights"]');
-  await panel.getByText('New finding', { exact: true }).click();
-  await expect(panel.getByRole('button', { name: 'Close details' })).toBeVisible();
+  await panel.getByRole('button', { name: 'New finding' }).click();
+  await expect(panel.locator('.group-close')).toBeVisible();
   const before = reads;
   await page.getByRole('button', { name: 'Refresh now' }).click();
   await expect.poll(() => reads).toBeGreaterThan(before);
   await expect(panel.getByRole('row').last()).toBeVisible();
-  await expect(panel.getByRole('button', { name: 'Close details' })).toBeVisible();
+  await expect(panel.locator('.group-close')).toBeVisible();
 });
 
-test('a long list keeps whole names on one line and can be filtered', async ({ page }) => {
+test('a long list folds rows and filters by device', async ({ page }) => {
   await installBaselineWorld(page);
   const data = Array.from({ length: 214 }, (_, i) => ({ insight_id: `i${i}`, name: `Example malware command and control attempts from device-${i}`,
     severity: i % 2 ? 'High' : 'Medium', status: 'Needs Review', total_assets: 1, total_events: 20, date_created: '2026-12-25T00:00:00Z' }));
@@ -81,18 +84,18 @@ test('a long list keeps whole names on one line and can be filtered', async ({ p
     await page.goto('/#security');
     await page.getByRole('tab', { name: /^Threats/ }).click();
     const panel = page.locator('[data-panel-id="security-threat-insights"]');
-    const row = panel.locator('tbody tr').first();
-    await expect(row).toContainText('Needs Review');
-    await expect.poll(async () => (await row.boundingBox())!.height, { message: `row height at ${width}` }).toBeLessThan(50);
+    const row = panel.locator('[data-list-row]').first();
+    await expect(row).toContainText('device-1');
+    await expect(panel.locator('[data-list-row]')).toHaveCount(2);
     const [card, tab] = [(await panel.boundingBox())!, (await page.getByRole('tabpanel').boundingBox())!];
     expect(card.width, `whole width at ${width}`).toBeGreaterThan(tab.width - 4);
   }
   const panel = page.locator('[data-panel-id="security-threat-insights"]');
-  // 12 to a page, the list leading the tab (UX round 5, B 1).
-  await expect(panel).toContainText('1 to 12 of at least 214 threat insights');
-  await panel.getByLabel('Filter threat insights').fill('device-213');
-  await expect(panel.locator('tbody tr')).toHaveCount(1);
-  await panel.getByLabel('Filter threat insights').fill('nothing like this');
+  await expect(panel.getByRole('button', { name: 'Show 25 more' })).toBeVisible();
+  await expect(panel).toContainText('214 threats, none reviewed yet');
+  await panel.getByLabel('Filter threats').fill('device-213');
+  await expect(panel.locator('[data-list-row]')).toHaveCount(1);
+  await panel.getByLabel('Filter threats').fill('nothing like this');
   await expect(panel).toContainText('No threat insights match');
 });
 
@@ -108,10 +111,35 @@ test('Threats opens on pending insights, Critical before High, above the charts'
   await page.goto('/#security');
   await page.getByRole('tab', { name: /^Threats/ }).click();
   const panel = page.locator('[data-panel-id="security-threat-insights"]');
-  await expect(panel.locator('tbody tr')).toHaveCount(3);
-  await expect(panel.locator('tbody tr').nth(0)).toContainText('Critical one');
-  await expect(panel.locator('tbody tr').nth(1)).toContainText('High one');
-  await expect(panel.locator('tbody tr').nth(2)).toContainText('Done one');
+  await expect(panel).toContainText('3 threats, 1 reviewed');
+  await panel.getByRole('button', { name: 'Show 1 more' }).click();
+  await expect(panel.locator('[data-list-row]')).toHaveCount(3);
+  await expect(panel.locator('[data-list-row]').nth(0)).toContainText('Critical one');
+  await expect(panel.locator('[data-list-row]').nth(1)).toContainText('High one');
+  await expect(panel.locator('[data-list-row]').nth(2)).toContainText('Done one');
   const ids = await page.getByRole('tabpanel').locator('[data-panel-id]').evaluateAll(all => all.map(el => el.getAttribute('data-panel-id')));
   expect(ids[0]).toBe('security-threat-insights');
+});
+
+test('Threats only offers review for one website and opens the existing check', async ({ page }) => {
+  await installBaselineWorld(page);
+  const data = [
+    { name: 'Lookup of sample.example from lab-a', device_name: 'lab-a', severity: 'Critical', description: 'Detected by DNS', threat_properties: ['TI-DGA_X'] },
+    { name: 'Lookup from device.example', severity: 'Critical', description: 'Detected by DNS', threat_properties: ['TI-DGA_X'] },
+  ];
+  await page.route('**/api/insights-v2', r => r.fulfill({ json: { data, total: 2 } }));
+  const asked = await stubBlockCheck(page, () => ({ configured: false }));
+  await page.goto('/#security');
+  await page.getByRole('tab', { name: /^Threats/ }).click();
+  const panel = page.locator('[data-panel-id="security-threat-insights"]');
+  await expect(panel.getByRole('button', { name: 'Computer-made names (X)' })).toBeVisible();
+  await expect(panel.getByLabel('Group by')).toHaveCount(0);
+  const block = panel.getByRole('button', { name: 'Block this website' });
+  await block.click();
+  const box = page.locator('[data-website-review="unset"]');
+  await expect(box).toBeVisible();
+  expect(asked).toEqual(['sample.example']);
+  await box.getByRole('button', { name: 'Cancel' }).click();
+  await panel.getByRole('button', { name: 'Lookup from device.example' }).click();
+  await expect(block).toHaveCount(0);
 });

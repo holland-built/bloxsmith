@@ -1,5 +1,5 @@
 import { test, expect } from './fixtures';
-import { installBaselineWorld } from './page-fixtures';
+import { installSecurityHours, installBaselineWorld } from './page-fixtures';
 
 // The full menu.
 
@@ -61,10 +61,11 @@ test('the category chips match the rows Triage lists', async ({ page }) => {
 });
 
 test('Threat Events by hour says its bars come from fewer rows than its legend counts', async ({ page }) => {
+  await installSecurityHours(page);
   await page.goto('/#security');
   await page.getByRole('tab', { name: /^Threats/ }).click();
   const card = page.locator('[data-panel-id="security-threat-events"]');
-  await expect(card).toContainText('Showing the newest 2 of 20 events.');
+  await expect(card).toContainText('Showing the newest 3 of 20 events.');
   // Daily lists no events, only totals, so it has no rows to say this about
   // (review of screen audit A5, 2026-11-25).
   await page.goto('/#daily');

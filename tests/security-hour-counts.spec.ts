@@ -7,7 +7,7 @@ import { installBaselineWorld } from './page-fixtures';
 
 const json = (route: Route, body: unknown) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
 const events = Array.from({ length: 50 }, (_, i) => ({
-  event_time: new Date(Date.now() - i * 1000).toISOString(),
+  event_time: new Date(Date.UTC(2026, 10, 21, 12, 30) - i * 1000).toISOString(),
   qname: `host${i}.example`,
   severity: i === 0 ? 'critical' : 'low',
   policy_action: 'block',
@@ -22,7 +22,9 @@ const card = (page: Page, title: string) => page.locator('[data-panel-id], secti
 
 test('Security: events with no time are not counted in the chart title', async ({ page }) => {
   await installBaselineWorld(page);
-  const timeless = events.map((e, i) => (i < 10 ? { ...e, event_time: '' } : e));
+  const timeless = events.map((e, i) => ({
+    ...e, event_time: i < 10 ? '' : new Date(Date.UTC(2026, 10, 21, 12 - Math.floor(i / 17))).toISOString(),
+  }));
   await useHub(page, { ...WHOLE_HOUR, events: timeless });
   await page.goto('/#security');
   await page.getByRole('tab', { name: /^Threats/ }).click();
@@ -72,9 +74,17 @@ test('Security: a complete hour counts the hour and says what the list shows', a
   await page.goto('/#security');
   await expect(page.locator('[data-sec-list]')).toContainText('Showing the newest 50 of 354 events.');
   await page.getByRole('tab', { name: /^Threats/ }).click();
-  // The bars draw 50 of the 354, so the chart is named for what it draws.
-  await expect(card(page, 'Latest 50 events by hour')).toContainText('354 events');
-  await expect(card(page, 'Latest 50 events by hour')).toContainText('Showing the newest 50 of 354 events.');
+  await expect(page.getByRole('heading', { name: 'Threat list activity' })).toBeVisible();
+  await expect(page.locator('[data-panel-id="security-threat-events"]')).toHaveCount(0);
+});
+
+test('Security: two populated hours still hide the hourly chart', async ({ page }) => {
+  await installBaselineWorld(page);
+  await page.goto('/#security');
+  await expect(page.locator('[data-sec-list]')).toContainText('Showing the newest 2 of 20 events.');
+  await page.getByRole('tab', { name: /^Threats/ }).click();
+  await expect(page.getByRole('heading', { name: 'Threat list activity' })).toBeVisible();
+  await expect(page.locator('[data-panel-id="security-threat-events"]')).toHaveCount(0);
 });
 
 test('Security: a capped read keeps its caveat with the real number', async ({ page }) => {

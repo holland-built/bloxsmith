@@ -27,8 +27,6 @@ async function world(page: Page) {
 // DNS keeps its failed lookups under the zones, which is what its page is longer by.
 const LISTS: { name: string; hash: string; list: string; row: string; filter: string; first: string; last: string; what: string; size?: number; under?: number }[] = [
   { name: 'DNS', hash: '#dns', list: '[data-panel-id="dns-zones"]', row: 'tr[data-list-row]', filter: 'Filter zones', first: 'zone-000.example', last: 'zone-619.example', what: 'zones', under: 1.8 },
-  { name: 'Security', hash: '#security', list: '[data-sec-list]', row: 'tr[data-sec-row]', filter: 'Filter names or devices', first: 'name-000.example', last: 'name-619.example', what: 'names' },
-  { name: "Security from Overview's Open events", hash: '#security?severity=high', list: '[data-sec-list]', row: 'tr[data-sec-row]', filter: 'Filter names or devices', first: 'name-000.example', last: 'name-619.example', what: 'names' },
 ];
 
 for (const { name, hash, list: at, row, filter, first, last, what, size = 12, under } of LISTS) {
@@ -113,3 +111,40 @@ test('Networks searches all 5,000 rows, including collapsed groups, without pagi
   await filter.fill('');
   await expect(rows).toHaveCount(2);
 });
+
+for (const hash of ['#security', '#security?severity=high']) {
+  test(`${hash} searches all 5,000 requests without rendering every device`, async ({ page }) => {
+    await world(page);
+    const requests = Array.from({ length: 5000 }, (_, i) => ({ ...events[0], device: 'device-' + i, qname: 'request-' + i + '.test' }));
+    await page.route('**/api/hub/security*', r => r.fulfill({ json: {
+      availability: 'ok', truncated: true, counted: requests.length, returned: requests.length, events: requests,
+      blocked: requests.length, logged: 0, counts: { critical: 0, high: requests.length },
+    } }));
+    await page.goto('/' + hash);
+    const list = page.locator('[data-sec-list]');
+    const filter = list.getByLabel('Filter requests');
+    const rows = list.locator('tr[data-list-row]');
+    await expect(list.getByLabel('Group by')).toHaveValue('device');
+    await expect(list.locator('.group-bar')).toContainText('5,000');
+    await expect(next(list)).toHaveCount(0);
+    await expect(rows).toHaveCount(0);
+    await filter.fill('request-');
+    await expect(rows).toHaveCount(50);
+    await list.getByRole('button', { name: 'Show 25 more groups' }).click();
+    await expect(rows).toHaveCount(75);
+    await filter.fill('device-4999');
+    await expect(rows).toHaveCount(1);
+    await expect(rows).toContainText('request-4999.test');
+    await rows.getByRole('button').click();
+    await expect(list.locator('aside')).toContainText('device-4999');
+    await page.evaluate(() => { window.location.hash = '#reports'; });
+    await expect(list).toHaveCount(0);
+    await page.goBack();
+    await expect(filter).toHaveValue('device-4999');
+    await expect(list.locator('aside')).toContainText('request-4999.test');
+    await page.reload();
+    await expect(filter).toHaveValue('device-4999');
+    await expect(rows).toHaveCount(1);
+    await expect(rows).toContainText('request-4999.test');
+  });
+}

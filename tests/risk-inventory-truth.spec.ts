@@ -1,5 +1,5 @@
 import { test, expect } from './fixtures';
-import { dataPayload, HOST_TRIAGE, installBaselineWorld } from './page-fixtures';
+import { installSecurityHours, dataPayload, HOST_TRIAGE, installBaselineWorld } from './page-fixtures';
 
 // GUI audit round 1, job w3b (2026-11-25): Risk and Inventory pages must not
 // show a failed read as zero, as "none found", or under another panel's name,
@@ -48,15 +48,16 @@ test.describe('Security', () => {
     await page.goto('/#security');
     const card = page.locator('[data-sec-list]');
     await expect(card.getByRole('group', { name: 'Show by severity' })).toHaveCount(0);
-    const box = card.getByRole('textbox', { name: 'Filter names or devices' });
+    const box = card.getByRole('textbox', { name: 'Filter requests' });
     await expect(box).toBeVisible();
     expect((await box.boundingBox())!.height, 'the filter box is at least 24px tall').toBeGreaterThanOrEqual(24);
     await box.fill('watch');
-    await expect(card.locator('tr[data-sec-row]')).toHaveCount(1);
+    await expect(card.locator('tr[data-list-row]')).toHaveCount(1);
   });
 
   test('C11: threat events by hour gives one total in the header, legend and note', async ({ page }) => {
     await installBaselineWorld(page);
+    await installSecurityHours(page);
     await page.goto('/#security');
     await page.getByRole('tab', { name: /^Threats/ }).click();
     const card = panel(page, 'security-threat-events');
