@@ -11,7 +11,6 @@ import (
 
 func TestPanelSources_PlainPageNames(t *testing.T) {
 	want := map[string]string{
-		"daily-open-issues": "Overview",
 		"assets-list":       "Devices",
 		"audit-log":         "Activity",
 		"value-security":    "Monthly report",

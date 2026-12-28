@@ -78,11 +78,6 @@ Every panel's About (ⓘ) ends with a line saying where its numbers come from an
 | Overview | Services | the incident history and current service checks | No | the service history is worked out in the app |
 | Overview | License Inventory | the license list | No | it is a list, not a chart |
 | Overview | License use | Infoblox's V1 token use records | No | it reads the newest value per group in each pool; purchased amounts are unavailable |
-| Overview | Open Issues | the network, host and zone lists | No | the issues are worked out in the app |
-| Overview | Security, Last Hour | a sample of the last hour's DNS security events | No | it reads a sample of the last hour's events, not a full count |
-| Overview | Networks With the Least Room | the network list | No | how full each network is, and its colour band, is worked out in the app |
-| Overview | Hosts Needing Attention | the host list | No | it is a list, not a chart |
-| Overview | DNS Zone Issues | the DNS zone list | No | the zone problems are worked out in the app |
 | Networks | Utilization Distribution | the network list | No | how full each network is, and its colour band, is worked out in the app |
 | Networks | IP spaces, most used | the IP space tree | No | it ranks spaces by addresses used, worked out in the app |
 | Networks | Overlapping ranges | the address block list and the networks not inside a block | No | it groups ranges that touch across IP spaces, worked out in the app |

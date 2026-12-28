@@ -78,11 +78,6 @@ var panelSources = []PanelSource{
 		Why: "it reads the newest value per group in each pool; purchased amounts are unavailable"},
 
 	// ---- Daily ----
-	restPanel("daily-open-issues", "Overview", "Open Issues", "the network, host and zone lists", "the issues are worked out in the app"),
-	restPanel("daily-security-today", "Overview", "Security, Last Hour", srcEvents, whySample),
-	restPanel("daily-top-capacity-risks", "Overview", "Networks With the Least Room", srcSubnets, whyFullness),
-	restPanel("daily-hosts-attention", "Overview", "Hosts Needing Attention", srcHosts, whyList),
-	restPanel("daily-dns-zone-issues", "Overview", "DNS Zone Issues", srcZones, "the zone problems are worked out in the app"),
 
 	// ---- Network ----
 	restPanel("network-utilization-distribution", "Networks", "Utilization Distribution", srcSubnets, whyFullness),
