@@ -440,7 +440,7 @@ function ChatCard({ panelId }) {
   // cannot end the wait of the question after it.
   const running = useRef(null)
   const start = (q) => {
-    running.current = { q, account: '', ctl: new AbortController() }
+    running.current = { q, account: '', askedOn: lastAccount.current, ctl: new AbortController() }
     setStopped(false)
     setBusy(true)
     return running.current
@@ -657,8 +657,9 @@ function ChatCard({ panelId }) {
     setStopped(true)
     inRef.current?.focus()
     const { q, account } = run
-    // Not sent yet: there is no line in the chat to take back.
-    if (!account) { if (!inputNow.current.trim()) setInput(q); return }
+    // Not sent yet: there is no line in the chat to take back. A question asked
+    // on another account does not come back on this one.
+    if (!account) { if (!inputNow.current.trim() && (!run.askedOn || run.askedOn === lastAccount.current)) setInput(q); return }
     const here = chatRef.current.account === account
     // Something else was typed meanwhile. It keeps the box, and the stopped
     // question stays in the chat with a way to ask it again.

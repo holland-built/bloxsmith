@@ -281,6 +281,11 @@ test('a server in error is not called offline', () => {
     ['a is offline', 'b has an error', '2 servers are offline', '2 servers are offline or have an error', '2 servers have an error', 'c is not online', '2 servers are not online'])
 })
 
+test('the longest of a cut list of insights is only the longest known', () => {
+  const data = [1, 2].map((n) => ({ name: `C${n}`, severity: 'Critical', date_created: `2026-01-0${n}T00:00:00Z` }))
+  assert.deepEqual([2, 3].map((total) => otherPageRows({ insights: { data, total } })[0].longest), ['longest', 'longest known'])
+})
+
 test('syncs, setup problems and insights carry the oldest time there is', () => {
   const rows = otherPageRows({
     connectors: { connectors: [{ name: 'azure-prod', state: 'failing', first_seen: 200 }, { name: 'dns-lab', state: 'partial', first_seen: 100 }] },

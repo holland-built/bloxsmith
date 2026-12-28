@@ -208,7 +208,7 @@ export function otherPageRows({ connectors, setup, insights, offline = [] } = {}
     sub: named(high.map((c) => c.title)), href: '#best-practices?severity=high', action: 'Open setup check' })
   const open = (Array.isArray(insights?.data) ? insights.data : []).filter((i) => /^critical$/i.test(i.severity ?? '') && !/closed|resolved|ignored|false/i.test(i.status ?? ''))
   const opened = open.map((i) => pastSeconds(i.date_created))
-  if (open.length) rows.push({ key: 'insights-critical', sev: 'crit', since: oldest(opened), longest: longestOf(opened), title: `${fmt(open.length)} critical threat ${open.length === 1 ? 'insight' : 'insights'}`,
+  if (open.length) rows.push({ key: 'insights-critical', sev: 'crit', since: oldest(opened), longest: longestOf(opened, insights.total > insights.data.length), title: `${fmt(open.length)} critical threat ${open.length === 1 ? 'insight' : 'insights'}`,
     sub: named(open.map((i) => i.name || 'No name')), href: '#security?tab=threats', action: 'Open insights' })
   return rows
 }

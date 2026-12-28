@@ -215,6 +215,24 @@ test('R2: Enter in the moment the changed account empties the box sends nothing'
   expect(sent).toEqual([]);
 });
 
+test('R2: Stop on another account does not bring the question back', async ({ page }) => {
+  const { now } = await world(page);
+  const sent = await asks(page);
+  await page.goto(`/#ai?q=${encodeURIComponent(Q)}`);
+  await expect.poll(() => page.evaluate(() => history.state?.aiDraft?.account)).toBe('baseline-tenant/-');
+  await page.route('**/api/vault/status*', () => {}); // never answers
+  await chat(page).press('Enter');
+  const stop = page.getByRole('button', { name: /^Stop/ });
+  await expect(stop).toBeVisible();
+  now.tenant = 'second';
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+  await expect(chat(page)).toHaveValue('');
+  await stop.click();
+  await page.waitForTimeout(300);
+  await expect(chat(page)).toHaveValue('');
+  expect(sent).toEqual([]);
+});
+
 test('R3: a held Enter opens the draft and never sends it', async ({ page }) => {
   await world(page);
   const sent = await asks(page);
