@@ -2,6 +2,7 @@
 // found (the filtered subset), and choices [{key,label,plural,of(row),name?(row),
 // child?}]. needs(row) marks urgent rows, quiet(row) returns a fold label.
 // Supply row/worst/detail renderers, headings and optional status/foot content.
+// Optional layout returns groups, open alerts and a folded bottom group.
 // pinned keeps an editing row mounted even when filtered out.
 import { Fragment, useRef } from 'react'
 import Select from './ax/Select.jsx'
@@ -13,12 +14,12 @@ import './GroupedList.css'
 const n = v => v.toLocaleString('en-US')
 
 export default function GroupedList({ place, rows, found, choices, needs, quiet, noun, singular, headings,
-  renderRow, worst, detail, pinned, onPick, disabled, status, empty, foot, count, barClass = '' }) {
+  renderRow, worst, detail, pinned, onPick, disabled, status, empty, foot, count, barClass = '', layout }) {
   const by = choices.find(c => c.key === place.group) || choices[0]
-  const { groups, look } = groupRows(rows, found, by, needs)
   const searching = !!place.find.trim()
-  const first = look.rows[0]
-  const inLook = look.rows.some(r => r.id === place.row)
+  const { groups, look, alerts = [look], bottom } = layout ? layout(rows, found, by, searching) : groupRows(rows, found, by, needs)
+  const first = alerts[0]?.rows[0]
+  const inLook = alerts.some(g => g.rows.some(r => r.id === place.row))
   const selected = pinned || (place.row ? found.find(r => r.id === place.row) : first)
   const origin = useRef(null)
   const root = useRef(null)
@@ -56,7 +57,7 @@ export default function GroupedList({ place, rows, found, choices, needs, quiet,
   }
   // One match per range can still mean thousands of open groups.
   function drawGroups(list, depth, id) {
-    const limit = searching ? place.more[id] || 50 : list.length
+    const limit = searching || layout ? place.more[id] || 50 : list.length
     const left = Math.min(25, list.length - limit)
     const batch = list.slice(0, limit)
     if (left > 0 && selected) {
@@ -73,7 +74,8 @@ export default function GroupedList({ place, rows, found, choices, needs, quiet,
   function drawGroup(g, depth = 0, folded = false) {
     const key = (searching ? 'find:' : '') + g.id
     const linked = selected && g.rows.some(r => r.id === selected.id)
-    const initial = searching || g === look
+    const urgent = alerts.includes(g)
+    const initial = searching || urgent
     // A standalone row link opens its ancestors. A pick during a search
     // leaves the original expansion state alone when the filter is cleared.
     const automatic = !!place.row && !!linked && !inLook && !place.open.includes('picked')
@@ -85,7 +87,7 @@ export default function GroupedList({ place, rows, found, choices, needs, quiet,
     }
     function body() {
       if (g.children) return drawGroups(g.children, depth + (g.summary ? 0 : 1), 'groups:' + g.id)
-      if (!quiet || folded || g === look || by.quietGroups) return drawRows(g, depth + 1)
+      if (!quiet || folded || urgent || by.quietGroups) return drawRows(g, depth + 1)
       const labels = [...new Set(g.all.map(quiet).filter(Boolean))]
       const active = g.rows.filter(r => !quiet(r))
       return <>
@@ -98,14 +100,18 @@ export default function GroupedList({ place, rows, found, choices, needs, quiet,
       </>
     }
     return <Fragment key={g.id}>
-      <tr className={g === look ? 'text-warn' : ''}>
+      <tr className={urgent ? 'text-warn' : g === bottom ? 'group-bottom' : ''}>
+        {g === bottom ? <td colSpan={3}>
+          {open ? 'Showing' : 'Folded'}: <button type="button" disabled={disabled} aria-expanded={open} onClick={toggle}>{g.label}</button>
+        </td> : <>
         <td style={{ paddingLeft: 14 + depth * 20 }}>
           <button type="button" aria-expanded={open} disabled={disabled} onClick={toggle}>
             <span aria-hidden="true">{open ? '▾' : '▸'}</span>{g.label}
           </button>
         </td>
         <td>{(!folded || searching) && <>{n(g.rows.length)}{searching && ' of ' + n(g.all.length)}</>}</td>
-        <td>{worst(g.rows)}</td>
+        <td>{worst(g.rows, null, urgent)}</td>
+        </>}
       </tr>
       {open && body()}
     </Fragment>
@@ -129,8 +135,9 @@ export default function GroupedList({ place, rows, found, choices, needs, quiet,
       <div>{empty || <table>
         <thead><tr>{headings}</tr></thead>
         <tbody>
-          {!!look.rows.length && drawGroup(look)}
-          {drawGroups(searching ? groups : foldGroups(groups, by.plural), 0, 'groups')}
+          {alerts.map(g => g.rows.length ? drawGroup(g) : null)}
+          {drawGroups(searching || layout ? groups : foldGroups(groups, by.plural), 0, 'groups')}
+          {bottom && drawGroup(bottom)}
         </tbody>
         {foot && <tfoot><tr><td colSpan={3}>{foot}</td></tr></tfoot>}
       </table>}</div>

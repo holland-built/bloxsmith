@@ -1,4 +1,47 @@
 - tabpanel "Traffic":
+  - button "About Failed Lookups": ⓘ
+  - region "Failed lookups":
+    - heading "Failed lookups" [level=2]
+    - text: "1"
+    - paragraph:
+      - combobox "Time window":
+        - option "Today" [selected]
+        - option "Yesterday"
+        - option "This week"
+        - option /Last \d+ days/
+      - text: /\d+,\d+ failed · \d+,\d+ said “Name not found” Reasons cover all names\. Each name has a count only\./
+    - searchbox "Filter names"
+    - combobox "Sort by":
+      - 'option "Failures: most first" [selected]'
+      - 'option "Failures: fewest first"'
+      - 'option "Name: A to Z"'
+      - 'option "Name: Z to A"'
+    - list:
+      - listitem:
+        - button /baseline\.example \d+% of all failures \d+,\d+/:
+          - text: ""
+          - strong: /\d+,\d+/
+        - button "2 names under baseline.example"
+    - paragraph: /These 2 names had \d+,\d+ of the \d+,\d+ failures\. Infoblox listed no other names\./
+    - status: "Failed lookups: 1, sorted by Failures, most first."
+  - region "baseline.example details":
+    - button "Back to the list"
+    - heading "baseline.example" [level=2]
+    - paragraph: /\d+% of all failures/
+    - paragraph: /\d+,\d+ failed lookups across the listed names, today\. Infoblox gives no reason for a single name\./
+    - heading "Reasons for all names, today" [level=3]
+    - term: Failed lookups
+    - definition: /\d+,\d+/
+    - term: Name not found
+    - definition: /\d+,\d+/
+    - term: Server failed
+    - definition: /\d+/
+    - term: Refused
+    - definition: /\d+/
+    - term: Other
+    - definition: "5"
+    - paragraph: Every number is for today, from the failed-lookup records.
+    - paragraph: "/Last checked: Today, \\d+:\\d+ PM/"
   - heading /DNS Query Rate, \d+[hmsp]+/ [level=2]
   - text: queries per second
   - 'button /About: DNS Query Rate, \d+[hmsp]+/': "About: ⓘ"

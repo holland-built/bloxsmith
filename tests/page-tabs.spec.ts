@@ -9,7 +9,7 @@ for (const [hash, first, destination, panel] of [
   ['network?focus=leases', 'Networks', 'Leases', 'network-dhcp-leases'],
   ['network?focus=subnets', 'Leases', 'Networks', 'network-exhaustion'],
   ['dns?issues=1', 'Traffic', 'Zones', 'dns-zones'],
-  ['dns?failed=1', 'Traffic', 'Zones', 'dns-failed-lookups'],
+  ['dns?failed=1', 'Zones', 'Traffic', 'dns-failed-lookups'],
   ['infra?status=offline', 'Health', 'Servers', 'infra-host-inventory'],
   ['infra?focus=service-status', 'Servers', 'Health', 'infra-service-health'],
   ['assets?type=Unclassified', 'Devices', 'Coverage', 'assets-filter-bar'],
@@ -48,7 +48,7 @@ test('Audit log opens on Log and keeps Summary and Portal audit separate', async
   }
 });
 
-for (const [id, hash, destination] of [['network', 'focus=leases', 'Leases'], ['dns', 'failed=1', 'Zones']]) {
+for (const [id, hash, destination] of [['network', 'focus=leases', 'Leases'], ['dns', 'failed=1', 'Traffic']]) {
   test(id + ' links find Show anyway when the service is absent', async ({ page }) => {
     await installBaselineWorld(page);
     await page.route('**/api/service-inventory', route => route.fulfill({ json: { availability: 'ok', service_types: [] } }));

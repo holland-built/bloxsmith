@@ -38,7 +38,7 @@ export function foldGroups(groups, plural) {
 }
 
 export function visibleRows(group, limit, linked) {
-  const first = group.id === 'look' ? (group.rows.length > 4 ? 3 : 4) : 10
+  const first = group.preview ?? (group.id === 'look' ? (group.rows.length > 4 ? 3 : 4) : 10)
   const shown = group.rows.slice(0, Math.max(first, limit || 0))
   // A deep link to the last row must not paint the entire list.
   if (linked && !shown.some(r => r.id === linked)) {

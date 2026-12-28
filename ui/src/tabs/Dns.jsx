@@ -7,7 +7,8 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { itemCell } from '../components/itemCell.jsx'
 import { isNoPermission, noPermissionText, useApi } from '../lib/api.js'
 import { dataVia, mergeVia } from '../lib/via.js'
-import { useData } from '../lib/data.js'
+import { groupedFailures, signingViewNames } from '../lib/dnsTraffic.js'
+import { sliceState, useData } from '../lib/data.js'
 import { Card, Empty, FeedUnavailable, FIELD_CLS, hiddenPanelGroup, Skeleton, useChartTheme } from '../components/ui.jsx'
 import Chart, { ChartLoading } from '../components/Chart.jsx'
 import { DataTable } from '../components/DataTable.jsx'
@@ -17,7 +18,7 @@ import { cameBack } from '../lib/listPlace.js'
 import { SERVICE_GROUPS, useOwnedServices } from '../lib/services.js'
 import { useSavedChartPanels } from '../components/useSavedChartPanels.jsx'
 import { cacheTime, COULD_NOT_READ, countOf, failReason, issueWord } from '../lib/plainWords.js'
-import { cutNote, failureRows, failureShare, hasIssues, restLine, ttlChecked, zoneCounts } from '../lib/dnsRows.js'
+import { cutNote, failureShare, hasIssues, restLine, ttlChecked, zoneCounts } from '../lib/dnsRows.js'
 import { useAccountFeed, useKeptRow, useLastGood } from '../lib/useKept.js'
 import EvidenceList from '../components/EvidenceList.jsx'
 import { countPlus, cutAt, dnsSigningWords, plusIf, readNote } from '../lib/cappedLists.js'
@@ -43,11 +44,8 @@ import Select from '../components/ax/Select.jsx'
 //
 // ---------- main ----------
 
-// The only /api/data slice this tab shows. See Audit.jsx for why the list is
-// declared rather than inferred: the accessors refuse to answer for anything
-// not named here, so an unrequested slice can never be rendered as empty or as
-// broken. (zones pulls dnsViews server-side to resolve view names; that is the
-// server's dependency closure, not something this tab reads.)
+// The server always returns dnsViews with zones. Keep the same request as
+// pageAhead so the first rows and the signing table share the cached response.
 const SLICES = ['zones']
 const ZONE_ISSUE_COLOR = `var(--color-${PROBLEM_SEV.zoneIssues}-on-pick, var(--color-${PROBLEM_SEV.zoneIssues}, var(--color-muted)))`
 
@@ -69,7 +67,7 @@ function signing(dnssec) {
   const rows = dnssec.data?.rows ?? []
   // CSPDnssec returns status:"error" at HTTP 200 on an upstream failure — the
   // fetch itself never errors, so `dnssec.error` alone never catches this.
-  const failed = (!!dnssec.error && !dnssec.data) || dnssec.data?.status === 'error'
+  const failed = (!!dnssec.error && !dnssec.data) || dnssec.data?.status === 'error' || !Array.isArray(dnssec.data?.rows)
   const publicRows = rows.filter((r) => r.public_name)
   return {
     rows,
@@ -201,7 +199,7 @@ export default function Dns() {
   const zonesFailed = !data.loading && (!!data.error || zonesStatus === 'error')
   const zonesCut = data.data?._cut?.zones ?? null
   const held = useLastGood({ zones, cut: zonesCut }, !data.loading && !zonesFailed, { readAt: data.readAtRef.current })
-  const signingFailed = !dnssec.loading && (!!dnssec.error || dnssec.data?.status === 'error')
+  const signingFailed = !dnssec.loading && (!!dnssec.error || dnssec.data?.status === 'error' || !Array.isArray(dnssec.data?.rows))
   const signed = useLastGood(dnssec.data, !dnssec.loading && !signingFailed, { readAt: dnssec.readAtRef.current })
 
   // Pressing a link to the filter that is already on changes nothing in the
@@ -226,9 +224,11 @@ export default function Dns() {
   // panelHelp.test.js on the wrapper pattern.
   const problems = <ZoneKpis key="dns-zone-kpis" panelId="dns-zone-kpis" via={dataVia(data.via, 'zones')} held={held} failed={zonesFailed} loading={data.loading} onOpen={openKind} />
   const volume = <QueryVolume7d key="dns-query-volume-7d" panelId="dns-query-volume-7d" analytics={analytics} />
-  const signingPanel = <DnssecHealth key="dns-dnssec-health" panelId="dns-dnssec-health" dnssec={dnssec} signed={signed} failed={signingFailed} />
+  const views = sliceState(data.data, 'dnsViews')
+  const signingPanel = <DnssecHealth key="dns-dnssec-health" panelId="dns-dnssec-health" dnssec={dnssec} signed={signed} failed={signingFailed} views={views.status === 'ok' ? views.rows : []} />
   const blocklists = <RpzPanel key="dns-rpz" panelId="dns-rpz" rpz={rpz} />
-  const traffic = hiddenPanelGroup({ ...SERVICE_GROUPS.dns, state: owned, children: [rate, answers, servicesPanel] })
+  const failures = <FailedLookups key="dns-failed-lookups" panelId="dns-failed-lookups" />
+  const traffic = hiddenPanelGroup({ ...SERVICE_GROUPS.dns, state: owned, children: [failures, rate, answers, servicesPanel] })
   const balanced = <DtcLbdnPanel key="dns-dtc-lbdn" panelId="dns-dtc-lbdn" dtcLbdn={dtcLbdn} />
 
   return (
@@ -236,15 +236,14 @@ export default function Dns() {
       <CalmTime at={held.at} failed={zonesFailed} />
       <PanelTabs label="DNS" charts={savedCharts} request={JSON.stringify([hp, repeat, again])} scroll={!back || repeat + again > 0}
         target={hp.failed === '1' ? 'dns-failed-lookups' : issuesOnly ? 'dns-zones' : null} tabs={[
-          { id: 'zones', name: 'Zones', asked: (hp.find || hp.view || hp.cloud || hp.sort) && JSON.stringify([hp, repeat]), hiddenTarget: ['dns-zones', 'dns-failed-lookups'], failed: zonesFailed,
+          { id: 'zones', name: 'Zones', asked: (hp.failed !== '1' && (hp.find || hp.view || hp.cloud || hp.sort || hp.row || hp.group)) && JSON.stringify([hp, repeat]), hiddenTarget: 'dns-zones', failed: zonesFailed,
             children: <>
               <ZoneList panelId="dns-zones" hp={hp} held={held} failed={zonesFailed} loading={data.loading} readError={data.error} onRetry={data.refetch}
-                dnssec={dnssec} signed={signed} signingFailed={signingFailed} via={mergeVia([dataVia(data.via, 'zones'), issuesOnly === 'dnssec' ? dnssec.via : null])} oldLine={oldLine} />
+                dnssec={dnssec} signed={signed} signingFailed={signingFailed} via={mergeVia([dataVia(data.via, 'zones'), dnssec.via])} oldLine={oldLine} />
               <HeadlineLine items={numbers} />
-            </>,
-            panels: hiddenPanelGroup({ ...SERVICE_GROUPS.dns, state: owned, children: [<FailedLookups key="dns-failed-lookups" panelId="dns-failed-lookups" />] }) },
-          { id: 'traffic', name: 'Traffic', failed: [qps, health, analytics, services].some(feedFailed),
-            panels: [...traffic.slice(0, 2), volume, ...traffic.slice(2)] },
+            </> },
+          { id: 'traffic', name: 'Traffic', hiddenTarget: 'dns-failed-lookups', failed: [qps, health, analytics, services].some(feedFailed),
+            panels: [...traffic.slice(0, 3), volume, ...traffic.slice(3)] },
           { id: 'other', name: 'Other lists', failed: zonesFailed || [dnssec, rpz, dtcLbdn].some(feedFailed), panels: [problems, signingPanel, blocklists, balanced] },
         ]} />
     </div>
@@ -406,14 +405,27 @@ const FAILED_SORTS = [
 ]
 const MOST_FAILED = { key: 'count', dir: 'desc' }
 
+function FailureNames({ row }) {
+  const [open, setOpen] = useState(false)
+  return <div className="px-3 pb-2 text-copy">
+    <button type="button" className="cursor-pointer text-link" aria-expanded={open} onClick={() => setOpen(!open)}>
+      {countOf(row.members.length, 'name')} under {row.title}
+    </button>
+    {open && <ul>{row.members.map((m, i) => (
+      <li key={i} className="flex justify-between gap-2 py-1">
+        <span className="break-all">{m.name}</span><strong>{m.text}</strong>
+      </li>
+    ))}</ul>}
+  </div>
+}
+
 function FailedLookups({ panelId }) {
   const { failed } = useHashParams()
   const [win, setWin] = useState(readWindow)
   // Totals over hours or days, so once a minute is plenty.
   const feed = useAccountFeed(useApi(failuresUrl(win), { poll: 60000 }))
   const now = failuresView(feed, win)
-  // The zone list now comes first. A failed-lookups link should still land
-  // on the affected names, without pulling the reader back on later polls.
+  // Land on the names once, without pulling the reader back on later polls.
   const jumped = useRef(false)
   useEffect(() => {
     if (failed !== '1') { jumped.current = false; return }
@@ -435,7 +447,7 @@ function FailedLookups({ panelId }) {
   const ok = v.state === 'ok'
   const total = ok ? v.total.value : null
   const notFound = ok ? v.codes.find((c) => c.key === 'nxdomain') : null
-  const read = useMemo(() => failureRows(ok ? v.names : null, total, { share: true }), [ok, v.names, total])
+  const read = useMemo(() => groupedFailures(ok ? v.names : null, total), [ok, v.names, total])
   const [rows, onShown, left] = useKeptRow(read, { scope: win })
   const late = old || (!!feed.error && !!feed.data)
   const problem = !whole && now.state !== 'loading' || late
@@ -449,8 +461,8 @@ function FailedLookups({ panelId }) {
         key={feed.account}
         stateKey="dns-failed"
         label="Failed lookups"
-        aside={left ? null : read.length >= 10 ? 'Top 10 names' : countOf(read.length, 'name')}
-        rows={rows}
+        aside={left || !ok || !v.names?.length ? null : v.names.length >= 10 ? 'Top 10 names' : countOf(v.names.length, 'name')}
+        rows={rows.map(row => row.members ? { ...row, action: <FailureNames row={row} /> } : row)}
         loading={v.state === 'loading'}
         sorts={FAILED_SORTS}
         firstSort={MOST_FAILED}
@@ -491,7 +503,7 @@ function FailedLookups({ panelId }) {
         renderDetail={rows.length === 0 ? undefined : (row) => (
           <>
             <p className="dns-one" data-failed-name="">
-              <b>{row.number} failed lookups{row.left ? ' when last listed' : ''}, {period.toLowerCase()}.</b> Infoblox gives no reason for a single name.
+              <b>{row.number} failed lookups{row.members ? ' across the listed names' : ''}{row.left ? ' when last listed' : ''}, {period.toLowerCase()}.</b> Infoblox gives no reason for a single name.
             </p>
             <Reasons v={v} period={period} checked={at} />
           </>
@@ -642,7 +654,7 @@ function QueryVolume7d({ panelId, analytics }) {
 
 // ---------- dnssec health ----------
 
-function DnssecHealth({ panelId, dnssec, signed: last, failed: failedNow }) {
+function DnssecHealth({ panelId, views, dnssec, signed: last, failed: failedNow }) {
   const { COLORS } = useChartTheme()
   // The same counts as the Signing headline, from the same helper.
   // The last ones that could be read stay when a refresh fails.
@@ -657,10 +669,11 @@ function DnssecHealth({ panelId, dnssec, signed: last, failed: failedNow }) {
     .filter((r) => r.dnssec_status === 'UNSIGNED')
     .sort((a, b) => String(a.fqdn ?? '').localeCompare(String(b.fqdn ?? '')))
 
+  const viewName = signingViewNames(views)
   const tableRows = unsigned.map((r, i) => ({
     id: r.id,
     fqdn: r.fqdn,
-    view: r.view,
+    view: viewName(r.view),
     dnssec_status: r.dnssec_status,
     dnssec_signing_policy: r.dnssec_signing_policy || '—',
     _k: `${r.fqdn ?? ''}|${i}`,
@@ -668,7 +681,7 @@ function DnssecHealth({ panelId, dnssec, signed: last, failed: failedNow }) {
 
   const columns = [
     { key: 'fqdn', label: 'Zone', mono: true, grow: true, render: itemCell('zone', (r) => ({ id: r.id }), { mono: true }) },
-    { key: 'view', label: 'View', mono: true, maxCh: 22 }, // measured: opaque resource path overflows the card; cap it
+    { key: 'view', label: 'View', maxCh: 22 },
     { key: 'dnssec_signing_policy', label: 'Signing rule' },
   ]
 

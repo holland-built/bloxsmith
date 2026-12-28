@@ -71,9 +71,8 @@ test.describe('a service the tenant does not own', () => {
     // ...and something on screen says so, naming the service, never a count.
     const rows = hiddenRow(page);
     await page.getByRole('tab', { name: /^Traffic/ }).click();
-    await expect(rows).toHaveCount(2);
-    await expect(rows.first()).toContainText('1 panel hidden');
-    await expect(rows.last()).toContainText('3 panels hidden');
+    await expect(rows).toHaveCount(1);
+    await expect(rows.first()).toContainText('4 panels hidden');
     await expect(rows.first()).toContainText('no DNS service detected');
 
     await page.getByRole('tab', { name: /^Zones/ }).click();
@@ -209,7 +208,7 @@ test.describe('fail open — every non-authoritative answer hides nothing', () =
     await expect(hiddenRow(page)).toHaveCount(0);
     // And once it lands, the panels do hide — proving the wait above was the
     // in-flight state and not a broken route.
-    await expect(hiddenRow(page)).toHaveCount(2, { timeout: 10000 });
+    await expect(hiddenRow(page)).toHaveCount(1, { timeout: 10000 });
   });
 
   test('a 500 from the inventory route hides nothing', async ({ page }) => {

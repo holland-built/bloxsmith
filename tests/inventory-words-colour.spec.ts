@@ -70,9 +70,8 @@ for (const theme of ['dark', 'light']) {
       const n = panel(page, 'dns-zone-kpis').locator('.dns-kind-n').first();
       await expect(n).toBeVisible({ timeout: 20_000 });
       expect(await n.evaluate((el) => getComputedStyle(el).color)).toBe(await computed(page, 'color', 'var(--color-warn)'));
-      const row = panel(page, 'dns-zones').locator('tbody tr').filter({ hasText: 'other.example' });
       await page.getByRole('tab', { name: /^Zones/ }).click();
-      const said = row.getByText('Cache time too short', { exact: true });
+      const said = panel(page, 'dns-zones').getByRole('button', { name: 'Cache time too short' });
       expect(await said.evaluate((el) => getComputedStyle(el).color)).toBe(await computed(page, 'color', 'var(--color-warn)'));
     });
 

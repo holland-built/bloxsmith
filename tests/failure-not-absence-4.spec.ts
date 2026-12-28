@@ -450,29 +450,24 @@ test.describe('DNS → zone table (zone with ttl:null)', () => {
   const ZONES = [
     { fqdn: 'no-authority.example.com', view: 'default', records: 4, ttl: null, neg_ttl: null, issues: null, anomaly: null },
     { fqdn: 'checked.example.com', view: 'default', records: 7, ttl: 3600, neg_ttl: 900, issues: [], anomaly: false },
-    // A third, genuinely-flagged zone: DataTable auto-hides a column whose
-    // non-empty cells are all identical, so a two-row fixture would drop the
-    // Issues column entirely and the assertions below would grade nothing.
     { fqdn: 'lowttl.example.com', view: 'default', records: 2, ttl: 30, neg_ttl: 900, issues: ['TTL Too Low'], anomaly: false },
   ];
 
-  test('an unpublished TTL renders "—" and is not counted as a checked zone', async ({ page }) => {
+  test('an unpublished TTL renders "Not set" and is not counted as a checked zone', async ({ page }) => {
     await page.route('**/api/data*', (route) => fulfillJson(route, dataPayload({ zones: ZONES })));
     await page.goto('/#dns');
 
-    // One list since UX round 5: the cache time is a column.
     const table = page.locator('[data-panel-id="dns-zones"]');
-    const cacheTime = (row: typeof table) => row.locator('td').nth(3);
-    const unknown = table.locator('tbody tr', { hasText: 'no-authority.example.com' });
-    await expect(unknown).toContainText(/not checked/i);
-    // 3600 (shown as "1 hour" since GUI audit R3-B4) was the invented default this fix removed.
-    await expect(unknown).not.toContainText('1 hour');
-    await expect(cacheTime(unknown)).toHaveText('Not set');
+    const details = table.locator('.group-details');
+    await table.getByLabel('Filter zones').fill('example.com');
+    await table.locator('[data-list-row]', { hasText: 'no-authority.example.com' }).first().getByRole('button').click();
+    await expect(details).toContainText(/not checked/i);
+    await expect(details).not.toContainText('1 hour');
+    await expect(details).toContainText('Not set');
 
-    const checked = table.locator('tbody tr', { hasText: /^checked\.example\.com/ });
-    await expect(checked).toContainText('1 hour');
-    await expect(checked).not.toContainText(/not checked/i);
-    await expect(cacheTime(checked)).toHaveText('1 hour');
+    await table.locator('[data-list-row]', { hasText: /^checked\.example\.com/ }).getByRole('button').click();
+    await expect(details).toContainText('1 hour');
+    await expect(details).not.toContainText(/not checked/i);
 
     // The verdict must name the population it actually covers: 3 zones, only
     // 2 of them examined. The headline says so, and Zone Counts counts the

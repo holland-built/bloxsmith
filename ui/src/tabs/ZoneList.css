@@ -1,28 +1,10 @@
-.quick-zones { font-size:var(--text-body);line-height:22px; margin-bottom:28px }
-.zone-bar { display:flex; align-items:center; gap:16px; margin-bottom:16px; color:var(--color-muted) }
-.zone-bar input { width:320px; height:36px; padding:0 12px; border:1px solid var(--color-field-border); border-radius:10px; color:inherit }
-.zone-bar span { margin-right:auto }
-.quick-zones table { width:100%; border-collapse:separate; border-spacing:0; border:1px solid var(--color-card-border); border-radius:12px; overflow:hidden }
-.quick-zones th { text-align:left; font-weight:500; color:var(--color-muted); font-size:var(--text-copy); padding:10px 16px; background:var(--color-card,#f5f5f7) }
-.quick-zones td { padding:11px 16px; border-top:1px solid var(--color-card-border); vertical-align:middle }
-.quick-zones th:nth-last-child(2), .quick-zones tr:not(.zone-panel) > td:nth-last-child(2) { text-align:right }
-.quick-zones[data-records] :is(th,tr:not(.zone-panel) > td):nth-child(3) { text-align:right; font-variant-numeric:tabular-nums }
-.quick-zones tr:not(.zone-panel) > td:last-child { width:1%; text-align:right }
-.quick-zones td:first-child a, .quick-zones td:last-child > :is(a,button) { font-weight:500 }
-.quick-zones td:last-child > :is(a,button) { white-space:nowrap }
-/* A long zone name wraps in its column, which keeps room for an ordinary one. */
-.quick-zones tr:not(.zone-panel) > td:first-child { min-width:15rem; overflow-wrap:anywhere }
-.quick-zones tr:not(.zone-panel) > td:last-child { white-space:nowrap }
-.quick-zones :is(a,td > button,p > button) { color:var(--color-link); cursor:pointer }
-.quick-zones td > button:disabled { opacity:.55; cursor:default }
-.quick-zones .selected, .quick-zones .zone-panel { background:color-mix(in srgb,var(--color-muted) 5%,transparent) }
-.quick-zones .zone-panel td { padding:0 16px 16px; border-top:0 }
-.quick-zones > p { font-size:var(--text-copy); margin-top:12px; color:var(--color-muted) }
-.quick-zones > p + p { margin-top:6px }
-@media (max-width: 1100px) { .quick-zones :is(td,th) { padding-inline: 8px; } }
-@media (max-width: 900px) {
-  .zone-bar { flex-wrap: wrap; gap: 10px; }
-  .zone-bar input { max-width: 100%; min-width: 0; }
-  .quick-zones :is(td,th) { overflow-wrap: anywhere; }
-  .quick-zones td:first-child a { white-space: normal; }
-}
+.quick-zones { margin-bottom:28px }
+.quick-zones .zone-links { display:flex; gap:16px; margin-top:12px; font-size:var(--text-copy) }
+.quick-zones :is(.zone-links, .zone-bar, dd, .list-status) :is(a, button) { color:var(--color-link); cursor:pointer }
+.quick-zones .group-details > a, .quick-zones dd a { display:block; margin-top:6px }
+.quick-zones .inline-change.add-record fieldset { grid-template-columns:minmax(0,1fr) }
+.quick-zones .group-body { align-items:stretch }
+.quick-zones .group-bottom { background:var(--color-fill-quiet); color:var(--color-muted); font-size:var(--text-copy) }
+.quick-zones .group-list .group-bottom td button[aria-expanded] { color:var(--color-link) }
+.quick-zones .group-list tr > :last-child:not(:first-child) { width:25%; white-space:normal }
+.quick-zones .group-bar { flex-wrap:wrap }

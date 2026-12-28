@@ -70,9 +70,9 @@ const openReturn = async (page: Page) => {
 test('a zone\'s records: 1 click from the zone list', async ({ page }) => {
   await world(page);
   await page.goto('/#dns');
-  // The name is the one way in: no second link beside it.
+  // The first problem's details already show the link to its records.
   await expect(page.locator('.quick-zones').getByText('View records')).toHaveCount(0);
-  await page.locator('.quick-zones').getByRole('link', { name: 'corp.example.com', exact: true }).click();
+  await page.locator('.quick-zones .group-details').getByRole('link', { name: 'See its records' }).click();
   await expect(page.locator('[data-record-row]')).toContainText('192.0.2.44');
   expect(await clicks(page)).toBe(1);
   // One short line, and the rest in a closed fold.
@@ -137,7 +137,7 @@ test('add another type of record: 2 clicks, and the arrow keys pick the type too
 for (const [from, at, n] of [['the zone\'s page', ZONE_AT, 2], ['the zone list', '/#dns', 3]] as const) {
   const openRow = async (page: Page) => {
     await page.goto(at);
-    if (at === '/#dns') await page.locator('.quick-zones').getByRole('link', { name: 'corp.example.com', exact: true }).click();
+    if (at === '/#dns') await page.locator('.quick-zones .group-details').getByRole('link', { name: 'See its records' }).click();
     const row = page.locator('[data-record-row]');
     await button(row, 'Edit or delete').click();
     await expect(row.getByLabel('Value')).toBeFocused();

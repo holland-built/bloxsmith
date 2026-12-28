@@ -141,6 +141,12 @@ for (const id of HAS_FIXTURES) {
     const fx = await installFixtures(page, id);
     await page.goto(id === 'dossier' ? `/#${DOSSIER_QUERY}` : `/#${id}`);
     const main = await readyMain(page);
+    if (id === 'dns') {
+      // The failures read starts on the first visit to Traffic.
+      await main.getByRole('tab', { name: 'Traffic' }).click();
+      await expect(main.getByRole('button', { name: '2 names under baseline.example' })).toBeVisible();
+      await main.getByRole('tab', { name: 'Zones' }).click();
+    }
     if (id === 'overview') {
       await expect(main.locator('.ov-status')).toHaveAttribute('data-verdict', 'need');
       // The five baseline changes are by automated accounts, so one folded line.

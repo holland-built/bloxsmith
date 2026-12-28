@@ -104,7 +104,8 @@ test.describe('DNS tab on a narrowed /api/data', () => {
     });
     await page.goto('/#dns');
     const table = page.locator('[data-panel-id="dns-zones"]');
-    await expect(table.locator('tbody tr', { hasText: 'narrowed.example.com' })).toBeVisible();
+    await table.getByLabel('Filter zones').fill('narrowed');
+    await expect(table.locator('[data-list-row]', { hasText: 'narrowed.example.com' })).toBeVisible();
     expect(narrowedUrls.some((u) => new URL(u).searchParams.get('only') === 'zones')).toBe(true);
   });
 });
