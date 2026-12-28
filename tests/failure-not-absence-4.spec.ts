@@ -177,7 +177,7 @@ test.describe('Overview → Needs a look (/api/incidents down)', () => {
     await page.goto('/#incidents');
 
     const findings = page.getByRole('region', { name: 'Needs a look' });
-    await expect(findings).toContainText('Incidents not checked');
+    await expect(findings).toContainText('Problem list not checked');
     await expect(findings).not.toContainText(/Critical 0|High 0|Medium 0|Low 0/);
     await expect(findings).not.toContainText(/0 findings|All clear/);
   });

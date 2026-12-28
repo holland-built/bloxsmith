@@ -66,7 +66,7 @@ test('C7 C12: Incidents failure starts in plain words and the pill matches other
   await fail(page, '**/api/incidents');
   await page.goto('/#incidents');
   await openOverviewDetails(page);
-  await expect(page.locator('[data-beside]')).toContainText('Incidents not checked');
+  await expect(page.locator('[data-beside]')).toContainText('Problem list not checked');
   await expect(page.locator('[data-failed-source="incidents"]')).toContainText('Incidents could not be read');
   const text = await page.locator('main').innerText();
   expect(text).not.toContain('could not load incidents');

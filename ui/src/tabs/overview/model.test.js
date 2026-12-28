@@ -644,10 +644,10 @@ test('Overview heading says Checking while reads are on their way, never 0 or a 
 
 test('Overview heading names every read that failed and never calls it fine', async () => {
   const { headingWords } = await import('./model.js')
-  const board = { reading: false, sources: [{ title: 'Inventory', state: 'ok' }, { title: 'Security', state: 'failed' }, { title: 'Problem checks', state: 'partial' }], inventory: {}, data: {} }
+  const board = { reading: false, sources: [{ title: 'Inventory', state: 'ok' }, { title: 'Security', state: 'failed' }, { title: 'Problem list', state: 'partial' }], inventory: {}, data: {} }
   const h = headingWords({ board, rows: [], clear: true, licenses: { data: { licenses: [] } }, summary: '3 zones' })
   assert.equal(h.title, 'Not fully checked')
-  assert.equal(h.beside, 'Security not checked · Problem checks not fully checked')
+  assert.equal(h.beside, 'Security not checked · Problem list not fully checked')
   const down = headingWords({ board: { ...board, sources: [] }, rows: [{}, {}], clear: false, licenses: { loading: false, data: null }, summary: '3 zones' })
   assert.equal(down.title, '2 things need you')
   assert.equal(down.beside, 'Licenses not checked')

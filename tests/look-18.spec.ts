@@ -233,7 +233,7 @@ test('review 1: identical requests have separate Seen marks across views, refres
   await world(page, hub([twin, twin, other]));
   await open(page);
   await panel(page).getByLabel('Group by').selectOption({ label: 'Name' });
-  await panel(page).getByRole('button', { name: 'twin.example', exact: true }).click();
+  // The only group on the list is open by itself.
   await expect(rows(page)).toHaveCount(3);
   for (let i = 0; i < 3; i++) {
     await rows(page).nth(i).getByRole('button').click();

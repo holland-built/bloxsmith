@@ -36,7 +36,7 @@ test('a capped list names the loaded count and keeps its problems visible', asyn
   await page.goto('/#incidents');
   const list = page.getByRole('region', { name: 'Needs a look' });
   await expect(list.locator('[data-beside]')).toContainText('Showing 2 of 40 findings');
-  await expect(list).toContainText(/Incidents.*not fully checked/);
+  await expect(list).toContainText(/Problem list.*not fully checked/);
   await expect(list.locator('[data-problem^="signals:subnet-utilization:"]')).toHaveCount(2);
   await expect(list).not.toContainText(/All clear|0 problems/);
 });

@@ -162,10 +162,10 @@ export default function GroupedList({ place, rows, found, choices, needs, quiet,
         </tbody>
         {foot && <tfoot><tr><td colSpan={3}>{foot}</td></tr></tfoot>}
       </table>}</div>
-      {selected && <aside className="group-details">
+      {selected && <aside className="group-details"><div>
         <button type="button" className="group-close" aria-label="Close details" disabled={disabled} onClick={close}>Close</button>
         {detail(selected)}
-      </aside>}
+      </div></aside>}
     </div>
   </div>
 }

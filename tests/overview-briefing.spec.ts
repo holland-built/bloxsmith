@@ -184,7 +184,7 @@ test('incidents built from a failed feed do not read as all healthy', async ({ p
   await page.route('**/api/incidents', (r) => json(r, { incidents: [], signals: [], signals_total: 0, signals_truncated: false, _meta: { subnets: 'error', zones: 'ok', leases: 'ok' }, signals_degraded: true, snoozes: {} }));
   await page.addInitScript(() => { localStorage.setItem('overview.Charts', 'open'); localStorage.setItem('overview.Details', 'open'); });
   await page.goto('/#overview');
-  await expect(beside(page)).toHaveText('DNS, DHCP, IPAM, and Problem checks not fully checked · Could not read subnets.', { timeout: 20_000 });
+  await expect(beside(page)).toHaveText('DNS, DHCP, IPAM, and Problem list not fully checked · Could not read subnets.', { timeout: 20_000 });
   await expect(verdict(page)).toContainText('Not fully checked');
 });
 

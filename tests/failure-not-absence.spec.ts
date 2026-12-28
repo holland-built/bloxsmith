@@ -81,7 +81,7 @@ test.describe('Needs a look (signals_degraded)', () => {
     await page.route('**/api/incidents*', (route) => fulfillJson(route, DEGRADED));
     await page.goto('/#incidents');
     const card = page.getByRole('region', { name: 'Needs a look' });
-    await expect(card.locator('[data-beside]')).toContainText(/Incidents.*not fully checked/i);
+    await expect(card.locator('[data-beside]')).toContainText(/Problem list.*not fully checked/i);
     await expect(card).toContainText('Could not read subnets.');
     await expect(card.getByText(/0 findings|all clear/i)).toHaveCount(0);
   });

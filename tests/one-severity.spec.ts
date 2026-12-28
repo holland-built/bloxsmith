@@ -38,6 +38,9 @@ test('a host whose status is ok is online: not Other on Infra', async ({ page })
 
 test('the expanded problem gives the same severity as the row', async ({ page }) => {
   await page.goto('/#incidents');
+  // The order settles once every reading is in.
+  await expect(page.getByRole('region', { name: 'Needs a look' }).getByRole('status')).toContainText('problems');
+  await page.waitForLoadState('networkidle');
   const row = page.locator('[data-problem]').filter({ hasText: 'Critical,' }).first();
   await row.locator('th button').click();
   await expect(row.locator('.ov-problem-detail p')).toContainText('Critical');

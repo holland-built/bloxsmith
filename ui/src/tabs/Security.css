@@ -1,11 +1,11 @@
 .sec-calm { font-size: var(--text-body); line-height: 22px; margin-bottom: 12px }
 .sec-requests .hist-days { flex-wrap:wrap; margin-bottom:12px }
 .sec-requests :is(p, .sec-others, [data-sec-summary]) button, .sec-requests a { color:var(--color-link); cursor:pointer }
-.sec-requests .group-details > p { margin-top:12px }
-.sec-requests .group-details > p button { font-weight:600 }
+.sec-requests .group-details > div > p { margin-top:12px }
+.sec-requests .group-details > div > p button { font-weight:600 }
 .sec-page .group-body > div > table > :is(thead,tbody) > tr > :last-child:not(:first-child) { width:15% }
 .sec-page .group-list tfoot > tr > td { background:var(--color-fill-quiet) }
-.sec-page .group-list tfoot button { color:var(--color-link); font-weight:600 }
+.sec-page .group-list tfoot td button[aria-expanded]:not(:disabled) { color:var(--color-link); font-weight:600 }
 .sec-calm :is(a, button:not(.sec-block, [aria-pressed]):not([class*="ax-"])), .sec-other button { color: var(--color-link); cursor: pointer; background: none; border: 0; padding: 0; font: inherit }
 .sec-calm a { text-decoration: none }
 .sec-calm a:hover, .sec-other button:hover { text-decoration: underline }

@@ -84,6 +84,20 @@ export function useListReturn(params, ready) {
     if (y == null) return
     mark({ listY: undefined })
     window.scrollTo(0, y)
+    if (window.scrollY >= y - 1) return
+    // The rest of the page is still being drawn, so it is not tall enough yet.
+    // Try again as it grows, until it fits, somebody moves, or 5 seconds pass.
+    const grows = new ResizeObserver(() => { window.scrollTo(0, y); if (window.scrollY >= y - 1) stop() })
+    const moves = ['wheel', 'touchstart', 'pointerdown', 'keydown']
+    const late = setTimeout(stop, 5000)
+    function stop() {
+      clearTimeout(late)
+      grows.disconnect()
+      moves.forEach((m) => window.removeEventListener(m, stop, true))
+    }
+    moves.forEach((m) => window.addEventListener(m, stop, true))
+    grows.observe(document.body)
+    return stop
   }, [params, ready])
 }
 

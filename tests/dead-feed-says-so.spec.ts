@@ -35,7 +35,7 @@ test('Incidents: a dead incidents feed says so in Needs a look', async ({ page }
   await page.goto('/#incidents');
   const block = page.getByRole('region', { name: 'Needs a look' });
   await expect(block).toBeVisible({ timeout: 20_000 });
-  await expect(block).toContainText("Incidents not checked");
+  await expect(block).toContainText("Problem list not checked");
   await expect(page.getByText('failed to load incidents')).toHaveCount(0);
 });
 

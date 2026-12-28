@@ -79,7 +79,7 @@ test.describe('Incidents', () => {
     await fail(page, '**/api/incidents*');
     await page.goto('/#incidents');
     const card = page.getByRole('region', { name: 'Needs a look' });
-    await expect(card).toContainText('Incidents not checked');
+    await expect(card).toContainText('Problem list not checked');
     await expect(card).not.toContainText(/0 findings|All clear/);
   });
 
@@ -88,7 +88,7 @@ test.describe('Incidents', () => {
     await fail(page, '**/api/incidents*');
     await page.goto('/#incidents');
     const card = page.getByRole('region', { name: 'Needs a look' });
-    await expect(card).toContainText('Incidents not checked');
+    await expect(card).toContainText('Problem list not checked');
     await expect(card.getByLabel('Severity')).toHaveCount(0);
     await expect(card).not.toContainText(/No findings|Critical 0/);
   });
