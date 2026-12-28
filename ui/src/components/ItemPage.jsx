@@ -7,8 +7,9 @@ import { heldState, holdFirst, holdNext, NOTHING_HELD } from '../lib/itemPaging.
 import { distinctHrefs, ITEM_WORDS, itemHref, itemParent, rowPrint } from '../lib/itemHref.js'
 import { PageTitle } from './kit.jsx'
 import { DASH } from '../lib/measured.js'
-import { formatTime, formatWhen } from '../lib/dates.js'
+import { formatTime, formatWhen, problemTimeLine } from '../lib/dates.js'
 import { fullWord, networkUse } from '../lib/networkUse.js'
+import { UTIL_WARN } from '../lib/utilBands.js'
 import { signingWord, hasZoneKeys } from '../lib/zoneSigning.js'
 import ZoneKeys from './ZoneKeys.jsx'
 import ViaLine from './ViaLine.jsx'
@@ -22,6 +23,8 @@ import RowMenu from './RowMenu.jsx'
 import { deleteEntry } from '../lib/deleteWords.js'
 import HostConfigViewer from './HostConfigViewer.jsx'
 import { hostWord, loadWarnings, troubleshootHost } from '../lib/hostTriage.js'
+import { offlineTime } from '../lib/serverRows.js'
+import { oldest } from '../lib/inboxRows.js'
 import { cacheTime, ISSUE_WHY, issueWord } from '../lib/plainWords.js'
 import { hasIssues, ttlChecked, ttlValue } from '../lib/dnsRows.js'
 import { PROBLEM_SEV } from '../lib/severity.js'
@@ -134,11 +137,16 @@ function ServerFacts({ r, name, checked }) {
   const warnings = loadWarnings(model.load, triage.data?.thresholds)
   const facts = details('server', r).map(([name, value]) => name === 'Status' && warnings.length
     ? [name, <span key="s" className="text-warn" data-server-warning="">{[value, ...warnings].filter(Boolean).join(' · ')}</span>] : [name, value])
+  // Under the state: how long, when there is a true time or it is offline without one.
+  const off = offlineTime({ status: r.composite_status || r.connectivity_monitor?.status, offline_since: r.offline_since })
+  const warned = warnings.length ? problemTimeLine({ seen: oldest([model.load.cpu, model.load.memory].map((v) => v.first_seen)) }) : ''
+  facts.splice(1, 0, ...(off ? [['Offline for', `${off.long}${off.long === 'Not known' ? '. ' : ', '}${off.small}`]] : []), ...(warned ? [['Warning for', warned]] : []))
   const loadRows = [['CPU', model.load.cpu], ['Memory', model.load.memory]].filter(([, v]) => v.value != null).map(([name, v]) => [name, v.text])
   const stopped = model.services.rows
+  const stoppedFor = (s) => (s.first_seen ? `, ${problemTimeLine({ seen: s.first_seen })}` : '')
   const serviceText = (services.loading && !services.data) || (triage.loading && !triage.data) ? 'Checking…'
     : model.services.state === 'error' ? <span className="text-muted font-normal">Not checked</span>
-      : stopped.length ? stopped.map((s) => `${s.name}${s.state === 'unknown' ? ' (status not reported)' : ''}`).join(', ') : 'None reported'
+      : stopped.length ? stopped.map((s) => `${s.name}${s.state === 'unknown' ? ' (status not reported)' : ''}${stoppedFor(s)}`).join(', ') : 'None reported'
   return (
     <div className="item-card" data-server-facts="">
       <DetailList near rows={[...facts, ...loadRows, ['Last checked', checked], ['Services not running', serviceText]]} />
@@ -172,7 +180,7 @@ function ZonePage({ r, name, checked }) {
       <dl className="zone-line text-copy" data-zone-line="">
         <div><dt>DNS view</dt><dd>{view || 'Not known'}</dd></div>
         <div><dt>DNSSEC</dt><dd>{signingWord(r.dnssec_status)}</dd></div>
-        <div><dt>Issues</dt><dd>{hasIssues(r) ? <span style={{ color: ZONE_ISSUE_COLOR }}>{r.issues.map(issueWord).join(', ')}</span> : ttlChecked(r) ? 'None' : 'Not checked'}</dd></div>
+        <div><dt>Issues</dt><dd>{hasIssues(r) ? <span style={{ color: ZONE_ISSUE_COLOR }}>{r.issues.map(issueWord).join(', ')} <small className="text-muted font-normal"><OpenFor id={r.id} /></small></span> : ttlChecked(r) ? 'None' : 'Not checked'}</dd></div>
       </dl>
       {!gone && <details className="zone-settings" data-zone-settings="">
         <summary>Zone settings</summary>
@@ -294,12 +302,21 @@ export function AddressesLeft({ name, use }) {
 
 const siteOf = (t) => (t && typeof t === 'object' ? [t.site, t.Site, t.location].find((v) => typeof v === 'string' && v.trim()) : null) || null
 
+// How long the problem on this item has been open, from Bloxsmith's own record of
+// it on Incidents: Infoblox gives no time for a full network or a zone's settings.
+function OpenFor({ id, none = null }) {
+  const { data, loading } = useApi('/api/incidents')
+  const found = data?.signals?.find((s) => s.entity_id === id && !s.first_seen_unknown)
+  return problemTimeLine({ seen: found?.detected_at }) || (none && (loading && !data ? 'Checking…' : none))
+}
+
 // What is known about one network. `rest` adds the facts its own page has room for.
 function networkFacts(r, checked, rest) {
   const use = networkUse(r.utilization)
   return [
     ...(rest ? [['Name', r.name]] : []),
     ['Network use', use.pct === null ? null : `${use.pct}% full`],
+    ...(rest && use.pct >= UTIL_WARN ? [[`Over ${UTIL_WARN}% full for`, <OpenFor key="open" id={r.id} none="Not known" />]] : []),
     // A site is the site (or location) tag, as the server reads it for a site's page.
     ...(rest ? [['Site', siteOf(r.tags) ? <ItemLink key="site" kind="site" value={siteOf(r.tags)}>{siteOf(r.tags)}</ItemLink> : null]] : []),
     ['IP space', r.space ? <ItemLink key="space" kind="space" value={r.space_name || r.space} id={r.space}>{r.space_name || r.space}</ItemLink> : null],

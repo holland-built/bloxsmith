@@ -248,7 +248,7 @@ export const PANEL_HELP = {
   },
   'infra-host-inventory': {
     what: 'Every server that loaded, with the state it is in, its site, its address and what type of server it is.',
-    look: 'Servers with a problem come first until you press a heading. A warning, such as high memory, is counted apart from the servers that are not online.',
+    look: 'The longest offline come first until you press a heading, then other problems. A warning, such as high memory, is counted apart from offline servers.',
   },
 
   // ---- Assets ----

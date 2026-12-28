@@ -18,7 +18,8 @@ import { statusBucket } from '../lib/statusBucket.js'
 import { isWaiting } from '../lib/statusBucket.js'
 import { useSavedChartPanels } from '../components/useSavedChartPanels.jsx'
 import ServerList from './ServerList.jsx'
-import { formatWhen } from '../lib/dates.js'
+import { formatWhen, problemTimeLine } from '../lib/dates.js'
+import { oldest } from '../lib/inboxRows.js'
 // Overview.css: the pill the Updated label wears (ov-pill, ov-live).
 import './Overview.css'
 import { staleText } from '../lib/staleRead.js'
@@ -238,6 +239,8 @@ const SERVICE_DOWN_COLUMNS = [
   { key: 'name', label: 'Service', grow: true },
   { key: 'state', label: 'State', badge: true, render: (v) => renderStatus(v || 'unknown') },
 ]
+// Infoblox gives no time for a service, so this is when Bloxsmith first noticed.
+const SERVICE_SEEN = { key: 'first_seen', label: 'Not running for', render: (v) => problemTimeLine({ seen: v }) || 'Not known' }
 
 // What the list can honestly say. Only a complete read may say none are down.
 function servicesDownLine(service, feed) {
@@ -288,7 +291,7 @@ function ServicesDown({ service, feed }) {
       {view.state === 'loading' && <div className="mt-2"><Skeleton h={120} /></div>}
       {view.state === 'ok' && (
         <div className="mt-2.5">
-          <DataTable rows={rows} columns={SERVICE_DOWN_COLUMNS} maxHeight={420} rowCap={500} stickyHeader rowKey={(r, i) => `${r.name}|${i}`} />
+          <DataTable rows={rows} columns={rows.some((r) => r.first_seen) ? [...SERVICE_DOWN_COLUMNS, SERVICE_SEEN] : SERVICE_DOWN_COLUMNS} maxHeight={420} rowCap={500} stickyHeader rowKey={(r, i) => `${r.name}|${i}`} />
         </div>
       )}
     </section>
@@ -485,17 +488,18 @@ function ServiceHealth({ panelId, feed }) {
         <Empty>No services found</Empty>
       ) : (
         <div className="flex flex-col gap-2 mt-1">
-          {rows.map((b) => (
-            <div key={b.name} className="flex items-center justify-between gap-2 py-1.5">
+          {rows.map((b) => {
+            const lasted = problemTimeLine({ seen: oldest((b.not_running ?? []).map((s) => s.first_seen)) })
+            return <div key={b.name} className="flex items-center justify-between gap-2 py-1.5">
               <span className="text-copy font-medium text-txt">{b.name}</span>
               <div className="flex items-center gap-2 min-w-0">
-                <span className="text-note text-muted truncate" title={b.reason || undefined}>{b.meta}</span>
+                <span className="text-note text-muted truncate text-right" title={b.reason || undefined}>{b.meta}{lasted && <span className="block">{lasted}</span>}</span>
                 <span className="inline-block rounded-full px-2.5 py-0.5 text-note font-medium whitespace-nowrap" style={pill(b.status)}>
                   {plainStatus(b.statusLabel)}
                 </span>
               </div>
             </div>
-          ))}
+          })}
         </div>
       )}
     </>

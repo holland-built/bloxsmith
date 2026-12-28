@@ -35,7 +35,7 @@ function hostServices(host, feed, hosts, complete = true) {
   for (const bucket of feed?.data ?? []) {
     for (const service of bucket.not_running ?? []) {
       if (runsOn(host, service, hosts, complete)) {
-        rows.push({ name: words(service.name) || bucket.name, state: words(service.state) || 'unknown' })
+        rows.push({ name: words(service.name) || bucket.name, state: words(service.state) || 'unknown', ...(service.first_seen && { first_seen: service.first_seen }) })
       }
     }
   }
@@ -70,7 +70,7 @@ function hostLoad(host, feed, hosts) {
   for (const row of feed?.data?.metrics ?? []) {
     if (!matchesMetric(host, row, hosts)) continue
     const key = { host_cpu: 'cpu', host_memory: 'memory' }[row.metric_name]
-    if (key) load[key] = percentage(typeof row.avg_value === 'number' && Number.isFinite(row.avg_value) ? row.avg_value : null)
+    if (key) load[key] = { ...percentage(typeof row.avg_value === 'number' && Number.isFinite(row.avg_value) ? row.avg_value : null), ...(row.first_seen && { first_seen: row.first_seen }) }
   }
   return load
 }

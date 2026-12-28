@@ -246,6 +246,7 @@ const (
 	firstSeenGraceS     = 15 * 60      // flap-protection window (server.py:2473)
 	firstSeenRetentionS = 24 * 60 * 60 // prune entries older than this (2474)
 	firstSeenEntitySep  = "\x00"       // "{category}\x00{entity_id}" key (2622)
+	firstSeenGroupSep   = "\x01"       // "{group}\x01" in front of the keys of one StampFirstSeenIn group
 	firstSeenFlushS     = 60           // rewrite at least this often while records are open
 )
 
@@ -296,6 +297,19 @@ func (s *Store) firstSeenLoad() (m map[string]map[string]float64, ok bool) {
 // lag on disk, by at most firstSeenFlushS, which matters only across a restart
 // and is well inside the 15-minute grace window those times are compared with.
 func (s *Store) StampFirstSeen(signals []map[string]any) []map[string]any {
+	return s.StampFirstSeenIn("", signals)
+}
+
+// StampFirstSeenIn is StampFirstSeen for one feed of its own. The rules above
+// ask when the signals were last polled, so a feed another page reads at another
+// pace keeps its own "last_poll" and its own records: a poll of one group
+// never ages or prunes another's. Call it only with a read that succeeded.
+func (s *Store) StampFirstSeenIn(group string, signals []map[string]any) []map[string]any {
+	prefix := ""
+	if group != "" {
+		prefix = group + firstSeenGroupSep
+	}
+	metaKey := prefix + firstSeenMeta
 	s.fsMu.Lock()
 	defer s.fsMu.Unlock()
 
@@ -329,7 +343,7 @@ func (s *Store) StampFirstSeen(signals []map[string]any) []map[string]any {
 		return signals
 	}
 	n := now()
-	meta := store[firstSeenMeta]
+	meta := store[metaKey]
 	lastPoll := 0.0
 	if meta != nil {
 		lastPoll = meta["last_poll"]
@@ -338,7 +352,7 @@ func (s *Store) StampFirstSeen(signals []map[string]any) []map[string]any {
 
 	changed := false // a record started or was pruned
 	for _, sig := range signals {
-		key := str(sig, "category") + firstSeenEntitySep + str(sig, "entity_id")
+		key := prefix + str(sig, "category") + firstSeenEntitySep + str(sig, "entity_id")
 		rec := store[key]
 		stillOpen := rec != nil && (weWereAway || (n-rec["last"]) <= firstSeenGraceS)
 		if stillOpen {
@@ -353,12 +367,13 @@ func (s *Store) StampFirstSeen(signals []map[string]any) []map[string]any {
 
 	cutoff := n - firstSeenRetentionS
 	for k, v := range store {
-		if k != firstSeenMeta && v["last"] < cutoff {
+		own := prefix != "" && strings.HasPrefix(k, prefix) || prefix == "" && !strings.Contains(k, firstSeenGroupSep)
+		if own && k != metaKey && v["last"] < cutoff {
 			delete(store, k)
 			changed = true
 		}
 	}
-	store[firstSeenMeta] = map[string]float64{"last_poll": n}
+	store[metaKey] = map[string]float64{"last_poll": n}
 	if !changed && n-s.fsWroteAt < firstSeenFlushS {
 		s.fsMem = store
 		return signals

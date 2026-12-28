@@ -181,12 +181,20 @@ func (s *Service) HealthReport(ctx context.Context) HealthReportModel {
 			status = "unknown"
 			unknownStatus++
 		}
+		// "error" with a lost connection is offline (HostState).
+		state, since := HostState(h)
+		if status == "error" {
+			status = state
+		}
 		if status != "online" && status != "active" && status != "unknown" {
 			notOnline++
 		}
 		member := map[string]any{"id": getStr(h["id"]), "name": getStr(h["display_name"]), "status": status,
 			"grid": getStr(tags["host/grid_name"]), "gridmaster_ip": getStr(tags["host/gridmaster_ip"]), "role": getStr(tags["host/nios_role"]),
 			"ha_pair": getStr(tags["host/ha_pair"]), "version": getStr(h["host_version"]), "ip_address": getStr(h["ip_address"]), "nat_ip": getStr(h["nat_ip"]), "location": h["location"]}
+		if since != "" {
+			member["offline_since"] = since
+		}
 		members = append(members, member)
 		if member["grid"] == "" {
 			unnamedGrid++

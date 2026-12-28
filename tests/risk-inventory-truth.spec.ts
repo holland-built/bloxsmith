@@ -307,7 +307,8 @@ test.describe('Infra', () => {
     const table = panel(page, 'infra-host-inventory');
     await expect(table.getByText('baseline-nios-x-east')).toBeVisible();
     const chips = (await table.locator('tbody td:nth-child(2)').allTextContents()).map((t) => t.trim());
-    expect([...new Set(chips)].sort()).toEqual(['Active', 'Not online', 'Unknown']);
+    expect([...new Set(chips)].sort()).toEqual(['Active', 'Offline', 'Unknown']);
+    // The chart's Not online also holds servers in error, so it is not called Offline.
     await page.getByRole('tab', { name: /^Health/ }).click();
     const legend = panel(page, 'infra-host-status');
     for (const w of ['Active', 'Review', 'Not online']) await expect(legend.locator('.chart-split-item', { hasText: w })).toHaveText(`1${w}33%`);

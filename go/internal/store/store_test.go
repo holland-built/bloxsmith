@@ -197,3 +197,32 @@ func TestViewsList_OneUndecodableFile_FailureSurfaced(t *testing.T) {
 		t.Fatalf("must not hand back a partial views list alongside the error, got %v", out)
 	}
 }
+
+// A feed read at another pace keeps its own clock: polling one group must not
+// make another group's problem look new, or prune it.
+func TestStampFirstSeenIn_GroupsKeepTheirOwnClock(t *testing.T) {
+	s := newTestStore(t)
+	n := now()
+	first := n - 5*24*3600
+	last := n - 2*24*3600 // the syncs page was last open two days ago
+	const sep = firstSeenGroupSep
+	b, _ := json.Marshal(map[string]map[string]float64{
+		"syncs|a" + sep + "syncs" + firstSeenEntitySep + "ad-one": {"first": first, "last": last},
+		"syncs|a" + sep + firstSeenMeta:                           {"last_poll": last},
+		firstSeenMeta:                                             {"last_poll": n - 5},
+	})
+	if err := os.MkdirAll(filepath.Dir(s.firstSeenFile()), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(s.firstSeenFile(), b, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	s.StampFirstSeen([]map[string]any{sig("dns", "e1")})
+	if got := s.StampFirstSeenIn("syncs|a", []map[string]any{sig("syncs", "ad-one")})[0]["detected_at"]; got != first {
+		t.Fatalf("first seen = %v, want %v", got, first)
+	}
+	// Another account's sync of the same name is not this one.
+	if got := s.StampFirstSeenIn("syncs|b", []map[string]any{sig("syncs", "ad-one")})[0]["detected_at"]; got == first {
+		t.Fatal("one account's record was used for another")
+	}
+}

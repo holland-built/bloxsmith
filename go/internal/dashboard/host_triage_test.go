@@ -50,7 +50,7 @@ func TestHostTriage_GroupsThresholdsAndSingleRead(t *testing.T) {
 			t.Errorf("unexpected request: %s %s", r.Method, r.URL.Path)
 		}
 		q := r.URL.Query()
-		if q.Get("_fields") != "id,ophid,display_name,composite_status,connectivity_monitor,host_version,ip_address,nat_ip,location,host_type" || q.Get("_limit") != "1000" || q.Get("_is_total_size_needed") != "true" {
+		if q.Get("_fields") != "id,ophid,display_name,composite_status,connectivity_monitor,host_version,ip_address,nat_ip,location,host_type,configs,disconnected_at" || q.Get("_limit") != "1000" || q.Get("_is_total_size_needed") != "true" {
 			t.Errorf("wrong host request: %v", q)
 		}
 		writeResultsWithPage(w, []map[string]any{

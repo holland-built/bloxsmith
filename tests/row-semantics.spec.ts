@@ -40,8 +40,10 @@ test('a row that opens something is a table row whose cells can be read', async 
   const table = panel(page, 'daily-hosts-attention').getByRole('table');
   const row = table.getByRole('row').filter({ hasText: 'baseline-host-b' });
   await expect(row).toHaveCount(1, { timeout: 20_000 });
-  await expect(row.getByRole('cell')).toHaveCount(2);
+  await expect(row.getByRole('cell')).toHaveCount(3);
   await expect(row.getByRole('cell').nth(1)).toHaveText('Review');
+  // Offline for: nothing for a host that is not offline.
+  await expect(row.getByRole('cell').nth(2)).toHaveText('');
   // What opens it is a real button, inside the row's first cell, named for the row.
   await expect(
     row.getByRole('cell').first().getByRole('button', { name: 'View details for baseline-host-b' }),

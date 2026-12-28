@@ -33,5 +33,8 @@ export function statusBucket(s) {
   return 'other'
 }
 
+/** Offline and nothing else: a host in error, inactive or half set up is in the same bucket, and may still be connected. */
+export const saysOffline = (s) => String(s ?? '').trim().toLowerCase() === 'offline'
+
 /** A host Infoblox says is still to be set up. It is "other" above: not online, and not down. */
 export const isWaiting = (s) => String(s ?? '').trim().toLowerCase() === 'pending'

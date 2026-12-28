@@ -10,7 +10,7 @@ import ScrollBox from '../components/ScrollBox.jsx'
 import EvidenceList, { StatusTag } from '../components/EvidenceList.jsx'
 import { ReportFacts } from '../components/Report.jsx'
 import { useReportAccount, useTook } from '../lib/reportRun.js'
-import { formatWhen } from '../lib/dates.js'
+import { formatWhen, problemTimeLine, unixSeconds } from '../lib/dates.js'
 import { useHashParams } from '../lib/hash.js'
 // How the shared list sits in a panel (.net-list), the same here as on Networks.
 import './Network.css'
@@ -40,7 +40,7 @@ function Mark({ c }) {
 const said = (c) => (c.status === 'problem' ? null : c.status === 'passed' ? c.note : c.reason) || null
 
 // What one check is about, beside the list: why it matters and what it affects.
-function CheckDetail({ c }) {
+function CheckDetail({ c, seen }) {
   const shown = (c.items ?? []).slice(0, SHOW)
   const more = (c.items?.length ?? 0) - shown.length
   return (
@@ -48,6 +48,7 @@ function CheckDetail({ c }) {
       {c.status === 'problem' ? (
         <>
           {c.items?.length ? <p className="rp-big">{c.items.length.toLocaleString('en-US')}<small>affected</small></p> : null}
+          {seen ? <p className="text-muted">{problemTimeLine({ seen })}</p> : null}
           {c.link ? <p><a className="text-link" href={c.link}>View servers</a></p> : null}
         </>
       ) : said(c) ? null : <p>{c.status === 'passed' ? 'The whole list was read and nothing was wrong.' : 'The answer could not be proved either way.'}</p>}
@@ -61,7 +62,7 @@ function CheckDetail({ c }) {
               {shown.map((it, i) => (
                 <li key={i}>
                   <span className="bp-item-name">{it.name || '(no name)'}</span>
-                  <span className="ov-muted">{it.detail}</span>
+                  <span className="ov-muted">{[it.detail, problemTimeLine({ since: unixSeconds(it.offline_since) })].filter(Boolean).join(' · ')}</span>
                 </li>
               ))}
             </ul>
@@ -187,7 +188,7 @@ function CheckSetup({ account }) {
                 stale={api.error ? `Couldn't refresh. These checks are from ${formatWhen(api.readAtRef.current)}.` : null}
                 hold
                 goneText="No longer in this list. Pick another check."
-                renderDetail={(row) => <CheckDetail key={row.id} c={row.check} />}
+                renderDetail={(row) => <CheckDetail key={row.id} c={row.check} seen={api.data?.first_seen?.[row.id]} />}
               />
             ) : (
               <div className="ev" data-solo="">

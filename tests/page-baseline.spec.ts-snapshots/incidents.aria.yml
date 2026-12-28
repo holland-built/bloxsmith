@@ -56,7 +56,7 @@
       - columnheader "Age":
         - button "Age"
   - rowgroup:
-    - row /Mark baseline-net-c as seen Capacity baseline-net-c Critical baseline-net-c is \d+% full \d+[hmsp]+/:
+    - row /Mark baseline-net-c as seen Capacity baseline-net-c Critical baseline-net-c is \d+% full \d+ (hours?|min|days?)/:
       - cell "Mark baseline-net-c as seen":
         - checkbox "Mark baseline-net-c as seen"
       - cell "Capacity"
@@ -65,8 +65,8 @@
           - /url: "#dossier?kind=network&q=baseline-net-c&id=ipam%2Fsubnet%2Fbaseline-3"
       - cell "Critical"
       - cell /baseline-net-c is \d+% full/
-      - cell /\d+[hmsp]+/
-    - 'row /Mark other\.example\. as seen DNS other\.example\. Medium other\.example\.: cache time too short \d+[hmsp]+/':
+      - cell /\d+ (hours?|min|days?)/
+    - 'row /Mark other\.example\. as seen DNS other\.example\. Medium other\.example\.: cache time too short \d+ (hours?|min|days?)/':
       - cell "Mark other.example. as seen":
         - checkbox "Mark other.example. as seen"
       - cell "DNS"
@@ -75,7 +75,7 @@
           - /url: "#dossier?kind=zone&q=other.example.&id=dns%2Fauth_zone%2Fbaseline-2"
       - cell "Medium"
       - 'cell "other.example.: cache time too short"'
-      - cell /\d+[hmsp]+/
+      - cell /\d+ (hours?|min|days?)/
 - heading "Action volume" [level=2]
 - text: by day
 - 'button "About: Action volume"': "About: ⓘ"

@@ -432,6 +432,10 @@ func TestFetchHubSecurity_CountsEventsBeyondTheDisplayedList(t *testing.T) {
 	if result["counted_since"] != "2026-11-21T01:30:00Z" {
 		t.Errorf("counted_since = %v, want the oldest counted event", result["counted_since"])
 	}
+	// The critical and high ones start here, though none is in the list.
+	if result["severe_since"] != "2026-11-21T01:30:00Z" {
+		t.Errorf("severe_since = %v, want the oldest critical or high event", result["severe_since"])
+	}
 	// The payload stays small: the list is still the newest 50, in order.
 	events := result["events"].([]map[string]any)
 	if len(events) != 50 || events[0]["event_time"] != "2026-11-21T02:00:00Z" || events[49]["severity"] != "low" {

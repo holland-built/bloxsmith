@@ -193,6 +193,7 @@ func (d *Deps) incidents(w http.ResponseWriter, r *http.Request) {
 		"incidents": incidents, "snoozes": snoozed, "signals": live,
 		"signals_total": total, "signals_truncated": truncated,
 		"_meta": signalsMeta, "signals_degraded": signalsDegraded,
+		"first_seen": d.offlineServers(r, data),
 	})
 }
 
@@ -257,9 +258,9 @@ func (d *Deps) hostMetrics(w http.ResponseWriter, r *http.Request) {
 	// Kept like the other page reads: every server page reads it, and it is a
 	// period's average, so a fresh read on each visit adds nothing.
 	svc := d.dash(r)
-	d.json(w, r, 200, svc.CachedRead("/api/host-metrics", func() map[string]any {
+	d.json(w, r, 200, d.stampList(r, "load", svc.CachedRead("/api/host-metrics", func() map[string]any {
 		return svc.FetchHostMetrics(r.Context())
-	}))
+	}), "metrics", highLoad))
 }
 
 // hostConfig is GET /api/host-config?ophid=<32 hex>&type=dns|dhcp: the DNS or
