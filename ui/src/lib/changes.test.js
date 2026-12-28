@@ -837,3 +837,22 @@ test('Today has its own words, and says nothing changed only over a whole read',
   assert.match(emptyTodayWords(false), /weren't read/)
   assert.equal(windowLabel({ today: true }).range, 'today')
 })
+
+test('people from both reads, newest first, matching IDs before times and preserving distinct unnamed changes', async () => {
+  const { mergePeople } = await import('./changes.js')
+  const person = { ts: at(4), user: 'tech@example.com', action: 'UPDATE', resource: 'auth_zone', who_kind: 'person' }
+  const older = { ...person, ts: at(10), id: 'older' }
+  const newer = { ...person, ts: at(1), id: 'newer' }
+  const same = { ...person, id: 'same' }
+  const another = { ...person, id: 'another' }
+  const otherAction = { ...person, action: 'DELETE' }
+  const otherUser = { ...person, user: 'admin@example.com' }
+  const otherKind = { ...person, resource: 'range' }
+  const auto = { ...person, who_kind: 'device' }
+  const both = mergePeople([person, same, older], [
+    newer, auto, { ...same, ts: at(2) }, another, { ...person }, { ...person }, otherAction, otherUser, otherKind,
+  ])
+  assert.deepEqual(both, [newer, person, same, another, person, otherAction, otherUser, otherKind, older])
+  assert.deepEqual(mergePeople([], [auto, newer]), [newer])
+  assert.equal(automatedLine([{ user: 'Auto deleted', action: 'DELETE' }, newer], 'today'), '1 of the 2 changes today is automated')
+})

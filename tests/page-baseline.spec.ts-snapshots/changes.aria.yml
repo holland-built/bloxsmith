@@ -13,9 +13,7 @@
       - button "Today"
       - button "Yesterday"
     - status: /Older changes weren't read \. Showing only the \d+ most recent changes in the last \d+ hours, newest first\. Older changes from these \d+ hours, if there are any, weren't read\./
-    - text: /^5 of the 5 changes since \d+:\d+ [AP]M are automated$/
-    - button "Show the 5+ changes by people in the last 24 hours"
-    - text: 1+ deleted, 1+ failed by people · Older changes by people not checked
+    - text: 5 of the 5 changes since 6:00 AM are automated 1+ deleted, 1+ failed by people · Older changes by people not checked
     - link "History in Bloxsmith":
       - /url: "#audit"
     - region "Changes by people":
@@ -26,7 +24,7 @@
       - text: at least 1; older changes not checked See why it failed Out of hours by people
       - button "Show the 2+ changes by people out of hours": 2+
       - text: /\d+:\d+–\d+:\d+ local New people Unknown Not answered older changes not checked/
-      - status: /Based on the newest 5 changes by people; older ones weren't checked \. Older changes by people from these \d+ hours may exist, but they aren't counted here\./
+      - status: /Based on the newest 2 changes by people; older ones weren't checked \. Older changes by people from these \d+ hours may exist, but they aren't counted here\./
     - table "All changes, by kind of item":
       - rowgroup:
         - row "Who Account Change Item Result When":
@@ -36,73 +34,46 @@
           - columnheader "Item"
           - columnheader "Result"
           - columnheader "When"
-      - rowgroup "IP address":
-        - row "IP address2+ · 1 failed":
-          - rowheader "IP address2+ · 1 failed":
-            - heading "IP address" [level=2]
-            - text: ""
-        - row /Automatic job Automated account Changed Identity not recorded · Copy the audit entry's ID, b\d+ Failed \d+:\d+ AM/:
-          - rowheader "Automatic job":
-            - button "Automatic job"
-          - cell "Automated account"
-          - cell "Changed"
-          - cell /Identity not recorded · Copy the audit entry's ID, b\d+/:
-            - text: Identity not recorded ·
-            - button /Copy the audit entry's ID, b\d+/: Copy audit ID
+      - rowgroup "Changes by people":
+        - row "Changes by people2+ · 1 failed · 1 deleted":
+          - rowheader "Changes by people2+ · 1 failed · 1 deleted":
+            - heading "Changes by people" [level=2]
+            - text: 2+ · 1 failed · 1 deleted
+        - row "tech@example.com Person Deleted DHCP option space Old lab Worked 5:00 AM Out of hours":
+          - rowheader "tech@example.com":
+            - button "tech@example.com"
+          - cell "Person"
+          - cell "Deleted DHCP option space":
+            - button "Deleted DHCP option space"
+          - cell "Old lab"
+          - cell "Worked"
+          - cell "5:00 AM Out of hours"
+        - row "tech@example.com Person Changed DHCP option space New lab Failed 4:00 AM Out of hours":
+          - rowheader "tech@example.com":
+            - button "tech@example.com"
+          - cell "Person"
+          - cell "Changed DHCP option space":
+            - button "Changed DHCP option space"
+          - cell "New lab"
           - cell "Failed"
-          - cell /\d+:\d+ AM/
-        - row /Automatic job Automated account Changed Identity not recorded · Copy the audit entry's ID, b\d+ Worked 7:\d+ AM Out of hours/:
-          - rowheader "Automatic job":
-            - button "Automatic job"
-          - cell "Automated account"
-          - cell "Changed"
-          - cell /Identity not recorded · Copy the audit entry's ID, b\d+/:
-            - text: Identity not recorded ·
-            - button /Copy the audit entry's ID, b\d+/: Copy audit ID
-          - cell "Worked"
-          - cell /7:\d+ AM Out of hours/
+          - cell "4:00 AM Out of hours"
+      - rowgroup "IP address":
+        - row "IP address · automatic 2+ · 1 failed Newest Jan 1, 2026, 11:00 AM":
+          - rowheader "IP address · automatic 2+ · 1 failed Newest Jan 1, 2026, 11:00 AM":
+            - heading "IP address · automatic 2+ · 1 failed Newest Jan 1, 2026, 11:00 AM" [level=2]:
+              - button "IP address · automatic 2+ · 1 failed Newest Jan 1, 2026, 11:00 AM"
       - rowgroup "Network":
-        - row "Network1+":
-          - rowheader "Network1+":
-            - heading "Network" [level=2]
-            - text: ""
-        - row /Automatic job Automated account Changed Identity not recorded · Copy the audit entry's ID, b\d+ Worked \d+:\d+ AM/:
-          - rowheader "Automatic job":
-            - button "Automatic job"
-          - cell "Automated account"
-          - cell "Changed"
-          - cell /Identity not recorded · Copy the audit entry's ID, b\d+/:
-            - text: Identity not recorded ·
-            - button /Copy the audit entry's ID, b\d+/: Copy audit ID
-          - cell "Worked"
-          - cell /\d+:\d+ AM/
+        - row "Network · automatic 1+ Newest Jan 1, 2026, 10:00 AM":
+          - rowheader "Network · automatic 1+ Newest Jan 1, 2026, 10:00 AM":
+            - heading "Network · automatic 1+ Newest Jan 1, 2026, 10:00 AM" [level=2]:
+              - button "Network · automatic 1+ Newest Jan 1, 2026, 10:00 AM"
       - rowgroup "DNS record":
-        - row "DNS record1+ · 1 deleted":
-          - rowheader "DNS record1+ · 1 deleted":
-            - heading "DNS record" [level=2]
-            - text: ""
-        - row /Automatic job Automated account Deleted Identity not recorded · Copy the audit entry's ID, b\d+ Worked 8:\d+ AM/:
-          - rowheader "Automatic job":
-            - button "Automatic job"
-          - cell "Automated account"
-          - cell "Deleted"
-          - cell /Identity not recorded · Copy the audit entry's ID, b\d+/:
-            - text: Identity not recorded ·
-            - button /Copy the audit entry's ID, b\d+/: Copy audit ID
-          - cell "Worked"
-          - cell /8:\d+ AM/
+        - row "DNS record · automatic 1+ · 1 deleted Newest Jan 1, 2026, 8:00 AM":
+          - rowheader "DNS record · automatic 1+ · 1 deleted Newest Jan 1, 2026, 8:00 AM":
+            - heading "DNS record · automatic 1+ · 1 deleted Newest Jan 1, 2026, 8:00 AM" [level=2]:
+              - button "DNS record · automatic 1+ · 1 deleted Newest Jan 1, 2026, 8:00 AM"
       - rowgroup "DNS zone":
-        - row "DNS zone1+":
-          - rowheader "DNS zone1+":
-            - heading "DNS zone" [level=2]
-            - text: ""
-        - row /Automatic job Automated account Changed Identity not recorded · Copy the audit entry's ID, b\d+ Worked 6:\d+ AM Out of hours/:
-          - rowheader "Automatic job":
-            - button "Automatic job"
-          - cell "Automated account"
-          - cell "Changed"
-          - cell /Identity not recorded · Copy the audit entry's ID, b\d+/:
-            - text: Identity not recorded ·
-            - button /Copy the audit entry's ID, b\d+/: Copy audit ID
-          - cell "Worked"
-          - cell /6:\d+ AM Out of hours/
+        - row "DNS zone · automatic 1+ Newest Jan 1, 2026, 6:00 AM":
+          - rowheader "DNS zone · automatic 1+ Newest Jan 1, 2026, 6:00 AM":
+            - heading "DNS zone · automatic 1+ Newest Jan 1, 2026, 6:00 AM" [level=2]:
+              - button "DNS zone · automatic 1+ Newest Jan 1, 2026, 6:00 AM"

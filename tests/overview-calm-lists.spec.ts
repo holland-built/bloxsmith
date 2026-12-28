@@ -77,6 +77,7 @@ test('History never shows a bare id as the item, nor an automatic job\'s account
   await page.route(/\/api\/csp-audit(\?|$)/, (r) => r.fulfill({ json: { status: 'ok', truncated: false, count: AUDIT.length, rows: AUDIT } }))
   await page.goto('/#history')
   const table = page.locator('main')
+  await table.locator('[data-changes-group="auth_zone"] h2 button').click()
   const job = table.getByRole('button', { name: 'Cloud discovery (automatic)' }).first()
   await expect(job).toBeVisible()
   await expect(table).not.toContainText('00000000-')

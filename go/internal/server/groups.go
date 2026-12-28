@@ -72,7 +72,7 @@ var routeGroups = map[group][]string{
 	grpAutomation: {
 		"/api/lists/apply", "/api/lists/watch", "/api/lists/proposal/apply",
 		"/api/demo-data", "/api/demo-data/remove", "/api/lab/state", "/api/lab/teardown", "/api/desk/plan", "/api/desk/run", "/api/desk/remove",
-		"/api/csp-audit", "/api/audit/export", "/api/actions/{id}/status",
+		"/api/csp-audit", "/api/csp-audit-names", "/api/audit/export", "/api/actions/{id}/status",
 		"/api/csp/assets/preview", "/api/csp/assets/apply", "/api/csp/assets/undo",
 		"/api/ipam/addresses", "/api/ipam/addresses/", "/api/dns/records", "/api/dns/records/",
 		"/api/selfservice/allocate", "/api/edit/", "/api/edit/{type}/find",

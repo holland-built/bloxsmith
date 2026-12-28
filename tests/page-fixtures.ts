@@ -215,6 +215,12 @@ const SHELL: Handler[] = [
 // A fixture that only exercises the healthy path cannot catch the sick one.
 const CSP_AUDIT = { status: 'ok', truncated: true, count: CSP_AUDIT_ROWS.length, rows: CSP_AUDIT_ROWS };
 
+// The people read reaches older changes, beyond the automatic jobs above.
+const CSP_PEOPLE = { status: 'ok', truncated: true, count: 2, rows: [
+  auditRow({ id: 'person-a', ts: agoIso(7 * HOUR), user: 'tech@example.com', who_kind: 'person', action: 'DELETE', resource: 'option_space', resource_name: 'Old lab' }),
+  auditRow({ id: 'person-b', ts: agoIso(8 * HOUR), user: 'tech@example.com', who_kind: 'person', result: 'failed', resource: 'option_space', resource_name: 'New lab' }),
+] };
+
 // The Overview's Changes line: the whole 24 hours counted on the server
 // (dashboard/audit_count.go), not the newest 500 rows.
 const CSP_AUDIT_COUNT = { status: 'ok', total: 3412, people: 41, failed: 0, no_result: 0, complete: true, ceiling: 50000 };
@@ -1146,8 +1152,9 @@ export async function installFixtures(page: Page, pageId: string, { via }: { via
       return route.abort('failed');
     }
     hit.add(`${h.method} ${h.path}`);
+    const payload = h.body === CSP_AUDIT && new URL(req.url()).searchParams.get('kind') === 'people' ? CSP_PEOPLE : h.body;
     if (via) {
-      const body = h.body && typeof h.body === 'object' && !Array.isArray(h.body) ? { ...(h.body as object), _via: via } : h.body;
+      const body = payload && typeof payload === 'object' && !Array.isArray(payload) ? { ...(payload as object), _via: via } : payload;
       return route.fulfill({
         status: h.status ?? 200,
         contentType: 'application/json',
@@ -1155,7 +1162,7 @@ export async function installFixtures(page: Page, pageId: string, { via }: { via
         body: JSON.stringify(body),
       });
     }
-    return json(route, h.body, h.status ?? 200);
+    return json(route, payload, h.status ?? 200);
   });
 
   const exempt = new Set(CHART_PAGES.has(pageId) ? [] : ['GET /api/views']);

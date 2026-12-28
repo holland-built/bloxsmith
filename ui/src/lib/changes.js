@@ -161,7 +161,7 @@ export function peopleCapNotice(payload, listed, today = false) {
 /** "434 of these 500 are automated", about the listed rows only; '' when none are. */
 export function automatedLine(rows, range = '') {
   const list = Array.isArray(rows) ? rows : []
-  const n = list.filter((r) => r?.who_kind === 'service' || r?.who_kind === 'device').length
+  const n = list.filter(machine).length
   if (n === 0) return ''
   const verb = n === 1 ? 'is' : 'are'
   // The time range the rows cover, so it is not read as the 24 hours the
@@ -450,6 +450,24 @@ export function recentLines(rows, shown = 5) {
 
 // ---------- the order of the list ----------
 
+const machine = (r) => isAutomatic(r) || r?.who_kind === 'device'
+
+// Match across reads only. Two changes with no ID can share a timestamp,
+// so each occurrence on one side can cover only one on the other.
+export function mergePeople(people, main) {
+  const seen = new Map()
+  const key = r => hasId(r) ? 'id:' + r.id : JSON.stringify([r.ts, r.user, r.action, r.resource])
+  const merged = people.filter(r => !machine(r))
+  for (const r of merged) seen.set(key(r), (seen.get(key(r)) || 0) + 1)
+  for (const r of main) {
+    if (machine(r)) continue
+    const k = key(r)
+    if (seen.get(k)) seen.set(k, seen.get(k) - 1)
+    else merged.push(r)
+  }
+  return merged.sort((a, b) => (tsMs(b) || 0) - (tsMs(a) || 0))
+}
+
 /**
  * The list in two parts (UX round 3): every change by people, newest first,
  * then automatic jobs grouped by kind of item. A busy account's hundreds of
@@ -457,8 +475,6 @@ export function recentLines(rows, shown = 5) {
  */
 export function feedParts(rows) {
   const list = Array.isArray(rows) ? rows : []
-  // A device's own changes are automatic too, as automatedLine counts them.
-  const machine = (r) => isAutomatic(r) || r?.who_kind === 'device'
   return {
     people: list.filter((r) => !machine(r)).sort((a, b) => (tsMs(b) || 0) - (tsMs(a) || 0)),
     automatic: groupByResource(list.filter(machine)),

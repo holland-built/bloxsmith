@@ -270,6 +270,34 @@ export function copyId(row) {
   return isBareId(last) ? last : ''
 }
 
+const auditCollections = new Map([
+  ['auth_zone', 'dns/auth_zone'], ['subnetservice', 'ipam/subnet'], ['addressblockservice', 'ipam/address_block'],
+  ['addressservice', 'ipam/address'], ['fixedaddressservice', 'dhcp/fixed_address'], ['range', 'ipam/range'],
+  ['option_code', 'dhcp/option_code'], ['option_space', 'dhcp/option_space'],
+])
+
+// The same UUID can name different types. Only ask for the kind recorded
+// in the audit log, and never substitute an audit entry's own ID.
+export function auditObjectId(row) {
+  const path = auditCollections.get(row.resource)
+  const id = copyId(row).toLowerCase()
+  return path && isBareId(id) ? `${path}/${id}` : ''
+}
+
+export function nameBatches(keys) {
+  const byType = new Map()
+  for (const key of new Set(keys)) {
+    const [type, id] = key.split(':')
+    if (!byType.has(type)) byType.set(type, [])
+    byType.get(type).push(id)
+  }
+  const batches = []
+  for (const [type, ids] of byType) {
+    for (let i = 0; i < ids.length; i += 50) batches.push({ type, ids: ids.slice(i, i + 50) })
+  }
+  return batches
+}
+
 /**
  * Who made a change, in words: a person's sign-in name, or for a program
  * "Cloud discovery (automatic)", or "Automatic job". A program's account id

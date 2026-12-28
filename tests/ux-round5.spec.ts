@@ -522,13 +522,11 @@ test('History: the view of changes by people does not show the main read\'s part
     : json(route, { count: automatic.length, rows: automatic, status: 'ok', truncated: true }));
   await page.goto('/#history');
   await expect(page.getByRole('button', { name: 'Last 24 hours (partial)', exact: true })).toBeVisible();
-  await page.locator('[data-changes-people-pick]').click();
-  await expect(page.locator('[data-changes-picked]')).toBeVisible();
-  // The people read was whole, so its view is not partial.
-  await expect(page.getByRole('button', { name: 'Last 24 hours', exact: true })).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.getByRole('button', { name: 'Last 24 hours (partial)', exact: true })).toHaveCount(0);
-  await page.locator('[data-changes-picked]').getByRole('button').click();
-  await expect(page.getByRole('button', { name: 'Last 24 hours (partial)', exact: true })).toBeVisible();
+  const peopleSection = page.locator('[data-changes-people-list]');
+  await expect(peopleSection).toContainText('Changes by people1');
+  await expect(peopleSection).not.toContainText('1+');
+  await expect(page.locator('[data-changes-group]')).toContainText('30+');
+  await expect(page.locator('[data-changes-cap]')).toBeVisible();
 });
 
 test('History: when changes by people cannot be read while their view is open, it says so and is not called complete', async ({ page }) => {
@@ -540,11 +538,11 @@ test('History: when changes by people cannot be read while their view is open, i
     ? json(route, fail ? { count: 0, rows: [], status: 'error' } : { count: people.length, rows: people, status: 'ok', truncated: false })
     : json(route, { count: automatic.length, rows: automatic, status: 'ok', truncated: false }));
   await page.goto('/#history');
-  await page.locator('[data-changes-people-pick]').click();
-  await expect(page.locator('[data-changes-picked]')).toBeVisible();
+  await expect(page.locator('[data-changes-people-list] .chg-row')).toHaveCount(1);
   fail = true;
   await page.getByRole('button', { name: 'Refresh now' }).click();
-  await expect(page.locator('.calm-none')).toContainText("Changes by people couldn't be read.");
+  await expect(page.locator('[data-changes-people-list]')).toContainText("Changes by people couldn't be read.");
+  await expect(page.locator('[data-changes-people-list] .chg-row')).toHaveCount(0);
   await expect(page.getByText('None left in the list')).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Last 24 hours (partial)', exact: true })).toBeVisible();
 });
@@ -562,15 +560,15 @@ test('History: a failed read of changes by people never says none are left', asy
     return fail ? route.fulfill({ status: 502, json: { error: 'down' } }) : json(route, { count: 1, rows: people, status: 'ok', truncated: false });
   });
   await page.goto('/#history');
-  await page.locator('[data-changes-people-pick]').click();
-  await expect(page.locator('[data-changes-picked]')).toBeVisible();
+  await expect(page.locator('[data-changes-people-list] .chg-row')).toHaveCount(1);
   fail = true;
   await page.getByRole('button', { name: 'Refresh now' }).click();
   await expect(page.locator('[data-changes-people-old]')).toBeVisible();
   // The one change passes 24 hours, so the list empties while its read is failing.
   await page.clock.setFixedTime(new Date(FIXED_NOW.getTime() + 5 * 60_000));
   await page.clock.runFor(31_000);
-  await expect(page.locator('.calm-none')).toContainText("Changes by people couldn't be read.");
+  await expect(page.locator('[data-changes-people-list]')).toContainText("Changes by people couldn't be read.");
+  await expect(page.locator('[data-changes-people-list] .chg-row')).toHaveCount(0);
   await expect(page.getByText('None left in the list')).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Last 24 hours (partial)', exact: true })).toBeVisible();
 });

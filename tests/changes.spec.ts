@@ -74,6 +74,21 @@ function liveWindow(over: { truncated?: boolean } = {}) {
   return { count: rows.length, rows: rows.reverse(), status: 'ok', truncated: over.truncated ?? false };
 }
 
+const peopleWindow = () => {
+  const page = liveWindow();
+  return { ...page, rows: page.rows.map(r => ({ ...r, who_kind: 'person', who_role: '' })) };
+};
+
+async function openGroups(page: import('@playwright/test').Page) {
+  const buttons = page.locator('[data-changes-group] h2 button');
+  await expect(buttons.first()).toBeVisible();
+  for (const button of await buttons.all()) {
+    await expect(button).toHaveAttribute('aria-expanded', 'false');
+    await button.click();
+    await expect(button).toHaveAttribute('aria-expanded', 'true');
+  }
+}
+
 const band = (page: import('@playwright/test').Page, key: string) =>
   page.locator(`[data-changes-cell="${key}"]`);
 
@@ -96,6 +111,7 @@ test.describe('#changes — what changed in the last 24 hours', () => {
     await expect(page.locator('[data-changes-group]').first()).toBeVisible();
     await expect(page.getByText('resource-from-last-week')).toHaveCount(0);
     await expect(page.locator('[data-changes-group="resource-from-the-future"]')).toHaveCount(1);
+    await openGroups(page);
     // The six inside the window and the one ahead of the clock are listed, and nothing else.
     await expect(feedTable(page).locator('th[scope="row"]')).toHaveCount(7);
   });
@@ -109,6 +125,8 @@ test.describe('#changes — what changed in the last 24 hours', () => {
     await page.setViewportSize({ width: 1440, height: 1000 });
     await page.goto('/#changes');
     await expect(page.locator('[data-changes-group]').first()).toBeVisible();
+    await expect(feedTable(page).locator('th[scope="row"]')).toHaveCount(0);
+    await openGroups(page);
     const height = await page.evaluate(() => document.documentElement.scrollHeight);
     expect(height).toBeLessThan(3200);
     await expect(feedTable(page).locator('th[scope="row"]')).toHaveCount(7 * 5);
@@ -145,7 +163,7 @@ test.describe('#changes — what changed in the last 24 hours', () => {
   });
 
   test('(d) all four notability categories render, each with a state of its own', async ({ page }) => {
-    await page.route('**/api/csp-audit*', (route) => fulfillJson(route, liveWindow()));
+    await page.route('**/api/csp-audit*', (route) => fulfillJson(route, peopleWindow()));
     await page.goto('/#changes');
 
     for (const key of ['deletions', 'failures', 'outOfHours', 'newActors']) {
@@ -161,8 +179,8 @@ test.describe('#changes — what changed in the last 24 hours', () => {
 
   test('(d) an out-of-hours row is counted and flagged', async ({ page }) => {
     const rows = [
-      row({ id: 'o1', ts: outOfHoursAgoIso(), user: 'actor-a' }),
-      row({ id: 'o2', ts: agoIso(2 * 60 * 1000), user: 'actor-a' }),
+      row({ id: 'o1', who_kind: 'person', ts: outOfHoursAgoIso(), user: 'actor-a' }),
+      row({ id: 'o2', who_kind: 'person', ts: agoIso(2 * 60 * 1000), user: 'actor-a' }),
     ];
     await page.route('**/api/csp-audit*', (route) =>
       fulfillJson(route, { count: rows.length, rows, status: 'ok', truncated: false }),
@@ -176,9 +194,9 @@ test.describe('#changes — what changed in the last 24 hours', () => {
 
   test('(d) an empty category says "None" rather than disappearing', async ({ page }) => {
     const rows = [
-      row({ id: 'q1', ts: agoIso(6 * HOUR), user: 'actor-a' }),
-      row({ id: 'q2', ts: agoIso(3 * HOUR), user: 'actor-a' }),
-      row({ id: 'q3', ts: agoIso(10 * 60 * 1000), user: 'actor-a' }),
+      row({ id: 'q1', who_kind: 'person', ts: agoIso(6 * HOUR), user: 'actor-a' }),
+      row({ id: 'q2', who_kind: 'person', ts: agoIso(3 * HOUR), user: 'actor-a' }),
+      row({ id: 'q3', who_kind: 'person', ts: agoIso(10 * 60 * 1000), user: 'actor-a' }),
     ];
     await page.route('**/api/csp-audit*', (route) =>
       fulfillJson(route, { count: rows.length, rows, status: 'ok', truncated: false }),
@@ -201,7 +219,7 @@ test.describe('#changes — what changed in the last 24 hours', () => {
   });
 
   test('the new-actor rule reports the actor that only appears in the recent half', async ({ page }) => {
-    await page.route('**/api/csp-audit*', (route) => fulfillJson(route, liveWindow()));
+    await page.route('**/api/csp-audit*', (route) => fulfillJson(route, peopleWindow()));
     await page.goto('/#changes');
 
     const cell = band(page, 'newActors');
@@ -228,8 +246,8 @@ test.describe('#changes — what changed in the last 24 hours', () => {
 
   test('under two hours of data is also "not enough history"', async ({ page }) => {
     const rows = [
-      row({ id: 's1', ts: agoIso(40 * 60 * 1000), user: 'actor-a' }),
-      row({ id: 's2', ts: agoIso(5 * 60 * 1000), user: 'actor-b' }),
+      row({ id: 's1', who_kind: 'person', ts: agoIso(40 * 60 * 1000), user: 'actor-a' }),
+      row({ id: 's2', who_kind: 'person', ts: agoIso(5 * 60 * 1000), user: 'actor-b' }),
     ];
     await page.route('**/api/csp-audit*', (route) =>
       fulfillJson(route, { count: rows.length, rows, status: 'ok', truncated: false }),
@@ -342,9 +360,14 @@ test.describe('#changes — what changed in the last 24 hours', () => {
   });
 
   test('(g) a people read that was cut off is Unknown, and one that failed is unavailable, never 0', async ({ page }) => {
-    let people: object = { count: 0, rows: [], status: 'ok', truncated: true };
-    await page.route('**/api/csp-audit*', (route) =>
-      new URL(route.request().url()).searchParams.get('kind') === 'people' ? fulfillJson(route, people) : busyTenant(route));
+    let failed = false;
+    const automatic = Array.from({ length: 500 }, (_, i) => row({ id: `a${i}`, ts: agoIso((i + 1) * 5000) }));
+    await page.route('**/api/csp-audit*', (route) => {
+      if (new URL(route.request().url()).searchParams.get('kind') === 'people') {
+        return fulfillJson(route, { count: 0, rows: [], status: failed ? 'error' : 'ok', truncated: !failed });
+      }
+      return failed ? busyTenant(route) : fulfillJson(route, { count: 500, rows: automatic, status: 'ok', truncated: true });
+    });
     await page.goto('/#changes');
     for (const key of ['deletions', 'failures', 'outOfHours', 'newActors']) {
       await expect(band(page, key)).toHaveAttribute('data-state', 'unknown');
@@ -352,10 +375,15 @@ test.describe('#changes — what changed in the last 24 hours', () => {
     }
     await expect(page.locator('[data-changes-people-cap]')).toContainText("Older changes by people weren't checked");
 
-    people = { count: 0, rows: [], status: 'error', truncated: false };
+    await expect(page.locator('[data-changes-people-list]')).not.toContainText('No changes by people');
+    failed = true;
     await page.reload();
     await expect(page.getByText("Couldn't load Changes by people")).toBeVisible();
     await expect(page.locator('[data-changes-band]')).toHaveCount(0);
+    const section = page.locator('[data-changes-people-list]');
+    await expect(section).toContainText("Changes by people couldn't be read.");
+    await expect(section.locator('.chg-row')).toHaveCount(20);
+    await expect(section).not.toContainText('No changes by people');
     // The list still has its own good read.
     await expect(page.locator('[data-changes-automated]')).toHaveText(/^434 of the 500 changes since (yesterday )?\d{1,2}:\d\d\s?[AP]M are automated$/);
   });
@@ -390,7 +418,7 @@ test.describe('#changes — what changed in the last 24 hours', () => {
   });
 
   test('the out-of-hours count is never drawn in a warning colour, even at the row limit', async ({ page }) => {
-    const rows = Array.from({ length: 500 }, (_, i) => row({ id: `n${i}`, ts: outOfHoursAgoIso(), user: 'actor-a' }));
+    const rows = Array.from({ length: 500 }, (_, i) => row({ id: `n${i}`, ts: outOfHoursAgoIso(), user: 'actor-a', who_kind: 'person' }));
     await page.route('**/api/csp-audit*', (route) =>
       fulfillJson(route, { count: rows.length, rows, status: 'ok', truncated: true }));
     await page.goto('/#changes');
@@ -411,6 +439,7 @@ test.describe('#changes — what changed in the last 24 hours', () => {
     await page.route('**/api/csp-audit*', (route) => fulfillJson(route, payload));
     await page.goto('/#changes');
 
+    await openGroups(page);
     const cell = feedTable(page).locator('th[scope="row"]', { hasText: 'Cloud discovery (automatic)' }).first();
     await expect(cell).toHaveAttribute('title', 'Cloud discovery (automatic) · ib-x-cloud-discovery-admin');
     for (const title of await feedTable(page).locator('th[scope="row"]').evaluateAll((els) => els.map((el) => el.getAttribute('title') || ''))) {
@@ -438,6 +467,7 @@ test.describe('#changes — what changed in the last 24 hours', () => {
     await page.route('**/api/csp-audit*', (route) => fulfillJson(route, liveWindow()));
     await page.goto('/#changes');
 
+    await openGroups(page);
     // r3 — the only DELETE in the payload, shown as "Deleted" (GUI audit C8),
     // so this locator cannot drift onto another row. Its fields are
     // hand-written from liveWindow() above, never read back out of the page.
@@ -465,7 +495,8 @@ test.describe('#changes — what changed in the last 24 hours', () => {
     // page title. Scoped to the feed so a heading added
     // elsewhere on the page cannot make this count wrong.
     const headings = feedTable(page).getByRole('heading', { level: 2 });
-    await expect(headings).toHaveCount(4);
+    await expect(headings).toHaveCount(5);
+    await expect(headings.first()).toHaveText('Changes by people');
     // addressservice, subnetservice, dnsrecord and auth_zone, in plain words (GUI audit C8).
     for (const resource of ['IP address', 'Network', 'DNS record', 'DNS zone']) {
       await expect(feedTable(page).getByRole('heading', { level: 2, name: resource })).toBeVisible();
@@ -537,6 +568,7 @@ test('a long change list shows five, plus what failed or was deleted, until Show
     fulfillJson(route, { count: rows.length, rows, status: 'ok', truncated: false }),
   );
   await page.goto('/#changes');
+  await openGroups(page);
   const listed = feedTable(page).locator('th[scope="row"]');
   await expect(listed).toHaveCount(7);
   await expect(feedTable(page).locator('[data-flag="deleted"]')).toHaveCount(1);
@@ -583,6 +615,7 @@ test('each change names its item, and a count of deletions lists only those', as
   const table = feedTable(page);
   await expect(table.getByRole('cell', { name: 'old.corp.example.' })).toBeVisible();
   await expect(table.getByRole('cell', { name: '10.0.0.5' })).toBeVisible();
+  await openGroups(page);
   await expect(table.getByRole('cell', { name: 'Name not recorded' })).toHaveCount(1);
   await expect(table.locator('th[scope="row"]')).toHaveCount(4);
 
@@ -593,6 +626,7 @@ test('each change names its item, and a count of deletions lists only those', as
   await expect(table).not.toContainText('sam@example.com');
   await expect(table.locator('[data-flag="deleted"]')).toHaveCount(2);
   await page.getByRole('button', { name: /Showing deletions by people · Show everything/ }).click();
+  await openGroups(page);
   await expect(table.locator('th[scope="row"]')).toHaveCount(4);
 });
 
@@ -641,6 +675,7 @@ test("History lists people's changes first and never counts Auto deleted as a pe
   await expect(copy).toHaveAttribute('data-item-id', 'roaming/device/2f34e1ed-e8cb-4a1b-9c2d-0123456789ab');
   await expect(people).not.toContainText('2f34e1ed');
   // Auto deleted is an automatic job, listed below with the others.
+  await table.locator('[data-changes-group="roamingdevice"] h2 button').click();
   const gone = table.getByRole('row').filter({ hasText: 'old-laptop' });
   await expect(gone.locator('th')).toHaveText('Auto delete (automatic)');
   await expect(gone.locator('td').first()).toHaveText('Automated account');
@@ -693,6 +728,7 @@ test('a refresh replaces the list with the new read', async ({ page }) => {
   });
   await page.goto('/#history');
   const table = feedTable(page);
+  await openGroups(page);
   await expect(table.getByRole('cell', { name: 'blank.example.' })).toHaveCount(1);
   await expect(table.getByRole('cell', { name: 'first.example.' })).toHaveCount(1);
   // A change with no ID makes the read partial.
@@ -712,7 +748,8 @@ test('a refresh replaces the list with the new read', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Last 24 hours', exact: true })).toBeVisible();
   await refresh();
   await expect(page.getByText(/nothing changed in the last 24 hours/i)).toBeVisible();
-  await expect(table).toHaveCount(0);
+  await expect(table.locator('.chg-row')).toHaveCount(0);
+  await expect(table.locator('[data-changes-people-list]')).toContainText('No changes by people in the last 24 hours.');
   await refresh();
   await expect(page.getByText("Couldn't load The list of changes")).toBeVisible();
   await expect(page.getByText(/nothing changed in the last 24 hours/i)).toHaveCount(0);
@@ -756,6 +793,7 @@ test('a change made since the last clock tick is listed, never hidden behind not
     return fulfillJson(route, { count: 1, rows: [row({ id: 'fresh', ts, resource_name: 'fresh.example.' })], status: 'ok', truncated: false });
   });
   await page.goto('/#history');
+  await openGroups(page);
   await expect(feedTable(page).getByRole('cell', { name: 'fresh.example.' })).toBeVisible();
   await expect(page.getByText(/nothing changed in the last 24 hours/i)).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Last 24 hours', exact: true })).toBeVisible();
@@ -777,8 +815,7 @@ test('a change only the people read sees, stamped ahead of the clock, is never n
   await expect(page.getByRole('button', { name: 'Last 24 hours (partial)', exact: true })).toBeVisible();
 });
 
-// Every change with no ID is its own row, listed once from the main read. The
-// people read is never joined into the list: a count lists its own rows.
+// The reads overlap even for events without IDs. Only the people read sees the older change.
 test('changes with no ID each show once, and a count lists the people read\'s own rows', async ({ page }) => {
   const blanks = [0, 1, 2].map((n) => row({ id: '', ts: agoIso((n + 1) * 60 * 1000), user: 'sam@example.com', who_kind: 'person', who_role: '', resource_name: `blank-${n}.example.` }));
   const general = [...blanks, ...Array.from({ length: 497 }, (_, i) => row({ id: `a${i}`, ts: agoIso(10 * 60 * 1000 + i * 1000) }))];
@@ -794,9 +831,9 @@ test('changes with no ID each show once, and a count lists the people read\'s ow
   const table = feedTable(page);
   const people = table.locator('[data-changes-people-list]');
   for (const n of [0, 1, 2]) await expect(people.getByRole('cell', { name: `blank-${n}.example.` })).toHaveCount(1);
-  await expect(people.locator('th[scope="row"]')).toHaveCount(3);
-  await expect(table.getByRole('cell', { name: 'older.example.' })).toHaveCount(0);
-  // The tally counts the rows on screen: the main list's, then the one row the count lists.
+  await expect(people.locator('th[scope="row"]')).toHaveCount(4);
+  await expect(table.getByRole('cell', { name: 'older.example.' })).toHaveCount(1);
+  // The automated fraction describes the main read alone.
   await expect(page.locator('[data-changes-automated]')).toHaveText(/^497 of the 500 changes since (yesterday )?\d{1,2}:\d\d\s?[AP]M are automated$/);
   await band(page, 'deletions').getByRole('button', { name: 'Show the 1 deletion by people' }).click();
   await expect(page.locator('[data-changes-automated]')).toHaveCount(0);
@@ -823,3 +860,110 @@ for (const main of ['failed', 'empty'] as const) {
     else await expect(page.getByText(/nothing changed in the last 24 hours/i)).toHaveCount(0);
   });
 }
+
+const zoneID = '00000000-0000-4000-8000-000000000001';
+const missingID = '00000000-0000-4000-8000-000000000002';
+const objectID = 'dns/auth_zone/' + zoneID;
+const namedZone = (name: string) => ({ status: 'ok', items: { [objectID]: { id: objectID, name, view: 'dns/view/example' } } });
+
+test('History reads only visible unnamed items, shares a batch and searches current names', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  const zones = [zoneID, missingID, zoneID].map((id, i) => row({
+    id: 'zone-' + i, ts: agoIso((i + 1) * 60000), resource: 'auth_zone', resource_id: id,
+  }));
+  const recorded = row({ id: 'recorded', ts: agoIso(4 * 60000), resource: 'auth_zone', resource_name: 'recorded.example', resource_id: missingID });
+  const address = row({ id: 'addr', ts: agoIso(5 * 60000), resource_id: zoneID });
+  const all = [...zones, recorded, address];
+  await page.route('**/api/csp-audit?*', r => {
+    const rows = r.request().url().includes('kind=people') ? [] : all;
+    return fulfillJson(r, { status: 'ok', count: rows.length, rows, truncated: false });
+  });
+  const requests: string[] = [];
+  let retry = false;
+  let release!: () => void;
+  const hold = new Promise<void>(done => { release = done; });
+  await page.route('**/api/csp-audit-names?*', async r => {
+    const params = new URL(r.request().url()).searchParams;
+    requests.push(params.get('type') + ':' + params.get('ids'));
+    await hold;
+    if (params.get('type') === 'auth_zone') return fulfillJson(r, namedZone('current.example'));
+    const id = 'ipam/address/' + zoneID;
+    return fulfillJson(r, retry ? { status: 'ok', items: { [id]: { id, name: '192.0.2.1 (Lab)', space: 'ipam/ip_space/example' } } } : { status: 'error' });
+  });
+  await page.goto('/#history');
+  const table = feedTable(page);
+  const zone = table.locator('[data-changes-group="auth_zone"]');
+  await expect(table.getByText('No changes by people in the last 24 hours.')).toBeVisible();
+  await expect(zone).toContainText('Newest');
+  expect(requests).toEqual([]);
+  await zone.locator('h2 button').press('Enter');
+  await expect(zone.getByText('Finding the name…')).toHaveCount(3);
+  await expect.poll(() => requests).toEqual(['auth_zone:' + zoneID + ',' + missingID]);
+  release();
+  const links = zone.getByRole('link', { name: 'current.example' });
+  await expect(links).toHaveCount(2);
+  await expect(links.first()).toHaveAttribute('href', '#dossier?kind=zone&q=current.example&view=dns%2Fview%2Fexample&id=dns%2Fauth_zone%2F' + zoneID);
+  await expect(zone.getByText('No longer in Infoblox', { exact: false })).toContainText('Copy ID');
+  await expect(zone.getByText('recorded.example')).toBeVisible();
+  await zone.locator('td .chg-open').first().click();
+  await expect(zone.locator('[data-change-facts]')).toContainText('Name todaycurrent.example');
+  await zone.locator('h2 button').click();
+  const find = page.getByRole('searchbox', { name: 'Find a change' });
+  await find.fill('CURRENT.example');
+  await expect(zone.locator('h2 button')).toHaveAttribute('aria-expanded', 'true');
+  await expect(links).toHaveCount(2);
+  await find.fill('IP address');
+  const ip = table.locator('[data-changes-group="addressservice"]');
+  await expect(ip.locator('.chg-name')).toHaveText('Name could not be read · Copy ID');
+  await expect(ip.locator('[data-item-id]')).toHaveAttribute('data-item-id', zoneID);
+  expect(requests).toEqual(['auth_zone:' + zoneID + ',' + missingID, 'addressservice:' + zoneID]);
+  retry = true;
+  await page.getByRole('button', { name: 'Refresh now' }).click();
+  await expect(ip.getByRole('link', { name: '192.0.2.1 (Lab)' })).toHaveAttribute('href', '#dossier?kind=address&q=192.0.2.1&space=ipam%2Fip_space%2Fexample&id=ipam%2Faddress%2F' + zoneID);
+  await find.fill('current.example');
+  await expect(links).toHaveCount(2);
+  expect(requests).toEqual(['auth_zone:' + zoneID + ',' + missingID, 'addressservice:' + zoneID, 'addressservice:' + zoneID]);
+});
+
+test('History discards a pending lookup on an account change, even for the same UUID', async ({ page }) => {
+  const entry = row({ id: 'person', user: 'operator@example.com', who_kind: 'person', ts: agoIso(60000), resource: 'auth_zone', resource_id: zoneID });
+  await page.route('**/api/csp-audit?*', r => fulfillJson(r, { status: 'ok', count: 1, rows: [entry], truncated: false }));
+  let calls = 0;
+  let release!: () => void;
+  const hold = new Promise<void>(done => { release = done; });
+  await page.route('**/api/csp-audit-names?*', async r => {
+    const first = ++calls === 1;
+    if (first) await hold;
+    return fulfillJson(r, namedZone(first ? 'old.example' : 'new.example'));
+  });
+  await page.goto('/#history');
+  await expect.poll(() => calls).toBe(1);
+  await page.evaluate(() => window.dispatchEvent(new Event('bx:tenant-changed')));
+  await expect(feedTable(page).getByText('new.example')).toBeVisible();
+  release();
+  await page.getByRole('searchbox', { name: 'Find a change' }).fill('example');
+  await expect(feedTable(page).locator('.chg-name')).toHaveText('new.example');
+  expect(calls).toBe(2);
+});
+
+test('History waits for off-screen changes to scroll into view', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  const rows = Array.from({ length: 20 }, (_, i) => row({
+    id: 'person-' + i, user: 'operator@example.com', who_kind: 'person', ts: agoIso((i + 1) * 60000),
+    resource: 'auth_zone', resource_name: i === 19 ? '' : 'recorded.example', resource_id: i === 19 ? zoneID : missingID,
+  }));
+  await page.route('**/api/csp-audit?*', r => fulfillJson(r, { status: 'ok', count: rows.length, rows, truncated: false }));
+  const seen: string[] = [];
+  await page.route('**/api/csp-audit-names?*', r => {
+    seen.push(new URL(r.request().url()).searchParams.get('ids')!);
+    return fulfillJson(r, namedZone('last.example'));
+  });
+  await page.goto('/#history');
+  const last = feedTable(page).locator('.chg-name').last();
+  await expect(last).toHaveText('Finding the name…');
+  await expect(last).not.toBeInViewport();
+  expect(seen).toEqual([]);
+  await last.scrollIntoViewIfNeeded();
+  await expect(last).toHaveText('last.example');
+  expect(seen).toEqual([zoneID]);
+});

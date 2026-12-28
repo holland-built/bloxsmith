@@ -137,29 +137,28 @@ async function history(page: Page) {
   await page.goto('/#history');
 }
 
-test('5: the automated tally says the time it covers, and the people read can be listed on its own', async ({ page }) => {
+test('5: the automated tally says the time it covers, and the people read leads the table', async ({ page }) => {
   await history(page);
   await expect(page.locator('[data-changes-automated]')).toHaveText(/^30 of the 30 changes since (yesterday )?\d{1,2}:\d\d\s?[AP]M are automated$/);
-  const pick = page.locator('[data-changes-people-pick]');
-  await expect(pick).toHaveText('Show the 2 changes by people in the last 24 hours');
-  // The main read was cut off, and says so until the people read is listed in its place.
+  await expect(page.locator('[data-changes-people-pick]')).toHaveCount(0);
   await expect(page.locator('[data-changes-window]')).toBeVisible();
   await expect(page.locator('[data-changes-cap]')).toBeVisible();
-  await pick.click();
-  await expect(page.locator('[data-changes-picked]')).toHaveText('Showing changes by people in the last 24 hours · Show everything');
-  await expect(page.locator('[data-changes-window]')).toHaveCount(0);
-  await expect(page.locator('[data-changes-cap]')).toHaveCount(0);
   const table = page.getByRole('table', { name: 'All changes, by kind of item' });
   await expect(table.locator('th[scope="row"]')).toHaveText(['pat@example.com', 'pat@example.com']);
-  // Only the people read's own rows: no automatic change is joined in.
   await expect(table).not.toContainText('net-');
-  await page.locator('[data-changes-picked]').getByRole('button').click();
+  const group = table.locator('[data-changes-group] h2 button');
+  await expect(group).toHaveAttribute('aria-expanded', 'false');
+  await group.press('Enter');
+  await expect(group).toHaveAttribute('aria-expanded', 'true');
   await expect(table).toContainText('net-0');
+  await expect(table.locator('[data-changes-group] .chg-row')).toHaveCount(5);
+  await group.press('Space');
+  await expect(group).toHaveAttribute('aria-expanded', 'false');
+  await expect(table).not.toContainText('net-0');
 });
 
 test("6: a roaming device change with no item ID offers the ID from its address, else the audit entry's", async ({ page }) => {
   await history(page);
-  await page.locator('[data-changes-people-pick]').click();
   const people = page.locator('[data-changes-people-list]');
   await expect(people.locator('[data-item-id]')).toHaveAttribute('data-item-id', UUID);
   await expect(people.locator('[data-item-id]')).toHaveText('Copy ID');

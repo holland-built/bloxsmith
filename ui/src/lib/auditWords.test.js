@@ -215,3 +215,17 @@ test('an unnamed item without a resource ID takes the ID from the address it was
   assert.equal(itemId({ resource_path: '/api/atcep/v1/roaming_devices' }), '')
   assert.equal(itemId({ resource_id: 'ipam/host/abc', resource_path: `/api/x/${id}` }), 'abc')
 })
+
+test('History lookup keys keep types separate and never use an audit entry ID', async () => {
+  const { auditObjectId, nameBatches } = await import('./auditWords.js')
+  const id = '00000000-0000-4000-8000-000000000001'
+  assert.equal(auditObjectId({ resource: 'auth_zone', resource_id: id }), 'dns/auth_zone/' + id)
+  assert.equal(auditObjectId({ resource: 'subnetservice', resource_id: id }), 'ipam/subnet/' + id)
+  assert.equal(auditObjectId({ resource: 'roamingdevice', resource_id: id }), '')
+  assert.equal(auditObjectId({ resource: 'auth_zone', id }), '')
+  assert.equal(auditObjectId({ resource: 'auth_zone', resource_id: 'other' }), '')
+  const keys = Array.from({ length: 51 }, (_, i) => 'auth_zone:' + id.slice(0, -2) + String(i).padStart(2, '0'))
+  const batches = nameBatches([...keys, keys[0], 'range:' + id])
+  assert.deepEqual(batches.map(b => [b.type, b.ids.length]), [['auth_zone', 50], ['auth_zone', 1], ['range', 1]])
+  assert.deepEqual(batches[2].ids, [id])
+})
