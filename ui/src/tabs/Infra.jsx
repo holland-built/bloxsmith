@@ -154,6 +154,7 @@ export default function Infra() {
       title="Host Apps"
       note="Infoblox Portal"
       feed={onprem}
+      what="host apps"
       count
       columns={[
         { key: 'name', label: 'Name', render: itemCell('server') },
@@ -169,6 +170,7 @@ export default function Infra() {
       panelId="infra-jobs"
       title="Jobs"
       feed={jobs}
+      what="jobs"
       count
       note={statusNote(jobs, 'recent')}
       columns={[
@@ -188,6 +190,7 @@ export default function Infra() {
       title="DNS forwarding proxies"
       note={statusNote(dfp, 'from the Infoblox Portal')}
       feed={dfp}
+      what="proxies"
       count
       columns={[
         { key: 'name', label: 'Name' },
@@ -293,7 +296,7 @@ function ServicesDown({ service, feed }) {
       {view.state === 'loading' && <div className="mt-2"><Skeleton h={120} /></div>}
       {view.state === 'ok' && (
         <div className="mt-2.5">
-          <DataTable rows={rows} columns={rows.some((r) => r.first_seen) ? [...SERVICE_DOWN_COLUMNS, SERVICE_SEEN] : SERVICE_DOWN_COLUMNS} maxHeight={420} rowCap={500} stickyHeader rowKey={(r, i) => `${r.name}|${i}`} />
+          <DataTable rows={rows} columns={rows.some((r) => r.first_seen) ? [...SERVICE_DOWN_COLUMNS, SERVICE_SEEN] : SERVICE_DOWN_COLUMNS} what="services" rowKey={(r, i) => `${r.name}|${i}`} />
         </div>
       )}
     </section>
@@ -391,7 +394,7 @@ function HostLoad({ hostMetrics, dnsHealth }) {
       <Stale text={staleText(hostMetrics) && `CPU and memory: ${staleText(hostMetrics)}`} />
       <Stale text={staleText(dnsHealth) && `DNS: ${staleText(dnsHealth)}`} />
       {rows.length > 0 ? (
-        <DataTable rows={rows} columns={columns} maxHeight={220} rowKey={(r) => r.host} />
+        <DataTable rows={rows} columns={columns} what="hosts" rowKey={(r) => r.host} />
       ) : (
         !failed && <div className="text-note text-muted">No host sent a reading</div>
       )}

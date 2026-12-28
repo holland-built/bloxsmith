@@ -9,6 +9,7 @@ import { reportCsv, reportSummary, ruleText, stateText, tileText, rowNames, sele
 import ProtectedNamesComparison from './ProtectedNamesComparison.jsx'
 import './ProtectedNames.css'
 import TextInput from '../components/ax/TextInput.jsx'
+import { Paged } from '../components/ListParts.jsx'
 import { MACHINE_TEXT } from '../lib/machineText.js'
 import Select from '../components/ax/Select.jsx'
 import '../components/ax/choices.css'
@@ -104,12 +105,12 @@ function NeverAddList() {
         <button className="pn-primary" type="submit" disabled={saving || !name.trim()}>Add name</button>
       </form>
       <p role="status">{saving ? 'Saving…' : notice}</p>
-      {list.sites.length ? <ul className="max-h-60 overflow-auto">
-        {list.sites.map((site) => <li className="pn-row mb-1" key={site}>
+      {list.sites.length ? <Paged rows={list.sites} what="names">{(rows) => <ul>
+        {rows.map((site) => <li className="pn-row mb-1" key={site}>
           <span>{site}</span>
           <button type="button" disabled={saving} aria-label={`Remove ${site}`} onClick={() => change('remove', site)}>Remove</button>
         </li>)}
-      </ul> : <p>No names on this list.</p>}
+      </ul>}</Paged> : <p>No names on this list.</p>}
     </> : !error && <p role="status">Loading names…</p>}
   </section>
 }
@@ -322,8 +323,7 @@ function ProtectedNamesDemoContent() {
         {plan && <section className="pn-box pn-preview" aria-label="Preview changes" tabIndex={-1} ref={previewPanel}>
           <h2>Preview: {plan.data.names?.length || 0} names</h2>
           <p>{plan.data.list.new ? 'Make' : 'Use'} the list <strong>{plan.data.list.name}</strong>.</p>
-          <ul>{plan.data.names?.slice(0, 20).map((name) => <li key={name}>{name}</li>)}</ul>
-          {plan.data.names?.length > 20 && <p>{plan.data.names.length - 20} more selected names; Download list contains every domain.</p>}
+          <Paged rows={plan.data.names ?? []} what="names to block">{(rows) => <ul>{rows.map((name) => <li key={name}>{name}</li>)}</ul>}</Paged>
           <p>Add the block rule at the top of policy <strong>{plan.data.policy.name}</strong>. Existing rules stay in the same order.</p>
           <div className="pn-notice"><p>{REGISTER_WARNING}</p><ul>{plan.data.warnings?.filter((warning) => warning !== REGISTER_WARNING).map((warning, i) => <li key={i}>{warning}</li>)}</ul></div>
           {plan.data.dropped?.length > 0 && <div><h3>Names not blocked</h3><ul>{plan.data.dropped.map((row, i) => <li key={i}>{row.name}: not blocked. {row.why}</li>)}</ul></div>}

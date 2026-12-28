@@ -6,7 +6,7 @@ import './Overview.css'
 import './BestPractices.css'
 import { PageTitle } from '../components/kit.jsx'
 import UpdatedPill from './UpdatedPill.jsx'
-import ScrollBox from '../components/ScrollBox.jsx'
+import { Paged } from '../components/ListParts.jsx'
 import EvidenceList, { StatusTag } from '../components/EvidenceList.jsx'
 import { ReportFacts } from '../components/Report.jsx'
 import { useReportAccount, useTook } from '../lib/reportRun.js'
@@ -26,7 +26,6 @@ import './Network.css'
 // found. Problems come first and are the only bright marks; a check that
 // couldn't tell is drawn hollow and dashed, never in the passed colour.
 
-const SHOW = 50
 const word = (c) => (c.status === 'problem' ? sevOf(c).label : c.status === 'passed' ? 'Passed' : "Couldn't tell")
 const tone = (c) => (c.status === 'problem' ? sevOf(c).tone : c.status === 'passed' ? 'ok' : 'unknown')
 
@@ -42,8 +41,6 @@ const said = (c) => (c.status === 'problem' ? null : c.status === 'passed' ? c.n
 
 // What one check is about, beside the list: why it matters and what it affects.
 function CheckDetail({ c, seen }) {
-  const shown = (c.items ?? []).slice(0, SHOW)
-  const more = (c.items?.length ?? 0) - shown.length
   return (
     <div className="rp-detail" data-check={c.id}>
       {c.status === 'problem' ? (
@@ -55,20 +52,19 @@ function CheckDetail({ c, seen }) {
       ) : said(c) ? null : <p>{c.status === 'passed' ? 'The whole list was read and nothing was wrong.' : 'The answer could not be proved either way.'}</p>}
       {c.why ? <><h4>Why it matters</h4><p>{c.why}</p></> : null}
       {c.status === 'problem' && c.note ? <p className="text-muted">{c.note}</p> : null}
-      {shown.length ? (
+      {c.items?.length ? (
         <>
           <h4>What it affects</h4>
-          <ScrollBox label={`Scrollable list: ${c.title}`} className="max-h-[320px]">
-            <ul aria-label={c.title} className="bp-items">
-              {shown.map((it, i) => (
+          <Paged rows={c.items} what="affected items" narrowed={c.id}>
+            {(rows) => <ul aria-label={c.title} className="bp-items">
+              {rows.map((it, i) => (
                 <li key={i}>
                   <span className="bp-item-name">{it.name || '(no name)'}</span>
                   <span className="ov-muted">{[it.detail, problemTimeLine({ since: pastSeconds(it.offline_since) })].filter(Boolean).join(' · ')}</span>
                 </li>
               ))}
-            </ul>
-          </ScrollBox>
-          {more > 0 ? <p className="text-muted">And {more.toLocaleString('en-US')} more.</p> : null}
+            </ul>}
+          </Paged>
         </>
       ) : null}
     </div>

@@ -1,12 +1,17 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import './PageTabs.css'
 import { TabsEndSlot } from './pageSlots.js'
+import { showTop } from '../lib/showTop.js'
+
+// The keyboard also stops on the panel itself. The browser leaves a panel taller
+// than the window where it is, so its top could stay under the page's header.
+const PANEL = { role: 'tabpanel', tabIndex: 0, onFocus: (e) => { if (e.target === e.currentTarget && e.target.matches(':focus-visible')) showTop(e.target) } }
 
 // Keep the panel shell for aria-controls, and its contents after the first visit.
 function TabPanel({ active, children, ...props }) {
   const [visited, setVisited] = useState(active)
   if (active && !visited) setVisited(true)
-  return <div role="tabpanel" tabIndex={0} hidden={!active} {...props}>{visited && children}</div>
+  return <div {...PANEL} hidden={!active} {...props}>{visited && children}</div>
 }
 
 export default function PageTabs({ tabs, label, value, onChange, children: page }) {
@@ -69,7 +74,7 @@ export default function PageTabs({ tabs, label, value, onChange, children: page 
       <div ref={setEnd} className="page-tabs-end" />
       </div>
       <TabsEndSlot value={end}>
-      {value ? <div role="tabpanel" tabIndex={0} id={panelId(active)} aria-labelledby={`${prefix}-tab-${active}`}>{page}</div>
+      {value ? <div {...PANEL} id={panelId(active)} aria-labelledby={`${prefix}-tab-${active}`}>{page}</div>
         : tabs.map(({ id, children }) => (
         <TabPanel key={id} id={`${prefix}-panel-${id}`} aria-labelledby={`${prefix}-tab-${id}`} active={active === id}>{children}</TabPanel>
       ))}

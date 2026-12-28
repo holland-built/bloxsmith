@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import type { Page, Route } from '@playwright/test';
 import { test, expect } from './fixtures';
+import { allPages, range } from './pager';
 import { HEALTH_REPORT, installBaselineWorld, installFixtures } from './page-fixtures';
 import { inBothThemes } from './theme-helpers';
 
@@ -289,7 +290,7 @@ test('the phone report: members beside their status, all of it on paper, and a l
     await page.emulateMedia({ media: null, colorScheme: 'light' });
   });
 
-  await test.step('a long affected list starts folded and opens by keyboard to the first 50', async () => {
+  await test.step('a long affected list starts folded and opens by keyboard, and every item is on its pages', async () => {
     const fold = problem(page).locator('details');
     const control = fold.locator('summary');
     await expect(problem(page)).toContainText('Medium');
@@ -305,9 +306,10 @@ test('the phone report: members beside their status, all of it on paper, and a l
     page.on('request', r => { if (/health-report|topology/.test(r.url()) || r.method() !== 'GET') requests.push(`${r.method()} ${r.url()}`); });
     await page.keyboard.press('Enter');
     await expect(fold).toHaveAttribute('open', '');
-    await expect(fold.locator('li')).toHaveText(Array.from({ length: 50 }, (_, i) => `zone-${i + 1}.example · One name server`));
+    expect(await allPages(fold, fold.locator('li'))).toEqual(Array.from({ length: 63 }, (_, i) => `zone-${i + 1}.example · One name server`));
     await expect(fold.locator('li').last()).toBeVisible();
-    await expect(fold.getByText('and 13 more', { exact: true })).toBeVisible();
+    await expect(range(fold)).toHaveText('61 to 63 of 63 affected items');
+    await control.focus();
     await page.keyboard.press('Space');
     await expect(fold).not.toHaveAttribute('open');
     await expect(control).toBeFocused();

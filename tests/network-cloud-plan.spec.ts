@@ -1,5 +1,6 @@
 import { pickOption } from './pick-option';
 import { test, expect } from './fixtures';
+import { allPages, range } from './pager';
 import { installBaselineWorld } from './page-fixtures';
 
 // Every /api/ response is faked. go/internal/dashboard/cloudplan_test.go is the
@@ -126,10 +127,10 @@ test('every row can be reached, by paging or by search', async ({ page }) => {
   await page.getByRole('tab', { name: /^IP spaces/ }).click();
   await pick(page, 'a');
   const body = panel(page).locator('tbody tr');
-  await expect(body).toHaveCount(100);
-  await expect(panel(page)).toContainText('Page 1 of 7');
-  for (let i = 0; i < 6; i++) await panel(page).getByRole('button', { name: 'Next' }).click();
-  await expect(body).toHaveCount(50);
+  await expect(body).toHaveCount(12);
+  await expect(range(panel(page))).toHaveText('1 to 12 of 650 networks');
+  const all = await allPages(panel(page), body);
+  for (const r of rows) expect(all.filter((t) => t.includes(r.prefix)), r.prefix).toHaveLength(1);
   await expect(panel(page)).toContainText('10.2.137.0/24');
   await panel(page).getByLabel('Search networks').fill('vpc-649');
   await expect(body).toHaveCount(1);

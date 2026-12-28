@@ -9,8 +9,6 @@ import TextInput from '../components/ax/TextInput.jsx'
 // request shows as incomplete even when an earlier one worked.
 import { useId } from 'react'
 import { Card, Empty, FeedUnavailable, FIELD_CLS, FOCUS_RING, Skeleton } from '../components/ui.jsx'
-import { Pager } from '../components/ListParts.jsx'
-import { pageOf } from '../lib/evidenceRows.js'
 import { DataTable } from '../components/DataTable.jsx'
 import { setHashParams } from '../lib/hash.js'
 import { DASH } from '../lib/measured.js'
@@ -51,11 +49,11 @@ const COLUMNS = [
 ]
 
 // `filtering` is the page's, so switching between Novice and Advanced keeps the
-// filter, the search and the page. Each space starts with none.
+// filter and the search. Each space starts with none.
 function Report({ space, report, filtering }) {
   const [kept, setKept] = filtering
-  const { filter, q, page } = kept.space === space ? kept : { filter: 'all', q: '', page: 0 }
-  const change = (next) => setKept({ space, filter, q, page, ...next })
+  const { filter, q } = kept.space === space ? kept : { filter: 'all', q: '' }
+  const change = (next) => setKept({ space, filter, q, ...next })
   const d = report.data
   if (report.loading) return <Skeleton h={220} />
   if (report.error || d?.status !== 'ok') {
@@ -67,8 +65,6 @@ function Report({ space, report, filtering }) {
   const want = q.trim().toLowerCase()
   const shown = rows.filter(FILTERS.find((f) => f.id === filter).keep)
     .filter((r) => !want || SEARCHED.some((k) => String(r[k] ?? '').toLowerCase().includes(want)))
-  const on = pageOf(shown, page)
-  const pageRows = on.rows
   return (
     <>
       {d.planned === 0 && <p className="text-copy mb-1">This IP space has no networks.</p>}
@@ -83,7 +79,7 @@ function Report({ space, report, filtering }) {
                   key={f.id}
                   type="button"
                   aria-pressed={filter === f.id}
-                  onClick={() => change({ filter: f.id, page: 0 })}
+                  onClick={() => change({ filter: f.id })}
                   className={`px-3 py-1 rounded-control border cursor-pointer text-copy ${filter === f.id ? 'border-accent bg-accent/15' : 'border-transparent hover:bg-fill-row-hover'} ${FOCUS_RING}`}
                 >
                   <b className={`text-figure tabular-nums ${f.warn && n ? 'text-warn' : ''}`}>{n.toLocaleString()}</b> {f.word}
@@ -96,11 +92,10 @@ function Report({ space, report, filtering }) {
             aria-label="Search networks"
             placeholder="Address, name, account or VPC"
             value={q}
-            onChange={(e) => change({ q: e.target.value, page: 0 })}
+            onChange={(e) => change({ q: e.target.value })}
             className={`${FIELD_CLS} w-[260px] max-w-full mb-2`}
           />
-          <DataTable rows={pageRows} columns={COLUMNS} rowKey={(r) => r.id} maxHeight={null} emptyText="No networks match" />
-          <Pager page={on} onPage={(to) => change({ page: to })} what="networks" of={`${shown.length.toLocaleString()} networks`} />
+          <DataTable rows={shown} columns={COLUMNS} rowKey={(r) => r.id} what="networks" narrowed={`${space}|${filter}|${want}`} emptyText="No networks match" />
         </>
       )}
       {rows.length === 0 && <Empty>Nothing to compare.</Empty>}

@@ -8,9 +8,10 @@ import ItemLink from '../components/ItemLink.jsx'
 import { ListPick, Pager, SortTh } from '../components/ListParts.jsx'
 import ViaLine from '../components/ViaLine.jsx'
 import { useApi } from '../lib/api.js'
-import { matchingRows, pageOf } from '../lib/evidenceRows.js'
+import { matchingRows, pageOf, withOpen } from '../lib/evidenceRows.js'
 import { useListChange } from '../lib/listChange.js'
 import { picked, useListPlace, useListReturn } from '../lib/listPlace.js'
+import { useOnAccountChange } from '../lib/useKept.js'
 import { useReadOnly } from '../lib/writeTarget.js'
 import { MACHINE_TEXT } from '../lib/machineText.js'
 import { askedUtil, atLeast, filterNetworks, networkCount, networkRows, PLACE, readLine, tinyLabel, TOO_SMALL, utilLine } from '../lib/networkRows.js'
@@ -39,9 +40,9 @@ const NO_ROWS = Object.freeze([])
 const PICKS = [{ key: 'site', label: 'Site', of: (r) => r.group }, { key: 'cloud', label: 'Cloud', of: (r) => r.raw.cloud }]
 
 // The line above the unused networks.
-function unusedNote(first, total) {
+function unusedNote(first, last, total) {
   const all = total == null ? '' : ` ${n(total)} unused across all networks.`
-  return `Only the first and last address in use, in address order.${all} The filter looks at networks ${n(first + 1)} to ${n(first + UNUSED_READ)} only. /31, /32 and IPv6 networks were not checked.`
+  return `Only the first and last address in use, in address order.${all} The filter looks at networks ${n(first + 1)} to ${n(last)} only. /31, /32 and IPv6 networks were not checked.`
 }
 const n = (v) => v.toLocaleString()
 
@@ -69,12 +70,12 @@ function Use({ use }) {
 export default function NetworkList({ panelId, hp, subnets, totals, subnetsStatus, loading, readFailed, onRetry, at, oldLine, via, spaces, shared, unusedPaging }) {
   const target = useReadOnly()
   const [reserving, setApplying] = useState(false)
-  const [panel, setPanel] = useState({}) // the row with a form open under it: { id, what }
+  const [panel, setPanel] = useState({}) // the row with a form open under it: { id, what, row }
   // Return an IP's change is the list's, so an account switched meanwhile does
   // not take how it ended off the screen.
   const giveback = useListChange('giveback')
   const applying = reserving || giveback.sending
-  const show = (id, what) => { giveback.clear(); setPanel(panel.id === id && panel.what === what ? {} : { id, what }) }
+  const show = (row, what) => { giveback.clear(); setPanel(panel.id === row.id && panel.what === what ? {} : { id: row.id, what, row }) }
   // Closing a form puts the keyboard back on the menu that opened it.
   const close = () => {
     giveback.clear()
@@ -102,12 +103,26 @@ export default function NetworkList({ panelId, hp, subnets, totals, subnetsStatu
   // With no filter, the unused networks are pages of all of them, not of one read.
   const everyUnused = unused && !place.find.trim()
   const page = pageOf(found, everyUnused ? unusedPage % READ_PAGES : place.page ?? Math.floor(linked / ROWS), ROWS)
-  if (everyUnused) {
-    page.from += unusedFrom
-    page.to += unusedFrom
+  const lastHere = !page.next // the last page of the networks read
+  if (unused) {
     page.at += read * READ_PAGES
     page.next ||= !!unusedApi.data?.more
   }
+  if (everyUnused) {
+    page.from += unusedFrom
+    page.to += unusedFrom
+  }
+  // Past either end of this read is the next one, however few of its networks are listed.
+  function turnUnused(to) {
+    const here = to - read * READ_PAGES
+    const at = here < 0 ? to : to > page.at && lastHere ? (read + 1) * READ_PAGES : null
+    if (at !== null || everyUnused) turnPage(at ?? to)
+    if (!everyUnused) place.set({ page: at === null ? here : at % READ_PAGES })
+  }
+  const unusedLast = unusedApi.data && !unusedApi.data.more ? unusedFrom + listed.length : unusedFrom + UNUSED_READ
+  // An open form stays through a turned page. A network that is gone takes its form with it.
+  const drawn = withOpen(page.rows, unused || listed.some((s) => s.id === panel.row?.raw.id) ? panel.row : null)
+  useOnAccountChange(() => { if (unused) setPanel({}) })
   useListReturn(hp, found.length > 0)
   const listFailed = unused ? !!unusedApi.error : !!readFailed || subnetsStatus === 'error'
   const waiting = unused ? !unusedApi.data && !unusedApi.error : loading && !subnets.length
@@ -152,7 +167,7 @@ export default function NetworkList({ panelId, hp, subnets, totals, subnetsStatu
       {!unused && <ListPick label="Filter by site or cloud" all="All networks" rows={rows} groups={PICKS} place={place} disabled={applying} />}
       <span>{count}</span>
     </div>
-    {unused && <p className="list-status">{unusedNote(unusedFrom, unusedTotal)} <a href="#network">Show all networks</a></p>}
+    {unused && <p className="list-status">{unusedNote(unusedFrom, unusedLast, unusedTotal)} <a href="#network">Show all networks</a></p>}
     {minUtil !== null && <p role="status" data-landing-filter="" className="list-status">
       {utilLine({ min: minUtil, links: tiny, n: rows.length, subnets, totals, loading, failed: listFailed })}
       <button type="button" disabled={applying} onClick={() => { window.location.hash = 'network' }}>Clear filter</button>
@@ -162,7 +177,8 @@ export default function NetworkList({ panelId, hp, subnets, totals, subnetsStatu
     {nothing || <table>
       <thead><tr><SortTh {...sort} by="network">Network</SortTh><SortTh {...sort} by="name">Name</SortTh><SortTh {...sort} by="site">Site</SortTh>
         <SortTh {...sort} by="use" first="desc">Use</SortTh><SortTh {...sort} by="used" first="desc">Used</SortTh><SortTh {...sort} by="free">Free</SortTh><th>Actions</th></tr></thead>
-      <tbody>{page.rows.map((r) => {
+      <tbody>{drawn.map((r) => {
+        const away = !page.rows.includes(r)
         const space = r.space?.name?.trim()
         // Only a range seen in more than one space blocks Reserve. The request
         // names the network by its own id, so an unknown space alone cannot send
@@ -182,7 +198,7 @@ export default function NetworkList({ panelId, hp, subnets, totals, subnetsStatu
         const listHref = `#automate?job=giveback&space=${encodeURIComponent(r.raw.space || '')}&subnet=${encodeURIComponent(r.raw.id)}&network=${encodeURIComponent(r.title)}`
         const row = hp.row === r.id
         return <Fragment key={r.id}>
-          <tr ref={row ? rowRef : undefined} className={open || row ? 'selected' : ''} aria-current={row || undefined} data-list-row={r.id}>
+          <tr hidden={away} ref={row ? rowRef : undefined} className={open || row ? 'selected' : ''} aria-current={row || undefined} data-list-row={r.id}>
             <td><ItemLink kind="network" value={r.title} id={r.raw.id} space={space || r.space?.id}>{r.title}</ItemLink>
               {r.raw.cloud && <span className="list-tag" title={r.raw.cloud_detail || undefined}>{r.raw.cloud}</span>}
               {r.sharedRange && r.space && <span className="list-tag" data-net-space=""><ItemLink kind="space" value={space || r.space.id} id={r.space.id}>{space || r.space.id}</ItemLink></span>}</td>
@@ -195,12 +211,12 @@ export default function NetworkList({ panelId, hp, subnets, totals, subnetsStatu
               {reason && !target.partOff && <span className="net-why" title={`${reason}.`}>Overlapping network<span className="sr-only">: </span><span className="sr-only">{reason}.</span></span>}
               {/* One menu per row (owner's pick, UX round 3, A 1). */}
               {!target.partOff && <RowMenu label={`Actions for ${r.title}`} disabled={applying} items={[
-                { key: 'reserve', label: 'Reserve next free', disabled: !!guarded.blocked, note: guarded.blocked ? guarded.off : undefined, onClick: () => show(r.id, 'reserve') },
-                { key: 'giveback', label: 'Return an IP', onClick: () => show(r.id, 'return') },
+                { key: 'reserve', label: 'Reserve next free', disabled: !!guarded.blocked, note: guarded.blocked ? guarded.off : undefined, onClick: () => show(r, 'reserve') },
+                { key: 'giveback', label: 'Return an IP', onClick: () => show(r, 'return') },
               ]} />}
             </span>}</td>
           </tr>
-          {open && <tr className="net-panel"><td colSpan={7}>
+          {open && <tr hidden={away} className="net-panel"><td colSpan={7}>
             {open === 'reserve' ? <NextFree onApplying={setApplying} key={target.id} row={r} named={named} target={guarded} close={close} />
               : <Suspense fallback={<Skeleton h={120} />}><ReturnIp key={target.id} row={r} named={named} target={guard(old)} change={giveback} close={close} listHref={listHref} /></Suspense>}
           </td></tr>}
@@ -208,7 +224,7 @@ export default function NetworkList({ panelId, hp, subnets, totals, subnetsStatu
       })}</tbody>
     </table>}
     <ViaLine via={unused ? unusedApi.via : via} />
-    {unused ? <Pager page={page} onPage={everyUnused ? turnPage : (to) => place.set({ page: to })} what="unused networks" disabled={applying} busy={waiting}
+    {unused ? <Pager page={page} onPage={turnUnused} what="unused networks" disabled={applying} busy={waiting}
       of={everyUnused ? unusedTotal == null ? null : `${n(unusedTotal)} unused networks` : `${n(found.length)} that match`} />
     : <Pager page={page} onPage={(to) => place.set({ page: to })} what="networks" of={`${n(found.length)} networks`} disabled={applying}>
       {tinyWords && <button type="button" disabled={applying} aria-pressed={tiny} title="8 addresses or fewer" onClick={() => place.set({ on: !tiny })}>{tiny ? 'Hide tiny networks' : tinyWords}</button>}

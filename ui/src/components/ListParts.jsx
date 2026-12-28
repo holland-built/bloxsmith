@@ -1,5 +1,7 @@
 import Select from './ax/Select.jsx'
-import { pickGroups } from '../lib/listPlace.js'
+import { pageOf } from '../lib/evidenceRows.js'
+import { showTop } from '../lib/showTop.js'
+import { pickGroups, useKeptPage } from '../lib/listPlace.js'
 import './ListParts.css'
 
 // What the app's lists share: headings that sort, the one filter beside the text
@@ -48,7 +50,7 @@ export function Pager({ page, onPage, what, of, busy, disabled, error, always, c
       const list = bar.closest('tbody') ?? bar.parentElement
       onPage(at + by)
       // The new page is read from its top, unless that is on screen already.
-      if (list.getBoundingClientRect().top < parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop)) list.scrollIntoView({ block: 'start' })
+      showTop(list)
     } }
   }
   const n = (v) => v.toLocaleString('en-US')
@@ -62,5 +64,16 @@ export function Pager({ page, onPage, what, of, busy, disabled, error, always, c
       <button {...turn(-1, at > 0)}>Previous</button>
       <button {...turn(1, next)}>Next</button>
     </span>}
+  </div>
+}
+
+/** A list with its pages under it, for one that is not a DataTable. `children`
+ *  draws the rows of a page; `narrowed` is as DataTable's. */
+export function Paged({ rows, what, narrowed, children }) {
+  const [asked, setPage] = useKeptPage(what, narrowed)
+  const page = pageOf(rows, asked)
+  return <div>
+    {children(page.rows)}
+    <Pager page={page} onPage={setPage} what={what} of={`${rows.length.toLocaleString('en-US')} ${what}`} />
   </div>
 }

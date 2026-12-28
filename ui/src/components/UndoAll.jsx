@@ -11,7 +11,7 @@ import { checkAll, collectItems, needsRetry, recordGone, rowFor, runBatch, shown
 import { useRefGate } from '../lib/refGate.js'
 import { useHold } from '../lib/useHold.js'
 import { InsideList } from './DeleteCheck.jsx'
-import ScrollBox from './ScrollBox.jsx'
+import { Paged } from './ListParts.jsx'
 
 const name = shownName
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`
@@ -172,23 +172,23 @@ export default function UndoAll({ runs, tenant, ro, refetch, lead }) {
     const why = r.result && (r.note || (['failed', 'unknown', 'interrupted', 'changed', 'skipped'].includes(r.result) ? 'no reason was given' : ''))
     return [`${text}${why ? `: ${why}` : ''}`, color]
   }
-  // A long undo stops at a set height and scrolls inside.
-  const table = (list) => (
-    <ScrollBox label="Scrollable undo list">
-    <table className="w-full text-note border-collapse">
+  const table = (list, label) => (
+    <Paged rows={list} what="items" narrowed={label}>{(on) => <table className="w-full text-note border-collapse">
       <thead className="sr-only"><tr><th>Item</th><th>What happens</th></tr></thead>
       <tbody>
+        {/* Every row stays, so a Delete open inside one is not lost by turning the page. */}
         {list.map((r) => {
+          const off = !on.includes(r)
           const [text, color] = say(r)
           const listed = !r.result && r.fate === 'stays' && r.inside?.length > 0
           return (
             <Fragment key={r.kind + r.id}>
-              <tr className="border-t border-border align-top" style={color ? { color } : undefined}>
+              <tr hidden={off} className="border-t border-border align-top" style={color ? { color } : undefined}>
                 <td className="py-1.5 pr-3 break-words" style={{ color: r.fate === 'stays' && !r.result ? COLORS.warn : undefined }}>{name(r)}</td>
                 <td className="py-1.5">{text}</td>
               </tr>
               {listed && (
-                <tr className="max-md:block">
+                <tr hidden={off} className="max-md:block">
                   <td colSpan={2} className="pb-2">
                     <InsideList inside={r.inside} more={r.more} moreAtLeast={r.moreAtLeast} ro={ro} onDeleted={() => insideDeleted(r)} label={`What is inside ${name(r)}`} />
                     <p className="text-note text-muted pt-1">Delete what is inside, then run Undo all again.</p>
@@ -199,14 +199,13 @@ export default function UndoAll({ runs, tenant, ro, refetch, lead }) {
           )
         })}
       </tbody>
-    </table>
-    </ScrollBox>
+    </table>}</Paged>
   )
   // Rows that need no attention are folded into one line that opens.
   const fold = (list, label) => list.length > 0 && (
     <details className="text-note" data-undo-fold="">
       <summary className="cursor-pointer text-muted py-1">{label}</summary>
-      {table(list)}
+      {table(list, label)}
     </details>
   )
   const goneRows = rows.filter((r) => r.fate === 'gone' && !r.result)

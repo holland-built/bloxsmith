@@ -5,6 +5,7 @@ import { DevicesInput } from '../components/kit.jsx'
 import { PrefixInput } from '../components/PrefixInput.jsx'
 import { COLORS, deletedMsg, FetchError, FieldError, FIELD_CLS } from '../components/ui.jsx'
 import FilterSelect from '../components/FilterSelect.jsx'
+import { Paged } from '../components/ListParts.jsx'
 import { SHARE_PICKER, useApi } from '../lib/api.js'
 import { withSize } from '../lib/sizes.js'
 import { MACHINE_TEXT } from '../lib/machineText.js'
@@ -243,8 +244,8 @@ function FindExisting({ type, label, picked, busy, onPick, onClear, initialQ = '
       {state.error && <div className="text-note" style={{ color: COLORS.crit }}>{state.error}</div>}
       {fresh && state.items.length === 0 && <div className="text-note text-muted">Nothing matches “{state.q}”.</div>}
       {fresh && state.items.length > 0 && (
-        <ul aria-label={`Matching ${noun} items`} className="flex flex-col gap-1 max-h-56 overflow-y-auto">
-          {state.items.map((it) => (
+        <Paged rows={state.items} what={`matching ${noun} items`} narrowed={state.q}>{(rows) => <ul aria-label={`Matching ${noun} items`} className="flex flex-col gap-1">
+          {rows.map((it) => (
             <li key={it.id}>
               <button
                 type="button"
@@ -261,7 +262,7 @@ function FindExisting({ type, label, picked, busy, onPick, onClear, initialQ = '
               </button>
             </li>
           ))}
-        </ul>
+        </ul>}</Paged>
       )}
       <details>
         <summary className="text-link underline cursor-pointer">Enter an ID</summary>

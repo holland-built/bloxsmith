@@ -3,16 +3,15 @@
 // ---------------------------------------------------------------------------
 // A CAP THAT NOTHING CAN LABEL.
 //
-// DataTable prints "showing N of M — filter to narrow" when it is handed more
-// rows than its rowCap. That footer is the repo's answer to a truncated table,
-// and it has one blind spot that is invisible from inside DataTable: it can
-// only count the rows it is GIVEN. Slice the list before handing it over and
-// DataTable sees a short list, correctly reports no truncation, and the rows
-// that were dropped upstream leave no trace anywhere on the page.
+// DataTable shows every row it is handed, a page at a time, and says how many
+// there are. That count has one blind spot that is invisible from inside
+// DataTable: it can only count the rows it is GIVEN. Slice the list before
+// handing it over and DataTable counts a short list, and the rows that were
+// dropped upstream leave no trace anywhere on the page.
 //
 // That is what ui/src/tabs/Network.jsx did until 2026-08-19. "Which Subnets Run
 // Out First?" ran `sorted.slice(0, 20)` and passed the 20 on to a DataTable
-// whose rowCap was 150, so the footer could never fire. Measured against the
+// that could not count the rest. Measured against the
 // live tenant on the day this test was written: 487 subnets loaded, 460 after
 // the panel's own /29-/32 exclusion, 20 drawn, nothing on screen saying so —
 // under a filter box and a site selector whose whole purpose is to narrow a set

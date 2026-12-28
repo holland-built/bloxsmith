@@ -2,7 +2,7 @@ import { test, expect } from './fixtures';
 import type { Page, Route } from '@playwright/test';
 import { FIXED_NOW, IP_HISTORY, LICENCE_USE, installFixtures } from './page-fixtures';
 import fs from 'node:fs';
-import { expectBoundedScroll } from './scroll-box-helpers';
+import { allPages, range } from './pager';
 
 const licence = (page: Page) => page.locator('[data-panel-id="licence-use"]');
 const who = (page: Page) => page.getByRole('region', { name: 'Who has had 10.1.2.3', exact: true });
@@ -69,7 +69,7 @@ for (const kind of ['past', 'who'] as const) {
     expect(calls).toBe(2);
   });
 
-  test(`${kind}: a long history stops at a set height and scrolls inside`, async ({ page }) => {
+  test(`${kind}: a long history comes in pages, and every record can be reached`, async ({ page }) => {
     // At 1024 the open device is under the list, wide enough for a real table.
     await page.setViewportSize({ width: 1024, height: 900 });
     await setup(page, 'assets');
@@ -77,11 +77,11 @@ for (const kind of ['past', 'who'] as const) {
     await page.route('**/api/csp/ip-history?*', r => r.fulfill({ json: { ...IP_HISTORY, rows } }));
     const panel = await openHistory(page, kind);
     const table = panel.getByRole('table');
-    await expect(table.locator('tbody tr')).toHaveCount(120);
-    await expectBoundedScroll(table, table.locator('tbody tr').last(), 420);
-    // A narrow panel draws each row as a card with its own labels and hides
-    // the header row; a wide one keeps the header in view while it scrolls.
-    if (kind === 'past') await expect(table.locator('thead th').first()).toBeInViewport();
+    await expect(range(panel)).toHaveText('1 to 12 of 120 records');
+    const all = await allPages(panel, table.locator('tbody tr'));
+    // Each has its own start time, and Past addresses does not name the device.
+    expect(all).toHaveLength(120);
+    expect(new Set(all).size).toBe(120);
   });
 
   test(`${kind}: partial history keeps records with the cutoff warning`, async ({ page }) => {

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { filterChoices } from './evidenceRows.js'
+import { useOnAccountChange } from './useKept.js'
 
 // Where a page's one list stands: the filter text, the choice beside it, the
 // sort and which page is shown. The first three are in the address, so
@@ -108,4 +109,25 @@ export function useListPlace(tab, options, params) {
   // A new filter, choice or sort starts at the first page.
   const set = (more) => setAt((a) => ({ ...a, page: 0, ...more }))
   return { ...at, set, sortBy: (key, first) => set({ sort: nextSort(at.sort, key, first) }) }
+}
+
+/**
+ * The page of a list that keeps nothing in the address. It stays in this step of
+ * the browser's history, so Back and a reload open it again. `id` tells the lists
+ * of one page apart, and `of` is what narrows or sorts this one: another starts at
+ * its first page, and so does another Infoblox account.
+ */
+export function useKeptPage(id, of = '') {
+  const kept = () => {
+    const was = window.history.state?.pages?.[id]
+    return was?.of === of ? was : { of, page: 0 }
+  }
+  const [at, setAt] = useState(kept)
+  if (at.of !== of) setAt(kept())
+  useEffect(() => {
+    const pages = window.history.state?.pages
+    if (at.page || pages?.[id]) mark({ pages: { ...pages, [id]: at } })
+  }, [id, at])
+  useOnAccountChange(() => setAt({ of, page: 0 }))
+  return [at.of === of ? at.page : 0, (page) => setAt({ of, page })]
 }

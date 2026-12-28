@@ -409,7 +409,7 @@ function TopCapacityRisks({ subnets, loading, subnetsStatus, stale, panelId, cut
   const feedDead = subnetsStatus === 'error' && subnets.length === 0
   const [sort, setSort] = useState({ key: 'free', dir: 'asc' })
   // Unmeasured networks stay last in either direction.
-  const rows = capacityRows(subnets).map((r) => ({ ...r, network: cidr(r) })).sort((a, b) => cmpMaybe(a[sort.key], b[sort.key], sort.dir))
+  const rows = capacityRows(subnets).map((r) => ({ ...r, network: cidr(r) })).sort((a, b) => cmpMaybe(a[sort.key], b[sort.key], sort.dir)).slice(0, 10)
   const ranked = { 'free asc': ['Networks with the fewest free addresses', 'The 10 with the fewest free addresses.'], 'free desc': [cut ? 'Most free addresses, of the networks read' : 'Networks with the most free addresses', 'The 10 with the most free addresses.'],
     'util desc': ['Fullest networks', 'The 10 with the highest use.'], 'util asc': [cut ? 'Emptiest of the networks read' : 'Emptiest networks', 'The 10 with the lowest use.'] }[`${sort.key} ${sort.dir}`]
 
@@ -455,7 +455,7 @@ function TopCapacityRisks({ subnets, loading, subnetsStatus, stale, panelId, cut
         <DataTable
           rows={rows}
           columns={columns}
-          limit={10}
+          what="networks"
           sort={sort}
           onSort={setSort}
           onRowClick={(s) => { location.hash = 'network?subnet=' + encodeURIComponent(s.addr || s.cidr || '') }}
@@ -533,7 +533,7 @@ function HostsAttention({ hosts, loading, hostsStatus, none, stale, panelId }) {
         <DataTable
           rows={rows}
           columns={columns}
-          limit={10}
+          what="hosts"
           onRowClick={() => { location.hash = 'infra?status=not-online' }}
         />
       )}
@@ -587,7 +587,7 @@ function DnsZoneIssues({ zones, loading, zonesStatus, none, stale, panelId }) {
         <DataTable
           rows={rows}
           columns={columns}
-          limit={10}
+          what="zones"
           onRowClick={() => { location.hash = 'dns?issues=1' }}
         />
       )}

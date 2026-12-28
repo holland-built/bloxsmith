@@ -642,8 +642,9 @@ test('K1: DHCP Leases still searches, filters by state, sorts by every heading, 
   await page.getByRole('tab', { name: /^Leases/ }).click();
   const card = page.locator('[data-panel-id="network-dhcp-leases"]');
   const lines = card.locator('tbody tr');
-  await expect(lines).toHaveCount(150);
-  await expect(card).toContainText('showing 150 of 160');
+  await expect(lines).toHaveCount(12);
+  await expect(range(card)).toHaveText('1 to 12 of 160 leases');
+  expect(new Set(await allPages(card, lines.locator('td:first-child'))).size).toBe(160);
   // Each heading sorts, by click and by the keyboard, both ways.
   for (const [i, name] of ['Address', 'Hostname', 'Ends', 'Hardware', 'State'].entries()) {
     const head = card.getByRole('columnheader', { name, exact: true });
@@ -659,7 +660,7 @@ test('K1: DHCP Leases still searches, filters by state, sorts by every heading, 
   // The full text of a cell is its hover.
   await expect(lines.first().locator('[title^="aa:00:00:00:00:"]')).toHaveCount(1);
   await pickOption(card.getByLabel('Filter by state'), 'expired');
-  await expect(lines).toHaveCount(40);
+  await expect(range(card)).toHaveText('1 to 12 of 40 leases');
   const search = card.getByLabel('Search address, hostname, MAC');
   for (const [text, address] of [['10.5.0.101', '10.5.0.101'], ['laptop-156', '10.5.0.5'], ['aa:00:00:00:00:00', '10.5.0.1']]) {
     await search.fill(text);
@@ -669,7 +670,7 @@ test('K1: DHCP Leases still searches, filters by state, sorts by every heading, 
   now = leases.map(({ hardware: _none, ...l }) => l);
   await page.reload();
   await page.getByRole('tab', { name: /^Leases/ }).click();
-  await expect(lines).toHaveCount(150);
+  await expect(range(card)).toHaveText('1 to 12 of 160 leases');
   await expect(card.getByRole('columnheader', { name: 'State', exact: true })).toBeVisible();
   await expect(card.getByRole('columnheader', { name: 'Hardware', exact: true })).toHaveCount(0);
 });

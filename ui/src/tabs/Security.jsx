@@ -89,7 +89,7 @@ export default function Security() {
   const landing = params.severity === 'high' || params.risk === 'high'
   const landingHub = useHeld(useApi(landing ? '/api/hub/security?severity=high' : null))
   // The plain read lists only the newest 50 of up to 5,000 counted events. A
-  // filter on Requests has to look through them all, so it asks for them once.
+  // filter on Requests, or Next past them, needs them all, so it asks for them then.
   const [filtering, setFiltering] = useState(false)
   const allHub = useHeld(useApi(filtering && !landing && listsPart(hub.data) ? '/api/hub/security?list=all' : null))
   const threats = useApi('/api/csp/threats', { poll: 30000 })
@@ -141,7 +141,7 @@ export default function Security() {
     state: owned,
     children: [
       <SecurityList key="security-list" hub={landing ? landingHub : shownHub} events={landing ? serious : whole ?? events} ids={landing ? seriousIds : wholeIds ?? ids}
-        onFilter={setFiltering} part={!landing && listsPart(shownHub.data)} reading={!whole && !restFailed}
+        onFilter={setFiltering} part={!landing && listsPart(shownHub.data)} reading={!whole && !restFailed} onRetry={restFailed ? allHub.refetch : undefined}
         landing={landing} acks={acks} setAcks={setAcks} checked={listAt ? whenRead(listAt) : null} covered={eventsCovered((landing ? landingHub : shownHub).data)} />,
       <SeverityHero key="security-threat-events" panelId="security-threat-events" hub={shownHub} events={whole ?? events} />,
     ],
@@ -398,7 +398,7 @@ function LookalikeTable({ panelId, lookalikes }) {
       ) : d.unavailable || rows.length === 0 ? (
         <Empty>{d.unavailable || 'No lookalike domains found'}</Empty>
       ) : (
-        <DataTable rows={rows} columns={columns} maxHeight={320} rowCap={150} />
+        <DataTable rows={rows} columns={columns} what="lookalike domains" />
       )}
     </Card>
   )
@@ -491,7 +491,7 @@ function AxurPanel({ panelId, axur }) {
         // because the difference was invisible once already.
         <Empty>No suppliers are monitored in Axur</Empty>
       ) : (
-        <DataTable rows={rows} columns={columns} maxHeight={320} rowCap={150} />
+        <DataTable rows={rows} columns={columns} what="suppliers" />
       )}
     </Card>
   )
@@ -543,7 +543,7 @@ function CtemPanel({ panelId, ctem }) {
       {ctem.loading ? <Skeleton h={220} /> : (ctem.error && !ctem.data) || status === 'error' ? (
         <FeedUnavailable reason={ctem.error?.message || ctem.data?.reason || undefined} label="Couldn't load Exposure counts" onRetry={again(ctem)} />
       ) : empty ? <Empty>No exposures found</Empty> : (
-        <DataTable rows={matrix} columns={columns} maxHeight={320} rowCap={150} />
+        <DataTable rows={matrix} columns={columns} what="severities" />
       )}
     </Card>
   )
@@ -648,7 +648,7 @@ function InsightsPanel({ panelId, insights }) {
       {insights.loading ? <Skeleton h={220} /> : unavailable ? (
         <FeedUnavailable reason={insights.error?.message || (typeof d?.unavailable === 'string' ? d.unavailable : undefined)} label="Couldn't load Threat insights" onRetry={again(insights)} />
       ) : rows.length === 0 ? <Empty>No threat insights found</Empty> : (
-        <DataTable rows={normRows} columns={columns} maxHeight={320} rowCap={150} />
+        <DataTable rows={normRows} columns={columns} what="earlier threat insights" />
       )}
     </Card>
   )
@@ -730,7 +730,7 @@ function ExposuresPanel({ panelId, exposures }) {
                 ? `${count.toLocaleString()} of ${total.toLocaleString()}, Infoblox order — not ranked by severity`
                 : `${count.toLocaleString()} rows, Infoblox order`}
           </div>
-          <DataTable rows={rows} columns={columns} maxHeight={360} rowCap={150} rowKey={(r) => r.id} />
+          <DataTable rows={rows} columns={columns} what="exposures" of={`${rows.length.toLocaleString()} exposures loaded`} rowKey={(r) => r.id} />
         </>
       )}
     </Card>
@@ -766,7 +766,7 @@ function AssetRiskPanel({ panelId, assetRisk }) {
       ) : rows.length === 0 ? (
         <Empty>No device risk scores found</Empty>
       ) : (
-        <DataTable rows={rows} columns={columns} maxHeight={360} rowCap={150} rowKey={(r, i) => `${r.domain_name}|${r.ip_address}|${i}`} />
+        <DataTable rows={rows} columns={columns} what="devices" rowKey={(r, i) => `${r.domain_name}|${r.ip_address}|${i}`} />
       )}
     </Card>
   )
@@ -794,7 +794,6 @@ function ExposedSurfacePanel({ panelId, hostnames, ips }) {
   const hReason = hPayload.reason || hostnames.error?.message
   const iReason = iPayload.reason || ips.error?.message
 
-  const SAMPLE = 25
   const hCols = [{ key: 'hostname', label: 'Hostname', mono: true, grow: true, render: itemCell('address', undefined, { mono: true }) }]
   const iCols = [{ key: 'ip', label: 'IP', mono: true, render: itemCell('address', undefined, { mono: true }) }]
 
@@ -802,6 +801,10 @@ function ExposedSurfacePanel({ panelId, hostnames, ips }) {
   function countLabel(count, avail) {
     return avail === 'metadata-degraded' ? `${count.toLocaleString()} rows loaded` : count.toLocaleString()
   }
+
+  // The answer can hold fewer than it counts, or not know how many there are.
+  const sideTitle = (word, read, count, avail) => (read < count ? `${word}: the first ${read.toLocaleString()} of ${countLabel(count, avail)}`
+    : avail === 'metadata-degraded' ? `${word}: ${countLabel(count, avail)}, there may be more` : word)
 
   return (
     <Card
@@ -824,26 +827,26 @@ function ExposedSurfacePanel({ panelId, hostnames, ips }) {
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
             <div className="text-note text-muted mb-1">
-              {hDead ? 'Hostnames' : `Showing ${Math.min(SAMPLE, hRows.length).toLocaleString()} of ${countLabel(hCount, hAvail)}`}
+              {hDead ? 'Hostnames' : sideTitle('Hostnames', hRows.length, hCount, hAvail)}
             </div>
             {hDead ? (
               <FeedUnavailable reason={hReason} label="Couldn't load Hostname information" onRetry={again(hostnames)} />
             ) : hRows.length === 0 ? (
               <Empty>No hostnames found</Empty>
             ) : (
-              <DataTable rows={hRows} columns={hCols} maxHeight={280} rowCap={SAMPLE} rowKey={(r, i) => `${r.hostname}|${i}`} />
+              <DataTable rows={hRows} columns={hCols} what="hostnames" rowKey={(r, i) => `${r.hostname}|${i}`} />
             )}
           </div>
           <div>
             <div className="text-note text-muted mb-1">
-              {iDead ? 'IPs' : `Showing ${Math.min(SAMPLE, iRows.length).toLocaleString()} of ${countLabel(iCount, iAvail)}`}
+              {iDead ? 'IPs' : sideTitle('IPs', iRows.length, iCount, iAvail)}
             </div>
             {iDead ? (
               <FeedUnavailable reason={iReason} label="Couldn't load IP information" onRetry={again(ips)} />
             ) : iRows.length === 0 ? (
               <Empty>No IP addresses found</Empty>
             ) : (
-              <DataTable rows={iRows} columns={iCols} maxHeight={280} rowCap={SAMPLE} rowKey={(r, i) => `${r.ip}|${i}`} />
+              <DataTable rows={iRows} columns={iCols} what="IP addresses" rowKey={(r, i) => `${r.ip}|${i}`} />
             )}
           </div>
         </div>

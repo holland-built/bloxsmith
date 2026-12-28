@@ -3,7 +3,7 @@ import { SLOW_COLD_TIMEOUT_MS, useApi } from '../lib/api.js'
 import { zoneName } from '../lib/dates.js'
 import { heldTogether, ipHistoryRows, periodOf } from '../lib/ipHistory.js'
 import { FeedUnavailable, Skeleton, FOCUS_RING } from './ui.jsx'
-import ScrollBox from './ScrollBox.jsx'
+import { Paged } from './ListParts.jsx'
 import './RecordPanels.css'
 
 const NOTE = 'This is what Infoblox has on record. It lists addresses it has seen, so an old holder may be missing.'
@@ -42,10 +42,9 @@ export default function IPHistory({ cqid, ip, onSelect, onRead, run = 0, picked 
         <>
           {data.truncated && <p role="status" className="text-warn mb-2">Some history may be missing. Showing the newest 200 records.</p>}
           {ip && heldTogether(rows) && <p className="mb-2">More than one device had this address at the same time. Each IP space can use it for its own device.</p>}
-          <ScrollBox label={`Scrollable ${title.toLowerCase()}`}>
-          <table className="history-table" aria-label={title}>
+          <Paged rows={rows} what="records" narrowed={cqid || ip}>{(on) => <div className="overflow-x-auto"><table className="history-table" aria-label={title}>
             <thead><tr>{labels.map(label => <th key={label} scope="col">{label}</th>)}</tr></thead>
-            <tbody>{rows.map((row, i) => {
+            <tbody>{on.map((row, i) => {
               const device = row.cqid ? <button type="button" className={`text-link text-left ${FOCUS_RING}`} aria-current={picked === row.cqid || undefined} onClick={() => onSelect({ cqid: row.cqid, name: row.name, period: periodOf(row) })}>{row.name || row.cqid}</button> : <span>{row.name || 'Name not recorded'}</span>
               const cells = [
                 ...(cqid ? [row.ip] : [device, row.resource_type || 'Not recorded']),
@@ -55,8 +54,7 @@ export default function IPHistory({ cqid, ip, onSelect, onRead, run = 0, picked 
               ]
               return <tr key={`${row.cqid}-${row.ip}-${row.from_time}-${i}`}>{cells.map((cell, index) => <td key={labels[index]} data-label={labels[index]}><span>{cell}</span></td>)}</tr>
             })}</tbody>
-          </table>
-          </ScrollBox>
+          </table></div>}</Paged>
         </>
       )}
       <p className="text-muted mt-3">{NOTE} Times are in {zoneName()}.</p>

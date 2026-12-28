@@ -1,7 +1,7 @@
 // Run with: npm test  (node --test, no test framework dependency)
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { dnssecPanelLabel, fmtShortDay, fmtValue } from './chartFormat.js'
+import { fmtShortDay, fmtValue } from './chartFormat.js'
 
 // The pure half of the chart-honesty work. Everything a tooltip has to DECIDE
 // lives here so it can be tested; the JSX that draws the tooltip (ChartTip in
@@ -74,32 +74,4 @@ test('fmtShortDay says nothing rather than something wrong', () => {
   // this function is never a date, and must never be printed as one.
   assert.equal(fmtShortDay(0), '')
   assert.equal(fmtShortDay(3), '')
-})
-
-test('dnssecPanelLabel says how many it is showing and out of what', () => {
-  // Capped: the panel shows the first `cap` of a longer list.
-  assert.equal(dnssecPanelLabel(1204, 150), 'first 150 of 1,204 not signed (A–Z)')
-  assert.equal(dnssecPanelLabel(151, 150), 'first 150 of 151 not signed (A–Z)')
-})
-
-test('dnssecPanelLabel drops the "first N of" when nothing is cut', () => {
-  assert.equal(dnssecPanelLabel(150, 150), '150 not signed')
-  assert.equal(dnssecPanelLabel(3, 150), '3 not signed')
-  assert.equal(dnssecPanelLabel(1, 150), '1 not signed')
-})
-
-test('dnssecPanelLabel says nothing when there is nothing to say', () => {
-  assert.equal(dnssecPanelLabel(0, 150), '')
-  assert.equal(dnssecPanelLabel(null, 150), '')
-  assert.equal(dnssecPanelLabel(undefined, 150), '')
-})
-
-test('dnssecPanelLabel never says "worst"', () => {
-  // The word it replaces. The rows carry fqdn/view/status/policy and nothing
-  // that ranks severity, so "worst 150" was a claim the data cannot support —
-  // it was upstream order. A–Z at least makes the cut deterministic and says
-  // out loud which 150 you are looking at.
-  for (const n of [0, 1, 150, 151, 20000]) {
-    assert.ok(!/worst/i.test(dnssecPanelLabel(n, 150)), `n=${n} still says "worst"`)
-  }
 })
