@@ -11,7 +11,7 @@ import (
 // a path or a field name.
 var auditCollections = map[string]struct{ path, fields string }{
 	"auth_zone":           {"dns/auth_zone", "id,fqdn,view"},
-	"addressservice":      {"ipam/address", "id,address,name,space"},
+	"addressservice":      {"ipam/address", "id,address,names,space"},
 	"subnetservice":       {"ipam/subnet", "id,address,cidr,name,space"},
 	"addressblockservice": {"ipam/address_block", "id,address,cidr,name,space"},
 	"fixedaddressservice": {"dhcp/fixed_address", "id,address,name,ip_space"},
@@ -74,6 +74,12 @@ func (s *Service) CSPAuditNames(kind, raw string) (map[string]any, bool) {
 
 func auditName(kind string, r map[string]any) string {
 	name := strings.TrimSpace(getStr(r["name"]))
+	// An IPAM address holds a list of names, each with its type.
+	for _, n := range asSlice(r["names"]) {
+		if name == "" {
+			name = strings.TrimSpace(getStr(asMap(n)["name"]))
+		}
+	}
 	switch kind {
 	case "auth_zone":
 		return strings.TrimSuffix(getStr(r["fqdn"]), ".")
