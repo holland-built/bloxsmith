@@ -141,6 +141,47 @@ test('a link to one record finds it past the first 200, and opens it on its page
   expect(new Set(reads)).toEqual(new Set([0, 200, 400]));
 });
 
+test('a link to a record past the first 200 does not open over a form somebody opened meanwhile', async ({ page }) => {
+  await world(page);
+  const records = Array.from({ length: 250 }, (_, i) => ({ id: `r-${i}`, type: 'A', name_in_zone: `host-${two(i)}`, ttl: 300, dns_rdata: `192.0.2.${i % 250}`, comment: '' }));
+  let release!: () => void;
+  const held = new Promise<void>((done) => { release = done; });
+  await page.route('**/api/dns/zones*', (r) => r.fulfill({ json: { zones: [{ id: 'dns/auth_zone/z1', fqdn: 'example.com.', view: 'v1' }], views: [{ id: 'v1', name: 'inside' }] } }));
+  await page.route('**/api/dns/records*', async (r) => {
+    const from = Number(new URL(r.request().url()).searchParams.get('_offset') || 0);
+    if (from) await held;
+    return r.fulfill({ json: { records: records.slice(from, from + 200), total: 250 } });
+  });
+  await page.goto('/#automate?job=records&zone=example.com&view=v1&record_id=r-230');
+  const row = page.locator('[data-record-row]').filter({ hasText: 'host-003' });
+  await row.getByRole('button', { name: 'Edit or delete' }).click({ timeout: 20_000 });
+  await row.getByLabel('Value').fill('192.0.2.99');
+  const second = page.waitForResponse((r) => r.url().includes('_offset=200'));
+  release();
+  await second;
+  await expect(range(page.locator('[data-result-of="records"]'))).not.toContainText('Loading');
+  await expect(row.getByLabel('Value')).toHaveValue('192.0.2.99');
+  await expect(page.locator('[data-record-row]').filter({ hasText: 'host-230' })).toHaveCount(0);
+});
+
+test('a link to a record that is gone stops reading when a read adds nothing, and says so', async ({ page }) => {
+  await world(page);
+  const record = (i: number) => ({ id: `r-${i}`, type: 'A', name_in_zone: `host-${two(i)}`, ttl: 300, dns_rdata: '192.0.2.1', comment: '' });
+  const first = Array.from({ length: 200 }, (_, i) => record(i));
+  let later = 0;
+  await page.route('**/api/dns/zones*', (r) => r.fulfill({ json: { zones: [{ id: 'dns/auth_zone/z1', fqdn: 'example.com.', view: 'v1' }], views: [{ id: 'v1', name: 'inside' }] } }));
+  // One record was added ahead of the first 200 after they were read.
+  await page.route('**/api/dns/records*', (r) => {
+    const from = Number(new URL(r.request().url()).searchParams.get('_offset') || 0);
+    if (!from) return r.fulfill({ json: { records: first, total: 201 } });
+    later += 1;
+    return r.fulfill({ json: { records: from === 200 ? [record(199), record(200)] : [record(200)], total: 202 } });
+  });
+  await page.goto('/#automate?job=records&zone=example.com&view=v1&record_id=r-gone');
+  await expect(page.getByRole('alert')).toHaveText('That record was not found. It may have been deleted.', { timeout: 20_000 });
+  expect(later).toBe(2);
+});
+
 test('Devices: a next page that fails to load leaves the list and its pager, and Next asks again; a reload opens the same page', async ({ page }) => {
   await world(page);
   const rows = Array.from({ length: 130 }, (_, i) => ({ cqid: `cq/d-${i}`, name: `device-${two(i)}`, type: 'Gateway', provider: 'AWS', vendor: 'v', managed: true, last_seen: '2026-01-01T09:00:00.000' }));
@@ -174,6 +215,9 @@ test('Devices: a next page that fails to load leaves the list and its pager, and
   await page.reload();
   await expect(range(list)).toHaveText('51 to 60 of 130 devices', { timeout: 20_000 });
   await expect(list.getByRole('cell', { name: 'device-050', exact: true })).toBeVisible();
+  await page.reload();
+  await expect(list.getByRole('cell', { name: 'device-050', exact: true })).toBeVisible({ timeout: 20_000 });
+  await expect(range(list)).toHaveText('51 to 60 of 130 devices');
 });
 
 test('unused networks: with a filter Next goes on to the next networks read, and the line says which were looked at', async ({ page }) => {
@@ -201,6 +245,85 @@ test('unused networks: with a filter Next goes on to the next networks read, and
   await expect(next(list)).toHaveAttribute('aria-disabled', 'true');
   await previous(list).click();
   await expect(names.first()).toContainText('10.60.50.0');
+});
+
+test('unused networks: the line says how many were really read when a read brings fewer than 50', async ({ page }) => {
+  await world(page);
+  const subnets = Array.from({ length: 40 }, (_, i) => ({ id: `u-${i}`, name: `lab-${two(i)}`, addr: `10.60.${i}.0`, cidr: 24, total: 256, used: 2, util: 1, site: 'Lab', cloud: '' }));
+  await page.route('**/api/ipam/subnets/unused*', (r) => r.fulfill({ json: { subnets, offset: 0, limit: 50, more: true } }));
+  await page.goto('/#network?unused=1');
+  await expect(panel(page, 'network-exhaustion')).toContainText('The filter looks at networks 1 to 40 only.', { timeout: 20_000 });
+});
+
+test('unused networks: an open Reserve form stays while the next 50 load, and when they fail', async ({ page }) => {
+  await world(page);
+  const unused = Array.from({ length: 90 }, (_, i) => ({ id: `u-${i}`, name: `lab-${two(i)}`, addr: `10.60.${i}.0`, cidr: 24, total: 256, used: 2, util: 1, site: 'Lab', cloud: '' }));
+  let release!: () => void;
+  const held = new Promise<void>((done) => { release = done; });
+  let bad = false;
+  await page.route('**/api/ipam/subnets/unused*', async (r) => {
+    const from = Number(new URL(r.request().url()).searchParams.get('offset') || 0);
+    if (from) await held;
+    if (bad && from) return r.fulfill({ status: 404, json: { error: 'Test reason' } });
+    return r.fulfill({ json: from ? { subnets: unused.slice(40), offset: 50, limit: 50, more: false } : { subnets: unused.slice(0, 40), offset: 0, limit: 50, more: true } });
+  });
+  let offers = 0;
+  await page.route('**/api/selfservice/allocate*', (r) => { offers += 1; return r.fulfill({ json: { ok: true, account: 'mock/-', addresses: [{ address: `10.60.30.${offers}` }] } }); });
+  await page.goto('/#network?unused=1&page=4');
+  const list = panel(page, 'network-exhaustion');
+  await expect(range(list)).toContainText('31 to 40', { timeout: 20_000 });
+  await list.locator('tr[data-list-row]').first().locator('[data-row-menu]').click();
+  await page.getByRole('menuitem', { name: 'Reserve next free' }).click();
+  const form = list.locator('.inline-change');
+  await expect(form).toContainText('10.60.30.1 offered');
+  await next(list).click();
+  await expect(range(list)).toContainText('Loading');
+  await expect(range(list)).toContainText('31 to 40');
+  await expect(form).toContainText('10.60.30.1 offered');
+  release();
+  await expect(range(list)).toContainText('51 to 60');
+  await expect(form).toBeHidden();
+  await previous(list).click();
+  await expect(form).toBeVisible();
+  await expect(form).toContainText('10.60.30.1 offered');
+  expect(offers).toBe(1);
+  // A read that fails leaves the rows and the form, and Next asks again.
+  await expect(range(list)).not.toContainText('Loading');
+  bad = true;
+  await next(list).click();
+  await expect(list.locator('[data-list-old]')).toBeVisible();
+  await expect(range(list)).toContainText('31 to 40');
+  await expect(form).toBeVisible();
+  bad = false;
+  await next(list).click();
+  await expect(range(list)).toContainText('51 to 60');
+});
+
+test('Compare views: the count under what differs says what its rows are', async ({ page }) => {
+  await world(page);
+  const rec = (i: number, v: string) => ({ name: `app-${i}`, type: 'A', data: v, ttl: 300 });
+  const different = Array.from({ length: 13 }, (_, i) => ({ name: `app-${i}`, type: 'A', what: 'value', a: [rec(i, '10.0.0.1'), rec(i, '10.0.0.2')], b: [rec(i, '10.0.0.3'), rec(i, '10.0.0.4')] }));
+  const zone = { fqdn: 'lab.example.', records: 26, ttl: 3600, neg_ttl: 900, issues: [], anomaly: false };
+  const base = dataPayload();
+  await page.route('**/api/data*', (r) => r.fulfill({ json: { ...structuredClone(base), zones: [{ ...zone, id: 'dns/auth_zone/a', view: 'inside' }, { ...zone, id: 'dns/auth_zone/b', view: 'outside' }] } }));
+  await page.route('**/api/dns/zone-compare*', (r) => r.fulfill({ json: { status: 'ok', a: { records: 26, complete: true }, b: { records: 26, complete: true }, same: 0, only_a: [], only_b: [], different } }));
+  await page.goto('/#dns');
+  await page.getByRole('button', { name: 'Compare views' }).click({ timeout: 20_000 });
+  const box = page.getByRole('region', { name: 'Compare a zone in two views' });
+  await box.getByRole('button', { name: 'Compare', exact: true }).click();
+  await expect(range(box)).toHaveText('1 to 12 of 13 names and types that differ');
+});
+
+test('Leases: with a filter on, the count under the list is of the leases that match', async ({ page }) => {
+  await world(page);
+  const rows = Array.from({ length: 60 }, (_, i) => ({ address: `10.5.0.${i + 1}`, hostname: `${i < 24 ? 'laptop' : 'phone'}-${i}`, ends: '2027-01-01T00:00:00Z', hardware: 'aa', state: 'used' }));
+  await page.route('**/api/csp/dhcp-leases*', (r) => r.fulfill({ json: { status: 'ok', count: 60, rows, truncated: true, limit: 60 } }));
+  await page.goto('/#network?focus=leases');
+  const card = panel(page, 'network-dhcp-leases');
+  await expect(range(card)).toHaveText('1 to 12 of 60 loaded leases', { timeout: 20_000 });
+  await card.getByLabel('Search address, hostname, MAC').fill('laptop');
+  await expect(range(card)).toHaveText('1 to 12 of 24 matching leases');
+  await expect(card).toContainText('24 of the first 60 read');
 });
 
 test('Website suggestions: ticks stay through pages and a refresh, except where the warning changed', async ({ page }) => {

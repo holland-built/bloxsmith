@@ -642,7 +642,7 @@ function AssetList({ list, allTotal, managed, onManaged, onShowAll, onChanged, s
                     rows={visible}
                     // After an address search, Provider is which sources saw the device.
                     columns={byAddress ? columns.map((c) => (c.key === 'provider' ? { ...c, label: c.label.replace('Provider', 'Seen by') } : c)) : columns}
-                    what="devices"
+                    what="devices on this page"
                     sort={sort}
                     onSort={handleSort}
                     rowKey={(r) => r.cqid}

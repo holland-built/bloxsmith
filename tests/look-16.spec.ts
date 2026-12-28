@@ -660,7 +660,7 @@ test('K1: DHCP Leases still searches, filters by state, sorts by every heading, 
   // The full text of a cell is its hover.
   await expect(lines.first().locator('[title^="aa:00:00:00:00:"]')).toHaveCount(1);
   await pickOption(card.getByLabel('Filter by state'), 'expired');
-  await expect(range(card)).toHaveText('1 to 12 of 40 leases');
+  await expect(range(card)).toHaveText('1 to 12 of 40 matching leases');
   const search = card.getByLabel('Search address, hostname, MAC');
   for (const [text, address] of [['10.5.0.101', '10.5.0.101'], ['laptop-156', '10.5.0.5'], ['aa:00:00:00:00:00', '10.5.0.1']]) {
     await search.fill(text);

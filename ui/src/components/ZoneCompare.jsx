@@ -155,7 +155,7 @@ function DiffList({ rows, names }) {
   return (
     <div className="mt-3">
       <h3 className="text-copy font-medium">Different</h3>
-      <Paged rows={rows} what="different records">{(on) => <div className="overflow-x-auto">
+      <Paged rows={rows} what="names and types that differ">{(on) => <div className="overflow-x-auto">
         <table aria-label="Different" className="w-full border-collapse text-copy">
           <thead><tr><th className={TH}>Name</th><th className={TH}>Type</th><th className={TH}>What differs</th><th className={TH}>{names.a}</th><th className={TH}>{names.b}</th></tr></thead>
           <tbody>

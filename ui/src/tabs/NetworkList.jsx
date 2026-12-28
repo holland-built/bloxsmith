@@ -11,7 +11,7 @@ import { useApi } from '../lib/api.js'
 import { matchingRows, pageOf, withOpen } from '../lib/evidenceRows.js'
 import { useListChange } from '../lib/listChange.js'
 import { picked, useListPlace, useListReturn } from '../lib/listPlace.js'
-import { useOnAccountChange } from '../lib/useKept.js'
+import { useLastGood, useOnAccountChange } from '../lib/useKept.js'
 import { useReadOnly } from '../lib/writeTarget.js'
 import { MACHINE_TEXT } from '../lib/machineText.js'
 import { askedUtil, atLeast, filterNetworks, networkCount, networkRows, PLACE, readLine, tinyLabel, TOO_SMALL, utilLine } from '../lib/networkRows.js'
@@ -42,7 +42,8 @@ const PICKS = [{ key: 'site', label: 'Site', of: (r) => r.group }, { key: 'cloud
 // The line above the unused networks.
 function unusedNote(first, last, total) {
   const all = total == null ? '' : ` ${n(total)} unused across all networks.`
-  return `Only the first and last address in use, in address order.${all} The filter looks at networks ${n(first + 1)} to ${n(last)} only. /31, /32 and IPv6 networks were not checked.`
+  const read = last > first ? ` The filter looks at networks ${n(first + 1)} to ${n(last)} only.` : ''
+  return `Only the first and last address in use, in address order.${all}${read} /31, /32 and IPv6 networks were not checked.`
 }
 const n = (v) => v.toLocaleString()
 
@@ -85,14 +86,19 @@ export default function NetworkList({ panelId, hp, subnets, totals, subnetsStatu
   const place = useListPlace('network', PLACE, hp)
   const [unusedPage, turnPage] = unusedPaging
   const unused = hp.unused === '1'
-  const read = Math.floor(unusedPage / READ_PAGES)
+  // With no filter, the unused networks are pages of all of them, not of one read.
+  const everyUnused = unused && !place.find.trim()
+  const asked = Math.floor(unusedPage / READ_PAGES)
+  const unusedApi = useApi(unused ? `/api/ipam/subnets/unused?offset=${asked * UNUSED_READ}&limit=${UNUSED_READ}` : null)
+  // The networks on screen, and a form open on one, stay until the next ones are read.
+  const held = useLastGood({ read: asked, page: everyUnused ? unusedPage % READ_PAGES : place.page, data: unusedApi.data }, !!unusedApi.data, { scope: String(unused), readAt: unusedApi.readAtRef.current })
+  const { read, data: unusedData } = held.value
   const unusedFrom = read * UNUSED_READ
-  const unusedApi = useApi(unused ? `/api/ipam/subnets/unused?offset=${unusedFrom}&limit=${UNUSED_READ}` : null)
   const minUtil = unused ? null : askedUtil(hp.minUtil)
   // /29-/32 are mostly links and loopbacks, always nearly full, so they are
   // hidden until asked for. Shown, they get Reserve like any other network.
   const tiny = place.on
-  const listed = unused ? unusedApi.data?.subnets ?? NO_ROWS : subnets
+  const listed = unused ? unusedData?.subnets ?? NO_ROWS : subnets
   const tinyWords = useMemo(() => tinyLabel(subnets), [subnets])
   const base = useMemo(() => tiny || unused ? listed : listed.filter((s) => (Number(s.cidr) || 0) <= 28), [listed, tiny, unused])
   const rows = useMemo(() => networkRows(atLeast(base, minUtil), { all: listed, spaces, shared }), [base, minUtil, listed, spaces, shared])
@@ -100,13 +106,11 @@ export default function NetworkList({ panelId, hp, subnets, totals, subnetsStatu
     : matchingRows(filterNetworks(rows, place.find, { site: picked(place.pick, 'site'), cloud: picked(place.pick, 'cloud') }), { sort: place.sort })
   // A link to one network opens the page its row is on, until somebody turns the page.
   const linked = hp.row ? found.findIndex((r) => r.id === hp.row) : -1
-  // With no filter, the unused networks are pages of all of them, not of one read.
-  const everyUnused = unused && !place.find.trim()
-  const page = pageOf(found, everyUnused ? unusedPage % READ_PAGES : place.page ?? Math.floor(linked / ROWS), ROWS)
+  const page = pageOf(found, (unused ? held.value.page : place.page) ?? Math.floor(linked / ROWS), ROWS)
   const lastHere = !page.next // the last page of the networks read
   if (unused) {
     page.at += read * READ_PAGES
-    page.next ||= !!unusedApi.data?.more
+    page.next ||= !!unusedData?.more
   }
   if (everyUnused) {
     page.from += unusedFrom
@@ -116,17 +120,18 @@ export default function NetworkList({ panelId, hp, subnets, totals, subnetsStatu
   function turnUnused(to) {
     const here = to - read * READ_PAGES
     const at = here < 0 ? to : to > page.at && lastHere ? (read + 1) * READ_PAGES : null
-    if (at !== null || everyUnused) turnPage(at ?? to)
+    // A read that failed is asked for again.
+    if (held.old && (at ?? to) === unusedPage) unusedApi.refetch()
+    else if (at !== null || everyUnused || held.old) turnPage(at ?? to)
     if (!everyUnused) place.set({ page: at === null ? here : at % READ_PAGES })
   }
-  const unusedLast = unusedApi.data && !unusedApi.data.more ? unusedFrom + listed.length : unusedFrom + UNUSED_READ
   // An open form stays through a turned page. A network that is gone takes its form with it.
   const drawn = withOpen(page.rows, unused || listed.some((s) => s.id === panel.row?.raw.id) ? panel.row : null)
   useOnAccountChange(() => { if (unused) setPanel({}) })
   useListReturn(hp, found.length > 0)
   const listFailed = unused ? !!unusedApi.error : !!readFailed || subnetsStatus === 'error'
   const waiting = unused ? !unusedApi.data && !unusedApi.error : loading && !subnets.length
-  const readAt = unused ? unusedApi.readAtRef?.current : at
+  const readAt = unused ? held.at : at
   const retry = unused ? unusedApi.refetch : onRetry
   const label = unused ? "Couldn't load Unused networks" : "Couldn't load Networks"
   const why = unused ? failReason(unusedApi) : COULD_NOT_READ
@@ -151,7 +156,7 @@ export default function NetworkList({ panelId, hp, subnets, totals, subnetsStatu
     rowRef.current?.querySelector('a')?.focus({ preventScroll: true })
   }, [hp, linked])
 
-  const nothing = waiting ? <Skeleton h={250} />
+  const nothing = waiting && !held.old ? <Skeleton h={250} />
     : listFailed && !listed.length ? <FeedUnavailable label={label} reason={why} onRetry={retry} />
     : !base.length ? <Empty>{unused ? (unusedPage > 0 ? 'No more on this page' : 'No unused networks found')
       : subnets.length ? 'No networks of /28 or larger. Show tiny networks to see the rest' : 'No networks found'}</Empty>
@@ -167,7 +172,7 @@ export default function NetworkList({ panelId, hp, subnets, totals, subnetsStatu
       {!unused && <ListPick label="Filter by site or cloud" all="All networks" rows={rows} groups={PICKS} place={place} disabled={applying} />}
       <span>{count}</span>
     </div>
-    {unused && <p className="list-status">{unusedNote(unusedFrom, unusedLast, unusedTotal)} <a href="#network">Show all networks</a></p>}
+    {unused && <p className="list-status">{unusedNote(unusedFrom, unusedFrom + listed.length, unusedTotal)} <a href="#network">Show all networks</a></p>}
     {minUtil !== null && <p role="status" data-landing-filter="" className="list-status">
       {utilLine({ min: minUtil, links: tiny, n: rows.length, subnets, totals, loading, failed: listFailed })}
       <button type="button" disabled={applying} onClick={() => { window.location.hash = 'network' }}>Clear filter</button>

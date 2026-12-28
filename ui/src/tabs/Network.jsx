@@ -508,7 +508,7 @@ function DhcpLeases({ panelId, dhcp, lease, repeat, find, only }) {
         <Empty>{leaseNoMatch(dhcp.data)}</Empty>
       ) : (
         <div className="mt-2.5">
-          <DataTable rows={tableRows} columns={columns} what="leases" of={cutAt(dhcp.data) === null ? undefined : `${tableRows.length.toLocaleString()} loaded leases`} narrowed={`${q}|${state}`} emptyText="no leases match" />
+          <DataTable rows={tableRows} columns={columns} what="leases" of={q.trim() || state ? `${tableRows.length.toLocaleString()} matching leases` : cutAt(dhcp.data) === null ? undefined : `${tableRows.length.toLocaleString()} loaded leases`} narrowed={`${q}|${state}`} emptyText="no leases match" />
           {leasesNote && (
             <p data-leases-partial="" className="mt-1 text-note text-dim">
               {leasesNote} A search covers only those, so a lease may be missing from this list.
