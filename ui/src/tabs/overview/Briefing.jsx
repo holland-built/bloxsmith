@@ -60,7 +60,7 @@ function Problem({ row, now }) {
 }
 
 function Recent() {
-  const audit = useApi('/api/csp-audit', { poll: 60000 })
+  const audit = useApi('/api/csp-audit', { firstRows: true, poll: 60000 })
   const lines = recentLines(audit.data?.rows)
   return <section className="ov-recent">
     <h2>Latest changes <a href="#history">All history</a></h2>

@@ -2,7 +2,7 @@ import { hostBuckets, subnetBands } from '../lib/inventoryCharts.js'
 import { dnsQueryRows, dnsVolumeRows, threatDays, trafficTotal } from '../lib/trafficCharts.js'
 import { fmtShortDay } from '../lib/chartFormat.js'
 import { dataVia } from '../lib/via.js'
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { SLOW_COLD_TIMEOUT_MS, useApi } from '../lib/api.js'
 import { healthMetric } from '../lib/dnsHealth.js'
 import { Card, CardGrid, Empty, FeedUnavailable, Skeleton, useChartTheme } from '../components/ui.jsx'
@@ -69,20 +69,20 @@ export default function Overview({ onOpenSettings }) {
   const incidents = destination === '#incidents'
   const watches = useApi('/api/lists/proposals', { poll: 3600000, waitForRefetch: true })
   const pending = watches.data?.proposals?.length
-  const licenses = useApi('/api/csp/license-alerts', { poll: 30000 })
+  const licenses = useApi('/api/csp/license-alerts', { firstRows: true, poll: 30000 })
   const dns = useApi('/api/csp/dns-qps', { poll: 30000 })
   // The share of lookups that failed, over the last 24 hours. Read once a
   // minute: a day's average barely moves in 30 seconds.
   const health = useApi('/api/csp/dns-health', { poll: 60000, waitForRefetch: true })
-  const inc = useApi('/api/incidents', { poll: incidents ? 20000 : 60000, waitForRefetch: true })
+  const inc = useApi('/api/incidents', { firstRows: true, poll: incidents ? 20000 : 60000, waitForRefetch: true })
   // The other half of the pair described in ConnStatus.jsx: the header's
   // status dot polls this same url, and whichever asks second adopts the
   // first's result instead of fetching 294KB again. Morning review reads these
   // two from here too, so opening it fetches nothing twice and a failed
   // refresh reaches it.
-  const data = useApi('/api/data', { poll: 30000, adoptIfFresherThan: 2000, waitForRefetch: true })
+  const data = useApi('/api/data', { firstRows: true, poll: 30000, adoptIfFresherThan: 2000, waitForRefetch: true })
   // Each is retried from its own line in the list, which waits for the answer.
-  const sec = useApi('/api/hub/security', { poll: 30000, waitForRefetch: true })
+  const sec = useApi('/api/hub/security', { firstRows: true, poll: 30000, waitForRefetch: true })
   const board = useBoard(data, sec, dns, health, inc)
   const threats = useApi('/api/csp/threats', { poll: 30000 })
   const services = tiles(board)
@@ -91,9 +91,9 @@ export default function Overview({ onOpenSettings }) {
   // read (the setup check runs many), so each refresh costs little.
   const groups = useGroups()
   const on = { connectors: linkOn(groups, '#assets'), setup: linkOn(groups, '#best-practices'), insights: linkOn(groups, '#security') }
-  const connectors = useApi(on.connectors ? '/api/csp/asset-connectors?cached=1' : null, { poll: 60000, coldMs: SLOW_COLD_TIMEOUT_MS })
-  const setup = useApi(on.setup ? '/api/best-practices?cached=1' : null, { poll: 60000, coldMs: SLOW_COLD_TIMEOUT_MS })
-  const insights = useApi(on.insights ? '/api/insights-v2' : null, { poll: 60000 })
+  const connectors = useApi(on.connectors ? '/api/csp/asset-connectors?cached=1' : null, { firstRows: true, poll: 60000, coldMs: SLOW_COLD_TIMEOUT_MS })
+  const setup = useApi(on.setup ? '/api/best-practices?cached=1' : null, { firstRows: true, poll: 60000, coldMs: SLOW_COLD_TIMEOUT_MS })
+  const insights = useApi(on.insights ? '/api/insights-v2' : null, { firstRows: true, poll: 60000 })
 
   const summary = inventorySummary(board.data)
   const elsewhere = { connectors: on.connectors && connectors, setup: on.setup && setup, insights: on.insights && insights }
@@ -214,7 +214,7 @@ function useBoard(data, sec, dns, dnsHealth, inc) {
   const events = useLastGood(sec)
   // The time the inventory payload arrived, not the time of this render: a
   // render caused by another feed must not make old inventory look fresh.
-  const fetchedAt = useMemo(() => (data.data ? new Date() : null), [data.data])
+  const fetchedAt = data.readAtRef.current
   return boardFrom({ data, sec, inc, health, dns, dnsHealth, events, fetchedAt })
 }
 

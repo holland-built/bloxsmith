@@ -1,3 +1,4 @@
+import { sendingChange } from './api.js'
 import { getRef, validRef } from './changeRef.js'
 
 // dashToken reads the operator's DASHBOARD_TOKEN from localStorage (set in
@@ -61,7 +62,10 @@ export function tokenFetch(url, opts = {}) {
   const ref = getRef().trim()
   const method = String(opts.method || 'GET').toUpperCase()
   if (ref && validRef(ref) && method !== 'GET' && method !== 'HEAD') headers['X-Change-Ref'] = ref
-  return Object.keys(headers).length ? fetch(url, { ...opts, headers }) : fetch(url, opts)
+  const send = () => Object.keys(headers).length ? fetch(url, { ...opts, headers }) : fetch(url, opts)
+  if (method === 'GET' || method === 'HEAD') return send()
+  const done = sendingChange()
+  return send().finally(done)
 }
 
 // withChangeRef is withToken's twin for EventSource, which cannot set headers:

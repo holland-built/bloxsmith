@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { PAGE_AGE, pageAccount, prepare, pauseForChange, stopAhead } from './pageAhead.js'
 import { feedIntervalMs, getRefreshMs, isFeedDue } from './refresh.js'
 
 // Why there is a timeout at all (unchanged): some feeds (e.g. /api/dns-analytics)
@@ -452,8 +453,9 @@ function startAsking(url) {
 }
 
 /** The next sequence number for this url, claimed when a request starts. */
+let sequence = 0
 function claimSeq(url) {
-  const next = (seqByUrl.get(url) ?? 0) + 1
+  const next = ++sequence
   seqByUrl.set(url, next)
   return next
 }
@@ -467,14 +469,14 @@ function claimSeq(url) {
  * one started second, and without this an older payload would overwrite a newer
  * one and the next caller would adopt stale data believing it fresh.
  */
-function publishOk(url, seq, json) {
+function publishOk(url, seq, json, sentAt) {
   if (!adopting.has(url)) return // nothing reads it, so nothing is kept
   if (seq !== seqByUrl.get(url)) return // superseded while in flight
   // Cloned on the way IN as well as on the way out. The fetching hook has
   // already been handed `json`, and a panel that sorts or splices its slice in
   // place would otherwise be editing what the next adopter is about to receive.
   // Two clones is the price of two callers never sharing one mutable payload.
-  lastOk.set(url, { json: structuredClone(json), at: performance.now(), seq })
+  lastOk.set(url, { json: structuredClone(json), at: performance.now(), readAt: new Date(), sentAt, seq })
 }
 
 /**
@@ -519,6 +521,71 @@ export function shareResult(url, json) {
   lastOk.set(url, { json: structuredClone(json), at: performance.now(), seq })
 }
 
+function watch(url) {
+  const n = (adoptCounts.get(url) ?? 0) + 1
+  adoptCounts.set(url, n)
+  adopting.add(url)
+  return () => {
+    const left = (adoptCounts.get(url) ?? 1) - 1
+    if (left > 0) {
+      adoptCounts.set(url, left)
+      return
+    }
+    adoptCounts.delete(url)
+    adopting.delete(url)
+    lastOk.delete(url)
+    seqByUrl.delete(url)
+  }
+}
+
+// The queue is another watcher, so the page and the queue share ordering,
+// answers and cleanup. Only a page opening can take an answer from it.
+const opening = Symbol()
+const kept = new Map()
+
+function usable(url, json) {
+  if (!json || typeof json !== 'object' || json.locked || json.ok === false || json.status === 'error' || json.availability === 'error' || json.permission_denied || json.error || json._totals?.stale) return false
+  if (url === '/api/data?only=zones') return Array.isArray(json.zones) && ['empty', 'ok'].includes(json._meta?.zones)
+  return true
+}
+
+export const pageFeeds = {
+  settled: () => Promise.allSettled([...feeds].map(f => f.pending)),
+  hasHistory: () => [...feeds].some(f => f.url?.startsWith('/api/csp-audit?') && f.url.includes('since=') && !f.url.includes('until=')),
+  keep(url, signal) {
+    const release = watch(url)
+    kept.set(url, {})
+    signal.addEventListener('abort', () => {
+      kept.delete(url)
+      lastOk.delete(url)
+      claimSeq(url)
+      release()
+    }, { once: true })
+  },
+  async read(url, signal) {
+    const entry = kept.get(url)
+    if (!entry || signal.aborted || asking.has(url) || [...feeds].some(f => f.url === url) || freshOk(url, PAGE_AGE)) return
+    const seq = claimSeq(url)
+    const sentAt = new Date()
+    const budget = abortAfter(url.includes('kind=people') || url.includes('cached=1') ? SLOW_COLD_TIMEOUT_MS : COLD_TIMEOUT_MS)
+    const load = async () => {
+      const res = await fetch(url, { cache: 'no-store', signal: AbortSignal.any([signal, budget.signal]) })
+      if (!res.ok) {
+        if (res.status === 503) {
+          const body = await res.json()
+          if (!signal.aborted && (body?.locked || body?.error === 'vault locked')) pageAccount('')
+        }
+        return
+      }
+      const json = await res.json()
+      if (!signal.aborted && usable(url, json)) publishOk(url, seq, json, sentAt)
+    }
+    entry.pending = load().catch(() => {}).finally(budget.cancel)
+    await entry.pending
+    entry.pending = null
+  },
+}
+
 // ---------- Refresh now ----------
 //
 // One request per url however many panels show it, because a page can mount the
@@ -555,6 +622,23 @@ function sendRefresh(url) {
 /** Reload one url now, on every panel showing it. */
 export const reloadFeed = (url) => sendRefresh(url)
 
+function forgetAnswers() {
+  lastOk.clear()
+  asking.clear()
+  for (const url of adopting) claimSeq(url) // an answer still in flight is no longer the newest
+}
+
+// A header read can finish between preview and apply, even with no idle
+// work left. Neither that nor a read started during the change can be reused.
+export function sendingChange() {
+  const resume = pauseForChange()
+  forgetAnswers()
+  return () => {
+    forgetAnswers()
+    resume()
+  }
+}
+
 /**
  * Reload every mounted feed now, spread over 0-500ms, one request per url.
  * Answers already on their way are ignored from this moment, and so is anything
@@ -562,6 +646,7 @@ export const reloadFeed = (url) => sendRefresh(url)
  * change, where the server has already rotated its cache.
  */
 export async function refreshFeeds({ bust = true } = {}) {
+  stopAhead()
   const run = ++refreshRun
   holding.clear()
   coming.clear()
@@ -569,9 +654,7 @@ export async function refreshFeeds({ bust = true } = {}) {
     feed.dropOlder()
     if (feed.url) holding.set(feed, feed.url)
   }
-  lastOk.clear()
-  asking.clear()
-  for (const url of adopting) claimSeq(url) // an answer still in flight is no longer the newest
+  forgetAnswers()
 
   if (bust) {
     // A failed clear still reloads: the panels get the server's cached answer,
@@ -599,6 +682,7 @@ export async function refreshFeeds({ bust = true } = {}) {
       else sendRefresh(url).then(done)
     }, Math.round(wait + Math.random() * (500 - wait)))
   })))
+  if (run === refreshRun) prepare()
 }
 
 /**
@@ -607,8 +691,9 @@ export async function refreshFeeds({ bust = true } = {}) {
  * belongs to the old tenant, so it is dropped and every feed asks again.
  */
 export function noteTenant(active) {
-  if (!active) return undefined
+  if (!active) { pageAccount(''); return undefined }
   const was = knownTenant
+  if (was && was !== active) pageAccount('')
   knownTenant = active
   if (was === null || was === active) return undefined
   return startAfresh()
@@ -622,8 +707,9 @@ let knownAccount = null
  * here: noteTenant answers for the tenant itself, so a switch is told once.
  */
 export function noteAccount(id) {
-  if (!id) return undefined
+  if (!id) { pageAccount(''); return undefined }
   const was = knownAccount
+  if (was && was !== id) pageAccount('')
   knownAccount = id
   const tenant = (v) => v.split('/')[0]
   if (was === null || was === id || tenant(was) !== tenant(id)) return undefined
@@ -677,7 +763,7 @@ function startAfresh() {
  * `live: true` marks a feed that reports connection state or a job in progress.
  * It keeps its own poll whatever the header's refresh choice says, including Off.
  */
-export function useApi(url, { poll, coldMs, adoptIfFresherThan, live: liveFeed = false, waitForRefetch = false } = {}) {
+export function useApi(url, { firstRows = false, poll, coldMs, adoptIfFresherThan, live: liveFeed = false, waitForRefetch = false } = {}) {
   useViaScopeUrl(url)
   const [data, setData] = useState(null)
   const [error, setError] = useState(null)
@@ -754,17 +840,29 @@ export function useApi(url, { poll, coldMs, adoptIfFresherThan, live: liveFeed =
     // would have set, and nothing else: no `bx:vault-locked` (only a 503 raises
     // that, and a 503 is never published), no retry timer, no feeds-registry
     // change beyond clearing an error the way a success does.
-    if (!refresh && adoptIfFresherThan) {
-      const hit = freshOk(url, adoptIfFresherThan)
-      if (hit) {
+    const ahead = firstRows && waited === opening && getRefreshMs() !== null && kept.get(url)
+    // A page may also be reopened while its previous read is still running.
+    // Both kinds of read already have a timeout. A failed one leaves no hit.
+    const pending = ahead && (ahead.pending || asking.get(url)?.settled)
+    if (pending) {
+      const takeovers = takeoversRef.current
+      const request = requestRef.current
+      return pending.then(() => {
+        if (live() && takeoversRef.current === takeovers && requestRef.current === request) return run(opening)
+      })
+    }
+    if (!refresh && (ahead || adoptIfFresherThan)) {
+      const hit = freshOk(url, ahead ? PAGE_AGE : adoptIfFresherThan)
+      if (hit && (!ahead || usable(url, hit.json))) {
         // The url has answered — for somebody — so this hook's next real request
         // gets the warm budget, exactly as if it had answered here.
         if (genRef.current === gen) warmRef.current = true
         if (!live()) return
         failuresRef.current = 0
-        answeredAtRef.current = performance.now()
-        if (hit.json?.availability !== 'error') readAtRef.current = new Date(Date.now() - (performance.now() - hit.at))
-        askedAtRef.current = null // only its arrival is known
+        answeredAtRef.current = ahead ? hit.at : performance.now()
+        if (hit.json?.availability !== 'error') readAtRef.current = hit.readAt ?? new Date(Date.now() - (performance.now() - hit.at))
+        askedAtRef.current = hit.sentAt ?? null
+        if (ahead) noteVia(url, hit.json?._via)
         // Cloned, so two hooks never hold one mutable payload. Two fetches would
         // have produced two independent objects, and a panel that sorts or
         // splices its slice in place must not reach into another panel's copy.
@@ -784,7 +882,7 @@ export function useApi(url, { poll, coldMs, adoptIfFresherThan, live: liveFeed =
       // bounded. `waited` is what stops it waiting twice.
       // `waited === true`, not truthy: `refetch` is this function, and a caller
       // that hands it straight to an event handler passes it the event.
-      const first = waited !== true && asking.get(url)
+      const first = adoptIfFresherThan && waited !== true && asking.get(url)
       if (first) {
         // One wait at a time per hook. A poll or a retry that fires while this
         // one is pending would otherwise start its own, and both would send a
@@ -890,7 +988,7 @@ export function useApi(url, { poll, coldMs, adoptIfFresherThan, live: liveFeed =
         // newest. Nothing is published unless some MOUNTED hook has opted in to
         // this url, so an unmounted caller cannot leave a payload behind for a
         // url nobody is watching.
-        publishOk(url, seq, json)
+        publishOk(url, seq, json, sentAt)
         noteVia(url, json?._via)
         if (!newest()) return
         landedRef.current = id
@@ -936,6 +1034,7 @@ export function useApi(url, { poll, coldMs, adoptIfFresherThan, live: liveFeed =
         cancel()
         if (answered) answered()
       })
+    entryRef.current.pending = settled
     // A row retry can opt in to waiting until its button should be enabled.
     // Existing callers keep the immediate return they already rely on.
     if (refresh || waitForRefetch) return settled
@@ -944,7 +1043,7 @@ export function useApi(url, { poll, coldMs, adoptIfFresherThan, live: liveFeed =
     // Safe to add: every caller passes a module constant
     // (tabs/Assets.jsx: SLOW_COLD_TIMEOUT_MS), so `load` does not churn identity
     // and the effect at the bottom of this hook does not refire.
-  }, [url, poll, coldMs, adoptIfFresherThan, waitForRefetch])
+  }, [url, poll, coldMs, adoptIfFresherThan, waitForRefetch, firstRows])
 
   /** Start over: full attempt budget, optionally after a spreading delay. */
   const retry = useCallback(
@@ -979,22 +1078,9 @@ export function useApi(url, { poll, coldMs, adoptIfFresherThan, live: liveFeed =
   // nothing. The last entry for a url is dropped when its last watcher unmounts,
   // so a tenant's data does not outlive the component that asked for it.
   useEffect(() => {
-    if (!url || !adoptIfFresherThan) return undefined
-    const n = (adoptCounts.get(url) ?? 0) + 1
-    adoptCounts.set(url, n)
-    adopting.add(url)
-    return () => {
-      const left = (adoptCounts.get(url) ?? 1) - 1
-      if (left > 0) {
-        adoptCounts.set(url, left)
-        return
-      }
-      adoptCounts.delete(url)
-      adopting.delete(url)
-      lastOk.delete(url)
-      seqByUrl.delete(url)
-    }
-  }, [url, adoptIfFresherThan])
+    if (!url || (!adoptIfFresherThan && !firstRows)) return undefined
+    return watch(url)
+  }, [url, adoptIfFresherThan, firstRows])
 
   // No dep array: this mirrors state into the registry entry, and publishes
   // only when one of the two booleans actually moved.
@@ -1059,7 +1145,7 @@ export function useApi(url, { poll, coldMs, adoptIfFresherThan, live: liveFeed =
     answeredAtRef.current = null // and has answered nothing yet
     failuresRef.current = 0 // and gets a full retry budget
     setLoading(true)
-    load()
+    load(opening)
     let id
     let onVisible
     if (poll) {

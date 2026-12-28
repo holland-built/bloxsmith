@@ -14,12 +14,17 @@ import {
   __resetAdoptionForTests,
   noteAccount,
   noteTenant,
+  pageFeeds,
+  sendingChange,
   refreshFeeds,
   isNoPermission,
   retryFailedFeeds,
   shareResult,
   useApi,
 } from './api.js'
+import { historySince, mainPageOpened, pageAccount, readyAccount } from './pageAhead.js'
+import { setGroups } from './groups.js'
+import { sinceIso } from './changes.js'
 import { setRefresh } from './refresh.js'
 
 // The slowest cold /api/data measured against the live tenant.
@@ -1947,4 +1952,214 @@ test('ordinary refetch keeps its existing immediate return', async (t) => {
   await settle()
   assert.equal(hook.current.refetch(), undefined)
   await settle()
+})
+
+// Drive the same idle queue and hooks used by the six main pages.
+const zoneUrl = '/api/data?only=zones'
+const zoneData = { zones: [{ fqdn: 'example.test' }], _meta: { zones: 'ok' }, _cut: { zones: 1 } }
+const openDns = () => mountHook(() => useApi(zoneUrl, { firstRows: true, poll: 30000 }))
+
+function aheadWorld(t, parts = {}) {
+  const calls = heldFetch(t)
+  const tab = fakeDocument(t)
+  const all = { dashboard: true, automation: true, reports: true }
+  setGroups({ ...all, ...parts })
+  const files = [], idle = []
+  globalThis.window = Object.assign(new EventTarget(), { requestIdleCallback: fn => idle.push(fn) })
+  const loaders = Object.fromEntries(['dns', 'history', 'network', 'infra', 'security', 'overview'].map(id => [id, async () => { files.push(id) }]))
+  const start = (id = 'overview') => {
+    const leave = mainPageOpened({ id, loaders, api: pageFeeds })
+    t.after(leave)
+    pageAccount(t.name + '/-')
+  }
+  const run = async () => {
+    await settle()
+    idle.shift()?.()
+    await settle()
+  }
+  t.after(() => { pageAccount(''); setGroups(all) })
+  return { tab, files, calls, start, run }
+}
+
+test('only an unlocked, ready vault and a matching known account allow load-ahead', () => {
+  const status = { active: 'demo', ready: true, unlocked: true, groups: { dashboard: true } }
+  const target = { tenant: 'demo/-', known: true }
+  assert.equal(readyAccount(status, target), target.tenant)
+  for (const patch of [{ unlocked: false }, { ready: false }, { active: '' }, { active: 'other' }, { groups: null }]) {
+    assert.equal(readyAccount({ ...status, ...patch }, target), '')
+  }
+  assert.equal(readyAccount(status, null), '')
+  assert.equal(readyAccount(status, { ...target, known: false }), '')
+})
+
+for (const reason of ['hidden', 'off', 'sending', 'locked']) {
+  test('no files or reads ahead when ' + reason, async t => {
+    const w = aheadWorld(t)
+    w.start()
+    if (reason === 'hidden') w.tab.away()
+    if (reason === 'off') setRefresh('off')
+    if (reason === 'sending') {
+      const done = sendingChange()
+      t.after(() => { pageAccount(''); done() })
+    }
+    if (reason === 'locked') window.dispatchEvent(new Event('bx:vault-locked'))
+    await w.run()
+    assert.deepEqual([w.files, w.calls], [[], []])
+  })
+}
+
+test('the first page finishes before idle work, at most two reads, only enabled parts, once', async t => {
+  const now = Date.now()
+  t.mock.method(Date, 'now', () => now)
+  const w = aheadWorld(t, { dashboard: false, reports: false })
+  const first = mountHook(() => useApi('/api/vault/status'))
+  w.start('network')
+  await w.run()
+  assert.equal(w.calls.length, 1)
+  assert.deepEqual(w.files, [])
+  w.calls[0].answer({})
+  await w.run()
+  assert.deepEqual(w.files, ['history'])
+  const start = encodeURIComponent(historySince())
+  assert.equal(historySince(), sinceIso(now))
+  assert.deepEqual(w.calls.slice(1).map(r => r.url), ['/api/csp-audit?since=' + start, '/api/csp-audit?kind=people&since=' + start])
+  for (const r of w.calls.slice(1)) r.answer({ status: 'ok', rows: [] })
+  await settle()
+  first.unmount()
+  pageAccount('')
+  w.start()
+  await w.run()
+  assert.equal(w.calls.length, 3)
+})
+
+test('DNS joins a slow read past the usual grace, then reopens with the original times and cutoff', async t => {
+  const w = aheadWorld(t, { automation: false, reports: false })
+  const clock = Date.now()
+  t.mock.method(performance, 'now', () => 123)
+  w.start()
+  await w.run()
+  assert.deepEqual(w.files, ['dns', 'network', 'infra', 'security'])
+  assert.deepEqual(w.calls.map(r => r.url), [zoneUrl, '/api/csp/host-triage'])
+  const first = openDns()
+  t.mock.timers.tick(800)
+  await settle()
+  assert.equal(w.calls.length, 2)
+  w.calls[0].answer(zoneData)
+  await settle()
+  assert.deepEqual(first.current.data, zoneData)
+  const { readAtRef, askedAtRef } = first.current
+  assert.ok(+askedAtRef.current >= clock && +readAtRef.current >= +askedAtRef.current)
+  first.unmount()
+  const second = openDns()
+  assert.deepEqual(second.current.data, zoneData)
+  assert.equal(+second.current.readAtRef.current, +readAtRef.current)
+  assert.equal(+second.current.askedAtRef.current, +askedAtRef.current)
+  assert.equal(feedCalls(w.calls, zoneUrl).length, 1)
+  second.current.refetch()
+  assert.equal(feedCalls(w.calls, zoneUrl).length, 2)
+  second.unmount()
+})
+
+test('a failed background answer stays silent and leaves both normal retries', async t => {
+  const w = aheadWorld(t, { automation: false })
+  t.mock.method(Math, 'random', () => 0)
+  w.start()
+  await w.run()
+  const hook = mountHook(() => useApi(zoneUrl, { firstRows: true }))
+  const dns = () => feedCalls(w.calls, zoneUrl)
+  dns()[0].fail()
+  await settle()
+  assert.equal(hook.current.error, null)
+  assert.equal(hook.current.loading, true)
+  assert.equal(dns().length, 2)
+  for (const ms of [1000, 4000]) {
+    dns().at(-1).fail()
+    await settle()
+    assert.equal(hook.current.retrying, true)
+    t.mock.timers.tick(ms)
+    await settle()
+  }
+  assert.equal(dns().length, 4)
+  dns()[3].answer(zoneData)
+  await settle()
+  assert.deepEqual(hook.current.data, zoneData)
+  hook.unmount()
+})
+
+for (const move of ['account', 'tenant']) {
+  test('a change of ' + move + ' drops finished and late answers', async t => {
+    const w = aheadWorld(t, { automation: false })
+    noteTenant('demo')
+    noteAccount('demo/-')
+    w.start()
+    await w.run()
+    w.calls[0].answer(zoneData)
+    await settle()
+    if (move === 'account') await noteAccount('demo/next')
+    else await noteTenant('other')
+    w.calls[1].answer({ status: 'ok', rows: ['old'] })
+    await settle()
+    const dns = openDns()
+    const hosts = mountHook(() => useApi('/api/csp/host-triage', { firstRows: true }))
+    assert.deepEqual([dns.current.data, hosts.current.data], [null, null])
+    assert.equal(feedCalls(w.calls, zoneUrl).length, 2)
+    assert.equal(feedCalls(w.calls, '/api/csp/host-triage').length, 2)
+    dns.unmount()
+    hosts.unmount()
+  })
+}
+
+test('returning while DNS is still loading joins the original page request', async t => {
+  const w = aheadWorld(t, { automation: false })
+  const first = openDns()
+  w.start('dns')
+  first.unmount()
+  const second = openDns()
+  t.mock.timers.tick(900)
+  await settle()
+  assert.equal(w.calls.length, 1)
+  w.calls[0].answer(zoneData)
+  await settle()
+  assert.deepEqual(second.current.data, zoneData)
+  second.unmount()
+})
+
+test('a missing slice or expired answer never supplies DNS rows', async t => {
+  const w = aheadWorld(t, { automation: false })
+  let now = 0
+  t.mock.method(performance, 'now', () => now)
+  w.start()
+  await w.run()
+  w.calls[0].answer({ zones: [] })
+  await settle()
+  const first = openDns()
+  assert.equal(first.current.loading, true)
+  feedCalls(w.calls, zoneUrl)[1].answer(zoneData)
+  await settle()
+  first.unmount()
+  now += 30001
+  const second = openDns()
+  assert.equal(second.current.data, null)
+  assert.equal(feedCalls(w.calls, zoneUrl).length, 3)
+  second.unmount()
+})
+
+test('a header read between preview and apply or still arriving cannot become the next inventory', async t => {
+  const w = aheadWorld(t)
+  const previewDone = sendingChange()
+  previewDone()
+  const header = mountHook(() => useApi('/api/data', { live: true, adoptIfFresherThan: 45000 }))
+  w.calls[0].answer({ subnets: ['before'] })
+  await settle()
+  const applied = sendingChange()
+  header.current.refetch()
+  applied()
+  w.calls[1].answer({ subnets: ['during'] })
+  await settle()
+  w.start('dns')
+  const network = mountHook(() => useApi('/api/data', { firstRows: true }))
+  assert.equal(network.current.data, null)
+  assert.equal(w.calls.length, 3)
+  header.unmount()
+  network.unmount()
 })

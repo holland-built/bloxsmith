@@ -108,7 +108,7 @@ function statusNote(feed, fallback) {
 export default function Infra() {
   // Charts added from Build a chart; they join the grid as ordinary panels.
   const savedCharts = useSavedChartPanels('infra')
-  const data = useApi('/api/data', { poll: 30000 })
+  const data = useApi('/api/data', { firstRows: true, poll: 30000 })
   const onprem = useApi('/api/csp/onprem-hosts', { poll: 30000 })
   const jobs = useFeedWords(useApi('/api/csp/jobs', { poll: 15000, live: true }))
   const dfp = useFeedWords(useApi('/api/csp/dfp', { poll: 30000 }))
@@ -119,7 +119,7 @@ export default function Infra() {
   // only to decide which panels to HIDE, never to say whether those services are
   // actually up.
   const svcHealth = useApi('/api/hub/health', { poll: 30000 })
-  const hostTriage = useApi('/api/csp/host-triage', { poll: 30000 })
+  const hostTriage = useApi('/api/csp/host-triage', { firstRows: true, poll: 30000 })
   // Per-host CPU and memory, and DNS answer time and timeouts, for Host
   // Status. A minute apart: these are averages (the server keeps host-metrics 30s).
   const hostMetrics = useApi('/api/host-metrics', { poll: 60000 })
