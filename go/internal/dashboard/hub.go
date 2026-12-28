@@ -411,7 +411,7 @@ func (s *Service) fetchHubSecurity(windowSecs int) map[string]any {
 	counts := map[string]int{"critical": 0, "high": 0, "medium": 0, "low": 0}
 	blocked, logged := 0, 0
 	events := make([]map[string]any, 0, len(rows))
-	countedSince := ""
+	countedSince, severeSince := "", "" // severe: critical or high
 	for _, item := range rows {
 		e := asMap(item)
 		sev := strings.ToLower(getStr(e["severity"]))
@@ -428,6 +428,9 @@ func (s *Service) fetchHubSecurity(windowSecs int) map[string]any {
 		// event these counts cover.
 		if t := getStr(e["event_time"]); t != "" {
 			countedSince = t
+			if sev == "critical" || sev == "high" {
+				severeSince = t
+			}
 		}
 		events = append(events, map[string]any{
 			"event_time":       getStr(e["event_time"]),
@@ -458,6 +461,9 @@ func (s *Service) fetchHubSecurity(windowSecs int) map[string]any {
 	}
 	if countedSince != "" {
 		result["counted_since"] = countedSince
+	}
+	if severeSince != "" {
+		result["severe_since"] = severeSince
 	}
 	if totalOK {
 		result["total"] = total

@@ -24,21 +24,12 @@ export const ISSUE_WHY = {
   'TTL Too High': 'A change to a record takes a long time to reach everyone. Over 1 day counts as too long.',
 }
 
-/**
- * A host-status bucket as shown on screen. The "Offline" bucket holds hosts
- * Infoblox reports as offline, down OR error, so it is shown as "Not online"
- * rather than claim which. The bucket name itself stays the key (URLs, colours).
- */
-export function bucketWord(name) {
-  return name === 'Offline' ? 'Not online' : name
-}
-
 // Infoblox's own host states as the words every page shows (GUI audit B8,
 // R3-A4): the Host Status legend, the headline numbers, Infra's table and
 // Daily's list. Only these exact words are renamed: a loose match would turn
 // "Setup failed" ("up") or "Inactive" into "Active". Anything else is null,
 // and the caller shows it as sent.
-const HOST_STATUS_WORD = { ok: 'Active', active: 'Active', degraded: 'Review', offline: bucketWord('Offline') }
+const HOST_STATUS_WORD = { ok: 'Active', active: 'Active', degraded: 'Review', offline: 'Offline' }
 export function hostStatusWord(v) {
   return HOST_STATUS_WORD[String(v || '').toLowerCase()] ?? null
 }

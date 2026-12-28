@@ -6,8 +6,8 @@ import { createPortal } from 'react-dom'
 import { useApi } from '../../lib/api.js'
 import { changeWords, isAutomatic, resultWord, whoName } from '../../lib/auditWords.js'
 import { isFailure, recentLines, ROW_CAP, shortActor } from '../../lib/changes.js'
-import { formatTime, formatDay, updatedWords } from '../../lib/dates.js'
-import { ageWords, foldProblems } from '../../lib/inboxRows.js'
+import { formatTime, formatDay, problemTime, updatedWords } from '../../lib/dates.js'
+import { foldProblems } from '../../lib/inboxRows.js'
 import { useTick } from './useTick.js'
 import './Briefing.css'
 
@@ -29,7 +29,7 @@ function Group({ row, age }) {
     <div className="ov-line ov-group-head">
       <Sign critical={row.sev === 'crit'} />
       <span><strong>{row.title}</strong>{row.sub && <small>{row.sub}</small>}</span>
-      <small data-age="">{age}</small>
+      {age}
       <a className="ov-go" href={row.href}>{row.action}</a>
     </div>
     <ul className="ov-group" style={{ gridTemplateRows: `repeat(${Math.ceil(zones.length / 2)}, auto)` }}>
@@ -42,13 +42,14 @@ function Group({ row, age }) {
 
 function Problem({ row, now }) {
   const [open, setOpen] = useState(false)
+  const time = problemTime(row, now)
   // Nothing when the data has no time: a dash would read as a value.
-  const age = row.until ? ageWords(row.until - now / 1000) : row.seen ? ageWords(now / 1000 - row.seen) : ''
+  const age = <span data-age="">{time && <><b>{time.long}</b><small>{time.small}</small></>}</span>
   if (row.zones) return <Group row={row} age={age} />
   const label = <>
     {row.sev === 'note' ? <span className="text-muted" aria-label="Note">ⓘ</span> : <Sign critical={row.sev === 'crit'} />}
     <span><strong>{row.title}</strong>{row.sub && <small>{row.sub}</small>}</span>
-    <small data-age="">{age}</small>
+    {age}
     <span className="ov-go">{row.action}</span>
   </>
   return <div data-problem={row.key}>

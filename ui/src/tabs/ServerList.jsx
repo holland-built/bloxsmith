@@ -9,7 +9,7 @@ import { MACHINE_TEXT } from '../lib/machineText.js'
 import { mergeHostTriage } from '../lib/hostTriage.js'
 import { serverState as state } from '../lib/serverState.js'
 import { picked, useListPlace, useListReturn } from '../lib/listPlace.js'
-import { filterServers, PLACE, serverCounts, serverRows, serversAsked, serverType, statusLine } from '../lib/serverRows.js'
+import { filterServers, offlineTime, PLACE, serverCounts, serverRows, serversAsked, serverType, statusLine } from '../lib/serverRows.js'
 import { useLastGood } from '../lib/useKept.js'
 import { staleText } from '../lib/staleRead.js'
 import { updatedWords } from '../lib/dates.js'
@@ -60,7 +60,7 @@ export default function ServerList({ panelId, hp, status = '', triage: feed, ser
   const visible = rows.slice(0, place.shown)
   useListReturn(hp, rows.length > 0)
   // A column no server has anything for is not drawn: blank cells read as a gap.
-  const has = { site: every.some((r) => r.sort.site), type: every.some((r) => r.type) }
+  const has = { offline: every.some((r) => offlineTime(r.raw)), site: every.some((r) => r.sort.site), type: every.some((r) => r.type) }
   const n = model.total ?? model.rows.length
   const count = loading ? 'Checking servers…' : failed ? "Couldn't read servers"
     : serverCounts(rows, { shown: visible.length, total: n, more: model.truncated })
@@ -81,14 +81,17 @@ export default function ServerList({ panelId, hp, status = '', triage: feed, ser
         {model.truncated && <p className="server-hint">Infoblox sent only the first {model.rows.length.toLocaleString()} servers.</p>}
         <table><thead><tr>
           <SortTh place={place} by="name">Server</SortTh><SortTh place={place} by="state" first="desc">State</SortTh>
+          {has.offline && <SortTh place={place} by="offline" first="desc">Offline for</SortTh>}
           {has.site && <SortTh place={place} by="site">Site</SortTh>}<SortTh place={place} by="ip">IP</SortTh>
           {has.type && <SortTh place={place} by="type">Type</SortTh>}
         </tr></thead>
           <tbody>{visible.map(({ id, raw: h, type }) => {
             const s = state(h)
+            const off = offlineTime(h)
             return <tr key={id} data-server-row={h.name}>
               <td><ItemLink kind="server" value={h.name} id={h.id} ip={h.ip}>{h.name || h.ip || 'No name'}</ItemLink></td>
               <td className={s.cls}>{s.word}</td>
+              {has.offline && <td>{off && <>{off.long}<small>{off.small}</small></>}</td>}
               {has.site && <td>{blank(h.location)}</td>}
               <td>{blank(h.ip) && <ItemLink kind="address" value={h.ip}>{h.ip}</ItemLink>}</td>
               {has.type && <td className="text-muted">{type && serverType(type)}</td>}

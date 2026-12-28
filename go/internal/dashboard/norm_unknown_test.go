@@ -273,3 +273,38 @@ func TestBuildSignalsSkipsUnknownUtil(t *testing.T) {
 		t.Fatalf("mixed batch: got %v, want exactly the measured subnet b", mixed)
 	}
 }
+
+// How long a server has been offline is Infoblox's disconnected_at, and only
+// for a server that is offline: a server that came back keeps the old time.
+func TestNormHosts_OfflineSince(t *testing.T) {
+	configs := func(message string) []any {
+		return []any{map[string]any{"status": map[string]any{"message": "Running"}}, map[string]any{"status": map[string]any{"message": message}}}
+	}
+	const at = "2026-09-23T18:14:05.123Z"
+	for _, tc := range []struct {
+		name, status, message, at string
+		wantStatus, want          string
+	}{
+		{"lost its connection", "error", "Disconnected", at, "offline", "2026-09-23T18:14:05Z"},
+		{"offline with a time", "offline", "", at, "offline", "2026-09-23T18:14:05Z"},
+		{"online with an old time", "online", "Running", at, "online", ""},
+		{"online, one old message", "online", "Disconnected", at, "online", ""},
+		{"offline without a time", "offline", "", "", "offline", ""},
+		{"degraded and still connected", "degraded", "Running", at, "degraded", ""},
+		{"degraded and disconnected", "degraded", "Disconnected", at, "degraded", "2026-09-23T18:14:05Z"},
+		{"in error but connected", "error", "Service failed", at, "error", ""},
+		{"waiting to be set up", "pending", "Disconnected", at, "pending", ""},
+		{"a date that is not one", "error", "Disconnected", "last week", "offline", ""},
+		{"the zero date", "error", "Disconnected", "0001-01-01T00:00:00Z", "offline", ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			row := normHosts([]any{map[string]any{"composite_status": tc.status, "configs": configs(tc.message), "disconnected_at": tc.at}})[0]
+			if row["status"] != tc.wantStatus || getStr(row["offline_since"]) != tc.want {
+				t.Fatalf("status %v, offline_since %v; want %s, %q", row["status"], row["offline_since"], tc.wantStatus, tc.want)
+			}
+			if _, ok := row["offline_since"]; ok && tc.want == "" {
+				t.Fatal("a server with no true time must not carry the key")
+			}
+		})
+	}
+}

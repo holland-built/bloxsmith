@@ -4,7 +4,7 @@
 import { boardFrom, verdict } from '../overview/board.js'
 import { allClear, cidrOf, countedFull, isRefused, measuredNetworks, roundedFullCount, unsureHostWords, whereOf } from '../overview/model.js'
 import { sliceState } from '../../lib/data.js'
-import { formatWhen } from '../../lib/dates.js'
+import { formatWhen, problemTimeLine } from '../../lib/dates.js'
 import { noun } from '../../lib/plainWords.js'
 import { statusBucket } from '../../lib/statusBucket.js'
 import { zonesWithIssues } from '../../lib/inboxRows.js'
@@ -41,7 +41,7 @@ export function morningCounts(board) {
 export function morningProblems(list) {
   const rows = (list?.rows ?? []).filter((r) => r.sev !== 'note')
   const where = whereOf(rows.filter((r) => r.network).map((r) => r.network))
-  return rows.map((r) => ({ key: r.key, title: line(r, where), href: r.href }))
+  return rows.map((r) => ({ key: r.key, title: line(r, where), time: problemTimeLine(r), href: r.href }))
 }
 // Each line whole on its own, as it reads when copied or printed: which of two
 // networks with one address, and the time the events were counted over.

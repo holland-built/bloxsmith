@@ -64,6 +64,16 @@ func SetupCheckWhole(res map[string]any) bool {
 	return len(checks) > 0
 }
 
+// SetupCheckStates gives each check's status (problem, passed or unknown) by its id.
+func SetupCheckStates(res map[string]any) map[string]string {
+	checks, _ := res["checks"].([]bpCheck)
+	out := make(map[string]string, len(checks))
+	for _, c := range checks {
+		out[c.ID] = c.Status
+	}
+	return out
+}
+
 func (s *Service) BestPractices(ctx context.Context) map[string]any {
 	return shared(s, "best-practices", func() map[string]any { return s.bestPractices(ctx) })
 }
@@ -204,7 +214,12 @@ func hostsDownCheck(hosts []any, readOK, whole bool) bpCheck {
 		st := strings.ToLower(getStr(h["composite_status"]))
 		if st == "offline" || st == "error" {
 			// The id lets Overview tell whether its own list already names this host.
-			items = append(items, map[string]any{"name": getStr(h["display_name"]), "detail": st, "id": idOf(h["id"])})
+			state, since := HostState(h)
+			item := map[string]any{"name": getStr(h["display_name"]), "detail": state, "id": idOf(h["id"])}
+			if since != "" {
+				item["offline_since"] = since
+			}
+			items = append(items, item)
 		}
 	}
 	sort.Slice(items, func(i, j int) bool { return items[i]["name"].(string) < items[j]["name"].(string) })

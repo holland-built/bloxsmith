@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { formatWhen } from '../lib/dates.js'
+import { formatWhen, problemTimeLine } from '../lib/dates.js'
 import { parseSeen, seenAgo } from '../lib/assetTypes.js'
 import { Card, FeedUnavailable, Skeleton } from './ui.jsx'
 
@@ -93,6 +93,7 @@ export default function AssetConnectors({ panelId, read: res }) {
                       {seen ? `last sync ${seenAgo(c.last_sync)}` : 'never synced'}
                     </span>
                   </div>
+                  {c.first_seen && <p className="text-note text-muted">{c.word} for {problemTimeLine({ seen: c.first_seen })}</p>}
                   {c.state === 'partial' ? <PartialMessage text={c.message} /> : <Message text={c.message} />}
                 </li>
               )

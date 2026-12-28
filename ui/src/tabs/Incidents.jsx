@@ -22,6 +22,7 @@ import { DataTable } from '../components/DataTable.jsx'
 import { fmtShortDay } from '../lib/chartFormat.js'
 import Chart, { ChartLoading } from '../components/Chart.jsx'
 import { unfinishedBucket } from '../charts/unfinished.js'
+import { howLong, startWords } from '../lib/dates.js'
 import { MACHINE_TEXT } from '../lib/machineText.js'
 import { categoryWord, plainMessage, subjectName } from '../lib/plainWords.js'
 import { Drawer } from '../components/ax/Dialog.jsx'
@@ -55,16 +56,6 @@ function mcpSeverity(row) {
   const p = String(row?.priority || '').toLowerCase()
   // One with no priority is not a low one: it says so.
   return PRIORITY_TO_SEVERITY[p] || p || 'not recorded'
-}
-
-function ageLabel(epoch) {
-  const t = Number(epoch)
-  if (!t) return '—'
-  const secs = Math.max(0, Date.now() / 1000 - t)
-  if (secs < 60) return `${Math.floor(secs)}s`
-  if (secs < 3600) return `${Math.floor(secs / 60)}m`
-  if (secs < 86400) return `${Math.floor(secs / 3600)}h`
-  return `${Math.floor(secs / 86400)}d`
 }
 
 const SEV_PILL = { critical: 'crit', high: 'crit', medium: 'warn' }
@@ -502,7 +493,7 @@ function IncidentsTable({ signals, signalsTotal, signalsTruncated, loading, erro
       // detected_at was deliberately never stamped — rendering a computed age
       // here would print a confident-looking "0s"/"—" for a value that is
       // genuinely unknown, not zero.
-      render: (v, s) => (s.first_seen_unknown ? 'unknown' : ageLabel(v)),
+      render: (v, s) => (s.first_seen_unknown ? 'unknown' : !v ? '—' : <span title={`First seen ${startWords(v * 1000)}`}>{howLong(Date.now() / 1000 - v)}</span>),
     },
   ]
 

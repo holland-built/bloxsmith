@@ -20,7 +20,8 @@ import { useAccountFeed } from '../lib/useKept.js'
 import { morningAnswer, morningBoard, morningCounts } from './daily/morning.js'
 import { Answer, PaperCopy, ShareButtons } from './daily/Morning.jsx'
 import { useNewSince } from './daily/useNewSince.js'
-import { formatWhen } from '../lib/dates.js'
+import { formatWhen, unixSeconds } from '../lib/dates.js'
+import { offlineTime } from '../lib/serverRows.js'
 import UpdatedPill from './UpdatedPill.jsx'
 // Panels without a box (.ov-flat).
 import './Overview.css'
@@ -140,7 +141,7 @@ function reviewSections({ none, zonesCut, answer, since, counts, meta, totals, s
   const count = (status, n, total, unit) => (status === 'error' || n === null ? NOT_READ.toLowerCase() : `${n.toLocaleString()}${of(total)} ${unit}`)
   const note = counts.subnets.note ? `, ${counts.subnets.note}` : ''
   return [
-    { title: 'Morning review', lines: [at ? `Inventory read ${formatWhen(at)}` : 'The inventory could not be read', answer.words, ...answer.problems.map((p) => p.title), ...answer.notes, 'Services, incidents and licenses are checked on Overview.'] },
+    { title: 'Morning review', lines: [at ? `Inventory read ${formatWhen(at)}` : 'The inventory could not be read', answer.words, ...answer.problems.map((p) => (p.time ? `${p.title} (${p.time})` : p.title)), ...answer.notes, 'Services, incidents and licenses are checked on Overview.'] },
     ...(since ? [{ title: since.heading, lines: [since.compared, ...since.kinds.flatMap((k) => [`${k.label}: ${k.words}`, ...k.rows.map((r) => `New: ${r.name}`)])] }] : []),
     { title: 'Open issues', lines: [
       ...(stale ? [OLD_READ] : []),
@@ -150,10 +151,11 @@ function reviewSections({ none, zonesCut, answer, since, counts, meta, totals, s
     ] },
     { title: 'Security, last hour', lines: secDown(sec) ? [NOT_READ] : [...(secStale(sec) ? [OLD_READ] : []), ...secCounts(sec).map((c) => `${c.label[0].toUpperCase()}${c.label.slice(1)}: ${c.value.toLocaleString()}`), ...[sampleScopeNote(sec.data, 'events')].filter(Boolean)] },
     { title: 'Networks with the fewest free addresses', lines: all(meta.subnets, capacityRows(subnets).slice(0, 10), 'No networks to list', (s) => `${cidr(s)}${s.where ? ` (${s.where})` : ''}${s.site ? `, ${s.site}` : ''}: ${s.util === null ? 'fullness unknown' : `${s.util}% full`}, ${s.free === null ? 'free addresses unknown' : `${s.free.toLocaleString()} free`}`) },
-    { title: 'Hosts needing attention', lines: all(meta.hosts, attentionRows(hosts), none.hosts, (h) => `${h.name || h.ip || DASH}: ${hostStatusWord(h.status) || h.status || 'state unknown'}`) },
+    { title: 'Hosts needing attention', lines: all(meta.hosts, attentionRows(hosts), none.hosts, (h) => `${h.name || h.ip || DASH}: ${hostStatusWord(h.status) || h.status || 'state unknown'}${offlineLine(h)}`) },
     { title: 'DNS zone issues', lines: all(meta.zones, zonesWithIssues(zones), none.zones, (z) => `${z.fqdn}: ${z.issues.map(issueWord).join(', ')}`) },
   ]
 }
+const offlineLine = (h) => { const t = offlineTime(h); return t ? `, ${t.long}, ${t.small}` : '' }
 const cidr = (s) => (s.addr && s.cidr != null && s.cidr !== '' ? `${s.addr}/${s.cidr}` : s.network)
 
 // ---------- KPI cards ----------
@@ -471,8 +473,9 @@ function attentionRows(hosts) {
   return hosts
     // Not online by the shared rule, the same set the Open hosts link shows.
     .filter((h) => statusBucket(h.status) !== 'active')
-    .map((h, i) => ({ h, i, r: rank[statusBucket(h.status)] ?? 2 }))
-    .sort((a, b) => a.r - b.r || a.i - b.i)
+    .map((h, i) => ({ h, i, r: rank[statusBucket(h.status)] ?? 2, at: unixSeconds(h.offline_since) ?? 1e12 }))
+    // Of those not online, the longest offline first.
+    .sort((a, b) => a.r - b.r || a.at - b.at || a.i - b.i)
     .map(({ h }) => h)
 }
 
@@ -498,6 +501,7 @@ function HostsAttention({ hosts, loading, hostsStatus, none, stale, panelId }) {
     },
     // Overview's and Infra's words, not Infoblox's raw "offline" (GUI audit R3-A4).
     { key: 'status', label: 'Status', align: 'right', render: (v) => hostStatusWord(v) || v || '—' },
+    ...(rows.some((h) => offlineTime(h)) ? [{ key: 'offline_since', label: 'Offline for', align: 'right', render: (_, h) => { const t = offlineTime(h); return t && <>{t.long}<small className="block text-muted">{t.small}</small></> } }] : []),
   ]
 
   return (

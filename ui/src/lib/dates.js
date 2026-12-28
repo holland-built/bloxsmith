@@ -55,3 +55,44 @@ export function updatedWords(at, now = Date.now()) {
   const m = Math.max(0, Math.floor((now - at) / 60000))
   return m < 1 ? 'Updated just now' : m < 60 ? `Updated ${m} min ago` : `Updated ${Math.floor(m / 60)} h ago`
 }
+
+/** How long something has lasted, the one way every page says it: "42 min", "6 hours", "3 days". */
+export function howLong(seconds) {
+  if (typeof seconds !== 'number' || !Number.isFinite(seconds)) return ''
+  const m = Math.floor(Math.max(0, seconds) / 60)
+  const [n, unit] = m < 60 ? [m, 'min'] : m < 1440 ? [Math.floor(m / 60), 'hour'] : [Math.floor(m / 1440), 'day']
+  return m < 1 ? 'under 1 min' : `${n} ${unit}${unit === 'min' || n === 1 ? '' : 's'}`
+}
+
+/** When it started: "5:21 AM" today, else "Sep 23, 2:14 PM", or "Sep 23" with `time` off. The year only when it is another one. */
+export function startWords(v, now = Date.now(), time = true) {
+  const d = toDate(v)
+  if (!d) return ''
+  const today = new Date(now)
+  if (d.toDateString() === today.toDateString()) return formatTime(d)
+  const day = { month: 'short', day: 'numeric', ...(d.getFullYear() !== today.getFullYear() && { year: 'numeric' }) }
+  return d.toLocaleString(undefined, { ...day, ...(time && TIME) })
+}
+
+/**
+ * How long a problem has lasted and where that comes from, as { long, small },
+ * or null when nobody knows. Times are Unix seconds. `since` is a start Infoblox
+ * gave, `longest` when it is the oldest of several, and `atLeast` when only part
+ * of the record was read. `seen` is when Bloxsmith first noticed, which is not
+ * when it began, so it never says "since". `until` is an end date.
+ */
+export function problemTime({ since, longest, atLeast, seen, until }, now = Date.now()) {
+  const at = [until, since, seen].find((t) => typeof t === 'number' && Number.isFinite(t))
+  if (at === undefined) return null
+  const lasted = now / 1000 - at
+  const start = startWords(at * 1000, now, lasted < 86400)
+  const small = at === until ? `${lasted < 0 ? 'expires' : 'expired'} ${startWords(at * 1000, now, false)}`
+    : at === since ? `${longest ? 'longest, ' : ''}since ${atLeast ? 'at least ' : ''}${start}` : `first seen ${start}`
+  return { long: howLong(Math.abs(lasted)), small }
+}
+
+/** The same in one line: "96 days, since Sep 23". Empty when nobody knows. */
+export const problemTimeLine = (row, now) => { const t = problemTime(row, now); return t ? `${t.long}, ${t.small}` : '' }
+
+/** A time as Unix seconds, or null when it is not one. */
+export const unixSeconds = (v) => { const d = toDate(v); return d && d.getTime() / 1000 }

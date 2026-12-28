@@ -1,15 +1,15 @@
 - main "Overview page":
   - paragraph: 7 things need you Checked 2 zones, 3 networks, 3 servers · Security and Hosts not fully checked · Setup check not fully checked
   - region "Needs attention":
-    - link /baseline-host-c is not online \d+\.\d+\.0\.2 Open server/:
+    - link /baseline-host-c is offline \d+\.\d+\.0\.2 Open server/:
       - /url: "#dossier?kind=server&q=baseline-host-c&id=infra%2Fhost%2Fbaseline-3"
-      - strong: baseline-host-c is not online
+      - strong: baseline-host-c is offline
       - text: ""
-    - link "3 critical or high security events bad.baseline.example 2 h Open events":
+    - link "3 critical or high security events bad.baseline.example 2 hours since at least 10:00 AM Open events":
       - /url: "#security?severity=high"
       - strong: 3 critical or high security events
       - text: ""
-    - link /\d+\.\d+\.0\.0\/\d+ is \d+% full baseline-net-c\. 5 addresses left 3 h Open network/:
+    - link /\d+\.\d+\.0\.0\/\d+ is \d+% full baseline-net-c\. 5 addresses left 3 hours first seen 9:00 AM Open network/:
       - /url: "#dossier?kind=network&q=10.30.0.0%2F24&id=ipam%2Fsubnet%2Fbaseline-3"
       - strong: /\d+\.\d+\.0\.0\/\d+ is \d+% full/
       - text: ""

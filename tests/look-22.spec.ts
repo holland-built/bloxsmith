@@ -70,9 +70,9 @@ test.afterEach(() => expect(sent.filter((s) => !s.startsWith('GET '))).toEqual([
       await install(page);
       await open(page);
       await expect(names(page)).toHaveText(['dal-a', 'dal-b', 'new-a', 'aus-a', 'lon-a', 'syd-a', 'den-a']);
-      const said = { 'dal-a': 'Not online', 'dal-b': 'Not online', 'new-a': 'Waiting to be set up', 'aus-a': 'Review', 'lon-a': 'Active · CPU 94%', 'syd-a': 'Unknown', 'den-a': 'Active' } as const;
+      const said = { 'dal-a': 'Offline', 'dal-b': 'Offline', 'new-a': 'Waiting to be set up', 'aus-a': 'Review', 'lon-a': 'Active · CPU 94%', 'syd-a': 'Unknown', 'den-a': 'Active' } as const;
       for (const [name, word] of Object.entries(said)) await expect(state(page, name)).toHaveText(word);
-      await expect(panel(page).locator('[data-server-count]')).toHaveText('7 servers · 2 not online · 1 Review · 1 waiting to be set up · 1 unknown · 1 with a warning');
+      await expect(panel(page).locator('[data-server-count]')).toHaveText('7 servers · 2 offline · 1 Review · 1 waiting to be set up · 1 unknown · 1 with a warning');
       await expect(panel(page).getByRole('note')).toHaveText("2 of 2 hosts at Dallas are not online. Check the site's link first.");
       await noSideways(page);
     });
@@ -240,8 +240,8 @@ test('K: the one server list searches, filters by type, sorts by every heading a
   await install(page);
   await page.route('**/api/data*', (r) => json(r, { ...structuredClone(dataPayload()), hosts: HOSTS.map(({ id, ip, name, status, ophid }, i) => ({ id, ip, name, status, ophid, type: i % 2 ? 'VM' : 'onprem' })), _totals: { ...dataPayload()._totals, hosts: HOSTS.length } }));
   await open(page);
-  await expect(panel(page).locator('thead th')).toHaveText(['Server', 'State', 'Site', 'IP', 'Type']);
-  await expect(rows(page).first().locator('td')).toHaveText(['dal-a', 'Not online', 'Dallas', '10.30.0.5', 'On site']);
+  await expect(panel(page).locator('thead th')).toHaveText(['Server', 'State', /^Offline for/, 'Site', 'IP', 'Type']);
+  await expect(rows(page).first().locator('td')).toHaveText(['dal-a', 'Offline', 'Not knownInfoblox gave no time', 'Dallas', '10.30.0.5', 'On site']);
   // An IP address opens what is known about it.
   await expect(rows(page).first().getByRole('link', { name: '10.30.0.5' })).toHaveAttribute('href', /kind=address&q=10\.30\.0\.5/);
   const head = (name: string) => panel(page).getByRole('columnheader', { name, exact: true });
@@ -285,7 +285,7 @@ test('state sits beside the server, and a site column no server fills is not dra
   await install(page, { triage: { ...HOST_TRIAGE, total: HOSTS.length, rows: HOSTS.map((h) => ({ ...h, location: '-' })) } });
   await page.route('**/api/data*', (r) => json(r, { ...structuredClone(dataPayload()), hosts: [] }));
   await open(page);
-  await expect(panel(page).locator('thead th')).toHaveText(['Server', 'State', 'IP']);
+  await expect(panel(page).locator('thead th')).toHaveText(['Server', 'State', /^Offline for/, 'IP']);
   await expect(state(page, 'lon-a')).toHaveText('Active · CPU 94%');
 });
 

@@ -60,8 +60,9 @@ export function boardFrom({ data, sec, inc, health, dns, dnsHealth, events, fetc
   const incidents = incOk ? inc.data.incidents : []
   const signals = (incOk && inc.data.signals) || []
   const groups = Object.fromEntries(incidents.map((i) => [i.key || i.category, i]))
-  // The day each single finding was first seen, by the id of the thing it is about.
-  const firstSeen = Object.fromEntries(signals.filter((sg) => !sg.first_seen_unknown && typeof sg.detected_at === 'number').map((sg) => [sg.entity_id, sg.detected_at]))
+  // The day each single finding was first seen, by the id of the thing it is about,
+  // with the offline servers the server keeps the same record of.
+  const firstSeen = { ...(incOk && inc.data.first_seen), ...Object.fromEntries(signals.filter((sg) => !sg.first_seen_unknown && typeof sg.detected_at === 'number').map((sg) => [sg.entity_id, sg.detected_at])) }
   const now = Date.now() / 1000
   const issues = inboxRows({ hosts: sliceOk('hosts') ? hosts : undefined, zones: data.data?.zones, incidents, signals: inc.data?.signals, sec: secCounts }).map((r) => {
     const group = groups[r.key]
