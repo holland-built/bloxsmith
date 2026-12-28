@@ -16,7 +16,8 @@ test.beforeEach(async ({ page }) => {
 const NAMES = new Set(['Axur', 'DNS', 'IP', 'Infoblox', 'Portal', 'Bloxsmith', 'AI', 'DHCP', 'NIOS-X']);
 async function titleCaseHeadings(page: Page) {
   const texts = await page.locator('main h2').allInnerTexts();
-  return texts.filter((t) => t.trim().split(/\s+/).slice(1).some((w) => /^[A-Z]/.test(w) && !NAMES.has(w)));
+  // A History group line opens with an arrow and ends in its count and time: only its title is judged.
+  return texts.map((t) => t.trim().replace(/^[▸▾]\s*/, '').split(' · ')[0]).filter((t) => t.split(/\s+/).slice(1).some((w) => /^[A-Z]/.test(w) && !NAMES.has(w)));
 }
 
 async function visibleText(page: Page) {
