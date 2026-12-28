@@ -93,51 +93,6 @@
     "why": "it reads the newest value per group in each pool; purchased amounts are unavailable"
   },
   {
-    "id": "daily-open-issues",
-    "page": "Morning review",
-    "name": "Open Issues",
-    "kind": "rest",
-    "source": "the network, host and zone lists",
-    "builder": "no",
-    "why": "the issues are worked out in the app"
-  },
-  {
-    "id": "daily-security-today",
-    "page": "Morning review",
-    "name": "Security, Last Hour",
-    "kind": "rest",
-    "source": "a sample of the last hour's DNS security events",
-    "builder": "no",
-    "why": "it reads a sample of the last hour's events, not a full count"
-  },
-  {
-    "id": "daily-top-capacity-risks",
-    "page": "Morning review",
-    "name": "Networks With the Least Room",
-    "kind": "rest",
-    "source": "the network list",
-    "builder": "no",
-    "why": "how full each network is, and its colour band, is worked out in the app"
-  },
-  {
-    "id": "daily-hosts-attention",
-    "page": "Morning review",
-    "name": "Hosts Needing Attention",
-    "kind": "rest",
-    "source": "the host list",
-    "builder": "no",
-    "why": "it is a list, not a chart"
-  },
-  {
-    "id": "daily-dns-zone-issues",
-    "page": "Morning review",
-    "name": "DNS Zone Issues",
-    "kind": "rest",
-    "source": "the DNS zone list",
-    "builder": "no",
-    "why": "the zone problems are worked out in the app"
-  },
-  {
     "id": "network-utilization-distribution",
     "page": "Networks",
     "name": "Utilization Distribution",
@@ -527,35 +482,8 @@
     "why": "it shows one device's details, not a chart"
   },
   {
-    "id": "incidents-categories",
-    "page": "Incidents",
-    "name": "Categories",
-    "kind": "rest",
-    "source": "the app's incident checks over the Infoblox API",
-    "builder": "no",
-    "why": "the incidents are worked out in the app"
-  },
-  {
-    "id": "incidents-severity",
-    "page": "Incidents",
-    "name": "Severity Counts",
-    "kind": "rest",
-    "source": "the app's incident checks over the Infoblox API",
-    "builder": "no",
-    "why": "the incidents are worked out in the app"
-  },
-  {
-    "id": "incidents-triage",
-    "page": "Incidents",
-    "name": "Open Incidents",
-    "kind": "rest",
-    "source": "the app's incident checks over the Infoblox API",
-    "builder": "no",
-    "why": "the incidents are worked out in the app"
-  },
-  {
     "id": "incidents-soc-queue",
-    "page": "Incidents",
+    "page": "Overview",
     "name": "Suggested actions",
     "kind": "rest",
     "source": "Infoblox IQ actions",
@@ -564,7 +492,7 @@
   },
   {
     "id": "incidents-action-volume",
-    "page": "Incidents",
+    "page": "Overview",
     "name": "Action volume",
     "kind": "rest",
     "source": "Infoblox IQ actions",

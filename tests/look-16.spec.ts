@@ -23,12 +23,14 @@ const MANY = Array.from({ length: 300 }, (_, i) => net(`m${i}`, `10.${100 + Math
 
 const panel = (page: Page) => page.locator('[data-panel-id="network-exhaustion"]');
 const rows = (page: Page) => panel(page).locator('tbody tr[data-list-row]');
-const names = (page: Page) => rows(page).locator('td:first-child > a');
+const names = (page: Page) => rows(page).locator('td:first-child > a, td:first-child button strong');
 const first = (page: Page) => names(page).first();
 const row = (page: Page, text: string) => rows(page).filter({ hasText: text });
-const cell = (page: Page, i: number) => rows(page).locator(`td:nth-child(${i})`);
 const find = (page: Page) => panel(page).getByRole('textbox', { name: 'Filter networks' });
-const pick = (page: Page) => panel(page).getByLabel('Filter by site or cloud');
+const pick = (page: Page) => panel(page).getByLabel('Group by');
+const details = (page: Page) => panel(page).locator('.group-details');
+const uniqueNames = async (page: Page) => [...new Set(await names(page).allTextContents())];
+const networkLink = (page: Page) => details(page).locator('a[data-item-link=network]');
 const head = (page: Page, name: string) => panel(page).getByRole('columnheader', { name, exact: true });
 const sortBy = (page: Page, name: string) => head(page, name).getByRole('button').click();
 const press = (page: Page, name: string) => panel(page).getByRole('button', { name, exact: true }).click();
@@ -66,37 +68,42 @@ test.beforeEach(() => { asked = []; writes = []; });
 // Opening, finding, sorting and reading never change anything in Infoblox.
 test.afterEach(() => expect(writes).toEqual([]));
 
-test('1 5: fullest first, address then site then free count, and nothing extra is read until a network is opened', async ({ page }) => {
+test('1 5: Needs a look opens on the fullest network without any detail reads', async ({ page }) => {
   await world(page, SIXTEEN);
   await open(page);
-  await expect(rows(page)).toHaveCount(10);
+  await expect(rows(page)).toHaveCount(3);
   await expect(first(page)).toHaveText('10.30.0.0/24');
-  await expect(rows(page).first().locator('td')).toHaveText(['10.30.0.0/24', '', 'Dallas', '98%', '249', '5 free', /^•••$/]);
-  await expect(range(panel(page))).toHaveText('1 to 10 of 16 networks');
-  await press(page, 'Next');
-  await expect(range(panel(page))).toHaveText('11 to 16 of 16 networks');
-  await expect(names(page).last()).toHaveText('10.10.0.0/24');
-  await page.waitForLoadState('networkidle');
+  await expect(details(page)).toContainText('98%, 249 of 254');
+  await expect(pick(page).locator('option')).toHaveText(['Range', 'Use']);
+  await expect(details(page)).toContainText('5 addresses');
+  await expect(details(page)).toContainText('Dallas');
+  await expect(head(page, 'Site')).toHaveCount(0);
+  await press(page, 'Show 6 more');
+  await expect(rows(page)).toHaveCount(9);
+  await expect(names(page).last()).toHaveText('10.100.0.0/24');
   expect(asked).toEqual([]);
   // The list is the first panel on the page.
   await expect(page.locator('[data-panel-id]').first()).toHaveAttribute('data-panel-id', 'network-exhaustion');
   // The network's own page names its IP space, as a link.
-  await press(page, 'Previous');
-  await names(page).filter({ hasText: '10.40.0.0' }).click();
+  await row(page, '10.40.0.0').click();
+  await networkLink(page).click();
   await expect(page.locator('[data-item-details]').getByRole('link', { name: 'Corp', exact: true })).toHaveAttribute('href', /kind=space/);
 });
 
 test('2: the same range in two IP spaces is two rows, and each opens its own page with its IP space and Reserve', async ({ page }) => {
   await world(page, [net('corp', '10.9.0.0', 240), net('lab', '10.9.0.0', 100), net('solo', '10.8.0.0', 50)]);
   await open(page);
-  await expect(rows(page)).toHaveCount(3);
-  await expect(row(page, 'Overlapping network')).toHaveCount(2);
-  await expect(rows(page).last()).not.toContainText('Overlapping');
-  // Reserve waits when the list cannot tell the two apart, and the menu says why.
-  await rows(page).nth(1).getByRole('button', { name: /^Actions for/ }).click();
-  await expect(page.getByRole('menuitem', { name: /^Reserve next free/ })).toHaveAttribute('aria-disabled', 'true');
-  await page.keyboard.press('Escape');
-  await names(page).nth(1).click();
+  await find(page).fill('10.');
+  for (const id of ['corp', 'lab', 'solo']) {
+    await panel(page).locator('[data-list-row="ipam/subnet/' + id + '"]').first().click();
+    if (id === 'solo') await expect(details(page)).not.toContainText('Overlapping');
+    else {
+      await expect(details(page)).toContainText('Overlapping network');
+      await expect(details(page).getByRole('button', { name: 'Reserve an IP' })).toBeDisabled();
+    }
+  }
+  await panel(page).locator('[data-list-row="ipam/subnet/lab"]').first().click();
+  await networkLink(page).click();
   await expect(page.locator('[data-item-details]').getByRole('link', { name: 'Lab', exact: true })).toBeVisible();
   await expect(page.locator('[data-item-actions]').getByRole('link', { name: 'Reserve an IP', exact: true })).toHaveAttribute('href', /subnet=ipam%2Fsubnet%2Flab/);
 });
@@ -105,7 +112,7 @@ test('3: a partial read says how much was read, and the totals are the server\'s
   await world(page, SIXTEEN, { subnets: 72414, subnetsWarn: 40 });
   await open(page);
   await expect(panel(page).locator('[data-net-partial]')).toHaveText('16 of 72,414 networks read. Some of the fullest may be missing.');
-  await expect(page.locator('.net-bar')).toContainText('72,414 total · 1 nearly full');
+  await expect(page.locator('.net-bar')).toContainText('16 networks');
 });
 
 test('3: a later read that fails keeps the rows and says when they are from', async ({ page }) => {
@@ -117,8 +124,8 @@ test('3: a later read that fails keeps the rows and says when they are from', as
   down = true;
   await page.clock.runFor(31_000);
   await expect(panel(page).locator('[data-list-old]')).toContainText("Couldn't refresh. These numbers are from today,", { timeout: 20_000 });
-  await expect(rows(page)).toHaveCount(10);
-  await expect(range(panel(page))).toHaveText('1 to 10 of 16 networks');
+  await expect(rows(page)).toHaveCount(3);
+  await expect(details(page).getByRole('button', { name: 'Reserve an IP' })).toBeDisabled();
 });
 
 test('4: exactly 90% is in the 90% list; unknown counts are never a number, and a /32 never offers room', async ({ page }) => {
@@ -126,90 +133,80 @@ test('4: exactly 90% is in the 90% list; unknown counts are never a number, and 
   await open(page, '#network?minUtil=90&links=1');
   await expect(names(page)).toHaveText(['10.1.0.0/24']);
   await open(page, '#network?links=1');
-  await expect(names(page)).toHaveText(['10.1.0.0/24', '10.2.0.0/24', '10.4.0.1/32', '10.3.0.0/24']);
-  await expect(rows(page).last().locator('td')).toHaveText(['10.3.0.0/24', '', '', 'Not known', 'Not known', 'Not known', /^•••$/]);
-  await expect(rows(page).last().locator('.net-use-bar')).toHaveCount(0);
-  await expect(cell(page, 6).nth(2)).toHaveText('Too small to add to');
+  await find(page).fill('10.');
+  const unknown = row(page, '10.3.0.0').first();
+  await expect(unknown).toContainText('Not known');
+  await expect(unknown.locator('.net-use-bar')).toHaveCount(0);
+  await unknown.click();
+  await expect(details(page).locator('dd').filter({ hasText: 'Not known' })).toHaveCount(2);
+  await page.getByRole('button', { name: '10.4.0.0/16', exact: true }).click();
+  await page.locator('.quick-nets tbody').getByRole('button', { name: '1 tiny', exact: true }).click();
+  await row(page, '10.4.0.1').first().click();
+  await expect(details(page)).toContainText('Too small to add to');
   await find(page).fill('too small');
   await expect(names(page)).toHaveText(['10.4.0.1/32']);
 });
 
-test('5: the site filter is there only when a network has a site', async ({ page }) => {
+test('5: a shared site filter names the site and can be cleared', async ({ page }) => {
   await world(page, SIXTEEN);
-  await open(page);
-  await pickOption(pick(page), 'site:Boston');
+  await open(page, '#network?site=Boston');
   await expect(names(page)).toHaveText(['10.20.0.0/24']);
-  await expect(page).toHaveURL(/#network\?site=Boston$/);
-  await page.unrouteAll();
-  await world(page, MANY);
-  await page.goto('about:blank');
-  await open(page);
-  await expect(pick(page)).toHaveCount(0);
+  await expect(panel(page)).toContainText('Site: Boston');
+  await press(page, 'Clear');
+  await expect(page).toHaveURL(/#network$/);
+  await expect(rows(page)).toHaveCount(3);
 });
 
-test('6: every one of 300 networks can be reached, and old links still sort by status', async ({ page }) => {
+test('6: Show more reaches all 300 networks in order, and a search reaches the last', async ({ page }) => {
   await world(page, MANY);
   await open(page);
-  await expect(range(panel(page))).toHaveText('1 to 10 of 300 networks');
-  expect(await allPages(panel(page), names(page))).toEqual(MANY.map((n) => `${n.addr}/24`));
-  await expect(next(panel(page))).toBeDisabled();
-  // Past the old cut at 150: found by address, and first when sorted the other way.
+  await expect(rows(page)).toHaveCount(3);
+  for (let count = 3; count < MANY.length; count += 25) {
+    const left = MANY.length - count;
+    await press(page, left > 25 ? `Show 25 more of ${left}` : `Show ${left} more`);
+  }
+  await expect(names(page)).toHaveText(MANY.map(n => n.addr + '/24'));
+  await expect(next(panel(page))).toHaveCount(0);
   await find(page).fill('10.101.49.0');
-  await expect(names(page)).toHaveText(['10.101.49.0/24']);
-  await find(page).fill('');
-  await sortBy(page, 'Free');
-  await sortBy(page, 'Free');
-  await expect(first(page)).toHaveText('10.101.49.0/24');
-  await page.unrouteAll();
-  await world(page, [net('ok', '10.1.0.0', 25), net('un', '10.2.0.0', null), net('cr', '10.3.0.0', 249), net('wa', '10.4.0.0', 200)]);
-  await page.goto('about:blank');
-  await open(page, '#network?sort=status:asc');
-  await expect(names(page)).toHaveText(['10.1.0.0/24', '10.4.0.0/24', '10.3.0.0/24', '10.2.0.0/24']);
+  await expect.poll(() => uniqueNames(page)).toEqual(['10.101.49.0/24']);
 });
 
-test('6: Previous works from the page an old link points at', async ({ page }) => {
+test('6: a shared row opens its group even when the network is quiet', async ({ page }) => {
   await world(page, SIXTEEN);
   await open(page, '#network?row=ipam%2Fsubnet%2Fo10');
   await expect(page.locator('[data-list-row="ipam/subnet/o10"]')).toBeInViewport();
-  await expect(range(panel(page))).toHaveText('11 to 16 of 16 networks');
-  await press(page, 'Previous');
-  await expect(range(panel(page))).toHaveText('1 to 10 of 16 networks');
-  await expect(page.locator('.net-bar')).toContainText('16 networks');
+  await expect(details(page)).toContainText('10.10.0.0/24');
 });
 
-test('7: Back, reload and a shared link return to the same sort, filter text and place', async ({ page, context }) => {
+test('7: Back, reload and a shared link restore grouping, sort, filter and selection', async ({ page, context }) => {
   await world(page, MANY);
   await open(page);
+  await pick(page).selectOption('use');
   await find(page).fill('10.100');
-  await sortBy(page, 'Free');
-  await sortBy(page, 'Free');
+  await sortBy(page, 'Network');
+  await sortBy(page, 'Network');
   await expect(first(page)).toHaveText('10.100.249.0/24');
-  await press(page, 'Next');
-  await press(page, 'Next');
-  const name = (await names(page).nth(8).textContent())!;
-  await names(page).nth(8).scrollIntoViewIfNeeded();
-  const same = async (p: Page, top = '10.100.229.0/24') => {
-    await expect(rows(p).first()).toBeVisible({ timeout: 20_000 });
+  await row(page, '10.100.248.0/24').first().click();
+  const same = async (p: Page) => {
     await expect(find(p)).toHaveValue('10.100');
-    await expect(head(p, 'Free')).toHaveAttribute('aria-sort', 'descending');
-    await expect(first(p)).toHaveText(top);
+    await expect(pick(p)).toHaveValue('use');
+    await expect(head(p, 'Network')).toHaveAttribute('aria-sort', 'descending');
+    await expect(first(p)).toHaveText('10.100.249.0/24');
+    await expect(details(p)).toContainText('10.100.248.0/24');
   };
   await same(page);
+  await expect(page).toHaveURL(/row=/);
   const link = page.url();
-  await names(page).nth(8).click();
+  await networkLink(page).click();
   await expect(page.locator('[data-item-page="network"]')).toBeVisible();
   await page.goBack();
   await same(page);
-  // Back opens the page it was on, with the row that was opened on screen.
-  await expect(range(panel(page))).toHaveText('21 to 30 of 250 networks');
-  await expect(row(page, name)).toBeInViewport();
   await page.reload();
   await same(page);
   const other = await context.newPage();
   await world(other, MANY);
   await other.goto(link);
-  // The address has no page in it, so a shared link opens the first one.
-  await same(other, '10.100.249.0/24');
+  await same(other);
 });
 
 test('8: old addresses open their filtered place, with Clear filter', async ({ page }) => {
@@ -219,15 +216,15 @@ test('8: old addresses open their filtered place, with Clear filter', async ({ p
   await expect(panel(page).locator('[data-landing-filter]')).toContainText('4 networks are 80% full or more, not counting tiny networks.');
   await press(page, 'Clear filter');
   await expect(page).toHaveURL(/#network$/);
-  await expect(range(panel(page))).toHaveText('1 to 10 of 16 networks');
+  await expect(rows(page)).toHaveCount(3);
   await open(page, '#network?subnet=10.50.0.0');
-  await expect(names(page)).toHaveText(['10.50.0.0/24']);
+  await expect.poll(() => uniqueNames(page)).toEqual(['10.50.0.0/24']);
   await expect(find(page)).toHaveValue('10.50.0.0');
   // What an address asked of All networks, before there was one list.
   await open(page, '#network?site=Dallas&subnet=10.30&sort=free%3Adesc&row=ipam%2Fsubnet%2Fo30');
-  await expect(names(page)).toHaveText(['10.30.0.0/24']);
-  await expect(pick(page)).toHaveValue('site:Dallas');
-  await expect(head(page, 'Free')).toHaveAttribute('aria-sort', 'descending');
+  await expect.poll(() => uniqueNames(page)).toEqual(['10.30.0.0/24']);
+  await expect(panel(page)).toContainText('Site: Dallas');
+  await expect(details(page)).toContainText('10.30.0.0/24');
   for (const [hash, id] of [['lease=baseline-host', 'network-dhcp-leases'], ['focus=leases', 'network-dhcp-leases'], ['focus=overlaps', 'network-overlaps'], ['overlaps=ipam/ip_space/b&focus=overlaps', 'network-overlaps'], ['plan=x', 'network-cloud-plan']]) {
     await page.goto(`/#network?${hash}`);
     await expect(page.locator(`[data-panel-id="${id}"]`), hash).toBeVisible();
@@ -243,10 +240,10 @@ test.describe('page tabs', () => {
   test('9: the tabs group every panel and retain the lease search', async ({ page }) => {
     await world(page, SIXTEEN);
     await open(page);
-    await expect(page.locator('.net-bar')).toContainText('16 networks · 1 nearly full');
+    await expect(page.locator('.net-bar')).toContainText('16 networks');
     // The tabs are the way to Leases and IP spaces, so the list repeats neither. One line under it.
     await expect(panel(page).getByRole('link', { name: /^(Leases|IP spaces)$/ })).toHaveCount(0);
-    await expect(panel(page).locator('table ~ *')).toHaveText([/^1 to 10 of 16 networks\s*Show unused networks.*PreviousNext$/]);
+    await expect(panel(page).getByRole('link', { name: 'Show unused networks' })).toBeVisible();
     const PANELS = [['DHCP Leases', 'network-dhcp-leases'], ['DHCP Requests', 'network-dhcp-requests'], ['Utilization Distribution', 'network-utilization-distribution'],
       ['IP spaces, most used', 'network-ipam-spaces'], ['Overlapping ranges', 'network-overlaps'], ['Cloud: planned vs built', 'network-cloud-plan']];
     await expect(page.getByRole('tab')).toHaveText(['Networks', "Leases Couldn't read all of it", 'IP spaces']);
@@ -270,15 +267,15 @@ test.describe('page tabs', () => {
 test('12: the headings sort from the keyboard', async ({ page }) => {
   await world(page, SIXTEEN);
   await open(page);
-  await head(page, 'Site').getByRole('button').focus();
+  await head(page, 'Network').getByRole('button').focus();
   await page.keyboard.press('Enter');
-  await expect(head(page, 'Site')).toHaveAttribute('aria-sort', 'ascending');
-  await expect(head(page, 'Use')).not.toHaveAttribute('aria-sort', /./);
-  await expect(cell(page, 3).first()).toHaveText('Atlanta');
-  await expect(head(page, 'Site').getByRole('button')).toBeFocused();
+  await expect(head(page, 'Network')).toHaveAttribute('aria-sort', 'ascending');
+  await expect(head(page, 'Fullest network')).not.toHaveAttribute('aria-sort', /./);
+  await expect(first(page)).toHaveText('10.20.0.0/24');
+  await expect(head(page, 'Network').getByRole('button')).toBeFocused();
   await page.keyboard.press('Space');
-  await expect(head(page, 'Site')).toHaveAttribute('aria-sort', 'descending');
-  await expect(cell(page, 3).first()).toHaveText('Seattle');
+  await expect(head(page, 'Network')).toHaveAttribute('aria-sort', 'descending');
+  await expect(first(page)).toHaveText('10.100.0.0/24');
 });
 
 for (const theme of ['light', 'dark'] as const) test(`12: no sideways scroll, 4.5:1 text and 44px targets ${theme}`, async ({ browser, baseURL }) => {
@@ -321,8 +318,9 @@ for (const theme of ['light', 'dark'] as const) test(`12: no sideways scroll, 4.
 test('R1: a network with more used than it holds is first and nearly full, its free count not known', async ({ page }) => {
   await world(page, [net('a', '10.1.0.0', 249), net('over', '10.2.0.0', 300, { util: 118 }), net('c', '10.3.0.0', 25)]);
   await open(page);
-  await expect(names(page)).toHaveText(['10.2.0.0/24', '10.1.0.0/24', '10.3.0.0/24']);
-  await expect(rows(page).first().locator('td')).toHaveText(['10.2.0.0/24', '', '', '118%', 'Not known', 'Not known', /^•••$/]);
+  await expect(names(page)).toHaveText(['10.2.0.0/24', '10.1.0.0/24']);
+  await expect(details(page)).toContainText('118%');
+  await expect(details(page).locator('dd').nth(1)).toHaveText('Not known');
   await expect(rows(page).first().locator('.net-use-cell')).toHaveAttribute('data-state', 'crit');
 });
 
@@ -330,9 +328,9 @@ test('R4: a shared link to a row marks it, brings it into view and sends no deta
   await page.setViewportSize({ width: 1280, height: 600 });
   await world(page, MANY);
   await open(page, '#network?row=ipam%2Fsubnet%2Fm80');
-  await expect(range(panel(page))).toHaveText('81 to 90 of 300 networks');
-  await expect(row(page, '10.100.80.0/24')).toHaveAttribute('aria-current', 'true');
-  await expect(row(page, '10.100.80.0/24')).toBeInViewport();
+  await expect(details(page)).toContainText('10.100.80.0/24');
+  await expect(row(page, '10.100.80.0/24').first()).toHaveAttribute('aria-current', 'true');
+  await expect(row(page, '10.100.80.0/24').first()).toBeInViewport();
   await page.waitForLoadState('networkidle');
   expect(asked).toEqual([]);
 });
@@ -341,8 +339,8 @@ test('R6: Show unused networks starts clean, whatever site, sort and text the ad
   await world(page, SIXTEEN);
   await page.route('**/api/ipam/subnets/unused**', (r) => r.fulfill(json({ more: false, subnets: [net('u1', '10.200.0.0', 2), net('u2', '10.201.0.0', 2)] })));
   await open(page, '#network?site=Dallas&sort=free%3Adesc&subnet=10.30');
-  await expect(rows(page)).toHaveCount(1);
-  await panel(page).getByRole('link', { name: /^Show unused networks/ }).click();
+  await expect.poll(() => uniqueNames(page)).toEqual(['10.30.0.0/24']);
+  await panel(page).getByRole('link', { name: /unused/ }).click();
   await expect(names(page)).toHaveText(['10.200.0.0/24', '10.201.0.0/24']);
   await expect(panel(page)).toContainText('Only the first and last address in use, in address order.');
   // The server sends them in address order, so no heading sorts them.
@@ -381,14 +379,14 @@ test.describe('Page tabs, round 2', () => {
     await expect(overlaps).toContainText('Only ranges Lab shares');
   });
 
-  test('R9: full tiny networks that are not listed are counted on the button that shows them', async ({ page }) => {
+  test('R9: full tiny networks count in the list and fold below their range', async ({ page }) => {
     await world(page, [...SIXTEEN, net('t1', '10.99.0.0', 2, { cidr: 30, total: 2, util: 100 }), net('t2', '10.99.0.4', 2, { cidr: 30, total: 2, util: 100 })]);
     await open(page);
-    await expect(page.locator('.net-bar')).toContainText('1 nearly full');
-    await press(page, 'Show tiny networks (2, nearly full)');
-    await expect(panel(page)).toContainText('1 to 10 of 18 networks');
-    await expect(page.locator('.net-bar')).toContainText('3 nearly full');
-    await expect(first(page)).toHaveText('10.99.0.0/30');
+    await expect(panel(page).locator('tfoot')).toContainText('2 tiny');
+    await expect(page.locator('.net-bar')).toContainText('18 networks');
+    await expect(first(page)).toHaveText('10.30.0.0/24');
+    await find(page).fill('10.99.');
+    await expect(names(page)).toHaveText(['10.99.0.0/30', '10.99.0.4/30']);
   });
 
   test('a failed DHCP requests or overlaps read shows on its closed name', async ({ page }) => {
@@ -400,7 +398,7 @@ test.describe('Page tabs, round 2', () => {
   });
 });
 
-test('R8: a space the page knows is on its row, and a twin that was not loaded marks the row', async ({ page }) => {
+test('R8: details show a known space and warn about a twin that was not loaded', async ({ page }) => {
   await world(page, [net('x', '10.9.0.0', 240), net('other', '10.7.0.0', 100), net('solo', '10.8.0.0', 50)]);
   const at = (id: string, prefix: string) => ({ kind: 'subnet', id: `ipam/subnet/${id}`, prefix });
   await page.route('**/api/ipam/overlaps*', (r) => r.fulfill(json({ status: 'ok', blocks: 0, subnets: 4, spaces: 2, portal: 'https://csp.infoblox.com', groups: [
@@ -408,33 +406,35 @@ test('R8: a space the page knows is on its row, and a twin that was not loaded m
     { range: '10.7.0.0/24', spaces: 2, members: [{ id: 'A', name: 'Corp', prefixes: ['10.7.0.0/24'], ranges: [at('p', '10.7.0.0/24')] }, { id: 'B', name: 'Lab', prefixes: ['10.7.0.0/24'], ranges: [at('q', '10.7.0.0/24')] }] },
   ] })));
   await open(page);
-  await expect(rows(page).nth(0).locator('[data-net-space]')).toHaveText('Corp');
-  await expect(rows(page).nth(0)).not.toContainText('Overlapping network');
-  await expect(rows(page).nth(1)).toContainText('Overlapping network');
-  await expect(rows(page).nth(2).locator('[data-net-space], .net-why')).toHaveCount(0);
+  await expect(details(page).getByRole('link', { name: 'Corp' })).toBeVisible();
+  await expect(pick(page).locator('option')).toHaveText(['IP space', 'Range', 'Use']);
+  await find(page).fill('10.7.');
+  await rows(page).first().click();
+  await expect(details(page)).toContainText('Overlapping network');
+  await expect(details(page).getByRole('button', { name: 'Reserve an IP' })).toBeDisabled();
+  await find(page).fill('10.8.');
+  await rows(page).first().click();
+  await expect(details(page)).not.toContainText('Overlapping network');
 });
 
 test('R10: the filter line says no order, so another sort never makes it wrong', async ({ page }) => {
   await world(page, SIXTEEN);
   await open(page, '#network?minUtil=70&links=1');
-  await sortBy(page, 'Free');
-  await sortBy(page, 'Free');
+  await sortBy(page, 'Fullest network');
   await expect(first(page)).toHaveText('10.70.0.0/24');
   await expect(panel(page).locator('[data-landing-filter]')).toContainText('6 networks are 70% full or more.');
 });
 
-test('the used and free counts line up on the right, digit under digit', async ({ page }) => {
+test('the usage percentages line up on the right, digit under digit', async ({ page }) => {
   await world(page, SIXTEEN);
   await open(page);
-  for (const column of [5, 6]) {
-    const cells = await cell(page, column).evaluateAll((els) => els.map((el) => {
+  const cells = await rows(page).locator('td:last-child').evaluateAll((els) => els.map((el) => {
       const range = document.createRange(); range.selectNodeContents(el);
       return { right: Math.round(range.getBoundingClientRect().right), digits: getComputedStyle(el).fontVariantNumeric };
     }));
-    expect(cells).toHaveLength(10);
-    expect(new Set(cells.map((c) => c.right)).size).toBe(1);
-    expect(cells.every((c) => c.digits.includes('tabular-nums'))).toBe(true);
-  }
+  expect(cells).toHaveLength(3);
+  expect(new Set(cells.map(c => c.right)).size).toBe(1);
+  expect(cells.every(c => c.digits.includes('tabular-nums'))).toBe(true);
 });
 
 // ---------- round 3: the recheck's findings (2026-12-13) ----------
@@ -500,9 +500,9 @@ test('T1: Back and a reload return to page 2 of the unused networks', async ({ p
   await page.getByRole('tab', { name: /^Networks/ }).click();
   await same();
   await panel(page).getByRole('link', { name: 'Show all networks' }).click();
-  await expect(panel(page)).toContainText('1 to 10 of 70 networks');
+  await expect(panel(page).locator('.net-bar')).toContainText('70 networks');
   expect(hash(page)).not.toContain('page=');
-  await panel(page).getByRole('link', { name: /^Show unused networks/ }).click();
+  await panel(page).getByRole('link', { name: /unused/ }).click();
   await expect(first(page)).toHaveText('10.200.0.0/24');
   expect(hash(page)).not.toContain('page=');
 });
@@ -534,16 +534,18 @@ test('T5: the filter text and the site of the old Infoblox account go with it', 
   await world(page, SIXTEEN);
   await page.clock.install({ time: FIXED_NOW });
   await serveNetworks(page, () => ({ subnets: now }));
-  await open(page, '#network?subnet=10.30');
-  await pickOption(pick(page), 'site:Dallas');
-  await expect(rows(page)).toHaveCount(1);
+  await open(page, '#network?subnet=10.30&site=Dallas');
+  await pick(page).selectOption('use');
+  await rows(page).first().click();
+  await expect(details(page)).toContainText('Dallas');
   now = [net('z1', '172.16.1.0', 200, { site: 'Oslo' }), net('z2', '172.16.2.0', 230, { site: 'Rome' })];
   await page.evaluate(() => window.dispatchEvent(new Event('bx:tenant-changed')));
   await expect(find(page)).toHaveValue('');
   expect(hash(page)).toBe('#network');
   await page.clock.runFor(31_000);
   await expect(names(page)).toHaveText(['172.16.2.0/24', '172.16.1.0/24']);
-  await expect(pick(page)).toHaveValue('');
+  await expect(pick(page)).toHaveValue('range');
+  await expect(panel(page)).not.toContainText('Dallas');
 });
 
 test('S4: one failed read of the networks loses nothing, and its return moves neither the page nor the focus', async ({ page }) => {
@@ -553,9 +555,7 @@ test('S4: one failed read of the networks loses nothing, and its return moves ne
   await page.clock.install({ time: FIXED_NOW });
   await serveNetworks(page, () => ({ subnets: SIXTEEN, failed }));
   await open(page, '#network?subnet=0.0&sort=free%3Adesc');
-  await expect(first(page)).toHaveText('10.10.0.0/24');
-  await press(page, 'Next');
-  await expect(rows(page)).toHaveCount(6);
+  await expect.poll(async () => (await uniqueNames(page)).length).toBe(16);
   const order = await names(page).allTextContents();
   await page.clock.runFor(1_000);
   failed = true;
@@ -571,7 +571,7 @@ test('S4: one failed read of the networks loses nothing, and its return moves ne
   const was = await top();
   failed = false;
   await page.clock.runFor(31_000);
-  await expect(rows(page)).toHaveCount(6);
+  await expect.poll(async () => (await uniqueNames(page)).length).toBe(16);
   await page.clock.runFor(1_000);
   await page.waitForTimeout(300);
   await expect(lease).toBeFocused();
@@ -624,8 +624,9 @@ test.describe('Page tabs, round 3', () => {
     await page.route('**/api/item/network*', (r) => r.fulfill(json({ availability: 'ok', total: 1, limit: 50, offset: 0, rows: [{ id: 'ipam/subnet/o40', address: '10.40.0.0', cidr: 24, name: 'o40', space: 'ipam/ip_space/a', utilization: { total: '254', used: '240', free: '14', utilization: 94 } }] })));
     await page.goto('/');
     await expect(page.locator('[data-verdict]')).toHaveAttribute('data-verdict', 'need');
-    const link = page.locator('[data-problem*="id=ipam%2Fsubnet%2Fo40"] a');
-    if (!await link.count()) await page.locator('.ov-more').click();
+    const nearlyFull = page.locator('[data-problem="networks-90"]');
+    const link = nearlyFull.locator('a[href*="kind=network"][href*="id=ipam%2Fsubnet%2Fo40"]');
+    await nearlyFull.locator('th button[aria-expanded]').click();
     await link.click();
     // The network's name is the page title, in the top bar (UX round 4).
     await expect(page.locator('.calm-top h1')).toHaveText('10.40.0.0/24');
@@ -679,9 +680,9 @@ test('K2: a typed network clears with the filter box, and focus=subnets goes to 
   await page.setViewportSize({ width: 1280, height: 600 });
   await world(page, SIXTEEN);
   await open(page, '#network?subnet=10.50.0.0');
-  await expect(rows(page)).toHaveCount(1);
+  await expect.poll(() => uniqueNames(page)).toEqual(['10.50.0.0/24']);
   await find(page).fill('');
-  await expect(rows(page)).toHaveCount(10);
+  await expect(rows(page)).toHaveCount(3);
   await expect(page).toHaveURL(/#network$/);
   await page.getByRole('tab', { name: /^Leases/ }).click();
   await expect(panel(page)).toBeHidden();
@@ -694,22 +695,24 @@ test('K3: every heading sorts the list both ways', async ({ page }) => {
   await world(page, [
     net('a', '10.4.0.0', 240, { name: 'delta', site: 'Rome', cloud: 'GCP' }),
     net('b', '10.3.0.0', 900, { name: 'alpha', site: 'Oslo', cloud: 'Azure', total: 1022, util: 88 }),
-    net('c', '10.2.0.0', 20, { name: 'charlie', site: 'Nice', cloud: 'AWS' }),
-    net('d', '10.1.0.0', 100, { name: 'bravo', site: 'Turin', cloud: 'IBM' }),
+    net('c', '10.2.0.0', 140, { name: 'charlie', site: 'Nice', cloud: 'AWS' }),
+    net('d', '10.1.0.0', 160, { name: 'bravo', site: 'Turin', cloud: 'IBM' }),
   ]);
   await open(page);
   const order = async () => (await names(page).allTextContents()).map((t) => t[3]).join('');
   expect(await order()).toBe('4312');
   // First press, then the other way. The list opens on Use, fullest first.
-  for (const [name, one, two] of [['Use', '2134', '4312'], ['Network', '1234', '4321'], ['Name', '3124', '4213'],
-    ['Site', '2341', '1432'], ['Used', '3412', '2143'], ['Free', '4312', '2134']]) {
+  for (const [name, one, two] of [['Fullest network', '2134', '4312'], ['Network', '1234', '4321']]) {
     await sortBy(page, name);
     await expect.poll(order, name).toBe(one);
     await sortBy(page, name);
     await expect.poll(order, `${name}, the other way`).toBe(two);
   }
-  // A cloud is beside the address, and in the filter.
-  await expect(row(page, '10.4.0.0')).toContainText('GCP');
-  await pickOption(pick(page), 'cloud:AWS');
+  await row(page, '10.4.0.0').first().click();
+  await expect(details(page)).toContainText('GCP');
+  await open(page, '#network?cloud=AWS');
+  await expect(panel(page)).toContainText('Cloud: AWS');
   await expect(names(page)).toHaveText(['10.2.0.0/24']);
+  await press(page, 'Clear');
+  await expect(page).toHaveURL(/#network$/);
 });

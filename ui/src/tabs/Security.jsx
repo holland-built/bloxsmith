@@ -1,3 +1,4 @@
+import ViaLine from '../components/ViaLine.jsx'
 import WebsiteSuggestions from './WebsiteSuggestions.jsx'
 import ThreatInsights from './ThreatInsights.jsx'
 import { threatDays } from '../lib/trafficCharts.js'
@@ -88,10 +89,8 @@ export default function Security() {
   const params = useHashParams()
   const landing = params.severity === 'high' || params.risk === 'high'
   const landingHub = useHeld(useApi(landing ? '/api/hub/security?severity=high' : null))
-  // The plain read lists only the newest 50 of up to 5,000 counted events. A
-  // filter on Requests, or Next past them, needs them all, so it asks for them then.
-  const [filtering, setFiltering] = useState(false)
-  const allHub = useHeld(useApi(filtering && !landing && listsPart(hub.data) ? '/api/hub/security?list=all' : null))
+  const needAll = !landing && !hub.dead && listsPart(hub.data)
+  const allHub = useHeld(useApi(needAll ? '/api/hub/security?list=all' : null))
   const threats = useApi('/api/csp/threats', { poll: 30000 })
   const lookalikes = useApi('/api/lookalikes')
   // Axur is a separate vendor, deliberately polled far slower than the CSP
@@ -127,23 +126,24 @@ export default function Security() {
   const ids = useMemo(() => names.current('plain', events), [events])
   const seriousIds = useMemo(() => names.current('high', serious), [serious])
   // An older copy is no use to a filter: the newest 50 are searched instead, and that is said.
-  const restFailed = allHub.dead || allHub.old
-  const whole = filtering && !landing && !restFailed && Array.isArray(allHub.data?.events) ? allHub.data.events : null
+  const restFailed = needAll && (allHub.dead || allHub.old || (allHub.data &&
+    (!Array.isArray(allHub.data.events) || listsPart(allHub.data))))
+  const whole = needAll && !hub.old && !restFailed && Array.isArray(allHub.data?.events) ? allHub.data.events : null
   // Counts and list come from the same answer: while the list is every event, so are the numbers beside it.
   const shownHub = whole ? allHub : hub
   const wholeIds = useMemo(() => (whole ? names.current('all', whole) : null), [whole])
 
   const hubFailed = shownHub.dead ? NOT_READ : shownHub.old ? 'Older reading' : null
   const surfaceDead = [exposedHostnames, exposedIps].filter((f) => !f.loading && ((f.error && !f.data) || f.data?.availability === 'error')).length
-  const listAt = shownHub.readAtRef.current
+  const listAt = (landing ? landingHub : shownHub).readAtRef.current
   const fromHub = hiddenPanelGroup({
     ...SERVICE_GROUPS.threatDefense,
     state: owned,
     children: [
       <SecurityList key="security-list" hub={landing ? landingHub : shownHub} events={landing ? serious : whole ?? events} ids={landing ? seriousIds : wholeIds ?? ids}
-        onFilter={setFiltering} part={!landing && listsPart(shownHub.data)} reading={!whole && !restFailed} onRetry={restFailed ? allHub.refetch : undefined}
+        part={needAll && !whole} reading={!restFailed && !hub.old} onRetry={restFailed && !hub.old ? allHub.refetch : undefined}
         landing={landing} acks={acks} setAcks={setAcks} checked={listAt ? whenRead(listAt) : null} covered={eventsCovered((landing ? landingHub : shownHub).data)} />,
-      <SeverityHero key="security-threat-events" panelId="security-threat-events" hub={shownHub} events={whole ?? events} />,
+      <SeverityHero key="security-threat-events" panelId="security-threat-events" hub={hub} events={events} />,
     ],
   })
   const [list, hero] = fromHub
@@ -171,14 +171,14 @@ export default function Security() {
     }
   }
   const reading = landing ? landingHub : shownHub
+  const earlier = !replacements.has('security-soc-insights') && <InsightsPanel panelId="security-soc-insights" insights={insights} />
   const tabs = [
     { id: 'requests', name: 'Requests', children: requests, asked: landing, failed: hero && (reading.dead ? NOT_READ : reading.old ? 'Older reading' : null) },
     // The insights waiting on a review lead; the charts follow.
     group('threats', 'Threats', [
-      [failedWord(currentInsights, !!currentInsights.data?.unavailable), <ThreatInsights key="security-threat-insights" panelId="security-threat-insights" feed={currentInsights} />],
+      [failedWord(currentInsights, !!currentInsights.data?.unavailable) || (earlier && failedWord(insights, insights.data?.availability === 'error')), <ThreatInsights earlier={earlier} key="security-threat-insights" panelId="security-threat-insights" feed={currentInsights} />],
       [hubFailed, hero],
       [failedWord(threats, threats.data?.status === 'error'), <ThreatFeed key="security-threat-feed-activity" panelId="security-threat-feed-activity" threats={threats} />],
-      [failedWord(insights, insights.data?.availability === 'error'), <InsightsPanel key="security-soc-insights" panelId="security-soc-insights" insights={insights} />],
       [failedWord(lookalikes, !!lookalikes.data?.unavailable && !lookalikes.data.not_entitled), <LookalikeTable key="security-lookalike-domains" panelId="security-lookalike-domains" lookalikes={lookalikes} />],
       [failedWord(axur, !!axur.data?.unavailable), <AxurPanel key="security-axur-incidents" panelId="security-axur-incidents" axur={axur} />],
     ]),
@@ -299,6 +299,7 @@ function SeverityHero({ panelId, hub, events }) {
   // Only events with a time are drawn, so only those are counted here.
   const placed = hourly.reduce((n, b) => n + b.value, 0)
   // The note under the bars counts the same drawn events as the title.
+  if (!unavailable && placed && hourly.filter(b => b.value).length < 3) return null
   const barsNote = shownNote(hub.data && { ...hub.data, returned: placed }, 'events', covered)
   const drawn = !unavailable && placed > 0 && placed < covered ? placed : 0
   const headCount = !hub.data?.truncated && covered > countedOf(hub.data)
@@ -601,7 +602,8 @@ function InsightsPanel({ panelId, insights }) {
   // FetchInsights returns {"data":[],"unavailable":"…","availability":"error"}
   // on a dead upstream — reading only d.data (or d directly) can't distinguish
   // that from a genuine empty result, both render as "no data".
-  const unavailable = (!!insights.error && !insights.data) || (d && !Array.isArray(d) && d.availability === 'error')
+  const unavailable = d?.availability === 'error' || !!d?.unavailable ||
+    ![d, d?.results, d?.data].some(Array.isArray)
   const rows = Array.isArray(d) ? d : Array.isArray(d?.results) ? d.results : Array.isArray(d?.data) ? d.data : NO_ROWS
 
   // Columns are named explicitly. They used to be Object.keys(rows[0]).slice(0, 4)
@@ -643,14 +645,21 @@ function InsightsPanel({ panelId, insights }) {
     { key: 'lastSeen', label: 'Last seen', sortable: true, sortAccessor: (r) => r.lastSeenAt },
   ]
 
+  const [open, setOpen] = useState(false)
   return (
-    <Card panelId={panelId} span={3} title="Earlier threat insights" note="Infoblox makes these two lists separately." right={!unavailable && rows.length ? <span className="text-note text-muted">{rows.length.toLocaleString()}{insights.error && insights.data && !insights.loading && !unavailable ? ' · last check failed, showing data from before' : ''}</span> : null}>
+    <div data-panel-id={panelId}>
+      {insights.error && insights.data && !insights.loading && !unavailable ? <span className="text-note text-muted"> · last check failed, showing data from before</span> : null}
       {insights.loading ? <Skeleton h={220} /> : unavailable ? (
-        <FeedUnavailable reason={insights.error?.message || (typeof d?.unavailable === 'string' ? d.unavailable : undefined)} label="Couldn't load Threat insights" onRetry={again(insights)} />
-      ) : rows.length === 0 ? <Empty>No threat insights found</Empty> : (
-        <DataTable rows={normRows} columns={columns} what="earlier threat insights" />
+        <FeedUnavailable reason={insights.error?.message || (typeof d?.unavailable === 'string' ? d.unavailable : undefined)} label="Couldn't load earlier threat insights" onRetry={again(insights)} />
+      ) : rows.length === 0 ? <Empty>No earlier threat insights found</Empty> : (
+        <>Folded: <button type="button" aria-expanded={open} onClick={() => setOpen(!open)}>
+          {rows.length.toLocaleString()} earlier {rows.length === 1 ? 'threat' : 'threats'}
+        </button>
+        {open && <><p>Infoblox makes these two lists separately.</p>
+          <DataTable rows={normRows} columns={columns} what="earlier threat insights" />
+          <ViaLine via={insights.via} /></>}</>
       )}
-    </Card>
+    </div>
   )
 }
 

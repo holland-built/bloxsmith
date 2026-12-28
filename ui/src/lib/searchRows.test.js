@@ -132,3 +132,9 @@ test('a short DNS record name is found by its name, ahead of asking the AI', asy
   // Switched off with the search page, like every account item.
   assert.equal(searchHits([], [], 'fileshare', (h) => !h.startsWith('dossier'), {}, [], records).hits.some((h) => h.hash?.startsWith('dossier')), false)
 })
+
+test('former pages and their shortcuts find Overview once', () => {
+  for (const q of ['Incidents', 'issues', 'Morning review', 'daily report', 'morning check']) {
+    assert.deepEqual(opens(q), ['#overview'], q)
+  }
+})

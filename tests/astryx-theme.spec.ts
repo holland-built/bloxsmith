@@ -27,9 +27,9 @@ for (const hasTouch of [false, true]) {
         });
         await expect(wrapper).toHaveCSS('font-size', body.fontSize);
         await expect(wrapper).toHaveCSS('line-height', body.lineHeight);
-        // Overview's first paragraph is the large status line. Test its
+        // Overview's status uses the same leading as the table. Test its
         // chosen leading and the inherited defaults on plain text separately.
-        await expect(wrapper.locator('main .ov-status')).toHaveCSS('line-height', '28px');
+        await expect(wrapper.locator('main .ov-status')).toHaveCSS('line-height', '22px');
         const paragraph = await wrapper.evaluate(root => {
           const el = root.appendChild(document.createElement('p'));
           const leading = getComputedStyle(el).lineHeight;

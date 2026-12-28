@@ -107,7 +107,7 @@ export default function Network() {
   // One shared read of /api/service-inventory per page load — see Security.jsx.
   const owned = useOwnedServices()
 
-  const subnets = data.data?.subnets ?? []
+  const subnets = Array.isArray(data.data?.subnets) ? data.data.subnets : NO_ROWS
   const totals = data.data?._totals
   const meta = data.data?._meta ?? {}
 
@@ -121,12 +121,24 @@ export default function Network() {
   // vocabulary stays exactly ok / empty / error.
   //
   // Not while loading: a request still in flight is a Skeleton, not a failure.
-  const feedDown = !data.loading && data.data == null
+  const feedDown = !data.loading && (!Array.isArray(data.data?.subnets) || !data.data?._meta?.subnets)
   const subnetsStatus = feedDown ? 'error' : meta.subnets
 
-  // The IP spaces the page knows: the overlaps read names them.
+  // Reuse the space labels and parent prefixes from the two existing reads.
   const overlapsRead = overlaps.error ? null : overlaps.data
-  const spaces = useMemo(() => spacesFromOverlaps(overlapsRead?.groups), [overlapsRead])
+  const spaces = useMemo(() => {
+    const map = spacesFromOverlaps(overlapsRead?.groups)
+    for (const group of overlapsRead?.groups ?? []) for (const member of group.members ?? []) {
+      if (member.id && member.name) map.set(member.id, { id: member.id, name: member.name })
+      for (const range of member.ranges ?? []) {
+        if (range.kind === 'address_block' && range.id && range.prefix) map.set(range.id, { prefix: range.prefix })
+      }
+    }
+    for (const row of ipam.data?.rows ?? []) {
+      if (row.id && row.label) map.set(row.id, { id: row.id, name: row.label })
+    }
+    return map
+  }, [overlapsRead, ipam.data])
   const shared = useMemo(() => sharedRanges(overlapsRead?.groups), [overlapsRead])
 
   const target = hp.focus === 'leases' || hp.lease ? 'network-dhcp-leases'
@@ -145,7 +157,7 @@ export default function Network() {
     <div className="w-full px-8 pt-7 pb-10">
       <CalmTime at={data.readAtRef.current} failed={feedDown || !!data.error} />
       <PanelTabs label="Addresses" charts={savedCharts} target={target} request={JSON.stringify([asked, repeat])} scroll={!back || repeat > 0} tabs={[
-        { id: 'networks', name: 'Networks', asked: !target && ['site', 'cloud', 'subnet', 'sort', 'row'].some((k) => hp[k]) && JSON.stringify([asked, repeat]), hiddenTarget: 'network-exhaustion', failed: subnetsStatus === 'error',
+        { id: 'networks', name: 'Networks', asked: !target && ['site', 'cloud', 'subnet', 'sort', 'row', 'group', 'open'].some((k) => hp[k]) && JSON.stringify([asked, repeat]), hiddenTarget: 'network-exhaustion', failed: subnetsStatus === 'error',
           children: <NetworkList panelId="network-exhaustion" hp={asked} subnets={subnets} totals={totals} subnetsStatus={subnetsStatus} loading={data.loading} readFailed={!!data.error} onRetry={data.refetch}
             at={data.readAtRef.current} oldLine={oldLine} via={dataVia(data.via, 'subnets')} spaces={spaces} shared={shared} unusedPaging={[unusedPage, turnPage]} /> },
         // Only leases and requests require a deployed DHCP service.

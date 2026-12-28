@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { failureRows, failureShare, restLine, sharedZones, zoneCounts, zoneRows } from './dnsRows.js'
+import { visibleRows } from './groupRows.js'
+import { majorityTime, parentDomain, reversePrefix, zoneGroups, zoneListRows, failureRows, failureShare, restLine, sharedZones, zoneCounts, zoneRows } from './dnsRows.js'
 import { countLine, matchingRows } from './evidenceRows.js'
 
 // What the DNS page's two lists and the Zone problems panel say (step 17).
@@ -143,4 +144,37 @@ test('an address asks for every problem, one kind of it, or the public zones not
   assert.deepEqual(ids('High Neg-TTL'), ['2'])
   assert.deepEqual(ids('dnssec', [{ id: '3', fqdn: 'c.com.', public_name: true, dnssec_status: 'UNSIGNED' }, { id: '1', fqdn: 'a.', public_name: false, dnssec_status: 'UNSIGNED' }]), ['3'])
   assert.deepEqual(ids('dnssec'), [])
+})
+
+const domain = { key: 'domain', of: r => parentDomain(r.raw.fqdn) }
+
+test('problems include reverse zones and each setting once, before the forward groups', () => {
+  const rows = zoneListRows([
+    z('a', 'East.Example.com.'), z('b', 'west.example.com'), z('c', 'other.test'),
+    z('d', '41.0.10.in-addr.arpa.', { issues: ['TTL Too Low', 'High Neg-TTL', 'High Neg-TTL'] }),
+    z('v6', '8.b.d.0.1.0.0.2.ip6.arpa.'),
+  ])
+  const { alerts, groups, bottom } = zoneGroups(rows, rows, domain)
+  assert.deepEqual(alerts.map(g => g.rows.map(r => r.id)), [['d'], ['d']])
+  assert.deepEqual(groups.map(g => g.label), ['example.com', '1 single zone'])
+  assert.equal(bottom.label, '2 reverse zones')
+  assert.deepEqual(bottom.children.map(g => g.children[0].label).sort(), ['10.0.0.0/16', '2001::/16'])
+  assert.equal(reversePrefix(rows[0].raw).address, '10.0.41.0/24')
+  assert.equal(reversePrefix({ fqdn: '8.b.d.0.1.0.0.2.ip6.arpa.' }).address, '2001:0db8::/32')
+  assert.equal(reversePrefix({ fqdn: '0-127.0.10.in-addr.arpa.' }), null)
+})
+
+test('5,000 zones draw three problem rows and a bounded slice even after a deep link', () => {
+  const rows = zoneListRows(Array.from({ length: 5000 }, (_, i) => z(String(i), i + '.example.com', { issues: ['TTL Too Low'] })))
+  const { alerts, groups } = zoneGroups(rows, rows, domain)
+  assert.equal(visibleRows(alerts[0]).length, 3)
+  assert.equal(visibleRows(groups[0]).length, 10)
+  assert.equal(visibleRows(alerts[0], 0, '4999').at(-1).id, '4999')
+  assert.equal(zoneGroups(rows, rows.slice(-1), domain, true).groups[0].rows.length, 1)
+})
+
+test('a comparison requires an actual majority including zones without a reading', () => {
+  assert.equal(majorityTime([], 'ttl'), null)
+  assert.equal(majorityTime([{ ttl: 0 }, {}, { ttl: 900 }], 'ttl'), null)
+  assert.equal(majorityTime([{ ttl: 0 }, {}, { ttl: 0 }], 'ttl'), 0)
 })

@@ -5,6 +5,7 @@
 // the server sends ttl, issues and anomaly as null and skips the checks. An
 // unknown cache time is not a number, not a zero, and not a clean result.
 
+import { groupRows } from './groupRows.js'
 import { matchingRows } from './evidenceRows.js'
 import { signingWord } from './zoneSigning.js'
 import { cacheTime, countOf, issueWord } from './plainWords.js'
@@ -124,7 +125,7 @@ export function zoneListRows(zones, filter = '', { view = '', cloud = '', sort =
   const kind = (r) => Math.floor(r.sort.issues / 1000)
   const rows = zoneRows(zones, { notSigned })
     .filter(({ raw: z, status }) => (!view || z.view === view) && (!cloud || z.cloud === cloud)
-      && [z.fqdn, z.view, z.cloud, z.cloud_detail, stateWord(status), signingWord(z.dnssec_status), ttlWord(z.ttl)].some((s) => String(s || '').toLowerCase().includes(q)))
+      && [z.fqdn, reversePrefix(z)?.address, z.view, z.cloud, z.cloud_detail, stateWord(status), signingWord(z.dnssec_status), ttlWord(z.ttl)].some((s) => String(s || '').toLowerCase().includes(q)))
   return sort ? matchingRows(rows, { sort }) : rows.sort((a, b) => kind(b) - kind(a))
 }
 
@@ -165,4 +166,69 @@ export function restLine(names, total) {
   if (sum === total) return null
   if (sum > total) return 'These names add up to more than the total. Infoblox counts the two separately.'
   return `${names.length === 1 ? 'This name' : `These ${names.length} names`} had ${whole(sum)} of the ${whole(total)} failures. ${names.length === 10 ? 'Only the 10 names that failed most are listed.' : 'Infoblox listed no other names.'}`
+}
+
+export const parentDomain = name => String(name ?? '').toLowerCase().replace(/\.$/, '').split('.').slice(-2).join('.') || 'Name not known'
+
+export function reversePrefix(z) {
+  if (!isReverseZone(z)) return null
+  const v6 = /ip6\.arpa\.?$/i.test(z.fqdn)
+  const parts = z.fqdn.replace(/\.$/, '').split('.').slice(0, -2).reverse()
+  if (!parts.length || parts.length > (v6 ? 32 : 4) ||
+    parts.some(p => v6 ? !/^[a-f\d]$/i.test(p) : !/^\d{1,3}$/.test(p) || +p > 255)) return null
+  const bits = parts.length * (v6 ? 4 : 8)
+  const address = v6 ? parts.join('').padEnd(32, '0').match(/..../g).join(':').replace(/(:0000)+$/, '::')
+    : parts.concat(Array(4 - parts.length).fill('0')).join('.')
+  return { address: address + '/' + bits, range: v6 ? 'IPv6' : ['10', '172', '192'].includes(parts[0]) ? parts[0] + '.x' : 'Others',
+    block: bits < 16 ? 'Wider than /16' : v6 ? address.slice(0, 4) + '::/16' : parts.slice(0, 2).join('.') + '.0.0/16' }
+}
+
+// Only say “most” when a majority of the zones read report the same value.
+export function majorityTime(zones, key) {
+  const counts = new Map()
+  for (const z of zones) {
+    const value = ttlValue(z[key])
+    if (value === null) continue
+    counts.set(value, (counts.get(value) || 0) + 1)
+    if (counts.get(value) > zones.length / 2) return value
+  }
+  return null
+}
+
+export function zoneGroups(rows, found, by, searching) {
+  const ids = new Set(found.map(r => r.id))
+  function bucket(all, key, of) {
+    return groupRows(all, all.filter(r => ids.has(r.id)), { key, of }, null).groups
+  }
+  const alerts = new Map()
+  for (const r of rows) {
+    const kinds = r.status?.word === 'Not signed' ? ['Not signed'] : hasIssues(r.raw)
+      ? new Set(r.raw.issues.map(k => upper(issueWord(k)))) : r.raw.anomaly ? ['Unusual settings'] : []
+    for (const label of kinds) {
+      if (!alerts.has(label)) alerts.set(label, { id: 'issue/' + encodeURIComponent(label), label, all: [], rows: [], preview: 3 })
+      const group = alerts.get(label)
+      group.all.push(r)
+      if (ids.has(r.id)) group.rows.push(r)
+    }
+  }
+  const reverse = rows.filter(r => isReverseZone(r.raw))
+  const bottom = bucket(reverse, 'reverse', () => 'all')[0]
+  if (bottom) {
+    bottom.label = countOf(bottom.rows.length, 'reverse zone')
+    bottom.children = bucket(reverse, 'range', r => reversePrefix(r.raw)?.range || 'Others')
+    for (const g of bottom.children) g.children = bucket(g.all, g.id, r => reversePrefix(r.raw)?.block || 'Other reverse zones')
+  }
+  let groups = bucket(rows.filter(r => !isReverseZone(r.raw)), by.key, by.of)
+  if (by.key === 'domain') {
+    const singles = groups.filter(g => g.all.length === 1)
+    groups = groups.filter(g => g.all.length > 1)
+    if (!searching && groups.length > 6) {
+      const children = groups.slice(4)
+      groups = [...groups.slice(0, 4), { id: 'small', summary: true, label: countOf(children.length, 'smaller domain'),
+        children, rows: children.flatMap(g => g.rows), all: children.flatMap(g => g.all) }]
+    }
+    if (singles.length) groups.push({ id: 'singles', label: countOf(singles.length, 'single zone'),
+      all: singles.flatMap(g => g.all), rows: singles.flatMap(g => g.rows) })
+  }
+  return { groups, bottom, alerts: [...alerts.values()].filter(g => g.rows.length).sort((a,b) => b.rows.length - a.rows.length) }
 }

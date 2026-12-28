@@ -132,8 +132,9 @@ for (const theme of ['light', 'dark'] as const) {
     await page.addInitScript(t => localStorage.setItem('theme', t), theme);
     await page.goto('/#security');
     // The opened row: its risk word and its name stay readable on its colour.
-    await page.locator('[data-sec-row]').first().getByRole('button', { name: /^Details for / }).click();
-    const row = page.locator('tr[data-sec-row].selected');
+    await page.getByLabel('Filter requests').fill('bad.baseline.example');
+    await page.locator('[data-sec-list] tr[data-list-row] button').click();
+    const row = page.locator('[data-sec-list] tr[data-list-row][aria-current]');
     await expect(row).toHaveCount(1);
     const found = await row.evaluate((el) => {
       const rgb = (c: string) => { const x = document.createElement('canvas').getContext('2d')!; x.fillStyle = c; x.fillRect(0, 0, 1, 1); return [...x.getImageData(0, 0, 1, 1).data]; };

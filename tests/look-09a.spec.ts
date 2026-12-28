@@ -704,7 +704,7 @@ test('9: searching for Reserve an IP opens Addresses, and an address for a print
     await c.click(search.getByRole('option', { name: 'Networks', exact: true }));
     await expect(page).toHaveURL(/#network$/);
     await expect(page.getByRole('heading', { level: 1 }).first()).toHaveText('Addresses');
-    await c.click(page.locator('.quick-nets').getByRole('link', { name: '10.30.0.0/24', exact: true }));
+    await c.click(page.locator('.group-details a[data-item-link=network]'));
     await c.click(page.locator('[data-item-page="network"]').getByRole('link', { name: 'Reserve an IP', exact: true }));
     const box = wizard(page);
     await expect(chosen(box, 'Network')).toHaveAttribute('data-value', 'ipam/subnet/baseline-3');
@@ -727,7 +727,7 @@ test('9: the shortcut on a network opens the job with that network picked, in ei
   await page.goto('/#overview');
   const c = new Counter();
   await c.click(page.locator('.calm-side').getByRole('link', { name: 'Addresses', exact: true }));
-  await c.click(page.locator('.quick-nets').getByRole('link', { name: '10.30.0.0/24', exact: true }));
+  await c.click(page.locator('.group-details a[data-item-link=network]'));
   await c.click(page.locator('[data-item-page="network"]').getByRole('link', { name: 'Reserve an IP', exact: true }));
   const box = wizard(page);
   await expect(chosen(box, 'Network')).toHaveAttribute('data-value', 'ipam/subnet/baseline-3');
@@ -735,7 +735,7 @@ test('9: the shortcut on a network opens the job with that network picked, in ei
   await expectStep(box, 2, 'Name the device');
   await finish(c, box);
   // It was 12 before the new look, and 9 while it asked how many addresses.
-  // Eight since Addresses became one list: the name opens the network's own page.
+  // The first urgent network is already selected.
   expect(c.presses).toBe(8);
 });
 

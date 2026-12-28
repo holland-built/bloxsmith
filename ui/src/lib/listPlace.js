@@ -9,7 +9,7 @@ import { useOnAccountChange } from './useKept.js'
 //
 // `options` is a constant: { find: the address's name for the text, picks: its
 // names for the choices (one at a time), sorts: the keys that can be sorted by,
-// first: the sort with nothing asked for, flag: the address's name for a switch
+// first: the sort with nothing asked for
 // the list has (`on`), if it has one }.
 
 const text = (sort) => (sort ? `${sort.key}:${sort.dir}` : '')
@@ -17,7 +17,7 @@ const text = (sort) => (sort ? `${sort.key}:${sort.dir}` : '')
 /** What an address asks of the list. A sort the list does not have is no sort.
  *  `page` is null until somebody turns a page, filters or sorts, so a link to one
  *  row can open that row's page. */
-export function readPlace(params, { find, picks, sorts, first = null, flag }, page) {
+export function readPlace(params, { find, picks, sorts, first = null, grouped }, page) {
   const [key, dir] = String(params.sort ?? '').split(':')
   const picked = picks.find((k) => params[k])
   return {
@@ -25,17 +25,17 @@ export function readPlace(params, { find, picks, sorts, first = null, flag }, pa
     pick: picked ? `${picked}:${params[picked]}` : '',
     sort: sorts.includes(key) && ['asc', 'desc'].includes(dir) ? { key, dir } : first,
     page: page ?? null,
-    ...(flag && { on: params[flag] === '1' }),
+    ...(grouped && groupPlace(params)),
   }
 }
 
 /** The address with the list's place in it. Everything else it says stays as it was. */
-export function writePlace(hash, { find, picks, first = null, flag }, at) {
+export function writePlace(hash, { find, picks, first = null, grouped }, at) {
   const [tab, query = ''] = hash.replace(/^#/, '').split('?')
   const p = new URLSearchParams(query)
   const want = { [find]: at.find, sort: text(at.sort) === text(first) ? '' : text(at.sort) }
   for (const k of picks) want[k] = at.pick.startsWith(`${k}:`) ? at.pick.slice(k.length + 1) : ''
-  if (flag) want[flag] = at.on ? '1' : ''
+  if (grouped) Object.assign(want, { group: at.group, row: at.row, open: at.open.join(','), more: Object.keys(at.more).length ? JSON.stringify(at.more) : '' })
   let same = true
   for (const [k, v] of Object.entries(want)) {
     if ((p.get(k) ?? '') === v) continue
@@ -84,6 +84,20 @@ export function useListReturn(params, ready) {
     if (y == null) return
     mark({ listY: undefined })
     window.scrollTo(0, y)
+    if (window.scrollY >= y - 1) return
+    // The rest of the page is still being drawn, so it is not tall enough yet.
+    // Try again as it grows, until it fits, somebody moves, or 5 seconds pass.
+    const grows = new ResizeObserver(() => { window.scrollTo(0, y); if (window.scrollY >= y - 1) stop() })
+    const moves = ['wheel', 'touchstart', 'pointerdown', 'keydown']
+    const late = setTimeout(stop, 5000)
+    function stop() {
+      clearTimeout(late)
+      grows.disconnect()
+      moves.forEach((m) => window.removeEventListener(m, stop, true))
+    }
+    moves.forEach((m) => window.addEventListener(m, stop, true))
+    grows.observe(document.body)
+    return stop
   }, [params, ready])
 }
 
@@ -96,18 +110,21 @@ export function useListPlace(tab, options, params) {
     setAt(readPlace(params, options, window.history.state?.listPage))
   }
   useEffect(() => {
-    if (window.location.hash.slice(1).split('?')[0] !== tab) return
+    // Only list interactions write the address. A hashchange for another
+    // page can still reach the outgoing list while that page is loading.
+    // A quick Back must not write those parameters into the restored list.
+    if (!at.edited || window.location.hash.slice(1).split('?')[0] !== tab) return
     // Safari refuses after 100 of these in 30 seconds; the next one puts it right.
     try { window.history.replaceState({ ...window.history.state, listPage: at.page }, '', writePlace(window.location.hash, options, at)) } catch { /* too many at once */ }
   }, [tab, options, at])
   // What was typed or picked for one Infoblox account is not the next one's.
   useEffect(() => {
-    const changed = () => setAt((a) => ({ ...a, find: '', pick: '', page: 0 }))
+    const changed = () => setAt((a) => ({ ...a, edited: true, find: '', pick: '', page: 0, ...(options.grouped && groupPlace({})) }))
     window.addEventListener('bx:tenant-changed', changed)
     return () => window.removeEventListener('bx:tenant-changed', changed)
-  }, [])
+  }, [options])
   // A new filter, choice or sort starts at the first page.
-  const set = (more) => setAt((a) => ({ ...a, page: 0, ...more }))
+  const set = (more) => setAt((a) => ({ ...a, edited: true, page: 0, ...more }))
   return { ...at, set, sortBy: (key, first) => set({ sort: nextSort(at.sort, key, first) }) }
 }
 
@@ -130,4 +147,12 @@ export function useKeptPage(id, of = '') {
   }, [id, at])
   useOnAccountChange(() => setAt({ of, page: 0 }))
   return [at.of === of ? at.page : 0, (page) => setAt({ of, page })]
+}
+
+function groupPlace(params) {
+  let more = {}
+  try {
+    more = Object.fromEntries(Object.entries(JSON.parse(params.more || '{}')).filter(([, n]) => Number.isSafeInteger(n) && n > 0))
+  } catch { /* Ignore a malformed link. */ }
+  return { group: params.group || '', row: params.row || '', open: params.open?.split(',') || [], more }
 }

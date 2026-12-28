@@ -1,5 +1,6 @@
+import { openOverviewDetails } from './overview-details';
 import { test, expect } from './fixtures';
-import { dataPayload, HOST_TRIAGE, installBaselineWorld } from './page-fixtures';
+import { installSecurityHours, dataPayload, HOST_TRIAGE, installBaselineWorld } from './page-fixtures';
 
 // GUI audit round 1, job w3b (2026-11-25): Risk and Inventory pages must not
 // show a failed read as zero, as "none found", or under another panel's name,
@@ -48,15 +49,16 @@ test.describe('Security', () => {
     await page.goto('/#security');
     const card = page.locator('[data-sec-list]');
     await expect(card.getByRole('group', { name: 'Show by severity' })).toHaveCount(0);
-    const box = card.getByRole('textbox', { name: 'Filter names or devices' });
+    const box = card.getByRole('textbox', { name: 'Filter requests' });
     await expect(box).toBeVisible();
     expect((await box.boundingBox())!.height, 'the filter box is at least 24px tall').toBeGreaterThanOrEqual(24);
     await box.fill('watch');
-    await expect(card.locator('tr[data-sec-row]')).toHaveCount(1);
+    await expect(card.locator('tr[data-list-row]')).toHaveCount(1);
   });
 
   test('C11: threat events by hour gives one total in the header, legend and note', async ({ page }) => {
     await installBaselineWorld(page);
+    await installSecurityHours(page);
     await page.goto('/#security');
     await page.getByRole('tab', { name: /^Threats/ }).click();
     const card = panel(page, 'security-threat-events');
@@ -76,52 +78,44 @@ test.describe('Incidents', () => {
     await installBaselineWorld(page);
     await fail(page, '**/api/incidents*');
     await page.goto('/#incidents');
-    const card = panel(page, 'incidents-triage');
-    await expect(card.getByText("Couldn't load Incidents information")).toBeVisible();
-    await expect(card.locator('[data-triage-count]')).toHaveCount(0);
+    const card = page.getByRole('region', { name: 'Needs a look' });
+    await expect(card).toContainText('Problem list not checked');
+    await expect(card).not.toContainText(/0 findings|All clear/);
   });
 
-  test('C2: a failed incidents read draws no dash tiles under the error', async ({ page }) => {
+  test('C2: a failed incidents read draws no misleading severity counts', async ({ page }) => {
     await installBaselineWorld(page);
     await fail(page, '**/api/incidents*');
     await page.goto('/#incidents');
-    const card = panel(page, 'incidents-severity');
-    await expect(card.getByText("Couldn't load Severity counts")).toBeVisible();
-    await expect(card.locator('.ov-kpi')).toHaveCount(0);
+    const card = page.getByRole('region', { name: 'Needs a look' });
+    await expect(card).toContainText('Problem list not checked');
+    await expect(card.getByLabel('Severity')).toHaveCount(0);
+    await expect(card).not.toContainText(/No findings|Critical 0/);
   });
 
   test('C10: a failed action read is named "Action volume", not another panel', async ({ page }) => {
     await installBaselineWorld(page);
     await fail(page, '**/api/actions*');
     await page.goto('/#incidents');
+    await openOverviewDetails(page);
     const card = panel(page, 'incidents-action-volume');
     await expect(card.getByText("Couldn't load Action volume")).toBeVisible();
     await expect(card.getByText(/Couldn't load suggested actions/i)).toHaveCount(0);
   });
 
-  test('C5: the triage header fits on a phone without squashing its buttons', async ({ page }) => {
+  test('C5: the problem count stays clear of the heading', async ({ page }) => {
     await page.setViewportSize({ width: 1024, height: 900 });
     await installBaselineWorld(page);
     await page.goto('/#incidents');
-    const card = panel(page, 'incidents-triage');
-    const clear = card.getByRole('button', { name: 'Clear seen marks' });
-    await expect(clear).toBeVisible();
-    // The temporary button is replaced when its component finishes loading.
-    // Measure the final header with its count in place.
-    await expect(clear).not.toHaveClass(/ax-button-plain/);
-    await expect(card.locator('[data-triage-count]')).toBeVisible();
-    const c = (await clear.boundingBox())!;
-    expect(c.height, '"Clear seen marks" stays on one line').toBeLessThan(40);
+    const card = page.getByRole('region', { name: 'Needs a look' });
+    const count = card.getByRole('status').first();
+    await expect(count).toContainText(/problems?/);
+    const c = (await count.boundingBox())!;
+    const h = (await card.getByRole('heading').boundingBox())!;
     const cardBox = (await card.boundingBox())!;
-    for (const other of [card.getByRole('button', { name: /^About/ }), card.getByLabel('Filter incidents')]) {
-      const o = (await other.boundingBox())!;
-      expect(overlaps(c, o), 'the button does not run into its neighbours').toBe(false);
-    }
-    const count = card.locator('[data-triage-count]');
-    const n = (await count.boundingBox())!;
-    expect(n.width, 'the count is not squashed').toBeGreaterThan(4);
-    expect(n.x + n.width).toBeLessThanOrEqual(cardBox.x + cardBox.width);
-    expect(c.x + c.width).toBeLessThanOrEqual(cardBox.x + cardBox.width);
+    expect(overlaps(c, h)).toBe(false);
+    expect(c.width).toBeGreaterThan(4);
+    expect(c.x + c.width).toBeLessThanOrEqual(cardBox.x + cardBox.width + 1);
   });
 });
 
@@ -130,14 +124,13 @@ test.describe('Panel header', () => {
     await page.setViewportSize({ width: 1024, height: 900 });
     await installBaselineWorld(page);
     await page.goto('/#incidents');
-    const card = panel(page, 'incidents-triage');
-    const title = card.getByRole('heading', { name: 'Open incidents' });
+    await openOverviewDetails(page);
+    const card = panel(page, 'incidents-soc-queue');
+    const title = card.getByText('Suggested actions', { exact: true }).first();
     await expect(title).toBeVisible();
     const about = (await card.getByRole('button', { name: /^About/ }).boundingBox())!;
-    for (const control of [card.getByLabel('Filter incidents'), card.getByRole('button', { name: 'Clear seen marks' })]) {
-      const c = (await control.boundingBox())!;
-      expect(overlaps(c, about), 'the control is clear of the ⓘ button').toBe(false);
-    }
+    const heading = (await title.boundingBox())!;
+    expect(overlaps(heading, about), 'the title is clear of the ⓘ button').toBe(false);
   });
 });
 
@@ -180,7 +173,7 @@ test.describe('DNS', () => {
       codes: { nxdomain: 1200, servfail: 40, refused: 45, other: 5 }, codes_status: 'ok',
       names: null, names_status: 'error',
     }) }));
-    await page.goto('/#dns');
+    await page.goto('/#dns?failed=1');
     const card = panel(page, 'dns-failed-lookups');
     await expect(card.locator('[data-failed-total] dd')).toHaveText('1,290');
     await expect(card.locator('[data-failed-names]')).toHaveText('not checked');
@@ -193,7 +186,7 @@ test.describe('DNS', () => {
     await installBaselineWorld(page);
     let down = true;
     await page.route('**/api/csp/dns-failures*', (r) => (down ? r.fulfill({ status: 502, contentType: 'application/json', body: '{"error":"upstream timeout"}' }) : r.fallback()));
-    await page.goto('/#dns');
+    await page.goto('/#dns?failed=1');
     const card = panel(page, 'dns-failed-lookups');
     // The whole read failed, so no numbers are drawn under the line (GUI audit round 2, B2).
     await expect(card.locator('[data-panel-failed]')).toBeVisible();

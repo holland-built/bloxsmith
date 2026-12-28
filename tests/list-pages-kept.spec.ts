@@ -1,7 +1,7 @@
 import { test, expect } from './fixtures';
 import type { Page } from '@playwright/test';
 import { dataPayload, FIXED_NOW, installBaselineWorld } from './page-fixtures';
-import { allPages, forward, next, previous, range } from './pager';
+import { forward, next, previous, range } from './pager';
 
 // What turning a page must not lose: rows the server still has, a form somebody
 // is filling in, ticks, the rows on screen when the next read fails, and the way
@@ -11,7 +11,7 @@ test.use({ timezoneId: 'America/New_York', locale: 'en-US', viewport: { width: 1
 
 const two = (i: number) => String(i).padStart(3, '0');
 const panel = (page: Page, id: string) => page.locator(`[data-panel-id="${id}"]`);
-const event = (i: number) => ({ qname: `name-${two(i)}.example`, event_time: new Date(FIXED_NOW.getTime() - i * 3000).toISOString(), severity: 'HIGH', policy_action: 'BLOCK', device: `device-${i}`, network: 'Office network', feed_name: 'baseline-feed', threat_indicator: `seen-${i}` });
+const event = (i: number) => ({ qname: `name-${two(i)}.example`, event_time: new Date(FIXED_NOW.getTime() - i * 3000).toISOString(), severity: 'HIGH', policy_action: 'BLOCK', device: 'workstation', network: 'Office network', feed_name: 'baseline-feed', threat_indicator: `seen-${i}` });
 const EVENTS = Array.from({ length: 130 }, (_, i) => event(i));
 const hub = (events: object[]) => ({ availability: 'ok', complete: false, truncated: true, counted: 130, returned: events.length, events, blocked: 130, logged: 0, counts: { critical: 0, high: 130, medium: 0, low: 0 } });
 const LOOK_AND_CHANGE = { known: true, tenant: 'mock/-', label: 'Mock', writable: true };
@@ -36,58 +36,65 @@ async function security(page: Page) {
 }
 const events = (page: Page) => page.locator('[data-sec-list]');
 
-test('Security, All: Next goes past the 50 events listed at first, and every event can be reached', async ({ page }) => {
+test('Security expands one device and feed in batches, reaching every request', async ({ page }) => {
   const w = await security(page);
   await page.goto('/#security');
-  await expect(range(events(page))).toHaveText('1 to 12 of 50 names in the newest 50 events', { timeout: 20_000 });
-  await forward(events(page), 4);
-  await expect(range(events(page))).toHaveText('49 to 50 of 50 names in the newest 50 events');
-  expect(w.all, 'opening and paging the newest events reads nothing more').toBe(0);
-  // The page that was not full is filled before it is left.
-  await next(events(page)).click();
-  await expect(range(events(page))).toHaveText('49 to 60 of 130 names');
-  await expect(next(events(page))).toBeFocused();
-  expect(w.all).toBeGreaterThan(0);
-  await page.reload();
-  await expect(range(events(page))).toHaveText('49 to 60 of 130 names', { timeout: 20_000 });
-  while (await previous(events(page)).getAttribute('aria-disabled') === null) await previous(events(page)).click();
-  const names = await allPages(events(page), events(page).locator('.sec-name'));
-  expect(names).toEqual(EVENTS.map((e) => e.qname));
+  const list = events(page);
+  await expect(list.locator('.group-bar')).toContainText('130 requests');
+  expect(w.all).toBe(1);
+  await expect(list.getByRole('button', { name: 'workstation' })).toHaveAttribute('aria-expanded', 'true');
+  await list.getByRole('button', { name: 'Matched baseline-feed', exact: true }).click();
+  const names = list.locator('tr[data-list-row] .sec-name');
+  await expect(names).toHaveCount(10);
+  for (let count = 10; count < EVENTS.length; count += 25) {
+    const amount = Math.min(25, EVENTS.length - count);
+    await list.getByRole('button', { name: `Show ${amount} more` + (EVENTS.length - count > 25 ? ` of ${EVENTS.length - count}` : ''), exact: true }).click();
+    await expect(names).toHaveCount(count + amount);
+  }
+  await expect(names).toHaveText(EVENTS.map(e => e.qname));
+  expect(w.all).toBe(1);
 });
 
-test('Security, All: when the older events cannot be read, the names stay, it says so, and Next asks again', async ({ page }) => {
+test('Security retains the newest requests on failure and retries the older ones', async ({ page }) => {
   const w = await security(page);
   w.failing = true;
   await page.goto('/#security');
-  await expect(range(events(page))).toContainText('1 to 12', { timeout: 20_000 });
-  await forward(events(page), 4);
-  await next(events(page)).click();
-  await expect(events(page).getByRole('alert')).toHaveText("Couldn't load the older events.");
-  await expect(events(page).locator('.sec-name')).toHaveText(['name-048.example', 'name-049.example']);
+  const list = events(page);
+  const retry = list.getByRole('button', { name: 'Try again' });
+  await expect(retry).toBeVisible();
+  expect(w.all).toBe(1);
+  await list.getByLabel('Filter requests').fill('name-04');
+  await expect(list.locator('tr[data-list-row] .sec-name')).toHaveText(EVENTS.slice(40, 50).map(e => e.qname));
+  await expect(list).toContainText('Searched only the newest 50 of 130 events.');
   w.failing = false;
-  await next(events(page)).click();
-  await expect(range(events(page))).toHaveText('49 to 60 of 130 names');
-  await expect(events(page).getByRole('alert')).toHaveCount(0);
+  await retry.click();
+  await expect(list.locator('[data-sec-searched]')).not.toContainText('could not be read');
+  await list.getByLabel('Filter requests').fill('name-129');
+  await expect(list.locator('tr[data-list-row] .sec-name')).toHaveText('name-129.example');
+  await expect(retry).toHaveCount(0);
+  expect(w.all).toBe(2);
 });
 
-test('Security: Back from the critical or high list opens the same filter and page', async ({ page }) => {
+test('Security restores the filter, group and selected request after Back', async ({ page }) => {
   await security(page);
   await page.goto('/#security');
-  await expect(range(events(page))).toContainText('1 to 12', { timeout: 20_000 });
-  await events(page).getByLabel('Filter names or devices').fill('name');
-  await expect(range(events(page))).toHaveText('1 to 12 of 130 names');
-  await forward(events(page), 2);
+  const list = events(page);
+  await list.getByLabel('Group by').selectOption({ label: 'Name' });
+  await list.getByLabel('Filter requests').fill('name-129');
+  await list.locator('tr[data-list-row] button').click();
+  await expect(list.locator('aside')).toContainText('name-129.example');
   await page.evaluate(() => { window.location.hash = '#security?severity=high'; });
-  await expect(events(page).locator('[data-landing-filter]')).toBeVisible();
-  await expect(range(events(page))).toHaveText('1 to 12 of 130 names');
-  await forward(events(page), 1);
+  await expect(list.locator('[data-landing-filter]')).toBeVisible();
+  await list.getByLabel('Filter requests').fill('name-001');
+  await expect(list.locator('tr[data-list-row]')).toContainText('name-001.example');
   await page.goBack();
-  await expect(events(page).locator('[data-landing-filter]')).toHaveCount(0);
-  await expect(events(page).getByLabel('Filter names or devices')).toHaveValue('name');
-  await expect(range(events(page))).toHaveText('25 to 36 of 130 names');
+  await expect(list.locator('[data-landing-filter]')).toHaveCount(0);
+  await expect(list.getByLabel('Filter requests')).toHaveValue('name-129');
+  await expect(list.getByLabel('Group by')).toHaveValue('name');
+  await expect(list.locator('aside')).toContainText('name-129.example');
 });
 
-test('a form open on a row keeps what was typed while the page is turned', async ({ page }) => {
+test('a form keeps what was typed when its row is filtered out', async ({ page }) => {
   await world(page);
   const base = dataPayload();
   const subnets = Array.from({ length: 40 }, (_, i) => ({ id: `ipam/subnet/m${i}`, addr: `10.100.${i}.0`, cidr: 24, name: `net-${two(i)}`, site: '–', total: 1000, used: 999 - i, util: Math.round((999 - i) / 10) }));
@@ -96,29 +103,35 @@ test('a form open on a row keeps what was typed while the page is turned', async
 
   await page.goto('/#dns');
   const dns = panel(page, 'dns-zones');
-  await dns.getByRole('button', { name: 'Add record', exact: true }).first().click({ timeout: 20_000 });
+  const filter = dns.getByLabel('Filter zones');
+  await filter.fill('zone-000');
+  await dns.locator('tr[data-list-row]').getByRole('button').click();
+  await dns.getByRole('button', { name: 'Add record', exact: true }).click();
   const name = dns.getByRole('textbox', { name: 'Name', exact: true });
   await name.fill('half-typed');
   await dns.getByLabel('Value').fill('192.0.2.10');
-  await next(dns).click();
-  await expect(range(dns)).toHaveText('13 to 24 of 40 zones');
-  await expect(name).toBeHidden();
-  await expect(dns.locator('tr[data-list-row]:visible')).toHaveCount(12);
-  await previous(dns).click();
+  await filter.fill('zone-039');
+  await expect(dns.locator('tr[data-list-row]')).toHaveCount(1);
+  await expect(dns.locator('tr[data-list-row]')).toContainText('zone-039');
+  await expect(name).toHaveValue('half-typed');
+  await expect(dns.locator('.inline-change h3')).toContainText('zone-000');
+  await filter.fill('');
   await expect(name).toBeVisible();
   await expect(name).toHaveValue('half-typed');
   await expect(dns.getByLabel('Value')).toHaveValue('192.0.2.10');
 
   await page.goto('/#network');
   const nets = panel(page, 'network-exhaustion');
-  await nets.locator('tr[data-list-row]').first().locator('[data-row-menu]').click({ timeout: 20_000 });
-  await page.getByRole('menuitem', { name: 'Return an IP' }).click();
+  await nets.locator('tr[data-list-row]').first().click({ timeout: 20_000 });
+  await nets.getByRole('button', { name: 'Return an IP' }).click();
   const ip = nets.getByPlaceholder('Full IP address');
   await ip.fill('10.100.0.77');
-  await next(nets).click();
-  await expect(range(nets)).toHaveText('11 to 20 of 40 networks');
-  await expect(ip).toBeHidden();
-  await previous(nets).click();
+  const netFilter = nets.getByLabel('Filter networks');
+  await netFilter.fill('10.100.1.0');
+  await expect(nets.locator('tr[data-list-row]').first()).toContainText('10.100.1.0');
+  await expect(ip).toHaveValue('10.100.0.77');
+  await expect(nets.locator('.group-details')).toContainText('10.100.0.0/24');
+  await netFilter.fill('');
   await expect(ip).toBeVisible();
   await expect(ip).toHaveValue('10.100.0.77');
 });
@@ -366,7 +379,7 @@ test('Website suggestions: ticks stay through pages and a refresh, except where 
 });
 
 // The owner, 2026-12-28: pages, not a box that scrolls inside the page.
-for (const [hash, tab] of [['network', /^Leases/], ['network', /^IP spaces/], ['security', /^Exposure/], ['infra', /^Health/], ['incidents', null], ['overview', null], ['daily', null], ['audit', null]] as const) {
+for (const [hash, tab] of [['network', /^Leases/], ['network', /^IP spaces/], ['security', /^Exposure/], ['infra', /^Health/], ['incidents', null], ['overview', null], ['audit', null]] as const) {
   test(`#${hash}${tab ? ` ${tab.source.slice(1)}` : ''}: no list scrolls inside its own box`, async ({ page }) => {
     await world(page);
     const many = <T,>(n: number, f: (i: number) => T) => Array.from({ length: n }, (_, i) => f(i));

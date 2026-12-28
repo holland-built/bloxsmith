@@ -29,11 +29,11 @@ export async function confirmSite(page: Page, action: keyof typeof CONFIRM = 'bl
 }
 
 const inbox = (page: Page) => page.locator('[data-sec-list]');
-/** Opens one name's row on Security and returns its details under it, where its Block is. */
+/** Opens one name's row on Security and returns its details beside it, where its Block is. */
 export async function openEvent(page: Page, name: string) {
-  // Already open stays open: the same button closes it.
-  const button = inbox(page).getByRole('button', { name: `Details for ${name}`, exact: true });
-  if ((await button.getAttribute('aria-expanded')) !== 'true') await button.click();
+  const button = inbox(page).locator('tr[data-list-row] button').filter({ hasText: name }).first();
+  if (!await button.isVisible()) await inbox(page).getByPlaceholder('Filter requests').fill(name);
+  await button.click();
   const detail = inbox(page).getByRole('region', { name: `${name} details`, exact: true });
   await expect(detail).toBeVisible();
   return detail;

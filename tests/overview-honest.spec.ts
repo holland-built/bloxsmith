@@ -40,6 +40,7 @@ test('subnets 90% full with no incident yet are on the list and the IPAM row, ma
   await page.addInitScript(() => { localStorage.setItem('overview.Charts', 'open'); localStorage.setItem('overview.Details', 'open'); });
   await page.goto('/#overview');
   await expect(today(page, 'IPAM')).toHaveClass(/\bcrit\b/, { timeout: 20_000 });
+  await page.locator('[data-problem*="ipam%2Fsubnet%2Fbaseline-3"] th button').click();
   // The one full subnet has a line of its own, so the line that would count it is not repeated.
   await expect(page.locator('[data-problem*="ipam%2Fsubnet%2Fbaseline-3"]')).toContainText('baseline-net-c');
   await expect(page.locator('[data-problem*="ipam%2Fsubnet%2Fbaseline-3"]')).toContainText('98%');

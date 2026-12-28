@@ -57,9 +57,11 @@ for (const theme of ['dark', 'light']) {
 
     test('A7: Overview\'s text-only actions are all the link color', async ({ page }) => {
       await page.goto('/#overview');
-      await expect(page.locator('.ov-go').first()).toBeVisible();
+      await expect(page.locator('[data-verdict]')).toHaveAttribute('data-verdict', 'need');
+      await expect(page.locator('[data-problem]')).toHaveCount(7);
+      for (const toggle of await page.locator('[data-problem] th button[aria-expanded]').all()) await toggle.click();
       const link = await page.locator('.ov-calm').evaluate(el => { const a = document.createElement('a'); a.style.color = 'var(--ov-link)'; el.append(a); const color = getComputedStyle(a).color; a.remove(); return color; });
-      const textActions = page.locator('.ov-go, .ov-more, .ov-recent a');
+      const textActions = page.locator('[data-problem] a');
       expect(await textActions.count()).toBeGreaterThan(4);
       for (const el of await textActions.all()) expect(await el.evaluate((e) => getComputedStyle(e).color)).toBe(link);
     });
@@ -70,9 +72,8 @@ for (const theme of ['dark', 'light']) {
       const n = panel(page, 'dns-zone-kpis').locator('.dns-kind-n').first();
       await expect(n).toBeVisible({ timeout: 20_000 });
       expect(await n.evaluate((el) => getComputedStyle(el).color)).toBe(await computed(page, 'color', 'var(--color-warn)'));
-      const row = panel(page, 'dns-zones').locator('tbody tr').filter({ hasText: 'other.example' });
       await page.getByRole('tab', { name: /^Zones/ }).click();
-      const said = row.getByText('Cache time too short', { exact: true });
+      const said = panel(page, 'dns-zones').getByRole('button', { name: 'Cache time too short' });
       expect(await said.evaluate((el) => getComputedStyle(el).color)).toBe(await computed(page, 'color', 'var(--color-warn)'));
     });
 
@@ -90,10 +91,11 @@ for (const theme of ['dark', 'light']) {
       expect(barContrast, `bar fill ${barFill}`).toBeGreaterThanOrEqual(3);
       const tracks = [
         ['IP space', panel(page, 'network-ipam-spaces').locator('.bg-fill-quiet > .h-full').first(), quiet],
-        ['Subnet', panel(page, 'network-exhaustion').locator('tbody tr').filter({ hasText: '10.10.0.0' }).locator('.net-use-bar > span'), await computed(page, 'backgroundColor', 'var(--color-series)')],
+        ['Subnet', panel(page, 'network-exhaustion').locator('tr[data-list-row]').filter({ hasText: '10.10.0.0' }).locator('.net-use-bar > span'), await computed(page, 'backgroundColor', 'var(--color-series)')],
       ] as const;
       for (const [name, mark, want] of tracks) {
         await page.getByRole('tab', { name: name === 'IP space' ? /^IP spaces/ : /^Networks/ }).click();
+        if (name === 'Subnet') await page.getByLabel('Filter networks').fill('10.10');
         await expect(mark).toBeVisible();
         const { fill, surface } = await mark.evaluate(el => ({
           fill: getComputedStyle(el).backgroundColor,
@@ -123,7 +125,7 @@ test.describe('ok state', () => {
   });
 
   test('B9: numbers stay in plain summaries with no headline strip', async ({ page }) => {
-    for (const [id, name, words] of [['network', 'Networks', '1 nearly full'], ['dns', 'Zones', 'Review'], ['infra', 'Servers', 'not online']]) {
+    for (const [id, name, words] of [['network', 'Networks', '3 networks in'], ['dns', 'Zones', 'Review'], ['infra', 'Servers', 'not online']]) {
       await page.goto('/#' + id);
       await page.getByRole('tab', { name: new RegExp('^' + name) }).click();
       await expect(page.getByRole('tabpanel')).toContainText(words);

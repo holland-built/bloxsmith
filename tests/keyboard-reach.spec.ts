@@ -1,3 +1,4 @@
+import { openOverviewDetails } from './overview-details';
 import { test, expect } from './fixtures';
 import { next, range } from './pager';
 import { installBaselineWorld } from './page-fixtures';
@@ -101,7 +102,7 @@ async function expectPaintsOnFocus(target: Locator, where: string) {
 // Overview has no filter: its one control was the refresh menu in the footer, now a
 // button in the top bar (ux-round6.spec.ts). Edit asks for the kind first.
 const FILTER_TABS = [
-  'network', 'infra', 'assets', 'audit', 'incidents', 'dns',
+  'network', 'infra', 'assets', 'audit', 'dns',
   'automate?job=edit', 'automate?job=ip&more=1', 'automate?job=dns',
 ];
 
@@ -156,6 +157,14 @@ test('infra: the status filter clears from the keyboard', async ({ page }) => {
   await expect(page).toHaveURL(/#infra(?!\?status)/);
 });
 
+test('incidents: every problem disclosure paints a focus indicator', async ({ page }) => {
+  await page.goto('/#incidents');
+  const toggles = page.locator('[data-problem] th button[aria-expanded]');
+  await expect(toggles).toHaveCount(7, { timeout: 20_000 });
+  await page.keyboard.press('Tab');
+  for (const toggle of await toggles.all()) await expectPaintsOnFocus(toggle, 'Overview problem');
+});
+
 test('incidents: the action drawer paints a real surface, not the scrim', async ({ page }) => {
   // `bg-panel` was never declared in index.css's @theme, so Tailwind emitted no
   // rule and the drawer's content sat straight on the bg-black/40 overlay.
@@ -165,6 +174,7 @@ test('incidents: the action drawer paints a real surface, not the scrim', async 
   // passed against the exact defect it was written for. The drawer has to be
   // opened and its rendered background read instead.
   await page.goto('/#incidents');
+  await openOverviewDetails(page);
   await page.getByRole('button', { name: 'Baseline suspicious domain' }).click();
   await expect(page.getByRole('heading', { name: 'Action detail' })).toBeVisible();
 

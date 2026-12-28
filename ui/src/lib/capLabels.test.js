@@ -44,12 +44,12 @@ const HERE = path.dirname(fileURLToPath(import.meta.url))
 const NETWORK = fs.readFileSync(path.join(HERE, '..', 'tabs', 'Network.jsx'), 'utf8')
 
 test('the network list counts every matching row, so its count line is the true one', () => {
-  // Pager says "1 to 12 of N" over the total it is GIVEN, so the total has to be
-  // taken before the list is cut into pages.
   const LIST = fs.readFileSync(path.join(HERE, '..', 'tabs', 'NetworkList.jsx'), 'utf8')
   assert.match(LIST, /const rows = useMemo\(\(\) => networkRows\(atLeast\(base, minUtil\), /, 'the rows are every network asked for')
-  assert.match(LIST, /<Pager page=\{page\} [^\n]*of=\{`\$\{n\(found\.length\)\} networks`\}/, 'and the count is of all that match')
-  assert.match(LIST, /const page = pageOf\(found, /, 'the one cut is the page on screen')
+  const frame = fs.readFileSync(path.join(HERE, '..', 'components', 'GroupedList.jsx'), 'utf8')
+  assert.match(LIST, /<GroupedList [^>]*found=\{found\}/, 'the frame gets all matching rows')
+  assert.match(frame, /n\(found.length\)/, 'the count uses the full match list before grouping')
+  assert.match(LIST, /const page = unused && pageOf\(found, /, 'unused networks still page after filtering')
   assert.equal(LIST.split('.slice(').length, 1, 'nothing else may cut the rows')
 })
 

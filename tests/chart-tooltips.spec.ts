@@ -1,5 +1,6 @@
+import { openOverviewDetails } from './overview-details';
 import { test, expect } from './fixtures';
-import { installBaselineWorld } from './page-fixtures';
+import { installSecurityHours, installBaselineWorld } from './page-fixtures';
 
 // Every /api/ response is faked from tests/page-fixtures.ts, which is what
 // took this file off playwright.config.ts's LIVE_TENANT_SPECS list on
@@ -204,7 +205,9 @@ async function hoverForTooltip(page: import('@playwright/test').Page, panel: str
 
 for (const c of CHARTS) {
   test(`chart "${c.panel}" (${c.what}) says something a person can read`, async ({ page }) => {
+    if (c.panel === 'security-threat-events') await installSecurityHours(page);
     await page.goto(`/#${c.tab}`);
+    if (c.tab === 'incidents') await openOverviewDetails(page);
     if (c.tab === 'dns') await page.getByRole('tab', { name: /^Traffic/ }).click();
     if (c.tab === 'security') await page.getByRole('tab', { name: /^Threats/ }).click();
     await expect(page.locator('h1').first()).toBeVisible();
@@ -225,7 +228,9 @@ test.describe('with a touchscreen', () => {
 
   for (const c of CHARTS) {
     test(`touch: tapping "${c.panel}" shows its tooltip`, async ({ page }) => {
+      if (c.panel === 'security-threat-events') await installSecurityHours(page);
       await page.goto(`/#${c.tab}`);
+      if (c.tab === 'incidents') await openOverviewDetails(page);
       if (c.tab === 'dns') await page.getByRole('tab', { name: /^Traffic/ }).click();
     if (c.tab === 'security') await page.getByRole('tab', { name: /^Threats/ }).click();
       await expect(page.locator('h1').first()).toBeVisible();

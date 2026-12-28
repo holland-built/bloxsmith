@@ -270,12 +270,11 @@ const COLOUR_TOKENS = {
 const UI = 'ui/src/components/ui.jsx'
 const OVERVIEW = 'ui/src/tabs/Overview.jsx'
 const NETWORK = 'ui/src/tabs/Network.jsx'
-const DAILY = 'ui/src/tabs/Daily.jsx'
 const SECURITY = 'ui/src/tabs/Security.jsx'
 const INFRA = 'ui/src/tabs/Infra.jsx'
 const ASSETS = 'ui/src/tabs/Assets.jsx'
 const ASSET_DETAIL = 'ui/src/components/AssetDetail.jsx'
-const INCIDENTS = 'ui/src/tabs/Incidents.jsx'
+const INCIDENTS = 'ui/src/tabs/SuggestedActions.jsx'
 const AUDIT = 'ui/src/tabs/Audit.jsx'
 // Pages give the series order; the approved chart list gives their colours.
 const CHART_LIST = 'ui/src/charts/chartList.js'
@@ -435,17 +434,6 @@ const CLAIMS = [
     proofs: [{ re: /function summarizeArr\(arr, n = 6\)/, expect: 'the per-group sample defaults to 6' }],
   },
 
-  {
-    panel: 'daily-top-capacity-risks',
-    says: /anything under 16 addresses, are left out on purpose/,
-    file: DAILY,
-    proofs: [
-      {
-        re: /\.filter\(\(s\) => \(s\.addr \|\| s\.cidr\) && \(Number\(s\.cidr\) \|\| 0\) <= 28\)/,
-        expect: 'prefixes longer than /28 (fewer than 16 addresses) are filtered out',
-      },
-    ],
-  },
 
   // ---- thresholds ----
   {
@@ -542,33 +530,6 @@ const CLAIMS = [
     proofs: UTIL_STATUS_PROOFS,
   },
   {
-    panel: 'daily-top-capacity-risks',
-    says: /this ranks by addresses left, not by fullness/,
-    file: DAILY,
-    proofs: [{ re: /\.sort\(\(a, b\) => cmpMaybe\(a\.free, b\.free, 'asc'\)\)/, expect: 'rows are ordered by free addresses ascending, not by util' }],
-  },
-  {
-    panel: 'daily-open-issues',
-    says: /networks 90% full or more \(tiny \/29 to \/32 links included\)/,
-    file: UTIL_BANDS,
-    proofs: UTIL_BAND_PROOFS,
-  },
-  {
-    panel: 'daily-open-issues',
-    says: /networks 90% full or more \(tiny \/29 to \/32 links included\)/,
-    file: DAILY,
-    proofs: [
-      { re: /utilBand\(Number\(s\.util\) \|\| 0\) === 'crit'\)$/m, expect: "the count is utilBand()'s 'crit' band, inclusive like the drill-down" },
-      { re: /key: 'subnets'[^\n]+value: counts\.subnets\.n, /, expect: "Overview's own count is the number shown" },
-      {
-        re: /const critReal = critSubnets\.filter\(\(s\) => \(Number\(s\.cidr\) \|\| 0\) <= 28\)/,
-        expect: 'the count without /29-/32 links keeps prefixes of /28 or shorter',
-      },
-      { re: /detail: `\$\{critReal\.length\.toLocaleString\(\)\} without tiny networks \(8 addresses or fewer\)\.`/, expect: 'that count is shown underneath' },
-      { re: /hash: `network\?minUtil=\$\{UTIL_CRIT\}&links=1`/, expect: 'the row links to the same threshold with the links included, so the list matches the count' },
-    ],
-  },
-  {
     panel: 'network-exhaustion',
     says: /A network nobody measured says Not known, gets no bar/,
     file: 'ui/src/tabs/NetworkList.jsx',
@@ -576,29 +537,6 @@ const CLAIMS = [
   },
 
   // ---- time windows (Go) ----
-  {
-    // Was: "The count by the title is 50 events at most", proved by the literal
-    // 50 in data.go. That sentence stopped being the whole truth on 2026-08-20
-    // (issue #157): the 50 was never the point, the fact that everything on the
-    // panel was counted FROM those 50 was. The claim is now about the disclosure
-    // rather than the number, so it binds to the code that renders it.
-    panel: 'daily-security-today',
-    says: /the count by the title says so, and its tip says the figures were counted from that sample/,
-    file: DAILY,
-    proofs: [
-      { re: /const scopeNote = sampleScopeNote\(sec\.data, 'events'\)/, expect: 'the panel computes a scope note from the payload' },
-      { re: /: sampleCountLabel\(sec\.data, 'events'\)\n/, expect: 'the title count is the sample-aware label, not rows.length' },
-      { re: /<span>\{countLabel\}<\/span>/, expect: 'and it is what the title shows' },
-      { re: /const scopeTip = \[scopeNote, /, expect: 'the scope note is the start of the tip' },
-      { re: /<Tip tip=\{scopeTip\} prefix="dy" className="text-note text-muted" data-tip-align="end">\s*<span>\{countLabel\}/, expect: 'and that tip is on the count by the title' },
-    ],
-  },
-  {
-    panel: 'daily-security-today',
-    says: /Threat events seen in the last hour/,
-    file: GO_DATA,
-    proofs: [{ re: /FetchHubSecurity\(3600, 50\)/, expect: '/api/hub/security asks for a 3600-second window' }],
-  },
   {
     panel: 'security-threat-events',
     says: /They and the bars count the events fetched; a line underneath says when that is only part of the hour/,
@@ -759,39 +697,10 @@ const CLAIMS = [
     proofs: [{ re: /className=\{r\.suspicious \? undefined : 'text-muted'\} style=\{r\.suspicious \? \{ color: COLORS\.crit \} : undefined\}/, expect: 'suspicious rows are COLORS.crit (red), the rest the muted text colour (grey)' }],
   },
   {
-    panel: 'daily-open-issues',
-    says: /A count reading "unavailable" in red means that one source failed/,
-    file: DAILY,
-    proofs: [{ re: /style=\{\{ color: COLORS\.crit \}\}>unavailable</, expect: 'the "unavailable" row text is COLORS.crit (red)' }],
-  },
-  {
     panel: 'audit-csp-portal',
     says: /Failed results are red, successful ones green/,
     file: AUDIT,
     proofs: [{ re: /!v \? COLORS\.otherText : \/fail\/i\.test\(v\) \? COLORS\.crit : COLORS\.ok/, expect: 'a failing result is COLORS.crit (red), any other result COLORS.ok (green), and a missing one neither' }],
-  },
-  {
-    panel: 'incidents-severity',
-    says: /across the four seriousness levels/,
-    file: INCIDENTS,
-    proofs: [
-      { re: /\{ key: 'critical', label: 'Critical', tone: 'crit' \}/, expect: 'a Critical tile (red when above zero)' },
-      { re: /\{ key: 'high', label: 'High', tone: 'high' \}/, expect: 'a High tile (pink when above zero)' },
-      { re: /\{ key: 'medium', label: 'Medium', tone: 'warn' \}/, expect: 'a Medium tile (amber dot when above zero)' },
-      { re: /\{ key: 'low', label: 'Low', tone: 'low' \}/, expect: 'a Low tile (grey)' },
-    ],
-  },
-  {
-    panel: 'incidents-categories',
-    says: /the colour of the worst one in that group/,
-    file: INCIDENTS,
-    proofs: [
-      { re: /return \{ key: 'critical', label: 'Critical', color: COLORS\.crit \}/, expect: 'critical maps to COLORS.crit (red)' },
-      { re: /return \{ key: 'high', label: 'High', color: COLORS\.sevHigh \}/, expect: 'high maps to COLORS.sevHigh (pink)' },
-      { re: /return \{ key: 'medium', label: 'Medium', color: COLORS\.warn \}/, expect: 'medium maps to COLORS.warn (amber)' },
-      { re: /return \{ key: 'low', label: 'Low', color: 'var\(--color-muted\)' \}/, expect: 'low maps to --color-muted (grey)' },
-      { re: /return \{ key: 'unknown', label: v \|\| 'Unknown', color: COLORS\.other \}/, expect: 'anything else maps to COLORS.other (grey)' },
-    ],
   },
   {
     panel: 'incidents-action-volume',
@@ -803,53 +712,11 @@ const CLAIMS = [
       { re: /<span>Low \{byPriority\.low\}/, expect: 'the Low figure is shown' },
     ],
   },
-  {
-    panel: 'daily-security-today',
-    says: /counted by how serious each one was, and how many were stopped/,
-    file: DAILY,
-    proofs: [
-      { re: /label: 'critical', value: Number\(counts\.critical\) \|\| 0, color: COLORS\.crit/, expect: 'critical is COLORS.crit (red)' },
-      { re: /label: 'blocked', value: Number\(sec\.data\?\.blocked\) \|\| 0 \}/, expect: 'blocked is counted and shown, uncoloured' },
-    ],
-  },
 
   // ---- from the 2026-08-07 coverage triage ----
   // Every row below answers a sentence the FACT lexicon flagged and nothing was
   // checking. They are grouped by where they came from, not by kind, so the
   // next person can see what the detector actually bought.
-  {
-    panel: 'daily-hosts-attention',
-    says: /Offline or in error comes first with a red dot, then Review in amber, then the rest in grey\./,
-    file: DAILY,
-    proofs: [
-      { re: /const rank = \{ offline: 0, degraded: 1 \}/, expect: 'offline sorts first, degraded second, the rest after' },
-      { re: /const dot = \{ offline: COLORS\.crit, degraded: COLORS\.warn \}/, expect: 'offline is red, degraded amber' },
-      { re: /dot\[statusBucket\(h\.status\)\] \?\? COLORS\.other/, expect: 'and anything else grey' },
-    ],
-  },
-  {
-    panel: 'daily-dns-zone-issues',
-    says: /DNS zones with at least one configuration problem recorded against them/,
-    file: DAILY,
-    proofs: [
-      {
-        re: /\.filter\(\(z\) => Array\.isArray\(z\.issues\) && z\.issues\.length > 0\)/,
-        expect: 'only zones with a non-empty issues list are kept — "at least one"',
-      },
-    ],
-  },
-  {
-    panel: 'daily-dns-zone-issues',
-    says: /The number is how many problems that zone has\./,
-    file: DAILY,
-    proofs: [
-      { re: /\.map\(\(z\) => \(\{ \.\.\.z, count: z\.issues\.length/, expect: 'the number in that column is the length of the zone\'s issues list' },
-      {
-        re: /background: 'var\(--pill-neutral-bg\)', color: 'var\(--pill-neutral-fg\)'/,
-        expect: 'that count is drawn in a neutral pill',
-      },
-    ],
-  },
   {
     panel: 'security-axur-incidents',
     says: /When nothing was counted no total is shown\./,
@@ -950,16 +817,6 @@ const CLAIMS = [
       },
     ],
   },
-  {
-    panel: 'incidents-triage',
-    says: /Seen marks stay in this browser for 14 days\./,
-    file: 'ui/src/tabs/Incidents.jsx',
-    proofs: [
-      { re: /const ACK_DAYS = 14\b/, expect: 'Seen marks last 14 days' },
-      { re: /Date\.now\(\) - ACK_DAYS \* 86400000/, expect: 'the saved marks expire after that many days' },
-      { re: /localStorage\.setItem\(ACKS_KEY, JSON\.stringify\(acks\)\)/, expect: 'marks are saved in this browser' },
-    ],
-  },
 
   // ---- Value: Bloxsmith activity ----
   {
@@ -1017,11 +874,6 @@ const EXCLUDED = [
     panel: 'audit-log',
     phrase: 'but not downloadable',
     why: 'A NEGATED claim. Every rule in this file and in panelHelpTruth.js reads a match as a promise that something EXISTS; there is no sound way to assert the absence of a download path from a text match, because absence in one file is not absence in the app.',
-  },
-  {
-    panel: 'incidents-severity',
-    phrase: 'When the list is capped these count only what is on screen',
-    why: 'Conditional on a cap that is applied elsewhere (what the server read) and only sometimes. The sentence is about which SET was counted, which needs the data flow, not a literal.',
   },
   {
     panel: 'dns-zone-kpis',

@@ -1,3 +1,4 @@
+import { openOverviewDetails } from './overview-details';
 import { test, expect } from './fixtures';
 import { installBaselineWorld } from './page-fixtures';
 
@@ -14,7 +15,10 @@ test('page buttons are the shared Astryx button', async ({ page }) => {
   await page.getByRole('tab', { name: /^Portal audit/ }).click();
   await expect(page.getByRole('main').getByRole('button', { name: 'Search', exact: true })).toHaveClass(/\bax-button\b/);
   await page.goto('/#incidents');
-  await expect(page.getByRole('button', { name: 'Clear seen marks', exact: true })).toHaveClass(/\bax-button\b/);
+  await openOverviewDetails(page);
+  await page.getByRole('button', { name: 'Baseline suspicious domain' }).click();
+  await expect(page.getByRole('dialog').getByRole('button', { name: 'Close', exact: true }).last()).toHaveClass(/\bax-button\b/);
+  await page.keyboard.press('Escape');
   await page.goto('/#automate?job=describe');
   await expect(page.getByRole('button', { name: 'Plan it', exact: true })).toHaveClass(/\bax-button\b/);
 });

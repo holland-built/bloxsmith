@@ -81,7 +81,7 @@ const HeaderHelp = lazy(() => import('./components/HeaderHelp.jsx'))
 import { useHashParams } from './lib/hash.js'
 import { followHeader } from './lib/headerHeight.js'
 import { NavIcon } from './components/JobNav.jsx'
-import { movedPart, pagesIn, PARTS, partOf } from './lib/parts.js'
+import { pageFor, movedPart, pagesIn, PARTS, partOf } from './lib/parts.js'
 import { pageFeeds, usePageVias } from './lib/api.js'
 import { mergeVia, viaSentence } from './lib/via.js'
 import './components/frame.css'
@@ -92,7 +92,6 @@ import { offNames, partsFor, pageOn, useGroups } from './lib/groups.js'
 
 const TABS = [
   { id: 'overview', label: PAGE_NAMES.overview, el: Overview },
-  { id: 'daily', label: PAGE_NAMES.daily, el: Overview },
   { id: 'reports', label: PAGE_NAMES.reports, el: Value },
   { id: 'best-practices', label: PAGE_NAMES['best-practices'], el: BestPractices },
   { id: 'health-report', label: PAGE_NAMES['health-report'], el: HealthReport },
@@ -107,7 +106,6 @@ const TABS = [
   // answers the next question. A read-only tab appended after the write-capable
   // ones would also break the read-then-write ordering the nav already has.
   { id: 'assets', label: PAGE_NAMES.assets, el: Assets },
-  { id: 'incidents', label: PAGE_NAMES.incidents, el: Overview },
   { id: 'history', label: PAGE_NAMES.history, el: HistoryPage },
   { id: 'automate', label: PAGE_NAMES.automate, el: Automate },
   { id: 'selfservice', label: PAGE_NAMES.selfservice, el: Automate, href: '#automate?job=ip', gate: 'made' },
@@ -180,7 +178,7 @@ function hashTab() {
       (h === 'automate' && new URLSearchParams(query).get('job') === 'network')) return 'proxblox'
   // #home was the Inbox page (v3.108); old links and bookmarks land on Overview.
   if (h === 'changes' || h === 'audit') return 'history'
-  if (!h || ['home', 'daily', 'incidents'].includes(h)) return 'overview'
+  if (pageFor(h) === 'overview') return 'overview'
   return PAGES.some((t) => t.id === h) ? h : 'moved'
 }
 

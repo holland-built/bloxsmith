@@ -6,7 +6,9 @@ import { useGroups } from '../lib/groups.js'
 import { heldState, holdFirst, holdNext, NOTHING_HELD } from '../lib/itemPaging.js'
 import { distinctHrefs, ITEM_WORDS, itemHref, itemParent, rowPrint } from '../lib/itemHref.js'
 import { PageTitle } from './kit.jsx'
-import { DASH } from '../lib/measured.js'
+import { addressList } from '../lib/networkAddresses.js'
+import { isUnused } from '../lib/networkRows.js'
+import { DASH, num } from '../lib/measured.js'
 import { formatTime, formatWhen, problemTimeLine } from '../lib/dates.js'
 import { fullWord, networkUse } from '../lib/networkUse.js'
 import { signingWord, hasZoneKeys } from '../lib/zoneSigning.js'
@@ -301,14 +303,76 @@ export function AddressesLeft({ name, use }) {
   )
 }
 
+function itemUse(r) {
+  const u = r.utilization
+  if (r.address?.includes(':') && num(u?.total ?? u?.total_count) === 0) {
+    return { ...networkUse(null), why: 'Infoblox does not report use for this IPv6 network.' }
+  }
+  return networkUse(u)
+}
+
+function networkStatus(r) {
+  return isUnused({ addr: r.address, cidr: r.cidr, ...r.utilization })
+    ? { word: 'Unused', tone: 'neutral' } : fullWord(itemUse(r).state)
+}
+
+function AddressesInUse({ network }) {
+  const { automation } = useGroups()
+  return (
+    <section className="item-card text-copy" aria-label="Addresses in use">
+      <h2 className="font-semibold">Addresses in use</h2>
+      {!network.id ? <Empty>Infoblox gave no ID for this network.</Empty>
+        : !automation ? <p>Turn on Automation in Settings to see addresses.</p>
+          : <AddressPages key={network.id} network={network} />}
+    </section>
+  )
+}
+
+// Item remounts on account changes. A fresh first page also retires old offsets.
+function AddressPages({ network }) {
+  const url = `/api/ipam/addresses?subnet=${encodeURIComponent(network.id)}&_limit=25`
+  const first = useApi(url)
+  const [previous, setPrevious] = useState([])
+  const offset = previous.reduce((n, page) => n + page.addresses.length, 0)
+  const next = useApi(offset ? `${url}&_offset=${offset}` : null)
+  if (previous.length && previous[0] !== first.data) setPrevious([])
+  const api = offset ? next : first
+  const valid = Array.isArray(api.data?.addresses)
+  const pages = valid ? [...previous, api.data] : previous
+  const { groups, partial, more } = addressList(pages)
+  const addressFailed = api.error || (!valid && !api.loading)
+  return (
+    <>
+      {[...groups].map(([state, rows]) => (
+        <div key={state} className="mt-4">
+          <h3 className="font-medium">{state} ({rows.length})</h3>
+          <ul>{rows.map((row) => (
+            <li key={row.address} className="grid gap-1 py-2 border-b border-card-border sm:grid-cols-3 [overflow-wrap:anywhere]">
+              <ItemLink kind="address" value={row.address} space={network.space} />
+              <span>{row.name || DASH}</span>
+              <span className="text-muted">{row.comment || DASH}</span>
+            </li>
+          ))}</ul>
+        </div>
+      ))}
+      {addressFailed ? <FeedUnavailable label={offset ? "Couldn't load more addresses" : "Couldn't read addresses"} reason={api.error?.message || api.error || 'Infoblox did not return a list.'} onRetry={isNoPermission(api.error) ? undefined : () => api.refetch()} />
+        : api.loading ? <p role="status">Checking addresses…</p>
+          : partial ? <p role="status">Infoblox returned an incomplete address list.</p>
+            : more ? <div className="mt-3"><p className="text-muted">Only part of the address list is shown.</p><Button label="Show more" onClick={() => setPrevious(pages)} /></div>
+              : !groups.size && <Empty>Infoblox listed no addresses in use.</Empty>}
+      <ViaLine via={mergeVia(pages.map((page) => page._via))} />
+    </>
+  )
+}
+
 const siteOf = (t) => (t && typeof t === 'object' ? [t.site, t.Site, t.location].find((v) => typeof v === 'string' && v.trim()) : null) || null
 
 // What is known about one network. `rest` adds the facts its own page has room for.
 function networkFacts(r, checked, rest) {
-  const use = networkUse(r.utilization)
+  const use = itemUse(r)
   return [
     ...(rest ? [['Name', r.name]] : []),
-    ['Network use', use.pct === null ? null : `${use.pct}% full`],
+    ['Network use', networkStatus(r).word === 'Unused' ? 'Unused' : use.pct === null ? null : `${use.pct}% full`],
     // A site is the site (or location) tag, as the server reads it for a site's page.
     ...(rest ? [['Site', siteOf(r.tags) ? <ItemLink key="site" kind="site" value={siteOf(r.tags)}>{siteOf(r.tags)}</ItemLink> : null]] : []),
     ['IP space', r.space ? <ItemLink key="space" kind="space" value={r.space_name || r.space} id={r.space}>{r.space_name || r.space}</ItemLink> : null],
@@ -325,15 +389,15 @@ const SITE_SORTS = [
 
 // `spaces`: the site's networks sit in more than one IP space, so each row says which.
 function siteRow(r, spaces) {
-  const use = networkUse(r.utilization)
+  const use = itemUse(r)
   return {
     id: r.id,
     title: cidrOf(r) || r.id,
     note: r.name,
     where: spaces ? r.space_name || r.space : null,
     number: use.known ? `${use.free.toLocaleString('en-US')} free` : use.pct === null ? 'Not known' : `${use.pct}% full`,
-    status: fullWord(use.state),
-    extra: use.known ? `${use.pct}% full` : null,
+    status: networkStatus(r),
+    extra: use.known && networkStatus(r).word !== 'Unused' ? `${use.pct}% full` : null,
     group: r.space_name,
     sort: { use: use.pct, network: cidrOf(r), free: use.free },
     raw: r,
@@ -451,7 +515,7 @@ function Item({ kind, q, space, view, id, pick, at, url, api }) {
           emptyText="No networks carry this site's name."
           renderDetail={({ raw: r, at, title }) => (
             <>
-              <AddressesLeft name={title} use={networkUse(r.utilization)} />
+              <AddressesLeft name={title} use={itemUse(r)} />
               <DetailList rows={networkFacts(r, whenRead(at))} />
               <Actions key={r.id} kind="network" q={title} id={r.id} space={r.space} {...deleteScope('network', r)} name={r.name}>
                 <ItemLink kind="network" value={title} id={r.id} space={r.space_name || r.space} className="text-copy underline">Open network</ItemLink>
@@ -486,13 +550,16 @@ function Item({ kind, q, space, view, id, pick, at, url, api }) {
     )
   } else if (kind === 'network') {
     content = (
-      <div className="item-card item-panes">
-        <div>
-          <AddressesLeft name={name} use={networkUse(only.utilization)} />
-          <Actions kind={kind} q={name} id={only.id} space={only.space} {...deleteScope(kind, only)} name={only.name} />
+      <>
+        <div className="item-card item-panes">
+          <div>
+            <AddressesLeft name={name} use={itemUse(only)} />
+            <Actions kind={kind} q={name} id={only.id} space={only.space} {...deleteScope(kind, only)} name={only.name} />
+          </div>
+          <DetailList rows={networkFacts(only, whenRead(held.rows[0].at), true)} />
         </div>
-        <DetailList rows={networkFacts(only, whenRead(held.rows[0].at), true)} />
-      </div>
+        <AddressesInUse network={only} />
+      </>
     )
   } else if (kind === 'server') {
     content = <ServerFacts r={only} name={name} checked={whenRead(held.rows[0].at)} />
@@ -515,7 +582,7 @@ function Item({ kind, q, space, view, id, pick, at, url, api }) {
       <div className="item-head">
         {back && <a className="item-back text-copy text-link" href={back.href} data-item-back="">{back.label}</a>}
         {kind === 'site' && rows.length > 0 && <Actions kind={kind} q={q} />}
-        {kind === 'network' && only && <StatusTag status={fullWord(networkUse(only.utilization).state)} />}
+        {kind === 'network' && only && <StatusTag status={networkStatus(only)} />}
         {!(kind === 'zone' && only) && <p>{word}{only && rowScope(kind, only) ? ` in ${rowScope(kind, only)}` : ''}</p>}
         {stale && only && <p role="status">{stale}</p>}
       </div>

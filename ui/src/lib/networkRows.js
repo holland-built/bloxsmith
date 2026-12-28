@@ -1,7 +1,7 @@
-import { classifyIndicator } from './indicator.js'
+import { classifyIndicator, isIPv4 } from './indicator.js'
 import { num } from './measured.js'
 import { fullWord, networkUse } from './networkUse.js'
-import { UTIL_CRIT, UTIL_WARN, utilBand } from './utilBands.js'
+import { UTIL_WARN, utilBand } from './utilBands.js'
 
 // What the list on Networks shows, worked out without a browser.
 
@@ -19,6 +19,7 @@ const statusOf = (s, use) => (use.state === 'ok' && isLink(s) ? TOO_SMALL : full
 // Infoblox can count more addresses used than a network holds. How many are left
 // is then not known, but it is full: graded and sorted by Infoblox's own percentage.
 function useOf(s) {
+  if (isV6(s) && num(s.total) === 0) return { ...networkUse(null), why: 'Infoblox does not report use for this IPv6 network.' }
   const use = networkUse({ utilization: s.util, total: s.total, used: s.used })
   const [util, total, used] = [num(s.util), num(s.total), num(s.used)]
   if (use.known || total === null || used === null || total < 1 || used <= total || util === null || util < UTIL_WARN) return use
@@ -58,7 +59,9 @@ export function networkRows(list, { all = list, spaces = new Map(), shared = new
     const title = rangeOf(s)
     const name = said(s.name) && s.name !== s.addr && s.name !== title ? s.name : null
     const site = said(s.site)
-    const space = spaces.get(s.id) ?? null
+    const member = spaces.get(s.id)
+    const space = s.space ? { id: s.space, name: said(spaces.get(s.space)?.name?.trim()) ||
+      (member?.id === s.space ? member.name : '') } : member ?? null
     const sharedRange = seen.get(title) > 1 || shared.has(title)
     const used = use.known ? use.used : null
     return {
@@ -66,7 +69,7 @@ export function networkRows(list, { all = list, spaces = new Map(), shared = new
       title,
       sharedRange,
       group: site,
-      status: statusOf(s, use),
+      status: isUnused(s) ? 'Unused' : statusOf(s, use),
       sort: { use: use.pct, network: title, name, site, cloud: said(s.cloud), status: URGENCY[use.state] ?? null, used, free: use.free },
       raw: s,
       use,
@@ -81,14 +84,14 @@ export function networkRows(list, { all = list, spaces = new Map(), shared = new
  * heading of its own, since the fullest are the most urgent, but old links ask
  * for it.
  */
-export const PLACE = { find: 'subnet', picks: ['site', 'cloud'], sorts: ['use', 'status', 'network', 'name', 'site', 'cloud', 'used', 'free'], first: { key: 'use', dir: 'desc' }, flag: 'links' }
+export const PLACE = { find: 'subnet', picks: ['site', 'cloud'], sorts: ['use', 'status', 'network', 'name', 'site', 'cloud', 'used', 'free'], first: { key: 'use', dir: 'desc' } }
 
 /** The networks an address asks for: `minUtil` percent full or more. One nobody measured is not. */
 export function askedUtil(text) {
   const n = text?.trim() ? Number(text) : NaN
   return Number.isFinite(n) && n >= 0 && n <= 100 ? n : null
 }
-export const atLeast = (subnets, min) => (min === null ? subnets : subnets.filter((s) => { const u = num(s.util); return u !== null && u >= min }))
+export const atLeast = (subnets, min) => (min === null ? subnets : subnets.filter((s) => { const u = num(s.util); return !isUnused(s) && u !== null && u >= min }))
 
 /** What a list of only the networks `min`% full or more can honestly say. */
 export function utilLine({ min, links, n: found, subnets, totals, loading, failed }) {
@@ -118,29 +121,44 @@ export function readLine(subnets, totals) {
   return `${n(subnets.length)} of ${n(all)} networks read. ${everyFullOne ? `Every network ${UTIL_WARN}% full or more is here.` : 'Some of the fullest may be missing.'}`
 }
 
-/**
- * The Addresses count. When the list leaves some networks out (tiny ones are
- * hidden until asked for), it says how many match of how many, so it does
- * not read as a different total from Overview's.
- */
 export function networkCount({ matching, total, full }) {
   const head = Number.isFinite(total) && total > matching ? `${n(matching)} matching · ${n(total)} total`
     : `${n(matching)} ${matching === 1 ? 'network' : 'networks'}`
   return full ? `${head} · ${n(full)} nearly full` : head
 }
 
-/** The button for the tiny networks the list leaves out, or null for none. It
- *  says how many are nearly full: a full network is never hidden silently. */
-export function tinyLabel(subnets) {
-  const tiny = subnets.filter((s) => (Number(s.cidr) || 0) > 28)
-  if (!tiny.length) return null
-  const full = tiny.filter((s) => (num(s.util) ?? -1) >= UTIL_CRIT).length
-  return `Show tiny networks (${n(tiny.length)}${full ? `, ${full === tiny.length ? '' : `${n(full)} `}nearly full` : ''})`
-}
-
 /** The networks with every word typed, in one site or cloud when one is picked. */
 export function filterNetworks(rows, find, { site = '', cloud = '' } = {}) {
   const words = find.trim().toLowerCase().split(/\s+/).filter(Boolean)
   return rows.filter((r) => (!site || r.group === site) && (!cloud || r.raw.cloud === cloud) &&
-    words.every((w) => [r.title, r.name, r.group, r.raw.cloud, r.space?.name, r.status].some((v) => String(v || '').toLowerCase().includes(w))))
+    words.every((w) => [r.title, r.name, r.group, r.raw.cloud, r.space?.name, quietNetwork(r), r.status].some((v) => String(v || '').toLowerCase().includes(w))))
+}
+
+export const isV6 = s => !!s.addr?.includes(':')
+export const isTiny = s => isIPv4(s.addr) && s.cidr >= 29 && s.cidr <= 32
+export const isUnused = s => isIPv4(s.addr) && num(s.cidr) !== null && s.cidr <= 30 && num(s.used) === 2 && s.total >= 4
+export const quietNetwork = r => isV6(r.raw) ? 'IPv6' : isUnused(r.raw) ? 'unused' : isTiny(r.raw) ? 'tiny' : ''
+export const eligible = r => !quietNetwork(r) && r.use.pct !== null
+export const needsLook = r => eligible(r) && r.use.pct >= 50
+
+export function networkRange({ addr }) {
+  if (classifyIndicator(addr)?.kind === 'ipv4') return addr.split('.').slice(0, 2).join('.') + '.0.0/16'
+  if (classifyIndicator(addr)?.kind !== 'ipv6') return 'Range not known'
+  const [head, tail] = addr.split('::')
+  const parts = head ? head.split(':') : []
+  const end = tail ? tail.split(':') : []
+  while (parts.length + end.length < 8) parts.push('0')
+  const [a, b] = parts.concat(end).map(x => parseInt(x, 16).toString(16))
+  return (b !== '0' ? a + ':' + b : a === '0' ? '' : a) + '::/32'
+}
+
+const range = { key: 'range', label: 'Range', unit: 'range', plural: 'ranges', of: r => networkRange(r.raw) }
+const space = { key: 'space', label: 'IP space', plural: 'IP spaces', of: r => r.space?.id || '',
+  name: r => r.space?.name || 'IP space not known', child: range }
+const use = { quietGroups: true, key: 'use', label: 'Use', unit: 'use group', plural: 'use groups', of: r => quietNetwork(r) ||
+  (r.use.pct === null ? 'Not known' : r.use.pct >= 70 ? '70% or more' : r.use.pct >= 50 ? '50 to 69%' : 'Under 50%') }
+
+export function networkChoices(rows) {
+  return [rows.some(r => r.space?.id) && space, rows.some(r => r.raw.addr) && range,
+    rows.some(r => r.use.pct !== null || quietNetwork(r)) && use].filter(Boolean)
 }

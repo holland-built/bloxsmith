@@ -5,99 +5,59 @@
     - tab "Other lists"
   - tabpanel "Zones":
     - textbox "Filter zones"
-    - text: 2 zones
+    - text: "Group by:"
+    - combobox "Group by":
+      - option "Domain" [selected]
+      - option "DNS view"
+    - text: 2 zones ·
+    - link "1 public zone not signed":
+      - /url: "#dns?issues=dnssec"
+    - table:
+      - rowgroup:
+        - row "Zone Zones State":
+          - columnheader "Zone":
+            - button "Zone"
+          - columnheader "Zones"
+          - columnheader "State":
+            - button "State"
+      - rowgroup:
+        - row "Cache time too short 1 Needs a look":
+          - cell "Cache time too short":
+            - button "Cache time too short" [expanded]
+          - cell "1"
+          - cell "Needs a look"
+        - row "other.example baseline-view":
+          - cell "other.example baseline-view":
+            - button "other.example baseline-view" [expanded]
+          - cell
+        - row "2 single zones 2 1 needs a look":
+          - cell "2 single zones":
+            - button "2 single zones"
+          - cell "2"
+          - cell "1 needs a look"
+    - complementary:
+      - button "Close details"
+      - heading "other.example" [level=3]
+      - paragraph: Forward zone, baseline-view view
+      - term: State
+      - definition: Cache time too short
+      - term: Cache time
+      - definition: 5 minutes
+      - term: Signed
+      - definition: "No"
+      - term: Records
+      - definition: "3"
+      - button "Add record"
+      - link "See its records":
+        - /url: "#dossier?kind=zone&q=other.example.&view=baseline-view&id=dns%2Fauth_zone%2Fbaseline-2"
     - link "Records":
       - /url: "#automate?job=records"
     - link "Views":
       - /url: "#automate?job=edit&type=dns_view"
     - link "Add zone":
       - /url: "#automate?job=edit&type=dns_zone"
-    - table:
-      - rowgroup:
-        - row "Zone View Records Cache time DNSSEC State Actions":
-          - columnheader "Zone":
-            - button "Zone"
-          - columnheader "View":
-            - button "View"
-          - columnheader "Records":
-            - button "Records"
-          - columnheader "Cache time":
-            - button "Cache time"
-          - columnheader "DNSSEC"
-          - columnheader "State":
-            - button "State"
-          - columnheader "Actions"
-      - rowgroup:
-        - row "other.example baseline-view 3 5 minutes Not signed Cache time too short Add record":
-          - cell "other.example":
-            - link "other.example":
-              - /url: "#dossier?kind=zone&q=other.example.&view=baseline-view&id=dns%2Fauth_zone%2Fbaseline-2"
-          - cell "baseline-view"
-          - cell "3"
-          - cell "5 minutes"
-          - cell "Not signed"
-          - cell "Cache time too short"
-          - cell "Add record":
-            - button "Add record"
-        - row /baseline\.example baseline-view \d+ 1 hour Signed KSK \d+ Active Fine Add record/:
-          - cell "baseline.example":
-            - link "baseline.example":
-              - /url: "#dossier?kind=zone&q=baseline.example.&view=baseline-view&id=dns%2Fauth_zone%2Fbaseline-1"
-          - cell "baseline-view"
-          - cell /\d+/
-          - cell "1 hour"
-          - cell /Signed KSK \d+ Active/
-          - cell "Fine"
-          - cell "Add record":
-            - button "Add record"
     - paragraph:
       - text: "/DNS queries: \\d+ a second ·/"
       - 'link "Zones: 1 with issues of 2 Review"':
         - /url: "#dns?issues=1"
       - text: "· Zone signing: 1 not signed of 2 public Review · DNS services: 1"
-    - button "About Failed Lookups": ⓘ
-    - region "Failed lookups":
-      - heading "Failed lookups" [level=2]
-      - text: "2"
-      - paragraph:
-        - combobox "Time window":
-          - option "Today" [selected]
-          - option "Yesterday"
-          - option "This week"
-          - option /Last \d+ days/
-        - text: /\d+,\d+ failed · \d+,\d+ said “Name not found” Reasons cover all names\. Each name has a count only\./
-      - searchbox "Filter names"
-      - combobox "Sort by":
-        - 'option "Failures: most first" [selected]'
-        - 'option "Failures: fewest first"'
-        - 'option "Name: A to Z"'
-        - 'option "Name: Z to A"'
-      - list:
-        - listitem:
-          - button /missing\.baseline\.example\. \d+% of all failures \d+/:
-            - text: ""
-            - strong: /\d+/
-        - listitem:
-          - button /old-printer\.baseline\.example\. \d+% of all failures \d+/:
-            - text: ""
-            - strong: /\d+/
-      - paragraph: /These 2 names had \d+,\d+ of the \d+,\d+ failures\. Infoblox listed no other names\./
-      - status: "Failed lookups: 2, sorted by Failures, most first."
-    - region "missing.baseline.example. details":
-      - button "Back to the list"
-      - heading "missing.baseline.example." [level=2]
-      - paragraph: /\d+% of all failures/
-      - paragraph: /\d+ failed lookups, today\. Infoblox gives no reason for a single name\./
-      - heading "Reasons for all names, today" [level=3]
-      - term: Failed lookups
-      - definition: /\d+,\d+/
-      - term: Name not found
-      - definition: /\d+,\d+/
-      - term: Server failed
-      - definition: /\d+/
-      - term: Refused
-      - definition: /\d+/
-      - term: Other
-      - definition: "5"
-      - paragraph: Every number is for today, from the failed-lookup records.
-      - paragraph: "/Last checked: Today, \\d+:\\d+ PM/"

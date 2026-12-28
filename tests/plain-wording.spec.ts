@@ -19,7 +19,7 @@ const BANNED: [string, RegExp][] = [
 ];
 
 // 'provision' shows the page the three jobs that moved to Proxblox share.
-const PAGES = ['overview', 'daily', 'best-practices', 'value', 'visibility', 'network', 'dns', 'security', 'infra', 'assets',
+const PAGES = ['overview', 'best-practices', 'value', 'visibility', 'network', 'dns', 'security', 'infra', 'assets',
   'incidents', 'audit', 'changes', 'automate', 'provision', 'selfservice', 'editor', 'made',
   'ai', 'chart'];
 
@@ -344,16 +344,10 @@ test('Network names what is missing from the list', async ({ page }) => {
   await page.route('**/api/ipam/subnets/unused*', (r) => r.fulfill({ json: { subnets: [], more: false } }));
   await page.goto('/#network');
   const card = page.locator('[data-panel-id="network-exhaustion"]');
-  await expect(card).toContainText('No networks of /28 or larger');
+  await expect(card).toContainText('1 of 3 networks read');
+  await expect(card.locator('tfoot')).toContainText('1 tiny network ·');
   await page.goto('/#network?unused=1');
   await expect(card).toContainText('No unused networks found');
-});
-
-test('Daily says only that no network of /28 or larger was loaded', async ({ page }) => {
-  await installBaselineWorld(page);
-  await page.route('**/api/data', (r) => r.fulfill({ json: tinyOnly() }));
-  await page.goto('/#daily');
-  await expect(page.locator('[data-panel-id="daily-top-capacity-risks"]')).toContainText('No networks of /28 or larger in the loaded data');
 });
 
 test('IPAM spaces with no capacity figure are not called missing', async ({ page }) => {

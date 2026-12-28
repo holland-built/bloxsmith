@@ -188,8 +188,8 @@ test.describe('palette: indicator search', () => {
     // Grid health is off for this account. Check every page by name so a
     // retired job cannot silently take a remaining page's place.
     await expect(dialog.getByRole('option')).toHaveText([
-      'Overview', 'Morning review', 'Reports', 'Setup check', 'Monthly report', 'Coverage gaps',
-      'Networks', 'DNS', 'Security', 'Servers', 'Devices', 'Incidents', 'History',
+      'Overview', 'Reports', 'Setup check', 'Monthly report', 'Coverage gaps',
+      'Networks', 'DNS', 'Security', 'Servers', 'Devices', 'History',
       'Risky names', 'Practice with a risky name', 'Made in Bloxsmith', 'Ask AI', 'Charts',
     ]);
     for (const form of ['Make a change', 'Reserve an IP', 'Create or edit an item', 'Create a network', 'Compare a site', 'Block websites', 'Block or allow websites', 'Moved']) await expect(dialog.getByRole('option', { name: form, exact: true })).toHaveCount(0);

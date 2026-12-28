@@ -168,18 +168,20 @@ test('2: a failing device sync shows before the fold, and the grouped zones stay
   await page.route('**/api/csp/asset-connectors*', (r) => json(r, { availability: 'ok', truncated: false, connectors: [{ id: 'c1', name: 'Lab sync', state: 'failing' }, { id: 'c2', name: 'Branch sync', state: 'failing' }] }));
   await page.goto('/#overview');
   const syncs = page.locator('[data-problem="device-syncs"]');
-  await expect(syncs).toContainText('2 device syncs failing', { timeout: 20_000 });
-  const group = page.locator('[data-group] .ov-group');
-  await expect(group.locator('li')).toHaveCount(10);
-  const lefts = await group.locator('li').evaluateAll((all) => new Set(all.map((li) => Math.round(li.getBoundingClientRect().left))).size);
-  expect(lefts).toBe(2);
+  await expect(syncs).toContainText('2 connections', { timeout: 20_000 });
+  await expect(syncs).toContainText('Device syncs are failing');
+  const group = page.locator('[data-problem="zones:High Neg-TTL"]');
+  await group.locator('th button').click();
+  await expect(group.locator('li')).toHaveCount(3);
+  await group.getByRole('button', { name: 'and 7 more' }).click();
+  await expect(group.locator('li a')).toHaveCount(10);
 });
 
 test('2: a partly working sync is listed, never All clear', async ({ page }) => {
   await installBaselineWorld(page);
   await page.route('**/api/csp/asset-connectors*', (r) => json(r, { availability: 'ok', truncated: false, connectors: [{ id: 'c1', name: 'Lab sync', state: 'partial' }] }));
   await page.goto('/#overview');
-  await expect(page.locator('[data-problem="device-syncs"]')).toContainText('1 device sync partly working', { timeout: 20_000 });
+  await expect(page.locator('[data-problem="device-syncs"]')).toContainText('Device sync is partly working', { timeout: 20_000 });
 });
 
 // ---- Security, Requests ----
@@ -189,7 +191,7 @@ const NEWEST = Array.from({ length: 50 }, (_, i) => ev(`new-${i}.example.`, i / 
 const OLDER = [...NEWEST, ev('older.example.', 40), ev('older-logged.example.', 41, 'LOG')];
 const hub = (events: object[]) => ({ availability: 'ok', complete: false, truncated: true, counted: 52, returned: events.length, events, blocked: 51, logged: 1, counts: { critical: 0, high: 52, medium: 0, low: 0 } });
 const list = (page: Page) => page.locator('[data-sec-list]');
-const names = (page: Page) => list(page).locator('tr[data-sec-row] td:first-child');
+const names = (page: Page) => list(page).locator('tr[data-list-row] .sec-name');
 
 async function security(page: Page, rest: (r: Route) => unknown) {
   await installBaselineWorld(page);
@@ -201,17 +203,17 @@ async function security(page: Page, rest: (r: Route) => unknown) {
     return all ? rest(r) : json(r, hub(NEWEST));
   });
   await page.goto('/#security');
-  await expect(names(page).first()).toBeVisible({ timeout: 20_000 });
+  await expect.poll(() => asked.length).toBe(1);
   return asked;
 }
 
 test('3: a filter looks through every event counted, with one more read', async ({ page }) => {
   const asked = await security(page, (r) => json(r, hub(OLDER)));
-  expect(asked).toHaveLength(0);
+  expect(asked).toHaveLength(1);
   const response = list(page).getByRole('group', { name: 'Response' });
-  await expect(response.getByRole('button')).toHaveText(['All', 'Blocked', 'Logged']);
-  const box = list(page).getByLabel('Filter names or devices');
-  await expect(box).toHaveAttribute('placeholder', 'Filter the newest 52 events');
+  await expect(response.getByRole('button')).toHaveText(['All', 'Blocked (51)', 'Logged (1)']);
+  const box = list(page).getByLabel('Filter requests');
+  await expect(box).toHaveAttribute('placeholder', 'Filter requests');
   await box.pressSequentially('older');
   await expect(names(page)).toHaveText(['older.example.', 'older-logged.example.']);
   await expect(list(page).locator('[data-sec-searched]')).toHaveText('');
@@ -219,20 +221,21 @@ test('3: a filter looks through every event counted, with one more read', async 
   await box.fill('');
   await response.getByRole('button', { name: /^Logged\b/ }).click();
   await expect(response.getByRole('button', { pressed: true })).toHaveText('Logged (1)');
+  await list(page).getByRole('button', { name: 'Matched feed' }).click();
   await expect(names(page)).toHaveText(['older-logged.example.']);
-  expect(asked.length).toBeLessThanOrEqual(2);
+  expect(asked).toHaveLength(1);
 });
 
 test('3: when the rest cannot be read, an empty result says it covers only the newest events', async ({ page }) => {
   await security(page, (r) => json(r, { availability: 'error', reason: 'Test reason', events: [], counts: {} }));
-  await list(page).getByLabel('Filter names or devices').fill('older');
+  await list(page).getByLabel('Filter requests').fill('older');
   await expect(list(page)).toContainText('No names match “older” in the newest 50 events.');
-  await expect(list(page).locator('[data-sec-searched]')).toHaveText('Searched only the newest 50 of 52 events. The rest could not be read.');
+  await expect(list(page).locator('[data-sec-searched]')).toContainText('Searched only the newest 50 of 52 events. The rest could not be read.');
 });
 
-test('3: a filtered list from a good read is not called old when the short read fails', async ({ page }) => {
+test('3: a failed refresh flags the stale reading even while searching', async ({ page }) => {
   await security(page, (r) => json(r, hub(OLDER)));
-  await list(page).getByLabel('Filter names or devices').fill('older');
+  await list(page).getByLabel('Filter requests').fill('older');
   await expect(names(page)).toHaveText(['older.example.', 'older-logged.example.']);
   await page.unroute('**/api/hub/security*');
   let failed = 0;
@@ -243,40 +246,14 @@ test('3: a filtered list from a good read is not called old when the short read 
   });
   await page.getByRole('button', { name: 'Refresh now' }).click();
   await expect.poll(() => failed).toBeGreaterThan(0);
-  await expect(names(page)).toHaveText(['older.example.', 'older-logged.example.']);
-  await expect(page.locator('[data-shared-read]')).toHaveCount(0);
-  // The short list is on screen again once the filter goes, and says it is old.
-  await list(page).getByLabel('Filter names or devices').fill('');
+  await expect(page.locator('[data-shared-read="old"]')).toBeVisible();
+  await expect(list(page).getByLabel('Filter requests')).toHaveValue('older');
+  await list(page).getByLabel('Filter requests').fill('new-49');
+  await expect(names(page)).toHaveText(['new-49.example.']);
   await expect(page.locator('[data-shared-read="old"]')).toBeVisible();
 });
 
-// ---- Morning review, Risky names, Portal audit ----
-
-test('9: Morning review shows each network with its prefix, and Used % puts the fullest first', async ({ page }) => {
-  await installBaselineWorld(page);
-  const base = dataPayload();
-  const net = (id: string, addr: string, cidr: number, total: number, used: number, util: number) => ({ ...base.subnets[0], id, addr, cidr, total, used, util });
-  const subnets = [net('a', '10.1.0.0', 28, 16, 4, 25), net('b', '10.2.0.0', 24, 256, 203, 79)];
-  await page.route('**/api/data*', (r) => json(r, { ...base, subnets, _totals: { ...base._totals, subnets: 2, subnetsCrit: 0, subnetsWarn: 1 } }));
-  await page.goto('/#daily');
-  await expect(page.locator('[data-daily-tile="subnets"]')).toContainText('None ≥90% full', { timeout: 20_000 });
-  const panel = page.locator('[data-panel-id="daily-top-capacity-risks"]');
-  const cells = panel.locator('tbody tr td:first-child a');
-  await expect(cells).toHaveText(['10.1.0.0/28', '10.2.0.0/24']);
-  await panel.getByRole('button', { name: 'Used %' }).click();
-  await expect(cells).toHaveText(['10.2.0.0/24', '10.1.0.0/28']);
-  await expect(panel.getByRole('heading', { name: 'Fullest networks' })).toBeVisible();
-  await panel.getByRole('button', { name: 'Used %' }).click();
-  await expect(panel.getByRole('heading', { name: 'Emptiest networks' })).toBeVisible();
-  // More networks than were read: the list speaks only for those.
-  await page.unroute('**/api/data*');
-  await page.route('**/api/data*', (r) => json(r, { ...base, subnets, _totals: { ...base._totals, subnets: 9000, subnetsCrit: 0, subnetsWarn: 1 } }));
-  await page.reload();
-  await expect(panel).toContainText('top 10 of the networks read', { timeout: 20_000 });
-  await panel.getByRole('button', { name: 'Used %' }).click();
-  await panel.getByRole('button', { name: 'Used %' }).click();
-  await expect(panel.getByRole('heading', { name: 'Emptiest of the networks read' })).toBeVisible();
-});
+// ---- Risky names, Portal audit ----
 
 test('10: names with a record are ones to verify, with no red', async ({ page }) => {
   await installBaselineWorld(page);

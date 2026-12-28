@@ -14,7 +14,7 @@ const docs = read('../../../docs/TABS.md')
 const sections = [...docs.matchAll(/^## (.+)\n([\s\S]*?)(?=^## |$(?![\s\S]))/gm)]
 
 test('the three parts hold every page of the app exactly once', () => {
-  assert.equal(tabs.length, 22)
+  assert.equal(tabs.length, 20)
   const ids = PARTS.flatMap((p) => [...p.pages.map(([id]) => id), ...Object.keys(p.under)]).filter((id) => id !== 'deleted')
   assert.deepEqual(ids.toSorted(), tabs.map((t) => t.id).toSorted())
   assert.doesNotMatch(app, /hidden: true/)
@@ -26,13 +26,13 @@ test('Help says which pages stand in each part, by the names on screen, and what
   const top = docs.slice(0, docs.indexOf('### Preview and changes'))
   assert.ok(top.includes('Overview, DNS, Addresses, Servers, Security and History'))
   assert.ok(top.includes('Devices, Reports, Ask AI and Risky names'))
-  for (const name of ['Morning review', 'Made in Bloxsmith', 'Deleted', 'Audit log', 'Practice']) assert.ok(top.includes(name), name)
+  for (const name of ['Made in Bloxsmith', 'Deleted', 'Audit log', 'Practice']) assert.ok(top.includes(name), name)
   for (const words of ['The top bar', 'Account and Settings', 'tabs along the top', 'Open an item from search', 'The line at the bottom', 'computer screen, not a phone']) assert.ok(top.includes(words), words)
   assert.doesNotMatch(docs + read('../../../README.md') + read('../../../docs/GETTING_STARTED.md'), /Novice|\*\*Advanced\*\*|In Advanced|All pages/)
 })
 
 test('existing page addresses still reach a page and old job links keep their answers', () => {
-  for (const id of ['overview', 'daily', 'best-practices', 'health-report', 'value', 'visibility', 'network', 'dns', 'security', 'infra', 'assets', 'incidents', 'history', 'automate', 'protected-names', 'protected-demo', 'made', 'ai', 'chart']) {
+  for (const id of ['overview', 'best-practices', 'health-report', 'value', 'visibility', 'network', 'dns', 'security', 'infra', 'assets', 'history', 'automate', 'protected-names', 'protected-demo', 'made', 'ai', 'chart']) {
     assert.ok(tabs.some((t) => t.id === id), id)
   }
   assert.equal(movedAddress('#selfservice?space=one'), '#automate?job=ip&space=one')
@@ -51,8 +51,8 @@ test('every page section starts with the three about lines and includes steps', 
   }
 })
 
-test('Security and Incidents warn that their buttons can change Infoblox', () => {
-  for (const name of ['Security', 'Incidents']) {
+test('Security and Overview warn that their buttons can change Infoblox', () => {
+  for (const name of ['Security', 'Overview']) {
     assert.match(sections.find((s) => s[1] === name)?.[2] || '', /What it can change: Changes your Infoblox\./)
   }
 })
@@ -62,8 +62,7 @@ test('disabled routes use the same switch for access and the explanation', () =>
 })
 
 test('the requested messages give a plain result or a next step', () => {
-  assert.ok(read('../tabs/Incidents.jsx').includes('Nothing needs attention right now.'))
-  assert.ok(!read('../tabs/Incidents.jsx').includes("error: 'operator required'"))
+  assert.ok(!read('../tabs/SuggestedActions.jsx').includes("error: 'operator required'"))
   assert.ok(read('../tabs/Security.jsx').includes('Settings &gt; Integrations &gt; Axur (brand protection)'))
   assert.ok(read('../tabs/Network.jsx').includes('Infoblox has not reported how full these networks are.'))
 })
@@ -72,7 +71,7 @@ test('the requested messages give a plain result or a next step', () => {
 // names are kept on the page that holds the row it starts from.
 const FORMS = ['selfservice', 'editor']
 test('every page is still found by its old name, and a job by the page it starts from', () => {
-  for (const [id, old] of Object.entries({ daily: 'daily report', network: 'network', assets: 'devices', infra: 'servers', security: 'security', history: 'what changed', 'best-practices': 'health check', 'health-report': 'health check report', value: 'results', chart: 'charts', automate: 'quick jobs', made: 'undo and history', visibility: 'visibility', 'protected-names': 'protected names', 'protected-demo': 'demo sandbox' })) {
+  for (const [id, old] of Object.entries({ overview: 'daily report', network: 'network', assets: 'devices', infra: 'servers', security: 'security', history: 'what changed', 'best-practices': 'health check', 'health-report': 'health check report', value: 'results', chart: 'charts', automate: 'quick jobs', made: 'undo and history', visibility: 'visibility', 'protected-names': 'protected names', 'protected-demo': 'demo sandbox' })) {
     const { label } = tabs.find((t) => t.id === id)
     assert.ok(label.toLowerCase().includes(old) || PAGE_WORDS[id]?.includes(old), `${id}: ${old}`)
   }
@@ -91,8 +90,9 @@ test('every job has a Help section named like its title', () => {
 
 test('a page has its title and no intro: what it is for is in Help', () => {
   // Overview, DNS, Addresses (Network), Servers (Infra) and Security have their title in the top bar (App.jsx).
-  assert.match(read('../tabs/Overview.jsx'), /title="Morning review"/)
-  assert.match(read('../tabs/Incidents.jsx'), /<h2 [^>]+>Incidents<\/h2>/)
+  assert.match(read('../tabs/Overview.jsx'), /<NewSinceYesterday[\s\S]*<Problems[\s\S]*title="Details"/)
+  assert.doesNotMatch(read('../tabs/Overview.jsx'), /MorningReport|<Findings/)
+  assert.ok(read('../tabs/SuggestedActions.jsx').includes('Suggested actions'))
   const pages = {
     Assets: 'Assets',
     BestPractices: 'BestPractices', Value: 'Value', ChartBuilder: 'ChartBuilder', Ai: 'Ai', Visibility: 'Visibility', HealthReport: 'HealthReport', ProtectedNames: 'ProtectedNames',
@@ -131,8 +131,8 @@ test('page instructions use plain words and keep technical details in the refere
 test('panel help uses the renamed pages and current Seen behaviour', () => {
   const prose = Object.values(help.PANEL_HELP).flatMap((entry) => [entry.what, entry.look || '']).join('\n')
   assert.doesNotMatch(prose, /Charts\b|Infra tab|Network tab|DNS tab|\btenant\b|operator rights|Ticking Ack/)
-  assert.match(help.PANEL_HELP['incidents-triage'].look, /Seen/)
-  assert.match(help.PANEL_HELP['incidents-triage'].look, /14 days/)
+  assert.match(sections.find((s) => s[1] === 'Overview')[2], /Seen/)
+  assert.match(sections.find((s) => s[1] === 'Overview')[2], /14 days/)
   assert.match(help.builtLine({ source: 'records', builder: 'exact' }), /Build a chart can redraw this\./)
 })
 

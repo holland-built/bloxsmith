@@ -1,3 +1,4 @@
+import { openOverviewDetails } from './overview-details';
 import { test, expect } from './fixtures';
 import { openEvent, siteReview, stubBlockCheck } from './block-helpers';
 import { installBaselineWorld } from './page-fixtures';
@@ -33,6 +34,7 @@ test('Security: on a read-only tenant Block only previews, and the panel and the
 
 test('Incidents: Resolve and Reopen are off on a read-only tenant, and the panel says why', async ({ page }) => {
   await page.goto('/#incidents');
+  await openOverviewDetails(page);
   const panel = page.locator('[data-panel-id="incidents-soc-queue"]');
   const btn = panel.getByRole('button', { name: /^(Resolve|Reopen)$/ }).first();
   await expect(btn).toBeVisible({ timeout: 20_000 });

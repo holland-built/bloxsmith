@@ -48,9 +48,13 @@ const menu = (page: Page) => page.getByRole('menu');
 const names = (page: Page) => menu(page).getByRole('menuitem');
 
 const spaceLink = (page: Page) => page.locator('a[data-item-link="space"]', { hasText: 'Baseline Space' }).first();
-const networkLink = (page: Page) => page.locator('.quick-nets a[data-item-link="network"]', { hasText: '10.30.0.0/24' });
+const networkLink = (page: Page) => page.locator('.quick-nets .group-details a[data-item-link="network"]');
 const addressLink = (page: Page) => page.locator('a[data-item-link="address"]', { hasText: '10.10.0.5' }).first();
-const zoneLink = (page: Page) => page.locator('a[data-item-link="zone"]', { hasText: 'baseline.example' }).first();
+async function zoneLink(page: Page) {
+  await page.getByRole('button', { name: '2 single zones' }).click();
+  await page.getByRole('button', { name: /baseline\.example baseline-view/ }).click();
+  return page.getByRole('link', { name: 'See its records' });
+}
 
 async function blockLink(page: Page) {
   const panel = page.locator('[data-panel-id="network-overlaps"]');
@@ -91,7 +95,7 @@ test('right-click shows each kind its own menu', async ({ page }) => {
   await page.keyboard.press('Escape');
 
   await page.goto('/#dns');
-  await rightClick(zoneLink(page));
+  await rightClick(await zoneLink(page));
   await expect(names(page)).toHaveText(['Open', 'Add a DNS record', 'Edit', 'Copy']);
 });
 
@@ -260,7 +264,7 @@ test('address: Reserve it opens a new host in the Editor with the address filled
 
 test('DNS zone: Add a DNS record opens Add a DNS record with the zone picked; Edit opens the Editor', async ({ page }) => {
   await page.goto('/#dns');
-  await pick(page, zoneLink(page), 'Add a DNS record');
+  await pick(page, await zoneLink(page), 'Add a DNS record');
   await expect(page).toHaveURL(/#automate\?job=dns&zone=baseline\.example&zone_id=dns%2Fauth_zone%2Fbaseline-1$/);
   const job = page.locator('[data-automate-job]:not([hidden])');
   await expect(job).toContainText('Add a DNS record');
@@ -268,7 +272,7 @@ test('DNS zone: Add a DNS record opens Add a DNS record with the zone picked; Ed
   await expect(job.getByRole('textbox', { name: 'Name', exact: true })).toBeFocused();
 
   await page.goto('/#dns');
-  await pick(page, zoneLink(page), 'Edit');
+  await pick(page, await zoneLink(page), 'Edit');
   await expect(page).toHaveURL(/#automate\?job=edit&type=dns_zone&id=dns%2Fauth_zone%2Fbaseline-1&q=baseline\.example$/);
 });
 

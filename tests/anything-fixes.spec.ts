@@ -1,3 +1,4 @@
+import { openOverviewDetails } from './overview-details';
 import { pickOption } from './pick-option';
 import { fillRecord } from './wizard-helpers';
 import { test, expect } from './fixtures';
@@ -80,18 +81,21 @@ test('Allocate says which address it reserved', async ({ page }) => {
   await expect(card.getByText('Done. 10.1.2.37 is yours.')).toBeVisible();
 });
 
-test('an incident ack is still ticked after a reload', async ({ page }) => {
-  const s = { category: 'subnet-utilization', severity: 'crit', entity_id: 'ipam/subnet/x', entity_type: 'subnet', message: 'full', detected_at: 1789908095, source: 'network' };
+test('a seen problem stays seen after a reload', async ({ page }) => {
+  const s = { category: 'dhcp-expired-lease', severity: 'crit', entity_id: 'lease/x', entity_type: 'lease', message: 'Lease 10.0.0.7 expired', detected_at: 1789908095, source: 'network' };
   await page.route('**/api/incidents', (r) => r.fulfill({ json: {
     _meta: { leases: 'ok', subnets: 'ok', zones: 'ok' },
-    incidents: [{ category: 'subnet-utilization', key: 'subnet-utilization', count: 1, severity: 'crit', entity_type: 'subnet', message: '1', sample_entities: [], first_detected_at: 1789908095 }],
+    incidents: [{ category: 'dhcp-expired-lease', key: 'dhcp-expired-lease', count: 1, severity: 'crit', entity_type: 'lease', message: '1', sample_entities: [], first_detected_at: 1789908095 }],
     signals: [s], signals_total: 1, signals_truncated: false, signals_degraded: false, snoozes: {},
   } }));
   await page.goto('/#incidents');
-  const box = page.getByRole('checkbox', { name: /^Mark .* as seen$/ }).first();
-  await box.check();
+  const row = page.locator('[data-problem="dhcp-expired-lease"]');
+  await row.locator('th button').click();
+  await row.getByRole('button', { name: 'Mark as seen' }).click();
+  await expect(page.getByRole('button', { name: '1 seen' })).toBeVisible();
   await page.reload();
-  await expect(page.getByRole('checkbox', { name: /^Mark .* as seen$/ }).first()).toBeChecked();
+  await page.getByRole('button', { name: '1 seen' }).click();
+  await expect(page.getByRole('table', { name: 'Seen problems' }).locator('[data-problem="dhcp-expired-lease"]')).toBeVisible();
 });
 
 test('a follow-up question carries the earlier answer, and the chat survives a page change', async ({ page }) => {
@@ -116,7 +120,8 @@ test('a page that fails to load after an update offers a reload button', async (
   // Stop the one automatic reload so the message can be seen.
   await page.addInitScript(() => sessionStorage.setItem('bx:chunk-reload', String(Date.now())));
   await page.goto('/#overview');
-  await page.route(/\/assets\/Incidents-[^/]*\.js$/, (r) => r.fulfill({ status: 404, body: '' }));
+  await page.route(/\/assets\/SuggestedActions-[^/]*\.js$/, (r) => r.fulfill({ status: 404, body: '' }));
   await page.goto('/#incidents');
+  await openOverviewDetails(page);
   await expect(page.getByRole('button', { name: 'Reload the page' })).toBeVisible();
 });

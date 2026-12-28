@@ -58,7 +58,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const SRC = path.dirname(path.dirname(fileURLToPath(import.meta.url)))
-const SCAN_DIRS = ['tabs', 'components']
+const SCAN_DIRS = ['tabs', 'tabs/overview', 'components']
 
 // ---------------------------------------------------------------------------
 // DECLARED CAPS. One entry per table that legitimately cuts its rows upstream.
@@ -66,15 +66,7 @@ const SCAN_DIRS = ['tabs', 'components']
 // `label` must match somewhere inside that panel's own function body, and it is
 // the whole point of the entry: it is the code that puts a denominator on
 // screen. Add an entry only after checking the panel actually renders one.
-const DECLARED_CAPS = [
-  {
-    file: 'tabs/Daily.jsx',
-    fn: 'TopCapacityRisks',
-    why: 'A ranking of ten, and the panel says "top 10" beside its title. Every network is in the list on Addresses.',
-    // The scanner blanks the words themselves; tests/ux-round5b.spec.ts reads them on the page.
-    label: /<span>\{cut \? '\s*' : '\s*'\}<\/span>/,
-  },
-]
+const DECLARED_CAPS = []
 
 // ---------------------------------------------------------------------------
 // Comment and string stripping.

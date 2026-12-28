@@ -1,7 +1,7 @@
 import { tooltipFor } from './tooltip-helpers';
 import type { Page } from '@playwright/test';
 import { test, expect } from './fixtures';
-import { installBaselineWorld } from './page-fixtures';
+import { installSecurityHours, installBaselineWorld } from './page-fixtures';
 
 // The keyboard, colour and reading audit of 2026-11-23. Every /api/ response is
 // faked, so nothing here reaches a tenant.
@@ -12,6 +12,7 @@ async function open(page: Page, hash: string, ready = 'h1') {
     localStorage.setItem('overview.Details', 'open');
   });
   await installBaselineWorld(page);
+  if (hash === 'security') await installSecurityHours(page);
   await page.goto(`/#${hash}`);
   await expect(page.locator(ready).first()).toBeVisible({ timeout: 20_000 });
 }
@@ -48,14 +49,14 @@ test.describe('tips', () => {
       await page.setViewportSize({ width, height: 800 });
       // Hash navigation leaves the previous tips mounted until the next
       // page loads. Wait for a trigger unique to each destination first.
-      for (const [hash, ready] of [['overview', '.ov-strip .ov-tipwrap'], ['daily', '.dy-tipwrap'], ['audit', '.au-cmd .ov-tipwrap']]) {
+      for (const [hash, ready] of [['overview', '.ov-strip .ov-tipwrap'], ['audit', '.au-cmd .ov-tipwrap']]) {
         await open(page, hash, ready);
         await page.waitForLoadState('networkidle');
         await page.keyboard.press('Tab');
         const bad: string[] = [];
         // The layout width, not the window: a vertical scrollbar takes its share.
         const clientWidth = await page.evaluate(() => document.documentElement.clientWidth);
-        for (const wrap of await page.locator('.ov-tipwrap, .dy-tipwrap').all()) {
+        for (const wrap of await page.locator('.ov-tipwrap').all()) {
           const tip = await tooltipFor(page, wrap);
           await wrap.focus();
           await expect(tip).toBeVisible();
@@ -218,7 +219,7 @@ test('Security: the events panel is by hour, with plain totals and no colour key
   await open(page, 'security');
   await page.getByRole('tab', { name: /^Threats/ }).click();
   const card = page.locator('[data-panel-id="security-threat-events"]');
-  // Titled for what it draws: "Latest 2 events by hour" when it draws fewer than were counted.
+  // Titled for what it draws: "Latest 3 events by hour" when it draws fewer than were counted.
   await expect(card.getByRole('heading', { name: /events by hour/i })).toBeVisible({ timeout: 20_000 });
   await expect(card.getByText('High', { exact: false }).first()).toBeVisible();
   await expect(card.locator('i.rounded-mark')).toHaveCount(0);
@@ -293,9 +294,13 @@ test('Assets: opening a row moves focus to its detail', async ({ page }) => {
   await expect.poll(() => page.evaluate(() => !!document.activeElement?.closest('table'))).toBe(true);
 });
 
-test('Incidents: each acknowledge box names its item', async ({ page }) => {
+test('a keyboard user can mark a named problem seen and return to the seen list', async ({ page }) => {
   await open(page, 'incidents');
-  await expect(page.getByRole('checkbox', { name: 'Mark baseline-net-c as seen' })).toBeVisible({ timeout: 20_000 });
+  const row = page.locator('[data-problem*="ipam%2Fsubnet%2Fbaseline-3"]');
+  await row.locator('th button').press('Enter');
+  await expect(row).toContainText('baseline-net-c');
+  await row.getByRole('button', { name: 'Mark as seen' }).press('Enter');
+  await expect(page.getByRole('button', { name: '1 seen' })).toBeFocused();
 });
 
 test('Skip to content is the first Tab stop and moves focus to the page', async ({ page }) => {

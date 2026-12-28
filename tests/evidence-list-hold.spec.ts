@@ -32,7 +32,7 @@ test.beforeEach(async ({ page }) => {
   await zones(page);
   await page.clock.install({ time: FIXED_NOW });
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto('/#dns');
+  await page.goto('/#dns?failed=1');
   await expect(shown(page)).toContainText(zone(0), SLOW);
   await page.waitForLoadState('networkidle');
 });

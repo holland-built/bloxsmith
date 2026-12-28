@@ -1,3 +1,4 @@
+import { openOverviewDetails } from './overview-details';
 import { test, expect } from './fixtures';
 import { installBaselineWorld } from './page-fixtures';
 
@@ -40,7 +41,7 @@ const LAYOUT_SENTENCE = 'Drag a panel’s right edge to make it wider or narrowe
 
 test('a panel header carries an ⓘ button named after its own panel', async ({ page }) => {
   await page.goto('/#overview');
-  await expect(page.locator('[data-panel-id]')).toHaveCount(8);
+  await expect(page.locator('[data-panel-id]')).toHaveCount(10);
   await expect(page.locator('h1').first()).toBeVisible();
 
   // Named by reference to the panel's own <h2>, so a screen reader hears which
@@ -68,7 +69,7 @@ test('a panel header carries an ⓘ button named after its own panel', async ({ 
 
 test('clicking ⓘ reveals the help text and flips aria-expanded', async ({ page }) => {
   await page.goto('/#overview');
-  await expect(page.locator('[data-panel-id]')).toHaveCount(8);
+  await expect(page.locator('[data-panel-id]')).toHaveCount(10);
   await expect(page.locator('h1').first()).toBeVisible();
 
   // Let the panels above finish loading first: one that grows when its data
@@ -94,7 +95,7 @@ test('clicking ⓘ reveals the help text and flips aria-expanded', async ({ page
 
 test('hovering About reveals the help, and moving the pointer away closes it', async ({ page }) => {
   await page.goto('/#overview');
-  await expect(page.locator('[data-panel-id]')).toHaveCount(8);
+  await expect(page.locator('[data-panel-id]')).toHaveCount(10);
   await expect(page.locator('h1').first()).toBeVisible();
 
   const btn = page.getByRole('button', { name: 'About: License inventory', exact: true });
@@ -120,7 +121,7 @@ test('hovering About reveals the help, and moving the pointer away closes it', a
 
 test('keyboard focus alone reveals the help — no click, no pointer', async ({ page }) => {
   await page.goto('/#overview');
-  await expect(page.locator('[data-panel-id]')).toHaveCount(8);
+  await expect(page.locator('[data-panel-id]')).toHaveCount(10);
   await expect(page.locator('h1').first()).toBeVisible();
 
   const btn = page.getByRole('button', { name: 'About: License inventory', exact: true });
@@ -143,7 +144,7 @@ test('keyboard focus alone reveals the help — no click, no pointer', async ({ 
 
 test('a clicked-open panel stays open after the pointer and the focus both leave', async ({ page }) => {
   await page.goto('/#overview');
-  await expect(page.locator('[data-panel-id]')).toHaveCount(8);
+  await expect(page.locator('[data-panel-id]')).toHaveCount(10);
   await expect(page.locator('h1').first()).toBeVisible();
 
   const btn = page.getByRole('button', { name: 'About: License inventory', exact: true });
@@ -184,7 +185,7 @@ test('a closed panel keeps its help copy out of the document altogether', async 
   // toggle a class — so this reads document.body.textContent, which sees hidden
   // text, and fails if the copy is merely invisible rather than absent.
   await page.goto('/#overview');
-  await expect(page.locator('[data-panel-id]')).toHaveCount(8);
+  await expect(page.locator('[data-panel-id]')).toHaveCount(10);
   await expect(page.locator('h1').first()).toBeVisible();
 
   const read = () =>
@@ -223,7 +224,7 @@ test('a closed panel keeps its help copy out of the document altogether', async 
 test('help that fails to load says so, not an empty box', async ({ page }) => {
   await page.route(/panelHelp-[^/]*\.js$/, (route) => route.abort());
   await page.goto('/#overview');
-  await expect(page.locator('[data-panel-id]')).toHaveCount(8);
+  await expect(page.locator('[data-panel-id]')).toHaveCount(10);
   const btn = page.getByRole('button', { name: 'About: License inventory', exact: true });
   await btn.click();
   await expect(page.locator(`#${await btn.getAttribute('aria-controls')}`)).toContainText('did not load');
@@ -231,7 +232,7 @@ test('help that fails to load says so, not an empty box', async ({ page }) => {
 
 test('the disclosure is operable with the keyboard alone', async ({ page }) => {
   await page.goto('/#overview');
-  await expect(page.locator('[data-panel-id]')).toHaveCount(8);
+  await expect(page.locator('[data-panel-id]')).toHaveCount(10);
   await expect(page.locator('h1').first()).toBeVisible();
 
   const btn = page.getByRole('button', { name: 'About: DNS queries, last 24 hours', exact: true });
@@ -248,7 +249,7 @@ test('the disclosure is operable with the keyboard alone', async ({ page }) => {
 
 test("an open panel's help is about that panel and nothing else", async ({ page }) => {
   await page.goto('/#overview');
-  await expect(page.locator('[data-panel-id]')).toHaveCount(8);
+  await expect(page.locator('[data-panel-id]')).toHaveCount(10);
   await expect(page.locator('h1').first()).toBeVisible();
 
   const btn = page.getByRole('button', { name: 'About: DNS queries, last 24 hours', exact: true });
@@ -262,7 +263,7 @@ test("an open panel's help is about that panel and nothing else", async ({ page 
 
 test('opening all panel help never shows arrangement instructions', async ({ page }) => {
   await page.goto('/#overview');
-  await expect(page.locator('[data-panel-id]')).toHaveCount(8);
+  await expect(page.locator('[data-panel-id]')).toHaveCount(10);
   await expect(page.locator('h1').first()).toBeVisible();
 
   const buttons = page.getByRole('button', { name: /^About[: ]/ });
@@ -276,15 +277,10 @@ test('opening all panel help never shows arrangement instructions', async ({ pag
   expect(occurrences(await bodyText(), LAYOUT_SENTENCE)).toBe(0);
 });
 
-test('a titleless panel still gets its ⓘ button', async ({ page }) => {
+test('suggested actions still offer panel help', async ({ page }) => {
   await page.goto('/#incidents');
-  await expect(page.locator('h1').first()).toBeVisible();
-
-  // Incidents' severity tiles have no header row at all, so the button lives
-  // in the same absolute top-right slot the drag handle uses. (Overview's own
-  // titleless panel became the headline tiles on 2026-10-03, and the DNS
-  // zone counts got the title "Zone problems" in GUI audit B11.)
-  const btn = page.getByRole('button', { name: 'About Severity Counts', exact: true });
+  await openOverviewDetails(page);
+  const btn = page.getByRole('button', { name: 'About: Suggested actions', exact: true });
   await expect(btn).toBeVisible();
   await btn.click();
   await expect(btn).toHaveAttribute('aria-expanded', 'true');
@@ -297,7 +293,7 @@ test('at 375px an open disclosure does not push the header outside its card', as
   // painting over the panel beside it is the failure mode.
   await page.setViewportSize({ width: 1024, height: 900 });
   await page.goto('/#overview');
-  await expect(page.locator('[data-panel-id]')).toHaveCount(8);
+  await expect(page.locator('[data-panel-id]')).toHaveCount(10);
   await expect(page.locator('h1').first()).toBeVisible();
 
   const buttons = page.getByRole('button', { name: /^About[: ]/ });
@@ -345,7 +341,7 @@ test('at 375px an open disclosure does not push the header outside its card', as
 const BUSY_TABS = [
   ['#security', 'Threats'], ['#assets', 'Devices'], ['#assets', 'Coverage'], ['#assets', 'Connections'],
   ['#network', 'Leases'], ['#network', 'IP spaces'],
-  ['#dns', 'Zones'], ['#dns', 'Traffic'], ['#dns', 'Other lists'],
+  ['#dns', 'Traffic'], ['#dns', 'Other lists'],
 ];
 const WIDTHS = [1920, 1280, 1024];
 
@@ -427,7 +423,7 @@ test('an open About ends with how the panel is built and whether Build a chart c
   await expect(volumeBody.locator('[data-panel-built]')).toHaveText("Built from Infoblox's DNS activity records. Build a chart can redraw this.");
 
   await page.goto('/#overview');
-  await expect(page.locator('[data-panel-id]')).toHaveCount(8);
+  await expect(page.locator('[data-panel-id]')).toHaveCount(10);
   const licences = page.getByRole('button', { name: 'About: License inventory', exact: true });
   await licences.click();
   const licencesBody = page.locator(`#${await licences.getAttribute('aria-controls')}`);

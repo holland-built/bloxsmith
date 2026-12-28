@@ -49,9 +49,9 @@ Jobs that change Infoblox show you a preview first and change nothing until you 
 
 | You want to | Open | Then |
 |---|---|---|
-| Check the network first thing in the morning | **Overview**, then **Morning review** | Look for subnets running out of addresses, DNS errors and new security hits |
+| Check the network first thing in the morning | **Overview** | Read New since yesterday, then open each row under Needs a look |
 | Find a device | **Devices** | Type part of its name, address or MAC, or pick a type |
-| Reserve an IP | **Networks** | Choose **Reserve next free** on the network and review the address |
+| Reserve an IP | **Networks** | Open the network, choose **Reserve an IP** and review the address |
 | Add a DNS record | **DNS** | Open the zone and choose **Add record** |
 | Review a threat | **Security** | Open a security event to see the domain and what happened |
 | Return an IP | **Networks** | Open the network's ••• menu, choose **Return an IP** and type the address |
@@ -110,7 +110,7 @@ See **Code signing** below.
 |---|---|
 | Your computer | macOS, Windows or Linux |
 | Infoblox | A Portal login that can create a User API key |
-| Infoblox user group (optional) | Your Portal user in the `ib-mcp-server-user` group, for IQ actions on **Incidents** and host settings on **Servers**. Your Infoblox account admin adds it. Everything else works without it |
+| Infoblox user group (optional) | Your Portal user in the `ib-mcp-server-user` group, for IQ actions on **Overview** and host settings on **Servers**. Your Infoblox account admin adds it. Everything else works without it |
 | Network | Outbound HTTPS to csp.infoblox.com, and to github.com for updates |
 | Port | 8080 free on your computer, or start it with `bloxsmith --port 9090` |
 

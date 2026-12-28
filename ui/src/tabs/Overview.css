@@ -85,7 +85,7 @@
 @media (hover: hover) { .ov-charts > h2 button:hover { background: var(--color-fill-hover) } }
 
 .ov-charts [data-card-grid] { --grid-tracks: 6; grid-template-columns: repeat(6, minmax(0, 1fr)) }
-/* Panels without a box: a hairline over each, on Overview, Morning review and Incidents. */
+/* Panels without a box: a hairline over each, on Overview and Suggested actions. */
 :is(.ov-charts, .ov-flat) [data-panel-id] { padding: 14px 0; border-width: 1px 0 0; border-radius: 0; background: none; box-shadow: none; min-width: 0 }
 .ov-charts [data-panel-id][class~="xl:col-span-2"] { grid-column: span 2 / span 2 }
 .ov-charts [data-panel-id][class~="xl:col-span-3"] { grid-column: span 3 / span 3 }
@@ -108,4 +108,26 @@
   .ov-charts [data-panel-id][class] { grid-column: span 2 / span 2 }
   /* The charts go two to a row, so a chart keeps its shape. */
   .ov-charts :is([data-panel-id="dns-hero"], [data-panel-id^="overview-"])[class] { grid-column: span 1 / span 1 }
+}
+
+.ov-recent .ov-lines { border:1px solid var(--ov-edge); border-radius:12px; overflow:hidden; }
+.ov-recent .ov-lines > * + * { border-top:1px solid var(--ov-edge); }
+.ov-change { display:grid; align-items:center; gap:14px; padding:12px 16px; overflow-wrap:anywhere; font-variant-numeric:tabular-nums; }
+.ov-recent .ov-lines small { display:block; font-size:var(--text-copy); line-height:22px; color:var(--ov-soft); }
+.ov-recent { margin:28px 0; }
+.ov-recent h2 { --text-title:16px; font-size:var(--text-title); line-height:24px; font-weight:600; margin:0 0 8px; }
+.ov-recent h2 a { font-weight:400; font-size:var(--text-copy); margin-left:8px; }
+.ov-recent a { color:var(--ov-link); }
+.ov-change { grid-template-columns:72px 1fr 160px 96px; padding:10px 16px; }
+
+/* On paper: every line as plain text, and nothing of the app around it. */
+.dy-paper { display: none }
+@page overview { size: letter; margin: 0.6in }
+@media print {
+  html:has(.dy-paper), html:has(.dy-paper) #root > [data-astryx-theme] { color-scheme: light !important }
+  body:has(.dy-paper) *:not(:has(.dy-paper)):not(.dy-paper):not(.dy-paper *) { display: none !important }
+  html:has(.dy-paper), body:has(.dy-paper), body:has(.dy-paper) *:has(.dy-paper) { display: block !important; position: static !important; width: auto !important; height: auto !important; min-height: 0 !important; max-height: none !important; margin: 0 !important; padding: 0 !important; border: 0 !important; overflow: visible !important; background: Canvas !important; transform: none !important; animation: none !important }
+  .dy-paper { display: block; page: overview; background: Canvas; color: CanvasText; font-size: 10pt }
+  .dy-paper h1 { font-size: 16pt; font-weight: 600 } .dy-paper h2 { margin-top: 12pt; font-size: 12pt; font-weight: 600; break-after: avoid }
+  .dy-paper ul { margin: 4pt 0 0; padding-left: 14pt; list-style: disc } .dy-paper li { break-inside: avoid; overflow-wrap: anywhere }
 }

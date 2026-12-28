@@ -67,28 +67,6 @@ test('a status that merely contains a healthy word is not painted green', async 
   expect(await ink('Active'), 'a plain healthy status is quiet').toBe(quiet);
 });
 
-test('Daily: a subnet nobody measured is Unknown and last, not 0% and first', async ({ page }) => {
-  const payload = structuredClone(dataPayload()) as { subnets: Array<Record<string, unknown>> };
-  payload.subnets = [
-    { id: 's-unmeasured', addr: '10.99.0.0', cidr: 24, name: 'not-measured', site: 'baseline-site', total: null, used: null, util: null },
-    { id: 's-tight', addr: '10.30.0.0', cidr: 24, name: 'tight', site: 'baseline-site', total: 254, used: 249, util: 98 },
-    { id: 's-roomy', addr: '10.10.0.0', cidr: 24, name: 'roomy', site: 'baseline-site', total: 254, used: 25, util: 10 },
-  ];
-  await page.route('**/api/data', (route) => fulfillJson(route, payload));
-  await page.goto('/#daily');
-
-  const panel = page.locator('[data-panel-id="daily-top-capacity-risks"]');
-  const rows = panel.locator('tbody tr');
-  await expect(rows).toHaveCount(3, { timeout: 20_000 });
-  // Least free space first: 5 free, then 229, and the one with no figure last.
-  await expect(rows.nth(0)).toContainText('10.30.0.0');
-  await expect(rows.nth(1)).toContainText('10.10.0.0');
-  await expect(rows.nth(2)).toContainText('10.99.0.0');
-  await expect(rows.nth(2)).toContainText('Unknown');
-  await expect(rows.nth(2)).toContainText('—');
-  await expect(rows.nth(2).getByText('0%', { exact: true })).toHaveCount(0);
-});
-
 test('Audit: a portal row with no result is not painted as a success', async ({ page }) => {
   const row = (over: Record<string, string>) => ({
     action: 'UPDATE', resource: 'addressservice', result: 'success', user: 'actor', who_kind: 'user', who_role: 'admin',
@@ -156,8 +134,9 @@ test('addresses sort by their numbers when the Network heading is clicked', asyn
   await page.goto('/#network');
 
   const table = page.locator('[data-panel-id="network-exhaustion"]');
-  await expect(table.locator('tbody tr')).toHaveCount(4, { timeout: 20_000 });
-  const firstColumn = async () => (await table.locator('tbody tr td:first-child > a').allInnerTexts()).map((t) => t.trim().split('/')[0]);
+  await table.getByLabel('Filter networks').fill('10.1.2.');
+  await expect(table.locator('tr[data-list-row]')).toHaveCount(4, { timeout: 20_000 });
+  const firstColumn = async () => (await table.locator('tr[data-list-row] td:first-child button strong').allInnerTexts()).map((t) => t.trim().split('/')[0]);
   expect(await firstColumn()).toEqual(['10.1.2.9', '10.1.2.20', '10.1.2.10', '10.1.2.100']);
   await table.getByRole('columnheader', { name: 'Network', exact: true }).getByRole('button').click();
   const order = await firstColumn();

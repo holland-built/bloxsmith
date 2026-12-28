@@ -11,10 +11,10 @@ function licenseWords(l) {
   if (l.state === 'error') return 'License information is unavailable'
   if (l.state === 'empty') return l.stale ? 'No licenses reported. The last check failed, so this is the list from before.' : 'No licenses reported'
   const bits = []
-  if (l.expired) bits.push(`${l.expired} expired`)
-  if (l.soon) bits.push(`${l.soon} expiring within 90 days`)
-  if (l.undated) bits.push(`${l.undated} without a valid expiration date`)
-  const words = bits.length ? bits.join(', ') : `No licenses expiring within 90 days (${l.total} total)`
+  if (l.expired) bits.push(`${l.expired.toLocaleString()} expired`)
+  if (l.soon) bits.push(`${l.soon.toLocaleString()} expiring within 90 days`)
+  if (l.undated) bits.push(`${l.undated.toLocaleString()} without a valid expiration date`)
+  const words = bits.length ? bits.join(', ') : `No licenses expiring within 90 days (${l.total.toLocaleString()} total)`
   return l.stale ? `${words}. The last check failed, so this is the list from before.` : words
 }
 

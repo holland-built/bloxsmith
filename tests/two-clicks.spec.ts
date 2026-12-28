@@ -63,16 +63,16 @@ const button = (at: Page | Locator, name: string) => at.getByRole('button', { na
 const box = (at: Page | Locator, name: string) => at.getByRole('textbox', { name, exact: true });
 const form = (page: Page) => page.locator('.inline-change');
 const openReturn = async (page: Page) => {
-  await button(page, `Actions for ${NET}`).click();
-  await page.getByRole('menuitem', { name: 'Return an IP' }).click();
+  await page.locator('.quick-nets tr[data-list-row]', { hasText: NET }).getByRole('button').click();
+  await button(page.locator('.group-details'), 'Return an IP').click();
 };
 
 test('a zone\'s records: 1 click from the zone list', async ({ page }) => {
   await world(page);
   await page.goto('/#dns');
-  // The name is the one way in: no second link beside it.
+  // The first problem's details already show the link to its records.
   await expect(page.locator('.quick-zones').getByText('View records')).toHaveCount(0);
-  await page.locator('.quick-zones').getByRole('link', { name: 'corp.example.com', exact: true }).click();
+  await page.locator('.quick-zones .group-details').getByRole('link', { name: 'See its records' }).click();
   await expect(page.locator('[data-record-row]')).toContainText('192.0.2.44');
   expect(await clicks(page)).toBe(1);
   // One short line, and the rest in a closed fold.
@@ -137,7 +137,7 @@ test('add another type of record: 2 clicks, and the arrow keys pick the type too
 for (const [from, at, n] of [['the zone\'s page', ZONE_AT, 2], ['the zone list', '/#dns', 3]] as const) {
   const openRow = async (page: Page) => {
     await page.goto(at);
-    if (at === '/#dns') await page.locator('.quick-zones').getByRole('link', { name: 'corp.example.com', exact: true }).click();
+    if (at === '/#dns') await page.locator('.quick-zones .group-details').getByRole('link', { name: 'See its records' }).click();
     const row = page.locator('[data-record-row]');
     await button(row, 'Edit or delete').click();
     await expect(row.getByLabel('Value')).toBeFocused();
@@ -212,8 +212,8 @@ test('another zone picked from a long list is checked again before Create can se
 test('reserve an IP: 2 clicks', async ({ page }) => {
   await world(page);
   await page.goto('/#network');
-  await button(page, `Actions for ${NET}`).click();
-  await page.getByRole('menuitem', { name: 'Reserve next free' }).click();
+  await page.locator('.quick-nets tr[data-list-row]', { hasText: NET }).getByRole('button').click();
+  await button(page.locator('.group-details'), 'Reserve an IP').click();
   await within(page, 2, button(form(page), 'Reserve'));
 });
 
@@ -221,7 +221,7 @@ test('return an IP: 2 clicks, in place under the row, worded from the check that
   const { sent } = await world(page);
   await page.goto('/#network');
   await openReturn(page);
-  await expect(page).toHaveURL(/#network$/);
+  await expect(page).toHaveURL(/#network\?row=ipam%2Fsubnet%2Fbaseline-3/);
   await expect(form(page).getByRole('heading')).toContainText(`Return an IP to ${NET}`);
   await expect(box(form(page), 'IP address')).toBeFocused();
   await expect(button(form(page), 'Return')).toBeDisabled();
@@ -233,7 +233,7 @@ test('return an IP: 2 clicks, in place under the row, worded from the check that
   expect(sent).toEqual([{ kind: 'address', id: PRINTER.id, dry: false, confirm: 'code-1', account: HERE }]);
   await button(form(page), 'Close').click();
   await expect(form(page)).toHaveCount(0);
-  await expect(button(page, `Actions for ${NET}`)).toBeFocused();
+  await expect(button(page.locator('.group-details'), 'Return an IP')).toBeFocused();
 });
 
 test('return an IP: another address in the box retires the check, and one not in use says so', async ({ page }) => {

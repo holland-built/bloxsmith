@@ -2,7 +2,6 @@ import { test, expect } from './fixtures';
 import type { Page } from '@playwright/test';
 import { dataPayload, FIXED_NOW, installBaselineWorld } from './page-fixtures';
 import { pickOption } from './pick-option';
-import { allPages, range } from './pager';
 import { expectStep, nextStep, pickNetwork, wizard } from './wizard-helpers';
 
 // DNS opens on failed lookups (2026-12-13, step 17): the names that failed most
@@ -20,7 +19,7 @@ const ZONES = [
   zone('never', 'never.example.', { ttl: null, neg_ttl: null, issues: null, anomaly: null }),
   zone('rev', '41.0.10.in-addr.arpa.', { neg_ttl: 7200, issues: ['High Neg-TTL'], anomaly: true }),
 ];
-const NAMES = [['printer.corp.example.', 900], ['db-old.corp.example.', 250], ['mail2.corp.example.', 40]] as const;
+const NAMES = [['printer.corp.example.', 900], ['db-old.db.example.', 250], ['mail2.mail.example.', 40]] as const;
 // A different total for each period, so an answer in the wrong place shows.
 const TOTALS: Record<string, number> = { today: 1290, yesterday: 2290, 'this week': 8290, 'last 30 days': 31290 };
 const failures = (w: string, more = {}) => ({
@@ -33,11 +32,12 @@ const BROKEN = { status: 'error', total: null, codes: { nxdomain: null, servfail
 const failed = (page: Page) => page.locator('[data-panel-id="dns-failed-lookups"]');
 const zones = (page: Page) => page.locator('[data-panel-id="dns-zones"]');
 const rows = (p: ReturnType<typeof failed>) => p.locator('[data-ev-row]');
-// The one list of zones (UX round 5): a row, its name, and what it sorts by.
 const zoneRows = (page: Page) => zones(page).locator('tbody tr[data-list-row]');
-const zoneNames = (page: Page) => zoneRows(page).locator('td:first-child > a');
+const zoneNames = (page: Page) => zoneRows(page).getByRole('button');
 const zoneRow = (page: Page, ...text: string[]) => text.reduce((l, hasText) => l.filter({ hasText }), zoneRows(page));
-const sortBy = (page: Page, name: string) => zones(page).getByRole('columnheader', { name, exact: true }).getByRole('button').click();
+const zoneDetails = (page: Page) => zones(page).locator('.group-details');
+const recordsLink = (page: Page) => zoneDetails(page).getByRole('link', { name: 'See its records' });
+const filterZones = (page: Page, text: string) => zones(page).getByLabel('Filter zones').fill(text);
 const otherLists = (page: Page) => page.getByRole('tab', { name: /^Other lists/ }).click();
 const detail = (p: ReturnType<typeof failed>) => p.getByRole('region', { name: / details$/ });
 const total = (page: Page) => failed(page).locator('[data-failed-total] dd');
@@ -61,7 +61,8 @@ async function world(page: Page, list: unknown[] = ZONES) {
 }
 async function open(page: Page, hash = '#dns') {
   await page.goto(`/${hash}`);
-  if (!hash.includes('issues=')) await expect(rows(failed(page)).first()).toBeVisible({ timeout: 20_000 });
+  if (hash.includes('failed=')) await expect(rows(failed(page)).first()).toBeVisible({ timeout: 20_000 });
+  else await expect(zones(page)).toBeVisible({ timeout: 20_000 });
 }
 test.beforeEach(() => { writes = []; reads = []; });
 // Reading, opening, filtering and previewing never change anything in Infoblox.
@@ -69,8 +70,8 @@ test.afterEach(() => expect(writes).toEqual([]));
 
 test('1 5: failed lookups lead, and the reasons are for the period, never for one name', async ({ page }) => {
   await world(page);
-  await open(page);
-  await expect(page.locator('[data-panel-id]').nth(1)).toHaveAttribute('data-panel-id', 'dns-failed-lookups');
+  await open(page, '#dns?failed=1');
+  await expect(page.locator('[role=tabpanel]:visible [data-panel-id]').first()).toHaveAttribute('data-panel-id', 'dns-failed-lookups');
   await expect(rows(failed(page)).locator('.ev-name')).toHaveText(NAMES.map(([n]) => n));
   await expect(rows(failed(page)).locator('.ev-number')).toHaveText(['900', '250', '40']);
   await expect(failed(page).locator('[data-failed-summary]')).toHaveText('1,290 failed · 1,200 said “Name not found”');
@@ -92,7 +93,7 @@ test('2: each period shows its own numbers, and a late answer for an old one is 
   await world(page);
   let slow: (() => void) | null = null;
   await page.route('**/api/csp/dns-failures?window=yesterday*', async (r) => { await new Promise<void>((go) => { slow = go; }); await r.fulfill(json(failures('yesterday'))).catch(() => {}); });
-  await open(page);
+  await open(page, '#dns?failed=1');
   await expect(total(page)).toHaveText('1,290');
   const time = failed(page).getByLabel('Time window');
   await pickOption(time, 'yesterday');
@@ -114,7 +115,7 @@ test('A F: a failed read is never a zero, keeps the last numbers with their time
   await page.clock.install({ time: FIXED_NOW });
   let down = false;
   await page.route('**/api/csp/dns-failures*', (r) => (down ? r.fulfill(json({ ...failures('today'), ...BROKEN })) : r.fallback()));
-  await open(page);
+  await open(page, '#dns?failed=1');
   await expect(failed(page).locator('[data-failed-checked]')).toHaveText('Last checked: Today, 7:00 AM');
   down = true;
   await page.clock.runFor(61_000);
@@ -135,7 +136,7 @@ test('A F: a failed read is never a zero, keeps the last numbers with their time
 test('A: when only the names failed, the totals stay and the names say not checked', async ({ page }) => {
   await world(page);
   await page.route('**/api/csp/dns-failures*', (r) => r.fulfill(json(failures('today', { names: null, names_status: 'error' }))));
-  await page.goto('/#dns');
+  await page.goto('/#dns?failed=1');
   await expect(total(page)).toHaveText('1,290');
   await expect(failed(page).locator('[data-failed-names]')).toContainText('not checked');
   await expect(failed(page).getByRole('button', { name: 'Try again' })).toBeVisible();
@@ -144,7 +145,7 @@ test('A: when only the names failed, the totals stay and the names say not check
 test('H: a refused read says permission is missing and offers no Try again', async ({ page }) => {
   await world(page);
   await page.route('**/api/csp/dns-failures*', (r) => r.fulfill(json({ error: 'Infoblox said no (403)' }, 403)));
-  await page.goto('/#dns');
+  await page.goto('/#dns?failed=1');
   await expect(failed(page).locator('[data-panel-failed]')).toContainText(/permission/i, { timeout: 20_000 });
   await expect(failed(page).locator('[data-panel-failed]')).toContainText('Settings');
   await expect(failed(page).getByRole('button', { name: 'Try again' })).toHaveCount(0);
@@ -155,12 +156,12 @@ test('C: a name that drops out of the top names stays open and says so', async (
   await page.clock.install({ time: FIXED_NOW });
   let names = NAMES.map(([name, count]) => ({ name, count }));
   await page.route('**/api/csp/dns-failures*', (r) => r.fulfill(json(failures('today', { names }))));
-  await open(page);
+  await open(page, '#dns?failed=1');
   await rows(failed(page)).nth(1).click();
-  names = names.filter((n) => n.name !== 'db-old.corp.example.');
+  names = names.filter((n) => n.name !== 'db-old.db.example.');
   await page.clock.runFor(61_000);
-  await expect(failed(page).locator('[data-row-left]')).toContainText('db-old.corp.example. is no longer', { timeout: 20_000 });
-  await expect(detail(failed(page)).getByRole('heading', { name: 'db-old.corp.example.' })).toBeVisible();
+  await expect(failed(page).locator('[data-row-left]')).toContainText('db-old.db.example. is no longer', { timeout: 20_000 });
+  await expect(detail(failed(page)).getByRole('heading', { name: 'db-old.db.example.' })).toBeVisible();
   await expect(failed(page).locator('[data-failed-name]')).toContainText('250 failed lookups when last listed');
   await rows(failed(page)).first().click();
   await expect(failed(page).locator('[data-row-left]')).toHaveCount(0);
@@ -170,88 +171,85 @@ test('C: a name that drops out of the top names stays open and says so', async (
 test('3 4 DNS-12 DNS-13: the same name in two views is two rows, and each opens its own records', async ({ page }) => {
   await world(page);
   await open(page);
+  await filterZones(page, 'lab');
   await expect(zoneRow(page, 'lab.example')).toHaveCount(2);
   for (const [view, id] of [['outside', 'out'], ['inside', 'in']]) {
     const row = zoneRow(page, 'lab.example', view);
     await expect(row).toHaveCount(1);
-    const href = new URLSearchParams((await row.getByRole('link', { name: 'lab.example', exact: true }).getAttribute('href'))!.split('?')[1]);
+    await row.getByRole('button').click();
+    const href = new URLSearchParams((await recordsLink(page).getAttribute('href'))!.split('?')[1]);
     expect([href.get('kind'), href.get('q'), href.get('id')]).toEqual(['zone', 'lab.example.', `dns/auth_zone/${id}`]);
   }
   // Comparing starts at the first zone of the list that is in two views.
   await zones(page).getByRole('button', { name: 'Compare views' }).click();
   await expect(zones(page).getByLabel('First view')).toHaveValue('dns/auth_zone/in');
   await expect(zones(page).getByLabel('Second view')).toHaveValue('dns/auth_zone/out');
-  // Sort both ways, then keep one view.
-  await expect(zoneNames(page).first()).toHaveText('41.0.10.in-addr.arpa');
-  await sortBy(page, 'Cache time');
-  await expect(zoneNames(page).first()).toHaveText('shop.example');
-  await expect(zoneNames(page).last()).toHaveText('never.example');
-  await sortBy(page, 'Cache time');
-  await expect(zoneNames(page).nth(4)).toHaveText('shop.example');
-  await expect(zoneNames(page).last()).toHaveText('never.example');
-  await sortBy(page, 'Zone');
-  await expect(zoneNames(page).first()).toHaveText('41.0.10.in-addr.arpa');
-  await sortBy(page, 'Zone');
-  await expect(zoneNames(page).first()).toHaveText('shop.example');
-  await sortBy(page, 'View');
-  await sortBy(page, 'View');
-  await expect(zoneRows(page).first()).toContainText('outside');
-  await sortBy(page, 'State');
-  await expect(zoneRows(page).first()).toContainText('Remembers "not found" too long');
-  await sortBy(page, 'State');
-  await expect(zoneRows(page).first()).toContainText('Fine');
-  await pickOption(zones(page).getByLabel('Filter by DNS view or cloud'), 'view:outside');
-  await expect(zoneNames(page)).toHaveText(['lab.example']);
+  await pickOption(zones(page).getByLabel('Group by'), 'view');
+  for (const name of ['inside', 'outside']) {
+    await expect(zones(page).getByRole('button', { name, exact: true })).toHaveAttribute('aria-expanded', 'true');
+  }
+  await filterZones(page, 'outside');
+  await expect(zoneNames(page)).toContainText(['lab.example']);
+  await expect(zoneRows(page)).toHaveCount(1);
 });
 
 test('a cloud zone names its cloud, and the list keeps to one cloud', async ({ page }) => {
   await world(page, [...ZONES, zone('aws', 'web.example.', { cloud: 'AWS', cloud_detail: 'Route 53' })]);
   await open(page);
-  await expect(zoneRow(page, 'web.example')).toContainText('AWS');
-  await pickOption(zones(page).getByLabel('Filter by DNS view or cloud'), 'cloud:AWS');
-  await expect(zoneNames(page)).toHaveText(['web.example']);
-  await expect(page).toHaveURL(/#dns\?cloud=AWS$/);
+  await pickOption(zones(page).getByLabel('Group by'), 'cloud');
+  await zones(page).getByRole('button', { name: 'AWS', exact: true }).click();
+  await zoneRow(page, 'web.example').getByRole('button').click();
+  await expect(zoneDetails(page)).toContainText('AWS');
+  await filterZones(page, 'AWS');
+  await expect(zoneRows(page)).toHaveCount(1);
+  await expect(zoneNames(page)).toContainText('web.example');
 });
 
 test('DNS-12 B: every one of 60 zones can be reached and found by name, and the count follows', async ({ page }) => {
   await world(page, Array.from({ length: 60 }, (_, i) => zone(`z${i}`, `z${String(i).padStart(2, '0')}.example.`, i === 59 ? { view: 'outside' } : {})));
   await open(page);
-  await expect(range(zones(page))).toHaveText('1 to 12 of 60 zones');
-  expect(await allPages(zones(page), zoneNames(page))).toEqual(Array.from({ length: 60 }, (_, i) => `z${String(i).padStart(2, '0')}.example`));
+  await expect(zones(page).locator('.zone-bar')).toContainText('60 zones');
+  await filterZones(page, 'example');
+  const more = zones(page).getByRole('button', { name: /^Show .* more/ });
+  await expect(zoneRows(page).first()).toBeVisible();
+  for (let n = 0; n < 60 && await more.count(); n++) await more.first().click();
+  await expect(zoneNames(page)).toHaveCount(60);
+  await expect(zoneNames(page)).toContainText(Array.from({ length: 60 }, (_, i) => `z${String(i).padStart(2, '0')}.example`));
   const find = zones(page).getByLabel('Filter zones');
   await find.fill('z41');
-  await expect(zoneNames(page)).toHaveText(['z41.example']);
+  await expect(zoneNames(page)).toContainText(['z41.example']);
   await expect(zones(page).locator('.zone-bar')).toContainText('1 zone');
   await find.fill('outside');
-  await expect(zoneNames(page)).toHaveText(['z59.example']);
+  await expect(zoneNames(page)).toContainText(['z59.example']);
   await find.fill('nothing like it');
   await expect(zoneRows(page)).toHaveCount(0);
   await expect(zones(page)).not.toContainText('No DNS zones found');
 });
 
-// A zone's name opens its records (it was a View records link beside it).
+// The records link uses the selected zone's ID.
 const itemZone = (page: Page) => page.route('**/api/item/zone?*', (r) => { const z = ZONES.find((x) => x.id === new URL(r.request().url()).searchParams.get('id'))!; return r.fulfill(json({ availability: 'ok', offset: 0, rows: [{ ...z, view_name: z.view }] })); });
-test('A zone name opens the records of that zone in its own view in one press, and Back returns to the filtered list', async ({ page }) => {
+test('A selected zone opens its records in its own view, and Back returns to the filtered list', async ({ page }) => {
   await world(page);
   await page.route('**/api/dns/zones*', (r) => r.fulfill(json({ views: [], zones: ZONES.map((z) => ({ id: z.id, fqdn: z.fqdn, view: z.view })) })));
   await page.route('**/api/dns/records*', (r) => r.fulfill(json({ records: [] })));
   await itemZone(page);
   await open(page);
   await zones(page).getByLabel('Filter zones').fill('lab');
-  await sortBy(page, 'View');
-  await sortBy(page, 'View');
+  await pickOption(zones(page).getByLabel('Group by'), 'view');
   await expect(zoneNames(page)).toHaveCount(2);
-  await zoneRow(page, 'outside').getByRole('link').first().click();
+  await zoneRow(page, 'lab.example', 'outside').getByRole('button').click();
+  await recordsLink(page).click();
   await expect(page.locator('[data-zone-line]')).toContainText('outside');
   await expect(page.getByRole('region', { name: 'Records', exact: true })).toBeVisible();
   await expect.poll(() => reads.filter((r) => r.startsWith('/api/dns/records')).map((r) => new URLSearchParams(r.split('?')[1]).get('zone'))).toContain('dns/auth_zone/out');
   await page.goBack();
   await expect(zones(page).getByLabel('Filter zones')).toHaveValue('lab', { timeout: 20_000 });
   await expect(zoneNames(page)).toHaveCount(2);
-  await expect(zoneRows(page).first()).toContainText('outside');
+  await expect(zones(page).getByLabel('Group by')).toHaveValue('view');
+  await expect(zoneRows(page).and(page.locator('[aria-current]'))).toContainText('outside');
 });
 
-test('4: task 10 previews the exact record in four presses from Overview, for the zone that was picked', async ({ page }) => {
+test('4: task 10 previews the exact record in five presses after filtering from Overview, for the zone that was picked', async ({ page }) => {
   await world(page);
   const asked: string[] = []; const sent: Record<string, unknown>[] = [];
   await page.route('**/api/dns/zones*', (r) => r.fulfill(json({ views: [], zones: ZONES.map((z) => ({ id: z.id, fqdn: z.fqdn, view: z.view })) })));
@@ -261,13 +259,15 @@ test('4: task 10 previews the exact record in four presses from Overview, for th
   let presses = 0;
   const go = async (on: ReturnType<Page['locator']>) => { await on.click(); presses += 1; };
   await go(page.locator('.calm-side a[href="#dns"]').first());
-  await go(zoneRow(page, 'lab.example', 'outside').getByRole('link').first());
+  await filterZones(page, 'lab');
+  await go(zoneRow(page, 'lab.example', 'outside').getByRole('button'));
+  await go(recordsLink(page));
   await go(page.getByRole('button', { name: 'Edit or delete', exact: true }).first());
   const value = page.getByLabel('Value', { exact: true }).first();
   await expect(value).toBeFocused(); // no press into the box is needed
   await page.keyboard.type('192.0.2.20');
   await go(page.getByRole('button', { name: 'Preview', exact: true }).first());
-  expect(presses).toBe(4);
+  expect(presses).toBe(5);
   await expect.poll(() => sent.length).toBe(1);
   expect(JSON.stringify(sent[0])).toMatch(/dry/); // a preview only
   expect(sent[0]).toMatchObject({ id: 'dns/record/www', value: '192.0.2.20' });
@@ -281,7 +281,8 @@ test('4: a reverse zone opens its own records', async ({ page }) => {
   await page.route('**/api/dns/records*', (r) => r.fulfill(json({ records: [] })));
   await itemZone(page);
   await open(page);
-  await zoneRow(page, '41.0.10.in-addr.arpa').getByRole('link').first().click();
+  await zoneRow(page, '10.0.41.0/24').getByRole('button').click();
+  await recordsLink(page).click();
   await expect.poll(() => reads.filter((r) => r.startsWith('/api/dns/records')).map((r) => new URLSearchParams(r.split('?')[1]).get('zone'))).toContain('dns/auth_zone/rev');
   // Records in it are PTR, so that is the type its form starts on.
   await page.getByRole('button', { name: 'Add a DNS record', exact: true }).click();
@@ -308,7 +309,7 @@ test('6: Compare views that is open stays open, with its pick, through a refresh
   down = true;
   await page.clock.runFor(31_000);
   await expect(zones(page).locator('[data-list-old]')).toContainText("Couldn't refresh. These numbers are from today, 7:0", { timeout: 20_000 });
-  await expect(zoneRows(page)).toHaveCount(ZONES.length);
+  await expect(zones(page).locator('.zone-bar')).toContainText('6 zones');
   await same();
 });
 
@@ -320,20 +321,23 @@ test('7 G: a filter link lands every time, also pressed twice, and Clear filter 
     await otherLists(page);
     await kind.click();
     await expect(page).toHaveURL(/#dns\?issues=TTL%20Too%20Low$/);
-    await expect(zoneNames(page)).toHaveText(['shop.example']);
+    await expect(zoneNames(page)).toHaveCount(1);
+    await expect(zoneNames(page)).toContainText(['shop.example']);
     await expect(zones(page)).toBeInViewport();
     await expect(page.getByRole('tab', { name: /^Zones/ })).toHaveAttribute('aria-selected', 'true');
   }
   await zones(page).getByRole('button', { name: 'Clear filter' }).click();
   await expect(page).toHaveURL(/#dns$/);
-  await expect(zoneRows(page)).toHaveCount(ZONES.length);
+  await expect(zones(page).locator('.zone-bar')).toContainText('6 zones');
   await page.goBack();
   await expect(zoneRows(page)).toHaveCount(1);
-  for (const [hash, names] of [['issues=1', ['41.0.10.in-addr.arpa', 'shop.example']], ['issues=High%20Neg-TTL', ['41.0.10.in-addr.arpa']], ['issues=dnssec', ['other.example']],
+  for (const [hash, names] of [['issues=1', ['10.0.41.0/24', 'shop.example']], ['issues=High%20Neg-TTL', ['10.0.41.0/24']], ['issues=dnssec', ['other.example']],
     ['find=shop', ['shop.example']], ['view=outside', ['lab.example']]] as const) {
     await page.goto('about:blank');
     await page.goto(`/#dns?${hash}`);
-    await expect(zoneNames(page), hash).toHaveText([...names], { timeout: 20_000 });
+    if (hash === 'view=outside') await filterZones(page, 'lab');
+    await expect(zones(page).locator('.zone-bar')).toContainText(names.length + ' zone');
+    await expect(zoneNames(page), hash).toContainText([...names], { timeout: 20_000 });
   }
 });
 
@@ -341,10 +345,13 @@ test('8 B: zone problems keep reverse, unusual and not checked apart, and their 
   await world(page);
   await open(page);
   await expect(zones(page).locator('.zone-bar')).toContainText(`${ZONES.length} zones`);
-  await expect(zoneRow(page, 'never.example')).toContainText('Not checked');
-  await expect(zoneRow(page, 'never.example')).toContainText('Not set');
-  await expect(zoneRow(page, 'never.example')).not.toContainText('Fine');
+  await filterZones(page, 'never');
+  await zoneRow(page, 'never.example').first().getByRole('button').click();
+  await expect(zoneDetails(page)).toContainText('Not checked');
+  await expect(zoneDetails(page)).toContainText('Not set');
+  await expect(zoneDetails(page)).not.toContainText('Fine');
   await otherLists(page);
+
   const kpis = page.locator('[data-panel-id="dns-zone-kpis"]');
   for (const words of ['Forward5', 'Reverse1', 'Unusual settings2', 'Not checked1']) await expect(kpis).toContainText(words);
 });
@@ -380,9 +387,13 @@ test('R1: after an account switch whose read fails, nothing of the old account i
   let answer: 'old' | 'down' | 'same' = 'old';
   for (const url of ['**/api/data*', '**/api/csp/dns-failures*', '**/api/csp/dnssec*']) await page.route(url, (r) => (answer === 'down' ? r.fulfill(json({ error: 'x' }, 500)) : r.fallback()));
   await open(page);
+  await page.getByRole('tab', { name: /^Traffic/ }).click();
+  await expect(rows(failed(page))).toHaveCount(NAMES.length);
+  await page.getByRole('tab', { name: /^Zones/ }).click();
   await otherLists(page);
   await page.getByRole('tab', { name: /^Zones/ }).click();
-  await expect(zoneRows(page)).toHaveCount(ZONES.length);
+  await expect(zones(page).locator('.zone-bar')).toContainText('6 zones');
+  await expect(recordsLink(page)).toBeVisible();
   const tile = page.locator('[data-dns-summary]');
   await expect(tile).toContainText('of 5');
   answer = 'down';
@@ -406,7 +417,7 @@ test('R1: after an account switch whose read fails, nothing of the old account i
   // The new account may hold the very same answer: it is still shown.
   answer = 'same';
   await page.clock.runFor(62_000);
-  await expect(zoneRows(page)).toHaveCount(ZONES.length, { timeout: 20_000 });
+  await expect(zones(page).locator('.zone-bar')).toContainText('6 zones', { timeout: 20_000 });
   await expect(rows(failed(page))).toHaveCount(NAMES.length);
 });
 
@@ -414,9 +425,12 @@ test('R1: an account whose answer is the same as the last one is not left on Che
   await world(page);
   await page.clock.install({ time: FIXED_NOW });
   await open(page);
+  await page.getByRole('tab', { name: /^Traffic/ }).click();
+  await expect(rows(failed(page))).toHaveCount(NAMES.length);
+  await page.getByRole('tab', { name: /^Zones/ }).click();
   // The failure feed can arrive before inventory. Establish the first
   // account's rows and hold the next answer until the old ones are gone.
-  await expect(zoneRows(page)).toHaveCount(ZONES.length);
+  await expect(zones(page).locator('.zone-bar')).toContainText('6 zones');
   let release!: () => void;
   const held = new Promise<void>(resolve => { release = resolve; });
   await page.route('**/api/data*', async route => { await held; await route.fallback(); });
@@ -427,7 +441,7 @@ test('R1: an account whose answer is the same as the last one is not left on Che
     release();
   }
   await page.clock.runFor(62_000);
-  await expect(zoneRows(page)).toHaveCount(ZONES.length, { timeout: 20_000 });
+  await expect(zones(page).locator('.zone-bar')).toContainText('6 zones', { timeout: 20_000 });
   await expect(rows(failed(page))).toHaveCount(NAMES.length);
 });
 
@@ -441,19 +455,22 @@ test('R2: an account switch closes Compare views', async ({ page }) => {
 });
 
 
-test('R3: Back from a zone keeps the page, the sort and the zone on screen', async ({ page }) => {
+test('R3: Back from a zone keeps the expanded group and the zone on screen', async ({ page }) => {
   await world(page, MANY);
   await open(page);
-  await sortBy(page, 'Zone');
-  await sortBy(page, 'Zone');
-  await expect(zoneNames(page).first()).toHaveText('zone-59.example');
-  await zones(page).getByRole('button', { name: 'Next', exact: true }).click();
-  await zoneNames(page).nth(10).click();
-  await expect(failed(page)).toHaveCount(0);
+  await expect(zoneRows(page)).toHaveCount(3);
+  await zones(page).getByRole('button', { name: 'Show 25 more' }).click();
+  await expect(zoneRows(page)).toHaveCount(28);
+  const selected = zoneRow(page, 'zone-22.example').getByRole('button');
+  await selected.click();
+  await recordsLink(page).click();
+  await expect(page).toHaveURL(/#dossier\?kind=zone/);
+  // Back is pressed on the zone's own page, once it has taken the list's place.
+  await expect(zones(page)).toHaveCount(0);
   await page.goBack();
-  await expect(range(zones(page))).toHaveText('13 to 24 of 60 zones', { timeout: 20_000 });
-  await expect(zoneNames(page).first()).toHaveText('zone-47.example');
-  await expect(zoneNames(page).nth(10)).toBeInViewport();
+  await expect(zoneRows(page)).toHaveCount(28, { timeout: 20_000 });
+  await expect(selected).toHaveAttribute('aria-expanded', 'true');
+  await expect(selected).toBeInViewport();
 });
 
 test('R4: zones cut at the limit are never read as the whole list', async ({ page }) => {
@@ -483,7 +500,7 @@ test('R5: a failed refresh is said on Zone problems, Zone signing and the zones 
   let down = false;
   for (const url of ['**/api/data*', '**/api/csp/dnssec*']) await page.route(url, (r) => (down ? r.fulfill(json({ error: 'x' }, 500)) : r.fallback()));
   await open(page, '#dns?issues=dnssec');
-  await expect(zoneNames(page)).toHaveText(['other.example']);
+  await expect(zoneNames(page)).toContainText(['other.example']);
   await otherLists(page);
   const said = "Couldn't refresh. These numbers are from today, 7:0";
   const panels = [zones(page), page.locator('[data-panel-id="dns-zone-kpis"]'), page.locator('[data-panel-id="dns-dnssec-health"]')];
@@ -515,10 +532,10 @@ test('R7: the same zone name in two views says its view in Edit DNS record', asy
 
 test('R8: the chosen failed lookup order survives a menu switch', async ({ page }) => {
   await world(page);
-  await open(page);
+  await open(page, '#dns?failed=1');
   await pickOption(failed(page).getByLabel('Sort by'), 'name:asc');
-  await expect(rows(failed(page)).locator('.ev-name')).toHaveText(['db-old.corp.example.', 'mail2.corp.example.', 'printer.corp.example.']);
-  await expect(rows(failed(page)).locator('.ev-name')).toHaveText(['db-old.corp.example.', 'mail2.corp.example.', 'printer.corp.example.']);
+  await expect(rows(failed(page)).locator('.ev-name')).toHaveText(['db-old.db.example.', 'mail2.mail.example.', 'printer.corp.example.']);
+  await expect(rows(failed(page)).locator('.ev-name')).toHaveText(['db-old.db.example.', 'mail2.mail.example.', 'printer.corp.example.']);
   await expect(failed(page).getByLabel('Sort by')).toHaveValue('name:asc');
 });
 
@@ -610,7 +627,7 @@ test.describe('page tabs', () => {
     await page.goto('/#overview');
     await expect(page.locator('[data-verdict]')).toHaveAttribute('data-verdict', 'need');
     const link = page.locator('[data-problem="dns-lookups-failed"] a[href^="#dns"]');
-    if (!await link.count()) await page.locator('.ov-more').click();
+    await page.locator('[data-problem="dns-lookups-failed"] button[aria-expanded]').first().click();
     await link.click();
     await expect(rows(failed(page)).first()).toContainText('printer.corp.example.');
     await expect(rows(failed(page)).first()).toBeInViewport();
@@ -621,10 +638,10 @@ test.describe('page tabs', () => {
 
 test('J: the lists work from the keyboard', async ({ page }) => {
   await world(page);
-  await open(page);
+  await open(page, '#dns?failed=1');
   await rows(failed(page)).nth(2).focus();
   await page.keyboard.press('Enter');
-  await expect(detail(failed(page)).getByRole('heading', { name: 'mail2.corp.example.' })).toBeFocused();
+  await expect(detail(failed(page)).getByRole('heading', { name: 'mail2.mail.example.' })).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(rows(failed(page)).nth(2)).toBeFocused();
   expect(await rows(failed(page)).nth(2).evaluate((el) => getComputedStyle(el).outlineStyle)).toBe('solid');
@@ -643,9 +660,10 @@ for (const theme of ['light', 'dark'] as const) test(`J: no sideways scroll, 4.5
     await noSideways(page);
   }
   await page.setViewportSize({ width: 1024, height: 900 });
+  await page.getByRole('tab', { name: /^Traffic/ }).click();
   await rows(failed(page)).first().click();
   await expect(failed(page).locator('[data-failed-reasons]')).toBeVisible();
-  const bad = await page.evaluate(() => {
+  const checkContrast = () => page.evaluate(() => {
     const scope = [...document.querySelectorAll('.dns-list, .quick-zones')];
     const c = document.createElement('canvas').getContext('2d', { willReadFrequently: true })!;
     const px = (v: string) => { c.clearRect(0, 0, 1, 1); c.fillStyle = v; c.fillRect(0, 0, 1, 1); return [...c.getImageData(0, 0, 1, 1).data]; };
@@ -664,7 +682,9 @@ for (const theme of ['light', 'dark'] as const) test(`J: no sideways scroll, 4.5
     }
     return out;
   });
-  expect(bad).toEqual([]);
+  expect(await checkContrast()).toEqual([]);
+  await page.getByRole('tab', { name: /^Zones/ }).click();
+  expect(await checkContrast()).toEqual([]);
   await ctx.close();
 });
 
@@ -681,4 +701,34 @@ if (process.env.SHOTS) for (const theme of ['light', 'dark']) for (const width o
   await zones(page).getByRole('button', { name: 'Compare views' }).scrollIntoViewIfNeeded({ timeout: 2000 }).catch(() => {});
   await page.waitForTimeout(400);
   await page.screenshot({ path: info.outputPath(`-${theme}-${width}-zone.png`) });
+});
+
+test('Traffic folds related failed names and keeps each count', async ({ page }) => {
+  await world(page);
+  const names = [{ name: 'one.corp.example.', count: 410 }, { name: 'two.corp.example.', count: 52 }];
+  await page.route('**/api/csp/dns-failures*', r => r.fulfill(json(failures('today', { names }))));
+  await open(page);
+  await expect(failed(page)).toHaveCount(0);
+  await page.getByRole('tab', { name: /^Traffic/ }).click();
+  await expect(rows(failed(page))).toHaveCount(1);
+  await expect(rows(failed(page))).toContainText('corp.example');
+  await expect(rows(failed(page)).locator('.ev-number')).toHaveText('462');
+  const children = failed(page).locator('.ev-rows ul li');
+  await expect(children.first()).toBeHidden();
+  await failed(page).getByRole('button', { name: '2 names under corp.example' }).click();
+  await expect(children.first()).toBeVisible();
+  await expect(children).toHaveText(['one.corp.example.410', 'two.corp.example.52']);
+});
+
+test('Zone signing resolves views and hides unknown resource paths', async ({ page }) => {
+  await world(page);
+  await page.route('**/api/data*', r => r.fulfill(json({ ...dataPayload(), dnsViews: [{ id: 'dns/view/123', name: 'Office' }] })));
+  const rows = ['dns/view/123', 'dns/view/456'].map((view, i) => zone(String(i), 'site' + i + '.com.', { view, public_name: true, dnssec_status: 'UNSIGNED' }));
+  await page.route('**/api/csp/dnssec*', r => r.fulfill(json({ status: 'ok', rows })));
+  await open(page);
+  await otherLists(page);
+  const panel = page.locator('[data-panel-id="dns-dnssec-health"]');
+  await expect(panel).toContainText('Office');
+  await expect(panel).toContainText('View not known');
+  await expect(panel).not.toContainText('dns/view/');
 });

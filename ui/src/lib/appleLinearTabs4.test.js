@@ -40,13 +40,10 @@ test('Assets keeps selected and hovered rows visible and uses role corners', () 
   assert.match(jsx, /rowStyle=[^\n]+background: 'var\(--color-pick-bg\)'/)
 })
 
-test('Incidents uses neutral selection, role pills, and one drawer shadow', () => {
-  const css = read('tabs/Incidents.css')
-  const jsx = read('tabs/Incidents.jsx')
+test('Suggested actions use one drawer shadow', () => {
+  const css = read('tabs/SuggestedActions.css')
+  const jsx = read('tabs/SuggestedActions.jsx')
   assert.doesNotMatch(css, /border-radius:\s*\d/)
-  assert.match(css, /\.inc-chip\[aria-pressed="true"\]\s*\{ background: var\(--color-pick-bg\); border-color: var\(--color-border\)/)
-  assert.match(jsx, /className="inc-chip rounded-full"/)
-  assert.match(jsx, /inc-state rounded-full/)
   // The action drawer's shell is the Astryx Drawer now; its one shadow lives
   // with the shell's appearance in ax/Dialog.css.
   assert.match(jsx, /<Drawer appearance="action"/)

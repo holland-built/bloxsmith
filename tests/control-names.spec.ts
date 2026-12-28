@@ -33,7 +33,7 @@ import { installBaselineWorld } from './page-fixtures';
 // that was already sitting there looking like a label.
 
 const TABS = [
-  'overview', 'daily', 'network', 'dns', 'security', 'infra', 'incidents',
+  'overview', 'network', 'dns', 'security', 'infra', 'incidents',
   'audit', 'assets', 'automate?job=ip&more=1', 'automate', 'automate?job=dns&more=1', 'changes', 'automate?job=edit', 'ai',
   // Risky names, and Charts on Reports: two more pages that carry controls.
   'protected-names', 'chart',
@@ -45,15 +45,13 @@ const TABS = [
 // holding 20 inputs cleared a floor of "more than 20". Counted on the right
 // page, the two pages added above take the sweep to 22.
 const HEADING: Record<string, string> = {
-  overview: 'Overview', daily: 'Overview', network: 'Addresses', dns: 'DNS', security: 'Security', infra: 'Servers',
+  overview: 'Overview', network: 'Addresses', dns: 'DNS', security: 'Security', infra: 'Servers',
   incidents: 'Overview', audit: 'History', assets: 'Devices', 'automate?job=ip&more=1': 'Reserve an IP',
   automate: 'Make a change', 'automate?job=dns&more=1': 'Add a DNS record', changes: 'History', 'automate?job=edit': 'Create or edit an item',
   ai: 'Ask AI', 'protected-names': 'Risky names', chart: 'Charts',
 };
 // What three addresses open inside the page their heading names.
 const INSIDE: Record<string, string> = {
-  daily: '[data-panel-id="daily-open-issues"]',
-  incidents: '[data-panel-id="incidents-triage"] input',
   audit: '[data-panel-id="audit-log"] input',
 };
 async function openTab(page: import('@playwright/test').Page, tab: string) {
@@ -174,7 +172,7 @@ async function settle(page: import('@playwright/test').Page) {
 // Overview and Ask AI are not here: neither has a select or input of its own.
 // The one that used to be counted on them was the bottom line's refresh list,
 // which every page had; it is a menu in the top bar now.
-const MUST_RENDER_CONTROLS = ['network', 'security', 'infra', 'incidents', 'audit'];
+const MUST_RENDER_CONTROLS = ['network', 'security', 'infra', 'audit'];
 
 type Finding = { tab: string; kind: string; detail: string };
 
@@ -258,6 +256,24 @@ test('a clickable table row is announced by its own first column', async ({ page
   for (const tab of TABS) {
     await page.goto(`/#${tab}`);
     await settle(page);
+    // The grouped lists use the visible first cell as the button name.
+    const buttons = page.locator('tr[data-list-row] > td:first-child > button:visible, [data-problem] th > button:visible');
+    for (const table of await page.locator('table').filter({ has: buttons }).all()) {
+      const labels = [];
+      for (const button of await table.locator(buttons).all()) {
+        const text = await button.evaluate(el => {
+          const copy = el.cloneNode(true) as HTMLElement;
+          copy.querySelectorAll('[aria-hidden=true]').forEach(node => node.remove());
+          return copy.textContent!.trim();
+        });
+        expect(text).not.toBe('');
+        await expect(button).toHaveAccessibleName(text);
+        labels.push(text);
+      }
+      if (labels.length > 1) expect(new Set(labels).size).toBeGreaterThan(1);
+      tablesSeen++;
+      rowsSeen += labels.length;
+    }
     const res = await page.evaluate(() => {
       const out: { panel: string; rows: number; distinct: number; sample: string; mismatched: { label: string; cells: string }[] }[] = [];
       document.querySelectorAll('table').forEach((table, i) => {
@@ -430,7 +446,8 @@ test('the contrast reader measures a tinted button as painted, and still catches
   await page.reload();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
   await page.evaluate(installContrastReader);
-  const viewHosts = page.locator('[data-problem] a .ov-go').filter({ hasText: /^Open server$/ }).first();
+  await page.locator('[data-problem*="kind=server"] button').first().click();
+  const viewHosts = page.locator('[data-problem*="kind=server"] a[href*="kind=server"]').first();
   await expect(viewHosts).toBeVisible({ timeout: 20_000 });
 
   const read = await viewHosts.evaluate((real) => {

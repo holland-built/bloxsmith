@@ -19,7 +19,7 @@ test('Servers and both DNS visits draw before another slow answer could arrive',
       reads.push(route.request().method() + ' ' + path);
       await new Promise(resolve => setTimeout(resolve, slow));
       await route.fulfill({ json: path === hosts ? HOST_TRIAGE : {
-        zones: [{ id: 'z', fqdn: 'warm.example.test.', view: 'default', issues: [], ttl: 300 }],
+        zones: [{ id: 'z', fqdn: 'warm.example.test.', view: 'default', issues: ['TTL Too Low'], anomaly: true, ttl: 30 }],
         _meta: { zones: 'ok' }, _cut: { zones: 1 },
       } });
       answered.push(path);

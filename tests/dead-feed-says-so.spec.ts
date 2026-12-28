@@ -1,3 +1,4 @@
+import { openOverviewDetails } from './overview-details';
 import type { Page, Route } from '@playwright/test';
 import { test, expect } from './fixtures';
 import { installBaselineWorld } from './page-fixtures';
@@ -29,18 +30,19 @@ test('DNS: a dead query-volume feed says so, and does not say "no data"', async 
   await expect(page.locator('[data-panel-id="dns-query-volume-7d"]').getByText(/^(No .* (found|yet|in this period)|Nothing to show|No rows to show)$/i)).toHaveCount(0);
 });
 
-test('Incidents: a dead incidents feed says so in the triage panel', async ({ page }) => {
+test('Incidents: a dead incidents feed says so in Needs a look', async ({ page }) => {
   await page.route('**/api/incidents*', dead);
   await page.goto('/#incidents');
-  const block = unavailable(page, 'incidents-triage');
+  const block = page.getByRole('region', { name: 'Needs a look' });
   await expect(block).toBeVisible({ timeout: 20_000 });
-  await expect(block).toContainText("Couldn't load Incidents information");
+  await expect(block).toContainText("Problem list not checked");
   await expect(page.getByText('failed to load incidents')).toHaveCount(0);
 });
 
 test('Incidents: a dead actions feed says so in both panels that read it', async ({ page }) => {
   await page.route('**/api/actions*', dead);
   await page.goto('/#incidents');
+  await openOverviewDetails(page);
   // Each panel names itself (GUI audit C10: Action volume used to borrow
   // Suggested actions' name).
   for (const [id, label] of [['incidents-soc-queue', "Couldn't load Suggested actions"], ['incidents-action-volume', "Couldn't load Action volume"]]) {

@@ -26,7 +26,7 @@ test.beforeEach(async ({ page }) => {
 });
 
 // Every tab that lays its panels out in a CardGrid and holds a table.
-const TABS = ['overview', 'daily', 'security', 'incidents'];
+const TABS = ['overview', 'security', 'incidents'];
 
 // 390 is the two-track grid, 1024 the four-track one, the rest six tracks at
 // three different track widths.
@@ -120,7 +120,7 @@ for (const [pageId, groups] of Object.entries({
       const current = page.getByRole('tabpanel', { name: new RegExp('^' + name) });
       await expect(page.locator('.kpi-strip, [data-layout-arrange], [data-layout-hide]')).toHaveCount(0);
       if (name === 'Networks' || name === 'Servers') continue;
-      const panels = current.locator('.page-panels > [data-panel-id]');
+      const panels = current.locator(name === 'Zones' ? '[data-panel-id="dns-zones"]' : '.page-panels > [data-panel-id]');
       await expect(panels.first()).toBeVisible();
       for (const width of WIDTHS) {
         await page.setViewportSize({ width, height: 1000 });

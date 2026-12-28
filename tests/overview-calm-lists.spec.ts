@@ -28,6 +28,7 @@ test('automatic changes fold into one line, and security events into one problem
     ev('odd.baseline.example', 'HIGH', 60), ev('more.baseline.example', 'HIGH', 70), ev('last.baseline.example', 'HIGH', 80)]
   await page.route('**/api/hub/security*', (r) => r.fulfill({ json: { availability: 'ok', blocked: 6, logged: 0, total: 6, counts: { critical: 1, high: 5, medium: 0, low: 0 }, events, complete: true } }))
   await page.goto('/#overview')
+  await page.locator('summary', { hasText: /^Details/ }).click()
 
   const lines = page.locator('.ov-change')
   await expect(lines).toHaveCount(4)
@@ -42,9 +43,10 @@ test('automatic changes fold into one line, and security events into one problem
 
   const sec = page.locator('[data-problem="security"]')
   await expect(sec).toHaveCount(1)
+  await sec.locator('th button').click()
   await expect(sec).toContainText('6 critical or high security events')
-  await expect(sec).toContainText('bad.baseline.example, worse.baseline.example, odd.baseline.example and 2 more')
-  await expect(sec.locator('a')).toHaveAttribute('href', '#security?severity=high')
+  for (const name of ['bad.baseline.example', 'worse.baseline.example', 'odd.baseline.example', 'and 2 more']) await expect(sec).toContainText(name)
+  await expect(sec.locator('a[href="#security?severity=high"]').first()).toHaveAttribute('href', '#security?severity=high')
   await expect(page.locator('[data-problem^="event-"]')).toHaveCount(0)
   await page.evaluate(() => document.fonts.ready)
   if (process.env.EXPORT_MOCK_SCREENS) console.log('SNAPoverview-after=' + (await page.screenshot()).toString('base64'))
@@ -61,6 +63,7 @@ test('a person called test.… keeps their own line, and the folded line counts 
   await installBaselineWorld(page)
   await page.route(/\/api\/csp-audit(\?|$)/, (r) => r.fulfill({ json: { status: 'ok', truncated: false, count: AUDIT.length, rows: AUDIT } }))
   await page.goto('/#overview')
+  await page.locator('summary', { hasText: /^Details/ }).click()
   const lines = page.locator('.ov-change')
   await expect(lines).toHaveCount(2)
   const folded = page.locator('.ov-change[data-automatic]')

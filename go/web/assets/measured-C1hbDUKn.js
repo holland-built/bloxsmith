@@ -1,0 +1,1 @@
+function e(e){if(e==null||e===``)return null;let t=Number(e);return Number.isFinite(t)?t:null}export{e as t};

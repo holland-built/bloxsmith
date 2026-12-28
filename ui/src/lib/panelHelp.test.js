@@ -94,7 +94,7 @@ test('`look`, when present, is a non-empty string within its budget', () => {
 // ---------------------------------------------------------------------------
 
 const SRC_DIR = path.dirname(path.dirname(fileURLToPath(import.meta.url)))
-const SCAN_DIRS = ['tabs', 'components']
+const SCAN_DIRS = ['tabs', 'tabs/overview', 'components']
 
 // Comments are stripped before anything else because a doc comment in
 // DataTable.jsx contains the literal text `<Card>` ("The <Card> shell stays in

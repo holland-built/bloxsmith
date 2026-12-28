@@ -1,3 +1,4 @@
+import { openOverviewDetails } from './overview-details';
 import { test, expect, type Page } from './fixtures';
 import { installBaselineWorld } from './page-fixtures';
 import { openEvent } from './block-helpers';
@@ -24,7 +25,7 @@ test('R2-C1: Block is offered on a row that was only logged, not on one already 
   // The blocked event says so, with nothing to press.
   const blocked = await openEvent(page, 'bad.baseline.example');
   await expect(blocked.getByRole('button', { name: /^Block/ })).toHaveCount(0);
-  await expect(page.locator('[data-sec-list]').locator('tr[data-sec-row="bad.baseline.example"] td').nth(2)).toHaveText('Blocked');
+  await expect(page.locator('[data-sec-list]').locator('tr[data-list-row]', { hasText: 'bad.baseline.example' })).toContainText('Blocked');
   // The logged one still offers Block.
   const logged = await openEvent(page, 'watch.baseline.example');
   await expect(logged.getByRole('button', { name: 'Block' })).toHaveCSS('opacity', '1');
@@ -32,7 +33,7 @@ test('R2-C1: Block is offered on a row that was only logged, not on one already 
 
 test('R2-C2: each Blocked number says the time it covers', async ({ page }) => {
   await page.goto('/#security');
-  await expect(page.locator('[data-sec-summary]')).toContainText('Last hour: 12 blocked');
+  await expect(page.locator('[data-sec-summary]')).toContainText('Last hour: 20 requests');
   await page.getByRole('tab', { name: /^Threats/ }).click();
   await expect(panel(page, 'security-threat-feed-activity')).toContainText(/Last 7 days.*120 blocked/);
 });
@@ -43,7 +44,8 @@ test('R2-C4 C15: Security says its labels in plain words', async ({ page }) => {
   await expect(triage).toBeVisible();
   await openEvent(page, 'bad.baseline.example');
   await expect(triage.getByRole('button', { name: 'Mark as seen', exact: true })).toBeVisible();
-  await expect(triage.locator('tr[data-sec-row] td:nth-child(3)').getByText('Logged', { exact: true })).toBeVisible();
+  await triage.getByLabel('Filter requests').fill('baseline');
+  await expect(triage.locator('tr[data-list-row]', { hasText: 'watch.baseline.example' })).toContainText('Logged');
   // The text itself, not as drawn: column headers are capitals by design.
   const text = (await page.locator('main').textContent()) ?? '';
   for (const word of ['ACK', 'BLOCK', 'LOG', 'HIGH', 'MEDIUM', 'Total Events', 'Total Findings', 'Last Seen']) {
@@ -53,6 +55,7 @@ test('R2-C4 C15: Security says its labels in plain words', async ({ page }) => {
 
 test('R2-C4 C15: Incidents says Severity and Action volume', async ({ page }) => {
   await page.goto('/#incidents');
+  await openOverviewDetails(page);
   await expect(page.getByRole('heading', { level: 2, name: 'Action volume', exact: true })).toBeVisible();
   const text = await page.locator('main').innerText();
   expect(text).not.toMatch(/\bSEV\b/i);
@@ -62,8 +65,9 @@ test('R2-C4 C15: Incidents says Severity and Action volume', async ({ page }) =>
 test('C7 C12: Incidents failure starts in plain words and the pill matches other pages', async ({ page }) => {
   await fail(page, '**/api/incidents');
   await page.goto('/#incidents');
-  await expect(page.getByText('Information is unavailable').first()).toBeVisible();
-  await expect(page.getByText("Couldn't load Incidents information", { exact: true })).toBeVisible();
+  await openOverviewDetails(page);
+  await expect(page.locator('[data-beside]')).toContainText('Problem list not checked');
+  await expect(page.locator('[data-failed-source="incidents"]')).toContainText('Problem list could not be read');
   const text = await page.locator('main').innerText();
   expect(text).not.toContain('could not load incidents');
   expect(text).not.toMatch(/no incidents|0 incidents/i);

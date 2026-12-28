@@ -144,7 +144,7 @@ const (
 // subnetFields is the shared _fields param for both the first-page subnet
 // fetch and the at-risk fetch, so normSubnets sees identically-shaped rows
 // from either source.
-const subnetFields = "id,name,address,cidr,utilization,tags,discovery_metadata"
+const subnetFields = "id,name,address,cidr,space,parent,utilization,tags,discovery_metadata"
 
 // UnusedSubnetFilter counts networks nobody uses across the whole tenant: only
 // the network and broadcast address in use (used==2), a /30 or larger

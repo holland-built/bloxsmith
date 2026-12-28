@@ -1,5 +1,5 @@
 import { test, expect } from './fixtures';
-import { installBaselineWorld } from './page-fixtures';
+import { installSecurityHours, installBaselineWorld } from './page-fixtures';
 
 // The hour chart's title says how many events it draws when it draws fewer than were counted.
 const HOUR_CHART = /^(Threat|Latest [\d,]+) events by hour$/;
@@ -71,9 +71,8 @@ test.describe('a service the tenant does not own', () => {
     // ...and something on screen says so, naming the service, never a count.
     const rows = hiddenRow(page);
     await page.getByRole('tab', { name: /^Traffic/ }).click();
-    await expect(rows).toHaveCount(2);
-    await expect(rows.first()).toContainText('1 panel hidden');
-    await expect(rows.last()).toContainText('3 panels hidden');
+    await expect(rows).toHaveCount(1);
+    await expect(rows.first()).toContainText('4 panels hidden');
     await expect(rows.first()).toContainText('no DNS service detected');
 
     await page.getByRole('tab', { name: /^Zones/ }).click();
@@ -89,6 +88,7 @@ test.describe('a service the tenant does not own', () => {
 
   test('the two hub-backed Security panels hide as one group, and the rest of the tab stays', async ({ page }) => {
     await inventory(page, OWNS_NO_SECURITY);
+    await installSecurityHours(page);
     await page.goto('/#security');
 
     const row = hiddenRow(page);
@@ -144,8 +144,8 @@ test.describe('a service the tenant does not own', () => {
   test('"show anyway" is sticky for the session — navigating away and back keeps them shown', async ({ page }) => {
     await inventory(page, OWNS_NO_DNS);
     await page.goto('/#dns');
-    await showAnyway(page).first().click();
     await page.getByRole('tab', { name: /^Traffic/ }).click();
+    await showAnyway(page).first().click();
     await expect(page.getByText('DNS Query Rate, 24h')).toBeVisible();
 
     await page.goto('/#network');
@@ -166,6 +166,7 @@ test.describe('fail open — every non-authoritative answer hides nothing', () =
     await expect(page.getByText('DNS Services', { exact: true })).toBeVisible();
     await expect(hiddenRow(page)).toHaveCount(0);
 
+    await installSecurityHours(page);
     await page.goto('/#security');
     await page.getByRole('tab', { name: /^Threats/ }).click();
     await expect(page.getByText(HOUR_CHART)).toBeVisible();
@@ -209,7 +210,7 @@ test.describe('fail open — every non-authoritative answer hides nothing', () =
     await expect(hiddenRow(page)).toHaveCount(0);
     // And once it lands, the panels do hide — proving the wait above was the
     // in-flight state and not a broken route.
-    await expect(hiddenRow(page)).toHaveCount(2, { timeout: 10000 });
+    await expect(hiddenRow(page)).toHaveCount(1, { timeout: 10000 });
   });
 
   test('a 500 from the inventory route hides nothing', async ({ page }) => {

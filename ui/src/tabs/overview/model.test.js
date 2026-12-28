@@ -330,7 +330,7 @@ test('"New issues" says Not checked when the sources could not be read', () => {
 // A4: an incident about subnets offers "View networks" and goes to the subnets,
 // whatever its key, as the board's rowOf already places it on IPAM.
 test('a subnet incident is opened with View networks, on the subnet list', () => {
-  const board = { board: [{ name: 'IPAM', href: '#network?minUtil=90&links=1', n: 0, issues: [{ key: 'capacity', entity: 'subnet', sev: 'warn', title: '2 subnets close to full', href: '#incidents', seen: null }] }] }
+  const board = { board: [{ name: 'IPAM', href: '#network?minUtil=90&links=1', n: 0, issues: [{ key: 'capacity', entity: 'subnet', sev: 'warn', title: '2 subnets close to full', href: null, seen: null }] }] }
   const [r] = rankProblems(board, NOW)
   assert.equal(r.action, 'View networks')
   assert.equal(r.href, '#network?minUtil=70&links=1')
@@ -389,7 +389,7 @@ const ipam = (issues) => ({ name: 'IPAM', href: '#network', n: 1, issues })
 test('each nearly full network has its own line, ranked with the networks and after an outage', () => {
   const board = boardOf([net(1, 25), net(2, 249), net(3, 240)], [
     { name: 'Hosts', href: '#infra', issues: [{ key: 'hosts-offline', sev: 'crit', title: '2 hosts not online', href: '#infra' }] },
-    ipam([{ key: 'capacity', entity: 'subnet', sev: 'crit', title: '2 subnets close to full', href: '#incidents' }]),
+    ipam([{ key: 'capacity', entity: 'subnet', sev: 'crit', title: '2 subnets close to full', href: null }]),
     { name: 'DNS', href: '#dns', issues: [{ key: 'dns-ttl-anomaly', sev: 'warn', title: 'one zone', href: '#dns' }] },
   ])
   const ranked = withNetworks(rankProblems(board, NOW), board)
@@ -644,10 +644,10 @@ test('Overview heading says Checking while reads are on their way, never 0 or a 
 
 test('Overview heading names every read that failed and never calls it fine', async () => {
   const { headingWords } = await import('./model.js')
-  const board = { reading: false, sources: [{ title: 'Inventory', state: 'ok' }, { title: 'Security', state: 'failed' }, { title: 'Incidents', state: 'partial' }], inventory: {}, data: {} }
+  const board = { reading: false, sources: [{ title: 'Inventory', state: 'ok' }, { title: 'Security', state: 'failed' }, { title: 'Problem list', state: 'partial' }], inventory: {}, data: {} }
   const h = headingWords({ board, rows: [], clear: true, licenses: { data: { licenses: [] } }, summary: '3 zones' })
   assert.equal(h.title, 'Not fully checked')
-  assert.equal(h.beside, 'Security not checked · Incidents not fully checked')
+  assert.equal(h.beside, 'Security not checked · Problem list not fully checked')
   const down = headingWords({ board: { ...board, sources: [] }, rows: [{}, {}], clear: false, licenses: { loading: false, data: null }, summary: '3 zones' })
   assert.equal(down.title, '2 things need you')
   assert.equal(down.beside, 'Licenses not checked')

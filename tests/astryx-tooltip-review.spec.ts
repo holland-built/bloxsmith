@@ -115,13 +115,12 @@ for (const target of ['edge', 'gap']) {
 
 for (const theme of ['light', 'dark']) {
   for (const width of [1440]) {
-    for (const place of ['audit', 'daily']) {
+    for (const place of ['audit']) {
       test(`placement picture ${place} ${theme} ${width}`, async ({ page }) => {
         await page.setViewportSize({ width, height: 1000 });
         await page.addInitScript(t => localStorage.setItem('theme', t), theme);
-        await page.goto(`/#${place === 'audit' ? 'audit' : 'daily'}`);
-        const trigger = place === 'audit' ? page.locator('.au-cmd .ov-tipwrap')
-          : page.locator('.dy-tipwrap').filter({ hasText: 'top 10' });
+        await page.goto('/#audit');
+        const trigger = page.locator('.au-cmd .ov-tipwrap');
         await trigger.waitFor();
         await page.evaluate(() => document.fonts.ready);
         // Let the page's one-time entrance motion finish before hovering, so
@@ -134,7 +133,7 @@ for (const theme of ['light', 'dark']) {
         const a = (await trigger.boundingBox())!;
         const t = (await tip.boundingBox())!;
         const clientWidth = await page.evaluate(() => document.documentElement.clientWidth);
-        const right = place === 'daily';
+        const right = false;
         const expectedLeft = Math.max(8, Math.min(right ? a.x + a.width - t.width : a.x, clientWidth - t.width - 8));
         const directory = '/private/tmp/astryx-tooltip-shots';
         mkdirSync(directory, { recursive: true });

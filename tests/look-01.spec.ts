@@ -1,3 +1,4 @@
+import { openOverviewDetails } from './overview-details';
 import { test, expect } from './fixtures';
 import { FIXED_NOW, installBaselineWorld } from './page-fixtures';
 import { inBothThemes } from './theme-helpers';
@@ -71,6 +72,7 @@ for (const [verb, r, from, to, status] of [
   test(`${verb} asks first, and Cancel or Escape sends nothing`, async ({ page }) => {
     const w = await world(page);
     await page.goto('/#incidents');
+    await openOverviewDetails(page);
     const opener = row(page, r).getByRole('button', { name: verb, exact: true });
     let box = await review(page, r, verb);
     await expect(fact(box, 'Account')).toContainText('Sample Company');
@@ -111,6 +113,7 @@ for (const [verb, r, from, to, status] of [
       return json(route, { ok: true, outcome: 'applied' });
     };
     await page.goto('/#incidents');
+    await openOverviewDetails(page);
     const box = await review(page, r, verb);
     await box.getByRole('button', { name: `${verb} this incident` }).evaluate((b: HTMLButtonElement) => { b.click(); b.click(); });
     const dialog = page.getByRole('dialog');
@@ -146,6 +149,7 @@ for (const [verb, r, from, to, status] of [
 test('an open review closes when the account changes, stops allowing changes or cannot be read, and nothing is sent', async ({ page }) => {
   const w = await world(page);
   await page.goto('/#incidents');
+  await openOverviewDetails(page);
   for (const [what, next, said] of [
     ['an account that no longer allows changes', { ...A, writable: false }, 'This account no longer allows changes.'],
     ['an account Bloxsmith cannot read', { known: false, reason: 'locked' }, 'can no longer tell which account'],
@@ -171,6 +175,7 @@ test('an open review closes when the account changes, stops allowing changes or 
 test('an account switched where this page cannot see it is caught when confirming', async ({ page }) => {
   const w = await world(page);
   await page.goto('/#incidents');
+  await openOverviewDetails(page);
   const box = await review(page, OPEN, 'Resolve');
   w.target = B; // no event and no poll: only the check at confirm can know
   await box.getByRole('button', { name: 'Resolve this incident' }).click();
@@ -183,6 +188,7 @@ test('an account switched where this page cannot see it is caught when confirmin
 test('a late answer about the old account cannot bring its review back', async ({ page }) => {
   const w = await world(page);
   await page.goto('/#incidents');
+  await openOverviewDetails(page);
   await review(page, OPEN, 'Resolve');
   const late: Route[] = [];
   await page.route('**/api/vault/write-target*', (r) => { late.push(r); });
@@ -202,6 +208,7 @@ test("a review closes when the incident's status or title changes, or its row go
   const w = await world(page);
   await page.clock.install({ time: FIXED_NOW });
   await page.goto('/#incidents');
+  await openOverviewDetails(page);
   const first = w.rows;
   for (const [what, change] of [
     ['status changed', (rows: Row[]) => rows.map((r) => (r.id === OPEN.id ? { ...r, status: 'resolved' } : r))],
@@ -226,6 +233,7 @@ test("a review closes when the incident's status or title changes, or its row go
 test('a new change reference closes the review; the one reviewed is the one sent', async ({ page }) => {
   const w = await world(page, { ...A, require_ref: true });
   await page.goto('/#incidents');
+  await openOverviewDetails(page);
   const field = page.getByLabel('Change reference', { exact: true });
   await expect(row(page, OPEN).getByRole('button', { name: 'Resolve', exact: true })).toBeDisabled();
   await field.fill('CHG0012345');
@@ -248,6 +256,7 @@ test('a new change reference closes the review; the one reviewed is the one sent
 test('a change that fails says so, claims no success and offers no reversal', async ({ page }) => {
   const w = await world(page);
   await page.goto('/#incidents');
+  await openOverviewDetails(page);
   // No two in a row say the same, so each step reads its own words and not the last one's.
   for (const [i, [what, status, body, said, heading]] of ([
     ['403', 403, { ok: false, error: 'operator required' }, 'You need permission to make changes. Check Settings > Allow changes.', 'Nothing was changed'],
@@ -276,6 +285,7 @@ test('a change that lands but a list that will not refresh: the old row is not o
   const w = await world(page);
   w.reply = (r) => { w.listFails = true; return json(r, { ok: true, outcome: 'applied' }); };
   await page.goto('/#incidents');
+  await openOverviewDetails(page);
   const box = await review(page, OPEN, 'Resolve');
   await box.getByRole('button', { name: 'Resolve this incident' }).click();
   const dialog = page.getByRole('dialog', { name: 'Incident resolved' });
@@ -293,6 +303,7 @@ const pollAccount = (page: Page) => page.evaluate(() => document.dispatchEvent(n
 test('after a switch no row of the old account can open a review while the new list loads', async ({ page }) => {
   const w = await world(page);
   await page.goto('/#incidents');
+  await openOverviewDetails(page);
   await expect(row(page, OPEN).getByRole('button', { name: 'Resolve', exact: true })).toBeEnabled();
   const theirs = { ...OPEN, title: 'Other company lookup' };
   const held: Route[] = [];
@@ -314,6 +325,7 @@ test('after a switch no row of the old account can open a review while the new l
 test('an open Action detail closes for good when the account changes', async ({ page }) => {
   const w = await world(page);
   await page.goto('/#incidents');
+  await openOverviewDetails(page);
   await queue(page).getByRole('button', { name: OPEN.title }).click();
   await expect(page.getByRole('dialog')).toBeVisible();
   w.target = B;
@@ -331,6 +343,7 @@ test('after a switch the review and the request carry the new account\'s own cha
   });
   const w = await world(page, { ...A, require_ref: true });
   await page.goto('/#incidents');
+  await openOverviewDetails(page);
   await expect(page.getByLabel('Change reference', { exact: true })).toHaveValue('CHG-FOR-A');
   const listed = page.waitForRequest(/\/api\/actions$/);
   w.target = { ...B, require_ref: true };
@@ -349,6 +362,7 @@ for (const how of ['the person refreshes', 'the list is read again later'] as co
     await page.clock.install({ time: FIXED_NOW });
     w.reply = (r) => json(r, { ok: true, outcome: 'applied' }); // accepted, but the list lags
     await page.goto('/#incidents');
+    await openOverviewDetails(page);
     const box = await review(page, OPEN, 'Resolve');
     const read = page.waitForResponse(/\/api\/actions$/);
     await box.getByRole('button', { name: 'Resolve this incident' }).click();
@@ -379,6 +393,7 @@ test('a review closes when the account starts or stops needing a change referenc
   await page.addInitScript(() => sessionStorage.setItem('bx:changeRef:sample-a/-', 'CHG0012345'));
   const w = await world(page, { ...A, require_ref: false });
   await page.goto('/#incidents');
+  await openOverviewDetails(page);
   const said = 'This account changed whether it needs a change reference. Nothing was sent.';
   for (const starts of [true, false]) await test.step(starts ? 'starts' : 'stops', async () => {
     await review(page, OPEN, 'Resolve');
@@ -396,6 +411,7 @@ test('the result uses the status Infoblox had before the change, not the one on 
   const w = await world(page);
   w.reply = (r) => { w.rows[0].status = 'resolved'; return json(r, { ok: true, outcome: 'applied', old_status: 'resolved', new_status: 'resolved' }); };
   await page.goto('/#incidents');
+  await openOverviewDetails(page);
   await (await review(page, OPEN, 'Resolve')).getByRole('button', { name: 'Resolve this incident' }).click();
   const dialog = page.getByRole('dialog', { name: 'Incident resolved' });
   await expect(dialog).toContainText(`${OPEN.title} was already Resolved in Sample Company.`);
@@ -411,6 +427,7 @@ test('step 24 recheck: when the permission cannot be read, Resolve and Reopen go
     return (reply ? json(r, reply) : r.fulfill({ status: 500, body: '' })).catch(() => {});
   });
   await page.goto('/#incidents');
+  await openOverviewDetails(page);
   const on = page.locator('[data-action-status]:enabled');
   for (const [way, first, then, event] of [
     ['allowed, then the read fails', A, null, 'bx:write-target'],
@@ -444,6 +461,7 @@ test('step 24 recheck: a permission read that is never answered turns the button
   let hold = false;
   await page.route('**/api/vault/write-target*', (r) => (hold ? undefined : json(r, A)));
   await page.goto('/#incidents');
+  await openOverviewDetails(page);
   const on = page.locator('[data-action-status]:enabled');
   await expect(on).toHaveCount(2);
   hold = true;
@@ -459,6 +477,7 @@ test('step 24 recheck: a permission read that is never answered turns the button
 test('a look-only account opens no review', async ({ page }) => {
   const w = await world(page, { ...A, writable: false });
   await page.goto('/#incidents');
+  await openOverviewDetails(page);
   await expect(queue(page)).toContainText('Sample Company is look only. Resolve and Reopen are off.');
   for (const [r, verb] of [[OPEN, 'Resolve'], [DONE, 'Reopen']] as const) {
     await expect(row(page, r).getByRole('button', { name: verb, exact: true })).toBeDisabled();
@@ -497,6 +516,7 @@ for (const width of [1440, 1024]) {
     const w = await world(page, { ...A, label: 'Sample Company Northern Distribution and Logistics', require_ref: true });
     w.rows = [LONG, DONE];
     await page.goto('/#incidents');
+    await openOverviewDetails(page);
     await page.getByLabel('Change reference', { exact: true }).fill('CHG0012345');
     await queue(page).scrollIntoViewIfNeeded();
     const box = await review(page, LONG, 'Resolve');

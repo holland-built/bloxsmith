@@ -37,9 +37,11 @@ test('11: a zone page has its name in the top bar, DNS lit in the menu, and a li
   await expect(page.getByRole('link', { name: 'DNS', exact: true })).toHaveAttribute('aria-current', 'page');
   const back = zone.locator('[data-item-back]');
   await expect(back).toHaveText('Back to DNS zones');
+  await page.route('**/api/data*', r => json(r, { ...dataPayload(), zones: [ZONE] }));
   await back.click();
   await expect(page).toHaveURL(/#dns\?find=aws\.private$/);
   await expect(page.getByLabel('Filter zones')).toHaveValue('aws.private');
+  await expect(page.locator('.quick-zones tr[data-list-row]').first()).toContainText('aws.private');
 });
 
 test('11: a server page lights Servers and links back to the server list filtered to it', async ({ page }) => {
@@ -60,25 +62,26 @@ test('11: a server page lights Servers and links back to the server list filtere
 type Event = { qname: string; event_time: string; severity: string; policy_action: string; device: string; network: string; feed_name: string; threat_indicator: string };
 const at = (min: number) => new Date(FIXED_NOW.getTime() - min * 60_000).toISOString();
 const ev = (qname: string, min: number, policy_action: string): Event =>
-  ({ qname, event_time: at(min), severity: 'HIGH', policy_action, device: `device-${min}`, network: 'Office network', feed_name: 'baseline-feed', threat_indicator: qname });
+  ({ qname, event_time: at(min), severity: 'HIGH', policy_action, device: 'workstation', network: 'Office network', feed_name: 'baseline-feed', threat_indicator: qname });
 const EVENTS = [ev('blocked-one.example.', 1, 'BLOCK'), ev('logged-one.example.', 2, 'LOG'), ev('blocked-two.example.', 3, 'BLOCK')];
 const hub = (events: Event[], more: object = {}) => ({ availability: 'ok', complete: true, truncated: false, total: events.length, counted: events.length, returned: events.length, events,
   blocked: events.filter((e) => e.policy_action === 'BLOCK').length, logged: events.filter((e) => e.policy_action === 'LOG').length,
   counts: { critical: 0, high: events.length, medium: 0, low: 0 }, ...more });
 const secList = (page: Page) => page.locator('[data-sec-list]');
-const secNames = (page: Page) => secList(page).locator('tr[data-sec-row] td:first-child');
+const secNames = (page: Page) => secList(page).locator('tr[data-list-row] .sec-name');
 
 async function security(page: Page, body: unknown = hub(EVENTS)) {
   await page.clock.setFixedTime(FIXED_NOW);
   await installBaselineWorld(page);
   await page.route('**/api/hub/security*', (r) => json(r, body));
   await page.goto('/#security');
+  await secList(page).getByRole('button', { name: 'Matched baseline-feed' }).click();
   await expect(secNames(page).first()).toBeVisible({ timeout: 20_000 });
 }
 
 test('3: a name opens its details in place, and Block stands apart from the lookups', async ({ page }) => {
   await security(page);
-  await secList(page).getByRole('button', { name: 'logged-one.example.', exact: true }).click();
+  await secNames(page).filter({ hasText: 'logged-one.example.' }).click();
   await expect(page).toHaveURL(/#security$/);
   const detail = secList(page).getByRole('region', { name: 'logged-one.example. details' });
   await expect(detail).toBeVisible();
@@ -87,8 +90,7 @@ test('3: a name opens its details in place, and Block stands apart from the look
   await expect(actions.last()).toHaveAttribute('data-sec-change', '');
   await expect(actions.last().getByRole('button', { name: /^Block / })).toBeVisible();
   await expect(detail.locator('.sec-actions [data-sec-change] a')).toHaveCount(0);
-  // Pressing the name again closes it.
-  await secList(page).getByRole('button', { name: 'logged-one.example.', exact: true }).click();
+  await secList(page).getByRole('button', { name: 'Close details', exact: true }).click();
   await expect(detail).toHaveCount(0);
 });
 
@@ -97,28 +99,28 @@ test('8: Blocked and Logged can be listed on their own, and typing blocked finds
   await security(page, hub([...EVENTS, ev('blocked-one.example.', 4, 'LOG')]));
   const response = secList(page).getByRole('group', { name: 'Response' });
   await expect(response.getByRole('button')).toHaveText(['All', 'Blocked (2)', 'Logged (2)']);
-  await secList(page).getByLabel('Filter names or devices').fill('blocked');
+  await secList(page).getByLabel('Filter requests').fill('blocked');
   await expect(response.getByRole('button')).toHaveText(['All', 'Blocked', 'Logged']);
-  await expect(secNames(page)).toHaveText(['blocked-one.example.', 'blocked-two.example.']);
-  await secList(page).getByLabel('Filter names or devices').fill('');
+  await expect(secNames(page)).toHaveText(['blocked-one.example.', 'blocked-two.example.', 'blocked-one.example.']);
+  await secList(page).getByLabel('Filter requests').fill('');
   await response.getByRole('button', { name: 'Logged (2)', exact: true }).click();
   await expect(secNames(page)).toHaveText(['logged-one.example.', 'blocked-one.example.']);
   // Logged only picks requests: the name with both shows its logged one alone, in its row and its details.
-  const both = secList(page).locator('tr[data-sec-row="blocked-one.example."]');
-  await expect(both.locator('td').nth(2)).toHaveText('Logged');
-  await expect(both.locator('td').nth(3)).toHaveText('1 request');
-  await secList(page).getByRole('button', { name: 'blocked-one.example.', exact: true }).click();
+  const both = secList(page).locator('tr[data-list-row]', { hasText: 'blocked-one.example.' });
+  await expect(both).toHaveCount(1);
+  await expect(both).toContainText('Logged');
+  await both.getByRole('button').click();
   const detail = secList(page).getByRole('region', { name: 'blocked-one.example. details' });
   await expect(detail.locator('[data-response]')).toHaveAttribute('data-response', 'Logged');
   await expect(detail).not.toContainText('Other requests for this name');
   await response.getByRole('button', { name: 'All', exact: true }).click();
-  await expect(secNames(page)).toHaveCount(3);
-  await expect(both.locator('td').nth(3)).toHaveText('2 requests');
+  await expect(secNames(page)).toHaveCount(4);
+  await expect(both).toHaveCount(2);
 });
 
-test('8: on a busy hour the filter box says how many events it looks through', async ({ page }) => {
+test('8: on a busy hour the list says how many events it searched', async ({ page }) => {
   await security(page, hub(EVENTS, { truncated: true, counted: 5000, total: 5000 }));
-  await expect(secList(page).getByLabel('Filter names or devices')).toHaveAttribute('placeholder', 'Filter the newest 5,000 events');
+  await expect(secList(page).locator('[data-sec-searched]')).toContainText('Searched only the newest 3 of 5,000 events.');
 });
 
 // ---- History ----
@@ -176,17 +178,19 @@ test('12: the network count says only what the filter matches, and no total it d
   await installBaselineWorld(page);
   await page.goto('/#network');
   const bar = page.locator('.net-bar');
-  await expect(bar).toContainText('3 networks · 1 nearly full');
+  await expect(bar).toContainText('3 networks in');
   // 10.20.0.0/24 is 85% full: the 98% one is outside the filter, so it is not counted.
   await page.getByLabel('Filter networks').fill('10.20.0.0');
-  await expect(bar).toContainText('1 matching · 3 total');
+  await expect(bar).toContainText(/1 networks? in 1/);
+  await expect(page.locator('.quick-nets tr[data-list-row] [data-state="crit"]')).toHaveCount(0);
   await expect(bar).not.toContainText('nearly full');
   // With no total in the answer, the count does not make one up from what was read.
   const data = dataPayload();
   await page.route('**/api/data*', (r) => r.fulfill({ json: { ...data, _totals: { ...data._totals, subnets: undefined } } }));
   await page.reload();
   await page.getByLabel('Filter networks').fill('10.20.0.0');
-  await expect(bar.getByText(/^1 network$/)).toBeVisible();
+  await expect(bar).toContainText(/1 networks? in 1/);
+  await expect(page.locator('[data-net-partial]')).toContainText('How many there are in all is not known');
 });
 
 // ---- Risky names ----

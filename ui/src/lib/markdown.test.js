@@ -130,7 +130,7 @@ test('the docs explain the three parts and use the page names shown in the app',
 
 test('an old Help link opens the renamed section, and its anchor is never shown', () => {
   const OLD = {
-    'daily-report': 'Morning review', network: 'Networks', devices: 'Devices',
+    'daily-report': 'Overview', 'morning-review': 'Overview', incidents: 'Overview', network: 'Networks', devices: 'Devices',
     servers: 'Servers', security: 'Security', 'what-changed': 'History',
     'activity-log': 'History', 'health-check': 'Setup check', 'health-check-report': 'Grid health',
     results: 'Monthly report', 'monthly-results': 'Monthly report', charts: 'Charts',

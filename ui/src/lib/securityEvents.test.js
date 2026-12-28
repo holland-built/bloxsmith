@@ -1,7 +1,8 @@
+import { groupRows, visibleRows } from './groupRows.js'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import * as events from './securityEvents.js'
-import { eventRows, nameGroups, nothingLine, responseOf, riskRank, sayList, seriousLeftOut, summaryLine } from './securityEvents.js'
+import { eventRows, requestChoices, requestOrder, nothingLine, responseOf, riskRank, sayList, seriousLeftOut, summaryLine } from './securityEvents.js'
 
 const ev = (qname, more = {}) => ({ qname, event_time: '2026-01-01T10:00:00Z', severity: 'high', policy_action: 'log', ...more })
 const NOW = new Date('2026-01-01T12:00:00Z')
@@ -14,11 +15,12 @@ test('a logged or allowed request never reads as stopped, and an unknown answer 
   assert.notEqual(responseOf('log').tone, responseOf('block').tone)
 })
 
-test('summary: a count that was not sent is not known, and a capped read names what it covers', () => {
-  const d = { blocked: 12, logged: 8, counts: { critical: 1, high: 2 } }
-  assert.equal(summaryLine(d), 'Last hour: 12 blocked · 3 critical or high')
-  assert.equal(summaryLine({ events: [] }), 'Last hour: blocked not known · critical or high not known')
-  assert.equal(summaryLine({ ...d, truncated: true, counted: 5000 }), 'Newest 5,000 events: 12 blocked · 3 critical or high')
+test('summary counts distinct devices only for a fully listed set of requests', () => {
+  const rows = Array.from({ length: 5000 }, (_, i) => ({ device: String(i % 17) }))
+  assert.equal(summaryLine(5000, rows, true), 'Newest 5,000 requests, from 17 devices')
+  assert.equal(summaryLine(5000, rows.slice(0, 50), true), 'Newest 5,000 requests')
+  assert.equal(summaryLine(1, [{}]), 'Last hour: 1 request')
+  assert.equal(summaryLine(1, rows.slice(0, 1), true, true), '1 request, from 1 device')
 })
 
 test('"no events" is said only of a whole hour that held none', () => {
@@ -119,7 +121,7 @@ test('device, network and time are the event\'s own, and missing ones are null',
 
 test('sayList', () => assert.equal(sayList(['A', 'B', 'C']), 'A, B and C'))
 
-test('one row per name: critical, then high, then the rest, newest first, with every request counted', () => {
+test('requests: critical, then high, then the rest, newest first, with every request counted', () => {
   const rows = eventRows([
     ev('watch', { severity: 'medium', event_time: '2026-01-01T11:30:00Z' }),
     ev('bad', { severity: 'high', policy_action: 'block', device: 'a', event_time: '2026-01-01T11:00:00Z' }),
@@ -127,16 +129,27 @@ test('one row per name: critical, then high, then the rest, newest first, with e
     ev('worst', { severity: 'critical', event_time: '2026-01-01T08:00:00Z' }),
     ev('', { severity: 'critical', event_time: '2026-01-01T07:00:00Z' }),
   ], { now: NOW })
-  const groups = nameGroups(rows)
-  assert.deepEqual(groups.map((g) => g.title), ['worst', 'No name in this event', 'bad', 'watch'])
-  const bad = groups[2]
-  assert.equal(bad.risk, 'High')
-  assert.equal(bad.count, '2 requests')
-  assert.equal(bad.response, '1 blocked, 1 logged')
-  assert.equal(bad.device, '2 devices')
-  assert.equal(bad.lead.device, 'a')
-  assert.equal(groups[3].response, 'Logged')
-  assert.equal(groups[3].count, '1 request')
+  rows.sort(requestOrder)
+  assert.deepEqual(rows.map(r => r.title), ['worst', 'No name in this event', 'bad', 'watch', 'bad'])
+  const bad = groupRows(rows, rows, requestChoices[2]).groups[0]
+  assert.equal(bad.label, 'bad')
+  assert.deepEqual(bad.rows.map(r => r.device), ['a', 'b'])
+  assert.equal(events.blockedCount(bad.rows), 1)
+})
+
+test('5,000 requests group by device and list in under 200 ms and draw only a slice', () => {
+  const rows = eventRows(Array.from({ length: 5000 }, (_, i) => ev('host' + i + '.test', {
+    device: i === 0 ? 'single' : 'busy', feed_name: 'list' + i % 5, policy_action: i % 2 ? 'redirect' : 'log',
+  })))
+  const start = performance.now()
+  const { groups } = groupRows(rows.sort(requestOrder), rows, requestChoices[0])
+  const elapsed = performance.now() - start
+  assert.ok(elapsed < 200, elapsed + ' ms')
+  assert.deepEqual(groups.map(g => g.rows.length), [4999, 1])
+  assert.equal(groups[1].children[0].label, 'Matched list0')
+  assert.equal(groups[0].children.length, 5)
+  assert.equal(events.blockedCount(groups[0].rows), 2500)
+  assert.equal(visibleRows(groups[0].children[0]).length, 10)
 })
 
 // UX round 3, item 12: the link names what it shows, and how many.
@@ -152,28 +165,18 @@ test('the link to every critical or high event says what it shows and how many',
 test('the requests filter matches the response and can keep one response only', () => {
   const NOW4 = new Date('2026-12-26T17:00:00Z')
   const ev = (id, qname, policy_action) => ({ id, qname, policy_action, severity: 'High', event_time: '2026-12-26T16:59:00Z', device: 'laptop-a' })
-  const groups = nameGroups(eventRows([ev('1', 'bad.top.', 'Block'), ev('2', 'logged.top.', 'Log'), ev('3', 'both.top.', 'Block'), ev('4', 'both.top.', 'Log')], { now: NOW4 }))
-  const names = (gs) => gs.map((g) => g.title).sort()
-  assert.deepEqual(names(events.filterGroups(groups, { q: 'blocked' })), ['bad.top.', 'both.top.'])
-  assert.deepEqual(names(events.filterGroups(groups, { response: 'Logged' })), ['both.top.', 'logged.top.'])
-  assert.deepEqual(names(events.filterGroups(groups, { q: 'bad', response: 'Logged' })), [])
-  assert.deepEqual(names(events.filterGroups(groups, {})), ['bad.top.', 'both.top.', 'logged.top.'])
-  assert.deepEqual(events.responseChoices(groups, '', { blocked: 2, logged: 2 }), [['', 'All'], ['Blocked', 'Blocked (2)'], ['Logged', 'Logged (2)']])
-  // Blocked or Logged picks requests, not names: a name with both keeps only
-  // the requests picked, and its row and details say only those (UX round 4 review).
-  const logged = events.byResponse(groups, 'Logged')
-  assert.deepEqual(names(logged), ['both.top.', 'logged.top.'])
-  const both = logged.find((g) => g.title === 'both.top.')
-  assert.deepEqual([both.response, both.count, both.rows.map((r) => r.event.policy_action)], ['Logged', '1 request', ['Log']])
-  assert.equal(events.byResponse(groups, ''), groups)
-  // UX round 5: the filter looks through every event counted, not only the 50 listed.
-  assert.equal(events.filterPlaceholder({ truncated: true, counted: 5000, returned: 50 }), 'Filter the newest 5,000 events')
-  assert.equal(events.filterPlaceholder({ truncated: false, events: [{}, {}] }), 'Filter names or devices')
+  const rows = eventRows([ev('1', 'bad.test', 'Block'), ev('2', 'logged.test', 'Log'), ev('3', 'both.test', 'Block'), ev('4', 'both.test', 'Log')], { now: NOW4 })
+  const matches = opts => rows.filter(r => events.rowMatches(r, opts)).map(r => r.title)
+  assert.deepEqual(matches({ q: 'blocked' }), ['bad.test', 'both.test'])
+  assert.deepEqual(matches({ response: 'Logged' }), ['logged.test', 'both.test'])
+  assert.deepEqual(matches({ q: 'bad', response: 'Logged' }), [])
+  assert.equal(matches({ q: 'laptop-a' }).length, 4)
+  assert.deepEqual(events.responseChoices(rows, '', { blocked: 2, logged: 2 }), [['', 'All'], ['Blocked', 'Blocked (2)'], ['Logged', 'Logged (2)']])
 })
 
 test('response buttons keep a missing pick, and show only server counts for the same requests', () => {
-  const groups = nameGroups(eventRows(['log', 'redirect', 'block', 'allow', ''].map(policy_action => ev('one.example', { policy_action }))))
-  const choices = data => events.responseChoices(groups, 'Other', data)
+  const rows = eventRows(['log', 'redirect', 'block', 'allow', ''].map(policy_action => ev('one.example', { policy_action })))
+  const choices = data => events.responseChoices(rows, 'Other', data)
   assert.deepEqual(choices({ blocked: 2, logged: 1 }), [
     ['', 'All'], ['Blocked', 'Blocked'], ['Logged', 'Logged (1)'],
     ['Allowed', 'Allowed'], ['Not reported', 'Not reported'], ['Redirected', 'Redirected'], ['Other', 'Other'],
@@ -186,6 +189,7 @@ test('response buttons keep a missing pick, and show only server counts for the 
 })
 
 test('a filter over part of the counted events says what it looked in', () => {
+  assert.equal(events.listsPart({ counted: 100, returned: 100, events: [{}] }), true)
   assert.equal(events.listsPart({ counted: 5000, returned: 50 }), true)
   assert.equal(events.listsPart({ counted: 354, events: Array(354).fill({}) }), false)
   assert.equal(events.searchedPart({ counted: 5000, returned: 50 }, true), 'Searched the newest 50 of 5,000 events so far. Checking the rest…')

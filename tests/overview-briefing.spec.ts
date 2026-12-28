@@ -39,7 +39,7 @@ test('a critical incident outside the five services still sets the headline', as
   await page.addInitScript(() => { localStorage.setItem('overview.Charts', 'open'); localStorage.setItem('overview.Details', 'open'); });
   await page.goto('/#overview');
   await expect(page.locator('[data-problem="capacity"]')).toBeVisible({ timeout: 20_000 });
-  await expect(verdict(page)).toContainText('1 thing needs you');
+  await expect(verdict(page)).toContainText('1 problem');
 });
 
 test('a warning incident outside the five services asks for review', async ({ page }) => {
@@ -47,7 +47,7 @@ test('a warning incident outside the five services asks for review', async ({ pa
   await page.addInitScript(() => { localStorage.setItem('overview.Charts', 'open'); localStorage.setItem('overview.Details', 'open'); });
   await page.goto('/#overview');
   await expect(page.locator('[data-problem="capacity"]')).toBeVisible({ timeout: 20_000 });
-  await expect(verdict(page)).toContainText('1 thing needs you');
+  await expect(verdict(page)).toContainText('1 problem');
 });
 
 test('no healthy-services fact is shown when every service has an issue above', async ({ page }) => {
@@ -61,7 +61,7 @@ test('no healthy-services fact is shown when every service has an issue above', 
   }));
   await page.addInitScript(() => { localStorage.setItem('overview.Charts', 'open'); localStorage.setItem('overview.Details', 'open'); });
   await page.goto('/#overview');
-  await expect(verdict(page)).toContainText('6 things need you');
+  await expect(verdict(page)).toContainText('6 problems');
   // Every line here is critical, and a critical line is never folded away (UX round 4).
   await expect(page.locator('[data-problem]')).toHaveCount(6);
   await expect(page.locator('.ov-more')).toHaveCount(0);
@@ -170,12 +170,12 @@ test('a partial source with a problem says both: what needs a look, and that it 
   await page.route('**/api/hub/health*', (r) => json(r, [HEALTHY[0], partialRow('DHCP', 'warn', '1 stopped · 1/2 up'), HEALTHY[2]]));
   await page.addInitScript(() => { localStorage.setItem('overview.Charts', 'open'); localStorage.setItem('overview.Details', 'open'); });
   await page.goto('/#overview');
-  await expect(verdict(page)).toContainText('1 thing needs you', { timeout: 20_000 });
+  await expect(verdict(page)).toContainText('1 problem', { timeout: 20_000 });
   await expect(beside(page)).toHaveText('DHCP not fully checked');
   await page.unroute('**/api/hub/health*');
   await page.route('**/api/hub/health*', (r) => json(r, [HEALTHY[0], partialRow('DHCP', 'crit', '1 error · 1/2 up'), HEALTHY[2]]));
   await page.reload();
-  await expect(verdict(page)).toContainText('1 thing needs you', { timeout: 20_000 });
+  await expect(verdict(page)).toContainText('1 problem', { timeout: 20_000 });
   await expect(beside(page)).toHaveText('DHCP not fully checked');
 });
 
@@ -184,7 +184,7 @@ test('incidents built from a failed feed do not read as all healthy', async ({ p
   await page.route('**/api/incidents', (r) => json(r, { incidents: [], signals: [], signals_total: 0, signals_truncated: false, _meta: { subnets: 'error', zones: 'ok', leases: 'ok' }, signals_degraded: true, snoozes: {} }));
   await page.addInitScript(() => { localStorage.setItem('overview.Charts', 'open'); localStorage.setItem('overview.Details', 'open'); });
   await page.goto('/#overview');
-  await expect(beside(page)).toHaveText('3 services not fully checked', { timeout: 20_000 });
+  await expect(beside(page)).toHaveText('DNS, DHCP, IPAM, and Problem list not fully checked · Could not read subnets.', { timeout: 20_000 });
   await expect(verdict(page)).toContainText('Not fully checked');
 });
 

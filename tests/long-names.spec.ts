@@ -26,11 +26,14 @@ for (const width of [1280, 1440]) for (const [tab, long] of [['network', LONG], 
     await page.setViewportSize({ width, height: 900 });
     await world(page);
     await page.goto(`/#${tab}`);
+    if (tab === 'dns') await page.getByLabel('Filter zones').fill(long);
     const table = page.locator('main table').first();
     await expect(table.getByText(long).first()).toBeVisible({ timeout: 20_000 });
     const [box, main] = [await table.boundingBox(), await page.locator('main').boundingBox()];
     expect(box!.x + box!.width).toBeLessThanOrEqual(main!.x + main!.width);
     if (tab === 'infra') return;
-    await expect(table.locator('tbody tr').first().locator('td').last().locator('button, a, summary').first()).toBeInViewport({ ratio: 1 });
+    const row = table.locator('tbody tr').filter({ hasText: long }).first();
+    await expect(row.locator('td').last()).toBeInViewport({ ratio: 1 });
+    await expect(row.getByRole('button').first()).toBeInViewport({ ratio: 1 });
   });
 }

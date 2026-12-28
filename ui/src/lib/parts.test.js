@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { PAGE_NAMES } from './pageNames.js'
-import { litPage, movedPart, pagesIn, partOf, PARTS } from './parts.js'
+import { pageFor, litPage, movedPart, pagesIn, partOf, PARTS } from './parts.js'
 
 const held = PARTS.flatMap((p) => [...p.pages.map(([id]) => id), ...Object.keys(p.under)])
 
@@ -41,4 +41,15 @@ test('a part lists only the pages that are on, with their own addresses', () => 
   assert.deepEqual(pagesIn(automation, () => true).map((p) => p.href), ['#made', '#history', '#made?show=deleted'])
   assert.deepEqual(pagesIn(automation, (id) => id !== 'made').map((p) => p.id), ['history'])
   assert.ok(!pagesIn(reports, (id) => id !== 'health-report').some((p) => p.id === 'health-report'))
+})
+
+test('Overview bookmarks preserve the whole request and use the Dashboard switch', () => {
+  for (const id of ['daily', 'incidents']) {
+    const hash = '#' + id + '?action=a%2Fb&back=c?d&filter=a&filter=b'
+    assert.equal(movedPart(hash), '')
+    assert.equal(pageFor(id), 'overview')
+    assert.equal(litPage(id), 'overview')
+    assert.equal(partOf(id), partOf('overview'))
+    assert.ok(!held.includes(id))
+  }
 })

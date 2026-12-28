@@ -355,11 +355,11 @@ test('R3-1: Cmd+K pressed before its file has arrived opens at once and keeps wh
   await expect(search.locator('input')).toBeFocused();
   await page.keyboard.type('incid');
   arrive();
-  await expect(search.getByRole('option').first()).toHaveText('Incidents');
+  await expect(search.getByRole('option').first()).toHaveText('Overview');
   await expect(search.locator('input')).toHaveValue('incid');
   await expect(search.locator('input')).toBeFocused();
   await page.keyboard.press('Enter');
-  await expect(page).toHaveURL(/#incidents$/);
+  await expect(page).toHaveURL(/#overview$/);
   await expect(search).toHaveCount(0);
 });
 
@@ -394,7 +394,7 @@ for (const way of ['Enter', 'Escape'] as const) test(`R3-1: the Search button op
   await page.keyboard.press(way);
   if (way === 'Escape') await expect(search).toHaveCount(0);
   arrive();
-  await expect(page).toHaveURL(way === 'Enter' ? /#incidents$/ : /#network$/);
+  await expect(page).toHaveURL(way === 'Enter' ? /#overview$/ : /#network$/);
   await expect(search).toHaveCount(0);
   if (way === 'Enter') return;
   // Arrived by now: closing it gives the button the keyboard back.
@@ -428,7 +428,7 @@ test.describe('touch', () => {
     await world(page);
     await slowSearch(page);
     await page.goto('/#network');
-    const behind = page.locator('.quick-nets tbody a[href^="#dossier"]').last();
+    const behind = page.locator('.group-details a[data-item-link=network]');
     await behind.scrollIntoViewIfNeeded();
     const at = (await behind.boundingBox())!;
     const find = header(page).getByRole('button', { name: 'Search', exact: true });
@@ -475,7 +475,7 @@ test('R4-4: typing after Enter in a search still loading takes the Enter back', 
   await page.keyboard.press('Enter');
   await page.keyboard.type('ents');
   arrive();
-  await expect(search.getByRole('option').first()).toHaveText('Incidents');
+  await expect(search.getByRole('option').first()).toHaveText('Overview');
   await expect(search.locator('input')).toHaveValue('incidents');
   await expect(page).toHaveURL(/#network$/);
 });

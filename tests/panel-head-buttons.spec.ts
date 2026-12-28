@@ -34,6 +34,7 @@ for (const [hash, w, h] of [
     await installBaselineWorld(page);
     await page.setViewportSize({ width: w, height: h });
     await page.goto(`/#${hash}`);
+    if (hash === 'dns') await page.getByRole('tab', { name: /^Traffic/ }).click();
     if (hash === 'network') await page.getByRole('tab', { name: /^IP spaces/ }).click();
     if (String(hash) === 'infra') await page.getByRole('tab', { name: /^Health/ }).click();
     if (hash === 'security') await page.getByRole('tab', { name: /^Threats/ }).click();

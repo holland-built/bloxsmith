@@ -99,7 +99,7 @@ export default function CalmNav({ current, allowed, settings, settingsRef, note,
     </button>
     <div className="menu">{Object.entries(routes).filter(([, id]) => allowed(id)).map(([name,id]) =>
       <a key={id} title={name} href={'#' + id} className={current === id ? 'here' : ''} aria-current={current === id ? 'page' : undefined}><Icon name={name}/><span className="side-label">{name}</span>
-        {id === 'overview' && problems > 0 && <span className="count" aria-hidden="true" data-menu-count="">{problems}</span>}</a>)}
+        {id === 'overview' && problems > 0 && <span className="count" aria-hidden="true" data-menu-count="">{problems.toLocaleString()}</span>}</a>)}
       {links.length > 0 && <More links={links} current={current} />}
     </div>
     <div className="foot">{children}

@@ -329,7 +329,7 @@ const DNS_QPS = {
 
 const LICENSE_ALERTS = { status: 'ok', licenses: [] };
 
-// --- daily / security -------------------------------------------------------
+// --- security -------------------------------------------------------
 // /api/hub/health — the three-bucket service rollup (#152).
 //
 // Deliberately NOT three healthy rows. A fixture where every state is the same
@@ -402,6 +402,16 @@ const HUB_SECURITY = {
     { device: 'baseline-device-b', event_time: agoIso(4 * HOUR), feed_name: 'baseline-feed', network: 'baseline-net-b', policy_action: 'LOG', qname: 'watch.baseline.example', severity: 'MEDIUM', threat_indicator: 'baseline-indicator-2' },
   ],
 };
+
+// Only chart tests need three populated hours. Keep the normal two-row list
+// for request tests and the sparse Threats page baseline.
+export async function installSecurityHours(page: Page) {
+  const events = [
+    ...HUB_SECURITY.events,
+    { ...HUB_SECURITY.events[0], event_time: agoIso(6 * HOUR), qname: 'older.baseline.example', threat_indicator: 'baseline-indicator-3' },
+  ];
+  await page.route('**/api/hub/security*', route => route.fulfill({ json: { ...HUB_SECURITY, events } }));
+}
 
 // The service types this tenant "owns". tests/hidden-panels.spec.ts proves panels
 // for unowned services are hidden, so this list decides which panels exist at
@@ -888,6 +898,7 @@ const PER_PAGE: Record<string, Handler[]> = {
     { method: 'GET', path: '/api/whoami', body: WHOAMI },
   ],
   overview: [
+    { method: 'GET', path: '/api/actions', body: IQ_ACTIONS, required: true },
     { method: 'GET', path: '/api/lists/proposals', body: { ok: true, proposals: [] }, required: true },
     { method: 'GET', path: '/api/csp-audit', body: CSP_AUDIT, required: true },
     { method: 'GET', path: '/api/csp-audit-count', body: CSP_AUDIT_COUNT },
@@ -907,7 +918,6 @@ const PER_PAGE: Record<string, Handler[]> = {
     { method: 'GET', path: '/api/best-practices', body: BEST_PRACTICES },
     { method: 'GET', path: '/api/insights-v2', body: { data: [] } },
   ],
-  daily: [{ method: 'GET', path: '/api/hub/security', body: HUB_SECURITY, required: true }],
   'best-practices': [{ method: 'GET', path: '/api/best-practices', body: BEST_PRACTICES, required: true }],
   visibility: [
     { method: 'GET', path: '/api/visibility-counts', body: VISIBILITY, required: true },
@@ -1019,6 +1029,7 @@ const PER_PAGE: Record<string, Handler[]> = {
     // Not required: an item page or an address asks these, the baseline
     // hostname search does not.
     { method: 'GET', path: '/api/item/network', body: ITEM_NETWORK },
+    { method: 'GET', path: '/api/ipam/addresses', body: { addresses: [{ address: '10.30.0.4', state: 'used', name: 'baseline-host' }], truncated: false } },
     { method: 'GET', path: '/api/item/space', body: ITEM_SPACE },
     { method: 'GET', path: '/api/item/zone', body: ITEM_ZONE },
     { method: 'GET', path: '/api/item/site', body: ITEM_SITE },
@@ -1114,7 +1125,7 @@ export async function quietElsewhere(page: Page) {
   await page.route('**/api/insights-v2*', (r) => json(r, { data: [] }));
 }
 
-/** Overview with nothing open but what the inventory and the events say: Morning review counts its list. */
+/** Overview with nothing open but what the inventory and the events say. */
 export async function quietOverview(page: Page) {
   await quietElsewhere(page);
   await page.route('**/api/incidents', (r) => json(r, { incidents: [], signals: [] }));
@@ -1130,7 +1141,7 @@ export async function installBaselineWorld(page: Page): Promise<FixtureSession> 
 // it to replies that called Infoblox (tests/via-line.spec.ts).
 export async function installFixtures(page: Page, pageId: string, { via }: { via?: unknown } = {}): Promise<FixtureSession> {
   const shell = pageId === 'health-report' ? SHELL.map(h => h.path === '/api/vault/write-target' ? { ...h, body: { ...(h.body as object), health_report: true } } : h) : SHELL;
-  const overview = ['daily', 'incidents'].includes(pageId) ? PER_PAGE.overview : [];
+  const overview = pageId === 'incidents' ? PER_PAGE.overview : [];
   const handlers =
     pageId === ALL_PAGES ? [...shell, ...mergedHandlers()] : [...shell, ...overview, ...(PER_PAGE[pageId] ?? [])];
   const unmatched: string[] = [];

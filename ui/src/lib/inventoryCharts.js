@@ -20,7 +20,7 @@ export function subnetBands(subnets) {
   ]
   let unmeasured = 0
   for (const subnet of subnets) {
-    const value = num(subnet.util)
+    const value = subnet.addr?.includes(':') && num(subnet.total) === 0 ? null : num(subnet.util)
     if (value === null) unmeasured++
     else counts.find(row => row.state === utilBand(value)).value++
   }

@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { test, expect } from './fixtures';
+import { openOverviewDetails } from './overview-details';
 import { installBaselineWorld } from './page-fixtures';
 
 // DataTable computes explicit px column widths from canvas measureText and
@@ -60,6 +61,7 @@ import { installBaselineWorld } from './page-fixtures';
 async function* views(page: import('@playwright/test').Page) {
   for (const tab of TABS) {
     await page.goto(`/#${tab}`);
+    if (tab === 'incidents') await openOverviewDetails(page);
     await page.waitForTimeout(1000);
     yield tab;
     const inner = page.locator('.page-tabs [role=tab]');
@@ -78,7 +80,7 @@ test.beforeEach(async ({ page }) => {
 
 // Overview left this list on 2026-11-09: its only DataTable is License
 // Inventory, which the test server leaves empty.
-const TABS = ['daily', 'network', 'dns', 'security', 'infra', 'incidents', 'audit'];
+const TABS = ['network', 'dns', 'security', 'infra', 'incidents', 'audit'];
 
 // DataTable's own constants, READ OUT OF THE COMPONENT rather than copied.
 //
@@ -388,10 +390,18 @@ test('the padding the measurer adds is the padding the table paints', async ({ p
         };
 
         document.querySelectorAll('table').forEach((table, ti) => {
-          // ZoneList, Addresses' network list and Security's list are native tables,
-          // with 16px on each side. They have no canvas measurer. Assert their padding independently.
-          if (table.closest('.quick-zones, .quick-nets, .sec-calm')) {
-            table.querySelectorAll('th, td').forEach(cell => check(cell, cell.tagName, table.closest('.sec-calm') ? 'Security list' : table.closest('.quick-nets') ? 'Network list' : 'Zone list', 32));
+          // Native tables do not use the canvas measurer.
+          if (table.matches('.group-body > div > table, .ov-problems table, [aria-labelledby=ov-yesterday], .ov-board')) {
+            table.querySelectorAll<HTMLElement>('th, td').forEach(cell => {
+              const indent = cell.matches('tr[data-list-row] > :first-child, .group-link > :first-child') ? 34 : 14;
+              const expected = table.matches('.ov-board') ? 16 : cell.matches('.ov-problems tbody th') ? 0 : indent + 14;
+              check(cell, cell.tagName, 'Native list', expected);
+              if (cell.matches('.ov-problems tbody th')) check(cell.querySelector('button')!, 'button', 'Problem', 28);
+            });
+            return;
+          }
+          if (table.closest('.quick-zones, .quick-nets, [data-sec-list]')) {
+            table.querySelectorAll('th, td').forEach(cell => check(cell, cell.tagName, table.closest('[data-sec-list]') ? 'Security list' : table.closest('.quick-nets') ? 'Network list' : 'Zone list', 32));
             return;
           }
           const panel = table.closest('[data-panel-id]')?.getAttribute('data-panel-id') || `table-${ti}`;

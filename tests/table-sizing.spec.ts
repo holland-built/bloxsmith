@@ -1,4 +1,5 @@
 import { test, expect } from './fixtures';
+import { openOverviewDetails } from './overview-details';
 import { installBaselineWorld } from './page-fixtures';
 import { gridShape, narrowTo } from './layout-helpers';
 
@@ -42,7 +43,7 @@ test.beforeEach(async ({ page }) => {
 
 // Overview left this list on 2026-11-09: its only DataTable is License
 // Inventory, which the test server leaves empty.
-const TABS = ['daily', 'network', 'dns', 'security', 'infra', 'incidents', 'audit'];
+const TABS = ['network', 'dns', 'security', 'infra', 'incidents', 'audit'];
 
 // The four widths the sizing model was measured against. 1024 is the md
 // breakpoint (4 tracks), the rest are xl (6 tracks) with very different track
@@ -126,12 +127,12 @@ function measureTables(tolerance: number): TableReport[] {
     // The zone list, Addresses' network table (.quick-nets) and Security's list fill
     // the page, outside CardGrid. They have no spare tracks. Check their actual width
     // as well as overflow and clipping.
-    const nets = wrapper.classList.contains('quick-nets');
-    const sec = wrapper.classList.contains('sec-calm');
-    const zones = nets || sec || wrapper.classList.contains('quick-zones');
+    const nets = !!table.closest('.quick-nets');
+    const sec = !!table.closest('[data-sec-list]');
+    const native = nets || sec || table.closest('.quick-zones, .ov-problems, [aria-labelledby=ov-yesterday]');
     const card = cardFor(table);
     const h2 = card?.querySelector('h2') as HTMLElement | null;
-    const panel = nets ? 'Network list' : sec ? 'Security list' : zones ? 'Zone list' : h2?.textContent?.trim() || '(untitled panel)';
+    const panel = nets ? 'Network list' : sec ? 'Security list' : table.closest('.quick-zones') ? 'Zone list' : h2?.textContent?.trim() || '(untitled panel)';
     const violations: Violation[] = [];
 
     // Invariant 1: wrapper never x-scrolls.
@@ -185,7 +186,7 @@ function measureTables(tolerance: number): TableReport[] {
     // blame the span logic for a measurement that never happened. Say which it
     // was instead. (Observed for real: running this spec against the pre-fix
     // ui.jsx, which has no data-card-grid marker, printed "one track+gap 0px".)
-    if (!zones && trackPlusGap === 0) {
+    if (!native && trackPlusGap === 0) {
       violations.push({
         kind: 'grid-not-found',
         panel,
@@ -231,7 +232,7 @@ function measureTables(tolerance: number): TableReport[] {
       for (const tr of rows) {
         const td = tr.children[colIndex] as HTMLElement | undefined;
         if (!td) continue;
-        const inner = (td.firstElementChild as HTMLElement) || td;
+        const inner = td.firstElementChild?.classList.contains('sr-only') ? td : (td.firstElementChild as HTMLElement) || td;
         const clientW = inner.clientWidth;
         const scrollW = inner.scrollWidth;
         if (scrollW > clientW + 1) {
@@ -278,10 +279,13 @@ function measureTables(tolerance: number): TableReport[] {
     // A tab owns the whole row. Check that exact width instead of budgeting
     // spare tracks as if another card could sit alongside it.
     const fullRow = table.closest('.page-panels > [data-panel-id]');
-    if (fullRow) {
+    if (native) {
+      const gap = wrapper.clientWidth - table.getBoundingClientRect().width;
+      if (Math.abs(gap) > 1) violations.push({ kind: 'row-not-filled', panel, detail: 'table width gap ' + gap });
+    } else if (fullRow) {
       const gap = fullRow.parentElement!.getBoundingClientRect().width - fullRow.getBoundingClientRect().width;
       if (Math.abs(gap) > 1) violations.push({ kind: 'row-not-filled', panel, detail: `row and card widths differ by ${gap}px` });
-    } else if (!zones && wastedWidth > budget) {
+    } else if (wastedWidth > budget) {
       violations.push({
         kind: 'panel-too-wide',
         panel,
@@ -406,6 +410,8 @@ test.describe('breakpoint transitions', () => {
 
       await page.setViewportSize({ width: TRANSITION_STEPS[0].width, height: 2400 });
       await page.goto(`/#${tab}`);
+      if (tab === 'dns') await page.getByRole('tab', { name: /^Traffic/ }).click();
+      if (tab === 'incidents') await openOverviewDetails(page);
       if (tab === 'network') await page.getByRole('tab', { name: /^IP spaces/ }).click();
       if (tab === 'infra') await page.getByRole('tab', { name: /^Health/ }).click();
       if (tab === 'security') await page.getByRole('tab', { name: /^Threats/ }).click();

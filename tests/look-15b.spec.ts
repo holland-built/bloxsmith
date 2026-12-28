@@ -8,9 +8,8 @@ const SLOW = { timeout: 20_000 };
 const json = (r: Route, data: unknown, status = 200) => r.fulfill({ status, contentType: 'application/json', body: JSON.stringify(data) });
 // The five key numbers were a panel here once, so a saved layout can still name them.
 const GONE = 'overview-key-numbers';
-const PANELS = ['dns-hero', 'overview-hosts', 'overview-subnets', 'overview-threat-lookups', 'overview-dns-days', 'overview-services', 'license-inventory', 'licence-use'];
+const PANELS = ['dns-hero', 'overview-hosts', 'overview-subnets', 'overview-threat-lookups', 'overview-dns-days', 'overview-services', 'incidents-soc-queue', 'incidents-action-volume', 'license-inventory', 'licence-use'];
 const fold = (page: Page) => page.locator('.ov-fold summary', { hasText: /^Charts/ });
-// Morning review is a third, closed section with its own panels; these tests are about the other two.
 const folds = (page: Page) => page.locator('.ov-fold summary', { hasText: /^(Charts|Details)/ });
 const panel = (page: Page, id: string) => page.locator(`[data-panel-id="${id}"]`);
 const rows = (page: Page) => page.locator('[data-problem]');
@@ -24,11 +23,13 @@ async function world(page: Page) {
 }
 async function open(page: Page) {
   await page.goto('/#overview');
-  await expect(page.locator('.ov-fold summary')).toHaveCount(3);
-  await expect(page.locator('.ov-fold', { hasText: /^Morning review/ })).not.toHaveAttribute('open');
+  await expect(page.locator('.ov-calm > .ov-fold > summary')).toHaveCount(2);
   for (const summary of await folds(page).all()) await summary.click();
   await expect(page.locator('[data-verdict]')).toHaveAttribute('data-verdict', 'need', SLOW);
   await expect(rows(page).first()).toBeVisible(SLOW);
+  // Wait for both sections above the licenses before measuring positions.
+  await expect(page.locator('.ov-recent')).not.toContainText('Checking…', SLOW);
+  await expect(panel(page, 'incidents-soc-queue')).toContainText('Baseline suspicious domain', SLOW);
 }
 /** Saved views held here, so no test writes another's layout. */
 async function views(page: Page, start: Record<string, object> = {}) {
@@ -60,6 +61,8 @@ test('Details ignores saved widths and order', async ({ page }) => {
   await expect(inventory).toContainText('Example network services');
   // Four tracks are declared, but this table needs two after measurement.
   await expect(inventory).toHaveCSS('grid-column', 'span 2 / span 2');
+  const use = panel(page, 'licence-use');
+  expect((await inventory.boundingBox())!.y).toBe((await use.boundingBox())!.y);
   const width = (await inventory.boundingBox())!.width;
   held[name] = saved;
   await page.reload();
@@ -149,7 +152,7 @@ for (const initiallyOpen of [false, true]) test.describe(!initiallyOpen ? 'opene
 test('Charts and Details remember independent choices across reloads', async ({ page }) => {
   await world(page); await views(page);
   await page.goto('/#overview');
-  await expect(page.locator('.ov-fold summary')).toHaveCount(3);
+  await expect(page.locator('.ov-calm > .ov-fold > summary')).toHaveCount(2);
   await expect(page.locator('[data-panel-id]')).toHaveCount(0);
   await fold(page).click();
   await expect(panel(page, 'dns-hero')).toBeVisible();

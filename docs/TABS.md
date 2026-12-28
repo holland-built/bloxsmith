@@ -6,9 +6,9 @@ The left menu opens Overview, DNS, Addresses, Servers, Security and History. Mor
 
 | Page | Where to look |
 |---|---|
-| Overview | Review problems at the top or expand Morning review. |
-| DNS | Add a record from its zone's row. Edit or delete a record from its own page (search for it). |
-| Addresses | Reserve an IP or return one from its network's row. |
+| Overview | Read what is new since yesterday, then open each row under Needs a look. |
+| DNS | Open a zone and choose Add record. Edit or delete a record from its own page (search for it). |
+| Addresses | Open a network to reserve an IP or return one. |
 | History | Switch between History, Made in Bloxsmith, Deleted and Audit log. |
 | Reports | Opens on Monthly report. Choose Setup check, Grid health (when enabled), Coverage gaps or Charts for the others. |
 | Risky names | Open Practice to try a risky name. |
@@ -63,15 +63,13 @@ Bloxsmith checks where a change came from before accepting it.
 
 | Page | What it can change |
 |---|---|
-| Overview | Look only |
-| Morning review | Look only |
+| Overview | Change a suggested action’s status |
 | Ask AI | Changes your Infoblox |
 | Networks | Changes your Infoblox |
 | DNS | Changes your Infoblox |
 | Devices | Manage or unmanage devices |
 | Servers | Look only |
 | Security | Changes your Infoblox |
-| Incidents | Changes your Infoblox |
 | Risky names | Edit the local never-add list |
 | Make a change | Changes your Infoblox |
 | Reserve an IP | Changes your Infoblox |
@@ -99,25 +97,26 @@ What it can change: Look only. You can save charts in Bloxsmith.
 1. Open More and choose Reports. It opens on Monthly report.
 2. Choose Setup check, Coverage gaps or Charts for the others. Grid health appears when enabled for this account.
 
+<a id="daily-report"></a>
+<a id="morning-review"></a>
+<a id="incidents"></a>
+
 ## Overview
 
 What it is for: See what needs attention across your network.
 When to use it: Start here when you open Bloxsmith.
-What it can change: Look only. The links open the page with more detail.
+What it can change: Changes your Infoblox. You can update a suggested action’s status after reviewing the change.
 
 ### How do I find what needs attention?
 
-1. Read the first five issues. Outages come first, then security events, full networks and warnings.
-2. Open a named item or expand a summary to see what Infoblox reported.
-3. Choose a person under Last 5 changes to see their work in History.
-
-Each line shows how long it has lasted. "Since" is a start time Infoblox gave. "First seen" is when Bloxsmith first noticed, so the problem may be older. Offline servers share one line, which shows the longest. It says "longest known" when Infoblox gave no start time for one of them. The security line gives the time of its oldest event, not a length, because separate events are not one long problem. It adds "or earlier" when only the newest events could be read. Not known means Infoblox gave no time for an offline server. Another line with no time means nobody recorded one.
+1. Check New since yesterday for up to five problems first seen in the last 24 hours. Bloxsmith needs a day of history before it can tell which problems are new.
+2. In Needs a look, open a row to see what it affects and how long it has lasted. Critical problems come first. A first-seen time tells you when Bloxsmith noticed the problem. It may have started earlier.
+3. Choose Mark as seen to move a reviewed problem to the seen list. You can expand that list to mark it as unseen.
+4. Open Details and choose a person under Latest changes to see their work in History.
 
 Open Charts for trends or Details for licenses, service checks and the source of the readings. Bloxsmith remembers each choice in this browser.
 
 The five services are DNS, DHCP, IPAM, Hosts and Security. Their states are Needs action, Review, Healthy or Not checked. A partial reading cannot prove a service is healthy.
-
-Also today lists changes, new issues, active DHCP leases and licenses, followed by healthy services and services not fully checked when there are any.
 
 Last 10 days shows whether an issue still open now was already open that day. An empty day means there is no record for that day.
 
@@ -139,25 +138,17 @@ License use shows tokens used per pool from the latest readings in the last 7 da
 | Overview | License use | Infoblox's V1 token use records | No | it reads the newest value per group in each pool; purchased amounts are unavailable |
 <!-- panel-sources:end -->
 
-<a id="daily-report"></a>
-
-## Morning review
-
-What it is for: See the issues to review today.
-When to use it: Use it for your morning check.
-What it can change: Look only. It shows the latest network and security readings.
+<a id="how-do-i-work-through-incidents"></a>
 
 ### How do I do a morning check?
 
-1. Read the first line. It says what was found, and what could not be checked.
-2. Read what is new since yesterday.
-3. Open a count under Open Issues.
-4. Review the networks with the fewest free addresses. Press Used % to put the fullest first.
-5. Check servers and DNS zones that need attention.
+1. Read New since yesterday. It says so when something could not be checked.
+2. Go down Needs a look and open the rows you have not seen.
+3. Open an affected item to fix it, or choose Mark as seen.
 
-The counts follow the same rules as Overview. Services, incidents and licenses are checked on Overview, so this page never says they are fine. New since yesterday compares today with the last full reading this browser kept on an earlier day. The first time, it says Nothing to compare with yet. It says Not compared when a list could not be read in full. Copy and Print include every line, also the ones a table on the screen leaves out.
+Seen marks stay in this browser for 14 days. They do not close an action in Infoblox. Under Details, Copy and Print give you everything on the page, also the lines the screen leaves out.
 
-Security, last hour shows the last hour of threat events. A count may cover a sample; the note says how many events were read. Small, nearly full network links are left out of Networks with the fewest free addresses. The page normally refreshes every 30 seconds.
+Suggested actions, also under Details, lists Infoblox actions when there are any, open ones first. Choose Change status to see the choices Infoblox allows. If the choices cannot be read, only Resolve or Reopen may be available. Review the change before sending it. You need permission to make changes. Infoblox does not say who owns an action.
 
 <a id="network"></a>
 
@@ -167,19 +158,24 @@ Security, last hour shows the last hour of threat events. A count may cover a sa
 
 What it is for: See your networks, available addresses and DHCP leases.
 When to use it: Use it when a network is filling up or a device needs an address.
-What it can change: Changes your Infoblox. Choose Reserve next free on a network, review the address offered, then choose Reserve.
+What it can change: Changes your Infoblox. Open a network, choose Reserve an IP, review the address offered, then choose Reserve.
 
 ### How do I find a network?
 
-1. Type part of a name, address or site in Filter networks. The fullest networks come first.
-2. Press a network's address to open its own page: how full it is, its site and IP space, and Reserve an IP, Add a DHCP range and Edit.
-3. Press a heading to sort by it, and again to turn the order round. The box beside the filter keeps one site or cloud. Previous and Next, Show tiny networks and Show unused networks are under the table.
+1. Look at Needs a look on top. It holds the networks that are half full or more, fullest first.
+2. Or type part of a name, address or site in Filter networks. The groups that match open by themselves.
+3. Press a network. Its details open beside the list, with its use, free addresses, IP space, Reserve an IP and Return an IP.
+4. Press See its addresses for its own page.
 
-The ••• at the end of a row reserves the next free address or returns one. To see a network's IP space, open the network. Overlapping network means the same range is in more than one IP space: open it to see which one, and choose Reserve an IP there.
+Every network is in the list, inside its group. Group by puts them together by IP space, range or use. The number beside a group is how many networks it holds, and the bar is its fullest one. Press a group to open it. Press Network or Fullest network to sort.
 
-Use is amber from 70% full and red from 90%. A network nobody measured says Not known and stays at the bottom whichever way you sort.
+Unused, IPv6 and tiny networks stay folded inside their groups, and the line at the bottom counts them. Tiny means 8 addresses or fewer (/29 to /32). Infoblox does not report use for IPv6 networks.
 
-The menu calls this page Addresses. Show unused networks lists networks with no addresses taken apart from the first and last address. It checks IPv4 networks with at least four addresses. While it is on, the list uses its own Next and Previous buttons.
+Overlapping network means the same range is in more than one IP space.
+
+Use is amber from 70% full and red from 90%. A network nobody measured says Not known.
+
+The menu calls this page Addresses. The unused link under the list shows networks with no addresses taken apart from the first and last address. It checks IPv4 networks with at least four addresses. While it is on, the list uses its own Next and Previous buttons.
 
 Overlapping ranges shows address ranges that touch across IP spaces. Open a row to see the spaces and ranges. A range opens Create or edit an item with that item selected.
 
@@ -187,26 +183,24 @@ Cloud: planned vs built compares a planned network with discovered cloud network
 
 DHCP Leases lists the addresses devices have borrowed. DHCP Requests counts requests for today and the last 30 complete days. Two servers in a pair can both answer a request, so the count can be higher than the number of devices.
 
-Tiny networks, 8 addresses or fewer (/29 to /32), are hidden until you press Show tiny networks. The button says how many of them are nearly full.
-
 ## DNS
 
 What it is for: See how DNS is answering and check your zones.
 When to use it: Use it when a name does not work or lookups are slow.
-What it can change: Changes your Infoblox. Choose Add record beside a zone, pick the type, enter the name and value, and read the check before choosing Create. Comparing DNS views changes nothing.
+What it can change: Changes your Infoblox. Open a zone, choose Add record, pick the type, enter the name and value, and read the check before choosing Create. Comparing DNS views changes nothing.
 
 ### How do I check a DNS problem?
 
-1. Read Failed lookups under Zones and DNS Answers under Traffic.
-2. Pick the time period you need in Failed lookups.
-3. Find the zone in the list and press its name. Its page shows the DNS view, signing and any issue, then its records. Zone settings, above the records, opens the rest.
-4. Press Edit or delete beside a record to change it, or Add a DNS record to add one.
+1. Look at the top of the list. Zones with a problem are there, grouped by what is wrong.
+2. Press a zone. Its details open beside the list, with the reason, its cache time and Add record.
+3. Press See its records for its own page, where you can edit or delete a record.
+4. For names that fail, open Traffic and read Failed lookups and DNS Answers.
 
-Zones with a problem come first. State says what the problem is. Not checked means the zone publishes no cache time, so the checks never ran. Press a heading to sort by it, and again to turn the order round. The box beside the filter keeps one DNS view or cloud.
+The other zones are grouped by domain. Group by changes that to DNS view or cloud. Reverse zones are folded at the bottom. Not checked means the zone publishes no cache time, so the checks never ran.
 
 Compare views, under the list, appears when a zone exists in more than one view. Choose the zone and two views. Press Compare to see missing records and different values or cache times.
 
-Failed lookups leads the page with the names that failed most. Open a name to see how often it failed, and the reasons. The reasons cover every name in the period, because Infoblox gives no reason for a single name. A note says which records were counted. No readings means Infoblox had no measurements for the period; it does not prove there were no failures.
+Failed lookups, under Traffic, shows the names that failed most, grouped by domain. Open a name to see how often it failed, and the reasons. The reasons cover every name in the period, because Infoblox gives no reason for a single name. A note says which records were counted. No readings means Infoblox had no measurements for the period; it does not prove there were no failures.
 
 Zone problems, under Other lists, counts each kind of problem, and pressing one lists its zones. Zone signing checks public names. Internal and reverse zones are counted separately. DNS Services, Blocklist zones and Load-balanced names show the related services and settings.
 
@@ -272,13 +266,15 @@ What it is for: Review threats and devices exposed to risk.
 When to use it: Use it when a security event needs a closer look.
 What it can change: Changes your Infoblox. Block and Unblock change a website list, after you review the change.
 
-On Threats, select a row in Threat insights for its description, affected devices and top indicators. Each section can have different permissions. Infoblox produces Earlier threat insights separately. The counts stay separate.
+Threats groups what Infoblox found by kind, critical ones first. Press one to see its severity, devices and when it expires, and to block the website. More about this threat holds the description, affected devices and top indicators. Each section can have different permissions. Infoblox produces the earlier threats, folded at the bottom, separately. The counts stay separate.
 
 ### How do I review a threat?
 
-1. Start at the top of the list. Each row is one name, critical or high first, then newest.
-2. Pick a row to read what happened, under it.
+1. On Requests, press a device to see how much it asked for and what was blocked.
+2. Press a threat list under it, then a request, to read what happened beside the list.
 3. Check the related device or domain before you press Block.
+
+Group by puts requests together by device, threat list or name. Hide this device from the list takes a noisy one out of view until you show it again or leave the page.
 
 All includes requests that went through. Pick Blocked or Logged to see just those requests. The choice stays on when you switch to critical or high events and back.
 
@@ -289,24 +285,6 @@ Lookalike Domains finds names pretending to be yours. Set your own domain by cli
 Axur is a separate service with its own subscription. Add its key through Settings > Integrations > Axur (brand protection). The saved key belongs to this Bloxsmith installation, so switching Infoblox accounts does not change it. Suppliers are ordered by exposed credentials. Types affected counts kinds of problem, not individual problems.
 
 The exposure panels show devices and names reachable from the internet. Unknown counts stay unknown.
-
-## Incidents
-
-What it is for: Review incidents and suggested actions.
-When to use it: Use it to decide what needs attention next.
-What it can change: Changes your Infoblox. Changing the status updates an action in Infoblox.
-
-### How do I work through incidents?
-
-1. Pick a severity or category to narrow the list.
-2. Open an incident to read its details.
-3. Mark it Seen when you have reviewed it.
-
-A filter says how many open incidents it hides. Show all brings them back. When only the first incidents were loaded, the number counts those. A dash for a severity means a check could not finish, so the count is not known.
-
-Seen is saved in this browser for 14 days. It does not close an action in Infoblox.
-
-Suggested actions lists Infoblox actions, open ones first. Choose Change status to see the choices Infoblox allows. If the choices cannot be read, only Resolve or Reopen may be available. Review the change before sending it. You need permission to make changes. Open an action to see its status and priority in words. Infoblox does not say who owns an action. Action volume shows how many actions there were each day. The page normally refreshes every 20 seconds.
 
 <a id="what-changed"></a>
 

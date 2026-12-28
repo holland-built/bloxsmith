@@ -7,7 +7,7 @@ import { installBaselineWorld } from './page-fixtures';
 
 const json = (route: Route, body: unknown) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
 const events = Array.from({ length: 50 }, (_, i) => ({
-  event_time: new Date(Date.now() - i * 1000).toISOString(),
+  event_time: new Date(Date.UTC(2026, 10, 21, 12, 30) - i * 1000).toISOString(),
   qname: `host${i}.example`,
   severity: i === 0 ? 'critical' : 'low',
   policy_action: 'block',
@@ -22,7 +22,9 @@ const card = (page: Page, title: string) => page.locator('[data-panel-id], secti
 
 test('Security: events with no time are not counted in the chart title', async ({ page }) => {
   await installBaselineWorld(page);
-  const timeless = events.map((e, i) => (i < 10 ? { ...e, event_time: '' } : e));
+  const timeless = events.map((e, i) => ({
+    ...e, event_time: i < 10 ? '' : new Date(Date.UTC(2026, 10, 21, 12 - Math.floor(i / 17))).toISOString(),
+  }));
   await useHub(page, { ...WHOLE_HOUR, events: timeless });
   await page.goto('/#security');
   await page.getByRole('tab', { name: /^Threats/ }).click();
@@ -36,10 +38,11 @@ test('Overview: a complete hour reads as the last hour', async ({ page }) => {
   await installBaselineWorld(page);
   await useHub(page, WHOLE_HOUR);
   await page.goto('/#overview');
+  await issue(page).locator('th button').click();
   await expect(issue(page)).toContainText('21 critical or high security events');
   await expect(issue(page)).toContainText(/last hour/);
   await expect(issue(page)).not.toContainText(/latest/);
-  await expect(issue(page).getByRole('link')).toHaveAttribute('href', '#security?severity=high');
+  await expect(issue(page).locator('a[href="#security?severity=high"]').first()).toHaveAttribute('href', '#security?severity=high');
 });
 
 test('Overview: a capped read names the number counted', async ({ page }) => {
@@ -51,30 +54,23 @@ test('Overview: a capped read names the number counted', async ({ page }) => {
   await expect(row(page)).toContainText('none in the latest 5,000 events', { timeout: 20_000 });
 });
 
-test('Daily: a complete hour shows its true count', async ({ page }) => {
-  await installBaselineWorld(page);
-  await useHub(page, WHOLE_HOUR);
-  await page.goto('/#daily');
-  await expect(card(page, 'Security, last hour')).toContainText('354 events', { timeout: 20_000 });
-  await expect(card(page, 'Security, last hour')).not.toContainText('total unknown');
-});
-
-test('Daily: a capped read says it covers only the newest events', async ({ page }) => {
-  await installBaselineWorld(page);
-  await useHub(page, CAPPED);
-  await page.goto('/#daily');
-  await expect(card(page, 'Security, last hour')).toContainText('newest 5,000 events', { timeout: 20_000 });
-});
-
 test('Security: a complete hour counts the hour and says what the list shows', async ({ page }) => {
   await installBaselineWorld(page);
   await useHub(page, WHOLE_HOUR);
   await page.goto('/#security');
   await expect(page.locator('[data-sec-list]')).toContainText('Showing the newest 50 of 354 events.');
   await page.getByRole('tab', { name: /^Threats/ }).click();
-  // The bars draw 50 of the 354, so the chart is named for what it draws.
-  await expect(card(page, 'Latest 50 events by hour')).toContainText('354 events');
-  await expect(card(page, 'Latest 50 events by hour')).toContainText('Showing the newest 50 of 354 events.');
+  await expect(page.getByRole('heading', { name: 'Threat list activity' })).toBeVisible();
+  await expect(page.locator('[data-panel-id="security-threat-events"]')).toHaveCount(0);
+});
+
+test('Security: two populated hours still hide the hourly chart', async ({ page }) => {
+  await installBaselineWorld(page);
+  await page.goto('/#security');
+  await expect(page.locator('[data-sec-list]')).toContainText('Showing the newest 2 of 20 events.');
+  await page.getByRole('tab', { name: /^Threats/ }).click();
+  await expect(page.getByRole('heading', { name: 'Threat list activity' })).toBeVisible();
+  await expect(page.locator('[data-panel-id="security-threat-events"]')).toHaveCount(0);
 });
 
 test('Security: a capped read keeps its caveat with the real number', async ({ page }) => {
@@ -82,5 +78,8 @@ test('Security: a capped read keeps its caveat with the real number', async ({ p
   await useHub(page, CAPPED);
   await page.goto('/#security');
   await expect(page.locator('[data-sec-list]')).toContainText('Showing the newest 50 of the 5,000 events counted.');
-  await expect(page.locator('[data-sec-summary]')).toContainText('Newest 5,000 events:');
+  await expect(page.locator('[data-sec-summary]')).toContainText('Newest 5,000 requests');
+  await expect(page.locator('[data-sec-list]')).not.toContainText('Covers only the newest');
+  await page.getByRole('link', { name: '21 critical or high', exact: true }).click();
+  await expect(page).toHaveURL(/#security\?severity=high$/);
 });

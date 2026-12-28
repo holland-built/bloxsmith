@@ -44,12 +44,6 @@ test('R2-A1 R2-A2: Best practices link and tiles are in plain words', async ({ p
   for (const word of ['Open Infra', 'not a pass', 'whole list read']) expect(text, word).not.toContain(word);
 });
 
-test('R2-A9: Daily says "90% full or more", as Overview does', async ({ page }) => {
-  await page.goto('/#daily');
-  await expect(page.getByText('90% full or more').first()).toBeVisible();
-  expect(await page.locator('main').innerText()).not.toContain('≥');
-});
-
 test('A15: the Infra page title matches its menu name', async ({ page }) => {
   await page.goto('/#infra');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Servers');

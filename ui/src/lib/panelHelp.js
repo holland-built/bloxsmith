@@ -71,28 +71,6 @@ export const PANEL_HELP = {
     look: 'Expand Management to see what uses its tokens. A failed reading has its own Try again; other readings stay visible. The supplied date belongs to Management only.',
   },
 
-  // ---- Daily ----
-  'daily-open-issues': {
-    what: 'Three counts: networks 90% full or more (tiny /29 to /32 links included), machines offline or in error, and DNS zones with a problem recorded.',
-    look: 'Click a count to open the list behind it, or hover or tap the number to see what is behind it. A count reading "unavailable" in red means that one source failed — the other two counts are still real.',
-  },
-  'daily-security-today': {
-    what: 'Threat events seen in the last hour, counted by how serious each one was, and how many were stopped rather than only written down.',
-    look: 'When the hour holds more events than were fetched, the count by the title says so, and its tip says the figures were counted from that sample.',
-  },
-  'daily-top-capacity-risks': {
-    what: 'A big network with only 40 addresses spare is a worse problem than a tiny one sitting at 99% full, so this ranks by addresses left, not by fullness.',
-    look: 'Press a column heading to rank by fullness instead. Click a row to open that network on Networks. The small always-full links, anything under 16 addresses, are left out on purpose.',
-  },
-  'daily-hosts-attention': {
-    what: 'Machines whose state is anything other than online or active, including the ones that never reported a state at all.',
-    look: 'Click a row to open Servers already narrowed to these. Offline or in error comes first with a red dot, then Review in amber, then the rest in grey.',
-  },
-  'daily-dns-zone-issues': {
-    what: 'DNS zones with at least one configuration problem recorded against them, and what each of those problems is.',
-    look: 'The number is how many problems that zone has. Click a row to open the DNS page filtered to just these zones.',
-  },
-
   // ---- Network ----
   'network-utilization-distribution': {
     what: 'How many of your networks are lightly used, filling up, or nearly out of addresses.',
@@ -119,7 +97,7 @@ export const PANEL_HELP = {
     look: 'Last 30 days ends with yesterday. With servers in HA pairs both answer each request, so a count can be up to twice the devices asking. A number not read says "not checked".',
   },
   'network-exhaustion': {
-    what: 'Every network that loaded, how full each one is, and how many of its addresses are used and free. The fullest come first until you press a heading.',
+    what: 'Group networks by IP space, range or use. Pick a network to see its free addresses, reserve an IP or return one.',
     look: 'Amber from 70% full, red from 90%. A network nobody measured says Not known, gets no bar, and sorts to the bottom whichever way you sort.',
   },
 
@@ -274,18 +252,6 @@ export const PANEL_HELP = {
   },
 
   // ---- Incidents ----
-  'incidents-categories': {
-    what: 'One chip per kind of problem currently found, showing how many there are and the colour of the worst one in that group.',
-    look: 'Click a chip again to clear it. If a check could not finish you get a warning here, never an all-clear — a missing kind may never have been looked at.',
-  },
-  'incidents-severity': {
-    what: 'How the problems in the list below split across the four seriousness levels.',
-    look: 'Pick a level to show only those in the list. A dash instead of a count means nothing could be counted; it does not mean zero. When the list is capped these count only what is on screen.',
-  },
-  'incidents-triage': {
-    what: 'Every problem the last check found: what it affects, how serious it is, and how long ago it first appeared.',
-    look: 'Seen marks stay in this browser for 14 days. They do not close the incident in Infoblox. Age reads "unknown" when no first sighting was recorded.',
-  },
   'incidents-soc-queue': {
     what: 'Work raised outside this dashboard that still needs somebody to act on it.',
     look: 'Open items come first. Click one for the full record. Choose a status and review the change before sending it to Infoblox. You need permission to make changes, so check Settings > Allow changes.',

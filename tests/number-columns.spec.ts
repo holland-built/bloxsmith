@@ -105,7 +105,7 @@ for (const [tab, expected] of Object.entries(EXPECTED)) {
 
     // The shared list draws its numbers the same way (DNS since 2026-12-13).
     if (tab === 'dns') {
-      await page.getByRole('tab', { name: /^Zones/ }).click();
+      await page.getByRole('tab', { name: /^Traffic/ }).click();
       const number = page.locator('[data-panel-id="dns-failed-lookups"] .ev-number').first();
       await expect(number).toHaveText(/\d/);
       await expect(number).toHaveCSS('font-variant-numeric', /tabular-nums/);
@@ -127,8 +127,8 @@ for (const [tab, expected] of Object.entries(EXPECTED)) {
       expect(col!.cells, `${panel} "${heading}" drew no numbers to check`).toBeGreaterThan(0);
     }
     if (tab === 'dns') {
-      const records = found('dns-zones', 'Records');
-      expect(records?.cells).toBeGreaterThan(0);
+      const counts = found('dns-zones', 'Zones');
+      expect(counts?.cells).toBeGreaterThan(0);
     }
     const loose = columns
       .filter((c) => c.loose.length > 0)
