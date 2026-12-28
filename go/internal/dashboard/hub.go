@@ -48,11 +48,11 @@ func (s *Service) FetchHubHealth() []map[string]any {
 
 // fetchHubHealth is FetchHubHealth without the single-flight wrapper (shared.go).
 func (s *Service) fetchHubHealth() []map[string]any {
-	ck := cache.Key("hub_health", "", nil, false)
+	ck := cache.Key("hub_health", s.Rest.TenantTag(), nil, false)
 	if v, ok := s.Cache.Get(ck); ok {
 		return v.([]map[string]any)
 	}
-	g := s.Cache.Gen()
+	g, readAt := s.Cache.Gen(), readNow()
 	services, body, err := s.Rest.GetPageStrict("/api/infra/v1/detail_services", serviceInventoryParams())
 	if err != nil {
 		// A dead detail_services feed must never masquerade as "0 deployed,
@@ -159,6 +159,9 @@ func (s *Service) fetchHubHealth() []map[string]any {
 		}
 		rollup = append(rollup, row)
 	}
+	for _, row := range rollup {
+		row[ReadAt] = readAt
+	}
 	s.Cache.SetGen(ck, rollup, g)
 	return rollup
 }
@@ -186,6 +189,7 @@ func notRunningRow(m map[string]any) map[string]any {
 		}
 	}
 	row := map[string]any{
+		"id":    getStr(m["id"]),
 		"name":  getStr(m["name"]),
 		"state": getStr(m["composite_status"]),
 		"host":  strings.Join(names, ", "),
@@ -274,7 +278,7 @@ func (s *Service) FetchServiceInventory() map[string]any {
 
 // fetchServiceInventory is FetchServiceInventory without the single-flight wrapper (shared.go).
 func (s *Service) fetchServiceInventory() map[string]any {
-	ck := cache.Key("service_inventory", "", nil, false)
+	ck := cache.Key("service_inventory", s.Rest.TenantTag(), nil, false)
 	if v, ok := s.Cache.Get(ck); ok {
 		return v.(map[string]any)
 	}
@@ -338,7 +342,7 @@ func (s *Service) FetchHubSecurity(windowSecs, limit int) map[string]any {
 
 // fetchHubSecurity reads and lists every event it counts, without the single-flight wrapper (shared.go).
 func (s *Service) fetchHubSecurity(windowSecs int) map[string]any {
-	ck := cache.Key("hub_security", "", map[string]string{"w": fmt.Sprint(windowSecs)}, false)
+	ck := cache.Key("hub_security", s.Rest.TenantTag(), map[string]string{"w": fmt.Sprint(windowSecs)}, false)
 	if v, ok := s.Cache.Get(ck); ok {
 		return v.(map[string]any)
 	}
@@ -411,7 +415,7 @@ func (s *Service) fetchHubSecurity(windowSecs int) map[string]any {
 	counts := map[string]int{"critical": 0, "high": 0, "medium": 0, "low": 0}
 	blocked, logged := 0, 0
 	events := make([]map[string]any, 0, len(rows))
-	countedSince := ""
+	countedSince, severeSince := "", "" // severe: critical or high
 	for _, item := range rows {
 		e := asMap(item)
 		sev := strings.ToLower(getStr(e["severity"]))
@@ -426,8 +430,12 @@ func (s *Service) fetchHubSecurity(windowSecs int) map[string]any {
 		}
 		// Upstream answers newest first, so the last row read is the oldest
 		// event these counts cover.
-		if t := getStr(e["event_time"]); t != "" {
+		t := getStr(e["event_time"])
+		if t != "" {
 			countedSince = t
+		}
+		if sev == "critical" || sev == "high" {
+			severeSince = t // "" when the oldest has no time: then it is not known
 		}
 		events = append(events, map[string]any{
 			"event_time":       getStr(e["event_time"]),
@@ -458,6 +466,9 @@ func (s *Service) fetchHubSecurity(windowSecs int) map[string]any {
 	}
 	if countedSince != "" {
 		result["counted_since"] = countedSince
+	}
+	if severeSince != "" {
+		result["severe_since"] = severeSince
 	}
 	if totalOK {
 		result["total"] = total
@@ -545,7 +556,7 @@ func (s *Service) FetchHubDomains() map[string]any {
 
 // fetchHubDomains is FetchHubDomains without the single-flight wrapper (shared.go).
 func (s *Service) fetchHubDomains() map[string]any {
-	ck := cache.Key("hub_domains", "", nil, false)
+	ck := cache.Key("hub_domains", s.Rest.TenantTag(), nil, false)
 	if v, ok := s.Cache.Get(ck); ok {
 		return v.(map[string]any)
 	}

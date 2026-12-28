@@ -1,23 +1,27 @@
 // What the Devices list says about itself, worked out without a browser.
 import { countOf } from './plainWords.js'
 
-export const SHOWN_AT_FIRST = 25
+/** Devices in one read of the server. */
 export const PAGE_SIZE = 50
+/** Devices to a page: a read is always whole pages, and this page has more above its list than the others. */
+export const DEVICE_ROWS = 10
 /** The most devices one change may carry; the server refuses more. */
 export const MOST_AT_ONCE = 100
 
 const n = (v) => v.toLocaleString('en-US')
 
 /**
- * "25 of 2,375" on the first page, "51–75 of 2,375" after it. With no total the
- * count says only what is on screen, and never "of 0".
+ * The rows of page `page` (counted from 0 over every device) in the one read that
+ * holds them, in pageOf's shape (lib/evidenceRows.js). A page past the rows left in
+ * that read is its last one. `next` says there are more, here or on the server.
  */
-export function listCount({ page = 0, shown, total = null, more = false }) {
-  if (!shown) return ''
-  const from = page * PAGE_SIZE + 1
-  const here = page ? `${n(from)}–${n(from + shown - 1)}` : n(shown)
-  if (total !== null) return `${here} of ${n(total)}`
-  return more ? `${here}, more not counted` : here
+export function devicePage(read, page, { total = null, more = false } = {}) {
+  const skip = Math.floor((page * DEVICE_ROWS) / PAGE_SIZE) * PAGE_SIZE
+  const at = read.length ? Math.min(page, Math.ceil((skip + read.length) / DEVICE_ROWS) - 1) : page
+  const from = at * DEVICE_ROWS
+  const rows = read.slice(from - skip, from - skip + DEVICE_ROWS)
+  const to = from + rows.length
+  return { at, rows, from: from + 1, to, next: to < skip + read.length || more || (total !== null && to < total) }
 }
 
 const WHO = { true: 'Managed devices', false: 'Unmanaged devices', all: 'All devices' }

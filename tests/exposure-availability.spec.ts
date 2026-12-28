@@ -97,7 +97,7 @@ test.describe('Exposed Surface panel — availability branching', () => {
     // Pin the exact rendered string (not a loose /rows loaded/i, which would
     // match any number) — with 1 row and no total_available, countLabel must
     // render "1 rows loaded", never "46,963" or any other total-shaped value.
-    await expect(card.getByText('Showing 1 of 1 rows loaded')).toBeVisible();
+    await expect(card.getByText('IPs: 1 rows loaded, there may be more')).toBeVisible();
     await expect(card.getByText('1 rows loaded IPs')).toBeVisible();
   });
 });

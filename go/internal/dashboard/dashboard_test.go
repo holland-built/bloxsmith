@@ -41,3 +41,19 @@ func TestAuditAF5AtRiskPageOrder(t *testing.T) {
 		t.Fatalf("calls=%d rows=%v degraded=%v", calls, rows, degraded)
 	}
 }
+
+// Infoblox promised two and gave one: the list is short, not whole.
+func TestAtRiskShortOfItsTotalIsNotWhole(t *testing.T) {
+	calls := 0
+	s, _ := newRestTestService(t, func(w http.ResponseWriter, r *http.Request) {
+		calls++
+		if calls == 1 {
+			_, _ = w.Write([]byte(`{"results":[{"id":"a"}],"page":{"total_size":"2"}}`))
+		} else {
+			_, _ = w.Write([]byte(`{"results":[],"page":{"total_size":"2"}}`))
+		}
+	})
+	if rows, _, _, degraded := s.fetchAtRiskSubnets(); len(rows) != 1 || !degraded {
+		t.Fatalf("rows=%v degraded=%v", rows, degraded)
+	}
+}

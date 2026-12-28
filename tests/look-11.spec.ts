@@ -1,4 +1,5 @@
 import { test, expect } from './fixtures';
+import { forward } from './pager';
 import { FIXED_NOW, installBaselineWorld, addressItem, recordItem } from './page-fixtures';
 import { pickOption } from './pick-option';
 import { expectStep, goToWizardStep, newEditorItem, wizard } from './wizard-helpers';
@@ -387,10 +388,10 @@ test('11: a record on page two is changed in place, and only once the change is 
   const many = Array.from({ length: 205 }, (_, i) => ({ ...REC, id: `dns/record/${i}`, name_in_zone: `host-${i}`, dns_rdata: `10.9.0.${i}` }));
   const w = await world(page, { records: many });
   const box = await openRecords(page);
-  // 25 on screen at a time (UX round 5, B 1); past the 200 read, the next page is read.
-  await expect(box).toContainText('Showing 25 of 205 records');
-  for (let shown = 25; shown < 205; shown += 25) await button(box, 'Show 25 more').click();
-  await expect(box).toContainText('Showing 205 of 205 records');
+  // 12 to a page; past the 200 read, the next 200 are read.
+  await expect(box).toContainText('1 to 12 of 205 records');
+  await forward(box, 17);
+  await expect(box).toContainText('205 of 205 records');
   expect(Object.fromEntries(new URLSearchParams(w.reads.at(-1)))).toEqual({ zone: 'z-in', _limit: '200', _offset: '200' });
   await button(box, 'Edit or delete').last().click();
   await box.getByLabel('Value', { exact: true }).fill('10.9.9.9');

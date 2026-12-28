@@ -1,5 +1,6 @@
 import type { Page, Route } from '@playwright/test';
 import { test, expect } from './fixtures';
+import { forward, range } from './pager';
 import { installBaselineWorld } from './page-fixtures';
 
 // Overview's "needs you" list: ten zones with one warning are one line, each
@@ -62,7 +63,7 @@ test('ten zones with one warning are one line, each zone one click away beside i
   await expect(page).toHaveURL(/#dossier\?kind=zone&q=zone3\.example\.test/);
 });
 
-test('past ten zones the rest open in place, each one click away, and a zone with two warnings is on both lines', async ({ page }) => {
+test('past ten zones the rest are on the next page, each one click away, and a zone with two warnings is on both lines', async ({ page }) => {
   const zones = [...Array.from({ length: 12 }, (_, i) => ({ id: `dns/auth_zone/m${i}`, fqdn: `many${i}.example.test.`, view: 'Internal DNS', issues: ['High Neg-TTL'] })),
     { id: 'dns/auth_zone/two', fqdn: 'two.example.test.', view: 'Cloud-DNS', issues: ['High Neg-TTL', 'TTL Too Low'] },
     { id: 'dns/auth_zone/low', fqdn: 'low.example.test.', view: 'Cloud-DNS', issues: ['TTL Too Low'] }];
@@ -71,8 +72,9 @@ test('past ten zones the rest open in place, each one click away, and a zone wit
   await expect(page.locator('[data-verdict]')).toContainText('2 things need you', { timeout: 20_000 });
   await expect(group(page)).toContainText('13 DNS zones remember "not found" too long');
   await expect(group(page).locator('li a')).toHaveCount(10);
-  await group(page).getByRole('button', { name: 'Show 3 more' }).click();
-  await expect(group(page).locator('li a')).toHaveCount(13);
+  await forward(group(page), 1);
+  await expect(range(group(page))).toHaveText('11 to 13 of 13 zones');
+  await expect(group(page).locator('li a')).toHaveCount(3);
   await expect(group(page).getByRole('link', { name: 'two.example.test' })).toHaveAttribute('href', /kind=zone&q=two\.example\.test/);
   await expect(page.locator('[data-problem="zones:TTL Too Low"] li a')).toHaveText(['two.example.test', 'low.example.test']);
   await group(page).getByRole('link', { name: 'many11.example.test' }).click();

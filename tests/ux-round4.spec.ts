@@ -154,7 +154,7 @@ test('5: the automated tally says the time it covers, and the people read leads 
   await group.press('Enter');
   await expect(group).toHaveAttribute('aria-expanded', 'true');
   await expect(table).toContainText('net-0');
-  await expect(table.locator('[data-changes-group] .chg-row')).toHaveCount(5);
+  await expect(table.locator('[data-changes-group] .chg-row')).toHaveCount(12);
   await group.press('Space');
   await expect(group).toHaveAttribute('aria-expanded', 'false');
   await expect(table).not.toContainText('net-0');
@@ -179,7 +179,7 @@ test('12: the network count says only what the filter matches, and no total it d
   await expect(bar).toContainText('3 networks · 1 nearly full');
   // 10.20.0.0/24 is 85% full: the 98% one is outside the filter, so it is not counted.
   await page.getByLabel('Filter networks').fill('10.20.0.0');
-  await expect(bar).toContainText('1 shown · 3 total');
+  await expect(bar).toContainText('1 matching · 3 total');
   await expect(bar).not.toContainText('nearly full');
   // With no total in the answer, the count does not make one up from what was read.
   const data = dataPayload();

@@ -405,8 +405,7 @@ function LicenseInventory({ licenses, panelId }) {
           rows={tableRows}
           columns={columns}
           rowKey={(r) => r._key}
-          maxHeight={280}
-          rowCap={50}
+          what="licenses"
         />
       )}
     </Card>

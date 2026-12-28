@@ -162,7 +162,7 @@ export const PANEL_HELP = {
   },
   'dns-dnssec-health': {
     what: 'How many zones with public names, such as .com, are signed against tampering, and the share signed. Internal zones (reverse, .local) are counted apart.',
-    look: 'The table lists only the zones with public names that are not signed, 150 at most. A .com name can still be internal; the name alone cannot tell.',
+    look: 'The table lists only the zones with public names that are not signed. A .com name can still be internal; the name alone cannot tell.',
   },
   'dns-rpz': {
     what: 'The policy zones that block or rewrite DNS answers, each with its severity, what it overrides, its type, and whether it is switched on.',
@@ -218,7 +218,7 @@ export const PANEL_HELP = {
   },
   'security-exposed-surface': {
     what: 'The names and IP addresses of yours that can be reached from the internet, side by side.',
-    look: 'Only the first 25 of each are drawn; the corner carries the full counts, or says "rows loaded" when the real total could not be confirmed. Either side can fail alone.',
+    look: 'The corner carries the full counts, or says "rows loaded" when the real total could not be confirmed. Either side can fail alone.',
   },
   'security-ctem-assets': {
     what: 'A summary of the devices Infoblox watches for exposure: how many different values of each kind were found, with a few examples.',
@@ -248,7 +248,7 @@ export const PANEL_HELP = {
   },
   'infra-host-inventory': {
     what: 'Every server that loaded, with the state it is in, its site, its address and what type of server it is.',
-    look: 'Servers with a problem come first until you press a heading. A warning, such as high memory, is counted apart from the servers that are not online.',
+    look: 'The longest offline come first until you press a heading, then other problems. A warning, such as high memory, is counted apart from offline servers.',
   },
 
   // ---- Assets ----
@@ -265,8 +265,8 @@ export const PANEL_HELP = {
     look: 'Click a type to show only it; click again to clear. The button under the list opens the smaller types. Nothing refreshes on a timer — Refresh asks the server again.',
   },
   'assets-list': {
-    what: 'One row per device, 50 to a page. Searching, sorting and paging all happen on the server, so a sort reorders every device, not this page.',
-    look: 'The first 25 show until you ask for more. Click a row to open its details. Provider and Vendor share one column while every row agrees on both, and split back into two when they stop.',
+    what: 'One row per device, 10 to a page. Searching, sorting and paging all happen on the server, so a sort reorders every device, not this page.',
+    look: 'Click a row to open its details. Provider and Vendor share one column while every row agrees on both, and split back into two when they stop.',
   },
   'assets-detail': {
     what: 'The five fields kept out of the table because most devices have none of them: operating system, IP and MAC addresses, model and location.',

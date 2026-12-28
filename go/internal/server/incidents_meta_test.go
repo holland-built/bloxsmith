@@ -24,7 +24,7 @@ import (
 // consumer and does not carry this indicator — see its doc comment.
 
 // incidentsTestDeps wires a Deps whose Dashboard hits an httptest fake for
-// every /api/data feed, and a real (tempdir-backed) Store — StampFirstSeen
+// every /api/data feed, and a real (tempdir-backed) Store — FirstSeen
 // and ActiveSnoozes both touch disk, same as ipam_list_test.go's newTestDeps
 // wires Rest directly for handlers that don't go through dashboard.Service.
 func incidentsTestDeps(t *testing.T, handler http.HandlerFunc) *Deps {

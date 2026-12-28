@@ -99,7 +99,7 @@ test("the board's Hosts issue drills to Infra with status chip", async ({ page }
   // Do not "fix" this by widening the locator or by raising the number again
   // until someone has actually captured which line fails on a cold run and
   // what the page contains at that moment.
-  await expect(page.locator('[data-panel-id="infra-host-inventory"] [data-landing-filter]')).toContainText('not online', { timeout: 20_000 });
+  await expect(page.locator('[data-panel-id="infra-host-inventory"] [data-landing-filter]')).toContainText('offline', { timeout: 20_000 });
 });
 
 test('Daily zones-with-issues KPI drills to DNS issues-only view', async ({ page }) => {

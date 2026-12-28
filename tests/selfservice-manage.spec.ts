@@ -1,7 +1,7 @@
 import { pickOption } from './pick-option';
 import { test, expect } from './fixtures';
+import { allPages } from './pager';
 import { openTask, addressItem, recordItem } from './page-fixtures';
-import { expectBoundedScroll } from './scroll-box-helpers';
 import type { Page, Route } from '@playwright/test';
 
 // Covers ManageRecordsPanel + ManageAddressesPanel in ui/src/tabs/SelfService.jsx.
@@ -110,10 +110,10 @@ test.describe('ManageRecordsPanel', () => {
     await page.goto('/#selfservice');
     await selectZone(page);
 
-    await expect(page.getByText('Showing 2 of at least 2 records')).toBeVisible();
+    await expect(page.getByText('1 to 2 of at least 2 records')).toBeVisible();
   });
 
-  test('shows "showing N of M" note when total is present', async ({ page }) => {
+  test('says how many there are in all when a total is present', async ({ page }) => {
     await stubZones(page);
     await stubIpamPickers(page);
     const recs = [
@@ -126,7 +126,7 @@ test.describe('ManageRecordsPanel', () => {
     await page.goto('/#selfservice');
     await selectZone(page);
 
-    await expect(page.getByText('showing 3 of 5')).toBeVisible();
+    await expect(page.getByText('1 to 3 of 5 records')).toBeVisible();
   });
 
   test('no truncation note when data carries neither field', async ({ page }) => {
@@ -139,7 +139,7 @@ test.describe('ManageRecordsPanel', () => {
     await selectZone(page);
 
     await expect(rowLocator(page, '192.0.2.1')).toBeVisible();
-    await expect(page.getByText(/showing/i)).toHaveCount(0);
+    await expect(page.getByText(/showing|more not/i)).toHaveCount(0);
   });
 
   test('held snapshot: Preview and Apply carry identical `expected`, id in body not URL', async ({ page }) => {
@@ -354,9 +354,8 @@ test('a release is off while the permission cannot be read, and comes back by it
 });
 
 test.describe('long lists', () => {
-  // Zone records are the page's main list since UX round 5 (the owner's pick B 1):
-  // 25 rows that grow with the page, then Show 25 more. Addresses keep their box.
-  test('addresses stop at a set height and scroll inside, and records grow with the page 25 at a time', async ({ page }) => {
+  // Pages of 12, with no box that scrolls inside the page.
+  test('records and addresses are pages of 12, and Next reaches the last one', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 900 });
     await stubZones(page);
     await stubIpamPickers(page);
@@ -368,15 +367,17 @@ test.describe('long lists', () => {
 
     await selectZone(page);
     const recordRows = page.locator('section[data-result-of="records"] [data-record-row]');
-    await expect(recordRows).toHaveCount(25);
-    await expect(page.locator('section[data-result-of="records"] [data-record-table]')).toHaveCSS('overflow-y', 'visible');
-    await page.locator('section[data-result-of="records"]').getByRole('button', { name: 'Show 25 more' }).click();
-    await expect(recordRows).toHaveCount(50);
+    const records60 = page.locator('section[data-result-of="records"]');
+    await expect(recordRows).toHaveCount(12);
+    await expect(records60.locator('[data-record-table]')).toHaveCSS('overflow-y', 'visible');
+    expect(await allPages(records60, recordRows)).toHaveLength(60);
 
     await selectSpaceAndSubnet(page);
-    const addressList = page.locator('section[data-result-of="addresses"] .flex.flex-col.gap-1\\.5');
-    await expect(addressList.locator(':scope > div')).toHaveCount(60);
-    await expectBoundedScroll(addressList, addressList.locator(':scope > div').last(), 420);
+    const addressList = page.locator('section[data-result-of="addresses"]');
+    const addressRows = addressList.locator('.flex.flex-col.gap-1\\.5 > div');
+    await expect(addressRows).toHaveCount(12);
+    expect(await allPages(addressList, addressRows)).toHaveLength(60);
+    await expect(addressRows.last()).toContainText('10.0.0.60');
   });
 });
 

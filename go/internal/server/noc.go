@@ -167,7 +167,7 @@ func (d *Deps) incidents(w http.ResponseWriter, r *http.Request) {
 		}
 	}()
 	data := d.dash(r).FetchDashboardData(nil)
-	signals := d.Store.StampFirstSeen(dashboard.BuildSignals(data))
+	signals, servers := d.stampSignals(r, data)
 	signalsMeta, signalsDegraded := dashboard.SignalsMeta(data)
 	snoozed := d.Store.ActiveSnoozes()
 
@@ -193,6 +193,7 @@ func (d *Deps) incidents(w http.ResponseWriter, r *http.Request) {
 		"incidents": incidents, "snoozes": snoozed, "signals": live,
 		"signals_total": total, "signals_truncated": truncated,
 		"_meta": signalsMeta, "signals_degraded": signalsDegraded,
+		"first_seen": servers,
 	})
 }
 
@@ -217,7 +218,8 @@ func (d *Deps) incidentsCategory(w http.ResponseWriter, r *http.Request) {
 	}()
 	data := d.dash(r).FetchDashboardData(nil)
 	matches := []map[string]any{}
-	for _, s := range d.Store.StampFirstSeen(dashboard.BuildSignals(data)) {
+	signals, _ := d.stampSignals(r, data)
+	for _, s := range signals {
 		if getCat(s) == category {
 			matches = append(matches, s)
 		}
@@ -257,9 +259,9 @@ func (d *Deps) hostMetrics(w http.ResponseWriter, r *http.Request) {
 	// Kept like the other page reads: every server page reads it, and it is a
 	// period's average, so a fresh read on each visit adds nothing.
 	svc := d.dash(r)
-	d.json(w, r, 200, svc.CachedRead("/api/host-metrics", func() map[string]any {
+	d.json(w, r, 200, d.stampList(r, "load", svc.CachedRead("/api/host-metrics", func() map[string]any {
 		return svc.FetchHostMetrics(r.Context())
-	}))
+	}), "metrics", highLoad))
 }
 
 // hostConfig is GET /api/host-config?ophid=<32 hex>&type=dns|dhcp: the DNS or

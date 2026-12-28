@@ -665,10 +665,9 @@ function AuditTable({ raw, entries, chain, panelId, more }) {
           rows={drawn}
           columns={columns}
           rowKey={(r) => r._key}
-          // Opening the nightly line adds its rows without pushing others out.
-          rowCap={50 + (nightlyOpen && drawn !== sorted ? drawn.length - foldNightly(sorted, false).length : 0)}
-          maxHeight={420}
-          stickyHeader
+          narrowed={`${filter}|${event}|${actor}`}
+          what="entries"
+          of={`${drawn.length.toLocaleString()} lines`}
           sort={sort}
           // DataTable supplies the whole sort: a header click flips or starts
           // at the column's firstDir (Time: newest first, the rest A to Z), and
@@ -828,7 +827,8 @@ function CspAuditTable({ panelId, portal }) {
           <Empty>nothing here yet</Empty>
         )
       ) : (
-        <DataTable rows={rows} columns={columns} rowCap={150} maxHeight={420} stickyHeader />
+        <DataTable rows={rows} columns={columns} narrowed={lastQuery ?? ''}
+          what="portal entries" of={`${rows.length.toLocaleString()} ${result?.truncated ? 'read, more not listed' : 'entries'}`} />
       )}
     </Card>
   )

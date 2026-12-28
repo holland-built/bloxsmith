@@ -27,6 +27,7 @@ import {
   hasNoResult,
   isFailure,
   isOutOfHours,
+  leadRows,
   notability,
   peopleCapNotice,
   repeats,
@@ -46,6 +47,8 @@ import { formatDay, formatTime, formatWhen } from '../lib/dates.js'
 import { dayWord } from '../lib/madeItems.js'
 import { PageTitle } from '../components/kit.jsx'
 import FindChange from '../components/FindChange.jsx'
+import { Pager } from '../components/ListParts.jsx'
+import { PAGE_ROWS, pageOf } from '../lib/evidenceRows.js'
 
 import { useHashParams } from '../lib/hash.js'
 import { dropWaiting, whenFree } from '../lib/wizardState.js'
@@ -60,9 +63,6 @@ const POLL_MS = 60000
 const PEOPLE_CAP = 1000 // auditCountPage in dashboard/audit_count.go
 
 const cap = (s) => (s ? s[0].toUpperCase() + s.slice(1) : '')
-
-// How many lines of a group show before "Show all". What was deleted or failed always shows.
-const FIRST = 5
 
 // Another account is in use: what was read, and any open check, is the old one's.
 // A removal on its way, or how it ended, is read first.
@@ -261,7 +261,7 @@ function History({ who }) {
         {!picked && !oldList && state === 'empty' && !standIn && !people.loading && (noPeople || truncated) && <p className="calm-none">{truncated && !cap.capped ? 'No changes returned. History may be incomplete.' : today ? emptyTodayWords(wholeToday && !truncated, readAtRef.current) : emptyFeedWords(data)}</p>}
         {searching && !listed && !loading && !people.loading && <p className="calm-none">Nothing matches the changes and names read so far. <button type="button" className="text-link" onClick={clear}>Show everything</button></p>}
         <Feed onWho={v => { setPick(''); setActor(v); setFind(v) }} parts={parts} lookup={lookup}
-          search={searching ? find.trim() : ''} picked={!!picked} partial={truncated}
+          search={searching ? find.trim() : ''} picked={picked ? pick : ''} partial={truncated}
           peoplePartial={peoplePartial || people.loading || peopleRows.some(r => !hasId(r))} peopleNote={peopleNote} />
       </>}
     </div>
@@ -403,14 +403,22 @@ function groupCounts(group, partial) {
   return parts.join(' · ')
 }
 
-// How many of people's changes show before "Show all". What was deleted or failed always shows.
-const FIRST_PEOPLE = 20
+// The pages of one group. What narrows it, a search or a picked count, keeps the
+// order of time and starts at the first page.
+function usePages(rows, narrowed) {
+  const [asked, setAsked] = useState({ narrowed, page: 0 })
+  if (asked.narrowed !== narrowed) setAsked({ narrowed, page: 0 })
+  const setPage = (page) => setAsked({ narrowed, page })
+  const page = pageOf(narrowed ? rows : leadRows(rows, PAGE_ROWS), asked.page)
+  const pager = (what) => (rows.length > PAGE_ROWS && <tr className="chg-more"><td colSpan={6}>
+    <Pager page={page} onPage={setPage} what={what} of={`${rows.length.toLocaleString('en-US')} changes`} />
+  </td></tr>)
+  return [page.rows, pager]
+}
 
 function Feed({ onWho, parts, lookup, search, picked, partial, peoplePartial, peopleNote }) {
-  const [more, setMore] = useState(false)
   const { people, automatic: groups } = parts
-  const whole = picked || !!search
-  const peopleRows = whole || more ? people : people.filter((r, i) => i < FIRST_PEOPLE || isDeletion(r) || isFailure(r))
+  const [peopleRows, pager] = usePages(people, picked || search)
   const renderRow = (row, i, kind) => <FeedRow onWho={onWho} lookup={lookup} key={hasId(row) ? `id-${row.id}` : `blank-${i}`} row={row} kind={kind} />
   return (
     <table className="calm chg-table" aria-label="All changes, by kind of item">
@@ -423,13 +431,7 @@ function Feed({ onWho, parts, lookup, search, picked, partial, peoplePartial, pe
         </tr>
         {peopleNote && <tr className="chg-more"><td colSpan={6} className="calm-none">{peopleNote}</td></tr>}
         {peopleRows.map((row, i) => renderRow(row, i, true))}
-        {!whole && (more || peopleRows.length < people.length) && (
-          <tr className="chg-more"><td colSpan={6}>
-            <button type="button" className="text-link" aria-expanded={more} onClick={() => setMore(!more)}>
-              {more ? 'Show fewer' : `Show all ${people.length}`}<span className="sr-only"> changes by people</span>
-            </button>
-          </td></tr>
-        )}
+        {pager('changes by people')}
       </tbody>
       {groups.map(group => <AutomaticGroup key={JSON.stringify([search, group.resource])} group={group} partial={partial} searching={!!search} renderRow={renderRow} />)}
     </table>
@@ -438,8 +440,7 @@ function Feed({ onWho, parts, lookup, search, picked, partial, peoplePartial, pe
 
 function AutomaticGroup({ group, partial, searching, renderRow }) {
   const [open, setOpen] = useState(searching)
-  const [all, setAll] = useState(false)
-  const rows = all ? group.rows : group.rows.filter((r, i) => i < FIRST || isDeletion(r) || isFailure(r))
+  const [rows, pager] = usePages(group.rows, searching)
   const name = resourceWord(group.resource) || group.resource
   const newest = group.newestTs ? dayWord(formatDay(group.newestTs)) : null
   return (
@@ -456,13 +457,7 @@ function AutomaticGroup({ group, partial, searching, renderRow }) {
         </th>
       </tr>
       {open && rows.map((row, i) => renderRow(row, i, false))}
-      {open && (all || rows.length < group.rows.length) && (
-        <tr className="chg-more"><td colSpan={6}>
-          <button type="button" className="text-link" aria-expanded={all} onClick={() => setAll(!all)}>
-            {all ? 'Show fewer' : `Show all ${group.rows.length}`}<span className="sr-only"> changes to {name}</span>
-          </button>
-        </td></tr>
-      )}
+      {open && pager(`changes to ${name}`)}
     </tbody>
   )
 }

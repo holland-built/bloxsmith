@@ -11,7 +11,7 @@ import { useData } from '../lib/data.js'
 import { Card, Empty, FeedUnavailable, FIELD_CLS, hiddenPanelGroup, Skeleton, useChartTheme } from '../components/ui.jsx'
 import Chart, { ChartLoading } from '../components/Chart.jsx'
 import { DataTable } from '../components/DataTable.jsx'
-import { dnssecPanelLabel, fmtShortDay } from '../lib/chartFormat.js'
+import { fmtShortDay } from '../lib/chartFormat.js'
 import { usePageRequest, useHashParams } from '../lib/hash.js'
 import { cameBack } from '../lib/listPlace.js'
 import { SERVICE_GROUPS, useOwnedServices } from '../lib/services.js'
@@ -591,7 +591,7 @@ function DnsServices({ panelId, services }) {
       ) : rows.length === 0 ? (
         <Empty>No DNS services found</Empty>
       ) : (
-        <DataTable rows={rows} columns={columns} maxHeight={320} rowKey={(r, i) => `${r.id ?? ''}|${i}`} />
+        <DataTable rows={rows} columns={columns} what="services" rowKey={(r, i) => `${r.id ?? ''}|${i}`} />
       )}
     </Card>
   )
@@ -642,8 +642,6 @@ function QueryVolume7d({ panelId, analytics }) {
 
 // ---------- dnssec health ----------
 
-const DNSSEC_CAP = 150
-
 function DnssecHealth({ panelId, dnssec, signed: last, failed: failedNow }) {
   const { COLORS } = useChartTheme()
   // The same counts as the Signing headline, from the same helper.
@@ -654,22 +652,12 @@ function DnssecHealth({ panelId, dnssec, signed: last, failed: failedNow }) {
   const cut = cutAt(data)
   const signedShare = publicRows.length ? (signedCount / publicRows.length) * 100 : null
 
-  // This panel used to say "worst 150" over `unsigned.slice(0, DNSSEC_CAP)` of
-  // whatever order the upstream happened to return. Checked the live payload on
-  // 2026-08-07: a row carries fqdn, view, id, dnssec_status and
-  // dnssec_signing_policy, and nothing else. There is no severity, no age, no
-  // record count — nothing that ranks one unsigned zone above another, so
-  // "worst" was a claim the data cannot make and the cut was also non-repeatable
-  // between reloads. Sorting A–Z cannot invent severity, but it does make the
-  // 150 you see the same 150 every time, and the header now says which 150 they
-  // are. If the upstream ever adds a real severity field, sort by that instead
-  // and the header should say so.
+  // A to Z: Infoblox sends nothing that ranks one unsigned zone above another.
   const unsigned = publicRows
     .filter((r) => r.dnssec_status === 'UNSIGNED')
     .sort((a, b) => String(a.fqdn ?? '').localeCompare(String(b.fqdn ?? '')))
-  const shown = unsigned.slice(0, DNSSEC_CAP)
 
-  const tableRows = shown.map((r, i) => ({
+  const tableRows = unsigned.map((r, i) => ({
     id: r.id,
     fqdn: r.fqdn,
     view: r.view,
@@ -690,7 +678,7 @@ function DnssecHealth({ panelId, dnssec, signed: last, failed: failedNow }) {
       span={2}
       title="Zone signing"
       right={
-        <span className="text-note text-muted">{dnssecPanelLabel(unsigned.length, DNSSEC_CAP)}{cut !== null && unsigned.length > 0 ? ' in the zones read' : ''}</span>
+        <span className="text-note text-muted">{unsigned.length > 0 && `${unsigned.length.toLocaleString()} not signed`}{cut !== null && unsigned.length > 0 ? ' in the zones read' : ''}</span>
       }
     >
       {dnssec.loading ? (
@@ -729,7 +717,7 @@ function DnssecHealth({ panelId, dnssec, signed: last, failed: failedNow }) {
           ) : unsigned.length === 0 ? (
             <Empty>{cut !== null ? 'no public zones without signing in the part read' : 'all zones with public names are signed'}</Empty>
           ) : (
-            <DataTable rows={tableRows} columns={columns} maxHeight={260} rowCap={DNSSEC_CAP} rowKey={(r) => r._k} />
+            <DataTable rows={tableRows} columns={columns} what="zones not signed" rowKey={(r) => r._k} />
           )}
           {cut !== null && (
             <p data-signing-partial="" className="mt-1 text-note text-dim">
@@ -799,7 +787,7 @@ function RpzPanel({ panelId, rpz }) {
       ) : rows.length === 0 ? (
         <Empty>No blocklist zones</Empty>
       ) : (
-        <DataTable rows={tableRows} columns={columns} maxHeight={260} rowKey={(r) => r._k} />
+        <DataTable rows={tableRows} columns={columns} what="blocklist zones" rowKey={(r) => r._k} />
       )}
     </Card>
   )
@@ -840,7 +828,7 @@ function DtcLbdnPanel({ panelId, dtcLbdn }) {
       ) : rows.length === 0 ? (
         <Empty>No load-balanced names</Empty>
       ) : (
-        <DataTable rows={tableRows} columns={columns} maxHeight={260} rowKey={(r) => r._k} />
+        <DataTable rows={tableRows} columns={columns} what="load-balanced names" rowKey={(r) => r._k} />
       )}
     </Card>
   )

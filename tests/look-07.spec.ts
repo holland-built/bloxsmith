@@ -1,4 +1,5 @@
 import { test, expect } from './fixtures';
+import { everyPage, forward, next, range } from './pager';
 import { FIXED_NOW, installBaselineWorld } from './page-fixtures';
 import { inBothThemes } from './theme-helpers';
 import { nextStep, wizard, toDevice } from './wizard-helpers';
@@ -138,22 +139,23 @@ test('above 256 addresses the share bar is drawn; unknown counts draw neither an
   await expect(item.locator('[data-item-details]')).toContainText('0% full');
 });
 
-test('300 networks: 25 of 300, find past row 150, sort over all of them, then 25 more, with no new reads', async ({ page }) => {
+test('300 networks: 12 to a page, find past row 150, sort over all of them, then the next page, with no new reads', async ({ page }) => {
   await openSite(page);
-  await expect(count(page)).toHaveText('25 of 300');
-  await expect(rows(page)).toHaveCount(25);
+  await expect(count(page)).toHaveText('300');
+  await expect(range(site(page))).toHaveText('1 to 12 of 300');
+  await expect(rows(page)).toHaveCount(12);
   const asked: string[] = [];
   page.on('request', (r) => { if (new URL(r.url()).pathname.startsWith('/api/item')) asked.push(r.url()); });
 
   await find(page).fill('reykjavik');
   await expect(rows(page).locator('.ev-name')).toHaveText(['10.100.200.0/24']);
-  await expect(count(page)).toHaveText('1 of 1 that match');
+  await expect(count(page)).toHaveText('1 that match');
   await find(page).fill('10.101.49.');
   await expect(rows(page).locator('.ev-name')).toHaveText(['10.101.49.0/24']);
   await find(page).fill('nothing like this');
   await expect(site(page)).toContainText('No match in the 300 loaded.');
   await site(page).getByRole('button', { name: 'Clear' }).click();
-  await expect(count(page)).toHaveText('25 of 300');
+  await expect(count(page)).toHaveText('300');
 
   // The last network of all is first when the order is turned round; the empty one beats it, and the unread one is last.
   const sort = site(page).getByRole('combobox', { name: 'Sort by' });
@@ -167,22 +169,23 @@ test('300 networks: 25 of 300, find past row 150, sort over all of them, then 25
   await expect(rows(page).locator('.ev-name').last()).toHaveText('10.100.7.0/24');
   await find(page).fill('');
 
-  await site(page).getByRole('button', { name: 'Show 25 more' }).click();
-  await expect(rows(page)).toHaveCount(50);
-  await expect(count(page)).toHaveText('50 of 300');
+  await next(site(page)).click();
+  await expect(rows(page)).toHaveCount(12);
+  await expect(range(site(page))).toHaveText('13 to 24 of 300');
   expect(asked).toEqual([]);
   expect(writes).toEqual([]);
 });
 
 test('the keyboard opens row 43, and both ways back return to it with the list as it was', async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.setViewportSize({ width: 1440, height: 600 });
   await openSite(page);
   await site(page).getByRole('combobox', { name: 'Sort by' }).selectOption('network:desc');
   await find(page).fill('office');
-  await site(page).getByRole('button', { name: 'Show 25 more' }).click();
-  await rows(page).nth(41).focus();
+  // Row 43 is the seventh on the fourth page.
+  await forward(site(page), 3);
+  await rows(page).nth(5).focus();
   await page.keyboard.press('Tab');
-  const row = rows(page).nth(42);
+  const row = rows(page).nth(6);
   await expect(row).toBeFocused();
   const name = (await row.locator('.ev-name').textContent())!;
   await page.keyboard.press('Enter');
@@ -192,12 +195,12 @@ test('the keyboard opens row 43, and both ways back return to it with the list a
   await expect(site(page).locator('[data-ev-said]')).toContainText(`Showing ${name}`);
 
   const asLeft = async () => {
-    await expect(rows(page)).toHaveCount(50);
+    await expect(range(site(page))).toHaveText('37 to 48 of 299 that match');
     await expect(find(page)).toHaveValue('office');
     await expect(site(page).getByRole('combobox', { name: 'Sort by' })).toHaveValue('network:desc');
-    await expect(rows(page).nth(42).locator('.ev-name')).toHaveText(name);
-    await expect(rows(page).nth(42)).toBeFocused();
-    await expect(rows(page).nth(42)).toBeInViewport();
+    await expect(rows(page).nth(6).locator('.ev-name')).toHaveText(name);
+    await expect(rows(page).nth(6)).toBeFocused();
+    await expect(rows(page).nth(6)).toBeInViewport();
   };
   await page.keyboard.press('Shift+Tab');
   const back = detail(page).getByRole('button', { name: 'Back to the list' });
@@ -205,12 +208,12 @@ test('the keyboard opens row 43, and both ways back return to it with the list a
   expect((await back.boundingBox())!.height).toBeGreaterThanOrEqual(24);
   await page.keyboard.press('Enter');
   await asLeft();
-  expect(await rows(page).nth(42).evaluate((el) => getComputedStyle(el).outlineStyle)).toBe('solid');
+  expect(await rows(page).nth(6).evaluate((el) => getComputedStyle(el).outlineStyle)).toBe('solid');
 
   await page.keyboard.press('Enter');
   await expect(heading).toBeFocused();
   const y = await page.evaluate(() => scrollY);
-  expect(y).toBeGreaterThan(500);
+  expect(y).toBeGreaterThan(100);
   await detail(page).getByRole('link', { name: 'Open network' }).press('Enter');
   await expect(page.locator('[data-item-page="network"]')).toBeVisible();
   await page.goBack();
@@ -223,7 +226,7 @@ test('zoomed in, the detail is a full page, and Back and the browser\'s Back ret
   await openSite(page);
   await expect(detail(page)).toBeHidden();
   await expect(site(page).getByRole('combobox', { name: 'Sort by' })).toBeVisible();
-  const row = rows(page).nth(12);
+  const row = rows(page).nth(11);
   await expect(row.locator('.ev-state')).toBeVisible();
   await expect(row.locator('.ev-number')).toContainText('free');
   await noSideways(page);
@@ -315,13 +318,13 @@ test('a list cut short says how many are loaded; a failed next page keeps the ro
     return { availability: 'ok', rows: MANY.slice(off, off + 50), total: 120, limit: 50, offset: off };
   });
   await page.goto('/#dossier?kind=site&q=big-site');
-  await expect(count(page)).toHaveText('25 of 50 loaded, 120 in all');
+  await expect(count(page)).toHaveText('50 loaded, 120 in all');
   await expect(site(page)).toContainText('50 of 120 are loaded. Find and sort use only what is loaded.');
   await site(page).getByRole('button', { name: 'Load more' }).click();
   await expect(site(page)).toContainText('Infoblox did not answer');
-  await expect(rows(page)).toHaveCount(25);
+  await expect(rows(page)).toHaveCount(12);
   await site(page).getByRole('button', { name: 'Load more' }).click();
-  await expect(count(page)).toHaveText('25 of 100 loaded, 120 in all');
+  await expect(count(page)).toHaveText('100 loaded, 120 in all');
   expect(asked.map((u) => u.searchParams.get('offset'))).toEqual([null, '50', '50']);
 });
 
@@ -375,20 +378,20 @@ test('zoomed in, a reload opens the same network again, and the list when that n
   let list = MANY;
   await answer(page, 'site', () => ok(list));
   await page.goto('/#dossier?kind=site&q=big-site');
-  await site(page).getByRole('button', { name: 'Show 25 more' }).click();
-  const name = (await rows(page).nth(30).locator('.ev-name').textContent())!;
-  const id = (await rows(page).nth(30).getAttribute('data-ev-row'))!;
-  await rows(page).nth(30).click();
+  await forward(site(page), 2);
+  const name = (await rows(page).nth(6).locator('.ev-name').textContent())!;
+  const id = (await rows(page).nth(6).getAttribute('data-ev-row'))!;
+  await rows(page).nth(6).click();
   await expect(detail(page).getByRole('heading', { level: 2 })).toHaveText(name);
 
   await page.reload();
   await expect(detail(page).getByRole('heading', { level: 2 })).toHaveText(name);
   await expect(detail(page).getByRole('link', { name: 'Edit', exact: true })).toHaveAttribute('href', new RegExp(`id=${encodeURIComponent(id)}&`));
-  // The way back is to its row, though a reload starts at 25 rows.
+  // The way back is to its row, though a reload starts at the first page.
   await detail(page).getByRole('button', { name: 'Back to the list' }).click();
-  await expect(rows(page).nth(30)).toBeFocused();
+  await expect(rows(page).nth(6)).toBeFocused();
 
-  await rows(page).nth(30).click();
+  await rows(page).nth(6).click();
   await expect(detail(page)).toBeVisible();
   list = MANY.filter((r) => r.id !== id);
   await page.reload();
@@ -407,7 +410,7 @@ test('when the Infoblox account changes, nothing of the old one stays, and a pag
   });
   await page.goto('/#dossier?kind=site&q=big-site');
   await site(page).getByRole('button', { name: 'Load more' }).click();
-  await expect(count(page)).toHaveText('25 of 100 loaded, 120 in all');
+  await expect(count(page)).toHaveText('100 loaded, 120 in all');
   let release = () => {};
   hold = new Promise((r) => { release = r; });
   await site(page).getByRole('button', { name: 'Load more' }).click();
@@ -500,7 +503,7 @@ test('after Load more, a refresh repeats no row and gives each one the time it w
   });
   const at = (t: string) => page.clock.setFixedTime(new Date(`2026-01-01T${t}:00Z`));
   await page.goto('/#dossier?kind=site&q=big-site');
-  await expect(count(page)).toHaveText('25 of 50 loaded, 60 in all');
+  await expect(count(page)).toHaveText('50 loaded, 60 in all');
   const read = async (name: string) => {
     await find(page).fill(name);
     await expect(rows(page)).toHaveCount(1);
@@ -525,10 +528,10 @@ test('after Load more, a refresh repeats no row and gives each one the time it w
   expect(await read('office-49')).toBe(first);
   await find(page).fill('');
   await site(page).getByRole('button', { name: 'Load more' }).click();
-  await expect(count(page)).toHaveText('25 of 61');
+  await expect(count(page)).toHaveText('61');
   expect(asked.map((u) => u.searchParams.get('offset'))).toEqual([null, '50', null, '60']);
-  while (await site(page).getByRole('button', { name: 'Show 25 more' }).count()) await site(page).getByRole('button', { name: 'Show 25 more' }).click();
-  const ids = await rows(page).evaluateAll((els) => els.map((el) => el.getAttribute('data-ev-row')));
+  const ids: (string | null)[] = [];
+  await everyPage(site(page), async () => { ids.push(...await rows(page).evaluateAll((els) => els.map((el) => el.getAttribute('data-ev-row')))); });
   expect(ids).toHaveLength(61);
   expect(new Set(ids).size).toBe(61);
 });
@@ -559,19 +562,24 @@ async function openSixty(page: Page) {
   await expect(rows(page).first()).toBeVisible();
 }
 
-test('Clear hands the focus to Find, and the last Show 25 more to the first new row', async ({ page }) => {
+test('Clear hands the focus to Find, and Next keeps it to the last page, reading the rest on the way', async ({ page }) => {
   await openSixty(page);
   await find(page).fill('nothing like this');
   await site(page).getByRole('button', { name: 'Clear' }).focus();
   await page.keyboard.press('Enter');
-  await expect(rows(page)).toHaveCount(25);
+  await expect(rows(page)).toHaveCount(12);
   await expect(find(page)).toBeFocused();
-  const more = site(page).getByRole('button', { name: 'Show 25 more' });
-  await more.focus();
-  await page.keyboard.press('Enter');
-  await expect(rows(page)).toHaveCount(50);
-  await expect(more).toHaveCount(0);
-  await expect(rows(page).nth(25)).toBeFocused();
+  await expect(range(site(page))).toHaveText('1 to 12 of 50 loaded, 60 in all');
+  await next(site(page)).focus();
+  for (const says of ['13 to 24', '25 to 36', '37 to 48', '49 to 60']) {
+    await page.keyboard.press('Enter');
+    await expect(range(site(page))).toContainText(says);
+    await expect(next(site(page))).toBeFocused();
+  }
+  await expect(range(site(page))).toHaveText('49 to 60 of 60');
+  await expect(rows(page)).toHaveCount(12);
+  await expect(next(site(page))).toBeDisabled();
+  await expect(site(page).getByRole('button', { name: 'Load more' })).toHaveCount(0);
 });
 
 test('the last Load more hands the focus to the first new row', async ({ page }) => {
@@ -597,7 +605,7 @@ test('Back from another page with no row picked returns to the row whose detail 
 test('zoomed in, following a link out of a detail never shows the list again on the way', async ({ page }) => {
   await page.setViewportSize({ width: 720, height: 900 });
   await openSite(page);
-  await rows(page).nth(12).click();
+  await rows(page).nth(11).click();
   await expect(detail(page).getByRole('heading', { level: 2 })).toBeFocused();
   await page.evaluate(() => {
     const w = window as unknown as { flashes: string[] };
@@ -614,7 +622,7 @@ test('zoomed in, following a link out of a detail never shows the list again on 
   await page.goBack();
   await expect(detail(page).getByRole('heading', { level: 2 })).toBeFocused();
   await page.goBack();
-  await expect(rows(page).nth(12)).toBeFocused();
+  await expect(rows(page).nth(11)).toBeFocused();
 });
 
 const LONG = 'fd00:aaaa:bbbb:cccc:dddd:eeee:ffff:'.repeat(5) + 'the-end';

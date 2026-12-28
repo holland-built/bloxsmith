@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { formatWhen } from '../lib/dates.js'
+import { formatWhen, problemTimeLine } from '../lib/dates.js'
+import { useTick } from '../tabs/overview/useTick.js'
 import { parseSeen, seenAgo } from '../lib/assetTypes.js'
 import { Card, FeedUnavailable, Skeleton } from './ui.jsx'
 
@@ -55,6 +56,7 @@ function Message({ text }) {
 
 // `read` is the page's own read of /api/csp/asset-connectors.
 export default function AssetConnectors({ panelId, read: res }) {
+  useTick()
   const [all, setAll] = useState(false)
   const d = res.data
   const unavailable = !!res.error || d?.availability === 'error'
@@ -93,6 +95,7 @@ export default function AssetConnectors({ panelId, read: res }) {
                       {seen ? `last sync ${seenAgo(c.last_sync)}` : 'never synced'}
                     </span>
                   </div>
+                  {c.first_seen && <p className="text-note text-muted">{c.word} for {problemTimeLine({ seen: c.first_seen })}</p>}
                   {c.state === 'partial' ? <PartialMessage text={c.message} /> : <Message text={c.message} />}
                 </li>
               )

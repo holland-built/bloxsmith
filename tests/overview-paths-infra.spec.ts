@@ -78,7 +78,7 @@ for (const width of [1440]) {
       await page.goto('/#infra?status=offline');
       await expect(page.locator('[data-server-row]')).toHaveCount(1);
       const panel = page.locator('[data-panel-id="infra-host-inventory"]');
-      await expect(panel.locator('[data-landing-filter]')).toContainText('1 server not online.');
+      await expect(panel.locator('[data-landing-filter]')).toContainText('1 server offline.');
       await expect(panel.getByText('baseline-host-c').first()).toBeVisible();
       await expect(panel.getByText('baseline-host-a')).toHaveCount(0);
       await expectInView(page, panel);
@@ -98,7 +98,7 @@ test('each Overview problem opens its own item or filtered list', async ({ page 
     ['10.20.0.0/24', '#dossier?kind=network&q=10.20.0.0%2F24&id=ipam%2Fsubnet%2Fbaseline-2'],
     ['other.example', '#dossier?kind=zone&q=other.example.&view=baseline-view&id=dns%2Fauth_zone%2Fbaseline-2'],
     // The baseline's high setup problem is the offline host above, so it has no line of its own.
-    ['1 device sync failing', '#assets?tab=connections'],
+    ['2 device syncs: 1 failing, 1 partly working', '#assets?tab=connections'],
   ];
   for (const [name, address] of destinations) {
     await page.goto('/#overview');
@@ -187,7 +187,7 @@ for (const width of [1440]) {
 
       await page.goto('/#infra?status=offline');
       const list = page.locator('[data-panel-id="infra-host-inventory"]');
-      await expect(list.locator('[data-landing-filter]')).toContainText('1 server not online.');
+      await expect(list.locator('[data-landing-filter]')).toContainText('1 server offline.');
       await expect(list.getByText('baseline-host-c').first()).toBeVisible();
       await expect(list.getByText('baseline-host-a')).toHaveCount(0);
       await expectInView(page, list);

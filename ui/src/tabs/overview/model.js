@@ -9,7 +9,7 @@ import { formatDay, formatTime, formatWhen, parseHour } from '../../lib/dates.js
 import { reading } from '../../lib/dnsCompare.js'
 import { fmtShare } from '../../lib/dnsHealth.js'
 import { itemHref } from '../../lib/itemHref.js'
-import { attentionRows, zonesWithIssues } from '../../lib/inboxRows.js'
+import { attentionRows, oldest, zonesWithIssues } from '../../lib/inboxRows.js'
 import { networkUse } from '../../lib/networkUse.js'
 import { categoryWord, hostStatusWord, issueWord } from '../../lib/plainWords.js'
 import { PROBLEM_SEV, SEV_WORD } from '../../lib/severity.js'
@@ -206,7 +206,7 @@ function healthProblem(b) {
   if (st !== 'crit' && st !== 'warn') return null
   const up = upCount(b.state.meta)
   const title = up ? `${b.name} services: ${up.up} of ${up.total} up` : `${b.name} services: ${b.state.statusLabel || 'not healthy'}`
-  return { key: `svc-${b.name}`, sev: st, failed: true, title, sub: b.state.meta || '', href: `#infra?service=${encodeURIComponent(b.name)}&status=down`, ask: `Which ${b.name} services are not running?`, seen: null, health: true, partial: b.state.availability === 'partial' }
+  return { key: `svc-${b.name}`, sev: st, failed: true, title, sub: b.state.meta || '', href: `#infra?service=${encodeURIComponent(b.name)}&status=down`, ask: `Which ${b.name} services are not running?`, seen: oldest((b.state.not_running ?? []).map((s) => s.first_seen)), health: true, partial: b.state.availability === 'partial' }
 }
 
 /**

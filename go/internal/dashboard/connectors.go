@@ -80,6 +80,7 @@ func assembleConnectors(rows []any, err error) map[string]any {
 		state, word := connectorState(status, disabled)
 		counts[state]++
 		list = append(list, map[string]any{
+			"id":        idOf(r["id"]),
 			"name":      getStr(r["name"]),
 			"type":      getStr(r["provider_type"]),
 			"status":    status,
@@ -113,8 +114,10 @@ func (s *Service) FetchConnectorHealth(ctx context.Context) map[string]any {
 		return assembleConnectors(nil, nil)
 	}
 	v, _ := s.Cache.DoFreshCtx(ctx, cache.Key("assets", s.Rest.TenantTag()+"|connectors", nil, false), func() (any, error) {
+		readAt := readNow()
 		rows, err := s.Rest.GetStrictCtx(ctx, connectorPath, map[string]string{"_limit": strconv.Itoa(connectorLimit)})
 		res := assembleConnectors(rows, err)
+		res[ReadAt] = readAt
 		if res["availability"] == "error" {
 			return res, errConnectorsDegraded
 		}

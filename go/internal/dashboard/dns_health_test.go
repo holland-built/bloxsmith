@@ -225,7 +225,7 @@ func TestFetchHostMetrics_MissingReadingStaysNull(t *testing.T) {
 		}
 	})
 	got := s.FetchHostMetrics(context.Background())
-	metrics := got["metrics"].([]any)
+	metrics := got["metrics"].([]map[string]any)
 	if len(metrics) != 2 {
 		t.Fatalf("metrics = %v, want one row per metric", metrics)
 	}

@@ -304,7 +304,7 @@ func (s *Service) FetchAssetInventory(ctx context.Context, q, typ, sort, dir str
 		out["counts"] = map[string]any{"managed": out["total"], "unmanaged": nil, "all": nil}
 		return out
 	}
-	ck := cache.Key("assets", "list", map[string]string{
+	ck := cache.Key("assets", s.Rest.TenantTag()+"|list", map[string]string{
 		"q": aq.Q, "type": aq.Type, "sort": aq.Sort, "dir": aq.Dir,
 		"page": strconv.Itoa(aq.Page), "gap": aq.Gap, "managed": aq.Managed,
 	}, false)
@@ -678,7 +678,7 @@ func normAssetRows(rows []map[string]any) []any {
 // taxonomy_type_label values the tenant actually has are fewer, all non-empty,
 // and each arrives with the count it will produce.
 func (s *Service) FetchAssetFilters(ctx context.Context) map[string]any {
-	ck := cache.Key("assets", "filters", nil, false)
+	ck := cache.Key("assets", s.Rest.TenantTag()+"|filters", nil, false)
 	v, _ := s.Cache.DoFresh(ck, func() (any, error) {
 		res := s.assetFiltersUncached(ctx)
 		if res["availability"] == "error" || res["total"] == nil {
@@ -787,7 +787,7 @@ func (s *Service) FetchAssetDetail(ctx context.Context, cqid string) map[string]
 		// which is a claim about an asset nobody named.
 		return assetDetailUnavailable("no device id was supplied")
 	}
-	ck := cache.Key("assets", "detail", map[string]string{"cqid": cqid}, false)
+	ck := cache.Key("assets", s.Rest.TenantTag()+"|detail", map[string]string{"cqid": cqid}, false)
 	v, _ := s.Cache.DoFresh(ck, func() (any, error) {
 		res := s.assetDetailUncached(ctx, cqid)
 		if res["availability"] == "error" {

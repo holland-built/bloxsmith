@@ -4,6 +4,8 @@ import { NoChartData, ChartLegend } from './ChartExtras.jsx'
 import { Bar, BarChart, Cell, LabelList, ResponsiveContainer, Tooltip, XAxis, YAxis, Rectangle, ReferenceLine } from 'recharts'
 import { ChartTip } from '../components/ui.jsx'
 import Tip from '../components/Tip.jsx'
+import { pageOf } from '../lib/evidenceRows.js'
+import { Pager } from '../components/ListParts.jsx'
 import { chartA11y } from '../lib/chartSummary.js'
 import { BAR_HOVER, tipFit } from './hoverCursor.js'
 import { chartType, rowColour, seriesColour, timeColour } from './chartList.js'
@@ -25,16 +27,16 @@ function Mark({ x, y, width, height, payload, fill, part, parts, stacked, upDown
 }
 
 function SidewaysBars({ rows, parts, stacked, label, unit, colour, barHref, tickFormat, summary, width, time }) {
-  const [expanded, setExpanded] = useState(false)
-  // A ranked list folds after ten. Time never does: its newest rows come last.
-  const folds = !time && rows.length > 10
-  const shown = expanded || !folds ? rows : rows.slice(0, 10)
+  const [asked, setPage] = useState(0)
+  // A ranked list is ten to a page. Time never is: its newest rows come last.
+  const page = pageOf(rows, asked, time ? rows.length : 10)
   const low = Math.min(0, ...rows.map(row => stacked ? row.negative : row.value))
   const high = Math.max(0, ...rows.map(row => stacked ? row.positive : row.value))
   const range = high - low || 1
   const origin = -low / range * 100
   return <div className="chart-sideways" role="group" aria-label={`${label} chart`} aria-description={summary}>
-    <div className="chart-sideways-rows">{shown.map((row, index) => {
+    <div className="chart-sideways-rows">{page.rows.map((row, i) => {
+      const index = page.from - 1 + i
       const href = barHref?.(row.source)
       const segments = sidewaysSegments(row, parts, low, high, width)
       const name = tickFormat ? tickFormat(row.name) : row.name
@@ -51,7 +53,7 @@ function SidewaysBars({ rows, parts, stacked, label, unit, colour, barHref, tick
         </div>
       </Tip>
     })}</div>
-    {folds && <button type="button" className="chart-show-all" aria-expanded={expanded} onClick={() => setExpanded(value => !value)}>{expanded ? 'Show fewer' : `Show all ${rows.length}`}</button>}
+    <Pager page={page} onPage={setPage} what="bars" of={rows.length.toLocaleString('en-US')} />
   </div>
 }
 

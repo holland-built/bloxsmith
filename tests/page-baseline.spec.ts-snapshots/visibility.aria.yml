@@ -27,7 +27,7 @@
       - strong: Not read
     - region "Findings":
       - heading "Findings" [level=2]
-      - text: /\d+ of \d+/
+      - text: /\d+/
       - paragraph: 16 of 19 checks found something · 1 not read · 2 found none
       - searchbox "Find a check"
       - combobox "All groups":
@@ -85,33 +85,11 @@
           - button /Assets orphaned in CMDB Effort Found \d+,\d+/:
             - text: ""
             - strong: /\d+,\d+/
-        - listitem:
-          - button /Underutilized subnets Effort Found \d+/:
-            - text: ""
-            - strong: /\d+/
-        - listitem:
-          - button "Overutilized subnets Effort Found 2":
-            - text: ""
-            - strong: "2"
-        - listitem:
-          - button /Missing DNS forward records Effort Found \d+/:
-            - text: ""
-            - strong: /\d+/
-        - listitem:
-          - button /Missing DNS pointer records Effort Found \d+/:
-            - text: ""
-            - strong: /\d+/
-        - listitem:
-          - button "Stale DNS records Security risk Not read"
-        - listitem:
-          - button "Other high-risk DNS records Security risk None found 0":
-            - text: ""
-            - strong: "0"
-        - listitem:
-          - button "Overlapping subnets Effort None found 0":
-            - text: ""
-            - strong: "0"
-      - status: /\d+ of \d+\./
+      - group "Pages of Findings":
+        - status: /1 to \d+ of \d+/
+        - button "Previous" [disabled]
+        - button "Next"
+      - status: "/Findings: \\d+\\./"
     - region "Dangling DNS records details":
       - button "Back to the list"
       - heading "Dangling DNS records" [level=2]

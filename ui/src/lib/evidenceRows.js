@@ -1,12 +1,36 @@
 import { compareCells } from './sortCompare.js'
 
-// What components/EvidenceList.jsx shows, worked out without a browser: which
-// rows match, in what order, and how many. Finding and sorting run over every
-// loaded row before the list is cut to what fits, so a row past the first
-// page is found and sorted like any other.
+// What a list shows, worked out without a browser: which rows match, in what
+// order, and which of them are on this page. Finding and sorting run over every
+// loaded row before the list is cut into pages, so a row on the last page is
+// found and sorted like any other.
 
-export const FIRST_ROWS = 25
-export const MORE_ROWS = 25
+/** Rows to a page, on every list with Previous and Next: a table that fits one 1440 by 900 screen. */
+export const PAGE_ROWS = 12
+
+/**
+ * One page of the rows, counted from 0. A page past the end, as after a refresh
+ * with fewer rows, is the last one. `next` says there is a page after it.
+ */
+export function pageOf(rows, page, size = PAGE_ROWS) {
+  const at = Math.max(0, Math.min(page ?? 0, Math.ceil(rows.length / size) - 1))
+  const from = at * size
+  const on = rows.slice(from, from + size)
+  return { at, rows: on, from: from + 1, to: from + on.length, next: from + on.length < rows.length }
+}
+
+/** The rows of a page and the one with a form open, so turning the page only hides what was typed. */
+export const withOpen = (on, row) => (!row || on.some((r) => r.id === row.id) ? on : [...on, row])
+
+/**
+ * Where Next goes when the server has rows that are not loaded: `read` says to
+ * load more first. A page that is not full yet is filled before it is left, so
+ * no row is stepped over.
+ */
+export function nextPage(at, loaded, size = PAGE_ROWS) {
+  const to = loaded >= (at + 1) * size ? at + 1 : at
+  return { to, read: loaded < (to + 1) * size }
+}
 
 const BLANKS = new Set([null, undefined, '', '—', '–', '-'])
 const isBlank = (v) => BLANKS.has(v) || (typeof v === 'number' && !Number.isFinite(v))
@@ -36,16 +60,17 @@ export function matchingRows(rows, { find = '', group = '', sort = null } = {}) 
 const n = (v) => v.toLocaleString('en-US')
 
 /**
- * "25 of 300". When the server has more than was loaded, the loaded count is
- * not the whole, so both are said. total is null when nobody counted them.
+ * "300", or "40 that match". When the server has more than was loaded, the
+ * loaded count is not the whole, so both are said. total is null when nobody
+ * counted them.
  */
-export function countLine({ shown, matching, loaded, total = null, more = false }) {
+export function countLine({ matching, loaded, total = null, more = false }) {
   const narrowed = matching !== loaded
   const cut = more || (total !== null && total > loaded)
-  if (!cut) return `${n(shown)} of ${n(matching)}${narrowed ? ' that match' : ''}`
-  // The read stopped at its limit, and nobody knows whether that was the end.
-  if (more === 'maybe') return `${n(shown)} of ${n(matching)} ${narrowed ? 'that match' : 'loaded'}, may be more`
-  return `${n(shown)} of ${n(matching)} ${narrowed ? 'that match' : 'loaded'}, ${total === null ? 'more not loaded' : `${n(total)} in all`}`
+  if (!cut) return `${n(matching)}${narrowed ? ' that match' : ''}`
+  // "maybe": the read stopped at its limit, and nobody knows whether that was the end.
+  const rest = more === 'maybe' ? 'may be more' : total === null ? 'more not loaded' : `${n(total)} in all`
+  return `${n(matching)} ${narrowed ? 'that match' : 'loaded'}, ${rest}`
 }
 
 /** A long name with its middle taken out, keeping both ends. */

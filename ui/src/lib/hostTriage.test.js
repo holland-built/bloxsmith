@@ -211,7 +211,7 @@ test('a failed inventory refresh with cached truncated data does not hide indepe
 test('each state has its own word, the same as on Overview, and waiting is never offline', async () => {
   const { hostWord } = await implementation()
   assert.deepEqual(['pending', 'Pending ', 'degraded', 'unknown', '', undefined, 'offline', 'Offline', 'online', 'ok'].map(hostWord),
-    ['Waiting to be set up', 'Waiting to be set up', 'Review', 'Unknown', 'Unknown', 'Unknown', 'Not online', 'Not online', 'Active', 'Active'])
+    ['Waiting to be set up', 'Waiting to be set up', 'Review', 'Unknown', 'Unknown', 'Unknown', 'Offline', 'Offline', 'Active', 'Active'])
   // A word with no everyday name is shown as sent, never as a plainer state that hides it.
   assert.deepEqual(['Setup failed', 'Inactive', 'error', 'moved away'].map(hostWord), ['Setup failed', 'Inactive', 'Error', 'Moved away'])
 

@@ -1,6 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { attentionRows, inboxRows, otherPageReads, otherPageRows } from './inboxRows.js'
+import { problemTimeLine } from './dates.js'
+import { attentionRows, inboxRows, offlineTitle, otherPageReads, otherPageRows } from './inboxRows.js'
 
 test('every attention row links to its failing items', () => {
   const incidents = ['subnet-utilization', 'dns-ttl-anomaly', 'dnssec-unsigned'].map((category) => ({ category, count: 1, severity: 'warn' }))
@@ -54,20 +55,15 @@ test('a server with a made-up id links by name only', () => {
 })
 
 test('rows carry their age when the data has a time, and nothing when it does not', async () => {
-  const { ageWords } = await import('./inboxRows.js')
-  assert.equal(ageWords(38 * 60), '38 min')
-  assert.equal(ageWords(3 * 3600), '3 h')
-  assert.equal(ageWords(86400), '1 day')
-  assert.equal(ageWords(2 * 86400 + 5), '2 days')
-  assert.equal(ageWords(null), '')
   const now = Date.now()
   const board = { inventory: { hosts: [], zones: [] }, events: { events: [{ qname: 'bad.test', severity: 'HIGH', event_time: new Date(now - 38 * 60000).toISOString() }, { qname: 'bad2.test', severity: 'HIGH' }] } }
   const rows = attentionRows(board, [], [], [{ id: 'l1', name: 'DNS Security', expiry: new Date(now + 12 * 86400000).toISOString() }], now)
-  // The events' newest time is the security line's age.
-  assert.ok(Math.abs(rows[0].seen - (now / 1000 - 38 * 60)) < 2)
+  // The oldest event counted is the server's to say: the list may not hold it.
+  assert.deepEqual([rows[0].since, rows[0].oldest, rows[0].cut], [undefined, null, false])
+  const cut = attentionRows({ ...board, events: { ...board.events, truncated: true, severe_since: new Date(now - 6 * 3600000).toISOString() } }, [], [], [], now)[0]
+  assert.ok(Math.abs(cut.oldest - (now / 1000 - 6 * 3600)) < 2)
+  assert.deepEqual([cut.since, cut.cut], [undefined, true])
   assert.ok(rows.find((r) => r.license).until > now / 1000)
-  const undated = attentionRows({ inventory: { hosts: [], zones: [] }, events: { events: [{ qname: 'bad2.test', severity: 'HIGH' }] } }, [], [], [], now)
-  assert.equal(undated[0].seen, null)
 })
 
 test('serious security events are one line naming the domains seen most, after outages and before full networks', () => {
@@ -137,7 +133,7 @@ test('failed device syncs, high setup problems and critical threat insights each
     insights: { data: [{ name: 'C2 to bad.test', severity: 'Critical', status: 'Needs Review' }, { name: 'Closed one', severity: 'Critical', status: 'Closed' }, { name: 'High one', severity: 'High', status: 'Needs Review' }] },
   })
   assert.deepEqual(rows.map((r) => [r.key, r.sev, r.title, r.sub, r.href]), [
-    ['device-syncs', 'warn', '2 device syncs failing, 1 partly working', 'AD one, AD two, Cloud', '#assets?tab=connections'],
+    ['device-syncs', 'warn', '3 device syncs: 2 failing, 1 partly working', 'AD one, AD two, Cloud', '#assets?tab=connections'],
     ['setup-high', 'warn', '1 high setup problem', 'No DHCP failover', '#best-practices?severity=high'],
     ['insights-critical', 'crit', '1 critical threat insight', 'C2 to bad.test', '#security?tab=threats'],
   ])
@@ -236,4 +232,67 @@ test('an expired license never folds away, and one that ended an hour ago is exp
   const { shown, hidden } = foldProblems([...Array.from({ length: 5 }, (_, i) => ({ key: `w${i}`, sev: 'warn' })), ...rows], 5)
   assert.deepEqual(shown.slice(5).map((r) => r.key), ['license-a', 'license-c'])
   assert.deepEqual(hidden.map((r) => r.key), ['license-b'])
+})
+
+test('offline servers are one line, longest first, and the longest is the longest of them all', () => {
+  const now = Date.parse('2026-12-28T12:00:00Z')
+  const at = (iso) => Date.parse(iso) / 1000
+  const down = [
+    { id: 'infra/host/1', name: 'store-117', status: 'offline', offline_since: '2026-12-28T10:21:00Z' },
+    { id: 'infra/host/2', name: 'lab-ns1', status: 'offline' },
+    { id: 'infra/host/3', name: 'branch-dns-04', status: 'offline', offline_since: '2026-09-23T18:14:00Z' },
+  ]
+  const lines = (hosts, firstSeen) => attentionRows({ inventory: { hosts, zones: [] }, firstSeen, events: { events: [] } }, inboxRows({ hosts }), [], [], now)
+  const time = (hosts, firstSeen) => problemTimeLine(lines(hosts, firstSeen)[0], now)
+  const [row, ...rest] = lines(down.map((h) => (h.offline_since ? h : { ...h, offline_since: '2026-12-01T00:00:00Z' })))
+  assert.deepEqual(rest, [])
+  assert.deepEqual([row.title, row.sub, row.href, row.action], ['3 servers are offline', 'branch-dns-04, lab-ns1, store-117', '#infra?status=offline', 'Open servers'])
+  assert.match(problemTimeLine(row, now), /^95 days, longest, since Sep 23$/)
+  // A list that was cut short may have left out a longer one.
+  const timed = down.filter((h) => h.offline_since)
+  const [cut] = attentionRows({ inventory: { hosts: timed, zones: [], totals: { hosts: 3 } }, events: { events: [] } }, inboxRows({ hosts: timed }), [], [], now)
+  assert.match(problemTimeLine(cut, now), /^95 days, longest known, since Sep 23$/)
+  // One only first seen may have been down for longer than that.
+  assert.match(time(down, { 'infra/host/2': at('2026-12-01T00:00:00Z') }), /^95 days, longest known, since Sep 23$/)
+  assert.match(time(down, { 'infra/host/2': at('2026-08-01T12:00:00Z') }), /^149 days, longest known, first seen Aug 1$/)
+  // One with no time at all may be longer.
+  assert.match(time(down), /^95 days, longest known, since Sep 23$/)
+  assert.equal(time([down[1], { ...down[1], id: 'infra/host/4' }]), 'Not known, Infoblox gave no time')
+  // One alone keeps its own line and page.
+  const [one] = lines([down[0]])
+  assert.deepEqual([one.title, one.action], ['store-117 is offline', 'Open server'])
+  assert.match(time([down[0]]), /^1 hour, since /)
+  assert.match(time([down[1]], { 'infra/host/2': at('2026-12-01T12:00:00Z') }), /^27 days, first seen Dec 1$/)
+  assert.equal(time([{ ...down[0], offline_since: '2027-06-01T00:00:00Z' }]), 'Not known, Infoblox gave no time')
+})
+
+test('a server with no name counts as offline too', () => {
+  const hosts = [{ id: 'infra/host/1', name: 'ns1', status: 'offline' }, { id: 'infra/host/2', name: '', ip: '', status: 'offline' }]
+  const lines = (list) => attentionRows({ inventory: { hosts: list, zones: [] }, events: { events: [] } }, inboxRows({ hosts: list }), [], [], Date.now()).map((r) => [r.title, r.sub, r.href])
+  assert.deepEqual(lines(hosts), [['2 servers are offline', 'ns1, No name', '#infra?status=offline']])
+  assert.deepEqual(lines([hosts[1]]), [['1 server is offline', 'No name', '#infra?status=offline']])
+})
+
+test('a server in error is not called offline', () => {
+  const a = { name: 'a', status: 'offline' }, b = { name: 'b', status: 'error' }
+  const c = { name: 'c', status: 'Inactive' }
+  assert.equal(inboxRows({ hosts: [a, b] })[0].href, '#infra?status=offline-or-error')
+  assert.deepEqual([[a], [b], [a, a], [a, b], [b, b], [c], [a, c]].map(offlineTitle),
+    ['a is offline', 'b has an error', '2 servers are offline', '2 servers are offline or have an error', '2 servers have an error', 'c is not online', '2 servers are not online'])
+})
+
+test('the longest of a cut list of insights is only the longest known', () => {
+  const data = [1, 2].map((n) => ({ name: `C${n}`, severity: 'Critical', date_created: `2026-01-0${n}T00:00:00Z` }))
+  assert.deepEqual([2, 3].map((total) => otherPageRows({ insights: { data, total } })[0].longest), ['longest', 'longest known'])
+})
+
+test('syncs, setup problems and insights carry the oldest time there is', () => {
+  const rows = otherPageRows({
+    connectors: { connectors: [{ name: 'azure-prod', state: 'failing', first_seen: 200 }, { name: 'dns-lab', state: 'partial', first_seen: 100 }] },
+    setup: { first_seen: { x: 300 }, checks: [{ id: 'x', title: 'No DHCP failover', status: 'problem', severity: 'high' }] },
+    insights: { data: [{ name: 'C2', severity: 'Critical', date_created: '2026-01-01T00:06:40Z' }] },
+  })
+  // The count, the names and the time are of the same two.
+  assert.deepEqual([rows[0].title, rows[0].sub], ['2 device syncs: 1 failing, 1 partly working', 'azure-prod, dns-lab'])
+  assert.deepEqual(rows.map((r) => [r.key, r.seen, r.since]), [['device-syncs', 100, undefined], ['setup-high', 300, undefined], ['insights-critical', undefined, Date.parse('2026-01-01T00:06:40Z') / 1000]])
 })

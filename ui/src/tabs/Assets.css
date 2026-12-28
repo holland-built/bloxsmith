@@ -96,8 +96,7 @@ main .as-managed-switch button[aria-pressed="true"] { background: var(--as-choic
 .as-beside { padding: 0 12px 12px }
 .as-asset-list { padding: 0 12px 12px }
 .as-glyph { flex: none; width: 18px; height: 18px; margin-inline: 8px 4px; color: var(--color-txt) }
-.as-pager { display: flex; align-items: center; justify-content: flex-end; gap: 8px; padding: 12px; border-top: 1px solid var(--color-card-border); color: var(--color-muted); font-size: var(--text-hint) }
-.as-pager > span { margin-right: auto }
+.as-list .list-pager { margin: 0; padding: 12px; border-top: 1px solid var(--color-card-border) }
 .as-list .ev-detail > .ip-history { margin-bottom: 22px; padding-block: 0 18px; border-bottom: 1px solid var(--color-card-border) }
 .as-list .ev-detail > .ip-history:last-child { margin-bottom: 0; border-bottom: 0 }
 .as-list .ev-detail > .ip-history > h3 { padding-right: 60px; font-size: var(--text-title); letter-spacing: -.02em }
@@ -154,7 +153,7 @@ main .as-managed-switch button[aria-pressed="true"] { background: var(--as-choic
   .as-device > div > span:has(> .as-close) { order: -1; justify-content: flex-start; margin-top: 0 }
   .as-close { padding-inline: 0 }
   .as-work, .as-asset-list, .as-beside { padding-inline: 14px }
-  .as-pager { padding-inline: 14px }
+  .as-list .list-pager { padding-inline: 14px }
   .as-list .ev-title { padding-right: 60px }
   .as-list .ev-detail { border-top: 0 }
   /* Who has had an address is the answer, so it shows with the list. */

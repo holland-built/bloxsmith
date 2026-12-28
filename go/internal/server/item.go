@@ -37,7 +37,7 @@ type itemSpec struct {
 var itemSpecs = map[string]itemSpec{
 	"server": {
 		path:   "/api/infra/v1/detail_hosts",
-		fields: []string{"id", "display_name", "ip_address", "composite_status", "connectivity_monitor", "host_version", "nat_ip", "location", "ophid", "host_type"},
+		fields: []string{"id", "display_name", "ip_address", "composite_status", "connectivity_monitor", "host_version", "nat_ip", "location", "ophid", "host_type", "configs", "disconnected_at"},
 		filter: func(q string) (string, string) { return `display_name=="` + q + `"`, "" },
 	},
 	"record": {
@@ -193,6 +193,22 @@ func (d *Deps) itemGet(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	rows = pick(rows, spec.fields...)
+	if kind == "server" {
+		for _, raw := range rows {
+			row := getMap(raw)
+			// The Servers list's own rule: a server that lost its connection is
+			// offline, and only one that is offline has a time.
+			state, since := dashboard.HostState(row)
+			if state == "offline" {
+				row["composite_status"] = state
+			}
+			if since != "" {
+				row["offline_since"] = since
+			}
+			delete(row, "configs")
+			delete(row, "disconnected_at")
+		}
+	}
 	if kind == "zone" {
 		for _, raw := range rows {
 			row := getMap(raw)

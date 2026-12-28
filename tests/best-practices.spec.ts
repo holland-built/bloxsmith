@@ -1,6 +1,6 @@
 import { test, expect } from './fixtures';
 import type { Page } from '@playwright/test';
-import { expectBoundedScroll } from './scroll-box-helpers';
+import { allPages, range } from './pager';
 
 // The Best practices page lists design problems first, then the checks it
 // couldn't tell, then the ones that passed. A check that couldn't see all its
@@ -53,13 +53,14 @@ test('problems come first and show what is affected beside the list; the rest sa
   await expect(affected).toHaveCount(0);
 });
 
-test('a long list of affected items stops at a set height and scrolls inside', async ({ page }) => {
+test('a long list of affected items comes in pages, and every item can be reached', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   const items = Array.from({ length: 50 }, (_, i) => ({ name: `test-host-${i}`, detail: 'offline' }));
   await page.route('**/api/best-practices', (r) => r.fulfill(json({ checks: [{ ...checks[2], title: '50 on-prem hosts are offline or in error', items }] })));
   await page.goto('/#best-practices');
   const affected = page.getByRole('list', { name: '50 on-prem hosts are offline or in error' });
-  await expectBoundedScroll(affected, affected.getByRole('listitem').last(), 320);
+  await expect(range(detail(page))).toHaveText('1 to 12 of 50 affected items');
+  expect(await allPages(detail(page), affected.locator('.bp-item-name'))).toEqual(items.map((i) => i.name));
 });
 
 test('the headline numbers come first: to fix, couldn\'t tell and passed, each out of the checks run', async ({ page }) => {

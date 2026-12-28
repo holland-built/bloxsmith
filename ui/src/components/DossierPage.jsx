@@ -6,6 +6,7 @@ import DossierPanel from './DossierPanel.jsx'
 import Button from './ax/Button.jsx'
 import { PageTitle } from './kit.jsx'
 import ItemLink from './ItemLink.jsx'
+import { Paged } from './ListParts.jsx'
 import ItemPage, { ownDelete } from './ItemPage.jsx'
 import DeleteCheck from './DeleteCheck.jsx'
 import RowMenu from './RowMenu.jsx'
@@ -482,7 +483,7 @@ function EntitiesTable({ entities }) {
         // Scrolls sideways rather than clipping: on a narrow screen a column
         // cut off at the edge could not be reached at all.
         // Focusable so the keyboard can scroll it too.
-        <div tabIndex={0} aria-label="Lookup matches" className="overflow-x-auto overflow-y-auto max-h-[280px]">
+        <Paged rows={entities} what="matches">{(on) => <div tabIndex={0} aria-label="Lookup matches" className="overflow-x-auto">
           <table className="w-full text-note font-mono">
             <thead>
               <tr className="text-muted text-left">
@@ -492,7 +493,7 @@ function EntitiesTable({ entities }) {
               </tr>
             </thead>
             <tbody>
-              {entities.map((row, i) => (
+              {on.map((row, i) => (
                 <tr key={i} className="border-t border-border">
                   {cols.map((c) => {
                     const v = typeof row[c] === 'object' && row[c] != null ? JSON.stringify(row[c]) : String(row[c] ?? '—')
@@ -508,7 +509,7 @@ function EntitiesTable({ entities }) {
               ))}
             </tbody>
           </table>
-        </div>
+        </div>}</Paged>
       )
     }
   }

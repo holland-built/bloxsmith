@@ -12,13 +12,14 @@ import { isWebsite, siteOf, useBlock } from '../lib/websiteBlock.js'
 import { byResponse, eventRows, filterGroups, filterPlaceholder, leadOf, nameGroups, nothingLine, responseChoices, riskRank, rowMatches, searchedPart, seriousLeftOut, showAllWords, summaryLine } from '../lib/securityEvents.js'
 import { countedOf, sampleScopeNote, shownNote } from '../lib/sampleCount.js'
 import { setHashParams } from '../lib/hash.js'
+import { nextPage, pageOf } from '../lib/evidenceRows.js'
+import { mark } from '../lib/listPlace.js'
+import { Pager } from '../components/ListParts.jsx'
 import './History.css'
 import './Security.css'
 
 const WebsiteReview = lazy(() => import('../components/WebsiteReview.jsx'))
 
-// How many names show before "Show all".
-const FIRST = 10
 const HEADS = ['Name', 'Risk', 'Response', 'Count', 'Device', 'Last seen', '']
 // Red for critical or high, amber for medium, grey for the rest.
 const tone = (rank) => (rank <= 1 ? 'crit' : rank === 2 ? 'warn' : 'low')
@@ -29,18 +30,40 @@ const isBlockedAction = (v) => String(v ?? '').toLowerCase() === 'block'
  * critical or high first. A row opens its details in place, under it.
  * `landing`: Overview's "critical or high" link (#security?severity=high).
  * `covered`: how many events the counts speak for (Security.jsx eventsCovered).
- * `onFilter`: told when a filter is on, so the page reads every counted event.
- * `part`: only some of them are listed; `reading`: the rest are on their way.
+ * `onFilter`: told when every counted event is needed: a filter is on, or somebody
+ * turned past the ones listed. `part`: only some of them are listed; `reading`:
+ * the rest are not here yet; `onRetry`: they could not be read, so ask again.
  */
-export default function SecurityList({ hub, events, ids, landing, acks, setAcks, checked, covered, onFilter, part, reading }) {
+export default function SecurityList({ hub, events, ids, landing, acks, setAcks, checked, covered, onFilter, part, reading, onRetry }) {
   const ro = useReadOnly()
-  const [filter, setFilter] = useState('')
-  const [response, setResponse] = useState('') // Blocked, Logged: '' is every response
+  // The page and what narrows the list are in this step of the browser's history,
+  // so Back from a link opens the same rows.
+  const [was] = useState(() => window.history.state?.secList ?? {})
+  const [filter, setFilter] = useState(was.filter ?? '')
+  const [response, setResponse] = useState(was.response ?? '') // Blocked, Logged: '' is every response
+  const [asked, setPage] = useState(was.page ?? 0)
+  const [all, setAll] = useState(was.all ?? false) // turned past the events listed at first
   const [open, setOpen] = useState(null) // the name whose details are open
   const [picked, setPicked] = useState(null) // the request in it somebody chose
-  const [all, setAll] = useState(false)
   const [review, setReview] = useState(null) // { site, action }: the block check
   const dead = hub.dead
+  // Another list, or another Infoblox account's, starts at its first page.
+  const [of, setOf] = useState(landing)
+  if (of !== landing) {
+    setOf(landing)
+    // Back finds the page it was on; another list keeps only the filter.
+    const back = window.history.state?.secList
+    if (back) { setFilter(back.filter); setResponse(back.response) }
+    setPage(back?.page ?? 0); setAll(back?.all ?? false)
+  }
+  useEffect(() => {
+    const first = () => { setPage(0); setAll(false) }
+    window.addEventListener('bx:tenant-changed', first)
+    return () => window.removeEventListener('bx:tenant-changed', first)
+  }, [])
+  useEffect(() => {
+    if (/^#security(\?|$)/.test(window.location.hash)) mark({ secList: { filter, response, page: asked, all } })
+  }, [filter, response, asked, all, landing])
 
   const groups = useMemo(() => {
     const keep = landing ? (e) => riskRank(e.severity) <= 1 : undefined
@@ -54,11 +77,21 @@ export default function SecurityList({ hub, events, ids, landing, acks, setAcks,
   const hit = (r) => rowMatches(r, { q })
   const narrowed = !!q
   const filtered = narrowed || !!response
-  useEffect(() => { onFilter(filtered) }, [onFilter, filtered])
+  useEffect(() => { onFilter(filtered || all) }, [onFilter, filtered, all])
   const rows = filterGroups(picks, { q })
   // Only the full, unsearched list has the same scope as the response totals.
   const answers = responseChoices(groups, response, landing || narrowed || part || dead ? null : hub.data)
-  const visible = all ? rows : rows.slice(0, FIRST)
+  const page = pageOf(rows, asked)
+  // Next past the events listed reads the rest of them.
+  const lastRead = !page.next
+  const unread = part && !filtered && (reading || !!onRetry)
+  if (unread) page.next = true
+  function turn(to) {
+    if (!unread || !lastRead || to < page.at) return setPage(to)
+    setPage(nextPage(page.at, rows.length).to)
+    if (all) onRetry?.()
+    setAll(true)
+  }
   // The request the details describe: the one picked, else the most serious
   // newest one the search matched (a device search opens that device's).
   // A pick holds for the search it was made under; a new search drops it.
@@ -93,7 +126,7 @@ export default function SecurityList({ hub, events, ids, landing, acks, setAcks,
     : dead ? 'Security events could not be read'
     : summaryLine(d)
   const keepsResponse = response ? ` (${response} filter stays on)` : ''
-  const leftOut = !landing && !dead && seriousLeftOut(d, visible.flatMap((g) => g.rows))
+  const leftOut = !landing && !dead && seriousLeftOut(d, rows.flatMap((g) => g.rows))
   const shown = !dead && shownNote(d, 'events', covered)
   const scope = !dead && sampleScopeNote(d, 'events')
   // On a landing the line on top already says why there are none.
@@ -114,10 +147,10 @@ export default function SecurityList({ hub, events, ids, landing, acks, setAcks,
     <div className="sec-calm" data-sec-list="" ref={boxRef} tabIndex={-1}>
       <div className="sec-bar">
         {/* The box names its scope: on a busy hour it looks only at the newest events listed (UX round 4). */}
-        <TextInput {...MACHINE_TEXT} placeholder={filterPlaceholder(d)} aria-label="Filter names or devices" value={filter} onChange={(e) => setFilter(e.target.value)} />
+        <TextInput {...MACHINE_TEXT} placeholder={filterPlaceholder(d)} aria-label="Filter names or devices" value={filter} onChange={(e) => { setFilter(e.target.value); setPage(0) }} />
         <div className="hist-days" role="group" aria-label="Response" data-sec-response="">
           {answers.map(([word, label]) => (
-            <button key={word} type="button" aria-pressed={response === word} onClick={() => setResponse(word)}>{label}</button>
+            <button key={word} type="button" aria-pressed={response === word} onClick={() => { setResponse(word); setPage(0) }}>{label}</button>
           ))}
         </div>
         <span role={landing ? 'status' : undefined} data-sec-summary="" data-landing-filter={landing ? '' : undefined}>
@@ -133,8 +166,8 @@ export default function SecurityList({ hub, events, ids, landing, acks, setAcks,
         <table aria-label={landing ? 'Critical or high events' : 'Latest requests'}>
           <thead><tr>{HEADS.map((h, i) => <th key={i} scope="col">{h || <span className="sr-only">Details</span>}</th>)}</tr></thead>
           <tbody>
-            {visible.length === 0 && <tr><td colSpan={HEADS.length} className="sec-empty">{empty}</td></tr>}
-            {visible.map((g) => (
+            {rows.length === 0 && <tr><td colSpan={HEADS.length} className="sec-empty">{empty}</td></tr>}
+            {page.rows.map((g) => (
               <Fragment key={g.id}>
                 <tr className={open === g.id ? 'selected' : undefined} data-sec-row={g.title}
                   onClick={(e) => { if (!e.target.closest('a,button')) toggle(g.id) }}>
@@ -158,16 +191,17 @@ export default function SecurityList({ hub, events, ids, landing, acks, setAcks,
           </tbody>
         </table>
       )}
+      {!dead && <Pager page={page} onPage={turn} what="names" of={`${rows.length.toLocaleString()} names${part ? ` in the newest ${events.length.toLocaleString()} events` : ''}`}
+        busy={unread && all && reading} error={unread && all && onRetry && "Couldn't load the older events."} />}
       <div className="sec-foot">
         <div role="status" data-sec-searched="">{filtered && part && !dead && <p>{searchedPart(d, reading)}</p>}</div>
-        {rows.length > FIRST && <p>Showing {visible.length} of {rows.length.toLocaleString()} names. <button type="button" onClick={() => setAll(!all)}>{all ? 'Show fewer names' : showAllWords('names', rows.length)}</button></p>}
         {(shown || leftOut || scope) && (
           <p>
             {shown && <span data-sec-shown="">{shown} </span>}
             {leftOut && (
               <span data-sec-left-out="">
                 {leftOut.here.toLocaleString()} of the {leftOut.all.toLocaleString()} critical or high events {leftOut.here === 1 ? 'is' : 'are'} in this list.{' '}
-                <button type="button" onClick={() => { setFilter(''); setAll(true); setHashParams('security', { severity: 'high' }) }}>{showAllWords('serious', leftOut.all)}</button>{keepsResponse}{' '}
+                <button type="button" onClick={() => { setFilter(''); setPage(0); setHashParams('security', { severity: 'high' }) }}>{showAllWords(leftOut.all)}</button>{keepsResponse}{' '}
               </span>
             )}
             {scope && <span>{scope}</span>}

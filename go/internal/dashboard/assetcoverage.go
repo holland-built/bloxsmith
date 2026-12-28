@@ -250,7 +250,7 @@ func (s *Service) coverageRows(ctx context.Context) ([]map[string]any, error) {
 	if s.Mcp == nil {
 		return nil, errors.New("the MCP session to Infoblox could not be opened")
 	}
-	v, err := s.Cache.DoFresh(cache.Key("assets", "coverage", nil, false), func() (any, error) {
+	v, err := s.Cache.DoFresh(cache.Key("assets", s.Rest.TenantTag()+"|coverage", nil, false), func() (any, error) {
 		rows, err := s.Mcp.QueryCubeErr(ctx, assetsCube, []string{assetsMeasure}, map[string]any{
 			"dimensions": []string{assetsCube + ".providers_label"},
 			"order":      map[string]any{assetsMeasure: "desc"},

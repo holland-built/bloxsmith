@@ -3,16 +3,15 @@
 // ---------------------------------------------------------------------------
 // A CAP THAT NOTHING CAN LABEL.
 //
-// DataTable prints "showing N of M — filter to narrow" when it is handed more
-// rows than its rowCap. That footer is the repo's answer to a truncated table,
-// and it has one blind spot that is invisible from inside DataTable: it can
-// only count the rows it is GIVEN. Slice the list before handing it over and
-// DataTable sees a short list, correctly reports no truncation, and the rows
-// that were dropped upstream leave no trace anywhere on the page.
+// DataTable shows every row it is handed, a page at a time, and says how many
+// there are. That count has one blind spot that is invisible from inside
+// DataTable: it can only count the rows it is GIVEN. Slice the list before
+// handing it over and DataTable counts a short list, and the rows that were
+// dropped upstream leave no trace anywhere on the page.
 //
 // That is what ui/src/tabs/Network.jsx did until 2026-08-19. "Which Subnets Run
 // Out First?" ran `sorted.slice(0, 20)` and passed the 20 on to a DataTable
-// whose rowCap was 150, so the footer could never fire. Measured against the
+// that could not count the rest. Measured against the
 // live tenant on the day this test was written: 487 subnets loaded, 460 after
 // the panel's own /29-/32 exclusion, 20 drawn, nothing on screen saying so —
 // under a filter box and a site selector whose whole purpose is to narrow a set
@@ -45,13 +44,13 @@ const HERE = path.dirname(fileURLToPath(import.meta.url))
 const NETWORK = fs.readFileSync(path.join(HERE, '..', 'tabs', 'Network.jsx'), 'utf8')
 
 test('the network list counts every matching row, so its count line is the true one', () => {
-  // MoreRows says "Showing 7 of N" over the total it is GIVEN, so the total has
-  // to be taken before the list is cut to what is shown.
+  // Pager says "1 to 12 of N" over the total it is GIVEN, so the total has to be
+  // taken before the list is cut into pages.
   const LIST = fs.readFileSync(path.join(HERE, '..', 'tabs', 'NetworkList.jsx'), 'utf8')
   assert.match(LIST, /const rows = useMemo\(\(\) => networkRows\(atLeast\(base, minUtil\), /, 'the rows are every network asked for')
-  assert.match(LIST, /<MoreRows [^\n]*total=\{found\.length\}/, 'and the count is of all that match')
-  assert.match(LIST, /const visible = unused \? found : found\.slice\(/, 'the one cut is what is on screen')
-  assert.equal(LIST.split('.slice(').length, 2, 'nothing else may cut the rows')
+  assert.match(LIST, /<Pager page=\{page\} [^\n]*of=\{`\$\{n\(found\.length\)\} networks`\}/, 'and the count is of all that match')
+  assert.match(LIST, /const page = pageOf\(found, /, 'the one cut is the page on screen')
+  assert.equal(LIST.split('.slice(').length, 1, 'nothing else may cut the rows')
 })
 
 test('the IPAM spaces panel states the denominator its top-12 was taken from', () => {

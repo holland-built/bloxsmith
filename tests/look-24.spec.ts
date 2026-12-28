@@ -1,6 +1,7 @@
 import type { BrowserContext, Page, Route } from '@playwright/test';
 import fs from 'node:fs';
 import { test, expect, openSideMore } from './fixtures';
+import { allPages, range } from './pager';
 import { FIXED_NOW, HEALTH_REPORT, installFixtures, VISIBILITY } from './page-fixtures';
 import { resizeTo } from './layout-helpers';
 
@@ -105,8 +106,9 @@ test('3: Monthly report names the figures it could not read, on screen and on pa
 test('3 and A: Coverage gaps lists a count it could not read above the zeros, as Not read', async ({ page }) => {
   await world(page, 'visibility');
   const rows = page.locator('.vis-list [data-ev-row]');
-  await expect(rows).toHaveCount(19, SLOW);
-  const words = await rows.evaluateAll((els) => els.map((el) => el.querySelector('.ev-tag')!.textContent));
+  await expect(range(page.locator('.vis-list'))).toHaveText(/^1 to 12 of 19\b/, SLOW);
+  const words = await allPages(page.locator('.vis-list'), rows.locator('.ev-tag'));
+  expect(words).toHaveLength(19);
   expect(words.indexOf('Not read')).toBeGreaterThan(words.lastIndexOf('Found'));
   expect(words.indexOf('Not read')).toBeLessThan(words.indexOf('None found'));
   const count = (w: string) => words.filter((x) => x === w).length;
@@ -199,9 +201,10 @@ test('5: the Monthly report paper holds each server, the sum behind the hours an
 
 test('5: the Coverage gaps files are the whole assessment, whatever the list is narrowed to', async ({ page }) => {
   await world(page, 'visibility');
-  await expect(page.locator('.vis-list [data-ev-row]')).toHaveCount(19, SLOW);
+  await expect(range(page.locator('.vis-list'))).toHaveText(/^1 to 12 of 19\b/, SLOW);
   await page.locator('.vis-list input').first().fill('orphan');
-  await expect(page.locator('.vis-list [data-ev-row]')).not.toHaveCount(19);
+  await expect(page.locator('.vis-list [data-ev-row]')).toHaveCount(3);
+  await expect(range(page.locator('.vis-list'))).toHaveCount(0);
   await expect(page.getByRole('link', { name: 'Counts (CSV)' })).toHaveAttribute('href', '/api/visibility-counts?format=csv');
   await expect(page.getByRole('link', { name: 'Glean report file' })).toHaveAttribute('href', '/api/visibility-counts');
 });
@@ -242,7 +245,7 @@ test('B, D and E: picking and folding send nothing and keep the pick', async ({ 
   const w = await world(page, 'visibility');
   const row = page.locator('.vis-list [data-ev-row="5"]');
   await expect(row).toBeVisible(SLOW);
-  await expect(page.locator('.vis-list [data-ev-row]')).toHaveCount(19);
+  await expect(range(page.locator('.vis-list'))).toHaveText(/^1 to 12 of 19\b/);
   const before = { ...w.calls };
   await row.click();
   await expect(page.locator('[data-finding-detail="5"]')).toBeVisible();
@@ -264,12 +267,12 @@ test('B, D and E: picking and folding send nothing and keep the pick', async ({ 
   for (const path of ['/api/visibility-counts', '/api/health-report', '/api/best-practices']) expect(w.calls[path], path).toBe(before[path]);
 });
 
-test('HCK-04: more than 50 affected items show the first 50 and say how many more', async ({ page }) => {
+test('HCK-04: more than 50 affected items come in pages, and every one can be reached', async ({ page }) => {
   const items = Array.from({ length: 63 }, (_, i) => ({ name: `host-${i + 1}`, detail: 'offline' }));
   await world(page, 'best-practices', (p) => p.route('**/api/best-practices', (r) => json(r, { checks: [{ id: 'a', severity: 'high', status: 'problem', title: '63 hosts are offline', why: 'x', items }] })));
   const detail = page.locator('[data-panel-id="bp-checks"] .ev-detail');
-  await expect(detail.locator('.bp-items li')).toHaveCount(50, SLOW);
-  await expect(detail).toContainText('And 13 more.');
+  await expect(range(detail)).toHaveText('1 to 12 of 63 affected items', SLOW);
+  expect(await allPages(detail, detail.locator('.bp-item-name'))).toEqual(items.map((i) => i.name));
   await expect(detail.locator('.rp-big')).toContainText('63');
 });
 

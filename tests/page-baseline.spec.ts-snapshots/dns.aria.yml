@@ -58,7 +58,7 @@
     - button "About Failed Lookups": ⓘ
     - region "Failed lookups":
       - heading "Failed lookups" [level=2]
-      - text: 2 of 2
+      - text: "2"
       - paragraph:
         - combobox "Time window":
           - option "Today" [selected]
@@ -82,7 +82,7 @@
             - text: ""
             - strong: /\d+/
       - paragraph: /These 2 names had \d+,\d+ of the \d+,\d+ failures\. Infoblox listed no other names\./
-      - status: 2 of 2, sorted by Failures, most first.
+      - status: "Failed lookups: 2, sorted by Failures, most first."
     - region "missing.baseline.example. details":
       - button "Back to the list"
       - heading "missing.baseline.example." [level=2]

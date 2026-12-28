@@ -1,7 +1,8 @@
+import { pastSeconds } from './dates.js'
 import { itemHref } from './itemHref.js'
 import { issueWord, plainMessage } from './plainWords.js'
 import { PROBLEM_SEV } from './severity.js'
-import { statusBucket } from './statusBucket.js'
+import { downHref, saysOffline, statusBucket } from './statusBucket.js'
 
 // The open issues on Overview's service board, worst first, each with the page
 // that fixes it. Built from the same feeds as the board's measures, so the two
@@ -41,7 +42,7 @@ export function inboxRows({ hosts, zones, incidents, signals, sec }) {
   if (badZones && !(incidents ?? []).some((i) => i.category === ZONES)) rows.push({ key: ZONES, sev: PROBLEM_SEV.zoneIssues, title: zonesTitle, sub: '', ...FIX[ZONES] })
   const offline = hosts ? hosts.filter((h) => isOffline(h.status)).length : 0
   if (offline) {
-    rows.push({ key: 'hosts-offline', sev: 'crit', title: `${fmt(offline)} of ${fmt(hosts.length)} ${hosts.length === 1 ? 'host' : 'hosts'} ${offline === 1 ? 'is' : 'are'} not online`, sub: '', href: '#infra?status=offline', ask: 'Which hosts are not online?' })
+    rows.push({ key: 'hosts-offline', sev: 'crit', title: `${fmt(offline)} of ${fmt(hosts.length)} ${hosts.length === 1 ? 'host' : 'hosts'} ${offline === 1 ? 'is' : 'are'} not online`, sub: '', href: downHref(hosts), ask: 'Which hosts are not online?' })
   }
   if (sec && sec.critical + sec.high > 0) {
     rows.push({ key: 'security', sev: sec.critical ? 'crit' : 'warn', title: `${fmt(sec.critical + sec.high)} critical or high security events`, sub: sec.note, href: '#security?severity=high', ask: 'Which domains are on threat lists?' })
@@ -63,21 +64,25 @@ export function inboxRows({ hosts, zones, incidents, signals, sec }) {
   return rows.sort((a, b) => rank[a.sev] - rank[b.sev])
 }
 
-/** How long ago (or, with a future time, how long until): "38 min", "3 h", "2 days". */
-export function ageWords(seconds) {
-  if (!Number.isFinite(seconds)) return ''
-  const m = Math.max(0, Math.floor(Math.abs(seconds) / 60))
-  if (m < 60) return m + ' min'
-  if (m < 1440) return Math.floor(m / 60) + ' h'
-  const d = Math.floor(m / 1440)
-  return d === 1 ? '1 day' : d + ' days'
-}
-
 // A server is linked by id only when the id is a real one, the same test the
 // Cmd+K search makes (searchRows.js), so a guessed id never opens an empty page.
 export const serverId = (id) => (typeof id === 'string' && id.startsWith('infra/host/') ? id : undefined)
 
-const isoSeconds = (t) => { const ms = Date.parse(t ?? ''); return Number.isFinite(ms) ? ms / 1000 : null }
+/** The earliest of these times (Unix seconds), or null when there is none. */
+export const oldest = (times) => { const t = Math.min(...times.map((v) => v ?? Infinity)); return Number.isFinite(t) ? t : null }
+
+/** What goes before the longest of several times: true only when each start is known, not first seen. */
+const longestOf = (times, cut) => (times.length < 2 ? '' : cut || times.includes(null) ? 'longest known' : 'longest')
+
+/** "3 servers are offline". One in error may still be connected, so it is not called offline. */
+export function offlineTitle(hosts) {
+  const n = hosts.length
+  const offline = hosts.filter((h) => saysOffline(h.status)).length
+  const error = hosts.filter((h) => h.status === 'error').length
+  const [who, are, have] = n === 1 ? [hosts[0].name || hosts[0].ip || '1 server', 'is', 'has'] : [`${fmt(n)} servers`, 'are', 'have']
+  if (offline + error < n) return `${who} ${are} not online`
+  return `${who} ${[offline && `${are} offline`, error && `${have} an error`].filter(Boolean).join(' or ')}`
+}
 
 // A service alarm can cover many objects. Only offer a direct link when we
 // have the object's name. An aggregate gets its own evidence in place.
@@ -89,8 +94,19 @@ export function attentionRows(board, problems, networks, licenses, now, extra = 
     const href = itemHref({ kind, value, id: kind === 'server' ? serverId(obj.id) : obj.id, space: obj.space, view: obj.view })
     if (href) add(rank, { key: href, href, title, sub, sev, seen, action: 'Open ' + kind, ...more })
   }
-  for (const h of hosts.filter(h => isOffline(h.status))) {
-    item(0, 'server', h.name || h.ip, h, (h.name || h.ip) + ' is not online', h.ip || h.status, 'crit', board.firstSeen?.[h.id])
+  // Offline servers are one line, longest first, so a site that is down does not
+  // push everything else off the list. One alone has its own. Each one's time is
+  // Infoblox's, or when Bloxsmith first saw it down, and the row says which.
+  const down = hosts.filter((h) => isOffline(h.status)).map((h) => {
+    const since = pastSeconds(h.offline_since, now), seen = board.firstSeen?.[h.id] ?? null
+    return { h, name: h.name || h.ip || 'No name', since, seen, at: since ?? seen }
+  }).sort((a, b) => (a.at ?? Infinity) - (b.at ?? Infinity))
+  if (down.length) {
+    const { h, name, since, seen } = down[0]
+    const time = { since, seen, offline: true, longest: longestOf(down.map(({ since }) => since), board.inventory.totals?.hosts > hosts.length) }
+    const title = offlineTitle(down.map(({ h }) => h))
+    if (down.length === 1 && (h.name || h.ip)) item(0, 'server', name, h, title, h.ip || h.status, 'crit', seen, time)
+    else add(0, { key: 'servers-offline', title, sub: named(down.map(({ name }) => name), 4), sev: 'crit', ...time, href: downHref(hosts), action: 'Open servers' })
   }
   // Serious security events are one line, so a busy day of them does not push
   // everything else off the list. Its small line names the domains seen most.
@@ -99,11 +115,10 @@ export function attentionRows(board, problems, networks, licenses, now, extra = 
   for (const e of events) { const d = e.qname || e.threat_indicator; seen.set(d, (seen.get(d) ?? 0) + 1) }
   const top = [...seen].sort((a, b) => b[1] - a[1]).map(([d]) => d)
   const domains = top.length > 3 ? `${top.slice(0, 3).join(', ')} and ${fmt(top.length - 3)} more` : top.join(', ')
-  const newest = Math.max(...events.map(e => isoSeconds(e.event_time) ?? -Infinity))
-  const secSeen = Number.isFinite(newest) ? newest : null
+  const secTime = { oldest: pastSeconds(board.events?.severe_since, now), cut: board.events?.truncated === true }
   const crit = events.some(e => /critical/i.test(e.severity))
   if (events.length && !problems.some(r => r.key === 'security')) {
-    add(1, { key: 'security', title: `${fmt(events.length)} critical or high security ${events.length === 1 ? 'event' : 'events'}`, sub: domains, sev: crit ? 'crit' : 'warn', high: true, seen: secSeen,
+    add(1, { key: 'security', title: `${fmt(events.length)} critical or high security ${events.length === 1 ? 'event' : 'events'}`, sub: domains, sev: crit ? 'crit' : 'warn', high: true, ...secTime,
       href: '#security?severity=high', action: 'Open events' })
   }
   for (const { n, use } of networks) {
@@ -120,7 +135,7 @@ export function attentionRows(board, problems, networks, licenses, now, extra = 
   for (const z of bad) for (const issue of z.issues) same.set(issue, [...same.get(issue) ?? [], z])
   for (const [issue, zs] of same) {
     if (zs.length > 1) add(3, { key: 'zones:' + issue, title: zonesTitle(zs.length, issue), sub: issue.replace(/Neg-TTL/g, 'negative TTL') + ' on each zone', sev: 'warn',
-      seen: Math.min(...zs.map((z) => board.firstSeen?.[z.id] ?? Infinity)), href: FIX[ZONES].href, action: 'Open in DNS',
+      seen: oldest(zs.map((z) => board.firstSeen?.[z.id])), href: FIX[ZONES].href, action: 'Open in DNS',
       zones: zs.map((z) => ({ name: noDot(z.fqdn), view: z.view, href: itemHref({ kind: 'zone', value: z.fqdn, id: z.id, view: z.view }) })) })
   }
   for (const z of bad) {
@@ -130,12 +145,12 @@ export function attentionRows(board, problems, networks, licenses, now, extra = 
   for (const r of extra) add(r.sev === 'crit' ? 1 : 3, r)
   for (const r of problems) {
     // Informational incidents belong here too.
-    if ((r.key === 'hosts-offline' && rows.some(x => x.action === 'Open server')) ||
+    if ((r.key === 'hosts-offline' && down.length) ||
         (r.key === 'dns-ttl-anomaly' && zonesWithIssues(zones).length) ||
         (r.service === 'IPAM' && rows.some(x => x.action === 'Open network') && (r.key === 'subnet-full' || r.key === 'subnet-utilization' || r.entity === 'subnet'))) continue
     // `window` keeps what the count covers ("in the latest 5,000 events") for Morning review.
     // The security line counts critical or high events only, so it is high.
-    const sec = r.key === 'security' ? { sub: [domains, r.sub].filter(Boolean).join(' · '), seen: secSeen, window: r.sub, high: true } : {}
+    const sec = r.key === 'security' ? { sub: [domains, r.sub].filter(Boolean).join(' · '), ...secTime, window: r.sub, high: true } : {}
     add(r.sev === 'note' ? 4 : r.service === 'Security' || r.key === 'security' ? 1 : r.sev === 'crit' ? 0 : 3, { ...r, ...problemLink(r, hosts), ...sec })
   }
   for (const l of licenses) {
@@ -144,7 +159,6 @@ export function attentionRows(board, problems, networks, licenses, now, extra = 
     if (days <= 30) add(3, { key: 'license-' + (l.id || rows.length), title: l.name, failed: expired, sub: expired ? 'License expired' : 'License expires in ' + days + ' days', sev: 'warn', license: l, action: 'Open license',
       until: Number.isFinite(days) ? Date.parse(l.expiry) / 1000 : null })
   }
-  for (const r of rows) if (r.seen === Infinity) r.seen = null
   return rows.sort((a,b) => a.rank - b.rank)
 }
 
@@ -155,7 +169,7 @@ function zonesTitle(n, issue) {
   return `${fmt(n)} DNS zones ${/^remembers /.test(words) ? words.replace(/^remembers /, 'remember ') : 'with ' + words}`
 }
 
-const named = (names) => names.length > 3 ? `${names.slice(0, 3).join(', ')} and ${fmt(names.length - 3)} more` : names.join(', ')
+const named = (names, most = 3) => names.length > most ? `${names.slice(0, most).join(', ')} and ${fmt(names.length - most)} more` : names.join(', ')
 
 /**
  * The other pages' reads that did not come back whole: still on their way,
@@ -181,19 +195,20 @@ export function otherPageReads({ connectors, setup, insights } = {}) {
 export function otherPageRows({ connectors, setup, insights, offline = [] } = {}) {
   const rows = []
   const syncs = (state) => (connectors?.availability === 'error' ? [] : connectors?.connectors ?? []).filter((c) => c.state === state)
-  const failing = syncs('failing'), partly = syncs('partial'), counted = failing.length || partly.length
-  if (counted) rows.push({ key: 'device-syncs', sev: 'warn', failed: true,
-    title: `${fmt(counted)} device ${counted === 1 ? 'sync' : 'syncs'} ${failing.length ? 'failing' : 'partly working'}${failing.length && partly.length ? `, ${fmt(partly.length)} partly working` : ''}`,
-    sub: named([...failing, ...partly].map((c) => c.name || c.type || 'No name')), href: '#assets?tab=connections', action: 'Open connections' })
+  const failing = syncs('failing'), partly = syncs('partial'), broken = [...failing, ...partly], counted = broken.length
+  if (counted) rows.push({ key: 'device-syncs', sev: 'warn', failed: true, seen: oldest(broken.map((c) => c.first_seen)),
+    title: `${fmt(counted)} device ${counted === 1 ? 'sync' : 'syncs'}${failing.length && partly.length ? `: ${fmt(failing.length)} failing, ${fmt(partly.length)} partly working` : failing.length ? ' failing' : ' partly working'}`,
+    sub: named(broken.map((c) => c.name || c.type || 'No name')), href: '#assets?tab=connections', action: 'Open connections' })
   // Offline hosts the inventory lists have lines of their own. The setup check's
   // line goes only when every host it names is one of them, matched by id.
   const listed = new Set(offline.map((h) => h.id).filter(Boolean))
   const covered = (c) => c.id === 'hosts-down' && c.items?.length > 0 && c.items.every((it) => it.id && listed.has(it.id))
   const high = (setup?.checks ?? []).filter((c) => c.status === 'problem' && c.severity === 'high' && !covered(c))
-  if (high.length) rows.push({ key: 'setup-high', sev: 'warn', high: true, title: `${fmt(high.length)} high setup ${high.length === 1 ? 'problem' : 'problems'}`,
+  if (high.length) rows.push({ key: 'setup-high', sev: 'warn', high: true, seen: oldest(high.map((c) => setup.first_seen?.[c.id])), title: `${fmt(high.length)} high setup ${high.length === 1 ? 'problem' : 'problems'}`,
     sub: named(high.map((c) => c.title)), href: '#best-practices?severity=high', action: 'Open setup check' })
   const open = (Array.isArray(insights?.data) ? insights.data : []).filter((i) => /^critical$/i.test(i.severity ?? '') && !/closed|resolved|ignored|false/i.test(i.status ?? ''))
-  if (open.length) rows.push({ key: 'insights-critical', sev: 'crit', title: `${fmt(open.length)} critical threat ${open.length === 1 ? 'insight' : 'insights'}`,
+  const opened = open.map((i) => pastSeconds(i.date_created))
+  if (open.length) rows.push({ key: 'insights-critical', sev: 'crit', since: oldest(opened), longest: longestOf(opened, insights.total > insights.data.length), title: `${fmt(open.length)} critical threat ${open.length === 1 ? 'insight' : 'insights'}`,
     sub: named(open.map((i) => i.name || 'No name')), href: '#security?tab=threats', action: 'Open insights' })
   return rows
 }

@@ -4,9 +4,10 @@ import { PageTitle } from '../components/kit.jsx'
 import { FOCUS_RING, Skeleton } from '../components/ui.jsx'
 import { ReportFacts, ReportSection } from '../components/Report.jsx'
 import { authFetch, tokenFetch } from '../lib/authFetch.js'
-import { formatWhen } from '../lib/dates.js'
+import { formatWhen, problemTimeLine, pastSeconds } from '../lib/dates.js'
 import { useGroups } from '../lib/groups.js'
-import { gridMembers, gridLimits, versionIssues, problemItems, reportChecks, reportSummary, sectionReason, reportState } from '../lib/healthReport.js'
+import { Paged } from '../components/ListParts.jsx'
+import { gridMembers, gridLimits, versionIssues, reportChecks, reportSummary, sectionReason, reportState } from '../lib/healthReport.js'
 import { useReportAccount, useReportRun } from '../lib/reportRun.js'
 import './HealthReport.css'
 
@@ -24,16 +25,16 @@ const locationName = value => text(value) || text(value?.name) || text(value?.di
 // Short lists stay open; a longer one starts folded so it cannot bury the next problem.
 const SHORT_LIST = 10
 function Affected({ check }) {
-  const { shown, more } = problemItems(check)
-  const total = shown.length + more
-  const list = items => <ul>{items.map((item, i) => <li key={i}>{text(item.name) || '(no name)'}{item.detail && <span className="hr-muted"> · {text(item.detail)}</span>}</li>)}</ul>
-  if (total <= SHORT_LIST) return list(shown)
+  const items = Array.isArray(check.items) ? check.items : []
+  const total = items.length
+  const list = rows => <ul>{rows.map((item, i) => <li key={i}>{text(item.name) || '(no name)'}{item.detail && <span className="hr-muted"> · {text(item.detail)}</span>}{item.offline_since && <span className="hr-muted"> · {problemTimeLine({ since: pastSeconds(item.offline_since) })}</span>}</li>)}</ul>
+  if (total <= SHORT_LIST) return list(items)
   return <>
     <details className="hr-affected"><summary className={FOCUS_RING}>{total.toLocaleString('en-US')} affected<span className="hr-fold-hint"> (open to see them)</span></summary>
-      {list(shown)}{more > 0 && <p className="hr-muted">and {more} more</p>}
+      <Paged rows={items} what="affected items" narrowed={check.id}>{list}</Paged>
     </details>
     {/* Paper cannot be opened, so it gets every name the report returned. */}
-    <div className="hr-affected-print"><p>{total.toLocaleString('en-US')} affected</p>{list(check.items)}</div>
+    <div className="hr-affected-print"><p>{total.toLocaleString('en-US')} affected</p>{list(items)}</div>
   </>
 }
 
@@ -60,13 +61,13 @@ function ReportTable({ label, columns, data, className = '' }) {
   </div>
 }
 
-function MemberStatus({ status }) {
+function MemberStatus({ status, since }) {
   if (status === 'online' || status === 'active') return <span className="hr-ok">✓ Online</span>
   if (!status || status === 'unknown') return <Mark status="unknown" />
-  return <span className="hr-warn">▲ {status}</span>
+  return <span className="hr-warn">▲ {status}{since && ` ${since}`}</span>
 }
 const MEMBER_COLUMNS = [
-  ['Name', m => m.name], ['Role', m => m.role], ['Status', m => <MemberStatus status={m.status} />],
+  ['Name', m => m.name], ['Role', m => m.role], ['Status', m => <MemberStatus status={m.status} since={problemTimeLine({ since: pastSeconds(m.offline_since) })} />],
   ['Version', m => m.version], ['Address', m => m.ip_address], ['Location', m => locationName(m.location)],
 ]
 

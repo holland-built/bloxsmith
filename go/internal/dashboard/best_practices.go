@@ -34,6 +34,8 @@ type bpCheck struct {
 	// partial: the check stands but part of what backs it failed to read,
 	// so the result is not cached and the next load asks again.
 	partial bool
+	// cut: the problem shown is from a list that came back cut short.
+	cut bool
 }
 
 // listComplete reports whether rows are the whole list. Only a total from the
@@ -64,6 +66,22 @@ func SetupCheckWhole(res map[string]any) bool {
 	return len(checks) > 0
 }
 
+// SetupCheckStates gives the ids of the checks that found a problem, and of
+// those that could not tell for certain: the check says so, or the list its
+// problem is from was cut short.
+func SetupCheckStates(res map[string]any) (problem, unsure []string) {
+	checks, _ := res["checks"].([]bpCheck)
+	for _, c := range checks {
+		if c.Status == "problem" {
+			problem = append(problem, c.ID)
+		}
+		if c.Status == "unknown" || c.cut {
+			unsure = append(unsure, c.ID)
+		}
+	}
+	return problem, unsure
+}
+
 func (s *Service) BestPractices(ctx context.Context) map[string]any {
 	return shared(s, "best-practices", func() map[string]any { return s.bestPractices(ctx) })
 }
@@ -74,7 +92,7 @@ func (s *Service) bestPractices(ctx context.Context) map[string]any {
 	if v, ok := s.Cache.Get(ck); ok {
 		return v.(map[string]any)
 	}
-	g := s.Cache.Gen()
+	g, readAt := s.Cache.Gen(), readNow()
 
 	failed := false
 	hosts, total, totalOK, err := s.fetchHosts("")
@@ -105,7 +123,7 @@ func (s *Service) bestPractices(ctx context.Context) map[string]any {
 		failed = failed || c.Status == "unknown" || c.partial
 		checks = append(checks, c)
 	}
-	out := map[string]any{"checks": checks}
+	out := map[string]any{"checks": checks, ReadAt: readAt}
 	if !failed {
 		s.Cache.SetGen(ck, out, g)
 	}
@@ -201,10 +219,13 @@ func hostsDownCheck(hosts []any, readOK, whole bool) bpCheck {
 	var items []map[string]any
 	for _, r := range hosts {
 		h := asMap(r)
-		st := strings.ToLower(getStr(h["composite_status"]))
-		if st == "offline" || st == "error" {
+		if state, since := HostState(h); state == "offline" || state == "error" {
 			// The id lets Overview tell whether its own list already names this host.
-			items = append(items, map[string]any{"name": getStr(h["display_name"]), "detail": st, "id": idOf(h["id"])})
+			item := map[string]any{"name": getStr(h["display_name"]), "detail": state, "id": idOf(h["id"])}
+			if since != "" {
+				item["offline_since"] = since
+			}
+			items = append(items, item)
 		}
 	}
 	sort.Slice(items, func(i, j int) bool { return items[i]["name"].(string) < items[j]["name"].(string) })
@@ -216,7 +237,7 @@ func hostsDownCheck(hosts []any, readOK, whole bool) bpCheck {
 		c.Title = plural(len(items), "Infoblox server is offline or has an error", "Infoblox servers are offline or have an error")
 		c.Status, c.Items = "problem", items
 		if !whole {
-			c.Note = "The host list was cut short, so there may be more."
+			c.Note, c.cut = "The host list was cut short, so there may be more.", true
 		}
 	case !whole:
 		c.Title = "Infoblox servers that are offline or have an error"
@@ -340,7 +361,7 @@ func dhcpAAPCheck(ha []any, readOK, whole bool) bpCheck {
 		c.Title = plural(len(items), "DHCP failover pair uses the old Advanced Active/Passive setting", "DHCP failover pairs use the old Advanced Active/Passive setting")
 		c.Status, c.Items = "problem", items
 		if !whole {
-			c.Note = "The HA group list was cut short, so there may be more."
+			c.Note, c.cut = "The HA group list was cut short, so there may be more.", true
 		}
 	case !whole:
 		c.Title = "DHCP failover pairs on the old Advanced Active/Passive setting"

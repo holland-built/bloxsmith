@@ -81,7 +81,7 @@ export function networkRows(list, { all = list, spaces = new Map(), shared = new
  * heading of its own, since the fullest are the most urgent, but old links ask
  * for it.
  */
-export const PLACE = { find: 'subnet', picks: ['site', 'cloud'], sorts: ['use', 'status', 'network', 'name', 'site', 'cloud', 'used', 'free'], first: { key: 'use', dir: 'desc' }, rows: 7, flag: 'links' }
+export const PLACE = { find: 'subnet', picks: ['site', 'cloud'], sorts: ['use', 'status', 'network', 'name', 'site', 'cloud', 'used', 'free'], first: { key: 'use', dir: 'desc' }, flag: 'links' }
 
 /** The networks an address asks for: `minUtil` percent full or more. One nobody measured is not. */
 export function askedUtil(text) {
@@ -120,15 +120,12 @@ export function readLine(subnets, totals) {
 
 /**
  * The Addresses count. When the list leaves some networks out (tiny ones are
- * hidden until asked for), it says how many are shown of how many, so it does
+ * hidden until asked for), it says how many match of how many, so it does
  * not read as a different total from Overview's.
  */
-export function networkCount({ shown, matching = shown, total, full }) {
-  // Each number only when it says something the one before it does not.
-  const parts = [`${n(shown)} shown`]
-  if (matching > shown) parts.push(`${n(matching)} matching`)
-  if (Number.isFinite(total) && total > Math.max(shown, matching)) parts.push(`${n(total)} total`)
-  const head = parts.length > 1 ? parts.join(' · ') : `${n(shown)} ${shown === 1 ? 'network' : 'networks'}`
+export function networkCount({ matching, total, full }) {
+  const head = Number.isFinite(total) && total > matching ? `${n(matching)} matching · ${n(total)} total`
+    : `${n(matching)} ${matching === 1 ? 'network' : 'networks'}`
   return full ? `${head} · ${n(full)} nearly full` : head
 }
 

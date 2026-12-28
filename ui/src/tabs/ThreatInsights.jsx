@@ -25,22 +25,19 @@ function Section({ id, part }) {
   const rows = data?.data
   if (!Array.isArray(rows)) return <p>Could not read this section.</p>
   if (!rows.length) return <p>{devices ? 'No devices listed.' : 'No indicators listed.'}</p>
-  return <DataTable rows={rows} maxHeight={200} columns={[
+  return <DataTable rows={rows} what={devices ? 'affected devices' : 'indicators'} columns={[
     { key: devices ? 'device_name' : 'threat_indicator', label: devices ? 'Device' : 'Indicator', grow: true },
     { key: devices ? 'description' : 'threat_level', label: devices ? 'Description' : 'Threat level' },
     { key: 'total_events', label: 'Events', align: 'right', sortable: true, render: insightCount },
   ]} />
 }
 
-// The list is the main thing on the Threats tab: 25 rows at normal text size,
-// with no box of its own that scrolls, then 25 more at each press, and the
-// charts after it (UX round 5, the owner's pick B 1).
-const AT_ONCE = 25
-
+// The list is the main thing on the Threats tab: a page of rows at normal text
+// size, with no box of its own that scrolls, and the charts after it (UX round
+// 5, the owner's pick B 1).
 export default function ThreatInsights({ panelId, feed }) {
   const [selected, select] = useState(null)
   const [filter, setFilter] = useState('')
-  const [count, setCount] = useState(AT_ONCE)
   // What still needs a look leads: pending first, Critical before High.
   const raw = feed.data?.data
   const rows = useMemo(() => (Array.isArray(raw) ? insightOrder(raw) : raw), [raw])
@@ -59,17 +56,12 @@ export default function ThreatInsights({ panelId, feed }) {
   return (
     <Card panelId={panelId} span={6} title="Threat insights" via={feed.via}
       right={rows?.length > 0 && <TextInput {...MACHINE_TEXT} aria-label="Filter threat insights" placeholder="Filter…" value={filter}
-        onChange={e => { setFilter(e.target.value); setCount(AT_ONCE) }} className={`${FIELD_CLS} w-[150px]`} />}>
+        onChange={e => setFilter(e.target.value)} className={`${FIELD_CLS} w-[150px]`} />}>
       {feed.loading ? <Skeleton h={220} /> : feed.error || !Array.isArray(rows) ? (
         <FeedUnavailable label="Couldn't load Threat insights" reason={feed.data?.unavailable || feed.error?.message} onRetry={() => feed.refetch()} />
       ) : !rows.length ? <Empty>No threat insights found</Empty> : !shown.length ? <Empty>No threat insights match{whole ? '' : ` in the ${rows.length.toLocaleString('en-US')} read. There may be more in Infoblox.`}</Empty> : (
-        <>
-          <DataTable rows={shown} columns={columns} maxHeight={null} limit={count} onRowClick={r => select(row === r ? null : keyOf(r))} />
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 mt-3 text-copy">
-            {shown.length > count && <Button label={`Show ${AT_ONCE} more`} onClick={() => setCount(count + AT_ONCE)} />}
-            <span data-insight-count="" className="text-muted">Showing {Math.min(count, shown.length).toLocaleString('en-US')} of {known ? '' : 'at least '}{outOf.toLocaleString('en-US')} threat insights</span>
-          </div>
-        </>
+        <DataTable rows={shown} columns={columns} onRowClick={r => select(row === r ? null : keyOf(r))}
+          narrowed={find} always what="threat insights" of={`${known ? '' : 'at least '}${outOf.toLocaleString('en-US')} threat insights`} />
       )}
       {row && <div key={id} className="text-copy space-y-2 mt-3 break-words">
         <div className="flex justify-between gap-2"><strong>{row.name}</strong><Button label="Close details" onClick={() => select(null)} /></div>

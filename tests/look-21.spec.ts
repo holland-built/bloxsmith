@@ -1,3 +1,4 @@
+import { forward, next as nextOf, range } from './pager';
 import { mkdirSync } from 'node:fs';
 import { test, expect } from './fixtures';
 import { ASSET_CONNECTORS, ASSET_COVERAGE, ASSET_DETAIL, ASSETS_BY_ADDRESS, ASSETS_BY_ADDRESS_NONE, FIXED_NOW, installBaselineWorld } from './page-fixtures';
@@ -68,7 +69,7 @@ const tick = (page: Page, name: string) => list(page).getByRole('checkbox', { na
 const bar = (page: Page) => list(page).getByRole('group', { name: 'Selected devices' });
 const count = (page: Page) => list(page).locator('[data-ev-count]');
 const review = (page: Page) => page.locator('[data-asset-manage-preview]');
-const more = (page: Page) => list(page).getByRole('button', { name: /^Show \d+ more$/ });
+const shown = (page: Page) => range(list(page));
 const row = (page: Page, name: string) => list(page).locator('.as-asset-list').getByRole('row').filter({ hasText: name });
 const part = (page: Page, name: string) => detail(page).locator('.as-fold').filter({ has: page.locator('summary', { hasText: name }) });
 const cell = (page: Page, name: string) => list(page).getByRole('cell', { name, exact: true });
@@ -84,21 +85,21 @@ async function press(page: Page, at: Locator) {
 const ready = (page: Page) => page.clock.install({ time: FIXED_NOW });
 const halfMinute = (page: Page) => page.clock.runFor(31_000);
 
-test('1: ticks, their count and their names stay through Show more, paging, sorting, filtering, searching and a refresh', async ({ page }) => {
+test('1: ticks, their count and their names stay through paging, sorting, filtering, searching and a refresh', async ({ page }) => {
   await world(page);
   await open(page);
-  await expect(count(page)).toHaveText('25 of 130');
+  await expect(count(page)).toHaveText('130');
+  await expect(shown(page)).toHaveText('1 to 10 of 130 devices');
   await tick(page, 'edge-gw-001').check();
-  await more(page).click();
-  await expect(count(page)).toHaveText('50 of 130');
+  await forward(list(page), 2);
   await tick(page, 'edge-gw-030').check();
   const kept = async (n: number) => {
     await expect(bar(page)).toContainText(`${n} selected`);
     await expect(bar(page).locator('[data-ticked-names]')).toContainText('edge-gw-001, edge-gw-030');
   };
   await kept(2);
-  await list(page).getByRole('button', { name: 'Next', exact: true }).click();
-  await expect(count(page)).toHaveText('51–75 of 130');
+  await forward(list(page), 3);
+  await expect(shown(page)).toHaveText('51 to 60 of 130 devices');
   await tick(page, 'edge-gw-051').check();
   await kept(3);
   await expect(bar(page)).toContainText('2 of them are not in the rows shown below, and are still selected.');
@@ -125,9 +126,10 @@ test('1: ticks, their count and their names stay through Show more, paging, sort
 test('2: the 101st device cannot be sent, and the page says how many to untick', async ({ page }) => {
   const { writes } = await world(page);
   await open(page);
-  for (let p = 0; p < 3; p++) {
-    await expect(tick(page, `edge-gw-${String(p * 50 + 1).padStart(3, '0')}`)).toBeVisible();
-    if (p < 2) { await more(page).click(); await selectAll(page).check(); await list(page).getByRole('button', { name: 'Next', exact: true }).click(); }
+  for (let p = 0; p < 10; p++) {
+    await expect(tick(page, `edge-gw-${String(p * 10 + 1).padStart(3, '0')}`)).toBeVisible();
+    await selectAll(page).check();
+    await forward(list(page), 1);
   }
   await expect(bar(page)).toContainText('100 selected');
   await expect(bar(page)).not.toContainText('At most 100');
@@ -334,19 +336,25 @@ test.describe('device details', () => {
     await list(page).getByRole('button', { name: 'Refresh', exact: true }).click();
     await expect(detail(page)).toContainText('No longer in this list as it is shown now.');
     await expect(detail(page).getByRole('heading', { name: 'edge-gw-001' })).toBeVisible();
-    await expect(count(page)).toHaveText('25 of 129');
+    await expect(count(page)).toHaveText('129');
   });
 
-  test('E: opening the page and pressing Show 25 more ask for no device', async ({ page }) => {
+  test('E: opening the page and the first five pages ask for no device', async ({ page }) => {
     const { reads } = await world(page);
     await open(page);
-    await expect(count(page)).toHaveText('25 of 130');
+    await expect(count(page)).toHaveText('130');
     const first = reads.toSorted();
     expect(first).toEqual(['connectors', 'coverage', 'filters', 'list?managed=true&sort=last_seen&dir=desc&page=0']);
-    await more(page).click();
-    await expect(count(page)).toHaveText('50 of 130');
-    await expect(row(page, 'edge-gw-026').locator('[data-row-open]')).toBeFocused();
+    await forward(list(page), 4);
+    await expect(shown(page)).toHaveText('41 to 50 of 130 devices');
+    await expect(nextOf(list(page))).toBeFocused();
     expect(reads.toSorted()).toEqual(first);
+    // The sixth page is in the server's next read, and Next keeps the keyboard while it comes.
+    await forward(list(page), 1);
+    await expect(shown(page)).toHaveText('51 to 60 of 130 devices');
+    await expect(row(page, 'edge-gw-051')).toBeVisible();
+    await expect(nextOf(list(page))).toBeFocused();
+    expect(reads.filter((r) => !first.includes(r))).toEqual(['list?managed=true&sort=last_seen&dir=desc&page=1']);
   });
 });
 
@@ -354,7 +362,7 @@ test('A, F: a failed refresh keeps the rows with their age; a first read that fa
   let bad = false;
   await world(page, { list: () => (bad ? { availability: 'error', reason: 'timed out', rows: [], total: null } : null) });
   await open(page);
-  await expect(count(page)).toHaveText('25 of 130');
+  await expect(count(page)).toHaveText('130');
   bad = true;
   await list(page).getByRole('button', { name: 'Refresh', exact: true }).click();
   await expect(list(page).locator('[data-ev-stale]')).toContainText(/Couldn't refresh\. This list is from \d+:\d\d [AP]M\./);
@@ -393,7 +401,7 @@ test('C: a late list for the search before never shows under the next one', asyn
 });
 
 for (const width of [1440, 1000]) {
-  test(`10: at ${width} the wide table stays in its box, not the page`, async ({ page }) => {
+  test(`10: at ${width} the wide table stays in its box, and nothing scrolls inside it`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     const wide = devices().map((d) => ({ ...d, name: `${d.name}.a-very-long-name.branch.example.com`, provider: 'A long provider name, Another provider' }));
     await world(page, { rows: wide });
@@ -403,7 +411,7 @@ for (const width of [1440, 1000]) {
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
     if (width === 390) return;
     const box = await list(page).locator('table').first().evaluate((t) => { const b = t.parentElement!; return { over: b.scrollWidth - b.clientWidth, tall: b.scrollHeight > b.clientHeight, inside: b.getBoundingClientRect().right <= document.querySelector('[data-panel-id="assets-list"]')!.getBoundingClientRect().right }; });
-    expect(box).toEqual({ over: 0, tall: true, inside: true });
+    expect(box).toEqual({ over: 0, tall: false, inside: true });
   });
 }
 
@@ -482,7 +490,7 @@ test('Show all devices shows all of them, and clears the search and the type', a
   await find(page, 'nothing-here');
   await expect(list(page)).toContainText('No unmanaged devices match');
   await list(page).getByRole('button', { name: 'Show all devices' }).click();
-  await expect(count(page)).toHaveText('25 of 132');
+  await expect(count(page)).toHaveText('132');
   await expect(page.getByRole('textbox', { name: /^Search devices/ })).toHaveValue('');
   await expect(list(page).getByRole('button', { name: /^All 132/ })).toHaveAttribute('aria-pressed', 'true');
   expect(reads.at(-1)).toBe('list?managed=all&sort=last_seen&dir=desc&page=0');
@@ -579,7 +587,7 @@ for (const selected of [false, true]) {
           await page.setViewportSize({ width: widths[0], height: widths[0] === 390 ? 844 : 900 });
           await page.goto('about:blank');
           await open(page);
-          await expect(count(page)).toHaveText('25 of 130');
+          await expect(count(page)).toHaveText('130');
           await measure('list');
           if (!selected) await row(page, 'baseline-host-a').click();
           else {

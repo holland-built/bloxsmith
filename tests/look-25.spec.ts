@@ -1,5 +1,6 @@
 import { pickOption } from './pick-option';
 import { EGRESS_OK_KEY, test, expect, openSettings as openSheet } from './fixtures';
+import { allPages, range } from './pager';
 import type { Page, Route } from '@playwright/test';
 import { installBaselineWorld } from './page-fixtures';
 import { resizeTo } from './layout-helpers';
@@ -252,9 +253,8 @@ test('4: picking a name shows where it is used; Search reaches hidden names; the
   await page.goto('/#protected-names');
   await row(page, 'proxy').click();
   const detail = names(page).getByRole('region', { name: 'proxy details' });
-  await expect(detail.locator('tbody tr')).toHaveCount(50);
-  await detail.getByRole('button', { name: 'Show all 60' }).click();
-  await expect(detail.locator('tbody tr')).toHaveCount(60);
+  await expect(range(detail)).toHaveText('1 to 12 of 60 places');
+  expect(await allPages(detail, detail.locator('tbody tr'))).toHaveLength(60);
   // UX round 1, extra fix: the source list's A to F codes mean nothing on this
   // page, which cannot explain them, so they are not shown.
   await expect(detail).not.toContainText('A + B + E');

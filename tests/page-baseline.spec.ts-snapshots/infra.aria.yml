@@ -4,44 +4,49 @@
     - tab "Health Couldn't read all of it"
   - tabpanel "Servers":
     - textbox "Filter servers"
-    - text: 8 servers · 3 not online · 1 unknown
+    - text: 8 servers · 3 offline · 1 unknown
     - status: Only part of the service list was checked.
     - note: 3 of 4 hosts at Dallas are not online. Check the site's link first.
     - table:
       - rowgroup:
-        - row "Server State Site IP":
+        - row "Server State Offline for Site IP":
           - columnheader "Server":
             - button "Server"
           - columnheader "State":
             - button "State"
+          - columnheader "Offline for":
+            - button "Offline for"
           - columnheader "Site":
             - button "Site"
           - columnheader "IP":
             - button "IP"
       - rowgroup:
-        - row /baseline-nios-x-dal-2 Not online Dallas \d+\.\d+\.\d+\.\d+/:
+        - row /baseline-nios-x-dal-2 Offline Not known Infoblox gave no time Dallas \d+\.\d+\.\d+\.\d+/:
           - cell "baseline-nios-x-dal-2":
             - link "baseline-nios-x-dal-2":
               - /url: "#dossier?kind=server&q=baseline-nios-x-dal-2&id=infra%2Fhost%2Ftriage-1"
-          - cell "Not online"
+          - cell "Offline"
+          - cell "Not known Infoblox gave no time"
           - cell "Dallas"
           - cell /\d+\.\d+\.\d+\.\d+/:
             - link /\d+\.\d+\.\d+\.\d+/:
               - /url: "#dossier?kind=address&q=10.20.4.18"
-        - row /baseline-nios-x-dal-3 Not online Dallas \d+\.\d+\.\d+\.\d+/:
+        - row /baseline-nios-x-dal-3 Offline Not known Infoblox gave no time Dallas \d+\.\d+\.\d+\.\d+/:
           - cell "baseline-nios-x-dal-3":
             - link "baseline-nios-x-dal-3":
               - /url: "#dossier?kind=server&q=baseline-nios-x-dal-3&id=infra%2Fhost%2Ftriage-2"
-          - cell "Not online"
+          - cell "Offline"
+          - cell "Not known Infoblox gave no time"
           - cell "Dallas"
           - cell /\d+\.\d+\.\d+\.\d+/:
             - link /\d+\.\d+\.\d+\.\d+/:
               - /url: "#dossier?kind=address&q=10.20.4.19"
-        - row /baseline-nios-x-east Not online Dallas \d+\.\d+\.\d+\.\d+/:
+        - row /baseline-nios-x-east Offline Not known Infoblox gave no time Dallas \d+\.\d+\.\d+\.\d+/:
           - cell "baseline-nios-x-east":
             - link "baseline-nios-x-east":
               - /url: "#dossier?kind=server&q=baseline-nios-x-east&id=infra%2Fhost%2Ftriage-0"
-          - cell "Not online"
+          - cell "Offline"
+          - cell "Not known Infoblox gave no time"
           - cell "Dallas"
           - cell /\d+\.\d+\.\d+\.\d+/:
             - link /\d+\.\d+\.\d+\.\d+/:

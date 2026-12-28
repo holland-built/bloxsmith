@@ -6,15 +6,21 @@ import (
 	"strings"
 )
 
+// The averages, in percent, from which a host has a CPU or memory warning.
+const (
+	CPULimit    = 90
+	MemoryLimit = 80
+)
+
 // HostTriage reads the host inventory once. It never changes a host.
 func (s *Service) HostTriage() map[string]any {
 	// connectivity_monitor is normHosts' second source of a status. Without it
 	// this list and Overview's count, which reads every field, can disagree.
-	raw, total, totalOK, err := s.fetchHosts("id,ophid,display_name,composite_status,connectivity_monitor,host_version,ip_address,nat_ip,location,host_type")
+	raw, total, totalOK, err := s.fetchHosts("id,ophid,display_name,composite_status,connectivity_monitor,host_version,ip_address,nat_ip,location,host_type,configs,disconnected_at")
 	groups := map[string]map[string]int{"by_reason": {}, "by_location": {}, "by_version": {}}
 	resp := map[string]any{
 		"status": "ok", "rows": []map[string]any{}, "groups": groups,
-		"thresholds": map[string]int{"cpu": 90, "memory": 80},
+		"thresholds": map[string]int{"cpu": CPULimit, "memory": MemoryLimit},
 		"total":      nil, "truncated": false, "reason": "",
 	}
 	if err != nil {

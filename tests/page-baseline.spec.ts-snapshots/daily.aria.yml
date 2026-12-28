@@ -12,22 +12,26 @@
       - heading "7 things to look at" [level=2]
     - list:
       - listitem:
-        - link "baseline-host-c is not online":
+        - link "baseline-host-c is offline":
           - /url: "#dossier?kind=server&q=baseline-host-c&id=infra%2Fhost%2Fbaseline-3"
+        - text: Not known, Infoblox gave no time
       - listitem:
         - link "3 critical or high security events in the last hour":
           - /url: "#security?severity=high"
+        - text: oldest 10:00 AM
       - listitem:
         - link "10.30.0.0/24 is nearly full":
           - /url: "#dossier?kind=network&q=10.30.0.0%2F24&id=ipam%2Fsubnet%2Fbaseline-3"
+        - text: 3 hours, first seen 9:00 AM
       - listitem:
         - link "10.20.0.0/24 is 85% full":
           - /url: "#dossier?kind=network&q=10.20.0.0%2F24&id=ipam%2Fsubnet%2Fbaseline-2"
       - listitem:
         - 'link "other.example: cache time too short"':
           - /url: "#dossier?kind=zone&q=other.example.&view=baseline-view&id=dns%2Fauth_zone%2Fbaseline-2"
+        - text: 1 hour, first seen 11:00 AM
       - listitem:
-        - link "1 device sync failing, 1 partly working":
+        - 'link "2 device syncs: 1 failing, 1 partly working"':
           - /url: "#assets?tab=connections"
       - listitem:
         - 'link "DHCP services: 1 of 2 up"':
@@ -117,16 +121,18 @@
   - 'button "About: Hosts needing attention"': "About: ⓘ"
   - table:
     - rowgroup:
-      - row "Hostname Status":
+      - row "Hostname Status Offline for":
         - columnheader "Hostname"
         - columnheader "Status"
+        - columnheader "Offline for"
     - rowgroup:
-      - row "View details for baseline-host-c baseline-host-c Not online":
+      - row "View details for baseline-host-c baseline-host-c Offline Not known Infoblox gave no time":
         - cell "View details for baseline-host-c baseline-host-c":
           - button "View details for baseline-host-c"
           - link "baseline-host-c":
             - /url: "#dossier?kind=address&q=10.30.0.2"
-        - cell "Not online"
+        - cell "Offline"
+        - cell "Not known Infoblox gave no time"
       - row "View details for baseline-host-b baseline-host-b Review":
         - cell "View details for baseline-host-b baseline-host-b":
           - button "View details for baseline-host-b"

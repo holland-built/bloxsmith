@@ -2,6 +2,7 @@ import { test, expect } from './fixtures';
 import type { Page } from '@playwright/test';
 import { dataPayload, FIXED_NOW, installBaselineWorld } from './page-fixtures';
 import { pickOption } from './pick-option';
+import { allPages, next, previous, range } from './pager';
 
 // Addresses leads with one list of networks, the fullest first (2026-12-13, step
 // 16; one list instead of two since UX round 5), the other panels grouped in
@@ -68,18 +69,19 @@ test.afterEach(() => expect(writes).toEqual([]));
 test('1 5: fullest first, address then site then free count, and nothing extra is read until a network is opened', async ({ page }) => {
   await world(page, SIXTEEN);
   await open(page);
-  await expect(rows(page)).toHaveCount(7);
+  await expect(rows(page)).toHaveCount(10);
   await expect(first(page)).toHaveText('10.30.0.0/24');
   await expect(rows(page).first().locator('td')).toHaveText(['10.30.0.0/24', '', 'Dallas', '98%', '249', '5 free', /^•••$/]);
-  await expect(panel(page)).toContainText('Showing 7 of 16 networks.');
-  await press(page, 'Show all');
-  await expect(rows(page)).toHaveCount(16);
+  await expect(range(panel(page))).toHaveText('1 to 10 of 16 networks');
+  await press(page, 'Next');
+  await expect(range(panel(page))).toHaveText('11 to 16 of 16 networks');
   await expect(names(page).last()).toHaveText('10.10.0.0/24');
   await page.waitForLoadState('networkidle');
   expect(asked).toEqual([]);
   // The list is the first panel on the page.
   await expect(page.locator('[data-panel-id]').first()).toHaveAttribute('data-panel-id', 'network-exhaustion');
   // The network's own page names its IP space, as a link.
+  await press(page, 'Previous');
   await names(page).filter({ hasText: '10.40.0.0' }).click();
   await expect(page.locator('[data-item-details]').getByRole('link', { name: 'Corp', exact: true })).toHaveAttribute('href', /kind=space/);
 });
@@ -115,8 +117,8 @@ test('3: a later read that fails keeps the rows and says when they are from', as
   down = true;
   await page.clock.runFor(31_000);
   await expect(panel(page).locator('[data-list-old]')).toContainText("Couldn't refresh. These numbers are from today,", { timeout: 20_000 });
-  await expect(rows(page)).toHaveCount(7);
-  await expect(panel(page)).toContainText('Showing 7 of 16 networks.');
+  await expect(rows(page)).toHaveCount(10);
+  await expect(range(panel(page))).toHaveText('1 to 10 of 16 networks');
 });
 
 test('4: exactly 90% is in the 90% list; unknown counts are never a number, and a /32 never offers room', async ({ page }) => {
@@ -148,15 +150,9 @@ test('5: the site filter is there only when a network has a site', async ({ page
 test('6: every one of 300 networks can be reached, and old links still sort by status', async ({ page }) => {
   await world(page, MANY);
   await open(page);
-  await expect(rows(page)).toHaveCount(7);
-  await expect(panel(page)).toContainText('Showing 7 of 300 networks.');
-  for (let i = 0; i < 11; i++) await press(page, 'Show 25 more');
-  await expect(rows(page)).toHaveCount(282);
-  await expect(panel(page).getByRole('button', { name: 'Show 25 more' })).toHaveCount(0);
-  await press(page, 'Show all');
-  await expect(rows(page)).toHaveCount(300);
-  await press(page, 'Show fewer');
-  await expect(rows(page)).toHaveCount(7);
+  await expect(range(panel(page))).toHaveText('1 to 10 of 300 networks');
+  expect(await allPages(panel(page), names(page))).toEqual(MANY.map((n) => `${n.addr}/24`));
+  await expect(next(panel(page))).toBeDisabled();
   // Past the old cut at 150: found by address, and first when sorted the other way.
   await find(page).fill('10.101.49.0');
   await expect(names(page)).toHaveText(['10.101.49.0/24']);
@@ -171,14 +167,14 @@ test('6: every one of 300 networks can be reached, and old links still sort by s
   await expect(names(page)).toHaveText(['10.1.0.0/24', '10.4.0.0/24', '10.3.0.0/24', '10.2.0.0/24']);
 });
 
-test('6: Show fewer works past a network an old link points at', async ({ page }) => {
+test('6: Previous works from the page an old link points at', async ({ page }) => {
   await world(page, SIXTEEN);
   await open(page, '#network?row=ipam%2Fsubnet%2Fo10');
   await expect(page.locator('[data-list-row="ipam/subnet/o10"]')).toBeInViewport();
-  expect(await rows(page).count()).toBeGreaterThan(7);
-  await press(page, 'Show fewer');
-  await expect(rows(page)).toHaveCount(7);
-  await expect(page.locator('.net-bar')).toContainText('7 shown · 16 matching');
+  await expect(range(panel(page))).toHaveText('11 to 16 of 16 networks');
+  await press(page, 'Previous');
+  await expect(range(panel(page))).toHaveText('1 to 10 of 16 networks');
+  await expect(page.locator('.net-bar')).toContainText('16 networks');
 });
 
 test('7: Back, reload and a shared link return to the same sort, filter text and place', async ({ page, context }) => {
@@ -187,31 +183,33 @@ test('7: Back, reload and a shared link return to the same sort, filter text and
   await find(page).fill('10.100');
   await sortBy(page, 'Free');
   await sortBy(page, 'Free');
-  await press(page, 'Show 25 more');
-  const name = (await names(page).nth(28).textContent())!;
-  await names(page).nth(28).scrollIntoViewIfNeeded();
-  const same = async (p: Page) => {
+  await expect(first(page)).toHaveText('10.100.249.0/24');
+  await press(page, 'Next');
+  await press(page, 'Next');
+  const name = (await names(page).nth(8).textContent())!;
+  await names(page).nth(8).scrollIntoViewIfNeeded();
+  const same = async (p: Page, top = '10.100.229.0/24') => {
     await expect(rows(p).first()).toBeVisible({ timeout: 20_000 });
     await expect(find(p)).toHaveValue('10.100');
     await expect(head(p, 'Free')).toHaveAttribute('aria-sort', 'descending');
-    await expect(first(p)).toHaveText('10.100.249.0/24');
+    await expect(first(p)).toHaveText(top);
   };
   await same(page);
   const link = page.url();
-  await names(page).nth(28).click();
+  await names(page).nth(8).click();
   await expect(page.locator('[data-item-page="network"]')).toBeVisible();
   await page.goBack();
   await same(page);
-  // Back shows as many rows as before, with the one that was opened on screen.
-  await expect(rows(page)).toHaveCount(32);
+  // Back opens the page it was on, with the row that was opened on screen.
+  await expect(range(panel(page))).toHaveText('21 to 30 of 250 networks');
   await expect(row(page, name)).toBeInViewport();
   await page.reload();
   await same(page);
-  await expect(rows(page)).toHaveCount(32);
   const other = await context.newPage();
   await world(other, MANY);
   await other.goto(link);
-  await same(other);
+  // The address has no page in it, so a shared link opens the first one.
+  await same(other, '10.100.249.0/24');
 });
 
 test('8: old addresses open their filtered place, with Clear filter', async ({ page }) => {
@@ -221,7 +219,7 @@ test('8: old addresses open their filtered place, with Clear filter', async ({ p
   await expect(panel(page).locator('[data-landing-filter]')).toContainText('4 networks are 80% full or more, not counting tiny networks.');
   await press(page, 'Clear filter');
   await expect(page).toHaveURL(/#network$/);
-  await expect(panel(page)).toContainText('Showing 7 of 16 networks.');
+  await expect(range(panel(page))).toHaveText('1 to 10 of 16 networks');
   await open(page, '#network?subnet=10.50.0.0');
   await expect(names(page)).toHaveText(['10.50.0.0/24']);
   await expect(find(page)).toHaveValue('10.50.0.0');
@@ -245,10 +243,10 @@ test.describe('page tabs', () => {
   test('9: the tabs group every panel and retain the lease search', async ({ page }) => {
     await world(page, SIXTEEN);
     await open(page);
-    await expect(page.locator('.net-bar')).toContainText('7 shown · 16 matching · 1 nearly full');
+    await expect(page.locator('.net-bar')).toContainText('16 networks · 1 nearly full');
     // The tabs are the way to Leases and IP spaces, so the list repeats neither. One line under it.
     await expect(panel(page).getByRole('link', { name: /^(Leases|IP spaces)$/ })).toHaveCount(0);
-    await expect(panel(page).locator('table ~ p')).toHaveText([/^Showing 7 of 16 networks\.Show allShow unused networks/]);
+    await expect(panel(page).locator('table ~ *')).toHaveText([/^1 to 10 of 16 networks\s*Show unused networks.*PreviousNext$/]);
     const PANELS = [['DHCP Leases', 'network-dhcp-leases'], ['DHCP Requests', 'network-dhcp-requests'], ['Utilization Distribution', 'network-utilization-distribution'],
       ['IP spaces, most used', 'network-ipam-spaces'], ['Overlapping ranges', 'network-overlaps'], ['Cloud: planned vs built', 'network-cloud-plan']];
     await expect(page.getByRole('tab')).toHaveText(['Networks', "Leases Couldn't read all of it", 'IP spaces']);
@@ -332,7 +330,7 @@ test('R4: a shared link to a row marks it, brings it into view and sends no deta
   await page.setViewportSize({ width: 1280, height: 600 });
   await world(page, MANY);
   await open(page, '#network?row=ipam%2Fsubnet%2Fm80');
-  await expect(rows(page)).toHaveCount(81);
+  await expect(range(panel(page))).toHaveText('81 to 90 of 300 networks');
   await expect(row(page, '10.100.80.0/24')).toHaveAttribute('aria-current', 'true');
   await expect(row(page, '10.100.80.0/24')).toBeInViewport();
   await page.waitForLoadState('networkidle');
@@ -346,7 +344,7 @@ test('R6: Show unused networks starts clean, whatever site, sort and text the ad
   await expect(rows(page)).toHaveCount(1);
   await panel(page).getByRole('link', { name: /^Show unused networks/ }).click();
   await expect(names(page)).toHaveText(['10.200.0.0/24', '10.201.0.0/24']);
-  await expect(panel(page)).toContainText('Only the first and last address in use. Page 1, 50 a page, in address order.');
+  await expect(panel(page)).toContainText('Only the first and last address in use, in address order.');
   // The server sends them in address order, so no heading sorts them.
   await expect(panel(page).locator('th button')).toHaveCount(0);
   expect(new URL(page.url()).hash).toBe('#network?unused=1&focus=subnets');
@@ -388,7 +386,7 @@ test.describe('Page tabs, round 2', () => {
     await open(page);
     await expect(page.locator('.net-bar')).toContainText('1 nearly full');
     await press(page, 'Show tiny networks (2, nearly full)');
-    await expect(panel(page)).toContainText('Showing 7 of 18 networks.');
+    await expect(panel(page)).toContainText('1 to 10 of 18 networks');
     await expect(page.locator('.net-bar')).toContainText('3 nearly full');
     await expect(first(page)).toHaveText('10.99.0.0/30');
   });
@@ -433,7 +431,7 @@ test('the used and free counts line up on the right, digit under digit', async (
       const range = document.createRange(); range.selectNodeContents(el);
       return { right: Math.round(range.getBoundingClientRect().right), digits: getComputedStyle(el).fontVariantNumeric };
     }));
-    expect(cells).toHaveLength(7);
+    expect(cells).toHaveLength(10);
     expect(new Set(cells.map((c) => c.right)).size).toBe(1);
     expect(cells.every((c) => c.digits.includes('tabular-nums'))).toBe(true);
   }
@@ -450,17 +448,18 @@ async function serveNetworks(page: Page, now: () => { subnets: Net[]; failed?: b
   });
 }
 
-// Two networks to a page, as many pages as given; `asked` is the offsets read.
+// The server's reads of 50, five pages each; what comes back is the offsets read.
 async function unusedPages(page: Page, now: () => Net[]) {
   const offsets: number[] = [];
   await page.route('**/api/ipam/subnets/unused**', (r) => {
-    const from = Number(new URL(r.request().url()).searchParams.get('offset')) / 50 * 2;
-    offsets.push(from / 2);
-    return r.fulfill(json({ more: now().length > from + 2, subnets: now().slice(from, from + 2) }));
+    const asks = new URL(r.request().url()).searchParams;
+    const [from, many] = [Number(asks.get('offset')), Number(asks.get('limit'))];
+    offsets.push(from);
+    return r.fulfill(json({ more: now().length > from + many, subnets: now().slice(from, from + many) }));
   });
   return offsets;
 }
-const UNUSED = ['10.200.0.0', '10.201.0.0', '10.202.0.0', '10.203.0.0'].map((a, i) => net(`u${i + 1}`, a, 2));
+const UNUSED = Array.from({ length: 54 }, (_, i) => net(`u${i + 1}`, `10.200.${i}.0`, 2));
 const turn = (page: Page, name: 'Next' | 'Previous') => panel(page).getByRole('button', { name, exact: true }).click();
 const hash = (page: Page) => new URL(page.url()).hash;
 
@@ -468,12 +467,12 @@ test('S1 T3: turning the page of unused networks lets go of a linked row on the 
   await world(page, SIXTEEN);
   await unusedPages(page, () => UNUSED);
   await open(page, '#network?unused=1&row=ipam%2Fsubnet%2Fu2');
-  await expect(row(page, '10.201.0.0')).toHaveAttribute('aria-current', 'true');
+  await expect(row(page, '10.200.1.0')).toHaveAttribute('aria-current', 'true');
   await turn(page, 'Next');
-  await expect(names(page)).toHaveText(['10.202.0.0/24', '10.203.0.0/24']);
+  await expect(first(page)).toHaveText('10.200.10.0/24');
   expect(hash(page)).toBe('#network?unused=1&page=2');
   await turn(page, 'Previous');
-  await expect(names(page)).toHaveText(['10.200.0.0/24', '10.201.0.0/24']);
+  await expect(first(page)).toHaveText('10.200.0.0/24');
   expect(hash(page)).toBe('#network?unused=1');
 });
 
@@ -483,8 +482,8 @@ test('T1: Back and a reload return to page 2 of the unused networks', async ({ p
   await open(page, '#network?unused=1');
   await turn(page, 'Next');
   const same = async () => {
-    await expect(names(page)).toHaveText(['10.202.0.0/24', '10.203.0.0/24'], { timeout: 20_000 });
-    await expect(panel(page)).toContainText('Page 2');
+    await expect(first(page)).toHaveText('10.200.10.0/24', { timeout: 20_000 });
+    await expect(range(panel(page))).toContainText('11 to 20');
   };
   await same();
   await names(page).nth(1).click();
@@ -501,7 +500,7 @@ test('T1: Back and a reload return to page 2 of the unused networks', async ({ p
   await page.getByRole('tab', { name: /^Networks/ }).click();
   await same();
   await panel(page).getByRole('link', { name: 'Show all networks' }).click();
-  await expect(panel(page)).toContainText('Showing 7 of 20 networks.');
+  await expect(panel(page)).toContainText('1 to 10 of 70 networks');
   expect(hash(page)).not.toContain('page=');
   await panel(page).getByRole('link', { name: /^Show unused networks/ }).click();
   await expect(first(page)).toHaveText('10.200.0.0/24');
@@ -512,20 +511,22 @@ test('T4: another Infoblox account starts on page 1 of its unused networks, and 
   let now = UNUSED;
   await world(page, SIXTEEN);
   const offsets = await unusedPages(page, () => now);
-  await open(page, '#network?unused=1');
+  await open(page, '#network?unused=1&page=5');
+  // The sixth page is in the server's next read.
   await turn(page, 'Next');
-  await expect(first(page)).toHaveText('10.202.0.0/24');
+  await expect(names(page)).toHaveText(['10.200.50.0/24', '10.200.51.0/24', '10.200.52.0/24', '10.200.53.0/24']);
+  await expect(range(panel(page))).toContainText('51 to 54');
+  await expect(next(panel(page))).toBeDisabled();
   now = [net('z1', '172.16.1.0', 2)];
   await page.evaluate(() => window.dispatchEvent(new Event('bx:tenant-changed')));
   await expect(names(page)).toHaveText(['172.16.1.0/24']);
-  await expect(panel(page)).toContainText('Page 1');
   expect(hash(page)).toBe('#network?unused=1');
-  expect(offsets).toEqual([0, 1, 0]);
+  expect(offsets).toEqual([0, 50, 0]);
   await page.goto('about:blank');
-  await page.goto('/#network?unused=1&page=3');
+  await page.goto('/#network?unused=1&page=6');
   await expect(panel(page)).toContainText('No more on this page', { timeout: 20_000 });
   await expect(panel(page)).not.toContainText('No unused networks found');
-  await expect(panel(page).getByRole('button', { name: 'Previous', exact: true })).toBeEnabled();
+  await expect(previous(panel(page))).toBeEnabled();
 });
 
 test('T5: the filter text and the site of the old Infoblox account go with it', async ({ page }) => {
@@ -552,9 +553,10 @@ test('S4: one failed read of the networks loses nothing, and its return moves ne
   await page.clock.install({ time: FIXED_NOW });
   await serveNetworks(page, () => ({ subnets: SIXTEEN, failed }));
   await open(page, '#network?subnet=0.0&sort=free%3Adesc');
-  await press(page, 'Show all');
+  await expect(first(page)).toHaveText('10.10.0.0/24');
+  await press(page, 'Next');
+  await expect(rows(page)).toHaveCount(6);
   const order = await names(page).allTextContents();
-  expect([order.length, order[0]]).toEqual([16, '10.10.0.0/24']);
   await page.clock.runFor(1_000);
   failed = true;
   await page.clock.runFor(31_000);
@@ -569,7 +571,7 @@ test('S4: one failed read of the networks loses nothing, and its return moves ne
   const was = await top();
   failed = false;
   await page.clock.runFor(31_000);
-  await expect(rows(page)).toHaveCount(16);
+  await expect(rows(page)).toHaveCount(6);
   await page.clock.runFor(1_000);
   await page.waitForTimeout(300);
   await expect(lease).toBeFocused();
@@ -585,7 +587,7 @@ test('S4: one failed read of the networks loses nothing, and its return moves ne
 test('S5: the cloud comparison keeps its filter, search and page with an open overlap', async ({ page }) => {
   await world(page, SIXTEEN);
   await page.route('**/api/ipam/cloud-plan/spaces', (r) => r.fulfill(json({ status: 'ok', spaces: [{ id: 'a', name: 'NIOS Plan' }, { id: 'b', name: 'Lab Plan' }] })));
-  // 240 match the search, 120 of them built: two pages.
+  // 240 match the search, 120 of them built: ten pages.
   const plan = Array.from({ length: 250 }, (_, i) => ({ id: `c${i}`, state: i % 2 ? 'built' : 'not_built', prefix: `10.7.${i}.0/24`, plan_name: i < 240 ? 'web tier' : 'db', cloud: '', account: '', network: '', cloud_name: '', owner: '', detail: '', matches: 0 }));
   await page.route('**/api/ipam/cloud-plan?*', (r) => r.fulfill(json({ status: 'ok', planned: 250, discovered: 125, rows: plan })));
   await page.route('**/api/ipam/overlaps*', (r) => r.fulfill(json({ status: 'ok', groups: [{ range: '10.9.0.0/24', spaces: 2, members: ['Corp', 'Lab'].map((n) => ({ id: n, name: n, prefixes: ['10.9.0.0/24'], ranges: [{ kind: 'subnet', id: `ipam/subnet/${n}`, prefix: '10.9.0.0/24' }] })) }] })));
@@ -599,7 +601,7 @@ test('S5: the cloud comparison keeps its filter, search and page with an open ov
   const same = async () => {
     await expect(cloud.getByRole('button', { name: '125 Built', exact: true })).toHaveAttribute('aria-pressed', 'true');
     await expect(cloud.getByLabel('Search networks')).toHaveValue('web');
-    await expect(cloud).toContainText('Page 2 of 2 · 120 networks');
+    await expect(cloud).toContainText('13 to 24 of 120 networks');
     await expect(overlap).toHaveAttribute('aria-expanded', 'true');
   };
   await same();
@@ -611,7 +613,7 @@ test('S5: the cloud comparison keeps its filter, search and page with an open ov
   // Another plan starts with none of it.
   await pickOption(cloud.getByLabel('Planned IP space'), 'b');
   await expect(cloud.getByLabel('Search networks')).toHaveValue('');
-  await expect(cloud).toContainText('Page 1 of 3 · 250 networks');
+  await expect(cloud).toContainText('1 to 12 of 250 networks');
 });
 
 
@@ -640,8 +642,9 @@ test('K1: DHCP Leases still searches, filters by state, sorts by every heading, 
   await page.getByRole('tab', { name: /^Leases/ }).click();
   const card = page.locator('[data-panel-id="network-dhcp-leases"]');
   const lines = card.locator('tbody tr');
-  await expect(lines).toHaveCount(150);
-  await expect(card).toContainText('showing 150 of 160');
+  await expect(lines).toHaveCount(12);
+  await expect(range(card)).toHaveText('1 to 12 of 160 leases');
+  expect(new Set(await allPages(card, lines.locator('td:first-child'))).size).toBe(160);
   // Each heading sorts, by click and by the keyboard, both ways.
   for (const [i, name] of ['Address', 'Hostname', 'Ends', 'Hardware', 'State'].entries()) {
     const head = card.getByRole('columnheader', { name, exact: true });
@@ -657,7 +660,7 @@ test('K1: DHCP Leases still searches, filters by state, sorts by every heading, 
   // The full text of a cell is its hover.
   await expect(lines.first().locator('[title^="aa:00:00:00:00:"]')).toHaveCount(1);
   await pickOption(card.getByLabel('Filter by state'), 'expired');
-  await expect(lines).toHaveCount(40);
+  await expect(range(card)).toHaveText('1 to 12 of 40 matching leases');
   const search = card.getByLabel('Search address, hostname, MAC');
   for (const [text, address] of [['10.5.0.101', '10.5.0.101'], ['laptop-156', '10.5.0.5'], ['aa:00:00:00:00:00', '10.5.0.1']]) {
     await search.fill(text);
@@ -667,7 +670,7 @@ test('K1: DHCP Leases still searches, filters by state, sorts by every heading, 
   now = leases.map(({ hardware: _none, ...l }) => l);
   await page.reload();
   await page.getByRole('tab', { name: /^Leases/ }).click();
-  await expect(lines).toHaveCount(150);
+  await expect(range(card)).toHaveText('1 to 12 of 160 leases');
   await expect(card.getByRole('columnheader', { name: 'State', exact: true })).toBeVisible();
   await expect(card.getByRole('columnheader', { name: 'Hardware', exact: true })).toHaveCount(0);
 });
@@ -678,7 +681,7 @@ test('K2: a typed network clears with the filter box, and focus=subnets goes to 
   await open(page, '#network?subnet=10.50.0.0');
   await expect(rows(page)).toHaveCount(1);
   await find(page).fill('');
-  await expect(rows(page)).toHaveCount(7);
+  await expect(rows(page)).toHaveCount(10);
   await expect(page).toHaveURL(/#network$/);
   await page.getByRole('tab', { name: /^Leases/ }).click();
   await expect(panel(page)).toBeHidden();

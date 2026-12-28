@@ -111,6 +111,8 @@ What it can change: Look only. The links open the page with more detail.
 2. Open a named item or expand a summary to see what Infoblox reported.
 3. Choose a person under Last 5 changes to see their work in History.
 
+Each line shows how long it has lasted. "Since" is a start time Infoblox gave. "First seen" is when Bloxsmith first noticed, so the problem may be older. Offline servers share one line, which shows the longest. It says "longest known" when Infoblox gave no start time for one of them. The security line gives the time of its oldest event, not a length, because separate events are not one long problem. It adds "or earlier" when only the newest events could be read. Not known means Infoblox gave no time for an offline server. Another line with no time means nobody recorded one.
+
 Open Charts for trends or Details for licenses, service checks and the source of the readings. Bloxsmith remembers each choice in this browser.
 
 The five services are DNS, DHCP, IPAM, Hosts and Security. Their states are Needs action, Review, Healthy or Not checked. A partial reading cannot prove a service is healthy.
@@ -171,7 +173,7 @@ What it can change: Changes your Infoblox. Choose Reserve next free on a network
 
 1. Type part of a name, address or site in Filter networks. The fullest networks come first.
 2. Press a network's address to open its own page: how full it is, its site and IP space, and Reserve an IP, Add a DHCP range and Edit.
-3. Press a heading to sort by it, and again to turn the order round. The box beside the filter keeps one site or cloud. Show 25 more, Show all, Show tiny networks and Show unused networks are under the table.
+3. Press a heading to sort by it, and again to turn the order round. The box beside the filter keeps one site or cloud. Previous and Next, Show tiny networks and Show unused networks are under the table.
 
 The ••• at the end of a row reserves the next free address or returns one. To see a network's IP space, open the network. Overlapping network means the same range is in more than one IP space: open it to see which one, and choose Reserve an IP there.
 
@@ -228,7 +230,7 @@ A name search checks every device on the server. An address search checks device
 
 Typing a complete IP address also shows Who has had this address above the result list. Open a device name for its details, with Past addresses and Who had this address? behind their names. Both histories show the newest records first, distinguish a failed read from nothing on record, and offer Try again when a read fails. They list what Infoblox has seen; an old holder may be missing. A shortened history says it shows the newest 200 records.
 
-The Coverage gaps panel compares devices seen on your network with the tools that should know them. Open a count to see its devices. Discovery connections lists which connections are working, failing or turned off.
+The Coverage gaps panel compares devices seen on your network with the tools that should know them. Open a count to see its devices. Discovery connections lists which connections are working, failing or turned off. A failing one says when Bloxsmith first saw it fail, because Infoblox gives only the last try.
 
 ### Manage or unmanage devices
 
@@ -254,7 +256,7 @@ What it can change: Look only. It shows health, recent jobs and loaded settings.
 
 ### How do I check a server?
 
-1. Look at the list. Servers with a problem come first: Not online in red, Review, Unknown or a stopped service in amber. The count keeps warnings, such as high memory, apart from servers that are not online.
+1. Look at the list. Servers that are offline come first, in red, the longest first. Offline for says how long and since when. Not known means Infoblox gave no time. The column is there only while a server is offline. Review, Unknown or a stopped service come next, in amber. The count keeps warnings, such as high memory, apart from offline servers.
 2. Select a server's name to open its own page: location, IP, NAT IP, version, when it was checked, services not running and its saved settings.
 3. Check Host Status and Service Health for related problems. They are under Health.
 
@@ -322,7 +324,7 @@ What it can change: Look only. To undo a job, open Made in Bloxsmith.
 
 1. Read the line above the list. It says how much of the day is covered and what people deleted.
 2. Read Changes by people, which comes first. Automatic changes are under it, one closed line for each kind of item.
-3. Press a line, such as DNS zone, to open it. Press Show all to see the rest, or type a name in Find a change.
+3. Press a line, such as DNS zone, to open it. Press Next to see the rest, or type a name in Find a change.
 4. Press a change to see everything recorded about it, with its audit ID to copy.
 
 ### Who changed something yesterday?
@@ -373,7 +375,7 @@ What it can change: Look only. It lists findings and does not fix them.
 
 Passed means the whole list was checked and no problem was found. Couldn't tell means the data was missing, incomplete or unable to prove the answer.
 
-Checks include offline servers, Grid Masters without a backup, older DHCP pair settings, DNS update settings and risky DNS records. A record may appear under several findings. A finding can show the first 50 records with a count of the rest.
+Checks include offline servers, Grid Masters without a backup, older DHCP pair settings, DNS update settings and risky DNS records. A problem says when Bloxsmith first saw it, and an offline server how long it has been offline when Infoblox knows. A record may appear under several findings. A finding can show the first 50 records with a count of the rest.
 
 <a id="monthly-results"></a>
 <a id="results"></a>

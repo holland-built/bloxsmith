@@ -7,7 +7,7 @@
     - button "About Device list": ⓘ
     - region "Devices":
       - heading "Devices" [level=2]
-      - text: 1 of 1
+      - text: "1"
       - textbox "Search devices by name, IP address or hardware (MAC) address":
         - /placeholder: Find device or IP
       - button "Search"
@@ -47,6 +47,4 @@
             - cell "baseline-provider"
             - cell "baseline-vendor"
             - cell /\d+[hmsp]+ ago/
-      - text: Page 1 of 1
-      - button "Previous" [disabled]
-      - button "Next" [disabled]
+

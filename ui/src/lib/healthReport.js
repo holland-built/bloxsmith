@@ -11,10 +11,6 @@ export function reportState(report) {
   if (!report?.grids || (report.grids.status === 'ok' && !Array.isArray(report.grids.data))) return 'error'
   return report.grids.status === 'ok' && report.grids.data.length === 0 ? 'empty' : 'ready'
 }
-export function problemItems(check) {
-  const items = Array.isArray(check.items) ? check.items : []
-  return { shown: items.slice(0, 50), more: Math.max(0, items.length - 50) }
-}
 export const gridMembers = (grid, members) => (members || []).filter(m => m.grid === grid.name && m.gridmaster_ip === grid.gridmaster_ip)
 export function reportChecks(checks = []) {
   const sorted = order(checks || [])

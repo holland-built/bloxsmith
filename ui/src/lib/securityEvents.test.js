@@ -139,13 +139,11 @@ test('one row per name: critical, then high, then the rest, newest first, with e
   assert.equal(groups[3].count, '1 request')
 })
 
-// UX round 3, item 12: two links both said Show all, one for names and one for
-// critical or high events. Each now names what it shows, and how many.
-test('each Show all on Requests names what it shows and how many', async () => {
+// UX round 3, item 12: the link names what it shows, and how many.
+test('the link to every critical or high event says what it shows and how many', async () => {
   const { showAllWords } = await import('./securityEvents.js')
-  assert.equal(showAllWords('names', 50), 'Show all 50 names')
-  assert.equal(showAllWords('serious', 1138), 'Show all 1,138 critical or high events')
-  assert.equal(showAllWords('serious', 1), 'Show the 1 critical or high event')
+  assert.equal(showAllWords(1138), 'Show all 1,138 critical or high events')
+  assert.equal(showAllWords(1), 'Show the 1 critical or high event')
 })
 
 // UX round 4, item 8: typing "Blocked" found nothing, and the filter did not

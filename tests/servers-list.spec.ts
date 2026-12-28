@@ -24,11 +24,11 @@ test.describe('list', () => {
   test('one table, problems first, each state in its word and colour, and no tiles or chips', async ({ page }) => {
     await page.goto('/#infra');
     await expect(page.locator('.calm-top h1')).toHaveText('Servers');
-    await expect(list(page).locator('[data-server-count]')).toHaveText('8 servers · 3 not online · 1 unknown · 2 with a warning');
-    await expect(list(page).locator('thead th')).toHaveText(['Server', 'State', 'Site', 'IP']);
+    await expect(list(page).locator('[data-server-count]')).toHaveText('8 servers · 3 offline · 1 unknown · 2 with a warning');
+    await expect(list(page).locator('thead th')).toHaveText(['Server', 'State', /^Offline for/, 'Site', 'IP']);
     await expect(rows(page)).toHaveCount(8);
     await expect(rows(page).nth(0)).toContainText('nios-x-dal-2');
-    await expect(rows(page).nth(0).locator('td').nth(1)).toHaveText('Not online');
+    await expect(rows(page).nth(0).locator('td').nth(1)).toHaveText('Offline');
     await expect(rows(page).nth(0).locator('td').nth(1)).toHaveClass(/text-crit/);
     // A working server says it is working and what to check (UX round 4).
     await expect(rows(page).nth(3).locator('td').nth(1)).toHaveText('Active · DNS not running');
@@ -55,16 +55,17 @@ test.describe('list', () => {
     await expect(list(page)).not.toContainText('Infoblox listed no servers.');
   });
 
-  test('a long list shows 10, then all', async ({ page }) => {
+  test('a long list is pages of 12, and Next reaches the last server', async ({ page }) => {
     const base = HOST_TRIAGE.rows[0];
     const hosts = Array.from({ length: 30 }, (_, i) => ({ ...base, id: `infra/host/long-${i}`, name: `long-host-${String(i).padStart(3, '0')}` }));
     await page.route('**/api/csp/host-triage*', (r) => json(r, { ...HOST_TRIAGE, total: hosts.length, rows: hosts }));
     await page.goto('/#infra');
-    await expect(rows(page)).toHaveCount(10);
-    await expect(list(page)).toContainText('Showing 10 of 30 servers.');
-    await expect(list(page).locator('[data-server-count]')).toHaveText('10 shown · 30 servers · 30 not online');
-    await list(page).getByRole('button', { name: 'Show all' }).click();
-    await expect(rows(page)).toHaveCount(30);
+    await expect(rows(page)).toHaveCount(12);
+    await expect(list(page)).toContainText('1 to 12 of 30 servers');
+    await expect(list(page).locator('[data-server-count]')).toHaveText('30 servers · 30 offline');
+    for (let i = 0; i < 2; i++) await list(page).getByRole('button', { name: 'Next', exact: true }).click();
+    await expect(rows(page)).toHaveCount(6);
+    await expect(rows(page).last()).toContainText('long-host-029');
   });
 });
 
@@ -79,7 +80,7 @@ test('the server page shows what the side panel did, and only reads', async ({ p
   await page.route('**/api/hub/health*', (r) => json(r, [{ name: 'DNS', availability: 'ok', not_running: [{ name: 'DNS', state: 'stopped', host: 'nios-x-dal-2', ip: '10.20.4.18' }] }]));
   await page.goto('/#dossier?kind=server&q=nios-x-dal-2');
   const facts = page.locator('[data-server-facts]');
-  for (const [k, v] of [['Status', 'Not online'], ['Location', 'Dallas'], ['IP address', '10.20.4.18'], ['NAT IP', '203.0.113.41'], ['Version', '9.6.2'], ['Services not running', 'DNS']]) {
+  for (const [k, v] of [['Status', 'Offline'], ['Location', 'Dallas'], ['IP address', '10.20.4.18'], ['NAT IP', '203.0.113.41'], ['Version', '9.6.2'], ['Services not running', 'DNS']]) {
     await expect(facts.locator('div', { has: page.locator('dt', { hasText: new RegExp(`^${k}$`) }) }).locator('dd')).toContainText(v);
   }
   await expect(facts.locator('dt', { hasText: 'Last checked' })).toBeVisible();
@@ -90,12 +91,12 @@ test('the server page shows what the side panel did, and only reads', async ({ p
 const SERVER = { id: 'infra/host/triage-1', display_name: 'nios-x-dal-2', ip_address: '10.20.4.18', composite_status: 'offline',
   host_version: '9.6.2', nat_ip: '203.0.113.41', location: 'Dallas', ophid: '1'.padStart(32, '0'), host_type: 3 };
 
-test('a server Infoblox knows only by its connectivity is Not online on its own page too', async ({ page }) => {
+test('a server Infoblox knows only by its connectivity is Offline on its own page too', async ({ page }) => {
   await installBaselineWorld(page);
   await page.route('**/api/item/server?*', (r) => json(r, { availability: 'ok', rows: [{ ...SERVER, composite_status: '', connectivity_monitor: { status: 'offline' } }] }));
   await page.goto('/#dossier?kind=server&q=nios-x-dal-2');
   const status = page.locator('[data-server-facts] div', { has: page.locator('dt', { hasText: /^Status$/ }) });
-  await expect(status.locator('dd')).toContainText('Not online');
+  await expect(status.locator('dd')).toContainText('Offline');
 });
 
 test('the server page opens its settings masked, copies them masked and keeps them out of the address', async ({ page, context }) => {

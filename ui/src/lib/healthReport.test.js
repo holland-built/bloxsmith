@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { gridLimits, versionIssues, reportSummary, reportState, problemItems, gridMembers, reportChecks } from './healthReport.js'
+import { gridLimits, versionIssues, reportSummary, reportState, gridMembers, reportChecks } from './healthReport.js'
 
 test('only a complete, empty grid read is empty', () => {
   assert.equal(reportState({ grids: { status: 'ok', data: [] } }), 'empty')
@@ -9,12 +9,6 @@ test('only a complete, empty grid read is empty', () => {
   }
   assert.equal(reportState(null), 'error')
   assert.equal(reportState({ error: 'Forbidden' }), 'error')
-})
-
-test('first 50 affected items and accurate remaining count', () => {
-  const items = Array.from({ length: 63 }, (_, i) => ({ name: `zone-${i}` }))
-  assert.deepEqual(problemItems({ items }), { shown: items.slice(0, 50), more: 13 })
-  assert.deepEqual(problemItems({ items: null }), { shown: [], more: 0 })
 })
 
 test('same grid name with different masters keeps members separate', () => {

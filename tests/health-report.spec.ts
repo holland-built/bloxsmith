@@ -1,5 +1,6 @@
 import type { Page, Route } from '@playwright/test';
 import { test, expect, openSettings } from './fixtures';
+import { allPages, range } from './pager';
 import { HEALTH_REPORT, installFixtures } from './page-fixtures';
 import fs from 'node:fs';
 test.use({ timezoneId: 'UTC', locale: 'en-US' });
@@ -29,24 +30,26 @@ for (const groupOff of [false, true]) test(`off (${groupOff ? 'group' : 'account
   await expect(page.locator('a[href="#health-report"]')).toHaveCount(0);
   await expect(print(page)).toBeDisabled(); await expect(map(page)).toBeDisabled(); expect(w.calls()).toBe(0);
 });
-test('ready is listed with the other reports, with problems highest first and first 50 items', async ({ page }) => {
+test('ready is listed with the other reports, with problems highest first and every affected item in pages', async ({ page }) => {
   await world(page); await page.goto('/#health-report'); await expect(print(page)).toBeEnabled();
   const nav = page.getByRole('tablist', { name: 'Reports' });
   await expect(nav.getByRole('tab', { name: 'Grid health' })).toBeVisible();
   await expect(nav.getByRole('tab', { name: 'Setup check' })).toBeVisible();
   await expect(report(page).locator('.hr-problem').first()).toContainText('The Grid has no standby');
-  // A long list starts folded under its count, then shows the same first 50.
+  // A long list starts folded under its count, then comes in pages.
   const long = report(page).locator('.hr-problem').nth(1).locator('.hr-affected');
   await expect(long.locator('summary')).toHaveText('63 affected (open to see them)');
   await expect(long.locator('li').first()).not.toBeVisible();
   await long.locator('summary').click();
-  await expect(long.locator('li')).toHaveCount(50);
+  await expect(range(long)).toHaveText('1 to 12 of 63 affected items');
+  expect(new Set(await allPages(long, long.locator('li'))).size).toBe(63);
   await expect(long.locator('li').last()).toBeVisible();
-  await expect(report(page)).toContainText('and 13 more');
   await expect(report(page)).toContainText(HEALTH_REPORT.summary.sentence);
   await expect(report(page).locator('.hr-tiles > li')).toHaveCount(5);
   await expect(report(page).locator('.hr-passed')).not.toHaveAttribute('open');
   await expect(report(page)).toContainText('What this report could not see');
+  // Its durations are fixed when it is read, so it says when that was.
+  await expect(report(page).locator('[data-report-facts]')).toContainText(/Last read ?Dec 10, 2026, 11:42 AM/);
   await expect(report(page)).toContainText('Dallas');
   fs.mkdirSync('mockups', { recursive: true });
   fs.writeFileSync('mockups/health-report.aria.yml', await page.locator('main').ariaSnapshot());
@@ -147,6 +150,7 @@ for (const theme of ['light', 'dark']) {
     await expect(report(page).locator('.hr-grid')).toHaveCSS('break-inside', 'auto');
     await expect(report(page).locator('.hr-problem').first()).toHaveCSS('break-inside', 'avoid');
     await expect(report(page).locator('tr').first()).toHaveCSS('break-inside', 'avoid');
+    await expect(report(page).getByText('Dec 10, 2026, 11:42 AM')).toBeVisible();
     expect(await report(page).evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
     await expect(report(page).locator('.hr-passed-print')).toBeVisible();
     await expect(report(page).locator('.hr-affected')).not.toBeVisible();

@@ -10,7 +10,7 @@ import { cmpMaybe, DASH, freeOf, num } from '../lib/measured.js'
 import { UTIL_CRIT, utilBand } from '../lib/utilBands.js'
 import { hostStatusWord, issueWord } from '../lib/plainWords.js'
 import Tip from '../components/Tip.jsx'
-import { statusBucket } from '../lib/statusBucket.js'
+import { downHref, statusBucket } from '../lib/statusBucket.js'
 import { PROBLEM_SEV, SEV_WORD } from '../lib/severity.js'
 import './Daily.css'
 import { whereOf } from './overview/model.js'
@@ -20,7 +20,9 @@ import { useAccountFeed } from '../lib/useKept.js'
 import { morningAnswer, morningBoard, morningCounts } from './daily/morning.js'
 import { Answer, PaperCopy, ShareButtons } from './daily/Morning.jsx'
 import { useNewSince } from './daily/useNewSince.js'
-import { formatWhen } from '../lib/dates.js'
+import { formatWhen, pastSeconds } from '../lib/dates.js'
+import { useTick } from './overview/useTick.js'
+import { offlineTime } from '../lib/serverRows.js'
 import UpdatedPill from './UpdatedPill.jsx'
 // Panels without a box (.ov-flat).
 import './Overview.css'
@@ -54,6 +56,7 @@ function feedStatus(api, name) {
 // The two feeds come from Overview, which this review sits inside, so they are
 // read once and a refresh that fails there marks the rows here as old.
 export default function Daily({ onOpenSettings, data: dataFeed, sec: secFeed, list }) {
+  useTick() // how long things have lasted moves on
   // Nothing from the account before is shown, counted, copied or kept.
   const data = useAccountFeed(dataFeed)
   const sec = useAccountFeed(secFeed)
@@ -140,7 +143,7 @@ function reviewSections({ none, zonesCut, answer, since, counts, meta, totals, s
   const count = (status, n, total, unit) => (status === 'error' || n === null ? NOT_READ.toLowerCase() : `${n.toLocaleString()}${of(total)} ${unit}`)
   const note = counts.subnets.note ? `, ${counts.subnets.note}` : ''
   return [
-    { title: 'Morning review', lines: [at ? `Inventory read ${formatWhen(at)}` : 'The inventory could not be read', answer.words, ...answer.problems.map((p) => p.title), ...answer.notes, 'Services, incidents and licenses are checked on Overview.'] },
+    { title: 'Morning review', lines: [at ? `Inventory read ${formatWhen(at)}` : 'The inventory could not be read', answer.words, ...answer.problems.map((p) => (p.time ? `${p.title} (${p.time})` : p.title)), ...answer.notes, 'Services, incidents and licenses are checked on Overview.'] },
     ...(since ? [{ title: since.heading, lines: [since.compared, ...since.kinds.flatMap((k) => [`${k.label}: ${k.words}`, ...k.rows.map((r) => `New: ${r.name}`)])] }] : []),
     { title: 'Open issues', lines: [
       ...(stale ? [OLD_READ] : []),
@@ -150,10 +153,11 @@ function reviewSections({ none, zonesCut, answer, since, counts, meta, totals, s
     ] },
     { title: 'Security, last hour', lines: secDown(sec) ? [NOT_READ] : [...(secStale(sec) ? [OLD_READ] : []), ...secCounts(sec).map((c) => `${c.label[0].toUpperCase()}${c.label.slice(1)}: ${c.value.toLocaleString()}`), ...[sampleScopeNote(sec.data, 'events')].filter(Boolean)] },
     { title: 'Networks with the fewest free addresses', lines: all(meta.subnets, capacityRows(subnets).slice(0, 10), 'No networks to list', (s) => `${cidr(s)}${s.where ? ` (${s.where})` : ''}${s.site ? `, ${s.site}` : ''}: ${s.util === null ? 'fullness unknown' : `${s.util}% full`}, ${s.free === null ? 'free addresses unknown' : `${s.free.toLocaleString()} free`}`) },
-    { title: 'Hosts needing attention', lines: all(meta.hosts, attentionRows(hosts), none.hosts, (h) => `${h.name || h.ip || DASH}: ${hostStatusWord(h.status) || h.status || 'state unknown'}`) },
+    { title: 'Hosts needing attention', lines: all(meta.hosts, attentionRows(hosts), none.hosts, (h) => `${h.name || h.ip || DASH}: ${hostStatusWord(h.status) || h.status || 'state unknown'}${offlineLine(h)}`) },
     { title: 'DNS zone issues', lines: all(meta.zones, zonesWithIssues(zones), none.zones, (z) => `${z.fqdn}: ${z.issues.map(issueWord).join(', ')}`) },
   ]
 }
+const offlineLine = (h) => { const t = offlineTime(h); return t ? `, ${t.long}, ${t.small}` : '' }
 const cidr = (s) => (s.addr && s.cidr != null && s.cidr !== '' ? `${s.addr}/${s.cidr}` : s.network)
 
 // ---------- KPI cards ----------
@@ -179,8 +183,8 @@ function IssueKpis({ counts, subnets, hosts, zones, totals, meta = {}, zonesCut,
   // subnets, not links, is offered underneath.
   const critSubnets = subnets.filter((s) => utilBand(Number(s.util) || 0) === 'crit')
   const critReal = critSubnets.filter((s) => (Number(s.cidr) || 0) <= 28)
-  // Offline or in error, the same rule as Overview's Hosts row, Infra's
-  // "offline" filter and the Best practices check, so the four agree.
+  // Offline or in error, the same rule as Overview's Hosts row, the list
+  // both link to (downHref) and the Best practices check, so the four agree.
   // Pending, degraded and unknown hosts are not counted as down.
   const badHosts = hosts.filter((h) => statusBucket(h.status) === 'offline')
   const badZones = zonesWithIssues(zones)
@@ -210,7 +214,7 @@ function IssueKpis({ counts, subnets, hosts, zones, totals, meta = {}, zonesCut,
       detail: `${critReal.length.toLocaleString()} without tiny networks (8 addresses or fewer).`,
     },
     {
-      key: 'hosts', name: 'Hosts', unit: 'not online', value: counts.hosts.n, ok: counts.hosts.word, sev: PROBLEM_SEV.hostsDown, hash: 'infra?status=offline', status: unread(meta.hosts, counts.hosts.n),
+      key: 'hosts', name: 'Hosts', unit: 'not online', value: counts.hosts.n, ok: counts.hosts.word, sev: PROBLEM_SEV.hostsDown, hash: downHref(hosts).slice(1), status: unread(meta.hosts, counts.hosts.n),
       of: hosts.length,
       detail: `${hosts.length.toLocaleString()} hosts loaded.` +
         (badHosts.length ? ' ' + Object.entries(byStatus).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${n.toLocaleString()} ${k}`).join(', ') + '.' : ''),
@@ -405,7 +409,7 @@ function TopCapacityRisks({ subnets, loading, subnetsStatus, stale, panelId, cut
   const feedDead = subnetsStatus === 'error' && subnets.length === 0
   const [sort, setSort] = useState({ key: 'free', dir: 'asc' })
   // Unmeasured networks stay last in either direction.
-  const rows = capacityRows(subnets).map((r) => ({ ...r, network: cidr(r) })).sort((a, b) => cmpMaybe(a[sort.key], b[sort.key], sort.dir))
+  const rows = capacityRows(subnets).map((r) => ({ ...r, network: cidr(r) })).sort((a, b) => cmpMaybe(a[sort.key], b[sort.key], sort.dir)).slice(0, 10)
   const ranked = { 'free asc': ['Networks with the fewest free addresses', 'The 10 with the fewest free addresses.'], 'free desc': [cut ? 'Most free addresses, of the networks read' : 'Networks with the most free addresses', 'The 10 with the most free addresses.'],
     'util desc': ['Fullest networks', 'The 10 with the highest use.'], 'util asc': [cut ? 'Emptiest of the networks read' : 'Emptiest networks', 'The 10 with the lowest use.'] }[`${sort.key} ${sort.dir}`]
 
@@ -451,7 +455,7 @@ function TopCapacityRisks({ subnets, loading, subnetsStatus, stale, panelId, cut
         <DataTable
           rows={rows}
           columns={columns}
-          limit={10}
+          what="networks"
           sort={sort}
           onSort={setSort}
           onRowClick={(s) => { location.hash = 'network?subnet=' + encodeURIComponent(s.addr || s.cidr || '') }}
@@ -471,8 +475,9 @@ function attentionRows(hosts) {
   return hosts
     // Not online by the shared rule, the same set the Open hosts link shows.
     .filter((h) => statusBucket(h.status) !== 'active')
-    .map((h, i) => ({ h, i, r: rank[statusBucket(h.status)] ?? 2 }))
-    .sort((a, b) => a.r - b.r || a.i - b.i)
+    .map((h, i) => ({ h, i, r: rank[statusBucket(h.status)] ?? 2, at: pastSeconds(h.offline_since) ?? 1e12 }))
+    // Of those not online, the longest offline first.
+    .sort((a, b) => a.r - b.r || a.at - b.at || a.i - b.i)
     .map(({ h }) => h)
 }
 
@@ -498,6 +503,7 @@ function HostsAttention({ hosts, loading, hostsStatus, none, stale, panelId }) {
     },
     // Overview's and Infra's words, not Infoblox's raw "offline" (GUI audit R3-A4).
     { key: 'status', label: 'Status', align: 'right', render: (v) => hostStatusWord(v) || v || '—' },
+    ...(rows.some((h) => offlineTime(h)) ? [{ key: 'offline_since', label: 'Offline for', align: 'right', render: (_, h) => { const t = offlineTime(h); return t && <>{t.long}<small className="block text-muted">{t.small}</small></> } }] : []),
   ]
 
   return (
@@ -527,7 +533,7 @@ function HostsAttention({ hosts, loading, hostsStatus, none, stale, panelId }) {
         <DataTable
           rows={rows}
           columns={columns}
-          limit={10}
+          what="hosts"
           onRowClick={() => { location.hash = 'infra?status=not-online' }}
         />
       )}
@@ -581,7 +587,7 @@ function DnsZoneIssues({ zones, loading, zonesStatus, none, stale, panelId }) {
         <DataTable
           rows={rows}
           columns={columns}
-          limit={10}
+          what="zones"
           onRowClick={() => { location.hash = 'dns?issues=1' }}
         />
       )}

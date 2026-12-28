@@ -2,6 +2,7 @@ import { test, expect } from './fixtures';
 import type { Page } from '@playwright/test';
 import { dataPayload, FIXED_NOW, installBaselineWorld } from './page-fixtures';
 import { pickOption } from './pick-option';
+import { allPages, range } from './pager';
 import { expectStep, nextStep, pickNetwork, wizard } from './wizard-helpers';
 
 // DNS opens on failed lookups (2026-12-13, step 17): the names that failed most
@@ -215,12 +216,8 @@ test('a cloud zone names its cloud, and the list keeps to one cloud', async ({ p
 test('DNS-12 B: every one of 60 zones can be reached and found by name, and the count follows', async ({ page }) => {
   await world(page, Array.from({ length: 60 }, (_, i) => zone(`z${i}`, `z${String(i).padStart(2, '0')}.example.`, i === 59 ? { view: 'outside' } : {})));
   await open(page);
-  await expect(zoneRows(page)).toHaveCount(7);
-  await expect(zones(page)).toContainText('Showing 7 of 60 zones.');
-  for (let i = 0; i < 2; i++) await zones(page).getByRole('button', { name: 'Show 25 more' }).click();
-  await expect(zoneRows(page)).toHaveCount(57);
-  await zones(page).getByRole('button', { name: 'Show all' }).click();
-  await expect(zoneRows(page)).toHaveCount(60);
+  await expect(range(zones(page))).toHaveText('1 to 12 of 60 zones');
+  expect(await allPages(zones(page), zoneNames(page))).toEqual(Array.from({ length: 60 }, (_, i) => `z${String(i).padStart(2, '0')}.example`));
   const find = zones(page).getByLabel('Filter zones');
   await find.fill('z41');
   await expect(zoneNames(page)).toHaveText(['z41.example']);
@@ -444,18 +441,19 @@ test('R2: an account switch closes Compare views', async ({ page }) => {
 });
 
 
-test('R3: Back from a zone keeps the rows that were shown, the sort and the zone on screen', async ({ page }) => {
+test('R3: Back from a zone keeps the page, the sort and the zone on screen', async ({ page }) => {
   await world(page, MANY);
   await open(page);
   await sortBy(page, 'Zone');
   await sortBy(page, 'Zone');
-  await zones(page).getByRole('button', { name: 'Show 25 more' }).click();
-  await zoneNames(page).nth(30).click();
+  await expect(zoneNames(page).first()).toHaveText('zone-59.example');
+  await zones(page).getByRole('button', { name: 'Next', exact: true }).click();
+  await zoneNames(page).nth(10).click();
   await expect(failed(page)).toHaveCount(0);
   await page.goBack();
-  await expect(zoneRows(page)).toHaveCount(32, { timeout: 20_000 });
-  await expect(zoneNames(page).first()).toHaveText('zone-59.example');
-  await expect(zoneNames(page).nth(30)).toBeInViewport();
+  await expect(range(zones(page))).toHaveText('13 to 24 of 60 zones', { timeout: 20_000 });
+  await expect(zoneNames(page).first()).toHaveText('zone-47.example');
+  await expect(zoneNames(page).nth(10)).toBeInViewport();
 });
 
 test('R4: zones cut at the limit are never read as the whole list', async ({ page }) => {

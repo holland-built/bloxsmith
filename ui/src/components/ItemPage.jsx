@@ -7,7 +7,7 @@ import { heldState, holdFirst, holdNext, NOTHING_HELD } from '../lib/itemPaging.
 import { distinctHrefs, ITEM_WORDS, itemHref, itemParent, rowPrint } from '../lib/itemHref.js'
 import { PageTitle } from './kit.jsx'
 import { DASH } from '../lib/measured.js'
-import { formatTime, formatWhen } from '../lib/dates.js'
+import { formatTime, formatWhen, problemTimeLine } from '../lib/dates.js'
 import { fullWord, networkUse } from '../lib/networkUse.js'
 import { signingWord, hasZoneKeys } from '../lib/zoneSigning.js'
 import ZoneKeys from './ZoneKeys.jsx'
@@ -22,12 +22,15 @@ import RowMenu from './RowMenu.jsx'
 import { deleteEntry } from '../lib/deleteWords.js'
 import HostConfigViewer from './HostConfigViewer.jsx'
 import { hostWord, loadWarnings, troubleshootHost } from '../lib/hostTriage.js'
+import { offlineTime } from '../lib/serverRows.js'
+import { oldest } from '../lib/inboxRows.js'
 import { cacheTime, ISSUE_WHY, issueWord } from '../lib/plainWords.js'
 import { hasIssues, ttlChecked, ttlValue } from '../lib/dnsRows.js'
 import { PROBLEM_SEV } from '../lib/severity.js'
 import { useReadOnly } from '../lib/writeTarget.js'
 import { useHeld } from '../lib/useHold.js'
 import { dropWaiting, whenFree } from '../lib/wizardState.js'
+import { useTick } from '../tabs/overview/useTick.js'
 
 // A zone's records and the form that adds one, fetched on a zone's page only.
 const ZoneRecords = lazy(() => import('../tabs/SelfService.jsx').then((m) => ({ default: m.ManageRecordsPanel })))
@@ -118,6 +121,7 @@ function details(kind, r) {
 // The server list tells two servers with one name apart, as on Servers: a
 // service named for a host is this one's only when no other host has the name.
 function ServerFacts({ r, name, checked }) {
+  useTick()
   const services = useApi('/api/hub/health')
   const triage = useApi('/api/csp/host-triage')
   // CPU and memory, so a warning on the Servers list is still here (UX round 3).
@@ -134,11 +138,16 @@ function ServerFacts({ r, name, checked }) {
   const warnings = loadWarnings(model.load, triage.data?.thresholds)
   const facts = details('server', r).map(([name, value]) => name === 'Status' && warnings.length
     ? [name, <span key="s" className="text-warn" data-server-warning="">{[value, ...warnings].filter(Boolean).join(' · ')}</span>] : [name, value])
+  // Under the state: how long, when there is a true time or it is offline without one.
+  const off = offlineTime({ status: r.composite_status || r.connectivity_monitor?.status, offline_since: r.offline_since })
+  const warned = warnings.length ? problemTimeLine({ seen: oldest([model.load.cpu, model.load.memory].map((v) => v.first_seen)) }) : ''
+  facts.splice(1, 0, ...(off ? [['Offline for', `${off.long}${off.long === 'Not known' ? '. ' : ', '}${off.small}`]] : []), ...(warned ? [['Warning for', warned]] : []))
   const loadRows = [['CPU', model.load.cpu], ['Memory', model.load.memory]].filter(([, v]) => v.value != null).map(([name, v]) => [name, v.text])
   const stopped = model.services.rows
+  const stoppedFor = (s) => (s.first_seen ? `, ${problemTimeLine({ seen: s.first_seen })}` : '')
   const serviceText = (services.loading && !services.data) || (triage.loading && !triage.data) ? 'Checking…'
     : model.services.state === 'error' ? <span className="text-muted font-normal">Not checked</span>
-      : stopped.length ? stopped.map((s) => `${s.name}${s.state === 'unknown' ? ' (status not reported)' : ''}`).join(', ') : 'None reported'
+      : stopped.length ? stopped.map((s) => `${s.name}${s.state === 'unknown' ? ' (status not reported)' : ''}${stoppedFor(s)}`).join(', ') : 'None reported'
   return (
     <div className="item-card" data-server-facts="">
       <DetailList near rows={[...facts, ...loadRows, ['Last checked', checked], ['Services not running', serviceText]]} />

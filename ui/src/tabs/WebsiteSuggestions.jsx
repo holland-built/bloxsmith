@@ -4,10 +4,12 @@ import Select from '../components/ax/Select.jsx'
 import TextInput from '../components/ax/TextInput.jsx'
 import '../components/ax/choices.css'
 import { ReadOnlyNote } from '../components/kit.jsx'
+import { Pager } from '../components/ListParts.jsx'
 import { FetchError, FIELD_CLS, PreviewApply } from '../components/ui.jsx'
 import ViaLine from '../components/ViaLine.jsx'
 import { useApi } from '../lib/api.js'
 import { authFetch } from '../lib/authFetch.js'
+import { pageOf } from '../lib/evidenceRows.js'
 import { MACHINE_TEXT } from '../lib/machineText.js'
 import { selectedSites, suggestedSites } from '../lib/siteList.js'
 import { useHold } from '../lib/useHold.js'
@@ -145,23 +147,29 @@ function Daily({ list, ro }) {
 }
 
 function SiteTable({ rows, list, tenant, ro }) {
-  const [all, setAll] = useState(false)
-  const [picked, setPicked] = useState([])
-  const selected = rows.filter(r => picked.includes(r.domain))
+  const [asked, setPage] = useState(0)
+  const page = pageOf(rows, asked)
+  // What was ticked, each with the warning it had then: a tick approves only that
+  // one, so a site whose warning changed since is no longer selected.
+  const [ticks, setTicks] = useState({})
+  const warning = r => JSON.stringify([r.threat, r.unchecked])
+  const selected = Object.keys(ticks).map(d => rows.find(r => r.domain === d)).filter(r => r && ticks[r.domain] === warning(r))
+  const picked = selected.map(r => r.domain)
   const request = list && selected.length ? { tenant, list: { id: Number(list.id) }, ...selectedSites(selected) } : null
-  const toggle = domain => setPicked(old => old.includes(domain) ? old.filter(d => d !== domain) : [...old, domain])
+  const toggle = r => setTicks(({ [r.domain]: _was, ...rest }) => picked.includes(r.domain) ? rest : { ...rest, [r.domain]: warning(r) })
   return <>
     <div className="flex flex-wrap items-start gap-4">
       <span className="mt-2">{picked.length} of {rows.length} selected</span>
       <Review key={JSON.stringify(request)} request={request} ro={ro} />
     </div>
+    <Names label="Selected on other pages" sites={picked.filter(d => !page.rows.some(r => r.domain === d))} />
     <table aria-label="Suggested websites">
       <thead><tr><th>Website</th><th>Source</th><th style={{ textAlign: 'right' }}>Threat check</th></tr></thead>
       <tbody>
-        {(all ? rows : rows.slice(0, 10)).map(({ domain, source, threat, unchecked }) => (
-          <tr key={domain} className={picked.includes(domain) ? 'selected' : ''} onClick={() => toggle(domain)}>
+        {page.rows.map(r => { const { domain, source, threat, unchecked } = r; return (
+          <tr key={domain} className={picked.includes(domain) ? 'selected' : ''} onClick={() => toggle(r)}>
             <td><label className="flex items-center gap-3 cursor-pointer break-all" onClick={e => e.stopPropagation()}>
-              <input type="checkbox" className="ax-choice" checked={picked.includes(domain)} onChange={() => toggle(domain)} />
+              <input type="checkbox" className="ax-choice" checked={picked.includes(domain)} onChange={() => toggle(r)} />
               {domain}
             </label></td>
             <td>{source}</td>
@@ -169,10 +177,10 @@ function SiteTable({ rows, list, tenant, ro }) {
               {threat ? `Risky · ${threat.class || 'Threat'} (level ${threat.level})` : unchecked ? 'Unchecked' : 'No threat found'}
             </td>
           </tr>
-        ))}
+        ) })}
       </tbody>
     </table>
-    {rows.length > 10 && <button type="button" className="self-start" onClick={() => setAll(!all)}>{all ? 'Show fewer' : `Show all ${rows.length}`}</button>}
+    <Pager page={page} onPage={setPage} what="websites" of={`${rows.length} websites`} />
   </>
 }
 
@@ -206,7 +214,7 @@ function Suggestions() {
     {feed.data?.reason && <p className="sec-risk-warn">{feed.data.reason}</p>}
     {feed.data && (rows.length ? <>
       <p className="text-copy text-muted">Selecting a risky or unchecked site includes it despite the warning.</p>
-      <SiteTable key={JSON.stringify(rows)} rows={rows} list={list} tenant={feed.data.tenant} ro={ro} />
+      <SiteTable key={feed.data.tenant} rows={rows} list={list} tenant={feed.data.tenant} ro={ro} />
     </> : <p>No websites to suggest.</p>)}
   </div>
 }

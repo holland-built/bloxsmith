@@ -1,4 +1,5 @@
 import { test, expect } from './fixtures';
+import { everyPage, range } from './pager';
 
 // P4, the DOM half. The unit half — the 24 h window, the grouping, the four
 // notability categories and the midpoint-split actor rule — is proved without a
@@ -116,7 +117,7 @@ test.describe('#changes — what changed in the last 24 hours', () => {
     await expect(feedTable(page).locator('th[scope="row"]')).toHaveCount(7);
   });
 
-  test('a long feed does not stretch the page: each kind of item starts at five changes', async ({ page }) => {
+  test('a long feed does not stretch the page: an open kind of item is a page of 12 changes', async ({ page }) => {
     // 500 rows made the tab ~14,000px tall on 2026-10-30.
     const rows = Array.from({ length: 400 }, (_, i) =>
       row({ id: `long-${i}`, ts: agoIso((i + 1) * 60 * 1000), resource: `res-${i % 7}` }));
@@ -127,9 +128,10 @@ test.describe('#changes — what changed in the last 24 hours', () => {
     await expect(page.locator('[data-changes-group]').first()).toBeVisible();
     await expect(feedTable(page).locator('th[scope="row"]')).toHaveCount(0);
     await openGroups(page);
-    const height = await page.evaluate(() => document.documentElement.scrollHeight);
-    expect(height).toBeLessThan(3200);
-    await expect(feedTable(page).locator('th[scope="row"]')).toHaveCount(7 * 5);
+    await expect(feedTable(page).locator('th[scope="row"]')).toHaveCount(7 * 12);
+    // Each one fits a 900px screen under the 64px top bar, whatever it holds.
+    const heights = await feedTable(page).locator('tbody').evaluateAll((all) => all.map((el) => el.getBoundingClientRect().height));
+    expect(Math.max(...heights)).toBeLessThan(900 - 64);
   });
 
   test('(b) rows are grouped by resource, one header per resource', async ({ page }) => {
@@ -382,7 +384,7 @@ test.describe('#changes — what changed in the last 24 hours', () => {
     await expect(page.locator('[data-changes-band]')).toHaveCount(0);
     const section = page.locator('[data-changes-people-list]');
     await expect(section).toContainText("Changes by people couldn't be read.");
-    await expect(section.locator('.chg-row')).toHaveCount(20);
+    await expect(section.locator('.chg-row')).toHaveCount(12);
     await expect(section).not.toContainText('No changes by people');
     // The list still has its own good read.
     await expect(page.locator('[data-changes-automated]')).toHaveText(/^434 of the 500 changes since (yesterday )?\d{1,2}:\d\d\s?[AP]M are automated$/);
@@ -559,9 +561,8 @@ test.describe('#changes — what changed in the last 24 hours', () => {
   });
 });
 
-// A long list shows its first five and a button for the rest. What failed or was
-// deleted is never behind the button.
-test('a long change list shows five, plus what failed or was deleted, until Show all', async ({ page }) => {
+// A long group is pages of 12. What failed or was deleted is always on the first.
+test('a long change list is pages of 12, with what failed or was deleted on the first', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   const rows = Array.from({ length: 200 }, (_, i) => row({ id: `f${i}`, ts: agoIso((i + 1) * 60 * 1000), user: 'actor-a', ...(i === 100 ? { action: 'DELETE' } : {}), ...(i === 150 ? { result: 'failed: denied' } : {}) }));
   await page.route('**/api/csp-audit*', (route) =>
@@ -570,14 +571,13 @@ test('a long change list shows five, plus what failed or was deleted, until Show
   await page.goto('/#changes');
   await openGroups(page);
   const listed = feedTable(page).locator('th[scope="row"]');
-  await expect(listed).toHaveCount(7);
+  await expect(listed).toHaveCount(12);
+  await expect(range(feedTable(page))).toHaveText('1 to 12 of 200 changes');
   await expect(feedTable(page).locator('[data-flag="deleted"]')).toHaveCount(1);
   await expect(feedTable(page).locator('[data-flag="failed"]')).toHaveCount(1);
-  const more = page.getByRole('button', { name: /^Show all 200/ });
-  await more.click();
-  await expect(listed).toHaveCount(200);
-  await page.getByRole('button', { name: /^Show fewer/ }).click();
-  await expect(listed).toHaveCount(7);
+  let seen = 0;
+  await everyPage(feedTable(page), async () => { seen += await listed.count(); });
+  expect(seen).toBe(200);
 });
 
 test('History opens old links, filters by person and opens the named record', async ({ page }) => {
@@ -947,10 +947,10 @@ test('History discards a pending lookup on an account change, even for the same 
 });
 
 test('History waits for off-screen changes to scroll into view', async ({ page }) => {
-  await page.setViewportSize({ width: 1280, height: 720 });
-  const rows = Array.from({ length: 20 }, (_, i) => row({
+  await page.setViewportSize({ width: 1280, height: 480 });
+  const rows = Array.from({ length: 12 }, (_, i) => row({
     id: 'person-' + i, user: 'operator@example.com', who_kind: 'person', ts: agoIso((i + 1) * 60000),
-    resource: 'auth_zone', resource_name: i === 19 ? '' : 'recorded.example', resource_id: i === 19 ? zoneID : missingID,
+    resource: 'auth_zone', resource_name: i === 11 ? '' : 'recorded.example', resource_id: i === 11 ? zoneID : missingID,
   }));
   await page.route('**/api/csp-audit?*', r => fulfillJson(r, { status: 'ok', count: rows.length, rows, truncated: false }));
   const seen: string[] = [];

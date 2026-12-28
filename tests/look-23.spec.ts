@@ -251,7 +251,7 @@ test('Copy and Print keep every line, and opening, copying and printing send not
   page.on('request', (r) => { if (r.url().includes('/api/')) sent.push(`${r.method()} ${new URL(r.url()).pathname}`); });
   await page.goto('/#daily');
   await expect(answer(page)).toContainText('to look at', SLOW);
-  await expect(panel(page, 'daily-dns-zone-issues').locator('tbody tr')).toHaveCount(10);
+  await expect(panel(page, 'daily-dns-zone-issues').locator('tbody tr')).toHaveCount(12);
   expect(sent.filter((s) => !s.startsWith('GET'))).toEqual([]);
   const before = sent.length;
 

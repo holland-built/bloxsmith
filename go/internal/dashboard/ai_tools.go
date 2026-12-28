@@ -176,7 +176,7 @@ func (s *Service) RunAITool(ctx context.Context, name string, args map[string]an
 		// instance of the same truncation-as-total bug (500 fetched vs a real
 		// 548 — the model was reporting the _limit, not the tenant total).
 		body, status, err := s.Rest.GetExCtx(ctx, "/api/infra/v1/detail_hosts",
-			map[string]string{"_fields": "display_name,ip_address,composite_status,host_type", "_limit": strconv.Itoa(aiHostLimit),
+			map[string]string{"_fields": "display_name,ip_address,composite_status,host_type,configs,disconnected_at", "_limit": strconv.Itoa(aiHostLimit),
 				"_is_total_size_needed": "true"})
 		if err != nil || status == 0 || status >= 400 {
 			return aiLookupFailed("hosts", aiExDetail(status, err))

@@ -612,6 +612,7 @@ func (s *Service) hostDisplayNames() map[string]string {
 // The name lookup and the two metric queries are independent and run at once
 // (fanOut); the rows are then read in the same metric order as before.
 func (s *Service) FetchHostMetrics(ctx context.Context) map[string]any {
+	readAt := readNow()
 	metricNames := []string{"host_cpu", "host_memory"}
 	var names map[string]string
 	metricRows := make([][]map[string]any, len(metricNames))
@@ -628,7 +629,7 @@ func (s *Service) FetchHostMetrics(ctx context.Context) map[string]any {
 		})
 	}
 	mustFanOut(tasks...)
-	metrics := []any{}
+	metrics := []map[string]any{}
 	failed := false
 	for i, metricName := range metricNames {
 		rows := metricRows[i]
@@ -658,12 +659,12 @@ func (s *Service) FetchHostMetrics(ctx context.Context) map[string]any {
 	if failed {
 		log.Printf("dashboard: host metrics cube query failed (HostMetrics unavailable)")
 		return map[string]any{
-			"metrics":      []any{},
+			"metrics":      []map[string]any{},
 			"availability": "error",
 			"reason":       "Host metrics are unavailable.",
 		}
 	}
-	return map[string]any{"metrics": metrics, "availability": "ok"}
+	return map[string]any{"metrics": metrics, "availability": "ok", ReadAt: readAt}
 }
 
 // --- Threat Lookup (server.py threat_lookup 4551 / _threat_lookup_async) -----

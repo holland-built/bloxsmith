@@ -12,7 +12,7 @@ export function Answer({ answer, since, onOpenSettings }) {
     <section className="dy-answer" aria-label="This morning">
       <div role="status"><h2 data-morning-answer={answer.state}>{answer.words}</h2></div>
       {answer.problems.length > 0 && (
-        <ul className="dy-found">{answer.problems.map((p) => <li key={p.key} data-morning-problem={p.key}>{p.href ? <a href={p.href}>{p.title}</a> : p.title}</li>)}</ul>
+        <ul className="dy-found">{answer.problems.map((p) => <li key={p.key} data-morning-problem={p.key}>{p.href ? <a href={p.href}>{p.title}</a> : p.title}{p.time && <span className="dy-muted"> {p.time}</span>}</li>)}</ul>
       )}
       {answer.notes.map((n) => <p key={n} className="dy-note" data-morning-note="">{n}</p>)}
       {answer.refused && <p><Button onClick={() => onOpenSettings?.('connections')} label="Open Settings" /></p>}

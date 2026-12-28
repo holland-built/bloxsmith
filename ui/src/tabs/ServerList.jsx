@@ -1,15 +1,17 @@
 import { createPortal } from 'react-dom'
 import TextInput from '../components/ax/TextInput.jsx'
 import ItemLink from '../components/ItemLink.jsx'
-import { ListPick, MoreRows, SortTh } from '../components/ListParts.jsx'
+import { ListPick, Pager, SortTh } from '../components/ListParts.jsx'
 import { plainReason } from '../components/ui.jsx'
 import ViaLine from '../components/ViaLine.jsx'
 import { isNoPermission } from '../lib/api.js'
 import { MACHINE_TEXT } from '../lib/machineText.js'
 import { mergeHostTriage } from '../lib/hostTriage.js'
 import { serverState as state } from '../lib/serverState.js'
+import { pageOf } from '../lib/evidenceRows.js'
 import { picked, useListPlace, useListReturn } from '../lib/listPlace.js'
-import { filterServers, PLACE, serverCounts, serverRows, serversAsked, serverType, statusLine } from '../lib/serverRows.js'
+import { filterServers, offlineTime, PLACE, serverCounts, serverRows, serversAsked, serverType, statusLine } from '../lib/serverRows.js'
+import { saysOffline } from '../lib/statusBucket.js'
 import { useLastGood } from '../lib/useKept.js'
 import { staleText } from '../lib/staleRead.js'
 import { updatedWords } from '../lib/dates.js'
@@ -26,7 +28,6 @@ const PICKS = [{ key: 'type', label: 'Type', of: (r) => r.type, word: serverType
 const blank = (v) => (v && v !== '-' ? v : '')
 
 function ReadTime({ feed }) {
-  useTick()
   const header = document.getElementById('calm-time')
   const at = feed.readAtRef?.current
   const text = feed.error ? (at ? "Couldn't refresh · " + updatedWords(at) : 'Information is unavailable') : at && updatedWords(at)
@@ -37,6 +38,7 @@ function ReadTime({ feed }) {
 // `status`, which lists only the servers in one state. `hosts` is the shared
 // read, the only one that says what type each server is.
 export default function ServerList({ panelId, hp, status = '', triage: feed, services, metrics, hosts, maintenance, via }) {
+  useTick() // the header's time and the offline times move on together
   const place = useListPlace('infra', PLACE, hp)
   // A refresh that fails keeps the servers being read, and says so.
   const good = !feed.error && ['ok', 'partial'].includes(feed.data?.status)
@@ -57,13 +59,13 @@ export default function ServerList({ panelId, hp, status = '', triage: feed, ser
   const every = serverRows(model.rows, hosts)
   const asked = serversAsked(every, status)
   const rows = filterServers(asked, place.find, { type: picked(place.pick, 'type'), sort: place.sort })
-  const visible = rows.slice(0, place.shown)
+  const page = pageOf(rows, place.page)
   useListReturn(hp, rows.length > 0)
   // A column no server has anything for is not drawn: blank cells read as a gap.
-  const has = { site: every.some((r) => r.sort.site), type: every.some((r) => r.type) }
+  const has = { offline: every.some((r) => saysOffline(r.raw.status)), site: every.some((r) => r.sort.site), type: every.some((r) => r.type) }
   const n = model.total ?? model.rows.length
   const count = loading ? 'Checking servers…' : failed ? "Couldn't read servers"
-    : serverCounts(rows, { shown: visible.length, total: n, more: model.truncated })
+    : serverCounts(rows, { total: n, more: model.truncated })
   return (
     <div className="quick-zones quick-servers" data-server-list="" data-panel-id={panelId}>
       <ReadTime feed={feed} />
@@ -81,14 +83,17 @@ export default function ServerList({ panelId, hp, status = '', triage: feed, ser
         {model.truncated && <p className="server-hint">Infoblox sent only the first {model.rows.length.toLocaleString()} servers.</p>}
         <table><thead><tr>
           <SortTh place={place} by="name">Server</SortTh><SortTh place={place} by="state" first="desc">State</SortTh>
+          {has.offline && <SortTh place={place} by="offline" first="desc">Offline for</SortTh>}
           {has.site && <SortTh place={place} by="site">Site</SortTh>}<SortTh place={place} by="ip">IP</SortTh>
           {has.type && <SortTh place={place} by="type">Type</SortTh>}
         </tr></thead>
-          <tbody>{visible.map(({ id, raw: h, type }) => {
+          <tbody>{page.rows.map(({ id, raw: h, type }) => {
             const s = state(h)
+            const off = offlineTime(h)
             return <tr key={id} data-server-row={h.name}>
               <td><ItemLink kind="server" value={h.name} id={h.id} ip={h.ip}>{h.name || h.ip || 'No name'}</ItemLink></td>
               <td className={s.cls}>{s.word}</td>
+              {has.offline && <td>{off && <>{off.long}<small>{off.small}</small></>}</td>}
               {has.site && <td>{blank(h.location)}</td>}
               <td>{blank(h.ip) && <ItemLink kind="address" value={h.ip}>{h.ip}</ItemLink>}</td>
               {has.type && <td className="text-muted">{type && serverType(type)}</td>}
@@ -97,7 +102,7 @@ export default function ServerList({ panelId, hp, status = '', triage: feed, ser
         </table>
         {!loading && !rows.length && <p>{every.length ? 'No servers match this filter.' : 'Infoblox listed no servers.'}</p>}
         <ViaLine via={via} />
-        <MoreRows place={place} shown={visible.length} total={rows.length} what="servers" />
+        <Pager page={page} onPage={(to) => place.set({ page: to })} what="servers" of={`${rows.length.toLocaleString()} servers`} />
       </>}
     </div>
   )

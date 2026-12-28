@@ -210,7 +210,7 @@ func TestFetchHostMetrics_QueryShapeAndHostNameResolution(t *testing.T) {
 		t.Fatalf("filter values seen = %v, want host_cpu and host_memory", seenFilters)
 	}
 
-	metrics, ok := got["metrics"].([]any)
+	metrics, ok := got["metrics"].([]map[string]any)
 	if !ok {
 		t.Fatalf("metrics not a slice: %v", got["metrics"])
 	}
@@ -219,7 +219,7 @@ func TestFetchHostMetrics_QueryShapeAndHostNameResolution(t *testing.T) {
 		t.Fatalf("metrics = %d rows, want 2 (null-host rows skipped)", len(metrics))
 	}
 	for _, m := range metrics {
-		row := asMap(m)
+		row := m
 		if row["host"] != "uuid-1" {
 			t.Errorf("host = %v, want uuid-1", row["host"])
 		}
@@ -246,7 +246,7 @@ func TestFetchHostMetrics_UnresolvedHostKeepsRawID(t *testing.T) {
 	})
 
 	got := s.FetchHostMetrics(context.Background())
-	metrics, _ := got["metrics"].([]any)
+	metrics, _ := got["metrics"].([]map[string]any)
 	if len(metrics) == 0 {
 		t.Fatalf("metrics empty, want the unresolved row kept")
 	}
@@ -267,7 +267,7 @@ func TestFetchHostMetrics_UpstreamErrorReportsUnavailable(t *testing.T) {
 	})
 
 	got := s.FetchHostMetrics(context.Background())
-	metrics, ok := got["metrics"].([]any)
+	metrics, ok := got["metrics"].([]map[string]any)
 	if !ok || len(metrics) != 0 {
 		t.Errorf("metrics = %v, want empty slice on upstream error", got["metrics"])
 	}
@@ -295,7 +295,7 @@ func TestFetchHostMetrics_GenuineEmptyReportsOk(t *testing.T) {
 	})
 
 	got := s.FetchHostMetrics(context.Background())
-	metrics, ok := got["metrics"].([]any)
+	metrics, ok := got["metrics"].([]map[string]any)
 	if !ok || len(metrics) != 0 {
 		t.Errorf("metrics = %v, want empty slice on a genuinely empty tenant", got["metrics"])
 	}

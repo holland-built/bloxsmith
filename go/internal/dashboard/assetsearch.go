@@ -80,7 +80,7 @@ func addressFilter(field, value string) (string, error) {
 // fetchAssetsByAddress is the address half of FetchAssetInventory: every hit
 // is read once per address and cached, then one page of it is returned.
 func (s *Service) fetchAssetsByAddress(ctx context.Context, aq AssetQuery, field, value string) map[string]any {
-	ck := cache.Key("assets", "address", map[string]string{"field": field, "value": value}, false)
+	ck := cache.Key("assets", s.Rest.TenantTag()+"|address", map[string]string{"field": field, "value": value}, false)
 	v, _ := s.Cache.DoFresh(ck, func() (any, error) {
 		res := s.searchByAddress(ctx, aq, field, value)
 		if res["availability"] == "error" {

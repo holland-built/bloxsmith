@@ -171,7 +171,7 @@ export function leadOf(rows) {
 
 /**
  * How many counted critical or high events the table leaves out, or null.
- * `shown` is the eventRows rows the table shows, after any search and limit.
+ * `shown` is the eventRows rows on all the table's pages, after any search.
  */
 export function seriousLeftOut(d, shown) {
   const all = serious(d)
@@ -179,15 +179,8 @@ export function seriousLeftOut(d, shown) {
   return all !== null && all > here ? { all, here } : null
 }
 
-/**
- * The words on each Show all under Requests (UX round 3): what it shows and how
- * many, so the names link and the critical or high link are told apart.
- */
-export function showAllWords(kind, count) {
-  const many = Number(count).toLocaleString('en-US')
-  if (kind === 'names') return `Show all ${many} names`
-  return count === 1 ? 'Show the 1 critical or high event' : `Show all ${many} critical or high events`
-}
+/** The words on the link to every critical or high event: what it shows and how many (UX round 3). */
+export const showAllWords = (count) => (count === 1 ? 'Show the 1 critical or high event' : `Show all ${Number(count).toLocaleString('en-US')} critical or high events`)
 
 /** Why the list has no rows. "None" only when the whole hour was read and held none. */
 export function nothingLine(d) {

@@ -1,5 +1,6 @@
 import { pickOption } from './pick-option';
 import { test, expect } from './fixtures';
+import { allPages, range } from './pager';
 import { themeColour } from './theme-helpers';
 import { installBaselineWorld } from './page-fixtures';
 
@@ -51,9 +52,8 @@ test('one row per name with its detail beside it, opened by keyboard, with searc
   await expect(detail).toContainText('NIOS Grid Boston, view Internal');
   await expect(detail).toContainText('http://10.1.2.3/wpad.dat');
   await lines.nth(2).click();
-  await expect(detail.locator('tbody tr')).toHaveCount(50);
-  await screen.getByRole('button', { name: 'Show all 60' }).click();
-  await expect(detail.locator('tbody tr')).toHaveCount(60);
+  await expect(range(detail)).toHaveText('1 to 12 of 60 places');
+  expect(await allPages(detail, detail.locator('tbody tr'))).toHaveLength(60);
   await screen.getByLabel('Search names').fill('isatap');
   await expect(lines).toHaveCount(1);
   await expect(lines.first()).toContainText('Not found');

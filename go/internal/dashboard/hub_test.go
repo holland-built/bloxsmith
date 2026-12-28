@@ -432,10 +432,20 @@ func TestFetchHubSecurity_CountsEventsBeyondTheDisplayedList(t *testing.T) {
 	if result["counted_since"] != "2026-11-21T01:30:00Z" {
 		t.Errorf("counted_since = %v, want the oldest counted event", result["counted_since"])
 	}
+	// The critical and high ones start here, though none is in the list.
+	if result["severe_since"] != "2026-11-21T01:30:00Z" {
+		t.Errorf("severe_since = %v, want the oldest critical or high event", result["severe_since"])
+	}
 	// The payload stays small: the list is still the newest 50, in order.
 	events := result["events"].([]map[string]any)
 	if len(events) != 50 || events[0]["event_time"] != "2026-11-21T02:00:00Z" || events[49]["severity"] != "low" {
 		t.Errorf("events = %d rows, want the newest 50 in upstream order", len(events))
+	}
+
+	// With no time on the oldest one, the oldest is not known.
+	rows = append(rows, map[string]any{"severity": "high"})
+	if got := s.FetchHubSecurity(7200, 50); got["severe_since"] != nil {
+		t.Errorf("severe_since = %v, want none", got["severe_since"])
 	}
 }
 
@@ -515,7 +525,7 @@ func TestFetchHubHealth_NotRunningMatchesUpCount(t *testing.T) {
 	s := newDashboardTestService(t, func(w http.ResponseWriter, r *http.Request) {
 		writeResults(w, []map[string]any{
 			{"name": "dhcp_a", "service_type": "dhcp", "composite_status": "online", "hosts": host("a", "10.0.0.1")},
-			{"name": "dhcp_b", "service_type": "ndhcp", "composite_status": "stopped", "hosts": host("b", "10.0.0.2")},
+			{"id": "infra/service/b", "name": "dhcp_b", "service_type": "ndhcp", "composite_status": "stopped", "hosts": host("b", "10.0.0.2")},
 			{"name": "dhcp_c", "service_type": "dhcp", "composite_status": "error", "hosts": host("c", "10.0.0.3")},
 			{"name": "dhcp_d", "service_type": "dhcp", "composite_status": "", "hosts": host("d", "10.0.0.4")},
 			{"name": "dns_a", "service_type": "dns", "composite_status": "online", "hosts": host("a", "10.0.0.1")},
@@ -533,7 +543,7 @@ func TestFetchHubHealth_NotRunningMatchesUpCount(t *testing.T) {
 	if len(rows) != 3 {
 		t.Fatalf("not_running has %d rows, want 3 (4 total minus 1 up): %v", len(rows), rows)
 	}
-	want := map[string]any{"name": "dhcp_b", "state": "stopped", "host": "b", "ip": "10.0.0.2"}
+	want := map[string]any{"id": "infra/service/b", "name": "dhcp_b", "state": "stopped", "host": "b", "ip": "10.0.0.2"}
 	if !reflect.DeepEqual(rows[0], want) {
 		t.Fatalf("row = %v, want exactly %v", rows[0], want)
 	}

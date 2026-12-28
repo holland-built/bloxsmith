@@ -49,15 +49,3 @@ export function fmtShortDay(s) {
   if (!month) return s
   return `${month} ${Number(m[3])}`
 }
-
-// The DNSSEC panel's count line. The word this replaces is "worst", which the
-// data cannot support: the rows carry fqdn / view / status / policy and nothing
-// that ranks one unsigned zone above another, so "worst 150" was really "the
-// first 150 the upstream happened to return". Naming the A–Z sort says which
-// 150 you are looking at and makes the cut the same on every reload.
-export function dnssecPanelLabel(unsignedCount, cap) {
-  const n = toNum(unsignedCount)
-  if (n === null || n <= 0) return ''
-  if (n > cap) return `first ${cap.toLocaleString()} of ${n.toLocaleString()} not signed (A–Z)`
-  return `${n.toLocaleString()} not signed`
-}

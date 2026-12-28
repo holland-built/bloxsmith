@@ -36,10 +36,8 @@
 // ---------------------------------------------------------------------------
 // THE BARE-NUMBER TRAP, and the meta-lint that exists because of it.
 //
-// `150` is `DNSSEC_CAP` on Dns.jsx:447 — and it is also `rowCap={150}` on
-// Infra.jsx:426 and a `height`/`h` prop in several other places. `200` is a
-// `_limit` in SelfService.jsx and also `<Skeleton h={220}>`. `500` is `ROW_CAP`
-// and also an HTTP status in a comment. A proof written as /150/ would pass on
+// `200` is a `_limit` in SelfService.jsx and also `<Skeleton h={220}>`. `500` is
+// `ROW_CAP` and also an HTTP status in a comment. A proof written as /500/ would pass on
 // a file that had lost the cap entirely.
 //
 // So every proof anchors on a NAMED CONSTANT, an OPERATOR + VARIABLE, a CALL
@@ -273,7 +271,6 @@ const UI = 'ui/src/components/ui.jsx'
 const OVERVIEW = 'ui/src/tabs/Overview.jsx'
 const NETWORK = 'ui/src/tabs/Network.jsx'
 const DAILY = 'ui/src/tabs/Daily.jsx'
-const DNS = 'ui/src/tabs/Dns.jsx'
 const SECURITY = 'ui/src/tabs/Security.jsx'
 const INFRA = 'ui/src/tabs/Infra.jsx'
 const ASSETS = 'ui/src/tabs/Assets.jsx'
@@ -426,43 +423,10 @@ const CLAIMS = [
     ],
   },
   {
-    panel: 'dns-dnssec-health',
-    says: /lists only the zones with public names that are not signed, 150 at most/,
-    file: DNS,
-    proofs: [
-      { re: /const DNSSEC_CAP = 150/, expect: 'DNSSEC_CAP = 150' },
-      { re: /const shown = unsigned\.slice\(0, DNSSEC_CAP\)/, expect: 'the unsigned list is cut at DNSSEC_CAP' },
-      { re: /rowCap=\{DNSSEC_CAP\}/, expect: 'the table is capped at DNSSEC_CAP too' },
-    ],
-  },
-  {
     panel: 'assets-list',
-    says: /One row per device, 50 to a page\./,
-    file: ASSETS,
-    proofs: [
-      { re: /rowCap=\{PAGE_SIZE\}/, expect: 'the table draws at most PAGE_SIZE rows' },
-    ],
-  },
-  {
-    panel: 'assets-list',
-    says: /One row per device, 50 to a page\./,
+    says: /One row per device, 10 to a page\./,
     file: 'ui/src/lib/assetList.js',
-    proofs: [{ re: /const PAGE_SIZE = 50/, expect: 'PAGE_SIZE = 50' }],
-  },
-  {
-    panel: 'assets-list',
-    says: /The first 25 show until you ask for more\./,
-    file: 'ui/src/lib/assetList.js',
-    proofs: [{ re: /const SHOWN_AT_FIRST = 25/, expect: 'SHOWN_AT_FIRST = 25' }],
-  },
-  {
-    panel: 'security-exposed-surface',
-    says: /Only the first 25 of each are drawn/,
-    file: SECURITY,
-    proofs: [
-      { re: /const SAMPLE = 25/, expect: 'SAMPLE = 25' },
-      { re: /rowCap=\{SAMPLE\}/, expect: 'both tables capped at SAMPLE' },
-    ],
+    proofs: [{ re: /const DEVICE_ROWS = 10/, expect: 'DEVICE_ROWS = 10' }],
   },
   {
     panel: 'security-ctem-assets',
@@ -1057,7 +1021,7 @@ const EXCLUDED = [
   {
     panel: 'incidents-severity',
     phrase: 'When the list is capped these count only what is on screen',
-    why: 'Conditional on a cap that is applied elsewhere (DataTable rowCap) and only sometimes. The sentence is about which SET was counted, which needs the data flow, not a literal.',
+    why: 'Conditional on a cap that is applied elsewhere (what the server read) and only sometimes. The sentence is about which SET was counted, which needs the data flow, not a literal.',
   },
   {
     panel: 'dns-zone-kpis',
@@ -1240,8 +1204,7 @@ test('proof regexes never match on digits alone', () => {
   assert.deepEqual(
     thin,
     [],
-    `${thin.length} proof(s) anchor on bare digits. 150 is DNSSEC_CAP and also rowCap={150} in eight unrelated ` +
-      `places; 200 is a _limit and also <Skeleton h={220}>. A proof must name a constant, an operator and a ` +
+    `${thin.length} proof(s) anchor on bare digits. 200 is a _limit and also <Skeleton h={220}>. A proof must name a constant, an operator and a ` +
       `variable, a call form or a key string — at least ${MIN_LITERAL_CHARS} literal non-digit characters:\n  ` +
       thin.join('\n  '),
   )

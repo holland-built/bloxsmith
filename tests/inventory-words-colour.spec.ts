@@ -179,25 +179,27 @@ test.describe('ok state', () => {
   });
 
   test('Codex B: an empty later page is not read as an empty asset list', async ({ page }) => {
-    // Page 1 has a row and more to come, with no total; page 2 comes back empty.
+    // The first read has more to come, with no total; the next one comes back empty.
     await page.route('**/api/csp/assets?*', (r) => {
       const first = new URL(r.request().url()).searchParams.get('page') === '0';
       return r.fulfill({ json: {
         availability: 'ok', dir: 'asc', sort: 'name', page_size: 50, total: null,
-        has_more: first, rows: first ? [{ cqid: 'cq/p1', name: 'page-one-asset', type: 'Server' }] : [],
+        has_more: first, rows: first ? Array.from({ length: 50 }, (_, i) => ({ cqid: `cq/p${i}`, name: i === 40 ? 'last-page-asset' : `asset-${i}`, type: 'Server' })) : [],
       } });
     });
     await page.goto('/#assets');
     const list = panel(page, 'assets-list');
-    await expect(list.getByText('page-one-asset', { exact: true })).toBeVisible({ timeout: 20_000 });
+    await expect(list.getByText('asset-0', { exact: true })).toBeVisible({ timeout: 20_000 });
+    for (let i = 0; i < 4; i++) await list.getByRole('button', { name: 'Next' }).click();
+    await expect(list.getByText('last-page-asset', { exact: true })).toBeVisible();
     await list.getByRole('button', { name: 'Next' }).click();
-    await expect(list.getByText('page-one-asset', { exact: true })).toBeHidden();
+    await expect(list.getByText('last-page-asset', { exact: true })).toBeHidden();
     await expect(list.getByText('Nothing more to show.')).toBeVisible();
     await expect(list.getByText(/came back empty/)).toHaveCount(0);
     await expect(list.getByText(/No devices found/i)).toHaveCount(0);
     // And the way back is still there.
     await list.getByRole('button', { name: 'Previous' }).click();
-    await expect(list.getByText('page-one-asset', { exact: true })).toBeVisible();
+    await expect(list.getByText('last-page-asset', { exact: true })).toBeVisible();
   });
 
   test('B14: a partly working connection says what is wrong in plain words first, the server text under Details', async ({ page }) => {

@@ -1,13 +1,15 @@
 import { useOnAccountChange } from '../../lib/useKept.js'
 import HistoryItem from '../../components/HistoryItem.jsx'
+import { Pager } from '../../components/ListParts.jsx'
+import { pageOf } from '../../lib/evidenceRows.js'
 import { useEffect, useState } from 'react'
 import { setProblemCount } from '../../lib/problemCount.js'
 import { createPortal } from 'react-dom'
 import { useApi } from '../../lib/api.js'
 import { changeWords, isAutomatic, resultWord, whoName } from '../../lib/auditWords.js'
 import { isFailure, recentLines, ROW_CAP, shortActor } from '../../lib/changes.js'
-import { formatTime, formatDay, updatedWords } from '../../lib/dates.js'
-import { ageWords, foldProblems } from '../../lib/inboxRows.js'
+import { formatTime, formatDay, problemTime, updatedWords } from '../../lib/dates.js'
+import { foldProblems } from '../../lib/inboxRows.js'
 import { useTick } from './useTick.js'
 import './Briefing.css'
 
@@ -18,37 +20,37 @@ function Sign({ critical, size = 20 }) {
   </svg>
 }
 
-// Zones shown before "Show N more", which opens the rest in place.
+// Zones to a page.
 const ZONES_SHOWN = 10
 
 /** Many zones with one issue: one line, then each zone with its DNS view, one click away. */
 function Group({ row, age }) {
-  const [all, setAll] = useState(false)
-  const zones = all ? row.zones : row.zones.slice(0, ZONES_SHOWN)
+  const [asked, setPage] = useState(0)
+  const page = pageOf(row.zones, asked, ZONES_SHOWN)
   return <div data-problem={row.key} data-group="">
     <div className="ov-line ov-group-head">
       <Sign critical={row.sev === 'crit'} />
       <span><strong>{row.title}</strong>{row.sub && <small>{row.sub}</small>}</span>
-      <small data-age="">{age}</small>
+      {age}
       <a className="ov-go" href={row.href}>{row.action}</a>
     </div>
-    <ul className="ov-group" style={{ gridTemplateRows: `repeat(${Math.ceil(zones.length / 2)}, auto)` }}>
-      {zones.map(z => <li key={z.href ?? z.name}><a href={z.href}>{z.name}</a>{z.view && <small>{z.view}</small>}</li>)}
+    <ul className="ov-group" style={{ gridTemplateRows: `repeat(${Math.ceil(page.rows.length / 2)}, auto)` }}>
+      {page.rows.map(z => <li key={z.href ?? z.name}><a href={z.href}>{z.name}</a>{z.view && <small>{z.view}</small>}</li>)}
     </ul>
-    {row.zones.length > ZONES_SHOWN && <button type="button" className="ov-more" aria-expanded={all} onClick={() => setAll(!all)}>
-      {all ? 'Show fewer' : `Show ${(row.zones.length - ZONES_SHOWN).toLocaleString()} more`}</button>}
+    <Pager page={page} onPage={setPage} what="zones" of={`${row.zones.length.toLocaleString()} zones`} />
   </div>
 }
 
 function Problem({ row, now }) {
   const [open, setOpen] = useState(false)
+  const time = problemTime(row, now)
   // Nothing when the data has no time: a dash would read as a value.
-  const age = row.until ? ageWords(row.until - now / 1000) : row.seen ? ageWords(now / 1000 - row.seen) : ''
+  const age = <span data-age="">{time && <>{time.long && <b>{time.long}</b>}<small>{time.small}</small></>}</span>
   if (row.zones) return <Group row={row} age={age} />
   const label = <>
     {row.sev === 'note' ? <span className="text-muted" aria-label="Note">ⓘ</span> : <Sign critical={row.sev === 'crit'} />}
     <span><strong>{row.title}</strong>{row.sub && <small>{row.sub}</small>}</span>
-    <small data-age="">{age}</small>
+    {age}
     <span className="ov-go">{row.action}</span>
   </>
   return <div data-problem={row.key}>

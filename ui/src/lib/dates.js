@@ -55,3 +55,59 @@ export function updatedWords(at, now = Date.now()) {
   const m = Math.max(0, Math.floor((now - at) / 60000))
   return m < 1 ? 'Updated just now' : m < 60 ? `Updated ${m} min ago` : `Updated ${Math.floor(m / 60)} h ago`
 }
+
+/** How long something has lasted, the one way every page says it: "42 min", "6 hours", "3 days". */
+export function howLong(seconds) {
+  if (typeof seconds !== 'number' || !Number.isFinite(seconds)) return ''
+  const m = Math.floor(Math.max(0, seconds) / 60)
+  const [n, unit] = m < 60 ? [m, 'min'] : m < 1440 ? [Math.floor(m / 60), 'hour'] : [Math.floor(m / 1440), 'day']
+  return m < 1 ? 'under 1 min' : `${n} ${unit}${unit === 'min' || n === 1 ? '' : 's'}`
+}
+
+/** When it started: "5:21 AM" today, else "Sep 23, 2:14 PM", or "Sep 23" with `time` off. The year only when it is another one. */
+export function startWords(v, now = Date.now(), time = true) {
+  const d = toDate(v)
+  if (!d) return ''
+  const today = new Date(now)
+  if (d.toDateString() === today.toDateString()) return formatTime(d)
+  const day = { month: 'short', day: 'numeric', ...(d.getFullYear() !== today.getFullYear() && { year: 'numeric' }) }
+  return d.toLocaleString(undefined, { ...day, ...(time && TIME) })
+}
+
+/** For a server that is offline, where nobody knows since when. */
+export const NO_TIME = { long: 'Not known', small: 'Infoblox gave no time' }
+
+/**
+ * How long a problem has lasted and where that comes from, as { long, small },
+ * or null when nobody knows. Times are Unix seconds. `since` is a start Infoblox
+ * gave. `seen` is when Bloxsmith first noticed, which is not when it began, so
+ * it never says "since". `longest` is the word in front when the time is one of
+ * several. `until` is an end date. `offline` is for a server that is, where not
+ * knowing is worth saying. `oldest` is the first of the events that were counted,
+ * which are not one problem that lasts, so it is a time and never a duration;
+ * `cut` when only part of them was read.
+ */
+export function problemTime({ since, seen, longest, until, offline, oldest, cut }, now = Date.now()) {
+  if (oldest) return { long: '', small: `oldest ${startWords(oldest * 1000, now)}${cut ? ' or earlier' : ''}` }
+  const at = [until, since, seen].find((t) => typeof t === 'number' && Number.isFinite(t))
+  if (at === undefined) return offline ? NO_TIME : null
+  const lasted = now / 1000 - at
+  const start = startWords(at * 1000, now, lasted < 86400)
+  const small = at === until ? `${lasted < 0 ? 'expires' : 'expired'} ${startWords(at * 1000, now, false)}`
+    : `${longest ? `${longest}, ` : ''}${at === since ? 'since' : 'first seen'} ${start}`
+  return { long: howLong(Math.abs(lasted)), small }
+}
+
+/** The same in one line: "96 days, since Sep 23". Empty when nobody knows. */
+export const problemTimeLine = (row, now) => { const t = problemTime(row, now); return t ? [t.long, t.small].filter(Boolean).join(', ') : '' }
+
+/**
+ * When something happened, as Unix seconds, or null when that is not a real time:
+ * no date, a placeholder like the year 1, or one still to come. Five minutes
+ * allows for two clocks that differ. The server drops the same ones (HostState
+ * in norm.go).
+ */
+export function pastSeconds(v, now = Date.now()) {
+  const d = toDate(v)
+  return d && d.getFullYear() >= 2000 && d.getTime() < now + 300000 ? d.getTime() / 1000 : null
+}

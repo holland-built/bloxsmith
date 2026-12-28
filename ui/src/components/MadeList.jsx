@@ -11,6 +11,8 @@ import { useApi } from '../lib/api.js'
 import { FetchError } from './ui.jsx'
 import DeleteCheck from './DeleteCheck.jsx'
 import Select from './ax/Select.jsx'
+import { Pager } from './ListParts.jsx'
+import { PAGE_ROWS, pageOf } from '../lib/evidenceRows.js'
 import UndoAll from './UndoAll.jsx'
 import { DemoServerLine, JobRow, OlderDemos } from './RunRow.jsx'
 import { canDelete } from '../lib/madeDelete.js'
@@ -45,9 +47,6 @@ class RestoreFile extends Component {
   }
 }
 
-// The days after this many lines wait for "Show all", so a long history opens at once.
-const FIRST = 200
-
 /**
  * view: 'there' (still there) or 'gone' (deleted). `find` is what is typed in the
  * page's search, `onClear` empties it, and `onShowMade` goes to the made list.
@@ -74,7 +73,7 @@ export default function MadeList({ ro, view, find, onClear, onShowMade }) {
   }
   const [kind, setKind] = useState('')
   const [sort, setSort] = useState('new')
-  const [all, setAll] = useState(false)
+  const [asked, setPage] = useState(0)
   const [opened, setOpened] = useState({}) // jobs whose items are shown
   const [restore, setRestore] = useState(null)
   const feed = useRef(api)
@@ -94,9 +93,13 @@ export default function MadeList({ ro, view, find, onClear, onShowMade }) {
   const [shownView, setShownView] = useState(view)
   if (shownView !== view) {
     setShownView(view)
-    setKind(''); setSort('new'); setAll(false)
+    setKind(''); setSort('new')
     if (!pageHeld()) setRestore(null)
   }
+  // Another list, search, kind or order starts at its first page.
+  const narrowing = [view, find, kind, sort].join('|')
+  const [askedFor, setAskedFor] = useState(narrowing)
+  if (askedFor !== narrowing) { setAskedFor(narrowing); setPage(0) }
 
   function closeRestore() {
     setRestore(null)
@@ -105,7 +108,7 @@ export default function MadeList({ ro, view, find, onClear, onShowMade }) {
   }
   function showRestored(id) {
     api.refetch()
-    setKind(''); setSort('new'); setAll(true)
+    setKind(''); setSort('new')
     setRestore(null)
     onShowMade()
     setReveal(id)
@@ -205,45 +208,49 @@ export default function MadeList({ ro, view, find, onClear, onShowMade }) {
     )
   }
 
-  // One flat list of rows, so a check that is open keeps its place and its
-  // answer when the line moves to another day.
-  let count = 0, more = false
-  const rows = []
+  // The lines, a job with its items as one, and then the rows of this page, the only ones drawn.
+  const lines = []
   for (const g of groups) {
-    if (!all && count >= FIRST) { more = true; break }
-    const jobs = new Set()
-    const lines = []
-    let inDay = 0
+    const jobs = new Map()
     for (const it of g.items) {
       const job = view === 'there' && !it.empty ? jobOf(it) : null
       // One item with nothing else to say is its own line, with its own Undo.
       if (job && (job.objects.length > 1 || job.status !== 'built' || job.error || job.note || it.o.kind === 'demo_server') && jobHasLine(job)) {
-        const mine = g.items.filter((x) => x.run.id === job.id)
         const open = opened[job.id] ?? narrowed
         if (!jobs.has(job.id)) {
-          jobs.add(job.id)
-          inDay++
-          lines.push(
+          const mine = g.items.filter((x) => x.run.id === job.id)
+          jobs.set(job.id, { day: g.label, items: mine, draw: [() =>
             <JobRow key={`job-${job.id}`} run={job} ro={ro} tenant={tenant} demo={demo} kind={jobWord(job)} time={time(it)} onChanged={() => window.dispatchEvent(new Event('bx:undo-finished'))}
               more={<button type="button" className="calm-more" aria-expanded={open} aria-label={`${mine.length === 1 ? '1 item' : `${mine.length} items`} in ${job.title}`} onClick={() => setOpened((x) => ({ ...x, [job.id]: !open }))}>{mine.length === 1 ? '1 item' : `${mine.length} items`}</button>} />,
-          )
+          ] })
+          lines.push(jobs.get(job.id))
         }
-        if (open || held[it.key]) lines.push(thereRow(it, true))
+        if (open || held[it.key]) jobs.get(job.id).draw.push(() => thereRow(it, true))
         continue
       }
-      inDay++
-      lines.push(it.status === 'gone' && view === 'gone' && !held[it.key] ? goneRow(it) : thereRow(it))
+      lines.push({ day: g.label, items: [it], draw: [() => it.status === 'gone' && view === 'gone' && !held[it.key] ? goneRow(it) : thereRow(it)] })
     }
-    count += inDay
-    if (sort !== 'name') rows.push(<tr key={`day-${g.label}`} className="calm-group" data-made-group={g.label}><th scope="colgroup" colSpan={4}>{g.label === 'No date' ? 'Time not recorded' : dayWord(g.label)}<span>{inDay}</span></th></tr>)
-    rows.push(...lines)
   }
+  // An item just brought back opens the page it is on.
+  const found = reveal ? lines.findIndex((l) => l.items.some((i) => i.o?.id === reveal)) : -1
+  const page = pageOf(lines, found < 0 ? asked : Math.floor(found / PAGE_ROWS))
+  if (found >= 0 && page.at !== asked) setPage(page.at)
+  // One flat list of rows, so a check that is open keeps its place and its answer
+  // when the line moves to another day, and stays in sight on every page.
+  const rows = []
+  let day = null
+  lines.forEach((l, i) => {
+    if ((i < page.from - 1 || i >= page.to) && !l.items.some((it) => held[it.key])) return
+    if (sort !== 'name' && l.day !== day) rows.push(<tr key={`day-${l.day}`} className="calm-group" data-made-group={l.day}><th scope="colgroup" colSpan={4}>{l.day === 'No date' ? 'Time not recorded' : dayWord(l.day)}<span>{lines.filter((x) => x.day === l.day).length}</span></th></tr>)
+    day = l.day
+    rows.push(...l.draw.map((row) => row()))
+  })
   const flip = (to, back) => setSort(sort === to ? back : to)
   const word = view === 'gone' ? 'deleted' : 'made'
 
   return (
     <>
-      {!nothing && (
+      {!nothing && <div>
         <table className="calm made-table" ref={listRef} tabIndex={-1} data-made-list={view} aria-label={view === 'gone' ? 'Deleted' : 'Made in Bloxsmith'}>
           <thead><tr>
             <th scope="col" aria-sort={sort === 'name' ? 'ascending' : undefined}><button type="button" title="Sort by name" onClick={() => flip('name', 'new')}>Item</button></th>
@@ -261,8 +268,8 @@ export default function MadeList({ ro, view, find, onClear, onShowMade }) {
             {rows.length === 0 && <tr><td colSpan={4} data-made-none="">Nothing matches. <button type="button" className="text-link" onClick={() => { onClear(); setKind('') }}>Show everything</button></td></tr>}
           </tbody>
         </table>
-      )}
-      {more && <p className="calm-foot"><button type="button" className="text-link" onClick={() => setAll(true)}>Show all</button></p>}
+        <Pager page={page} onPage={setPage} what={`things ${word}`} of={lines.length.toLocaleString('en-US')} />
+      </div>}
       {nothing && api.loading && !api.data && <p role="status" className="calm-none">Reading what was {word}…</p>}
       {nothing && api.data && !(view === 'there' && api.data.older_demos?.length) && <p className="calm-none">Nothing {word} in Bloxsmith {view === 'gone' || runs.length === 0 ? 'yet' : 'is still there'}.</p>}
       {view === 'there' && <UndoAll runs={runs} tenant={tenant} ro={ro} refetch={reload} />}

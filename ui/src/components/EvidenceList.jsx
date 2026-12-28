@@ -3,13 +3,14 @@ import TextInput from './ax/TextInput.jsx'
 import Select from './ax/Select.jsx'
 import { Empty, FeedUnavailable, FIELD_CLS, Skeleton } from './ui.jsx'
 import { MACHINE_TEXT } from '../lib/machineText.js'
-import { countLine, cutMiddle, FIRST_ROWS, filterChoices, matchingRows, MORE_ROWS } from '../lib/evidenceRows.js'
+import { Pager } from './ListParts.jsx'
+import { countLine, cutMiddle, filterChoices, matchingRows, nextPage, PAGE_ROWS, pageOf } from '../lib/evidenceRows.js'
 import './EvidenceList.css'
 
 // A list you can search, beside the detail of one row. On a phone the list is
 // the page and the detail opens as a full page with Back.
 //
-// The caller gives facts; this owns finding, sorting, the 25-row steps, which
+// The caller gives facts; this owns finding, sorting, the pages, which
 // row is picked, and coming back to it. A row is:
 //   id      what it is called in `stateKey` memory; must not repeat
 //   title   the name, and the detail's heading
@@ -35,8 +36,9 @@ import './EvidenceList.css'
 // shown when new readings move it, even if nobody clicked it. `onShown(id)`
 // tells the caller which row that is, so it can keep the row in its list.
 //
-// Nothing here asks the server for anything: finding, sorting and Show 25 more
-// work on the rows given. `onLoadMore` is the caller's own next read.
+// Nothing here asks the server for anything: finding, sorting and turning the
+// page work on the rows given. `onLoadMore` is the caller's own next read, which
+// Next asks for as well when the loaded rows end.
 //
 // A list that should survive a reload or a shared link passes two more:
 //   start    { find, group, sort, pickedId } read from the address; the address
@@ -65,12 +67,12 @@ const isPhone = () => window.matchMedia(PHONE).matches
 const mark = (more) => window.history.replaceState({ ...window.history.state, ...more }, '')
 const marked = (stateKey) => (stateKey && window.history.state?.evidence === stateKey ? window.history.state : null)
 const openedRow = (stateKey) => { const at = marked(stateKey); return at?.evidenceOpen ? at.evidenceRow ?? null : null }
-const pageOf = (hash) => hash.split('?')[0]
-const sameAddress = (a, b) => pageOf(a) === pageOf(b) && `${new URLSearchParams(a.split('?')[1])}` === `${new URLSearchParams(b.split('?')[1])}`
+const tabOf = (hash) => hash.split('?')[0]
+const sameAddress = (a, b) => tabOf(a) === tabOf(b) && `${new URLSearchParams(a.split('?')[1])}` === `${new URLSearchParams(b.split('?')[1])}`
 // Writes the address without a new step in the history. Safari refuses after
 // 100 of these in 30 seconds; the next one puts it right.
 const writeAddress = (hash) => {
-  if (pageOf(hash) !== pageOf(window.location.hash) || sameAddress(hash, window.location.hash)) return
+  if (tabOf(hash) !== tabOf(window.location.hash) || sameAddress(hash, window.location.hash)) return
   try { window.history.replaceState(window.history.state, '', hash) } catch { /* too many at once */ }
 }
 const under = (row) => [row.note, row.where].filter(Boolean).join(' · ')
@@ -142,7 +144,7 @@ export default function EvidenceList({
   const [chosenSort, setSort] = useState((start ? start.sort : was?.sort) ?? firstSort)
   // With no sort to choose, an order chosen earlier could not be changed back.
   const sort = sorts.length ? chosenSort : firstSort
-  const [shown, setShown] = useState((start && !marked(stateKey) ? null : was?.shown) ?? FIRST_ROWS)
+  const [asked, setPage] = useState((start && !marked(stateKey) ? null : was?.page) ?? 0)
   const [pickedId, setPickedId] = useState(() => (start ? start.pickedId : was?.pickedId) ?? marked(stateKey)?.evidenceRow ?? null)
   // On a phone the detail takes the page only once a row is opened, and only
   // for that row: if it is gone, the list is the page.
@@ -166,7 +168,7 @@ export default function EvidenceList({
 
   const matching = useMemo(() => matchingRows(rows, { find, group, sort }), [rows, find, group, sort])
   const groups = useMemo(() => filterChoices(rows), [rows])
-  const visible = matching.slice(0, shown)
+  const page = pageOf(matching, asked)
   // The picked row stays picked while a search hides it; the first row is
   // picked until somebody picks another.
   const has = (id) => rows.some((r) => r.id === id)
@@ -204,8 +206,8 @@ export default function EvidenceList({
   })
 
   useEffect(() => {
-    if (stateKey) remembered.set(stateKey, { ...remembered.get(stateKey), find, group, sort: chosenSort, shown, pickedId })
-  }, [stateKey, find, group, chosenSort, shown, pickedId])
+    if (stateKey) remembered.set(stateKey, { ...remembered.get(stateKey), find, group, sort: chosenSort, page: asked, pickedId })
+  }, [stateKey, find, group, chosenSort, asked, pickedId])
 
   useLayoutEffect(() => {
     const el = listRef.current
@@ -227,10 +229,10 @@ export default function EvidenceList({
     const el = rowEl(id) ?? ['input[type="search"]', 'select', '[data-ev-row]', 'button'].map((s) => listRef.current?.querySelector(s)).find(Boolean)
     el?.focus(options)
   }
-  // Brings a row past the last one shown back on screen, as after a reload.
+  // Turns to the page a row is on, as after a reload.
   const reveal = (id) => {
     const i = matching.findIndex((r) => r.id === id)
-    if (i >= shown) setShown(Math.ceil((i + 1) / MORE_ROWS) * MORE_ROWS)
+    if (i >= 0) setPage(Math.floor(i / PAGE_ROWS))
   }
 
   // Back from another page: the same place in the page, on the same row.
@@ -297,18 +299,23 @@ export default function EvidenceList({
       const y = remembered.get(stateKey)?.y
       if (y != null && isPhone()) window.scrollTo(0, y)
       focusList(picked?.id, { preventScroll: y != null && isPhone() })
-    } else if (move.to === 'new') focusList(visible.find((r) => !move.had.has(r.id))?.id)
+    } else if (move.to === 'new') focusList(move.id)
     else focusList(null)
     // Only when a move is asked for, with what is on screen then.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [move])
 
-  // The last Load more takes its button away, and the focus with it.
+  // The last Load more takes its button away, and the focus with it: it goes to the first new row.
   useEffect(() => {
     if (loadingMore || !newRows.current) return
     const had = newRows.current
     newRows.current = null
-    if (!more && document.activeElement === document.body) setMove({ to: 'new', had })
+    if (more || document.activeElement !== document.body) return
+    const id = matching.find((r) => !had.has(r.id))?.id
+    reveal(id)
+    setMove({ to: 'new', id })
+    // Once per read, with the rows it brought.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [loadingMore, more])
 
   const keepPlace = (id) => {
@@ -336,15 +343,20 @@ export default function EvidenceList({
     setSaid('Back to the list')
     setMove({ to: 'row' })
   }
-  const showMore = () => {
-    // The button goes when there is nothing left to show; the first new row takes the focus.
-    if (matching.length <= shown + MORE_ROWS) setMove({ to: 'new', had: new Set(visible.map((r) => r.id)) })
-    setShown((s) => s + MORE_ROWS)
-  }
   const loadMore = () => {
     if (loadingMore) return
     newRows.current = new Set(rows.map((r) => r.id))
     onLoadMore()
+  }
+  // Past the loaded rows, Next loads the rest first. Not while a search or filter
+  // narrows the list: what it loads may hold no match.
+  const reads = !!more && !!onLoadMore && matching.length === rows.length
+  page.next ||= reads
+  const turnTo = (to) => {
+    if (!reads || to < page.at) { setPage(to); return }
+    const next = nextPage(page.at, matching.length)
+    setPage(next.to)
+    if (next.read) loadMore()
   }
   // A link out of the list or its detail: remember the place for the way back.
   // An open phone detail keeps the list's own place, taken when it opened.
@@ -354,11 +366,11 @@ export default function EvidenceList({
     keepPlace(link.dataset.evRow ?? picked?.id ?? null)
   }
 
-  const change = (set) => (value) => { set(value); setShown(FIRST_ROWS); setHeldId(null); if (left) setPickedId(null) }
+  const change = (set) => (value) => { set(value); setPage(0); setHeldId(null); if (left) setPickedId(null) }
   const sortBy = sorts.find((s) => s.key === sort?.key)
   const way = sortBy ? (sort.dir === 'desc' ? sortBy.desc : sortBy.asc) : ''
-  const count = countLine({ shown: visible.length, matching: matching.length, loaded: rows.length, total, more })
-  const searchable = alwaysFind || rows.length > FIRST_ROWS || more || !!find || !!group
+  const count = countLine({ matching: matching.length, loaded: rows.length, total, more })
+  const searchable = alwaysFind || rows.length > PAGE_ROWS || more || !!find || !!group
 
   return (
     <div className="ev" data-evidence={stateKey || ''} data-open={open || undefined} data-solo={!renderDetail || undefined}>
@@ -399,12 +411,10 @@ export default function EvidenceList({
             </Empty>
           ) : (
             <ul className="ev-rows">
-              {visible.map((row) => <li key={row.id} {...row.attrs}><Row row={row} width={width} picked={row.id === picked?.id} onPick={onPick} />{row.action}</li>)}
+              {page.rows.map((row) => <li key={row.id} {...row.attrs}><Row row={row} width={width} picked={row.id === picked?.id} onPick={onPick} />{row.action}</li>)}
             </ul>
           )}
-        {matching.length > shown && (
-          <button type="button" className="ev-more" onClick={showMore}>Show 25 more</button>
-        )}
+        <Pager page={page} onPage={turnTo} what={label} of={count} busy={loadingMore} />
         {more && onLoadMore && (
           <div className="ev-load">
             <span>{total === null ? 'There are more that are not loaded yet.' : `${rows.length.toLocaleString('en-US')} of ${total.toLocaleString('en-US')} are loaded.`} Find and sort use only what is loaded.</span>
@@ -413,7 +423,7 @@ export default function EvidenceList({
           </div>
         )}
         {footer}
-        <span role="status" className="sr-only" data-ev-said="">{ready ? `${count}${way ? `, sorted by ${sortBy.label}, ${way}` : ''}. ${said}` : ''}</span>
+        <span role="status" className="sr-only" data-ev-said="">{ready ? `${label}: ${count}${way ? `, sorted by ${sortBy.label}, ${way}` : ''}. ${said}` : ''}</span>
       </section>
       {renderDetail && (
         <section className="ev-detail" aria-label={picked ? `${picked.title} details` : 'Details'} onClickCapture={onLinkClick}

@@ -1,4 +1,5 @@
 import { test, expect } from './fixtures';
+import { range } from './pager';
 
 // Network and DNS additions (2026-11-17), each pinned against the old code:
 //  1. "Show unused networks" on the Network table: IPv4 /30 or larger with
@@ -64,28 +65,33 @@ test('Show unused networks pages through every unused network in the tenant, not
   await box.click();
   await expect(page).toHaveURL(/unused=1/);
   const rows = table(page).locator('tbody tr');
-  await expect(table(page)).toContainText('Page 1');
-  await expect(rows).toHaveCount(50);
+  await expect(range(table(page))).toHaveText('1 to 10 of 47,661 unused networks');
+  await expect(rows).toHaveCount(10);
   await expect(rows.first()).toContainText('10.50.0.0');
   // The loaded networks are not what is listed: 10.0.0.0 is unused and loaded.
   await expect(rows.filter({ hasText: '10.0.0.0/' })).toHaveCount(0);
   await expect(table(page)).toContainText('47,661 unused across all networks');
-  await expect(table(page)).toContainText('The filter looks at this page only');
+  await expect(table(page)).toContainText('The filter looks at networks 1 to 50 only');
   await expect(table(page)).toContainText('/31, /32 and IPv6 networks were not checked');
-  await expect(table(page).getByRole('textbox', { name: 'Filter this page' })).toBeVisible();
+  await expect(table(page).getByRole('textbox', { name: 'Filter these networks' })).toBeVisible();
   await expect(table(page).getByRole('combobox')).toHaveCount(0);
   await expect(table(page).getByRole('button', { name: 'Previous' })).toBeDisabled();
 
+  // Five pages to one read of the server, then the next read.
+  for (let i = 0; i < 4; i++) await table(page).getByRole('button', { name: 'Next', exact: true }).click();
+  await expect(range(table(page))).toHaveText('41 to 50 of 47,661 unused networks');
+  await expect(rows.last()).toContainText('10.50.49.0');
+  expect(asked).toEqual(['0']);
   await table(page).getByRole('button', { name: 'Next', exact: true }).click();
-  await expect(table(page)).toContainText('Page 2');
+  await expect(range(table(page))).toHaveText('51 to 53 of 47,661 unused networks');
   await expect(rows).toHaveCount(3);
   await expect(rows.first()).toContainText('10.51.0.0');
   await expect(table(page).getByRole('button', { name: 'Next', exact: true })).toBeDisabled();
   expect(asked).toEqual(['0', '50']);
 
   await table(page).getByRole('button', { name: 'Previous' }).click();
-  await expect(table(page)).toContainText('Page 1');
-  await expect(rows.first()).toContainText('10.50.0.0');
+  await expect(range(table(page))).toHaveText('41 to 50 of 47,661 unused networks');
+  await expect(rows.first()).toContainText('10.50.40.0');
 
   // Back to every network: the table of loaded networks returns, filter and all.
   await table(page).getByRole('link', { name: 'Show all networks' }).click();

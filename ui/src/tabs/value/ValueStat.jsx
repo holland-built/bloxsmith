@@ -1,4 +1,4 @@
-import ScrollBox from '../../components/ScrollBox.jsx'
+import { Paged } from '../../components/ListParts.jsx'
 import FigureMissed from './FigureMissed.jsx'
 
 // One number on the Value page: the figure, what it is, and any note under it.
@@ -19,7 +19,7 @@ export default function ValueStat({ s, onRetry }) {
         <dd>
           <details>
             <summary>Each server ({s.hosts.length})</summary>
-            <ScrollBox label="Scrollable list of servers" className="max-h-[320px]"><ul>{s.hosts.map((h) => <li key={h.name}>{h.name}: {h.text}</li>)}</ul></ScrollBox>
+            <Paged rows={s.hosts} what="servers" narrowed={s.key}>{(rows) => <ul>{rows.map((h) => <li key={h.name}>{h.name}: {h.text}</li>)}</ul>}</Paged>
           </details>
         </dd>
       )}

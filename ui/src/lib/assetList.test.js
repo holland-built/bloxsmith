@@ -1,14 +1,19 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { emptyWords, licenceLine, listCount, listLine, resultGroups, tooManyLine, unknownLine } from './assetList.js'
+import { DEVICE_ROWS, devicePage, emptyWords, licenceLine, listLine, PAGE_SIZE, resultGroups, tooManyLine, unknownLine } from './assetList.js'
 
-test('B: the count says what is on screen of what there is, and never "of 0" for a total nobody counted', () => {
-  assert.equal(listCount({ shown: 25, total: 2375, more: true }), '25 of 2,375')
-  assert.equal(listCount({ page: 1, shown: 25, total: 130 }), '51–75 of 130')
-  assert.equal(listCount({ page: 2, shown: 1, total: 101 }), '101–101 of 101')
-  assert.equal(listCount({ shown: 50, total: null, more: true }), '50, more not counted')
-  assert.equal(listCount({ shown: 3, total: null }), '3')
-  assert.equal(listCount({ shown: 0, total: 0 }), '')
+test('B: ten devices to a page, five pages to one read of the server, and Next while there are more', () => {
+  const read = Array.from({ length: 50 }, (_, i) => i)
+  const says = (rows, page, more) => { const p = devicePage(rows, page, more); return [p.from, p.to, p.next, p.rows[0]] }
+  assert.deepEqual(says(read, 0, { total: 130, more: true }), [1, 10, true, 0])
+  assert.deepEqual(says(read, 4, { total: 130, more: true }), [41, 50, true, 40])
+  assert.deepEqual(says(read, 5, { total: 130, more: true }), [51, 60, true, 0])
+  assert.deepEqual(says(read, 4, { total: 50 }), [41, 50, false, 40])
+  assert.deepEqual(says(read, 4, { total: null, more: true }), [41, 50, true, 40])
+  assert.deepEqual(says(read.slice(0, 1), 10, { total: 101 }), [101, 101, false, 0])
+  // Fewer devices after a refresh: the last page there is.
+  assert.deepEqual(says(read.slice(0, 12), 4, { total: 12 }), [11, 12, false, 10])
+  assert.equal(PAGE_SIZE % DEVICE_ROWS, 0)
 })
 
 test('A: the line under the name says every way the list is narrowed', () => {

@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { authFetch } from '../lib/authFetch.js'
 import { nameView, summarize, visibleNames, fixText, inSystem, riskWord } from '../lib/protectedNamesComparison.js'
+import { pageOf } from '../lib/evidenceRows.js'
+import { Pager } from '../components/ListParts.jsx'
 import EvidenceList, { StatusTag } from '../components/EvidenceList.jsx'
 import './ProtectedNamesComparison.css'
 import Select from '../components/ax/Select.jsx'
 import '../components/ax/choices.css'
 
 const URL_DNS = '/api/protected-names/comparison'
-const CAP = 50
 // A name with a record is one to verify, not a fault, so neither its risk nor
 // its record count is coloured (UX round 5). Amber is for a check that failed.
 const SERIOUS = ['Critical', 'High']
@@ -21,13 +22,14 @@ const dhcpRow = (hit, i) => ({
 })
 
 function Places({ rows }) {
-  const [all, setAll] = useState(false)
+  const [asked, setPage] = useState(0)
   if (!rows.length) return null
-  return <>
+  const page = pageOf(rows, asked)
+  return <div>
     <table><thead><tr><th scope="col">Found in</th><th scope="col">Zone</th><th scope="col">Value</th></tr></thead>
-      <tbody>{(all ? rows : rows.slice(0, CAP)).map(row => <tr key={row.key}><td>{row.where}</td><td>{row.zone}</td><td>{row.value}</td></tr>)}</tbody></table>
-    {!all && rows.length > CAP && <button type="button" onClick={() => setAll(true)}>Show all {rows.length}</button>}
-  </>
+      <tbody>{page.rows.map(row => <tr key={row.key}><td>{row.where}</td><td>{row.zone}</td><td>{row.value}</td></tr>)}</tbody></table>
+    <Pager page={page} onPage={setPage} what="places" of={`${rows.length.toLocaleString('en-US')} places`} />
+  </div>
 }
 
 // The risk and the two answers stay apart: how bad the name is, whether a DNS

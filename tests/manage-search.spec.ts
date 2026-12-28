@@ -1,5 +1,6 @@
 import { pickOption } from './pick-option';
 import { test, expect } from './fixtures';
+import { forward, next, previous, range } from './pager';
 import { installBaselineWorld, openTask, recordItem } from './page-fixtures';
 
 // Manage Records and Manage Addresses used to show the first 200 rows with no
@@ -33,12 +34,13 @@ test('a record past the first 200 can be shown, re-checked and deleted', async (
   await page.goto('/#selfservice');
   const card = await openTask(page, 'records');
   await pickOption(card.locator('select'), ZONE.id);
-  // 25 on screen at a time (UX round 5, B 1); past the 200 read, the next 200 are read.
-  await expect(card.getByText('Showing 25 of 300 records')).toBeVisible();
-  for (let shown = 25; shown < 300; shown += 25) await card.getByRole('button', { name: 'Show 25 more' }).click();
+  // 12 to a page; past the 200 read, the next 200 are read.
+  await expect(range(card)).toHaveText('1 to 12 of 300 records');
+  await forward(card, 24);
+  await expect(range(card)).toHaveText('289 to 300 of 300 records');
+  await expect(next(card)).toBeDisabled();
+  for (let i = 0; i < 4; i++) await previous(card).click();
   await expect(card.getByText('10.0.1.0', { exact: true })).toBeVisible();
-  await expect(card.getByText('Showing 300 of 300 records')).toBeVisible();
-  await expect(card.getByRole('button', { name: 'Show 25 more' })).toHaveCount(0);
   expect(seen.filter((u) => u.searchParams.get('_offset')).map((u) => u.searchParams.get('_offset'))).toEqual(['200']);
 
   const row = card.locator('[data-record-row]').filter({ hasText: '10.0.1.0' });

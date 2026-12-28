@@ -139,11 +139,11 @@ test('a site with more networks than one page says so and loads the rest', async
   const offsets = await pagedItem(page, 'site');
   await page.goto('/#dossier?kind=site&q=big-site');
   const item = page.locator('[data-item-page="site"]');
-  await expect(item.locator('[data-ev-count]')).toHaveText('2 of 2 loaded, 3 in all');
+  await expect(item.locator('[data-ev-count]')).toHaveText('2 loaded, 3 in all');
   await expect(item.locator('[data-item-networks] [data-ev-row]')).toHaveCount(2);
   await item.getByRole('button', { name: 'Load more' }).click();
   await expect(item.locator('[data-item-networks] [data-ev-row] .ev-name')).toHaveText(['10.9.1.0/24', '10.9.2.0/24', '10.9.3.0/24']);
-  await expect(item.locator('[data-ev-count]')).toHaveText('3 of 3');
+  await expect(item.locator('[data-ev-count]')).toHaveText('3');
   await expect(item.getByRole('button', { name: 'Load more' })).toHaveCount(0);
   expect(offsets).toEqual(['', '2']);
 });
@@ -152,7 +152,7 @@ test('the chooser says it is cut off and loads the rest', async ({ page }) => {
   await pagedItem(page, 'network');
   await page.goto('/#dossier?kind=network&q=10.9.0.0/16');
   const chooser = page.locator('[data-item-chooser]');
-  await expect(chooser.locator('[data-ev-count]')).toHaveText('2 of 2 loaded, 3 in all');
+  await expect(chooser.locator('[data-ev-count]')).toHaveText('2 loaded, 3 in all');
   await expect(chooser.getByRole('link')).toHaveCount(2);
   await chooser.getByRole('button', { name: 'Load more' }).click();
   await expect(chooser.getByRole('link')).toHaveCount(3);

@@ -3,6 +3,7 @@ import { abortAfter, failureText } from '../lib/api.js'
 import { FIELD_CLS } from './ui.jsx'
 import Select from './ax/Select.jsx'
 import Button from './ax/Button.jsx'
+import { Paged } from './ListParts.jsx'
 
 // "Compare views" on the DNS tab: one zone name that lives in two or more DNS
 // views, read record by record from two of them, and what differs. Read-only.
@@ -12,8 +13,6 @@ import Button from './ax/Button.jsx'
 // Loaded on demand from ZoneList.jsx, so the DNS tab costs nothing extra until the
 // button is pressed.
 
-// The most rows each list draws; the rest are counted, not dropped silently.
-const LIST_CAP = 200
 // Two zones of up to 50,000 records each can take a while to read.
 const COMPARE_TIMEOUT_MS = 120000
 
@@ -128,20 +127,16 @@ export default function ZoneCompare({ zones, start, onClose }) {
 
 const ttlText = (v) => (v == null || v === '' ? '—' : String(v))
 
-function Shown({ total }) {
-  return total > LIST_CAP ? <p className="text-note text-muted">Showing the first {LIST_CAP.toLocaleString()} of {total.toLocaleString()}.</p> : null
-}
-
 function RecordList({ title, rows }) {
   if (!rows.length) return null
   return (
     <div className="mt-3">
       <h3 className="text-copy font-medium">{title}</h3>
-      <div className="overflow-x-auto max-h-[320px] overflow-y-auto">
+      <Paged rows={rows} what={`records o${title.slice(1)}`}>{(on) => <div className="overflow-x-auto">
         <table aria-label={title} className="w-full border-collapse text-copy">
           <thead><tr><th className={TH}>Name</th><th className={TH}>Type</th><th className={TH}>Value</th><th className={TH}>TTL</th></tr></thead>
           <tbody>
-            {rows.slice(0, LIST_CAP).map((x, i) => (
+            {on.map((x, i) => (
               <tr key={i}>
                 <td className={`${TD} font-mono`}>{x.name}</td><td className={TD}>{x.type}</td>
                 <td className={`${TD} font-mono break-all`}>{x.data}</td><td className={`${TD} tabular-nums`}>{ttlText(x.ttl)}</td>
@@ -149,8 +144,7 @@ function RecordList({ title, rows }) {
             ))}
           </tbody>
         </table>
-      </div>
-      <Shown total={rows.length} />
+      </div>}</Paged>
     </div>
   )
 }
@@ -161,11 +155,11 @@ function DiffList({ rows, names }) {
   return (
     <div className="mt-3">
       <h3 className="text-copy font-medium">Different</h3>
-      <div className="overflow-x-auto max-h-[320px] overflow-y-auto">
+      <Paged rows={rows} what="names and types that differ">{(on) => <div className="overflow-x-auto">
         <table aria-label="Different" className="w-full border-collapse text-copy">
           <thead><tr><th className={TH}>Name</th><th className={TH}>Type</th><th className={TH}>What differs</th><th className={TH}>{names.a}</th><th className={TH}>{names.b}</th></tr></thead>
           <tbody>
-            {rows.slice(0, LIST_CAP).map((x, i) => (
+            {on.map((x, i) => (
               <tr key={i}>
                 <td className={`${TD} font-mono`}>{x.name}</td><td className={TD}>{x.type}</td>
                 <td className={TD}>{x.what === 'ttl' ? 'Cache time (TTL)' : 'Value'}</td>
@@ -175,8 +169,7 @@ function DiffList({ rows, names }) {
             ))}
           </tbody>
         </table>
-      </div>
-      <Shown total={rows.length} />
+      </div>}</Paged>
     </div>
   )
 }

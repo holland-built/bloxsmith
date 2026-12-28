@@ -22,6 +22,8 @@ import { DataTable } from '../components/DataTable.jsx'
 import { fmtShortDay } from '../lib/chartFormat.js'
 import Chart, { ChartLoading } from '../components/Chart.jsx'
 import { unfinishedBucket } from '../charts/unfinished.js'
+import { howLong, startWords } from '../lib/dates.js'
+import { useTick } from './overview/useTick.js'
 import { MACHINE_TEXT } from '../lib/machineText.js'
 import { categoryWord, plainMessage, subjectName } from '../lib/plainWords.js'
 import { Drawer } from '../components/ax/Dialog.jsx'
@@ -55,16 +57,6 @@ function mcpSeverity(row) {
   const p = String(row?.priority || '').toLowerCase()
   // One with no priority is not a low one: it says so.
   return PRIORITY_TO_SEVERITY[p] || p || 'not recorded'
-}
-
-function ageLabel(epoch) {
-  const t = Number(epoch)
-  if (!t) return '—'
-  const secs = Math.max(0, Date.now() / 1000 - t)
-  if (secs < 60) return `${Math.floor(secs)}s`
-  if (secs < 3600) return `${Math.floor(secs / 60)}m`
-  if (secs < 86400) return `${Math.floor(secs / 3600)}h`
-  return `${Math.floor(secs / 86400)}d`
 }
 
 const SEV_PILL = { critical: 'crit', high: 'crit', medium: 'warn' }
@@ -440,6 +432,7 @@ function subjectLink(s) {
 }
 
 function IncidentsTable({ signals, signalsTotal, signalsTruncated, loading, error, degraded, meta = {}, category, onCategory, severity, onSeverity, acks, onToggleAck, onClearAcks, panelId }) {
+  useTick()
   const [confirmClear, setConfirmClear] = useState(false)
   const { COLORS } = useChartTheme()
   const [filter, setFilter] = useState('')
@@ -498,11 +491,11 @@ function IncidentsTable({ signals, signalsTotal, signalsTruncated, loading, erro
       mono: true,
       sortable: true,
       comparator: (a, b) => (Number(a.detected_at) || 0) - (Number(b.detected_at) || 0),
-      // first_seen_unknown (store.go's degraded StampFirstSeen branch) means
+      // first_seen_unknown (stampSignals in first_seen.go) means
       // detected_at was deliberately never stamped — rendering a computed age
       // here would print a confident-looking "0s"/"—" for a value that is
       // genuinely unknown, not zero.
-      render: (v, s) => (s.first_seen_unknown ? 'unknown' : ageLabel(v)),
+      render: (v, s) => (s.first_seen_unknown ? 'unknown' : !v ? '—' : <span title={`First seen ${startWords(v * 1000)}`}>{howLong(Date.now() / 1000 - v)}</span>),
     },
   ]
 
@@ -570,8 +563,9 @@ function IncidentsTable({ signals, signalsTotal, signalsTruncated, loading, erro
           {rows.length > 0 && <DataTable
             rows={rows}
             columns={columns}
-            maxHeight={420}
-            rowCap={150}
+            what="incidents"
+            of={signalsTruncated ? `${rows.length.toLocaleString()} loaded incidents` : undefined}
+            narrowed={[filter, category, severity].join('|')}
             rowKey={(s) => ackKey(s)}
             rowStyle={(s) => ({ opacity: acks[ackKey(s)] ? 0.45 : 1 })}
           />}
@@ -685,7 +679,7 @@ function SocQueue({ rows, loading, error, unavailable, reason, onRetry, statusRe
           {changes && <ReadOnlyNote ro={ro} what={modern ? 'Status changes are off.' : 'Resolve and Reopen are off.'} />}
           {statusReview.closedWhy && <p role="status" className="text-note text-warn mb-2">{statusReview.closedWhy} Nothing was sent. Review it again.</p>}
           {changes && gate.box}
-          <DataTable rows={ordered} columns={columns} maxHeight={420} rowCap={150} rowKey={(r, i) => `${r.id ?? r.display_id ?? ''}|${i}`} />
+          <DataTable rows={ordered} columns={columns} what="suggested actions" rowKey={(r, i) => `${r.id ?? r.display_id ?? ''}|${i}`} />
           {openActionId != null && <ActionDetailDrawer actionId={openActionId} onClose={() => onOpenAction(null)} />}
         </>
       )}

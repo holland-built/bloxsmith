@@ -3,16 +3,15 @@
 // ---------------------------------------------------------------------------
 // NO TABLE MAY BE CAPPED WHERE NOTHING CAN SAY SO.
 //
-// DataTable prints "showing N of M — filter to narrow" when it is handed more
-// rows than its rowCap. That footer is this repo's answer to a truncated table
-// and it has one blind spot that is invisible from inside DataTable: IT CAN
-// ONLY COUNT THE ROWS IT IS GIVEN. Cut the list before handing it over and
-// DataTable sees a short list, correctly reports no truncation, and the rows
-// dropped upstream leave no trace anywhere on the page.
+// DataTable shows every row it is handed, a page at a time, and says how many
+// there are ("1 to 12 of 160 leases"). That count has one blind spot that is
+// invisible from inside DataTable: IT CAN ONLY COUNT THE ROWS IT IS GIVEN. Cut
+// the list before handing it over and DataTable counts a short list, and the
+// rows dropped upstream leave no trace anywhere on the page.
 //
 // v3.67.4 fixed two panels shaped exactly like that. Measured on the live
 // tenant before that release: "Which Networks Run Out First?" ran
-// `sorted.slice(0, 20)` and passed the 20 to a DataTable whose rowCap was 150,
+// `sorted.slice(0, 20)` and passed the 20 to a DataTable,
 // so 440 of 460 eligible subnets were missing with nothing on screen admitting
 // it — under a filter box and a site selector whose whole purpose is to narrow
 // a set the reader could not see the size of.
@@ -27,8 +26,7 @@
 // THE RULE, AND WHY IT IS NOT "NEVER SLICE".
 //
 // An upstream cap is perfectly correct when the panel states its own
-// denominator — Overview's "top 12 of N subnets" does exactly that, and so does
-// the DNSSEC panel below. A blanket ban would fire on correct code, which is
+// denominator, or says it is a ranking (Overview's "top 12 of N subnets"). A blanket ban would fire on correct code, which is
 // precisely why capLabels.test.js named two panels instead of writing a rule.
 //
 // So the rule is: a table whose rows were cut before DataTable saw them must be
@@ -70,15 +68,11 @@ const SCAN_DIRS = ['tabs', 'components']
 // screen. Add an entry only after checking the panel actually renders one.
 const DECLARED_CAPS = [
   {
-    file: 'tabs/Dns.jsx',
-    fn: 'DnssecHealth',
-    why:
-      'Ranks the worst unsigned zones and draws DNSSEC_CAP of them. It prints ' +
-      'dnssecPanelLabel(unsigned.length, DNSSEC_CAP) in its Card `right` slot, ' +
-      'so the count it is showing and the count it matched are both on screen. ' +
-      'Its own comment records that this panel used to say "worst 150" over a ' +
-      'set that was not 150.',
-    label: /dnssecPanelLabel\(unsigned\.length, DNSSEC_CAP\)/,
+    file: 'tabs/Daily.jsx',
+    fn: 'TopCapacityRisks',
+    why: 'A ranking of ten, and the panel says "top 10" beside its title. Every network is in the list on Addresses.',
+    // The scanner blanks the words themselves; tests/ux-round5b.spec.ts reads them on the page.
+    label: /<span>\{cut \? '\s*' : '\s*'\}<\/span>/,
   },
 ]
 
@@ -198,8 +192,8 @@ test('no DataTable is handed rows that were already cut, unless its panel prints
           if (!declared) {
             findings.push(
               `${rel} ${block.name}: rows={${expr}} is cut before DataTable sees it, and this panel is ` +
-                'not in DECLARED_CAPS. Either hand DataTable the full set and let its rowCap do the ' +
-                'capping (it prints "showing N of M"), or print a denominator and declare it.',
+                'not in DECLARED_CAPS. Either hand DataTable the full set, ' +
+                'which it shows in pages, or print a denominator and declare it.',
             )
             continue
           }
@@ -237,7 +231,7 @@ test('the scanner actually detects the shape it is looking for', () => {
 function Panel() {
   const sorted = useMemo(() => sortRows(filtered), [filtered])
   const top20 = sorted.slice(0, 20)
-  return <DataTable rows={top20} columns={columns} rowCap={150} />
+  return <DataTable rows={top20} columns={columns} />
 }`
   const twoHops = `
 function Panel() {
@@ -249,13 +243,13 @@ function Panel() {
 function Panel() {
   const sorted = useMemo(() => sortRows(filtered), [filtered])
   const tableRows = sorted.map((r) => ({ ...r }))
-  return <DataTable rows={tableRows} columns={columns} rowCap={150} />
+  return <DataTable rows={tableRows} columns={columns} />
 }`
   const inAComment = `
 function Panel() {
   // This used to be \`sorted.slice(0, 20)\`, which was the bug.
   const tableRows = sorted.map((r) => ({ ...r }))
-  return <DataTable rows={tableRows} columns={columns} rowCap={150} />
+  return <DataTable rows={tableRows} columns={columns} />
 }`
 
   const check = (src, ident) => tracesToSlice(functionBlocks(stripComments(src))[0].body, ident)

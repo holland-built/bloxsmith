@@ -68,7 +68,7 @@ func parseOnly(raw string) (only []string, unknown []string) {
 
 func (d *Deps) hubHealth(w http.ResponseWriter, r *http.Request) {
 	defer d.recover500(w, r, "/api/hub/health")
-	d.json(w, r, 200, d.dash(r).FetchHubHealth())
+	d.json(w, r, 200, d.stampHealth(r, d.dash(r).FetchHubHealth()))
 }
 
 func (d *Deps) hubSecurity(w http.ResponseWriter, r *http.Request) {
