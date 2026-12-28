@@ -581,6 +581,7 @@ export function ManageRecordsPanel({ start = {}, ro = false, zone: own, made = 0
   }
 
   function closeEdit() {
+    fromRecord.current = null
     closePreview()
     setEditingId(null); setConflict(false)
   }
@@ -593,6 +594,7 @@ export function ManageRecordsPanel({ start = {}, ro = false, zone: own, made = 0
   // Edit is one press, then typing: the value is ready to type over.
   const valueBox = useRef(null)
   function pressEdit(row) {
+    fromRecord.current = null
     flushSync(() => startEdit(row))
     valueBox.current?.querySelector('input')?.select()
   }
@@ -611,15 +613,19 @@ export function ManageRecordsPanel({ start = {}, ro = false, zone: own, made = 0
   }
 
   // A record page knows the zone name and view. Use the picker's id only
-  // for one matching zone, and open only the record with the same id.
+  // for one matching zone, and open only the record with the same id. Somebody
+  // who opens a form, picks a zone or searches first is not interrupted by it.
   const fromRecord = useRef(start.record_id)
+  const lookedAt = useRef(0) // how many records there were when more were asked for
   const editFromLink = useEffectEvent(startEdit)
   const openPage = useEffectEvent(pages.openRow)
-  // Looks through every record read so far, then reads on.
+  // Looks through every record read so far, then reads on, until a read adds none.
   const findRecord = useEffectEvent(() => {
     const row = records.find((r) => r.id === fromRecord.current)
-    if (!row && list.canMore && !paged.extra.error && !editingId) { if (!paged.extra.busy) list.more(); return }
+    if (!row && paged.extra.busy) return
+    if (!row && list.canMore && !paged.extra.error && lookedAt.current !== records.length) { lookedAt.current = records.length; list.more(); return }
     fromRecord.current = null
+    if (!row && !paged.extra.error) setDeleteError('That record was not found. It may have been deleted.')
     if (row && EDITABLE_RTYPES.includes(row.type)) { openPage(row.id); editFromLink(row) }
   })
   useEffect(() => {
@@ -919,7 +925,7 @@ export function ManageRecordsPanel({ start = {}, ro = false, zone: own, made = 0
             aria-label="Find a record"
             placeholder="Find a record by name or value"
             value={search.text}
-            onChange={(e) => search.setText(e.target.value)}
+            onChange={(e) => { fromRecord.current = null; search.setText(e.target.value) }}
           />
       )}
     </div>
