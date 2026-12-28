@@ -138,6 +138,8 @@ License use shows tokens used per pool from the latest readings in the last 7 da
 | Overview | License use | Infoblox's V1 token use records | No | it reads the newest value per group in each pool; purchased amounts are unavailable |
 <!-- panel-sources:end -->
 
+<a id="how-do-i-work-through-incidents"></a>
+
 ### How do I do a morning check?
 
 1. Read New since yesterday. It says so when something could not be checked.
