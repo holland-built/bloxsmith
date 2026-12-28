@@ -23,11 +23,19 @@ func accountCheckRows() []map[string]any {
 		r["resource_type"], r["created_at"] = resource, now
 		return r
 	}
+	act := func(action, resource string) map[string]any {
+		r := mk("someone@example.com", resource)
+		r["action"] = action
+		return r
+	}
 	return []map[string]any{
 		mk("someone@example.com", "Validateaccount API"),
 		mk("someone@example.com", "subnet"),
 		mk("someone@example.com", "validateaccount"),
 		real("someone@example.com"),
+		act("IMPERSONATE", "sessions"),
+		act("READAPPLIANCEINVENTORY", "dnsfirewallapi"),
+		act("DELETE", "sessions"),
 		mk("service.dhcp", "Validateaccount API"),
 		mk("service.dhcp", "subnet"),
 	}
@@ -36,20 +44,20 @@ func accountCheckRows() []map[string]any {
 func TestAuditPeopleLeavesOutAccountChecks(t *testing.T) {
 	s, _ := auditLog(t, accountCheckRows(), -1)
 	rows := auditRows(s.CSPAudit("", "people", "", ""))
-	if len(rows) != 1 || rows[0]["resource"] != "subnet" {
-		t.Fatalf("people rows = %v, want only the subnet change", rows)
+	if len(rows) != 2 || rows[0]["resource"] != "subnet" || rows[1]["action"] != "DELETE" {
+		t.Fatalf("people rows = %v, want the subnet change and the deleted session", rows)
 	}
 	// The raw Portal audit keeps them.
-	if all := auditRows(s.CSPAudit("", "", "", "")); len(all) != 6 {
-		t.Fatalf("raw audit rows = %d, want 6", len(all))
+	if all := auditRows(s.CSPAudit("", "", "", "")); len(all) != 9 {
+		t.Fatalf("raw audit rows = %d, want 9", len(all))
 	}
 }
 
 func TestCSPAuditCountLeavesOutAccountChecks(t *testing.T) {
 	s, _ := auditLog(t, accountCheckRows(), -1)
 	out := s.CSPAuditCount(context.Background(), time.Now())
-	if out["status"] != "ok" || out["total"] != 2 || out["people"] != 1 || out["complete"] != true {
-		t.Fatalf("got %v, want total 2 and people 1", out)
+	if out["status"] != "ok" || out["total"] != 3 || out["people"] != 2 || out["complete"] != true {
+		t.Fatalf("got %v, want total 3 and people 2", out)
 	}
 }
 

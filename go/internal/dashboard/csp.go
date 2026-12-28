@@ -1272,6 +1272,9 @@ func (s *Service) auditPeople(filter string) map[string]any {
 		"truncated": damaged || len(raw) >= auditCountPage, "status": "ok"}
 	if damaged {
 		out["partial"] = true
+	} else if len(raw) > 0 {
+		// How far back the read went, counting the rows left out above.
+		out["oldest"] = getStr(asMap(raw[len(raw)-1])["created_at"])
 	}
 	return out
 }

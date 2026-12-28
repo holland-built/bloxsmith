@@ -556,10 +556,12 @@ export function midnightOf(nowMs) {
  * Whether one read holds every change since `midnightMs`. Either it is whole
  * and was asked for from midnight or earlier (`sinceMs`), or it was cut off at
  * its row limit but its oldest change is from before midnight. A read made
- * (`readMs`) before midnight holds nothing of today.
+ * (`readMs`) before midnight holds nothing of today. `page.oldest` is the
+ * oldest entry the server read, which can be one it left out of the rows.
  */
 export function reachesMidnight(page, { sinceMs, midnightMs, readMs = midnightMs, cap = ROW_CAP } = {}) {
   if (!(readMs >= midnightMs)) return false
   if (sinceMs <= midnightMs && historyFeed({ page, cap }).complete) return true
-  return unbroken(page) && page.rows.length > 0 && tsMs(page.rows.at(-1)) < midnightMs
+  const oldest = validTime(page?.oldest) ? page.oldest : page?.rows?.at?.(-1)?.ts
+  return unbroken(page) && Date.parse(oldest) < midnightMs
 }

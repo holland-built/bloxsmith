@@ -818,6 +818,12 @@ test('a read covers today only when it is shown to reach midnight', () => {
   assert.equal(reachesMidnight(page([MID + H, MID - H], { truncated: true, partial: true }), day), false)
   assert.equal(reachesMidnight({ status: 'error', rows: [], count: 0, truncated: false }, day), false)
   assert.equal(reachesMidnight(null, day), false)
+  // The server left out older entries that are not changes, and says how far back it read.
+  const oldest = new Date(MID - H).toISOString()
+  assert.equal(reachesMidnight({ ...page([MID + H], { truncated: true }), oldest }, day), true)
+  assert.equal(reachesMidnight({ ...page([], { truncated: true }), oldest }, day), true)
+  assert.equal(reachesMidnight(page([], { truncated: true }), day), false)
+  assert.equal(reachesMidnight({ ...page([MID + H], { truncated: true }), oldest: new Date(MID + H / 2).toISOString() }, day), false)
   // The same change twice: the answer is not what it says, so it proves nothing.
   const twice = page([MID + H, MID + H, MID - H], { truncated: true })
   twice.rows[1].id = twice.rows[0].id
