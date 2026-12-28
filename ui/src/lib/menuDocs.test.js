@@ -26,7 +26,7 @@ test('Help says which pages stand in each part, by the names on screen, and what
   const top = docs.slice(0, docs.indexOf('### Preview and changes'))
   assert.ok(top.includes('Overview, DNS, Addresses, Servers, Security and History'))
   assert.ok(top.includes('Devices, Reports, Ask AI and Risky names'))
-  for (const name of ['Morning review', 'Made in Bloxsmith', 'Deleted', 'Audit log', 'Practice']) assert.ok(top.includes(name), name)
+  for (const name of ['Made in Bloxsmith', 'Deleted', 'Audit log', 'Practice']) assert.ok(top.includes(name), name)
   for (const words of ['The top bar', 'Account and Settings', 'tabs along the top', 'Open an item from search', 'The line at the bottom', 'computer screen, not a phone']) assert.ok(top.includes(words), words)
   assert.doesNotMatch(docs + read('../../../README.md') + read('../../../docs/GETTING_STARTED.md'), /Novice|\*\*Advanced\*\*|In Advanced|All pages/)
 })

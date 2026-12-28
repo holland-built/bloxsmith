@@ -330,7 +330,7 @@ test('"New issues" says Not checked when the sources could not be read', () => {
 // A4: an incident about subnets offers "View networks" and goes to the subnets,
 // whatever its key, as the board's rowOf already places it on IPAM.
 test('a subnet incident is opened with View networks, on the subnet list', () => {
-  const board = { board: [{ name: 'IPAM', href: '#network?minUtil=90&links=1', n: 0, issues: [{ key: 'capacity', entity: 'subnet', sev: 'warn', title: '2 subnets close to full', href: '#incidents', seen: null }] }] }
+  const board = { board: [{ name: 'IPAM', href: '#network?minUtil=90&links=1', n: 0, issues: [{ key: 'capacity', entity: 'subnet', sev: 'warn', title: '2 subnets close to full', href: null, seen: null }] }] }
   const [r] = rankProblems(board, NOW)
   assert.equal(r.action, 'View networks')
   assert.equal(r.href, '#network?minUtil=70&links=1')
@@ -389,7 +389,7 @@ const ipam = (issues) => ({ name: 'IPAM', href: '#network', n: 1, issues })
 test('each nearly full network has its own line, ranked with the networks and after an outage', () => {
   const board = boardOf([net(1, 25), net(2, 249), net(3, 240)], [
     { name: 'Hosts', href: '#infra', issues: [{ key: 'hosts-offline', sev: 'crit', title: '2 hosts not online', href: '#infra' }] },
-    ipam([{ key: 'capacity', entity: 'subnet', sev: 'crit', title: '2 subnets close to full', href: '#incidents' }]),
+    ipam([{ key: 'capacity', entity: 'subnet', sev: 'crit', title: '2 subnets close to full', href: null }]),
     { name: 'DNS', href: '#dns', issues: [{ key: 'dns-ttl-anomaly', sev: 'warn', title: 'one zone', href: '#dns' }] },
   ])
   const ranked = withNetworks(rankProblems(board, NOW), board)

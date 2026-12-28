@@ -293,7 +293,7 @@ function ServiceBoard({ board }) {
         <tbody>
           {board.board.map((b) => (
             <tr key={b.name} data-board-row={b.name}>
-              <th scope="row"><a href={b.href}>{b.name}</a></th>
+              <th scope="row">{b.href ? <a href={b.href}>{b.name}</a> : b.name}</th>
               <td>{b.measure && <div className="text-muted">{b.measure}{b.scope && ` · ${b.scope}`}</div>}<IssueList b={b} checked={board.issuesChecked[b.name]} none={board.noneLabel[b.name]} /></td>
             </tr>
           ))}

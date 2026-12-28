@@ -281,10 +281,10 @@ export function newIssuesWords({ problems, allRead, reading, nowS }) {
   return `None among dated issues. ${number(undated)} ${undated === 1 ? 'issue has' : 'issues have'} no date.`
 }
 
-// "View subnets" must open the subnets, not the incident list. 70: where the
+// A subnet problem without a link of its own opens the subnets. 70: where the
 // server starts raising subnet incidents (signals.go), as inboxRows' own link
 // for subnet-utilization does.
-const subnetHref = (r) => (r.entity === 'subnet' && r.href === '#incidents' ? { href: '#network?minUtil=70&links=1' } : {})
+const subnetHref = (r) => (r.entity === 'subnet' && !r.href ? { href: '#network?minUtil=70&links=1' } : {})
 
 /** Every open problem, worst first, each with the one action that fixes it. */
 export function rankProblems(board, nowS) {

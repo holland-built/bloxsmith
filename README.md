@@ -49,7 +49,7 @@ Jobs that change Infoblox show you a preview first and change nothing until you 
 
 | You want to | Open | Then |
 |---|---|---|
-| Check the network first thing in the morning | **Overview**, then Details → Morning review | Look for subnets running out of addresses, DNS errors and new security hits |
+| Check the network first thing in the morning | **Overview** | Read New since yesterday, then open each row under Needs a look |
 | Find a device | **Devices** | Type part of its name, address or MAC, or pick a type |
 | Reserve an IP | **Networks** | Choose **Reserve next free** on the network and review the address |
 | Add a DNS record | **DNS** | Open the zone and choose **Add record** |

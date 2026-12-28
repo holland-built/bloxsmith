@@ -121,7 +121,7 @@ export function boardFrom({ data, sec, inc, health, dns, dnsHealth, events, fetc
       scope: secOk && events.truncated ? `in the latest ${n0(countedOf(events))} events${since ? `, since ${since}` : ''}` : secOk ? (events.complete === true ? 'last hour' : 'whole window') : '' },
   ].map((b) => ({ ...b, issues: issuesFor(b.name) }))
   const other = issuesFor('Other')
-  if (other.length) board.push({ name: 'Other', href: '#incidents', state: null, measure: '', scope: '', issues: other })
+  if (other.length) board.push({ name: 'Other', href: null, state: null, measure: '', scope: '', issues: other })
 
   // The same for the threat events, which can be read while the Security service check is not.
   // A live time, because an identical reply draws nothing new but was still a read.

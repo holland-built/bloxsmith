@@ -6,7 +6,7 @@ The left menu opens Overview, DNS, Addresses, Servers, Security and History. Mor
 
 | Page | Where to look |
 |---|---|
-| Overview | Review problems at the top or expand Details and Morning review. |
+| Overview | Read what is new since yesterday, then open each row under Needs a look. |
 | DNS | Add a record from its zone's row. Edit or delete a record from its own page (search for it). |
 | Addresses | Reserve an IP or return one from its network's row. |
 | History | Switch between History, Made in Bloxsmith, Deleted and Audit log. |
@@ -138,27 +138,15 @@ License use shows tokens used per pool from the latest readings in the last 7 da
 | Overview | License use | Infoblox's V1 token use records | No | it reads the newest value per group in each pool; purchased amounts are unavailable |
 <!-- panel-sources:end -->
 
-### How do I work through incidents?
-
-1. Expand Details and open All findings.
-2. Filter by severity or category, or search for a problem.
-3. Mark a finding as Seen after you review it.
-
-Seen marks stay in this browser for 14 days. They do not close an action in Infoblox.
-
-Under Details, Suggested actions lists Infoblox actions, open ones first. Choose Change status to see the choices Infoblox allows. If the choices cannot be read, only Resolve or Reopen may be available. Review the change before sending it. You need permission to make changes. Open an action to see its status and priority in words. Infoblox does not say who owns an action. Action volume shows how many actions there were each day. The page normally refreshes every 20 seconds.
-
 ### How do I do a morning check?
 
-1. Open Details, expand Morning review and read the first line. It says what was found, and what could not be checked.
-2. Read what is new since yesterday.
-3. Open a count under Open Issues.
-4. Review the networks with the fewest free addresses. Press Used % to put the fullest first.
-5. Check servers and DNS zones that need attention.
+1. Read New since yesterday. It says so when something could not be checked.
+2. Go down Needs a look and open the rows you have not seen.
+3. Open an affected item to fix it, or choose Mark as seen.
 
-The counts follow the same rules as Overview. Overview checks services, incidents and licenses separately. The morning report compares today with the last full reading this browser kept on an earlier day. The first time, it says Nothing to compare with yet. It says Not compared when a list could not be read in full. Copy and Print include every line, also the ones a table on the screen leaves out.
+Seen marks stay in this browser for 14 days. They do not close an action in Infoblox. Under Details, Copy and Print give you everything on the page, also the lines the screen leaves out.
 
-Security, last hour shows the last hour of threat events. A count may cover a sample. The note says how many events were read. Small, nearly full network links are left out of Networks with the fewest free addresses. The page normally refreshes every 30 seconds.
+Suggested actions, also under Details, lists Infoblox actions when there are any, open ones first. Choose Change status to see the choices Infoblox allows. If the choices cannot be read, only Resolve or Reopen may be available. Review the change before sending it. You need permission to make changes. Infoblox does not say who owns an action.
 
 <a id="network"></a>
 
