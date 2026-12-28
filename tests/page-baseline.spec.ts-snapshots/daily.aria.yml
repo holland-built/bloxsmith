@@ -14,10 +14,11 @@
       - listitem:
         - link "baseline-host-c is offline":
           - /url: "#dossier?kind=server&q=baseline-host-c&id=infra%2Fhost%2Fbaseline-3"
+        - text: Not known, Infoblox gave no time
       - listitem:
         - link "3 critical or high security events in the last hour":
           - /url: "#security?severity=high"
-        - text: 2 hours, since at least 10:00 AM
+        - text: oldest 10:00 AM
       - listitem:
         - link "10.30.0.0/24 is nearly full":
           - /url: "#dossier?kind=network&q=10.30.0.0%2F24&id=ipam%2Fsubnet%2Fbaseline-3"
@@ -30,7 +31,7 @@
           - /url: "#dossier?kind=zone&q=other.example.&view=baseline-view&id=dns%2Fauth_zone%2Fbaseline-2"
         - text: 1 hour, first seen 11:00 AM
       - listitem:
-        - link "1 device sync failing, 1 partly working":
+        - 'link "2 device syncs: 1 failing, 1 partly working"':
           - /url: "#assets?tab=connections"
       - listitem:
         - 'link "DHCP services: 1 of 2 up"':

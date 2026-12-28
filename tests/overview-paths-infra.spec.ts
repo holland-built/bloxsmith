@@ -98,7 +98,7 @@ test('each Overview problem opens its own item or filtered list', async ({ page 
     ['10.20.0.0/24', '#dossier?kind=network&q=10.20.0.0%2F24&id=ipam%2Fsubnet%2Fbaseline-2'],
     ['other.example', '#dossier?kind=zone&q=other.example.&view=baseline-view&id=dns%2Fauth_zone%2Fbaseline-2'],
     // The baseline's high setup problem is the offline host above, so it has no line of its own.
-    ['1 device sync failing', '#assets?tab=connections'],
+    ['2 device syncs: 1 failing, 1 partly working', '#assets?tab=connections'],
   ];
   for (const [name, address] of destinations) {
     await page.goto('/#overview');

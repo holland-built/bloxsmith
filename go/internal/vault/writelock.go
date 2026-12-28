@@ -42,8 +42,8 @@ import (
 // nothing to do with permission.
 //
 // So the identity is the pair, written "<vault tenant>/<csp account>", with "-"
-// for "no switch in force — the key's own home account". It is opaque: nothing
-// parses it, it is only ever compared.
+// for "no switch in force — the key's own home account". It is opaque: only
+// SwitchedAccount takes it apart, everything else compares it whole.
 //
 // HONEST SCOPE. This stops a mistake and it stops the UI. It is not a boundary
 // against the operator: anyone who can unlock the vault can mark a tenant
@@ -74,6 +74,16 @@ func WriteID(vaultTenant, cspAccount string) string {
 		cspAccount = NoSwitch
 	}
 	return vaultTenant + "/" + cspAccount
+}
+
+// SwitchedAccount is the Portal account a WriteID says was switched to, or ""
+// when no switch is in force.
+func SwitchedAccount(id string) string {
+	_, account, _ := strings.Cut(id, "/")
+	if account == NoSwitch {
+		return ""
+	}
+	return account
 }
 
 // ActiveTenantID returns the active vault tenant's id, or "" when none is

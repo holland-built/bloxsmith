@@ -4,7 +4,7 @@ import { PageTitle } from '../components/kit.jsx'
 import { FOCUS_RING, Skeleton } from '../components/ui.jsx'
 import { ReportFacts, ReportSection } from '../components/Report.jsx'
 import { authFetch, tokenFetch } from '../lib/authFetch.js'
-import { formatWhen, problemTimeLine, unixSeconds } from '../lib/dates.js'
+import { formatWhen, problemTimeLine, pastSeconds } from '../lib/dates.js'
 import { useGroups } from '../lib/groups.js'
 import { Paged } from '../components/ListParts.jsx'
 import { gridMembers, gridLimits, versionIssues, reportChecks, reportSummary, sectionReason, reportState } from '../lib/healthReport.js'
@@ -27,7 +27,7 @@ const SHORT_LIST = 10
 function Affected({ check }) {
   const items = Array.isArray(check.items) ? check.items : []
   const total = items.length
-  const list = rows => <ul>{rows.map((item, i) => <li key={i}>{text(item.name) || '(no name)'}{item.detail && <span className="hr-muted"> · {text(item.detail)}</span>}{item.offline_since && <span className="hr-muted"> · {problemTimeLine({ since: unixSeconds(item.offline_since) })}</span>}</li>)}</ul>
+  const list = rows => <ul>{rows.map((item, i) => <li key={i}>{text(item.name) || '(no name)'}{item.detail && <span className="hr-muted"> · {text(item.detail)}</span>}{item.offline_since && <span className="hr-muted"> · {problemTimeLine({ since: pastSeconds(item.offline_since) })}</span>}</li>)}</ul>
   if (total <= SHORT_LIST) return list(items)
   return <>
     <details className="hr-affected"><summary className={FOCUS_RING}>{total.toLocaleString('en-US')} affected<span className="hr-fold-hint"> (open to see them)</span></summary>
@@ -67,7 +67,7 @@ function MemberStatus({ status, since }) {
   return <span className="hr-warn">▲ {status}{since && ` ${since}`}</span>
 }
 const MEMBER_COLUMNS = [
-  ['Name', m => m.name], ['Role', m => m.role], ['Status', m => <MemberStatus status={m.status} since={problemTimeLine({ since: unixSeconds(m.offline_since) })} />],
+  ['Name', m => m.name], ['Role', m => m.role], ['Status', m => <MemberStatus status={m.status} since={problemTimeLine({ since: pastSeconds(m.offline_since) })} />],
   ['Version', m => m.version], ['Address', m => m.ip_address], ['Location', m => locationName(m.location)],
 ]
 

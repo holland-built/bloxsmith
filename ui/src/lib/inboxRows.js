@@ -1,4 +1,4 @@
-import { unixSeconds } from './dates.js'
+import { pastSeconds } from './dates.js'
 import { itemHref } from './itemHref.js'
 import { issueWord, plainMessage } from './plainWords.js'
 import { PROBLEM_SEV } from './severity.js'
@@ -71,6 +71,9 @@ export const serverId = (id) => (typeof id === 'string' && id.startsWith('infra/
 /** The earliest of these times (Unix seconds), or null when there is none. */
 export const oldest = (times) => { const t = Math.min(...times.map((v) => v ?? Infinity)); return Number.isFinite(t) ? t : null }
 
+/** What goes before the longest of several times: true only as far as each one is known. */
+const longestOf = (times) => (times.length < 2 ? '' : times.includes(null) ? 'longest known' : 'longest')
+
 /** "3 servers are offline". One in error may still be connected, so it is not called offline. */
 export function offlineTitle(hosts) {
   const n = hosts.length
@@ -92,16 +95,18 @@ export function attentionRows(board, problems, networks, licenses, now, extra = 
     if (href) add(rank, { key: href, href, title, sub, sev, seen, action: 'Open ' + kind, ...more })
   }
   // Offline servers are one line, longest first, so a site that is down does not
-  // push everything else off the list. One alone has its own.
-  const down = hosts.filter((h) => isOffline(h.status) && (h.name || h.ip)).map((h) => ({ h, at: unixSeconds(h.offline_since) }))
-    .sort((a, b) => (a.at ?? Infinity) - (b.at ?? Infinity))
-  const downSince = { since: down[0]?.at ?? null, seen: oldest(down.map(({ h }) => board.firstSeen?.[h.id])) }
-  if (down.length === 1) {
-    const { h } = down[0]
-    item(0, 'server', h.name || h.ip, h, offlineTitle([h]), h.ip || h.status, 'crit', downSince.seen, downSince)
-  } else if (down.length) {
-    add(0, { key: 'servers-offline', title: offlineTitle(down.map(({ h }) => h)), sub: named(down.map(({ h }) => h.name || h.ip), 4), sev: 'crit', ...downSince, longest: true,
-      href: '#infra?status=offline', action: 'Open servers' })
+  // push everything else off the list. One alone has its own. Each one's time is
+  // Infoblox's, or when Bloxsmith first saw it down, and the row says which.
+  const down = hosts.filter((h) => isOffline(h.status)).map((h) => {
+    const since = pastSeconds(h.offline_since, now), seen = board.firstSeen?.[h.id] ?? null
+    return { h, name: h.name || h.ip || 'No name', since, seen, at: since ?? seen }
+  }).sort((a, b) => (a.at ?? Infinity) - (b.at ?? Infinity))
+  if (down.length) {
+    const { h, name, since, seen } = down[0]
+    const time = { since, seen, offline: true, longest: longestOf(down.map(({ at }) => at)) }
+    const title = offlineTitle(down.map(({ h }) => h))
+    if (down.length === 1 && (h.name || h.ip)) item(0, 'server', name, h, title, h.ip || h.status, 'crit', seen, time)
+    else add(0, { key: 'servers-offline', title, sub: named(down.map(({ name }) => name), 4), sev: 'crit', ...time, href: '#infra?status=offline', action: 'Open servers' })
   }
   // Serious security events are one line, so a busy day of them does not push
   // everything else off the list. Its small line names the domains seen most.
@@ -110,10 +115,7 @@ export function attentionRows(board, problems, networks, licenses, now, extra = 
   for (const e of events) { const d = e.qname || e.threat_indicator; seen.set(d, (seen.get(d) ?? 0) + 1) }
   const top = [...seen].sort((a, b) => b[1] - a[1]).map(([d]) => d)
   const domains = top.length > 3 ? `${top.slice(0, 3).join(', ')} and ${fmt(top.length - 3)} more` : top.join(', ')
-  // From the oldest of the events counted. The read covers the last hour, so
-  // one near its start may not be the first, nor may any in a read that was cut.
-  const secSince = unixSeconds(board.events?.severe_since) ?? oldest(events.map(e => unixSeconds(e.event_time)))
-  const secTime = { since: secSince, atLeast: board.events?.truncated === true || now / 1000 - secSince > 50 * 60 }
+  const secTime = { oldest: pastSeconds(board.events?.severe_since, now), cut: board.events?.truncated === true }
   const crit = events.some(e => /critical/i.test(e.severity))
   if (events.length && !problems.some(r => r.key === 'security')) {
     add(1, { key: 'security', title: `${fmt(events.length)} critical or high security ${events.length === 1 ? 'event' : 'events'}`, sub: domains, sev: crit ? 'crit' : 'warn', high: true, ...secTime,
@@ -193,10 +195,10 @@ export function otherPageReads({ connectors, setup, insights } = {}) {
 export function otherPageRows({ connectors, setup, insights, offline = [] } = {}) {
   const rows = []
   const syncs = (state) => (connectors?.availability === 'error' ? [] : connectors?.connectors ?? []).filter((c) => c.state === state)
-  const failing = syncs('failing'), partly = syncs('partial'), counted = failing.length || partly.length
-  if (counted) rows.push({ key: 'device-syncs', sev: 'warn', failed: true, seen: oldest([...failing, ...partly].map((c) => c.first_seen)),
-    title: `${fmt(counted)} device ${counted === 1 ? 'sync' : 'syncs'} ${failing.length ? 'failing' : 'partly working'}${failing.length && partly.length ? `, ${fmt(partly.length)} partly working` : ''}`,
-    sub: named([...failing, ...partly].map((c) => c.name || c.type || 'No name')), href: '#assets?tab=connections', action: 'Open connections' })
+  const failing = syncs('failing'), partly = syncs('partial'), broken = [...failing, ...partly], counted = broken.length
+  if (counted) rows.push({ key: 'device-syncs', sev: 'warn', failed: true, seen: oldest(broken.map((c) => c.first_seen)),
+    title: `${fmt(counted)} device ${counted === 1 ? 'sync' : 'syncs'}${failing.length && partly.length ? `: ${fmt(failing.length)} failing, ${fmt(partly.length)} partly working` : failing.length ? ' failing' : ' partly working'}`,
+    sub: named(broken.map((c) => c.name || c.type || 'No name')), href: '#assets?tab=connections', action: 'Open connections' })
   // Offline hosts the inventory lists have lines of their own. The setup check's
   // line goes only when every host it names is one of them, matched by id.
   const listed = new Set(offline.map((h) => h.id).filter(Boolean))
@@ -205,7 +207,8 @@ export function otherPageRows({ connectors, setup, insights, offline = [] } = {}
   if (high.length) rows.push({ key: 'setup-high', sev: 'warn', high: true, seen: oldest(high.map((c) => setup.first_seen?.[c.id])), title: `${fmt(high.length)} high setup ${high.length === 1 ? 'problem' : 'problems'}`,
     sub: named(high.map((c) => c.title)), href: '#best-practices?severity=high', action: 'Open setup check' })
   const open = (Array.isArray(insights?.data) ? insights.data : []).filter((i) => /^critical$/i.test(i.severity ?? '') && !/closed|resolved|ignored|false/i.test(i.status ?? ''))
-  if (open.length) rows.push({ key: 'insights-critical', sev: 'crit', since: oldest(open.map((i) => unixSeconds(i.date_created))), longest: open.length > 1, title: `${fmt(open.length)} critical threat ${open.length === 1 ? 'insight' : 'insights'}`,
+  const opened = open.map((i) => pastSeconds(i.date_created))
+  if (open.length) rows.push({ key: 'insights-critical', sev: 'crit', since: oldest(opened), longest: longestOf(opened), title: `${fmt(open.length)} critical threat ${open.length === 1 ? 'insight' : 'insights'}`,
     sub: named(open.map((i) => i.name || 'No name')), href: '#security?tab=threats', action: 'Open insights' })
   return rows
 }

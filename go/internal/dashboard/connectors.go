@@ -80,6 +80,7 @@ func assembleConnectors(rows []any, err error) map[string]any {
 		state, word := connectorState(status, disabled)
 		counts[state]++
 		list = append(list, map[string]any{
+			"id":        idOf(r["id"]),
 			"name":      getStr(r["name"]),
 			"type":      getStr(r["provider_type"]),
 			"status":    status,

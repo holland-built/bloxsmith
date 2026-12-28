@@ -23,6 +23,7 @@ import { fmtShortDay } from '../lib/chartFormat.js'
 import Chart, { ChartLoading } from '../components/Chart.jsx'
 import { unfinishedBucket } from '../charts/unfinished.js'
 import { howLong, startWords } from '../lib/dates.js'
+import { useTick } from './overview/useTick.js'
 import { MACHINE_TEXT } from '../lib/machineText.js'
 import { categoryWord, plainMessage, subjectName } from '../lib/plainWords.js'
 import { Drawer } from '../components/ax/Dialog.jsx'
@@ -431,6 +432,7 @@ function subjectLink(s) {
 }
 
 function IncidentsTable({ signals, signalsTotal, signalsTruncated, loading, error, degraded, meta = {}, category, onCategory, severity, onSeverity, acks, onToggleAck, onClearAcks, panelId }) {
+  useTick()
   const [confirmClear, setConfirmClear] = useState(false)
   const { COLORS } = useChartTheme()
   const [filter, setFilter] = useState('')
@@ -489,7 +491,7 @@ function IncidentsTable({ signals, signalsTotal, signalsTruncated, loading, erro
       mono: true,
       sortable: true,
       comparator: (a, b) => (Number(a.detected_at) || 0) - (Number(b.detected_at) || 0),
-      // first_seen_unknown (store.go's degraded StampFirstSeen branch) means
+      // first_seen_unknown (stampSignals in first_seen.go) means
       // detected_at was deliberately never stamped — rendering a computed age
       // here would print a confident-looking "0s"/"—" for a value that is
       // genuinely unknown, not zero.

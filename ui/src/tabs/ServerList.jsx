@@ -11,6 +11,7 @@ import { serverState as state } from '../lib/serverState.js'
 import { pageOf } from '../lib/evidenceRows.js'
 import { picked, useListPlace, useListReturn } from '../lib/listPlace.js'
 import { filterServers, offlineTime, PLACE, serverCounts, serverRows, serversAsked, serverType, statusLine } from '../lib/serverRows.js'
+import { saysOffline } from '../lib/statusBucket.js'
 import { useLastGood } from '../lib/useKept.js'
 import { staleText } from '../lib/staleRead.js'
 import { updatedWords } from '../lib/dates.js'
@@ -27,7 +28,6 @@ const PICKS = [{ key: 'type', label: 'Type', of: (r) => r.type, word: serverType
 const blank = (v) => (v && v !== '-' ? v : '')
 
 function ReadTime({ feed }) {
-  useTick()
   const header = document.getElementById('calm-time')
   const at = feed.readAtRef?.current
   const text = feed.error ? (at ? "Couldn't refresh · " + updatedWords(at) : 'Information is unavailable') : at && updatedWords(at)
@@ -38,6 +38,7 @@ function ReadTime({ feed }) {
 // `status`, which lists only the servers in one state. `hosts` is the shared
 // read, the only one that says what type each server is.
 export default function ServerList({ panelId, hp, status = '', triage: feed, services, metrics, hosts, maintenance, via }) {
+  useTick() // the header's time and the offline times move on together
   const place = useListPlace('infra', PLACE, hp)
   // A refresh that fails keeps the servers being read, and says so.
   const good = !feed.error && ['ok', 'partial'].includes(feed.data?.status)
@@ -61,7 +62,7 @@ export default function ServerList({ panelId, hp, status = '', triage: feed, ser
   const page = pageOf(rows, place.page)
   useListReturn(hp, rows.length > 0)
   // A column no server has anything for is not drawn: blank cells read as a gap.
-  const has = { offline: every.some((r) => offlineTime(r.raw)), site: every.some((r) => r.sort.site), type: every.some((r) => r.type) }
+  const has = { offline: every.some((r) => saysOffline(r.raw.status)), site: every.some((r) => r.sort.site), type: every.some((r) => r.type) }
   const n = model.total ?? model.rows.length
   const count = loading ? 'Checking servers…' : failed ? "Couldn't read servers"
     : serverCounts(rows, { total: n, more: model.truncated })

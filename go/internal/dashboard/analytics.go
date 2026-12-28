@@ -628,7 +628,7 @@ func (s *Service) FetchHostMetrics(ctx context.Context) map[string]any {
 		})
 	}
 	mustFanOut(tasks...)
-	metrics := []any{}
+	metrics := []map[string]any{}
 	failed := false
 	for i, metricName := range metricNames {
 		rows := metricRows[i]
@@ -658,7 +658,7 @@ func (s *Service) FetchHostMetrics(ctx context.Context) map[string]any {
 	if failed {
 		log.Printf("dashboard: host metrics cube query failed (HostMetrics unavailable)")
 		return map[string]any{
-			"metrics":      []any{},
+			"metrics":      []map[string]any{},
 			"availability": "error",
 			"reason":       "Host metrics are unavailable.",
 		}

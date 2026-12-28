@@ -72,6 +72,8 @@ test('only a server that is offline has a time, and one without says so', () => 
   assert.match(offlineTime(host('a', 'offline', 0, { offline_since: ago(96 * 86400) }), NOW).small, /^since Sep 23, /)
   assert.deepEqual(offlineTime(host('a', 'offline', 0), NOW), { long: 'Not known', small: 'Infoblox gave no time' })
   assert.deepEqual(offlineTime(host('a', 'offline', 0, { offline_since: 'not a date' }), NOW), { long: 'Not known', small: 'Infoblox gave no time' })
+  // A date still to come is no time, not 0 minutes.
+  assert.equal(offlineTime(host('a', 'offline', 0, { offline_since: ago(-86400) }), NOW).long, 'Not known')
   for (const status of ['online', 'degraded', 'pending', 'unknown', 'error', 'Inactive']) assert.equal(offlineTime(host('a', status, 0), NOW), null)
 })
 

@@ -174,19 +174,10 @@ func (s *Service) HealthReport(ctx context.Context) HealthReportModel {
 	for _, raw := range hosts {
 		h := asMap(raw)
 		tags := asMap(h["tags"])
-		status := strings.ToLower(getStr(h["composite_status"]))
-		switch status {
-		case "online", "active", "offline", "inactive", "error", "degraded", "pending", "awaiting_provisioning", "stopped":
-		default:
-			status = "unknown"
+		status, since := HostState(h)
+		if status == "unknown" {
 			unknownStatus++
-		}
-		// "error" with a lost connection is offline (HostState).
-		state, since := HostState(h)
-		if status == "error" {
-			status = state
-		}
-		if status != "online" && status != "active" && status != "unknown" {
+		} else if status != "online" {
 			notOnline++
 		}
 		member := map[string]any{"id": getStr(h["id"]), "name": getStr(h["display_name"]), "status": status,
@@ -209,11 +200,11 @@ func (s *Service) HealthReport(ctx context.Context) HealthReportModel {
 			gr = map[string]any{"key": key, "name": member["grid"], "gridmaster_ip": member["gridmaster_ip"], "members": 0, "members_not_online": 0, "connected": false}
 			grids[key] = gr
 		}
-		if status == "online" || status == "active" {
+		if status == "online" {
 			gr["connected"] = true
 		}
 		gr["members"] = gr["members"].(int) + 1
-		if status != "online" && status != "active" && status != "unknown" {
+		if status != "online" && status != "unknown" {
 			gr["members_not_online"] = gr["members_not_online"].(int) + 1
 		}
 	}

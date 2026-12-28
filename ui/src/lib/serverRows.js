@@ -1,7 +1,7 @@
 import { isWaiting, saysOffline, statusBucket } from './statusBucket.js'
 import { matchingRows } from './evidenceRows.js'
 import { serverState } from './serverState.js'
-import { howLong, startWords, unixSeconds } from './dates.js'
+import { howLong, NO_TIME, pastSeconds, startWords } from './dates.js'
 
 // What the Servers list shows, worked out without a browser.
 
@@ -15,16 +15,16 @@ const TYPE_WORD = { onprem: 'On site' }
 export const serverType = (t) => TYPE_WORD[t] ?? t
 
 /** To sort by: the longest offline is the largest, and null has no time. */
-const longest = (h) => { const at = unixSeconds(h.offline_since); return at === null ? null : -at }
+const longest = (h) => { const at = pastSeconds(h.offline_since); return at === null ? null : -at }
 
 /**
  * How long a server has been offline, as { long, small }: the time is Infoblox's
  * own, and null for a server that is not offline.
  */
 export function offlineTime(h, now = Date.now()) {
-  const at = unixSeconds(h.offline_since)
-  if (at !== null) return { long: howLong(now / 1000 - at), small: `since ${startWords(at * 1000, now)}` }
-  return saysOffline(h.status) ? { long: 'Not known', small: 'Infoblox gave no time' } : null
+  if (!saysOffline(h.status)) return null
+  const at = pastSeconds(h.offline_since, now)
+  return at === null ? NO_TIME : { long: howLong(now / 1000 - at), small: `since ${startWords(at * 1000, now)}` }
 }
 
 /**

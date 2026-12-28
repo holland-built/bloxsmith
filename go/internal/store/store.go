@@ -27,12 +27,10 @@ type Store struct {
 	fsMu     sync.Mutex // FIRST_SEEN_FILE  (server.py:2472 _first_seen_lock)
 	budgetMu sync.Mutex // ai_budget.json — no Python precedent, new in this port
 
-	// The first-seen history as this process last left it, the size and
-	// modification time the file had when it was last written, and when that
-	// was (now() seconds). Guarded by fsMu. See StampFirstSeen.
-	fsMem     map[string]map[string]float64
-	fsStamp   fileStamp
-	fsWroteAt float64
+	// The first-seen records as this process last read or wrote them, and the
+	// size and modification time the file had then. Guarded by fsMu. See FirstSeen.
+	fsMem   map[string]map[string]float64
+	fsStamp fileStamp
 }
 
 // fileStamp is what os.Stat says about a file, enough to tell that someone
@@ -239,16 +237,28 @@ func (s *Store) ActiveSnoozes() map[string]float64 {
 	return out
 }
 
-// ── first-seen tracker (server.py:2461-2639) ─────────────────────────────────
+// ── first-seen record ────────────────────────────────────────────────────────
+//
+// When Bloxsmith first noticed a problem Infoblox gives no start time for. One
+// rule: a complete read starts a record for each problem it shows, and ends the
+// record of each one it shows fixed or gone. A partial or failed read changes
+// nothing. There is no grace period: a read that says fixed is believed.
 
 const (
-	firstSeenMeta       = "__meta__"
-	firstSeenGraceS     = 15 * 60      // flap-protection window (server.py:2473)
-	firstSeenRetentionS = 24 * 60 * 60 // prune entries older than this (2474)
-	firstSeenEntitySep  = "\x00"       // "{category}\x00{entity_id}" key (2622)
-	firstSeenGroupSep   = "\x01"       // "{group}\x01" in front of the keys of one StampFirstSeenIn group
-	firstSeenFlushS     = 60           // rewrite at least this often while records are open
+	firstSeenSep    = "\x00"         // "{account}\x00{feed}\x00{item id}"
+	firstSeenTouchS = 24 * 3600      // "last" is saved at most this often
+	firstSeenKeepS  = 30 * 24 * 3600 // a record no complete read has shown for this long is dropped
 )
+
+// SeenFeed is what one read says about one kind of problem. Open holds the ids
+// of the items that have it, and Unsure those the read could not tell about,
+// whose records are left alone. Whole is false for a read that failed or came
+// back short.
+type SeenFeed struct {
+	Name         string
+	Open, Unsure []string
+	Whole        bool
+}
 
 // firstSeenLoad reads the persisted first-seen history. Its second return
 // value distinguishes "no history exists yet" (a genuine first run — the
@@ -261,131 +271,95 @@ func (s *Store) firstSeenLoad() (m map[string]map[string]float64, ok bool) {
 		if os.IsNotExist(err) {
 			return map[string]map[string]float64{}, true
 		}
-		log.Printf("store: first_seen.json unreadable (%v) — treating history as unknown, not empty; incident ages will be reported as unknown rather than reset to now", err)
+		log.Printf("store: first_seen.json unreadable (%v) — treating history as unknown, not empty; ages are shown as unknown rather than reset to now", err)
 		return nil, false
 	}
 	m = map[string]map[string]float64{}
 	if err := json.Unmarshal(b, &m); err != nil {
-		log.Printf("store: first_seen.json corrupt (%v) — treating history as unknown, not empty; incident ages will be reported as unknown rather than reset to now", err)
+		log.Printf("store: first_seen.json corrupt (%v) — treating history as unknown, not empty; ages are shown as unknown rather than reset to now", err)
 		return nil, false
 	}
 	return m, true
 }
 
-// StampFirstSeen ports stamp_first_seen (server.py:2586): rewrite each signal's
-// detected_at with a persisted first-seen timestamp so ages survive polls and
-// restarts. Mutates and returns signals. Never propagates an error (matches the
-// Python contract of leaving detected_at untouched on any failure). No HTTP
-// route of its own — /api/incidents (a later phase) is its only caller.
+// FirstSeen brings one Infoblox account's records up to date and gives the time
+// each open problem was first seen, by feed and then id. A problem with no
+// record is left out: its age is not known. `account` is the Portal account's
+// own id, so a new key or token for it finds the same records and another
+// account never does.
 //
-// If the on-disk history could not be loaded (firstSeenLoad ok=false), this
-// does NOT fall back to treating every signal as brand-new: doing so used to
-// stamp detected_at = now on every signal, so ages silently reset to 0s and
-// ackKey-based dismissals (keyed on detected_at) vanished on every poll. Now
-// each signal is left without a fabricated detected_at and is instead flagged
-// "first_seen_unknown": true, so a caller/UI can render "age unknown" rather
-// than a confident-looking "0s". The store is also NOT written in this case —
-// see the CRITICAL note below.
-//
-// WRITES ONLY WHAT IS NEW. /api/incidents polls this every 20 seconds, and
-// every poll used to rewrite the whole file, because every poll moves each
-// open record's "last" and the "last_poll" marker. Now the history this
-// process last wrote stays in memory (used only while the file still has the
-// size and modification time it was written with, so an outside edit is read
-// back in), and the file is rewritten when a record starts or is pruned, or
-// when the last write is firstSeenFlushS old. In between, only "last" times
-// lag on disk, by at most firstSeenFlushS, which matters only across a restart
-// and is well inside the 15-minute grace window those times are compared with.
-func (s *Store) StampFirstSeen(signals []map[string]any) []map[string]any {
-	return s.StampFirstSeenIn("", signals)
-}
-
-// StampFirstSeenIn is StampFirstSeen for one feed of its own. The rules above
-// ask when the signals were last polled, so a feed another page reads at another
-// pace keeps its own "last_poll" and its own records: a poll of one group
-// never ages or prunes another's. Call it only with a read that succeeded.
-func (s *Store) StampFirstSeenIn(group string, signals []map[string]any) []map[string]any {
-	prefix := ""
-	if group != "" {
-		prefix = group + firstSeenGroupSep
+// It writes the file at most once, and only when a record started, ended, aged
+// out, or was last saved as seen a day ago. A history that cannot be read is
+// never written over: every age is then unknown until it can be read again.
+func (s *Store) FirstSeen(account string, feeds ...SeenFeed) map[string]map[string]float64 {
+	out := make(map[string]map[string]float64, len(feeds))
+	for _, f := range feeds {
+		out[f.Name] = map[string]float64{}
 	}
-	metaKey := prefix + firstSeenMeta
+	if account == "" {
+		return out
+	}
 	s.fsMu.Lock()
 	defer s.fsMu.Unlock()
 
-	var store map[string]map[string]float64
-	loadOK := true
-	if st, ok := stampOf(s.firstSeenFile()); ok && s.fsMem != nil && st.size == s.fsStamp.size && st.mod.Equal(s.fsStamp.mod) {
-		store = s.fsMem
-	} else {
-		s.fsMem = nil
-		store, loadOK = s.firstSeenLoad()
-	}
-	if !loadOK {
-		// CRITICAL: a failed load must never be allowed to reach the write
-		// path below. Previously firstSeenLoad() always returned a usable
-		// (if empty) map, so a transient read/decode failure quietly
-		// produced an empty map that then got written back over the real
-		// history file, permanently destroying it. Refusing to write here
-		// means a bad poll can never turn into data loss — the next poll
-		// gets to try loading the untouched file again.
-		for _, sig := range signals {
-			sig["first_seen_unknown"] = true
-			// BuildSignals stamps every signal with detected_at:now moments
-			// before this runs. Flagging first_seen_unknown without also
-			// deleting that fabricated timestamp left the payload reading
-			// detected_at:<now>, first_seen_unknown:true — a confident-looking
-			// "0s" age and an ackKey that churns every poll, exactly the
-			// falsehood this flag exists to prevent. Delete it so no caller
-			// can accidentally read a timestamp that was never earned.
-			delete(sig, "detected_at")
+	// What this process last wrote is kept, and used only while the file is as
+	// it left it, so an edit from outside is read back in.
+	st, exists := stampOf(s.firstSeenFile())
+	if s.fsMem == nil || !exists || st.size != s.fsStamp.size || !st.mod.Equal(s.fsStamp.mod) {
+		var ok bool
+		if s.fsMem, ok = s.firstSeenLoad(); !ok {
+			return out
 		}
-		return signals
+		s.fsStamp = st
 	}
-	n := now()
-	meta := store[metaKey]
-	lastPoll := 0.0
-	if meta != nil {
-		lastPoll = meta["last_poll"]
-	}
-	weWereAway := lastPoll != 0 && (n-lastPoll) > firstSeenGraceS
+	recs := s.fsMem
 
-	changed := false // a record started or was pruned
-	for _, sig := range signals {
-		key := prefix + str(sig, "category") + firstSeenEntitySep + str(sig, "entity_id")
-		rec := store[key]
-		stillOpen := rec != nil && (weWereAway || (n-rec["last"]) <= firstSeenGraceS)
-		if stillOpen {
-			rec["last"] = n
-		} else {
-			rec = map[string]float64{"first": n, "last": n}
-			changed = true
+	n, changed := now(), false
+	for _, f := range feeds {
+		prefix := account + firstSeenSep + f.Name + firstSeenSep
+		if f.Whole {
+			listed := map[string]bool{}
+			for _, id := range f.Unsure {
+				listed[prefix+id] = true
+			}
+			for _, id := range f.Open {
+				key := prefix + id
+				listed[key] = true
+				if rec := recs[key]; rec == nil {
+					recs[key], changed = map[string]float64{"first": n, "last": n}, true
+				} else if n-rec["last"] > firstSeenTouchS {
+					rec["last"], changed = n, true
+				}
+			}
+			for key := range recs {
+				if strings.HasPrefix(key, prefix) && !listed[key] {
+					delete(recs, key)
+					changed = true
+				}
+			}
 		}
-		store[key] = rec
-		sig["detected_at"] = rec["first"]
+		for _, id := range f.Open {
+			if rec := recs[prefix+id]; rec != nil {
+				out[f.Name][id] = rec["first"]
+			}
+		}
 	}
-
-	cutoff := n - firstSeenRetentionS
-	for k, v := range store {
-		own := prefix != "" && strings.HasPrefix(k, prefix) || prefix == "" && !strings.Contains(k, firstSeenGroupSep)
-		if own && k != metaKey && v["last"] < cutoff {
-			delete(store, k)
+	for key, rec := range recs {
+		if n-rec["last"] > firstSeenKeepS {
+			delete(recs, key)
 			changed = true
 		}
 	}
-	store[metaKey] = map[string]float64{"last_poll": n}
-	if !changed && n-s.fsWroteAt < firstSeenFlushS {
-		s.fsMem = store
-		return signals
+	if !changed {
+		return out
 	}
-	if err := atomicWriteJSON(s.firstSeenFile(), store); err != nil {
+	if err := atomicWriteJSON(s.firstSeenFile(), recs); err != nil {
 		log.Printf("store: failed to persist first_seen.json: %v", err)
-		s.fsMem = nil // read the file back next time, as before this was kept in memory
-		return signals
+		s.fsMem = nil // read the file back next time
+		return out
 	}
-	s.fsMem, s.fsWroteAt = store, n
 	s.fsStamp, _ = stampOf(s.firstSeenFile())
-	return signals
+	return out
 }
 
 // ── AI token budget (new in this port — no Python precedent) ─────────────────

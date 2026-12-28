@@ -169,6 +169,25 @@ func SignalsMeta(data map[string]any) (meta map[string]any, degraded bool) {
 	return meta, degraded
 }
 
+// SignalsWhole says, for each category BuildSignals makes and for "servers",
+// whether the read behind it held everything. Only then does a problem that is
+// not in it prove the problem is over (store.FirstSeen).
+func SignalsWhole(data map[string]any) map[string]bool {
+	meta, totals := asMap(data["_meta"]), asMap(data["_totals"])
+	read := func(feed string) bool { return meta[feed] == "ok" || meta[feed] == "empty" }
+	_, zonesCut := asMap(data["_cut"])["zones"]
+	degraded, counted := totals["degraded"].(bool)
+	zones := read("zones") && !zonesCut
+	hosts, hostsCounted := totals["hosts"].(int)
+	return map[string]bool{
+		"subnet-utilization": read("subnets") && counted && !degraded,
+		"dns-ttl-anomaly":    zones,
+		"dnssec-unsigned":    zones,
+		"dhcp-expired-lease": read("leases") && len(anyToMaps(data["leases"])) < 5000,
+		"servers":            read("hosts") && hostsCounted && hosts <= len(anyToMaps(data["hosts"])),
+	}
+}
+
 // Correlate is correlate (server.py:2489): one incident per category, keeping
 // first-appearance order (Python dict insertion order).
 func Correlate(signals []map[string]any) []map[string]any {
@@ -200,8 +219,8 @@ func Correlate(signals []map[string]any) []map[string]any {
 			}
 			sample = append(sample, s["entity_id"])
 		}
-		// detected_at is absent, not merely stale, on every signal in a
-		// degraded StampFirstSeen call (store.go: first_seen_unknown branch) —
+		// detected_at is absent, not merely stale, on every signal with no
+		// first-seen record (stampSignals in server/first_seen.go) —
 		// a bare type assertion here would panic on the very first such poll.
 		// Track "have we seen a real timestamp" explicitly instead of assuming
 		// group[0] has one.

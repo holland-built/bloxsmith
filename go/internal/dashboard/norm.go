@@ -167,44 +167,46 @@ func normViews(raw []any) []map[string]any {
 var hostStatusMap = map[string]string{
 	"online": "online", "active": "online",
 	"degraded": "degraded",
-	"offline":  "offline", "inactive": "offline",
+	"offline":  "offline", "inactive": "offline", "stopped": "offline",
 	"error":   "error",
 	"pending": "pending", "awaiting_provisioning": "pending",
 }
 
-// HostState is a host's status in the app's words and, when Infoblox proves it,
-// the time it has been offline since (its disconnected_at).
+// HostState is the one rule for a host's status in the app's words and, when
+// Infoblox proves it, the time it has been offline since (its disconnected_at).
+// Servers, Overview, Setup check and the health report all count by it.
 //
 // Checked on a real account of 551 hosts (2026-12-28): a host that lost its
-// connection reads "error" with a config that says Disconnected, so that is
-// "offline" here. A host that is back online keeps the disconnected_at of its
-// last outage, and a degraded one may still be connected, so the time is given
-// only for a host that is offline or says it is disconnected.
+// connection reads "error" with a config that says Disconnected. That, or a
+// connectivity monitor that says offline, is what shows it is disconnected
+// now. disconnected_at alone shows nothing: a host that is back online keeps
+// the one of its last outage. One Infoblox calls online or waiting to be set
+// up is taken at its word.
 func HostState(h map[string]any) (status, offlineSince string) {
 	// Two different unknowns used to land on "pending": a host reporting no
 	// status at all, and a host reporting a status this map has never heard
 	// of. Neither means the host is awaiting provisioning — "pending" is a
 	// real lifecycle state an operator acts on, so both fabricated a
 	// specific, actionable claim out of an absence. Both now say so.
-	status, ok := hostStatusMap[strings.ToLower(orStr(h["composite_status"], asMap(h["connectivity_monitor"])["status"], ""))]
+	monitor := getStr(asMap(h["connectivity_monitor"])["status"])
+	status, ok := hostStatusMap[strings.ToLower(orStr(h["composite_status"], monitor, ""))]
 	if !ok {
 		status = "unknown"
 	}
-	disconnected := false
+	disconnected := strings.EqualFold(monitor, "offline")
 	for _, c := range asSlice(h["configs"]) {
 		message := getStr(asMap(asMap(c)["status"])["message"])
 		disconnected = disconnected || strings.EqualFold(strings.TrimSpace(message), "disconnected")
 	}
-	if status == "error" && disconnected {
-		status = "offline"
+	if !disconnected || status == "online" || status == "pending" {
+		return status, ""
 	}
-	if status == "offline" || status == "degraded" && disconnected {
-		// Go's zero time and other placeholders are no time at all.
-		if t, err := time.Parse(time.RFC3339, getStr(h["disconnected_at"])); err == nil && t.Year() >= 2000 {
-			offlineSince = t.UTC().Format(time.RFC3339)
-		}
+	// Go's zero time, other placeholders and a time still to come are no time
+	// at all. Five minutes allows for two clocks that differ.
+	if t, err := time.Parse(time.RFC3339, getStr(h["disconnected_at"])); err == nil && t.Year() >= 2000 && time.Until(t) < 5*time.Minute {
+		offlineSince = t.UTC().Format(time.RFC3339)
 	}
-	return status, offlineSince
+	return "offline", offlineSince
 }
 
 // normHosts is norm_hosts (server.py:3266).

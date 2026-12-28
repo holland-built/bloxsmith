@@ -10,7 +10,8 @@ import { Paged } from '../components/ListParts.jsx'
 import EvidenceList, { StatusTag } from '../components/EvidenceList.jsx'
 import { ReportFacts } from '../components/Report.jsx'
 import { useReportAccount, useTook } from '../lib/reportRun.js'
-import { formatWhen, problemTimeLine, unixSeconds } from '../lib/dates.js'
+import { formatWhen, problemTimeLine, pastSeconds } from '../lib/dates.js'
+import { useTick } from './overview/useTick.js'
 import { useHashParams } from '../lib/hash.js'
 // How the shared list sits in a panel (.net-list), the same here as on Networks.
 import './Network.css'
@@ -59,7 +60,7 @@ function CheckDetail({ c, seen }) {
               {rows.map((it, i) => (
                 <li key={i}>
                   <span className="bp-item-name">{it.name || '(no name)'}</span>
-                  <span className="ov-muted">{[it.detail, problemTimeLine({ since: unixSeconds(it.offline_since) })].filter(Boolean).join(' · ')}</span>
+                  <span className="ov-muted">{[it.detail, problemTimeLine({ since: pastSeconds(it.offline_since) })].filter(Boolean).join(' · ')}</span>
                 </li>
               ))}
             </ul>}
@@ -147,6 +148,7 @@ export default function BestPractices({ healthReport }) {
 }
 
 function CheckSetup({ account }) {
+  useTick()
   const api = useApi('/api/best-practices')
   const { since, took } = useTook(api.loading)
   // An answer with no checks in it proves nothing, so the tiles treat it like
