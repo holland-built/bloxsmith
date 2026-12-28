@@ -74,9 +74,10 @@ export default function ZoneList({ panelId, hp, held, failed, loading, readError
   const more = (notSigned ? signed.value?.truncated : cut) && found.length ? '+' : ''
   const unsigned = !signingFailed && !dnssec.loading && !signed.value?.truncated &&
     signed.value?.rows?.filter(r => r.public_name && r.dnssec_status === 'UNSIGNED').length
-  const count = failedNow ? 'Could not refresh zones' : waiting && !base.length ? 'Checking zones…' : <>
+  const count = unread ? 'Could not refresh zones' : waiting && !base.length ? 'Checking zones…' : <>
+    {failedNow && 'Could not refresh zones · Last read: '}
     {countOf(more ? found.length.toLocaleString() + more : found.length, 'zone')}
-    {Number.isInteger(unsigned) && !notSigned && <> · <a href="#dns?issues=dnssec">{countOf(unsigned, 'public zone')} not signed</a></>}
+    {!failedNow && Number.isInteger(unsigned) && !notSigned && <> · <a href="#dns?issues=dnssec">{countOf(unsigned, 'public zone')} not signed</a></>}
   </>
   const status = <>
     {place.pick && <p className="list-status">{options.view || options.cloud} <button disabled={applying} onClick={() => place.set({ pick: '' })}>Clear filter</button></p>}

@@ -256,6 +256,24 @@ test('a clickable table row is announced by its own first column', async ({ page
   for (const tab of TABS) {
     await page.goto(`/#${tab}`);
     await settle(page);
+    // The grouped lists use the visible first cell as the button name.
+    const buttons = page.locator('tr[data-list-row] > td:first-child > button:visible, [data-problem] th > button:visible');
+    for (const table of await page.locator('table').filter({ has: buttons }).all()) {
+      const labels = [];
+      for (const button of await table.locator(buttons).all()) {
+        const text = await button.evaluate(el => {
+          const copy = el.cloneNode(true) as HTMLElement;
+          copy.querySelectorAll('[aria-hidden=true]').forEach(node => node.remove());
+          return copy.textContent!.trim();
+        });
+        expect(text).not.toBe('');
+        await expect(button).toHaveAccessibleName(text);
+        labels.push(text);
+      }
+      if (labels.length > 1) expect(new Set(labels).size).toBeGreaterThan(1);
+      tablesSeen++;
+      rowsSeen += labels.length;
+    }
     const res = await page.evaluate(() => {
       const out: { panel: string; rows: number; distinct: number; sample: string; mismatched: { label: string; cells: string }[] }[] = [];
       document.querySelectorAll('table').forEach((table, i) => {

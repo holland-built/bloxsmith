@@ -344,7 +344,8 @@ test('Network names what is missing from the list', async ({ page }) => {
   await page.route('**/api/ipam/subnets/unused*', (r) => r.fulfill({ json: { subnets: [], more: false } }));
   await page.goto('/#network');
   const card = page.locator('[data-panel-id="network-exhaustion"]');
-  await expect(card).toContainText('No networks of /28 or larger');
+  await expect(card).toContainText('1 of 3 networks read');
+  await expect(card.locator('tfoot')).toContainText('1 tiny network ·');
   await page.goto('/#network?unused=1');
   await expect(card).toContainText('No unused networks found');
 });

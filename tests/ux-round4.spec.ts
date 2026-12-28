@@ -90,7 +90,7 @@ test('3: a name opens its details in place, and Block stands apart from the look
   await expect(actions.last()).toHaveAttribute('data-sec-change', '');
   await expect(actions.last().getByRole('button', { name: /^Block / })).toBeVisible();
   await expect(detail.locator('.sec-actions [data-sec-change] a')).toHaveCount(0);
-  await secList(page).getByRole('button', { name: 'Close', exact: true }).click();
+  await secList(page).getByRole('button', { name: 'Close details', exact: true }).click();
   await expect(detail).toHaveCount(0);
 });
 

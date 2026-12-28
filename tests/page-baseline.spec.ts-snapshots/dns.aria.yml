@@ -36,7 +36,7 @@
           - cell "2"
           - cell "1 needs a look"
     - complementary:
-      - button "Close"
+      - button "Close details"
       - heading "other.example" [level=3]
       - paragraph: Forward zone, baseline-view view
       - term: State

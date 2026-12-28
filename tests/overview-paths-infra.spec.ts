@@ -75,7 +75,7 @@ for (const width of [1440]) {
       await page.goto('/#overview');
       await expect(page.locator('[data-problem*="kind=server"]')).toHaveCount(1, { timeout: 20_000 });
       await page.locator('[data-problem*="kind=server"] th button').click();
-      await expect(page.locator('[data-problem*="kind=server"] a[href*="baseline-host-c"]')).toBeVisible();
+      await expect(page.locator('[data-problem*="kind=server"] a[href^="#dossier?kind=server&q=baseline-host-c&"]')).toBeVisible();
       await page.goto('/#infra?status=offline');
       await expect(page.locator('[data-server-row]')).toHaveCount(1);
       const panel = page.locator('[data-panel-id="infra-host-inventory"]');
@@ -105,7 +105,7 @@ test('each Overview problem opens its own item or filtered list', async ({ page 
     await page.goto('/#overview');
     await expect(page.locator('[data-verdict]')).toHaveAttribute('data-verdict', 'need');
     await expect(page.locator('[data-problem]')).toHaveCount(destinations.length + HEALTH.length);
-    for (const toggle of await page.locator('[data-problem] button[aria-expanded=false]').all()) await toggle.click();
+    for (const toggle of await page.locator('[data-problem] th button[aria-expanded]').all()) await toggle.click();
     await page.locator(`[data-problem] a[href="${address}"]`).first().click();
     await expect.poll(() => page.evaluate(() => location.hash)).toBe(address);
     const kind = new URLSearchParams(address.split('?')[1]).get('kind');

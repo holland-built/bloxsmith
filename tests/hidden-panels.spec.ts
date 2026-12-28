@@ -144,8 +144,8 @@ test.describe('a service the tenant does not own', () => {
   test('"show anyway" is sticky for the session — navigating away and back keeps them shown', async ({ page }) => {
     await inventory(page, OWNS_NO_DNS);
     await page.goto('/#dns');
-    await showAnyway(page).first().click();
     await page.getByRole('tab', { name: /^Traffic/ }).click();
+    await showAnyway(page).first().click();
     await expect(page.getByText('DNS Query Rate, 24h')).toBeVisible();
 
     await page.goto('/#network');

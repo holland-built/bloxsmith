@@ -1,6 +1,6 @@
 - tabpanel "Threats":
   - textbox "Filter threats"
-  - text: No threat insights found
+  - text: "No threat insights found Folded:"
   - button "1 earlier threat"
   - heading "Threat list activity" [level=2]
   - text: Last 7 days

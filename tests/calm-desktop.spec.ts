@@ -9,8 +9,10 @@ test('Desktop dashboard and inline record preview', async ({ page }) => {
   await page.route('**/api/mcp/write-status*', route => route.fulfill({json:{mcp:true}}))
   const data = dataPayload()
   // Only what normZones sends: no servers or change times, and records 0.
-  const zones = ['branch.example.', 'corp.example.', 'dev.example.', 'lab.example.', 'mail.example.', 'office.example.', 'test.example.', 'west.example.'].map((fqdn,i) => ({
-    ...data.zones[i === 1 ? 1 : 0], fqdn, id:'dns/auth_zone/'+i, view: i === 2 ? 'external' : 'internal', records: 0,
+  const zones = ['branch.example.', data.zones[1].fqdn, 'dev.example.', 'lab.example.', 'mail.example.', 'office.example.', 'test.example.', 'west.example.'].map((fqdn,i) => ({
+    ...data.zones[i === 1 ? 1 : 0], fqdn, records: 0,
+    // Keep the zone identity attached to the baseline TTL finding.
+    ...(i === 1 ? {} : { id:'dns/auth_zone/'+i, view: i === 2 ? 'external' : 'internal' }),
   }))
   await page.route('**/api/data*', r => r.fulfill({json:{...data,zones}}))
   await page.goto('/#overview')
@@ -222,7 +224,9 @@ test('Tiny networks with free addresses can be shown, each with Reserve in its d
   await page.goto('/#network')
   await page.getByLabel('Filter networks').fill('10.')
   const firsts = page.locator('.quick-nets tr[data-list-row] td:first-child strong')
-  await expect(page.locator('.quick-nets tfoot')).toContainText('1 tiny')
+  await expect(page.locator('.quick-nets tfoot')).toContainText('1 tiny network ·')
+  await page.getByRole('button', { name: '10.40.0.0/16' }).click()
+  await page.locator('.quick-nets tbody').getByRole('button', { name: '1 tiny' }).click()
   await expect.poll(async () => new Set(await firsts.allTextContents()).size).toBe(4)
   await expect(page.locator('.net-bar > span').first()).toHaveText(/^4 networks/)
   const row = page.locator('.quick-nets tr[data-list-row]', {hasText:'10.40.0.0/29'})

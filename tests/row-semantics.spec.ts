@@ -63,9 +63,14 @@ test('no table row is itself a button, on any page that has rows to open', async
 });
 
 test('Tab reaches a row, the whole row shows it, and Enter opens it', async ({ page }) => {
+  // Compare the focused row with a second device. The baseline has just one.
+  await page.route(/\/api\/csp\/assets(?:\?|$)/, route => route.fulfill({ json: {
+    availability: 'ok', total: 2, page: 1, page_size: 50, has_more: false,
+    rows: ['a', 'b'].map(id => ({ cqid: 'cq/' + id, name: 'device-' + id, type: 'Server' })),
+  } }));
   await page.goto('/#assets');
   const p = panel(page, 'assets-list');
-  await expect(p.locator('[data-row-open]').first()).toBeAttached({ timeout: 20_000 });
+  await expect(p.locator('[data-row-open]')).toHaveCount(2, { timeout: 20_000 });
   await tabToRowButton(page, p.locator('thead input[type=checkbox]').first());
 
   const seen = await page.evaluate(() => {

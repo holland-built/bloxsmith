@@ -48,7 +48,9 @@ test('a network name opens the network page, read by its id', async ({ page }) =
 test('a zone name opens the zone page with its DNS view', async ({ page }) => {
   const seen = itemRequests(page);
   await page.goto('/#dns');
-  const link = page.locator('a[data-item-link="zone"]', { hasText: 'baseline.example' }).first();
+  await page.getByRole('button', { name: '2 single zones' }).click();
+  await page.getByRole('button', { name: /baseline\.example baseline-view/ }).click();
+  const link = page.getByRole('link', { name: 'See its records' });
   await expect(link).toBeVisible();
   await link.click();
 

@@ -341,7 +341,7 @@ test('hidden devices stay hidden during a search and reset on account change', a
 
 test('an open Block review keeps its website when a filter removes its row', async ({ page }) => {
   await world(page);
-  await stubBlockCheck(page);
+  await stubBlockCheck(page, () => ({ account: 'baseline-tenant/-' }));
   await open(page);
   await openEvent(page, SITE);
   await detail(page).getByRole('button', { name: `Block ${SITE}`, exact: true }).click();
@@ -421,7 +421,7 @@ test('6: the device and time are the event\'s own, and looking the device up say
 
 const PANELS = {
   // The insights waiting on a review lead (UX round 2).
-  Threats: ['threat-insights', 'threat-events', 'threat-feed-activity', 'soc-insights', 'lookalike-domains', 'axur-incidents'],
+  Threats: ['threat-insights', 'soc-insights', 'threat-events', 'threat-feed-activity', 'lookalike-domains', 'axur-incidents'],
   Exposure: ['exposures', 'ctem-exposure', 'exposed-surface'],
   Devices: ['asset-risk', 'asset-insights', 'ctem-assets'],
   Setup: ['inventory'],
@@ -440,7 +440,8 @@ test.describe('page tabs', () => {
 
   test('7 I: each tab opens its panels in order without layout controls', async ({ page }) => {
     await page.setViewportSize({ width: 1024, height: 900 });
-    await world(page);
+    // The hourly chart needs three populated hours. Earlier insights now sit inside Threat insights.
+    await world(page, hub(TWENTY.map((e, i) => ({ ...e, event_time: at(i * 7) }))));
     await page.route('**/api/csp/asset-risk*', (r) => r.fulfill({ json: { status: 'error' } }));
     await open(page);
     await expect(summary(page)).toHaveText('Last hour: 20 requests, from 20 devices · 3 critical or high');

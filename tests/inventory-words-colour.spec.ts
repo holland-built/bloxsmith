@@ -58,7 +58,8 @@ for (const theme of ['dark', 'light']) {
     test('A7: Overview\'s text-only actions are all the link color', async ({ page }) => {
       await page.goto('/#overview');
       await expect(page.locator('[data-verdict]')).toHaveAttribute('data-verdict', 'need');
-      for (const toggle of await page.locator('[data-problem] button[aria-expanded=false]').all()) await toggle.click();
+      await expect(page.locator('[data-problem]')).toHaveCount(7);
+      for (const toggle of await page.locator('[data-problem] th button[aria-expanded]').all()) await toggle.click();
       const link = await page.locator('.ov-calm').evaluate(el => { const a = document.createElement('a'); a.style.color = 'var(--ov-link)'; el.append(a); const color = getComputedStyle(a).color; a.remove(); return color; });
       const textActions = page.locator('[data-problem] a');
       expect(await textActions.count()).toBeGreaterThan(4);
@@ -90,7 +91,7 @@ for (const theme of ['dark', 'light']) {
       expect(barContrast, `bar fill ${barFill}`).toBeGreaterThanOrEqual(3);
       const tracks = [
         ['IP space', panel(page, 'network-ipam-spaces').locator('.bg-fill-quiet > .h-full').first(), quiet],
-        ['Subnet', panel(page, 'network-exhaustion').locator('tbody tr').filter({ hasText: '10.10.0.0' }).locator('.net-use-bar > span'), await computed(page, 'backgroundColor', 'var(--color-series)')],
+        ['Subnet', panel(page, 'network-exhaustion').locator('tr[data-list-row]').filter({ hasText: '10.10.0.0' }).locator('.net-use-bar > span'), await computed(page, 'backgroundColor', 'var(--color-series)')],
       ] as const;
       for (const [name, mark, want] of tracks) {
         await page.getByRole('tab', { name: name === 'IP space' ? /^IP spaces/ : /^Networks/ }).click();

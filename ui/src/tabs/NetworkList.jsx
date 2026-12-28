@@ -254,7 +254,7 @@ export default function NetworkList({ panelId, hp, subnets, totals, subnetsStatu
             {i > 0 && (i === kinds.length - 1 ? ' and ' : ', ')}
             {kind === 'unused' ? <a href="#network?unused=1&focus=subnets">{n(counts.unused)} unused</a>
               : <button type="button" disabled={applying} onClick={() => place.set({ find: kind, open: place.open.filter(k => !k.startsWith('find:')) })}>{n(counts[kind])} {kind}</button>}
-          </Fragment>)} networks</>}
+          </Fragment>)} {kinds.length === 1 && counts[kinds[0]] === 1 ? 'network' : 'networks'}</>}
           {!counts.unused && <>{!!kinds.length && ' · '}<a href="#network?unused=1&focus=subnets">Show unused networks</a></>}
         </>} />
       <ViaLine via={via} />

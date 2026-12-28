@@ -42,7 +42,7 @@
           - cell "1"
           - cell "0"
     - complementary:
-      - button "Close"
+      - button "Close details"
       - heading "baseline-device-a" [level=3]
       - term: Requests
       - definition: "1"

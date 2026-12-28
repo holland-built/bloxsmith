@@ -181,7 +181,7 @@ export function boardFrom({ data, sec, inc, health, dns, dnsHealth, events, fetc
       without: 'Security events are not checked.' },
     { id: 'health', title: 'Service health', feed: health, bad: badHealth, reason: badHealth ? health.data?.[0]?.reason : '',
       without: 'Whether the DNS, DHCP and Security services are running is not known.', kept: svcRows.map((s) => `${s.name} ${s.statusLabel || s.status || 'unknown'}`).join(', ') },
-    { id: 'incidents', title: 'Incidents', feed: inc, bad: !Array.isArray(inc.data?.incidents), without: 'DNS, DHCP and network problems may be missing from this list.',
+    { id: 'incidents', title: 'Problem checks', feed: inc, bad: !Array.isArray(inc.data?.incidents), without: 'DNS, DHCP and network problems may be missing from this list.',
       partial: incomplete && (failedReads.length ? failedReads : ['some of its readings']), kept: `${n0(incidents.length)} ${noun(incidents.length, 'incident')}` },
     { id: 'lookups', title: 'DNS answers', feed: dnsHealth, bad: servfail.state === 'error', without: 'The share of failed lookups is not known.',
       kept: servfail.state === 'ok' ? `${servfail.text} failed` : '', none: noShare,

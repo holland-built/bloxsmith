@@ -96,18 +96,21 @@ export function useListPlace(tab, options, params) {
     setAt(readPlace(params, options, window.history.state?.listPage))
   }
   useEffect(() => {
-    if (window.location.hash.slice(1).split('?')[0] !== tab) return
+    // Only list interactions write the address. A hashchange for another
+    // page can still reach the outgoing list while that page is loading.
+    // A quick Back must not write those parameters into the restored list.
+    if (!at.edited || window.location.hash.slice(1).split('?')[0] !== tab) return
     // Safari refuses after 100 of these in 30 seconds; the next one puts it right.
     try { window.history.replaceState({ ...window.history.state, listPage: at.page }, '', writePlace(window.location.hash, options, at)) } catch { /* too many at once */ }
   }, [tab, options, at])
   // What was typed or picked for one Infoblox account is not the next one's.
   useEffect(() => {
-    const changed = () => setAt((a) => ({ ...a, find: '', pick: '', page: 0, ...(options.grouped && groupPlace({})) }))
+    const changed = () => setAt((a) => ({ ...a, edited: true, find: '', pick: '', page: 0, ...(options.grouped && groupPlace({})) }))
     window.addEventListener('bx:tenant-changed', changed)
     return () => window.removeEventListener('bx:tenant-changed', changed)
   }, [options])
   // A new filter, choice or sort starts at the first page.
-  const set = (more) => setAt((a) => ({ ...a, page: 0, ...more }))
+  const set = (more) => setAt((a) => ({ ...a, edited: true, page: 0, ...more }))
   return { ...at, set, sortBy: (key, first) => set({ sort: nextSort(at.sort, key, first) }) }
 }
 

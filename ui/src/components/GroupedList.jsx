@@ -22,6 +22,8 @@ export default function GroupedList({ place, rows, found, choices, needs, quiet,
   const onlyQuiet = searching && quiet && !found.some(r => !quiet(r))
   const search = searching && searchGroups([...alerts, ...groups, ...(bottom ? [bottom] : [])], by, onlyQuiet ? null : quiet)
   const top = by.first && !list[0]?.summary ? list[0] : null
+  // An alert and its normal group are two headings, even for the same rows.
+  const sole = !alerts.some(a => a.rows.length) && (bottom ? !groups.length && bottom : groups.length === 1 && groups[0])
   const first = alerts[0]?.rows[0] || (by.groupDetail ? top : top?.rows[0])
   const inLook = alerts.some(g => g.rows.some(r => r.id === place.row))
   const selected = pinned || (place.row ? (by.groupDetail && groups.find(g => g.id === place.row)) || found.find(r => r.id === place.row) : first)
@@ -89,7 +91,7 @@ export default function GroupedList({ place, rows, found, choices, needs, quiet,
     const selectable = by.groupDetail && !depth && !g.summary
     const current = selectable && selected === g
     const linked = current || (selected && (g.children?.includes(selected) || g.rows.some(r => r.id === selected.id)))
-    const initial = searching ? search.has(g.id) : urgent || g === top
+    const initial = searching ? search.has(g.id) : urgent || g === top || g === sole
     // A standalone row link opens its ancestors. A pick during a search
     // leaves the original expansion state alone when the filter is cleared.
     const automatic = !!place.row && !!linked && !inLook && !place.open.includes('picked')
@@ -161,7 +163,7 @@ export default function GroupedList({ place, rows, found, choices, needs, quiet,
         {foot && <tfoot><tr><td colSpan={3}>{foot}</td></tr></tfoot>}
       </table>}</div>
       {selected && <aside className="group-details">
-        <button type="button" className="group-close" disabled={disabled} onClick={close}>Close</button>
+        <button type="button" className="group-close" aria-label="Close details" disabled={disabled} onClick={close}>Close</button>
         {detail(selected)}
       </aside>}
     </div>

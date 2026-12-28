@@ -8,7 +8,7 @@ test('attention links open the named server, indicator and network directly', as
   // Five by rank, plus the two failures that used to sit behind "Show 2 more".
   await expect(rows).toHaveCount(7);
   await expect(page.locator('[data-problem="device-syncs"]')).toBeVisible();
-  for (const toggle of await rows.locator('button[aria-expanded=false]').all()) await toggle.click();
+  for (const toggle of await rows.locator('th button[aria-expanded]').all()) await toggle.click();
   await expect(rows.locator('a[href*="kind=server&q=baseline-host-c"]').first()).toHaveAttribute('href', /kind=server&q=baseline-host-c/);
   // The named security event is inside the one security line, which opens Security.
   await expect(page.locator('[data-problem="security"]')).toContainText('bad.baseline.example');

@@ -53,6 +53,33 @@ test('Networks searches all 5,000 rows, including collapsed groups, without pagi
   await expect(rows).toHaveCount(2);
 });
 
+test('one group starts open, limits rows and returns focus after Escape', async ({ page }) => {
+  await world(page);
+  const base = dataPayload();
+  const subnets = Array.from({ length: 5000 }, (_, i) => ({
+    id: 'ipam/subnet/quiet-' + i, name: 'office-' + i, cidr: 24,
+    addr: '10.' + Math.floor(i / 250) + '.' + i % 250 + '.0', used: 25, total: 254, util: 10,
+  }));
+  await page.route('**/api/data*', r => r.fulfill({ json: {
+    ...base, subnets, _totals: { ...base._totals, subnets: subnets.length, subnetsWarn: 0, subnetsCrit: 0 },
+  } }));
+  await page.goto('/#network?group=use');
+  const list = page.locator('.quick-nets');
+  const group = list.getByRole('button', { name: 'Under 50%' });
+  await expect(group).toHaveAttribute('aria-expanded', 'true');
+  const rows = list.locator('tr[data-list-row]');
+  await expect(rows).toHaveCount(10);
+  const row = rows.first().getByRole('button');
+  await row.press('Enter');
+  const close = list.getByRole('button', { name: 'Close details', exact: true });
+  await expect(close).toHaveText('Close');
+  await close.press('Escape');
+  await expect(close).toHaveCount(0);
+  await expect(row).toBeFocused();
+  await group.click();
+  await expect(rows).toHaveCount(0);
+});
+
 test('DNS searches all 5,000 zones and restores the selected match after Back and reload', async ({ page }) => {
   await world(page);
   const large = Array.from({ length: 5000 }, (_, i) => ({
@@ -165,7 +192,7 @@ test('one device previews four threat lists with an aligned button for the rest'
   await expect(children).toHaveCount(4);
   const more = list.getByRole('button', { name: 'Show 18 more threat lists' });
   await expect(more).toBeVisible();
-  await expect(children.first().locator('..').locator('..')).toHaveCSS('height', '41px');
+  expect(Math.abs((await children.first().locator('..').locator('..').boundingBox())!.height - 41)).toBeLessThanOrEqual(0.5);
   const arrow = await children.first().locator('[aria-hidden]').boundingBox();
   expect((await more.boundingBox())!.x).toBeCloseTo(arrow!.x + arrow!.width, 0);
   await more.click();

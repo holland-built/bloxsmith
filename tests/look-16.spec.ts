@@ -624,8 +624,9 @@ test.describe('Page tabs, round 3', () => {
     await page.route('**/api/item/network*', (r) => r.fulfill(json({ availability: 'ok', total: 1, limit: 50, offset: 0, rows: [{ id: 'ipam/subnet/o40', address: '10.40.0.0', cidr: 24, name: 'o40', space: 'ipam/ip_space/a', utilization: { total: '254', used: '240', free: '14', utilization: 94 } }] })));
     await page.goto('/');
     await expect(page.locator('[data-verdict]')).toHaveAttribute('data-verdict', 'need');
-    const link = page.locator('[data-problem*="id=ipam%2Fsubnet%2Fo40"] a[href*="kind=network"]');
-    await page.locator('[data-problem*="id=ipam%2Fsubnet%2Fo40"] button[aria-expanded]').first().click();
+    const nearlyFull = page.locator('[data-problem="networks-90"]');
+    const link = nearlyFull.locator('a[href*="kind=network"][href*="id=ipam%2Fsubnet%2Fo40"]');
+    await nearlyFull.locator('th button[aria-expanded]').click();
     await link.click();
     // The network's name is the page title, in the top bar (UX round 4).
     await expect(page.locator('.calm-top h1')).toHaveText('10.40.0.0/24');

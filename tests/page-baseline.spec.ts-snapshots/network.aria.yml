@@ -5,64 +5,76 @@
     - tab "IP spaces"
   - tabpanel "Networks":
     - textbox "Filter networks"
-    - combobox "Filter by site or cloud":
-      - option "All networks" [selected]
-    - text: 3 networks · 1 nearly full
+    - text: "Group by:"
+    - combobox "Group by":
+      - option "Range" [selected]
+      - option "Use"
+    - text: 3 networks in 3 ranges
     - table:
       - rowgroup:
-        - row "Network Name Site Use Used Free Actions":
+        - row "Network Networks Fullest network":
           - columnheader "Network":
             - button "Network"
-          - columnheader "Name":
-            - button "Name"
-          - columnheader "Site":
-            - button "Site"
-          - columnheader "Use":
-            - button "Use"
-          - columnheader "Used":
-            - button "Used"
-          - columnheader "Free":
-            - button "Free"
-          - columnheader "Actions"
+          - columnheader "Networks"
+          - columnheader "Fullest network":
+            - button "Fullest network"
       - rowgroup:
-        - row /\d+\.\d+\.0\.0\/\d+ baseline-net-c other-site \d+% \d+ 5 free Actions for \d+\.\d+\.0\.0\/\d+/:
-          - cell /\d+\.\d+\.0\.0\/\d+/:
-            - link /\d+\.\d+\.0\.0\/\d+/:
-              - /url: "#dossier?kind=network&q=10.30.0.0%2F24&id=ipam%2Fsubnet%2Fbaseline-3"
-          - cell "baseline-net-c"
-          - cell "other-site":
-            - link "other-site":
-              - /url: "#dossier?kind=site&q=other-site"
-          - cell /\d+%/
-          - cell /\d+/
-          - cell "5 free"
-          - cell /Actions for \d+\.\d+\.0\.0\/\d+/:
-            - button /Actions for \d+\.\d+\.0\.0\/\d+/
-        - row /\d+\.\d+\.0\.0\/\d+ baseline-net-b baseline-site \d+% \d+ \d+ free Actions for \d+\.\d+\.0\.0\/\d+/:
-          - cell /\d+\.\d+\.0\.0\/\d+/:
-            - link /\d+\.\d+\.0\.0\/\d+/:
-              - /url: "#dossier?kind=network&q=10.20.0.0%2F24&id=ipam%2Fsubnet%2Fbaseline-2"
-          - cell "baseline-net-b"
-          - cell "baseline-site":
-            - link "baseline-site":
-              - /url: "#dossier?kind=site&q=baseline-site"
-          - cell /\d+%/
-          - cell /\d+/
-          - cell /\d+ free/
-          - cell /Actions for \d+\.\d+\.0\.0\/\d+/:
-            - button /Actions for \d+\.\d+\.0\.0\/\d+/
-        - row /\d+\.\d+\.0\.0\/\d+ baseline-net-a baseline-site \d+% \d+ \d+ free Actions for \d+\.\d+\.0\.0\/\d+/:
-          - cell /\d+\.\d+\.0\.0\/\d+/:
-            - link /\d+\.\d+\.0\.0\/\d+/:
-              - /url: "#dossier?kind=network&q=10.10.0.0%2F24&id=ipam%2Fsubnet%2Fbaseline-1"
-          - cell "baseline-net-a"
-          - cell "baseline-site":
-            - link "baseline-site":
-              - /url: "#dossier?kind=site&q=baseline-site"
-          - cell /\d+%/
-          - cell /\d+/
-          - cell /\d+ free/
-          - cell /Actions for \d+\.\d+\.0\.0\/\d+/:
-            - button /Actions for \d+\.\d+\.0\.0\/\d+/
-    - link "Show unused networks":
-      - /url: "#network?unused=1&focus=subnets"
+        - row "Needs a look 2 98%":
+          - cell "Needs a look":
+            - button "Needs a look" [expanded]
+          - cell "2"
+          - cell "98%"
+        - row "10.30.0.0/24 baseline-net-c 98%":
+          - cell "10.30.0.0/24 baseline-net-c":
+            - button "10.30.0.0/24 baseline-net-c" [expanded]:
+              - strong: 10.30.0.0/24
+              - text: baseline-net-c
+          - cell "98%"
+        - row "10.20.0.0/24 baseline-net-b 85%":
+          - cell "10.20.0.0/24 baseline-net-b":
+            - button "10.20.0.0/24 baseline-net-b":
+              - strong: 10.20.0.0/24
+              - text: baseline-net-b
+          - cell "85%"
+        - row "10.30.0.0/16 1 98%":
+          - cell "10.30.0.0/16":
+            - button "10.30.0.0/16"
+          - cell "1"
+          - cell "98%"
+        - row "10.20.0.0/16 1 85%":
+          - cell "10.20.0.0/16":
+            - button "10.20.0.0/16"
+          - cell "1"
+          - cell "85%"
+        - row "10.10.0.0/16 1 10%":
+          - cell "10.10.0.0/16":
+            - button "10.10.0.0/16"
+          - cell "1"
+          - cell "10%"
+      - rowgroup:
+        - row "Show unused networks":
+          - cell "Show unused networks":
+            - link "Show unused networks":
+              - /url: "#network?unused=1&focus=subnets"
+    - complementary:
+      - button "Close details"
+      - heading "10.30.0.0/24" [level=3]
+      - paragraph: baseline-net-c, IP space not known
+      - term: Use
+      - definition: 98%, 249 of 254
+      - term: Free
+      - definition: 5 addresses
+      - term: Range
+      - definition: 10.30.0.0/16
+      - term: Site
+      - definition:
+        - link "other-site":
+          - /url: "#dossier?kind=site&q=other-site"
+      - button "Reserve an IP":
+        - text: Reserve an IP
+        - status
+      - button "Return an IP":
+        - text: Return an IP
+        - status
+      - link "See its addresses":
+        - /url: "#dossier?kind=network&q=10.30.0.0%2F24&id=ipam%2Fsubnet%2Fbaseline-3"

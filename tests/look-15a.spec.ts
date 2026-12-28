@@ -161,6 +161,7 @@ test('failed DNS lookups are in the list, and their link goes to Failed lookups'
   await expect(row(page, 'dns-lookups-failed')).toContainText('8.0%');
   await row(page, 'dns-lookups-failed').locator('a[href^="#dns"]').click();
   const panel = page.locator('[data-panel-id="dns-failed-lookups"]');
+  await panel.getByRole('button', { name: '2 names under baseline.example' }).click();
   await expect(panel).toContainText('missing.baseline.example', SLOW);
   await expect(panel).toContainText('1,200');
   await expect(panel).toContainText(/name not found/i);

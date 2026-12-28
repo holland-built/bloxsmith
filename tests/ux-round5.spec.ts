@@ -640,7 +640,12 @@ test('Security: the response stays picked going to critical or high events and b
     blocked: 1, logged: 2, counts: { critical: 1, high: 1, medium: 0, low: 2 } }));
   await page.goto('/#security');
   const list = page.locator('[data-sec-list]');
-  const expand = () => list.getByRole('button', { name: 'Matched baseline-feed' }).click();
+  const expand = async () => {
+    const group = list.getByRole('button', { name: 'Matched baseline-feed' });
+    await expect(group).toBeVisible();
+    if (await group.getAttribute('aria-expanded') === 'false') await group.click();
+    await expect(group).toHaveAttribute('aria-expanded', 'true');
+  };
   await expand();
   await expect(list.locator('tr[data-list-row]').first()).toBeVisible({ timeout: 20_000 });
   const response = list.getByRole('group', { name: 'Response' });

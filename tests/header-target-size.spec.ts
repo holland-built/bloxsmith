@@ -114,7 +114,7 @@ test('the panel header controls are 24x24 on a mouse, in both densities', async 
         // A coarse pointer would apply the 44px rule and make this pass for the
         // wrong reason.
         expect(r.fine, 'the browser did not report a fine pointer; this spec must run with a mouse').toBe(true);
-        if (tab === 'overview') expect(r.n).toBe(8);
+        if (tab === 'overview') expect(r.n).toBe(10);
         measured += r.n;
         for (const s of r.out) small.push(`${density} ${width}px ${tab}: ${s}`);
         for (const s of r.over) escaped.push(`${density} ${width}px ${tab}: ${s}`);

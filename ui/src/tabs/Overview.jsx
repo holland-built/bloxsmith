@@ -2,7 +2,7 @@ import { hostBuckets, subnetBands } from '../lib/inventoryCharts.js'
 import { dnsQueryRows, dnsVolumeRows, threatDays, trafficTotal } from '../lib/trafficCharts.js'
 import { fmtShortDay } from '../lib/chartFormat.js'
 import { dataVia } from '../lib/via.js'
-import { lazy, Suspense, useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { SLOW_COLD_TIMEOUT_MS, useApi } from '../lib/api.js'
 import { healthMetric } from '../lib/dnsHealth.js'
 import { Card, CardGrid, Empty, FeedUnavailable, Skeleton, useChartTheme } from '../components/ui.jsx'
@@ -317,6 +317,10 @@ function formatRemaining(days) {
 }
 
 function LicenseInventory({ licenses, panelId }) {
+  // Overview preloads these rows before Details mounts. Let the grid attach
+  // its ref before the table reports its width, still before the first paint.
+  const [gridReady, setGridReady] = useState(false)
+  useLayoutEffect(() => { setGridReady(true) }, [])
   const { COLORS } = useChartTheme()
   const rows = licenses.data?.licenses ?? []
   // Same rule as licenseSummary: a failed refresh keeps the last good list.
@@ -404,7 +408,7 @@ function LicenseInventory({ licenses, panelId }) {
       title="License inventory"
       right={unavailable ? null : <span className="text-note text-muted tabular-nums">{rows.length.toLocaleString()} licenses{licenses.error ? ' · last check failed, showing the list from before' : ''}</span>}
     >
-      {licenses.loading ? (
+      {!gridReady || licenses.loading ? (
         <Skeleton h={220} />
       ) : unavailable ? (
         <FeedUnavailable label="Couldn't load License information" />

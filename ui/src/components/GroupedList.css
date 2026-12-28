@@ -35,5 +35,6 @@
 .group-list .group-details a:hover { text-decoration:underline }
 .group-list .group-details > .ax-button, .group-details .net-buttons .ax-button { border:1px solid var(--color-field-border); border-radius:10px; background-color:transparent; min-height:35px }
 @media (pointer:coarse) {
-  .group-list .group-bar input, .group-list select, .group-list th button, .group-list p a, .group-list p button { display:inline-flex; align-items:center; min-height:44px }
+  .group-list .group-bar :is(input, select, button, a), .group-list th button, .group-list p a, .group-list p button,
+  .group-list .group-body .group-details :is(a, button), .group-list tfoot td :is(a, button) { display:inline-flex; align-items:center; min-height:44px }
 }
