@@ -9,7 +9,7 @@ import { useOnAccountChange } from './useKept.js'
 //
 // `options` is a constant: { find: the address's name for the text, picks: its
 // names for the choices (one at a time), sorts: the keys that can be sorted by,
-// first: the sort with nothing asked for, flag: the address's name for a switch
+// first: the sort with nothing asked for
 // the list has (`on`), if it has one }.
 
 const text = (sort) => (sort ? `${sort.key}:${sort.dir}` : '')
@@ -17,7 +17,7 @@ const text = (sort) => (sort ? `${sort.key}:${sort.dir}` : '')
 /** What an address asks of the list. A sort the list does not have is no sort.
  *  `page` is null until somebody turns a page, filters or sorts, so a link to one
  *  row can open that row's page. */
-export function readPlace(params, { find, picks, sorts, first = null, flag, grouped }, page) {
+export function readPlace(params, { find, picks, sorts, first = null, grouped }, page) {
   const [key, dir] = String(params.sort ?? '').split(':')
   const picked = picks.find((k) => params[k])
   return {
@@ -26,18 +26,16 @@ export function readPlace(params, { find, picks, sorts, first = null, flag, grou
     sort: sorts.includes(key) && ['asc', 'desc'].includes(dir) ? { key, dir } : first,
     page: page ?? null,
     ...(grouped && groupPlace(params)),
-    ...(flag && { on: params[flag] === '1' }),
   }
 }
 
 /** The address with the list's place in it. Everything else it says stays as it was. */
-export function writePlace(hash, { find, picks, first = null, flag, grouped }, at) {
+export function writePlace(hash, { find, picks, first = null, grouped }, at) {
   const [tab, query = ''] = hash.replace(/^#/, '').split('?')
   const p = new URLSearchParams(query)
   const want = { [find]: at.find, sort: text(at.sort) === text(first) ? '' : text(at.sort) }
   for (const k of picks) want[k] = at.pick.startsWith(`${k}:`) ? at.pick.slice(k.length + 1) : ''
   if (grouped) Object.assign(want, { group: at.group, row: at.row, open: at.open.join(','), more: Object.keys(at.more).length ? JSON.stringify(at.more) : '' })
-  if (flag) want[flag] = at.on ? '1' : ''
   let same = true
   for (const [k, v] of Object.entries(want)) {
     if ((p.get(k) ?? '') === v) continue

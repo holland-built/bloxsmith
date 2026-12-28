@@ -16,7 +16,7 @@ import { picked, useListPlace, useListReturn } from '../lib/listPlace.js'
 import { useLastGood, useOnAccountChange } from '../lib/useKept.js'
 import { useReadOnly } from '../lib/writeTarget.js'
 import { MACHINE_TEXT } from '../lib/machineText.js'
-import { eligible, isTiny, isUnused, isV6, needsLook, networkChoices, networkRange, quietNetwork, askedUtil, atLeast, filterNetworks, networkCount, networkRows, PLACE, readLine, tinyLabel, TOO_SMALL, utilLine } from '../lib/networkRows.js'
+import { eligible, isTiny, isUnused, isV6, needsLook, networkChoices, networkRange, quietNetwork, askedUtil, atLeast, filterNetworks, networkCount, networkRows, PLACE, readLine, TOO_SMALL, utilLine } from '../lib/networkRows.js'
 import { COULD_NOT_READ, failReason } from '../lib/plainWords.js'
 import './NetworkList.css'
 
@@ -91,13 +91,10 @@ export default function NetworkList({ panelId, hp, subnets, totals, subnetsStatu
   const { read, data: unusedData } = held.value
   const unusedFrom = read * UNUSED_READ
   const minUtil = unused ? null : askedUtil(hp.minUtil)
-  // /29-/32 are mostly links and loopbacks, always nearly full, so they are
-  // hidden until asked for. Shown, they get Reserve like any other network.
-  const tiny = place.on
   const listed = unused ? unusedData?.subnets ?? NO_ROWS : subnets
-  const linkedTiny = !unused && place.row && listed.find(s => s.id === place.row && isTiny(s))
-  const tinyWords = useMemo(() => tinyLabel(subnets), [subnets])
-  const base = useMemo(() => tiny || unused ? listed : listed.filter((s) => !isTiny(s) || isUnused(s) || s === linkedTiny), [listed, tiny, unused, linkedTiny])
+  // Overview links count tiny networks. Older threshold-only links exclude them.
+  const links = hp.links === '1'
+  const base = useMemo(() => minUtil === null || links ? listed : listed.filter(s => !isTiny(s)), [listed, minUtil, links])
   const rows = useMemo(() => networkRows(atLeast(base, minUtil), { all: listed, spaces, shared }), [base, minUtil, listed, spaces, shared])
   const sorted = useMemo(() => unused ? rows : matchingRows(rows, { sort: place.sort }), [unused, rows, place.sort])
   const found = filterNetworks(sorted, place.find, unused ? {} : { site: picked(place.pick, 'site'), cloud: picked(place.pick, 'cloud') })
@@ -160,8 +157,8 @@ export default function NetworkList({ panelId, hp, subnets, totals, subnetsStatu
 
   const nothing = waiting && !held.old ? <Skeleton h={250} />
     : listFailed && !listed.length ? <FeedUnavailable label={label} reason={why} onRetry={retry} />
-    : !base.length ? <Empty>{unused ? (unusedPage > 0 ? 'No more on this page' : 'No unused networks found')
-      : partial && !subnets.length ? 'The network list is incomplete' : subnets.length ? 'No networks of /28 or larger. Show tiny networks to see the rest' : 'No networks found'}</Empty>
+    : !listed.length ? <Empty>{unused ? (unusedPage > 0 ? 'No more on this page' : 'No unused networks found')
+      : partial && !subnets.length ? 'The network list is incomplete' : 'No networks found'}</Empty>
     : found.length ? null
     // The line above says there are none; nothing here was narrowed further.
     : minUtil !== null && !rows.length ? <></> : <Empty>no networks match</Empty>
@@ -170,12 +167,11 @@ export default function NetworkList({ panelId, hp, subnets, totals, subnetsStatu
 
   const status = <>
     {minUtil !== null && <p role="status" data-landing-filter="" className="list-status">
-      {utilLine({ min: minUtil, links: tiny, n: rows.length, subnets, totals, loading, failed: listFailed })}
+      {utilLine({ min: minUtil, links, n: rows.length, subnets, totals, loading, failed: listFailed })}
       <button type="button" disabled={applying} onClick={() => { window.location.hash = 'network' }}>Clear filter</button>
     </p>}
     {listFailed && listed.length > 0 && <p role="status" data-list-old="" className="list-status">{oldLine(readAt)} <button type="button" onClick={retry}>Try again</button></p>}
     {partial && <p data-net-partial="" className="list-status">{partial}</p>}
-    {!unused && nothing && tinyWords && <button type="button" disabled={applying} onClick={() => place.set({ on: !tiny, row: tiny ? '' : place.row })}>{tiny ? 'Hide tiny networks' : tinyWords}</button>}
     {place.pick && <p className="list-status">{picked(place.pick, 'site') ? 'Site: ' + picked(place.pick, 'site') : 'Cloud: ' + picked(place.pick, 'cloud')}
       <button type="button" disabled={applying} onClick={() => place.set({ pick: '' })}>Clear</button></p>}
   </>
@@ -207,8 +203,12 @@ export default function NetworkList({ panelId, hp, subnets, totals, subnetsStatu
     const current = panel.row && (rows.find(r => r.id === panel.id) ||
       networkRows(listed.filter(s => s.id === panel.id), { all: listed, shared, spaces })[0])
     const choices = networkChoices(rows)
-    const folded = found.filter(r => isUnused(r.raw)).length
-    const ipv6 = found.filter(r => isV6(r.raw)).length
+    const counts = { unused: 0, IPv6: 0, tiny: 0 }
+    for (const row of found) {
+      const kind = quietNetwork(row)
+      if (kind) counts[kind]++
+    }
+    const kinds = Object.keys(counts).filter(kind => counts[kind])
     function detail(r) {
       const { raw, use } = r
       const { space, reason, guarded, form } = actions(r, !!panel.row && !current)
@@ -229,8 +229,8 @@ export default function NetworkList({ panelId, hp, subnets, totals, subnetsStatu
         </dl>
         {r.sharedRange && <p className="text-warn">Overlapping network. {reason || 'This network is in more than one IP space.'}</p>}
         {raw.id && !target.partOff && <div className="net-buttons">
-          <Button label="Reserve an IP" data-action="reserve" disabled={applying || guarded.blocked} title={guarded.off} onClick={() => show(r, 'reserve')} />
-          <Button label="Return an IP" data-action="return" disabled={applying} onClick={() => show(r, 'return')} />
+          <Button variant="ghost" label="Reserve an IP" data-action="reserve" disabled={applying || guarded.blocked} title={guarded.off} onClick={() => show(r, 'reserve')} />
+          <Button variant="ghost" label="Return an IP" data-action="return" disabled={applying} onClick={() => show(r, 'return')} />
         </div>}
         {form}
         <ItemLink kind="network" value={r.title} id={raw.id} space={space || r.space?.id}>See its addresses</ItemLink>
@@ -250,9 +250,12 @@ export default function NetworkList({ panelId, hp, subnets, totals, subnetsStatu
           return top && <Use use={top.use} />
         }} detail={detail}
         foot={<>
-          {folded || ipv6 ? <>Folded inside their groups: <a href="#network?unused=1&focus=subnets">{n(folded)} unused</a> and <button type="button" disabled={applying} onClick={() => place.set({ find: 'IPv6', open: place.open.filter(k => !k.startsWith('find:')) })}>{n(ipv6)} IPv6</button> networks</>
-            : <a href="#network?unused=1&focus=subnets">Show unused networks</a>}
-          {tinyWords && <> · <button type="button" disabled={applying} aria-pressed={tiny} title="8 addresses or fewer" onClick={() => place.set({ on: !tiny, row: tiny ? '' : place.row })}>{tiny ? 'Hide tiny networks' : tinyWords}</button></>}
+          {!!kinds.length && <>Folded inside their groups: {kinds.map((kind, i) => <Fragment key={kind}>
+            {i > 0 && (i === kinds.length - 1 ? ' and ' : ', ')}
+            {kind === 'unused' ? <a href="#network?unused=1&focus=subnets">{n(counts.unused)} unused</a>
+              : <button type="button" disabled={applying} onClick={() => place.set({ find: kind, open: place.open.filter(k => !k.startsWith('find:')) })}>{n(counts[kind])} {kind}</button>}
+          </Fragment>)} networks</>}
+          {!counts.unused && <>{!!kinds.length && ' · '}<a href="#network?unused=1&focus=subnets">Show unused networks</a></>}
         </>} />
       <ViaLine via={via} />
     </div>

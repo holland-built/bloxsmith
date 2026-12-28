@@ -218,17 +218,13 @@ test('Tiny networks with free addresses can be shown, each with Reserve in its d
   await page.goto('/#network')
   await page.getByLabel('Filter networks').fill('10.')
   const firsts = page.locator('.quick-nets tr[data-list-row] td:first-child strong')
-  await expect.poll(async () => new Set(await firsts.allTextContents()).size).toBe(3)
-  await expect(page.locator('.net-bar')).toContainText('3 networks in')
-  await page.getByRole('button',{name:'Show tiny networks (1)'}).click()
+  await expect(page.locator('.quick-nets tfoot')).toContainText('1 tiny')
   await expect.poll(async () => new Set(await firsts.allTextContents()).size).toBe(4)
   await expect(page.locator('.net-bar > span').first()).toHaveText(/^4 networks/)
   const row = page.locator('.quick-nets tr[data-list-row]', {hasText:'10.40.0.0/29'})
   await row.click()
   await expect(page.locator('.group-details')).toContainText('4 addresses')
   await expect(page.locator('.group-details').getByRole('button',{name:'Reserve an IP'})).toBeEnabled()
-  await page.getByRole('button',{name:'Hide tiny networks'}).click()
-  await expect.poll(async () => new Set(await firsts.allTextContents()).size).toBe(3)
 })
 
 test.describe('old links in the short view', () => {

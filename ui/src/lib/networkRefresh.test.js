@@ -40,5 +40,5 @@ test('a failed refresh over an empty network list shows the failure, not "No net
   assert.equal(check('error', false), true)
   assert.equal(check('ok', false), false)
   // The body asks that before it asks whether there are any rows, so it matches the count line.
-  assert.match(list, /: listFailed && !listed\.length \? <FeedUnavailable [^\n]*\n\s+: !base\.length \? <Empty>/)
+  assert.match(list, /: listFailed && !listed\.length \? <FeedUnavailable [^\n]*\n\s+: !listed\.length \? <Empty>/)
 })

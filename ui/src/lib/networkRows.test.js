@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { matchingRows } from './evidenceRows.js'
-import { askedUtil, atLeast, filterNetworks, networkRows, PLACE, readLine, sharedRanges, spacesFromOverlaps, tinyLabel, utilLine } from './networkRows.js'
+import { askedUtil, atLeast, filterNetworks, networkRows, PLACE, readLine, sharedRanges, spacesFromOverlaps, eligible, needsLook, quietNetwork, utilLine } from './networkRows.js'
 import { readPlace, writePlace } from './listPlace.js'
 
 const net = (id, addr, cidr, used, total, util, more = {}) => ({ id, addr, cidr, name: addr, site: '–', used, total, util, cloud: '', ...more })
@@ -68,7 +68,7 @@ test('a partial read says how much was read, and whether the full ones are all t
 })
 
 test('the list is in its address and comes back from it', () => {
-  const at = { find: '10.1', pick: 'site:Dallas', sort: { key: 'free', dir: 'asc' }, page: null, on: false }
+  const at = { find: '10.1', pick: 'site:Dallas', sort: { key: 'free', dir: 'asc' }, page: null }
   const hash = writePlace('#network?minUtil=70&subnet=old', PLACE, at)
   assert.equal(hash, '#network?minUtil=70&subnet=10.1&sort=free%3Aasc&site=Dallas')
   assert.deepEqual(readPlace(Object.fromEntries(new URLSearchParams(hash.split('?')[1])), PLACE), at)
@@ -122,14 +122,13 @@ test('a space is named whenever it is known, and a twin that was not loaded stil
   assert.deepEqual(where(net('solo', '10.8.0.0', 24, 1, 254, 0), { spaces, shared }), [undefined, false])
 })
 
-test('the tiny networks button counts them and says how many are nearly full', () => {
-  const tiny = [net('a', '10.0.0.0', 30, 2, 2, 100), net('b', '10.0.0.4', 30, 2, 2, 100)]
-  const big = net('c', '10.1.0.0', 24, 249, 254, 98)
-  const quiet = net('d', '10.0.0.8', 29, 1, 6, 17)
-  assert.equal(tinyLabel([...tiny, big]), 'Show tiny networks (2, nearly full)')
-  assert.equal(tinyLabel([...tiny, quiet, big]), 'Show tiny networks (3, 2 nearly full)')
-  assert.equal(tinyLabel([quiet, big]), 'Show tiny networks (1)')
-  assert.equal(tinyLabel([big]), null)
+test('tiny networks stay in the count but never set the fullest or need a look', () => {
+  const rows = networkRows([net('a', '10.0.0.0', 30, 3, 4, 75), net('b', '10.0.0.4', 30, 2, 4, 50)])
+  assert.deepEqual(rows.map(quietNetwork), ['tiny', 'unused'])
+  assert.equal(rows.some(eligible), false)
+  assert.equal(rows.some(needsLook), false)
+  assert.deepEqual(filterNetworks(rows, 'tiny'), [rows[0]])
+  assert.deepEqual(readPlace({ links: '1' }, PLACE), readPlace({}, PLACE))
 })
 
 test('Addresses keeps the linked site exact while searching the network text', () => {
@@ -170,8 +169,6 @@ test('Addresses keeps the overlapping subnet warning on one line with the full r
   assert.doesNotMatch(source('css'), /\.net-why\s*\{[^}]*display:\s*block/)
 })
 
-// UX round 1, item 14: Addresses said "793 networks" beside Overview's 1,094,
-// with nothing to say tiny networks were left out of the list.
 // The pages under the list say which rows are on screen; this says how many match.
 test('the network count says how many match of how many', async () => {
   const { networkCount } = await import('./networkRows.js')

@@ -1,7 +1,7 @@
 import { classifyIndicator, isIPv4 } from './indicator.js'
 import { num } from './measured.js'
 import { fullWord, networkUse } from './networkUse.js'
-import { UTIL_CRIT, UTIL_WARN, utilBand } from './utilBands.js'
+import { UTIL_WARN, utilBand } from './utilBands.js'
 
 // What the list on Networks shows, worked out without a browser.
 
@@ -84,7 +84,7 @@ export function networkRows(list, { all = list, spaces = new Map(), shared = new
  * heading of its own, since the fullest are the most urgent, but old links ask
  * for it.
  */
-export const PLACE = { find: 'subnet', picks: ['site', 'cloud'], sorts: ['use', 'status', 'network', 'name', 'site', 'cloud', 'used', 'free'], first: { key: 'use', dir: 'desc' }, flag: 'links' }
+export const PLACE = { find: 'subnet', picks: ['site', 'cloud'], sorts: ['use', 'status', 'network', 'name', 'site', 'cloud', 'used', 'free'], first: { key: 'use', dir: 'desc' } }
 
 /** The networks an address asks for: `minUtil` percent full or more. One nobody measured is not. */
 export function askedUtil(text) {
@@ -121,38 +121,24 @@ export function readLine(subnets, totals) {
   return `${n(subnets.length)} of ${n(all)} networks read. ${everyFullOne ? `Every network ${UTIL_WARN}% full or more is here.` : 'Some of the fullest may be missing.'}`
 }
 
-/**
- * The Addresses count. When the list leaves some networks out (tiny ones are
- * hidden until asked for), it says how many match of how many, so it does
- * not read as a different total from Overview's.
- */
 export function networkCount({ matching, total, full }) {
   const head = Number.isFinite(total) && total > matching ? `${n(matching)} matching · ${n(total)} total`
     : `${n(matching)} ${matching === 1 ? 'network' : 'networks'}`
   return full ? `${head} · ${n(full)} nearly full` : head
 }
 
-/** The button for the tiny networks the list leaves out, or null for none. It
- *  says how many are nearly full: a full network is never hidden silently. */
-export function tinyLabel(subnets) {
-  const tiny = subnets.filter(s => isTiny(s) && !isUnused(s))
-  if (!tiny.length) return null
-  const full = tiny.filter((s) => (num(s.util) ?? -1) >= UTIL_CRIT).length
-  return `Show tiny networks (${n(tiny.length)}${full ? `, ${full === tiny.length ? '' : `${n(full)} `}nearly full` : ''})`
-}
-
 /** The networks with every word typed, in one site or cloud when one is picked. */
 export function filterNetworks(rows, find, { site = '', cloud = '' } = {}) {
   const words = find.trim().toLowerCase().split(/\s+/).filter(Boolean)
   return rows.filter((r) => (!site || r.group === site) && (!cloud || r.raw.cloud === cloud) &&
-    words.every((w) => [r.title, r.name, r.group, r.raw.cloud, r.space?.name, isV6(r.raw) ? 'IPv6' : '', r.status].some((v) => String(v || '').toLowerCase().includes(w))))
+    words.every((w) => [r.title, r.name, r.group, r.raw.cloud, r.space?.name, quietNetwork(r), r.status].some((v) => String(v || '').toLowerCase().includes(w))))
 }
 
 export const isV6 = s => !!s.addr?.includes(':')
 export const isTiny = s => isIPv4(s.addr) && s.cidr >= 29 && s.cidr <= 32
 export const isUnused = s => isIPv4(s.addr) && num(s.cidr) !== null && s.cidr <= 30 && num(s.used) === 2 && s.total >= 4
-export const quietNetwork = r => isV6(r.raw) ? 'IPv6' : isUnused(r.raw) ? 'unused' : ''
-export const eligible = r => !quietNetwork(r) && !isTiny(r.raw) && r.use.pct !== null
+export const quietNetwork = r => isV6(r.raw) ? 'IPv6' : isUnused(r.raw) ? 'unused' : isTiny(r.raw) ? 'tiny' : ''
+export const eligible = r => !quietNetwork(r) && r.use.pct !== null
 export const needsLook = r => eligible(r) && r.use.pct >= 50
 
 export function networkRange({ addr }) {

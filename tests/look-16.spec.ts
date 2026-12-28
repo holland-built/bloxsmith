@@ -376,11 +376,10 @@ test.describe('Page tabs, round 2', () => {
     await expect(overlaps).toContainText('Only ranges Lab shares');
   });
 
-  test('R9: full tiny networks that are not listed are counted on the button that shows them', async ({ page }) => {
+  test('R9: full tiny networks count in the list and fold below their range', async ({ page }) => {
     await world(page, [...SIXTEEN, net('t1', '10.99.0.0', 2, { cidr: 30, total: 2, util: 100 }), net('t2', '10.99.0.4', 2, { cidr: 30, total: 2, util: 100 })]);
     await open(page);
-    await expect(page.locator('.net-bar')).toContainText('16 networks');
-    await press(page, 'Show tiny networks (2, nearly full)');
+    await expect(panel(page).locator('tfoot')).toContainText('2 tiny');
     await expect(page.locator('.net-bar')).toContainText('18 networks');
     await expect(first(page)).toHaveText('10.30.0.0/24');
     await find(page).fill('10.99.');
