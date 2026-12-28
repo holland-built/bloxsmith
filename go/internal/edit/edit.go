@@ -584,19 +584,24 @@ func (c *Client) DNSRecordCreate(body M) (M, int) {
 func (c *Client) madeRecord(zoneID, nameInZone, rtype string, rdata, asked M) M {
 	row, _ := c.sameRecord(zoneID, nameInZone, rtype, rdata)
 	id, _ := row["id"].(string)
-	if id == "" {
+	path, perr := ObjectPath("dns/record", id)
+	if perr != nil {
 		return nil
 	}
-	got, status, err := c.Rest.GetEx("/api/ddi/v1/"+id, nil)
+	got, status, err := c.Rest.GetEx(path, nil)
 	rec := asMap(resultOrSelf(got))
 	if err != nil || status != 200 || rec["id"] != id || !sameRdata(rdata, asMap(rec["rdata"])) {
 		return nil
 	}
-	if ttl, ok := asked["ttl"]; ok && !sameRdata(M{"ttl": ttl}, M{"ttl": rec["ttl"]}) {
-		return nil
+	for _, k := range []string{"ttl", "comment", "disabled"} {
+		if v, ok := asked[k]; ok && !sameRdata(M{k: v}, M{k: rec[k]}) {
+			return nil
+		}
 	}
-	if comment, ok := asked["comment"]; ok && comment != rec["comment"] {
-		return nil
+	for k, v := range asMap(asked["tags"]) {
+		if !sameRdata(M{k: v}, M{k: asMap(rec["tags"])[k]}) {
+			return nil
+		}
 	}
 	return rec
 }

@@ -26,10 +26,11 @@ func (f *unclearCreate) Write(_ context.Context, _, _, _ string, _ any, _ map[st
 // Seen live 2026-12-28: the MCP made the record and Bloxsmith said it could not
 // confirm it. The zone is asked again: there now and not before means made.
 func TestDNSRecordCreate_UnclearAddIsLookedUp(t *testing.T) {
-	const row = `{"results":[{"id":"dns/record/r1","type":"A","rdata":{"address":"192.0.2.10"}}]}`
+	const row = `{"results":[{"id":"dns/record/886f1c7e-06d6-43c2-a30b-02c8d5010d45","type":"A","rdata":{"address":"192.0.2.10"}}]}`
 	const other = `{"results":[{"id":"dns/record/r2","type":"A","rdata":{"address":"192.0.2.99"}}]}`
 	const noID = `{"results":[{"type":"A","rdata":{"address":"192.0.2.10"}}]}`
-	const item = `{"result":{"id":"dns/record/r1","type":"A","ttl":300,"comment":"lab","absolute_name_spec":"www.example.test.","rdata":{"address":"192.0.2.10"}}}`
+	const item = `{"result":{"id":"dns/record/886f1c7e-06d6-43c2-a30b-02c8d5010d45","type":"A","ttl":300,"comment":"lab","disabled":false,"tags":{"made_by":"bloxsmith","site":"ams"},"absolute_name_spec":"www.example.test.","rdata":{"address":"192.0.2.10"}}}`
+	const theirs = `{"result":{"id":"dns/record/886f1c7e-06d6-43c2-a30b-02c8d5010d45","type":"A","rdata":{"address":"192.0.2.10"}}}`
 	const none = `{"results":[]}`
 	for _, tc := range []struct {
 		name          string
@@ -45,11 +46,15 @@ func TestDNSRecordCreate_UnclearAddIsLookedUp(t *testing.T) {
 		{"not known before", "", row, item, nil, rest.ErrWriteUnclear, false},
 		{"cannot be read after", none, "", item, nil, rest.ErrWriteUnclear, false},
 		{"form turned down", none, row, item, nil, rest.ErrFormDiffers, false},
+		{"someone else added it", none, row, theirs, nil, rest.ErrWriteUnclear, false},
 		{"no id", none, noID, item, nil, rest.ErrWriteUnclear, false},
 		{"the item cannot be read", none, row, "", nil, rest.ErrWriteUnclear, false},
 		{"same ttl and comment", none, row, item, M{"ttl": 300, "comment": "lab"}, rest.ErrWriteUnclear, true},
 		{"another ttl", none, row, item, M{"ttl": 600}, rest.ErrWriteUnclear, false},
 		{"another comment", none, row, item, M{"comment": "mine"}, rest.ErrWriteUnclear, false},
+		{"asked for off, made on", none, row, item, M{"disabled": true}, rest.ErrWriteUnclear, false},
+		{"same tags", none, row, item, M{"tags": map[string]any{"site": "ams"}}, rest.ErrWriteUnclear, true},
+		{"another tag", none, row, item, M{"tags": map[string]any{"site": "nyc"}}, rest.ErrWriteUnclear, false},
 		{"reverse record asked for", none, row, item, M{"create_ptr": true}, rest.ErrWriteUnclear, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -62,7 +67,7 @@ func TestDNSRecordCreate_UnclearAddIsLookedUp(t *testing.T) {
 				if f.posts > 0 {
 					body = tc.after
 				}
-				if strings.HasSuffix(r.URL.Path, "/dns/record/r1") {
+				if strings.HasSuffix(r.URL.Path, "/dns/record/886f1c7e-06d6-43c2-a30b-02c8d5010d45") {
 					body = tc.item
 				}
 				if body == "" {
