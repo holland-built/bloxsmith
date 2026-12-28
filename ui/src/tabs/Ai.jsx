@@ -508,7 +508,8 @@ function ChatCard({ panelId }) {
   // Every question passes here: typed or a suggestion. Until the notice is understood for the provider host, it waits in the
   // box instead of being sent.
   const submit = (qArg) => {
-    const q = String(qArg != null ? qArg : input).trim()
+    // What the box holds now: a changed account empties it before the next draw.
+    const q = String(qArg != null ? qArg : inputNow.current).trim()
     if (!q) return
     // One question at a time. One that arrives mid-answer waits in the box.
     if (running.current) { if (qArg != null) setInput(q); return }

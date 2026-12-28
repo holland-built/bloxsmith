@@ -188,6 +188,33 @@ test('R2: a draft reloaded on another account is not sent there', async ({ page 
   await expect(chat(page)).toHaveValue('');
 });
 
+test('R2: Enter in the moment the changed account empties the box sends nothing', async ({ page }) => {
+  const { now } = await world(page);
+  const sent = await asks(page);
+  await page.goto(`/#ai?q=${encodeURIComponent(Q)}`);
+  await expect.poll(() => page.evaluate(() => history.state?.aiDraft?.account)).toBe('baseline-tenant/-');
+  now.tenant = 'second';
+  // The new account's chat is read right after the box is emptied and before the page draws again.
+  await page.addInitScript(() => {
+    const read = Storage.prototype.getItem;
+    let pressed = false;
+    Storage.prototype.getItem = function (key) {
+      const box = document.querySelector<HTMLTextAreaElement>('#ai-question');
+      if (!pressed && box?.value && key.includes('second')) {
+        pressed = true;
+        document.documentElement.dataset.pressed = '1';
+        box.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+      }
+      return read.call(this, key);
+    };
+  });
+  await page.reload();
+  await expect(page.locator('html')).toHaveAttribute('data-pressed', '1');
+  await expect(chat(page)).toHaveValue('');
+  await page.waitForTimeout(500);
+  expect(sent).toEqual([]);
+});
+
 test('R3: a held Enter opens the draft and never sends it', async ({ page }) => {
   await world(page);
   const sent = await asks(page);
