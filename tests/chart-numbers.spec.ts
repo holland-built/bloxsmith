@@ -1,7 +1,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { test, expect } from './fixtures';
-import { FIXED_NOW, installBaselineWorld } from './page-fixtures';
+import { installSecurityHours, FIXED_NOW, installBaselineWorld } from './page-fixtures';
 import { pickOption } from './pick-option';
 import type { Locator, Page } from '@playwright/test';
 
@@ -82,6 +82,7 @@ for (const [tab, panel] of PANELS) {
   test(`${panel} draws the recorded numbers`, async ({ page }) => {
     await page.clock.setFixedTime(FIXED_NOW);
     await installBaselineWorld(page);
+    if (panel === 'security-threat-events') await installSecurityHours(page);
     await page.goto(`/#${tab}`);
     if (tab === 'dns') await page.getByRole('tab', { name: /^Traffic/ }).click();
     if (tab === 'network') await page.getByRole('tab', { name: /^IP spaces/ }).click();

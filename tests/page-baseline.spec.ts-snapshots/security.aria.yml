@@ -7,43 +7,56 @@
     - tab "Website suggestions"
     - tab "Setup"
   - tabpanel "Requests":
-    - textbox "Filter names or devices"
+    - textbox "Filter requests"
+    - combobox "Group by":
+      - option "Device" [selected]
+      - option "Threat list"
+      - option "Name"
+    - text: "Last hour: 20 requests ·"
+    - link "3 critical or high":
+      - /url: "#security?severity=high"
     - group "Response":
       - button "All" [pressed]
       - button "Blocked"
       - button "Logged"
-    - text: "/Last hour: \\d+ blocked · 3 critical or high/"
     - table "Latest requests":
       - rowgroup:
-        - row "Name Risk Response Count Device Last seen Details":
-          - columnheader "Name"
-          - columnheader "Risk"
-          - columnheader "Response"
-          - columnheader "Count"
+        - row "Device Requests Blocked":
           - columnheader "Device"
-          - columnheader "Last seen"
-          - columnheader "Details"
+          - columnheader "Requests"
+          - columnheader "Blocked"
       - rowgroup:
-        - row "bad.baseline.example High Blocked 1 request baseline-device-a 10:00 AM Details for bad.baseline.example":
-          - cell "bad.baseline.example":
-            - button "bad.baseline.example"
-          - cell "High"
-          - cell "Blocked"
-          - cell "1 request"
-          - cell "baseline-device-a"
-          - cell "10:00 AM"
-          - cell "Details for bad.baseline.example":
-            - button "Details for bad.baseline.example": Details
-        - row "watch.baseline.example Medium Logged 1 request baseline-device-b 8:00 AM Details for watch.baseline.example":
-          - cell "watch.baseline.example":
-            - button "watch.baseline.example"
-          - cell "Medium"
-          - cell "Logged"
-          - cell "1 request"
-          - cell "baseline-device-b"
-          - cell "8:00 AM"
-          - cell "Details for watch.baseline.example":
-            - button "Details for watch.baseline.example": Details
+        - row "baseline-device-a 1 1":
+          - cell "baseline-device-a":
+            - button "baseline-device-a" [expanded]
+          - cell "1"
+          - cell "1"
+        - row "Matched baseline-feed 1":
+          - cell "Matched baseline-feed":
+            - button "Matched baseline-feed"
+          - cell "1"
+          - cell
+        - row "baseline-device-b 1 0":
+          - cell "baseline-device-b":
+            - button "baseline-device-b"
+          - cell "1"
+          - cell "0"
+    - complementary:
+      - button "Close"
+      - heading "baseline-device-a" [level=3]
+      - term: Requests
+      - definition: "1"
+      - term: Blocked
+      - definition: "1"
+      - term: Names
+      - definition: 1 different
+      - term: Most from
+      - definition: baseline-feed
+      - term: Network
+      - definition: baseline-net-a
+      - link "See this device"
+      - paragraph:
+        - button "Hide this device from the list"
     - paragraph:
       - text: "/Showing the newest 2 of \\d+ events\\. 1 of the 3 critical or high events is in this list\\./"
       - button "Show all 3 critical or high events"

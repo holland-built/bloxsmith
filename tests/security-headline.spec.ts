@@ -1,5 +1,5 @@
 import { test, expect } from './fixtures';
-import { installFixtures, FIXED_NOW } from './page-fixtures';
+import { installSecurityHours, installFixtures, FIXED_NOW } from './page-fixtures';
 import { openEvent } from './block-helpers';
 
 // Security leads with one line and one table of names (the calm look of DNS,
@@ -19,10 +19,11 @@ const other = (page: import('@playwright/test').Page) => page.locator('[data-sec
 test('the top line and the quiet line answer "am I under attack" from the feeds the page loads', async ({ page }) => {
   await page.goto('/#security');
   await expect(page.getByRole('region', { name: 'Headline numbers' })).toHaveCount(0);
-  await expect(list(page).locator('[data-sec-summary]')).toHaveText('Last hour: 12 blocked · 3 critical or high');
+  await expect(list(page).locator('[data-sec-summary]')).toHaveText('Last hour: 20 requests · 3 critical or high');
   await expect(other(page)).toHaveText('1 suspicious lookalike · No exposures reported · 9 exposed credentials from 2 suppliers');
   // Critical or high is in red, and says so in words.
-  await expect(list(page).locator('tr[data-sec-row="bad.baseline.example"] td').nth(1)).toHaveClass('sec-risk-crit');
+  await list(page).getByLabel('Filter requests').fill('bad.baseline.example');
+  await expect(list(page).locator('tr[data-list-row] .sec-risk-crit')).toHaveText('High');
   // A number is a jump to the panel it came from.
   await other(page).getByRole('button', { name: '1 suspicious lookalike' }).click();
   await expect(page.locator('[data-panel-id="security-lookalike-domains"]')).toBeFocused();
@@ -31,10 +32,11 @@ test('the top line and the quiet line answer "am I under attack" from the feeds 
 test('Block is in the details of a logged event, absent on one already blocked, and shows at rest', async ({ page }) => {
   await page.goto('/#security');
   // Every name is listed, with the total it comes from.
-  await expect(list(page).locator('tr[data-sec-row]')).toHaveCount(2);
+  await list(page).getByLabel('Filter requests').fill('baseline');
+  await expect(list(page).locator('tr[data-list-row]')).toHaveCount(2);
   await expect(list(page)).toContainText('Showing the newest 2 of 20 events.');
   // The high event's lookup was already blocked by policy (GUI audit R2-C1).
-  await expect(list(page).locator('tr[data-sec-row="bad.baseline.example"] td').nth(2)).toHaveText('Blocked');
+  await expect(list(page).locator('tr[data-list-row]', { hasText: 'bad.baseline.example' })).toContainText('Blocked');
   const high = await openEvent(page, 'bad.baseline.example');
   await expect(high.getByRole('button', { name: /^Block/ })).toHaveCount(0);
   const medium = await openEvent(page, 'watch.baseline.example');
@@ -50,9 +52,20 @@ test('a feed that answers without its counts says not known, not 0', async ({ pa
   await page.route('**/api/hub/security*', json({ availability: 'ok', events: [] }));
   await page.route('**/api/axur*', json({ configured: true, vendors: [] }));
   await page.goto('/#security');
-  await expect(list(page).locator('[data-sec-summary]')).toHaveText('Last hour: blocked not known · critical or high not known');
+  await expect(list(page).locator('[data-sec-summary]')).toHaveText('Request count not known · critical or high not known');
   await expect(other(page)).toContainText('Exposed credentials not known');
   await expect(other(page)).not.toContainText(/\b0\b/);
+});
+
+test('request totals and severity counts can be missing independently', async ({ page }) => {
+  let data: object = { events: [], counted: 0, total: 0, complete: true };
+  await page.route('**/api/hub/security*', route => route.fulfill({ json: { availability: 'ok', ...data } }));
+  await page.goto('/#security');
+  const line = list(page).locator('[data-sec-summary]');
+  await expect(line).toHaveText('Last hour: 0 requests · critical or high not known');
+  data = { counts: { critical: 0, high: 0 } };
+  await page.reload();
+  await expect(line).toHaveText('Request count not known · 0 critical or high');
 });
 
 test('an empty exposures answer reads No exposures reported, matching the panel', async ({ page }) => {
@@ -71,7 +84,8 @@ for (const theme of ['light', 'dark']) {
       ['bad.baseline.example', 'rgb(197, 0, 0)', 'rgb(255, 97, 102)'],
       ['watch.baseline.example', 'rgb(163, 83, 9)', 'rgb(245, 166, 35)'],
     ]) {
-      await expect(list(page).locator(`tr[data-sec-row="${name}"] td`).nth(1)).toHaveCSS('color', theme === 'light' ? light : dark);
+      await list(page).getByLabel('Filter requests').fill(name);
+      await expect(list(page).locator('tr[data-list-row] [class*="sec-risk-"]')).toHaveCSS('color', theme === 'light' ? light : dark);
     }
   });
 }
@@ -105,6 +119,7 @@ test('a replacement stays in Charts until Restore original, even across tab chan
 
 test('the hourly chart fills the whole row at desktop width', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
+  await installSecurityHours(page);
   await page.goto('/#security');
   await page.getByRole('tab', { name: /^Threats/ }).click();
   const hero = page.locator('[data-panel-id="security-threat-events"]');

@@ -189,7 +189,7 @@ const NEWEST = Array.from({ length: 50 }, (_, i) => ev(`new-${i}.example.`, i / 
 const OLDER = [...NEWEST, ev('older.example.', 40), ev('older-logged.example.', 41, 'LOG')];
 const hub = (events: object[]) => ({ availability: 'ok', complete: false, truncated: true, counted: 52, returned: events.length, events, blocked: 51, logged: 1, counts: { critical: 0, high: 52, medium: 0, low: 0 } });
 const list = (page: Page) => page.locator('[data-sec-list]');
-const names = (page: Page) => list(page).locator('tr[data-sec-row] td:first-child');
+const names = (page: Page) => list(page).locator('tr[data-list-row] .sec-name');
 
 async function security(page: Page, rest: (r: Route) => unknown) {
   await installBaselineWorld(page);
@@ -201,17 +201,17 @@ async function security(page: Page, rest: (r: Route) => unknown) {
     return all ? rest(r) : json(r, hub(NEWEST));
   });
   await page.goto('/#security');
-  await expect(names(page).first()).toBeVisible({ timeout: 20_000 });
+  await expect.poll(() => asked.length).toBe(1);
   return asked;
 }
 
 test('3: a filter looks through every event counted, with one more read', async ({ page }) => {
   const asked = await security(page, (r) => json(r, hub(OLDER)));
-  expect(asked).toHaveLength(0);
+  expect(asked).toHaveLength(1);
   const response = list(page).getByRole('group', { name: 'Response' });
-  await expect(response.getByRole('button')).toHaveText(['All', 'Blocked', 'Logged']);
-  const box = list(page).getByLabel('Filter names or devices');
-  await expect(box).toHaveAttribute('placeholder', 'Filter the newest 52 events');
+  await expect(response.getByRole('button')).toHaveText(['All', 'Blocked (51)', 'Logged (1)']);
+  const box = list(page).getByLabel('Filter requests');
+  await expect(box).toHaveAttribute('placeholder', 'Filter requests');
   await box.pressSequentially('older');
   await expect(names(page)).toHaveText(['older.example.', 'older-logged.example.']);
   await expect(list(page).locator('[data-sec-searched]')).toHaveText('');
@@ -219,20 +219,21 @@ test('3: a filter looks through every event counted, with one more read', async 
   await box.fill('');
   await response.getByRole('button', { name: /^Logged\b/ }).click();
   await expect(response.getByRole('button', { pressed: true })).toHaveText('Logged (1)');
+  await list(page).getByRole('button', { name: 'Matched feed' }).click();
   await expect(names(page)).toHaveText(['older-logged.example.']);
-  expect(asked.length).toBeLessThanOrEqual(2);
+  expect(asked).toHaveLength(1);
 });
 
 test('3: when the rest cannot be read, an empty result says it covers only the newest events', async ({ page }) => {
   await security(page, (r) => json(r, { availability: 'error', reason: 'Test reason', events: [], counts: {} }));
-  await list(page).getByLabel('Filter names or devices').fill('older');
+  await list(page).getByLabel('Filter requests').fill('older');
   await expect(list(page)).toContainText('No names match “older” in the newest 50 events.');
-  await expect(list(page).locator('[data-sec-searched]')).toHaveText('Searched only the newest 50 of 52 events. The rest could not be read.');
+  await expect(list(page).locator('[data-sec-searched]')).toContainText('Searched only the newest 50 of 52 events. The rest could not be read.');
 });
 
-test('3: a filtered list from a good read is not called old when the short read fails', async ({ page }) => {
+test('3: a failed refresh flags the stale reading even while searching', async ({ page }) => {
   await security(page, (r) => json(r, hub(OLDER)));
-  await list(page).getByLabel('Filter names or devices').fill('older');
+  await list(page).getByLabel('Filter requests').fill('older');
   await expect(names(page)).toHaveText(['older.example.', 'older-logged.example.']);
   await page.unroute('**/api/hub/security*');
   let failed = 0;
@@ -243,10 +244,10 @@ test('3: a filtered list from a good read is not called old when the short read 
   });
   await page.getByRole('button', { name: 'Refresh now' }).click();
   await expect.poll(() => failed).toBeGreaterThan(0);
-  await expect(names(page)).toHaveText(['older.example.', 'older-logged.example.']);
-  await expect(page.locator('[data-shared-read]')).toHaveCount(0);
-  // The short list is on screen again once the filter goes, and says it is old.
-  await list(page).getByLabel('Filter names or devices').fill('');
+  await expect(page.locator('[data-shared-read="old"]')).toBeVisible();
+  await expect(list(page).getByLabel('Filter requests')).toHaveValue('older');
+  await list(page).getByLabel('Filter requests').fill('new-49');
+  await expect(names(page)).toHaveText(['new-49.example.']);
   await expect(page.locator('[data-shared-read="old"]')).toBeVisible();
 });
 

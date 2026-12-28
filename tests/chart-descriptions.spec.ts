@@ -1,5 +1,5 @@
 import { test, expect } from './fixtures';
-import { installBaselineWorld } from './page-fixtures';
+import { installSecurityHours, installBaselineWorld } from './page-fixtures';
 import type { Page } from '@playwright/test';
 
 // Every /api/ response is faked from tests/page-fixtures.ts.
@@ -53,6 +53,7 @@ const PAGES: [string, string[]][] = [
 
 for (const [tab, names] of PAGES) {
   test(`every chart on "${tab}" has a name and says what it shows`, async ({ page }) => {
+    if (tab === 'security') await installSecurityHours(page);
     await page.goto(`/#${tab}`);
     const group = ({ dns: 'Traffic', infra: 'Health', network: 'IP spaces' } as Record<string, string>)[tab];
     if (group) await page.getByRole('tab', { name: new RegExp('^' + group) }).click();

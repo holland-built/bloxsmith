@@ -63,7 +63,7 @@ test.describe('Security → IQ for Threat Defense panel (InsightsPanel)', () => 
     await page.goto('/#security');
     await page.getByRole('tab', { name: /^Threats/ }).click();
     const card = page.locator('[data-panel-id="security-soc-insights"]');
-    await expect(card.getByText(/^Couldn't load threat insights$/i)).toBeVisible();
+    await expect(card.getByText(/^Couldn't load earlier threat insights$/i)).toBeVisible();
     await expect(card.getByText(/^(No .* (found|yet)|Nothing to show|No rows to show)$/i)).toHaveCount(0);
   });
 
@@ -72,8 +72,8 @@ test.describe('Security → IQ for Threat Defense panel (InsightsPanel)', () => 
     await page.goto('/#security');
     await page.getByRole('tab', { name: /^Threats/ }).click();
     const card = page.locator('[data-panel-id="security-soc-insights"]');
-    await expect(card.getByText(/^No threat insights found$/i)).toBeVisible();
-    await expect(card.getByText(/^Couldn't load threat insights$/i)).toHaveCount(0);
+    await expect(card.getByText(/^No earlier threat insights found$/i)).toBeVisible();
+    await expect(card.getByText(/^Couldn't load earlier threat insights$/i)).toHaveCount(0);
   });
 });
 

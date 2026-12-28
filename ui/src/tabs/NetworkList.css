@@ -41,4 +41,3 @@
 .net-buttons { display:flex; flex-wrap:wrap; gap:8px 12px; margin:8px 0 }
 .quick-nets .group-list .net-use-bar { width:clamp(42px,6vw,86px) }
 .quick-nets .group-details .inline-buttons { flex-wrap:wrap }
-.quick-nets .net-buttons .ax-button { border:1px solid var(--color-field-border); border-radius:10px; background-color:transparent; min-height:35px }

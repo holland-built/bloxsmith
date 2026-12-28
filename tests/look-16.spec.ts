@@ -139,6 +139,8 @@ test('4: exactly 90% is in the 90% list; unknown counts are never a number, and 
   await expect(unknown.locator('.net-use-bar')).toHaveCount(0);
   await unknown.click();
   await expect(details(page).locator('dd').filter({ hasText: 'Not known' })).toHaveCount(2);
+  await page.getByRole('button', { name: '10.4.0.0/16', exact: true }).click();
+  await page.locator('.quick-nets tbody').getByRole('button', { name: '1 tiny', exact: true }).click();
   await row(page, '10.4.0.1').first().click();
   await expect(details(page)).toContainText('Too small to add to');
   await find(page).fill('too small');
@@ -160,7 +162,8 @@ test('6: Show more reaches all 300 networks in order, and a search reaches the l
   await open(page);
   await expect(rows(page)).toHaveCount(3);
   for (let count = 3; count < MANY.length; count += 25) {
-    await press(page, 'Show ' + Math.min(25, MANY.length - count) + ' more');
+    const left = MANY.length - count;
+    await press(page, left > 25 ? `Show 25 more of ${left}` : `Show ${left} more`);
   }
   await expect(names(page)).toHaveText(MANY.map(n => n.addr + '/24'));
   await expect(next(panel(page))).toHaveCount(0);

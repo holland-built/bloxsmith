@@ -127,7 +127,7 @@ function measureTables(tolerance: number): TableReport[] {
     // the page, outside CardGrid. They have no spare tracks. Check their actual width
     // as well as overflow and clipping.
     const nets = wrapper.classList.contains('quick-nets');
-    const sec = wrapper.classList.contains('sec-calm');
+    const sec = !!table.closest('[data-sec-list]');
     const zones = nets || sec || wrapper.classList.contains('quick-zones');
     const card = cardFor(table);
     const h2 = card?.querySelector('h2') as HTMLElement | null;

@@ -501,31 +501,30 @@ test('the records total goes down after a delete, past the first page too', asyn
 
 const insight = (i: number) => ({ insight_id: `ins-${i}`, name: `Baseline insight ${String(i).padStart(2, '0')}`, severity: i < 10 ? 'Critical' : 'High', status: 'Needs Review', total_assets: 1, total_events: 5 + i, date_created: '2025-12-30T00:00:00Z' });
 
-test('B 1: threat insights lead the Threats tab, 12 rows to a page without a scroll box, with the charts below them', async ({ page }) => {
+test('B 1: threat insights lead the Threats tab, two rows per group, with the charts below them', async ({ page }) => {
   await page.clock.setFixedTime(FIXED_NOW);
   await installBaselineWorld(page);
   await page.route('**/api/insights-v2', (r) => json(r, { data: Array.from({ length: 60 }, (_, i) => insight(i)), total: 60 }));
   await page.goto('/#security?tab=threats');
   await page.getByRole('tab', { name: /^Threats/ }).click();
   const panel = page.locator('[data-panel-id="security-threat-insights"]');
-  const rows = panel.locator('tbody tr');
-  await expect(rows).toHaveCount(12);
-  await expect(range(panel)).toHaveText('1 to 12 of 60 threat insights');
-  const boxes = await panel.evaluate((el) => [...el.querySelectorAll('*')].filter((n) => n.scrollHeight > n.clientHeight + 1 && ['auto', 'scroll'].includes(getComputedStyle(n).overflowY)).length);
-  expect(boxes).toBe(0);
+  const rows = panel.locator('[data-list-row]');
+  await expect(rows).toHaveCount(2);
+  const count = panel.locator('.group-bar > span');
+  await expect(count).toHaveText('60 threats, none reviewed yet');
   // The charts come after the list.
   const chart = page.locator('[data-panel-id="security-threat-feed-activity"]');
   const [list, below] = await Promise.all([panel.boundingBox(), chart.boundingBox()]);
   expect(below!.y).toBeGreaterThanOrEqual(list!.y + list!.height);
-  await forward(panel, 4);
-  await expect(range(panel)).toHaveText('49 to 60 of 60 threat insights');
+  await panel.getByRole('button', { name: 'Show 25 more' }).click();
+  await expect(rows).toHaveCount(27);
   // A filter shows what it matched, from the first.
-  await panel.getByLabel('Filter threat insights').fill('insight 0');
-  await expect(rows).toHaveCount(10);
-  await expect(range(panel)).toHaveText('1 to 10 of 10 threat insights');
+  await panel.getByLabel('Filter threats').fill('insight 0');
+  await expect(rows).toHaveCount(2);
+  await expect(count).toHaveText('10 threats, none reviewed yet');
 });
 
-test('B 1: the threat insights count says at least when Infoblox gives no total, and the real total when it gives one', async ({ page }) => {
+test('B 1: partial threat reads distinguish missing and known totals', async ({ page }) => {
   await page.clock.setFixedTime(FIXED_NOW);
   await installBaselineWorld(page);
   let total: number | undefined;
@@ -533,15 +532,15 @@ test('B 1: the threat insights count says at least when Infoblox gives no total,
   await page.goto('/#security?tab=threats');
   await page.getByRole('tab', { name: /^Threats/ }).click();
   const panel = page.locator('[data-panel-id="security-threat-insights"]');
-  const count = range(panel);
-  await expect(count).toHaveText('1 to 12 of at least 60 threat insights');
+  await expect(panel).toContainText('There may be more threats in Infoblox.');
   total = 312;
   await page.reload();
   await page.getByRole('tab', { name: /^Threats/ }).click();
-  await expect(count).toHaveText('1 to 12 of 312 threat insights');
+  await expect(panel).toContainText('Read 60 of 312 threats.');
   // The filter looks only in the rows that were read.
-  await panel.getByLabel('Filter threat insights').fill('insight 0');
-  await expect(count).toHaveText('1 to 10 of at least 10 threat insights');
+  await panel.getByLabel('Filter threats').fill('insight 0');
+  await expect(panel).toContainText('10 threats, none reviewed yet');
+  await expect(panel).toContainText('Read 60 of 312 threats.');
 });
 
 test('a threat insights search over part of the list says so instead of no match', async ({ page }) => {
@@ -559,7 +558,7 @@ test('a threat insights search over part of the list says so instead of no match
     await page.goto('about:blank');
     await page.goto('/#security?tab=threats');
     await page.getByRole('tab', { name: /^Threats/ }).click();
-    await panel.getByLabel('Filter threat insights').fill('nothing like this');
+    await panel.getByLabel('Filter threats').fill('nothing like this');
     await expect(panel.getByText(said, { exact: true })).toBeVisible();
   }
 });
@@ -631,7 +630,7 @@ test('History: a failed read of changes by people never says none are left', asy
 
 const at = (min: number) => new Date(FIXED_NOW.getTime() - min * 60_000).toISOString();
 const ev = (qname: string, min: number, severity: string, policy_action: string) =>
-  ({ qname, event_time: at(min), severity, policy_action, device: `device-${min}`, network: 'Office network', feed_name: 'baseline-feed', threat_indicator: `seen-${min}` });
+  ({ qname, event_time: at(min), severity, policy_action, device: 'workstation', network: 'Office network', feed_name: 'baseline-feed', threat_indicator: `seen-${min}` });
 
 test('Security: the response stays picked going to critical or high events and back', async ({ page }) => {
   await page.clock.setFixedTime(FIXED_NOW);
@@ -641,32 +640,37 @@ test('Security: the response stays picked going to critical or high events and b
     blocked: 1, logged: 2, counts: { critical: 1, high: 1, medium: 0, low: 2 } }));
   await page.goto('/#security');
   const list = page.locator('[data-sec-list]');
-  await expect(list.locator('tr[data-sec-row]').first()).toBeVisible({ timeout: 20_000 });
+  const expand = () => list.getByRole('button', { name: 'Matched baseline-feed' }).click();
+  await expand();
+  await expect(list.locator('tr[data-list-row]').first()).toBeVisible({ timeout: 20_000 });
   const response = list.getByRole('group', { name: 'Response' });
   await expect(response.getByRole('button', { pressed: true })).toHaveText('All');
   await expect(response.getByRole('button')).toHaveText(['All', 'Blocked (1)', 'Logged (2)', 'Allowed']);
-  await expect(list.locator('tr[data-sec-row] td:first-child').first()).toHaveText('two.baseline.example');
+  await expect(list.locator('tr[data-list-row] .sec-name').first()).toHaveText('two.baseline.example');
   await response.getByRole('button', { name: 'Logged (2)' }).click();
-  await expect(list.locator('tr[data-sec-row]')).toHaveCount(2);
+  await expect(list.locator('tr[data-list-row]')).toHaveCount(2);
   await expect(list.locator('[data-sec-left-out]')).toContainText('Logged filter stays on');
   await list.getByRole('button', { name: 'Show all 2 critical or high events', exact: true }).click();
   await expect(page).toHaveURL(/#security\?severity=high$/);
   await expect(response.getByRole('button')).toHaveText(['All', 'Blocked', 'Logged']);
   await expect(response.getByRole('button', { pressed: true })).toHaveText('Logged');
   await expect(list.locator('[data-landing-filter]')).toContainText('2 events before filtering');
-  await expect(list.locator('tr[data-sec-row] td:first-child')).toHaveText(['two.baseline.example']);
+  await expand();
+  await expect(list.locator('tr[data-list-row] .sec-name')).toHaveText(['two.baseline.example']);
   await list.getByRole('button', { name: 'Show all', exact: true }).click();
   await expect(response.getByRole('button', { pressed: true })).toHaveText('Logged (2)');
-  await expect(list.locator('tr[data-sec-row] td:first-child')).toHaveText(['two.baseline.example', 'three.baseline.example']);
+  await expand();
+  await expect(list.locator('tr[data-list-row] .sec-name')).toHaveText(['two.baseline.example', 'three.baseline.example']);
   await response.getByRole('button', { name: 'Blocked (1)' }).click();
-  await expect(list.locator('tr[data-sec-row] td:first-child')).toHaveText(['one.baseline.example']);
+  await expect(list.locator('tr[data-list-row] .sec-name')).toHaveText(['one.baseline.example']);
   await response.getByRole('button', { name: 'Allowed' }).click();
-  await expect(list.locator('tr[data-sec-row] td:first-child')).toHaveText(['four.baseline.example']);
+  await expect(list.locator('tr[data-list-row] .sec-name')).toHaveText(['four.baseline.example']);
   await list.getByRole('button', { name: 'Show all 2 critical or high events', exact: true }).click();
   await expect(list).toContainText('No names match allowed only.');
   await expect(response.getByRole('button', { pressed: true })).toHaveText('Allowed');
   await response.getByRole('button', { name: 'All', exact: true }).click();
-  await expect(list.locator('tr[data-sec-row] td:first-child')).toHaveText(['two.baseline.example', 'one.baseline.example']);
+  await expand();
+  await expect(list.locator('tr[data-list-row] .sec-name')).toHaveText(['two.baseline.example', 'one.baseline.example']);
 });
 
 // ---- items 4 and 12 of the round 5 review ----

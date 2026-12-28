@@ -1,12 +1,7 @@
 import { test, expect } from './fixtures';
 import type { Page } from '@playwright/test';
 import { dataPayload, FIXED_NOW, installBaselineWorld } from './page-fixtures';
-import { everyPage, next, previous, range } from './pager';
-
-// "Why is there infinite scrolling for things with lots of events" (the owner,
-// 2026-12-28). A long list is pages of what fits one screen, so the pager stays
-// put. The rows, the counts and the clamping are also pinned without a browser
-// in ui/src/lib/evidenceRows.test.js. Every answer is made up.
+import { next } from './pager';
 
 test.use({ timezoneId: 'America/New_York', locale: 'en-US', viewport: { width: 1440, height: 900 } });
 
@@ -22,61 +17,6 @@ async function world(page: Page) {
   await installBaselineWorld(page);
   await page.route('**/api/data*', (r) => r.fulfill({ json: { ...structuredClone(dataPayload()), subnets, zones, _totals: { ...dataPayload()._totals, degraded: false, subnets: MANY, subnetsWarn: 300 } } }));
   await page.route('**/api/hub/security*', (r) => r.fulfill({ json: { availability: 'ok', complete: true, truncated: false, total: MANY, counted: MANY, returned: MANY, events, blocked: MANY, logged: 0, counts: { critical: 0, high: MANY, medium: 0, low: 0 } } }));
-}
-
-const LISTS: { name: string; hash: string; list: string; row: string; filter: string; first: string; last: string; what: string; size?: number; under?: number }[] = [
-  { name: 'Security', hash: '#security', list: '[data-sec-list]', row: 'tr[data-sec-row]', filter: 'Filter names or devices', first: 'name-000.example', last: 'name-619.example', what: 'names' },
-  { name: "Security from Overview's Open events", hash: '#security?severity=high', list: '[data-sec-list]', row: 'tr[data-sec-row]', filter: 'Filter names or devices', first: 'name-000.example', last: 'name-619.example', what: 'names' },
-];
-
-for (const { name, hash, list: at, row, filter, first, last, what, size = 12, under } of LISTS) {
-  test(`${name}: every page of ${MANY} fits one screen, Next reaches the last row, the filter finds it, and Back returns to the page`, async ({ page }) => {
-    await world(page);
-    await page.goto(`/${hash}`);
-    const list = page.locator(at);
-    const lastFrom = Math.floor((MANY - 1) / size) * size + 1;
-    const rows = list.locator(row);
-    await expect(rows.first()).toContainText(first, { timeout: 20_000 });
-    await expect(range(list)).toHaveText(`1 to ${size} of ${MANY} ${what}`);
-    await expect(previous(list)).toHaveAttribute('aria-disabled', 'true');
-    await page.waitForLoadState('networkidle');
-
-    const heights = new Set<number>();
-    const tops = new Set<number>();
-    const seen: string[] = [];
-    await everyPage(list, async () => {
-      heights.add(await page.evaluate(() => document.documentElement.scrollHeight));
-      if (await rows.count() === size) tops.add(Math.round(await next(list).evaluate((b) => b.getBoundingClientRect().top + window.scrollY)));
-      seen.push(...await rows.locator('td:first-child').allTextContents());
-    });
-    expect(Math.max(...heights)).toBeLessThanOrEqual(900 * (under ?? 1.1));
-    expect(tops.size, 'the pager does not move').toBe(1);
-    expect(Math.max(...tops), 'the pager is on the first screen').toBeLessThanOrEqual(900 - 24);
-    expect(seen).toHaveLength(MANY);
-    expect(new Set(seen).size, 'no row is on two pages').toBe(MANY);
-    await expect(rows.last()).toContainText(last);
-    await expect(range(list)).toHaveText(`${lastFrom} to ${MANY} of ${MANY} ${what}`);
-    // The last press keeps the keyboard, on a button that now does nothing.
-    await expect(next(list)).toBeFocused();
-    await expect(next(list)).toHaveAttribute('aria-disabled', 'true');
-
-    // Away and Back, and a reload: the same page.
-    await page.evaluate(() => { window.location.hash = '#reports'; });
-    await expect(list).toHaveCount(0);
-    await page.goBack();
-    await expect(range(list)).toHaveText(`${lastFrom} to ${MANY} of ${MANY} ${what}`);
-    await page.reload();
-    await expect(range(list)).toHaveText(`${lastFrom} to ${MANY} of ${MANY} ${what}`, { timeout: 20_000 });
-    await previous(list).click();
-    await expect(range(list)).toHaveText(`${lastFrom - size} to ${lastFrom - 1} of ${MANY} ${what}`);
-
-    // The filter looks at every page, and what it finds starts at the first one.
-    await list.getByLabel(filter).fill(last.replace('/24', ''));
-    await expect(rows).toHaveCount(1);
-    await expect(rows).toContainText(last);
-    await list.getByLabel(filter).fill('');
-    await expect(range(list)).toHaveText(`1 to ${size} of ${MANY} ${what}`);
-  });
 }
 
 test('Networks searches all 5,000 rows, including collapsed groups, without paging', async ({ page }) => {
@@ -105,9 +45,10 @@ test('Networks searches all 5,000 rows, including collapsed groups, without pagi
   await filter.fill('office-');
   await expect(list.getByRole('button', { name: 'Show 25 more' }).first()).toBeVisible();
   await expect(list.locator('.net-bar')).toContainText('5,000');
-  expect(await rows.count()).toBeLessThanOrEqual(202);
+  const before = await rows.count();
+  expect(before).toBeLessThanOrEqual(25);
   await list.getByRole('button', { name: 'Show 25 more' }).first().click();
-  await expect(rows).toHaveCount(227);
+  await expect(rows).toHaveCount(before + 25);
   await filter.fill('');
   await expect(rows).toHaveCount(2);
 });
@@ -141,7 +82,7 @@ test('DNS searches all 5,000 zones and restores the selected match after Back an
   await expect(rows).toHaveCount(1);
   await expect(details).toContainText('site-4999.corp.example');
   await filter.fill('site-49');
-  const more = list.getByRole('button', { name: 'Show 25 more', exact: true }).first();
+  const more = list.getByRole('button', { name: /^Show 25 more of 101$/ }).first();
   await expect(more).toBeVisible();
   const before = await rows.count();
   expect(before).toBeLessThan(111);
@@ -156,11 +97,77 @@ test('DNS drops the selected zone, filter and draft when accounts change', async
   const filter = list.getByLabel('Filter zones');
   await filter.fill('zone-619');
   await list.locator('tr[data-list-row]').getByRole('button').click();
+  const row = list.locator('tr[data-list-row]').getByRole('button');
+  await expect(list.locator('.group-details a', { hasText: 'See its records' })).toHaveCSS('font-weight', '600');
+  await page.keyboard.press('Escape');
+  await expect(row).toBeFocused();
+  await row.press('Enter');
   await list.getByRole('button', { name: 'Add record' }).click();
   await list.getByRole('textbox', { name: 'Name', exact: true }).fill('first-account');
+  await filter.fill('zone-618');
+  await expect(list.getByRole('textbox', { name: 'Name', exact: true })).toHaveValue('first-account');
+  await expect(filter).toBeFocused();
   await page.evaluate(() => window.dispatchEvent(Object.assign(new Event('bx:tenant-changed'), { tenant: 'other-tenant' })));
   await expect(filter).toHaveValue('');
   await expect(list.locator('.inline-change')).toHaveCount(0);
   await expect(list.locator('.group-details')).toHaveCount(0);
   await expect(page).toHaveURL(/#dns$/);
+});
+
+for (const hash of ['#security', '#security?severity=high']) {
+  test(`${hash} searches all 5,000 requests without rendering every device`, async ({ page }) => {
+    await world(page);
+    const requests = Array.from({ length: 5000 }, (_, i) => ({ ...events[0], device: 'device-' + i, qname: 'request-' + i + '.test' }));
+    await page.route('**/api/hub/security*', r => r.fulfill({ json: {
+      availability: 'ok', truncated: true, counted: requests.length, returned: requests.length, events: requests,
+      blocked: requests.length, logged: 0, counts: { critical: 0, high: requests.length },
+    } }));
+    await page.goto('/' + hash);
+    const list = page.locator('[data-sec-list]');
+    const filter = list.getByLabel('Filter requests');
+    const rows = list.locator('tr[data-list-row]');
+    await expect(list.getByLabel('Group by')).toHaveValue('device');
+    await expect(list.locator('.group-bar')).toContainText('5,000');
+    await expect(next(list)).toHaveCount(0);
+    await expect(rows).toHaveCount(0);
+    await filter.fill('request-');
+    await expect(rows).toHaveCount(25);
+    await list.getByRole('button', { name: 'Show 25 more of 4,975 groups' }).click();
+    await expect(rows).toHaveCount(25);
+    await expect(list.getByRole('button', { name: 'device-49', exact: true })).toHaveAttribute('aria-expanded', 'false');
+    await filter.fill('device-4999');
+    await expect(rows).toHaveCount(1);
+    await expect(rows).toContainText('request-4999.test');
+    await rows.getByRole('button').click();
+    await expect(list.locator('aside')).toContainText('device-4999');
+    await page.evaluate(() => { window.location.hash = '#reports'; });
+    await expect(list).toHaveCount(0);
+    await page.goBack();
+    await expect(filter).toHaveValue('device-4999');
+    await expect(list.locator('aside')).toContainText('request-4999.test');
+    await page.reload();
+    await expect(filter).toHaveValue('device-4999');
+    await expect(rows).toHaveCount(1);
+    await expect(rows).toContainText('request-4999.test');
+  });
+}
+
+test('one device previews four threat lists with an aligned button for the rest', async ({ page }) => {
+  await world(page);
+  const requests = events.slice(0, 22).map((e, i) => ({ ...e, device: 'desk', feed_name: 'list-' + i }));
+  await page.route('**/api/hub/security*', r => r.fulfill({ json: {
+    availability: 'ok', complete: true, counted: 22, returned: 22, events: requests,
+    blocked: 22, logged: 0, counts: { critical: 0, high: 22 },
+  } }));
+  await page.goto('/#security');
+  const list = page.locator('[data-sec-list]');
+  const children = list.getByRole('button', { name: /^Matched list-/ });
+  await expect(children).toHaveCount(4);
+  const more = list.getByRole('button', { name: 'Show 18 more threat lists' });
+  await expect(more).toBeVisible();
+  await expect(children.first().locator('..').locator('..')).toHaveCSS('height', '41px');
+  const arrow = await children.first().locator('[aria-hidden]').boundingBox();
+  expect((await more.boundingBox())!.x).toBeCloseTo(arrow!.x + arrow!.width, 0);
+  await more.click();
+  await expect(children).toHaveCount(22);
 });

@@ -97,6 +97,7 @@ test('Show unused networks pages through every unused network in the tenant, not
   await table(page).getByRole('link', { name: 'Show all networks' }).click();
   await expect(page).not.toHaveURL(/unused=1/);
   await table(page).getByLabel('Filter networks').fill('10.0.');
+  await table(page).getByRole('button', { name: '2 unused', exact: true }).click();
   await expect(rows.filter({ hasText: '10.0.0.0' })).toHaveCount(1);
   await expect(rows.filter({ hasText: '10.0.1.0' })).toHaveCount(1);
   await expect(table(page).getByRole('textbox', { name: 'Filter networks' })).toBeVisible();
@@ -110,6 +111,7 @@ test('networks show which cloud they came from, with the account in the details'
   await rows.filter({ hasText: '10.0.1.0' }).click();
   await expect(table(page).locator('.group-details')).toContainText('AWS Zone us-east-1a · subnet-0123456789abcdef0');
   await page.reload();
+  await table(page).getByRole('button', { name: '2 unused', exact: true }).click();
   await rows.filter({ hasText: '10.0.2.0' }).click();
   await expect(table(page).locator('.group-details')).toContainText('Azure Subscription 11111111');
 });
@@ -228,6 +230,7 @@ test('network offers the next free address before reserving it', async ({ page }
   await network(page, { subnets: SUBNETS.length, subnetsUnused: 2 });
   await table(page).getByLabel('Filter networks').fill('10.0.');
   const nets = page.locator('.quick-nets');
+  await table(page).getByRole('button', { name: '2 unused', exact: true }).click();
   const networkRow = nets.locator('tr[data-list-row]').filter({ hasText: '10.0.0.0' }).last();
   await networkRow.click();
   await nets.getByRole('button', { name: 'Reserve an IP' }).click();

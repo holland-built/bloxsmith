@@ -31,7 +31,7 @@ for (const c of CASES) {
 
 test('#security opens Requests before mounting any chart', async ({ page }) => {
   await page.goto('/#security');
-  await expect(page.getByRole('tabpanel', { name: 'Requests' }).locator('tr[data-sec-row]').first()).toBeVisible();
+  await expect(page.getByRole('tabpanel', { name: 'Requests' }).locator('[data-sec-list] tbody button').first()).toBeVisible();
   await expect(page.locator('[data-panel-id]')).toHaveCount(0);
 });
 

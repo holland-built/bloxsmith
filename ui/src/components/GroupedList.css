@@ -1,22 +1,26 @@
 .group-list { font-size:var(--text-body); line-height:22px }
 .group-list .group-bar { display:flex; align-items:center; gap:12px; margin-bottom:12px }
-.group-list .group-bar input { width:300px; height:38px; color:inherit }
-.group-bar label { display:flex; align-items:center; padding-left:13px; background:var(--color-card); color:var(--color-txt); border:1px solid var(--color-field-border); border-radius:10px; white-space:nowrap }
-.group-bar label select { border:0; width:auto; padding-left:5px; height:36px; font-weight:600 }
+.group-list .group-bar input { width:300px; height:38px; padding:0 12px; border-radius:10px; color:inherit }
+.group-bar label { display:flex; align-items:center; position:relative; padding-left:13px; background:var(--color-card); color:var(--color-txt); border:1px solid var(--color-field-border); border-radius:10px; white-space:nowrap }
+.group-bar label select { border:0; width:auto; appearance:none; field-sizing:content; padding:0 28px 0 5px; height:36px; background:transparent; font-weight:600 }
+.group-bar label::after { content:''; position:absolute; right:12px; border:4px solid transparent; border-bottom:0; border-top-color:currentColor; pointer-events:none }
 .group-list .group-bar > span { margin-left:auto; margin-right:0; color:var(--color-muted); text-align:right }
 .group-body { display:flex; gap:16px; align-items:start }
 .group-body > div { min-width:0; flex:1 }
 .group-body > div > table, .group-details { border:1px solid var(--color-card-border); border-radius:12px; background:var(--color-card); overflow-wrap:anywhere }
 .group-body > div > table { border-spacing:0; border-collapse:separate; width:100%; text-align:left; font-variant-numeric:tabular-nums }
-.group-list :is(td, th) { padding:9px 14px; text-align:left; vertical-align:middle }
+.group-list :is(td, th) { padding:8px 14px; text-align:left; vertical-align:middle }
 .group-list th, .group-list tfoot { color:var(--color-muted); font-size:var(--text-copy) }
 .group-list th { font-weight:600; padding-block:10px }
-.group-list td { border-top:1px solid var(--color-card-border) }
+.group-list td > button { min-height:24px; line-height:22px; vertical-align:middle }
+.group-list td { height:41px; border-top:1px solid var(--color-card-border) }
 .group-list tr > :nth-child(2):not(:last-child) { width:1%; text-align:right; white-space:nowrap; color:var(--color-muted) }
 .group-list tr > :last-child:not(:first-child) { width:32%; white-space:nowrap }
 .group-list button:not(:disabled), .group-list tr[data-list-row] { cursor:pointer }
 .group-list td button, .group-list tfoot a { text-align:left; color:var(--color-link); font-weight:600 }
-.group-list tr:not([data-list-row]) td button[aria-expanded] { color:inherit }
+.group-list tr:where(:not([data-list-row], .group-link)) td button[aria-expanded] { color:inherit }
+.group-list .group-summary td:first-child { color:var(--color-muted) }
+.group-list .group-summary td button { font-weight:400 }
 .group-list tr:not([data-list-row]) td button[aria-expanded] > span:first-child { display:inline-block; width:18px; color:var(--color-muted) }
 .group-list td button .text-muted { font-weight:400 }
 .group-list tr[data-list-row]:hover { background:var(--color-fill-quiet) }
@@ -27,7 +31,9 @@
 .group-details > h3 { font-size:var(--text-title); line-height:24px; font-weight:600 }
 .group-details dl { display:grid; grid-template-columns:33% minmax(0,1fr); gap:8px 10px; margin:16px 0 8px }
 .group-details dt { color:var(--color-muted) }
-.group-details > a { color:var(--color-link); font-weight:600 }
+.group-list .group-details a { color:var(--color-link); font-weight:600; text-decoration:none }
+.group-list .group-details a:hover { text-decoration:underline }
+.group-list .group-details > .ax-button, .group-details .net-buttons .ax-button { border:1px solid var(--color-field-border); border-radius:10px; background-color:transparent; min-height:35px }
 @media (pointer:coarse) {
   .group-list .group-bar input, .group-list select, .group-list th button, .group-list p a, .group-list p button { display:inline-flex; align-items:center; min-height:44px }
 }

@@ -1,7 +1,7 @@
 import { tooltipFor } from './tooltip-helpers';
 import type { Page } from '@playwright/test';
 import { test, expect } from './fixtures';
-import { installBaselineWorld } from './page-fixtures';
+import { installSecurityHours, installBaselineWorld } from './page-fixtures';
 
 // The keyboard, colour and reading audit of 2026-11-23. Every /api/ response is
 // faked, so nothing here reaches a tenant.
@@ -12,6 +12,7 @@ async function open(page: Page, hash: string, ready = 'h1') {
     localStorage.setItem('overview.Details', 'open');
   });
   await installBaselineWorld(page);
+  if (hash === 'security') await installSecurityHours(page);
   await page.goto(`/#${hash}`);
   await expect(page.locator(ready).first()).toBeVisible({ timeout: 20_000 });
 }
@@ -218,7 +219,7 @@ test('Security: the events panel is by hour, with plain totals and no colour key
   await open(page, 'security');
   await page.getByRole('tab', { name: /^Threats/ }).click();
   const card = page.locator('[data-panel-id="security-threat-events"]');
-  // Titled for what it draws: "Latest 2 events by hour" when it draws fewer than were counted.
+  // Titled for what it draws: "Latest 3 events by hour" when it draws fewer than were counted.
   await expect(card.getByRole('heading', { name: /events by hour/i })).toBeVisible({ timeout: 20_000 });
   await expect(card.getByText('High', { exact: false }).first()).toBeVisible();
   await expect(card.locator('i.rounded-mark')).toHaveCount(0);

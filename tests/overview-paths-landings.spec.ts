@@ -60,9 +60,9 @@ async function world(page: Page) {
 // Security's list of names is not a grid panel since 2026-12-23.
 const at = (panel: string) => (panel === 'security' ? '[data-sec-list]' : `[data-panel-id="${panel}"]`);
 const line = (page: Page, panel: string) => page.locator(`${at(panel)} [data-landing-filter]`);
-const rowsOf = (page: Page, panel: string) => panel === 'network-exhaustion' || panel === 'dns-zones'
+const rowsOf = (page: Page, panel: string) => panel === 'security' || panel === 'network-exhaustion' || panel === 'dns-zones'
   ? page.locator(`${at(panel)} tr[data-list-row]`)
-  : page.locator(`${at(panel)} :is(tbody tr:not(.sec-panel), [data-ev-row])`);
+  : page.locator(`${at(panel)} :is(tbody tr, [data-ev-row])`);
 
 // In view, not under the sticky header, and holding keyboard focus.
 async function expectLanded(page: Page, panel: string) {
@@ -96,6 +96,10 @@ for (const size of SIZES) {
       await world(page);
       await page.goto(`/${c.hash}`);
       await expect(line(page, c.panel)).toContainText(c.text);
+      if (c.panel === 'security') {
+        await expectLanded(page, c.panel);
+        await page.locator(at(c.panel)).getByRole('button', { name: 'Matched f', exact: true }).click();
+      }
       await expect(rowsOf(page, c.panel)).toHaveCount(c.rows.length);
       if (c.panel === 'dns-zones') {
         for (const r of c.rows) await expect(rowsOf(page, c.panel).filter({ hasText: r })).toHaveCount(1);
@@ -103,7 +107,7 @@ for (const size of SIZES) {
       } else {
         for (const [i, r] of c.rows.entries()) await expect(rowsOf(page, c.panel).nth(i)).toContainText(r);
       }
-      await expectLanded(page, c.panel);
+      if (c.panel !== 'security') await expectLanded(page, c.panel);
 
       await page.reload();
       await expect(line(page, c.panel)).toContainText(c.text);
@@ -238,6 +242,8 @@ for (const bad of ['abc', '150', '-5', '%20']) {
     await page.goto(`/#network?minUtil=${bad}&links=1`);
     const card = page.locator('[data-panel-id="network-exhaustion"]');
     await page.getByLabel('Filter networks').fill('10.');
+    await page.getByRole('button', { name: '10.3.0.0/16', exact: true }).click();
+    await page.locator('.quick-nets tbody').getByRole('button', { name: '1 tiny', exact: true }).click();
     await expect.poll(async () => new Set(await rowsOf(page, 'network-exhaustion').locator('strong').allTextContents()).size).toBe(SUBNETS.length);
     await expect(line(page, 'network-exhaustion')).toHaveCount(0);
     await expect(card).not.toContainText('NaN');

@@ -403,6 +403,16 @@ const HUB_SECURITY = {
   ],
 };
 
+// Only chart tests need three populated hours. Keep the normal two-row list
+// for request tests and the sparse Threats page baseline.
+export async function installSecurityHours(page: Page) {
+  const events = [
+    ...HUB_SECURITY.events,
+    { ...HUB_SECURITY.events[0], event_time: agoIso(6 * HOUR), qname: 'older.baseline.example', threat_indicator: 'baseline-indicator-3' },
+  ];
+  await page.route('**/api/hub/security*', route => route.fulfill({ json: { ...HUB_SECURITY, events } }));
+}
+
 // The service types this tenant "owns". tests/hidden-panels.spec.ts proves panels
 // for unowned services are hidden, so this list decides which panels exist at
 // all — `dns` is in it deliberately, otherwise the DNS tab's panels vanish and

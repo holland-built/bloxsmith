@@ -1,5 +1,5 @@
 import { test, expect, type Page } from './fixtures';
-import { installBaselineWorld } from './page-fixtures';
+import { installSecurityHours, installBaselineWorld } from './page-fixtures';
 import { openEvent } from './block-helpers';
 
 // GUI audit round 3, job r3y: the Risk pages (Security, Incidents, Audit,
@@ -41,12 +41,13 @@ test('R2-C1: Block shows on the logged row without hovering, on desktop', async 
 
 test('R3-C2: Requests and Threats agree on the hour and the listed rows', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
+  await installSecurityHours(page);
   await page.goto('/#security');
-  await expect(page.locator('[data-sec-list]')).toContainText('Showing the newest 2 of 20 events.');
+  await expect(page.locator('[data-sec-list]')).toContainText('Showing the newest 3 of 20 events.');
   await page.getByRole('tab', { name: /^Threats/ }).click();
   const hero = panel(page, 'security-threat-events');
   await expect(hero).toContainText('20 events');
-  await expect(hero).toContainText('Showing the newest 2 of 20 events.');
+  await expect(hero).toContainText('Showing the newest 3 of 20 events.');
 });
 
 test('R3-C5: Changes and Audit call a failed change by one word', async ({ page }) => {
@@ -96,6 +97,7 @@ test('Codex review of r3y round 2: clicking Time after another column starts new
 
 test('Final check: the hour chart legend says what its extra entry counts', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
+  await installSecurityHours(page);
   await page.goto('/#security');
   await page.getByRole('tab', { name: /^Threats/ }).click();
   const hero = panel(page, 'security-threat-events');

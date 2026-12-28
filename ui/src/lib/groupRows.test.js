@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { foldGroups, groupRows, visibleRows } from './groupRows.js'
+import { foldGroups, groupRows, searchGroups, visibleRows } from './groupRows.js'
 import { isUnused, isTiny, networkChoices, networkRange, networkRows, needsLook, quietNetwork, filterNetworks, atLeast } from './networkRows.js'
 import { readPlace, writePlace } from './listPlace.js'
 import { measuredNetworks } from '../tabs/overview/model.js'
@@ -74,4 +74,24 @@ test('a grouped place round trips selection, filter, open groups and expanded li
   const at = { ...readPlace({}, options), group: 'range', row: 'a/b', open: ['range/1', 'look'], find: 'a', more: { 'range/1': 35 } }
   const hash = writePlace('#network', options, at)
   assert.deepEqual(readPlace(Object.fromEntries(new URLSearchParams(hash.split('?')[1])), options), at)
+})
+
+test('a search previews at most 25 matches across devices and their threat lists', () => {
+  const rows = Array.from({ length: 5000 }, (_, i) => ({ id: String(i) }))
+  const by = { key: 'device', of: r => r.id, child: { always: true, of: () => 'list', limit: 4 } }
+  const { groups } = groupRows(rows, rows, by)
+  const open = searchGroups(groups, by)
+  assert.equal(groups.filter(g => open.has(g.children[0].id)).length, 25)
+  assert.equal(open.has(groups[25].id), false)
+})
+
+test('quiet matches keep their counts and open only when no active network matches', () => {
+  const rows = networkRows([net, { ...net, used: 2 }, { ...net, cidr: 31 }, { ...net, addr: '2001:db8::', cidr: 64 }])
+  const by = networkChoices(rows).find(c => c.key === 'use')
+  for (const found of [rows, rows.slice(1)]) {
+    const { groups } = groupRows(rows, found, by)
+    const open = searchGroups(groups, by, found.every(quietNetwork) ? null : quietNetwork)
+    assert.equal(groups.length, found.length)
+    for (const g of groups) assert.equal(open.has(g.id), found !== rows || !quietNetwork(g.rows[0]))
+  }
 })

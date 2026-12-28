@@ -138,7 +138,7 @@ export default function ZoneList({ panelId, hp, held, failed, loading, readError
         pinned={current || open} onPick={() => setOpen(null)} detail={detail}
         headings={<><SortTh {...sort} by="name">Zone</SortTh><th>Zones</th><SortTh {...sort} by="issues" first="desc">State</SortTh></>}
         renderRow={({raw: z}) => <>{reversePrefix(z)?.address || bare(z.fqdn)} <span className="text-muted">{z.view || 'View not known'}</span></>}
-        worst={(group, row, urgent) => {
+        worst={(group, row, { urgent } = {}) => {
           if (row) return null
           if (urgent) return <strong>Needs a look</strong>
           const n = group.filter(needs).length

@@ -37,9 +37,11 @@ test('security inventory keeps held sections', () => {
   assert.equal(check({ availability: 'error' }), true)
 })
 test('threat insights keeps held arrays and rejects failed payloads', () => {
-  const check = (data) => expression(/const unavailable = ([^\n]*insights.error[^\n]*)/, { insights: { data, error: new Error('refresh failed') }, d: data })
+  const check = (data) => expression(/function InsightsPanel[^]*?const unavailable = ([^]*?)\n  const rows/, { d: data })
   assert.equal(check([]), false)
   assert.equal(check({ results: [{}] }), false)
+  assert.equal(check({ data: [], unavailable: 'Failed' }), true)
+  assert.equal(check({}), true)
   assert.equal(check({ availability: 'error' }), true)
   assert.equal(check(null), true)
 })

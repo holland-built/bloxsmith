@@ -327,7 +327,8 @@ test('9: Security offers it on a logged website only: not on an IP, a nameless e
   await page.route('**/api/hub/security*', (r) => r.fulfill({ json: { availability: 'ok', complete: true, total: 4, counted: 4, counts: { high: 4 }, events } }));
   await page.goto('/#security');
   const inbox = page.locator('[data-sec-list]');
-  await expect(inbox.locator('tr[data-sec-row]')).toHaveCount(4);
+  await inbox.getByLabel('Filter requests').fill('high');
+  await expect(inbox.locator('tr[data-list-row]')).toHaveCount(4);
   // Each event opened in turn: only the logged website has a Block.
   const offered: string[] = [];
   for (const name of [SITE, '10.20.30.40', 'No name in this event', 'stopped.baseline.example']) {
